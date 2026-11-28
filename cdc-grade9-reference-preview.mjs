@@ -53,7 +53,7 @@ export function buildGrade9ReferencePreview({grade,subject,fullMarks,durationMin
    const marks=picked.reduce((n,g)=>n+Number(g.marks??(g.subquestions||g.items||[]).reduce((sum,x)=>sum+Number(x.marks||0),0)),0);
    const signature='topics:'+picked.flatMap(g=>key==='nepali'?g.choices.map(c=>c.id):[g.id]).sort().join('|');
    if(picked.length&&Number.isSafeInteger(marks)&&marks>0&&marks<=75&&[...selected].every(t=>covered.has(t))&&!excluded.has(signature)){
-    accepted={...result,signature,referenceLabel:'Selected-topic practice draft — not the full-year CDC Grid. / छानिएका Topic को अभ्यास मात्र।',paper:{...result.paper,fullMarks:marks,durationMinutes:Math.max(15,Math.round(durationMinutes*marks/75)),...(result.paper.groups?{groups:picked}:{questions:picked})}};break;
+    accepted={...result,signature,referenceLabel:language==='en'?'Selected-topic practice draft — not the full-year CDC Grid.':language==='ne'?'छानिएका विषयवस्तुको अभ्यास प्रश्नपत्र — वार्षिक CDC Grid होइन।':'Selected-topic practice draft — not the full-year CDC Grid. / छानिएका Topic को अभ्यास मात्र।',paper:{...result.paper,fullMarks:marks,durationMinutes:Math.max(15,Math.round(durationMinutes*marks/75)),...(result.paper.groups?{groups:picked}:{questions:picked})}};break;
    }
    seenFull.push(result.signature);
    result=planners[key]({...plannerArgs,avoidSignatures:seenFull});
