@@ -218,6 +218,18 @@ jobs:
                 assert subprocess.check_output(['git','rev-parse','origin/main:'+path],text=True).strip()==before, 'Protected base changed: '+path
                 assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==after, 'Unexpected protected change: '+path
                 allowed.add(path)
+          # Standalone question export hotfix: only these exact blob pairs.
+          # No dashboard, IEMIS, data, Android or release changes are permitted.
+          if os.environ.get('GITHUB_HEAD_REF')=='fix/v46-question-export-buttons':
+            reviewed_pairs=[["cdc-question-paper.js","b82286e9d52ae7e3819a00b5253dde43177d78dd","f56267ea5ff3e383349ed9bafae4ead2ceea77dd"],["scripts/test-v46-question-paper-dom.mjs","e6a4f449643d46b4cad34034664368709fffd648","64c252489ef17e695530eac379fa64ea58fc1ba7"],["sw.js","5cbe2ad0e4e381c8a6b231e8f8ee8179df00cbad","12b4bcd8f80bfc05751888829dd192fc722cc3d2"]]
+            for path, before, after in reviewed_pairs:
+              assert subprocess.check_output(['git','rev-parse','origin/main:'+path],text=True).strip()==before, 'Hotfix base changed: '+path
+              assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==after, 'Hotfix source changed: '+path
+              allowed.add(path)
+            assert changed <= {p[0] for p in reviewed_pairs}|{'.github/workflows/v45-final-integration-check.yml'}, 'Unexpected hotfix scope'
+            before_sw=subprocess.check_output(['git','show','origin/main:sw.js'],text=True)
+            import re
+            assert open('sw.js').read()==re.sub(r"const CACHE_NAME = '[^']+';", "const CACHE_NAME = 'smss-pwa-v141-question-export-fix-live';", before_sw, count=1), 'Unexpected service worker behavior change'
           unexpected=changed-allowed
           assert not unexpected, f'Unexpected changes to protected V44/IEMIS files: {sorted(unexpected)}'
           print('Approved dashboard and IEMIS source files remain protected.')
@@ -261,6 +273,9 @@ jobs:
         run: |
           npm run test:question-paper
           npm run test:pwa
+          if [ "$GITHUB_HEAD_REF" = "fix/v46-question-export-buttons" ]; then
+            node scripts/test-v46-question-paper-dom.mjs
+          fi
       - name: Viewer read-only and Firestore permissions (emulator only)
         run: |
           npm run test:viewer
