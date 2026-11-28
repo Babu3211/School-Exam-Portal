@@ -42,6 +42,15 @@ assert.equal(v46MathThemeRows('3','ज्यामिति',4),null);
 for(const grade of ['4','5']){
  let count=0;
  const themes=catalogue.rows[grade+':science'];
+ // Independently checked against CDC 2083 Grade 4–5 guide, Annex 3(e),
+ // printed pages 105–121 (PDF pages 106–122). Grade 4 Matter spans two pages.
+ // Pin each theme, not just the 49-outcome total, so compensating errors fail.
+ const expectedCounts=grade==='4'?[5,5,3,6,3,14,8,5]:[6,6,4,3,3,10,13,4];
+ const expectedPages=grade==='4'?[106,107,108,109,110,111,113,114]:[115,116,117,118,119,120,121,122];
+ assert.deepEqual(themes.map(t=>t.count),expectedCounts);
+ assert.deepEqual(themes.map(t=>t.fullMarks),expectedCounts.map(n=>4*n));
+ assert.deepEqual(themes.map(t=>t.page),expectedPages);
+ assert.equal(themes.reduce((sum,t)=>sum+t.fullMarks,0),196);
  assert.equal(themes.length,8);
  for(const theme of themes){
   const rows=v46ScienceThemeRows(grade,theme.theme,theme.count);
