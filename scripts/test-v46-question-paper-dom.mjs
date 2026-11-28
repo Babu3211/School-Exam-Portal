@@ -327,7 +327,7 @@ const make=(overrides={})=>{
   'getBundledComputerGrid','getCdcOptionalMathGuide',
   'getGrade8ScienceHistoricalPracticePattern','grade9RequiredPaperLanguage'];
  const fn=new Function(...params,'let generatedPaper=null,lastAutoSignature=null;\n'+
-  code('function updateAutoReviewActions()','function renderPaperPreview(')+
+  code('function clearQuestionWordDownload()','function renderPaperPreview(')+
   code('function blueprintForFullMarks(','async function generateSmartPaper()')+
   code('async function generateSmartPaper()','async function savePaper()')+
   'return {run:generateSmartPaper,getPaper:()=>generatedPaper};');
@@ -542,7 +542,7 @@ console.log('PASS V46 DOM auto question paper: class 10, unit choices, bilingual
  let next={ready:true,text:'REFERENCE DRAFT — NOT FOR EXAM <img src=x>',answerText:'INDICATIVE ANSWER KEY — TEACHER REVIEW ONLY <script>test</script>',signature:'paper-a',introText:'REFERENCE DRAFT — NOT FOR EXAM',blocks:[{number:1,text:'Question <img src=x>\\nColumn A    Column B\\na. A | i. B\\nb. B | ii. C\\nc. C | iii. D\\nd. D | iv. E\\ne. E | v. F\\n | vi. A',figureHtml:''}]};
  const buildGrade9ReferencePreview=()=>next;
  const invalidateGeneratedQuestionPaper=()=>{for(const id of ['qpSavePaperBtn','qpPrintPaperBtn','qpAnswerKeyBtn'])$(id).disabled=true;};
- `+code('const referencePreviewHistory=new Map();','async function generateSmartPaper()')+`
+ `+code('function clearQuestionWordDownload()','function updateAutoReviewActions()')+code('const referencePreviewHistory=new Map();','async function generateSmartPaper()')+`
  return {generate:generateReferenceDraftPreview,clear:clearReferenceDraftPreview,fail:()=>{next={ready:false,reason:'Insufficient topics'};},logout:()=>{auth.currentUser=null;},requireExport:requireReferenceExport,updateExport:updateReferenceExportActions,area:(key)=>buildReferenceExportArea(requireReferenceExport(),key)};
  `)($,grade9RequiredPaperLanguage,referenceMatchingSegments,referenceWordClassRuns);
  $('qpAutoLanguage').value='both';
@@ -556,8 +556,11 @@ console.log('PASS V46 DOM auto question paper: class 10, unit choices, bilingual
  assert.equal($('qpReferenceDraftPreview').querySelector('img'),null);
  assert.ok(['qpSavePaperBtn','qpPrintPaperBtn','qpAnswerKeyBtn'].every(id=>$(id).disabled));
  assert.equal($('qpReferenceExportActions').hidden,false);
- assert.equal($('qpReferencePrintBtn').disabled,true);
- assert.throws(()=>referenceHarness.requireExport(),/समीक्षा पुष्टि/);
+ assert.equal($('qpReferencePrintBtn').disabled,false);
+ assert.equal($('qpReferenceWordBtn').disabled,false);
+ assert.equal($('qpReferenceKeyBtn').disabled,false);
+ assert.equal($('qpPrintPaperBtn').hidden,true);
+ assert.ok(referenceHarness.requireExport(),'Draft export does not require review tick');
  $('qpReferenceReviewed').checked=true;referenceHarness.updateExport();
  assert.equal($('qpReferencePrintBtn').disabled,false);
  const reviewArea=referenceHarness.area(false);
@@ -566,7 +569,7 @@ console.log('PASS V46 DOM auto question paper: class 10, unit choices, bilingual
  assert.match(reviewArea.textContent,/Test Address/);
  assert.match(reviewArea.textContent,/Term Exam · 2083/);
  assert.equal($('qpReferenceDraftPreview').firstElementChild.outerHTML,reviewArea.outerHTML);
- $('qpPaperYear').value='2084';assert.throws(()=>referenceHarness.requireExport(),/समीक्षा पुष्टि/);$('qpPaperYear').value='2083';
+ $('qpPaperYear').value='2084';assert.throws(()=>referenceHarness.requireExport(),/Draft फेरि Generate/);$('qpPaperYear').value='2083';
  assert.equal(reviewArea.querySelectorAll('.qp-paper-body .qp-q').length,1);
  assert.equal(reviewArea.querySelectorAll('.qp-matching-table tr').length,7);
  assert.equal(reviewArea.querySelectorAll('.qp-matching-table th,.qp-matching-table td').length,14);
@@ -581,7 +584,8 @@ console.log('PASS V46 DOM auto question paper: class 10, unit choices, bilingual
  assert.equal($('qpReferenceAnswerText').textContent,'');
  assert.equal($('qpReferenceExportActions').hidden,true);
  assert.equal($('qpReferencePrintBtn').disabled,true);
- assert.throws(()=>referenceHarness.requireExport(),/समीक्षा पुष्टि/);
+ assert.equal($('qpPrintPaperBtn').hidden,false);
+ assert.throws(()=>referenceHarness.requireExport(),/Draft फेरि Generate/);
  referenceHarness.clear();
  assert.ok($('qpReferenceDraftPreview').hidden);
  referenceHarness.logout();
