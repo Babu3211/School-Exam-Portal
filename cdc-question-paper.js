@@ -492,8 +492,14 @@ function renderPaperPreview(paper = generatedPaper) {
     </div><div class="qp-paper-end" style="text-align:center;margin-top:25px;font-weight:700">— प्रश्नपत्र समाप्त —</div>
   </div>`;
 }
+function assertQuestionPaperExportAccess(paper){
+ const uid=auth.currentUser?.uid;
+ if(!uid||!paper||(!isAdmin()&&(paper.createdBy!==uid||!roleCanTeach(paper.className,paper.subject,paper.section||""))))
+  throw Error("आफूले बनाएको र आफूलाई तोकिएको कक्षा/विषयको प्रश्नपत्र मात्र Export गर्न मिल्छ।");
+}
 function printPaper(paper = generatedPaper, includeAnswers = false) {
   if (!paper) throw Error("पहिले प्रश्नपत्र Generate गर्नुहोस्।");
+  assertQuestionPaperExportAccess(paper);
   if(Number(paper.gradeNumber)===9){try{assertGrade9ExamPaperMatches(paper);}catch(e){message(e.message,true);return;}}
   if(paper.qualityReport?.teacherReviewRequired&&$("qpAutoReviewed")?.checked!==true){
    message("प्रश्नपत्र र उत्तरकुञ्जिका समीक्षा पुष्टि गरेपछि मात्र Print गर्न मिल्छ।",true);
@@ -529,7 +535,7 @@ function printQuestionHtml(html,title){
  try{window.print();}catch(error){cleanup();throw Error("Print खोल्न सकिएन। Word निर्यात प्रयोग गर्नुहोस्।");}
 }
 async function exportQuestionPaperWord(paper=generatedPaper){
- if(!paper||!roleCanTeach(paper.className,paper.subject,paper.section||""))throw Error("यस प्रश्नपत्रमा Export अनुमति छैन।");
+ assertQuestionPaperExportAccess(paper);
  if(Number(paper.gradeNumber)===9)assertGrade9ExamPaperMatches(paper);
  if(paper.qualityReport?.teacherReviewRequired&&$("qpAutoReviewed")?.checked!==true)throw Error("प्रश्नपत्रको भाषा, Grid, चित्र र उत्तर समीक्षा पुष्टि गर्नुहोस्।");
  const area=$("qpPaperPreview")?.querySelector("#qpPrintArea");
@@ -537,6 +543,7 @@ async function exportQuestionPaperWord(paper=generatedPaper){
  const uid=auth.currentUser?.uid;
  const figurePngs=await rasterizePaperFigures(area);
  if(!uid||auth.currentUser?.uid!==uid||paper!==generatedPaper||$("qpPaperPreview")?.querySelector("#qpPrintArea")!==area||!roleCanTeach(paper.className,paper.subject,paper.section||"")||(paper.qualityReport?.teacherReviewRequired&&$("qpAutoReviewed")?.checked!==true))throw Error("Export गर्दा Login, प्रश्नपत्र वा समीक्षा परिवर्तन भयो। पुनः Export गर्नुहोस्।");
+ assertQuestionPaperExportAccess(paper);
  const bytes=buildQuestionPaperDocx(area,{figurePngs});
  const filename=("SMSS-"+String(paper.className||"Class")+"-"+String(paper.subject||"Subject")).replace(/[^\p{L}\p{M}\p{N}_-]+/gu,"-").slice(0,100)+".docx";
  offerQuestionWordDownload(bytes,filename);
@@ -879,7 +886,7 @@ async function loadPaperHistory({required=false}={}) {
   if(!stillCurrent())return false;
   savedPapers=snap.docs.map(d=>({id:d.id,...d.data()}))
    .sort((a,b)=>Number(b.createdAt?.seconds||0)-Number(a.createdAt?.seconds||0));
-  body.innerHTML=savedPapers.length?savedPapers.map(p=>`<tr><td>${esc(p.paperTitle)}</td><td>${esc(p.className)}</td><td>${esc(p.subject)}</td><td>${esc(p.fullMarks)}</td><td>${esc(p.durationMinutes)} min</td><td>${esc(p.createdAt?.toDate?p.createdAt.toDate().toLocaleDateString("ne-NP"):"—")}</td><td><button class="qp-btn alt" type="button" data-qp-print-saved="${esc(p.id)}">प्रश्नपत्र</button> <button class="qp-btn alt" type="button" data-qp-answer-saved="${esc(p.id)}">उत्तरकुञ्जिका</button> ${admin||p.createdBy===userId?'<button class="qp-btn danger" type="button" data-qp-delete-paper="'+esc(p.id)+'">Delete</button>':""}</td></tr>`).join(""):'<tr><td colspan="7">अहिलेसम्म प्रश्नपत्र सुरक्षित गरिएको छैन।</td></tr>';
+  body.innerHTML=savedPapers.length?savedPapers.map(p=>`<tr><td>${esc(p.paperTitle)}</td><td>${esc(p.className)}</td><td>${esc(p.subject)}</td><td>${esc(p.fullMarks)}</td><td>${esc(p.durationMinutes)} min</td><td>${esc(p.createdAt?.toDate?p.createdAt.toDate().toLocaleDateString("ne-NP"):"—")}</td><td><button class="qp-btn alt" type="button" data-qp-print-saved="${esc(p.id)}">प्रश्नपत्र</button> <button class="qp-btn alt" type="button" data-qp-answer-saved="${esc(p.id)}">उत्तरकुञ्जिका</button> <button class="qp-btn alt" type="button" data-qp-word-saved="${esc(p.id)}">Word (.docx)</button> ${admin||p.createdBy===userId?'<button class="qp-btn danger" type="button" data-qp-delete-paper="'+esc(p.id)+'">Delete</button>':""}</td></tr>`).join(""):'<tr><td colspan="7">अहिलेसम्म प्रश्नपत्र सुरक्षित गरिएको छैन।</td></tr>';
   return true;
  }catch(err){
   if(!stillCurrent())return false;
@@ -2162,13 +2169,16 @@ document.addEventListener("click",async event=>{
     if(t.id==="qpPaperReloadBtn"&&selectedClass&&selectedSubject)await loadPaperHistory();
     if(t.dataset.qpDeleteQuestion)await deleteQuestion(t.dataset.qpDeleteQuestion);
     if(t.dataset.qpDeletePaper)await deletePaper(t.dataset.qpDeletePaper);
-    if(t.dataset.qpPrintSaved){
-      const paper=savedPapers.find(x=>x.id===t.dataset.qpPrintSaved);
-      if(paper){generatedPaper=paper;renderPaperPreview(paper);printPaper(paper,false);}
-    }
-    if(t.dataset.qpAnswerSaved){
-      const paper=savedPapers.find(x=>x.id===t.dataset.qpAnswerSaved);
-      if(paper){generatedPaper=paper;renderPaperPreview(paper);printPaper(paper,true);}
+    if(t.dataset.qpPrintSaved||t.dataset.qpAnswerSaved||t.dataset.qpWordSaved){
+      const id=t.dataset.qpPrintSaved||t.dataset.qpAnswerSaved||t.dataset.qpWordSaved;
+      const paper=savedPapers.find(x=>x.id===id);
+      assertQuestionPaperExportAccess(paper);
+      clearReferenceDraftPreview();clearQuestionWordDownload();
+      generatedPaper=paper;
+      if($("qpAutoReviewed"))$("qpAutoReviewed").checked=false;
+      renderPaperPreview(paper);updateAutoReviewActions();setQuestionBuilderView("paper");
+      if(t.dataset.qpWordSaved)await exportQuestionPaperWord(paper);
+      else printPaper(paper,!!t.dataset.qpAnswerSaved);
     }
   }catch(err){console.error("Question paper action failed",err);message("कार्य पूरा भएन: "+(err.code||err.message),true);}
 });
