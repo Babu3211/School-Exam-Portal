@@ -93,26 +93,30 @@ for(const [subject,questions,language,duration] of [
  }
  assert.throws(()=>build({...args,avoidSignatures:Array(31).fill('x')}),/Invalid reference paper history/);
  if(subject!=='Science and Technology')continue;
- const selectedTopicIds=args.selectedTopicIds.slice(0,2);
- let previousSignature='';
- for(const seed of [.39,.61]){
-  const p=build({...args,selectedTopicIds,selectedTopicsOnly:true,previousSignature,rng:()=>seed});
-  assert.equal(p.ready,true,subject+' '+p.reason);
-  assert.equal(p.selectedTopicsOnly,true);
-  assert.ok(p.fullMarks>0&&p.fullMarks<75);
-  assert.ok(p.durationMinutes>=15);
-  assert.notEqual(p.signature,previousSignature);
-  previousSignature=p.signature;
-  const selectedIds=p.signature.replace(/^topics:/,'').split('|');
-  const chosen=questions.filter(q=>selectedIds.includes(q.id));
-  assert.ok(chosen.length);
-  assert.ok(chosen.every(q=>selectedTopicIds.includes(q.topicId)));
-  assert.ok(selectedTopicIds.every(t=>chosen.some(q=>q.topicId===t)));
-  assert.equal(p.currentCdcExactApproved,false);
-  assert.equal(p.readyForLive,false);
-  if(subject==='English')assert.doesNotMatch(p.text,/[\u0900-\u097f]/u);
+ for(const selectedTopicIds of [...args.selectedTopicIds.map(id=>[id]),args.selectedTopicIds.slice(0,5),args.selectedTopicIds.slice(5,10),args.selectedTopicIds]){
+  for(const language of ['ne','en','both']){
+   let previousSignature='';
+   for(const seed of [.39,.61]){
+    const p=build({...args,language,selectedTopicIds,selectedTopicsOnly:true,previousSignature,rng:()=>seed});
+    assert.equal(p.ready,true,subject+' '+p.reason);
+    assert.equal(p.selectedTopicsOnly,selectedTopicIds.length<19);
+    assert.ok(p.fullMarks>0&&p.fullMarks<=75);
+    assert.ok(p.durationMinutes>=15);
+    assert.notEqual(p.signature,previousSignature);
+    previousSignature=p.signature;
+    const selectedIds=p.signature.replace(/^topics:/,'').split('|');
+    const chosen=questions.filter(q=>selectedIds.includes(q.id));
+    assert.equal(chosen.length,p.groupCount);
+    assert.ok(chosen.every(q=>selectedTopicIds.includes(q.topicId)));
+    assert.ok(selectedTopicIds.every(t=>chosen.some(q=>q.topicId===t)));
+    assert.equal(p.fullMarks,chosen.reduce((n,q)=>n+q.marks,0));
+    assert.equal(p.answerCount,p.groupCount);
+    assert.equal(p.currentCdcExactApproved,false);
+    assert.equal(p.readyForLive,false);
+    if(language==='en')assert.doesNotMatch(p.text,/[\u0900-\u097f]/u);
+   }
+  }
  }
-
 }
 assert.match(ui,/avoidSignatures:referencePreviewHistory\.get\(scope\)/);
 assert.match(ui,/\.slice\(0,30\)/);
