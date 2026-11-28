@@ -100,7 +100,7 @@ function pageShell() {
     .qp-grade9[data-qp-view="paper"] :is(#qpTopicCard,#qpBankList,#qpBankEditor,#qpCdcReferences,#qpCatalogAdmin,#qpSavedPapers),
     .qp-grade9[data-qp-view="manage"] :is(#qpTopicCard,#qpPaperComposer,#qpSavedPapers),
     .qp-grade9[data-qp-view="history"] :is(#qpTopicCard,#qpPaperComposer,#qpBankList,#qpBankEditor,#qpCdcReferences,#qpCatalogAdmin){display:none!important}
-    .qp-unit-group[hidden],.qp-topic[hidden]{display:none!important}
+    .qp-unit-group[hidden],.qp-topic[hidden],#qpApp button[hidden],#qpWordDownloadLink[hidden]{display:none!important}
     .qp-unit-group{border:1px solid #dce5f1;border-radius:10px;padding:8px;min-width:0}.qp-unit-group h4{font-size:13px;color:#193b69;margin:0 0 6px}.qp-unit-group .qp-topic{margin:4px 0}.qp-unit-group .qp-topic:has(input:disabled){opacity:.55}
     .qp-topic-next{display:none}.qp-grade9 .qp-topic-next{display:flex}
     .qp-collapsible{margin-top:10px}.qp-collapsible summary{cursor:pointer;color:#2447a7;font-weight:750;padding:8px 0}
@@ -284,8 +284,8 @@ function pageShell() {
       <p class="qp-hint">एक क्लिकमा: कक्षा/विषय, Topic, पूर्णाङ्क र भाषा छान्नुहोस्। उपलब्ध मौलिक अभ्यास प्रश्नबाट ठीक पूर्णाङ्कको Draft तयार हुनेछ। पर्याप्त जाँचिएका प्रश्न नभए गलत प्रश्नपत्र बनाइँदैन। CDC Grid को लागू संस्करण शिक्षकले पुष्टि गर्नुपर्छ।</p>
       <label id="qpOfficialReviewLabel" class="qp-topic" hidden style="margin-top:9px;background:#fff8e9;align-items:center"><input id="qpAutoReviewed" type="checkbox"><span>मैले प्रश्नपत्रको नेपाली वर्णविन्यास (ह्रस्व–दीर्घ), व्याकरण, English grammar, आवश्यक चित्र, पूर्णाङ्क, लागू CDC विशिष्टीकरण तालिका र उत्तरकुञ्जिका पढेर जाँच गरेको छु। <b>जाँच नगरी Save वा Print हुँदैन।</b></span></label>
       <div class="qp-actions"><button class="qp-btn" id="qpSmartGenerateBtn" type="button">एक क्लिकमा Auto Question Paper</button><button class="qp-btn alt" id="qpGenerateBtn" type="button">म्यानुअल Pattern Generate</button><button class="qp-btn alt" id="qpSavePaperBtn" type="button" disabled>प्रश्नपत्र Save</button><button class="qp-btn alt" id="qpPrintPaperBtn" type="button" disabled>प्रश्नपत्र Print / PDF</button><button class="qp-btn alt" id="qpAnswerKeyBtn" type="button" disabled>उत्तरकुञ्जिका Print / PDF</button><button class="qp-btn alt" id="qpWordPaperBtn" type="button" disabled>Word (.docx) Export</button></div>
-      <div class="qp-actions" id="qpReferenceDraftActions" hidden><button class="qp-btn alt" id="qpSelectReferenceTopics" type="button">Select reference topics (75 marks)</button><button class="qp-btn alt" id="qpReferenceDraftBtn" type="button">Generate School Grid Draft (75 marks)</button></div><div id="qpReferenceExportActions" hidden><label class="qp-topic"><input id="qpReferenceReviewed" type="checkbox"><span>मैले विद्यालयको Grid, भाषा, चित्र र उत्तरकुञ्जिका जाँच गरेको छु। यो CDC Exact स्वीकृति होइन।</span></label><div class="qp-actions"><button class="qp-btn alt" id="qpReferencePrintBtn" type="button" disabled>Draft Print / PDF</button><button class="qp-btn alt" id="qpReferenceWordBtn" type="button" disabled>Draft Word (.docx)</button><button class="qp-btn alt" id="qpReferenceKeyBtn" type="button" disabled>Draft Answer Key / PDF</button></div></div><div id="qpReferenceDraftPreview" hidden style="white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:2px solid #c48740;border-radius:8px;background:#fff8e9;color:#482b11;font:inherit" role="status"></div><details id="qpReferenceAnswerReview" hidden style="margin-top:10px;padding:12px;border:1px solid #c48740;border-radius:8px"><summary>Teacher Answer Review / उत्तरकुञ्जिका (not official)</summary><pre id="qpReferenceAnswerText" style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit"></pre></details>
-      <p id="qpPaperMessage" class="qp-hint" role="status"></p>
+      <div class="qp-actions" id="qpReferenceDraftActions" hidden><button class="qp-btn alt" id="qpSelectReferenceTopics" type="button">Select reference topics (75 marks)</button><button class="qp-btn alt" id="qpReferenceDraftBtn" type="button">Generate School Grid Draft (75 marks)</button></div><div id="qpReferenceExportActions" hidden><label class="qp-topic"><input id="qpReferenceReviewed" type="checkbox"><span>मैले विद्यालयको Grid, भाषा, चित्र र उत्तरकुञ्जिका जाँच गरेको छु। (Draft निर्यात गर्न यो टिक अनिवार्य छैन।) यो CDC Exact स्वीकृति होइन।</span></label><div class="qp-actions"><button class="qp-btn alt" id="qpReferencePrintBtn" type="button" disabled>Draft Print / PDF</button><button class="qp-btn alt" id="qpReferenceWordBtn" type="button" disabled>Draft Word (.docx)</button><button class="qp-btn alt" id="qpReferenceKeyBtn" type="button" disabled>Draft Answer Key / PDF</button></div></div><div id="qpReferenceDraftPreview" hidden style="white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:2px solid #c48740;border-radius:8px;background:#fff8e9;color:#482b11;font:inherit" role="status"></div><details id="qpReferenceAnswerReview" hidden style="margin-top:10px;padding:12px;border:1px solid #c48740;border-radius:8px"><summary>Teacher Answer Review / उत्तरकुञ्जिका (not official)</summary><pre id="qpReferenceAnswerText" style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit"></pre></details>
+      <a id="qpWordDownloadLink" class="qp-btn alt" hidden style="margin-top:8px" download>Download Word file / पुनः डाउनलोड</a><p id="qpPaperMessage" class="qp-hint" role="status"></p>
       <div id="qpPaperPreview" style="margin-top:14px"><p class="qp-hint">Topic छानेर प्रश्नपत्र Auto Generate गर्नुहोस्।</p></div>
     </div>
 
@@ -424,6 +424,21 @@ function renderQuestionRows() {
     <td>${q.createdBy===auth.currentUser?.uid||isAdmin()?'<button class="qp-btn danger" type="button" data-qp-delete-question="'+esc(q.id)+'">Delete</button>':'—'}</td>
   </tr>`).join("");
 }
+function clearQuestionWordDownload(){
+ const link=$("qpWordDownloadLink");if(!link)return;
+ const url=link.getAttribute("href");if(url?.startsWith("blob:"))URL.revokeObjectURL(url);
+ link.removeAttribute("href");link.hidden=true;
+}
+function offerQuestionWordDownload(bytes,filename){
+ clearQuestionWordDownload();
+ const link=$("qpWordDownloadLink");if(!link)throw Error("Word डाउनलोड लिंक उपलब्ध छैन।");
+ link.href=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}));
+ link.download=filename;link.hidden=false;
+ // Keep the explicit link available for mobile browsers that block an
+ // automatic download after asynchronous figure rendering.
+ try{link.click();}catch(error){console.warn("Automatic Word download blocked",error);}
+ message("Word तयार भयो। डाउनलोड सुरु नभए Download Word file लिंक थिच्नुहोस्।");
+}
 function updateAutoReviewActions(){
  const reviewLabel=$("qpOfficialReviewLabel");if(reviewLabel)reviewLabel.hidden=!generatedPaper;
  const ready=!!generatedPaper&&(!generatedPaper.qualityReport?.teacherReviewRequired||
@@ -431,6 +446,7 @@ function updateAutoReviewActions(){
  for(const id of ["qpSavePaperBtn","qpPrintPaperBtn","qpAnswerKeyBtn","qpWordPaperBtn"])if($(id))$(id).disabled=!ready;
 }
 function invalidateGeneratedQuestionPaper(){
+ clearQuestionWordDownload();
  generatedPaper=null;
  if($("qpAutoReviewed"))$("qpAutoReviewed").checked=false;
  updateAutoReviewActions();
@@ -478,26 +494,42 @@ function renderPaperPreview(paper = generatedPaper) {
   </div>`;
 }
 function printPaper(paper = generatedPaper, includeAnswers = false) {
-  if (!paper) return;
+  if (!paper) throw Error("पहिले प्रश्नपत्र Generate गर्नुहोस्।");
   if(Number(paper.gradeNumber)===9){try{assertGrade9ExamPaperMatches(paper);}catch(e){message(e.message,true);return;}}
   if(paper.qualityReport?.teacherReviewRequired&&$("qpAutoReviewed")?.checked!==true){
    message("प्रश्नपत्र र उत्तरकुञ्जिका समीक्षा पुष्टि गरेपछि मात्र Print गर्न मिल्छ।",true);
    return;
   }
   const area = $("qpPaperPreview")?.querySelector("#qpPrintArea");
-  if (!area) return;
-  const w = window.open("", "_blank", "width=900,height=900");
-  if (!w) { message("Print खोल्न Popup अनुमति दिनुहोस्।", true); return; }
+  if (!area) throw Error("प्रश्नपत्र Preview उपलब्ध छैन।");
   const display=value=>esc(paperDisplayText(value,paper.language,paper.subject));
   const computerModel=grade9ComputerModelGroups(paper);
   const answerQuestions=computerModel?computerModel.flatMap(g=>g.questions):paper.questions;
   const answerSheet = includeAnswers&&paper.questionFormat==="cdc_optional_math_composite"?
    '<div style="page-break-before:always">'+renderCdcCompositePaper(paper,{escapeHtml:esc,answerKey:true})+'</div>':
    includeAnswers ? '<section style="page-break-before:always;font-family:Arial,sans-serif;padding:24px;color:#111"><h2>'+esc(paper.schoolName||"विद्यालय")+'</h2><h3>'+esc(paper.paperTitle||"प्रश्नपत्र")+' — उत्तरकुञ्जिका (शिक्षक प्रति)</h3><p>कक्षा: '+display(paperClassLabel(paper.className,paper.language))+' · विषय: '+display(paperSubjectLabel(paper.subject,paper.language))+'</p><ol style="list-style:none;padding-left:0">'+answerQuestions.map((q,i)=>'<li style="margin:10px 0;line-height:1.6;white-space:pre-line"><b>'+display(i+1)+'. '+display(q.questionText)+'</b><br>उत्तर: '+display(q.answer|| (q.correctOption ? "सही विकल्प "+paperAnswerOption(q.correctOption,paper.language) : "उत्तर संकेत उपलब्ध छैन"))+'</li>').join("")+'</ol></section>' : "";
-  w.document.write('<!doctype html><html lang="ne"><head><meta charset="utf-8"><title>'+esc(paper.paperTitle)+'</title><style>'+PAPER_PRINT_CSS+'</style></head><body>'+area.outerHTML+answerSheet+'</body></html>');
-  w.document.close();
-  w.focus();
-  w.print();
+  printQuestionHtml(area.outerHTML+answerSheet,esc(paper.paperTitle));
+}
+function printQuestionHtml(html,title){
+ let w;
+ try{w=window.open("","_blank","width=900,height=900");}catch(error){console.warn("Print popup blocked",error);}
+ if(w){
+  try{
+   w.document.write('<!doctype html><html lang="ne"><head><meta charset="utf-8"><title>'+title+'</title><style>'+PAPER_PRINT_CSS+'</style></head><body>'+html+'</body></html>');
+   w.document.close();w.focus();w.print();return;
+  }catch(error){console.warn("Print popup unavailable",error);try{w.close();}catch{}}
+ }
+ // Same-window fallback for installed PWA and browsers that block popups.
+ const doc=$("qpPaperPreview").ownerDocument;
+ const old=doc.getElementById("qpLocalPrintRoot");if(old)old.remove();
+ const oldStyle=doc.getElementById("qpLocalPrintStyle");if(oldStyle)oldStyle.remove();
+ const root=doc.createElement("div");root.id="qpLocalPrintRoot";root.innerHTML=html;
+ const style=doc.createElement("style");style.id="qpLocalPrintStyle";
+ style.textContent="#qpLocalPrintRoot{display:none}@media print{"+PAPER_PRINT_CSS+"html,body{height:auto!important;overflow:visible!important}body> :not(#qpLocalPrintRoot){display:none!important}#qpLocalPrintRoot{display:block!important;position:static!important;width:auto!important;overflow:visible!important}}";
+ doc.head.append(style);doc.body.append(root);
+ const cleanup=()=>{root.remove();style.remove();};
+ window.addEventListener("afterprint",cleanup,{once:true});
+ try{window.print();}catch(error){cleanup();throw Error("Print खोल्न सकिएन। Word निर्यात प्रयोग गर्नुहोस्।");}
 }
 async function exportQuestionPaperWord(paper=generatedPaper){
  if(!paper||!roleCanTeach(paper.className,paper.subject,paper.section||""))throw Error("यस प्रश्नपत्रमा Export अनुमति छैन।");
@@ -510,8 +542,7 @@ async function exportQuestionPaperWord(paper=generatedPaper){
  if(!uid||auth.currentUser?.uid!==uid||paper!==generatedPaper||$("qpPaperPreview")?.querySelector("#qpPrintArea")!==area||!roleCanTeach(paper.className,paper.subject,paper.section||"")||(paper.qualityReport?.teacherReviewRequired&&$("qpAutoReviewed")?.checked!==true))throw Error("Export गर्दा Login, प्रश्नपत्र वा समीक्षा परिवर्तन भयो। पुनः Export गर्नुहोस्।");
  const bytes=buildQuestionPaperDocx(area,{figurePngs});
  const filename=("SMSS-"+String(paper.className||"Class")+"-"+String(paper.subject||"Subject")).replace(/[^\p{L}\p{M}\p{N}_-]+/gu,"-").slice(0,100)+".docx";
- const url=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}));
- const link=document.createElement("a");link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ offerQuestionWordDownload(bytes,filename);
 }
 async function loadClassSubjects() {
   const snap = await getDocs(collection(db,"classes"));
@@ -1249,10 +1280,12 @@ const rememberReferencePreview=(scope,signature)=>{
  while(referencePreviewHistory.size>20)referencePreviewHistory.delete(referencePreviewHistory.keys().next().value);
 };
 function updateReferenceExportActions(){
- const reviewed=$("qpReferenceReviewed")?.checked===true;
- for(const id of ["qpReferencePrintBtn","qpReferenceWordBtn","qpReferenceKeyBtn"]){const b=$(id);if(b)b.disabled=!activeReferenceDraft||!reviewed;}
+ for(const id of ["qpReferencePrintBtn","qpReferenceWordBtn","qpReferenceKeyBtn"]){const b=$(id);if(b)b.disabled=!activeReferenceDraft;}
+ // Avoid showing a second, disabled export toolbar for an active draft.
+ for(const id of ["qpPrintPaperBtn","qpWordPaperBtn","qpAnswerKeyBtn"]){const b=$(id);if(b)b.hidden=!!activeReferenceDraft;}
 }
 function resetReferenceDraftOutput(){
+ clearQuestionWordDownload();
  activeReferenceDraft=null;
  const controls=$("qpReferenceExportActions"),review=$("qpReferenceReviewed");
  if(controls)controls.hidden=true;
@@ -1315,7 +1348,7 @@ function generateReferenceDraftPreview(){
  activeReferenceDraft=draft;
  $("qpReferenceExportActions").hidden=false;updateReferenceExportActions();
  rememberReferencePreview(scope,result.signature);
- message("विद्यालयको उपलब्ध Grid अनुसार Draft तयार। शिक्षक समीक्षा गरेपछि Draft PDF/Word निकाल्न मिल्छ। CDC Exact परीक्षा Save/Print अलगै सुरक्षित छ।");
+ message("विद्यालयको उपलब्ध Grid अनुसार Draft तयार। Draft Print / PDF वा Word थिच्नुहोस्। CDC Exact परीक्षा Save/Print अलगै सुरक्षित छ।");
 }
 function generateSchoolGridDraft(){
  assertReferencePreviewScope();
@@ -1332,8 +1365,8 @@ function generateSchoolGridDraft(){
 function requireReferenceExport(){
  assertReferencePreviewScope();
  const d=activeReferenceDraft;
- if(!d||d.uid!==auth.currentUser.uid||d.selection!==verifiedQuestionSelection||d.topicIds!==JSON.stringify(selectedTopicIds())||d.language!==$("qpAutoLanguage").value||d.fullMarks!==Number($("qpPaperFullMarks").value)||d.duration!==Number($("qpPaperDuration").value)||d.paperTitle!==$("qpPaperTitle").value.trim()||d.academicYear!==$("qpPaperYear").value.trim()||$("qpReferenceReviewed")?.checked!==true)
-  throw Error("Draft फेरि Generate गरी शिक्षक समीक्षा पुष्टि गर्नुहोस्।");
+ if(!d||d.uid!==auth.currentUser.uid||d.selection!==verifiedQuestionSelection||d.topicIds!==JSON.stringify(selectedTopicIds())||d.language!==$("qpAutoLanguage").value||d.fullMarks!==Number($("qpPaperFullMarks").value)||d.duration!==Number($("qpPaperDuration").value)||d.paperTitle!==$("qpPaperTitle").value.trim()||d.academicYear!==$("qpPaperYear").value.trim())
+  throw Error("Draft फेरि Generate गर्नुहोस्।");
  return d;
 }
 // Separate reference export: never set generatedPaper, save to Firestore or
@@ -1380,16 +1413,14 @@ function buildReferenceExportArea(d,answerKey=false){
 }
 function printReferenceDraft(answerKey=false){
  const d=requireReferenceExport(),area=buildReferenceExportArea(d,answerKey);
- const w=window.open("","_blank","width=900,height=900");if(!w)throw Error("Print खोल्न Popup अनुमति दिनुहोस्।");
- w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>School Grid Review Draft</title><style>'+PAPER_PRINT_CSS+'</style></head><body>'+area.outerHTML+'</body></html>');w.document.close();w.focus();w.print();
+ printQuestionHtml(area.outerHTML,"School Grid Review Draft");
 }
 async function exportReferenceWord(){
  const d=requireReferenceExport(),area=buildReferenceExportArea(d);
  const figurePngs=await rasterizePaperFigures(area);
  if(requireReferenceExport()!==d)throw Error("Draft परिवर्तन भयो। पुनः Export गर्नुहोस्।");
  const bytes=buildQuestionPaperDocx(area,{figurePngs});
- const url=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}));
- const link=document.createElement("a");link.href=url;link.download="SMSS-Class9-School-Grid-Review-Draft.docx";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ offerQuestionWordDownload(bytes,"SMSS-Class9-School-Grid-Review-Draft.docx");
 }
 async function generateSmartPaper(){
  if(!verifiedQuestionSelection||verifiedQuestionSelection.request!==questionDataLoadEpoch||
