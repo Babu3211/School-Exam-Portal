@@ -327,7 +327,7 @@ const make=(overrides={})=>{
   'getBundledComputerGrid','getCdcOptionalMathGuide',
   'getGrade8ScienceHistoricalPracticePattern','grade9RequiredPaperLanguage'];
  const fn=new Function(...params,'let generatedPaper=null,lastAutoSignature=null;\n'+
-  code('function updateAutoReviewActions()','function renderPaperPreview(')+
+  code('function clearQuestionWordDownload()','function renderPaperPreview(')+
   code('function blueprintForFullMarks(','async function generateSmartPaper()')+
   code('async function generateSmartPaper()','async function savePaper()')+
   'return {run:generateSmartPaper,getPaper:()=>generatedPaper};');
@@ -446,11 +446,33 @@ const fakeWindow={open:()=>({
  document:{write:s=>{generatedPrint=s},close:()=>{}},
  focus:()=>{},print:()=>{printCount++}
 })};
-const printPaper=new Function('$','esc','message','window','generatedPaper','paperSubjectLabel','paperClassLabel','paperAnswerOption','paperDisplayText','PAPER_PRINT_CSS',
+const exportOwnerAuth={currentUser:{uid:'admin-unit'}};
+const exportTeacherRole={active:true,roles:['subject_teacher'],subjectAssignments:[{className:paper.className,subject:paper.subject,section:paper.section}]};
+const exportRoleCanTeach=new Function('role','isAdmin','normal',code('function roleCanTeach(','function pageShell()')+'return roleCanTeach;')(exportTeacherRole,()=>false,v=>String(v||'').trim().toLowerCase());
+const exportPermission=new Function('auth','isAdmin','roleCanTeach',code('function assertQuestionPaperExportAccess(','function printPaper(')+'return assertQuestionPaperExportAccess;')(exportOwnerAuth,()=>false,exportRoleCanTeach);
+exportPermission(paper);
+assert.throws(()=>exportPermission({...paper,createdBy:'other-teacher'}),/आफूले बनाएको/);
+assert.throws(()=>exportPermission({...paper,subject:'English'}),/आफूले बनाएको/);
+assert.throws(()=>exportPermission({...paper,section:'unassigned-section'}),/आफूले बनाएको/);
+exportOwnerAuth.currentUser=null;
+assert.throws(()=>exportPermission(paper),/आफूले बनाएको/);
+exportOwnerAuth.currentUser={uid:'admin-unit'};
+const printPaper=new Function('$','esc','message','window','generatedPaper','paperSubjectLabel','paperClassLabel','paperAnswerOption','paperDisplayText','PAPER_PRINT_CSS','assertQuestionPaperExportAccess',
  code('function printPaper(','async function loadClassSubjects()')+'return printPaper;')(
- $,escape,()=>{},fakeWindow,null,paperSubjectLabel,paperClassLabel,paperAnswerOption,paperDisplayText,PAPER_PRINT_CSS);
+ $,escape,()=>{},fakeWindow,null,paperSubjectLabel,paperClassLabel,paperAnswerOption,paperDisplayText,PAPER_PRINT_CSS,exportPermission);
 printPaper(approved.getPaper(),true);
 assert.equal(printCount,1);
+assert.throws(()=>printPaper({...paper,createdBy:'other-teacher'},false),/आफूले बनाएको/);
+assert.equal(printCount,1);
+assert.match($('qpPaperRows').innerHTML,/प्रश्नपत्र अभिलेख लोड भएन/);
+assert.match(source,/data-qp-word-saved/);
+assert.match(source,/if\(t\.dataset\.qpWordSaved\)await exportQuestionPaperWord\(paper\)/);
+let teacherWordBytes=null;
+const exportWordForTeacher=new Function('$','auth','generatedPaper','roleCanTeach','assertQuestionPaperExportAccess','rasterizePaperFigures','buildQuestionPaperDocx','offerQuestionWordDownload',code('async function exportQuestionPaperWord(','async function loadClassSubjects()')+'return exportQuestionPaperWord;')($,exportOwnerAuth,paper,exportRoleCanTeach,exportPermission,async()=>new Map(),buildQuestionPaperDocx,(bytes)=>{teacherWordBytes=bytes;});
+await exportWordForTeacher(paper);
+assert.ok(teacherWordBytes?.length>1000,'Assigned teacher can export own question paper to Word');
+await assert.rejects(()=>exportWordForTeacher({...paper,createdBy:'other-teacher'}),/आफूले बनाएको/);
+console.log('PASS teacher own-paper Print/Word, owner/assignment/session restrictions and saved Word action');
 assert.match(generatedPrint,/white-space:pre-line/);
 assert.match(generatedPrint,/@page\{size:A4 landscape/);
 assert.match(generatedPrint,/column-count:2/);
@@ -526,7 +548,7 @@ assert.notEqual(repeatNodes[0].value,repeatNodes[1].value);
 console.log('PASS V46 DOM auto question paper: class 10, unit choices, bilingual, review gate, random practice and topic-unit isolation');
 
  // Exercise the real reference UI functions with the actual page shell.
- const referenceHarness=new Function('$','grade9RequiredPaperLanguage',`
+ const referenceHarness=new Function('$','grade9RequiredPaperLanguage','cdcSubjectKey',`
  const auth={currentUser:{uid:'teacher-synthetic'}};
  let selectedClass='Class 9',selectedSubject='Science and Technology',selectedSection='A',questionDataLoadEpoch=1;
  let verifiedQuestionSelection={className:selectedClass,subject:selectedSubject,section:selectedSection,request:1,referenceHeader:{schoolName:'Synthetic School',schoolAddress:'Test Address'}};
@@ -535,9 +557,9 @@ console.log('PASS V46 DOM auto question paper: class 10, unit choices, bilingual
  let next={ready:true,text:'REFERENCE DRAFT — NOT FOR EXAM <img src=x>',answerText:'INDICATIVE ANSWER KEY — TEACHER REVIEW ONLY <script>test</script>',signature:'paper-a',introText:'REFERENCE DRAFT — NOT FOR EXAM',blocks:[{number:1,text:'Question <img src=x>',figureHtml:''}]};
  const buildGrade9ReferencePreview=()=>next;
  const invalidateGeneratedQuestionPaper=()=>{for(const id of ['qpSavePaperBtn','qpPrintPaperBtn','qpAnswerKeyBtn'])$(id).disabled=true;};
- `+code('const referencePreviewHistory=new Map();','async function generateSmartPaper()')+`
+ `+code('function clearQuestionWordDownload()','function updateAutoReviewActions()')+code('const referencePreviewHistory=new Map();','async function generateSmartPaper()')+`
  return {generate:generateReferenceDraftPreview,clear:clearReferenceDraftPreview,fail:()=>{next={ready:false,reason:'Insufficient topics'};},logout:()=>{auth.currentUser=null;},requireExport:requireReferenceExport,updateExport:updateReferenceExportActions,area:(key)=>buildReferenceExportArea(requireReferenceExport(),key)};
- `)($,grade9RequiredPaperLanguage);
+ `)($,grade9RequiredPaperLanguage,cdcSubjectKey);
  $('qpAutoLanguage').value='both';
  $('qpPaperTitle').value='Term Exam';$('qpPaperYear').value='2083';
  assert.ok($('qpReferenceAnswerReview').hidden);
@@ -549,8 +571,11 @@ console.log('PASS V46 DOM auto question paper: class 10, unit choices, bilingual
  assert.equal($('qpReferenceDraftPreview').querySelector('img'),null);
  assert.ok(['qpSavePaperBtn','qpPrintPaperBtn','qpAnswerKeyBtn'].every(id=>$(id).disabled));
  assert.equal($('qpReferenceExportActions').hidden,false);
- assert.equal($('qpReferencePrintBtn').disabled,true);
- assert.throws(()=>referenceHarness.requireExport(),/समीक्षा पुष्टि/);
+ assert.equal($('qpReferencePrintBtn').disabled,false);
+ assert.equal($('qpReferenceWordBtn').disabled,false);
+ assert.equal($('qpReferenceKeyBtn').disabled,false);
+ assert.equal($('qpPrintPaperBtn').hidden,true);
+ assert.ok(referenceHarness.requireExport(),'Draft export is available before review');
  $('qpReferenceReviewed').checked=true;referenceHarness.updateExport();
  assert.equal($('qpReferencePrintBtn').disabled,false);
  const reviewArea=referenceHarness.area(false);
@@ -559,7 +584,7 @@ console.log('PASS V46 DOM auto question paper: class 10, unit choices, bilingual
  assert.match(reviewArea.textContent,/Test Address/);
  assert.match(reviewArea.textContent,/Term Exam · 2083/);
  assert.equal($('qpReferenceDraftPreview').firstElementChild.outerHTML,reviewArea.outerHTML);
- $('qpPaperYear').value='2084';assert.throws(()=>referenceHarness.requireExport(),/समीक्षा पुष्टि/);$('qpPaperYear').value='2083';
+ $('qpPaperYear').value='2084';assert.throws(()=>referenceHarness.requireExport(),/Draft फेरि Generate/);$('qpPaperYear').value='2083';
  assert.equal(reviewArea.querySelectorAll('.qp-paper-body .qp-q').length,1);
  assert.equal(reviewArea.querySelector('img'),null);
  assert.match(referenceHarness.area(true).textContent,/INDICATIVE ANSWER KEY/);
@@ -571,7 +596,8 @@ console.log('PASS V46 DOM auto question paper: class 10, unit choices, bilingual
  assert.equal($('qpReferenceAnswerText').textContent,'');
  assert.equal($('qpReferenceExportActions').hidden,true);
  assert.equal($('qpReferencePrintBtn').disabled,true);
- assert.throws(()=>referenceHarness.requireExport(),/समीक्षा पुष्टि/);
+ assert.equal($('qpPrintPaperBtn').hidden,false);
+ assert.throws(()=>referenceHarness.requireExport(),/Draft फेरि Generate/);
  referenceHarness.clear();
  assert.ok($('qpReferenceDraftPreview').hidden);
  referenceHarness.logout();
@@ -592,6 +618,25 @@ printPaper(nePaper,true);
 assert.match(generatedPrint,/१७/);
 assert.equal(paperDisplayText('print(2 + 3)','ne','Optional Computer Science'),'print(2 + 3)');
 assert.equal(paperDisplayText('12 cm','en','Mathematics'),'12 cm');
+// Actual export helpers with a blocked popup and a mobile download fallback.
+let localPrinted=0,afterPrint=null;
+const localWindow={open:()=>null,addEventListener:(name,fn)=>{if(name==='afterprint')afterPrint=fn;},print:()=>{
+ localPrinted++;
+ assert.match(dom.window.document.getElementById('qpLocalPrintRoot').textContent,/REVIEW DRAFT/);
+ assert.match(dom.window.document.getElementById('qpLocalPrintStyle').textContent,/@page\{size:A4 landscape/);
+}};
+const localPrint=new Function('$','window','PAPER_PRINT_CSS',code('function printQuestionHtml(','async function exportQuestionPaperWord(')+'return printQuestionHtml;')($,localWindow,PAPER_PRINT_CSS);
+localPrint('<section>REVIEW DRAFT</section>','Draft');
+assert.equal(localPrinted,1);afterPrint();
+assert.equal(dom.window.document.getElementById('qpLocalPrintRoot'),null);
+assert.equal(dom.window.document.getElementById('qpLocalPrintStyle'),null);
+const wordLink=$('qpWordDownloadLink');let clicks=0,revoked=[];
+wordLink.click=()=>{clicks++;};
+const downloadHarness=new Function('$','URL','Blob','message',code('function clearQuestionWordDownload()','function updateAutoReviewActions()')+'return {offerQuestionWordDownload,clearQuestionWordDownload};')($,{createObjectURL:()=> 'blob:test-word',revokeObjectURL:url=>revoked.push(url)},dom.window.Blob,()=>{});
+downloadHarness.offerQuestionWordDownload(new Uint8Array([1,2]),'draft.docx');
+assert.equal(wordLink.hidden,false);assert.equal(wordLink.download,'draft.docx');assert.equal(clicks,1);
+downloadHarness.clearQuestionWordDownload();assert.equal(wordLink.hidden,true);assert.deepEqual(revoked,['blob:test-word']);
+console.log('PASS draft export buttons, popup-blocked Print fallback, persistent Word download link and cleanup');
 dom.window.close();
 
 // Real portal shell: library is collapsible, renders all tables and is read-only.
