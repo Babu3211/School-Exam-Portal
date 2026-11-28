@@ -15,7 +15,7 @@ export function referencePreviewTopics({grade,subject,questions=[]}={}){
  if(grade!==9||!Object.hasOwn(planners,cdcSubjectKey(subject)))return [];
  return [...new Set(questions.filter(q=>draft(q)&&q.subject===subject&&typeof q.topicId==='string'&&q.topicId.trim()).map(q=>q.topicId))];
 }
-export function buildGrade9ReferencePreview({grade,subject,fullMarks,durationMinutes,language,questions=[],selectedTopicIds=[],previousSignature='',avoidSignatures=[],rng=Math.random}={}){
+export function buildGrade9ReferencePreview({grade,subject,fullMarks,durationMinutes,language,questions=[],selectedTopicIds=[],previousSignature='',avoidSignatures=[],rng=Math.random,selectedTopicsOnly=false}={}){
  const key=cdcSubjectKey(subject);
  if(grade!==9||!Object.hasOwn(planners,key))throw Error('No review-only reference generator for this grade and subject');
  const requiredDuration=key==='optional_environment'?135:180;
@@ -28,7 +28,39 @@ export function buildGrade9ReferencePreview({grade,subject,fullMarks,durationMin
  const bank=questions.filter(q=>draft(q)&&q.subject===subject);
  const known=new Set(referencePreviewTopics({grade,subject,questions:bank}));
  if(selectedTopicIds.some(id=>!known.has(id)))throw Error('A selected topic has no reference group; select available reference topics');
- const result=planners[key]({grade,subject,fullMarks,durationMinutes,language,questions:bank,selectedTopicIds,previousSignature,avoidSignatures,rng,allowOriginalReferenceDraft:true,allowOriginalSummaryPractice:key==='nepali',allowOriginalReadingPractice:key==='english',currentCurriculumMapPractice:key==='social'});
+ const selected=new Set(selectedTopicIds);
+ const partial=selectedTopicsOnly===true&&selected.size<known.size;
+ const plannerArgs={grade,subject,fullMarks,durationMinutes,language,questions:bank,selectedTopicIds:partial?[...known]:selectedTopicIds,previousSignature:partial?'':previousSignature,avoidSignatures:partial?[]:avoidSignatures,rng,allowOriginalReferenceDraft:true,allowOriginalSummaryPractice:key==='nepali',allowOriginalReadingPractice:key==='english',currentCurriculumMapPractice:key==='social'};
+ let result=planners[key](plannerArgs);
+ if(partial&&result.ready){
+  // Retain complete authored question groups (or the chosen Nepali options)
+  // from a validated full-year plan. No question from an unselected topic
+  // enters the draft. The marks are derived, not inflated to 75.
+  const excluded=new Set([previousSignature,...avoidSignatures].filter(Boolean));
+  const seenFull=[];
+  let accepted=null;
+  for(let attempt=0;attempt<Math.min(31,excluded.size+2)&&result.ready;attempt++){
+   const whole=result.paper.groups||result.paper.questions;
+   const picked=whole.flatMap(g=>{
+    if(key!=='nepali')return selected.has(g.topicId)?[g]:[];
+    const choices=(g.choices||[]).filter(c=>selected.has(c.topicId));
+    if(!choices.length)return [];
+    const answerCount=Math.min(g.answerCount,choices.length);
+    if(!choices.every(c=>Number(c.marks)===Number(choices[0].marks)))throw Error('Selected Nepali options have inconsistent marks');
+    return [{...g,choices,answerCount,marks:answerCount*Number(choices[0].marks)}];
+   });
+   const covered=new Set(picked.flatMap(g=>key==='nepali'?g.choices.map(c=>c.topicId):[g.topicId]));
+   const marks=picked.reduce((n,g)=>n+Number(g.marks??(g.subquestions||g.items||[]).reduce((sum,x)=>sum+Number(x.marks||0),0)),0);
+   const signature='topics:'+picked.flatMap(g=>key==='nepali'?g.choices.map(c=>c.id):[g.id]).sort().join('|');
+   if(picked.length&&Number.isSafeInteger(marks)&&marks>0&&marks<=75&&[...selected].every(t=>covered.has(t))&&!excluded.has(signature)){
+    accepted={...result,signature,referenceLabel:'Selected-topic practice draft — not the full-year CDC Grid. / छानिएका Topic को अभ्यास मात्र।',paper:{...result.paper,fullMarks:marks,durationMinutes:Math.max(15,Math.round(durationMinutes*marks/75)),...(result.paper.groups?{groups:picked}:{questions:picked})}};break;
+   }
+   seenFull.push(result.signature);
+   result=planners[key]({...plannerArgs,avoidSignatures:seenFull});
+  }
+  if(!accepted)return {ready:false,reason:'छानिएका Topic बाट अर्को फरक प्रश्नपत्र बनाउन पर्याप्त प्रश्न उपलब्ध छैनन्। थप Topic छान्नुहोस्।',referenceOnly:true,currentCdcExactApproved:false,readyForLive:false};
+  result=accepted;
+ }
  if(!result.ready)return {ready:false,reason:result.reason,missing:result.shortages||result.shortage||[],referenceOnly:true,currentCdcExactApproved:false,readyForLive:false};
  if(result.currentCdcExactApproved!==false||result.paper.referenceOnly!==true||result.readyForLive!==false)throw Error('Unexpected reference preview state');
  const p=result.paper,groups=p.groups||p.questions;
@@ -86,5 +118,5 @@ export function buildGrade9ReferencePreview({grade,subject,fullMarks,durationMin
  }
  const introText=paperDisplayText(lines.slice(0,starts[0]).join('\n'),language,subject);
  const blocks=starts.map((start,i)=>({number:i+1,text:paperDisplayText(lines.slice(start,starts[i+1]??lines.length).join('\n'),language,subject),figureHtml:figures.find(f=>f.number===i+1)?.html||''}));
- return {ready:true,referenceOnly:true,currentCdcExactApproved:false,readyForLive:false,signature:result.signature,groupCount:groups.length,introText,blocks,text:paperDisplayText(lines.join('\n'),language,subject),answerText:paperDisplayText(answers.join('\n'),language,subject),answerCount,figures,sourceUrl:result.sourceUrl};
+ return {ready:true,referenceOnly:true,currentCdcExactApproved:false,readyForLive:false,selectedTopicsOnly:partial,fullMarks:p.fullMarks,durationMinutes:p.durationMinutes,signature:result.signature,groupCount:groups.length,introText,blocks,text:paperDisplayText(lines.join('\n'),language,subject),answerText:paperDisplayText(answers.join('\n'),language,subject),answerCount,figures,sourceUrl:result.sourceUrl};
 }
