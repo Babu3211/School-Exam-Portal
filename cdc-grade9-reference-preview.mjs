@@ -29,7 +29,7 @@ export function buildGrade9ReferencePreview({grade,subject,fullMarks,durationMin
  const known=new Set(referencePreviewTopics({grade,subject,questions:bank}));
  if(selectedTopicIds.some(id=>!known.has(id)))throw Error('A selected topic has no reference group; select available reference topics');
  const selected=new Set(selectedTopicIds);
- const partial=selectedTopicsOnly===true&&selected.size<known.size;
+ const partial=key==='science'&&selectedTopicsOnly===true&&selected.size<known.size;
  const plannerArgs={grade,subject,fullMarks,durationMinutes,language,questions:bank,selectedTopicIds:partial?[...known]:selectedTopicIds,previousSignature:partial?'':previousSignature,avoidSignatures:partial?[]:avoidSignatures,rng,allowOriginalReferenceDraft:true,allowOriginalSummaryPractice:key==='nepali',allowOriginalReadingPractice:key==='english',currentCurriculumMapPractice:key==='social'};
  let result=planners[key](plannerArgs);
  if(partial&&result.ready){
