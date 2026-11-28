@@ -2,6 +2,33 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {subjectsForGrade,assessmentThemeReference} from './primary-assessment-reference.mjs';
 const catalogue=JSON.parse(readFileSync(new URL('./primary-assessment-reference-2083.json',import.meta.url),'utf8'));
+// Independent denominator check from CDC Grade 4–5 Student Assessment Guide 2083,
+// user-provided 149-page PDF, SHA256 7a648c7411defa4ef940684619373e43c4d3ba1e9e3a45c66fcc660a6c1d29bc.
+// Each count comes from the printed 4 × N denominator, not the V46 catalogue.
+// Grade 5 arithmetic starts on PDF page 87 and its denominator is on page 88.
+// Science is pinned separately in test-primary-assessment-teacher-worksheet.mjs.
+const guideDenominators=[
+ ['4','nepali',18,Array(15).fill(6)],
+ ['5','nepali',33,Array(15).fill(6)],
+ ['4','english',48,[7,5,4,5,5,4,5,4,4,5,4,4,4,4,5,4]],
+ ['5','english',64,[7,6,5,6,4,5,4,4,5,4,5,4,5,5,5,4,5]],
+ ['4','mathematics',81,[4,11,10,3,2]],
+ ['5','mathematics',[86,87,89,90,91],[5,10,7,4,4]],
+ ['4','socialstudies',92,[4,5,5,3,4,5,6]],
+ ['5','socialstudies',99,[4,5,5,4,3,5,6]],
+ ['4','healthphysicalcreativeart',123,[5,6,6,10,5,4,10,12,6,7,7,5,3]],
+ ['5','healthphysicalcreativeart',136,[5,6,6,10,5,4,10,12,6,7,8,6,3]]
+];
+for(const [grade,subject,start,counts] of guideDenominators){
+ const ref=assessmentThemeReference({catalogue,grade,subject});
+ const pages=Array.isArray(start)?start:counts.map((_,i)=>start+i);
+ const label='CDC 2083 Grade '+grade+' '+subject;
+ assert.deepEqual(ref.rows.map(r=>r.count),counts,label+' counts');
+ assert.deepEqual(ref.rows.map(r=>r.fullMarks),counts.map(n=>n*4),label+' full marks');
+ assert.deepEqual(ref.rows.map(r=>r.page),pages,label+' start pages');
+ assert.equal(ref.rawFullMarks,counts.reduce((sum,n)=>sum+4*n,0),label+' total');
+}
+console.log('PASS CDC 2083 independent PDF denominators and source pages: 113 non-science upper-primary themes; science tested separately; text certification not implied.');
 let themes=0;
 for(const grade of ['4','5'])for(const [subject] of subjectsForGrade(grade)){
  const ref=assessmentThemeReference({catalogue,grade,subject});
