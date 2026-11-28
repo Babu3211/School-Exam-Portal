@@ -446,11 +446,33 @@ const fakeWindow={open:()=>({
  document:{write:s=>{generatedPrint=s},close:()=>{}},
  focus:()=>{},print:()=>{printCount++}
 })};
-const printPaper=new Function('$','esc','message','window','generatedPaper','paperSubjectLabel','paperClassLabel','paperAnswerOption','paperDisplayText','PAPER_PRINT_CSS',
+const exportOwnerAuth={currentUser:{uid:'admin-unit'}};
+const exportTeacherRole={active:true,roles:['subject_teacher'],subjectAssignments:[{className:paper.className,subject:paper.subject,section:paper.section}]};
+const exportRoleCanTeach=new Function('role','isAdmin','normal',code('function roleCanTeach(','function pageShell()')+'return roleCanTeach;')(exportTeacherRole,()=>false,v=>String(v||'').trim().toLowerCase());
+const exportPermission=new Function('auth','isAdmin','roleCanTeach',code('function assertQuestionPaperExportAccess(','function printPaper(')+'return assertQuestionPaperExportAccess;')(exportOwnerAuth,()=>false,exportRoleCanTeach);
+exportPermission(paper);
+assert.throws(()=>exportPermission({...paper,createdBy:'other-teacher'}),/आफूले बनाएको/);
+assert.throws(()=>exportPermission({...paper,subject:'English'}),/आफूले बनाएको/);
+assert.throws(()=>exportPermission({...paper,section:'unassigned-section'}),/आफूले बनाएको/);
+exportOwnerAuth.currentUser=null;
+assert.throws(()=>exportPermission(paper),/आफूले बनाएको/);
+exportOwnerAuth.currentUser={uid:'admin-unit'};
+const printPaper=new Function('$','esc','message','window','generatedPaper','paperSubjectLabel','paperClassLabel','paperAnswerOption','paperDisplayText','PAPER_PRINT_CSS','assertQuestionPaperExportAccess',
  code('function printPaper(','async function loadClassSubjects()')+'return printPaper;')(
- $,escape,()=>{},fakeWindow,null,paperSubjectLabel,paperClassLabel,paperAnswerOption,paperDisplayText,PAPER_PRINT_CSS);
+ $,escape,()=>{},fakeWindow,null,paperSubjectLabel,paperClassLabel,paperAnswerOption,paperDisplayText,PAPER_PRINT_CSS,exportPermission);
 printPaper(approved.getPaper(),true);
 assert.equal(printCount,1);
+assert.throws(()=>printPaper({...paper,createdBy:'other-teacher'},false),/आफूले बनाएको/);
+assert.equal(printCount,1);
+assert.match($('qpPaperRows').innerHTML,/प्रश्नपत्र अभिलेख लोड भएन/);
+assert.match(source,/data-qp-word-saved/);
+assert.match(source,/if\(t\.dataset\.qpWordSaved\)await exportQuestionPaperWord\(paper\)/);
+let teacherWordBytes=null;
+const exportWordForTeacher=new Function('$','auth','generatedPaper','roleCanTeach','assertQuestionPaperExportAccess','rasterizePaperFigures','buildQuestionPaperDocx','offerQuestionWordDownload',code('async function exportQuestionPaperWord(','async function loadClassSubjects()')+'return exportQuestionPaperWord;')($,exportOwnerAuth,paper,exportRoleCanTeach,exportPermission,async()=>new Map(),buildQuestionPaperDocx,(bytes)=>{teacherWordBytes=bytes;});
+await exportWordForTeacher(paper);
+assert.ok(teacherWordBytes?.length>1000,'Assigned teacher can export own question paper to Word');
+await assert.rejects(()=>exportWordForTeacher({...paper,createdBy:'other-teacher'}),/आफूले बनाएको/);
+console.log('PASS teacher own-paper Print/Word, owner/assignment/session restrictions and saved Word action');
 assert.match(generatedPrint,/white-space:pre-line/);
 assert.match(generatedPrint,/@page\{size:A4 landscape/);
 assert.match(generatedPrint,/column-count:2/);
