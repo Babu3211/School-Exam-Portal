@@ -270,3 +270,23 @@ import {summarizeMigratedAssessmentEvidence,migratedAssessmentEvidenceText} from
  assert.equal(total,73);
  console.log('PASS CDC Grade 4 English 73 read-only reference indicators, unchanged draft source identity');
 }
+
+{
+ let total=0;
+ for(const theme of catalogue.rows['5:english']){
+  const rows=v46LanguageHealthThemeRows('5','english',theme.theme,theme.count);
+  const model={grade:'5',key:'english',writeAuthorized:false,officialAssessmentApproved:false,themes:[{...theme,sourceRows:rows}]};
+  const before=JSON.stringify(model.themes[0].sourceRows);
+  const slots=draftThemeSlots(model,0);
+  assert.equal(slots.length,theme.count);
+  assert.ok(slots.every((s,i)=>s.cdcReference?.page===theme.page&&s.cdcReference.text&&s.sourceText===rows[i]));
+  assert.equal(JSON.stringify(model.themes[0].sourceRows),before);
+  assert.ok(draftThemeSlots({...model,themes:[{...model.themes[0],sourceRows:rows.map((r,i)=>i===0?{...r,title:'Changed legacy row'}:r)}]},0).every(s=>!s.cdcReference));
+  if(theme.page===64)assert.equal(slots[0].cdcReference.text,'Respond to simple questions in areas of immediate needs or on familiar topics.');
+  if(theme.page===65)assert.equal(slots[4].cdcReference.skill,'Reading');
+  if(theme.page===79)assert.equal(slots[3].cdcReference.text,'rite paragraph expressing argument.');
+  total+=slots.length;
+ }
+ assert.equal(total,83);
+ console.log('PASS CDC Grade 5 English 83 read-only reference indicators, unchanged draft source identity');
+}
