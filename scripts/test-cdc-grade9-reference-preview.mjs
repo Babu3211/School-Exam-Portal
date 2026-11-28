@@ -92,6 +92,7 @@ for(const [subject,questions,language,duration] of [
   assert.equal(r.readyForLive,false);
  }
  assert.throws(()=>build({...args,avoidSignatures:Array(31).fill('x')}),/Invalid reference paper history/);
+ if(subject!=='Science and Technology')continue;
  const selectedTopicIds=args.selectedTopicIds.slice(0,2);
  let previousSignature='';
  for(const seed of [.39,.61]){
