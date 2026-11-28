@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smss-pwa-v140-grade9-nepali-grammar-layout';
+const CACHE_NAME = 'smss-pwa-v141-question-export-fix';
 const APP_SHELL = [
   './',
   './index.html',
