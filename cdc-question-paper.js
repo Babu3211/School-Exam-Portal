@@ -1151,7 +1151,7 @@ function updateAutoGridStatus(){
      "। २०७८ स्रोतका Grid/Model अङ्कमा अन्तर र २०८२ मूल PDF जाँच बाँकी।"+
      " विद्यालयमा २०८३ CDC Exact भनेर प्रिन्ट गरिँदैन।";
    }else if(gradeNumber(selectedClass)===9&&target===75&&referencePreviewTopics({grade:9,subject:selectedSubject,questions:bundledPracticeQuestions}).length){
-    el.textContent="सबै Topic छानेमा ७५ अङ्कको School Grid Draft; आवश्यक Topic मात्र छानेमा तिनको अङ्कभारअनुसार Draft तयार हुन्छ। Word/PDF निकाल्न मिल्छ। CDC Exact होइन।";
+    el.textContent=cdcSubjectKey(selectedSubject)==="science"?"सबै Topic छानेमा ७५ अङ्कको School Grid Draft; आवश्यक Topic मात्र छानेमा तिनको अङ्कभारअनुसार Draft तयार हुन्छ। Word/PDF निकाल्न मिल्छ। CDC Exact होइन।":"७५ अङ्कको School Grid Draft तयार छ। सबै आवश्यक Unit/Topic छानेर Auto Generate गर्नुहोस्। Word/PDF निकाल्न मिल्छ। CDC Exact होइन।";
    }else el.textContent=target+
     " अंकको मूल CDC Unit-wise Grid का सबै अङ्कभार पङ्क्ति प्रणालीमा अझै प्रमाणित छैनन्। गलत प्रश्नपत्र नबनोस् भनेर Exact मोड रोकिएको छ।";
   }
@@ -1332,8 +1332,9 @@ function generateReferenceDraftPreview(){
  const topicIds=selectedTopicIds(),language=$("qpAutoLanguage").value;
  const required=grade9RequiredPaperLanguage(9,selectedSubject);
  if(!["ne","en","both"].includes(language)||(required!=="both"&&required&&language!==required))throw Error("विषयको भाषा नियमअनुसार प्रश्नपत्र तयार गर्नुहोस्।");
- const scope=JSON.stringify([auth.currentUser.uid,selectedClass,selectedSubject,selectedSection,75,...topicIds.slice().sort()]);
- const result=buildGrade9ReferencePreview({selectedTopicsOnly:true,grade:9,subject:selectedSubject,fullMarks:Number($("qpPaperFullMarks").value),durationMinutes:Number($("qpPaperDuration").value),language,questions:bundledPracticeQuestions,selectedTopicIds:topicIds,avoidSignatures:referencePreviewHistory.get(scope)||[]});
+ const scienceTopicMode=cdcSubjectKey(selectedSubject)==="science";
+ const scope=JSON.stringify([auth.currentUser.uid,selectedClass,selectedSubject,selectedSection,75,...(scienceTopicMode?topicIds.slice().sort():[])]);
+ const result=buildGrade9ReferencePreview({selectedTopicsOnly:scienceTopicMode,grade:9,subject:selectedSubject,fullMarks:Number($("qpPaperFullMarks").value),durationMinutes:Number($("qpPaperDuration").value),language,questions:bundledPracticeQuestions,selectedTopicIds:topicIds,avoidSignatures:referencePreviewHistory.get(scope)||[]});
  const box=$("qpReferenceDraftPreview");
  if(!result.ready){box.textContent="प्रश्नपत्र तयार भएन: "+result.reason;box.hidden=false;return;}
  if(result.selectedTopicsOnly){$("qpPaperFullMarks").value=String(result.fullMarks);$("qpPaperDuration").value=String(result.durationMinutes);}
@@ -1434,7 +1435,7 @@ async function generateSmartPaper(){
   });
   if(grouped)return generateOptionalMathCompositePaper(grouped);
  }
- if(strict&&!selectedBlueprint&&gradeNumber(selectedClass)===9&&referencePreviewTopics({grade:9,subject:selectedSubject,questions:bundledPracticeQuestions}).length)
+ if(strict&&!selectedBlueprint&&gradeNumber(selectedClass)===9&&(target===75||cdcSubjectKey(selectedSubject)==="science")&&referencePreviewTopics({grade:9,subject:selectedSubject,questions:bundledPracticeQuestions}).length)
   return generateSchoolGridDraft();
  if(strict&&!selectedBlueprint)
   throw Error("यस कक्षा/विषय/पूर्णाङ्कको मूल CDC Grid का सबै पङ्क्ति अझै प्रणालीमा प्रमाणित छैनन्। सही Grid नभई Exact प्रश्नपत्र बनाइँदैन।");
