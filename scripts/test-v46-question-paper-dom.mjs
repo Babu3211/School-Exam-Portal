@@ -548,7 +548,7 @@ assert.notEqual(repeatNodes[0].value,repeatNodes[1].value);
 console.log('PASS V46 DOM auto question paper: class 10, unit choices, bilingual, review gate, random practice and topic-unit isolation');
 
  // Exercise the real reference UI functions with the actual page shell.
- const referenceHarness=new Function('$','grade9RequiredPaperLanguage',`
+ const referenceHarness=new Function('$','grade9RequiredPaperLanguage','cdcSubjectKey',`
  const auth={currentUser:{uid:'teacher-synthetic'}};
  let selectedClass='Class 9',selectedSubject='Science and Technology',selectedSection='A',questionDataLoadEpoch=1;
  let verifiedQuestionSelection={className:selectedClass,subject:selectedSubject,section:selectedSection,request:1,referenceHeader:{schoolName:'Synthetic School',schoolAddress:'Test Address'}};
@@ -559,7 +559,7 @@ console.log('PASS V46 DOM auto question paper: class 10, unit choices, bilingual
  const invalidateGeneratedQuestionPaper=()=>{for(const id of ['qpSavePaperBtn','qpPrintPaperBtn','qpAnswerKeyBtn'])$(id).disabled=true;};
  `+code('function clearQuestionWordDownload()','function updateAutoReviewActions()')+code('const referencePreviewHistory=new Map();','async function generateSmartPaper()')+`
  return {generate:generateReferenceDraftPreview,clear:clearReferenceDraftPreview,fail:()=>{next={ready:false,reason:'Insufficient topics'};},logout:()=>{auth.currentUser=null;},requireExport:requireReferenceExport,updateExport:updateReferenceExportActions,area:(key)=>buildReferenceExportArea(requireReferenceExport(),key)};
- `)($,grade9RequiredPaperLanguage);
+ `)($,grade9RequiredPaperLanguage,cdcSubjectKey);
  $('qpAutoLanguage').value='both';
  $('qpPaperTitle').value='Term Exam';$('qpPaperYear').value='2083';
  assert.ok($('qpReferenceAnswerReview').hidden);
