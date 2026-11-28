@@ -290,3 +290,24 @@ import {summarizeMigratedAssessmentEvidence,migratedAssessmentEvidenceText} from
  assert.equal(total,83);
  console.log('PASS CDC Grade 5 English 83 read-only reference indicators, unchanged draft source identity');
 }
+
+// The Nepali comparison layer must not mutate sourceRows or change rating identities.
+for(const grade of ['4','5']){
+ let total=0;
+ for(const theme of catalogue.rows[grade+':nepali']){
+  const rows=v46LanguageHealthThemeRows(grade,'nepali',theme.theme,theme.count);
+  const model={grade,key:'nepali',writeAuthorized:false,officialAssessmentApproved:false,themes:[{...theme,sourceRows:rows}]};
+  const before=JSON.stringify(model.themes[0].sourceRows);
+  const slots=draftThemeSlots(model,0);
+  assert.equal(slots.length,6);
+  assert.deepEqual(slots.map(s=>s.cdcReference?.skill),['सुनाइ','बोलाइ','पढाइ','लेखाइ','शब्दभण्डार','भाषिक संरचना']);
+  assert.ok(slots.every((s,i)=>s.sourceText===rows[i]&&s.cdcReference.page===theme.page&&s.cdcReference.text));
+  assert.equal(JSON.stringify(model.themes[0].sourceRows),before);
+  assert.ok(draftThemeSlots({...model,themes:[{...model.themes[0],sourceRows:rows.map((r,i)=>i===0?{...r,title:'Changed row'}:r)}]},0).every(s=>!s.cdcReference));
+  if(theme.page===18)assert.equal(slots[0].cdcReference.text,'सुनाइ पाठका आधारमा छलफल गर्न');
+  if(theme.page===47)assert.equal(slots[5].cdcReference.text,'पुरुष र आदर सङ्गतियुक्त वाक्य पहिचान र प्रयोग गर्न');
+  total+=slots.length;
+ }
+ assert.equal(total,90);
+}
+console.log('PASS upper-primary Nepali 180 CDC source comparisons, stable draft identities');

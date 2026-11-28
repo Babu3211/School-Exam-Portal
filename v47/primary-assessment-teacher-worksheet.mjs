@@ -1,3 +1,4 @@
+import {cdcUpperNepaliComparison} from './primary-assessment-cdc-upper-nepali.mjs';
 import {cdcGrade5EnglishComparison} from './primary-assessment-cdc-grade5-english.mjs';
 import {cdcGrade4EnglishComparison} from './primary-assessment-cdc-grade4-english.mjs';
 // Teacher assessment worksheet: verified assignment and source counts only.
@@ -92,10 +93,10 @@ export function draftThemeSlots(model,themeIndex){
  const indicators=model.key==='serophero';
  const n=indicators?theme.scoreBlocks:theme.count;
  if(!Number.isInteger(n)||n<1||n>500||theme.fullMarks!==n*4)throw Error('Invalid worksheet denominator');
- return Object.freeze(Array.from({length:n},(_,i)=>Object.freeze({number:i+1,min:indicators?0:1,max:4,indicatorBlock:indicators,...(theme.sourceRows?.length===n?{sourceText:theme.sourceRows[i],...englishCdcComparison(model,theme,i)}:{})})));
+ return Object.freeze(Array.from({length:n},(_,i)=>Object.freeze({number:i+1,min:indicators?0:1,max:4,indicatorBlock:indicators,...(theme.sourceRows?.length===n?{sourceText:theme.sourceRows[i],...cdcSourceComparison(model,theme,i)}:{})})));
 }
 
-function englishCdcComparison(model,theme,index){
- const ref=cdcGrade4EnglishComparison(model,theme,index)??cdcGrade5EnglishComparison(model,theme,index);
+function cdcSourceComparison(model,theme,index){
+ const ref=cdcGrade4EnglishComparison(model,theme,index)??cdcGrade5EnglishComparison(model,theme,index)??cdcUpperNepaliComparison(model,theme,index);
  return ref?{cdcReference:ref}:{};
 }
