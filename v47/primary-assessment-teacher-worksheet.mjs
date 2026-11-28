@@ -1,3 +1,4 @@
+import {cdcGrade4EnglishComparison} from './primary-assessment-cdc-grade4-english.mjs';
 // Teacher assessment worksheet: verified assignment and source counts only.
 // Never writes observations, assigns privileges, or claims official form parity.
 import {readLocalAssessmentSource} from './primary-assessment-local-source.mjs';
@@ -90,5 +91,5 @@ export function draftThemeSlots(model,themeIndex){
  const indicators=model.key==='serophero';
  const n=indicators?theme.scoreBlocks:theme.count;
  if(!Number.isInteger(n)||n<1||n>500||theme.fullMarks!==n*4)throw Error('Invalid worksheet denominator');
- return Object.freeze(Array.from({length:n},(_,i)=>Object.freeze({number:i+1,min:indicators?0:1,max:4,indicatorBlock:indicators,...(theme.sourceRows?.length===n?{sourceText:theme.sourceRows[i]}:{})})));
+ return Object.freeze(Array.from({length:n},(_,i)=>Object.freeze({number:i+1,min:indicators?0:1,max:4,indicatorBlock:indicators,...(theme.sourceRows?.length===n?{sourceText:theme.sourceRows[i],...(cdcGrade4EnglishComparison(model,theme,i)?{cdcReference:cdcGrade4EnglishComparison(model,theme,i)}:{})}:{})})));
 }

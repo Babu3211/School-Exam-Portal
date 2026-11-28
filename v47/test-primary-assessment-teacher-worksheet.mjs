@@ -251,3 +251,22 @@ import {summarizeMigratedAssessmentEvidence,migratedAssessmentEvidenceText} from
  const upper={...scope,grade:'4'};
  assert.equal(summarizeMigratedAssessmentEvidence({...upper,ordinary:{...ordinary,grade:'4'},indicators:null}).indicatorBlocks,null);
 }
+
+// Exact CDC reference is read-only and does not replace working source rows or draft identity.
+{
+ let total=0;
+ for(const theme of catalogue.rows['4:english']){
+  const rows=v46LanguageHealthThemeRows('4','english',theme.theme,theme.count);
+  const model={grade:'4',key:'english',writeAuthorized:false,officialAssessmentApproved:false,themes:[{...theme,sourceRows:rows}]};
+  const before=JSON.stringify(model.themes[0].sourceRows);
+  const slots=draftThemeSlots(model,0);
+  assert.equal(slots.length,theme.count);
+  assert.ok(slots.every((s,i)=>s.cdcReference?.page===theme.page&&s.cdcReference.text&&s.sourceText===rows[i]));
+  assert.equal(JSON.stringify(model.themes[0].sourceRows),before);
+  assert.ok(draftThemeSlots({...model,themes:[{...model.themes[0],sourceRows:rows.map((r,i)=>i===0?{...r,title:'Changed legacy row'}:r)}]},0).every(s=>!s.cdcReference));
+  if(theme.page===48)assert.equal(slots[0].cdcReference.text,'Recognise familiar words and basic phrases, and expressions related to themselves.');
+  total+=slots.length;
+ }
+ assert.equal(total,73);
+ console.log('PASS CDC Grade 4 English 73 read-only reference indicators, unchanged draft source identity');
+}
