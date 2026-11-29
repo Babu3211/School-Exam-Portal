@@ -8,6 +8,17 @@ import {loadCompleteClassRoster} from './complete-class-roster.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
 
+// Rules require the immutable review to equal the exact source Draft, not
+// merely normalized marks. Compare Firestore timestamps at nanosecond
+// precision; toMillis() can collapse distinct timestamps.
+function sameDraftSnapshot(a,b){
+ if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
+ const {updatedAt:at,...av}=a,{updatedAt:bt,...bv}=b;
+ const valid=t=>t&&Number.isSafeInteger(t.seconds)&&Number.isInteger(t.nanoseconds)&&t.nanoseconds>=0&&t.nanoseconds<1000000000;
+ return !!valid(at)&&!!valid(bt)&&at.seconds===bt.seconds&&at.nanoseconds===bt.nanoseconds&&sameMarkJson(av,bv);
+}
+
+
 export async function savePrivateClassReview({db,api,auth,actor,schoolId,classId,subjectId,examId,expectedRevision,confirmed=false,assertCurrent}){
  validateSchoolId(schoolId);
  const uid=auth?.currentUser?.uid;
@@ -34,7 +45,7 @@ export async function savePrivateClassReview({db,api,auth,actor,schoolId,classId
   verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId:id},expectedStudentIds:ids,stored:draft});
   if(review.exists()){
    const old=review.data();
-   if(old?.format!=='smss-v47-private-class-review-v1'||old.schoolId!==schoolId||old.draftId!==id||old.draft?.revision!==expectedRevision||old.draft.updatedBy!==draft.updatedBy||!sameMarkJson(old.draft.entries,draft.entries)||!sameMarkJson(old.components,config.components))throw Error('Conflicting immutable review; no overwrite');
+   if(old?.format!=='smss-v47-private-class-review-v1'||old.schoolId!==schoolId||old.draftId!==id||old.draft?.revision!==expectedRevision||!sameDraftSnapshot(old.draft,draft)||!sameMarkJson(old.components,config.components))throw Error('Conflicting immutable review; no overwrite');
    return {alreadySaved:true};
   }
   tx.set(reviewRef,{format:'smss-v47-private-class-review-v1',schoolId,draftId:id,draft,components:config.components,reviewedBy:uid,reviewedAt:api.serverTimestamp()});
@@ -78,7 +89,7 @@ export async function loadCurrentPrivateClassReview({db,api,auth,actor,schoolId,
   if(!review.exists()||!stored||Object.keys(stored).sort().join(',')!=='components,draft,draftId,format,reviewedAt,reviewedBy,schoolId'||stored.format!=='smss-v47-private-class-review-v1'||stored.schoolId!==schoolId||stored.draftId!==id||typeof stored.reviewedBy!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(stored.reviewedBy)||stored.draft?.revision!==expectedRevision||!sameMarkJson(stored.components,config.components))throw Error('Missing or changed private review');
   const current=verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId:id},expectedStudentIds:ids,stored:draft});
   const snapshot=verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId:id},expectedStudentIds:ids,stored:stored.draft});
-  if(stored.draft.updatedBy!==draft.updatedBy||!sameMarkJson(snapshot.entries,current.entries))throw Error('Review no longer matches saved Draft');
+  if(!sameDraftSnapshot(stored.draft,draft)||!sameMarkJson(snapshot.entries,current.entries))throw Error('Review no longer matches saved Draft');
   return {entries:snapshot.entries,components,rosterCount:ids.length,reviewedBy:stored.reviewedBy};
  });
  const after=await readRoster();if(!sameMarkJson(after,ids))throw Error('Roster changed during review; reload');
