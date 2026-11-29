@@ -8,3 +8,6 @@ These files are not referenced by Hosting, production Firestore configuration or
 
 ## First emulator result
 Run 46240437647 failed at the first valid five-row advancement: Firestore reported its maximum 1000 expressions. The prototype now advances one row per write, with all validation preserved. This is a candidate correction; the new run must confirm it. Per-student writes make actual Spark quota feasibility a separate blocker, particularly across 20–30 schools; do not adopt this design until measured. No production deployment.
+
+## Atomic roster growth experiment
+A pre-verified synthetic secondary-class manifest may now grow by exactly one unique ID, only in the same atomic commit that creates the matching active student document. Both sides enforce get/getAfter and set differences; stand-alone writes, duplicate or ghost IDs, cross-tenant additions and deletion are denied. Existing proof cursors become stale after the roster revision changes. Initial fixture completeness remains privileged/unverified; the production student import, existing student edits, eligibility, and roster migration are NOT wired to these experimental rules. Do not deploy. New test pending.

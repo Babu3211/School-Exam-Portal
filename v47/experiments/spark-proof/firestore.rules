@@ -85,6 +85,66 @@ service cloud.firestore {
    return prev < ids.size() && p.cursor == prev+1
     && rowAt(prev,entries,ids,components);
   }
+  // Experiment: a pre-verified roster may grow only in the SAME atomic
+  // write as a new active student. Existing student IDs cannot be removed.
+  // Real migration and existing student operations are not integrated.
+  function manifestPath(sid,cls) {
+   return /databases/$(database)/documents/schools/$(sid)/proof_rosters/$(cls);
+  }
+  function studentPath(sid,id) {
+   return /databases/$(database)/documents/schools/$(sid)/students/$(id);
+  }
+  function validNewStudent(sid,cls,d) {
+   return d.keys().hasOnly(['schoolId','class','name','active'])
+    && d.keys().hasAll(['schoolId','class','name','active'])
+    && d.schoolId == sid && d.class == cls && d.active == true
+    && cls in ['6','7','8','9','10'] && d.name is string
+    && d.name.size() >= 2 && d.name.size() <= 160;
+  }
+  function appendOnly(sid,cls,before,after,id) {
+   return after.keys().hasOnly(['schoolId','classId','version','ids','lastAdded'])
+    && after.keys().hasAll(['schoolId','classId','version','ids','lastAdded'])
+    && before.schoolId == sid && before.classId == cls
+    && after.schoolId == sid && after.classId == cls
+    && before.version is int && after.version == before.version+1
+    && id is string && id.matches('^[A-Za-z0-9_-]{1,128}
+   allow get: if request.auth != null && admin(sid);
+   allow create: if request.auth != null && admin(sid) && request.resource.data.cursor == 0 && scope(sid,id,request.resource.data);
+   allow update: if request.auth != null && admin(sid)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cursor'])
+    && scope(sid,id,request.resource.data) && advance(sid,request.resource.data,resource.data.cursor);
+   allow list,delete: if false;
+  }
+  // No client may create trusted fixtures, official pointers, marks or read views.
+ }
+}
+) && after.lastAdded == id
+    && before.ids is list && after.ids is list
+    && before.ids.toSet().size() == before.ids.size()
+    && after.ids.toSet().size() == after.ids.size()
+    && after.ids.size() == before.ids.size()+1 && after.ids.size() <= 1500
+    && !before.ids.hasAny([id])
+    && after.ids.toSet().difference(before.ids.toSet()) == [id].toSet()
+    && before.ids.toSet().difference(after.ids.toSet()).size() == 0;
+  }
+  match /schools/{sid}/proof_rosters/{cls} {
+   allow get: if request.auth != null && admin(sid);
+   allow update: if request.auth != null && admin(sid)
+    && appendOnly(sid,cls,resource.data,request.resource.data,request.resource.data.lastAdded)
+    && !exists(studentPath(sid,request.resource.data.lastAdded))
+    && existsAfter(studentPath(sid,request.resource.data.lastAdded))
+    && validNewStudent(sid,cls,getAfter(studentPath(sid,request.resource.data.lastAdded)).data);
+   allow create,list,delete: if false;
+  }
+  match /schools/{sid}/students/{id} {
+   allow create: if request.auth != null && admin(sid)
+    && validNewStudent(sid,request.resource.data.class,request.resource.data)
+    && appendOnly(sid,request.resource.data.class,
+       get(manifestPath(sid,request.resource.data.class)).data,
+       getAfter(manifestPath(sid,request.resource.data.class)).data,id);
+   allow get: if request.auth != null && admin(sid);
+   allow update,list,delete: if false;
+  }
   match /schools/{sid}/publication_proofs/{id} {
    allow get: if request.auth != null && admin(sid);
    allow create: if request.auth != null && admin(sid) && request.resource.data.cursor == 0 && scope(sid,id,request.resource.data);

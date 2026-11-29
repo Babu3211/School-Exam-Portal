@@ -55,5 +55,32 @@ try{
  await assertFails(admin.doc(base+'/official_marks_pointers/'+id).set({proofId:id}));
  await assertFails(admin.doc(base+'/official_read_views/'+id).set({proofId:id}));
  await assertFails(viewer.doc(proofPath).get());
+ // Independently test atomic append-only roster maintenance.
+ const studentId='s999',studentPath=base+'/students/'+studentId;
+ const student={schoolId:sid,class:'9',name:'New synthetic student',active:true};
+ const nextRoster={schoolId:sid,classId:'9',version:2,ids:[...ids,studentId],lastAdded:studentId};
+ const both=(db,r=nextRoster,s=student)=>{
+  const batch=db.batch();batch.set(db.doc(studentPath),s);batch.set(db.doc(rosterPath),r);return batch.commit();
+ };
+ await assertFails(admin.doc(studentPath).set(student));
+ await assertFails(admin.doc(rosterPath).set(nextRoster));
+ await assertFails(both(teacher));
+ await assertFails(both(viewer));
+ await assertFails(both(foreign));
+ await assertFails(both(admin,{...nextRoster,version:3}));
+ await assertFails(both(admin,{...nextRoster,ids:[...ids.slice(1),studentId,studentId]}));
+ await assertFails(both(admin,{...nextRoster,ids:[...ids.slice(1),'ghost',studentId]}));
+ await assertFails(both(admin,nextRoster,{...student,schoolId:'67890'}));
+ await assertFails(both(admin,nextRoster,{...student,active:false}));
+ assert.equal((await admin.doc(studentPath).get()).exists,false);
+ await assertSucceeds(both(admin));
+ assert.deepEqual((await admin.doc(rosterPath).get()).data(),nextRoster);
+ assert.deepEqual((await admin.doc(studentPath).get()).data(),student);
+ await assertFails(admin.doc(studentPath).delete());
+ await assertFails(admin.doc(studentPath).update({class:'8'}));
+ await assertFails(admin.doc(rosterPath).update({ids,version:1}));
+ // The old proof cannot be recreated against a changed roster.
+ await assertFails(admin.doc(proofPath).update({cursor:12}));
+ console.log('PASS atomic roster append: standalone writes, duplicate/ghost IDs, foreign role, invalid scope and rollback denied.');
  console.log('PASS isolated Spark proof cursor: bounded row validation, skipped rows denied, role/tenant checks, over-maximum and roster revision denials, no official publication.');
 }finally{await env.cleanup()}
