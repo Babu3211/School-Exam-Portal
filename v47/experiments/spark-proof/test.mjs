@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {serverTimestamp} from 'firebase/firestore';
 import {createStudentWithRosterManifest} from './create-student-with-roster.mjs';
+import {saveManifestClassDraft} from './save-manifest-class-draft.mjs';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 const projectId='demo-v47-spark-proof';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Emulator required');
@@ -146,6 +147,7 @@ try{
  const adapterApi={
   doc:(first,...parts)=>parts.length?first.doc(parts.join('/')):first.doc(),
   collection:(db,...parts)=>db.collection(parts.join('/')),
+  serverTimestamp,
   runTransaction:(db,fn)=>db.runTransaction(tx=>fn({
    get:async ref=>{const snap=await tx.get(ref);return {exists:()=>snap.exists,data:()=>snap.data()};},
    set:(ref,data)=>tx.set(ref,data)
@@ -174,6 +176,29 @@ try{
  await assert.rejects(createStudentWithRosterManifest({...args,input:{name:'Missing manifest',class:'8'}}));
  assert.deepEqual((await admin.doc(rosterPath).get()).data(),updatedRoster);
  console.log('PASS actual V47 student validator through atomic manifest transaction; optional details preserved; missing manifest fails closed.');
+ // Existing full-class preflight must accept the new complete manifest,
+ // reject the old roster version and missing rows without any partial write.
+ const manifestTarget=base+'/manifest_draft_experiment/'+draftId;
+ const all=updatedRoster.ids.map(studentId=>({studentId,values:{a:0,b:50}}));
+ const saveArgs={db:admin,api:adapterApi,auth:{currentUser:{uid}},actor,schoolId:sid,classId:'9',subjectId:'math',examId:'final',drafts:all,expectedRosterVersion:3};
+ await assert.rejects(saveManifestClassDraft({...saveArgs,expectedRosterVersion:2}),/Roster changed/);
+ await assert.rejects(saveManifestClassDraft({...saveArgs,drafts:all.slice(1)}),/Complete class/);
+ assert.equal((await admin.doc(manifestTarget).get()).exists,false);
+ const saved=await saveManifestClassDraft(saveArgs);
+ assert.equal(saved.rosterCount,updatedRoster.ids.length);assert.equal(saved.officialMarksWritten,false);
+ const stored=(await admin.doc(manifestTarget).get()).data();
+ assert.equal(stored.rosterVersion,3);assert.equal(stored.draft.revision,1);
+ assert.deepEqual(stored.draft.entries.map(x=>x.studentId),updatedRoster.ids);
+ await assertFails(admin.doc(manifestTarget).set({...stored,rosterVersion:2,draft:{...stored.draft,revision:2,updatedAt:serverTimestamp()}}));
+ await assertFails(admin.doc(manifestTarget).set({...stored,draft:{...stored.draft,revision:2,entries:stored.draft.entries.slice(1),updatedAt:serverTimestamp()}}));
+ for(const db of [teacher,viewer,foreign])await assertFails(db.doc(manifestTarget).get());
+ await assertFails(admin.doc(manifestTarget).delete());
+ await assert.rejects(saveManifestClassDraft(saveArgs),/revision changed/);
+ const newer=await createStudentWithRosterManifest({...args,input:{name:'Third synthetic student',class:'9'}});
+ await assert.rejects(saveManifestClassDraft({...saveArgs,expectedRevision:1}),/Roster changed/);
+ assert.equal((await admin.doc(manifestTarget).get()).data().draft.revision,1);
+ assert.equal((await saveManifestClassDraft({...saveArgs,expectedRosterVersion:4,expectedRevision:1,drafts:[...all,{studentId:newer.id,values:{a:0,b:50}}]})).revision,2);
+ console.log('PASS compact manifest Draft CAS: stale roster, incomplete class, stale revision, cross-school access denied; full updated subject saves one document.');
  // The old proof cannot be recreated against a changed roster.
  await assertFails(admin.doc(proofPath).update({cursor:12}));
  await assertFails(admin.doc(candidatePath).get());

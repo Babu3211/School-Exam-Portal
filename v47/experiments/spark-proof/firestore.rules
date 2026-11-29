@@ -238,6 +238,43 @@ service cloud.firestore {
    allow get: if request.auth != null && admin(sid) && currentCandidate(sid,id,resource.data);
    allow list,update,delete: if false;
   }
+  // Separate experimental Draft envelope, never an official result.
+  // Compact manifest validates current roster version/count, not each arbitrary
+  // entry in the list. Existing client preflight checks all IDs and scores.
+  match /schools/{sid}/mark_settings/{id} {
+   allow get: if request.auth != null && admin(sid);
+   allow list,create,update,delete: if false;
+  }
+  function manifestDraftEnvelope(sid,id,e) {
+   let d=e.draft;
+   let r=get(manifestPath(sid,d.classId)).data;
+   let after=getAfter(manifestPath(sid,d.classId)).data;
+   let c=get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(id)).data;
+   return e.keys().hasOnly(['rosterVersion','draft']) && e.keys().hasAll(['rosterVersion','draft'])
+    && d.keys().hasOnly(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
+    && d.format=='smss-v47-complete-class-draft-v1' && d.state=='draft'
+    && d.schoolId==sid && d.updatedBy==request.auth.uid && d.updatedAt==request.time
+    && d.classId in ['6','7','8','9','10'] && d.examId in ['1st','2nd','3rd','final']
+    && d.settingsId==id && id==d.classId+'_'+d.subjectId+'_'+d.examId
+    && d.revision is int && d.revision>=1
+    && r.schoolId==sid && r.classId==d.classId && r.version==e.rosterVersion
+    && after==r && r.ids is list && r.ids.size()>=1 && r.ids.size()<=1500
+    && d.entries is list && d.entries.size()==r.ids.size() && d.rosterCount==r.ids.size()
+    && c.id==id && c.schoolId==sid && c.classId==d.classId && c.subjectId==d.subjectId
+    && c.examId==d.examId && c.active==true;
+  }
+  match /schools/{sid}/manifest_draft_experiment/{id} {
+   allow get: if request.auth != null && admin(sid);
+   allow create: if request.auth != null && admin(sid)
+    && manifestDraftEnvelope(sid,id,request.resource.data) && request.resource.data.draft.revision==1;
+   allow update: if request.auth != null && admin(sid)
+    && manifestDraftEnvelope(sid,id,request.resource.data)
+    && request.resource.data.draft.revision==resource.data.draft.revision+1
+    && request.resource.data.draft.classId==resource.data.draft.classId
+    && request.resource.data.draft.subjectId==resource.data.draft.subjectId
+    && request.resource.data.draft.examId==resource.data.draft.examId;
+   allow list,delete: if false;
+  }
   // No client may create trusted fixtures, official pointers, marks or read views.
  }
 }
