@@ -34,3 +34,16 @@ assert.ok(activationScript.includes("process.env.V47_RULES_APPROVAL!=='ACTIVATE 
 assert.ok(activationScript.includes('if(blob!==expectedPreviousBlob)throw Error'));
 assert.ok(activation.includes('node v47/test-firestore-emulator.mjs && node v47/test-class-draft-service-emulator.mjs'));
 console.log('PASS exact reviewed Rules activation is manual, consent gated and pinned; raw mark writes remain denied');
+
+// Roster rollout is not part of Rules consent and cannot run from regular pushes.
+const rosterWorkflow=readFileSync(new URL('../.github/workflows/v47-reviewed-roster-activation.yml',import.meta.url),'utf8');
+const rosterScript=read('diagnostics/activate-reviewed-legacy-roster.mjs');
+assert.doesNotMatch(rosterWorkflow,/^  push:/m);
+assert.ok(rosterWorkflow.includes("github.event_name == 'workflow_dispatch'"));
+assert.ok(rosterWorkflow.includes("inputs.approval == 'ACTIVATE REVIEWED V47 ROSTER 300160003'"));
+assert.ok(rosterWorkflow.includes('6670f46ab2344bca9f3c0506b1aeb377c86f1beae39e311906f5707a4998d43a'));
+assert.ok(rosterScript.includes("process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'"));
+assert.ok(rosterScript.includes("key.project_id!==projectId"));
+assert.ok(rosterScript.includes("expectedStudents:192"));
+assert.ok(rosterScript.includes("gitBlob(files[0].content)!==reviewedRules"));
+console.log('PASS exact live roster candidate requires separate manual consent and exact plan/rules');

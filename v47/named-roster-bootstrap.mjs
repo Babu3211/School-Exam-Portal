@@ -6,6 +6,7 @@ import {STUDENT_OPTIONAL_FIELDS,validateStudent} from './student-validation.mjs'
 import {studentDisplayName} from './student-display-name.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {buildDisplayRosterCandidate} from './display-roster-candidate.mjs';
+import {sameMarkJson} from './mark-json-equality.mjs';
 const validId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(id);
 const allowed=new Set(['name','class','schoolId','active',...Object.keys(STUDENT_OPTIONAL_FIELDS)]);
 export function prepareNamedRosterBootstrap({schoolId,students}){
@@ -75,12 +76,31 @@ export async function activateReviewedLegacyRosterInEmulator({firestore,schoolId
  validateSchoolId(schoolId);
  if(projectId!=='demo-smss-v47-browser'||emulatorHost!=='127.0.0.1:8081'||process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!==emulatorHost||firestore.projectId!==projectId)throw Error('Exact isolated emulator required');
  if(approval!=='ACTIVATE SYNTHETIC ROSTERS'||! /^[a-f0-9]{64}$/.test(confirmation??''))throw Error('Exact synthetic approval required');
+ const result=await commitReviewedLegacyRoster({firestore,schoolId,confirmation});
+ return {...result,emulatorOnly:true};
+}
+// Trusted Admin SDK helper: caller must establish explicit operator authority.
+// The same transaction is exercised by the emulator and operator CLI.
+// Never export the underlying manifest contents to callers or logs.
+export async function commitReviewedLegacyRoster({firestore,schoolId,confirmation,expectedStudents}){
+ validateSchoolId(schoolId);
+ if(!/^[a-f0-9]{64}$/.test(confirmation??''))throw Error('Exact reviewed plan required');
  const registry=firestore.doc('schools/'+schoolId);
- return firestore.runTransaction(async tx=>{
-  const p=await inspectLegacyRosterPlan({tx,registry,schoolId});
-  if(p.confirmation!==confirmation)throw Error('Reviewed roster changed');
-  for(const m of p.manifests)tx.create(registry.collection('class_roster_manifests').doc(m.classId),m);
+ const p=await firestore.runTransaction(async tx=>{
+  const plan=await inspectLegacyRosterPlan({tx,registry,schoolId});
+  if(plan.confirmation!==confirmation||(expectedStudents!==undefined&&plan.students!==expectedStudents))throw Error('Reviewed roster changed');
+  for(const m of plan.manifests)tx.create(registry.collection('class_roster_manifests').doc(m.classId),m);
   tx.update(registry,{rosterManifestMode:'ready'});
-  return {schoolId,classes:p.manifests.length,students:p.students,emulatorOnly:true};
+  return plan;
  });
+ // A separate read-only snapshot confirms committed values. If a legitimate
+ // subsequent edit races the check, do not retry or roll back automatically.
+ await firestore.runTransaction(async tx=>{
+  const school=await tx.get(registry),s=school.data();
+  const actual=await tx.get(registry.collection('class_roster_manifests').limit(16));
+  if(!school.exists||s?.id!==schoolId||s.active!==true||s.rosterManifestMode!=='ready'||actual.size!==p.manifests.length)throw Error('Commit verification requires operator inspection');
+  const rows=new Map(actual.docs.map(d=>[d.id,d.data()]));
+  if(p.manifests.some(m=>!sameMarkJson(rows.get(m.classId),m)))throw Error('Commit verification requires operator inspection');
+ },{readOnly:true});
+ return {schoolId,classes:p.manifests.length,students:p.students,manifestActivated:true,verified:true};
 }
