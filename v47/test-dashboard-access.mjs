@@ -115,3 +115,5 @@ assert.match(html,/id="mobileMenuToggle"[^>]*\bhidden\b/);assert.match(readFileS
  assert.match(js,/resetBanner\(\)/);assert.match(js,/bannerSession===selected/);
  console.log('PASS scoped optional school photo, no external URL, logout reset and bounded session load');
 }
+
+assert.deepEqual([...html.matchAll(/class="sidebar-icon" data-quick-icon="([^"]+)"/g)].map(m=>m[1]),['1','3','4','5','6','9','7','8','10','other','4','other','other']);console.log('PASS shared Quick Access artwork mappings');
