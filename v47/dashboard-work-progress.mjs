@@ -27,16 +27,22 @@ export function summarizeDashboardWork({schoolId,classId,term,date,manifests,sub
   if(seen.size!==history.length||history.some(m=>!selected.includes(m.studentId))||new Set(history.map(m=>m.examId)).size>1)return {label:s.name,state:'unknown',message:'पुराना अङ्कको मिलान आवश्यक'};
   return {label:s.name,state:history.length?'unknown':'pending',message:history.length?'पुराना अङ्क अभिलेख '+seen.size+'/'+selected.length+' — प्रमाणीकरण बाँकी':'पुराना अङ्क वा प्रमाणित Draft भेटिएन'};
  });
+ const attendanceTotals={students:0,present:0,absent:0,pending:0};
+ const attendanceIds=new Set();
+ let attendanceVerified=Array.isArray(manifests)&&manifests.length===SCHOOL_CLASSES.length&&new Set(manifests.map(m=>m.classId)).size===SCHOOL_CLASSES.length&&attendance.every(r=>SCHOOL_CLASSES.includes(r.class)&&r.date===date);
  const attendanceRows=SCHOOL_CLASSES.map(cls=>{
-  const ids=roster(cls);if(ids===null)return {label:'Class '+cls,state:'unknown',message:'विद्यार्थी सूची पुष्टि बाँकी'};
-  if(!ids.length)return null;
+  const ids=roster(cls);if(ids===null){attendanceVerified=false;return {label:'Class '+cls,state:'unknown',message:'विद्यार्थी सूची पुष्टि बाँकी'}};
+  for(const id of ids){if(attendanceIds.has(id))attendanceVerified=false;attendanceIds.add(id)}
   const records=attendance.filter(r=>r.class===cls&&r.date===date);
+  if(!ids.length&&!records.length)return null;
   const seen=new Set();let valid=true;
   for(const r of records){try{validateAttendance(r);if(!ids.includes(r.studentId)||seen.has(r.studentId))throw Error('Mismatch');seen.add(r.studentId)}catch{valid=false}}
-  if(!valid)return {label:'Class '+cls,state:'unknown',message:'अभिलेख मिलान आवश्यक'};
-  const count=seen.size;return {label:'Class '+cls,state:count===ids.length?'complete':'pending',message:(count===ids.length?'सम्पन्न':count?'आंशिक':'बाँकी')+' ('+count+'/'+ids.length+')'};
+  if(!valid){attendanceVerified=false;return {label:'Class '+cls,state:'unknown',message:'अभिलेख मिलान आवश्यक'}};
+  const count=seen.size,present=records.filter(r=>r.present===true).length;
+  attendanceTotals.students+=ids.length;attendanceTotals.present+=present;attendanceTotals.absent+=count-present;attendanceTotals.pending+=ids.length-count;
+  return {label:'Class '+cls,state:count===ids.length?'complete':'pending',message:(count===ids.length?'सम्पन्न':count?'आंशिक':'बाँकी')+' ('+count+'/'+ids.length+')'};
  }).filter(Boolean);
- return {markRows,attendanceRows};
+ return {markRows,attendanceRows,attendanceSummary:attendanceVerified?Object.freeze({...attendanceTotals,date,readOnly:true}):null};
 }
 export async function loadDashboardWork({schoolId,uid,role,classId,term,date,readDocument,list,assertSession}){
  if(role!=='school_admin')throw Error('School Admin required');

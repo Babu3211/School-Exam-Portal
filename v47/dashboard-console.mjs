@@ -354,14 +354,15 @@ lock();
 // Automatically connect, without authenticating or opening any school data.
 queueMicrotask(()=>$('dashboardConnect').click());
 
-function resetWorkProgress(){workRequest++;$('markProgressRows').replaceChildren();$('attendanceProgressRows').replaceChildren();$('progressStatus').textContent='कक्षा र परीक्षा छानेर प्रगति हेर्नुहोस्।';$('progressLoad').disabled=false;}
+function clearAttendanceSummary(){$('attendanceDailySummary').hidden=true;$('attendanceSummaryStatus').textContent='';for(const node of document.querySelectorAll('[data-attendance-total]'))node.textContent='—';}
+function resetWorkProgress(){workRequest++;clearAttendanceSummary();$('markProgressRows').replaceChildren();$('attendanceProgressRows').replaceChildren();$('progressStatus').textContent='कक्षा र परीक्षा छानेर प्रगति हेर्नुहोस्।';$('progressLoad').disabled=false;}
 $('sidebarLogout').onclick=()=>$('dashboardLogout').click();
 for(const id of ['progressClass','progressTerm','progressDate'])$(id).onchange=resetWorkProgress;
 $('progressLoad').onclick=async()=>{
  const selected=verified,request=++workRequest,classId=$('progressClass').value,term=$('progressTerm').value,date=$('progressDate').value;
  if(selected?.role!=='school_admin')return;
  const check=()=>{if(workRequest!==request||verified!==selected||auth?.currentUser?.uid!==selected.uid||classId!==$('progressClass').value||term!==$('progressTerm').value||date!==$('progressDate').value)throw Error('Selection changed')};
- $('progressLoad').disabled=true;$('markProgressRows').replaceChildren();$('attendanceProgressRows').replaceChildren();$('progressStatus').textContent='अभिलेख जाँच हुँदैछ…';
+ $('progressLoad').disabled=true;clearAttendanceSummary();$('markProgressRows').replaceChildren();$('attendanceProgressRows').replaceChildren();$('progressStatus').textContent='अभिलेख जाँच हुँदैछ…';
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');check();
   const result=await loadDashboardWork({schoolId:selected.schoolId,uid:selected.uid,role:selected.role,classId,term,date,assertSession:check,readDocument,
@@ -370,6 +371,11 @@ $('progressLoad').onclick=async()=>{
   for(const [target,rows] of [['markProgressRows',result.markRows],['attendanceProgressRows',result.attendanceRows]]){
    for(const row of rows){const li=document.createElement('li');li.dataset.state=row.state;li.textContent=(row.state==='complete'?'✓ ':row.state==='pending'?'◷ ':'? ')+row.label+' — '+row.message;$(target).append(li)}
   }
+  if(result.attendanceSummary){
+   for(const node of document.querySelectorAll('[data-attendance-total]'))node.textContent=String(result.attendanceSummary[node.dataset.attendanceTotal]);
+   $('attendanceDailySummary').hidden=false;
+   $('attendanceSummaryStatus').textContent='छानिएको दिनको अभिलेख मात्र। प्रविष्टि नभएका विद्यार्थीलाई अनुपस्थित मानिएको छैन।';
+  }else $('attendanceSummaryStatus').textContent='विद्यालयभरको हाजिरी सारांश पुष्टि हुन सकेन। कक्षागत अवस्था तल हेर्नुहोस्।';
   $('progressStatus').textContent='जाँचिएको मिति: '+date+'। देखिएका अभिलेख आधिकारिक नतिजा प्रकाशन होइनन्।';
  }catch(e){try{check();$('progressStatus').textContent='प्रगति पुष्टि भएन। '+neError(e)}catch{}}
  finally{try{check();$('progressLoad').disabled=false}catch{}}

@@ -29,3 +29,19 @@ const inactive=await readTeacherDraftProgress({...args,readDocument:async path=>
 assert.equal(Object.keys(inactive).length,0);
 await assert.rejects(readTeacherDraftProgress({...args,list:async()=>[{...duty,schoolId:'99999999'}]}),/duty inventory/);
 console.log('PASS active assigned Teacher draft progress, private values not returned, invalid draft not complete');
+
+{
+ const {SCHOOL_CLASSES}=await import('./class-catalog.mjs');
+ const manifests=SCHOOL_CLASSES.map(classId=>({schoolId,classId,ids:classId==='6'?['p1','p2','p3']:classId==='7'?['p4']:[]}));
+ const records=[{...attendance[0],present:true},{...attendance[1],present:false},{schoolId,studentId:'p4',class:'7',date,present:true}];
+ const result=summarizeDashboardWork({...base,manifests,attendance:records});
+ assert.deepEqual(result.attendanceSummary,{students:4,present:2,absent:1,pending:1,date,readOnly:true});
+ assert.equal(summarizeDashboardWork({...base,manifests,attendance:[]}).attendanceSummary.pending,4);
+ assert.equal(summarizeDashboardWork({...base,manifests,attendance:[...records,records[0]]}).attendanceSummary,null);
+ assert.equal(summarizeDashboardWork({...base,manifests:manifests.slice(1),attendance:records}).attendanceSummary,null);
+ assert.equal(summarizeDashboardWork({...base,manifests,attendance:[...records,{...records[0],class:'8'}]}).attendanceSummary,null);
+ assert.equal(summarizeDashboardWork({...base,manifests,attendance:[...records,{...records[0],date:'2026-11-28'}]}).attendanceSummary,null);
+ assert.equal(summarizeDashboardWork({...base,manifests:manifests.map(m=>m.classId==='8'?{...m,ids:['p1']}:m),attendance:records}).attendanceSummary,null);
+ assert.doesNotMatch(JSON.stringify(result.attendanceSummary),/p1|p2|p3|p4/);
+ console.log('PASS daily attendance summary: present, absent and not-entered distinct; incomplete or inconsistent inventory rejected; no additional reads');
+}

@@ -467,3 +467,12 @@ html,body{max-width:100%;margin:0}
 .verified-school .dashboard-bar-item:nth-child(2) .dashboard-bar{background:#79c68a}
 .verified-school .dashboard-bar-item:nth-child(3) .dashboard-bar{background:#efb66c}
 .verified-school .class-chart-bar{background:linear-gradient(#b5d9fc,#6ba9e2)}
+
+/* Daily attendance totals reuse the existing dashboard progress response. */
+.attendance-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
+.attendance-summary-grid>div{min-width:0;padding:8px;border:1px solid #d5e4f1;border-radius:8px;background:#eef5fd;color:#244a73}
+.attendance-summary-grid>div:nth-child(2){background:#eaf6ed;color:#25613a}
+.attendance-summary-grid>div:nth-child(3){background:#fff0ef;color:#9c3333}
+.attendance-summary-grid>div:nth-child(4){background:#fff5e5;color:#825415}
+.attendance-summary-grid span{display:block;font-size:12px}
+.attendance-summary-grid strong{display:block;font-size:21px;margin-top:3px;font-variant-numeric:tabular-nums}
