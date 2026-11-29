@@ -264,7 +264,7 @@ service cloud.firestore {
     && d.keys().hasOnly(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
     && d.format==format && d.state=='draft'
     && d.schoolId==sid && d.updatedBy==request.auth.uid && d.updatedAt==request.time
-    && d.classId in ['6','7','8','9','10'] && d.examId in ['1st','2nd','3rd','final']
+    && d.classId in ['1','2','3','4','5','6','7','8','9','10'] && d.examId in ['1st','2nd','3rd','final']
     && d.settingsId==id && id==d.classId+'_'+d.subjectId+'_'+d.examId
     && d.revision is int && d.revision>=1
     && r.schoolId==sid && r.classId==d.classId && r.version==e.rosterVersion

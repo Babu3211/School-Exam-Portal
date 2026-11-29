@@ -227,6 +227,37 @@ try{
  await assertFails(teacher.doc(teacherPath).set({...teacherStored,draft:{...teacherStored.draft,revision:2,updatedAt:serverTimestamp()}}));
  assert.equal((await teacher.doc(teacherPath).get()).data().draft.revision,1);
  console.log('PASS compact Teacher Draft CAS: assignment, own namespace, full roster, stale roster and revoked assignment; no official writes.');
+ // Reuse existing primary preflight semantics, not a new assessment schema.
+ // Every grade 1–5 uses the configured achievement count and derived maximum.
+ for(const cls of ['1','2','3','4','5']){
+  const primarySubject='math',primaryId=cls+'_math_final';
+  const pids=['p'+cls+'a','p'+cls+'b','p'+cls+'c'];
+  const primaryComponents=[{key:'count',name:'No. of Learning Achievement',fullMarks:5},{key:'obtained',name:'Obtained Learning Achievement',fullMarks:20}];
+  await seed(async db=>{
+   await db.doc(base+'/proof_rosters/'+cls).set({schoolId:sid,classId:cls,version:1,ids:pids});
+   await db.doc(base+'/mark_settings/'+primaryId).set({id:primaryId,schoolId:sid,classId:cls,subjectId:primarySubject,examId:'final',active:true,components:primaryComponents});
+   await db.doc(base+'/teacher_assignments/'+sid+':teacher1:'+cls+':math').set({schoolId:sid,uid:'teacher1',classId:cls,subjectId:'math',active:true});
+  });
+  const primaryRows=[{studentId:pids[0],values:{count:3,obtained:12}},{studentId:pids[1],values:{count:5,obtained:0}},{studentId:pids[2],isAbsent:true,values:{}}];
+  for(const role of ['school_admin','teacher']){
+   const isTeacher=role==='teacher';
+   const pArgs={...saveArgs,db:isTeacher?teacher:admin,actor:isTeacher?teacherActor:actor,auth:{currentUser:{uid:isTeacher?'teacher1':uid}},classId:cls,subjectId:primarySubject,expectedRosterVersion:1,drafts:primaryRows};
+   const pPath=base+(isTeacher?'/teacher_manifest_drafts/teacher1/class_drafts/':'/manifest_draft_experiment/')+primaryId;
+   for(const values of [{count:3,obtained:13},{count:0,obtained:0},{count:2.5,obtained:4},{count:3,obtained:1.5},{count:3,obtained:''}]){
+    await assert.rejects(saveManifestClassDraft({...pArgs,drafts:[{studentId:pids[0],values},...primaryRows.slice(1)]}),/Complete class/);
+   }
+   await assert.rejects(saveManifestClassDraft({...pArgs,drafts:primaryRows.slice(1)}),/Complete class/);
+   assert.equal((await pArgs.db.doc(pPath).get()).exists,false);
+   const pResult=await saveManifestClassDraft(pArgs);
+   assert.equal(pResult.rosterCount,3);assert.equal(pResult.publicationAllowed,false);
+   const pd=(await pArgs.db.doc(pPath).get()).data().draft;
+   assert.deepEqual(pd.entries.find(r=>r.studentId===pids[0]).values,{count:3,obtained:12});
+   assert.equal(pd.entries.find(r=>r.studentId===pids[1]).values.obtained,0);
+   assert.equal(pd.entries.find(r=>r.studentId===pids[2]).values,null);
+   assert.equal(pd.revision,1);
+  }
+ }
+ console.log('PASS compact primary marks Draft: Classes 1–5 Admin and assigned Teacher, configured count × 4, zero, absence, invalid and incomplete rows denied.');
  // The old proof cannot be recreated against a changed roster.
  await assertFails(admin.doc(proofPath).update({cursor:12}));
  await assertFails(admin.doc(candidatePath).get());

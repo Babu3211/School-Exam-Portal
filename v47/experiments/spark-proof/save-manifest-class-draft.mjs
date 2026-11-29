@@ -5,7 +5,7 @@ import {prepareTeacherClassDraft} from '../../teacher-class-draft.mjs';
 import {validateSchoolId} from '../../school-paths.mjs';
 export async function saveManifestClassDraft({db,api,auth,actor,schoolId,classId,subjectId,examId,drafts,expectedRosterVersion,expectedRevision=0}){
  validateSchoolId(schoolId);
- if(!/^[6-9]$|^10$/.test(classId)||!['1st','2nd','3rd','final'].includes(examId)||!Number.isSafeInteger(expectedRosterVersion)||expectedRosterVersion<1)throw Error('Verified secondary roster version required');
+ if(!/^(?:[1-9]|10)$/.test(classId)||!['1st','2nd','3rd','final'].includes(examId)||!Number.isSafeInteger(expectedRosterVersion)||expectedRosterVersion<1)throw Error('Verified Class 1–10 roster version required');
  const uid=auth?.currentUser?.uid,role=actor?.role;
  const isTeacher=role==='teacher';
  const check=()=>{if(!uid||!['school_admin','teacher'].includes(role)||auth?.currentUser?.uid!==uid||actor?.uid!==uid||actor.role!==role||actor.active!==true||actor.schoolId!==schoolId)throw Error('School membership changed');};
