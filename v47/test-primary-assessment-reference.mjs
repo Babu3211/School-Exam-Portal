@@ -254,3 +254,34 @@ console.log('PASS saved assessment Word export: genuine OOXML, scope, zero indic
  }
  console.log('PASS Grade 1/3 English independent PDF skill counts: 21 themes, 461 slots; wording certification remains pending');
 }
+
+// Independent visual counts in the CEHRD PDF, including multi-outcome groups.
+{
+ const names=["म र मेरो परिवार","मेरो दैनिक जीवन","हाम्रो समुदाय","हाम्रो विद्यालय","हाम्रा वरपरका जीवजन्तु","हाम्रो वातावरण","मेरो सिर्जना","हाम्रो संस्कृति","सञ्चार प्रविधि र बजार","हाम्रो वरपरको संसार"];
+ const evidence={"1":[[128,[4,4,4,4,4]],[129,[4,4,4,4]],[130,[4,4,4]],[131,[8,4]],[132,[4,4]],[132,[4,4]],[133,[8,4]],[133,[4]],[134,[4,4]],[134,[4,4]]],"2":[[135,[4,4,4,4,4,4]],[136,[4,8,8,4]],[137,[8,8,8]],[138,[8,4,4]],[139,[4,4]],[139,[4,8]],[140,[8,4]],[140,[4]],[141,[4,4]],[141,[4,4,4]]],"3":[[142,[4,4,12,4]],[143,[4,8,4]],[144,[8,8,8]],[145,[4,4,8]],[146,[8]],[146,[4,4]],[147,[4,8]],[148,[8]],[148,[4,4]],[149,[4,8,4]]]};
+ for(const [grade,rows] of Object.entries(evidence)){
+  const ref=assessmentThemeReference({catalogue,grade,subject:'serophero'});
+  assert.deepEqual(ref.rows.map(r=>r.theme),names);
+  let outcomes=0,indicators=0;
+  for(const [i,[page,groups]] of rows.entries()){
+   const r=ref.rows[i],n=groups.reduce((a,b)=>a+b,0);
+   assert.deepEqual(r.groups,groups);
+   assert.deepEqual(r.printedIndicatorGroups,groups);
+   assert.equal(r.alternateSourcePage,page);
+   assert.equal(r.alternateSourceUrl,ref.guide.alternatePdf+'#page='+page);
+   assert.equal(r.count,groups.length);
+   assert.equal(r.printedCount,groups.length);
+   assert.equal(r.indicators,n);
+   assert.equal(r.printedIndicators,n);
+   assert.equal(r.scoreBlocks,n/4);
+   assert.equal(r.printedScoreBlocks,n/4);
+   assert.equal(r.fullMarks,n);
+   outcomes+=groups.length;indicators+=n;
+  }
+  assert.equal(ref.learningAchievements,outcomes);
+  assert.equal(ref.rawFullMarks,indicators);
+  assert.equal(ref.officialAssessmentApproved,false);
+  assert.equal(ref.writeAuthorized,false);
+ }
+ console.log('PASS independent CDC Our Surroundings counts: 30 themes, 77 outcomes, 392 indicators, 98 score blocks; no changes to saved ratings');
+}
