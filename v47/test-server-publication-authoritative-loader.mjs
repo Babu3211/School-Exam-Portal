@@ -167,4 +167,43 @@ for(const size of [1,101,500,1500]){
   schoolId:scope.schoolId,classId:'10',subjectId:'computer',examId:'final',uid:actorUid
  }),/Cross-school/);
 }
+// The optional private-review bridge independently validates the exact saved
+// snapshot and reviewer inside the trusted transaction; no official writes.
+{
+ const h=makeDatabase(101);
+ const draftPath=base+'/class_mark_drafts/'+classDraftId;
+ const reviewPath=base+'/class_mark_draft_reviews/'+classDraftId+'/revisions/r1';
+ const saved=h.docs.get(draftPath);
+ saved.updatedAt={seconds:1795507200,nanoseconds:123456789};
+ const settings=h.docs.get(base+'/mark_settings/'+classDraftId);
+ const review={format:'smss-v47-private-class-review-v1',schoolId:scope.schoolId,draftId:classDraftId,
+  draft:clone(saved),components:clone(settings.components),reviewedBy:actorUid,
+  reviewedAt:{seconds:1795507201,nanoseconds:0}};
+ const reader=createAdminClassPublicationReaders({firestore:h.db,...scope,actorUid,requirePrivateReview:true});
+ const read=()=>h.db.runTransaction(transaction=>reader.loadTransactionalAuthoritative({...scope,uid:actorUid,transaction}));
+ await assert.rejects(read(),/Exact current School Admin private review required/);
+ h.put(reviewPath,review);
+ const accepted=await read();
+ assert.equal(accepted.expectedStudentIds.length,101);
+ assert.equal(h.writes,0);
+ for(const alter of [
+  r=>{r.draft.updatedAt.nanoseconds++},
+  r=>{r.draft.entries[0].values.written=35},
+  r=>{r.reviewedBy='different_admin'},
+  r=>{r.schoolId='67890'},
+  r=>{r.components[0].fullMarks=41},
+  r=>{r.reviewedAt=null},
+  r=>{r.unexpected=true}
+ ]){
+  const bad=clone(review);alter(bad);h.put(reviewPath,bad);
+  await assert.rejects(read(),/Exact current School Admin private review required/);
+ }
+ h.put(reviewPath,review);
+ saved.revision=2;
+ await assert.rejects(read(),/Exact current School Admin private review required/);
+ saved.revision=1;
+ h.docs.get(base+'/students/s0000').active=false;
+ await assert.rejects(read(),/inactive|roster/i);
+ assert.equal(h.writes,0);
+}
 console.log('V47 Firebase Admin authoritative loader: real V47 school/member/subject/settings/complete-class Draft and 1/101/500/1500 roster query, transaction-scoped reads and mutation denials PASSED');
