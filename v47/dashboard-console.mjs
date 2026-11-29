@@ -101,6 +101,9 @@ function resetAssessmentCounts(){
 function resetMetricCards(){
  resetAssessmentCounts();
  $('dashboardMetricCards').hidden=true;
+ $('dashboardAnalytics').hidden=true;
+ for(const node of document.querySelectorAll('[data-chart-value]'))node.textContent='—';
+ for(const node of document.querySelectorAll('[data-chart-bar]'))node.style.height='0%';
  for(const name of DASHBOARD_METRICS){
   const node=document.querySelector('[data-metric="'+name+'"]');
   if(node)node.textContent='—';
@@ -121,6 +124,9 @@ function showMetricCards(stats){
   if(card)card.hidden=false;
  }
  $('dashboardMetricCards').hidden=false;
+ const max=Math.max(1,stats.students,stats.staff,stats.subjects);
+ for(const key of ['students','staff','subjects']){document.querySelector('[data-chart-value="'+key+'"]').textContent=String(stats[key]);document.querySelector('[data-chart-bar="'+key+'"]').style.height=(100*stats[key]/max)+'%'}
+ $('dashboardAnalytics').hidden=false;
  $('dashboardStats').hidden=true;
 }
 

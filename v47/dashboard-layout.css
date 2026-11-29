@@ -194,3 +194,15 @@ html,body{max-width:100%;margin:0}
 .verified-school #dashboardMetricCards .metric-card{padding-left:43px}
 .verified-school #dashboardMetricCards .metric-card::before{font-size:22px;left:9px}
 }
+
+.dashboard-analytics{background:white;border:1px solid #c9def5;border-radius:14px;overflow:hidden;padding:0 14px 16px}
+.dashboard-analytics h2,.activity-panel h2{background:#dcecff;color:#104a88;padding:12px 14px;margin:0 -14px 12px;font-size:17px}
+.dashboard-bars{display:flex;align-items:end;justify-content:space-around;gap:12px}
+.dashboard-bar-item{flex:1;display:grid;gap:6px;text-align:center;font-size:13px;color:#12345b}
+.dashboard-bar-track{height:110px;display:flex;align-items:end;justify-content:center;border-bottom:1px solid #b6cde5;background:repeating-linear-gradient(to top,transparent 0,transparent 26px,#e4edf7 27px,#e4edf7 28px)}
+.dashboard-bar{width:55%;max-width:72px;height:0;background:#168bdf;border-radius:5px 5px 0 0}
+.dashboard-bar-item:nth-child(2) .dashboard-bar{background:#38a756}
+.dashboard-bar-item:nth-child(3) .dashboard-bar{background:#ee931a}
+.activity-panel{overflow:hidden;padding:0 14px 14px}
+.activity-panel h2{background:#e7dfff;color:#342b92}
+.school-map-section h2{background:#dcecff;color:#104a88;border-radius:9px;padding:12px;margin-top:0}
