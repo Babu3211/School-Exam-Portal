@@ -35,3 +35,10 @@ export function compareAuthIdentities(source,target){
  }
  return {sourceAccounts:source.length,targetAccounts:target.length,exactIdentityMatches:exact,identityConflicts:conflicts,newAccounts,passwordAccounts,passwordHashAvailable};
 }
+
+// Counts only: differing migration projections or new V47 records can legitimately
+// change counts. Equality never certifies record-level parity or authorizes writes.
+export const academicCountCollections=Object.freeze(['students','staff','exams','marks','mark_settings','attendance','cdc_observations','cdc_serofero_indicators']);
+export function compareAcademicCounts(source,target){
+ return academicCountCollections.map(name=>{const s=source[name],t=target[name];if(!Number.isSafeInteger(s)||s<0||!Number.isSafeInteger(t)||t<0)throw Error('Incomplete academic count');return {name,source:s,target:t,difference:s-t};});
+}

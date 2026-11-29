@@ -34,9 +34,10 @@ jobs:
           node --check v47/diagnostics/v46-migration-preflight.mjs
       - name: Install isolated Admin SDK
         run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
-      - name: Identify project-specific read permissions and compare bounded counts
+      - name: Compare existing academic collection counts only (no Auth listing or writes)
         env:
           V46_READ_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
           V47_READ_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_POST_MIGRATION_COUNTS: '1'
           V47_MIGRATION_IEMIS: ${{ inputs.school_id || '300160003' }}
         run: node v47/diagnostics/v46-migration-preflight.mjs

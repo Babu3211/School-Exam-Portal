@@ -1,7 +1,7 @@
 // V46/V47 bounded migration inventory. No database or account mutations.
 // Keep all record names, account identifiers and credential material out of logs.
 import {createRequire} from 'node:module';
-import {summarizeCollectionCounts,inspectSubjectNames,compareAuthIdentities} from './v46-migration-preflight-core.mjs';
+import {summarizeCollectionCounts,inspectSubjectNames,compareAuthIdentities,academicCountCollections,compareAcademicCounts} from './v46-migration-preflight-core.mjs';
 const requireAdmin=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
 const {initializeApp,cert,deleteApp}=requireAdmin('firebase-admin/app');
 const {getFirestore}=requireAdmin('firebase-admin/firestore');
@@ -43,6 +43,23 @@ try{
  source=initializeApp({projectId:sourceProject,credential:cert(key('V46_READ_CREDENTIAL',sourceProject))},'migration-source-read');
  target=initializeApp({projectId:targetProject,credential:cert(key('V47_READ_CREDENTIAL',targetProject))},'migration-target-read');
  const sdb=getFirestore(source),tdb=getFirestore(target);
+ if(process.env.V47_POST_MIGRATION_COUNTS==='1'){
+  const school=tdb.collection('schools').doc(sid);
+  const before=await school.get();
+  if(!before.exists||before.data()?.id!==sid)throw Error('Target registry identity mismatch');
+  const sc={},tc={};
+  for(const name of academicCountCollections){
+   const s=await identify('V46 '+name+' count',()=>sdb.collection(name).count().get());
+   const t=await identify('V47 '+name+' count',()=>school.collection(name).count().get());
+   sc[name]=s.data().count;tc[name]=t.data().count;
+   console.log('Academic count completed: '+name);
+  }
+  const after=await school.get();
+  if(!after.exists||!before.updateTime.isEqual(after.updateTime))throw Error('Target registry changed');
+  console.log('V46/V47 ACADEMIC COUNT COMPARISON (aggregate only): '+JSON.stringify(compareAcademicCounts(sc,tc)));
+  console.log('TARGET SCHOOL ACTIVE: '+String(after.data().active));
+  console.log('READ ONLY: ZERO WRITES; COUNT COMPARISON ONLY; NOT A CONSISTENT SNAPSHOT, RECORD PARITY OR RELEASE APPROVAL');
+ }else{
  try{
   const school=tdb.collection('schools').doc(sid);
   const [sourceCollections,targetSchool,targetCollections]=await Promise.all([identify('V46 source Firestore collection listing',()=>sdb.listCollections()),identify('V47 target school registry',()=>school.get()),identify('V47 target school collection listing',()=>school.listCollections())]);
@@ -75,5 +92,6 @@ try{
  }catch(e){blocked=true;console.log('Auth inventory unavailable or incomplete: '+safeError(e))}
  console.log('Migration preflight: '+(blocked?'REVIEW REQUIRED':'bounded checks passed')+'; COPY NOT PERFORMED, backup and exact schema verification remain required');
  if(blocked)process.exitCode=1;
+ }
 }catch(e){console.log('Migration preflight stopped: '+safeError(e));process.exitCode=1}
 finally{if(source)await deleteApp(source);if(target)await deleteApp(target)}
