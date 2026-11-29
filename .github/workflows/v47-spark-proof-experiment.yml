@@ -24,4 +24,5 @@ jobs:
           distribution: temurin
           java-version: '21'
       - run: npm install --no-package-lock --no-audit --no-fund
+      - run: node v47/experiments/spark-proof/test-quota-plan.mjs
       - run: npx firebase emulators:exec --config v47/experiments/spark-proof/firebase.json --project demo-v47-spark-proof --only firestore "node v47/experiments/spark-proof/test.mjs"

@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {planSparkProofWorkload} from './quota-plan.mjs';
+const small=planSparkProofWorkload({schools:1,studentsPerSchool:192,subjectsPerStudent:8});
+assert.equal(small.rows,1536);assert.equal(small.reads,10256);assert.equal(small.writes,1696);
+assert.equal(small.fitsOneDay,true);assert.equal(small.productionApproved,false);
+const twenty=planSparkProofWorkload({schools:20,studentsPerSchool:300,subjectsPerStudent:7});
+assert.equal(twenty.rows,42000);assert.equal(twenty.reads,270200);assert.equal(twenty.minimumDays,8);
+const thirty=planSparkProofWorkload({schools:30,studentsPerSchool:500,subjectsPerStudent:8});
+assert.equal(thirty.rows,120000);assert.equal(thirty.reads,751200);assert.equal(thirty.writes,124800);assert.equal(thirty.minimumDays,22);
+assert.equal(thirty.fitsOneDay,false);
+const large=planSparkProofWorkload({schools:1,studentsPerSchool:1500,subjectsPerStudent:8});
+assert.equal(large.fitsOneDay,false);
+for(const invalid of [{schools:0},{studentsPerSchool:1501},{reservePercent:100},{classesPerSchool:16}])assert.throws(()=>planSparkProofWorkload({schools:1,studentsPerSchool:300,subjectsPerStudent:7,...invalid}));
+console.log('PASS read-only Spark workload estimates; one-row proof cannot be certified for simultaneous multi-school term publication.');
