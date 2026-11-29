@@ -13,6 +13,7 @@ import {stageTrustedClassMarks} from './server-publication-staging-executor.mjs'
 import {commitTrustedOfficialClassPublication} from './server-official-publication-commit.mjs';
 import {fingerprintConfiguredClassReview} from './server-class-review-fingerprint.mjs';
 import {officialClassPointerId} from './server-publication-authoritative-preflight.mjs';
+import {previewOneShotPublication,executeOneShotPublication} from './server-one-shot-publication-proof.mjs';
 import {reviewOrSaveAtomicClassAttendance} from './server-atomic-class-attendance.mjs';
 import {createV47NodeAtomicAttendanceHandler} from '../src/v47/node-atomic-attendance-handler.mjs';
 import {loadCommittedOfficialClassMarks} from './server-official-marks-firestore-loader.mjs';
@@ -347,6 +348,32 @@ try{
  assert.equal(maxView.contentDigest,(await maxPointer.get()).data().contentDigest);
  assert.equal((await db.collection(path('marks')).get()).size,0);
  console.log('PASS 1500-student configured 4/36/10 publication: 15 pages, absent entries, atomic pointer/read view and full committed reader');
+ // No HTTP listener or browser credentials are involved in the one-shot proof.
+ const oneShot={firestore:db,projectId:'smss-v47-marks-local-ci',...scope,actorUid};
+ const draftRef=db.doc(path('class_mark_drafts',identifier));
+ const {Timestamp}=requireV47('firebase-admin/firestore');
+ await draftRef.update({updatedAt:Timestamp.now(),revision:2});
+ const saved=(await draftRef.get()).data();
+ await assert.rejects(previewOneShotPublication(oneShot),/private review required/);
+ const reviewRef=db.doc(path('class_mark_draft_reviews',identifier,'revisions','r2'));
+ await reviewRef.set({format:'smss-v47-private-class-review-v1',schoolId,draftId:identifier,draft:saved,components:savedSettings.components,reviewedBy:actorUid,reviewedAt:Timestamp.now()});
+ const preview=await previewOneShotPublication(oneShot);
+ assert.equal(preview.committed,false);assert.equal(preview.rosterCount,count);
+ assert.equal(preview.expectedPreviousId,latestPublication);
+ const request={...oneShot,confirmation:preview.confirmation,expectedPreviousId:preview.expectedPreviousId,approval:'PUBLISH REVIEWED SYNTHETIC CLASS'};
+ const beforeStages=(await db.collection(path('marks_staging')).get()).size;
+ await assert.rejects(executeOneShotPublication({...request,approval:''}),/approval/);
+ await assert.rejects(executeOneShotPublication({...request,projectId:'smss-exam-portal-v47'}),/emulator required/);
+ await assert.rejects(executeOneShotPublication({...request,confirmation:{...preview.confirmation,digest:'0'.repeat(64)}}),/Stale/);
+ assert.equal((await db.collection(path('marks_staging')).get()).size,beforeStages);
+ const once=await executeOneShotPublication(request);
+ assert.equal(once.committed,true);assert.equal(once.emulatorOnly,true);
+ assert.equal((await pointerRef.get()).data().publicationId,once.publicationId);
+ assert.equal((await loadCommittedOfficialClassMarks({firestore:db,...scope,actorUid})).rosterCount,count);
+ await assert.rejects(executeOneShotPublication(request),/concurrent publication/);
+ assert.equal((await pointerRef.get()).data().publicationId,once.publicationId);
+ assert.equal((await db.collection(path('marks')).get()).size,0);
+ console.log('PASS emulator-only one-shot reviewed publication without hosted runtime: explicit consent, exact saved review, stale and repeat refusal, atomic committed pointer');
  console.log('PASS real Firebase Admin Firestore emulator: 101-student configured 4/36/10 staging, two pages, transaction-scoped full roster, CAS pointer/header/audit, official 101-row reader, active Viewer, revoked membership, missing page and inactive-student refusals');
 }finally{
  await deleteApp(app);
