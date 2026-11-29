@@ -6,6 +6,8 @@ import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
+import {sameDraftSnapshot} from './private-class-draft-review.mjs';
+import {sameMarkJson} from './mark-json-equality.mjs';
 
 const schoolPattern=/^[0-9]{5,20}$/;
 const segment=/^[A-Za-z0-9_-]{1,128}$/;
@@ -37,8 +39,9 @@ const digest=value=>createHash('sha256').update(JSON.stringify(canonical(value))
  * must fail closed if the class exceeds 1500 records or any record is stale.
  */
 export function createAdminClassPublicationReaders({
- firestore,schoolId,classId,subjectId,examId,actorUid
+ firestore,schoolId,classId,subjectId,examId,actorUid,requirePrivateReview=false
 }){
+ if(typeof requirePrivateReview!=='boolean')throw Error('Invalid private review requirement');
  if(typeof schoolId!=='string'||!schoolPattern.test(schoolId)||
     !classes.has(classId)||typeof subjectId!=='string'||!segment.test(subjectId)||
     !validTerms.has(examId)||typeof actorUid!=='string'||!segment.test(actorUid))
@@ -107,6 +110,19 @@ export function createAdminClassPublicationReaders({
   const restored=verifyStoredCompleteClassDraft({
    schoolId,classId,subjectId,examId,settings,expectedStudentIds:ids,stored:saved
   });
+  // Opt-in trusted bridge: an operator must independently validate the
+  // exact saved review, never treat a client-created snapshot as authority.
+  // The final transaction uses this same reader and checks the full roster.
+  if(requirePrivateReview){
+   const review=data(await get(firestore.doc(path('class_mark_draft_reviews',draftId,'revisions','r'+restored.revision))));
+   if(!review||Object.keys(review).sort().join(',')!=='components,draft,draftId,format,reviewedAt,reviewedBy,schoolId'||
+      review.format!=='smss-v47-private-class-review-v1'||review.schoolId!==schoolId||
+      review.draftId!==draftId||review.reviewedBy!==actorUid||
+      !review.reviewedAt||!Number.isSafeInteger(review.reviewedAt.seconds)||
+      !Number.isInteger(review.reviewedAt.nanoseconds)||review.reviewedAt.nanoseconds<0||review.reviewedAt.nanoseconds>=1000000000||
+      !sameDraftSnapshot(review.draft,saved)||!sameMarkJson(review.components,rawSettings.components))
+    throw Error('Exact current School Admin private review required');
+  }
   const drafts=restored.entries.map(row=>row.isAbsent
    ?{studentId:row.studentId,isAbsent:true}
    :{studentId:row.studentId,isAbsent:false,values:{...row.values}});
