@@ -45,3 +45,18 @@ console.log('PASS active assigned Teacher draft progress, private values not ret
  assert.doesNotMatch(JSON.stringify(result.attendanceSummary),/p1|p2|p3|p4/);
  console.log('PASS daily attendance summary: present, absent and not-entered distinct; incomplete or inconsistent inventory rejected; no additional reads');
 }
+
+{
+ const {summarizeHistoricalResult}=await import('./dashboard-work-progress.mjs');
+ const m={schoolId,class:'6',term:'1st',academicYear:'2083',examId:'old',subjectId:'math',studentId:'p1',totalObtained:35,totalFullMarks:50};
+ const args={...base,examId:'old',marks:[m,{...m,studentId:'p2',isAbsent:true}]};
+ const result=summarizeHistoricalResult(args);
+ assert.equal(result.records,2);assert.equal(result.included,1);assert.equal(result.excluded,1);assert.equal(result.percent,70);assert.equal(result.official,false);
+ assert.deepEqual(result.subjects,[{label:'Math',percent:70}]);
+ assert.equal(summarizeHistoricalResult({...args,marks:[m,m]}),null);
+ assert.equal(summarizeHistoricalResult({...args,marks:[{...m,examId:'other'}]}),null);
+ assert.equal(summarizeHistoricalResult({...args,marks:[{...m,schoolId:'99999999'}]}),null);
+ assert.equal(summarizeHistoricalResult({...args,marks:[{...m,totalObtained:99}]}).percent,null);
+ assert.equal(summarizeHistoricalResult({...args,marks:[{...m,assessmentType:'learning-achievement'}]}).included,0);
+ console.log('PASS scoped historical result totals: no official grades, absent and achievement excluded, duplicate/foreign exams rejected');
+}

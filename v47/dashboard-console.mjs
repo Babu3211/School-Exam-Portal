@@ -366,7 +366,8 @@ lock();
 // Automatically connect, without authenticating or opening any school data.
 queueMicrotask(()=>$('dashboardConnect').click());
 
-function clearAttendanceSummary(){$('attendanceDailySummary').hidden=true;$('attendanceSummaryStatus').textContent='';for(const node of document.querySelectorAll('[data-attendance-total]'))node.textContent='—';}
+function clearResultSummary(){$('dashboardResultSummary').hidden=true;$('dashboardResultBars').replaceChildren();$('dashboardResultStatus').textContent='';for(const node of document.querySelectorAll('[data-result-total]'))node.textContent='—';}
+function clearAttendanceSummary(){clearResultSummary();$('attendanceDailySummary').hidden=true;$('attendanceSummaryStatus').textContent='';for(const node of document.querySelectorAll('[data-attendance-total]'))node.textContent='—';}
 function resetWorkProgress(){workRequest++;clearAttendanceSummary();$('markProgressRows').replaceChildren();$('attendanceProgressRows').replaceChildren();$('progressStatus').textContent='कक्षा र परीक्षा छानेर प्रगति हेर्नुहोस्।';$('progressLoad').disabled=false;}
 $('sidebarLogout').onclick=()=>$('dashboardLogout').click();
 for(const id of ['progressClass','progressTerm','progressDate'])$(id).onchange=resetWorkProgress;
@@ -383,6 +384,14 @@ $('progressLoad').onclick=async()=>{
   for(const [target,rows] of [['markProgressRows',result.markRows],['attendanceProgressRows',result.attendanceRows]]){
    for(const row of rows){const li=document.createElement('li');li.dataset.state=row.state;li.textContent=(row.state==='complete'?'✓ ':row.state==='pending'?'◷ ':'? ')+row.label+' — '+row.message;$(target).append(li)}
   }
+  if(result.resultSummary){
+   const s=result.resultSummary;
+   for(const node of document.querySelectorAll('[data-result-total]')){const k=node.dataset.resultTotal,v=s[k];node.textContent=v===null?'—':k==='records'?String(v):v.toFixed(1)+(k==='percent'?'%':'')}
+   const max=Math.max(1,...s.subjects.map(r=>r.percent));
+   for(const r of s.subjects){const item=document.createElement('div');item.className='analytics-bar-item';const value=document.createElement('b');value.textContent=r.percent.toFixed(1)+'%';const track=document.createElement('div');track.className='analytics-bar-track';const bar=document.createElement('div');bar.className='analytics-bar-fill';bar.style.height=(r.percent?Math.max(3,r.percent/max*100):0)+'%';if(!r.percent)bar.style.minHeight='0';track.append(bar);const label=document.createElement('small');label.textContent=r.label;item.append(value,track,label);$('dashboardResultBars').append(item)}
+   $('dashboardResultSummary').hidden=false;
+   $('dashboardResultStatus').textContent='छानिएको कक्षा र Term का पुराना अङ्क अभिलेख: '+s.included+' समावेश, '+s.excluded+' समावेश नभएका। आधिकारिक ग्रेड वा GPA होइन।';
+  }else $('dashboardResultStatus').textContent='छानिएको कक्षा र Term का पुराना अङ्क अभिलेखबाट पुष्टि भएको सारांश उपलब्ध छैन।';
   if(result.attendanceSummary){
    for(const node of document.querySelectorAll('[data-attendance-total]'))node.textContent=String(result.attendanceSummary[node.dataset.attendanceTotal]);
    $('attendanceDailySummary').hidden=false;

@@ -1,3 +1,4 @@
+import {resolveScopedReportExam} from './scoped-legacy-report-exam.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {SCHOOL_CLASSES} from './class-catalog.mjs';
 import {validateAttendance} from './attendance-service.mjs';
@@ -56,7 +57,16 @@ export async function loadDashboardWork({schoolId,uid,role,classId,term,date,rea
  await check();
  const teacherEvidence=await readTeacherDraftProgress({schoolId,classId,term,manifests:manifests.filter(Boolean),subjects,settings,readDocument,list,assertSession});
  await check();
- return summarizeDashboardWork({schoolId,classId,term,date,manifests:manifests.filter(Boolean),subjects,marks,drafts,settings,attendance,teacherEvidence});
+ const result=summarizeDashboardWork({schoolId,classId,term,date,manifests:manifests.filter(Boolean),subjects,marks,drafts,settings,attendance,teacherEvidence});
+ let resultSummary=null;
+ try{
+  if(marks.length){
+   const examId=await resolveScopedReportExam({schoolId,classNo:classId,term,records:marks,readDocument,assertCurrent:assertSession});
+   resultSummary=summarizeHistoricalResult({schoolId,classId,term,marks,subjects,manifests:manifests.filter(Boolean),examId});
+  }
+ }catch{/* Ambiguous or unverified historical exam: no aggregate displayed. */}
+ await check();
+ return {...result,resultSummary};
 }
 
 // Only active, exact-school teacher assignments with canonical settings are
@@ -92,4 +102,29 @@ export async function readTeacherDraftProgress({schoolId,classId,term,manifests,
   }catch{evidence.invalid++}
  }
  return result;
+}
+
+// V46-style descriptive mark totals, not official grade/GPA. Only the selected
+// year/class/term and one verified exam identity are included. Reject duplicate
+// student-subject pairs and never treat absence/achievement as numerical marks.
+export function summarizeHistoricalResult({schoolId,classId,term,marks,subjects,manifests,examId}){
+ const roster=manifests.find(m=>m.classId===classId&&m.schoolId===schoolId);
+ if(!roster||!Array.isArray(roster.ids)||new Set(roster.ids).size!==roster.ids.length)return null;
+ const ids=new Set(roster.ids),catalog=new Map(subjects.filter(s=>s.schoolId===schoolId&&s.class===classId&&s.active===true).map(s=>[s.id,s.name]));
+ const seen=new Set(),bySubject=new Map();let obtained=0,full=0,included=0,excluded=0;
+ const numeric=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0;
+ for(const m of marks){
+  if(m.schoolId!==schoolId||m.class!==classId||m.term!==term||String(m.academicYear)!=='2083'||m.examId!==examId||!ids.has(m.studentId)||!catalog.has(m.subjectId))return null;
+  const pair=m.studentId+'|'+m.subjectId;if(seen.has(pair))return null;seen.add(pair);
+  if(m.isAbsent===true||m.assessmentType==='learning-achievement'){excluded++;continue}
+  let o=m.totalObtained,f=m.totalFullMarks;
+  if(o==null&&f==null&&Array.isArray(m.scores)&&m.scores.length&&m.scores.every(s=>numeric(s.obtained)&&numeric(s.fullMarks)&&s.fullMarks>0&&s.obtained<=s.fullMarks)){
+   o=m.scores.reduce((n,s)=>n+s.obtained,0);f=m.scores.reduce((n,s)=>n+s.fullMarks,0);
+  }
+  if(!numeric(o)||!numeric(f)||f<=0||o>f){excluded++;continue}
+  included++;obtained+=o;full+=f;
+  const s=bySubject.get(m.subjectId)??{label:catalog.get(m.subjectId),obtained:0,full:0};s.obtained+=o;s.full+=f;bySubject.set(m.subjectId,s);
+ }
+ if(!Number.isFinite(obtained)||!Number.isFinite(full))return null;
+ return {records:marks.length,included,excluded,obtained,full,percent:full?obtained/full*100:null,subjects:[...bySubject.values()].map(s=>({label:s.label,percent:s.obtained/s.full*100})).sort((a,b)=>b.percent-a.percent).slice(0,8),official:false};
 }
