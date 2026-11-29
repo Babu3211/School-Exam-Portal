@@ -1,3 +1,4 @@
+import {createClassAssessmentEntry} from './primary-assessment-class-entry.mjs';
 import {connectSchoolFirebase,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -51,6 +52,7 @@ const usesLanguageStages=hasAssessmentStages;
 function setDraftExportEnabled(enabled){for(const id of ['teacherDraftPrint','teacherDraftWord','teacherDraftExcel'])$(id).disabled=!enabled}
 function setTeacherClassExportEnabled(enabled){for(const id of ['teacherClassPrint','teacherClassWord','teacherClassExcel'])$(id).disabled=!enabled}
 function clearDraft(){
+ classEntry.reset();$('teacherClassEntry').disabled=true;
  setTeacherClassExportEnabled(false);setDraftExportEnabled(false);worksheetRequest++;worksheetRevision=null;$('teacherSaveDraft').disabled=true;$('teacherDraftSaveStatus').textContent='';
  $('teacherDraftRows').replaceChildren();$('teacherDraftHead').replaceChildren();$('teacherDate').value='';$('teacherDraftTotal').textContent='';for(const id of ['teacherThemeSource','teacherAlternateSource']){$(id).hidden=true;$(id).removeAttribute('href')} $('teacherSourceNote').textContent='';$('teacherSourceNote').hidden=true;
 }
@@ -166,7 +168,7 @@ async function renderTeacherDraft(){
   worksheetRevision=saved?.revision??0;
   if(saved){$('teacherDate').value=saved.date;fields.forEach((el,i)=>el.value=saved.ratings[i]==='_'?'':saved.ratings[i]);if(saved.rowDates)dates.forEach((el,i)=>el.value=saved.rowDates.slice(i*10,(i+1)*10));update()}
   $('teacherDraftSaveStatus').textContent=saved?'Draft Revision '+saved.revision+' पुनः लोड भयो।':'नयाँ निजी Draft।';
-  $('teacherSaveDraft').disabled=false;if(remarksEditable)remarkCells.forEach(el=>el.disabled=false);
+  $('teacherSaveDraft').disabled=false;$('teacherClassEntry').disabled=false;if(remarksEditable)remarkCells.forEach(el=>el.disabled=false);
  }catch(e){if(request===worksheetRequest)$('teacherDraftSaveStatus').textContent='Draft खोल्न सकिएन: '+neError(e)}
  finally{if(request===worksheetRequest){fields.forEach(el=>el.disabled=false);dates.forEach(el=>el.disabled=false);$('teacherDate').disabled=false}}
 }
@@ -192,6 +194,9 @@ $('teacherSaveDraft').onclick=async()=>{
  }catch(e){if(request===worksheetRequest){worksheetRevision=null;$('teacherDraftSaveStatus').textContent='Draft सुरक्षित भएको पुष्टि भएन। मिति र अङ्क जाँच्नुहोस्; विद्यार्थी वा थिम पुनः खोलेर सुरक्षित Revision जाँच्नुहोस्। '+neError(e)}}
  finally{if(request===worksheetRequest){fields.forEach(el=>el.disabled=false);dates.forEach(el=>el.disabled=false);remarkFields.forEach(el=>el.disabled=worksheetRevision===null);$('teacherDate').disabled=false}}
 };
+const classEntry=createClassAssessmentEntry({document,verify,selection:worksheetSelection,feedback:neError,freshModel:args=>loadPrimaryTeacherWorksheet({db,api,actor:args.actor,schoolId:args.model.schoolId,grade:args.model.grade,subjectId:args.model.subjectId,catalogue,assertCurrent:args.assertCurrent})});
+$('teacherClassEntry').onclick=()=>{if($('teacherClassEntry').disabled)return;$('teacherClassEntry').disabled=true;$('teacherSaveDraft').disabled=true;for(const field of $('teacherDraftRows').querySelectorAll('input,select'))field.disabled=true;$('teacherDate').disabled=true;void classEntry.open().catch(e=>{$('teacherMatrixStatus').textContent=neError(e)})};
+$('teacherMatrixClose').onclick=()=>void renderTeacherDraft();
 $('teacherStudent').onchange=renderTeacherDraft;$('teacherTheme').onchange=renderTeacherDraft;$('teacherStage').onchange=renderTeacherDraft;
 $('teacherOpenWorksheet').onclick=async()=>{
  clearTeacherModel();const request=teacherEpoch,member=actor,grade=$('teacherGrade').value,subjectId=$('teacherSubject').value;
