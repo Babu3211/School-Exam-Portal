@@ -23,7 +23,7 @@ assert.match(js,/verifySchoolSession\(\{schoolId:current\.schoolId,uid:current\.
 // as the existing dashboard. A decorative href alone is not access control.
 assert.match(html,/class="portal-sidebar"/);
 assert.match(html,/aria-label="Quick Menu"/);
-for(const name of ['Student Record','Manage Exam','Teacher | Staff','Reports','Settings','Grade Ledger (Preview)','Grade Sheet (Preview)'])
+for(const name of ['Dashboard','Students','Teachers &amp; Staff','Attendance','Marks Entry','Results &amp; Reports','Exam Management','Assessment (1–5)','School Settings','Data Import/Export','User Management','Help &amp; Guide','Logout','Grade Ledger (Preview)','Grade Sheet (Preview)'])
  assert.ok(html.includes(name),'Dashboard navigation missing: '+name);
 for(const route of ['students.html','attendance.html','staff.html','exams.html','marks-entry.html','grade-ledger.html','grade-sheet.html','school-settings.html']){
  const matches=[...html.matchAll(new RegExp('<a([^>]*?)href="\\./'+route.replace('.','\\.')+'"','g'))];
@@ -72,7 +72,7 @@ console.log('PASS school preference is distinct from verified session; no stored
 
 // Actual mobile screenshots: daily actions must precede the tall overview,
  // detailed duplicate links stay reachable in closed disclosure groups.
-assert.ok(html.indexOf('aria-label="Quick Menu"')<html.indexOf('id="dashboardMetricCards"'));
+assert.ok(html.indexOf('id="dashboardMetricCards"')<html.indexOf('aria-label="Quick Menu"'));
 assert.equal((html.match(/<details class="extra-modules">/g)??[]).length,3);
 assert.match(html,/<div class="assessment-table-wrap"><table>/);
 assert.ok(html.indexOf('role="note"')<html.indexOf('aria-label="Quick Menu"'));
@@ -88,8 +88,12 @@ assert.match(readFileSync(new URL('./dashboard-layout.css',import.meta.url),'utf
 console.log('PASS mobile navigation disclosure, grouped reports and unchanged school access guards');
 
 const quickIcons=[...html.matchAll(/<a[^>]*class="quick-action locked"[^>]*><span class="module-icon icon-[^"]+" aria-hidden="true">([^<]+)<\/span>/g)];
-assert.equal(quickIcons.length,12,'All quick menu actions have familiar V46-style emoji icons');
-assert.equal((html.match(/class="module-icon icon-/g)??[]).length,19);
+assert.equal(quickIcons.length,14,'All quick menu actions have familiar V46-style emoji icons');
+assert.equal((html.match(/class="module-icon icon-/g)??[]).length,15);
 assert.doesNotMatch(html,/<span class="module-icon[^>]*><svg/);
 for(const icon of ['⚡','🏫','🎓','📝','👩‍🏫','✍️','📅','📈','⚙️','📋','📊'])assert.ok(html.includes(icon),'Missing familiar icon '+icon);
 console.log('PASS familiar V46 emoji icons; compact V47 layout and access guards retained');
+
+assert.match(html,/महत्त्वपूर्ण सूचना तथा अपडेट/);assert.match(js,/loadDashboardWork/);assert.match(js,/verified\?\.role!=='school_admin'/);
+
+await import('./test-dashboard-work-progress.mjs');

@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {summarizeDashboardWork} from './dashboard-work-progress.mjs';
+const schoolId='12345678',date='2026-11-29',base={schoolId,classId:'6',term:'1st',date,manifests:[{schoolId,classId:'6',ids:['p1','p2']}],subjects:[{schoolId,id:'math',class:'6',name:'Math',active:true}],marks:[],drafts:[],settings:[],attendance:[]};
+let r=summarizeDashboardWork(base);
+assert.equal(r.markRows[0].state,'pending');assert.equal(r.attendanceRows.find(x=>x.label==='Class 6').state,'pending');
+const attendance=['p1','p2'].map(studentId=>({schoolId,studentId,class:'6',date,present:true}));
+r=summarizeDashboardWork({...base,attendance});assert.equal(r.attendanceRows.find(x=>x.label==='Class 6').state,'complete');
+r=summarizeDashboardWork({...base,attendance:[attendance[0]]});assert.equal(r.attendanceRows.find(x=>x.label==='Class 6').state,'pending');
+r=summarizeDashboardWork({...base,attendance:[attendance[0],attendance[0]]});assert.equal(r.attendanceRows.find(x=>x.label==='Class 6').state,'unknown');
+assert.throws(()=>summarizeDashboardWork({...base,attendance:[{...attendance[0],schoolId:'99999999'}]}),/scope/);
+r=summarizeDashboardWork({...base,marks:[{schoolId,class:'6',subjectId:'math',term:'1st',academicYear:'2083',studentId:'p1',examId:'old'}]});assert.equal(r.markRows[0].state,'unknown');
+console.log('PASS dashboard progress: no marks publication claim, attendance roster completeness, cross-school refusal');

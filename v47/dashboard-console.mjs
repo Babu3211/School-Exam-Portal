@@ -1,3 +1,5 @@
+import {loadDashboardWork} from './dashboard-work-progress.mjs';
+import {nepalGregorianDate} from './nepal-date.mjs';
 import {loadPrimaryAssessmentCounts,loadPrimaryAssessmentClassCounts} from './dashboard-assessment-counts.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,touchSchoolActivity} from './school-firebase-client.mjs';
@@ -23,7 +25,7 @@ $('verifiedSidebar').addEventListener('keydown',event=>{
 let auth,authSdk,db,api,verified=null,busy=false,checkingLink=false,lastActivity=Date.now();
 const foregroundStatsGate=createForegroundStatsGate();
 const activityGate=createActivityGate();
-let activityRequest=0;
+let activityRequest=0,workRequest=0;
 async function noteDashboardActivity(){
  const selected=verified;
  if(!selected||!activityGate.claim({schoolId:selected.schoolId,uid:selected.uid,now:Date.now(),visible:!document.hidden}))return;
@@ -69,7 +71,7 @@ async function verifiedSchoolLabel(schoolId,registryName){
  const settings=await readDocument('schools/'+schoolId+'/school_settings/profile');
  if(settings&&settings.schoolId!==schoolId)throw new Error('Cross-school profile rejected');
  const profile=schoolProfileView(settings,registryName);
- return {label:[profile.nameEnglish,profile.nameNepali,profile.addressEnglish,profile.addressNepali].filter(Boolean).join(' · '),map:schoolSatelliteMapLinks({schoolId,profile})};
+ return {profile,label:[profile.nameEnglish,profile.nameNepali,profile.addressEnglish,profile.addressNepali].filter(Boolean).join(' · '),map:schoolSatelliteMapLinks({schoolId,profile})};
 }
 function message(value){$('dashboardStatus').textContent=value}
 function lock(){
@@ -78,6 +80,17 @@ function lock(){
  for(const id of ['verifiedSidebar','verifiedOverview','verifiedDashboard','dashboardLogout'])$(id).hidden=!signedIn;
  $('dashboardLoginFields').hidden=signedIn;
  document.body.classList.toggle('verified-school',signedIn);
+ const roleLabel=verified?.role==='school_admin'?'School Admin':verified?.role==='teacher'?'Teacher':'Viewer';
+ $('dashboardSchoolNepali').textContent=verified?.profile?.nameNepali??'';
+ $('dashboardSchoolEnglish').textContent=verified?.profile?.nameEnglish??'';
+ $('dashboardSchoolAddress').textContent=[verified?.profile?.addressNepali,verified?.profile?.addressEnglish].filter(Boolean).join(' · ');
+ $('dashboardRole').textContent=signedIn?roleLabel:'';
+ $('dashboardWelcome').textContent=signedIn?'Welcome, '+roleLabel+' 👋':'Welcome';
+ $('dashboardToday').textContent=signedIn?'Today: '+nepalGregorianDate():'';
+ $('schoolWorkProgress').hidden=verified?.role!=='school_admin';
+ document.querySelector('.dashboard-bell').hidden=verified?.role!=='school_admin';
+ if(!signedIn)resetWorkProgress();
+ if(signedIn&&!$('progressDate').value)$('progressDate').value=nepalGregorianDate();
  if(signedIn){$('dashboardPassword').value='';$('dashboardPassword').type='password';$('dashboardPasswordToggle').textContent='Show';$('dashboardPasswordToggle').setAttribute('aria-pressed','false');}
  for(const link of document.querySelectorAll('[data-school-module]')){const allowed=!!verified&&schoolDashboardAccess(verified.role,moduleAccess(link))&&!link.hasAttribute('data-post-release');if(link.hasAttribute('data-post-release'))link.hidden=true;link.setAttribute('aria-disabled',String(!allowed));link.tabIndex=allowed?0:-1;link.classList.toggle('locked',!allowed)}$('schoolIdentity').textContent=verified?verified.name+' · '+verified.schoolId+' · '+verified.role:'विद्यालय प्रमाणित भएको छैन।';$('schoolAccessMode').textContent=!verified?'विद्यालयका सुविधा हेर्न पहिले लगइन गर्नुहोस्।':verified.role==='viewer'?'Viewer — पढ्न र रिपोर्ट हेर्न मात्र मिल्छ। Add, Edit, Delete वा Save अनुमति छैन।':verified.role==='teacher'?'Teacher — तोकिएको कक्षा र विषयमा मात्र अनुमति अनुसार काम गर्न मिल्छ।':'School Admin — विद्यालयको व्यवस्थापन गर्न मिल्छ; प्रत्येक Module ले अनुमति पुनः जाँच्छ।';$('dashboardLogout').disabled=!verified;$('dashboardRefreshStats').disabled=!verified;$('schoolMapSection').hidden=!verified;$('schoolMapLoad').disabled=!verified?.map;$('schoolMapMessage').textContent=!verified?'विद्यालय प्रमाणित गरेपछि नक्सा हेर्नुहोस्।':verified.map?'नक्सा खोल्न बटन थिच्नुहोस्। देखाइएको स्थान खोज परिणाम हो, प्रमाणित GPS होइन।':'School Settings मा विद्यालयको ठेगाना राखेपछि Satellite Map उपलब्ध हुन्छ।'}
 const DASHBOARD_METRICS=Object.freeze(['students','staff','subjects','exams','members','activeMembers']);
@@ -216,7 +229,7 @@ async function restoreVerifiedSchool(){
   if(auth.currentUser?.uid!==uid||school?.active!==true)throw Error('School unavailable');
   const label=await verifiedSchoolLabel(schoolId,String(school.name??schoolId));
   if(auth.currentUser?.uid!==uid)throw Error('Login changed during profile load');
-  verified={uid,schoolId,role:session.role,name:label.label,map:label.map};
+  verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map};
   foregroundStatsGate.seed({schoolId,uid,now:Date.now()});
   rememberVerifiedSchool(schoolId);lastActivity=Date.now();lock();
   message('पहिले प्रमाणित विद्यालयको Session पुनः जाँचियो।');void refreshStats();
@@ -293,7 +306,7 @@ $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||
  if(auth.currentUser?.uid!==uid||school?.active!==true)throw Error('School session changed');
  const label=await verifiedSchoolLabel(schoolId,String(school.name??schoolId));
  if(auth.currentUser?.uid!==uid)throw Error('Login changed during profile load');
- verified={uid,schoolId,role:session.role,name:label.label,map:label.map};foregroundStatsGate.seed({schoolId,uid,now:Date.now()});sessionStorage.setItem(SCHOOL_SELECTION_KEY,schoolId);rememberVerifiedSchool(schoolId);startVerifiedSchoolActivity();lastActivity=Date.now();lock();
+ verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map};foregroundStatsGate.seed({schoolId,uid,now:Date.now()});sessionStorage.setItem(SCHOOL_SELECTION_KEY,schoolId);rememberVerifiedSchool(schoolId);startVerifiedSchoolActivity();lastActivity=Date.now();lock();
  message('विद्यालय प्रमाणित भयो। साझा Session समर्थित Module मा पुनः Password आवश्यक पर्दैन।');void refreshStats();
  }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();try{await authSdk.signOut(auth)}catch{}message('Login असफल: '+neError(e))}finally{busy=false;$('dashboardLogin').disabled=!auth;$('changeSchool').disabled=false}};
 $('dashboardLogout').onclick=async()=>{if(busy)return;clear();sessionStorage.removeItem(SCHOOL_SELECTION_KEY);try{if(auth)await authSdk.signOut(auth);message('Logout सफल भयो।')}catch(e){message('Logout असफल: '+neError(e))}};
@@ -304,3 +317,24 @@ $('dashboardPasswordToggle').onclick=()=>{
 lock();
 // Automatically connect, without authenticating or opening any school data.
 queueMicrotask(()=>$('dashboardConnect').click());
+
+function resetWorkProgress(){workRequest++;$('markProgressRows').replaceChildren();$('attendanceProgressRows').replaceChildren();$('progressStatus').textContent='कक्षा र परीक्षा छानेर प्रगति हेर्नुहोस्।';$('progressLoad').disabled=false;}
+$('sidebarLogout').onclick=()=>$('dashboardLogout').click();
+for(const id of ['progressClass','progressTerm','progressDate'])$(id).onchange=resetWorkProgress;
+$('progressLoad').onclick=async()=>{
+ const selected=verified,request=++workRequest,classId=$('progressClass').value,term=$('progressTerm').value,date=$('progressDate').value;
+ if(selected?.role!=='school_admin')return;
+ const check=()=>{if(workRequest!==request||verified!==selected||auth?.currentUser?.uid!==selected.uid||classId!==$('progressClass').value||term!==$('progressTerm').value||date!==$('progressDate').value)throw Error('Selection changed')};
+ $('progressLoad').disabled=true;$('markProgressRows').replaceChildren();$('attendanceProgressRows').replaceChildren();$('progressStatus').textContent='अभिलेख जाँच हुँदैछ…';
+ try{
+  if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');check();
+  const result=await loadDashboardWork({schoolId:selected.schoolId,uid:selected.uid,role:selected.role,classId,term,date,assertSession:check,readDocument,
+   list:async(name,filters,cap)=>{check();const q=api.query(api.collection(db,'schools',selected.schoolId,name),...filters.map(([k,v])=>api.where(k,'==',v)),api.limit(cap+1));const snap=await api.getDocsFromServer(q);check();if(snap.size>cap)throw Error('Inventory cap');return snap.docs.map(d=>({...d.data(),id:d.id}));}});
+  check();
+  for(const [target,rows] of [['markProgressRows',result.markRows],['attendanceProgressRows',result.attendanceRows]]){
+   for(const row of rows){const li=document.createElement('li');li.dataset.state=row.state;li.textContent=(row.state==='complete'?'✓ ':row.state==='pending'?'◷ ':'? ')+row.label+' — '+row.message;$(target).append(li)}
+  }
+  $('progressStatus').textContent='जाँचिएको मिति: '+date+'। देखिएका अभिलेख आधिकारिक नतिजा प्रकाशन होइनन्।';
+ }catch(e){try{check();$('progressStatus').textContent='प्रगति पुष्टि भएन। '+neError(e)}catch{}}
+ finally{try{check();$('progressLoad').disabled=false}catch{}}
+};

@@ -111,3 +111,86 @@ html,body{max-width:100%;margin:0}
 @media(max-width:850px){
  #verifiedOverview>.quick-panel .quick-action .module-icon{width:28px;height:28px;font-size:23px}
 }
+
+/* Approved SMSS visual theme. Auth and module access remain independent. */
+.verified-school{background:#f3f7fc}
+.verified-school .portal-shell{grid-template-columns:210px minmax(0,1fr)}
+.verified-school .portal-sidebar{background:linear-gradient(165deg,#0754a9 0%,#06458c 58%,#087fd8 100%);color:white;border:0;padding:12px 8px;box-shadow:4px 0 18px #133f7315}
+.verified-school .portal-brand{border-color:#ffffff36;flex-direction:column;text-align:center;padding:12px 4px 20px}
+.verified-school .portal-brand .portal-mark{width:70px;height:70px;background:#fff;border-radius:15px}
+.verified-school .portal-brand strong{color:white;font-size:22px;line-height:1.15;max-width:160px}
+.verified-school .portal-brand small,.verified-school .portal-menu-label,.verified-school .portal-sidebar-foot{color:#d7eaff}
+.verified-school .portal-sidebar-foot{border-color:#ffffff30}
+.verified-school .portal-menu>a,.verified-school .portal-menu summary,.verified-school .portal-submenu a,.verified-school #sidebarLogout{color:white;font-size:13px;min-height:44px;display:flex;align-items:center;gap:8px;line-height:1.3}
+.verified-school .portal-menu summary:after{content:'›';margin-left:auto;opacity:.75}
+.verified-school .portal-menu details[open]>summary:after{transform:rotate(90deg)}
+.verified-school .portal-menu .portal-home{color:#0951a7;background:linear-gradient(90deg,#fff,#cce5ff);box-shadow:0 3px 10px #00316a33}
+.verified-school .portal-menu a:hover,.verified-school .portal-menu summary:hover,.verified-school #sidebarLogout:hover{background:#ffffff26;color:white}
+.verified-school .portal-menu .portal-home:hover{color:#0951a7;background:#e6f2ff}
+.sidebar-icon{width:23px;height:23px;flex:0 0 23px}
+#sidebarLogout{border:0;background:none;font:inherit;text-align:left;border-radius:8px;padding:11px 9px;cursor:pointer;width:100%}
+.verified-school main{max-width:none;padding:16px 20px}
+.verified-school .portal-hero{display:none}
+.verified-school .login-card{border:0;background:transparent;box-shadow:none;padding:0;margin:0}
+.dashboard-heading{display:flex;align-items:center;gap:12px;background:linear-gradient(100deg,#fff,#eaf3ff);border-radius:12px;padding:13px;border:1px solid #d8e6f6;flex-wrap:wrap}
+.dashboard-school-logo{width:66px;height:66px;object-fit:contain}
+.dashboard-school-info{flex:1;min-width:140px;color:#083e85}
+.dashboard-school-info strong{display:block;font-size:clamp(15px,2vw,24px);line-height:1.25}
+.dashboard-school-info small{display:block;margin-top:5px}
+.dashboard-version,.dashboard-role{border-radius:16px;text-align:center;padding:8px 13px;font-size:12px;font-weight:700}
+.dashboard-version{background:#0755d8;color:white}.dashboard-version b{font-size:22px}
+.dashboard-role{background:white;color:#12345b;border:1px solid #d4e4f6}
+.dashboard-bell{text-decoration:none;background:white;padding:9px;border-radius:50%;font-size:23px}
+.dashboard-welcome{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.dashboard-welcome h2{font-size:clamp(19px,2.5vw,29px);color:#083e85;margin:15px 0 4px}
+#dashboardToday{font-size:13px;font-weight:700}
+.verified-school #schoolIdentity{font-size:12px;color:#526b80}
+.verified-school .quick-panel{background:white;border:1px solid #cddff1;border-radius:15px;padding:0 10px 12px;box-shadow:0 3px 10px #153b7510}
+.verified-school .quick-panel h2{background:linear-gradient(90deg,#0066c5,#2196ef);color:white;border-radius:13px 13px 0 0;margin:0 -10px 10px;padding:12px 16px}
+.verified-school .quick-links[aria-label="Daily school work"]{grid-template-columns:repeat(5,minmax(0,1fr))}
+.verified-school .quick-action{background:linear-gradient(145deg,#fff,#eaf4ff);border-color:#b4d3fa;box-shadow:0 2px 5px #174e8a16;color:#0c3475;font-size:13px;min-height:112px}
+.verified-school .quick-action:nth-child(5n+2){background:linear-gradient(145deg,#fff,#f0eaff);border-color:#d9caf8}
+.verified-school .quick-action:nth-child(5n+3){background:linear-gradient(145deg,#fff,#f1f6ff);border-color:#d0e1f7}
+.verified-school .quick-action:nth-child(5n+4){background:linear-gradient(145deg,#fff,#fff4e0);border-color:#f3d8a9}
+.verified-school .quick-action:nth-child(5n+5){background:linear-gradient(145deg,#fff,#e8f9ed);border-color:#c0e7ce}
+.verified-school .quick-action .module-icon{width:42px;height:42px;font-size:32px;filter:drop-shadow(0 2px 1px #173d7020)}
+.verified-school #dashboardMetricCards .metric-card{background:#e2efff;border-color:#c4d9f6}
+.verified-school #dashboardMetricCards .metric-card:nth-child(4n+2){background:#e3f7e6;border-color:#bce7c6}
+.verified-school #dashboardMetricCards .metric-card:nth-child(4n+3){background:#fff0dd;border-color:#f5d4ad}
+.verified-school #dashboardMetricCards .metric-card:nth-child(4n+4){background:#ede8ff;border-color:#d5c8f6}
+.verified-school .metric-label{font-weight:650;color:#183b6a;min-height:0}
+.verified-school #dashboardMetricCards .metric-card{position:relative;padding-left:62px}
+.verified-school #dashboardMetricCards .metric-card::before{position:absolute;left:13px;top:25px;font-size:30px;content:'👥'}
+.verified-school #dashboardMetricCards .metric-card:nth-child(2)::before{content:'👩‍🏫'}
+.verified-school #dashboardMetricCards .metric-card:nth-child(3)::before{content:'📚'}
+.verified-school #dashboardMetricCards .metric-card:nth-child(4)::before{content:'📋'}
+.work-progress{background:white;border:1px solid #c9def5;border-radius:14px;overflow:hidden;padding:0 14px 14px}
+.work-progress h2{margin:0 -14px 10px;padding:12px 15px;color:#fff;background:linear-gradient(90deg,#0758b0,#1688d7)}
+.progress-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.progress-controls label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:650}
+.progress-controls select,.progress-controls input{font:inherit;padding:9px;border:1px solid #b8c9d9;border-radius:7px;min-height:42px;max-width:100%}
+.progress-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.progress-panels>div{border:1px solid #dbe6f4;border-radius:10px;padding:10px;min-width:0}
+.progress-panels h3{margin:0 0 6px;color:#104a88}
+.progress-note{font-size:12px;color:#53677f}
+.progress-panels ul{list-style:none;padding:0;margin:0}
+.progress-panels li{padding:8px 0;border-bottom:1px solid #e1e9f5;font-size:13px}
+.progress-panels li[data-state="complete"]{color:#176638}
+.progress-panels li[data-state="pending"]{color:#9a4e0a}
+.progress-panels li[data-state="unknown"]{color:#56657a}
+@media(max-width:850px){
+.verified-school .portal-sidebar{padding:8px}
+.verified-school .portal-brand{flex-direction:row;text-align:left;padding:4px}
+.verified-school .portal-brand strong{font-size:16px}
+.verified-school .portal-brand .portal-mark{width:48px;height:48px}
+.verified-school .portal-menu{grid-template-columns:repeat(2,minmax(0,1fr))}
+.verified-school main{padding:10px}
+.verified-school .quick-links[aria-label="Daily school work"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.verified-school #verifiedOverview>.quick-panel .quick-action{flex-direction:column;text-align:center;justify-content:center;min-height:84px}
+.progress-panels{grid-template-columns:1fr}
+.dashboard-school-logo{width:44px;height:44px}
+.dashboard-heading{gap:7px;padding:9px}
+.dashboard-school-info strong{font-size:15px}
+.verified-school #dashboardMetricCards .metric-card{padding-left:43px}
+.verified-school #dashboardMetricCards .metric-card::before{font-size:22px;left:9px}
+}

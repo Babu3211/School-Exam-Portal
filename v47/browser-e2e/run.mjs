@@ -156,13 +156,13 @@ try{
    assert.equal(await page.locator('[data-post-release][aria-disabled="true"][tabindex="-1"]').count(),2);
    const assessmentQuick=page.locator('.quick-action[href="./primary-assessment.html"]');
    assert.equal(await assessmentQuick.isVisible(),true);
-   assert.equal(await page.locator('.quick-action .module-icon').count(),12);
+   assert.equal(await page.locator('.quick-action .module-icon').count(),15);
    assert.equal(await assessmentQuick.locator('.module-icon').isVisible(),true);
    assert.equal(await assessmentQuick.locator('.module-icon').textContent(),'📝');
    assert.equal(await page.locator('.extra-modules[open]').count(),0);
    assert.equal(await page.locator('.extra-modules').count(),3);
    assert.equal(await page.locator('.assessment-table-wrap').isVisible(),false);
-   assert.equal(await page.evaluate(()=>document.querySelector('.quick-panel').getBoundingClientRect().top<document.getElementById('dashboardMetricCards').getBoundingClientRect().top),true,'Daily actions precede statistics');
+   assert.equal(await page.evaluate(()=>document.getElementById('dashboardMetricCards').getBoundingClientRect().top<document.querySelector('.quick-panel').getBoundingClientRect().top),true,'Statistics precede daily actions in approved desktop dashboard');
    await page.locator('.extra-modules>summary').first().click();
    assert.equal(await page.locator('.extra-modules').first().evaluate(d=>d.open),true);
    await page.locator('.extra-modules>summary').first().click();
