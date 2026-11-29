@@ -682,7 +682,7 @@ try{
   await assertSucceeds(updateDoc(candidate(adb,added.id),{name:'Edited synthetic student'}));
   await assertFails(updateDoc(candidate(adb,added.id),{class:'8'}));
   await assertFails(deleteDoc(candidate(adb,added.id)));
-  await assertFails(createSchoolStudent({...args,input:{name:'Missing manifest',class:'8'}}));
+  await assert.rejects(createSchoolStudent({...args,input:{name:'Missing manifest',class:'8'}}),/Verified roster manifest missing, invalid or full/);
   assert.equal((await getDoc(manifest(adb))).data().version,2);
   console.log('PASS actual V47 Student Save opt-in compact manifest: bootstrap locked, legacy bypass denied, ready atomic append, optional roll, ordinary edit and cross-school isolation.');
  }
