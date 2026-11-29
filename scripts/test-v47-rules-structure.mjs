@@ -88,7 +88,33 @@ assert.ok(worksheetBlock.includes('d.rowDates.size()*4 == d.ratings.size()*10'))
 assert.ok(worksheetBlock.includes("!('rowDates' in resource.data) || 'rowDates' in request.resource.data"));
 for(const guard of ["request.auth.uid == teacherUid","m.get('role','') == 'teacher'","m.get('schoolId','') == sid","p.get('schoolId','') == sid","p.get('class','') == classId","p.get('active',true) == true","a.get('uid','') == teacherUid","a.get('classId','') == classId","a.get('subjectId','') == subjectId","a.get('active',false) == true","d.format == 'smss-v47-primary-math-draft-v1'","d.format == 'smss-v47-primary-science-draft-v1' && classId in ['4','5']","d.format == 'smss-v47-primary-social-draft-v1' && classId in ['4','5']","d.format == 'smss-v47-primary-nepali-draft-v1' && classId in ['4','5']","d.format == 'smss-v47-primary-english-draft-v1' && classId in ['4','5']","d.format == 'smss-v47-primary-health-draft-v1' && classId in ['4','5']","d.format == 'smss-v47-primary-lower-nepali-regular-draft-v1' && classId in ['1','2','3']","d.format == 'smss-v47-primary-lower-nepali-support-draft-v1' && classId in ['1','2','3']","d.format == 'smss-v47-primary-lower-english-regular-draft-v1' && classId in ['1','2','3']","d.format == 'smss-v47-primary-lower-english-support-draft-v1' && classId in ['1','2','3']","d.format == 'smss-v47-primary-lower-serophero-regular-draft-v1' && classId in ['1','2','3']","d.format == 'smss-v47-primary-lower-serophero-support-draft-v1' && classId in ['1','2','3']","request.resource.data.revision == resource.data.revision + 1","allow list, delete: if false;"])assert.ok(worksheetBlock.includes(guard),'Assessment draft guard missing '+guard);
 assert.doesNotMatch(worksheetBlock,/allow\s+write\s*:/);
-const normalizedRules=rules.replace(missingBlock,'').replace('teacherMayReadMissingDraft() || ','').replace(worksheetBlock,'');
+// One separately bounded, immutable PRIVATE review namespace. Do not raise the
+// global rules budget or allow any writes to official mark namespaces.
+const reviewStart='      // Firebase-only private review snapshot.';
+const reviewEnd='      // Fail closed: individual mark writes bypass complete-class validation.';
+const reviewIndex=rules.indexOf(reviewStart),reviewEndIndex=rules.indexOf(reviewEnd,reviewIndex);
+assert.ok(reviewIndex>=0&&reviewEndIndex>reviewIndex,'Dedicated private review rule required');
+const reviewBlock=rules.slice(reviewIndex,reviewEndIndex);
+assert.ok(reviewBlock.length<2300,'Unexpected private review rule expansion');
+assert.equal(rules.split('match /class_mark_draft_reviews/{draftId}/revisions/{revisionId}').length-1,1);
+for(const guard of [
+ "d.format == 'smss-v47-private-class-review-v1'",
+ 'd.schoolId == sid && d.draftId == draftId',
+ 'd.reviewedBy == request.auth.uid && d.reviewedAt == request.time',
+ 'd.draft.schoolId == sid',
+ "d.draft.settingsId == draftId && d.draft.state == 'draft'",
+ "revisionId == 'r' + string(d.draft.revision)",
+ 'exists(source) && d.draft == get(source).data',
+ 'get(config).data.schoolId == sid',
+ 'get(config).data.id == draftId && get(config).data.active == true',
+ 'd.components == get(config).data.components',
+ 'allow get: if canAdmin(sid);',
+ "allow create: if memberRole(sid,'school_admin') && validPrivateReview();",
+ 'allow list, update, delete: if false;'
+])assert.ok(reviewBlock.includes(guard),'Private review guard missing '+guard);
+assert.equal((reviewBlock.match(/allow\s+/g)||[]).length,3,'Unexpected private review permissions');
+assert.doesNotMatch(reviewBlock,/allow\s+(?:read|write)\s*:/);
+const normalizedRules=rules.replace(missingBlock,'').replace('teacherMayReadMissingDraft() || ','').replace(worksheetBlock,'').replace(reviewBlock,'');
 assert.ok(normalizedRules.length-activity.length-viewBlock.length-staff.length<40000,'Unexpected Firestore rules expansion outside bounded additions');
 for(const guard of ["activeMember(sid) && request.auth.uid == uid","d.keys().hasOnly(['schoolId','uid','lastSeen'])","d.schoolId == sid && d.uid == uid && d.lastSeen == request.time","allow list: if canAdmin(sid);","request.time >= resource.data.lastSeen + duration.value(15,'m')","allow delete: if false;"])
  assert.ok(activity.includes(guard),'Activity guard missing: '+guard);
