@@ -251,3 +251,34 @@ import {readRosterManifestAudit} from './diagnostics/staged-school-settings-audi
  assert.equal((await readRosterManifestAudit({...args,list:async()=>[...large,row('extra',{class:'9',active:true})]})).byClass.find(r=>r.classId==='9').candidateWithinBounds,false);
  console.log('PASS compact roster audit: stable masked inventory, no IDs in output, changed/foreign/duplicate rows refused, 1500 boundary, no activation');
 }
+
+import {buildDisplayRosterCandidate,materializeDisplayRoster} from './display-roster-candidate.mjs';
+import {readDisplayRosterAudit} from './diagnostics/staged-school-settings-audit.mjs';
+{
+ const classId='9',privateName='Synthetic Private Name',students=[{id:'s2',schoolId,class:classId,name:privateName,phone:'private-phone',active:true},{id:'s1',schoolId,class:classId,nameEnglish:' English Name ',name:'Other Name'}];
+ const candidate=buildDisplayRosterCandidate({schoolId,classId,students});
+ assert.deepEqual(candidate.ids,['s1','s2']);
+ assert.deepEqual(candidate.names,{s1:'English Name',s2:privateName});
+ assert.equal(JSON.stringify(candidate).includes('private-phone'),false);
+ const args={schoolId,classId,manifest:candidate,expectedIds:['s2','s1'],expectedVersion:1};
+ const roster=materializeDisplayRoster(args);
+ assert.equal(roster.students[1].name,privateName);
+ assert.equal(roster.count,2);
+ assert.throws(()=>materializeDisplayRoster({...args,expectedVersion:2}),/Invalid/);
+ assert.throws(()=>materializeDisplayRoster({...args,manifest:{...candidate,names:{s1:'English Name',ghost:'Ghost'}}}),/identity/);
+ assert.throws(()=>buildDisplayRosterCandidate({schoolId,classId,students:[...students,students[0]]}),/Invalid/);
+ assert.throws(()=>buildDisplayRosterCandidate({schoolId,classId,students:[{id:'s3',schoolId,class:classId}]}),/verified names/);
+ const max=Array.from({length:1500},(_,i)=>({id:'s'+String(i).padStart(4,'0'),schoolId,class:classId,name:'Synthetic Student '+i}));
+ assert.equal(buildDisplayRosterCandidate({schoolId,classId,students:max}).ids.length,1500);
+ assert.throws(()=>buildDisplayRosterCandidate({schoolId,classId,students:max.map(s=>({...s,name:'क'.repeat(500)}))}),/size bound/);
+ const registryRow={fields:{id:schoolId,active:true},updateTime:'fixture-time'};
+ const rows=students.map(({id,...fields})=>({id,fields}));
+ const auditArgs={schoolId,before:registryRow,registry:async()=>registryRow,list:async()=>rows};
+ const report=await readDisplayRosterAudit(auditArgs);
+ assert.equal(report.byClass.find(r=>r.classId===classId).candidateWithinBounds,true);
+ assert.equal(report.manifestActivated,false);assert.equal(report.consistentSnapshot,false);
+ assert.equal(JSON.stringify(report).includes(privateName),false);
+ assert.equal(JSON.stringify(report).includes('private-phone'),false);
+ let n=0;await assert.rejects(readDisplayRosterAudit({...auditArgs,list:async()=>++n===1?rows:rows.map(r=>({...r,fields:{...r.fields,nameEnglish:'Changed'}}))}),/Display roster changed/);
+ console.log('PASS minimal display roster candidate: exact display names, tenant identity, version and size checks, private fields omitted, name-change audit, no activation');
+}

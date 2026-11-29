@@ -15,6 +15,7 @@ import {previewV46PrimaryAchievementSettings} from '../preview-v46-primary-achie
 import {prepareLegacyGradeReport} from '../legacy-grade-report-preview.mjs';
 import {resolveScopedReportExam} from '../scoped-legacy-report-exam.mjs';
 import {isActiveEnrolledStudent} from '../student-enrollment-status.mjs';
+import {DISPLAY_NAME_FIELDS,buildDisplayRosterCandidate} from '../display-roster-candidate.mjs';
 const project='smss-exam-portal-v47',terms=['1st','2nd','3rd','final'];
 const classes=Array.from({length:10},(_,i)=>String(i+1));
 const requireScope=sid=>{if(typeof sid!=='string'||!/^\d{5,20}$/.test(sid))throw Error('Invalid school ID')};
@@ -430,13 +431,37 @@ export async function readRosterManifestAudit({schoolId,list,registry,before}){
   totalInactiveOrInvalid:byClass.reduce((n,r)=>n+r.inactiveOrInvalidActive,0),
   stableAcrossTwoReads:true,consistentSnapshot:false,writeAuthorized:false,manifestActivated:false,eligibilityVerified:false};
 }
+// Aggregate-only candidate audit, never prints names, IDs or document bodies.
+export async function readDisplayRosterAudit({schoolId,list,registry,before}){
+ requireScope(schoolId);
+ if(before?.fields?.id!==schoolId||before.fields.active!==true||!before.updateTime)throw Error('Active school required for display roster audit');
+ const fields=['schoolId','class','active',...DISPLAY_NAME_FIELDS];
+ const collect=async()=>{
+  const rows=await list('students',fields,2000);
+  const base=rosterManifestCandidates(schoolId,rows);
+  const active=rows.filter(r=>isActiveEnrolledStudent(r.fields));
+  return base.map(({classId,ids,inactive})=>{
+   const students=active.filter(r=>r.fields.class===classId).map(r=>({...r.fields,id:r.id})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+   // Compare selected private fields in memory; never include them in output.
+   let candidate=null;
+   try{candidate=buildDisplayRosterCandidate({schoolId,classId,students});}catch{}
+   return {classId,ids,inactive,students,candidate};
+  });
+ };
+ const first=await collect(),second=await collect();
+ const after=await registry();
+ if(after?.fields?.id!==schoolId||after.fields.active!==true||after.updateTime!==before.updateTime)throw Error('Registry changed during audit');
+ if(JSON.stringify(first)!==JSON.stringify(second))throw Error('Display roster changed during audit');
+ return {schoolId,byClass:first.map(({classId,ids,inactive,candidate})=>({classId,activeStudents:ids.length,inactiveOrInvalidActive:inactive,namesAndSizeValid:!!candidate,estimatedDisplayJsonBytes:candidate?new TextEncoder().encode(JSON.stringify(candidate)).length:null,candidateWithinBounds:ids.length>0&&inactive===0&&!!candidate})),stableAcrossTwoReads:true,consistentSnapshot:false,writeAuthorized:false,manifestActivated:false};
+}
 async function main(){
  const sid=process.argv[2];requireScope(sid);
  const localReview=process.argv.length===4&&process.argv[3]==='--local-review';
  const reportCoverage=process.argv.length===4&&process.argv[3]==='--report-coverage';
  const sectionCoverage=process.argv.length===4&&process.argv[3]==='--section-coverage';
  const rosterManifestAudit=process.argv.length===4&&process.argv[3]==='--roster-manifest-audit';
- if((process.argv.length!==3&&!localReview&&!reportCoverage&&!sectionCoverage&&!rosterManifestAudit)||process.env.FIRESTORE_EMULATOR_HOST||localReview&&process.env.GITHUB_ACTIONS==='true')throw Error('Specify one target school ID; private review is local only');
+ const displayRosterAudit=process.argv.length===4&&process.argv[3]==='--display-roster-audit';
+ if((process.argv.length!==3&&!localReview&&!reportCoverage&&!sectionCoverage&&!rosterManifestAudit&&!displayRosterAudit)||process.env.FIRESTORE_EMULATOR_HOST||localReview&&process.env.GITHUB_ACTIONS==='true')throw Error('Specify one target school ID; private review is local only');
  // The token remains in this process; never print it or put it in URLs.
  const token=await operatorToken();
  if(typeof token!=='string'||!token||/\s/.test(token))throw Error('Operator authentication unavailable');
@@ -463,6 +488,12 @@ async function main(){
   }while(next);
   return out;
  };
+ if(displayRosterAudit){
+  const result=await readDisplayRosterAudit({schoolId:sid,list,registry,before});
+  console.log('DISPLAY ROSTER AUDIT (aggregate only): '+JSON.stringify(result));
+  console.log('TARGET READ ONLY; FIREBASE WRITES: ZERO; NO STUDENT NAMES OR IDS LOGGED; NOT MANIFEST ACTIVATION');
+  return;
+ }
  if(rosterManifestAudit){
   const result=await readRosterManifestAudit({schoolId:sid,list,registry,before});
   console.log('ROSTER MANIFEST AUDIT (aggregate only): '+JSON.stringify(result));
