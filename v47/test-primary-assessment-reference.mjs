@@ -285,3 +285,24 @@ console.log('PASS saved assessment Word export: genuine OOXML, scope, zero indic
  }
  console.log('PASS independent CDC Our Surroundings counts: 30 themes, 77 outcomes, 392 indicators, 98 score blocks; no changes to saved ratings');
 }
+
+// Independent visual source counts (PDF pp.54–80), including split forms and missing Grade 3 theme.
+{
+ const baseline={"1":[["म र मेरो परिवार",54,54,4],["मेरो दैनिक जीवन",55,55,2],["हाम्रो समुदाय",56,57,8],["हाम्रो विद्यालय",58,58,5],["मेरो सिर्जना",59,59,2],["सञ्चार प्रविधि र बजार",60,60,2]],"2":[["म र मेरो परिवार",61,61,2],["मेरो दैनिक जीवन",62,62,2],["हाम्रो समुदाय",63,63,4],["हाम्रो विद्यालय",64,65,5],["मेरो सिर्जना",66,66,3],["सञ्चार प्रविधि र बजार",67,67,4],["सङ्ख्याको ज्ञान",68,68,4],["गणितका आधारभूत क्रिया",69,69,4]],"3":[["मेरो दैनिक जीवन",70,70,3],["हाम्रो समुदाय",71,72,6],["मेरो सिर्जना",73,74,6],["सञ्चार प्रविधि र बजार",75,76,10],["सङ्ख्याको ज्ञान",77,78,6],["गणितका आधारभूत क्रिया",79,79,5],["नाप",80,80,1]]};
+ const {v46LowerMathReference}=await import('./primary-assessment-v46-lower-math.mjs');
+ for(const grade of ['1','2','3']){
+  const ref=assessmentThemeReference({catalogue,grade,subject:'mathematics'}),old=v46LowerMathReference(grade);
+  assert.equal(ref.rows.length,baseline[grade].length);
+  for(const [i,[name,page,end,count]] of baseline[grade].entries()){
+   const r=ref.rows[i];assert.equal(r.theme,name);assert.equal(r.count,count,name);assert.equal(r.fullMarks,count*4);
+   assert.equal(r.alternateSourcePage,page);assert.equal(r.alternateSourceEndPage,end);assert.equal(r.printedCount,count);assert.equal(r.printedRubricLevels,4);
+   assert.equal(r.alternateSourceUrl,ref.guide.alternatePdf+'#page='+page);
+   assert.equal(r.sourceRows.length,count);assert.ok(r.sourceRows.every(row=>row.criteria.length===4));
+   if(i<old.length){assert.deepEqual(r.sourceRows,old[i].sourceRows);assert.equal(r.page,old[i].page);assert.equal(r.sourceUrl,ref.guide.url);}
+  }
+  assert.equal(ref.learningAchievements,{'1':23,'2':28,'3':37}[grade]);
+  assert.equal(ref.rawFullMarks,ref.learningAchievements*4);assert.equal(ref.officialAssessmentApproved,false);assert.equal(ref.writeAuthorized,false);
+  if(grade==='3'){const last=ref.rows.at(-1);assert.equal(old.length,6);assert.equal(last.theme,'नाप');assert.equal(last.sourceOrigin,'cehrd2076Supplement');assert.equal(last.sourceUrl,ref.guide.alternatePdf+'#page=80');assert.equal(last.printedPage,false);}
+ }
+ console.log('PASS Grade 1–3 mathematics source counts: 21 themes, 88 outcomes; missing Grade 3 Measurement appended without changing legacy rows');
+}

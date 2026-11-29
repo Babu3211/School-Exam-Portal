@@ -106,7 +106,7 @@ for(const grade of ['1','2','3']){
  assert.equal(ref.rawFullMarks,ref.learningAchievements*4);
  for(const theme of ref.rows){
   assert.equal(theme.status,'v46WorkingReference');
-  assert.equal(theme.printedPage,true);
+  assert.equal(theme.printedPage,theme.sourceOrigin!=='cehrd2076Supplement');
   assert.equal(theme.sourceRows.length,theme.count);
   const slots=draftThemeSlots({writeAuthorized:false,officialAssessmentApproved:false,key:'mathematics',themes:[theme]},0);
   assert.equal(slots[0].sourceText.criteria.length,4);
