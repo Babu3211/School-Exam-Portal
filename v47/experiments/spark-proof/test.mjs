@@ -94,6 +94,11 @@ try{
  assert.equal((await admin.doc(wideProof).get()).data().cursor,0);
  await seed(async db=>{await db.doc(wideProof).delete();await db.doc(wideSource).set(wideDraft);await db.doc(wideReview).set(wideReviewData)});
  await assertSucceeds(admin.doc(wideProof).set(wideProofData));
+ // Confirm the largest component shape on the single-row path before
+ // testing the optimization. This is the safe fallback if two rows fail.
+ await assertSucceeds(admin.doc(wideProof).update({cursor:1}));
+ await seed(db=>db.doc(wideProof).delete());
+ await assertSucceeds(admin.doc(wideProof).set(wideProofData));
  // None of the client roles can replace the immutable reviewed snapshot,
  // alter the settings, or revise the draft in this standalone ruleset.
  for(const db of [admin,teacher,viewer,foreign]){

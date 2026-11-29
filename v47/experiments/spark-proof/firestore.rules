@@ -53,21 +53,26 @@ service cloud.firestore {
     && p.cursor is int && p.cursor >= 0 && p.cursor <= r.ids.size();
   }
   function part(v,c) {
-   return v.keys().hasAll([c.key]) && v[c.key] is number && v[c.key] >= 0 && v[c.key] <= c.fullMarks;
+   let k=c.key;
+   let n=v[k];
+   return n is number && n >= 0 && n <= c.fullMarks;
   }
   function value(v,c,i) {
    return c.size() > i ? v[c[i].key] : 0;
   }
   function present(row,c) {
    let v = row.values;
-   return v is map && v.keys().size() == c.size()
-    && part(v,c[0]) && (c.size()<2 || part(v,c[1]))
-    && (c.size()<3 || part(v,c[2])) && (c.size()<4 || part(v,c[3]))
-    && (c.size()<5 || part(v,c[4])) && (c.size()<6 || part(v,c[5]))
-    && totalMatches(row.totalObtained, value(v,c,0)+value(v,c,1)+value(v,c,2)+value(v,c,3)+value(v,c,4)+value(v,c,5));
-  }
-  function totalMatches(total,sum) {
-   return total is number && total >= 0 && total >= sum - 0.0000001 && total <= sum + 0.0000001;
+   let n = c.size();
+   let sum = value(v,c,0)+value(v,c,1)+value(v,c,2)+value(v,c,3)+value(v,c,4)+value(v,c,5);
+   let total = row.totalObtained;
+   // Missing keys fail closed on lookup. Exact map cardinality plus all
+   // distinct configured keys excludes unknown values. Settings are immutable
+   // and validated before a proof is created.
+   return v is map && v.keys().size() == n
+    && part(v,c[0]) && (n<2 || part(v,c[1]))
+    && (n<3 || part(v,c[2])) && (n<4 || part(v,c[3]))
+    && (n<5 || part(v,c[4])) && (n<6 || part(v,c[5]))
+    && total is number && total >= 0 && total >= sum - 0.0000001 && total <= sum + 0.0000001;
   }
   function rowAt(i, entries, ids, components) {
    let row = entries[i];
