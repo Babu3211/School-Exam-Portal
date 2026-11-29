@@ -206,3 +206,60 @@ html,body{max-width:100%;margin:0}
 .activity-panel{overflow:hidden;padding:0 14px 14px}
 .activity-panel h2{background:#e7dfff;color:#342b92}
 .school-map-section h2{background:#dcecff;color:#104a88;border-radius:9px;padding:12px;margin-top:0}
+
+/* Reference layout: four top metrics, five-by-two daily tiles, two lower columns. */
+.verified-school .portal-shell{grid-template-columns:188px minmax(0,1fr)}
+.verified-school .portal-sidebar{background:linear-gradient(158deg,#0755a6 0%,#00478d 68%,#087fda 100%);padding:12px 8px}
+.verified-school .portal-brand{position:relative;gap:7px;padding-bottom:22px;margin-bottom:9px}
+.verified-school .portal-brand:after{content:'';position:absolute;width:75%;height:22px;border-bottom:3px solid #ffb928;border-radius:0 0 90% 55%;bottom:8px;right:3px;transform:rotate(-6deg)}
+.verified-school .portal-brand strong{font-size:23px;line-height:1.14}
+.verified-school .portal-menu>a,.verified-school .portal-menu summary,.verified-school #sidebarLogout{min-height:46px;font-weight:650}
+.verified-school .portal-sidebar-foot{margin-top:26px}
+.verified-school main{padding:12px 18px}
+.dashboard-heading{margin:-12px -18px 10px;border-radius:0;padding:12px 18px;box-shadow:0 2px 6px #16498513}
+.dashboard-role{display:flex;align-items:center;gap:8px}
+.role-avatar{display:grid;place-items:center;background:#075ac4;color:white;width:30px;height:30px;border-radius:50%;font-size:23px}
+.welcome-caption{margin:0;color:#173653;font-size:14px}
+.verified-school #dashboardMetricCards{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0 16px}
+.verified-school #dashboardMetricCards .metric-card{min-height:82px;padding:14px 10px 14px 62px}
+.verified-school #dashboardMetricCards .metric-card::before{top:24px}
+.verified-school #dashboardMetricCards .metric-number{margin-top:3px;font-size:28px;color:#112e53}
+.verified-school .quick-links[aria-label="Daily school work"]{gap:10px}
+.verified-school .quick-action{min-height:108px;font-size:14px}
+.verified-school .quick-action[data-required-role][aria-disabled="true"]{display:none}
+.verified-school .quick-links[aria-label="Daily school work"] .quick-action:nth-child(1){background:linear-gradient(145deg,#fff,#e6f2ff);border-color:#a6ccf4}
+.verified-school .quick-links[aria-label="Daily school work"] .quick-action:nth-child(6){background:linear-gradient(145deg,#fff,#fff0ed);border-color:#f0d2c9}
+.verified-school .quick-links[aria-label="Daily school work"] .quick-action:nth-child(7){background:linear-gradient(145deg,#fff,#e8f5ff);border-color:#bbdff2}
+.verified-school .quick-links[aria-label="Daily school work"] .quick-action:nth-child(8){background:linear-gradient(145deg,#fff,#fff0f9);border-color:#ead0ef}
+.verified-school .quick-links[aria-label="Daily school work"] .quick-action:nth-child(9){background:linear-gradient(145deg,#fff,#e9f8ed);border-color:#c8e8cf}
+.verified-school .quick-links[aria-label="Daily school work"] .quick-action:nth-child(10){background:linear-gradient(145deg,#fff,#eeebfc);border-color:#d6c9f5}
+.tile-state{display:block;color:#526b80;font-size:10px;font-weight:650}
+.dashboard-lower-grid{display:grid;grid-template-columns: minmax(0,.96fr) minmax(0,1.04fr);gap:18px;align-items:start;margin-top:16px}
+.dashboard-left-column,.dashboard-right-column{display:flex;flex-direction:column;gap:16px;min-width:0}
+.dashboard-lower-grid section,.dashboard-lower-grid .activity-panel{margin:0;box-shadow:0 2px 6px #1d4e8210}
+.dashboard-lower-grid .work-progress h2{font-size:17px}
+.dashboard-lower-grid .progress-panels{grid-template-columns:1fr;gap:8px}
+.dashboard-lower-grid .progress-panels ul{max-height:185px;overflow-y:auto}
+.dashboard-lower-grid .progress-controls label{flex:1 1 90px;min-width:0}
+.dashboard-lower-grid .progress-controls input,.dashboard-lower-grid .progress-controls select{width:100%;min-width:0}
+.dashboard-lower-grid .school-map-section iframe{height:230px}
+.activity-current{display:flex;align-items:center;gap:7px;border-bottom:1px solid #e5edf6;padding:4px 0 10px;margin-bottom:10px;font-size:13px;flex-wrap:wrap}
+.activity-dot{background:#36b853;border-radius:50%;width:10px;height:10px;flex:none}
+.activity-current time{margin-left:auto;color:#526b80}
+.activity-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.activity-metrics .metric-card{padding:10px}
+.activity-metrics .metric-number{font-size:21px}
+.dashboard-report-panel .quick-report-title{margin:10px 0}
+.verified-school #dashboardStatus{margin:0 0 8px}
+@media(max-width:1100px) and (min-width:851px){.verified-school .portal-shell{grid-template-columns:174px minmax(0,1fr)}.verified-school .quick-action{font-size:12px;min-height:100px}.verified-school #dashboardMetricCards .metric-card{padding-left:47px}.verified-school #dashboardMetricCards .metric-card::before{font-size:23px;left:10px}}
+@media(max-width:850px){
+.dashboard-heading{margin:0 0 8px;border-radius:12px;padding:9px}
+.verified-school .portal-brand:after{display:none}
+.verified-school .portal-brand strong{font-size:16px}
+.verified-school main{padding:10px}
+.verified-school #dashboardMetricCards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.verified-school #dashboardMetricCards .metric-card{padding:10px 8px 10px 43px;min-height:70px}
+.dashboard-lower-grid{grid-template-columns:1fr;gap:12px}
+.dashboard-left-column,.dashboard-right-column{gap:12px}
+.verified-school #verifiedOverview>.quick-panel .quick-action[data-required-role][aria-disabled="true"]{display:none}
+}

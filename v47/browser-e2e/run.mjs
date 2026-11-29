@@ -157,6 +157,8 @@ try{
    const assessmentQuick=page.locator('.quick-action[href="./primary-assessment.html"]');
    assert.equal(await assessmentQuick.isVisible(),true);
    assert.equal(await page.locator('.quick-action .module-icon').count(),15);
+   assert.equal(await page.locator('.dashboard-lower-grid').isVisible(),true);
+   assert.equal(await page.locator('#dashboardMetricCards>.metric-card').count(),4);
    assert.equal(await assessmentQuick.locator('.module-icon').isVisible(),true);
    assert.equal(await assessmentQuick.locator('.module-icon').textContent(),'📝');
    assert.equal(await page.locator('.extra-modules[open]').count(),0);

@@ -25,7 +25,7 @@ $('verifiedSidebar').addEventListener('keydown',event=>{
 let auth,authSdk,db,api,verified=null,busy=false,checkingLink=false,lastActivity=Date.now();
 const foregroundStatsGate=createForegroundStatsGate();
 const activityGate=createActivityGate();
-let activityRequest=0,workRequest=0;
+let activityRequest=0,workRequest=0,workSession=null,sessionStartedAt=null;
 async function noteDashboardActivity(){
  const selected=verified;
  if(!selected||!activityGate.claim({schoolId:selected.schoolId,uid:selected.uid,now:Date.now(),visible:!document.hidden}))return;
@@ -87,9 +87,13 @@ function lock(){
  $('dashboardRole').textContent=signedIn?roleLabel:'';
  $('dashboardWelcome').textContent=signedIn?'Welcome, '+roleLabel+' 👋':'Welcome';
  $('dashboardToday').textContent=signedIn?'Today: '+nepalGregorianDate():'';
+ if(!signedIn){sessionStartedAt=null;workSession=null}
+ else if(!sessionStartedAt)sessionStartedAt=new Date();
+ $('currentSessionActivity').textContent=signedIn?roleLabel+' (You) — Login':'—';
+ $('currentSessionTime').textContent=signedIn?new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kathmandu',hour:'2-digit',minute:'2-digit'}).format(sessionStartedAt):'';
  $('schoolWorkProgress').hidden=verified?.role!=='school_admin';
  document.querySelector('.dashboard-bell').hidden=verified?.role!=='school_admin';
- if(!signedIn)resetWorkProgress();
+ if(!signedIn){resetWorkProgress();$('progressDate').value='';}
  if(signedIn&&!$('progressDate').value)$('progressDate').value=nepalGregorianDate();
  if(signedIn){$('dashboardPassword').value='';$('dashboardPassword').type='password';$('dashboardPasswordToggle').textContent='Show';$('dashboardPasswordToggle').setAttribute('aria-pressed','false');}
  for(const link of document.querySelectorAll('[data-school-module]')){const allowed=!!verified&&schoolDashboardAccess(verified.role,moduleAccess(link))&&!link.hasAttribute('data-post-release');if(link.hasAttribute('data-post-release'))link.hidden=true;link.setAttribute('aria-disabled',String(!allowed));link.tabIndex=allowed?0:-1;link.classList.toggle('locked',!allowed)}$('schoolIdentity').textContent=verified?verified.name+' · '+verified.schoolId+' · '+verified.role:'विद्यालय प्रमाणित भएको छैन।';$('schoolAccessMode').textContent=!verified?'विद्यालयका सुविधा हेर्न पहिले लगइन गर्नुहोस्।':verified.role==='viewer'?'Viewer — पढ्न र रिपोर्ट हेर्न मात्र मिल्छ। Add, Edit, Delete वा Save अनुमति छैन।':verified.role==='teacher'?'Teacher — तोकिएको कक्षा र विषयमा मात्र अनुमति अनुसार काम गर्न मिल्छ।':'School Admin — विद्यालयको व्यवस्थापन गर्न मिल्छ; प्रत्येक Module ले अनुमति पुनः जाँच्छ।';$('dashboardLogout').disabled=!verified;$('dashboardRefreshStats').disabled=!verified;$('schoolMapSection').hidden=!verified;$('schoolMapLoad').disabled=!verified?.map;$('schoolMapMessage').textContent=!verified?'विद्यालय प्रमाणित गरेपछि नक्सा हेर्नुहोस्।':verified.map?'नक्सा खोल्न बटन थिच्नुहोस्। देखाइएको स्थान खोज परिणाम हो, प्रमाणित GPS होइन।':'School Settings मा विद्यालयको ठेगाना राखेपछि Satellite Map उपलब्ध हुन्छ।'}
@@ -178,6 +182,7 @@ async function refreshStats(){
   assertSession();
   // Offline heartbeat must not block the aggregate refresh button.
   void showRecentActivity();
+  if(selected.role==='school_admin'&&workSession!==selected){workSession=selected;$('progressLoad').click()}
   void noteDashboardActivity().then(()=>{if(request===statsRequest&&verified===selected)void showRecentActivity()});
  }catch(error){
   if(request===statsRequest&&verified===selected)
