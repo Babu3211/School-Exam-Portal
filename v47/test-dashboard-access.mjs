@@ -102,3 +102,16 @@ await import('./test-dashboard-work-progress.mjs');
 assert.match(html,/class="dashboard-lower-grid"/);assert.match(html,/class="dashboard-left-column"/);assert.match(html,/class="dashboard-right-column"/);assert.equal((html.match(/id="schoolMapSection"/g)??[]).length,1);assert.match(js,/workSession!==selected/);
 
 assert.match(html,/id="mobileMenuToggle"[^>]*\bhidden\b/);assert.match(readFileSync(new URL('./dashboard-layout.css',import.meta.url),'utf8'),/Actual V46 iPhone screenshot acceptance/);console.log('PASS always-visible menu, full-width phone dashboard, left tablet/desktop navigation');
+
+{
+ const {schoolBannerPhoto}=await import('./school-settings-profile.mjs');
+ const sid='12345678',photo='data:image/jpeg;base64,AAAA';
+ assert.equal(schoolBannerPhoto(sid,[{schoolId:sid,schoolPhotos:[photo]}]),photo);
+ assert.equal(schoolBannerPhoto(sid,[null,{schoolId:sid,photos:[photo]}]),photo);
+ assert.equal(schoolBannerPhoto(sid,[{schoolId:sid,photos:['https://example.test/photo.jpg','data:image/svg+xml;base64,AAAA']}]),null);
+ assert.throws(()=>schoolBannerPhoto(sid,[{schoolId:sid,photos:[photo]},{schoolId:'87654321'}]),/Cross-school/);
+ assert.equal(schoolBannerPhoto(sid,[null]),null);
+ assert.match(html,/id="dashboardWelcomePhoto"[^>]*hidden/);
+ assert.match(js,/resetBanner\(\)/);assert.match(js,/bannerSession===selected/);
+ console.log('PASS scoped optional school photo, no external URL, logout reset and bounded session load');
+}

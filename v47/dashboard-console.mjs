@@ -7,7 +7,7 @@ import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,touc
 import {validateSchoolId} from './school-paths.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {schoolDashboardAccess} from './dashboard-access.mjs';
-import {schoolProfileView} from './school-settings-profile.mjs';
+import {schoolProfileView,schoolBannerPhoto} from './school-settings-profile.mjs';
 import {schoolSatelliteMapLinks} from './dashboard-school-map.mjs';
 import {createActivityGate,recordDashboardActivity,readRecentDashboardActivity} from './dashboard-activity.mjs';
 import {loadVerifiedSchoolStats,loadDashboardClassCounts,dashboardStatsText,createForegroundStatsGate} from './dashboard-stats.mjs';
@@ -76,9 +76,26 @@ async function verifiedSchoolLabel(schoolId,registryName){
  return {profile,label:[profile.nameEnglish,profile.nameNepali,profile.addressEnglish,profile.addressNepali].filter(Boolean).join(' · '),map:schoolSatelliteMapLinks({schoolId,profile})};
 }
 function message(value){$('dashboardStatus').textContent=value}
+let bannerSession=null;
+function resetBanner(){const img=$('dashboardWelcomePhoto');img.hidden=true;img.removeAttribute('src');bannerSession=null;}
+async function loadSchoolBanner(selected){
+ if(!selected||bannerSession===selected)return;
+ bannerSession=selected;
+ const current=()=>verified===selected&&auth?.currentUser?.uid===selected.uid;
+ try{
+  const base='schools/'+selected.schoolId;
+  const branding=await readDocument(base+'/school_public_branding/main');if(!current())return;
+  let src=schoolBannerPhoto(selected.schoolId,[branding]);
+  if(!src){const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',selected.schoolId,'school_gallery'),api.limit(21)));if(!current())return;if(snap.size<=20)src=schoolBannerPhoto(selected.schoolId,snap.docs.map(d=>d.data()));}
+  if(!src){const settings=await readDocument(base+'/school_settings/main');if(!current())return;src=schoolBannerPhoto(selected.schoolId,[settings]);}
+  const live=await verifySchoolSession({schoolId:selected.schoolId,uid:selected.uid,readDocument});
+  if(!current()||live.role!==selected.role||!src)return;
+  const img=$('dashboardWelcomePhoto');img.onerror=()=>{if(current()){img.hidden=true;img.removeAttribute('src')}};img.src=src;img.hidden=false;
+ }catch{/* Missing, denied, invalid or oversized branding: keep approved gradient. */}
+}
 function lock(){
  const signedIn=!!verified;
- if(!signedIn)setMobileMenu(false);
+ if(!signedIn){setMobileMenu(false);resetBanner()}else void loadSchoolBanner(verified);
  for(const id of ['verifiedSidebar','verifiedOverview','verifiedDashboard','dashboardLogout'])$(id).hidden=!signedIn;
  $('dashboardLoginFields').hidden=signedIn;
  document.body.classList.toggle('verified-school',signedIn);
