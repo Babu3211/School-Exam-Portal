@@ -556,7 +556,7 @@ try{
       assert.match(await admin.page.locator('#annualReviewStatus').textContent(),/1 दिन उपस्थित, 0 दिन अनुपस्थित, 1 दिन बिदा, 2 दिनको V46\/V47 दैनिक अभिलेख/);
       const download=admin.page.waitForEvent('download',{timeout:30000});await admin.page.locator('#annualReviewExcel').click();const file=await download;assert.match((await readFile(await file.path())).toString(),/1 present, 0 absent, 1 leave, 2 recorded days; 1 conflicting dates excluded; 1 duplicate entries ignored/);
      }finally{await Promise.all(attendanceFixtures.map(p=>db.doc(p).delete()))}
-     assert.equal((await db.doc(draftPath).get()).data().revision,1);assert.deepEqual(admin.errors,[]);assert.deepEqual(errors,[]);
+     assert.equal((await db.doc(draftPath).get()).data().revision,3);assert.equal((await db.doc(draftPath).get()).data().ratings,'34');assert.deepEqual(admin.errors,[]);assert.deepEqual(errors,[]);
      console.log('PASS local curriculum Admin source registration, assigned teacher assessment, Excel and Admin review');
     }finally{await admin.context.close();await Promise.all([draftPath,sourcePath,assignmentPath,subjectPath,blankStudentPath].map(p=>db.doc(p).delete()))}
    }
