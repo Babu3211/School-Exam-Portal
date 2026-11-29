@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {estimateSparkDay,estimateCompleteSubjectSaveDay,estimateReadyRosterReadFloor,estimateNamedReadyRosterFloor} from './spark-capacity.mjs';
+import {estimateSparkDay,estimateCompleteSubjectSaveDay,estimateReadyRosterReadFloor,estimateNamedReadyRosterFloor,estimatePinnedReadyWorkflowDay} from './spark-capacity.mjs';
 import {loadPlatformSchoolCounts} from './super-admin-dashboard.mjs';
 const input={schools:30,studentsPerSchool:500,attendancePerStudent:1,otherReadsPerSchool:1000,otherWritesPerSchool:50,dashboardUsersPerSchool:10,activityHours:1};
 const result=estimateSparkDay(input);
@@ -35,3 +35,9 @@ assert.equal(estimateNamedReadyRosterFloor({...scenario,adminShare:0}).minimumDi
 assert.equal(estimateNamedReadyRosterFloor({...scenario,adminShare:0.5}).minimumDirectRosterSourceReads,19200);
 assert.throws(()=>estimateNamedReadyRosterFloor({...scenario,adminShare:1.1}),/Invalid/);
 console.log('PASS named ready roster-source floor: 16,800–21,600 direct reads, 2,400 Draft writes; remaining dependencies and billing unverified.');
+
+assert.deepEqual(estimatePinnedReadyWorkflowDay(scenario),{classSubjectSaves:2400,studentSubjectRows:120000,adminSaves:2400,teacherSaves:0,saveReadOperations:31200,loadAndCheckReadOperations:50400,explicitReadOperations:81600,draftWrites:2400,exceedsDailyReadAllowanceIfAllBilled:true,minimumDaysIfAllBilled:2,liveQuotaVerified:false,publicationIncluded:false});
+assert.equal(estimatePinnedReadyWorkflowDay({...scenario,adminShare:0}).explicitReadOperations,108000);
+assert.equal(estimatePinnedReadyWorkflowDay({...scenario,adminShare:0.5}).explicitReadOperations,94800);
+assert.equal(estimatePinnedReadyWorkflowDay({...scenario,adminShare:0}).minimumDaysIfAllBilled,3);
+console.log('PASS current UI workflow operation model: 81,600–108,000 explicit reads if all billed, before rule dependencies and other activity; not quota acceptance.');

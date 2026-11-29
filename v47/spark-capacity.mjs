@@ -70,3 +70,24 @@ export function estimateNamedReadyRosterFloor(input){
  const minimumDirectRosterSourceReads=manifestReads+rosterRegistryReads;
  return Object.freeze({classSubjectSaves:base.classSubjectSaves,studentSubjectRows:base.studentSubjectRows,adminSaves,teacherSaves,manifestReads,rosterRegistryReads,minimumDirectRosterSourceReads,draftWrites:base.draftWrites,remainingReadAllowanceBeforeOtherOperations:SPARK_LIMITS.reads-minimumDirectRosterSourceReads,exceedsDailyReadQuota:minimumDirectRosterSourceReads>SPARK_LIMITS.reads,liveQuotaVerified:false,publicationIncluded:false});
 }
+
+// Current complete named-ready UI path with an existing or non-prefilled
+// Draft. Explicit successful SDK operations, not Firestore billing telemetry.
+// Admin Load: 2 session checks in settings discovery (4), settings query (1),
+// named roster (2), prior Draft (1), final session (2) = 10.
+// Admin Check: initial session (2), discovery (5), roster (2), final (2) = 11.
+// Teacher Load: 2 assignment checks (8 each), settings discovery (5),
+// roster (2), prior Draft (1), three further session checks (6) = 30.
+// Teacher Validate is local. UI-pinned Save: emulator confirmed 13 / 15.
+// Exclude initial login/options, legacy prefill, rules reads, query index
+// entries, retries, idle/activity, Excel, attendance and official publication.
+// Cached SDK reads may bill differently; these are operation counts, not a
+// proven billable lower bound or guarantee of remaining quota.
+export function estimatePinnedReadyWorkflowDay(input){
+ const base=estimateNamedReadyRosterFloor(input);
+ const adminReadOperations=base.adminSaves*34;
+ const teacherReadOperations=base.teacherSaves*45;
+ const explicitReadOperations=adminReadOperations+teacherReadOperations;
+ const saveReadOperations=base.adminSaves*13+base.teacherSaves*15;
+ return Object.freeze({classSubjectSaves:base.classSubjectSaves,studentSubjectRows:base.studentSubjectRows,adminSaves:base.adminSaves,teacherSaves:base.teacherSaves,saveReadOperations,loadAndCheckReadOperations:explicitReadOperations-saveReadOperations,explicitReadOperations,draftWrites:base.draftWrites,exceedsDailyReadAllowanceIfAllBilled:explicitReadOperations>SPARK_LIMITS.reads,minimumDaysIfAllBilled:Math.ceil(explicitReadOperations/SPARK_LIMITS.reads),liveQuotaVerified:false,publicationIncluded:false});
+}
