@@ -347,3 +347,21 @@ for(const grade of ['4','5']){
  assert.equal(total,32);
 }
 console.log('PASS upper-primary social studies 64 Nepali CDC source comparisons and stable draft rows');
+
+for(const grade of ['4','5']){
+ let total=0;
+ for(const theme of catalogue.rows[grade+':science']){
+  const rows=v46ScienceThemeRows(grade,theme.theme,theme.count);
+  const model={grade,key:'science',writeAuthorized:false,officialAssessmentApproved:false,themes:[{...theme,sourceRows:rows}]};
+  const before=JSON.stringify(rows),slots=draftThemeSlots(model,0);
+  assert.equal(slots.length,theme.count);
+  assert.ok(slots.every((s,i)=>s.sourceText===rows[i]&&s.cdcReference?.text));
+  assert.equal(JSON.stringify(rows),before);
+  assert.ok(draftThemeSlots({...model,themes:[{...model.themes[0],sourceRows:rows.map((r,i)=>i===0?{...r,achievement:'Changed row'}:r)}]},0).every(s=>!s.cdcReference));
+  if(grade==='4'&&theme.theme==='पदार्थ'){assert.equal(slots[12].cdcReference.page,111);assert.equal(slots[13].cdcReference.page,112);}
+  if(grade==='5'&&theme.theme==='दैनिक जीवनमा शक्ति'){assert.match(slots[1].cdcReference.text,/दीप्त र अदीप्त/);assert.equal(slots[1].cdcReference.reviewRequired,true);assert.match(slots[1].sourceText.achievement,/दृश्य र अदृश्य/);}
+  total+=slots.length;
+ }
+ assert.equal(total,49);
+}
+console.log('PASS upper-primary science 98 CDC comparison rows, split source page and light-outcome review warning, unchanged draft identity');
