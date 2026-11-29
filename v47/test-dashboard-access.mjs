@@ -80,7 +80,7 @@ console.log('PASS compact dashboard order, retained gated links and preview warn
 
 assert.match(html,/id="mobileMenuToggle"[^>]*aria-expanded="false"[^>]*aria-controls="schoolModuleNavigation"/);
 assert.match(html,/id="schoolModuleNavigation"/);
-assert.match(js,/if\(!signedIn\)setMobileMenu\(false\)/);
+assert.match(js,/if\(!signedIn\)\{setMobileMenu\(false\);resetBanner\(\)\}else void loadSchoolBanner\(verified\)/);
 assert.match(js,/aria-expanded/);
 assert.match(html,/aria-label="Exam Reports"/);
 assert.equal((html.match(/id="dashboardRefreshStats"/g)??[]).length,1);
