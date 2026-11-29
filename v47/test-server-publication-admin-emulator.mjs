@@ -366,12 +366,12 @@ try{
  await assert.rejects(executeOneShotPublication({...request,projectId:'smss-exam-portal-v47'}),/emulator required/);
  await assert.rejects(executeOneShotPublication({...request,confirmation:{...preview.confirmation,digest:'0'.repeat(64)}}),/Stale/);
  assert.equal((await db.collection(path('marks_staging')).get()).size,beforeStages);
- const once=await executeOneShotPublication(request);
- assert.equal(once.committed,true);assert.equal(once.emulatorOnly,true);
- assert.equal((await pointerRef.get()).data().publicationId,once.publicationId);
+ const oneShotCommit=await executeOneShotPublication(request);
+ assert.equal(oneShotCommit.committed,true);assert.equal(oneShotCommit.emulatorOnly,true);
+ assert.equal((await pointerRef.get()).data().publicationId,oneShotCommit.publicationId);
  assert.equal((await loadCommittedOfficialClassMarks({firestore:db,...scope,actorUid})).rosterCount,count);
  await assert.rejects(executeOneShotPublication(request),/concurrent publication/);
- assert.equal((await pointerRef.get()).data().publicationId,once.publicationId);
+ assert.equal((await pointerRef.get()).data().publicationId,oneShotCommit.publicationId);
  assert.equal((await db.collection(path('marks')).get()).size,0);
  console.log('PASS emulator-only one-shot reviewed publication without hosted runtime: explicit consent, exact saved review, stale and repeat refusal, atomic committed pointer');
  console.log('PASS real Firebase Admin Firestore emulator: 101-student configured 4/36/10 staging, two pages, transaction-scoped full roster, CAS pointer/header/audit, official 101-row reader, active Viewer, revoked membership, missing page and inactive-student refusals');
