@@ -6,14 +6,7 @@ import {readFileSync} from 'node:fs';
 import {commitReviewedLegacyRoster} from '../named-roster-bootstrap.mjs';
 const projectId='smss-exam-portal-v47',schoolId='300160003';
 const reviewedPlan='6670f46ab2344bca9f3c0506b1aeb377c86f1beae39e311906f5707a4998d43a',reviewedRules='089874e0e441a5555de2d1142e7a180841faf6d7';
-// Single explicit owner-approved push; manual workflow remains separate.
-const manual=process.env.GITHUB_EVENT_NAME==='workflow_dispatch'&&process.env.GITHUB_WORKFLOW_REF==='Babu3211/School-Exam-Portal/.github/workflows/v47-reviewed-roster-activation.yml@refs/heads/smss-v47-multischool-work';
-function approvedOnce(){
- if(process.env.GITHUB_EVENT_NAME!=='push'||process.env.GITHUB_RUN_ATTEMPT!=='1'||process.env.GITHUB_WORKFLOW_REF!=='Babu3211/School-Exam-Portal/.github/workflows/v47-owner-approved-roster-once.yml@refs/heads/smss-v47-multischool-work')return false;
- const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
- return event.ref==='refs/heads/smss-v47-multischool-work'&&event.before==='cd32d39b833741b876594d32e8eee3baa552f034'&&event.after===process.env.GITHUB_SHA&&event.created===false&&event.deleted===false&&event.forced===false;
-}
-if(process.env.GITHUB_ACTIONS!=='true'||(!manual&&!approvedOnce())||process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST||process.env.V47_ROSTER_APPROVAL!=='ACTIVATE REVIEWED V47 ROSTER 300160003'||process.env.V47_ROSTER_CONFIRMATION!==reviewedPlan)throw Error('Separate explicit approval for exact V47 roster required');
+if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'||process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_WORKFLOW_REF!=='Babu3211/School-Exam-Portal/.github/workflows/v47-reviewed-roster-activation.yml@refs/heads/smss-v47-multischool-work'||process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST||process.env.V47_ROSTER_APPROVAL!=='ACTIVATE REVIEWED V47 ROSTER 300160003'||process.env.V47_ROSTER_CONFIRMATION!==reviewedPlan)throw Error('Separate explicit approval for exact V47 roster required');
 const raw=process.env.V47_TARGET_ROSTER_CREDENTIAL;delete process.env.V47_TARGET_ROSTER_CREDENTIAL;
 const key=JSON.parse(raw??'null');
 if(key?.type!=='service_account'||key.project_id!==projectId)throw Error('Dedicated V47 credential required');
