@@ -219,13 +219,12 @@ console.log('PASS saved assessment Word export: genuine OOXML, scope, zero indic
  assert.equal(printed,284);assert.equal(working,283);
  assert.equal(ref.learningAchievements,283);
  assert.equal(ref.officialAssessmentApproved,false);
- assert.ok(assessmentThemeReference({catalogue,grade:'3',subject:'english'}).rows.every(r=>r.alternateSourcePage===undefined));
+ assert.ok(assessmentThemeReference({catalogue,grade:'3',subject:'nepali'}).rows.every(r=>r.alternateSourcePage===undefined));
  console.log('PASS Grade 2 English ten source forms: 284 printed rows, 283 working distinct rows; duplicate explicitly recorded and no draft changes');
 }
 
-// Freeze the existing V46-derived Grade 1/3 English working denominator and
-// skill order before the independent CDC source audit. NOT PDF verification.
-// Do not assign CEHRD page numbers or certify these rows without inspecting the source.
+// Grade 1/3 English baseline independently checked against every rendered CEHRD page
+// (82–92 and 114–123). This verifies skill counts, not individual outcome wording.
 {
  const baseline={"1":[["Alphabet",[9,5,5,5]],["Me and my family",[4,5,5,4]],["My daily life",[5,4,5,3]],["My school",[4,4,6,7]],["Our environment",[4,4,7,6]],["My belongings",[5,4,6,6]],["Our culture",[5,4,6,7]],["Communication technology and market",[5,4,6,6]],["Fruits and vegetables",[4,4,6,6]],["Hobbies and interests",[3,3,6,6]],["Birds and animals",[5,5,6,6]]],"3":[["Me and My Family",[7,3,9,7]],["My Daily Life",[7,4,4,8]],["Our School",[5,5,5,7]],["Our Environment",[5,5,6,8]],["My Belongings",[4,4,4,8]],["Our Culture",[6,5,7,7]],["Communication Technology and Market",[6,6,7,8]],["Fruits and Vegetables",[6,5,6,9]],["Hobbies and Interests",[5,4,6,9]],["Birds and Animals",[5,4,6,4]]]};
  const skills=['Listening','Speaking','Reading','Writing'];
@@ -240,7 +239,12 @@ console.log('PASS saved assessment Word export: genuine OOXML, scope, zero indic
    assert.equal(row.count,expectedOrder.length);
    assert.equal(row.fullMarks,4*expectedOrder.length);
    assert.equal(row.status,'v46WorkingReference');
-   assert.equal(row.alternateSourcePage,undefined);
+   const page=(grade==='1'?82:114)+i;
+   assert.equal(row.alternateSourcePage,page);
+   assert.equal(row.alternateSourceUrl,ref.guide.alternatePdf+'#page='+page);
+   assert.deepEqual(row.printedSkillCounts,counts);
+   assert.equal(row.printedCount,row.count);
+   assert.equal(row.sourceCountNote,null);
    assert.equal(row.sourceUrl,ref.guide.url);
   }
   assert.equal(ref.learningAchievements,grade==='1'?225:236);
@@ -248,5 +252,5 @@ console.log('PASS saved assessment Word export: genuine OOXML, scope, zero indic
   assert.equal(ref.officialAssessmentApproved,false);
   assert.equal(ref.writeAuthorized,false);
  }
- console.log('PASS Grade 1/3 English working baseline: 21 themes, 461 slots; not independently CDC-certified');
+ console.log('PASS Grade 1/3 English independent PDF skill counts: 21 themes, 461 slots; wording certification remains pending');
 }
