@@ -1,5 +1,6 @@
 // Dedicated V47 read-only transaction; never create any draft or publish.
 import {createRequire} from 'node:module';
+import {compareFirstTermHistory} from './first-term-history-evidence.mjs';
 import {planFirstTermSettings} from './first-term-settings-proposal.mjs';
 import {summarizePublicationEntryCoverage} from './publication-entry-coverage.mjs';
 const projectId='smss-exam-portal-v47',schoolId='300160003';
@@ -39,10 +40,17 @@ try{
    const d=await tx.get(registry.collection('class_mark_draft_reviews').doc(id).collection('revisions').doc('r'+revision));
    return d.exists?d.data():null;
   }});
-  return {coverage,proposal};
+  const marksQuery=registry.collection('marks').where('term','==','1st').limit(3001).select('schoolId','class','subject','subjectId','term','termKey','academicYear','examId','studentId','isAbsent','scores','totalObtained','totalFullMarks');
+  const markSnap=await tx.get(marksQuery);
+  if(markSnap.size>3000)throw Error('History inventory cap');
+  const marks=markSnap.docs.map(d=>({id:d.id,fields:d.data()}));
+  const exams=await list('exams',500,['schoolId','class','term','termKey','academicYear','active']);
+  const history=await compareFirstTermHistory({schoolId,subjects,settings,manifests,marks,exams});
+  return {coverage,proposal,history};
  },{readOnly:true});
  console.log('PUBLICATION ENTRY COVERAGE (aggregate only): '+JSON.stringify(result.coverage));
  console.log('FIRST TERM SETTINGS PROPOSAL (aggregate only): '+JSON.stringify(result.proposal));
+ console.log('FIRST TERM HISTORY EVIDENCE (aggregate only): '+JSON.stringify(result.history));
  console.log('READ ONLY TRANSACTION; ZERO WRITES; NO PRIVATE MARKS OR IDENTITIES; NOT SOURCE PARITY OR PUBLICATION APPROVAL');
 }catch(e){console.error('Entry coverage stopped: '+String(e?.code??'guard').replace(/[^A-Za-z0-9_-]/g,'').slice(0,60));process.exitCode=1}
 finally{await deleteApp(app)}

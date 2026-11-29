@@ -23,6 +23,7 @@ jobs:
         run: |
           node v47/diagnostics/test-publication-entry-coverage.mjs
           node v47/diagnostics/test-first-term-settings-proposal.mjs
+          node v47/diagnostics/test-first-term-history-evidence.mjs
       - name: Install isolated Admin SDK
         run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
       - name: Inspect actual configured subjects and reviewed class drafts
