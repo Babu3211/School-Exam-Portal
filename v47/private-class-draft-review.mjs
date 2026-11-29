@@ -11,7 +11,7 @@ import {sameMarkJson} from './mark-json-equality.mjs';
 // Rules require the immutable review to equal the exact source Draft, not
 // merely normalized marks. Compare Firestore timestamps at nanosecond
 // precision; toMillis() can collapse distinct timestamps.
-function sameDraftSnapshot(a,b){
+export function sameDraftSnapshot(a,b){
  if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
  const {updatedAt:at,...av}=a,{updatedAt:bt,...bv}=b;
  const valid=t=>t&&Number.isSafeInteger(t.seconds)&&Number.isInteger(t.nanoseconds)&&t.nanoseconds>=0&&t.nanoseconds<1000000000;
