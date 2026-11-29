@@ -46,6 +46,13 @@ jobs:
           name: v47-synthetic-annual-review-pdfs
           path: v47-annual-print-artifacts/*.pdf
           if-no-files-found: ignore
+      - name: Retain synthetic dashboard screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v47-synthetic-dashboard-screenshots
+          path: v47-dashboard-visual-artifacts/*.png
+          if-no-files-found: ignore
       - name: Explain verification boundary
         if: always()
         run: |

@@ -131,6 +131,31 @@ try{
    console.log('PASS CDC annual annex synthetic A4 PDF: '+artifact+' — '+columns+' columns, '+rows+' rows, one page');
   }finally{await printContext.close()}
  }
+ let dashboardScreensCaptured=false;
+ async function captureDashboardReference(page){
+  const original=page.viewportSize();
+  await mkdir('v47-dashboard-visual-artifacts',{recursive:true});
+  try{
+   for(const [name,width,height] of [['desktop',1170,1280],['laptop',1280,800],['mobile',390,844]]){
+    await page.setViewportSize({width,height});
+    await page.evaluate(()=>{window.scrollTo(0,0);document.getElementById('verifiedSidebar').scrollTop=0});
+    const layout=await page.evaluate(()=>{
+     const sidebar=document.getElementById('verifiedSidebar'),art=getComputedStyle(sidebar,'::after'),menu=document.getElementById('schoolModuleNavigation'),logout=document.getElementById('sidebarLogout');
+     return {fits:document.documentElement.scrollWidth<=innerWidth,art:art.backgroundImage,artPointer:art.pointerEvents,logoutInside:logout.getBoundingClientRect().bottom<=sidebar.getBoundingClientRect().bottom,menuVisible:getComputedStyle(menu).display!=='none',lowerColumns:getComputedStyle(document.querySelector('.dashboard-lower-grid')).gridTemplateColumns.split(' ').length};
+    });
+    assert.ok(layout.fits,name+' dashboard fits viewport');
+    if(name!=='mobile'){
+     assert.match(layout.art,/data:image\/svg\+xml/);
+     assert.equal(layout.artPointer,'none');
+     assert.equal(layout.menuVisible,true);
+     assert.equal(layout.lowerColumns,2);
+     assert.equal(layout.logoutInside,true,name+' logout remains visible');
+    }else{assert.equal(layout.menuVisible,false);assert.equal(layout.lowerColumns,1)}
+    await page.screenshot({path:'v47-dashboard-visual-artifacts/'+name+'.png',fullPage:true,animations:'disabled'});
+   }
+   console.log('PASS dashboard reference at desktop/laptop/mobile; synthetic screenshots retained');
+  }finally{await page.setViewportSize(original)}
+ }
  async function login(page,sid,uid,success=true,studentCount='1',loginEmail=email(uid)){
   await page.goto(origin+'/');
   await wait(page,()=>!document.getElementById('dashboardLogin').disabled);
@@ -181,6 +206,7 @@ try{
     assert.equal(await page.locator('.quick-links[aria-label="Exam Reports"]').isVisible(),true);
    }
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'Dashboard must fit viewport');
+   if(uid==='alpha-admin'&&!dashboardScreensCaptured){dashboardScreensCaptured=true;await captureDashboardReference(page)}
   }else{
    await wait(page,()=>document.getElementById('dashboardStatus').textContent.includes('Login असफल'));
    assert.equal(await page.locator('#schoolIdentity').textContent(),'विद्यालय प्रमाणित भएको छैन।');
