@@ -234,7 +234,7 @@ $('loadClassMarks').onclick=async()=>{
   const header=$('classMarkHeader');header.replaceChildren();for(const label of ['Student','Absent',...settings.components.map(c=>c.name+' / '+c.fullMarks)]){const th=document.createElement('th');th.textContent=label;header.append(th)}
   classMarkRoster=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id));
   const restoredById=new Map(restoredDraft?.entries.map(entry=>[entry.studentId,entry])??[]);
-  classMarkContext={classId,term,subjectId};
+  classMarkContext={classId,term,subjectId,loadedContext:roster.mode==='ready'?{rosterVersion:roster.version,components:structuredClone(settings.components)}:null};
   const body=$('classMarkRows'),fragment=document.createDocumentFragment();
   for(const student of classMarkRoster){
    const row=document.createElement('tr');row.dataset.studentId=student.id;
@@ -511,7 +511,7 @@ $('saveClassDraft').onclick=async()=>{
      auth?.currentUser?.uid!==selectedActor.uid)throw Error('School session or selection changed');
   const saved=await saveVerifiedCompleteClassDraft({
    db,api,auth,actor:selectedActor,schoolId:selectedSchoolId,classId:selectedClass,
-   subjectId:selectedSubject,examId:selectedTerm,drafts:entries,expectedRevision
+   subjectId:selectedSubject,examId:selectedTerm,drafts:entries,expectedRevision,loadedContext:classMarkContext.loadedContext
   });
   if(attempt!==epoch||request!==rosterRequest||actor!==selectedActor||schoolId!==selectedSchoolId||
      auth?.currentUser?.uid!==selectedActor.uid)return;

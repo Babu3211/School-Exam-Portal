@@ -19,7 +19,7 @@ export class TeacherDraftPostSaveReviewError extends Error {
  }
 }
 export async function saveVerifiedTeacherClassDraft({
- db,api,auth,actor,schoolId,classId,subjectId,examId,drafts,expectedRevision=0
+ db,api,auth,actor,schoolId,classId,subjectId,examId,drafts,expectedRevision=0,loadedContext=null
 }){
  validateSchoolId(schoolId);
  if(!db||!api||['doc','getDoc','runTransaction','serverTimestamp'].some(k=>typeof api[k]!=='function'))
@@ -33,7 +33,7 @@ export async function saveVerifiedTeacherClassDraft({
    actor?.uid!==uid||actor?.role!=='teacher'||actor?.active!==true||actor?.schoolId!==schoolId)
    throw Error('Teacher session changed; Draft must be reloaded');
  };
- const ready=await tryReadyClassDraftSave({db,api,actor,schoolId,classId,subjectId,examId,drafts,expectedRevision,check,postCommitError:(planned,cause)=>new TeacherDraftPostSaveReviewError(planned.data.revision,cause)});
+ const ready=await tryReadyClassDraftSave({db,api,actor,schoolId,classId,subjectId,examId,drafts,expectedRevision,loadedContext,check,postCommitError:(planned,cause)=>new TeacherDraftPostSaveReviewError(planned.data.revision,cause)});
  if(ready)return ready;
  const ref=(...parts)=>api.doc(db,'schools',schoolId,...parts);
  const readDocument=async path=>{

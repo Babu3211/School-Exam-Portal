@@ -194,12 +194,26 @@ try{
  assert.equal(fullScans,0);
  await assert.rejects(loadDisplayClassRoster({...adminCompact,db:viewer,api:noQueryApi}),/permission/i);
  await assert.rejects(loadDisplayClassRoster({...adminCompact,db:outsider,api:noQueryApi}),/permission/i);
+ // UI-style pinned version and exact component settings skip duplicate
+ // preflight reads, but transaction and independent post-read remain mandatory.
+ const loadedContext={rosterVersion:2,components:settings.components};
+ await assert.rejects(saveVerifiedCompleteClassDraft({...adminCompact,expectedRevision:6,loadedContext:{...loadedContext,rosterVersion:1}}),/Loaded class roster or settings changed/);
+ await assert.rejects(saveVerifiedTeacherClassDraft({...teacherArgs,expectedRevision:1,loadedContext:{...loadedContext,components:[]}}),/Loaded class roster or settings changed/);
+ await assert.rejects(saveVerifiedCompleteClassDraft({...adminCompact,expectedRevision:6,loadedContext,drafts:marks.slice(1)}),/Complete class/);
+ directReads=0;transactionReads=0;
+ const fastAdmin=await saveVerifiedCompleteClassDraft({...adminCompact,api:countedApi,expectedRevision:6,loadedContext});
+ assert.equal(fastAdmin.revision,7);assert.equal(directReads,7);assert.equal(transactionReads,6);
+ directReads=0;transactionReads=0;
+ const fastTeacher=await saveVerifiedTeacherClassDraft({...teacherArgs,api:countedApi,expectedRevision:1,loadedContext});
+ assert.equal(fastTeacher.revision,2);assert.equal(directReads,8);assert.equal(transactionReads,7);
+ assert.equal(fullScans,0);
+ console.log('PASS ready UI-pinned Draft Save: Admin 13 and Teacher 15 explicit reads; stale context and incomplete marks refused.');
  await env.withSecurityRulesDisabled(async ctx=>api.updateDoc(rosterRef(ctx.firestore()),{names:{[ids[0]]:'Incomplete'}}));
  await assert.rejects(loadDisplayClassRoster({...adminCompact,api:noQueryApi}),/identity or names changed/);
  console.log('PASS real V47 compact display: 1500 exact names for Admin and Teacher, zero full scans, malformed map and foreign roles denied.');
  await env.withSecurityRulesDisabled(async ctx=>api.deleteDoc(rosterRef(ctx.firestore())));
  await assert.rejects(saveVerifiedTeacherClassDraft({...teacherArgs,expectedRevision:1}),/manifest missing/);
- assert.equal((await api.getDoc(teacherTarget)).data().revision,1);
+ assert.equal((await api.getDoc(teacherTarget)).data().revision,2);
  console.log('PASS actual Admin and Teacher Draft services: 1500 compact roster, unchanged paths, zero full roster scans, stale and missing manifest denied.');
  const [raw,components]=await Promise.all([
   api.getDocs(api.collection(db,'schools',schoolId,'marks')),

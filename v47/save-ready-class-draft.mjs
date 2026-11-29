@@ -7,17 +7,25 @@ import {prepareTeacherClassDraft} from './teacher-class-draft.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
 
-export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subjectId,examId,drafts,expectedRevision,check,postCommitError}){
+export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subjectId,examId,drafts,expectedRevision,loadedContext=null,check,postCommitError}){
  // Do not introduce a cache-based decision for production. Existing SDK mocks
  // without a server read retain the legacy path.
- if(typeof api.getDocFromServer!=='function')return null;
+ if(typeof api.getDocFromServer!=='function'){
+  if(loadedContext!==null)throw Error('Server roster read required');
+  return null;
+ }
+ const pinned=loadedContext===null?null:structuredClone(loadedContext);
+ if(pinned&&(!Number.isSafeInteger(pinned.rosterVersion)||pinned.rosterVersion<1||!Array.isArray(pinned.components)))throw Error('Invalid loaded roster or settings context');
  check();
  const ref=(...p)=>api.doc(db,'schools',schoolId,...p),id=completeClassDraftId({classId,subjectId,examId});
  const schoolRef=ref(),registry=await api.getDocFromServer(schoolRef);
  check();
  if(!registry.exists()||registry.data()?.id!==schoolId||registry.data()?.active!==true)throw Error('School unavailable');
  const mode=registry.data().rosterManifestMode??'legacy';
- if(mode==='legacy')return null;
+ if(mode==='legacy'){
+  if(pinned)throw Error('Roster mode changed; reload class');
+  return null;
+ }
  if(mode!=='ready')throw Error('Roster setup is locked; reload class');
  const uid=actor.uid,role=actor.role,teacher=role==='teacher';
  const target=teacher?ref('teacher_mark_drafts',uid,'class_drafts',id):ref('class_mark_drafts',id);
@@ -38,9 +46,13 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
  };
  // The independent preflight pins the roster version and exact settings.
  // The registry read above is reused, not fetched again before preflight.
- const before=validate([registry,...await Promise.all(refs.slice(1).map(r=>api.getDocFromServer(r)))]);
+ const before=pinned?null:validate([registry,...await Promise.all(refs.slice(1).map(r=>api.getDocFromServer(r)))]);
  const input=structuredClone(drafts);
- const planned=(teacher?prepareTeacherClassDraft:prepareCompleteClassDraft)({actor,schoolId,classId,subjectId,examId,settings:before.settings,expectedStudentIds:before.roster.studentIds,drafts:input,expectedRevision});
+ const prepare=current=>(teacher?prepareTeacherClassDraft:prepareCompleteClassDraft)({actor,schoolId,classId,subjectId,examId,settings:current.settings,expectedStudentIds:current.roster.studentIds,drafts:input,expectedRevision});
+ let planned=before?prepare(before):null,committedContext=null;
+ const checkPinned=current=>{
+  if(pinned&&(pinned.rosterVersion!==current.roster.version||!sameMarkJson(pinned.components,current.settings.components)))throw Error('Loaded class roster or settings changed; reload class');
+ };
  const checkPrior=prior=>{
   const current=prior.exists()?prior.data()?.revision:0;
   if(!Number.isSafeInteger(current)||current!==expectedRevision)throw Error('Class Draft changed in another session. Reload before saving.');
@@ -49,19 +61,22 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
    if(p?.format!==planned.data.format||p.state!=='draft'||p.schoolId!==schoolId||p.classId!==classId||p.subjectId!==subjectId||p.examId!==examId||p.settingsId!==id||teacher&&p.updatedBy!==uid)throw Error('Stored Draft identity mismatch');
   }
  };
- checkPrior(before.prior);
+ if(before)checkPrior(before.prior);
  await api.runTransaction(db,async tx=>{
   const current=validate(await Promise.all(refs.map(r=>tx.get(r))));
-  if(!sameDraftRoster(before.roster,current.roster))throw Error('Class roster changed before Draft commit');
-  if(!sameMarkJson(before.settings.components,current.settings.components))throw Error('Examination Settings changed before Draft commit');
+  if(before&&!sameDraftRoster(before.roster,current.roster))throw Error('Class roster changed before Draft commit');
+  if(before&&!sameMarkJson(before.settings.components,current.settings.components))throw Error('Examination Settings changed before Draft commit');
+  checkPinned(current);
+  if(pinned)planned=prepare(current);
   checkPrior(current.prior);check();
   tx.set(target,{...planned.data,updatedAt:api.serverTimestamp()});
+  committedContext=current;
  });
  try{
   // Independent server verification retains the existing post-commit error
   // contract. No blind retry if the acknowledged write cannot be verified.
   const after=validate(await Promise.all(refs.map(r=>api.getDocFromServer(r))));
-  if(!sameDraftRoster(before.roster,after.roster)||!sameMarkJson(before.settings.components,after.settings.components)||!after.prior.exists())throw Error('Committed Draft roster or settings changed');
+  if(!sameDraftRoster(committedContext.roster,after.roster)||!sameMarkJson(committedContext.settings.components,after.settings.components)||!after.prior.exists())throw Error('Committed Draft roster or settings changed');
   const {updatedAt,...persisted}=after.prior.data();
   if(!sameMarkJson(persisted,planned.data))throw Error('Committed Draft revision or contents changed');
   check();

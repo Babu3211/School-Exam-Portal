@@ -253,7 +253,7 @@ $('loadTeacherDraft').onclick=async()=>{
   if(current!==draftEpoch)return;
   const students=[...roster.students].sort((a,b)=>
    studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{numeric:true})||a.id.localeCompare(b.id));
-  draftContext={schoolId:id,classId,subjectId,examId,settings,students,revision:restored?.revision??0};
+  draftContext={schoolId:id,classId,subjectId,examId,settings,students,revision:restored?.revision??0,loadedContext:roster.mode==='ready'?{rosterVersion:roster.version,components:structuredClone(settings.components)}:null};
   let prefill=null;
   if(!restored&&['1st','2nd','3rd','final'].includes(examId)&&/^(?:[1-9]|10)$/.test(classId)){
    const assertCurrent=()=>{if(current!==draftEpoch||request!==epoch||selection!==selectionEpoch||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==id||classId!==$('classId').value||subjectId!==$('subjectId').value||examId!==$('draftTerm').value)throw Error('Teacher Draft selection changed')};
@@ -377,7 +377,7 @@ $('saveTeacherDraft').onclick=async()=>{
    auth?.currentUser?.uid!==selectedActor.uid)throw Error('Teacher Login changed');
   const saved=await saveVerifiedTeacherClassDraft({db,api,auth,actor:selectedActor,
    schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,
-   examId:c.examId,drafts,expectedRevision:c.revision});
+   examId:c.examId,drafts,expectedRevision:c.revision,loadedContext:c.loadedContext});
   if(epoch!==request||draftEpoch!==current||actor!==selectedActor||
    auth?.currentUser?.uid!==selectedActor.uid)return;
   if(saved.rosterReverified!==true)throw Error('Teacher Draft verification incomplete');
