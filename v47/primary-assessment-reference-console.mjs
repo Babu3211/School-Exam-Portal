@@ -44,8 +44,8 @@ async function render(){
   if(ref.themeCount){const tr=document.createElement('tr');for(const x of ['Total',ref.learningAchievements,ref.indicators,ref.scoreBlocks,ref.rawFullMarks,'—','सन्दर्भ मात्र'])cell(tr,x);$('totals').append(tr)}
  }catch(e){if(request===epoch){clear();$('status').textContent='स्रोत खोल्न सकिएन: '+neError(e)}}
 }
-function fill(){const previous=$('subject').value;$('subject').replaceChildren(...subjectsForGrade($('grade').value).map(([key,name])=>new Option(name,key)));if([...$('subject').options].some(o=>o.value===previous))$('subject').value=previous;void render()}
-$('grade').onchange=fill;$('subject').onchange=()=>void render();
+function fill(){const previous=$('subject').value;$('subject').replaceChildren(...subjectsForGrade($('grade').value).map(([key,name])=>new Option(name,key)));if([...$('subject').options].some(o=>o.value===previous))$('subject').value=previous;return render()}
+$('grade').onchange=()=>void fill();$('subject').onchange=()=>void render();
 let teacherEpoch=0,worksheet=null,worksheetRequest=0,worksheetRevision=null;
 const usesLanguageStages=hasAssessmentStages;
 function setDraftExportEnabled(enabled){for(const id of ['teacherDraftPrint','teacherDraftWord','teacherDraftExcel'])$(id).disabled=!enabled}
@@ -447,12 +447,16 @@ try{
  const uid=auth.currentUser?.uid;if(!uid)throw Error('Login required');
  const session=await verifySchoolSession({schoolId:sid,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null}});
  if(auth.currentUser?.uid!==uid)throw Error('Login changed');
- actor={...session,active:true};$('adminDraftArea').hidden=actor.role!=='school_admin';$('localSourceArea').hidden=actor.role!=='school_admin';
+ actor={...session,active:true};
  authSdk.onAuthStateChanged(auth,user=>{if(actor&&user?.uid!==actor.uid){clear();$('status').textContent='लगइन परिवर्तन भयो। Dashboard बाट पुनः खोल्नुहोस्।'}});
  const response=await fetch('./primary-assessment-reference-2083.json',{cache:'no-store'});if(!response.ok)throw Error('Reference file unavailable');
  catalogue=await response.json();await verify();
- $('identity').textContent='Academic Year 2083 · V47 · '+sid;$('referenceArea').hidden=false;$('portfolioArea').hidden=!['school_admin','viewer'].includes(actor.role);$('teacherWorksheet').hidden=actor.role!=='teacher';$('status').textContent='विद्यालयको अनुमति पुष्टि भयो।';
- const member=actor;bindVerifiedModuleActivity(member,()=>actor===member);fill();
+ // Keep every role-specific control hidden until initial reference loading settles.
+ // Initial fill increments the render epoch; premature actions must not race it.
+ const member=actor;await fill();
+ if(actor!==member||auth.currentUser?.uid!==member.uid)throw Error('School session changed');
+ bindVerifiedModuleActivity(member,()=>actor===member);
+ $('identity').textContent='Academic Year 2083 · V47 · '+sid;$('referenceArea').hidden=false;$('adminDraftArea').hidden=actor.role!=='school_admin';$('localSourceArea').hidden=actor.role!=='school_admin';$('portfolioArea').hidden=!['school_admin','viewer'].includes(actor.role);$('teacherWorksheet').hidden=actor.role!=='teacher';$('status').textContent='विद्यालयको अनुमति पुष्टि भयो।';
  if(location.hash==='#portfolioArea'&&actor.role==='school_admin')$('portfolioArea').scrollIntoView({block:'start'});
 }catch(e){clear();$('status').textContent='Dashboard बाट प्रमाणित विद्यालयमा लगइन गरी पुनः खोल्नुहोस्: '+neError(e)}
 

@@ -506,7 +506,10 @@ try{
      await db.doc(subjectPath).set({schoolId:sid,class:grade,name:'हाम्रो धुनिबेँशी',active:true});
      await db.doc(assignmentPath).set({schoolId:sid,uid:teacherUid,classId:grade,subjectId,active:true});
      await login(admin.page,sid,'alpha-admin');await admin.page.goto(origin+'/primary-assessment.html?schoolId='+sid);await wait(admin.page,()=>!document.getElementById('localSourceArea').hidden);
-     await admin.page.locator('#localSourceLoad').click();await wait(admin.page,id=>Array.from(document.getElementById('localSourceSubject').options).some(o=>o.value===id),subjectId);
+     assert.equal(await admin.page.locator('#referenceArea').isVisible(),true,'Local source must not open before the initial reference is ready');
+     assert.ok(await admin.page.locator('#rows tr').count()>0,'Initial reference must be populated before local source actions');
+     await admin.page.locator('#localSourceLoad').click();
+     try{await wait(admin.page,id=>Array.from(document.getElementById('localSourceSubject').options).some(o=>o.value===id),subjectId)}catch(error){throw new Error('Local source selection failed: '+await admin.page.locator('#localSourceStatus').textContent()+'; page status: '+await admin.page.locator('#status').textContent(),{cause:error})}
      await admin.page.locator('#localSourceSubject').selectOption(subjectId);await admin.page.locator('#localSourceOpen').click();await wait(admin.page,()=>!document.getElementById('localSourcePreview').disabled);
      await admin.page.locator('#localSourceLabel').fill(sourceLabel);await admin.page.locator('#localSourceText').fill(sourceText);await admin.page.locator('#localSourcePreview').click();
      assert.ok((await admin.page.locator('#localSourceRows').textContent()).includes('8'));admin.page.once('dialog',dialog=>dialog.accept());
