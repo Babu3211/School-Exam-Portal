@@ -15,3 +15,8 @@ assert.match(handler,/request!==rosterRequest\|\|attempt!==epoch/);
 assert.match(handler,/actor\?\.schoolId!==selectedSchoolId/);
 assert.match(js,/\$\('saveClassMarks'\)\.onclick=\(\)=>status\('अङ्क सुरक्षित गर्ने वा प्रकाशन गर्ने आधिकारिक सुविधा बन्द छ। कुनै अङ्क सुरक्षित भएको छैन।'\)/);
 console.log('V47 full roster session revalidation wiring passed');
+
+assert.ok(handler.indexOf('const initialSession=await verifySchoolSession(')<settings);
+assert.match(handler,/initialSession\.role!=='school_admin'/);
+assert.match(handler,/revalidate:checkSelection/);
+assert.match(handler,/getDocFromServer/);

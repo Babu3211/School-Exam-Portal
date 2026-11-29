@@ -74,3 +74,12 @@ assert.match(ui,/draftEpoch\+\+/);
 assert.doesNotMatch(ui,/\b(?:setDoc|addDoc|updateDoc|deleteDoc|runTransaction|writeBatch)\s*\(/,
  'Browser teacher page must use verified service, not direct writes');
 console.log('PASS V47 Teacher roster and assigned complete-class draft UI: verified subject, session and non-official saves');
+
+const loadStart=ui.indexOf("$('loadTeacherDraft').onclick=async()=>"),loadEnd=ui.indexOf('// Reuse the existing Admin XLSX',loadStart);
+const load=ui.slice(loadStart,loadEnd);
+assert.ok(loadStart>=0&&loadEnd>loadStart);
+assert.match(load,/const serverApi=\{\.\.\.api,getDoc:api\.getDocFromServer,getDocs:api\.getDocsFromServer\}/);
+assert.match(load,/const verifyLive=async\(\)=>/);
+assert.match(load,/session\.role!=='teacher'/);
+assert.ok((load.match(/await verifyLive\(\)/g)||[]).length===3);
+assert.ok((load.match(/await verifyTeacherSubjectAssignment\(/g)||[]).length===3);

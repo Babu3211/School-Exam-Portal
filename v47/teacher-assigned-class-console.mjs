@@ -228,16 +228,23 @@ $('loadTeacherDraft').onclick=async()=>{
    auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==id||
    classId!==$('classId').value||subjectId!==$('subjectId').value||examId!==$('draftTerm').value)
    throw Error('Teacher Login or selected class changed');
-  await verifiedSession(uid,id);
+ };
+ const serverApi={...api,getDoc:api.getDocFromServer,getDocs:api.getDocsFromServer};
+ const verifyLive=async()=>{
+  await revalidate();
+  const session=await verifySchoolSession({schoolId:id,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});
+  if(session.role!=='teacher')throw Error('Active Teacher membership required');
+  await revalidate();
  };
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Teacher session expired');
-  await verifyTeacherSubjectAssignment({db,api,actor,schoolId:id,classId,subjectId,revalidate});
+  await verifyLive();
+  await verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId:id,classId,subjectId,revalidate});
   stage='परीक्षा Settings';
   const settings=await discoverVerifiedSubjectExamSettings({
-   db,api:{...api,getDocs:api.getDocsFromServer},schoolId:id,classId,subjectId,examId,revalidate});
+   db,api:serverApi,schoolId:id,classId,subjectId,examId,revalidate});
   stage='विद्यार्थी सूची';
-  const roster=await loadDisplayClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId:id,classId});
+  const roster=await loadDisplayClassRoster({db,api:serverApi,actor,schoolId:id,classId});
   await revalidate();
   if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in class roster');
   const path=api.doc(db,'schools',id,'teacher_mark_drafts',uid,
@@ -248,8 +255,8 @@ $('loadTeacherDraft').onclick=async()=>{
   const restored=snap?.exists?.()?verifyStoredTeacherClassDraft({
    actor,schoolId:id,classId,subjectId,examId,settings,
    expectedStudentIds:roster.studentIds,stored:snap.data()}):null;
-  await verifyTeacherSubjectAssignment({db,api,actor,schoolId:id,classId,subjectId,revalidate});
-  await revalidate();
+  await verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId:id,classId,subjectId,revalidate});
+  await verifyLive();
   if(current!==draftEpoch)return;
   const students=[...roster.students].sort((a,b)=>
    studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{numeric:true})||a.id.localeCompare(b.id));
@@ -260,7 +267,8 @@ $('loadTeacherDraft').onclick=async()=>{
    stage='V46 मूल अङ्क';
    const history=await loadAssignedLegacyMarks({db,api,actor,schoolId:id,classId,subjectId,term:examId,assertCurrent});
    prefill=prepareLegacyDraftPrefill({history,settings,studentIds:roster.studentIds});
-   await revalidate();assertCurrent();
+   await verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId:id,classId,subjectId,revalidate});
+   await verifyLive();assertCurrent();
   }
   const previous=new Map((restored?.entries??prefill?.entries??[]).map(row=>[row.studentId,row]));
   const header=$('teacherDraftHeader');header.replaceChildren();

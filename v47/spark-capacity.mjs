@@ -91,3 +91,14 @@ export function estimatePinnedReadyWorkflowDay(input){
  const saveReadOperations=base.adminSaves*13+base.teacherSaves*15;
  return Object.freeze({classSubjectSaves:base.classSubjectSaves,studentSubjectRows:base.studentSubjectRows,adminSaves:base.adminSaves,teacherSaves:base.teacherSaves,saveReadOperations,loadAndCheckReadOperations:explicitReadOperations-saveReadOperations,explicitReadOperations,draftWrites:base.draftWrites,exceedsDailyReadAllowanceIfAllBilled:explicitReadOperations>SPARK_LIMITS.reads,minimumDaysIfAllBilled:Math.ceil(explicitReadOperations/SPARK_LIMITS.reads),liveQuotaVerified:false,publicationIncluded:false});
 }
+
+// After explicit initial/final server verification replaced redundant nested
+// membership checks on Load/Check. Legacy prefill is excluded (extra checks).
+// Admin Load 8, Check 7, Save 13. Teacher Load 10, Save 15. Counts are
+// source-derived SDK operations, not observed billing; no rule reads included.
+export function estimateConsolidatedWorkflowDay(input){
+ const base=estimatePinnedReadyWorkflowDay(input);
+ const loadAndCheckReadOperations=15*base.adminSaves+10*base.teacherSaves;
+ const explicitReadOperations=loadAndCheckReadOperations+base.saveReadOperations;
+ return Object.freeze({...base,loadAndCheckReadOperations,explicitReadOperations,exceedsDailyReadAllowanceIfAllBilled:explicitReadOperations>SPARK_LIMITS.reads,minimumDaysIfAllBilled:Math.ceil(explicitReadOperations/SPARK_LIMITS.reads)});
+}
