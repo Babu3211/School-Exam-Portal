@@ -311,3 +311,21 @@ for(const grade of ['4','5']){
  assert.equal(total,90);
 }
 console.log('PASS upper-primary Nepali 180 CDC source comparisons, stable draft identities');
+
+for(const grade of ['4','5']){
+ let total=0;
+ for(const theme of catalogue.rows[grade+':mathematics']){
+  const rows=v46MathThemeRows(grade,theme.theme,theme.count);
+  const model={grade,key:'mathematics',writeAuthorized:false,officialAssessmentApproved:false,themes:[{...theme,sourceRows:rows}]};
+  const before=JSON.stringify(rows),slots=draftThemeSlots(model,0);
+  assert.equal(slots.length,theme.count);
+  assert.ok(slots.every((s,i)=>s.sourceText===rows[i]&&s.cdcReference?.text));
+  assert.equal(JSON.stringify(rows),before);
+  assert.ok(draftThemeSlots({...model,themes:[{...model.themes[0],sourceRows:rows.map((r,i)=>i===0?{...r,achievement:'Changed row'}:r)}]},0).every(s=>!s.cdcReference));
+  if(theme.theme==='ज्यामिति')assert.match(slots.at(-1).cdcReference.text,/षड्मुखा/);
+  if(grade==='5'&&theme.theme==='अङ्कगणित'){assert.equal(slots[7].cdcReference.page,87);assert.equal(slots[8].cdcReference.page,88);assert.ok(slots[0].cdcReference.sourceNote);}
+  total+=slots.length;
+ }
+ assert.equal(total,30);
+}
+console.log('PASS upper-primary math 60 CDC source comparisons with unchanged working rows and source page exception');

@@ -133,7 +133,7 @@ async function renderTeacherDraft(){
    continue;
   }
   const tr=document.createElement('tr');
-  if(upperMath){cell(tr,String(slot.number));addText(cell(tr,''),[row?.title,row?.titleEn]);cell(tr,row?.achievement??'Source text unavailable')}
+  if(upperMath){cell(tr,String(slot.number));addText(cell(tr,''),[row?.title,row?.titleEn]);const achievementCell=cell(tr,row?.achievement??'Source text unavailable');if(slot.cdcReference)addText(achievementCell,['CDC २०८३ मूल पाठ (PDF पृष्ठ '+digits(slot.cdcReference.page)+') — '+slot.cdcReference.text,slot.cdcReference.sourceNote,'पहिलेको Draft अङ्क माथिको कार्यगत उपलब्धिसँग सम्बन्धित छ।'].filter(Boolean))}
   else if(englishForm){cell(tr,String(slot.number));cell(tr,row?.aspect??'—');cell(tr,row?.title??'Source text unavailable')}
   else{
    const label=cell(tr,digits(slot.number)+'.');addText(label,row?[row.title,row.titleEn,row.achievement]:[ne?'स्रोत पाठ उपलब्ध छैन':'Source text unavailable']);

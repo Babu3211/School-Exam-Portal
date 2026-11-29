@@ -1,3 +1,4 @@
+import {cdcUpperMathComparison} from './primary-assessment-cdc-upper-math.mjs';
 import {cdcUpperNepaliComparison} from './primary-assessment-cdc-upper-nepali.mjs';
 import {cdcGrade5EnglishComparison} from './primary-assessment-cdc-grade5-english.mjs';
 import {cdcGrade4EnglishComparison} from './primary-assessment-cdc-grade4-english.mjs';
@@ -97,6 +98,6 @@ export function draftThemeSlots(model,themeIndex){
 }
 
 function cdcSourceComparison(model,theme,index){
- const ref=cdcGrade4EnglishComparison(model,theme,index)??cdcGrade5EnglishComparison(model,theme,index)??cdcUpperNepaliComparison(model,theme,index);
+ const ref=cdcGrade4EnglishComparison(model,theme,index)??cdcGrade5EnglishComparison(model,theme,index)??cdcUpperNepaliComparison(model,theme,index)??cdcUpperMathComparison(model,theme,index);
  return ref?{cdcReference:ref}:{};
 }
