@@ -77,12 +77,13 @@ export function createClassAssessmentEntry({document,verify,selection,freshModel
   const s=session;if(!s||s.busy)return;
   let pending;try{check(s);pending=changes(s)}catch(e){status(feedback(e));return}
   if(!pending.length){status('नयाँ अङ्क परिवर्तन छैन।');return}
-  lock(s,true);let confirmed=0;
+  s.saving=true;lock(s,true);let confirmed=0;
   try{
    await verifyFresh(s);
    for(const {studentId,stage,patch} of pending){check(s);const saved=await saveMathAssessmentDraft({...s.args,studentId,stage,...patch,assertCurrent:()=>check(s)});check(s);s.saved.set(key(studentId,stage),saved);confirmed++;status(confirmed+' / '+pending.length+' Draft सुरक्षित।')}
    show(s);status(confirmed+' विद्यार्थी/चरण Draft सुरक्षित भयो। आधिकारिक मूल्याङ्कन होइन।');
   }catch(e){if(session===s){status(confirmed+' / '+pending.length+' Draft पुष्टि भयो। थप Save अघि पुनः खोल्नुहोस्; अन्तिम अनुरोधको अवस्था पुनः जाँच गर्नुहोस्। '+feedback(e));}}
+ finally{s.saving=false;}
  };
  async function open(){
   reset();const args=selection(),slots=draftThemeSlots(args.model,args.themeIndex);
@@ -97,5 +98,22 @@ export function createClassAssessmentEntry({document,verify,selection,freshModel
    check(s);show(s);status(args.model.students.length+' विद्यार्थी र '+slots.length+' उपलब्धि उपलब्ध छन्।');
   }catch(e){if(session===s){status('कक्षागत Draft खोल्न सकिएन: '+feedback(e));el('teacherMatrixSave').disabled=true;}}
  }
- reset();return {open,reset};
+ function hasUnsaved(){
+  const s=session;if(!s?.controls)return false;
+  try{return changes(s).length>0}catch{return true}
+ }
+ function mayLeave(confirmDiscard){
+  if(session?.saving){status('Save को पुष्टि नभएसम्म फाराम परिवर्तन नगर्नुहोस्।');return false}
+  return !hasUnsaved()||confirmDiscard('सुरक्षित नगरेका मूल्याङ्कन अङ्क छन्। परिवर्तन त्यागेर अगाडि बढ्ने?')===true;
+ }
+ function restoreSelection(){
+  const s=session;if(!s)return;
+  el('teacherGrade').value=s.args.model.grade;
+  el('teacherSubject').value=s.args.model.subjectId;
+  el('teacherTheme').value=String(s.args.themeIndex);
+  el('teacherStudent').value=s.args.studentId;
+  if(s.args.stage!==undefined)el('teacherStage').value=s.args.stage;
+  el('teacherEntryMode').value='class';
+ }
+ reset();return {open,reset,hasUnsaved,mayLeave,restoreSelection};
 }

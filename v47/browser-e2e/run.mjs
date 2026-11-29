@@ -380,6 +380,12 @@ try{
       await first.locator('[data-matrix-date="regular"]').fill('2083-08-13');
       await first.locator('[data-matrix-rating="support"]').selectOption('4');
       await first.locator('[data-matrix-date="support"]').fill('2083-08-14');
+      page.once('dialog',dialog=>dialog.dismiss());
+      await page.locator('#teacherEntryMode').selectOption('single');
+      assert.equal(await page.locator('#teacherEntryMode').inputValue(),'class');
+      assert.equal(await first.locator('[data-matrix-rating="regular"]').inputValue(),'3');
+      assert.equal(await first.locator('[data-matrix-rating="support"]').inputValue(),'4');
+      assert.equal((await db.doc(sciencePath).get()).data().revision,2);
       await page.locator('#teacherMatrixSave').click();
       await wait(page,()=>document.getElementById('teacherMatrixStatus').textContent.includes('2 विद्यार्थी/चरण Draft सुरक्षित भयो'));
       const savedRegular=(await db.doc(sciencePath).get()).data(),savedSupport=(await db.doc(supportPath).get()).data();

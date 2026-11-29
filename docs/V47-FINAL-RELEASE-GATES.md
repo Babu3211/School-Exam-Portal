@@ -18,3 +18,9 @@
 ## Current release decision
 **HOLD: automated development CI green at `63c557e7`; Spark-only browser staging, real V46 integration and data migration verification incomplete.**
 No production deploy or data migration authorized by this checklist.
+
+## 2026-11-29 — verified release checkpoint
+- Isolated V47 preview deployment **46226502998** succeeded from `c8183277`. URL: https://smss-exam-portal-v47--v47-test-mkxgy83q.web.app (expires 2026-12-06 UTC). Browser suite explicitly verified both matrix stages, independent dates, retained remarks and no-op save. This is not the production channel.
+- V47 target-only audit **46226252725** succeeded: school active; 95 records in marks inventory. For first-term Classes 1, 6, 9 the full-grid diagnostic was incomplete; no complete preview. Missing pairs are not proof of missing migration because optional eligibility and incomplete entry require review.
+- Post-migration source/target count workflow **46227133801** stopped at V46 students count with Firestore permission denied (code 7). Synthetic count tests passed. Do not retry with unchanged credentials, infer missing records from counts, or overwrite school data. An authorized read-only source credential or verified fresh source export is required.
+- At `abbe3eff`, 12/14 workflows passed including Browser E2E. The academic comparison and Full Verification did not pass. Remaining release boundaries: official class publication with a trusted runtime compatible with free-plan constraints; direct Admin primary assessment and migrated evidence acceptance; real two-school and IEMIS report acceptance; backup/restore, quota validation and owner sign-off. No production deploy, billing change or V46 mutation.

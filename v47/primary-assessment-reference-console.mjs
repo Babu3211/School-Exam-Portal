@@ -66,9 +66,10 @@ function clearTeacherModel(){
  for(const id of ['teacherStudent','teacherTheme']){$(id).replaceChildren();$(id).disabled=true}
  $('teacherDate').disabled=true;
 }
-$('teacherGrade').onchange=resetTeacherWorksheet;
-$('teacherSubject').onchange=()=>{clearTeacherModel();$('teacherOpenWorksheet').disabled=!$('teacherSubject').value};
+$('teacherGrade').onchange=()=>{if(allowClassEntryChange())resetTeacherWorksheet()};
+$('teacherSubject').onchange=()=>{if(!allowClassEntryChange())return;clearTeacherModel();$('teacherOpenWorksheet').disabled=!$('teacherSubject').value};
 $('teacherLoadSubjects').onclick=async()=>{
+ if(!allowClassEntryChange())return;
  resetTeacherWorksheet();const request=teacherEpoch,member=actor,grade=$('teacherGrade').value;
  const check=()=>{if(request!==teacherEpoch||actor!==member||!member||auth.currentUser?.uid!==member.uid||$('teacherGrade').value!==grade)throw Error('Worksheet selection changed')};
  try{await verify();check();
@@ -196,10 +197,17 @@ $('teacherSaveDraft').onclick=async()=>{
  finally{if(request===worksheetRequest){fields.forEach(el=>el.disabled=false);dates.forEach(el=>el.disabled=false);remarkFields.forEach(el=>el.disabled=worksheetRevision===null);$('teacherDate').disabled=false}}
 };
 const classEntry=createClassAssessmentEntry({document,verify,selection:worksheetSelection,feedback:neError,freshModel:args=>loadPrimaryTeacherWorksheet({db,api,actor:args.actor,schoolId:args.model.schoolId,grade:args.model.grade,subjectId:args.model.subjectId,catalogue,assertCurrent:args.assertCurrent})});
-$('teacherEntryMode').onchange=()=>void renderTeacherDraft();
-$('teacherMatrixClose').onclick=()=>void renderTeacherDraft();
-$('teacherStudent').onchange=renderTeacherDraft;$('teacherTheme').onchange=renderTeacherDraft;$('teacherStage').onchange=renderTeacherDraft;
+function allowClassEntryChange(){
+ if(classEntry.mayLeave(message=>window.confirm(message)))return true;
+ classEntry.restoreSelection();return false;
+}
+function changeWorksheet(){if(allowClassEntryChange())void renderTeacherDraft()}
+$('teacherEntryMode').onchange=changeWorksheet;
+$('teacherMatrixClose').onclick=changeWorksheet;
+$('teacherStudent').onchange=changeWorksheet;$('teacherTheme').onchange=changeWorksheet;$('teacherStage').onchange=changeWorksheet;
+window.addEventListener('beforeunload',event=>{if(classEntry.hasUnsaved()){event.preventDefault();event.returnValue='';}});
 $('teacherOpenWorksheet').onclick=async()=>{
+ if(!allowClassEntryChange())return;
  clearTeacherModel();const request=teacherEpoch,member=actor,grade=$('teacherGrade').value,subjectId=$('teacherSubject').value;
  const check=()=>{if(request!==teacherEpoch||actor!==member||!member||auth.currentUser?.uid!==member.uid||$('teacherGrade').value!==grade||$('teacherSubject').value!==subjectId)throw Error('Worksheet selection changed')};
  try{await verify();check();const result=await loadPrimaryTeacherWorksheet({db,api,actor:member,schoolId:member.schoolId,grade,subjectId,catalogue,assertCurrent:check});check();worksheet=result;
