@@ -1421,6 +1421,72 @@ try{
    console.log('PASS real XLSX Teacher accounts, duplicate rejection, Staff transaction, inactive login, activation, tenant isolation and class/subject assignment');
   }finally{await context.close()}
  }
+ // Actual Student Information browser edit against the named-ready Rules.
+ // Temporary synthetic record only. Restore registry and delete only fixtures.
+ {
+  const sid=schools[0].sid,base='schools/'+sid,registry=db.doc(base);
+  const original=(await registry.get()).data(),pupil=db.doc(base+'/students/browser_edit_fixture');
+  const manifest=db.doc(base+'/class_roster_manifests/12');
+  assert.equal((await pupil.get()).exists,false);
+  assert.equal((await manifest.get()).exists,false);
+  const initial={schoolId:sid,class:'12',name:'Browser Edit Synthetic',active:true,rollNo:'4',studentNameNepali:'परीक्षण विद्यार्थी'};
+  const betaRef=db.doc('schools/'+schools[1].sid+'/students/s1'),betaBefore=(await betaRef.get()).data();
+  const marksBefore=(await db.collection(base+'/marks').get()).size;
+  const loginStudents=async(page,uid)=>{
+   await page.goto(origin+'/students.html?schoolId='+sid);
+   await wait(page,()=>!document.getElementById('login').disabled);
+   await page.locator('#email').fill(email(uid));await page.locator('#password').fill(password);
+   await page.locator('#login').click();
+   await wait(page,()=>!document.getElementById('recordsArea').hidden&&Array.from(document.querySelectorAll('#students tr')).some(tr=>tr.textContent.includes('browser_edit_fixture')));
+  };
+  try{
+   await pupil.set(initial);
+   await manifest.set({schoolId:sid,classId:'12',version:1,ids:['browser_edit_fixture'],names:{browser_edit_fixture:initial.name}});
+   await registry.update({rosterManifestMode:'ready'});
+   const session=await newSession();
+   try{
+    const {page,errors}=session;
+    await loginStudents(page,'alpha-admin');
+    const row=page.locator('#students tr').filter({hasText:'browser_edit_fixture'});
+    await row.getByRole('button',{name:'Edit',exact:true}).click();
+    assert.equal(await page.locator('#editArea').isVisible(),true);
+    assert.equal(await page.locator('#editName').inputValue(),initial.name);
+    await page.locator('#editName').fill('Browser Corrected Synthetic');
+    await page.locator('#editRoll').fill('');
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('#saveStudentEdit').click();
+    await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('नाम र रोल नम्बर सुरक्षित भयो'));
+    assert.deepEqual((await pupil.get()).data(),{...initial,name:'Browser Corrected Synthetic',rollNo:''});
+    assert.equal((await manifest.get()).data().names.browser_edit_fixture,'Browser Corrected Synthetic');
+    assert.equal((await manifest.get()).data().version,2);
+    await row.getByRole('button',{name:'Edit',exact:true}).click();
+    await pupil.update({rollNo:'9'}); // concurrent synthetic profile change
+    await page.locator('#editRoll').fill('10');
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('#saveStudentEdit').click();
+    await wait(page,()=>document.getElementById('message').textContent.includes('सच्याउन सकिएन'));
+    assert.equal((await pupil.get()).data().rollNo,'9');
+    assert.equal((await manifest.get()).data().version,2);
+    await page.locator('#cancelStudentEdit').click();
+    assert.equal(await page.locator('#editArea').isVisible(),false);
+    assert.deepEqual(errors,[]);
+   }finally{await session.context.close()}
+   const viewer=await newSession();
+   try{
+    await loginStudents(viewer.page,'alpha-viewer');
+    assert.equal(await viewer.page.locator('#students button').count(),0);
+    assert.equal(await viewer.page.locator('#createArea').isVisible(),false);
+    assert.equal(await viewer.page.locator('#editArea').isVisible(),false);
+    assert.deepEqual(viewer.errors,[]);
+   }finally{await viewer.context.close()}
+   assert.deepEqual((await betaRef.get()).data(),betaBefore);
+   assert.equal((await db.collection(base+'/marks').get()).size,marksBefore);
+   console.log('PASS Chromium Student Information: Admin name/optional roll edit, named manifest version, stale editor denial, Viewer read-only and foreign school/marks unchanged');
+  }finally{
+   await registry.set(original);
+   await manifest.delete();await pupil.delete();
+  }
+ }
  // Register a third synthetic school using the actual Super Admin UI.
  const newSchoolId='33333003',newEmail=email('new-school-admin');
  {
