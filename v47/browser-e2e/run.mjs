@@ -156,6 +156,13 @@ try{
    assert.equal(await page.locator('[data-post-release][aria-disabled="true"][tabindex="-1"]').count(),2);
    const assessmentQuick=page.locator('.quick-action[href="./primary-assessment.html"]');
    assert.equal(await assessmentQuick.isVisible(),true);
+   assert.equal(await page.locator('.extra-modules[open]').count(),0);
+   assert.equal(await page.locator('.extra-modules').count(),3);
+   assert.equal(await page.locator('.assessment-table-wrap').isVisible(),false);
+   assert.equal(await page.evaluate(()=>document.querySelector('.quick-panel').getBoundingClientRect().top<document.getElementById('dashboardMetricCards').getBoundingClientRect().top),true,'Daily actions precede statistics');
+   await page.locator('.extra-modules>summary').first().click();
+   assert.equal(await page.locator('.extra-modules').first().evaluate(d=>d.open),true);
+   await page.locator('.extra-modules>summary').first().click();
    assert.equal(await assessmentQuick.getAttribute('aria-disabled'),'false');
    assert.equal(await page.locator('#verifiedSidebar a[href="./primary-assessment.html"]').getAttribute('aria-disabled'),'false');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'Dashboard must fit viewport');

@@ -38,3 +38,41 @@ html,body{max-width:100%;margin:0}
 #rememberedSchool span{display:block;color:#526b80;font-size:12px}
 #rememberedSchool strong{display:block;overflow-wrap:anywhere;font-size:16px;color:#12345b}
 #changeSchool{background:#edf4ff;color:#1755a0;font-size:13px;flex-shrink:0;min-height:42px}
+
+/* Mobile acceptance feedback: retain all gated destinations, but put daily
+   work first and collapse the duplicate detailed navigation groups. */
+.extra-modules{margin:12px 0;border:1px solid #d8e5f1;border-radius:12px;background:white;padding:0 12px}
+.extra-modules>summary{cursor:pointer;min-height:44px;padding:12px 2px;font-size:15px;font-weight:750;color:#13518d}
+.extra-modules>section{margin:0 0 12px}
+.extra-modules .tile{min-height:0;padding:12px}
+.diagnostic-caption{font-size:12px;color:#526b80}
+.assessment-table-wrap{overflow-x:auto;max-width:100%}
+.assessment-table-wrap:has(tbody:empty){display:none}
+.assessment-table-wrap table{border-collapse:collapse;width:100%;font-size:12px}
+.assessment-table-wrap th,.assessment-table-wrap td{text-align:left;padding:8px 4px;border-bottom:1px solid #e4ebf4;overflow-wrap:normal}
+#verifiedOverview>.quick-panel{margin:12px 0 18px}
+#verifiedOverview>.warning{font-size:12px;line-height:1.6;padding:10px;margin:10px 0}
+#verifiedOverview #schoolIdentity{font-weight:650;font-size:14px}
+#verifiedOverview #schoolAccessMode{font-size:12px;color:#526b80}
+@media(max-width:850px){
+ .portal-sidebar{padding:8px 10px}
+ .portal-brand{padding:4px 4px 8px}
+ .portal-menu-label{margin:6px 0;padding:0 4px}
+ .portal-menu>a,.portal-menu summary{padding:8px 5px;font-size:12px;min-height:40px}
+ .portal-shell main{padding:12px}
+ .portal-hero{padding:13px;gap:10px}
+ .hero-logo{width:52px;height:52px}
+ .login-card{padding:13px}
+ #verifiedOverview>.quick-panel .quick-links{gap:8px}
+ #verifiedOverview>.quick-panel .quick-action{min-height:68px;padding:8px 5px;font-size:12px;gap:4px}
+ #verifiedOverview>.quick-panel .quick-action span{font-size:20px}
+ #verifiedOverview .metric-card{padding:10px}
+ #verifiedOverview .metric-label{min-height:0;font-size:12px}
+ #verifiedOverview .metric-number{margin-top:5px;font-size:23px}
+ #verifiedOverview p,#assessmentOverview p,.school-map-section p{font-size:13px;line-height:1.6}
+ #assessmentOverview h2{font-size:16px}
+ #assessmentOverview h3{font-size:14px}
+ #recentActivityCard small{font-size:11px;line-height:1.5}
+ #installBanner{padding:12px}
+ #installBanner p{font-size:13px}
+}

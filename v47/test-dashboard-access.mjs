@@ -69,3 +69,11 @@ assert.match(js,/sessionStorage\.setItem\(SCHOOL_SELECTION_KEY,schoolId\);rememb
 assert.match(js,/getDocFromServer\(api\.doc\(db/);
 assert.doesNotMatch(js,/localStorage\.setItem\([^\n]*(?:password|role|uid)/i);
 console.log('PASS school preference is distinct from verified session; no stored credentials or role');
+
+// Actual mobile screenshots: daily actions must precede the tall overview,
+ // detailed duplicate links stay reachable in closed disclosure groups.
+assert.ok(html.indexOf('aria-label="Quick Menu"')<html.indexOf('id="dashboardMetricCards"'));
+assert.equal((html.match(/<details class="extra-modules">/g)??[]).length,3);
+assert.match(html,/<div class="assessment-table-wrap"><table>/);
+assert.ok(html.indexOf('role="note"')<html.indexOf('aria-label="Quick Menu"'));
+console.log('PASS compact dashboard order, retained gated links and preview warning');
