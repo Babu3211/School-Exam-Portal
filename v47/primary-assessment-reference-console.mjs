@@ -140,9 +140,9 @@ async function renderTeacherDraft(){
   else{
    const label=cell(tr,digits(slot.number)+'.');addText(label,row?[row.title,row.titleEn,row.achievement]:[ne?'स्रोत पाठ उपलब्ध छैन':'Source text unavailable']);
    if(nepaliForm){cell(tr,row?.aspect??'—');cell(tr,row?.tool??'—')}
-   else if(mathForm){const td=cell(tr,'');if(row?.criteria)addText(td,row.criteria.map((c,i)=>(4-i)+' — '+c.join(' / ')))}
+   else if(mathForm){const td=cell(tr,'');if(row?.criteria)addText(td,row.criteria.map((c,i)=>(4-i)+' — '+c.join(' / ')));if(slot.cdcReference?.criteria)addText(td,['CDC २०७६ मूल सूचक (PDF पृष्ठ '+digits(slot.cdcReference.page)+')',...slot.cdcReference.criteria.map((c,i)=>digits(4-i)+' — '+c)])}
    else if(row)addText(label,[row.aspect,row.tool]);
-   if(slot.cdcReference)addText(label,['nepali','socialstudies','science','healthphysicalcreativeart'].includes(key)?['CDC २०८३ मूल पाठ (PDF पृष्ठ '+digits(slot.cdcReference.page)+') — '+slot.cdcReference.skill+': '+slot.cdcReference.text,'पहिलेको Draft अङ्क माथिको कार्यगत उपलब्धिसँग सम्बन्धित छ।']:['CDC 2083 reference (PDF p. '+slot.cdcReference.page+') — '+slot.cdcReference.skill+': '+slot.cdcReference.text,'Existing draft rating refers to the working outcome above.']);
+   if(slot.cdcReference)addText(label,mathForm?['CDC २०७६ मूल पाठ (PDF पृष्ठ '+digits(slot.cdcReference.page)+') — '+slot.cdcReference.text,'पहिलेको Draft अङ्क माथिको कार्यगत उपलब्धिसँग सम्बन्धित छ।']:['nepali','socialstudies','science','healthphysicalcreativeart'].includes(key)?['CDC २०८३ मूल पाठ (PDF पृष्ठ '+digits(slot.cdcReference.page)+') — '+slot.cdcReference.skill+': '+slot.cdcReference.text,'पहिलेको Draft अङ्क माथिको कार्यगत उपलब्धिसँग सम्बन्धित छ।']:['CDC 2083 reference (PDF p. '+slot.cdcReference.page+') — '+slot.cdcReference.skill+': '+slot.cdcReference.text,'Existing draft rating refers to the working outcome above.']);
    if(slot.cdcReference?.reviewRequired)addText(label,['स्रोतको अर्थ फरक छ; पुरानो Draft अङ्कलाई नयाँ उपलब्धिको प्रमाण मान्न मिल्दैन।']);
   }
   const active=()=>{makeDate(tr);rating(tr,slot)},peer=()=>{peerCell(tr,peerDates);peerCell(tr,peerRatings)};

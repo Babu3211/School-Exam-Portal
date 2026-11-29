@@ -384,3 +384,19 @@ for(const grade of ['4','5']){
  assert.equal(total,grade==='4'?86:88);
 }
 console.log('PASS upper-primary health and arts 174 source comparison rows; unchanged working draft identities');
+
+// Independently inspected CDC 2076 PDF page 60 (printed 7); no old rubric changes.
+{
+ const ref=assessmentThemeReference({catalogue,grade:'1',subject:'mathematics'});
+ const theme=ref.rows.find(r=>r.theme==='सञ्चार प्रविधि र बजार');
+ assert.equal(theme.count,2);assert.equal(theme.fullMarks,8);
+ const model={grade:'1',key:'mathematics',writeAuthorized:false,officialAssessmentApproved:false,themes:[theme]};
+ const before=JSON.stringify(theme.sourceRows),slots=draftThemeSlots(model,0);
+ assert.equal(slots.length,2);assert.ok(slots.every((s,i)=>s.sourceText===theme.sourceRows[i]&&s.cdcReference?.edition==='2076'&&s.cdcReference.page===60&&s.cdcReference.criteria.length===4));
+ assert.match(slots[0].cdcReference.criteria[1],/रुपियाँका सबै/);
+ assert.match(slots[1].cdcReference.criteria[3],/शिक्षकको सहयोगमा/);
+ assert.equal(JSON.stringify(theme.sourceRows),before);
+ const changed=theme.sourceRows.map((r,i)=>i===0?{...r,criteria:r.criteria.map((c,j)=>j===0?['Changed','Changed']:c)}:r);
+ assert.ok(draftThemeSlots({...model,themes:[{...theme,sourceRows:changed}]},0).every(s=>!s.cdcReference));
+ console.log('PASS grade 1 math market source comparison: 2 outcomes and 8 level descriptors; original draft rows unchanged');
+}
