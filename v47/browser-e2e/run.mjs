@@ -829,6 +829,26 @@ try{
     assert.equal(draft.revision,1);assert.deepEqual(draft.entries[0].values,{assessment:137.5,project:62.5});assert.equal(draft.entries[0].totalObtained,200);
     await page.locator('#loadClassMarks').click();await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 restored'));
     assert.equal(await assessment.inputValue(),'137.5');assert.equal(await project.inputValue(),'62.5');
+    const privateReviewPath=customDraftPath.replace('/class_mark_drafts/','/class_mark_draft_reviews/')+'/revisions/r1';
+    try{
+     assert.equal((await db.doc(privateReviewPath).get()).exists,false);
+     await assessment.fill('12');
+     page.once('dialog',d=>d.dismiss());await page.locator('#privateClassReview').click();
+     assert.equal((await db.doc(privateReviewPath).get()).exists,false);
+     page.once('dialog',d=>d.accept());await page.locator('#privateClassReview').click();
+     await wait(page,()=>document.getElementById('privateClassReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
+     const snapshot=(await db.doc(privateReviewPath).get()).data();
+     assert.deepEqual(snapshot.draft,draft);
+     assert.deepEqual(snapshot.components,savedSettings.components);
+     assert.equal(await assessment.inputValue(),'12');
+     page.once('dialog',d=>d.accept());await page.locator('#privateClassReview').click();
+     await wait(page,()=>document.getElementById('privateClassReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
+     assert.deepEqual((await db.doc(privateReviewPath).get()).data(),snapshot);
+     assert.deepEqual((await db.doc(customDraftPath).get()).data(),draft);
+     await page.locator('#loadClassMarks').click();await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 restored'));
+     assert.equal(await assessment.inputValue(),'137.5');
+     console.log('PASS browser Firebase-only private review: cancel, saved revision not unsaved inputs, retry, immutable copy, reload');
+    }finally{await db.doc(privateReviewPath).delete()}
     assert.deepEqual((await db.doc(customSettingsPath).get()).data(),savedSettings);
     assert.deepEqual((await db.doc(settingPath).get()).data(),settingBefore);
     assert.equal((await db.doc(otherSettings).get()).exists,false);assert.equal((await db.doc(otherDraft).get()).exists,false);
