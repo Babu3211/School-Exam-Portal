@@ -1,3 +1,4 @@
+import {lowerNepaliSourceEvidence} from './primary-assessment-cdc-lower-nepali-counts.mjs';
 import {supplementLowerMathReference,lowerMathSourceEvidence} from './primary-assessment-cdc-lower-math-counts.mjs';
 import {seropheroSourceEvidence} from './primary-assessment-cdc-serophero-counts.mjs';
 import {grade2EnglishSourceEvidence} from './primary-assessment-cdc-grade2-english-counts.mjs';
@@ -29,5 +30,5 @@ export function assessmentThemeReference({catalogue,grade,subject,year='2083'}){
    if(r.status!=='guideCounts'||!Array.isArray(r.groups)||r.groups.length!==r.count||r.groups.some(n=>!Number.isInteger(n)||n<4||n%4)||r.groups.reduce((a,b)=>a+b,0)!==r.indicators||r.fullMarks!==r.indicators||r.scoreBlocks*4!==r.indicators)throw Error('Indicator block mismatch');
   }else if(r.status!==(working?'v46WorkingReference':'guideMatched')||r.fullMarks!==r.count*4||r.indicators!==null||r.scoreBlocks!==null)throw Error('Guide denominator mismatch');
  }
- return {grade,subject,guide,rows:list.map(r=>({...r,sourceUrl:working?guide.url:guide.url+'#page='+r.page,...grade2EnglishSourceEvidence(grade,subject,r,guide),...seropheroSourceEvidence(grade,subject,r,guide),...lowerMathSourceEvidence(grade,subject,r,guide)})),themeCount:list.length,learningAchievements:list.length?list.reduce((n,r)=>n+r.count,0):null,rawFullMarks:list.length?list.reduce((n,r)=>n+r.fullMarks,0):null,indicators:subject==='serophero'&&list.length?list.reduce((n,r)=>n+r.indicators,0):null,scoreBlocks:subject==='serophero'&&list.length?list.reduce((n,r)=>n+r.scoreBlocks,0):null,officialAssessmentApproved:false,writeAuthorized:false};
+ return {grade,subject,guide,rows:list.map(r=>({...r,sourceUrl:working?guide.url:guide.url+'#page='+r.page,...grade2EnglishSourceEvidence(grade,subject,r,guide),...seropheroSourceEvidence(grade,subject,r,guide),...lowerMathSourceEvidence(grade,subject,r,guide),...lowerNepaliSourceEvidence(grade,subject,r,guide)})),themeCount:list.length,learningAchievements:list.length?list.reduce((n,r)=>n+r.count,0):null,rawFullMarks:list.length?list.reduce((n,r)=>n+r.fullMarks,0):null,indicators:subject==='serophero'&&list.length?list.reduce((n,r)=>n+r.indicators,0):null,scoreBlocks:subject==='serophero'&&list.length?list.reduce((n,r)=>n+r.scoreBlocks,0):null,officialAssessmentApproved:false,writeAuthorized:false};
 }

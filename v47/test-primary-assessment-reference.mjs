@@ -306,3 +306,24 @@ console.log('PASS saved assessment Word export: genuine OOXML, scope, zero indic
  }
  console.log('PASS Grade 1–3 mathematics source counts: 21 themes, 88 outcomes; missing Grade 3 Measurement appended without changing legacy rows');
 }
+
+// Grade 1 Nepali: independent visual counts, PDF pp.19–29; measurement kept distinct.
+{
+ const expected=[["म र मेरो परिवार","म र मेरो परिवार",19,8],["मेरो दैनिक जीवन","मेरो दैनिक जीवन",20,12],["हाम्रो समुदाय","हाम्रो समुदाय",21,13],["मेरो विद्यालय","हाम्रो विद्यालय",22,13],["हाम्रो वातावरण","हाम्रो वातावरण",23,14],["मेरो सिर्जना","मेरो सिर्जना",24,14],["रुचि र बानी","रुचि र बानी",25,15],["हाम्रो संस्कृति","हाम्रो संस्कृति",26,15],["सञ्चार प्रविधि र बजार","सूचना प्रविधि र बजार",27,15],["हाम्रा क्रियाकलाप","हाम्रो क्रियाकलाप",28,15],["हाम्रो वरपरको संसार","हाम्रो वरपरको संसार",29,16]];
+ const ref=assessmentThemeReference({catalogue,grade:'1',subject:'nepali'});
+ const {v46LowerLanguageReference}=await import('./primary-assessment-v46-lower-language.mjs');
+ const old=v46LowerLanguageReference('1','nepali');
+ assert.equal(ref.rows.length,11);
+ for(const [i,[name,printedTheme,page,count]] of expected.entries()){
+  const r=ref.rows[i];assert.equal(r.theme,name);assert.equal(r.printedTheme,printedTheme);assert.equal(r.alternateSourcePage,page);
+  assert.equal(r.alternateSourceUrl,ref.guide.alternatePdf+'#page='+page);
+  assert.equal(r.printedCount,count);assert.equal(r.count,count);assert.equal(r.printedMeasurementRows,1);assert.equal(r.printedAssessmentRows,count+1);
+  assert.equal(r.fullMarks,count*4);assert.deepEqual(r.sourceRows,old[i].sourceRows);assert.equal(r.page,old[i].page);
+  assert.match(r.sourceCountNote,/मापन/);
+ }
+ assert.equal(ref.learningAchievements,150);assert.equal(ref.rawFullMarks,600);
+ assert.equal(ref.rows.reduce((n,r)=>n+r.printedAssessmentRows,0),161);
+ assert.equal(ref.officialAssessmentApproved,false);assert.equal(ref.writeAuthorized,false);
+ assert.ok(assessmentThemeReference({catalogue,grade:'2',subject:'nepali'}).rows.every(r=>r.printedMeasurementRows===undefined));
+ console.log('PASS Grade 1 Nepali source counts: 11 themes, 150 learning outcomes and 11 separate measurement rows; no saved rating changes');
+}
