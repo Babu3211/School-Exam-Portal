@@ -11,6 +11,16 @@ service cloud.firestore {
    return school(sid).id == sid && school(sid).active == true
     && m.uid == request.auth.uid && m.schoolId == sid && m.active == true && m.role == 'school_admin';
   }
+  // Transaction must read the exact school and its own admin membership.
+  // No listing, other member access or registry write is granted here.
+  match /schools/{sid} {
+   allow get: if request.auth != null && admin(sid);
+   allow list,create,update,delete: if false;
+  }
+  match /schools/{sid}/members/{uid} {
+   allow get: if request.auth != null && request.auth.uid == uid && admin(sid);
+   allow list,create,update,delete: if false;
+  }
   function roster(sid, p) {
    return get(/databases/$(database)/documents/schools/$(sid)/proof_rosters/$(p.classId)).data;
   }

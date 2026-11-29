@@ -153,6 +153,17 @@ try{
  };
  const actor={uid,schoolId:sid,role:'school_admin',active:true};
  const args={db:admin,api:adapterApi,auth:{currentUser:{uid}},actor,schoolId:sid,input:{name:'Second synthetic student',class:'9',studentNameNepali:'परीक्षण',rollNo:''}};
+ await assertSucceeds(admin.doc(base).get());
+ await assertSucceeds(admin.doc(base+'/members/'+uid).get());
+ for(const db of [teacher,viewer,foreign]){
+  await assertFails(db.doc(base).get());
+  await assertFails(db.doc(base+'/members/'+uid).get());
+ }
+ await assertFails(admin.doc(base+'/members/teacher1').get());
+ await assertFails(admin.collection(base+'/members').get());
+ await assertFails(admin.doc('schools/67890').get());
+ await assertFails(admin.doc(base).update({active:false}));
+ await assertFails(admin.doc(base+'/members/'+uid).update({role:'super_admin'}));
  const added=await createStudentWithRosterManifest(args);
  assert.equal(added.manifestUpdated,true);assert.equal(added.productionApproved,false);
  assert.equal((await admin.doc(base+'/students/'+added.id).get()).data().studentNameNepali,'परीक्षण');
