@@ -7,7 +7,7 @@ import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/ru
 import * as api from 'firebase/firestore';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
-import {savePrivateClassReview} from './private-class-draft-review.mjs';
+import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
 const rules=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
 const projectId='smss-v47-class-draft-integration';
 const env=await initializeTestEnvironment({
@@ -104,6 +104,10 @@ try{
   await assertFails(api.setDoc(api.doc(db,'schools',schoolId,collection,'attack'),{...invalid,state:'published',publicationId:'attack'}));
  }
  await assertFails(api.getDoc(target(viewer)));
+ // Even an exact, immutable copy of a malformed Draft is not valid evidence.
+ const invalidReview=api.doc(db,'schools',schoolId,'class_mark_draft_reviews',settingsId,'revisions','r3');
+ await assertSucceeds(api.setDoc(invalidReview,{format:'smss-v47-private-class-review-v1',schoolId,draftId:settingsId,draft:invalid,components:settings.components,reviewedBy:uid,reviewedAt:api.serverTimestamp()}));
+ await assert.rejects(loadCurrentPrivateClassReview({...context,expectedRevision:3,assertCurrent:()=>{}}),/duplicate|incomplete|exceeds/i);
  const restored=await saveVerifiedCompleteClassDraft({...context,expectedRevision:3});
  assert.equal(restored.revision,4);
  assert.equal((await api.getDoc(target(db))).data().entries[0].totalObtained,50);
@@ -118,6 +122,9 @@ try{
  assert.deepEqual(snapshot.draft.entries,(await api.getDoc(target(db))).data().entries);
  assert.equal(snapshot.draft.entries.length,1500);
  assert.equal((await savePrivateClassReview(reviewArgs)).alreadySaved,true);
+ const read=await loadCurrentPrivateClassReview(reviewArgs);
+ assert.equal(read.privateReviewVerified,true);assert.equal(read.rosterCount,1500);assert.equal(read.entries[0].totalObtained,50);assert.equal(read.publicationAllowed,false);
+ await assert.rejects(loadCurrentPrivateClassReview({...reviewArgs,actor:{...actor,role:'viewer'}}),/School Admin/);
  await assertFails(api.getDoc(reviewRef(viewer)));await assertFails(api.getDoc(reviewRef(teacher)));await assertFails(api.getDoc(reviewRef(outsider)));
  await assertFails(api.updateDoc(reviewRef(db),{reviewedBy:'forged'}));await assertFails(api.deleteDoc(reviewRef(db)));
  const next=await saveVerifiedCompleteClassDraft({...context,expectedRevision:4});
@@ -128,7 +135,10 @@ try{
  await assertFails(api.setDoc(reviewRef(viewer,'r5'),{...snapshot,draft:fresh,reviewedBy:'viewer_'+schoolId,reviewedAt:api.serverTimestamp()}));
  await assertFails(api.setDoc(reviewRef(outsider,'r5'),{...snapshot,draft:fresh,reviewedBy:'admin_'+otherSchool,reviewedAt:api.serverTimestamp()}));
  assert.equal((await api.getDoc(reviewRef(db))).data().draft.revision,4);
+ await assert.rejects(loadCurrentPrivateClassReview(reviewArgs),/Draft revision changed/);
  assert.equal((await savePrivateClassReview({...reviewArgs,expectedRevision:5})).reviewReverified,true);
+ assert.equal((await loadCurrentPrivateClassReview({...reviewArgs,expectedRevision:5})).revision,5);
+ console.log('PASS Firebase-only private review reader rejects malformed exact copies and stale revisions; verifies 1500 current entries');
  console.log('PASS Firebase-only private immutable Admin review: exact source copy, 1500 students, retry, role and tenant isolation, immutable revisions');
  const [raw,components]=await Promise.all([
   api.getDocs(api.collection(db,'schools',schoolId,'marks')),

@@ -51,3 +51,36 @@ export async function savePrivateClassReview({db,api,auth,actor,schoolId,classId
  }catch(error){return Object.freeze({...scope,revisionId,revision:expectedRevision,reviewSaved:true,reviewReverified:false,alreadySaved:result.alreadySaved,publicationAllowed:false,warning:'Review may be stored; reload and verify before further use.'})}
  return Object.freeze({...scope,revisionId,revision:expectedRevision,reviewSaved:true,reviewReverified:true,alreadySaved:result.alreadySaved,publicationAllowed:false});
 }
+
+// Independently verify a saved private review against the CURRENT complete
+// class roster, settings, and draft revision. Never approve an official grade
+// merely because a client-created review is immutable. Read-only transaction.
+export async function loadCurrentPrivateClassReview({db,api,auth,actor,schoolId,classId,subjectId,examId,expectedRevision,assertCurrent}){
+ validateSchoolId(schoolId);
+ const uid=auth?.currentUser?.uid;
+ if(!uid||actor?.uid!==uid||actor.schoolId!==schoolId||actor.role!=='school_admin'||actor.active!==true||typeof assertCurrent!=='function'||!Number.isSafeInteger(expectedRevision)||expectedRevision<1||expectedRevision>1000000001)throw Error('School Admin and current review revision required');
+ const check=()=>{assertCurrent();if(auth.currentUser?.uid!==uid||actor.uid!==uid||actor.schoolId!==schoolId||actor.role!=='school_admin'||actor.active!==true)throw Error('School session changed')};
+ const id=completeClassDraftId({classId,subjectId,examId}),revisionId='r'+expectedRevision,scope={schoolId,classId,subjectId,examId};
+ const ref=(...p)=>api.doc(db,'schools',schoolId,...p);
+ const readRoster=async()=>{
+  check();const result=await loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId});
+  check();if(result.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Active full class roster required');return result.studentIds;
+ };
+ const ids=await readRoster();
+ const verified=await api.runTransaction(db,async tx=>{
+  const [school,member,subject,settings,source,review]=await Promise.all([tx.get(ref()),tx.get(ref('members',uid)),tx.get(ref('subjects',subjectId)),tx.get(ref('mark_settings',id)),tx.get(ref('class_mark_drafts',id)),tx.get(ref('class_mark_draft_reviews',id,'revisions',revisionId))]);
+  check();
+  const sc=school.data(),mem=member.data(),sub=subject.data(),config=settings.data(),draft=source.data(),stored=review.data();
+  if(!school.exists()||sc?.id!==schoolId||sc.active!==true||!member.exists()||mem?.uid!==uid||mem.schoolId!==schoolId||mem.active!==true||mem.role!=='school_admin')throw Error('Active School Admin required');
+  if(!subject.exists()||sub?.schoolId!==schoolId||sub.class!==classId||sub.active!==true||!settings.exists()||config?.id!==id)throw Error('Active subject and settings required');
+  const components=validateConfiguredMarkComponents(config,scope);
+  if(!source.exists()||draft?.revision!==expectedRevision)throw Error('Draft revision changed; reload');
+  if(!review.exists()||!stored||Object.keys(stored).sort().join(',')!=='components,draft,draftId,format,reviewedAt,reviewedBy,schoolId'||stored.format!=='smss-v47-private-class-review-v1'||stored.schoolId!==schoolId||stored.draftId!==id||typeof stored.reviewedBy!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(stored.reviewedBy)||stored.draft?.revision!==expectedRevision||!sameMarkJson(stored.components,config.components))throw Error('Missing or changed private review');
+  const current=verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId:id},expectedStudentIds:ids,stored:draft});
+  const snapshot=verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId:id},expectedStudentIds:ids,stored:stored.draft});
+  if(stored.draft.updatedBy!==draft.updatedBy||!sameMarkJson(snapshot.entries,current.entries))throw Error('Review no longer matches saved Draft');
+  return {entries:snapshot.entries,components,rosterCount:ids.length,reviewedBy:stored.reviewedBy};
+ });
+ const after=await readRoster();if(!sameMarkJson(after,ids))throw Error('Roster changed during review; reload');
+ check();return Object.freeze({...scope,...verified,revision:expectedRevision,revisionId,privateReviewVerified:true,publicationAllowed:false,previewOnly:true});
+}
