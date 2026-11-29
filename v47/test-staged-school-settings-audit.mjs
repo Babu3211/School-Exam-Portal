@@ -225,3 +225,29 @@ import {summarizeClassSectionCoverage} from './diagnostics/staged-school-setting
  assert.throws(()=>summarizeClassSectionCoverage({...input,students:[row('e',{schoolId:'99999'})]}),/foreign/);
  console.log('PASS Class 5 section coverage: missing, single, multiple, inactive and foreign school; no automatic permission expansion');
 }
+
+import {readRosterManifestAudit} from './diagnostics/staged-school-settings-audit.mjs';
+{
+ const registryRow={fields:{id:schoolId,active:true},updateTime:'fixture-time'};
+ const students=[row('private-id-1',{class:'9'}),row('private-id-2',{class:'9',active:true}),row('private-id-3',{class:'5',active:false})];
+ const calls=[];
+ const args={schoolId,before:registryRow,registry:async()=>registryRow,list:async(name,fields,cap)=>{
+  calls.push({name,fields,cap});return calls.length===1?students:[...students].reverse();
+ }};
+ const report=await readRosterManifestAudit(args);
+ assert.equal(report.totalActive,2);assert.equal(report.totalInactiveOrInvalid,1);
+ assert.equal(report.byClass.find(r=>r.classId==='9').candidateWithinBounds,true);
+ assert.equal(report.byClass.find(r=>r.classId==='5').candidateWithinBounds,false);
+ assert.equal(report.byClass.length,15);assert.equal(report.writeAuthorized,false);
+ assert.equal(report.consistentSnapshot,false);assert.equal(report.manifestActivated,false);
+ assert.equal(JSON.stringify(report).includes('private-id-'),false);
+ assert.deepEqual(calls,[{name:'students',fields:['schoolId','class','active'],cap:2000},{name:'students',fields:['schoolId','class','active'],cap:2000}]);
+ let n=0;await assert.rejects(readRosterManifestAudit({...args,list:async()=>++n===1?students:students.slice(1)}),/Roster changed/);
+ await assert.rejects(readRosterManifestAudit({...args,list:async()=>[students[0],students[0]]}),/foreign/);
+ await assert.rejects(readRosterManifestAudit({...args,list:async()=>[row('x',{class:'9',schoolId:'99999'})]}),/foreign/);
+ await assert.rejects(readRosterManifestAudit({...args,registry:async()=>({...registryRow,updateTime:'changed'})}),/Registry changed/);
+ const large=Array.from({length:1500},(_,i)=>row('s'+String(i).padStart(4,'0'),{class:'9',active:true}));
+ assert.equal((await readRosterManifestAudit({...args,list:async()=>large})).byClass.find(r=>r.classId==='9').candidateWithinBounds,true);
+ assert.equal((await readRosterManifestAudit({...args,list:async()=>[...large,row('extra',{class:'9',active:true})]})).byClass.find(r=>r.classId==='9').candidateWithinBounds,false);
+ console.log('PASS compact roster audit: stable masked inventory, no IDs in output, changed/foreign/duplicate rows refused, 1500 boundary, no activation');
+}

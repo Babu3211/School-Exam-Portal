@@ -3,7 +3,7 @@
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
-import {validSchoolClass} from '../class-catalog.mjs';
+import {validSchoolClass,SCHOOL_CLASSES} from '../class-catalog.mjs';
 import {mkdtemp,writeFile} from 'node:fs/promises';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
@@ -394,12 +394,49 @@ export function summarizeClassSectionCoverage({schoolId,school,students,classNo=
  }
  return {schoolId,classNo,students:rows.length,activeStudents:rows.length-inactive,inactiveOrInvalidActive:inactive,unknownSection:unknown,distinctRecordedSections:counts.size,sectionSizes:[...counts.values()].sort((a,b)=>a-b),allActiveStudentsHaveOneExplicitSection:rows.length>inactive&&unknown===0&&counts.size===1,readOnly:true,activationAuthorized:false,sourceDutyCompared:false};
 }
+// Build a compact class manifest candidate in memory from the exact V47
+// student schema. Never write it or log IDs. This is not authority to Save.
+function rosterManifestCandidates(schoolId,rows){
+ requireScope(schoolId);
+ if(!Array.isArray(rows)||rows.length>2000)throw Error('Incomplete or foreign staged inventory');
+ const seen=new Set(),buckets=new Map(SCHOOL_CLASSES.map(c=>[c,{ids:[],inactive:0}]));
+ for(const r of rows){
+  if(typeof r?.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(r.id)||seen.has(r.id)||r.fields?.schoolId!==schoolId||!validSchoolClass(r.fields.class))throw Error('Incomplete or foreign staged inventory');
+  seen.add(r.id);
+  const b=buckets.get(r.fields.class);
+  if(!isActiveEnrolledStudent(r.fields)){b.inactive++;continue;}
+  b.ids.push(r.id);
+ }
+ return SCHOOL_CLASSES.map(classId=>{
+  const b=buckets.get(classId);b.ids.sort();
+  return {classId,ids:b.ids,inactive:b.inactive};
+ });
+}
+export async function readRosterManifestAudit({schoolId,list,registry,before}){
+ requireScope(schoolId);
+ if(before?.fields?.id!==schoolId||before.fields.active!==true||!before.updateTime)throw Error('Active school required for report coverage');
+ const fields=['schoolId','class','active'];
+ const first=rosterManifestCandidates(schoolId,await list('students',fields,2000));
+ const second=rosterManifestCandidates(schoolId,await list('students',fields,2000));
+ const after=await registry();
+ if(after?.fields?.id!==schoolId||after.fields.active!==true||after.updateTime!==before.updateTime)throw Error('Registry changed during audit');
+ if(JSON.stringify(first)!==JSON.stringify(second))throw Error('Roster changed during audit');
+ const byClass=first.map(({classId,ids,inactive})=>{
+  const bytes=new TextEncoder().encode(JSON.stringify({schoolId,classId,version:1,ids})).length;
+  return {classId,activeStudents:ids.length,inactiveOrInvalidActive:inactive,estimatedManifestJsonBytes:bytes,
+   candidateWithinBounds:ids.length>0&&ids.length<=1500&&inactive===0&&bytes<=700000};
+ });
+ return {schoolId,byClass,totalActive:byClass.reduce((n,r)=>n+r.activeStudents,0),
+  totalInactiveOrInvalid:byClass.reduce((n,r)=>n+r.inactiveOrInvalidActive,0),
+  stableAcrossTwoReads:true,consistentSnapshot:false,writeAuthorized:false,manifestActivated:false,eligibilityVerified:false};
+}
 async function main(){
  const sid=process.argv[2];requireScope(sid);
  const localReview=process.argv.length===4&&process.argv[3]==='--local-review';
  const reportCoverage=process.argv.length===4&&process.argv[3]==='--report-coverage';
  const sectionCoverage=process.argv.length===4&&process.argv[3]==='--section-coverage';
- if((process.argv.length!==3&&!localReview&&!reportCoverage&&!sectionCoverage)||process.env.FIRESTORE_EMULATOR_HOST||localReview&&process.env.GITHUB_ACTIONS==='true')throw Error('Specify one target school ID; private review is local only');
+ const rosterManifestAudit=process.argv.length===4&&process.argv[3]==='--roster-manifest-audit';
+ if((process.argv.length!==3&&!localReview&&!reportCoverage&&!sectionCoverage&&!rosterManifestAudit)||process.env.FIRESTORE_EMULATOR_HOST||localReview&&process.env.GITHUB_ACTIONS==='true')throw Error('Specify one target school ID; private review is local only');
  // The token remains in this process; never print it or put it in URLs.
  const token=await operatorToken();
  if(typeof token!=='string'||!token||/\s/.test(token))throw Error('Operator authentication unavailable');
@@ -426,6 +463,12 @@ async function main(){
   }while(next);
   return out;
  };
+ if(rosterManifestAudit){
+  const result=await readRosterManifestAudit({schoolId:sid,list,registry,before});
+  console.log('ROSTER MANIFEST AUDIT (aggregate only): '+JSON.stringify(result));
+  console.log('TARGET READ ONLY; FIREBASE WRITES: ZERO; NOT A CONSISTENT SNAPSHOT OR MANIFEST ACTIVATION');
+  return;
+ }
  if(sectionCoverage){
   const students=await list('students',['schoolId','class','active','section'],2000);
   const after=await registry();
