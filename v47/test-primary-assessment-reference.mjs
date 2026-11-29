@@ -177,3 +177,19 @@ for(const [kind,input,count] of [['observations',readArgs,1],['indicators',indRe
 assert.match(exportMarkup,/id="portfolioWordOrdinary" type="button" disabled/);
 assert.match(exportMarkup,/id="portfolioWordIndicators" type="button" disabled/);
 console.log('PASS saved assessment Word export: genuine OOXML, scope, zero indicators, unofficial notice');
+
+// CEHRD resource 1279 is a separate, 149-page edition; never silently remap printed page references.
+{
+ const ref=assessmentThemeReference({catalogue,grade:'2',subject:'english'});
+ assert.equal(ref.guide.alternatePdf,"https://nepaknol.org.np/doe/rs103/pages/download.php?direct=1&ext=pdf&k=&noattach=true&ref=1279");
+ assert.equal(ref.guide.alternatePdfPages,149);
+ assert.ok(ref.rows.every(r=>r.sourceUrl===ref.guide.url));
+ const theme=ref.rows.find(r=>r.theme==='Our culture');
+ assert.ok(theme);
+ assert.equal(theme.count,29);
+ assert.deepEqual(['Listening','Speaking','Reading','Writing'].map(skill=>theme.sourceRows.filter(r=>r.aspect===skill).length),[6,6,8,9]);
+ assert.equal(ref.officialAssessmentApproved,false);
+ assert.equal(assessmentThemeReference({catalogue,grade:'4',subject:'english'}).guide.alternatePdf,undefined);
+ assert.match(html,/id="alternateGuideArea" hidden/);
+ console.log('PASS CEHRD 2076 alternate source and Grade 2 Our Culture PDF page 104 skill counts; no page remap or wording certification');
+}

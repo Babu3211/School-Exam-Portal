@@ -33,6 +33,7 @@ async function render(){
   await verify();if(request!==epoch||actor!==selected)return;
   const ref=assessmentThemeReference({catalogue,grade:$('grade').value,subject:$('subject').value});
   $('guideLink').href=ref.guide.url;$('officialLink').href=ref.guide.officialPage;
+  const alt=ref.guide.alternatePdf;$('alternateGuideArea').hidden=!alt;if(alt)$('alternateGuideLink').href=alt;else $('alternateGuideLink').removeAttribute('href');
   $('summary').textContent=ref.themeCount?(ref.rows.some(r=>r.status==='v46WorkingReference')?'V46 मा '+ref.themeCount+' थिमका कार्यगत स्रोत उपलब्ध छन्। शब्दशः प्रमाणीकरण बाँकी छ।':'स्रोतमा '+ref.themeCount+' थिमको गणना उपलब्ध छ। शब्दशः फाराम र आधिकारिक मूल्याङ्कन प्रमाणीकरण बाँकी छ।'):'यस विषयको थिमगत गणना अझै सुरक्षित रूपमा सारिएको छैन। मूल मार्गदर्शन हेर्नुहोस्।';
   for(const item of ref.rows){
    const tr=document.createElement('tr');cell(tr,[item.theme,item.en&&item.en!==item.theme?item.en:''].filter(Boolean).join(' / '));cell(tr,item.count);cell(tr,item.indicators);cell(tr,item.scoreBlocks);cell(tr,item.fullMarks);
