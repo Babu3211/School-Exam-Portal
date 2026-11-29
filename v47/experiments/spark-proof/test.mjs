@@ -94,8 +94,19 @@ try{
  assert.equal((await admin.doc(wideProof).get()).data().cursor,0);
  await seed(async db=>{await db.doc(wideProof).delete();await db.doc(wideSource).set(wideDraft);await db.doc(wideReview).set(wideReviewData)});
  await assertSucceeds(admin.doc(wideProof).set(wideProofData));
+ // None of the client roles can replace the immutable reviewed snapshot,
+ // alter the settings, or revise the draft in this standalone ruleset.
+ for(const db of [admin,teacher,viewer,foreign]){
+  await assertFails(db.doc(wideReview).set({...wideReviewData,draft:wideBad}));
+  await assertFails(db.doc(wideSettings).update({components:six.slice(0,1)}));
+  await assertFails(db.doc(wideSource).update({revision:2}));
+ }
  for(const cursor of [2,4,6,8,10,11])await assertSucceeds(admin.doc(wideProof).update({cursor}));
  assert.equal((await admin.doc(wideProof).get()).data().cursor,11);
+ // Current source still must match the reviewed revision at completion.
+ await seed(db=>db.doc(wideSource).update({revision:2}));
+ await assertFails(admin.doc(wideCandidate).set({...candidate(),proofId:wideKey}));
+ await seed(db=>db.doc(wideSource).set(wideDraft));
  await assertSucceeds(admin.doc(wideCandidate).set({...candidate(),proofId:wideKey}));
  console.log('PASS two-row proof with six components, denied skip and malformed second row, odd final row and complete candidate.');
  // Independently test atomic append-only roster maintenance.

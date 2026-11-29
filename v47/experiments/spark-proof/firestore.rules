@@ -76,13 +76,21 @@ service cloud.firestore {
     && row.studentId == ids[i] && row.isAbsent is bool
     && (row.isAbsent ? row.values == null && row.totalObtained == 0 : present(row,components));
   }
+  // Creation and candidate creation require the complete current source,
+  // settings and immutable review equality. Intermediate steps use ONLY
+  // the immutable review plus the current roster and active membership.
+  // Neither review nor settings can be modified by any client in this ruleset.
   function advance(sid,p,prev) {
-   let ids=roster(sid,p).ids;
-   let entries=source(sid,p).entries;
-   let components=config(sid,p).components;
-   // Keep the previously verified single-row fallback. Try a maximum of
-   // two rows, without dropping any source, tenant or component checks.
-   return prev < ids.size() && p.cursor <= ids.size()
+   let r=roster(sid,p);
+   let a=review(sid,p);
+   let ids=r.ids;
+   let entries=a.draft.entries;
+   let components=a.components;
+   return r.schoolId==sid && r.classId==p.classId && r.version==p.rosterVersion
+    && a.schoolId==sid && a.draftId==p.draftId && a.reviewedBy==p.reviewedBy
+    && p.revisionId=='r'+string(a.draft.revision)
+    && entries.size()==ids.size() && components.size()>=1 && components.size()<=6
+    && p.cursor is int && prev < ids.size() && p.cursor <= ids.size()
     && (p.cursor == prev+1 || p.cursor == prev+2)
     && rowAt(prev,entries,ids,components)
     && (p.cursor == prev+1 || rowAt(prev+1,entries,ids,components));
@@ -141,7 +149,8 @@ service cloud.firestore {
    allow create: if request.auth != null && admin(sid) && request.resource.data.cursor == 0 && scope(sid,id,request.resource.data);
    allow update: if request.auth != null && admin(sid)
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cursor'])
-    && scope(sid,id,request.resource.data) && advance(sid,request.resource.data,resource.data.cursor);
+    && resource.data.schoolId==sid && resource.data.reviewedBy==request.auth.uid
+    && advance(sid,request.resource.data,resource.data.cursor);
    allow list,delete: if false;
   }
   // Isolated candidate marker: NOT an official pointer or a grade.
