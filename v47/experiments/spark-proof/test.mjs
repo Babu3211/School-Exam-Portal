@@ -69,7 +69,7 @@ try{
  await assertFails(admin.doc(base+'/official_marks_pointers/'+id).set({proofId:id}));
  await assertFails(admin.doc(base+'/official_read_views/'+id).set({proofId:id}));
  await assertFails(viewer.doc(proofPath).get());
- // Two-row mode must pass the worst supported six-component row shape.
+ // Verify the worst supported six-component row shape, one row per step.
  // Separate synthetic subject; preserve the already-verified original proof.
  const wideId='9_wide_final',wideKey=wideId+'_r1';
  const wideSettings=base+'/mark_settings/'+wideId;
@@ -91,11 +91,12 @@ try{
  const wideBad=structuredClone(wideDraft);wideBad.entries[1].values.c5=101;
  await seed(async db=>{await db.doc(wideSource).set(wideBad);await db.doc(wideReview).set({...wideReviewData,draft:wideBad})});
  await assertFails(admin.doc(wideProof).update({cursor:2}));
- assert.equal((await admin.doc(wideProof).get()).data().cursor,0);
+ await assertSucceeds(admin.doc(wideProof).update({cursor:1}));
+ await assertFails(admin.doc(wideProof).update({cursor:2}));
+ assert.equal((await admin.doc(wideProof).get()).data().cursor,1);
  await seed(async db=>{await db.doc(wideProof).delete();await db.doc(wideSource).set(wideDraft);await db.doc(wideReview).set(wideReviewData)});
  await assertSucceeds(admin.doc(wideProof).set(wideProofData));
- // Confirm the largest component shape on the single-row path before
- // testing the optimization. This is the safe fallback if two rows fail.
+ // Confirm the largest component shape on the single-row path.
  await assertSucceeds(admin.doc(wideProof).update({cursor:1}));
  await seed(db=>db.doc(wideProof).delete());
  await assertSucceeds(admin.doc(wideProof).set(wideProofData));
@@ -106,14 +107,15 @@ try{
   await assertFails(db.doc(wideSettings).update({components:six.slice(0,1)}));
   await assertFails(db.doc(wideSource).update({revision:2}));
  }
- for(const cursor of [2,4,6,8,10,11])await assertSucceeds(admin.doc(wideProof).update({cursor}));
+ await assertFails(admin.doc(wideProof).update({cursor:2}));
+ for(let cursor=1;cursor<=ids.length;cursor++)await assertSucceeds(admin.doc(wideProof).update({cursor}));
  assert.equal((await admin.doc(wideProof).get()).data().cursor,11);
  // Current source still must match the reviewed revision at completion.
  await seed(db=>db.doc(wideSource).update({revision:2}));
  await assertFails(admin.doc(wideCandidate).set({...candidate(),proofId:wideKey}));
  await seed(db=>db.doc(wideSource).set(wideDraft));
  await assertSucceeds(admin.doc(wideCandidate).set({...candidate(),proofId:wideKey}));
- console.log('PASS two-row proof with six components, denied skip and malformed second row, odd final row and complete candidate.');
+ console.log('PASS single-row proof with six components, denied skip and malformed second row, stale source and complete candidate.');
  // Independently test atomic append-only roster maintenance.
  const studentId='s999',studentPath=base+'/students/'+studentId;
  const student={schoolId:sid,class:'9',name:'New synthetic student',active:true};

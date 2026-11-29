@@ -96,9 +96,8 @@ service cloud.firestore {
     && p.revisionId=='r'+string(a.draft.revision)
     && entries.size()==ids.size() && components.size()>=1 && components.size()<=6
     && p.cursor is int && prev < ids.size() && p.cursor <= ids.size()
-    && (p.cursor == prev+1 || p.cursor == prev+2)
-    && rowAt(prev,entries,ids,components)
-    && (p.cursor == prev+1 || rowAt(prev+1,entries,ids,components));
+    && p.cursor == prev+1
+    && rowAt(prev,entries,ids,components);
   }
   // Experiment: a pre-verified roster may grow only in the SAME atomic
   // write as a new active student. Existing student IDs cannot be removed.
