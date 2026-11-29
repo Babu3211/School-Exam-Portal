@@ -2,6 +2,7 @@
 // Never print user identifiers, rule source, access tokens, or credentials.
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {schoolRegistryIssues} from '../school-list-service.mjs';
 const projectId='smss-exam-portal-v47';
 const requireAdmin=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
@@ -14,8 +15,9 @@ if(key.project_id!==projectId||key.type!=='service_account')throw Error('Dedicat
 const credential=cert(key),app=initializeApp({credential,projectId},'v47-read-only-diagnostic');
 const preflight=process.argv.length===3&&process.argv[2]==='--before-rules-deploy';
 const postflight=process.argv.length===3&&process.argv[2]==='--after-rules-deploy';
-const fullDiagnostic=!preflight&&!postflight;
-if(process.argv.length>2&&!preflight&&!postflight)throw Error('Unknown diagnostic option');
+const rulesOnly=process.argv.length===3&&process.argv[2]==='--rules-only';
+const fullDiagnostic=!preflight&&!postflight&&!rulesOnly;
+if(process.argv.length>2&&!preflight&&!postflight&&!rulesOnly)throw Error('Unknown diagnostic option');
 let blocked=false;
 const summarizeError=e=>String(e?.code??e?.status??'unknown').replace(/[^A-Za-z0-9_/-]/g,'').slice(0,70);
 async function getJson(path){
@@ -34,9 +36,17 @@ try{
   const sources=ruleset.source?.files??[];
   const same=sources.length===1&&String(sources[0].content??'').replace(/\r\n/g,'\n').trim()===current;
   console.log('Live Firestore rules match reviewed V47 source: '+(same?'YES':'NO'));
+  // Hashes alone are sufficient to identify the exact source for a later
+  // reviewed rules rollout. No source, credentials, student data or UID logs.
+  if(rulesOnly){
+   const blob=content=>{const b=Buffer.from(content,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
+   console.log('Reviewed candidate rules blob: '+blob(readFileSync(new URL('../firestore.rules',import.meta.url),'utf8')));
+   if(sources.length===1&&typeof sources[0].content==='string')console.log('Currently deployed rules blob: '+blob(sources[0].content));
+   else throw Error('Unexpected rules source shape');
+  }
   if(!same&&!preflight)blocked=true;
  }catch(e){console.log('Rules metadata read unavailable: '+summarizeError(e));blocked=true}
- try{
+ if(!rulesOnly)try{
   const db=getFirestore(app);
   if(fullDiagnostic){
    const schools=await db.collection('schools').limit(31).get();
@@ -130,5 +140,5 @@ try{
   }catch(e){console.log('Auth UID match check unavailable: '+summarizeError(e));blocked=true}
  }catch(e){console.log('Registry metadata read unavailable: '+summarizeError(e));blocked=true}
 }finally{await deleteApp(app)}
-console.log('Read-only V47 diagnostic: '+(blocked?'BLOCKED':fullDiagnostic?'bounded checks passed; browser acceptance, backups and publication runtime still required':'rules and root-account checks passed; school registry and all other release requirements are separate'));
+console.log('Read-only V47 diagnostic: '+(blocked?'BLOCKED':rulesOnly?'rules source matched; no document or Auth checks performed':fullDiagnostic?'bounded checks passed; browser acceptance, backups and publication runtime still required':'rules and root-account checks passed; school registry and all other release requirements are separate'));
 if(blocked)process.exitCode=1;

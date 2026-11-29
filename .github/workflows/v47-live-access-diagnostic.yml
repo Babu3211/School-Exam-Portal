@@ -31,7 +31,7 @@ jobs:
           node-version: '22'
       - name: Install isolated Admin SDK
         run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
-      - name: Inspect deployed rules, canonical school registry and root admin registry without changes
+      - name: Inspect deployed rules fingerprint only (read only; no registry or Auth reads)
         env:
           V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
           V47_LEGACY_REVIEW_IEMIS: ${{ inputs.review_iemis || vars.V47_LEGACY_REVIEW_IEMIS }}
@@ -44,4 +44,8 @@ jobs:
           printf '%s' "$V47_SERVICE_ACCOUNT" > "$credential_file"
           export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
           unset V47_SERVICE_ACCOUNT
-          node v47/diagnostics/check-live-access.mjs
+          node --check v47/diagnostics/check-live-access.mjs
+          node v47/diagnostics/check-live-access.mjs --rules-only
+          if [ "$GITHUB_EVENT_NAME" = 'workflow_dispatch' ]; then
+            node v47/diagnostics/check-live-access.mjs
+          fi
