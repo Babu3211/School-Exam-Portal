@@ -34,20 +34,28 @@ assert.ok(html.includes('data-required-role="school_admin"'),'Admin-only module 
 assert.ok(html.includes('Marks Entry (Preview)')&&html.includes('Grade Sheet (Preview)'),'Draft results must not appear officially published');
 console.log('V47 School Admin navigation is role-gated and reverified; other modules remain visible');
 
-const deferred=[...html.matchAll(/<a\b[^>]*\bhref="\.\/(?:primary-assessment|question-paper)\.html"[^>]*>/g)];
-const assessmentPreview=deferred.filter(([tag])=>tag.includes('data-assessment-preview'));
+// Reuse the already implemented V46-derived assessment module. Its own verified
+// session, assignment, admin review and viewer restrictions remain authoritative.
+const assessmentLinks=[...html.matchAll(/<a\b[^>]*\bhref="\.\/primary-assessment\.html"[^>]*>/g)];
+assert.equal(assessmentLinks.length,3);
+const assessmentPreview=assessmentLinks.filter(([tag])=>tag.includes('data-assessment-preview'));
 assert.equal(assessmentPreview.length,1);
 assert.match(assessmentPreview[0][0],/data-required-role="school_admin"/);
-assert.match(assessmentPreview[0][0],/data-school-module/);
-const hiddenDeferred=deferred.filter(([tag])=>!tag.includes('data-assessment-preview'));
-assert.equal(hiddenDeferred.length,3,'Keep experimental routes intact for post-release work');
-for(const [tag] of hiddenDeferred){
+for(const [tag] of assessmentLinks){
+ assert.match(tag,/data-school-module/);
+ assert.match(tag,/aria-disabled="true"/);
+ assert.doesNotMatch(tag,/\bhidden\b|\bdata-post-release\b/);
+ if(!tag.includes('data-assessment-preview'))assert.doesNotMatch(tag,/data-required-role/);
+}
+const deferred=[...html.matchAll(/<a\b[^>]*\bhref="\.\/question-paper\.html"[^>]*>/g)];
+assert.equal(deferred.length,2,'Question paper remains deferred');
+for(const [tag] of deferred){
  assert.match(tag,/\bhidden\b/);assert.match(tag,/\bdata-post-release\b/);
  assert.match(tag,/aria-disabled="true"/);assert.match(tag,/tabindex="-1"/);
 }
 assert.match(js,/&&!link\.hasAttribute\('data-post-release'\)/);
 assert.match(js,/if\(link\.hasAttribute\('data-post-release'\)\)return;/);
-console.log('PASS first-release scope: new assessment and question-paper references retained but not offered in normal exam navigation');
+console.log('PASS existing assessment draft/review navigation enabled for verified roles; question paper remains deferred; official publication not enabled');
 
 const teacherLinks=[...html.matchAll(/<a\b[^>]*href="\.\/teacher-assigned-class\.html"[^>]*>/g)];
 assert.equal(teacherLinks.length,3);
