@@ -1,5 +1,6 @@
 // Dedicated V47 read-only transaction; never create any draft or publish.
 import {createRequire} from 'node:module';
+import {planFirstTermSettings} from './first-term-settings-proposal.mjs';
 import {summarizePublicationEntryCoverage} from './publication-entry-coverage.mjs';
 const projectId='smss-exam-portal-v47',schoolId='300160003';
 if(process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('Exact V47 project required');
@@ -22,7 +23,7 @@ try{
    return snap.docs.map(d=>({id:d.id,fields:d.data()}));
   };
   const [subjects,settings,manifests,members,draftMeta]=await Promise.all([
-   list('subjects',1000,['schoolId','class','name','active']),list('mark_settings',4000,['schoolId','id','classId','subjectId','examId','active','components']),
+   list('subjects',1000,['schoolId','class','name','active']),list('mark_settings',4000,['schoolId','id','classId','subjectId','examId','active','components','classGroup','className','subject','totalFullMarks','term','examName']),
    list('class_roster_manifests',15,['schoolId','classId','version','ids','names']),list('members',300,['schoolId','uid','role','active']),
    list('class_mark_drafts',100,['schoolId','classId','subjectId','examId','revision'])
   ]);
@@ -33,12 +34,15 @@ try{
    if(!d.exists)throw Error('Draft snapshot unavailable');
    drafts.push({id:d.id,fields:d.data()});
   }
-  return summarizePublicationEntryCoverage({schoolId,school:school.data(),subjects,settings,manifests,members,drafts,readReview:async(id,revision)=>{
+  const proposal=planFirstTermSettings({schoolId,subjects,settings});
+  const coverage=await summarizePublicationEntryCoverage({schoolId,school:school.data(),subjects,settings,manifests,members,drafts,readReview:async(id,revision)=>{
    const d=await tx.get(registry.collection('class_mark_draft_reviews').doc(id).collection('revisions').doc('r'+revision));
    return d.exists?d.data():null;
   }});
+  return {coverage,proposal};
  },{readOnly:true});
- console.log('PUBLICATION ENTRY COVERAGE (aggregate only): '+JSON.stringify(result));
+ console.log('PUBLICATION ENTRY COVERAGE (aggregate only): '+JSON.stringify(result.coverage));
+ console.log('FIRST TERM SETTINGS PROPOSAL (aggregate only): '+JSON.stringify(result.proposal));
  console.log('READ ONLY TRANSACTION; ZERO WRITES; NO PRIVATE MARKS OR IDENTITIES; NOT SOURCE PARITY OR PUBLICATION APPROVAL');
 }catch(e){console.error('Entry coverage stopped: '+String(e?.code??'guard').replace(/[^A-Za-z0-9_-]/g,'').slice(0,60));process.exitCode=1}
 finally{await deleteApp(app)}

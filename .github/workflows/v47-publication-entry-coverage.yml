@@ -20,7 +20,9 @@ jobs:
         with:
           node-version: '22'
       - name: Test aggregate classifier with synthetic records
-        run: node v47/diagnostics/test-publication-entry-coverage.mjs
+        run: |
+          node v47/diagnostics/test-publication-entry-coverage.mjs
+          node v47/diagnostics/test-first-term-settings-proposal.mjs
       - name: Install isolated Admin SDK
         run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
       - name: Inspect actual configured subjects and reviewed class drafts

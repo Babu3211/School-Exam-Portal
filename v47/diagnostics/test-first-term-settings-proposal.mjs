@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {planFirstTermSettings} from './first-term-settings-proposal.mjs';
+const schoolId='12345678';
+const subjects=[{id:'s',fields:{schoolId,class:'9',active:true,name:'Science'}},{id:'m',fields:{schoolId,class:'9',active:true,name:'Mathematics'}}];
+const legacy={id:'old',fields:{schoolId,classGroup:'9-10',className:'9',subject:'Science',components:[{name:'Theory',fullMarks:50}],totalFullMarks:50}};
+const args={schoolId,subjects,settings:[legacy]};
+const r=planFirstTermSettings(args);
+assert.equal(r.proposedCount,1);assert.equal(r.byClass[8].reviewRequired,1);assert.equal(r.writeAuthorized,false);assert.equal(r.termAssignmentApproved,false);
+assert.match(r.digest,/^[a-f0-9]{64}$/);assert.doesNotMatch(JSON.stringify(r),/Science|Mathematics|Theory/);
+assert.equal(planFirstTermSettings({...args,subjects:[...subjects].reverse()}).digest,r.digest);
+const changed={...legacy,fields:{...legacy.fields,components:[{name:'Theory',fullMarks:60}],totalFullMarks:60}};
+assert.notEqual(planFirstTermSettings({...args,settings:[changed]}).digest,r.digest);
+const existing={id:'9_s_1st',fields:{schoolId,classId:'9',subjectId:'s',examId:'1st'}};
+assert.equal(planFirstTermSettings({...args,settings:[legacy,existing]}).byClass[8].existingProtected,1);
+assert.equal(planFirstTermSettings({...args,settings:[legacy,{...legacy,id:'duplicate'}]}).proposedCount,0);
+assert.throws(()=>planFirstTermSettings({...args,settings:[{...legacy,fields:{...legacy.fields,schoolId:'99999999'}}]}),/school inventory/);
+console.log('PASS exact first-term proposal uses existing editor, preserves collisions and refuses ambiguous legacy sources');
