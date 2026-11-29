@@ -153,6 +153,16 @@
       "collectionGroup": "batches",
       "fieldPath": "entries",
       "indexes": []
+    },
+    {
+      "collectionGroup": "class_roster_manifests",
+      "fieldPath": "names",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "class_roster_manifests",
+      "fieldPath": "ids",
+      "indexes": []
     }
   ]
 }

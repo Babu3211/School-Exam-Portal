@@ -722,6 +722,20 @@ try{
   const edited=(await getDoc(candidate(adb,named.id))).data();
   assert.equal(edited.rollNo,'');assert.equal(edited.class,'9');assert.equal(edited.schoolId,sid);
   assert.equal((await getDoc(manifest(adb))).data().names[named.id],'Edited name and roll');
+  // An empty manifest is created by the trusted bootstrap, then the
+  // ordinary existing Student Save adds the first pupil atomically.
+  const empty=database=>doc(database,'schools',sid,'class_roster_manifests','12');
+  await env.withSecurityRulesDisabled(async ctx=>setDoc(empty(ctx.firestore()),{schoolId:sid,classId:'12',version:1,ids:[],names:{}}));
+  await assertSucceeds(getDoc(empty(adb)));
+  await assertFails(updateDoc(empty(adb),{ids:['ghost'],names:{ghost:'Ghost'},lastAdded:'ghost',version:2}));
+  const first=await createSchoolStudent({...args,input:{class:'12',name:'First synthetic pupil',rollNo:''}});
+  const firstRoster=(await getDoc(empty(adb))).data();
+  assert.deepEqual(firstRoster.ids,[first.id]);assert.deepEqual(firstRoster.names,{[first.id]:'First synthetic pupil'});
+  assert.equal(firstRoster.version,2);
+  assert.equal((await getDoc(candidate(adb,first.id))).data().class,'12');
+  assert.equal((await getDoc(manifest(adb))).data().version,6);
+  await assertFails(getDoc(empty(db('admin_87654321'))));
+  console.log('PASS first Student Save into empty named roster, exact map and version, standalone ghost and other school denied.');
   await env.withSecurityRulesDisabled(async ctx=>updateDoc(registry(ctx.firestore()),{rosterManifestMode:'legacy'}));
   const legacy=await renameStudentWithRosterManifest({...args,studentId:named.id,name:'Legacy edit',rollNo:'3',expected:{classId:'9',name:'Edited name and roll',rollNo:''}});
   assert.equal(legacy.manifestUpdated,false);assert.equal((await getDoc(candidate(adb,named.id))).data().rollNo,'3');

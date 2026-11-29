@@ -317,3 +317,14 @@ import {readNamedBootstrapEligibility} from './diagnostics/staged-school-setting
  await assert.rejects(readNamedBootstrapEligibility({...args,registry:async()=>({...before,updateTime:'changed'})}),/Registry changed/);
  console.log('PASS named bootstrap eligibility: exact schema, aggregate-only, existing manifest count, registry stability, no activation');
 }
+
+{
+ const {readFileSync}=await import('node:fs');
+ const indexes=JSON.parse(readFileSync(new URL('./firestore.indexes.json',import.meta.url),'utf8'));
+ for(const fieldPath of ['ids','names']){
+  const match=indexes.fieldOverrides.filter(x=>x.collectionGroup==='class_roster_manifests'&&x.fieldPath===fieldPath);
+  assert.equal(match.length,1);assert.deepEqual(match[0].indexes,[]);
+  assert.equal(indexes.indexes.some(x=>x.collectionGroup==='class_roster_manifests'&&x.fields.some(f=>f.fieldPath===fieldPath||f.fieldPath.startsWith(fieldPath+'.'))),false);
+ }
+ console.log('PASS named roster index exemptions: direct document reads only, no student-name/ID array field indexes configured');
+}
