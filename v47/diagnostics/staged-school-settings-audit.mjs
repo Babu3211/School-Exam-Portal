@@ -441,7 +441,10 @@ export async function readDisplayRosterAudit({schoolId,list,registry,before}){
   const base=rosterManifestCandidates(schoolId,rows);
   const active=rows.filter(r=>isActiveEnrolledStudent(r.fields));
   return base.map(({classId,ids,inactive})=>{
-   const students=active.filter(r=>r.fields.class===classId).map(r=>({...r.fields,id:r.id})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+   const students=active.filter(r=>r.fields.class===classId).map(r=>({
+    id:r.id,schoolId:r.fields.schoolId,class:r.fields.class,
+    ...Object.fromEntries(['active',...DISPLAY_NAME_FIELDS].filter(key=>Object.hasOwn(r.fields,key)).map(key=>[key,r.fields[key]]))
+   })).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
    // Compare selected private fields in memory; never include them in output.
    let candidate=null;
    try{candidate=buildDisplayRosterCandidate({schoolId,classId,students});}catch{}
@@ -451,6 +454,7 @@ export async function readDisplayRosterAudit({schoolId,list,registry,before}){
  const first=await collect(),second=await collect();
  const after=await registry();
  if(after?.fields?.id!==schoolId||after.fields.active!==true||after.updateTime!==before.updateTime)throw Error('Registry changed during audit');
+ // Compare the selected values, not the REST map's property order.
  if(JSON.stringify(first)!==JSON.stringify(second))throw Error('Display roster changed during audit');
  return {schoolId,byClass:first.map(({classId,ids,inactive,candidate})=>({classId,activeStudents:ids.length,inactiveOrInvalidActive:inactive,namesAndSizeValid:!!candidate,estimatedDisplayJsonBytes:candidate?new TextEncoder().encode(JSON.stringify(candidate)).length:null,candidateWithinBounds:ids.length>0&&inactive===0&&!!candidate})),stableAcrossTwoReads:true,consistentSnapshot:false,writeAuthorized:false,manifestActivated:false};
 }
@@ -551,4 +555,4 @@ async function main(){
  }
  console.log('TARGET READ ONLY; FIREBASE WRITES: ZERO; NOT A CONSISTENT SNAPSHOT OR RELEASE APPROVAL');
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(e=>{console.error('Audit stopped: '+(typeof e?.message==='string'&&/^(?:Target read failed: HTTP [0-9]{3}|Target (?:students|exams|marks|subjects|mark_settings|members|teacher_assignments) masked document decode failed)$/.test(e.message)?e.message:['Registry changed during audit','Target registry identity mismatch','Incomplete or foreign staged inventory','Invalid IEMIS settings audit scope','Class settings audit exceeds 800 records','Unexpected class settings identity','Invalid or foreign settings identity','Invalid subject identity'].includes(e?.message)?e.message:'Invalid scope, incomplete inventory or unavailable operator access ('+(e instanceof ReferenceError?'ReferenceError':e instanceof TypeError?'TypeError':e instanceof RangeError?'RangeError':'Error')+')'));process.exitCode=1});
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(e=>{console.error('Audit stopped: '+(typeof e?.message==='string'&&/^(?:Target read failed: HTTP [0-9]{3}|Target (?:students|exams|marks|subjects|mark_settings|members|teacher_assignments) masked document decode failed)$/.test(e.message)?e.message:['Display roster changed during audit','Roster changed during audit','Active school required for display roster audit','Registry changed during audit','Target registry identity mismatch','Incomplete or foreign staged inventory','Invalid IEMIS settings audit scope','Class settings audit exceeds 800 records','Unexpected class settings identity','Invalid or foreign settings identity','Invalid subject identity'].includes(e?.message)?e.message:'Invalid scope, incomplete inventory or unavailable operator access ('+(e instanceof ReferenceError?'ReferenceError':e instanceof TypeError?'TypeError':e instanceof RangeError?'RangeError':'Error')+')'));process.exitCode=1});

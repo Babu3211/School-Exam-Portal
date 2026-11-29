@@ -34,6 +34,7 @@ jobs:
         env:
           V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
         run: node v47/diagnostics/staged-school-settings-audit.mjs 300160003 --roster-manifest-audit
+      # Compare canonicalized field order; never print private identities.
       - name: Check actual V47 display roster candidate names and size (read only)
         env:
           V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}

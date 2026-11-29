@@ -279,6 +279,9 @@ import {readDisplayRosterAudit} from './diagnostics/staged-school-settings-audit
  assert.equal(report.manifestActivated,false);assert.equal(report.consistentSnapshot,false);
  assert.equal(JSON.stringify(report).includes(privateName),false);
  assert.equal(JSON.stringify(report).includes('private-phone'),false);
+ let reorderedRead=0;
+ const reordered=await readDisplayRosterAudit({...auditArgs,list:async()=>++reorderedRead===1?rows:[...rows].reverse().map(r=>({...r,fields:Object.fromEntries(Object.entries(r.fields).reverse())}))});
+ assert.deepEqual(reordered,report,'REST map key order must not imply enrollment/name changes');
  let n=0;await assert.rejects(readDisplayRosterAudit({...auditArgs,list:async()=>++n===1?rows:rows.map(r=>({...r,fields:{...r.fields,nameEnglish:'Changed'}}))}),/Display roster changed/);
  console.log('PASS minimal display roster candidate: exact display names, tenant identity, version and size checks, private fields omitted, name-change audit, no activation');
 }
