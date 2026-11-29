@@ -329,3 +329,21 @@ for(const grade of ['4','5']){
  assert.equal(total,30);
 }
 console.log('PASS upper-primary math 60 CDC source comparisons with unchanged working rows and source page exception');
+
+for(const grade of ['4','5']){
+ let total=0;
+ for(const theme of catalogue.rows[grade+':socialstudies']){
+  const rows=v46SocialThemeRows(grade,theme.theme,theme.count);
+  const model={grade,key:'socialstudies',writeAuthorized:false,officialAssessmentApproved:false,themes:[{...theme,sourceRows:rows}]};
+  const before=JSON.stringify(rows),slots=draftThemeSlots(model,0);
+  assert.equal(slots.length,theme.count);
+  assert.ok(slots.every((s,i)=>s.sourceText===rows[i]&&s.cdcReference?.page===theme.page&&s.cdcReference.text&&!/[a-zA-Z]/.test(s.cdcReference.text)));
+  assert.equal(JSON.stringify(rows),before);
+  assert.ok(draftThemeSlots({...model,themes:[{...model.themes[0],sourceRows:rows.map((r,i)=>i===0?{...r,title:'Changed row'}:r)}]},0).every(s=>!s.cdcReference));
+  if(theme.page===92)assert.equal(slots[0].cdcReference.text,'निकट छिमेकीहरूको सम्बन्ध पहिचान गरी सहयोग आदानप्रदान गर्न');
+  if(theme.page===105)assert.equal(slots.at(-1).cdcReference.text,'नेपालको नक्सा अध्ययन र प्रयोग गर्न');
+  total+=slots.length;
+ }
+ assert.equal(total,32);
+}
+console.log('PASS upper-primary social studies 64 Nepali CDC source comparisons and stable draft rows');
