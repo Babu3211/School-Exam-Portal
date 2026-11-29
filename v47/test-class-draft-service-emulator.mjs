@@ -87,6 +87,26 @@ try{
  await assertFails(api.setDoc(target(outsider),{...updated,schoolId:otherSchool}));
  await assertFails(api.updateDoc(target(db),{state:'published'}));
  await assertFails(api.deleteDoc(target(db)));
+ // Security rules check the document envelope, NOT each of 1500 arbitrary
+ // list entries. A malicious authenticated Admin can bypass the browser validator
+ // and persist invalid private draft data. This MUST NOT become official.
+ const malformed=structuredClone(updated.entries);
+ malformed[0]={...malformed[0],values:{...malformed[0].values,internal:999},totalObtained:1045};
+ malformed[1]={...malformed[1],studentId:malformed[0].studentId};
+ await assertSucceeds(api.updateDoc(target(db),{entries:malformed,revision:3,updatedBy:uid,updatedAt:api.serverTimestamp()}));
+ const invalid=(await api.getDoc(target(db))).data();
+ assert.throws(()=>verifyStoredCompleteClassDraft({
+  schoolId,classId,subjectId,examId,settings:{...settings,settingsId},
+  expectedStudentIds:ids,stored:invalid
+ }),/incomplete|exceeds|duplicate/i);
+ for(const collection of ['marks','component_marks','official_marks_pointers','official_marks_publications','official_marks_audit','official_read_views','marks_staging']){
+  await assertFails(api.setDoc(api.doc(db,'schools',schoolId,collection,'attack'),{...invalid,state:'published',publicationId:'attack'}));
+ }
+ await assertFails(api.getDoc(target(viewer)));
+ const restored=await saveVerifiedCompleteClassDraft({...context,expectedRevision:3});
+ assert.equal(restored.revision,4);
+ assert.equal((await api.getDoc(target(db))).data().entries[0].totalObtained,50);
+ console.log('PASS adversarial Firebase-only boundary: forged private draft cannot be treated as validated or written to official collections');
  const [raw,components]=await Promise.all([
   api.getDocs(api.collection(db,'schools',schoolId,'marks')),
   api.getDocs(api.collection(db,'schools',schoolId,'component_marks'))
