@@ -202,12 +202,22 @@ try{
  await assert.rejects(saveVerifiedCompleteClassDraft({...adminCompact,expectedRevision:6,loadedContext,drafts:marks.slice(1)}),/Complete class/);
  directReads=0;transactionReads=0;
  const fastAdmin=await saveVerifiedCompleteClassDraft({...adminCompact,api:countedApi,expectedRevision:6,loadedContext});
- assert.equal(fastAdmin.revision,7);assert.equal(directReads,7);assert.equal(transactionReads,6);
+ assert.equal(fastAdmin.revision,7);assert.equal(directReads,6);assert.equal(transactionReads,6);
  directReads=0;transactionReads=0;
  const fastTeacher=await saveVerifiedTeacherClassDraft({...teacherArgs,api:countedApi,expectedRevision:1,loadedContext});
- assert.equal(fastTeacher.revision,2);assert.equal(directReads,8);assert.equal(transactionReads,7);
+ assert.equal(fastTeacher.revision,2);assert.equal(directReads,7);assert.equal(transactionReads,7);
  assert.equal(fullScans,0);
- console.log('PASS ready UI-pinned Draft Save: Admin 13 and Teacher 15 explicit reads; stale context and incomplete marks refused.');
+ // A caller with a pinned ready context must never silently fall back to
+ // legacy when the registry is changed. Neither role may write.
+ const schoolRef=client=>api.doc(client,'schools',schoolId);
+ await env.withSecurityRulesDisabled(async ctx=>api.updateDoc(schoolRef(ctx.firestore()),{rosterManifestMode:'legacy'}));
+ await assert.rejects(saveVerifiedCompleteClassDraft({...adminCompact,expectedRevision:7,loadedContext}),/permission|roster mode changed/i);
+ await assert.rejects(saveVerifiedTeacherClassDraft({...teacherArgs,expectedRevision:2,loadedContext}),/permission|roster mode changed/i);
+ await env.withSecurityRulesDisabled(async ctx=>api.updateDoc(schoolRef(ctx.firestore()),{rosterManifestMode:'ready'}));
+ assert.equal((await api.getDoc(target(db))).data().revision,7);
+ assert.equal((await api.getDoc(teacherTarget)).data().revision,2);
+ assert.equal(fullScans,0);
+ console.log('PASS ready UI-pinned Draft Save: Admin 12 and Teacher 14 explicit reads; stale context, mode changes and incomplete marks refused.');
  await env.withSecurityRulesDisabled(async ctx=>api.updateDoc(rosterRef(ctx.firestore()),{names:{[ids[0]]:'Incomplete'}}));
  await assert.rejects(loadDisplayClassRoster({...adminCompact,api:noQueryApi}),/identity or names changed/);
  console.log('PASS real V47 compact display: 1500 exact names for Admin and Teacher, zero full scans, malformed map and foreign roles denied.');

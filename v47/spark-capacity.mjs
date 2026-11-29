@@ -94,11 +94,20 @@ export function estimatePinnedReadyWorkflowDay(input){
 
 // After explicit initial/final server verification replaced redundant nested
 // membership checks on Load/Check. Legacy prefill is excluded (extra checks).
-// Admin Load 8, Check 7, Save 13. Teacher Load 10, Save 15. Counts are
+// Admin Load 8, Check 7, Save 13. Teacher Load 12, Save 15. Counts are
 // source-derived SDK operations, not observed billing; no rule reads included.
 export function estimateConsolidatedWorkflowDay(input){
  const base=estimatePinnedReadyWorkflowDay(input);
- const loadAndCheckReadOperations=15*base.adminSaves+10*base.teacherSaves;
+ const loadAndCheckReadOperations=15*base.adminSaves+12*base.teacherSaves;
  const explicitReadOperations=loadAndCheckReadOperations+base.saveReadOperations;
  return Object.freeze({...base,loadAndCheckReadOperations,explicitReadOperations,exceedsDailyReadAllowanceIfAllBilled:explicitReadOperations>SPARK_LIMITS.reads,minimumDaysIfAllBilled:Math.ceil(explicitReadOperations/SPARK_LIMITS.reads)});
+}
+
+// Current pinned Save removes the redundant registry probe; the transaction
+// still validates the registry and post-commit reads independently verify it.
+export function estimateCurrentPinnedWorkflowDay(input){
+ const base=estimateConsolidatedWorkflowDay(input);
+ const saveReadOperations=12*base.adminSaves+14*base.teacherSaves;
+ const explicitReadOperations=base.loadAndCheckReadOperations+saveReadOperations;
+ return Object.freeze({...base,saveReadOperations,explicitReadOperations,exceedsDailyReadAllowanceIfAllBilled:explicitReadOperations>SPARK_LIMITS.reads,minimumDaysIfAllBilled:Math.ceil(explicitReadOperations/SPARK_LIMITS.reads)});
 }

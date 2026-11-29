@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {estimateSparkDay,estimateCompleteSubjectSaveDay,estimateReadyRosterReadFloor,estimateNamedReadyRosterFloor,estimatePinnedReadyWorkflowDay,estimateConsolidatedWorkflowDay} from './spark-capacity.mjs';
+import {estimateSparkDay,estimateCompleteSubjectSaveDay,estimateReadyRosterReadFloor,estimateNamedReadyRosterFloor,estimatePinnedReadyWorkflowDay,estimateConsolidatedWorkflowDay,estimateCurrentPinnedWorkflowDay} from './spark-capacity.mjs';
 import {loadPlatformSchoolCounts} from './super-admin-dashboard.mjs';
 const input={schools:30,studentsPerSchool:500,attendancePerStudent:1,otherReadsPerSchool:1000,otherWritesPerSchool:50,dashboardUsersPerSchool:10,activityHours:1};
 const result=estimateSparkDay(input);
@@ -43,6 +43,11 @@ assert.equal(estimatePinnedReadyWorkflowDay({...scenario,adminShare:0}).minimumD
 console.log('PASS current UI workflow operation model: 81,600–108,000 explicit reads if all billed, before rule dependencies and other activity; not quota acceptance.');
 
 assert.equal(estimateConsolidatedWorkflowDay(scenario).explicitReadOperations,67200);
-assert.equal(estimateConsolidatedWorkflowDay({...scenario,adminShare:0}).explicitReadOperations,60000);
-assert.equal(estimateConsolidatedWorkflowDay({...scenario,adminShare:0.5}).explicitReadOperations,63600);
+assert.equal(estimateConsolidatedWorkflowDay({...scenario,adminShare:0}).explicitReadOperations,64800);
+assert.equal(estimateConsolidatedWorkflowDay({...scenario,adminShare:0.5}).explicitReadOperations,66000);
 console.log('PASS consolidated Load/Check operation estimate; still not capacity acceptance');
+
+assert.equal(estimateCurrentPinnedWorkflowDay(scenario).explicitReadOperations,64800);
+assert.equal(estimateCurrentPinnedWorkflowDay({...scenario,adminShare:0}).explicitReadOperations,62400);
+assert.equal(estimateCurrentPinnedWorkflowDay({...scenario,adminShare:0.5}).explicitReadOperations,63600);
+console.log('PASS current pinned workload model; billing and 30-school acceptance remain unverified');

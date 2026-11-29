@@ -15,18 +15,22 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   return null;
  }
  const pinned=loadedContext===null?null:structuredClone(loadedContext);
- if(pinned&&(!Number.isSafeInteger(pinned.rosterVersion)||pinned.rosterVersion<1||!Array.isArray(pinned.components)))throw Error('Invalid loaded roster or settings context');
+ if(loadedContext!==null&&(!pinned||typeof pinned!=='object'||!Number.isSafeInteger(pinned.rosterVersion)||pinned.rosterVersion<1||!Array.isArray(pinned.components)))throw Error('Invalid loaded roster or settings context');
  check();
  const ref=(...p)=>api.doc(db,'schools',schoolId,...p),id=completeClassDraftId({classId,subjectId,examId});
- const schoolRef=ref(),registry=await api.getDocFromServer(schoolRef);
- check();
- if(!registry.exists()||registry.data()?.id!==schoolId||registry.data()?.active!==true)throw Error('School unavailable');
- const mode=registry.data().rosterManifestMode??'legacy';
- if(mode==='legacy'){
-  if(pinned)throw Error('Roster mode changed; reload class');
-  return null;
+ const schoolRef=ref();
+ // A pinned caller must NEVER fall back to legacy. The transaction checks
+ // the authoritative registry, role and all other dependencies before write.
+ // Unpinned callers still need the independent server mode decision.
+ let registry=null;
+ if(!pinned){
+  registry=await api.getDocFromServer(schoolRef);
+  check();
+  if(!registry.exists()||registry.data()?.id!==schoolId||registry.data()?.active!==true)throw Error('School unavailable');
+  const mode=registry.data().rosterManifestMode??'legacy';
+  if(mode==='legacy')return null;
+  if(mode!=='ready')throw Error('Roster setup is locked; reload class');
  }
- if(mode!=='ready')throw Error('Roster setup is locked; reload class');
  const uid=actor.uid,role=actor.role,teacher=role==='teacher';
  const target=teacher?ref('teacher_mark_drafts',uid,'class_drafts',id):ref('class_mark_drafts',id);
  const rosterRef=ref('class_roster_manifests',classId);
