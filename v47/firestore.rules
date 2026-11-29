@@ -156,23 +156,33 @@ service cloud.firestore {
       function rosterMode() {
         return get(schoolPath(sid)).data.get('rosterManifestMode','legacy');
       }
+      function readyRosterAdmin() {
+        let s=get(schoolPath(sid)).data;
+        let m=get(memberPath(sid)).data;
+        return s.id==sid && s.active==true && s.get('rosterManifestMode','legacy')=='ready'
+          && m.uid==request.auth.uid && m.schoolId==sid && m.active==true && m.role=='school_admin';
+      }
       function classRosterPath(cls) {
         return /databases/$(database)/documents/schools/$(sid)/class_roster_manifests/$(cls);
       }
       function rosterAppend(cls,before,after,id) {
+        let oldIds=before.ids;
+        let newIds=after.ids;
+        let oldSet=oldIds.toSet();
+        let newSet=newIds.toSet();
         return after.keys().hasOnly(['schoolId','classId','version','ids','lastAdded'])
           && after.keys().hasAll(['schoolId','classId','version','ids','lastAdded'])
           && before.schoolId==sid && before.classId==cls
           && after.schoolId==sid && after.classId==cls
           && before.version is int && before.version>=1 && after.version==before.version+1
           && id is string && id.matches('^[A-Za-z0-9_-]{1,128}$') && after.lastAdded==id
-          && before.ids is list && after.ids is list
-          && before.ids.toSet().size()==before.ids.size()
-          && after.ids.toSet().size()==after.ids.size()
-          && after.ids.size()==before.ids.size()+1 && after.ids.size()<=1500
-          && !before.ids.hasAny([id])
-          && after.ids.toSet().difference(before.ids.toSet())==[id].toSet()
-          && before.ids.toSet().difference(after.ids.toSet()).size()==0;
+          && oldIds is list && newIds is list
+          && oldSet.size()==oldIds.size()
+          && newSet.size()==newIds.size()
+          && newIds.size()==oldIds.size()+1 && newIds.size()<=1500
+          && !oldIds.hasAny([id])
+          && newSet.difference(oldSet)==[id].toSet()
+          && oldSet.difference(newSet).size()==0;
       }
       match /class_roster_manifests/{cls} {
         function newStudentMatches() {
@@ -183,71 +193,74 @@ service cloud.firestore {
             && getAfter(path).data.get('active',true)==true;
         }
         allow get: if activeMember(sid) && (memberRole(sid,'school_admin')||memberRole(sid,'teacher')) && rosterMode()=='ready';
-        allow update: if memberRole(sid,'school_admin') && rosterMode()=='ready'
+        allow update: if loggedIn() && readyRosterAdmin()
           && rosterAppend(cls,resource.data,request.resource.data,request.resource.data.lastAdded)
           && newStudentMatches();
         allow list,create,delete: if false;
       }
       match /students/{id} {
         function validStudent() {
+          let d=request.resource.data;
           return id.matches('^[A-Za-z0-9_-]{1,128}$')
-            && request.resource.data.keys().hasOnly(['name','class','rollNo','schoolId','studentIemisId','admissionNo','studentNameNepali','gender','fatherName','motherName','section','permanentAddress','temporaryAddress','dob','dobAD','motherTongue','disabilityType','guardianName','phone','symbolNo','birthRegistrationNo','nebRegNo','sourceYear','active'])
-            && request.resource.data.keys().hasAll(['name','class','schoolId'])
-            && request.resource.data.name is string
-            && request.resource.data.name.size() >= 2
-            && request.resource.data.name.size() <= 160
-            && request.resource.data.class is string
-            && request.resource.data.class in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+            && d.keys().hasOnly(['name','class','rollNo','schoolId','studentIemisId','admissionNo','studentNameNepali','gender','fatherName','motherName','section','permanentAddress','temporaryAddress','dob','dobAD','motherTongue','disabilityType','guardianName','phone','symbolNo','birthRegistrationNo','nebRegNo','sourceYear','active'])
+            && d.keys().hasAll(['name','class','schoolId'])
+            && d.name is string
+            && d.name.size() >= 2
+            && d.name.size() <= 160
+            && d.class is string
+            && d.class in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
             && request.resource.data.get('active',true) == true
-            && request.resource.data.get('rollNo','') is string
-            && request.resource.data.get('rollNo','').size() <= 30
-            && request.resource.data.get('studentIemisId','') is string
-            && request.resource.data.get('studentIemisId','').size() <= 128
-            && request.resource.data.get('admissionNo','') is string
-            && request.resource.data.get('admissionNo','').size() <= 128
-            && request.resource.data.get('studentNameNepali','') is string
-            && request.resource.data.get('studentNameNepali','').size() <= 500
-            && request.resource.data.get('gender','') is string
-            && request.resource.data.get('gender','').size() <= 500
-            && request.resource.data.get('fatherName','') is string
-            && request.resource.data.get('fatherName','').size() <= 500
-            && request.resource.data.get('motherName','') is string
-            && request.resource.data.get('motherName','').size() <= 500
-            && request.resource.data.get('section','') is string
-            && request.resource.data.get('section','').size() <= 500
-            && request.resource.data.get('permanentAddress','') is string
-            && request.resource.data.get('permanentAddress','').size() <= 500
-            && request.resource.data.get('temporaryAddress','') is string
-            && request.resource.data.get('temporaryAddress','').size() <= 500
-            && request.resource.data.get('dob','') is string
-            && request.resource.data.get('dob','').size() <= 500
-            && request.resource.data.get('dobAD','') is string
-            && request.resource.data.get('dobAD','').size() <= 500
-            && request.resource.data.get('motherTongue','') is string
-            && request.resource.data.get('motherTongue','').size() <= 500
-            && request.resource.data.get('disabilityType','') is string
-            && request.resource.data.get('disabilityType','').size() <= 500
-            && request.resource.data.get('guardianName','') is string
-            && request.resource.data.get('guardianName','').size() <= 500
-            && request.resource.data.get('phone','') is string
-            && request.resource.data.get('phone','').size() <= 500
-            && request.resource.data.get('symbolNo','') is string
-            && request.resource.data.get('symbolNo','').size() <= 500
-            && request.resource.data.get('birthRegistrationNo','') is string
-            && request.resource.data.get('birthRegistrationNo','').size() <= 500
-            && request.resource.data.get('nebRegNo','') is string
-            && request.resource.data.get('nebRegNo','').size() <= 500
-            && request.resource.data.get('sourceYear','') is string
-            && request.resource.data.get('sourceYear','').size() <= 500
-            && scopedRecord(sid);
+            && d.get('rollNo','') is string
+            && d.get('rollNo','').size() <= 30
+            && d.get('studentIemisId','') is string
+            && d.get('studentIemisId','').size() <= 128
+            && d.get('admissionNo','') is string
+            && d.get('admissionNo','').size() <= 128
+            && d.get('studentNameNepali','') is string
+            && d.get('studentNameNepali','').size() <= 500
+            && d.get('gender','') is string
+            && d.get('gender','').size() <= 500
+            && d.get('fatherName','') is string
+            && d.get('fatherName','').size() <= 500
+            && d.get('motherName','') is string
+            && d.get('motherName','').size() <= 500
+            && d.get('section','') is string
+            && d.get('section','').size() <= 500
+            && d.get('permanentAddress','') is string
+            && d.get('permanentAddress','').size() <= 500
+            && d.get('temporaryAddress','') is string
+            && d.get('temporaryAddress','').size() <= 500
+            && d.get('dob','') is string
+            && d.get('dob','').size() <= 500
+            && d.get('dobAD','') is string
+            && d.get('dobAD','').size() <= 500
+            && d.get('motherTongue','') is string
+            && d.get('motherTongue','').size() <= 500
+            && d.get('disabilityType','') is string
+            && d.get('disabilityType','').size() <= 500
+            && d.get('guardianName','') is string
+            && d.get('guardianName','').size() <= 500
+            && d.get('phone','') is string
+            && d.get('phone','').size() <= 500
+            && d.get('symbolNo','') is string
+            && d.get('symbolNo','').size() <= 500
+            && d.get('birthRegistrationNo','') is string
+            && d.get('birthRegistrationNo','').size() <= 500
+            && d.get('nebRegNo','') is string
+            && d.get('nebRegNo','').size() <= 500
+            && d.get('sourceYear','') is string
+            && d.get('sourceYear','').size() <= 500
+            && d.schoolId == sid;
         }
         allow get, list: if canRead(sid);
-        allow create: if canAdmin(sid) && validStudent()
-          && (rosterMode()=='legacy'
-            || (rosterMode()=='ready' && memberRole(sid,'school_admin')
-              && rosterAppend(request.resource.data.class,
-                get(classRosterPath(request.resource.data.class)).data,
-                getAfter(classRosterPath(request.resource.data.class)).data,id)));
+        function readyStudentAppend() {
+          let cls=request.resource.data.class;
+          let p=classRosterPath(cls);
+          return rosterAppend(cls,get(p).data,getAfter(p).data,id);
+        }
+        allow create: if loggedIn() && validStudent()
+          && ((rosterMode()=='legacy' && canAdmin(sid))
+            || (readyRosterAdmin() && readyStudentAppend()));
         allow update: if canAdmin(sid) && validStudent() && immutableSchool(sid)
           && request.resource.data.class == resource.data.class
           && (rosterMode()=='legacy'

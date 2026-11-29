@@ -114,7 +114,38 @@ for(const guard of [
 ])assert.ok(reviewBlock.includes(guard),'Private review guard missing '+guard);
 assert.equal((reviewBlock.match(/allow\s+/g)||[]).length,3,'Unexpected private review permissions');
 assert.doesNotMatch(reviewBlock,/allow\s+(?:read|write)\s*:/);
-const normalizedRules=rules.replace(missingBlock,'').replace('teacherMayReadMissingDraft() || ','').replace(worksheetBlock,'').replace(reviewBlock,'');
+// Bound and inspect the compact-roster addition separately; the original
+// global allowance remains unchanged. Preserve the legacy student validator.
+const rosterStart=rules.indexOf('      // Privileged bootstrap state');
+const rosterEnd=rules.indexOf('      match /students/{id} {',rosterStart);
+assert.ok(rosterStart>=0&&rosterEnd>rosterStart);
+const rosterBlock=rules.slice(rosterStart,rosterEnd);
+assert.ok(rosterBlock.length<3600,'Unexpected compact roster rule expansion');
+assert.equal(rules.split('match /class_roster_manifests/{cls} {').length-1,1);
+for(const guard of [
+ "s.get('rosterManifestMode','legacy')=='ready'",
+ "m.uid==request.auth.uid && m.schoolId==sid && m.active==true && m.role=='school_admin'",
+ "after.version==before.version+1",
+ "newSet.size()==newIds.size()",
+ "newIds.size()==oldIds.size()+1 && newIds.size()<=1500",
+ "newSet.difference(oldSet)==[id].toSet()",
+ "oldSet.difference(newSet).size()==0",
+ "!exists(path) && existsAfter(path)",
+ "getAfter(path).data.schoolId==sid && getAfter(path).data.class==cls",
+ "allow update: if loggedIn() && readyRosterAdmin()",
+ "allow list,create,delete: if false;"
+])assert.ok(rosterBlock.includes(guard),'Compact roster guard missing '+guard);
+assert.equal((rosterBlock.match(/allow\s+/g)||[]).length,3);
+assert.doesNotMatch(rosterBlock,/allow\s+(?:read|write)\s*:/);
+const rosterStudentStart=rules.indexOf('        function readyStudentAppend()',rosterEnd);
+const rosterStudentEnd=rules.indexOf('      function teacherMarkAllowed',rosterStudentStart);
+assert.ok(rosterStudentStart>=0&&rosterStudentEnd>rosterStudentStart);
+const rosterStudentBlock=rules.slice(rosterStudentStart,rosterStudentEnd);
+assert.ok(rosterStudentBlock.length<1000);
+for(const guard of ["rosterMode()=='legacy' && canAdmin(sid)","readyRosterAdmin() && readyStudentAppend()","rosterAppend(cls,get(p).data,getAfter(p).data,id)","validStudent()","request.resource.data.class == resource.data.class","resource.data.get('active',true)==true","allow delete: if false;"])assert.ok(rosterStudentBlock.includes(guard),'Student roster guard missing '+guard);
+assert.equal((rosterStudentBlock.match(/allow\s+/g)||[]).length,3);
+assert.doesNotMatch(rosterStudentBlock,/allow\s+(?:read|write)\s*:/);
+const normalizedRules=rules.replace(rosterBlock,'').replace(rosterStudentBlock,'        allow create: if canAdmin(sid) && validStudent();\n        allow update: if canAdmin(sid) && validStudent() && immutableSchool(sid)\n          && request.resource.data.class == resource.data.class;\n        allow delete: if false;\n      }\n').replace(missingBlock,'').replace('teacherMayReadMissingDraft() || ','').replace(worksheetBlock,'').replace(reviewBlock,'');
 assert.ok(normalizedRules.length-activity.length-viewBlock.length-staff.length<40000,'Unexpected Firestore rules expansion outside bounded additions');
 for(const guard of ["activeMember(sid) && request.auth.uid == uid","d.keys().hasOnly(['schoolId','uid','lastSeen'])","d.schoolId == sid && d.uid == uid && d.lastSeen == request.time","allow list: if canAdmin(sid);","request.time >= resource.data.lastSeen + duration.value(15,'m')","allow delete: if false;"])
  assert.ok(activity.includes(guard),'Activity guard missing: '+guard);
