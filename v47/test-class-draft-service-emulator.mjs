@@ -7,6 +7,7 @@ import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/ru
 import * as api from 'firebase/firestore';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
+import {savePrivateClassReview} from './private-class-draft-review.mjs';
 const rules=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
 const projectId='smss-v47-class-draft-integration';
 const env=await initializeTestEnvironment({
@@ -107,6 +108,28 @@ try{
  assert.equal(restored.revision,4);
  assert.equal((await api.getDoc(target(db))).data().entries[0].totalObtained,50);
  console.log('PASS adversarial Firebase-only boundary: forged private draft cannot be treated as validated or written to official collections');
+ const reviewArgs={...context,expectedRevision:4,confirmed:true,assertCurrent:()=>{}};
+ await assert.rejects(savePrivateClassReview({...reviewArgs,confirmed:false}),/Explicit/);
+ await assert.rejects(savePrivateClassReview({...reviewArgs,expectedRevision:3}),/revision changed/);
+ const reviewed=await savePrivateClassReview(reviewArgs);
+ assert.equal(reviewed.reviewSaved,true);assert.equal(reviewed.reviewReverified,true);assert.equal(reviewed.publicationAllowed,false);
+ const reviewRef=(client,r='r4')=>api.doc(client,'schools',schoolId,'class_mark_draft_reviews',settingsId,'revisions',r);
+ const snapshot=(await api.getDoc(reviewRef(db))).data();
+ assert.deepEqual(snapshot.draft.entries,(await api.getDoc(target(db))).data().entries);
+ assert.equal(snapshot.draft.entries.length,1500);
+ assert.equal((await savePrivateClassReview(reviewArgs)).alreadySaved,true);
+ await assertFails(api.getDoc(reviewRef(viewer)));await assertFails(api.getDoc(reviewRef(teacher)));await assertFails(api.getDoc(reviewRef(outsider)));
+ await assertFails(api.updateDoc(reviewRef(db),{reviewedBy:'forged'}));await assertFails(api.deleteDoc(reviewRef(db)));
+ const next=await saveVerifiedCompleteClassDraft({...context,expectedRevision:4});
+ assert.equal(next.revision,5);
+ const fresh=(await api.getDoc(target(db))).data(),forged=structuredClone(fresh.entries);
+ forged[0].totalObtained=999;
+ await assertFails(api.setDoc(reviewRef(db,'r5'),{...snapshot,draft:{...fresh,entries:forged},reviewedAt:api.serverTimestamp()}));
+ await assertFails(api.setDoc(reviewRef(viewer,'r5'),{...snapshot,draft:fresh,reviewedBy:'viewer_'+schoolId,reviewedAt:api.serverTimestamp()}));
+ await assertFails(api.setDoc(reviewRef(outsider,'r5'),{...snapshot,draft:fresh,reviewedBy:'admin_'+otherSchool,reviewedAt:api.serverTimestamp()}));
+ assert.equal((await api.getDoc(reviewRef(db))).data().draft.revision,4);
+ assert.equal((await savePrivateClassReview({...reviewArgs,expectedRevision:5})).reviewReverified,true);
+ console.log('PASS Firebase-only private immutable Admin review: exact source copy, 1500 students, retry, role and tenant isolation, immutable revisions');
  const [raw,components]=await Promise.all([
   api.getDocs(api.collection(db,'schools',schoolId,'marks')),
   api.getDocs(api.collection(db,'schools',schoolId,'component_marks'))

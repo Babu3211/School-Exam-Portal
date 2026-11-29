@@ -428,6 +428,31 @@ service cloud.firestore {
           && validClassDraft();
         allow delete: if false;
       }
+      // Firebase-only private review snapshot. Exact current Draft and
+      // settings copy, immutable, never an official publication or public result.
+      match /class_mark_draft_reviews/{draftId}/revisions/{revisionId} {
+        function validPrivateReview() {
+          let d=request.resource.data;
+          let source=/databases/$(database)/documents/schools/$(sid)/class_mark_drafts/$(draftId);
+          let config=/databases/$(database)/documents/schools/$(sid)/mark_settings/$(draftId);
+          return d.keys().hasOnly(['format','schoolId','draftId','draft','components','reviewedBy','reviewedAt'])
+            && d.keys().hasAll(['format','schoolId','draftId','draft','components','reviewedBy','reviewedAt'])
+            && d.format == 'smss-v47-private-class-review-v1'
+            && d.schoolId == sid && d.draftId == draftId
+            && d.reviewedBy == request.auth.uid && d.reviewedAt == request.time
+            && d.draft is map && d.draft.schoolId == sid
+            && d.draft.settingsId == draftId && d.draft.state == 'draft'
+            && d.draft.revision is int && d.draft.revision > 0
+            && revisionId == 'r' + string(d.draft.revision)
+            && exists(source) && d.draft == get(source).data
+            && exists(config) && get(config).data.schoolId == sid
+            && get(config).data.id == draftId && get(config).data.active == true
+            && d.components == get(config).data.components;
+        }
+        allow get: if canAdmin(sid);
+        allow create: if memberRole(sid,'school_admin') && validPrivateReview();
+        allow list, update, delete: if false;
+      }
       // Fail closed: individual mark writes bypass complete-class validation.
       // Re-enable only after an audited all-student publish protocol and emulator tests.
       // Reads remain available to existing school members.
