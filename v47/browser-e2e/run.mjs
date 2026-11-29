@@ -278,7 +278,7 @@ try{
    await page.locator('#teacherLoadSubjects').click();
    await wait(page,()=>Array.from(document.getElementById('teacherSubject').options).some(o=>o.value==='math'));
    await page.locator('#teacherSubject').selectOption('math');
-   await page.locator('#teacherOpenWorksheet').click();
+   await page.locator('#teacherEntryMode').selectOption('single');await page.locator('#teacherOpenWorksheet').click();
    await wait(page,()=>!document.getElementById('teacherSaveDraft').disabled);
    assert.equal(await page.locator('#teacherDate').inputValue(),todayAssessmentDate2083(),'Default must use Nepal-local academic year date');
    const theme=v46LowerMathReference('1')[0];
@@ -305,7 +305,7 @@ try{
    await page.locator('#teacherLoadSubjects').click();
    await wait(page,()=>Array.from(document.getElementById('teacherSubject').options).some(o=>o.value==='math'));
    await page.locator('#teacherSubject').selectOption('math');
-   await page.locator('#teacherOpenWorksheet').click();
+   await page.locator('#teacherEntryMode').selectOption('single');await page.locator('#teacherOpenWorksheet').click();
    await wait(page,()=>document.getElementById('teacherDraftSaveStatus').textContent.includes('Revision 1 पुनः लोड भयो'));
    assert.equal(await ratings.first().inputValue(),'3');
    assert.equal(await page.locator('#teacherDate').inputValue(),'2083-08-10');
@@ -335,7 +335,7 @@ try{
       await page.locator('#teacherLoadSubjects').click();
       await wait(page,id=>Array.from(document.getElementById('teacherSubject').options).some(o=>o.value===id),subjectId);
       await page.locator('#teacherSubject').selectOption(subjectId);
-      await page.locator('#teacherOpenWorksheet').click();
+      await page.locator('#teacherEntryMode').selectOption('single');await page.locator('#teacherOpenWorksheet').click();
       await wait(page,()=>!document.getElementById('teacherSaveDraft').disabled);
      };
      await openScience();
@@ -398,7 +398,7 @@ try{
       await page.locator('#teacherLoadSubjects').click();
       await wait(page,id=>Array.from(document.getElementById('teacherSubject').options).some(o=>o.value===id),subjectId);
       await page.locator('#teacherSubject').selectOption(subjectId);
-      await page.locator('#teacherOpenWorksheet').click();
+      await page.locator('#teacherEntryMode').selectOption('single');await page.locator('#teacherOpenWorksheet').click();
       await wait(page,id=>Array.from(document.getElementById('teacherStudent').options).some(o=>o.value===id),studentId);
       await page.locator('#teacherStudent').selectOption(studentId);
       await page.locator('#teacherTheme').selectOption(String(themeIndex));
@@ -521,9 +521,20 @@ try{
      assert.equal((await db.doc(sourcePath).get()).data().sourceText,sourceText);
      await db.doc(blankStudentPath).set({schoolId:sid,class:grade,nameEnglish:'Synthetic Unassessed Student',active:true});
      await page.locator('#teacherGrade').selectOption(grade);await page.locator('#teacherLoadSubjects').click();await wait(page,id=>Array.from(document.getElementById('teacherSubject').options).some(o=>o.value===id),subjectId);
-     await page.locator('#teacherSubject').selectOption(subjectId);assert.equal(await page.locator('#teacherClassExcel').isDisabled(),true);await page.locator('#teacherOpenWorksheet').click();await wait(page,()=>!document.getElementById('teacherSaveDraft').disabled);await page.locator('#teacherStudent').selectOption(studentId);await wait(page,()=>!document.getElementById('teacherSaveDraft').disabled);
+     await page.locator('#teacherSubject').selectOption(subjectId);assert.equal(await page.locator('#teacherClassExcel').isDisabled(),true);await page.locator('#teacherEntryMode').selectOption('single');await page.locator('#teacherOpenWorksheet').click();await wait(page,()=>!document.getElementById('teacherSaveDraft').disabled);await page.locator('#teacherStudent').selectOption(studentId);await wait(page,()=>!document.getElementById('teacherSaveDraft').disabled);
      assert.equal(await ratings.count(),2);await ratings.first().selectOption('3');await ratings.nth(1).selectOption('4');await page.locator('#teacherDate').fill('2083-08-10');await page.locator('#teacherDraftRows .assessment-row-date').nth(1).fill('2083-08-11');await page.locator('#teacherSaveDraft').click();await wait(page,()=>document.getElementById('teacherDraftSaveStatus').textContent.includes('Revision 1 सुरक्षित भयो'));
      assert.equal((await db.doc(draftPath).get()).data().ratings,'34');
+     await page.locator('#teacherEntryMode').selectOption('class');await wait(page,()=>!document.getElementById('teacherMatrixSave').disabled);
+     assert.equal(await page.locator('#teacherMatrixRows [data-matrix-outcome]').count(),2);
+     assert.equal(await page.locator('#teacherMatrixRows [data-matrix-outcome="0"] tbody tr').count(),2);
+     const studentMatrix=page.locator('#teacherMatrixRows [data-matrix-outcome="0"] tr[data-student="'+studentId+'"]');
+     assert.equal(await studentMatrix.locator('select').inputValue(),'3');
+     await studentMatrix.locator('select').selectOption('2');await page.locator('#teacherMatrixSave').click();
+     await wait(page,()=>document.getElementById('teacherMatrixStatus').textContent.includes('Draft सुरक्षित भयो'));
+     assert.equal((await db.doc(draftPath).get()).data().ratings,'24');
+     await page.locator('#teacherEntryMode').selectOption('single');await wait(page,()=>!document.getElementById('teacherSaveDraft').disabled);
+     assert.equal(await ratings.first().inputValue(),'2');await ratings.first().selectOption('3');await page.locator('#teacherSaveDraft').click();await wait(page,()=>document.getElementById('teacherDraftSaveStatus').textContent.includes('सुरक्षित भयो'));
+
      const dl=page.waitForEvent('download',{timeout:30000});await page.locator('#teacherDraftExcel').click();const file=await dl;assert.ok(file.suggestedFilename().endsWith('.xlsx'));assert.ok((await readFile(await file.path())).toString().includes('2083-08-11'));
      for(const [button,ext] of [['teacherClassExcel','xlsx'],['teacherClassWord','docx']]){const dl=page.waitForEvent('download',{timeout:30000});await page.locator('#'+button).click();const file=await dl;assert.ok(file.suggestedFilename().startsWith('V47-CLASS-DRAFT-'));assert.ok(file.suggestedFilename().endsWith('.'+ext));const bytes=await readFile(await file.path());assert.ok(bytes.toString().includes('2083-08-11'));assert.ok(bytes.toString().includes('Alpha Student'));assert.ok(bytes.toString().includes('Synthetic Unassessed Student'));assert.ok(bytes.toString().includes(ext==='docx'?'No saved draft — blank assessment form':'Not saved'));}
      await page.evaluate(()=>{window.print=()=>{window.__classPrintCapture=[...document.querySelectorAll('#portfolioPrint .assessment-print-student')].map(e=>e.textContent)}});await page.locator('#teacherClassPrint').click();await wait(page,()=>window.__classPrintCapture?.length===2);const print=await page.evaluate(()=>window.__classPrintCapture);assert.ok(print.some(s=>s.includes('Alpha Student')&&s.includes('2083-08-11')));assert.ok(print.some(s=>s.includes('Synthetic Unassessed Student')&&s.includes('No saved draft')&&!s.includes('2083-08-11')));

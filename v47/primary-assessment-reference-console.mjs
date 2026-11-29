@@ -52,7 +52,7 @@ const usesLanguageStages=hasAssessmentStages;
 function setDraftExportEnabled(enabled){for(const id of ['teacherDraftPrint','teacherDraftWord','teacherDraftExcel'])$(id).disabled=!enabled}
 function setTeacherClassExportEnabled(enabled){for(const id of ['teacherClassPrint','teacherClassWord','teacherClassExcel'])$(id).disabled=!enabled}
 function clearDraft(){
- classEntry.reset();$('teacherClassEntry').disabled=true;
+ classEntry.reset();
  setTeacherClassExportEnabled(false);setDraftExportEnabled(false);worksheetRequest++;worksheetRevision=null;$('teacherSaveDraft').disabled=true;$('teacherDraftSaveStatus').textContent='';
  $('teacherDraftRows').replaceChildren();$('teacherDraftHead').replaceChildren();$('teacherDate').value='';$('teacherDraftTotal').textContent='';for(const id of ['teacherThemeSource','teacherAlternateSource']){$(id).hidden=true;$(id).removeAttribute('href')} $('teacherSourceNote').textContent='';$('teacherSourceNote').hidden=true;
 }
@@ -79,10 +79,10 @@ $('teacherLoadSubjects').onclick=async()=>{
  }catch(e){if(request===teacherEpoch)$('teacherWorksheetStatus').textContent='विषय खोल्न सकिएन: '+neError(e)}
 };
 async function renderTeacherDraft(){
- clearDraft();if(!worksheet||!$('teacherStudent').value||$('teacherTheme').value==='')return;
+ clearDraft();const classMode=$('teacherEntryMode').value==='class';$('teacherSingleForm').hidden=classMode;$('teacherSingleDate').hidden=classMode;$('teacherStudentWrap').hidden=classMode;if(!worksheet||!$('teacherStudent').value||$('teacherTheme').value==='')return;
  const slots=draftThemeSlots(worksheet,Number($('teacherTheme').value));
  const theme=worksheet.themes[Number($('teacherTheme').value)];
- $('teacherStageWrap').hidden=!usesLanguageStages(worksheet);
+ $('teacherStageWrap').hidden=classMode||!usesLanguageStages(worksheet);
  $('teacherDate').value=todayAssessmentDate2083();
  if(theme.sourceUrl){$('teacherThemeSource').href=theme.sourceUrl;$('teacherThemeSource').hidden=false}else{$('teacherThemeSource').removeAttribute('href');$('teacherThemeSource').hidden=true;}
  const alt=$('teacherAlternateSource');if(theme.alternateSourceUrl){alt.href=theme.alternateSourceUrl;alt.textContent='CEHRD PDF p. '+theme.alternateSourcePage+(theme.alternateSourceEndPage>theme.alternateSourcePage?'–'+theme.alternateSourceEndPage:'');alt.hidden=theme.alternateSourceUrl===theme.sourceUrl;}
@@ -168,9 +168,10 @@ async function renderTeacherDraft(){
   worksheetRevision=saved?.revision??0;
   if(saved){$('teacherDate').value=saved.date;fields.forEach((el,i)=>el.value=saved.ratings[i]==='_'?'':saved.ratings[i]);if(saved.rowDates)dates.forEach((el,i)=>el.value=saved.rowDates.slice(i*10,(i+1)*10));update()}
   $('teacherDraftSaveStatus').textContent=saved?'Draft Revision '+saved.revision+' पुनः लोड भयो।':'नयाँ निजी Draft।';
-  $('teacherSaveDraft').disabled=false;$('teacherClassEntry').disabled=false;if(remarksEditable)remarkCells.forEach(el=>el.disabled=false);
+  $('teacherSaveDraft').disabled=false;if(remarksEditable)remarkCells.forEach(el=>el.disabled=false);
  }catch(e){if(request===worksheetRequest)$('teacherDraftSaveStatus').textContent='Draft खोल्न सकिएन: '+neError(e)}
- finally{if(request===worksheetRequest){fields.forEach(el=>el.disabled=false);dates.forEach(el=>el.disabled=false);$('teacherDate').disabled=false}}
+ finally{if(request===worksheetRequest){fields.forEach(el=>el.disabled=classMode);dates.forEach(el=>el.disabled=classMode);$('teacherDate').disabled=classMode}}
+ if(classMode&&request===worksheetRequest&&worksheetRevision!==null){$('teacherSaveDraft').disabled=true;void classEntry.open().catch(e=>{$('teacherMatrixStatus').textContent=neError(e)});}
 }
 function worksheetSelection(){
  const request=worksheetRequest,member=actor,model=worksheet,studentId=$('teacherStudent').value,themeIndex=Number($('teacherTheme').value),stage=usesLanguageStages(model)?$('teacherStage').value:undefined;
@@ -195,7 +196,7 @@ $('teacherSaveDraft').onclick=async()=>{
  finally{if(request===worksheetRequest){fields.forEach(el=>el.disabled=false);dates.forEach(el=>el.disabled=false);remarkFields.forEach(el=>el.disabled=worksheetRevision===null);$('teacherDate').disabled=false}}
 };
 const classEntry=createClassAssessmentEntry({document,verify,selection:worksheetSelection,feedback:neError,freshModel:args=>loadPrimaryTeacherWorksheet({db,api,actor:args.actor,schoolId:args.model.schoolId,grade:args.model.grade,subjectId:args.model.subjectId,catalogue,assertCurrent:args.assertCurrent})});
-$('teacherClassEntry').onclick=()=>{if($('teacherClassEntry').disabled)return;$('teacherClassEntry').disabled=true;$('teacherSaveDraft').disabled=true;for(const field of $('teacherDraftRows').querySelectorAll('input,select'))field.disabled=true;$('teacherDate').disabled=true;void classEntry.open().catch(e=>{$('teacherMatrixStatus').textContent=neError(e)})};
+$('teacherEntryMode').onchange=()=>void renderTeacherDraft();
 $('teacherMatrixClose').onclick=()=>void renderTeacherDraft();
 $('teacherStudent').onchange=renderTeacherDraft;$('teacherTheme').onchange=renderTeacherDraft;$('teacherStage').onchange=renderTeacherDraft;
 $('teacherOpenWorksheet').onclick=async()=>{
