@@ -13,7 +13,7 @@ export async function compareFirstTermHistory({schoolId,subjects,settings,manife
   if(!Array.isArray(rows)||rows.length>cap||new Set(rows.map(r=>r.id)).size!==rows.length||rows.some(r=>typeof r.id!=='string'||!r.id||r.fields?.schoolId!==schoolId))throw Error('Invalid history inventory');
  }
  const byClass=allowed.map(classId=>({classId,candidates:0,noHistory:0,historyConflict:0,partialRosterMatch:0,completeRosterMatch:0}));
- const supported=[];
+ const supported=[],reviewCandidates=[];
  for(const candidate of proposed){
   const cfg=candidate.settings,{classId,subjectId}=cfg;
   if(!allowed.includes(classId))continue;
@@ -31,10 +31,10 @@ export async function compareFirstTermHistory({schoolId,subjects,settings,manife
    },assertCurrent:()=>{}});
    const result=prepareLegacyDraftPrefill({settings:cfg,studentIds:roster.ids,history:{schoolId,classId,subjectId,term:'1st',readOnly:true,publicationAllowed:false,rows}});
    if(!result.loaded||result.skipped||result.loaded!==rows.length){counts.historyConflict++;continue}
-   if(result.loaded===roster.ids.length){counts.completeRosterMatch++;supported.push(candidate)}
+   if(result.loaded===roster.ids.length){counts.completeRosterMatch++;supported.push(candidate);reviewCandidates.push({classId,subject:String(subject.name),components:cfg.components.map(c=>({name:c.name,fullMarks:c.fullMarks})),totalFullMarks:cfg.components.reduce((sum,c)=>sum+c.fullMarks,0)})}
    else counts.partialRosterMatch++;
   }catch{counts.historyConflict++}
  }
  const completeDigest=createHash('sha256').update(JSON.stringify({format:'v47-first-term-complete-history-settings-v1',schoolId,supported})).digest('hex');
- return {schoolId,term:'1st',academicYear:'2083',byClass,completeDigest,completeCount:supported.length,sourceV46Compared:false,officialPublicationAuthorized:false,writeAuthorized:false};
+ return {schoolId,term:'1st',academicYear:'2083',byClass,completeDigest,completeCount:supported.length,reviewCandidates,sourceV46Compared:false,officialPublicationAuthorized:false,writeAuthorized:false};
 }

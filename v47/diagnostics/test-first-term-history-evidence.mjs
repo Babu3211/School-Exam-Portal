@@ -9,7 +9,9 @@ const exams=[{id:'oldExam',fields:{schoolId,class:'9',term:'1st',termKey:'first'
 const args={schoolId,subjects,settings,manifests,marks:[{id:'m1',fields:row}],exams};
 const result=await compareFirstTermHistory(args);
 assert.equal(result.completeCount,1);assert.equal(result.byClass[3].completeRosterMatch,1);assert.equal(result.writeAuthorized,false);
-assert.doesNotMatch(JSON.stringify(result),/p1|Science|oldExam|Theory/);
+assert.deepEqual(result.reviewCandidates,[{classId:'9',subject:'Science',components:[{name:'Theory',fullMarks:50}],totalFullMarks:50}]);
+assert.doesNotMatch(JSON.stringify(result),/p1|oldExam|old\"|studentId|subjectId|obtained|sourceId/);
+assert.match(result.completeDigest,/^[a-f0-9]{64}$/);
 const compare=async fields=>(await compareFirstTermHistory({...args,marks:[{id:'m1',fields}]})).byClass[3];
 assert.equal((await compare({...row,totalFullMarks:49})).historyConflict,1);
 assert.equal((await compare({...row,academicYear:'2082'})).historyConflict,1);
@@ -17,4 +19,4 @@ assert.equal((await compare({...row,examId:'missing'})).historyConflict,1);
 assert.equal((await compareFirstTermHistory({...args,marks:[]})).byClass[3].noHistory,1);
 assert.equal((await compareFirstTermHistory({...args,manifests:manifests.map(r=>r.id==='9'?{...r,fields:{...r.fields,ids:['p1','p2']}}:r)})).byClass[3].partialRosterMatch,1);
 await assert.rejects(compareFirstTermHistory({...args,marks:[{id:'m1',fields:{...row,schoolId:'99999999'}}]}),/history inventory/);
-console.log('PASS first-term history evidence: exact scope, totals, complete/partial roster, conflicts, no records, no writes');
+console.log('PASS first-term history evidence: exact scope, totals, complete/partial roster, conflicts, no records, safe review candidate metadata, no writes');

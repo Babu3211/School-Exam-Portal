@@ -50,7 +50,7 @@ try{
  },{readOnly:true});
  console.log('PUBLICATION ENTRY COVERAGE (aggregate only): '+JSON.stringify(result.coverage));
  console.log('FIRST TERM SETTINGS PROPOSAL (aggregate only): '+JSON.stringify(result.proposal));
- console.log('FIRST TERM HISTORY EVIDENCE (aggregate only): '+JSON.stringify(result.history));
- console.log('READ ONLY TRANSACTION; ZERO WRITES; NO PRIVATE MARKS OR IDENTITIES; NOT SOURCE PARITY OR PUBLICATION APPROVAL');
+ console.log('FIRST TERM HISTORY EVIDENCE (aggregate and subject configuration review only): '+JSON.stringify(result.history));
+ console.log('READ ONLY TRANSACTION; ZERO WRITES; NO STUDENT MARKS OR IDENTITIES; NOT SOURCE PARITY OR PUBLICATION APPROVAL');
 }catch(e){console.error('Entry coverage stopped: '+String(e?.code??'guard').replace(/[^A-Za-z0-9_-]/g,'').slice(0,60));process.exitCode=1}
 finally{await deleteApp(app)}
