@@ -1,0 +1,50 @@
+name: V47 owner-approved one-time compact roster activation
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-owner-approved-roster-once.yml'
+permissions:
+  contents: read
+concurrency:
+  group: v47-roster-300160003
+  cancel-in-progress: false
+jobs:
+  activate:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event.before == 'cd32d39b833741b876594d32e8eee3baa552f034' && github.run_attempt == 1 && github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify single authorized commit and exact change boundary
+        run: |
+          test "$(git rev-parse HEAD^)" = 'cd32d39b833741b876594d32e8eee3baa552f034'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --count 'cd32d39b833741b876594d32e8eee3baa552f034..HEAD')" = 1
+          expected="$(printf '%s\n' '.github/workflows/v47-owner-approved-roster-once.yml' 'v47/diagnostics/activate-reviewed-legacy-roster.mjs' 'v47/test-production-marks-guard.mjs' 'v47/OFFICIAL-MARKS-PUBLICATION-CONTRACT.md' | sort)"
+          actual="$(git diff --name-only 'cd32d39b833741b876594d32e8eee3baa552f034' HEAD | sort)"
+          test "$actual" = "$expected"
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install trusted SDK only
+        run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Verify reviewed source and activation boundary
+        run: |
+          node --check v47/named-roster-bootstrap.mjs
+          node --check v47/diagnostics/activate-reviewed-legacy-roster.mjs
+          node v47/test-production-marks-guard.mjs
+          node scripts/test-v47-production-boundary.mjs
+          test "$(git hash-object v47/firestore.rules)" = '089874e0e441a5555de2d1142e7a180841faf6d7'
+      - name: Activate exact reviewed roster for the one approved school
+        env:
+          V47_TARGET_ROSTER_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_ROSTER_APPROVAL: 'ACTIVATE REVIEWED V47 ROSTER 300160003'
+          V47_ROSTER_CONFIRMATION: '6670f46ab2344bca9f3c0506b1aeb377c86f1beae39e311906f5707a4998d43a'
+        run: |
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node v47/diagnostics/activate-reviewed-legacy-roster.mjs
