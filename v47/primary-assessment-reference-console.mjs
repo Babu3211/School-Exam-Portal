@@ -140,7 +140,7 @@ async function renderTeacherDraft(){
    if(nepaliForm){cell(tr,row?.aspect??'—');cell(tr,row?.tool??'—')}
    else if(mathForm){const td=cell(tr,'');if(row?.criteria)addText(td,row.criteria.map((c,i)=>(4-i)+' — '+c.join(' / ')))}
    else if(row)addText(label,[row.aspect,row.tool]);
-   if(slot.cdcReference)addText(label,['nepali','socialstudies','science'].includes(key)?['CDC २०८३ मूल पाठ (PDF पृष्ठ '+digits(slot.cdcReference.page)+') — '+slot.cdcReference.skill+': '+slot.cdcReference.text,'पहिलेको Draft अङ्क माथिको कार्यगत उपलब्धिसँग सम्बन्धित छ।']:['CDC 2083 reference (PDF p. '+slot.cdcReference.page+') — '+slot.cdcReference.skill+': '+slot.cdcReference.text,'Existing draft rating refers to the working outcome above.']);
+   if(slot.cdcReference)addText(label,['nepali','socialstudies','science','healthphysicalcreativeart'].includes(key)?['CDC २०८३ मूल पाठ (PDF पृष्ठ '+digits(slot.cdcReference.page)+') — '+slot.cdcReference.skill+': '+slot.cdcReference.text,'पहिलेको Draft अङ्क माथिको कार्यगत उपलब्धिसँग सम्बन्धित छ।']:['CDC 2083 reference (PDF p. '+slot.cdcReference.page+') — '+slot.cdcReference.skill+': '+slot.cdcReference.text,'Existing draft rating refers to the working outcome above.']);
    if(slot.cdcReference?.reviewRequired)addText(label,['स्रोतको अर्थ फरक छ; पुरानो Draft अङ्कलाई नयाँ उपलब्धिको प्रमाण मान्न मिल्दैन।']);
   }
   const active=()=>{makeDate(tr);rating(tr,slot)},peer=()=>{peerCell(tr,peerDates);peerCell(tr,peerRatings)};

@@ -1,3 +1,4 @@
+import {cdcUpperHealthComparison} from './primary-assessment-cdc-upper-health.mjs';
 import {cdcUpperScienceComparison} from './primary-assessment-cdc-upper-science.mjs';
 import {cdcUpperSocialComparison} from './primary-assessment-cdc-upper-social.mjs';
 import {cdcUpperMathComparison} from './primary-assessment-cdc-upper-math.mjs';
@@ -100,6 +101,6 @@ export function draftThemeSlots(model,themeIndex){
 }
 
 function cdcSourceComparison(model,theme,index){
- const ref=cdcGrade4EnglishComparison(model,theme,index)??cdcGrade5EnglishComparison(model,theme,index)??cdcUpperNepaliComparison(model,theme,index)??cdcUpperMathComparison(model,theme,index)??cdcUpperSocialComparison(model,theme,index)??cdcUpperScienceComparison(model,theme,index);
+ const ref=cdcGrade4EnglishComparison(model,theme,index)??cdcGrade5EnglishComparison(model,theme,index)??cdcUpperNepaliComparison(model,theme,index)??cdcUpperMathComparison(model,theme,index)??cdcUpperSocialComparison(model,theme,index)??cdcUpperScienceComparison(model,theme,index)??cdcUpperHealthComparison(model,theme,index);
  return ref?{cdcReference:ref}:{};
 }

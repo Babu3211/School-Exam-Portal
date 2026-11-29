@@ -365,3 +365,22 @@ for(const grade of ['4','5']){
  assert.equal(total,49);
 }
 console.log('PASS upper-primary science 98 CDC comparison rows, split source page and light-outcome review warning, unchanged draft identity');
+
+for(const grade of ['4','5']){
+ let total=0;
+ for(const theme of catalogue.rows[grade+':healthphysicalcreativeart']){
+  const rows=v46LanguageHealthThemeRows(grade,'healthphysicalcreativeart',theme.theme,theme.count);
+  const model={grade,key:'healthphysicalcreativeart',writeAuthorized:false,officialAssessmentApproved:false,themes:[{...theme,sourceRows:rows}]};
+  const before=JSON.stringify(rows),slots=draftThemeSlots(model,0);
+  assert.equal(slots.length,theme.count);
+  assert.ok(slots.every((s,i)=>s.sourceText===rows[i]&&s.cdcReference?.page===theme.page&&s.cdcReference.text));
+  assert.equal(JSON.stringify(rows),before);
+  assert.ok(draftThemeSlots({...model,themes:[{...model.themes[0],sourceRows:rows.map((r,i)=>i===0?{...r,title:'Changed row'}:r)}]},0).every(s=>!s.cdcReference));
+  if(theme.page===123)assert.equal(slots[0].cdcReference.text,'शरीरको हेरचाह र सरसफाइको आवश्यकता बताउन');
+  if(theme.page===129){assert.match(slots[6].cdcReference.text,/झुन्डिने/);assert.equal(slots[6].cdcReference.reviewRequired,true);}
+  if(theme.page===148)assert.match(slots.at(-1).cdcReference.text,/एकल तथा समूहमा/);
+  total+=slots.length;
+ }
+ assert.equal(total,grade==='4'?86:88);
+}
+console.log('PASS upper-primary health and arts 174 source comparison rows; unchanged working draft identities');
