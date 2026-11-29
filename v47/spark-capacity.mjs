@@ -16,3 +16,26 @@ export function estimateSparkDay({schools,studentsPerSchool,attendancePerStudent
  return {attendanceWrites,heartbeatWrites,reads,writes,readBudgetRemaining:SPARK_LIMITS.reads-reads,
   writeBudgetRemaining:SPARK_LIMITS.writes-writes,withinEstimatedDailyQuota:reads<=SPARK_LIMITS.reads&&writes<=SPARK_LIMITS.writes};
 }
+
+// Minimum direct document operations of the EXISTING complete-subject
+// Admin/Teacher Draft save services, not the separate publication experiment.
+// Both loadCompleteClassRoster before commit and after acknowledgement.
+// Assume each class/subject is saved once, all classes populated, and every
+// student takes the modeled number of subjects. Exclude UI loading, lookahead,
+// session/assignment/settings/transaction reads, rule reads and retries.
+// Do not claim observed billing or capacity from a synthetic scenario.
+export function estimateCompleteSubjectSaveDay({schools,studentsPerSchool,classesPerSchool,subjectsPerStudent}){
+ for(const [key,value,max] of [['schools',schools,1000],['studentsPerSchool',studentsPerSchool,1500],['classesPerSchool',classesPerSchool,15],['subjectsPerStudent',subjectsPerStudent,30]]){
+  if(!Number.isSafeInteger(value)||value<1||value>max)throw Error('Invalid '+key);
+ }
+ if(classesPerSchool>studentsPerSchool)throw Error('Classes exceed students');
+ const classSubjectSaves=schools*classesPerSchool*subjectsPerStudent;
+ const studentSubjectRows=schools*studentsPerSchool*subjectsPerStudent;
+ const minimumRosterReads=2*studentSubjectRows;
+ const draftWrites=classSubjectSaves;
+ return Object.freeze({classSubjectSaves,studentSubjectRows,minimumRosterReads,draftWrites,
+  minimumRosterReadDays:Math.ceil(minimumRosterReads/SPARK_LIMITS.reads),
+  exceedsDailyReadQuota:minimumRosterReads>SPARK_LIMITS.reads,
+  exceedsDailyWriteQuota:draftWrites>SPARK_LIMITS.writes,
+  liveQuotaVerified:false,publicationIncluded:false});
+}

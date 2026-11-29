@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {estimateSparkDay} from './spark-capacity.mjs';
+import {estimateSparkDay,estimateCompleteSubjectSaveDay} from './spark-capacity.mjs';
 import {loadPlatformSchoolCounts} from './super-admin-dashboard.mjs';
 const input={schools:30,studentsPerSchool:500,attendancePerStudent:1,otherReadsPerSchool:1000,otherWritesPerSchool:50,dashboardUsersPerSchool:10,activityHours:1};
 const result=estimateSparkDay(input);
@@ -17,3 +17,11 @@ assert.equal(reads,2);
 await assert.rejects(loadPlatformSchoolCounts({...opts,actor:{uid:'x',role:'school_admin',active:true}}),/Super Admin/);
 assert.equal(reads,2);
 console.log('PASS Spark capacity scenario and unpaginated platform school counts');
+
+const completeSubject=estimateCompleteSubjectSaveDay({schools:30,studentsPerSchool:500,classesPerSchool:10,subjectsPerStudent:8});
+assert.deepEqual(completeSubject,{classSubjectSaves:2400,studentSubjectRows:120000,minimumRosterReads:240000,draftWrites:2400,minimumRosterReadDays:5,exceedsDailyReadQuota:true,exceedsDailyWriteQuota:false,liveQuotaVerified:false,publicationIncluded:false});
+const smallSave=estimateCompleteSubjectSaveDay({schools:1,studentsPerSchool:192,classesPerSchool:10,subjectsPerStudent:8});
+assert.equal(smallSave.minimumRosterReads,3072);
+assert.equal(smallSave.draftWrites,80);
+for(const invalid of [{schools:0},{studentsPerSchool:1501},{classesPerSchool:16},{subjectsPerStudent:0}])assert.throws(()=>estimateCompleteSubjectSaveDay({schools:30,studentsPerSchool:500,classesPerSchool:10,subjectsPerStudent:8,...invalid}));
+console.log('PASS actual complete-subject Draft operation lower-bound scenario; full roster reads, not draft writes, exceed Spark for simultaneous large-school workloads.');
