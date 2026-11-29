@@ -1,5 +1,6 @@
 import {loadDashboardWork} from './dashboard-work-progress.mjs';
 import {nepalGregorianDate} from './nepal-date.mjs';
+import {todayAssessmentDate2083} from './assessment-date-2083.mjs';
 import {loadPrimaryAssessmentCounts,loadPrimaryAssessmentClassCounts} from './dashboard-assessment-counts.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,touchSchoolActivity} from './school-firebase-client.mjs';
@@ -22,6 +23,7 @@ $('verifiedSidebar').addEventListener('keydown',event=>{
   setMobileMenu(false);$('mobileMenuToggle').focus();
  }
 });
+document.addEventListener('pointerdown',event=>{if($('verifiedSidebar').classList.contains('mobile-menu-open')&&!$('verifiedSidebar').contains(event.target))setMobileMenu(false)});
 let auth,authSdk,db,api,verified=null,busy=false,checkingLink=false,lastActivity=Date.now();
 const foregroundStatsGate=createForegroundStatsGate();
 const activityGate=createActivityGate();
@@ -86,7 +88,7 @@ function lock(){
  $('dashboardSchoolAddress').textContent=[verified?.profile?.addressNepali,verified?.profile?.addressEnglish].filter(Boolean).join(' · ');
  $('dashboardRole').textContent=signedIn?roleLabel:'';
  $('dashboardWelcome').textContent=signedIn?'Welcome, '+roleLabel+' 👋':'Welcome';
- $('dashboardToday').textContent=signedIn?'Today: '+nepalGregorianDate():'';
+ const bs=todayAssessmentDate2083();$('dashboardToday').textContent=signedIn?'Today: '+(bs?bs+' (वि.सं.) · ':'')+nepalGregorianDate()+' (A.D.)':'';
  if(!signedIn){sessionStartedAt=null;workSession=null}
  else if(!sessionStartedAt)sessionStartedAt=new Date();
  $('currentSessionActivity').textContent=signedIn?roleLabel+' (You) — Login':'—';

@@ -141,16 +141,16 @@ try{
     await page.evaluate(()=>{window.scrollTo(0,0);document.getElementById('verifiedSidebar').scrollTop=0});
     const layout=await page.evaluate(()=>{
      const sidebar=document.getElementById('verifiedSidebar'),art=getComputedStyle(sidebar,'::after'),menu=document.getElementById('schoolModuleNavigation'),logout=document.getElementById('sidebarLogout');
-     return {fits:document.documentElement.scrollWidth<=innerWidth,art:art.backgroundImage,artPointer:art.pointerEvents,logoutInside:logout.getBoundingClientRect().bottom<=sidebar.getBoundingClientRect().bottom,menuVisible:getComputedStyle(menu).display!=='none',lowerColumns:getComputedStyle(document.querySelector('.dashboard-lower-grid')).gridTemplateColumns.split(' ').length};
+     return {fits:document.documentElement.scrollWidth<=innerWidth,art:art.backgroundImage,artPointer:art.pointerEvents,logoutInside:logout.getBoundingClientRect().bottom<=sidebar.getBoundingClientRect().bottom,menuVisible:getComputedStyle(menu).display!=='none',lowerColumns:getComputedStyle(document.querySelector('.dashboard-lower-grid')).gridTemplateColumns.split(' ').length,quickColumns:getComputedStyle(document.querySelector('.quick-links[aria-label="Daily school work"]')).gridTemplateColumns.split(' ').length,illustration:getComputedStyle(document.querySelector('.quick-action .module-icon')).backgroundImage};
     });
-    assert.ok(layout.fits,name+' dashboard fits viewport');
+    assert.ok(layout.fits,name+' dashboard fits viewport');assert.match(layout.illustration,/data:image\/svg\+xml/);assert.equal(layout.quickColumns,name==='mobile'?3:5);
     if(name!=='mobile'){
      assert.match(layout.art,/data:image\/svg\+xml/);
      assert.equal(layout.artPointer,'none');
      assert.equal(layout.menuVisible,true);
      assert.equal(layout.lowerColumns,2);
      assert.equal(layout.logoutInside,true,name+' logout remains visible');
-    }else{assert.equal(layout.menuVisible,false);assert.equal(layout.lowerColumns,1)}
+    }else{assert.equal(layout.menuVisible,false);assert.equal(layout.lowerColumns,1);await page.locator('#mobileMenuToggle').click();assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),true);await page.locator('#mobileMenuToggle').press('Escape');assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),false)}
     await page.screenshot({path:'v47-dashboard-visual-artifacts/'+name+'.png',fullPage:true,animations:'disabled'});
    }
    console.log('PASS dashboard reference at desktop/laptop/mobile; synthetic screenshots retained');
