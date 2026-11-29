@@ -109,5 +109,6 @@ jobs:
           unset V47_SERVICE_ACCOUNT
           npx --yes firebase-tools@14.21.0 hosting:channel:deploy v47-test --project smss-exam-portal-v47 --config v47/firebase.json --expires 7d --non-interactive
           echo "Reviewed preview source: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo 'Mobile dashboard acceptance: compact navigation, grouped daily actions/reports and 12 local SVG quick-action icons. Existing school-session and authorization boundaries retained.' >> "$GITHUB_STEP_SUMMARY"
           echo 'V47 preview only; no production Hosting channel, rules, database migration, billing change or V46 deployment.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Acceptance checkpoint: tested source Rules fingerprint 089874e0e441a5555de2d1142e7a180841faf6d7; last observed live Rules fingerprint 174dbb914674c4389695d808a083a2784a251217 (read-only audit 46255741298). Until a separate authorized Rules rollout is verified, new private review/ready-mode features may be unavailable on the actual project. Preview is not publication or production release approval.' >> "$GITHUB_STEP_SUMMARY"
