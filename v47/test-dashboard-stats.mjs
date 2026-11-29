@@ -129,3 +129,5 @@ assert.match(src,/foregroundStatsGate\.seed\(/);
  assert.match(html,/id="assessmentClassChart" hidden/);assert.match(src,/clearAssessmentChart\(\)/);
  console.log('PASS assessment chart uses same five verified class aggregates, no fabricated student completion or grades');
 }
+
+assert.match(html,/id="dashboardClassBars" class="analytics-bars"/);assert.match(html,/id="assessmentIndicatorChartRows" class="analytics-bars"/);assert.match(src,/bar\.style\.height=\(count\?Math\.max\(3,pct\):0\)/);const analyticsCss=readFileSync(new URL('./dashboard-layout.css',import.meta.url),'utf8');assert.match(analyticsCss,/linear-gradient\(180deg,#75b7ff,#1769d2\)/);assert.match(analyticsCss,/\.verified-school \.analytics-bar-track\{height:142px/);console.log('PASS V46 vertical analytics chart style and separated assessment record measures');

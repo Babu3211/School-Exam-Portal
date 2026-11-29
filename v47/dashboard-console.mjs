@@ -101,7 +101,7 @@ function lock(){
  for(const link of document.querySelectorAll('[data-school-module]')){const allowed=!!verified&&schoolDashboardAccess(verified.role,moduleAccess(link))&&!link.hasAttribute('data-post-release');if(link.hasAttribute('data-post-release'))link.hidden=true;link.setAttribute('aria-disabled',String(!allowed));link.tabIndex=allowed?0:-1;link.classList.toggle('locked',!allowed)}$('schoolIdentity').textContent=verified?verified.name+' · '+verified.schoolId+' · '+verified.role:'विद्यालय प्रमाणित भएको छैन।';$('schoolAccessMode').textContent=!verified?'विद्यालयका सुविधा हेर्न पहिले लगइन गर्नुहोस्।':verified.role==='viewer'?'Viewer — पढ्न र रिपोर्ट हेर्न मात्र मिल्छ। Add, Edit, Delete वा Save अनुमति छैन।':verified.role==='teacher'?'Teacher — तोकिएको कक्षा र विषयमा मात्र अनुमति अनुसार काम गर्न मिल्छ।':'School Admin — विद्यालयको व्यवस्थापन गर्न मिल्छ; प्रत्येक Module ले अनुमति पुनः जाँच्छ।';$('dashboardLogout').disabled=!verified;$('dashboardRefreshStats').disabled=!verified;$('schoolMapSection').hidden=!verified;$('schoolMapLoad').disabled=!verified?.map;$('schoolMapMessage').textContent=!verified?'विद्यालय प्रमाणित गरेपछि नक्सा हेर्नुहोस्।':verified.map?'नक्सा खोल्न बटन थिच्नुहोस्। देखाइएको स्थान खोज परिणाम हो, प्रमाणित GPS होइन।':'School Settings मा विद्यालयको ठेगाना राखेपछि Satellite Map उपलब्ध हुन्छ।'}
 const DASHBOARD_METRICS=Object.freeze(['students','staff','subjects','exams','members','activeMembers']);
 let assessmentClassRequest=0;
-function clearAssessmentChart(){$('assessmentClassChart').hidden=true;$('assessmentChartRows').replaceChildren();}
+function clearAssessmentChart(){$('assessmentClassChart').hidden=true;$('assessmentChartRows').replaceChildren();$('assessmentIndicatorChartRows').replaceChildren();}
 function resetAssessmentCounts(){clearAssessmentChart();
  assessmentClassRequest++;$('assessmentClassRows').replaceChildren();$('assessmentClassStatus').textContent='';$('assessmentClassLoad').disabled=true;$('assessmentOverview').hidden=true;$('assessmentObservationCount').textContent='—';$('assessmentIndicatorCount').textContent='—';$('assessmentCountStatus').textContent='';
 }
@@ -177,11 +177,11 @@ async function refreshStats(){
     else{
      const rows=data.rows.filter(r=>r.students>0),max=Math.max(1,...rows.map(r=>r.students));
      for(const r of rows){
-      const item=document.createElement('div');item.className='class-chart-item';
-      const count=document.createElement('strong');count.textContent=String(r.students);
-      const track=document.createElement('div');track.className='class-chart-track';
-      const bar=document.createElement('div');bar.className='class-chart-bar';bar.style.height=(r.students/max*100)+'%';track.append(bar);
-      const label=document.createElement('span');label.textContent=/^\d+$/.test(r.classId)?'Class '+r.classId:r.classId;
+      const item=document.createElement('div');item.className='analytics-bar-item';
+      const count=document.createElement('b');count.textContent=String(r.students);
+      const track=document.createElement('div');track.className='analytics-bar-track';
+      const bar=document.createElement('div');bar.className='analytics-bar-fill';bar.style.height=(r.students?Math.max(3,r.students/max*100):0)+'%';if(!r.students)bar.style.minHeight='0';track.append(bar);
+      const label=document.createElement('small');label.textContent=/^\d+$/.test(r.classId)?'Class '+r.classId:r.classId;
       item.append(count,track,label);$('dashboardClassBars').append(item);
      }
      $('dashboardClassStatus').textContent='प्रमाणित सक्रिय विद्यार्थी सूची: '+data.total+'। विद्यार्थी विवरणको कुल अभिलेख सङ्ख्याभन्दा फरक हुन सक्छ।';
@@ -226,7 +226,17 @@ $('assessmentClassLoad').onclick=async()=>{
   const data=await loadPrimaryAssessmentClassCounts({schoolId:selected.schoolId,uid:selected.uid,role:selected.role,assertSession:check,
    readDocument:async path=>{const s=await api.getDocFromServer(api.doc(db,...path.split('/')));return s.exists()?s.data():null},
    readCount:async(name,f)=>{const q=api.query(api.collection(db,'schools',selected.schoolId,name),api.where('schoolId','==',f.schoolId),api.where('academicYear','==',f.academicYear),api.where('className','in',f.classNames));return (await api.getCountFromServer(q)).data().count}});
-  check();const chart=assessmentClassChart(data);for(const r of chart){const row=document.createElement('div');row.className='assessment-chart-row';const label=document.createElement('strong');label.textContent='Class '+r.grade;row.append(label);for(const [count,pct,kind] of [[r.observations,r.observationPercent,'observations'],[r.indicatorBlocks,r.indicatorPercent,'indicators']]){const cell=document.createElement('div');cell.className='assessment-chart-cell '+kind;const track=document.createElement('div');track.className='assessment-chart-track';const bar=document.createElement('div');bar.style.width=pct+'%';track.append(bar);const value=document.createElement('span');value.textContent=String(count);cell.append(track,value);row.append(cell)}$('assessmentChartRows').append(row)}$('assessmentClassChart').hidden=false;
+  check();const chart=assessmentClassChart(data);
+  for(const r of chart){
+   for(const [count,pct,target] of [[r.observations,r.observationPercent,'assessmentChartRows'],[r.indicatorBlocks,r.indicatorPercent,'assessmentIndicatorChartRows']]){
+    const item=document.createElement('div');item.className='analytics-bar-item';
+    const value=document.createElement('b');value.textContent=String(count);
+    const track=document.createElement('div');track.className='analytics-bar-track';
+    const bar=document.createElement('div');bar.className='analytics-bar-fill';bar.style.height=(count?Math.max(3,pct):0)+'%';if(!count)bar.style.minHeight='0';track.append(bar);
+    const label=document.createElement('small');label.textContent='Class '+r.grade;item.append(value,track,label);$(target).append(item);
+   }
+  }
+  $('assessmentClassChart').hidden=false;
   for(const r of data.rows){const tr=document.createElement('tr');for(const v of [r.grade,r.observations,r.indicatorBlocks]){const td=document.createElement('td');td.textContent=String(v);tr.append(td)}$('assessmentClassRows').append(tr)}
   $('assessmentClassStatus').textContent='पहिचान भएका कक्षाका पुराना अभिलेखको सङ्ख्या मात्र हो। नयाँ Draft, विद्यार्थी सङ्ख्या वा अन्तिम ग्रेड होइन। नमिलेका कक्षा नाम समावेश छैनन्।';
  }catch(e){try{check();$('assessmentClassStatus').textContent='कक्षागत अभिलेख उपलब्ध भएन: '+neError(e)}catch{}}
