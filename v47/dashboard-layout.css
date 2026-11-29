@@ -442,3 +442,28 @@ html,body{max-width:100%;margin:0}
 .class-chart-track{height:105px;display:flex;align-items:end;justify-content:center;border-bottom:1px solid #b8cce3;background:repeating-linear-gradient(to top,transparent 0,transparent 25px,#e5eef9 26px,#e5eef9 27px)}
 .class-chart-bar{width:56%;background:linear-gradient(#74b7ff,#1465c8);border-radius:5px 5px 0 0}
 #dashboardClassStatus{font-size:12px;line-height:1.5;color:#52677f}
+
+/* Owner feedback: gentle sky-blue surfaces, dark readable text.
+   Color only: preserve V46 responsive geometry, icons and school artwork. */
+.verified-school{background:#f6f9fd}
+.verified-school .portal-sidebar{background:linear-gradient(160deg,#f0f7ff 0%,#e1efff 62%,#cee5fa 100%);color:#244a73;border-right:1px solid #c9def0;box-shadow:2px 0 12px #315b8310}
+.verified-school .portal-brand{border-color:#c4d9ed}
+.verified-school .portal-brand strong{color:#204b78}
+.verified-school .portal-brand small,.verified-school .portal-menu-label,.verified-school .portal-sidebar-foot{color:#496783}
+.verified-school .portal-sidebar-foot{border-color:#c4d9ed}
+.verified-school .portal-menu>a,.verified-school .portal-menu summary,.verified-school .portal-submenu a,.verified-school #sidebarLogout{color:#244a73}
+.verified-school .portal-menu .portal-home{color:#174b81;background:linear-gradient(90deg,#ffffff,#d5e9fc);box-shadow:0 1px 5px #325a8420;border:1px solid #b8d4ed}
+.verified-school .portal-menu a:hover,.verified-school .portal-menu summary:hover,.verified-school #sidebarLogout:hover,.verified-school .portal-menu .portal-home:hover{background:#d5e8fa;color:#173f6b}
+.verified-school .portal-sidebar::after{opacity:.42}
+.verified-school .dashboard-version{background:#d6e9fb;color:#184b80;border:1px solid #b9d5ef}
+.verified-school .dashboard-heading{background:linear-gradient(100deg,#fff,#f0f7ff);border-color:#d6e5f3}
+.verified-school .dashboard-heading .role-avatar{background:#d4e7fa;color:#225582}
+.verified-school .quick-panel h2,.verified-school .work-progress h2{background:linear-gradient(100deg,#e3f1ff,#cde5fb);color:#204d7c}
+.verified-school .dashboard-analytics h2,.verified-school .school-map-section h2{background:#e5f0fc;color:#204d7c}
+.verified-school .activity-panel h2{background:#eeeafc;color:#443b79}
+.verified-school .auth button:not(#dashboardLogout),.verified-school .school-map-section button{background:#dcecfb;color:#204c78;border:1px solid #bad4eb}
+.verified-school .auth button:not(#dashboardLogout):hover,.verified-school .school-map-section button:hover{background:#cde4f8;color:#173f6b}
+.verified-school .dashboard-bar{background:#78b5e9}
+.verified-school .dashboard-bar-item:nth-child(2) .dashboard-bar{background:#79c68a}
+.verified-school .dashboard-bar-item:nth-child(3) .dashboard-bar{background:#efb66c}
+.verified-school .class-chart-bar{background:linear-gradient(#b5d9fc,#6ba9e2)}
