@@ -209,6 +209,12 @@ def self_test():
     evidence=compare_cdc_evidence({"a":1,"b":2,"c":3,"d":4},{"a":2,"b":2,"d":4,"e":5,"f":6},{"a":1,"b":2,"c":3,"f":9,"x":10},lambda x,y:x==y)
     assert evidence=={"baseline":4,"source":5,"target":5,"matched":1,"new_missing":1,"baseline_missing":1,"target_at_baseline":1,"conflicting":1,"source_removed":1,"target_only":2,"exact_current_parity":False}
     assert compare_cdc_evidence({"a":1},{"a":2},{"a":2},lambda x,y:x==y)["exact_current_parity"]
+    # Distinguish an entirely empty source and target from a removed baseline.
+    assert compare_cdc_evidence({},{},{},lambda x,y:x==y)["exact_current_parity"]
+    assert not compare_cdc_evidence({},{"a":1},{"a":1,"b":2},lambda x,y:x==y)["exact_current_parity"]
+    assert not compare_cdc_evidence({"a":1},{"a":2},{"a":1},lambda x,y:x==y)["exact_current_parity"]
+    assert compare_cdc_evidence({},{"a":1},{"a":2},lambda x,y:x==y)["conflicting"]==1
+
     assert not compare_cdc_evidence({"a":1},{},{},lambda x,y:x==y)["exact_current_parity"]
     print("PASS exact CDC baseline/source/target classification; no inferred or copied records")
     assert additions({"a":1},{"a":1,"b":2},lambda x,y:x==y,True)=={"b"}

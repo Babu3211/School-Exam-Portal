@@ -29,6 +29,10 @@ jobs:
           node-version: '22'
       - name: V47 module syntax
         run: find v47 -name '*.mjs' -print0 | xargs -0 -n1 node --check
+      - name: Migration comparison synthetic tests (no credentials or network)
+        run: |
+          python3 -m py_compile v47/diagnostics/cloud-shell-stage-additive-delta.py
+          python3 v47/diagnostics/cloud-shell-stage-additive-delta.py --self-test
       - name: Tenant isolation and identity
         run: |
           npm run test:v47:scope
