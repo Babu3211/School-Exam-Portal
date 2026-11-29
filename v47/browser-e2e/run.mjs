@@ -369,6 +369,31 @@ try{
      assert.equal(await ratings.first().inputValue(),'');assert.equal(await page.locator('#teacherDraftRows .assessment-remark').count(),0);assert.equal(await page.locator('#teacherDraftRows .assessment-remark-readonly').first().textContent(),note);await ratings.first().selectOption('3');await page.locator('#teacherDate').fill('2083-08-12');await page.locator('#teacherSaveDraft').click();await wait(page,()=>document.getElementById('teacherDraftSaveStatus').textContent.includes('Revision 1 सुरक्षित भयो'));
      const support=(await db.doc(supportPath).get()).data();assert.equal(support.format,'smss-v47-primary-'+kind+'-support-draft-v1');assert.equal(support.ratings,'3'+'_'.repeat(count-1));assert.equal(support.date,'2083-08-12');assert.deepEqual((await db.doc(sciencePath).get()).data(),updated);
      await page.locator('#teacherStage').selectOption('regular');await wait(page,()=>!document.getElementById('teacherSaveDraft').disabled);assert.equal(await ratings.first().inputValue(),'4');assert.equal(await page.locator('#teacherDraftRows .assessment-remark').first().inputValue(),note);assert.ok((await page.locator('#teacherDraftRows .assessment-peer-value').allTextContents()).includes('2083-08-12'));
+     if(grade==='4'&&kind==='science'){
+      await page.locator('#teacherEntryMode').selectOption('class');
+      await wait(page,()=>!document.getElementById('teacherMatrixSave').disabled);
+      assert.equal(await page.locator('#teacherMatrixRows [data-matrix-outcome]').count(),count);
+      const first=page.locator('#teacherMatrixRows [data-matrix-outcome="0"] tr[data-student="'+studentId+'"]');
+      assert.equal(await first.locator('[data-matrix-rating="regular"]').inputValue(),'4');
+      assert.equal(await first.locator('[data-matrix-rating="support"]').inputValue(),'3');
+      await first.locator('[data-matrix-rating="regular"]').selectOption('3');
+      await first.locator('[data-matrix-date="regular"]').fill('2083-08-13');
+      await first.locator('[data-matrix-rating="support"]').selectOption('4');
+      await first.locator('[data-matrix-date="support"]').fill('2083-08-14');
+      await page.locator('#teacherMatrixSave').click();
+      await wait(page,()=>document.getElementById('teacherMatrixStatus').textContent.includes('2 विद्यार्थी/चरण Draft सुरक्षित भयो'));
+      const savedRegular=(await db.doc(sciencePath).get()).data(),savedSupport=(await db.doc(supportPath).get()).data();
+      assert.equal(savedRegular.revision,3);assert.equal(savedSupport.revision,2);
+      assert.equal(savedRegular.ratings,'3'+'_'.repeat(count-2)+'2');assert.equal(savedSupport.ratings,'4'+'_'.repeat(count-1));
+      assert.equal(savedRegular.rowDates.slice(0,10),'2083-08-13');assert.equal(savedSupport.rowDates.slice(0,10),'2083-08-14');assert.equal(savedRegular.remarks,updated.remarks);
+      await page.locator('#teacherMatrixClose').click();await wait(page,()=>!document.getElementById('teacherMatrixSave').disabled);
+      assert.equal(await first.locator('[data-matrix-rating="regular"]').inputValue(),'3');assert.equal(await first.locator('[data-matrix-rating="support"]').inputValue(),'4');
+      await page.locator('#teacherMatrixSave').click();await wait(page,()=>document.getElementById('teacherMatrixStatus').textContent.includes('नयाँ अङ्क परिवर्तन छैन'));
+      assert.equal((await db.doc(sciencePath).get()).data().revision,3);assert.equal((await db.doc(supportPath).get()).data().revision,2);
+      await page.locator('#teacherEntryMode').selectOption('single');await wait(page,()=>!document.getElementById('teacherSaveDraft').disabled);
+      assert.equal(await ratings.first().inputValue(),'3');
+      console.log('PASS class matrix both stages, all outcomes, independent dates, preserved remarks, reload and no-op save');
+     }
      if(grade==='4'&&kind==='science'){const admin=await newSession();try{await login(admin.page,sid,'alpha-admin',true,'2');await admin.page.goto(origin+'/primary-assessment.html?schoolId='+sid);await wait(admin.page,()=>!document.getElementById('portfolioArea').hidden);await admin.page.locator('#portfolioGrade').selectOption(grade);await admin.page.locator('#portfolioRoster').click();await wait(admin.page,id=>Array.from(document.getElementById('portfolioStudent').options).some(o=>o.value===id),studentId);await admin.page.locator('#portfolioStudent').selectOption(studentId);await admin.page.locator('#annualReviewRead').click();await wait(admin.page,()=>document.querySelectorAll('#annualReviewRows tr').length===7);const rows=await admin.page.locator('#annualReviewRows').textContent();assert.ok(rows.includes('Science and Technology')&&rows.includes('Incomplete assessment')&&rows.includes('Subject not registered'));const dl=admin.page.waitForEvent('download',{timeout:30000});await admin.page.locator('#annualReviewExcel').click();const file=await dl;assert.ok(file.suggestedFilename().startsWith('V47-ANNUAL-REVIEW-'));const bytes=(await readFile(await file.path())).toString();assert.ok(bytes.includes('NOT official annual report')&&bytes.includes('Science and Technology'));const word=admin.page.waitForEvent('download',{timeout:30000});await admin.page.locator('#annualReviewWord').click();const wordFile=await word;const wordBytes=(await readFile(await wordFile.path())).toString();assert.ok(wordBytes.includes('अनुसूची ४')&&wordBytes.includes('सिकाइ उपलब्धि सङ्ख्या')&&wordBytes.includes('प्रधानाध्यापक'));await verifyAnnualPrint(admin.page,6,7,'annex-4-grade-4');assert.deepEqual(admin.errors,[])}finally{await admin.context.close()}}
      assert.equal((await db.doc(sciencePath.replace(sid,schools[1].sid)).get()).exists,false);
      assert.deepEqual((await db.doc(legacy).get()).data(),original);

@@ -11,7 +11,7 @@ export function classOutcomePatch({saved,slotCount,index,binary,values,date,defa
  if([...old].some((v,i)=>v!=='_'&&values[i]==='_'))throw Error('Use individual form for explicit removal; class entry does not erase saved ratings');
  if(!/[^_]/.test(values))return null;
  const priorDate=saved?.rowDates?.slice(index*10,index*10+10)||saved?.date||'';
- const selectedDate=date||priorDate||defaultDate;
+ const selectedDate=date||(/[^_]/.test(old)?priorDate:'')||defaultDate;
  if(values===old&&selectedDate===priorDate)return null;
  if(!validAssessmentDate2083(selectedDate))throw Error('Invalid assessment date');
  const ratings=prior.slice(0,start)+values+prior.slice(start+width);

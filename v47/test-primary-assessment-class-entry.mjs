@@ -21,3 +21,7 @@ assert.deepEqual(classThemePatch({saved:null,slotCount:2,binary:false,defaultDat
 assert.match(html,/id="teacherMatrixArea" hidden/);
 assert.match(html,/id="teacherMatrixSave" type="button" disabled/);
 console.log('PASS class outcome patch: preserve all unrelated ratings, dates, remarks, revision and binary zero; blank rows never write');
+
+// A newly rated outcome uses today's selected default, not a placeholder date inherited from a different outcome.
+assert.equal(classOutcomePatch({...input,date:'',defaultDate:'2083-08-12'}).rowDates,'2083-08-082083-08-122083-08-10');
+assert.equal(classOutcomePatch({...input,index:0,values:'2',date:'',defaultDate:'2083-08-12'}),null);
