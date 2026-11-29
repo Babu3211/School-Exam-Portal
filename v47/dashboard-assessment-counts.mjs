@@ -31,3 +31,15 @@ export async function loadPrimaryAssessmentClassCounts({schoolId,uid,role,readDo
  await check();
  return Object.freeze({schoolId,academicYear:'2083',rows:Object.freeze(rows),readOnly:true,officialAssessmentApproved:false});
 }
+
+// Display model for the existing on-demand aggregate response. A saved
+// observation or indicator block is not a student or a completed assessment.
+export function assessmentClassChart(data){
+ if(data?.academicYear!=='2083'||data.readOnly!==true||data.officialAssessmentApproved!==false||!Array.isArray(data.rows)||data.rows.length!==5)throw Error('Verified assessment count response required');
+ const rows=data.rows.map((r,i)=>{
+  if(r.grade!==String(i+1)||![r.observations,r.indicatorBlocks].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('Invalid class count');
+  return {grade:r.grade,observations:r.observations,indicatorBlocks:r.indicatorBlocks};
+ });
+ const max=Math.max(1,...rows.flatMap(r=>[r.observations,r.indicatorBlocks]));
+ return rows.map(r=>Object.freeze({...r,observationPercent:r.observations/max*100,indicatorPercent:r.indicatorBlocks/max*100}));
+}

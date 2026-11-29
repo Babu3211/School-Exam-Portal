@@ -117,3 +117,15 @@ assert.match(src,/foregroundStatsGate\.seed\(/);
  await assert.rejects(loadDashboardClassCounts({...context,readDocument:async path=>path.endsWith('/6')?null:readDocument(path)}),/verification/);
  console.log('PASS class chart: trusted roster counts only, missing/duplicate rejected, no viewer roster access');
 }
+
+{
+ const {assessmentClassChart}=await import('./dashboard-assessment-counts.mjs');
+ const data={academicYear:'2083',readOnly:true,officialAssessmentApproved:false,rows:Array.from({length:5},(_,i)=>({grade:String(i+1),observations:i*2,indicatorBlocks:i}))};
+ const chart=assessmentClassChart(data);
+ assert.equal(chart[0].observationPercent,0);assert.equal(chart[4].observationPercent,100);assert.equal(chart[4].indicatorPercent,50);
+ assert.throws(()=>assessmentClassChart({...data,officialAssessmentApproved:true}),/Verified/);
+ assert.throws(()=>assessmentClassChart({...data,rows:data.rows.slice(1)}),/Verified/);
+ assert.throws(()=>assessmentClassChart({...data,rows:data.rows.map(r=>({...r,observations:-1}))}),/Invalid/);
+ assert.match(html,/id="assessmentClassChart" hidden/);assert.match(src,/clearAssessmentChart\(\)/);
+ console.log('PASS assessment chart uses same five verified class aggregates, no fabricated student completion or grades');
+}
