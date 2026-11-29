@@ -219,7 +219,7 @@ console.log('PASS saved assessment Word export: genuine OOXML, scope, zero indic
  assert.equal(printed,284);assert.equal(working,283);
  assert.equal(ref.learningAchievements,283);
  assert.equal(ref.officialAssessmentApproved,false);
- assert.ok(assessmentThemeReference({catalogue,grade:'3',subject:'nepali'}).rows.every(r=>r.alternateSourcePage===undefined));
+ assert.ok(assessmentThemeReference({catalogue,grade:'4',subject:'english'}).rows.every(r=>r.alternateSourcePage===undefined));
  console.log('PASS Grade 2 English ten source forms: 284 printed rows, 283 working distinct rows; duplicate explicitly recorded and no draft changes');
 }
 
