@@ -190,6 +190,8 @@ console.log('PASS saved assessment Word export: genuine OOXML, scope, zero indic
  assert.deepEqual(['Listening','Speaking','Reading','Writing'].map(skill=>theme.sourceRows.filter(r=>r.aspect===skill).length),[6,6,8,9]);
  assert.equal(ref.officialAssessmentApproved,false);
  assert.equal(assessmentThemeReference({catalogue,grade:'4',subject:'english'}).guide.alternatePdf,undefined);
- assert.match(html,/id="alternateGuideArea" hidden/);
+ assert.match(exportMarkup,/id="alternateGuideArea" hidden/);
+ assert.match(exportMarkup,/id="alternateGuideLink" target="_blank" rel="noopener noreferrer"/);
+ assert.doesNotMatch(html,/id="alternateGuideArea"/);
  console.log('PASS CEHRD 2076 alternate source and Grade 2 Our Culture PDF page 104 skill counts; no page remap or wording certification');
 }
