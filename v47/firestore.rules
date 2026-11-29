@@ -170,7 +170,7 @@ service cloud.firestore {
         let newIds=after.ids;
         let oldSet=oldIds.toSet();
         let newSet=newIds.toSet();
-        return after.keys().hasOnly(['schoolId','classId','version','ids','lastAdded'])
+        return after.keys().hasOnly(['schoolId','classId','version','ids','lastAdded','names'])
           && after.keys().hasAll(['schoolId','classId','version','ids','lastAdded'])
           && before.schoolId==sid && before.classId==cls
           && after.schoolId==sid && after.classId==cls
@@ -184,18 +184,41 @@ service cloud.firestore {
           && newSet.difference(oldSet)==[id].toSet()
           && oldSet.difference(newSet).size()==0;
       }
+      // When trusted bootstrap includes names, every subsequent write must
+      // maintain exactly that map. An ID-only manifest remains compatible.
+      function displayAppend(before,after,id,name) {
+        return !('names' in before) ? !('names' in after)
+          : after.names is map && after.names.size()==after.ids.size()
+            && after.names.diff(before.names).affectedKeys()==[id].toSet()
+            && after.names[id]==name;
+      }
+      function displayRename(cls,before,after,id) {
+        let p=/databases/$(database)/documents/schools/$(sid)/students/$(id);
+        let student=getAfter(p).data;
+        return 'names' in before && after.names is map
+          && after.diff(before).affectedKeys().hasOnly(['names','version','lastRenamed'])
+          && before.schoolId==sid && before.classId==cls
+          && after.version==before.version+1 && id in before.ids
+          && after.names.diff(before.names).affectedKeys()==[id].toSet()
+          && after.names.size()==before.names.size()
+          && student.schoolId==sid && student.class==cls && student.get('active',true)==true
+          && student.name==after.names[id] && get(p).data.name!=student.name;
+      }
       match /class_roster_manifests/{cls} {
         function newStudentMatches() {
           let id=request.resource.data.lastAdded;
           let path=/databases/$(database)/documents/schools/$(sid)/students/$(id);
           return !exists(path) && existsAfter(path)
             && getAfter(path).data.schoolId==sid && getAfter(path).data.class==cls
-            && getAfter(path).data.get('active',true)==true;
+            && getAfter(path).data.get('active',true)==true
+            && displayAppend(resource.data,request.resource.data,id,getAfter(path).data.name);
         }
         allow get: if activeMember(sid) && (memberRole(sid,'school_admin')||memberRole(sid,'teacher')) && rosterMode()=='ready';
         allow update: if loggedIn() && readyRosterAdmin()
-          && rosterAppend(cls,resource.data,request.resource.data,request.resource.data.lastAdded)
-          && newStudentMatches();
+          && ((rosterAppend(cls,resource.data,request.resource.data,request.resource.data.lastAdded)
+            && newStudentMatches())
+            || ('lastRenamed' in request.resource.data
+              && displayRename(cls,resource.data,request.resource.data,request.resource.data.lastRenamed)));
         allow list,create,delete: if false;
       }
       match /students/{id} {
@@ -261,10 +284,16 @@ service cloud.firestore {
         allow create: if loggedIn() && validStudent()
           && ((rosterMode()=='legacy' && canAdmin(sid))
             || (readyRosterAdmin() && readyStudentAppend()));
+        function readyStudentDisplayMatches() {
+          let p=classRosterPath(request.resource.data.class);
+          let before=get(p).data;
+          return !('names' in before)
+            || getAfter(p).data.names[id]==request.resource.data.name;
+        }
         allow update: if canAdmin(sid) && validStudent() && immutableSchool(sid)
           && request.resource.data.class == resource.data.class
           && (rosterMode()=='legacy'
-            || (rosterMode()=='ready' && resource.data.get('active',true)==true));
+            || (rosterMode()=='ready' && resource.data.get('active',true)==true && readyStudentDisplayMatches()));
         allow delete: if false;
       }
       function teacherMarkAllowed(sid, id) {

@@ -120,7 +120,7 @@ const rosterStart=rules.indexOf('      // Privileged bootstrap state');
 const rosterEnd=rules.indexOf('      match /students/{id} {',rosterStart);
 assert.ok(rosterStart>=0&&rosterEnd>rosterStart);
 const rosterBlock=rules.slice(rosterStart,rosterEnd);
-assert.ok(rosterBlock.length<3600,'Unexpected compact roster rule expansion');
+assert.ok(rosterBlock.length<5400,'Unexpected compact roster rule expansion');
 assert.equal(rules.split('match /class_roster_manifests/{cls} {').length-1,1);
 for(const guard of [
  "s.get('rosterManifestMode','legacy')=='ready'",
@@ -133,7 +133,11 @@ for(const guard of [
  "!exists(path) && existsAfter(path)",
  "getAfter(path).data.schoolId==sid && getAfter(path).data.class==cls",
  "allow update: if loggedIn() && readyRosterAdmin()",
- "allow list,create,delete: if false;"
+ "allow list,create,delete: if false;",
+ "after.names.diff(before.names).affectedKeys()==[id].toSet()",
+ "student.name==after.names[id] && get(p).data.name!=student.name",
+ "after.diff(before).affectedKeys().hasOnly(['names','version','lastRenamed'])",
+ "displayAppend(resource.data,request.resource.data,id,getAfter(path).data.name)"
 ])assert.ok(rosterBlock.includes(guard),'Compact roster guard missing '+guard);
 assert.equal((rosterBlock.match(/allow\s+/g)||[]).length,3);
 assert.doesNotMatch(rosterBlock,/allow\s+(?:read|write)\s*:/);
@@ -141,8 +145,8 @@ const rosterStudentStart=rules.indexOf('        function readyStudentAppend()',r
 const rosterStudentEnd=rules.indexOf('      function teacherMarkAllowed',rosterStudentStart);
 assert.ok(rosterStudentStart>=0&&rosterStudentEnd>rosterStudentStart);
 const rosterStudentBlock=rules.slice(rosterStudentStart,rosterStudentEnd);
-assert.ok(rosterStudentBlock.length<1000);
-for(const guard of ["rosterMode()=='legacy' && canAdmin(sid)","readyRosterAdmin() && readyStudentAppend()","rosterAppend(cls,get(p).data,getAfter(p).data,id)","validStudent()","request.resource.data.class == resource.data.class","resource.data.get('active',true)==true","allow delete: if false;"])assert.ok(rosterStudentBlock.includes(guard),'Student roster guard missing '+guard);
+assert.ok(rosterStudentBlock.length<1500);
+for(const guard of ["rosterMode()=='legacy' && canAdmin(sid)","readyRosterAdmin() && readyStudentAppend()","rosterAppend(cls,get(p).data,getAfter(p).data,id)","validStudent()","request.resource.data.class == resource.data.class","resource.data.get('active',true)==true","readyStudentDisplayMatches()","getAfter(p).data.names[id]==request.resource.data.name","allow delete: if false;"])assert.ok(rosterStudentBlock.includes(guard),'Student roster guard missing '+guard);
 assert.equal((rosterStudentBlock.match(/allow\s+/g)||[]).length,3);
 assert.doesNotMatch(rosterStudentBlock,/allow\s+(?:read|write)\s*:/);
 const normalizedRules=rules.replace(rosterBlock,'').replace(rosterStudentBlock,'        allow create: if canAdmin(sid) && validStudent();\n        allow update: if canAdmin(sid) && validStudent() && immutableSchool(sid)\n          && request.resource.data.class == resource.data.class;\n        allow delete: if false;\n      }\n').replace(missingBlock,'').replace('teacherMayReadMissingDraft() || ','').replace(worksheetBlock,'').replace(reviewBlock,'');

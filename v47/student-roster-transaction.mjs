@@ -2,6 +2,7 @@
 // require a privileged ready registry state; the isolated emulator wrapper
 // explicitly selects its own test collection. No bootstrap or publication.
 import {validateStudent} from './student-validation.mjs';
+import {materializeDisplayRoster} from './display-roster-candidate.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 const safeId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 export async function createStudentWithRosterManifest({db,api,auth,actor,schoolId,input,experimental=false}){
@@ -25,8 +26,42 @@ export async function createStudentWithRosterManifest({db,api,auth,actor,schoolI
   if(!schoolSnap.exists()||s?.id!==schoolId||s.active!==true||(!experimental&&s.rosterManifestMode!=='ready')||!memberSnap.exists()||m?.schoolId!==schoolId||m.uid!==uid||m.role!=='school_admin'||m.active!==true)throw Error('School Admin permission changed');
   if(!rosterSnap.exists()||r?.schoolId!==schoolId||r.classId!==cls||!Number.isSafeInteger(r.version)||r.version<1||r.version>=Number.MAX_SAFE_INTEGER||!Array.isArray(r.ids)||r.ids.length>=1500||r.ids.some(x=>!safeId(x))||new Set(r.ids).size!==r.ids.length||r.ids.includes(id)||studentSnap.exists())throw Error('Verified roster manifest missing, invalid or full');
   current();
+  const next={schoolId,classId:cls,version:r.version+1,ids:[...r.ids,id].sort(),lastAdded:id};
+  if(!experimental&&Object.hasOwn(r,'names')){
+   next.names={...r.names,[id]:student.name};
+   materializeDisplayRoster({schoolId,classId:cls,manifest:next,expectedIds:next.ids,expectedVersion:next.version});
+  }
   tx.set(studentRef,student);
-  tx.set(roster,{schoolId,classId:cls,version:r.version+1,ids:[...r.ids,id].sort(),lastAdded:id});
+  tx.set(roster,next);
  });
  return {id,...student,manifestUpdated:true};
+}
+
+// Existing profile identity is never replaced with a candidate supplied by
+// the browser. A name-only edit is paired with the exact display map update.
+export async function renameStudentWithRosterManifest({db,api,auth,actor,schoolId,studentId,name}){
+ validateSchoolId(schoolId);
+ const uid=auth?.currentUser?.uid;
+ const check=()=>{if(!safeId(uid)||!safeId(studentId)||auth?.currentUser?.uid!==uid||actor?.uid!==uid||actor.schoolId!==schoolId||actor.active!==true||actor.role!=='school_admin')throw Error('School Admin permission changed');};
+ check();
+ const school=api.doc(db,'schools',schoolId),member=api.doc(db,'schools',schoolId,'members',uid),student=api.doc(db,'schools',schoolId,'students',studentId);
+ return api.runTransaction(db,async tx=>{
+  check();
+  const [ss,ms,ps]=await Promise.all([school,member,student].map(ref=>tx.get(ref)));
+  const s=ss.data(),m=ms.data(),p=ps.data();
+  if(!ss.exists()||s?.id!==schoolId||s.active!==true||s.rosterManifestMode!=='ready'||!ms.exists()||m?.uid!==uid||m.schoolId!==schoolId||m.role!=='school_admin'||m.active!==true||!ps.exists()||p?.schoolId!==schoolId||p.active===false)throw Error('Verified active student and School Admin required');
+  const cls=p.class,clean=validateStudent({name,class:cls}).name;
+  const ref=api.doc(db,'schools',schoolId,'class_roster_manifests',cls);
+  const rs=await tx.get(ref),r=rs.data();
+  if(!rs.exists()||!Number.isSafeInteger(r?.version)||r.version>=Number.MAX_SAFE_INTEGER||!r.ids?.includes(studentId))throw Error('Verified display roster missing');
+  materializeDisplayRoster({schoolId,classId:cls,manifest:r,expectedIds:r.ids,expectedVersion:r.version});
+  if(p.name===clean&&r.names[studentId]===clean)return {studentId,version:r.version,unchanged:true};
+  if(p.name===clean||r.names[studentId]===clean)throw Error('Display name mismatch requires operator review');
+  const next={...r,version:r.version+1,names:{...r.names,[studentId]:clean},lastRenamed:studentId};
+  materializeDisplayRoster({schoolId,classId:cls,manifest:next,expectedIds:r.ids,expectedVersion:next.version});
+  check();
+  tx.update(student,{name:clean});
+  tx.set(ref,next);
+  return {studentId,version:next.version,manifestUpdated:true};
+ });
 }

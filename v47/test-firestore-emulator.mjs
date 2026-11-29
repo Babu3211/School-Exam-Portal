@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createSchoolStudent} from './student-service.mjs';
+import {renameStudentWithRosterManifest} from './student-roster-transaction.mjs';
 import {loadMathAssessmentDraft,saveMathAssessmentDraft} from './primary-assessment-math-draft.mjs';
 import {readLocalAssessmentSource,saveLocalAssessmentSource,LOCAL_SOURCE_REVISION} from './primary-assessment-local-source.mjs';
 import {loadAssignedPrimarySubjects,loadPrimaryTeacherWorksheet,loadAdminAssessmentWorksheet} from './primary-assessment-teacher-worksheet.mjs';
@@ -685,6 +686,33 @@ try{
   await assert.rejects(createSchoolStudent({...args,input:{name:'Missing manifest',class:'8'}}),/Verified roster manifest missing, invalid or full/);
   assert.equal((await getDoc(manifest(adb))).data().version,2);
   console.log('PASS actual V47 Student Save opt-in compact manifest: bootstrap locked, legacy bypass denied, ready atomic append, optional roll, ordinary edit and cross-school isolation.');
+  // Synthetic trusted bootstrap upgrades the SAME roster document with names.
+  await env.withSecurityRulesDisabled(async ctx=>{
+   await updateDoc(manifest(ctx.firestore()),{names:{existing:pupil.name,[added.id]:'Edited synthetic student'}});
+  });
+  const named=await createSchoolStudent({...args,input:{name:'Named synthetic student',class:'9'}});
+  const namesBefore=(await getDoc(manifest(adb))).data();
+  assert.equal(namesBefore.names[named.id],'Named synthetic student');
+  assert.equal(namesBefore.version,3);
+  await assertFails(updateDoc(candidate(adb,named.id),{name:'Unpaired name'}));
+  await assertFails(updateDoc(manifest(adb),{names:{...namesBefore.names,[named.id]:'Forged name'},version:4,lastRenamed:named.id}));
+  await assertFails(updateDoc(manifest(adb),{names:deleteField()}));
+  await assertSucceeds(updateDoc(candidate(adb,named.id),{rollNo:'7'}));
+  const renamed=await renameStudentWithRosterManifest({...args,studentId:named.id,name:'Corrected synthetic name'});
+  assert.equal(renamed.version,4);
+  assert.equal((await getDoc(candidate(adb,named.id))).data().name,'Corrected synthetic name');
+  const afterRename=(await getDoc(manifest(adb))).data();
+  assert.deepEqual(afterRename.ids,namesBefore.ids);
+  assert.equal(afterRename.names[named.id],'Corrected synthetic name');
+  assert.equal(afterRename.names[added.id],namesBefore.names[added.id]);
+  assert.equal((await renameStudentWithRosterManifest({...args,studentId:named.id,name:'Corrected synthetic name'})).unchanged,true);
+  await assert.rejects(renameStudentWithRosterManifest({...args,actor:{...actor,role:'teacher'},studentId:named.id,name:'Unauthorized'}),/permission/);
+  const finalStudent=await createSchoolStudent({...args,input:{name:'After rename synthetic',class:'9'}});
+  const finalRoster=(await getDoc(manifest(adb))).data();
+  assert.equal(finalRoster.version,5);assert.equal(finalRoster.names[finalStudent.id],'After rename synthetic');
+  assert.equal(finalRoster.names[named.id],'Corrected synthetic name');
+  console.log('PASS actual compact display name maintenance: atomic append and rename, standalone and foreign mutations denied, profile edit retained.');
+
  }
  console.log('V47 Firestore emulator: staging plus official publication pointer/header/audit are server-only for all browser roles');
 }finally{await env.cleanup();}
