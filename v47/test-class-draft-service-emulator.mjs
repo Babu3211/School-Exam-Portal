@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import * as api from 'firebase/firestore';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
+import {saveVerifiedTeacherClassDraft} from './save-verified-teacher-class-draft.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
 const rules=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
@@ -140,6 +141,41 @@ try{
  assert.equal((await loadCurrentPrivateClassReview({...reviewArgs,expectedRevision:5})).revision,5);
  console.log('PASS Firebase-only private review reader rejects malformed exact copies and stale revisions; verifies 1500 current entries');
  console.log('PASS Firebase-only private immutable Admin review: exact source copy, 1500 students, retry, role and tenant isolation, immutable revisions');
+ // Use the REAL existing Admin/Teacher Draft services, same document paths
+ // and validators. Ready mode is seeded only in the isolated emulator.
+ const teacherUid='teacher_'+schoolId;
+ const rosterRef=client=>api.doc(client,'schools',schoolId,'class_roster_manifests',classId);
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const root=ctx.firestore();
+  await api.setDoc(rosterRef(root),{schoolId,classId,version:1,ids});
+  await api.setDoc(api.doc(root,'schools',schoolId,'teacher_assignments',schoolId+':'+teacherUid+':'+classId+':'+subjectId),{schoolId,uid:teacherUid,classId,subjectId,active:true});
+  await api.updateDoc(api.doc(root,'schools',schoolId),{rosterManifestMode:'ready'});
+ });
+ let fullScans=0;
+ const compactApi={...api,getDocs:async()=>{fullScans++;throw Error('Unexpected full student scan');}};
+ const adminCompact={...context,api:compactApi,expectedRevision:5};
+ await assert.rejects(saveVerifiedCompleteClassDraft({...adminCompact,drafts:marks.slice(1)}),/Complete class/);
+ const compactSaved=await saveVerifiedCompleteClassDraft(adminCompact);
+ assert.equal(compactSaved.revision,6);assert.equal(compactSaved.rosterCount,1500);
+ const teacherArgs={...context,api:compactApi,db:teacher,auth:{currentUser:{uid:teacherUid}},actor:{uid:teacherUid,schoolId,role:'teacher',active:true}};
+ await assert.rejects(saveVerifiedTeacherClassDraft({...teacherArgs,drafts:marks.slice(1)}),/Complete class/);
+ const teacherSaved=await saveVerifiedTeacherClassDraft(teacherArgs);
+ assert.equal(teacherSaved.revision,1);assert.equal(teacherSaved.rosterCount,1500);
+ const teacherTarget=api.doc(teacher,'schools',schoolId,'teacher_mark_drafts',teacherUid,'class_drafts',settingsId);
+ assert.equal((await api.getDoc(teacherTarget)).data().entries.length,1500);
+ assert.equal(fullScans,0);
+ // Simulate a privileged manifest version change between preflight and commit.
+ let changed=false;
+ const raceApi={...compactApi,runTransaction:async(...args)=>{
+  if(!changed){changed=true;await env.withSecurityRulesDisabled(async ctx=>api.updateDoc(rosterRef(ctx.firestore()),{version:2}));}
+  return api.runTransaction(...args);
+ }};
+ await assert.rejects(saveVerifiedCompleteClassDraft({...adminCompact,api:raceApi,expectedRevision:6}),/roster changed/i);
+ assert.equal((await api.getDoc(target(db))).data().revision,6);
+ await env.withSecurityRulesDisabled(async ctx=>api.deleteDoc(rosterRef(ctx.firestore())));
+ await assert.rejects(saveVerifiedTeacherClassDraft({...teacherArgs,expectedRevision:1}),/manifest missing/);
+ assert.equal((await api.getDoc(teacherTarget)).data().revision,1);
+ console.log('PASS actual Admin and Teacher Draft services: 1500 compact roster, unchanged paths, zero full roster scans, stale and missing manifest denied.');
  const [raw,components]=await Promise.all([
   api.getDocs(api.collection(db,'schools',schoolId,'marks')),
   api.getDocs(api.collection(db,'schools',schoolId,'component_marks'))

@@ -4,7 +4,7 @@ import {sameMarkJson} from './mark-json-equality.mjs';
 // not an official mark, publication or grade. No per-student mark writes.
 // Requires current authenticated School Admin and complete authoritative roster.
 import {verifySchoolSession} from './verified-school-session.mjs';
-import {loadCompleteClassRoster} from './complete-class-roster.mjs';
+import {loadDraftRoster,sameDraftRoster,recheckDraftRosterTransaction} from './draft-roster-source.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
 import {completeClassDraftId,prepareCompleteClassDraft} from './complete-class-draft-document.mjs';
@@ -67,7 +67,7 @@ export async function saveVerifiedCompleteClassDraft({
  validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
  const originalComponents=structuredClone(settings.components);
  let roster;
- try{roster=await loadCompleteClassRoster({db,api,actor,schoolId,classId})}
+ try{roster=await loadDraftRoster({db,api,actor,schoolId,classId})}
  catch(error){check();throw error}
  check();
  if(roster.students.some(student=>!isActiveEnrolledStudent(student)))
@@ -126,6 +126,7 @@ export async function saveVerifiedCompleteClassDraft({
       priorData?.examId!==examId||priorData?.settingsId!==id)
     throw Error('Stored class draft scope or state invalid');
   }
+  await recheckDraftRosterTransaction({tx,api,db,school,schoolId,classId,roster});
   check();
   tx.set(draftRef,{...planned.data,updatedAt:api.serverTimestamp()});
  });
@@ -136,7 +137,7 @@ export async function saveVerifiedCompleteClassDraft({
   check();
   const [savedSnap,freshRoster]=await Promise.all([
    api.getDoc(draftRef),
-   loadCompleteClassRoster({db,api,actor,schoolId,classId})
+   loadDraftRoster({db,api,actor,schoolId,classId})
   ]);
   check();
   if(!savedSnap?.exists())throw Error('Committed Draft document missing');
@@ -149,8 +150,7 @@ export async function saveVerifiedCompleteClassDraft({
      persisted?.revision!==planned.data.revision||
      !sameMarkJson(persisted.entries,planned.data.entries))
    throw Error('Persisted class Draft revision or entries changed after commit');
-  if(freshRoster.studentIds.length!==roster.studentIds.length||
-     freshRoster.studentIds.some((studentId,i)=>studentId!==roster.studentIds[i])||
+  if(!sameDraftRoster(roster,freshRoster)||
      freshRoster.students.some(student=>!isActiveEnrolledStudent(student)))
    throw Error('Class roster changed during Draft Save');
   await verify();

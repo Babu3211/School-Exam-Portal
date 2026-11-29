@@ -3,7 +3,7 @@ import {sameMarkJson} from './mark-json-equality.mjs';
 // full roster and configured components. No official mark write or publication.
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {verifyTeacherSubjectAssignment} from './verified-teacher-subject-assignment.mjs';
-import {loadCompleteClassRoster} from './complete-class-roster.mjs';
+import {loadDraftRoster,sameDraftRoster,recheckDraftRosterTransaction} from './draft-roster-source.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
@@ -58,7 +58,7 @@ export async function saveVerifiedTeacherClassDraft({
  const settings={...settingSnap.data(),settingsId:id};
  validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
  const originalComponents=structuredClone(settings.components);
- const roster=await loadCompleteClassRoster({db,api,actor,schoolId,classId});
+ const roster=await loadDraftRoster({db,api,actor,schoolId,classId});
  check();
  if(roster.students.some(student=>!isActiveEnrolledStudent(student)))
   throw Error('Inactive student in teacher class roster');
@@ -96,6 +96,7 @@ export async function saveVerifiedTeacherClassDraft({
     p?.examId!==examId||p?.settingsId!==id||p?.updatedBy!==uid)
     throw Error('Stored Teacher Draft identity mismatch');
   }
+  await recheckDraftRosterTransaction({tx,api,db,school,schoolId,classId,roster});
   check();
   tx.set(draftRef,{...planned.data,updatedAt:api.serverTimestamp()});
  });
@@ -104,7 +105,7 @@ export async function saveVerifiedTeacherClassDraft({
  try{
   check();
   const [savedSnap,latestRoster]=await Promise.all([
-   api.getDoc(draftRef),loadCompleteClassRoster({db,api,actor,schoolId,classId})
+   api.getDoc(draftRef),loadDraftRoster({db,api,actor,schoolId,classId})
   ]);
   check();
   if(!savedSnap?.exists?.())throw Error('Committed Teacher Draft missing');
@@ -113,8 +114,7 @@ export async function saveVerifiedTeacherClassDraft({
    persisted?.schoolId!==schoolId||persisted?.updatedBy!==uid||
    !sameTeacherDraftEntries(persisted.entries,planned.data.entries))
    throw Error('Committed Teacher Draft revision or contents changed');
-  if(latestRoster.studentIds.length!==roster.studentIds.length||
-   latestRoster.studentIds.some((v,i)=>v!==roster.studentIds[i])||
+  if(!sameDraftRoster(roster,latestRoster)||
    latestRoster.students.some((student,i)=>
     JSON.stringify(student)!==JSON.stringify(roster.students[i])||
     !isActiveEnrolledStudent(student)))
