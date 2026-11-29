@@ -40,6 +40,7 @@ jobs:
       - name: Check publication validation and official-reader regression tests
         run: |
           set -euo pipefail
+          node v47/test-server-trusted-publication-queue-plan.mjs
           node v47/test-saved-class-publication-client.mjs
           node v47/test-server-atomic-class-attendance.mjs
           node v47/test-server-publication-pointer-plan.mjs

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {planTrustedPublicationQueue} from './server-trusted-publication-queue-plan.mjs';
+const job={schoolId:'12345678',classId:'9',subjectId:'computer',examId:'1st',rosterCount:101};
+const result=planTrustedPublicationQueue({jobs:[job]});
+assert.equal(result.days[0].reads,803);assert.equal(result.days[0].writes,7);
+assert.equal(result.writeAuthorized,false);assert.equal(result.liveQuotaVerified,false);
+assert.throws(()=>planTrustedPublicationQueue({jobs:[job,job]}),/Duplicate/);
+assert.throws(()=>planTrustedPublicationQueue({jobs:[{...job,rosterCount:1501}]}),/Invalid/);
+assert.throws(()=>planTrustedPublicationQueue({jobs:[job],readBudget:35001}),/budget/);
+assert.equal(planTrustedPublicationQueue({jobs:[job],readBudget:800}).deferred.length,1);
+const jobs=Array.from({length:30},(_,i)=>String(10000+i)).flatMap(schoolId=>Array.from({length:10},(_,i)=>String(i+1)).flatMap(classId=>Array.from({length:8},(_,i)=>({...job,schoolId,classId,subjectId:'s'+i,rosterCount:50}))));
+const queue=planTrustedPublicationQueue({jobs});
+assert.equal(queue.days.flatMap(d=>d.jobs).length,2400);
+assert.ok(queue.days.every(d=>d.reads<=35000&&d.writes<=14000));
+assert.equal(queue.deferred.length,0);assert.equal(queue.productionApproved,false);
+console.log('PASS offline trusted publication scheduling: bounded per-day estimate, distinct scopes, no execution or approval');
