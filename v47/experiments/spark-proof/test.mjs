@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {serverTimestamp} from 'firebase/firestore';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 const projectId='demo-v47-spark-proof';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Emulator required');
@@ -14,6 +15,8 @@ entries[2]={studentId:ids[2],isAbsent:true,values:null,totalObtained:0};
 const draft={format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId:sid,classId:'9',subjectId:'math',examId:'final',settingsId:draftId,rosterCount:ids.length,revision:1,updatedBy:uid,updatedAt:new Date(0),entries};
 const review={format:'smss-v47-private-class-review-v1',schoolId:sid,draftId,draft,components,reviewedBy:uid,reviewedAt:new Date(1)};
 const proof={schoolId:sid,classId:'9',subjectId:'math',examId:'final',draftId,revisionId,rosterVersion:1,reviewedBy:uid,cursor:0};
+const candidatePath=base+'/proof_candidates/'+id;
+const candidate=()=>({schoolId:sid,proofId:id,rosterVersion:1,revisionId,createdBy:uid,createdAt:serverTimestamp()});
 const seed=async(fn)=>env.withSecurityRulesDisabled(async c=>fn(c.firestore()));
 const admin=env.authenticatedContext(uid).firestore(),teacher=env.authenticatedContext('teacher1').firestore(),viewer=env.authenticatedContext('viewer1').firestore(),foreign=env.authenticatedContext('foreign1').firestore();
 try{
@@ -30,6 +33,7 @@ try{
  await assertFails(admin.doc(rosterPath).update({ids:[ids[0]]}));
  await assertFails(admin.doc(proofPath).set({...proof,cursor:11}));
  await assertSucceeds(admin.doc(proofPath).set(proof));
+ await assertFails(admin.doc(candidatePath).set(candidate()));
  await assertFails(admin.doc(proofPath).update({cursor:11}));
  await assertFails(admin.doc(proofPath).update({cursor:2}));
  await assertSucceeds(admin.doc(proofPath).update({cursor:1}));
@@ -52,6 +56,16 @@ try{
  await assertSucceeds(admin.doc(proofPath).update({cursor:11}));
  assert.equal((await admin.doc(proofPath).get()).data().cursor,11);
  await assertFails(admin.doc(proofPath).update({cursor:11}));
+ for(const db of [teacher,viewer,foreign])await assertFails(db.doc(candidatePath).set(candidate()));
+ await assertFails(admin.doc(candidatePath).set({...candidate(),rosterVersion:2}));
+ await assertFails(admin.doc(candidatePath).set({...candidate(),revisionId:'r2'}));
+ await assertFails(admin.doc(candidatePath).set({...candidate(),createdBy:'other'}));
+ await assertFails(admin.doc(candidatePath).set({...candidate(),createdAt:new Date(0)}));
+ await assertSucceeds(admin.doc(candidatePath).set(candidate()));
+ assert.equal((await admin.doc(candidatePath).get()).data().proofId,id);
+ await assertFails(admin.doc(candidatePath).set(candidate()));
+ await assertFails(admin.doc(candidatePath).delete());
+ for(const db of [teacher,viewer,foreign])await assertFails(db.doc(candidatePath).get());
  await assertFails(admin.doc(base+'/official_marks_pointers/'+id).set({proofId:id}));
  await assertFails(admin.doc(base+'/official_read_views/'+id).set({proofId:id}));
  await assertFails(viewer.doc(proofPath).get());
@@ -81,6 +95,8 @@ try{
  await assertFails(admin.doc(rosterPath).update({ids,version:1}));
  // The old proof cannot be recreated against a changed roster.
  await assertFails(admin.doc(proofPath).update({cursor:12}));
+ await assertFails(admin.doc(candidatePath).get());
+ console.log('PASS isolated candidate: complete current proof required, immutable marker, stale roster and unauthorized roles denied.');
  console.log('PASS atomic roster append: standalone writes, duplicate/ghost IDs, foreign role, invalid scope and rollback denied.');
  console.log('PASS isolated Spark proof cursor: bounded row validation, skipped rows denied, role/tenant checks, over-maximum and roster revision denials, no official publication.');
 }finally{await env.cleanup()}

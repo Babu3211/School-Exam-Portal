@@ -11,3 +11,6 @@ Run 46240437647 failed at the first valid five-row advancement: Firestore report
 
 ## Atomic roster growth experiment
 A pre-verified synthetic secondary-class manifest may now grow by exactly one unique ID, only in the same atomic commit that creates the matching active student document. Both sides enforce get/getAfter and set differences; stand-alone writes, duplicate or ghost IDs, cross-tenant additions and deletion are denied. Existing proof cursors become stale after the roster revision changes. Initial fixture completeness remains privileged/unverified; the production student import, existing student edits, eligibility, and roster migration are NOT wired to these experimental rules. Do not deploy. New test pending.
+
+## Candidate marker (emulator only)
+Following successful atomic roster test 46241059966, an immutable, Admin-private `proof_candidates` marker is permitted only for an exact, complete, current proof with a server timestamp. A stale roster or source makes the marker unreadable. Early, forged, foreign, duplicate, update and delete attempts are tested. This is NOT a reader-visible result or official pointer; production namespaces remain denied. Still assumes trusted initial immutable fixtures, generic secondary-only scope, and has no production integration or quota approval. New CI pending.

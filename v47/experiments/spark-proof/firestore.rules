@@ -142,6 +142,32 @@ service cloud.firestore {
     && scope(sid,id,request.resource.data) && advance(sid,request.resource.data,resource.data.cursor);
    allow list,delete: if false;
   }
+  // Isolated candidate marker: NOT an official pointer or a grade.
+  // Only a fully completed proof for the current source/roster can create it.
+  function proofFor(sid,id) {
+   return get(/databases/$(database)/documents/schools/$(sid)/publication_proofs/$(id)).data;
+  }
+  function validCandidate(sid,id,d) {
+   let p=proofFor(sid,id);
+   let r=roster(sid,p);
+   return d.keys().hasOnly(['schoolId','proofId','rosterVersion','revisionId','createdBy','createdAt'])
+    && d.keys().hasAll(['schoolId','proofId','rosterVersion','revisionId','createdBy','createdAt'])
+    && d.schoolId==sid && d.proofId==id && d.createdBy==request.auth.uid
+    && d.createdAt==request.time && d.rosterVersion==p.rosterVersion
+    && d.revisionId==p.revisionId && p.cursor==r.ids.size()
+    && scope(sid,id,p);
+  }
+  function currentCandidate(sid,id,d) {
+   let p=proofFor(sid,id);
+   return d.schoolId==sid && d.proofId==id && d.createdBy==request.auth.uid
+    && d.rosterVersion==p.rosterVersion && d.revisionId==p.revisionId
+    && p.cursor==roster(sid,p).ids.size() && scope(sid,id,p);
+  }
+  match /schools/{sid}/proof_candidates/{id} {
+   allow create: if request.auth != null && admin(sid) && validCandidate(sid,id,request.resource.data);
+   allow get: if request.auth != null && admin(sid) && currentCandidate(sid,id,resource.data);
+   allow list,update,delete: if false;
+  }
   // No client may create trusted fixtures, official pointers, marks or read views.
  }
 }
