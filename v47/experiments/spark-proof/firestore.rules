@@ -107,18 +107,7 @@ service cloud.firestore {
     && before.schoolId == sid && before.classId == cls
     && after.schoolId == sid && after.classId == cls
     && before.version is int && after.version == before.version+1
-    && id is string && id.matches('^[A-Za-z0-9_-]{1,128}
-   allow get: if request.auth != null && admin(sid);
-   allow create: if request.auth != null && admin(sid) && request.resource.data.cursor == 0 && scope(sid,id,request.resource.data);
-   allow update: if request.auth != null && admin(sid)
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cursor'])
-    && scope(sid,id,request.resource.data) && advance(sid,request.resource.data,resource.data.cursor);
-   allow list,delete: if false;
-  }
-  // No client may create trusted fixtures, official pointers, marks or read views.
- }
-}
-) && after.lastAdded == id
+    && id is string && id.matches('^[A-Za-z0-9_-]{1,128}$') && after.lastAdded == id
     && before.ids is list && after.ids is list
     && before.ids.toSet().size() == before.ids.size()
     && after.ids.toSet().size() == after.ids.size()
