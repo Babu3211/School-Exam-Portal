@@ -434,3 +434,11 @@ html,body{max-width:100%;margin:0}
  .verified-school .dashboard-version{max-width:65px}
  .verified-school #verifiedOverview>.quick-panel .quick-action{font-size:12px}
 }
+
+/* V46-style class chart in the approved V47 colors. Scroll only inside chart. */
+.class-chart{display:flex;gap:8px;overflow-x:auto;max-width:100%;padding:6px 0 10px}
+.class-chart-item{flex:1 0 52px;min-width:52px;display:grid;gap:5px;text-align:center;font-size:11px;color:#21446e}
+.class-chart-item strong{font-variant-numeric:tabular-nums}
+.class-chart-track{height:105px;display:flex;align-items:end;justify-content:center;border-bottom:1px solid #b8cce3;background:repeating-linear-gradient(to top,transparent 0,transparent 25px,#e5eef9 26px,#e5eef9 27px)}
+.class-chart-bar{width:56%;background:linear-gradient(#74b7ff,#1465c8);border-radius:5px 5px 0 0}
+#dashboardClassStatus{font-size:12px;line-height:1.5;color:#52677f}

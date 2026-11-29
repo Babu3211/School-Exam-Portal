@@ -10,7 +10,7 @@ import {schoolDashboardAccess} from './dashboard-access.mjs';
 import {schoolProfileView} from './school-settings-profile.mjs';
 import {schoolSatelliteMapLinks} from './dashboard-school-map.mjs';
 import {createActivityGate,recordDashboardActivity,readRecentDashboardActivity} from './dashboard-activity.mjs';
-import {loadVerifiedSchoolStats,dashboardStatsText,createForegroundStatsGate} from './dashboard-stats.mjs';
+import {loadVerifiedSchoolStats,loadDashboardClassCounts,dashboardStatsText,createForegroundStatsGate} from './dashboard-stats.mjs';
 const $=id=>document.getElementById(id);
 function setMobileMenu(open){
  $('verifiedSidebar').classList.toggle('mobile-menu-open',open);
@@ -108,6 +108,7 @@ function resetMetricCards(){
  resetAssessmentCounts();
  $('dashboardMetricCards').hidden=true;
  $('dashboardAnalytics').hidden=true;
+ $('dashboardClassAnalytics').hidden=true;$('dashboardClassBars').replaceChildren();$('dashboardClassStatus').textContent='';
  for(const node of document.querySelectorAll('[data-chart-value]'))node.textContent='—';
  for(const node of document.querySelectorAll('[data-chart-bar]'))node.style.height='0%';
  for(const name of DASHBOARD_METRICS){
@@ -165,6 +166,28 @@ async function refreshStats(){
   assertSession();
   $('dashboardStats').textContent=dashboardStatsText(loaded);
   showMetricCards(loaded);
+  if(['school_admin','teacher'].includes(selected.role)){
+   $('dashboardClassAnalytics').hidden=false;
+   $('dashboardClassStatus').textContent='कक्षागत विद्यार्थी सूची जाँच हुँदैछ…';
+   try{
+    const data=await loadDashboardClassCounts({schoolId:selected.schoolId,uid:selected.uid,role:selected.role,readDocument,assertSession});
+    assertSession();
+    if(!data){$('dashboardClassStatus').textContent='प्रमाणित कक्षागत सूची उपलब्ध छैन।';}
+    else{
+     const rows=data.rows.filter(r=>r.students>0),max=Math.max(1,...rows.map(r=>r.students));
+     for(const r of rows){
+      const item=document.createElement('div');item.className='class-chart-item';
+      const count=document.createElement('strong');count.textContent=String(r.students);
+      const track=document.createElement('div');track.className='class-chart-track';
+      const bar=document.createElement('div');bar.className='class-chart-bar';bar.style.height=(r.students/max*100)+'%';track.append(bar);
+      const label=document.createElement('span');label.textContent=/^\d+$/.test(r.classId)?'Class '+r.classId:r.classId;
+      item.append(count,track,label);$('dashboardClassBars').append(item);
+     }
+     $('dashboardClassStatus').textContent='प्रमाणित सक्रिय विद्यार्थी सूची: '+data.total+'। विद्यार्थी विवरणको कुल अभिलेख सङ्ख्याभन्दा फरक हुन सक्छ।';
+    }
+   }catch(e){if(request===statsRequest&&verified===selected){$('dashboardClassBars').replaceChildren();$('dashboardClassStatus').textContent='कक्षागत सूची पुष्टि भएन: '+neError(e)}}
+  }
+
   if(selected.role==='school_admin'){
    $('assessmentOverview').hidden=false;$('assessmentClassLoad').disabled=false;
    $('assessmentCountStatus').textContent='मूल्याङ्कन अभिलेख जाँच हुँदैछ…';

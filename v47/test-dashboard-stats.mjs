@@ -98,3 +98,22 @@ assert.match(src,/foregroundStatsGate\.seed\(/);
  assert.match(html,/id="assessmentClassLoad"/);assert.match(src,/loadPrimaryAssessmentClassCounts\(/);
  assert.match(html,/data-required-role="school_admin"[^>]*href="\.\/primary-assessment\.html#portfolioArea"/);
 }
+
+{
+ const {loadDashboardClassCounts}=await import('./dashboard-stats.mjs');
+ const {SCHOOL_CLASSES}=await import('./class-catalog.mjs');
+ const {context}=make('school_admin');
+ const readDocument=async path=>{
+  if(path==='schools/'+schoolId)return {id:schoolId,active:true,rosterManifestMode:'ready'};
+  if(path.includes('/class_roster_manifests/')){const classId=path.split('/').at(-1);return {schoolId,classId,version:1,ids:classId==='1'?['p1','p2']:classId==='6'?['p3']:[]}}
+  return context.readDocument(path);
+ };
+ const data=await loadDashboardClassCounts({...context,readDocument});
+ assert.equal(data.rows.length,SCHOOL_CLASSES.length);assert.equal(data.total,3);assert.equal(data.rows.find(r=>r.classId==='1').students,2);
+ assert.doesNotMatch(JSON.stringify(data),/p1|p2|p3/);
+ assert.equal(await loadDashboardClassCounts(context),null);
+ await assert.rejects(loadDashboardClassCounts({...context,role:'viewer'}),/Roster role/);
+ await assert.rejects(loadDashboardClassCounts({...context,readDocument:async path=>path.endsWith('/6')?{schoolId,classId:'6',version:1,ids:['p1']}:readDocument(path)}),/duplicate/);
+ await assert.rejects(loadDashboardClassCounts({...context,readDocument:async path=>path.endsWith('/6')?null:readDocument(path)}),/verification/);
+ console.log('PASS class chart: trusted roster counts only, missing/duplicate rejected, no viewer roster access');
+}

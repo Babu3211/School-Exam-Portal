@@ -1,5 +1,6 @@
 // V47 read-only dashboard aggregates, scoped to an independently verified school.
 // Active membership is NOT equivalent to users online or currently logged in.
+import {SCHOOL_CLASSES} from './class-catalog.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 export const DASHBOARD_STATS_COLLECTIONS=Object.freeze(['students','staff','subjects','exams']);
 export async function loadVerifiedSchoolStats({schoolId,uid,role,readDocument,readCount,assertSession}){
@@ -72,4 +73,24 @@ export function createForegroundStatsGate(minIntervalMs=60_000){
   },
   reset(){key=null;at=-1;}
  });
+}
+
+// Reuse the trusted compact active roster; never infer zeros for missing classes.
+// The returned UI payload contains counts only, not names or IDs.
+export async function loadDashboardClassCounts({schoolId,uid,role,readDocument,assertSession}){
+ if(!['school_admin','teacher'].includes(role))throw Error('Roster role required');
+ const check=async()=>{assertSession();const session=await verifySchoolSession({schoolId,uid,readDocument});assertSession();if(session.role!==role)throw Error('School role changed')};
+ await check();
+ const registry=await readDocument('schools/'+schoolId);assertSession();
+ if(registry?.id!==schoolId||registry.active!==true||registry.rosterManifestMode!=='ready')return null;
+ const seen=new Set();
+ const rows=await Promise.all(SCHOOL_CLASSES.map(async classId=>{
+  assertSession();const m=await readDocument('schools/'+schoolId+'/class_roster_manifests/'+classId);assertSession();
+  if(!m||m.schoolId!==schoolId||m.classId!==classId||!Number.isSafeInteger(m.version)||m.version<1||!Array.isArray(m.ids)||m.ids.length>2000)throw Error('Roster requires verification');
+  for(const id of m.ids){if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(id)||seen.has(id))throw Error('Invalid or duplicate roster enrollment');seen.add(id)}
+  return Object.freeze({classId,students:m.ids.length});
+ }));
+ if(seen.size>2000)throw Error('Roster inventory exceeds reviewed limit');
+ await check();
+ return Object.freeze({rows:Object.freeze(rows),total:seen.size,readOnly:true});
 }
