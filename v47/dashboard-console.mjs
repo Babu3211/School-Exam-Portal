@@ -87,8 +87,10 @@ function lock(){
  $('dashboardSchoolEnglish').textContent=verified?.profile?.nameEnglish??'';
  $('dashboardSchoolAddress').textContent=[verified?.profile?.addressNepali,verified?.profile?.addressEnglish].filter(Boolean).join(' · ');
  $('dashboardRole').textContent=signedIn?roleLabel:'';
- $('dashboardWelcome').textContent=signedIn?'Welcome, '+roleLabel+' 👋':'Welcome';
- const bs=todayAssessmentDate2083();$('dashboardToday').textContent=signedIn?'Today: '+(bs?bs+' (वि.सं.) · ':'')+nepalGregorianDate()+' (A.D.)':'';
+ const displayName=auth?.currentUser?.uid===verified?.uid&&typeof auth?.currentUser?.displayName==='string'?auth.currentUser.displayName.trim().slice(0,100):'';
+ $('dashboardGreeting').textContent=signedIn?'नमस्ते '+(displayName||roleLabel)+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।':'';
+ $('dashboardWelcome').textContent='Welcome to Exam Management Portal';
+ const bs=todayAssessmentDate2083();$('dashboardToday').textContent=signedIn?(bs?bs+' B.S.':nepalGregorianDate()+' A.D.'):'';
  if(!signedIn){sessionStartedAt=null;workSession=null}
  else if(!sessionStartedAt)sessionStartedAt=new Date();
  $('currentSessionActivity').textContent=signedIn?roleLabel+' (You) — Login':'—';

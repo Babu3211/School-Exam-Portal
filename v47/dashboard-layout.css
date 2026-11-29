@@ -504,3 +504,27 @@ html,body{max-width:100%;margin:0}
 .verified-school .analytics-bar-item b,.verified-school .analytics-bar-item strong{font-size:11px;color:var(--navy)}
 .verified-school .analytics-bar-item small,.verified-school .analytics-bar-item span{font-size:10px;color:var(--muted);white-space:nowrap}
 @media(max-width:700px){.verified-school .analytics-bars{gap:8px}.verified-school .analytics-bar-item{flex-basis:48px;min-width:48px}.verified-school .analytics-bar-track{height:120px}}
+
+/* Owner's iPhone screenshot sampled RGB(97,90,196) / RGB(236,236,248).
+   Exact screenshot palette for welcome surfaces; do not affect module permissions. */
+.verified-school{background:#ececf8}
+.verified-school .portal-menu>a,.verified-school .portal-menu summary,.verified-school .portal-submenu a,.verified-school #sidebarLogout{color:#1752ba;font-weight:700;letter-spacing:.12px}
+.verified-school .portal-menu .sidebar-icon{width:25px;height:25px;flex:0 0 25px;padding:3px;box-sizing:border-box;border-radius:6px;background:linear-gradient(145deg,#f9fcff,#cbdffa);stroke:#1752ba;filter:drop-shadow(0 1px 1px #174b8126)}
+.verified-school #verifiedOverview .dashboard-heading{display:flex;flex-wrap:wrap;align-items:center;gap:9px;background:#615ac4;border:1px solid #615ac4;border-radius:12px;color:white;padding:14px;margin:0 0 12px}
+.dashboard-greeting{flex:1 0 100%;min-width:0;overflow-wrap:anywhere}
+.dashboard-greeting strong{display:block;color:#fff;font-size:clamp(15px,2.2vw,22px);line-height:1.5;font-weight:750}
+.dashboard-greeting h2{color:#fff;margin:7px 0 0;font-size:clamp(21px,2.8vw,27px)}
+.verified-school .dashboard-heading #dashboardToday{background:#7771cb;color:white;padding:10px 8px;border-radius:9px;font-size:12px}
+.verified-school .dashboard-heading .dashboard-version{background:#ecf2fe;color:#1b4d90;max-width:none;min-width:0;border:1px solid #c3d6f5;font-size:12px;padding:9px}
+.verified-school .dashboard-heading .dashboard-version b{font-size:inherit}
+.verified-school .dashboard-heading .dashboard-role{background:transparent;border:0;color:white;padding:5px;max-width:100%;overflow-wrap:anywhere}
+.verified-school .dashboard-heading #dashboardLogout{background:#eef3f9;color:#31516d;border:0;padding:9px 12px;min-height:44px}
+.verified-school .dashboard-welcome{display:block;background:linear-gradient(145deg,#615ac4,#4c489e);border-radius:14px;padding:17px;margin:0 0 14px;color:#fff}
+.verified-school .dashboard-welcome-content{min-width:0}
+.verified-school .dashboard-welcome h2{font-size:clamp(20px,3vw,29px);color:white;line-height:1.35;margin:0 0 12px}
+.dashboard-welcome-school{display:flex;align-items:center;gap:11px}
+.verified-school .dashboard-welcome .dashboard-school-info{min-width:0;color:white;overflow-wrap:anywhere}
+.verified-school .dashboard-welcome .dashboard-school-info strong{color:white;font-size:clamp(15px,2vw,20px)}
+.verified-school .dashboard-welcome .dashboard-school-info small,.verified-school #verifiedOverview .welcome-caption{color:#f5f4ff;line-height:1.5}
+.verified-school .dashboard-welcome .welcome-caption{margin-top:4px}
+@media(max-width:700px){.verified-school .portal-menu>a,.verified-school .portal-menu summary,.verified-school #sidebarLogout{font-size:14px}.verified-school #verifiedOverview .dashboard-heading{padding:12px;gap:7px}.verified-school .dashboard-welcome{padding:15px}.verified-school .dashboard-welcome .dashboard-school-logo{width:42px;height:42px}}
