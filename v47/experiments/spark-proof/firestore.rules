@@ -1,0 +1,100 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  // Isolated emulator experiment. NEVER deploy as the school's rules.
+  // The roster and configuration are trusted, immutable test fixtures.
+  function school(sid) {
+   return get(/databases/$(database)/documents/schools/$(sid)).data;
+  }
+  function admin(sid) {
+   let m = get(/databases/$(database)/documents/schools/$(sid)/members/$(request.auth.uid)).data;
+   return school(sid).id == sid && school(sid).active == true
+    && m.uid == request.auth.uid && m.schoolId == sid && m.active == true && m.role == 'school_admin';
+  }
+  function roster(sid, p) {
+   return get(/databases/$(database)/documents/schools/$(sid)/proof_rosters/$(p.classId)).data;
+  }
+  function config(sid, p) {
+   return get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(p.draftId)).data;
+  }
+  function source(sid, p) {
+   return get(/databases/$(database)/documents/schools/$(sid)/class_mark_drafts/$(p.draftId)).data;
+  }
+  function review(sid, p) {
+   return get(/databases/$(database)/documents/schools/$(sid)/class_mark_draft_reviews/$(p.draftId)/revisions/$(p.revisionId)).data;
+  }
+  function scope(sid, id, p) {
+   let r = roster(sid, p);
+   let c = config(sid, p);
+   let d = source(sid, p);
+   let a = review(sid, p);
+   return p.keys().hasOnly(['schoolId','classId','subjectId','examId','draftId','revisionId','rosterVersion','reviewedBy','cursor'])
+    && p.keys().hasAll(['schoolId','classId','subjectId','examId','draftId','revisionId','rosterVersion','reviewedBy','cursor'])
+    && p.schoolId == sid && p.reviewedBy == request.auth.uid
+    && p.classId in ['6','7','8','9','10'] // primary semantics deliberately excluded
+    && p.subjectId is string && p.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+    && p.examId in ['1st','2nd','3rd','final']
+    && p.draftId == p.classId + '_' + p.subjectId + '_' + p.examId
+    && p.revisionId == 'r' + string(d.revision)
+    && id == p.draftId + '_' + p.revisionId
+    && r.schoolId == sid && r.classId == p.classId
+    && r.version is int && r.version == p.rosterVersion
+    && r.ids is list && r.ids.size() >= 1 && r.ids.size() <= 1500
+    && d.format == 'smss-v47-complete-class-draft-v1' && d.state == 'draft'
+    && d.schoolId == sid && d.classId == p.classId && d.subjectId == p.subjectId && d.examId == p.examId
+    && d.settingsId == p.draftId && d.entries is list && d.entries.size() == r.ids.size()
+    && d.rosterCount == r.ids.size()
+    && c.schoolId == sid && c.classId == p.classId && c.subjectId == p.subjectId && c.examId == p.examId
+    && c.id == p.draftId && c.active == true && c.components is list
+    && c.components.size() >= 1 && c.components.size() <= 6
+    && a.format == 'smss-v47-private-class-review-v1' && a.schoolId == sid
+    && a.draftId == p.draftId && a.reviewedBy == p.reviewedBy
+    && a.draft == d && a.components == c.components
+    && p.cursor is int && p.cursor >= 0 && p.cursor <= r.ids.size();
+  }
+  function part(v,c) {
+   return v.keys().hasAll([c.key]) && v[c.key] is number && v[c.key] >= 0 && v[c.key] <= c.fullMarks;
+  }
+  function value(v,c,i) {
+   return c.size() > i ? v[c[i].key] : 0;
+  }
+  function present(row,c) {
+   let v = row.values;
+   return v is map && v.keys().size() == c.size()
+    && part(v,c[0]) && (c.size()<2 || part(v,c[1]))
+    && (c.size()<3 || part(v,c[2])) && (c.size()<4 || part(v,c[3]))
+    && (c.size()<5 || part(v,c[4])) && (c.size()<6 || part(v,c[5]))
+    && totalMatches(row.totalObtained, value(v,c,0)+value(v,c,1)+value(v,c,2)+value(v,c,3)+value(v,c,4)+value(v,c,5));
+  }
+  function totalMatches(total,sum) {
+   return total is number && total >= 0 && total >= sum - 0.0000001 && total <= sum + 0.0000001;
+  }
+  function rowAt(i, entries, ids, components) {
+   let row = entries[i];
+   return row is map && row.keys().hasOnly(['studentId','isAbsent','values','totalObtained'])
+    && row.keys().hasAll(['studentId','isAbsent','values','totalObtained'])
+    && row.studentId == ids[i] && row.isAbsent is bool
+    && (row.isAbsent ? row.values == null && row.totalObtained == 0 : present(row,components));
+  }
+  function advance(sid,p,prev) {
+   let ids=roster(sid,p).ids;
+   let entries=source(sid,p).entries;
+   let components=config(sid,p).components;
+   return prev < ids.size() && p.cursor == (prev+5 < ids.size() ? prev+5 : ids.size())
+    && rowAt(prev,entries,ids,components)
+    && (prev+1 >= p.cursor || rowAt(prev+1,entries,ids,components))
+    && (prev+2 >= p.cursor || rowAt(prev+2,entries,ids,components))
+    && (prev+3 >= p.cursor || rowAt(prev+3,entries,ids,components))
+    && (prev+4 >= p.cursor || rowAt(prev+4,entries,ids,components));
+  }
+  match /schools/{sid}/publication_proofs/{id} {
+   allow get: if request.auth != null && admin(sid);
+   allow create: if request.auth != null && admin(sid) && request.resource.data.cursor == 0 && scope(sid,id,request.resource.data);
+   allow update: if request.auth != null && admin(sid)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cursor'])
+    && scope(sid,id,request.resource.data) && advance(sid,request.resource.data,resource.data.cursor);
+   allow list,delete: if false;
+  }
+  // No client may create trusted fixtures, official pointers, marks or read views.
+ }
+}
