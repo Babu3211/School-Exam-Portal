@@ -846,6 +846,17 @@ try{
      await wait(page,()=>document.getElementById('privateClassReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
      assert.deepEqual((await db.doc(privateReviewPath).get()).data(),snapshot);
      assert.deepEqual((await db.doc(customDraftPath).get()).data(),draft);
+     // Emulator Admin deliberately simulates a conflicting imported snapshot
+     // with identical marks and revision but a different source timestamp.
+     // A retry must reject it rather than attest that it is the exact Draft.
+     const conflicting={...snapshot,draft:{...snapshot.draft,updatedAt:new Date(0)}};
+     await db.doc(privateReviewPath).set(conflicting);
+     page.once('dialog',d=>d.accept());await page.locator('#privateClassReview').click();
+     await wait(page,()=>document.getElementById('privateClassReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भएन'));
+     assert.deepEqual((await db.doc(customDraftPath).get()).data(),draft);
+     assert.equal((await db.doc(privateReviewPath).get()).data().draft.updatedAt.toMillis(),0);
+     await db.doc(privateReviewPath).set(snapshot);
+
      await page.locator('#loadClassMarks').click();await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 restored'));
      assert.equal(await assessment.inputValue(),'137.5');
      console.log('PASS browser Firebase-only private review: cancel, saved revision not unsaved inputs, retry, immutable copy, reload');
