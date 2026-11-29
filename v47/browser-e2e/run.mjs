@@ -21,6 +21,7 @@ import {v46SocialThemeRows} from '../primary-assessment-v46-social-text.mjs';
 import {v46ScienceThemeRows} from '../primary-assessment-v46-science-text.mjs';
 import {V46_STAFF_EXCEL_HEADERS} from '../v46-staff-excel-schema.mjs';
 import {createV47StaticHandler} from '../../v47-runtime/static-handler.mjs';
+import {bootstrapNamedRostersInEmulator} from '../named-roster-bootstrap.mjs';
 
 const projectId='demo-smss-v47-browser';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')
@@ -1485,6 +1486,37 @@ try{
   }finally{
    await registry.set(original);
    await manifest.delete();await pupil.delete();
+  }
+ }
+ // Trusted bootstrap proof in the actual isolated Firebase emulator.
+ {
+  const sid='44444004',reg=db.doc('schools/'+sid),pupil=reg.collection('students').doc('s1');
+  await reg.set({id:sid,name:'Roster Bootstrap Synthetic',iemisCode:sid,active:true,rosterManifestMode:'bootstrap'});
+  const args={firestore:db,schoolId:sid,projectId,emulatorHost:'127.0.0.1:8081'};
+  const pupilData={schoolId:sid,class:'9',active:true,name:'Bootstrap Student',rollNo:''};
+  await pupil.set({...pupilData,nameEnglish:'Conflicting alternate field'});
+  try{
+   await assert.rejects(bootstrapNamedRostersInEmulator(args),/reconciliation/);
+   assert.equal((await reg.collection('class_roster_manifests').get()).size,0);
+   assert.equal((await reg.get()).data().rosterManifestMode,'bootstrap');
+   await pupil.set(pupilData);
+   const collision=reg.collection('class_roster_manifests').doc('9');
+   await collision.set({schoolId:sid,classId:'9',version:1,ids:[],names:{}});
+   await assert.rejects(bootstrapNamedRostersInEmulator(args),/Existing roster manifest retained/);
+   assert.deepEqual((await collision.get()).data().ids,[]);
+   await collision.delete();
+   const result=await bootstrapNamedRostersInEmulator(args);
+   assert.equal(result.classes,15);assert.equal(result.students,1);
+   assert.equal((await reg.get()).data().rosterManifestMode,'ready');
+   assert.deepEqual((await collision.get()).data().names,{s1:pupilData.name});
+   assert.deepEqual((await reg.collection('class_roster_manifests').doc('12').get()).data().ids,[]);
+   assert.deepEqual((await pupil.get()).data(),pupilData);
+   await assert.rejects(bootstrapNamedRostersInEmulator(args),/bootstrap lock/);
+   console.log('PASS actual emulator atomic named bootstrap: all 15 classes, empty class, collision and incompatible schema refusal, existing student preserved');
+  }finally{
+   const batch=db.batch();
+   for(const snap of (await reg.collection('class_roster_manifests').get()).docs)batch.delete(snap.ref);
+   batch.delete(pupil);batch.delete(reg);await batch.commit();
   }
  }
  // Register a third synthetic school using the actual Super Admin UI.

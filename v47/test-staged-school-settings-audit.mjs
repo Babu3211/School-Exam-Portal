@@ -285,3 +285,19 @@ import {readDisplayRosterAudit} from './diagnostics/staged-school-settings-audit
  let n=0;await assert.rejects(readDisplayRosterAudit({...auditArgs,list:async()=>++n===1?rows:rows.map(r=>({...r,fields:{...r.fields,nameEnglish:'Changed'}}))}),/Display roster changed/);
  console.log('PASS minimal display roster candidate: exact display names, tenant identity, version and size checks, private fields omitted, name-change audit, no activation');
 }
+
+import {prepareNamedRosterBootstrap,bootstrapNamedRostersInEmulator} from './named-roster-bootstrap.mjs';
+{
+ const pupil={id:'pupil1',fields:{schoolId,class:'9',name:'Synthetic Student',active:true,rollNo:''}};
+ const plan=prepareNamedRosterBootstrap({schoolId,students:[pupil]});
+ assert.equal(plan.length,15);
+ assert.deepEqual(plan.find(x=>x.classId==='9').names,{pupil1:'Synthetic Student'});
+ assert.deepEqual(plan.find(x=>x.classId==='ECD').ids,[]);
+ assert.deepEqual(plan.find(x=>x.classId==='12').names,{});
+ assert.throws(()=>prepareNamedRosterBootstrap({schoolId,students:[pupil,pupil]}),/duplicate/);
+ assert.throws(()=>prepareNamedRosterBootstrap({schoolId,students:[{...pupil,fields:{...pupil.fields,active:false}}]}),/inactive/);
+ assert.throws(()=>prepareNamedRosterBootstrap({schoolId,students:[{...pupil,fields:{...pupil.fields,nameEnglish:'Alternate'}}]}),/reconciliation/);
+ assert.throws(()=>prepareNamedRosterBootstrap({schoolId,students:[{...pupil,fields:{...pupil.fields,rollNo:3}}]}),/reconciliation/);
+ await assert.rejects(bootstrapNamedRostersInEmulator({schoolId,projectId:'smss-exam-portal-v47',emulatorHost:'127.0.0.1:8081',firestore:{runTransaction:()=>{throw Error('Must never execute')}}}),/isolated emulator/);
+ console.log('PASS named roster bootstrap plan: all 15 classes, empty classes, strict schema and enrollment, production execution refused');
+}
