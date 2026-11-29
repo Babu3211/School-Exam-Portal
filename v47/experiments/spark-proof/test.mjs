@@ -35,7 +35,7 @@ try{
  await assertSucceeds(admin.doc(proofPath).set(proof));
  await assertFails(admin.doc(candidatePath).set(candidate()));
  await assertFails(admin.doc(proofPath).update({cursor:11}));
- await assertFails(admin.doc(proofPath).update({cursor:2}));
+ await assertFails(admin.doc(proofPath).update({cursor:3}));
  await assertSucceeds(admin.doc(proofPath).update({cursor:1}));
  // Privileged synthetic tampering simulates a bad next row in the source.
  const bad=structuredClone(draft);bad.entries[1].values.a=138;
@@ -69,6 +69,35 @@ try{
  await assertFails(admin.doc(base+'/official_marks_pointers/'+id).set({proofId:id}));
  await assertFails(admin.doc(base+'/official_read_views/'+id).set({proofId:id}));
  await assertFails(viewer.doc(proofPath).get());
+ // Two-row mode must pass the worst supported six-component row shape.
+ // Separate synthetic subject; preserve the already-verified original proof.
+ const wideId='9_wide_final',wideKey=wideId+'_r1';
+ const wideSettings=base+'/mark_settings/'+wideId;
+ const wideSource=base+'/class_mark_drafts/'+wideId;
+ const wideReview=base+'/class_mark_draft_reviews/'+wideId+'/revisions/r1';
+ const wideProof=base+'/publication_proofs/'+wideKey;
+ const wideCandidate=base+'/proof_candidates/'+wideKey;
+ const six=Array.from({length:6},(_,i)=>({key:'c'+i,name:'Component '+i,fullMarks:100.5}));
+ const values=Object.fromEntries(six.map(c=>[c.key,100.5]));
+ const wideDraft={...draft,subjectId:'wide',settingsId:wideId,entries:ids.map(studentId=>({studentId,isAbsent:false,values:{...values},totalObtained:603}))};
+ const wideReviewData={...review,draftId:wideId,draft:wideDraft,components:six};
+ const wideProofData={...proof,subjectId:'wide',draftId:wideId};
+ await seed(async db=>{
+  await db.doc(wideSettings).set({id:wideId,schoolId:sid,classId:'9',subjectId:'wide',examId:'final',active:true,components:six});
+  await db.doc(wideSource).set(wideDraft);await db.doc(wideReview).set(wideReviewData);
+ });
+ await assertSucceeds(admin.doc(wideProof).set(wideProofData));
+ await assertFails(admin.doc(wideProof).update({cursor:3}));
+ const wideBad=structuredClone(wideDraft);wideBad.entries[1].values.c5=101;
+ await seed(async db=>{await db.doc(wideSource).set(wideBad);await db.doc(wideReview).set({...wideReviewData,draft:wideBad})});
+ await assertFails(admin.doc(wideProof).update({cursor:2}));
+ assert.equal((await admin.doc(wideProof).get()).data().cursor,0);
+ await seed(async db=>{await db.doc(wideProof).delete();await db.doc(wideSource).set(wideDraft);await db.doc(wideReview).set(wideReviewData)});
+ await assertSucceeds(admin.doc(wideProof).set(wideProofData));
+ for(const cursor of [2,4,6,8,10,11])await assertSucceeds(admin.doc(wideProof).update({cursor}));
+ assert.equal((await admin.doc(wideProof).get()).data().cursor,11);
+ await assertSucceeds(admin.doc(wideCandidate).set({...candidate(),proofId:wideKey}));
+ console.log('PASS two-row proof with six components, denied skip and malformed second row, odd final row and complete candidate.');
  // Independently test atomic append-only roster maintenance.
  const studentId='s999',studentPath=base+'/students/'+studentId;
  const student={schoolId:sid,class:'9',name:'New synthetic student',active:true};
