@@ -21,7 +21,7 @@ import {v46SocialThemeRows} from '../primary-assessment-v46-social-text.mjs';
 import {v46ScienceThemeRows} from '../primary-assessment-v46-science-text.mjs';
 import {V46_STAFF_EXCEL_HEADERS} from '../v46-staff-excel-schema.mjs';
 import {createV47StaticHandler} from '../../v47-runtime/static-handler.mjs';
-import {bootstrapNamedRostersInEmulator} from '../named-roster-bootstrap.mjs';
+import {bootstrapNamedRostersInEmulator,previewLegacyRosterPlan,activateReviewedLegacyRosterInEmulator} from '../named-roster-bootstrap.mjs';
 
 const projectId='demo-smss-v47-browser';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')
@@ -1533,6 +1533,27 @@ try{
    assert.deepEqual((await pupil.get()).data(),pupilData);
    await assert.rejects(bootstrapNamedRostersInEmulator(args),/bootstrap lock/);
    console.log('PASS actual emulator atomic named bootstrap: all 15 classes, empty class, collision and incompatible schema refusal, existing student preserved');
+   // Fresh synthetic legacy state: prove review-bound transition in one transaction.
+   for(const snap of (await reg.collection('class_roster_manifests').get()).docs)await snap.ref.delete();
+   await reg.update({rosterManifestMode:'legacy'});
+   const plan=await previewLegacyRosterPlan({firestore:db,schoolId:sid});
+   assert.equal(plan.students,1);assert.equal(plan.classes,15);assert.equal(plan.writeAuthorized,false);
+   assert.equal((await reg.get()).data().rosterManifestMode,'legacy');
+   assert.equal((await reg.collection('class_roster_manifests').get()).size,0);
+   const reviewed={...args,confirmation:plan.confirmation,approval:'ACTIVATE SYNTHETIC ROSTERS'};
+   await assert.rejects(activateReviewedLegacyRosterInEmulator({...reviewed,approval:''}),/approval/);
+   await pupil.update({name:'Changed Synthetic Student'});
+   await assert.rejects(activateReviewedLegacyRosterInEmulator(reviewed),/Reviewed roster changed/);
+   assert.equal((await reg.collection('class_roster_manifests').get()).size,0);
+   const changed=await previewLegacyRosterPlan({firestore:db,schoolId:sid});
+   const activated=await activateReviewedLegacyRosterInEmulator({...reviewed,confirmation:changed.confirmation});
+   assert.equal(activated.classes,15);assert.equal(activated.students,1);
+   assert.equal((await reg.get()).data().rosterManifestMode,'ready');
+   assert.deepEqual((await collision.get()).data().names,{s1:'Changed Synthetic Student'});
+   assert.deepEqual((await pupil.get()).data(),{...pupilData,name:'Changed Synthetic Student'});
+   await assert.rejects(activateReviewedLegacyRosterInEmulator({...reviewed,confirmation:changed.confirmation}),/Active legacy school required/);
+   console.log('PASS exact reviewed legacy roster transition in emulator: read-only preview, no consent refusal, changed roster refusal, atomic 15 manifests and registry only, repeat refusal');
+
   }finally{
    const batch=db.batch();
    for(const snap of (await reg.collection('class_roster_manifests').get()).docs)batch.delete(snap.ref);

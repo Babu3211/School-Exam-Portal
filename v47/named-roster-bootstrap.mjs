@@ -42,3 +42,45 @@ export async function bootstrapNamedRostersInEmulator({firestore,schoolId,projec
   return {schoolId,classes:manifests.length,students:studentDocs.size,emulatorOnly:true};
  });
 }
+
+// Trusted, exact legacy-to-ready plan. No write authority in this function.
+// The confirmation binds the registry version and every proposed roster row.
+export async function inspectLegacyRosterPlan({tx,registry,schoolId}){
+ validateSchoolId(schoolId);
+ if(registry.path!=='schools/'+schoolId)throw Error('Wrong registry path');
+ const school=await tx.get(registry),s=school.data();
+ if(!school.exists||s?.id!==schoolId||s.active!==true||(s.rosterManifestMode??'legacy')!=='legacy'||!school.updateTime)throw Error('Active legacy school required');
+ const [studentDocs,existing]=await Promise.all([
+  tx.get(registry.collection('students').limit(2001)),
+  tx.get(registry.collection('class_roster_manifests').limit(1))
+ ]);
+ if(!existing.empty)throw Error('Existing roster manifest retained; bootstrap refused');
+ const manifests=prepareNamedRosterBootstrap({schoolId,students:studentDocs.docs.map(d=>({id:d.id,fields:d.data()}))});
+ const {createHash}=await import('node:crypto');
+ const confirmation=createHash('sha256').update(JSON.stringify([schoolId,school.updateTime.seconds,school.updateTime.nanoseconds,manifests])).digest('hex');
+ return {manifests,confirmation,students:studentDocs.size};
+}
+export async function previewLegacyRosterPlan({firestore,schoolId}){
+ const registry=firestore.doc('schools/'+validateSchoolId(schoolId));
+ return firestore.runTransaction(async tx=>{
+  const p=await inspectLegacyRosterPlan({tx,registry,schoolId});
+  return {schoolId,students:p.students,classes:p.manifests.length,byClass:p.manifests.map(m=>({classId:m.classId,students:m.ids.length})),confirmation:p.confirmation,writeAuthorized:false,manifestActivated:false};
+ },{readOnly:true});
+}
+// One transaction, synthetic emulator only. Re-derive the full reviewed
+// plan at commit time, never update any student, mark, role or school profile.
+// No live write entrypoint; explicit owner approval and live operator review
+// are separate requirements.
+export async function activateReviewedLegacyRosterInEmulator({firestore,schoolId,projectId,emulatorHost,confirmation,approval}){
+ validateSchoolId(schoolId);
+ if(projectId!=='demo-smss-v47-browser'||emulatorHost!=='127.0.0.1:8081'||process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!==emulatorHost||firestore.projectId!==projectId)throw Error('Exact isolated emulator required');
+ if(approval!=='ACTIVATE SYNTHETIC ROSTERS'||! /^[a-f0-9]{64}$/.test(confirmation??''))throw Error('Exact synthetic approval required');
+ const registry=firestore.doc('schools/'+schoolId);
+ return firestore.runTransaction(async tx=>{
+  const p=await inspectLegacyRosterPlan({tx,registry,schoolId});
+  if(p.confirmation!==confirmation)throw Error('Reviewed roster changed');
+  for(const m of p.manifests)tx.create(registry.collection('class_roster_manifests').doc(m.classId),m);
+  tx.update(registry,{rosterManifestMode:'ready'});
+  return {schoolId,classes:p.manifests.length,students:p.students,emulatorOnly:true};
+ });
+}
