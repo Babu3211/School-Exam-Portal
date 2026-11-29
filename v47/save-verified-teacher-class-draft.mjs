@@ -1,4 +1,5 @@
 import {sameMarkJson} from './mark-json-equality.mjs';
+import {tryReadyClassDraftSave} from './save-ready-class-draft.mjs';
 // Authenticated, CAS-safe Teacher DRAFT. Uses verified tenant/assignment,
 // full roster and configured components. No official mark write or publication.
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -32,6 +33,8 @@ export async function saveVerifiedTeacherClassDraft({
    actor?.uid!==uid||actor?.role!=='teacher'||actor?.active!==true||actor?.schoolId!==schoolId)
    throw Error('Teacher session changed; Draft must be reloaded');
  };
+ const ready=await tryReadyClassDraftSave({db,api,actor,schoolId,classId,subjectId,examId,drafts,expectedRevision,check,postCommitError:(planned,cause)=>new TeacherDraftPostSaveReviewError(planned.data.revision,cause)});
+ if(ready)return ready;
  const ref=(...parts)=>api.doc(db,'schools',schoolId,...parts);
  const readDocument=async path=>{
   const snap=await api.getDoc(api.doc(db,...path.split('/')));

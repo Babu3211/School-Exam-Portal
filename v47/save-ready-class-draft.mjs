@@ -1,0 +1,70 @@
+// Ready-mode compact save. Existing draft preparation, stored format,
+// assignment, subject and scope invariants are reused. Legacy route remains
+// unchanged. No official mark write or publication.
+import {compactDraftRoster,sameDraftRoster} from './draft-roster-source.mjs';
+import {completeClassDraftId,prepareCompleteClassDraft} from './complete-class-draft-document.mjs';
+import {prepareTeacherClassDraft} from './teacher-class-draft.mjs';
+import {sameMarkJson} from './mark-json-equality.mjs';
+import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
+
+export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subjectId,examId,drafts,expectedRevision,check,postCommitError}){
+ // Do not introduce a cache-based decision for production. Existing SDK mocks
+ // without a server read retain the legacy path.
+ if(typeof api.getDocFromServer!=='function')return null;
+ check();
+ const ref=(...p)=>api.doc(db,'schools',schoolId,...p),id=completeClassDraftId({classId,subjectId,examId});
+ const schoolRef=ref(),registry=await api.getDocFromServer(schoolRef);
+ check();
+ if(!registry.exists()||registry.data()?.id!==schoolId||registry.data()?.active!==true)throw Error('School unavailable');
+ const mode=registry.data().rosterManifestMode??'legacy';
+ if(mode==='legacy')return null;
+ if(mode!=='ready')throw Error('Roster setup is locked; reload class');
+ const uid=actor.uid,role=actor.role,teacher=role==='teacher';
+ const target=teacher?ref('teacher_mark_drafts',uid,'class_drafts',id):ref('class_mark_drafts',id);
+ const rosterRef=ref('class_roster_manifests',classId);
+ const refs=[schoolRef,ref('members',uid),ref('subjects',subjectId),ref('mark_settings',id),rosterRef,target];
+ if(teacher)refs.push(ref('teacher_assignments',schoolId+':'+uid+':'+classId+':'+subjectId));
+ const validate=snaps=>{
+  check();
+  const [school,member,subject,setting,manifest,prior,assignment]=snaps;
+  const s=school.data(),m=member.data(),sub=subject.data(),c=setting.data(),d=assignment?.data();
+  if(!school.exists()||s?.id!==schoolId||s.active!==true||s.rosterManifestMode!=='ready'||!member.exists()||m?.uid!==uid||m.schoolId!==schoolId||m.role!==role||m.active!==true)throw Error('School membership or roster mode changed');
+  if(!subject.exists()||sub?.schoolId!==schoolId||sub.class!==classId||sub.active!==true||teacher&&(typeof sub.name!=='string'||!sub.name.trim()))throw Error('Active class subject missing or changed');
+  if(teacher&&(!assignment.exists()||d?.schoolId!==schoolId||d.uid!==uid||d.classId!==classId||d.subjectId!==subjectId||d.active!==true))throw Error('Teacher subject assignment revoked or mismatched');
+  if(!setting.exists()||c?.id!==id)throw Error('Verified Examination Settings missing');
+  const settings={...c,settingsId:id};
+  validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
+  return {roster:compactDraftRoster(manifest,schoolId,classId),settings,prior};
+ };
+ // The independent preflight pins the roster version and exact settings.
+ // The registry read above is reused, not fetched again before preflight.
+ const before=validate([registry,...await Promise.all(refs.slice(1).map(r=>api.getDocFromServer(r)))]);
+ const input=structuredClone(drafts);
+ const planned=(teacher?prepareTeacherClassDraft:prepareCompleteClassDraft)({actor,schoolId,classId,subjectId,examId,settings:before.settings,expectedStudentIds:before.roster.studentIds,drafts:input,expectedRevision});
+ const checkPrior=prior=>{
+  const current=prior.exists()?prior.data()?.revision:0;
+  if(!Number.isSafeInteger(current)||current!==expectedRevision)throw Error('Class Draft changed in another session. Reload before saving.');
+  if(prior.exists()){
+   const p=prior.data();
+   if(p?.format!==planned.data.format||p.state!=='draft'||p.schoolId!==schoolId||p.classId!==classId||p.subjectId!==subjectId||p.examId!==examId||p.settingsId!==id||teacher&&p.updatedBy!==uid)throw Error('Stored Draft identity mismatch');
+  }
+ };
+ checkPrior(before.prior);
+ await api.runTransaction(db,async tx=>{
+  const current=validate(await Promise.all(refs.map(r=>tx.get(r))));
+  if(!sameDraftRoster(before.roster,current.roster))throw Error('Class roster changed before Draft commit');
+  if(!sameMarkJson(before.settings.components,current.settings.components))throw Error('Examination Settings changed before Draft commit');
+  checkPrior(current.prior);check();
+  tx.set(target,{...planned.data,updatedAt:api.serverTimestamp()});
+ });
+ try{
+  // Independent server verification retains the existing post-commit error
+  // contract. No blind retry if the acknowledged write cannot be verified.
+  const after=validate(await Promise.all(refs.map(r=>api.getDocFromServer(r))));
+  if(!sameDraftRoster(before.roster,after.roster)||!sameMarkJson(before.settings.components,after.settings.components)||!after.prior.exists())throw Error('Committed Draft roster or settings changed');
+  const {updatedAt,...persisted}=after.prior.data();
+  if(!sameMarkJson(persisted,planned.data))throw Error('Committed Draft revision or contents changed');
+  check();
+ }catch(cause){throw postCommitError(planned,cause);}
+ return Object.freeze({schoolId,classId,subjectId,examId,rosterCount:planned.rosterCount,savedDraft:true,rosterReverified:true,revision:planned.data.revision,updatedBy:uid,officialMarksWritten:false,publicationAllowed:false});
+}

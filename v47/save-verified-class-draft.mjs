@@ -1,5 +1,6 @@
 import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
+import {tryReadyClassDraftSave} from './save-ready-class-draft.mjs';
 // Isolated V47 Firestore class-DRAFT save: one compare-and-swap document,
 // not an official mark, publication or grade. No per-student mark writes.
 // Requires current authenticated School Admin and complete authoritative roster.
@@ -41,6 +42,10 @@ export async function saveVerifiedCompleteClassDraft({
      actor.uid!==identity.uid||actor.role!=='school_admin'||actor.active!==true||
      actor.schoolId!==identity.schoolId)throw Error('School Admin session changed; nothing saved');
  };
+ if(!source){
+  const ready=await tryReadyClassDraftSave({db,api,actor,schoolId,classId,subjectId,examId,drafts,expectedRevision,check,postCommitError:(planned,cause)=>new ClassDraftPostSaveReviewError({revision:planned.data.revision,rosterCount:planned.rosterCount,cause})});
+  if(ready)return ready;
+ }
  const ref=(collection,id)=>api.doc(db,'schools',schoolId,collection,id);
  const id=completeClassDraftId({classId,subjectId,examId});
  const schoolRef=api.doc(db,'schools',schoolId);
