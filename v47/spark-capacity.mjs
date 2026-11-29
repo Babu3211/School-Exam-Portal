@@ -52,3 +52,21 @@ export function estimateReadyRosterReadFloor(input){
  return Object.freeze({classSubjectSaves:legacy.classSubjectSaves,initialStudentProfileReads,manifestReads,minimumDirectRosterReads,
   exceedsDailyReadQuota:minimumDirectRosterReads>SPARK_LIMITS.reads,liveQuotaVerified:false,publicationIncluded:false});
 }
+
+// Named ready manifest path: each subject is loaded, checked and saved once.
+// Admin: display + inspection + preflight + transaction + post-commit = 5
+// manifest reads. Teacher: display + preflight + transaction + post-commit = 4.
+// Each non-transaction roster load also reads the registry (4 Admin, 3 Teacher).
+// This is ONLY the roster-source subset of total billable document reads.
+// Excludes all other school/session/assignment/subject/settings/draft reads,
+// rules dependency reads, UI/options, retries, attendance and publication.
+export function estimateNamedReadyRosterFloor(input){
+ const base=estimateCompleteSubjectSaveDay(input);
+ const adminShare=input.adminShare??1;
+ if(typeof adminShare!=='number'||!Number.isFinite(adminShare)||adminShare<0||adminShare>1)throw Error('Invalid Admin save share');
+ const adminSaves=Math.ceil(base.classSubjectSaves*adminShare),teacherSaves=base.classSubjectSaves-adminSaves;
+ const manifestReads=5*adminSaves+4*teacherSaves;
+ const rosterRegistryReads=4*adminSaves+3*teacherSaves;
+ const minimumDirectRosterSourceReads=manifestReads+rosterRegistryReads;
+ return Object.freeze({classSubjectSaves:base.classSubjectSaves,studentSubjectRows:base.studentSubjectRows,adminSaves,teacherSaves,manifestReads,rosterRegistryReads,minimumDirectRosterSourceReads,draftWrites:base.draftWrites,remainingReadAllowanceBeforeOtherOperations:SPARK_LIMITS.reads-minimumDirectRosterSourceReads,exceedsDailyReadQuota:minimumDirectRosterSourceReads>SPARK_LIMITS.reads,liveQuotaVerified:false,publicationIncluded:false});
+}

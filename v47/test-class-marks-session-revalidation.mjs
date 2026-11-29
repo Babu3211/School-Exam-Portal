@@ -6,7 +6,7 @@ const end=js.indexOf("// Any edit invalidates",start);
 assert.ok(start>=0&&end>start);
 const handler=js.slice(start,end);
 const settings=handler.indexOf('await discoverVerifiedSubjectExamSettings(');
-const roster=handler.indexOf('await loadCompleteClassRoster(');
+const roster=handler.indexOf('await loadDisplayClassRoster(');
 const session=handler.indexOf('const finalSession=await verifySchoolSession(');
 const render=handler.indexOf('classMarkSettings=settings;');
 assert.ok(settings>=0&&roster>settings&&session>roster&&render>session,'School Admin must be reverified after roster fetch and before rendering');

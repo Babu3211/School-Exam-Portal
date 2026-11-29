@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {estimateSparkDay,estimateCompleteSubjectSaveDay,estimateReadyRosterReadFloor} from './spark-capacity.mjs';
+import {estimateSparkDay,estimateCompleteSubjectSaveDay,estimateReadyRosterReadFloor,estimateNamedReadyRosterFloor} from './spark-capacity.mjs';
 import {loadPlatformSchoolCounts} from './super-admin-dashboard.mjs';
 const input={schools:30,studentsPerSchool:500,attendancePerStudent:1,otherReadsPerSchool:1000,otherWritesPerSchool:50,dashboardUsersPerSchool:10,activityHours:1};
 const result=estimateSparkDay(input);
@@ -28,3 +28,10 @@ console.log('PASS actual complete-subject Draft operation lower-bound scenario; 
 
 assert.deepEqual(estimateReadyRosterReadFloor({schools:30,studentsPerSchool:500,classesPerSchool:10,subjectsPerStudent:8}),{classSubjectSaves:2400,initialStudentProfileReads:120000,manifestReads:9600,minimumDirectRosterReads:129600,exceedsDailyReadQuota:true,liveQuotaVerified:false,publicationIncluded:false});
 console.log('PASS ready-mode roster read floor: initial full student profiles still exceed the project-wide daily free read allowance in the large scenario.');
+
+const scenario={schools:30,studentsPerSchool:500,classesPerSchool:10,subjectsPerStudent:8};
+assert.deepEqual(estimateNamedReadyRosterFloor(scenario),{classSubjectSaves:2400,studentSubjectRows:120000,adminSaves:2400,teacherSaves:0,manifestReads:12000,rosterRegistryReads:9600,minimumDirectRosterSourceReads:21600,draftWrites:2400,remainingReadAllowanceBeforeOtherOperations:28400,exceedsDailyReadQuota:false,liveQuotaVerified:false,publicationIncluded:false});
+assert.equal(estimateNamedReadyRosterFloor({...scenario,adminShare:0}).minimumDirectRosterSourceReads,16800);
+assert.equal(estimateNamedReadyRosterFloor({...scenario,adminShare:0.5}).minimumDirectRosterSourceReads,19200);
+assert.throws(()=>estimateNamedReadyRosterFloor({...scenario,adminShare:1.1}),/Invalid/);
+console.log('PASS named ready roster-source floor: 16,800–21,600 direct reads, 2,400 Draft writes; remaining dependencies and billing unverified.');

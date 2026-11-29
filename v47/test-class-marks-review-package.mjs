@@ -30,7 +30,14 @@ assert.match(ui,/reviewPackage=null;\$\('downloadClassReview'\)\.disabled=true/)
 assert.match(ui,/\$\('downloadClassReview'\)\.onclick=/);
 assert.match(ui,/URL\.revokeObjectURL/);
 assert.match(ui,/verifyClassMarksReviewPackage\(\{json,actor/);
-assert.match(ui,/const roster=await loadCompleteClassRoster/);
+const verifyStart=ui.indexOf("$('verifyClassReview').onclick=async()=>");
+const verifyEnd=ui.indexOf("$('saveClassDraft').onclick=async()=>",verifyStart);
+assert.ok(verifyStart>=0&&verifyEnd>verifyStart);
+const verifyHandler=ui.slice(verifyStart,verifyEnd);
+const rosterAt=verifyHandler.indexOf('const roster=await loadDraftRoster(');
+const sessionAt=verifyHandler.indexOf('const finalSession=await verifySchoolSession(');
+const verifyAt=verifyHandler.indexOf('verifyClassMarksReviewPackage(');
+assert.ok(rosterAt>=0&&sessionAt>rosterAt&&verifyAt>sessionAt,'Review must recheck current roster, then session, then package');
 assert.match(ui,/const finalSession=await verifySchoolSession/);
 assert.match(ui,/reviewVerifyResult/);
 assert.match(ui,/Settings changed since marks entry was loaded/);
