@@ -11,14 +11,24 @@ service cloud.firestore {
    return school(sid).id == sid && school(sid).active == true
     && m.uid == request.auth.uid && m.schoolId == sid && m.active == true && m.role == 'school_admin';
   }
+  function teacher(sid) {
+   let m=get(/databases/$(database)/documents/schools/$(sid)/members/$(request.auth.uid)).data;
+   return school(sid).id==sid && school(sid).active==true
+    && m.uid==request.auth.uid && m.schoolId==sid && m.active==true && m.role=='teacher';
+  }
+  function assigned(sid,cls,sub) {
+   let key=sid+':'+request.auth.uid+':'+cls+':'+sub;
+   let a=get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(key)).data;
+   return a.schoolId==sid && a.uid==request.auth.uid && a.classId==cls && a.subjectId==sub && a.active==true;
+  }
   // Transaction must read the exact school and its own admin membership.
   // No listing, other member access or registry write is granted here.
   match /schools/{sid} {
-   allow get: if request.auth != null && admin(sid);
+   allow get: if request.auth != null && (admin(sid)||teacher(sid));
    allow list,create,update,delete: if false;
   }
   match /schools/{sid}/members/{uid} {
-   allow get: if request.auth != null && request.auth.uid == uid && admin(sid);
+   allow get: if request.auth != null && request.auth.uid == uid && (admin(sid)||teacher(sid));
    allow list,create,update,delete: if false;
   }
   function roster(sid, p) {
@@ -186,7 +196,7 @@ service cloud.firestore {
     && before.ids.toSet().difference(after.ids.toSet()).size() == 0;
   }
   match /schools/{sid}/proof_rosters/{cls} {
-   allow get: if request.auth != null && admin(sid);
+   allow get: if request.auth != null && (admin(sid)||teacher(sid));
    allow update: if request.auth != null && admin(sid)
     && appendOnly(sid,cls,resource.data,request.resource.data,request.resource.data.lastAdded)
     && !exists(studentPath(sid,request.resource.data.lastAdded))
@@ -242,17 +252,17 @@ service cloud.firestore {
   // Compact manifest validates current roster version/count, not each arbitrary
   // entry in the list. Existing client preflight checks all IDs and scores.
   match /schools/{sid}/mark_settings/{id} {
-   allow get: if request.auth != null && admin(sid);
+   allow get: if request.auth != null && (admin(sid)||(teacher(sid)&&assigned(sid,resource.data.classId,resource.data.subjectId)));
    allow list,create,update,delete: if false;
   }
-  function manifestDraftEnvelope(sid,id,e) {
+  function manifestDraftEnvelope(sid,id,e,format) {
    let d=e.draft;
    let r=get(manifestPath(sid,d.classId)).data;
    let after=getAfter(manifestPath(sid,d.classId)).data;
    let c=get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(id)).data;
    return e.keys().hasOnly(['rosterVersion','draft']) && e.keys().hasAll(['rosterVersion','draft'])
     && d.keys().hasOnly(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
-    && d.format=='smss-v47-complete-class-draft-v1' && d.state=='draft'
+    && d.format==format && d.state=='draft'
     && d.schoolId==sid && d.updatedBy==request.auth.uid && d.updatedAt==request.time
     && d.classId in ['6','7','8','9','10'] && d.examId in ['1st','2nd','3rd','final']
     && d.settingsId==id && id==d.classId+'_'+d.subjectId+'_'+d.examId
@@ -266,9 +276,28 @@ service cloud.firestore {
   match /schools/{sid}/manifest_draft_experiment/{id} {
    allow get: if request.auth != null && admin(sid);
    allow create: if request.auth != null && admin(sid)
-    && manifestDraftEnvelope(sid,id,request.resource.data) && request.resource.data.draft.revision==1;
+    && manifestDraftEnvelope(sid,id,request.resource.data,'smss-v47-complete-class-draft-v1') && request.resource.data.draft.revision==1;
    allow update: if request.auth != null && admin(sid)
-    && manifestDraftEnvelope(sid,id,request.resource.data)
+    && manifestDraftEnvelope(sid,id,request.resource.data,'smss-v47-complete-class-draft-v1')
+    && request.resource.data.draft.revision==resource.data.draft.revision+1
+    && request.resource.data.draft.classId==resource.data.draft.classId
+    && request.resource.data.draft.subjectId==resource.data.draft.subjectId
+    && request.resource.data.draft.examId==resource.data.draft.examId;
+   allow list,delete: if false;
+  }
+  match /schools/{sid}/teacher_assignments/{id} {
+   allow get: if request.auth!=null && teacher(sid) && resource.data.uid==request.auth.uid && resource.data.schoolId==sid;
+   allow list,create,update,delete: if false;
+  }
+  match /schools/{sid}/teacher_manifest_drafts/{uid}/class_drafts/{id} {
+   allow get: if request.auth!=null && request.auth.uid==uid && teacher(sid);
+   allow create: if request.auth!=null && request.auth.uid==uid && teacher(sid)
+    && assigned(sid,request.resource.data.draft.classId,request.resource.data.draft.subjectId)
+    && manifestDraftEnvelope(sid,id,request.resource.data,'smss-v47-teacher-class-draft-v1')
+    && request.resource.data.draft.revision==1;
+   allow update: if request.auth!=null && request.auth.uid==uid && teacher(sid)
+    && assigned(sid,request.resource.data.draft.classId,request.resource.data.draft.subjectId)
+    && manifestDraftEnvelope(sid,id,request.resource.data,'smss-v47-teacher-class-draft-v1')
     && request.resource.data.draft.revision==resource.data.draft.revision+1
     && request.resource.data.draft.classId==resource.data.draft.classId
     && request.resource.data.draft.subjectId==resource.data.draft.subjectId

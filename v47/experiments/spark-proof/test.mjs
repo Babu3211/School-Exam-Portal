@@ -157,7 +157,9 @@ try{
  const args={db:admin,api:adapterApi,auth:{currentUser:{uid}},actor,schoolId:sid,input:{name:'Second synthetic student',class:'9',studentNameNepali:'परीक्षण',rollNo:''}};
  await assertSucceeds(admin.doc(base).get());
  await assertSucceeds(admin.doc(base+'/members/'+uid).get());
- for(const db of [teacher,viewer,foreign]){
+ await assertSucceeds(teacher.doc(base).get());
+ await assertFails(teacher.doc(base+'/members/'+uid).get());
+ for(const db of [viewer,foreign]){
   await assertFails(db.doc(base).get());
   await assertFails(db.doc(base+'/members/'+uid).get());
  }
@@ -199,6 +201,32 @@ try{
  assert.equal((await admin.doc(manifestTarget).get()).data().draft.revision,1);
  assert.equal((await saveManifestClassDraft({...saveArgs,expectedRosterVersion:4,expectedRevision:1,drafts:[...all,{studentId:newer.id,values:{a:0,b:50}}]})).revision,2);
  console.log('PASS compact manifest Draft CAS: stale roster, incomplete class, stale revision, cross-school access denied; full updated subject saves one document.');
+ // Teacher save reuses the same compact transaction with exact assigned
+ // subject and the existing Teacher Draft preflight. No admin draft write.
+ const teacherPath=base+'/teacher_manifest_drafts/teacher1/class_drafts/'+draftId;
+ const dutyPath=base+'/teacher_assignments/'+sid+':teacher1:9:math';
+ const teacherActor={uid:'teacher1',schoolId:sid,role:'teacher',active:true};
+ const teacherArgs={...saveArgs,db:teacher,auth:{currentUser:{uid:'teacher1'}},actor:teacherActor,expectedRosterVersion:4,drafts:[...all,{studentId:newer.id,values:{a:0,b:50}}]};
+ await assert.rejects(saveManifestClassDraft(teacherArgs));
+ await seed(db=>db.doc(dutyPath).set({schoolId:sid,uid:'teacher1',classId:'9',subjectId:'math',active:true}));
+ await assert.rejects(saveManifestClassDraft({...teacherArgs,drafts:teacherArgs.drafts.slice(1)}),/Complete class/);
+ await assert.rejects(saveManifestClassDraft({...teacherArgs,expectedRosterVersion:3}),/Roster changed/);
+ const ts=await saveManifestClassDraft(teacherArgs);
+ assert.equal(ts.rosterCount,teacherArgs.drafts.length);
+ const teacherStored=(await teacher.doc(teacherPath).get()).data();
+ assert.equal(teacherStored.draft.format,'smss-v47-teacher-class-draft-v1');
+ assert.equal(teacherStored.rosterVersion,4);
+ assert.equal(teacherStored.draft.revision,1);
+ assert.equal((await admin.doc(manifestTarget).get()).data().draft.revision,2);
+ for(const db of [admin,viewer,foreign])await assertFails(db.doc(teacherPath).get());
+ await assertFails(teacher.doc(manifestTarget).get());
+ await assertFails(teacher.doc(teacherPath).delete());
+ await assertFails(teacher.doc(teacherPath).set({...teacherStored,draft:{...teacherStored.draft,revision:2,entries:teacherStored.draft.entries.slice(1),updatedAt:serverTimestamp()}}));
+ await seed(db=>db.doc(dutyPath).update({active:false}));
+ await assert.rejects(saveManifestClassDraft({...teacherArgs,expectedRevision:1}));
+ await assertFails(teacher.doc(teacherPath).set({...teacherStored,draft:{...teacherStored.draft,revision:2,updatedAt:serverTimestamp()}}));
+ assert.equal((await teacher.doc(teacherPath).get()).data().draft.revision,1);
+ console.log('PASS compact Teacher Draft CAS: assignment, own namespace, full roster, stale roster and revoked assignment; no official writes.');
  // The old proof cannot be recreated against a changed roster.
  await assertFails(admin.doc(proofPath).update({cursor:12}));
  await assertFails(admin.doc(candidatePath).get());
