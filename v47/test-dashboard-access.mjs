@@ -87,7 +87,9 @@ assert.equal((html.match(/id="dashboardRefreshStats"/g)??[]).length,1);
 assert.match(readFileSync(new URL('./dashboard-layout.css',import.meta.url),'utf8'),/\.portal-sidebar:not\(\.mobile-menu-open\) \.portal-menu/);
 console.log('PASS mobile navigation disclosure, grouped reports and unchanged school access guards');
 
-const quickIcons=[...html.matchAll(/<a[^>]*class="quick-action locked"[^>]*><span class="module-icon icon-[^"]+" aria-hidden="true"><svg[^>]*focusable="false"/g)];
-assert.equal(quickIcons.length,12,'All quick menu actions have local accessible vector icons');
+const quickIcons=[...html.matchAll(/<a[^>]*class="quick-action locked"[^>]*><span class="module-icon icon-[^"]+" aria-hidden="true">([^<]+)<\/span>/g)];
+assert.equal(quickIcons.length,12,'All quick menu actions have familiar V46-style emoji icons');
 assert.equal((html.match(/class="module-icon icon-/g)??[]).length,19);
-console.log('PASS local vector icons across all quick actions and main menu');
+assert.doesNotMatch(html,/<span class="module-icon[^>]*><svg/);
+for(const icon of ['⚡','🏫','🎓','📝','👩‍🏫','✍️','📅','📈','⚙️','📋','📊'])assert.ok(html.includes(icon),'Missing familiar icon '+icon);
+console.log('PASS familiar V46 emoji icons; compact V47 layout and access guards retained');
