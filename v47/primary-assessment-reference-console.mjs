@@ -237,7 +237,8 @@ let classCoverageEpoch=0;
 function resetClassCoverage(){classCoverageEpoch++;$('adminClassCoverageRows').replaceChildren();$('adminClassCoverageStatus').textContent='';$('adminClassCoverage').disabled=!adminReviewModel;}
 let subjectCoverageEpoch=0;
 function resetSubjectCoverage(){subjectCoverageEpoch++;$('adminSubjectCoverageRows').replaceChildren();$('adminSubjectCoverageStatus').textContent='';for(const id of ['adminSubjectCoverage','adminSubjectCoverageExcel'])$(id).disabled=true;}
-function clearAdminReview(){resetAnnualReview();resetClassCoverage();resetSubjectCoverage();$('adminClassCoverage').disabled=true;$('adminProgressRows').replaceChildren();$('adminProgressStatus').textContent='';$('adminDraftProgress').disabled=true;for(const id of ['adminProgressPrint','adminProgressWord','adminProgressExcel'])$(id).disabled=true;clearPrint();adminReviewEpoch++;adminReviewModel=null;$('adminDraftTheme').replaceChildren();$('adminDraftRows').replaceChildren();$('adminDraftHead').replaceChildren();$('adminDraftStatus').textContent='';for(const id of ['adminDraftRead','adminDraftPrint','adminDraftWord','adminDraftExcel','adminClassPrint','adminClassWord','adminClassExcel'])$(id).disabled=true;}
+function renderAdminDraftSource(){const theme=adminReviewModel?.themes[Number($('adminDraftTheme').value)],link=$('adminDraftSource'),area=$('adminDraftSourceArea'),note=$('adminDraftSourceNote');const url=theme?.alternateSourceUrl??theme?.sourceUrl;if(url){link.href=url;link.textContent=theme.alternateSourcePage?'CEHRD PDF p. '+theme.alternateSourcePage+(theme.alternateSourceEndPage>theme.alternateSourcePage?'–'+theme.alternateSourceEndPage:''):'Source Page';area.hidden=false}else{link.removeAttribute('href');area.hidden=true}note.textContent=theme?.sourceCountNote??'';note.hidden=!note.textContent;}
+function clearAdminReview(){resetAnnualReview();resetClassCoverage();resetSubjectCoverage();$('adminClassCoverage').disabled=true;$('adminProgressRows').replaceChildren();$('adminProgressStatus').textContent='';$('adminDraftProgress').disabled=true;for(const id of ['adminProgressPrint','adminProgressWord','adminProgressExcel'])$(id).disabled=true;clearPrint();adminReviewEpoch++;adminReviewModel=null;$('adminDraftTheme').replaceChildren();renderAdminDraftSource();$('adminDraftRows').replaceChildren();$('adminDraftHead').replaceChildren();$('adminDraftStatus').textContent='';for(const id of ['adminDraftRead','adminDraftPrint','adminDraftWord','adminDraftExcel','adminClassPrint','adminClassWord','adminClassExcel'])$(id).disabled=true;}
 function resetPortfolio(){
  clearAdminReview();$('adminDraftTeacher').replaceChildren();$('adminDraftSubject').replaceChildren();$('adminDraftLoad').disabled=true;clearPrint();
  portfolioEpoch++;$('portfolioRows').replaceChildren();$('indicatorRows').replaceChildren();$('portfolioStudent').replaceChildren();$('portfolioStudent').disabled=true;resetAnnualReview();$('portfolioRead').disabled=true;$('portfolioExport').disabled=true;$('indicatorRead').disabled=true;$('indicatorExport').disabled=true;$('portfolioWordOrdinary').disabled=$('portfolioPrintOrdinary').disabled=true;$('portfolioWordIndicators').disabled=$('portfolioPrintIndicators').disabled=true;$('portfolioStatus').textContent='';
@@ -257,7 +258,7 @@ $('portfolioRoster').onclick=async()=>{
  }catch(e){if(request===portfolioEpoch){resetPortfolio();$('portfolioStatus').textContent='विद्यार्थी सूची खोल्न सकिएन: '+neError(e)}}
 };
 $('adminDraftTeacher').onchange=clearAdminReview;$('adminDraftSubject').onchange=clearAdminReview;
-$('adminDraftTheme').onchange=()=>{resetClassCoverage();$('adminDraftRows').replaceChildren();$('adminDraftHead').replaceChildren();$('adminDraftStatus').textContent='';};
+$('adminDraftTheme').onchange=()=>{renderAdminDraftSource();resetClassCoverage();$('adminDraftRows').replaceChildren();$('adminDraftHead').replaceChildren();$('adminDraftStatus').textContent='';};
 $('adminDraftLoad').onclick=async()=>{
  clearAdminReview();const request=adminReviewEpoch,member=actor,grade=$('portfolioGrade').value,studentId=$('portfolioStudent').value;
  const check=()=>{if(request!==adminReviewEpoch||actor!==member||member?.role!=='school_admin'||auth.currentUser?.uid!==member.uid||$('portfolioGrade').value!==grade||$('portfolioStudent').value!==studentId)throw Error('Review selection changed')};
@@ -276,7 +277,7 @@ function adminDraftSelection(){
 $('adminDraftOpen').onclick=async()=>{
  clearAdminReview();const args=adminDraftSelection(),request=adminReviewEpoch;
  try{await verify();args.assertCurrent();const model=await loadAdminAssessmentWorksheet(args);args.assertCurrent();adminReviewModel=model;
- $('adminDraftTheme').replaceChildren(...model.themes.map((t,i)=>new Option(t.theme,String(i))));
+ $('adminDraftTheme').replaceChildren(...model.themes.map((t,i)=>new Option(t.theme,String(i))));renderAdminDraftSource();
  for(const id of ['adminDraftRead','adminDraftPrint','adminDraftWord','adminDraftExcel','adminClassPrint','adminClassWord','adminClassExcel'])$(id).disabled=false;
  $('adminClassCoverage').disabled=false;for(const id of ['adminSubjectCoverage','adminSubjectCoverageExcel'])$(id).disabled=false;$('adminDraftProgress').disabled=false;for(const id of ['adminProgressPrint','adminProgressWord','adminProgressExcel'])$(id).disabled=false;$('adminDraftStatus').textContent='थिम छान्नुहोस्। सुरक्षित Draft मात्र हेर्न मिल्छ।';
  }catch(e){if(request===adminReviewEpoch)$('adminDraftStatus').textContent='Draft खोल्न सकिएन: '+neError(e)}
