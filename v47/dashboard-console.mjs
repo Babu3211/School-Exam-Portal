@@ -9,6 +9,17 @@ import {schoolSatelliteMapLinks} from './dashboard-school-map.mjs';
 import {createActivityGate,recordDashboardActivity,readRecentDashboardActivity} from './dashboard-activity.mjs';
 import {loadVerifiedSchoolStats,dashboardStatsText,createForegroundStatsGate} from './dashboard-stats.mjs';
 const $=id=>document.getElementById(id);
+function setMobileMenu(open){
+ $('verifiedSidebar').classList.toggle('mobile-menu-open',open);
+ $('mobileMenuToggle').setAttribute('aria-expanded',String(open));
+ $('mobileMenuToggle').textContent=open?'× Close':'☰ Menu';
+}
+$('mobileMenuToggle').onclick=()=>setMobileMenu($('mobileMenuToggle').getAttribute('aria-expanded')!=='true');
+$('verifiedSidebar').addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&$('mobileMenuToggle').getAttribute('aria-expanded')==='true'){
+  setMobileMenu(false);$('mobileMenuToggle').focus();
+ }
+});
 let auth,authSdk,db,api,verified=null,busy=false,checkingLink=false,lastActivity=Date.now();
 const foregroundStatsGate=createForegroundStatsGate();
 const activityGate=createActivityGate();
@@ -63,6 +74,7 @@ async function verifiedSchoolLabel(schoolId,registryName){
 function message(value){$('dashboardStatus').textContent=value}
 function lock(){
  const signedIn=!!verified;
+ if(!signedIn)setMobileMenu(false);
  for(const id of ['verifiedSidebar','verifiedOverview','verifiedDashboard','dashboardLogout'])$(id).hidden=!signedIn;
  $('dashboardLoginFields').hidden=signedIn;
  document.body.classList.toggle('verified-school',signedIn);

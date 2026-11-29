@@ -165,6 +165,16 @@ try{
    await page.locator('.extra-modules>summary').first().click();
    assert.equal(await assessmentQuick.getAttribute('aria-disabled'),'false');
    assert.equal(await page.locator('#verifiedSidebar a[href="./primary-assessment.html"]').getAttribute('aria-disabled'),'false');
+   if(await page.locator('#mobileMenuToggle').isVisible()){
+    assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),false);
+    await page.locator('#mobileMenuToggle').click();
+    assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),true);
+    assert.equal(await page.locator('#mobileMenuToggle').getAttribute('aria-expanded'),'true');
+    await page.locator('#mobileMenuToggle').press('Escape');
+    assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),false);
+    assert.equal(await page.locator('#mobileMenuToggle').getAttribute('aria-expanded'),'false');
+    assert.equal(await page.locator('.quick-links[aria-label="Exam Reports"]').isVisible(),true);
+   }
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'Dashboard must fit viewport');
   }else{
    await wait(page,()=>document.getElementById('dashboardStatus').textContent.includes('Login असफल'));

@@ -77,3 +77,12 @@ assert.equal((html.match(/<details class="extra-modules">/g)??[]).length,3);
 assert.match(html,/<div class="assessment-table-wrap"><table>/);
 assert.ok(html.indexOf('role="note"')<html.indexOf('aria-label="Quick Menu"'));
 console.log('PASS compact dashboard order, retained gated links and preview warning');
+
+assert.match(html,/id="mobileMenuToggle"[^>]*aria-expanded="false"[^>]*aria-controls="schoolModuleNavigation"/);
+assert.match(html,/id="schoolModuleNavigation"/);
+assert.match(js,/if\(!signedIn\)setMobileMenu\(false\)/);
+assert.match(js,/aria-expanded/);
+assert.match(html,/aria-label="Exam Reports"/);
+assert.equal((html.match(/id="dashboardRefreshStats"/g)??[]).length,1);
+assert.match(readFileSync(new URL('./dashboard-layout.css',import.meta.url),'utf8'),/\.portal-sidebar:not\(\.mobile-menu-open\) \.portal-menu/);
+console.log('PASS mobile navigation disclosure, grouped reports and unchanged school access guards');
