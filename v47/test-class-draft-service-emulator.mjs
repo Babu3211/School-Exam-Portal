@@ -218,6 +218,22 @@ try{
  assert.equal((await api.getDoc(teacherTarget)).data().revision,2);
  assert.equal(fullScans,0);
  console.log('PASS ready UI-pinned Draft Save: Admin 12 and Teacher 14 explicit reads; stale context, mode changes and incomplete marks refused.');
+ // Compact review uses the same existing immutable review documents.
+ // It verifies every mark and the same roster version inside the transaction.
+ const compactReviewArgs={...adminCompact,api:noQueryApi,expectedRevision:7,confirmed:true,assertCurrent:()=>{}};
+ const compactReview=await savePrivateClassReview(compactReviewArgs);
+ assert.equal(compactReview.reviewReverified,true);assert.equal(compactReview.publicationAllowed,false);
+ const compactRead=await loadCurrentPrivateClassReview(compactReviewArgs);
+ assert.equal(compactRead.privateReviewVerified,true);assert.equal(compactRead.rosterCount,1500);
+ assert.equal(fullScans,0);
+ let reviewRace=false;
+ const reviewRaceApi={...noQueryApi,runTransaction:async(...args)=>{
+  if(!reviewRace){reviewRace=true;await env.withSecurityRulesDisabled(async ctx=>api.updateDoc(rosterRef(ctx.firestore()),{version:3}));}
+  return api.runTransaction(...args);
+ }};
+ await assert.rejects(loadCurrentPrivateClassReview({...compactReviewArgs,api:reviewRaceApi}),/roster changed/i);
+ assert.equal(fullScans,0);
+ console.log('PASS ready private Admin review: exact 1500-student saved revision, no student collection scan, version race denied, no official publication.');
  await env.withSecurityRulesDisabled(async ctx=>api.updateDoc(rosterRef(ctx.firestore()),{names:{[ids[0]]:'Incomplete'}}));
  await assert.rejects(loadDisplayClassRoster({...adminCompact,api:noQueryApi}),/identity or names changed/);
  console.log('PASS real V47 compact display: 1500 exact names for Admin and Teacher, zero full scans, malformed map and foreign roles denied.');

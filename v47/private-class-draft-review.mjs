@@ -4,7 +4,7 @@ import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
-import {loadCompleteClassRoster} from './complete-class-roster.mjs';
+import {loadDraftRoster,sameDraftRoster,recheckDraftRosterTransaction} from './draft-roster-source.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
 
@@ -30,10 +30,10 @@ export async function savePrivateClassReview({db,api,auth,actor,schoolId,classId
  const ref=(...p)=>api.doc(db,'schools',schoolId,...p);
  const reviewRef=ref('class_mark_draft_reviews',id,'revisions',revisionId);
  const roster=async()=>{
-  check();const result=await loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId});
-  check();if(result.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Active full class roster required');return result.studentIds;
+  check();const result=await loadDraftRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId});
+  check();if(result.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Active full class roster required');return result;
  };
- const ids=await roster();
+ const initialRoster=await roster(),ids=initialRoster.studentIds;
  const result=await api.runTransaction(db,async tx=>{
   const [school,member,subject,settings,source,review]=await Promise.all([tx.get(ref()),tx.get(ref('members',uid)),tx.get(ref('subjects',subjectId)),tx.get(ref('mark_settings',id)),tx.get(ref('class_mark_drafts',id)),tx.get(reviewRef)]);
   check();
@@ -43,6 +43,7 @@ export async function savePrivateClassReview({db,api,auth,actor,schoolId,classId
   validateConfiguredMarkComponents(config,scope);
   if(!source.exists()||draft?.revision!==expectedRevision)throw Error('Draft revision changed; reload');
   verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId:id},expectedStudentIds:ids,stored:draft});
+  await recheckDraftRosterTransaction({tx,api,db,school,schoolId,classId,roster:initialRoster});check();
   if(review.exists()){
    const old=review.data();
    if(old?.format!=='smss-v47-private-class-review-v1'||old.schoolId!==schoolId||old.draftId!==id||old.draft?.revision!==expectedRevision||!sameDraftSnapshot(old.draft,draft)||!sameMarkJson(old.components,config.components))throw Error('Conflicting immutable review; no overwrite');
@@ -54,10 +55,11 @@ export async function savePrivateClassReview({db,api,auth,actor,schoolId,classId
  // A committed review is historical and cannot be undone by a failed
  // post-commit read. Do not claim current-roster validity on a failed check.
  try{
-  const [snap,latestIds]=await Promise.all([api.getDocFromServer(reviewRef),roster()]);
+  const [snap,latestRoster]=await Promise.all([api.getDocFromServer(reviewRef),roster()]);
+  const latestIds=latestRoster.studentIds;
   check();
   const data=snap.data();
-  if(!snap.exists()||data?.format!=='smss-v47-private-class-review-v1'||data.schoolId!==schoolId||data.draftId!==id||data.draft?.revision!==expectedRevision||!sameMarkJson(latestIds,ids))throw Error('Review or roster changed');
+  if(!snap.exists()||data?.format!=='smss-v47-private-class-review-v1'||data.schoolId!==schoolId||data.draftId!==id||data.draft?.revision!==expectedRevision||!sameDraftRoster(initialRoster,latestRoster))throw Error('Review or roster changed');
   verifyStoredCompleteClassDraft({...scope,settings:{...scope,active:true,settingsId:id,components:data.components},expectedStudentIds:latestIds,stored:data.draft});
  }catch(error){return Object.freeze({...scope,revisionId,revision:expectedRevision,reviewSaved:true,reviewReverified:false,alreadySaved:result.alreadySaved,publicationAllowed:false,warning:'Review may be stored; reload and verify before further use.'})}
  return Object.freeze({...scope,revisionId,revision:expectedRevision,reviewSaved:true,reviewReverified:true,alreadySaved:result.alreadySaved,publicationAllowed:false});
@@ -74,10 +76,10 @@ export async function loadCurrentPrivateClassReview({db,api,auth,actor,schoolId,
  const id=completeClassDraftId({classId,subjectId,examId}),revisionId='r'+expectedRevision,scope={schoolId,classId,subjectId,examId};
  const ref=(...p)=>api.doc(db,'schools',schoolId,...p);
  const readRoster=async()=>{
-  check();const result=await loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId});
-  check();if(result.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Active full class roster required');return result.studentIds;
+  check();const result=await loadDraftRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId});
+  check();if(result.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Active full class roster required');return result;
  };
- const ids=await readRoster();
+ const initialRoster=await readRoster(),ids=initialRoster.studentIds;
  const verified=await api.runTransaction(db,async tx=>{
   const [school,member,subject,settings,source,review]=await Promise.all([tx.get(ref()),tx.get(ref('members',uid)),tx.get(ref('subjects',subjectId)),tx.get(ref('mark_settings',id)),tx.get(ref('class_mark_drafts',id)),tx.get(ref('class_mark_draft_reviews',id,'revisions',revisionId))]);
   check();
@@ -90,8 +92,9 @@ export async function loadCurrentPrivateClassReview({db,api,auth,actor,schoolId,
   const current=verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId:id},expectedStudentIds:ids,stored:draft});
   const snapshot=verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId:id},expectedStudentIds:ids,stored:stored.draft});
   if(!sameDraftSnapshot(stored.draft,draft)||!sameMarkJson(snapshot.entries,current.entries))throw Error('Review no longer matches saved Draft');
+  await recheckDraftRosterTransaction({tx,api,db,school,schoolId,classId,roster:initialRoster});check();
   return {entries:snapshot.entries,components,rosterCount:ids.length,reviewedBy:stored.reviewedBy};
  });
- const after=await readRoster();if(!sameMarkJson(after,ids))throw Error('Roster changed during review; reload');
+ const after=await readRoster();if(!sameDraftRoster(initialRoster,after))throw Error('Roster changed during review; reload');
  check();return Object.freeze({...scope,...verified,revision:expectedRevision,revisionId,privateReviewVerified:true,publicationAllowed:false,previewOnly:true});
 }
