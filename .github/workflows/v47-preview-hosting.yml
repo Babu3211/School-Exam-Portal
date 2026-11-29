@@ -53,6 +53,9 @@ jobs:
       - name: Verify first-release navigation scope and read-only report routes
         run: |
           node v47/test-dashboard-access.mjs
+          node v47/test-primary-assessment-class-entry.mjs
+          test -f v47/dist/primary-assessment-class-entry.mjs
+          grep -q 'id="teacherMatrixArea"' v47/dist/primary-assessment.html
           node v47/test-grade-report-browser-ui.mjs
           node v47/test-nepali-feedback.mjs
           node v47/test-legacy-grade-report-preview.mjs
