@@ -10,19 +10,7 @@ const releaseName=root+'/releases/cloud.firestore';
 // same tested source as publication/browser head 7afe880.
 const expectedPreviousBlob='174dbb914674c4389695d808a083a2784a251217';
 const reviewedTargetBlob='089874e0e441a5555de2d1142e7a180841faf6d7';
-// Owner explicitly approved activating this exact candidate on V47, then
-// requested GitHub execution because Work Mode and workflow dispatch are unavailable.
-// The one-time push option is bound to the reviewed parent and exact workflow;
-// ordinary pushes, re-runs, other projects/branches and unknown live rules stop.
-const approvedOnceParent='8122b76d8d053bebaf507923da251e8a09f3f3a1';
-const approvedOnceWorkflow='.github/workflows/v47-owner-approved-rules-once.yml';
-const manualApproval=process.env.GITHUB_EVENT_NAME==='workflow_dispatch';
-function approvedOnce(){
- if(process.env.GITHUB_EVENT_NAME!=='push'||process.env.GITHUB_RUN_ATTEMPT!=='1'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_WORKFLOW_REF!=='Babu3211/School-Exam-Portal/'+approvedOnceWorkflow+'@refs/heads/smss-v47-multischool-work')return false;
- const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
- return event.ref==='refs/heads/smss-v47-multischool-work'&&event.before===approvedOnceParent&&event.after===process.env.GITHUB_SHA&&event.created===false&&event.deleted===false&&event.forced===false;
-}
-if(process.env.GITHUB_ACTIONS!=='true'||(!manualApproval&&!approvedOnce())||process.env.V47_RULES_APPROVAL!=='ACTIVATE REVIEWED V47 RULES'||process.env.V47_EXPECTED_RULES_BLOB!==reviewedTargetBlob)throw Error('Explicit owner-approved V47 Rules workflow required');
+if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'||process.env.V47_RULES_APPROVAL!=='ACTIVATE REVIEWED V47 RULES'||process.env.V47_EXPECTED_RULES_BLOB!==reviewedTargetBlob)throw Error('Explicit owner-approved V47 Rules workflow required');
 const requireAdmin=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
 const {cert}=requireAdmin('firebase-admin/app');
 if(process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST||process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work')throw Error('Isolated V47 branch and real project required');
