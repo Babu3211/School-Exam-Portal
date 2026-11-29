@@ -263,7 +263,18 @@ try{
    assert.match(await page.locator('#teacherDraftStatus').textContent(),/Save गरिएको छैन/,'Valid sample import must succeed');
    assert.equal(await page.locator('#saveTeacherDraft').isDisabled(),true);
    assert.equal((await db.doc(teacherDraft).get()).exists,false);
-   await page.locator('#inspectTeacherDraft').click();
+   // V46 complete-subject Save policy: a blank is not zero, and an edit
+   // invalidates the prior complete-class check. No partial document may save.
+   const gotInput=page.locator('#teacherDraftRows input[data-component="got"]');
+   await gotInput.fill('');await page.locator('#inspectTeacherDraft').click();
+   assert.equal(await page.locator('#saveTeacherDraft').isDisabled(),true);
+   assert.equal((await db.doc(teacherDraft).get()).exists,false);
+   await gotInput.fill('0');await page.locator('#inspectTeacherDraft').click();
+   await wait(page,()=>!document.getElementById('saveTeacherDraft').disabled);
+   await gotInput.fill('');assert.equal(await page.locator('#saveTeacherDraft').isDisabled(),true);
+   assert.equal((await db.doc(teacherDraft).get()).exists,false);
+   await gotInput.fill('18');await page.locator('#inspectTeacherDraft').click();
+   await wait(page,()=>!document.getElementById('saveTeacherDraft').disabled);
    page.once('dialog',d=>d.accept());await page.locator('#saveTeacherDraft').click();
    await wait(page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Revision 1 सुरक्षित'));
    assert.equal((await db.doc(teacherDraft).get()).data().revision,1);
@@ -820,7 +831,15 @@ try{
     await wait(page,()=>document.getElementById('draftCheckResult').textContent.includes('Class marks incomplete.'));
     assert.equal(await page.locator('#saveClassDraft').isDisabled(),true);
     assert.equal((await db.doc(customDraftPath).get()).exists,false);
-    await assessment.fill('137.5');await page.locator('#inspectClassMarks').click();
+    // Both required components must be entered for every student.
+    await assessment.fill('0');await project.fill('');await page.locator('#inspectClassMarks').click();
+    assert.equal(await page.locator('#saveClassDraft').isDisabled(),true);
+    assert.equal((await db.doc(customDraftPath).get()).exists,false);
+    await project.fill('62.5');await page.locator('#inspectClassMarks').click();
+    await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
+    await project.fill('');assert.equal(await page.locator('#saveClassDraft').isDisabled(),true);
+    assert.equal((await db.doc(customDraftPath).get()).exists,false);
+    await project.fill('62.5');await assessment.fill('137.5');await page.locator('#inspectClassMarks').click();
     await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
     const reviewDownload=page.waitForEvent('download',{timeout:30000});await page.locator('#downloadClassReviewExcel').click();const reviewFile=await reviewDownload;
     const reviewBytes=(await readFile(await reviewFile.path())).toString();assert.match(reviewBytes,/137.5/);assert.match(reviewBytes,/62.5/);
