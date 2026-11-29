@@ -17,6 +17,7 @@ import {resolveScopedReportExam} from '../scoped-legacy-report-exam.mjs';
 import {isActiveEnrolledStudent} from '../student-enrollment-status.mjs';
 import {DISPLAY_NAME_FIELDS,buildDisplayRosterCandidate} from '../display-roster-candidate.mjs';
 import {prepareNamedRosterBootstrap} from '../named-roster-bootstrap.mjs';
+import {prepareObservationPortfolio,prepareIndicatorPortfolio} from '../primary-assessment-portfolio.mjs';
 const project='smss-exam-portal-v47',terms=['1st','2nd','3rd','final'];
 const classes=Array.from({length:10},(_,i)=>String(i+1));
 const requireScope=sid=>{if(typeof sid!=='string'||!/^\d{5,20}$/.test(sid))throw Error('Invalid school ID')};
@@ -481,6 +482,53 @@ export async function readNamedBootstrapEligibility({schoolId,list,registry,befo
  try{prepareNamedRosterBootstrap({schoolId,students:rows});wholeInventoryCompatible=true;}catch{}
  return {schoolId,students:rows.length,byClass,compatible:byClass.reduce((n,c)=>n+c.compatible,0),reconciliationRequired:byClass.reduce((n,c)=>n+c.reconciliationRequired,0),wholeInventoryCompatible,existingManifestCount:existing.length,registryMode:['legacy','bootstrap','ready'].includes(before.fields.rosterManifestMode??'legacy')?(before.fields.rosterManifestMode??'legacy'):'unknown',consistentSnapshot:false,writeAuthorized:false,manifestActivated:false};
 }
+// Aggregate migrated evidence only. Reuse existing portfolio validators;
+ // no marks generated, no private field values returned or logged.
+export async function readPrimaryEvidenceAudit({schoolId,list,registry,before}){
+ requireScope(schoolId);
+ if(before?.fields?.id!==schoolId||before.fields.active!==true||!before.updateTime)throw Error('Active school required for evidence audit');
+ const students=await list('students',['schoolId','class','active','section'],2000);
+ const people=new Map(),byClass=Array.from({length:5},(_,i)=>({classId:String(i+1),activeStudents:0,studentsWithCurrentEvidence:0,currentObservations:0,currentIndicatorBlocks:0}));
+ const currentStudents=new Set();
+ for(const row of students){
+  if(people.has(row.id)||row.fields?.schoolId!==schoolId||!validSchoolClass(row.fields.class))throw Error('Incomplete or foreign staged inventory');
+  people.set(row.id,{...row.fields,id:row.id});
+  const group=byClass.find(c=>c.classId===row.fields.class);
+  if(group&&isActiveEnrolledStudent(row.fields))group.activeStudents++;
+ }
+ const ordinary=await list('cdc_observations',['schoolId','studentId','academicYear','className','section','subject','unit','topic','date','level','stage'],4000);
+ const indicators=await list('cdc_serofero_indicators',['schoolId','studentId','academicYear','className','section','subject','unit','outcomeId','stage','date','indicators','usedTools'],4000);
+ const summary={};
+ for(const [name,records,validator,maxGrade,field] of [['observations',ordinary,prepareObservationPortfolio,5,'currentObservations'],['indicators',indicators,prepareIndicatorPortfolio,3,'currentIndicatorBlocks']]){
+  const counts={total:records.length,current:0,historical:0,otherYear:0,missingYear:0,unmatchedStudent:0,outsideActiveClass:0,reviewRequired:0};
+  const seen=new Set(),groups=new Map();
+  for(const row of records){
+   if(seen.has(row.id)||row.fields?.schoolId!==schoolId)throw Error('Incomplete or foreign staged inventory');
+   seen.add(row.id);
+   const d=row.fields;
+   if(d.academicYear!=='2083'){if(d.academicYear===undefined||d.academicYear===null||d.academicYear==='')counts.missingYear++;else counts.otherYear++;continue}
+   const student=people.get(d.studentId);
+   if(!student){counts.unmatchedStudent++;continue}
+   if(!isActiveEnrolledStudent(student)||!Array.from({length:maxGrade},(_,i)=>String(i+1)).includes(student.class)){counts.outsideActiveClass++;continue}
+   const entries=groups.get(student.id)??[];entries.push({id:row.id,data:()=>d});groups.set(student.id,entries);
+  }
+  for(const [id,docs] of groups){
+   const student=people.get(id);
+   try{
+    const report=validator({schoolId,grade:student.class,student,docs});
+    counts.current+=report.rows.length;counts.historical+=report.historical;
+    const group=byClass.find(c=>c.classId===student.class);group[field]+=report.rows.length;
+    if(report.rows.length)currentStudents.add(id);
+   }catch{counts.reviewRequired+=docs.length}
+  }
+  if(counts.total!==counts.current+counts.historical+counts.otherYear+counts.missingYear+counts.unmatchedStudent+counts.outsideActiveClass+counts.reviewRequired)throw Error('Evidence inventory count mismatch');
+  summary[name]=counts;
+ }
+ for(const id of currentStudents)byClass.find(c=>c.classId===people.get(id).class).studentsWithCurrentEvidence++;
+ const after=await registry();
+ if(after?.fields?.id!==schoolId||after.fields.active!==true||after.updateTime!==before.updateTime)throw Error('Registry changed during audit');
+ return {schoolId,byClass,...summary,consistentSnapshot:false,sourceV46Compared:false,officialAssessmentApproved:false,writeAuthorized:false};
+}
 async function main(){
  const sid=process.argv[2];requireScope(sid);
  const localReview=process.argv.length===4&&process.argv[3]==='--local-review';
@@ -489,7 +537,8 @@ async function main(){
  const rosterManifestAudit=process.argv.length===4&&process.argv[3]==='--roster-manifest-audit';
  const displayRosterAudit=process.argv.length===4&&process.argv[3]==='--display-roster-audit';
  const bootstrapEligibility=process.argv.length===4&&process.argv[3]==='--bootstrap-eligibility';
- if((process.argv.length!==3&&!localReview&&!reportCoverage&&!sectionCoverage&&!rosterManifestAudit&&!displayRosterAudit&&!bootstrapEligibility)||process.env.FIRESTORE_EMULATOR_HOST||localReview&&process.env.GITHUB_ACTIONS==='true')throw Error('Specify one target school ID; private review is local only');
+ const primaryEvidenceAudit=process.argv.length===4&&process.argv[3]==='--primary-evidence-audit';
+ if((process.argv.length!==3&&!localReview&&!reportCoverage&&!sectionCoverage&&!rosterManifestAudit&&!displayRosterAudit&&!bootstrapEligibility&&!primaryEvidenceAudit)||process.env.FIRESTORE_EMULATOR_HOST||localReview&&process.env.GITHUB_ACTIONS==='true')throw Error('Specify one target school ID; private review is local only');
  // The token remains in this process; never print it or put it in URLs.
  const token=await operatorToken();
  if(typeof token!=='string'||!token||/\s/.test(token))throw Error('Operator authentication unavailable');
@@ -520,6 +569,12 @@ async function main(){
   }while(next);
   return out;
  };
+ if(primaryEvidenceAudit){
+  const result=await readPrimaryEvidenceAudit({schoolId:sid,list,registry,before});
+  console.log('PRIMARY EVIDENCE AUDIT (aggregate only): '+JSON.stringify(result));
+  console.log('TARGET READ ONLY; FIREBASE WRITES: ZERO; NO STUDENT IDENTITIES OR PRIVATE EVIDENCE VALUES LOGGED; NO GRADES OR SOURCE PARITY APPROVAL');
+  return;
+ }
  if(bootstrapEligibility){
   const result=await readNamedBootstrapEligibility({schoolId:sid,list,registry,before});
   console.log('NAMED BOOTSTRAP ELIGIBILITY (aggregate only): '+JSON.stringify(result));

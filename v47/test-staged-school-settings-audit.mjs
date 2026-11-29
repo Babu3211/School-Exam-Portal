@@ -328,3 +328,21 @@ import {readNamedBootstrapEligibility} from './diagnostics/staged-school-setting
  }
  console.log('PASS named roster index exemptions: direct document reads only, no student-name/ID array field indexes configured');
 }
+
+{
+ const {readPrimaryEvidenceAudit}=await import('./diagnostics/staged-school-settings-audit.mjs');
+ const before={fields:{id:schoolId,active:true},updateTime:'stable'};
+ const students=[row('s1',{class:'1',active:true}),row('s4',{class:'4',active:true}),row('s9',{class:'9',active:true})];
+ const obs={studentId:'s1',academicYear:'2083',className:'कक्षा १',subject:'synthetic-subject',unit:'synthetic-theme',topic:'synthetic-outcome',level:3,date:'2083-05-01',stage:'regular'};
+ const ind={studentId:'s1',academicYear:'2083',className:'1',subject:'synthetic-subject',unit:'synthetic-theme',outcomeId:'cdc2076-g1-1',stage:'regular',date:'2083-05-01',indicators:[false,false,false,false]};
+ const records={students,cdc_observations:[row('o1',obs),row('o2',{...obs,className:'2'}),row('o3',{...obs,academicYear:'2082'}),row('o4',{...obs,studentId:'missing'}),row('o5',{...obs,studentId:'s4',className:'4',level:5}),row('o6',{...obs,studentId:'s9'})],cdc_serofero_indicators:[row('i1',ind)]};
+ const args={schoolId,before,list:async name=>records[name],registry:async()=>before};
+ const result=await readPrimaryEvidenceAudit(args);
+ assert.deepEqual(result.observations,{total:6,current:1,historical:1,otherYear:1,missingYear:0,unmatchedStudent:1,outsideActiveClass:1,reviewRequired:1});
+ assert.equal(result.indicators.current,1);assert.equal(result.byClass[0].studentsWithCurrentEvidence,1);assert.equal(result.byClass[3].activeStudents,1);
+ assert.equal(result.officialAssessmentApproved,false);assert.equal(result.writeAuthorized,false);assert.equal(result.sourceV46Compared,false);
+ assert.doesNotMatch(JSON.stringify(result),/synthetic-|studentId|s1|o1|i1/);
+ await assert.rejects(readPrimaryEvidenceAudit({...args,registry:async()=>({...before,updateTime:'changed'})}),/Registry changed/);
+ await assert.rejects(readPrimaryEvidenceAudit({...args,list:async name=>name==='cdc_observations'?[row('foreign',{...obs,schoolId:'99999'})]:records[name]}),/foreign/);
+ console.log('PASS primary evidence inventory reuses Portfolio validators, counts historical and invalid records without exposing identities or assigning grades');
+}
