@@ -17,3 +17,20 @@ assert(/id="save"\s+disabled/.test(page),'Unverified individual Save button enab
 const service=read('class-mark-save.mjs');
 assert(/complete\.count>3/.test(service),'Small-class limit unexpectedly removed');
 console.log('PASS V47 production marks safety guard');
+
+// Current live rollout is deliberately manual and source-pinned. Ordinary
+// push-triggered CI must not change production Firestore policy.
+const activation=readFileSync(new URL('../.github/workflows/v47-verified-rules-activation.yml',import.meta.url),'utf8');
+const activationScript=read('diagnostics/activate-reviewed-rules.mjs');
+assert.doesNotMatch(activation,/^  push:/m);
+assert.match(activation,/workflow_dispatch:/);
+assert.ok(activation.includes("github.event_name == 'workflow_dispatch'"));
+assert.ok(activation.includes("inputs.approval == 'ACTIVATE REVIEWED V47 RULES'"));
+assert.ok(activation.includes('089874e0e441a5555de2d1142e7a180841faf6d7'));
+assert.ok(activationScript.includes("expectedPreviousBlob='174dbb914674c4389695d808a083a2784a251217'"));
+assert.ok(activationScript.includes("reviewedTargetBlob='089874e0e441a5555de2d1142e7a180841faf6d7'"));
+assert.ok(activationScript.includes("process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'"));
+assert.ok(activationScript.includes("process.env.V47_RULES_APPROVAL!=='ACTIVATE REVIEWED V47 RULES'"));
+assert.ok(activationScript.includes('if(blob!==expectedPreviousBlob)throw Error'));
+assert.ok(activation.includes('node v47/test-firestore-emulator.mjs && node v47/test-class-draft-service-emulator.mjs'));
+console.log('PASS exact reviewed Rules activation is manual, consent gated and pinned; raw mark writes remain denied');

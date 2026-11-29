@@ -5,13 +5,12 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const project='smss-exam-portal-v47',root='projects/'+project;
 const releaseName=root+'/releases/cloud.firestore';
-// Verified deployment 45408831333, commit 85d1a519: exact prior ruleset and source blob.
-const expectedPrevious=root+'/rulesets/4059796c-b1b7-4742-a599-ab0da55bcbcf';
-const expectedPreviousBlob='879412ed98e7e7fe33dbf49a048479234aef4d7a';
-// Also accept the exact earlier V47 rules source pinned and verified by
-// cloud-shell-stage-school.py during the completed migration. No unknown source.
-const stagedMigrationPreviousBlob='6866b33e01f195fc87424905761bea71d0d575e5';
-const reviewedTargetBlob='174dbb914674c4389695d808a083a2784a251217';
+// Exact live Rules API GET evidence: workflow 46255741298, Nov 29.
+// Unknown previous source cannot be overwritten. New rules blob is the
+// same tested source as publication/browser head 7afe880.
+const expectedPreviousBlob='174dbb914674c4389695d808a083a2784a251217';
+const reviewedTargetBlob='089874e0e441a5555de2d1142e7a180841faf6d7';
+if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'||process.env.V47_RULES_APPROVAL!=='ACTIVATE REVIEWED V47 RULES'||process.env.V47_EXPECTED_RULES_BLOB!==reviewedTargetBlob)throw Error('Explicit owner-approved V47 Rules workflow required');
 const requireAdmin=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
 const {cert}=requireAdmin('firebase-admin/app');
 if(process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST||process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work')throw Error('Isolated V47 branch and real project required');
@@ -40,7 +39,7 @@ async function verifyPriorSource(name){
  const bytes=Buffer.from(files[0].content,'utf8');
  const blob=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
  console.log('Prior V47 rules source blob: '+blob);
- if(!((name===expectedPrevious&&blob===expectedPreviousBlob)||blob===stagedMigrationPreviousBlob))throw Error('Unrecognized prior rules source; refuse to overwrite');
+ if(blob!==expectedPreviousBlob)throw Error('Unrecognized prior rules source; refuse to overwrite');
 }
 async function main(){
  const bytes=Buffer.from(content,'utf8');

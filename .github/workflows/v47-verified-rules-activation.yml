@@ -1,10 +1,15 @@
 name: V47 reviewed Firestore rules activation (separate project only)
 on:
   workflow_dispatch:
-  push:
-    branches: [smss-v47-multischool-work]
-    paths:
-      - '.github/workflows/v47-verified-rules-activation.yml'
+    inputs:
+      approval:
+        description: 'Type ACTIVATE REVIEWED V47 RULES only after owner approval'
+        required: true
+        type: string
+      reviewed_blob:
+        description: 'Exact reviewed V47 candidate rules Git blob'
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -12,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verified-rules:
-    if: github.ref == 'refs/heads/smss-v47-multischool-work'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/smss-v47-multischool-work' && inputs.approval == 'ACTIVATE REVIEWED V47 RULES' && inputs.reviewed_blob == '089874e0e441a5555de2d1142e7a180841faf6d7'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -37,7 +42,7 @@ jobs:
           node v47/test-production-marks-guard.mjs
           node v47/test-super-admin-session-guard.mjs
           node --check v47/diagnostics/activate-reviewed-rules.mjs
-          test "$(git hash-object v47/firestore.rules)" = '174dbb914674c4389695d808a083a2784a251217'
+          test "$(git hash-object v47/firestore.rules)" = '089874e0e441a5555de2d1142e7a180841faf6d7'
           node scripts/test-v47-production-boundary.mjs
           node --check v47/diagnostics/check-live-access.mjs
           npm run test:v47:rules-iemis-syntax
@@ -46,9 +51,12 @@ jobs:
         run: |
           npm run test:v47:emulator
           npx firebase emulators:exec --project v47-isolation-test --config v47/firebase.v47.json --only firestore "node scripts/test-v47-rules-emulator.mjs"
+          npx firebase emulators:exec --project smss-v47-emulator-tests --only firestore --config v47/firebase.emulator.json "node v47/test-firestore-emulator.mjs && node v47/test-class-draft-service-emulator.mjs"
       - name: Activate only reviewed Firestore rules in V47 and verify
         env:
           V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_RULES_APPROVAL: ${{ inputs.approval }}
+          V47_EXPECTED_RULES_BLOB: ${{ inputs.reviewed_blob }}
         run: |
           test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
           test -n "$V47_SERVICE_ACCOUNT"
