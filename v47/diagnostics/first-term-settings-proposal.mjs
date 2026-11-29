@@ -33,3 +33,24 @@ export function buildFirstTermSettingsProposal({schoolId,subjects,settings}){
 }
 
 export function planFirstTermSettings(args){return buildFirstTermSettingsProposal(args).summary}
+
+// School administrator review sheet, with no student records, user identities,
+// raw source IDs or invented component maxima. Primary achievement counts and
+// their derived maximum are displayed separately, never added together.
+export function firstTermSettingsReviewSheet(args){
+ const {proposed,summary}=buildFirstTermSettingsProposal(args);
+ const candidates=new Map(proposed.map(x=>[x.settings.id,x]));
+ const rows=[];
+ for(const s of args.subjects.filter(s=>s.fields.active===true&&/^(?:[1-9]|10)$/.test(s.fields.class))){
+  const classId=s.fields.class,id=classId+'_'+s.id+'_1st',candidate=candidates.get(id);
+  const protectedExisting=args.settings.some(r=>r.id===id||(r.fields.classId===classId&&r.fields.subjectId===s.id&&r.fields.examId==='1st'));
+  const base={classId,subject:String(s.fields.name),status:protectedExisting?'existing_protected':candidate?'review_candidate':'manual_review_required'};
+  if(!candidate){rows.push(base);continue}
+  const components=candidate.settings.components.map(c=>({name:c.name,fullMarks:c.fullMarks}));
+  const count=candidate.settings.components.find(c=>c.key==='count'),obtained=candidate.settings.components.find(c=>c.key==='obtained');
+  rows.push({...base,sourceScope:candidate.sourceScope,sourceSubject:candidate.sourceSubject,components,
+   ...(Number(classId)<=5&&count&&obtained?{mode:'learning_achievement',learningAchievementCount:count.fullMarks,totalFullMarks:obtained.fullMarks}:{mode:'ordinary_components',totalFullMarks:components.reduce((sum,c)=>sum+c.fullMarks,0)})});
+ }
+ rows.sort((a,b)=>Number(a.classId)-Number(b.classId)||a.subject.localeCompare(b.subject,'en'));
+ return {schoolId:args.schoolId,term:'1st',academicYear:'2083',proposalDigest:summary.digest,rows,sourceV46Compared:false,termAssignmentApproved:false,writeAuthorized:false,officialPublicationAuthorized:false};
+}

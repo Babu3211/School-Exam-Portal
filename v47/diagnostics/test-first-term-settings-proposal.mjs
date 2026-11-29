@@ -15,3 +15,18 @@ assert.equal(planFirstTermSettings({...args,settings:[legacy,existing]}).byClass
 assert.equal(planFirstTermSettings({...args,settings:[legacy,{...legacy,id:'duplicate'}]}).proposedCount,0);
 assert.throws(()=>planFirstTermSettings({...args,settings:[{...legacy,fields:{...legacy.fields,schoolId:'99999999'}}]}),/school inventory/);
 console.log('PASS exact first-term proposal uses existing editor, preserves collisions and refuses ambiguous legacy sources');
+
+{
+ const {firstTermSettingsReviewSheet}=await import('./first-term-settings-proposal.mjs');
+ const sheet=firstTermSettingsReviewSheet(args);
+ assert.equal(sheet.rows.length,2);
+ assert.deepEqual(sheet.rows.find(r=>r.subject==='Science'),{classId:'9',subject:'Science',status:'review_candidate',sourceScope:'Class-specific',sourceSubject:'Science',components:[{name:'Theory',fullMarks:50}],mode:'ordinary_components',totalFullMarks:50});
+ assert.equal(sheet.rows.find(r=>r.subject==='Mathematics').status,'manual_review_required');
+ assert.equal(firstTermSettingsReviewSheet({...args,settings:[legacy,existing]}).rows.find(r=>r.subject==='Science').status,'existing_protected');
+ assert.equal(sheet.proposalDigest,r.digest);assert.equal(sheet.writeAuthorized,false);
+ const primary={schoolId,subjects:[{id:'p',fields:{schoolId,class:'1',active:true,name:'गणित'}}],settings:[{id:'legacy',fields:{schoolId,classGroup:'1-3',className:'1',subject:'गणित',components:[{name:'No. of Learning Achievement',fullMarks:3},{name:'Full Marks',fullMarks:12},{name:'Obtained Learning Achievement',fullMarks:12}]}}]};
+ const row=firstTermSettingsReviewSheet(primary).rows[0];
+ assert.equal(row.mode,'learning_achievement');assert.equal(row.learningAchievementCount,3);assert.equal(row.totalFullMarks,12);
+ assert.doesNotMatch(JSON.stringify(sheet),/"subjectId"|"sourceId"|"studentId"|"uid"/);
+ console.log('PASS complete subject-only settings review sheet and primary full marks not double counted');
+}
