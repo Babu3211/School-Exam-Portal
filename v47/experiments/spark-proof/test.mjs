@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {serverTimestamp} from 'firebase/firestore';
+import {createStudentWithRosterManifest} from './create-student-with-roster.mjs';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 const projectId='demo-v47-spark-proof';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Emulator required');
@@ -140,6 +141,28 @@ try{
  await assertFails(admin.doc(studentPath).delete());
  await assertFails(admin.doc(studentPath).update({class:'8'}));
  await assertFails(admin.doc(rosterPath).update({ids,version:1}));
+ // Exercise the actual existing student validator through a CAS adapter.
+ // The compat test shim uses real emulator transactions; production is modular.
+ const adapterApi={
+  doc:(first,...parts)=>parts.length?first.doc(parts.join('/')):first.doc(),
+  collection:(db,...parts)=>db.collection(parts.join('/')),
+  runTransaction:(db,fn)=>db.runTransaction(tx=>fn({
+   get:async ref=>{const snap=await tx.get(ref);return {exists:()=>snap.exists,data:()=>snap.data()};},
+   set:(ref,data)=>tx.set(ref,data)
+  }))
+ };
+ const actor={uid,schoolId:sid,role:'school_admin',active:true};
+ const args={db:admin,api:adapterApi,auth:{currentUser:{uid}},actor,schoolId:sid,input:{name:'Second synthetic student',class:'9',studentNameNepali:'परीक्षण',rollNo:''}};
+ const added=await createStudentWithRosterManifest(args);
+ assert.equal(added.manifestUpdated,true);assert.equal(added.productionApproved,false);
+ assert.equal((await admin.doc(base+'/students/'+added.id).get()).data().studentNameNepali,'परीक्षण');
+ assert.equal(Object.hasOwn((await admin.doc(base+'/students/'+added.id).get()).data(),'rollNo'),false);
+ const updatedRoster=(await admin.doc(rosterPath).get()).data();
+ assert.equal(updatedRoster.version,3);assert.deepEqual(updatedRoster.ids,[...nextRoster.ids,added.id].sort());
+ await assert.rejects(createStudentWithRosterManifest({...args,actor:{...actor,role:'teacher'}}));
+ await assert.rejects(createStudentWithRosterManifest({...args,input:{name:'Missing manifest',class:'8'}}));
+ assert.deepEqual((await admin.doc(rosterPath).get()).data(),updatedRoster);
+ console.log('PASS actual V47 student validator through atomic manifest transaction; optional details preserved; missing manifest fails closed.');
  // The old proof cannot be recreated against a changed roster.
  await assertFails(admin.doc(proofPath).update({cursor:12}));
  await assertFails(admin.doc(candidatePath).get());
