@@ -31,17 +31,21 @@ try{
  await assertFails(admin.doc(proofPath).set({...proof,cursor:11}));
  await assertSucceeds(admin.doc(proofPath).set(proof));
  await assertFails(admin.doc(proofPath).update({cursor:11}));
- await assertSucceeds(admin.doc(proofPath).update({cursor:5}));
- // Privileged synthetic tampering simulates a bad source review after step 1.
- const bad=structuredClone(draft);bad.entries[6].values.a=138;
+ await assertFails(admin.doc(proofPath).update({cursor:2}));
+ await assertSucceeds(admin.doc(proofPath).update({cursor:1}));
+ // Privileged synthetic tampering simulates a bad next row in the source.
+ const bad=structuredClone(draft);bad.entries[1].values.a=138;
  await seed(async db=>{await db.doc(draftPath).set(bad);await db.doc(reviewPath).set({...review,draft:bad})});
- await assertFails(admin.doc(proofPath).update({cursor:10}));
+ await assertFails(admin.doc(proofPath).update({cursor:2}));
+ assert.equal((await admin.doc(proofPath).get()).data().cursor,1);
  // A proof must not survive a changed immutable revision. These fixtures are
  // server-seeded, so reset the proof rather than imply a production repair.
  await seed(async db=>{await db.doc(proofPath).delete();await db.doc(draftPath).set(draft);await db.doc(reviewPath).set(review)});
  await assertSucceeds(admin.doc(proofPath).set(proof));
- await assertSucceeds(admin.doc(proofPath).update({cursor:5}));
- await assertSucceeds(admin.doc(proofPath).update({cursor:10}));
+ for(let cursor=1;cursor<=10;cursor++){
+  await assertSucceeds(admin.doc(proofPath).update({cursor}));
+  assert.equal((await admin.doc(proofPath).get()).data().cursor,cursor);
+ }
  await seed(db=>db.doc(rosterPath).update({version:2}));
  await assertFails(admin.doc(proofPath).update({cursor:11}));
  await seed(db=>db.doc(rosterPath).update({version:1}));

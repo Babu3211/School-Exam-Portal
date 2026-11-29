@@ -80,12 +80,10 @@ service cloud.firestore {
    let ids=roster(sid,p).ids;
    let entries=source(sid,p).entries;
    let components=config(sid,p).components;
-   return prev < ids.size() && p.cursor == (prev+5 < ids.size() ? prev+5 : ids.size())
-    && rowAt(prev,entries,ids,components)
-    && (prev+1 >= p.cursor || rowAt(prev+1,entries,ids,components))
-    && (prev+2 >= p.cursor || rowAt(prev+2,entries,ids,components))
-    && (prev+3 >= p.cursor || rowAt(prev+3,entries,ids,components))
-    && (prev+4 >= p.cursor || rowAt(prev+4,entries,ids,components));
+   // One row per write: five rows exceeded the actual emulator's
+   // 1000-expression budget. Never weaken the per-row checks.
+   return prev < ids.size() && p.cursor == prev+1
+    && rowAt(prev,entries,ids,components);
   }
   match /schools/{sid}/publication_proofs/{id} {
    allow get: if request.auth != null && admin(sid);
