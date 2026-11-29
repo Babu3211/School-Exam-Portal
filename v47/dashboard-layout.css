@@ -367,76 +367,70 @@ html,body{max-width:100%;margin:0}
 }
 @media(max-width:335px){.verified-school #verifiedOverview>.quick-panel .quick-links[aria-label="Daily school work"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-/* Owner-approved permanent mobile rail. V46 uses min-width:0 and two-column
-   quick cards; retain those fit principles, but keep the blue menu on the left
-   at all viewport sizes, as explicitly requested for V47. */
-@media(max-width:850px){
- .verified-school .portal-shell{display:grid;grid-template-columns:clamp(78px,24vw,112px) minmax(0,1fr);align-items:start;min-height:100dvh}
- .verified-school .portal-sidebar{position:sticky;top:0;align-self:start;width:100%;min-width:0;height:100dvh;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;display:flex;flex-direction:column;padding:5px 4px;scrollbar-width:thin}
- .verified-school .portal-brand{flex-direction:column;align-items:center;text-align:center;gap:4px;min-height:0;flex-shrink:0;padding:5px 1px 10px;margin:0 0 3px;border-bottom:1px solid #ffffff30}
- .verified-school .portal-brand>div{flex:none;width:100%;min-width:0}
- .verified-school .portal-brand .portal-mark{width:33px;height:33px;border-radius:7px}
- .verified-school .portal-brand strong{font-size:10px;line-height:1.2;overflow-wrap:normal}
- .verified-school .portal-brand small{font-size:9px;line-height:1.2;display:block}
- .verified-school .mobile-menu-toggle{display:none!important}
- .verified-school .portal-sidebar .portal-menu-label{display:none}
- .verified-school .portal-sidebar .portal-menu{display:flex!important;position:static;flex-direction:column;flex:0 0 auto;width:100%;max-height:none;overflow:visible;padding:0;border:0;background:none;box-shadow:none;gap:2px}
- .verified-school .portal-menu>details{min-width:0}
- .verified-school .portal-menu>a,.verified-school .portal-menu summary,.verified-school #sidebarLogout{min-height:43px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px;font-size:10px;line-height:1.12;padding:4px 1px;border-radius:6px;overflow-wrap:normal}
- .verified-school .portal-menu summary:after{display:none}
- .verified-school .sidebar-icon{width:16px;height:16px;flex:0 0 16px}
- .verified-school .portal-submenu{padding:0 1px 3px}
- .verified-school .portal-submenu a{display:block;min-height:36px;font-size:10px;line-height:1.25;text-align:center;padding:6px 1px;overflow-wrap:anywhere;background:#ffffff12}
- .verified-school .portal-submenu .module-icon{display:none}
- .verified-school .portal-sidebar-foot{display:none}
- .verified-school .portal-sidebar::after{content:"";display:block;flex:1 0 64px;min-height:64px;margin:4px -4px -5px;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20188%20340%22%20preserveAspectRatio%3D%22xMidYMax%20meet%22%3E%0A%3Cg%20fill%3D%22%2379c7ff%22%20opacity%3D%22.26%22%3E%0A%3Cpath%20d%3D%22M97%206v33h-3V6z%22%2F%3E%3Cpath%20d%3D%22M96%208c12-10%2020%207%2029%201v15c-12%207-20-8-29%200z%22%2F%3E%0A%3Cpath%20d%3D%22M48%2074%2094%2042l46%2032v10H48z%22%2F%3E%3Cpath%20d%3D%22M54%2078h80v104H54z%22%2F%3E%0A%3Cpath%20d%3D%22m8%20119%2030-28%2023%2020v13H8zM128%20111l23-20%2030%2028v5h-53z%22%2F%3E%0A%3Cpath%20d%3D%22M17%20122h42v59H17zM129%20122h43v59h-43z%22%2F%3E%0A%3Cpath%20d%3D%22M8%20182h172v5H8zM2%20190h184v5H2z%22%2F%3E%0A%3C%2Fg%3E%0A%3Cg%20fill%3D%22%23054b91%22%20opacity%3D%22.52%22%3E%0A%3Ccircle%20cx%3D%2294%22%20cy%3D%2278%22%20r%3D%2213%22%2F%3E%3Cpath%20d%3D%22M92%2068h4v10l7%204-2%203-9-5z%22%20fill%3D%22%2380c9ff%22%2F%3E%0A%3Cpath%20d%3D%22M67%20101h12v16H67zM108%20101h12v16h-12zM67%20132h12v16H67zM108%20132h12v16h-12zM25%20135h10v15H25zM41%20135h10v15H41zM137%20135h10v15h-10zM154%20135h10v15h-10zM25%20160h10v15H25zM41%20160h10v15H41zM137%20160h10v15h-10zM154%20160h10v15h-10z%22%2F%3E%0A%3Cpath%20d%3D%22M83%20182v-28a11%2011%200%200%201%2022%200v28z%22%2F%3E%0A%3C%2Fg%3E%0A%3Cpath%20d%3D%22M0%20225Q50%20170%20111%20190T188%20202V340H0Z%22%20fill%3D%22%232b9df0%22%20opacity%3D%22.19%22%2F%3E%0A%3Cpath%20d%3D%22M0%20280Q55%20211%20111%20213T188%20207V340H0Z%22%20fill%3D%22%2355b8ff%22%20opacity%3D%22.23%22%2F%3E%0A%3Cpath%20d%3D%22M0%20340Q75%20235%20129%20245T188%20230V340Z%22%20fill%3D%22%230088e5%22%20opacity%3D%22.34%22%2F%3E%0A%3Cpath%20d%3D%22M0%20338Q72%20270%20120%20271T188%20244V340Z%22%20fill%3D%22%23087bce%22%20opacity%3D%22.46%22%2F%3E%0A%3C%2Fsvg%3E");background-position:center bottom;background-size:100% auto;background-repeat:no-repeat}
- .verified-school .portal-shell main{margin:0;padding:6px;min-width:0;width:100%;max-width:none}
+
+/* Actual V46 iPhone screenshot acceptance: at phone widths the entire menu
+   is open above full-width content; at tablet/desktop widths it stays left.
+   Keep the approved blue SMSS theme, topics, artwork and illustrated tiles. */
+@media(min-width:701px) and (max-width:850px){
+ .verified-school .portal-shell{display:grid;grid-template-columns:168px minmax(0,1fr);align-items:start}
+ .verified-school .portal-sidebar{position:sticky;top:0;height:100dvh;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;padding:8px}
+ .verified-school .portal-brand{flex-direction:column;text-align:center;padding:8px 4px 12px}
+ .verified-school .portal-brand>div{flex:none}
+ .verified-school .portal-sidebar .portal-menu{display:flex!important;flex-direction:column;position:static;gap:3px}
+ .verified-school .portal-menu>a,.verified-school .portal-menu summary,.verified-school #sidebarLogout{min-height:40px;font-size:12px;padding:6px}
+ .verified-school .portal-sidebar::after{content:"";display:block;flex:1 0 80px;min-height:80px;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20188%20340%22%20preserveAspectRatio%3D%22xMidYMax%20meet%22%3E%0A%3Cg%20fill%3D%22%2379c7ff%22%20opacity%3D%22.26%22%3E%0A%3Cpath%20d%3D%22M97%206v33h-3V6z%22%2F%3E%3Cpath%20d%3D%22M96%208c12-10%2020%207%2029%201v15c-12%207-20-8-29%200z%22%2F%3E%0A%3Cpath%20d%3D%22M48%2074%2094%2042l46%2032v10H48z%22%2F%3E%3Cpath%20d%3D%22M54%2078h80v104H54z%22%2F%3E%0A%3Cpath%20d%3D%22m8%20119%2030-28%2023%2020v13H8zM128%20111l23-20%2030%2028v5h-53z%22%2F%3E%0A%3Cpath%20d%3D%22M17%20122h42v59H17zM129%20122h43v59h-43z%22%2F%3E%0A%3Cpath%20d%3D%22M8%20182h172v5H8zM2%20190h184v5H2z%22%2F%3E%0A%3C%2Fg%3E%0A%3Cg%20fill%3D%22%23054b91%22%20opacity%3D%22.52%22%3E%0A%3Ccircle%20cx%3D%2294%22%20cy%3D%2278%22%20r%3D%2213%22%2F%3E%3Cpath%20d%3D%22M92%2068h4v10l7%204-2%203-9-5z%22%20fill%3D%22%2380c9ff%22%2F%3E%0A%3Cpath%20d%3D%22M67%20101h12v16H67zM108%20101h12v16h-12zM67%20132h12v16H67zM108%20132h12v16h-12zM25%20135h10v15H25zM41%20135h10v15H41zM137%20135h10v15h-10zM154%20135h10v15h-10zM25%20160h10v15H25zM41%20160h10v15H41zM137%20160h10v15h-10zM154%20160h10v15h-10z%22%2F%3E%0A%3Cpath%20d%3D%22M83%20182v-28a11%2011%200%200%201%2022%200v28z%22%2F%3E%0A%3C%2Fg%3E%0A%3Cpath%20d%3D%22M0%20225Q50%20170%20111%20190T188%20202V340H0Z%22%20fill%3D%22%232b9df0%22%20opacity%3D%22.19%22%2F%3E%0A%3Cpath%20d%3D%22M0%20280Q55%20211%20111%20213T188%20207V340H0Z%22%20fill%3D%22%2355b8ff%22%20opacity%3D%22.23%22%2F%3E%0A%3Cpath%20d%3D%22M0%20340Q75%20235%20129%20245T188%20230V340Z%22%20fill%3D%22%230088e5%22%20opacity%3D%22.34%22%2F%3E%0A%3Cpath%20d%3D%22M0%20338Q72%20270%20120%20271T188%20244V340Z%22%20fill%3D%22%23087bce%22%20opacity%3D%22.46%22%2F%3E%0A%3C%2Fsvg%3E");background-position:center bottom;background-size:100% auto;background-repeat:no-repeat}
+ .verified-school #verifiedOverview>.quick-panel .quick-links[aria-label="Daily school work"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:700px){
+ .verified-school .portal-shell{display:block;min-height:100dvh}
+ .verified-school .portal-sidebar{position:relative;top:auto;z-index:auto;width:100%;height:auto;min-height:0;overflow:visible;padding:12px 13px;display:block;border-radius:0;box-shadow:none}
+ .verified-school .portal-brand{flex-direction:row;align-items:center;text-align:left;gap:10px;min-height:0;padding:2px 0 12px;margin:0 0 10px;border-bottom:1px solid #ffffff36}
+ .verified-school .portal-brand .portal-mark{width:42px;height:42px;border-radius:9px}
+ .verified-school .portal-brand>div{flex:1;min-width:0}
+ .verified-school .portal-brand strong{max-width:none;font-size:16px;line-height:1.3}
+ .verified-school .portal-brand small{font-size:12px}
+ .verified-school .portal-sidebar .portal-menu-label{display:block;margin:8px 0;padding:0;font-size:11px}
+ .verified-school .portal-sidebar .portal-menu{display:grid!important;grid-template-columns:minmax(0,1fr);position:static;width:100%;max-height:none;overflow:visible;padding:0;border:0;background:none;box-shadow:none;gap:3px}
+ .verified-school .portal-menu>a,.verified-school .portal-menu summary,.verified-school #sidebarLogout{min-height:44px;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;text-align:left;gap:12px;font-size:14px;line-height:1.35;padding:8px 10px;border-radius:7px}
+ .verified-school .portal-menu summary:after{display:block}
+ .verified-school .sidebar-icon{width:21px;height:21px;flex:0 0 21px}
+ .verified-school .portal-submenu{padding:2px 0 4px 20px}
+ .verified-school .portal-submenu a{font-size:13px;padding:8px 10px;min-height:40px}
+ .verified-school .portal-sidebar::after{content:"";display:block;height:54px;margin:8px -13px -12px;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20188%20340%22%20preserveAspectRatio%3D%22xMidYMax%20meet%22%3E%0A%3Cg%20fill%3D%22%2379c7ff%22%20opacity%3D%22.26%22%3E%0A%3Cpath%20d%3D%22M97%206v33h-3V6z%22%2F%3E%3Cpath%20d%3D%22M96%208c12-10%2020%207%2029%201v15c-12%207-20-8-29%200z%22%2F%3E%0A%3Cpath%20d%3D%22M48%2074%2094%2042l46%2032v10H48z%22%2F%3E%3Cpath%20d%3D%22M54%2078h80v104H54z%22%2F%3E%0A%3Cpath%20d%3D%22m8%20119%2030-28%2023%2020v13H8zM128%20111l23-20%2030%2028v5h-53z%22%2F%3E%0A%3Cpath%20d%3D%22M17%20122h42v59H17zM129%20122h43v59h-43z%22%2F%3E%0A%3Cpath%20d%3D%22M8%20182h172v5H8zM2%20190h184v5H2z%22%2F%3E%0A%3C%2Fg%3E%0A%3Cg%20fill%3D%22%23054b91%22%20opacity%3D%22.52%22%3E%0A%3Ccircle%20cx%3D%2294%22%20cy%3D%2278%22%20r%3D%2213%22%2F%3E%3Cpath%20d%3D%22M92%2068h4v10l7%204-2%203-9-5z%22%20fill%3D%22%2380c9ff%22%2F%3E%0A%3Cpath%20d%3D%22M67%20101h12v16H67zM108%20101h12v16h-12zM67%20132h12v16H67zM108%20132h12v16h-12zM25%20135h10v15H25zM41%20135h10v15H41zM137%20135h10v15h-10zM154%20135h10v15h-10zM25%20160h10v15H25zM41%20160h10v15H41zM137%20160h10v15h-10zM154%20160h10v15h-10z%22%2F%3E%0A%3Cpath%20d%3D%22M83%20182v-28a11%2011%200%200%201%2022%200v28z%22%2F%3E%0A%3C%2Fg%3E%0A%3Cpath%20d%3D%22M0%20225Q50%20170%20111%20190T188%20202V340H0Z%22%20fill%3D%22%232b9df0%22%20opacity%3D%22.19%22%2F%3E%0A%3Cpath%20d%3D%22M0%20280Q55%20211%20111%20213T188%20207V340H0Z%22%20fill%3D%22%2355b8ff%22%20opacity%3D%22.23%22%2F%3E%0A%3Cpath%20d%3D%22M0%20340Q75%20235%20129%20245T188%20230V340Z%22%20fill%3D%22%230088e5%22%20opacity%3D%22.34%22%2F%3E%0A%3Cpath%20d%3D%22M0%20338Q72%20270%20120%20271T188%20244V340Z%22%20fill%3D%22%23087bce%22%20opacity%3D%22.46%22%2F%3E%0A%3C%2Fsvg%3E");background-position:right bottom;background-size:auto 150px;background-repeat:no-repeat}
+ .verified-school .portal-shell main{width:100%;min-width:0;max-width:none;margin:0;padding:12px}
  .verified-school #verifiedOverview,.verified-school #verifiedDashboard,.verified-school .login-card{min-width:0;max-width:100%}
- .verified-school #verifiedOverview .dashboard-heading{grid-template-columns:28px minmax(0,1fr) auto;gap:4px;padding:6px;margin:0 0 6px;border-radius:9px}
- .dashboard-school-logo{width:28px;height:28px}
- .dashboard-school-info strong{font-size:12px;line-height:1.2}
- .dashboard-school-info small{font-size:10px;line-height:1.25}
- .dashboard-version{font-size:8px;padding:5px;max-width:65px;border-radius:8px}
- .dashboard-version b{font-size:15px}
- .dashboard-bell{font-size:16px}
- .dashboard-role{font-size:9px;padding:3px;gap:3px;min-width:0;white-space:normal}
- .role-avatar{width:15px;height:15px;font-size:10px;flex:none}
- .verified-school .dashboard-heading #dashboardLogout{font-size:10px;min-height:30px;padding:3px 5px}
- .verified-school .dashboard-welcome h2{font-size:16px}
- #verifiedOverview .welcome-caption,#dashboardToday,.dashboard-context{font-size:10px}
- .dashboard-context>summary{padding:5px}
- .verified-school #dashboardMetricCards{gap:5px;margin:7px 0}
- .verified-school #dashboardMetricCards .metric-card{min-height:56px;padding:6px 4px 6px 32px}
- .verified-school #dashboardMetricCards .metric-card::before{width:22px;height:22px;left:5px;top:18px}
- .verified-school #dashboardMetricCards .metric-label{font-size:10px;line-height:1.2}
- .verified-school #dashboardMetricCards .metric-number{font-size:20px;line-height:1.2;margin-top:4px}
- .verified-school #verifiedOverview>.quick-panel .quick-links[aria-label="Daily school work"]{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
- .verified-school #verifiedOverview>.quick-panel .quick-action{font-size:11px;min-height:67px;padding:5px 2px;line-height:1.2}
- .verified-school #verifiedOverview>.quick-panel .quick-action .module-icon{width:28px;height:28px}
- .verified-school #verifiedOverview>.quick-panel h2{font-size:12px;padding:7px}
- .verified-school #verifiedOverview .work-progress h2,.dashboard-analytics h2,.activity-panel h2,.school-map-section h2{font-size:12px;padding:7px}
- .dashboard-lower-grid .progress-controls{gap:5px}
- .progress-controls label,.auth label{margin:0;min-width:0}
- .progress-controls select,.progress-controls input{min-width:0;max-width:100%;width:100%;font-size:11px;padding:4px}
- .progress-controls button{min-width:0;max-width:100%;font-size:11px;padding:5px}
- .verified-school button,.verified-school input,.verified-school select{max-width:100%}
+ .verified-school #verifiedOverview .dashboard-heading{gap:8px;padding:11px}
+ .verified-school .dashboard-school-info strong{font-size:15px}
+ .verified-school .dashboard-school-info small{font-size:12px}
+ .verified-school .dashboard-welcome h2{font-size:21px;margin:8px 0}
+ .verified-school #verifiedOverview .welcome-caption,#dashboardToday{font-size:13px}
+ .verified-school #dashboardMetricCards{gap:10px;margin:12px 0}
+ .verified-school #dashboardMetricCards .metric-card{min-height:78px;padding:12px 8px 10px 52px}
+ .verified-school #dashboardMetricCards .metric-card::before{width:34px;height:34px;left:10px;top:23px}
+ .verified-school #dashboardMetricCards .metric-label{font-size:12px;line-height:1.3}
+ .verified-school #dashboardMetricCards .metric-number{font-size:26px;line-height:1.2;margin-top:6px}
+ .verified-school #verifiedOverview>.quick-panel{padding:0 8px 10px;margin:12px 0}
+ .verified-school #verifiedOverview>.quick-panel h2{margin:0 -8px 10px;padding:12px;font-size:16px}
+ .verified-school #verifiedOverview>.quick-panel .quick-links[aria-label="Daily school work"]{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .verified-school #verifiedOverview>.quick-panel .quick-action{min-height:105px;font-size:13px;padding:10px 6px;gap:7px;line-height:1.35}
+ .verified-school #verifiedOverview>.quick-panel .quick-action .module-icon{width:38px;height:38px}
+ .dashboard-lower-grid,.dashboard-left-column,.dashboard-right-column{gap:12px}
+ .dashboard-lower-grid .work-progress h2,.dashboard-analytics h2,.activity-panel h2,.school-map-section h2{font-size:16px;padding:11px}
+ .dashboard-lower-grid .progress-controls{gap:8px}
+ .progress-controls label{min-width:0;margin:0;font-size:12px}
+ .progress-controls select,.progress-controls input{min-width:0;width:100%;max-width:100%;min-height:44px;font-size:16px}
+ .progress-controls button{min-width:0;max-width:100%;min-height:44px;font-size:13px}
  .verified-school #verifiedOverview p,.verified-school #verifiedOverview small{overflow-wrap:anywhere}
- .dashboard-bars{gap:5px}
- .dashboard-bar-item{min-width:0;font-size:10px}
- .activity-metrics .metric-card{min-width:0;padding:5px}
- .activity-metrics .metric-label{font-size:10px}
- .school-map-section{padding:8px}
- .school-map-section button{font-size:11px;padding:6px}
- .verified-school .extra-modules{padding:0 6px}
- .verified-school .extra-modules>summary{font-size:12px}
+ .verified-school button,.verified-school input,.verified-school select{max-width:100%}
+ .dashboard-bar-track{height:110px}
+ .school-map-section{padding:12px}
  .verified-school .grid{grid-template-columns:minmax(0,1fr)}
  .verified-school .tile{min-width:0}
 }
 @media(max-width:350px){
- .verified-school .portal-shell{grid-template-columns:76px minmax(0,1fr)}
- .verified-school .dashboard-heading{grid-template-columns:24px minmax(0,1fr) auto}
- .dashboard-version{max-width:48px}
- .dashboard-role{font-size:8px}
- .verified-school #dashboardMetricCards .metric-card{padding-left:27px}
- .verified-school #dashboardMetricCards .metric-card::before{width:18px;height:18px;left:4px}
+ .verified-school .portal-shell main{padding:8px}
+ .verified-school #dashboardMetricCards .metric-card{padding-left:42px}
+ .verified-school #dashboardMetricCards .metric-card::before{width:28px;height:28px;left:7px}
+ .verified-school .dashboard-version{max-width:65px}
+ .verified-school #verifiedOverview>.quick-panel .quick-action{font-size:12px}
 }

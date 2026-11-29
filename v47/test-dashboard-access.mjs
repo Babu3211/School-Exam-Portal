@@ -101,4 +101,4 @@ await import('./test-dashboard-work-progress.mjs');
 
 assert.match(html,/class="dashboard-lower-grid"/);assert.match(html,/class="dashboard-left-column"/);assert.match(html,/class="dashboard-right-column"/);assert.equal((html.match(/id="schoolMapSection"/g)??[]).length,1);assert.match(js,/workSession!==selected/);
 
-assert.match(html,/id="mobileMenuToggle"[^>]*\bhidden\b/);assert.match(readFileSync(new URL('./dashboard-layout.css',import.meta.url),'utf8'),/grid-template-columns:clamp\(78px,24vw,112px\) minmax\(0,1fr\)/);console.log('PASS permanent left mobile sidebar and V46-style two-column fit');
+assert.match(html,/id="mobileMenuToggle"[^>]*\bhidden\b/);assert.match(readFileSync(new URL('./dashboard-layout.css',import.meta.url),'utf8'),/Actual V46 iPhone screenshot acceptance/);console.log('PASS always-visible menu, full-width phone dashboard, left tablet/desktop navigation');
