@@ -188,7 +188,29 @@ def operational_entry_documents(proposals,base,school_id):
         out[base+"/mark_settings/"+id]={"id":text(id),"schoolId":text(school_id),"classId":text(cls),"subjectId":text(sid),"examId":text(term),"active":{"booleanValue":True},"components":{"arrayValue":{"values":components}}}
     return out
 
+def compare_cdc_evidence(baseline,source,target,equal):
+    """Exact mapped document comparison; never authorize a write."""
+    out={"baseline":len(baseline),"source":len(source),"target":len(target),"matched":0,"new_missing":0,"baseline_missing":0,"target_at_baseline":0,"conflicting":0,"source_removed":0,"target_only":0}
+    for key,value in source.items():
+        if key not in target:
+            out["baseline_missing" if key in baseline else "new_missing"]+=1
+        elif equal(value,target[key]):
+            out["matched"]+=1
+        elif key in baseline and equal(baseline[key],target[key]):
+            out["target_at_baseline"]+=1
+        else:
+            out["conflicting"]+=1
+    out["source_removed"]=len(baseline.keys()-source.keys())
+    out["target_only"]=len(target.keys()-source.keys())
+    out["exact_current_parity"]=out["matched"]==len(source) and out["target_only"]==0 and out["source_removed"]==0
+    return out
+
 def self_test():
+    evidence=compare_cdc_evidence({"a":1,"b":2,"c":3,"d":4},{"a":2,"b":2,"d":4,"e":5,"f":6},{"a":1,"b":2,"c":3,"f":9,"x":10},lambda x,y:x==y)
+    assert evidence=={"baseline":4,"source":5,"target":5,"matched":1,"new_missing":1,"baseline_missing":1,"target_at_baseline":1,"conflicting":1,"source_removed":1,"target_only":2,"exact_current_parity":False}
+    assert compare_cdc_evidence({"a":1},{"a":2},{"a":2},lambda x,y:x==y)["exact_current_parity"]
+    assert not compare_cdc_evidence({"a":1},{},{},lambda x,y:x==y)["exact_current_parity"]
+    print("PASS exact CDC baseline/source/target classification; no inferred or copied records")
     assert additions({"a":1},{"a":1,"b":2},lambda x,y:x==y,True)=={"b"}
     for old,new,allowed in [({"a":1},{"a":2},True),({"a":1},{},True),({},{"a":1},False)]:
         try:additions(old,new,lambda x,y:x==y,allowed)
@@ -231,7 +253,8 @@ def self_test():
     assert not p and rv["multiple_original_exams"]==1
     print("PASS additive-only delta policy, aggregate diagnostics and guarded reconciliation actions; mark catch-up conflict guards; entry settings inventory")
 
-def main(path,apply=False,reconcile=False,marks_only=False,entry_settings=False):
+def main(path,apply=False,reconcile=False,marks_only=False,entry_settings=False,cdc_audit=False):
+    if cdc_audit and (apply or reconcile or marks_only or entry_settings):raise RuntimeError("CDC audit is read-only")
     import requests
     if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"):raise RuntimeError("Live migration forbidden in CI")
     warnings.simplefilter("error",getpass.GetPassWarning)
@@ -364,6 +387,27 @@ def main(path,apply=False,reconcile=False,marks_only=False,entry_settings=False)
             if vals[k] is None and k in delta:missing.append(k)
             elif not sub.same_field(vals[k],v):raise RuntimeError("Existing target record differs or baseline absent; no overwrite")
         return missing
+    if cdc_audit:
+        # Reuse the existing encrypted baseline, source school verification and
+        # exact CDC projection. Only GET, including the target registry and
+        # archive; no beginTransaction, commit, account or school state writes.
+        rt=(datetime.now(timezone.utc)-timedelta(seconds=10)).isoformat(timespec="microseconds").replace("+00:00","Z")
+        school_settings=listing(m.SOURCE,source_api+"/school_settings",m.root(m.SOURCE)+"/school_settings/",rt)
+        if sum(m.scalar(f,"iemisCode") in (m.SID,int(m.SID)) for f in school_settings.values())!=1:raise RuntimeError("Source school identity not verified")
+        reg=call(m.TARGET,api+"/schools/"+m.SID,params={"readTime":rt})
+        if reg.get("name")!=BASE or m.scalar(reg.get("fields",{}),"id")!=m.SID:raise RuntimeError("Target registry identity mismatch")
+        manifest=call(m.TARGET,"https://firestore.googleapis.com/v1/"+archive,params={"readTime":rt}).get("fields",{})
+        if manifest.get("state")!=m.string("ARCHIVE_VERIFIED_NOT_OPERATIONAL") or manifest.get("documentCount")!={"integerValue":str(total)}:raise RuntimeError("Baseline archive not verified")
+        for coll in ("cdc_observations","cdc_serofero_indicators"):
+            current=listing(m.SOURCE,source_api+"/"+coll,m.root(m.SOURCE)+"/"+coll+"/",rt)
+            projected=cdc.project({coll:[{"name":k,"fields":v} for k,v in current.items()]})
+            prefix=BASE+"/"+coll+"/"
+            if any(not k.startswith(prefix) for k in projected):raise RuntimeError("Unexpected mapped CDC scope")
+            previous={k:v for k,v in original.items() if k.startswith(prefix)}
+            actual=listing(m.TARGET,api+"/schools/"+m.SID+"/"+coll,prefix,rt)
+            print("CDC SOURCE TARGET COMPARISON",coll,json.dumps(compare_cdc_evidence(previous,projected,actual,sub.same_field),sort_keys=True))
+        print("READ ONLY: ZERO FIRESTORE OR AUTH WRITES; NO IDENTITIES OR EVIDENCE VALUES; EXACT DOCUMENT COMPARISON ONLY, NOT OFFICIAL GRADE OR RELEASE APPROVAL")
+        return
     check_rules()
     if marks_only:
         # Re-read the live source at a consistent timestamp; only the inactive
@@ -610,6 +654,7 @@ def main(path,apply=False,reconcile=False,marks_only=False,entry_settings=False)
 if __name__=="__main__":
     try:
         if sys.argv[1:]==["--self-test"]:self_test()
+        elif len(sys.argv)==3 and sys.argv[1]=="--audit-cdc":main(Path(sys.argv[2]).expanduser(),cdc_audit=True)
         elif len(sys.argv)==3 and sys.argv[1] in ("--audit-only","--apply","--audit-reconcile","--apply-reconcile"):main(Path(sys.argv[2]).expanduser(),sys.argv[1] in ("--apply","--apply-reconcile"),sys.argv[1] in ("--audit-reconcile","--apply-reconcile"))
         elif len(sys.argv)==3 and sys.argv[1] in ("--audit-marks","--apply-marks"):main(Path(sys.argv[2]).expanduser(),sys.argv[1]=="--apply-marks",False,True)
         elif len(sys.argv)==3 and sys.argv[1] in ("--audit-entry-settings","--apply-entry-settings"):main(Path(sys.argv[2]).expanduser(),sys.argv[1]=="--apply-entry-settings",False,True,True)
