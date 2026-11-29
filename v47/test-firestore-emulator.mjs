@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {createSchoolStudent} from './student-service.mjs';
 import {loadMathAssessmentDraft,saveMathAssessmentDraft} from './primary-assessment-math-draft.mjs';
 import {readLocalAssessmentSource,saveLocalAssessmentSource,LOCAL_SOURCE_REVISION} from './primary-assessment-local-source.mjs';
 import {loadAssignedPrimarySubjects,loadPrimaryTeacherWorksheet,loadAdminAssessmentWorksheet} from './primary-assessment-teacher-worksheet.mjs';
@@ -642,6 +643,48 @@ try{
    await assertFails(updateDoc(ref,{digest:'b'.repeat(64)}));
    await assertFails(deleteDoc(ref));
   }
+ }
+ // Real V47 production-source rules, opt-in state, synthetic school only.
+ {
+  const sid='55667788',uid='admin_manifest',adb=db(uid),tdb=db('teacher_manifest');
+  const registry=database=>doc(database,'schools',sid);
+  const manifest=database=>doc(database,'schools',sid,'class_roster_manifests','9');
+  const candidate=(database,id)=>doc(database,'schools',sid,'students',id);
+  const pupil={schoolId:sid,class:'9',name:'Synthetic student',active:true};
+  const actor={uid,schoolId:sid,role:'school_admin',active:true};
+  const args={db:adb,api:{doc,collection,getDocFromServer,runTransaction,addDoc:async()=>{throw Error('legacy write must not run')}},auth:{currentUser:{uid}},actor,schoolId:sid,input:{name:'New synthetic student',class:'9',rollNo:''}};
+  await env.withSecurityRulesDisabled(async ctx=>{
+   const f=ctx.firestore();
+   await setDoc(registry(f),{id:sid,name:'Manifest Test School',iemisCode:sid,active:true,rosterManifestMode:'bootstrap'});
+   await setDoc(doc(f,'schools',sid,'members',uid),{uid,schoolId:sid,role:'school_admin',active:true});
+   await setDoc(doc(f,'schools',sid,'members','teacher_manifest'),{uid:'teacher_manifest',schoolId:sid,role:'teacher',active:true});
+   await setDoc(candidate(f,'existing'),pupil);
+  });
+  await assertFails(setDoc(candidate(adb,'standalone'),pupil));
+  await assertFails(updateDoc(candidate(adb,'existing'),{name:'Locked edit'}));
+  await assertFails(updateDoc(registry(adb),{rosterManifestMode:'ready'}));
+  await assertFails(updateDoc(registry(superDb),{rosterManifestMode:'ready'}));
+  await assert.rejects(createSchoolStudent(args),/locked/);
+  await env.withSecurityRulesDisabled(async ctx=>{
+   const f=ctx.firestore();
+   await setDoc(manifest(f),{schoolId:sid,classId:'9',version:1,ids:['existing']});
+   await updateDoc(registry(f),{rosterManifestMode:'ready'});
+  });
+  await assertSucceeds(getDoc(manifest(adb)));await assertSucceeds(getDoc(manifest(tdb)));
+  await assertFails(getDoc(manifest(viewer)));await assertFails(getDoc(manifest(db('admin_87654321'))));
+  await assertFails(setDoc(candidate(adb,'standalone'),pupil));
+  await assertFails(updateDoc(manifest(adb),{ids:['existing','ghost'],version:2,lastAdded:'ghost'}));
+  const added=await createSchoolStudent(args);
+  const snapshot=(await getDoc(manifest(adb))).data();
+  assert.equal(added.manifestUpdated,true);assert.equal(snapshot.version,2);
+  assert.deepEqual(snapshot.ids,[added.id,'existing'].sort());
+  assert.equal((await getDoc(candidate(adb,added.id))).data().name,'New synthetic student');
+  await assertSucceeds(updateDoc(candidate(adb,added.id),{name:'Edited synthetic student'}));
+  await assertFails(updateDoc(candidate(adb,added.id),{class:'8'}));
+  await assertFails(deleteDoc(candidate(adb,added.id)));
+  await assertFails(createSchoolStudent({...args,input:{name:'Missing manifest',class:'8'}}));
+  assert.equal((await getDoc(manifest(adb))).data().version,2);
+  console.log('PASS actual V47 Student Save opt-in compact manifest: bootstrap locked, legacy bypass denied, ready atomic append, optional roll, ordinary edit and cross-school isolation.');
  }
  console.log('V47 Firestore emulator: staging plus official publication pointer/header/audit are server-only for all browser roles');
 }finally{await env.cleanup();}

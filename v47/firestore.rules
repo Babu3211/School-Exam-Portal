@@ -150,6 +150,44 @@ service cloud.firestore {
               && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('active', false) == true));
         allow delete: if false;
       }
+      // Privileged bootstrap state is not writable through any browser,
+      // including Super Admin (registry update allows only active).
+      // Missing state preserves existing V47 school behavior.
+      function rosterMode() {
+        return get(schoolPath(sid)).data.get('rosterManifestMode','legacy');
+      }
+      function classRosterPath(cls) {
+        return /databases/$(database)/documents/schools/$(sid)/class_roster_manifests/$(cls);
+      }
+      function rosterAppend(cls,before,after,id) {
+        return after.keys().hasOnly(['schoolId','classId','version','ids','lastAdded'])
+          && after.keys().hasAll(['schoolId','classId','version','ids','lastAdded'])
+          && before.schoolId==sid && before.classId==cls
+          && after.schoolId==sid && after.classId==cls
+          && before.version is int && before.version>=1 && after.version==before.version+1
+          && id is string && id.matches('^[A-Za-z0-9_-]{1,128}$') && after.lastAdded==id
+          && before.ids is list && after.ids is list
+          && before.ids.toSet().size()==before.ids.size()
+          && after.ids.toSet().size()==after.ids.size()
+          && after.ids.size()==before.ids.size()+1 && after.ids.size()<=1500
+          && !before.ids.hasAny([id])
+          && after.ids.toSet().difference(before.ids.toSet())==[id].toSet()
+          && before.ids.toSet().difference(after.ids.toSet()).size()==0;
+      }
+      match /class_roster_manifests/{cls} {
+        function newStudentMatches() {
+          let id=request.resource.data.lastAdded;
+          let path=/databases/$(database)/documents/schools/$(sid)/students/$(id);
+          return !exists(path) && existsAfter(path)
+            && getAfter(path).data.schoolId==sid && getAfter(path).data.class==cls
+            && getAfter(path).data.get('active',true)==true;
+        }
+        allow get: if activeMember(sid) && (memberRole(sid,'school_admin')||memberRole(sid,'teacher')) && rosterMode()=='ready';
+        allow update: if memberRole(sid,'school_admin') && rosterMode()=='ready'
+          && rosterAppend(cls,resource.data,request.resource.data,request.resource.data.lastAdded)
+          && newStudentMatches();
+        allow list,create,delete: if false;
+      }
       match /students/{id} {
         function validStudent() {
           return id.matches('^[A-Za-z0-9_-]{1,128}$')
@@ -204,9 +242,16 @@ service cloud.firestore {
             && scopedRecord(sid);
         }
         allow get, list: if canRead(sid);
-        allow create: if canAdmin(sid) && validStudent();
+        allow create: if canAdmin(sid) && validStudent()
+          && (rosterMode()=='legacy'
+            || (rosterMode()=='ready' && memberRole(sid,'school_admin')
+              && rosterAppend(request.resource.data.class,
+                get(classRosterPath(request.resource.data.class)).data,
+                getAfter(classRosterPath(request.resource.data.class)).data,id)));
         allow update: if canAdmin(sid) && validStudent() && immutableSchool(sid)
-          && request.resource.data.class == resource.data.class;
+          && request.resource.data.class == resource.data.class
+          && (rosterMode()=='legacy'
+            || (rosterMode()=='ready' && resource.data.get('active',true)==true));
         allow delete: if false;
       }
       function teacherMarkAllowed(sid, id) {
