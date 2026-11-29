@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {estimateSparkDay,estimateCompleteSubjectSaveDay} from './spark-capacity.mjs';
+import {estimateSparkDay,estimateCompleteSubjectSaveDay,estimateReadyRosterReadFloor} from './spark-capacity.mjs';
 import {loadPlatformSchoolCounts} from './super-admin-dashboard.mjs';
 const input={schools:30,studentsPerSchool:500,attendancePerStudent:1,otherReadsPerSchool:1000,otherWritesPerSchool:50,dashboardUsersPerSchool:10,activityHours:1};
 const result=estimateSparkDay(input);
@@ -25,3 +25,6 @@ assert.equal(smallSave.minimumRosterReads,3072);
 assert.equal(smallSave.draftWrites,80);
 for(const invalid of [{schools:0},{studentsPerSchool:1501},{classesPerSchool:16},{subjectsPerStudent:0}])assert.throws(()=>estimateCompleteSubjectSaveDay({schools:30,studentsPerSchool:500,classesPerSchool:10,subjectsPerStudent:8,...invalid}));
 console.log('PASS actual complete-subject Draft operation lower-bound scenario; full roster reads, not draft writes, exceed Spark for simultaneous large-school workloads.');
+
+assert.deepEqual(estimateReadyRosterReadFloor({schools:30,studentsPerSchool:500,classesPerSchool:10,subjectsPerStudent:8}),{classSubjectSaves:2400,initialStudentProfileReads:120000,manifestReads:9600,minimumDirectRosterReads:129600,exceedsDailyReadQuota:true,liveQuotaVerified:false,publicationIncluded:false});
+console.log('PASS ready-mode roster read floor: initial full student profiles still exceed the project-wide daily free read allowance in the large scenario.');

@@ -5,7 +5,7 @@ const start=js.indexOf("$('inspectClassMarks').onclick=async()=>"),end=js.indexO
 assert.ok(start>=0&&end>start);
 const h=js.slice(start,end);
 const settings=h.indexOf('const currentSettings=await discoverVerifiedSubjectExamSettings(');
-const roster=h.indexOf('const latestRoster=await loadCompleteClassRoster(');
+const roster=h.indexOf('const latestRoster=await loadDraftRoster(');
 const comparison=h.indexOf('latestRoster.studentIds.some(id=>!loadedStudentIds.has(id))');
 const session=h.indexOf('const finalSession=await verifySchoolSession(');
 const guard=h.indexOf('if(busy||!classMarkContext||attempt!==epoch||request!==rosterRequest');
@@ -15,3 +15,7 @@ assert.match(h,/finalSession\.role!=='school_admin'/);
 assert.match(h,/Class roster changed or contains inactive student; reload marks entry/);
 assert.match(h,/new Set\(classMarkRoster\.map\(student=>student\.id\)\)/);
 console.log('V47 marks inspection full-class roster refresh and session checks wired');
+
+assert.match(js,/import \{loadDraftRoster\} from '\.\/draft-roster-source\.mjs'/);
+assert.match(js,/const roster=await loadCompleteClassRoster\(\{db,api,actor,schoolId:selectedSchoolId,classId\}\)/,'Initial display still needs real student names');
+assert.match(js,/students:roster\.students/,'Excel identity validation retains student profiles');

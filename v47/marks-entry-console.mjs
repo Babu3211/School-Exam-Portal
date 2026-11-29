@@ -17,6 +17,7 @@ import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
+import {loadDraftRoster} from './draft-roster-source.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {inspectClassMarkDraft} from './class-mark-draft-inspector.mjs';
 import {iemisEntrySchema} from './iemis-entry.js';
@@ -270,7 +271,7 @@ $('prefillAdminLegacy').onclick=async()=>{
   const history=await loadAdminLegacyMarks({db,api,actor:selected,schoolId:id,classId,subjectId,term,assertCurrent:check});
   const serverApi={...api,getDoc:api.getDocFromServer,getDocs:api.getDocsFromServer};
   const fresh=await discoverVerifiedSubjectExamSettings({db,api:serverApi,schoolId:id,classId,subjectId,examId:term,revalidate:async()=>{check();const v=await verifySchoolSession({schoolId:id,uid:selected.uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null}});if(v.role!=='school_admin')throw Error('School Admin required');}});
-  const roster=await loadCompleteClassRoster({db,api:serverApi,actor:selected,schoolId:id,classId});
+  const roster=await loadDraftRoster({db,api:serverApi,actor:selected,schoolId:id,classId});
   const target=await api.getDocFromServer(api.doc(db,'schools',id,'class_mark_drafts',completeClassDraftId({classId,subjectId,examId:term})));check();
   if(target.exists()||!sameMarkJson(settings.components,fresh.components)||!sameMarkJson([...roster.studentIds].sort(),classMarkRoster.map(x=>x.id).sort())||roster.students.some(x=>!isActiveEnrolledStudent(x))||!blank())throw Error('Draft, settings or roster changed');
   const result=prepareLegacyDraftPrefill({history,settings:fresh,studentIds:roster.studentIds});
@@ -372,7 +373,7 @@ $('inspectClassMarks').onclick=async()=>{
   if(verified.role!=='school_admin'||attempt!==epoch||request!==rosterRequest||actor?.uid!==uid||schoolId!==selectedSchoolId||auth?.currentUser?.uid!==uid)throw new Error('School session changed during inspection');
   const currentSettings=await discoverVerifiedSubjectExamSettings({db,api,schoolId:selectedSchoolId,classId:classMarkContext.classId,subjectId:classMarkContext.subjectId,examId:classMarkContext.term,revalidate:async()=>{if(attempt!==epoch||request!==rosterRequest||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==selectedSchoolId)throw new Error('School session changed');const session=await verifySchoolSession({schoolId:selectedSchoolId,uid,readDocument:async path=>{const snap=await api.getDoc(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});if(session.role!=='school_admin')throw new Error('School Admin required');}});
   if(!classMarkSettings||currentSettings.settingsId!==classMarkSettings.settingsId||JSON.stringify(currentSettings.components)!==JSON.stringify(classMarkSettings.components))throw new Error('Subject examination settings changed; reload class marks');
-  const latestRoster=await loadCompleteClassRoster({db,api,actor,schoolId:selectedSchoolId,classId:classMarkContext.classId});
+  const latestRoster=await loadDraftRoster({db,api,actor,schoolId:selectedSchoolId,classId:classMarkContext.classId});
   const loadedStudentIds=new Set(classMarkRoster.map(student=>student.id));
   if(latestRoster.students.some(student=>!isActiveEnrolledStudent(student))||latestRoster.count!==loadedStudentIds.size||latestRoster.studentIds.some(id=>!loadedStudentIds.has(id)))throw new Error('Class roster changed or contains inactive student; reload marks entry');
   const finalSession=await verifySchoolSession({schoolId:selectedSchoolId,uid,readDocument:async path=>{const snap=await api.getDoc(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});
@@ -480,7 +481,7 @@ $('verifyClassReview').onclick=async()=>{
   const verified=await verifySchoolSession({schoolId:selectedSchoolId,uid,readDocument:async path=>{const snap=await api.getDoc(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});
   if(verified.role!=='school_admin')throw new Error('School Admin permission revoked');
   const settings=await discoverVerifiedSubjectExamSettings({db,api,schoolId:selectedSchoolId,classId:context.classId,subjectId:context.subjectId,examId:context.term,revalidate:async()=>{const session=await verifySchoolSession({schoolId:selectedSchoolId,uid,readDocument:async path=>{const snap=await api.getDoc(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});if(session.role!=='school_admin')throw new Error('School Admin required')}});
-  const roster=await loadCompleteClassRoster({db,api,actor,schoolId:selectedSchoolId,classId:context.classId});
+  const roster=await loadDraftRoster({db,api,actor,schoolId:selectedSchoolId,classId:context.classId});
   const finalSession=await verifySchoolSession({schoolId:selectedSchoolId,uid,readDocument:async path=>{const snap=await api.getDoc(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});
   if(finalSession.role!=='school_admin'||attempt!==epoch||request!==rosterRequest||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==selectedSchoolId||context.classId!==$('schoolClass').value||context.term!==$('term').value||context.subjectId!==$('subjectId').value)throw new Error('School session or selection changed');
   if(!classMarkSettings||JSON.stringify(settings.components)!==JSON.stringify(classMarkSettings.components)||settings.settingsId!==classMarkSettings.settingsId)throw new Error('Settings changed since marks entry was loaded');

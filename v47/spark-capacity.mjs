@@ -39,3 +39,16 @@ export function estimateCompleteSubjectSaveDay({schools,studentsPerSchool,classe
   exceedsDailyWriteQuota:draftWrites>SPARK_LIMITS.writes,
   liveQuotaVerified:false,publicationIncluded:false});
 }
+
+// Ready-mode direct roster reads only. No billing telemetry. Initial UI load
+// still queries actual student profiles; Admin Check uses one compact doc,
+// Save uses preflight, transaction and post-ack manifest reads. Excludes all
+// other dependencies, rule reads, retries, imports, reviews and publication.
+export function estimateReadyRosterReadFloor(input){
+ const legacy=estimateCompleteSubjectSaveDay(input);
+ const initialStudentProfileReads=legacy.studentSubjectRows;
+ const manifestReads=legacy.classSubjectSaves*4;
+ const minimumDirectRosterReads=initialStudentProfileReads+manifestReads;
+ return Object.freeze({classSubjectSaves:legacy.classSubjectSaves,initialStudentProfileReads,manifestReads,minimumDirectRosterReads,
+  exceedsDailyReadQuota:minimumDirectRosterReads>SPARK_LIMITS.reads,liveQuotaVerified:false,publicationIncluded:false});
+}
