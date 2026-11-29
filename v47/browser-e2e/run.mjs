@@ -174,6 +174,7 @@ try{
   // Playwright's generic isDisabled() does not classify native OPTION as a
   // supported disabled control. Assert the actual HTMLOptionElement state.
   assert.equal(await page.locator('#reportSource option[value="draft"]').evaluate(option=>option.disabled),role!=='school_admin','Private Draft option must be disabled for '+role);
+  assert.equal(await page.locator('#reportSource option[value="reviewedDraft"]').evaluate(option=>option.disabled),role!=='school_admin','Private reviewed Draft option must be disabled for '+role);
   if(role!=='school_admin'){
    const denied=await page.locator('#reportSource').evaluate(select=>{
     const draft=select.querySelector('option[value="draft"]');
@@ -1038,6 +1039,51 @@ try{
    assert.equal(await page.locator('#verifiedSidebar').isVisible(),false);
    console.log('PASS browser school/report/logout for '+uid+' ('+role+')');
   }finally{await context.close()}
+ }
+ // Reuse the existing IEMIS primary fixture, across ALL four report pages.
+ // These are synthetic data only; a missing or stale review must fail closed.
+ {
+  const sid=schools[0].sid,base='schools/'+sid,id='1_math_final';
+  const draftRef=db.doc(base+'/class_mark_drafts/'+id),reviewRef=db.doc(base+'/class_mark_draft_reviews/'+id+'/revisions/r1');
+  const [previousDraft,previousReview,setting]=await Promise.all([draftRef.get(),reviewRef.get(),db.doc(base+'/mark_settings/'+id).get()]);
+  const draft={format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId:sid,classId:'1',subjectId:'math',examId:'final',settingsId:id,rosterCount:1,revision:1,updatedBy:'alpha-admin',updatedAt:new Date(),entries:[{studentId:'s1',isAbsent:false,values:{count:5,got:20},totalObtained:25}]};
+  const {context,page,errors}=await newSession();
+  try{
+   await draftRef.set(draft);await reviewRef.delete();
+   await login(page,sid,'alpha-admin');
+   const open=async route=>{
+    await page.goto(origin+'/'+route+'.html?schoolId='+sid);
+    await wait(page,()=>!document.getElementById('login').disabled);
+    await page.locator('#login').click();await wait(page,()=>!document.getElementById('reportArea').hidden);
+    await page.locator('#schoolClass').selectOption('1');await page.locator('#term').selectOption('final');
+    await page.locator('#reportSource').selectOption('reviewedDraft');
+   };
+   await open('grade-ledger');await page.locator('#load').click();
+   await wait(page,()=>document.getElementById('message').textContent.includes('पूर्ण Grade Preview उपलब्ध छैन'));
+   assert.equal(await page.locator('#exportExcel').isDisabled(),true);assert.equal(await page.locator('#printSheet').isDisabled(),true);
+   const stored=(await draftRef.get()).data();
+   await reviewRef.set({format:'smss-v47-private-class-review-v1',schoolId:sid,draftId:id,draft:stored,components:setting.data().components,reviewedBy:'alpha-admin',reviewedAt:new Date()});
+   for(const route of ['grade-ledger','mark-ledger','mark-entry-ledger','grade-sheet']){
+    await open(route);await page.locator('#load').click();
+    await wait(page,()=>document.getElementById('message').textContent.includes('पुनः प्रमाणित निजी समीक्षा अभिलेख'));
+    assert.match(await page.locator('#gradeOutput').textContent(),/Alpha Student/);
+    assert.doesNotMatch(await page.locator('#gradeOutput').textContent(),/Beta Student/);
+    await wait(page,()=>!document.getElementById('printSheet').disabled);
+    assert.match(await page.frameLocator('#sheetFrame').locator('body').textContent(),/NOT VALID FOR OFFICIAL USE/);
+    assert.match(await page.frameLocator('#sheetFrame').locator('body').textContent(),/GPA: 4\.00/);
+   }
+   await draftRef.update({revision:2});
+   await page.locator('#load').click();
+   await wait(page,()=>document.getElementById('message').textContent.includes('पूर्ण Grade Preview उपलब्ध छैन'));
+   assert.equal(await page.locator('#gradeOutput').textContent(),'');
+   assert.equal(await page.locator('#sheetFrame').getAttribute('srcdoc'),null);
+   assert.equal(await page.locator('#exportExcel').isDisabled(),true);assert.equal(await page.locator('#printSheet').isDisabled(),true);
+   assert.deepEqual(errors,[]);
+   console.log('PASS browser reviewed Draft across all four IEMIS reports: current revision only, watermark, no cross-school student, missing/stale review denied');
+  }finally{
+   await context.close();
+   await Promise.all([previousDraft.exists?draftRef.set(previousDraft.data()):draftRef.delete(),previousReview.exists?reviewRef.set(previousReview.data()):reviewRef.delete()]);
+  }
  }
  for(const [sid,uid] of [[schools[1].sid,'alpha-viewer'],[schools[0].sid,'beta-admin']]){
   const {context,page,errors}=await newSession();try{await login(page,sid,uid,false);assert.deepEqual(errors,[])}finally{await context.close()}
