@@ -195,3 +195,30 @@ console.log('PASS saved assessment Word export: genuine OOXML, scope, zero indic
  assert.doesNotMatch(html,/id="alternateGuideArea"/);
  console.log('PASS CEHRD 2076 alternate source and Grade 2 Our Culture PDF page 104 skill counts; no page remap or wording certification');
 }
+
+// Independent visual counts from CEHRD PDF pages 99–108, including source duplicate.
+{
+ const ref=assessmentThemeReference({catalogue,grade:'2',subject:'english'});
+ const expected=[["Me and My Family",99,[9,5,7,7]],["My daily life",100,[8,6,9,9]],["My school",101,[7,5,8,8]],["Our environment",102,[7,6,8,8]],["My Belongings",103,[6,6,8,8]],["Our culture",104,[6,6,8,9]],["Communication, technology and market",105,[6,7,8,8]],["Fruits and vegetables",106,[6,6,8,7]],["Hobbies and interests",107,[6,5,8,7]],["Birds and animals",108,[6,6,8,8]]];
+ assert.equal(ref.rows.length,10);
+ let printed=0,working=0;
+ for(const [name,page,counts] of expected){
+  const row=ref.rows.find(r=>r.theme===name);assert.ok(row,name);
+  assert.equal(row.alternateSourcePage,page);
+  assert.equal(row.alternateSourceUrl,ref.guide.alternatePdf+'#page='+page);
+  assert.deepEqual(row.printedSkillCounts,counts);
+  const groups=['Listening','Speaking','Reading','Writing'].map(skill=>row.sourceRows.filter(r=>r.aspect===skill).length);
+  const workingCounts=counts.map((n,i)=>page===100&&i===3?n-1:n);
+  assert.deepEqual(groups,workingCounts,name);
+  assert.equal(row.count,workingCounts.reduce((n,v)=>n+v,0));
+  assert.equal(row.fullMarks,row.count*4);
+  assert.equal(row.printedCount,counts.reduce((n,v)=>n+v,0));
+  assert.equal(Boolean(row.sourceCountNote),page===100);
+  printed+=row.printedCount;working+=row.count;
+ }
+ assert.equal(printed,284);assert.equal(working,283);
+ assert.equal(ref.learningAchievements,283);
+ assert.equal(ref.officialAssessmentApproved,false);
+ assert.ok(assessmentThemeReference({catalogue,grade:'3',subject:'english'}).rows.every(r=>r.alternateSourcePage===undefined));
+ console.log('PASS Grade 2 English ten source forms: 284 printed rows, 283 working distinct rows; duplicate explicitly recorded and no draft changes');
+}
