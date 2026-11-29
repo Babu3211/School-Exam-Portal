@@ -712,6 +712,21 @@ try{
   assert.equal(finalRoster.version,5);assert.equal(finalRoster.names[finalStudent.id],'After rename synthetic');
   assert.equal(finalRoster.names[named.id],'Corrected synthetic name');
   console.log('PASS actual compact display name maintenance: atomic append and rename, standalone and foreign mutations denied, profile edit retained.');
+  const edit=await renameStudentWithRosterManifest({...args,studentId:named.id,name:'Corrected synthetic name',rollNo:'12',expected:{classId:'9',name:'Corrected synthetic name',rollNo:'7'}});
+  assert.equal(edit.manifestUpdated,false);
+  assert.equal((await getDoc(manifest(adb))).data().version,5);
+  assert.equal((await getDoc(candidate(adb,named.id))).data().rollNo,'12');
+  await assert.rejects(renameStudentWithRosterManifest({...args,studentId:named.id,name:'Stale editor',rollNo:'9',expected:{classId:'9',name:'Corrected synthetic name',rollNo:'7'}}),/details changed/);
+  const both=await renameStudentWithRosterManifest({...args,studentId:named.id,name:'Edited name and roll',rollNo:'',expected:{classId:'9',name:'Corrected synthetic name',rollNo:'12'}});
+  assert.equal(both.version,6);assert.equal(both.manifestUpdated,true);
+  const edited=(await getDoc(candidate(adb,named.id))).data();
+  assert.equal(edited.rollNo,'');assert.equal(edited.class,'9');assert.equal(edited.schoolId,sid);
+  assert.equal((await getDoc(manifest(adb))).data().names[named.id],'Edited name and roll');
+  await env.withSecurityRulesDisabled(async ctx=>updateDoc(registry(ctx.firestore()),{rosterManifestMode:'legacy'}));
+  const legacy=await renameStudentWithRosterManifest({...args,studentId:named.id,name:'Legacy edit',rollNo:'3',expected:{classId:'9',name:'Edited name and roll',rollNo:''}});
+  assert.equal(legacy.manifestUpdated,false);assert.equal((await getDoc(candidate(adb,named.id))).data().rollNo,'3');
+  console.log('PASS actual Student edit: optional roll, atomic name and roll, stale editor refusal, legacy route and class identity retained.');
+
 
  }
  console.log('V47 Firestore emulator: staging plus official publication pointer/header/audit are server-only for all browser roles');
