@@ -2,9 +2,10 @@ import {validateSchoolId} from './school-paths.mjs';
 import {SCHOOL_CLASSES} from './class-catalog.mjs';
 import {validateAttendance} from './attendance-service.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
+import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 const idOk=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
-export function summarizeDashboardWork({schoolId,classId,term,date,manifests,subjects,marks,drafts,settings,attendance}){
+export function summarizeDashboardWork({schoolId,classId,term,date,manifests,subjects,marks,drafts,settings,attendance,teacherEvidence={}}){
  validateSchoolId(schoolId);
  if(!/^(?:[1-9]|10)$/.test(classId)||!['1st','2nd','3rd','final'].includes(term))throw Error('Invalid scope');
  validateAttendance({date,class:classId,studentId:'probe',present:true});
@@ -19,9 +20,12 @@ export function summarizeDashboardWork({schoolId,classId,term,date,manifests,sub
   const history=marks.filter(m=>m.class===classId&&m.subjectId===s.id&&m.term===term&&String(m.academicYear)==='2083');
   if(!selected?.length)return {label:s.name,state:'unknown',message:'प्रमाणित विद्यार्थी सूची छैन'};
   if(draft)return {label:s.name,state:'unknown',message:'Draft Settings पुष्टि बाँकी'};
+  const teacher=Object.hasOwn(teacherEvidence,s.id)?teacherEvidence[s.id]:null;
+  if(teacher?.complete===1&&!teacher.invalid)return {label:s.name,state:'complete',message:'Teacher Draft पूर्ण — Admin समीक्षा बाँकी (प्रकाशित होइन)'};
+  if(teacher?.complete>1||teacher?.invalid)return {label:s.name,state:'unknown',message:'Teacher Draft पुनः जाँच आवश्यक'};
   const seen=new Set(history.map(m=>m.studentId));
   if(seen.size!==history.length||history.some(m=>!selected.includes(m.studentId))||new Set(history.map(m=>m.examId)).size>1)return {label:s.name,state:'unknown',message:'पुराना अङ्कको मिलान आवश्यक'};
-  return {label:s.name,state:history.length?'unknown':'pending',message:history.length?'पुराना अङ्क अभिलेख '+seen.size+'/'+selected.length+' — प्रमाणीकरण बाँकी':'पुराना अङ्क वा Admin Draft भेटिएन'};
+  return {label:s.name,state:history.length?'unknown':'pending',message:history.length?'पुराना अङ्क अभिलेख '+seen.size+'/'+selected.length+' — प्रमाणीकरण बाँकी':'पुराना अङ्क वा प्रमाणित Draft भेटिएन'};
  });
  const attendanceRows=SCHOOL_CLASSES.map(cls=>{
   const ids=roster(cls);if(ids===null)return {label:'Class '+cls,state:'unknown',message:'विद्यार्थी सूची पुष्टि बाँकी'};
@@ -44,5 +48,42 @@ export async function loadDashboardWork({schoolId,uid,role,classId,term,date,rea
  list('subjects',[['class',classId]],100),list('marks',[['class',classId],['term',term]],3000),
  list('class_mark_drafts',[['classId',classId],['examId',term]],100),list('mark_settings',[['classId',classId],['examId',term]],100),list('attendance',[['date',date]],3000)]);
  await check();
- return summarizeDashboardWork({schoolId,classId,term,date,manifests:manifests.filter(Boolean),subjects,marks,drafts,settings,attendance});
+ const teacherEvidence=await readTeacherDraftProgress({schoolId,classId,term,manifests:manifests.filter(Boolean),subjects,settings,readDocument,list,assertSession});
+ await check();
+ return summarizeDashboardWork({schoolId,classId,term,date,manifests:manifests.filter(Boolean),subjects,marks,drafts,settings,attendance,teacherEvidence});
+}
+
+// Only active, exact-school teacher assignments with canonical settings are
+// inspected. Never show student marks, teacher IDs or private draft rows.
+export async function readTeacherDraftProgress({schoolId,classId,term,manifests,subjects,settings,readDocument,list,assertSession}){
+ const result=Object.create(null);
+ validateSchoolId(schoolId);
+ if(!/^(?:[1-9]|10)$/.test(classId)||!['1st','2nd','3rd','final'].includes(term))throw Error('Invalid scope');
+ const roster=manifests.find(m=>m.classId===classId);
+ if(roster?.schoolId!==schoolId||!Array.isArray(roster.ids)||!roster.ids.length||roster.ids.length>1500||roster.ids.some(id=>!idOk(id))||new Set(roster.ids).size!==roster.ids.length)return result;
+ const eligible=subjects.filter(s=>s.schoolId===schoolId&&s.class===classId&&s.active===true&&idOk(s.id)&&settings.some(c=>c.schoolId===schoolId&&c.id===classId+'_'+s.id+'_'+term&&c.classId===classId&&c.subjectId===s.id&&c.examId===term&&c.active===true));
+ if(!eligible.length)return result;
+ assertSession();
+ const duties=await list('teacher_assignments',[['classId',classId],['active',true]],100);
+ assertSession();
+ if(!Array.isArray(duties)||duties.length>100||duties.some(d=>d.schoolId!==schoolId||d.classId!==classId||d.active!==true||!idOk(d.uid)||!idOk(d.subjectId)||d.id!==schoolId+':'+d.uid+':'+classId+':'+d.subjectId)||new Set(duties.map(d=>d.id)).size!==duties.length)throw Error('Invalid duty inventory');
+ const memberCache=new Map();
+ const scopedRead=async path=>{assertSession();const d=await readDocument(path);assertSession();return d};
+ for(const duty of duties){
+  const subject=eligible.find(s=>s.id===duty.subjectId);if(!subject)continue;
+  if(!memberCache.has(duty.uid))memberCache.set(duty.uid,await scopedRead('schools/'+schoolId+'/members/'+duty.uid));
+  const member=memberCache.get(duty.uid);
+  if(member?.schoolId!==schoolId||member.uid!==duty.uid||member.active!==true||member.role!=='teacher')continue;
+  const evidence=result[subject.id]??={complete:0,invalid:0};
+  const draftId=classId+'_'+subject.id+'_'+term;
+  if(draftId.length>128){evidence.invalid++;continue}
+  const stored=await scopedRead('schools/'+schoolId+'/teacher_mark_drafts/'+duty.uid+'/class_drafts/'+draftId);
+  if(!stored)continue;
+  const cfg=settings.find(c=>c.id===draftId);
+  try{
+   verifyStoredTeacherClassDraft({actor:member,schoolId,classId,subjectId:subject.id,examId:term,settings:{...cfg,settingsId:draftId},expectedStudentIds:roster.ids,stored});
+   evidence.complete++;
+  }catch{evidence.invalid++}
+ }
+ return result;
 }

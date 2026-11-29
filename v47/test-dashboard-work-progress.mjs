@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {summarizeDashboardWork} from './dashboard-work-progress.mjs';
+import {readTeacherDraftProgress,summarizeDashboardWork} from './dashboard-work-progress.mjs';
 const schoolId='12345678',date='2026-11-29',base={schoolId,classId:'6',term:'1st',date,manifests:[{schoolId,classId:'6',ids:['p1','p2']}],subjects:[{schoolId,id:'math',class:'6',name:'Math',active:true}],marks:[],drafts:[],settings:[],attendance:[]};
 let r=summarizeDashboardWork(base);
 assert.equal(r.markRows[0].state,'pending');assert.equal(r.attendanceRows.find(x=>x.label==='Class 6').state,'pending');
@@ -10,3 +10,22 @@ r=summarizeDashboardWork({...base,attendance:[attendance[0],attendance[0]]});ass
 assert.throws(()=>summarizeDashboardWork({...base,attendance:[{...attendance[0],schoolId:'99999999'}]}),/scope/);
 r=summarizeDashboardWork({...base,marks:[{schoolId,class:'6',subjectId:'math',term:'1st',academicYear:'2083',studentId:'p1',examId:'old'}]});assert.equal(r.markRows[0].state,'unknown');
 console.log('PASS dashboard progress: no marks publication claim, attendance roster completeness, cross-school refusal');
+
+const cfg={id:'6_math_1st',settingsId:'6_math_1st',schoolId,classId:'6',subjectId:'math',examId:'1st',active:true,components:[{key:'th',name:'Theory',fullMarks:50}]};
+const actor={schoolId,uid:'t1',role:'teacher',active:true};
+const {prepareTeacherClassDraft}=await import('./teacher-class-draft.mjs');
+const stored={...prepareTeacherClassDraft({actor,schoolId,classId:'6',subjectId:'math',examId:'1st',settings:cfg,expectedStudentIds:['p1','p2'],drafts:[{studentId:'p1',isAbsent:false,values:{th:20}},{studentId:'p2',isAbsent:false,values:{th:30}}]}).data,updatedAt:{seconds:1,nanoseconds:0}};
+const duty={schoolId,id:schoolId+':t1:6:math',uid:'t1',classId:'6',subjectId:'math',active:true};
+const args={...base,settings:[cfg],assertSession:()=>{},list:async()=>[duty],readDocument:async path=>path.endsWith('/members/t1')?actor:stored};
+const evidence=await readTeacherDraftProgress(args);
+assert.equal(evidence.math.complete,1);
+r=summarizeDashboardWork({...base,settings:[cfg],teacherEvidence:evidence});
+assert.equal(r.markRows[0].state,'complete');assert.match(r.markRows[0].message,/Admin समीक्षा बाँकी/);
+assert.doesNotMatch(JSON.stringify(evidence),/p1|p2|t1|20|30/);
+const invalid=await readTeacherDraftProgress({...args,readDocument:async path=>path.endsWith('/members/t1')?actor:{...stored,rosterCount:1}});
+assert.equal(invalid.math.invalid,1);
+assert.equal(summarizeDashboardWork({...base,teacherEvidence:invalid}).markRows[0].state,'unknown');
+const inactive=await readTeacherDraftProgress({...args,readDocument:async path=>path.endsWith('/members/t1')?{...actor,active:false}:stored});
+assert.equal(Object.keys(inactive).length,0);
+await assert.rejects(readTeacherDraftProgress({...args,list:async()=>[{...duty,schoolId:'99999999'}]}),/duty inventory/);
+console.log('PASS active assigned Teacher draft progress, private values not returned, invalid draft not complete');
