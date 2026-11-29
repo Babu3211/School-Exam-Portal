@@ -16,6 +16,6 @@ assert.match(h,/Class roster changed or contains inactive student; reload marks 
 assert.match(h,/new Set\(classMarkRoster\.map\(student=>student\.id\)\)/);
 console.log('V47 marks inspection full-class roster refresh and session checks wired');
 
-assert.match(js,/import \{loadDraftRoster\} from '\.\/draft-roster-source\.mjs'/);
-assert.match(js,/const roster=await loadCompleteClassRoster\(\{db,api,actor,schoolId:selectedSchoolId,classId\}\)/,'Initial display still needs real student names');
+assert.match(js,/import \{loadDraftRoster,loadDisplayClassRoster\} from '\.\/draft-roster-source\.mjs'/);
+assert.match(js,/const roster=await loadDisplayClassRoster\(\{db,api,actor,schoolId:selectedSchoolId,classId\}\)/,'Initial display uses exact verified names or legacy profile scan');
 assert.match(js,/students:roster\.students/,'Excel identity validation retains student profiles');

@@ -7,6 +7,8 @@ import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/ru
 import * as api from 'firebase/firestore';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
 import {saveVerifiedTeacherClassDraft} from './save-verified-teacher-class-draft.mjs';
+import {loadDisplayClassRoster} from './draft-roster-source.mjs';
+import {buildDisplayRosterCandidate} from './display-roster-candidate.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
 const rules=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
@@ -172,6 +174,24 @@ try{
  }};
  await assert.rejects(saveVerifiedCompleteClassDraft({...adminCompact,api:raceApi,expectedRevision:6}),/roster changed/i);
  assert.equal((await api.getDoc(target(db))).data().revision,6);
+ // Actual named compact display uses the same class manifest, never a
+ // separate stale name cache. Exercise both roles at the 1500-student cap.
+ const displayCandidate=buildDisplayRosterCandidate({schoolId,classId,version:2,students:ids.map(id=>({id,schoolId,class:classId,name:'Student '+id,active:true}))});
+ await env.withSecurityRulesDisabled(async ctx=>api.setDoc(rosterRef(ctx.firestore()),displayCandidate));
+ const noQueryApi={...compactApi,getDocsFromServer:async()=>{fullScans++;throw Error('Unexpected full student scan');}};
+ for(const args of [adminCompact,teacherArgs]){
+  const display=await loadDisplayClassRoster({...args,api:noQueryApi});
+  assert.equal(display.compactDisplay,true);assert.equal(display.count,1500);
+  assert.equal(display.students[0].name,'Student '+ids[0]);
+  assert.equal(display.students[1499].name,'Student '+ids[1499]);
+  assert.equal(display.students[0].phone,undefined);
+ }
+ assert.equal(fullScans,0);
+ await assert.rejects(loadDisplayClassRoster({...adminCompact,db:viewer,api:noQueryApi}),/permission/i);
+ await assert.rejects(loadDisplayClassRoster({...adminCompact,db:outsider,api:noQueryApi}),/permission/i);
+ await env.withSecurityRulesDisabled(async ctx=>api.updateDoc(rosterRef(ctx.firestore()),{names:{[ids[0]]:'Incomplete'}}));
+ await assert.rejects(loadDisplayClassRoster({...adminCompact,api:noQueryApi}),/identity or names changed/);
+ console.log('PASS real V47 compact display: 1500 exact names for Admin and Teacher, zero full scans, malformed map and foreign roles denied.');
  await env.withSecurityRulesDisabled(async ctx=>api.deleteDoc(rosterRef(ctx.firestore())));
  await assert.rejects(saveVerifiedTeacherClassDraft({...teacherArgs,expectedRevision:1}),/manifest missing/);
  assert.equal((await api.getDoc(teacherTarget)).data().revision,1);

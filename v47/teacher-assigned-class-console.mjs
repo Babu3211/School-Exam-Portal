@@ -14,6 +14,7 @@ import {verifySchoolSession} from './verified-school-session.mjs';
 import {verifyTeacherSubjectAssignment} from './verified-teacher-subject-assignment.mjs';
 import {verifyTeacherAttendanceDuty} from './verified-teacher-attendance-duty.mjs';
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
+import {loadDisplayClassRoster} from './draft-roster-source.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 const requestedSchool=new URL(location.href).searchParams.get('schoolId');
 const $=id=>document.getElementById(id);
@@ -236,7 +237,7 @@ $('loadTeacherDraft').onclick=async()=>{
   const settings=await discoverVerifiedSubjectExamSettings({
    db,api:{...api,getDocs:api.getDocsFromServer},schoolId:id,classId,subjectId,examId,revalidate});
   stage='विद्यार्थी सूची';
-  const roster=await loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId:id,classId});
+  const roster=await loadDisplayClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId:id,classId});
   await revalidate();
   if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in class roster');
   const path=api.doc(db,'schools',id,'teacher_mark_drafts',uid,
@@ -304,7 +305,7 @@ async function withTeacherExcel(action){
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Teacher session expired');
   await verifyTeacherSubjectAssignment({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,revalidate});
   const settings=await discoverVerifiedSubjectExamSettings({db,api:serverApi,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,examId:c.examId,revalidate});
-  const roster=await loadCompleteClassRoster({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId});
+  const roster=await loadDisplayClassRoster({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId});
   const names=new Map(c.students.map(s=>[s.id,studentDisplayName(s)]));
   if(settings.settingsId!==c.settings.settingsId||JSON.stringify(settings.components)!==JSON.stringify(c.settings.components)||roster.count!==c.students.length||roster.students.some(s=>!isActiveEnrolledStudent(s)||names.get(s.id)!==studentDisplayName(s)))throw Error('Roster or settings changed; reload');
   await verifyTeacherSubjectAssignment({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,revalidate});

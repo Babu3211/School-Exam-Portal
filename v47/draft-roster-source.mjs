@@ -2,6 +2,7 @@
 // authoritative only after a complete bootstrap and atomic enrollment writer
 // audit. Keep the existing legacy scans and existing Draft document schema.
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
+import {materializeDisplayRoster} from './display-roster-candidate.mjs';
 const idOK=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 function mode(snapshot,schoolId){
  if(!snapshot?.exists?.()||snapshot.data()?.id!==schoolId||snapshot.data()?.active!==true)throw Error('School unavailable');
@@ -30,4 +31,25 @@ export async function recheckDraftRosterTransaction({tx,api,db,school,schoolId,c
   const fresh=compact(await tx.get(api.doc(db,'schools',schoolId,'class_roster_manifests',classId)),schoolId,classId);
   if(!sameDraftRoster(roster,fresh))throw Error('Class roster changed before Draft commit');
  }
+}
+
+// Mark Entry and its Excel templates need exact display names, not full
+// student profiles. Never invent names from IDs or use a cached named map.
+export async function loadDisplayClassRoster({db,api,actor,schoolId,classId}){
+ const args={db,api,actor,schoolId,classId};
+ const registry=await (api.getDocFromServer??api.getDoc)(api.doc(db,'schools',schoolId));
+ const current=mode(registry,schoolId);
+ if(current==='legacy')return {...await loadCompleteClassRoster(args),mode:'legacy'};
+ if(typeof api.getDocFromServer!=='function')throw Error('Server roster read required');
+ const ref=api.doc(db,'schools',schoolId,'class_roster_manifests',classId);
+ const snap=await api.getDocFromServer(ref),identity=compact(snap,schoolId,classId),manifest=snap.data();
+ if(Object.hasOwn(manifest,'names')){
+  const display=materializeDisplayRoster({schoolId,classId,manifest,expectedIds:identity.studentIds,expectedVersion:identity.version});
+  return {...display,mode:'ready',compactDisplay:true};
+ }
+ // Older ID-only ready manifests still need a verified profile scan.
+ const roster=await loadCompleteClassRoster({...args,api:{...api,getDocs:api.getDocsFromServer??api.getDocs}});
+ const fresh=compact(await api.getDocFromServer(ref),schoolId,classId);
+ if(!sameDraftRoster(identity,fresh)||roster.studentIds.length!==identity.count||roster.studentIds.some((id,i)=>id!==identity.studentIds[i]))throw Error('Class roster changed during display load');
+ return {...roster,mode:'ready',version:identity.version,compactDisplay:false};
 }
