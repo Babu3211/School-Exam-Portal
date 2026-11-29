@@ -400,3 +400,23 @@ console.log('PASS upper-primary health and arts 174 source comparison rows; unch
  assert.ok(draftThemeSlots({...model,themes:[{...theme,sourceRows:changed}]},0).every(s=>!s.cdcReference));
  console.log('PASS grade 1 math market source comparison: 2 outcomes and 8 level descriptors; original draft rows unchanged');
 }
+
+// Teacher sees source audit notes through the same verified-assignment worksheet.
+// Metadata must not change persisted outcome identities or rating slots.
+{
+ const grade='3';const subject={schoolId:sid,class:grade,name:'नेपाली',active:true};
+ const assignment={schoolId:sid,classId:grade,subjectId:'nep',uid:actor.uid,active:true};
+ const lowerApi={...api,getDocFromServer:async p=>{if(p===school)return doc(sid,{id:sid,active:true});if(p===school+'/members/'+actor.uid)return doc(actor.uid,{uid:actor.uid,schoolId:sid,role:'teacher',active:true});if(p===school+'/subjects/nep')return doc('nep',subject);if(p===school+'/teacher_assignments/'+sid+':teacher1:3:nep')return doc('a',assignment);throw Error('Unexpected document read '+p)},getDocsFromServer:async q=>{if(q.path===school+'/subjects')return {docs:[doc('nep',subject)]};if(q.path===school+'/students')return {docs:[doc('s1',{schoolId:sid,class:grade,name:'Student',active:true})]};throw Error('Unexpected collection')}};
+ const ref=assessmentThemeReference({catalogue,grade,subject:'nepali'});
+ const lower=await loadPrimaryTeacherWorksheet({...args,grade,api:lowerApi,assertCurrent:()=>{}});
+ for(const [i,theme] of lower.themes.entries()){
+  assert.equal(theme.alternateSourceUrl,ref.rows[i].alternateSourceUrl);assert.equal(theme.alternateSourcePage,ref.rows[i].alternateSourcePage);assert.equal(theme.sourceCountNote,ref.rows[i].sourceCountNote);assert.deepEqual(theme.sourceRows,ref.rows[i].sourceRows);
+  assert.equal(draftThemeSlots(lower,i).length,theme.count);
+ }
+ assert.match(lower.themes.at(-1).sourceCountNote,/मिलान बाँकी/);
+ assert.equal(lower.themes.at(-1).count,22);
+ assert.equal(lower.officialAssessmentApproved,false);
+ const markup=readFileSync(new URL('./primary-assessment.html',import.meta.url),'utf8');
+ assert.match(markup,/id="teacherAlternateSource" hidden/);assert.match(markup,/id="teacherSourceNote" class="note" role="status" hidden/);
+ console.log('PASS verified teacher worksheet carries CDC source page and discrepancy notes without modifying existing draft rows');
+}

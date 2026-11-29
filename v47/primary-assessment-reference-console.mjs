@@ -52,7 +52,7 @@ function setDraftExportEnabled(enabled){for(const id of ['teacherDraftPrint','te
 function setTeacherClassExportEnabled(enabled){for(const id of ['teacherClassPrint','teacherClassWord','teacherClassExcel'])$(id).disabled=!enabled}
 function clearDraft(){
  setTeacherClassExportEnabled(false);setDraftExportEnabled(false);worksheetRequest++;worksheetRevision=null;$('teacherSaveDraft').disabled=true;$('teacherDraftSaveStatus').textContent='';
- $('teacherDraftRows').replaceChildren();$('teacherDraftHead').replaceChildren();$('teacherDate').value='';$('teacherDraftTotal').textContent='';$('teacherThemeSource').hidden=true;
+ $('teacherDraftRows').replaceChildren();$('teacherDraftHead').replaceChildren();$('teacherDate').value='';$('teacherDraftTotal').textContent='';for(const id of ['teacherThemeSource','teacherAlternateSource']){$(id).hidden=true;$(id).removeAttribute('href')} $('teacherSourceNote').textContent='';$('teacherSourceNote').hidden=true;
 }
 function resetTeacherWorksheet(){
  teacherEpoch++;worksheet=null;clearDraft();$('teacherStageWrap').hidden=true;$('teacherStage').value='regular';
@@ -83,6 +83,8 @@ async function renderTeacherDraft(){
  $('teacherStageWrap').hidden=!usesLanguageStages(worksheet);
  $('teacherDate').value=todayAssessmentDate2083();
  if(theme.sourceUrl){$('teacherThemeSource').href=theme.sourceUrl;$('teacherThemeSource').hidden=false}else{$('teacherThemeSource').removeAttribute('href');$('teacherThemeSource').hidden=true;}
+ const alt=$('teacherAlternateSource');if(theme.alternateSourceUrl){alt.href=theme.alternateSourceUrl;alt.textContent='CEHRD PDF p. '+theme.alternateSourcePage+(theme.alternateSourceEndPage>theme.alternateSourcePage?'–'+theme.alternateSourceEndPage:'');alt.hidden=theme.alternateSourceUrl===theme.sourceUrl;}
+ const sourceNote=$('teacherSourceNote');sourceNote.textContent=theme.sourceCountNote??'';sourceNote.hidden=!sourceNote.textContent;
  const binary=worksheet.key==='serophero';
  const key=worksheet.key,lower=['1','2','3'].includes(worksheet.grade),nepaliOnly=['nepali','socialstudies','serophero','hamrodhunibeshi'].includes(key),ne=nepaliOnly;
  const digits=n=>ne?String(n).replace(/[0-9]/g,d=>'०१२३४५६७८९'[Number(d)]):String(n);
