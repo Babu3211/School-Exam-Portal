@@ -16,6 +16,7 @@ import {prepareLegacyGradeReport} from '../legacy-grade-report-preview.mjs';
 import {resolveScopedReportExam} from '../scoped-legacy-report-exam.mjs';
 import {isActiveEnrolledStudent} from '../student-enrollment-status.mjs';
 import {DISPLAY_NAME_FIELDS,buildDisplayRosterCandidate} from '../display-roster-candidate.mjs';
+import {prepareNamedRosterBootstrap} from '../named-roster-bootstrap.mjs';
 const project='smss-exam-portal-v47',terms=['1st','2nd','3rd','final'];
 const classes=Array.from({length:10},(_,i)=>String(i+1));
 const requireScope=sid=>{if(typeof sid!=='string'||!/^\d{5,20}$/.test(sid))throw Error('Invalid school ID')};
@@ -458,6 +459,28 @@ export async function readDisplayRosterAudit({schoolId,list,registry,before}){
  if(JSON.stringify(first)!==JSON.stringify(second))throw Error('Display roster changed during audit');
  return {schoolId,byClass:first.map(({classId,ids,inactive,candidate})=>({classId,activeStudents:ids.length,inactiveOrInvalidActive:inactive,namesAndSizeValid:!!candidate,estimatedDisplayJsonBytes:candidate?new TextEncoder().encode(JSON.stringify(candidate)).length:null,candidateWithinBounds:ids.length>0&&inactive===0&&!!candidate})),stableAcrossTwoReads:true,consistentSnapshot:false,writeAuthorized:false,manifestActivated:false};
 }
+// Reuse the exact bootstrap schema validator. Full profile values remain
+// in the authorized read-only process, never printed or written to artifacts.
+export async function readNamedBootstrapEligibility({schoolId,list,registry,before}){
+ requireScope(schoolId);
+ if(before?.fields?.id!==schoolId||before.fields.active!==true||!before.updateTime)throw Error('Active school required for bootstrap eligibility');
+ const rows=await list('students',null,2000);
+ const existing=await list('class_roster_manifests',['classId'],15);
+ const after=await registry();
+ if(after?.fields?.id!==schoolId||after.fields.active!==true||after.updateTime!==before.updateTime)throw Error('Registry changed during audit');
+ const byClass=SCHOOL_CLASSES.map(classId=>({classId,students:0,compatible:0,reconciliationRequired:0}));
+ const seen=new Set();
+ for(const row of rows){
+  if(seen.has(row.id)||row.fields?.schoolId!==schoolId||!validSchoolClass(row.fields.class))throw Error('Incomplete or foreign staged inventory');
+  seen.add(row.id);
+  const group=byClass.find(c=>c.classId===row.fields.class);group.students++;
+  try{prepareNamedRosterBootstrap({schoolId,students:[row]});group.compatible++;}
+  catch{group.reconciliationRequired++;}
+ }
+ let wholeInventoryCompatible=false;
+ try{prepareNamedRosterBootstrap({schoolId,students:rows});wholeInventoryCompatible=true;}catch{}
+ return {schoolId,students:rows.length,byClass,compatible:byClass.reduce((n,c)=>n+c.compatible,0),reconciliationRequired:byClass.reduce((n,c)=>n+c.reconciliationRequired,0),wholeInventoryCompatible,existingManifestCount:existing.length,registryMode:['legacy','bootstrap','ready'].includes(before.fields.rosterManifestMode??'legacy')?(before.fields.rosterManifestMode??'legacy'):'unknown',consistentSnapshot:false,writeAuthorized:false,manifestActivated:false};
+}
 async function main(){
  const sid=process.argv[2];requireScope(sid);
  const localReview=process.argv.length===4&&process.argv[3]==='--local-review';
@@ -465,7 +488,8 @@ async function main(){
  const sectionCoverage=process.argv.length===4&&process.argv[3]==='--section-coverage';
  const rosterManifestAudit=process.argv.length===4&&process.argv[3]==='--roster-manifest-audit';
  const displayRosterAudit=process.argv.length===4&&process.argv[3]==='--display-roster-audit';
- if((process.argv.length!==3&&!localReview&&!reportCoverage&&!sectionCoverage&&!rosterManifestAudit&&!displayRosterAudit)||process.env.FIRESTORE_EMULATOR_HOST||localReview&&process.env.GITHUB_ACTIONS==='true')throw Error('Specify one target school ID; private review is local only');
+ const bootstrapEligibility=process.argv.length===4&&process.argv[3]==='--bootstrap-eligibility';
+ if((process.argv.length!==3&&!localReview&&!reportCoverage&&!sectionCoverage&&!rosterManifestAudit&&!displayRosterAudit&&!bootstrapEligibility)||process.env.FIRESTORE_EMULATOR_HOST||localReview&&process.env.GITHUB_ACTIONS==='true')throw Error('Specify one target school ID; private review is local only');
  // The token remains in this process; never print it or put it in URLs.
  const token=await operatorToken();
  if(typeof token!=='string'||!token||/\s/.test(token))throw Error('Operator authentication unavailable');
@@ -477,21 +501,31 @@ async function main(){
   if(!res.ok)throw Error('Target read failed: HTTP '+res.status);
   return res.json();
  };
- const registry=async()=>{const d=await get('schools/'+sid,[['mask.fieldPaths','id'],['mask.fieldPaths','active']]);if(d.name!==prefix)throw Error('Target registry path mismatch');return {fields:decodeScopedDocument(d,prefix.slice(0,-sid.length)).fields,updateTime:d.updateTime}};
+ const registry=async()=>{const d=await get('schools/'+sid,[['mask.fieldPaths','id'],['mask.fieldPaths','active'],['mask.fieldPaths','rosterManifestMode']]);if(d.name!==prefix)throw Error('Target registry path mismatch');return {fields:decodeScopedDocument(d,prefix.slice(0,-sid.length)).fields,updateTime:d.updateTime}};
  const before=await registry();
  console.log('V47 target registry read: OK; school active: '+String(before.fields.active));
  const list=async(name,fields,cap)=>{
   const out=[],tokens=new Set();let next;
   console.log('Target read starting: '+name);
   do{
-   const params=[['pageSize','200'],...fields.map(f=>['mask.fieldPaths',f])];if(next)params.push(['pageToken',next]);
+   const params=[['pageSize','200'],...(fields??[]).map(f=>['mask.fieldPaths',f])];if(next)params.push(['pageToken',next]);
    const r=await get('schools/'+sid+'/'+name,params);
-   try{out.push(...(r.documents??[]).map(d=>decodeScopedDocument(d,prefix+'/'+name+'/')))}catch{throw Error('Target '+name+' masked document decode failed')}
+   try{out.push(...(r.documents??[]).map(d=>{
+    if(!bootstrapEligibility||name!=='students')return decodeScopedDocument(d,prefix+'/'+name+'/');
+    const scoped=decodeScopedDocument({...d,fields:{}},prefix+'/'+name+'/');
+    return {...scoped,fields:Object.fromEntries(Object.entries(d.fields??{}).map(([k,v])=>{try{return [k,decode(v)]}catch{return [k,null]}}))};
+   }))}catch{throw Error('Target '+name+' masked document decode failed')}
    if(out.length>cap)throw Error('Target inventory exceeds cap');
    next=r.nextPageToken;if(next){if(tokens.has(next))throw Error('Repeated page token');tokens.add(next)}
   }while(next);
   return out;
  };
+ if(bootstrapEligibility){
+  const result=await readNamedBootstrapEligibility({schoolId:sid,list,registry,before});
+  console.log('NAMED BOOTSTRAP ELIGIBILITY (aggregate only): '+JSON.stringify(result));
+  console.log('TARGET READ ONLY; FIREBASE WRITES: ZERO; NO STUDENT IDENTITIES OR PROFILE VALUES LOGGED; NO ACTIVATION');
+  return;
+ }
  if(displayRosterAudit){
   const result=await readDisplayRosterAudit({schoolId:sid,list,registry,before});
   console.log('DISPLAY ROSTER AUDIT (aggregate only): '+JSON.stringify(result));
@@ -555,4 +589,4 @@ async function main(){
  }
  console.log('TARGET READ ONLY; FIREBASE WRITES: ZERO; NOT A CONSISTENT SNAPSHOT OR RELEASE APPROVAL');
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(e=>{console.error('Audit stopped: '+(typeof e?.message==='string'&&/^(?:Target read failed: HTTP [0-9]{3}|Target (?:students|exams|marks|subjects|mark_settings|members|teacher_assignments) masked document decode failed)$/.test(e.message)?e.message:['Display roster changed during audit','Roster changed during audit','Active school required for display roster audit','Registry changed during audit','Target registry identity mismatch','Incomplete or foreign staged inventory','Invalid IEMIS settings audit scope','Class settings audit exceeds 800 records','Unexpected class settings identity','Invalid or foreign settings identity','Invalid subject identity'].includes(e?.message)?e.message:'Invalid scope, incomplete inventory or unavailable operator access ('+(e instanceof ReferenceError?'ReferenceError':e instanceof TypeError?'TypeError':e instanceof RangeError?'RangeError':'Error')+')'));process.exitCode=1});
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(e=>{console.error('Audit stopped: '+(typeof e?.message==='string'&&/^(?:Target read failed: HTTP [0-9]{3}|Target (?:students|exams|marks|subjects|mark_settings|members|teacher_assignments|class_roster_manifests) masked document decode failed)$/.test(e.message)?e.message:['Display roster changed during audit','Roster changed during audit','Active school required for display roster audit','Registry changed during audit','Target registry identity mismatch','Incomplete or foreign staged inventory','Invalid IEMIS settings audit scope','Class settings audit exceeds 800 records','Unexpected class settings identity','Invalid or foreign settings identity','Invalid subject identity'].includes(e?.message)?e.message:'Invalid scope, incomplete inventory or unavailable operator access ('+(e instanceof ReferenceError?'ReferenceError':e instanceof TypeError?'TypeError':e instanceof RangeError?'RangeError':'Error')+')'));process.exitCode=1});

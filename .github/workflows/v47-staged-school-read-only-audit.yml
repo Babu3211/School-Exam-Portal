@@ -39,3 +39,7 @@ jobs:
         env:
           V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
         run: node v47/diagnostics/staged-school-settings-audit.mjs 300160003 --display-roster-audit
+      - name: Check named roster bootstrap compatibility and existing manifests (read only)
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: node v47/diagnostics/staged-school-settings-audit.mjs 300160003 --bootstrap-eligibility

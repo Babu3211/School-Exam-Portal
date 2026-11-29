@@ -301,3 +301,19 @@ import {prepareNamedRosterBootstrap,bootstrapNamedRostersInEmulator} from './nam
  await assert.rejects(bootstrapNamedRostersInEmulator({schoolId,projectId:'smss-exam-portal-v47',emulatorHost:'127.0.0.1:8081',firestore:{runTransaction:()=>{throw Error('Must never execute')}}}),/isolated emulator/);
  console.log('PASS named roster bootstrap plan: all 15 classes, empty classes, strict schema and enrollment, production execution refused');
 }
+
+import {readNamedBootstrapEligibility} from './diagnostics/staged-school-settings-audit.mjs';
+{
+ const before={fields:{id:schoolId,active:true},updateTime:'fixture'};
+ const records=[row('private-id-1',{class:'9',name:'Private Name',active:true}),row('private-id-2',{class:'9',name:'Other Name',nameEnglish:'Other Name',active:true}),row('private-id-3',{class:'1',name:'Inactive Name',active:false})];
+ const args={schoolId,before,registry:async()=>before,list:async(name,fields)=>{if(name==='students'){assert.equal(fields,null);return records}return []}};
+ const result=await readNamedBootstrapEligibility(args);
+ assert.equal(result.students,3);assert.equal(result.compatible,1);assert.equal(result.reconciliationRequired,2);
+ assert.equal(result.wholeInventoryCompatible,false);assert.equal(result.registryMode,'legacy');assert.equal(result.existingManifestCount,0);
+ assert.equal(result.writeAuthorized,false);assert.equal(result.manifestActivated,false);
+ assert.doesNotMatch(JSON.stringify(result),/Private Name|Other Name|private-id/);
+ const good=await readNamedBootstrapEligibility({...args,list:async name=>name==='students'?[records[0]]:[row('9',{classId:'9'})]});
+ assert.equal(good.wholeInventoryCompatible,true);assert.equal(good.existingManifestCount,1);
+ await assert.rejects(readNamedBootstrapEligibility({...args,registry:async()=>({...before,updateTime:'changed'})}),/Registry changed/);
+ console.log('PASS named bootstrap eligibility: exact schema, aggregate-only, existing manifest count, registry stability, no activation');
+}
