@@ -324,6 +324,27 @@ console.log('PASS saved assessment Word export: genuine OOXML, scope, zero indic
  assert.equal(ref.learningAchievements,150);assert.equal(ref.rawFullMarks,600);
  assert.equal(ref.rows.reduce((n,r)=>n+r.printedAssessmentRows,0),161);
  assert.equal(ref.officialAssessmentApproved,false);assert.equal(ref.writeAuthorized,false);
- assert.ok(assessmentThemeReference({catalogue,grade:'2',subject:'nepali'}).rows.every(r=>r.printedMeasurementRows===undefined));
+ assert.ok(assessmentThemeReference({catalogue,grade:'4',subject:'nepali'}).rows.every(r=>r.printedMeasurementRows===undefined));
  console.log('PASS Grade 1 Nepali source counts: 11 themes, 150 learning outcomes and 11 separate measurement rows; no saved rating changes');
+}
+
+// Grade 2/3 visual source audit: printed outcome cells, split rating rows, measurement and continuation pages.
+{
+ const expected={"2":[["म र मेरो परिवार","म र मेरो परिवार",30,30,11,1],["मेरो दैनिक जीवन","मेरो दैनिक जीवन",31,31,12,1],["हाम्रो समुदाय","हाम्रो समुदाय",32,32,13,0],["मेरो विद्यालय","हाम्रो विद्यालय",33,33,14,0],["हाम्रो वातावरण","हाम्रो वातावरण",34,34,15,0],["मेरो सिर्जना","मेरो सिर्जना",35,35,16,0],["रुचि र बानी","रुचि र बानी",36,36,16,0],["हाम्रो संस्कृति","हाम्रो संस्कृति",37,37,16,0],["सञ्चार प्रविधि र बजार","सञ्चार प्रविधि र बजार",38,38,17,0],["हाम्रा क्रियाकलाप","हाम्रो क्रियाकलाप",39,39,17,0],["हाम्रो वरपरको संसार","हाम्रो वरपरको संसार",40,40,18,0]],"3":[["म र मेरो परिवार","म र मेरो परिवार",42,42,11,0],["मेरो दैनिक जीवन","मेरो दैनिक जीवन",43,43,13,0],["हाम्रो समुदाय","हाम्रो समुदाय",44,44,15,0],["मेरो विद्यालय","हाम्रो विद्यालय",45,45,17,0],["हाम्रो वातावरण","हाम्रो वातावरण",46,46,18,0],["मेरो सिर्जना","मेरो सिर्जना",47,47,19,0],["रुचि र बानी","रुचि र बानी",48,49,20,0],["हाम्रो संस्कृति","हाम्रो संस्कृति",49,50,22,0],["सञ्चार प्रविधि र बजार","सञ्चार प्रविधि र बजार",50,51,22,0],["हाम्रा क्रियाकलाप","हाम्रो क्रियाकलाप",51,52,23,0],["हाम्रो वरपरको संसार","हाम्रो वरपरको संसार",52,53,23,0]]};
+ const {v46LowerLanguageReference}=await import('./primary-assessment-v46-lower-language.mjs');
+ for(const grade of ['2','3']){
+  const ref=assessmentThemeReference({catalogue,grade,subject:'nepali'}),old=v46LowerLanguageReference(grade);
+  assert.equal(ref.rows.length,11);
+  for(const [i,[name,printedTheme,page,end,count,extra]] of expected[grade].entries()){
+   const r=ref.rows[i];assert.equal(r.theme,name);assert.equal(r.printedTheme,printedTheme);assert.equal(r.alternateSourcePage,page);assert.equal(r.alternateSourceEndPage,end);assert.equal(r.alternateSourceUrl,ref.guide.alternatePdf+'#page='+page);
+   assert.equal(r.printedCount,count);assert.equal(r.printedOutcomeRatingRows,count+extra);assert.equal(r.printedAssessmentRows,count+extra+1);assert.equal(r.printedMeasurementRows,1);
+   assert.equal(r.count,grade==='3'&&i>=9?22:count);assert.equal(r.fullMarks,r.count*4);assert.deepEqual(r.sourceRows,old[i].sourceRows);assert.equal(r.page,old[i].page);assert.match(r.sourceCountNote,/मापन/);
+   if(r.count!==count)assert.match(r.sourceCountNote,/मिलान बाँकी/);
+  }
+  assert.equal(ref.learningAchievements,grade==='2'?165:201);assert.equal(ref.rawFullMarks,ref.learningAchievements*4);
+  assert.equal(ref.rows.reduce((n,r)=>n+r.printedCount,0),grade==='2'?165:203);
+  assert.equal(ref.rows.reduce((n,r)=>n+r.printedAssessmentRows,0),grade==='2'?178:214);
+  assert.equal(ref.officialAssessmentApproved,false);assert.equal(ref.writeAuthorized,false);
+ }
+ console.log('PASS Grade 2/3 Nepali visual source evidence: 22 forms, 368 printed outcome cells; distinct rating and measurement rows, preserve draft identity');
 }
