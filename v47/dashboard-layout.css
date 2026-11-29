@@ -104,3 +104,18 @@ html,body{max-width:100%;margin:0}
  #verifiedOverview .overview-heading #dashboardRefreshStats{font-size:11px}
  #verifiedOverview .overview-note{font-size:12px}
 }
+
+/* Crisp local vector icons: no icon font, CDN, network or new dependency. */
+.module-icon{--icon-bg:#eaf3ff;display:inline-flex;align-items:center;justify-content:center;flex:none;vertical-align:middle;width:36px;height:36px;border-radius:10px;background:var(--icon-bg);color:#1761b5}
+.module-icon svg{display:block;width:22px;height:22px}
+.icon-attendance,.icon-grade{--icon-bg:#e6f5ef;color:#167552}
+.icon-assessment,.icon-ledger{--icon-bg:#f0ecff;color:#6853b6}
+.icon-exams,.icon-entry{--icon-bg:#e6f2fb;color:#17658d}
+.icon-staff,.icon-settings{--icon-bg:#eaf0f7;color:#42658a}
+.portal-menu .module-icon{width:24px;height:24px;background:transparent;margin-right:6px;border-radius:6px;--icon-bg:#fff}
+.portal-menu .module-icon svg{width:17px;height:17px}
+.quick-action:hover .module-icon{box-shadow:0 0 0 1px currentColor}
+@media(max-width:850px){
+ #verifiedOverview>.quick-panel .quick-action .module-icon{width:32px;height:32px;border-radius:8px}
+ #verifiedOverview>.quick-panel .quick-action .module-icon svg{width:20px;height:20px}
+}

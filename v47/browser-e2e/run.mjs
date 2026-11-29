@@ -156,6 +156,8 @@ try{
    assert.equal(await page.locator('[data-post-release][aria-disabled="true"][tabindex="-1"]').count(),2);
    const assessmentQuick=page.locator('.quick-action[href="./primary-assessment.html"]');
    assert.equal(await assessmentQuick.isVisible(),true);
+   assert.equal(await page.locator('.quick-action .module-icon svg').count(),12);
+   assert.equal(await assessmentQuick.locator('svg').isVisible(),true);
    assert.equal(await page.locator('.extra-modules[open]').count(),0);
    assert.equal(await page.locator('.extra-modules').count(),3);
    assert.equal(await page.locator('.assessment-table-wrap').isVisible(),false);
