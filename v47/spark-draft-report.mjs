@@ -10,7 +10,7 @@ import {validateSchoolId} from './school-paths.mjs';
 import {validSchoolClass} from './class-catalog.mjs';
 import {validateExamTerm} from './term-catalog.mjs';
 import {prepareConfiguredMarksReview} from './configured-marks-review.mjs';
-export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,term,assertCurrent,onProgress=()=>{},configuredMarks=false}){
+export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,term,assertCurrent,onProgress=()=>{},configuredMarks=false,requireReviewed=false}){
  validateSchoolId(schoolId);
  const uid=auth?.currentUser?.uid;
  if(!uid||actor?.uid!==uid||actor?.schoolId!==schoolId||actor?.active!==true||actor?.role!=='school_admin'||typeof assertCurrent!=='function')
@@ -47,6 +47,13 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
    const config=settings.data();
    if(config.id!==id||config.active!==true)throw Error('Inactive or mismatched settings');
    const verified=verifyStoredCompleteClassDraft({schoolId,classId:classNo,subjectId:subject.id,examId:term,settings:{...config,settingsId:id},expectedStudentIds:roster.studentIds,stored:stored.data()});
+   if(requireReviewed===true){
+    const review=await tx.get(path('class_mark_draft_reviews',id,'revisions','r'+verified.revision));check();
+    const d=review.data();
+    if(!review.exists()||!d||Object.keys(d).sort().join(',')!=='components,draft,draftId,format,reviewedAt,reviewedBy,schoolId'||d.format!=='smss-v47-private-class-review-v1'||d.schoolId!==schoolId||d.draftId!==id||typeof d.reviewedBy!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(d.reviewedBy)||!same(d.components,config.components)||!same(d.draft,stored.data()))throw Error('Missing or outdated private review for '+subject.name);
+    // Exact copy alone is not validation: the full roster and bounds were
+    // independently verified above in this same report transaction.
+   }
    bySubject.set(subject.id,{components:config.components,entries:verified.entries,revision:verified.revision});
   }
   return {school:{nameEnglish:pr?.nameEnglish||sc.name,nameNepali:pr?.nameNepali||'',addressEnglish:pr?.addressEnglish||'',addressNepali:pr?.addressNepali||''},bySubject};
@@ -57,7 +64,7 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
  await verify();
  const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,bySubject:snapshot.bySubject};
  const result=configuredMarks===true?prepareConfiguredMarksReview(input):convertVerifiedSubjectPreview(input);check();
- return Object.freeze({...result,draftPreview:true,publicationAllowed:false});
+ return Object.freeze({...result,draftPreview:true,privateReviewedPreview:requireReviewed===true,publicationAllowed:false});
 }
 function canonical(v){
  if(Array.isArray(v))return v.map(canonical);
