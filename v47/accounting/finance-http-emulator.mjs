@@ -13,6 +13,7 @@ import {readAnnualPayrollEmulator,readMonthlyPayrollDocuments} from './nepal-pay
 import {commitBankSettingEmulator,readBankSettingsEmulator} from './nepal-payroll-bank-settings-emulator.mjs';
 import {commitPayrollBankEvidence,readPayrollBankEvidence} from './nepal-payroll-bank-evidence-emulator.mjs';
 import {commitPayrollFundEvidence,readPayrollFundEvidence} from './nepal-payroll-fund-evidence-emulator.mjs';
+import {readPayrollJournalPreview} from './nepal-payroll-journal-emulator.mjs';
 import {FINANCE_DEMO_PROJECT} from './finance-transaction-emulator.mjs';
 export const FINANCE_TEST_ROUTE='/api/v47/accounting/emulator/transaction';
 export const FINANCE_READ_ROUTE='/api/v47/accounting/emulator/read';
@@ -31,11 +32,12 @@ export const FINANCE_BANK_EVIDENCE_READ_ROUTE='/api/v47/accounting/emulator/payr
 export const FINANCE_BANK_EVIDENCE_WRITE_ROUTE='/api/v47/accounting/emulator/payroll/evidence/transaction';
 export const FINANCE_FUND_EVIDENCE_READ_ROUTE='/api/v47/accounting/emulator/payroll/fund-evidence/read';
 export const FINANCE_FUND_EVIDENCE_WRITE_ROUTE='/api/v47/accounting/emulator/payroll/fund-evidence/transaction';
+export const FINANCE_PAYROLL_JOURNAL_ROUTE='/api/v47/accounting/emulator/payroll/journal/read';
 export function createFinanceEmulatorHttpHandler({auth,db}){
  if(process.env.GCLOUD_PROJECT!==FINANCE_DEMO_PROJECT||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099'||db?.projectId!==FINANCE_DEMO_PROJECT||auth?.app?.options?.projectId!==FINANCE_DEMO_PROJECT)throw Error('Local finance emulator required');
  return async(req,res)=>{
   const send=(status,body)=>{if(res.writableEnded)return;res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.end(JSON.stringify(body));};
-  if(![FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE,FINANCE_ANNUAL_PAYROLL_ROUTE,FINANCE_BANK_EVIDENCE_READ_ROUTE,FINANCE_BANK_EVIDENCE_WRITE_ROUTE,FINANCE_FUND_EVIDENCE_READ_ROUTE,FINANCE_FUND_EVIDENCE_WRITE_ROUTE].includes(req.url))return send(404,{error:'Not found'});
+  if(![FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE,FINANCE_ANNUAL_PAYROLL_ROUTE,FINANCE_BANK_EVIDENCE_READ_ROUTE,FINANCE_BANK_EVIDENCE_WRITE_ROUTE,FINANCE_FUND_EVIDENCE_READ_ROUTE,FINANCE_FUND_EVIDENCE_WRITE_ROUTE,FINANCE_PAYROLL_JOURNAL_ROUTE].includes(req.url))return send(404,{error:'Not found'});
   if(!['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress)||!/^127\.0\.0\.1:\d+$/.test(req.headers.host??''))return send(403,{error:'Loopback required'});
   if(req.headers.origin&&req.headers.origin!=='http://'+req.headers.host)return send(403,{error:'Origin denied'});
   if(req.method!=='POST'){res.setHeader('Allow','POST');return send(405,{error:'Method not allowed'});}
@@ -52,6 +54,7 @@ export function createFinanceEmulatorHttpHandler({auth,db}){
   try{
    if(req.url===FINANCE_READ_ROUTE)return send(200,await readFinanceEmulator({auth,db,idToken:token,request}));
    if(req.url===FINANCE_BOUNDED_READ_ROUTE)return send(200,await readBoundedFinancePage({auth,db,idToken:token,request}));
+   if(req.url===FINANCE_PAYROLL_JOURNAL_ROUTE)return send(200,await readPayrollJournalPreview({auth,db,idToken:token,request}));
    if(req.url===FINANCE_FUND_EVIDENCE_READ_ROUTE)return send(200,await readPayrollFundEvidence({auth,db,idToken:token,request}));
    if(req.url===FINANCE_FUND_EVIDENCE_WRITE_ROUTE)return send(200,await commitPayrollFundEvidence({auth,db,idToken:token,request}));
    if(req.url===FINANCE_BANK_EVIDENCE_READ_ROUTE)return send(200,await readPayrollBankEvidence({auth,db,idToken:token,request}));
