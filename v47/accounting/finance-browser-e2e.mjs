@@ -9,6 +9,7 @@ import {build} from 'esbuild';
 import {chromium} from 'playwright';
 import {excelWorkbook} from '../excel-workbook.mjs';
 import {IMPORT_HEADERS} from './transaction-import-preview.mjs';
+import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE} from './finance-http-emulator.mjs';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
 const projectId='demo-smss-v47-accounting';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')throw Error('Local accounting browser emulators required');
@@ -28,6 +29,13 @@ try{
   await auth.createUser({uid,email:uid+'@example.test',password});
   await db.doc('schools/'+sid+'/'+collection+'/'+uid).set({uid,schoolId:sid,role,active:true});
  }
+ const fy='2083/84',yearPath='schools/'+sid+'/accounting_years/2083-84';
+ for(const [uid,role] of [['browser-head','approver'],['browser-audit','auditor']]){
+  await auth.createUser({uid,email:uid+'@example.test',password});
+  await db.doc('schools/'+sid+'/accounting_members/'+uid).set({schoolId:sid,uid,role,active:true});
+ }
+ await db.doc(yearPath).set({schoolId:sid,fiscalYear:fy,status:'open',mode:'sandbox',revision:0,recordCount:0,asOf:'2083-04-30',accounts:[['bank','बैंक','bank'],['grant','सरकारी अनुदान','income'],['expense','कार्यालय खर्च','expense']].map(([id,name,type])=>({schoolId:sid,id,name,type,active:true})),parties:[],budgets:[],opening:[]});
+ const financeHttp=createFinanceEmulatorHttpHandler({auth,db});
  const sources={
  'firebase-app.js':"export * from 'firebase/app';",
  'firebase-auth.js':"export * from 'firebase/auth'; import {getAuth as actual,connectAuthEmulator} from 'firebase/auth'; const seen=new WeakSet(); export function getAuth(app){const a=actual(app);if(!seen.has(a)){connectAuthEmulator(a,'http://127.0.0.1:9099',{disableWarnings:true});seen.add(a)}return a}",
@@ -41,8 +49,13 @@ try{
  for(const e of await readdir(join(root,'accounting'),{withFileTypes:true}))if(e.isFile())names.add('accounting/'+e.name);
  const fixture='export const V47_FIREBASE_CONFIG=Object.freeze('+JSON.stringify({apiKey:'fake-api-key',authDomain:projectId+'.firebaseapp.com',projectId,appId:'1:123:web:synthetic'})+');';
  server=createServer(async(req,res)=>{
+  if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE].includes(req.url))return financeHttp(req,res);
   try{
    const path=(req.url??'').split('?')[0].slice(1);
+   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs'].includes(path)){
+    res.setHeader('Content-Type',path.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');
+    return res.end(await readFile(join('v47',path)));
+   }
    if(!names.has(path)){res.writeHead(404);return res.end();}
    const ext=path.split('.').at(-1);
    res.setHeader('Content-Type',({html:'text/html; charset=utf-8',mjs:'text/javascript; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css',png:'image/png',json:'application/json'})[ext]??'application/octet-stream');
@@ -116,4 +129,30 @@ try{
  await nav('inventory');await fits();await nav('payroll');await fits();ok(s.errors.length===0);
  await s.context.close();
  console.log('PASS '+n+' real Chromium accounting login, responsive layout, reports and XLSX assertions');
+ let persistentChecks=0;const check=x=>{assert.ok(x);persistentChecks++};
+ async function openPersistent(uid,width=390){
+  const s=await session(width,844),page=s.page;await page.goto(origin+'/accounting/finance-persistent-emulator.html');
+  await page.locator('#loginButton:enabled').waitFor();
+  for(const [id,value] of Object.entries({school:sid,email:uid+'@example.test',password}))await page.locator('#'+id).fill(value);
+  await page.locator('#loginButton').click();await page.locator('#workspace').waitFor();
+  check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));return s;
+ }
+ const maker=await openPersistent('browser-maker'),mp=maker.page;
+ for(const [id,value] of Object.entries({amount:'5000',reference:'persistent-1',description:'नमुना सुरक्षित अनुदान'}))await mp.locator('#'+id).fill(value);
+ await mp.locator('#save').click();await mp.getByText('persistent-1 · मस्यौदा',{exact:true}).waitFor();
+ check((await db.doc(yearPath).get()).data().recordCount===1);
+ check((await mp.locator('#summary').textContent()).includes('आम्दानी रु. 0.00'));
+ const draftAudit=await openPersistent('browser-audit');check(await draftAudit.page.locator('#records article').count()===0);check(await draftAudit.page.locator('#entry').isHidden());await draftAudit.context.close();
+ await mp.locator('#logout').click();await mp.locator('#loginPanel').waitFor();check(await mp.locator('#workspace').isHidden());check(await mp.locator('#records article').count()===0);await maker.context.close();
+ const reopened=await openPersistent('browser-maker',1280),rp=reopened.page;await rp.getByText('persistent-1 · मस्यौदा',{exact:true}).waitFor();check((await rp.locator('#records').textContent()).includes('5000'));
+ await rp.getByRole('button',{name:'सच्याउनुहोस्',exact:true}).click();await rp.locator('#description').fill('सच्याइएको नमुना');await rp.locator('#save').click();await rp.getByText('सच्याइएको नमुना',{exact:false}).waitFor();
+ await rp.getByRole('button',{name:'स्वीकृतिका लागि पठाउनुहोस्',exact:true}).click();await rp.getByText('persistent-1 · पेश गरिएको',{exact:true}).waitFor();check((await db.doc(yearPath).get()).data().revision===3);
+ const head=await openPersistent('browser-head'),hp=head.page;check(await hp.locator('#entry').isHidden());await hp.getByRole('button',{name:'स्वीकृत गर्नुहोस्',exact:true}).click();await hp.getByText('persistent-1 · स्वीकृत',{exact:true}).waitFor();check((await hp.locator('#summary').textContent()).includes('5,000.00'));
+ await rp.locator('#refresh').click();await rp.getByText('persistent-1 · स्वीकृत',{exact:true}).waitFor();check(await rp.getByRole('button',{name:'सच्याउनुहोस्',exact:true}).count()===0);
+ const audit=await openPersistent('browser-audit');await audit.page.getByText('persistent-1 · स्वीकृत',{exact:true}).waitFor();check(await audit.page.locator('#records button').count()===0);check((await audit.page.locator('#summary').textContent()).includes('5,000.00'));
+ check((await db.doc(yearPath).get()).data().revision===4);check((await db.collection(yearPath+'/audit').get()).size===4);
+ await db.doc('schools/'+sid+'/accounting_members/browser-maker').update({active:false});await rp.locator('#refresh').click();await rp.locator('#loginPanel').waitFor();check(await rp.locator('#workspace').isHidden());check(await rp.locator('#records article').count()===0);
+ for(const s of [reopened,head,audit]){check(s.errors.length===0);await s.context.close();}
+ console.log('PASS '+persistentChecks+' persistent browser Save, reload, role separation and audit assertions');
+
 }finally{await browser?.close();if(server)await new Promise(resolve=>server.close(resolve));await env?.cleanup();await db.terminate();await deleteApp(app);await rm(temp,{recursive:true,force:true});}
