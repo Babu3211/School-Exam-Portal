@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {TEACHER_SCALE_2083,APPOINTMENT_TYPES,PAYROLL_COMPONENTS,makePayroll2083Draft,estimateResidentTax2083,monthIndex} from './nepal-payroll-2083.mjs';
+let n=0;const eq=(a,b)=>{assert.equal(a,b);n++},no=f=>{assert.throws(f);n++};
+const schoolId='000000071',fiscalYear='2083/84',scope={schoolId,fiscalYear},staff={schoolId,id:'teacher1',name:'Synthetic teacher',active:true};
+const profile={...scope,id:'p1',version:1,staffId:staff.id,appointment:'permanent',appointmentReference:'synthetic appointment',payDecisionReference:'synthetic salary decision',fromMonth:'2083-04',toMonth:'2084-03',payBasis:'annex7',scaleId:'secondary-3',earnedGrades:3,scaleEligibilityReference:'synthetic scale eligibility',incentiveEligible:true,incentiveReference:'synthetic incentive eligibility',rules:[]};
+const period={fullUnits:1,paidUnits:1,unit:'month',reference:'approved period'},base={...scope,staff,month:'2083-04',profile,period,reference:'synthetic salary',funding:[{id:'f1',type:'federal',reference:'synthetic grant',amountPaisa:5766980}]};
+const draft=(patch={})=>makePayroll2083Draft({...base,...patch});
+eq(TEACHER_SCALE_2083.length,11);
+for(const scale of TEACHER_SCALE_2083){eq(scale.basePaisa+scale.gradePaisa*scale.maxGrades,scale.maxPaisa);const p={...profile,scaleId:scale.id,earnedGrades:scale.maxGrades,incentiveEligible:false};eq(draft({profile:p,funding:[{...base.funding[0],amountPaisa:scale.maxPaisa}]}).row.grossPaisa,scale.maxPaisa);}
+const x=draft();eq(x.row.basicPaisa,4805800);eq(x.row.grossPaisa,5766980);eq(x.row.netPaisa,5766980);eq(x.entry.lines.find(l=>l.componentId==='incentive').amountPaisa,480580);
+eq(x.postingAuthorized,false);eq(x.paymentAuthorized,false);eq(x.statutoryRatesVerified,false);
+for(const appointment of Object.keys(APPOINTMENT_TYPES)){const p={...profile,appointment,payBasis:'fixed',fixedPaisa:2000000,earnedGrades:0,incentiveEligible:false};eq(draft({profile:p,funding:[{...base.funding[0],amountPaisa:2000000}]}).row.netPaisa,2000000);}
+const rules=[{componentId:'dearness',method:'fixed',amountPaisa:500000,prorate:true,reference:'synthetic allowance'},{componentId:'pfEmployee',method:'rate',basis:'basePlusGrade',basisPoints:1000,prorate:true,reference:'synthetic fund'},{componentId:'pfEmployer',method:'rate',basis:'basePlusGrade',basisPoints:1000,prorate:true,reference:'synthetic fund'},{componentId:'festival',method:'fixed',amountPaisa:5286400,month:'2083-06',prorate:false,reference:'synthetic festival'}];
+const full=draft({profile:{...profile,rules},funding:[{id:'f1',type:'federal',reference:'synthetic grant',amountPaisa:6000000},{id:'f2',type:'municipal',reference:'synthetic grant',amountPaisa:795620}]});
+eq(full.row.grossPaisa,6266980);eq(full.row.deductionPaisa,528640);eq(full.row.netPaisa,5738340);eq(full.row.totalEmployerCostPaisa,6795620);
+const festival=draft({month:'2083-06',profile:{...profile,rules},funding:[{...base.funding[0],amountPaisa:12082020}]});eq(festival.row.grossPaisa,11553380);
+const half=draft({period:{...period,unit:'days',fullUnits:30,paidUnits:15},funding:[{...base.funding[0],amountPaisa:2883490}]});eq(half.row.grossPaisa,2883490);
+no(()=>draft({profile:{...profile,earnedGrades:9}}));no(()=>draft({profile:{...profile,schoolId:'000000072'}}));no(()=>draft({profile:{...profile,incentiveReference:''}}));no(()=>draft({profile:{...profile,scaleEligibilityReference:''}}));
+no(()=>draft({month:'2084-04'}));no(()=>draft({profile:{...profile,toMonth:'2083-03'}}));no(()=>draft({period:{...period,paidUnits:2}}));no(()=>draft({funding:[]}));no(()=>draft({funding:[{...base.funding[0],amountPaisa:1}]}));
+no(()=>draft({adjustments:[{componentId:'grade',method:'fixed',amountPaisa:1,prorate:false,reference:'invalid'}]}));
+no(()=>draft({adjustments:[{componentId:'tax',method:'rate',basis:'base',basisPoints:100,prorate:false,reference:'invalid'}]}));
+no(()=>draft({adjustments:[{componentId:'dress',method:'fixed',amountPaisa:10000,prorate:false,month:'2083-05',reference:'invalid'}]}));
+eq(PAYROLL_COMPONENTS.length,23);eq(monthIndex('2084-03'),11);
+const tax=(rupees,firstBandExempt=false)=>estimateResidentTax2083({annualTaxablePaisa:rupees*100,firstBandExempt,eligibilityReference:'synthetic reviewed taxable income'}).taxPaisa/100;
+eq(tax(1000000),10000);eq(tax(1500000),60000);eq(tax(2500000),260000);eq(tax(4000000),665000);eq(tax(5000000),955000);eq(tax(1500000,true),50000);
+no(()=>estimateResidentTax2083({annualTaxablePaisa:1000000,firstBandExempt:false,eligibilityReference:''}));
+console.log('PASS '+n+' Nepal 2083/84 teacher salary scales, appointment profiles, grade, funding and illustrative tax assertions');
