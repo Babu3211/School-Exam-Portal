@@ -1,7 +1,7 @@
 import {studentDisplayName} from './student-display-name.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
 import {buildClassMarksExcelSample} from './class-marks-excel-sample.mjs';
-import {prepareLegacyDraftPrefill} from './legacy-draft-prefill.mjs';
+import {prepareLegacyDraftPrefill,legacyDraftPrefillStatus} from './legacy-draft-prefill.mjs';
 import {loadAssignedLegacyMarks} from './assigned-legacy-marks.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
@@ -295,7 +295,7 @@ $('loadTeacherDraft').onclick=async()=>{
   $('teacherDraftRows').append(fragment);
   $('teacherDraftStatus').textContent=roster.count+' विद्यार्थी, '+settings.components.length+
     ' Examination Settings Components। '+(restored?'Draft Revision '+restored.revision+' सुरक्षित छ।':'नयाँ Draft।')+
-    (prefill?' V46 बाट '+prefill.loaded+' विद्यार्थीको अङ्क स्थानीय फाराममा भरियो; '+prefill.skipped+' अभिलेख स्वतः भरिएनन्। '+(prefill.examId?'मूल Exam ID: '+prefill.examId+'. ':'')+(prefill.reason?prefill.reason+'. ':''):'')+
+    (prefill?' '+legacyDraftPrefillStatus(prefill,roster.studentIds.length):'')+
     ' सबै अंक भरेपछि Validate गर्नुहोस्। यो आधिकारिक नतिजा होइन।';
  }catch(e){if(current===draftEpoch&&request===epoch){clearTeacherDraft();$('teacherDraftStatus').textContent='Teacher Draft खोल्न सकिएन ('+stage+'): '+neError(e)}}
  finally{if(request===epoch)lock(false)}

@@ -1,7 +1,7 @@
 import {parseSettingsComponents} from './settings-component-parser.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {loadAdminLegacyMarks} from './assigned-legacy-marks.mjs';
-import {prepareLegacyDraftPrefill} from './legacy-draft-prefill.mjs';
+import {prepareLegacyDraftPrefill,legacyDraftPrefillStatus} from './legacy-draft-prefill.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
 import {prepareLegacySettingsEditor} from './preview-v46-mark-settings-migration.mjs';
 import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
@@ -355,7 +355,7 @@ $('prefillAdminLegacy').onclick=async()=>{
   for(const {entry,absent,inputs} of targets){if(!entry)continue;absent.checked=entry.isAbsent;for(const input of inputs)input.value=entry.isAbsent?'':String(entry.values[input.dataset.field]);}
   reviewPackage=null;$('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;$('reviewFile').value='';$('reviewVerifyResult').textContent='';
   $('draftCheckResult').textContent='पुराना अङ्क पुनः Validate गर्नुहोस्।';
-  $('adminLegacyStatus').textContent='V46 बाट '+result.loaded+' विद्यार्थीको अङ्क भरियो; '+result.skipped+' अभिलेख भरिएनन्। '+(result.examId?'Original Exam ID: '+result.examId+'। ':'')+'अङ्क सुरक्षित वा प्रकाशित भएको छैन।';
+  $('adminLegacyStatus').textContent=legacyDraftPrefillStatus(result,roster.studentIds.length);
  }catch(e){if(epoch===attempt&&rosterRequest===request)$('adminLegacyStatus').textContent='पुराना अङ्क ल्याउन सकिएन। कुनै नयाँ अङ्क सुरक्षित भएको छैन। '+neError(e)}
  finally{if(epoch===attempt&&rosterRequest===request)lock(false)}
 };

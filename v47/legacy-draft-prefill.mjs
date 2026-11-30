@@ -55,3 +55,17 @@ export function prepareLegacyDraftPrefill({history,settings,studentIds,restored=
  }
  return Object.freeze({entries:Object.freeze(entries),loaded:entries.length,skipped,reason:null,examId});
 }
+
+// Shared, local-only progress message: skipped historical records are not the
+// same as students still missing marks. Never count a missing pupil as absent.
+export function legacyDraftPrefillStatus(result,rosterCount){
+ if(!Number.isSafeInteger(rosterCount)||rosterCount<0||!Number.isSafeInteger(result?.loaded)||result.loaded<0||result.loaded>rosterCount||!Number.isSafeInteger(result.skipped)||result.skipped<0)throw Error('Invalid prefill progress');
+ const reasons={
+  'Multiple original exams; no automatic copy':'एकभन्दा बढी मूल परीक्षा भेटिएकाले स्वतः अङ्क भरिएनन्।',
+  'No original marks':'पुराना अङ्क भेटिएनन्।',
+  'Original academic year not verified':'मूल शैक्षिक वर्ष २०८३ प्रमाणित भएन।',
+  'Saved Draft retained':'पहिले सुरक्षित Draft यथावत् छ।'
+ };
+ const remaining=rosterCount-result.loaded;
+ return 'V46 बाट '+result.loaded+' विद्यार्थीको अङ्क भरियो। कक्षामा कुल '+rosterCount+' विद्यार्थी। '+remaining+' विद्यार्थीको अङ्क भर्न बाँकी। '+result.skipped+' पुराना अभिलेख स्वतः भरिएनन्। '+(result.reason?(reasons[result.reason]??'पुराना अभिलेख जाँच आवश्यक छ।')+' ':'')+(remaining?'खाली कोठामा प्रमाणित अङ्क मात्र भर्नुहोस्; अनुपस्थित भएको अनुमान नगर्नुहोस्। ':'')+'अङ्क सुरक्षित वा प्रकाशित भएको छैन।';
+}
