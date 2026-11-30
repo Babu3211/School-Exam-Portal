@@ -73,6 +73,7 @@ jobs:
         run: |
           node v47/test-discover-subject-exam-settings.mjs
           node v47/test-create-settings-ui-wiring.mjs
+          node v47/test-legacy-grade-report-preview.mjs
       - name: Verify approved dashboard analytics and attendance summaries
         run: |
           node v47/test-dashboard-stats.mjs

@@ -14,6 +14,11 @@ export function createIemisGradeSheetPrinter({school,...args}){
   return renderResolvedGradeSheet(snapshot.school,{...snapshot,studentId},preview(studentId));
  };
 }
+// Only used by the separately verified configured-grade review. Same design and warning.
+export function renderConfiguredGradeSheetPreview({school,students,subjects,student}){
+ if(!student||!Number.isFinite(student.gpa)||student.gpa<0||student.gpa>4)throw Error('Valid preview GPA required');
+ return renderResolvedGradeSheet(school,{students,subjects},{ready:true,student});
+}
 // Blank design only: no real identity, grades, GPA, Firebase access or records.
 export function renderGradeSheetLayoutSample(term){
  if(!['1st','final'].includes(term))throw Error('Sample layout must be Terminal or Final');

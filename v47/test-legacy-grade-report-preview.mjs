@@ -238,3 +238,30 @@ import {prepareIndividualLegacySheetReview} from './legacy-grade-report-preview.
  assert.throws(()=>invalid.printFor('s1'),/Raw marks/);
 }
 console.log('PASS independent student sheet review preserves full subject validation and forbids class export');
+
+// Existing strict V46 adapter remains strict. New configured grade projection
+// uses explicit component semantics, arbitrary maxima and the same formulas.
+{
+ const {prepareConfiguredGradeReview}=await import('./configured-grade-review.mjs');
+ const klass='9',exam='1st',roster=students.map(s=>({...s,class:klass}));
+ const catalog=[{id:'math',schoolId,class:klass,active:true,name:'Mathematics',creditHour:5}];
+ const components=[{key:'a',name:'Participation',fullMarks:5},{key:'b',name:'Practical/Project',fullMarks:30},{key:'c',name:'First Term Examination',fullMarks:15}];
+ const make=(parts=components,values={a:4,b:24,c:12})=>({schoolId,school,classNo:klass,term:exam,students:roster,subjects:catalog,bySubject:new Map([['math',{components:parts,entries:roster.map(s=>({studentId:s.id,isAbsent:false,values,totalObtained:Object.values(values).reduce((a,b)=>a+b,0)}))}]])});
+ const cfg=prepareConfiguredGradeReview(make());
+ assert.equal(cfg.summary.rows[0].subjects[0].summary.full,50);
+ assert.equal(cfg.summary.rows[0].subjects[0].summary.obtained,40);
+ assert.equal(cfg.summary.rows[0].gpa,3.6);
+ assert.match(cfg.ledger.body,/<td>3\.60<\/td><\/tr>/);
+ assert.match(cfg.printFor('s1').html,/40 \/ 50/);
+ assert.match(cfg.printFor('s1').html,/NOT VALID FOR OFFICIAL USE/);
+ assert.match(cfg.printFor('s1').html,/@page\{size:A5 portrait/);
+ assert.equal(cfg.publicationAllowed,false);
+ assert.throws(()=>prepareConfiguredGradeReview(make([{...components[0],name:'Unknown'},...components.slice(1)])),/component/);
+ const annual={...make([...components,{key:'t',name:'TH (Theory)',fullMarks:40}],{a:5,b:30,c:15,t:36}),term:'final'};
+ const final=prepareConfiguredGradeReview(annual);
+ assert.equal(final.summary.rows[0].subjects[0].summary.full,90);
+ assert.equal(final.summary.rows[0].gpa,4);
+ assert.match(final.printFor('s1').html,/@page\{size:A4 portrait/);
+ assert.throws(()=>prepareConfiguredGradeReview({...make(),term:'final'}),/component/);
+ console.log('PASS configurable grade maxima use V46 GPA, same terminal/final layout and strict semantic checks');
+}
