@@ -5,7 +5,7 @@ import {iemisSummary,iemisGpa,iemisSubjectKey} from './iemis-ledger.js';
 import {renderV46TenantLedger} from './iemis-v46-ledger-adapter.mjs';
 import {renderConfiguredGradeSheetPreview} from './iemis-grade-sheet-print-preview.mjs';
 import {prepareConfiguredMarksReview} from './configured-marks-review.mjs';
-import {iemisEntrySchema,iemisEntryValues} from './iemis-entry.js';
+import {iemisEntryValues} from './iemis-entry.js';
 import {iemisComponentKey} from './iemis-ledger.js';
 const terms={'1st':'first','2nd':'second','3rd':'third',final:'annual'};
 export function prepareConfiguredGradeReview({schoolId,school,classNo,term,students,subjects,bySubject}){
@@ -14,21 +14,24 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
  prepareConfiguredMarksReview({schoolId,classNo,term,students,subjects,bySubject});
  const names=new Set(),schemas=new Map(),records=[],summaries=new Map();
  const annual=term==='final',termGpa=['1st','2nd'].includes(term);
+ // Only the verified grading semantics are fixed. No reference maximum,
+ // subject-specific scale or compulsory subject list enters this projection.
+ const required=['participation','practical','term',...(annual?['theory']:[])];
  for(const sub of subjects){
   const name=iemisSubjectKey(sub.name);
   if(!name||names.has(name)||!Number.isFinite(sub.creditHour)||sub.creditHour<=0||sub.creditHour>20)throw Error('Invalid subject identity or credit');
   names.add(name);
-  const data=bySubject.get(sub.id),standard=iemisEntrySchema(classNo,terms[term],sub.name);
+  const data=bySubject.get(sub.id);
   // Require the explicit V46 semantic structure, but do NOT use its maxima.
   // Unknown/duplicate labels or a missing final theory component must stop.
   const mapping=new Map();
   for(const c of data.components){
    const key=iemisComponentKey(c.name);
-   if(!standard.some(s=>s.key===key)||mapping.has(key))throw Error('Ambiguous or incompatible grade component');
+   if(!required.includes(key)||mapping.has(key))throw Error('Ambiguous or incompatible grade component');
    mapping.set(key,c);
   }
-  if(mapping.size!==standard.length)throw Error('Complete grade component structure required');
-  const schema=standard.map(c=>({...c,max:mapping.get(c.key).fullMarks,label:c.name+' ('+mapping.get(c.key).fullMarks+')'}));
+  if(mapping.size!==required.length)throw Error('Complete grade component structure required');
+  const schema=required.map(key=>{const c=mapping.get(key);return {key,name:key==='theory'?'TH (Theory)':c.name,max:c.fullMarks,label:c.name+' ('+c.fullMarks+')'}});
   schemas.set(name,schema);
   for(const row of data.entries){
    const values=row.isAbsent?{}:Object.fromEntries(schema.map(c=>[c.key,row.values[mapping.get(c.key).key]]));
