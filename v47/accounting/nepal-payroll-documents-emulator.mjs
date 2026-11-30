@@ -39,11 +39,15 @@ export async function readMonthlyPayrollInTransaction({tx,db,user,schoolId,fisca
 export async function readAnnualPayrollEmulator({auth,db,idToken,request}){
  if(!request||Array.isArray(request)||Object.keys(request).sort().join(',')!=='fiscalYear,schoolId,throughMonth')deny();
  const {schoolId,fiscalYear,throughMonth}=request;if(fiscalYear!=='2083/84')deny();
- const end=monthIndex(throughMonth),documents=[];
- for(let i=0;i<=end;i++){
-  const month=(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0');
-  const d=await readMonthlyPayrollDocuments({auth,db,idToken,request:{schoolId,fiscalYear,month},includeBank:false});
-  if(documents.length&&d.revision!==documents[0].revision)deny();documents.push(d);
- }
- return {...annualPayrollSummary({schoolId,fiscalYear,documents}),throughMonth,role:documents[0].role,schoolName:documents[0].schoolName,schoolAddress:documents[0].schoolAddress};
+ const end=monthIndex(throughMonth),user=await verifyFinanceEmulatorToken({auth,db,idToken});
+ return db.runTransaction(async tx=>{
+  const documents=[];
+  for(let i=0;i<=end;i++){
+   const month=(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0');
+   const d=await readMonthlyPayrollInTransaction({tx,db,user,schoolId,fiscalYear,month,includeBank:false});
+   if(d.schoolId!==schoolId||d.fiscalYear!==fiscalYear||d.month!==month||documents.length&&(d.revision!==documents[0].revision||d.role!==documents[0].role))deny();
+   documents.push(d);
+  }
+  return {...annualPayrollSummary({schoolId,fiscalYear,documents}),throughMonth,role:documents[0].role,schoolName:documents[0].schoolName,schoolAddress:documents[0].schoolAddress};
+ },{readOnly:true});
 }
