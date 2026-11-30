@@ -186,3 +186,17 @@ for(const klass of ['6','7','8','9','10'])for(const exam of ['1st','2nd','final'
  }
 }
 console.log('PASS settings-driven marks matrix: 100 class/term/scale combinations, two subjects, 75 verified GPA/Grade Sheet combinations, no hard-coded full marks');
+
+{
+ const {selectConfiguredSubjects}=await import('./configured-subject-scope.mjs');
+ const subjects=[{id:'math',schoolId,class:'7',name:'गणित',active:true},{id:'local',schoolId,class:'7',name:'Local custom subject',active:true},{id:'extra',schoolId,class:'7',name:'Extra registered subject',active:true}];
+ const settings=['math','local'].map(subjectId=>({id:'7_'+subjectId+'_1st',schoolId,classId:'7',subjectId,examId:'1st',active:true,components:[{key:'one',name:'Project',fullMarks:125}]}));
+ const input={schoolId,classId:'7',examId:'1st',subjects,settings};
+ const result=selectConfiguredSubjects(input);assert.deepEqual(result.subjects.map(s=>s.id),['local','math']);assert.equal(result.unconfiguredCount,1);
+ assert.deepEqual(selectConfiguredSubjects({...input,subjects:subjects.map(s=>s.id==='math'?{...s,name:'Mathematics'}:s)}).subjects.map(s=>s.id),['local','math']);
+ assert.throws(()=>selectConfiguredSubjects({...input,settings:[...settings,settings[0]]}),/duplicate/);
+ assert.throws(()=>selectConfiguredSubjects({...input,settings:[{...settings[0],schoolId:'99999999'}]}),/Foreign/);
+ assert.throws(()=>selectConfiguredSubjects({...input,settings:[{...settings[0],examId:'2nd'}]}),/Foreign/);
+ assert.throws(()=>selectConfiguredSubjects({...input,settings:[{...settings[0],subjectId:'unknown'}]}),/identity/);
+ console.log('PASS settings-driven subject inventory: bilingual label changes preserve ID, custom subjects, no extra catalogue subject or cross-tenant/term settings');
+}

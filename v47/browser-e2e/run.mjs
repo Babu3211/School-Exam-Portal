@@ -825,7 +825,7 @@ try{
    assert.equal((await db.doc(customSettingsPath).get()).exists,false);
    assert.equal((await db.doc(customDraftPath).get()).exists,false);
    try{
-    await page.locator('#loadSubjects').click();
+    await page.locator('#loadSetupSubjects').click();
     await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math'));
     await page.locator('#subjectId').selectOption('math');
     // Verify the existing V46 Settings loader through real browser + emulator.
@@ -841,7 +841,7 @@ try{
     const foreignLegacy={...exactLegacy,schoolId:schools[1].sid,components:[{name:'Assessment',fullMarks:999}]};
     try{
      await Promise.all([[legacyGroupPath,groupLegacy],[legacyExactPath,exactLegacy],[foreignLegacyPath,foreignLegacy],[otherSubjectPath,{schoolId:sid,class:'1',name:'English',active:true}]].map(([p,v])=>db.doc(p).set(v)));
-     await page.locator('#loadSubjects').click();await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='browser_settings_english')&&!document.getElementById('loadSubjects').disabled);
+     await page.locator('#loadSetupSubjects').click();await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='browser_settings_english')&&!document.getElementById('loadSetupSubjects').disabled);
      await page.locator('#subjectId').selectOption('math');
      await page.locator('#loadLegacySettings').click();
      await wait(page,()=>document.getElementById('legacySettingsStatus').textContent.includes('Class-specific'));
@@ -861,8 +861,8 @@ try{
      await page.locator('#subjectId').selectOption('math');
      await page.locator('#loadLegacySettings').click();
      await wait(page,()=>document.getElementById('legacySettingsStatus').textContent.includes('Class-specific'));
-     await page.locator('#loadSubjects').click();
-     await wait(page,()=>!document.getElementById('loadSubjects').disabled);
+     await page.locator('#loadSetupSubjects').click();
+     await wait(page,()=>!document.getElementById('loadSetupSubjects').disabled);
      assert.equal(await page.locator('#newSettingsComponents').inputValue(),'');
      await page.locator('#subjectId').selectOption('math');
      await page.locator('#loadLegacySettings').click();
@@ -904,7 +904,7 @@ try{
      }finally{await Promise.all([englishLegacy,englishWeekly,root+'/mark_settings/1_math_weekly'].map(p=>db.doc(p).delete()))}
      await page.locator('#term').selectOption('1st');
     }finally{await Promise.all([legacyGroupPath,legacyExactPath,legacyDupPath,foreignLegacyPath,otherSubjectPath].map(p=>db.doc(p).delete()))}
-    await page.locator('#loadSubjects').click();await wait(page,()=>!document.getElementById('loadSubjects').disabled&&document.getElementById('subjectId').options.length===1);
+    await page.locator('#loadSetupSubjects').click();await wait(page,()=>!document.getElementById('loadSetupSubjects').disabled&&document.getElementById('subjectId').options.length===1);
     await page.locator('#subjectId').selectOption('math');
     await page.locator('#settingsComponentRows input[data-settings-name]').first().fill('Assessment');
     await page.locator('#settingsComponentRows input[data-settings-max]').first().fill('137.5');

@@ -175,11 +175,11 @@ $('load').onclick=async()=>{
    if(!['configuredDraft','configuredCommitted'].includes(source)||(source==='configuredDraft'&&member.role!=='school_admin')||!['number','entry'].includes(reportMode)||!$('configuredPaging'))throw Error('Configured marks review is not a grade report');
    configuredTable=data.tableFor(reportMode);configuredPage=0;renderConfiguredPage();
    $('ledgerArea').hidden=false;$('exportExcel').disabled=false;
-   $('progress').textContent=data.rosterCount+' विद्यार्थी / '+data.subjectCount+' विषय — विद्यालयको Assessment Settings अनुसार '+(source==='configuredCommitted'?'प्रमाणित प्रकाशन अभिलेख।':'सुरक्षित मस्यौदा।');
+   $('progress').textContent=data.rosterCount+' विद्यार्थी / '+data.subjectCount+' विषय — विद्यालयको Assessment Settings अनुसार '+(data.unconfiguredSubjectCount?'('+data.unconfiguredSubjectCount+' दर्ता भएका विषयको Settings छैन; समावेश छैनन्) ':'')+(source==='configuredCommitted'?'प्रमाणित प्रकाशन अभिलेख।':'सुरक्षित मस्यौदा।');
    status(source==='configuredCommitted'?'प्रमाणित प्रकाशन अभिलेखको अङ्क पूर्वावलोकन मात्र। GPA वा आधिकारिक Grade Sheet होइन।':'निजी Draft अङ्क समीक्षा मात्र। GPA वा आधिकारिक Grade Sheet होइन।');
    return;
   }
-  $('progress').textContent=data.rosterCount+' विद्यार्थी / '+data.subjectCount+' विषय — मिल्ने सबै अङ्क अभिलेख जाँचिए।';
+  $('progress').textContent=data.rosterCount+' विद्यार्थी / '+data.subjectCount+' विषय — '+(data.settingsSubjectScope?'Assessment Settings अनुसार। '+(data.unconfiguredSubjectCount?data.unconfiguredSubjectCount+' दर्ता भएका विषयको Settings छैन; यो सबै दर्ता विषयको नतिजा होइन।':''):'मिल्ने सबै अङ्क अभिलेख जाँचिए।');
   // iemisLedger HTML cells are escaped by the original V46 rendering module.
   const table=document.createElement('table'),thead=document.createElement('thead'),tbody=document.createElement('tbody');
   const selectedLedger=data.ledgers?.[reportMode];

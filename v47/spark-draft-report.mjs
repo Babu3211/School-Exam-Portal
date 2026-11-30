@@ -1,3 +1,4 @@
+import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
 import {prepareConfiguredGradeReview} from './configured-grade-review.mjs';
 // Firebase Spark browser reader for PRIVATE School Admin draft previews only.
 // No official result, server dependency, publication, or raw mark writes.
@@ -33,7 +34,9 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
  await verify();
  const roster=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
  if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in Draft roster');
- const subjects=await subjectsQuery();onProgress('Checking '+subjects.length+' subject Drafts for '+roster.count+' students');
+ const scope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:await subjectsQuery()});const subjects=scope.subjects;
+ if(!subjects.length)throw Object.assign(Error('No active examination settings for selected class and term'),{code:'smss/report-settings-missing'});
+ onProgress('Checking '+subjects.length+' subject Drafts for '+roster.count+' students');
  const path=(...parts)=>api.doc(db,'schools',schoolId,...parts);
  const snapshot=await api.runTransaction(db,async tx=>{
   const [school,member,profile]=await Promise.all([tx.get(path()),tx.get(path('members',uid)),tx.get(path('school_settings','profile'))]);check();
@@ -60,12 +63,12 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
   return {school:{nameEnglish:pr?.nameEnglish||sc.name,nameNepali:pr?.nameNepali||'',addressEnglish:pr?.addressEnglish||'',addressNepali:pr?.addressNepali||''},bySubject};
  });
  const after=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
- const afterSubjects=await subjectsQuery();
- if(!same(after.students,roster.students)||!same(afterSubjects,subjects))throw Error('Roster or subjects changed during Draft review; reload');
+ const afterScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:await subjectsQuery()});const afterSubjects=afterScope.subjects;
+ if(!same(after.students,roster.students)||!same(afterSubjects,subjects)||scope.unconfiguredCount!==afterScope.unconfiguredCount)throw Error('Roster or subjects changed during Draft review; reload');
  await verify();
  const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,bySubject:snapshot.bySubject};
  const result=configuredMarks===true?prepareConfiguredMarksReview(input):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();
- return Object.freeze({...result,draftPreview:true,privateReviewedPreview:requireReviewed===true,publicationAllowed:false});
+ return Object.freeze({...result,unconfiguredSubjectCount:scope.unconfiguredCount,settingsSubjectScope:true,draftPreview:true,privateReviewedPreview:requireReviewed===true,publicationAllowed:false});
 }
 function canonical(v){
  if(Array.isArray(v))return v.map(canonical);
