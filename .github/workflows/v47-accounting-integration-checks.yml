@@ -49,6 +49,10 @@ jobs:
         env:
           GCLOUD_PROJECT: demo-smss-v47-accounting
         run: npx firebase emulators:exec --project demo-smss-v47-accounting --config v47/firebase.browser-test.json --only firestore "node v47/accounting/finance-transaction-e2e.mjs"
+      - name: Authenticated finance transaction emulator
+        env:
+          GCLOUD_PROJECT: demo-smss-v47-accounting
+        run: npx firebase emulators:exec --project demo-smss-v47-accounting --config v47/firebase.browser-test.json --only auth,firestore "node v47/accounting/finance-auth-transaction-e2e.mjs"
       - name: Existing V47 tenant security regression
         run: npm run test:v47:emulator
       - name: No deployment
