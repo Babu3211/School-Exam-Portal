@@ -28,6 +28,7 @@ try{
  for(const event of ['pointerdown','keydown'])document.addEventListener(event,()=>client.touch(),{passive:true});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void recheck();});
  window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
- setInterval(()=>void recheck(),30000);
+ setInterval(()=>{if(session&&client.isExpired())void recheck();},30000);
+ setInterval(()=>{if(!document.hidden)void recheck();},300000);
  message('विद्यालयको Accounting खाताबाट Login गर्नुहोस्।');draw();
 }catch{message('V47 Login जडान भएन। पुनः प्रयास गर्न पृष्ठ खोल्नुहोस्।');}
