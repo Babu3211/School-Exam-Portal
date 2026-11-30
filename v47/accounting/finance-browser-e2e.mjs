@@ -191,6 +191,41 @@ try{
  bok((await db.doc(boundedPath).get()).data().recordCount===27);bok((await db.doc(yearPath).get()).data().revision===4);
  for(const item of [bm,bh,ba]){bok(item.errors.length===0);await item.context.close();}
  console.log('PASS '+boundedChecks+' bounded browser Save, pagination, role view and stale cursor assertions');
+ // Current-year advance/deposit workspace in an isolated third synthetic year.
+ const subFy='2085/86',subScope={schoolId:sid,fiscalYear:subFy},subPath='schools/'+sid+'/accounting_years/2085-86';
+ const subAccounts=[['bank','बैंक','bank'],['grant','सरकारी अनुदान','income'],['expense','कार्यालय खर्च','expense'],['adv','पेश्की','advance'],['dep','धरौटी','deposit']].map(([id,name,type])=>({schoolId:sid,id,name,type,active:true}));
+ await db.doc(subPath).set(initializeBoundedYear({...subScope,asOf:'2085-04-30',accounts:subAccounts,parties:[{schoolId:sid,id:'staff1',name:'नमुना कर्मचारी',type:'staff',active:true}],budgets:[{...subScope,accountId:'expense',approvedPaisa:1000000}]}));
+ const source={type:'transaction',data:{...subScope,id:'opening-income',kind:'income',amount:'10000',date:'2085-04-01',reference:'opening-income',description:'नमुना',cashAccountId:'bank',otherAccountId:'grant'}};
+ let srev=0;
+ for(const [action,actorUid,expectedRevision] of [['create','browser-maker',0],['submit','browser-maker',1],['approve','browser-head',2]]){
+  srev=(await commitBoundedEmulator({db,...subScope,actorUid,command:{action,recordId:source.data.id,expectedRevision,expectedYearRevision:srev,...(action==='create'?{source}:{})}})).yearRevision;
+ }
+ const sm=await openPersistent('browser-maker',390,'bounded',subFy),sp=sm.page,sh=await openPersistent('browser-head',390,'bounded',subFy),hp2=sh.page;
+ let subChecks=0;const sok=x=>{assert.ok(x);subChecks++};
+ async function fillSub(values){for(const [id,v] of Object.entries(values))await sp.locator('#'+id).fill(v);}
+ async function saveApprove(reference){
+  await sp.locator('#save').click();await sp.getByText(reference+' · मस्यौदा',{exact:true}).waitFor();
+  const card=sp.locator('#records article').filter({hasText:reference+' · मस्यौदा'});
+  await card.getByRole('button',{name:'स्वीकृतिका लागि पठाउनुहोस्',exact:true}).click();await sp.getByText(reference+' · पेश गरिएको',{exact:true}).waitFor();
+  await hp2.locator('#refresh').click();await hp2.getByText(reference+' · पेश गरिएको',{exact:true}).waitFor();await hp2.locator('#records article').filter({hasText:reference+' · पेश गरिएको'}).getByRole('button',{name:'स्वीकृत गर्नुहोस्',exact:true}).click();await hp2.getByText('अभिलेख सुरक्षित भयो।',{exact:true}).waitFor();
+  await sp.locator('#refresh').click();await sp.getByText(reference+' · स्वीकृत',{exact:true}).waitFor();
+ }
+ await sp.locator('#kind').selectOption('issue');sok(await sp.locator('#partyField').isVisible());sok(await sp.locator('#accountField').isVisible());
+ await fillSub({date:'2085-04-02',amount:'2000',reference:'adv-ui',description:'नमुना पेश्की'});await saveApprove('adv-ui');
+ await sp.locator('#recordView').selectOption('advance');await sp.getByText('adv-ui · नमुना कर्मचारी',{exact:true}).waitFor();sok((await sp.locator('#records').textContent()).includes('बाँकी रु. 2,000.00'));
+ await sp.getByRole('button',{name:'फर्छ्योट गर्नुहोस्',exact:true}).click();sok(await sp.locator('#settlementField').isVisible());sok(await sp.locator('#amount').isDisabled());sok((await sp.locator('#linkedInfo').textContent()).includes('2,000.00'));
+ await fillSub({date:'2085-04-03',settlement:'1000',refund:'500',bill:'bill-ui',reference:'settle-ui',description:'फर्छ्योट'});await saveApprove('settle-ui');
+ await sp.locator('#recordView').selectOption('advance');await sp.getByText('adv-ui · नमुना कर्मचारी',{exact:true}).waitFor();sok((await sp.locator('#records').textContent()).includes('बाँकी रु. 500.00'));
+ await sp.locator('#kind').selectOption('receive');sok(await sp.locator('#partyField').isVisible());sok(await sp.locator('#accountField').isHidden());
+ await fillSub({date:'2085-04-04',amount:'3000',reference:'dep-ui',description:'नमुना धरौटी'});await saveApprove('dep-ui');
+ await sp.locator('#recordView').selectOption('deposit');await sp.getByText('dep-ui · नमुना कर्मचारी',{exact:true}).waitFor();
+ await sp.getByRole('button',{name:'धरौटी फिर्ता गर्नुहोस्',exact:true}).click();await fillSub({date:'2085-04-05',amount:'1000',reference:'refund-ui',description:'धरौटी फिर्ता'});await saveApprove('refund-ui');
+ await sp.locator('#recordView').selectOption('deposit');await sp.getByText('dep-ui · नमुना कर्मचारी',{exact:true}).waitFor();sok((await sp.locator('#records').textContent()).includes('बाँकी रु. 2,000.00'));sok((await sp.locator('#summary').textContent()).includes('बाँकी पेश्की रु. 500.00'));sok((await sp.locator('#summary').textContent()).includes('बाँकी धरौटी रु. 2,000.00'));
+ const sa=await openPersistent('browser-audit',390,'bounded',subFy);await sa.page.locator('#recordView').selectOption('advance');await sa.page.getByText('adv-ui · नमुना कर्मचारी',{exact:true}).waitFor();sok(await sa.page.locator('#records button').count()===0);sok(await sa.page.locator('#entry').isHidden());
+ sok((await db.doc(subPath).get()).data().approvedCount===5);sok((await db.doc(subPath).get()).data().revision===15);
+ for(const item of [sm,sh,sa]){sok(item.errors.length===0);await item.context.close();}
+ console.log('PASS '+subChecks+' persistent advance/deposit browser entry, settlement, refund and read-only obligation assertions');
+
 
 
 }finally{await browser?.close();if(server)await new Promise(resolve=>server.close(resolve));await env?.cleanup();await db.terminate();await deleteApp(app);await rm(temp,{recursive:true,force:true});}
