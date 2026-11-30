@@ -791,6 +791,31 @@ try{
    await page.locator('#review').click();await wait(page,()=>document.getElementById('adminDraftStatus').textContent.includes('फरक अङ्क भएका विद्यार्थी: 0'));
    assert.equal(await page.locator('#copyDraft').isDisabled(),true);
    assert.equal(await page.locator('#exportDraft').isEnabled(),true);
+   const teacherReviewPath=adminDraft.replace('/class_mark_drafts/','/class_mark_draft_reviews/')+'/revisions/r1';
+   const officialPointer=root+'/official_marks_pointers/'+sha(JSON.stringify(['1','math','final']));
+   const priorPointer=(await db.doc(officialPointer).get()).data(),priorDraft=(await db.doc(adminDraft).get()).data();
+   try{
+    assert.equal((await db.doc(teacherReviewPath).get()).exists,false);
+    assert.equal(await page.locator('#approveMatchingDraft').isEnabled(),true);
+    page.once('dialog',d=>d.dismiss());await page.locator('#approveMatchingDraft').click();
+    await wait(page,()=>document.getElementById('privateReviewStatus').textContent.includes('समीक्षा रद्द'));
+    assert.equal((await db.doc(teacherReviewPath).get()).exists,false);
+    page.once('dialog',d=>d.accept());await page.locator('#approveMatchingDraft').click();
+    await wait(page,()=>document.getElementById('privateReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
+    const saved=(await db.doc(teacherReviewPath).get()).data();
+    assert.deepEqual(saved.draft,priorDraft);
+    assert.deepEqual((await db.doc(adminDraft).get()).data(),priorDraft);
+    assert.deepEqual((await db.doc(officialPointer).get()).data(),priorPointer);
+    assert.equal((await db.doc(teacherDraft).get()).data().revision,1);
+    page.once('dialog',d=>d.accept());await page.locator('#approveMatchingDraft').click();
+    await wait(page,()=>document.getElementById('privateReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
+    assert.deepEqual((await db.doc(teacherReviewPath).get()).data(),saved);
+    await page.locator('#examId').selectOption('1st');
+    assert.equal(await page.locator('#approveMatchingDraft').isDisabled(),true);
+    await page.locator('#examId').selectOption('final');
+    await page.locator('#review').click();await wait(page,()=>!document.getElementById('approveMatchingDraft').disabled);
+    console.log('PASS same-page Teacher to Admin Draft private review: explicit cancel/confirm, exact saved snapshot, repeat preserved, term reset, official pointer unchanged');
+   }finally{await db.doc(teacherReviewPath).delete()}
    assert.deepEqual((await page.locator('#reviewRows tr').first().locator('td').allTextContents()).slice(-3),['5','18','18']);
    const teacherReviewDownload=page.waitForEvent('download',{timeout:30000});
    await page.locator('#exportDraft').click();
