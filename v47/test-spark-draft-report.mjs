@@ -276,3 +276,16 @@ console.log('PASS settings-driven marks matrix: 100 class/term/scale combination
   assert.ok((await wideReport.ledgerExcelFor('entry').arrayBuffer()).byteLength>0);
   console.log('PASS configured horizontal ledger and XLSX: bilingual subjects, configured maxima, absence, 30 subjects and six components');
  }
+
+{
+ const {prepareConfiguredMarksReview}=await import('./configured-marks-review.mjs');
+ const klass='4',exam='1st';
+ const students=[{id:'a',schoolId,class:klass,active:true,nameEnglish:'Alpha'},{id:'b',schoolId,class:klass,active:true,nameEnglish:'Beta'}];
+ const subjects=[{id:'math',schoolId,class:klass,active:true,name:'गणित'}];
+ const bySubject=new Map([['math',{components:[{key:'score',name:'Obtained Learning Achievement',fullMarks:100},{key:'count',name:'No. of Learning Achievement',fullMarks:25}],entries:[{studentId:'a',isAbsent:false,values:{count:10,score:32},totalObtained:42},{studentId:'b',isAbsent:true,values:null,totalObtained:0}]}]]);
+ const r=prepareConfiguredMarksReview({schoolId,classNo:klass,term:exam,students,subjects,bySubject});
+ assert.deepEqual(r.ledgerTableFor('entry').rows,[[1,'a','Alpha','No',10,40,32],[2,'b','Beta','Yes','—','—','—']]);
+ assert.deepEqual(r.ledgerTableFor('number').rows,[[1,'a','Alpha',32,40],[2,'b','Beta','Abs','—']]);
+ assert.ok(r.ledgerTableFor('entry').headers.includes('गणित — Full Marks (derived)'));
+ console.log('PASS primary horizontal ledger preserves achievement count × 4 and does not invent absent scores');
+}

@@ -50,7 +50,7 @@ export function prepareConfiguredMarksReview({schoolId,classNo,term,students,sub
   const groups=[{label:'Student Details',span:headers.length}];
   for(const sub of subjects){
    const {parts,pair}=index.get(sub.id);
-   const labels=mode==='number'?['Obtained','Full Marks']:['IsAbsent',...parts.map(c=>c.name+' ('+c.fullMarks+')')];
+   const labels=mode==='number'?['Obtained','Full Marks']:pair?['IsAbsent','No. of Learning Achievement','Full Marks (derived)','Obtained Learning Achievement']:['IsAbsent',...parts.map(c=>c.name+' ('+c.fullMarks+')')];
    headers.push(...labels.map(label=>sub.name+' — '+label));
    groups.push({label:sub.name,span:labels.length});
   }
@@ -60,6 +60,7 @@ export function prepareConfiguredMarksReview({schoolId,classNo,term,students,sub
     const {parts,pair,verified}=index.get(sub.id),r=verified.get(st.id);
     const full=pair?(r.isAbsent?'—':r.values[pair.countKey]*4):parts.reduce((n,c)=>n+c.fullMarks,0);
     if(mode==='number')row.push(r.isAbsent?'Abs':pair?r.values[pair.scoreKey]:r.totalObtained,full);
+    else if(pair)row.push(r.isAbsent?'Yes':'No',r.isAbsent?'—':r.values[pair.countKey],full,r.isAbsent?'—':r.values[pair.scoreKey]);
     else row.push(r.isAbsent?'Yes':'No',...parts.map(c=>r.isAbsent?'—':r.values[c.key]));
    }
    return row;
