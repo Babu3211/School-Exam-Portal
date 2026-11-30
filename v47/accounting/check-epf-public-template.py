@@ -15,7 +15,7 @@ LABELS = {
     "employees provident fund", "office code", "total amount", "from month",
     "to month", "deposit date", "total fund deducted", "pf deducted from employee",
     "pf contribution by employeer", "pf contribution by employer", "pf no",
-    "pf number", "s.n.", "s.no", "sn", "serial no", "name", "employee name",
+    "pf number", "s.n.", "s.no", "sn", "sno", "serial no", "name", "employee name",
     "contributor name", "designation", "total", "officer", "remarks",
     "loan deduction", "loan amount", "year", "month", "amount"
 }
@@ -26,7 +26,7 @@ NOTES = {
 }
 
 def normalize(value):
-    return re.sub(r"\s+", " ", value.strip()).lower().rstrip(":")
+    return re.sub(r"\s+", " ", value.strip()).lower().rstrip(":").strip()
 
 def col_name(col):
     result = ""
@@ -49,6 +49,36 @@ def main():
     result = {"source": URL, "sha256": hashlib.sha256(data).hexdigest(),
               "biff_version": book.biff_version, "sheets": [],
               "portal_import_verified": False, "personal_values_printed": False}
+    expected_sha = "0199282a571bda5a56d56ad209b05517e2032daac57613830f7857b5e4f4953f"
+    if result["sha256"] != expected_sha:
+        raise RuntimeError("Official source changed; new review required")
+    if book.nsheets != 1:
+        raise RuntimeError("Expected one Fatwari sheet")
+    template = book.sheet_by_index(0)
+    if template.name != "Sheet1" or (template.nrows, template.ncols) != (49, 8):
+        raise RuntimeError("Fatwari dimensions changed")
+    headers = {0: "sno", 1: "designation", 2: "name", 3: "pf number",
+               5: "total fund deducted", 6: "pf deducted from employee",
+               7: "pf contribution by employeer"}
+    for col, expected in headers.items():
+        if template.cell_type(14, col) != xlrd.XL_CELL_TEXT or normalize(template.cell_value(14, col)) != expected:
+            raise RuntimeError("Fatwari public header changed at " + col_name(col) + "15")
+    # The original spreadsheet is public but contains illustrative data.
+    # Report only cell types and digit lengths, never sample values.
+    def shape(cell):
+        value = cell.value
+        info = {"type": cell.ctype}
+        if cell.ctype == xlrd.XL_CELL_NUMBER:
+            info["integer"] = float(value).is_integer()
+            if info["integer"]:
+                info["digits"] = len(str(abs(int(value))))
+        elif cell.ctype == xlrd.XL_CELL_TEXT:
+            info["length"] = len(value)
+            info["digits_only"] = value.isdigit()
+        return info
+    result["header_E15"] = shape(template.cell(14, 4))
+    result["metadata_shapes"] = {"B" + str(row+1): shape(template.cell(row, 1)) for row in range(5, 10)}
+    result["first_data_row_shapes"] = {col_name(col)+"16": shape(template.cell(15, col)) for col in range(8)}
     found = set()
     for sheet in book.sheets():
         if sheet.nrows > 5000 or sheet.ncols > 128:
