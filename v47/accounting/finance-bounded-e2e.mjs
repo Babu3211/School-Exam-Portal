@@ -6,6 +6,7 @@ import {auxiliaryExcelPage} from './finance-auxiliary-report.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
 import {commitBankSettingEmulator,readBankSettingsEmulator} from './nepal-payroll-bank-settings-emulator.mjs';
 import {readPayrollJournalPreview} from './nepal-payroll-journal-emulator.mjs';
+import {preparePayrollPostingRehearsal,commitPayrollPostingRehearsal} from './nepal-payroll-posting-emulator.mjs';
 import {commitPayrollFundEvidence,readPayrollFundEvidence} from './nepal-payroll-fund-evidence-emulator.mjs';
 import {commitPayrollBankEvidence,readPayrollBankEvidence} from './nepal-payroll-bank-evidence-emulator.mjs';
 import {readAnnualPayrollEmulator,readMonthlyPayrollDocuments} from './nepal-payroll-documents-emulator.mjs';
@@ -376,6 +377,41 @@ try{
  await jdeny(()=>jr(outsider,fundMonth));await jdeny(()=>jr(maker,'2083-06'));
  jok((await get(p.year)).revision===rev);
  console.log('PASS '+journalEvChecks+' authenticated nonposting payroll journal and approved evidence assertions');
+
+ // Extend only this synthetic fixture's chart before creating the separate
+ // payroll rehearsal overlay. Existing ordinary vouchers stay untouched.
+ let postChecks=0;const pk=x=>{assert.ok(x);postChecks++},pn2=async f=>{await assert.rejects(f);postChecks++};
+ const preChart=await get(p.year);
+ const additional=[['salary','expense'],['employer','expense'],['epf','liability'],['teacherInsurance','liability'],['savingsGrowth','liability'],['capital','equity']].map(([id,type])=>({schoolId,id,name:id,type,active:true}));
+ const chart={...preChart,accounts:[...preChart.accounts,...additional],totals:[...preChart.totals,...additional.map(a=>({accountId:a.id,debitPaisa:0,creditPaisa:0}))],opening:[...preChart.opening,{...scope,accountId:'bank',debitPaisa:20000000,creditPaisa:0},{...scope,accountId:'capital',debitPaisa:0,creditPaisa:20000000}],budgets:[...preChart.budgets,{...scope,accountId:'salary',approvedPaisa:20000000},{...scope,accountId:'employer',approvedPaisa:1000000}]};
+ await put(p.year,chart);
+ const mapRows=[['bank-clearing','bank'],['salary-expense','salary'],['employer-contribution-expense','employer'],['deduction-payable:epf','epf'],['deduction-payable:teacherInsurance','teacherInsurance'],['deduction-payable:savingsGrowth','savingsGrowth']].map(([role,accountId])=>({role,accountId}));
+ const postArgs={auth,db,...scope,mapping:mapRows,reviewedCommit:'c'.repeat(40),privateKey:'cd'.repeat(32)};
+ const prep=(month,expectedRevision,overrides={})=>preparePayrollPostingRehearsal({...postArgs,idToken:maker,month,expectedRevision,...overrides});
+ const apply=(review,overrides={})=>commitPayrollPostingRehearsal({...postArgs,idToken:head,month:review.request.month,expectedRevision:review.request.expectedRevision,request:review.request,ownerApproval:{phrase:'APPROVE SYNTHETIC PAYROLL REHEARSAL ONLY',approvalDigest:review.approvalDigest},...overrides});
+ const statePath=p.year+'/payroll_posting_rehearsal/state',receipts=p.year+'/payroll_posting_receipts';
+ await pn2(()=>prep('2083-04',0,{idToken:audit}));await pn2(()=>prep(fundMonth,0)); // May has no approved bank evidence yet.
+ const firstReview=await prep('2083-04',0),competingReview=await prep('2083-04',0);
+ await pn2(()=>apply(firstReview,{idToken:maker}));await pn2(()=>apply(firstReview,{idToken:outsider}));await pn2(()=>apply(firstReview,{ownerApproval:{phrase:'approve',approvalDigest:firstReview.approvalDigest}}));
+ await pn2(()=>apply(firstReview,{mapping:mapRows.slice(0,-1)}));
+ pk(!(await db.doc(statePath).get()).exists);
+ const simultaneous=await Promise.allSettled([apply(firstReview),apply(competingReview)]);pk(simultaneous.filter(x=>x.status==='fulfilled').length===1);
+ const firstPost=simultaneous.find(x=>x.status==='fulfilled').value;
+ pk(firstPost.postflightVerified&&firstPost.postingAuthorized===false);pk(firstPost.expenseDeltaPaisa===7566980);pk(firstPost.bankDeltaPaisa===7566980);pk(firstPost.liabilityDeltaPaisa===0);
+ await pn2(()=>apply(firstReview));await pn2(()=>prep('2083-04',1));
+ const mayDoc=await readMonthlyPayrollDocuments({auth,db,idToken:maker,request:{...scope,month:fundMonth}});
+ const mayBank={...evidence,depositDate:'2083-05-30',bankReference:'Synthetic batch 002',confirmedPaisa:mayDoc.totals.netPaisa};
+ const mayEv=(token,action,expectedRevision,data)=>commitPayrollBankEvidence({auth,db,idToken:token,request:{...scope,month:fundMonth,action,expectedRevision,...(data?{evidence:data}:{})}});
+ await mayEv(maker,'create',0,mayBank);await mayEv(maker,'submit',1);await mayEv(head,'approve',2);
+ const mayReview=await prep(fundMonth,1);const mayPost=await apply(mayReview);pk(mayPost.expenseDeltaPaisa===7666980);pk(mayPost.liabilityDeltaPaisa===30000);
+ const late={...proof,depositDate:'2083-06-01',receiptReference:'DEMO-FUND-3',confirmedPaisa:30000};
+ await fe(maker,'savingsGrowth','create',0,late);await fe(maker,'savingsGrowth','submit',1);await fe(head,'savingsGrowth','approve',2);
+ const later=await apply(await prep(fundMonth,2));pk(later.expenseDeltaPaisa===0);pk(later.bankDeltaPaisa===30000);pk(later.liabilityDeltaPaisa===-30000);pk(later.postflightVerified);
+ const saved=await get(statePath);pk(saved.revision===3);pk(saved.totals.expensePaisa===15233960);pk(saved.totals.outstandingPaisa===0);pk(saved.totals.trialBalance.balanced===true);
+ pk((await db.collection(receipts).get()).size===3);assert.deepEqual(await get(p.year),chart);postChecks++;
+ pk(!JSON.stringify(saved).includes('00001234'));pk((await get(other.year)).marker==='untouched');
+ console.log('PASS '+postChecks+' authenticated payroll overlay, atomic replay denial and later fund settlement assertions');
+
 
 
 
