@@ -1,0 +1,37 @@
+name: V47 encrypted migration backup restore rehearsal (synthetic only)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/diagnostics/cloud-shell-encrypted-backup.py'
+      - 'v47/diagnostics/cloud-shell-migration-dry-run.py'
+      - 'v47/diagnostics/test-migration-backup-restore-emulator.py'
+      - '.github/workflows/v47-backup-restore-rehearsal.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install cryptography requests
+      - run: python v47/diagnostics/cloud-shell-encrypted-backup.py --self-test
+      - run: python v47/diagnostics/cloud-shell-migration-dry-run.py --self-test-marks-delta
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm install --no-package-lock --no-audit --no-fund
+      - name: Rehearse real Firestore emulator restore using synthetic encrypted V46/V47 snapshot
+        run: npx firebase emulators:exec --config v47/firebase.v47.json --project demo-smss-v47-backup-test --only firestore "python v47/diagnostics/test-migration-backup-restore-emulator.py"
+      - name: Document evidence boundary
+        run: echo 'Synthetic Firestore restore only. No actual school snapshot, Auth hashes, Storage, real disaster recovery or release approval. Production credentials are not provided.' >> "$GITHUB_STEP_SUMMARY"

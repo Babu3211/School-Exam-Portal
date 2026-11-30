@@ -95,6 +95,16 @@ def inventory(req,p,rt,workers=10):
     if len(docs)!=sum(counts.values()): raise RuntimeError("Inventory mismatch")
     return sorted(docs,key=lambda x:x["name"]),sorted(missing),dict(counts)
 
+def seal_backup(backup,password):
+    raw=json.dumps(backup,ensure_ascii=False,separators=(",",":"),allow_nan=False).encode()
+    if len(raw)>MAX_BYTES: raise RuntimeError("Backup size limit")
+    salt,nonce=secrets.token_bytes(16),secrets.token_bytes(12)
+    key=Scrypt(salt=salt,length=32,n=2**17,r=8,p=1).derive(password.encode())
+    header=MAGIC+salt+nonce
+    encrypted=AESGCM(key).encrypt(nonce,raw,header)
+    if AESGCM(key).decrypt(nonce,encrypted,header)!=raw: raise RuntimeError("Encryption verification failed")
+    return header+encrypted
+
 def main():
     if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"): raise RuntimeError("Live backup not permitted in CI")
     warnings.simplefilter("error",getpass.GetPassWarning)
@@ -119,18 +129,12 @@ def main():
         backup[p]={"readTime":rt,"documents":docs,"missingAncestors":missing,
             "collectionCounts":counts,"users":users,"hashConfig":hc}
         print("DOCUMENTS:",len(docs),"COLLECTIONS:",len(counts),"MISSING ANCESTORS:",len(missing),flush=True)
-    raw=json.dumps(backup,ensure_ascii=False,separators=(",",":"),allow_nan=False).encode()
-    if len(raw)>MAX_BYTES: raise RuntimeError("Backup size limit")
-    salt,nonce=secrets.token_bytes(16),secrets.token_bytes(12)
-    key=Scrypt(salt=salt,length=32,n=2**17,r=8,p=1).derive(password.encode())
-    header=MAGIC+salt+nonce
-    encrypted=AESGCM(key).encrypt(nonce,raw,header)
-    if AESGCM(key).decrypt(nonce,encrypted,header)!=raw: raise RuntimeError("Encryption verification failed")
+    sealed=seal_backup(backup,password)
     folder=Path.home()/"smss-migration"
     folder.mkdir(mode=0o700,exist_ok=True);folder.chmod(0o700)
     path=folder/("backup-"+datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")+".enc")
     with path.open("xb") as f:
-        f.write(header+encrypted);f.flush();os.fsync(f.fileno())
+        f.write(sealed);f.flush();os.fsync(f.fileno())
     print("ENCRYPTED BACKUP CREATED:",path)
     print("ENCRYPTION CHECK: PASS")
     print("FIREBASE WRITES: ZERO")
