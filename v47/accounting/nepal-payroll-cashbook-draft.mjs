@@ -52,14 +52,24 @@ export function payrollCashBookDraft(j){
   if(!payable||net.lines.length!==2||net.totalDebitPaisa!==payable.creditPaisa||!net.lines.some(l=>l.accountRole==='net-salary-payable'&&l.debitPaisa===payable.creditPaisa)||!net.lines.some(l=>l.accountRole==='bank-clearing'&&l.creditPaisa===payable.creditPaisa))fail();
   const first={...j.recognition,id:j.recognition.id.replace(/-recognition$/,'-payment'),date:net.date,description:'तलब खर्च, कट्टी र खुद बैंक भुक्तानी',lines:j.recognition.lines.map(l=>l.accountRole==='net-salary-payable'?{...l,accountRole:'bank-clearing'}:l)};
   check(first);vouchers.push(first,...funds);
-  for(const v of vouchers){const b=v.lines.filter(l=>l.accountRole==='bank-clearing');if(b.length!==1||!b[0].creditPaisa)fail();bankRows.push({voucherId:v.id,date:v.date,description:v.description,withdrawalPaisa:b[0].creditPaisa});}
-  bankRows.sort((a,b)=>a.date.localeCompare(b.date)||a.voucherId.localeCompare(b.voucherId));
+  for(const v of vouchers){
+   const b=v.lines.filter(l=>l.accountRole==='bank-clearing');if(b.length!==1||!b[0].creditPaisa)fail();
+   const expensePaisa=v.lines.filter(l=>l.accountRole.endsWith('-expense')).reduce((n,l)=>sum(n,l.debitPaisa),0);
+   const deductionCreditPaisa=v.lines.filter(l=>l.accountRole.startsWith('deduction-payable:')).reduce((n,l)=>sum(n,l.creditPaisa),0);
+   const deductionDebitPaisa=v.lines.filter(l=>l.accountRole.startsWith('deduction-payable:')).reduce((n,l)=>sum(n,l.debitPaisa),0);
+   if(sum(expensePaisa,deductionDebitPaisa)!==sum(b[0].creditPaisa,deductionCreditPaisa))fail();
+   bankRows.push({voucherId:v.id,date:v.date,transactionMonth:v.date.slice(0,7),description:v.description,expensePaisa,deductionCreditPaisa,deductionDebitPaisa,withdrawalPaisa:b[0].creditPaisa});
+  }
+  // Recognition precedes remittance on the same date, even when IDs sort otherwise.
+  bankRows.sort((a,b)=>a.date.localeCompare(b.date)||Number(b.voucherId===first.id)-Number(a.voucherId===first.id)||a.voucherId.localeCompare(b.voucherId));
  }
  const bankOutflowPaisa=bankRows.reduce((n,r)=>sum(n,r.withdrawalPaisa),0);
  if(!blocked&&bankOutflowPaisa!==j.settledPaisa)fail();
- return {format:'smss-payroll-cashbook-preview-v1',schoolId:j.schoolId,fiscalYear:j.fiscalYear,month:j.month,revision:j.revision,role:j.role,schoolName:j.schoolName,schoolAddress:j.schoolAddress,monthName:j.monthName,vouchers,bankRows,bankOutflowPaisa,totalCostPaisa:j.totalCostPaisa,outstandingPaisa:j.outstandingPaisa,blocked,blocker:blocked?'खुद तलब प्रमाण वा दाखिलाको मिति क्रम पुष्टि आवश्यक छ।':'',source:SCHOOL_PAYROLL_MANUAL,accountMappingVerified:false,officialReport:false,emulatorOnly:true,previewOnly:true,postingAuthorized:false,paymentAuthorized:false};
+ const totals=bankRows.reduce((t,r)=>({expensePaisa:sum(t.expensePaisa,r.expensePaisa),deductionCreditPaisa:sum(t.deductionCreditPaisa,r.deductionCreditPaisa),deductionDebitPaisa:sum(t.deductionDebitPaisa,r.deductionDebitPaisa)}),{expensePaisa:0,deductionCreditPaisa:0,deductionDebitPaisa:0});
+ if(!blocked&&(totals.expensePaisa!==j.totalCostPaisa||totals.deductionCreditPaisa-totals.deductionDebitPaisa!==j.outstandingPaisa))fail();
+ return {format:'smss-payroll-cashbook-preview-v1',schoolId:j.schoolId,fiscalYear:j.fiscalYear,month:j.month,revision:j.revision,role:j.role,schoolName:j.schoolName,schoolAddress:j.schoolAddress,monthName:j.monthName,vouchers,bankRows,bankOutflowPaisa,totals,totalCostPaisa:j.totalCostPaisa,outstandingPaisa:j.outstandingPaisa,blocked,blocker:blocked?'खुद तलब प्रमाण वा दाखिलाको मिति क्रम पुष्टि आवश्यक छ।':'',source:SCHOOL_PAYROLL_MANUAL,accountMappingVerified:false,officialReport:false,emulatorOnly:true,previewOnly:true,postingAuthorized:false,paymentAuthorized:false};
 }
 export function payrollCashBookSheet(d){
  if(d?.format!=='smss-payroll-cashbook-preview-v1'||d.postingAuthorized!==false||d.paymentAuthorized!==false||d.blocked)fail();
- return {title:'तलब बैंक नगदी किताब — परीक्षण मस्यौदा',headers:['मिति','भौचर मस्यौदा सन्दर्भ','विवरण','बैंक भुक्तानी रु.'],rows:[...d.bankRows.map(r=>[r.date,r.voucherId,r.description,r.withdrawalPaisa/100]),['','','जम्मा',d.bankOutflowPaisa/100]],metadata:['दिग्दर्शन २०७६, पृष्ठ १०७–१०९ को उदाहरणमा आधारित।','स्वीकृत प्रमाणको बैंक निकास मात्र; सुरु/अन्तिम बैंक मौज्दात होइन।','तलब खर्च र कट्टी दाखिला दोहोरो खर्च होइन।','खाता कोड र वास्तविक भौचर नम्बर पुष्टि बाँकी।'],sheetName:'Payroll bank draft',filename:'payroll-bank-draft-'+d.month+'.xlsx'};
+ return {title:'तलब बैंक नगदी किताब — परीक्षण मस्यौदा',headers:['मिति','भौचर मस्यौदा सन्दर्भ','विवरण','तलब लागत रु.','कट्टी क्रेडिट रु.','कट्टी दाखिला डेबिट रु.','बैंक भुक्तानी रु.'],rows:[...d.bankRows.map(r=>[r.date,r.voucherId,r.description,r.expensePaisa/100,r.deductionCreditPaisa/100,r.deductionDebitPaisa/100,r.withdrawalPaisa/100]),['','','जम्मा',d.totals.expensePaisa/100,d.totals.deductionCreditPaisa/100,d.totals.deductionDebitPaisa/100,d.bankOutflowPaisa/100]],metadata:['दिग्दर्शन २०७६, पृष्ठ १०७–१०९ को उदाहरणमा आधारित।','छानिएको तलब महिनाका प्रमाण; कारोबार मिति अर्को महिनामा पनि हुन सक्छ।','स्वीकृत प्रमाणको बैंक निकास मात्र; सुरु/अन्तिम बैंक मौज्दात होइन।','तलब खर्च र कट्टी दाखिला दोहोरो खर्च होइन।','खाता कोड र वास्तविक भौचर नम्बर पुष्टि बाँकी।'],sheetName:'Payroll bank draft',filename:'payroll-bank-draft-'+d.month+'.xlsx'};
 }
