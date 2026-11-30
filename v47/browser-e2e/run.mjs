@@ -788,7 +788,13 @@ try{
     }finally{await Promise.all([legacyGroupPath,legacyExactPath,legacyDupPath,foreignLegacyPath,otherSubjectPath].map(p=>db.doc(p).delete()))}
     await page.locator('#loadSubjects').click();await wait(page,()=>!document.getElementById('loadSubjects').disabled&&document.getElementById('subjectId').options.length===1);
     await page.locator('#subjectId').selectOption('math');
-    await page.locator('#newSettingsComponents').fill('assessment,Assessment,137.5\nproject,Project,62.5');
+    await page.locator('#settingsComponentRows input[data-settings-name]').first().fill('Assessment');
+    await page.locator('#settingsComponentRows input[data-settings-max]').first().fill('137.5');
+    await page.locator('#addSettingsComponent').click();
+    await page.locator('#settingsComponentRows input[data-settings-name]').nth(1).fill('Project');
+    await page.locator('#settingsComponentRows input[data-settings-max]').nth(1).fill('62.5');
+    assert.equal(await page.locator('#settingsTotal').textContent(),'Total Full Marks: 200');
+    assert.equal(await page.locator('#newSettingsComponents').inputValue(),'assessment,Assessment,137.5\nproject,Project,62.5');
     let settingsConfirmation='';page.once('dialog',d=>{settingsConfirmation=d.message();return d.accept()});
     await page.locator('#createExamSettings').click();
     await wait(page,()=>document.getElementById('settingsCreateResult').textContent.includes('Settings created.'));
