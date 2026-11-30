@@ -42,7 +42,7 @@ assert.ok(helper.indexOf('await transaction.get(target.ref)')<helper.indexOf('tr
 assert.equal((js.match(/\$\('subjectId'\)\.onchange=/g)??[]).length,1);
 assert.match(js,/\$\('subjectId'\)\.onchange=\(\)=>\{optionRequest\+\+;invalidateClassMarks\(\);clearSubjectSettingsEditor\(\);lock\(false\)\}/);
 assert.match(js,/if\(collection==='subjects'\)\{invalidateClassMarks\(\);clearSubjectSettingsEditor\(\)\}/);
-assert.match(js,/function clearSubjectSettingsEditor\(\)\{clearLegacySettingsEditor\(\);\$\('newSettingsComponents'\)\.value='';/);
+assert.match(js,/function clearSubjectSettingsEditor\(\)\{\$\('primaryAchievementCount'\)\.value='';clearLegacySettingsEditor\(\);\$\('newSettingsComponents'\)\.value='';/);
 
 assert.match(html,/id="legacyTermCoverage"/);
 assert.match(js,/const coverage=await Promise\.all\(terms\.map/);
@@ -52,3 +52,16 @@ assert.match(handler,/settings\.components\.map\(c=>c\.name\+' \/ '\+c\.fullMark
 assert.match(js,/explainLegacySettingsReview\(input,error\)/);
 assert.match(js,/row\.source\|\|'—'/);
 assert.match(js,/if\(row\.status==='Ready'\)/);
+
+const {primarySettingsFromAchievementCount}=await import('./settings-component-parser.mjs');
+for(const grade of ['1','2','3','4','5'])for(const [raw,count] of [['33',33],['४८',48],['225',225],['5000',5000]]){
+ const parts=primarySettingsFromAchievementCount(raw,grade);
+ assert.equal(parts[0].fullMarks,count);assert.equal(parts[1].fullMarks,count*4);
+ assert.deepEqual(parseSettingsComponents(parts.map(c=>[c.key,c.name,c.fullMarks].join(',')).join('\n')),parts);
+}
+for(const raw of ['', '0','-1','1.5','5001','1e2','unknown'])assert.throws(()=>primarySettingsFromAchievementCount(raw,'4'));
+assert.throws(()=>primarySettingsFromAchievementCount('33','6'));
+const shortcut=js.slice(js.indexOf("$('fillPrimarySettings').onclick"),js.indexOf('function clearLegacyClass()'));
+assert.match(shortcut,/actor\?\.role!=='school_admin'/);assert.match(shortcut,/window\.confirm/);
+assert.doesNotMatch(shortcut,/createNewSubjectExamSettings|runTransaction|\.set\(/);
+console.log('PASS primary settings shortcut: bilingual count, derived maxima, explicit form-only action and no writes');

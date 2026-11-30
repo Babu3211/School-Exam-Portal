@@ -1,5 +1,5 @@
 import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
-import {parseSettingsComponents} from './settings-component-parser.mjs';
+import {parseSettingsComponents,primarySettingsFromAchievementCount} from './settings-component-parser.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {loadAdminLegacyMarks} from './assigned-legacy-marks.mjs';
 import {prepareLegacyDraftPrefill,legacyDraftPrefillStatus} from './legacy-draft-prefill.mjs';
@@ -60,6 +60,10 @@ function saveSettingsEditorRows(){
 function paintSettingsEditor(){
  const area=$('settingsComponentRows');area.replaceChildren();
  const disabled=$('newSettingsComponents').disabled;
+ const primary=/^[1-5]$/.test($('schoolClass').value);
+ $('primarySettingsShortcut').hidden=!primary;
+ $('primaryAchievementCount').disabled=disabled||!primary||$('createExamSettings').disabled;
+ $('fillPrimarySettings').disabled=$('primaryAchievementCount').disabled;
  for(const row of settingsEditorRows){
   const line=document.createElement('div');line.className='settings-component-row';
   const field=(label,type,value,data)=>{const l=document.createElement('label');l.textContent=label;const input=document.createElement('input');input.type=type;input.value=value;input.dataset[data]='';input.disabled=disabled;if(type==='number'){input.min='0';input.max='100000';input.step='any'}else input.maxLength=160;l.append(input);line.append(l);return input;};
@@ -81,11 +85,23 @@ function syncSettingsEditor(){
 }
 $('addSettingsComponent').onclick=()=>{if($('newSettingsComponents').disabled||settingsEditorRows.length>=6)return;settingsEditorRows.push({key:'',name:'',max:''});paintSettingsEditor()};
 $('newSettingsComponents').addEventListener('input',syncSettingsEditor);
+$('fillPrimarySettings').onclick=()=>{
+ if($('fillPrimarySettings').disabled||actor?.role!=='school_admin'||$('createExamSettings').disabled)return;
+ try{
+  const components=primarySettingsFromAchievementCount($('primaryAchievementCount').value,$('schoolClass').value);
+  if($('newSettingsComponents').value.trim()&&!window.confirm('फारामका हालका शीर्षकहरू मात्र बदल्ने हो? सुरक्षित Settings र अङ्क परिवर्तन हुँदैनन्।'))return;
+  clearLegacySettingsEditor();
+  $('newSettingsComponents').value=components.map(c=>[c.key,c.name,c.fullMarks].join(',')).join('\n');
+  $('primaryAchievementCount').value='';
+  syncSettingsEditor();
+  $('settingsCreateResult').textContent='पूर्णाङ्क गणना भयो। विषय, Term र शीर्षक जाँचेर मात्र Create गर्नुहोस्। अझै सुरक्षित भएको छैन।';
+ }catch(e){$('settingsCreateResult').textContent='सिकाइ उपलब्धिको सही धनात्मक पूर्ण सङ्ख्या राख्नुहोस्। (१–५०००)';}
+};
 
 function clearLegacyClass(){legacyClassPreview=null;$('legacyClassRows').replaceChildren();$('legacyClassStatus').textContent='';$('createLegacyClass').disabled=true;}
 function selectedLegacyRows(){return [...$('legacyClassRows').querySelectorAll('input:checked')].map(node=>legacyClassPreview?.find(r=>r.subjectId===node.value&&r.status==='Ready')).filter(Boolean)}
 function clearLegacySettingsEditor(){$('savedSettingsSummary').textContent='';if(legacySettingsLoaded)$('newSettingsComponents').value='';legacySettingsLoaded=false;$('legacySettingsStatus').textContent='';$('legacyTermCoverage').textContent='';}
-function clearSubjectSettingsEditor(){clearLegacySettingsEditor();$('newSettingsComponents').value='';clearLegacyClass();for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;$('settingsCreateResult').textContent='';}
+function clearSubjectSettingsEditor(){$('primaryAchievementCount').value='';clearLegacySettingsEditor();$('newSettingsComponents').value='';clearLegacyClass();for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;$('settingsCreateResult').textContent='';}
 let classMarkRoster=[],classMarkContext=null,classMarkSettings=null,rosterRequest=0,optionRequest=0,reviewPackage=null,classDraftRevision=null;
 function clearSettingsAudit(){$('exportAllTermSettingsAudit').disabled=true;$('exportEntrySettingsAudit').disabled=true;$('auditEntrySettingsRows').replaceChildren();$('auditEntrySettingsStatus').textContent='';$('auditEntrySettings').disabled=true;}
 function reset(){setupSubjectMode=false;$('subjectScopeNotice').textContent='';$('prefillAdminLegacy').disabled=true;$('adminLegacyStatus').textContent='';clearSettingsAudit();clearSubjectSettingsEditor();$('loadLegacySettings').disabled=true;$('readSavedSettings').disabled=true;$('serverReviewMarks').disabled=true;$('serverPublicationStatus').textContent='';$('privateClassReview').disabled=true;$('privateClassReviewStatus').textContent='';$('saveClassDraft').disabled=true;$('classDraftStatus').textContent='';classDraftRevision=null;$('importClassExcelFile').value='';$('importClassExcelFile').disabled=true;$('importClassExcel').disabled=true;$('downloadClassTemplateExcel').disabled=true;$('reviewFile').value='';$('reviewFile').disabled=true;$('verifyClassReview').disabled=true;$('reviewVerifyResult').textContent='';reviewPackage=null;$('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;$('createExamSettings').disabled=true;for(const option of $('additionalSettingsTerms').querySelectorAll('input')){option.checked=false;option.disabled=true;}$('settingsCreateResult').textContent='';$('iemisSchemaRows').replaceChildren();$('iemisSchemaStatus').textContent='';optionRequest++;rosterRequest++;classMarkRoster=[];classMarkContext=null;classMarkSettings=null;$('classMarkRows').replaceChildren();$('classMarkHeader').replaceChildren();$('classMarkCount').textContent='';$('saveClassMarks').disabled=true;$('inspectClassMarks').disabled=true;$('draftCheckResult').textContent='';$('loadClassMarks').disabled=true;epoch++;studentsLoaded=false;subjectsLoaded=false;loadedStudentClass=null;loadedSubjectClass=null;actor=null;schoolId=null;$('work').hidden=true;$('logout').disabled=true;$('save').disabled=true;$('studentId').replaceChildren();$('subjectId').replaceChildren();}
@@ -295,7 +311,7 @@ $('createLegacyClass').onclick=async()=>{
 
 
 function invalidateClassMarks(){$('prefillAdminLegacy').disabled=true;$('adminLegacyStatus').textContent='';$('serverReviewMarks').disabled=true;$('serverPublicationStatus').textContent='';$('privateClassReview').disabled=true;$('privateClassReviewStatus').textContent='';$('saveClassDraft').disabled=true;$('classDraftStatus').textContent='';classDraftRevision=null;$('importClassExcelFile').value='';$('importClassExcelFile').disabled=true;$('importClassExcel').disabled=true;$('downloadClassTemplateExcel').disabled=true;$('reviewFile').value='';$('reviewFile').disabled=true;$('verifyClassReview').disabled=true;$('reviewVerifyResult').textContent='';reviewPackage=null;$('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;rosterRequest++;classMarkRoster=[];classMarkContext=null;classMarkSettings=null;$('classMarkRows').replaceChildren();$('classMarkHeader').replaceChildren();$('classMarkCount').textContent='';$('draftCheckResult').textContent='';$('inspectClassMarks').disabled=true;$('saveClassMarks').disabled=true}
-$('term').onchange=()=>{clearSettingsAudit();invalidateClassMarks();if(!setupSubjectMode){optionRequest++;subjectsLoaded=false;loadedSubjectClass=null;$('subjectId').replaceChildren();$('subjectScopeNotice').textContent='नयाँ Term का configured subjects लोड गर्नुहोस्।';}clearLegacySettingsEditor();clearLegacyClass();lock(false)};
+$('term').onchange=()=>{$('primaryAchievementCount').value='';clearSettingsAudit();invalidateClassMarks();if(!setupSubjectMode){optionRequest++;subjectsLoaded=false;loadedSubjectClass=null;$('subjectId').replaceChildren();$('subjectScopeNotice').textContent='नयाँ Term का configured subjects लोड गर्नुहोस्।';}clearLegacySettingsEditor();clearLegacyClass();lock(false)};
 $('subjectId').onchange=()=>{optionRequest++;invalidateClassMarks();clearSubjectSettingsEditor();lock(false)};
 $('loadClassMarks').onclick=async()=>{
  if(busy||actor?.role!=='school_admin'||!subjectsLoaded||loadedSubjectClass!==$('schoolClass').value||!$('subjectId').value){status('पहिले सक्रिय कक्षाका विषय लोड गर्नुहोस्।');return}
