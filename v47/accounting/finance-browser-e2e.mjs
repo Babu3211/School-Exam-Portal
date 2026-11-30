@@ -11,7 +11,7 @@ import {excelWorkbook} from '../excel-workbook.mjs';
 import {IMPORT_HEADERS} from './transaction-import-preview.mjs';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
 import {commitBoundedEmulator} from './finance-bounded-emulator.mjs';
-import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE} from './finance-http-emulator.mjs';
+import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE} from './finance-http-emulator.mjs';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
 const projectId='demo-smss-v47-accounting';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')throw Error('Local accounting browser emulators required');
@@ -51,10 +51,10 @@ try{
  for(const e of await readdir(join(root,'accounting'),{withFileTypes:true}))if(e.isFile())names.add('accounting/'+e.name);
  const fixture='export const V47_FIREBASE_CONFIG=Object.freeze('+JSON.stringify({apiKey:'fake-api-key',authDomain:projectId+'.firebaseapp.com',projectId,appId:'1:123:web:synthetic'})+');';
  server=createServer(async(req,res)=>{
-  if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE].includes(req.url))return financeHttp(req,res);
+  if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE].includes(req.url))return financeHttp(req,res);
   try{
    const path=(req.url??'').split('?')[0].slice(1);
-   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs'].includes(path)){
+   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs'].includes(path)){
     res.setHeader('Content-Type',path.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');
     return res.end(await readFile(join('v47',path)));
    }
@@ -238,6 +238,29 @@ try{
  console.log('PASS '+auxChecks+' auxiliary approved report browser and XLSX download assertions');
  for(const item of [sm,sh,sa]){sok(item.errors.length===0);await item.context.close();}
  console.log('PASS '+subChecks+' persistent advance/deposit browser entry, settlement, refund and read-only obligation assertions');
+ // Profile UI uses the 2083/84 synthetic year from the earlier ordinary workflow.
+ const payrollRoot=yearPath+'/auxiliary/payroll';
+ await db.doc(payrollRoot).set({schoolId:sid,fiscalYear:fy,module:'payroll',mode:'auxiliary-sandbox-v1',payrollPolicy:'nepal-2083-v1',staff:[{schoolId:sid,id:'teacher1',name:'नमुना शिक्षक',active:true},{schoolId:sid,id:'ecd1',name:'नमुना बालविकास',active:true}],profiles:[]});
+ const pm=await openPersistent('browser-maker',390,'bounded',fy),pmp=pm.page,ph=await openPersistent('browser-head',390,'bounded',fy),php=ph.page;
+ let psChecks=0;const psok=x=>{assert.ok(x);psChecks++};
+ for(const pg of [pmp,php]){await pg.locator('#payrollSettings summary').click();await pg.locator('#psLoad').click();await pg.locator('#psMessage').getByText('तलब सेटिङ खुल्यो।',{exact:true}).waitFor();}
+ psok(await pmp.locator('#psStaff option').count()===2);psok(await pmp.locator('#psAppointment option').count()===20);psok(await pmp.locator('#psScale option').count()===11);psok(await php.locator('#psForm').isHidden());
+ await pmp.locator('#psScale').selectOption('secondary-3');await pmp.locator('#psGrade').fill('3');await pmp.locator('#psIncentive').selectOption('yes');
+ for(const [id,value] of Object.entries({psAppointmentRef:'synthetic appointment',psDecisionRef:'synthetic decision',psEligibility:'synthetic eligibility',psIncentiveRef:'synthetic incentive'}))await pmp.locator('#'+id).fill(value);
+ psok((await pmp.locator('#psBase').textContent()).includes('52,864.00'));
+ await pmp.locator('#psAddRule').click();const rule=pmp.locator('#psRules article').first();await rule.locator('[data-field=component]').selectOption('dearness');await rule.locator('[data-field=amount]').fill('5000');await rule.locator('[data-field=reference]').fill('synthetic allowance');
+ await pmp.locator('#psSave').click();await pmp.locator('#psRows').getByText('नमुना शिक्षक · मस्यौदा',{exact:true}).waitFor();
+ await pmp.locator('#psRows').getByRole('button',{name:'सेटिङ स्वीकृतिका लागि पठाउनुहोस्',exact:true}).click();await pmp.locator('#psRows').getByText('नमुना शिक्षक · पेश गरिएको',{exact:true}).waitFor();
+ await php.locator('#psLoad').click();await php.locator('#psRows').getByText('नमुना शिक्षक · पेश गरिएको',{exact:true}).waitFor();
+ await php.locator('#psRows').getByRole('button',{name:'सेटिङ स्वीकृत गर्नुहोस्',exact:true}).click();await php.locator('#psMessage').getByText('तलब सेटिङ सुरक्षित भयो।',{exact:true}).waitFor();
+ await pmp.locator('#psLoad').click();await pmp.locator('#psRows').getByText('नमुना शिक्षक · स्वीकृत',{exact:true}).waitFor();psok(await pmp.locator('#psRows').getByRole('button',{name:'सेटिङ सच्याउनुहोस्',exact:true}).count()===0);
+ await pmp.locator('#psStaff').selectOption('ecd1');await pmp.locator('#psAppointment').selectOption('ecd');await pmp.locator('#psBasis').selectOption('fixed');psok(await pmp.locator('#psScaleField').isHidden());psok(await pmp.locator('#psFixedField').isVisible());
+ await pmp.locator('#psFixed').fill('17000');await pmp.locator('#psAppointmentRef').fill('synthetic appointment');await pmp.locator('#psDecisionRef').fill('synthetic grant release');await pmp.locator('#psSave').click();await pmp.locator('#psRows').getByText('नमुना बालविकास · मस्यौदा',{exact:true}).waitFor();
+ const auditProfile=await openPersistent('browser-audit',390,'bounded',fy),pab=auditProfile.page;await pab.locator('#payrollSettings summary').click();await pab.locator('#psLoad').click();await pab.locator('#psRows').getByText('नमुना शिक्षक · स्वीकृत',{exact:true}).waitFor();psok(await pab.locator('#psForm').isHidden());psok(await pab.locator('#psRows article').count()===1);psok(await pab.locator('#psRows button').count()===0);
+ const config=(await db.doc(payrollRoot).get()).data();psok(config.profiles.length===1);psok(config.profiles[0].earnedGrades===3);psok(config.profiles[0].rules[0].amountPaisa===500000);
+ for(const item of [pm,ph,auditProfile]){psok(item.errors.length===0);psok(await item.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await item.context.close();}
+ console.log('PASS '+psChecks+' salary settings browser setup, conditional fields and independent approval assertions');
+
 
 
 
