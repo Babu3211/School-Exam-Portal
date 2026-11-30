@@ -65,5 +65,5 @@ export function mountReview({scope,accounts,parties,budgets,el,val,node,fmt,onEd
   }
  }
  for(const id of ['reviewRole','reviewFilter'])el(id).addEventListener('change',()=>{el('reviewMessage').textContent='';render()});
- render();return {sync,render,getRecord:id=>records.find(r=>r.id===id)};
+ render();return {sync,render,getApprovedProjection:projection,getRecord:id=>records.find(r=>r.id===id)};
 }
