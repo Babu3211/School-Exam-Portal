@@ -256,6 +256,13 @@ try{
    assert.equal(await page.locator('#printSheet').isDisabled(),true);
    console.log('PASS incomplete legacy term shows Nepali counts, clears previous report and disables print/export');
   }
+  await page.goto(origin+'/mark-ledger.html?schoolId='+school.sid);
+  await wait(page,()=>!document.getElementById('login').disabled);await page.locator('#login').click();await wait(page,()=>!document.getElementById('reportArea').hidden);
+  await page.locator('#term').selectOption('final');await page.locator('#reportSource').selectOption('configuredCommitted');await page.locator('#load').click();
+  await wait(page,()=>!document.getElementById('ledgerArea').hidden);
+  const configuredText=await page.locator('#gradeOutput').textContent();assert.ok(configuredText.includes(school.student));assert.ok(!configuredText.includes(school.sid===schools[0].sid?schools[1].student:schools[0].student));
+  assert.equal(await page.locator('#sheetArea').isVisible(),false);assert.equal(await page.locator('#printSheet').isDisabled(),true);
+  assert.match(await page.locator('#gradeOutput thead').textContent(),/Full Marks/);
   await page.locator('#logout').click();await wait(page,()=>document.getElementById('reportArea').hidden);
   assert.equal(await page.locator('#gradeOutput').textContent(),'');
  }

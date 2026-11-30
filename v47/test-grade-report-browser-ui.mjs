@@ -89,3 +89,15 @@ for(const [students,subjects,records] of [[11,6,0],[22,8,22],[25,8,24],[1,1,2]])
 assert.throws(()=>assertLegacyReportGridCount(22,8,-1),/Invalid report inventory/);
 assert.match(read,/if\(after\.role!==before\.role\)[\s\S]*?assertLegacyReportGridCount\(roster\.count,subjects\.length,marks\.records\.length\)[\s\S]*?prepareLegacyGradeReport\(/);
 console.log('PASS real inventory count mismatch blocks report with precise Nepali guidance; no grading or permission changes');
+
+for(const name of ['mark-ledger','mark-entry-ledger'])assert.match(get('./'+name+'.html'),/value="configuredCommitted"/);
+for(const name of ['grade-ledger','grade-sheet'])assert.doesNotMatch(get('./'+name+'.html'),/value="configuredCommitted"/);
+assert.match(get('./spark-committed-report.mjs'),/configuredMarks===true\?prepareConfiguredMarksReview/);
+assert.match(ui,/configuredMarks:source==='configuredCommitted'/);
+assert.match(ui,/source==='configuredDraft'&&member.role!=='school_admin'/);
+const {prepareConfiguredMarksReview}=await import('./configured-marks-review.mjs');
+const custom=prepareConfiguredMarksReview({schoolId:'12345',classNo:'9',term:'1st',students:[{id:'s1',schoolId:'12345',class:'9',active:true}],subjects:[{id:'math',schoolId:'12345',class:'9',active:true,name:'Math'}],bySubject:new Map([['math',{components:[{key:'a',name:'Assessment',fullMarks:137.5},{key:'p',name:'Project',fullMarks:62.5}],entries:[{studentId:'s1',isAbsent:false,values:{a:100,p:50},totalObtained:150}]}]]),committed:true});
+assert.deepEqual(custom.tableFor('number').rows[0].slice(-3),[150,200,75]);
+assert.match(await custom.excelFor('number').text(),/COMMITTED MARKS PREVIEW/);
+assert.equal(custom.publicationAllowed,false);assert.throws(()=>custom.tableFor('grade'));
+console.log('PASS configured committed marks preview uses arbitrary stored maxima; no GPA or official export');

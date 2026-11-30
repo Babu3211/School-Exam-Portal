@@ -140,7 +140,7 @@ $('load').onclick=async()=>{
  loading=true;$('load').disabled=true;$('cancel').disabled=false;
  try{
   await verifyAgain(member,seq,review,klass,term);
-  const data=source==='sparkCommitted'?await loadSparkCommittedReport({db,api,auth,actor:member,schoolId:member.schoolId,classNo:klass,term,assertCurrent:check,onProgress:s=>{check();$('progress').textContent=s}}):(source==='draft'||source==='reviewedDraft'||source==='configuredDraft')?await loadSparkDraftReport({requireReviewed:source==='reviewedDraft',configuredMarks:source==='configuredDraft',db,api,auth,actor:member,schoolId:member.schoolId,classNo:klass,term,assertCurrent:check,onProgress:s=>{check();$('progress').textContent=s}}):source==='committed'
+  const data=(source==='sparkCommitted'||source==='configuredCommitted')?await loadSparkCommittedReport({configuredMarks:source==='configuredCommitted',db,api,auth,actor:member,schoolId:member.schoolId,classNo:klass,term,assertCurrent:check,onProgress:s=>{check();$('progress').textContent=s}}):(source==='draft'||source==='reviewedDraft'||source==='configuredDraft')?await loadSparkDraftReport({requireReviewed:source==='reviewedDraft',configuredMarks:source==='configuredDraft',db,api,auth,actor:member,schoolId:member.schoolId,classNo:klass,term,assertCurrent:check,onProgress:s=>{check();$('progress').textContent=s}}):source==='committed'
    ?await loadCommittedReportPreview({schoolId:member.schoolId,classNo:klass,term,
     getIdToken:()=>auth.currentUser.getIdToken(),fetchImpl:(...args)=>fetch(...args),assertCurrent:check})
    :source==='legacy'?await loadVerifiedLegacyGradeReport({db,api:{...api,getDocs:api.getDocsFromServer},auth,actor:member,schoolId:member.schoolId,
@@ -157,11 +157,11 @@ $('load').onclick=async()=>{
    status('विद्यार्थीगत पूर्वावलोकन मात्र। पूर्ण Ledger, Excel र Print उपलब्ध छैन।');return;
   }
   if(data.configuredMarksPreview===true){
-   if(source!=='configuredDraft'||member.role!=='school_admin'||!['number','entry'].includes(reportMode)||!$('configuredPaging'))throw Error('Configured marks review is not a grade report');
+   if(!['configuredDraft','configuredCommitted'].includes(source)||(source==='configuredDraft'&&member.role!=='school_admin')||!['number','entry'].includes(reportMode)||!$('configuredPaging'))throw Error('Configured marks review is not a grade report');
    configuredTable=data.tableFor(reportMode);configuredPage=0;renderConfiguredPage();
    $('ledgerArea').hidden=false;$('exportExcel').disabled=false;
-   $('progress').textContent=data.rosterCount+' विद्यार्थी / '+data.subjectCount+' विषय — विद्यालयको Assessment Settings अनुसार सुरक्षित मस्यौदा।';
-   status('निजी Draft अङ्क समीक्षा मात्र। GPA वा आधिकारिक Grade Sheet होइन।');
+   $('progress').textContent=data.rosterCount+' विद्यार्थी / '+data.subjectCount+' विषय — विद्यालयको Assessment Settings अनुसार '+(source==='configuredCommitted'?'प्रमाणित प्रकाशन अभिलेख।':'सुरक्षित मस्यौदा।');
+   status(source==='configuredCommitted'?'प्रमाणित प्रकाशन अभिलेखको अङ्क पूर्वावलोकन मात्र। GPA वा आधिकारिक Grade Sheet होइन।':'निजी Draft अङ्क समीक्षा मात्र। GPA वा आधिकारिक Grade Sheet होइन।');
    return;
   }
   $('progress').textContent=data.rosterCount+' विद्यार्थी / '+data.subjectCount+' विषय — मिल्ने सबै अङ्क अभिलेख जाँचिए।';
@@ -215,7 +215,7 @@ $('exportExcel').onclick=async()=>{
   const blob=report.configuredMarksPreview===true?report.excelFor(reportMode):legacyGradePreviewExcel(report,reportMode);
   const url=URL.createObjectURL(blob),link=document.createElement('a');
   try{
-   link.href=url;link.download=(report.configuredMarksPreview===true?'smss-v47-CONFIGURED-DRAFT-':'smss-v47-UNAPPROVED-')+({grade:'grade-ledger',number:'mark-ledger',entry:'mark-entry-ledger'}[reportMode])+'-'+member.schoolId+'-'+klass+'-'+term+(report.examId&&report.examId!==term?'-'+report.examId:'')+'.xlsx';
+   link.href=url;link.download=(report.configuredMarksPreview===true?(report.committedViewPreview===true?'smss-v47-CONFIGURED-COMMITTED-PREVIEW-':'smss-v47-CONFIGURED-DRAFT-'):'smss-v47-UNAPPROVED-')+({grade:'grade-ledger',number:'mark-ledger',entry:'mark-entry-ledger'}[reportMode])+'-'+member.schoolId+'-'+klass+'-'+term+(report.examId&&report.examId!==term?'-'+report.examId:'')+'.xlsx';
    document.body.append(link);link.click();
   }finally{link.remove();URL.revokeObjectURL(url)}
   status('Excel पूर्वावलोकन निकालियो। यो आधिकारिक Ledger होइन।');
