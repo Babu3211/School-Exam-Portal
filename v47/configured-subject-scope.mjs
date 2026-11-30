@@ -8,7 +8,7 @@ import {validateExamTerm} from './term-catalog.mjs';
 export function selectConfiguredSubjects({schoolId,classId,examId,subjects,settings}){
  if(!/^\d{5,20}$/.test(schoolId)||!validSchoolClass(classId)||!Array.isArray(subjects)||subjects.length>100||!Array.isArray(settings)||settings.length>100)throw Error('Invalid settings subject inventory');
  validateExamTerm(examId);
- const catalogue=new Map(),selected=[],seen=new Set();
+ const catalogue=new Map(),selected=[],seen=new Set(),verifiedSettings=new Map();
  for(const s of subjects){
   if(!s||s.schoolId!==schoolId||s.class!==classId||typeof s.name!=='string'||!s.name.trim()||!/^[A-Za-z0-9_-]{1,128}$/.test(s.id??'')||catalogue.has(s.id))throw Error('Foreign or duplicate class subject');
   catalogue.set(s.id,s);
@@ -17,11 +17,12 @@ export function selectConfiguredSubjects({schoolId,classId,examId,subjects,setti
   if(!config||config.schoolId!==schoolId||config.classId!==classId||config.examId!==examId||config.active!==true||seen.has(config.subjectId))throw Error('Foreign or duplicate active examination settings');
   const subject=catalogue.get(config.subjectId);
   if(!subject||subject.active!==true||config.id!==completeClassDraftId({classId,subjectId:config.subjectId,examId}))throw Error('Invalid configured subject identity');
-  validateConfiguredMarkComponents(config,{schoolId,classId,subjectId:subject.id,examId});
+  const components=validateConfiguredMarkComponents(config,{schoolId,classId,subjectId:subject.id,examId});
+  verifiedSettings.set(subject.id,{id:config.id,schoolId,classId,subjectId:subject.id,examId,active:true,components});
   seen.add(subject.id);selected.push(subject);
  }
  selected.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
- return {subjects:selected,unconfiguredCount:[...catalogue.values()].filter(s=>s.active===true&&!seen.has(s.id)).length};
+ return {subjects:selected,settings:selected.map(s=>verifiedSettings.get(s.id)),unconfiguredCount:[...catalogue.values()].filter(s=>s.active===true&&!seen.has(s.id)).length};
 }
 export async function readConfiguredSubjectScope({db,api,schoolId,classId,examId,assertCurrent,subjects}){
  assertCurrent();

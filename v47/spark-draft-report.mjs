@@ -22,11 +22,11 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
  const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null};
  const verify=async()=>{check();const session=await verifySchoolSession({schoolId,uid,readDocument});check();if(session.role!=='school_admin')throw Error('School Admin revoked')};
  const subjectsQuery=async()=>{
-  const q=api.query(api.collection(db,'schools',schoolId,'subjects'),api.where('class','==',classNo),api.orderBy('__name__'),api.limit(31));
+  const q=api.query(api.collection(db,'schools',schoolId,'subjects'),api.where('class','==',classNo),api.orderBy('__name__'),api.limit(101));
   const snap=await api.getDocsFromServer(q);check();
-  if(!snap.docs.length||snap.docs.length>30)throw Error('Complete class subject catalog required');
+  if(!snap.docs.length||snap.docs.length>100)throw Error('Complete class subject catalog required');
   const list=snap.docs.map(d=>({...d.data(),id:d.id}));
-  if(list.some(s=>s.schoolId!==schoolId||s.class!==classNo||s.active!==true)||new Set(list.map(s=>s.id)).size!==list.length)throw Error('Invalid class subject catalog');
+  if(list.some(s=>s.schoolId!==schoolId||s.class!==classNo||typeof s.active!=='boolean')||new Set(list.map(s=>s.id)).size!==list.length)throw Error('Invalid class subject catalog');
   return list;
  };
  // Server-only query reads to avoid stale browser cache being treated as verified.
@@ -35,6 +35,7 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
  const roster=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
  if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in Draft roster');
  const scope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:await subjectsQuery()});const subjects=scope.subjects;
+ if(subjects.length>30)throw Error('Configured report exceeds 30 subjects');
  if(!subjects.length)throw Object.assign(Error('No active examination settings for selected class and term'),{code:'smss/report-settings-missing'});
  onProgress('Checking '+subjects.length+' subject Drafts for '+roster.count+' students');
  const path=(...parts)=>api.doc(db,'schools',schoolId,...parts);
@@ -50,6 +51,9 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
    if(!settings.exists()||!stored.exists())throw Object.assign(Error('Missing settings or saved Draft for '+subject.name),{code:!settings.exists()?'smss/report-settings-missing':'smss/report-draft-missing'});
    const config=settings.data();
    if(config.id!==id||config.active!==true)throw Error('Inactive or mismatched settings');
+   const initial=scope.settings.find(s=>s.subjectId===subject.id);
+   const currentConfig={id:config.id,schoolId:config.schoolId,classId:config.classId,subjectId:config.subjectId,examId:config.examId,active:config.active,components:config.components};
+   if(!same(initial,currentConfig))throw Error('Settings changed during report; reload');
    const verified=verifyStoredCompleteClassDraft({schoolId,classId:classNo,subjectId:subject.id,examId:term,settings:{...config,settingsId:id},expectedStudentIds:roster.studentIds,stored:stored.data()});
    if(requireReviewed===true){
     const review=await tx.get(path('class_mark_draft_reviews',id,'revisions','r'+verified.revision));check();
@@ -64,7 +68,7 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
  });
  const after=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
  const afterScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:await subjectsQuery()});const afterSubjects=afterScope.subjects;
- if(!same(after.students,roster.students)||!same(afterSubjects,subjects)||scope.unconfiguredCount!==afterScope.unconfiguredCount)throw Error('Roster or subjects changed during Draft review; reload');
+ if(!same(after.students,roster.students)||!same(afterSubjects,subjects)||scope.unconfiguredCount!==afterScope.unconfiguredCount||!same(scope.settings,afterScope.settings))throw Error('Roster or subjects changed during Draft review; reload');
  await verify();
  const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,bySubject:snapshot.bySubject};
  const result=configuredMarks===true?prepareConfiguredMarksReview(input):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();

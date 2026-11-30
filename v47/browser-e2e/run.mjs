@@ -1058,7 +1058,11 @@ try{
     // The configured ledger is a distinct read-only source; no IEMIS maxima
     // are substituted and no GPA or official grade sheet is rendered.
     const review=await newSession(),viewer=await newSession();
+    const extraSubjectPath=root+'/subjects/browser_report_unconfigured',mathSubjectPath=root+'/subjects/math';
+    const mathBefore=(await db.doc(mathSubjectPath).get()).data();
+    assert.equal((await db.doc(extraSubjectPath).get()).exists,false);
     try{
+     await db.doc(extraSubjectPath).set({schoolId:sid,class:'1',name:'Unconfigured local subject',active:true});
      for(const [session,user] of [[review,'alpha-admin'],[viewer,'alpha-viewer']]){
       await session.page.goto(origin+'/mark-ledger.html?schoolId='+sid);
       await wait(session.page,()=>!document.getElementById('login').disabled);
@@ -1069,6 +1073,7 @@ try{
      assert.equal(await review.page.locator('#reportSource option[value="configuredDraft"]').evaluate(o=>o.disabled),false);
      for(const [route,mode] of [['mark-ledger','number'],['mark-entry-ledger','entry']]){
       if(mode==='entry'){
+       await db.doc(mathSubjectPath).update({name:'गणित'});
        await review.page.goto(origin+'/'+route+'.html?schoolId='+sid);
        await wait(review.page,()=>!document.getElementById('login').disabled);
        await review.page.locator('#login').click();await wait(review.page,()=>!document.getElementById('reportArea').hidden);
@@ -1077,7 +1082,9 @@ try{
       await review.page.locator('#reportSource').selectOption('configuredDraft');
       await review.page.locator('#load').click();await wait(review.page,()=>!document.getElementById('ledgerArea').hidden);
       const row=await review.page.locator('#gradeOutput tbody tr td').allTextContents();
-      assert.deepEqual(row.slice(0,7),['s1','Alpha Student','Mathematics','Recorded','200','200','100']);
+      assert.deepEqual(row.slice(0,7),['s1','Alpha Student',mode==='entry'?'गणित':'Mathematics','Recorded','200','200','100']);
+      assert.match(await review.page.locator('#progress').textContent(),/1 दर्ता भएका विषयको Settings छैन/);
+      assert.equal(await review.page.locator('#gradeOutput tbody tr').count(),1);
       if(mode==='entry'){assert.equal(row[7],'Assessment / 137.5 — 137.5');assert.equal(row[8],'Project / 62.5 — 62.5')}
       assert.equal(await review.page.locator('#configuredPageLabel').textContent(),'1–1 / 1');
       assert.equal(await review.page.locator('#sheetArea').isVisible(),false);
@@ -1097,7 +1104,7 @@ try{
      assert.equal((await db.doc(otherDraft).get()).exists,false);
      assert.deepEqual(review.errors,[]);assert.deepEqual(viewer.errors,[]);
      console.log('PASS real browser configured Mark Ledger and Entry Ledger: original maxima, 200/200, Excel, no grade sheet, role gate and stale selection reset');
-    }finally{await review.context.close();await viewer.context.close()}
+    }finally{await Promise.all([db.doc(extraSubjectPath).delete(),db.doc(mathSubjectPath).set(mathBefore)]);await review.context.close();await viewer.context.close()}
    }finally{await Promise.all([customDraftPath,customSettingsPath,...extraPaths].map(path=>db.doc(path).delete()))}
    await page.locator('#term').selectOption('final');assert.deepEqual((await db.doc(settingPath).get()).data(),settingBefore);
    await page.locator('#loadSubjects').click();

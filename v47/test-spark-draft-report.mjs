@@ -200,3 +200,40 @@ console.log('PASS settings-driven marks matrix: 100 class/term/scale combination
  assert.throws(()=>selectConfiguredSubjects({...input,settings:[{...settings[0],subjectId:'unknown'}]}),/identity/);
  console.log('PASS settings-driven subject inventory: bilingual label changes preserve ID, custom subjects, no extra catalogue subject or cross-tenant/term settings');
 }
+
+{
+ // Exercise actual shared report loaders, not only the inventory helper.
+ const klass='7',exam='1st',sid='school_specific',key=klass+'_'+sid+'_'+exam;
+ for(const k of [...docs.keys()])if(/\/(students|subjects|mark_settings|class_mark_drafts)\//.test(k))docs.delete(k);
+ docs.set(base+'/students/s1',{schoolId,class:klass,name:'Student s1',active:true});
+ const subjectPath=base+'/subjects/'+sid;
+ docs.set(subjectPath,{schoolId,class:klass,name:'स्थानीय विशेष विषय',active:true,creditHour:4});
+ docs.set(base+'/subjects/unconfigured',{schoolId,class:klass,name:'Registered but not configured',active:true,creditHour:4});
+ docs.set(base+'/subjects/inactive',{schoolId,class:klass,name:'Inactive subject',active:false,creditHour:4});
+ const components=[{key:'a',name:'Participation',fullMarks:8},{key:'b',name:'Practical/Project',fullMarks:32},{key:'c',name:'First Term Examination',fullMarks:10}];
+ const config={id:key,schoolId,classId:klass,subjectId:sid,examId:exam,active:true,components};
+ docs.set(base+'/mark_settings/'+key,config);
+ docs.set(base+'/class_mark_drafts/'+key,{format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId,classId:klass,subjectId:sid,examId:exam,settingsId:key,rosterCount:1,revision:1,updatedBy:uid,updatedAt:'test',entries:[{studentId:'s1',isAbsent:false,values:{a:6,b:26,c:8},totalObtained:40}]});
+ const input={...args,classNo:klass,term:exam};
+ for(const name of ['स्थानीय विशेष विषय','School-specific local subject']){
+  docs.set(subjectPath,{...docs.get(subjectPath),name});
+  const marks=await loadSparkDraftReport({...input,configuredMarks:true});
+  assert.equal(marks.subjectCount,1);assert.equal(marks.unconfiguredSubjectCount,1);assert.equal(marks.settingsSubjectScope,true);
+  assert.deepEqual(marks.tableFor('number').rows[0].slice(2),[name,'Recorded',40,50,80]);
+  assert.match(marks.tableFor('entry').rows[0][7],/Participation \/ 8/);
+  const grade=await loadSparkDraftReport({...input,configuredGrade:true});
+  assert.equal(grade.subjectCount,1);assert.equal(grade.unconfiguredSubjectCount,1);assert.equal(grade.summary.rows[0].gpa,3.6);
+  assert.ok(grade.ledger.head.includes(name)||grade.ledger.body.includes(name));
+  assert.ok(grade.printFor('s1').html.includes(name));
+  assert.doesNotMatch(grade.printFor('s1').html,/Registered but not configured|Inactive subject/);
+ }
+ const baseApi={...api};let calls=0;
+ const racingApi={...baseApi,getDocsFromServer:async q=>{
+  const result=await baseApi.getDocsFromServer(q);
+  if(q.path===base+'/mark_settings'&&++calls===1){docs.set(base+'/mark_settings/'+key,{...config,components:components.map((c,i)=>i===0?{...c,fullMarks:9}:c)})}
+  return result;
+ }};
+ await assert.rejects(loadSparkDraftReport({...input,configuredMarks:true,api:racingApi}),/Settings changed during report/);
+ docs.set(base+'/mark_settings/'+key,config);
+ console.log('PASS actual report loaders: Nepal/English custom subject, only configured term subjects, inactive exclusion, settings mutation blocked, all marks and grade output previews');
+}
