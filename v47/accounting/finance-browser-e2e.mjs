@@ -377,6 +377,26 @@ try{
  await pmp.locator('#pdKind').selectOption('cashbook');await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/तलब बैंक नगदी किताब मस्यौदा/).waitFor();cok((await pmp.locator('#pdStatus').textContent()).includes('79,669.80'));cok((await pmp.locator('#pdPreview').textContent()).includes('78,669.80'));cok((await pmp.locator('#pdPreview').textContent()).includes('1,000.00'));
  const cdl=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();const cf=await cdl;cok(cf.suggestedFilename()==='payroll-bank-draft-2083-04.xlsx');cok((await readFile(await cf.path())).subarray(0,2).toString()==='PK');cok((await db.doc(payrollYear).get()).data().revision===0);
  console.log('PASS '+cashChecks+' payroll cashbook browser preview and XLSX assertions');
+ let fiChecks=0;const fiok=x=>{assert.ok(x);fiChecks++};
+ fiok(await pab.locator('#fiSettings').isHidden());
+ for(const pg of [pmp,php]){
+  await pg.locator('#fiSettings summary').click();await pg.locator('#fiKind').selectOption('tax');await pg.locator('#fiList').click();
+  await pg.locator('#fiStaff option[value="teacher1"]').waitFor({state:'attached'});await pg.locator('#fiStaff').selectOption('teacher1');await pg.locator('#fiRead').click();
+  await pg.locator('#fiStatus').getByText('नयाँ सदस्य सेटिङ।',{exact:true}).waitFor();
+ }
+ await pmp.locator('#fiNumber').fill('012345678');await pmp.locator('#fiEvidence').fill('Synthetic PAN evidence');await pmp.locator('#fiSave').click();
+ await pmp.locator('#fiStatus').getByText(/अवस्था: draft/).waitFor();fiok(await pmp.locator('#fiApprove').isDisabled());
+ await pmp.locator('#fiSubmit').click();await pmp.locator('#fiStatus').getByText(/अवस्था: submitted/).waitFor();
+ await php.locator('#fiRead').click();await php.locator('#fiStatus').getByText(/अवस्था: submitted/).waitFor();fiok(await php.locator('#fiNumber').inputValue()==='012345678');
+ await php.locator('#fiApprove').click();await php.locator('#fiStatus').getByText(/अवस्था: approved/).waitFor();fiok(await php.locator('#fiNumber').inputValue()==='');
+ await pmp.locator('#pdKind').selectOption('fundIndividual');await pmp.locator('#pdFund').selectOption('tax');await pmp.locator('#pdLoad').click();
+ await pmp.locator('#pdStatus').getByText(/1\/1 सदस्य नम्बर/).waitFor();fiok((await pmp.locator('#pdPreview').textContent()).includes('012345678'));fiok((await pmp.locator('#pdStatus').textContent()).includes('प्रत्यक्ष Import प्रमाणित छैन'));
+ const fidl=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();const fif=await fidl;fiok(fif.suggestedFilename()==='entry-draft-tax-2083-04.xlsx');fiok((await readFile(await fif.path())).subarray(0,2).toString()==='PK');
+ await pab.locator('#pdKind').selectOption('fundIndividual');await pab.locator('#pdFund').selectOption('tax');await pab.locator('#pdLoad').click();
+ await pab.locator('#pdStatus').getByText(/Online Entry मस्यौदा/).waitFor();fiok(!(await pab.locator('#pdPreview').textContent()).includes('012345678'));
+ fiok((await db.collection(payrollRoot+'/fund_identifier_audit').get()).size===3);fiok((await db.doc(payrollYear).get()).data().revision===0);
+ console.log('PASS '+fiChecks+' fund identifiers browser review, separate export and auditor privacy assertions');
+
 
 
 
