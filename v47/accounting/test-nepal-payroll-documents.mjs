@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {makePayroll2083Draft} from './nepal-payroll-2083.mjs';
 import {monthlyPayrollDocuments,salarySheet,payslip,monthlyFundSheet,bankDepositSheet,bankLetterDraft} from './nepal-payroll-monthly-documents.mjs';
 import {salaryDemandDraft} from './nepal-salary-demand-draft.mjs';
+import {payrollJournalDraft} from './nepal-payroll-journal-draft.mjs';
 import {annualPayrollSummary,annualPayrollSheet} from './nepal-payroll-annual-summary.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
 const schoolId='000000073',fiscalYear='2083/84',month='2083-04',scope={schoolId,fiscalYear},school={id:schoolId,active:true,name:'Synthetic school',address:'Synthetic address'};
@@ -46,3 +47,14 @@ ano(()=>annualPayrollSummary({...scope,documents:[d,d]}));ano(()=>annualPayrollS
 const yearDocs=Array.from({length:12},(_,i)=>{const month=(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0');return {...d,month,rows:d.rows.map(r=>({...r,month}))};});
 const full=annualPayrollSummary({...scope,documents:yearDocs});aeq(full.complete,true);aeq(full.totals.netPaisa,72960000);
 console.log('PASS '+annualChecks+' annual approved salary, missing months, fund totals and XLSX assertions');
+
+let journalChecks=0;const jeq=(a,b)=>{assert.equal(a,b);journalChecks++},jno=f=>{assert.throws(f);journalChecks++};
+const jScope={...scope,month,emulatorOnly:true,postingAuthorized:false,paymentAuthorized:false,externallyReportedOnly:true,status:'approved'};
+const jb={...jScope,evidence:{depositDate:'2083-04-30',confirmedPaisa:d.totals.netPaisa},snapshot:{totalPaisa:d.totals.netPaisa,count:2,staff:d.rows.map(r=>({staffId:r.staffId,amountPaisa:r.netPaisa}))}};
+const jf=d.funds.totals.map(f=>({...jScope,fundId:f.fundId,remittanceAuthorized:false,evidence:{depositDate:'2083-04-30',confirmedPaisa:f.totalPaisa},snapshot:f}));
+const unpaid=payrollJournalDraft(d);jeq(unpaid.recognition.totalDebitPaisa,7200000);jeq(unpaid.recognition.totalCreditPaisa,7200000);jeq(unpaid.outstandingPaisa,7200000);jeq(unpaid.settlements.length,0);
+const partial=payrollJournalDraft(d,{bankEvidence:jb});jeq(partial.settledPaisa,6080000);jeq(partial.outstandingPaisa,1120000);
+const settled=payrollJournalDraft(d,{bankEvidence:jb,fundEvidence:jf});jeq(settled.settledPaisa,7200000);jeq(settled.outstandingPaisa,0);jeq(settled.settlements.length,4);jeq(settled.postingAuthorized,false);jeq(settled.accountMappingVerified,false);jeq(new Set([settled.recognition,...settled.settlements].map(v=>v.id)).size,5);
+jno(()=>payrollJournalDraft(incomplete));jno(()=>payrollJournalDraft(d,{bankEvidence:{...jb,evidence:{...jb.evidence,confirmedPaisa:1}}}));jno(()=>payrollJournalDraft(d,{fundEvidence:[jf[0],jf[0]]}));jno(()=>payrollJournalDraft(d,{fundEvidence:[{...jf[0],schoolId:'000000074'}]}));
+jeq(payrollJournalDraft(d,{bankEvidence:{...jb,status:'submitted'}}).settledPaisa,0);
+console.log('PASS '+journalChecks+' payroll balanced journal preview, evidence, outstanding liability and duplicate prevention assertions');
