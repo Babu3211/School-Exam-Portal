@@ -54,7 +54,7 @@ try{
   if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE,FINANCE_ANNUAL_PAYROLL_ROUTE,FINANCE_BANK_EVIDENCE_READ_ROUTE,FINANCE_BANK_EVIDENCE_WRITE_ROUTE,FINANCE_FUND_EVIDENCE_READ_ROUTE,FINANCE_FUND_EVIDENCE_WRITE_ROUTE,FINANCE_PAYROLL_JOURNAL_ROUTE].includes(req.url))return financeHttp(req,res);
   try{
    const path=(req.url??'').split('?')[0].slice(1);
-   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs','accounting/nepal-payroll-documents-ui.mjs','accounting/nepal-payroll-monthly-documents.mjs','accounting/nepal-payroll-2083.mjs','accounting/nepal-payroll-bank-settings-ui.mjs','accounting/nepal-salary-demand-draft.mjs','accounting/nepal-payroll-annual-summary.mjs','accounting/nepal-payroll-bank-evidence-ui.mjs','accounting/nepal-payroll-fund-evidence-ui.mjs','accounting/nepal-payroll-journal-report.mjs'].includes(path)){
+   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs','accounting/nepal-payroll-documents-ui.mjs','accounting/nepal-payroll-monthly-documents.mjs','accounting/nepal-payroll-2083.mjs','accounting/nepal-payroll-bank-settings-ui.mjs','accounting/nepal-salary-demand-draft.mjs','accounting/nepal-payroll-annual-summary.mjs','accounting/nepal-payroll-bank-evidence-ui.mjs','accounting/nepal-payroll-fund-evidence-ui.mjs','accounting/nepal-payroll-journal-report.mjs','accounting/nepal-payroll-cashbook-draft.mjs'].includes(path)){
     res.setHeader('Content-Type',path.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');
     return res.end(await readFile(join('v47',path)));
    }
@@ -373,6 +373,11 @@ try{
  const jdl=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();const jf=await jdl;jcheck(jf.suggestedFilename()==='payroll-journal-draft-2083-04.xlsx');jcheck((await readFile(await jf.path())).subarray(0,2).toString()==='PK');
  jcheck((await db.doc(payrollYear).get()).data().revision===0);
  console.log('PASS '+journalChecks+' payroll journal browser preview, settlement totals, privacy and XLSX assertions');
+ let cashChecks=0;const cok=x=>{assert.ok(x);cashChecks++};
+ await pmp.locator('#pdKind').selectOption('cashbook');await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/तलब बैंक नगदी किताब मस्यौदा/).waitFor();cok((await pmp.locator('#pdStatus').textContent()).includes('79,669.80'));cok((await pmp.locator('#pdPreview').textContent()).includes('78,669.80'));cok((await pmp.locator('#pdPreview').textContent()).includes('1,000.00'));
+ const cdl=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();const cf=await cdl;cok(cf.suggestedFilename()==='payroll-bank-draft-2083-04.xlsx');cok((await readFile(await cf.path())).subarray(0,2).toString()==='PK');cok((await db.doc(payrollYear).get()).data().revision===0);
+ console.log('PASS '+cashChecks+' payroll cashbook browser preview and XLSX assertions');
+
 
 
 
