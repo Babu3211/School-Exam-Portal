@@ -3,9 +3,10 @@
 import {verifyFinanceEmulatorToken} from './finance-auth-transaction-emulator.mjs';
 import {financeStoragePaths} from './finance-storage-plan.mjs';
 import {monthlyPayrollDocuments} from './nepal-payroll-monthly-documents.mjs';
+import {annualPayrollSummary} from './nepal-payroll-annual-summary.mjs';
 import {monthIndex} from './nepal-payroll-2083.mjs';
 const deny=()=>{throw Error('तलब प्रतिवेदन वा अनुमति मिलेन।');};
-export async function readMonthlyPayrollDocuments({auth,db,idToken,request}){
+export async function readMonthlyPayrollDocuments({auth,db,idToken,request,includeBank=true}){
  const user=await verifyFinanceEmulatorToken({auth,db,idToken});
  if(!request||Array.isArray(request)||Object.keys(request).sort().join(',')!=='fiscalYear,month,schoolId')deny();
  const {schoolId,fiscalYear,month}=request,p=financeStoragePaths(schoolId,fiscalYear);
@@ -26,6 +27,20 @@ export async function readMonthlyPayrollDocuments({auth,db,idToken,request}){
    const r=registers[i],a=records[i].data(),d=a?.source;
    if(!a||a.id!==records[i].id||a.schoolId!==schoolId||a.fiscalYear!==fiscalYear||a.module!=='payroll'||a.status!=='approved'||a.postingAuthorized!==false||a.paymentAuthorized!==false||d?.staffId!==r.staffId||d.month!==month||d.reference!==r.row?.reference||d.basicPaisa!==r.row?.basicPaisa||d.policyInput?.profileId!==r.profileId||d.policyInput?.profileVersion!==r.profileVersion||JSON.stringify(d.policyInput?.funding?.map(f=>[f.id,f.type,f.reference,f.amountPaisa]).sort())!==JSON.stringify(r.funding?.map(f=>[f.id,f.type,f.reference,f.amountPaisa]).sort())||JSON.stringify(d.lines.map(l=>[l.componentId,l.amountPaisa]).sort())!==JSON.stringify(r.row.lines.map(l=>[l.componentId,l.amountPaisa]).sort()))deny();
   }
-  return monthlyPayrollDocuments({schoolId,fiscalYear,month,school,staff:config.staff,profiles:config.profiles,registers,revision:config.revision??0,role:grant.role,paymentDirectory:grant.role==='auditor'?null:config.paymentDirectory??null});
+  return monthlyPayrollDocuments({schoolId,fiscalYear,month,school,staff:config.staff,profiles:config.profiles,registers,revision:config.revision??0,role:grant.role,paymentDirectory:!includeBank||grant.role==='auditor'?null:config.paymentDirectory??null});
  },{readOnly:true});
+}
+
+// Limit annual reads to requested elapsed months; do not expose account details.
+// Every month is server-verified and must share one payroll revision.
+export async function readAnnualPayrollEmulator({auth,db,idToken,request}){
+ if(!request||Array.isArray(request)||Object.keys(request).sort().join(',')!=='fiscalYear,schoolId,throughMonth')deny();
+ const {schoolId,fiscalYear,throughMonth}=request;if(fiscalYear!=='2083/84')deny();
+ const end=monthIndex(throughMonth),documents=[];
+ for(let i=0;i<=end;i++){
+  const month=(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0');
+  const d=await readMonthlyPayrollDocuments({auth,db,idToken,request:{schoolId,fiscalYear,month},includeBank:false});
+  if(documents.length&&d.revision!==documents[0].revision)deny();documents.push(d);
+ }
+ return {...annualPayrollSummary({schoolId,fiscalYear,documents}),throughMonth,role:documents[0].role,schoolName:documents[0].schoolName,schoolAddress:documents[0].schoolAddress};
 }
