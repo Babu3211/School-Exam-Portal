@@ -55,7 +55,7 @@ header{background:#f0f6fc;border-color:#d7e5f1;padding:15px 20px}main{padding:18
 <h3>मासिक तलब विवरण</h3><div id="payrollReport"></div><div class="actions"><button id="payrollPrint" type="button">नमुना प्रिन्ट / PDF</button><button id="payrollExcel" type="button">Excel (.xlsx)</button></div></section>
 <section id="bankPanel" hidden><h2>बैंक हिसाब मिलान</h2><p><small>परीक्षण मात्र। बैंकको वास्तविक स्टेटमेन्ट अपलोड वा जडान नगर्नुहोस्।</small></p>
 <div class="fields bank-controls"><label>बैंक खाता<select id="bankAccount"></select></label><label>किताबको हिसाब<select id="bankBasis"><option value="approved">स्वीकृत नमुना कारोबार</option><option value="all">सबै नमुना कारोबार</option></select></label></div>
-<p>मिति सम्म: <strong id="bankCutoff"></strong> · किताबमा मौज्दात: <strong id="bankBook"></strong></p>
+<p><strong id="bankPrintContext"></strong> · मिति सम्म: <strong id="bankCutoff"></strong> · किताबमा मौज्दात: <strong id="bankBook"></strong></p>
 <label class="bank-controls">स्टेटमेन्टको अन्तिम मौज्दात (रु.)<input id="bankStatement" inputmode="decimal" placeholder="जस्तै 50000"></label>
 <h3>मिलान गर्नुपर्ने कारोबार</h3><form id="bankItemForm" class="bank-controls"><div class="fields">
 <label>प्रकार<select id="bankKind"><option value="depositInTransit">बैंकमा जम्मा हुन बाँकी</option><option value="unpresentedCheque">साट्न बाँकी चेक</option><option value="bankCreditNotInBook">बैंकमा थपिएको, किताबमा छुटेको</option><option value="bankDebitNotInBook">बैंकबाट काटिएको, किताबमा छुटेको</option></select></label>
