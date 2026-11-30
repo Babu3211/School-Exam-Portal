@@ -13,7 +13,7 @@ import {stageTrustedClassMarks} from './server-publication-staging-executor.mjs'
 import {commitTrustedOfficialClassPublication} from './server-official-publication-commit.mjs';
 import {fingerprintConfiguredClassReview} from './server-class-review-fingerprint.mjs';
 import {officialClassPointerId} from './server-publication-authoritative-preflight.mjs';
-import {previewOneShotPublication,executeOneShotPublication} from './server-one-shot-publication-proof.mjs';
+import {previewOneShotPublication,executeOneShotPublication,executeReviewedOperatorPacket} from './server-one-shot-publication-proof.mjs';
 import {prepareOperatorPublicationPackets} from './server-operator-publication-packets.mjs';
 import {reviewOrSaveAtomicClassAttendance} from './server-atomic-class-attendance.mjs';
 import {createV47NodeAtomicAttendanceHandler} from '../src/v47/node-atomic-attendance-handler.mjs';
@@ -376,6 +376,21 @@ try{
  assert.equal(packetBefore.publicationAuthorized,false);
  assert.equal(packetBefore.queue.liveQuotaVerified,false);
  assert.ok(packetBefore.blocked.includes('authoritative_review_not_ready'),'Unreviewed second class must stay blocked');
+ // Page through the real bounded query without skipping blocked scopes.
+ const firstPacketPage=await prepareOperatorPublicationPackets({firestore:db,schoolId,maxDrafts:1});
+ assert.equal(firstPacketPage.inspected,1);assert.equal(firstPacketPage.more,true);assert.ok(firstPacketPage.nextDraftId);
+ const secondPacketPage=await prepareOperatorPublicationPackets({firestore:db,schoolId,maxDrafts:1,afterDraftId:firstPacketPage.nextDraftId});
+ assert.equal(secondPacketPage.inspected,1);
+ let pages=[firstPacketPage,secondPacketPage];
+ while(pages.at(-1).more){
+  assert.ok(pages.length<6,'Bounded fixture pagination');
+  pages.push(await prepareOperatorPublicationPackets({firestore:db,schoolId,maxDrafts:1,afterDraftId:pages.at(-1).nextDraftId}));
+ }
+ assert.equal(pages.at(-1).nextDraftId,null);
+ assert.equal(pages.reduce((sum,p)=>sum+p.inspected,0),packetBefore.inspected);
+ assert.deepEqual(pages.flatMap(p=>p.packets),packetBefore.packets);
+ assert.deepEqual(pages.flatMap(p=>p.blocked),packetBefore.blocked);
+ console.log('PASS bounded operator packet pagination: real document cursor, blocked drafts do not stop continuation, exact read-only packets');
  assert.deepEqual(Object.keys(packet).sort(),['confirmation','expectedPreviousId','rosterCount']);
  const packetState=JSON.stringify(packetBefore);
  assert.equal(JSON.stringify(await inspectPackets()),packetState,'Repeated read must be deterministic');
@@ -393,11 +408,25 @@ try{
  await assert.rejects(executeOneShotPublication({...request,projectId:'smss-exam-portal-v47'}),/emulator required/);
  await assert.rejects(executeOneShotPublication({...request,confirmation:{...preview.confirmation,digest:'0'.repeat(64)}}),/Stale/);
  assert.equal((await db.collection(path('marks_staging')).get()).size,beforeStages);
- const oneShotCommit=await executeOneShotPublication(request);
+ const packetRequest={firestore:db,projectId:'smss-v47-marks-local-ci',schoolId,packet,approval:'PUBLISH REVIEWED SYNTHETIC CLASS'};
+ await assert.rejects(executeReviewedOperatorPacket({...packetRequest,approval:''}),/approval/);
+ await assert.rejects(executeReviewedOperatorPacket({...packetRequest,projectId:'smss-exam-portal-v47'}),/emulator required/);
+ await assert.rejects(executeReviewedOperatorPacket({...packetRequest,actorUid}),/Exact operator packet/);
+ await assert.rejects(executeReviewedOperatorPacket({...packetRequest,schoolId:'99999999'}),/scope/);
+ await assert.rejects(executeReviewedOperatorPacket({...packetRequest,packet:{...packet,rosterCount:count+1}}),/Stale/);
+ await assert.rejects(executeReviewedOperatorPacket({...packetRequest,packet:{...packet,confirmation:{...packet.confirmation,digest:'0'.repeat(64)}}}),/Stale/);
+ await draftRef.update({revision:3});
+ await assert.rejects(executeReviewedOperatorPacket(packetRequest),/private review required/);
+ await draftRef.update({revision:2});
+ assert.equal((await db.collection(path('marks_staging')).get()).size,beforeStages);
+ assert.equal((await pointerRef.get()).data().publicationId,latestPublication);
+ const oneShotCommit=await executeReviewedOperatorPacket(packetRequest);
  assert.equal(oneShotCommit.committed,true);assert.equal(oneShotCommit.emulatorOnly,true);
  assert.equal((await pointerRef.get()).data().publicationId,oneShotCommit.publicationId);
  assert.equal((await loadCommittedOfficialClassMarks({firestore:db,...scope,actorUid})).rosterCount,count);
  await assert.rejects(executeOneShotPublication(request),/concurrent publication/);
+ await assert.rejects(executeReviewedOperatorPacket(packetRequest),/concurrent publication/);
+ console.log('PASS exact operator packet execution emulator: authoritative reviewer, wrong scope/count/digest, stale and repeated packet refused, no live execution');
  assert.equal((await pointerRef.get()).data().publicationId,oneShotCommit.publicationId);
  assert.equal((await db.collection(path('marks')).get()).size,0);
  console.log('PASS emulator-only one-shot reviewed publication without hosted runtime: explicit consent, exact saved review, stale and repeat refusal, atomic committed pointer');

@@ -8,3 +8,13 @@ export function parseSettingsComponents(raw){
   return {key:parts[0],name:parts[1],fullMarks};
  });
 }
+
+// Explicit primary form shortcut; creates no documents and never guesses a count.
+export function primarySettingsFromAchievementCount(raw,classId){
+ if(!/^[1-5]$/.test(classId)||typeof raw!=='string')throw Error('Primary class required');
+ const normalized=raw.trim().replace(/[०-९]/g,d=>String('०१२३४५६७८९'.indexOf(d)));
+ if(!/^\d+$/.test(normalized))throw Error('Whole learning achievement count required');
+ const count=Number(normalized);
+ if(!Number.isSafeInteger(count)||count<1||count>5000)throw Error('Invalid learning achievement count');
+ return [{key:'count',name:'No. of Learning Achievement',fullMarks:count},{key:'obtained',name:'Obtained Learning Achievement',fullMarks:count*4}];
+}

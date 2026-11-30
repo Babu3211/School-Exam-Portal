@@ -1,6 +1,7 @@
 // Verified Teacher Draft -> native XLSX; read-only and explicitly NOT a result.
 // Caller must revalidate the School Admin session and source draft before download.
 import {excelWorkbook} from './excel-workbook.mjs';
+import {primaryAchievementPair,validatePrimaryAchievementValues} from './configured-mark-preflight.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 export function teacherDraftReviewExcel(review){
@@ -25,6 +26,7 @@ export function teacherDraftReviewExcel(review){
    throw Error('Invalid or duplicate verified component settings');
   componentKeys.add(component.key);
  }
+ const pair=primaryAchievementPair(review.components,review.classId);
  const headers=['School IEMIS ID','Class','Subject','Exam Term','Teacher UID',
   'Draft Revision','Student ID','Student Name','Absent',
   ...review.components.map(c=>String(c.name)+' / '+String(c.fullMarks)),
@@ -53,9 +55,10 @@ export function teacherDraftReviewExcel(review){
     (entry.isAbsent&&entry.totalObtained!==0)||
     (!entry.isAbsent&&Math.abs(values.reduce((a,b)=>a+b,0)-entry.totalObtained)>1e-7))
    throw Error('Verified total mismatch');
+  if(!entry.isAbsent)validatePrimaryAchievementValues(pair,entry.values);
   return [review.schoolId,review.classId,review.subjectId,review.examId,review.teacherUid,
    review.revision,entry.studentId,entry.studentName,entry.isAbsent?'Yes':'No',
-   ...values,entry.isAbsent?'':entry.totalObtained,'DRAFT ONLY — NOT OFFICIAL'];
+   ...values,entry.isAbsent?'':pair?entry.values[pair.scoreKey]:entry.totalObtained,'DRAFT ONLY — NOT OFFICIAL'];
  });
  const blob=excelWorkbook(headers,rows,{sheetName:'Teacher Draft Review'});
  const filename='smss-v47-TEACHER-DRAFT-NOT-OFFICIAL-'+review.schoolId+'-'+docId+'-r'+review.revision+'.xlsx';

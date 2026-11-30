@@ -791,6 +791,12 @@ try{
    await page.locator('#review').click();await wait(page,()=>document.getElementById('adminDraftStatus').textContent.includes('फरक अङ्क भएका विद्यार्थी: 0'));
    assert.equal(await page.locator('#copyDraft').isDisabled(),true);
    assert.equal(await page.locator('#exportDraft').isEnabled(),true);
+   assert.deepEqual((await page.locator('#reviewRows tr').first().locator('td').allTextContents()).slice(-3),['5','18','18']);
+   const teacherReviewDownload=page.waitForEvent('download',{timeout:30000});
+   await page.locator('#exportDraft').click();
+   const teacherReviewFile=await teacherReviewDownload;
+   assert.match((await readFile(await teacherReviewFile.path())).toString(),/<c r="L2"><v>18<\/v><\/c>/);
+   assert.equal((await db.doc(teacherDraft).get()).data().entries[0].totalObtained,23);
    assert.equal((await db.doc(adminDraft).get()).data().revision,1);
    assert.deepEqual((await db.doc(legacy).get()).data(),original);
    assert.equal((await db.doc('schools/'+schools[1].sid+'/class_mark_drafts/1_math_final').get()).exists,false);
@@ -831,6 +837,30 @@ try{
     await page.locator('#loadSetupSubjects').click();
     await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math'));
     await page.locator('#subjectId').selectOption('math');
+    // Primary settings calculator only fills the editor; test both languages,
+    // invalid input, deliberate replacement and term/class context reset.
+    await page.locator('#primaryAchievementCount').fill('३३');
+    await page.locator('#fillPrimarySettings').click();
+    assert.equal(await page.locator('#settingsTotal').textContent(),'Total Full Marks: 132');
+    assert.equal(await page.locator('#newSettingsComponents').inputValue(),'count,No. of Learning Achievement,33\nobtained,Obtained Learning Achievement,132');
+    assert.equal((await db.doc(customSettingsPath).get()).exists,false);
+    await page.locator('#primaryAchievementCount').fill('0');
+    await page.locator('#fillPrimarySettings').click();
+    assert.match(await page.locator('#settingsCreateResult').textContent(),/सही धनात्मक/);
+    assert.equal(await page.locator('#settingsTotal').textContent(),'Total Full Marks: 132');
+    await page.locator('#primaryAchievementCount').fill('48');
+    page.once('dialog',d=>d.dismiss());await page.locator('#fillPrimarySettings').click();
+    assert.equal(await page.locator('#settingsTotal').textContent(),'Total Full Marks: 132');
+    page.once('dialog',d=>d.accept());await page.locator('#fillPrimarySettings').click();
+    assert.equal(await page.locator('#settingsTotal').textContent(),'Total Full Marks: 192');
+    await page.locator('#term').selectOption('2nd');
+    assert.equal(await page.locator('#newSettingsComponents').inputValue(),'');
+    assert.equal(await page.locator('#primaryAchievementCount').inputValue(),'');
+    assert.equal((await db.doc(root+'/mark_settings/1_math_2nd').get()).exists,false);
+    await page.locator('#term').selectOption('1st');
+    assert.equal((await db.doc(customSettingsPath).get()).exists,false);
+    assert.deepEqual((await db.doc(settingPath).get()).data(),settingBefore);
+    console.log('PASS primary Settings calculator browser: Nepali and English digits, derived full marks, invalid/declined input, term reset and zero writes');
     // Verify the existing V46 Settings loader through real browser + emulator.
     // Legacy rows are fixtures only; loading must not create a V47 setting.
     const otherSubjectPath=root+'/subjects/browser_settings_english';
@@ -1153,6 +1183,14 @@ try{
    await wait(page,()=>!document.getElementById('serverReviewMarks').disabled);
    assert.match(await page.locator('#classDraftStatus').textContent(),/Revision 1 restored/);
    assert.equal(await page.locator('#prefillAdminLegacy').isDisabled(),true,'Saved Admin Draft cannot be replaced by V46 prefill');
+   await page.locator('#inspectClassMarks').click();
+   await wait(page,()=>!document.getElementById('downloadClassReviewExcel').disabled);
+   const primaryReviewDownload=page.waitForEvent('download',{timeout:30000});
+   await page.locator('#downloadClassReviewExcel').click();
+   const primaryReviewFile=await primaryReviewDownload;
+   assert.match((await readFile(await primaryReviewFile.path())).toString(),/<c r="F2"><v>18<\/v><\/c>/);
+   assert.equal((await db.doc(adminDraft).get()).data().entries[0].totalObtained,23);
+   console.log('PASS primary achievement review browser: count 5, obtained 18, both actual XLSX downloads and table show 18, persisted sum 23 untouched');
    // The actual Spark Preview has no Node API. Test both a static HTML
    // fallback and a genuine read-only runtime before the enabled emulator.
    const runtimePattern='**/api/v47/runtime-status';

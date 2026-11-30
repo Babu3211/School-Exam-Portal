@@ -7,15 +7,22 @@ import {planTrustedPublicationQueue} from './server-trusted-publication-queue-pl
 const fields=['format','schoolId','classId','subjectId','examId','settingsRevision','rosterRevision','digestAlgorithm','digest'];
 // Inspect a small bounded set of existing drafts only, not the old settings
 // migration proposals. Never use a supplied reviewer identity as authority.
-export async function prepareOperatorPublicationPackets({firestore,schoolId,maxDrafts=5}){
+export async function prepareOperatorPublicationPackets({firestore,schoolId,maxDrafts=5,afterDraftId=null}){
  if(typeof schoolId!=='string'||!/^\d{5,20}$/.test(schoolId)||!Number.isInteger(maxDrafts)||maxDrafts<1||maxDrafts>5)throw Error('Bounded school scope required');
+ if(afterDraftId!==null&&(typeof afterDraftId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(afterDraftId)))throw Error('Invalid draft cursor');
  const school=firestore.doc('schools/'+schoolId);
  const inventory=await firestore.runTransaction(async tx=>{
   const s=await tx.get(school);
   if(!s.exists||s.data().id!==schoolId||s.data().active!==true||s.data().rosterManifestMode!=='ready')throw Error('Active ready school required');
-  const q=school.collection('class_mark_drafts').orderBy('__name__').limit(maxDrafts+1).select('schoolId','classId','subjectId','examId','revision');
+  let q=school.collection('class_mark_drafts').orderBy('__name__');
+  if(afterDraftId!==null)q=q.startAfter(afterDraftId);
+  q=q.limit(maxDrafts+1).select('schoolId','classId','subjectId','examId','revision');
   const snap=await tx.get(q);
-  return {more:snap.docs.length>maxDrafts,docs:snap.docs.slice(0,maxDrafts).map(d=>({id:d.id,...d.data()}))};
+  const more=snap.docs.length>maxDrafts,selected=snap.docs.slice(0,maxDrafts);
+  // Use snapshot document identity, never a data field as a continuation cursor.
+  const nextDraftId=more?selected.at(-1).id:null;
+  if(nextDraftId!==null&&!/^[A-Za-z0-9_-]{1,128}$/.test(nextDraftId))throw Error('Invalid stored draft cursor');
+  return {more,nextDraftId,docs:selected.map(d=>({...d.data(),id:d.id}))};
  },{readOnly:true});
  const packets=[],blocked=[];
  for(const d of inventory.docs){
@@ -40,5 +47,5 @@ export async function prepareOperatorPublicationPackets({firestore,schoolId,maxD
   }catch(e){if(e?.code!==undefined)throw e;blocked.push('authoritative_review_not_ready')}
  }
  const queue=planTrustedPublicationQueue({jobs:packets.map(p=>({...p.confirmation,rosterCount:p.rosterCount}))});
- return {schoolId,inspected:inventory.docs.length,more:inventory.more,ready:packets.length,blocked,packets,queue,readOnly:true,publicationAuthorized:false,writeAuthorized:false};
+ return {schoolId,inspected:inventory.docs.length,more:inventory.more,nextDraftId:inventory.nextDraftId,ready:packets.length,blocked,packets,queue,readOnly:true,publicationAuthorized:false,writeAuthorized:false};
 }

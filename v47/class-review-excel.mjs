@@ -1,4 +1,5 @@
 import {excelWorkbook} from './excel-workbook.mjs';
+import {primaryAchievementPair,validatePrimaryAchievementValues} from './configured-mark-preflight.mjs';
 
 // Validate complete read-only marks reviews and export a genuine Excel workbook.
 // No CSV conversion or CSV user workflow is involved.
@@ -16,6 +17,7 @@ export function buildClassReviewExcel({json,studentNames={}}){
    limits.has(c.key))throw new Error('Invalid Examination Settings component');
   limits.set(c.key,c.fullMarks);
  }
+ const pair=primaryAchievementPair(review.componentLimits,review.classId);
  const columns=['Student ID','Student Name','Absent',...review.componentLimits.map(c=>c.name+' (max '+c.fullMarks+')'),'Total Obtained'];
  const seen=new Set(),rows=[];
  for(const row of review.entries){
@@ -34,9 +36,10 @@ export function buildClassReviewExcel({json,studentNames={}}){
     sum+=value;
    }
    if(Math.abs(sum-row.totalObtained)>1e-7)throw new Error('Review marks total mismatch');
+   validatePrimaryAchievementValues(pair,row.values);
   }
   rows.push([row.studentId,Object.hasOwn(studentNames,row.studentId)?String(studentNames[row.studentId]):'',
-   row.isAbsent?'Yes':'No',...review.componentLimits.map(c=>row.isAbsent?'':row.values[c.key]),row.totalObtained]);
+   row.isAbsent?'Yes':'No',...review.componentLimits.map(c=>row.isAbsent?'':row.values[c.key]),row.isAbsent?0:pair?row.values[pair.scoreKey]:row.totalObtained]);
  }
  return excelWorkbook(columns,rows,{sheetName:'Class Marks Review'});
 }

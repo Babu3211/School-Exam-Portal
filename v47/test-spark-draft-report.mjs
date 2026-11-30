@@ -150,7 +150,7 @@ console.log('PASS configured class Draft review custom maxima, Class 12 monthly,
  // not the fixed reference schema's numbers, across all verified secondary
  // grade groups. All fixtures synthetic; preserve V46 GPA weighting.
 for(const klass of ['6','7','8','9','10'])for(const exam of ['1st','2nd','final','3rd']){
- for(const full of [25,50,75,100,200]){
+ for(const full of [5,25,50,75,100,125,200,250,500,1000,10000]){
   for(const k of [...docs.keys()])if(/\/(students|subjects|mark_settings|class_mark_drafts)\//.test(k))docs.delete(k);
   docs.set(base+'/students/s1',{schoolId,class:klass,name:'Student s1',active:true});
   const examTerm={ '1st':'first','2nd':'second','3rd':'third',final:'annual'}[exam];
@@ -185,7 +185,7 @@ for(const klass of ['6','7','8','9','10'])for(const exam of ['1st','2nd','final'
   }
  }
 }
-console.log('PASS settings-driven marks matrix: 100 class/term/scale combinations, two subjects, 75 verified GPA/Grade Sheet combinations, no hard-coded full marks');
+console.log('PASS settings-driven marks matrix: 220 class/term/scale combinations, two subjects, 165 verified GPA/Grade Sheet combinations, no hard-coded full marks');
 
 {
  const {selectConfiguredSubjects}=await import('./configured-subject-scope.mjs');
@@ -289,3 +289,39 @@ console.log('PASS settings-driven marks matrix: 100 class/term/scale combination
  assert.ok(r.ledgerTableFor('entry').headers.includes('गणित — Full Marks (derived)'));
  console.log('PASS primary horizontal ledger preserves achievement count × 4 and does not invent absent scores');
 }
+
+ // Primary custom subject names and maxima are taken from school catalogue
+ // and selected-term Settings; never restrict them to the V46 subject list.
+ for(const klass of ['1','2','3','4','5'])for(const exam of ['1st','2nd','final']){
+  for(const k of [...docs.keys()])if(/\/(students|subjects|mark_settings|class_mark_drafts)\//.test(k))docs.delete(k);
+  docs.set(base+'/students/s1',{schoolId,class:klass,name:'Student s1',active:true});
+  const specs=[['custom_local','स्थानीय विशेष विषय',35],['custom_other','School Specific Subject',125]];
+  for(const [sid,name,count] of specs){
+   const key=klass+'_'+sid+'_'+exam;
+   docs.set(base+'/subjects/'+sid,{schoolId,class:klass,name,active:true,creditHour:4});
+   const components=[{key:'la',name:'No. of Learning Achievement',fullMarks:count},{key:'score',name:'Obtained Learning Achievement',fullMarks:count*4}];
+   docs.set(base+'/mark_settings/'+key,{id:key,schoolId,classId:klass,subjectId:sid,examId:exam,active:true,components});
+   docs.set(base+'/class_mark_drafts/'+key,{format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId,classId:klass,subjectId:sid,examId:exam,settingsId:key,rosterCount:1,revision:1,updatedBy:uid,updatedAt:'test',entries:[{studentId:'s1',isAbsent:false,values:{la:count,score:count*4},totalObtained:count*5}]});
+  }
+  docs.set(base+'/subjects/extra',{schoolId,class:klass,name:'Not configured',active:true,creditHour:4});
+  const input={...args,classNo:klass,term:exam};
+  for(const name of ['स्थानीय विशेष विषय','Custom Local Subject']){
+   docs.set(base+'/subjects/custom_local',{...docs.get(base+'/subjects/custom_local'),name});
+   const marks=await loadSparkDraftReport({...input,configuredMarks:true});
+   assert.equal(marks.subjectCount,2);assert.equal(marks.unconfiguredSubjectCount,1);
+   const grade=await loadSparkDraftReport(input);
+   assert.equal(grade.subjectCount,2);assert.equal(grade.unconfiguredSubjectCount,1);assert.equal(grade.summary.rows[0].gpa,4);
+   for(const [sid,original,count] of specs){
+    const title=sid==='custom_local'?name:original;
+    assert.ok(marks.ledgerTableFor('entry').groups.some(g=>g.label===title));
+    assert.ok(marks.ledgerTableFor('number').headers.includes(title+' — Full Marks'));
+    const summary=grade.summary.rows[0].subjects.find(x=>x.subjectId===sid).summary;
+    assert.equal(summary.full,count*4);assert.equal(summary.obtained,count*4);
+    assert.ok(grade.ledger.head.includes(title));assert.ok(grade.printFor('s1').html.includes(title));
+    assert.ok((await legacyGradePreviewExcel(grade).text()).includes(title));
+   }
+   assert.doesNotMatch(grade.printFor('s1').html,/Not configured/);
+   assert.equal(grade.publicationAllowed,false);
+  }
+ }
+ console.log('PASS primary custom bilingual subjects, 30 class/term/language cases, configured achievement maxima, Mark Entry Ledger, Mark Ledger, Grade Ledger, Grade Sheet and XLSX');
