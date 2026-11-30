@@ -65,6 +65,12 @@ export function mountPayrollDocuments({request,getContext,isBusy,lock}){
    el('pdPreview').replaceChildren(documentBody(doc,report));
    msg('स्वीकृत अभिलेखको वार्षिक विवरण · खुद तलब रु. '+fmt(a.totals.netPaisa/100)+' · भुक्तानी प्रमाण होइन');return true;
   }
+  if(kind==='fundIndividual'&&c.session.role!=='auditor'){
+   const s=await request('payroll/fund-sheet/read',{...c.scope,month,fundId:fund});
+   if(s.format!=='smss-identified-fund-sheet-v1'||s.schoolId!==c.scope.schoolId||s.fiscalYear!==c.scope.fiscalYear||s.month!==month||s.role!==c.session.role||s.complete!==true||s.paymentAuthorized!==false||s.report?.fundId!==fund||s.report.uploadReady!==false||s.report.officialImportVerified!==false||s.report.postingAuthorized!==false||kind!==val('pdKind')||month!==val('pdMonth')||fund!==val('pdFund'))throw Error('scope');
+   doc=s;report=s.report;el('pdPreview').replaceChildren(documentBody(doc,report));
+   msg('Online Entry मस्यौदा · '+report.identifierCount+'/'+report.participantCount+' सदस्य नम्बर · जम्मा रु. '+fmt(report.totalPaisa/100)+' · प्रत्यक्ष Import प्रमाणित छैन');return true;
+  }
   const d=await request('payroll/monthly/documents',{...c.scope,month});
   if(d.format!=='smss-monthly-payroll-documents-v1'||d.schoolId!==c.scope.schoolId||d.fiscalYear!==c.scope.fiscalYear||d.month!==month||d.role!==c.session.role||d.paymentAuthorized!==false||d.officialReport!==false||kind!==val('pdKind')||month!==val('pdMonth'))throw Error('scope');
   if(kind==='fundIndividual'&&fund!==val('pdFund'))throw Error('scope');
