@@ -73,11 +73,11 @@ export function makePayroll2083Draft({schoolId,fiscalYear,month,staff,profile,pe
  else if(profile.incentiveEligible!==false)fail('प्रोत्साहन भत्ता लागू हुने/नहुने स्पष्ट गर्नुहोस्।');
  if(!Array.isArray(profile.rules)||profile.rules.length>20||!Array.isArray(adjustments)||adjustments.length>20)fail('तलब शीर्षक मिलेन।');
  const used=new Set(['grade','incentive']);
- for(const rule of [...profile.rules,...adjustments]){
+ for(const [rule,monthlyAdjustment] of [...profile.rules.map(r=>[r,false]),...adjustments.map(r=>[r,true])]){
   const c=components.find(c=>c.id===rule?.componentId);
-  if(!c||used.has(c.id)||!evidence(rule.reference)||!['fixed','rate'].includes(rule.method)||typeof rule.prorate!=='boolean')fail('शीर्षक दोहोरियो वा प्रमाण/दर मिलेन।');
-  used.add(c.id);
-  if(rule.month!==undefined){monthIndex(rule.month);if(rule.month!==month)fail('एकपटकको सुविधा गलत महिना।');}
+  if(!c||!evidence(rule.reference)||!['fixed','rate'].includes(rule.method)||typeof rule.prorate!=='boolean')fail('शीर्षक दोहोरियो वा प्रमाण/दर मिलेन।');
+  if(rule.month!==undefined){monthIndex(rule.month);if(rule.month!==month){if(monthlyAdjustment)fail('एकपटकको सुविधा गलत महिना।');continue;}}
+  if(used.has(c.id))fail('शीर्षक दोहोरियो।');used.add(c.id);
   let amount;
   if(rule.method==='fixed')amount=rule.amountPaisa;
   else{
