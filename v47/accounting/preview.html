@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ne"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>V47 Accounting — नमुना</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f7fb;color:#17344e;font:16px system-ui,sans-serif}header{background:#e1efff;padding:1rem 1.25rem;border-bottom:1px solid #c8def5}header b{color:#185b9a}main{max-width:760px;margin:auto;padding:1rem}section{background:#fff;border:1px solid #d5e1ee;border-radius:12px;padding:1rem;margin-bottom:1rem}h1,h2{font-size:1.15rem;margin:0 0 .8rem}p{line-height:1.6}.notice{background:#fff5db;color:#694c13;padding:.7rem;border-radius:6px}label{display:block;font-weight:600;margin-top:.8rem}input,select,textarea,button{font:inherit;width:100%;padding:.65rem;border:1px solid #b5c9de;border-radius:6px;background:white;color:inherit}button{background:#2469ab;color:white;border:none;margin-top:1rem;cursor:pointer}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.6rem;border-bottom:1px solid #dde6ef}td:nth-child(n+2),th:nth-child(n+2){text-align:right}.error{color:#a11}output{display:block;overflow-wrap:anywhere}small{font-size:.85rem;color:#536b80}.grid{display:grid;gap:.5rem;grid-template-columns:1fr 1fr}@media(max-width:480px){.grid{grid-template-columns:1fr}td,th{padding:.35rem;font-size:.9rem}}
+</style></head><body><header><b>SMSS Exam Portal V47</b><div>Accounting / विद्यालय लेखा</div></header>
+<main><p class="notice">परीक्षण नमुना मात्र। कुनै वास्तविक विद्यालयको लेखा होइन। Save, स्वीकृति, बैंक वा Firebase कारोबार हुँदैन।</p>
+<section><h1>आम्दानी वा खर्च लेख्नुहोस्</h1><form id="entry">
+<div class="grid"><div><label for="fy">आर्थिक वर्ष</label><input id="fy" value="2083/84" required></div><div><label for="date">कारोबार मिति (वि.सं.)</label><input id="date" placeholder="2083-05-10" required><small>अहिले मिति ढाँचा मात्र जाँचिन्छ।</small></div></div>
+<label for="kind">कारोबारको प्रकार</label><select id="kind"><option value="income">आम्दानी प्राप्त भयो</option><option value="expense">खर्च भुक्तानी गरियो</option></select>
+<label for="cash">कुन माध्यमबाट?</label><select id="cash"><option value="bank">बैंक</option><option value="cash">नगद</option></select>
+<label for="other">आम्दानी / खर्च शीर्षक</label><select id="other"></select><small>शीर्षकहरू नमुना मात्र हुन्, सरकारी सङ्केत प्रमाणीकरण बाँकी छ।</small>
+<label for="amount">रकम (रु.)</label><input id="amount" inputmode="decimal" placeholder="5000.00" required>
+<label for="desc">कारोबारको छोटो विवरण</label><textarea id="desc" rows="2" maxlength="500" required placeholder="उदाहरण: पालिका अनुदान प्राप्त"></textarea>
+<button type="submit">भौचर हेर्नुहोस्</button><p id="error" class="error" role="alert"></p></form></section>
+<section id="preview" hidden><h2>स्वतः तयार भएको भौचर (मस्यौदा)</h2><p id="summary"></p><table><thead><tr><th>खाता</th><th>डेबिट रु.</th><th>क्रेडिट रु.</th></tr></thead><tbody id="lines"></tbody><tfoot><tr><th>जम्मा</th><th id="debit"></th><th id="credit"></th></tr></tfoot></table><p>डेबिट र क्रेडिट बराबर छन्। यो भौचर दर्ता भएको छैन।</p></section>
+</main><script type="module">
+import {createVoucherDraft} from './voucher-draft.mjs';
+const schoolId='000000000';
+const accounts=[['bank','बैंक खाता','bank'],['cash','नगद खाता','cash'],['grant','सरकारी अनुदान','income'],['donation','सहयोग प्राप्ति','income'],['salary','तलब खर्च','expense'],['materials','शैक्षिक सामग्री खर्च','expense'],['admin','प्रशासनिक खर्च','expense']].map(([id,name,type])=>({id,name,type,schoolId,active:true}));
+const el=id=>document.getElementById(id),fmt=p=>(p/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+function refresh(){el('other').replaceChildren(...accounts.filter(a=>a.type===el('kind').value).map(a=>{const o=document.createElement('option');o.value=a.id;o.textContent=a.name;return o}));el('preview').hidden=true;}
+el('kind').addEventListener('change',refresh);refresh();
+el('entry').addEventListener('input',()=>{el('preview').hidden=true;el('error').textContent='';});
+el('entry').addEventListener('submit',e=>{e.preventDefault();el('error').textContent='';el('preview').hidden=true;
+try{const v=createVoucherDraft({schoolId,fiscalYear:el('fy').value,date:el('date').value,kind:el('kind').value,description:el('desc').value,amount:el('amount').value,cashAccountId:el('cash').value,otherAccountId:el('other').value,accounts});
+el('summary').textContent=v.date+' — '+v.description;
+el('lines').replaceChildren(...v.lines.map(l=>{const tr=document.createElement('tr');for(const s of [accounts.find(a=>a.id===l.accountId).name,fmt(l.debitPaisa),fmt(l.creditPaisa)]){const td=document.createElement('td');td.textContent=s;tr.append(td)}return tr}));
+el('debit').textContent=fmt(v.totalDebitPaisa);el('credit').textContent=fmt(v.totalCreditPaisa);el('preview').hidden=false;
+}catch(err){el('error').textContent=err.message}});
+</script></body></html>
