@@ -32,7 +32,7 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
  await verify();
  const roster=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
  if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in published roster');
- const scope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:await subjectsQuery()});const subjects=scope.subjects;
+ const subjectScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:await subjectsQuery()});const subjects=subjectScope.subjects;
  if(subjects.length>30)throw Error('Configured report exceeds 30 subjects');
  if(!subjects.length)throw Object.assign(Error('No active examination settings for selected class and term'),{code:'smss/report-settings-missing'});
  onProgress('Checking '+subjects.length+' published subjects for '+roster.count+' students');
@@ -50,7 +50,7 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
    if(!settings.exists()||!stored.exists())throw Object.assign(Error('Missing settings or committed read view for '+subject.name),{code:!settings.exists()?'smss/report-settings-missing':'smss/report-publication-missing'});
    const config=settings.data();
    if(config.id!==id||config.active!==true)throw Error('Inactive or mismatched settings');
-   const initial=scope.settings.find(s=>s.subjectId===subject.id);
+   const initial=subjectScope.settings.find(s=>s.subjectId===subject.id);
    const currentConfig={id:config.id,schoolId:config.schoolId,classId:config.classId,subjectId:config.subjectId,examId:config.examId,active:config.active,components:config.components};
    if(!same(initial,currentConfig))throw Error('Settings changed during report; reload');
    const view=stored.data(),scope={schoolId,classId:classNo,subjectId:subject.id,examId:term};
@@ -73,11 +73,11 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
  });
  const after=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
  const afterScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:await subjectsQuery()});const afterSubjects=afterScope.subjects;
- if(!same(after.students,roster.students)||!same(afterSubjects,subjects)||scope.unconfiguredCount!==afterScope.unconfiguredCount||!same(scope.settings,afterScope.settings))throw Error('Roster or subjects changed during committed review; reload');
+ if(!same(after.students,roster.students)||!same(afterSubjects,subjects)||subjectScope.unconfiguredCount!==afterScope.unconfiguredCount||!same(subjectScope.settings,afterScope.settings))throw Error('Roster or subjects changed during committed review; reload');
  await verify();
  const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,bySubject:snapshot.bySubject};
  const result=configuredMarks===true?prepareConfiguredMarksReview({...input,committed:true}):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();
- return Object.freeze({...result,unconfiguredSubjectCount:scope.unconfiguredCount,settingsSubjectScope:true,committedViewPreview:true,publicationAllowed:false});
+ return Object.freeze({...result,unconfiguredSubjectCount:subjectScope.unconfiguredCount,settingsSubjectScope:true,committedViewPreview:true,publicationAllowed:false});
 }
 function canonical(v){
  if(Array.isArray(v))return v.map(canonical);

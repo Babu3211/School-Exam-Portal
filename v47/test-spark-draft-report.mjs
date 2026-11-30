@@ -230,7 +230,13 @@ console.log('PASS settings-driven marks matrix: 100 class/term/scale combination
  const baseApi={...api};let calls=0;
  const racingApi={...baseApi,getDocsFromServer:async q=>{
   const result=await baseApi.getDocsFromServer(q);
-  if(q.path===base+'/mark_settings'&&++calls===1){docs.set(base+'/mark_settings/'+key,{...config,components:components.map((c,i)=>i===0?{...c,fullMarks:9}:c)})}
+  if(q.path===base+'/mark_settings'&&++calls===1){
+   // Firestore QueryDocumentSnapshot data is captured at query time. The
+   // in-memory fixture's snap().data() otherwise reads the mutable Map.
+   const frozen=result.docs.map(d=>{const captured=d.data();return {...d,data:()=>structuredClone(captured)}});
+   docs.set(base+'/mark_settings/'+key,{...config,components:components.map((c,i)=>i===0?{...c,fullMarks:9}:c)});
+   return {docs:frozen};
+  }
   return result;
  }};
  await assert.rejects(loadSparkDraftReport({...input,configuredMarks:true,api:racingApi}),/Settings changed during report/);
