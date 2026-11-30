@@ -1,3 +1,4 @@
+import {prepareConfiguredGradeReview} from './configured-grade-review.mjs';
 // Firebase Spark browser reader for PRIVATE School Admin draft previews only.
 // No official result, server dependency, publication, or raw mark writes.
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -10,7 +11,7 @@ import {validateSchoolId} from './school-paths.mjs';
 import {validSchoolClass} from './class-catalog.mjs';
 import {validateExamTerm} from './term-catalog.mjs';
 import {prepareConfiguredMarksReview} from './configured-marks-review.mjs';
-export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,term,assertCurrent,onProgress=()=>{},configuredMarks=false,requireReviewed=false}){
+export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,term,assertCurrent,onProgress=()=>{},configuredMarks=false,configuredGrade=false,requireReviewed=false}){
  validateSchoolId(schoolId);
  const uid=auth?.currentUser?.uid;
  if(!uid||actor?.uid!==uid||actor?.schoolId!==schoolId||actor?.active!==true||actor?.role!=='school_admin'||typeof assertCurrent!=='function')
@@ -63,7 +64,7 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
  if(!same(after.students,roster.students)||!same(afterSubjects,subjects))throw Error('Roster or subjects changed during Draft review; reload');
  await verify();
  const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,bySubject:snapshot.bySubject};
- const result=configuredMarks===true?prepareConfiguredMarksReview(input):convertVerifiedSubjectPreview(input);check();
+ const result=configuredMarks===true?prepareConfiguredMarksReview(input):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();
  return Object.freeze({...result,draftPreview:true,privateReviewedPreview:requireReviewed===true,publicationAllowed:false});
 }
 function canonical(v){

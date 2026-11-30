@@ -101,3 +101,12 @@ assert.deepEqual(custom.tableFor('number').rows[0].slice(-3),[150,200,75]);
 assert.match(await custom.excelFor('number').text(),/COMMITTED MARKS PREVIEW/);
 assert.equal(custom.publicationAllowed,false);assert.throws(()=>custom.tableFor('grade'));
 console.log('PASS configured committed marks preview uses arbitrary stored maxima; no GPA or official export');
+
+for(const name of ['grade-ledger','grade-sheet']){
+ assert.match(get('./'+name+'.html'),/value="configuredGradeDraft" disabled/);
+ assert.match(get('./'+name+'.html'),/value="configuredGradeCommitted"/);
+}
+for(const name of ['mark-ledger','mark-entry-ledger'])assert.doesNotMatch(get('./'+name+'.html'),/value="configuredGradeDraft"/);
+assert.match(ui,/configuredGrade&&data\.configuredGradePreview!==true/);
+assert.match(ui,/source==='configuredGradeDraft'&&member\.role!=='school_admin'/);
+for(const name of ['spark-draft-report','spark-committed-report'])assert.match(get('./'+name+'.mjs'),/configuredGrade===true\?prepareConfiguredGradeReview/);

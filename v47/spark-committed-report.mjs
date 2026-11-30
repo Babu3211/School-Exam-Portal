@@ -1,3 +1,4 @@
+import {prepareConfiguredGradeReview} from './configured-grade-review.mjs';
 // Spark read-only current committed result view. Never reads raw staging or private drafts.
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
@@ -7,7 +8,7 @@ import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {prepareConfiguredMarksReview} from './configured-marks-review.mjs';
 import {convertVerifiedSubjectPreview} from './iemis-verified-subject-preview.mjs';
 import {validateSchoolId} from './school-paths.mjs';
-export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,classNo,term,assertCurrent,onProgress=()=>{},configuredMarks=false}){
+export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,classNo,term,assertCurrent,onProgress=()=>{},configuredMarks=false,configuredGrade=false}){
  validateSchoolId(schoolId);
  const uid=auth?.currentUser?.uid;
  if(!uid||actor?.uid!==uid||actor?.schoolId!==schoolId||actor?.active!==true||!['school_admin','teacher','viewer'].includes(actor?.role)||typeof assertCurrent!=='function')
@@ -68,7 +69,7 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
  if(!same(after.students,roster.students)||!same(afterSubjects,subjects))throw Error('Roster or subjects changed during committed review; reload');
  await verify();
  const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,bySubject:snapshot.bySubject};
- const result=configuredMarks===true?prepareConfiguredMarksReview({...input,committed:true}):convertVerifiedSubjectPreview(input);check();
+ const result=configuredMarks===true?prepareConfiguredMarksReview({...input,committed:true}):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();
  return Object.freeze({...result,committedViewPreview:true,publicationAllowed:false});
 }
 function canonical(v){

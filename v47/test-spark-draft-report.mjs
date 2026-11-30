@@ -123,3 +123,21 @@ console.log('PASS saved secondary Draft absence through school-scoped read-only 
  await assert.rejects(loadSparkDraftReport(q));docs.set(path,fixture);
 }
 console.log('PASS configured class Draft review custom maxima, Class 12 monthly, absence, Excel, invalid marks and role denial');
+
+{
+ const klass='9',exam='1st',sid='math',key=klass+'_'+sid+'_'+exam;
+ for(const k of [...docs.keys()])if(/\/(students|subjects|mark_settings|class_mark_drafts)\//.test(k))docs.delete(k);
+ docs.set(base+'/students/s1',{schoolId,class:klass,name:'Student s1',active:true});
+ docs.set(base+'/subjects/'+sid,{schoolId,class:klass,name:'Mathematics',active:true,creditHour:5});
+ const components=[{key:'a',name:'Participation',fullMarks:5},{key:'b',name:'Practical/Project',fullMarks:30},{key:'c',name:'First Term Examination',fullMarks:15}];
+ docs.set(base+'/mark_settings/'+key,{id:key,schoolId,classId:klass,subjectId:sid,examId:exam,active:true,components});
+ docs.set(base+'/class_mark_drafts/'+key,{format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId,classId:klass,subjectId:sid,examId:exam,settingsId:key,rosterCount:1,revision:1,updatedBy:uid,updatedAt:'test',entries:[{studentId:'s1',isAbsent:false,values:{a:4,b:24,c:12},totalObtained:40}]});
+ const input={...args,classNo:klass,term:exam,configuredGrade:true};
+ const result=await loadSparkDraftReport(input);
+ assert.equal(result.configuredGradePreview,true);assert.equal(result.summary.rows[0].gpa,3.6);assert.match(result.printFor('s1').html,/40 \/ 50/);
+ assert.equal(result.publicationAllowed,false);assert.equal(result.writeAuthorized,false);
+ assert.match(await legacyGradePreviewExcel(result).text(),/NOT FOR OFFICIAL USE/);
+ await assert.rejects(loadSparkDraftReport({...input,actor:{...actor,role:'viewer'}}),/School Admin/);
+ await assert.rejects(loadSparkDraftReport({...input,configuredGrade:false}),/full marks/);
+ console.log('PASS configured Grade source reads verified custom Settings and protects private Draft');
+}

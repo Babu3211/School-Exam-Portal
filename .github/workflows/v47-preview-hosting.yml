@@ -60,6 +60,8 @@ jobs:
           node v47/test-nepali-feedback.mjs
           node v47/test-legacy-grade-report-preview.mjs
           node v47/test-spark-draft-report.mjs
+          node v47/test-grade-report-browser-ui.mjs
+          node v47/test-spark-draft-report.mjs
           node v47/test-iemis-grade-sheet-print-preview.mjs
           grep -q 'id="sampleTerminal"' v47/dist/grade-sheet.html
           grep -q 'id="sampleFinal"' v47/dist/grade-sheet.html
