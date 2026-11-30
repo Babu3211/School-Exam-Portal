@@ -16,3 +16,12 @@ The PDF screenshot request timed out. Exact print geometry, full Form 15/18 fiel
 - No official posting, Firebase writes, authentication changes, deployment, or academic-module edits.
 - Before live: verify source forms and codes; configure school-specific fiscal-year account and funding-source catalog (including earmarked grants); confirm approvals, document retention, monthly cutoff, prior-year balances, audit trail and server-enforced school isolation; run regression and emulator tests.
 - Proposed staff labels: पेश्की दिनुहोस् / पेश्की फर्छ्योट गर्नुहोस् / बाँकी पेश्की हेर्नुहोस्. All amounts internally integer paisa.
+
+
+## Payroll ledger bridge — source review, not current code approval
+- [Government municipal copy of the 2076 manual](https://mahalaxmimunlalitpur.gov.np/sites/mahalaxmimunlalitpur.gov.np/files/School_Accounting_Manual_2076_.pdf), sections 6.1.2.1–6.1.2.8, links expense vouchers (Form 9), monthly and annual expense accounts (10/11), bank cash book (12), budget account (13), expenditure statement (14), bank reconciliation (16) and trial balance (17).
+- Printed example around pp. 107–109 uses 21111 for basic/secondary salary and 21112 for inflation allowance. These are historical example codes, NOT an approved 2083/84 school chart. The extracted example has inconsistent numerical text; do not use its amounts as test fixtures.
+- The salary payment voucher records cost, withholding liabilities and bank payment; a subsequent fund remittance clears the withholding rather than recording another expense. Cashbook draft separately projects expense debit, withholding credit, withholding debit and bank credit; transaction dates can fall in a different month from payroll.
+- Form 12 source fields include cash/bank debit-credit, transaction reference, balances, expense codes and amounts, current/prior-year advances and miscellaneous debit-credit. The payroll-only projection is NOT the complete Form 12 and has no opening balance or other cashbook entries.
+- The existing bounded ordinary ledger rejects liability movements by design. Do not route payroll through ordinary expense vouchers or bypass that guard. Actual integration requires explicit current account/funding mapping, distinct liability movements, cross-month reporting by transaction date, unique evidence references, atomic approval and aggregate updates, and full bank reconciliation.
+- Source visual screenshot still timed out. No official print fidelity, statutory rates or current municipal account mapping certified.
