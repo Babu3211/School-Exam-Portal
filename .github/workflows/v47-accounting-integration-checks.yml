@@ -1,0 +1,37 @@
+name: V47 Accounting integration checks (no deploy)
+on:
+  push:
+    branches: [test/v47-accounting-integration]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    if: github.ref == 'refs/heads/test/v47-accounting-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Accounting unit and simulated UI tests
+        run: node v47/accounting/run-accounting-checks.mjs
+      - name: V47 Hosting bundle and PWA preservation
+        run: |
+          node v47/test-hosting-bundle.mjs
+          find v47/dist/accounting -name '*.mjs' -exec node --check {} \;
+          test ! -f v47/dist/accounting/finance-storage-plan.mjs
+          test ! -f v47/dist/accounting/finance-backup-preview.mjs
+          test ! -f v47/dist/firestore.rules
+      - name: Existing school navigation and academic regression
+        run: |
+          node v47/test-dashboard-access.mjs
+          node v47/test-dashboard-stats.mjs
+          node v47/test-dashboard-work-progress.mjs
+          node v47/test-grade-report-browser-ui.mjs
+          node v47/test-assigned-legacy-marks.mjs
+          node v47/test-legacy-draft-prefill.mjs
+          node v47/test-spark-draft-report.mjs
+      - name: No deployment
+        run: echo 'Tests only; no Firebase credentials, no Firebase writes, no deployment.'
