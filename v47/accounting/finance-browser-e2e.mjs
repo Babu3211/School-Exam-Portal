@@ -428,7 +428,7 @@ try{
  lgo((await pmp.locator('#pdStatus').textContent()).includes('79,669.80'));lgo((await pmp.locator('#pdStatus').textContent()).includes('कट्टी बाँकी रु. 0.00'));
  await pmp.locator('#ledgerReport').selectOption('budget');lgo(await pmp.locator('#pdExcel').isDisabled());await pmp.locator('#pdLoad').click();
  await pmp.locator('#pdPreview').getByText('बजेट खाता — तलबसहित',{exact:true}).waitFor();lgo((await pmp.locator('#pdPreview').textContent()).includes('20,330.20'));
- const lgdl=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();const lgf=await lgdl;lgo(lgf.suggestedFilename()==='payroll-Budget-2083-84.xlsx');lgo((await readFile(await lgf.path())).subarray(0,2).toString()==='PK');
+ const lgdl=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();const lgf=await lgdl;lgo(lgf.suggestedFilename()==='payroll-Budget-2083-84-2083-04.xlsx');lgo((await readFile(await lgf.path())).subarray(0,2).toString()==='PK');
  lgo(JSON.stringify((await db.doc(payrollYear).get()).data())===JSON.stringify(lgYear)||JSON.stringify((await db.doc(payrollYear).get()).data().totals)===JSON.stringify(lgYear.totals));
  lgo((await db.doc(payrollYear).get()).data().revision===0);
  console.log('PASS '+ledgerChecks+' payroll ledger mapping, missing accounts, budget, XLSX and no-posting browser assertions');
@@ -440,6 +440,7 @@ try{
  await pmp.locator('#ledgerMapping select[data-role="deduction-payable:tax"]').selectOption('tax');
  await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/तलबसहित लेखा मस्यौदा/).waitFor();
  yt((await pmp.locator('#pdStatus').textContent()).includes('1 महिना'));yt((await pmp.locator('#pdPreview').textContent()).includes('साउनदेखि'));
+ const ydl=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();const yf=await ydl;yt(yf.suggestedFilename()==='payroll-Budget-2083-84-through-2083-04.xlsx');yt((await readFile(await yf.path())).subarray(0,2).toString()==='PK');yt((await pmp.locator('#pdPreview').textContent()).includes('लेखा मितिसम्म सबै तलब स्रोत समावेश छन्।'));
  // The next month falls beyond the cutoff; no partial data may masquerade as an annual report.
  await pmp.locator('#pdMonth').selectOption('2083-05');await pmp.locator('#pdLoad').click();
  await pmp.locator('#pdStatus').getByText(/कागजात बनाउन अनुमति/).waitFor();yt(await pmp.locator('#pdExcel').isDisabled());
