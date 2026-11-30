@@ -17,6 +17,15 @@ jobs:
           node-version: '22'
       - name: Accounting unit and simulated UI tests
         run: node v47/accounting/run-accounting-checks.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Independent BIFF8 Excel reader compatibility
+        run: |
+          python -m pip install --disable-pip-version-check xlrd==2.0.2
+          node v47/accounting/legacy-excel-reader-fixture.mjs "$RUNNER_TEMP/synthetic-review.xls"
+          python v47/accounting/check-legacy-excel-reader.py "$RUNNER_TEMP/synthetic-review.xls"
+          rm -f "$RUNNER_TEMP/synthetic-review.xls"
       - name: V47 Hosting bundle and PWA preservation
         run: |
           node v47/test-hosting-bundle.mjs
