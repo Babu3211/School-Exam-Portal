@@ -4,7 +4,7 @@ import {FUND_SCHEDULES} from './nepal-payroll-fund-report.mjs';
 const deny=()=>{throw Error('अनलाइन दाखिला तयारी विवरण मिलेन।');};
 const sources={
  tax:{portal:'https://taxpayerportalb.ird.gov.np/e-tds',source:'https://ird.gov.np/faq/?gid=97',format:'Excel 97–2003 (.xls)',status:'sample-required'},
- epf:{portal:'https://officelogin.epf.org.np/',source:'https://epf.org.np/resources/fatwari-data-import-format-excel-file/',format:'Excel — मूल नमुना आवश्यक',status:'sample-listed'},
+ epf:{portal:'https://officelogin.epf.org.np/',source:'https://epf.org.np/resources/fatwari-data-import-format-excel-file/',format:'Excel 97–2003 (.xls) — आधिकारिक नमुनाको संरचना परीक्षण सफल',status:'sample-listed',templateStructureVerified:true,templateSha256:'0199282a571bda5a56d56ad209b05517e2032daac57613830f7857b5e4f4953f',templateSheet:'Sheet1',templateDownload:'https://epf.org.np/wp-content/uploads/2025/06/Fatwari-Data-Import-Form-4f1f.xls'},
  ssf:{portal:'https://sosys.ssf.gov.np/',source:'https://sosys.ssf.gov.np/manual/collection_manual.pdf',format:'हालको Collection नमुना आवश्यक',status:'sample-required'},
  teacherInsurance:{portal:'https://nlk.org.np/',source:'https://nlk.org.np/content/download',format:'बीमा फाँटवारी नमुना आवश्यक',status:'sample-required'},
  savingsGrowth:{portal:'https://nlk.org.np/',source:'https://nlk.org.np/content/download',format:'बचत वृद्धि फाँटवारी नमुना आवश्यक',status:'sample-required'},
@@ -20,6 +20,7 @@ export function fundImportReadiness(report){
  if(!participantCount)blockers.push('दाखिला गर्नुपर्ने कर्मचारी छैनन्।');
  if(report.missingIdentifierCount)blockers.push(report.missingIdentifierCount+' कर्मचारीको सदस्य नम्बर बाँकी।');
  if(fundId==='tax')blockers.push('वास्तविक भुक्तानी मिति, रकम र TDS प्रकार पुष्टि आवश्यक।');
- blockers.push('मूल पोर्टल नमुना र प्रत्यक्ष Import परीक्षण बाँकी।');
+ if(fundId==='epf')blockers.push('मूल .xls नमुना भेटियो। कार्यालय कोड, दाखिला मिति, सदस्य नम्बरको प्रकार र बाँकी स्तम्भ रुजु गरी फाइल निर्माण तथा प्रत्यक्ष Import परीक्षण आवश्यक।');
+ else blockers.push('मूल पोर्टल नमुना र प्रत्यक्ष Import परीक्षण बाँकी।');
  return {...source,fundId,participantCount,identifierCount,missingIdentifierCount:report.missingIdentifierCount,blockers,officialImportVerified:false,uploadReady:false,postingAuthorized:false,paymentAuthorized:false};
 }
