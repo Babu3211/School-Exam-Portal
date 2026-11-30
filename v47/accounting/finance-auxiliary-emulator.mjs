@@ -20,6 +20,7 @@ export async function commitAuxiliaryEmulator({auth,db,idToken,request}){
   const [s,g,y,c,r]=await tx.getAll(db.doc(p.school),db.doc(p.grants+'/'+actor),db.doc(p.year),db.doc(root),rec);
   const school=s.data(),grant=g.data(),year=y.data(),config=c.data(),old=r.data();
   if(school?.id!==schoolId||school.active!==true||grant?.schoolId!==schoolId||grant.uid!==actor||grant.active!==true||grant.role!==roles[action]||year?.schoolId!==schoolId||year.fiscalYear!==fiscalYear||year.status!=='open'||!['sandbox','bounded-ordinary-sandbox-v1','bounded-subledger-sandbox-v1'].includes(year.mode)||config?.schoolId!==schoolId||config.fiscalYear!==fiscalYear||config.module!==module||config.mode!=='auxiliary-sandbox-v1')fail();
+  const configRevision=config.revision??0;if(!int(configRevision)||!int(configRevision+1))fail();
   if(action==='create'?old||expectedRevision!==0:!old||old.schoolId!==schoolId||old.fiscalYear!==fiscalYear||old.module!==module||old.id!==recordId||old.revision!==expectedRevision||old.postingAuthorized!==false)fail();
   if(old&&['edit','submit'].includes(action)&&(old.createdBy!==actor||!['draft','returned'].includes(old.status)))fail();
   if(old&&['approve','return'].includes(action)&&(old.status!=='submitted'||old.createdBy===actor))fail();
@@ -56,6 +57,7 @@ export async function commitAuxiliaryEmulator({auth,db,idToken,request}){
   }
   const audit=db.doc(root+'/audit/'+recordId+'-r'+revision);
   if((await tx.get(audit)).exists)fail();
+  tx.update(db.doc(root),{revision:configRevision+1});
   if(old)tx.set(rec,result);else tx.create(rec,result);
   if(slotRef&&!old)tx.create(slotRef,{...scope,recordId});
   if(action==='approve')tx.set(aggregateRef,aggregate);
