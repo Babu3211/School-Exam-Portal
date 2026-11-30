@@ -27,7 +27,7 @@ export async function prepareOperatorPublicationPackets({firestore,schoolId,maxD
  const packets=[],blocked=[];
  for(const d of inventory.docs){
   const scope={schoolId,classId:d.classId,subjectId:d.subjectId,examId:d.examId};
-  if(d.schoolId!==schoolId||!['1st','2nd','3rd','final'].includes(d.examId)||!Number.isSafeInteger(d.revision)||d.revision<1){blocked.push('invalid_or_outside_term_scope');continue}
+  if(d.schoolId!==schoolId||typeof d.classId!=='string'||!/^(?:[1-9]|10)$/.test(d.classId)||!['1st','2nd','3rd','final'].includes(d.examId)||!Number.isSafeInteger(d.revision)||d.revision<1){blocked.push('invalid_or_outside_term_scope');continue}
   try{
    if(completeClassDraftId(scope)!==d.id)throw Error('Draft identity mismatch');
    const packet=await firestore.runTransaction(async tx=>{
@@ -39,11 +39,14 @@ export async function prepareOperatorPublicationPackets({firestore,schoolId,maxD
     const confirmation=fingerprintConfiguredClassReview(input);
     const pointer=await tx.get(school.collection('official_marks_pointers').doc(officialClassPointerId(scope)));
     const previous=pointer.exists?pointer.data():null;
-    if(previous&&(Object.entries(scope).some(([k,v])=>previous[k]!==v)||!/^[A-Za-z0-9_-]{8,128}$/.test(previous.publicationId??'')))throw Error('Pointer invalid');
+    if(previous&&(Object.entries(scope).some(([k,v])=>previous[k]!==v)||!/^[A-Za-z0-9_-]{8,128}$/.test(previous.publicationId??'')||!/^[a-f0-9]{64}$/.test(previous.digest??'')||!Number.isSafeInteger(previous.rosterCount)||previous.rosterCount<1||previous.rosterCount>1500))throw Error('Pointer invalid');
+    // A matching current pointer is not a new publication candidate. Do not
+    // assert committed integrity here; that is the separate official reader.
+    if(previous?.digest===confirmation.digest)return null;
     // No pupil identities, marks, or reviewer UID leave this transaction.
     return {confirmation:Object.fromEntries(fields.map(k=>[k,confirmation[k]])),expectedPreviousId:previous?.publicationId??null,rosterCount:confirmation.rosterCount};
    },{readOnly:true});
-   packets.push(packet);
+   if(packet===null)blocked.push('matching_current_pointer_no_new_request');else packets.push(packet);
   }catch(e){if(e?.code!==undefined)throw e;blocked.push('authoritative_review_not_ready')}
  }
  const queue=planTrustedPublicationQueue({jobs:packets.map(p=>({...p.confirmation,rosterCount:p.rosterCount}))});

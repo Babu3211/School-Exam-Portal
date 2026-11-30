@@ -1,5 +1,6 @@
 import {primaryAchievementPair} from './configured-mark-preflight.mjs';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
+import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
 import {neError} from './nepali-feedback.mjs';
 // School Admin review and explicit create-only transfer to Admin Draft; never official publication.
@@ -15,11 +16,11 @@ const $=id=>document.getElementById(id);
 const requestedSchool=new URL(location.href).searchParams.get('schoolId');
 let auth,authSdk,db,api,actor=null,schoolId=null,epoch=0,busy=false,requestId=0,verifiedSelection=null,verifiedRevision=null,verifiedReview=null;
 const status=msg=>{$('loginStatus').textContent=msg};
-let assignmentRequest=0,reviewAssignments=[];
+let assignmentRequest=0,reviewAssignments=[],matchingAdminRevision=null;
 function clearAssignmentChoices(){assignmentRequest++;reviewAssignments=[];$('reviewAssignment').replaceChildren(new Option('Select an assignment',''));$('reviewAssignment').disabled=true;$('assignmentStatus').textContent='';}
 $('classId').addEventListener('change',clearAssignmentChoices);
 function clearReview(msg=''){
- requestId++;verifiedSelection=null;verifiedRevision=null;verifiedReview=null;$('copyDraft').disabled=true;$('exportDraft').disabled=true;
+ requestId++;verifiedSelection=null;verifiedRevision=null;verifiedReview=null;matchingAdminRevision=null;$('copyDraft').disabled=true;$('exportDraft').disabled=true;$('approveMatchingDraft').disabled=true;$('privateReviewStatus').textContent='';
  $('reviewHeader').replaceChildren();$('reviewRows').replaceChildren();$('adminDraftStatus').textContent='';
  $('reviewStatus').textContent=msg;
 }
@@ -176,6 +177,8 @@ $('review').onclick=async()=>{
   $('adminDraftStatus').textContent=!comparison.exists?'नयाँ Admin Draft बनाउन मिल्छ।':comparison.valid?'Admin Draft Revision '+comparison.revision+' पहिल्यै सुरक्षित छ। फरक अङ्क भएका विद्यार्थी: '+comparison.differences+'। पुरानो Draft बदल्न मिल्दैन।':'पहिलेको Admin Draft हालको विद्यार्थी सूची वा Settings सँग मिलेन। प्रतिलिपि रोकिएको छ।';
   check();$('reviewHeader').append(header);$('reviewRows').append(rows);
   verifiedSelection=Object.freeze({...selection});verifiedRevision=result.revision;verifiedReview=result;$('copyDraft').disabled=!comparison.copyAllowed;
+  matchingAdminRevision=comparison.exists&&comparison.valid&&comparison.differences===0?comparison.revision:null;
+  $('approveMatchingDraft').disabled=matchingAdminRevision===null;
   $('exportDraft').disabled=false;
   $('reviewStatus').textContent='प्रमाणित Draft Revision '+result.revision+' · '+result.rosterCount+
    ' विद्यार्थी · '+result.subjectName+' · Read-only, NOT official/published.';
@@ -230,8 +233,36 @@ $('copyDraft').onclick=async()=>{
   if(!fresh.found||fresh.revision!==review.revision||!sameMarkJson(fresh.entries,review.entries)||!sameMarkJson(fresh.components,review.components))throw Error('Teacher Draft changed; review again');
   const result=await saveVerifiedCompleteClassDraft({db,api:serverApi,auth,actor:selected,schoolId:id,classId:selection.classId,subjectId:selection.subjectId,examId:selection.examId,
    drafts:fresh.entries.map(e=>({studentId:e.studentId,isAbsent:e.isAbsent,values:e.isAbsent?{}:e.values})),expectedRevision:0,reviewedTeacher:{teacherUid:selection.teacherUid,revision:fresh.revision,components:fresh.components},assertCurrent:check});
-  check();$('adminDraftStatus').textContent='Admin Draft Revision '+result.revision+' सुरक्षित छ। पुरानो Draft बदल्न मिल्दैन।';$('reviewStatus').textContent=result.rosterCount+' विद्यार्थीको नयाँ Admin Draft सुरक्षित भयो। शिक्षकको मूल Draft र आधिकारिक Marks यथावत् छन्।';
+  check();matchingAdminRevision=result.revision;$('approveMatchingDraft').disabled=false;$('adminDraftStatus').textContent='Admin Draft Revision '+result.revision+' सुरक्षित छ। पुरानो Draft बदल्न मिल्दैन।';$('reviewStatus').textContent=result.rosterCount+' विद्यार्थीको नयाँ Admin Draft सुरक्षित भयो। शिक्षकको मूल Draft र आधिकारिक Marks यथावत् छन्।';
  }catch(e){if(current===epoch&&request===requestId)clearReview('प्रतिलिपिको अवस्था पुनः जाँच्नुहोस्: '+neError(e)+'। पहिलेको Admin Draft बदलिएको छैन; Network समस्या भए नयाँ Draft सुरक्षित भइसकेको हुन सक्छ।')}
  finally{busy=false;$('review').disabled=!actor;$('exportDraft').disabled=!verifiedReview;$('copyDraft').disabled=true}
+};
+// Separate explicit private review of the saved, matching Admin Draft.
+$('approveMatchingDraft').onclick=async()=>{
+ if(busy||actor?.role!=='school_admin'||!verifiedSelection||!verifiedReview||!Number.isSafeInteger(matchingAdminRevision)||matchingAdminRevision<1||$('approveMatchingDraft').disabled)return;
+ const current=epoch,request=requestId,selected=actor,id=schoolId,selection=verifiedSelection,source=verifiedReview,expectedRevision=matchingAdminRevision;
+ const scope={schoolId:id,classId:selection.classId,subjectId:selection.subjectId,examId:selection.examId};
+ const check=()=>{if(epoch!==current||requestId!==request||actor!==selected||schoolId!==id||$('schoolId').value.trim()!==id||auth?.currentUser?.uid!==selected.uid||matchingAdminRevision!==expectedRevision||Object.entries(selection).some(([field,value])=>$(field).value.trim()!==value))throw Error('Review selection changed')};
+ busy=true;$('approveMatchingDraft').disabled=true;$('review').disabled=true;$('exportDraft').disabled=true;$('copyDraft').disabled=true;
+ const show=msg=>{$('privateReviewStatus').textContent=msg};
+ show('सुरक्षित Admin Draft र Teacher Draft फेरि तुलना हुँदैछन्…');
+ try{
+  check();if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');check();
+  const serverApi={...api,getDoc:api.getDocFromServer,getDocs:api.getDocsFromServer};
+  const fresh=await loadSchoolAdminTeacherDraftReview({db,api:serverApi,auth,actor:selected,schoolId:id,...selection,assertSession:check});check();
+  if(!fresh.found||fresh.revision!==source.revision||!sameMarkJson(fresh.entries,source.entries)||!sameMarkJson(fresh.components,source.components))throw Error('Teacher Draft changed; review again');
+  const target=await api.getDocFromServer(api.doc(db,'schools',id,'class_mark_drafts',completeClassDraftId(scope)));check();
+  const comparison=compareAdminDraftToTeacherReview(fresh,target.exists()?target.data():null);
+  if(!comparison.exists||!comparison.valid||comparison.revision!==expectedRevision||comparison.differences!==0)throw Error('Matching Admin Draft changed; review again');
+  await reverifyAdmin(selected.uid,id);check();
+  if(!window.confirm('कक्षा '+scope.classId+' / '+fresh.subjectName+' / '+scope.examId+' / '+fresh.rosterCount+' विद्यार्थी / Admin Draft Revision '+expectedRevision+' को समीक्षा सुरक्षित गर्ने? यसले आधिकारिक अङ्क प्रकाशन गर्दैन।')){show('समीक्षा रद्द भयो। कुनै अङ्क प्रकाशन भएको छैन।');return}
+  check();
+  const args={db,api:serverApi,auth,actor:selected,...scope,expectedRevision,assertCurrent:check};
+  const saved=await savePrivateClassReview({...args,confirmed:true});check();
+  if(saved.reviewReverified!==true)throw Error('Saved review requires reload and verification');
+  const verified=await loadCurrentPrivateClassReview(args);check();
+  show('Revision '+verified.revision+' — '+verified.rosterCount+' विद्यार्थीको निजी समीक्षा पुष्टि भयो। छुट्टै मालिकको स्वीकृति र GitHub जाँचपछि मात्र प्रकाशन।');
+ }catch(e){if(current===epoch&&request===requestId){matchingAdminRevision=null;show('निजी समीक्षा पुष्टि भएन। Draft पुनः जाँच्नुहोस्। '+neError(e));}}
+ finally{busy=false;$('review').disabled=!actor;$('exportDraft').disabled=!verifiedReview;$('approveMatchingDraft').disabled=!actor||matchingAdminRevision===null;}
 };
 if(requestedSchool)queueMicrotask(()=>$('connect').click());

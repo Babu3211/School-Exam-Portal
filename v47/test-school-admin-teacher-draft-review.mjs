@@ -260,3 +260,11 @@ assert.match(ui,/getDoc:api\.getDocFromServer,getDocs:api\.getDocsFromServer/);
  assert.deepEqual(compareAdminDraftToTeacherReview(review,{...prior,schoolId:'99999999'}),{exists:true,valid:false,copyAllowed:false});
  assert.deepEqual(compareAdminDraftToTeacherReview(review,{...prior,entries:[]}),{exists:true,valid:false,copyAllowed:false});
 }
+
+assert.match(html,/id="approveMatchingDraft" type="button" disabled/);
+assert.match(ui,/comparison\.differences===0/);
+assert.match(ui,/comparison\.differences!==0/);
+assert.match(ui,/savePrivateClassReview\(\{\.\.\.args,confirmed:true\}\)/);
+assert.match(ui,/loadCurrentPrivateClassReview\(args\)/);
+assert.doesNotMatch(ui,/commitTrustedOfficialClassPublication|stageTrustedClassMarks|runSavedClassPublication/);
+console.log('PASS same-page explicit Admin private review wiring, matching draft only, no official publication');
