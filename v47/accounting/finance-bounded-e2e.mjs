@@ -4,6 +4,7 @@ import {readBoundedFinancePage} from './finance-bounded-page-emulator.mjs';
 import {readAuxiliaryPage} from './finance-auxiliary-page-emulator.mjs';
 import {auxiliaryExcelPage} from './finance-auxiliary-report.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
+import {commitSalaryProfileEmulator} from './nepal-payroll-profile-emulator.mjs';
 import {commitAuxiliaryEmulator} from './finance-auxiliary-emulator.mjs';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
 import {commitBoundedEmulator,commitVerifiedBoundedEmulator} from './finance-bounded-emulator.mjs';
@@ -203,6 +204,42 @@ try{
  qok(policyRegister.row.netPaisa===5766980);qok(policyRegister.profileVersion===1);qok(policyRegister.funding[0].type==='federal');qok(policyRegister.statutoryRatesVerified===false);qok(policyRegister.paymentAuthorized===false);
  qok((await get(p.year)).revision===rev);
  console.log('PASS '+policyChecks+' FY2083 policy-backed teacher payroll authenticated emulator assertions');
+ // Approve a second staff salary profile through the authenticated workflow,
+ // then consume it in the existing monthly payroll engine.
+ const staff2={schoolId,id:'staff2',name:'Synthetic ECD facilitator',active:true};
+ await db.doc(policyPath).update({staff:[teacher,staff2]});
+ const setting={...scope,id:'ecd-profile',version:1,staffId:'staff2',appointment:'ecd',appointmentReference:'Synthetic appointment',payDecisionReference:'Synthetic grant release',fromMonth:'2083-04',toMonth:'2083-09',payBasis:'fixed',fixedPaisa:1700000,earnedGrades:0,incentiveEligible:false,rules:[]};
+ const settings=(token,recordId,action,expectedRevision,profile,reason)=>commitSalaryProfileEmulator({auth,db,idToken:token,request:{...scope,recordId,action,expectedRevision,...(profile?{profile}:{}),...(reason?{reason}:{})}});
+ let settingsChecks=0;const vok=x=>{assert.ok(x);settingsChecks++},vno=async f=>{await assert.rejects(f);settingsChecks++};
+ await vno(()=>settings(audit,setting.id,'create',0,setting));
+ await vno(()=>settings(maker,setting.id,'create',0,{...setting,active:true}));
+ await vno(()=>settings(maker,setting.id,'create',0,{...setting,staffId:'unknown'}));
+ await vno(()=>settings(maker,setting.id,'create',0,{...setting,earnedGrades:1}));
+ await settings(maker,setting.id,'create',0,setting);
+ vok((await get(policyPath)).profiles.length===1);
+ await settings(maker,setting.id,'submit',1);
+ await vno(()=>settings(maker,setting.id,'approve',2));
+ await settings(head,setting.id,'return',2,undefined,'Synthetic review');
+ await settings(maker,setting.id,'edit',3,{...setting,fixedPaisa:1800000});
+ await settings(maker,setting.id,'submit',4);
+ const approval=await settings(head,setting.id,'approve',5);
+ vok(approval.record.status==='approved');vok(approval.postingAuthorized===false);
+ const approvedSetting=(await get(policyPath)).profiles.find(x=>x.id===setting.id);
+ vok(approvedSetting.fixedPaisa===1800000);vok(approvedSetting.active===true);vok(approvedSetting.approval.approvedBy==='bounded-head');
+ await vno(()=>settings(maker,setting.id,'edit',6,setting));
+ await vno(()=>settings(maker,'overlap','create',0,{...setting,id:'overlap'}));
+ const future={...setting,id:'future-profile',fromMonth:'2083-10',toMonth:'2084-03'};
+ await settings(maker,future.id,'create',0,future);await settings(maker,future.id,'submit',1);await settings(head,future.id,'approve',2);
+ vok((await get(policyPath)).profiles.length===3);
+ const secondInput={...input,staffId:'staff2',reference:'ecd-monthly',profileId:setting.id,funding:[{id:'grant',type:'federal',reference:'Synthetic grant release',amountPaisa:1800000}]};
+ const secondPay=(token,action,expectedRevision,source)=>commitAuxiliaryEmulator({auth,db,idToken:token,request:{...scope,module:'payroll',recordId:'ecd-monthly',action,expectedRevision,...(source?{source}:{})}});
+ const payDraft=await secondPay(maker,'create',0,secondInput);vok(payDraft.record.source.basicPaisa===1800000);
+ await secondPay(maker,'submit',1);await secondPay(head,'approve',2);
+ vok((await get(policyPath+'/registers/2083-04_staff2')).row.netPaisa===1800000);
+ vok((await db.collection(policyPath+'/profile_audit').get()).size===9);
+ vok((await get(p.year)).revision===rev);
+ console.log('PASS '+settingsChecks+' salary profile maker-checker, effective period and immutable approved payroll assertions');
+
 
 
 
