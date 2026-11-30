@@ -3,7 +3,7 @@
 import {createHash} from 'node:crypto';
 import {prepareLegacyDraftPrefill} from '../legacy-draft-prefill.mjs';
 import {resolveScopedReportExam} from '../scoped-legacy-report-exam.mjs';
-import {iemisSubjectKey} from '../iemis-ledger.js';
+import {legacySettingsSubjectKey} from '../preview-v46-mark-settings-migration.mjs';
 import {buildFirstTermSettingsProposal} from './first-term-settings-proposal.mjs';
 const allowed=['6','7','8','9','10'];
 const safeId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
@@ -24,8 +24,8 @@ async function buildFirstTermHistoryEvidence({schoolId,subjects,settings,manifes
   const rows=marks.filter(r=>r.fields.class===classId&&r.fields.subjectId===subjectId).map(r=>r.fields);
   if(!rows.length){counts.noHistory++;continue}
   try{
-   const key=iemisSubjectKey(subject?.name);
-   if(!key||rows.some(r=>r.term!=='1st'||r.termKey!=='first'||String(r.academicYear)!=='2083'||!safeId(r.studentId)||iemisSubjectKey(r.subject)!==key||typeof r.isAbsent!=='boolean'||!Array.isArray(r.scores)||r.scores.length>30))throw Error('Unverified mark identity');
+   const key=legacySettingsSubjectKey(subject?.name,classId);
+   if(!key||rows.some(r=>r.term!=='1st'||r.termKey!=='first'||String(r.academicYear)!=='2083'||!safeId(r.studentId)||legacySettingsSubjectKey(r.subject,classId)!==key||typeof r.isAbsent!=='boolean'||!Array.isArray(r.scores)||r.scores.length>30))throw Error('Unverified mark identity');
    await resolveScopedReportExam({schoolId,classNo:classId,term:'1st',records:rows,readDocument:async path=>{
     const id=path.split('/').pop();return exams.find(r=>r.id===id)?.fields??null;
    },assertCurrent:()=>{}});

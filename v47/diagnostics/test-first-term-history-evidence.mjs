@@ -46,3 +46,28 @@ await assert.rejects(verifyInstalledFirstTermSettings({...installedArgs,marks:[]
 const changed=structuredClone(installedArgs);changed.settings[1].fields.components[0].fullMarks=49;
 await assert.rejects(verifyInstalledFirstTermSettings(changed),/differ from reviewed source/);
 console.log('PASS installed Settings match original reviewed plan and complete historical roster; missing, altered or incomplete history refused; no writes');
+
+ // Match the same verified aliases as the live historical marks reader.
+ // Both directions must work without accepting a different subject or scale.
+ for(const [current,previous] of [
+  ['Health, Physical and Creative Arts','स्वास्थ्य शारीरिक तथा सिर्जनात्मक कला'],
+  ['स्वास्थ्य शारीरिक तथा सिर्जनात्मक कला','Health, Physical and Creative Arts'],
+  ['Social Studies and Human Values Education','सामाजिक अध्ययन तथा मानव मूल्य शिक्षा'],
+  ['सामाजिक अध्ययन तथा मानव मूल्य शिक्षा','Social Studies and Human Values Education']
+ ]){
+  const klass='7';
+  const input={schoolId,subjects:[{id:'s',fields:{schoolId,class:klass,name:current,active:true}}],
+   settings:[{id:'old',fields:{schoolId,classGroup:'6-8',className:klass,subject:current,components:[{name:'Theory',fullMarks:50}],totalFullMarks:50}}],
+   manifests:manifests.map(r=>({...r,fields:{...r.fields,ids:r.id===klass?['p1']:[]}})),
+   exams:[{id:'oldExam',fields:{...exams[0].fields,class:klass}}],
+   marks:[{id:'m1',fields:{...row,class:klass,subject:previous}}]};
+  const snapshot=structuredClone(input);
+  const actual=await compareFirstTermHistory(input);
+  assert.equal(actual.completeCount,1);assert.equal(actual.writeAuthorized,false);
+  assert.deepEqual(input,snapshot);
+  for(const patch of [{subject:'Mathematics'},{totalFullMarks:49},{academicYear:'2082'}]){
+   const mismatch=await compareFirstTermHistory({...input,marks:[{id:'m1',fields:{...input.marks[0].fields,...patch}}]});
+   assert.equal(mismatch.completeCount,0);assert.equal(mismatch.byClass[1].historyConflict,1);
+  }
+ }
+ console.log('PASS bilingual history evidence uses the same verified subject identity as the report reader, with unchanged scope and totals');
