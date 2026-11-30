@@ -125,3 +125,7 @@ assert.match(html,/id="mobileMenuToggle"[^>]*\bhidden\b/);assert.match(readFileS
 }
 
 assert.deepEqual([...html.matchAll(/class="sidebar-icon" data-quick-icon="([^"]+)"/g)].map(m=>m[1]),['1','3','4','5','6','9','7','8','10','other','4','other','other']);console.log('PASS shared Quick Access artwork mappings');
+
+const statSection=html.slice(html.indexOf('id="dashboardMetricCards"'),html.indexOf('class="dashboard-lower-grid"'));
+const statOrder=['data-metric="students"','data-metric="staff"','id="dashboardActiveClassCount"','data-metric="exams"','data-metric="subjects"'];
+assert.ok(statOrder.every((id,i)=>statSection.includes(id)&&(i===0||statSection.indexOf(id)>statSection.indexOf(statOrder[i-1]))),'V46 four original metrics first; V47 Subjects retained');
