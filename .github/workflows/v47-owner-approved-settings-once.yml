@@ -1,0 +1,52 @@
+name: V47 owner-approved one-time first-term Settings creation
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-owner-approved-settings-once.yml'
+permissions:
+  contents: read
+concurrency:
+  group: v47-reviewed-first-term-settings-300160003
+  cancel-in-progress: false
+jobs:
+  create-only:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event.before == '102051242e8652f24184c4829fac15519ff8755b' && github.run_attempt == 1 && github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Confirm one-time owner-authorized scope and tested parent
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = '102051242e8652f24184c4829fac15519ff8755b'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --count '102051242e8652f24184c4829fac15519ff8755b..HEAD')" = 1
+          expected="$(printf '%s\n' '.github/workflows/v47-owner-approved-settings-once.yml' 'v47/diagnostics/create-owner-approved-settings-once.mjs' | sort)"
+          actual="$(git diff --name-only '102051242e8652f24184c4829fac15519ff8755b' HEAD | sort)"
+          test "$actual" = "$expected"
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          test "$(git hash-object v47/firestore.rules)" = '089874e0e441a5555de2d1142e7a180841faf6d7'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm tested create-only transaction and publication boundary
+        run: |
+          node --check v47/diagnostics/create-owner-approved-settings-once.mjs
+          node v47/diagnostics/test-first-term-history-evidence.mjs
+          node v47/test-production-marks-guard.mjs
+          node scripts/test-v47-production-boundary.mjs
+      - name: Install isolated Admin SDK
+        run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Create exactly two owner-approved Settings only
+        env:
+          V47_TARGET_SETTINGS_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_SETTINGS_APPROVAL: 'CREATE REVIEWED FIRST TERM SETTINGS ONLY 300160003'
+          V47_SETTINGS_DIGEST: '7b2e9b62362f5acd17a2beab382b0f2807fc541921a014331c1f37b471576619'
+        run: |
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node v47/diagnostics/create-owner-approved-settings-once.mjs
+          echo 'Owner approved only Class 6 and 7 Computer Science First Term settings for school 300160003; no V46, old marks, other school, Auth, Rules, billing, or publication changes. Emulator transaction already passed in 46339096894; fresh reviewed digest is rechecked inside the live create-only transaction.' >> "$GITHUB_STEP_SUMMARY"
