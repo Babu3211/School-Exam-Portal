@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {readBoundedFinancePage} from './finance-bounded-page-emulator.mjs';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
 import {commitBoundedEmulator,commitVerifiedBoundedEmulator} from './finance-bounded-emulator.mjs';
 import {financeStoragePaths} from './finance-storage-plan.mjs';
@@ -62,7 +63,20 @@ try{
  const x=await commit(maker,command('create','cash-over',0,source('cash-over','expense','1','2083-04-03','cash-over','cash')));
  const y=await commit(maker,command('submit','cash-over',x.record.revision));
  await reject(()=>run(head,command('approve','cash-over',y.record.revision)));ok((await get(p.year)).revision===rev);
+ // Enumerate the approved ledger using stable, bounded pages. No drafts leak to auditors.
+ const read=(token,view='approved',cursor=null,pageSize=25,extra={})=>readBoundedFinancePage({auth,db,idToken:token,request:{...scope,view,cursor,pageSize,...extra}});
+ let page=await read(audit),cursor=page.nextCursor,seen=new Set(page.records.map(r=>r.id)),pageCount=1;
+ ok(page.records.length===25);ok(page.documentReads===29);ok(page.summary.incomePaisa===full.summary.incomePaisa);
+ const stale=cursor;
+ while(cursor){page=await read(audit,'approved',cursor);for(const record of page.records){assert.ok(!seen.has(record.id));assert.equal(record.status,'approved');seen.add(record.id);}assert.ok(page.documentReads<=29);cursor=page.nextCursor;pageCount++;}
+ ok(seen.size===202);ok(pageCount===9);ok(!seen.has('edit-1'));ok(!seen.has('cash-over'));
+ const own=await read(maker,'own',null,50);ok(own.records.length===50);ok(own.records.every(r=>r.own));ok(own.documentReads<=54);
+ const submitted=await read(head,'submitted');ok(submitted.records.length===1);ok(submitted.records[0].id==='cash-over');
+ await reject(()=>read(audit,'own'));await reject(()=>read(audit,'submitted'));await reject(()=>read(maker,'submitted'));await reject(()=>read(outsider));await reject(()=>read(audit,'approved',null,51));await reject(()=>read(head,'approved',stale));await reject(()=>read(audit,'approved',stale,25,{schoolId:'000000052'}));
+ const extra=await commit(maker,command('create','page-change',0,source('page-change','income','1','2083-04-03')));
+ ok(extra.record.status==='draft');await reject(()=>read(audit,'approved',stale));ok((await read(audit)).yearRevision===rev);
  await put(p.grants+'/bounded-maker',{schoolId,uid:'bounded-maker',role:'accountant',active:false});
+ await reject(()=>read(maker,'own'));
  await reject(()=>run(maker,command('create','revoked',0,source('revoked'))));
  ok((await get(other.year)).marker==='untouched');ok(maxReads===7);ok(maxWrites===5);
  ok((await db.collection(p.audit).get()).size===rev);
