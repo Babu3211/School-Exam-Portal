@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {payrollLedgerReports} from './nepal-payroll-ledger-reports.mjs';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
 import {projectPayrollLedger} from './nepal-payroll-ledger-bridge.mjs';
 const schoolId='000000073',fiscalYear='2083/84',scope={schoolId,fiscalYear};
@@ -33,3 +34,18 @@ no(()=>projectPayrollLedger({...args,year:makeYear({asOf:'2083-05-30'})}));
 no(()=>projectPayrollLedger({...args,journals:[j,journal('2083-05')]}));
 no(()=>projectPayrollLedger({...args,journals:[{...j,settlements:j.settlements.map((v,i)=>i?{...v,date:'2084-04-01'}:v)}]}));
 console.log('PASS '+checks+' payroll ledger bridge assertions: scope, mapping, balance, monthly dates, budget, duplicate and no writes');
+
+const reports=payrollLedgerReports(args),pReports=payrollLedgerReports({...args,journals:[journal('2083-04',false)]});
+eq(reports.dashboard.loadedMonths,1);eq(reports.dashboard.elapsedMonths,3);eq(reports.dashboard.missingMonths,['2083-05','2083-06']);
+eq(reports.timeline.map(r=>[r.month,r.loaded,r.expensePaisa,r.bankOutflowPaisa,r.pendingPaisa]),[['2083-04',true,110000,80000,30000],['2083-05',false,0,0,30000],['2083-06',false,0,30000,0]]);
+eq(reports.dashboard.projectedCashBankPaisa,90000);eq(reports.dashboard.totalExpensePaisa,110000);eq(reports.dashboard.trialBalanced,true);
+eq(pReports.dashboard.outstandingPaisa,30000);eq(pReports.timeline.at(-1).pendingPaisa,30000);
+eq(reports.reports.monthly.rows.at(-1),['जम्मा / अन्तिम बाँकी','',1100,1100,300,300,0]);
+eq(reports.reports.budget.rows[0],['salary','salary',1500,0,1000,1000,500]);
+eq(reports.reports.bank.rows.at(-1).slice(-2),[300,900]);eq(reports.reports.trial.rows.at(-1),['','जम्मा',2000,2000]);
+eq(reports.reports.accountMonthly.rows.find(r=>r[0]==='2083-06'&&r[1]==='epf').slice(-2),[300,0]);
+eq(Object.values(reports.reports).every(r=>r.rows.every(row=>row.length===r.headers.length)),true);
+eq(Object.values(reports.reports).every(r=>r.metadata.some(s=>s.includes('आधिकारिक होइन'))&&r.filename.endsWith('.xlsx')),true);
+eq(reports.executionAllowed,false);eq(reports.postingAuthorized,false);eq(args,original);
+no(()=>payrollLedgerReports({...args,journals:[j,j]}));
+console.log('PASS '+checks+' total ledger bridge and report assertions');
