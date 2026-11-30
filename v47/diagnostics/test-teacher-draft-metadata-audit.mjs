@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {planTeacherDraftMetadata,summarizeTeacherDraftMetadata} from './teacher-draft-metadata-audit.mjs';
+const schoolId='999990001',school={id:schoolId,active:true,rosterManifestMode:'ready'},uid='syntheticTeacher',subjectId='math',classId='6';
+const a=(subjectId,active=true)=>({id:[schoolId,uid,classId,subjectId].join(':'),fields:{schoolId,uid,classId,subjectId,active}});
+const base={schoolId,school,assignments:[a('math'),a('attendance'),a('inactive',false),a('unknown')],members:[{id:uid,fields:{schoolId,uid,active:true,role:'teacher'}}],subjects:[{id:subjectId,fields:{schoolId,class:classId,active:true}}],manifests:[{id:classId,fields:{schoolId,classId,ids:['synthetic1','synthetic2']}}]};
+const plan=planTeacherDraftMetadata(base);
+assert.equal(plan.rows.length,4);assert.equal(plan.counts.excludedAttendance,1);assert.equal(plan.counts.excludedInactive,1);assert.equal(plan.counts.invalidDuty,1);
+const stored=row=>({format:'smss-v47-teacher-class-draft-v1',state:'draft',schoolId,classId,subjectId,examId:row.examId,settingsId:row.draftId,updatedBy:uid,revision:1,rosterCount:2});
+const responses=plan.rows.map((row,i)=>({path:row.path,fields:i===0?stored(row):i===1?null:i===2?{...stored(row),schoolId:'12345'}:{...stored(row),rosterCount:3}}));
+const report=summarizeTeacherDraftMetadata(plan,responses);
+assert.equal(report.checked,4);assert.equal(report.missing,1);assert.equal(report.savedMetadata,2);assert.equal(report.invalidMetadata,1);assert.equal(report.rosterCountMismatch,1);
+assert.equal(report.publicationAuthorized,false);assert.equal(report.marksInspected,false);
+assert.ok(!JSON.stringify(report).includes(uid));assert.ok(!JSON.stringify(report).includes('synthetic1'));
+assert.throws(()=>summarizeTeacherDraftMetadata(plan,responses.slice(1)),/Exact/);
+assert.throws(()=>summarizeTeacherDraftMetadata(plan,[...responses.slice(0,3),responses[0]]),/Duplicate/);
+assert.throws(()=>planTeacherDraftMetadata({...base,school:{...school,active:false}}));
+assert.throws(()=>planTeacherDraftMetadata({...base,assignments:[a('math'),a('math')]}));
+console.log('PASS teacher metadata audit: exact assignment scope, attendance exclusion, missing/invalid/mismatched drafts, bounded response, zero identity or marks output');
