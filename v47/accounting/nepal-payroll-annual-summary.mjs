@@ -40,7 +40,7 @@ export function annualPayrollSummary({schoolId,fiscalYear,documents}){
   for(const k of fields)totals[k]=add(totals[k],monthly[k]);
   monthRows.push({month:d.month,status:d.complete?'complete':'incomplete',approvedCount:d.rows.length,expectedCount:d.expectedCount,...monthly});
  }
- return {format:'smss-annual-payroll-summary-v1',schoolId,fiscalYear,revision,months:months.map(month=>monthRows.find(x=>x.month===month)??{month,status:'not-loaded',approvedCount:null,expectedCount:null}),staff:[...people.values()].sort((a,b)=>a.staffName.localeCompare(b.staffName,'ne')||a.staffId.localeCompare(b.staffId)),totals,funds:[...funds].map(([componentId,amountPaisa])=>({componentId,name:PAYROLL_COMPONENTS.find(c=>c.id===componentId).name,amountPaisa})),complete:monthRows.length===12&&monthRows.every(x=>x.status==='complete'),emulatorOnly:true,officialReport:false,paymentAuthorized:false};
+ return {format:'smss-annual-payroll-summary-v1',schoolId,fiscalYear,revision,months:months.map(month=>monthRows.find(x=>x.month===month)??{month,status:'not-loaded',approvedCount:null,expectedCount:null}),staff:[...people.values()].sort((a,b)=>a.staffName.localeCompare(b.staffName,'ne')||a.staffId.localeCompare(b.staffId)),totals,funds:[...funds].map(([componentId,amountPaisa])=>({componentId,name:PAYROLL_COMPONENTS.find(c=>c.id===componentId).name,amountPaisa})),complete:monthRows.length===12&&monthRows.every(x=>x.status==='complete'),emulatorOnly:true,officialReport:false,postingAuthorized:false,paymentAuthorized:false};
 }
 export function annualPayrollSheet(a){
  if(a?.format!=='smss-annual-payroll-summary-v1'||a.emulatorOnly!==true||a.paymentAuthorized!==false)throw Error('वार्षिक प्रतिवेदन मिलेन।');
