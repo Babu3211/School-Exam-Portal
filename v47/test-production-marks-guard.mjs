@@ -47,3 +47,16 @@ assert.ok(rosterScript.includes("key.project_id!==projectId"));
 assert.ok(rosterScript.includes("expectedStudents:192"));
 assert.ok(rosterScript.includes("gitBlob(files[0].content)!==reviewedRules"));
 console.log('PASS exact live roster candidate requires separate manual consent and exact plan/rules');
+
+const settingsWorkflow=readFileSync(new URL('../.github/workflows/v47-reviewed-first-term-settings.yml',import.meta.url),'utf8');
+const settingsScript=read('diagnostics/create-reviewed-first-term-settings.mjs');
+assert.doesNotMatch(settingsWorkflow,/^  push:/m);
+assert.ok(settingsWorkflow.includes("github.event_name == 'workflow_dispatch'"));
+assert.ok(settingsWorkflow.includes("inputs.approval == 'CREATE REVIEWED FIRST TERM SETTINGS ONLY 300160003'"));
+assert.ok(settingsScript.includes("process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'"));
+assert.ok(settingsScript.includes("key.project_id!==projectId"));
+assert.ok(settingsScript.includes('7b2e9b62362f5acd17a2beab382b0f2807fc541921a014331c1f37b471576619'));
+const settingsExecutor=read('server-reviewed-first-term-settings-create.mjs');
+assert.match(settingsExecutor,/tx\.create\(root\.collection\('mark_settings'\)/);
+assert.doesNotMatch(settingsExecutor,/tx\.(?:set|update|delete)\(/);
+console.log('PASS exact reviewed first-term Settings operation is manual only and create-only; no raw marks or publication writes');
