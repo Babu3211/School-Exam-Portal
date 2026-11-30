@@ -21,7 +21,7 @@ jobs:
           node-version: '22'
       - run: node v47/diagnostics/test-first-term-settings-proposal.mjs
       - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
-      - name: Read only subject and component maxima for owner review
+      - name: Diagnose only unresolved subjects using existing class-specific source names and maxima
         env:
           V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
         run: node v47/diagnostics/live-settings-review-sheet.mjs

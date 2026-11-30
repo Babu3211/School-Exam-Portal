@@ -30,3 +30,18 @@ console.log('PASS exact first-term proposal uses existing editor, preserves coll
  assert.doesNotMatch(JSON.stringify(sheet),/"subjectId"|"sourceId"|"studentId"|"uid"/);
  console.log('PASS complete subject-only settings review sheet and primary full marks not double counted');
 }
+
+{
+ const {unresolvedFirstTermSettings}=await import('./first-term-settings-proposal.mjs');
+ const review=unresolvedFirstTermSettings(args);
+ assert.equal(review.unresolvedCount,1);
+ assert.equal(review.rows[0].subject,'Mathematics');
+ assert.equal(review.rows[0].reason,'no_matching_legacy_setting');
+ assert.equal(review.rows[0].availableLegacySettings[0].sourceSubject,'Science');
+ assert.equal(review.rows[0].availableLegacySettings[0].sameNormalizedSubject,false);
+ assert.equal(review.writeAuthorized,false);
+ const duplicate=unresolvedFirstTermSettings({...args,settings:[legacy,{...legacy,id:'other'}]});
+ assert.equal(duplicate.rows.find(r=>r.subject==='Science').reason,'ambiguous_legacy_setting');
+ assert.doesNotMatch(JSON.stringify(review),/"sourceId"|"studentId"|"subjectId"|"uid"/);
+ console.log('PASS unresolved-only reason and exact same-class legacy inventory; no inferred settings');
+}

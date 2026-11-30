@@ -1,7 +1,7 @@
 // Bounded V47 subject/settings metadata only. No student, marks, Auth,
 // drafts or roster reads; no database writes. Independent V46 parity pending.
 import {createRequire} from 'node:module';
-import {firstTermSettingsReviewSheet} from './first-term-settings-proposal.mjs';
+import {unresolvedFirstTermSettings} from './first-term-settings-proposal.mjs';
 const projectId='smss-exam-portal-v47',schoolId='300160003';
 if(process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('Exact V47 scope required');
 const raw=process.env.V47_TARGET_AUDIT_CREDENTIAL;delete process.env.V47_TARGET_AUDIT_CREDENTIAL;
@@ -23,10 +23,10 @@ try{
    return snap.docs.map(d=>({id:d.id,fields:d.data()}));
   };
   const [subjects,settings]=await Promise.all([list('subjects',1000,['schoolId','class','name','active']),list('mark_settings',4000,['schoolId','id','classId','subjectId','examId','active','components','classGroup','className','subject','totalFullMarks','term','examName'])]);
-  return firstTermSettingsReviewSheet({schoolId,subjects,settings});
+  return unresolvedFirstTermSettings({schoolId,subjects,settings});
  },{readOnly:true});
- console.log('SETTINGS REVIEW SHEET: '+JSON.stringify({...sheet,rows:undefined}));
- for(const row of sheet.rows)console.log('SUBJECT REVIEW: '+JSON.stringify(row));
+ console.log('UNRESOLVED SETTINGS REVIEW: '+JSON.stringify({...sheet,rows:undefined}));
+ for(const row of sheet.rows)console.log('UNRESOLVED SUBJECT: '+JSON.stringify(row));
  console.log('ZERO WRITES; NO STUDENT OR MARK READS; V46 SOURCE COMPARISON AND APPROVAL PENDING');
 }catch(e){console.error('Settings review stopped: '+String(e?.code??'guard').replace(/[^A-Za-z0-9_-]/g,'').slice(0,60));process.exitCode=1}
 finally{await deleteApp(app)}

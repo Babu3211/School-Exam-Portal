@@ -1,7 +1,7 @@
 // Exact proposed first-term settings from the existing Admin legacy editor.
  // No writes, no term inference, no official grade approval.
 import {createHash} from 'node:crypto';
-import {prepareLegacySettingsEditor} from '../preview-v46-mark-settings-migration.mjs';
+import {prepareLegacySettingsEditor,legacySettingsSubjectKey,legacySettingsClassValue} from '../preview-v46-mark-settings-migration.mjs';
 import {validateSchoolId} from '../school-paths.mjs';
 const groups={'1-3':['1','2','3'],'4-5':['4','5'],'6-8':['6','7','8'],'9-10':['9','10']};
 export function buildFirstTermSettingsProposal({schoolId,subjects,settings}){
@@ -53,4 +53,34 @@ export function firstTermSettingsReviewSheet(args){
  }
  rows.sort((a,b)=>Number(a.classId)-Number(b.classId)||a.subject.localeCompare(b.subject,'en'));
  return {schoolId:args.schoolId,term:'1st',academicYear:'2083',proposalDigest:summary.digest,rows,sourceV46Compared:false,termAssignmentApproved:false,writeAuthorized:false,officialPublicationAuthorized:false};
+}
+
+// Focus only on unresolved subject settings. Show exact existing names and
+// component maxima in the same class/group; never choose a different subject,
+// derive a missing maximum, or convert a proposed alias into a saved setting.
+export function unresolvedFirstTermSettings(args){
+ const review=firstTermSettingsReviewSheet(args),rows=[];
+ for(const row of review.rows.filter(r=>r.status==='manual_review_required')){
+  const {classId,subject}=row,group=Object.keys(groups).find(g=>groups[g].includes(classId));
+  const catalog=args.subjects.filter(s=>s.fields.class===classId).map(s=>({id:s.id,name:s.fields.name,active:s.fields.active}));
+  const matches=catalog.filter(s=>s.active===true&&s.name===subject);
+  const records=args.settings.filter(r=>r.fields.classGroup===group);
+  let reason='ambiguous_catalogue_identity';
+  if(matches.length===1){
+   try{prepareLegacySettingsEditor({schoolId:args.schoolId,classId,subjectId:matches[0].id,examId:'1st',subjects:catalog,records});throw Error('Unexpected resolved subject')}
+   catch(e){
+    const message=String(e.message);
+    reason=message==='No matching saved legacy settings'?'no_matching_legacy_setting':message==='Multiple preferred legacy settings'?'ambiguous_legacy_setting':message==='Legacy subject identity is ambiguous'?'ambiguous_catalogue_identity':message==='Invalid legacy class-specific scope'?'invalid_legacy_class_scope':'invalid_or_unsupported_components';
+   }
+  }
+  const inventory=records.filter(({fields:d})=>!['classId','subjectId','examId','term','examName'].some(k=>d[k]!==undefined&&d[k]!==null&&d[k]!=='')&&(!String(d.className??'').trim()||legacySettingsClassValue(d.className)===classId)).map(({fields:d})=>({
+   sourceSubject:typeof d.subject==='string'?d.subject:'',
+   sourceScope:String(d.className??'').trim()?'Class-specific':'Group fallback',
+   sameNormalizedSubject:legacySettingsSubjectKey(d.subject,classId)===legacySettingsSubjectKey(subject,classId),
+   components:Array.isArray(d.components)&&d.components.length<=6?d.components.map(c=>({name:typeof c?.name==='string'?c.name:'',fullMarks:typeof c?.fullMarks==='number'&&Number.isFinite(c.fullMarks)?c.fullMarks:null})):null
+  }));
+  inventory.sort((a,b)=>a.sourceSubject.localeCompare(b.sourceSubject,'en'));
+  rows.push({classId,subject,reason,availableLegacySettings:inventory});
+ }
+ return {schoolId:args.schoolId,term:'1st',unresolvedCount:rows.length,rows,sourceV46Compared:false,writeAuthorized:false};
 }
