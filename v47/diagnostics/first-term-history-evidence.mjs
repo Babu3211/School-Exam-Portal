@@ -55,3 +55,29 @@ export async function prepareExactFirstTermSettingsCreation({expectedDigest,expe
  if(summary.completeDigest!==expectedDigest||summary.completeCount!==expectedCount)throw Error('Reviewed settings plan changed; no creation allowed');
  return {schoolId:args.schoolId,term:'1st',academicYear:'2083',digest:summary.completeDigest,createOnly:supported.map(c=>c.settings),count:supported.length,sourceV46Compared:false,writeAuthorized:false,publicationAuthorized:false};
 }
+
+// Verify the actual installed documents against the ORIGINAL reviewed plan,
+// with the exact scoped installations removed only from the in-memory
+// proposal inventory. The history classifier must still match every pupil.
+// No mutation of the input inventory or Firestore documents.
+export async function verifyInstalledFirstTermSettings({expectedDigest,expectedScopes,...args}){
+ if(!Array.isArray(expectedScopes)||expectedScopes.length<1||expectedScopes.length>5||expectedScopes.some(s=>!s||!allowed.includes(s.classId)||typeof s.subject!=='string'||!s.subject.trim())||new Set(expectedScopes.map(s=>JSON.stringify([s.classId,s.subject]))).size!==expectedScopes.length)throw Error('Exact installed Settings scopes required');
+ const installed=expectedScopes.map(scope=>{
+  const matches=args.subjects.filter(r=>r.fields?.schoolId===args.schoolId&&r.fields?.class===scope.classId&&r.fields?.name===scope.subject&&r.fields?.active===true);
+  if(matches.length!==1)throw Error('Installed subject identity mismatch');
+  const id=scope.classId+'_'+matches[0].id+'_1st';
+  const records=args.settings.filter(r=>r.id===id);
+  if(records.length!==1)throw Error('Installed Settings missing or duplicated');
+  return records[0];
+ });
+ const ids=new Set(installed.map(r=>r.id));
+ const plan=await prepareExactFirstTermSettingsCreation({...args,settings:args.settings.filter(r=>!ids.has(r.id)),expectedDigest,expectedCount:installed.length});
+ const rows=installed.map((r,i)=>{
+  const expected=plan.createOnly.find(s=>s.id===r.id);
+  const actual=r.fields;
+  if(!expected||!actual||['id','schoolId','classId','subjectId','examId','active'].some(k=>actual[k]!==expected[k])||!Array.isArray(actual.components)||actual.components.length!==expected.components.length||actual.components.some((c,j)=>['key','name','fullMarks'].some(k=>c[k]!==expected.components[j][k])))throw Error('Installed Settings differ from reviewed source');
+  const roster=args.manifests.find(m=>m.id===expected.classId)?.fields;
+  return {...expectedScopes[i],rosterCount:roster.ids.length,totalFullMarks:actual.components.reduce((n,c)=>n+c.fullMarks,0)};
+ });
+ return {schoolId:args.schoolId,term:'1st',academicYear:'2083',verifiedCount:rows.length,rows,reviewedDigest:expectedDigest,sourceV46Compared:false,readOnly:true,writeAuthorized:false,publicationAuthorized:false};
+}

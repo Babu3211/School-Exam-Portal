@@ -26,7 +26,7 @@ jobs:
           node v47/diagnostics/test-first-term-history-evidence.mjs
       - name: Install isolated Admin SDK
         run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
-      - name: Verify two newly created Settings and remaining publication entry coverage (read only)
+      - name: Verify installed Settings against original reviewed digest and full historical rosters (read only)
         env:
           V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
         run: node v47/diagnostics/check-live-publication-entry-coverage.mjs

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {compareFirstTermHistory,prepareExactFirstTermSettingsCreation} from './first-term-history-evidence.mjs';
+import {compareFirstTermHistory,prepareExactFirstTermSettingsCreation,verifyInstalledFirstTermSettings} from './first-term-history-evidence.mjs';
 const schoolId='12345678';
 const subjects=[{id:'s',fields:{schoolId,class:'9',name:'Science',active:true}}];
 const settings=[{id:'old',fields:{schoolId,classGroup:'9-10',className:'9',subject:'Science',components:[{name:'Theory',fullMarks:50}],totalFullMarks:50}}];
@@ -35,3 +35,14 @@ await assert.rejects(prepareExactFirstTermSettingsCreation({...approved,expected
 await assert.rejects(prepareExactFirstTermSettingsCreation({...approved,marks:[]}),/plan changed/);
 await assert.rejects(prepareExactFirstTermSettingsCreation({...approved,settings:[...settings,{id:'9_s_1st',fields:plan.createOnly[0]}]}),/plan changed/);
 console.log('PASS exact create-only settings plan, stale or existing targets refused; no write authority');
+
+const installedArgs={...approved,expectedScopes:[{classId:'9',subject:'Science'}],settings:[...settings,{id:plan.createOnly[0].id,fields:plan.createOnly[0]}]};
+const installed=await verifyInstalledFirstTermSettings(installedArgs);
+assert.equal(installed.verifiedCount,1);assert.deepEqual(installed.rows,[{classId:'9',subject:'Science',rosterCount:1,totalFullMarks:50}]);
+assert.equal(installed.writeAuthorized,false);assert.equal(installed.publicationAuthorized,false);
+assert.doesNotMatch(JSON.stringify(installed),/p1|studentId|obtained|sourceId|subjectId/);
+await assert.rejects(verifyInstalledFirstTermSettings({...installedArgs,settings}),/missing or duplicated/);
+await assert.rejects(verifyInstalledFirstTermSettings({...installedArgs,marks:[]}),/plan changed/);
+const changed=structuredClone(installedArgs);changed.settings[1].fields.components[0].fullMarks=49;
+await assert.rejects(verifyInstalledFirstTermSettings(changed),/differ from reviewed source/);
+console.log('PASS installed Settings match original reviewed plan and complete historical roster; missing, altered or incomplete history refused; no writes');

@@ -1,6 +1,6 @@
 // Dedicated V47 read-only transaction; never create any draft or publish.
 import {createRequire} from 'node:module';
-import {compareFirstTermHistory} from './first-term-history-evidence.mjs';
+import {compareFirstTermHistory,verifyInstalledFirstTermSettings} from './first-term-history-evidence.mjs';
 import {planFirstTermSettings} from './first-term-settings-proposal.mjs';
 import {summarizePublicationEntryCoverage} from './publication-entry-coverage.mjs';
 const projectId='smss-exam-portal-v47',schoolId='300160003';
@@ -46,11 +46,13 @@ try{
   const marks=markSnap.docs.map(d=>({id:d.id,fields:d.data()}));
   const exams=await list('exams',500,['schoolId','class','term','termKey','academicYear','active']);
   const history=await compareFirstTermHistory({schoolId,subjects,settings,manifests,marks,exams});
-  return {coverage,proposal,history};
+  const installed=await verifyInstalledFirstTermSettings({schoolId,subjects,settings,manifests,marks,exams,expectedDigest:'7b2e9b62362f5acd17a2beab382b0f2807fc541921a014331c1f37b471576619',expectedScopes:[{classId:'6',subject:'Computer Science'},{classId:'7',subject:'Computer Science'}]});
+  return {coverage,proposal,history,installed};
  },{readOnly:true});
  console.log('PUBLICATION ENTRY COVERAGE (aggregate only): '+JSON.stringify(result.coverage));
  console.log('FIRST TERM SETTINGS PROPOSAL (aggregate only): '+JSON.stringify(result.proposal));
  console.log('FIRST TERM HISTORY EVIDENCE (aggregate and subject configuration review only): '+JSON.stringify(result.history));
+ console.log('INSTALLED FIRST TERM SETTINGS HISTORY MATCH (aggregate only): '+JSON.stringify(result.installed));
  console.log('READ ONLY TRANSACTION; ZERO WRITES; NO STUDENT MARKS OR IDENTITIES; NOT SOURCE PARITY OR PUBLICATION APPROVAL');
 }catch(e){console.error('Entry coverage stopped: '+String(e?.code??'guard').replace(/[^A-Za-z0-9_-]/g,'').slice(0,60));process.exitCode=1}
 finally{await deleteApp(app)}
