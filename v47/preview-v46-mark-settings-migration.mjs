@@ -83,3 +83,30 @@ export function prepareLegacySettingsEditor({schoolId,classId,subjectId,examId,s
  if(settings.components.some(c=>/[,\r\n]/.test(c.name)))throw Error('Legacy component label requires manual entry');
  return Object.freeze({settings,sourceId:source.id,sourceSubject:source.fields.subject,sourceScope:exact.length?'Class-specific':'Group fallback',writeAuthorized:false,requiresManualApproval:true});
 }
+
+ // Present a bounded, read-only explanation when the strict editor refuses
+ // a source. This never selects an ambiguous source or prepares a write.
+ export function explainLegacySettingsReview({schoolId,classId,subjectId,examId,subjects,records},error){
+  const message=String(error?.message??'');
+  const reason=message==='No matching saved legacy settings'?'missing':message==='Multiple preferred legacy settings'?'multiple':message==='Legacy subject identity is ambiguous'?'identity':message==='Invalid legacy class-specific scope'?'scope':'invalid';
+  const labels={missing:'मिल्ने पुरानो Settings भेटिएन। विद्यालयको प्रमाणित शीर्षक र पूर्णाङ्कबाट मात्र नयाँ सेटिङ बनाउनुहोस्।',multiple:'एकभन्दा बढी समान विषयका पुराना Settings भेटिए। कुनै एक अभिलेख स्वतः छानिएको छैन।',identity:'विषयको पहिचान अस्पष्ट छ। दर्ता भएका विषय जाँच्नुहोस्।',scope:'पुरानो Settings को कक्षा पहिचान अमान्य छ।',invalid:'पुरानो शीर्षक वा पूर्णाङ्क प्रमाणित भएन। मूल अभिलेख जाँच्नुहोस्।'};
+  const result={reason,notice:labels[reason],sources:[]};
+  // Do not show data from malformed, foreign, or ambiguous catalogue scopes.
+  if(reason!=='multiple'||!Array.isArray(subjects)||!Array.isArray(records)||records.length>200)return result;
+  const group=Object.keys(groups).find(g=>groups[g].includes(classId));
+  const sub=subjects.find(s=>s.id===subjectId&&s.active===true);
+  const key=legacySettingsSubjectKey(sub?.name,classId);
+  if(!group||!key||subjects.filter(s=>s.active===true&&legacySettingsSubjectKey(s.name,classId)===key).length!==1||records.some(r=>r.fields?.schoolId!==schoolId||r.fields?.classGroup!==group))return result;
+  const candidates=records.filter(({fields:d})=>legacySettingsSubjectKey(d.subject,classId)===key&&!['classId','subjectId','examId','term','examName'].some(k=>hasLegacyValue(d[k])));
+  const exact=candidates.filter(({fields:d})=>legacySettingsClassValue(d.className)===classId);
+  const preferred=exact.length?exact:candidates.filter(({fields:d})=>!hasLegacyValue(d.className));
+  if(preferred.length<2||preferred.length>10)return result;
+  for(const source of preferred){
+   try{
+    const candidate=prepareLegacySettingsEditor({schoolId,classId,subjectId,examId,subjects,records:[source]});
+    const pair=Number(classId)<=5&&isLegacyPrimaryAchievement(source.fields);
+    result.sources.push({name:candidate.sourceSubject,components:candidate.settings.components.map(c=>({name:c.name,fullMarks:c.fullMarks})),fullMarks:pair?candidate.settings.components.find(c=>c.key==='obtained').fullMarks:candidate.settings.components.reduce((n,c)=>n+c.fullMarks,0)});
+   }catch{result.sources.push({name:String(source.fields.subject),invalid:true})}
+  }
+  return result;
+ }

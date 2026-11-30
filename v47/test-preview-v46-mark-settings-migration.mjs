@@ -62,3 +62,24 @@ console.log('PASS V46 source precedence editor: saved maxima, scope, duplicates,
  assert.equal(prepareLegacySettingsEditor({...scope,records:[group,{id:'other',fields:{...base,className:'कक्षा १०'}}]}).sourceId,'group');
 }
 console.log('PASS normalized legacy class identity: exact precedence, duplicates, malformed scope refused, valid group fallback');
+
+ {
+  const {explainLegacySettingsReview}=await import('./preview-v46-mark-settings-migration.mjs');
+  const schoolId='12345',classId='2',subjectId='sero',examId='1st';
+  const subjects=[{id:subjectId,name:'Hamro Serofero',active:true}];
+  const parts=[{name:'No. of Learning Achievement',fullMarks:33},{name:'Full Marks',fullMarks:132},{name:'Obtained Learning Achievement',fullMarks:132}];
+  const records=['Hamro Serofero','सेरोफेरो'].map((subject,i)=>({id:'old'+i,fields:{schoolId,classGroup:'1-3',className:classId,subject,components:parts}}));
+  const args={schoolId,classId,subjectId,examId,subjects,records};
+  const before=structuredClone(args);
+  let error;try{prepareLegacySettingsEditor(args)}catch(e){error=e}
+  assert.match(error.message,/Multiple preferred/);
+  const detail=explainLegacySettingsReview(args,error);
+  assert.equal(detail.reason,'multiple');assert.deepEqual(detail.sources.map(s=>s.fullMarks),[132,132]);
+  assert.deepEqual(detail.sources.map(s=>s.name),['Hamro Serofero','सेरोफेरो']);
+  assert.deepEqual(args,before);
+  assert.throws(()=>prepareLegacySettingsEditor(args),/Multiple preferred/);
+  assert.deepEqual(explainLegacySettingsReview({...args,records:[]},new Error('No matching saved legacy settings')).sources,[]);
+  assert.equal(explainLegacySettingsReview({...args,records:[]},new Error('No matching saved legacy settings')).reason,'missing');
+  assert.deepEqual(explainLegacySettingsReview({...args,records:[{...records[0],fields:{...records[0].fields,schoolId:'99999'}},records[1]]},error).sources,[]);
+  console.log('PASS unresolved Settings review: duplicate bilingual sources visible without selecting, primary derived maximum correct, missing/foreign data protected');
+ }

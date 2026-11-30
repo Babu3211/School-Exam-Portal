@@ -4,7 +4,7 @@ import {studentDisplayName} from './student-display-name.mjs';
 import {loadAdminLegacyMarks} from './assigned-legacy-marks.mjs';
 import {prepareLegacyDraftPrefill,legacyDraftPrefillStatus} from './legacy-draft-prefill.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
-import {prepareLegacySettingsEditor} from './preview-v46-mark-settings-migration.mjs';
+import {prepareLegacySettingsEditor,explainLegacySettingsReview} from './preview-v46-mark-settings-migration.mjs';
 import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
@@ -235,26 +235,35 @@ async function readLegacyClassPreview(){
   check();const row={subjectId:subject.id,subject:subject.name,status:'Review required',source:'',settings:null};
   if(existing.some(r=>r.fields.subjectId===subject.id||r.id===classId+'_'+subject.id+'_'+examId)){row.status='Existing — protected';rows.push(row);continue}
   let candidate;
-  try{candidate=prepareLegacySettingsEditor({schoolId:selectedSchoolId,classId,subjectId:subject.id,examId,subjects,records})}catch{rows.push(row);continue}
+  const input={schoolId:selectedSchoolId,classId,subjectId:subject.id,examId,subjects,records};
+  try{candidate=prepareLegacySettingsEditor(input)}catch(error){
+   const detail=explainLegacySettingsReview(input,error);
+   row.source=detail.notice+(detail.sources.length?' '+detail.sources.map(s=>s.name+': '+(s.invalid?'अमान्य':s.components.map(c=>c.name+' / '+c.fullMarks).join(' | ')+'; Full Marks: '+s.fullMarks)).join(' ; '):'');
+   rows.push(row);continue
+  }
   const snap=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',candidate.settings.id));check();
   if(snap.exists()){row.status='Existing — protected';rows.push(row);continue}
   rows.push({...row,status:'Ready',source:candidate.sourceSubject+' ('+candidate.sourceScope+')',sourceId:candidate.sourceId,settings:candidate.settings});
  }
  await verify();check();return rows;
 }
-$('previewLegacyClass').onclick=async()=>{
- if(busy||actor?.role!=='school_admin')return;
- const attempt=epoch;clearLegacyClass();lock(true);$('legacyClassStatus').textContent='कक्षाका Settings जाँच हुँदैछन्…';
- try{
-  const rows=await readLegacyClassPreview();if(attempt!==epoch)return;
+function renderLegacyClassRows(rows){
+ $('legacyClassRows').replaceChildren();
   legacyClassPreview=rows;
   for(const row of rows){
    const tr=document.createElement('tr'),select=document.createElement('td');
    if(row.status==='Ready'){const input=document.createElement('input');input.type='checkbox';input.value=row.subjectId;input.setAttribute('aria-label',row.subject);input.onchange=()=>lock(false);select.append(input)}
    tr.append(select);
-   for(const value of [row.subject,row.status,row.settings?row.source+' — '+row.settings.components.map(c=>c.name+' / '+c.fullMarks).join(' | '):'—']){const td=document.createElement('td');td.textContent=value;tr.append(td)}
+   for(const value of [row.subject,row.status,row.settings?row.source+' — '+row.settings.components.map(c=>c.name+' / '+c.fullMarks).join(' | '):row.source||'—']){const td=document.createElement('td');td.textContent=value;tr.append(td)}
    $('legacyClassRows').append(tr);
   }
+}
+$('previewLegacyClass').onclick=async()=>{
+ if(busy||actor?.role!=='school_admin')return;
+ const attempt=epoch;clearLegacyClass();lock(true);$('legacyClassStatus').textContent='कक्षाका Settings जाँच हुँदैछन्…';
+ try{
+  const rows=await readLegacyClassPreview();if(attempt!==epoch)return;
+  renderLegacyClassRows(rows);
   $('legacyClassStatus').textContent=rows.filter(x=>x.status==='Ready').length+' विषय समीक्षा र सिर्जनाका लागि उपलब्ध छन्। स्वतः कुनै Settings सुरक्षित हुँदैन।';
  }catch(e){if(attempt===epoch)$('legacyClassStatus').textContent='कक्षाका Settings उपलब्ध भएनन्: '+neError(e)}
  finally{if(attempt===epoch)lock(false)}
@@ -271,7 +280,15 @@ $('createLegacyClass').onclick=async()=>{
   if(attempt!==epoch||actor!==member)throw Error('Session changed');
   for(const row of rows){const now=fresh.find(r=>r.subjectId===row.subjectId);if(!now||now.status!=='Ready'||now.sourceId!==row.sourceId||JSON.stringify(now.settings)!==JSON.stringify(row.settings))throw Error('Settings or source changed; review again')}
   const result=await createNewSubjectExamSettings({db,api,actor:member,settings:rows[0].settings,additionalSubjects:rows.slice(1).map(r=>r.settings)});
-  if(attempt===epoch){clearLegacyClass();clearSettingsAudit();invalidateClassMarks();clearLegacySettingsEditor();$('legacyClassStatus').textContent=result.createdCount+' विषयका Settings सिर्जना भए।'}
+  if(attempt===epoch&&actor===member){
+   const created=new Set(rows.map(r=>r.subjectId));
+   // Retain the immediately preceding server review, with only the successfully
+   // committed targets marked protected. A later Create always re-reads it.
+   const remaining=fresh.map(row=>created.has(row.subjectId)?{...row,status:'Existing — protected',settings:null,source:'Settings created'}:row);
+   clearSettingsAudit();invalidateClassMarks();clearLegacySettingsEditor();
+   renderLegacyClassRows(remaining);
+   $('legacyClassStatus').textContent=result.createdCount+' विषयका Settings सिर्जना भए। '+remaining.filter(r=>r.status==='Ready').length+' विषय समीक्षा र सिर्जनाका लागि बाँकी छन्। अर्को Save अघि पुनः जाँच हुनेछ।';
+  }
  }catch(e){if(attempt===epoch){clearLegacyClass();$('legacyClassStatus').textContent='सेटिङ सिर्जना भएन। पुनः समीक्षा गर्नुहोस्: '+neError(e)}}
  finally{if(attempt===epoch)lock(false)}
 };
