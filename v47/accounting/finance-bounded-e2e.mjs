@@ -6,6 +6,8 @@ import {auxiliaryExcelPage} from './finance-auxiliary-report.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
 import {commitBankSettingEmulator,readBankSettingsEmulator} from './nepal-payroll-bank-settings-emulator.mjs';
 import {readPayrollJournalPreview} from './nepal-payroll-journal-emulator.mjs';
+import {commitFundIdentifierEmulator,readIdentifiedFundSheetEmulator} from './nepal-payroll-fund-identifiers-emulator.mjs';
+import {epfFatwariReviewWorkbook} from './nepal-payroll-epf-fatwari-review.mjs';
 import {preparePayrollPostingRehearsal,commitPayrollPostingRehearsal} from './nepal-payroll-posting-emulator.mjs';
 import {commitPayrollFundEvidence,readPayrollFundEvidence} from './nepal-payroll-fund-evidence-emulator.mjs';
 import {commitPayrollBankEvidence,readPayrollBankEvidence} from './nepal-payroll-bank-evidence-emulator.mjs';
@@ -411,6 +413,22 @@ try{
  pk((await db.collection(receipts).get()).size===3);assert.deepEqual(await get(p.year),chart);postChecks++;
  pk(!JSON.stringify(saved).includes('00001234'));pk((await get(other.year)).marker==='untouched');
  console.log('PASS '+postChecks+' authenticated payroll overlay, atomic replay denial and later fund settlement assertions');
+ // Read a populated EPF report from the actual approved register and indexed
+ // member directory, not a mocked browser response.
+ let epfChecks=0;const epok=x=>{assert.ok(x);epfChecks++},epno=async f=>{await assert.rejects(f);epfChecks++};
+ const epfRead=token=>readIdentifiedFundSheetEmulator({auth,db,idToken:token,request:{...scope,month:fundMonth,fundId:'epf'}});
+ const epfId=(token,action,expectedRevision,proposal=null)=>commitFundIdentifierEmulator({auth,db,idToken:token,request:{...scope,staffId:'teacher1',kind:'epf',action,expectedRevision,proposal}});
+ const beforeEpf=await epfRead(maker);epok(beforeEpf.report.missingIdentifierCount===1);epok(beforeEpf.report.totalPaisa===200000);
+ await epfId(maker,'draft',0,{number:'1234567',evidenceReference:'Synthetic PF evidence'});
+ await epfId(maker,'submit',1);await epno(()=>epfId(maker,'approve',2));
+ await epfId(head,'approve',2);
+ const actualEpf=await epfRead(maker);epok(actualEpf.report.identifierCount===1);epok(actualEpf.report.rows[0][3]==='1234567');epok(actualEpf.readiness.templateStructureVerified===true);
+ const epfExport=epfFatwariReviewWorkbook({report:actualEpf.report,month:fundMonth,schoolName:actualEpf.schoolName,officeCode:'1234567',depositDate:proof.depositDate,confirmedPaisa:proof.confirmedPaisa});
+ epok(epfExport.review.grid[15][3]===1234567);epok(epfExport.review.grid[15][5]===2000);epok(epfExport.review.grid[15][6]===1000);epok(epfExport.review.grid[15][7]===1000);
+ epok(epfExport.review.uploadReady===false);epok(Buffer.from(await epfExport.blob.arrayBuffer()).subarray(0,8).toString('hex')==='d0cf11e0a1b11ae1');
+ await epno(()=>epfRead(audit));await epno(()=>epfRead(outsider));assert.deepEqual(await get(p.year),chart);epfChecks++;
+ console.log('PASS '+epfChecks+' authenticated EPF register and approved member to BIFF8 review assertions');
+
 
 
 
