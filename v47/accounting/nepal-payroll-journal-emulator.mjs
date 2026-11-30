@@ -12,8 +12,12 @@ export async function readPayrollJournalPreview({auth,db,idToken,request}){
  const user=await verifyFinanceEmulatorToken({auth,db,idToken});
  if(!request||Array.isArray(request)||Object.keys(request).sort().join(',')!=='fiscalYear,month,schoolId')deny();
  const {schoolId,fiscalYear,month}=request,p=financeStoragePaths(schoolId,fiscalYear);if(fiscalYear!=='2083/84')deny();monthIndex(month);
+ return db.runTransaction(tx=>readPayrollJournalInTransaction({tx,db,user,schoolId,fiscalYear,month}),{readOnly:true});
+}
+// Internal helper for an already authenticated read-only transaction.
+export async function readPayrollJournalInTransaction({tx,db,user,schoolId,fiscalYear,month}){
+ const p=financeStoragePaths(schoolId,fiscalYear);if(fiscalYear!=='2083/84')deny();monthIndex(month);
  const root=p.year+'/auxiliary/payroll';
- return db.runTransaction(async tx=>{
   const d=await readMonthlyPayrollInTransaction({tx,db,user,schoolId,fiscalYear,month,includeBank:false});
   const b=await tx.get(db.doc(root+'/bank_evidence/'+month)),snap=await tx.get(db.collection(root+'/fund_evidence').where('month','==',month).limit(FUND_SCHEDULES.length+1));
   if(snap.size>FUND_SCHEDULES.length)deny();
@@ -37,5 +41,4 @@ export async function readPayrollJournalPreview({auth,db,idToken,request}){
    if(ref?.schoolId!==schoolId||ref.fiscalYear!==fiscalYear||ref.recordId!==month+'_'+r.fundId)deny();
   }
   return {...payrollJournalDraft(d,{bankEvidence:approvedBank,fundEvidence:approvedFunds}),role:d.role,schoolName:d.schoolName,schoolAddress:d.schoolAddress,monthName:d.monthName};
- },{readOnly:true});
 }
