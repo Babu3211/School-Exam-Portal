@@ -18,6 +18,7 @@ export function prepareLegacyDraftPrefill({history,settings,studentIds,restored=
  if(history.rows.some(r=>String(r.academicYear)!=='2083'))return empty('Original academic year not verified');
  const entries=[],seen=new Set();let skipped=0;
  for(const r of history.rows){
+  if(!r||typeof r.isAbsent!=='boolean')throw Error('Original attendance status not verified');
   if(seen.has(r.studentId))throw Error('Duplicate original student marks');
   seen.add(r.studentId);
   if(!roster.has(r.studentId)){skipped++;continue}

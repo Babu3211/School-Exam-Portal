@@ -32,3 +32,17 @@ role='viewer';await assert.rejects(loadAdminLegacyMarks(adminArgs),/role changed
 role='school_admin';rows=[{...mark,schoolId:'99999'}];await assert.rejects(loadAdminLegacyMarks(adminArgs),/Foreign/);
 rows=[mark];
 console.log('PASS Admin original marks reader: active same-school Admin, no teacher-duty bypass for teachers, foreign data denied');
+
+for(const invalid of [undefined,null,'false','true',0,1]){
+ rows=[{...mark,isAbsent:invalid}];
+ await assert.rejects(loadAdminLegacyMarks(adminArgs),/Foreign or invalid original marks/);
+ role='teacher';active=true;
+ await assert.rejects(loadAssignedLegacyMarks(args),/Foreign or invalid original marks/);
+ role='school_admin';
+}
+rows=[{...mark,isAbsent:true,scores:mark.scores.map(s=>({...s,obtained:null})),totalObtained:null}];
+const absent=await loadAdminLegacyMarks(adminArgs);
+assert.equal(absent.rows[0].isAbsent,true);
+assert.equal(absent.rows[0].scores[0].obtained,null);
+role='teacher';assert.equal((await loadAssignedLegacyMarks(args)).rows[0].isAbsent,true);
+console.log('PASS Admin and Teacher original marks reject ambiguous absence indicators; actual absence and null scores preserved');

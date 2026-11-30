@@ -22,6 +22,8 @@ async function loadScopedLegacyMarks({db,api,actor,schoolId,classId,subjectId,te
   return {subjectName:subject.name.trim()};
  };
  const assigned=await assignment();check();
+ const subjectKey=iemisSubjectKey(assigned.subjectName);
+ if(!subjectKey)throw Error('Original subject identity not verified');
  const query=api.query(api.collection(db,'schools',schoolId,'marks'),api.where('class','==',classId),api.where('term','==',term),api.where('subjectId','==',subjectId),api.limit(3001));
  const snap=await api.getDocsFromServer(query);check();
  if(!Array.isArray(snap?.docs)||snap.docs.length>3000)throw Error('Marks history limit exceeded');
@@ -29,7 +31,7 @@ async function loadScopedLegacyMarks({db,api,actor,schoolId,classId,subjectId,te
  for(const d of snap.docs){
   if(!/^[A-Za-z0-9_:-]{1,256}$/.test(d.id)||seen.has(d.id)||d.ref?.path!==undefined&&d.ref.path!=='schools/'+schoolId+'/marks/'+d.id)throw Error('Invalid original mark identity');
   seen.add(d.id);const r=d.data();
-  if(!r||r.schoolId!==schoolId||r.class!==classId||r.term!==term||r.subjectId!==subjectId||iemisSubjectKey(r.subject)!==iemisSubjectKey(assigned.subjectName)||!/^[A-Za-z0-9_-]{1,128}$/.test(r.studentId)||!Array.isArray(r.scores)||!r.scores.length||r.scores.length>30)throw Error('Foreign or invalid original marks');
+  if(!r||r.schoolId!==schoolId||r.class!==classId||r.term!==term||r.subjectId!==subjectId||iemisSubjectKey(r.subject)!==subjectKey||typeof r.isAbsent!=='boolean'||!/^[A-Za-z0-9_-]{1,128}$/.test(r.studentId)||!Array.isArray(r.scores)||!r.scores.length||r.scores.length>30)throw Error('Foreign or invalid original marks');
   records.push({...r,id:d.id});
  }
  const groups=new Map();
@@ -47,7 +49,7 @@ async function loadScopedLegacyMarks({db,api,actor,schoolId,classId,subjectId,te
    });
    const student=await readDocument('schools/'+schoolId+'/students/'+r.studentId);
    if(!student||student.schoolId!==schoolId)throw Error('Original student identity unavailable');
-   rows.push(Object.freeze({id:r.id,examId,academicYear:r.academicYear??null,studentId:r.studentId,studentName:String(student.nameEnglish??student.name??r.studentId),isAbsent:r.isAbsent===true,scores:Object.freeze(scores),totalObtained:r.totalObtained??null,totalFullMarks:r.totalFullMarks??null}));
+   rows.push(Object.freeze({id:r.id,examId,academicYear:r.academicYear??null,studentId:r.studentId,studentName:String(student.nameEnglish??student.name??r.studentId),isAbsent:r.isAbsent,scores:Object.freeze(scores),totalObtained:r.totalObtained??null,totalFullMarks:r.totalFullMarks??null}));
   }
  }
  await assignment();check();

@@ -22,3 +22,11 @@ const primaryArgs={...args,settings:primarySettings,history:{...history,classId:
 assert.deepEqual(prepareLegacyDraftPrefill(primaryArgs).entries[0].values,{c:5,g:0});
 assert.equal(prepareLegacyDraftPrefill({...primaryArgs,history:{...primaryArgs.history,rows:[{...primaryRow,totalFullMarks:40}]}}).loaded,0);
 console.log('PASS migrated mark prefill: exact components, primary count, zero, distinct exams, saved-draft priority, tenant and totals');
+
+for(const invalid of [undefined,null,'false','true',0,1]){
+ assert.throws(()=>changed([{...row,isAbsent:invalid}]),/Original attendance status not verified/);
+}
+const absentRow={...row,isAbsent:true,scores:row.scores.map(s=>({...s,obtained:null})),totalObtained:null};
+assert.deepEqual(changed([absentRow]).entries,[{studentId:'s1',isAbsent:true,values:{}}]);
+assert.equal(changed([{...absentRow,scores:row.scores}]).loaded,0);
+console.log('PASS prefill preserves verified absent rows and rejects ambiguous absence indicators without inventing marks');
