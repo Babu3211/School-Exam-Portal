@@ -391,6 +391,7 @@ try{
    assert.equal(await page.locator('#teacherDraftRows tr').count(),1,'Teacher draft load: '+await page.locator('#teacherDraftStatus').textContent()+'; browser errors: '+errors.join('; '));
    assert.equal(await page.locator('#teacherDraftRows input[data-component="count"]').inputValue(),'5');
    assert.equal(await page.locator('#teacherDraftRows input[data-component="got"]').inputValue(),'18');
+   assert.match(await page.locator('#teacherDraftStatus').textContent(),/कक्षामा कुल 1 विद्यार्थी। 0 विद्यार्थीको अङ्क भर्न बाँकी/);
    const sampleDownload=page.waitForEvent('download',{timeout:30000});
    await page.locator('#teacherExcelSample').click();const sample=await sampleDownload;
    assert.match(sample.suggestedFilename(),/teacher-marks-sample.*\.xlsx$/);
@@ -962,6 +963,7 @@ try{
      await db.doc(prefillPath).set(mismatch);await db.doc(foreignPrefillPath).set(foreignMark);
      await page.locator('#prefillAdminLegacy').click();
      await wait(page,()=>document.getElementById('adminLegacyStatus').textContent.includes('0 विद्यार्थीको अङ्क भरियो'));
+     assert.match(await page.locator('#adminLegacyStatus').textContent(),/कक्षामा कुल 1 विद्यार्थी। 1 विद्यार्थीको अङ्क भर्न बाँकी। 1 पुराना अभिलेख/);
      assert.equal(await assessment.inputValue(),'');assert.equal(await project.inputValue(),'');
      await db.doc(prefillPath).set(matching);
      await assessment.fill('17');
@@ -971,6 +973,7 @@ try{
      await assessment.fill('');
      await page.locator('#prefillAdminLegacy').click();
      await wait(page,()=>document.getElementById('adminLegacyStatus').textContent.includes('1 विद्यार्थीको अङ्क भरियो'));
+     assert.match(await page.locator('#adminLegacyStatus').textContent(),/कक्षामा कुल 1 विद्यार्थी। 0 विद्यार्थीको अङ्क भर्न बाँकी/);
      assert.equal(await assessment.inputValue(),'0');assert.equal(await project.inputValue(),'62.5');
      assert.equal(await page.locator('#saveClassDraft').isDisabled(),true);
      assert.equal((await db.doc(customDraftPath).get()).exists,false);
