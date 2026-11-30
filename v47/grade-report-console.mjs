@@ -133,7 +133,15 @@ function renderConfiguredPage(){
  if(!configuredTable||!report?.configuredMarksPreview)return;
  const size=200,total=configuredTable.rows.length,start=configuredPage*size;
  const table=document.createElement('table'),head=document.createElement('thead'),body=document.createElement('tbody');
- const header=document.createElement('tr');for(const h of configuredTable.headers){const th=document.createElement('th');th.textContent=h;header.append(th)}head.append(header);
+ const groupHeader=document.createElement('tr');
+ for(const group of configuredTable.groups){const th=document.createElement('th');th.colSpan=group.span;th.scope='colgroup';th.textContent=group.label;groupHeader.append(th)}
+ head.append(groupHeader);
+ const header=document.createElement('tr');let column=0;
+ for(const group of configuredTable.groups)for(let i=0;i<group.span;i++){
+  const th=document.createElement('th');th.scope='col';const label=configuredTable.headers[column++];
+  th.textContent=group.label==='Student Details'&&column<=3?label:label.slice(group.label.length+3);header.append(th);
+ }
+ head.append(header);
  for(const row of configuredTable.rows.slice(start,start+size)){const tr=document.createElement('tr');for(const v of row){const td=document.createElement('td');td.textContent=String(v);tr.append(td)}body.append(tr)}
  table.append(head,body);$('gradeOutput').replaceChildren(table);
  $('configuredPaging').hidden=false;$('configuredPageLabel').textContent=(start+1)+'–'+Math.min(start+size,total)+' / '+total;
@@ -173,13 +181,13 @@ $('load').onclick=async()=>{
   }
   if(data.configuredMarksPreview===true){
    if(!['configuredDraft','configuredCommitted'].includes(source)||(source==='configuredDraft'&&member.role!=='school_admin')||!['number','entry'].includes(reportMode)||!$('configuredPaging'))throw Error('Configured marks review is not a grade report');
-   configuredTable=data.tableFor(reportMode);configuredPage=0;renderConfiguredPage();
+   configuredTable=data.ledgerTableFor(reportMode);configuredPage=0;renderConfiguredPage();
    $('ledgerArea').hidden=false;$('exportExcel').disabled=false;
-   $('progress').textContent=data.rosterCount+' विद्यार्थी / '+data.subjectCount+' विषय — विद्यालयको Assessment Settings अनुसार '+(source==='configuredCommitted'?'प्रमाणित प्रकाशन अभिलेख।':'सुरक्षित मस्यौदा।');
+   $('progress').textContent=data.rosterCount+' विद्यार्थी / '+data.subjectCount+' विषय — विद्यालयको Assessment Settings अनुसार '+(data.unconfiguredSubjectCount?'('+data.unconfiguredSubjectCount+' दर्ता भएका विषयको Settings छैन; समावेश छैनन्) ':'')+(source==='configuredCommitted'?'प्रमाणित प्रकाशन अभिलेख।':'सुरक्षित मस्यौदा।');
    status(source==='configuredCommitted'?'प्रमाणित प्रकाशन अभिलेखको अङ्क पूर्वावलोकन मात्र। GPA वा आधिकारिक Grade Sheet होइन।':'निजी Draft अङ्क समीक्षा मात्र। GPA वा आधिकारिक Grade Sheet होइन।');
    return;
   }
-  $('progress').textContent=data.rosterCount+' विद्यार्थी / '+data.subjectCount+' विषय — मिल्ने सबै अङ्क अभिलेख जाँचिए।';
+  $('progress').textContent=data.rosterCount+' विद्यार्थी / '+data.subjectCount+' विषय — '+(data.settingsSubjectScope?'Assessment Settings अनुसार। '+(data.unconfiguredSubjectCount?data.unconfiguredSubjectCount+' दर्ता भएका विषयको Settings छैन; यो सबै दर्ता विषयको नतिजा होइन।':''):'मिल्ने सबै अङ्क अभिलेख जाँचिए।');
   // iemisLedger HTML cells are escaped by the original V46 rendering module.
   const table=document.createElement('table'),thead=document.createElement('thead'),tbody=document.createElement('tbody');
   const selectedLedger=data.ledgers?.[reportMode];
@@ -227,7 +235,7 @@ $('exportExcel').onclick=async()=>{
  $('exportExcel').disabled=true;
  try{
   await verifyAgain(member,seq,review,klass,term);
-  const blob=report.configuredMarksPreview===true?report.excelFor(reportMode):legacyGradePreviewExcel(report,reportMode);
+  const blob=report.configuredMarksPreview===true?report.ledgerExcelFor(reportMode):legacyGradePreviewExcel(report,reportMode);
   const url=URL.createObjectURL(blob),link=document.createElement('a');
   try{
    link.href=url;link.download=(report.configuredMarksPreview===true?(report.committedViewPreview===true?'smss-v47-CONFIGURED-COMMITTED-PREVIEW-':'smss-v47-CONFIGURED-DRAFT-'):'smss-v47-UNAPPROVED-')+({grade:'grade-ledger',number:'mark-ledger',entry:'mark-entry-ledger'}[reportMode])+'-'+member.schoolId+'-'+klass+'-'+term+(report.examId&&report.examId!==term?'-'+report.examId:'')+'.xlsx';

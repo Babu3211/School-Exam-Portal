@@ -19,6 +19,6 @@ export async function discoverVerifiedSubjectExamSettings({db,api,schoolId,subje
   const components=validateConfiguredMarkComponents(data,{schoolId,subjectId,examId,classId});
   matches.push(Object.freeze({settingsId:doc.id,schoolId,subjectId,examId,classId,active:true,components}));
  }
- if(matches.length!==1)throw new Error(matches.length?'Multiple active subject examination settings found':'No active subject examination settings found');
+ if(matches.length!==1)throw Object.assign(new Error(matches.length?'Multiple active subject examination settings found':'No active subject examination settings found'),{code:matches.length?'smss/duplicate-exam-settings':'smss/no-exam-settings'});
  return matches[0];
 }

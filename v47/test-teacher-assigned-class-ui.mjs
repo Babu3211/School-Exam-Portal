@@ -83,3 +83,10 @@ assert.match(load,/const verifyLive=async\(\)=>/);
 assert.match(load,/session\.role!=='teacher'/);
 assert.ok((load.match(/await verifyLive\(\)/g)||[]).length===3);
 assert.ok((load.match(/await verifyTeacherSubjectAssignment\(/g)||[]).length===3);
+
+assert.ok(html.indexOf('id="draftTerm"')<html.indexOf('id="subjectId"'),'Choose Term before loading configured assigned subjects');
+assert.match(ui,/settings=await discoverVerifiedSubjectExamSettings\(\{db,api:serverApi,schoolId:id,classId,subjectId,examId,revalidate\}\)/);
+assert.match(ui,/e\?\.code==='smss\/no-exam-settings'/);
+assert.match(ui,/settings\.settingsId!==completeClassDraftId/);
+assert.match(ui,/\$\('draftTerm'\)\.onchange=\(\)=>\{clearTeacherDraft\(\);selectionEpoch\+\+;\$\('subjectId'\)\.replaceChildren\(\)/);
+console.log('PASS assigned subjects intersect verified school term Settings; missing term excluded; stale selection cleared');

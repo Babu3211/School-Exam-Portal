@@ -213,7 +213,15 @@ try{
    const assessmentQuick=page.locator('.quick-action[href="./primary-assessment.html"]');
    assert.equal(await assessmentQuick.isVisible(),true);
    assert.equal(await page.locator('.quick-action .module-icon').count(),18);
+   await wait(page,()=>!document.getElementById('dashboardClassAnalytics').hidden);
    assert.equal(await page.locator('.dashboard-lower-grid').isVisible(),true);
+   if(uid.endsWith('-viewer')){
+    await wait(page,()=>document.getElementById('dashboardActiveClassCount').textContent!=='—');
+    assert.equal(await page.locator('#dashboardActiveClassCount').textContent(),'1');
+    assert.match(await page.locator('#dashboardClassStatus').textContent(),/सक्रिय भनी चिनाइएका/);
+    assert.equal(await page.locator('#dashboardCurrentAttendance').isVisible(),false);
+    assert.equal(await page.locator('#schoolWorkProgress').isVisible(),false);
+   }
    assert.equal(await page.locator('#dashboardMetricCards>.metric-card').count(),5);
    assert.equal(await page.locator('.quick-links[aria-label="Daily school work"] .quick-action').count(),14);
    assert.equal(await page.locator('.quick-action[aria-disabled="true"]').filter({hasText:'Question Paper Builder'}).count(),1);
@@ -386,9 +394,12 @@ try{
    await wait(page,()=>!document.getElementById('login').disabled);
    await page.locator('#email').fill(email(teacherUid));await page.locator('#password').fill(password);
    await page.locator('#login').click();await wait(page,()=>!document.getElementById('work').hidden);
-   await page.locator('#classId').selectOption('1');await page.locator('#loadAssignments').click();
+   await page.locator('#classId').selectOption('1');await page.locator('#draftTerm').selectOption('weekly');await page.locator('#loadAssignments').click();
+   await wait(page,()=>document.getElementById('message').textContent.includes('Settings बाँकी छ'));
+   assert.equal(await page.locator('#subjectId option[value="math"]').count(),0,'Assigned subject without selected-term Settings is not an entry subject');
+   await page.locator('#draftTerm').selectOption('final');await page.locator('#loadAssignments').click();
    await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math'));
-   await page.locator('#subjectId').selectOption('math');await page.locator('#draftTerm').selectOption('final');
+   await page.locator('#subjectId').selectOption('math');
    await page.locator('#loadTeacherDraft').click();
    await wait(page,()=>document.querySelectorAll('#teacherDraftRows tr').length===1||document.getElementById('teacherDraftStatus').textContent.includes('खोल्न सकिएन'));
    assert.equal(await page.locator('#teacherDraftRows tr').count(),1,'Teacher draft load: '+await page.locator('#teacherDraftStatus').textContent()+'; browser errors: '+errors.join('; '));
@@ -817,7 +828,7 @@ try{
    assert.equal((await db.doc(customSettingsPath).get()).exists,false);
    assert.equal((await db.doc(customDraftPath).get()).exists,false);
    try{
-    await page.locator('#loadSubjects').click();
+    await page.locator('#loadSetupSubjects').click();
     await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math'));
     await page.locator('#subjectId').selectOption('math');
     // Verify the existing V46 Settings loader through real browser + emulator.
@@ -833,7 +844,7 @@ try{
     const foreignLegacy={...exactLegacy,schoolId:schools[1].sid,components:[{name:'Assessment',fullMarks:999}]};
     try{
      await Promise.all([[legacyGroupPath,groupLegacy],[legacyExactPath,exactLegacy],[foreignLegacyPath,foreignLegacy],[otherSubjectPath,{schoolId:sid,class:'1',name:'English',active:true}]].map(([p,v])=>db.doc(p).set(v)));
-     await page.locator('#loadSubjects').click();await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='browser_settings_english')&&!document.getElementById('loadSubjects').disabled);
+     await page.locator('#loadSetupSubjects').click();await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='browser_settings_english')&&!document.getElementById('loadSetupSubjects').disabled);
      await page.locator('#subjectId').selectOption('math');
      await page.locator('#loadLegacySettings').click();
      await wait(page,()=>document.getElementById('legacySettingsStatus').textContent.includes('Class-specific'));
@@ -853,8 +864,8 @@ try{
      await page.locator('#subjectId').selectOption('math');
      await page.locator('#loadLegacySettings').click();
      await wait(page,()=>document.getElementById('legacySettingsStatus').textContent.includes('Class-specific'));
-     await page.locator('#loadSubjects').click();
-     await wait(page,()=>!document.getElementById('loadSubjects').disabled);
+     await page.locator('#loadSetupSubjects').click();
+     await wait(page,()=>!document.getElementById('loadSetupSubjects').disabled);
      assert.equal(await page.locator('#newSettingsComponents').inputValue(),'');
      await page.locator('#subjectId').selectOption('math');
      await page.locator('#loadLegacySettings').click();
@@ -896,7 +907,7 @@ try{
      }finally{await Promise.all([englishLegacy,englishWeekly,root+'/mark_settings/1_math_weekly'].map(p=>db.doc(p).delete()))}
      await page.locator('#term').selectOption('1st');
     }finally{await Promise.all([legacyGroupPath,legacyExactPath,legacyDupPath,foreignLegacyPath,otherSubjectPath].map(p=>db.doc(p).delete()))}
-    await page.locator('#loadSubjects').click();await wait(page,()=>!document.getElementById('loadSubjects').disabled&&document.getElementById('subjectId').options.length===1);
+    await page.locator('#loadSetupSubjects').click();await wait(page,()=>!document.getElementById('loadSetupSubjects').disabled&&document.getElementById('subjectId').options.length===1);
     await page.locator('#subjectId').selectOption('math');
     await page.locator('#settingsComponentRows input[data-settings-name]').first().fill('Assessment');
     await page.locator('#settingsComponentRows input[data-settings-max]').first().fill('137.5');
@@ -1047,7 +1058,11 @@ try{
     // The configured ledger is a distinct read-only source; no IEMIS maxima
     // are substituted and no GPA or official grade sheet is rendered.
     const review=await newSession(),viewer=await newSession();
+    const extraSubjectPath=root+'/subjects/browser_report_unconfigured',mathSubjectPath=root+'/subjects/math';
+    const mathBefore=(await db.doc(mathSubjectPath).get()).data();
+    assert.equal((await db.doc(extraSubjectPath).get()).exists,false);
     try{
+     await db.doc(extraSubjectPath).set({schoolId:sid,class:'1',name:'Unconfigured local subject',active:true});
      for(const [session,user] of [[review,'alpha-admin'],[viewer,'alpha-viewer']]){
       await session.page.goto(origin+'/mark-ledger.html?schoolId='+sid);
       await wait(session.page,()=>!document.getElementById('login').disabled);
@@ -1058,6 +1073,7 @@ try{
      assert.equal(await review.page.locator('#reportSource option[value="configuredDraft"]').evaluate(o=>o.disabled),false);
      for(const [route,mode] of [['mark-ledger','number'],['mark-entry-ledger','entry']]){
       if(mode==='entry'){
+       await db.doc(mathSubjectPath).update({name:'गणित'});
        await review.page.goto(origin+'/'+route+'.html?schoolId='+sid);
        await wait(review.page,()=>!document.getElementById('login').disabled);
        await review.page.locator('#login').click();await wait(review.page,()=>!document.getElementById('reportArea').hidden);
@@ -1066,7 +1082,9 @@ try{
       await review.page.locator('#reportSource').selectOption('configuredDraft');
       await review.page.locator('#load').click();await wait(review.page,()=>!document.getElementById('ledgerArea').hidden);
       const row=await review.page.locator('#gradeOutput tbody tr td').allTextContents();
-      assert.deepEqual(row.slice(0,7),['s1','Alpha Student','Mathematics','Recorded','200','200','100']);
+      assert.deepEqual(row.slice(0,7),['s1','Alpha Student',mode==='entry'?'गणित':'Mathematics','Recorded','200','200','100']);
+      assert.match(await review.page.locator('#progress').textContent(),/1 दर्ता भएका विषयको Settings छैन/);
+      assert.equal(await review.page.locator('#gradeOutput tbody tr').count(),1);
       if(mode==='entry'){assert.equal(row[7],'Assessment / 137.5 — 137.5');assert.equal(row[8],'Project / 62.5 — 62.5')}
       assert.equal(await review.page.locator('#configuredPageLabel').textContent(),'1–1 / 1');
       assert.equal(await review.page.locator('#sheetArea').isVisible(),false);
@@ -1086,7 +1104,7 @@ try{
      assert.equal((await db.doc(otherDraft).get()).exists,false);
      assert.deepEqual(review.errors,[]);assert.deepEqual(viewer.errors,[]);
      console.log('PASS real browser configured Mark Ledger and Entry Ledger: original maxima, 200/200, Excel, no grade sheet, role gate and stale selection reset');
-    }finally{await review.context.close();await viewer.context.close()}
+    }finally{await Promise.all([db.doc(extraSubjectPath).delete(),db.doc(mathSubjectPath).set(mathBefore)]);await review.context.close();await viewer.context.close()}
    }finally{await Promise.all([customDraftPath,customSettingsPath,...extraPaths].map(path=>db.doc(path).delete()))}
    await page.locator('#term').selectOption('final');assert.deepEqual((await db.doc(settingPath).get()).data(),settingBefore);
    await page.locator('#loadSubjects').click();

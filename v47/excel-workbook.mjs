@@ -18,8 +18,8 @@ export function officeZip(files,type='application/vnd.openxmlformats-officedocum
  const centralSize=central.reduce((n,c)=>n+c.length,0),end=[];u32(end,0x06054b50);u16(end,0);u16(end,0);u16(end,files.length);u16(end,files.length);u32(end,centralSize);u32(end,offset);u16(end,0);
  return new Blob([...chunks,...central,Uint8Array.from(end)],{type});
 }
-export function excelWorkbook(headers,rows,{sheetName='Records'}={}){
- if(!Array.isArray(headers)||!headers.length||headers.length>100||!Array.isArray(rows)||rows.length>50000)throw new RangeError('Invalid Excel table dimensions');
+export function excelWorkbook(headers,rows,{sheetName='Records',maxColumns=100}={}){
+ if(![100,256].includes(maxColumns)||!Array.isArray(headers)||!headers.length||headers.length>maxColumns||!Array.isArray(rows)||rows.length>50000)throw new RangeError('Invalid Excel table dimensions');
  if(rows.some(row=>!Array.isArray(row)||row.length!==headers.length))throw new TypeError('Excel row column mismatch');
  const safeName=String(sheetName).replace(/[\\/*?:\[\]]/g,'').slice(0,31)||'Records';
  const cells=[headers,...rows].map((row,i)=>'<row r="'+(i+1)+'">'+row.map((value,j)=>{

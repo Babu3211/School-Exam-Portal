@@ -6,6 +6,7 @@ import {loadAssignedLegacyMarks} from './assigned-legacy-marks.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
 import {discoverVerifiedSubjectExamSettings} from './discover-subject-exam-settings.mjs';
+import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 import {saveVerifiedTeacherClassDraft} from './save-verified-teacher-class-draft.mjs';
@@ -50,9 +51,9 @@ $('classId').addEventListener('change',()=>{clearTeacherDraft();$('students').re
 $('subjectId').addEventListener('change',()=>{clearTeacherDraft();$('students').replaceChildren();$('count').textContent='';selectionEpoch++;if(!busy)lock(false)});
 $('loadAssignments').onclick=async()=>{
  if(busy||!actor)return;
- const request=epoch,selection=selectionEpoch,uid=actor.uid,id=schoolId,classId=$('classId').value;
+ const request=epoch,selection=selectionEpoch,uid=actor.uid,id=schoolId,classId=$('classId').value,examId=$('draftTerm').value;
  clearTeacherDraft();$('subjectId').replaceChildren();$('students').replaceChildren();$('count').textContent='';lock(true);
- const revalidate=async()=>{if(request!==epoch||selection!==selectionEpoch||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==id)throw new Error('School session or selection changed');await verifiedSession(uid,id)};
+ const revalidate=async()=>{if(request!==epoch||selection!==selectionEpoch||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==id||classId!==$('classId').value||examId!==$('draftTerm').value)throw new Error('School session or selection changed');await verifiedSession(uid,id)};
  try{
   await revalidate();
   const seen=new Set(),subjects=[];
@@ -76,9 +77,14 @@ $('loadAssignments').onclick=async()=>{
    if(next&&next.id===cursor?.id)throw new Error('Teacher assignment pagination stalled');
    cursor=next;
   }while(cursor);
-  const verified=[];
+  const verified=[];let missingSettings=0;
+  const serverApi={...api,getDoc:api.getDocFromServer,getDocs:api.getDocsFromServer};
   for(const subjectId of subjects){
-   const subject=await verifyTeacherSubjectAssignment({db,api,actor,schoolId:id,classId,subjectId,revalidate});
+   const subject=await verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId:id,classId,subjectId,revalidate});
+   let settings;
+   try{settings=await discoverVerifiedSubjectExamSettings({db,api:serverApi,schoolId:id,classId,subjectId,examId,revalidate})}
+   catch(e){if(e?.code==='smss/no-exam-settings'){missingSettings++;continue}throw e}
+   if(settings.settingsId!==completeClassDraftId({classId,subjectId,examId}))throw Error('Invalid configured subject identity');
    verified.push({id:subjectId,name:subject.subjectName});
   }
   await revalidate();
@@ -89,7 +95,7 @@ $('loadAssignments').onclick=async()=>{
    const option=document.createElement('option');option.value=subject.id;option.textContent=subject.name;$('subjectId').append(option);
   }
   $('load').disabled=true;
-  message(verified.length+' assigned subjects verified. Choose a subject and load the class.');
+  message(verified.length+' तोकिएका विषय छानिएको Term का Assessment Settings बाट पढियो। '+(missingSettings?missingSettings+' तोकिएका विषयको Settings बाँकी छ। ':'')+'विषय छानेर कक्षा लोड गर्नुहोस्।');
  }catch(e){if(request===epoch&&selection===selectionEpoch){$('subjectId').replaceChildren();message('तोकिएको विषय लोड भएन: '+neError(e))}}
  finally{if(request===epoch)lock(false)}
 };
@@ -178,7 +184,7 @@ $('loadLegacyMarks').onclick=async()=>{
  }catch(e){if(req===legacyRequest)$('legacyMarkStatus').textContent='मूल अङ्क खोल्न सकिएन: '+neError(e)}
  finally{if(actor===member)lock(false)}
 };
-$('draftTerm').onchange=()=>{clearTeacherDraft();if(!busy)lock(false)};
+$('draftTerm').onchange=()=>{clearTeacherDraft();selectionEpoch++;$('subjectId').replaceChildren();$('students').replaceChildren();$('count').textContent='';message('नयाँ Term का तोकिएका configured subjects लोड गर्नुहोस्।');if(!busy)lock(false)};
 $('teacherDraftRows').addEventListener('input',event=>{
  if(!event.target?.matches?.('input[data-component],input[data-absent]'))return;
  if(event.target.matches('input[data-absent]')){

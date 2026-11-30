@@ -186,3 +186,106 @@ for(const klass of ['6','7','8','9','10'])for(const exam of ['1st','2nd','final'
  }
 }
 console.log('PASS settings-driven marks matrix: 100 class/term/scale combinations, two subjects, 75 verified GPA/Grade Sheet combinations, no hard-coded full marks');
+
+{
+ const {selectConfiguredSubjects}=await import('./configured-subject-scope.mjs');
+ const subjects=[{id:'math',schoolId,class:'7',name:'गणित',active:true},{id:'local',schoolId,class:'7',name:'Local custom subject',active:true},{id:'extra',schoolId,class:'7',name:'Extra registered subject',active:true}];
+ const settings=['math','local'].map(subjectId=>({id:'7_'+subjectId+'_1st',schoolId,classId:'7',subjectId,examId:'1st',active:true,components:[{key:'one',name:'Project',fullMarks:125}]}));
+ const input={schoolId,classId:'7',examId:'1st',subjects,settings};
+ const result=selectConfiguredSubjects(input);assert.deepEqual(result.subjects.map(s=>s.id),['local','math']);assert.equal(result.unconfiguredCount,1);
+ assert.deepEqual(selectConfiguredSubjects({...input,subjects:subjects.map(s=>s.id==='math'?{...s,name:'Mathematics'}:s)}).subjects.map(s=>s.id),['local','math']);
+ assert.throws(()=>selectConfiguredSubjects({...input,settings:[...settings,settings[0]]}),/duplicate/);
+ assert.throws(()=>selectConfiguredSubjects({...input,settings:[{...settings[0],schoolId:'99999999'}]}),/Foreign/);
+ assert.throws(()=>selectConfiguredSubjects({...input,settings:[{...settings[0],examId:'2nd'}]}),/Foreign/);
+ assert.throws(()=>selectConfiguredSubjects({...input,settings:[{...settings[0],subjectId:'unknown'}]}),/identity/);
+ console.log('PASS settings-driven subject inventory: bilingual label changes preserve ID, custom subjects, no extra catalogue subject or cross-tenant/term settings');
+}
+
+{
+ // Exercise actual shared report loaders, not only the inventory helper.
+ const klass='7',exam='1st',sid='school_specific',key=klass+'_'+sid+'_'+exam;
+ for(const k of [...docs.keys()])if(/\/(students|subjects|mark_settings|class_mark_drafts)\//.test(k))docs.delete(k);
+ docs.set(base+'/students/s1',{schoolId,class:klass,name:'Student s1',active:true});
+ const subjectPath=base+'/subjects/'+sid;
+ docs.set(subjectPath,{schoolId,class:klass,name:'स्थानीय विशेष विषय',active:true,creditHour:4});
+ docs.set(base+'/subjects/unconfigured',{schoolId,class:klass,name:'Registered but not configured',active:true,creditHour:4});
+ docs.set(base+'/subjects/inactive',{schoolId,class:klass,name:'Inactive subject',active:false,creditHour:4});
+ const components=[{key:'a',name:'Participation',fullMarks:8},{key:'b',name:'Practical/Project',fullMarks:32},{key:'c',name:'First Term Examination',fullMarks:10}];
+ const config={id:key,schoolId,classId:klass,subjectId:sid,examId:exam,active:true,components};
+ docs.set(base+'/mark_settings/'+key,config);
+ docs.set(base+'/class_mark_drafts/'+key,{format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId,classId:klass,subjectId:sid,examId:exam,settingsId:key,rosterCount:1,revision:1,updatedBy:uid,updatedAt:'test',entries:[{studentId:'s1',isAbsent:false,values:{a:6,b:26,c:8},totalObtained:40}]});
+ const input={...args,classNo:klass,term:exam};
+ for(const name of ['स्थानीय विशेष विषय','School-specific local subject']){
+  docs.set(subjectPath,{...docs.get(subjectPath),name});
+  const marks=await loadSparkDraftReport({...input,configuredMarks:true});
+  assert.equal(marks.subjectCount,1);assert.equal(marks.unconfiguredSubjectCount,1);assert.equal(marks.settingsSubjectScope,true);
+  assert.deepEqual(marks.tableFor('number').rows[0].slice(2),[name,'Recorded',40,50,80]);
+  assert.match(marks.tableFor('entry').rows[0][7],/Participation \/ 8/);
+  const grade=await loadSparkDraftReport({...input,configuredGrade:true});
+  assert.equal(grade.subjectCount,1);assert.equal(grade.unconfiguredSubjectCount,1);assert.equal(grade.summary.rows[0].gpa,3.6);
+  assert.ok(grade.ledger.head.includes(name)||grade.ledger.body.includes(name));
+  assert.ok(grade.printFor('s1').html.includes(name));
+  assert.doesNotMatch(grade.printFor('s1').html,/Registered but not configured|Inactive subject/);
+ }
+ const baseApi={...api};let calls=0;
+ const racingApi={...baseApi,getDocsFromServer:async q=>{
+  const result=await baseApi.getDocsFromServer(q);
+  if(q.path===base+'/mark_settings'&&++calls===1){
+   // Firestore QueryDocumentSnapshot data is captured at query time. The
+   // in-memory fixture's snap().data() otherwise reads the mutable Map.
+   const frozen=result.docs.map(d=>{const captured=d.data();return {...d,data:()=>structuredClone(captured)}});
+   docs.set(base+'/mark_settings/'+key,{...config,components:components.map((c,i)=>i===0?{...c,fullMarks:9}:c)});
+   return {docs:frozen};
+  }
+  return result;
+ }};
+ await assert.rejects(loadSparkDraftReport({...input,configuredMarks:true,api:racingApi}),/Settings changed during report/);
+ docs.set(base+'/mark_settings/'+key,config);
+ console.log('PASS actual report loaders: Nepal/English custom subject, only configured term subjects, inactive exclusion, settings mutation blocked, all marks and grade output previews');
+}
+
+ // The main configured ledger uses the V46-like horizontal student layout,
+ // while the existing detailed audit remains available to existing callers.
+ {
+  const {prepareConfiguredMarksReview}=await import('./configured-marks-review.mjs');
+  const klass='7',exam='1st';
+  const roster=[{id:'a',schoolId,class:klass,active:true,nameEnglish:'Alpha'},{id:'b',schoolId,class:klass,active:true,nameEnglish:'Beta'}];
+  const catalog=[{id:'math',schoolId,class:klass,active:true,name:'गणित'},{id:'local',schoolId,class:klass,active:true,name:'Local subject'}];
+  const data=new Map(catalog.map((sub,i)=>[sub.id,{components:[{key:'x',name:'Project',fullMarks:50+i*25},{key:'y',name:'Test',fullMarks:25}],entries:[{studentId:'a',isAbsent:false,values:{x:40,y:20},totalObtained:60},{studentId:'b',isAbsent:true,values:null,totalObtained:0}]}]));
+  const report=prepareConfiguredMarksReview({schoolId,classNo:klass,term:exam,students:roster,subjects:catalog,bySubject:data});
+  const number=report.ledgerTableFor('number'),entry=report.ledgerTableFor('entry');
+  assert.deepEqual(number.groups,[{label:'Student Details',span:3},{label:'गणित',span:2},{label:'Local subject',span:2}]);
+  assert.deepEqual(number.rows,[[1,'a','Alpha',60,75,60,100],[2,'b','Beta','Abs',75,'Abs',100]]);
+  assert.deepEqual(entry.rows,[[1,'a','Alpha','No',40,20,'No',40,20],[2,'b','Beta','Yes','—','—','Yes','—','—']]);
+  assert.ok(entry.headers.includes('गणित — Project (50)'));
+  assert.ok(entry.headers.includes('Local subject — Project (75)'));
+  assert.equal(report.tableFor('number').rows.length,4);
+  assert.throws(()=>report.ledgerTableFor('grade'),/marks only/);
+  assert.equal(report.publicationAllowed,false);
+  const bytes=new Uint8Array(await report.ledgerExcelFor('entry').arrayBuffer());
+  assert.deepEqual([...bytes.slice(0,2)],[80,75]);
+  const content=new TextDecoder().decode(bytes);
+  assert.match(content,/NOT FOR OFFICIAL USE/);
+  assert.match(content,/गणित — Project \(50\)/);
+  // A 30-subject, six-component class must not hit the old 100-column export cap.
+  const wide=Array.from({length:30},(_,i)=>({id:'sub'+i,schoolId,class:klass,active:true,name:'Subject '+i}));
+  const bySubject=new Map(wide.map(sub=>[sub.id,{components:Array.from({length:6},(_,i)=>({key:'part'+i,name:'Part '+i,fullMarks:10})),entries:roster.map(st=>({studentId:st.id,isAbsent:false,values:Object.fromEntries(Array.from({length:6},(_,i)=>['part'+i,5])),totalObtained:30}))}]));
+  const wideReport=prepareConfiguredMarksReview({schoolId,classNo:klass,term:exam,students:roster,subjects:wide,bySubject});
+  assert.equal(wideReport.ledgerTableFor('entry').headers.length,213);
+  assert.equal(wideReport.ledgerTableFor('entry').rows.length,2);
+  assert.ok((await wideReport.ledgerExcelFor('entry').arrayBuffer()).byteLength>0);
+  console.log('PASS configured horizontal ledger and XLSX: bilingual subjects, configured maxima, absence, 30 subjects and six components');
+ }
+
+{
+ const {prepareConfiguredMarksReview}=await import('./configured-marks-review.mjs');
+ const klass='4',exam='1st';
+ const students=[{id:'a',schoolId,class:klass,active:true,nameEnglish:'Alpha'},{id:'b',schoolId,class:klass,active:true,nameEnglish:'Beta'}];
+ const subjects=[{id:'math',schoolId,class:klass,active:true,name:'गणित'}];
+ const bySubject=new Map([['math',{components:[{key:'score',name:'Obtained Learning Achievement',fullMarks:100},{key:'count',name:'No. of Learning Achievement',fullMarks:25}],entries:[{studentId:'a',isAbsent:false,values:{count:10,score:32},totalObtained:42},{studentId:'b',isAbsent:true,values:null,totalObtained:0}]}]]);
+ const r=prepareConfiguredMarksReview({schoolId,classNo:klass,term:exam,students,subjects,bySubject});
+ assert.deepEqual(r.ledgerTableFor('entry').rows,[[1,'a','Alpha','No',10,40,32],[2,'b','Beta','Yes','—','—','—']]);
+ assert.deepEqual(r.ledgerTableFor('number').rows,[[1,'a','Alpha',32,40],[2,'b','Beta','Abs','—']]);
+ assert.ok(r.ledgerTableFor('entry').headers.includes('गणित — Full Marks (derived)'));
+ console.log('PASS primary horizontal ledger preserves achievement count × 4 and does not invent absent scores');
+}

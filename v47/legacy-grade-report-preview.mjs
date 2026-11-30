@@ -9,7 +9,21 @@ import {iemisSubjectKey,iemisComponentKey,iemisSummary} from './iemis-ledger.js'
 import {previewIemisGradeLedger} from './iemis-grade-ledger-preview.mjs';
 import {createIemisGradeSheetPrinter} from './iemis-grade-sheet-print-preview.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
+import {legacySettingsSubjectKey} from './preview-v46-mark-settings-migration.mjs';
 const termMap=Object.freeze({'1st':'first','2nd':'second','3rd':'third','final':'annual'});
+// Historical labels may use either language. Only a matching stable ID and
+// known equivalent label allow a render-only copy; no source record is edited.
+function reportSubjectLabels(records,subjects,classNo){
+ const byId=new Map(subjects.map(s=>[s.id,s]));
+ if(byId.size!==subjects.length)throw Error('Duplicate subject ID');
+ return records.map(mark=>{
+  if(!mark||typeof mark.subjectId!=='string')return mark;
+  const sub=byId.get(mark.subjectId);
+  if(!sub||typeof mark.subject!=='string'||mark.subject===sub.name)return mark;
+  const current=legacySettingsSubjectKey(sub.name,classNo),original=legacySettingsSubjectKey(mark.subject,classNo);
+  return current&&current===original?{...mark,subject:sub.name}:mark;
+ });
+}
 export function prepareLegacyGradeReport({schoolId,school,classNo,term,examId=term,students,subjects,records}){
  validateSchoolId(schoolId);
  if(!/^(?:[1-9]|10)$/.test(String(classNo))||!Object.hasOwn(termMap,term))throw Error('V46 IEMIS preview limited to Classes 1–10, 1st/2nd/3rd/Final');
@@ -29,6 +43,7 @@ export function prepareLegacyGradeReport({schoolId,school,classNo,term,examId=te
     typeof sub.name!=='string'||!sub.name.trim()||!Number.isFinite(sub.creditHour)||sub.creditHour<=0||sub.creditHour>20)throw Error('Foreign, inactive or duplicate subject');
   subs.set(key,sub);draftsBySubject[sub.id]=Object.create(null);
  }
+ records=reportSubjectLabels(records,subjects,classNo);
  for(const mark of records){
   if(!mark||mark.schoolId!==schoolId||String(mark.class)!==String(classNo)||
      mark.term!==term||mark.examId!==examId||(examId!==term&&String(mark.academicYear)!=='2083')||!ids.has(mark.studentId))throw Error('Mark outside verified school/class/term');
@@ -112,6 +127,7 @@ export function prepareIndividualLegacySheetReview({schoolId,school,classNo,term
   if(!sub||sub.schoolId!==schoolId||String(sub.class)!==String(classNo)||sub.active!==true||!key||bySubject.has(key)||typeof sub.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(sub.id)||subjectIds.has(sub.id)||!Number.isFinite(sub.creditHour)||sub.creditHour<=0||sub.creditHour>20)throw Error('Foreign, inactive or duplicate subject');
   bySubject.set(key,sub);subjectIds.add(sub.id);
  }
+ records=reportSubjectLabels(records,subjects,classNo);
  for(const mark of records){
   const entry=byStudent.get(mark?.studentId),sub=bySubject.get(iemisSubjectKey(mark?.subject));
   if(!mark||mark.schoolId!==schoolId||String(mark.class)!==String(classNo)||mark.term!==term||mark.examId!==examId||(examId!==term&&String(mark.academicYear)!=='2083')||!entry||!sub||mark.subjectId!==sub.id)throw Error('Mark outside verified school/class/term');

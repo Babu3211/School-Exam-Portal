@@ -3,7 +3,7 @@
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {verifyTeacherSubjectAssignment} from './verified-teacher-subject-assignment.mjs';
 import {resolveScopedReportExam} from './scoped-legacy-report-exam.mjs';
-import {iemisSubjectKey} from './iemis-ledger.js';
+import {legacySettingsSubjectKey} from './preview-v46-mark-settings-migration.mjs';
 export const loadAssignedLegacyMarks=args=>loadScopedLegacyMarks(args,'teacher');
 export const loadAdminLegacyMarks=args=>loadScopedLegacyMarks(args,'school_admin');
 async function loadScopedLegacyMarks({db,api,actor,schoolId,classId,subjectId,term,assertCurrent},requiredRole){
@@ -22,7 +22,7 @@ async function loadScopedLegacyMarks({db,api,actor,schoolId,classId,subjectId,te
   return {subjectName:subject.name.trim()};
  };
  const assigned=await assignment();check();
- const subjectKey=iemisSubjectKey(assigned.subjectName);
+ const subjectKey=legacySettingsSubjectKey(assigned.subjectName,classId);
  if(!subjectKey)throw Error('Original subject identity not verified');
  const query=api.query(api.collection(db,'schools',schoolId,'marks'),api.where('class','==',classId),api.where('term','==',term),api.where('subjectId','==',subjectId),api.limit(3001));
  const snap=await api.getDocsFromServer(query);check();
@@ -31,7 +31,7 @@ async function loadScopedLegacyMarks({db,api,actor,schoolId,classId,subjectId,te
  for(const d of snap.docs){
   if(!/^[A-Za-z0-9_:-]{1,256}$/.test(d.id)||seen.has(d.id)||d.ref?.path!==undefined&&d.ref.path!=='schools/'+schoolId+'/marks/'+d.id)throw Error('Invalid original mark identity');
   seen.add(d.id);const r=d.data();
-  if(!r||r.schoolId!==schoolId||r.class!==classId||r.term!==term||r.subjectId!==subjectId||iemisSubjectKey(r.subject)!==subjectKey||typeof r.isAbsent!=='boolean'||!/^[A-Za-z0-9_-]{1,128}$/.test(r.studentId)||!Array.isArray(r.scores)||!r.scores.length||r.scores.length>30)throw Error('Foreign or invalid original marks');
+  if(!r||r.schoolId!==schoolId||r.class!==classId||r.term!==term||r.subjectId!==subjectId||legacySettingsSubjectKey(r.subject,classId)!==subjectKey||typeof r.isAbsent!=='boolean'||!/^[A-Za-z0-9_-]{1,128}$/.test(r.studentId)||!Array.isArray(r.scores)||!r.scores.length||r.scores.length>30)throw Error('Foreign or invalid original marks');
   records.push({...r,id:d.id});
  }
  const groups=new Map();

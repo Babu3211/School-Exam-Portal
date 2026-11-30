@@ -1,3 +1,4 @@
+import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
 import {prepareConfiguredGradeReview} from './configured-grade-review.mjs';
 // Spark read-only current committed result view. Never reads raw staging or private drafts.
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -19,11 +20,11 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
  const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null};
  const verify=async()=>{check();const session=await verifySchoolSession({schoolId,uid,readDocument});check();if(session.role!==role)throw Error('School membership changed')};
  const subjectsQuery=async()=>{
-  const q=api.query(api.collection(db,'schools',schoolId,'subjects'),api.where('class','==',classNo),api.orderBy('__name__'),api.limit(31));
+  const q=api.query(api.collection(db,'schools',schoolId,'subjects'),api.where('class','==',classNo),api.orderBy('__name__'),api.limit(101));
   const snap=await api.getDocsFromServer(q);check();
-  if(!snap.docs.length||snap.docs.length>30)throw Error('Complete class subject catalog required');
+  if(!snap.docs.length||snap.docs.length>100)throw Error('Complete class subject catalog required');
   const list=snap.docs.map(d=>({...d.data(),id:d.id}));
-  if(list.some(s=>s.schoolId!==schoolId||s.class!==classNo||s.active!==true)||new Set(list.map(s=>s.id)).size!==list.length)throw Error('Invalid class subject catalog');
+  if(list.some(s=>s.schoolId!==schoolId||s.class!==classNo||typeof s.active!=='boolean')||new Set(list.map(s=>s.id)).size!==list.length)throw Error('Invalid class subject catalog');
   return list;
  };
  // Server-only query reads to avoid stale browser cache being treated as verified.
@@ -31,7 +32,10 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
  await verify();
  const roster=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
  if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in published roster');
- const subjects=await subjectsQuery();onProgress('Checking '+subjects.length+' published subjects for '+roster.count+' students');
+ const subjectScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:await subjectsQuery()});const subjects=subjectScope.subjects;
+ if(subjects.length>30)throw Error('Configured report exceeds 30 subjects');
+ if(!subjects.length)throw Object.assign(Error('No active examination settings for selected class and term'),{code:'smss/report-settings-missing'});
+ onProgress('Checking '+subjects.length+' published subjects for '+roster.count+' students');
  const path=(...parts)=>api.doc(db,'schools',schoolId,...parts);
  const keys=new Map();for(const sub of subjects)keys.set(sub.id,await hash(JSON.stringify([classNo,sub.id,term])));
  const snapshot=await api.runTransaction(db,async tx=>{
@@ -46,6 +50,9 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
    if(!settings.exists()||!stored.exists())throw Object.assign(Error('Missing settings or committed read view for '+subject.name),{code:!settings.exists()?'smss/report-settings-missing':'smss/report-publication-missing'});
    const config=settings.data();
    if(config.id!==id||config.active!==true)throw Error('Inactive or mismatched settings');
+   const initial=subjectScope.settings.find(s=>s.subjectId===subject.id);
+   const currentConfig={id:config.id,schoolId:config.schoolId,classId:config.classId,subjectId:config.subjectId,examId:config.examId,active:config.active,components:config.components};
+   if(!same(initial,currentConfig))throw Error('Settings changed during report; reload');
    const view=stored.data(),scope={schoolId,classId:classNo,subjectId:subject.id,examId:term};
    const components=validateConfiguredMarkComponents(config,scope);
    if(Object.keys(view).sort().join(',')!=='classId,contentDigest,digest,entries,examId,format,publicationId,rosterCount,schoolId,settingsDigest,subjectId'||view.format!=='smss-v47-official-read-view-v1'||Object.entries(scope).some(([k,v])=>view[k]!==v)||
@@ -65,12 +72,12 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
   return {school:{nameEnglish:pr?.nameEnglish||sc.name,nameNepali:pr?.nameNepali||'',addressEnglish:pr?.addressEnglish||'',addressNepali:pr?.addressNepali||''},bySubject};
  });
  const after=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
- const afterSubjects=await subjectsQuery();
- if(!same(after.students,roster.students)||!same(afterSubjects,subjects))throw Error('Roster or subjects changed during committed review; reload');
+ const afterScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:await subjectsQuery()});const afterSubjects=afterScope.subjects;
+ if(!same(after.students,roster.students)||!same(afterSubjects,subjects)||subjectScope.unconfiguredCount!==afterScope.unconfiguredCount||!same(subjectScope.settings,afterScope.settings))throw Error('Roster or subjects changed during committed review; reload');
  await verify();
  const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,bySubject:snapshot.bySubject};
  const result=configuredMarks===true?prepareConfiguredMarksReview({...input,committed:true}):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();
- return Object.freeze({...result,committedViewPreview:true,publicationAllowed:false});
+ return Object.freeze({...result,unconfiguredSubjectCount:subjectScope.unconfiguredCount,settingsSubjectScope:true,committedViewPreview:true,publicationAllowed:false});
 }
 function canonical(v){
  if(Array.isArray(v))return v.map(canonical);

@@ -140,3 +140,19 @@ assert.match(html,/href="\.\/marks-entry\.html#settingsCreateArea"/);
 assert.match(html,/Question Paper Builder<small class="tile-state">Not released/);
 assert.match(src,/dashboardActiveClassCount.*String\(rows.length\)/);
 console.log('PASS V46 dashboard source order and retained V47 scope gates');
+
+{
+ const {loadViewerDashboardClassCounts}=await import('./dashboard-stats.mjs');
+ const {SCHOOL_CLASSES}=await import('./class-catalog.mjs');
+ const {context}=make('viewer');const calls=[];
+ const args={...context,readClassCount:async f=>{calls.push(f);return f.classId==='1'?2:f.classId==='9'?3:0}};
+ const result=await loadViewerDashboardClassCounts(args);
+ assert.equal(result.total,5);assert.equal(result.rows.length,SCHOOL_CLASSES.length);assert.equal(result.explicitActiveRecords,true);
+ assert.equal(calls.length,SCHOOL_CLASSES.length);assert.ok(calls.every(f=>f.schoolId===schoolId&&f.active===true));
+ await assert.rejects(loadViewerDashboardClassCounts({...args,role:'school_admin'}),/Viewer aggregate/);
+ await assert.rejects(loadViewerDashboardClassCounts({...args,readClassCount:async()=>-1}),/Invalid class count/);
+ await assert.rejects(loadViewerDashboardClassCounts({...args,readDocument:make('teacher').context.readDocument}),/role changed/);
+ let stale=false;await assert.rejects(loadViewerDashboardClassCounts({...args,readClassCount:async()=>{stale=true;return 1},assertSession:()=>{if(stale)throw Error('stale')}}),/stale/);
+ assert.match(src,/loadViewerDashboardClassCounts\(/);
+ console.log('PASS Viewer V46-style class chart: count-only school-scoped active records, role and stale-session checks; no roster IDs');
+}

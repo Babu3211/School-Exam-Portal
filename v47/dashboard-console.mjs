@@ -10,7 +10,7 @@ import {schoolDashboardAccess} from './dashboard-access.mjs';
 import {schoolProfileView,schoolBannerPhoto} from './school-settings-profile.mjs';
 import {schoolSatelliteMapLinks} from './dashboard-school-map.mjs';
 import {createActivityGate,recordDashboardActivity,readRecentDashboardActivity} from './dashboard-activity.mjs';
-import {loadVerifiedSchoolStats,loadDashboardClassCounts,dashboardStatsText,createForegroundStatsGate} from './dashboard-stats.mjs';
+import {loadVerifiedSchoolStats,loadDashboardClassCounts,loadViewerDashboardClassCounts,dashboardStatsText,createForegroundStatsGate} from './dashboard-stats.mjs';
 const $=id=>document.getElementById(id);
 function setMobileMenu(open){
  $('verifiedSidebar').classList.toggle('mobile-menu-open',open);
@@ -188,11 +188,16 @@ async function refreshStats(){
   assertSession();
   $('dashboardStats').textContent=dashboardStatsText(loaded);
   showMetricCards(loaded);
-  if(['school_admin','teacher'].includes(selected.role)){
+  if(['school_admin','teacher','viewer'].includes(selected.role)){
    $('dashboardClassAnalytics').hidden=false;
    $('dashboardClassStatus').textContent='कक्षागत विद्यार्थी सूची जाँच हुँदैछ…';
    try{
-    const data=await loadDashboardClassCounts({schoolId:selected.schoolId,uid:selected.uid,role:selected.role,readDocument,assertSession});
+    const context={schoolId:selected.schoolId,uid:selected.uid,role:selected.role,readDocument,assertSession};
+    const data=selected.role==='viewer'?await loadViewerDashboardClassCounts({...context,readClassCount:async({schoolId,classId,active})=>{
+     assertSession();
+     const query=api.query(api.collection(db,'schools',schoolId,'students'),api.where('schoolId','==',schoolId),api.where('class','==',classId),api.where('active','==',active));
+     const count=(await api.getCountFromServer(query)).data().count;assertSession();return count;
+    }}):await loadDashboardClassCounts(context);
     assertSession();
     if(!data){$('dashboardClassStatus').textContent='प्रमाणित कक्षागत सूची उपलब्ध छैन।';}
     else{
@@ -206,7 +211,7 @@ async function refreshStats(){
       const label=document.createElement('small');label.textContent=/^\d+$/.test(r.classId)?'Class '+r.classId:r.classId;
       item.append(count,track,label);$('dashboardClassBars').append(item);
      }
-     $('dashboardClassStatus').textContent='प्रमाणित सक्रिय विद्यार्थी सूची: '+data.total+'। विद्यार्थी विवरणको कुल अभिलेख सङ्ख्याभन्दा फरक हुन सक्छ।';
+     $('dashboardClassStatus').textContent=(data.explicitActiveRecords?'सक्रिय भनी चिनाइएका विद्यार्थी अभिलेख: ':'प्रमाणित सक्रिय विद्यार्थी सूची: ')+data.total+'। विद्यार्थी विवरणको कुल अभिलेख सङ्ख्याभन्दा फरक हुन सक्छ।';
     }
    }catch(e){if(request===statsRequest&&verified===selected){$('dashboardClassBars').replaceChildren();$('dashboardClassStatus').textContent='कक्षागत सूची पुष्टि भएन: '+neError(e)}}
   }

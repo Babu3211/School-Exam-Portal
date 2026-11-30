@@ -688,3 +688,7 @@ html,body{max-width:100%;margin:0}
 .verified-school #verifiedOverview>#recentActivityCard .activity-metrics{max-width:100%}
 .verified-school #verifiedOverview>#dashboardResultPanel .attendance-summary-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:700px){.verified-school #verifiedOverview>#dashboardResultPanel .attendance-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* A Viewer has an aggregate chart but not private Admin work progress. */
+.verified-school .dashboard-lower-grid:has(#dashboardCurrentAttendance[hidden]){grid-template-columns:minmax(0,1fr)}
+.verified-school .dashboard-right-column:has(>#dashboardCurrentAttendance[hidden]){display:none}

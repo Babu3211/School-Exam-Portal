@@ -42,5 +42,34 @@ export function prepareConfiguredMarksReview({schoolId,classNo,term,students,sub
   return {headers:[...baseHeaders,...extra],rows:data.map(d=>[...d.base,...extra.map((_,i)=>d.columns[i]??'')])};
  };
  const excelFor=mode=>{const t=tableFor(mode);return excelWorkbook(['Notice','School ID','Class','Term',...t.headers],t.rows.map(r=>[committed===true?'COMMITTED MARKS PREVIEW — NOT FOR OFFICIAL USE':'PRIVATE DRAFT — NOT FOR OFFICIAL USE',schoolId,classNo,term,...r]),{sheetName:'Configured marks review'})};
- return Object.freeze({schoolId,classNo,term,rosterCount:students.length,subjectCount:subjects.length,configuredMarksPreview:true,previewOnly:true,publicationAllowed:false,writeAuthorized:false,tableFor,excelFor});
+ // One student per row, with the configured subjects arranged horizontally.
+ // Keep the existing detailed tableFor/excelFor audit contract unchanged.
+ const ledgerTableFor=mode=>{
+  if(!['number','entry'].includes(mode))throw Error('Configured preview supports marks only');
+  const headers=['S.N.','Student ID','Student Name'];
+  const groups=[{label:'Student Details',span:headers.length}];
+  for(const sub of subjects){
+   const {parts,pair}=index.get(sub.id);
+   const labels=mode==='number'?['Obtained','Full Marks']:pair?['IsAbsent','No. of Learning Achievement','Full Marks (derived)','Obtained Learning Achievement']:['IsAbsent',...parts.map(c=>c.name+' ('+c.fullMarks+')')];
+   headers.push(...labels.map(label=>sub.name+' — '+label));
+   groups.push({label:sub.name,span:labels.length});
+  }
+  const rows=students.map((st,i)=>{
+   const row=[i+1,st.id,String(st.nameEnglish??st.name??st.id)];
+   for(const sub of subjects){
+    const {parts,pair,verified}=index.get(sub.id),r=verified.get(st.id);
+    const full=pair?(r.isAbsent?'—':r.values[pair.countKey]*4):parts.reduce((n,c)=>n+c.fullMarks,0);
+    if(mode==='number')row.push(r.isAbsent?'Abs':pair?r.values[pair.scoreKey]:r.totalObtained,full);
+    else if(pair)row.push(r.isAbsent?'Yes':'No',r.isAbsent?'—':r.values[pair.countKey],full,r.isAbsent?'—':r.values[pair.scoreKey]);
+    else row.push(r.isAbsent?'Yes':'No',...parts.map(c=>r.isAbsent?'—':r.values[c.key]));
+   }
+   return row;
+  });
+  return {headers,groups,rows};
+ };
+ const ledgerExcelFor=mode=>{
+  const t=ledgerTableFor(mode);
+  return excelWorkbook(['Notice','School ID','Class','Term',...t.headers],t.rows.map(row=>[committed===true?'COMMITTED MARKS PREVIEW — NOT FOR OFFICIAL USE':'PRIVATE DRAFT — NOT FOR OFFICIAL USE',schoolId,classNo,term,...row]),{sheetName:'Configured marks ledger',maxColumns:256});
+ };
+ return Object.freeze({schoolId,classNo,term,rosterCount:students.length,subjectCount:subjects.length,configuredMarksPreview:true,previewOnly:true,publicationAllowed:false,writeAuthorized:false,tableFor,excelFor,ledgerTableFor,ledgerExcelFor});
 }

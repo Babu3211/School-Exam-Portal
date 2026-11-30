@@ -94,3 +94,18 @@ export async function loadDashboardClassCounts({schoolId,uid,role,readDocument,a
  await check();
  return Object.freeze({rows:Object.freeze(rows),total:seen.size,readOnly:true});
 }
+
+// Viewer needs the V46-style class chart without receiving compact roster IDs.
+// Count explicitly active records only; never present missing active flags as verified enrollment.
+export async function loadViewerDashboardClassCounts({schoolId,uid,role,readDocument,readClassCount,assertSession}){
+ if(role!=='viewer'||typeof readClassCount!=='function')throw Error('Viewer aggregate required');
+ const check=async()=>{assertSession();const session=await verifySchoolSession({schoolId,uid,readDocument});assertSession();if(session.role!==role)throw Error('School role changed')};
+ await check();
+ const rows=await Promise.all(SCHOOL_CLASSES.map(async classId=>{
+  assertSession();const students=await readClassCount({schoolId,classId,active:true});assertSession();
+  if(!Number.isSafeInteger(students)||students<0)throw Error('Invalid class count');
+  return Object.freeze({classId,students});
+ }));
+ const total=rows.reduce((n,r)=>n+r.students,0);if(!Number.isSafeInteger(total))throw Error('Invalid total count');
+ await check();return Object.freeze({rows:Object.freeze(rows),total,readOnly:true,explicitActiveRecords:true});
+}

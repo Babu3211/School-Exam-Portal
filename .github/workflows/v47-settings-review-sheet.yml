@@ -21,7 +21,8 @@ jobs:
           node-version: '22'
       - run: node v47/diagnostics/test-first-term-settings-proposal.mjs
       - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
-      - name: Diagnose only unresolved subjects using existing class-specific source names and maxima
+      # Re-evaluate the nine observed bilingual labels without changing stored subject names or full marks.
+      - name: Produce full class-wise Settings review and unresolved subject details from the same read-only snapshot
         env:
           V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
         run: node v47/diagnostics/live-settings-review-sheet.mjs
