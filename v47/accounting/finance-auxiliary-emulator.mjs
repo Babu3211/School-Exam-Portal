@@ -3,6 +3,7 @@
 import {verifyFinanceEmulatorToken} from './finance-auth-transaction-emulator.mjs';
 import {financeStoragePaths} from './finance-storage-plan.mjs';
 import {previewInventory} from './inventory-preview.mjs';
+import {resolvePayroll2083} from './nepal-payroll-policy-resolver.mjs';
 import {previewPayroll} from './payroll-preview.mjs';
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 const text=x=>typeof x==='string'&&x.trim()===x&&x.length>0&&x.length<=100;
@@ -25,7 +26,7 @@ export async function commitAuxiliaryEmulator({auth,db,idToken,request}){
   if(old&&['edit','submit'].includes(action)&&(old.createdBy!==actor||!['draft','returned'].includes(old.status)))fail();
   if(old&&['approve','return'].includes(action)&&(old.status!=='submitted'||old.createdBy===actor))fail();
   if(action==='return'&&!text(request.reason)||request.reason!==undefined&&request.reason!==''&&!text(request.reason))fail();
-  const fresh=['create','edit'].includes(action),source=fresh?request.source:old.source;
+  const fresh=['create','edit'].includes(action);let source=fresh?request.source:old.source;
   if(!source||source.schoolId!==schoolId||source.fiscalYear!==fiscalYear||!text(source.reference))fail();
   const revision=expectedRevision+1;if(!int(revision)||revision>50)fail();
   const status={create:'draft',edit:'draft',submit:'submitted',approve:'approved',return:'returned'}[action];
@@ -45,15 +46,18 @@ export async function commitAuxiliaryEmulator({auth,db,idToken,request}){
     aggregate={...scope,itemId:item.id,events:[...events,source],register,previewOnly:true,postingAuthorized:false};
    }
   }else{
-   if(!exact(source,['schoolId','fiscalYear','month','staffId','basicPaisa','reference','lines'])||!id(source.staffId)||!/^\d{4}-\d{2}$/.test(source.month)||old&&(old.source.staffId!==source.staffId||old.source.month!==source.month)||!Array.isArray(source.lines)||source.lines.length>30||source.lines.some(l=>!exact(l,['componentId','amountPaisa']))||!Array.isArray(config.staff)||!Array.isArray(config.components)||config.staff.length>200||config.components.length>30)fail();
+   const policy=config.payrollPolicy==='nepal-2083-v1';let resolved=null;
+   if(policy){resolved=resolvePayroll2083({...scope,config,input:fresh?source:source.policyInput});source=resolved.source;result.source=source;}
+   else if(config.payrollPolicy!==undefined||source.policyInput!==undefined)fail();
+   if(!exact(source,['schoolId','fiscalYear','month','staffId','basicPaisa','reference','lines','policyInput'])||!id(source.staffId)||!/^\d{4}-\d{2}$/.test(source.month)||old&&(old.source.staffId!==source.staffId||old.source.month!==source.month)||!Array.isArray(source.lines)||source.lines.length>30||source.lines.some(l=>!exact(l,['componentId','amountPaisa']))||!Array.isArray(config.staff)||(!policy&&!Array.isArray(config.components))||config.staff.length>200||(!policy&&config.components.length>30))fail();
    const staff=config.staff.find(x=>x.id===source.staffId);if(!staff)fail();
-   projection=previewPayroll({...scope,month:source.month,staff:[staff],components:config.components,entries:[source]});
+   projection=previewPayroll({...scope,month:source.month,staff:[staff],components:policy?resolved.components:config.components,entries:[source]});
    slotRef=db.doc(root+'/slots/'+source.month+'_'+source.staffId);
    const slot=(await tx.get(slotRef)).data();
    if(slot&&(slot.schoolId!==schoolId||slot.fiscalYear!==fiscalYear||slot.recordId!==recordId)||!slot&&old)fail();
    aggregateRef=db.doc(root+'/registers/'+source.month+'_'+source.staffId);
    if((await tx.get(aggregateRef)).exists)fail();
-   aggregate={...scope,month:source.month,staffId:source.staffId,row:projection.rows[0],postingAuthorized:false,paymentAuthorized:false,statutoryRatesVerified:false};
+   aggregate={...scope,month:source.month,staffId:source.staffId,row:projection.rows[0],...(resolved?{profileId:resolved.profileId,profileVersion:resolved.profileVersion,appointment:resolved.appointment,funding:resolved.funding}:{}),postingAuthorized:false,paymentAuthorized:false,statutoryRatesVerified:false};
   }
   const audit=db.doc(root+'/audit/'+recordId+'-r'+revision);
   if((await tx.get(audit)).exists)fail();
