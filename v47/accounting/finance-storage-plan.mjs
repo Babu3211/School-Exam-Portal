@@ -1,4 +1,5 @@
 import {reviewWithProjection} from './review-with-projection.mjs';
+import {buildUnifiedAccountingPreview} from './unified-preview.mjs';
 import {validFiscalYear} from './settings-preview.mjs';
 
 // Server-side candidate, not reachable from Hosting. Inputs MUST be read within a
@@ -30,6 +31,11 @@ export function planFinanceReview({schoolId,fiscalYear,actorUid,school,grant,yea
  const keys=new Set();
  for(const r of records){const key=referenceKey(r?.source?.data?.reference);if(keys.has(key))fail('प्रमाण नम्बर दोहोरियो।');keys.add(key);}
  const result=reviewWithProjection({schoolId,fiscalYear,asOf:year.asOf,accounts:year.accounts,parties:year.parties,budgets:year.budgets,opening:year.opening,records,grants:[grant],actorUid,action:command.action,recordId:command.recordId,expectedRevision:command.expectedRevision,at:serverTime,reason:command.reason??'',source:command.source});
+ // Ordinary income/expense drafts must already have valid amounts, accounts and
+ // in-year dates. Pending subledger dependencies still undergo submit validation.
+ if(['create','edit'].includes(command.action)&&result.record.source.type==='transaction'){
+  buildUnifiedAccountingPreview({schoolId,fiscalYear,asOf:year.asOf,accounts:year.accounts,parties:year.parties,budgets:year.budgets,opening:year.opening,transactions:[result.record.source.data]});
+ }
  const r=result.record,nextRef=referenceKey(r.source.data.reference),oldRef=old?referenceKey(old.source.data.reference):null;
  const changes=[{op:old?'replace':'create',path:paths.records+'/'+r.id,expectedRevision:old?.revision??null,data:r}];
  if(oldRef!==nextRef){
