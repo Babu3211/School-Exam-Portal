@@ -44,7 +44,7 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
    const id=completeClassDraftId({classId:classNo,subjectId:subject.id,examId:term});
    const [current,settings,stored]=await Promise.all([tx.get(path('subjects',subject.id)),tx.get(path('mark_settings',id)),tx.get(path('class_mark_drafts',id))]);check();
    if(!current.exists()||!same({...current.data(),id:subject.id},subject))throw Error('Subject changed during report');
-   if(!settings.exists()||!stored.exists())throw Error('Missing settings or saved Draft for '+subject.name);
+   if(!settings.exists()||!stored.exists())throw Object.assign(Error('Missing settings or saved Draft for '+subject.name),{code:!settings.exists()?'smss/report-settings-missing':'smss/report-draft-missing'});
    const config=settings.data();
    if(config.id!==id||config.active!==true)throw Error('Inactive or mismatched settings');
    const verified=verifyStoredCompleteClassDraft({schoolId,classId:classNo,subjectId:subject.id,examId:term,settings:{...config,settingsId:id},expectedStudentIds:roster.studentIds,stored:stored.data()});

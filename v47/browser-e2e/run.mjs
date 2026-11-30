@@ -255,6 +255,17 @@ try{
    assert.equal(await page.locator('#exportExcel').isDisabled(),true);
    assert.equal(await page.locator('#printSheet').isDisabled(),true);
    console.log('PASS incomplete legacy term shows Nepali counts, clears previous report and disables print/export');
+   // First Term has no canonical Settings in this synthetic fixture. Default
+   // Settings-based report must explain the prerequisite, not fall back.
+   await page.locator('#reportSource').selectOption('draft');
+   await page.locator('#load').click();
+   await wait(page,()=>document.getElementById('message').textContent.includes('Assessment Settings तयार छैन'));
+   assert.match(await page.locator('#message').textContent(),/Historical Reference/);
+   assert.equal(await page.locator('#reportSource').inputValue(),'draft');
+   assert.equal(await page.locator('#gradeOutput').textContent(),'');
+   assert.equal(await page.locator('#exportExcel').isDisabled(),true);
+   assert.equal(await page.locator('#printSheet').isDisabled(),true);
+   console.log('PASS missing canonical Settings explains next action in Nepali and keeps report fail-closed');
   }
   await page.goto(origin+'/mark-ledger.html?schoolId='+school.sid);
   await wait(page,()=>!document.getElementById('login').disabled);await page.locator('#login').click();await wait(page,()=>!document.getElementById('reportArea').hidden);
