@@ -1,3 +1,4 @@
+import {parseSettingsComponents} from './settings-component-parser.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {loadAdminLegacyMarks} from './assigned-legacy-marks.mjs';
 import {prepareLegacyDraftPrefill} from './legacy-draft-prefill.mjs';
@@ -43,14 +44,6 @@ function settingsEditorTotal(){
   const pair=primaryAchievementPair(components,$('schoolClass').value);
   total.textContent='Total Full Marks: '+(pair?components.find(c=>c.key===pair.scoreKey).fullMarks:components.reduce((n,c)=>n+c.fullMarks,0));
  }catch{total.textContent='Total Full Marks: —'}
-}
-function parseSettingsComponents(raw){
- const lines=raw.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
- return lines.map(line=>{
-  const parts=line.split(',').map(part=>part.trim());
-  if(parts.length!==3||!parts[2]||!/^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/.test(parts[2]))throw Error('Use key,name,positive fullMarks on each line');
-  return {key:parts[0],name:parts[1],fullMarks:Number(parts[2])};
- });
 }
 function saveSettingsEditorRows(){
  const used=new Set(settingsEditorRows.map(r=>r.key));

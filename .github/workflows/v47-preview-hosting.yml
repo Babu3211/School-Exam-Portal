@@ -70,7 +70,9 @@ jobs:
           grep -q 'smss/incomplete-legacy-grid' v47/dist/nepali-feedback.mjs
       # Includes simple component name/full-marks form and live total in browser E2E.
       - name: Verify school-configured assessment maxima
-        run: node v47/test-discover-subject-exam-settings.mjs
+        run: |
+          node v47/test-discover-subject-exam-settings.mjs
+          node v47/test-create-settings-ui-wiring.mjs
       - name: Verify approved dashboard analytics and attendance summaries
         run: |
           node v47/test-dashboard-stats.mjs
