@@ -1,5 +1,6 @@
 // Local-only document workspace: reads approved month afresh before every export.
 // No bank transmission, real payment or certificate generation.
+import {payrollJournalSheet} from './nepal-payroll-journal-report.mjs';
 import {annualPayrollSheet} from './nepal-payroll-annual-summary.mjs';
 import {salaryDemandDraft} from './nepal-salary-demand-draft.mjs';
 import {amountToPaisa} from './voucher-draft.mjs';
@@ -11,7 +12,7 @@ const fmt=x=>x.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDi
 const months=['श्रावण','भाद्र','आश्विन','कार्तिक','मंसिर','पौष','माघ','फाल्गुन','चैत्र','वैशाख','जेठ','असार'].map((name,i)=>({id:(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0'),name}));
 export function mountPayrollDocuments({request,getContext,isBusy,lock}){
  const root=el('payrollDocuments');root.innerHTML=`<summary>Payroll Documents — तलबी भरपाई तथा बैंक पत्र</summary><p>पूर्ण महिनाका स्वीकृत अभिलेख मात्र। परीक्षण मस्यौदा — भुक्तानी होइन।</p>
- <div class="fields"><label>महिना<select id="pdMonth"></select></label><label>कागजात<select id="pdKind"><option value="salary">तलबी भरपाई</option><option value="demand">शिक्षक तलब माग फाराम</option><option value="annual">वार्षिक तलब विवरण (छानिएको महिनासम्म)</option><option value="slip">व्यक्तिगत तलब पर्चा</option><option value="funds">कोष कट्टी विवरण</option><option value="bank">बैंक खातागत सूची</option><option value="letter">बैंक पत्र</option></select></label>
+ <div class="fields"><label>महिना<select id="pdMonth"></select></label><label>कागजात<select id="pdKind"><option value="salary">तलबी भरपाई</option><option value="journal">तलब गोश्वारा भौचर (मस्यौदा)</option><option value="demand">शिक्षक तलब माग फाराम</option><option value="annual">वार्षिक तलब विवरण (छानिएको महिनासम्म)</option><option value="slip">व्यक्तिगत तलब पर्चा</option><option value="funds">कोष कट्टी विवरण</option><option value="bank">बैंक खातागत सूची</option><option value="letter">बैंक पत्र</option></select></label>
  <label id="pdAnnualField" hidden>वार्षिक स्वीकृत रकम रु.<input id="pdAnnual" inputmode="decimal"></label><label id="pdReleasedField" hidden>हालसम्म निकासा रु.<input id="pdReleased" inputmode="decimal" value="0"></label><label id="pdBudgetRefField" hidden>बजेट / निकासा प्रमाण<input id="pdBudgetRef" maxlength="200"></label><label id="pdStaffField" hidden>शिक्षक/कर्मचारी<select id="pdStaff"></select></label><label id="pdDateField" hidden>पत्र मिति (वि.सं.)<input id="pdDate" placeholder="2083-04-30"></label><label id="pdDispatchField" hidden>चलानी नम्बर<input id="pdDispatch" maxlength="100"></label></div>
  <div class="actions"><button type="button" id="pdLoad">कागजात खोल्नुहोस्</button><button type="button" id="pdPrint" disabled>Print / PDF</button><button type="button" id="pdExcel" disabled>Excel Export</button></div>
  <p id="pdStatus" role="status"></p><div id="pdPreview" style="overflow:auto"></div>`;
@@ -47,6 +48,12 @@ export function mountPayrollDocuments({request,getContext,isBusy,lock}){
  async function fresh(){
   const c=getContext(),month=val('pdMonth'),kind=val('pdKind'),selected=val('pdStaff');
   if(!c)throw Error('login');
+  if(kind==='journal'){
+   const j=await request('payroll/journal/read',{...c.scope,month});
+   if(j.format!=='smss-payroll-journal-preview-v1'||j.schoolId!==c.scope.schoolId||j.fiscalYear!==c.scope.fiscalYear||j.month!==month||j.role!==c.session.role||j.postingAuthorized!==false||j.paymentAuthorized!==false||j.accountMappingVerified!==false||kind!==val('pdKind')||month!==val('pdMonth'))throw Error('scope');
+   doc={...j,complete:true};report=payrollJournalSheet(j);el('pdPreview').replaceChildren(documentBody(doc,report));
+   msg('तलब गोश्वारा भौचर मस्यौदा · फर्छ्योट बाँकी रु. '+fmt(j.outstandingPaisa/100)+' · Posting भएको छैन');return true;
+  }
   if(kind==='annual'){
    const a=await request('payroll/annual/read',{...c.scope,throughMonth:month});
    if(a.format!=='smss-annual-payroll-summary-v1'||a.schoolId!==c.scope.schoolId||a.fiscalYear!==c.scope.fiscalYear||a.throughMonth!==month||a.role!==c.session.role||a.paymentAuthorized!==false||kind!==val('pdKind')||month!==val('pdMonth'))throw Error('scope');
