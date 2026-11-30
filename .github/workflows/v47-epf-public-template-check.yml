@@ -4,6 +4,9 @@ on:
     branches: [test/v47-accounting-integration]
     paths:
       - 'v47/accounting/check-epf-public-template.py'
+      - 'v47/accounting/nepal-payroll-epf-fatwari-review.mjs'
+      - 'v47/accounting/nepal-legacy-excel-review.mjs'
+      - 'v47/accounting/test-nepal-payroll-epf-fatwari-review.mjs'
       - '.github/workflows/v47-epf-public-template-check.yml'
   workflow_dispatch:
 permissions:
@@ -22,3 +25,28 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install --disable-pip-version-check xlrd==2.0.2
       - run: python v47/accounting/check-epf-public-template.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate synthetic Fatwari workbook and independently verify coordinates
+        run: |
+          node v47/accounting/test-nepal-payroll-epf-fatwari-review.mjs "$RUNNER_TEMP/synthetic-fatwari.xls"
+          python - "$RUNNER_TEMP/synthetic-fatwari.xls" <<'PY'
+          import sys, xlrd
+          book = xlrd.open_workbook(sys.argv[1])
+          assert book.biff_version == 80 and book.sheet_names() == ['Sheet1']
+          s = book.sheet_by_index(0)
+          assert (s.nrows, s.ncols) == (17, 8)
+          assert [s.cell_value(i,1) for i in range(5,10)] == [1234567,2500.5,8304,8304,20830501]
+          assert all(s.cell_type(i,1) == xlrd.XL_CELL_NUMBER for i in range(5,10))
+          assert [s.cell_value(14,i) for i in range(8)] == ['Sno','Designation','Name','PF Number','','Total Fund Deducted','PF Deducted from Employee','PF Contribution by Employeer']
+          for i in (14,15,16):
+              assert s.cell_type(i,4) == xlrd.XL_CELL_EMPTY
+          for i in (15,16):
+              assert all(s.cell_type(i,j) == xlrd.XL_CELL_NUMBER for j in (0,3,5,6,7))
+              assert s.cell_value(i,5) == s.cell_value(i,6) + s.cell_value(i,7)
+          assert sum(s.cell_value(i,5) for i in (15,16)) == s.cell_value(6,1)
+          print('PASS independent Fatwari BIFF8 layout and numeric cell check; synthetic only')
+          PY
+          rm -f "$RUNNER_TEMP/synthetic-fatwari.xls"
+
