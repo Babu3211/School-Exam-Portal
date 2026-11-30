@@ -412,7 +412,7 @@ try{
  const epfStub=async route=>{
   const q=route.request().postDataJSON();assert.equal(q.schoolId,other);assert.equal(q.fiscalYear,fy);assert.equal(q.month,'2083-04');assert.equal(q.fundId,'epf');epfReads++;
   const report={fundId:'epf',filename:'entry-draft-epf-2083-04.xlsx',participantCount:1,identifierCount:1,missingIdentifierCount:0,employeePaisa:100025,employerPaisa:100025,totalPaisa:200050,officialImportVerified:false,uploadReady:false,postingAuthorized:false,paymentAuthorized:false,rows:[[1,'Teacher','Synthetic A','1234567',1000.25,1000.25,2000.50]]};
-  await route.fulfill({contentType:'application/json',body:JSON.stringify({format:'smss-identified-fund-sheet-v1',schoolId:other,fiscalYear:fy,month:'2083-04',monthName:'श्रावण',role:'accountant',schoolName:'Synthetic School',schoolAddress:'Synthetic Address',revision:epfRevision,complete:true,paymentAuthorized:false,report,readiness:{templateStructureVerified:true,officialImportVerified:false,uploadReady:false}})});
+  await route.fulfill({contentType:'application/json',body:JSON.stringify({format:'smss-identified-fund-sheet-v1',schoolId:other,fiscalYear:fy,month:'2083-04',monthName:'श्रावण',role:'accountant',schoolName:'Synthetic School',schoolAddress:'Synthetic Address',revision:epfRevision,complete:true,emulatorOnly:true,postingAuthorized:false,paymentAuthorized:false,report,readiness:{templateStructureVerified:true,officialImportVerified:false,uploadReady:false}})});
  };
  await pmp.route(epfPath,epfStub);
  await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/कार्यालय कोड, मिति र प्रमाणित रकम/).waitFor();
