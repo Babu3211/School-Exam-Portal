@@ -141,3 +141,45 @@ console.log('PASS configured class Draft review custom maxima, Class 12 monthly,
  await assert.rejects(loadSparkDraftReport({...input,configuredGrade:false}),/full marks/);
  console.log('PASS configured Grade source reads verified custom Settings and protects private Draft');
 }
+
+
+ // Regression matrix: read the school's actual saved component maxima,
+ // not the fixed reference schema's numbers, across all verified secondary
+ // grade groups. All fixtures synthetic; preserve V46 GPA weighting.
+for(const klass of ['6','7','8','9','10'])for(const exam of ['1st','2nd','final','3rd']){
+ for(const full of [25,50,75,100,200]){
+  for(const k of [...docs.keys()])if(/\/(students|subjects|mark_settings|class_mark_drafts)\//.test(k))docs.delete(k);
+  docs.set(base+'/students/s1',{schoolId,class:klass,name:'Student s1',active:true});
+  const examTerm={ '1st':'first','2nd':'second','3rd':'third',final:'annual'}[exam];
+  const subjectSpecs=[['math','Mathematics',full],['computer','Computer Science',full*2]];
+  for(const [sid,name,maximum] of subjectSpecs){
+   docs.set(base+'/subjects/'+sid,{schoolId,class:klass,name,active:true,creditHour:sid==='math'?4:5});
+   const key=klass+'_'+sid+'_'+exam;
+   const weights=exam==='final'?[1,1,1,2]:[1,2,2];
+   const components=iemisEntrySchema(klass,examTerm,name).map((c,i)=>({key:'part'+i,name:c.name,fullMarks:maximum*weights[i]/5}));
+   const values=Object.fromEntries(components.map(c=>[c.key,c.fullMarks*4/5]));
+   docs.set(base+'/mark_settings/'+key,{id:key,schoolId,classId:klass,subjectId:sid,examId:exam,active:true,components});
+   docs.set(base+'/class_mark_drafts/'+key,{format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId,classId:klass,subjectId:sid,examId:exam,settingsId:key,rosterCount:1,revision:1,updatedBy:uid,updatedAt:'test',entries:[{studentId:'s1',isAbsent:false,values,totalObtained:maximum*4/5}]});
+  }
+  const input={...args,classNo:klass,term:exam};
+  const marks=await loadSparkDraftReport({...input,configuredMarks:true});
+  for(const [sid,name,maximum] of subjectSpecs){
+   const row=marks.tableFor('number').rows.find(r=>r[2]===name);
+   assert.deepEqual(row.slice(-3),[maximum*4/5,maximum,80]);
+  }
+  // Third-term GPA is not certified by the existing V46 reference.
+  // Check its dynamic marks only; never invent a new grade policy.
+  if(exam!=='3rd'){
+   const grade=await loadSparkDraftReport({...input,configuredGrade:true});
+   assert.ok(Math.abs(grade.summary.rows[0].gpa-3.6)<1e-9);
+   assert.match(grade.ledger.body,/<td>3\.60<\/td><\/tr>/);
+   for(const [sid,name,maximum] of subjectSpecs){
+    const summary=grade.summary.rows[0].subjects.find(r=>r.subjectId===sid).summary;
+    assert.equal(summary.full,maximum);assert.equal(summary.obtained,maximum*4/5);assert.equal(summary.totalGrade.grade,'A');
+    assert.ok(grade.printFor('s1').html.includes(String(maximum*4/5)+' / '+maximum));
+   }
+   assert.equal(grade.publicationAllowed,false);
+  }
+ }
+}
+console.log('PASS settings-driven marks matrix: 100 class/term/scale combinations, two subjects, 75 verified GPA/Grade Sheet combinations, no hard-coded full marks');
