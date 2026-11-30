@@ -1,6 +1,6 @@
 // Monthly approved payroll documents. Drafts only: no bank API, payment,
 // remittance, legal certification, journal posting or fabricated signature.
-import {PAYROLL_COMPONENTS,monthIndex,APPOINTMENT_TYPES} from './nepal-payroll-2083.mjs';
+import {PAYROLL_COMPONENTS,monthIndex,APPOINTMENT_TYPES,TEACHER_SCALE_2083} from './nepal-payroll-2083.mjs';
 import {payrollFundPage} from './nepal-payroll-fund-report.mjs';
 const money=x=>Number.isSafeInteger(x)&&x>=0;
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
@@ -25,7 +25,7 @@ export function monthlyPayrollDocuments({schoolId,fiscalYear,month,staff,profile
   for(const l of v.lines){const c=PAYROLL_COMPONENTS.find(c=>c.id===l?.componentId);if(!c||lineIds.has(c.id)||c.type!==l.type||!money(l.amountPaisa))fail('तलब शीर्षक मिलेन।');lineIds.add(c.id);amounts[c.id]=l.amountPaisa;}
   const byType=t=>v.lines.filter(l=>l.type===t).reduce((n,l)=>add(n,l.amountPaisa),0);
   if(byType('earning')!==v.allowancePaisa||byType('deduction')!==v.deductionPaisa||byType('employerContribution')!==v.employerContributionPaisa||add(v.basicPaisa,v.allowancePaisa)!==v.grossPaisa||v.grossPaisa-v.deductionPaisa!==v.netPaisa||add(v.grossPaisa,v.employerContributionPaisa)!==v.totalEmployerCostPaisa||!Array.isArray(r.funding)||r.funding.length<1||r.funding.some(f=>!money(f.amountPaisa)||!text(f.reference))||r.funding.reduce((n,f)=>add(n,f.amountPaisa),0)!==v.totalEmployerCostPaisa)fail('तलब, कट्टी वा स्रोत जम्मा मिलेन।');
-  return {staffId:s.id,staffName:v.staffName,appointment:p.appointment,appointmentName:APPOINTMENT_TYPES[p.appointment],month,reference:v.reference,...Object.fromEntries(keys.map(k=>[k,v[k]])),lines:v.lines.map(l=>({...l})),amounts};
+  return {staffId:s.id,staffName:v.staffName,appointment:p.appointment,appointmentName:APPOINTMENT_TYPES[p.appointment],position:typeof s.position==='string'?s.position:'',scaleName:TEACHER_SCALE_2083.find(x=>x.id===p.scaleId)?.name??'',level:typeof s.level==='string'?s.level:'',rank:typeof s.rank==='string'?s.rank:'',funding:r.funding.map(f=>({id:f.id,type:f.type,amountPaisa:f.amountPaisa})),month,reference:v.reference,...Object.fromEntries(keys.map(k=>[k,v[k]])),lines:v.lines.map(l=>({...l})),amounts};
  }).sort((a,b)=>a.staffName.localeCompare(b.staffName,'ne')||a.staffId.localeCompare(b.staffId));
  const missing=people.filter(s=>!seen.has(s.id)).map(s=>({staffId:s.id,name:s.name,reason:applicable.some(p=>p.staffId===s.id)?'salary-not-approved':'profile-not-approved'}));
  const totals=Object.fromEntries(keys.map(k=>[k,sum(rows,k)])),complete=people.length>0&&missing.length===0;
