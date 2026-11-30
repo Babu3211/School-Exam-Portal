@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {makePayroll2083Draft} from './nepal-payroll-2083.mjs';
-import {monthlyPayrollDocuments,salarySheet,payslip,monthlyFundSheet,bankDepositSheet,bankLetterDraft} from './nepal-payroll-monthly-documents.mjs';
+import {monthlyPayrollDocuments,salarySheet,payslip,monthlyFundSheet,individualFundSheet,bankDepositSheet,bankLetterDraft} from './nepal-payroll-monthly-documents.mjs';
 import {salaryDemandDraft} from './nepal-salary-demand-draft.mjs';
 import {payrollCashBookDraft,payrollCashBookSheet} from './nepal-payroll-cashbook-draft.mjs';
 import {payrollJournalDraft} from './nepal-payroll-journal-draft.mjs';
 import {annualPayrollSummary,annualPayrollSheet} from './nepal-payroll-annual-summary.mjs';
+import {FUND_SCHEDULES} from './nepal-payroll-fund-report.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
 const schoolId='000000073',fiscalYear='2083/84',month='2083-04',scope={schoolId,fiscalYear},school={id:schoolId,active:true,name:'Synthetic school',address:'Synthetic address'};
 const staff=[{schoolId,id:'teacher1',name:'Teacher A',active:true},{schoolId,id:'teacher2',name:'Teacher B',active:true}];
@@ -94,3 +95,17 @@ const laterCash=payrollCashBookDraft(laterFund);
 ceq(laterCash.bankRows.at(-1).transactionMonth,'2083-05');
 ceq(laterCash.bankRows.at(-1).expensePaisa,0);
 console.log('PASS '+cashChecks+' manual-based payroll bank cashbook, no double expense and XLSX assertions');
+
+let individualChecks=0;const ieq=(a,b)=>{assert.equal(a,b);individualChecks++},ino=f=>{assert.throws(f);individualChecks++};
+const individual=FUND_SCHEDULES.map(f=>individualFundSheet(d,f.id));
+ieq(individual.length,17);ieq(new Set(individual.map(x=>x.filename)).size,17);
+ieq(individual.reduce((n,x)=>n+x.employeePaisa,0),d.totals.deductionPaisa);
+ieq(individual.reduce((n,x)=>n+x.employerPaisa,0),d.totals.employerContributionPaisa);
+for(const x of individual){ieq(x.officialImportVerified,false);ieq(x.uploadReady,false);ieq(x.rows.every(r=>r.length===x.headers.length),true);ieq(Buffer.from(await excelWorkbook(x.headers,x.rows,{sheetName:x.sheetName}).arrayBuffer()).subarray(0,2).toString(),'PK');}
+const epf=individual.find(x=>x.fundId==='epf');ieq(epf.rows[0][3],'');ieq(epf.rows[0][6],10000);
+ieq(individual.find(x=>x.fundId==='teacherInsurance').totalPaisa,20000);ieq(individual.find(x=>x.fundId==='savingsGrowth').totalPaisa,100000);
+ieq(individual.find(x=>x.fundId==='ssf').headers.includes('Basic Salary + Grade (रु.)'),true);
+ieq(individual.find(x=>x.fundId==='tax').headers.includes('TDS रकम रु.'),true);
+ino(()=>individualFundSheet(incomplete,'epf'));ino(()=>individualFundSheet(d,'unknown'));ino(()=>individualFundSheet({...d,funds:{...d.funds,totals:[]}},'epf'));
+ino(()=>individualFundSheet({...d,funds:{...d.funds,rows:d.funds.rows.map(r=>r.fundId==='epf'?{...r,totalPaisa:1}:r)}},'epf'));
+console.log('PASS '+individualChecks+' individual fund working-sheet isolation, reconciliation, draft guards and XLSX assertions');
