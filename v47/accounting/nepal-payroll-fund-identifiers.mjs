@@ -9,7 +9,8 @@ const kinds=new Set(FUND_SCHEDULES.map(f=>f.id));
 const numberOK=(kind,x)=>typeof x==='string'&&(kind==='tax'?/^\d{9}$/.test(x):/^[A-Za-z0-9][A-Za-z0-9/-]{0,39}$/.test(x));
 export function memberIdentifierKind(fundId){
  if(!kinds.has(fundId))deny();
- return ({epfLoan:'epf',ssfLoan:'ssf',citLoan:'citLoan'})[fundId]??fundId;
+ // Loan account identifiers may differ from regular member identifiers.
+ return fundId;
 }
 export function reviewFundIdentifier({schoolId,fiscalYear,staff,grant,actorUid,action,old=null,proposal=null}){
  const scope={schoolId,fiscalYear};
