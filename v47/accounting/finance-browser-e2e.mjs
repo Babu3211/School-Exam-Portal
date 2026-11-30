@@ -11,7 +11,7 @@ import {excelWorkbook} from '../excel-workbook.mjs';
 import {IMPORT_HEADERS} from './transaction-import-preview.mjs';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
 import {commitBoundedEmulator} from './finance-bounded-emulator.mjs';
-import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE} from './finance-http-emulator.mjs';
+import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE} from './finance-http-emulator.mjs';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
 const projectId='demo-smss-v47-accounting';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')throw Error('Local accounting browser emulators required');
@@ -51,10 +51,10 @@ try{
  for(const e of await readdir(join(root,'accounting'),{withFileTypes:true}))if(e.isFile())names.add('accounting/'+e.name);
  const fixture='export const V47_FIREBASE_CONFIG=Object.freeze('+JSON.stringify({apiKey:'fake-api-key',authDomain:projectId+'.firebaseapp.com',projectId,appId:'1:123:web:synthetic'})+');';
  server=createServer(async(req,res)=>{
-  if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE].includes(req.url))return financeHttp(req,res);
+  if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE].includes(req.url))return financeHttp(req,res);
   try{
    const path=(req.url??'').split('?')[0].slice(1);
-   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs','accounting/nepal-payroll-documents-ui.mjs','accounting/nepal-payroll-monthly-documents.mjs','accounting/nepal-payroll-2083.mjs'].includes(path)){
+   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs','accounting/nepal-payroll-documents-ui.mjs','accounting/nepal-payroll-monthly-documents.mjs','accounting/nepal-payroll-2083.mjs','accounting/nepal-payroll-bank-settings-ui.mjs'].includes(path)){
     res.setHeader('Content-Type',path.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');
     return res.end(await readFile(join('v47',path)));
    }
@@ -303,9 +303,30 @@ try{
  await pmp.locator('#mpCalculate').click();await pmp.locator('#mpMessage').getByText('तलब गणना भयो। स्रोत रकम पुष्टि गर्नुहोस्।',{exact:true}).waitFor();await pmp.locator('#mpFunding article [data-field=reference]').fill('synthetic release');await pmp.locator('#mpSave').click();await pmp.locator('#mpRecords').getByText('ecd-monthly-ui · मस्यौदा',{exact:true}).waitFor();
  await pmp.locator('#mpRecords article').filter({hasText:'ecd-monthly-ui · मस्यौदा'}).getByRole('button',{name:'तलब स्वीकृतिका लागि पठाउनुहोस्',exact:true}).click();await pmp.locator('#mpRecords').getByText('ecd-monthly-ui · पेश गरिएको',{exact:true}).waitFor();
  await php.locator('#mpLoad').click();await php.locator('#mpRecords').getByText('ecd-monthly-ui · पेश गरिएको',{exact:true}).waitFor();await php.locator('#mpRecords').getByRole('button',{name:'तलब स्वीकृत गर्नुहोस्',exact:true}).click();await php.locator('#mpMessage').getByText('तलब अभिलेख सुरक्षित भयो।',{exact:true}).waitFor();
- // Synthetic bank directory seeded by the trusted test fixture, never entered by browser.
- const sampleBank={schoolId:other,active:true,bankName:'Demo Bank',branch:'Demo Branch',verificationReference:'Synthetic verified account'};
- await db.doc(payrollRoot).update({paymentDirectory:{schoolId:other,fiscalYear:fy,schoolAccount:{...sampleBank,accountName:'Demo School',accountNumber:'DEMO-SCHOOL'},staffAccounts:[{...sampleBank,staffId:'teacher1',accountName:'Demo Teacher',accountNumber:'00000123'},{...sampleBank,staffId:'ecd1',accountName:'Demo ECD',accountNumber:'00000456'}]}});
+ // Build verified synthetic bank directory through actual maker/checker UI.
+ let bankChecks=0;const bankok=x=>{assert.ok(x);bankChecks++};
+ bankok(await pab.locator('#bankSettings').isHidden());
+ for(const pg of [pmp,php]){await pg.locator('#bankSettings summary').click();await pg.locator('#bsLoad').click();await pg.locator('#bsMessage').getByText('बैंक सेटिङ खुल्यो।',{exact:true}).waitFor();}
+ bankok(await php.locator('#bsForm').isHidden());bankok(await pmp.locator('#bsStaffField').isHidden());
+ async function bankFlow(kind,staffId,name,number,label){
+  await pmp.locator('#bsKind').selectOption(kind);
+  if(kind==='staff')await pmp.locator('#bsStaff').selectOption(staffId);
+  for(const [key,value] of Object.entries({bsName:name,bsBank:'Demo Bank',bsBranch:'Demo Branch',bsNumber:number,bsEvidence:'Synthetic verified account'}))await pmp.locator('#'+key).fill(value);
+  await pmp.locator('#bsSave').click();await pmp.locator('#bsMessage').getByText('बैंक सेटिङ सुरक्षित भयो।',{exact:true}).waitFor();
+  const card=pmp.locator('#bsRows article').filter({hasText:label+' · मस्यौदा'});
+  bankok(!(await card.textContent()).includes(number));
+  await card.getByRole('button',{name:'खाता नम्बर हेर्नुहोस्',exact:true}).click();bankok((await card.textContent()).includes(number));
+  await card.getByRole('button',{name:'खाता स्वीकृतिका लागि पठाउनुहोस्',exact:true}).click();await pmp.locator('#bsRows').getByText(label+' · पेश गरिएको',{exact:true}).waitFor();
+  await php.locator('#bsLoad').click();await php.locator('#bsRows').getByText(label+' · पेश गरिएको',{exact:true}).waitFor();
+  await php.locator('#bsRows article').filter({hasText:label+' · पेश गरिएको'}).getByRole('button',{name:'खाता स्वीकृत गर्नुहोस्',exact:true}).click();await php.locator('#bsMessage').getByText('बैंक सेटिङ सुरक्षित भयो।',{exact:true}).waitFor();
+  await pmp.locator('#bsLoad').click();await pmp.locator('#bsRows').getByText(label+' · स्वीकृत',{exact:true}).waitFor();bankok(await pmp.locator('#bsRows article').filter({hasText:label+' · स्वीकृत'}).getByRole('button',{name:'खाता सच्याउनुहोस्',exact:true}).count()===0);
+ }
+ await bankFlow('school','','Demo School','DEMO-SCHOOL','विद्यालयको खाता');
+ await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/सम्पूर्ण तलब र प्रमाणित बैंक सेटिङ आवश्यक छ/).waitFor();bankok(await pmp.locator('#pdExcel').isDisabled());
+ await bankFlow('staff','teacher1','Demo Teacher','00000123','नमुना शिक्षक');
+ await bankFlow('staff','ecd1','Demo ECD','00000456','नमुना बालविकास');
+ const directory=(await db.doc(payrollRoot).get()).data().paymentDirectory;bankok(directory.version===3);bankok(directory.staffAccounts.length===2);bankok(directory.staffAccounts.find(a=>a.staffId==='teacher1').accountNumber==='00000123');bankok((await db.collection(payrollRoot+'/bank_audit').get()).size===9);
+ console.log('PASS '+bankChecks+' bank settings browser entry, masked directory, independent approval and bank document readiness assertions');
  await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/सम्पूर्ण महिना · 2\/2 स्वीकृत/).waitFor();dok((await pmp.locator('#pdPreview').textContent()).includes('78,669.80'));dok((await pmp.locator('#pdPreview').textContent()).includes('00000123'));
  let bdl=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();let bfile=await bdl;dok(bfile.suggestedFilename()==='bank-deposit-draft-2083-04.xlsx');dok((await readFile(await bfile.path())).subarray(0,2).toString()==='PK');
  await pmp.locator('#pdKind').selectOption('letter');await pmp.locator('#pdDate').fill('2083-04-30');await pmp.locator('#pdDispatch').fill('DEMO-LETTER');await pmp.locator('#pdLoad').click();await pmp.locator('#pdPreview').getByText(/श्री शाखा प्रबन्धकज्यू, Demo Bank/).waitFor();dok((await pmp.locator('#pdPreview').textContent()).includes('DEMO-SCHOOL'));dok((await pmp.locator('#pdPreview').textContent()).includes('78,669.80'));
