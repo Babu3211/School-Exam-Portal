@@ -45,3 +45,25 @@ console.log('PASS exact first-term proposal uses existing editor, preserves coll
  assert.doesNotMatch(JSON.stringify(review),/"sourceId"|"studentId"|"subjectId"|"uid"/);
  console.log('PASS unresolved-only reason and exact same-class legacy inventory; no inferred settings');
 }
+
+{
+ const {firstTermSettingsReviewSheet}=await import('./first-term-settings-proposal.mjs');
+ const {legacySettingsSubjectKey}=await import('../preview-v46-mark-settings-migration.mjs');
+ const primary=(count)=>[{name:'No. of Learning Achievement',fullMarks:count},{name:'Full Marks',fullMarks:4*count},{name:'Obtained Learning Achievement',fullMarks:4*count}];
+ const ordinary=[{name:'Participation',fullMarks:4},{name:'Practical/Project',fullMarks:36},{name:'First Term Examination',fullMarks:10}];
+ const cases=[...['1','2','3','4','5'].map((grade,i)=>[grade,'Hamro Dhunibeshi','हाम्रो धुनिबेँशी',primary([47,41,48,48,48][i]),[188,164,192,192,192][i]]),...['7','8'].flatMap(grade=>[[grade,'Health, Physical and Creative Arts','स्वास्थ्य शारीरिक तथा सिर्जनात्मक कला',ordinary,50],[grade,'Social Studies and Human Values Education','सामाजिक अध्ययन तथा मानव मूल्य शिक्षा',ordinary,50]])];
+ for(const [grade,name,source,components,full] of cases){
+  const group=Number(grade)<=3?'1-3':Number(grade)<=5?'4-5':'6-8';
+  const subject={id:'s',fields:{schoolId,class:grade,name,active:true}};
+  const setting={id:'legacy',fields:{schoolId,classGroup:group,className:grade,subject:source,components}};
+  const input={schoolId,subjects:[subject],settings:[setting]};
+  const sheet=firstTermSettingsReviewSheet(input);
+  assert.equal(sheet.rows[0].status,'review_candidate');assert.equal(sheet.rows[0].sourceSubject,source);assert.equal(sheet.rows[0].totalFullMarks,full);assert.equal(sheet.writeAuthorized,false);
+  assert.equal(firstTermSettingsReviewSheet({...input,settings:[setting,{...setting,id:'duplicate'}]}).rows[0].status,'manual_review_required');
+  assert.ok(firstTermSettingsReviewSheet({...input,subjects:[subject,{id:'s2',fields:{...subject.fields,name:source}}]}).rows.every(r=>r.status==='manual_review_required'));
+ }
+ assert.notEqual(legacySettingsSubjectKey('Science','3'),legacySettingsSubjectKey('Environment Science','3'));
+ assert.notEqual(legacySettingsSubjectKey('Health, Physical and Creative Arts','7'),legacySettingsSubjectKey('Health & Physical','7'));
+ assert.notEqual(legacySettingsSubjectKey('Social Studies and Human Values Education','7'),legacySettingsSubjectKey('Social Studies','7'));
+ console.log('PASS nine observed bilingual settings aliases: exact scoped saved components, ambiguous duplicates refused, no broad subject equivalence or writes');
+}

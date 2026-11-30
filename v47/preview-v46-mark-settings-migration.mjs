@@ -40,7 +40,16 @@ const hasLegacyValue=v=>v!==undefined&&v!==null&&v!=='';
 // suggestions only; the administrator sees the original label before saving.
 export function legacySettingsSubjectKey(label,grade){
  if(typeof label!=='string'||!label.trim())return null;
- return Number(grade)<=5?primarySubjectKey(label)??iemisSubjectKey(label):iemisSubjectKey(label);
+ // Narrow migration-only aliases from the bilingual saved Settings inventory.
+ // Never change the frozen IEMIS grading/display helpers or stored names.
+ const normalized=label.normalize('NFC').trim().toLowerCase().replace(/[(),]/g,' ').replace(/\s+/g,' ').trim();
+ const n=Number(grade);
+ if(n>=1&&n<=5&&normalized==='hamro dhunibeshi')return 'hamrodhunibeshi';
+ if(n>=6&&n<=8){
+  if(['health physical and creative arts','health physical and creative art','health physical & creative art','health physical & creative arts','स्वास्थ्य शारीरिक तथा सिर्जनात्मक कला'].includes(normalized))return 'health physical & creative art';
+  if(['social studies and human values education','social studies and human value education','social studies & human values education','social studies & human value education','सामाजिक अध्ययन तथा मानव मूल्य शिक्षा','सामाजिक अध्ययन तथा मानवमूल्य शिक्षा'].includes(normalized))return 'social studies & human value education';
+ }
+ return n<=5?primarySubjectKey(label)??iemisSubjectKey(label):iemisSubjectKey(label);
 }
 // V46 index.html blob 1d5ab6bd9c8d1aed881b32b27cf19c78ecb58515,
 // selectedEntrySetting() and updateMarkSubjectOptions(): class-specific
