@@ -62,7 +62,7 @@ export function monthIndex(month){
  if(typeof month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))fail('महिना मिलेन।');
  const [y,m]=month.split('-').map(Number);const i=(y-2083)*12+m-4;if(i<0||i>11)fail('२०८३/८४ को महिना आवश्यक छ।');return i;
 }
-export function makePayroll2083Draft({schoolId,fiscalYear,month,staff,profile,period,reference,adjustments=[],funding=[]}){
+export function makePayroll2083Draft({schoolId,fiscalYear,month,staff,profile,period,reference,adjustments=[],funding=[],requireFunding=true}){
  if(!/^\d{9}$/.test(schoolId)||fiscalYear!=='2083/84'||staff?.schoolId!==schoolId||staff.active!==true||!validId(staff.id)||profile?.schoolId!==schoolId||profile.fiscalYear!==fiscalYear||profile.staffId!==staff.id||!validId(profile.id)||!Number.isSafeInteger(profile.version)||profile.version<1||!Object.hasOwn(APPOINTMENT_TYPES,profile.appointment)||!evidence(profile.appointmentReference)||!evidence(profile.payDecisionReference)||!evidence(reference))fail('नियुक्ति र तलब निर्णय आवश्यक छ।');
  const i=monthIndex(month),start=monthIndex(profile.fromMonth),end=monthIndex(profile.toMonth);
  if(i<start||i>end||start>end)fail('तलब सेटिङ यो महिनामा लागू छैन।');
@@ -98,7 +98,9 @@ export function makePayroll2083Draft({schoolId,fiscalYear,month,staff,profile,pe
  }
  const entry={schoolId,fiscalYear,month,staffId:staff.id,reference,basicPaisa,lines};
  const p=previewPayroll({schoolId,fiscalYear,month,staff:[staff],components,entries:[entry]}),row=p.rows[0];
- if(!Array.isArray(funding)||funding.length<1||funding.length>20||new Set(funding.map(x=>x?.id)).size!==funding.length||funding.some(x=>!validId(x?.id)||!FUNDING_TYPES.includes(x.type)||!evidence(x.reference)||!money(x.amountPaisa))||funding.reduce((n,x)=>add(n,x.amountPaisa),0)!==row.totalEmployerCostPaisa)fail('स्रोतगत बजेट जम्मा कुल तलब लागतसँग मिल्नुपर्छ।');
+ if(requireFunding!==true&&requireFunding!==false)fail('बजेट परीक्षण मिलेन।');
+ if(requireFunding&&(!Array.isArray(funding)||funding.length<1||funding.length>20||new Set(funding.map(x=>x?.id)).size!==funding.length||funding.some(x=>!validId(x?.id)||!FUNDING_TYPES.includes(x.type)||!evidence(x.reference)||!money(x.amountPaisa))||funding.reduce((n,x)=>add(n,x.amountPaisa),0)!==row.totalEmployerCostPaisa))fail('स्रोतगत बजेट जम्मा कुल तलब लागतसँग मिल्नुपर्छ।');
+ if(!requireFunding&&(!Array.isArray(funding)||funding.length!==0))fail('सेटिङ परीक्षणमा रकम स्रोत आवश्यक छैन।');
  return {entry,row,components,profileId:profile.id,profileVersion:profile.version,appointment:profile.appointment,period:{...period},funding:funding.map(x=>({...x})),previewOnly:true,postingAuthorized:false,paymentAuthorized:false,statutoryRatesVerified:false};
 }
 // Citizen Budget 2083/84 published marginal bands, simple resident taxable-income
