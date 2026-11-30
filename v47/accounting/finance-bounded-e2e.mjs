@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readBoundedFinancePage} from './finance-bounded-page-emulator.mjs';
+import {commitAuxiliaryEmulator} from './finance-auxiliary-emulator.mjs';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
 import {commitBoundedEmulator,commitVerifiedBoundedEmulator} from './finance-bounded-emulator.mjs';
 import {financeStoragePaths} from './finance-storage-plan.mjs';
@@ -129,5 +130,42 @@ try{
  sok((await get(subPath.records+'/f3')).status==='returned');sok((await get(subPath.year)).revision===srev);
  sok((await get(p.year)).revision===rev);sok(subReads<=8);sok(subWrites<=6);
  console.log('PASS '+subChecks+' bounded advance and deposit emulator assertions; max '+subReads+' reads and '+subWrites+' writes per transaction attempt');
+ // Auxiliary records remain separate from the approved financial journal.
+ const auxScope=subScope,stock=subPath.year+'/auxiliary/inventory',salary=subPath.year+'/auxiliary/payroll';
+ const item={schoolId,id:'desk',name:'नमुना डेस्क',unit:'वटा',type:'durable',active:true},custodian={schoolId,id:'room1',name:'नमुना कोठा',active:true};
+ await put(stock,{...auxScope,module:'inventory',mode:'auxiliary-sandbox-v1',asOf:cutoff,items:[item],custodians:[custodian]});
+ await put(salary,{...auxScope,module:'payroll',mode:'auxiliary-sandbox-v1',staff:[{schoolId,id:'staff1',name:'नमुना कर्मचारी',active:true}],components:[{...auxScope,id:'allowance',name:'भत्ता',type:'earning',active:true},{...auxScope,id:'deduction',name:'कट्टी',type:'deduction',active:true}]});
+ const aux=(token,module,recordId,action,expectedRevision,source,reason)=>commitAuxiliaryEmulator({auth,db,idToken:token,request:{...auxScope,module,recordId,action,expectedRevision,...(source?{source}:{}),...(reason?{reason}:{})}});
+ let auxChecks=0;const aok=x=>{assert.ok(x);auxChecks++},ano=async f=>{await assert.rejects(f);auxChecks++};
+ const event=(id,kind,quantity,date,extra={})=>({...auxScope,id,kind,quantity,date,itemId:'desk',reference:id,description:'नमुना जिन्सी',...extra});
+ async function auxFlow(module,id,source){await aux(maker,module,id,'create',0,source);await aux(maker,module,id,'submit',1);return aux(head,module,id,'approve',2);}
+ const purchase=event('stock1','purchase',10,'2084-04-02',{purchasePaisa:100000});
+ await aux(maker,'inventory','stock1','create',0,purchase);
+ aok(!(await db.doc(stock+'/registers/desk').get()).exists);
+ await aux(maker,'inventory','stock1','submit',1);
+ await ano(()=>aux(maker,'inventory','stock1','approve',2));
+ await aux(head,'inventory','stock1','approve',2);
+ await auxFlow('inventory','stock2',event('stock2','issue',4,'2084-04-03',{custodianId:'room1'}));
+ await auxFlow('inventory','stock3',event('stock3','return',1,'2084-04-04',{custodianId:'room1'}));
+ const stockRegister=await get(stock+'/registers/desk');
+ aok(stockRegister.register.warehouseQty===7);aok(stockRegister.register.assignedQty===3);aok(stockRegister.register.purchasePaisa===100000);
+ await ano(()=>aux(maker,'inventory','stock4','create',0,event('stock4','issue',8,'2084-04-05',{custodianId:'room1'})));
+ await ano(()=>aux(maker,'inventory','stock5','create',0,event('stock5','return',4,'2084-04-05',{custodianId:'room1'})));
+ await ano(()=>aux(maker,'inventory','stock6','create',0,event('stock6','dispose',1,'2084-04-05')));
+ await ano(()=>aux(audit,'inventory','stock7','create',0,event('stock7','donation',1,'2084-04-05')));
+ const pay={...auxScope,month:'2084-04',staffId:'staff1',basicPaisa:3000000,reference:'salary1',lines:[{componentId:'allowance',amountPaisa:200000},{componentId:'deduction',amountPaisa:100000}]};
+ await aux(maker,'payroll','salary1','create',0,pay);
+ await ano(()=>aux(maker,'payroll','salary2','create',0,{...pay,reference:'salary2'}));
+ aok(!(await db.doc(salary+'/registers/2084-04_staff1').get()).exists);
+ await aux(maker,'payroll','salary1','submit',1);await aux(head,'payroll','salary1','return',2,undefined,'रकम जाँच');
+ await aux(maker,'payroll','salary1','edit',3,{...pay,basicPaisa:3100000});await aux(maker,'payroll','salary1','submit',4);const paid=await aux(head,'payroll','salary1','approve',5);
+ aok(paid.paymentAuthorized===false);aok(paid.postingAuthorized===false);const salaryRegister=await get(salary+'/registers/2084-04_staff1');
+ aok(salaryRegister.row.netPaisa===3200000);aok(salaryRegister.statutoryRatesVerified===false);
+ await ano(()=>aux(maker,'payroll','salary1','edit',6,pay));
+ await ano(()=>aux(outsider,'payroll','salary3','create',0,pay));
+ aok((await db.collection(stock+'/audit').get()).size===9);aok((await db.collection(salary+'/audit').get()).size===6);
+ aok((await get(subPath.year)).revision===srev);aok((await get(p.year)).revision===rev);
+ console.log('PASS '+auxChecks+' auxiliary inventory and payroll authenticated emulator assertions');
+
 
 }finally{for(const a of apps)await deleteClient(a);await db.terminate();await deleteApp(app);}
