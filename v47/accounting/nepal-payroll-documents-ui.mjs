@@ -1,5 +1,7 @@
 // Local-only document workspace: reads approved month afresh before every export.
 // No bank transmission, real payment or certificate generation.
+import {salaryDemandDraft} from './nepal-salary-demand-draft.mjs';
+import {amountToPaisa} from './voucher-draft.mjs';
 import {salarySheet,monthlyFundSheet,bankDepositSheet,bankLetterDraft,payslip} from './nepal-payroll-monthly-documents.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
 const el=id=>document.getElementById(id),val=id=>el(id).value;
@@ -8,8 +10,8 @@ const fmt=x=>x.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDi
 const months=['श्रावण','भाद्र','आश्विन','कार्तिक','मंसिर','पौष','माघ','फाल्गुन','चैत्र','वैशाख','जेठ','असार'].map((name,i)=>({id:(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0'),name}));
 export function mountPayrollDocuments({request,getContext,isBusy,lock}){
  const root=el('payrollDocuments');root.innerHTML=`<summary>Payroll Documents — तलबी भरपाई तथा बैंक पत्र</summary><p>पूर्ण महिनाका स्वीकृत अभिलेख मात्र। परीक्षण मस्यौदा — भुक्तानी होइन।</p>
- <div class="fields"><label>महिना<select id="pdMonth"></select></label><label>कागजात<select id="pdKind"><option value="salary">तलबी भरपाई</option><option value="slip">व्यक्तिगत तलब पर्चा</option><option value="funds">कोष कट्टी विवरण</option><option value="bank">बैंक खातागत सूची</option><option value="letter">बैंक पत्र</option></select></label>
- <label id="pdStaffField" hidden>शिक्षक/कर्मचारी<select id="pdStaff"></select></label><label id="pdDateField" hidden>पत्र मिति (वि.सं.)<input id="pdDate" placeholder="2083-04-30"></label><label id="pdDispatchField" hidden>चलानी नम्बर<input id="pdDispatch" maxlength="100"></label></div>
+ <div class="fields"><label>महिना<select id="pdMonth"></select></label><label>कागजात<select id="pdKind"><option value="salary">तलबी भरपाई</option><option value="demand">शिक्षक तलब माग फाराम</option><option value="slip">व्यक्तिगत तलब पर्चा</option><option value="funds">कोष कट्टी विवरण</option><option value="bank">बैंक खातागत सूची</option><option value="letter">बैंक पत्र</option></select></label>
+ <label id="pdAnnualField" hidden>वार्षिक स्वीकृत रकम रु.<input id="pdAnnual" inputmode="decimal"></label><label id="pdReleasedField" hidden>हालसम्म निकासा रु.<input id="pdReleased" inputmode="decimal" value="0"></label><label id="pdBudgetRefField" hidden>बजेट / निकासा प्रमाण<input id="pdBudgetRef" maxlength="200"></label><label id="pdStaffField" hidden>शिक्षक/कर्मचारी<select id="pdStaff"></select></label><label id="pdDateField" hidden>पत्र मिति (वि.सं.)<input id="pdDate" placeholder="2083-04-30"></label><label id="pdDispatchField" hidden>चलानी नम्बर<input id="pdDispatch" maxlength="100"></label></div>
  <div class="actions"><button type="button" id="pdLoad">कागजात खोल्नुहोस्</button><button type="button" id="pdPrint" disabled>Print / PDF</button><button type="button" id="pdExcel" disabled>Excel Export</button></div>
  <p id="pdStatus" role="status"></p><div id="pdPreview" style="overflow:auto"></div>`;
  const printRoot=node('div');printRoot.id='payrollPrintRoot';printRoot.hidden=true;document.body.append(printRoot);
@@ -18,13 +20,14 @@ export function mountPayrollDocuments({request,getContext,isBusy,lock}){
  function options(id,rows,selected){const s=el(id);s.replaceChildren(...rows.map(r=>{const n=node('option',r.name);n.value=r.id;return n;}));if(selected)s.value=selected;}
  options('pdMonth',months,'2083-04');
  function clear(){doc=null;report=null;el('pdPreview').replaceChildren();printRoot.replaceChildren();printRoot.hidden=true;el('pdStaff').replaceChildren();msg('');buttonState();}
- function reset(){clear();root.hidden=true;root.open=false;el('pdMonth').value='2083-04';el('pdKind').value='salary';el('pdDate').value='';el('pdDispatch').value='';fields();}
+ function reset(){clear();root.hidden=true;root.open=false;el('pdMonth').value='2083-04';el('pdKind').value='salary';el('pdDate').value='';el('pdDispatch').value='';el('pdAnnual').value='';el('pdReleased').value='0';el('pdBudgetRef').value='';fields();}
  function show(){const c=getContext();root.hidden=!c||c.scope.fiscalYear!=='2083/84';}
- function fields(){const kind=val('pdKind');el('pdStaffField').hidden=kind!=='slip';el('pdDateField').hidden=el('pdDispatchField').hidden=kind!=='letter';}
+ function fields(){const kind=val('pdKind');el('pdStaffField').hidden=kind!=='slip';el('pdDateField').hidden=el('pdDispatchField').hidden=kind!=='letter';for(const id of ['pdAnnualField','pdReleasedField','pdBudgetRefField'])el(id).hidden=kind!=='demand';}
  function buttonState(){el('pdPrint').disabled=isBusy()||!report;el('pdExcel').disabled=isBusy()||!report||!report.filename;}
  function makeTable(headers,rows){const table=node('table');table.className='payroll-doc-table';const head=node('thead'),hr=node('tr');for(const h of headers)hr.append(node('th',h));head.append(hr);table.append(head);const body=node('tbody');for(const row of rows){const tr=node('tr');for(const v of row)tr.append(node('td',typeof v==='number'?fmt(v):String(v??'')));body.append(tr);}table.append(body);return table;}
  function documentBody(d,r){
   const body=node('div');body.className='payroll-doc-body';const h=node('h2',d.schoolName);body.append(h,node('p',d.schoolAddress+' · IEMIS: '+d.schoolId),node('h3',r.title),node('p','आर्थिक वर्ष '+d.fiscalYear+' · '+d.monthName+' · अभिलेख संशोधन '+d.revision),node('p','परीक्षण मस्यौदा — आधिकारिक हस्ताक्षर, दर तथा भुक्तानी पुष्टि बाँकी।'));
+  for(const line of r.metadata??[])body.append(node('p',line));
   if(r.body){body.append(node('p','च.नं.: '+r.dispatchNo+'                              मिति: '+r.letterDate),node('p',r.to),node('p','महोदय,'),node('p',r.body),node('p','अक्षरेपी: .................................................................'),node('p',r.attachment),node('p',r.warning),makeTable(bankDepositSheet(d).headers,bankDepositSheet(d).rows));}
   else{if(r.staffName)body.append(node('p',r.staffName+' · '+r.appointmentName+' · प्रमाण: '+r.reference));body.append(makeTable(r.headers,r.rows));}
   if(!d.complete)body.append(node('p','अपूर्ण: '+d.missing.length+' कर्मचारीको स्वीकृत तलब/सेटिङ बाँकी।'));
@@ -33,6 +36,7 @@ export function mountPayrollDocuments({request,getContext,isBusy,lock}){
  function selectReport(d){
   const k=val('pdKind');
   if(k==='salary')return salarySheet(d);
+  if(k==='demand'){const p=v=>/^(?:0|0\.0{1,2})$/.test(v.trim())?0:amountToPaisa(v.trim());return salaryDemandDraft(d,{annualApprovedPaisa:p(val('pdAnnual')),releasedPaisa:p(val('pdReleased')),budgetReference:val('pdBudgetRef').trim()});}
   if(k==='funds')return monthlyFundSheet(d);
   if(k==='bank')return bankDepositSheet(d);
   if(k==='slip')return payslip(d,val('pdStaff'));
@@ -52,12 +56,12 @@ export function mountPayrollDocuments({request,getContext,isBusy,lock}){
  async function load(action='view'){
   if(isBusy()||!getContext())return;lock(true);try{
    const ok=await fresh();if(!ok)return;
-   if(action==='excel'&&report.filename){const width=report.headers.length,metadata=['परीक्षण मस्यौदा — भुक्तानी होइन',doc.schoolName,doc.schoolId,doc.fiscalYear,doc.month,doc.complete?'सम्पूर्ण महिना':'अपूर्ण महिना'].join(' | '),rows=[[metadata,...Array(width-1).fill('')],report.headers,...report.rows];const blob=excelWorkbook(rows[0],rows.slice(1),{sheetName:report.sheetName});const url=URL.createObjectURL(blob),a=node('a');a.href=url;a.download=report.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+   if(action==='excel'&&report.filename){const width=report.headers.length,metadata=['परीक्षण मस्यौदा — भुक्तानी होइन',doc.schoolName,doc.schoolId,doc.fiscalYear,doc.month,doc.complete?'सम्पूर्ण महिना':'अपूर्ण महिना'].join(' | '),rows=[[metadata,...Array(width-1).fill('')],...(report.metadata??[]).map(m=>[m,...Array(width-1).fill('')]),report.headers,...report.rows];const blob=excelWorkbook(rows[0],rows.slice(1),{sheetName:report.sheetName});const url=URL.createObjectURL(blob),a=node('a');a.href=url;a.download=report.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
    if(action==='print'){printRoot.replaceChildren(documentBody(doc,report));printRoot.hidden=false;document.body.classList.add('printing-payroll-document');try{window.print();}finally{document.body.classList.remove('printing-payroll-document');printRoot.hidden=true;printRoot.replaceChildren();}}
   }catch{report=null;doc=null;el('pdPreview').replaceChildren();msg('कागजात बनाउन अनुमति, महिना, पत्र मिति वा आवश्यक विवरण मिलेन।');}finally{lock(false);buttonState();}
  }
  el('pdMonth').addEventListener('change',clear);el('pdKind').addEventListener('change',()=>{fields();report=null;el('pdPreview').replaceChildren();msg('');buttonState();});
- for(const id of ['pdStaff','pdDate','pdDispatch'])el(id).addEventListener('input',()=>{report=null;el('pdPreview').replaceChildren();buttonState();});
+ for(const id of ['pdStaff','pdDate','pdDispatch','pdAnnual','pdReleased','pdBudgetRef'])el(id).addEventListener('input',()=>{report=null;el('pdPreview').replaceChildren();buttonState();});
  el('pdLoad').addEventListener('click',()=>void load());el('pdPrint').addEventListener('click',()=>void load('print'));el('pdExcel').addEventListener('click',()=>void load('excel'));
  return {reset,show,buttonState};
 }
