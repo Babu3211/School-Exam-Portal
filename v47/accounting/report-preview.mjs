@@ -2,7 +2,6 @@
 export function reportPreview(p,report){
  if(!p||p.previewOnly!==true||p.postingAuthorized!==false||p.officialReport!==false||!Array.isArray(p.ledger)||!Array.isArray(p.cashBooks)||!Array.isArray(p.budget))throw Error("नमुना लेखा विवरण आवश्यक छ।");
  const rupees=x=>{if(!Number.isSafeInteger(x))throw Error("रकम मिलेन।");return x/100};
- const sum=(rows,k)=>rows.reduce((n,r)=>{const v=n+r[k];if(!Number.isSafeInteger(v))throw Error("रकमको सीमा नाघ्यो।");return v},0);
  const table=(title,headers,rows,numeric)=>({title,headers,rows,numeric});
  const titles={voucher:"गोश्वारा भौचर",cash:"बैंक नगदी किताब",ledger:"मूल खाता",budget:"बजेट खाता",advance:"बाँकी पेश्की",advanceLedger:"पेश्की सहायक खाता",deposit:"धरौटी विवरण",depositLedger:"धरौटी सहायक खाता",trial:"सन्तुलन परीक्षण",incomeExpense:"आम्दानी तथा खर्च सारांश"};
  if(!Object.hasOwn(titles,report))throw Error("प्रतिवेदन छान्नुहोस्।");
@@ -36,12 +35,11 @@ export function reportPreview(p,report){
 }
 export function reportExcelRows(r){
  if(!r||r.previewOnly!==true||r.officialReport!==false||!Array.isArray(r.tables))throw Error("नमुना प्रतिवेदन आवश्यक छ।");
- const width=Math.max(1,...r.tables.map(t=>t.headers.length));
- const headers=["स्थिति","आर्थिक वर्ष","मिति सम्म","प्रतिवेदन","खाता / व्यक्ति",...Array.from({length:width},(_,i)=>"विवरण "+(i+1))];
- const pad=a=>[...a,...Array(width-a.length).fill(null)];
+ const columns=r.tables[0]?.headers??["विवरण"];
+ if(r.tables.some(t=>JSON.stringify(t.headers)!==JSON.stringify(columns)))throw Error("प्रतिवेदन स्तम्भ मिलेन।");
+ const headers=["स्थिति","आर्थिक वर्ष","मिति सम्म","प्रतिवेदन","खाता / व्यक्ति",...columns,"कैफियत"];
  const prefix=t=>["परीक्षण नमुना — आधिकारिक होइन",r.fiscalYear,r.asOf,r.title,t.title];
- const rows=r.tables.flatMap(t=>[[...prefix(t),...pad(t.headers)],...t.rows.map(row=>[...prefix(t),...pad(row)])]);
- if(!rows.length)rows.push([...prefix({title:""}),...pad(["अहिले कुनै विवरण छैन।"])]);
- rows.push([...prefix({title:""}),...pad([r.note])]);
+ const rows=r.tables.flatMap(t=>t.rows.map(row=>{if(row.length!==columns.length)throw Error("प्रतिवेदन स्तम्भ मिलेन।");return [...prefix(t),...row,r.note]}));
+ if(!rows.length)rows.push([...prefix({title:""}),...Array(columns.length).fill(null),"अहिले कुनै विवरण छैन। "+r.note]);
  return {headers,rows,sheetName:"Accounting Preview"};
 }
