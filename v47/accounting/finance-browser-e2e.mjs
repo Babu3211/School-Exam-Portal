@@ -11,7 +11,7 @@ import {excelWorkbook} from '../excel-workbook.mjs';
 import {IMPORT_HEADERS} from './transaction-import-preview.mjs';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
 import {commitBoundedEmulator} from './finance-bounded-emulator.mjs';
-import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE,FINANCE_ANNUAL_PAYROLL_ROUTE} from './finance-http-emulator.mjs';
+import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE,FINANCE_ANNUAL_PAYROLL_ROUTE,FINANCE_BANK_EVIDENCE_READ_ROUTE,FINANCE_BANK_EVIDENCE_WRITE_ROUTE} from './finance-http-emulator.mjs';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
 const projectId='demo-smss-v47-accounting';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')throw Error('Local accounting browser emulators required');
@@ -51,10 +51,10 @@ try{
  for(const e of await readdir(join(root,'accounting'),{withFileTypes:true}))if(e.isFile())names.add('accounting/'+e.name);
  const fixture='export const V47_FIREBASE_CONFIG=Object.freeze('+JSON.stringify({apiKey:'fake-api-key',authDomain:projectId+'.firebaseapp.com',projectId,appId:'1:123:web:synthetic'})+');';
  server=createServer(async(req,res)=>{
-  if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE,FINANCE_ANNUAL_PAYROLL_ROUTE].includes(req.url))return financeHttp(req,res);
+  if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE,FINANCE_ANNUAL_PAYROLL_ROUTE,FINANCE_BANK_EVIDENCE_READ_ROUTE,FINANCE_BANK_EVIDENCE_WRITE_ROUTE].includes(req.url))return financeHttp(req,res);
   try{
    const path=(req.url??'').split('?')[0].slice(1);
-   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs','accounting/nepal-payroll-documents-ui.mjs','accounting/nepal-payroll-monthly-documents.mjs','accounting/nepal-payroll-2083.mjs','accounting/nepal-payroll-bank-settings-ui.mjs','accounting/nepal-salary-demand-draft.mjs','accounting/nepal-payroll-annual-summary.mjs'].includes(path)){
+   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs','accounting/nepal-payroll-documents-ui.mjs','accounting/nepal-payroll-monthly-documents.mjs','accounting/nepal-payroll-2083.mjs','accounting/nepal-payroll-bank-settings-ui.mjs','accounting/nepal-salary-demand-draft.mjs','accounting/nepal-payroll-annual-summary.mjs','accounting/nepal-payroll-bank-evidence-ui.mjs'].includes(path)){
     res.setHeader('Content-Type',path.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');
     return res.end(await readFile(join('v47',path)));
    }
@@ -346,6 +346,18 @@ try{
  anok((await pmp.locator('#pdPreview').textContent()).includes('78,669.80'));anok((await pmp.locator('#pdPreview').textContent()).includes('तलब बाँकी'));anok((await pmp.locator('#pdPreview').textContent()).includes('जानकारी छैन'));
  const andl=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();const anfile=await andl;anok(anfile.suggestedFilename()==='annual-payroll-2083-84.xlsx');anok((await readFile(await anfile.path())).subarray(0,2).toString()==='PK');anok(!(await pmp.locator('#pdPreview').textContent()).includes('00000123'));
  console.log('PASS '+annualChecks+' annual payroll browser partial-year report and XLSX assertions');
+ let evidenceChecks=0;const eok=x=>{assert.ok(x);evidenceChecks++};
+ for(const pg of [pmp,php,pab]){await pg.locator('#bankEvidence summary').click();await pg.locator('#beLoad').click();await pg.locator('#beStatus').getByText('बैंक प्रमाण अभिलेख खुल्यो।',{exact:true}).waitFor();}
+ eok(await pmp.locator('#beForm').isVisible());eok(await php.locator('#beForm').isHidden());eok(await pab.locator('#beForm').isHidden());
+ await pmp.locator('#beDate').fill('2083-04-30');await pmp.locator('#beReference').fill('DEMO-BATCH-001');await pmp.locator('#beStatement').fill('Synthetic statement 1');await pmp.locator('#beAmount').fill('1');
+ await pmp.locator('#beSave').click();await pmp.locator('#beStatus').getByText('स्वीकृत खुद तलब र बैंक प्रमाण रकम मिलेन।',{exact:true}).waitFor();eok(!(await db.doc(payrollRoot+'/bank_evidence/2083-04').get()).exists);
+ await pmp.locator('#beAmount').fill('78669.80');eok((await pmp.locator('#beDifference').textContent()).includes('0.00'));await pmp.locator('#beSave').click();await pmp.locator('#beStatus').getByText('बैंक प्रमाण सुरक्षित भयो।',{exact:true}).waitFor();await pmp.locator('#beRecord').getByText('बैंक प्रमाण · मस्यौदा',{exact:true}).waitFor();
+ await pmp.locator('#beRecord').getByRole('button',{name:'प्रमाण स्वीकृतिका लागि पठाउनुहोस्',exact:true}).click();await pmp.locator('#beRecord').getByText('बैंक प्रमाण · पेश गरिएको',{exact:true}).waitFor();
+ await php.locator('#beLoad').click();await php.locator('#beRecord').getByText('बैंक प्रमाण · पेश गरिएको',{exact:true}).waitFor();await php.locator('#beRecord').getByRole('button',{name:'प्रमाण स्वीकृत गर्नुहोस्',exact:true}).click();await php.locator('#beStatus').getByText('बैंक प्रमाण सुरक्षित भयो।',{exact:true}).waitFor();
+ await pab.locator('#beLoad').click();await pab.locator('#beRecord').getByText('बैंक प्रमाण · स्वीकृत',{exact:true}).waitFor();eok(!(await pab.locator('#beRecord').textContent()).includes('DEMO-BATCH-001'));eok(await pab.locator('#beRecord button').count()===0);
+ const e=(await db.doc(payrollRoot+'/bank_evidence/2083-04').get()).data();eok(e.status==='approved');eok(e.paymentAuthorized===false);eok(e.snapshot.totalPaisa===7866980);eok((await db.doc(payrollYear).get()).data().revision===0);
+ console.log('PASS '+evidenceChecks+' bank payment evidence browser entry, amount check, review and privacy assertions');
+
 
 
  for(const item of [pm,ph,auditProfile]){psok(item.errors.length===0);psok(await item.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await item.context.close();}
