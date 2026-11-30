@@ -633,3 +633,17 @@ html,body{max-width:100%;margin:0}
 }
 /* Equal statistics rows even when a label wraps at narrow phone widths. */
 .verified-school #dashboardMetricCards{grid-auto-rows:1fr}
+
+/* Match the mobile artwork bleed to the compact sidebar's actual padding.
+   Previous -13px margins belonged to the original 13px padding and extend
+   3px outside each side after compact padding changed to 10px. Preserve
+   the illustration, not a page-wide overflow mask. */
+@media(max-width:700px){
+ .verified-school .portal-sidebar::after{margin:8px -10px -9px}
+ .verified-school .portal-shell,.verified-school .portal-sidebar,.verified-school .portal-shell main{min-width:0;max-width:100%}
+ .verified-school .dashboard-heading>*{min-width:0;max-width:100%}
+ .verified-school .dashboard-lower-grid{grid-template-columns:minmax(0,1fr)}
+ .verified-school #dashboardMetricCards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .verified-school .dashboard-report-panel .quick-links{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .verified-school .activity-metrics{min-width:0}
+}
