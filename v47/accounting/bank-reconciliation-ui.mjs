@@ -9,7 +9,7 @@ export function mountBankReconciliation({scope,accounts,el,val,fmt,node,table,op
   opts('bankAccount',accounts.filter(a=>a.type==='bank'&&a.active).map(a=>[a.id,a.name]));
   const c=current();
   if(context!==c.key){const changed=context!==null;context=c.key;items=[];el('bankStatement').value='';el('bankDate').value=c.p.asOf;el('bankMessage').textContent=changed?'खाता वा हिसाब बदलिएकाले पुरानो नमुना मिलान हटाइयो।':'';}
-  el('bankBook').textContent='रु. '+fmt(c.book.balancePaisa);el('bankCutoff').textContent=c.p.asOf;
+  el('bankPrintContext').textContent=c.bank.name+' · '+(val('bankBasis')==='approved'?'स्वीकृत नमुना मात्र':'सबै नमुना');el('bankBook').textContent='रु. '+fmt(c.book.balancePaisa);el('bankCutoff').textContent=c.p.asOf;
   renderItems();el('bankResult').replaceChildren();el('bankExcel').disabled=true;el('bankPrint').disabled=true;
  }
  function renderItems(){el('bankItems').replaceChildren(table(['मिति','प्रमाण','प्रकार','विवरण','रकम रु.'],items.map(e=>[e.date,e.reference,kinds[e.kind],e.description,fmt(e.amountPaisa)]),[4]));}
