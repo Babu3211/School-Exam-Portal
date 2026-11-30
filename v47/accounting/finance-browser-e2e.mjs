@@ -11,7 +11,7 @@ import {excelWorkbook} from '../excel-workbook.mjs';
 import {IMPORT_HEADERS} from './transaction-import-preview.mjs';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
 import {commitBoundedEmulator} from './finance-bounded-emulator.mjs';
-import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE} from './finance-http-emulator.mjs';
+import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE} from './finance-http-emulator.mjs';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
 const projectId='demo-smss-v47-accounting';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')throw Error('Local accounting browser emulators required');
@@ -51,10 +51,10 @@ try{
  for(const e of await readdir(join(root,'accounting'),{withFileTypes:true}))if(e.isFile())names.add('accounting/'+e.name);
  const fixture='export const V47_FIREBASE_CONFIG=Object.freeze('+JSON.stringify({apiKey:'fake-api-key',authDomain:projectId+'.firebaseapp.com',projectId,appId:'1:123:web:synthetic'})+');';
  server=createServer(async(req,res)=>{
-  if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE].includes(req.url))return financeHttp(req,res);
+  if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE].includes(req.url))return financeHttp(req,res);
   try{
    const path=(req.url??'').split('?')[0].slice(1);
-   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs'].includes(path)){
+   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs'].includes(path)){
     res.setHeader('Content-Type',path.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');
     return res.end(await readFile(join('v47',path)));
    }
@@ -260,6 +260,26 @@ try{
  await pmp.locator('#psFixed').fill('17000');await pmp.locator('#psAppointmentRef').fill('synthetic appointment');await pmp.locator('#psDecisionRef').fill('synthetic grant release');await pmp.locator('#psSave').click();await pmp.locator('#psRows').getByText('नमुना बालविकास · मस्यौदा',{exact:true}).waitFor();
  const auditProfile=await openPersistent('browser-audit',390,'bounded',fy,other),pab=auditProfile.page;await pab.locator('#payrollSettings summary').click();await pab.locator('#psLoad').click();await pab.locator('#psRows').getByText('नमुना शिक्षक · स्वीकृत',{exact:true}).waitFor();psok(await pab.locator('#psForm').isHidden());psok(await pab.locator('#psRows article').count()===1);psok(await pab.locator('#psRows button').count()===0);
  const config=(await db.doc(payrollRoot).get()).data();psok(config.profiles.length===1);psok(config.profiles[0].earnedGrades===3);psok(config.profiles[0].rules[0].amountPaisa===500000);
+ // Monthly calculation uses only the approved teacher, not the pending ECD setting.
+ let mpChecks=0;const mpok=x=>{assert.ok(x);mpChecks++};
+ for(const pg of [pmp,php,pab]){await pg.locator('#monthlyPayroll summary').click();await pg.locator('#mpLoad').click();await pg.locator('#mpMessage').getByText('तलब अभिलेख खुल्यो।',{exact:true}).waitFor();}
+ mpok(await pmp.locator('#mpStaff option').count()===1);mpok(await pmp.locator('#mpStaff').inputValue()==='teacher1');mpok(await php.locator('#mpForm').isHidden());mpok(await pab.locator('#mpForm').isHidden());
+ await pmp.locator('#mpPeriodRef').fill('synthetic attendance');await pmp.locator('#mpRef').fill('monthly-ui');
+ await pmp.locator('#mpAddAdjustment').click();const adj=pmp.locator('#mpAdjustments article').first();await adj.locator('[data-field=component]').selectOption('tax');await adj.locator('[data-field=amount]').fill('1000');await adj.locator('[data-field=reference]').fill('synthetic reviewed tax');
+ await pmp.locator('#mpCalculate').click();await pmp.locator('#mpMessage').getByText('तलब गणना भयो। स्रोत रकम पुष्टि गर्नुहोस्।',{exact:true}).waitFor();
+ mpok((await pmp.locator('#mpAmounts').textContent()).includes('खुद तलब रु. 61,669.80'));mpok((await pmp.locator('#mpAmounts').textContent()).includes('कुल लागत रु. 62,669.80'));
+ const fund=pmp.locator('#mpFunding article').first();await fund.locator('[data-field=amount]').fill('60000');await fund.locator('[data-field=reference]').fill('synthetic federal release');
+ await pmp.locator('#mpSave').click();await pmp.locator('#mpMessage').getByText('स्रोत जम्मा र कुल लागत मिलाउनुहोस्।',{exact:true}).waitFor();mpok((await db.collection(payrollRoot+'/records').get()).empty);
+ await pmp.locator('#mpAddFunding').click();const extraFund=pmp.locator('#mpFunding article').last();await extraFund.locator('[data-field=type]').selectOption('municipal');await extraFund.locator('[data-field=amount]').fill('2669.80');await extraFund.locator('[data-field=reference]').fill('synthetic municipal release');
+ await pmp.locator('#mpSave').click();await pmp.locator('#mpRecords').getByText('monthly-ui · मस्यौदा',{exact:true}).waitFor();
+ await pmp.locator('#mpRecords').getByRole('button',{name:'तलब स्वीकृतिका लागि पठाउनुहोस्',exact:true}).click();await pmp.locator('#mpRecords').getByText('monthly-ui · पेश गरिएको',{exact:true}).waitFor();
+ await php.locator('#mpLoad').click();await php.locator('#mpRecords').getByText('monthly-ui · पेश गरिएको',{exact:true}).waitFor();
+ await php.locator('#mpRecords').getByRole('button',{name:'तलब स्वीकृत गर्नुहोस्',exact:true}).click();await php.locator('#mpMessage').getByText('तलब अभिलेख सुरक्षित भयो।',{exact:true}).waitFor();
+ await pmp.locator('#mpLoad').click();await pmp.locator('#mpRecords').getByText('monthly-ui · स्वीकृत',{exact:true}).waitFor();
+ await pab.locator('#mpLoad').click();await pab.locator('#mpRecords').getByText('monthly-ui · स्वीकृत',{exact:true}).waitFor();mpok(await pab.locator('#mpRecords button').count()===0);
+ const monthlyRegister=(await db.doc(payrollRoot+'/registers/2083-04_teacher1').get()).data();mpok(monthlyRegister.row.netPaisa===6166980);mpok(monthlyRegister.funding.length===2);mpok(monthlyRegister.paymentAuthorized===false);mpok(monthlyRegister.postingAuthorized===false);
+ mpok((await db.doc(payrollYear).get()).data().revision===0);mpok(await pmp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ console.log('PASS '+mpChecks+' monthly salary browser calculation, funding, Save and approval assertions');
  for(const item of [pm,ph,auditProfile]){psok(item.errors.length===0);psok(await item.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await item.context.close();}
  console.log('PASS '+psChecks+' salary settings browser setup, conditional fields and independent approval assertions');
 
