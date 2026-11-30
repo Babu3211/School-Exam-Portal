@@ -13,6 +13,10 @@ export function testPlan(paths,plan){
  const a=plan(approve);ok(a.record.status==='approved');ok(a.approvedProjection.summary.incomePaisa===500000);ok(a.changes[1].data.previousStatus==='submitted');ok(a.changes[1].data.nextStatus==='approved');ok(!a.executionAllowed);
  const edit=plan({...base,year:y1,records:[p.record],command:{...command,action:'edit',expectedRevision:1,expectedYearRevision:1,source:{...source,data:{...source.data,reference:'receipt/02'}}}});ok(edit.changes.some(c=>c.op==='delete-reference'));ok(edit.changes.some(c=>c.path.endsWith('ref-receipt%2F02')));
  reject(()=>plan({...base,school:{...school,active:false}}));reject(()=>plan({...base,grant:{...grant,schoolId:'300160004'}}));reject(()=>plan({...base,grant:{...grant,role:'auditor'}}));reject(()=>plan({...base,year:{...year,mode:'production'}}));reject(()=>plan({...base,year:{...year,status:'closed'}}));reject(()=>plan({...base,year:{...year,recordCount:1}}));reject(()=>plan({...base,command:{...command,expectedYearRevision:5}}));reject(()=>plan({...approve,actorUid,grant:{...grant,role:'approver'}}));reject(()=>plan({...base,year:y1,records:[p.record],command:{...command,recordId:'v2',expectedYearRevision:1,source:{...source,data:{...source.data,id:'v2'}}}}));reject(()=>paths('bad',fiscalYear));reject(()=>paths(schoolId,'2083/85'));
+ for(const patch of [{amount:'0'},{amount:'-1'},{amount:'1.123'},{otherAccountId:'bank'},{date:'2082-04-01'},{date:'2083-05-01'},{kind:'invalid'}]){
+  reject(()=>plan({...base,command:{...command,source:{...source,data:{...source.data,...patch}}}}));
+ }
+ reject(()=>plan({...base,year:y1,records:[p.record],command:{...command,action:'edit',expectedRevision:1,expectedYearRevision:1,source:{...source,data:{...source.data,amount:'invalid'}}}}));
  return n;
 }
 console.log('PASS '+testPlan(financeStoragePaths,planFinanceReview)+' storage planning assertions');
