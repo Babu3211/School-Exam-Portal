@@ -113,6 +113,8 @@ function lock(){
  $('currentSessionActivity').textContent=signedIn?roleLabel+' (You) — Login':'—';
  $('currentSessionTime').textContent=signedIn?new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kathmandu',hour:'2-digit',minute:'2-digit'}).format(sessionStartedAt):'';
  $('schoolWorkProgress').hidden=verified?.role!=='school_admin';
+ $('dashboardCurrentAttendance').hidden=verified?.role!=='school_admin';
+ $('dashboardResultPanel').hidden=verified?.role!=='school_admin';
  document.querySelector('.dashboard-bell').hidden=verified?.role!=='school_admin';
  if(!signedIn){resetWorkProgress();$('progressDate').value='';}
  if(signedIn&&!$('progressDate').value)$('progressDate').value=nepalGregorianDate();
@@ -126,7 +128,7 @@ function resetAssessmentCounts(){clearAssessmentChart();
 }
 function resetMetricCards(){
  resetAssessmentCounts();
- $('dashboardMetricCards').hidden=true;
+ $('dashboardMetricCards').hidden=true;$('dashboardActiveClassCount').textContent='—';
  $('dashboardAnalytics').hidden=true;
  $('dashboardClassAnalytics').hidden=true;$('dashboardClassBars').replaceChildren();$('dashboardClassStatus').textContent='';
  for(const node of document.querySelectorAll('[data-chart-value]'))node.textContent='—';
@@ -195,6 +197,7 @@ async function refreshStats(){
     if(!data){$('dashboardClassStatus').textContent='प्रमाणित कक्षागत सूची उपलब्ध छैन।';}
     else{
      const rows=data.rows.filter(r=>r.students>0),max=Math.max(1,...rows.map(r=>r.students));
+     $('dashboardActiveClassCount').textContent=String(rows.length);
      for(const r of rows){
       const item=document.createElement('div');item.className='analytics-bar-item';
       const count=document.createElement('b');count.textContent=String(r.students);
@@ -385,8 +388,8 @@ lock();
 // Automatically connect, without authenticating or opening any school data.
 queueMicrotask(()=>$('dashboardConnect').click());
 
-function clearResultSummary(){$('dashboardResultSummary').hidden=true;$('dashboardResultBars').replaceChildren();$('dashboardResultStatus').textContent='';for(const node of document.querySelectorAll('[data-result-total]'))node.textContent='—';}
-function clearAttendanceSummary(){clearResultSummary();$('attendanceDailySummary').hidden=true;$('attendanceSummaryStatus').textContent='';for(const node of document.querySelectorAll('[data-attendance-total]'))node.textContent='—';}
+function clearResultSummary(){$('dashboardResultSummary').hidden=true;$('dashboardResultBars').replaceChildren();$('dashboardResultStatus').textContent='Work Progress मा Class र Term छान्नुहोस्।';for(const node of document.querySelectorAll('[data-result-total]'))node.textContent='—';}
+function clearAttendanceSummary(){clearResultSummary();$('dashboardAttendanceDate').textContent='';$('attendanceDailySummary').hidden=true;$('attendanceSummaryStatus').textContent='';for(const node of document.querySelectorAll('[data-attendance-total]'))node.textContent='—';}
 function resetWorkProgress(){workRequest++;clearAttendanceSummary();$('markProgressRows').replaceChildren();$('attendanceProgressRows').replaceChildren();$('progressStatus').textContent='कक्षा र परीक्षा छानेर प्रगति हेर्नुहोस्।';$('progressLoad').disabled=false;}
 $('sidebarLogout').onclick=()=>$('dashboardLogout').click();
 for(const id of ['progressClass','progressTerm','progressDate'])$(id).onchange=resetWorkProgress;
@@ -411,6 +414,7 @@ $('progressLoad').onclick=async()=>{
    $('dashboardResultSummary').hidden=false;
    $('dashboardResultStatus').textContent='छानिएको कक्षा र Term का पुराना अङ्क अभिलेख: '+s.included+' समावेश, '+s.excluded+' समावेश नभएका। आधिकारिक ग्रेड वा GPA होइन।';
   }else $('dashboardResultStatus').textContent='छानिएको कक्षा र Term का पुराना अङ्क अभिलेखबाट पुष्टि भएको सारांश उपलब्ध छैन।';
+  $('dashboardAttendanceDate').textContent=date;
   if(result.attendanceSummary){
    for(const node of document.querySelectorAll('[data-attendance-total]'))node.textContent=String(result.attendanceSummary[node.dataset.attendanceTotal]);
    $('attendanceDailySummary').hidden=false;
