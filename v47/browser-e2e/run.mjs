@@ -176,6 +176,10 @@ try{
      assert.ok(fit.sameHeaderRow,name+' date/version stays alongside greeting');
      assert.ok(fit.mainWidth<=1440&&fit.centered,name+' centered bounded main content');
     }
+    if(width<=700&&fit.headerHeight>200){
+     console.log('Phone header geometry diagnostic '+name+': '+JSON.stringify(await page.locator('.dashboard-heading').evaluate(el=>({height:el.getBoundingClientRect().height,children:[...el.children].filter(n=>n.getClientRects().length).map(n=>({id:n.id,cls:n.className,width:n.getBoundingClientRect().width,height:n.getBoundingClientRect().height,top:n.getBoundingClientRect().top-el.getBoundingClientRect().top}))}))));
+     await page.screenshot({path:'v47-dashboard-visual-artifacts/'+name+'-header.png',fullPage:true,animations:'disabled'});
+    }
     if(width<=700)assert.ok(fit.headerHeight<=200,name+' phone header wraps without overflow');
     console.log('PASS compact dashboard geometry '+name+': '+JSON.stringify({headerHeight:fit.headerHeight,welcomeHeight:fit.welcomeHeight,mainWidth:fit.mainWidth}));
     await page.screenshot({path:'v47-dashboard-visual-artifacts/'+name+'.png',fullPage:true,animations:'disabled'});
