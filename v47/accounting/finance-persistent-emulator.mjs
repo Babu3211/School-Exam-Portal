@@ -1,3 +1,5 @@
+import {auxiliaryExcelPage} from './finance-auxiliary-report.mjs';
+import {excelWorkbook} from '../excel-workbook.mjs';
 import {connectFinanceIdentity} from './finance-firebase-identity.mjs';
 import {validFiscalYear} from './settings-preview.mjs';
 import {amountToPaisa} from './voucher-draft.mjs';
@@ -5,11 +7,12 @@ import {amountToPaisa} from './voucher-draft.mjs';
 const el=id=>document.getElementById(id),val=id=>el(id).value,notice=t=>el('message').textContent=t;
 if(location.protocol!=='http:'||location.hostname!=='127.0.0.1')throw Error('Local emulator only');
 const bounded=new URL(location.href).searchParams.get('mode')==='bounded';
-let client,session,snapshot,scope,busy=false,epoch=0,editId=null,editRevision=null,editYearRevision=null,pageView=null,pageStack=[null],linked=null;
+let client,session,snapshot,scope,busy=false,epoch=0,editId=null,editRevision=null,editYearRevision=null,pageView=null,pageStack=[null],linked=null,auxPage=null;
 const fmt=p=>(p/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const names={accountant:'लेखापाल',approver:'स्वीकृतिकर्ता',auditor:'लेखापरीक्षक'},statuses={draft:'मस्यौदा',submitted:'पेश गरिएको',returned:'फिर्ता',approved:'स्वीकृत'};
 function clearEdit(){editId=null;editRevision=null;editYearRevision=null;linked=null;el('entry').reset();el('kind').disabled=false;el('cancelEdit').hidden=true;el('save').textContent='मस्यौदा सुरक्षित गर्नुहोस्';if(snapshot)accounts();}
-function reset(){pageView=null;pageStack=[null];el('pageControls').hidden=true;el('pageInfo').textContent='';epoch++;session=null;snapshot=null;scope=null;clearEdit();el('records').replaceChildren();el('summary').textContent='';el('identity').textContent='';el('entry').reset();el('workspace').hidden=true;el('loginPanel').hidden=false;el('password').value='';}
+function clearAux(){auxPage=null;el('auxRows').replaceChildren();el('auxStatus').textContent='';el('auxExcel').disabled=true;el('auxNext').disabled=true;}
+function reset(){clearAux();el('auxReports').hidden=true;pageView=null;pageStack=[null];el('pageControls').hidden=true;el('pageInfo').textContent='';epoch++;session=null;snapshot=null;scope=null;clearEdit();el('records').replaceChildren();el('summary').textContent='';el('identity').textContent='';el('entry').reset();el('workspace').hidden=true;el('loginPanel').hidden=false;el('password').value='';}
 function options(id,rows){const old=val(id);el(id).replaceChildren(...rows.map(a=>{const o=document.createElement('option');o.value=a.id;o.textContent=a.name;return o}));if(rows.some(a=>a.id===old))el(id).value=old;}
 const kindNames={income:'आम्दानी',expense:'खर्च',issue:'पेश्की दिने',settle:'पेश्की फर्छ्योट',receive:'धरौटी प्राप्ति',refund:'धरौटी फिर्ता'};
 function accounts(){
@@ -54,7 +57,7 @@ async function load(){
  if(bounded&&!pageView)setView();
  const data=await request(bounded?'bounded/read':'read',bounded?{...scope,view:pageView,pageSize:25,cursor:pageStack.at(-1)}:scope);
  if(data.format!==(bounded?'smss-bounded-finance-page-v1':'smss-finance-emulator-read-v1')||data.schoolId!==scope.schoolId||data.fiscalYear!==scope.fiscalYear||data.role!==session.role||bounded&&data.view!==pageView)throw Error('लेखा विवरण मिलेन।');
- snapshot=data;updateViews();render();pageButtons();
+ snapshot=data;el('auxReports').hidden=!bounded;updateViews();render();pageButtons();
 }
 function render(){
  el('identity').textContent=session.schoolId+' · '+scope.fiscalYear+' · '+names[session.role];
@@ -87,7 +90,7 @@ function render(){
   card.append(actions);root.append(card);
  }
 }
-function locked(value){busy=value;for(const b of el('workspace').querySelectorAll('button'))b.disabled=value;el('loginButton').disabled=value||!client;pageButtons();}
+function locked(value){busy=value;for(const b of el('workspace').querySelectorAll('button'))b.disabled=value;el('loginButton').disabled=value||!client;pageButtons();el('auxNext').disabled=value||!auxPage?.nextCursor;el('auxExcel').disabled=value||!auxPage;}
 async function act(command){
  if(busy||!snapshot)return;locked(true);
  try{
@@ -129,5 +132,28 @@ async function changePage(change){
 el('recordView').addEventListener('change',()=>{void changePage(()=>{pageView=val('recordView');pageStack=[null];});});
 el('pagePrev').addEventListener('click',()=>{if(pageStack.length>1)void changePage(()=>pageStack.pop());});
 el('pageNext').addEventListener('click',()=>{if(snapshot?.nextCursor)void changePage(()=>pageStack.push(snapshot.nextCursor));});
+async function loadAux(cursor=null){
+ if(!bounded||busy||!session)return;
+ locked(true);const module=val('auxModule');
+ try{
+  const page=await request('auxiliary/read',{...scope,module,view:'register',pageSize:25,cursor});
+  if(page.schoolId!==scope.schoolId||page.fiscalYear!==scope.fiscalYear||page.role!==session.role||page.module!==module)throw Error('Scope mismatch');
+  const report=auxiliaryExcelPage(page);auxPage=page;
+  const table=document.createElement('table');table.style.borderCollapse='collapse';
+  for(const [i,row] of [report.headers.slice(4),...report.rows.map(r=>r.slice(4))].entries()){
+   const tr=document.createElement('tr');for(const v of row){const cell=document.createElement(i?'td':'th');cell.textContent=String(v??'');cell.style.padding='8px';cell.style.border='1px solid #d8e5f0';tr.append(cell);}table.append(tr);
+  }
+  el('auxRows').replaceChildren(table);el('auxStatus').textContent='हालको पृष्ठ '+page.rows.length+' अभिलेख · परीक्षण रिपोर्ट मात्र';
+ }catch{clearAux();el('auxStatus').textContent='रिपोर्ट उपलब्ध भएन वा सूची बदलियो। पुनः खोल्नुहोस्।';}
+ finally{locked(false);}
+}
+el('auxModule').addEventListener('change',clearAux);
+el('auxLoad').addEventListener('click',()=>{clearAux();void loadAux();});
+el('auxNext').addEventListener('click',()=>{if(auxPage?.nextCursor)void loadAux(auxPage.nextCursor);});
+el('auxExcel').addEventListener('click',async()=>{
+ if(busy||!auxPage||!session)return;locked(true);
+ try{await client.reverify();const report=auxiliaryExcelPage(auxPage);const blob=excelWorkbook(report.headers,report.rows,{sheetName:report.sheetName});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=report.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ catch{clearAux();el('auxStatus').textContent='Excel निकाल्न अनुमति पुष्टि भएन।';}finally{locked(false);}
+});
 el('logout').addEventListener('click',async()=>{reset();await client.logout();notice('Logout भयो।');});
 try{client=await connectFinanceIdentity();client.observe(()=>{if(session){reset();notice('Login सत्र समाप्त भयो।');}});for(const event of ['pointerdown','keydown'])document.addEventListener(event,()=>client.touch(),{passive:true});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session&&!busy)client.reverify().catch(async()=>{reset();await client.logout().catch(()=>{});});});setInterval(()=>{if(session&&!busy&&client.isExpired()){reset();void client.logout();}},30000);locked(false);}catch{notice('Emulator Login जडान भएन।');}
