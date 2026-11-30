@@ -23,13 +23,13 @@ export async function commitFundIdentifierEmulator({auth,db,idToken,request}){
  if(!exact(request,['schoolId','fiscalYear','staffId','kind','action','expectedRevision','proposal']))deny();
  const {schoolId,fiscalYear,staffId,kind,action,expectedRevision,proposal}=request,scope={schoolId,fiscalYear},p=financeStoragePaths(schoolId,fiscalYear);
  if(fiscalYear!=='2083/84'||!id(staffId)||memberIdentifierKind(kind)!==kind||!rev(expectedRevision))deny();
- if(action==='draft'?(!exact(proposal,['number','evidenceReference'])||expectedRevision!==0):proposal!==null)deny();
+ if(['draft','edit'].includes(action)?(!exact(proposal,['number','evidenceReference'])||(action==='draft'?expectedRevision!==0:expectedRevision<1)):proposal!==null)deny();
  return db.runTransaction(async tx=>{
   const {root,grant,year,config}=await context(tx,db,p,scope,user.uid);
   if(year.status!=='open'||!rev((config.revision??0)+1))deny();
   const key=hash([kind,staffId]),record=db.doc(root+'/fund_identifiers/'+key),old=(await tx.get(record)).data()??null;
   if((old?.revision??0)!==expectedRevision||old&&(old.staffId!==staffId||old.kind!==kind))deny();
-  const next=reviewFundIdentifier({...scope,staff:config.staff,grant,actorUid:user.uid,action,old,proposal:action==='draft'?{staffId,kind,...proposal}:null});
+  const next=reviewFundIdentifier({...scope,staff:config.staff,grant,actorUid:user.uid,action,old,proposal:['draft','edit'].includes(action)?{staffId,kind,...proposal}:null});
   const audit=db.doc(root+'/fund_identifier_audit/'+key+'-r'+next.revision);
   if((await tx.get(audit)).exists)deny();
   let index=null;
