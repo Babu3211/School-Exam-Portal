@@ -75,4 +75,22 @@ cno(()=>payrollCashBookDraft(mutateCash(x=>{const a=x.settlements[1],b=x.settlem
 cno(()=>payrollCashBookDraft({...partial,outstanding:[]}));
 cno(()=>payrollCashBookDraft({...partial,outstanding:[...partial.outstanding,partial.outstanding[0]]}));
 cno(()=>payrollCashBookDraft(mutateCash(x=>{x.recognition.lines.find(l=>l.debitPaisa).accountRole='unverified-expense';})));
+// Expense and withholding movements must reconcile independently of bank outflow.
+ceq(cb.bankRows[0].voucherId.endsWith('-payment'),true);
+ceq(cb.bankRows[0].expensePaisa,7200000);
+ceq(cb.bankRows[0].deductionCreditPaisa,1120000);
+ceq(cb.bankRows[0].withdrawalPaisa,6080000);
+ceq(cb.bankRows.slice(1).every(r=>r.expensePaisa===0&&r.deductionCreditPaisa===0&&r.deductionDebitPaisa===r.withdrawalPaisa),true);
+ceq(cb.totals.expensePaisa,7200000);
+ceq(cb.totals.deductionCreditPaisa,1120000);
+ceq(cb.totals.deductionDebitPaisa,1120000);
+ceq(cpartial.totals.deductionDebitPaisa,0);
+ceq(cpartial.totals.deductionCreditPaisa-cpartial.totals.deductionDebitPaisa,1120000);
+ceq(cs.headers.length,7);
+ceq(cs.rows.every(r=>r.length===7),true);
+ceq(cs.rows.at(-1)[3],72000);
+const laterFund=payrollJournalDraft(d,{bankEvidence:jb,fundEvidence:jf.map((f,i)=>i?f:{...f,evidence:{...f.evidence,depositDate:'2083-05-01'}})});
+const laterCash=payrollCashBookDraft(laterFund);
+ceq(laterCash.bankRows.at(-1).transactionMonth,'2083-05');
+ceq(laterCash.bankRows.at(-1).expensePaisa,0);
 console.log('PASS '+cashChecks+' manual-based payroll bank cashbook, no double expense and XLSX assertions');
