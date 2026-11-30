@@ -1,6 +1,7 @@
 // Synthetic-only identifier directory and two-person review for fund exports.
 // Does not call portals, persist, or certify real membership.
 import {FUND_SCHEDULES} from './nepal-payroll-fund-report.mjs';
+import {individualFundSheet} from './nepal-payroll-monthly-documents.mjs';
 const deny=()=>{throw Error('कोष सदस्य नम्बर वा अनुमति मिलेन।');};
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 const scopeOK=(x,s)=>x?.schoolId===s.schoolId&&x.fiscalYear===s.fiscalYear;
@@ -39,4 +40,16 @@ export function approvedIdentifierLookup({schoolId,fiscalYear,role,staffIds,fund
   output.set(r.staffId,r.number);numbers.add(key);
  }
  return new Map([...output].filter(([staffId])=>staffIds.includes(staffId)));
+}
+
+export function identifiedFundSheet(doc,fundId,directory){
+ const report=individualFundSheet(doc,fundId);
+ const participating=new Set(doc.funds.rows.filter(r=>r.fundId===fundId).map(r=>r.staffId));
+ const staffIds=doc.rows.filter(r=>participating.has(r.staffId)).map(r=>r.staffId);
+ if(staffIds.length!==report.rows.length)deny();
+ const lookup=approvedIdentifierLookup({schoolId:doc.schoolId,fiscalYear:doc.fiscalYear,role:doc.role,staffIds,fundId,directory});
+ const identifierColumn=['tax','ssf'].includes(fundId)?0:3;
+ const rows=report.rows.map((row,i)=>row.map((v,k)=>k===identifierColumn?(lookup.get(staffIds[i])??''):v));
+ const missingCount=staffIds.length-lookup.size;
+ return {...report,rows,identifierCount:lookup.size,missingIdentifierCount:missingCount,identifiersComplete:staffIds.length>0&&missingCount===0,metadata:[...report.metadata,'सदस्य नम्बर समावेश: '+lookup.size+' / '+staffIds.length+' (परीक्षण अभिलेख मात्र)','प्रत्यक्ष Import अझै प्रमाणित छैन।'],uploadReady:false,officialImportVerified:false};
 }
