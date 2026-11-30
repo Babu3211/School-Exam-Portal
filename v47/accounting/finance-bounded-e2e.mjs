@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readBoundedFinancePage} from './finance-bounded-page-emulator.mjs';
+import {readAuxiliaryPage} from './finance-auxiliary-page-emulator.mjs';
+import {auxiliaryExcelPage} from './finance-auxiliary-report.mjs';
+import {excelWorkbook} from '../excel-workbook.mjs';
 import {commitAuxiliaryEmulator} from './finance-auxiliary-emulator.mjs';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
 import {commitBoundedEmulator,commitVerifiedBoundedEmulator} from './finance-bounded-emulator.mjs';
@@ -166,6 +169,24 @@ try{
  aok((await db.collection(stock+'/audit').get()).size===9);aok((await db.collection(salary+'/audit').get()).size===6);
  aok((await get(subPath.year)).revision===srev);aok((await get(p.year)).revision===rev);
  console.log('PASS '+auxChecks+' auxiliary inventory and payroll authenticated emulator assertions');
+ let pageChecks=0;const pok=x=>{assert.ok(x);pageChecks++},pno=async f=>{await assert.rejects(f);pageChecks++};
+ const auxRead=(token,module,view='register',extra={})=>readAuxiliaryPage({auth,db,idToken:token,request:{...auxScope,module,view,...extra}});
+ const ip=await auxRead(audit,'inventory'),pp=await auxRead(audit,'payroll');
+ pok(ip.rows.length===1);pok(ip.rows[0].warehouseQty===7);pok(ip.rows[0].assignedQty===3);pok(!Object.hasOwn(ip.rows[0],'events'));pok(ip.documentReads===5);
+ pok(pp.rows.length===1);pok(pp.rows[0].netPaisa===3200000);pok(pp.paymentAuthorized===false);
+ const iExcel=auxiliaryExcelPage(ip),pExcel=auxiliaryExcelPage(pp);
+ pok(iExcel.rows[0].at(-1)===1000);pok(pExcel.rows[0][10]===32000);pok(iExcel.rows[0][0].includes('हालको पृष्ठ मात्र'));
+ for(const report of [iExcel,pExcel]){const b=excelWorkbook(report.headers,report.rows,{sheetName:report.sheetName});pok(Buffer.from(await b.arrayBuffer()).subarray(0,2).toString()==='PK');}
+ await pno(()=>auxRead(audit,'inventory','own'));await pno(()=>auxRead(audit,'payroll','submitted'));await pno(()=>auxRead(outsider,'payroll'));await pno(()=>auxRead(maker,'inventory','register',{schoolId:'000000052'}));await pno(()=>auxRead(audit,'inventory','register',{pageSize:51}));
+ const ownPage=await auxRead(maker,'inventory','own',{pageSize:1});pok(ownPage.rows.length===1);pok(!!ownPage.nextCursor);pok(ownPage.rows[0].own);
+ const next=await auxRead(maker,'inventory','own',{pageSize:1,cursor:ownPage.nextCursor});pok(next.rows.length===1);pok(next.rows[0].id!==ownPage.rows[0].id);pok(next.documentReads<=6);
+ await pno(()=>auxRead(head,'inventory','approved',{cursor:ownPage.nextCursor}));await pno(()=>auxRead(maker,'payroll','own',{cursor:ownPage.nextCursor}));
+ await aux(maker,'inventory','stock8','create',0,event('stock8','donation',1,'2084-04-05'));
+ await pno(()=>auxRead(maker,'inventory','own',{pageSize:1,cursor:ownPage.nextCursor}));
+ pok((await auxRead(audit,'inventory')).rows[0].warehouseQty===7);
+ pok((await auxRead(maker,'inventory','own')).rows.length===4);
+ console.log('PASS '+pageChecks+' auxiliary register pagination and numeric XLSX emulator assertions');
+
 
 
 }finally{for(const a of apps)await deleteClient(a);await db.terminate();await deleteApp(app);}
