@@ -40,13 +40,31 @@ def open_backup(path,password):
     key=Scrypt(salt=raw[n:n+16],length=32,n=2**17,r=8,p=1).derive(password.encode())
     return json.loads(AESGCM(key).decrypt(raw[n+16:n+28],raw[n+28:],raw[:n+28]))
 def verify(p,data):
-    seen=set();counts=Counter({k:0 for k in data["collectionCounts"]})
-    for d in data["documents"]:
-        name=d["name"]
-        if not name.startswith(root(p)) or len(name[len(root(p)):].split("/"))%2 or name in seen or not d.get("updateTime"):raise ValueError("Invalid document inventory")
+    # Inventory validation only; older private backup format is unchanged.
+    if p not in (SOURCE,TARGET) or not isinstance(data,dict):raise ValueError("Invalid project snapshot")
+    prefix=root(p)
+    def path_ok(name,document):
+        if not isinstance(name,str) or not name.startswith(prefix):return False
+        parts=name[len(prefix):].split("/")
+        return bool(parts) and all(part and part not in (".","..") for part in parts) and len(parts)%2==(0 if document else 1)
+    declared=data.get("collectionCounts")
+    docs=data.get("documents")
+    missing=data.get("missingAncestors",[])
+    users=data.get("users")
+    if not isinstance(declared,dict) or not isinstance(docs,list) or not isinstance(missing,list) or not isinstance(users,list):raise ValueError("Invalid snapshot inventory")
+    if any(not path_ok(k,False) or type(v) is not int or v<0 for k,v in declared.items()):raise ValueError("Invalid collection counts")
+    seen=set();counts=Counter({k:0 for k in declared})
+    for d in docs:
+        if not isinstance(d,dict):raise ValueError("Invalid document inventory")
+        name=d.get("name")
+        if not path_ok(name,True) or name in seen or not isinstance(d.get("updateTime"),str) or not d["updateTime"] or not isinstance(d.get("fields",{}),dict):raise ValueError("Invalid document inventory")
         seen.add(name);counts[name.rsplit("/",1)[0]]+=1
-    if dict(counts)!=data["collectionCounts"]:raise ValueError("Collection count mismatch")
-    users=data["users"]
+    if dict(counts)!=declared:raise ValueError("Collection count mismatch")
+    absent=set()
+    for name in missing:
+        if not path_ok(name,True) or name in seen or name in absent:raise ValueError("Invalid missing ancestor")
+        absent.add(name)
+    if any(not isinstance(u,dict) or not isinstance(u.get("localId"),str) or not u["localId"] for u in users):raise ValueError("Invalid Auth UID")
     if len({u["localId"] for u in users})!=len(users):raise ValueError("Duplicate Auth UID")
 def auth_summary(s,t):
     users=s["users"];target=t["users"]
@@ -237,6 +255,7 @@ if __name__=="__main__":
             print("HISTORICAL BACKUP ONLY:",json.dumps(review_orphan_subjects(data),sort_keys=True))
             print("Recheck current target before any approval; no assignment or Firebase write authorized.")
         else:
+            if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"):raise ValueError("Private backups must not be opened in CI")
             if len(sys.argv)!=2:raise ValueError("Specify encrypted backup path")
             analyze(open_backup(Path(sys.argv[1]).expanduser(),getpass.getpass("Backup passphrase: ")))
     except Exception as e:

@@ -23,6 +23,11 @@ jobs:
       - run: python -m pip install cryptography requests
       - run: python v47/diagnostics/cloud-shell-encrypted-backup.py --self-test
       - run: python v47/diagnostics/cloud-shell-migration-dry-run.py --self-test-marks-delta
+      - run: python v47/diagnostics/cloud-shell-migration-dry-run.py --self-test-orphans
+      - run: python v47/diagnostics/cloud-shell-import-auth.py --self-test
+      - name: Refuse private backup opening from CI
+        run: |
+          if python v47/diagnostics/cloud-shell-migration-dry-run.py /tmp/never-open-private-backup.enc 2>&1 | grep -q 'Private backups must not be opened in CI'; then exit 0; else exit 1; fi
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

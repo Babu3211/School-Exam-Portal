@@ -108,6 +108,29 @@ def main():
     try:dry.verify(dry.TARGET,invalid)
     except ValueError:pass
     else:raise AssertionError("Incomplete inventory accepted")
+    # Malformed inventories must stop before any emulator write.
+    variants=[]
+    good=recovered[dry.TARGET]
+    for change in ("foreign_doc","empty_path","duplicate","foreign_collection","negative_count","boolean_count","invalid_fields","foreign_missing","present_missing","duplicate_missing","duplicate_auth","invalid_auth"):
+        bad=deepcopy(good)
+        if change=="foreign_doc":bad["documents"][0]["name"]=dry.root(dry.SOURCE)+"students/synthetic-student"
+        elif change=="empty_path":bad["documents"][0]["name"]=dry.root(dry.TARGET)+"schools//students/synthetic"
+        elif change=="duplicate":bad["documents"].append(deepcopy(bad["documents"][0]))
+        elif change=="foreign_collection":bad["collectionCounts"][dry.root(dry.SOURCE)+"students"]=0
+        elif change=="negative_count":bad["collectionCounts"][next(iter(bad["collectionCounts"]))]=-1
+        elif change=="boolean_count":bad["collectionCounts"][next(iter(bad["collectionCounts"]))]=True
+        elif change=="invalid_fields":bad["documents"][0]["fields"]=[]
+        elif change=="foreign_missing":bad["missingAncestors"].append(dry.root(dry.SOURCE)+"students/missing")
+        elif change=="present_missing":bad["missingAncestors"].append(bad["documents"][0]["name"])
+        elif change=="duplicate_missing":bad["missingAncestors"].append(bad["missingAncestors"][0])
+        elif change=="duplicate_auth":bad["users"]=[{"localId":"synthetic"},{"localId":"synthetic"}]
+        elif change=="invalid_auth":bad["users"]=[{"localId":""}]
+        variants.append((change,bad))
+    for change,bad in variants:
+        try:dry.verify(dry.TARGET,bad)
+        except ValueError:pass
+        else:raise AssertionError("Malformed inventory accepted: "+change)
+    print("PASS 12 malformed backup inventories refused before restore")
     try:remap({"referenceValue":dry.root(dry.SOURCE)+"students/synthetic-student"},dry.TARGET)
     except ValueError:pass
     else:raise AssertionError("Cross-project reference accepted")
