@@ -98,7 +98,26 @@ for(const id of ['dashboardClassAnalytics','dashboardCurrentAttendance','recentA
 const originalOrder=['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'];
 assert.ok(originalOrder.every((id,i)=>i===0||html.indexOf('id="'+id+'"')>html.indexOf('id="'+originalOrder[i-1]+'"')),'V46 panel order followed by V47 additional panels');
 assert.equal((html.match(/class="module-icon icon-/g)??[]).length,16);
-assert.equal((html.match(/class="sidebar-icon"/g)??[]).length,13);
+// Accounting adds exactly one separately guarded sidebar destination.
+// Preserve the original thirteen sidebar icons and the entire V46 quick menu.
+const accountingLinks=[...html.matchAll(/<a\b[^>]*href="\.\/accounting\/dashboard-preview\.html"[^>]*>[\s\S]*?<\/a>/g)];
+assert.equal(accountingLinks.length,1,'Exactly one Accounting main-menu link');
+const accountingLink=accountingLinks[0][0];
+assert.match(accountingLink,/data-school-module\b/);
+assert.match(accountingLink,/data-required-role="school_admin"/);
+assert.match(accountingLink,/aria-disabled="true"/);
+assert.match(accountingLink,/tabindex="-1"/);
+assert.match(accountingLink,/class="sidebar-icon" data-quick-icon="other"/);
+assert.match(accountingLink,/>Accounting<\/a>$/);
+assert.ok(html.indexOf(accountingLink)>html.indexOf('id="schoolModuleNavigation"')&&html.indexOf(accountingLink)<html.indexOf('</nav>',html.indexOf('id="schoolModuleNavigation"')));
+const academicHtml=html.replace(accountingLink,'');
+assert.equal((html.match(/class="sidebar-icon"/g)??[]).length,14);
+console.log('PASS single admin-gated Accounting link and unchanged academic sidebar');
+
+const quickIcons=[...html.matchAll(/<a[^>]*class="quick-action locked"[^>]*><span class="module-icon icon-[^"]+" aria-hidden="true">([^<]+)<\/span>/g)];
+assert.equal(quickIcons.length,14,'All quick menu actions have familiar V46-style emoji icons');
+assert.equal((html.match(/class="module-icon icon-/g)??[]).length,16);
+assert.equal((academicHtml.match(/class="sidebar-icon"/g)??[]).length,13);
 assert.doesNotMatch(html,/<span class="module-icon[^>]*><svg/);
 for(const icon of ['⚡','🏫','🎓','📝','👩‍🏫','✍️','📅','📈','⚙️','📋','📊'])assert.ok(html.includes(icon),'Missing familiar icon '+icon);
 console.log('PASS familiar V46 emoji icons; compact V47 layout and access guards retained');
@@ -124,7 +143,7 @@ assert.match(html,/id="mobileMenuToggle"[^>]*\bhidden\b/);assert.match(readFileS
  console.log('PASS scoped optional school photo, no external URL, logout reset and bounded session load');
 }
 
-assert.deepEqual([...html.matchAll(/class="sidebar-icon" data-quick-icon="([^"]+)"/g)].map(m=>m[1]),['1','3','4','5','6','9','7','8','10','other','4','other','other']);console.log('PASS shared Quick Access artwork mappings');
+assert.deepEqual([...academicHtml.matchAll(/class="sidebar-icon" data-quick-icon="([^"]+)"/g)].map(m=>m[1]),['1','3','4','5','6','9','7','8','10','other','4','other','other']);console.log('PASS shared Quick Access artwork mappings');
 
 const statSection=html.slice(html.indexOf('id="dashboardMetricCards"'),html.indexOf('class="dashboard-lower-grid"'));
 const statOrder=['data-metric="students"','data-metric="staff"','id="dashboardActiveClassCount"','data-metric="exams"','data-metric="subjects"'];
