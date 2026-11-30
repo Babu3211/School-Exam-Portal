@@ -9,7 +9,7 @@ import {commitAuxiliaryEmulator} from './finance-auxiliary-emulator.mjs';
 import {readSalaryProfilePage} from './nepal-payroll-profile-page-emulator.mjs';
 import {commitSalaryProfileEmulator} from './nepal-payroll-profile-emulator.mjs';
 import {previewMonthlyPayrollEmulator} from './nepal-monthly-payroll-preview-emulator.mjs';
-import {readMonthlyPayrollDocuments} from './nepal-payroll-documents-emulator.mjs';
+import {readAnnualPayrollEmulator,readMonthlyPayrollDocuments} from './nepal-payroll-documents-emulator.mjs';
 import {commitBankSettingEmulator,readBankSettingsEmulator} from './nepal-payroll-bank-settings-emulator.mjs';
 import {FINANCE_DEMO_PROJECT} from './finance-transaction-emulator.mjs';
 export const FINANCE_TEST_ROUTE='/api/v47/accounting/emulator/transaction';
@@ -24,11 +24,12 @@ export const FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE='/api/v47/accounting/emulator
 export const FINANCE_PAYROLL_DOCUMENTS_ROUTE='/api/v47/accounting/emulator/payroll/monthly/documents';
 export const FINANCE_BANK_SETTINGS_READ_ROUTE='/api/v47/accounting/emulator/payroll/bank/read';
 export const FINANCE_BANK_SETTINGS_WRITE_ROUTE='/api/v47/accounting/emulator/payroll/bank/transaction';
+export const FINANCE_ANNUAL_PAYROLL_ROUTE='/api/v47/accounting/emulator/payroll/annual/read';
 export function createFinanceEmulatorHttpHandler({auth,db}){
  if(process.env.GCLOUD_PROJECT!==FINANCE_DEMO_PROJECT||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099'||db?.projectId!==FINANCE_DEMO_PROJECT||auth?.app?.options?.projectId!==FINANCE_DEMO_PROJECT)throw Error('Local finance emulator required');
  return async(req,res)=>{
   const send=(status,body)=>{if(res.writableEnded)return;res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.end(JSON.stringify(body));};
-  if(![FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE].includes(req.url))return send(404,{error:'Not found'});
+  if(![FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE,FINANCE_ANNUAL_PAYROLL_ROUTE].includes(req.url))return send(404,{error:'Not found'});
   if(!['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress)||!/^127\.0\.0\.1:\d+$/.test(req.headers.host??''))return send(403,{error:'Loopback required'});
   if(req.headers.origin&&req.headers.origin!=='http://'+req.headers.host)return send(403,{error:'Origin denied'});
   if(req.method!=='POST'){res.setHeader('Allow','POST');return send(405,{error:'Method not allowed'});}
@@ -45,6 +46,7 @@ export function createFinanceEmulatorHttpHandler({auth,db}){
   try{
    if(req.url===FINANCE_READ_ROUTE)return send(200,await readFinanceEmulator({auth,db,idToken:token,request}));
    if(req.url===FINANCE_BOUNDED_READ_ROUTE)return send(200,await readBoundedFinancePage({auth,db,idToken:token,request}));
+   if(req.url===FINANCE_ANNUAL_PAYROLL_ROUTE)return send(200,await readAnnualPayrollEmulator({auth,db,idToken:token,request}));
    if(req.url===FINANCE_BANK_SETTINGS_READ_ROUTE)return send(200,await readBankSettingsEmulator({auth,db,idToken:token,request}));
    if(req.url===FINANCE_BANK_SETTINGS_WRITE_ROUTE)return send(200,await commitBankSettingEmulator({auth,db,idToken:token,request}));
    if(req.url===FINANCE_PAYROLL_DOCUMENTS_ROUTE)return send(200,await readMonthlyPayrollDocuments({auth,db,idToken:token,request}));
