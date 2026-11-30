@@ -1,3 +1,4 @@
+import {mountReview} from './review-ui.mjs';
 import {mountStockAndSalary} from './stock-salary-ui.mjs';
 import {buildUnifiedAccountingPreview as build} from './unified-preview.mjs';
 import {amountToPaisa} from './voucher-draft.mjs';
@@ -10,14 +11,15 @@ const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefi
 const opts=(id,items)=>{const s=el(id),old=s.value;s.replaceChildren(...items.map(([value,label])=>{const o=node('option',label);o.value=value;return o}));if(items.some(([v])=>v===old))s.value=old};
 const menus=[['dashboard','आर्थिक अवस्था'],['entry','कारोबार लेख्ने'],['reports','खातापाता'],['inventory','जिन्सी'],['payroll','तलब']];
 const reports=[['voucher','गोश्वारा भौचर'],['cash','बैंक नगदी किताब'],['ledger','मूल खाता'],['budget','बजेट'],['advance','पेश्की'],['deposit','धरौटी'],['trial','सन्तुलन परीक्षण']];
-let state={transactions:[],advanceEvents:[],depositEvents:[]},view='dashboard',projection;
+let state={transactions:[],advanceEvents:[],depositEvents:[]},view='dashboard',projection,editingId=null;
 function calculate(s){const dates=[...s.transactions,...s.advanceEvents,...s.depositEvents].map(e=>e.date).sort();return build({...scope,asOf:dates.at(-1)??'2083-04-01',accounts,parties,budgets,...s});}
-function show(key){view=key;el('dashboard').hidden=key!=='dashboard';el('entry').hidden=key!=='entry';el('inventoryPanel').hidden=key!=='inventory';el('payrollPanel').hidden=key!=='payroll';el('reports').hidden=key!=='reports';for(const b of el('nav').children)b.setAttribute('aria-pressed',String(b.dataset.key===key));if(key==='entry')fields();else render();}
+function show(key){view=key;el('dashboard').hidden=key!=='dashboard';el('entry').hidden=key!=='entry';el('inventoryPanel').hidden=key!=='inventory';el('payrollPanel').hidden=key!=='payroll';el('reports').hidden=key!=='reports';el('reviewPanel').hidden=key!=='review';for(const b of el('nav').children)b.setAttribute('aria-pressed',String(b.dataset.key===key));if(key==='entry')fields();else render();if(key==='review')review.render();}
 for(const [key,label] of menus){const b=node('button',label);b.type='button';b.dataset.key=key;b.addEventListener('click',()=>show(key));el('nav').append(b)}
 opts('reportChoice',reports);
 el('reportChoice').addEventListener('change',render);
-for(const button of document.querySelectorAll('[data-entry-kind]'))button.addEventListener('click',()=>{el('kind').value=button.dataset.entryKind;el('entryFeedback').replaceChildren();el('error').textContent='';show('entry');});
+for(const button of document.querySelectorAll('[data-entry-kind]'))button.addEventListener('click',()=>{if(editingId&&!window.confirm('सच्याउने काम रद्द गर्ने?'))return;cancelEdit();el('kind').value=button.dataset.entryKind;el('entryFeedback').replaceChildren();el('error').textContent='';show('entry');});
 el('quickReports').addEventListener('click',()=>show('reports'));
+el('quickReview').addEventListener('click',()=>show('review'));
 function table(headers,rows,numeric=[]){const div=node('div',undefined,'scroll'),t=node('table'),head=node('thead'),tr=node('tr');headers.forEach((h,i)=>{const c=node('th',h,numeric.includes(i)?'num':undefined);c.scope='col';tr.append(c)});head.append(tr);t.append(head);const body=node('tbody');for(const row of rows){const r=node('tr');row.forEach((x,i)=>r.append(node('td',x,numeric.includes(i)?'num':undefined)));body.append(r)}if(!rows.length){const r=node('tr'),c=node('td','अहिले कुनै विवरण छैन।');c.colSpan=headers.length;r.append(c);body.append(r)}t.append(body);div.append(t);return div}
 function voucherRows(p,id){
  const grouped=new Map();
@@ -49,30 +51,44 @@ function fields(){
  for(const [f,on] of Object.entries(visible)){el(f).hidden=!on;el(f).querySelector('input,select').disabled=!on}
  opts('party',parties.map(p=>[p.id,p.name]));
  opts('account',accounts.filter(a=>a.type===(k==='income'?'income':'expense')).map(a=>[a.id,a.name]));
- const links=settle?projection.advances.outstanding.map(a=>[a.advanceId,a.partyName+' — रु. '+fmt(a.outstandingPaisa)]):refund?projection.deposits.deposits.filter(a=>a.balancePaisa>0).map(a=>[a.depositId,a.partyName+' — रु. '+fmt(a.balancePaisa)]):[];
+ const linkProjection=editingId&&(settle||refund)?calculate(withoutEditing(state)):projection;
+ const links=settle?linkProjection.advances.outstanding.map(a=>[a.advanceId,a.partyName+' — रु. '+fmt(a.outstandingPaisa)]):refund?linkProjection.deposits.deposits.filter(a=>a.balancePaisa>0).map(a=>[a.depositId,a.partyName+' — रु. '+fmt(a.balancePaisa)]):[];
  opts('linked',links);
  el('form').querySelector('button[type=submit]').disabled=(settle||refund)&&links.length===0;
  if((settle||refund)&&!links.length)el('entryHelp').textContent=settle?'फर्छ्योट गर्न बाँकी पेश्की छैन। पहिले पेश्की दिनुहोस्।':'फिर्ता गर्न बाँकी धरौटी छैन। पहिले धरौटी प्राप्ति लेख्नुहोस्।';
 }
 const positive=id=>amountToPaisa(val(id).trim()),zeroOK=id=>/^(?:0|0\.0{1,2})$/.test(val(id).trim())?0:positive(id);
-function commit(next){const p=calculate(next);state=next;projection=p;render();fields();}
+function withoutEditing(s){return Object.fromEntries(Object.entries(s).map(([k,v])=>[k,v.filter(e=>e.id!==editingId)]));}
+function cancelEdit(){editingId=null;el('kind').disabled=false;el('cancelCorrection').hidden=true;el('form').reset();el('entryFeedback').replaceChildren();el('error').textContent='';}
+function beginEdit(r){
+ if(!['draft','returned'].includes(r.status))throw Error('कारोबार सच्याउन मिल्दैन।');
+ const d=r.source.data;editingId=r.id;el('kind').value=r.source.type==='transaction'?d.kind:({issue:'advance-issue',settle:'advance-settlement',receive:'deposit-receive',refund:'deposit-refund'})[d.kind];
+ el('kind').disabled=true;el('cancelCorrection').hidden=false;el('date').value=d.date;el('cash').value=d.cashAccountId;el('reference').value=d.reference;el('description').value=d.description;
+ el('amount').value=r.source.type==='transaction'?d.amount:String((d.amountPaisa??0)/100);el('settle').value=String((d.expensePaisa??0)/100);el('refund').value=String((d.refundPaisa??0)/100);el('bill').value=d.billReference??'';
+ show('entry');el('party').value=d.partyId??el('party').value;el('account').value=d.otherAccountId??d.expenseAccountId??el('account').value;el('linked').value=d.advanceId??d.depositId??el('linked').value;
+ el('entryFeedback').replaceChildren(node('p','सच्याउने नमुना कारोबार: '+r.id,'status'));el('error').textContent='';
+}
+const review=mountReview({scope,accounts,parties,budgets,el,val,node,fmt,onEdit:beginEdit});
+el('cancelCorrection').addEventListener('click',()=>{cancelEdit();show('review')});
+function commit(next,replaceReview=false){const p=calculate(next);review.sync(next,replaceReview);state=next;projection=p;render();fields();}
 el('kind').addEventListener('change',()=>{el('entryFeedback').replaceChildren();el('error').textContent='';fields();});
 el('form').addEventListener('submit',ev=>{ev.preventDefault();el('error').textContent='';
  try{
   const k=val('kind'),reference=val('reference').trim(),description=val('description').trim(),date=val('date'),cashAccountId=val('cash');
   if(!reference||!description)throw Error('प्रमाण नम्बर र विवरण लेख्नुहोस्।');
   const all=[...state.transactions,...state.advanceEvents,...state.depositEvents];
-  if(all.some(e=>e.reference===reference))throw Error('यो प्रमाण नम्बर पहिले नै प्रयोग भएको छ।');
-  const common={...scope,id:'demo-'+(all.length+1),date,reference,description,cashAccountId};
-  const next={transactions:[...state.transactions],advanceEvents:[...state.advanceEvents],depositEvents:[...state.depositEvents]};
+  if(all.some(e=>e.id!==editingId&&e.reference===reference))throw Error('यो प्रमाण नम्बर पहिले नै प्रयोग भएको छ।');
+  const common={...scope,id:editingId??'demo-'+(all.length+1),date,reference,description,cashAccountId};
+  const next=withoutEditing(state);
   if(k==='income'||k==='expense')next.transactions.push({...common,kind:k,amount:val('amount').trim(),otherAccountId:val('account')});
   if(k==='advance-issue')next.advanceEvents.push({...common,kind:'issue',partyId:val('party'),advanceAccountId:'adv',expenseAccountId:val('account'),amountPaisa:positive('amount')});
-  if(k==='advance-settlement'){const a=projection.advances.outstanding.find(a=>a.advanceId===val('linked'));if(!a)throw Error('बाँकी पेश्की छान्नुहोस्।');next.advanceEvents.push({...common,kind:'settle',advanceId:a.advanceId,partyId:a.partyId,advanceAccountId:a.advanceAccountId,expenseAccountId:a.expenseAccountId,expensePaisa:zeroOK('settle'),refundPaisa:zeroOK('refund'),billReference:val('bill').trim()})}
+  if(k==='advance-settlement'){const a=(editingId?calculate(next):projection).advances.outstanding.find(a=>a.advanceId===val('linked'));if(!a)throw Error('बाँकी पेश्की छान्नुहोस्।');next.advanceEvents.push({...common,kind:'settle',advanceId:a.advanceId,partyId:a.partyId,advanceAccountId:a.advanceAccountId,expenseAccountId:a.expenseAccountId,expensePaisa:zeroOK('settle'),refundPaisa:zeroOK('refund'),billReference:val('bill').trim()})}
   if(k==='deposit-receive')next.depositEvents.push({...common,kind:'receive',partyId:val('party'),depositAccountId:'dep',amountPaisa:positive('amount')});
-  if(k==='deposit-refund'){const d=projection.deposits.deposits.find(d=>d.depositId===val('linked')&&d.balancePaisa>0);if(!d)throw Error('बाँकी धरौटी छान्नुहोस्।');next.depositEvents.push({...common,kind:'refund',depositId:d.depositId,partyId:d.partyId,depositAccountId:d.depositAccountId,amountPaisa:positive('amount')})}
-  commit(next);
+  if(k==='deposit-refund'){const d=(editingId?calculate(next):projection).deposits.deposits.find(d=>d.depositId===val('linked')&&d.balancePaisa>0);if(!d)throw Error('बाँकी धरौटी छान्नुहोस्।');next.depositEvents.push({...common,kind:'refund',depositId:d.depositId,partyId:d.partyId,depositAccountId:d.depositAccountId,amountPaisa:positive('amount')})}
+  if(editingId){for(const key of Object.keys(next)){const oldIndex=state[key].findIndex(e=>e.id===editingId);if(oldIndex>=0){const replacement=next[key].pop();next[key].splice(oldIndex,0,replacement);}}}
+  const corrected=!!editingId;commit(next);editingId=null;el('kind').disabled=false;el('cancelCorrection').hidden=true;
   for(const id of ['amount','reference','description','bill'])el(id).value='';el('settle').value='0';el('refund').value='0';fields();
-  el('entryFeedback').replaceChildren(node('p','नमुना कारोबार थपियो। वास्तविक डाटा सुरक्षित भएको छैन।','status'),node('h3','स्वतः तयार मस्यौदा भौचर'),voucherTable(voucherRows(projection,common.id)));
+  el('entryFeedback').replaceChildren(node('p',corrected?'नमुना कारोबार सच्याइयो। पुनः स्वीकृतिका लागि पठाउनुहोस्।':'नमुना कारोबार थपियो। स्वीकृतिका लागि कारोबार स्वीकृति खोल्नुहोस्।','status'),node('h3','स्वतः तयार मस्यौदा भौचर'),voucherTable(voucherRows(projection,common.id)));
  }catch(e){el('error').textContent=e.message;}
 });
 el('sample').addEventListener('click',()=>{
@@ -83,9 +99,9 @@ el('sample').addEventListener('click',()=>{
  const d={...scope,id:'demo-5',date:'2083-04-05',kind:'receive',reference:'sample-5',description:'नमुना धरौटी',partyId:'p2',depositAccountId:'dep',cashAccountId:'bank',amountPaisa:5000000};
  const r={...d,id:'demo-6',date:'2083-04-06',kind:'refund',reference:'sample-6',description:'नमुना धरौटी फिर्ता',depositId:d.id,amountPaisa:2000000};
  if((state.transactions.length||state.advanceEvents.length||state.depositEvents.length)&&!window.confirm('हालका वित्तीय नमुना कारोबार प्रतिस्थापन गर्ने?'))return;
- commit({transactions:[t,e],advanceEvents:[a,s],depositEvents:[d,r]});el('entryFeedback').replaceChildren();el('error').textContent='';show('dashboard');
+ cancelEdit();commit({transactions:[t,e],advanceEvents:[a,s],depositEvents:[d,r]},true);el('entryFeedback').replaceChildren();el('error').textContent='';show('dashboard');
 });
 const stockSalary=mountStockAndSalary({scope,el,val,fmt,node,table,opts});
-el('reset').addEventListener('click',()=>{if(window.confirm('यस पृष्ठका सबै नमुना कारोबार हटाउने?')){commit({transactions:[],advanceEvents:[],depositEvents:[]});stockSalary.reset();el('form').reset();fields();el('entryFeedback').replaceChildren();el('error').textContent='';show('dashboard')}});
+el('reset').addEventListener('click',()=>{if(window.confirm('यस पृष्ठका सबै नमुना कारोबार हटाउने?')){cancelEdit();commit({transactions:[],advanceEvents:[],depositEvents:[]},true);stockSalary.reset();el('form').reset();fields();el('entryFeedback').replaceChildren();el('error').textContent='';show('dashboard')}});
 el('print').addEventListener('click',()=>window.print());
 commit(state);show('dashboard');
