@@ -54,7 +54,7 @@ export async function commitAuxiliaryEmulator({auth,db,idToken,request}){
     source=resolved.source;result.source=source;
    }
    else if(config.payrollPolicy!==undefined||source.policyInput!==undefined)fail();
-   if(!exact(source,['schoolId','fiscalYear','month','staffId','basicPaisa','reference','lines','policyInput'])||!id(source.staffId)||!/^\d{4}-\d{2}$/.test(source.month)||old&&(old.source.staffId!==source.staffId||old.source.month!==source.month)||!Array.isArray(source.lines)||source.lines.length>30||source.lines.some(l=>!exact(l,['componentId','amountPaisa']))||!Array.isArray(config.staff)||(!policy&&!Array.isArray(config.components))||config.staff.length>200||(!policy&&config.components.length>30))fail();
+   if(!exact(source,['schoolId','fiscalYear','month','staffId','basicPaisa','reference','lines','policyInput'])||!id(source.staffId)||!/^\d{4}-\d{2}$/.test(source.month)||old&&(old.source.staffId!==source.staffId||old.source.month!==source.month)||!Array.isArray(source.lines)||source.lines.length>(policy?50:30)||source.lines.some(l=>!exact(l,['componentId','amountPaisa']))||!Array.isArray(config.staff)||(!policy&&!Array.isArray(config.components))||config.staff.length>200||(!policy&&config.components.length>30))fail();
    const staff=config.staff.find(x=>x.id===source.staffId);if(!staff)fail();
    projection=previewPayroll({...scope,month:source.month,staff:[staff],components:policy?resolved.components:config.components,entries:[source]});
    slotRef=db.doc(root+'/slots/'+source.month+'_'+source.staffId);
