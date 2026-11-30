@@ -54,7 +54,7 @@ try{
   if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE,FINANCE_ANNUAL_PAYROLL_ROUTE,FINANCE_BANK_EVIDENCE_READ_ROUTE,FINANCE_BANK_EVIDENCE_WRITE_ROUTE,FINANCE_FUND_EVIDENCE_READ_ROUTE,FINANCE_FUND_EVIDENCE_WRITE_ROUTE,FINANCE_PAYROLL_JOURNAL_ROUTE,FINANCE_FUND_ID_READ_ROUTE,FINANCE_FUND_ID_WRITE_ROUTE,FINANCE_IDENTIFIED_FUND_ROUTE,FINANCE_IRD_REVIEW_ROUTE,FINANCE_PAYROLL_LEDGER_ROUTE].includes(req.url))return financeHttp(req,res);
   try{
    const path=(req.url??'').split('?')[0].slice(1);
-   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs','accounting/nepal-payroll-documents-ui.mjs','accounting/nepal-legacy-excel-review.mjs','accounting/nepal-payroll-monthly-documents.mjs','accounting/nepal-payroll-2083.mjs','accounting/nepal-payroll-bank-settings-ui.mjs','accounting/nepal-salary-demand-draft.mjs','accounting/nepal-payroll-annual-summary.mjs','accounting/nepal-payroll-bank-evidence-ui.mjs','accounting/nepal-payroll-fund-evidence-ui.mjs','accounting/nepal-payroll-journal-report.mjs','accounting/nepal-payroll-cashbook-draft.mjs'].includes(path)){
+   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs','accounting/nepal-payroll-documents-ui.mjs','accounting/nepal-legacy-excel-review.mjs','accounting/nepal-payroll-epf-fatwari-review.mjs','accounting/nepal-payroll-monthly-documents.mjs','accounting/nepal-payroll-2083.mjs','accounting/nepal-payroll-bank-settings-ui.mjs','accounting/nepal-salary-demand-draft.mjs','accounting/nepal-payroll-annual-summary.mjs','accounting/nepal-payroll-bank-evidence-ui.mjs','accounting/nepal-payroll-fund-evidence-ui.mjs','accounting/nepal-payroll-journal-report.mjs','accounting/nepal-payroll-cashbook-draft.mjs'].includes(path)){
     res.setHeader('Content-Type',path.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');
     return res.end(await readFile(join('v47',path)));
    }
@@ -398,6 +398,35 @@ try{
  await pab.locator('#pdStatus').getByText(/Online Entry मस्यौदा/).waitFor();fiok(!(await pab.locator('#pdPreview').textContent()).includes('012345678'));
  fiok((await db.collection(payrollRoot+'/fund_identifier_audit').get()).size===3);fiok((await db.doc(payrollYear).get()).data().revision===0);
  console.log('PASS '+fiChecks+' fund identifiers browser review, separate export and auditor privacy assertions');
+
+ // Real authenticated endpoint first: this fixture has tax but no EPF members.
+ let epfChecks=0;const epok=x=>{assert.ok(x);epfChecks++};
+ await pmp.locator('#pdKind').selectOption('epfFatwari');await pmp.locator('#pdLoad').click();
+ await pmp.locator('#pdStatus').getByText(/कर्मचारी वा प्रमाणित PF नम्बर बाँकी/).waitFor();epok(await pmp.locator('#pdEpf').isDisabled());
+ await pab.locator('#pdKind').selectOption('epfFatwari');await pab.locator('#pdLoad').click();
+ await pab.locator('#pdStatus').getByText(/कागजात बनाउन अनुमति/).waitFor();epok(await pab.locator('#pdEpf').isDisabled());
+ // Isolated browser response fixture for populated EPF data. The separate
+ // authenticated bounded emulator tests cover actual payroll/fund data reads.
+ let epfRevision=7,epfReads=0;
+ const epfPath=origin+FINANCE_IDENTIFIED_FUND_ROUTE;
+ const epfStub=async route=>{
+  const q=route.request().postDataJSON();assert.equal(q.schoolId,other);assert.equal(q.fiscalYear,fy);assert.equal(q.month,'2083-04');assert.equal(q.fundId,'epf');epfReads++;
+  const report={fundId:'epf',filename:'entry-draft-epf-2083-04.xlsx',participantCount:1,identifierCount:1,missingIdentifierCount:0,employeePaisa:100025,employerPaisa:100025,totalPaisa:200050,officialImportVerified:false,uploadReady:false,postingAuthorized:false,paymentAuthorized:false,rows:[[1,'Teacher','Synthetic A','1234567',1000.25,1000.25,2000.50]]};
+  await route.fulfill({contentType:'application/json',body:JSON.stringify({format:'smss-identified-fund-sheet-v1',schoolId:other,fiscalYear:fy,month:'2083-04',monthName:'श्रावण',role:'accountant',schoolName:'Synthetic School',schoolAddress:'Synthetic Address',revision:epfRevision,complete:true,paymentAuthorized:false,report,readiness:{templateStructureVerified:true,officialImportVerified:false,uploadReady:false}})});
+ };
+ await pmp.route(epfPath,epfStub);
+ await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/कार्यालय कोड, मिति र प्रमाणित रकम/).waitFor();
+ await pmp.locator('#epfOffice').fill('1234567');await pmp.locator('#epfDate').fill('2083-04-30');await pmp.locator('#epfAmount').fill('1');
+ await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/कागजात बनाउन अनुमति/).waitFor();epok(await pmp.locator('#pdEpf').isDisabled());
+ await pmp.locator('#epfAmount').fill('2000.50');await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/EPF Fatwari रुजु मस्यौदा/).waitFor();
+ epok((await pmp.locator('#pdPreview').textContent()).includes('1234567'));epok(await pmp.locator('#pdExcel').isDisabled());
+ const edl=pmp.waitForEvent('download');await pmp.locator('#pdEpf').click();const ef=await edl;epok(ef.suggestedFilename()==='epf-fatwari-review-2083-04.xls');epok((await readFile(await ef.path())).subarray(0,8).toString('hex')==='d0cf11e0a1b11ae1');
+ epfRevision++;await pmp.locator('#pdEpf').click();await pmp.locator('#pdStatus').getByText(/कागजात बनाउन अनुमति/).waitFor();epok(await pmp.locator('#pdEpf').isDisabled());
+ await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/EPF Fatwari रुजु मस्यौदा/).waitFor();
+ await pmp.locator('#epfDate').fill('');epok(await pmp.locator('#pdEpf').isDisabled());epok(epfReads>=6);await pmp.unroute(epfPath,epfStub);
+ epok((await db.doc(payrollYear).get()).data().revision===0);
+ console.log('PASS '+epfChecks+' EPF Fatwari browser review assertions (populated response fixture; real empty/role denial)');
+
  let irdChecks=0;const irdo=x=>{assert.ok(x);irdChecks++};
  await pmp.locator('#pdKind').selectOption('irdReview');await pmp.locator('#pdLoad').click();
  await pmp.locator('#pdStatus').getByText(/भुक्तानी विवरण भरेर/).waitFor();
