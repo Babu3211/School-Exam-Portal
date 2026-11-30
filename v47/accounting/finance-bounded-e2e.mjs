@@ -5,6 +5,7 @@ import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
 import {commitBoundedEmulator,commitVerifiedBoundedEmulator} from './finance-bounded-emulator.mjs';
 import {financeStoragePaths} from './finance-storage-plan.mjs';
 import {FINANCE_DEMO_PROJECT as projectId} from './finance-transaction-emulator.mjs';
+import {buildUnifiedAccountingPreview} from './unified-preview.mjs';
 import {projectJournal} from './journal-preview.mjs';
 import {createVoucherDraft} from './voucher-draft.mjs';
 import {initializeApp as initClient,deleteApp as deleteClient} from 'firebase/app';
@@ -82,4 +83,51 @@ try{
  ok((await db.collection(p.audit).get()).size===rev);
  await reject(()=>commitBoundedEmulator({db:{projectId:'real'},...scope,actorUid:'bounded-maker',command:command('create','x',0,source('x'))}));
  console.log('PASS '+checks+' real bounded finance emulator assertions; 201+ persisted vouchers; max '+maxReads+' document reads and '+maxWrites+' writes per transaction attempt');
+ // New synthetic year uses separate subledger mode; existing ordinary year stays unchanged.
+ const subFy='2084/85',subScope={schoolId,fiscalYear:subFy},subPath=financeStoragePaths(schoolId,subFy);
+ const subAccounts=[...accounts,{schoolId,id:'advance',name:'पेश्की',type:'advance',active:true},{schoolId,id:'deposit',name:'धरौटी',type:'deposit',active:true}];
+ const parties=[{schoolId,id:'staff1',name:'Synthetic staff',type:'staff',active:true},{schoolId,id:'org1',name:'Synthetic organization',type:'organization',active:true}];
+ const subBudgets=[{...subScope,accountId:'expense',approvedPaisa:10000000}],cutoff='2084-04-30';
+ await put(subPath.year,initializeBoundedYear({...subScope,asOf:cutoff,accounts:subAccounts,parties,budgets:subBudgets}));
+ await put(p.grants+'/bounded-maker',{schoolId,uid:'bounded-maker',role:'accountant',active:true});
+ let subChecks=0,srev=0,subReads=0,subWrites=0;const sok=x=>{assert.ok(x);subChecks++},sno=async f=>{await assert.rejects(f);subChecks++};
+ const tx=(id,kind,amount,date)=>({type:'transaction',data:{...subScope,id,kind,amount,date,reference:id,description:'Synthetic',cashAccountId:'bank',otherAccountId:kind==='income'?'grant':'expense'}});
+ const src=(type,id,kind,date,fields)=>({type,data:{...subScope,id,kind,date,reference:id,description:'Synthetic',cashAccountId:'bank',...fields}});
+ const ai=src('advance','adv1','issue','2084-04-02',{partyId:'staff1',advanceAccountId:'advance',expenseAccountId:'expense',amountPaisa:200000});
+ const as=src('advance','settle1','settle','2084-04-04',{partyId:'staff1',advanceId:'adv1',advanceAccountId:'advance',expenseAccountId:'expense',expensePaisa:100000,refundPaisa:50000,billReference:'bill-1'});
+ const dr=src('deposit','dep1','receive','2084-04-03',{partyId:'org1',depositAccountId:'deposit',amountPaisa:300000});
+ const df=src('deposit','refund1','refund','2084-04-05',{partyId:'org1',depositId:'dep1',depositAccountId:'deposit',amountPaisa:100000});
+ const inc=tx('income1','income','10000','2084-04-01');
+ const scommand=(action,id,expectedRevision,source)=>({action,recordId:id,expectedRevision,expectedYearRevision:srev,...(source?{source}:{})});
+ const sr=(actorUid,command)=>commitBoundedEmulator({db,...subScope,actorUid,command});
+ async function sc(actorUid,command){const x=await sr(actorUid,command);srev=x.yearRevision;subReads=Math.max(subReads,x.documentReads);subWrites=Math.max(subWrites,x.documentWrites);return x;}
+ async function workflow(s){
+  const id=s.data.id;
+  await sc('bounded-maker',scommand('create',id,0,s));await sc('bounded-maker',scommand('submit',id,1));
+  return sc('bounded-head',scommand('approve',id,2));
+ }
+ await workflow(inc);
+ await sno(()=>sr('bounded-maker',scommand('create','settle1',0,as)));
+ await sc('bounded-maker',scommand('create','adv1',0,ai));
+ sok(!(await db.doc(subPath.year+'/subledgers/advance-adv1').get()).exists);
+ await sc('bounded-maker',scommand('submit','adv1',1));await sc('bounded-head',scommand('approve','adv1',2));
+ sok((await get(subPath.year+'/subledgers/advance-adv1')).outstandingPaisa===200000);
+ await workflow(dr);await workflow(as);const out=await workflow(df);
+ const adv=await get(subPath.year+'/subledgers/advance-adv1'),dep=await get(subPath.year+'/subledgers/deposit-dep1');
+ sok(adv.outstandingPaisa===50000);sok(adv.expensePaisa===100000);sok(adv.refundedPaisa===50000);sok(dep.outstandingPaisa===200000);sok(dep.refundedPaisa===100000);
+ const expected=buildUnifiedAccountingPreview({...subScope,asOf:cutoff,accounts:subAccounts,parties,budgets:subBudgets,transactions:[inc.data],advanceEvents:[ai.data,as.data],depositEvents:[dr.data,df.data]});
+ for(const key of ['incomePaisa','expensePaisa','cashBankPaisa','advancePaisa','depositPaisa','voucherCount'])sok(out.summary[key]===expected.summary[key]);
+ const over={...as,data:{...as.data,id:'over',reference:'over',date:'2084-04-06',expensePaisa:50001,refundPaisa:0}};
+ await sno(()=>sr('bounded-maker',scommand('create','over',0,over)));
+ const bad={...df,data:{...df.data,id:'bad',reference:'bad',date:'2084-04-06',partyId:'staff1'}};
+ await sno(()=>sr('bounded-maker',scommand('create','bad',0,bad)));
+ const first={...df,data:{...df.data,id:'f2',reference:'f2',date:'2084-04-06',amountPaisa:150000}},second={...first,data:{...first.data,id:'f3',reference:'f3'}};
+ for(const f of [first,second]){await sc('bounded-maker',scommand('create',f.data.id,0,f));await sc('bounded-maker',scommand('submit',f.data.id,1));}
+ await sc('bounded-head',scommand('approve','f2',2));await sno(()=>sr('bounded-head',scommand('approve','f3',2)));
+ sok((await get(subPath.year+'/subledgers/deposit-dep1')).outstandingPaisa===50000);
+ await sc('bounded-head',{...scommand('return','f3',2),reason:'बाँकी रकम कम छ'});
+ sok((await get(subPath.records+'/f3')).status==='returned');sok((await get(subPath.year)).revision===srev);
+ sok((await get(p.year)).revision===rev);sok(subReads<=8);sok(subWrites<=6);
+ console.log('PASS '+subChecks+' bounded advance and deposit emulator assertions; max '+subReads+' reads and '+subWrites+' writes per transaction attempt');
+
 }finally{for(const a of apps)await deleteClient(a);await db.terminate();await deleteApp(app);}
