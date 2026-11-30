@@ -48,9 +48,10 @@ export async function readFundIdentifierEmulator({auth,db,idToken,request}){
  const user=await verifyFinanceEmulatorToken({auth,db,idToken});
  if(!exact(request,['schoolId','fiscalYear','staffId','kind']))deny();
  const {schoolId,fiscalYear,staffId,kind}=request,scope={schoolId,fiscalYear},p=financeStoragePaths(schoolId,fiscalYear);
- if(fiscalYear!=='2083/84'||!id(staffId)||memberIdentifierKind(kind)!==kind)deny();
+ if(fiscalYear!=='2083/84'||staffId!==null&&!id(staffId)||memberIdentifierKind(kind)!==kind)deny();
  return db.runTransaction(async tx=>{
   const {root,grant,year,config}=await context(tx,db,p,scope,user.uid);
+  if(staffId===null)return {format:'smss-fund-id-staff-v1',...scope,role:grant.role,yearStatus:year.status,kind,staff:config.staff.filter(s=>s.schoolId===schoolId&&s.active===true&&id(s.id)).map(s=>({id:s.id,name:s.name})),emulatorOnly:true,postingAuthorized:false};
   if(!config.staff.some(s=>s.id===staffId&&s.schoolId===schoolId&&s.active===true))deny();
   const r=(await tx.get(db.doc(root+'/fund_identifiers/'+hash([kind,staffId])))).data();
   if(r&&(r.schoolId!==schoolId||r.fiscalYear!==fiscalYear||r.staffId!==staffId||r.kind!==kind||r.syntheticOnly!==true))deny();
