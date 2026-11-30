@@ -40,6 +40,7 @@ try{
    ['v47_super_admins/super-1']:{active:true},
    [yp(a)]:{schoolId:a,mode:'sandbox'},[yp(a)+'/records/r1']:{schoolId:a,amountPaisa:100},
    [yp(a)+'/audit/a1']:{schoolId:a},[yp(a)+'/references/ref-r1']:{schoolId:a},
+   [yp(a)+'/private_operator_receipts/r1-r2']:{schoolId:a,syntheticOnly:true,postingAuthorized:false},
    ['schools/'+a+'/accounting_audit/a1']:{schoolId:a},
    [payrollRoot]:{schoolId:a,module:'payroll'},
    [payrollRoot+'/fund_identifiers/synthetic-record']:{schoolId:a,number:'012345678',status:'approved'},
@@ -72,6 +73,8 @@ try{
  for(const uid of ['maker-1','head-1','audit-1','admin-1','teacher-1','viewer-1','super-1','other-maker','inactive-1','missing-user',null]){
   const d=uid===null?env.unauthenticatedContext().firestore():db(uid);
   await no(getDoc(doc(d,payrollRoot)));
+  const receiptRoot=yp(a)+'/private_operator_receipts';
+  await no(getDoc(doc(d,receiptRoot+'/r1-r2')));await no(getDocs(collection(d,receiptRoot)));await no(setDoc(doc(d,receiptRoot+'/new'),{schoolId:a}));await no(updateDoc(doc(d,receiptRoot+'/r1-r2'),{tampered:true}));await no(deleteDoc(doc(d,receiptRoot+'/r1-r2')));
   for(const name of privateFundCollections){const p=payrollRoot+'/'+name;
    await no(getDoc(doc(d,p+'/synthetic-record')));await no(getDocs(collection(d,p)));
    await no(setDoc(doc(d,p+'/new'),{schoolId:a,number:'012345678'}));
