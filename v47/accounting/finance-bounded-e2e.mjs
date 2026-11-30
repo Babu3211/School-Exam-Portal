@@ -186,6 +186,24 @@ try{
  pok((await auxRead(audit,'inventory')).rows[0].warehouseQty===7);
  pok((await auxRead(maker,'inventory','own')).rows.length===4);
  console.log('PASS '+pageChecks+' auxiliary register pagination and numeric XLSX emulator assertions');
+ // FY 2083/84 teacher salary configuration, independent of the older manual sandbox.
+ const policyPath=p.year+'/auxiliary/payroll',teacher={schoolId,id:'teacher1',name:'Synthetic teacher',active:true};
+ const profile={...scope,id:'teacher-profile',version:1,staffId:teacher.id,active:true,appointment:'permanent',appointmentReference:'Synthetic appointment',payDecisionReference:'Synthetic decision',fromMonth:'2083-04',toMonth:'2084-03',payBasis:'annex7',scaleId:'secondary-3',earnedGrades:3,scaleEligibilityReference:'Synthetic scale',incentiveEligible:true,incentiveReference:'Synthetic eligibility',rules:[]};
+ await put(policyPath,{...scope,module:'payroll',mode:'auxiliary-sandbox-v1',payrollPolicy:'nepal-2083-v1',staff:[teacher],profiles:[profile]});
+ const input={...scope,month:'2083-04',staffId:teacher.id,reference:'policy-pay',profileId:profile.id,profileVersion:1,period:{unit:'month',fullUnits:1,paidUnits:1,reference:'Synthetic attendance'},funding:[{id:'grant',type:'federal',reference:'Synthetic funding',amountPaisa:5766980}]};
+ const policy=(token,action,expectedRevision,source)=>commitAuxiliaryEmulator({auth,db,idToken:token,request:{...scope,module:'payroll',recordId:'policy-pay',action,expectedRevision,...(source?{source}:{})}});
+ let policyChecks=0;const qok=x=>{assert.ok(x);policyChecks++},qno=async f=>{await assert.rejects(f);policyChecks++};
+ await qno(()=>policy(maker,'create',0,{...input,basicPaisa:1}));await qno(()=>policy(maker,'create',0,{...input,profileVersion:2}));
+ const policyDraft=await policy(maker,'create',0,input);qok(policyDraft.record.source.basicPaisa===4805800);qok(policyDraft.record.source.lines.some(l=>l.componentId==='incentive'&&l.amountPaisa===480580));
+ await policy(maker,'submit',1);
+ await db.doc(policyPath).update({profiles:[{...profile,earnedGrades:2}]});
+ await qno(()=>policy(head,'approve',2));qok((await get(policyPath+'/records/policy-pay')).status==='submitted');
+ await db.doc(policyPath).update({profiles:[profile]});
+ await policy(head,'approve',2);const policyRegister=await get(policyPath+'/registers/2083-04_teacher1');
+ qok(policyRegister.row.netPaisa===5766980);qok(policyRegister.profileVersion===1);qok(policyRegister.funding[0].type==='federal');qok(policyRegister.statutoryRatesVerified===false);qok(policyRegister.paymentAuthorized===false);
+ qok((await get(p.year)).revision===rev);
+ console.log('PASS '+policyChecks+' FY2083 policy-backed teacher payroll authenticated emulator assertions');
+
 
 
 
