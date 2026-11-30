@@ -1,3 +1,4 @@
+import {primaryAchievementPair} from './configured-mark-preflight.mjs';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
 import {neError} from './nepali-feedback.mjs';
@@ -156,6 +157,7 @@ $('review').onclick=async()=>{
   });
   check();
   if(!result.found){$('reviewStatus').textContent='यस शिक्षक, कक्षा, विषय र Term को Draft भेटिएन। कुनै अंक परिवर्तन गरिएको छैन।';return}
+  const pair=primaryAchievementPair(result.components,selection.classId);
   const fields=['Student','Student ID','Absent',...result.components.map(c=>c.name+' / '+c.fullMarks),'Total'];
   const header=document.createDocumentFragment();
   for(const field of fields){const th=document.createElement('th');th.textContent=field;header.append(th)}
@@ -164,7 +166,7 @@ $('review').onclick=async()=>{
    const tr=document.createElement('tr');
    const cells=[entry.studentName,entry.studentId,entry.isAbsent?'Yes':'No',
     ...result.components.map(c=>entry.isAbsent?'—':String(entry.values[c.key])),
-    entry.isAbsent?'—':String(entry.totalObtained)];
+    entry.isAbsent?'—':String(pair?entry.values[pair.scoreKey]:entry.totalObtained)];
    for(const value of cells){const td=document.createElement('td');td.textContent=value;tr.append(td)}
    rows.append(tr);
   }

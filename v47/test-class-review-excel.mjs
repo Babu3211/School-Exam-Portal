@@ -12,3 +12,27 @@ assert.throws(()=>buildClassReviewExcel({json:JSON.stringify({...review,entries:
 assert.throws(()=>buildClassReviewExcel({json:JSON.stringify({...review,entries:[review.entries[0],{...review.entries[1],totalObtained:null}]})}),/Invalid absent student/);
 assert.throws(()=>buildClassReviewExcel({json:JSON.stringify({...review,entries:[{...review.entries[0],totalObtained:44},review.entries[1]]})}),/total mismatch/);
 console.log('V47 class marks review exports genuine XLSX with dynamic limits, absence, duplicates and totals validated');
+
+ // The persisted v1 review total remains the sum of component fields for
+ // compatibility/integrity. The human-facing primary obtained mark is the
+ // score alone, never count + score. No persisted record is rewritten.
+ {
+  const {teacherDraftReviewExcel}=await import('./teacher-draft-review-excel.mjs');
+  const parts=[{key:'custom_count',name:'No. of Learning Achievement',fullMarks:33},{key:'custom_score',name:'Obtained Learning Achievement',fullMarks:132}];
+  const row={studentId:'s1',isAbsent:false,values:{custom_count:5,custom_score:17},totalObtained:22};
+  for(const classId of ['1','2','3','4','5']){
+   const primary={...review,classId,componentLimits:parts,entries:[row,review.entries[1]]};
+   const xml=new TextDecoder().decode(await buildClassReviewExcel({json:JSON.stringify(primary)}).arrayBuffer());
+   assert.match(xml,/<c r="F2"><v>17<\/v><\/c>/);
+   assert.match(xml,/<c r="F3"><v>0<\/v><\/c>/);
+   const teacher={schoolId:'12345',classId,subjectId:'math',examId:'1st',teacherUid:'teacher',revision:1,rosterCount:2,components:parts,entries:[{...row,studentName:'Student One'},{...review.entries[1],studentName:'Student Two'}],found:true,reviewOnly:true,publicationAllowed:false,officialMarksWritten:false};
+   const x=new TextDecoder().decode(await teacherDraftReviewExcel(teacher).blob.arrayBuffer());
+   assert.match(x,/<c r="L2"><v>17<\/v><\/c>/);
+   const invalid={...row,values:{custom_count:5,custom_score:21},totalObtained:26};
+   assert.throws(()=>buildClassReviewExcel({json:JSON.stringify({...primary,entries:[invalid,review.entries[1]]})}),/within count/);
+   assert.throws(()=>teacherDraftReviewExcel({...teacher,entries:[{...invalid,studentName:'Student One'},teacher.entries[1]]}),/within count/);
+   assert.throws(()=>buildClassReviewExcel({json:JSON.stringify({...primary,entries:[{...row,totalObtained:17},review.entries[1]]})}),/total mismatch/);
+  }
+  assert.equal(row.totalObtained,22);
+  console.log('PASS primary Classes 1–5 Admin and Teacher review XLSX: score only, count×4 validation, persisted total unchanged');
+ }
