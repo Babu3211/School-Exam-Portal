@@ -1,13 +1,15 @@
 // Loopback-only HTTP boundary for authenticated emulator transactions.
 // Not registered in the production V47 API router.
 import {commitVerifiedFinanceEmulator} from './finance-auth-transaction-emulator.mjs';
+import {readFinanceEmulator} from './finance-read-emulator.mjs';
 import {FINANCE_DEMO_PROJECT} from './finance-transaction-emulator.mjs';
 export const FINANCE_TEST_ROUTE='/api/v47/accounting/emulator/transaction';
+export const FINANCE_READ_ROUTE='/api/v47/accounting/emulator/read';
 export function createFinanceEmulatorHttpHandler({auth,db}){
  if(process.env.GCLOUD_PROJECT!==FINANCE_DEMO_PROJECT||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099'||db?.projectId!==FINANCE_DEMO_PROJECT||auth?.app?.options?.projectId!==FINANCE_DEMO_PROJECT)throw Error('Local finance emulator required');
  return async(req,res)=>{
   const send=(status,body)=>{if(res.writableEnded)return;res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.end(JSON.stringify(body));};
-  if(req.url!==FINANCE_TEST_ROUTE)return send(404,{error:'Not found'});
+  if(req.url!==FINANCE_TEST_ROUTE&&req.url!==FINANCE_READ_ROUTE)return send(404,{error:'Not found'});
   if(!['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress)||!/^127\.0\.0\.1:\d+$/.test(req.headers.host??''))return send(403,{error:'Loopback required'});
   if(req.headers.origin&&req.headers.origin!=='http://'+req.headers.host)return send(403,{error:'Origin denied'});
   if(req.method!=='POST'){res.setHeader('Allow','POST');return send(405,{error:'Method not allowed'});}
@@ -22,6 +24,7 @@ export function createFinanceEmulatorHttpHandler({auth,db}){
    request=JSON.parse(Buffer.concat(chunks).toString('utf8'));
   }catch{return send(400,{error:'Invalid JSON'});}
   try{
+   if(req.url===FINANCE_READ_ROUTE)return send(200,await readFinanceEmulator({auth,db,idToken:token,request}));
    const result=await commitVerifiedFinanceEmulator({auth,db,idToken:token,request});
    // Return only the acted-on record status, not a school-wide report.
    return send(200,{format:'smss-finance-emulator-receipt-v1',emulatorOnly:true,postingAuthorized:false,recordId:result.record.id,status:result.record.status,revision:result.record.revision,yearRevision:request.command.expectedYearRevision+1});
