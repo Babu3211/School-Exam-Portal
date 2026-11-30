@@ -4,6 +4,8 @@ import {compareFirstTermHistory,verifyInstalledFirstTermSettings} from './first-
 import {planFirstTermSettings} from './first-term-settings-proposal.mjs';
 import {summarizePublicationEntryCoverage} from './publication-entry-coverage.mjs';
 const projectId='smss-exam-portal-v47',schoolId='300160003';
+// A historical approval digest is not a prerequisite for future read-only coverage.
+const verifyOriginal=process.env.V47_VERIFY_ORIGINAL_INSTALLATION==='yes';
 if(process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('Exact V47 project required');
 const raw=process.env.V47_TARGET_AUDIT_CREDENTIAL;delete process.env.V47_TARGET_AUDIT_CREDENTIAL;
 const key=JSON.parse(raw??'null');
@@ -46,13 +48,14 @@ try{
   const marks=markSnap.docs.map(d=>({id:d.id,fields:d.data()}));
   const exams=await list('exams',500,['schoolId','class','term','termKey','academicYear','active']);
   const history=await compareFirstTermHistory({schoolId,subjects,settings,manifests,marks,exams});
-  const installed=await verifyInstalledFirstTermSettings({schoolId,subjects,settings,manifests,marks,exams,expectedDigest:'7b2e9b62362f5acd17a2beab382b0f2807fc541921a014331c1f37b471576619',expectedScopes:[{classId:'6',subject:'Computer Science'},{classId:'7',subject:'Computer Science'}]});
+  const installed=verifyOriginal?await verifyInstalledFirstTermSettings({schoolId,subjects,settings,manifests,marks,exams,expectedDigest:'7b2e9b62362f5acd17a2beab382b0f2807fc541921a014331c1f37b471576619',expectedScopes:[{classId:'6',subject:'Computer Science'},{classId:'7',subject:'Computer Science'}]}):null;
   return {coverage,proposal,history,installed};
  },{readOnly:true});
  console.log('PUBLICATION ENTRY COVERAGE (aggregate only): '+JSON.stringify(result.coverage));
  console.log('FIRST TERM SETTINGS PROPOSAL (aggregate only): '+JSON.stringify(result.proposal));
  console.log('FIRST TERM HISTORY EVIDENCE (aggregate and subject configuration review only): '+JSON.stringify(result.history));
- console.log('INSTALLED FIRST TERM SETTINGS HISTORY MATCH (aggregate only): '+JSON.stringify(result.installed));
+ if(verifyOriginal)console.log('INSTALLED FIRST TERM SETTINGS HISTORY MATCH (aggregate only): '+JSON.stringify(result.installed));
+ else console.log('Original one-time installation independently verified in run 46342989750; not re-evaluated as a current approval.');
  console.log('READ ONLY TRANSACTION; ZERO WRITES; NO STUDENT MARKS OR IDENTITIES; NOT SOURCE PARITY OR PUBLICATION APPROVAL');
 }catch(e){console.error('Entry coverage stopped: '+String(e?.code??'guard').replace(/[^A-Za-z0-9_-]/g,'').slice(0,60));process.exitCode=1}
 finally{await deleteApp(app)}

@@ -5,6 +5,11 @@ on:
     paths:
       - '.github/workflows/v47-publication-entry-coverage.yml'
   workflow_dispatch:
+    inputs:
+      verify_original_installation:
+        description: 'Optional: recheck the original two-settings installation evidence against its exact historical digest'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -26,7 +31,8 @@ jobs:
           node v47/diagnostics/test-first-term-history-evidence.mjs
       - name: Install isolated Admin SDK
         run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
-      - name: Verify installed Settings against original reviewed digest and full historical rosters (read only)
+      - name: Check current Settings and Draft coverage (read only)
         env:
+          V47_VERIFY_ORIGINAL_INSTALLATION: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_original_installation && 'yes' || 'no' }}
           V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
         run: node v47/diagnostics/check-live-publication-entry-coverage.mjs

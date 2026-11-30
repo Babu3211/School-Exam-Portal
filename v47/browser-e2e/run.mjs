@@ -141,7 +141,7 @@ try{
     await page.evaluate(()=>{window.scrollTo(0,0);document.getElementById('verifiedSidebar').scrollTop=0});
     const layout=await page.evaluate(()=>{
      const sidebar=document.getElementById('verifiedSidebar'),art=getComputedStyle(sidebar,'::after'),menu=document.getElementById('schoolModuleNavigation'),logout=document.getElementById('sidebarLogout');
-     return {fits:document.documentElement.scrollWidth<=innerWidth,art:art.backgroundImage,artPointer:art.pointerEvents,logoutInside:logout.getBoundingClientRect().bottom<=sidebar.getBoundingClientRect().bottom,menuVisible:getComputedStyle(menu).display!=='none',lowerColumns:getComputedStyle(document.querySelector('.dashboard-lower-grid')).gridTemplateColumns.split(' ').length,quickColumns:getComputedStyle(document.querySelector('.quick-links[aria-label="Daily school work"]')).gridTemplateColumns.split(' ').length,menuLeft:sidebar.getBoundingClientRect().right<=document.getElementById('dashboard-top').getBoundingClientRect().left+1,menuAbove:sidebar.getBoundingClientRect().bottom<=document.getElementById('dashboard-top').getBoundingClientRect().top+1,toggleHidden:getComputedStyle(document.getElementById('mobileMenuToggle')).display==='none',topLevelCount:menu.children.length,allTopicsVisible:[...menu.children].every(el=>getComputedStyle(el).display!=='none'&&el.getBoundingClientRect().width>0),lightSidebar:getComputedStyle(sidebar).backgroundImage,menuText:getComputedStyle(menu.querySelector('a.portal-home')).color,regularMenuText:getComputedStyle(menu.querySelector('a[data-school-module]')).color,lightHeading:getComputedStyle(document.querySelector('.quick-panel h2')).backgroundImage,welcomeStrip:getComputedStyle(document.querySelector('.dashboard-heading')).backgroundColor,welcomeTitle:document.getElementById('dashboardWelcome').textContent,analyticsGradient:getComputedStyle(document.querySelector('.analytics-bar-fill')).backgroundImage,analyticsTrack:getComputedStyle(document.querySelector('.analytics-bar-track')).height,sharedIcons:[...menu.querySelectorAll('.sidebar-icon[data-quick-icon]:not([data-quick-icon="other"])')].every(icon=>getComputedStyle(icon).backgroundImage===getComputedStyle(document.querySelector('.quick-links[aria-label="Daily school work"] .quick-action:nth-child('+icon.dataset.quickIcon+') .module-icon')).backgroundImage&&getComputedStyle(icon).backgroundImage.startsWith('url(')),illustration:getComputedStyle(document.querySelector('.quick-action .module-icon')).backgroundImage};
+     return {fits:document.documentElement.scrollWidth<=innerWidth,art:art.backgroundImage,artPointer:art.pointerEvents,logoutInside:logout.getBoundingClientRect().bottom<=sidebar.getBoundingClientRect().bottom,menuVisible:getComputedStyle(menu).display!=='none',lowerColumns:getComputedStyle(document.querySelector('.dashboard-lower-grid')).gridTemplateColumns.split(' ').length,quickColumns:getComputedStyle(document.querySelector('.quick-links[aria-label="Daily school work"]')).gridTemplateColumns.split(' ').length,menuLeft:sidebar.getBoundingClientRect().right<=document.getElementById('dashboard-top').getBoundingClientRect().left+1,menuAbove:sidebar.getBoundingClientRect().bottom<=document.getElementById('dashboard-top').getBoundingClientRect().top+1,toggleHidden:getComputedStyle(document.getElementById('mobileMenuToggle')).display==='none',topLevelCount:menu.children.length,allTopicsVisible:[...menu.children].every(el=>getComputedStyle(el).display!=='none'&&el.getBoundingClientRect().width>0),lightSidebar:getComputedStyle(sidebar).backgroundImage,menuText:getComputedStyle(menu.querySelector('a.portal-home')).color,regularMenuText:getComputedStyle(menu.querySelector('a[data-school-module]')).color,lightHeading:getComputedStyle(document.querySelector('.quick-panel h2')).backgroundImage,welcomeStrip:getComputedStyle(document.querySelector('.dashboard-heading')).backgroundColor,welcomeTitle:document.getElementById('dashboardWelcome').textContent,analyticsGradient:getComputedStyle(document.querySelector('.analytics-bar-fill')).backgroundImage,analyticsTrack:getComputedStyle(document.querySelector('.analytics-bar-track')).height,sharedIcons:[...menu.querySelectorAll('.sidebar-icon[data-quick-icon]:not([data-quick-icon="other"])')].every(icon=>getComputedStyle(icon).backgroundImage===getComputedStyle(document.querySelector('.quick-links[aria-label="Daily school work"] .quick-action[data-quick-style="'+icon.dataset.quickIcon+'"] .module-icon')).backgroundImage&&getComputedStyle(icon).backgroundImage.startsWith('url(')),illustration:getComputedStyle(document.querySelector('.quick-action .module-icon')).backgroundImage};
     });
     if(!layout.fits){
      const overflow=await page.evaluate(()=>({width:innerWidth,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,boxes:[...document.querySelectorAll('body *')].filter(el=>el.getClientRects().length&& !el.closest('.analytics-bars,.assessment-table-wrap,.class-chart')).map(el=>{const r=el.getBoundingClientRect();return {tag:el.tagName,id:el.id,cls:typeof el.className==='string'?el.className:'svg',left:Math.round(r.left*100)/100,right:Math.round(r.right*100)/100,scroll:el.scrollWidth,client:el.clientWidth}}).filter(r=>r.right>innerWidth+0.5||r.left<-.5||r.scroll>r.client+2).slice(0,25)}));
@@ -176,6 +176,10 @@ try{
      assert.ok(fit.sameHeaderRow,name+' date/version stays alongside greeting');
      assert.ok(fit.mainWidth<=1440&&fit.centered,name+' centered bounded main content');
     }
+    if(width<=700&&fit.headerHeight>200){
+     console.log('Phone header geometry diagnostic '+name+': '+JSON.stringify(await page.locator('.dashboard-heading').evaluate(el=>({height:el.getBoundingClientRect().height,children:[...el.children].filter(n=>n.getClientRects().length).map(n=>({id:n.id,cls:n.className,width:n.getBoundingClientRect().width,height:n.getBoundingClientRect().height,top:n.getBoundingClientRect().top-el.getBoundingClientRect().top}))}))));
+     await page.screenshot({path:'v47-dashboard-visual-artifacts/'+name+'-header.png',fullPage:true,animations:'disabled'});
+    }
     if(width<=700)assert.ok(fit.headerHeight<=200,name+' phone header wraps without overflow');
     console.log('PASS compact dashboard geometry '+name+': '+JSON.stringify({headerHeight:fit.headerHeight,welcomeHeight:fit.welcomeHeight,mainWidth:fit.mainWidth}));
     await page.screenshot({path:'v47-dashboard-visual-artifacts/'+name+'.png',fullPage:true,animations:'disabled'});
@@ -208,15 +212,18 @@ try{
    assert.equal(await page.locator('[data-post-release][aria-disabled="true"][tabindex="-1"]').count(),2);
    const assessmentQuick=page.locator('.quick-action[href="./primary-assessment.html"]');
    assert.equal(await assessmentQuick.isVisible(),true);
-   assert.equal(await page.locator('.quick-action .module-icon').count(),15);
+   assert.equal(await page.locator('.quick-action .module-icon').count(),18);
    assert.equal(await page.locator('.dashboard-lower-grid').isVisible(),true);
-   assert.equal(await page.locator('#dashboardMetricCards>.metric-card').count(),4);
+   assert.equal(await page.locator('#dashboardMetricCards>.metric-card').count(),5);
+   assert.equal(await page.locator('.quick-links[aria-label="Daily school work"] .quick-action').count(),14);
+   assert.equal(await page.locator('.quick-action[aria-disabled="true"]').filter({hasText:'Question Paper Builder'}).count(),1);
+   assert.equal(await page.evaluate(()=>{const ids=['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'];return ids.every((id,i)=>i===0||document.getElementById(ids[i-1]).compareDocumentPosition(document.getElementById(id))&Node.DOCUMENT_POSITION_FOLLOWING)}),true,'V46 sections before V47 extras');
    assert.equal(await assessmentQuick.locator('.module-icon').isVisible(),true);
    assert.equal(await assessmentQuick.locator('.module-icon').textContent(),'📝');
    assert.equal(await page.locator('.extra-modules[open]').count(),0);
    assert.equal(await page.locator('.extra-modules').count(),3);
    assert.equal(await page.locator('.assessment-table-wrap').isVisible(),false);
-   assert.equal(await page.evaluate(()=>document.getElementById('dashboardMetricCards').getBoundingClientRect().top<document.querySelector('.quick-panel').getBoundingClientRect().top),true,'Statistics precede daily actions in approved desktop dashboard');
+   assert.equal(await page.evaluate(()=>document.getElementById('dashboardMetricCards').getBoundingClientRect().top>document.querySelector('.quick-panel').getBoundingClientRect().top),true,'V46 Quick Menu precedes statistics');
    await page.locator('.extra-modules>summary').first().click();
    assert.equal(await page.locator('.extra-modules').first().evaluate(d=>d.open),true);
    await page.locator('.extra-modules>summary').first().click();
@@ -387,6 +394,7 @@ try{
    assert.equal(await page.locator('#teacherDraftRows tr').count(),1,'Teacher draft load: '+await page.locator('#teacherDraftStatus').textContent()+'; browser errors: '+errors.join('; '));
    assert.equal(await page.locator('#teacherDraftRows input[data-component="count"]').inputValue(),'5');
    assert.equal(await page.locator('#teacherDraftRows input[data-component="got"]').inputValue(),'18');
+   assert.match(await page.locator('#teacherDraftStatus').textContent(),/कक्षामा कुल 1 विद्यार्थी। 0 विद्यार्थीको अङ्क भर्न बाँकी/);
    const sampleDownload=page.waitForEvent('download',{timeout:30000});
    await page.locator('#teacherExcelSample').click();const sample=await sampleDownload;
    assert.match(sample.suggestedFilename(),/teacher-marks-sample.*\.xlsx$/);
@@ -958,6 +966,7 @@ try{
      await db.doc(prefillPath).set(mismatch);await db.doc(foreignPrefillPath).set(foreignMark);
      await page.locator('#prefillAdminLegacy').click();
      await wait(page,()=>document.getElementById('adminLegacyStatus').textContent.includes('0 विद्यार्थीको अङ्क भरियो'));
+     assert.match(await page.locator('#adminLegacyStatus').textContent(),/कक्षामा कुल 1 विद्यार्थी। 1 विद्यार्थीको अङ्क भर्न बाँकी। 1 पुराना अभिलेख/);
      assert.equal(await assessment.inputValue(),'');assert.equal(await project.inputValue(),'');
      await db.doc(prefillPath).set(matching);
      await assessment.fill('17');
@@ -967,6 +976,7 @@ try{
      await assessment.fill('');
      await page.locator('#prefillAdminLegacy').click();
      await wait(page,()=>document.getElementById('adminLegacyStatus').textContent.includes('1 विद्यार्थीको अङ्क भरियो'));
+     assert.match(await page.locator('#adminLegacyStatus').textContent(),/कक्षामा कुल 1 विद्यार्थी। 0 विद्यार्थीको अङ्क भर्न बाँकी/);
      assert.equal(await assessment.inputValue(),'0');assert.equal(await project.inputValue(),'62.5');
      assert.equal(await page.locator('#saveClassDraft').isDisabled(),true);
      assert.equal((await db.doc(customDraftPath).get()).exists,false);

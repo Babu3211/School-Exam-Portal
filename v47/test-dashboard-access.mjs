@@ -72,7 +72,7 @@ console.log('PASS school preference is distinct from verified session; no stored
 
 // Actual mobile screenshots: daily actions must precede the tall overview,
  // detailed duplicate links stay reachable in closed disclosure groups.
-assert.ok(html.indexOf('id="dashboardMetricCards"')<html.indexOf('aria-label="Quick Menu"'));
+assert.ok(html.indexOf('aria-label="Quick Menu"')<html.indexOf('id="dashboardMetricCards"'));
 assert.equal((html.match(/<details class="extra-modules">/g)??[]).length,3);
 assert.match(html,/<div class="assessment-table-wrap"><table>/);
 assert.ok(html.indexOf('role="note"')<html.indexOf('aria-label="Quick Menu"'));
@@ -89,6 +89,14 @@ console.log('PASS mobile navigation disclosure, grouped reports and unchanged sc
 
 const quickIcons=[...html.matchAll(/<a[^>]*class="quick-action locked"[^>]*><span class="module-icon icon-[^"]+" aria-hidden="true">([^<]+)<\/span>/g)];
 assert.equal(quickIcons.length,14,'All quick menu actions have familiar V46-style emoji icons');
+const dailyMenu=html.slice(html.indexOf('aria-label="Daily school work"'),html.indexOf('id="dashboardMetricCards"'));
+assert.equal((dailyMenu.match(/class="quick-action\b/g)??[]).length,14);
+assert.equal((dailyMenu.match(/class="module-icon\b/g)??[]).length,14);
+assert.match(dailyMenu,/<span class="quick-action locked" aria-disabled="true"><span class="module-icon" aria-hidden="true">📝<\/span>Question Paper Builder/);
+assert.match(dailyMenu,/<a data-school-module data-required-role="school_admin"[^>]*href="\.\/marks-entry\.html#settingsCreateArea"/);
+for(const id of ['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))??[]).length,1);
+const originalOrder=['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'];
+assert.ok(originalOrder.every((id,i)=>i===0||html.indexOf('id="'+id+'"')>html.indexOf('id="'+originalOrder[i-1]+'"')),'V46 panel order followed by V47 additional panels');
 assert.equal((html.match(/class="module-icon icon-/g)??[]).length,16);
 assert.equal((html.match(/class="sidebar-icon"/g)??[]).length,13);
 assert.doesNotMatch(html,/<span class="module-icon[^>]*><svg/);
@@ -117,3 +125,7 @@ assert.match(html,/id="mobileMenuToggle"[^>]*\bhidden\b/);assert.match(readFileS
 }
 
 assert.deepEqual([...html.matchAll(/class="sidebar-icon" data-quick-icon="([^"]+)"/g)].map(m=>m[1]),['1','3','4','5','6','9','7','8','10','other','4','other','other']);console.log('PASS shared Quick Access artwork mappings');
+
+const statSection=html.slice(html.indexOf('id="dashboardMetricCards"'),html.indexOf('class="dashboard-lower-grid"'));
+const statOrder=['data-metric="students"','data-metric="staff"','id="dashboardActiveClassCount"','data-metric="exams"','data-metric="subjects"'];
+assert.ok(statOrder.every((id,i)=>statSection.includes(id)&&(i===0||statSection.indexOf(id)>statSection.indexOf(statOrder[i-1]))),'V46 four original metrics first; V47 Subjects retained');

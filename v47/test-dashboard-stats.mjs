@@ -131,3 +131,12 @@ assert.match(src,/foregroundStatsGate\.seed\(/);
 }
 
 assert.match(html,/id="dashboardClassBars" class="analytics-bars"/);assert.match(html,/id="assessmentIndicatorChartRows" class="analytics-bars"/);assert.match(src,/bar\.style\.height=\(count\?Math\.max\(3,pct\):0\)/);const analyticsCss=readFileSync(new URL('./dashboard-layout.css',import.meta.url),'utf8');assert.match(analyticsCss,/linear-gradient\(180deg,#75b7ff,#1769d2\)/);assert.match(analyticsCss,/\.verified-school \.analytics-bar-track\{height:142px/);console.log('PASS V46 vertical analytics chart style and separated assessment record measures');
+
+assert.match(html,/id="dashboardActiveClassCount"/);
+assert.match(html,/id="dashboardCurrentAttendance"/);
+assert.match(html,/id="dashboardResultPanel"/);
+assert.ok(html.indexOf('aria-label="Quick Menu"')<html.indexOf('id="dashboardMetricCards"'));
+assert.match(html,/href="\.\/marks-entry\.html#settingsCreateArea"/);
+assert.match(html,/Question Paper Builder<small class="tile-state">Not released/);
+assert.match(src,/dashboardActiveClassCount.*String\(rows.length\)/);
+console.log('PASS V46 dashboard source order and retained V47 scope gates');

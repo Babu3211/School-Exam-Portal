@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {prepareLegacyDraftPrefill} from './legacy-draft-prefill.mjs';
+import {prepareLegacyDraftPrefill,legacyDraftPrefillStatus} from './legacy-draft-prefill.mjs';
 const scope={schoolId:'300160003',classId:'9',subjectId:'math',examId:'1st'};
 const settings={...scope,active:true,components:[{key:'p',name:'Participation',fullMarks:3},{key:'q',name:'Practical/Project',fullMarks:16}]};
 const row={studentId:'s1',academicYear:'2083',examId:'old1',isAbsent:false,scores:[{name:'Participation',fullMarks:3,obtained:0},{name:'Practical/Project',fullMarks:16,obtained:15}],totalObtained:15,totalFullMarks:19};
@@ -30,3 +30,10 @@ const absentRow={...row,isAbsent:true,scores:row.scores.map(s=>({...s,obtained:n
 assert.deepEqual(changed([absentRow]).entries,[{studentId:'s1',isAbsent:true,values:{}}]);
 assert.equal(changed([{...absentRow,scores:row.scores}]).loaded,0);
 console.log('PASS prefill preserves verified absent rows and rejects ambiguous absence indicators without inventing marks');
+
+assert.match(legacyDraftPrefillStatus(changed([row]),2),/1 विद्यार्थीको अङ्क भरियो। कक्षामा कुल 2 विद्यार्थी। 1 विद्यार्थीको अङ्क भर्न बाँकी/);
+assert.match(legacyDraftPrefillStatus(changed([]),2),/2 विद्यार्थीको अङ्क भर्न बाँकी.*पुराना अङ्क भेटिएनन्/);
+assert.match(legacyDraftPrefillStatus(changed([row,{...row,studentId:'other'}]),2),/1 विद्यार्थीको अङ्क भर्न बाँकी। 1 पुराना अभिलेख/);
+assert.match(legacyDraftPrefillStatus(changed([absentRow,{...row,studentId:'s2'}]),2),/0 विद्यार्थीको अङ्क भर्न बाँकी/);
+assert.throws(()=>legacyDraftPrefillStatus({loaded:3,skipped:0},2),/Invalid prefill progress/);
+console.log('PASS shared Nepali prefill progress distinguishes missing pupils from skipped records without marking them absent');
