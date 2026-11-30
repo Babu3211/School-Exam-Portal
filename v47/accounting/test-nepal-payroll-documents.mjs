@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {makePayroll2083Draft} from './nepal-payroll-2083.mjs';
 import {monthlyPayrollDocuments,salarySheet,payslip,monthlyFundSheet,bankDepositSheet,bankLetterDraft} from './nepal-payroll-monthly-documents.mjs';
 import {salaryDemandDraft} from './nepal-salary-demand-draft.mjs';
+import {annualPayrollSummary,annualPayrollSheet} from './nepal-payroll-annual-summary.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
 const schoolId='000000073',fiscalYear='2083/84',month='2083-04',scope={schoolId,fiscalYear},school={id:schoolId,active:true,name:'Synthetic school',address:'Synthetic address'};
 const staff=[{schoolId,id:'teacher1',name:'Teacher A',active:true},{schoolId,id:'teacher2',name:'Teacher B',active:true}];
@@ -34,3 +35,14 @@ deq(Buffer.from(await excelWorkbook(demand.headers,demand.rows,{sheetName:demand
 dno(()=>salaryDemandDraft(incomplete,budget));dno(()=>salaryDemandDraft(d,{...budget,annualApprovedPaisa:10000000}));dno(()=>salaryDemandDraft(d,{...budget,budgetReference:''}));
 console.log('PASS '+demandChecks+' guide-based 21-column salary demand budget and funding reconciliation assertions');
 
+
+let annualChecks=0;const aeq=(a,b)=>{assert.equal(a,b);annualChecks++},ano=f=>{assert.throws(f);annualChecks++};
+const documents=[d,{...incomplete,month:'2083-05',rows:incomplete.rows.map(r=>({...r,month:'2083-05'}))}];
+const annual=annualPayrollSummary({...scope,documents});
+aeq(annual.complete,false);aeq(annual.months.length,12);aeq(annual.months[0].status,'complete');aeq(annual.months[1].status,'incomplete');aeq(annual.months[2].status,'not-loaded');aeq(annual.totals.netPaisa,10460000);
+aeq(annual.staff.find(s=>s.staffId==='teacher2').months['2083-05'],'salary-not-approved');aeq(annual.staff.find(s=>s.staffId==='teacher1').totals.netPaisa,8760000);aeq(annual.funds.find(x=>x.componentId==='pfEmployee').amountPaisa,1000000);aeq(annual.paymentAuthorized,false);
+const sheet=annualPayrollSheet(annual);aeq(sheet.rows.length,2);aeq(sheet.rows.every(r=>r.length===sheet.headers.length),true);aeq(Buffer.from(await excelWorkbook(sheet.headers,sheet.rows,{sheetName:sheet.sheetName}).arrayBuffer()).subarray(0,2).toString(),'PK');
+ano(()=>annualPayrollSummary({...scope,documents:[d,d]}));ano(()=>annualPayrollSummary({...scope,documents:[d,{...documents[1],revision:11}]}));ano(()=>annualPayrollSummary({...scope,documents:[{...d,totals:{...d.totals,netPaisa:1}}]}));ano(()=>annualPayrollSummary({...scope,documents:[{...d,schoolId:'000000074'}]}));
+const yearDocs=Array.from({length:12},(_,i)=>{const month=(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0');return {...d,month,rows:d.rows.map(r=>({...r,month}))};});
+const full=annualPayrollSummary({...scope,documents:yearDocs});aeq(full.complete,true);aeq(full.totals.netPaisa,72960000);
+console.log('PASS '+annualChecks+' annual approved salary, missing months, fund totals and XLSX assertions');
