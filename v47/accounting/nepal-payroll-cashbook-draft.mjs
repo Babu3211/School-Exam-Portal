@@ -16,6 +16,33 @@ export function payrollCashBookDraft(j){
  check(j.recognition);j.settlements.forEach(check);
  const net=j.settlements.find(v=>v.id.endsWith('-net')),funds=j.settlements.filter(v=>!v.id.endsWith('-net'));
  if(new Set(j.settlements.map(v=>v.id)).size!==j.settlements.length||j.settlements.reduce((n,v)=>sum(n,v.totalCreditPaisa),0)!==j.settledPaisa||sum(j.settledPaisa,j.outstandingPaisa)!==j.totalCostPaisa||j.recognition.totalDebitPaisa!==j.totalCostPaisa)fail();
+ // Every settlement must clear one original payable exactly once. A balanced
+ // voucher alone cannot establish this: it may debit a second expense or a
+ // different fund and still pass arithmetic checks.
+ const prefix='payroll-'+j.fiscalYear.replace('/','-')+'-'+j.month;
+ if(j.recognition.id!==prefix+'-recognition'||j.recognition.date!==null)fail();
+ const liabilities=new Map();
+ for(const l of j.recognition.lines){
+  if(l.debitPaisa){if(!['salary-expense','employer-contribution-expense'].includes(l.accountRole))fail();}
+  else{
+   if(l.accountRole!=='net-salary-payable'&&!/^deduction-payable:[a-zA-Z0-9]+$/.test(l.accountRole))fail();
+   liabilities.set(l.accountRole,l.creditPaisa);
+  }
+ }
+ const cleared=new Set();
+ for(const v of j.settlements){
+  const debit=v.lines.find(l=>l.debitPaisa),credit=v.lines.find(l=>l.creditPaisa);
+  if(v.lines.length!==2||!debit||credit?.accountRole!=='bank-clearing'||liabilities.get(debit.accountRole)!==debit.debitPaisa||cleared.has(debit.accountRole))fail();
+  const expectedId=debit.accountRole==='net-salary-payable'?prefix+'-net':prefix+'-fund-'+debit.accountRole.slice('deduction-payable:'.length);
+  if(v.id!==expectedId||typeof v.date!=='string'||!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[0-2])$/.test(v.date)||v.date.slice(0,7)<j.month)fail();
+  cleared.add(debit.accountRole);
+ }
+ let outstandingTotal=0;
+ for(const r of j.outstanding){
+  if(!r||cleared.has(r.accountRole)||liabilities.get(r.accountRole)!==r.amountPaisa||!r.amountPaisa)fail();
+  cleared.add(r.accountRole);outstandingTotal=sum(outstandingTotal,r.amountPaisa);
+ }
+ if(cleared.size!==liabilities.size||outstandingTotal!==j.outstandingPaisa)fail();
  // Do not assign a fictitious payment date if net is zero or not evidenced.
  // Earlier fund payments require manual treatment, not a fabricated chronology.
  const blocked=!net||funds.some(v=>v.date<net.date);
