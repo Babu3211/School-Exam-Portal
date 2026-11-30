@@ -25,7 +25,7 @@ export async function readPayrollJournalPreview({auth,db,idToken,request}){
   }
   const approvedBank=bank?.status==='approved'?bank:null,approvedFunds=funds.filter(r=>r.status==='approved');
   if(approvedBank){
-   const key=createHash('sha256').update(approvedBank.evidence.bankReference.toLowerCase()).digest('hex');
+   const key=hash(approvedBank.evidence.bankReference.toLowerCase());
    const ref=(await tx.get(db.doc(root+'/bank_evidence_refs/'+key))).data();
    if(ref?.schoolId!==schoolId||ref.fiscalYear!==fiscalYear||ref.month!==month)deny();
   }
