@@ -440,6 +440,16 @@ try{
  await assert.rejects(executeReviewedOperatorPacket(packetRequest),/concurrent publication/);
  console.log('PASS exact operator packet execution emulator: authoritative reviewer, wrong scope/count/digest, stale and repeated packet refused, no live execution');
  assert.equal((await pointerRef.get()).data().publicationId,oneShotCommit.publicationId);
+ const afterPublished=await inspectPackets();
+ assert.equal(afterPublished.packets.some(p=>p.confirmation.classId===classId&&p.confirmation.subjectId===subjectId&&p.confirmation.examId===examId),false);
+ assert.ok(afterPublished.blocked.includes('matching_current_pointer_no_new_request'));
+ const stageCountAfter=(await db.collection(path('marks_staging')).get()).size;
+ const regenerated={...packet,expectedPreviousId:oneShotCommit.publicationId};
+ const regeneratedProposal=buildGithubPublicationApprovalRequest({packet:regenerated,projectId:oneShot.projectId,reviewedCommit,issuedAt});
+ await assert.rejects(rehearseGithubApprovedPublication({...githubArgs,request:regeneratedProposal.request,ownerApproval:{...ownerApproval,approvalDigest:regeneratedProposal.approvalDigest}}),/Matching current publication/);
+ assert.equal((await db.collection(path('marks_staging')).get()).size,stageCountAfter);
+ assert.equal((await pointerRef.get()).data().publicationId,oneShotCommit.publicationId);
+ console.log('PASS current matching publication: read-only packet suppressed and newly approved same-digest request refused without staging');
  assert.equal((await db.collection(path('marks')).get()).size,0);
  console.log('PASS emulator-only one-shot reviewed publication without hosted runtime: explicit consent, exact saved review, stale and repeat refusal, atomic committed pointer');
  console.log('PASS real Firebase Admin Firestore emulator: 101-student configured 4/36/10 staging, two pages, transaction-scoped full roster, CAS pointer/header/audit, official 101-row reader, active Viewer, revoked membership, missing page and inactive-student refusals');

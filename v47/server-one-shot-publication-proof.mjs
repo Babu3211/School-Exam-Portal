@@ -25,7 +25,9 @@ async function inspect(args){
   const input=await r.loadTransactionalAuthoritative({...scope,uid:r.actorUid,transaction});
   const review=fingerprintConfiguredClassReview(input);
   const pointer=await transaction.get(r.db.doc('schools/'+r.schoolId+'/official_marks_pointers/'+officialClassPointerId(scope)));
-  return {r,review,expectedPreviousId:pointer.exists?pointer.data().publicationId:null};
+  const previous=pointer.exists?pointer.data():null;
+  if(previous&&(Object.entries(scope).some(([k,v])=>previous[k]!==v)||!/^[A-Za-z0-9_-]{8,128}$/.test(previous.publicationId??'')||!/^[a-f0-9]{64}$/.test(previous.digest??'')||!Number.isSafeInteger(previous.rosterCount)||previous.rosterCount<1||previous.rosterCount>1500))throw Error('Pointer invalid');
+  return {r,review,expectedPreviousId:previous?.publicationId??null,previousDigest:previous?.digest??null};
  });
 }
 export async function previewOneShotPublication(args){
@@ -36,8 +38,9 @@ export async function executeOneShotPublication({...args}){
  const {confirmation,expectedPreviousId,approval,expectedRosterCount}=args;
  // Consent is deliberately separate from preview; never auto-confirm.
  if(approval!=='PUBLISH REVIEWED SYNTHETIC CLASS'||!(expectedPreviousId===null||typeof expectedPreviousId==='string'&&/^[A-Za-z0-9_-]{8,128}$/.test(expectedPreviousId)))throw Error('Explicit emulator operator approval required');
- const {r,review,expectedPreviousId:current}=await inspect(args);
+ const {r,review,expectedPreviousId:current,previousDigest}=await inspect(args);
  if(current!==expectedPreviousId||!confirmation||fields.some(k=>confirmation[k]!==review[k])||(expectedRosterCount!==undefined&&expectedRosterCount!==review.rosterCount))throw Error('Stale review or concurrent publication');
+ if(previousDigest===review.digest)throw Error('Matching current publication; no new request permitted');
  const publicationId='pub_once_'+createHash('sha256').update(JSON.stringify([r.schoolId,r.classId,r.subjectId,r.examId,r.actorUid,review.digest,expectedPreviousId])).digest('hex');
  const loadAuthoritative=async input=>{
   const result=await r.loadAuthoritative(input);

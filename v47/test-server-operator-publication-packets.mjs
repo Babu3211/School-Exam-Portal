@@ -14,3 +14,11 @@ console.log('PASS operator packets read-only empty inventory, bounded reads and 
 
 await assert.rejects(prepareOperatorPublicationPackets({firestore:db,schoolId,afterDraftId:'../other'}),/cursor/);
 assert.equal(reads,2,'Invalid inputs must not read Firestore');
+
+const diagnostic=readFileSync(new URL('./diagnostics/check-operator-publication-packets.mjs',import.meta.url),'utf8');
+const pure=readFileSync(new URL('./server-github-publication-approval-request.mjs',import.meta.url),'utf8');
+assert.match(diagnostic,/server-github-publication-approval-request\.mjs/);
+assert.doesNotMatch(diagnostic,/from ['"]\.\.\/server-github-publication-approval\.mjs/);
+assert.doesNotMatch(pure,/executeReviewedOperatorPacket|stageTrustedClassMarks|commitTrustedOfficialClassPublication|runTransaction|firebase-admin/);
+assert.match(source,/matching_current_pointer_no_new_request/);
+console.log('PASS read-only approval request generation has no executor import; matching pointer blocks a new request');
