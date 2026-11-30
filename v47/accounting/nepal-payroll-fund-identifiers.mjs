@@ -15,14 +15,15 @@ export function memberIdentifierKind(fundId){
 }
 export function reviewFundIdentifier({schoolId,fiscalYear,staff,grant,actorUid,action,old=null,proposal=null}){
  const scope={schoolId,fiscalYear};
- if(!/^\d{9}$/.test(schoolId)||fiscalYear!=='2083/84'||!id(actorUid)||grant?.schoolId!==schoolId||grant.uid!==actorUid||grant.active!==true||!['draft','submit','approve','return'].includes(action)||!Array.isArray(staff)||staff.length>200)deny();
- const first=action==='draft',r=first?proposal:old;
+ if(!/^\d{9}$/.test(schoolId)||fiscalYear!=='2083/84'||!id(actorUid)||grant?.schoolId!==schoolId||grant.uid!==actorUid||grant.active!==true||!['draft','edit','submit','approve','return'].includes(action)||!Array.isArray(staff)||staff.length>200)deny();
+ const first=action==='draft',editing=action==='edit',r=first||editing?proposal:old;
  if(!r||!id(r.staffId)||!kinds.has(r.kind)||memberIdentifierKind(r.kind)!==r.kind||!numberOK(r.kind,r.number)||!ref(r.evidenceReference)||!staff.some(s=>s.id===r.staffId&&s.schoolId===schoolId&&s.active===true))deny();
  if(first){
   if(old||grant.role!=='accountant')deny();
   return {...scope,staffId:r.staffId,kind:r.kind,number:r.number,evidenceReference:r.evidenceReference,createdBy:actorUid,status:'draft',revision:1,syntheticOnly:true,postingAuthorized:false};
  }
- if(!scopeOK(old,scope)||old.syntheticOnly!==true||old.postingAuthorized!==false||!id(old.createdBy)||!Number.isSafeInteger(old.revision)||old.revision<1||old.revision>=50||proposal!==null)deny();
+ if(!scopeOK(old,scope)||old.syntheticOnly!==true||old.postingAuthorized!==false||!id(old.createdBy)||!Number.isSafeInteger(old.revision)||old.revision<1||old.revision>=50||!editing&&proposal!==null)deny();
+ if(editing){if(grant.role!=='accountant'||actorUid!==old.createdBy||!['draft','returned'].includes(old.status)||r.staffId!==old.staffId||r.kind!==old.kind)deny();return {...old,number:r.number,evidenceReference:r.evidenceReference,status:'draft',revision:old.revision+1,approvedBy:null};}
  if(action==='submit'?(grant.role!=='accountant'||actorUid!==old.createdBy||!['draft','returned'].includes(old.status)):(grant.role!=='approver'||actorUid===old.createdBy||old.status!=='submitted'))deny();
  return {...old,status:action==='approve'?'approved':action==='return'?'returned':'submitted',revision:old.revision+1,approvedBy:action==='approve'?actorUid:null};
 }
