@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {compareFirstTermHistory} from './first-term-history-evidence.mjs';
+import {compareFirstTermHistory,prepareExactFirstTermSettingsCreation} from './first-term-history-evidence.mjs';
 const schoolId='12345678';
 const subjects=[{id:'s',fields:{schoolId,class:'9',name:'Science',active:true}}];
 const settings=[{id:'old',fields:{schoolId,classGroup:'9-10',className:'9',subject:'Science',components:[{name:'Theory',fullMarks:50}],totalFullMarks:50}}];
@@ -20,3 +20,18 @@ assert.equal((await compareFirstTermHistory({...args,marks:[]})).byClass[3].noHi
 assert.equal((await compareFirstTermHistory({...args,manifests:manifests.map(r=>r.id==='9'?{...r,fields:{...r.fields,ids:['p1','p2']}}:r)})).byClass[3].partialRosterMatch,1);
 await assert.rejects(compareFirstTermHistory({...args,marks:[{id:'m1',fields:{...row,schoolId:'99999999'}}]}),/history inventory/);
 console.log('PASS first-term history evidence: exact scope, totals, complete/partial roster, conflicts, no records, safe review candidate metadata, no writes');
+
+const approved={...args,expectedDigest:result.completeDigest,expectedCount:1};
+const plan=await prepareExactFirstTermSettingsCreation(approved);
+assert.equal(plan.count,1);
+assert.deepEqual(plan.createOnly,[{id:'9_s_1st',schoolId,classId:'9',subjectId:'s',examId:'1st',active:true,components:[{key:'component_1',name:'Theory',fullMarks:50}]}]);
+assert.equal(plan.writeAuthorized,false);
+assert.equal(plan.publicationAuthorized,false);
+assert.equal(plan.sourceV46Compared,false);
+assert.doesNotMatch(JSON.stringify(plan),/p1|oldExam|studentId|obtained|sourceId/);
+await assert.rejects(prepareExactFirstTermSettingsCreation({...approved,expectedDigest:'0'.repeat(64)}),/plan changed/);
+await assert.rejects(prepareExactFirstTermSettingsCreation({...approved,expectedCount:2}),/plan changed/);
+await assert.rejects(prepareExactFirstTermSettingsCreation({...approved,expectedCount:6}),/bounded/);
+await assert.rejects(prepareExactFirstTermSettingsCreation({...approved,marks:[]}),/plan changed/);
+await assert.rejects(prepareExactFirstTermSettingsCreation({...approved,settings:[...settings,{id:'9_s_1st',fields:plan.createOnly[0]}]}),/plan changed/);
+console.log('PASS exact create-only settings plan, stale or existing targets refused; no write authority');

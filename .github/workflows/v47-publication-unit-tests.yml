@@ -7,6 +7,8 @@ on:
       - 'v47/server-*.mjs'
       - 'v47/configured-*.mjs'
       - 'v47/test-server-*.mjs'
+      - 'v47/diagnostics/first-term-history-evidence.mjs'
+      - 'v47/diagnostics/test-first-term-history-evidence.mjs'
       - 'v47/test-configured-*.mjs'
       - '.github/workflows/v47-publication-unit-tests.yml'
       - 'src/v47/official-marks-http-handler.mjs'
@@ -40,6 +42,7 @@ jobs:
       - name: Check publication validation and official-reader regression tests
         run: |
           set -euo pipefail
+          node v47/diagnostics/test-first-term-history-evidence.mjs
           node v47/test-server-trusted-publication-queue-plan.mjs
           node v47/test-saved-class-publication-client.mjs
           node v47/test-server-atomic-class-attendance.mjs

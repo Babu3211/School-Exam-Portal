@@ -7,7 +7,7 @@ import {iemisSubjectKey} from '../iemis-ledger.js';
 import {buildFirstTermSettingsProposal} from './first-term-settings-proposal.mjs';
 const allowed=['6','7','8','9','10'];
 const safeId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
-export async function compareFirstTermHistory({schoolId,subjects,settings,manifests,marks,exams}){
+async function buildFirstTermHistoryEvidence({schoolId,subjects,settings,manifests,marks,exams}){
  const {proposed}=buildFirstTermSettingsProposal({schoolId,subjects,settings});
  for(const [rows,cap] of [[manifests,15],[marks,3000],[exams,500]]){
   if(!Array.isArray(rows)||rows.length>cap||new Set(rows.map(r=>r.id)).size!==rows.length||rows.some(r=>typeof r.id!=='string'||!r.id||r.fields?.schoolId!==schoolId))throw Error('Invalid history inventory');
@@ -36,5 +36,22 @@ export async function compareFirstTermHistory({schoolId,subjects,settings,manife
   }catch{counts.historyConflict++}
  }
  const completeDigest=createHash('sha256').update(JSON.stringify({format:'v47-first-term-complete-history-settings-v1',schoolId,supported})).digest('hex');
- return {schoolId,term:'1st',academicYear:'2083',byClass,completeDigest,completeCount:supported.length,reviewCandidates,sourceV46Compared:false,officialPublicationAuthorized:false,writeAuthorized:false};
+ return {supported,summary:{schoolId,term:'1st',academicYear:'2083',byClass,completeDigest,completeCount:supported.length,reviewCandidates,sourceV46Compared:false,officialPublicationAuthorized:false,writeAuthorized:false}};
+}
+
+// Existing audit output remains aggregate-only. The internal exact candidate
+// list can be consumed only after checking the independently reviewed digest.
+export async function compareFirstTermHistory(args){
+ return (await buildFirstTermHistoryEvidence(args)).summary;
+}
+
+// Prepare a bounded CREATE-ONLY settings plan, not an executor. Digest covers
+// proposed settings/source identities, NOT pupils' marks or source parity.
+// Recompute from a fresh consistent snapshot before any future authorized
+// operator transaction; this function itself has no database or write API.
+export async function prepareExactFirstTermSettingsCreation({expectedDigest,expectedCount,...args}){
+ if(typeof expectedDigest!=='string'||!/^[a-f0-9]{64}$/.test(expectedDigest)||!Number.isSafeInteger(expectedCount)||expectedCount<1||expectedCount>5)throw Error('Exact bounded settings review required');
+ const {supported,summary}=await buildFirstTermHistoryEvidence(args);
+ if(summary.completeDigest!==expectedDigest||summary.completeCount!==expectedCount)throw Error('Reviewed settings plan changed; no creation allowed');
+ return {schoolId:args.schoolId,term:'1st',academicYear:'2083',digest:summary.completeDigest,createOnly:supported.map(c=>c.settings),count:supported.length,sourceV46Compared:false,writeAuthorized:false,publicationAuthorized:false};
 }
