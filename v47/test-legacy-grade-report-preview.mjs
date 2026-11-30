@@ -283,3 +283,34 @@ console.log('PASS independent student sheet review preserves full subject valida
  assert.throws(()=>prepareLegacyGradeReport({...input,records:[{...original,subject:'Science'}]}),/subject/);
  console.log('PASS legacy report bilingual labels: stable identity, unchanged source marks, all ledger and sheet previews');
 }
+
+
+ // Bidirectional label changes in Settings must not alter marks, grade or GPA
+ // in any ledger, XLSX export or individual print preview.
+ for(const klass of ['6','7','8'])for(const [exam,entryTerm] of [['1st','first'],['2nd','second'],['final','annual']]){
+  const student={...students[0],class:klass};
+  for(const [en,np] of [
+   ['Health, Physical and Creative Arts','स्वास्थ्य शारीरिक तथा सिर्जनात्मक कला'],
+   ['Social Studies and Human Values Education','सामाजिक अध्ययन तथा मानव मूल्य शिक्षा']
+  ])for(const [current,previous] of [[en,np],[np,en]]){
+   const sub={id:'bilingual',schoolId,class:klass,active:true,name:current,creditHour:4};
+   const schema=iemisEntrySchema(klass,entryTerm,current);
+   const values=Object.fromEntries(schema.map(c=>[c.key,c.max]));
+   const mark={...iemisEntryValues(schema,{values,isAbsent:false,incompatible:false}),schoolId,class:klass,term:exam,examId:exam,studentId:student.id,subjectId:sub.id,subject:previous};
+   const input={schoolId,school,classNo:klass,term:exam,students:[student],subjects:[sub],records:[mark]};
+   const before=structuredClone(input);
+   const actual=prepareLegacyGradeReport(input);
+   const expected=prepareLegacyGradeReport({...input,records:[{...mark,subject:current}]});
+   assert.equal(actual.summary.rows[0].gpa,4);
+   for(const mode of ['entry','number','grade'])assert.deepEqual(actual.ledgers[mode],expected.ledgers[mode]);
+   assert.deepEqual(actual.printFor(student.id),expected.printFor(student.id));
+   for(const mode of ['entry','number','grade']){
+    const a=new Uint8Array(await legacyGradePreviewExcel(actual,mode).arrayBuffer());
+    const b=new Uint8Array(await legacyGradePreviewExcel(expected,mode).arrayBuffer());
+    assert.deepEqual(a,b);
+   }
+   assert.deepEqual(input,before);
+   assert.throws(()=>prepareLegacyGradeReport({...input,records:[{...mark,subjectId:'unrelated'}]}),/subject/);
+  }
+ }
+ console.log('PASS bidirectional bilingual Settings labels: Classes 6–8, first/second/final, all three ledgers, XLSX, GPA and grade sheet unchanged');
