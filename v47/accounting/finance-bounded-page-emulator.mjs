@@ -26,6 +26,6 @@ export async function readBoundedFinancePage({auth,db,idToken,request}){
    return {id:r.id,status:r.status,revision:r.revision,own:r.createdBy===user.uid,source:r.source,reason:r.history.at(-1).reason};
   });
   const nextCursor=snap.size>pageSize?{schoolId,fiscalYear,uid:user.uid,view,revision:year.revision,after:selected.at(-1).id}:null;
-  return {format:'smss-bounded-finance-page-v1',schoolId,fiscalYear,view,role:grant.role,yearRevision:year.revision,recordCount:year.recordCount,approvedCount:year.approvedCount,summary,records,nextCursor,documentReads:3+snap.size,emulatorOnly:true,postingAuthorized:false};
+  return {format:'smss-bounded-finance-page-v1',schoolId,fiscalYear,view,role:grant.role,yearRevision:year.revision,recordCount:year.recordCount,approvedCount:year.approvedCount,yearStatus:year.status,asOf:year.asOf,accounts:year.accounts.filter(a=>['cash','bank','income','expense'].includes(a.type)).map(({id,name,type})=>({id,name,type})),summary,records,nextCursor,documentReads:3+snap.size,emulatorOnly:true,postingAuthorized:false};
  },{readOnly:true});
 }
