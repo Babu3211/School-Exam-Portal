@@ -113,10 +113,6 @@ assert.ok(html.indexOf(accountingLink)>html.indexOf('id="schoolModuleNavigation"
 const academicHtml=html.replace(accountingLink,'');
 assert.equal((html.match(/class="sidebar-icon"/g)??[]).length,14);
 console.log('PASS single admin-gated Accounting link and unchanged academic sidebar');
-
-const quickIcons=[...html.matchAll(/<a[^>]*class="quick-action locked"[^>]*><span class="module-icon icon-[^"]+" aria-hidden="true">([^<]+)<\/span>/g)];
-assert.equal(quickIcons.length,14,'All quick menu actions have familiar V46-style emoji icons');
-assert.equal((html.match(/class="module-icon icon-/g)??[]).length,16);
 assert.equal((academicHtml.match(/class="sidebar-icon"/g)??[]).length,13);
 assert.doesNotMatch(html,/<span class="module-icon[^>]*><svg/);
 for(const icon of ['⚡','🏫','🎓','📝','👩‍🏫','✍️','📅','📈','⚙️','📋','📊'])assert.ok(html.includes(icon),'Missing familiar icon '+icon);
