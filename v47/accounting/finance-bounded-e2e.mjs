@@ -325,7 +325,7 @@ try{
  let fundEvChecks=0;const feq=x=>{assert.ok(x);fundEvChecks++},feno=async f=>{await assert.rejects(f);fundEvChecks++};
  const fe=(token,fundId,action,expectedRevision,evidence,reason)=>commitPayrollFundEvidence({auth,db,idToken:token,request:{...scope,month:fundMonth,fundId,action,expectedRevision,...(evidence?{evidence}:{}),...(reason?{reason}:{})}});
  const fer=token=>readPayrollFundEvidence({auth,db,idToken:token,request:{...scope,month:fundMonth}});
- const initial=await fer(maker);feq(initial.complete);feq(initial.rows.length===3);feq(initial.rows.find(x=>x.fundId==='epf').employeePaisa===100000);feq(initial.rows.find(x=>x.fundId==='epf').employerPaisa===100000);
+ const initialFunds=await fer(maker);feq(initialFunds.complete);feq(initialFunds.rows.length===3);feq(initialFunds.rows.find(x=>x.fundId==='epf').employeePaisa===100000);feq(initialFunds.rows.find(x=>x.fundId==='epf').employerPaisa===100000);
  const proof={depositDate:'2083-05-30',recipient:'Synthetic fund',receiptReference:'DEMO-FUND-1',statementReference:'Synthetic statement',confirmedPaisa:200000};
  await feno(()=>fe(audit,'epf','create',0,proof));await feno(()=>fe(outsider,'epf','create',0,proof));await feno(()=>fe(maker,'ssf','create',0,proof));await feno(()=>fe(maker,'epf','create',0,{...proof,confirmedPaisa:1}));
  const fd=await fe(maker,'epf','create',0,proof);feq(fd.record.snapshot.totalPaisa===200000);feq(fd.remittanceAuthorized===false);feq((await fer(audit)).rows.find(x=>x.fundId==='epf').record===null);
