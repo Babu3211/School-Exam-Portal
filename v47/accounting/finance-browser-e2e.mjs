@@ -9,7 +9,9 @@ import {build} from 'esbuild';
 import {chromium} from 'playwright';
 import {excelWorkbook} from '../excel-workbook.mjs';
 import {IMPORT_HEADERS} from './transaction-import-preview.mjs';
-import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE} from './finance-http-emulator.mjs';
+import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
+import {commitBoundedEmulator} from './finance-bounded-emulator.mjs';
+import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE} from './finance-http-emulator.mjs';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
 const projectId='demo-smss-v47-accounting';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')throw Error('Local accounting browser emulators required');
@@ -49,7 +51,7 @@ try{
  for(const e of await readdir(join(root,'accounting'),{withFileTypes:true}))if(e.isFile())names.add('accounting/'+e.name);
  const fixture='export const V47_FIREBASE_CONFIG=Object.freeze('+JSON.stringify({apiKey:'fake-api-key',authDomain:projectId+'.firebaseapp.com',projectId,appId:'1:123:web:synthetic'})+');';
  server=createServer(async(req,res)=>{
-  if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE].includes(req.url))return financeHttp(req,res);
+  if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE].includes(req.url))return financeHttp(req,res);
   try{
    const path=(req.url??'').split('?')[0].slice(1);
    if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs'].includes(path)){
@@ -130,10 +132,10 @@ try{
  await s.context.close();
  console.log('PASS '+n+' real Chromium accounting login, responsive layout, reports and XLSX assertions');
  let persistentChecks=0;const check=x=>{assert.ok(x);persistentChecks++};
- async function openPersistent(uid,width=390){
-  const s=await session(width,844),page=s.page;await page.goto(origin+'/accounting/finance-persistent-emulator.html');
+ async function openPersistent(uid,width=390,mode='',year=fy){
+  const s=await session(width,844),page=s.page;await page.goto(origin+'/accounting/finance-persistent-emulator.html'+(mode?'?mode='+mode:''));
   await page.locator('#loginButton:enabled').waitFor();
-  for(const [id,value] of Object.entries({school:sid,email:uid+'@example.test',password}))await page.locator('#'+id).fill(value);
+  for(const [id,value] of Object.entries({school:sid,year,email:uid+'@example.test',password}))await page.locator('#'+id).fill(value);
   await page.locator('#loginButton').click();await page.locator('#workspace').waitFor();
   check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));return s;
  }
@@ -154,5 +156,41 @@ try{
  await db.doc('schools/'+sid+'/accounting_members/browser-maker').update({active:false});await rp.locator('#refresh').click();await rp.locator('#loginPanel').waitFor();check(await rp.locator('#workspace').isHidden());check(await rp.locator('#records article').count()===0);
  for(const s of [reopened,head,audit]){check(s.errors.length===0);await s.context.close();}
  console.log('PASS '+persistentChecks+' persistent browser Save, reload, role separation and audit assertions');
+ // Separate synthetic fiscal year: no migration or replacement of the original sandbox.
+ const boundedFy='2084/85',boundedScope={schoolId:sid,fiscalYear:boundedFy},boundedPath='schools/'+sid+'/accounting_years/2084-85';
+ await db.doc(boundedPath).set(initializeBoundedYear({...boundedScope,asOf:'2084-04-30',accounts:[['bank','बैंक','bank'],['grant','सरकारी अनुदान','income']].map(([id,name,type])=>({schoolId:sid,id,name,type,active:true}))}));
+ await db.doc('schools/'+sid+'/accounting_members/browser-maker').update({active:true});
+ let boundedChecks=0;const bok=x=>{assert.ok(x);boundedChecks++};
+ const bm=await openPersistent('browser-maker',390,'bounded',boundedFy),bp=bm.page;
+ bok(await bp.locator('#pageControls').isVisible());bok(await bp.locator('#pageNext').isDisabled());
+ for(const [id,value] of Object.entries({amount:'5000',reference:'bounded-ui-1',description:'नमुना कम पठन'}))await bp.locator('#'+id).fill(value);
+ await bp.locator('#save').click();await bp.getByText('bounded-ui-1 · मस्यौदा',{exact:true}).waitFor();
+ await bp.getByRole('button',{name:'स्वीकृतिका लागि पठाउनुहोस्',exact:true}).click();await bp.getByText('bounded-ui-1 · पेश गरिएको',{exact:true}).waitFor();
+ const bh=await openPersistent('browser-head',390,'bounded',boundedFy),bhp=bh.page;
+ await bhp.getByRole('button',{name:'स्वीकृत गर्नुहोस्',exact:true}).click();await bhp.getByText('अभिलेख सुरक्षित भयो।',{exact:true}).waitFor();
+ bok(await bhp.locator('#records article').count()===0);
+ await bhp.locator('#recordView').selectOption('approved');await bhp.getByText('bounded-ui-1 · स्वीकृत',{exact:true}).waitFor();bok((await bhp.locator('#summary').textContent()).includes('5,000.00'));
+ let rev=(await db.doc(boundedPath).get()).data().revision;
+ for(let i=0;i<25;i++){
+  const id='b-'+String(i).padStart(2,'0'),source={type:'transaction',data:{...boundedScope,id,date:'2084-04-01',kind:'income',amount:'100',reference:'seed-'+id,description:'नमुना',cashAccountId:'bank',otherAccountId:'grant'}};
+  for(const [action,actorUid,expectedRevision] of [['create','browser-maker',0],['submit','browser-maker',1],['approve','browser-head',2]]){
+   const result=await commitBoundedEmulator({db,...boundedScope,actorUid,command:{action,recordId:id,expectedRevision,expectedYearRevision:rev,...(action==='create'?{source}:{})}});rev=result.yearRevision;
+  }
+ }
+ const ba=await openPersistent('browser-audit',390,'bounded',boundedFy),bap=ba.page;
+ bok(await bap.locator('#records article').count()===25);bok(await bap.locator('#pagePrev').isDisabled());bok((await bap.locator('#summary').textContent()).includes('7,500.00'));
+ const first=await bap.locator('#records h3').allTextContents();
+ await bap.locator('#pageNext').click();await bap.locator('#pageInfo').getByText('पृष्ठ 2',{exact:false}).waitFor();
+ bok(await bap.locator('#records article').count()===1);bok(await bap.locator('#pageNext').isDisabled());bok(!first.includes(await bap.locator('#records h3').textContent()));
+ await bap.locator('#pagePrev').click();await bap.locator('#pageInfo').getByText('पृष्ठ 1',{exact:false}).waitFor();bok(JSON.stringify(await bap.locator('#records h3').allTextContents())===JSON.stringify(first));bok(await bap.locator('#records button').count()===0);
+ await bp.locator('#refresh').click();await bp.getByText('अभिलेख पुनः खोलियो।',{exact:true}).waitFor();
+ for(const [id,value] of Object.entries({amount:'1',reference:'bounded-ui-new',description:'नयाँ मस्यौदा'}))await bp.locator('#'+id).fill(value);
+ await bp.locator('#save').click();await bp.getByText('अभिलेख सुरक्षित भयो।',{exact:true}).waitFor();
+ await bap.locator('#pageNext').click();await bap.getByText('सूची परिवर्तन भयो वा अनुमति समाप्त भयो। अभिलेख पुनः खोल्नुहोस्।',{exact:true}).waitFor();bok(await bap.locator('#records article').count()===0);
+ await bap.locator('#refresh').click();await bap.getByText('अभिलेख पुनः खोलियो।',{exact:true}).waitFor();bok(await bap.locator('#records article').count()===25);
+ bok((await db.doc(boundedPath).get()).data().recordCount===27);bok((await db.doc(yearPath).get()).data().revision===4);
+ for(const item of [bm,bh,ba]){bok(item.errors.length===0);await item.context.close();}
+ console.log('PASS '+boundedChecks+' bounded browser Save, pagination, role view and stale cursor assertions');
+
 
 }finally{await browser?.close();if(server)await new Promise(resolve=>server.close(resolve));await env?.cleanup();await db.terminate();await deleteApp(app);await rm(temp,{recursive:true,force:true});}
