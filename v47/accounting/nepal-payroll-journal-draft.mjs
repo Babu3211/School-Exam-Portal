@@ -8,7 +8,7 @@ const add=(a,b)=>{const n=a+b;if(!money(n))throw Error('रकम सीमा �
 const fail=()=>{throw Error('तलब भौचर स्रोत वा रकम मिलेन।');};
 const line=(accountRole,debitPaisa,creditPaisa)=>({accountRole,debitPaisa,creditPaisa});
 function voucher(id,date,description,lines){
- const clean=lines.filter(l=>l.debitPaisa||l.creditPaisa),d=clean.reduce((n,l)=>add(n,l.debitPaisa),0),c=clean.reduce((n,l)=>add(n,l.creditPaisa),ids=new Set(clean.map(l=>l.accountRole));
+ const clean=lines.filter(l=>l.debitPaisa||l.creditPaisa),d=clean.reduce((n,l)=>add(n,l.debitPaisa),0),c=clean.reduce((n,l)=>add(n,l.creditPaisa),0),ids=new Set(clean.map(l=>l.accountRole));
  if(clean.length<2||ids.size!==clean.length||d!==c||!d||clean.some(l=>!money(l.debitPaisa)||!money(l.creditPaisa)||!!l.debitPaisa===!!l.creditPaisa))fail();
  return {id,date,description,lines:clean,totalDebitPaisa:d,totalCreditPaisa:c,balanced:true,previewOnly:true,postingAuthorized:false};
 }
