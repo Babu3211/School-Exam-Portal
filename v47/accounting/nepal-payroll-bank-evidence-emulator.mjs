@@ -59,11 +59,11 @@ export async function readPayrollBankEvidence({auth,db,idToken,request}){
  if(!request||Object.keys(request).sort().join(',')!=='fiscalYear,month,schoolId')deny();
  const {schoolId,fiscalYear,month}=request,p=financeStoragePaths(schoolId,fiscalYear);if(fiscalYear!=='2083/84')deny();monthIndex(month);
  return db.runTransaction(async tx=>{
-  const d=await readMonthlyPayrollInTransaction({tx,db,user,schoolId,fiscalYear,month,includeBank:false});
-  const r=(await tx.get(db.doc(p.year+'/auxiliary/payroll/bank_evidence/'+month))).data();
+  const d=await readMonthlyPayrollInTransaction({tx,db,user,schoolId,fiscalYear,month,includeBank:true});
+  const [y,e]=await tx.getAll(db.doc(p.year),db.doc(p.year+'/auxiliary/payroll/bank_evidence/'+month));const r=e.data();
   if(r&&(r.schoolId!==schoolId||r.fiscalYear!==fiscalYear||r.month!==month||r.paymentAuthorized!==false))deny();
   const visible=r&&(r.status==='approved'||d.role==='approver'&&r.status==='submitted'||d.role==='accountant'&&r.createdBy===user.uid);
   const record=visible?{month:r.month,revision:r.revision,status:r.status,own:r.createdBy===user.uid,reason:r.reason,evidence:{...r.evidence,...(d.role==='auditor'?{bankReference:'गोप्य',statementReference:'गोप्य'}:{})},totalPaisa:r.snapshot.totalPaisa,count:r.snapshot.count,externallyReportedOnly:true}:null;
-  return {format:'smss-payroll-bank-evidence-read-v1',schoolId,fiscalYear,month,role:d.role,approvedNetPaisa:d.totals.netPaisa,complete:d.complete,record,emulatorOnly:true,postingAuthorized:false,paymentAuthorized:false};
+  return {format:'smss-payroll-bank-evidence-read-v1',schoolId,fiscalYear,month,role:d.role,approvedNetPaisa:d.totals.netPaisa,complete:d.complete,yearStatus:y.data().status,bankReady:!!d.bank,record,emulatorOnly:true,postingAuthorized:false,paymentAuthorized:false};
  },{readOnly:true});
 }
