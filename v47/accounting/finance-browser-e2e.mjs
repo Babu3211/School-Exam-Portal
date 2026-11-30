@@ -11,7 +11,7 @@ import {excelWorkbook} from '../excel-workbook.mjs';
 import {IMPORT_HEADERS} from './transaction-import-preview.mjs';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
 import {commitBoundedEmulator} from './finance-bounded-emulator.mjs';
-import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE} from './finance-http-emulator.mjs';
+import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE} from './finance-http-emulator.mjs';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
 const projectId='demo-smss-v47-accounting';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')throw Error('Local accounting browser emulators required');
@@ -51,10 +51,10 @@ try{
  for(const e of await readdir(join(root,'accounting'),{withFileTypes:true}))if(e.isFile())names.add('accounting/'+e.name);
  const fixture='export const V47_FIREBASE_CONFIG=Object.freeze('+JSON.stringify({apiKey:'fake-api-key',authDomain:projectId+'.firebaseapp.com',projectId,appId:'1:123:web:synthetic'})+');';
  server=createServer(async(req,res)=>{
-  if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE].includes(req.url))return financeHttp(req,res);
+  if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE].includes(req.url))return financeHttp(req,res);
   try{
    const path=(req.url??'').split('?')[0].slice(1);
-   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs'].includes(path)){
+   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs'].includes(path)){
     res.setHeader('Content-Type',path.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');
     return res.end(await readFile(join('v47',path)));
    }
@@ -223,6 +223,19 @@ try{
  await sp.locator('#recordView').selectOption('deposit');await sp.getByText('dep-ui · नमुना कर्मचारी',{exact:true}).waitFor();sok((await sp.locator('#records').textContent()).includes('बाँकी रु. 2,000.00'));sok((await sp.locator('#summary').textContent()).includes('बाँकी पेश्की रु. 500.00'));sok((await sp.locator('#summary').textContent()).includes('बाँकी धरौटी रु. 2,000.00'));
  const sa=await openPersistent('browser-audit',390,'bounded',subFy);await sa.page.locator('#recordView').selectOption('advance');await sa.page.getByText('adv-ui · नमुना कर्मचारी',{exact:true}).waitFor();sok(await sa.page.locator('#records button').count()===0);sok(await sa.page.locator('#entry').isHidden());
  sok((await db.doc(subPath).get()).data().approvedCount===5);sok((await db.doc(subPath).get()).data().revision===15);
+ // Approved synthetic register fixtures for browser report rendering only;
+ // actual auxiliary approval persistence is independently exercised in bounded E2E.
+ for(const module of ['inventory','payroll'])await db.doc(subPath+'/auxiliary/'+module).set({...subScope,module,mode:'auxiliary-sandbox-v1',revision:3});
+ await db.doc(subPath+'/auxiliary/inventory/registers/desk').set({...subScope,itemId:'desk',postingAuthorized:false,register:{itemId:'desk',name:'नमुना डेस्क',unit:'वटा',warehouseQty:7,assignedQty:3,totalOnHandQty:10,consumedQty:0,disposedQty:0,purchasePaisa:100000}});
+ await db.doc(subPath+'/auxiliary/payroll/registers/2085-04_staff1').set({...subScope,month:'2085-04',staffId:'staff1',postingAuthorized:false,paymentAuthorized:false,statutoryRatesVerified:false,row:{staffId:'staff1',staffName:'नमुना कर्मचारी',basicPaisa:3100000,allowancePaisa:200000,grossPaisa:3300000,deductionPaisa:100000,netPaisa:3200000,employerContributionPaisa:0,totalEmployerCostPaisa:3300000}});
+ const ap=sa.page;let auxChecks=0;const aok=x=>{assert.ok(x);auxChecks++};
+ await ap.locator('#auxReports summary').click();await ap.locator('#auxLoad').click();await ap.locator('#auxRows').getByText('नमुना डेस्क',{exact:true}).waitFor();
+ aok(await ap.locator('#auxRows').getByText('7',{exact:true}).isVisible());aok(await ap.locator('#auxExcel').isEnabled());
+ let dl=ap.waitForEvent('download');await ap.locator('#auxExcel').click();let file=await dl;aok(file.suggestedFilename()==='inventory-page-2085-86.xlsx');aok((await readFile(await file.path())).subarray(0,2).toString()==='PK');
+ await ap.locator('#auxModule').selectOption('payroll');aok(await ap.locator('#auxExcel').isDisabled());await ap.locator('#auxLoad').click();await ap.locator('#auxRows').getByText('32000',{exact:true}).waitFor();
+ dl=ap.waitForEvent('download');await ap.locator('#auxExcel').click();file=await dl;aok(file.suggestedFilename()==='payroll-page-2085-86.xlsx');aok((await readFile(await file.path())).subarray(0,2).toString()==='PK');
+ aok(await ap.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ console.log('PASS '+auxChecks+' auxiliary approved report browser and XLSX download assertions');
  for(const item of [sm,sh,sa]){sok(item.errors.length===0);await item.context.close();}
  console.log('PASS '+subChecks+' persistent advance/deposit browser entry, settlement, refund and read-only obligation assertions');
 
