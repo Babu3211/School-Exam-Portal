@@ -5,7 +5,8 @@ import {readAuxiliaryPage} from './finance-auxiliary-page-emulator.mjs';
 import {auxiliaryExcelPage} from './finance-auxiliary-report.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
 import {commitBankSettingEmulator,readBankSettingsEmulator} from './nepal-payroll-bank-settings-emulator.mjs';
-import {readMonthlyPayrollDocuments} from './nepal-payroll-documents-emulator.mjs';
+import {commitPayrollBankEvidence,readPayrollBankEvidence} from './nepal-payroll-bank-evidence-emulator.mjs';
+import {readAnnualPayrollEmulator,readMonthlyPayrollDocuments} from './nepal-payroll-documents-emulator.mjs';
 import {readSalaryProfilePage} from './nepal-payroll-profile-page-emulator.mjs';
 import {commitSalaryProfileEmulator} from './nepal-payroll-profile-emulator.mjs';
 import {commitAuxiliaryEmulator} from './finance-auxiliary-emulator.mjs';
@@ -295,6 +296,24 @@ try{
  const auditReport=await report(audit);bk(auditReport.bank===null);bk(!JSON.stringify(auditReport).includes('00001234'));
  await bn(()=>report(outsider));bk((await get(p.year)).revision===rev);
  console.log('PASS '+bankChecks+' authenticated bank settings, stale proposal, duplicate prevention, masked directory and monthly report assertions');
+ let evidenceChecks=0;const ek=x=>{assert.ok(x);evidenceChecks++},en=async f=>{await assert.rejects(f);evidenceChecks++};
+ const evidence={depositDate:'2083-04-30',bankReference:'Synthetic batch 001',statementReference:'Synthetic statement page 1',confirmedPaisa:7566980};
+ const ev=(token,action,expectedRevision,data,reason)=>commitPayrollBankEvidence({auth,db,idToken:token,request:{...scope,month:'2083-04',action,expectedRevision,...(data?{evidence:data}:{}),...(reason?{reason}:{})}});
+ const er=token=>readPayrollBankEvidence({auth,db,idToken:token,request:{...scope,month:'2083-04'}});
+ await en(()=>ev(audit,'create',0,evidence));await en(()=>ev(outsider,'create',0,evidence));await en(()=>ev(maker,'create',0,{...evidence,confirmedPaisa:1}));await en(()=>ev(maker,'create',0,{...evidence,depositDate:'2083-03-30'}));
+ const ed=await ev(maker,'create',0,evidence);ek(ed.record.snapshot.totalPaisa===7566980);ek(ed.record.snapshot.count===2);ek(ed.record.status==='draft');ek(ed.paymentAuthorized===false);ek((await er(audit)).record===null);
+ await ev(maker,'submit',1);await en(()=>ev(maker,'approve',2));ek((await er(head)).record.status==='submitted');
+ await ev(head,'return',2,undefined,'Review statement');await ev(maker,'edit',3,evidence);await ev(maker,'submit',4);
+ const oldDir=(await get(policyPath)).paymentDirectory;
+ await db.doc(policyPath).update({paymentDirectory:{...oldDir,staffAccounts:oldDir.staffAccounts.map(a=>a.staffId==='teacher1'?{...a,accountNumber:'00009999'}:a)}});
+ await en(()=>ev(head,'approve',5));await db.doc(policyPath).update({paymentDirectory:oldDir});
+ await ev(head,'approve',5);const approvedEvidence=await er(audit);ek(approvedEvidence.record.status==='approved');ek(approvedEvidence.record.evidence.bankReference==='गोप्य');ek(approvedEvidence.record.totalPaisa===7566980);
+ await en(()=>ev(maker,'edit',6,evidence));await en(()=>ev(maker,'create',0,evidence));await en(()=>er(outsider));
+ ek((await db.collection(policyPath+'/bank_evidence_audit').get()).size===6);ek((await get(p.year)).revision===rev);
+ const annualReport=await readAnnualPayrollEmulator({auth,db,idToken:maker,request:{...scope,throughMonth:'2083-05'}});
+ ek(annualReport.postingAuthorized===false);ek(annualReport.months[0].status==='complete');ek(annualReport.months[1].status==='incomplete');ek(annualReport.totals.netPaisa===7566980);
+ console.log('PASS '+evidenceChecks+' bank deposit evidence reconciliation, independent approval, privacy and annual endpoint assertions');
+
 
 
 
