@@ -68,6 +68,8 @@ jobs:
           node v47/test-v46-iemis-rendered-source-parity.mjs
           grep -q 'smss/incomplete-legacy-grid' v47/dist/verified-legacy-grade-report.mjs
           grep -q 'smss/incomplete-legacy-grid' v47/dist/nepali-feedback.mjs
+      - name: Verify school-configured assessment maxima
+        run: node v47/test-discover-subject-exam-settings.mjs
       - name: Verify approved dashboard analytics and attendance summaries
         run: |
           node v47/test-dashboard-stats.mjs

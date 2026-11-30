@@ -17,3 +17,9 @@ await assert.rejects(()=>discoverVerifiedSubjectExamSettings({...args,api:{...ap
 await assert.rejects(()=>discoverVerifiedSubjectExamSettings({...args,api:{...api,getDocs:async()=>({docs:[{id:'setting1',data:()=>({...record,subjectId:'math'})}]})}}),/unexpected record/);
 let count=0;await assert.rejects(()=>discoverVerifiedSubjectExamSettings({...args,revalidate:async()=>{if(++count===2)throw new Error('Session changed')}}),/Session changed/);
 console.log('V47 automatic school subject examination settings discovery passed');
+
+// Explicit nonstandard maxima including decimals are read exactly as stored.
+const custom={...record,components:[{key:'assessment',name:'Assessment',fullMarks:137.5},{key:'project',name:'Project',fullMarks:62.5}]};
+const configured=await discoverVerifiedSubjectExamSettings({...args,api:{...api,getDocs:async()=>({docs:[{id:custom.id,data:()=>custom}]})}});
+assert.deepEqual(configured.components.map(c=>c.fullMarks),[137.5,62.5]);
+console.log('PASS arbitrary saved subject assessment maxima, not fixed 25/50/100');
