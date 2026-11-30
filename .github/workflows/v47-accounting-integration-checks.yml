@@ -24,6 +24,8 @@ jobs:
           test ! -f v47/dist/accounting/finance-storage-plan.mjs
           test ! -f v47/dist/accounting/finance-backup-preview.mjs
           test ! -f v47/dist/firestore.rules
+      - name: Local runtime Accounting static security
+        run: node v47/accounting/finance-static-runtime-e2e.mjs
       - name: Existing school navigation and academic regression
         run: |
           node v47/test-dashboard-access.mjs
