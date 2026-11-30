@@ -65,4 +65,14 @@ const cb=payrollCashBookDraft(settled);ceq(cb.blocked,false);ceq(cb.vouchers.len
 const cpartial=payrollCashBookDraft(partial);ceq(cpartial.bankOutflowPaisa,6080000);ceq(cpartial.outstandingPaisa,1120000);ceq(payrollCashBookDraft(unpaid).blocked,true);cno(()=>payrollCashBookSheet(payrollCashBookDraft(unpaid)));
 const early=payrollJournalDraft(d,{bankEvidence:{...jb,evidence:{...jb.evidence,depositDate:'2083-05-01'}},fundEvidence:jf});ceq(payrollCashBookDraft(early).blocked,true);
 const cs=payrollCashBookSheet(cb);ceq(cs.rows.at(-1).at(-1),72000);ceq(Buffer.from(await excelWorkbook(cs.headers,cs.rows,{sheetName:cs.sheetName}).arrayBuffer()).subarray(0,2).toString(),'PK');
+// Balanced but semantically invalid vouchers must never appear in the cashbook.
+const mutateCash=(fn)=>{const x=structuredClone(settled);fn(x);return x;};
+cno(()=>payrollCashBookDraft(mutateCash(x=>{const v=x.settlements[1];v.lines.find(l=>l.debitPaisa).accountRole='salary-expense';})));
+cno(()=>payrollCashBookDraft(mutateCash(x=>{const v=x.settlements[1];v.lines.find(l=>l.debitPaisa).accountRole='deduction-payable:unknown';})));
+cno(()=>payrollCashBookDraft(mutateCash(x=>{x.settlements[1].id+='-duplicate';})));
+cno(()=>payrollCashBookDraft(mutateCash(x=>{x.settlements[1].date='invalid';})));
+cno(()=>payrollCashBookDraft(mutateCash(x=>{const a=x.settlements[1],b=x.settlements[2];b.lines.find(l=>l.debitPaisa).accountRole=a.lines.find(l=>l.debitPaisa).accountRole;})));
+cno(()=>payrollCashBookDraft({...partial,outstanding:[]}));
+cno(()=>payrollCashBookDraft({...partial,outstanding:[...partial.outstanding,partial.outstanding[0]]}));
+cno(()=>payrollCashBookDraft(mutateCash(x=>{x.recognition.lines.find(l=>l.debitPaisa).accountRole='unverified-expense';})));
 console.log('PASS '+cashChecks+' manual-based payroll bank cashbook, no double expense and XLSX assertions');
