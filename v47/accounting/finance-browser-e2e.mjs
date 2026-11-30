@@ -54,7 +54,7 @@ try{
   if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE].includes(req.url))return financeHttp(req,res);
   try{
    const path=(req.url??'').split('?')[0].slice(1);
-   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs'].includes(path)){
+   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs'].includes(path)){
     res.setHeader('Content-Type',path.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');
     return res.end(await readFile(join('v47',path)));
    }
@@ -280,6 +280,16 @@ try{
  const monthlyRegister=(await db.doc(payrollRoot+'/registers/2083-04_teacher1').get()).data();mpok(monthlyRegister.row.netPaisa===6166980);mpok(monthlyRegister.funding.length===2);mpok(monthlyRegister.paymentAuthorized===false);mpok(monthlyRegister.postingAuthorized===false);
  mpok((await db.doc(payrollYear).get()).data().revision===0);mpok(await pmp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  console.log('PASS '+mpChecks+' monthly salary browser calculation, funding, Save and approval assertions');
+ // All requested schemes are separate selectable settings and the approved
+ // monthly payroll has a reconciled downloadable fund schedule.
+ let fundChecks=0;const fok=x=>{assert.ok(x);fundChecks++};
+ await pmp.locator('#psLoad').click();await pmp.locator('#psMessage').getByText('तलब सेटिङ खुल्यो।',{exact:true}).waitFor();
+ await pmp.locator('#psAddRule').click();const fundOptions=await pmp.locator('#psRules article').first().locator('[data-field=component] option').evaluateAll(opts=>opts.map(o=>o.value));
+ for(const id of ['pfEmployee','pfEmployer','teacherInsuranceEmployee','teacherInsuranceEmployer','savingsGrowthEmployee','savingsGrowthEmployer','pensionEmployee','pensionEmployer','ssfEmployee','ssfEmployer','citPensionEmployee','gratuityEmployer','healthInsuranceEmployee','accidentInsuranceEmployer'])fok(fundOptions.includes(id));
+ await pab.locator('#auxReports summary').click();await pab.locator('#auxModule').selectOption('payroll');await pab.locator('#auxLoad').click();await pab.locator('#auxFundsExcel').waitFor({state:'visible'});
+ const fundDl=pab.waitForEvent('download');await pab.locator('#auxFundsExcel').click();const fundFile=await fundDl;fok(fundFile.suggestedFilename()==='payroll-funds-page-2083-84.xlsx');fok((await readFile(await fundFile.path())).subarray(0,2).toString()==='PK');
+ console.log('PASS '+fundChecks+' separate payroll fund settings and approved fund Excel browser assertions');
+
  for(const item of [pm,ph,auditProfile]){psok(item.errors.length===0);psok(await item.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await item.context.close();}
  console.log('PASS '+psChecks+' salary settings browser setup, conditional fields and independent approval assertions');
 
