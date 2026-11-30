@@ -9,7 +9,7 @@ jobs:
   integration:
     if: github.ref == 'refs/heads/test/v47-accounting-integration'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,5 +33,17 @@ jobs:
           node v47/test-assigned-legacy-marks.mjs
           node v47/test-legacy-draft-prefill.mjs
           node v47/test-spark-draft-report.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install emulator dependencies
+        run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - name: Finance grant and locked-record emulator security
+        env:
+          GCLOUD_PROJECT: demo-smss-v47-accounting
+        run: npx firebase emulators:exec --project demo-smss-v47-accounting --config v47/accounting/firebase.finance-test.json --only firestore "node v47/accounting/finance-rules-emulator.mjs"
+      - name: Existing V47 tenant security regression
+        run: npm run test:v47:emulator
       - name: No deployment
         run: echo 'Tests only; no Firebase credentials, no Firebase writes, no deployment.'
