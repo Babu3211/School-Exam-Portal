@@ -68,7 +68,10 @@ export function mountPayrollDocuments({request,getContext,isBusy,lock}){
   if(kind==='fundIndividual'&&c.session.role!=='auditor'){
    const s=await request('payroll/fund-sheet/read',{...c.scope,month,fundId:fund});
    if(s.format!=='smss-identified-fund-sheet-v1'||s.schoolId!==c.scope.schoolId||s.fiscalYear!==c.scope.fiscalYear||s.month!==month||s.role!==c.session.role||s.complete!==true||s.paymentAuthorized!==false||s.report?.fundId!==fund||s.report.uploadReady!==false||s.report.officialImportVerified!==false||s.report.postingAuthorized!==false||kind!==val('pdKind')||month!==val('pdMonth')||fund!==val('pdFund'))throw Error('scope');
-   doc=s;report=s.report;el('pdPreview').replaceChildren(documentBody(doc,report));
+   const ready=s.readiness;if(!ready||ready.fundId!==fund||ready.uploadReady!==false||ready.officialImportVerified!==false||!Array.isArray(ready.blockers)||ready.identifierCount!==s.report.identifierCount)throw Error('readiness');
+   doc=s;report={...s.report,metadata:[...s.report.metadata,'आवश्यक फाइल: '+ready.format,...ready.blockers]};const preview=documentBody(doc,report);
+   for(const [label,url] of [['सम्बन्धित पोर्टल',ready.portal],['आधिकारिक नमुना / निर्देशिका',ready.source]])if(typeof url==='string'&&/^https:\/\/(?:[a-z0-9-]+\.)*(?:ird\.gov\.np|epf\.org\.np|ssf\.gov\.np|nlk\.org\.np)\//i.test(url)){const link=node('a',label);link.href=url;link.target='_blank';link.rel='noopener noreferrer';const p=node('p');p.append(link);preview.append(p);}
+   el('pdPreview').replaceChildren(preview);
    msg('Online Entry मस्यौदा · '+report.identifierCount+'/'+report.participantCount+' सदस्य नम्बर · जम्मा रु. '+fmt(report.totalPaisa/100)+' · प्रत्यक्ष Import प्रमाणित छैन');return true;
   }
   const d=await request('payroll/monthly/documents',{...c.scope,month});
