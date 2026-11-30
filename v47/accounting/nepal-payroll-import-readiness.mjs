@@ -1,0 +1,25 @@
+// Portal preflight, not a certified import encoder. Never accept arbitrary
+// headers as proof of an official template. No portal transmission.
+import {FUND_SCHEDULES} from './nepal-payroll-fund-report.mjs';
+const deny=()=>{throw Error('अनलाइन दाखिला तयारी विवरण मिलेन।');};
+const sources={
+ tax:{portal:'https://taxpayerportalb.ird.gov.np/e-tds',source:'https://ird.gov.np/faq/?gid=97',format:'Excel 97–2003 (.xls)',status:'sample-required'},
+ epf:{portal:'https://officelogin.epf.org.np/',source:'https://epf.org.np/resources/fatwari-data-import-format-excel-file/',format:'Excel — मूल नमुना आवश्यक',status:'sample-listed'},
+ ssf:{portal:'https://sosys.ssf.gov.np/',source:'https://sosys.ssf.gov.np/manual/collection_manual.pdf',format:'हालको Collection नमुना आवश्यक',status:'sample-required'},
+ teacherInsurance:{portal:'https://nlk.org.np/',source:'https://nlk.org.np/content/download',format:'बीमा फाँटवारी नमुना आवश्यक',status:'sample-required'},
+ savingsGrowth:{portal:'https://nlk.org.np/',source:'https://nlk.org.np/content/download',format:'बचत वृद्धि फाँटवारी नमुना आवश्यक',status:'sample-required'},
+ citPension:{portal:'https://nlk.org.np/',source:'https://nlk.org.np/content/download',format:'पेन्सन फाँटवारी नमुना आवश्यक',status:'sample-required'}
+};
+export function fundImportReadiness(report){
+ if(!report||!FUND_SCHEDULES.some(x=>x.id===report.fundId)||report.officialImportVerified!==false||report.uploadReady!==false||report.postingAuthorized!==false||report.paymentAuthorized!==false||!Array.isArray(report.rows)||!Number.isSafeInteger(report.participantCount)||report.participantCount!==report.rows.length||report.participantCount>200||!Number.isSafeInteger(report.identifierCount)||report.identifierCount<0||report.identifierCount>report.participantCount||report.missingIdentifierCount!==report.participantCount-report.identifierCount)deny();
+ const {fundId,participantCount,identifierCount}=report,col=['tax','ssf'].includes(fundId)?0:3;
+ const ids=report.rows.map(r=>r[col]);
+ if(ids.some(x=>typeof x!=='string'||x!==''&&!/^[A-Za-z0-9][A-Za-z0-9/-]{0,39}$/.test(x)||fundId==='tax'&&x!==''&&!/^\d{9}$/.test(x))||ids.filter(Boolean).length!==identifierCount||new Set(ids.filter(Boolean).map(x=>x.toUpperCase())).size!==identifierCount)deny();
+ const source=sources[fundId]??{portal:null,source:null,format:'सम्बन्धित संस्थाको नमुना आवश्यक',status:'sample-required'};
+ const blockers=[];
+ if(!participantCount)blockers.push('दाखिला गर्नुपर्ने कर्मचारी छैनन्।');
+ if(report.missingIdentifierCount)blockers.push(report.missingIdentifierCount+' कर्मचारीको सदस्य नम्बर बाँकी।');
+ if(fundId==='tax')blockers.push('वास्तविक भुक्तानी मिति, रकम र TDS प्रकार पुष्टि आवश्यक।');
+ blockers.push('मूल पोर्टल नमुना र प्रत्यक्ष Import परीक्षण बाँकी।');
+ return {...source,fundId,participantCount,identifierCount,missingIdentifierCount:report.missingIdentifierCount,blockers,officialImportVerified:false,uploadReady:false,postingAuthorized:false,paymentAuthorized:false};
+}
