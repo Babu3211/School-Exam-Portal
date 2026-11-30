@@ -43,6 +43,12 @@ jobs:
         env:
           GCLOUD_PROJECT: demo-smss-v47-accounting
         run: npx firebase emulators:exec --project demo-smss-v47-accounting --config v47/firebase.browser-test.json --only firestore "node v47/accounting/finance-rules-emulator.mjs"
+      - name: Install isolated V47 Admin SDK
+        run: npm install --prefix v47-runtime --no-package-lock --ignore-scripts --no-audit --no-fund
+      - name: Atomic finance transaction emulator
+        env:
+          GCLOUD_PROJECT: demo-smss-v47-accounting
+        run: npx firebase emulators:exec --project demo-smss-v47-accounting --config v47/firebase.browser-test.json --only firestore "node v47/accounting/finance-transaction-e2e.mjs"
       - name: Existing V47 tenant security regression
         run: npm run test:v47:emulator
       - name: No deployment
