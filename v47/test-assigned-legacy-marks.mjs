@@ -46,3 +46,13 @@ assert.equal(absent.rows[0].isAbsent,true);
 assert.equal(absent.rows[0].scores[0].obtained,null);
 role='teacher';assert.equal((await loadAssignedLegacyMarks(args)).rows[0].isAbsent,true);
 console.log('PASS Admin and Teacher original marks reject ambiguous absence indicators; actual absence and null scores preserved');
+
+{
+ role='teacher';active=true;
+ rows=[{...mark,subject:'गणित'}];
+ assert.equal((await loadAssignedLegacyMarks(args)).rows[0].totalObtained,15);
+ rows=[{...mark,subject:'Science'}];await assert.rejects(loadAssignedLegacyMarks(args),/Foreign/);
+ rows=[{...mark,subject:'गणित',subjectId:'wrong'}];await assert.rejects(loadAssignedLegacyMarks(args),/Foreign/);
+ rows=[mark];
+ console.log('PASS bilingual historical subject names retain exact scoped subject ID and original marks');
+}

@@ -265,3 +265,21 @@ console.log('PASS independent student sheet review preserves full subject valida
  assert.throws(()=>prepareConfiguredGradeReview({...make(),term:'final'}),/component/);
  console.log('PASS configurable grade maxima use V46 GPA, same terminal/final layout and strict semantic checks');
 }
+
+{
+ const {prepareIndividualLegacySheetReview}=await import('./legacy-grade-report-preview.mjs');
+ const klass='7',exam='1st',student={...students[0],class:klass};
+ const sub={id:'health',schoolId,class:klass,active:true,name:'Health, Physical and Creative Arts',creditHour:4};
+ const schema=iemisEntrySchema(klass,'first',sub.name);
+ const values=Object.fromEntries(schema.map(c=>[c.key,c.max]));
+ const original={...iemisEntryValues(schema,{values,isAbsent:false,incompatible:false}),schoolId,class:klass,term:exam,examId:exam,studentId:student.id,subjectId:sub.id,subject:'स्वास्थ्य शारीरिक तथा सिर्जनात्मक कला'};
+ const input={schoolId,school,classNo:klass,term:exam,students:[student],subjects:[sub],records:[original]};
+ const snapshot=structuredClone(original);
+ const result=prepareLegacyGradeReport(input);assert.equal(result.summary.rows[0].gpa,4);
+ assert.equal(result.printFor(student.id).ready,true);
+ assert.equal(prepareIndividualLegacySheetReview(input).printFor(student.id).ready,true);
+ assert.deepEqual(original,snapshot);
+ assert.throws(()=>prepareLegacyGradeReport({...input,records:[{...original,subjectId:'other'}]}),/subject/);
+ assert.throws(()=>prepareLegacyGradeReport({...input,records:[{...original,subject:'Science'}]}),/subject/);
+ console.log('PASS legacy report bilingual labels: stable identity, unchanged source marks, all ledger and sheet previews');
+}
