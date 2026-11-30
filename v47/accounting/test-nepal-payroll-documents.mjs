@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {makePayroll2083Draft} from './nepal-payroll-2083.mjs';
 import {monthlyPayrollDocuments,salarySheet,payslip,monthlyFundSheet,bankDepositSheet,bankLetterDraft} from './nepal-payroll-monthly-documents.mjs';
+import {salaryDemandDraft} from './nepal-salary-demand-draft.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
 const schoolId='000000073',fiscalYear='2083/84',month='2083-04',scope={schoolId,fiscalYear},school={id:schoolId,active:true,name:'Synthetic school',address:'Synthetic address'};
 const staff=[{schoolId,id:'teacher1',name:'Teacher A',active:true},{schoolId,id:'teacher2',name:'Teacher B',active:true}];
@@ -25,3 +26,11 @@ eq(report({paymentDirectory:{...paymentDirectory,staffAccounts:paymentDirectory.
 eq(report({paymentDirectory:{...paymentDirectory,schoolAccount:{...paymentDirectory.schoolAccount,schoolId:'000000074'}}}).bank,null);
 no(()=>report({registers:[...registers,registers[0]]}));no(()=>report({registers:[{...registers[0],row:{...registers[0].row,netPaisa:1}},registers[1]]}));no(()=>report({registers:[{...registers[0],month:'2083-05'},registers[1]]}));
 console.log('PASS '+checks+' full-month salary documents, individual payslip, bank draft, reconciliation and numeric Excel assertions');
+let demandChecks=0;const deq=(a,b)=>{assert.equal(a,b);demandChecks++},dno=f=>{assert.throws(f);demandChecks++};
+const budget={annualApprovedPaisa:20000000,releasedPaisa:5000000,budgetReference:'Synthetic approved annual budget'};
+const demand=salaryDemandDraft(d,budget);deq(demand.headers.length,21);deq(demand.rows.every(r=>r.length===21),true);deq(demand.rows.at(-1)[19],72000);deq(demand.rows.at(-1)[15],5000);deq(demand.rows.at(-1)[14],67000);
+deq(demand.metadata.some(x=>x.includes('बाँकी रु. 78000')),true);deq(demand.metadata.some(x=>x.includes('federal रु. 72000')),true);deq(demand.officialReport,false);
+deq(Buffer.from(await excelWorkbook(demand.headers,demand.rows,{sheetName:demand.sheetName}).arrayBuffer()).subarray(0,2).toString(),'PK');
+dno(()=>salaryDemandDraft(incomplete,budget));dno(()=>salaryDemandDraft(d,{...budget,annualApprovedPaisa:10000000}));dno(()=>salaryDemandDraft(d,{...budget,budgetReference:''}));
+console.log('PASS '+demandChecks+' guide-based 21-column salary demand budget and funding reconciliation assertions');
+
