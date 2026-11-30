@@ -41,7 +41,7 @@ export function boundedSummary(year){
   flowDebit=add(flowDebit,r.debitPaisa);flowCredit=add(flowCredit,r.creditPaisa);
   if(r.type==='income'){if(r.debitPaisa)throw Error('आम्दानी खाता मिलेन।');incomePaisa=add(incomePaisa,r.creditPaisa);}
   if(r.type==='expense'){if(r.creditPaisa)throw Error('खर्च खाता मिलेन।');expensePaisa=add(expensePaisa,r.debitPaisa);const b=year.budgets.find(b=>b.accountId===r.accountId);if(r.debitPaisa&&(!b||r.debitPaisa>b.approvedPaisa))throw Error('बजेट सीमा नाघ्यो।');}
-  if(['cash','bank'].includes(r.type))cashBankPaisa=add(cashBankPaisa,r.balancePaisa);
+  if(['cash','bank'].includes(r.type)){if(r.balancePaisa<0)throw Error('बैंक वा नगद मौज्दात ऋणात्मक भयो।');cashBankPaisa=add(cashBankPaisa,r.balancePaisa);}
   if(['asset','liability','equity'].includes(r.type)&&(r.debitPaisa||r.creditPaisa))throw Error('असमर्थित कारोबार।');
  }
  if(debitPaisa!==creditPaisa||flowDebit!==flowCredit||flowDebit!==add(incomePaisa,expensePaisa))throw Error('सन्तुलन परीक्षण मिलेन।');
@@ -50,7 +50,7 @@ export function boundedSummary(year){
 export function planBoundedOrdinary({schoolId,fiscalYear,school,grant,actorUid,year,old=null,command,serverTime}){
  const scope={schoolId,fiscalYear},p=financeStoragePaths(schoolId,fiscalYear);
  if(!validId(actorUid)||school?.id!==schoolId||school.active!==true||grant?.schoolId!==schoolId||grant.uid!==actorUid||grant.active!==true)throw Error('सक्रिय लेखा अनुमति आवश्यक छ।');
- boundedSummary(year);
+ checkedYear(year,scope);boundedSummary(year);
  if(!command||!validId(command.recordId)||command.expectedYearRevision!==year.revision||old&&old.id!==command.recordId)throw Error('अभिलेख फेरिएको छ।');
  // Only the target record is read. Reference uniqueness is enforced by
  // the adapter using the indexed reference document, not a collection scan.
