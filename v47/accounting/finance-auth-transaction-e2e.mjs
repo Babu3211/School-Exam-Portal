@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
-import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE} from './finance-http-emulator.mjs';
+import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE,FINANCE_FUND_ID_READ_ROUTE,FINANCE_FUND_ID_WRITE_ROUTE} from './finance-http-emulator.mjs';
 import {createRequire} from 'node:module';
 import {initializeApp as initClient,deleteApp as deleteClient} from 'firebase/app';
 import {getAuth as clientAuth,connectAuthEmulator,signInWithEmailAndPassword,signOut} from 'firebase/auth';
@@ -79,6 +79,50 @@ try{
   await put(p.grants+'/auth-http-maker',{schoolId,uid:'auth-http-maker',role:'accountant',active:false});check((await send({body:JSON.stringify({...newRequest,command:{...newRequest.command,expectedYearRevision:4,recordId:'v3',source:{...source,data:{...source.data,id:'v3',reference:'r3'}}}})})).status===403);
   check((await get(p.year)).revision===4);
   console.log('PASS '+httpChecks+' authenticated loopback finance HTTP assertions');
+  // Fund settings exercise the real Auth and Admin SDK transaction boundary.
+  await put(p.grants+'/auth-http-maker',{schoolId,uid:'auth-http-maker',role:'accountant',active:true});
+  const root=p.year+'/auxiliary/payroll';
+  await put(root,{...scope,module:'payroll',mode:'auxiliary-sandbox-v1',payrollPolicy:'nepal-2083-v1',revision:0,staff:[{schoolId,id:'a',name:'Synthetic A',active:true},{schoolId,id:'b',name:'Synthetic B',active:true}]});
+  let fundChecks=0;const fc=x=>{assert.ok(x);fundChecks++};
+  const proposal={number:'012345678',evidenceReference:'Synthetic evidence'};
+  const command=(action,expectedRevision,staffId='a',value=null)=>({...scope,staffId,kind:'tax',action,expectedRevision,proposal:value});
+  const write=(body,token=fresh.token)=>send({token,path:FINANCE_FUND_ID_WRITE_ROUTE,body:JSON.stringify(body)});
+  const read=(staffId='a',token=fresh.token)=>send({token,path:FINANCE_FUND_ID_READ_ROUTE,body:JSON.stringify({...scope,staffId,kind:'tax'})});
+  fc((await read(null)).body.staff.length===2);
+  fc((await read('a',auditor.token)).status===403);
+  fc((await read('a',outsider.token)).status===403);
+  fc((await read('a',ungranted.token)).status===403);
+  fc((await write(command('draft',0,'a',proposal),head.token)).status===403);
+  fc((await write(command('draft',0,'a',proposal),outsider.token)).status===403);
+  fc((await write(command('draft',0,'a',{...proposal,number:'123'}))).status===403);
+  fc((await write(command('draft',0,'a',proposal))).body.status==='draft');
+  fc((await write(command('draft',0,'a',proposal))).status===403);
+  fc((await write(command('submit',0))).status===403);
+  fc((await read()).body.record.number==='012345678');
+  fc((await write(command('submit',1))).body.status==='submitted');
+  fc((await write(command('approve',2))).status===403);
+  fc((await read('a',head.token)).body.record.number==='012345678');
+  fc((await write(command('approve',2),head.token)).body.status==='approved');
+  fc((await read()).body.record.number==='');
+  fc((await read()).body.record.maskedNumber==='5678');
+  fc((await write(command('edit',3,'a',proposal))).status===403);
+  fc((await write(command('draft',0,'b',proposal))).body.status==='draft');
+  fc((await write(command('submit',1,'b'))).body.status==='submitted');
+  fc((await write(command('approve',2,'b'),head.token)).status===403);
+  fc((await read('b',head.token)).body.record.status==='submitted');
+  fc((await db.collection(root+'/fund_identifier_refs').get()).size===1);
+  fc((await db.collection(root+'/fund_identifier_audit').get()).size===5);
+  fc((await get(root)).revision===5);
+  fc((await get(p.year)).revision===4);
+  for(const a of (await db.collection(root+'/fund_identifier_audit').get()).docs)fc(!JSON.stringify(a.data()).includes('012345678'));
+  await db.doc(p.year).update({status:'closed'});
+  fc((await write(command('return',2,'b'),head.token)).status===403);
+  await db.doc(p.year).update({status:'open'});
+  await put(p.grants+'/auth-http-maker',{schoolId,uid:'auth-http-maker',role:'accountant',active:false});
+  fc((await read()).status===403);
+  fc((await get(root)).revision===5);
+  console.log('PASS '+fundChecks+' authenticated fund identifier transactions, duplicate index, masking and audit isolation assertions');
+
  }finally{await new Promise(resolve=>server.close(resolve));}
 
 }finally{for(const app of clientApps){await signOut(clientAuth(app));await deleteClient(app)}await db.terminate();await deleteApp(admin);}
