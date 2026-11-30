@@ -132,10 +132,10 @@ try{
  await s.context.close();
  console.log('PASS '+n+' real Chromium accounting login, responsive layout, reports and XLSX assertions');
  let persistentChecks=0;const check=x=>{assert.ok(x);persistentChecks++};
- async function openPersistent(uid,width=390,mode='',year=fy){
+ async function openPersistent(uid,width=390,mode='',year=fy,school=sid){
   const s=await session(width,844),page=s.page;await page.goto(origin+'/accounting/finance-persistent-emulator.html'+(mode?'?mode='+mode:''));
   await page.locator('#loginButton:enabled').waitFor();
-  for(const [id,value] of Object.entries({school:sid,year,email:uid+'@example.test',password}))await page.locator('#'+id).fill(value);
+  for(const [id,value] of Object.entries({school,year,email:uid+'@example.test',password}))await page.locator('#'+id).fill(value);
   await page.locator('#loginButton').click();await page.locator('#workspace').waitFor();
   check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));return s;
  }
@@ -238,10 +238,12 @@ try{
  console.log('PASS '+auxChecks+' auxiliary approved report browser and XLSX download assertions');
  for(const item of [sm,sh,sa]){sok(item.errors.length===0);await item.context.close();}
  console.log('PASS '+subChecks+' persistent advance/deposit browser entry, settlement, refund and read-only obligation assertions');
- // Profile UI uses the 2083/84 synthetic year from the earlier ordinary workflow.
- const payrollRoot=yearPath+'/auxiliary/payroll';
- await db.doc(payrollRoot).set({schoolId:sid,fiscalYear:fy,module:'payroll',mode:'auxiliary-sandbox-v1',payrollPolicy:'nepal-2083-v1',staff:[{schoolId:sid,id:'teacher1',name:'नमुना शिक्षक',active:true},{schoolId:sid,id:'ecd1',name:'नमुना बालविकास',active:true}],profiles:[]});
- const pm=await openPersistent('browser-maker',390,'bounded',fy),pmp=pm.page,ph=await openPersistent('browser-head',390,'bounded',fy),php=ph.page;
+ // Separate school and 2083/84 synthetic year; preserve the earlier ordinary records.
+ const payrollYear='schools/'+other+'/accounting_years/2083-84',payrollRoot=payrollYear+'/auxiliary/payroll';
+ await db.doc(payrollYear).set(initializeBoundedYear({schoolId:other,fiscalYear:fy,asOf:'2083-04-30',accounts:[{schoolId:other,id:'bank',name:'बैंक',type:'bank',active:true},{schoolId:other,id:'grant',name:'अनुदान',type:'income',active:true}]}));
+ for(const [uid,role] of [['browser-maker','accountant'],['browser-head','approver'],['browser-audit','auditor']])await db.doc('schools/'+other+'/accounting_members/'+uid).set({schoolId:other,uid,role,active:true});
+ await db.doc(payrollRoot).set({schoolId:other,fiscalYear:fy,module:'payroll',mode:'auxiliary-sandbox-v1',payrollPolicy:'nepal-2083-v1',staff:[{schoolId:other,id:'teacher1',name:'नमुना शिक्षक',active:true},{schoolId:other,id:'ecd1',name:'नमुना बालविकास',active:true}],profiles:[]});
+ const pm=await openPersistent('browser-maker',390,'bounded',fy,other),pmp=pm.page,ph=await openPersistent('browser-head',390,'bounded',fy,other),php=ph.page;
  let psChecks=0;const psok=x=>{assert.ok(x);psChecks++};
  for(const pg of [pmp,php]){await pg.locator('#payrollSettings summary').click();await pg.locator('#psLoad').click();await pg.locator('#psMessage').getByText('तलब सेटिङ खुल्यो।',{exact:true}).waitFor();}
  psok(await pmp.locator('#psStaff option').count()===2);psok(await pmp.locator('#psAppointment option').count()===20);psok(await pmp.locator('#psScale option').count()===11);psok(await php.locator('#psForm').isHidden());
@@ -256,7 +258,7 @@ try{
  await pmp.locator('#psLoad').click();await pmp.locator('#psRows').getByText('नमुना शिक्षक · स्वीकृत',{exact:true}).waitFor();psok(await pmp.locator('#psRows').getByRole('button',{name:'सेटिङ सच्याउनुहोस्',exact:true}).count()===0);
  await pmp.locator('#psStaff').selectOption('ecd1');await pmp.locator('#psAppointment').selectOption('ecd');await pmp.locator('#psBasis').selectOption('fixed');psok(await pmp.locator('#psScaleField').isHidden());psok(await pmp.locator('#psFixedField').isVisible());
  await pmp.locator('#psFixed').fill('17000');await pmp.locator('#psAppointmentRef').fill('synthetic appointment');await pmp.locator('#psDecisionRef').fill('synthetic grant release');await pmp.locator('#psSave').click();await pmp.locator('#psRows').getByText('नमुना बालविकास · मस्यौदा',{exact:true}).waitFor();
- const auditProfile=await openPersistent('browser-audit',390,'bounded',fy),pab=auditProfile.page;await pab.locator('#payrollSettings summary').click();await pab.locator('#psLoad').click();await pab.locator('#psRows').getByText('नमुना शिक्षक · स्वीकृत',{exact:true}).waitFor();psok(await pab.locator('#psForm').isHidden());psok(await pab.locator('#psRows article').count()===1);psok(await pab.locator('#psRows button').count()===0);
+ const auditProfile=await openPersistent('browser-audit',390,'bounded',fy,other),pab=auditProfile.page;await pab.locator('#payrollSettings summary').click();await pab.locator('#psLoad').click();await pab.locator('#psRows').getByText('नमुना शिक्षक · स्वीकृत',{exact:true}).waitFor();psok(await pab.locator('#psForm').isHidden());psok(await pab.locator('#psRows article').count()===1);psok(await pab.locator('#psRows button').count()===0);
  const config=(await db.doc(payrollRoot).get()).data();psok(config.profiles.length===1);psok(config.profiles[0].earnedGrades===3);psok(config.profiles[0].rules[0].amountPaisa===500000);
  for(const item of [pm,ph,auditProfile]){psok(item.errors.length===0);psok(await item.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await item.context.close();}
  console.log('PASS '+psChecks+' salary settings browser setup, conditional fields and independent approval assertions');
