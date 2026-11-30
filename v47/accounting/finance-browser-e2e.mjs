@@ -11,7 +11,7 @@ import {excelWorkbook} from '../excel-workbook.mjs';
 import {IMPORT_HEADERS} from './transaction-import-preview.mjs';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
 import {commitBoundedEmulator} from './finance-bounded-emulator.mjs';
-import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE} from './finance-http-emulator.mjs';
+import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE} from './finance-http-emulator.mjs';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
 const projectId='demo-smss-v47-accounting';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')throw Error('Local accounting browser emulators required');
@@ -51,10 +51,10 @@ try{
  for(const e of await readdir(join(root,'accounting'),{withFileTypes:true}))if(e.isFile())names.add('accounting/'+e.name);
  const fixture='export const V47_FIREBASE_CONFIG=Object.freeze('+JSON.stringify({apiKey:'fake-api-key',authDomain:projectId+'.firebaseapp.com',projectId,appId:'1:123:web:synthetic'})+');';
  server=createServer(async(req,res)=>{
-  if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE].includes(req.url))return financeHttp(req,res);
+  if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE].includes(req.url))return financeHttp(req,res);
   try{
    const path=(req.url??'').split('?')[0].slice(1);
-   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs'].includes(path)){
+   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs','accounting/nepal-payroll-documents-ui.mjs','accounting/nepal-payroll-monthly-documents.mjs','accounting/nepal-payroll-2083.mjs'].includes(path)){
     res.setHeader('Content-Type',path.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');
     return res.end(await readFile(join('v47',path)));
    }
@@ -290,6 +290,31 @@ try{
  const fundDl=pab.waitForEvent('download');await pab.locator('#auxFundsExcel').click();const fundFile=await fundDl;fok(fundFile.suggestedFilename()==='payroll-funds-page-2083-84.xlsx');fok((await readFile(await fundFile.path())).subarray(0,2).toString()==='PK');
  console.log('PASS '+fundChecks+' separate payroll fund settings and approved fund Excel browser assertions');
 
+ // Full-month reports, not just a page. The second active worker must be approved.
+ let docChecks=0;const dok=x=>{assert.ok(x);docChecks++};
+ await pmp.locator('#payrollDocuments summary').click();await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/अपूर्ण महिना · 1\/2 स्वीकृत/).waitFor();
+ dok(await pmp.locator('#pdPreview').getByText('तलबी भरपाई',{exact:true}).isVisible());dok((await pmp.locator('#pdPreview').textContent()).includes('61,669.80'));
+ await pmp.locator('#pdKind').selectOption('bank');await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/सम्पूर्ण तलब र प्रमाणित बैंक सेटिङ आवश्यक छ/).waitFor();dok(await pmp.locator('#pdExcel').isDisabled());
+ // Approve the pending ECD profile and monthly salary through the same UI.
+ const ecdCard=pmp.locator('#psRows article').filter({hasText:'नमुना बालविकास · मस्यौदा'});
+ await ecdCard.getByRole('button',{name:'सेटिङ स्वीकृतिका लागि पठाउनुहोस्',exact:true}).click();await pmp.locator('#psRows').getByText('नमुना बालविकास · पेश गरिएको',{exact:true}).waitFor();
+ await php.locator('#psLoad').click();await php.locator('#psRows').getByText('नमुना बालविकास · पेश गरिएको',{exact:true}).waitFor();await php.locator('#psRows').getByRole('button',{name:'सेटिङ स्वीकृत गर्नुहोस्',exact:true}).click();await php.locator('#psMessage').getByText('तलब सेटिङ सुरक्षित भयो।',{exact:true}).waitFor();
+ await pmp.locator('#mpLoad').click();await pmp.locator('#mpMessage').getByText('तलब अभिलेख खुल्यो।',{exact:true}).waitFor();await pmp.locator('#mpStaff').selectOption('ecd1');await pmp.locator('#mpPeriodRef').fill('synthetic attendance');await pmp.locator('#mpRef').fill('ecd-monthly-ui');
+ await pmp.locator('#mpCalculate').click();await pmp.locator('#mpMessage').getByText('तलब गणना भयो। स्रोत रकम पुष्टि गर्नुहोस्।',{exact:true}).waitFor();await pmp.locator('#mpFunding article [data-field=reference]').fill('synthetic release');await pmp.locator('#mpSave').click();await pmp.locator('#mpRecords').getByText('ecd-monthly-ui · मस्यौदा',{exact:true}).waitFor();
+ await pmp.locator('#mpRecords article').filter({hasText:'ecd-monthly-ui · मस्यौदा'}).getByRole('button',{name:'तलब स्वीकृतिका लागि पठाउनुहोस्',exact:true}).click();await pmp.locator('#mpRecords').getByText('ecd-monthly-ui · पेश गरिएको',{exact:true}).waitFor();
+ await php.locator('#mpLoad').click();await php.locator('#mpRecords').getByText('ecd-monthly-ui · पेश गरिएको',{exact:true}).waitFor();await php.locator('#mpRecords').getByRole('button',{name:'तलब स्वीकृत गर्नुहोस्',exact:true}).click();await php.locator('#mpMessage').getByText('तलब अभिलेख सुरक्षित भयो।',{exact:true}).waitFor();
+ // Synthetic bank directory seeded by the trusted test fixture, never entered by browser.
+ const sampleBank={schoolId:other,active:true,bankName:'Demo Bank',branch:'Demo Branch',verificationReference:'Synthetic verified account'};
+ await db.doc(payrollRoot).update({paymentDirectory:{schoolId:other,fiscalYear:fy,schoolAccount:{...sampleBank,accountName:'Demo School',accountNumber:'DEMO-SCHOOL'},staffAccounts:[{...sampleBank,staffId:'teacher1',accountName:'Demo Teacher',accountNumber:'00000123'},{...sampleBank,staffId:'ecd1',accountName:'Demo ECD',accountNumber:'00000456'}]}});
+ await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/सम्पूर्ण महिना · 2\/2 स्वीकृत/).waitFor();dok((await pmp.locator('#pdPreview').textContent()).includes('78,669.80'));dok((await pmp.locator('#pdPreview').textContent()).includes('00000123'));
+ let bdl=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();let bfile=await bdl;dok(bfile.suggestedFilename()==='bank-deposit-draft-2083-04.xlsx');dok((await readFile(await bfile.path())).subarray(0,2).toString()==='PK');
+ await pmp.locator('#pdKind').selectOption('letter');await pmp.locator('#pdDate').fill('2083-04-30');await pmp.locator('#pdDispatch').fill('DEMO-LETTER');await pmp.locator('#pdLoad').click();await pmp.locator('#pdPreview').getByText(/श्री शाखा प्रबन्धकज्यू, Demo Bank/).waitFor();dok((await pmp.locator('#pdPreview').textContent()).includes('DEMO-SCHOOL'));dok((await pmp.locator('#pdPreview').textContent()).includes('78,669.80'));
+ await pmp.evaluate(()=>{window.print=()=>{window.__payrollPrint=document.getElementById('payrollPrintRoot').textContent;};});await pmp.locator('#pdPrint').click();await pmp.waitForFunction(()=>!!window.__payrollPrint);dok((await pmp.evaluate(()=>window.__payrollPrint)).includes('DEMO-LETTER'));
+ await pmp.locator('#pdKind').selectOption('salary');await pmp.locator('#pdLoad').click();await pmp.locator('#pdPreview').getByText('तलबी भरपाई',{exact:true}).waitFor();bdl=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();bfile=await bdl;dok(bfile.suggestedFilename()==='salary-sheet-2083-04.xlsx');dok((await readFile(await bfile.path())).subarray(0,2).toString()==='PK');
+ await pmp.locator('#pdKind').selectOption('slip');await pmp.locator('#pdLoad').click();await pmp.locator('#pdPreview').getByText('व्यक्तिगत तलब पर्चा (Payslip)',{exact:true}).waitFor();dok(await pmp.locator('#pdStaff option').count()===2);await pmp.locator('#pdStaff').selectOption('teacher1');await pmp.locator('#pdLoad').click();await pmp.locator('#pdPreview').getByText(/नमुना शिक्षक · स्थायी/).waitFor();dok((await pmp.locator('#pdPreview').textContent()).includes('61,669.80'));
+ await pab.locator('#payrollDocuments summary').click();await pab.locator('#pdKind').selectOption('bank');await pab.locator('#pdLoad').click();await pab.locator('#pdStatus').getByText(/लेखापरीक्षकका लागि बैंक खाता निर्यात उपलब्ध छैन/).waitFor();dok(await pab.locator('#pdExcel').isDisabled());dok(!(await pab.locator('#payrollDocuments').textContent()).includes('00000123'));
+ dok((await db.doc(payrollYear).get()).data().revision===0);dok(await pmp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ console.log('PASS '+docChecks+' whole-month payroll document, bank letter, payslip, print action and XLSX browser assertions');
  for(const item of [pm,ph,auditProfile]){psok(item.errors.length===0);psok(await item.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await item.context.close();}
  console.log('PASS '+psChecks+' salary settings browser setup, conditional fields and independent approval assertions');
 
