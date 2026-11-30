@@ -46,10 +46,10 @@ export const PAYROLL_COMPONENTS=Object.freeze([
  ['dress','पोशाक','earning'],['technical','प्राविधिक सुविधा','earning'],['arrears','बक्यौता','earning'],
  ['otherEarning','अन्य आय','earning'],['tax','पारिश्रमिक कर','deduction'],['pfEmployee','सञ्चयकोष कर्मचारी','deduction'],
  ['pensionEmployee','योगदानमा आधारित निवृत्तभरण कर्मचारी','deduction'],['ssfEmployee','सामाजिक सुरक्षा कर्मचारी','deduction'],
- ['cit','नागरिक लगानी कोष','deduction'],['insuranceEmployee','बीमा कर्मचारी','deduction'],['loan','ऋण/पेश्की असुली','deduction'],
+ ['cit','नागरिक लगानी कोष (पुरानो सामान्य शीर्षक)','deduction'],['savingsGrowthEmployee','कर्मचारी बचत वृद्धि अवकाश कोष','deduction'],['citPensionEmployee','नागरिक पेन्सन योजना','deduction'],['teacherInsuranceEmployee','शिक्षक सावधिक जीवन बीमा','deduction'],['insuranceEmployee','अन्य बीमा कर्मचारी','deduction'],['healthInsuranceEmployee','स्वास्थ्य बीमा कर्मचारी','deduction'],['accidentInsuranceEmployee','दुर्घटना बीमा कर्मचारी','deduction'],['loan','ऋण/पेश्की असुली','deduction'],['pfLoan','सञ्चयकोष ऋण असुली','deduction'],['citLoan','नागरिक लगानी कोष ऋण असुली','deduction'],['ssfLoan','सामाजिक सुरक्षा कोष ऋण असुली','deduction'],
  ['otherDeduction','अन्य कट्टी','deduction'],['pfEmployer','सञ्चयकोष संस्था','employerContribution'],
  ['pensionEmployer','निवृत्तभरण संस्था','employerContribution'],['ssfEmployer','सामाजिक सुरक्षा संस्था','employerContribution'],
- ['insuranceEmployer','बीमा संस्था','employerContribution'],['otherEmployer','अन्य संस्थागत योगदान','employerContribution']
+ ['insuranceEmployer','अन्य बीमा संस्था','employerContribution'],['teacherInsuranceEmployer','शिक्षक सावधिक जीवन बीमा सरकारी योगदान','employerContribution'],['savingsGrowthEmployer','बचत वृद्धि संस्थागत योगदान','employerContribution'],['citPensionEmployer','नागरिक पेन्सन संस्थागत योगदान','employerContribution'],['healthInsuranceEmployer','स्वास्थ्य बीमा संस्था','employerContribution'],['accidentInsuranceEmployer','दुर्घटना बीमा संस्था','employerContribution'],['gratuityEmployer','उपदान कोष योगदान','employerContribution'],['otherEmployer','अन्य संस्थागत योगदान','employerContribution']
 ].map(([id,name,type])=>Object.freeze({id,name,type})));
 export const FUNDING_TYPES=Object.freeze(['federal','province','municipal','school','grant','other']);
 const money=x=>Number.isSafeInteger(x)&&x>=0;
@@ -81,7 +81,7 @@ export function makePayroll2083Draft({schoolId,fiscalYear,month,staff,profile,pe
  put('grade',gradePaid);
  if(profile.incentiveEligible===true){if(profile.payBasis!=='annex7'||!evidence(profile.incentiveReference))fail('प्रोत्साहन भत्ताको लागू हुने प्रमाण आवश्यक छ।');put('incentive',pr(roundedRatio(base,1000,10000)));}
  else if(profile.incentiveEligible!==false)fail('प्रोत्साहन भत्ता लागू हुने/नहुने स्पष्ट गर्नुहोस्।');
- if(!Array.isArray(profile.rules)||profile.rules.length>20||!Array.isArray(adjustments)||adjustments.length>20)fail('तलब शीर्षक मिलेन।');
+ if(!Array.isArray(profile.rules)||profile.rules.length>40||!Array.isArray(adjustments)||adjustments.length>20)fail('तलब शीर्षक मिलेन।');
  const used=new Set(['grade','incentive']);
  for(const [rule,monthlyAdjustment] of [...profile.rules.map(r=>[r,false]),...adjustments.map(r=>[r,true])]){
   const c=components.find(c=>c.id===rule?.componentId);
@@ -96,6 +96,7 @@ export function makePayroll2083Draft({schoolId,fiscalYear,month,staff,profile,pe
   }
   if(!money(amount))fail('तलब रकम मिलेन।');put(c.id,rule.prorate?pr(amount):amount);
  }
+ if(used.has('cit')&&used.has('savingsGrowthEmployee'))fail('पुरानो सामान्य नागरिक लगानी कोष र बचत वृद्धि एउटै कट्टीका लागि दोहोर्याउन मिल्दैन।');
  const entry={schoolId,fiscalYear,month,staffId:staff.id,reference,basicPaisa,lines};
  const p=previewPayroll({schoolId,fiscalYear,month,staff:[staff],components,entries:[entry]}),row=p.rows[0];
  if(requireFunding!==true&&requireFunding!==false)fail('बजेट परीक्षण मिलेन।');
