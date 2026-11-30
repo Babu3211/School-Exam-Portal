@@ -78,7 +78,7 @@ export function payslip(d,staffId){
 export function individualFundSheet(d,fundId){
  check(d);
  const fund=FUND_SCHEDULES.find(f=>f.id===fundId);
- if(!fund||!d.complete||d.emulatorOnly!==true||d.postingAuthorized!==false||!Array.isArray(d.rows)||d.rows.length>200||d.funds?.remittanceAuthorized!==false)fail('पूर्ण स्वीकृत तलब र कोष आवश्यक छ।');
+ if(!fund||!d.complete||d.emulatorOnly!==true||d.postingAuthorized!==false||!Array.isArray(d.rows)||d.rows.length>200||d.remittanceAuthorized!==false||!Array.isArray(d.funds?.rows)||!Array.isArray(d.funds?.totals))fail('पूर्ण स्वीकृत तलब र कोष आवश्यक छ।');
  const seen=new Set(),entries=[];
  let employee=0,employer=0;
  for(const r of d.rows){
