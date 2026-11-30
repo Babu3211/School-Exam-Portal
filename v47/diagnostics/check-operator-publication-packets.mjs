@@ -10,7 +10,7 @@ const {initializeApp,cert,deleteApp}=requireAdmin('firebase-admin/app'),{getFire
 const app=initializeApp({projectId,credential:cert(key)},'v47-operator-publication-packets');
 try{
  const db=getFirestore(app);if(db.projectId!==projectId)throw Error('Wrong project');
- const result=await prepareOperatorPublicationPackets({firestore:db,schoolId});
+ const result=await prepareOperatorPublicationPackets({firestore:db,schoolId,afterDraftId:process.env.V47_AFTER_DRAFT_ID||null});
  console.log('V47 OPERATOR REVIEW PACKETS (scope and fingerprints only): '+JSON.stringify(result));
  console.log('READ ONLY; ZERO WRITES; NO PUPIL MARKS OR IDENTITIES; NO PUBLICATION AUTHORITY');
 }catch(e){console.error('Operator review stopped: '+String(e?.code??'guard').replace(/[^A-Za-z0-9_-]/g,'').slice(0,60));process.exitCode=1}

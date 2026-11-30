@@ -1,10 +1,11 @@
 name: V47 trusted operator review packets (read only)
 on:
-  push:
-    branches: [smss-v47-multischool-work]
-    paths:
-      - '.github/workflows/v47-operator-publication-packets.yml'
   workflow_dispatch:
+    inputs:
+      after_draft_id:
+        description: 'Optional nextDraftId from prior review (leave blank for first page)'
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -30,5 +31,6 @@ jobs:
         run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
       - name: Inspect existing reviewed drafts only
         env:
+          V47_AFTER_DRAFT_ID: ${{ inputs.after_draft_id }}
           V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
         run: node v47/diagnostics/check-operator-publication-packets.mjs

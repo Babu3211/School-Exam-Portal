@@ -376,6 +376,21 @@ try{
  assert.equal(packetBefore.publicationAuthorized,false);
  assert.equal(packetBefore.queue.liveQuotaVerified,false);
  assert.ok(packetBefore.blocked.includes('authoritative_review_not_ready'),'Unreviewed second class must stay blocked');
+ // Page through the real bounded query without skipping blocked scopes.
+ const firstPacketPage=await prepareOperatorPublicationPackets({firestore:db,schoolId,maxDrafts:1});
+ assert.equal(firstPacketPage.inspected,1);assert.equal(firstPacketPage.more,true);assert.ok(firstPacketPage.nextDraftId);
+ const secondPacketPage=await prepareOperatorPublicationPackets({firestore:db,schoolId,maxDrafts:1,afterDraftId:firstPacketPage.nextDraftId});
+ assert.equal(secondPacketPage.inspected,1);
+ let pages=[firstPacketPage,secondPacketPage];
+ while(pages.at(-1).more){
+  assert.ok(pages.length<6,'Bounded fixture pagination');
+  pages.push(await prepareOperatorPublicationPackets({firestore:db,schoolId,maxDrafts:1,afterDraftId:pages.at(-1).nextDraftId}));
+ }
+ assert.equal(pages.at(-1).nextDraftId,null);
+ assert.equal(pages.reduce((sum,p)=>sum+p.inspected,0),packetBefore.inspected);
+ assert.deepEqual(pages.flatMap(p=>p.packets),packetBefore.packets);
+ assert.deepEqual(pages.flatMap(p=>p.blocked),packetBefore.blocked);
+ console.log('PASS bounded operator packet pagination: real document cursor, blocked drafts do not stop continuation, exact read-only packets');
  assert.deepEqual(Object.keys(packet).sort(),['confirmation','expectedPreviousId','rosterCount']);
  const packetState=JSON.stringify(packetBefore);
  assert.equal(JSON.stringify(await inspectPackets()),packetState,'Repeated read must be deterministic');
