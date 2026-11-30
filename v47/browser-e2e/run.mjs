@@ -213,7 +213,15 @@ try{
    const assessmentQuick=page.locator('.quick-action[href="./primary-assessment.html"]');
    assert.equal(await assessmentQuick.isVisible(),true);
    assert.equal(await page.locator('.quick-action .module-icon').count(),18);
+   await wait(page,()=>!document.getElementById('dashboardClassAnalytics').hidden);
    assert.equal(await page.locator('.dashboard-lower-grid').isVisible(),true);
+   if(uid.endsWith('-viewer')){
+    await wait(page,()=>document.getElementById('dashboardActiveClassCount').textContent!=='—');
+    assert.equal(await page.locator('#dashboardActiveClassCount').textContent(),'1');
+    assert.match(await page.locator('#dashboardClassStatus').textContent(),/सक्रिय भनी चिनाइएका/);
+    assert.equal(await page.locator('#dashboardCurrentAttendance').isVisible(),false);
+    assert.equal(await page.locator('#schoolWorkProgress').isVisible(),false);
+   }
    assert.equal(await page.locator('#dashboardMetricCards>.metric-card').count(),5);
    assert.equal(await page.locator('.quick-links[aria-label="Daily school work"] .quick-action').count(),14);
    assert.equal(await page.locator('.quick-action[aria-disabled="true"]').filter({hasText:'Question Paper Builder'}).count(),1);
