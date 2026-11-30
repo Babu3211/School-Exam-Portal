@@ -52,7 +52,7 @@ export function mountPayrollDocuments({request,getContext,isBusy,lock}){
  async function load(action='view'){
   if(isBusy()||!getContext())return;lock(true);try{
    const ok=await fresh();if(!ok)return;
-   if(action==='excel'&&report.filename){const rows=[['परीक्षण मस्यौदा — भुक्तानी होइन',doc.schoolName,doc.schoolId,doc.fiscalYear,doc.month,doc.complete?'सम्पूर्ण महिना':'अपूर्ण महिना'],[],report.headers,...report.rows];const blob=excelWorkbook(rows[0],rows.slice(1),{sheetName:report.sheetName});const url=URL.createObjectURL(blob),a=node('a');a.href=url;a.download=report.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+   if(action==='excel'&&report.filename){const width=report.headers.length,metadata=['परीक्षण मस्यौदा — भुक्तानी होइन',doc.schoolName,doc.schoolId,doc.fiscalYear,doc.month,doc.complete?'सम्पूर्ण महिना':'अपूर्ण महिना'].join(' | '),rows=[[metadata,...Array(width-1).fill('')],report.headers,...report.rows];const blob=excelWorkbook(rows[0],rows.slice(1),{sheetName:report.sheetName});const url=URL.createObjectURL(blob),a=node('a');a.href=url;a.download=report.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
    if(action==='print'){printRoot.replaceChildren(documentBody(doc,report));printRoot.hidden=false;document.body.classList.add('printing-payroll-document');try{window.print();}finally{document.body.classList.remove('printing-payroll-document');printRoot.hidden=true;printRoot.replaceChildren();}}
   }catch{report=null;doc=null;el('pdPreview').replaceChildren();msg('कागजात बनाउन अनुमति, महिना, पत्र मिति वा आवश्यक विवरण मिलेन।');}finally{lock(false);buttonState();}
  }
