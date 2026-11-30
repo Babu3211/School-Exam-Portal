@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {payrollLedgerReports} from './nepal-payroll-ledger-reports.mjs';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
 import {projectPayrollLedger} from './nepal-payroll-ledger-bridge.mjs';
+import {planPayrollPostingRehearsal} from './nepal-payroll-posting-rehearsal.mjs';
 const schoolId='000000073',fiscalYear='2083/84',scope={schoolId,fiscalYear};
 const accounts=[['bank','bank'],['salary','expense'],['employer','expense'],['epf','liability'],['capital','equity']].map(([id,type])=>({schoolId,id,type,name:id,active:true}));
 const budget=(id,n)=>({...scope,accountId:id,approvedPaisa:n});
@@ -79,3 +80,34 @@ no(()=>payrollLedgerReports({...annualArgs,year:makeYear({asOf:'2084-02-30',open
 no(()=>payrollLedgerReports({...annualArgs,year:makeYear({asOf:'2084-03-30',opening:annualYear.opening,budgets:[budget('salary',1199999),budget('employer',150000)]})}));
 console.log('PASS '+(checks-beforeAnnual)+' full fiscal-year payroll calculation assertions');
 
+
+
+const beforeLifecycle=checks;
+const lifecycle=(journal,prior=null,expectedRevision=prior?.revision??0,base=annualYear,map=mapping)=>planPayrollPostingRehearsal({year:base,mapping:map,prior,journal,expectedRevision});
+const first=lifecycle(journal('2083-04',false));
+eq(first.expenseDeltaPaisa,110000);eq(first.bankDeltaPaisa,80000);eq(first.liabilityDeltaPaisa,30000);
+eq(first.state.revision,1);eq(first.addedVoucherIds,['payroll-2083-84-2083-04-payment']);
+eq(first.state.totals.outstandingPaisa,30000);eq(first.postingAuthorized,false);
+const second=lifecycle(journal('2083-05',false),first.state);
+eq(second.expenseDeltaPaisa,110000);eq(second.state.totals.outstandingPaisa,60000);
+const third=lifecycle(journal('2083-04',true),second.state);
+eq(third.expenseDeltaPaisa,0);eq(third.bankDeltaPaisa,30000);eq(third.liabilityDeltaPaisa,-30000);
+eq(third.state.totals.expensePaisa,220000);eq(third.state.totals.bankOutflowPaisa,190000);eq(third.state.totals.outstandingPaisa,30000);
+eq(third.state.totals.projectedCashBankPaisa,1810000);eq(third.state.totals.trialBalance.balanced,true);
+eq(third.addedVoucherIds,['payroll-2083-84-2083-04-fund-epf']);eq(third.state.revision,3);
+eq(second.state.totals.outstandingPaisa,60000);eq(first.state.revision,1);eq(third.baseLedgerUnchanged,true);
+no(()=>lifecycle(journal('2083-04',true),third.state));
+no(()=>lifecycle(journal('2083-04',false),third.state));
+no(()=>lifecycle(journal('2083-05',false),first.state,0));
+no(()=>lifecycle(journal('2083-06',false),{...third.state,totals:{...third.state.totals,expensePaisa:0}}));
+no(()=>lifecycle(journal('2083-06',false),third.state,3,{...annualYear,asOf:'2084-03-29'}));
+no(()=>lifecycle(journal('2083-06',false),third.state,3,annualYear,{...mapping,rows:[...mapping.rows].reverse()}));
+no(()=>lifecycle(journal('2083-05',false),lifecycle(journal('2083-04',true)).state));
+no(()=>lifecycle({...journal('2083-06',false),schoolId:'000000074'},third.state));
+const altered=structuredClone(journal('2083-04',true));altered.settlements[0].date='2083-05-01';
+no(()=>lifecycle(altered,second.state));
+const tagged={...journal('2083-04',false),bankAccount:'PRIVATE-BANK',staffName:'PRIVATE-STAFF'};
+tagged.recognition.description='PRIVATE-REFERENCE';
+const sanitized=lifecycle(tagged);eq(JSON.stringify(sanitized).includes('PRIVATE-'),false);
+eq(annualArgs,annualOriginal);
+console.log('PASS '+(checks-beforeLifecycle)+' payroll posting lifecycle rehearsal assertions');
