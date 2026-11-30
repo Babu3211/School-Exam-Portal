@@ -74,7 +74,8 @@ jobs:
         run: |
           node v47/test-discover-subject-exam-settings.mjs
           node v47/test-create-settings-ui-wiring.mjs
-          node v47/test-legacy-grade-report-preview.mjs
+          node v47/test-assigned-legacy-marks.mjs
+          node v47/test-legacy-draft-prefill.mjs
       - name: Verify approved dashboard analytics and attendance summaries
         run: |
           node v47/test-dashboard-stats.mjs
@@ -122,5 +123,6 @@ jobs:
           echo "Reviewed preview source: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           echo 'Dashboard acceptance: actual iPhone feedback, Verified active students by class chart; V46 screenshot-matched always-open full-width phone menu, two-column illustrated tiles and left desktop/tablet menu; owner-approved light sky-blue sidebar with Royal Blue lettering and section headers with school silhouette, four real metric cards, daily actions and grouped reports, Admin progress notices, daily attendance totals and on-demand assessment record analytics with original V46 vertical blue-gradient charts and scoped historical result summary, desktop/laptop/mobile screenshots. Dashboard aggregates and history-specific tests are mandatory before deployment. Owner iPhone screenshot RGB(97,90,196) Namaste strip and RGB(236,236,248) page background matched; school-specific identity retained; optional migrated raster photo is scoped to the verified school and cleared with mobile navigation on logout. Main menu reuses matching Quick Access SVG artwork. Existing school-session and authorization boundaries retained.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Settings-based report default and variable maxima regression: parent 063e67d, real Chromium run 46337650003 passed; 100 marks and 75 GPA/sheet synthetic combinations passed in 46337649948. This preview reruns the required security, regression and browser checks against its own source. No new school settings or student marks are created.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Owner-approved two First Term Computer Science Settings created in 46340425728 and read-only historical match 46342989750 verified 22 and 28 pupils. Parent 14203b0 browser 46357323402 passed strict historical absence and migrated draft behavior; preview does not create Drafts or publish marks.' >> "$GITHUB_STEP_SUMMARY"
           echo 'V47 preview only; no production Hosting channel, rules, database migration, billing change or V46 deployment.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Acceptance checkpoint: owner-authorized Rules rollout 46263554443 and independent live match 46263861078 verified blob 089874e0e441a5555de2d1142e7a180841faf6d7 at that checkpoint; roster audit 46270841456 verified 192 students and 15 manifests. Preview does not re-activate Rules or roster and is not publication or production release approval.' >> "$GITHUB_STEP_SUMMARY"
