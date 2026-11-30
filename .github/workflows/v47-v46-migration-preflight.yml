@@ -41,3 +41,4 @@ jobs:
           V47_POST_MIGRATION_COUNTS: '1'
           V47_MIGRATION_IEMIS: ${{ inputs.school_id || '300160003' }}
         run: node v47/diagnostics/v46-migration-preflight.mjs
+# Final migration checkpoint 2026-11-30: bounded academic counts only. If either dedicated credential is denied or quota exhausted, stop; no retry loop, access escalation, writes, or parity claim.
