@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {verifyFinanceEmulatorToken} from './finance-auth-transaction-emulator.mjs';
 import {financeStoragePaths} from './finance-storage-plan.mjs';
 import {reviewFundIdentifier,memberIdentifierKind,identifiedFundSheet} from './nepal-payroll-fund-identifiers.mjs';
+import {fundImportReadiness} from './nepal-payroll-import-readiness.mjs';
 import {readMonthlyPayrollInTransaction} from './nepal-payroll-documents-emulator.mjs';
 const deny=()=>{throw Error('कोष सदस्य सेटिङ वा अनुमति मिलेन।');};
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
@@ -74,6 +75,7 @@ export async function readIdentifiedFundSheetEmulator({auth,db,idToken,request})
    const indexes=await tx.getAll(...rows.map(r=>db.doc(root+'/fund_identifier_refs/'+hash([kind,r.number.toUpperCase()]))));
    for(let i=0;i<rows.length;i++){const x=indexes[i].data(),r=rows[i];if(x?.schoolId!==schoolId||x.fiscalYear!==fiscalYear||x.kind!==kind||x.staffId!==r.staffId||x.recordKey!==hash([kind,r.staffId]))deny();}
   }
-  return {format:'smss-identified-fund-sheet-v1',...scope,month,role:doc.role,schoolName:doc.schoolName,schoolAddress:doc.schoolAddress,monthName:doc.monthName,revision:doc.revision,complete:true,report:identifiedFundSheet(doc,fundId,{...scope,syntheticOnly:true,rows}),emulatorOnly:true,postingAuthorized:false,paymentAuthorized:false};
+  const report=identifiedFundSheet(doc,fundId,{...scope,syntheticOnly:true,rows}),readiness=fundImportReadiness(report);
+  return {format:'smss-identified-fund-sheet-v1',...scope,month,role:doc.role,schoolName:doc.schoolName,schoolAddress:doc.schoolAddress,monthName:doc.monthName,revision:doc.revision,complete:true,report,readiness,emulatorOnly:true,postingAuthorized:false,paymentAuthorized:false};
  },{readOnly:true});
 }
