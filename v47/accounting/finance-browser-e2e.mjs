@@ -396,6 +396,21 @@ try{
  await pab.locator('#pdStatus').getByText(/Online Entry मस्यौदा/).waitFor();fiok(!(await pab.locator('#pdPreview').textContent()).includes('012345678'));
  fiok((await db.collection(payrollRoot+'/fund_identifier_audit').get()).size===3);fiok((await db.doc(payrollYear).get()).data().revision===0);
  console.log('PASS '+fiChecks+' fund identifiers browser review, separate export and auditor privacy assertions');
+ let irdChecks=0;const irdo=x=>{assert.ok(x);irdChecks++};
+ await pmp.locator('#pdKind').selectOption('irdReview');await pmp.locator('#pdLoad').click();
+ await pmp.locator('#pdStatus').getByText(/भुक्तानी विवरण भरेर/).waitFor();
+ irdo(await pmp.locator('#irdRows article').count()===1);irdo(await pmp.locator('#pdExcel').isDisabled());
+ const ir=pmp.locator('#irdRows article').first();irdo((await ir.textContent()).includes('PAN स्वीकृत'));
+ await ir.locator('[data-field=date]').fill('2083-04-30');await ir.locator('[data-field=payment]').fill('1');await ir.locator('[data-field=type]').fill('Synthetic TDS type');await ir.locator('[data-field=reference]').fill('Synthetic payroll payment');
+ await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/कागजात बनाउन अनुमति/).waitFor();irdo(await pmp.locator('#pdExcel').isDisabled());
+ await ir.locator('[data-field=payment]').fill('61669.80');await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/IRD रुजु मस्यौदा/).waitFor();
+ irdo((await pmp.locator('#pdPreview').textContent()).includes('012345678'));irdo((await pmp.locator('#pdStatus').textContent()).includes('1,000.00'));
+ const idl=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();const ifile=await idl;irdo(ifile.suggestedFilename()==='ird-review-draft-2083-04.xlsx');irdo((await readFile(await ifile.path())).subarray(0,2).toString()==='PK');
+ await ir.locator('[data-field=type]').fill('');irdo(await pmp.locator('#pdExcel').isDisabled());
+ await pab.locator('#pdKind').selectOption('irdReview');await pab.locator('#pdLoad').click();await pab.locator('#pdStatus').getByText(/कागजात बनाउन अनुमति/).waitFor();irdo(await pab.locator('#irdRows article').count()===0);irdo(await pab.locator('#pdExcel').isDisabled());
+ irdo((await db.doc(payrollYear).get()).data().revision===0);
+ console.log('PASS '+irdChecks+' IRD review input, validation, Excel and auditor privacy assertions');
+
 
 
 
