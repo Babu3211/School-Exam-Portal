@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 execFileSync(process.execPath,['v47/build-hosting.mjs'],{stdio:'inherit'});
 const names=await readdir('v47/dist');
 const accountingNames=await readdir('v47/dist/accounting');
-const expectedAccounting=['dashboard-preview.html','dashboard-gate.mjs','preview-access.mjs','dashboard-preview.mjs','unified-preview.mjs','voucher-draft.mjs','advance-preview.mjs','deposit-preview.mjs','journal-preview.mjs','stock-salary-ui.mjs','inventory-preview.mjs','payroll-preview.mjs','review-ui.mjs','review-with-projection.mjs','review-preview.mjs','settings-preview.mjs','report-preview.mjs','bank-reconciliation-ui.mjs','bank-reconciliation-preview.mjs'];
+const expectedAccounting=['dashboard-preview.html','dashboard-gate.mjs','preview-access.mjs','dashboard-preview.mjs','unified-preview.mjs','voucher-draft.mjs','advance-preview.mjs','deposit-preview.mjs','journal-preview.mjs','stock-salary-ui.mjs','inventory-preview.mjs','payroll-preview.mjs','review-ui.mjs','review-with-projection.mjs','review-preview.mjs','settings-preview.mjs','report-preview.mjs','bank-reconciliation-ui.mjs','bank-reconciliation-preview.mjs','transaction-import-ui.mjs','transaction-import-preview.mjs'];
 assert.deepEqual([...accountingNames].sort(),[...expectedAccounting].sort(),'Only reviewed Accounting preview assets may be hosted');
 const publicNames=new Set([...names,...accountingNames.map(n=>'accounting/'+n)]);
 
