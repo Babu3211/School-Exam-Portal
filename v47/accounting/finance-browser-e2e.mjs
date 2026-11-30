@@ -54,7 +54,7 @@ try{
   if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE].includes(req.url))return financeHttp(req,res);
   try{
    const path=(req.url??'').split('?')[0].slice(1);
-   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs','accounting/nepal-payroll-documents-ui.mjs','accounting/nepal-payroll-monthly-documents.mjs','accounting/nepal-payroll-2083.mjs','accounting/nepal-payroll-bank-settings-ui.mjs'].includes(path)){
+   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs','accounting/nepal-payroll-documents-ui.mjs','accounting/nepal-payroll-monthly-documents.mjs','accounting/nepal-payroll-2083.mjs','accounting/nepal-payroll-bank-settings-ui.mjs','accounting/nepal-salary-demand-draft.mjs'].includes(path)){
     res.setHeader('Content-Type',path.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');
     return res.end(await readFile(join('v47',path)));
    }
@@ -336,6 +336,12 @@ try{
  await pab.locator('#payrollDocuments summary').click();await pab.locator('#pdKind').selectOption('bank');await pab.locator('#pdLoad').click();await pab.locator('#pdStatus').getByText(/लेखापरीक्षकका लागि बैंक खाता निर्यात उपलब्ध छैन/).waitFor();dok(await pab.locator('#pdExcel').isDisabled());dok(!(await pab.locator('#payrollDocuments').textContent()).includes('00000123'));
  dok((await db.doc(payrollYear).get()).data().revision===0);dok(await pmp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  console.log('PASS '+docChecks+' whole-month payroll document, bank letter, payslip, print action and XLSX browser assertions');
+ let demandChecks=0;const demok=x=>{assert.ok(x);demandChecks++};
+ await pmp.locator('#pdKind').selectOption('demand');await pmp.locator('#pdAnnual').fill('100000');await pmp.locator('#pdReleased').fill('50000');await pmp.locator('#pdBudgetRef').fill('Synthetic approved budget');await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/कागजात बनाउन अनुमति/).waitFor();demok(await pmp.locator('#pdExcel').isDisabled());
+ await pmp.locator('#pdAnnual').fill('1000000');await pmp.locator('#pdLoad').click();await pmp.locator('#pdPreview').getByText(/शिक्षक तलब माग फाराम — परीक्षण मस्यौदा/).waitFor();demok(await pmp.locator('#pdPreview th').count()===21);demok((await pmp.locator('#pdPreview').textContent()).includes('79,669.80'));
+ const demdl=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();const demfile=await demdl;demok(demfile.suggestedFilename()==='salary-demand-draft-2083-04.xlsx');demok((await readFile(await demfile.path())).subarray(0,2).toString()==='PK');
+ console.log('PASS '+demandChecks+' salary demand draft budget limit and Excel browser assertions');
+
  for(const item of [pm,ph,auditProfile]){psok(item.errors.length===0);psok(await item.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await item.context.close();}
  console.log('PASS '+psChecks+' salary settings browser setup, conditional fields and independent approval assertions');
 
