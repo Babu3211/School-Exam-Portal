@@ -37,5 +37,11 @@ export async function connectFinanceIdentity(){
   return s;
  }
  const touch=()=>{if(verified&&Date.now()-lastActivity<3600000)lastActivity=Date.now();};
- return {login,logout,reverify,touch,isExpired:()=>!verified||Date.now()-lastActivity>=3600000,observe:fn=>authSdk.onAuthStateChanged(auth,user=>{if(!user){verified=null;lastActivity=0;fn(null);}})};
+ async function verifiedToken(){
+  const s=await reverify(),request=epoch,user=auth.currentUser;
+  const token=await user.getIdToken();
+  if(request!==epoch||!verified||verified.uid!==s.uid||auth.currentUser?.uid!==s.uid)throw Error('Login changed');
+  return token;
+ }
+ return {login,logout,reverify,verifiedToken,touch,isExpired:()=>!verified||Date.now()-lastActivity>=3600000,observe:fn=>authSdk.onAuthStateChanged(auth,user=>{if(!user){verified=null;lastActivity=0;fn(null);}})};
 }
