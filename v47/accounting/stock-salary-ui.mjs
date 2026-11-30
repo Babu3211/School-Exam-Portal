@@ -1,7 +1,7 @@
 import {previewInventory} from './inventory-preview.mjs';
 import {previewPayroll} from './payroll-preview.mjs';
 import {amountToPaisa} from './voucher-draft.mjs';
-export function mountStockAndSalary({scope,el,val,fmt,node,table,opts}){
+export function mountStockAndSalary({scope,el,val,fmt,node,table,opts,download}){
  const items=[['desk','डेस्क','durable'],['computer','कम्प्युटर','durable'],['paper','कापी','consumable']].map(([id,name,type])=>({schoolId:scope.schoolId,id,name,type,unit:'थान',active:true}));
  const custodians=[['room','नमुना कक्षाकोठा'],['office','नमुना कार्यालय']].map(([id,name])=>({schoolId:scope.schoolId,id,name,active:true}));
  const staff=[['teacher','नमुना शिक्षक'],['staff','नमुना कर्मचारी']].map(([id,name])=>({schoolId:scope.schoolId,id,name,active:true}));
@@ -46,6 +46,25 @@ export function mountStockAndSalary({scope,el,val,fmt,node,table,opts}){
   const next=[...salary,entry],p=salaryPreview(next,month);salary=next;renderSalary(p);el('payrollForm').reset();el('payrollMonth').value=month;
  }catch(err){el('payrollError').textContent=err.message;}});
  for(const id of ['inventoryPrint','payrollPrint'])el(id).addEventListener('click',()=>window.print());
+ if(typeof download==='function'){
+  el('inventoryExcel').addEventListener('click',()=>{try{
+   const p=stockPreview(stock),headers=['स्थिति','आर्थिक वर्ष','मिति सम्म','विवरण प्रकार','सामान','एकाइ','मिति','प्रमाण','कारोबार / जिम्मा','विवरण','परिमाण','स्टोर बाँकी','जिम्मा बाँकी','कुल बाँकी','खपत','मिनाहा','कुल खरिद रु.'];
+   const prefix=r=>['परीक्षण — आधिकारिक होइन',scope.fiscalYear,p.asOf,'',r.name,r.unit];
+   const rows=p.register.flatMap(r=>[
+    [...prefix(r).map((v,i)=>i===3?'सारांश':v),'','','','',null,r.warehouseQty,r.assignedQty,r.totalOnHandQty,r.consumedQty,r.disposedQty,r.purchasePaisa/100],
+    ...r.custody.map(c=>[...prefix(r).map((v,i)=>i===3?'जिम्मा':v),'','',c.name,'',c.quantity,null,null,null,null,null,null]),
+    ...r.entries.map(e=>[...prefix(r).map((v,i)=>i===3?'कारोबार':v),e.date,e.reference,({opening:'सुरु मौज्दात',purchase:'खरिद',donation:'सहयोग',issue:'वितरण',return:'फिर्ता',dispose:'मिनाहा'})[e.kind],e.description,e.quantity,e.warehouseQty,e.assignedQty,null,null,null,null])
+   ]);
+   download(headers,rows,'Inventory Preview','inventory');el('inventoryError').textContent='';
+  }catch(e){el('inventoryError').textContent='Excel तयार भएन: '+e.message;}});
+  el('payrollExcel').addEventListener('click',()=>{try{
+   const p=salaryPreview(salary),keys=['basicPaisa','allowancePaisa','grossPaisa','deductionPaisa','netPaisa','employerContributionPaisa','totalEmployerCostPaisa'];
+   const headers=['स्थिति','आर्थिक वर्ष','महिना','कर्मचारी','विवरण प्रकार','शीर्षक','तलब रु.','भत्ता रु.','कुल रु.','कट्टी रु.','खुद तलब रु.','विद्यालय योगदान रु.','कुल लागत रु.','शीर्षक रकम रु.'];
+   const prefix=(name,type,title)=>['परीक्षण — भुक्तानी होइन',scope.fiscalYear,p.month,name,type,title];
+   const rows=[...p.rows.flatMap(r=>[[...prefix(r.staffName,'सारांश',''),...keys.map(k=>r[k]/100),null],...r.lines.map(l=>[...prefix(r.staffName,'शीर्षक',l.name),...keys.map(()=>null),l.amountPaisa/100])]),[...prefix('जम्मा','सारांश',''),...keys.map(k=>p.totals[k]/100),null]];
+   download(headers,rows,'Payroll Preview','payroll-'+p.month);el('payrollError').textContent='';
+  }catch(e){el('payrollError').textContent='Excel तयार भएन: '+e.message;}});
+ }
  inventoryFields();renderInventory();renderSalary();
  return {reset(){stock=[];salary=[];el('inventoryForm').reset();el('payrollForm').reset();el('inventoryError').textContent='';el('payrollError').textContent='';inventoryFields();renderInventory();renderSalary();}};
 }
