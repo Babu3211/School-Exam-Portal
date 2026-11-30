@@ -1,0 +1,19 @@
+// CANDIDATE FRAGMENT ONLY: insert inside existing match /schools/{sid}.
+// Not a standalone ruleset. Do not deploy this file.
+// Finance identity is independent from activeMember(sid) and cannot grant academic access.
+match /accounting_members/{uid} {
+  allow get: if loggedIn() && activeSchool(sid)
+    && request.auth.uid == uid
+    && resource.data.keys().hasOnly(['schoolId','uid','role','active'])
+    && resource.data.schoolId == sid && resource.data.uid == uid
+    && resource.data.active == true
+    && resource.data.role in ['accountant','approver','auditor'];
+  allow list, create, update, delete: if false;
+}
+// Explicitly locked finance collections until a separately tested write design exists.
+match /accounting_years/{document=**} {
+  allow read, write: if false;
+}
+match /accounting_audit/{document=**} {
+  allow read, write: if false;
+}
