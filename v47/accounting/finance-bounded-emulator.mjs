@@ -1,6 +1,7 @@
 // Bounded document reads against the local demo emulator only.
 // The whole-year sandbox and live Firestore rules remain unchanged.
 import {financeStoragePaths} from './finance-storage-plan.mjs';
+import {subledgerTarget} from './finance-bounded-subledger.mjs';
 import {planBoundedOrdinary} from './finance-bounded-ordinary.mjs';
 import {verifyFinanceEmulatorToken} from './finance-auth-transaction-emulator.mjs';
 import {FINANCE_DEMO_PROJECT} from './finance-transaction-emulator.mjs';
@@ -12,7 +13,13 @@ export async function commitBoundedEmulator({db,schoolId,fiscalYear,actorUid,com
   const initial=[p.school,p.grants+'/'+actorUid,p.year,p.records+'/'+command.recordId];
   const snapshots=await tx.getAll(...initial.map(path=>db.doc(path)));
   const [school,grant,year,record]=snapshots.map(s=>s.data());
-  const plan=planBoundedOrdinary({schoolId,fiscalYear,actorUid,school,grant,year,old:record??null,command,serverTime:new Date().toISOString()});
+  let linked=null,linkedReads=0;
+  if(year?.mode==='bounded-subledger-sandbox-v1'&&command.action!=='return'){
+   const source=['create','edit'].includes(command.action)?command.source:record?.source;
+   const target=subledgerTarget(source);
+   if(target){linked=(await tx.get(db.doc(p.year+'/subledgers/'+target.key))).data()??null;linkedReads=1;}
+  }
+  const plan=planBoundedOrdinary({schoolId,fiscalYear,actorUid,school,grant,year,old:record??null,linked,command,serverTime:new Date().toISOString()});
   const audit=plan.changes.find(c=>c.path.startsWith(p.audit+'/'));
   const extra=[...new Set([plan.referencePath,plan.previousReferencePath,audit.path].filter(Boolean))];
   const checked=await tx.getAll(...extra.map(path=>db.doc(path)));
@@ -31,7 +38,7 @@ export async function commitBoundedEmulator({db,schoolId,fiscalYear,actorUid,com
    else if(change.op==='delete-reference')tx.delete(ref);
    else throw Error('Unknown operation');
   }
-  return {record:plan.record,summary:plan.summary,yearRevision:plan.year.revision,recordCount:plan.year.recordCount,documentReads:initial.length+extra.length,documentWrites:plan.changes.length,emulatorOnly:true,postingAuthorized:false};
+  return {record:plan.record,summary:plan.summary,yearRevision:plan.year.revision,recordCount:plan.year.recordCount,documentReads:initial.length+extra.length+linkedReads,documentWrites:plan.changes.length,emulatorOnly:true,postingAuthorized:false};
  });
 }
 export async function commitVerifiedBoundedEmulator({auth,db,idToken,request}){
