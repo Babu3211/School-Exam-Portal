@@ -14,6 +14,7 @@ import {commitTrustedOfficialClassPublication} from './server-official-publicati
 import {fingerprintConfiguredClassReview} from './server-class-review-fingerprint.mjs';
 import {officialClassPointerId} from './server-publication-authoritative-preflight.mjs';
 import {previewOneShotPublication,executeOneShotPublication} from './server-one-shot-publication-proof.mjs';
+import {prepareOperatorPublicationPackets} from './server-operator-publication-packets.mjs';
 import {reviewOrSaveAtomicClassAttendance} from './server-atomic-class-attendance.mjs';
 import {createV47NodeAtomicAttendanceHandler} from '../src/v47/node-atomic-attendance-handler.mjs';
 import {loadCommittedOfficialClassMarks} from './server-official-marks-firestore-loader.mjs';
@@ -360,6 +361,32 @@ try{
  const preview=await previewOneShotPublication(oneShot);
  assert.equal(preview.committed,false);assert.equal(preview.rosterCount,count);
  assert.equal(preview.expectedPreviousId,latestPublication);
+ // Exercise the exact live read-only operator packet adapter on a nonempty
+ // real Admin SDK emulator inventory, before invoking the existing proof.
+ await db.doc(root).update({rosterManifestMode:'ready'});
+ const inspectPackets=()=>prepareOperatorPublicationPackets({firestore:db,schoolId});
+ const packetBefore=await inspectPackets();
+ const packet=packetBefore.packets.find(p=>p.confirmation.classId===classId&&p.confirmation.subjectId===subjectId&&p.confirmation.examId===examId);
+ assert.ok(packet,'Reviewed class must produce an operator packet');
+ assert.deepEqual(packet.confirmation,preview.confirmation);
+ assert.equal(packet.expectedPreviousId,preview.expectedPreviousId);
+ assert.equal(packet.rosterCount,count);
+ assert.equal(packetBefore.readOnly,true);
+ assert.equal(packetBefore.writeAuthorized,false);
+ assert.equal(packetBefore.publicationAuthorized,false);
+ assert.equal(packetBefore.queue.liveQuotaVerified,false);
+ assert.ok(packetBefore.blocked.includes('authoritative_review_not_ready'),'Unreviewed second class must stay blocked');
+ assert.deepEqual(Object.keys(packet).sort(),['confirmation','expectedPreviousId','rosterCount']);
+ const packetState=JSON.stringify(packetBefore);
+ assert.equal(JSON.stringify(await inspectPackets()),packetState,'Repeated read must be deterministic');
+ // A new draft revision, even with identical values, invalidates the packet.
+ await draftRef.update({revision:3});
+ const stalePackets=await inspectPackets();
+ assert.equal(stalePackets.packets.some(p=>p.confirmation.classId===classId&&p.confirmation.subjectId===subjectId&&p.confirmation.examId===examId),false);
+ await draftRef.update({revision:2});
+ assert.equal(JSON.stringify(await inspectPackets()),packetState);
+ assert.equal((await pointerRef.get()).data().publicationId,latestPublication);
+ console.log('PASS nonempty operator packets: exact preview fingerprint and pointer, unreviewed/stale drafts blocked, deterministic read-only output');
  const request={...oneShot,confirmation:preview.confirmation,expectedPreviousId:preview.expectedPreviousId,approval:'PUBLISH REVIEWED SYNTHETIC CLASS'};
  const beforeStages=(await db.collection(path('marks_staging')).get()).size;
  await assert.rejects(executeOneShotPublication({...request,approval:''}),/approval/);
