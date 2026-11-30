@@ -38,7 +38,7 @@ export function projectPayrollLedger({year,journals,mapping}){
  const balance=r=>add(r.openingDebitPaisa,r.debitPaisa)-add(r.openingCreditPaisa,r.creditPaisa);
  // Track each payroll month's withholding separately, never use another
  // month's liability or opening balances to cover a missing payment.
- const payables=new Map(),monthly=new Map(),bankRows=[];
+ const payables=new Map(),monthly=new Map(),bankRows=[],monthlyAccounts=new Map();
  let payrollExpensePaisa=0,payrollBankOutflowPaisa=0;
  for(const v of vouchers){
   const month=v.date.slice(0,7),m=monthly.get(month)??{month,expensePaisa:0,bankOutflowPaisa:0,deductionCreditPaisa:0,deductionDebitPaisa:0};
@@ -46,6 +46,8 @@ export function projectPayrollLedger({year,journals,mapping}){
    const r=ledger.get(l.accountId);if(!r)fail();
    r.debitPaisa=add(r.debitPaisa,l.debitPaisa);r.creditPaisa=add(r.creditPaisa,l.creditPaisa);
    r.payrollDebitPaisa=add(r.payrollDebitPaisa,l.debitPaisa);r.payrollCreditPaisa=add(r.payrollCreditPaisa,l.creditPaisa);
+   const k=month+'|'+r.accountId,ma=monthlyAccounts.get(k)??{month,accountId:r.accountId,name:r.name,type:r.type,debitPaisa:0,creditPaisa:0};
+   ma.debitPaisa=add(ma.debitPaisa,l.debitPaisa);ma.creditPaisa=add(ma.creditPaisa,l.creditPaisa);monthlyAccounts.set(k,ma);
    if(r.type==='expense'){
     const budget=year.budgets.find(b=>b.accountId===r.accountId);
     if(!budget||r.debitPaisa>budget.approvedPaisa||l.creditPaisa)fail();
@@ -69,5 +71,5 @@ export function projectPayrollLedger({year,journals,mapping}){
  const outstandingPaisa=[...payables.values()].reduce(add,0);
  const totalExpected=journals.reduce((n,j)=>add(n,j.outstandingPaisa),0);
  if(debitPaisa!==creditPaisa||outstandingPaisa!==totalExpected||payrollExpensePaisa!==add(payrollBankOutflowPaisa,outstandingPaisa))fail();
- return {schoolId,fiscalYear,asOf,baseRevision:year.revision,ledger:rows,bankRows,monthly:[...monthly.values()],budget:year.budgets.map(b=>({...b,expensePaisa:ledger.get(b.accountId).debitPaisa,remainingPaisa:b.approvedPaisa-ledger.get(b.accountId).debitPaisa})),payrollExpensePaisa,payrollBankOutflowPaisa,outstandingPaisa,summary:{expensePaisa:add(base.expensePaisa,payrollExpensePaisa),cashBankPaisa:base.cashBankPaisa-payrollBankOutflowPaisa},trialBalance:{debitPaisa,creditPaisa,balanced:true},previewOnly:true,syntheticOnly:true,officialReport:false,accountMappingVerified:false,postingAuthorized:false,paymentAuthorized:false,executionAllowed:false};
+ return {schoolId,fiscalYear,asOf,baseRevision:year.revision,payrollMonths:[...months].sort(),ledger:rows,bankRows,monthly:[...monthly.values()],monthlyAccounts:[...monthlyAccounts.values()],budget:year.budgets.map(b=>({...b,baseExpensePaisa:ledger.get(b.accountId).debitPaisa-ledger.get(b.accountId).payrollDebitPaisa,payrollExpensePaisa:ledger.get(b.accountId).payrollDebitPaisa,expensePaisa:ledger.get(b.accountId).debitPaisa,remainingPaisa:b.approvedPaisa-ledger.get(b.accountId).debitPaisa})),payrollExpensePaisa,payrollBankOutflowPaisa,outstandingPaisa,summary:{expensePaisa:add(base.expensePaisa,payrollExpensePaisa),cashBankPaisa:base.cashBankPaisa-payrollBankOutflowPaisa},trialBalance:{debitPaisa,creditPaisa,balanced:true},previewOnly:true,syntheticOnly:true,officialReport:false,accountMappingVerified:false,postingAuthorized:false,paymentAuthorized:false,executionAllowed:false};
 }
