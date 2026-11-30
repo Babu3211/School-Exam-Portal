@@ -24,11 +24,21 @@ export const TEACHER_SCALE_2083=Object.freeze([
  ['primary-legacy-2','प्राथमिक दुई विषयसम्म एसएलसी अनुत्तीर्ण',30373,6,1012,36445],
  ['primary-legacy-more','प्राथमिक दुई विषयभन्दा बढी एसएलसी अनुत्तीर्ण',28690,6,956,34426]
 ].map(([id,name,base,maxGrades,grade,max])=>Object.freeze({id,name,basePaisa:base*100,maxGrades,gradePaisa:grade*100,maxPaisa:max*100})));
+// Informational grant references only, never automatic salary defaults.
+// The 2083-05-03 decision and implementation coverage differ in reports.
+// Require the school's applicable official grant-release letter for fixed pay.
+export const GRANT_REFERENCE_2083=Object.freeze({
+ decisionDate:'2083-05-03',
+ sources:Object.freeze(['https://radionepalonline.com/2026/08/19/728428.html','https://gorkhapatraonline.com/index.php/news/219085','https://www.nuwakotpukar.com/2026/08/24/3699/','https://www.edusawal.com/detail/5295']),
+ teachingGrant:Object.freeze([{level:'secondary-9-10',reportedMonthlyPaisa:4805800},{level:'basic-6-8',reportedMonthlyPaisa:3820300}].map(Object.freeze)),
+ support:Object.freeze([{appointment:'ecd',reportedDecisionPaisa:1700000,reportedAlternativePaisa:1500000},{appointment:'schoolAssistant',reportedDecisionPaisa:2000000,reportedAlternativePaisa:1800000},{appointment:'officeHelper',reportedDecisionPaisa:1500000,reportedAlternativePaisa:1300000}].map(Object.freeze)),
+ requiresVerifiedRelease:true,automaticApplication:false
+});
 export const APPOINTMENT_TYPES=Object.freeze({
  permanent:'स्थायी',temporary:'अस्थायी',contract:'करार',relief:'राहत',teachingGrant:'शिक्षण सहयोग अनुदान',
  higherSecondary:'कक्षा ११–१२',technical:'प्राविधिक धार',ecd:'बालविकास सहजकर्ता',municipal:'पालिका शिक्षक',
  privateSource:'निजी स्रोत',schoolAssistant:'विद्यालय सहायक/लेखापाल',officeHelper:'कार्यालय सहयोगी',
- partTime:'आंशिक/घण्टी शिक्षक',substitute:'सट्टा शिक्षक',other:'अन्य स्वीकृत नियुक्ति'
+ partTime:'आंशिक/घण्टी शिक्षक',substitute:'सट्टा शिक्षक',volunteer:'स्वयंसेवक शिक्षक',cook:'विद्यालय भान्छे',specialEducation:'विशेष शिक्षा शिक्षक',resourceTeacher:'स्रोत कक्षा शिक्षक',supportStaff:'अन्य सहयोगी कर्मचारी',other:'अन्य स्वीकृत नियुक्ति'
 });
 export const PAYROLL_COMPONENTS=Object.freeze([
  ['grade','ग्रेड','earning'],['incentive','प्रोत्साहन भत्ता','earning'],['dearness','महँगी भत्ता','earning'],
