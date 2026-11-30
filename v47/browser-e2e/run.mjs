@@ -791,6 +791,12 @@ try{
    await page.locator('#review').click();await wait(page,()=>document.getElementById('adminDraftStatus').textContent.includes('फरक अङ्क भएका विद्यार्थी: 0'));
    assert.equal(await page.locator('#copyDraft').isDisabled(),true);
    assert.equal(await page.locator('#exportDraft').isEnabled(),true);
+   assert.deepEqual((await page.locator('#reviewRows tr').first().locator('td').allTextContents()).slice(-3),['5','18','18']);
+   const teacherReviewDownload=page.waitForEvent('download',{timeout:30000});
+   await page.locator('#exportDraft').click();
+   const teacherReviewFile=await teacherReviewDownload;
+   assert.match((await readFile(await teacherReviewFile.path())).toString(),/<c r="L2"><v>18<\/v><\/c>/);
+   assert.equal((await db.doc(teacherDraft).get()).data().entries[0].totalObtained,23);
    assert.equal((await db.doc(adminDraft).get()).data().revision,1);
    assert.deepEqual((await db.doc(legacy).get()).data(),original);
    assert.equal((await db.doc('schools/'+schools[1].sid+'/class_mark_drafts/1_math_final').get()).exists,false);
@@ -1153,6 +1159,14 @@ try{
    await wait(page,()=>!document.getElementById('serverReviewMarks').disabled);
    assert.match(await page.locator('#classDraftStatus').textContent(),/Revision 1 restored/);
    assert.equal(await page.locator('#prefillAdminLegacy').isDisabled(),true,'Saved Admin Draft cannot be replaced by V46 prefill');
+   await page.locator('#inspectClassMarks').click();
+   await wait(page,()=>!document.getElementById('downloadClassReviewExcel').disabled);
+   const primaryReviewDownload=page.waitForEvent('download',{timeout:30000});
+   await page.locator('#downloadClassReviewExcel').click();
+   const primaryReviewFile=await primaryReviewDownload;
+   assert.match((await readFile(await primaryReviewFile.path())).toString(),/<c r="F2"><v>18<\/v><\/c>/);
+   assert.equal((await db.doc(adminDraft).get()).data().entries[0].totalObtained,23);
+   console.log('PASS primary achievement review browser: count 5, obtained 18, both actual XLSX downloads and table show 18, persisted sum 23 untouched');
    // The actual Spark Preview has no Node API. Test both a static HTML
    // fallback and a genuine read-only runtime before the enabled emulator.
    const runtimePattern='**/api/v47/runtime-status';
