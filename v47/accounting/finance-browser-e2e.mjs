@@ -432,6 +432,24 @@ try{
  lgo(JSON.stringify((await db.doc(payrollYear).get()).data())===JSON.stringify(lgYear)||JSON.stringify((await db.doc(payrollYear).get()).data().totals)===JSON.stringify(lgYear.totals));
  lgo((await db.doc(payrollYear).get()).data().revision===0);
  console.log('PASS '+ledgerChecks+' payroll ledger mapping, missing accounts, budget, XLSX and no-posting browser assertions');
+ let ytdChecks=0;const yt=x=>{assert.ok(x);ytdChecks++};
+ await pmp.locator('#ledgerPeriod').selectOption('through');yt(await pmp.locator('#pdExcel').isDisabled());
+ await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/खाता छनोट गरी/).waitFor();
+ await pmp.locator('#ledgerMapping select[data-role="bank-clearing"]').selectOption('bank');
+ await pmp.locator('#ledgerMapping select[data-role="salary-expense"]').selectOption('salary');
+ await pmp.locator('#ledgerMapping select[data-role="deduction-payable:tax"]').selectOption('tax');
+ await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/तलबसहित लेखा मस्यौदा/).waitFor();
+ yt((await pmp.locator('#pdStatus').textContent()).includes('1 महिना'));yt((await pmp.locator('#pdPreview').textContent()).includes('साउनदेखि'));
+ // The next month falls beyond the cutoff; no partial data may masquerade as an annual report.
+ await pmp.locator('#pdMonth').selectOption('2083-05');await pmp.locator('#pdLoad').click();
+ await pmp.locator('#pdStatus').getByText(/कागजात बनाउन अनुमति/).waitFor();yt(await pmp.locator('#pdExcel').isDisabled());
+ // Even with the cutoff extended, May has no complete approved payroll.
+ await db.doc(payrollYear).update({asOf:'2083-05-30'});
+ await pmp.locator('#ledgerReload').click();await pmp.locator('#pdStatus').getByText(/कागजात बनाउन अनुमति/).waitFor();
+ yt(await pmp.locator('#pdExcel').isDisabled());yt((await db.doc(payrollYear).get()).data().revision===0);
+ yt(JSON.stringify((await db.doc(payrollYear).get()).data().totals)===JSON.stringify(lgYear.totals));
+ console.log('PASS '+ytdChecks+' fiscal year-to-date payroll UI and incomplete-month denial assertions');
+
 
 
 
