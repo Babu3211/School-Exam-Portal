@@ -4,6 +4,7 @@ import {readBoundedFinancePage} from './finance-bounded-page-emulator.mjs';
 import {readAuxiliaryPage} from './finance-auxiliary-page-emulator.mjs';
 import {auxiliaryExcelPage} from './finance-auxiliary-report.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
+import {readSalaryProfilePage} from './nepal-payroll-profile-page-emulator.mjs';
 import {commitSalaryProfileEmulator} from './nepal-payroll-profile-emulator.mjs';
 import {commitAuxiliaryEmulator} from './finance-auxiliary-emulator.mjs';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
@@ -239,6 +240,19 @@ try{
  vok((await db.collection(policyPath+'/profile_audit').get()).size===9);
  vok((await get(p.year)).revision===rev);
  console.log('PASS '+settingsChecks+' salary profile maker-checker, effective period and immutable approved payroll assertions');
+ let profilePageChecks=0;const profileOk=x=>{assert.ok(x);profilePageChecks++},profileNo=async f=>{await assert.rejects(f);profilePageChecks++};
+ const readProfiles=(token,view,extra={})=>readSalaryProfilePage({auth,db,idToken:token,request:{...scope,view,...extra}});
+ const approvedProfiles=await readProfiles(audit,'approved',{pageSize:1});
+ profileOk(approvedProfiles.rows.length===1);profileOk(!!approvedProfiles.nextCursor);
+ const nextProfile=await readProfiles(audit,'approved',{pageSize:1,cursor:approvedProfiles.nextCursor});
+ profileOk(nextProfile.rows.length===1);profileOk(nextProfile.rows[0].id!==approvedProfiles.rows[0].id);profileOk(nextProfile.nextCursor===null);
+ profileOk(!Object.hasOwn(approvedProfiles,'staff'));profileOk((await readProfiles(maker,'own')).scales.length===11);
+ const apr=await readProfiles(maker,'monthly',{month:'2083-04'}),jan=await readProfiles(maker,'monthly',{month:'2083-10'});
+ profileOk(apr.rows.find(x=>x.staffId==='staff2').id==='ecd-profile');profileOk(jan.rows.find(x=>x.staffId==='staff2').id==='future-profile');profileOk(!Object.hasOwn(apr.rows[0],'fixedPaisa'));
+ await profileNo(()=>readProfiles(audit,'own'));await profileNo(()=>readProfiles(head,'monthly',{month:'2083-04'}));await profileNo(()=>readProfiles(outsider,'approved'));await profileNo(()=>readProfiles(maker,'approved',{cursor:approvedProfiles.nextCursor}));
+ await profileNo(()=>readProfiles(maker,'approved',{schoolId:'000000052'}));
+ console.log('PASS '+profilePageChecks+' role-scoped salary profile list and monthly selection emulator assertions');
+
 
 
 
