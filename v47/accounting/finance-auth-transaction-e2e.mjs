@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE} from './finance-http-emulator.mjs';
 import {createRequire} from 'node:module';
 import {initializeApp as initClient,deleteApp as deleteClient} from 'firebase/app';
 import {getAuth as clientAuth,connectAuthEmulator,signInWithEmailAndPassword,signOut} from 'firebase/auth';
@@ -49,4 +52,33 @@ try{
  await auth.updateUser('auth-maker',{disabled:true});await reject(()=>call(maker.token,newRequest));
  ok((await get(p.year)).revision===3);ok((await get(other.year)).revision===0);
  console.log('PASS '+n+' authenticated finance emulator assertions');
+ const fresh=await login('auth-http-maker','accountant');
+ const handler=createFinanceEmulatorHttpHandler({auth,db}),server=createServer(handler);
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ const origin='http://127.0.0.1:'+server.address().port;
+ let httpChecks=0;const check=x=>{assert.ok(x);httpChecks++};
+ async function send({token=fresh.token,method='POST',contentType='application/json',body=JSON.stringify(newRequest),path=FINANCE_TEST_ROUTE,foreignOrigin}={}){
+  const headers={'Content-Type':contentType};if(token)headers.Authorization='Bearer '+token;if(foreignOrigin)headers.Origin=foreignOrigin;
+  const res=await fetch(origin+path,{method,headers,...(method==='POST'?{body}:{})});
+  return {status:res.status,body:await res.json(),cache:res.headers.get('cache-control')};
+ }
+ try{
+  check((await send({token:''})).status===401);
+  check((await send({token:'bad'})).status===403);
+  check((await send({method:'GET'})).status===405);
+  check((await send({contentType:'text/plain'})).status===415);
+  check((await send({body:'{broken'})).status===400);
+  check((await send({body:'x'.repeat(33000)})).status===413);
+  check((await send({foreignOrigin:'https://example.test'})).status===403);
+  check((await send({path:'/api/v47/accounting/transaction'})).status===404);
+  check((await send({token:outsider.token})).status===403);
+  check((await send({body:JSON.stringify({...newRequest,actorUid:'auth-head'})})).status===403);
+  check((await get(p.year)).revision===3);
+  const response=await send();check(response.status===200);check(response.cache==='no-store');check(response.body.recordId==='v2');check(response.body.status==='draft');check(response.body.yearRevision===4);check(response.body.postingAuthorized===false);check(!('approvedProjection' in response.body));check((await get(p.records+'/v2')).createdBy==='auth-http-maker');
+  check((await send()).status===403);check((await get(p.year)).revision===4);check((await get(other.year)).revision===0);
+  await put(p.grants+'/auth-http-maker',{schoolId,uid:'auth-http-maker',role:'accountant',active:false});check((await send({body:JSON.stringify({...newRequest,command:{...newRequest.command,expectedYearRevision:4,recordId:'v3',source:{...source,data:{...source.data,id:'v3',reference:'r3'}}}})})).status===403);
+  check((await get(p.year)).revision===4);
+  console.log('PASS '+httpChecks+' authenticated loopback finance HTTP assertions');
+ }finally{await new Promise(resolve=>server.close(resolve));}
+
 }finally{for(const app of clientApps){await signOut(clientAuth(app));await deleteClient(app)}await db.terminate();await deleteApp(admin);}
