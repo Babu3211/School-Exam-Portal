@@ -1082,18 +1082,29 @@ try{
       await review.page.locator('#reportSource').selectOption('configuredDraft');
       await review.page.locator('#load').click();await wait(review.page,()=>!document.getElementById('ledgerArea').hidden);
       const row=await review.page.locator('#gradeOutput tbody tr td').allTextContents();
-      assert.deepEqual(row.slice(0,7),['s1','Alpha Student',mode==='entry'?'गणित':'Mathematics','Recorded','200','200','100']);
+      const groupHeaders=await review.page.locator('#gradeOutput thead tr').first().locator('th').allTextContents();
+      assert.deepEqual(groupHeaders,['Student Details',mode==='entry'?'गणित':'Mathematics']);
+      const columnHeaders=await review.page.locator('#gradeOutput thead tr').last().locator('th').allTextContents();
+      assert.deepEqual(columnHeaders,mode==='entry'?['S.N.','Student ID','Student Name','IsAbsent','Assessment (137.5)','Project (62.5)']:['S.N.','Student ID','Student Name','Obtained','Full Marks']);
+      assert.deepEqual(row,mode==='entry'?['1','s1','Alpha Student','No','137.5','62.5']:['1','s1','Alpha Student','200','200']);
+      assert.equal(await review.page.locator('#gradeOutput thead tr').first().locator('th').last().getAttribute('colspan'),mode==='entry'?'3':'2');
       assert.match(await review.page.locator('#progress').textContent(),/1 दर्ता भएका विषयको Settings छैन/);
       assert.equal(await review.page.locator('#gradeOutput tbody tr').count(),1);
-      if(mode==='entry'){assert.equal(row[7],'Assessment / 137.5 — 137.5');assert.equal(row[8],'Project / 62.5 — 62.5')}
+      
       assert.equal(await review.page.locator('#configuredPageLabel').textContent(),'1–1 / 1');
       assert.equal(await review.page.locator('#sheetArea').isVisible(),false);
       assert.equal(await review.page.locator('#printSheet').isDisabled(),true);
       const dl=review.page.waitForEvent('download',{timeout:30000});await review.page.locator('#exportExcel').click();const file=await dl;
       assert.match(file.suggestedFilename(),/CONFIGURED-DRAFT-.*\.xlsx$/);
       const bytes=(await readFile(await file.path())).toString();
-      assert.match(bytes,/PRIVATE DRAFT — NOT FOR OFFICIAL USE/);assert.match(bytes,/<v>200<\/v>/);
-      if(mode==='entry'){assert.match(bytes,/137.5/);assert.match(bytes,/62.5/)}
+      assert.match(bytes,/PRIVATE DRAFT — NOT FOR OFFICIAL USE/);
+      if(mode==='entry'){
+       assert.match(bytes,/गणित — Assessment \(137\.5\)/);assert.match(bytes,/गणित — Project \(62\.5\)/);
+       assert.match(bytes,/<v>137\.5<\/v>/);assert.match(bytes,/<v>62\.5<\/v>/);
+      }else{
+       assert.match(bytes,/Mathematics — Obtained/);assert.match(bytes,/Mathematics — Full Marks/);
+       assert.equal((bytes.match(/<v>200<\/v>/g)||[]).length,2);
+      }
       await review.page.locator('#term').selectOption('final');
       assert.equal(await review.page.locator('#gradeOutput').textContent(),'');
       assert.equal(await review.page.locator('#exportExcel').isDisabled(),true);
@@ -1103,7 +1114,7 @@ try{
      assert.deepEqual((await db.doc(customSettingsPath).get()).data(),savedSettings);
      assert.equal((await db.doc(otherDraft).get()).exists,false);
      assert.deepEqual(review.errors,[]);assert.deepEqual(viewer.errors,[]);
-     console.log('PASS real browser configured Mark Ledger and Entry Ledger: original maxima, 200/200, Excel, no grade sheet, role gate and stale selection reset');
+     console.log('PASS real browser horizontal configured Mark Ledger and Entry Ledger: bilingual grouped headers, one student row, original maxima, 200/200, Excel, no grade sheet, role gate and stale selection reset');
     }finally{await Promise.all([db.doc(extraSubjectPath).delete(),db.doc(mathSubjectPath).set(mathBefore)]);await review.context.close();await viewer.context.close()}
    }finally{await Promise.all([customDraftPath,customSettingsPath,...extraPaths].map(path=>db.doc(path).delete()))}
    await page.locator('#term').selectOption('final');assert.deepEqual((await db.doc(settingPath).get()).data(),settingBefore);
