@@ -15,10 +15,11 @@ function sst(strings,count){const first=bytes(8);u32(first,0,count);u32(first,4,
 function font(){const name='Arial',b=bytes(16+name.length);u16(b,0,200);u16(b,4,0x7fff);u16(b,6,400);b[12]=0;b[14]=name.length;b[15]=0;for(let i=0;i<name.length;i++)b[16+i]=name.charCodeAt(i);return rec(0x0031,b);}
 function xf(style){const b=bytes(20);u16(b,4,style?0xfff5:0x0001);return rec(0x00e0,b);}
 function bound(offset,name){const b=bytes(8+name.length*2);u32(b,0,offset);b[6]=name.length;b[7]=1;b.set(wide(name),8);return rec(0x0085,b);}
-function biff(headers,rows,sheetName){
+function biff(headers,rows,sheetName,skipEmptyCells=false){
  if(!Array.isArray(headers)||!headers.length||headers.length>32||!Array.isArray(rows)||rows.length>500||rows.some(r=>!Array.isArray(r)||r.length!==headers.length)||typeof sheetName!=='string'||!sheetName.length||sheetName.length>31||/[\\/*?:\[\]\u0000-\u001f]/.test(sheetName))fail();
  const strings=[],index=new Map(),cells=[];let count=0;
  for(const [i,row] of [headers,...rows].entries())for(const [j,v] of row.entries()){
+  if(skipEmptyCells&&v==='')continue;
   if(typeof v==='number'){
    if(!Number.isFinite(v)||Math.abs(v)>Number.MAX_SAFE_INTEGER)fail();const b=bytes(14);u16(b,0,i);u16(b,2,j);u16(b,4,1);view(b).setFloat64(6,v,true);cells.push(rec(0x0203,b));
   }else{
@@ -51,6 +52,6 @@ function compound(workbook){
  for(let i=0;i<fatCount;i++)u32(f,(dir+1+i)*4,FAT);
  return out;
 }
-export function legacyExcelReviewWorkbook(headers,rows,{sheetName='Review draft'}={}){
- return new Blob([compound(biff(headers,rows,sheetName))],{type:'application/vnd.ms-excel'});
+export function legacyExcelReviewWorkbook(headers,rows,{sheetName='Review draft',skipEmptyCells=false}={}){
+ return new Blob([compound(biff(headers,rows,sheetName,skipEmptyCells))],{type:'application/vnd.ms-excel'});
 }
