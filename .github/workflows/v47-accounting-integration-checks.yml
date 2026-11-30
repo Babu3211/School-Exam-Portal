@@ -55,6 +55,10 @@ jobs:
         env:
           GCLOUD_PROJECT: demo-smss-v47-accounting
         run: npx firebase emulators:exec --project demo-smss-v47-accounting --config v47/firebase.browser-test.json --only auth,firestore "node v47/accounting/finance-auth-transaction-e2e.mjs"
+      - name: Bounded finance transaction emulator
+        env:
+          GCLOUD_PROJECT: demo-smss-v47-accounting
+        run: npx firebase emulators:exec --project demo-smss-v47-accounting --config v47/firebase.browser-test.json --only auth,firestore "node v47/accounting/finance-bounded-e2e.mjs"
       - name: Existing V47 tenant security regression
         run: npm run test:v47:emulator
       - name: Install pinned browser test dependencies
