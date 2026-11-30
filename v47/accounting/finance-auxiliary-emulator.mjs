@@ -23,7 +23,7 @@ export async function commitAuxiliaryEmulator({auth,db,idToken,request}){
   if(action==='create'?old||expectedRevision!==0:!old||old.schoolId!==schoolId||old.fiscalYear!==fiscalYear||old.module!==module||old.id!==recordId||old.revision!==expectedRevision||old.postingAuthorized!==false)fail();
   if(old&&['edit','submit'].includes(action)&&(old.createdBy!==actor||!['draft','returned'].includes(old.status)))fail();
   if(old&&['approve','return'].includes(action)&&(old.status!=='submitted'||old.createdBy===actor))fail();
-  if(action==='return'&&!text(request.reason))fail();
+  if(action==='return'&&!text(request.reason)||request.reason!==undefined&&request.reason!==''&&!text(request.reason))fail();
   const fresh=['create','edit'].includes(action),source=fresh?request.source:old.source;
   if(!source||source.schoolId!==schoolId||source.fiscalYear!==fiscalYear||!text(source.reference))fail();
   const revision=expectedRevision+1;if(!int(revision)||revision>50)fail();
@@ -40,7 +40,8 @@ export async function commitAuxiliaryEmulator({auth,db,idToken,request}){
    if(action!=='return'){
     if(events.length>=100||events.length&&source.date<events.at(-1).date)fail();
     projection=previewInventory({...scope,asOf:config.asOf,items:[item],custodians:config.custodians,events:[...events,source]});
-    aggregate={...scope,itemId:item.id,events:[...events,source],register:projection.register[0],previewOnly:true,postingAuthorized:false};
+    const {entries,...register}=projection.register[0];
+    aggregate={...scope,itemId:item.id,events:[...events,source],register,previewOnly:true,postingAuthorized:false};
    }
   }else{
    if(!exact(source,['schoolId','fiscalYear','month','staffId','basicPaisa','reference','lines'])||!id(source.staffId)||!/^\d{4}-\d{2}$/.test(source.month)||old&&(old.source.staffId!==source.staffId||old.source.month!==source.month)||!Array.isArray(source.lines)||source.lines.length>30||source.lines.some(l=>!exact(l,['componentId','amountPaisa']))||!Array.isArray(config.staff)||!Array.isArray(config.components)||config.staff.length>200||config.components.length>30)fail();
