@@ -16,8 +16,8 @@ export function mountBankEvidence({request,getContext,isBusy,lock}){
  function buttonState(){el('beSave').disabled=isBusy()||!page||el('beForm').hidden;}
  function render(){
   const c=getContext(),r=page.record,body=el('beRecord');
-  el('beSummary').replaceChildren(node('p','स्वीकृत खुद तलब रु. '+fmt(page.approvedNetPaisa)),node('p',page.complete?'सम्पूर्ण तलब स्वीकृत':'तलब स्वीकृति बाँकी'));
-  body.replaceChildren();el('beForm').reset();el('beForm').hidden=!(c.session.role==='accountant'&&page.complete&&page.yearStatus==='open'&&page.approvedNetPaisa>0&&(!r||r.own&&['draft','returned'].includes(r.status)));
+  el('beSummary').replaceChildren(node('p','स्वीकृत खुद तलब रु. '+fmt(page.approvedNetPaisa)),node('p',page.complete?(page.bankReady||c.session.role==='auditor'?'सम्पूर्ण तलब स्वीकृत':'बैंक खाता सेटिङ बाँकी'):'तलब स्वीकृति बाँकी'));
+  body.replaceChildren();el('beForm').reset();el('beForm').hidden=!(c.session.role==='accountant'&&page.complete&&page.bankReady&&page.yearStatus==='open'&&page.approvedNetPaisa>0&&(!r||r.own&&['draft','returned'].includes(r.status)));
   if(!r){el('beAmount').value=String(page.approvedNetPaisa/100);difference();return;}
   body.append(node('h3','बैंक प्रमाण · '+statuses[r.status]),node('p','जम्मा मिति: '+r.evidence.depositDate),node('p','बैंक प्रमाण: '+r.evidence.bankReference),node('p','स्टेटमेन्ट: '+r.evidence.statementReference),node('p','प्रमाणअनुसार रकम रु. '+fmt(r.totalPaisa)));
   if(r.reason)body.append(node('p',r.reason));
