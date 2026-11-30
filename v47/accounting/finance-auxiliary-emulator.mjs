@@ -47,7 +47,12 @@ export async function commitAuxiliaryEmulator({auth,db,idToken,request}){
    }
   }else{
    const policy=config.payrollPolicy==='nepal-2083-v1';let resolved=null;
-   if(policy){resolved=resolvePayroll2083({...scope,config,input:fresh?source:source.policyInput});source=resolved.source;result.source=source;}
+   if(policy){
+    resolved=resolvePayroll2083({...scope,config,input:fresh?source:source.policyInput});
+    const compareLines=x=>JSON.stringify(x.map(l=>[l.componentId,l.amountPaisa]).sort((a,b)=>a[0].localeCompare(b[0])));
+    if(!fresh&&(source.basicPaisa!==resolved.source.basicPaisa||compareLines(source.lines)!==compareLines(resolved.source.lines)))fail();
+    source=resolved.source;result.source=source;
+   }
    else if(config.payrollPolicy!==undefined||source.policyInput!==undefined)fail();
    if(!exact(source,['schoolId','fiscalYear','month','staffId','basicPaisa','reference','lines','policyInput'])||!id(source.staffId)||!/^\d{4}-\d{2}$/.test(source.month)||old&&(old.source.staffId!==source.staffId||old.source.month!==source.month)||!Array.isArray(source.lines)||source.lines.length>30||source.lines.some(l=>!exact(l,['componentId','amountPaisa']))||!Array.isArray(config.staff)||(!policy&&!Array.isArray(config.components))||config.staff.length>200||(!policy&&config.components.length>30))fail();
    const staff=config.staff.find(x=>x.id===source.staffId);if(!staff)fail();
