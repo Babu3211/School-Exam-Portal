@@ -5,6 +5,7 @@ import {readAuxiliaryPage} from './finance-auxiliary-page-emulator.mjs';
 import {auxiliaryExcelPage} from './finance-auxiliary-report.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
 import {commitBankSettingEmulator,readBankSettingsEmulator} from './nepal-payroll-bank-settings-emulator.mjs';
+import {readPayrollJournalPreview} from './nepal-payroll-journal-emulator.mjs';
 import {commitPayrollFundEvidence,readPayrollFundEvidence} from './nepal-payroll-fund-evidence-emulator.mjs';
 import {commitPayrollBankEvidence,readPayrollBankEvidence} from './nepal-payroll-bank-evidence-emulator.mjs';
 import {readAnnualPayrollEmulator,readMonthlyPayrollDocuments} from './nepal-payroll-documents-emulator.mjs';
@@ -335,6 +336,14 @@ try{
  await fe(maker,'teacherInsurance','create',0,{...proof,receiptReference:'DEMO-FUND-2',confirmedPaisa:20000});await fe(maker,'teacherInsurance','submit',1);await fe(head,'teacherInsurance','approve',2);
  feq((await fer(maker)).rows.find(x=>x.fundId==='savingsGrowth').record===null);feq((await db.collection(policyPath+'/fund_evidence_audit').get()).size===9);feq((await get(p.year)).revision===rev);await feno(()=>fer(outsider));
  console.log('PASS '+fundEvChecks+' fund evidence distinct schemes, exact totals, duplicate receipt, approval and privacy assertions');
+ let journalEvChecks=0;const jok=x=>{assert.ok(x);journalEvChecks++},jdeny=async f=>{await assert.rejects(f);journalEvChecks++};
+ const jr=(token,month)=>readPayrollJournalPreview({auth,db,idToken:token,request:{...scope,month}});
+ const ja=await jr(maker,'2083-04');jok(ja.recognition.totalDebitPaisa===7566980);jok(ja.settledPaisa===7566980);jok(ja.outstandingPaisa===0);jok(ja.postingAuthorized===false);
+ const jm=await jr(audit,fundMonth);jok(jm.totalCostPaisa===7666980);jok(jm.settledPaisa===220000);jok(jm.outstandingPaisa===7446980);jok(jm.settlements.length===2);jok(!JSON.stringify(jm).includes('DEMO-FUND-1'));jok(jm.accountMappingVerified===false);
+ await jdeny(()=>jr(outsider,fundMonth));await jdeny(()=>jr(maker,'2083-06'));
+ jok((await get(p.year)).revision===rev);
+ console.log('PASS '+journalEvChecks+' authenticated nonposting payroll journal and approved evidence assertions');
+
 
 
 
