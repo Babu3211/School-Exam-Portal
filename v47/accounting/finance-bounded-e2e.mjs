@@ -5,6 +5,7 @@ import {readAuxiliaryPage} from './finance-auxiliary-page-emulator.mjs';
 import {auxiliaryExcelPage} from './finance-auxiliary-report.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
 import {commitBankSettingEmulator,readBankSettingsEmulator} from './nepal-payroll-bank-settings-emulator.mjs';
+import {commitPayrollFundEvidence,readPayrollFundEvidence} from './nepal-payroll-fund-evidence-emulator.mjs';
 import {commitPayrollBankEvidence,readPayrollBankEvidence} from './nepal-payroll-bank-evidence-emulator.mjs';
 import {readAnnualPayrollEmulator,readMonthlyPayrollDocuments} from './nepal-payroll-documents-emulator.mjs';
 import {readSalaryProfilePage} from './nepal-payroll-profile-page-emulator.mjs';
@@ -313,6 +314,28 @@ try{
  const annualReport=await readAnnualPayrollEmulator({auth,db,idToken:maker,request:{...scope,throughMonth:'2083-05'}});
  ek(annualReport.postingAuthorized===false);ek(annualReport.months[0].status==='complete');ek(annualReport.months[1].status==='incomplete');ek(annualReport.totals.netPaisa===7566980);
  console.log('PASS '+evidenceChecks+' bank deposit evidence reconciliation, independent approval, privacy and annual endpoint assertions');
+ // A separate synthetic month exercises distinct statutory and optional funds.
+ const fundMonth='2083-05',fundRule=(componentId,amountPaisa)=>({componentId,method:'fixed',amountPaisa,reference:'Synthetic approved adjustment',prorate:false,month:fundMonth});
+ const fundInput={...input,month:fundMonth,reference:'fund-teacher-month',adjustments:[fundRule('pfEmployee',100000),fundRule('pfEmployer',100000),fundRule('teacherInsuranceEmployee',20000),fundRule('savingsGrowthEmployee',30000)],funding:[{id:'grant',type:'federal',reference:'Synthetic grant',amountPaisa:5866980}]};
+ const ecdFundInput={...secondInput,month:fundMonth,reference:'fund-ecd-month'};
+ for(const [recordId,source] of [['fund-teacher-month',fundInput],['fund-ecd-month',ecdFundInput]]){
+  const run=(token,action,expectedRevision)=>commitAuxiliaryEmulator({auth,db,idToken:token,request:{...scope,module:'payroll',recordId,action,expectedRevision,...(action==='create'?{source}:{})}});
+  await run(maker,'create',0);await run(maker,'submit',1);await run(head,'approve',2);
+ }
+ let fundEvChecks=0;const feq=x=>{assert.ok(x);fundEvChecks++},feno=async f=>{await assert.rejects(f);fundEvChecks++};
+ const fe=(token,fundId,action,expectedRevision,evidence,reason)=>commitPayrollFundEvidence({auth,db,idToken:token,request:{...scope,month:fundMonth,fundId,action,expectedRevision,...(evidence?{evidence}:{}),...(reason?{reason}:{})}});
+ const fer=token=>readPayrollFundEvidence({auth,db,idToken:token,request:{...scope,month:fundMonth}});
+ const initial=await fer(maker);feq(initial.complete);feq(initial.rows.length===3);feq(initial.rows.find(x=>x.fundId==='epf').employeePaisa===100000);feq(initial.rows.find(x=>x.fundId==='epf').employerPaisa===100000);
+ const proof={depositDate:'2083-05-30',recipient:'Synthetic fund',receiptReference:'DEMO-FUND-1',statementReference:'Synthetic statement',confirmedPaisa:200000};
+ await feno(()=>fe(audit,'epf','create',0,proof));await feno(()=>fe(outsider,'epf','create',0,proof));await feno(()=>fe(maker,'ssf','create',0,proof));await feno(()=>fe(maker,'epf','create',0,{...proof,confirmedPaisa:1}));
+ const fd=await fe(maker,'epf','create',0,proof);feq(fd.record.snapshot.totalPaisa===200000);feq(fd.remittanceAuthorized===false);feq((await fer(audit)).rows.find(x=>x.fundId==='epf').record===null);
+ await fe(maker,'epf','submit',1);await feno(()=>fe(maker,'epf','approve',2));await fe(head,'epf','return',2,undefined,'Check proof');await fe(maker,'epf','edit',3,proof);await fe(maker,'epf','submit',4);await fe(head,'epf','approve',5);
+ const ar=(await fer(audit)).rows.find(x=>x.fundId==='epf').record;feq(ar.status==='approved');feq(ar.evidence.receiptReference==='गोप्य');feq(ar.totalPaisa===200000);
+ await feno(()=>fe(maker,'epf','edit',6,proof));await feno(()=>fe(maker,'teacherInsurance','create',0,{...proof,confirmedPaisa:20000}));
+ await fe(maker,'teacherInsurance','create',0,{...proof,receiptReference:'DEMO-FUND-2',confirmedPaisa:20000});await fe(maker,'teacherInsurance','submit',1);await fe(head,'teacherInsurance','approve',2);
+ feq((await fer(maker)).rows.find(x=>x.fundId==='savingsGrowth').record===null);feq((await db.collection(policyPath+'/fund_evidence_audit').get()).size===9);feq((await get(p.year)).revision===rev);await feno(()=>fer(outsider));
+ console.log('PASS '+fundEvChecks+' fund evidence distinct schemes, exact totals, duplicate receipt, approval and privacy assertions');
+
 
 
 
