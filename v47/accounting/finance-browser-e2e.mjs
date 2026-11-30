@@ -11,7 +11,7 @@ import {excelWorkbook} from '../excel-workbook.mjs';
 import {IMPORT_HEADERS} from './transaction-import-preview.mjs';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
 import {commitBoundedEmulator} from './finance-bounded-emulator.mjs';
-import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE,FINANCE_ANNUAL_PAYROLL_ROUTE,FINANCE_BANK_EVIDENCE_READ_ROUTE,FINANCE_BANK_EVIDENCE_WRITE_ROUTE,FINANCE_FUND_EVIDENCE_READ_ROUTE,FINANCE_FUND_EVIDENCE_WRITE_ROUTE,FINANCE_PAYROLL_JOURNAL_ROUTE,FINANCE_FUND_ID_READ_ROUTE,FINANCE_FUND_ID_WRITE_ROUTE,FINANCE_IDENTIFIED_FUND_ROUTE,FINANCE_IRD_REVIEW_ROUTE} from './finance-http-emulator.mjs';
+import {createFinanceEmulatorHttpHandler,FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE,FINANCE_ANNUAL_PAYROLL_ROUTE,FINANCE_BANK_EVIDENCE_READ_ROUTE,FINANCE_BANK_EVIDENCE_WRITE_ROUTE,FINANCE_FUND_EVIDENCE_READ_ROUTE,FINANCE_FUND_EVIDENCE_WRITE_ROUTE,FINANCE_PAYROLL_JOURNAL_ROUTE,FINANCE_FUND_ID_READ_ROUTE,FINANCE_FUND_ID_WRITE_ROUTE,FINANCE_IDENTIFIED_FUND_ROUTE,FINANCE_IRD_REVIEW_ROUTE,FINANCE_PAYROLL_LEDGER_ROUTE} from './finance-http-emulator.mjs';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
 const projectId='demo-smss-v47-accounting';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')throw Error('Local accounting browser emulators required');
@@ -51,7 +51,7 @@ try{
  for(const e of await readdir(join(root,'accounting'),{withFileTypes:true}))if(e.isFile())names.add('accounting/'+e.name);
  const fixture='export const V47_FIREBASE_CONFIG=Object.freeze('+JSON.stringify({apiKey:'fake-api-key',authDomain:projectId+'.firebaseapp.com',projectId,appId:'1:123:web:synthetic'})+');';
  server=createServer(async(req,res)=>{
-  if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE,FINANCE_ANNUAL_PAYROLL_ROUTE,FINANCE_BANK_EVIDENCE_READ_ROUTE,FINANCE_BANK_EVIDENCE_WRITE_ROUTE,FINANCE_FUND_EVIDENCE_READ_ROUTE,FINANCE_FUND_EVIDENCE_WRITE_ROUTE,FINANCE_PAYROLL_JOURNAL_ROUTE,FINANCE_FUND_ID_READ_ROUTE,FINANCE_FUND_ID_WRITE_ROUTE,FINANCE_IDENTIFIED_FUND_ROUTE,FINANCE_IRD_REVIEW_ROUTE].includes(req.url))return financeHttp(req,res);
+  if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE,FINANCE_ANNUAL_PAYROLL_ROUTE,FINANCE_BANK_EVIDENCE_READ_ROUTE,FINANCE_BANK_EVIDENCE_WRITE_ROUTE,FINANCE_FUND_EVIDENCE_READ_ROUTE,FINANCE_FUND_EVIDENCE_WRITE_ROUTE,FINANCE_PAYROLL_JOURNAL_ROUTE,FINANCE_FUND_ID_READ_ROUTE,FINANCE_FUND_ID_WRITE_ROUTE,FINANCE_IDENTIFIED_FUND_ROUTE,FINANCE_IRD_REVIEW_ROUTE,FINANCE_PAYROLL_LEDGER_ROUTE].includes(req.url))return financeHttp(req,res);
   try{
    const path=(req.url??'').split('?')[0].slice(1);
    if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs','accounting/nepal-payroll-documents-ui.mjs','accounting/nepal-legacy-excel-review.mjs','accounting/nepal-payroll-monthly-documents.mjs','accounting/nepal-payroll-2083.mjs','accounting/nepal-payroll-bank-settings-ui.mjs','accounting/nepal-salary-demand-draft.mjs','accounting/nepal-payroll-annual-summary.mjs','accounting/nepal-payroll-bank-evidence-ui.mjs','accounting/nepal-payroll-fund-evidence-ui.mjs','accounting/nepal-payroll-journal-report.mjs','accounting/nepal-payroll-cashbook-draft.mjs'].includes(path)){
@@ -411,6 +411,28 @@ try{
  await pab.locator('#pdKind').selectOption('irdReview');await pab.locator('#pdLoad').click();await pab.locator('#pdStatus').getByText(/कागजात बनाउन अनुमति/).waitFor();irdo(await pab.locator('#irdRows article').count()===0);irdo(await pab.locator('#pdExcel').isDisabled());
  irdo((await db.doc(payrollYear).get()).data().revision===0);
  console.log('PASS '+irdChecks+' IRD review input, validation, Excel and auditor privacy assertions');
+ let ledgerChecks=0;const lgo=x=>{assert.ok(x);ledgerChecks++};
+ // The first synthetic chart intentionally lacks expense/liability accounts.
+ await pmp.locator('#pdKind').selectOption('ledgerProjection');await pmp.locator('#pdLoad').click();
+ await pmp.locator('#pdStatus').getByText(/आवश्यक खाता छैन/).waitFor();lgo(await pmp.locator('#pdExcel').isDisabled());
+ // Replace only the untouched synthetic fixture, never a real ledger.
+ const lgScope={schoolId:other,fiscalYear:fy};
+ const lgAccounts=[['bank','बैंक','bank'],['grant','अनुदान','income'],['salary','तलब खर्च','expense'],['tax','कर दायित्व','liability'],['capital','सुरु मौज्दात','equity']].map(([id,name,type])=>({schoolId:other,id,name,type,active:true}));
+ const lgYear=initializeBoundedYear({...lgScope,asOf:'2083-04-30',accounts:lgAccounts,opening:[{...lgScope,accountId:'bank',debitPaisa:10000000,creditPaisa:0},{...lgScope,accountId:'capital',debitPaisa:0,creditPaisa:10000000}],budgets:[{...lgScope,accountId:'salary',approvedPaisa:10000000}]});
+ await db.doc(payrollYear).set(lgYear);
+ await pmp.locator('#ledgerReload').click();await pmp.locator('#pdStatus').getByText(/खाता छनोट गरी/).waitFor();
+ await pmp.locator('#ledgerMapping select[data-role="bank-clearing"]').selectOption('bank');
+ await pmp.locator('#ledgerMapping select[data-role="salary-expense"]').selectOption('salary');
+ await pmp.locator('#ledgerMapping select[data-role="deduction-payable:tax"]').selectOption('tax');
+ await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/तलबसहित लेखा मस्यौदा/).waitFor();
+ lgo((await pmp.locator('#pdStatus').textContent()).includes('79,669.80'));lgo((await pmp.locator('#pdStatus').textContent()).includes('कट्टी बाँकी रु. 0.00'));
+ await pmp.locator('#ledgerReport').selectOption('budget');lgo(await pmp.locator('#pdExcel').isDisabled());await pmp.locator('#pdLoad').click();
+ await pmp.locator('#pdPreview').getByText('बजेट खाता — तलबसहित',{exact:true}).waitFor();lgo((await pmp.locator('#pdPreview').textContent()).includes('20,330.20'));
+ const lgdl=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();const lgf=await lgdl;lgo(lgf.suggestedFilename()==='payroll-Budget-2083-84.xlsx');lgo((await readFile(await lgf.path())).subarray(0,2).toString()==='PK');
+ lgo(JSON.stringify((await db.doc(payrollYear).get()).data())===JSON.stringify(lgYear)||JSON.stringify((await db.doc(payrollYear).get()).data().totals)===JSON.stringify(lgYear.totals));
+ lgo((await db.doc(payrollYear).get()).data().revision===0);
+ console.log('PASS '+ledgerChecks+' payroll ledger mapping, missing accounts, budget, XLSX and no-posting browser assertions');
+
 
 
 
