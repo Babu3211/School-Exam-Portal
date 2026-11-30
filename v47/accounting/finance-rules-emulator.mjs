@@ -15,6 +15,8 @@ const grant=(sid,uid,role,active=true)=>({schoolId:sid,uid,role,active});
 const gp=(sid,uid)=>'schools/'+sid+'/accounting_members/'+uid;
 const yp=sid=>'schools/'+sid+'/accounting_years/2083-84';
 const db=uid=>env.authenticatedContext(uid).firestore();
+const payrollRoot=yp(a)+'/auxiliary/payroll';
+const privateFundCollections=['fund_identifiers','fund_identifier_refs','fund_identifier_audit'];
 let n=0;const yes=async p=>{await assertSucceeds(p);n++},no=async p=>{await assertFails(p);n++};
 try{
  await env.withSecurityRulesDisabled(async ctx=>{
@@ -38,7 +40,11 @@ try{
    ['v47_super_admins/super-1']:{active:true},
    [yp(a)]:{schoolId:a,mode:'sandbox'},[yp(a)+'/records/r1']:{schoolId:a,amountPaisa:100},
    [yp(a)+'/audit/a1']:{schoolId:a},[yp(a)+'/references/ref-r1']:{schoolId:a},
-   ['schools/'+a+'/accounting_audit/a1']:{schoolId:a}
+   ['schools/'+a+'/accounting_audit/a1']:{schoolId:a},
+   [payrollRoot]:{schoolId:a,module:'payroll'},
+   [payrollRoot+'/fund_identifiers/synthetic-record']:{schoolId:a,number:'012345678',status:'approved'},
+   [payrollRoot+'/fund_identifier_refs/synthetic-record']:{schoolId:a,staffId:'synthetic-staff'},
+   [payrollRoot+'/fund_identifier_audit/synthetic-record']:{schoolId:a,action:'approve'}
   };
   for(const [path,value] of Object.entries(seed))await setDoc(doc(d,path),value);
  });
@@ -60,6 +66,17 @@ try{
   }
   await no(setDoc(doc(d,yp(a)+'/records/new'),{schoolId:a}));
   await no(getDocs(collection(d,yp(a)+'/records')));
+ }
+ // Nested sensitive identifiers cannot be accessed by any browser identity,
+ // including same-school finance users or academic/super administrators.
+ for(const uid of ['maker-1','head-1','audit-1','admin-1','teacher-1','viewer-1','super-1','other-maker','inactive-1','missing-user',null]){
+  const d=uid===null?env.unauthenticatedContext().firestore():db(uid);
+  await no(getDoc(doc(d,payrollRoot)));
+  for(const name of privateFundCollections){const p=payrollRoot+'/'+name;
+   await no(getDoc(doc(d,p+'/synthetic-record')));await no(getDocs(collection(d,p)));
+   await no(setDoc(doc(d,p+'/new'),{schoolId:a,number:'012345678'}));
+   await no(updateDoc(doc(d,p+'/synthetic-record'),{tampered:true}));await no(deleteDoc(doc(d,p+'/synthetic-record')));
+  }
  }
  // Finance-only identities do not become academic members.
  for(const uid of ['maker-1','head-1','audit-1']){
