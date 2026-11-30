@@ -33,7 +33,7 @@ import {verifyClassMarksReviewPackage} from './verify-class-marks-review-package
 const requestedSchool=new URL(location.href).searchParams.get('schoolId');
 const $=id=>document.getElementById(id),status=msg=>{$('message').textContent=msg};
 let auth,authSdk,api,db,actor,schoolId,epoch=0,busy=false,studentsLoaded=false,subjectsLoaded=false,loadedStudentClass=null,loadedSubjectClass=null;
-let legacySettingsLoaded=false,legacyClassPreview=null;
+let legacySettingsLoaded=false,primaryShortcutLoaded=false,legacyClassPreview=null;
 
 let settingsEditorRows=[];
 let settingsEditorRaw=null;
@@ -92,6 +92,7 @@ $('fillPrimarySettings').onclick=()=>{
   if($('newSettingsComponents').value.trim()&&!window.confirm('फारामका हालका शीर्षकहरू मात्र बदल्ने हो? सुरक्षित Settings र अङ्क परिवर्तन हुँदैनन्।'))return;
   clearLegacySettingsEditor();
   $('newSettingsComponents').value=components.map(c=>[c.key,c.name,c.fullMarks].join(',')).join('\n');
+  primaryShortcutLoaded=true;
   $('primaryAchievementCount').value='';
   syncSettingsEditor();
   $('settingsCreateResult').textContent='पूर्णाङ्क गणना भयो। विषय, Term र शीर्षक जाँचेर मात्र Create गर्नुहोस्। अझै सुरक्षित भएको छैन।';
@@ -100,7 +101,7 @@ $('fillPrimarySettings').onclick=()=>{
 
 function clearLegacyClass(){legacyClassPreview=null;$('legacyClassRows').replaceChildren();$('legacyClassStatus').textContent='';$('createLegacyClass').disabled=true;}
 function selectedLegacyRows(){return [...$('legacyClassRows').querySelectorAll('input:checked')].map(node=>legacyClassPreview?.find(r=>r.subjectId===node.value&&r.status==='Ready')).filter(Boolean)}
-function clearLegacySettingsEditor(){$('savedSettingsSummary').textContent='';if(legacySettingsLoaded)$('newSettingsComponents').value='';legacySettingsLoaded=false;$('legacySettingsStatus').textContent='';$('legacyTermCoverage').textContent='';}
+function clearLegacySettingsEditor(){$('savedSettingsSummary').textContent='';if(legacySettingsLoaded||primaryShortcutLoaded)$('newSettingsComponents').value='';legacySettingsLoaded=false;primaryShortcutLoaded=false;$('legacySettingsStatus').textContent='';$('legacyTermCoverage').textContent='';}
 function clearSubjectSettingsEditor(){$('primaryAchievementCount').value='';clearLegacySettingsEditor();$('newSettingsComponents').value='';clearLegacyClass();for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;$('settingsCreateResult').textContent='';}
 let classMarkRoster=[],classMarkContext=null,classMarkSettings=null,rosterRequest=0,optionRequest=0,reviewPackage=null,classDraftRevision=null;
 function clearSettingsAudit(){$('exportAllTermSettingsAudit').disabled=true;$('exportEntrySettingsAudit').disabled=true;$('auditEntrySettingsRows').replaceChildren();$('auditEntrySettingsStatus').textContent='';$('auditEntrySettings').disabled=true;}
@@ -311,7 +312,7 @@ $('createLegacyClass').onclick=async()=>{
 
 
 function invalidateClassMarks(){$('prefillAdminLegacy').disabled=true;$('adminLegacyStatus').textContent='';$('serverReviewMarks').disabled=true;$('serverPublicationStatus').textContent='';$('privateClassReview').disabled=true;$('privateClassReviewStatus').textContent='';$('saveClassDraft').disabled=true;$('classDraftStatus').textContent='';classDraftRevision=null;$('importClassExcelFile').value='';$('importClassExcelFile').disabled=true;$('importClassExcel').disabled=true;$('downloadClassTemplateExcel').disabled=true;$('reviewFile').value='';$('reviewFile').disabled=true;$('verifyClassReview').disabled=true;$('reviewVerifyResult').textContent='';reviewPackage=null;$('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;rosterRequest++;classMarkRoster=[];classMarkContext=null;classMarkSettings=null;$('classMarkRows').replaceChildren();$('classMarkHeader').replaceChildren();$('classMarkCount').textContent='';$('draftCheckResult').textContent='';$('inspectClassMarks').disabled=true;$('saveClassMarks').disabled=true}
-$('term').onchange=()=>{$('primaryAchievementCount').value='';clearSettingsAudit();invalidateClassMarks();if(!setupSubjectMode){optionRequest++;subjectsLoaded=false;loadedSubjectClass=null;$('subjectId').replaceChildren();$('subjectScopeNotice').textContent='नयाँ Term का configured subjects लोड गर्नुहोस्।';}clearLegacySettingsEditor();clearLegacyClass();lock(false)};
+$('term').onchange=()=>{clearSettingsAudit();invalidateClassMarks();$('primaryAchievementCount').value='';if(!setupSubjectMode){optionRequest++;subjectsLoaded=false;loadedSubjectClass=null;$('subjectId').replaceChildren();$('subjectScopeNotice').textContent='नयाँ Term का configured subjects लोड गर्नुहोस्।';}clearLegacySettingsEditor();clearLegacyClass();lock(false)};
 $('subjectId').onchange=()=>{optionRequest++;invalidateClassMarks();clearSubjectSettingsEditor();lock(false)};
 $('loadClassMarks').onclick=async()=>{
  if(busy||actor?.role!=='school_admin'||!subjectsLoaded||loadedSubjectClass!==$('schoolClass').value||!$('subjectId').value){status('पहिले सक्रिय कक्षाका विषय लोड गर्नुहोस्।');return}
