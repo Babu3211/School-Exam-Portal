@@ -37,7 +37,7 @@ export function planFinanceReview({schoolId,fiscalYear,actorUid,school,grant,yea
   changes.push({op:'create',path:paths.references+'/'+nextRef,expectedAbsent:true,data:{schoolId,fiscalYear,recordId:r.id,reference:r.source.data.reference}});
  }
  const auditId=r.id+'-r'+r.revision;
- changes.push({op:'create',path:paths.audit+'/'+auditId,expectedAbsent:true,data:{schoolId,fiscalYear,recordId:r.id,revision:r.revision,yearRevision:year.revision+1,actorUid,role:grant.role,at:serverTime,action:command.action,reason:command.reason??'',previousStatus:old?.status??null,nextStatus:r.status,previousSource:old?.source??null,nextSource:r.source,previewOnly:true}});
+ changes.push({op:'create',path:paths.audit+'/'+auditId,expectedAbsent:true,data:{schoolId,fiscalYear,recordId:r.id,revision:r.revision,yearRevision:year.revision+1,actorUid,role:grant.role,at:serverTime,action:command.action,reason:r.history.at(-1).reason,previousStatus:old?.status??null,nextStatus:r.status,previousSource:old?.source??null,nextSource:r.source,previewOnly:true}});
  changes.push({op:'update-year',path:paths.year,expectedRevision:year.revision,data:{revision:year.revision+1,recordCount:result.records.length}});
  return {paths,changes,approvedProjection:result.approvedProjection,record:r,previewOnly:true,postingAuthorized:false,executionAllowed:false};
 }
