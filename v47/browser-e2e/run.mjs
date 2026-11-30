@@ -136,13 +136,18 @@ try{
   const original=page.viewportSize();
   await mkdir('v47-dashboard-visual-artifacts',{recursive:true});
   try{
-   for(const [name,width,height] of [['desktop',1170,1280],['laptop',1280,800],['tablet',768,1024],['mobile',390,844],['small-mobile',320,640]]){
+   for(const [name,width,height] of [['desktop',1792,854],['desktop-narrow',1170,1280],['laptop',1280,800],['laptop-compact',1024,600],['tablet',768,1024],['mobile',390,844],['small-mobile',320,640],['mobile-landscape',667,375]]){
     await page.setViewportSize({width,height});
     await page.evaluate(()=>{window.scrollTo(0,0);document.getElementById('verifiedSidebar').scrollTop=0});
     const layout=await page.evaluate(()=>{
      const sidebar=document.getElementById('verifiedSidebar'),art=getComputedStyle(sidebar,'::after'),menu=document.getElementById('schoolModuleNavigation'),logout=document.getElementById('sidebarLogout');
      return {fits:document.documentElement.scrollWidth<=innerWidth,art:art.backgroundImage,artPointer:art.pointerEvents,logoutInside:logout.getBoundingClientRect().bottom<=sidebar.getBoundingClientRect().bottom,menuVisible:getComputedStyle(menu).display!=='none',lowerColumns:getComputedStyle(document.querySelector('.dashboard-lower-grid')).gridTemplateColumns.split(' ').length,quickColumns:getComputedStyle(document.querySelector('.quick-links[aria-label="Daily school work"]')).gridTemplateColumns.split(' ').length,menuLeft:sidebar.getBoundingClientRect().right<=document.getElementById('dashboard-top').getBoundingClientRect().left+1,menuAbove:sidebar.getBoundingClientRect().bottom<=document.getElementById('dashboard-top').getBoundingClientRect().top+1,toggleHidden:getComputedStyle(document.getElementById('mobileMenuToggle')).display==='none',topLevelCount:menu.children.length,allTopicsVisible:[...menu.children].every(el=>getComputedStyle(el).display!=='none'&&el.getBoundingClientRect().width>0),lightSidebar:getComputedStyle(sidebar).backgroundImage,menuText:getComputedStyle(menu.querySelector('a.portal-home')).color,regularMenuText:getComputedStyle(menu.querySelector('a[data-school-module]')).color,lightHeading:getComputedStyle(document.querySelector('.quick-panel h2')).backgroundImage,welcomeStrip:getComputedStyle(document.querySelector('.dashboard-heading')).backgroundColor,welcomeTitle:document.getElementById('dashboardWelcome').textContent,analyticsGradient:getComputedStyle(document.querySelector('.analytics-bar-fill')).backgroundImage,analyticsTrack:getComputedStyle(document.querySelector('.analytics-bar-track')).height,sharedIcons:[...menu.querySelectorAll('.sidebar-icon[data-quick-icon]:not([data-quick-icon="other"])')].every(icon=>getComputedStyle(icon).backgroundImage===getComputedStyle(document.querySelector('.quick-links[aria-label="Daily school work"] .quick-action:nth-child('+icon.dataset.quickIcon+') .module-icon')).backgroundImage&&getComputedStyle(icon).backgroundImage.startsWith('url(')),illustration:getComputedStyle(document.querySelector('.quick-action .module-icon')).backgroundImage};
     });
+    if(!layout.fits){
+     const overflow=await page.evaluate(()=>({width:innerWidth,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,boxes:[...document.querySelectorAll('body *')].filter(el=>el.getClientRects().length&& !el.closest('.analytics-bars,.assessment-table-wrap,.class-chart')).map(el=>{const r=el.getBoundingClientRect();return {tag:el.tagName,id:el.id,cls:typeof el.className==='string'?el.className:'svg',left:Math.round(r.left*100)/100,right:Math.round(r.right*100)/100,scroll:el.scrollWidth,client:el.clientWidth}}).filter(r=>r.right>innerWidth+0.5||r.left<-.5||r.scroll>r.client+2).slice(0,25)}));
+     console.log('Dashboard horizontal overflow diagnostic '+name+': '+JSON.stringify(overflow));
+     await page.screenshot({path:'v47-dashboard-visual-artifacts/'+name+'-overflow.png',fullPage:true,animations:'disabled'});
+    }
     assert.ok(layout.fits,name+' dashboard fits viewport');assert.match(layout.lightSidebar,/rgb\(240, 247, 255\)/);assert.equal(layout.menuText,'rgb(21, 75, 179)');assert.equal(layout.regularMenuText,'rgb(23, 82, 186)');assert.match(layout.lightHeading,/rgb\(227, 241, 255\)/);assert.equal(layout.welcomeStrip,'rgb(97, 90, 196)');assert.equal(layout.welcomeTitle,'Welcome to Exam Management Portal');assert.match(layout.analyticsGradient,/rgb\(117, 183, 255\)/);assert.equal(layout.analyticsTrack,width<=700?'120px':'142px');assert.match(layout.illustration,/data:image\/svg\+xml/);assert.equal(layout.sharedIcons,true,name+' exact Quick Access icons reused in main menu');assert.equal(layout.quickColumns,width<=700?2:width<=850?3:5);assert.equal(width<=700?layout.menuAbove:layout.menuLeft,true);assert.equal(layout.toggleHidden,true);assert.equal(layout.topLevelCount,13);assert.equal(layout.allTopicsVisible,true);
     if(width>850){
      assert.match(layout.art,/data:image\/svg\+xml/);
@@ -151,6 +156,28 @@ try{
      assert.equal(layout.lowerColumns,2);
      assert.equal(layout.logoutInside,true,name+' logout remains visible');
     }else{assert.equal(layout.menuVisible,true);assert.equal(layout.lowerColumns,1);assert.match(layout.art,/data:image\/svg\+xml/);assert.equal(layout.artPointer,'none');assert.equal(await page.locator('#sidebarLogout').isVisible(),true)}
+    const fit=await page.evaluate(()=>{
+     const header=document.querySelector('.dashboard-heading'),greeting=header.querySelector('.dashboard-greeting'),version=header.querySelector('.dashboard-version'),welcome=document.querySelector('.dashboard-welcome'),main=document.getElementById('dashboard-top'),sidebar=document.getElementById('verifiedSidebar');
+     const cards=[...document.querySelectorAll('.quick-links[aria-label="Daily school work"] .quick-action')].filter(n=>n.getClientRects().length).map(n=>n.getBoundingClientRect());
+     const metrics=[...document.querySelectorAll('#dashboardMetricCards .metric-card')].filter(n=>n.getClientRects().length).map(n=>n.getBoundingClientRect());
+     const r=header.getBoundingClientRect(),g=greeting.getBoundingClientRect(),v=version.getBoundingClientRect();
+     const m=main.getBoundingClientRect(),s=sidebar.getBoundingClientRect();
+     return {headerHeight:r.height,welcomeHeight:welcome.getBoundingClientRect().height,sameHeaderRow:v.top<g.bottom&&v.bottom>g.top,mainWidth:m.width,centered:Math.abs((m.left-s.right)-(innerWidth-m.right))<=2,
+      cardHeights:cards.map(x=>x.height),metricHeights:metrics.map(x=>x.height),
+      childrenFit:[...header.children].filter(n=>n.getClientRects().length).every(n=>{const x=n.getBoundingClientRect();return x.left>=r.left-1&&x.right<=r.right+1}),
+      cardsFit:cards.every(x=>x.left>=m.left-1&&x.right<=m.right+1)};
+    });
+    assert.ok(fit.childrenFit&&fit.cardsFit,name+' compact header and cards fit within main content');
+    assert.ok(Math.max(...fit.cardHeights)-Math.min(...fit.cardHeights)<=1,name+' equal quick menu card heights');
+    assert.ok(Math.max(...fit.metricHeights)-Math.min(...fit.metricHeights)<=1,name+' equal metric heights');
+    assert.ok(fit.welcomeHeight<=160,name+' compact welcome');
+    if(width>=1024){
+     assert.ok(fit.headerHeight<=105,name+' slim desktop header');
+     assert.ok(fit.sameHeaderRow,name+' date/version stays alongside greeting');
+     assert.ok(fit.mainWidth<=1440&&fit.centered,name+' centered bounded main content');
+    }
+    if(width<=700)assert.ok(fit.headerHeight<=200,name+' phone header wraps without overflow');
+    console.log('PASS compact dashboard geometry '+name+': '+JSON.stringify({headerHeight:fit.headerHeight,welcomeHeight:fit.welcomeHeight,mainWidth:fit.mainWidth}));
     await page.screenshot({path:'v47-dashboard-visual-artifacts/'+name+'.png',fullPage:true,animations:'disabled'});
    }
    console.log('PASS dashboard reference at desktop/laptop/mobile; synthetic screenshots retained');
@@ -255,6 +282,17 @@ try{
    assert.equal(await page.locator('#exportExcel').isDisabled(),true);
    assert.equal(await page.locator('#printSheet').isDisabled(),true);
    console.log('PASS incomplete legacy term shows Nepali counts, clears previous report and disables print/export');
+   // First Term has no canonical Settings in this synthetic fixture. Default
+   // Settings-based report must explain the prerequisite, not fall back.
+   await page.locator('#reportSource').selectOption('draft');
+   await page.locator('#load').click();
+   await wait(page,()=>document.getElementById('message').textContent.includes('Assessment Settings तयार छैन'));
+   assert.match(await page.locator('#message').textContent(),/Historical Reference/);
+   assert.equal(await page.locator('#reportSource').inputValue(),'draft');
+   assert.equal(await page.locator('#gradeOutput').textContent(),'');
+   assert.equal(await page.locator('#exportExcel').isDisabled(),true);
+   assert.equal(await page.locator('#printSheet').isDisabled(),true);
+   console.log('PASS missing canonical Settings explains next action in Nepali and keeps report fail-closed');
   }
   await page.goto(origin+'/mark-ledger.html?schoolId='+school.sid);
   await wait(page,()=>!document.getElementById('login').disabled);await page.locator('#login').click();await wait(page,()=>!document.getElementById('reportArea').hidden);

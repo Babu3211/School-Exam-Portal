@@ -540,3 +540,110 @@ html,body{max-width:100%;margin:0}
 .verified-school .portal-menu .sidebar-icon[data-quick-icon]:not([data-quick-icon="other"])>*{visibility:hidden}
 .verified-school .portal-menu .sidebar-icon[data-quick-icon="other"]{padding:4px;border-radius:7px;background:linear-gradient(145deg,#f9fcff,#cbdffa);stroke:#1769d2}
 @media(min-width:701px){.verified-school .portal-menu .sidebar-icon[data-quick-icon]{width:25px;height:25px;flex-basis:25px}}
+
+/* V46 desktop screenshot fit: compact geometry only. Retain approved colors,
+   shared illustrations, full-width phone navigation and every gated action. */
+.verified-school .portal-shell main{width:100%;max-width:1440px;margin:0 auto;padding:10px clamp(10px,1.6vw,24px)}
+.verified-school #verifiedOverview .dashboard-heading{gap:7px;padding:9px 12px;margin:0 0 10px}
+.verified-school .dashboard-greeting strong{font-size:clamp(14px,1.15vw,18px);line-height:1.35}
+.verified-school .dashboard-greeting h2{font-size:19px;line-height:1.2;margin:3px 0 0}
+.verified-school .dashboard-heading #dashboardToday,.verified-school .dashboard-heading .dashboard-version{font-size:11px;padding:6px 8px;white-space:normal}
+.verified-school .dashboard-heading .dashboard-bell{font-size:19px;padding:6px;flex:none}
+.verified-school .dashboard-heading .dashboard-role{gap:5px;padding:3px;min-width:0;max-width:180px;font-size:12px}
+.verified-school .dashboard-heading .role-avatar{width:26px;height:26px;flex:none;font-size:17px}
+.verified-school .dashboard-heading #dashboardLogout{min-height:38px;padding:6px 10px;margin:0}
+.verified-school .dashboard-welcome{min-height:116px;padding:14px 16px;margin:0 0 9px;border-radius:12px}
+.verified-school .dashboard-welcome h2{font-size:clamp(18px,1.65vw,23px);line-height:1.25;margin:0 0 8px}
+.verified-school .dashboard-welcome .dashboard-school-logo{width:46px;height:46px;flex:none}
+.verified-school .dashboard-welcome .dashboard-school-info strong{font-size:clamp(14px,1.1vw,17px);line-height:1.3}
+.verified-school .dashboard-welcome .dashboard-school-info small{margin-top:3px;font-size:12px}
+.verified-school #verifiedOverview .welcome-caption{font-size:12px;margin-top:2px}
+.verified-school #dashboardMetricCards{gap:10px;margin:9px 0 12px}
+.verified-school #dashboardMetricCards .metric-card{min-height:74px;padding:11px 9px 11px 53px;border-radius:10px}
+.verified-school #dashboardMetricCards .metric-card::before{width:32px;height:32px;left:12px;top:50%;transform:translateY(-50%)}
+.verified-school #dashboardMetricCards .metric-number{font-size:25px;line-height:1.25;margin-top:3px}
+.verified-school #verifiedOverview>.quick-panel{padding:0 9px 9px;margin:10px 0 12px;border-radius:12px}
+.verified-school #verifiedOverview>.quick-panel h2{font-size:16px;padding:9px 12px;margin:0 -9px 8px}
+.verified-school #verifiedOverview>.quick-panel .quick-links[aria-label="Daily school work"]{gap:9px;grid-auto-rows:1fr}
+.verified-school #verifiedOverview>.quick-panel .quick-action{min-height:84px;padding:9px 6px;gap:5px;font-size:13px;line-height:1.3;border-radius:10px}
+.verified-school #verifiedOverview>.quick-panel .quick-action .module-icon{width:32px;height:32px}
+.verified-school .dashboard-lower-grid,.verified-school .dashboard-left-column,.verified-school .dashboard-right-column{gap:12px}
+.verified-school .dashboard-lower-grid{margin-top:12px}
+.verified-school .dashboard-lower-grid>*{min-width:0}
+.verified-school #dashboardClassAnalytics{order:-1}
+.verified-school #dashboardClassBars .analytics-bar-item{flex:1 0 36px;min-width:36px}
+.verified-school #dashboardClassBars{gap:5px;padding-inline:2px}
+@media(min-width:851px){
+ .verified-school .portal-shell{grid-template-columns:188px minmax(0,1fr)}
+ .verified-school .portal-sidebar{height:100dvh;overflow-y:auto;overflow-x:hidden}
+ .verified-school .portal-menu>a,.verified-school .portal-menu summary,.verified-school #sidebarLogout{min-height:37px;padding:7px 8px;gap:6px}
+ .verified-school #verifiedOverview .dashboard-heading{position:sticky;top:0;z-index:10}
+ .verified-school .dashboard-greeting{flex:1 1 220px;min-width:0}
+ .verified-school .dashboard-heading #dashboardToday,.verified-school .dashboard-heading .dashboard-version{flex:0 0 auto}
+}
+@media(min-width:851px) and (max-width:1100px){
+ .verified-school .portal-shell{grid-template-columns:170px minmax(0,1fr)}
+ .verified-school .dashboard-greeting{flex-basis:190px}
+ .verified-school #verifiedOverview>.quick-panel .quick-action{font-size:12px}
+ .verified-school #dashboardMetricCards .metric-card{padding-left:43px}
+ .verified-school #dashboardMetricCards .metric-card::before{width:26px;height:26px;left:9px}
+}
+@media(min-width:701px) and (max-width:850px){
+ .verified-school .dashboard-greeting{flex-basis:100%}
+ .verified-school .portal-shell main{padding:9px}
+}
+@media(max-width:700px){
+ .verified-school .portal-shell main{max-width:none;padding:9px}
+ .verified-school .portal-sidebar{padding:9px 10px}
+ .verified-school .portal-menu>a,.verified-school .portal-menu summary,.verified-school #sidebarLogout{min-height:44px;padding:6px 9px;font-size:13px}
+ .verified-school .portal-sidebar .portal-menu{gap:1px}
+ .verified-school .portal-brand{padding-bottom:8px;margin-bottom:6px}
+ .verified-school #verifiedOverview .dashboard-heading{position:static;padding:9px;gap:6px}
+ .verified-school .dashboard-greeting{flex:1 0 100%}
+ .verified-school .dashboard-heading #dashboardLogout{min-height:44px}
+ .verified-school .dashboard-heading .dashboard-role{max-width:100%}
+ .verified-school .dashboard-welcome{min-height:0;padding:12px;margin-bottom:8px}
+ .verified-school .dashboard-welcome h2{font-size:19px}
+ .verified-school .dashboard-welcome .dashboard-school-logo{width:40px;height:40px}
+ .verified-school #dashboardMetricCards{gap:7px}
+ .verified-school #dashboardMetricCards .metric-card{min-height:68px;padding:9px 6px 9px 43px}
+ .verified-school #dashboardMetricCards .metric-card::before{width:27px;height:27px;left:9px}
+ .verified-school #dashboardMetricCards .metric-number{font-size:23px}
+ .verified-school #verifiedOverview>.quick-panel .quick-links[aria-label="Daily school work"]{gap:7px}
+ .verified-school #verifiedOverview>.quick-panel .quick-action{min-height:86px;font-size:12px}
+ .verified-school .dashboard-lower-grid,.verified-school .dashboard-left-column,.verified-school .dashboard-right-column{gap:10px}
+}
+
+/* Compact landscape laptop: keep all collapsed main menu entries and Logout
+   visible at 600px height; expanded groups still scroll in the sidebar. */
+@media(min-width:851px) and (max-height:700px){
+ .verified-school .portal-sidebar{padding:7px 7px}
+ .verified-school .portal-brand{flex-direction:row;text-align:left;gap:7px;padding:4px 2px 9px;margin:0 0 3px}
+ .verified-school .portal-brand .portal-mark{width:34px;height:34px}
+ .verified-school .portal-brand>div{min-width:0}
+ .verified-school .portal-brand strong{font-size:14px;line-height:1.15}
+ .verified-school .portal-brand small{font-size:10px;line-height:1.2;margin-top:3px}
+ .verified-school .portal-brand:after{bottom:2px;height:8px}
+ .verified-school .portal-menu-label{margin:3px 0;padding:2px 5px;font-size:10px}
+ .verified-school .portal-menu{gap:1px}
+ .verified-school .portal-menu>a,.verified-school .portal-menu summary,.verified-school #sidebarLogout{min-height:32px;padding:4px 6px;font-size:12px;line-height:1.25;gap:6px}
+ .verified-school .portal-menu .sidebar-icon[data-quick-icon]{width:20px;height:20px;flex-basis:20px}
+ .verified-school .portal-sidebar-foot{margin-top:5px;padding:5px 3px}
+ .verified-school .portal-sidebar::after{flex:1 0 35px;min-height:35px;margin-top:3px}
+}
+/* Equal statistics rows even when a label wraps at narrow phone widths. */
+.verified-school #dashboardMetricCards{grid-auto-rows:1fr}
+
+/* Match the mobile artwork bleed to the compact sidebar's actual padding.
+   Previous -13px margins belonged to the original 13px padding and extend
+   3px outside each side after compact padding changed to 10px. Preserve
+   the illustration, not a page-wide overflow mask. */
+@media(max-width:700px){
+ .verified-school .portal-sidebar::after{margin:8px -10px -9px}
+ .verified-school .portal-shell,.verified-school .portal-sidebar,.verified-school .portal-shell main{min-width:0;max-width:100%}
+ .verified-school .dashboard-heading>*{min-width:0;max-width:100%}
+ .verified-school .dashboard-lower-grid{grid-template-columns:minmax(0,1fr)}
+ .verified-school #dashboardMetricCards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .verified-school .dashboard-report-panel .quick-links{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .verified-school .activity-metrics{min-width:0}
+}

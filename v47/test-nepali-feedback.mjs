@@ -19,3 +19,9 @@ console.log('PASS V47 Nepali feedback, auxiliary non-official warnings and Engli
 assert.match(neError({code:'smss/incomplete-legacy-grid',reportCounts:{students:22,subjects:8,records:22,expected:176}}),/176 अभिलेख/);
 assert.doesNotMatch(neError({code:'smss/incomplete-legacy-grid',reportCounts:{students:'private',subjects:8,records:22,expected:176}}),/private/);
 assert.match(neError(Error('No matching records for selected exam')),/अङ्क अभिलेख भेटिएनन्/);
+
+for(const [code,expected] of [['smss/report-settings-missing',/Assessment Settings तयार छैन/],['smss/report-draft-missing',/सुरक्षित Draft उपलब्ध छैन/],['smss/report-publication-missing',/प्रमाणित प्रकाशित अङ्क उपलब्ध छैनन्/]]){
+ const message=neError({code,message:'private technical details'});
+ assert.match(message,expected);assert.match(message,/Historical Reference/);assert.doesNotMatch(message,/private technical/);
+}
+console.log('PASS explicit Nepali report readiness guidance, no technical details or automatic fallback');
