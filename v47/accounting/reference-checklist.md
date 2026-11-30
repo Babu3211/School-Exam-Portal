@@ -1,0 +1,18 @@
+# V47 विद्यालय लेखा — स्रोत र प्रमाणीकरण सूची
+
+Primary source: [विद्यालय लेखाङ्कन दिग्दर्शन, २०७६, CEHRD](https://old.cehrd.gov.np/file_data/mediacenter_files/media_file-25-1724363115.pdf)
+
+## Text-verified references
+- §6.1.2.6 / Form 15: monthly outstanding advance statement, derived from the advance subsidiary register.
+- §6.1.2.9 / Form 18: separate subsidiary register per person or organization; record both advance issue and settlement, referencing the voucher.
+- §6.1.2.8 / Form 17: trial balance before financial reports.
+
+The PDF screenshot request timed out. Exact print geometry, full Form 15/18 fields, official voucher format, economic classification codes and current applicable municipal requirements are NOT certified. Never guess official numeric codes or label sample categories official.
+
+## Implementation boundaries
+- Current-year advance projection supports issue, partial settlement with bill reference, return of surplus cash and remaining balance; prior-year carryforward, extra reimbursement, official budget recognition and approved posting remain unsupported.
+- Advance projections are independent of the income/expense report engine, which does not yet accept advance journal drafts. Do not combine reports or count advances twice. A common verified journal must be implemented first.
+- Dates are syntax and fiscal-month checked only, not verified against the BS calendar.
+- No official posting, Firebase writes, authentication changes, deployment, or academic-module edits.
+- Before live: verify source forms and codes; configure school-specific fiscal-year account and funding-source catalog (including earmarked grants); confirm approvals, document retention, monthly cutoff, prior-year balances, audit trail and server-enforced school isolation; run regression and emulator tests.
+- Proposed staff labels: पेश्की दिनुहोस् / पेश्की फर्छ्योट गर्नुहोस् / बाँकी पेश्की हेर्नुहोस्. All amounts internally integer paisa.

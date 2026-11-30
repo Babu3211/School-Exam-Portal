@@ -1,0 +1,5 @@
+import {checkAccountingAccess} from './preview-access.mjs';
+function test(fn){let n=0;const ok=x=>{if(!x)throw Error("assertion");n++},reject=f=>{let b=false;try{f()}catch{b=true}ok(b)};
+const base={requestedSchool:"300160003",selectedSchool:"300160003",uid:"test-admin",currentUid:"test-admin",session:{schoolId:"300160003",uid:"test-admin",role:"school_admin",authorization:"firestore-verified-read"}};
+ok(fn(base));for(const role of ["teacher","viewer","accountant","super_admin"])reject(()=>fn({...base,session:{...base.session,role}}));reject(()=>fn({...base,session:null}));reject(()=>fn({...base,selectedSchool:"300160004"}));reject(()=>fn({...base,currentUid:"other"}));reject(()=>fn({...base,session:{...base.session,schoolId:"300160004"}}));reject(()=>fn({...base,session:{...base.session,uid:"other"}}));reject(()=>fn({...base,session:{...base.session,authorization:"unverified"}}));reject(()=>fn({...base,requestedSchool:null}));return n;}
+console.log('PASS '+test(checkAccountingAccess)+' preview access assertions');

@@ -7,15 +7,26 @@ const config=JSON.parse(await readFile(new URL('firebase.json',source),'utf8'));
 if(config.hosting?.public!=='dist')throw new Error('V47 Hosting must use isolated dist');
 const files=await readdir(source,{withFileTypes:true});
 const available=new Set(files.filter(f=>f.isFile()).map(f=>f.name));
+// Explicit public Accounting preview assets only; never publish arbitrary nested files.
+const accountingPublic=new Set(["accounting/dashboard-preview.html","accounting/dashboard-gate.mjs","accounting/preview-access.mjs","accounting/dashboard-preview.mjs","accounting/unified-preview.mjs","accounting/voucher-draft.mjs","accounting/advance-preview.mjs","accounting/deposit-preview.mjs","accounting/journal-preview.mjs","accounting/stock-salary-ui.mjs","accounting/inventory-preview.mjs","accounting/payroll-preview.mjs","accounting/review-ui.mjs","accounting/review-with-projection.mjs","accounting/review-preview.mjs","accounting/settings-preview.mjs","accounting/report-preview.mjs","accounting/bank-reconciliation-ui.mjs","accounting/bank-reconciliation-preview.mjs","accounting/transaction-import-ui.mjs","accounting/transaction-import-preview.mjs","accounting/finance-login.html","accounting/finance-login-console.mjs","accounting/finance-firebase-identity.mjs","accounting/finance-session.mjs"]);
+const accountingFiles=await readdir(new URL('accounting/',source),{withFileTypes:true});
+for(const file of accountingFiles)if(file.isFile()&&accountingPublic.has('accounting/'+file.name))available.add('accounting/'+file.name);
 const required=['index.html','school-login.html','school-login.mjs','admin.html','school-admin.html','students.html','attendance.html'];
 for(const name of required)if(!available.has(name))throw new Error('Missing entry: '+name);
 const blocked=name=>name.startsWith('test-')||name.startsWith('firebase.')||name.startsWith('build-')||name.startsWith('server-')||name.startsWith('release-')||name.startsWith('audit-')||['firebase.json','firestore.rules','firestore.indexes.json','run-unit-checks.mjs'].includes(name);
 const assets=new Set();
 const queue=files.filter(f=>f.isFile()&&(f.name.endsWith('.html')||f.name==='school-login.mjs'||f.name==='v47-service-worker.js')).map(f=>f.name);
 const localRef=(ref,owner)=>{
- if(!ref.startsWith('./'))return;
- const name=decodeURIComponent(ref.slice(2).split(/[?#]/)[0]);
- if(!name||!/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(name)||blocked(name)||!available.has(name))
+ const nested=owner.startsWith('accounting/');
+ if(!ref.startsWith('./')&&!(nested&&ref.startsWith('../')))return;
+ const raw=decodeURIComponent(ref.split(/[?#]/)[0]);
+ let name;
+ if(nested){
+  if(/^\.\/[-A-Za-z0-9_.]+$/.test(raw))name='accounting/'+raw.slice(2);
+  else if(/^\.\.\/[-A-Za-z0-9_.]+$/.test(raw))name=raw.slice(3);
+ }else if(raw.startsWith('./'))name=raw.slice(2);
+ const permitted=typeof name==='string'&&(accountingPublic.has(name)||/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(name));
+ if(!permitted||blocked(name)||!available.has(name))
   throw new Error(owner+' references unavailable or forbidden asset '+ref);
  queue.push(name);
 };
@@ -37,9 +48,9 @@ while(queue.length){
    localRef(icon.src,name);
   }
  }else if(ext==='.html'){
-  for(const m of code.matchAll(/(?:src|href)\s*=\s*["'](\.\/[^"'?#]+)["']/g))localRef(m[1],name);
+  for(const m of code.matchAll(/(?:src|href)\s*=\s*["'](\.\.?\/[^"'?#]+)["']/g))localRef(m[1],name);
   // Inline <script type="module"> imports also need to be copied.
-  for(const m of code.matchAll(/(?:\bfrom\s*|\bimport\s*\(|\bimport\s*)["'](\.\/[^"']+)["']/g))localRef(m[1],name);
+  for(const m of code.matchAll(/(?:\bfrom\s*|\bimport\s*\(|\bimport\s*)["'](\.\.?\/[^"']+)["']/g))localRef(m[1],name);
  }else if(ext==='.mjs'||ext==='.js'){
   if(/(?:from\s*['"]node:|import\s*['"]node:)/.test(code))throw new Error('Node-only import reachable in V47 hosting: '+name);
   for(const m of code.matchAll(/(?:\bfrom\s*|\bimport\s*\(|\bimport\s*)["']([^"']+)["']/g))localRef(m[1],name);
@@ -47,10 +58,11 @@ while(queue.length){
   // Never copy arbitrary school data or diagnostic JSON into static Hosting.
   if(name==='primary-assessment-reference-console.mjs')localRef('./primary-assessment-reference-2083.json',name);
  }else{
-  for(const m of code.matchAll(/url\(\s*["']?(\.\/[^)"']+)/g))localRef(m[1],name);
+  for(const m of code.matchAll(/url\(\s*["']?(\.\.?\/[^)"']+)/g))localRef(m[1],name);
  }
 }
 await rm(dist,{recursive:true,force:true});
 await mkdir(dist,{recursive:true});
+if([...assets].some(name=>accountingPublic.has(name)))await mkdir(new URL('accounting/',dist),{recursive:true});
 for(const name of assets)await copyFile(new URL(name,source),new URL(name,dist));
 console.log('V47 browser-reachable hosting bundle:',assets.size,'files');

@@ -1,0 +1,32 @@
+import {connectSchoolFirebase,enforceSchoolIdle} from '../school-firebase-client.mjs';
+import {verifySchoolSession} from '../verified-school-session.mjs';
+import {checkAccountingAccess} from './preview-access.mjs';
+const root=document.getElementById('accountingWorkspace'),notice=document.getElementById('accountingGate');
+const key='smss-v47-dashboard-school',requestedSchool=new URL(location.href).searchParams.get('schoolId');
+let auth,authSdk,db,api,opened=false,closed=false,checking=false,actor=null;
+function deny(){closed=true;root.hidden=true;root.inert=true;notice.hidden=false;notice.textContent='Accounting परीक्षण खोल्न V47 Dashboard बाट School Admin को रूपमा पुनः प्रवेश गर्नुहोस्।';if(opened)location.replace('../index.html');}
+async function verify(){
+ if(closed||checking)return false;
+ checking=true;
+ try{
+  if(!auth?.currentUser||!await enforceSchoolIdle(auth,authSdk))throw Error('Session expired');
+  const uid=auth.currentUser.uid;
+  if(actor&&actor!==uid)throw Error('Session changed');
+  const session=await verifySchoolSession({schoolId:requestedSchool,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});
+  checkAccountingAccess({requestedSchool,selectedSchool:sessionStorage.getItem(key),uid,session,currentUid:auth.currentUser?.uid});
+  if(closed)throw Error('Closed');actor=uid;return true;
+ }catch{deny();return false;}finally{checking=false;}
+}
+try{
+ if(!requestedSchool||requestedSchool!==sessionStorage.getItem(key)||!/^\d{9}$/.test(requestedSchool))throw Error('School selection missing');
+ ({auth,authSdk,db,api}=await connectSchoolFirebase());
+ if(await verify()){
+  authSdk.onAuthStateChanged(auth,user=>{if(user?.uid!==actor)deny();});
+  await import('./dashboard-preview.mjs');
+  if(!closed){opened=true;root.inert=false;root.hidden=false;notice.hidden=true;}
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void verify();});
+  window.addEventListener('focus',()=>{void verify();});
+  window.addEventListener('pageshow',e=>{if(e.persisted){root.hidden=true;location.reload();}});
+  setInterval(()=>{if(!document.hidden)void verify();},300000);
+ }
+}catch{deny();}

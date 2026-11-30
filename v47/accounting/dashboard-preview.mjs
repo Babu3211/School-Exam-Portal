@@ -1,0 +1,158 @@
+import {mountTransactionImport} from './transaction-import-ui.mjs';
+import {mountBankReconciliation} from './bank-reconciliation-ui.mjs';
+import {reportPreview,reportExcelRows} from './report-preview.mjs';
+import {excelWorkbook} from '../excel-workbook.mjs';
+import {validFiscalYear,previewSettingsChange} from './settings-preview.mjs';
+import {mountReview} from './review-ui.mjs';
+import {mountStockAndSalary} from './stock-salary-ui.mjs';
+import {buildUnifiedAccountingPreview as build} from './unified-preview.mjs';
+import {amountToPaisa} from './voucher-draft.mjs';
+const schoolId='000000000',requestedYear=new URL(location.href).searchParams.get('fy'),fiscalYear=validFiscalYear(requestedYear)?requestedYear:'2083/84',scope={schoolId,fiscalYear};
+const year=fiscalYear.slice(0,4),sampleDate=day=>year+'-04-'+String(day).padStart(2,'0');
+const accounts=[['bank','बैंक','bank'],['cash','नगद','cash'],['grant','सरकारी अनुदान','income'],['otherIncome','अन्य आम्दानी','income'],['salary','तलब खर्च','expense'],['supplies','शैक्षिक सामग्री','expense'],['office','कार्यालय खर्च','expense'],['adv','पेश्की','advance'],['dep','धरौटी','deposit']].map(([id,name,type])=>({schoolId,id,name,type,active:true}));
+const parties=[{schoolId,id:'p1',name:'नमुना कर्मचारी',type:'staff',active:true},{schoolId,id:'p2',name:'नमुना संस्था',type:'organization',active:true}];
+const budgets=[{...scope,accountId:'salary',approvedPaisa:30000000},{...scope,accountId:'supplies',approvedPaisa:10000000},{...scope,accountId:'office',approvedPaisa:5000000}];
+const el=id=>document.getElementById(id),val=id=>el(id).value,fmt=p=>(p/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}),name=id=>accounts.find(a=>a.id===id)?.name??id;
+const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(cls)n.className=cls;return n};
+const opts=(id,items)=>{const s=el(id),old=s.value;s.replaceChildren(...items.map(([value,label])=>{const o=node('option',label);o.value=value;return o}));if(items.some(([v])=>v===old))s.value=old};
+for(const [id,day] of [['date',10],['inventoryDate',1]]){el(id).defaultValue=sampleDate(day);el(id).value=sampleDate(day);}
+for(const id of ['displayFiscalYear','printFiscalYear'])el(id).textContent=fiscalYear;
+el('settingsYear').value=fiscalYear;
+const menus=[['dashboard','आर्थिक अवस्था'],['entry','कारोबार लेख्ने'],['reports','खातापाता'],['inventory','जिन्सी'],['payroll','तलब']];
+const reports=[['voucher','गोश्वारा भौचर'],['cash','बैंक नगदी किताब'],['ledger','मूल खाता'],['budget','बजेट'],['advance','पेश्की'],['deposit','धरौटी'],['trial','सन्तुलन परीक्षण'],['incomeExpense','आम्दानी तथा खर्च'],['advanceLedger','पेश्की सहायक खाता'],['depositLedger','धरौटी सहायक खाता']];
+let state={transactions:[],advanceEvents:[],depositEvents:[]},view='dashboard',projection,editingId=null;
+function calculate(s){const dates=[...s.transactions,...s.advanceEvents,...s.depositEvents].map(e=>e.date).sort();return build({...scope,asOf:dates.at(-1)??sampleDate(1),accounts,parties,budgets,...s});}
+function show(key){view=key;el('dashboard').hidden=key!=='dashboard';el('entry').hidden=key!=='entry';el('inventoryPanel').hidden=key!=='inventory';el('payrollPanel').hidden=key!=='payroll';el('reports').hidden=key!=='reports';el('reviewPanel').hidden=key!=='review';el('settingsPanel').hidden=key!=='settings';el('bankPanel').hidden=key!=='bank';el('importPanel').hidden=key!=='import';for(const b of el('nav').children)b.setAttribute('aria-pressed',String(b.dataset.key===key));if(key==='entry')fields();else render();if(key==='review')review.render();if(key==='settings')renderSettings();if(key==='bank')bankUi.refresh();}
+for(const [key,label] of menus){const b=node('button',label);b.type='button';b.dataset.key=key;b.addEventListener('click',()=>show(key));el('nav').append(b)}
+opts('reportChoice',reports);
+el('reportChoice').addEventListener('change',render);el('reportBasis').addEventListener('change',render);
+for(const button of document.querySelectorAll('[data-entry-kind]'))button.addEventListener('click',()=>{if(editingId&&!window.confirm('सच्याउने काम रद्द गर्ने?'))return;cancelEdit();el('kind').value=button.dataset.entryKind;el('entryFeedback').replaceChildren();el('error').textContent='';show('entry');});
+el('quickReports').addEventListener('click',()=>show('reports'));
+el('quickReview').addEventListener('click',()=>show('review'));
+el('quickSettings').addEventListener('click',()=>show('settings'));
+el('quickBank').addEventListener('click',()=>show('bank'));
+el('quickImport').addEventListener('click',()=>show('import'));
+function table(headers,rows,numeric=[]){const div=node('div',undefined,'scroll'),t=node('table'),head=node('thead'),tr=node('tr');headers.forEach((h,i)=>{const c=node('th',h,numeric.includes(i)?'num':undefined);c.scope='col';tr.append(c)});head.append(tr);t.append(head);const body=node('tbody');for(const row of rows){const r=node('tr');row.forEach((x,i)=>r.append(node('td',x,numeric.includes(i)?'num':undefined)));body.append(r)}if(!rows.length){const r=node('tr'),c=node('td','अहिले कुनै विवरण छैन।');c.colSpan=headers.length;r.append(c);body.append(r)}t.append(body);div.append(t);return div}
+function voucherRows(p,id){
+ const grouped=new Map();
+ for(const a of p.ledger)for(const e of a.entries){if(id&&e.draftId!==id)continue;if(!grouped.has(e.draftId))grouped.set(e.draftId,{id:e.draftId,date:e.date,description:e.description,lines:[]});grouped.get(e.draftId).lines.push([a.name,e.debitPaisa,e.creditPaisa]);}
+ return [...grouped.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+}
+function voucherTable(vouchers){return table(['मिति / नमुना नं.','विवरण','खाता','डेबिट','क्रेडिट'],vouchers.flatMap(v=>v.lines.map(([account,d,c],i)=>[i===0?v.date+' / '+v.id:'',i===0?v.description:'',account,fmt(d),fmt(c)])),[3,4]);}
+function render(){
+ const p=projection,s=p.summary;
+ const titles=[['कुल आम्दानी',s.incomePaisa],['कुल खर्च',s.expensePaisa],['बैंक तथा नगद',s.cashBankPaisa],['बाँकी पेश्की',s.advancePaisa],['बाँकी धरौटी',s.depositPaisa],['स्वीकृत नमुना बजेट',budgets.reduce((n,b)=>n+b.approvedPaisa,0)]];
+ el('tiles').replaceChildren(...titles.map(([label,value])=>{const t=node('div',undefined,'tile');t.append(node('span',label),node('strong','रु. '+fmt(value)));return t}));
+ el('warnings').replaceChildren(node('p','मिति '+p.asOf+' सम्म · '+s.voucherCount+' मस्यौदा कारोबार'),...p.warnings.map(w=>node('p',name(w.accountId)+' : '+({'negative-cash-bank':'मौज्दात ऋणात्मक छ।','over-budget':'बजेटभन्दा बढी खर्च।','not-configured':'बजेट निर्धारण भएको छैन।'}[w.code]??w.code))));
+ if(view!=='reports')return;
+ const r=currentReport();
+ el('reportTitle').textContent=r.title+' — '+r.basis;
+ const out=el('reportBody');out.replaceChildren(node('p','आर्थिक वर्ष '+r.fiscalYear+' · मिति '+r.asOf+' सम्म · रकम रु.'));
+ for(const t of r.tables){if(t.title)out.append(node('h3',t.title));out.append(table(t.headers,t.rows.map(row=>row.map((v,i)=>v===null?'—':t.numeric.includes(i)&&typeof v==='number'?v.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}):v)),t.numeric));}
+ if(!r.tables.length)out.append(node('p','अहिले कुनै विवरण छैन।'));
+ out.append(node('p',r.note));el('reportMessage').textContent='';
+
+}
+function currentReport(){
+ const approved=val('reportBasis')==='approved',basis=approved?'नमुना स्वीकृत कारोबार मात्र':'सबै नमुना कारोबार';
+ const r=reportPreview(approved?review.getApprovedProjection():projection,val('reportChoice'));
+ return {...r,basis,note:basis+' · '+r.note};
+}
+function fields(){
+ const k=val('kind'),regular=['income','expense'].includes(k),settle=k==='advance-settlement',refund=k==='deposit-refund',issue=k==='advance-issue';
+ el('entryHelp').textContent=settle?'बाँकी पेश्की छान्नुहोस् र बिलअनुसार खर्च तथा फिर्ता रकम लेख्नुहोस्।':refund?'बाँकी धरौटी छान्नुहोस् र फिर्ता रकम लेख्नुहोस्।':'आवश्यक विवरण र रकम लेख्नुहोस्। डेबिट तथा क्रेडिट स्वतः बन्छ।';
+ const visible={partyField:!regular&&!settle&&!refund,linkedField:settle||refund,accountField:regular||issue,amountField:!settle,settleField:settle,refundField:settle,billField:settle};
+ for(const [f,on] of Object.entries(visible)){el(f).hidden=!on;el(f).querySelector('input,select').disabled=!on}
+ opts('party',parties.map(p=>[p.id,p.name]));
+ opts('cash',accounts.filter(a=>['cash','bank'].includes(a.type)).map(a=>[a.id,a.name]));
+ opts('account',accounts.filter(a=>a.type===(k==='income'?'income':'expense')).map(a=>[a.id,a.name]));
+ const linkProjection=editingId&&(settle||refund)?calculate(withoutEditing(state)):projection;
+ const links=settle?linkProjection.advances.outstanding.map(a=>[a.advanceId,a.partyName+' — रु. '+fmt(a.outstandingPaisa)]):refund?linkProjection.deposits.deposits.filter(a=>a.balancePaisa>0).map(a=>[a.depositId,a.partyName+' — रु. '+fmt(a.balancePaisa)]):[];
+ opts('linked',links);
+ el('form').querySelector('button[type=submit]').disabled=(settle||refund)&&links.length===0;
+ if((settle||refund)&&!links.length)el('entryHelp').textContent=settle?'फर्छ्योट गर्न बाँकी पेश्की छैन। पहिले पेश्की दिनुहोस्।':'फिर्ता गर्न बाँकी धरौटी छैन। पहिले धरौटी प्राप्ति लेख्नुहोस्।';
+}
+const positive=id=>amountToPaisa(val(id).trim()),zeroOK=id=>/^(?:0|0\.0{1,2})$/.test(val(id).trim())?0:positive(id);
+function withoutEditing(s){return Object.fromEntries(Object.entries(s).map(([k,v])=>[k,v.filter(e=>e.id!==editingId)]));}
+function cancelEdit(){editingId=null;el('kind').disabled=false;el('cancelCorrection').hidden=true;el('form').reset();el('entryFeedback').replaceChildren();el('error').textContent='';}
+function beginEdit(r){
+ if(!['draft','returned'].includes(r.status))throw Error('कारोबार सच्याउन मिल्दैन।');
+ const d=r.source.data;editingId=r.id;el('kind').value=r.source.type==='transaction'?d.kind:({issue:'advance-issue',settle:'advance-settlement',receive:'deposit-receive',refund:'deposit-refund'})[d.kind];
+ el('kind').disabled=true;el('cancelCorrection').hidden=false;el('date').value=d.date;el('cash').value=d.cashAccountId;el('reference').value=d.reference;el('description').value=d.description;
+ el('amount').value=r.source.type==='transaction'?d.amount:String((d.amountPaisa??0)/100);el('settle').value=String((d.expensePaisa??0)/100);el('refund').value=String((d.refundPaisa??0)/100);el('bill').value=d.billReference??'';
+ show('entry');el('party').value=d.partyId??el('party').value;el('account').value=d.otherAccountId??d.expenseAccountId??el('account').value;el('linked').value=d.advanceId??d.depositId??el('linked').value;
+ el('entryFeedback').replaceChildren(node('p','सच्याउने नमुना कारोबार: '+r.id,'status'));el('error').textContent='';
+}
+const review=mountReview({scope,accounts,parties,budgets,el,val,node,fmt,onEdit:beginEdit});
+el('cancelCorrection').addEventListener('click',()=>{cancelEdit();show('review')});
+const hasFinancialRecords=()=>Object.values(state).some(rows=>rows.length>0);
+function renderSettings(){
+ const typeName={income:'आम्दानी / अनुदान',expense:'खर्च',cash:'नगद',bank:'बैंक',advance:'पेश्की',deposit:'धरौटी'};
+ el('settingsAccounts').replaceChildren(table(['प्रकार','खाता नाम'],accounts.map(a=>[typeName[a.type]??a.type,a.name])));
+ opts('settingsExpense',accounts.filter(a=>a.type==='expense').map(a=>[a.id,a.name]));
+ el('settingsBudgets').replaceChildren(table(['खर्च शीर्षक','नमुना बजेट रु.'],budgets.map(b=>[name(b.accountId),fmt(b.approvedPaisa)]),[1]));
+ const locked=hasFinancialRecords();
+ el('budgetForm').querySelector('button[type=submit]').disabled=locked;
+ el('budgetLock').textContent=locked?'कारोबार सुरु भएको छ। नमुना बजेट फेरबदल गर्न मिल्दैन।':'कारोबार सुरु गर्नुअघि बजेट राख्नुहोस्।';
+ fillBudget();
+}
+function fillBudget(){const b=budgets.find(b=>b.accountId===val('settingsExpense'));el('settingsBudget').value=b?String(b.approvedPaisa/100):'0';}
+function updateSettings(change){
+ const next=previewSettingsChange({...scope,accounts,budgets,hasFinancialRecords:hasFinancialRecords(),...change});
+ const p=build({...scope,asOf:projection.asOf,accounts:next.accounts,budgets:next.budgets,parties,...state});
+ accounts.splice(0,accounts.length,...next.accounts);budgets.splice(0,budgets.length,...next.budgets);
+ projection=p;review.render();fields();render();renderSettings();
+ el('settingsMessage').textContent='नमुना सेटिङ मिलाइयो। Refresh गरेपछि सुरक्षित रहँदैन।';
+}
+el('settingsExpense').addEventListener('change',fillBudget);
+el('accountForm').addEventListener('submit',e=>{e.preventDefault();try{updateSettings({action:'add-account',accountType:val('settingsType'),accountName:val('settingsName').trim()});el('settingsName').value='';}catch(err){el('settingsMessage').textContent=err.message;}});
+el('budgetForm').addEventListener('submit',e=>{e.preventDefault();try{updateSettings({action:'set-budget',accountId:val('settingsExpense'),approvedPaisa:zeroOK('settingsBudget')});}catch(err){el('settingsMessage').textContent=err.message;}});
+el('yearForm').addEventListener('submit',e=>{e.preventDefault();const fy=val('settingsYear').trim();if(!validFiscalYear(fy)){el('settingsMessage').textContent='आर्थिक वर्ष 2083/84 जस्तो लगातार दुई वर्षमा लेख्नुहोस्।';return;}if(fy===fiscalYear){el('settingsMessage').textContent='यो आर्थिक वर्ष अहिले नै खुलिरहेको छ।';return;}if(!window.confirm('नयाँ आर्थिक वर्ष खोल्दा सबै नमुना कारोबार, जिन्सी, तलब र सेटिङ हट्छन्। खोल्ने?'))return;const url=new URL(location.href);url.searchParams.set('fy',fy);location.assign(url.href);});
+function commit(next,replaceReview=false){const p=calculate(next);review.sync(next,replaceReview);state=next;projection=p;render();fields();}
+el('kind').addEventListener('change',()=>{el('entryFeedback').replaceChildren();el('error').textContent='';fields();});
+el('form').addEventListener('submit',ev=>{ev.preventDefault();el('error').textContent='';
+ try{
+  const k=val('kind'),reference=val('reference').trim(),description=val('description').trim(),date=val('date'),cashAccountId=val('cash');
+  if(!reference||!description)throw Error('प्रमाण नम्बर र विवरण लेख्नुहोस्।');
+  const all=[...state.transactions,...state.advanceEvents,...state.depositEvents];
+  if(all.some(e=>e.id!==editingId&&e.reference===reference))throw Error('यो प्रमाण नम्बर पहिले नै प्रयोग भएको छ।');
+  const common={...scope,id:editingId??'demo-'+(all.length+1),date,reference,description,cashAccountId};
+  const next=withoutEditing(state);
+  if(k==='income'||k==='expense')next.transactions.push({...common,kind:k,amount:val('amount').trim(),otherAccountId:val('account')});
+  if(k==='advance-issue')next.advanceEvents.push({...common,kind:'issue',partyId:val('party'),advanceAccountId:'adv',expenseAccountId:val('account'),amountPaisa:positive('amount')});
+  if(k==='advance-settlement'){const a=(editingId?calculate(next):projection).advances.outstanding.find(a=>a.advanceId===val('linked'));if(!a)throw Error('बाँकी पेश्की छान्नुहोस्।');next.advanceEvents.push({...common,kind:'settle',advanceId:a.advanceId,partyId:a.partyId,advanceAccountId:a.advanceAccountId,expenseAccountId:a.expenseAccountId,expensePaisa:zeroOK('settle'),refundPaisa:zeroOK('refund'),billReference:val('bill').trim()})}
+  if(k==='deposit-receive')next.depositEvents.push({...common,kind:'receive',partyId:val('party'),depositAccountId:'dep',amountPaisa:positive('amount')});
+  if(k==='deposit-refund'){const d=(editingId?calculate(next):projection).deposits.deposits.find(d=>d.depositId===val('linked')&&d.balancePaisa>0);if(!d)throw Error('बाँकी धरौटी छान्नुहोस्।');next.depositEvents.push({...common,kind:'refund',depositId:d.depositId,partyId:d.partyId,depositAccountId:d.depositAccountId,amountPaisa:positive('amount')})}
+  if(editingId){for(const key of Object.keys(next)){const oldIndex=state[key].findIndex(e=>e.id===editingId);if(oldIndex>=0){const replacement=next[key].pop();next[key].splice(oldIndex,0,replacement);}}}
+  const corrected=!!editingId;commit(next);editingId=null;el('kind').disabled=false;el('cancelCorrection').hidden=true;
+  for(const id of ['amount','reference','description','bill'])el(id).value='';el('settle').value='0';el('refund').value='0';fields();
+  el('entryFeedback').replaceChildren(node('p',corrected?'नमुना कारोबार सच्याइयो। पुनः स्वीकृतिका लागि पठाउनुहोस्।':'नमुना कारोबार थपियो। स्वीकृतिका लागि कारोबार स्वीकृति खोल्नुहोस्।','status'),node('h3','स्वतः तयार मस्यौदा भौचर'),voucherTable(voucherRows(projection,common.id)));
+ }catch(e){el('error').textContent=e.message;}
+});
+el('sample').addEventListener('click',()=>{
+ const t={...scope,id:'demo-1',date:sampleDate(1),kind:'income',reference:'sample-1',description:'नमुना अनुदान',amount:'500000',cashAccountId:'bank',otherAccountId:'grant'};
+ const e={...t,id:'demo-2',date:sampleDate(2),kind:'expense',reference:'sample-2',description:'नमुना तलब',amount:'200000',otherAccountId:'salary'};
+ const a={...scope,id:'demo-3',date:sampleDate(3),kind:'issue',reference:'sample-3',description:'नमुना पेश्की',partyId:'p1',advanceAccountId:'adv',expenseAccountId:'supplies',cashAccountId:'bank',amountPaisa:5000000};
+ const s={...a,id:'demo-4',date:sampleDate(4),kind:'settle',reference:'sample-4',description:'नमुना फर्छ्योट',advanceId:a.id,cashAccountId:'cash',expensePaisa:3500000,refundPaisa:500000,billReference:'sample-bill'};
+ const d={...scope,id:'demo-5',date:sampleDate(5),kind:'receive',reference:'sample-5',description:'नमुना धरौटी',partyId:'p2',depositAccountId:'dep',cashAccountId:'bank',amountPaisa:5000000};
+ const r={...d,id:'demo-6',date:sampleDate(6),kind:'refund',reference:'sample-6',description:'नमुना धरौटी फिर्ता',depositId:d.id,amountPaisa:2000000};
+ if((state.transactions.length||state.advanceEvents.length||state.depositEvents.length)&&!window.confirm('हालका वित्तीय नमुना कारोबार प्रतिस्थापन गर्ने?'))return;
+ cancelEdit();commit({transactions:[t,e],advanceEvents:[a,s],depositEvents:[d,r]},true);el('entryFeedback').replaceChildren();el('error').textContent='';show('dashboard');
+});
+function download(headers,rows,sheetName,slug){
+ const book=excelWorkbook(headers,rows,{sheetName}),url=URL.createObjectURL(book),link=node('a');
+ link.href=url;link.download='SMSS-Accounting-PREVIEW-'+fiscalYear.replace('/','-')+'-'+slug+'.xlsx';
+ try{document.body.append(link);link.click()}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+}
+const importUi=mountTransactionImport({scope,accounts,el,node,table,fmt,download,getState:()=>state,calculate,commit,canApply:()=>!editingId});
+const bankUi=mountBankReconciliation({scope,accounts,el,val,fmt,node,table,opts,getProjection:approved=>approved?review.getApprovedProjection():projection,download});
+const stockSalary=mountStockAndSalary({scope,el,val,fmt,node,table,opts,download});
+el('reset').addEventListener('click',()=>{if(window.confirm('यस पृष्ठका सबै नमुना कारोबार हटाउने?')){cancelEdit();commit({transactions:[],advanceEvents:[],depositEvents:[]},true);stockSalary.reset();bankUi.reset();importUi.reset();el('form').reset();fields();el('entryFeedback').replaceChildren();el('error').textContent='';show('dashboard')}});
+el('print').addEventListener('click',()=>window.print());
+el('excelReport').addEventListener('click',()=>{try{
+ const report=currentReport(),data=reportExcelRows(report),book=excelWorkbook(data.headers,data.rows,{sheetName:data.sheetName});
+ const url=URL.createObjectURL(book),link=node('a');link.href=url;link.download='SMSS-Accounting-PREVIEW-'+fiscalYear.replace('/','-')+'-'+val('reportChoice')+'-'+val('reportBasis')+'.xlsx';
+ try{document.body.append(link);link.click();el('reportMessage').textContent='नमुना Excel तयार भयो।'}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ }catch(e){el('reportMessage').textContent='Excel तयार भएन: '+e.message;}});
+
+commit(state);show('dashboard');
