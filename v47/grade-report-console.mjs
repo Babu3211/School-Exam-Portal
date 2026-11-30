@@ -35,6 +35,16 @@ function clearReview(){
  $('sheetFrame').onload=null;delete $('sheetFrame').dataset.loadedStudent;delete $('sheetFrame').dataset.loadedSelection;$('sheetFrame').removeAttribute('srcdoc');$('sheetStatus').textContent='';
  $('progress').textContent='सम्पूर्ण कक्षाको पूर्वावलोकन लोड भएको छैन।';
 }
+// Default to school-configured V47 records, never silently fall back to
+// historical V46 component maxima. Primary grades retain count × 4 mapping.
+function selectSettingsReportSource(){
+ const admin=actor?.role==='school_admin',secondary=/^(?:[6-9]|10)$/.test($('schoolClass').value);
+ const source=reportMode==='grade'?(secondary?(admin?'configuredGradeDraft':'configuredGradeCommitted'):(admin?'draft':'sparkCommitted')):(admin?'configuredDraft':'configuredCommitted');
+ const select=$('reportSource'),option=select.querySelector('option[value="'+source+'"]');
+ if(!option||option.disabled)throw Error('Settings-based report source unavailable');
+ select.value=source;
+ if($('individualReview')){$('individualReview').checked=false;$('individualReview').disabled=true}
+}
 function resetExamSelection(){ $('legacyExam').replaceChildren(new Option('Automatic (Term only)','')); $('legacyExam').disabled=true; $('legacyExamArea').hidden=$('reportSource').value!=='legacy'; }
 function clearSession(){sessionSeq++;clearReview();$('reportSource').value='legacy';resetExamSelection();$('reportSource').querySelector('option[value="draft"]').disabled=true;$('reportSource').querySelector('option[value="reviewedDraft"]').disabled=true;if($('reportSource').querySelector('option[value="configuredDraft"]'))$('reportSource').querySelector('option[value="configuredDraft"]').disabled=true;if($('reportSource').querySelector('option[value="configuredGradeDraft"]'))$('reportSource').querySelector('option[value="configuredGradeDraft"]').disabled=true;actor=null;schoolId=null;$('reportArea').hidden=true;$('logout').disabled=true}
 function assertCurrent(seq,review,member,klass,term){
@@ -73,6 +83,7 @@ $('login').onclick=async()=>{
   actor={uid,schoolId:sid,role:session.role,active:true};schoolId=sid;
   $('reportSource').querySelector('option[value="draft"]').disabled=session.role!=='school_admin';$('reportSource').querySelector('option[value="reviewedDraft"]').disabled=session.role!=='school_admin';if($('reportSource').querySelector('option[value="configuredDraft"]'))$('reportSource').querySelector('option[value="configuredDraft"]').disabled=session.role!=='school_admin';
   if($('reportSource').querySelector('option[value="configuredGradeDraft"]'))$('reportSource').querySelector('option[value="configuredGradeDraft"]').disabled=session.role!=='school_admin';
+  selectSettingsReportSource();resetExamSelection();
   if(fresh)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
   $('verifiedLabel').textContent=String(school.name??sid)+' · '+sid+' · '+session.role;
   $('reportArea').hidden=false;$('logout').disabled=false;status('विद्यालय प्रमाणित भयो।');
@@ -82,7 +93,7 @@ $('login').onclick=async()=>{
 $('logout').onclick=async()=>{clearSession();try{if(auth)await authSdk.signOut(auth);status('Logout सफल भयो।')}catch(e){status('Logout असफल: '+neError(e))}};
 const resetReportFilters=()=>{clearReview();resetExamSelection()};
 if($('individualReview'))$('individualReview').onchange=clearReview;
-$('schoolClass').onchange=resetReportFilters;$('term').onchange=resetReportFilters;$('reportSource').onchange=resetReportFilters;
+$('schoolClass').onchange=()=>{if(actor)selectSettingsReportSource();resetReportFilters()};$('term').onchange=resetReportFilters;$('reportSource').onchange=resetReportFilters;
 if($('individualReview'))$('reportSource').addEventListener('change',()=>{$('individualReview').checked=false;$('individualReview').disabled=$('reportSource').value!=='legacy';});
 $('legacyExam').onchange=clearReview;
 $('loadLegacyExams').onclick=async()=>{

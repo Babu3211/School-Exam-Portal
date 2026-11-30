@@ -110,3 +110,12 @@ for(const name of ['mark-ledger','mark-entry-ledger'])assert.doesNotMatch(get('.
 assert.match(ui,/configuredGrade&&data\.configuredGradePreview!==true/);
 assert.match(ui,/source==='configuredGradeDraft'&&member\.role!=='school_admin'/);
 for(const name of ['spark-draft-report','spark-committed-report'])assert.match(get('./'+name+'.mjs'),/configuredGrade===true\?prepareConfiguredGradeReview/);
+
+// Settings-based source is selected on login and class change; historical
+// V46 remains explicitly selectable and no private Draft is exposed to Viewer.
+assert.match(ui,/function selectSettingsReportSource\(\)/);
+assert.match(ui,/admin\?'configuredGradeDraft':'configuredGradeCommitted'/);
+assert.match(ui,/admin\?'configuredDraft':'configuredCommitted'/);
+assert.match(ui,/selectSettingsReportSource\(\);resetExamSelection\(\);/);
+assert.match(ui,/schoolClass'\)\.onchange=\(\)=>\{if\(actor\)selectSettingsReportSource\(\)/);
+console.log('PASS Settings-based report source default; historical reference explicit and role gates retained');

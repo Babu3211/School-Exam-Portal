@@ -309,10 +309,12 @@ try{
    const before=await Promise.all([...fixture.keys()].map(async p=>(await db.doc(p).get()).data()));
    await open(review,'grade-ledger','alpha-admin',true);
    assert.equal(await review.page.locator('#reportSource option[value="configuredGradeDraft"]').evaluate(o=>o.disabled),false);
+   assert.equal(await review.page.locator('#reportSource').inputValue(),'configuredGradeDraft');
    await verify(review.page,'configuredGradeDraft');
    await open(review,'grade-sheet','alpha-admin',false);await verify(review.page,'configuredGradeCommitted');
    await open(viewer,'grade-ledger','alpha-viewer',true);
    assert.equal(await viewer.page.locator('#reportSource option[value="configuredGradeDraft"]').evaluate(o=>o.disabled),true);
+   assert.equal(await viewer.page.locator('#reportSource').inputValue(),'configuredGradeCommitted');
    await verify(viewer.page,'configuredGradeCommitted');
    await viewer.page.locator('#term').selectOption('2nd');
    assert.equal(await viewer.page.locator('#gradeOutput').textContent(),'');assert.equal(await viewer.page.locator('#exportExcel').isDisabled(),true);
