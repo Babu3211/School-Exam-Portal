@@ -49,3 +49,33 @@ eq(Object.values(reports.reports).every(r=>r.metadata.some(s=>s.includes('आध
 eq(reports.executionAllowed,false);eq(reports.postingAuthorized,false);eq(args,original);
 no(()=>payrollLedgerReports({...args,journals:[j,j]}));
 console.log('PASS '+checks+' total ledger bridge and report assertions');
+
+const beforeAnnual=checks;
+const allMonths=Array.from({length:12},(_,i)=>String(2083+Number(i>=9))+'-'+String((i+3)%12+1).padStart(2,'0'));
+const annualYear=makeYear({asOf:'2084-03-30',opening:[open('bank',2000000,0),open('capital',0,2000000)],budgets:[budget('salary',1300000),budget('employer',150000)]});
+const annualJournals=allMonths.map((month,i)=>{
+ const d=journal(month,false);
+ if(i%2!==0)return d;
+ const fund={...j.settlements[1],id:'payroll-2083-84-'+month+'-fund-epf',date:month+'-30'};
+ return {...d,settlements:[...d.settlements,fund],outstanding:[],outstandingPaisa:0,settledPaisa:110000};
+});
+const annualArgs={year:annualYear,journals:annualJournals,mapping},annualOriginal=structuredClone(annualArgs);
+const annual=payrollLedgerReports(annualArgs);
+eq(annual.dashboard.loadedMonths,12);eq(annual.dashboard.elapsedMonths,12);eq(annual.dashboard.missingMonths,[]);
+eq(annual.timeline.map(m=>m.month),allMonths);
+eq(annual.dashboard.totalExpensePaisa,1320000);eq(annual.dashboard.payrollBankOutflowPaisa,1140000);
+eq(annual.dashboard.outstandingPaisa,180000);eq(annual.dashboard.projectedCashBankPaisa,860000);
+eq(annual.dashboard.trialBalanced,true);eq(annual.timeline.at(-1).pendingPaisa,180000);
+eq(annual.reports.monthly.rows.at(-1),['जम्मा / अन्तिम बाँकी','',13200,11400,3600,1800,1800]);
+eq(annual.reports.budget.rows.find(r=>r[0]==='salary').at(-1),1000);
+eq(annual.reports.budget.rows.find(r=>r[0]==='employer').at(-1),300);
+eq(annual.reports.trial.rows.at(-1),['','जम्मा',21800,21800]);
+eq(payrollLedgerReports({...annualArgs,journals:[...annualJournals].reverse()}),annual);
+eq(annualArgs,annualOriginal);eq(annual.postingAuthorized,false);
+const incomplete=payrollLedgerReports({...annualArgs,journals:annualJournals.filter(x=>x.month!=='2083-08')});
+eq(incomplete.dashboard.missingMonths,['2083-08']);eq(incomplete.dashboard.loadedMonths,11);
+no(()=>payrollLedgerReports({...annualArgs,journals:[...annualJournals,annualJournals[0]]}));
+no(()=>payrollLedgerReports({...annualArgs,year:makeYear({asOf:'2084-02-30',opening:annualYear.opening,budgets:annualYear.budgets})}));
+no(()=>payrollLedgerReports({...annualArgs,year:makeYear({asOf:'2084-03-30',opening:annualYear.opening,budgets:[budget('salary',1199999),budget('employer',150000)]})}));
+console.log('PASS '+(checks-beforeAnnual)+' full fiscal-year payroll calculation assertions');
+
