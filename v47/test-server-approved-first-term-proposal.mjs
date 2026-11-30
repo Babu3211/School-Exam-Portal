@@ -2,8 +2,12 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {buildFirstTermSettingsProposal,firstTermSettingsReviewSheet} from './diagnostics/first-term-settings-proposal.mjs';
 import {createApprovedFirstTermProposal} from './server-approved-first-term-proposal.mjs';
-const projectId='smss-v47-marks-local-ci',schoolId='87654321';
-if(!['127.0.0.1:8081','localhost:8081','[::1]:8081'].includes(process.env.FIRESTORE_EMULATOR_HOST))throw Error('Exact emulator required');
+const projectId='smss-v47-marks-local-ci',schoolId='87654322';
+const local=['127.0.0.1:8081','localhost:8081','[::1]:8081'].includes(process.env.FIRESTORE_EMULATOR_HOST);
+if(!local){
+ if(process.env.V47_REQUIRE_PUBLICATION_EMULATOR==='true')throw Error('Exact emulator required');
+ console.log('SKIP approved Settings transaction in ordinary unit runner; dedicated emulator job required');
+}else{
 const requireAdmin=createRequire(new URL('../v47-runtime/package.json',import.meta.url));
 const {initializeApp,deleteApp}=requireAdmin('firebase-admin/app'),{getFirestore}=requireAdmin('firebase-admin/firestore');
 const app=initializeApp({projectId},'approved-68-settings-test'),db=getFirestore(app),root=db.doc('schools/'+schoolId);
@@ -44,3 +48,5 @@ try{
  assert.equal(await size(),settings.length+68);
  console.log('PASS 68 exact approved Settings atomic create, 2 existing protected, 4 excluded, stale/repeat refused, postflight verified');
 }finally{await deleteApp(app)}
+
+}

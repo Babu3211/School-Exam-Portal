@@ -92,7 +92,7 @@ jobs:
         run: |
           npx firebase emulators:exec --config v47/firebase.v47.json \
             --project smss-v47-marks-local-ci --only firestore \
-            "node v47/test-server-publication-admin-emulator.mjs && node v47/test-server-reviewed-first-term-settings-create.mjs"
+            "node v47/test-server-publication-admin-emulator.mjs && node v47/test-server-reviewed-first-term-settings-create.mjs && node v47/test-server-approved-first-term-proposal.mjs"
       - name: Explain boundary
         if: always()
         run: |
