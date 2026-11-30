@@ -68,6 +68,15 @@ export async function readIdentifiedFundSheetEmulator({auth,db,idToken,request})
  return db.runTransaction(async tx=>{
   const doc=await readMonthlyPayrollInTransaction({tx,db,user,...scope,month,includeBank:false});
   if(!doc.complete||!['accountant','approver'].includes(doc.role))deny();
+  const rows=await readApprovedFundIdentifiers({tx,db,p,scope,kind});
+  const report=identifiedFundSheet(doc,fundId,{...scope,syntheticOnly:true,rows}),readiness=fundImportReadiness(report);
+  return {format:'smss-identified-fund-sheet-v1',...scope,month,role:doc.role,schoolName:doc.schoolName,schoolAddress:doc.schoolAddress,monthName:doc.monthName,revision:doc.revision,complete:true,report,readiness,emulatorOnly:true,postingAuthorized:false,paymentAuthorized:false};
+ },{readOnly:true});
+}
+
+// Internal read helper: callers must first verify identity and scoped payroll access.
+export async function readApprovedFundIdentifiers({tx,db,p,scope,kind}){
+ const {schoolId,fiscalYear}=scope;
   const root=p.year+'/auxiliary/payroll',snap=await tx.get(db.collection(root+'/fund_identifiers').where('kind','==',kind).where('status','==','approved').limit(201));
   if(snap.size>200)deny();
   const rows=snap.docs.map(s=>{const r=s.data();if(s.id!==hash([kind,r.staffId])||r.kind!==kind)deny();return r;});
@@ -75,7 +84,5 @@ export async function readIdentifiedFundSheetEmulator({auth,db,idToken,request})
    const indexes=await tx.getAll(...rows.map(r=>db.doc(root+'/fund_identifier_refs/'+hash([kind,r.number.toUpperCase()]))));
    for(let i=0;i<rows.length;i++){const x=indexes[i].data(),r=rows[i];if(x?.schoolId!==schoolId||x.fiscalYear!==fiscalYear||x.kind!==kind||x.staffId!==r.staffId||x.recordKey!==hash([kind,r.staffId]))deny();}
   }
-  const report=identifiedFundSheet(doc,fundId,{...scope,syntheticOnly:true,rows}),readiness=fundImportReadiness(report);
-  return {format:'smss-identified-fund-sheet-v1',...scope,month,role:doc.role,schoolName:doc.schoolName,schoolAddress:doc.schoolAddress,monthName:doc.monthName,revision:doc.revision,complete:true,report,readiness,emulatorOnly:true,postingAuthorized:false,paymentAuthorized:false};
- },{readOnly:true});
+ return rows;
 }
