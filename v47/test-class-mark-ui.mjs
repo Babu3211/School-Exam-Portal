@@ -85,3 +85,7 @@ assert.match(js,/loadAdminLegacyMarks\(/);
 assert.match(js,/prepareLegacyDraftPrefill\(/);
 assert.match(js,/target\.exists\(\)\|\|!sameMarkJson/);
 assert.match(js,/if\(!blank\(\)\)/);
+
+assert.match(html,/id="loadSetupSubjects"[^>]*hidden/);
+assert.match(js,/readConfiguredSubjectScope\(\{db,api,schoolId:selectedSchoolId,classId:schoolClass,examId/);
+assert.match(js,/if\(!setupSubjectMode\)\{optionRequest\+\+;subjectsLoaded=false;loadedSubjectClass=null/);
