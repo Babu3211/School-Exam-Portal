@@ -243,3 +243,36 @@ console.log('PASS settings-driven marks matrix: 100 class/term/scale combination
  docs.set(base+'/mark_settings/'+key,config);
  console.log('PASS actual report loaders: Nepal/English custom subject, only configured term subjects, inactive exclusion, settings mutation blocked, all marks and grade output previews');
 }
+
+ // The main configured ledger uses the V46-like horizontal student layout,
+ // while the existing detailed audit remains available to existing callers.
+ {
+  const {prepareConfiguredMarksReview}=await import('./configured-marks-review.mjs');
+  const klass='7',exam='1st';
+  const roster=[{id:'a',schoolId,class:klass,active:true,nameEnglish:'Alpha'},{id:'b',schoolId,class:klass,active:true,nameEnglish:'Beta'}];
+  const catalog=[{id:'math',schoolId,class:klass,active:true,name:'गणित'},{id:'local',schoolId,class:klass,active:true,name:'Local subject'}];
+  const data=new Map(catalog.map((sub,i)=>[sub.id,{components:[{key:'x',name:'Project',fullMarks:50+i*25},{key:'y',name:'Test',fullMarks:25}],entries:[{studentId:'a',isAbsent:false,values:{x:40,y:20},totalObtained:60},{studentId:'b',isAbsent:true,values:null,totalObtained:0}]}]));
+  const report=prepareConfiguredMarksReview({schoolId,classNo:klass,term:exam,students:roster,subjects:catalog,bySubject:data});
+  const number=report.ledgerTableFor('number'),entry=report.ledgerTableFor('entry');
+  assert.deepEqual(number.groups,[{label:'Student Details',span:3},{label:'गणित',span:2},{label:'Local subject',span:2}]);
+  assert.deepEqual(number.rows,[[1,'a','Alpha',60,75,60,100],[2,'b','Beta','Abs',75,'Abs',100]]);
+  assert.deepEqual(entry.rows,[[1,'a','Alpha','No',40,20,'No',40,20],[2,'b','Beta','Yes','—','—','Yes','—','—']]);
+  assert.ok(entry.headers.includes('गणित — Project (50)'));
+  assert.ok(entry.headers.includes('Local subject — Project (75)'));
+  assert.equal(report.tableFor('number').rows.length,4);
+  assert.throws(()=>report.ledgerTableFor('grade'),/marks only/);
+  assert.equal(report.publicationAllowed,false);
+  const bytes=new Uint8Array(await report.ledgerExcelFor('entry').arrayBuffer());
+  assert.deepEqual([...bytes.slice(0,2)],[80,75]);
+  const content=new TextDecoder().decode(bytes);
+  assert.match(content,/NOT FOR OFFICIAL USE/);
+  assert.match(content,/गणित — Project \(50\)/);
+  // A 30-subject, six-component class must not hit the old 100-column export cap.
+  const wide=Array.from({length:30},(_,i)=>({id:'sub'+i,schoolId,class:klass,active:true,name:'Subject '+i}));
+  const bySubject=new Map(wide.map(sub=>[sub.id,{components:Array.from({length:6},(_,i)=>({key:'part'+i,name:'Part '+i,fullMarks:10})),entries:roster.map(st=>({studentId:st.id,isAbsent:false,values:Object.fromEntries(Array.from({length:6},(_,i)=>['part'+i,5])),totalObtained:30}))}]));
+  const wideReport=prepareConfiguredMarksReview({schoolId,classNo:klass,term:exam,students:roster,subjects:wide,bySubject});
+  assert.equal(wideReport.ledgerTableFor('entry').headers.length,213);
+  assert.equal(wideReport.ledgerTableFor('entry').rows.length,2);
+  assert.ok((await wideReport.ledgerExcelFor('entry').arrayBuffer()).byteLength>0);
+  console.log('PASS configured horizontal ledger and XLSX: bilingual subjects, configured maxima, absence, 30 subjects and six components');
+ }
