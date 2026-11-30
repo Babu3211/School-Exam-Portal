@@ -17,17 +17,17 @@ export function mountPayrollDocuments({request,getContext,isBusy,lock}){
  <div class="fields"><label>महिना<select id="pdMonth"></select></label><label>कागजात<select id="pdKind"><option value="salary">तलबी भरपाई</option><option value="cashbook">तलब बैंक नगदी किताब (मस्यौदा)</option><option value="journal">तलब गोश्वारा भौचर (मस्यौदा)</option><option value="demand">शिक्षक तलब माग फाराम</option><option value="annual">वार्षिक तलब विवरण (छानिएको महिनासम्म)</option><option value="slip">व्यक्तिगत तलब पर्चा</option><option value="funds">कोष कट्टी विवरण</option><option value="fundIndividual">छुट्टाछुट्टै कोष Excel / Online Entry</option><option value="bank">बैंक खातागत सूची</option><option value="letter">बैंक पत्र</option></select></label>
  <label id="pdFundField" hidden>कोष / कर<select id="pdFund"></select></label><label id="pdAnnualField" hidden>वार्षिक स्वीकृत रकम रु.<input id="pdAnnual" inputmode="decimal"></label><label id="pdReleasedField" hidden>हालसम्म निकासा रु.<input id="pdReleased" inputmode="decimal" value="0"></label><label id="pdBudgetRefField" hidden>बजेट / निकासा प्रमाण<input id="pdBudgetRef" maxlength="200"></label><label id="pdStaffField" hidden>शिक्षक/कर्मचारी<select id="pdStaff"></select></label><label id="pdDateField" hidden>पत्र मिति (वि.सं.)<input id="pdDate" placeholder="2083-04-30"></label><label id="pdDispatchField" hidden>चलानी नम्बर<input id="pdDispatch" maxlength="100"></label></div>
  <div class="actions"><button type="button" id="pdLoad">कागजात खोल्नुहोस्</button><button type="button" id="pdPrint" disabled>Print / PDF</button><button type="button" id="pdExcel" disabled>Excel Export</button></div>
- <p id="pdStatus" role="status"></p><div id="pdPreview" style="overflow:auto"></div>`;
+ <p id="pdStatus" role="status"></p><div id="pdPreview" style="overflow:auto"></div><details id="fiSettings"><summary>Fund Member Settings — कोष सदस्य नम्बर</summary><p>परीक्षण नम्बर मात्र राख्नुहोस्। स्वीकृत भएपछि मात्रै Export मा समावेश हुन्छ।</p><div class="fields"><label>कोष<select id="fiKind"></select></label><label>कर्मचारी<select id="fiStaff"></select></label><label>सदस्य नम्बर / PAN<input id="fiNumber" maxlength="40" autocomplete="off"></label><label>रुजु प्रमाण सन्दर्भ<input id="fiEvidence" maxlength="200" autocomplete="off"></label></div><div class="actions"><button type="button" id="fiList">कर्मचारी खोल्नुहोस्</button><button type="button" id="fiRead">सेटिङ खोल्नुहोस्</button><button type="button" id="fiSave" disabled>Save Draft</button><button type="button" id="fiSubmit" disabled>Submit</button><button type="button" id="fiApprove" disabled>Approve</button><button type="button" id="fiReturn" disabled>Return</button></div><p id="fiStatus" role="status"></p></details>`;
  const printRoot=node('div');printRoot.id='payrollPrintRoot';printRoot.hidden=true;document.body.append(printRoot);
- let doc=null,report=null;
+ let doc=null,report=null,fiState=null;
  const msg=t=>el('pdStatus').textContent=t;
  function options(id,rows,selected){const s=el(id);s.replaceChildren(...rows.map(r=>{const n=node('option',r.name);n.value=r.id;return n;}));if(selected)s.value=selected;}
- options('pdMonth',months,'2083-04');options('pdFund',FUND_SCHEDULES,'epf');
+ options('pdMonth',months,'2083-04');options('pdFund',FUND_SCHEDULES,'epf');options('fiKind',FUND_SCHEDULES,'epf');
  function clear(){doc=null;report=null;el('pdPreview').replaceChildren();printRoot.replaceChildren();printRoot.hidden=true;el('pdStaff').replaceChildren();msg('');buttonState();}
- function reset(){clear();root.hidden=true;root.open=false;el('pdMonth').value='2083-04';el('pdKind').value='salary';el('pdFund').value='epf';el('pdDate').value='';el('pdDispatch').value='';el('pdAnnual').value='';el('pdReleased').value='0';el('pdBudgetRef').value='';fields();}
- function show(){const c=getContext();root.hidden=!c||c.scope.fiscalYear!=='2083/84';}
+ function reset(){clear();fiClear();el('fiStaff').replaceChildren();el('fiSettings').open=false;root.hidden=true;root.open=false;el('pdMonth').value='2083-04';el('pdKind').value='salary';el('pdFund').value='epf';el('pdDate').value='';el('pdDispatch').value='';el('pdAnnual').value='';el('pdReleased').value='0';el('pdBudgetRef').value='';fields();}
+ function show(){const c=getContext();root.hidden=!c||c.scope.fiscalYear!=='2083/84';el('fiSettings').hidden=!c||!['accountant','approver'].includes(c.session.role);fiButtons();}
  function fields(){const kind=val('pdKind');el('pdFundField').hidden=kind!=='fundIndividual';el('pdStaffField').hidden=kind!=='slip';el('pdDateField').hidden=el('pdDispatchField').hidden=kind!=='letter';for(const id of ['pdAnnualField','pdReleasedField','pdBudgetRefField'])el(id).hidden=kind!=='demand';}
- function buttonState(){el('pdPrint').disabled=isBusy()||!report;el('pdExcel').disabled=isBusy()||!report||!report.filename;}
+ function buttonState(){fiButtons();el('pdPrint').disabled=isBusy()||!report;el('pdExcel').disabled=isBusy()||!report||!report.filename;}
  function makeTable(headers,rows){const table=node('table');table.className='payroll-doc-table';const head=node('thead'),hr=node('tr');for(const h of headers)hr.append(node('th',h));head.append(hr);table.append(head);const body=node('tbody');for(const row of rows){const tr=node('tr');for(const v of row)tr.append(node('td',typeof v==='number'?fmt(v):String(v??'')));body.append(tr);}table.append(body);return table;}
  function documentBody(d,r){
   const body=node('div');body.className='payroll-doc-body';const h=node('h2',d.schoolName);body.append(h,node('p',d.schoolAddress+' · IEMIS: '+d.schoolId),node('h3',r.title),node('p','आर्थिक वर्ष '+d.fiscalYear+' · '+d.monthName+' · अभिलेख संशोधन '+d.revision),node('p','परीक्षण मस्यौदा — आधिकारिक हस्ताक्षर, दर तथा भुक्तानी पुष्टि बाँकी।'));
@@ -87,6 +87,44 @@ export function mountPayrollDocuments({request,getContext,isBusy,lock}){
    if(action==='print'){printRoot.replaceChildren(documentBody(doc,report));printRoot.hidden=false;document.body.classList.add('printing-payroll-document');try{window.print();}finally{document.body.classList.remove('printing-payroll-document');printRoot.hidden=true;printRoot.replaceChildren();}}
   }catch{report=null;doc=null;el('pdPreview').replaceChildren();msg('कागजात बनाउन अनुमति, महिना, पत्र मिति वा आवश्यक विवरण मिलेन।');}finally{lock(false);buttonState();}
  }
+
+ function fiClear(){fiState=null;el('fiNumber').value='';el('fiEvidence').value='';el('fiStatus').textContent='';fiButtons();}
+ function fiButtons(){
+  const c=getContext(),r=fiState?.record,active=!!c&&!isBusy()&&['accountant','approver'].includes(c.session.role),open=active&&fiState?.yearStatus==='open';
+  const maker=open&&c.session.role==='accountant'&&(!r||r.own&&['draft','returned'].includes(r.status)),checker=open&&c.session.role==='approver'&&r?.status==='submitted'&&!r.own;
+  el('fiList').disabled=!active;el('fiRead').disabled=!active||!val('fiStaff');
+  el('fiNumber').disabled=el('fiEvidence').disabled=!maker;
+  el('fiSave').disabled=!maker;el('fiSubmit').disabled=!(maker&&r&&r.status==='draft');el('fiApprove').disabled=el('fiReturn').disabled=!checker;
+ }
+ function fiAssert(s,c,kind,staffId,format){
+  if(s.format!==format||s.schoolId!==c.scope.schoolId||s.fiscalYear!==c.scope.fiscalYear||s.role!==c.session.role||s.kind!==kind||kind!==val('fiKind')||staffId!==null&&(s.staffId!==staffId||staffId!==val('fiStaff')))throw Error('scope');
+ }
+ async function fiReadInternal(){
+  const c=getContext(),kind=val('fiKind'),staffId=val('fiStaff');if(!c||!staffId)throw Error('staff');
+  const s=await request('payroll/fund-id/read',{...c.scope,kind,staffId});fiAssert(s,c,kind,staffId,'smss-fund-id-page-v1');
+  fiState=s;el('fiNumber').value=s.record?.number??'';el('fiEvidence').value=s.record?.evidenceReference??'';
+  el('fiStatus').textContent=s.record?'अवस्था: '+s.record.status+' · '+(s.record.maskedNumber?'अन्तिम अंक: '+s.record.maskedNumber:''):'नयाँ सदस्य सेटिङ।';
+ }
+ async function fiRun(action){
+  if(isBusy()||!getContext())return;lock(true);try{
+   const c=getContext(),kind=val('fiKind'),staffId=val('fiStaff');
+   if(action==='list'){
+    fiClear();const s=await request('payroll/fund-id/read',{...c.scope,kind,staffId:null});fiAssert(s,c,kind,null,'smss-fund-id-staff-v1');options('fiStaff',s.staff);if(val('fiStaff'))await fiReadInternal();
+   }else if(action==='read'){fiClear();await fiReadInternal();}
+   else{
+    if(!fiState||fiState.staffId!==staffId||fiState.kind!==kind)throw Error('stale');
+    const r=fiState.record,step=action==='save'?(r?'edit':'draft'):action;
+    if(step==='submit'&&(val('fiNumber')!==r.number||val('fiEvidence')!==r.evidenceReference))throw Error('Save corrections before submit');
+    const proposal=['draft','edit'].includes(step)?{number:val('fiNumber').trim(),evidenceReference:val('fiEvidence').trim()}:null;
+    const receipt=await request('payroll/fund-id/transaction',{...c.scope,staffId,kind,action:step,expectedRevision:r?.revision??0,proposal});
+    if(receipt.format!=='smss-fund-id-receipt-v1'||receipt.staffId!==staffId||receipt.kind!==kind)throw Error('receipt');
+    clear();await fiReadInternal();
+   }
+  }catch{fiClear();el('fiStatus').textContent='सदस्य नम्बर, प्रमाण, अनुमति वा संशोधन मिलेन। पुनः खोल्नुहोस्।';}finally{lock(false);fiButtons();}
+ }
+ el('fiKind').addEventListener('change',()=>{fiClear();el('fiStaff').replaceChildren();fiButtons();});
+ el('fiStaff').addEventListener('change',fiClear);
+ for(const [id,action] of [['fiList','list'],['fiRead','read'],['fiSave','save'],['fiSubmit','submit'],['fiApprove','approve'],['fiReturn','return']])el(id).addEventListener('click',()=>void fiRun(action));
  el('pdMonth').addEventListener('change',clear);el('pdKind').addEventListener('change',()=>{fields();report=null;el('pdPreview').replaceChildren();msg('');buttonState();});
  for(const id of ['pdFund','pdStaff','pdDate','pdDispatch','pdAnnual','pdReleased','pdBudgetRef'])el(id).addEventListener('input',()=>{report=null;el('pdPreview').replaceChildren();buttonState();});
  el('pdLoad').addEventListener('click',()=>void load());el('pdPrint').addEventListener('click',()=>void load('print'));el('pdExcel').addEventListener('click',()=>void load('excel'));
