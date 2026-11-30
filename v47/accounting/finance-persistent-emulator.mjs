@@ -1,3 +1,4 @@
+import {mountBankSettings} from './nepal-payroll-bank-settings-ui.mjs';
 import {mountPayrollDocuments} from './nepal-payroll-documents-ui.mjs';
 import {mountMonthlyPayroll} from './nepal-monthly-payroll-ui.mjs';
 import {mountPayrollSettings} from './nepal-payroll-settings-ui.mjs';
@@ -16,7 +17,7 @@ const fmt=p=>(p/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFrac
 const names={accountant:'लेखापाल',approver:'स्वीकृतिकर्ता',auditor:'लेखापरीक्षक'},statuses={draft:'मस्यौदा',submitted:'पेश गरिएको',returned:'फिर्ता',approved:'स्वीकृत'};
 function clearEdit(){editId=null;editRevision=null;editYearRevision=null;linked=null;el('entry').reset();el('kind').disabled=false;el('cancelEdit').hidden=true;el('save').textContent='मस्यौदा सुरक्षित गर्नुहोस्';if(snapshot)accounts();}
 function clearAux(){auxPage=null;el('auxRows').replaceChildren();el('auxStatus').textContent='';el('auxExcel').disabled=true;el('auxFundsExcel').hidden=true;el('auxFundsExcel').disabled=true;el('auxNext').disabled=true;}
-function reset(){payrollDocuments.reset();monthlyPayroll.reset();payrollSettings.reset();clearAux();el('auxReports').hidden=true;pageView=null;pageStack=[null];el('pageControls').hidden=true;el('pageInfo').textContent='';epoch++;session=null;snapshot=null;scope=null;clearEdit();el('records').replaceChildren();el('summary').textContent='';el('identity').textContent='';el('entry').reset();el('workspace').hidden=true;el('loginPanel').hidden=false;el('password').value='';}
+function reset(){bankSettings.reset();payrollDocuments.reset();monthlyPayroll.reset();payrollSettings.reset();clearAux();el('auxReports').hidden=true;pageView=null;pageStack=[null];el('pageControls').hidden=true;el('pageInfo').textContent='';epoch++;session=null;snapshot=null;scope=null;clearEdit();el('records').replaceChildren();el('summary').textContent='';el('identity').textContent='';el('entry').reset();el('workspace').hidden=true;el('loginPanel').hidden=false;el('password').value='';}
 function options(id,rows){const old=val(id);el(id).replaceChildren(...rows.map(a=>{const o=document.createElement('option');o.value=a.id;o.textContent=a.name;return o}));if(rows.some(a=>a.id===old))el(id).value=old;}
 const kindNames={income:'आम्दानी',expense:'खर्च',issue:'पेश्की दिने',settle:'पेश्की फर्छ्योट',receive:'धरौटी प्राप्ति',refund:'धरौटी फिर्ता'};
 function accounts(){
@@ -61,7 +62,7 @@ async function load(){
  if(bounded&&!pageView)setView();
  const data=await request(bounded?'bounded/read':'read',bounded?{...scope,view:pageView,pageSize:25,cursor:pageStack.at(-1)}:scope);
  if(data.format!==(bounded?'smss-bounded-finance-page-v1':'smss-finance-emulator-read-v1')||data.schoolId!==scope.schoolId||data.fiscalYear!==scope.fiscalYear||data.role!==session.role||bounded&&data.view!==pageView)throw Error('लेखा विवरण मिलेन।');
- snapshot=data;payrollDocuments.show();monthlyPayroll.show();payrollSettings.show();el('auxReports').hidden=!bounded;updateViews();render();pageButtons();
+ snapshot=data;bankSettings.show();payrollDocuments.show();monthlyPayroll.show();payrollSettings.show();el('auxReports').hidden=!bounded;updateViews();render();pageButtons();
 }
 function render(){
  el('identity').textContent=session.schoolId+' · '+scope.fiscalYear+' · '+names[session.role];
@@ -94,7 +95,7 @@ function render(){
   card.append(actions);root.append(card);
  }
 }
-function locked(value){busy=value;for(const b of el('workspace').querySelectorAll('button'))b.disabled=value;el('loginButton').disabled=value||!client;pageButtons();el('auxNext').disabled=value||!auxPage?.nextCursor;el('auxExcel').disabled=value||!auxPage;el('auxFundsExcel').disabled=value||!auxPage||el('auxFundsExcel').hidden;payrollSettings.buttonState();monthlyPayroll.buttonState();payrollDocuments.buttonState();}
+function locked(value){busy=value;for(const b of el('workspace').querySelectorAll('button'))b.disabled=value;el('loginButton').disabled=value||!client;pageButtons();el('auxNext').disabled=value||!auxPage?.nextCursor;el('auxExcel').disabled=value||!auxPage;el('auxFundsExcel').disabled=value||!auxPage||el('auxFundsExcel').hidden;payrollSettings.buttonState();monthlyPayroll.buttonState();payrollDocuments.buttonState();bankSettings.buttonState();}
 async function act(command){
  if(busy||!snapshot)return;locked(true);
  try{
@@ -169,4 +170,5 @@ el('logout').addEventListener('click',async()=>{reset();await client.logout();no
 const payrollSettings=mountPayrollSettings({request,getContext:()=>session&&scope&&bounded?{session,scope}:null,isBusy:()=>busy,lock:locked});
 const monthlyPayroll=mountMonthlyPayroll({request,getContext:()=>session&&scope&&bounded?{session,scope}:null,isBusy:()=>busy,lock:locked});
 const payrollDocuments=mountPayrollDocuments({request,getContext:()=>session&&scope&&bounded?{session,scope}:null,isBusy:()=>busy,lock:locked});
+const bankSettings=mountBankSettings({request,getContext:()=>session&&scope&&bounded?{session,scope}:null,isBusy:()=>busy,lock:locked});
 try{client=await connectFinanceIdentity();client.observe(()=>{if(session){reset();notice('Login सत्र समाप्त भयो।');}});for(const event of ['pointerdown','keydown'])document.addEventListener(event,()=>client.touch(),{passive:true});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session&&!busy)client.reverify().catch(async()=>{reset();await client.logout().catch(()=>{});});});setInterval(()=>{if(session&&!busy&&client.isExpired()){reset();void client.logout();}},30000);locked(false);}catch{notice('Emulator Login जडान भएन।');}
