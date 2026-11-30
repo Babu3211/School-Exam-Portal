@@ -891,8 +891,25 @@ try{
      console.log('PASS legacy Settings browser: exact precedence, duplicate refusal, fallback, term reset, tenant isolation and no writes');
      const englishLegacy=root+'/mark_settings/browser_legacy_english',englishWeekly=root+'/mark_settings/1_browser_settings_english_weekly';
      try{
-      await db.doc(englishLegacy).set({...legacyBase,subject:'English',className:'कक्षा १',components:[{name:'Project',fullMarks:75}]});
       await page.locator('#term').selectOption('weekly');
+      await page.locator('#previewLegacyClass').click();await wait(page,()=>document.getElementById('legacyClassStatus').textContent.includes('1 विषय'));
+      const missing=page.locator('#legacyClassRows tr').filter({hasText:'English'});
+      assert.equal(await missing.locator('input').count(),0);
+      assert.match(await missing.textContent(),/Review required.*मिल्ने पुरानो Settings भेटिएन/);
+      await db.doc(englishLegacy).set({...legacyBase,subject:'English',className:'कक्षा १',components:[{name:'Project',fullMarks:75}]});
+      await db.doc(legacyExactPath).set(exactLegacy);
+      await db.doc(legacyDupPath).set({...exactLegacy,subject:'गणित'});
+      await page.locator('#previewLegacyClass').click();await wait(page,()=>document.getElementById('legacyClassStatus').textContent.includes('1 विषय'));
+      const duplicate=page.locator('#legacyClassRows tr').filter({hasText:'Mathematics'});
+      assert.equal(await duplicate.locator('input').count(),0);
+      assert.match(await duplicate.textContent(),/Review required.*एकभन्दा बढी/);
+      assert.match(await duplicate.textContent(),/गणित/);
+      assert.match(await duplicate.textContent(),/Assessment \/ 137\.5/);
+      assert.match(await duplicate.textContent(),/Full Marks: 200/);
+      assert.equal((await db.doc(root+'/mark_settings/1_math_weekly').get()).exists,false);
+      assert.equal((await db.doc(englishWeekly).get()).exists,false);
+      await db.doc(legacyExactPath).delete();
+      await db.doc(legacyDupPath).delete();
       await page.locator('#previewLegacyClass').click();await wait(page,()=>document.getElementById('legacyClassStatus').textContent.includes('2 विषय'));
       assert.equal(await page.locator('#legacyClassRows input:checked').count(),0);
       assert.equal((await db.doc(englishWeekly).get()).exists,false);
