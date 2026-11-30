@@ -4,6 +4,8 @@ import {readBoundedFinancePage} from './finance-bounded-page-emulator.mjs';
 import {readAuxiliaryPage} from './finance-auxiliary-page-emulator.mjs';
 import {auxiliaryExcelPage} from './finance-auxiliary-report.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
+import {commitBankSettingEmulator,readBankSettingsEmulator} from './nepal-payroll-bank-settings-emulator.mjs';
+import {readMonthlyPayrollDocuments} from './nepal-payroll-documents-emulator.mjs';
 import {readSalaryProfilePage} from './nepal-payroll-profile-page-emulator.mjs';
 import {commitSalaryProfileEmulator} from './nepal-payroll-profile-emulator.mjs';
 import {commitAuxiliaryEmulator} from './finance-auxiliary-emulator.mjs';
@@ -252,6 +254,48 @@ try{
  await profileNo(()=>readProfiles(audit,'own'));await profileNo(()=>readProfiles(head,'monthly',{month:'2083-04'}));await profileNo(()=>readProfiles(outsider,'approved'));await profileNo(()=>readProfiles(maker,'approved',{cursor:approvedProfiles.nextCursor}));
  await profileNo(()=>readProfiles(maker,'approved',{schoolId:'000000052'}));
  console.log('PASS '+profilePageChecks+' role-scoped salary profile list and monthly selection emulator assertions');
+ let bankChecks=0;const bk=x=>{assert.ok(x);bankChecks++},bn=async f=>{await assert.rejects(f);bankChecks++};
+ const bank=(token,recordId,action,expectedRevision,target,account,reason)=>commitBankSettingEmulator({auth,db,idToken:token,request:{...scope,recordId,action,expectedRevision,...(target?{target,account}:{}),...(reason?{reason}:{})}});
+ const bankRead=(token,view,extra={})=>readBankSettingsEmulator({auth,db,idToken:token,request:{...scope,view,...extra}});
+ const bankDetails={accountName:'Synthetic School',bankName:'Demo Bank',branch:'Demo Branch',accountNumber:'DEMO-001',verificationReference:'Synthetic verification'};
+ const schoolTarget={kind:'school'},staffTarget={kind:'staff',staffId:'teacher1'},otherTarget={kind:'staff',staffId:'staff2'};
+ const teacherBank={...bankDetails,accountName:'Synthetic teacher',accountNumber:'00001234'},ecdBank={...bankDetails,accountName:'Synthetic ECD',accountNumber:'00005678'};
+ await bn(()=>bank(audit,'bank-school','create',0,schoolTarget,bankDetails));
+ await bn(()=>bank(outsider,'bank-school','create',0,schoolTarget,bankDetails));
+ await bn(()=>bank(maker,'bank-bad','create',0,{kind:'staff',staffId:'unknown'},teacherBank));
+ await bn(()=>bank(maker,'bank-bad','create',0,staffTarget,{...teacherBank,verificationReference:''}));
+ await bank(maker,'bank-school','create',0,schoolTarget,bankDetails);
+ await bank(maker,'bank-teacher','create',0,staffTarget,teacherBank);
+ bk(!(await get(policyPath)).paymentDirectory);
+ await bank(maker,'bank-school','submit',1);
+ await bn(()=>bank(maker,'bank-school','approve',2));
+ await bank(head,'bank-school','approve',2);
+ bk((await get(policyPath)).paymentDirectory.version===1);
+ await bn(()=>bank(maker,'bank-teacher','submit',1));
+ await bank(maker,'bank-teacher','edit',1,staffTarget,teacherBank);
+ await bank(maker,'bank-teacher','submit',2);
+ await bank(head,'bank-teacher','approve',3);
+ await bn(()=>bank(maker,'bank-duplicate','create',0,otherTarget,teacherBank));
+ await bank(maker,'bank-ecd','create',0,otherTarget,ecdBank);
+ await bank(maker,'bank-ecd','submit',1);
+ await bank(head,'bank-ecd','return',2,undefined,undefined,'Check bank evidence');
+ await bank(maker,'bank-ecd','edit',3,otherTarget,ecdBank);
+ await bank(maker,'bank-ecd','submit',4);
+ await bank(head,'bank-ecd','approve',5);
+ const bd=(await get(policyPath)).paymentDirectory;
+ bk(bd.version===3);bk(bd.staffAccounts.length===2);bk(bd.staffAccounts.find(a=>a.staffId==='teacher1').accountNumber==='00001234');
+ await bn(()=>bank(maker,'bank-ecd','edit',6,otherTarget,ecdBank));
+ await bn(()=>bankRead(audit,'approved'));await bn(()=>bankRead(outsider,'approved'));await bn(()=>bankRead(head,'own'));
+ const masked=await bankRead(maker,'approved',{pageSize:1});
+ bk(masked.directory.staffAccounts.find(a=>a.staffId==='teacher1').accountSuffix==='1234');bk(!Object.hasOwn(masked.directory.staffAccounts[0],'accountNumber'));bk(!!masked.nextCursor);
+ await bn(()=>bankRead(head,'approved',{cursor:masked.nextCursor}));
+ const bpage=await bankRead(maker,'approved',{pageSize:1,cursor:masked.nextCursor});bk(bpage.rows.length===1);
+ const report=token=>readMonthlyPayrollDocuments({auth,db,idToken:token,request:{...scope,month:'2083-04'}});
+ const bankReport=await report(maker);bk(bankReport.complete===true);bk(bankReport.bank.totalPaisa===7566980);bk(bankReport.bank.payments.length===2);
+ const auditReport=await report(audit);bk(auditReport.bank===null);bk(!JSON.stringify(auditReport).includes('00001234'));
+ await bn(()=>report(outsider));bk((await get(p.year)).revision===rev);
+ console.log('PASS '+bankChecks+' authenticated bank settings, stale proposal, duplicate prevention, masked directory and monthly report assertions');
+
 
 
 
