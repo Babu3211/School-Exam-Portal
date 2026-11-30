@@ -32,7 +32,7 @@ export function mountPayrollSettings({request,getContext,isBusy,lock}){
   el('psBase').textContent=govt&&scale&&Number.isInteger(grade)&&grade>=0&&grade<=scale.maxGrades?'सुरु तलब रु. '+fmt(scale.basePaisa)+' · ग्रेडसहित रु. '+fmt(scale.basePaisa+grade*scale.gradePaisa):'';
  }
  function ruleRow(rule={}){
-  if(el('psRules').children.length>=20)return;
+  if(el('psRules').children.length>=40)return;
   const card=node('article');card.className='fields';
   const fields={};
   const field=(name,tag,label,rows)=>{const l=node('label',label),x=node(tag);x.dataset.field=name;if(rows)options(x,rows);l.append(x);card.append(l);fields[name]=x;return x;};
