@@ -292,7 +292,7 @@ try{
 
  // Full-month reports, not just a page. The second active worker must be approved.
  let docChecks=0;const dok=x=>{assert.ok(x);docChecks++};
- await pmp.locator('#payrollDocuments summary').click();await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/अपूर्ण महिना · 1\/2 स्वीकृत/).waitFor();
+ await pmp.locator('#payrollDocuments > summary').click();await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/अपूर्ण महिना · 1\/2 स्वीकृत/).waitFor();
  dok(await pmp.locator('#pdPreview').getByText('तलबी भरपाई',{exact:true}).isVisible());dok((await pmp.locator('#pdPreview').textContent()).includes('61,669.80'));
  await pmp.locator('#pdKind').selectOption('bank');await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/सम्पूर्ण तलब र प्रमाणित बैंक सेटिङ आवश्यक छ/).waitFor();dok(await pmp.locator('#pdExcel').isDisabled());
  // Approve the pending ECD profile and monthly salary through the same UI.
@@ -333,7 +333,7 @@ try{
  await pmp.evaluate(()=>{window.print=()=>{window.__payrollPrint=document.getElementById('payrollPrintRoot').textContent;};});await pmp.locator('#pdPrint').click();await pmp.waitForFunction(()=>!!window.__payrollPrint);dok((await pmp.evaluate(()=>window.__payrollPrint)).includes('DEMO-LETTER'));
  await pmp.locator('#pdKind').selectOption('salary');await pmp.locator('#pdLoad').click();await pmp.locator('#pdPreview').getByText('तलबी भरपाई',{exact:true}).waitFor();bdl=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();bfile=await bdl;dok(bfile.suggestedFilename()==='salary-sheet-2083-04.xlsx');dok((await readFile(await bfile.path())).subarray(0,2).toString()==='PK');
  await pmp.locator('#pdKind').selectOption('slip');await pmp.locator('#pdLoad').click();await pmp.locator('#pdPreview').getByText('व्यक्तिगत तलब पर्चा (Payslip)',{exact:true}).waitFor();dok(await pmp.locator('#pdStaff option').count()===2);await pmp.locator('#pdStaff').selectOption('teacher1');await pmp.locator('#pdLoad').click();await pmp.locator('#pdPreview').getByText(/नमुना शिक्षक · स्थायी/).waitFor();dok((await pmp.locator('#pdPreview').textContent()).includes('61,669.80'));
- await pab.locator('#payrollDocuments summary').click();await pab.locator('#pdKind').selectOption('bank');await pab.locator('#pdLoad').click();await pab.locator('#pdStatus').getByText(/लेखापरीक्षकका लागि बैंक खाता निर्यात उपलब्ध छैन/).waitFor();dok(await pab.locator('#pdExcel').isDisabled());dok(!(await pab.locator('#payrollDocuments').textContent()).includes('00000123'));
+ await pab.locator('#payrollDocuments > summary').click();await pab.locator('#pdKind').selectOption('bank');await pab.locator('#pdLoad').click();await pab.locator('#pdStatus').getByText(/लेखापरीक्षकका लागि बैंक खाता निर्यात उपलब्ध छैन/).waitFor();dok(await pab.locator('#pdExcel').isDisabled());dok(!(await pab.locator('#payrollDocuments').textContent()).includes('00000123'));
  dok((await db.doc(payrollYear).get()).data().revision===0);dok(await pmp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  console.log('PASS '+docChecks+' whole-month payroll document, bank letter, payslip, print action and XLSX browser assertions');
  let demandChecks=0;const demok=x=>{assert.ok(x);demandChecks++};
@@ -379,6 +379,8 @@ try{
  console.log('PASS '+cashChecks+' payroll cashbook browser preview and XLSX assertions');
  let fiChecks=0;const fiok=x=>{assert.ok(x);fiChecks++};
  fiok(await pab.locator('#fiSettings').isHidden());
+ // Open the approver's parent before the nested member settings.
+ await php.locator('#payrollDocuments > summary').click();
  for(const pg of [pmp,php]){
   await pg.locator('#fiSettings summary').click();await pg.locator('#fiKind').selectOption('tax');await pg.locator('#fiList').click();
   await pg.locator('#fiStaff option[value="teacher1"]').waitFor({state:'attached'});await pg.locator('#fiStaff').selectOption('teacher1');await pg.locator('#fiRead').click();
@@ -403,7 +405,7 @@ try{
  const ir=pmp.locator('#irdRows article').first();irdo((await ir.textContent()).includes('PAN स्वीकृत'));
  await ir.locator('[data-field=date]').fill('2083-04-30');await ir.locator('[data-field=payment]').fill('1');await ir.locator('[data-field=type]').fill('Synthetic TDS type');await ir.locator('[data-field=reference]').fill('Synthetic payroll payment');
  await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/कागजात बनाउन अनुमति/).waitFor();irdo(await pmp.locator('#pdExcel').isDisabled());
- await ir.locator('[data-field=payment]').fill('61669.80');await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/IRD रुजु मस्यौदा/).waitFor();
+ await ir.locator('[data-field=payment]').fill(String(monthlyRegister.row.grossPaisa/100));await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/IRD रुजु मस्यौदा/).waitFor();
  irdo((await pmp.locator('#pdPreview').textContent()).includes('012345678'));irdo((await pmp.locator('#pdStatus').textContent()).includes('1,000.00'));
  const idl=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();const ifile=await idl;irdo(ifile.suggestedFilename()==='ird-review-draft-2083-04.xlsx');irdo((await readFile(await ifile.path())).subarray(0,2).toString()==='PK');
  const ldl=pmp.waitForEvent('download');await pmp.locator('#pdLegacy').click();const lf=await ldl;irdo(lf.suggestedFilename()==='ird-review-draft-2083-04.xls');irdo((await readFile(await lf.path())).subarray(0,8).toString('hex')==='d0cf11e0a1b11ae1');
