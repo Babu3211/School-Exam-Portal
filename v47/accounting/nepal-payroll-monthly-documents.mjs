@@ -1,7 +1,7 @@
 // Monthly approved payroll documents. Drafts only: no bank API, payment,
 // remittance, legal certification, journal posting or fabricated signature.
 import {PAYROLL_COMPONENTS,monthIndex,APPOINTMENT_TYPES,TEACHER_SCALE_2083} from './nepal-payroll-2083.mjs';
-import {payrollFundPage} from './nepal-payroll-fund-report.mjs';
+import {payrollFundPage,FUND_SCHEDULES} from './nepal-payroll-fund-report.mjs';
 const money=x=>Number.isSafeInteger(x)&&x>=0;
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 const text=x=>typeof x==='string'&&x.trim().length>0&&x.length<=300;
@@ -69,4 +69,48 @@ export function bankLetterDraft(d,{letterDate,dispatchNo}){
 export function payslip(d,staffId){
  check(d);const r=d.rows.find(x=>x.staffId===staffId);if(!r)fail('स्वीकृत तलब भेटिएन।');
  return {title:'व्यक्तिगत तलब पर्चा (Payslip)',staffName:r.staffName,appointmentName:r.appointmentName,reference:r.reference,month:d.month,headers:['विवरण','रकम रु.'],rows:[['मूल तलब',rupees(r.basicPaisa)],...r.lines.filter(x=>x.type==='earning').map(l=>[l.name,rupees(l.amountPaisa)]),['कुल तलब',rupees(r.grossPaisa)],...r.lines.filter(x=>x.type==='deduction').map(l=>[l.name,rupees(l.amountPaisa)]),['कुल कट्टी',rupees(r.deductionPaisa)],['खुद पाउने तलब',rupees(r.netPaisa)],...r.lines.filter(x=>x.type==='employerContribution').map(l=>[l.name,rupees(l.amountPaisa)]),['संस्था योगदान',rupees(r.employerContributionPaisa)],['कुल लागत',rupees(r.totalEmployerCostPaisa)]]};
+}
+
+
+// Individual fund reconciliation and portal-entry working sheets. The official
+// import samples are not yet available to this code. Never label these direct
+// upload files, invent participant IDs or infer IRD payment date/type/amount.
+export function individualFundSheet(d,fundId){
+ check(d);
+ const fund=FUND_SCHEDULES.find(f=>f.id===fundId);
+ if(!fund||!d.complete||d.emulatorOnly!==true||d.postingAuthorized!==false||!Array.isArray(d.rows)||d.rows.length>200||d.funds?.remittanceAuthorized!==false)fail('पूर्ण स्वीकृत तलब र कोष आवश्यक छ।');
+ const seen=new Set(),entries=[];
+ let employee=0,employer=0;
+ for(const r of d.rows){
+  if(!id(r.staffId)||seen.has(r.staffId)||r.month!==d.month||!text(r.staffName)||!Array.isArray(r.lines))fail('कर्मचारी विवरण मिलेन।');
+  seen.add(r.staffId);
+  const calculated=payrollFundPage({schoolId:d.schoolId,fiscalYear:d.fiscalYear,format:'smss-auxiliary-page-v1',module:'payroll',view:'register',emulatorOnly:true,postingAuthorized:false,paymentAuthorized:false,rows:[r]}).rows.find(x=>x.fundId===fundId);
+  const stored=d.funds.rows.filter(x=>x.staffId===r.staffId&&x.fundId===fundId);
+  if(stored.length!==Number(!!calculated)||calculated&&['employeePaisa','employerPaisa','totalPaisa','staffName','month'].some(k=>calculated[k]!==stored[0][k]))fail('कोष रकम मिलेन।');
+  if(!calculated)continue;
+  employee=add(employee,calculated.employeePaisa);employer=add(employer,calculated.employerPaisa);
+  entries.push({r,f:calculated});
+ }
+ const totals=d.funds.totals.filter(x=>x.fundId===fundId);
+ if(totals.length!==Number(entries.length>0)||totals.length&&(totals[0].employeePaisa!==employee||totals[0].employerPaisa!==employer||totals[0].totalPaisa!==add(employee,employer)||totals[0].month!==d.month)||d.funds.rows.filter(x=>x.fundId===fundId).length!==entries.length)fail('कोष जम्मा मिलेन।');
+ let headers,rows;
+ const amounts=f=>[rupees(f.employeePaisa),rupees(f.employerPaisa),rupees(f.totalPaisa)];
+ const metadata=['अनलाइन प्रविष्टि तयारी तथा हिसाब रुजुका लागि मात्र — प्रत्यक्ष Import प्रमाणित छैन।','सम्बन्धित पोर्टलको हालको आधिकारिक नमुना र सदस्य नम्बर रुजु गर्नुहोस्।','रकम स्वीकृत परीक्षण तलबबाट; वास्तविक दाखिला भएको प्रमाण होइन।'];
+ if(fundId==='tax'){
+  headers=['PAN (रुजु गर्नुपर्ने)','कर्मचारी','भुक्तानी मिति (पुष्टि बाँकी)','भुक्तानी रकम (पुष्टि बाँकी)','TDS रकम रु.','TDS प्रकार (पुष्टि बाँकी)','सन्दर्भ: कुल तलब रु.'];
+  rows=entries.map(({r,f})=>['',r.staffName,'','',rupees(f.employeePaisa),'',rupees(r.grossPaisa)]);
+  metadata.push('IRD e-TDS: https://ird.gov.np/faq/?gid=97','कुल तलबलाई स्वतः कर दाखिलाको भुक्तानी रकम मानिएको छैन। PAN, वास्तविक भुक्तानी रकम/मिति र TDS प्रकार पुष्टि गर्नुहोस्।');
+ }else if(fundId==='ssf'){
+  headers=['SSFID (रुजु गर्नुपर्ने)','Contributor Name','Basic Salary + Grade (रु.)','Employee (रु.)','Employer (रु.)','Amount (रु.)'];
+  rows=entries.map(({r,f})=>['',r.staffName,rupees(add(r.basicPaisa,r.lines.find(l=>l.componentId==='grade')?.amountPaisa??0)),...amounts(f)]);
+  metadata.push('SSF Collection: https://sosys.ssf.gov.np/manual/collection_manual.pdf','पोर्टलले गणना गरेको योगदान र स्वीकृत कट्टी मिलाउनुहोस्; दर स्वतः परिवर्तन गरिएको छैन।');
+ }else{
+  const identifier=fundId==='epf'||fundId==='epfLoan'?'PF Number':fundId==='teacherInsurance'?'बीमा परिचयपत्र नं.':fundId==='savingsGrowth'?'बचत वृद्धि सदस्य नं.':'सम्बन्धित कोष / सदस्य नं.';
+  headers=['क्र.सं.','पद','कर्मचारी',identifier,'कर्मचारी कट्टी रु.','संस्था योगदान रु.','जम्मा रु.'];
+  rows=entries.map(({r,f},i)=>[i+1,r.position,r.staffName,'',...amounts(f)]);
+  if(fundId==='epf')metadata.push('आधिकारिक फाँटवारी नमुना: https://epf.org.np/resources/fatwari-data-import-format-excel-file/');
+  if(['teacherInsurance','savingsGrowth','citPension','citLegacy'].includes(fundId))metadata.push('CIT e-Service: https://eservice.nlk.org.np/');
+ }
+ metadata.push('कर्मचारी संख्या: '+entries.length+' | कर्मचारी कट्टी रु. '+rupees(employee)+' | संस्था योगदान रु. '+rupees(employer)+' | जम्मा रु. '+rupees(add(employee,employer)));
+ return {title:fund.name+' — अनलाइन प्रविष्टि तयारी',headers,rows,metadata,sheetName:'Fund '+fundId,filename:'entry-draft-'+fundId+'-'+d.month+'.xlsx',fundId,employeePaisa:employee,employerPaisa:employer,totalPaisa:add(employee,employer),participantCount:entries.length,officialImportVerified:false,uploadReady:false,postingAuthorized:false,paymentAuthorized:false};
 }
