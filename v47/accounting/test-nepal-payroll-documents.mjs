@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {makePayroll2083Draft} from './nepal-payroll-2083.mjs';
 import {monthlyPayrollDocuments,salarySheet,payslip,monthlyFundSheet,bankDepositSheet,bankLetterDraft} from './nepal-payroll-monthly-documents.mjs';
 import {salaryDemandDraft} from './nepal-salary-demand-draft.mjs';
+import {payrollCashBookDraft,payrollCashBookSheet} from './nepal-payroll-cashbook-draft.mjs';
 import {payrollJournalDraft} from './nepal-payroll-journal-draft.mjs';
 import {annualPayrollSummary,annualPayrollSheet} from './nepal-payroll-annual-summary.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
@@ -58,3 +59,10 @@ const settled=payrollJournalDraft(d,{bankEvidence:jb,fundEvidence:jf});jeq(settl
 jno(()=>payrollJournalDraft(incomplete));jno(()=>payrollJournalDraft(d,{bankEvidence:{...jb,evidence:{...jb.evidence,confirmedPaisa:1}}}));jno(()=>payrollJournalDraft(d,{fundEvidence:[jf[0],jf[0]]}));jno(()=>payrollJournalDraft(d,{fundEvidence:[{...jf[0],schoolId:'000000074'}]}));
 jeq(payrollJournalDraft(d,{bankEvidence:{...jb,status:'submitted'}}).settledPaisa,0);
 console.log('PASS '+journalChecks+' payroll balanced journal preview, evidence, outstanding liability and duplicate prevention assertions');
+
+let cashChecks=0;const ceq=(a,b)=>{assert.equal(a,b);cashChecks++},cno=f=>{assert.throws(f);cashChecks++};
+const cb=payrollCashBookDraft(settled);ceq(cb.blocked,false);ceq(cb.vouchers.length,4);ceq(cb.bankRows.length,4);ceq(cb.bankOutflowPaisa,7200000);ceq(cb.vouchers[0].totalDebitPaisa,7200000);ceq(cb.vouchers[0].lines.find(l=>l.accountRole==='bank-clearing').creditPaisa,6080000);ceq(cb.vouchers.slice(1).some(v=>v.lines.some(l=>l.accountRole.endsWith('-expense'))),false);ceq(cb.postingAuthorized,false);
+const cpartial=payrollCashBookDraft(partial);ceq(cpartial.bankOutflowPaisa,6080000);ceq(cpartial.outstandingPaisa,1120000);ceq(payrollCashBookDraft(unpaid).blocked,true);cno(()=>payrollCashBookSheet(payrollCashBookDraft(unpaid)));
+const early=payrollJournalDraft(d,{bankEvidence:{...jb,evidence:{...jb.evidence,depositDate:'2083-05-01'}},fundEvidence:jf});ceq(payrollCashBookDraft(early).blocked,true);
+const cs=payrollCashBookSheet(cb);ceq(cs.rows.at(-1).at(-1),72000);ceq(Buffer.from(await excelWorkbook(cs.headers,cs.rows,{sheetName:cs.sheetName}).arrayBuffer()).subarray(0,2).toString(),'PK');
+console.log('PASS '+cashChecks+' manual-based payroll bank cashbook, no double expense and XLSX assertions');
