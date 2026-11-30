@@ -39,6 +39,15 @@ export async function readPayrollLedgerProjection({auth,db,idToken,request}){
   if(action==='read')return {...common,format:'smss-payroll-ledger-input-v1',choices,missingAccountRoles:choices.filter(r=>!r.accounts.length).map(r=>r.role)};
   if(request.baseRevision!==year.revision||request.payrollRevision!==journal.revision||!Array.isArray(request.mapping)||request.mapping.length!==required.length||request.mapping.some(r=>!exact(r,['role','accountId'])||!choices.some(c=>c.role===r.role&&c.accounts.some(a=>a.id===r.accountId)))||new Set(request.mapping.map(r=>r.role)).size!==required.length)deny();
   const projection=payrollLedgerReports({year,journals,mapping:{...scope,syntheticOnly:true,officialMappingVerified:false,rows:request.mapping}});
-  return {...common,format:'smss-payroll-ledger-output-v1',projection};
+  // Distinguish the selected salary source period from the ordinary-ledger
+  // snapshot date. A subset is never labelled a complete fiscal-year ledger.
+  const periodLabel=period==='through'?months[0]+' देखि '+month+' सम्म':month;
+  const suffix=period==='through'?'through-'+month:month;
+  const coverage=projection.dashboard.missingMonths.length===0;
+  for(const report of Object.values(projection.reports)){
+   report.filename=report.filename.replace(/\.xlsx$/,'-'+suffix+'.xlsx');
+   report.metadata.push('तलब स्रोत अवधि: '+periodLabel,'अन्य लेखा कारोबारको आधार मिति: '+year.asOf,'स्रोत समावेश: '+projection.dashboard.loadedMonths+' / '+projection.dashboard.elapsedMonths+' महिना',coverage?'लेखा मितिसम्म सबै तलब स्रोत समावेश छन्।':'लेखा मितिसम्म केही तलब स्रोत समावेश छैनन्; पूर्ण आर्थिक वर्षको हिसाब होइन।');
+  }
+  return {...common,format:'smss-payroll-ledger-output-v1',allElapsedPayrollIncluded:coverage,projection};
  },{readOnly:true});
 }
