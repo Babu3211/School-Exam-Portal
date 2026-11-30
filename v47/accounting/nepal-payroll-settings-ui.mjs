@@ -68,7 +68,7 @@ export function mountPayrollSettings({request,getContext,isBusy,lock}){
    const p=r.profile,card=node('article'),staff=catalog?.staff.find(s=>s.id===p.staffId)?.name??r.staffName??p.staffId;
    card.append(node('h3',staff+' · '+statusNames[r.status]),node('p',p.appointment+' · '+p.fromMonth+' – '+p.toMonth),node('p',p.payBasis==='fixed'?'निश्चित तलब रु. '+fmt(p.fixedPaisa):p.scaleId+' · ग्रेड '+p.earnedGrades));
    if(r.reason)card.append(node('p',r.reason));
-   const actions=node('div');actions.className='actions';const button=(label,fn)=>{const b=node('button',label);b.type='button';b.addEventListener('click',fn);actions.append(b);};
+   const actions=node('div');actions.className='actions';const button=(label,fn)=>{const b=node('button',label);b.type='button';b.disabled=isBusy();b.addEventListener('click',fn);actions.append(b);};
    if(page.yearStatus==='open'&&c.session.role==='accountant'&&r.own&&['draft','returned'].includes(r.status)){button('सेटिङ सच्याउनुहोस्',()=>editProfile(r));button('सेटिङ स्वीकृतिका लागि पठाउनुहोस्',()=>void commit('submit',r));}
    if(page.yearStatus==='open'&&c.session.role==='approver'&&!r.own&&r.status==='submitted'){button('सेटिङ स्वीकृत गर्नुहोस्',()=>void commit('approve',r));button('सेटिङ फिर्ता पठाउनुहोस्',()=>{const reason=prompt('फिर्ताको कारण');if(reason?.trim())void commit('return',r,undefined,reason.trim());});}
    card.append(actions);el('psRows').append(card);
