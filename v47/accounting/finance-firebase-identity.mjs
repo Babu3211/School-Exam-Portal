@@ -37,5 +37,5 @@ export async function connectFinanceIdentity(){
   return s;
  }
  const touch=()=>{if(verified&&Date.now()-lastActivity<3600000)lastActivity=Date.now();};
- return {login,logout,reverify,touch,observe:fn=>authSdk.onAuthStateChanged(auth,user=>{if(!user){verified=null;lastActivity=0;fn(null);}})};
+ return {login,logout,reverify,touch,isExpired:()=>!verified||Date.now()-lastActivity>=3600000,observe:fn=>authSdk.onAuthStateChanged(auth,user=>{if(!user){verified=null;lastActivity=0;fn(null);}})};
 }
