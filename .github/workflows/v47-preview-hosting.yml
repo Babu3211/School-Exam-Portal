@@ -57,6 +57,7 @@ jobs:
           test -f v47/dist/primary-assessment-class-entry.mjs
           grep -q 'id="teacherMatrixArea"' v47/dist/primary-assessment.html
           node v47/test-grade-report-browser-ui.mjs
+          # Browser acceptance below also exercises configured Grade Ledger and Grade Sheet.
           node v47/test-nepali-feedback.mjs
           node v47/test-legacy-grade-report-preview.mjs
           node v47/test-spark-draft-report.mjs

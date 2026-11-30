@@ -266,6 +266,61 @@ try{
   await page.locator('#logout').click();await wait(page,()=>document.getElementById('reportArea').hidden);
   assert.equal(await page.locator('#gradeOutput').textContent(),'');
  }
+ // End-to-end configured Grade Ledger/Sheet with nonstandard saved maxima.
+ // Only synthetic school A, no publication API or production write.
+ {
+  const sid=schools[0].sid,base='schools/'+sid,scope={schoolId:sid,classId:'9',subjectId:'configured_math',examId:'1st'};
+  const id='9_configured_math_1st',studentId='configured_s1',subjectName='Mathematics';
+  const components=[{key:'a',name:'Participation',fullMarks:5},{key:'b',name:'Practical/Project',fullMarks:30},{key:'c',name:'First Term Examination',fullMarks:15}];
+  const entries=[{studentId,isAbsent:false,values:{a:4,b:24,c:12},totalObtained:40}];
+  const pointerKey=sha(JSON.stringify(['9','configured_math','1st']));
+  const common={...scope,publicationId:'pub_configured_browser',digest:sha('configured-grade-browser'),contentDigest:sha(JSON.stringify(canonical([{index:0,count:1,firstStudentId:studentId,lastStudentId:studentId,entries}]))),settingsDigest:sha(JSON.stringify(canonical({...scope,components}))),rosterCount:1};
+  const fixture=new Map([
+   [base+'/students/'+studentId,{schoolId:sid,class:'9',active:true,nameEnglish:'Configured Student'}],
+   [base+'/subjects/configured_math',{schoolId:sid,class:'9',active:true,name:subjectName,creditHour:5}],
+   [base+'/mark_settings/'+id,{...scope,id,active:true,components}],
+   [base+'/class_mark_drafts/'+id,{...scope,format:'smss-v47-complete-class-draft-v1',state:'draft',settingsId:id,rosterCount:1,revision:1,updatedBy:'alpha-admin',updatedAt:new Date(),entries}],
+   [base+'/official_marks_pointers/'+pointerKey,common],
+   [base+'/official_read_views/'+pointerKey,{...common,format:'smss-v47-official-read-view-v1',entries}]
+  ]);
+  const review=await newSession(),viewer=await newSession();
+  const open=async(session,route,user,first)=>{
+   const p=session.page;await p.goto(origin+'/'+route+'.html?schoolId='+sid);await wait(p,()=>!document.getElementById('login').disabled);
+   if(first){await p.locator('#email').fill(email(user));await p.locator('#password').fill(password)}
+   await p.locator('#login').click();await wait(p,()=>!document.getElementById('reportArea').hidden);
+   await p.locator('#schoolClass').selectOption('9');await p.locator('#term').selectOption('1st');
+  };
+  const verify=async(p,source)=>{
+   await p.locator('#reportSource').selectOption(source);await p.locator('#load').click();
+   await wait(p,()=>!document.getElementById('ledgerArea').hidden);
+   assert.match(await p.locator('#gradeOutput').textContent(),/Configured Student/);
+   assert.equal(await p.locator('#gradeOutput tbody tr td').last().textContent(),'3.60');
+   await wait(p,()=>!document.getElementById('printSheet').disabled);
+   const body=p.frameLocator('#sheetFrame').locator('body');
+   assert.match(await body.textContent(),/40 \/ 50/);assert.match(await body.textContent(),/GPA: 3\.60/);
+   assert.match(await body.textContent(),/NOT VALID FOR OFFICIAL USE/);
+   assert.match(await p.locator('#sheetFrame').getAttribute('srcdoc'),/@page\{size:A5 portrait/);
+   const download=p.waitForEvent('download',{timeout:30000});await p.locator('#exportExcel').click();const file=await download;
+   assert.match(file.suggestedFilename(),/UNAPPROVED-.*\.xlsx$/);
+   assert.match((await readFile(await file.path())).toString(),/NOT FOR OFFICIAL USE/);
+  };
+  try{
+   const batch=db.batch();for(const [path,value] of fixture){assert.equal((await db.doc(path).get()).exists,false);batch.set(db.doc(path),value)}await batch.commit();
+   const before=await Promise.all([...fixture.keys()].map(async p=>(await db.doc(p).get()).data()));
+   await open(review,'grade-ledger','alpha-admin',true);
+   assert.equal(await review.page.locator('#reportSource option[value="configuredGradeDraft"]').evaluate(o=>o.disabled),false);
+   await verify(review.page,'configuredGradeDraft');
+   await open(review,'grade-sheet','alpha-admin',false);await verify(review.page,'configuredGradeCommitted');
+   await open(viewer,'grade-ledger','alpha-viewer',true);
+   assert.equal(await viewer.page.locator('#reportSource option[value="configuredGradeDraft"]').evaluate(o=>o.disabled),true);
+   await verify(viewer.page,'configuredGradeCommitted');
+   await viewer.page.locator('#term').selectOption('2nd');
+   assert.equal(await viewer.page.locator('#gradeOutput').textContent(),'');assert.equal(await viewer.page.locator('#exportExcel').isDisabled(),true);
+   assert.deepEqual(await Promise.all([...fixture.keys()].map(async p=>(await db.doc(p).get()).data())),before);
+   assert.deepEqual(review.errors,[]);assert.deepEqual(viewer.errors,[]);
+   console.log('PASS real configured Grade Ledger and Grade Sheet: 40/50, GPA 3.60, Draft Admin only, committed Viewer, XLSX, unchanged stored data');
+  }finally{await review.context.close();await viewer.context.close();await Promise.all([...fixture.keys()].map(p=>db.doc(p).delete()))}
+ }
  // Real first teacher draft, original marks prefill, save, reload and Admin transfer.
  {
   const school=schools[0],sid=school.sid,root='schools/'+sid,teacherUid='alpha-teacher';
