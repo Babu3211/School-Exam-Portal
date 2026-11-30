@@ -230,7 +230,7 @@ try{
  pok((await auxRead(maker,'inventory','own')).rows.length===4);
  console.log('PASS '+pageChecks+' auxiliary register pagination and numeric XLSX emulator assertions');
  // FY 2083/84 teacher salary configuration, independent of the older manual sandbox.
- const policyPath=p.year+'/auxiliary/payroll',teacher={schoolId,id:'teacher1',name:'Synthetic teacher',active:true};
+ const policyPath=p.year+'/auxiliary/payroll',teacher={schoolId,id:'teacher1',name:'Synthetic teacher',position:'Teacher',active:true};
  const profile={...scope,id:'teacher-profile',version:1,staffId:teacher.id,active:true,appointment:'permanent',appointmentReference:'Synthetic appointment',payDecisionReference:'Synthetic decision',fromMonth:'2083-04',toMonth:'2084-03',payBasis:'annex7',scaleId:'secondary-3',earnedGrades:3,scaleEligibilityReference:'Synthetic scale',incentiveEligible:true,incentiveReference:'Synthetic eligibility',rules:[]};
  await put(policyPath,{...scope,module:'payroll',mode:'auxiliary-sandbox-v1',payrollPolicy:'nepal-2083-v1',staff:[teacher],profiles:[profile]});
  const input={...scope,month:'2083-04',staffId:teacher.id,reference:'policy-pay',profileId:profile.id,profileVersion:1,period:{unit:'month',fullUnits:1,paidUnits:1,reference:'Synthetic attendance'},funding:[{id:'grant',type:'federal',reference:'Synthetic funding',amountPaisa:5766980}]};
@@ -422,7 +422,7 @@ try{
  await epfId(maker,'draft',0,{number:'1234567',evidenceReference:'Synthetic PF evidence'});
  await epfId(maker,'submit',1);await epno(()=>epfId(maker,'approve',2));
  await epfId(head,'approve',2);
- const actualEpf=await epfRead(maker);epok(actualEpf.report.identifierCount===1);epok(actualEpf.report.rows[0][3]==='1234567');epok(actualEpf.readiness.templateStructureVerified===true);
+ const actualEpf=await epfRead(maker);epok(actualEpf.report.identifierCount===1);epok(actualEpf.report.rows[0][3]==='1234567');epok(actualEpf.report.rows[0][1]==='Teacher');epok(actualEpf.readiness.templateStructureVerified===true);
  const epfExport=epfFatwariReviewWorkbook({report:actualEpf.report,month:fundMonth,schoolName:actualEpf.schoolName,officeCode:'1234567',depositDate:proof.depositDate,confirmedPaisa:proof.confirmedPaisa});
  epok(epfExport.review.grid[15][3]===1234567);epok(epfExport.review.grid[15][5]===2000);epok(epfExport.review.grid[15][6]===1000);epok(epfExport.review.grid[15][7]===1000);
  epok(epfExport.review.uploadReady===false);epok(Buffer.from(await epfExport.blob.arrayBuffer()).subarray(0,8).toString('hex')==='d0cf11e0a1b11ae1');
