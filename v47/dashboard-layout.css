@@ -676,3 +676,15 @@ html,body{max-width:100%;margin:0}
 @media(min-width:1101px){.verified-school #dashboardMetricCards{grid-template-columns:repeat(5,minmax(0,1fr))}.verified-school #verifiedOverview>.quick-panel[aria-label="Quick Menu"] .quick-action{min-height:112px}}
 @media(min-width:701px) and (max-width:1100px){.verified-school #dashboardMetricCards{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.verified-school #dashboardMetricCards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* V46 main sequence: class chart beside attendance; user activity, location
+   and result each occupy the full content width. Additional V47 work and
+   aggregate panels follow the original dashboard sections. */
+.verified-school #verifiedOverview>#recentActivityCard,
+.verified-school #verifiedOverview>#schoolMapSection,
+.verified-school #verifiedOverview>#schoolWorkProgress,
+.verified-school #verifiedOverview>#dashboardAnalytics{margin:12px 0;min-width:0}
+.verified-school #verifiedOverview>#schoolMapSection iframe{height:clamp(220px,32vw,360px)}
+.verified-school #verifiedOverview>#recentActivityCard .activity-metrics{max-width:100%}
+.verified-school #verifiedOverview>#dashboardResultPanel .attendance-summary-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:700px){.verified-school #verifiedOverview>#dashboardResultPanel .attendance-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

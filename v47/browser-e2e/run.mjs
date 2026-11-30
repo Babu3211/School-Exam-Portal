@@ -212,9 +212,12 @@ try{
    assert.equal(await page.locator('[data-post-release][aria-disabled="true"][tabindex="-1"]').count(),2);
    const assessmentQuick=page.locator('.quick-action[href="./primary-assessment.html"]');
    assert.equal(await assessmentQuick.isVisible(),true);
-   assert.equal(await page.locator('.quick-action .module-icon').count(),15);
+   assert.equal(await page.locator('.quick-action .module-icon').count(),18);
    assert.equal(await page.locator('.dashboard-lower-grid').isVisible(),true);
    assert.equal(await page.locator('#dashboardMetricCards>.metric-card').count(),5);
+   assert.equal(await page.locator('.quick-links[aria-label="Daily school work"] .quick-action').count(),14);
+   assert.equal(await page.locator('.quick-action[aria-disabled="true"]').filter({hasText:'Question Paper Builder'}).count(),1);
+   assert.equal(await page.evaluate(()=>{const ids=['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'];return ids.every((id,i)=>i===0||document.getElementById(ids[i-1]).compareDocumentPosition(document.getElementById(id))&Node.DOCUMENT_POSITION_FOLLOWING)}),true,'V46 sections before V47 extras');
    assert.equal(await assessmentQuick.locator('.module-icon').isVisible(),true);
    assert.equal(await assessmentQuick.locator('.module-icon').textContent(),'📝');
    assert.equal(await page.locator('.extra-modules[open]').count(),0);
