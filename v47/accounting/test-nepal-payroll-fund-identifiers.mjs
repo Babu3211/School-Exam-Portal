@@ -26,4 +26,12 @@ eq(sheet.rows[0][0],'012345678');eq(sheet.rows[0][2],'');eq(sheet.rows[0][3],'')
 eq(identifiedFundSheet(doc,'tax',null).missingIdentifierCount,1);
 eq(identifiedFundSheet({...doc,role:'auditor'},'tax',directory).rows[0][0],'');
 eq(identifiedFundSheet(doc,'tax',directory).officialImportVerified,false);
+const correctionDraft=draft('tax','012345678'),correctionSubmitted=step('submit','maker','accountant',correctionDraft),correctionReturned=step('return','checker','approver',correctionSubmitted);
+const correction={staffId:'a',kind:'tax',number:'012345679',evidenceReference:'Synthetic corrected record'};
+const edited=step('edit','maker','accountant',correctionReturned,correction);
+eq([edited.status,edited.number,edited.revision],['draft','012345679',4]);
+no(()=>step('edit','other','accountant',correctionReturned,correction));
+no(()=>step('edit','maker','accountant',correctionSubmitted,correction));
+no(()=>step('edit','maker','accountant',correctionReturned,{...correction,kind:'epf'}));
+no(()=>step('edit','maker','accountant',pan,correction));
 console.log('PASS '+n+' fund identifier review, isolation, leading zeros and export draft assertions');
