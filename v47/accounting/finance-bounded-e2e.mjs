@@ -607,6 +607,10 @@ try{
  const citXlsx=excelWorkbook(citReview.headers,citReview.rows,{sheetName:citReview.sheetName});ctok(Buffer.from(await citXlsx.arrayBuffer()).subarray(0,2).toString()==='PK');
  await ctno(()=>citRead(audit));await ctno(()=>citRead(outsider));assert.deepEqual(await get(p.year),chart);citChecks++;
  console.log('PASS '+citChecks+' authenticated CIT pension register, approved member, separate government pension and review assertions');
+ // Exercise the sixth identifier kind explicitly; previous fixture had five.
+ const backupPan=(token,action,expectedRevision,proposal=null)=>commitFundIdentifierEmulator({auth,db,idToken:token,request:{...scope,staffId:'teacher1',kind:'tax',action,expectedRevision,proposal}});
+ await backupPan(maker,'draft',0,{number:'012345678',evidenceReference:'Synthetic PAN membership evidence'});
+ await backupPan(maker,'submit',1);await backupPan(head,'approve',2);
  let memberBackupChecks=0;const mbk=x=>{assert.ok(x);memberBackupChecks++},mbn=fn=>{assert.throws(fn);memberBackupChecks++};
  const memberBackupDocs=new Map();
  for(const name of ['fund_identifiers','fund_identifier_audit','fund_identifier_refs']){
@@ -615,7 +619,7 @@ try{
  }
  const memberBackupArgs={...scope,config:await get(policyPath),documents:memberBackupDocs};
  const memberBackupBefore=structuredClone(memberBackupArgs),memberBackupReview=validateFundIdentifierBackup(memberBackupArgs);
- mbk(memberBackupReview.approvedCount>=6);mbk(memberBackupReview.uniqueApprovedIndexReconciled===true);mbk(memberBackupReview.actualRestoreVerified===false&&memberBackupReview.externalMembershipVerified===false);
+ mbk(memberBackupReview.approvedCount===6);mbk(memberBackupReview.recordCount===6);mbk(memberBackupReview.auditCount===18);mbk(memberBackupReview.documentCount===30);mbk([...memberBackupDocs.values()].some(r=>r.kind==='tax'&&r.number==='012345678'&&r.status==='approved'));mbk(memberBackupReview.uniqueApprovedIndexReconciled===true);mbk(memberBackupReview.actualRestoreVerified===false&&memberBackupReview.externalMembershipVerified===false);
  const memberRecordPath=[...memberBackupDocs.keys()].find(k=>k.includes('/fund_identifiers/')&&memberBackupDocs.get(k).kind==='citPension');
  const memberAuditPath=[...memberBackupDocs.keys()].find(k=>k.includes('/fund_identifier_audit/')&&memberBackupDocs.get(k).kind==='citPension'&&memberBackupDocs.get(k).action==='approve');
  const memberIndexPath=[...memberBackupDocs.keys()].find(k=>k.includes('/fund_identifier_refs/')&&memberBackupDocs.get(k).kind==='citPension');
