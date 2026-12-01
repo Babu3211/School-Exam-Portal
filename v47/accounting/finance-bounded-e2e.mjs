@@ -807,6 +807,71 @@ try{
  ypok(yearPostingTarget.size===1&&yearPostingTarget.get(other.year).marker==='untouched');
  console.log('PASS '+yearPostingChecks+' complete supplied synthetic year tree, private posting receipts and encrypted restore preview assertions');
 
+ // Independent recovery drill in a separate demo project. This is test-only
+ // and deliberately does not expose a production restore API.
+ const {createDecipheriv}=await import('node:crypto');
+ const restoreProject='demo-smss-v47-accounting-restore';
+ assert.equal(process.env.FIRESTORE_EMULATOR_HOST,'127.0.0.1:8081');
+ assert.equal(projectId,'demo-smss-v47-accounting');
+ const restoreApp=initializeApp({projectId:restoreProject},'isolated-year-restore');
+ const restoreDb=getFirestore(restoreApp);
+ try{
+  const restoredTree=new Map();
+  async function scanRestore(ref){
+   const snap=await ref.get();if(snap.exists)restoredTree.set(ref.path,snap.data());
+   for(const col of await ref.listCollections())for(const child of await col.listDocuments())await scanRestore(child);
+  }
+  await scanRestore(restoreDb.doc(p.year));
+  assert.equal(restoredTree.size,0);
+  const verifiedPreview=previewEncryptedYearPostingRestore({...yearPostingRestoreArgs,targetDocuments:restoredTree});
+  assert.equal(verifiedPreview.executionAllowed,false);
+  const envelope=JSON.parse(yearPostingEnvelope);
+  const restoreKey=Buffer.from(yearPostingKey,'hex');
+  let clear,first,last;
+  try{
+   const decipher=createDecipheriv('aes-256-gcm',restoreKey,Buffer.from(envelope.iv,'base64'));
+   decipher.setAAD(Buffer.from(JSON.stringify([envelope.format,schoolId,fiscalYear,'synthetic-only','AES-256-GCM'])));
+   decipher.setAuthTag(Buffer.from(envelope.tag,'base64'));
+   first=decipher.update(Buffer.from(envelope.ciphertext,'base64'));last=decipher.final();
+   clear=Buffer.concat([first,last]);
+   const decoded=JSON.parse(clear.toString('utf8'));
+   assert.equal(decoded.schoolId,schoolId);assert.equal(decoded.fiscalYear,fiscalYear);
+   assert.equal(decoded.syntheticOnly,true);
+   const recovered=new Map(decoded.documents);
+   assert.equal(recovered.size,decoded.documents.length);
+   assert.deepEqual(recovered,fullYearDocs);
+   assert.deepEqual(decoded.mapping,mapRows);
+   const recoveredReview=validateYearPostingBackup({...scope,documents:recovered,mapping:decoded.mapping});
+   assert.deepEqual(recoveredReview.totals,yearPostingReview.totals);
+   // create() is deliberately used instead of set(): it cannot overwrite.
+   // This is a disposable recovery drill, not a cross-batch atomic restore.
+   await restoreDb.doc(other.year).create({marker:'isolated-untouched'});
+   const entries=[...recovered];
+   for(let i=0;i<entries.length;i+=200){
+    const batch=restoreDb.batch();
+    for(const [path,data] of entries.slice(i,i+200)){
+     assert.ok(path===p.year||path.startsWith(p.year+'/'));
+     batch.create(restoreDb.doc(path),data);
+    }
+    await batch.commit();
+   }
+   await scanRestore(restoreDb.doc(p.year));
+   assert.deepEqual(restoredTree,fullYearDocs);
+   const persistedReview=validateYearPostingBackup({...scope,documents:restoredTree,mapping:decoded.mapping});
+   assert.deepEqual(persistedReview,yearPostingReview);
+   assert.throws(()=>previewEncryptedYearPostingRestore({...yearPostingRestoreArgs,targetDocuments:restoredTree}));
+   const duplicate=restoreDb.batch();duplicate.create(restoreDb.doc(p.year),{marker:'must-not-overwrite'});
+   await assert.rejects(()=>duplicate.commit());
+   assert.deepEqual((await restoreDb.doc(p.year).get()).data(),fullYearDocs.get(p.year));
+   assert.deepEqual((await restoreDb.doc(other.year).get()).data(),{marker:'isolated-untouched'});
+   assert.deepEqual((await db.doc(other.year).get()).data(),{marker:'untouched'});
+   discoveredYearDocs.clear();await collectYearTree(db.doc(p.year));
+   assert.deepEqual(discoveredYearDocs,fullYearDocs);
+   console.log('PASS isolated synthetic encrypted backup recovery drill: '+restoredTree.size+' documents, receipt reconciliation, duplicate refusal, source and other-school preservation');
+  }finally{restoreKey.fill(0);clear?.fill(0);first?.fill(0);last?.fill(0);}
+ }finally{await restoreDb.terminate();await deleteApp(restoreApp);}
+
+
 
 
 
