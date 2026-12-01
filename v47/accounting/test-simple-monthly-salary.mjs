@@ -1,0 +1,7 @@
+import assert from 'node:assert/strict';
+import {createSalarySetupSample,SAMPLE_SALARY_SCOPE as scope} from './salary-setup-sample.mjs';
+const d=createSalarySetupSample(),p={...scope,id:'demo-month',staffId:'sample-ecd',appointment:'ecd',version:1,fromMonth:'2083-04',toMonth:'2084-03',appointmentReference:'SAMPLE',payDecisionReference:'SAMPLE',payBasis:'fixed',fixedPaisa:1500000,earnedGrades:0,incentiveEligible:false,rules:[{componentId:'municipalTopup',method:'fixed',amountPaisa:500000,prorate:false,reference:'SAMPLE'}]};
+d.request('payroll/profile/transaction',{...scope,recordId:p.id,action:'create',expectedRevision:0,profile:p});
+const args={staffId:p.staffId,month:'2083-04',period:{unit:'days',fullUnits:30,paidUnits:15,reference:'SAMPLE'},adjustments:[{componentId:'loan',method:'fixed',amountPaisa:100000,prorate:false,reference:'SAMPLE',month:'2083-04'}]};
+const r=d.calculateMonth(args);assert.equal(r.row.basicPaisa,750000);assert.equal(r.row.grossPaisa,1250000);assert.equal(r.row.deductionPaisa,100000);assert.equal(r.row.netPaisa,1150000);assert.equal(r.paymentAuthorized,false);assert.throws(()=>d.calculateMonth({...args,staffId:'sample-permanent'}));assert.throws(()=>d.calculateMonth({...args,period:{...args.period,paidUnits:31}}));assert.throws(()=>d.calculateMonth({...args,adjustments:[...args.adjustments,...args.adjustments]}));assert.equal(d.count(),1);
+console.log('PASS simple monthly salary, partial days, fixed local topup, advance deduction, duplicate refusal and no posting');

@@ -35,5 +35,11 @@ export function createSalarySetupSample({registeredStaff=null}={}){
   const record={id:p.id,profile:structuredClone(p),staffName:person.name,status:'draft',own:true,revision:input.expectedRevision+1,sampleTotals,monthlyScalePreview,postingAuthorized:false,paymentAuthorized:false};
   rows.set(record.id,record);return structuredClone({format:'smss-payroll-profile-receipt-v1',record,sampleOnly:true,postingAuthorized:false,paymentAuthorized:false});
  }
- return {request,count:()=>rows.size,staffCount:staff.length,addScaleRevision:scaleBook.add,addScaleRevisions:scaleBook.addBatch,scaleHistory:scaleBook.history,scaleForMonth:scaleBook.forMonth};
+ function calculateMonth({staffId,month,period,adjustments=[]}){
+  const person=staff.find(p=>p.id===staffId),saved=[...rows.values()].find(r=>r.profile.staffId===staffId);if(!person||!saved)deny();
+  const profile=saved.profile,scale=profile.payBasis==='annex7'?scaleBook.forMonth(profile.scaleId,month):null;
+  const result=makePayroll2083Draft({...SAMPLE_SALARY_SCOPE,month,staff:person,profile,period,reference:'SAMPLE-MONTHLY',adjustments,requireFunding:false,sampleScaleOverride:scale?.revision>0?scale:null});
+  return structuredClone({month,staffId,row:result.row,profileRevision:saved.revision,sampleOnly:true,postingAuthorized:false,paymentAuthorized:false});
+ }
+ return {request,calculateMonth,count:()=>rows.size,staffCount:staff.length,addScaleRevision:scaleBook.add,addScaleRevisions:scaleBook.addBatch,scaleHistory:scaleBook.history,scaleForMonth:scaleBook.forMonth};
 }
