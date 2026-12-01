@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {TEACHER_SCALE_2083,makePayroll2083Draft} from './nepal-payroll-2083.mjs';
+import {createSalaryScaleRevisionBook} from './salary-scale-revisions.mjs';
+import {createSalarySetupSample,SAMPLE_SALARY_SCOPE as scope} from './salary-setup-sample.mjs';
+const book=createSalaryScaleRevisionBook();
+for(const scale of TEACHER_SCALE_2083){const args={scaleId:scale.id,effectiveMonth:'2083-08',basePaisa:scale.basePaisa+100000,gradePaisa:scale.gradePaisa+1000,maxGrades:scale.maxGrades,reference:'SYNTHETIC'};assert.equal(book.add(args).revision,1);assert.equal(book.forMonth(scale.id,'2083-07').basePaisa,scale.basePaisa);assert.equal(book.forMonth(scale.id,'2083-08').basePaisa,args.basePaisa);assert.throws(()=>book.add(args));assert.throws(()=>book.add({...args,effectiveMonth:'2083-04'}));}
+assert.equal(book.history().length,11);
+const d=createSalarySetupSample(),scale=TEACHER_SCALE_2083[0],person='sample-permanent';
+d.addScaleRevision({scaleId:scale.id,effectiveMonth:'2083-08',basePaisa:scale.basePaisa+100000,gradePaisa:scale.gradePaisa,maxGrades:scale.maxGrades,reference:'SAMPLE'});
+const profile={...scope,id:'raise-demo',staffId:person,appointment:'permanent',version:1,fromMonth:'2083-04',toMonth:'2084-03',appointmentReference:'SAMPLE',payDecisionReference:'SAMPLE',payBasis:'annex7',scaleId:scale.id,scaleEligibilityReference:'SAMPLE',earnedGrades:1,incentiveEligible:false,rules:[]};
+const r=d.request('payroll/profile/transaction',{...scope,recordId:profile.id,action:'create',expectedRevision:0,profile});
+assert.equal(r.record.monthlyScalePreview[3].basicPaisa,scale.basePaisa);assert.equal(r.record.monthlyScalePreview[4].basicPaisa,scale.basePaisa+100000);assert.equal(r.record.monthlyScalePreview[4].grossPaisa,scale.basePaisa+100000+scale.gradePaisa);assert.equal(r.postingAuthorized,false);
+d.addScaleRevision({scaleId:scale.id,effectiveMonth:'2083-10',basePaisa:scale.basePaisa+200000,gradePaisa:scale.gradePaisa,maxGrades:scale.maxGrades,reference:'SAMPLE2'});
+const saved=d.request('payroll/profile/read',{...scope,view:'own',pageSize:25,cursor:null});assert.equal(saved.rows[0].monthlyScalePreview[6].basicPaisa,scale.basePaisa+100000);
+const other='000000071';assert.throws(()=>makePayroll2083Draft({schoolId:other,fiscalYear:scope.fiscalYear,month:'2083-08',staff:{id:person,schoolId:other,name:'Sample',active:true},profile:{...profile,schoolId:other},reference:'SAMPLE',period:{unit:'month',fullUnits:1,paidUnits:1,reference:'SAMPLE'},requireFunding:false,sampleScaleOverride:d.scaleForMonth(scale.id,'2083-08')}));
+console.log('PASS versioned all 11 salary scales, effective months, immutable saved sample, synthetic-only override');

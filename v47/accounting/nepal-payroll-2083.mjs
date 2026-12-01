@@ -59,16 +59,19 @@ export function monthIndex(month){
  if(typeof month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))fail('महिना मिलेन।');
  const [y,m]=month.split('-').map(Number);const i=(y-2083)*12+m-4;if(i<0||i>11)fail('२०८३/८४ को महिना आवश्यक छ।');return i;
 }
-export function makePayroll2083Draft({schoolId,fiscalYear,month,staff,profile,period,reference,adjustments=[],funding=[],requireFunding=true}){
+export function makePayroll2083Draft({schoolId,fiscalYear,month,staff,profile,period,reference,adjustments=[],funding=[],requireFunding=true,sampleScaleOverride=null}){
  if(!/^\d{9}$/.test(schoolId)||fiscalYear!=='2083/84'||staff?.schoolId!==schoolId||staff.active!==true||!validId(staff.id)||profile?.schoolId!==schoolId||profile.fiscalYear!==fiscalYear||profile.staffId!==staff.id||!validId(profile.id)||!Number.isSafeInteger(profile.version)||profile.version<1||!Object.hasOwn(APPOINTMENT_TYPES,profile.appointment)||!evidence(profile.appointmentReference)||!evidence(profile.payDecisionReference)||!evidence(reference))fail('नियुक्ति र तलब निर्णय आवश्यक छ।');
  const i=monthIndex(month),start=monthIndex(profile.fromMonth),end=monthIndex(profile.toMonth);
  if(i<start||i>end||start>end)fail('तलब सेटिङ यो महिनामा लागू छैन।');
  let base,grade=0;
  if(profile.payBasis==='annex7'){
-  const scale=TEACHER_SCALE_2083.find(x=>x.id===profile.scaleId);
+  const official=TEACHER_SCALE_2083.find(x=>x.id===profile.scaleId);
+  if(sampleScaleOverride!==null&&(schoolId!=='000000000'||requireFunding!==false||!official||sampleScaleOverride.id!==official.id||!money(sampleScaleOverride.basePaisa)||sampleScaleOverride.basePaisa<=0||!money(sampleScaleOverride.gradePaisa)||!Number.isInteger(sampleScaleOverride.maxGrades)||sampleScaleOverride.maxGrades<0||sampleScaleOverride.maxGrades>30||!evidence(sampleScaleOverride.reference)||!money(sampleScaleOverride.basePaisa+sampleScaleOverride.gradePaisa*sampleScaleOverride.maxGrades)))fail('नमुना तलबमान मिलेन।');
+  const scale=sampleScaleOverride??official;
   if(!scale||!Number.isInteger(profile.earnedGrades)||profile.earnedGrades<0||profile.earnedGrades>scale.maxGrades||!evidence(profile.scaleEligibilityReference))fail('तलबमान, ग्रेड र लागू हुने प्रमाण मिलेन।');
   base=scale.basePaisa;grade=scale.gradePaisa*profile.earnedGrades;
  }else if(profile.payBasis==='fixed'){
+  if(sampleScaleOverride!==null)fail('निश्चित तलबमा सरकारी तलबमान संशोधन लागू हुँदैन।');
   if(!money(profile.fixedPaisa)||profile.fixedPaisa===0||profile.earnedGrades!==0)fail('स्वीकृत निश्चित तलब मिलेन।');base=profile.fixedPaisa;
  }else fail('तलब आधार मिलेन।');
  const full=period?.fullUnits,paid=period?.paidUnits;
