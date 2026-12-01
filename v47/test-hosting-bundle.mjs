@@ -61,7 +61,8 @@ for(const filename of accountingNames){
 const accountingPage=await readFile('v47/dist/accounting/dashboard-preview.html','utf8');
 assert(accountingPage.includes('id="accountingWorkspace" hidden inert'));
 assert(accountingPage.includes('src="./dashboard-gate.mjs"'));
-assert(hub.includes('href="./accounting/dashboard-preview.html"'));
+assert(hub.includes('href="./accounting/dashboard-preview.html#entry"'));
+assert(!hub.includes('href="./accounting/dashboard-preview.html"'));
 assert(hub.includes('href="./accounting/salary-setup-preview.html"'));
 const salaryPage=await readFile('v47/dist/accounting/salary-setup-preview.html','utf8');
 assert(salaryPage.includes('id="accountingWorkspace" hidden inert'));
