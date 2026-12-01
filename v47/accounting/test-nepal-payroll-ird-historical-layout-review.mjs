@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {irdHistoricalLayoutReview,irdHistoricalLayoutWorkbook} from './nepal-payroll-ird-historical-layout-review.mjs';
+const review={format:'smss-ird-transaction-draft-v1',syntheticOnly:true,officialImportVerified:false,uploadReady:false,postingAuthorized:false,paymentAuthorized:false,executionAllowed:false,schoolId:'000000051',fiscalYear:'2083/84',month:'2083-04',payrollRevision:5,headers:['PAN','Name','Date Type','Payment Date','Payment Amount (NPR)','TDS Amount (NPR)','TDS Type (review)','Payment Evidence Reference'],rows:[['012345678','Synthetic A','BS','2083.04.30',16205.80,162.06,'33','Synthetic payment evidence'],['000123456','Synthetic B','BS','2083.05.01',17162,171.62,'33','Synthetic payment evidence B']],paymentPaisa:3336780,tdsPaisa:33368};
+const args={review,withholderPan:'999999999',codeEvidenceReference:'Synthetic code evidence'},original=structuredClone(args);
+let n=0;const eq=(a,b)=>{assert.deepEqual(a,b);n++},no=f=>{assert.throws(f);n++};
+const out=irdHistoricalLayoutReview(args);
+eq(out.headers,['Pan','Name','T Date','Date Type','Payment Amount','TDS Amount','TDS Type']);
+eq(out.rows[0],['012345678','Synthetic A','2083.04.30','BS',16205.8,162.06,33]);eq(out.rows[1][0],'000123456');
+eq(out.paymentPaisa,3336780);eq(out.tdsPaisa,33368);eq(out.currentTemplateVerified,false);eq(out.cellTypesVerified,false);eq(out.historicalColumnOrderVerified,true);eq(out.uploadReady,false);eq(out.officialImportVerified,false);eq(out.executionAllowed,false);eq(out.filename,'ird-historical-layout-REVIEW-ONLY-2083-04.xls');eq(args,original);
+no(()=>irdHistoricalLayoutReview({...args,withholderPan:'012345678'}));no(()=>irdHistoricalLayoutReview({...args,withholderPan:'1234'}));no(()=>irdHistoricalLayoutReview({...args,codeEvidenceReference:''}));no(()=>irdHistoricalLayoutReview({...args,review:{...review,uploadReady:true}}));no(()=>irdHistoricalLayoutReview({...args,review:{...review,syntheticOnly:false}}));no(()=>irdHistoricalLayoutReview({...args,review:{...review,tdsPaisa:33367}}));no(()=>irdHistoricalLayoutReview({...args,review:{...review,headers:review.headers.slice(0,7)}}));
+const alter=(i,value)=>({...args,review:{...review,rows:review.rows.map((r,j)=>j===0?r.map((v,k)=>k===i?value:v):r)}});
+for(const [i,v] of [[0,'12345678'],[2,'AD'],[3,'2083.03.30'],[3,'2083.04.33'],[4,100],[5,0],[5,162.061],[6,'salary'],[6,'033'],[7,'']])no(()=>irdHistoricalLayoutReview(alter(i,v)));
+const x=irdHistoricalLayoutWorkbook(args);eq(x.review,out);eq(Buffer.from(await x.blob.arrayBuffer()).subarray(0,8).toString('hex'),'d0cf11e0a1b11ae1');
+console.log('PASS '+n+' IRD historical seven-column layout, payer PAN, code and BIFF8 review assertions');
