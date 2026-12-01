@@ -155,7 +155,8 @@ jobs:
           }
           const pick=(f,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(f,k)).map(k=>[k,decode(f[k])]));
           async function assessMarkSettings(s,t,deps,sourceSettings){
-            const {prepareLegacySettingsEditor}=await import('./v47/preview-v46-mark-settings-migration.mjs');
+            const {prepareLegacySettingsEditor,legacySettingsSubjectKey,legacySettingsClassValue}=await import('./v47/preview-v46-mark-settings-migration.mjs');
+            const {iemisComponentKey}=await import('./v47/iemis-ledger.js');
             const {prepareLegacyDraftPrefill}=await import('./v47/legacy-draft-prefill.mjs');
             const fields=['id','schoolId','classId','subjectId','examId','active','components','classGroup','className','subject','totalFullMarks','term','examName'];
             const legacy=[...sourceSettings].map(([id,f])=>({id,fields:{...pick(f,fields),schoolId:sid}}));
@@ -181,11 +182,35 @@ jobs:
               if(!missing.size)continue;
               const result={classId,subject:sub.name,term,missingStudents:missing.size,validated:0,status:'review_required'};
               const exact=settings.filter(r=>r.fields.classId===classId&&r.fields.subjectId===sub.id&&r.fields.examId===term);
+              const group=Number(classId)<=3?'1-3':Number(classId)<=5?'4-5':Number(classId)<=8?'6-8':'9-10';
               let cfg,proposed=false;
+              // Only publish configuration metadata, never individual score values.
+              function primaryReviewEvidence(){
+                const key=legacySettingsSubjectKey(sub.name,classId);
+                const matches=legacy.filter(r=>r.fields.classGroup===group&&key&&legacySettingsSubjectKey(r.fields.subject,classId)===key&&(!r.fields.className||legacySettingsClassValue(r.fields.className)===classId));
+                const shapes=new Map(),counts=new Map(),reasons={};
+                const add=k=>reasons[k]=(reasons[k]??0)+1;
+                for(const row of rows){
+                  const scores=row.scores;
+                  if(!Array.isArray(scores)){add('score_array_missing');continue}
+                  const keys=scores.map(x=>iemisComponentKey(x.name)??'unrecognized');
+                  const shape=JSON.stringify(keys);shapes.set(shape,(shapes.get(shape)??0)+1);
+                  const byKey=new Map(scores.map(x=>[iemisComponentKey(x.name),x]));
+                  const n=byKey.get('count'),full=byKey.get('full'),got=byKey.get('obtained'),v=n?.obtained??n?.fullMarks;
+                  if(keys.length!==3||new Set(keys).size!==3||!n||!full||!got){add('component_structure');continue}
+                  if(!Number.isSafeInteger(v)||v<1){add('achievement_count_invalid');continue}
+                  counts.set(v,(counts.get(v)??0)+1);
+                  if(n.fullMarks!==v||full.fullMarks!==4*v||full.obtained!==null||got.fullMarks!==4*v)add('derived_full_marks_mismatch');
+                  if(row.isAbsent===true){if(n.obtained!==null||got.obtained!==null)add('absent_values_present')}
+                  else if(row.isAbsent!==false||!Number.isSafeInteger(got.obtained)||got.obtained<0||got.obtained>4*v||row.totalObtained!==got.obtained||row.totalFullMarks!==4*v)add('original_total_or_value_mismatch');
+                  const cap=cfg?.components?.find(x=>iemisComponentKey(x.name)==='count')?.fullMarks;
+                  if(typeof cap==='number'&&v>cap)add('count_exceeds_configured_maximum');
+                }
+                return {legacySettings:matches.map(({fields:f})=>({scope:f.className?'class-specific':'group',subject:f.subject,components:Array.isArray(f.components)?f.components.map(x=>({name:x.name,fullMarks:x.fullMarks})):null})),existingSettings:exact.map(r=>({active:r.fields.active,canonicalId:r.id===classId+'_'+sub.id+'_'+term,components:r.fields.components?.map(x=>({name:x.name,fullMarks:x.fullMarks}))})),sourceComponentShapes:[...shapes].map(([shape,records])=>({keys:JSON.parse(shape),records})),distinctAchievementCounts:counts.size,observedCountRange:counts.size?[Math.min(...counts.keys()),Math.max(...counts.keys())]:null,reasonCounts:reasons};
+              }
               try{
                 if(exact.length===1&&exact[0].fields.active===true&&exact[0].id===classId+'_'+sub.id+'_'+term)cfg=exact[0].fields;
                 else if(exact.length===0){
-                  const group=Number(classId)<=3?'1-3':Number(classId)<=5?'4-5':Number(classId)<=8?'6-8':'9-10';
                   const candidate=prepareLegacySettingsEditor({schoolId:sid,classId,subjectId:sub.id,examId:term,subjects:catalog.filter(x=>x.class===classId),records:legacy.filter(r=>r.fields.classGroup===group)});
                   cfg=candidate.settings;proposed=true;
                   result.proposedComponents=cfg.components.map(x=>({name:x.name,fullMarks:x.fullMarks}));
@@ -196,7 +221,12 @@ jobs:
                 result.validated=checked.entries.filter(x=>missing.has(x.studentId)).length;
                 result.status=checked.skipped||checked.loaded!==rows.length?'source_marks_require_review':proposed?'proposed_setting_matches_source':'existing_setting_matches_source';
                 if(result.status==='source_marks_require_review')result.validated=0;
-              }catch{result.status=proposed?'proposed_setting_or_source_review':'setting_or_source_review'}
+              }catch(e){
+                result.status=proposed?'proposed_setting_or_source_review':'setting_or_source_review';
+                const known=['No matching saved legacy settings','Multiple preferred legacy settings','Legacy subject identity is ambiguous','Invalid legacy class-specific scope','Invalid primary learning-achievement fields','Primary learning-achievement derived full marks mismatch','Primary legacy total mismatch','Invalid or duplicate examination component setting','Primary learning achievement requires a count and obtained score with maximum count × 4; full marks are derived','existing setting ambiguous','source score shape'];
+                result.reason=known.includes(e?.message)?e.message:'strict validation requires review';
+              }
+              if(Number(classId)<=5&&result.validated!==missing.size)result.primaryReviewEvidence=primaryReviewEvidence();
               if(proposed)out.proposedSettingValidated+=result.validated;else out.existingSettingValidated+=result.validated;
               out.reviewRequired+=missing.size-result.validated;
               out.scopes.push(result);
