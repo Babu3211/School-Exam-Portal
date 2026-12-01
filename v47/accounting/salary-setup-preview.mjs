@@ -21,7 +21,7 @@ let busy=false;
 const context={scope:SAMPLE_SALARY_SCOPE,session:{role:'accountant'}};
 const refreshCount=()=>{count.textContent='नमुना सेटिङ: '+demo.count()+' / '+demo.staffCount+' दर्ता भएका कर्मचारी';};
 const ui=mountPayrollSettings({sampleOnly:true,getContext:()=>context,isBusy:()=>busy,lock:value=>{busy=value;for(const el of document.querySelectorAll('#payrollSettings button'))el.disabled=value;},request:async(route,input)=>{const result=demo.request(route,input);refreshCount();if(route==='payroll/profile/transaction'){const monthly=document.getElementById('simpleMonthly');if(monthly.open){monthly.open=false;document.getElementById('simpleResult').replaceChildren();}}return result;}});
-ui.show();document.getElementById('payrollSettings').open=true;refreshCount();document.getElementById('psLoad').click();
+ui.show();document.getElementById('payrollSettings').open=true;refreshCount();await ui.load();
 
 const el=id=>document.getElementById(id),money=p=>(p/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 function option(parent,value,label){const o=document.createElement('option');o.value=value;o.textContent=label;parent.append(o);}
