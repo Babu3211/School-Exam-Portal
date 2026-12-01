@@ -22,8 +22,11 @@ el('settingsYear').value=fiscalYear;
 const menus=[['dashboard','Dashboard · आर्थिक अवस्था'],['entry','Income & Expense'],['reports','Ledgers & Reports'],['bank','Bank Reconciliation'],['inventory','Inventory · जिन्सी'],['payroll','Salary Accounting'],['review','Approval & Review'],['import','Excel Import'],['settings','Accounting Settings']];
 const reports=[['voucher','गोश्वारा भौचर सूची'],['voucherIncome2076','आम्दानी गोश्वारा भौचर (फा. ५)'],['voucherExpense2076','खर्च गोश्वारा भौचर (फा. ९)'],['cash','बैंक नगदी किताब'],['ledger','मूल खाता'],['budget','बजेट'],['advance','पेश्की'],['deposit','धरौटी'],['trial','सन्तुलन परीक्षण'],['auditReconciliation','Audit Report — हिसाब रुजु'],['balanceSheetDraft','वासलात — परीक्षण मस्यौदा'],['incomeExpense','आम्दानी तथा खर्च (सम्पूर्ण)'],['periodIncomeExpense','आय–व्यय विवरण (मासिक/चौमासिक/वार्षिक)'],['monthlyIncome','आम्दानी खाता (अवधिगत)'],['monthlyExpense','खर्च खाता (अवधिगत)'],['advanceLedger','पेश्की सहायक खाता'],['depositLedger','धरौटी सहायक खाता']];
 let state={transactions:[],advanceEvents:[],depositEvents:[]},view='dashboard',projection,editingId=null;
+let reportExportUrl=null;function clearReportExport(){const a=el('excelReport');if(reportExportUrl){const old=reportExportUrl;reportExportUrl=null;setTimeout(()=>URL.revokeObjectURL(old),30000);}if(a.getAttribute('aria-disabled')==='true')a.removeAttribute('href');else a.setAttribute('href','#');a.removeAttribute('download');}
+function setReportExportEnabled(enabled){const a=el('excelReport');a.setAttribute('aria-disabled',String(!enabled));a.tabIndex=enabled?0:-1;clearReportExport();}
+window.addEventListener('pagehide',()=>{if(reportExportUrl)URL.revokeObjectURL(reportExportUrl);reportExportUrl=null;});
 function calculate(s){const dates=[...s.transactions,...s.advanceEvents,...s.depositEvents].map(e=>e.date).sort();return build({...scope,asOf:dates.at(-1)??sampleDate(1),accounts,parties,budgets,...s});}
-function show(key){view=key;el('dashboard').hidden=key!=='dashboard';el('entry').hidden=key!=='entry';el('inventoryPanel').hidden=key!=='inventory';el('payrollPanel').hidden=key!=='payroll';el('reports').hidden=key!=='reports';el('reviewPanel').hidden=key!=='review';el('settingsPanel').hidden=key!=='settings';el('bankPanel').hidden=key!=='bank';el('importPanel').hidden=key!=='import';for(const b of el('nav').children)b.setAttribute('aria-pressed',String(b.dataset.key===key));if(key==='entry')fields();else render();if(key==='review')review.render();if(key==='settings')renderSettings();if(key==='bank')bankUi.refresh();}
+function show(key){clearReportExport();view=key;el('dashboard').hidden=key!=='dashboard';el('entry').hidden=key!=='entry';el('inventoryPanel').hidden=key!=='inventory';el('payrollPanel').hidden=key!=='payroll';el('reports').hidden=key!=='reports';el('reviewPanel').hidden=key!=='review';el('settingsPanel').hidden=key!=='settings';el('bankPanel').hidden=key!=='bank';el('importPanel').hidden=key!=='import';for(const b of el('nav').children)b.setAttribute('aria-pressed',String(b.dataset.key===key));if(key==='entry')fields();else render();if(key==='review')review.render();if(key==='settings')renderSettings();if(key==='bank')bankUi.refresh();}
 for(const [key,label] of menus){const b=node('button',label);b.type='button';b.dataset.key=key;b.addEventListener('click',()=>show(key));el('nav').append(b)}
 opts('reportChoice',reports);
 const reportGroups=[
@@ -60,7 +63,7 @@ function voucherRows(p,id){
 }
 function voucherTable(vouchers){return table(['मिति / नमुना नं.','विवरण','खाता','डेबिट','क्रेडिट'],vouchers.flatMap(v=>v.lines.map(([account,d,c],i)=>[i===0?v.date+' / '+v.id:'',i===0?v.description:'',account,fmt(d),fmt(c)])),[3,4]);}
 function render(){
- const p=projection,s=p.summary;
+ clearReportExport();const p=projection,s=p.summary;
  const titles=[['कुल आम्दानी',s.incomePaisa],['कुल खर्च',s.expensePaisa],['बैंक तथा नगद',s.cashBankPaisa],['बाँकी पेश्की',s.advancePaisa],['बाँकी धरौटी',s.depositPaisa],['स्वीकृत नमुना बजेट',budgets.reduce((n,b)=>n+b.approvedPaisa,0)]];
  el('tiles').replaceChildren(...titles.map(([label,value])=>{const t=node('div',undefined,'tile');t.append(node('span',label),node('strong','रु. '+fmt(value)));return t}));
  el('warnings').replaceChildren(node('p','मिति '+p.asOf+' सम्म · '+s.voucherCount+' मस्यौदा कारोबार'),...p.warnings.map(w=>node('p',name(w.accountId)+' : '+({'negative-cash-bank':'मौज्दात ऋणात्मक छ।','over-budget':'बजेटभन्दा बढी खर्च।','not-configured':'बजेट निर्धारण भएको छैन।'}[w.code]??w.code))));
@@ -71,7 +74,7 @@ function render(){
   const p=val('reportBasis')==='approved'?review.getApprovedProjection():projection,choices=voucherFormChoices(p,kind);
   opts('voucherFormChoice',choices.map(v=>[v.id,v.date+' · '+v.description+' · '+v.id]));
   el('reportTitle').textContent=kind==='income'?'गोश्वारा भौचर — आम्दानी':'गोश्वारा भौचर — खर्च';
-  const out=el('reportBody');out.replaceChildren();el('print').disabled=el('excelReport').disabled=!choices.length;
+  const out=el('reportBody');out.replaceChildren();el('print').disabled=!choices.length;setReportExportEnabled(choices.length>0);
   if(!choices.length){out.append(node('p','यस प्रकारको नमुना भौचर छैन।'));return;}
   const f=voucherForm2076(p,kind,val('voucherFormChoice'));out.append(node('p','फाराम नं. '+f.formNo),node('h3','नमुना विद्यालय'),node('p','आ.व. '+f.fiscalYear+' · मिति '+f.date),node('p','बजेट उपशीर्षक नं. ............    गो.भौ.नं. ............'),node('p','विद्यालय कोड नं. ............    विद्युतीय कारोबार नं. ............'),node('p','नमुना अभिलेख ID: '+f.id));
   const display=rows=>rows.map(row=>row.map(v=>v===null?'':typeof v==='number'&&v%1!==0?v.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}):v));
@@ -79,7 +82,7 @@ function render(){
   if(kind==='expense')out.append(node('p','संलग्न कागजात संख्या: ............'));
   const sign=node('div',undefined,'fields');for(const name of f.signatures){const item=node('div');item.append(node('p',name+': ....................'),node('p','मिति: ....................'),node('p','दर्जा: ....................'));sign.append(item);}out.append(sign,node('p',f.note));el('reportMessage').textContent='';return;
  }
- el('print').disabled=el('excelReport').disabled=false;
+ el('print').disabled=false;setReportExportEnabled(true);
  const r=currentReport();
  el('reportTitle').textContent=r.title+' — '+r.basis;
  const out=el('reportBody');out.replaceChildren(node('p','आर्थिक वर्ष '+r.fiscalYear+' · मिति '+r.asOf+' सम्म · रकम रु.'));
@@ -184,11 +187,13 @@ const bankUi=mountBankReconciliation({scope,accounts,el,val,fmt,node,table,opts,
 const stockSalary=mountStockAndSalary({scope,el,val,fmt,node,table,opts,download});
 el('reset').addEventListener('click',()=>{if(window.confirm('यस पृष्ठका सबै नमुना कारोबार हटाउने?')){cancelEdit();commit({transactions:[],advanceEvents:[],depositEvents:[]},true);stockSalary.reset();bankUi.reset();importUi.reset();el('form').reset();fields();el('entryFeedback').replaceChildren();el('error').textContent='';show('dashboard')}});
 el('print').addEventListener('click',()=>window.print());
-el('excelReport').addEventListener('click',()=>{try{
+el('excelReport').addEventListener('click',event=>{if(view!=='reports'||el('excelReport').getAttribute('aria-disabled')==='true'){event.preventDefault();return;}clearReportExport();try{
  const kind=val('reportChoice')==='voucherIncome2076'?'income':val('reportChoice')==='voucherExpense2076'?'expense':null,p=val('reportBasis')==='approved'?review.getApprovedProjection():projection;const data=kind?voucherFormExcel(voucherForm2076(p,kind,val('voucherFormChoice'))):reportExcelRows(currentReport()),book=excelWorkbook(data.headers,data.rows,{sheetName:data.sheetName});
- const url=URL.createObjectURL(book),link=node('a');link.href=url;link.download='SMSS-Accounting-PREVIEW-'+fiscalYear.replace('/','-')+'-'+val('reportChoice')+'-'+val('reportBasis')+'.xlsx';
- try{document.body.append(link);link.click();el('reportMessage').textContent='नमुना Excel तयार भयो।'}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
- }catch(e){el('reportMessage').textContent='Excel तयार भएन: '+e.message;}});
+ const link=el('excelReport');reportExportUrl=URL.createObjectURL(book);link.href=reportExportUrl;link.download='SMSS-Accounting-PREVIEW-'+fiscalYear.replace('/','-')+'-'+val('reportChoice')+'-'+val('reportBasis')+'.xlsx';
+ // Let the user's actual anchor activation initiate the download, rather than
+ // a second programmatic click. Keep the URL alive until selection changes.
+ el('reportMessage').textContent='नमुना Excel तयार भयो।';
+ }catch(e){event.preventDefault();clearReportExport();el('reportMessage').textContent='Excel तयार भएन: '+e.message;}});
 
 commit(state);const initialRoute=location.hash.slice(1);if(initialRoute==='income-expense'||initialRoute==='audit'){el('reportChoice').value=initialRoute==='audit'?'auditReconciliation':'periodIncomeExpense';periodFields();show('reports');}else show(menus.some(([key])=>key===initialRoute)?initialRoute:'dashboard');
 

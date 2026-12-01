@@ -92,3 +92,6 @@ At 4764efb all 53 unit test files and the financial-position arithmetic passed; 
 
 ## Accounting report shortcuts
 The sample dashboard now offers direct monthly income/expenditure and reconciliation buttons. All existing 17 report options are additionally grouped into four compact shortcut groups; selecting a shortcut uses the same report selector, period fields and calculation code. No additional calculations, data writes or permissions. Browser checks cover exact report count, selection, active state and responsive layout. Current integrated verification remains pending.
+
+## Actual report download follow-up
+At 47ddcf1 the 53 test files and exact guarded submenu regression passed. Browser audit XLSX completed first, but a subsequent ordinary report download timed out. The sample report export now uses the actual user-clicked native download anchor with a freshly generated XLSX URL, not a secondary programmatic click. Clear the link on any report/render/navigation change, refuse unavailable vouchers, revoke retired URLs after a grace period, and preserve existing typed data. Browser checks retain real download events and ZIP checks for every previous report; report names and preparation messages identify any further failure. This is a candidate correction, not a proven browser fix. No financial posting, data or access changes.
