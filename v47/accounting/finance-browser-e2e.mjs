@@ -291,7 +291,7 @@ try{
  await db.doc(payrollRoot).set({schoolId:other,fiscalYear:fy,module:'payroll',mode:'auxiliary-sandbox-v1',payrollPolicy:'nepal-2083-v1',staff:[{schoolId:other,id:'teacher1',name:'नमुना शिक्षक',active:true},{schoolId:other,id:'ecd1',name:'नमुना बालविकास',active:true}],profiles:[]});
  const pm=await openPersistent('browser-maker',390,'bounded',fy,other),pmp=pm.page,ph=await openPersistent('browser-head',390,'bounded',fy,other),php=ph.page;
  let psChecks=0;const psok=x=>{assert.ok(x);psChecks++};
- for(const pg of [pmp,php]){await pg.locator('#payrollSettings summary').click();await pg.locator('#psLoad').click();await pg.locator('#psMessage').getByText('तलब सेटिङ खुल्यो।',{exact:true}).waitFor();}
+ for(const pg of [pmp,php]){await pg.locator('#payrollSettings > summary').click();await pg.locator('#psLoad').click();await pg.locator('#psMessage').getByText('तलब सेटिङ खुल्यो।',{exact:true}).waitFor();}
  psok(await pmp.locator('#psStaff option').count()===2);psok(await pmp.locator('#psAppointment option').count()===20);psok(await pmp.locator('#psScale option').count()===11);psok(await php.locator('#psForm').isHidden());
  await pmp.locator('#psScale').selectOption('secondary-3');await pmp.locator('#psGrade').fill('3');await pmp.locator('#psIncentive').selectOption('yes');
  for(const [id,value] of Object.entries({psAppointmentRef:'synthetic appointment',psDecisionRef:'synthetic decision',psEligibility:'synthetic eligibility',psIncentiveRef:'synthetic incentive'}))await pmp.locator('#'+id).fill(value);
@@ -304,7 +304,7 @@ try{
  await pmp.locator('#psLoad').click();await pmp.locator('#psRows').getByText('नमुना शिक्षक · स्वीकृत',{exact:true}).waitFor();psok(await pmp.locator('#psRows').getByRole('button',{name:'सेटिङ सच्याउनुहोस्',exact:true}).count()===0);
  await pmp.locator('#psStaff').selectOption('ecd1');await pmp.locator('#psAppointment').selectOption('ecd');await pmp.locator('#psBasis').selectOption('fixed');psok(await pmp.locator('#psScaleField').isHidden());psok(await pmp.locator('#psFixedField').isVisible());
  await pmp.locator('#psFixed').fill('17000');await pmp.locator('#psAppointmentRef').fill('synthetic appointment');await pmp.locator('#psDecisionRef').fill('synthetic grant release');await pmp.locator('#psSave').click();await pmp.locator('#psRows').getByText('नमुना बालविकास · मस्यौदा',{exact:true}).waitFor();
- const auditProfile=await openPersistent('browser-audit',390,'bounded',fy,other),pab=auditProfile.page;await pab.locator('#payrollSettings summary').click();await pab.locator('#psLoad').click();await pab.locator('#psRows').getByText('नमुना शिक्षक · स्वीकृत',{exact:true}).waitFor();psok(await pab.locator('#psForm').isHidden());psok(await pab.locator('#psRows article').count()===1);psok(await pab.locator('#psRows button').count()===0);
+ const auditProfile=await openPersistent('browser-audit',390,'bounded',fy,other),pab=auditProfile.page;await pab.locator('#payrollSettings > summary').click();await pab.locator('#psLoad').click();await pab.locator('#psRows').getByText('नमुना शिक्षक · स्वीकृत',{exact:true}).waitFor();psok(await pab.locator('#psForm').isHidden());psok(await pab.locator('#psRows article').count()===1);psok(await pab.locator('#psRows button').count()===0);
  const config=(await db.doc(payrollRoot).get()).data();psok(config.profiles.length===1);psok(config.profiles[0].earnedGrades===3);psok(config.profiles[0].rules[0].amountPaisa===500000);
  // Monthly calculation uses only the approved teacher, not the pending ECD setting.
  let mpChecks=0;const mpok=x=>{assert.ok(x);mpChecks++};
