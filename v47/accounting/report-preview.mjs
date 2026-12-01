@@ -3,9 +3,10 @@ export function reportPreview(p,report,period){
  if(!p||p.previewOnly!==true||p.postingAuthorized!==false||p.officialReport!==false||!Array.isArray(p.ledger)||!Array.isArray(p.cashBooks)||!Array.isArray(p.budget))throw Error("नमुना लेखा विवरण आवश्यक छ।");
  const rupees=x=>{if(!Number.isSafeInteger(x))throw Error("रकम मिलेन।");return x/100};
  const table=(title,headers,rows,numeric)=>({title,headers,rows,numeric});
- const titles={voucher:"गोश्वारा भौचर",cash:"बैंक नगदी किताब",ledger:"मूल खाता",budget:"बजेट खाता",advance:"बाँकी पेश्की",advanceLedger:"पेश्की सहायक खाता",deposit:"धरौटी विवरण",depositLedger:"धरौटी सहायक खाता",trial:"सन्तुलन परीक्षण",incomeExpense:"आम्दानी तथा खर्च सारांश",periodIncomeExpense:"आय–व्यय विवरण",monthlyIncome:"मासिक / अवधिगत आम्दानी खाता",monthlyExpense:"मासिक / अवधिगत खर्च खाता"};
+ const titles={voucher:"गोश्वारा भौचर",cash:"बैंक नगदी किताब",ledger:"मूल खाता",budget:"बजेट खाता",advance:"बाँकी पेश्की",advanceLedger:"पेश्की सहायक खाता",deposit:"धरौटी विवरण",depositLedger:"धरौटी सहायक खाता",trial:"सन्तुलन परीक्षण",incomeExpense:"आम्दानी तथा खर्च सारांश",auditReconciliation:"लेखापरीक्षण — हिसाब रुजु",periodIncomeExpense:"आय–व्यय विवरण",monthlyIncome:"मासिक / अवधिगत आम्दानी खाता",monthlyExpense:"मासिक / अवधिगत खर्च खाता"};
  if(!Object.hasOwn(titles,report))throw Error("प्रतिवेदन छान्नुहोस्।");
  let tables=[];
+ if(report==='auditReconciliation')return auditReconciliationReport(p);
  if(['periodIncomeExpense','monthlyIncome','monthlyExpense'].includes(report))return periodIncomeExpense(p,report,period);
  if(report==="voucher"){
   const rows=p.ledger.flatMap(a=>a.entries.map(e=>[e.date,e.draftId,e.description,a.name,rupees(e.debitPaisa),rupees(e.creditPaisa)]));
@@ -105,4 +106,62 @@ export function voucherFormExcel(f){
  const width=f.headers.length,pad=r=>[...r,...Array(width-r.length).fill('')];
  const rows=[pad(['नमुना — आधिकारिक होइन','फाराम नं. '+f.formNo]),pad(['विद्यालयको नाम','नमुना विद्यालय']),pad([f.title]),pad(['आर्थिक वर्ष',f.fiscalYear,'मिति',f.date]),pad(['बजेट उपशीर्षक नं.','','गो.भौ.नं.','']),pad(['विद्यालय कोड नं.','','विद्युतीय कारोबार नं.','']),pad(['नमुना अभिलेख ID',f.id]),f.headers,...f.rows,pad(['जम्मा रकम अक्षरमा','']),pad(['कारोबारको संक्षिप्त ब्यहोरा',f.description]),pad([f.subTitle]),pad(f.subHeaders),...f.subRows.map(pad),...(f.kind==='expense'?[pad(['संलग्न कागजात संख्या',''])]:[]),pad(f.signatures),pad(['मिति / दर्जा','','']),pad([f.note])];
  return {headers:pad(['गोश्वारा भौचर — परीक्षण मस्यौदा']),rows,sheetName:'Voucher '+f.formNo};
+}
+
+// Independent consistency checks against the projected journal, not an audit opinion.
+// Every calculation is integer paisa; a mismatch is visible and never auto-corrected.
+export function auditReconciliationReport(p){
+ if(!p||p.previewOnly!==true||p.postingAuthorized!==false||p.officialReport!==false||!Array.isArray(p.ledger)||!Array.isArray(p.cashBooks)||!Array.isArray(p.budget)||!Array.isArray(p.advances?.advances)||!Array.isArray(p.deposits?.deposits))throw Error('सम्पूर्ण नमुना लेखा आवश्यक छ।');
+ const int=x=>{if(!Number.isSafeInteger(x))throw Error('रकम वा सङ्ख्या मिलेन।');return x;};
+ const add=(a,b)=>int(int(a)+int(b)),sum=(rows,fn)=>rows.reduce((n,r)=>add(n,fn(r)),diff=(a,b)=>add(a,-int(b));
+ const checks=[],flags=[],vouchers=new Map(),accounts=new Map();
+ function check(label,expected,actual){const d=diff(actual,expected);checks.push({label,expected,actual,difference:d,matched:d===0});}
+ function flag(label,ok){flags.push({label,ok:ok===true});}
+ const closed=a=>diff(a.closingDebitPaisa,a.closingCreditPaisa);
+ for(const a of p.ledger){
+  if(!a.accountId||accounts.has(a.accountId)||!Array.isArray(a.entries))throw Error('मूल खाता दोहोरियो वा मिलेन।');accounts.set(a.accountId,a);
+  let running=diff(a.openingDebitPaisa,a.openingCreditPaisa);
+  for(const e of a.entries){
+   running=add(running,diff(e.debitPaisa,e.creditPaisa));
+   check(a.name+' · '+e.draftId+' क्रमिक मौज्दात',running,e.balancePaisa);
+   const v=vouchers.get(e.draftId)??{date:e.date,kind:e.kind,description:e.description,accounts:new Set(),debit:0,credit:0,valid:true};
+   v.valid=v.valid&&typeof e.draftId==='string'&&e.draftId.length>0&&typeof e.date==='string'&&e.date<=p.asOf&&v.date===e.date&&v.kind===e.kind&&v.description===e.description&&!v.accounts.has(a.accountId)&&e.debitPaisa>=0&&e.creditPaisa>=0&&Boolean(e.debitPaisa)!==Boolean(e.creditPaisa);
+   v.accounts.add(a.accountId);v.debit=add(v.debit,e.debitPaisa);v.credit=add(v.credit,e.creditPaisa);vouchers.set(e.draftId,v);
+  }
+  check(a.name+' · डेबिट जम्मा',sum(a.entries,e=>e.debitPaisa),a.debitPaisa);
+  check(a.name+' · क्रेडिट जम्मा',sum(a.entries,e=>e.creditPaisa),a.creditPaisa);
+  check(a.name+' · अन्तिम मौज्दात',running,closed(a));
+  flag(a.name+' · गैरऋणात्मक, एकतर्फी अन्तिम मौज्दात',a.closingDebitPaisa>=0&&a.closingCreditPaisa>=0&&!(a.closingDebitPaisa&&a.closingCreditPaisa));
+ }
+ for(const [id,v] of vouchers){check('भौचर '+id+' डेबिट/क्रेडिट',v.debit,v.credit);flag('भौचर '+id+' मिति, शीर्षक र पङ्क्ति',v.valid&&v.accounts.size>=2&&v.debit>0);}
+ flag('भौचर संख्या मूल खातासँग',vouchers.size===p.summary.voucherCount);
+ const dr=sum(p.ledger,a=>a.closingDebitPaisa),cr=sum(p.ledger,a=>a.closingCreditPaisa);
+ check('सन्तुलन परीक्षण — डेबिट/क्रेडिट',dr,cr);check('प्रतिवेदित डेबिट',dr,p.trialBalance.debitPaisa);check('प्रतिवेदित क्रेडिट',cr,p.trialBalance.creditPaisa);flag('प्रतिवेदित सन्तुलन स्थिति',p.trialBalance.balanced===true);
+ const typeBalance=type=>sum(p.ledger.filter(a=>a.type===type),closed);
+ const income=-typeBalance('income'),expense=typeBalance('expense'),advance=typeBalance('advance'),deposit=-typeBalance('deposit'),cash=add(typeBalance('cash'),typeBalance('bank'));
+ for(const [label,expected,key] of [['आम्दानी',income,'incomePaisa'],['खर्च',expense,'expensePaisa'],['पेश्की',advance,'advancePaisa'],['धरौटी',deposit,'depositPaisa'],['बैंक/नगद',cash,'cashBankPaisa']])check(label+' सारांश र मूल खाता',expected,p.summary[key]);
+ const cashIds=new Set();
+ for(const b of p.cashBooks){const a=accounts.get(b.accountId);if(!a||!['cash','bank'].includes(a.type)||cashIds.has(b.accountId)||!Array.isArray(b.entries))throw Error('बैंक नगदी किताब मिलेन।');cashIds.add(b.accountId);
+  check(b.name+' · सुरु मौज्दात',diff(a.openingDebitPaisa,a.openingCreditPaisa),b.openingPaisa);
+  check(b.name+' · प्राप्ति',sum(a.entries,e=>e.debitPaisa),b.receivedPaisa);check(b.name+' · भुक्तानी',sum(a.entries,e=>e.creditPaisa),b.paidPaisa);
+  check(b.name+' · किताब र मूल खाता',closed(a),b.balancePaisa);check(b.name+' · मौज्दात गणना',add(b.openingPaisa,diff(b.receivedPaisa,b.paidPaisa)),b.balancePaisa);
+  flag(b.name+' · कारोबार पङ्क्ति मिलान',b.entries.length===a.entries.length&&b.entries.every((e,i)=>{const x=a.entries[i];return e.draftId===x.draftId&&e.date===x.date&&e.description===x.description&&e.receivedPaisa===x.debitPaisa&&e.paidPaisa===x.creditPaisa&&e.balancePaisa===x.balancePaisa;}));
+ }
+ flag('सबै बैंक/नगद खाताको किताब',cashIds.size===p.ledger.filter(a=>['cash','bank'].includes(a.type)).length);
+ check('सबै नगदी किताबको जम्मा',cash,sum(p.cashBooks,b=>b.balancePaisa));
+ const advances=p.advances.advances,deposits=p.deposits.deposits;
+ for(const a of advances)check('पेश्की '+a.advanceId+' बाँकी',diff(diff(a.issuedPaisa,a.expenseSettledPaisa),a.refundedPaisa),a.outstandingPaisa);
+ for(const d of deposits)check('धरौटी '+d.depositId+' बाँकी',diff(d.receivedPaisa,d.returnedPaisa),d.balancePaisa);
+ check('पेश्की सहायक खाता / मूल खाता',advance,sum(advances,a=>a.outstandingPaisa));
+ check('धरौटी सहायक खाता / मूल खाता',deposit,sum(deposits,d=>d.balancePaisa));
+ check('पेश्की प्रतिवेदित जम्मा',advance,p.advances.totals.outstandingPaisa);check('धरौटी प्रतिवेदित जम्मा',deposit,p.deposits.totals.balancePaisa);
+ for(const a of p.ledger.filter(a=>a.type==='advance'))check(a.name+' · व्यक्तिगत पेश्की जम्मा',closed(a),sum(advances.filter(r=>r.advanceAccountId===a.accountId),r=>r.outstandingPaisa));
+ for(const a of p.ledger.filter(a=>a.type==='deposit'))check(a.name+' · व्यक्तिगत धरौटी जम्मा',-closed(a),sum(deposits.filter(r=>r.depositAccountId===a.accountId),r=>r.balancePaisa));
+ flag('व्यक्तिगत पेश्की/धरौटी खाताको वैध सम्बन्ध',advances.every(r=>accounts.get(r.advanceAccountId)?.type==='advance'&&r.outstandingPaisa>=0)&&deposits.every(r=>accounts.get(r.depositAccountId)?.type==='deposit'&&r.balancePaisa>=0));
+ const budgetIds=new Set();for(const b of p.budget){const a=accounts.get(b.accountId);if(!a||a.type!=='expense'||budgetIds.has(b.accountId))throw Error('बजेट खाता मिलेन।');budgetIds.add(b.accountId);check(b.name+' · बजेट र खर्च खाता',closed(a),b.expensePaisa);if(b.approvedPaisa!==null)check(b.name+' · बजेट बाँकी',diff(b.approvedPaisa,b.expensePaisa),b.remainingPaisa);else flag(b.name+' · बजेट नतोकिएको स्थिति',b.remainingPaisa===null);}
+ flag('सबै खर्च शीर्षकको बजेट विवरण',budgetIds.size===p.ledger.filter(a=>a.type==='expense').length);
+ const failed=checks.filter(x=>!x.matched).length+flags.filter(x=>!x.ok).length;
+ const rows=[...checks.map(x=>[x.label,x.expected/100,x.actual/100,x.difference/100,x.matched?'मिल्यो':'फरक']),...flags.map(x=>[x.label,null,null,null,x.ok?'मिल्यो':'फरक'])];
+ const external=['वास्तविक बैंक स्टेटमेन्ट र नगद गणना','तलब स्वीकृति, कर/कोष दायित्व, भुक्तानी र मूल खाता मिलान','जिन्सी भौतिक निरीक्षण र सम्पत्ति मूल्याङ्कन','स्वीकृत बजेट/स्रोत संकेत र स्थानीय तहको निकासा','मूल बिल, रसिद, हस्ताक्षर र जिम्मेवार अधिकारीको रुजु','वर्ष सुरु मौज्दात, पुरानो पेश्की/धरौटी र वर्ष बन्द','लेखापरीक्षकको प्रतिवेदन र बेरुजु फर्छ्योट'];
+ return {title:'लेखापरीक्षण — हिसाब रुजु',schoolId:p.schoolId,fiscalYear:p.fiscalYear,asOf:p.asOf,note:'आन्तरिक गणितीय परीक्षण '+(checks.length+flags.length)+' · फरक '+failed+'। वास्तविक बैंक, तलब, जिन्सी, प्रमाण र बाह्य लेखापरीक्षण पुष्टि बाँकी। यो लेखापरीक्षकको राय वा आधिकारिक प्रतिवेदन होइन।',tables:[{title:'आन्तरिक रुजु',headers:['रुजु विवरण','अपेक्षित रु.','अभिलेख रु.','फरक रु.','स्थिति'],rows,numeric:[1,2,3]},{title:'अनिवार्य बाह्य प्रमाण / बाँकी रुजु',headers:['रुजु विवरण','अपेक्षित रु.','अभिलेख रु.','फरक रु.','स्थिति'],rows:external.map(x=>[x,null,null,null,'प्रमाण आवश्यक']),numeric:[1,2,3]}],internalChecks:checks.length+flags.length,failed,internalMatched:failed===0,externalVerified:false,auditReady:false,previewOnly:true,officialReport:false};
 }
