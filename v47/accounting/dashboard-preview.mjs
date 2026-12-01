@@ -19,7 +19,7 @@ const opts=(id,items)=>{const s=el(id),old=s.value;s.replaceChildren(...items.ma
 for(const [id,day] of [['date',10],['inventoryDate',1]]){el(id).defaultValue=sampleDate(day);el(id).value=sampleDate(day);}
 for(const id of ['displayFiscalYear','printFiscalYear'])el(id).textContent=fiscalYear;
 el('settingsYear').value=fiscalYear;
-const menus=[['dashboard','आर्थिक अवस्था'],['entry','कारोबार लेख्ने'],['reports','खातापाता'],['inventory','जिन्सी'],['payroll','तलब']];
+const menus=[['dashboard','Dashboard · आर्थिक अवस्था'],['entry','Income & Expense'],['reports','Ledgers & Reports'],['bank','Bank Reconciliation'],['inventory','Inventory · जिन्सी'],['payroll','Salary Accounting'],['review','Approval & Review'],['import','Excel Import'],['settings','Accounting Settings']];
 const reports=[['voucher','गोश्वारा भौचर सूची'],['voucherIncome2076','आम्दानी गोश्वारा भौचर (फा. ५)'],['voucherExpense2076','खर्च गोश्वारा भौचर (फा. ९)'],['cash','बैंक नगदी किताब'],['ledger','मूल खाता'],['budget','बजेट'],['advance','पेश्की'],['deposit','धरौटी'],['trial','सन्तुलन परीक्षण'],['auditReconciliation','Audit Report — हिसाब रुजु'],['balanceSheetDraft','वासलात — परीक्षण मस्यौदा'],['incomeExpense','आम्दानी तथा खर्च (सम्पूर्ण)'],['periodIncomeExpense','आय–व्यय विवरण (मासिक/चौमासिक/वार्षिक)'],['monthlyIncome','आम्दानी खाता (अवधिगत)'],['monthlyExpense','खर्च खाता (अवधिगत)'],['advanceLedger','पेश्की सहायक खाता'],['depositLedger','धरौटी सहायक खाता']];
 let state={transactions:[],advanceEvents:[],depositEvents:[]},view='dashboard',projection,editingId=null;
 function calculate(s){const dates=[...s.transactions,...s.advanceEvents,...s.depositEvents].map(e=>e.date).sort();return build({...scope,asOf:dates.at(-1)??sampleDate(1),accounts,parties,budgets,...s});}
@@ -175,6 +175,6 @@ el('excelReport').addEventListener('click',()=>{try{
  try{document.body.append(link);link.click();el('reportMessage').textContent='नमुना Excel तयार भयो।'}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
  }catch(e){el('reportMessage').textContent='Excel तयार भएन: '+e.message;}});
 
-commit(state);show('dashboard');
+commit(state);const initialRoute=location.hash.slice(1);if(initialRoute==='income-expense'||initialRoute==='audit'){el('reportChoice').value=initialRoute==='audit'?'auditReconciliation':'periodIncomeExpense';periodFields();show('reports');}else show(menus.some(([key])=>key===initialRoute)?initialRoute:'dashboard');
 
 const manualGroup=el('manual2076Group');for(const [value,name] of [['all','सबै फाराम'],...Object.entries(FORM_GROUPS)]){const option=document.createElement('option');option.value=value;option.textContent=name;manualGroup.append(option);}function renderManual2076(){const c=manual2076Coverage(manualGroup.value),body=el('manual2076Rows');body.replaceChildren();for(const f of c.forms){const tr=document.createElement('tr');for(const v of [f.number,f.name,f.state==='partial'?'आंशिक':'बाँकी',f.note]){const td=document.createElement('td');td.textContent=String(v);tr.append(td);}body.append(tr);}el('manual2076Count').textContent='जम्मा '+c.total+' · आंशिक '+c.partial+' · बाँकी '+c.pending+' · पूर्ण प्रमाणित '+c.certified;}manualGroup.addEventListener('change',renderManual2076);renderManual2076();
