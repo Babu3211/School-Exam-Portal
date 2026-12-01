@@ -6,6 +6,9 @@ on:
       - 'v47/diagnostics/cloud-shell-encrypted-backup.py'
       - 'v47/diagnostics/cloud-shell-migration-dry-run.py'
       - 'v47/diagnostics/test-migration-backup-restore-emulator.py'
+      - 'v47/diagnostics/cloud-shell-scoped-private-restore.py'
+      - 'v47/diagnostics/cloud-shell-apply-private-nonmark.py'
+      - 'v47/diagnostics/private-nonmark-plan.mjs'
       - '.github/workflows/v47-backup-restore-rehearsal.yml'
 permissions:
   contents: read
@@ -49,5 +52,9 @@ jobs:
       - run: npm install --no-package-lock --no-audit --no-fund
       - name: Rehearse real Firestore emulator restore using synthetic encrypted V46/V47 snapshot
         run: npx firebase emulators:exec --config v47/firebase.v47.json --project demo-smss-v47-backup-test --only firestore "python v47/diagnostics/test-migration-backup-restore-emulator.py"
+      - name: Verify scoped owner-local restore with synthetic records only
+        run: npx firebase emulators:exec --config v47/firebase.v47.json --project demo-smss-v47-backup-test --only firestore "python v47/diagnostics/cloud-shell-scoped-private-restore.py --self-test"
+      - run: python v47/diagnostics/cloud-shell-apply-private-nonmark.py --self-test
+      - run: node --check v47/diagnostics/private-nonmark-plan.mjs
       - name: Document evidence boundary
         run: echo 'Synthetic Firestore restore only. No actual school snapshot, Auth hashes, Storage, real disaster recovery or release approval. Production credentials are not provided.' >> "$GITHUB_STEP_SUMMARY"
