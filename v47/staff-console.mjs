@@ -12,8 +12,10 @@ import {staffEditSnapshot,saveStaffProfile,STAFF_EDIT_FIELDS} from './staff-prof
 import {importNewStaff,MAX_STAFF_IMPORT} from './staff-import-save.mjs';
 import {checkExistingStaffEmployeeIds} from './staff-import-duplicate-preflight.mjs';
 import {APPOINTMENT_TYPES} from './staff-appointment-types.mjs';
+import {manualStaffImportCells} from './manual-staff-registration.mjs';
 const $=id=>document.getElementById(id);
 for(const name of Object.values(APPOINTMENT_TYPES)){const o=document.createElement('option');o.value=name;$('staffAppointmentTypes').append(o);}
+for(const [id,name] of Object.entries(APPOINTMENT_TYPES)){const o=document.createElement('option');o.value=id;o.textContent=name;$('manualStaffAppointment').append(o);}
 const requestedSchool=new URL(location.href).searchParams.get('schoolId');
 let auth,authSdk,db,api,actor=null,store=null,schoolId=null,epoch=0,busy=false,loading=false,exporting=false,previewBusy=false,previewToken=0,cursor=null,seen=new Set(),hasMore=false;
 let reviewedCells=null,importing=false,editing=false,editState=null;
@@ -23,7 +25,7 @@ const status=s=>{$('message').textContent=s;};
 const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;};
 function reset(){
  epoch++;previewToken++;clearImport();clearEdit();actor=null;$('staffActionHeader').hidden=true;
- $('staffImportArea').hidden=true;$('staffImportFile').value='';
+ $('staffImportArea').hidden=true;$('staffImportFile').value='';$('staffAddArea').hidden=true;$('manualStaffForm').reset();$('manualStaffStatus').textContent='';
  $('staffImportRows').replaceChildren();$('staffImportSummary').textContent='No Excel file reviewed';store=null;schoolId=null;cursor=null;seen=new Set();hasMore=false;loading=false;
  $('records').hidden=true;$('staffRows').replaceChildren();$('count').textContent='';
  $('next').disabled=true;$('exportAll').disabled=true;$('logout').disabled=true;
@@ -66,7 +68,7 @@ $('login').onclick=async()=>{
   if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
   $('heading').textContent='Staff — '+String(school.name??selectedSchool);
   $('mode').textContent=member.role==='viewer'?'Viewer — Read-only':member.role==='teacher'?'Teacher — Read-only':'School Admin — Staff management';
-  $('records').hidden=false;$('staffActionHeader').hidden=member.role!=='school_admin';$('previewStaffImport').disabled=member.role!=='school_admin';$('staffImportArea').hidden=member.role!=='school_admin';$('logout').disabled=false;$('exportAll').disabled=false;
+  $('records').hidden=false;$('staffActionHeader').hidden=member.role!=='school_admin';$('previewStaffImport').disabled=member.role!=='school_admin';$('staffImportArea').hidden=member.role!=='school_admin';$('staffAddArea').hidden=member.role!=='school_admin';$('logout').disabled=false;$('exportAll').disabled=false;
   busy=false;await loadPage(true);
  }catch(e){
   if(request===epoch){reset();try{if(auth?.currentUser)await authSdk.signOut(auth)}catch{}status('Login असफल: '+neError(e))}
@@ -214,6 +216,27 @@ $('saveStaffImport').onclick=async()=>{
   await loadPage(true);
  }catch(e){if(token===epoch&&actor===selectedActor)$('staffImportSummary').textContent='Import पुष्टि भएन: '+neError(e)+'। पुनः प्रयास गर्नुअघि Staff सूची र Excel फेरि जाँच्नुहोस्।';}
  finally{importing=false;$('staffImportFile').disabled=false;$('previewStaffImport').disabled=!actor||actor.role!=='school_admin';$('login').disabled=!auth;$('logout').disabled=!actor;}
+};
+$('manualStaffForm').onsubmit=async e=>{
+ e.preventDefault();
+ if(importing||previewBusy||editing||busy||loading||exporting||actor?.role!=='school_admin'||!actor.active)return;
+ const token=epoch,selectedActor=actor,selectedStore=store,selectedSchool=schoolId,uid=actor.uid;
+ const check=()=>assertCurrent(token,selectedActor,selectedStore,selectedSchool,uid);
+ let cells;
+ try{cells=manualStaffImportCells({schoolId:selectedSchool,fields:{employeeId:$('manualStaffId').value,nameEnglish:$('manualStaffName').value,nameNepali:$('manualStaffNepali').value,appointment:$('manualStaffAppointment').value,level:$('manualStaffLevel').value,date:$('manualStaffDate').value,address:$('manualStaffAddress').value,qualification:$('manualStaffQualification').value,subject:$('manualStaffSubject').value,phone:$('manualStaffPhone').value}});}
+ catch(e){$('manualStaffStatus').textContent=neError(e);return;}
+ if(!confirm('नयाँ शिक्षक/कर्मचारी दर्ता गर्ने हो? पुराना कर्मचारी र Login account परिवर्तन हुँदैनन्।'))return;
+ importing=true;clearImport();$('manualStaffSave').disabled=true;$('previewStaffImport').disabled=true;$('staffImportFile').disabled=true;$('login').disabled=true;$('logout').disabled=true;
+ try{
+  check();if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login समय समाप्त भयो');
+  const fresh=await verifySchoolSession({schoolId:selectedSchool,uid,readDocument});check();if(fresh.role!=='school_admin')throw Error('School Admin permission required');
+  const liveStore=createSchoolStore({db,api:{...api,getDocs:api.getDocsFromServer},member:selectedActor,schoolId:selectedSchool,assertSession:check});
+  const saved=await importNewStaff({db,api,actor:selectedActor,schoolId:selectedSchool,cells,store:liveStore,confirmed:true,assertCurrent:check});
+  check();if(saved.count!==1)throw Error('Staff save not verified');
+  $('manualStaffForm').reset();$('manualStaffStatus').textContent='नयाँ कर्मचारी दर्ता भयो। Salary Setup को सूची पुनः खोल्नुहोस्।';
+  await loadPage(true);
+ }catch(e){if(token===epoch&&actor===selectedActor)$('manualStaffStatus').textContent='दर्ता पुष्टि भएन: '+neError(e)+'। पुनः प्रयास गर्नुअघि सूची रुजु गर्नुहोस्।';}
+ finally{importing=false;$('manualStaffSave').disabled=false;$('staffImportFile').disabled=false;$('previewStaffImport').disabled=actor?.role!=='school_admin';$('login').disabled=!auth;$('logout').disabled=!actor;}
 };
 $('refresh').onclick=()=>loadPage(true);
 $('next').onclick=()=>loadPage(false);
