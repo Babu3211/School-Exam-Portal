@@ -348,7 +348,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  assert.equal(result.summary.rows[0].subjects[0].summary.full,500);
  assert.equal(result.summary.rows[0].subjects[0].summary.obtained,400);
  assert.equal(result.summary.rows[0].gpa,3.6);assert.equal(result.summary.rows[1].gpa,null);
- assert.match(result.ledger.body,/>Abs<\\/td>/);assert.equal(result.printFor('b').ready,false);
- assert.match(result.printFor('a').html,/400 \\/ 500/);assert.equal(result.publicationAllowed,false);
+ assert.ok(result.ledger.body.includes('>Abs</td>'));assert.equal(result.printFor('b').ready,false);
+ assert.ok(result.printFor('a').html.includes('400 / 500'));assert.equal(result.publicationAllowed,false);
  console.log('PASS primary configured grade and print: arbitrary saved maxima, derived denominator, bilingual subject, absent row without fabricated GPA');
 }
