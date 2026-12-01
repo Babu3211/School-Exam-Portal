@@ -144,5 +144,5 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
    void commit(edit?'edit':'create',{id,revision:edit?.revision??0},profile);
   }catch(e){el('psMessage').textContent=e.message;}
  });
- return {reset,show,buttonState};
+ return {reset,show,buttonState,load};
 }
