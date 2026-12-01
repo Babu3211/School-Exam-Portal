@@ -89,3 +89,6 @@ Main V47 sidebar now uses independent Salary Setup and Accounting disclosures wi
 
 ## Navigation regression follow-up
 At 4764efb all 53 unit test files and the financial-position arithmetic passed; legacy dashboard access assertion expected an icon inside a single Accounting link and blocked the new grouped UI. Updated the regression to verify exactly two native disclosures, 17 ordered guarded child links, original 13 academic sidebar icons, the original V46 quick-menu invariants and locked/admin attributes for every destination. Native shared details name closes the other finance menu; no change to authentication. Salary submenu activation browser assertions added. Full integrated browser/hosting and Audit XLSX diagnosis remain pending.
+
+## Accounting report shortcuts
+The sample dashboard now offers direct monthly income/expenditure and reconciliation buttons. All existing 17 report options are additionally grouped into four compact shortcut groups; selecting a shortcut uses the same report selector, period fields and calculation code. No additional calculations, data writes or permissions. Browser checks cover exact report count, selection, active state and responsive layout. Current integrated verification remains pending.

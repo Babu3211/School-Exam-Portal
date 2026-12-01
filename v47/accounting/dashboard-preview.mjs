@@ -26,9 +26,24 @@ function calculate(s){const dates=[...s.transactions,...s.advanceEvents,...s.dep
 function show(key){view=key;el('dashboard').hidden=key!=='dashboard';el('entry').hidden=key!=='entry';el('inventoryPanel').hidden=key!=='inventory';el('payrollPanel').hidden=key!=='payroll';el('reports').hidden=key!=='reports';el('reviewPanel').hidden=key!=='review';el('settingsPanel').hidden=key!=='settings';el('bankPanel').hidden=key!=='bank';el('importPanel').hidden=key!=='import';for(const b of el('nav').children)b.setAttribute('aria-pressed',String(b.dataset.key===key));if(key==='entry')fields();else render();if(key==='review')review.render();if(key==='settings')renderSettings();if(key==='bank')bankUi.refresh();}
 for(const [key,label] of menus){const b=node('button',label);b.type='button';b.dataset.key=key;b.addEventListener('click',()=>show(key));el('nav').append(b)}
 opts('reportChoice',reports);
+const reportGroups=[
+ ['आय–व्यय तथा बजेट',['periodIncomeExpense','monthlyIncome','monthlyExpense','incomeExpense','budget']],
+ ['भौचर र खातापाता',['voucherIncome2076','voucherExpense2076','voucher','cash','ledger']],
+ ['पेश्की तथा धरौटी',['advance','advanceLedger','deposit','depositLedger']],
+ ['वित्तीय रुजु',['trial','balanceSheetDraft','auditReconciliation']]
+];
+const reportLabels=new Map(reports),groupedKeys=reportGroups.flatMap(([,keys])=>keys);
+if(groupedKeys.length!==reports.length||new Set(groupedKeys).size!==reports.length||groupedKeys.some(key=>!reportLabels.has(key)))throw Error('प्रतिवेदन समूह मिलेन।');
+function openReport(key){if(!reportLabels.has(key))return;el('reportChoice').value=key;periodFields();show('reports');}
+for(const [label,keys] of reportGroups){
+ const group=node('div',undefined,'report-shortcut-group'),actions=node('div',undefined,'actions');group.append(node('h3',label),actions);
+ for(const key of keys){const b=node('button',reportLabels.get(key));b.type='button';b.dataset.openReport=key;b.setAttribute('aria-pressed','false');actions.append(b);}
+ el('reportShortcuts').append(group);
+}
+for(const b of document.querySelectorAll('[data-open-report]'))b.addEventListener('click',()=>openReport(b.dataset.openReport));
 const reportMonths=fiscalMonths(fiscalYear),periodKinds=['periodIncomeExpense','monthlyIncome','monthlyExpense'];
 opts('reportFrom',reportMonths.map(m=>[m.id,m.name]));opts('reportTo',reportMonths.map(m=>[m.id,m.name]));
-function periodFields(){const mode=val('reportPeriodMode'),old=val('reportFrom');el('periodReportFields').hidden=!periodKinds.includes(val('reportChoice'));el('reportFromField').hidden=mode==='year';el('reportToField').hidden=mode!=='range';opts('reportFrom',(mode==='four'?[reportMonths[0],reportMonths[4],reportMonths[8]]:reportMonths).map((m,i)=>[m.id,mode==='four'?['प्रथम चौमासिक','दोस्रो चौमासिक','तेस्रो चौमासिक'][i]:m.name]));if(mode==='range'){const i=reportMonths.findIndex(m=>m.id===val('reportFrom'));opts('reportTo',reportMonths.slice(i).map(m=>[m.id,m.name]));}}
+function periodFields(){for(const b of el('reportShortcuts').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.openReport===val('reportChoice')));const mode=val('reportPeriodMode'),old=val('reportFrom');el('periodReportFields').hidden=!periodKinds.includes(val('reportChoice'));el('reportFromField').hidden=mode==='year';el('reportToField').hidden=mode!=='range';opts('reportFrom',(mode==='four'?[reportMonths[0],reportMonths[4],reportMonths[8]]:reportMonths).map((m,i)=>[m.id,mode==='four'?['प्रथम चौमासिक','दोस्रो चौमासिक','तेस्रो चौमासिक'][i]:m.name]));if(mode==='range'){const i=reportMonths.findIndex(m=>m.id===val('reportFrom'));opts('reportTo',reportMonths.slice(i).map(m=>[m.id,m.name]));}}
 function selectedPeriod(){const mode=val('reportPeriodMode'),from=val('reportFrom'),i=reportMonths.findIndex(m=>m.id===from);if(mode==='year')return {from:reportMonths[0].id,to:reportMonths[11].id};return {from,to:mode==='range'?val('reportTo'):mode==='four'?reportMonths[i+3].id:from};}
 for(const id of ['reportChoice','reportPeriodMode','reportFrom','reportTo'])el(id).addEventListener('change',()=>{periodFields();render();});el('reportBasis').addEventListener('change',render);el('voucherFormChoice').addEventListener('change',render);periodFields();
 for(const button of document.querySelectorAll('[data-entry-kind]'))button.addEventListener('click',()=>{if(editingId&&!window.confirm('सच्याउने काम रद्द गर्ने?'))return;cancelEdit();el('kind').value=button.dataset.entryKind;el('entryFeedback').replaceChildren();el('error').textContent='';show('entry');});
