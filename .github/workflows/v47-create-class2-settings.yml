@@ -1,0 +1,35 @@
+name: V47 create exact reviewed Class 2 settings (manual only)
+on:
+  workflow_dispatch:
+    inputs:
+      approval:
+        description: 'Type CREATE CLASS 2 SEROFERO 33 132 after school owner review'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: v47-class2-settings-300160003
+  cancel-in-progress: false
+jobs:
+  create:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && inputs.approval == 'CREATE CLASS 2 SEROFERO 33 132'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node v47/test-review-class2-equivalent-settings.mjs
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Create one exact verified canonical setting
+        env:
+          APPROVAL: ${{ inputs.approval }}
+          SOURCE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          TARGET_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node v47/diagnostics/create-class2-equivalent-settings.mjs

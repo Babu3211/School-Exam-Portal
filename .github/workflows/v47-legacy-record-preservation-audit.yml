@@ -251,6 +251,7 @@ jobs:
           }
           await import('./v47/test-historical-marks-review-plan.mjs');
           await import('./v47/test-review-class2-equivalent-settings.mjs');
+          // The live create operation is manual only; this audit remains GET-only.
           const fake={academicYear:str('2083'),className:str('Class 4'),studentId:str('pupil'),subject:str('Math'),unit:str('U'),topic:str('T'),date:str('2083-01-02'),stage:str('regular'),level:{integerValue:'3'}};
           const validDep={students:new Map([['pupil',{class:str('4')}]]),exams:new Map(),subjects:new Map(),settings:new Map()};
           assert.equal(planDependencies('cdc_observations',new Map([['a',fake]]),new Map(),validDep).dependencyAndShapePass,1);
