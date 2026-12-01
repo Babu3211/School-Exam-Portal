@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
-import {doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,serverTimestamp} from 'firebase/firestore';
+import {doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,serverTimestamp,query,where,orderBy,documentId,limit,startAfter} from 'firebase/firestore';
 // Only execute against an explicit demo emulator project. Never use live Firebase.
 const projectId='demo-smss-v47-accounting';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081')throw Error('Local accounting emulator required');
@@ -135,6 +135,34 @@ try{
  await env.withSecurityRulesDisabled(async ctx=>updateDoc(doc(ctx.firestore(),gp(a,'head-1')),{active:true}));
  await no(setDoc(doc(hd,yp(a)+'/records/'+packetId),{schoolId:a,amountPaisa:12345}));
  await no(getDoc(doc(hd,yp(a)+'/records/r1')));
+ // Role-filtered queue: a bounded query is not a school-wide list.
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const d=ctx.firestore();
+  await setDoc(doc(d,gp(a,'maker-2')),grant(a,'maker-2','accountant'));
+  await setDoc(doc(d,gp(a,'head-2')),grant(a,'head-2','approver'));
+ });
+ const foreignId='d'.repeat(32),foreignMaker=db('maker-2'),foreignHead=db('head-2');
+ await yes(setDoc(doc(foreignMaker,intake(a,foreignId)),packet(foreignId,{makerUid:'maker-2',approverUid:'head-2'})));
+ const queue=(d,sid,field,uid,max=20,cursor=null)=>query(collection(d,'schools/'+sid+'/accounting_intake'),where('schoolId','==',sid),where('fiscalYear','==','2083/84'),where(field,'==',uid),orderBy(documentId()),...(cursor?[startAfter(cursor)]:[]),limit(max));
+ const ids=async q=>{const snapshot=await assertSucceeds(getDocs(q));n++;return snapshot.docs.map(s=>s.id);};
+ const equal=(a,b)=>{assert.deepEqual(a,b);n++;};
+ equal(await ids(queue(mk,a,'makerUid','maker-1')),[packetId,secondId,thirdId]);
+ equal(await ids(queue(hd,a,'approverUid','head-1')),[packetId,secondId,thirdId]);
+ equal(await ids(queue(foreignHead,a,'approverUid','head-2')),[foreignId]);
+ equal(await ids(queue(hd,a,'approverUid','head-1',2)),[packetId,secondId]);
+ equal(await ids(queue(hd,a,'approverUid','head-1',2,secondId)),[thirdId]);
+ await no(getDocs(queue(hd,a,'approverUid','head-1',21)));
+ await no(getDocs(queue(hd,a,'approverUid','head-2')));
+ await no(getDocs(queue(mk,a,'approverUid','head-1')));
+ await no(getDocs(queue(hd,b,'approverUid','head-1')));
+ for(const uid of ['audit-1','admin-1','super-1','other-maker','inactive-1'])await no(getDocs(queue(db(uid),a,'approverUid',uid)));
+ await no(getDocs(query(collection(hd,'schools/'+a+'/accounting_intake'),limit(20))));
+ await no(getDocs(query(collection(hd,'schools/'+a+'/accounting_intake'),where('schoolId','==',a),where('approverUid','==','head-1'),limit(20))));
+ await no(getDocs(query(collection(hd,'schools/'+a+'/accounting_intake'),where('schoolId','==',a),where('fiscalYear','==','2083/84'),where('approverUid','==','head-1'))));
+ await env.withSecurityRulesDisabled(async ctx=>updateDoc(doc(ctx.firestore(),gp(a,'head-1')),{active:false}));
+ await no(getDocs(queue(hd,a,'approverUid','head-1')));
+ await env.withSecurityRulesDisabled(async ctx=>updateDoc(doc(ctx.firestore(),gp(a,'head-1')),{active:true}));
+
  await env.withSecurityRulesDisabled(async ctx=>updateDoc(doc(ctx.firestore(),gp(a,'maker-1')),{active:false}));
  await no(getDoc(doc(db('maker-1'),gp(a,'maker-1'))));
  console.log('PASS '+n+' Firebase emulator finance grant and locked-record assertions');

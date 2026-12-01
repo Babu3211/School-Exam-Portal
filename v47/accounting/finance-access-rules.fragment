@@ -57,7 +57,12 @@ match /accounting_intake/{packetId} {
   }
   allow create: if loggedIn() && validIntake();
   allow get: if intakeReader(sid, resource.data);
-  allow list, update, delete: if false;
+  // Rules are not filters: the client must query the exact school/year and
+  // its own assigned maker/approver UID. No unbounded list or offset scans.
+  allow list: if request.query.limit != null && request.query.limit > 0
+    && request.query.limit <= 20 && request.query.offset == null
+    && resource.data.fiscalYear == '2083/84' && intakeReader(sid, resource.data);
+  allow update, delete: if false;
 }
 match /accounting_intake_decisions/{packetId} {
   function validDecision() {

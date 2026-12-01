@@ -207,16 +207,21 @@ try{
   const id=await m.page.locator('#intakeId').inputValue();ck(/^[a-f0-9]{32}$/.test(id));ck(await m.page.locator('#intakeSubmit').isDisabled());
   const packet=(await db.doc('schools/'+intakeSchool+'/accounting_intake/'+id).get()).data();ck(packet.source.amountPaisa===12345&&packet.makerUid==='browser-maker');
   ck(await h.page.locator('#intakeEntry').isHidden());
-  await h.page.locator('#intakeId').fill(id);await h.page.locator('#intakeLoad').click();await h.page.locator('#intakeStatus').getByText('प्रस्ताव खुल्यो।',{exact:true}).waitFor();
+  await h.page.locator('#intakeQueueRefresh').click();await h.page.locator('#intakeQueueInfo').getByText('पृष्ठ 1 · 1 प्रस्ताव',{exact:true}).waitFor();
+  ck(await h.page.locator('#intakeQueue article').count()===1);
+  ck(await h.page.locator('#intakeQueueNext').isDisabled());
+  await h.page.locator('#intakeQueue article button').click();await h.page.locator('#intakeStatus').getByText('प्रस्ताव खुल्यो।',{exact:true}).waitFor();
+  ck(await h.page.locator('#intakeId').inputValue()===id);
   ck((await h.page.locator('#intakePreview').textContent()).includes('123.45'));
   await h.page.locator('#intakeApprove').click();await h.page.locator('#intakeStatus').getByText(/निर्णय सुरक्षित भयो/).waitFor();
   ck(await h.page.locator('#intakeDecision').isHidden());
-  await m.page.locator('#intakeLoad').click();await m.page.locator('#intakeStatus').getByText('प्रस्ताव खुल्यो।',{exact:true}).waitFor();
+  await m.page.locator('#intakeQueueRefresh').click();await m.page.locator('#intakeQueueInfo').getByText('पृष्ठ 1 · 1 प्रस्ताव',{exact:true}).waitFor();
+  await m.page.locator('#intakeQueue article button').click();await m.page.locator('#intakeStatus').getByText('प्रस्ताव खुल्यो।',{exact:true}).waitFor();
   ck((await m.page.locator('#intakePreview').textContent()).includes('प्रस्ताव स्वीकृत (Posting भएको छैन)'));
   ck((await db.doc(intakeYear).get()).data().revision===0);
   ck((await db.collection(intakeYear+'/records').get()).empty);
   ck((await db.doc('schools/'+intakeSchool+'/accounting_intake_decisions/'+id).get()).data().decision==='approve');
-  await m.page.locator('#logout').click();await m.page.locator('#loginPanel').waitFor();ck((await m.page.locator('#intakeId').inputValue())==='');ck((await m.page.locator('#intakePreview').textContent())==='');
+  await m.page.locator('#logout').click();await m.page.locator('#loginPanel').waitFor();ck((await m.page.locator('#intakeId').inputValue())==='');ck((await m.page.locator('#intakePreview').textContent())==='');ck(await m.page.locator('#intakeQueue article').count()===0);
   for(const item of [m,h,a]){ck(item.errors.length===0);ck(await item.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await item.context.close();}
   console.log('PASS '+nIntake+' private intake browser submission, independent approval, no posting, logout and layout assertions');
  }
