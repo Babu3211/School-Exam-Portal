@@ -90,14 +90,18 @@ export function planHistoricalNonMarkCreates({schoolId,school,source,target,stud
  }
  creates.sort((a,b)=>a.collection.localeCompare(b.collection)||a.id.localeCompare(b.id));
  if(creates.length>800)throw Error('Reviewed migration cap exceeded');
- const digest=hash({format:'historical-nonmark-v1',schoolId,sourceReadTime,archiveDigest,summary,creates});
- return {schoolId,sourceReadTime,archiveDigest,summary,creates,digest,writeAuthorized:false,publicationAuthorized:false};
+ // Bind complete relevant inventories, including target-only records, not just counts.
+ const ordered=rows=>[...rows].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+ const inventoryDigest=hash({school:{id:school.id,active:school.active,rosterManifestMode:school.rosterManifestMode},students:ordered(students.map(r=>({id:r.id,schoolId:r.fields.schoolId,class:r.fields.class??null}))),source:Object.fromEntries(collections.map(k=>[k,ordered(source[k])])),target:Object.fromEntries(collections.map(k=>[k,ordered(target[k])]))});
+ const reviewDigest=hash({format:'historical-nonmark-content-v2',schoolId,archiveDigest,inventoryDigest,summary,creates});
+ const digest=hash({format:'historical-nonmark-snapshot-v2',reviewDigest,sourceReadTime});
+ return {schoolId,sourceReadTime,archiveDigest,inventoryDigest,summary,creates,reviewDigest,digest,writeAuthorized:false,publicationAuthorized:false};
 }
 // Construct exact typed Firestore create-only write batches. The digest is
 // recomputed from an immutable review input; this is not a live executor.
 export function reviewedHistoricalCreateBatches({plan,expectedDigest,expectedCount,projectId}){
  if(!['demo-smss-v47-history-test','smss-exam-portal-v47'].includes(projectId)||projectId==='smss-exam-portal-v47'&&plan?.schoolId!=='300160003')throw Error('Wrong target project');
- if(!plan||plan.writeAuthorized!==false||plan.publicationAuthorized!==false||!Array.isArray(plan.creates)||!Number.isInteger(expectedCount)||expectedCount<1||expectedCount>800||plan.creates.length!==expectedCount||expectedDigest!==plan.digest||hash({format:'historical-nonmark-v1',schoolId:plan.schoolId,sourceReadTime:plan.sourceReadTime,archiveDigest:plan.archiveDigest,summary:plan.summary,creates:plan.creates})!==expectedDigest)throw Error('Exact reviewed plan required');
+ if(!plan||plan.writeAuthorized!==false||plan.publicationAuthorized!==false||!Array.isArray(plan.creates)||!Number.isInteger(expectedCount)||expectedCount<1||expectedCount>800||plan.creates.length!==expectedCount||expectedDigest!==plan.digest||!(/^[a-f0-9]{64}$/.test(plan.inventoryDigest??'')&&hash({format:'historical-nonmark-content-v2',schoolId:plan.schoolId,archiveDigest:plan.archiveDigest,inventoryDigest:plan.inventoryDigest,summary:plan.summary,creates:plan.creates})===plan.reviewDigest&&hash({format:'historical-nonmark-snapshot-v2',reviewDigest:plan.reviewDigest,sourceReadTime:plan.sourceReadTime})===expectedDigest))throw Error('Exact reviewed plan required');
  const seen=new Set(),writes=plan.creates.map(x=>{
   if(!collections.includes(x.collection)||!validId(x.id)||val(x.fields?.schoolId)!==plan.schoolId)throw Error('Wrong destination scope');
   const name='projects/'+projectId+'/databases/(default)/documents/schools/'+plan.schoolId+'/'+x.collection+'/'+x.id;
@@ -106,4 +110,15 @@ export function reviewedHistoricalCreateBatches({plan,expectedDigest,expectedCou
  });
  const batches=[];for(let i=0;i<writes.length;i+=40)batches.push(writes.slice(i,i+40));
  return batches;
+}
+
+// Revalidate against an independently obtained, current, complete read-only plan.
+// Matching content is necessary but never sufficient for real migration.
+// This does not establish private backup recovery, quota, authorization or locking.
+export function revalidateHistoricalReview({freshPlan,expectedReviewDigest,expectedCount,projectId,now=Date.now()}){
+ const stamp=Date.parse(freshPlan?.sourceReadTime??'');
+ if(!Number.isFinite(now)||!Number.isFinite(stamp)||stamp>now||now-stamp>120000)throw Error('Fresh snapshot required');
+ if(!/^[a-f0-9]{64}$/.test(expectedReviewDigest??'')||freshPlan.reviewDigest!==expectedReviewDigest)throw Error('Reviewed content changed');
+ const batches=reviewedHistoricalCreateBatches({plan:freshPlan,expectedDigest:freshPlan.digest,expectedCount,projectId});
+ return {reviewDigest:expectedReviewDigest,snapshotDigest:freshPlan.digest,count:expectedCount,batchCount:batches.length,writeAuthorized:false,publicationAuthorized:false,currentBackupVerified:false,quotaVerified:false};
 }

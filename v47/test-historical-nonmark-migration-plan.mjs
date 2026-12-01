@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {planHistoricalNonMarkCreates,reviewedHistoricalCreateBatches} from './historical-nonmark-migration-plan.mjs';
+import {planHistoricalNonMarkCreates,reviewedHistoricalCreateBatches,revalidateHistoricalReview} from './historical-nonmark-migration-plan.mjs';
 const s=x=>({stringValue:x}),n=x=>({integerValue:String(x)}),b=x=>({booleanValue:x});
 const schoolId='87654321',projectId='demo-smss-v47-history-test';
 const school={id:s(schoolId),active:b(true),rosterManifestMode:s('ready')},student={id:'p1',fields:{schoolId:s(schoolId),class:s('4')}};
@@ -24,6 +24,20 @@ const existing={...args,target:{attendance:[{id:'a',fields:{...attendance,school
 assert.equal(planHistoricalNonMarkCreates(existing).creates.length,1);
 assert.throws(()=>planHistoricalNonMarkCreates({...existing,target:{...existing.target,attendance:[{id:'a',fields:{...attendance,schoolId:s(schoolId),leaveCount:n(0)}}]}}),/no overwrite/);
 console.log('PASS historical create-only plan: exact typed Unicode, leave, additional support, conflicts, digest, target scope, no marks');
+const fresh=planHistoricalNonMarkCreates({...args,sourceReadTime:'2026-12-01T00:00:30Z'});
+const check={freshPlan:fresh,expectedReviewDigest:plan.reviewDigest,expectedCount:2,projectId,now:Date.parse('2026-12-01T00:00:45Z')};
+assert.equal(fresh.reviewDigest,plan.reviewDigest);
+assert.notEqual(fresh.digest,plan.digest);
+assert.equal(revalidateHistoricalReview(check).writeAuthorized,false);
+assert.throws(()=>revalidateHistoricalReview({...check,now:Date.parse('2026-12-01T00:05:00Z')}),/Fresh snapshot/);
+const changed=planHistoricalNonMarkCreates({...args,sourceReadTime:fresh.sourceReadTime,source:{...args.source,cdc_observations:[{id:'c',fields:{...observation,level:n(4)}}]}});
+assert.throws(()=>revalidateHistoricalReview({...check,freshPlan:changed}),/Reviewed content changed/);
+const unrelated={id:'target-only',fields:{...observation,schoolId:s(schoolId),date:s('2083-05-13')}};
+const changedTarget=planHistoricalNonMarkCreates({...args,sourceReadTime:fresh.sourceReadTime,target:{...args.target,cdc_observations:[unrelated]}});
+assert.throws(()=>revalidateHistoricalReview({...check,freshPlan:changedTarget}),/Reviewed content changed/);
+const changedRoster=planHistoricalNonMarkCreates({...args,sourceReadTime:fresh.sourceReadTime,students:[student,{id:'p2',fields:{...student.fields}}]});
+assert.throws(()=>revalidateHistoricalReview({...check,freshPlan:changedRoster}),/Reviewed content changed/);
+console.log('PASS reviewed content stable across snapshot time; changed source, target, roster and stale snapshot refused');
 const host=process.env.FIRESTORE_EMULATOR_HOST;
 if(!host){if(process.env.V47_REQUIRE_HISTORY_EMULATOR==='true')throw Error('Emulator required');console.log('SKIP emulator outside isolated workflow')}
 else{
