@@ -236,6 +236,26 @@ jobs:
                 result.reason=known.includes(e?.message)?e.message:'strict validation requires review';
               }
               if(Number(classId)<=5&&result.validated!==missing.size)result.primaryReviewEvidence=primaryReviewEvidence();
+              // Exact recorded denominators, not inferred or approved curriculum maxima.
+              // Report only aggregate validation; do not export individual marks.
+              if(classId==='4'&&term==='1st'&&result.reason==='No matching saved legacy settings'&&exact.length===0&&['Health, Physical and Creative Arts','अनिवार्य विज्ञान तथा प्रविधि'].includes(sub.name)){
+                const {prepareNewSubjectExamSettings}=await import('./v47/create-subject-exam-settings.mjs');
+                const proposedCount=sub.name==='Health, Physical and Creative Arts'?29:7;
+                const denom=new Map();
+                let bad=0,zeroAbsence=0;
+                for(const row of rows){
+                  const by=new Map((Array.isArray(row.scores)?row.scores:[]).map(x=>[iemisComponentKey(x.name),x]));
+                  const n=by.get('count'),f=by.get('full'),g=by.get('obtained');
+                  const v=n?.obtained??n?.fullMarks;
+                  if(row.isAbsent===true&&v===0&&n?.obtained===null&&g?.obtained===null&&row.totalObtained===0&&row.totalFullMarks===0)zeroAbsence++;
+                  if(by.size!==3||!Number.isSafeInteger(v)||v<0||n?.fullMarks!==v||f?.fullMarks!==4*v||f?.obtained!==null||g?.fullMarks!==4*v||row.totalFullMarks!==4*v){bad++;continue}
+                  const k=JSON.stringify([v,f.fullMarks]);denom.set(k,(denom.get(k)??0)+1);
+                }
+                const proposedSettings=prepareNewSubjectExamSettings({schoolId:sid,classId,subjectId:sub.id,examId:term,components:[{key:'count',name:'No. of Learning Achievement',fullMarks:proposedCount},{key:'obtained',name:'Obtained Learning Achievement',fullMarks:4*proposedCount}]});
+                const studentIds=[...deps.students].filter(([id,f])=>cls(scalar(f.class))===classId).map(([id])=>id);
+                const trial=prepareLegacyDraftPrefill({settings:proposedSettings,studentIds,history:{schoolId:sid,classId,subjectId:sub.id,term,readOnly:true,publicationAllowed:false,rows}});
+                result.schoolReviewCandidate={proposedCount,proposedFullMarks:4*proposedCount,recordedDenominators:[...denom].map(([key,count])=>({learningAchievements:JSON.parse(key)[0],recordedFullMarks:JSON.parse(key)[1],records:count})),zeroCountAbsenceRecords:zeroAbsence,denominatorInconsistencyCount:bad,compatibleMissing:trial.entries.filter(x=>missing.has(x.studentId)).length,skipped:trial.skipped,sourceSettingsFound:false,requiresSchoolApproval:true,writeAuthorized:false};
+              }
               if(equivalent){
                 // Equal bilingual sources are only a candidate: an Admin must review/create Settings first.
                 result.candidateValidated=result.validated;

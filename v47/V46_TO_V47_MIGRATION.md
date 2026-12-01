@@ -119,3 +119,8 @@ Cloud Shell screenshot at 20:41 Nepal time shows `SETTINGS CREATED: 1; EXACT MAT
 ## Catch-up review, 2026-12-01 15:23 UTC
 
 Independent audit 46678404943 found 360 V46 marks, 282 preserved V47 marks, 38 compatible missing records (Class 2 Hamro Serofero 16; Class 6 Social Studies and Human Values Education 22), 40 unresolved Class 4 marks. The 16-record operation stopped before any commit when the source inventory grew. New owner-local catch-up operation requires both exact reviewed digests, original field preservation, verified new encrypted scoped backup, no concurrent edits and explicit confirmation; no official publication. Additional records outside the exact reviewed scopes are counted, not automatically selected. Production remains blocked.
+
+
+## 2026-12-01 — catch-up completed; class 4 owner review
+
+Owner local screenshot confirms 38 created, exact final parity true, target total 320, remaining 40, V46 writes 0, official pointer writes 0, fresh scoped backup reopened successfully. Independent read-only run 46678404943 (second attempt, 15:29 UTC) verified 320/360 source marks preserved, attendance and CDC missing zero. Only two Class 4 first-term subjects remain in this snapshot. Their saved Settings are absent; report recorded denominators and dry-run compatibility with proposed 29/116 and 7/28 configurations for school review only. Recorded per-entry denominators do not establish the school's intended maximum or curriculum requirement. Do not create settings or publish marks on that basis alone. No further migration of the 38 records is needed.
