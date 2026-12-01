@@ -25,7 +25,7 @@ let browser,server,env,n=0;
 const ok=x=>{assert.ok(x);n++};
 try{
  const base=await readFile('v47/firestore.rules','utf8'),fragment=await readFile('v47/accounting/finance-access-rules.fragment','utf8');
- env=await initializeTestEnvironment({projectId,firestore:{host:'127.0.0.1',port:8081,rules:base.replace('    match /schools/{sid} {','    match /schools/{sid} {\n'+fragment)}});
+ env=await initializeTestEnvironment({projectId,firestore:{host:'127.0.0.1',port:8081,rules:base.replace('    match /schools/{sid} {',()=> '    match /schools/{sid} {\n'+fragment)}});
  for(const schoolId of [sid,other])await db.doc('schools/'+schoolId).set({id:schoolId,iemisCode:schoolId,name:'Synthetic School',active:true});
  for(const [uid,role,collection] of [['browser-admin','school_admin','members'],['browser-teacher','teacher','members'],['browser-maker','accountant','accounting_members']]){
   await auth.createUser({uid,email:uid+'@example.test',password});
