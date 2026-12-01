@@ -44,7 +44,21 @@ def main():
     stamp,live=r.read_live(token)
     env={k:v for k,v in os.environ.items() if k not in ("NODE_OPTIONS","NODE_PATH")}
     proc=subprocess.run(["node",str(HERE/"private-class2-marks-review.mjs"),"--private-apply-pipe"],input=a.canonical({"schoolId":a.SCHOOL,**live}),text=True,capture_output=True,env=env,timeout=60)
-    if proc.returncode:raise ValueError("Exact reviewed candidate digest changed")
+    if proc.returncode:
+        # Only allow known aggregate JSON and exact guard labels out of the private pipe.
+        for line in proc.stderr.splitlines():
+            if line.startswith("REVIEW AGGREGATE: "):
+                try:
+                    value=json.loads(line[len("REVIEW AGGREGATE: "):])
+                    keys=("source","target","candidateCount","remainingMissing","scopeCount")
+                    safe={k:value[k] for k in keys if type(value.get(k)) is int}
+                    for k in ("digest","portableDigest"):
+                        v=value.get(k,"")
+                        if isinstance(v,str) and len(v)==64 and all(c in "0123456789abcdef" for c in v):safe[k]=v
+                    print("READ ONLY REVIEW AGGREGATE:",json.dumps(safe,sort_keys=True))
+                except (ValueError,TypeError):pass
+            elif line in ["Exact Class 2 review refused: "+x for x in ("Bounded exact school inventory required","Strict settings review required","Foreign destination","Foreign or duplicate original mark","Duplicate target mark","Existing source fields differ","Duplicate reviewed subject","Alternate ID already exists","Subject identity changed","Settings identity changed","Original dependency changed","Original field collision","Exact review candidate count differs","Reviewed candidate digest or count changed","Reviewed inventory changed","guard")]:print(line)
+        raise ValueError("Exact reviewed candidate digest changed")
     plan=json.loads(proc.stdout);writes,expected=check(plan,live)
     print("CLASS 2 EXACT MARKS REVIEW:",json.dumps(plan["summary"],sort_keys=True))
     password=getpass.getpass("New private scoped backup passphrase (16+ characters): ")

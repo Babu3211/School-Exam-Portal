@@ -53,9 +53,13 @@ function buildHistoricalMarksReview({schoolId,source,target,subjects,settings,st
  if([...scopes.values()].some(s=>s.selected!==s.validated)||creates.length!==review.existingSettingValidated)throw Error('Exact review candidate count differs');
  creates.sort((a,b)=>a.id.localeCompare(b.id,'en'));
  const digest=createHash('sha256').update(json({schema:'v47-historical-marks-review-v1',schoolId,creates})).digest('hex');
+ // Independent portable digest uses binary code-unit order instead of ICU collation.
+ // Keep the original digest for previously reviewed operations.
+ const portableCreates=[...creates].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+ const portableDigest=createHash('sha256').update(json({schema:'v47-historical-marks-review-portable-v1',schoolId,creates:portableCreates})).digest('hex');
  // Never log the underlying plan: includes private records. Return aggregate
  // metadata only. No operational writes or publication authorization implied.
- return {summary:{schoolId,source:source.size,target:target.size,candidateCount:creates.length,remainingMissing:[...source.keys()].filter(k=>!target.has(k)).length-creates.length,scopeCount:scopes.size,digest,writeAuthorized:false,publicationAuthorized:false},creates};
+ return {summary:{schoolId,source:source.size,target:target.size,candidateCount:creates.length,remainingMissing:[...source.keys()].filter(k=>!target.has(k)).length-creates.length,scopeCount:scopes.size,digest,portableDigest,writeAuthorized:false,publicationAuthorized:false},creates};
 }
 
 export function planHistoricalMarksReview(input){return buildHistoricalMarksReview(input).summary}
