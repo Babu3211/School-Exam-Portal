@@ -1,7 +1,7 @@
 // Exact proposed first-term settings from the existing Admin legacy editor.
  // No writes, no term inference, no official grade approval.
 import {createHash} from 'node:crypto';
-import {prepareLegacySettingsEditor,legacySettingsSubjectKey,legacySettingsClassValue} from '../preview-v46-mark-settings-migration.mjs';
+import {prepareLegacySettingsEditor,prepareReviewableLegacySettingsEditor,legacySettingsSubjectKey,legacySettingsClassValue} from '../preview-v46-mark-settings-migration.mjs';
 import {validateSchoolId} from '../school-paths.mjs';
 const groups={'1-3':['1','2','3'],'4-5':['4','5'],'6-8':['6','7','8'],'9-10':['9','10']};
 export function buildFirstTermSettingsProposal({schoolId,subjects,settings}){
@@ -80,7 +80,20 @@ export function unresolvedFirstTermSettings(args){
    components:Array.isArray(d.components)&&d.components.length<=6?d.components.map(c=>({name:typeof c?.name==='string'?c.name:'',fullMarks:typeof c?.fullMarks==='number'&&Number.isFinite(c.fullMarks)?c.fullMarks:null})):null
   }));
   inventory.sort((a,b)=>a.sourceSubject.localeCompare(b.sourceSubject,'en'));
-  rows.push({classId,subject,reason,availableLegacySettings:inventory});
+  // Keep the strict proposal/digest unchanged. Equal preferred sources can
+  // be shown separately for explicit school Admin review, never auto-created.
+  let equivalentReview;
+  if(reason==='ambiguous_legacy_setting'&&matches.length===1){
+   try{
+    const c=prepareReviewableLegacySettingsEditor({schoolId:args.schoolId,classId,subjectId:matches[0].id,examId:'1st',subjects:catalog,records});
+    if(c.equivalentSources===true){
+     const components=c.settings.components.map(x=>({name:x.name,fullMarks:x.fullMarks}));
+     const count=c.settings.components.find(x=>x.key==='count'),obtained=c.settings.components.find(x=>x.key==='obtained');
+     equivalentReview={sourceCount:c.sourceIds.length,sourceLabels:c.sourceLabels,sourceScope:c.sourceScope,components,totalFullMarks:Number(classId)<=5&&count&&obtained?obtained.fullMarks:components.reduce((n,x)=>n+x.fullMarks,0),requiresManualApproval:true,writeAuthorized:false};
+    }
+   }catch{/* Conflicting or invalid sources remain unresolved. */}
+  }
+  rows.push({classId,subject,reason,availableLegacySettings:inventory,...(equivalentReview?{equivalentReview}:{})});
  }
  return {schoolId:args.schoolId,term:'1st',unresolvedCount:rows.length,rows,sourceV46Compared:false,writeAuthorized:false};
 }

@@ -67,3 +67,21 @@ console.log('PASS exact first-term proposal uses existing editor, preserves coll
  assert.notEqual(legacySettingsSubjectKey('Social Studies and Human Values Education','7'),legacySettingsSubjectKey('Social Studies','7'));
  console.log('PASS nine observed bilingual settings aliases: exact scoped saved components, ambiguous duplicates refused, no broad subject equivalence or writes');
 }
+
+{
+ const {unresolvedFirstTermSettings}=await import('./first-term-settings-proposal.mjs');
+ const components=[{name:'No. of Learning Achievement',fullMarks:33},{name:'Full Marks',fullMarks:132},{name:'Obtained Learning Achievement',fullMarks:132}];
+ const input={schoolId,subjects:[{id:'sero',fields:{schoolId,class:'2',name:'Hamro Serofero',active:true}}],settings:['Hamro Serofero','सेरोफेरो'].map((subject,i)=>({id:'old'+i,fields:{schoolId,classGroup:'1-3',className:'2',subject,components,totalFullMarks:297}}))};
+ const before=structuredClone(input);
+ const strict=planFirstTermSettings(input);
+ assert.equal(strict.proposedCount,0);
+ const review=unresolvedFirstTermSettings(input);
+ const eq=review.rows[0].equivalentReview;
+ assert.equal(eq.sourceCount,2);assert.equal(eq.totalFullMarks,132);assert.equal(eq.requiresManualApproval,true);assert.equal(eq.writeAuthorized,false);
+ assert.deepEqual(eq.components.map(c=>c.fullMarks),[33,132]);
+ assert.deepEqual(input,before);assert.deepEqual(planFirstTermSettings(input),strict);
+ assert.doesNotMatch(JSON.stringify(review),/"sourceId"|"subjectId"|"studentId"|"uid"/);
+ const conflict=structuredClone(input);conflict.settings[1].fields.components=[{name:'No. of Learning Achievement',fullMarks:30},{name:'Full Marks',fullMarks:120},{name:'Obtained Learning Achievement',fullMarks:120}];conflict.settings[1].fields.totalFullMarks=270;
+ assert.equal(unresolvedFirstTermSettings(conflict).rows[0].equivalentReview,undefined);
+ console.log('PASS equivalent bilingual review evidence without changing strict approval digest; conflicting maxima remain unresolved');
+}

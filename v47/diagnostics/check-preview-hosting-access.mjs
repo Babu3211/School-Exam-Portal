@@ -35,6 +35,13 @@ try{
      const expiry=Date.parse(body.expireTime);
      results[name].expiresAt=Number.isFinite(expiry)?new Date(expiry).toISOString():null;
      results[name].unexpired=Number.isFinite(expiry)?expiry>Date.now():null;
+     // Public Hosting URL is safe to report only for this exact preview
+     // site/channel; never echo arbitrary URLs, query strings or credentials.
+     try{
+      const u=new URL(body.url);
+      if(u.protocol==='https:'&&/^smss-exam-portal-v47--v47-test-[a-z0-9-]+\.web\.app$/.test(u.hostname)&&!u.username&&!u.password&&!u.port&&u.pathname==='/'&&!u.search&&!u.hash)results[name].publicPreviewUrl=u.origin;
+     }catch{/* No validated public channel URL. */}
+     results[name].releasePresent=typeof body.release?.name==='string'&&body.release.name.length>0;
     }
    }
   }catch{results[name]={http:null,verified:false,reasons:['REQUEST_UNAVAILABLE']}}
