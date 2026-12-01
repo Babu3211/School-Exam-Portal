@@ -1,3 +1,4 @@
+import {validateSalaryProfileBackup} from './finance-salary-profile-backup-preview.mjs';
 import {validateFundIdentifierBackup} from './finance-fund-id-backup-preview.mjs';
 import {validatePayrollEvidenceBackup} from './finance-payroll-evidence-backup-preview.mjs';
 import {sealPayrollCoreBackup,previewEncryptedPayrollCoreRestore,previewEncryptedInventoryRestore} from './finance-encrypted-backup-preview.mjs';
@@ -341,6 +342,25 @@ try{
  vok((await db.collection(policyPath+'/profile_audit').get()).size===9);
  vok((await get(p.year)).revision===rev);
  console.log('PASS '+settingsChecks+' salary profile maker-checker, effective period and immutable approved payroll assertions');
+ let profileBackupChecks=0;const sbk=x=>{assert.ok(x);profileBackupChecks++},sbn=fn=>{assert.throws(fn);profileBackupChecks++};
+ const profileBackupDocs=new Map();
+ for(const name of ['profile_reviews','profile_audit']){
+  const snap=await db.collection(policyPath+'/'+name).get();
+  for(const d of snap.docs)profileBackupDocs.set(policyPath+'/'+name+'/'+d.id,d.data());
+ }
+ const profileBackupArgs={...scope,config:await get(policyPath),documents:profileBackupDocs},profileBackupBefore=structuredClone(profileBackupArgs);
+ const profileBackupResult=validateSalaryProfileBackup(profileBackupArgs);
+ sbk(profileBackupResult.approvedCount===2);sbk(profileBackupResult.seededCount===1);sbk(profileBackupResult.auditCount===9);sbk(profileBackupResult.documentCount===11);sbk(profileBackupResult.seededProfileProvenanceVerified===false&&profileBackupResult.actualRestoreVerified===false);
+ const corruptProfileBackup=fn=>{const a=structuredClone(profileBackupArgs);fn(a);return a;};
+ sbn(()=>validateSalaryProfileBackup(corruptProfileBackup(a=>a.config.profiles.find(p=>p.id===setting.id).fixedPaisa++)));
+ sbn(()=>validateSalaryProfileBackup(corruptProfileBackup(a=>a.documents.delete(policyPath+'/profile_audit/'+setting.id+'-r2'))));
+ sbn(()=>validateSalaryProfileBackup(corruptProfileBackup(a=>a.documents.get(policyPath+'/profile_audit/'+setting.id+'-r6').actorUid='bounded-maker')));
+ sbn(()=>validateSalaryProfileBackup(corruptProfileBackup(a=>a.config.profiles.find(p=>p.id===future.id).fromMonth='2083-09')));
+ sbn(()=>validateSalaryProfileBackup(corruptProfileBackup(a=>a.config.profiles=a.config.profiles.filter(p=>p.id!==setting.id))));
+ sbn(()=>validateSalaryProfileBackup(corruptProfileBackup(a=>a.documents.set(policyPath+'/unknown/doc',{...scope}))));
+ assert.deepEqual(profileBackupArgs,profileBackupBefore);profileBackupChecks++;
+ console.log('PASS '+profileBackupChecks+' authenticated salary profile backup, effective period and approval reconciliation assertions');
+
  let profilePageChecks=0;const profileOk=x=>{assert.ok(x);profilePageChecks++},profileNo=async f=>{await assert.rejects(f);profilePageChecks++};
  const readProfiles=(token,view,extra={})=>readSalaryProfilePage({auth,db,idToken:token,request:{...scope,view,...extra}});
  const approvedProfiles=await readProfiles(audit,'approved',{pageSize:1});
