@@ -10,6 +10,7 @@ eq(fundImportReadiness(sample('epf',['000123'])).status,'sample-listed');
 eq(fundImportReadiness(sample('ssf',[])).blockers.length,2);
 const ssf=fundImportReadiness(sample('ssf',['012345678']));
 eq(ssf.historicalBulkWorkflowVerified,true);eq(ssf.historicalBulkWorkflowPrintedPage,8);eq(ssf.historicalBulkWorkflowDate,'2020-05/06');eq(ssf.historicalBulkWorkflowSource,'https://www.ssf.gov.np/images/news/16185856575175_newsletter-vol-2.pdf#page=9');eq(ssf.currentPortalBulkWorkflowVerified,false);eq(ssf.collectionImportTemplateVerified,false);eq(ssf.uploadReady,false);eq(ssf.paymentAuthorized,false);eq(ssf.blockers[0].includes('Choose File'),true);
+for(const [fundId,extensions] of [['teacherInsurance',['140','155']],['savingsGrowth',['133','124']]]){const r=fundImportReadiness(sample(fundId,['000123']));eq(r.portal,'https://eservice.nlk.org.np/');eq(r.onlineManualListed,true);eq(r.onlineManualContentVerified,false);eq(r.currentImportTemplateVerified,false);eq(r.officeExtensions,extensions);eq(r.uploadReady,false);eq(r.blockers[0].includes('eService'),true);}
 for(const f of FUND_SCHEDULES){const r=fundImportReadiness(sample(f.id,[]));eq(r.uploadReady,false);eq(r.officialImportVerified,false);eq(r.postingAuthorized,false);}
 no(()=>fundImportReadiness({...tax,uploadReady:true}));
 no(()=>fundImportReadiness({...tax,identifierCount:2}));
