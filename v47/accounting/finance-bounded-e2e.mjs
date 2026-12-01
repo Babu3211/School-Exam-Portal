@@ -9,6 +9,7 @@ import {readPayrollJournalPreview} from './nepal-payroll-journal-emulator.mjs';
 import {commitFundIdentifierEmulator,readIdentifiedFundSheetEmulator} from './nepal-payroll-fund-identifiers-emulator.mjs';
 import {epfFatwariReviewWorkbook} from './nepal-payroll-epf-fatwari-review.mjs';
 import {ssfCollectionReview} from './nepal-payroll-ssf-collection-review.mjs';
+import {teacherInsuranceFatwariReview} from './nepal-payroll-teacher-insurance-fatwari-review.mjs';
 import {preparePayrollPostingRehearsal,commitPayrollPostingRehearsal} from './nepal-payroll-posting-emulator.mjs';
 import {commitPayrollFundEvidence,readPayrollFundEvidence} from './nepal-payroll-fund-evidence-emulator.mjs';
 import {commitPayrollBankEvidence,readPayrollBankEvidence} from './nepal-payroll-bank-evidence-emulator.mjs';
@@ -455,6 +456,24 @@ try{
  const ssfXlsx=excelWorkbook(ssfReview.headers,ssfReview.rows,{sheetName:ssfReview.sheetName});ssok(Buffer.from(await ssfXlsx.arrayBuffer()).subarray(0,2).toString()==='PK');
  await ssno(()=>ssfRead(audit));await ssno(()=>ssfRead(outsider));assert.deepEqual(await get(p.year),chart);ssfChecks++;
  console.log('PASS '+ssfChecks+' authenticated SSF register and approved member to Collection reconciliation assertions');
+ // Use the already approved May payroll, insurance deduction and remittance.
+ // Additional premium split is reviewed explicitly, not inferred from a rate.
+ let insChecks=0;const insok=x=>{assert.ok(x);insChecks++},insno=async f=>{await assert.rejects(f);insChecks++};
+ const insRead=token=>readIdentifiedFundSheetEmulator({auth,db,idToken:token,request:{...scope,month:fundMonth,fundId:'teacherInsurance'}});
+ const insId=(token,action,expectedRevision,proposal=null)=>commitFundIdentifierEmulator({auth,db,idToken:token,request:{...scope,staffId:'teacher1',kind:'teacherInsurance',action,expectedRevision,proposal}});
+ const beforeIns=await insRead(maker);insok(beforeIns.report.missingIdentifierCount===1);insok(beforeIns.report.employeePaisa===20000);insok(beforeIns.report.employerPaisa===0);
+ await insId(maker,'draft',0,{number:'000001',evidenceReference:'Synthetic insurance membership evidence'});await insId(maker,'submit',1);await insno(()=>insId(maker,'approve',2));await insId(head,'approve',2);
+ const actualIns=await insRead(maker);insok(actualIns.report.identifierCount===1);insok(actualIns.report.rows[0][3]==='000001');insok(actualIns.report.rows[0][1]==='Teacher');
+ const insOffice={name:actualIns.schoolName,address:actualIns.schoolAddress||'Synthetic Address',code:'0012',phone:'0000000000',formDate:'2083-06-01',depositDate:'2083-05-30',bankName:'Synthetic Bank',depositPaisa:20000,voucherReference:'DEMO-FUND-2'};
+ const insDetails=[{insuranceId:'000001',serviceRoll:'000101',regularPaisa:15000,additionalPaisa:5000,code:'0012',remarks:'',membershipStatus:'existing'}];
+ const insArgs={report:actualIns.report,month:fundMonth,office:insOffice,details:insDetails};
+ const insReview=teacherInsuranceFatwariReview(insArgs);insok(insReview.regularPaisa===15000);insok(insReview.additionalPaisa===5000);insok(insReview.employerPaisa===0);insok(insReview.totalPaisa===20000);insok(insReview.rows[0][3]==='000101');insok(insReview.rows[0][4]==='000001');insok(insReview.uploadReady===false);
+ assert.throws(()=>teacherInsuranceFatwariReview({...insArgs,office:{...insOffice,depositPaisa:19999}}));insChecks++;
+ assert.throws(()=>teacherInsuranceFatwariReview({...insArgs,details:[{...insDetails[0],additionalPaisa:4999}]}));insChecks++;
+ const insXlsx=excelWorkbook(insReview.headers,insReview.rows,{sheetName:insReview.sheetName});insok(Buffer.from(await insXlsx.arrayBuffer()).subarray(0,2).toString()==='PK');
+ await insno(()=>insRead(audit));await insno(()=>insRead(outsider));assert.deepEqual(await get(p.year),chart);insChecks++;
+ console.log('PASS '+insChecks+' authenticated teacher insurance register and approved member to Annex 2 review assertions');
+
 
 
 
