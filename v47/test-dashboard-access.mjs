@@ -102,7 +102,7 @@ assert.equal((html.match(/class="module-icon icon-/g)??[]).length,16);
 // two mutually exclusive native disclosures instead of two single links.
 const financeGroups=[
  {id:'salaryMenu',title:'Salary Setup',file:'salary-setup-preview.html',hashes:['','#staff','#scale','#category','#deductions','#monthly','#salary-sheet','#bank-letter','#bank-list']},
- {id:'accountingMenu',title:'Accounting',file:'dashboard-preview.html',hashes:["","#entry","#entry-income","#entry-expense","#entry-advance-issue","#entry-advance-settlement","#entry-deposit-receive","#entry-deposit-refund","#review","#import","#reports","#report-voucher","#report-voucherIncome2076","#report-voucherExpense2076","#report-cash","#report-ledger","#report-budget","#report-advance","#report-advanceLedger","#report-deposit","#report-depositLedger","#income-expense","#report-monthlyIncome","#report-monthlyExpense","#report-incomeExpense","#report-trial","#report-balanceSheetDraft","#audit","#bank","#inventory","#payroll","#settings"]}
+ {id:'accountingMenu',title:'Accounting',file:'dashboard-preview.html',hashes:["#entry","#entry-income","#entry-expense","#entry-advance-issue","#entry-advance-settlement","#entry-deposit-receive","#entry-deposit-refund","#review","#import","#reports","#report-voucher","#report-voucherIncome2076","#report-voucherExpense2076","#report-cash","#report-ledger","#report-budget","#report-advance","#report-advanceLedger","#report-deposit","#report-depositLedger","#income-expense","#report-monthlyIncome","#report-monthlyExpense","#report-incomeExpense","#report-trial","#report-balanceSheetDraft","#audit","#bank","#inventory","#payroll","#settings"]}
 ];
 let academicHtml=html,lastGroup=-1;
 for(const g of financeGroups){
@@ -113,7 +113,7 @@ for(const g of financeGroups){
  assert.ok(group.includes('class="portal-submenu"'));
  const links=[...group.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map(m=>m[0]);
  assert.equal(links.length,g.hashes.length);
- if(g.id==='accountingMenu'){for(const link of links){assert.match(link,/>[A-Za-z][^<]*<span lang="ne" class="accounting-menu-ne">[^<]*[\u0900-\u097f][^<]*<\/span><\/a>/,'English and Nepali label required');}assert.equal((group.match(/class="portal-menu-label">[^<]*<span lang="ne"/g)??[]).length,4);}
+ if(g.id==='accountingMenu'){assert.doesNotMatch(group,/Accounting Dashboard|लेखा ड्यासबोर्ड/);for(const link of links){assert.match(link,/>[A-Za-z][^<]*<span lang="ne" class="accounting-menu-ne">[^<]*[\u0900-\u097f][^<]*<\/span><\/a>/,'English and Nepali label required');}assert.equal((group.match(/class="portal-menu-label">[^<]*<span lang="ne"/g)??[]).length,4);}
  for(const [i,link] of links.entries()){
   assert.match(link,/data-school-module\b/);assert.match(link,/data-required-role="school_admin"/);assert.match(link,/aria-disabled="true"/);assert.match(link,/tabindex="-1"/);assert.match(link,/class="locked"/);
   assert.ok(link.includes('href="./accounting/'+g.file+g.hashes[i]+'"'),'Missing exact guarded destination '+g.hashes[i]);
@@ -123,7 +123,7 @@ for(const g of financeGroups){
 }
 assert.equal((html.match(/class="sidebar-icon"/g)??[]).length,15);
 assert.equal((academicHtml.match(/class="sidebar-icon"/g)??[]).length,13);
-console.log('PASS two independent admin-gated finance disclosures, all 41 exact submenu routes, unchanged academic sidebar');
+console.log('PASS two independent admin-gated finance disclosures, all 40 exact submenu routes, unchanged academic sidebar');
 assert.doesNotMatch(html,/<span class="module-icon[^>]*><svg/);
 for(const icon of ['⚡','🏫','🎓','📝','👩‍🏫','✍️','📅','📈','⚙️','📋','📊'])assert.ok(html.includes(icon),'Missing familiar icon '+icon);
 console.log('PASS familiar V46 emoji icons; compact V47 layout and access guards retained');
