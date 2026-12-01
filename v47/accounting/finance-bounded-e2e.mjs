@@ -1,3 +1,4 @@
+import {validateBankDirectoryBackup} from './finance-bank-directory-backup-preview.mjs';
 import {validateSalaryProfileBackup} from './finance-salary-profile-backup-preview.mjs';
 import {validateFundIdentifierBackup} from './finance-fund-id-backup-preview.mjs';
 import {validatePayrollEvidenceBackup} from './finance-payroll-evidence-backup-preview.mjs';
@@ -414,6 +415,28 @@ try{
  const auditReport=await report(audit);bk(auditReport.bank===null);bk(!JSON.stringify(auditReport).includes('00001234'));
  await bn(()=>report(outsider));bk((await get(p.year)).revision===rev);
  console.log('PASS '+bankChecks+' authenticated bank settings, stale proposal, duplicate prevention, masked directory and monthly report assertions');
+ let bankBackupChecks=0;const bbk=x=>{assert.ok(x);bankBackupChecks++},bbn=fn=>{assert.throws(fn);bankBackupChecks++};
+ const bankBackupDocs=new Map();
+ for(const name of ['bank_reviews','bank_audit']){
+  const snap=await db.collection(policyPath+'/'+name).get();
+  for(const d of snap.docs)bankBackupDocs.set(policyPath+'/'+name+'/'+d.id,d.data());
+ }
+ const bankBackupArgs={...scope,config:await get(policyPath),documents:bankBackupDocs},bankBackupBefore=structuredClone(bankBackupArgs);
+ const bankBackupResult=validateBankDirectoryBackup(bankBackupArgs);
+ bbk(bankBackupResult.approvedCount===3);bbk(bankBackupResult.recordCount===3);bbk(bankBackupResult.auditCount===13);bbk(bankBackupResult.documentCount===16);
+ bbk(bankBackupResult.directoryReconciled===true&&bankBackupResult.externalBankVerified===false&&bankBackupResult.actualRestoreVerified===false);
+ const corruptBankBackup=fn=>{const a=structuredClone(bankBackupArgs);fn(a);return a;};
+ bbn(()=>validateBankDirectoryBackup(corruptBankBackup(a=>a.config.paymentDirectory.staffAccounts[0].accountNumber='00009999')));
+ bbn(()=>validateBankDirectoryBackup(corruptBankBackup(a=>a.documents.delete(policyPath+'/bank_audit/bank-ecd-r3'))));
+ bbn(()=>validateBankDirectoryBackup(corruptBankBackup(a=>a.documents.get(policyPath+'/bank_audit/bank-ecd-r6').actorUid='bounded-maker')));
+ bbn(()=>validateBankDirectoryBackup(corruptBankBackup(a=>a.config.paymentDirectory.version++)));
+ bbn(()=>validateBankDirectoryBackup(corruptBankBackup(a=>a.documents.get(policyPath+'/bank_audit/bank-teacher-r4').directoryVersion=0)));
+ bbn(()=>validateBankDirectoryBackup(corruptBankBackup(a=>a.config.paymentDirectory.staffAccounts[0].approval.approvedBy='bounded-maker')));
+ bbn(()=>validateBankDirectoryBackup(corruptBankBackup(a=>a.documents.get(policyPath+'/bank_reviews/bank-school').schoolId='000000052')));
+ bbn(()=>validateBankDirectoryBackup(corruptBankBackup(a=>a.documents.set(policyPath+'/unknown/doc',{...scope}))));
+ assert.deepEqual(bankBackupArgs,bankBackupBefore);bankBackupChecks++;
+ console.log('PASS '+bankBackupChecks+' authenticated bank directory backup, revision and approval reconciliation assertions');
+
  let evidenceChecks=0;const ek=x=>{assert.ok(x);evidenceChecks++},en=async f=>{await assert.rejects(f);evidenceChecks++};
  const evidence={depositDate:'2083-04-30',bankReference:'Synthetic batch 001',statementReference:'Synthetic statement page 1',confirmedPaisa:7566980};
  const ev=(token,action,expectedRevision,data,reason)=>commitPayrollBankEvidence({auth,db,idToken:token,request:{...scope,month:'2083-04',action,expectedRevision,...(data?{evidence:data}:{}),...(reason?{reason}:{})}});
