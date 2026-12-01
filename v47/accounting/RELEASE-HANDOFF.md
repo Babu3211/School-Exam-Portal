@@ -1,6 +1,13 @@
 # V47 Accounting — verified test handoff, 2026-12-01
 
-## Verified checkpoint (not release authorization)
+## Latest verified checkpoint (not release authorization)
+- Exact full CI PASS: e9152d80fdaeb3999ed5daa5f3196e838124f4dd, https://github.com/Babu3211/School-Exam-Portal/actions/runs/46634185476 (upstream legacy preservation audit sync PR 119).
+- Full recovery and approval CI PASS: 037f085ff2eefbcb51eb8ac41638d4f3704dcb9d, https://github.com/Babu3211/School-Exam-Portal/actions/runs/46632838765. Logs confirm 1,178 synthetic documents recovered in a separate emulator project, exact document/receipt reconciliation, duplicate refusal, source and other-school preservation, and 16 independently retained synthetic request MAC/receipt checks. These do not verify actual-school restore or production approval identity.
+- 2083/84 teacher salary table rechecked 2026-12-01 against the signed MoF circular dated 2083/04/20, effective 2083/04/01, Annex 7, PDF page 11 (linked from https://synergyfm.com.np/news-details/18459/2026-08-06). All eleven existing teacher scale rows match the printed base, grade count, grade rate and maximum; no payroll rate change required. Government publication notices: https://mof.gov.np/content/1789/salary-of-/ and https://fcgo.gov.np/content/404/salary-of-national-service-employees-effective-from/ . Individual eligibility, incentive applicability, other staff grant decisions, tax/fund policy and account mapping still require evidence; no automatic activation.
+- Live Spark observation remains unavailable: https://github.com/Babu3211/School-Exam-Portal/actions/runs/46463392065 returned Monitoring GET HTTP 403. Obtain recent aggregate Firestore usage from an authorized console reviewer or separately approve minimum monitoring read access. Do not treat missing usage as zero or change IAM, APIs, billing, or V46.
+- Final release tracker: https://github.com/Babu3211/School-Exam-Portal/issues/118 .
+
+## Earlier verified checkpoint (historical, not release authorization)
 - Exact tested commit: 616a12c6e6d101bb61e45d00e5669b5b2d7cc34e.
 - [Full Accounting CI](https://github.com/Babu3211/School-Exam-Portal/actions/runs/46562700043), job 142353918028: success; 39 unit files, zero failures; 44 static security assertions; 476 Firebase emulator finance grant/locked-record assertions.
 - Independent xlrd BIFF8 validation: generic review 200 rows/800 typed cells; historical IRD seven-column rehearsal 200 rows/1400 typed cells. Both passed. These are synthetic fixtures, not actual portal import evidence.
