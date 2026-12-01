@@ -9,9 +9,10 @@ import {makeBoundedLedgerBackup,previewBoundedLedgerRestore} from './finance-bou
 import {makeInventoryBackup,previewInventoryRestore} from './finance-inventory-backup-preview.mjs';
 import {makePayrollCoreBackup,previewPayrollCoreRestore} from './finance-payroll-core-backup-preview.mjs';
 import {makeCombinedPayrollBackup,previewCombinedPayrollRestore} from './finance-combined-payroll-backup-preview.mjs';
+import {makeUnifiedYearCoreBackup,previewUnifiedYearCoreRestore} from './finance-unified-year-core-backup-preview.mjs';
 import {financeStoragePaths} from './finance-storage-plan.mjs';
-const sandboxFormat='smss-encrypted-sandbox-backup-v1',boundedFormat='smss-encrypted-bounded-ledger-core-v1',inventoryFormat='smss-encrypted-inventory-sandbox-v1',payrollFormat='smss-encrypted-payroll-core-v1',combinedPayrollFormat='smss-encrypted-combined-payroll-v1';
-const sandboxMax=2000000,boundedMax=16000000,payrollMax=32000000,combinedPayrollMax=64000000;
+const sandboxFormat='smss-encrypted-sandbox-backup-v1',boundedFormat='smss-encrypted-bounded-ledger-core-v1',inventoryFormat='smss-encrypted-inventory-sandbox-v1',payrollFormat='smss-encrypted-payroll-core-v1',combinedPayrollFormat='smss-encrypted-combined-payroll-v1',unifiedYearFormat='smss-encrypted-unified-year-core-v1';
+const sandboxMax=2000000,boundedMax=16000000,payrollMax=32000000,combinedPayrollMax=64000000,unifiedYearMax=96000000;
 const fail=()=>{throw Error('Encrypted finance backup verification failed');};
 const exact=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')===[...k].sort().join(',');
 const keyBytes=k=>{if(typeof k!=='string'||!/^[a-f0-9]{64}$/.test(k)||/^0+$/.test(k))fail();return Buffer.from(k,'hex');};
@@ -55,3 +56,6 @@ export function previewEncryptedPayrollCoreRestore(input){return preview(input,p
 
 export function sealCombinedPayrollBackup(input){return seal(input,combinedPayrollFormat,combinedPayrollMax,makeCombinedPayrollBackup);}
 export function previewEncryptedCombinedPayrollRestore(input){return preview(input,combinedPayrollFormat,combinedPayrollMax,previewCombinedPayrollRestore);}
+
+export function sealUnifiedYearCoreBackup(input){return seal(input,unifiedYearFormat,unifiedYearMax,makeUnifiedYearCoreBackup);}
+export function previewEncryptedUnifiedYearCoreRestore(input){return preview(input,unifiedYearFormat,unifiedYearMax,previewUnifiedYearCoreRestore);}
