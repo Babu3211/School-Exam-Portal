@@ -107,3 +107,6 @@ Accounting has 31 direct guarded menu links in four bilingual collapsible catego
 
 ## Grouped bilingual Salary Setup navigation
 74 direct guarded submenu links across 7 collapsible categories. All 40 existing pay components map to the original component catalog rows without auto-add or rate changes. Six monthly shortcuts reuse existing input fields; three sample documents retain existing fictitious data. 19 restricted report/workflow entries expose only an explicit unavailable/approval-needed explanation, not production data, download or posting. Removed separate overview link. All links retain school-admin gate. Full browser/CI verification pending; V46 and production untouched.
+
+## Private salary shortcuts and sample deep links
+23 bilingual shortcuts in the non-hosted loopback bounded finance emulator. They open the existing role-aware panels and select existing document types via the normal change handler, clearing old previews; they do not load, export, approve, or post. Auditor bank/letter links are hidden, existing access checks retained. Public salary preview awaits initial catalog loading before activating component links. Browser acceptance assertions added; full CI not confirmed. No production or data changes.
