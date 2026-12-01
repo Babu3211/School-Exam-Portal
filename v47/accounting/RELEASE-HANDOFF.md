@@ -113,3 +113,6 @@ Accounting has 31 direct guarded menu links in four bilingual collapsible catego
 
 ## Salary document export isolation
 Sample salary XLSX exports now carry explicit fiscal year, selected month, document title and draft warning; generated through one pure workbook function. Switching to non-document or restricted routes hides and clears prior sample document preview and invalidates old download URLs. Added 36 workbook assertions across 12 months/3 document types plus real download browser checks and stale-link isolation. All data remain fictional; no official fund or bank import certification. Full CI remains unconfirmed.
+
+## Fund and tax export readiness guidance
+Seven private document routes now show the existing review-only file type, current verification limitation and three evidence requirements before opening an approved-month record. The guidance cannot unlock imports, change rates, certify dates, approve payroll or transmit money. Existing report/export engines and external acceptance blockers unchanged. Added pure assertions and private browser checks for all seven routes. Current official blank workbooks and authorized portal tests remain required; full CI pending.
