@@ -1,12 +1,13 @@
 // Local synthetic backup rehearsal only. No network, live export, restore
 // writes, or key persistence. Existing full-projection sandbox validator
-// and bounded ledger core validators remain authoritative. Payroll, inventory
+// bounded ledger core and inventory validators remain authoritative. Payroll
 // and private receipt subcollections are NOT supported by these envelopes.
 import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
 import {makeFinanceBackup,previewFinanceRestore} from './finance-backup-preview.mjs';
 import {makeBoundedLedgerBackup,previewBoundedLedgerRestore} from './finance-bounded-backup-preview.mjs';
+import {makeInventoryBackup,previewInventoryRestore} from './finance-inventory-backup-preview.mjs';
 import {financeStoragePaths} from './finance-storage-plan.mjs';
-const sandboxFormat='smss-encrypted-sandbox-backup-v1',boundedFormat='smss-encrypted-bounded-ledger-core-v1';
+const sandboxFormat='smss-encrypted-sandbox-backup-v1',boundedFormat='smss-encrypted-bounded-ledger-core-v1',inventoryFormat='smss-encrypted-inventory-sandbox-v1';
 const sandboxMax=2000000,boundedMax=16000000;
 const fail=()=>{throw Error('Encrypted finance backup verification failed');};
 const exact=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')===[...k].sort().join(',');
@@ -42,3 +43,6 @@ export function sealFinanceSandboxBackup(input){return seal(input,sandboxFormat,
 export function previewEncryptedFinanceSandboxRestore(input){return preview(input,sandboxFormat,sandboxMax,previewFinanceRestore);}
 export function sealBoundedLedgerBackup(input){return seal(input,boundedFormat,boundedMax,makeBoundedLedgerBackup);}
 export function previewEncryptedBoundedLedgerRestore(input){return preview(input,boundedFormat,boundedMax,previewBoundedLedgerRestore);}
+
+export function sealInventoryBackup(input){return seal(input,inventoryFormat,boundedMax,makeInventoryBackup);}
+export function previewEncryptedInventoryRestore(input){return preview(input,inventoryFormat,boundedMax,previewInventoryRestore);}
