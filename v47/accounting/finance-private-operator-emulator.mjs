@@ -5,6 +5,7 @@ import {isDeepStrictEqual} from 'node:util';
 import {verifyFinanceEmulatorToken} from './finance-auth-transaction-emulator.mjs';
 import {financeStoragePaths} from './finance-storage-plan.mjs';
 import {planBoundedOrdinary} from './finance-bounded-ordinary.mjs';
+import {reviewOrdinaryOperatorCapacity} from './finance-spark-capacity.mjs';
 import {buildPrivateFinanceReview,verifyPrivateFinanceReview} from './finance-private-operator-review.mjs';
 const deny=()=>{throw Error('Synthetic private finance review refused');};
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
@@ -29,13 +30,15 @@ export async function preparePrivateFinanceEmulatorReview({auth,db,idToken,schoo
   return buildPrivateFinanceReview({snapshot,privateKey,reviewedCommit,issuedAt:new Date().toISOString()});
  },{readOnly:true});
 }
-export async function rehearsePrivateFinanceApproval({auth,db,idToken,schoolId,fiscalYear,recordId,privateKey,request,ownerApproval,expectedCommit,remainingReads,remainingWrites}){
+export async function rehearsePrivateFinanceApproval({auth,db,idToken,schoolId,fiscalYear,recordId,privateKey,request,ownerApproval,expectedCommit,capacityEvidence}){
  const user=await verifyFinanceEmulatorToken({auth,db,idToken});
  if(!id(recordId)||fiscalYear!=='2083/84')deny();
  const p=financeStoragePaths(schoolId,fiscalYear);
+ reviewOrdinaryOperatorCapacity({capacityEvidence,schoolId,recordId,request,now:new Date().toISOString()});
  const committed=await db.runTransaction(async tx=>{
   const {snapshot,referencePath}=await snapshotFor({tx,db,p,schoolId,fiscalYear,uid:user.uid,recordId});
   const now=new Date().toISOString();
+  const {remainingReads,remainingWrites}=reviewOrdinaryOperatorCapacity({capacityEvidence,schoolId,recordId,request,now});
   const proof=verifyPrivateFinanceReview({request,ownerApproval,snapshot,privateKey,expectedCommit,now,remainingReads,remainingWrites});
   const {school,grant,year,record}=snapshot;
   const next=planBoundedOrdinary({schoolId,fiscalYear,school,grant,actorUid:user.uid,year,old:record,command:{action:'approve',recordId,expectedRevision:record.revision,expectedYearRevision:year.revision},serverTime:now});
@@ -50,7 +53,7 @@ export async function rehearsePrivateFinanceApproval({auth,db,idToken,schoolId,f
   for(const c of next.changes){if(c.op==='create')tx.create(db.doc(c.path),c.data);else tx.set(db.doc(c.path),c.data);}
   tx.create(db.doc(receiptPath),receipt);
   return {receipt,receiptPath,audit,record:next.record,year:next.year,referencePath,reference:snapshot.reference};
- });
+ },{maxAttempts:5});
  // If postflight is uncertain, fail closed; never retry the write blindly.
  await db.runTransaction(async tx=>{
   const paths=[committed.receiptPath,committed.audit.path,p.records+'/'+recordId,p.year,committed.referencePath];
@@ -58,5 +61,5 @@ export async function rehearsePrivateFinanceApproval({auth,db,idToken,schoolId,f
   const expected=[committed.receipt,committed.audit.data,committed.record,committed.year,committed.reference];
   if(values.some((v,i)=>!isDeepStrictEqual(v,expected[i])))throw Error('Synthetic commit postflight uncertain; inspect receipt before retry');
  },{readOnly:true});
- return {approvalDigest:committed.receipt.approvalDigest,rehearsalCommitted:true,postflightVerified:true,syntheticOnly:true,emulatorOnly:true,postingAuthorized:false,executionAllowed:false,liveQuotaVerified:false};
+ return {approvalDigest:committed.receipt.approvalDigest,rehearsalCommitted:true,postflightVerified:true,capacityReviewed:true,quotaReserved:false,syntheticOnly:true,emulatorOnly:true,postingAuthorized:false,executionAllowed:false,liveQuotaVerified:false};
 }
