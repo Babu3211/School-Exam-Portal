@@ -14,3 +14,13 @@ for(const p of [{...packet,rosterCount:1501},{...packet,confirmation:{...packet.
 }
 await assert.rejects(rehearseGithubApprovedPublication({...args,firestore:{projectId:'smss-exam-portal-v47'}}),/emulator required/);
 console.log('PASS exact GitHub owner approval contract: scope, commit, digest, expiry, declared budget, no live executor');
+
+// Invalid consent, scope and declared budget must stop before any database read.
+{
+ const {preflightGithubApprovedPublication}=await import('./server-github-publication-preflight.mjs');
+ let reads=0;const firestore={projectId:'smss-exam-portal-v47',doc(){reads++;throw Error('unexpected read')},runTransaction(){reads++;throw Error('unexpected transaction')}};
+ for(const patch of [{ownerApproval:null},{expectedCommit:'b'.repeat(40)},{remainingReadBudget:1},{now:'2026-12-01T00:00:00.000Z'}])await assert.rejects(preflightGithubApprovedPublication({...args,firestore,...patch}));
+ await assert.rejects(preflightGithubApprovedPublication({...args,firestore:{...firestore,projectId:'exam-portal-smss-95016'}}),/Exact approved Firestore project/);
+ assert.equal(reads,0);
+ console.log('PASS exact approval preflight refuses invalid consent, expiry, budget, commit and wrong project before any read');
+}
