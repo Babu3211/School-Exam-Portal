@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Build and validate isolated V47 assets
         run: |
           node v47/build-hosting.mjs
@@ -119,6 +121,9 @@ jobs:
           printf '%s' "$V47_SERVICE_ACCOUNT" > "$credential_file"
           export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
           unset V47_SERVICE_ACCOUNT
+          # Fresh read-only deployed fingerprint: do not refresh the preview
+          # if current project Rules differ from the tested repository Rules.
+          node v47/diagnostics/check-live-access.mjs --rules-only
           npx --yes firebase-tools@14.21.0 hosting:channel:deploy v47-test --project smss-exam-portal-v47 --config v47/firebase.json --expires 7d --non-interactive
           echo "Reviewed preview source: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           echo 'Dashboard acceptance: actual iPhone feedback, Verified active students by class chart; V46 screenshot-matched always-open full-width phone menu, two-column illustrated tiles and left desktop/tablet menu; owner-approved light sky-blue sidebar with Royal Blue lettering and section headers with school silhouette, five metric cards including verified Active Classes and retained V47 Subjects, original V46 Quick Menu before metrics and grouped reports, Admin progress notices, daily attendance totals and on-demand assessment record analytics with original V46 vertical blue-gradient charts and scoped historical result summary, desktop/laptop/mobile screenshots. Dashboard aggregates and history-specific tests are mandatory before deployment. Owner iPhone screenshot RGB(97,90,196) Namaste strip and RGB(236,236,248) page background matched; school-specific identity retained; optional migrated raster photo is scoped to the verified school and cleared with mobile navigation on logout. Main menu reuses matching Quick Access SVG artwork. Existing school-session and authorization boundaries retained.' >> "$GITHUB_STEP_SUMMARY"
@@ -139,3 +144,5 @@ jobs:
           echo 'Parent 6b18b27 actual Chromium 46555648052 passed incomplete active Settings refusal for both Draft and committed Grade Ledger/Sheet, cleared stale GPA, and disabled Excel/Print; marks-only configured subset remains supported. This preview reruns all existing security and browser gates. No production publication.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Read-only Hosting metadata diagnostic 46559943204 verified project, site and existing preview channel HTTP 200. One fresh preview deployment attempt after the earlier CLI failure; metadata access is not proof of write permission. Do not retry repeatedly or change IAM/billing if this fails.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Parent 827aa40 Browser 46563066879 passed simultaneous Teacher Draft revision and exact Admin Draft snapshot change refusal within the private review transaction, including cancel, confirm, repeat, unchanged official pointer and incomplete Settings grade refusal. Refresh isolated preview after passing current-head security and browser gates; no official publication.' >> "$GITHUB_STEP_SUMMARY"
+
+          echo 'Current-source preview refresh additionally requires the live Rules fingerprint match. Production release gate remains blocked; preview is not an operational cutover or official publication.' >> "$GITHUB_STEP_SUMMARY"
