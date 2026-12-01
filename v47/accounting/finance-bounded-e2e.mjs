@@ -926,4 +926,43 @@ try{
 
 
 
+
+ // Independent third synthetic school: intake rehearsal does not alter the
+ // already verified original backup tree or other school's sentinel.
+ const {rehearseApprovedIntakeEmulator}=await import('./finance-intake-approval-emulator.mjs');
+ const {Timestamp}=requireV47('firebase-admin/firestore');
+ const intakeSchool='000000053',intakeScope={schoolId:intakeSchool,fiscalYear},ip=financeStoragePaths(intakeSchool,fiscalYear);
+ await put(ip.school,{id:intakeSchool,active:true});
+ await put(ip.year,initializeBoundedYear({...intakeScope,asOf,accounts:accounts.map(a=>({...a,schoolId:intakeSchool})),budgets:budgets.map(b=>({...b,schoolId:intakeSchool}))}));
+ for(const [uid,role] of [['bounded-maker','accountant'],['bounded-head','approver']])await put(ip.grants+'/'+uid,{schoolId:intakeSchool,uid,role,active:true});
+ const pid='a'.repeat(32),dupId='b'.repeat(32),rejectId='c'.repeat(32);
+ const proposalPath=id=>ip.school+'/accounting_intake/'+id,decisionPath=id=>ip.school+'/accounting_intake_decisions/'+id;
+ const seedIntake=async(id,decision='approve')=>{
+  const common={...intakeScope,packetId:id,makerUid:'bounded-maker',approverUid:'bounded-head'},at=Timestamp.now();
+  await put(proposalPath(id),{...common,schema:'ordinary-intake-candidate-v1',createdAt:at,source:{kind:'income',amountPaisa:12345,date:'2083-04-01',reference:'INTAKE-SYNTHETIC-1',description:'Synthetic intake',cashAccountId:'bank',otherAccountId:'grant'}});
+  await put(decisionPath(id),{...common,decision,createdAt:at});
+ };
+ await seedIntake(pid);await seedIntake(dupId);await seedIntake(rejectId,'reject');
+ const cap=id=>({...capacityEvidence,usage:{...capacityEvidence.usage,observedAt:new Date().toISOString()},workloads:[{schoolId:intakeSchool,operationId:'intake-'+id,count:1,maxAttempts:5,unitCost:capVector(30,7,0,8388608),measurementReference:'Synthetic intake allowance'}]});
+ const intakeRun=(id=pid,revision=0,token=head,overrides={})=>rehearseApprovedIntakeEmulator({auth,db,idToken:token,request:{...intakeScope,packetId:id,expectedYearRevision:revision},capacityEvidence:cap(id),...overrides});
+ let ic=0;const ino=async f=>{await assert.rejects(f);ic++},iok=v=>{assert.ok(v);ic++};
+ await ino(()=>intakeRun(pid,0,maker));await ino(()=>intakeRun(pid,0,outsider));await ino(()=>intakeRun(rejectId));await ino(()=>intakeRun(pid,0,head,{capacityEvidence:null}));
+ await put(ip.grants+'/bounded-maker',{schoolId:intakeSchool,uid:'bounded-maker',role:'accountant',active:false});
+ await ino(()=>intakeRun());await put(ip.grants+'/bounded-maker',{schoolId:intakeSchool,uid:'bounded-maker',role:'accountant',active:true});
+ iok((await get(ip.year)).revision===0);
+ const outcomes=await Promise.allSettled([intakeRun(),intakeRun()]);
+ iok(outcomes.filter(x=>x.status==='fulfilled').length===1);
+ const result=outcomes.find(x=>x.status==='fulfilled').value;
+ iok(result.postflightVerified&&result.capacityReviewed&&!result.postingAuthorized&&!result.executionAllowed);
+ const savedIntakeYear=await get(ip.year);
+ iok(savedIntakeYear.revision===3&&savedIntakeYear.approvedCount===1&&savedIntakeYear.recordCount===1);
+ iok(savedIntakeYear.totals.find(x=>x.accountId==='grant').creditPaisa===12345);
+ iok((await db.collection(ip.audit).get()).size===3);
+ iok((await db.collection(ip.records).get()).size===1);
+ iok((await db.collection(ip.year+'/intake_rehearsal_receipts').get()).size===1);
+ await ino(()=>intakeRun(pid,3));await ino(()=>intakeRun(dupId,3));await ino(()=>intakeRun(rejectId,3));
+ assert.deepEqual(await get(ip.year),savedIntakeYear);ic++;
+ iok((await get(other.year)).marker==='untouched');
+ discoveredYearDocs.clear();await collectYearTree(db.doc(p.year));assert.deepEqual(discoveredYearDocs,fullYearDocs);ic++;
+ console.log('PASS '+ic+' private intake atomic receipt, duplicate reference and replay rejection, and school isolation assertions');
 }finally{for(const a of apps)await deleteClient(a);await db.terminate();await deleteApp(app);}
