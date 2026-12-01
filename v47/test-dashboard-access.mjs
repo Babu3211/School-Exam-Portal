@@ -106,14 +106,14 @@ const financeGroups=[
 ];
 let academicHtml=html,lastGroup=-1;
 for(const g of financeGroups){
- const groups=[...html.matchAll(new RegExp('<details id="'+g.id+'" name="financeNavigation">[\\s\\S]*?<\\/details>','g'))];
+ const groups=[...html.matchAll(new RegExp('<details id="'+g.id+'" name="financeNavigation">[\\s\\S]*?<\\/div><\\/details>','g'))];
  assert.equal(groups.length,1,'Exactly one '+g.title+' disclosure');
  const group=groups[0][0],summary=group.match(/<summary>[\s\S]*?<\/summary>/)?.[0];
  assert.ok(summary);assert.match(summary,/class="sidebar-icon" data-quick-icon="other"/);assert.ok(summary.endsWith(g.title+'</summary>'));
  assert.ok(group.includes('class="portal-submenu"'));
  const links=[...group.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map(m=>m[0]);
  assert.equal(links.length,g.hashes.length);
- if(g.id==='accountingMenu'){assert.doesNotMatch(group,/Accounting Dashboard|लेखा ड्यासबोर्ड/);for(const link of links){assert.match(link,/>[A-Za-z][^<]*<span lang="ne" class="accounting-menu-ne">[^<]*[\u0900-\u097f][^<]*<\/span><\/a>/,'English and Nepali label required');}assert.equal((group.match(/class="portal-menu-label">[^<]*<span lang="ne"/g)??[]).length,4);}
+ if(g.id==='accountingMenu'){assert.doesNotMatch(group,/Accounting Dashboard|लेखा ड्यासबोर्ड/);for(const link of links){assert.match(link,/>[A-Za-z][^<]*<span lang="ne" class="accounting-menu-ne">[^<]*[\u0900-\u097f][^<]*<\/span><\/a>/,'English and Nepali label required');}const subgroups=[...group.matchAll(/<details class="accounting-subgroup" name="accountingCategories"(?: open)?><summary><span class="accounting-group-title">([^<]+)<span lang="ne" class="accounting-menu-ne">([^<]+)<\/span><\/span><\/summary>([\s\S]*?)<\/details>/g)];assert.equal(subgroups.length,4);assert.deepEqual(subgroups.map(m=>(m[3].match(/<a\b/g)??[]).length),[9,11,8,3]);assert.equal((group.match(/name="accountingCategories" open/g)??[]).length,1);}
  for(const [i,link] of links.entries()){
   assert.match(link,/data-school-module\b/);assert.match(link,/data-required-role="school_admin"/);assert.match(link,/aria-disabled="true"/);assert.match(link,/tabindex="-1"/);assert.match(link,/class="locked"/);
   assert.ok(link.includes('href="./accounting/'+g.file+g.hashes[i]+'"'),'Missing exact guarded destination '+g.hashes[i]);
