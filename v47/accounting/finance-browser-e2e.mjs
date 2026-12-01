@@ -54,7 +54,7 @@ try{
   if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE,FINANCE_ANNUAL_PAYROLL_ROUTE,FINANCE_BANK_EVIDENCE_READ_ROUTE,FINANCE_BANK_EVIDENCE_WRITE_ROUTE,FINANCE_FUND_EVIDENCE_READ_ROUTE,FINANCE_FUND_EVIDENCE_WRITE_ROUTE,FINANCE_PAYROLL_JOURNAL_ROUTE,FINANCE_FUND_ID_READ_ROUTE,FINANCE_FUND_ID_WRITE_ROUTE,FINANCE_IDENTIFIED_FUND_ROUTE,FINANCE_IRD_REVIEW_ROUTE,FINANCE_PAYROLL_LEDGER_ROUTE].includes(req.url))return financeHttp(req,res);
   try{
    const path=(req.url??'').split('?')[0].slice(1);
-   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs','accounting/nepal-payroll-documents-ui.mjs','accounting/nepal-legacy-excel-review.mjs','accounting/nepal-payroll-epf-fatwari-review.mjs','accounting/nepal-payroll-ssf-collection-review.mjs','accounting/nepal-payroll-teacher-insurance-fatwari-review.mjs','accounting/nepal-payroll-monthly-documents.mjs','accounting/nepal-payroll-2083.mjs','accounting/nepal-payroll-bank-settings-ui.mjs','accounting/nepal-salary-demand-draft.mjs','accounting/nepal-payroll-annual-summary.mjs','accounting/nepal-payroll-bank-evidence-ui.mjs','accounting/nepal-payroll-fund-evidence-ui.mjs','accounting/nepal-payroll-journal-report.mjs','accounting/nepal-payroll-cashbook-draft.mjs'].includes(path)){
+   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs','accounting/nepal-payroll-documents-ui.mjs','accounting/nepal-legacy-excel-review.mjs','accounting/nepal-payroll-epf-fatwari-review.mjs','accounting/nepal-payroll-ssf-collection-review.mjs','accounting/nepal-payroll-teacher-insurance-fatwari-review.mjs','accounting/nepal-payroll-savings-growth-fatwari-review.mjs','accounting/nepal-payroll-monthly-documents.mjs','accounting/nepal-payroll-2083.mjs','accounting/nepal-payroll-bank-settings-ui.mjs','accounting/nepal-salary-demand-draft.mjs','accounting/nepal-payroll-annual-summary.mjs','accounting/nepal-payroll-bank-evidence-ui.mjs','accounting/nepal-payroll-fund-evidence-ui.mjs','accounting/nepal-payroll-journal-report.mjs','accounting/nepal-payroll-cashbook-draft.mjs'].includes(path)){
     res.setHeader('Content-Type',path.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');
     return res.end(await readFile(join('v47',path)));
    }
@@ -474,6 +474,32 @@ try{
  insRev++;await pmp.locator('#pdExcel').click();await pmp.locator('#pdStatus').getByText(/कागजात बनाउन अनुमति/).waitFor();insok(await pmp.locator('#pdExcel').isDisabled());insok(await pmp.locator('#insRows article').count()===0);
  insok(insReads>=6);await pmp.unroute(epfPath,insStub);insok((await db.doc(payrollYear).get()).data().revision===0);
  console.log('PASS '+insChecks+' insurance Annex 2 browser review assertions (populated response fixture; real empty/role denial)');
+ let kbbChecks=0;const kbok=x=>{assert.ok(x);kbbChecks++};
+ await pmp.locator('#pdKind').selectOption('savingsFatwari');await pmp.locator('#pdLoad').click();
+ await pmp.locator('#pdStatus').getByText(/कर्मचारी वा प्रमाणित सदस्य नम्बर बाँकी/).waitFor();kbok(await pmp.locator('#pdExcel').isDisabled());
+ await pab.locator('#pdKind').selectOption('savingsFatwari');await pab.locator('#pdLoad').click();
+ await pab.locator('#pdStatus').getByText(/कागजात बनाउन अनुमति/).waitFor();kbok(await pab.locator('#pdExcel').isDisabled());
+ let kbbRev=10,kbbReads=0;
+ const kbbStub=async route=>{
+  const q=route.request().postDataJSON();assert.equal(q.schoolId,other);assert.equal(q.fiscalYear,fy);assert.equal(q.month,'2083-04');assert.equal(q.fundId,'savingsGrowth');kbbReads++;
+  const report={fundId:'savingsGrowth',filename:'entry-draft-savingsGrowth-2083-04.xlsx',participantCount:1,identifierCount:1,missingIdentifierCount:0,employeePaisa:100050,employerPaisa:0,totalPaisa:100050,officialImportVerified:false,uploadReady:false,postingAuthorized:false,paymentAuthorized:false,rows:[[1,'Teacher','Synthetic A','001KBB0001',1000.50,0,1000.50]]};
+  await route.fulfill({contentType:'application/json',body:JSON.stringify({format:'smss-identified-fund-sheet-v1',schoolId:other,fiscalYear:fy,month:'2083-04',monthName:'श्रावण',role:'accountant',schoolName:'Synthetic School',schoolAddress:'Synthetic Address',revision:kbbRev,complete:true,emulatorOnly:true,postingAuthorized:false,paymentAuthorized:false,report})});
+ };
+ await pmp.route(epfPath,kbbStub);await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/बचत वृद्धि मञ्जुरी प्रमाण भरेर/).waitFor();
+ kbok((await pmp.locator('#kbbRows').textContent()).includes('001KBB0001'));kbok(await pmp.locator('#kbbDeposit').isHidden());
+ await pmp.locator('#kbbOffice').fill('0012');await pmp.locator('#kbbRows [data-field=consent]').fill('1000.49');await pmp.locator('#kbbRows [data-field=reference]').fill('Synthetic consent');await pmp.locator('#kbbRows [data-field=membership]').selectOption('existing');
+ await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/कागजात बनाउन अनुमति/).waitFor();kbok(await pmp.locator('#pdExcel').isDisabled());
+ await pmp.locator('#kbbRows [data-field=consent]').fill('1000.50');await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/बचत वृद्धि प्रविष्टि तयारी मस्यौदा/).waitFor();
+ const kdl=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();const kf=await kdl;kbok(kf.suggestedFilename()==='savings-growth-entry-review-2083-04.xlsx');kbok((await readFile(await kf.path())).subarray(0,2).toString()==='PK');
+ await pmp.locator('#kbbStage').selectOption('deposit');kbok(await pmp.locator('#pdExcel').isDisabled());kbok(await pmp.locator('#kbbDeposit').isVisible());
+ for(const [key,value] of Object.entries({kbbEntry:'000123',kbbDate:'2083-05-01',kbbVoucher:'Synthetic voucher',kbbAmount:'1000.50'}))await pmp.locator('#'+key).fill(value);
+ await pmp.locator('#kbbMethod').selectOption('SUTRA');await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/बचत वृद्धि दाखिला रुजु मस्यौदा/).waitFor();
+ kbok((await pmp.locator('#pdPreview').textContent()).includes('000123'));
+ const kd=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();const kdf=await kd;kbok(kdf.suggestedFilename()==='savings-growth-deposit-review-2083-04.xlsx');
+ kbbRev++;await pmp.locator('#pdExcel').click();await pmp.locator('#pdStatus').getByText(/कागजात बनाउन अनुमति/).waitFor();kbok(await pmp.locator('#pdExcel').isDisabled());kbok(await pmp.locator('#kbbRows article').count()===0);kbok(await pmp.locator('#kbbEntry').inputValue()==='');
+ kbok(kbbReads>=7);await pmp.unroute(epfPath,kbbStub);kbok((await db.doc(payrollYear).get()).data().revision===0);
+ console.log('PASS '+kbbChecks+' KBB entry/deposit browser review assertions (populated response fixture; real empty/role denial)');
+
 
 
 
