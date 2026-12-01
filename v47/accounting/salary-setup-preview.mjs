@@ -67,6 +67,7 @@ function salaryView(view,scroll=true){
  for(const b of salaryMenu.querySelectorAll('button[data-salary-view]'))b.setAttribute('aria-pressed',String(b===button));
  button.closest('details').open=true;
  el('salaryRestrictedReport').hidden=true;
+ if(!sampleReports.supports(view))sampleReports.hide();
  for(const row of document.querySelectorAll('.salary-component-selected'))row.classList.remove('salary-component-selected');
  if(view.startsWith('restricted-')){el('salaryRestrictedTitle').textContent=button.childNodes[0].textContent+' — '+button.querySelector('.salary-menu-ne').textContent;el('salaryRestrictedReport').hidden=false;if(scroll)el('salaryRestrictedReport').scrollIntoView({block:'start'});return;}
  if(sampleReports.supports(view)){sampleReports.show(view,scroll);return;}
