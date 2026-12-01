@@ -35,6 +35,7 @@ export function mountPrivateIntake({getContext,verify,isBusy,lock}){
  function options(id,rows){const old=val(id);el(id).replaceChildren(...rows.map(a=>{const o=document.createElement('option');o.value=a.id;o.textContent=a.name;return o;}));if(rows.some(a=>a.id===old))el(id).value=old;}
  function accounts(){const c=getContext();if(!allowed(c))return;const rows=c.snapshot.accounts;options('intakeCash',rows.filter(a=>['cash','bank'].includes(a.type)));options('intakeAccount',rows.filter(a=>a.type===val('intakeKind')));}
  function buttonState(){const c=getContext(),busy=isBusy(),ready=allowed(c);
+  for(const field of root.querySelectorAll('input,select'))field.disabled=busy||!ready;
   el('intakeSubmit').disabled=busy||!ready||!!pendingId;
   el('intakeNew').disabled=busy||!ready;
   el('intakeLoad').disabled=busy||!ready;
@@ -46,7 +47,7 @@ export function mountPrivateIntake({getContext,verify,isBusy,lock}){
   el('intakeDecision').hidden=!can;
   el('intakeApprove').disabled=busy||!can;el('intakeReject').disabled=busy||!can;
  }
- function show(){const c=getContext();root.hidden=!allowed(c);el('intakeEntry').hidden=!allowed(c)||c.session.role!=='accountant';if(allowed(c))accounts();buttonState();}
+ function show(){const c=getContext();root.hidden=!allowed(c);if(!allowed(c)){clearQueue();clearLoaded();}el('intakeEntry').hidden=!allowed(c)||c.session.role!=='accountant';if(allowed(c))accounts();buttonState();}
  function reset(){epoch++;pendingId=null;clearLoaded();clearQueue();el('intakeEntry').reset();el('intakeLookup').reset();el('intakeNew').hidden=true;say('');root.open=false;root.hidden=true;buttonState();}
  async function guarded(fn){
   const c=getContext(),generation=epoch;if(isBusy()||!allowed(c))return;
