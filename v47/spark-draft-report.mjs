@@ -35,6 +35,9 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
  const roster=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
  if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in Draft roster');
  const scope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:await subjectsQuery()});const subjects=scope.subjects;
+ // Marks-only reviews intentionally use the configured subset. A full GPA
+ // or Grade Sheet must never silently omit an active subject with no Settings.
+ if(configuredMarks!==true&&scope.unconfiguredCount>0)throw Object.assign(Error('Incomplete active subject settings for grade report'),{code:'smss/report-settings-missing',missingSubjectCount:scope.unconfiguredCount});
  if(subjects.length>30)throw Error('Configured report exceeds 30 subjects');
  if(!subjects.length)throw Object.assign(Error('No active examination settings for selected class and term'),{code:'smss/report-settings-missing'});
  onProgress('Checking '+subjects.length+' subject Drafts for '+roster.count+' students');

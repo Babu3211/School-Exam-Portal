@@ -35,6 +35,8 @@ export function neError(error){
   if(c&&Number.isSafeInteger(c.students)&&c.students>=1&&c.students<=1500&&Number.isSafeInteger(c.subjects)&&c.subjects>=1&&c.subjects<=30&&Number.isSafeInteger(c.records)&&c.records>=0&&c.records<=30000&&c.expected===c.students*c.subjects&&c.records!==c.expected)
    return 'पूर्ण Grade Preview तयार भएन। '+c.students+' विद्यार्थी, '+c.subjects+' विषय, '+c.records+' अङ्क अभिलेख उपलब्ध छन्। पूर्ण कक्षा–विषय तालिकाको आधार '+c.expected+' अभिलेख हो। वैकल्पिक विषय र परीक्षा छनोटसमेत जाँच्नुहोस्।';
  }
+ if(code==='smss/report-settings-missing'&&Number.isSafeInteger(error?.missingSubjectCount)&&error.missingSubjectCount>0&&error.missingSubjectCount<=100)
+  return error.missingSubjectCount+' सक्रिय विषयको Assessment Settings तयार छैन। पूर्ण Grade Ledger, GPA र Grade Sheet रोकिएको छ। School Admin ले Settings पूरा गर्नुहोस्। Historical Reference वा Settings भएका विषयको Mark Ledger छुट्टै हेर्न सकिन्छ।';
  if(Object.hasOwn(errors,code))return errors[code];
  const message=typeof error==='string'?error:error?.message;
  if(typeof message==='string'&&Object.hasOwn(exact,message))return exact[message];
