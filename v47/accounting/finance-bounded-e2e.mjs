@@ -1,3 +1,5 @@
+import {validateCombinedPayrollBackup,PAYROLL_BACKUP_COLLECTIONS} from './finance-combined-payroll-backup-preview.mjs';
+import {sealCombinedPayrollBackup,previewEncryptedCombinedPayrollRestore} from './finance-encrypted-backup-preview.mjs';
 import {validateBankDirectoryBackup} from './finance-bank-directory-backup-preview.mjs';
 import {validateSalaryProfileBackup} from './finance-salary-profile-backup-preview.mjs';
 import {validateFundIdentifierBackup} from './finance-fund-id-backup-preview.mjs';
@@ -676,6 +678,44 @@ try{
  mbn(()=>validateFundIdentifierBackup(corruptMemberBackup(a=>a.documents.set(policyPath+'/unknown/doc',{...scope}))));
  assert.deepEqual(memberBackupArgs,memberBackupBefore);memberBackupChecks++;
  console.log('PASS '+memberBackupChecks+' authenticated synthetic member identifier backup and unique index assertions');
+ // Enumerate actual direct payroll collections in this isolated emulator.
+ // Do not silently filter unknown collections out of the combined snapshot.
+ let combinedPayrollChecks=0;const cpok=x=>{assert.ok(x);combinedPayrollChecks++},cpno=fn=>{assert.throws(fn);combinedPayrollChecks++};
+ const combinedPayrollDocs=new Map([[policyPath,await get(policyPath)]]);
+ for(const collection of await db.doc(policyPath).listCollections()){
+  cpok(PAYROLL_BACKUP_COLLECTIONS.includes(collection.id));
+  for(const d of (await collection.get()).docs){
+   cpok((await d.ref.listCollections()).length===0);
+   combinedPayrollDocs.set(d.ref.path,d.data());
+  }
+ }
+ const combinedPayrollArgs={...scope,documents:combinedPayrollDocs},combinedPayrollBefore=structuredClone(combinedPayrollDocs);
+ const combinedPayrollReview=validateCombinedPayrollBackup(combinedPayrollArgs);
+ cpok(combinedPayrollReview.auditCount===combinedPayrollDocs.get(policyPath).revision);
+ cpok(combinedPayrollReview.documentCount===combinedPayrollDocs.size);
+ cpok(combinedPayrollReview.reviews.members.approvedCount===6);
+ cpok(combinedPayrollReview.reviews.profiles.approvedCount===2);
+ cpok(combinedPayrollReview.reviews.bank.approvedCount===3);
+ cpok(combinedPayrollReview.allSuppliedDocumentsReconciled===true&&combinedPayrollReview.actualRestoreVerified===false);
+ const combinedKey=payrollBackupRandomBytes(32).toString('hex'),combinedEnvelope=sealCombinedPayrollBackup({...combinedPayrollArgs,privateKey:combinedKey});
+ const combinedTarget=new Map([[other.year,{marker:'untouched'}]]),combinedRestoreArgs={...scope,envelope:combinedEnvelope,privateKey:combinedKey,targetDocuments:combinedTarget};
+ const combinedReview=previewEncryptedCombinedPayrollRestore(combinedRestoreArgs);
+ cpok(combinedReview.encryptedEnvelopeVerified===true&&combinedReview.documentCount===combinedPayrollReview.documentCount&&combinedReview.fullProductionBackupVerified===false);
+ cpok(!combinedEnvelope.includes('012345678')&&!combinedEnvelope.includes('00001234')&&!combinedEnvelope.includes(combinedKey));
+ const corruptCombined=fn=>{const documents=structuredClone(combinedPayrollDocs);fn(documents);return {...scope,documents};};
+ cpno(()=>validateCombinedPayrollBackup(corruptCombined(d=>d.get(policyPath).revision++)));
+ cpno(()=>validateCombinedPayrollBackup(corruptCombined(d=>d.delete(memberRecordPath))));
+ cpno(()=>validateCombinedPayrollBackup(corruptCombined(d=>d.set(policyPath+'/unexpected/doc',{...scope}))));
+ cpno(()=>previewEncryptedCombinedPayrollRestore({...combinedRestoreArgs,targetDocuments:combinedPayrollDocs}));
+ cpno(()=>previewEncryptedCombinedPayrollRestore({...combinedRestoreArgs,schoolId:'000000052'}));
+ cpno(()=>previewEncryptedPayrollCoreRestore(combinedRestoreArgs));
+ cpno(()=>previewEncryptedCombinedPayrollRestore({...combinedRestoreArgs,privateKey:payrollBackupRandomBytes(32).toString('hex')}));
+ const alteredCombined=JSON.parse(combinedEnvelope),combinedTag=Buffer.from(alteredCombined.tag,'base64');combinedTag[0]^=1;alteredCombined.tag=combinedTag.toString('base64');
+ cpno(()=>previewEncryptedCombinedPayrollRestore({...combinedRestoreArgs,envelope:JSON.stringify(alteredCombined)}));
+ assert.deepEqual(combinedPayrollDocs,combinedPayrollBefore);combinedPayrollChecks++;
+ cpok(combinedTarget.size===1&&combinedTarget.get(other.year).marker==='untouched');
+ console.log('PASS '+combinedPayrollChecks+' combined payroll subtree enumeration, revision reconciliation and encrypted restore preview assertions');
+
 
 
 
