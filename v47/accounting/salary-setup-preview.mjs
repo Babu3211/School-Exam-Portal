@@ -60,5 +60,5 @@ const table=document.createElement('table');table.className='salary-table';const
 periodFields();
 const salaryMenu=el('salarySubmenu');salaryMenu.hidden=false;
 function salaryView(view,scroll=true){const sections={staff:['payrollSettings','psStaffMaster'],scale:['scaleRevisionPanel','scaleRevisionPanel'],category:['payrollSettings','psCategoryTemplates'],deductions:['payrollSettings','psComponentCatalog'],monthly:['simpleMonthly','simpleMonthly']},pair=sections[view];if(!pair)return;for(const b of salaryMenu.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.salaryView===view));const parent=el(pair[0]),target=el(pair[1]);parent.open=true;if(target.tagName==='DETAILS')target.open=true;if(scroll)target.scrollIntoView({block:'start'});}
-for(const b of salaryMenu.querySelectorAll('button'))b.addEventListener('click',()=>salaryView(b.dataset.salaryView));const initial=location.hash.slice(1);salaryView(initial||'staff',false);if(initial&&initial!=='staff')queueMicrotask(()=>salaryView(initial));
+for(const b of salaryMenu.querySelectorAll('button'))b.addEventListener('click',()=>salaryView(b.dataset.salaryView));const initial=location.hash.slice(1);salaryView(initial||'staff',false);if(initial&&initial!=='staff')requestAnimationFrame(()=>salaryView(initial));
 }

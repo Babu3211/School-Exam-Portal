@@ -98,27 +98,31 @@ for(const id of ['dashboardClassAnalytics','dashboardCurrentAttendance','recentA
 const originalOrder=['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'];
 assert.ok(originalOrder.every((id,i)=>i===0||html.indexOf('id="'+id+'"')>html.indexOf('id="'+originalOrder[i-1]+'"')),'V46 panel order followed by V47 additional panels');
 assert.equal((html.match(/class="module-icon icon-/g)??[]).length,16);
-// Accounting adds exactly one separately guarded sidebar destination.
-// Preserve the original thirteen sidebar icons and the entire V46 quick menu.
-const accountingLinks=[...html.matchAll(/<a\b[^>]*href="\.\/accounting\/dashboard-preview\.html"[^>]*>[\s\S]*?<\/a>/g)];
-assert.equal(accountingLinks.length,1,'Exactly one Accounting main-menu link');
-const accountingLink=accountingLinks[0][0];
-assert.match(accountingLink,/data-school-module\b/);
-assert.match(accountingLink,/data-required-role="school_admin"/);
-assert.match(accountingLink,/aria-disabled="true"/);
-assert.match(accountingLink,/tabindex="-1"/);
-assert.match(accountingLink,/class="sidebar-icon" data-quick-icon="other"/);
-assert.match(accountingLink,/>Accounting<\/a>$/);
-assert.ok(html.indexOf(accountingLink)>html.indexOf('id="schoolModuleNavigation"')&&html.indexOf(accountingLink)<html.indexOf('</nav>',html.indexOf('id="schoolModuleNavigation"')));
-const salaryLinks=[...html.matchAll(/<a\b[^>]*href="\.\/accounting\/salary-setup-preview\.html"[^>]*>[\s\S]*?<\/a>/g)];
-assert.equal(salaryLinks.length,1,'Separate Salary Setup main-menu link');
-const salaryLink=salaryLinks[0][0];
-assert.match(salaryLink,/data-school-module\b/);assert.match(salaryLink,/data-required-role="school_admin"/);assert.match(salaryLink,/aria-disabled="true"/);assert.match(salaryLink,/tabindex="-1"/);assert.match(salaryLink,/>Salary Setup<\/a>$/);
-assert.ok(html.indexOf(salaryLink)>html.indexOf('id="schoolModuleNavigation"')&&html.indexOf(salaryLink)<html.indexOf(accountingLink));
-const academicHtml=html.replace(accountingLink,'').replace(salaryLink,'');
+// Preserve the original academic navigation and access checks. Finance now has
+// two mutually exclusive native disclosures instead of two single links.
+const financeGroups=[
+ {id:'salaryMenu',title:'Salary Setup',file:'salary-setup-preview.html',hashes:['','#staff','#scale','#category','#deductions','#monthly']},
+ {id:'accountingMenu',title:'Accounting',file:'dashboard-preview.html',hashes:['','#entry','#reports','#income-expense','#bank','#inventory','#payroll','#review','#audit','#import','#settings']}
+];
+let academicHtml=html,lastGroup=-1;
+for(const g of financeGroups){
+ const groups=[...html.matchAll(new RegExp('<details id="'+g.id+'" name="financeNavigation">[\\s\\S]*?<\\/details>','g'))];
+ assert.equal(groups.length,1,'Exactly one '+g.title+' disclosure');
+ const group=groups[0][0],summary=group.match(/<summary>[\s\S]*?<\/summary>/)?.[0];
+ assert.ok(summary);assert.match(summary,/class="sidebar-icon" data-quick-icon="other"/);assert.ok(summary.endsWith(g.title+'</summary>'));
+ assert.ok(group.includes('class="portal-submenu"'));
+ const links=[...group.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map(m=>m[0]);
+ assert.equal(links.length,g.hashes.length);
+ for(const [i,link] of links.entries()){
+  assert.match(link,/data-school-module\b/);assert.match(link,/data-required-role="school_admin"/);assert.match(link,/aria-disabled="true"/);assert.match(link,/tabindex="-1"/);assert.match(link,/class="locked"/);
+  assert.ok(link.includes('href="./accounting/'+g.file+g.hashes[i]+'"'),'Missing exact guarded destination '+g.hashes[i]);
+ }
+ assert.equal((html.match(new RegExp('href="\\./accounting/'+g.file.replace('.','\\.')+'(?:#[^"]*)?"','g'))??[]).length,g.hashes.length);
+ const position=html.indexOf(group),nav=html.indexOf('id="schoolModuleNavigation"');assert.ok(position>nav&&position<html.indexOf('</nav>',nav)&&position>lastGroup);lastGroup=position;academicHtml=academicHtml.replace(group,'');
+}
 assert.equal((html.match(/class="sidebar-icon"/g)??[]).length,15);
-console.log('PASS separate admin-gated Salary Setup and Accounting; unchanged academic sidebar');
 assert.equal((academicHtml.match(/class="sidebar-icon"/g)??[]).length,13);
+console.log('PASS two independent admin-gated finance disclosures, all 17 exact submenu routes, unchanged academic sidebar');
 assert.doesNotMatch(html,/<span class="module-icon[^>]*><svg/);
 for(const icon of ['⚡','🏫','🎓','📝','👩‍🏫','✍️','📅','📈','⚙️','📋','📊'])assert.ok(html.includes(icon),'Missing familiar icon '+icon);
 console.log('PASS familiar V46 emoji icons; compact V47 layout and access guards retained');
