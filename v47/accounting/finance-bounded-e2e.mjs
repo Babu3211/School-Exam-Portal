@@ -11,6 +11,7 @@ import {epfFatwariReviewWorkbook} from './nepal-payroll-epf-fatwari-review.mjs';
 import {ssfCollectionReview} from './nepal-payroll-ssf-collection-review.mjs';
 import {teacherInsuranceFatwariReview} from './nepal-payroll-teacher-insurance-fatwari-review.mjs';
 import {savingsGrowthFatwariReview} from './nepal-payroll-savings-growth-fatwari-review.mjs';
+import {citizenPensionContributionReview} from './nepal-payroll-cit-pension-review.mjs';
 import {preparePayrollPostingRehearsal,commitPayrollPostingRehearsal} from './nepal-payroll-posting-emulator.mjs';
 import {commitPayrollFundEvidence,readPayrollFundEvidence} from './nepal-payroll-fund-evidence-emulator.mjs';
 import {commitPayrollBankEvidence,readPayrollBankEvidence} from './nepal-payroll-bank-evidence-emulator.mjs';
@@ -492,6 +493,33 @@ try{
  const kbbXlsx=excelWorkbook(kbbDepositReview.headers,kbbDepositReview.rows,{sheetName:kbbDepositReview.sheetName});kbok(Buffer.from(await kbbXlsx.arrayBuffer()).subarray(0,2).toString()==='PK');
  await kbno(()=>kbbRead(audit));await kbno(()=>kbbRead(outsider));assert.deepEqual(await get(p.year),chart);kbbChecks++;
  console.log('PASS '+kbbChecks+' authenticated KBB register and approved member to entry/deposit review assertions');
+ // Separate month and fund: voluntary CIT pension is not government pension.
+ let citChecks=0;const ctok=x=>{assert.ok(x);citChecks++},ctno=async f=>{await assert.rejects(f);citChecks++};
+ const citMonth='2083-07',citRule=(componentId,amountPaisa)=>({componentId,method:'fixed',amountPaisa,reference:'Synthetic approved voluntary contribution',prorate:false,month:citMonth});
+ const citSource={...input,month:citMonth,reference:'cit-teacher-month',adjustments:[citRule('citPensionEmployee',50000),citRule('citPensionEmployer',25000)],funding:[{id:'grant',type:'federal',reference:'Synthetic grant',amountPaisa:5791980}]};
+ const citEcd={...secondInput,month:citMonth,reference:'cit-ecd-month'};
+ const citRead=token=>readIdentifiedFundSheetEmulator({auth,db,idToken:token,request:{...scope,month:citMonth,fundId:'citPension'}});
+ for(const [recordId,source] of [['cit-teacher-month',citSource],['cit-ecd-month',citEcd]]){
+  const run=(token,action,expectedRevision)=>commitAuxiliaryEmulator({auth,db,idToken:token,request:{...scope,module:'payroll',recordId,action,expectedRevision,...(action==='create'?{source}:{})}});
+  await run(maker,'create',0);await run(maker,'submit',1);await run(head,'approve',2);
+  if(recordId==='cit-teacher-month')await ctno(()=>citRead(maker));
+ }
+ const beforeCit=await citRead(maker);ctok(beforeCit.report.missingIdentifierCount===1);ctok(beforeCit.report.employeePaisa===50000);ctok(beforeCit.report.employerPaisa===25000);
+ const citId=(token,action,expectedRevision,proposal=null)=>commitFundIdentifierEmulator({auth,db,idToken:token,request:{...scope,staffId:'teacher1',kind:'citPension',action,expectedRevision,proposal}});
+ await citId(maker,'draft',0,{number:'000901',evidenceReference:'Synthetic voluntary pension membership'});await citId(maker,'submit',1);await ctno(()=>citId(maker,'approve',2));await citId(head,'approve',2);
+ const actualCit=await citRead(maker);ctok(actualCit.report.identifierCount===1);ctok(actualCit.report.rows[0][3]==='000901');ctok(actualCit.report.totalPaisa===75000);
+ const govtPension=await readIdentifiedFundSheetEmulator({auth,db,idToken:maker,request:{...scope,month:citMonth,fundId:'pension'}});ctok(govtPension.report.participantCount===0);
+ const citDetails=[{memberId:'000901',frequency:'quarterly',fromMonth:citMonth,toMonth:'2083-09',consentedPaisa:50000,consentReference:'Synthetic consent',employerAuthorization:'Synthetic institution approval'}];
+ const citArgs={report:actualCit.report,month:citMonth,details:citDetails},citEntry=citizenPensionContributionReview(citArgs);
+ ctok(citEntry.stage==='entry-review');ctok(citEntry.totalPaisa===75000);ctok(citEntry.rows[0][0]==='000901');ctok(citEntry.rows[0][7]===750);
+ const citDeposit={depositDate:'2083-08-01',confirmedPaisa:75000,reference:'Synthetic pension receipt'};
+ const citReview=citizenPensionContributionReview({...citArgs,deposit:citDeposit});ctok(citReview.stage==='deposit-review');ctok(citReview.uploadReady===false);ctok(citReview.statutoryRatesVerified===false);
+ assert.throws(()=>citizenPensionContributionReview({...citArgs,details:[{...citDetails[0],employerAuthorization:''}]}));citChecks++;
+ assert.throws(()=>citizenPensionContributionReview({...citArgs,deposit:{...citDeposit,confirmedPaisa:74999}}));citChecks++;
+ const citXlsx=excelWorkbook(citReview.headers,citReview.rows,{sheetName:citReview.sheetName});ctok(Buffer.from(await citXlsx.arrayBuffer()).subarray(0,2).toString()==='PK');
+ await ctno(()=>citRead(audit));await ctno(()=>citRead(outsider));assert.deepEqual(await get(p.year),chart);citChecks++;
+ console.log('PASS '+citChecks+' authenticated CIT pension register, approved member, separate government pension and review assertions');
+
 
 
 
