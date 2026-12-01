@@ -94,8 +94,8 @@ jobs:
         run: |
           node v47/test-hosting-bundle.mjs
           node v47/test-dashboard-access.mjs
-          grep -q 'href="./accounting/dashboard-preview.html"' v47/dist/index.html
-          grep -q 'href="./accounting/salary-setup-preview.html"' v47/dist/index.html
+          grep -q 'href="./accounting/dashboard-preview.html#entry"' v47/dist/index.html
+          grep -q 'href="./accounting/salary-setup-preview.html#staff"' v47/dist/index.html
           grep -q 'id="accountingWorkspace" hidden inert' v47/dist/accounting/salary-setup-preview.html
           grep -q 'id="accountingWorkspace" hidden inert' v47/dist/accounting/dashboard-preview.html
           test ! -f v47/dist/accounting/finance-private-intake-ui.mjs
