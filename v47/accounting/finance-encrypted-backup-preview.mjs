@@ -63,3 +63,7 @@ export function previewEncryptedUnifiedYearCoreRestore(input){return preview(inp
 
 export function sealYearPostingBackup(input){return seal(input,yearPostingFormat,yearPostingMax,scope=>makeYearPostingBackup({...scope,mapping:input.mapping}));}
 export function previewEncryptedYearPostingRestore(input){return preview(input,yearPostingFormat,yearPostingMax,previewYearPostingRestore);}
+
+import {makeIntakeLedgerBackup,previewIntakeLedgerRestore} from './finance-intake-backup-preview.mjs';
+export function sealIntakeLedgerBackup(input){return seal(input,'smss-encrypted-intake-ledger-v1',32000000,makeIntakeLedgerBackup);}
+export function previewEncryptedIntakeLedgerRestore(input){return preview(input,'smss-encrypted-intake-ledger-v1',32000000,previewIntakeLedgerRestore);}
