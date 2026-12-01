@@ -10,6 +10,7 @@ import {commitFundIdentifierEmulator,readIdentifiedFundSheetEmulator} from './ne
 import {epfFatwariReviewWorkbook} from './nepal-payroll-epf-fatwari-review.mjs';
 import {ssfCollectionReview} from './nepal-payroll-ssf-collection-review.mjs';
 import {teacherInsuranceFatwariReview} from './nepal-payroll-teacher-insurance-fatwari-review.mjs';
+import {savingsGrowthFatwariReview} from './nepal-payroll-savings-growth-fatwari-review.mjs';
 import {preparePayrollPostingRehearsal,commitPayrollPostingRehearsal} from './nepal-payroll-posting-emulator.mjs';
 import {commitPayrollFundEvidence,readPayrollFundEvidence} from './nepal-payroll-fund-evidence-emulator.mjs';
 import {commitPayrollBankEvidence,readPayrollBankEvidence} from './nepal-payroll-bank-evidence-emulator.mjs';
@@ -473,6 +474,25 @@ try{
  const insXlsx=excelWorkbook(insReview.headers,insReview.rows,{sheetName:insReview.sheetName});insok(Buffer.from(await insXlsx.arrayBuffer()).subarray(0,2).toString()==='PK');
  await insno(()=>insRead(audit));await insno(()=>insRead(outsider));assert.deepEqual(await get(p.year),chart);insChecks++;
  console.log('PASS '+insChecks+' authenticated teacher insurance register and approved member to Annex 2 review assertions');
+ // Use the same already-approved May payroll and later June KBB remittance.
+ // No real portal entry number is created and no payment is authorized.
+ let kbbChecks=0;const kbok=x=>{assert.ok(x);kbbChecks++},kbno=async f=>{await assert.rejects(f);kbbChecks++};
+ const kbbRead=token=>readIdentifiedFundSheetEmulator({auth,db,idToken:token,request:{...scope,month:fundMonth,fundId:'savingsGrowth'}});
+ const kbbId=(token,action,expectedRevision,proposal=null)=>commitFundIdentifierEmulator({auth,db,idToken:token,request:{...scope,staffId:'teacher1',kind:'savingsGrowth',action,expectedRevision,proposal}});
+ const beforeKbb=await kbbRead(maker);kbok(beforeKbb.report.missingIdentifierCount===1);kbok(beforeKbb.report.employeePaisa===30000);kbok(beforeKbb.report.employerPaisa===0);
+ await kbbId(maker,'draft',0,{number:'001KBB0001',evidenceReference:'Synthetic KBB membership evidence'});await kbbId(maker,'submit',1);await kbno(()=>kbbId(maker,'approve',2));await kbbId(head,'approve',2);
+ const actualKbb=await kbbRead(maker);kbok(actualKbb.report.identifierCount===1);kbok(actualKbb.report.rows[0][3]==='001KBB0001');kbok(actualKbb.report.totalPaisa===30000);
+ const kbbConsent=[{memberId:'001KBB0001',consentedPaisa:30000,reference:'Synthetic employee consent',membershipStatus:'existing',transferReference:''}];
+ const kbbArgs={report:actualKbb.report,month:fundMonth,officeCode:'0012',consents:kbbConsent};
+ const kbbEntryReview=savingsGrowthFatwariReview(kbbArgs);kbok(kbbEntryReview.stage==='entry-review');kbok(kbbEntryReview.totalPaisa===30000);kbok(kbbEntryReview.rows[0][0]==='001KBB0001');kbok(kbbEntryReview.uploadReady===false);
+ const kbbDeposit={entryNumber:'000123',depositDate:late.depositDate,voucherReference:late.receiptReference,confirmedPaisa:late.confirmedPaisa,transferMethod:'SUTRA'};
+ const kbbDepositReview=savingsGrowthFatwariReview({...kbbArgs,deposit:kbbDeposit});kbok(kbbDepositReview.stage==='deposit-review');kbok(kbbDepositReview.totalPaisa===30000);kbok(kbbDepositReview.metadata.some(m=>m.includes('000123')));kbok(kbbDepositReview.metadata.some(m=>m.includes(late.receiptReference)));kbok(kbbDepositReview.deadlineVerified===false);kbok(kbbDepositReview.paymentAuthorized===false);
+ assert.throws(()=>savingsGrowthFatwariReview({...kbbArgs,consents:[{...kbbConsent[0],consentedPaisa:29999}]}));kbbChecks++;
+ assert.throws(()=>savingsGrowthFatwariReview({...kbbArgs,deposit:{...kbbDeposit,confirmedPaisa:29999}}));kbbChecks++;
+ const kbbXlsx=excelWorkbook(kbbDepositReview.headers,kbbDepositReview.rows,{sheetName:kbbDepositReview.sheetName});kbok(Buffer.from(await kbbXlsx.arrayBuffer()).subarray(0,2).toString()==='PK');
+ await kbno(()=>kbbRead(audit));await kbno(()=>kbbRead(outsider));assert.deepEqual(await get(p.year),chart);kbbChecks++;
+ console.log('PASS '+kbbChecks+' authenticated KBB register and approved member to entry/deposit review assertions');
+
 
 
 
