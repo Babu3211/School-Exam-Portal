@@ -2,7 +2,7 @@
 // All calculations and profile drafts remain in browser memory.
 import {mountPayrollSettings} from './nepal-payroll-settings-ui.mjs';
 import {createSalarySetupSample,SAMPLE_SALARY_SCOPE} from './salary-setup-sample.mjs';
-import {TEACHER_SCALE_2083} from './nepal-payroll-2083.mjs';
+import {TEACHER_SCALE_2083,PAYROLL_COMPONENTS} from './nepal-payroll-2083.mjs';
 import {amountToPaisa} from './voucher-draft.mjs';
 import {projectRegisteredSalaryStaff} from './salary-registered-staff.mjs';
 import {mountSampleSalaryReports} from './salary-document-sample.mjs';
@@ -60,6 +60,27 @@ const result=demo.calculateMonth({staffId:el('simpleStaff').value,month,period:{
 const table=document.createElement('table');table.className='salary-table';const body=document.createElement('tbody');for(const [name,p] of [['मूल तलब',r.basicPaisa],['ग्रेड तथा भत्ता',r.allowancePaisa],['कुल तलब',r.grossPaisa],['कट्टी',r.deductionPaisa],['खुद तलब',r.netPaisa],['संस्थागत योगदान',r.employerContributionPaisa],['कुल लागत',r.totalEmployerCostPaisa],...r.lines.map(x=>[x.name,x.amountPaisa])]){const tr=document.createElement('tr'),label=document.createElement('td'),amount=document.createElement('td');label.textContent=name;amount.textContent=money(p);tr.append(label,amount);body.append(tr);}table.append(body);const wrap=document.createElement('div');wrap.className='salary-table-wrap';wrap.append(table);el('simpleResult').append(wrap);el('simpleMessage').textContent='नमुना हिसाब मिल्यो। कुनै भुक्तानी वा स्थायी Save भएको छैन।';}catch(e){el('simpleMessage').textContent=e.message;}});
 periodFields();
 const salaryMenu=el('salarySubmenu');salaryMenu.hidden=false;const sampleReports=mountSampleSalaryReports();
-function salaryView(view,scroll=true){if(sampleReports.supports(view)){for(const b of salaryMenu.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.salaryView===view));sampleReports.show(view,scroll);return;}const sections={staff:['payrollSettings','psStaffMaster'],scale:['scaleRevisionPanel','scaleRevisionPanel'],category:['payrollSettings','psCategoryTemplates'],deductions:['payrollSettings','psComponentCatalog'],monthly:['simpleMonthly','simpleMonthly']},pair=sections[view];if(!pair)return;for(const b of salaryMenu.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.salaryView===view));const parent=el(pair[0]),target=el(pair[1]);parent.open=true;if(target.tagName==='DETAILS')target.open=true;if(scroll)target.scrollIntoView({block:'start'});}
-for(const b of salaryMenu.querySelectorAll('button'))b.addEventListener('click',()=>salaryView(b.dataset.salaryView));const initial=location.hash.slice(1);salaryView(initial||'staff',false);if(initial&&initial!=='staff')requestAnimationFrame(()=>salaryView(initial));
+const salarySections={staff:['payrollSettings','psStaffMaster'],profile:['payrollSettings','psForm'],scale:['scaleRevisionPanel','scaleRevisionPanel'],category:['payrollSettings','psCategoryTemplates'],deductions:['payrollSettings','psComponentCatalog'],'scale-history':['scaleRevisionPanel','scaleRevisionHistory'],monthly:['simpleMonthly','simpleMonthly'],'paid-period':['simpleMonthly','simpleUnit'],'monthly-advance':['simpleMonthly','simpleAdvance'],'monthly-festival':['simpleMonthly','simpleFestival'],'monthly-dress':['simpleMonthly','simpleDress'],'monthly-arrears':['simpleMonthly','simpleArrears']};
+function salaryView(view,scroll=true){
+ const button=[...salaryMenu.querySelectorAll('button[data-salary-view]')].find(b=>b.dataset.salaryView===view);
+ if(!button)return;
+ for(const b of salaryMenu.querySelectorAll('button[data-salary-view]'))b.setAttribute('aria-pressed',String(b===button));
+ button.closest('details').open=true;
+ el('salaryRestrictedReport').hidden=true;
+ for(const row of document.querySelectorAll('.salary-component-selected'))row.classList.remove('salary-component-selected');
+ if(view.startsWith('restricted-')){el('salaryRestrictedTitle').textContent=button.childNodes[0].textContent+' — '+button.querySelector('.salary-menu-ne').textContent;el('salaryRestrictedReport').hidden=false;if(scroll)el('salaryRestrictedReport').scrollIntoView({block:'start'});return;}
+ if(sampleReports.supports(view)){sampleReports.show(view,scroll);return;}
+ if(view.startsWith('component-')){
+ const id=view.slice(10);if(!PAYROLL_COMPONENTS.some(c=>c.id===id))return;
+ el('payrollSettings').open=true;el('psComponentCatalog').open=true;
+ const row=[...el('psComponentRows').children].find(r=>r.dataset.componentId===id);
+ if(row){row.classList.add('salary-component-selected');if(scroll)row.scrollIntoView({block:'center'});}else if(scroll)el('psComponentCatalog').scrollIntoView({block:'start'});
+ return;
+ }
+ const pair=salarySections[view];if(!pair)return;
+ const parent=el(pair[0]),target=el(pair[1]);parent.open=true;if(target.tagName==='DETAILS')target.open=true;
+ if(view==='scale-history')target.closest('details').open=true;
+ if(scroll)target.scrollIntoView({block:'start'});
+}
+for(const b of salaryMenu.querySelectorAll('button'))b.addEventListener('click',()=>salaryView(b.dataset.salaryView));const initial=location.hash.slice(1);salaryView(initial||'staff',false);if(initial&&initial!=='staff')requestAnimationFrame(()=>salaryView(initial));window.addEventListener('hashchange',()=>salaryView(location.hash.slice(1)||'staff'));
 }
