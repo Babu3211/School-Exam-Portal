@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {planHistoricalMarksReview} from './historical-marks-review-plan.mjs';
+const schoolId='300160003',str=stringValue=>({stringValue}),s={schoolId:str(schoolId)}, map=(id,f)=>new Map([[id,f]]);
+const mark={academicYear:str('2083'),className:str('Class 4'),examId:str('exam'),termKey:str('first'),studentId:str('pupil'),subject:str('Math'),assessmentType:str('learning-achievement'),score:{integerValue:'0'}};
+const args={schoolId,source:map('original',mark),target:new Map(),subjects:map('sub',{...s,class:str('4'),name:str('Math'),active:{booleanValue:true}}),settings:map('4_sub_1st',{...s,classId:str('4'),subjectId:str('sub'),examId:str('1st'),active:{booleanValue:true}}),students:map('pupil',{...s,class:str('4')}),exams:map('exam',{...s,class:str('4'),term:str('1st'),academicYear:str('2083')}),review:{existingSettingValidated:1,scopes:[{classId:'4',subject:'Math',term:'1st',status:'existing_setting_matches_source',validated:1,missingStudents:1}]}};
+const p=planHistoricalMarksReview(args);assert.equal(p.candidateCount,1);assert.equal(p.publicationAuthorized,false);assert.equal(p.writeAuthorized,false);
+assert.equal(p.digest,planHistoricalMarksReview(args).digest);
+assert.notEqual(p.digest,planHistoricalMarksReview({...args,source:map('original',{...mark,score:{integerValue:'1'}})}).digest);
+assert.throws(()=>planHistoricalMarksReview({...args,target:map('alternate',{...s,...mark})}));
+assert.throws(()=>planHistoricalMarksReview({...args,source:map('original',{...mark,subjectId:str('foreign')})}));
+assert.throws(()=>planHistoricalMarksReview({...args,review:{...args.review,existingSettingValidated:2}}));
+assert.equal(planHistoricalMarksReview({...args,review:{existingSettingValidated:0,scopes:[{...args.review.scopes[0],status:'equivalent_settings_require_admin_review'}]}}).candidateCount,0);
+console.log('PASS exact historical marks review digest, no writes or publication, blocked alternate identity and unapproved settings');
