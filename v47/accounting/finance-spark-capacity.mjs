@@ -35,3 +35,16 @@ export function reviewSparkFinanceCapacity({usage,academicReserve,workloads,now}
  const blockers=fields.filter(k=>projected[k]>FINANCE_PLANNING_LIMITS[k]);
  return {format:'smss-spark-finance-capacity-review-v1',projectId,quotaDay:quotaDay(t),schoolCount:schools.size,accounting,projected,remaining,blockers,withinPlanningCeiling:blockers.length===0,sourceReference:usage.sourceReference,observedAt:usage.observedAt,actualUsageIndependentlyVerified:false,quotaReserved:false,liveQuotaVerified:false,postingAuthorized:false,executionAllowed:false};
 }
+
+// Operator-specific budget: require an exact single-record workload in the
+// shared capacity plan, with the full five-attempt transaction allowance.
+// All figures remain planning inputs, never independently measured quotas.
+export function reviewOrdinaryOperatorCapacity({capacityEvidence,schoolId,recordId,request,now}){
+ if(!exact(capacityEvidence,['usage','academicReserve','workloads'])||!/^\d{9}$/.test(schoolId)||typeof recordId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(recordId)||request?.format!=='smss-private-finance-operator-review-v1'||request.syntheticOnly!==true||request.estimatedReads!==30||request.estimatedWrites!==12)deny();
+ const capacity=reviewSparkFinanceCapacity({...capacityEvidence,now});
+ const target=capacityEvidence.workloads.find(w=>w.schoolId===schoolId&&w.operationId===recordId);
+ if(!capacity.withinPlanningCeiling||!target||target.count!==1||target.maxAttempts!==5||target.unitCost.reads<30||target.unitCost.writes<12||target.unitCost.storageBytes<4194304)deny();
+ // Storage allowance covers four maximum-size documents per attempt;
+ // index overhead and actual production usage still require measurement.
+ return {remainingReads:target.unitCost.reads,remainingWrites:target.unitCost.writes,capacityReviewed:true,liveQuotaVerified:false,quotaReserved:false,postingAuthorized:false};
+}
