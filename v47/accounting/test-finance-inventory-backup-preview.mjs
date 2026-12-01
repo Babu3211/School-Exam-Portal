@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {financeStoragePaths} from './finance-storage-plan.mjs';
 import {previewInventory} from './inventory-preview.mjs';
-import {validateInventoryBackup} from './finance-inventory-backup-preview.mjs';
+import {randomBytes} from 'node:crypto';
+import {sealInventoryBackup,previewEncryptedInventoryRestore,previewEncryptedBoundedLedgerRestore} from './finance-encrypted-backup-preview.mjs';
+import {validateInventoryBackup,makeInventoryBackup,previewInventoryRestore} from './finance-inventory-backup-preview.mjs';
 const scope={schoolId:'000000096',fiscalYear:'2083/84'},root=financeStoragePaths(scope.schoolId,scope.fiscalYear).year+'/auxiliary/inventory';
 const item={schoolId:scope.schoolId,id:'desk',name:'नमुना डेस्क',unit:'वटा',type:'durable',active:true},person={schoolId:scope.schoolId,id:'room',name:'नमुना कोठा',active:true};
 const config={...scope,module:'inventory',mode:'auxiliary-sandbox-v1',asOf:'2083-04-30',items:[item],custodians:[person],revision:0};
@@ -40,3 +42,24 @@ no(()=>validateInventoryBackup(corrupt(d=>d.set(root+'/extra/hidden',{...scope})
 no(()=>validateInventoryBackup(corrupt(d=>d.get(root+'/records/pending').schoolId='111111111')));
 no(()=>validateInventoryBackup({...args,schoolId:'111111111'}));
 console.log('PASS '+n+' synthetic inventory backup audit, stock reconstruction, pending exclusion and scope assertions');
+
+const targetDocuments=new Map([['schools/111111111/accounting_years/2083-84/auxiliary/inventory',{marker:'untouched'}]]),targetBefore=structuredClone(targetDocuments);
+const backupText=makeInventoryBackup(args),restoreArgs={...scope,backupText,targetDocuments};
+eq(previewInventoryRestore(restoreArgs),r);
+no(()=>previewInventoryRestore({...restoreArgs,targetDocuments:documents}));
+no(()=>previewInventoryRestore({...restoreArgs,targetDocuments:new Map([[root+'/records/purchase',{}]])}));
+no(()=>previewInventoryRestore({...restoreArgs,schoolId:'111111111'}));
+no(()=>previewInventoryRestore({...restoreArgs,backupText:JSON.stringify({...JSON.parse(backupText),documents:[...JSON.parse(backupText).documents,JSON.parse(backupText).documents[0]]})}));
+const privateKey=randomBytes(32).toString('hex'),envelope=sealInventoryBackup({...args,privateKey}),second=sealInventoryBackup({...args,privateKey}),encryptedArgs={...scope,envelope,privateKey,targetDocuments};
+const verified=previewEncryptedInventoryRestore(encryptedArgs);
+eq(verified.registersReconciled,true);eq(verified.documentCount,18);eq(verified.encryptedEnvelopeVerified,true);eq(verified.actualRestoreVerified,false);eq(verified.fullProductionBackupVerified,false);eq(envelope.includes(scope.schoolId),false);eq(envelope.includes('नमुना डेस्क'),false);eq(envelope.includes(privateKey),false);eq(JSON.parse(envelope).iv===JSON.parse(second).iv,false);
+eq(previewEncryptedInventoryRestore({...encryptedArgs,envelope:second}),verified);
+no(()=>previewEncryptedInventoryRestore({...encryptedArgs,privateKey:randomBytes(32).toString('hex')}));
+no(()=>previewEncryptedInventoryRestore({...encryptedArgs,schoolId:'111111111'}));
+no(()=>previewEncryptedInventoryRestore({...encryptedArgs,fiscalYear:'2084/85'}));
+no(()=>previewEncryptedInventoryRestore({...encryptedArgs,targetDocuments:documents}));
+no(()=>previewEncryptedBoundedLedgerRestore(encryptedArgs));
+for(const field of ['iv','tag','ciphertext']){const e=JSON.parse(envelope),b=Buffer.from(e[field],'base64');b[0]^=1;e[field]=b.toString('base64');no(()=>previewEncryptedInventoryRestore({...encryptedArgs,envelope:JSON.stringify(e)}));}
+no(()=>sealInventoryBackup({...corrupt(d=>d.get(root+'/registers/desk').register.warehouseQty++),privateKey}));
+eq(targetDocuments,targetBefore);eq(documents,original);
+console.log('PASS '+n+' synthetic inventory backup, encrypted domain and no-overwrite assertions (cumulative)');
