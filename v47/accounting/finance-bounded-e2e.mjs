@@ -1,3 +1,4 @@
+import {validatePayrollCoreBackup} from './finance-payroll-core-backup-preview.mjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readBoundedFinancePage} from './finance-bounded-page-emulator.mjs';
@@ -257,6 +258,34 @@ try{
  qok(policyRegister.row.netPaisa===5766980);qok(policyRegister.profileVersion===1);qok(policyRegister.funding[0].type==='federal');qok(policyRegister.statutoryRatesVerified===false);qok(policyRegister.paymentAuthorized===false);
  qok((await get(p.year)).revision===rev);
  console.log('PASS '+policyChecks+' FY2083 policy-backed teacher payroll authenticated emulator assertions');
+ // Inspect actual approved synthetic payroll records at the core-only checkpoint.
+ let payrollBackupChecks=0;const pbk=x=>{assert.ok(x);payrollBackupChecks++},pbn=fn=>{assert.throws(fn);payrollBackupChecks++};
+ async function payrollCoreSnapshot(root){
+  const documents=new Map([[root,await get(root)]]);
+  for(const name of ['records','audit','slots','registers']){
+   const snap=await db.collection(root+'/'+name).get();
+   for(const d of snap.docs)documents.set(root+'/'+name+'/'+d.id,d.data());
+  }
+  return documents;
+ }
+ const payrollCore=await payrollCoreSnapshot(policyPath),payrollCoreBefore=structuredClone(payrollCore);
+ const payrollCoreVerified=validatePayrollCoreBackup({...scope,documents:payrollCore});
+ pbk(payrollCoreVerified.recordCount===1);pbk(payrollCoreVerified.auditCount===3);pbk(payrollCoreVerified.approvedCount===1);pbk(payrollCoreVerified.registerCount===1);
+ pbk(payrollCoreVerified.registersReconciled===true&&payrollCoreVerified.actualRestoreVerified===false&&payrollCoreVerified.executionAllowed===false);
+ const manualPayrollCore=await payrollCoreSnapshot(salary),manualPayrollCoreVerified=validatePayrollCoreBackup({...auxScope,documents:manualPayrollCore});
+ pbk(manualPayrollCoreVerified.auditCount===6&&manualPayrollCoreVerified.approvedCount===1&&manualPayrollCoreVerified.registerCount===1);
+ const corruptPayrollCore=fn=>{const documents=structuredClone(payrollCore);fn(documents);return {...scope,documents};};
+ pbn(()=>validatePayrollCoreBackup(corruptPayrollCore(d=>d.get(policyPath+'/registers/2083-04_teacher1').row.netPaisa++)));
+ pbn(()=>validatePayrollCoreBackup(corruptPayrollCore(d=>d.get(policyPath+'/audit/policy-pay-r3').actorUid='bounded-maker')));
+ pbn(()=>validatePayrollCoreBackup(corruptPayrollCore(d=>d.delete(policyPath+'/audit/policy-pay-r2'))));
+ pbn(()=>validatePayrollCoreBackup(corruptPayrollCore(d=>d.delete(policyPath+'/slots/2083-04_teacher1'))));
+ pbn(()=>validatePayrollCoreBackup(corruptPayrollCore(d=>d.get(policyPath).profiles[0].earnedGrades=2)));
+ pbn(()=>validatePayrollCoreBackup(corruptPayrollCore(d=>d.set(policyPath+'/bank_evidence/2083-04',{...scope}))));
+ pbn(()=>validatePayrollCoreBackup(corruptPayrollCore(d=>d.get(policyPath).revision++)));
+ pbn(()=>validatePayrollCoreBackup({...scope,schoolId:'000000052',documents:payrollCore}));
+ assert.deepEqual(payrollCore,payrollCoreBefore);payrollBackupChecks++;
+ console.log('PASS '+payrollBackupChecks+' authenticated emulator payroll core backup, actual policy/manual register and corrupted snapshot assertions');
+
  // Approve a second staff salary profile through the authenticated workflow,
  // then consume it in the existing monthly payroll engine.
  const staff2={schoolId,id:'staff2',name:'Synthetic ECD facilitator',active:true};
