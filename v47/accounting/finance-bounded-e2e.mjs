@@ -1,3 +1,5 @@
+import {validateUnifiedYearCoreBackup} from './finance-unified-year-core-backup-preview.mjs';
+import {sealUnifiedYearCoreBackup,previewEncryptedUnifiedYearCoreRestore} from './finance-encrypted-backup-preview.mjs';
 import {validateCombinedPayrollBackup,PAYROLL_BACKUP_COLLECTIONS} from './finance-combined-payroll-backup-preview.mjs';
 import {sealCombinedPayrollBackup,previewEncryptedCombinedPayrollRestore} from './finance-encrypted-backup-preview.mjs';
 import {validateBankDirectoryBackup} from './finance-bank-directory-backup-preview.mjs';
@@ -715,6 +717,39 @@ try{
  assert.deepEqual(combinedPayrollDocs,combinedPayrollBefore);combinedPayrollChecks++;
  cpok(combinedTarget.size===1&&combinedTarget.get(other.year).marker==='untouched');
  console.log('PASS '+combinedPayrollChecks+' combined payroll subtree enumeration, revision reconciliation and encrypted restore preview assertions');
+ // Same-school, same-year inventory through the existing authenticated adapter.
+ // Core-only snapshot deliberately excludes the separately named posting and
+ // private receipt collections; they are not certified by this review.
+ const unifiedStockPath=p.year+'/auxiliary/inventory';
+ await put(unifiedStockPath,{...scope,module:'inventory',mode:'auxiliary-sandbox-v1',asOf,items:[item],custodians:[custodian]});
+ const unifiedStockSource={...scope,id:'year-stock1',kind:'purchase',quantity:10,date:'2083-04-02',itemId:'desk',reference:'year-stock1',description:'Synthetic stock',purchasePaisa:100000};
+ for(const [action,expectedRevision,token] of [['create',0,maker],['submit',1,maker],['approve',2,head]]){
+  await commitAuxiliaryEmulator({auth,db,idToken:token,request:{...scope,module:'inventory',recordId:unifiedStockSource.id,action,expectedRevision,...(action==='create'?{source:unifiedStockSource}:{})}});
+ }
+ let unifiedBackupChecks=0;const ubok=x=>{assert.ok(x);unifiedBackupChecks++},ubno=fn=>{assert.throws(fn);unifiedBackupChecks++};
+ const unifiedDocs=new Map([...combinedPayrollDocs,[p.year,await get(p.year)],[unifiedStockPath,await get(unifiedStockPath)]]);
+ for(const root of [p.records,p.references,p.audit,p.year+'/subledgers',unifiedStockPath+'/records',unifiedStockPath+'/registers',unifiedStockPath+'/audit']){
+  for(const d of (await db.collection(root).get()).docs)unifiedDocs.set(d.ref.path,d.data());
+ }
+ const unifiedArgs={...scope,documents:unifiedDocs},unifiedBefore=structuredClone(unifiedDocs),unifiedReview=validateUnifiedYearCoreBackup(unifiedArgs);
+ ubok(unifiedReview.documentCount===unifiedDocs.size);ubok(unifiedReview.reviews.ledger.recordCount>=201);ubok(unifiedReview.reviews.inventory.approvedCount===1);
+ ubok(unifiedReview.reviews.payroll.reviews.members.approvedCount===6);ubok(unifiedReview.allSuppliedCoreDocumentsReconciled===true&&unifiedReview.privateReceiptsIncluded===false&&unifiedReview.postingOverlayIncluded===false);
+ const unifiedKey=payrollBackupRandomBytes(32).toString('hex'),unifiedEnvelope=sealUnifiedYearCoreBackup({...unifiedArgs,privateKey:unifiedKey});
+ const unifiedTarget=new Map([[other.year,{marker:'untouched'}]]),unifiedRestoreArgs={...scope,envelope:unifiedEnvelope,privateKey:unifiedKey,targetDocuments:unifiedTarget};
+ const unifiedRestored=previewEncryptedUnifiedYearCoreRestore(unifiedRestoreArgs);
+ ubok(unifiedRestored.encryptedEnvelopeVerified===true&&unifiedRestored.documentCount===unifiedDocs.size&&unifiedRestored.actualRestoreVerified===false);
+ const corruptUnified=fn=>{const documents=structuredClone(unifiedDocs);fn(documents);return {...scope,documents};};
+ ubno(()=>validateUnifiedYearCoreBackup(corruptUnified(d=>d.delete(unifiedStockPath))));
+ ubno(()=>validateUnifiedYearCoreBackup(corruptUnified(d=>d.delete(policyPath))));
+ ubno(()=>validateUnifiedYearCoreBackup(corruptUnified(d=>d.set(p.year+'/private_operator_receipts/excluded',{...scope}))));
+ ubno(()=>validateUnifiedYearCoreBackup(corruptUnified(d=>d.set(p.year+'/payroll_posting_rehearsal/state',{...scope}))));
+ ubno(()=>previewEncryptedUnifiedYearCoreRestore({...unifiedRestoreArgs,targetDocuments:new Map([[p.year+'/private_operator_receipts/existing',{}]])}));
+ ubno(()=>previewEncryptedUnifiedYearCoreRestore({...unifiedRestoreArgs,schoolId:'000000052'}));
+ ubno(()=>previewEncryptedCombinedPayrollRestore(unifiedRestoreArgs));
+ assert.deepEqual(unifiedDocs,unifiedBefore);unifiedBackupChecks++;
+ ubok(unifiedTarget.size===1&&unifiedTarget.get(other.year).marker==='untouched');
+ console.log('PASS '+unifiedBackupChecks+' unified synthetic accounting year core, same-scope inventory/payroll and encrypted restore preview assertions');
+
 
 
 
