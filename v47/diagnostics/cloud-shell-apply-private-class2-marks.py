@@ -1,0 +1,73 @@
+"""Owner-local exact 16 Class 2 records; new encrypted scoped pre-write backup.
+No official pointers or V46 writes. Historical V47 reports may display records.
+"""
+import os,sys,json,getpass,warnings,subprocess,importlib.util,tempfile
+from pathlib import Path
+from datetime import datetime,timezone
+import requests
+HERE=Path(__file__).resolve().parent
+spec=importlib.util.spec_from_file_location("apply",HERE/"cloud-shell-apply-private-historical-marks.py")
+a=importlib.util.module_from_spec(spec);spec.loader.exec_module(a)
+r=a.r
+EXPECTED="a159e37a0336326ae11714fb042dcfdbb0306f8adf8fc8cecb1671e14f8a3934"
+COUNT=16
+def check(plan,live):
+    s=plan["summary"]
+    if (s.get("source"),s.get("target"),s.get("remainingMissing"),s.get("scopeCount"))!=(338,282,40,1):raise ValueError("Reviewed inventory changed")
+    writes,expected=a.checked_writes(plan,live,EXPECTED,COUNT)
+    if any(w["update"]["fields"].get("class")!=a.typed("2") for w in writes):raise ValueError("Wrong class")
+    cfg={x["settingsId"] for x in plan["creates"]}
+    if len(cfg)!=1:raise ValueError("Wrong setting scope")
+    parts=live["settings"][next(iter(cfg))]["components"]["arrayValue"]["values"]
+    maxima=[(x["mapValue"]["fields"]["key"]["stringValue"],x["mapValue"]["fields"]["fullMarks"]["integerValue"]) for x in parts]
+    if maxima!=[("count","33"),("obtained","132")]:raise ValueError("Reviewed maxima changed")
+    return writes,expected
+def save_scoped(folder,stamp,live,password):
+    if folder.is_symlink() or not folder.is_dir() or folder.stat().st_mode&0o077:raise ValueError("Private backup directory required")
+    snapshot={"schema":"SMSS-V47-CLASS2-PREWRITE-SCOPE-V1","schoolId":a.SCHOOL,"readTime":stamp,"reviewDigest":EXPECTED,"inventory":live}
+    sealed=r.r.backup.seal_backup(snapshot,password)
+    path=folder/("class2-marks-prewrite-"+datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")+".enc")
+    with open(path,"xb",opener=lambda p,flags:os.open(p,flags,0o600)) as f:
+        f.write(sealed);f.flush();os.fsync(f.fileno())
+    return path,r.r.backup.verify_written_backup(path,snapshot,password)
+def self_test():
+    a.self_test()
+    with tempfile.TemporaryDirectory() as tmp:
+        p,d=save_scoped(Path(tmp),"synthetic",{"source":{"a":{"x":{"integerValue":"0"}}},"target":{}},"synthetic-only-passphrase")
+        assert p.is_file() and len(d)==64
+    print("PASS scoped encrypted prewrite snapshot and disk reopen")
+def main():
+    if sys.argv[1:]==["--self-test"]:self_test();return
+    if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS") or os.environ.get("FIRESTORE_EMULATOR_HOST") or os.environ.get("FIREBASE_AUTH_EMULATOR_HOST") or sys.argv[1:]!=["--apply"]:raise ValueError("Owner-local mode required")
+    os.umask(0o077);warnings.simplefilter("error",getpass.GetPassWarning)
+    token=subprocess.check_output(["gcloud","auth","print-access-token"],text=True).strip()
+    stamp,live=r.read_live(token)
+    env={k:v for k,v in os.environ.items() if k not in ("NODE_OPTIONS","NODE_PATH")}
+    proc=subprocess.run(["node",str(HERE/"private-class2-marks-review.mjs"),"--private-apply-pipe"],input=a.canonical({"schoolId":a.SCHOOL,**live}),text=True,capture_output=True,env=env,timeout=60)
+    if proc.returncode:raise ValueError("Exact reviewed candidate digest changed")
+    plan=json.loads(proc.stdout);writes,expected=check(plan,live)
+    print("CLASS 2 EXACT MARKS REVIEW:",json.dumps(plan["summary"],sort_keys=True))
+    password=getpass.getpass("New private scoped backup passphrase (16+ characters): ")
+    if len(password)<16 or password!=getpass.getpass("Repeat new passphrase: "):raise ValueError("Passphrase mismatch or too short")
+    folder=Path.home()/"smss-migration";folder.mkdir(mode=0o700,exist_ok=True)
+    path,digest=save_scoped(folder,stamp,live,password)
+    del password
+    print("SCOPED BACKUP:",path,"SHA256:",digest)
+    print("PRIVATE DISK REOPEN AND EXACT SNAPSHOT CHECK: PASS")
+    print("Confirm quota and no concurrent V46/V47 marks or Settings edits. Historical marks may be visible in legacy reports. No official publication.")
+    if input("Type MIGRATE CLASS 2 MARKS 16: ").strip()!="MIGRATE CLASS 2 MARKS 16":raise ValueError("Owner confirmation missing")
+    _,fresh=r.read_live(token);r.compare(live,fresh)
+    url="https://firestore.googleapis.com/v1/"+r.r.dry.root(r.TARGET)[:-1]+":commit"
+    response=requests.post(url,json={"writes":writes},headers={"Authorization":"Bearer "+token,"x-goog-user-project":r.TARGET},timeout=(10,90),allow_redirects=False)
+    if response.status_code!=200:raise ValueError("Commit HTTP "+str(response.status_code))
+    result=response.json();stamp=result.get("commitTime")
+    if len(result.get("writeResults",[]))!=COUNT or not isinstance(stamp,str):raise ValueError("Commit uncertain")
+    _,final=r.read_live(token,stamp);r.compare({**live,"target":expected},final)
+    print("CLASS 2 HISTORICAL MARKS MIGRATION RESULT:",json.dumps({"created":COUNT,"exact_final_parity":True,"target_total":len(final["target"]),"remaining_unverified":40,"v46_writes":0,"official_pointer_writes":0},sort_keys=True))
+if __name__=="__main__":
+    try:main()
+    except (Exception,KeyboardInterrupt) as e:
+        safe={"Exact reviewed candidate digest changed","Passphrase mismatch or too short","Owner confirmation missing","Backup and current marks/dependencies differ; no migration","Reviewed inventory changed","Reviewed maxima changed"}
+        print("CLASS 2 MIGRATION STOPPED:",type(e).__name__,str(e) if str(e) in safe else "",file=sys.stderr)
+        print("If commit attempted, verify target before any retry.",file=sys.stderr)
+        sys.exit(1)
