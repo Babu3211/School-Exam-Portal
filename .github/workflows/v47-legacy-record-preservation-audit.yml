@@ -89,7 +89,157 @@ jobs:
             }
             return out;
           }
+          // Validate original dependency and record shape without calculating or changing marks.
+          const terms={first:'1st',second:'2nd',third:'3rd',annual:'final'};
+          const num=v=>v?.integerValue!==undefined&&/^-?\d+$/.test(v.integerValue)?Number(v.integerValue):typeof v?.doubleValue==='number'?v.doubleValue:NaN;
+          const arr=v=>Array.isArray(v?.arrayValue?.values)?v.arrayValue.values:null;
+          function planDependencies(name,s,t,deps){
+            const out={missing:0,dependencyAndShapePass:0,reviewRequired:0,reasons:{},byClass:{},writeAuthorized:false};
+            for(const [id,f] of s){
+              if(t.has(id))continue;
+              out.missing++;
+              const v=k=>scalar(f[k]),klass=cls(v('className')),reasons=new Set();
+              const checkStudent=id=>{
+                const row=deps.students.get(id);
+                if(!id||!row)reasons.add('student_not_found');
+                else if(cls(scalar(row.class))!==klass)reasons.add('student_current_class_differs');
+              };
+              if(!/^(?:[1-9]|1[012])$/.test(klass??''))reasons.add('class_unresolved');
+              if(v('academicYear')!=='2083')reasons.add('year_requires_review');
+              if(name==='marks'){
+                checkStudent(v('studentId'));
+                const exam=deps.exams.get(v('examId')),term=terms[v('termKey')];
+                if(!exam||!term||cls(scalar(exam.class))!==klass||scalar(exam.term)!==term||scalar(exam.academicYear)!==v('academicYear'))reasons.add('exam_scope_mismatch');
+                const subjects=[...deps.subjects].filter(([k,x])=>cls(scalar(x.class))===klass&&subject(scalar(x.name))===subject(v('subject'))&&x.active?.booleanValue!==false);
+                if(subjects.length!==1)reasons.add('subject_unresolved_or_ambiguous');
+                else if(term){
+                  const [subjectId]=subjects[0];
+                  const settings=[...deps.settings.values()].filter(x=>scalar(x.classId)===klass&&scalar(x.subjectId)===subjectId&&scalar(x.examId)===term&&x.active?.booleanValue!==false);
+                  if(settings.length!==1)reasons.add('operational_setting_missing_or_ambiguous');
+                  else if(!arr(settings[0].components)?.length)reasons.add('operational_components_missing');
+                }
+                const scores=arr(f.scores);
+                if(!['marks','learning-achievement'].includes(v('assessmentType'))||!scores?.length||scores.some(x=>!scalar(x.mapValue?.fields?.name)))reasons.add('original_score_shape_requires_review');
+              }else if(name==='attendance'){
+                const rows=arr(f.students),totals={present:0,absent:0,leave:0},seen=new Set();
+                if(!rows?.length||!['daily','subject'].includes(v('attendanceType'))||!/^\d{4}-\d{2}-\d{2}$/.test(v('date')??''))reasons.add('attendance_batch_shape');
+                for(const row of rows??[]){
+                  const x=row.mapValue?.fields??{},id=scalar(x.studentId),status=scalar(x.status);
+                  if(!id||seen.has(id)||!Object.hasOwn(totals,status)){reasons.add('attendance_row_shape');continue}
+                  seen.add(id);totals[status]++;checkStudent(id);
+                }
+                if(num(f.totalStudents)!==(rows??[]).length||num(f.presentCount)!==totals.present||num(f.absentCount)!==totals.absent||num(f.leaveCount)!==totals.leave)reasons.add('attendance_original_totals_mismatch');
+              }else if(name==='cdc_observations'){
+                checkStudent(v('studentId'));
+                if(!/^[1-5]$/.test(klass??'')||!['subject','unit','topic'].every(k=>typeof v(k)==='string'&&v(k).trim())||!Number.isInteger(num(f.level))||num(f.level)<1||num(f.level)>4||!/^\d{4}-\d{2}-\d{2}$/.test(v('date')??'')||(f.stage!==undefined&&!['regular','support',''].includes(v('stage'))))reasons.add('cdc_evidence_shape_requires_review');
+              }
+              const bucket=/^(?:[1-9]|1[012])$/.test(klass??'')?klass:'unresolved';
+              const b=out.byClass[bucket]??={missing:0,pass:0,review:0};b.missing++;
+              if(reasons.size){out.reviewRequired++;b.review++;for(const reason of reasons)out.reasons[reason]=(out.reasons[reason]??0)+1}
+              else {out.dependencyAndShapePass++;b.pass++}
+            }
+            return out;
+          }
+          // Reuse existing strict V46 prefill and saved Settings editor. Only
+          // scope/configuration and aggregate counts leave memory.
+          function decode(v){
+            if(!v||typeof v!=='object'||Object.keys(v).length!==1)throw Error('invalid typed value');
+            if('stringValue'in v)return v.stringValue;
+            if('integerValue'in v){const n=Number(v.integerValue);if(!Number.isSafeInteger(n))throw Error('integer range');return n}
+            if('doubleValue'in v){if(!Number.isFinite(v.doubleValue))throw Error('number range');return v.doubleValue}
+            if('booleanValue'in v)return v.booleanValue;
+            if('nullValue'in v)return null;
+            if('arrayValue'in v)return (v.arrayValue.values??[]).map(decode);
+            if('mapValue'in v)return Object.fromEntries(Object.entries(v.mapValue.fields??{}).map(([k,x])=>[k,decode(x)]));
+            throw Error('unsupported value');
+          }
+          const pick=(f,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(f,k)).map(k=>[k,decode(f[k])]));
+          async function assessMarkSettings(s,t,deps,sourceSettings){
+            const {prepareLegacySettingsEditor,legacySettingsSubjectKey,legacySettingsClassValue}=await import('./v47/preview-v46-mark-settings-migration.mjs');
+            const {iemisComponentKey}=await import('./v47/iemis-ledger.js');
+            const {prepareLegacyDraftPrefill}=await import('./v47/legacy-draft-prefill.mjs');
+            const fields=['id','schoolId','classId','subjectId','examId','active','components','classGroup','className','subject','totalFullMarks','term','examName'];
+            const legacy=[...sourceSettings].map(([id,f])=>({id,fields:{...pick(f,fields),schoolId:sid}}));
+            const catalog=[...deps.subjects].map(([id,f])=>({id,...pick(f,['class','name','active'])}));
+            const settings=[...deps.settings].map(([id,f])=>({id,fields:pick(f,fields)}));
+            const groups=new Map();
+            const out={missing:0,unresolvedScope:0,existingSettingValidated:0,proposedSettingValidated:0,reviewRequired:0,scopes:[],writeAuthorized:false};
+            for(const [id,f] of s){
+              const v=k=>scalar(f[k]),classId=cls(v('className')),term=terms[v('termKey')];
+              const exam=deps.exams.get(v('examId'));
+              const matches=catalog.filter(x=>x.class===classId&&x.active===true&&subject(x.name)===subject(v('subject')));
+              if(!term||!exam||scalar(exam.class)!==classId||scalar(exam.term)!==term||scalar(exam.academicYear)!==v('academicYear')||v('academicYear')!=='2083'||matches.length!==1){
+                if(!t.has(id)){out.missing++;out.unresolvedScope++;out.reviewRequired++}continue;
+              }
+              const sub=matches[0],k=JSON.stringify([classId,sub.id,term]);
+              if(!groups.has(k))groups.set(k,{classId,sub,term,rows:[],missing:new Set()});
+              const g=groups.get(k);
+              try{g.rows.push(pick(f,['studentId','examId','academicYear','isAbsent','scores','totalObtained','totalFullMarks']))}
+              catch{g.invalid=true}
+              if(!t.has(id)){out.missing++;g.missing.add(v('studentId'))}
+            }
+            for(const {classId,sub,term,rows,missing,invalid} of groups.values()){
+              if(!missing.size)continue;
+              const result={classId,subject:sub.name,term,missingStudents:missing.size,validated:0,status:'review_required'};
+              const exact=settings.filter(r=>r.fields.classId===classId&&r.fields.subjectId===sub.id&&r.fields.examId===term);
+              const group=Number(classId)<=3?'1-3':Number(classId)<=5?'4-5':Number(classId)<=8?'6-8':'9-10';
+              let cfg,proposed=false;
+              // Only publish configuration metadata, never individual score values.
+              function primaryReviewEvidence(){
+                const key=legacySettingsSubjectKey(sub.name,classId);
+                const matches=legacy.filter(r=>r.fields.classGroup===group&&key&&legacySettingsSubjectKey(r.fields.subject,classId)===key&&(!r.fields.className||legacySettingsClassValue(r.fields.className)===classId));
+                const shapes=new Map(),counts=new Map(),reasons={};
+                const add=k=>reasons[k]=(reasons[k]??0)+1;
+                for(const row of rows){
+                  const scores=row.scores;
+                  if(!Array.isArray(scores)){add('score_array_missing');continue}
+                  const keys=scores.map(x=>iemisComponentKey(x.name)??'unrecognized');
+                  const shape=JSON.stringify(keys);shapes.set(shape,(shapes.get(shape)??0)+1);
+                  const byKey=new Map(scores.map(x=>[iemisComponentKey(x.name),x]));
+                  const n=byKey.get('count'),full=byKey.get('full'),got=byKey.get('obtained'),v=n?.obtained??n?.fullMarks;
+                  if(keys.length!==3||new Set(keys).size!==3||!n||!full||!got){add('component_structure');continue}
+                  if(!Number.isSafeInteger(v)||v<1){add('achievement_count_invalid');continue}
+                  counts.set(v,(counts.get(v)??0)+1);
+                  if(n.fullMarks!==v||full.fullMarks!==4*v||full.obtained!==null||got.fullMarks!==4*v)add('derived_full_marks_mismatch');
+                  if(row.isAbsent===true){if(n.obtained!==null||got.obtained!==null)add('absent_values_present')}
+                  else if(row.isAbsent!==false||!Number.isSafeInteger(got.obtained)||got.obtained<0||got.obtained>4*v||row.totalObtained!==got.obtained||row.totalFullMarks!==4*v)add('original_total_or_value_mismatch');
+                  const cap=cfg?.components?.find(x=>iemisComponentKey(x.name)==='count')?.fullMarks;
+                  if(typeof cap==='number'&&v>cap)add('count_exceeds_configured_maximum');
+                }
+                return {legacySettings:matches.map(({fields:f})=>({scope:f.className?'class-specific':'group',subject:f.subject,components:Array.isArray(f.components)?f.components.map(x=>({name:x.name,fullMarks:x.fullMarks})):null})),existingSettings:exact.map(r=>({active:r.fields.active,canonicalId:r.id===classId+'_'+sub.id+'_'+term,components:r.fields.components?.map(x=>({name:x.name,fullMarks:x.fullMarks}))})),sourceComponentShapes:[...shapes].map(([shape,records])=>({keys:JSON.parse(shape),records})),distinctAchievementCounts:counts.size,observedCountRange:counts.size?[Math.min(...counts.keys()),Math.max(...counts.keys())]:null,reasonCounts:reasons};
+              }
+              try{
+                if(exact.length===1&&exact[0].fields.active===true&&exact[0].id===classId+'_'+sub.id+'_'+term)cfg=exact[0].fields;
+                else if(exact.length===0){
+                  const candidate=prepareLegacySettingsEditor({schoolId:sid,classId,subjectId:sub.id,examId:term,subjects:catalog.filter(x=>x.class===classId),records:legacy.filter(r=>r.fields.classGroup===group)});
+                  cfg=candidate.settings;proposed=true;
+                  result.proposedComponents=cfg.components.map(x=>({name:x.name,fullMarks:x.fullMarks}));
+                }else throw Error('existing setting ambiguous');
+                if(invalid)throw Error('source score shape');
+                const studentIds=[...deps.students].filter(([id,f])=>cls(scalar(f.class))===classId).map(([id])=>id);
+                const checked=prepareLegacyDraftPrefill({settings:cfg,studentIds,history:{schoolId:sid,classId,subjectId:sub.id,term,readOnly:true,publicationAllowed:false,rows}});
+                result.validated=checked.entries.filter(x=>missing.has(x.studentId)).length;
+                result.status=checked.skipped||checked.loaded!==rows.length?'source_marks_require_review':proposed?'proposed_setting_matches_source':'existing_setting_matches_source';
+                if(result.status==='source_marks_require_review')result.validated=0;
+              }catch(e){
+                result.status=proposed?'proposed_setting_or_source_review':'setting_or_source_review';
+                const known=['No matching saved legacy settings','Multiple preferred legacy settings','Legacy subject identity is ambiguous','Invalid legacy class-specific scope','Invalid primary learning-achievement fields','Primary learning-achievement derived full marks mismatch','Primary legacy total mismatch','Invalid or duplicate examination component setting','Primary learning achievement requires a count and obtained score with maximum count × 4; full marks are derived','existing setting ambiguous','source score shape'];
+                result.reason=known.includes(e?.message)?e.message:'strict validation requires review';
+              }
+              if(Number(classId)<=5&&result.validated!==missing.size)result.primaryReviewEvidence=primaryReviewEvidence();
+              if(proposed)out.proposedSettingValidated+=result.validated;else out.existingSettingValidated+=result.validated;
+              out.reviewRequired+=missing.size-result.validated;
+              out.scopes.push(result);
+            }
+            out.scopes.sort((a,b)=>Number(a.classId)-Number(b.classId)||a.subject.localeCompare(b.subject)||a.term.localeCompare(b.term));
+            return out;
+          }
           const fake={academicYear:str('2083'),className:str('Class 4'),studentId:str('pupil'),subject:str('Math'),unit:str('U'),topic:str('T'),date:str('2083-01-02'),stage:str('regular'),level:{integerValue:'3'}};
+          const validDep={students:new Map([['pupil',{class:str('4')}]]),exams:new Map(),subjects:new Map(),settings:new Map()};
+          assert.equal(planDependencies('cdc_observations',new Map([['a',fake]]),new Map(),validDep).dependencyAndShapePass,1);
+          assert.equal(planDependencies('cdc_observations',new Map([['a',{...fake,level:{integerValue:'5'}}]]),new Map(),validDep).reviewRequired,1);
+          assert.equal(planDependencies('cdc_observations',new Map([['a',fake]]),new Map(),{...validDep,students:new Map()}).reasons.student_not_found,1);
+          console.log('PASS synthetic dependency and original evidence shape guards');
           const fakeSource=new Map([['a',fake]]);
           const fakeTarget=new Map([['b',{...fake,schoolId:str(sid)}]]);
           assert.equal(reconcileCandidates('cdc_observations',fakeSource,fakeTarget).oneExactFieldCandidate,1);
@@ -115,7 +265,7 @@ jobs:
             const st=await token('SOURCE_KEY',source),tt=await token('TARGET_KEY',target);
             let requestCount=0;
             async function get(path,auth,params={}){
-              if(++requestCount>24)throw Error('request cap');
+              if(++requestCount>32)throw Error('request cap');
               const url=new URL('https://firestore.googleapis.com/v1/'+path);
               url.search=new URLSearchParams({readTime:time,...params}).toString();
               const response=await fetch(url,{headers:{Authorization:'Bearer '+auth},redirect:'error',signal:AbortSignal.timeout(25000)});
@@ -148,15 +298,29 @@ jobs:
             const base=root(target)+'/schools/'+sid;
             const school=await get(base,tt);
             if(school.name!==base||!equal(school.fields?.id,str(sid)))throw Error('target school identity');
-            const result={},candidates={};
+            stage='target dependency inventory';
+            const deps={students:await list(base+'/students',tt,250),exams:await list(base+'/exams',tt,100),subjects:await list(base+'/subjects',tt,250)};
+            for(const rows of Object.values(deps))if([...rows.values()].some(f=>!equal(f.schoolId,str(sid))))throw Error('dependency scope');
+            const result={},candidates={},plan={},inventory={};
             for(const [name,sc,tc] of [['marks',400,200],['mark_settings',150,250],['attendance',50,50],['cdc_observations',750,100],['cdc_serofero_indicators',50,50]]){
               stage=name;
               const s=await list(root(source)+'/'+name,st,sc);
               const t=await list(base+'/'+name,tt,tc);
               if([...t.values()].some(f=>!equal(f.schoolId,str(sid))))throw Error('target scope');
+              inventory[name]={s,t};
               result[name]=classify(s,t);
               if(['marks','attendance','cdc_observations'].includes(name))candidates[name]=reconcileCandidates(name,s,t);
             }
+            deps.settings=inventory.mark_settings.t;
+            for(const name of ['marks','attendance','cdc_observations']){
+              stage='dependency review '+name;
+              const {s,t}=inventory[name];
+              plan[name]=planDependencies(name,s,t,deps);
+            }
+            stage='source marks versus configured settings';
+            const markSettingsReview=await assessMarkSettings(inventory.marks.s,inventory.marks.t,deps,inventory.mark_settings.s);
+            console.log('V46 MARKS SETTINGS COMPATIBILITY (configuration and aggregate only): '+JSON.stringify(markSettingsReview));
+            console.log('MIGRATION DEPENDENCY AND SHAPE REVIEW (aggregate only): '+JSON.stringify(plan));
             console.log('AGGREGATE SOURCE FIELD PRESERVATION: '+JSON.stringify(result));
             console.log('LEGACY IDENTITY CANDIDATES (aggregate only): '+JSON.stringify(candidates));
             console.log('SNAPSHOT UTC: '+time+'; GET requests: '+requestCount);
