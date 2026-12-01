@@ -155,7 +155,7 @@ jobs:
           }
           const pick=(f,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(f,k)).map(k=>[k,decode(f[k])]));
           async function assessMarkSettings(s,t,deps,sourceSettings){
-            const {prepareLegacySettingsEditor,legacySettingsSubjectKey,legacySettingsClassValue}=await import('./v47/preview-v46-mark-settings-migration.mjs');
+            const {prepareReviewableLegacySettingsEditor,legacySettingsSubjectKey,legacySettingsClassValue}=await import('./v47/preview-v46-mark-settings-migration.mjs');
             const {iemisComponentKey}=await import('./v47/iemis-ledger.js');
             const {prepareLegacyDraftPrefill}=await import('./v47/legacy-draft-prefill.mjs');
             const fields=['id','schoolId','classId','subjectId','examId','active','components','classGroup','className','subject','totalFullMarks','term','examName'];
@@ -163,7 +163,7 @@ jobs:
             const catalog=[...deps.subjects].map(([id,f])=>({id,...pick(f,['class','name','active'])}));
             const settings=[...deps.settings].map(([id,f])=>({id,fields:pick(f,fields)}));
             const groups=new Map();
-            const out={missing:0,unresolvedScope:0,existingSettingValidated:0,proposedSettingValidated:0,reviewRequired:0,scopes:[],writeAuthorized:false};
+            const out={missing:0,unresolvedScope:0,existingSettingValidated:0,proposedSettingValidated:0,equivalentSettingsCandidateValidated:0,reviewRequired:0,scopes:[],writeAuthorized:false};
             for(const [id,f] of s){
               const v=k=>scalar(f[k]),classId=cls(v('className')),term=terms[v('termKey')];
               const exam=deps.exams.get(v('examId'));
@@ -183,7 +183,7 @@ jobs:
               const result={classId,subject:sub.name,term,missingStudents:missing.size,validated:0,status:'review_required'};
               const exact=settings.filter(r=>r.fields.classId===classId&&r.fields.subjectId===sub.id&&r.fields.examId===term);
               const group=Number(classId)<=3?'1-3':Number(classId)<=5?'4-5':Number(classId)<=8?'6-8':'9-10';
-              let cfg,proposed=false;
+              let cfg,proposed=false,equivalent=false;
               // Only publish configuration metadata, never individual score values.
               function primaryReviewEvidence(){
                 const key=legacySettingsSubjectKey(sub.name,classId);
@@ -211,8 +211,9 @@ jobs:
               try{
                 if(exact.length===1&&exact[0].fields.active===true&&exact[0].id===classId+'_'+sub.id+'_'+term)cfg=exact[0].fields;
                 else if(exact.length===0){
-                  const candidate=prepareLegacySettingsEditor({schoolId:sid,classId,subjectId:sub.id,examId:term,subjects:catalog.filter(x=>x.class===classId),records:legacy.filter(r=>r.fields.classGroup===group)});
-                  cfg=candidate.settings;proposed=true;
+                  const candidate=prepareReviewableLegacySettingsEditor({schoolId:sid,classId,subjectId:sub.id,examId:term,subjects:catalog.filter(x=>x.class===classId),records:legacy.filter(r=>r.fields.classGroup===group)});
+                  cfg=candidate.settings;proposed=true;equivalent=candidate.equivalentSources===true;
+                  if(equivalent){result.equivalentSourceCount=candidate.sourceIds.length;result.requiresManualSettingsApproval=true;}
                   result.proposedComponents=cfg.components.map(x=>({name:x.name,fullMarks:x.fullMarks}));
                 }else throw Error('existing setting ambiguous');
                 if(invalid)throw Error('source score shape');
@@ -227,6 +228,13 @@ jobs:
                 result.reason=known.includes(e?.message)?e.message:'strict validation requires review';
               }
               if(Number(classId)<=5&&result.validated!==missing.size)result.primaryReviewEvidence=primaryReviewEvidence();
+              if(equivalent){
+                // Equal bilingual sources are only a candidate: an Admin must review/create Settings first.
+                result.candidateValidated=result.validated;
+                out.equivalentSettingsCandidateValidated+=result.validated;
+                if(result.status==='proposed_setting_matches_source')result.status='equivalent_settings_require_admin_review';
+                result.validated=0;
+              }
               if(proposed)out.proposedSettingValidated+=result.validated;else out.existingSettingValidated+=result.validated;
               out.reviewRequired+=missing.size-result.validated;
               out.scopes.push(result);
