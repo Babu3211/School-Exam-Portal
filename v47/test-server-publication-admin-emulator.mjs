@@ -429,9 +429,24 @@ try{
  await assert.rejects(rehearseGithubApprovedPublication({...githubArgs,remainingReadBudget:1}),/budget/);
  assert.equal((await db.collection(path('marks_staging')).get()).size,beforeStages);
  assert.equal((await pointerRef.get()).data().publicationId,latestPublication);
+ const {preflightGithubApprovedPublication}=await import('./server-github-publication-preflight.mjs');
+ const preflight=await preflightGithubApprovedPublication(githubArgs);
+ assert.equal(preflight.reviewCurrent,true);assert.equal(preflight.readOnly,true);
+ for(const flag of ['writeAuthorized','publicationAuthorized','liveQuotaVerified','rulesFingerprintVerified','ownerIdentityVerified','backupVerified'])assert.equal(preflight[flag],false);
+ assert.equal(preflight.rosterCount,count);
+ await assert.rejects(preflightGithubApprovedPublication({...githubArgs,ownerApproval:null}),/approval/);
+ await assert.rejects(preflightGithubApprovedPublication({...githubArgs,remainingReadBudget:1}),/budget/);
+ await assert.rejects(preflightGithubApprovedPublication({...githubArgs,expectedCommit:'b'.repeat(40)}),/commit/);
+ await draftRef.update({revision:3});
+ try{await assert.rejects(preflightGithubApprovedPublication(githubArgs),/private review required/)}
+ finally{await draftRef.update({revision:2})}
+ assert.equal((await db.collection(path('marks_staging')).get()).size,beforeStages);
+ assert.equal((await pointerRef.get()).data().publicationId,latestPublication);
+ console.log('PASS exact approved request read-only preflight: current review, wrong approval/budget/commit and stale revision refused, no stage or pointer change');
  const oneShotCommit=await rehearseGithubApprovedPublication(githubArgs);
  assert.equal(oneShotCommit.postflightVerified,true);
  await assert.rejects(rehearseGithubApprovedPublication(githubArgs),/concurrent publication/);
+ await assert.rejects(preflightGithubApprovedPublication(githubArgs),/Concurrent publication/);
  console.log('PASS GitHub approval rehearsal: separate exact owner consent, budget refusal, existing verified Admin review, atomic publication, independent committed reader and postflight, repeat refused');
  assert.equal(oneShotCommit.committed,true);assert.equal(oneShotCommit.emulatorOnly,true);
  assert.equal((await pointerRef.get()).data().publicationId,oneShotCommit.publicationId);
@@ -447,6 +462,7 @@ try{
  const regenerated={...packet,expectedPreviousId:oneShotCommit.publicationId};
  const regeneratedProposal=buildGithubPublicationApprovalRequest({packet:regenerated,projectId:oneShot.projectId,reviewedCommit,issuedAt});
  await assert.rejects(rehearseGithubApprovedPublication({...githubArgs,request:regeneratedProposal.request,ownerApproval:{...ownerApproval,approvalDigest:regeneratedProposal.approvalDigest}}),/Matching current publication/);
+ await assert.rejects(preflightGithubApprovedPublication({...githubArgs,request:regeneratedProposal.request,ownerApproval:{...ownerApproval,approvalDigest:regeneratedProposal.approvalDigest}}),/Matching current publication/);
  assert.equal((await db.collection(path('marks_staging')).get()).size,stageCountAfter);
  assert.equal((await pointerRef.get()).data().publicationId,oneShotCommit.publicationId);
  console.log('PASS current matching publication: read-only packet suppressed and newly approved same-digest request refused without staging');
