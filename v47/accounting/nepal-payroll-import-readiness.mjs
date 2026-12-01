@@ -8,7 +8,7 @@ const sources={
  ssf:{portal:'https://sosys.ssf.gov.np/',source:'https://sosys.ssf.gov.np/manual/collection_manual.pdf',format:'SOSYS Collection — Online Entry रुजु Excel',status:'sample-required',collectionManualVerified:true,collectionFields:['SSFID','Contributor Name','Basic Salary + Grade','Amount'],collectionImportTemplateVerified:false},
  teacherInsurance:{portal:'https://nlk.org.np/',source:'https://nlk.org.np/content/download',format:'बीमा फाँटवारी नमुना आवश्यक',status:'sample-required'},
  savingsGrowth:{portal:'https://nlk.org.np/',source:'https://nlk.org.np/content/download',format:'बचत वृद्धि फाँटवारी नमुना आवश्यक',status:'sample-required'},
- citPension:{portal:'https://nlk.org.np/',source:'https://nlk.org.np/content/download',format:'पेन्सन फाँटवारी नमुना आवश्यक',status:'sample-required'}
+ citPension:{portal:'https://eservice.nlk.org.np/',source:'https://www.nlk.org.np/program/citizen-pension-scheme',procedureListing:'https://www.nlk.org.np/content/working-procedure',procedurePublishedBS:'2083-01-02',onlineEntryManual:'https://www.nlk.org.np/content/detail/online-phatwari-sending-process-manula',format:'नागरिक पेन्सन — स्वैच्छिक योगदान रुजु Excel',status:'sample-required',schemeVerified:true,amendedProcedureListed:true,amendedProcedureContentVerified:false,contributionImportTemplateVerified:false}
 };
 export function fundImportReadiness(report){
  if(!report||!FUND_SCHEDULES.some(x=>x.id===report.fundId)||report.officialImportVerified!==false||report.uploadReady!==false||report.postingAuthorized!==false||report.paymentAuthorized!==false||!Array.isArray(report.rows)||!Number.isSafeInteger(report.participantCount)||report.participantCount!==report.rows.length||report.participantCount>200||!Number.isSafeInteger(report.identifierCount)||report.identifierCount<0||report.identifierCount>report.participantCount||report.missingIdentifierCount!==report.participantCount-report.identifierCount)deny();
@@ -22,6 +22,7 @@ export function fundImportReadiness(report){
  if(fundId==='tax')blockers.push('वास्तविक भुक्तानी मिति, रकम र TDS प्रकार पुष्टि आवश्यक।');
  if(fundId==='epf')blockers.push('मूल .xls नमुना भेटियो। कार्यालय कोड, दाखिला मिति, सदस्य नम्बरको प्रकार र बाँकी स्तम्भ रुजु गरी फाइल निर्माण तथा प्रत्यक्ष Import परीक्षण आवश्यक।');
  else if(fundId==='ssf')blockers.push('SOSYS Collection पुस्तिकामा आधारभूत तलब र ग्रेडबाट रकम गणना हुन्छ। पोर्टलको गणना, बक्यौता र जरिवाना अलग रुजु गर्नुहोस्; Collection Excel Import नमुना प्रमाणित छैन।');
+ else if(fundId==='citPension')blockers.push('नागरिक पेन्सन स्वैच्छिक योजना हो। पेन्सन खाता, सहभागीको मञ्जुरी, योगदान अवधि र वास्तविक रकम रुजु गर्नुहोस्। सरकारी योगदानमा आधारित निवृत्तभरणसँग नमिसाउनुहोस्। तेस्रो संशोधनको पूर्ण पाठ र Import नमुना पुष्टि बाँकी।');
  else blockers.push('मूल पोर्टल नमुना र प्रत्यक्ष Import परीक्षण बाँकी।');
  return {...source,fundId,participantCount,identifierCount,missingIdentifierCount:report.missingIdentifierCount,blockers,officialImportVerified:false,uploadReady:false,postingAuthorized:false,paymentAuthorized:false};
 }
