@@ -350,6 +350,20 @@ jobs:
               const equivalent=reviewClass2EquivalentSettings({subjects:view(deps.subjects,['schoolId','class','name','active']),settings:view(deps.settings,fields),sourceSettings:view(inventory.mark_settings.s,fields)});
               console.log('CLASS 2 EXACT EQUIVALENT SETTINGS REVIEW: '+JSON.stringify(equivalent.summary));
             }
+            if(markSettingsReview.scopes.some(x=>x.classId==='2'&&x.subject==='Hamro Serofero'&&x.status==='existing_setting_matches_source')){
+              const {reviewClass2EquivalentSettings}=await import('./v47/diagnostics/review-class2-equivalent-settings.mjs');
+              const fields=['schoolId','classGroup','className','subject','components','totalFullMarks','classId','subjectId','examId','active','id','term','examName'];
+              const view=(m,keys)=>[...m].map(([id,f])=>({id,fields:pick(f,keys)}));
+              const subs=view(deps.subjects,['schoolId','class','name','active']);
+              const subjectRows=subs.filter(x=>x.fields.class==='2'&&x.fields.name==='Hamro Serofero'&&x.fields.active===true);
+              if(subjectRows.length!==1)throw Error('Class 2 subject identity');
+              const configId='2_'+subjectRows[0].id+'_1st';
+              const all=view(deps.settings,fields);
+              const actual=all.filter(x=>x.id===configId);
+              const review=reviewClass2EquivalentSettings({subjects:subs,settings:all.filter(x=>x.id!==configId),sourceSettings:view(inventory.mark_settings.s,fields)});
+              if(actual.length!==1||!equal(actual[0].fields,review.prepared)||review.digest!=='473d2c9578cd6ef8f7aad33364d57a4f1d9bafbe90f8c78de207895deff2e025')throw Error('Class 2 created setting differs');
+              console.log('CLASS 2 CREATED SETTINGS INDEPENDENT VERIFICATION: '+JSON.stringify({...review.summary,exactCreatedMatch:true}));
+            }
             console.log('V46 MARKS SETTINGS COMPATIBILITY (configuration and aggregate only): '+JSON.stringify(markSettingsReview));
             console.log('MIGRATION DEPENDENCY AND SHAPE REVIEW (aggregate only): '+JSON.stringify(plan));
             console.log('AGGREGATE SOURCE FIELD PRESERVATION: '+JSON.stringify(result));

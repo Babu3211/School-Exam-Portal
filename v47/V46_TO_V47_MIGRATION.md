@@ -109,3 +109,8 @@ The school owner supplied Cloud Shell screenshots showing the fresh encrypted 5,
 ## 2026-12-01 — owner-confirmed 187 historical marks migration
 
 Owner screenshot at 20:10 Nepal time confirms exact backed-up review digest ff9106042e1bdf6d6c88277162eee23ae578ed4c09e4f168a21bb724fa6f1dd8, explicit local confirmation and `created:187`, `exact_final_parity:true`, `official_pointer_writes:0`, `v46_writes:0`. Expected 282 of 338 original marks in V47, 56 unresolved. Historical reports may display these marks; this is not official class publication. Independent read-only reconciliation required. Do not rerun the migration. Remaining Class 2 equivalent Settings and Class 4 Health/Science maxima require verified school Settings; Class 3 Science alias remains unresolved. No production or mandatory APK cutover authorized by this evidence alone.
+
+
+## 2026-12-01 — owner-confirmed Class 2 Settings creation
+
+Cloud Shell screenshot at 20:41 Nepal time shows `SETTINGS CREATED: 1; EXACT MATCH: PASS; V46 WRITES: ZERO; MARKS WRITES: ZERO; NO PUBLICATION` after the exact owner confirmation. The approved scope is Class 2 Hamro Serofero, first term, 33 learning achievements / 132 full marks, reviewed digest 473d2c9578cd6ef8f7aad33364d57a4f1d9bafbe90f8c78de207895deff2e025. Reconcile independently against the original two equivalent source Settings and current canonical record. No mark migration follows automatically. Before the next create-only operation, require a current verified backup or verified scoped delta, fresh exact candidate digest, quota and operator approval. Forty Class 4 records remain dependent on school-confirmed Settings; never infer full marks from observed scores.
