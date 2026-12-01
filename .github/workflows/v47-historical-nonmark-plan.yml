@@ -31,7 +31,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import {createRequire} from 'node:module';
-          import {planHistoricalNonMarkCreates,reviewedHistoricalCreateBatches} from './v47/historical-nonmark-migration-plan.mjs';
+          import {planHistoricalNonMarkCreates,reviewedHistoricalCreateBatches,compareHistoricalArchiveCoverage} from './v47/historical-nonmark-migration-plan.mjs';
           const sid='300160003',sp='exam-portal-smss-95016',tp='smss-exam-portal-v47';
           const root=p=>'projects/'+p+'/databases/(default)/documents';
           const base=root(tp)+'/schools/'+sid;
@@ -86,17 +86,22 @@ jobs:
             const archive=verified[0];
             if(verified.length>1&&str(verified[1].fields.sourceReadTime)===str(archive.fields.sourceReadTime))throw Error('archive ambiguity');
             stage='bounded historical collections';
-            const students=await list(base+'/students',tt,250),source={},target={};
+            const students=await list(base+'/students',tt,250),source={},target={},archived={};
             for(const [name,sc,tc] of [['attendance',100,100],['cdc_observations',800,100]]){
               stage=name;
               source[name]=await list(root(sp)+'/'+name,st,sc);
               target[name]=await list(base+'/'+name,tt,tc);
+              stage='scoped archive '+name;
+              archived[name]=await list(root(tp)+'/v47_migration_archives/'+sid+'/snapshots/'+archive.id+'/'+name,tt,sc);
             }
+            stage='scoped archive coverage';
+            const archiveCoverage=compareHistoricalArchiveCoverage({source,archive:archived});
+            console.log('HISTORICAL ARCHIVE COVERAGE (aggregate only): '+JSON.stringify(archiveCoverage));
             stage='exact create-only candidate';
             const plan=planHistoricalNonMarkCreates({schoolId:sid,school:school.fields,students,source,target,sourceReadTime:time,archiveDigest:archive.id});
             const count=plan.creates.length;
             const batches=count?reviewedHistoricalCreateBatches({plan,expectedDigest:plan.digest,expectedCount:count,projectId:tp}):[];
-            console.log('HISTORICAL NONMARK PLAN (aggregate only): '+JSON.stringify({summary:plan.summary,count,batches:batches.length,maximumBatchSize:Math.max(0,...batches.map(b=>b.length)),reviewDigest:plan.reviewDigest,snapshotDigest:plan.digest,sourceReadTime:time,historicalArchiveManifestReadTime:str(archive.fields.sourceReadTime),archiveManifestVerified:true,archiveContentsReverified:false,currentBackupVerified:false,quotaVerified:false,writeAuthorized:false,publicationAuthorized:false,requests:calls}));
+            console.log('HISTORICAL NONMARK PLAN (aggregate only): '+JSON.stringify({summary:plan.summary,count,batches:batches.length,maximumBatchSize:Math.max(0,...batches.map(b=>b.length)),reviewDigest:plan.reviewDigest,snapshotDigest:plan.digest,sourceReadTime:time,historicalArchiveManifestReadTime:str(archive.fields.sourceReadTime),archiveManifestVerified:true,archiveContentsReverified:false,scopedArchiveCoverage:archiveCoverage,currentBackupVerified:false,quotaVerified:false,writeAuthorized:false,publicationAuthorized:false,requests:calls}));
             console.log('GET ONLY; ZERO WRITES; NO PRIVATE RECORDS OR BACKUP CONTENTS LOGGED; NOT APPROVAL TO MIGRATE');
           }catch(e){
             const safe=['Ambiguous target identity','Ambiguous original identity','Existing historical record differs; no overwrite','Alternate target identity requires review','Unverified student dependency','Unverified legacy year, class or date','Unverified CDC scope','Unverified attendance scope','Invalid original CDC level','Original attendance totals differ','Invalid original attendance row','Invalid original attendance batch'];
