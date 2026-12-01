@@ -48,3 +48,17 @@ export function reviewOrdinaryOperatorCapacity({capacityEvidence,schoolId,record
  // index overhead and actual production usage still require measurement.
  return {remainingReads:target.unitCost.reads,remainingWrites:target.unitCost.writes,capacityReviewed:true,liveQuotaVerified:false,quotaReserved:false,postingAuthorized:false};
 }
+
+// Payroll approval reads up to 200 registers, 200 slots and 200 source
+// records, plus scoped configuration, bank/fund proofs and receipts.
+// Reserve a conservative maximum for each attempt, including postflight.
+// These are document-operation estimates, not billed index-read measures.
+export const PAYROLL_REHEARSAL_UNIT_BUDGET=Object.freeze({reads:700,writes:6,deletes:0,storageBytes:2097152});
+export function reviewPayrollOperatorCapacity({capacityEvidence,schoolId,month,expectedRevision,now}){
+ if(!exact(capacityEvidence,['usage','academicReserve','workloads'])||!/^\d{9}$/.test(schoolId)||!/^2083-(0[4-9]|1[0-2])$|^2084-0[1-3]$/.test(month)||!integer(expectedRevision))deny();
+ const operationId='payroll-'+month+'-r'+expectedRevision;
+ const capacity=reviewSparkFinanceCapacity({...capacityEvidence,now});
+ const target=capacityEvidence.workloads.find(w=>w.schoolId===schoolId&&w.operationId===operationId);
+ if(!capacity.withinPlanningCeiling||!target||target.count!==1||target.maxAttempts!==5||fields.some(k=>target.unitCost[k]<PAYROLL_REHEARSAL_UNIT_BUDGET[k]))deny();
+ return {capacityReviewed:true,quotaReserved:false,liveQuotaVerified:false,postingAuthorized:false};
+}
