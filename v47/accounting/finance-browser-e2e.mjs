@@ -117,7 +117,9 @@ try{
  ok((await fp.locator('#financeRole').textContent()).includes('लेखापाल'));ok(await fp.locator('#financePassword').inputValue()==='');
  await fp.locator('#financeLogout').click();await fp.locator('#financeLogin').waitFor();ok(await fp.locator('#financeVerified').isHidden());ok(finance.errors.length===0);await finance.context.close();
  const s=await session(1280,800),page=s.page;await schoolLogin(page,'browser-admin');await page.goto(route);await page.locator('#accountingWorkspace').waitFor();
- const nav=key=>page.locator('#nav button[data-key="'+key+'"]').click();
+ // Legacy overview retained for earlier bookmarks and regression checks, not a menu.
+ const nav=async key=>{if(key==='dashboard'){await page.evaluate(()=>{history.replaceState(null,'',location.pathname+location.search);location.hash='dashboard';});await page.locator('#dashboard').waitFor();}else await page.locator('#nav button[data-key="'+key+'"]').click();};
+ await page.locator('#entry').waitFor();ok(await page.locator('#dashboard').isHidden());ok(await page.locator('#nav [data-key="dashboard"]').count()===0);
  for(const selector of ['#nav button[data-key]','#nav button[data-subroute]','#nav summary','#reportShortcuts button','#reportChoice option']){const labels=await page.locator(selector).allTextContents();ok(labels.length>0&&labels.every(label=>/[A-Za-z]/.test(label)&&/[\u0900-\u097f]/.test(label)));}
  // Every existing transaction and report has a direct submenu destination.
  for(const kind of ['income','expense','advance-issue','advance-settlement','deposit-receive','deposit-refund']){await page.evaluate(kind=>location.hash='entry-'+kind,kind);await page.waitForFunction(kind=>document.querySelector('#kind').value===kind&&!document.querySelector('#entry').hidden,kind);ok(await page.locator('#nav [data-subroute="entry-'+kind+'"]').getAttribute('aria-pressed')==='true');}
