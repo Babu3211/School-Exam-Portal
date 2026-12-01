@@ -49,7 +49,7 @@ jobs:
             }
             const st=await token('SOURCE_KEY',sp),tt=await token('TARGET_KEY',tp);
             async function get(path,auth,params={}){
-              if(++calls>22)throw Error('request bound');
+              if(++calls>28)throw Error('request bound');
               const url=new URL('https://firestore.googleapis.com/v1/'+path);
               url.search=new URLSearchParams({readTime:time,...params}).toString();
               const response=await fetch(url,{method:'GET',headers:{Authorization:'Bearer '+auth},redirect:'error',signal:AbortSignal.timeout(25000)});
@@ -87,7 +87,7 @@ jobs:
             if(verified.length>1&&str(verified[1].fields.sourceReadTime)===str(archive.fields.sourceReadTime))throw Error('archive ambiguity');
             stage='bounded historical collections';
             const students=await list(base+'/students',tt,250),source={},target={},archived={};
-            for(const [name,sc,tc] of [['attendance',100,100],['cdc_observations',800,100]]){
+            for(const [name,sc,tc] of [['attendance',100,100],['cdc_observations',800,1000]]){
               stage=name;
               source[name]=await list(root(sp)+'/'+name,st,sc);
               target[name]=await list(base+'/'+name,tt,tc);

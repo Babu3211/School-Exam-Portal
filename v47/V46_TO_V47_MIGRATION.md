@@ -99,3 +99,28 @@ The observed count is not a configured annual maximum. The 7 invalid-count recor
 - [Historical nonmark audit 46646005253](https://github.com/Babu3211/School-Exam-Portal/actions/runs/46646005253) verified at 12:25 UTC: 4 missing attendance batches and 598 missing CDC observations (602 total); old private archive has the same gaps. No live write or publication authorized by the audit. A fresh read is necessary before migration because V46 is still in use.
 - [Preview 46647077388](https://github.com/Babu3211/School-Exam-Portal/actions/runs/46647077388) completed security/browser tests, verified deployed rules blob `089874e0e441a5555de2d1142e7a180841faf6d7`, and refreshed only the V47 preview channel. This is not production approval.
 - The encrypted backup utility now independently reopens the actual owner-local encrypted file, rejects nonprivate permissions, authenticates and compares the exact captured snapshot, and reports only ciphertext SHA-256 and aggregate counts. No real backup is opened in CI. Disk reopening is not a Firestore/Auth/Storage restore rehearsal. The owner enters a new passphrase only in their protected Cloud Shell prompt, never in chat, logs or an automated browser session. Current backup and real restore evidence remain required before write migration; no automatic official marks publication.
+
+
+## 2026-12-01 — operator-reported successful historical migration
+
+The school owner supplied Cloud Shell screenshots showing the fresh encrypted 5,050-document backup (2,793 V46, 2,257 V47), disk re-open authentication, successful private scoped restore process exit, read-only 602-candidate review, and create-only execution result: `created: 602`, `exact_final_scoped_parity: true`, `official_marks_writes: 0`, `v46_writes: 0`. This is operator evidence, not an independent CI read. Scope: 4 attendance batches and 598 CDC observations. Refresh the existing read-only audits with bounded post-copy collection limits; do not repeat the live migration. Preserve target-only records. Marks and school-specific settings are separately gated; full production acceptance is not implied. Auth and Storage restore are not certified by the scoped rehearsal.
+
+
+## 2026-12-01 — owner-confirmed 187 historical marks migration
+
+Owner screenshot at 20:10 Nepal time confirms exact backed-up review digest ff9106042e1bdf6d6c88277162eee23ae578ed4c09e4f168a21bb724fa6f1dd8, explicit local confirmation and `created:187`, `exact_final_parity:true`, `official_pointer_writes:0`, `v46_writes:0`. Expected 282 of 338 original marks in V47, 56 unresolved. Historical reports may display these marks; this is not official class publication. Independent read-only reconciliation required. Do not rerun the migration. Remaining Class 2 equivalent Settings and Class 4 Health/Science maxima require verified school Settings; Class 3 Science alias remains unresolved. No production or mandatory APK cutover authorized by this evidence alone.
+
+
+## 2026-12-01 — owner-confirmed Class 2 Settings creation
+
+Cloud Shell screenshot at 20:41 Nepal time shows `SETTINGS CREATED: 1; EXACT MATCH: PASS; V46 WRITES: ZERO; MARKS WRITES: ZERO; NO PUBLICATION` after the exact owner confirmation. The approved scope is Class 2 Hamro Serofero, first term, 33 learning achievements / 132 full marks, reviewed digest 473d2c9578cd6ef8f7aad33364d57a4f1d9bafbe90f8c78de207895deff2e025. Reconcile independently against the original two equivalent source Settings and current canonical record. No mark migration follows automatically. Before the next create-only operation, require a current verified backup or verified scoped delta, fresh exact candidate digest, quota and operator approval. Forty Class 4 records remain dependent on school-confirmed Settings; never infer full marks from observed scores.
+
+
+## Catch-up review, 2026-12-01 15:23 UTC
+
+Independent audit 46678404943 found 360 V46 marks, 282 preserved V47 marks, 38 compatible missing records (Class 2 Hamro Serofero 16; Class 6 Social Studies and Human Values Education 22), 40 unresolved Class 4 marks. The 16-record operation stopped before any commit when the source inventory grew. New owner-local catch-up operation requires both exact reviewed digests, original field preservation, verified new encrypted scoped backup, no concurrent edits and explicit confirmation; no official publication. Additional records outside the exact reviewed scopes are counted, not automatically selected. Production remains blocked.
+
+
+## 2026-12-01 — catch-up completed; class 4 owner review
+
+Owner local screenshot confirms 38 created, exact final parity true, target total 320, remaining 40, V46 writes 0, official pointer writes 0, fresh scoped backup reopened successfully. Independent read-only run 46678404943 (second attempt, 15:29 UTC) verified 320/360 source marks preserved, attendance and CDC missing zero. Only two Class 4 first-term subjects remain in this snapshot. Their saved Settings are absent; report recorded denominators and dry-run compatibility with proposed 29/116 and 7/28 configurations for school review only. Recorded per-entry denominators do not establish the school's intended maximum or curriculum requirement. Do not create settings or publish marks on that basis alone. No further migration of the 38 records is needed.

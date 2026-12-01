@@ -29,7 +29,7 @@ jobs:
         run: |
           npm install --no-package-lock --no-audit --no-fund --no-save firebase@11.10.0 esbuild@0.25.5 playwright@1.52.0
           npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium || { sudo apt-get -o Acquire::Retries=3 update && npx playwright install --with-deps chromium; }
       - name: Build the isolated browser UI
         run: node v47/build-hosting.mjs
       - name: Verify physical grade-sheet print layout using synthetic records

@@ -1,0 +1,30 @@
+name: V47 required Android update gate (staged only)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/cutover/**'
+      - 'v47/test-required-update-policy.mjs'
+      - '.github/workflows/v47-required-update-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node v47/test-required-update-policy.mjs
+      - run: node v47/cutover/test-build-update-hosting.mjs
+      - run: node --check v47/cutover/required-update.mjs && node --check v47/cutover/cutover-service-worker.js
+      - name: Real Chromium mandatory update and old-route tests (local only)
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.52.0
+          npx playwright install --with-deps chromium
+          node v47/cutover/test-required-update-browser.mjs
+      - run: echo 'Staged only; no deployment, V46 changes, app installation or database writes.'

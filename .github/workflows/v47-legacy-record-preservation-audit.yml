@@ -24,6 +24,7 @@ jobs:
           node-version: '22'
       - name: Install existing isolated SDK
         run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - run: node --check v47/diagnostics/cloud-shell-create-class2-settings.mjs
       - name: Compare legacy record IDs and preserved source fields at one historical timestamp
         env:
           SOURCE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
@@ -235,6 +236,26 @@ jobs:
                 result.reason=known.includes(e?.message)?e.message:'strict validation requires review';
               }
               if(Number(classId)<=5&&result.validated!==missing.size)result.primaryReviewEvidence=primaryReviewEvidence();
+              // Exact recorded denominators, not inferred or approved curriculum maxima.
+              // Report only aggregate validation; do not export individual marks.
+              if(classId==='4'&&term==='1st'&&result.reason==='No matching saved legacy settings'&&exact.length===0&&['Health, Physical and Creative Arts','अनिवार्य विज्ञान तथा प्रविधि'].includes(sub.name)){
+                const {prepareNewSubjectExamSettings}=await import('./v47/create-subject-exam-settings.mjs');
+                const proposedCount=sub.name==='Health, Physical and Creative Arts'?29:7;
+                const denom=new Map();
+                let bad=0,zeroAbsence=0;
+                for(const row of rows){
+                  const by=new Map((Array.isArray(row.scores)?row.scores:[]).map(x=>[iemisComponentKey(x.name),x]));
+                  const n=by.get('count'),f=by.get('full'),g=by.get('obtained');
+                  const v=n?.obtained??n?.fullMarks;
+                  if(row.isAbsent===true&&v===0&&n?.obtained===null&&g?.obtained===null&&row.totalObtained===0&&row.totalFullMarks===0)zeroAbsence++;
+                  if(by.size!==3||!Number.isSafeInteger(v)||v<0||n?.fullMarks!==v||f?.fullMarks!==4*v||f?.obtained!==null||g?.fullMarks!==4*v||row.totalFullMarks!==4*v){bad++;continue}
+                  const k=JSON.stringify([v,f.fullMarks]);denom.set(k,(denom.get(k)??0)+1);
+                }
+                const proposedSettings=prepareNewSubjectExamSettings({schoolId:sid,classId,subjectId:sub.id,examId:term,components:[{key:'count',name:'No. of Learning Achievement',fullMarks:proposedCount},{key:'obtained',name:'Obtained Learning Achievement',fullMarks:4*proposedCount}]});
+                const studentIds=[...deps.students].filter(([id,f])=>cls(scalar(f.class))===classId).map(([id])=>id);
+                const trial=prepareLegacyDraftPrefill({settings:proposedSettings,studentIds,history:{schoolId:sid,classId,subjectId:sub.id,term,readOnly:true,publicationAllowed:false,rows}});
+                result.schoolReviewCandidate={proposedCount,proposedFullMarks:4*proposedCount,recordedDenominators:[...denom].map(([key,count])=>({learningAchievements:JSON.parse(key)[0],recordedFullMarks:JSON.parse(key)[1],records:count})),zeroCountAbsenceRecords:zeroAbsence,denominatorInconsistencyCount:bad,compatibleMissing:trial.entries.filter(x=>missing.has(x.studentId)).length,skipped:trial.skipped,sourceSettingsFound:false,requiresSchoolApproval:true,writeAuthorized:false};
+              }
               if(equivalent){
                 // Equal bilingual sources are only a candidate: an Admin must review/create Settings first.
                 result.candidateValidated=result.validated;
@@ -249,6 +270,9 @@ jobs:
             out.scopes.sort((a,b)=>Number(a.classId)-Number(b.classId)||a.subject.localeCompare(b.subject)||a.term.localeCompare(b.term));
             return out;
           }
+          await import('./v47/test-historical-marks-review-plan.mjs');
+          await import('./v47/test-review-class2-equivalent-settings.mjs');
+          // The live create operation is manual only; this audit remains GET-only.
           const fake={academicYear:str('2083'),className:str('Class 4'),studentId:str('pupil'),subject:str('Math'),unit:str('U'),topic:str('T'),date:str('2083-01-02'),stage:str('regular'),level:{integerValue:'3'}};
           const validDep={students:new Map([['pupil',{class:str('4')}]]),exams:new Map(),subjects:new Map(),settings:new Map()};
           assert.equal(planDependencies('cdc_observations',new Map([['a',fake]]),new Map(),validDep).dependencyAndShapePass,1);
@@ -280,7 +304,7 @@ jobs:
             const st=await token('SOURCE_KEY',source),tt=await token('TARGET_KEY',target);
             let requestCount=0;
             async function get(path,auth,params={}){
-              if(++requestCount>32)throw Error('request cap');
+              if(++requestCount>40)throw Error('request cap');
               const url=new URL('https://firestore.googleapis.com/v1/'+path);
               url.search=new URLSearchParams({readTime:time,...params}).toString();
               const response=await fetch(url,{headers:{Authorization:'Bearer '+auth},redirect:'error',signal:AbortSignal.timeout(25000)});
@@ -317,7 +341,7 @@ jobs:
             const deps={students:await list(base+'/students',tt,250),exams:await list(base+'/exams',tt,100),subjects:await list(base+'/subjects',tt,250)};
             for(const rows of Object.values(deps))if([...rows.values()].some(f=>!equal(f.schoolId,str(sid))))throw Error('dependency scope');
             const result={},candidates={},plan={},inventory={};
-            for(const [name,sc,tc] of [['marks',400,200],['mark_settings',150,250],['attendance',50,50],['cdc_observations',750,100],['cdc_serofero_indicators',50,50]]){
+            for(const [name,sc,tc] of [['marks',800,800],['mark_settings',150,250],['attendance',50,50],['cdc_observations',800,1000],['cdc_serofero_indicators',50,50]]){
               stage=name;
               const s=await list(root(source)+'/'+name,st,sc);
               const t=await list(base+'/'+name,tt,tc);
@@ -334,6 +358,33 @@ jobs:
             }
             stage='source marks versus configured settings';
             const markSettingsReview=await assessMarkSettings(inventory.marks.s,inventory.marks.t,deps,inventory.mark_settings.s);
+            const {planHistoricalMarksReview}=await import('./v47/historical-marks-review-plan.mjs');
+            const historicalMarksPlan=planHistoricalMarksReview({schoolId:sid,source:inventory.marks.s,target:inventory.marks.t,subjects:deps.subjects,settings:deps.settings,students:deps.students,exams:deps.exams,review:markSettingsReview});
+            console.log('HISTORICAL MARKS EXACT REVIEW (aggregate only): '+JSON.stringify(historicalMarksPlan));
+            console.log('PORTABLE HISTORICAL REVIEW DIGEST: '+historicalMarksPlan.portableDigest);
+            if(result.marks.changedSourceFields!==0||result.marks.unexpectedTargetExtraFields!==0||result.attendance.changedSourceFields!==0||result.cdc_observations.changedSourceFields!==0)throw Error('Source field preservation regression');
+            console.log('POST-MIGRATION PRESERVATION CHECK: '+JSON.stringify({marksMatched:result.marks.matchedSourceFields,marksMissing:result.marks.missingId,attendanceMissing:result.attendance.missingId,cdcMissing:result.cdc_observations.missingId,readOnly:true,publicationAuthorized:false}));
+            if(markSettingsReview.scopes.some(x=>x.classId==='2'&&x.status==='equivalent_settings_require_admin_review')){
+              const {reviewClass2EquivalentSettings}=await import('./v47/diagnostics/review-class2-equivalent-settings.mjs');
+              const fields=['schoolId','classGroup','className','subject','components','totalFullMarks','classId','subjectId','examId','active','id','term','examName'];
+              const view=(m,keys)=>[...m].map(([id,f])=>({id,fields:pick(f,keys)}));
+              const equivalent=reviewClass2EquivalentSettings({subjects:view(deps.subjects,['schoolId','class','name','active']),settings:view(deps.settings,fields),sourceSettings:view(inventory.mark_settings.s,fields)});
+              console.log('CLASS 2 EXACT EQUIVALENT SETTINGS REVIEW: '+JSON.stringify(equivalent.summary));
+            }
+            if(markSettingsReview.scopes.some(x=>x.classId==='2'&&x.subject==='Hamro Serofero'&&x.status==='existing_setting_matches_source')){
+              const {reviewClass2EquivalentSettings}=await import('./v47/diagnostics/review-class2-equivalent-settings.mjs');
+              const fields=['schoolId','classGroup','className','subject','components','totalFullMarks','classId','subjectId','examId','active','id','term','examName'];
+              const view=(m,keys)=>[...m].map(([id,f])=>({id,fields:pick(f,keys)}));
+              const subs=view(deps.subjects,['schoolId','class','name','active']);
+              const subjectRows=subs.filter(x=>x.fields.class==='2'&&x.fields.name==='Hamro Serofero'&&x.fields.active===true);
+              if(subjectRows.length!==1)throw Error('Class 2 subject identity');
+              const configId='2_'+subjectRows[0].id+'_1st';
+              const all=view(deps.settings,fields);
+              const actual=all.filter(x=>x.id===configId);
+              const review=reviewClass2EquivalentSettings({subjects:subs,settings:all.filter(x=>x.id!==configId),sourceSettings:view(inventory.mark_settings.s,fields)});
+              if(actual.length!==1||!equal(actual[0].fields,review.prepared)||review.digest!=='473d2c9578cd6ef8f7aad33364d57a4f1d9bafbe90f8c78de207895deff2e025')throw Error('Class 2 created setting differs');
+              console.log('CLASS 2 CREATED SETTINGS INDEPENDENT VERIFICATION: '+JSON.stringify({...review.summary,exactCreatedMatch:true}));
+            }
             console.log('V46 MARKS SETTINGS COMPATIBILITY (configuration and aggregate only): '+JSON.stringify(markSettingsReview));
             console.log('MIGRATION DEPENDENCY AND SHAPE REVIEW (aggregate only): '+JSON.stringify(plan));
             console.log('AGGREGATE SOURCE FIELD PRESERVATION: '+JSON.stringify(result));

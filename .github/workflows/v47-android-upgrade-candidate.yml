@@ -1,0 +1,187 @@
+name: V47 signed Android upgrade candidate (not published)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-android-upgrade-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify V47 build and prepare runner-local wrapper only
+        run: |
+          node v47/build-hosting.mjs
+          node v47/test-hosting-bundle.mjs
+          node v47/test-production-marks-guard.mjs
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const p='android-app/capacitor.config.json';
+          const c=JSON.parse(readFileSync(p,'utf8'));
+          assert.equal(c.appId,'com.smss.examportal');
+          assert.equal(c.server.url,'https://exam-portal-smss-95016.web.app/');
+          assert.equal(c.server.cleartext,false);
+          assert.equal(c.android.allowMixedContent,false);
+          c.server.url='https://smss-exam-portal-v47.web.app/';
+          writeFileSync(p,JSON.stringify(c,null,2));
+          writeFileSync('android-app/www/index.html','<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>SMSS Exam Portal V47</title></head><body><p>SMSS Exam Portal V47 - Internet connection required.</p><a href="'+c.server.url+'">Open V47</a></body></html>');
+          NODE
+      - name: Check release signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.SMSS_ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SMSS_ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SMSS_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SMSS_ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_B64" && test -n "$STORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD" || {
+            echo "::error::Configure all four SMSS_ANDROID signing secrets before publishing a public APK."
+            exit 1
+          }
+      - name: Install SDK platform
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+      - name: Generate Android project
+        working-directory: android-app
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+          node scripts/patch-relaunch-recovery.mjs
+      - name: Apply SMSS branded Android icon
+        working-directory: android-app/android
+        run: |
+          python3 -m pip install --user --quiet cairosvg pillow
+          python3 - <<'PY'
+          import io
+          from pathlib import Path
+          import cairosvg
+          from PIL import Image
+          source = Path("../../icon-book.svg")
+          assert source.is_file(), "SMSS icon source missing"
+          png = cairosvg.svg2png(url=str(source), output_width=1024, output_height=1024)
+          original = Image.open(io.BytesIO(png)).convert("RGBA")
+          res = Path("app/src/main/res")
+          for folder, size in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]:
+              target = res / folder
+              target.mkdir(parents=True, exist_ok=True)
+              icon = original.resize((size,size),Image.Resampling.LANCZOS)
+              for name in ("ic_launcher.png","ic_launcher_round.png","ic_launcher_foreground.png"):
+                  icon.save(target / name)
+          for path in (res / "mipmap-anydpi-v26").glob("ic_launcher*.xml"):
+              path.unlink()
+          print("SMSS branded icon applied to Android mipmap resources")
+          PY
+      - name: Prepare signing
+        env:
+          KEYSTORE_B64: ${{ secrets.SMSS_ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SMSS_ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SMSS_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SMSS_ANDROID_KEY_PASSWORD }}
+        working-directory: android-app/android
+        run: |
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > release.keystore
+          cat >> app/build.gradle <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  smssRelease {
+                      storeFile file("../release.keystore")
+                      storePassword System.getenv("SMSS_ANDROID_STORE_PASSWORD")
+                      keyAlias System.getenv("SMSS_ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("SMSS_ANDROID_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.smssRelease
+                  }
+              }
+          }
+          GRADLE
+          echo "SMSS_ANDROID_STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "SMSS_ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "SMSS_ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+      - name: Set monotonically increasing Android versionCode
+        working-directory: android-app/android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          path = Path('app/build.gradle')
+          source = path.read_text()
+          version = int(os.environ['GITHUB_RUN_NUMBER']) + 470000
+          source, count = re.subn(r'versionCode\s+\d+', f'versionCode {version}', source, count=1)
+          assert count == 1, 'Expected one Android versionCode declaration'
+          source, count = re.subn(r'versionName\s+"[^"]+"', 'versionName "47.0"', source, count=1)
+          assert count == 1
+          path.write_text(source)
+          print('Android versionCode:', version)
+          PY
+      - name: Build signed release APK and AAB
+        working-directory: android-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/SMSS-Exam-Portal.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/SMSS-Exam-Portal.aab"
+      - name: Verify actual previous signed release and upgrade compatibility
+        run: |
+          curl -fLsS --proto '=https' https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.7/SMSS-Exam-Portal.apk -o "$RUNNER_TEMP/previous.apk"
+          python3 - <<'PY'
+          import json,os,re,subprocess,zipfile
+          from pathlib import Path
+          sdk=Path(os.environ['ANDROID_HOME'])/'build-tools/35.0.0'
+          old=Path(os.environ['RUNNER_TEMP'])/'previous.apk'
+          new=Path('SMSS-Exam-Portal.apk')
+          def cert(p):
+              out=subprocess.check_output([str(sdk/'apksigner'),'verify','--print-certs',str(p)],text=True)
+              vals=re.findall(r'Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]+)',out)
+              assert vals and all(len(x)==64 for x in vals)
+              return sorted(x.lower() for x in vals)
+          def pkg(p):
+              out=subprocess.check_output([str(sdk/'aapt'),'dump','badging',str(p)],text=True)
+              m=re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'",out)
+              assert m
+              return m[1],int(m[2]),m[3]
+          a,b=pkg(old),pkg(new)
+          assert a[0]==b[0]=='com.smss.examportal'
+          assert b[1]>a[1] and b[2]=='47.0'
+          assert cert(old)==cert(new),'Previous signed APK certificate differs'
+          with zipfile.ZipFile(new) as z:
+              c=json.loads(z.read('assets/capacitor.config.json'))
+              assert c['appId']==b[0]
+              assert c['server']['url']=='https://smss-exam-portal-v47.web.app/' and c['server']['cleartext'] is False
+              assert 'exam-portal-smss-95016.web.app' not in z.read('assets/public/index.html').decode()
+          print('PASS package, certificate, versionCode',a[1],'->',b[1],'and V47 production URL')
+          PY
+          mv SMSS-Exam-Portal.apk SMSS-Exam-Portal-V47-CANDIDATE.apk
+      - name: Remove transient signing file
+        if: always()
+        run: rm -f android-app/android/release.keystore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: V47-APK-CANDIDATE-NOT-FOR-DISTRIBUTION
+          path: SMSS-Exam-Portal-V47-CANDIDATE.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Release boundary
+        run: echo 'Candidate only. Do not distribute until production URL, release gate and physical Android update tests pass. No V46 or public release changes.' >> "$GITHUB_STEP_SUMMARY"
