@@ -221,8 +221,13 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
   assert.equal(marks.subjectCount,1);assert.equal(marks.unconfiguredSubjectCount,1);assert.equal(marks.settingsSubjectScope,true);
   assert.deepEqual(marks.tableFor('number').rows[0].slice(2),[name,'Recorded',40,50,80]);
   assert.match(marks.tableFor('entry').rows[0][7],/Participation \/ 8/);
+  await assert.rejects(loadSparkDraftReport({...input,configuredGrade:true}),{code:'smss/report-settings-missing',missingSubjectCount:1});
+  await assert.rejects(loadSparkDraftReport(input),{code:'smss/report-settings-missing',missingSubjectCount:1});
+  const extraPath=base+'/subjects/unconfigured',extra=docs.get(extraPath);
+  docs.set(extraPath,{...extra,active:false});
   const grade=await loadSparkDraftReport({...input,configuredGrade:true});
-  assert.equal(grade.subjectCount,1);assert.equal(grade.unconfiguredSubjectCount,1);assert.equal(grade.summary.rows[0].gpa,3.6);
+  assert.equal(grade.subjectCount,1);assert.equal(grade.unconfiguredSubjectCount,0);assert.equal(grade.summary.rows[0].gpa,3.6);
+  docs.set(extraPath,extra);
   assert.ok(grade.ledger.head.includes(name)||grade.ledger.body.includes(name));
   assert.ok(grade.printFor('s1').html.includes(name));
   assert.doesNotMatch(grade.printFor('s1').html,/Registered but not configured|Inactive subject/);
@@ -241,7 +246,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  }};
  await assert.rejects(loadSparkDraftReport({...input,configuredMarks:true,api:racingApi}),/Settings changed during report/);
  docs.set(base+'/mark_settings/'+key,config);
- console.log('PASS actual report loaders: Nepal/English custom subject, only configured term subjects, inactive exclusion, settings mutation blocked, all marks and grade output previews');
+ console.log('PASS actual report loaders: bilingual custom subject, configured marks subset, missing active Settings blocks GPA/Grade Sheet, inactive exclusion, settings mutation blocked');
 }
 
  // The main configured ledger uses the V46-like horizontal student layout,
@@ -309,8 +314,12 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
    docs.set(base+'/subjects/custom_local',{...docs.get(base+'/subjects/custom_local'),name});
    const marks=await loadSparkDraftReport({...input,configuredMarks:true});
    assert.equal(marks.subjectCount,2);assert.equal(marks.unconfiguredSubjectCount,1);
+   await assert.rejects(loadSparkDraftReport(input),{code:'smss/report-settings-missing',missingSubjectCount:1});
+   const extraPath=base+'/subjects/extra',extra=docs.get(extraPath);
+   docs.set(extraPath,{...extra,active:false});
    const grade=await loadSparkDraftReport(input);
-   assert.equal(grade.subjectCount,2);assert.equal(grade.unconfiguredSubjectCount,1);assert.equal(grade.summary.rows[0].gpa,4);
+   assert.equal(grade.subjectCount,2);assert.equal(grade.unconfiguredSubjectCount,0);assert.equal(grade.summary.rows[0].gpa,4);
+   docs.set(extraPath,extra);
    for(const [sid,original,count] of specs){
     const title=sid==='custom_local'?name:original;
     assert.ok(marks.ledgerTableFor('entry').groups.some(g=>g.label===title));
@@ -324,4 +333,4 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
    assert.equal(grade.publicationAllowed,false);
   }
  }
- console.log('PASS primary custom bilingual subjects, 30 class/term/language cases, configured achievement maxima, Mark Entry Ledger, Mark Ledger, Grade Ledger, Grade Sheet and XLSX');
+ console.log('PASS primary custom bilingual subjects, 30 class/term/language cases: configured marks subset, missing active Settings blocks grade, complete grade coverage, achievement maxima and XLSX');
