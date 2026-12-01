@@ -15,3 +15,15 @@ for i in range(200):
     assert sheet.row_values(i+1) == values, i
     assert [sheet.cell_type(i+1,j) for j in range(4)] == [xlrd.XL_CELL_TEXT, xlrd.XL_CELL_TEXT, xlrd.XL_CELL_NUMBER, xlrd.XL_CELL_NUMBER], i
 print("PASS independent xlrd BIFF8 compatibility: 200 rows, 800 typed values, Unicode, leading zeros and inert text")
+
+# Independently verify the exact seven-column historical rehearsal file.
+historical = xlrd.open_workbook(sys.argv[1]+".historical.xls")
+assert historical.biff_version == 80
+assert historical.sheet_names() == ["Sheet1"]
+hs = historical.sheet_by_index(0)
+assert (hs.nrows, hs.ncols) == (201, 7)
+assert hs.row_values(0) == ["Pan", "Name", "T Date", "Date Type", "Payment Amount", "TDS Amount", "TDS Type"]
+for i in range(200):
+    assert hs.row_values(i+1) == [str(i+1).zfill(9), "नमुना शिक्षक "+str(i), "2083.04.30", "BS", 10000+i+0.25, 1000+i+0.5, 33], i
+    assert [hs.cell_type(i+1,j) for j in range(7)] == [xlrd.XL_CELL_TEXT]*4 + [xlrd.XL_CELL_NUMBER]*3, i
+print("PASS independent xlrd historical IRD: 200 rows, 1400 typed values, seven columns, leading-zero PAN and numeric TDS code; NOT portal certification")
