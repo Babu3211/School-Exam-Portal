@@ -27,3 +27,4 @@ jobs:
           V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
         run: node v47/diagnostics/live-settings-review-sheet.mjs
       # Independent verification of the 68 owner-approved Settings against the original reviewed maxima; no marks or student reads.
+      # Equivalent preferred bilingual records are reported separately; strict creation digest is unchanged.

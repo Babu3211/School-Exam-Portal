@@ -4,6 +4,7 @@ on:
     branches: [smss-v47-multischool-work]
     paths:
       - '.github/workflows/v47-preview-hosting-access.yml'
+      - 'v47/diagnostics/check-preview-hosting-access.mjs'
   workflow_dispatch:
 permissions:
   contents: read

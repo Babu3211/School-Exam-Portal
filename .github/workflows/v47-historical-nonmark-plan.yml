@@ -1,0 +1,106 @@
+name: V47 historical non-mark migration exact plan (read only)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-historical-nonmark-plan.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v47-historical-nonmark-plan
+  cancel-in-progress: false
+jobs:
+  plan:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node v47/test-historical-nonmark-migration-plan.mjs
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Prepare historical candidate digest, no write
+        env:
+          SOURCE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          TARGET_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          node --input-type=module <<'NODE'
+          import {createRequire} from 'node:module';
+          import {planHistoricalNonMarkCreates,reviewedHistoricalCreateBatches} from './v47/historical-nonmark-migration-plan.mjs';
+          const sid='300160003',sp='exam-portal-smss-95016',tp='smss-exam-portal-v47';
+          const root=p=>'projects/'+p+'/databases/(default)/documents';
+          const base=root(tp)+'/schools/'+sid;
+          const req=createRequire(process.cwd()+'/v47-runtime/package.json');
+          const {cert}=req('firebase-admin/app');
+          const str=v=>v?.stringValue;
+          const time=new Date(Date.now()-15000).toISOString();
+          let stage='guard',calls=0;
+          try{
+            if(process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||process.env.GITHUB_WORKFLOW_REF!=='Babu3211/School-Exam-Portal/.github/workflows/v47-historical-nonmark-plan.yml@refs/heads/smss-v47-multischool-work'||process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('scope guard');
+            async function token(env,project){
+              const raw=process.env[env];delete process.env[env];const key=JSON.parse(raw??'null');
+              if(key?.type!=='service_account'||key.project_id!==project)throw Error('credential guard');
+              return (await cert(key).getAccessToken()).access_token;
+            }
+            const st=await token('SOURCE_KEY',sp),tt=await token('TARGET_KEY',tp);
+            async function get(path,auth,params={}){
+              if(++calls>22)throw Error('request bound');
+              const url=new URL('https://firestore.googleapis.com/v1/'+path);
+              url.search=new URLSearchParams({readTime:time,...params}).toString();
+              const response=await fetch(url,{method:'GET',headers:{Authorization:'Bearer '+auth},redirect:'error',signal:AbortSignal.timeout(25000)});
+              if(!response.ok)throw Error('HTTP '+response.status);
+              return response.json();
+            }
+            async function list(path,auth,cap){
+              const out=[],seen=new Set();let pageToken;
+              do{
+                const remaining=cap+1-out.length;if(remaining<=0)throw Error('inventory cap');
+                const body=await get(path,auth,{pageSize:String(Math.min(250,remaining)),...(pageToken?{pageToken}:{})});
+                if(!Array.isArray(body.documents??[]))throw Error('invalid inventory');
+                for(const d of body.documents??[]){
+                  const id=d.name?.slice(path.length+1);
+                  if(!d.name?.startsWith(path+'/')||!id||id.includes('/')||seen.has(id)||!d.fields)throw Error('document identity');
+                  seen.add(id);out.push({id,fields:d.fields});
+                }
+                if(out.length>cap)throw Error('inventory cap');
+                const next=body.nextPageToken;if(next&&next===pageToken)throw Error('pagination');pageToken=next;
+              }while(pageToken);
+              return out;
+            }
+            stage='source school';
+            const ss=await list(root(sp)+'/school_settings',st,20);
+            if(ss.filter(x=>str(x.fields.iemisCode)===sid||x.fields.iemisCode?.integerValue===sid).length!==1)throw Error('school identity');
+            stage='target school';
+            const school=await get(base,tt);
+            if(school.name!==base||str(school.fields?.id)!==sid||school.fields.active?.booleanValue!==true||str(school.fields.rosterManifestMode)!=='ready')throw Error('school identity');
+            stage='historical archive manifest';
+            const manifests=await list(root(tp)+'/v47_migration_archives/'+sid+'/snapshots',tt,20);
+            const verified=manifests.filter(({id,fields:f})=>/^[a-f0-9]{64}$/.test(id)&&str(f.sourceDigest)===id&&str(f.schoolId)===sid&&str(f.sourceProject)===sp&&str(f.state)==='ARCHIVE_VERIFIED_NOT_OPERATIONAL'&&Number(f.documentCount?.integerValue)>0&&Number.isFinite(Date.parse(str(f.sourceReadTime)))&&Date.parse(str(f.sourceReadTime))<=Date.parse(time));
+            if(!verified.length)throw Error('archive not verified');
+            verified.sort((a,b)=>Date.parse(str(b.fields.sourceReadTime))-Date.parse(str(a.fields.sourceReadTime)));
+            const archive=verified[0];
+            if(verified.length>1&&str(verified[1].fields.sourceReadTime)===str(archive.fields.sourceReadTime))throw Error('archive ambiguity');
+            stage='bounded historical collections';
+            const students=await list(base+'/students',tt,250),source={},target={};
+            for(const [name,sc,tc] of [['attendance',100,100],['cdc_observations',800,100]]){
+              stage=name;
+              source[name]=await list(root(sp)+'/'+name,st,sc);
+              target[name]=await list(base+'/'+name,tt,tc);
+            }
+            stage='exact create-only candidate';
+            const plan=planHistoricalNonMarkCreates({schoolId:sid,school:school.fields,students,source,target,sourceReadTime:time,archiveDigest:archive.id});
+            const count=plan.creates.length;
+            const batches=count?reviewedHistoricalCreateBatches({plan,expectedDigest:plan.digest,expectedCount:count,projectId:tp}):[];
+            console.log('HISTORICAL NONMARK PLAN (aggregate only): '+JSON.stringify({summary:plan.summary,count,batches:batches.length,maximumBatchSize:Math.max(0,...batches.map(b=>b.length)),reviewDigest:plan.reviewDigest,snapshotDigest:plan.digest,sourceReadTime:time,historicalArchiveManifestReadTime:str(archive.fields.sourceReadTime),archiveManifestVerified:true,archiveContentsReverified:false,currentBackupVerified:false,quotaVerified:false,writeAuthorized:false,publicationAuthorized:false,requests:calls}));
+            console.log('GET ONLY; ZERO WRITES; NO PRIVATE RECORDS OR BACKUP CONTENTS LOGGED; NOT APPROVAL TO MIGRATE');
+          }catch(e){
+            const safe=['Ambiguous target identity','Ambiguous original identity','Existing historical record differs; no overwrite','Alternate target identity requires review','Unverified student dependency','Unverified legacy year, class or date','Unverified CDC scope','Unverified attendance scope','Invalid original CDC level','Original attendance totals differ','Invalid original attendance row','Invalid original attendance batch'];
+            console.error('Plan stopped at '+stage+'; '+(/^HTTP [0-9]{3}$/.test(e.message)||safe.includes(e.message)?e.message:'guard or bounded inventory unavailable'));
+            process.exitCode=1;
+          }
+          NODE

@@ -62,3 +62,33 @@ Enter passphrases at the protected prompts. The command prints aggregate added/c
 The 95 marks preserve original fields but have additional mapped fields whose semantics still need review. The 79 matched settings, 14 attendance and 2 CDC records match exactly after schoolId projection. Preserve the target-only 70 settings and 3 CDC observations. Missing IDs may have differently keyed equivalents; do not blindly insert. This is a historical snapshot, not current parity or quota proof.
 
 Next: reuse existing encrypted backup and mapping helpers. Do not bypass inactive-school guards. Prepare a no-write semantic reconciliation of missing marks (exam, student, subject, class, year, term, scores and assessment components), attendance (batch and original statuses), and CDC (evidence IDs and equivalent destination identities). A fresh snapshot, verified backup/restore, quota check and explicit reviewed write plan are required for real migration. No publication without separate owner approval. No V46, billing or IAM changes. Do not rerun this audit merely to rediscover the same snapshot. Keep release blocked until actual acceptance checks pass.
+
+## 2026-12-01 — final read-only findings and implementation boundary
+
+Evidence: [alternate-ID review 46632118847](https://github.com/Babu3211/School-Exam-Portal/actions/runs/46632118847), [dependency review 46632505499](https://github.com/Babu3211/School-Exam-Portal/actions/runs/46632505499), [strict settings review 46632859291](https://github.com/Babu3211/School-Exam-Portal/actions/runs/46632859291), [primary evidence review 46633253066](https://github.com/Babu3211/School-Exam-Portal/actions/runs/46633253066). Latest historical timestamp 2026-12-01T11:06:54.985Z. All six workflows triggered by cd4f3b783613086ced9ecf9d121c2a848ce73954 succeeded; none authorized migration.
+
+- 207 missing legacy mark IDs, 3 attendance batch IDs, 598 ordinary CDC observation IDs. No alternate legacy identity candidates were found under the bounded matching algorithm. Preserve all target-only records; this is not a duplicate check across every V47 operational schema.
+- Dependency and basic record shape passed for all 3 attendance batches (Class 6) and 598 CDC observations (Class 3: 2; Class 4: 596). These are candidates for separately reviewed historical create-only migration, not verified backup or permission to write.
+- Strict source marks/configured prefill review passed 109 of 207 missing mark records. Keep the other 98 in review. Do not convert unknown values to absence or invent marks.
+
+| Class / subject | Missing marks | Source observed positive count | Saved legacy count cap | Blocker |
+|---|---:|---:|---:|---|
+| 1 Hamro Serofero | 11 | 9 | 27 | 2 invalid count records |
+| 1 Nepali | 11 | 50 | 150 | 2 invalid count records |
+| 2 Hamro Serofero | 16 | 12 | 33 | two equivalent-looking bilingual settings; 1 invalid count record |
+| 4 Hamro Serofero | 20 | 10 | 30 | 1 invalid count record |
+| 4 Health, Physical and Creative Arts | 20 | 29 | not found | no matching setting; 1 invalid count record |
+| 4 अनिवार्य विज्ञान तथा प्रविधि | 20 | 7 | not found | no matching setting |
+
+The observed count is not a configured annual maximum. The 7 invalid-count records have not been established as absent; inspect their actual source absence flag and original typed fields privately before considering any compatibility handling. Do not loosen the shared prefill validator on an assumption. Class 2 duplicate settings have the same component names/maxima (33/132/132); an explicit administrator selection of the intended original record is still needed, no deletion. Class 4 health/science require school-verified assessment maxima, not extrapolation from observed term counts. All six scopes are first term.
+
+**Next operational gate:** no more repetitive full-inventory diagnostics simply to recover these findings. Reuse existing encrypted backup and restore evidence; confirm fresh quota and exact create-only plan for the 601 non-mark candidates independently of the marks publication process. Existing private migration tools intentionally guard inactive schools: do not bypass. Require owner authorization for the exact live operation and separate actual mark publication approval. No new billing/IAM, no data deletion, no V46 changes. Keep live release blocked.
+
+## 2026-12-01 — non-mark migration rehearsal complete; real operation still blocked
+
+- [Read-only exact candidate plan, run 46636745235](https://github.com/Babu3211/School-Exam-Portal/actions/runs/46636745235): at 2026-12-01T11:28:29.643Z, 3 missing attendance batches and 598 missing ordinary CDC observations, 601 total, 16 batches, maximum 40 writes per batch. Existing 14 attendance, 2 matched CDC, and 3 target-only CDC records are preserved. Content review digest: `c2466ac11a77c26a46a48a0909c0729216b8a70a64e8193242766cf8f6bbcae9`. This is historical review evidence, not a live execution approval. Recalculate from a fresh complete snapshot before any operation.
+- [Synthetic full-size emulator rehearsal, run 46641087023](https://github.com/Babu3211/School-Exam-Portal/actions/runs/46641087023), commit `d1f08e8b73086ebc21a26dbc7f49ec3d8303e0cd`: 601 synthetic records in 16 groups; UTF-8 request cap; create-only atomic collision rollback; partial completion of 40 then separately reviewed remainder of 561; bounded pagination; final exact typed parity of all 601. No real student records used in this emulator.
+- The original archive manifest dated 2026-11-26T02:49:17.497151Z was verified, not all its current contents. It is not a fresh encrypted backup. [Synthetic backup restore run 46424259572](https://github.com/Babu3211/School-Exam-Portal/actions/runs/46424259572) does not certify recovery of the actual school snapshot.
+- V47 and V46 Monitoring reads failed HTTP 403 in runs 46463392065 and 46583966792 respectively. Do not infer quota from this result, enable billing, grant IAM roles, or retry repeatedly. The project owner must verify current Spark usage in the Firebase console.
+
+**Operational stop:** the historical non-mark plan and full-size isolated rehearsal are complete. Do not repeat them merely to generate another green run. No live executor or migration approval follows from this evidence. Before a real create-only operation, require verified current private backup/restore evidence, quota evidence, fresh reviewed content and target inventory, separately authorized exact live scope, and an operator implementation that refuses stale or conflicting data. No marks, Settings, school activation, Auth, V46, billing or IAM changes are authorized by this checkpoint. Full release remains blocked on real acceptance and other recorded gates.
