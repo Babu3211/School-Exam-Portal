@@ -38,7 +38,7 @@ assert(hub.includes('href="./apple-touch-icon.png"'),'Missing iOS installed-app 
 for(const name of names.filter(n=>n.endsWith('.html'))){
  const html=await readFile('v47/dist/'+name,'utf8');
  assert(!/babu3211\.github\.io\/School-Exam-Portal|exam-portal-smss-95016\.web\.app/i.test(html),'V46 production URL leaked: '+name);
- for(const match of html.matchAll(/(?:src|href)\s*=\s*["']\.\/([^"'?#]+)["']/g))
+ for(const match of html.matchAll(/(?:src|href)\s*=\s*["']\.\/([^"'?#]+)(?:[?#][^"']*)?["']/g))
   assert(publicNames.has(match[1]),name+' links missing file '+match[1]);
  for(const match of html.matchAll(/(?:\bfrom\s*|\bimport\s*\(|\bimport\s*)["']\.\/([^"']+)["']/g))
   assert(names.includes(match[1].split(/[?#]/)[0]),name+' inline module missing file '+match[1]);
@@ -52,12 +52,16 @@ for(const name of names.filter(n=>n.endsWith('.mjs'))){
 // Validate all nested Accounting page and module dependencies, including parent links.
 for(const filename of accountingNames){
  const source=await readFile('v47/dist/accounting/'+filename,'utf8');
- for(const match of source.matchAll(/(?:src|href)\s*=\s*["'](\.\.?\/[^"'?#]+)["']|(?:\bfrom\s*|\bimport\s*\(|\bimport\s*)["'](\.\.?\/[^"']+)["']/g)){
+ for(const match of source.matchAll(/(?:src|href)\s*=\s*["'](\.\.?\/[^"'?#]+)(?:[?#][^"']*)?["']|(?:\bfrom\s*|\bimport\s*\(|\bimport\s*)["'](\.\.?\/[^"']+)["']/g)){
   const ref=(match[1]??match[2]).split(/[?#]/)[0];
   const resolved=ref.startsWith('../')?ref.slice(3):'accounting/'+ref.slice(2);
   assert(publicNames.has(resolved),'Accounting reference missing: '+filename+' '+ref);
  }
 }
+// A fragment-only entry route still requires the underlying HTML asset.
+const routeRefs=[...hub.matchAll(/href="\.\/accounting\/([^"#?]+)#[^"]+"/g)].map(m=>m[1]);
+assert.equal(routeRefs.length,105,'All guarded finance deep links must be copied');
+for(const file of routeRefs)assert(accountingNames.includes(file),'Deep-link target omitted: '+file);
 const accountingPage=await readFile('v47/dist/accounting/dashboard-preview.html','utf8');
 assert(accountingPage.includes('id="accountingWorkspace" hidden inert'));
 assert(accountingPage.includes('src="./dashboard-gate.mjs"'));
