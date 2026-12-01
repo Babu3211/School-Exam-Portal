@@ -1,13 +1,12 @@
 import {connectSchoolFirebase,enforceSchoolIdle} from '../school-firebase-client.mjs';
 import {verifySchoolSession} from '../verified-school-session.mjs';
-import {checkAccountingAccess} from './preview-access.mjs';
+import {checkAccountingAccess,createPreviewVerificationGate} from './preview-access.mjs';
 const root=document.getElementById('accountingWorkspace'),notice=document.getElementById('accountingGate');
 const key='smss-v47-dashboard-school',requestedSchool=new URL(location.href).searchParams.get('schoolId');
-let auth,authSdk,db,api,opened=false,closed=false,checking=false,actor=null;
+let auth,authSdk,db,api,opened=false,closed=false,actor=null;
 function deny(){closed=true;root.hidden=true;root.inert=true;notice.hidden=false;notice.textContent=(location.pathname.endsWith('/salary-setup-preview.html')?'Salary Setup':'Accounting')+' परीक्षण खोल्न V47 Dashboard बाट School Admin को रूपमा पुनः प्रवेश गर्नुहोस्।';if(opened)location.replace('../index.html');}
-async function verify(){
- if(closed||checking)return false;
- checking=true;
+const verifyFresh=createPreviewVerificationGate(async()=>{
+ if(closed)return false;
  try{
   if(!auth?.currentUser||!await enforceSchoolIdle(auth,authSdk))throw Error('Session expired');
   const uid=auth.currentUser.uid;
@@ -15,7 +14,14 @@ async function verify(){
   const session=await verifySchoolSession({schoolId:requestedSchool,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});
   checkAccountingAccess({requestedSchool,selectedSchool:sessionStorage.getItem(key),uid,session,currentUid:auth.currentUser?.uid});
   if(closed)throw Error('Closed');actor=uid;return true;
- }catch{deny();return false;}finally{checking=false;}
+ }catch{deny();return false;}
+});
+async function verify(){
+ if(closed)return false;
+ // Every caller rechecks the local selection after the shared server request.
+ const allowed=await verifyFresh();
+ if(!allowed||closed||auth?.currentUser?.uid!==actor||sessionStorage.getItem(key)!==requestedSchool){if(!closed)deny();return false;}
+ return true;
 }
 try{
  if(!requestedSchool||requestedSchool!==sessionStorage.getItem(key)||!/^\d{9}$/.test(requestedSchool))throw Error('School selection missing');
