@@ -37,3 +37,22 @@ assert.match(legacyDraftPrefillStatus(changed([row,{...row,studentId:'other'}]),
 assert.match(legacyDraftPrefillStatus(changed([absentRow,{...row,studentId:'s2'}]),2),/0 विद्यार्थीको अङ्क भर्न बाँकी/);
 assert.throws(()=>legacyDraftPrefillStatus({loaded:3,skipped:0},2),/Invalid prefill progress/);
 console.log('PASS shared Nepali prefill progress distinguishes missing pupils from skipped records without marking them absent');
+
+ // Match the original V46 IEMIS absence encoding without inventing a count
+ // or accepting a present, incomplete or contradictory zero-count record.
+ {
+  const zeroAbsent={...primaryRow,isAbsent:true,scores:primaryRow.scores.map(s=>({...s,fullMarks:0,obtained:null})),totalFullMarks:0,totalObtained:0};
+  const prefill=r=>prepareLegacyDraftPrefill({...primaryArgs,history:{...primaryArgs.history,rows:[r]}});
+  const before=structuredClone(zeroAbsent);
+  assert.deepEqual(prefill(zeroAbsent).entries,[{studentId:'s1',isAbsent:true,values:{}}]);
+  assert.deepEqual(zeroAbsent,before);
+  assert.equal(prefill({...zeroAbsent,isAbsent:false,scores:zeroAbsent.scores.map((s,i)=>({...s,obtained:i===1?null:0}))}).loaded,0);
+  assert.equal(prefill({...zeroAbsent,totalFullMarks:4}).loaded,0);
+  assert.equal(prefill({...zeroAbsent,totalObtained:1}).loaded,0);
+  assert.equal(prefill({...zeroAbsent,scores:[{...zeroAbsent.scores[0],obtained:0},...zeroAbsent.scores.slice(1)]}).loaded,0);
+  assert.equal(prefill({...zeroAbsent,scores:[...zeroAbsent.scores.slice(0,2),{...zeroAbsent.scores[2],obtained:0}]}).loaded,0);
+  assert.equal(prefill({...zeroAbsent,scores:[zeroAbsent.scores[0],{...zeroAbsent.scores[1],fullMarks:4},zeroAbsent.scores[2]]}).loaded,0);
+  assert.equal(prefill({...zeroAbsent,scores:zeroAbsent.scores.slice(0,2)}).loaded,0);
+  assert.equal(prefill({...zeroAbsent,scores:[...zeroAbsent.scores,zeroAbsent.scores[2]]}).loaded,0);
+  console.log('PASS verified V46 zero-count absence encoding; present zero count and inconsistent historical values remain review-only');
+ }

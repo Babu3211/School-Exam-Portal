@@ -163,7 +163,7 @@ jobs:
             const catalog=[...deps.subjects].map(([id,f])=>({id,...pick(f,['class','name','active'])}));
             const settings=[...deps.settings].map(([id,f])=>({id,fields:pick(f,fields)}));
             const groups=new Map();
-            const out={missing:0,unresolvedScope:0,existingSettingValidated:0,proposedSettingValidated:0,equivalentSettingsCandidateValidated:0,reviewRequired:0,scopes:[],writeAuthorized:false};
+            const out={missing:0,unresolvedScope:0,existingSettingValidated:0,proposedSettingValidated:0,equivalentSettingsCandidateValidated:0,compatibleRowsInIncompleteScopes:0,reviewRequired:0,scopes:[],writeAuthorized:false};
             for(const [id,f] of s){
               const v=k=>scalar(f[k]),classId=cls(v('className')),term=terms[v('termKey')];
               const exam=deps.exams.get(v('examId'));
@@ -198,7 +198,8 @@ jobs:
                   const byKey=new Map(scores.map(x=>[iemisComponentKey(x.name),x]));
                   const n=byKey.get('count'),full=byKey.get('full'),got=byKey.get('obtained'),v=n?.obtained??n?.fullMarks;
                   if(keys.length!==3||new Set(keys).size!==3||!n||!full||!got){add('component_structure');continue}
-                  if(!Number.isSafeInteger(v)||v<1){add('achievement_count_invalid');continue}
+                  const zeroAbsent=row.isAbsent===true&&v===0&&n.obtained===null&&got.obtained===null&&row.totalObtained===0&&row.totalFullMarks===0;
+                  if(!Number.isSafeInteger(v)||(v<1&&!zeroAbsent)){add('achievement_count_invalid');continue}
                   counts.set(v,(counts.get(v)??0)+1);
                   if(n.fullMarks!==v||full.fullMarks!==4*v||full.obtained!==null||got.fullMarks!==4*v)add('derived_full_marks_mismatch');
                   if(row.isAbsent===true){if(n.obtained!==null||got.obtained!==null)add('absent_values_present')}
@@ -221,7 +222,13 @@ jobs:
                 const checked=prepareLegacyDraftPrefill({settings:cfg,studentIds,history:{schoolId:sid,classId,subjectId:sub.id,term,readOnly:true,publicationAllowed:false,rows}});
                 result.validated=checked.entries.filter(x=>missing.has(x.studentId)).length;
                 result.status=checked.skipped||checked.loaded!==rows.length?'source_marks_require_review':proposed?'proposed_setting_matches_source':'existing_setting_matches_source';
-                if(result.status==='source_marks_require_review')result.validated=0;
+                if(result.status==='source_marks_require_review'){
+                  // Diagnostic only: keep whole-class refusal but distinguish
+                  // individually compatible rows from actual review failures.
+                  result.compatibleRowsInIncompleteScope=result.validated;
+                  out.compatibleRowsInIncompleteScopes+=result.validated;
+                  result.validated=0;
+                }
               }catch(e){
                 result.status=proposed?'proposed_setting_or_source_review':'setting_or_source_review';
                 const known=['No matching saved legacy settings','Multiple preferred legacy settings','Legacy subject identity is ambiguous','Invalid legacy class-specific scope','Invalid primary learning-achievement fields','Primary learning-achievement derived full marks mismatch','Primary legacy total mismatch','Invalid or duplicate examination component setting','Primary learning achievement requires a count and obtained score with maximum count × 4; full marks are derived','existing setting ambiguous','source score shape'];

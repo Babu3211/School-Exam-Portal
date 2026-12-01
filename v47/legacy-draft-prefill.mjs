@@ -30,7 +30,11 @@ export function prepareLegacyDraftPrefill({history,settings,studentIds,restored=
    for(const score of scores){const key=iemisComponentKey(score.name);if(!['count','full','obtained'].includes(key)||byKey.has(key)){valid=false;break}byKey.set(key,score)}
    const count=byKey.get('count'),full=byKey.get('full'),got=byKey.get('obtained');
    const n=count?.obtained??count?.fullMarks;
-   valid=valid&&byKey.size===3&&Number.isSafeInteger(n)&&n>=1&&n<=components.find(c=>c.key===primary.countKey).fullMarks&&count.fullMarks===n&&full?.fullMarks===4*n&&full.obtained===null&&got?.fullMarks===4*n;
+   // V46 iemisEntryValues writes zero count/full marks for an explicitly
+   // absent pupil when no count was entered. Accept that exact absence
+   // encoding only; a present pupil's zero count still requires review.
+   const verifiedZeroAbsence=r.isAbsent===true&&n===0&&count?.obtained===null&&got?.obtained===null&&r.totalObtained===0&&r.totalFullMarks===0;
+   valid=valid&&byKey.size===3&&Number.isSafeInteger(n)&&(n>=1||verifiedZeroAbsence)&&n<=components.find(c=>c.key===primary.countKey).fullMarks&&count.fullMarks===n&&full?.fullMarks===4*n&&full.obtained===null&&got?.fullMarks===4*n;
    if(valid&&r.isAbsent!==true){valid=typeof got.obtained==='number'&&Number.isSafeInteger(got.obtained)&&got.obtained>=0&&got.obtained<=4*n&&r.totalObtained===got.obtained&&r.totalFullMarks===4*n;values={[primary.countKey]:n,[primary.scoreKey]:got.obtained}}
    if(valid&&r.isAbsent===true)valid=count.obtained===null&&got.obtained===null;
   }else{
