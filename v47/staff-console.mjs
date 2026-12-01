@@ -11,7 +11,9 @@ import {previewV46StaffExcelRows} from './staff-excel-preview.mjs';
 import {staffEditSnapshot,saveStaffProfile,STAFF_EDIT_FIELDS} from './staff-profile-edit.mjs';
 import {importNewStaff,MAX_STAFF_IMPORT} from './staff-import-save.mjs';
 import {checkExistingStaffEmployeeIds} from './staff-import-duplicate-preflight.mjs';
+import {APPOINTMENT_TYPES} from './staff-appointment-types.mjs';
 const $=id=>document.getElementById(id);
+for(const name of Object.values(APPOINTMENT_TYPES)){const o=document.createElement('option');o.value=name;$('staffAppointmentTypes').append(o);}
 const requestedSchool=new URL(location.href).searchParams.get('schoolId');
 let auth,authSdk,db,api,actor=null,store=null,schoolId=null,epoch=0,busy=false,loading=false,exporting=false,previewBusy=false,previewToken=0,cursor=null,seen=new Set(),hasMore=false;
 let reviewedCells=null,importing=false,editing=false,editState=null;

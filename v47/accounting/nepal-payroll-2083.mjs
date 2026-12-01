@@ -34,16 +34,13 @@ export const GRANT_REFERENCE_2083=Object.freeze({
  support:Object.freeze([{appointment:'ecd',reportedDecisionPaisa:1700000,reportedAlternativePaisa:1500000},{appointment:'schoolAssistant',reportedDecisionPaisa:2000000,reportedAlternativePaisa:1800000},{appointment:'officeHelper',reportedDecisionPaisa:1500000,reportedAlternativePaisa:1300000}].map(Object.freeze)),
  requiresVerifiedRelease:true,automaticApplication:false
 });
-export const APPOINTMENT_TYPES=Object.freeze({
- permanent:'स्थायी',temporary:'अस्थायी',contract:'करार',relief:'राहत',teachingGrant:'शिक्षण सहयोग अनुदान',
- higherSecondary:'कक्षा ११–१२',technical:'प्राविधिक धार',ecd:'बालविकास सहजकर्ता',municipal:'पालिका शिक्षक',
- privateSource:'निजी स्रोत',schoolAssistant:'विद्यालय सहायक/लेखापाल',officeHelper:'कार्यालय सहयोगी',
- partTime:'आंशिक/घण्टी शिक्षक',substitute:'सट्टा शिक्षक',volunteer:'स्वयंसेवक शिक्षक',cook:'विद्यालय भान्छे',specialEducation:'विशेष शिक्षा शिक्षक',resourceTeacher:'स्रोत कक्षा शिक्षक',supportStaff:'अन्य सहयोगी कर्मचारी',other:'अन्य स्वीकृत नियुक्ति'
-});
+import {APPOINTMENT_TYPES} from '../staff-appointment-types.mjs';
+export {APPOINTMENT_TYPES};
 export const PAYROLL_COMPONENTS=Object.freeze([
  ['grade','ग्रेड','earning'],['incentive','प्रोत्साहन भत्ता','earning'],['dearness','महँगी भत्ता','earning'],
  ['headship','प्रधानाध्यापक भत्ता','earning'],['local','स्थानीय/दुर्गम भत्ता','earning'],['festival','चाडपर्व खर्च','earning'],
  ['dress','पोशाक','earning'],['technical','प्राविधिक सुविधा','earning'],['arrears','बक्यौता','earning'],
+ ['municipalTopup','पालिका थप तलब','earning'],['provinceTopup','प्रदेश थप तलब','earning'],['schoolTopup','विद्यालय स्रोत थप तलब','earning'],
  ['otherEarning','अन्य आय','earning'],['tax','पारिश्रमिक कर','deduction'],['pfEmployee','सञ्चयकोष कर्मचारी','deduction'],
  ['pensionEmployee','योगदानमा आधारित निवृत्तभरण कर्मचारी','deduction'],['ssfEmployee','सामाजिक सुरक्षा कर्मचारी','deduction'],
  ['cit','नागरिक लगानी कोष (पुरानो सामान्य शीर्षक)','deduction'],['savingsGrowthEmployee','कर्मचारी बचत वृद्धि अवकाश कोष','deduction'],['citPensionEmployee','नागरिक पेन्सन योजना','deduction'],['teacherInsuranceEmployee','शिक्षक सावधिक जीवन बीमा','deduction'],['insuranceEmployee','अन्य बीमा कर्मचारी','deduction'],['healthInsuranceEmployee','स्वास्थ्य बीमा कर्मचारी','deduction'],['accidentInsuranceEmployee','दुर्घटना बीमा कर्मचारी','deduction'],['loan','ऋण/पेश्की असुली','deduction'],['pfLoan','सञ्चयकोष ऋण असुली','deduction'],['citLoan','नागरिक लगानी कोष ऋण असुली','deduction'],['ssfLoan','सामाजिक सुरक्षा कोष ऋण असुली','deduction'],

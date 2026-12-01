@@ -2,6 +2,7 @@
 import {verifyFinanceEmulatorToken} from './finance-auth-transaction-emulator.mjs';
 import {financeStoragePaths} from './finance-storage-plan.mjs';
 import {APPOINTMENT_TYPES,TEACHER_SCALE_2083,PAYROLL_COMPONENTS,monthIndex} from './nepal-payroll-2083.mjs';
+import {resolveStaffAppointment} from '../staff-appointment-types.mjs';
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 const fail=()=>{throw Error('तलब सेटिङ हेर्ने अनुमति मिलेन।');};
 export async function readSalaryProfilePage({auth,db,idToken,request}){
@@ -17,7 +18,7 @@ export async function readSalaryProfilePage({auth,db,idToken,request}){
   const school=s.data(),grant=g.data(),year=y.data(),config=c.data(),revision=config?.revision??0;
   if(school?.id!==schoolId||school.active!==true||grant?.uid!==user.uid||grant.schoolId!==schoolId||grant.active!==true||!['accountant','approver','auditor'].includes(grant.role)||year?.schoolId!==schoolId||year.fiscalYear!==fiscalYear||!['open','closed'].includes(year.status)||!['sandbox','bounded-ordinary-sandbox-v1','bounded-subledger-sandbox-v1'].includes(year.mode)||config?.schoolId!==schoolId||config.fiscalYear!==fiscalYear||config.module!=='payroll'||config.mode!=='auxiliary-sandbox-v1'||config.payrollPolicy!=='nepal-2083-v1'||!Array.isArray(config.staff)||config.staff.length>200||!Array.isArray(config.profiles)||config.profiles.length>500||!Number.isSafeInteger(revision)||revision<0)fail();
   if(view==='own'&&grant.role!=='accountant'||view==='submitted'&&grant.role!=='approver'||view==='monthly'&&grant.role!=='accountant'||cursor&&cursor.revision!==revision)fail();
-  const staff=config.staff.filter(x=>x.schoolId===schoolId&&x.active===true&&id(x.id)).map(({id,name})=>({id,name}));
+  const staff=config.staff.filter(x=>x.schoolId===schoolId&&x.active===true&&id(x.id)).map(({id,name,appointment,appointmentType})=>({id,name,...(resolveStaffAppointment(appointment??appointmentType)?{appointment:resolveStaffAppointment(appointment??appointmentType)}:{})}));
   const base={format:'smss-payroll-profile-page-v1',schoolId,fiscalYear,view,role:grant.role,yearStatus:year.status,revision,emulatorOnly:true,postingAuthorized:false,paymentAuthorized:false};
   if(view==='monthly'){
    const i=monthIndex(month),profiles=config.profiles.filter(x=>x.schoolId===schoolId&&x.fiscalYear===fiscalYear&&x.active===true&&staff.some(s=>s.id===x.staffId)&&monthIndex(x.fromMonth)<=i&&monthIndex(x.toMonth)>=i);

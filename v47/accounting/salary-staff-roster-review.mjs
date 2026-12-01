@@ -2,6 +2,7 @@
 // Use authoritative schools/{schoolId}/staff document IDs, not name-based matching.
 // Do not copy contact, address, Auth identifiers or bank/tax information.
 import {v46StaffExcelRow} from '../v46-staff-excel-schema.mjs';
+import {resolveStaffAppointment} from '../staff-appointment-types.mjs';
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 const clean=x=>typeof x==='string'&&x.trim().length>0&&x.trim().length<=160&&!/[\u0000-\u001f\u007f]/.test(x);
 const fail=()=>{throw Error('Salary roster review: invalid or incomplete school scope');};
@@ -30,10 +31,10 @@ export function reviewSalaryStaffRoster({schoolId,staffDocuments,existingPayroll
   if(!activeStatus||r.active===false)reasons.push('employment_status_review');
   if(old&&(old.active!==true||old.name!==x.name))reasons.push('existing_payroll_identity_review');
   if(reasons.length){review.push({id:x.id,reasons});continue;}
-  const person={id:x.id,schoolId,name:x.name.trim(),active:true};
+  const appointment=resolveStaffAppointment(r.appointmentType);const person={id:x.id,schoolId,name:x.name.trim(),active:true,...(appointment?{appointment}:{})};
   eligible.push(person);
   if(old)unchanged.push(x.id);else missing.push(person);
  }
  for(const r of existing.values())if(!docs.has(r.id))unlinked.push(r.id);
- return {format:'smss-salary-staff-roster-review-v1',schoolId,sourceCount:docs.size,existingCount:existing.size,eligible,unchanged,missing,review,unlinked,readyForIndependentReview:review.length===0&&unlinked.length===0,previewOnly:true,approved:false,writeAuthorized:false,postingAuthorized:false,paymentAuthorized:false};
+ return {format:'smss-salary-staff-roster-review-v1',schoolId,sourceCount:docs.size,existingCount:existing.size,eligible,unchanged,missing,review,unlinked,appointmentReview:eligible.filter(p=>!p.appointment).map(p=>p.id),readyForIndependentReview:review.length===0&&unlinked.length===0,previewOnly:true,approved:false,writeAuthorized:false,postingAuthorized:false,paymentAuthorized:false};
 }

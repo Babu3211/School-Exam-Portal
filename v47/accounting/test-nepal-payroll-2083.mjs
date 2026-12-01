@@ -20,7 +20,7 @@ no(()=>draft({month:'2084-04'}));no(()=>draft({profile:{...profile,toMonth:'2083
 no(()=>draft({adjustments:[{componentId:'grade',method:'fixed',amountPaisa:1,prorate:false,reference:'invalid'}]}));
 no(()=>draft({adjustments:[{componentId:'tax',method:'rate',basis:'base',basisPoints:100,prorate:false,reference:'invalid'}]}));
 no(()=>draft({adjustments:[{componentId:'dress',method:'fixed',amountPaisa:10000,prorate:false,month:'2083-05',reference:'invalid'}]}));
-eq(PAYROLL_COMPONENTS.length,37);eq(monthIndex('2084-03'),11);
+eq(PAYROLL_COMPONENTS.length,40);eq(monthIndex('2084-03'),11);
 const tax=(rupees,firstBandExempt=false)=>estimateResidentTax2083({annualTaxablePaisa:rupees*100,firstBandExempt,eligibilityReference:'synthetic reviewed taxable income'}).taxPaisa/100;
 eq(tax(1000000),10000);eq(tax(1500000),60000);eq(tax(2500000),260000);eq(tax(4000000),665000);eq(tax(5000000),955000);eq(tax(1500000,true),50000);
 no(()=>estimateResidentTax2083({annualTaxablePaisa:1000000,firstBandExempt:false,eligibilityReference:''}));

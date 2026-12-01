@@ -1,5 +1,6 @@
 // Shared salary form. The private emulator owns approval and validation; the public sample adapter has no persistence or approval.
 import {amountToPaisa} from './voucher-draft.mjs';
+import {resolveStaffAppointment,suggestedPayBasis} from '../staff-appointment-types.mjs';
 const el=id=>document.getElementById(id),val=id=>el(id).value,fmt=p=>(p/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const months=['श्रावण','भाद्र','आश्विन','कार्तिक','मंसिर','पौष','माघ','फाल्गुन','चैत्र','वैशाख','जेठ','असार'].map((name,i)=>({id:(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0'),name}));
@@ -10,25 +11,28 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
  <label>सेटिङ सूची<select id="psView"></select></label>
  <div class="actions"><button id="psLoad" type="button">सेटिङ खोल्नुहोस्</button><button id="psNext" type="button" disabled>अर्को पृष्ठ</button></div>
  <form id="psForm" hidden><h3>नयाँ तलब सेटिङ</h3><div class="fields">
- <label>शिक्षक / कर्मचारी<select id="psStaff" required></select></label><label>नियुक्ति प्रकार<select id="psAppointment" required></select></label>
+ <label>कर्मचारी वर्गअनुसार खोज्नुहोस्<select id="psStaffFilter"><option value="">सबै शिक्षक / कर्मचारी</option></select></label><label>शिक्षक / कर्मचारी<select id="psStaff" required></select></label><label>नियुक्ति प्रकार<select id="psAppointment" required></select></label>
  <label>लागू हुने महिना<select id="psFrom"></select></label><label>अन्तिम महिना<select id="psTo"></select></label>
  <label>नियुक्ति प्रमाण<input id="psAppointmentRef" required maxlength="300"></label><label>तलब निर्णय / निकासा प्रमाण<input id="psDecisionRef" required maxlength="300"></label>
- <label>तलबको आधार<select id="psBasis"><option value="annex7">सरकारी अनुसूची–७</option><option value="fixed">स्वीकृत निश्चित रकम</option></select></label>
+ <label>तलबको आधार<select id="psBasis"><option value="annex7">सरकारी अनुसूची–७</option><option value="fixed">स्वीकृत निश्चित रकम</option></select></label><div><button type="button" id="psAdjustScale">तलबमान मिलाउनुहोस्</button><p id="psPayHint"></p></div>
  <label id="psScaleField">तह तथा श्रेणी<select id="psScale"></select></label><label id="psGradeField">प्राप्त ग्रेड<input id="psGrade" type="number" min="0" value="0"></label><label id="psEligibilityField">सरकारी तलबमान लागू हुने प्रमाण<input id="psEligibility" maxlength="300"></label>
  <label id="psFixedField" hidden>मासिक निश्चित तलब रु.<input id="psFixed" inputmode="decimal"></label>
  <label id="psIncentiveField">प्रोत्साहन भत्ता<select id="psIncentive"><option value="no">लागू छैन</option><option value="yes">प्रमाणअनुसार लागू</option></select></label><label id="psIncentiveRefField" hidden>प्रोत्साहन लागू हुने प्रमाण<input id="psIncentiveRef" maxlength="300"></label>
- </div><p id="psBase"></p><h3>भत्ता तथा कट्टी (प्रमाणअनुसार)</h3><div id="psRules"></div><div class="actions"><button type="button" id="psAddRule">शीर्षक थप्नुहोस्</button></div>
+ </div><p id="psBase"></p><section id="psCategoryTemplates" hidden><h3>कर्मचारी वर्गको नमुना तलबमान</h3><p>बालविकास, कार्यालय सहयोगी, लेखापाल लगायत प्रत्येक वर्गको प्रमाणित मूल तलब र अतिरिक्त रकम अलग राख्नुहोस्। नमुना मात्र; आधिकारिक दर परिवर्तन हुँदैन।</p><div class="fields"><label>वर्ग<select id="psTemplateType"></select></label><label>मूल मासिक तलब रु.<input id="psTemplateBase" inputmode="decimal"></label><label>पालिकाबाट थप रु.<input id="psTemplateMunicipal" inputmode="decimal"></label><label>प्रदेशबाट थप रु.<input id="psTemplateProvince" inputmode="decimal"></label><label>विद्यालयबाट थप रु.<input id="psTemplateSchool" inputmode="decimal"></label><label>दर निर्णय प्रमाण<input id="psTemplateRef" maxlength="300"></label></div><div class="actions"><button type="button" id="psTemplateSave">वर्गको नमुना तलबमान राख्नुहोस्</button><button type="button" id="psTemplateApply">छानिएको कर्मचारीमा लागू गर्नुहोस्</button></div><p id="psTemplateStatus" role="status"></p></section><h3>भत्ता तथा कट्टी (प्रमाणअनुसार)</h3><div class="actions"><button type="button" id="psAddMunicipal">पालिका थप तलब</button><button type="button" id="psAddProvince">प्रदेश थप तलब</button><button type="button" id="psAddSchool">विद्यालय थप तलब</button></div><div id="psRules"></div><div class="actions"><button type="button" id="psAddRule">शीर्षक थप्नुहोस्</button></div>
  <div class="actions"><button id="psSave" type="submit">तलब सेटिङ सुरक्षित गर्नुहोस्</button><button id="psCancel" type="button" hidden>रद्द गर्नुहोस्</button></div></form>
  <p id="psMessage" role="status"></p><div id="psRows"></div>`;
- let page=null,edit=null,catalog=null;
+ let page=null,edit=null,catalog=null;const templates=new Map();el('psCategoryTemplates').hidden=!sampleOnly;
  function options(target,rows,value){const o=typeof target==='string'?el(target):target;o.replaceChildren(...rows.map(r=>{const n=node('option',r.name);n.value=r.id;return n;}));if(value!==undefined)o.value=value;}
+ function staffAppointment(p){return resolveStaffAppointment(p?.appointment??p?.appointmentType);}
+ function filterStaff(){if(!catalog||edit)return;const category=val('psStaffFilter'),old=val('psStaff'),list=catalog.staff.filter(p=>!category||staffAppointment(p)===category);options('psStaff',list);if(list.some(p=>p.id===old))el('psStaff').value=old;syncAppointment();}
+ function syncAppointment(){if(!catalog||edit)return;const person=catalog.staff.find(p=>p.id===val('psStaff')),type=staffAppointment(person);if(type){el('psAppointment').value=type;const suggested=suggestedPayBasis(type);if(suggested)el('psBasis').value=suggested;}updateFields();}
  function updateFields(){
   const govt=val('psBasis')==='annex7',scale=catalog?.scales.find(s=>s.id===val('psScale'));
   for(const id of ['psScaleField','psGradeField','psEligibilityField','psIncentiveField'])el(id).hidden=!govt;
   el('psFixedField').hidden=govt;el('psIncentiveRefField').hidden=!(govt&&val('psIncentive')==='yes');
   el('psFixed').required=!govt;el('psEligibility').required=govt;el('psIncentiveRef').required=govt&&val('psIncentive')==='yes';
   el('psGrade').max=String(scale?.maxGrades??0);
-  const grade=Number(val('psGrade'));
+  const grade=Number(val('psGrade'));const hint=suggestedPayBasis(val('psAppointment'));el('psPayHint').textContent=hint?'यस वर्गमा निर्णयअनुसार निश्चित तलब र पालिका/प्रदेश/विद्यालय थप रकम राख्न सकिन्छ।':'लागू हुने प्रमाणअनुसार सरकारी तलबमान वा निश्चित रकम छान्नुहोस्।';
   el('psBase').textContent=govt&&scale&&Number.isInteger(grade)&&grade>=0&&grade<=scale.maxGrades?'सुरु तलब रु. '+fmt(scale.basePaisa)+' · ग्रेडसहित रु. '+fmt(scale.basePaisa+grade*scale.gradePaisa):'';
  }
  function ruleRow(rule={}){
@@ -47,8 +51,8 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
   const refresh=()=>{fields.basis.parentElement.hidden=fields.method.value!=='rate';};fields.method.addEventListener('change',refresh);refresh();
   const remove=node('button','हटाउनुहोस्');remove.type='button';remove.addEventListener('click',()=>card.remove());card.append(remove);el('psRules').append(card);
  }
- function clearForm(){edit=null;el('psForm').reset();el('psStaff').disabled=false;el('psRules').replaceChildren();el('psCancel').hidden=true;el('psSave').textContent=sampleOnly?'नमुना सेटिङ बनाउनुहोस्':'तलब सेटिङ सुरक्षित गर्नुहोस्';if(catalog){el('psFrom').value='2083-04';el('psTo').value='2084-03';updateFields();}}
- function reset(){page=null;catalog=null;clearForm();el('psRows').replaceChildren();el('psMessage').textContent='';el('psForm').hidden=true;el('psNext').disabled=true;root.open=false;root.hidden=true;}
+ function clearForm(){edit=null;el('psForm').reset();el('psStaff').disabled=false;el('psStaffFilter').disabled=false;el('psRules').replaceChildren();el('psCancel').hidden=true;el('psSave').textContent=sampleOnly?'नमुना सेटिङ बनाउनुहोस्':'तलब सेटिङ सुरक्षित गर्नुहोस्';if(catalog){el('psFrom').value='2083-04';el('psTo').value='2084-03';updateFields();}}
+ function reset(){page=null;catalog=null;templates.clear();clearForm();el('psRows').replaceChildren();el('psMessage').textContent='';el('psForm').hidden=true;el('psNext').disabled=true;root.open=false;root.hidden=true;}
  function show(){const c=getContext();root.hidden=!c||c.scope.fiscalYear!=='2083/84';if(root.hidden)return;const choices=sampleOnly?[{id:'own',name:'नमुना तलब सेटिङ'}]:c.session.role==='accountant'?[{id:'own',name:'आफ्ना सेटिङ'},{id:'approved',name:'स्वीकृत सेटिङ'}]:c.session.role==='approver'?[{id:'submitted',name:'स्वीकृतिका लागि पेश'},{id:'approved',name:'स्वीकृत सेटिङ'}]:[{id:'approved',name:'स्वीकृत सेटिङ'}];if(!el('psView').options.length||!choices.some(x=>x.id===val('psView')))options('psView',choices);}
  function buttonState(){el('psNext').disabled=isBusy()||!page?.nextCursor;}
  async function load(cursor=null){
@@ -56,7 +60,7 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
   try{const data=await request('payroll/profile/read',{...c.scope,view:val('psView'),pageSize:25,cursor});
    if(data.format!=='smss-payroll-profile-page-v1'||data.schoolId!==c.scope.schoolId||data.fiscalYear!==c.scope.fiscalYear||data.role!==c.session.role||data.view!==val('psView'))throw Error('scope');
    page=data;catalog=data.role==='accountant'?data:null;clearForm();
-   if(catalog){options('psStaff',catalog.staff);options('psAppointment',Object.entries(catalog.appointments).map(([id,name])=>({id,name})));options('psScale',catalog.scales);options('psFrom',months,'2083-04');options('psTo',months,'2084-03');updateFields();}
+   if(catalog){const kinds=Object.entries(catalog.appointments).map(([id,name])=>({id,name}));options('psStaff',catalog.staff);options('psAppointment',kinds);options('psStaffFilter',[{id:'',name:'सबै शिक्षक / कर्मचारी'},...kinds],'');options('psTemplateType',kinds);options('psScale',catalog.scales);options('psFrom',months,'2083-04');options('psTo',months,'2084-03');syncAppointment();}
    el('psForm').hidden=!(catalog&&data.yearStatus==='open'&&data.view==='own');
    render();el('psMessage').textContent='तलब सेटिङ खुल्यो।';
   }catch{page=null;catalog=null;el('psForm').hidden=true;el('psRows').replaceChildren();el('psMessage').textContent='तलब सेटिङ उपलब्ध भएन वा अनुमति फेरियो।';}
@@ -78,7 +82,7 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
  function editProfile(r){
   if(isBusy()||!catalog)return;clearForm();edit=r;const p=r.profile;
   const fields={psStaff:p.staffId,psAppointment:p.appointment,psFrom:p.fromMonth,psTo:p.toMonth,psAppointmentRef:p.appointmentReference,psDecisionRef:p.payDecisionReference,psBasis:p.payBasis,psScale:p.scaleId,psGrade:p.earnedGrades,psEligibility:p.scaleEligibilityReference,psFixed:p.fixedPaisa===undefined?'':p.fixedPaisa/100,psIncentive:p.incentiveEligible?'yes':'no',psIncentiveRef:p.incentiveReference};
-  for(const [id,v] of Object.entries(fields))if(v!==undefined)el(id).value=String(v);el('psStaff').disabled=true;p.rules.forEach(ruleRow);el('psCancel').hidden=false;el('psSave').textContent=sampleOnly?'नमुना संशोधन गर्नुहोस्':'संशोधन सुरक्षित गर्नुहोस्';updateFields();
+  options('psStaff',catalog.staff);el('psStaffFilter').value='';el('psStaffFilter').disabled=true;for(const [id,v] of Object.entries(fields))if(v!==undefined)el(id).value=String(v);el('psStaff').disabled=true;p.rules.forEach(ruleRow);el('psCancel').hidden=false;el('psSave').textContent=sampleOnly?'नमुना संशोधन गर्नुहोस्':'संशोधन सुरक्षित गर्नुहोस्';updateFields();
  }
  async function commit(action,r,profile,reason){
   const c=getContext();if(!c||!page||isBusy())return;lock(true);
@@ -88,7 +92,15 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
   }catch{page=null;catalog=null;el('psForm').hidden=true;el('psRows').replaceChildren();el('psMessage').textContent='सेटिङ पुष्टि भएन। पुनः खोल्नुहोस्।';}
   finally{lock(false);buttonState();}
  }
- for(const id of ['psBasis','psScale','psGrade','psIncentive'])el(id).addEventListener('input',updateFields);
+ for(const id of ['psBasis','psScale','psGrade','psIncentive','psAppointment'])el(id).addEventListener('input',updateFields);
+ el('psStaffFilter').addEventListener('change',filterStaff);el('psStaff').addEventListener('change',syncAppointment);
+ el('psAdjustScale').addEventListener('click',()=>{if(!catalog||isBusy())return;el('psBasis').value=val('psBasis')==='annex7'?'fixed':'annex7';updateFields();el(val('psBasis')==='fixed'?'psFixed':'psScale').focus();});
+ const topups=[['psAddMunicipal','municipalTopup'],['psAddProvince','provinceTopup'],['psAddSchool','schoolTopup']];
+ function ensureTopup(componentId,rule){const existing=[...el('psRules').children].find(c=>c.querySelector('[data-field="component"]').value===componentId&&!c.querySelector('[data-field="month"]').value);if(existing){if(!rule){existing.querySelector('[data-field="amount"]').focus();return;}existing.remove();}ruleRow(rule??{componentId,method:'fixed',prorate:false});}
+ for(const [button,componentId] of topups)el(button).addEventListener('click',()=>{if(catalog&&!isBusy())ensureTopup(componentId);});
+ const templateMoney=id=>{const v=val(id).trim();return !v||/^(?:0|0\.0{1,2})$/.test(v)?0:amountToPaisa(v);};
+ el('psTemplateSave').addEventListener('click',()=>{if(!sampleOnly||!catalog||isBusy())return;try{const appointment=val('psTemplateType'),base=templateMoney('psTemplateBase'),reference=val('psTemplateRef').trim();if(!Object.hasOwn(catalog.appointments,appointment)||!base||!reference)throw Error('वर्ग, मूल तलब र निर्णय प्रमाण आवश्यक छ।');const rules=[['municipalTopup','psTemplateMunicipal'],['provinceTopup','psTemplateProvince'],['schoolTopup','psTemplateSchool']].map(([componentId,id])=>({componentId,amountPaisa:templateMoney(id),method:'fixed',prorate:false,reference}));templates.set(appointment,{base,reference,rules});el('psTemplateStatus').textContent='वर्गको नमुना तलबमान राखियो।';}catch(e){el('psTemplateStatus').textContent=e.message;}});
+ el('psTemplateApply').addEventListener('click',()=>{if(!sampleOnly||!catalog||isBusy()||edit)return;const type=val('psTemplateType'),t=templates.get(type);if(!t||val('psAppointment')!==type||staffAppointment(catalog.staff.find(s=>s.id===val('psStaff')))!==type){el('psTemplateStatus').textContent='मिल्ने कर्मचारी वर्ग र नमुना तलबमान छान्नुहोस्।';return;}if(el('psRules').children.length&&!confirm('थप तलबका शीर्षक मिलाउने हो? अन्य कट्टी यथावत् रहन्छन्।'))return;el('psBasis').value='fixed';el('psFixed').value=String(t.base/100);el('psDecisionRef').value=t.reference;for(const rule of t.rules){const old=[...el('psRules').children].find(c=>c.querySelector('[data-field="component"]').value===rule.componentId&&!c.querySelector('[data-field="month"]').value);if(rule.amountPaisa)ensureTopup(rule.componentId,rule);else if(old)old.remove();}updateFields();el('psTemplateStatus').textContent='छानिएको नमुना कर्मचारीको मस्यौदामा तलबमान मिलाइयो।';});
  el('psLoad').addEventListener('click',()=>void load());el('psView').addEventListener('change',()=>void load());el('psNext').addEventListener('click',()=>{if(page?.nextCursor)void load(page.nextCursor);});
  el('psAddRule').addEventListener('click',()=>{if(catalog&&!isBusy())ruleRow();});el('psCancel').addEventListener('click',clearForm);
  el('psForm').addEventListener('submit',e=>{
