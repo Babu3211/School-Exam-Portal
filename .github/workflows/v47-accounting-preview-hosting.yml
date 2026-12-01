@@ -4,6 +4,7 @@ on:
     branches: [test/v47-accounting-integration]
     paths:
       - '.github/workflows/v47-accounting-preview-hosting.yml'
+      - 'v47/accounting/finance-browser-e2e.mjs'
   workflow_dispatch:
 permissions:
   contents: read
