@@ -8,7 +8,9 @@ if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=
 const base=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8'),fragment=readFileSync(new URL('./finance-access-rules.fragment',import.meta.url),'utf8');
 const anchor='    match /schools/{sid} {';
 assert.equal(base.split(anchor).length,2);
-const rules=base.replace(anchor,anchor+'\n'+fragment);
+const rules=base.replace(anchor,()=>anchor+'\n'+fragment);
+// Replacement callback preserves literal Firestore $(...) path variables.
+assert.ok(rules.includes(fragment));
 const env=await initializeTestEnvironment({projectId,firestore:{host:'127.0.0.1',port:8081,rules}});
 const a='000000001',b='000000002',inactive='000000003';
 const grant=(sid,uid,role,active=true)=>({schoolId:sid,uid,role,active});
