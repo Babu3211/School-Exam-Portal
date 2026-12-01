@@ -1,0 +1,121 @@
+name: V47 legacy record preservation audit (read only)
+on:
+  workflow_dispatch:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-legacy-record-preservation-audit.yml'
+permissions:
+  contents: read
+concurrency:
+  group: v47-legacy-record-preservation-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install existing isolated SDK
+        run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Compare legacy record IDs and preserved source fields at one historical timestamp
+        env:
+          SOURCE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          TARGET_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {createRequire} from 'node:module';
+          const sid='300160003', source='exam-portal-smss-95016', target='smss-exam-portal-v47';
+          const stable=x=>Array.isArray(x)?x.map(stable):x!==null&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])])):x;
+          const equal=(a,b)=>JSON.stringify(stable(a))===JSON.stringify(stable(b));
+          const str=x=>({stringValue:x});
+          const scope=f=>!Object.hasOwn(f,'schoolId')||equal(f.schoolId,str(sid));
+          function classify(s,t){
+            const out={source:s.size,target:t.size,matchedSourceFields:0,exactProjectedFields:0,missingId:0,changedSourceFields:0,targetOnly:0,unexpectedTargetExtraFields:0};
+            for(const [id,f] of s){
+              if(!scope(f))throw Error('source scope');
+              const expected={...f,schoolId:str(sid)};
+              if(!t.has(id)){out.missingId++;continue}
+              const g=t.get(id);
+              if(Object.keys(expected).some(k=>!Object.hasOwn(g,k)||!equal(expected[k],g[k]))){out.changedSourceFields++;continue}
+              out.matchedSourceFields++;
+              if(equal(expected,g))out.exactProjectedFields++;
+              else if(Object.keys(g).some(k=>!Object.hasOwn(expected,k)&&!['class','term','subjectId'].includes(k)))out.unexpectedTargetExtraFields++;
+            }
+            for(const id of t.keys())if(!s.has(id))out.targetOnly++;
+            return out;
+          }
+          const test=classify(new Map([['a',{score:{integerValue:'3'}}],['b',{}],['c',{score:{integerValue:'2'}}]]),new Map([['a',{schoolId:str(sid),score:{integerValue:'3'},class:str('1')}],['c',{schoolId:str(sid),score:{integerValue:'4'}}],['d',{schoolId:str(sid)}]]));
+          assert.deepEqual(test,{source:3,target:3,matchedSourceFields:1,exactProjectedFields:0,missingId:1,changedSourceFields:1,targetOnly:1,unexpectedTargetExtraFields:0});
+          assert.equal(classify(new Map([['a',{}]]),new Map([['a',{schoolId:str(sid),other:str('x')}]] )).unexpectedTargetExtraFields,1);
+          assert.throws(()=>classify(new Map([['a',{schoolId:str('foreign')}]]),new Map()));
+          assert.equal(classify(new Map([['a',{name:str('नेपाली')}]]),new Map([['a',{name:str('नेपाली'),schoolId:str(sid)}]])).exactProjectedFields,1);
+          console.log('PASS synthetic preservation, mismatch, missing ID, tenant and Unicode checks');
+          const req=createRequire(process.cwd()+'/v47-runtime/package.json');
+          const {cert}=req('firebase-admin/app');
+          const root=p=>'projects/'+p+'/databases/(default)/documents';
+          const time=new Date(Date.now()-15000).toISOString();
+          let stage='guards';
+          try{
+            if(process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('guard');
+            async function token(env,p){const raw=process.env[env];delete process.env[env];const k=JSON.parse(raw??'null');if(k?.project_id!==p||k?.type!=='service_account')throw Error('credential');return (await cert(k).getAccessToken()).access_token}
+            const st=await token('SOURCE_KEY',source),tt=await token('TARGET_KEY',target);
+            let requestCount=0;
+            async function get(path,auth,params={}){
+              if(++requestCount>24)throw Error('request cap');
+              const url=new URL('https://firestore.googleapis.com/v1/'+path);
+              url.search=new URLSearchParams({readTime:time,...params}).toString();
+              const response=await fetch(url,{headers:{Authorization:'Bearer '+auth},redirect:'error',signal:AbortSignal.timeout(25000)});
+              if(!response.ok)throw Error('HTTP '+response.status);
+              return response.json();
+            }
+            async function list(path,auth,cap){
+              const out=new Map();let pageToken;
+              do{
+                const remaining=cap+1-out.size;
+                if(remaining<=0)throw Error('record cap');
+                const body=await get(path,auth,{pageSize:String(Math.min(250,remaining)),...(pageToken?{pageToken}:{})});
+                if(!Array.isArray(body.documents??[]))throw Error('invalid list');
+                for(const d of body.documents??[]){
+                  const id=d.name?.slice(path.length+1);
+                  if(!d.name?.startsWith(path+'/')||!id||id.includes('/')||out.has(id))throw Error('invalid document identity');
+                  out.set(id,d.fields??{});
+                }
+                if(out.size>cap)throw Error('record cap');
+                const next=body.nextPageToken;
+                if(next&&next===pageToken)throw Error('pagination');
+                pageToken=next;
+              }while(pageToken);
+              return out;
+            }
+            stage='source school identity';
+            const ss=await list(root(source)+'/school_settings',st,20);
+            if([...ss.values()].filter(f=>equal(f.iemisCode,str(sid))||equal(f.iemisCode,{integerValue:sid})).length!==1)throw Error('source school identity');
+            stage='target school identity';
+            const base=root(target)+'/schools/'+sid;
+            const school=await get(base,tt);
+            if(school.name!==base||!equal(school.fields?.id,str(sid)))throw Error('target school identity');
+            const result={};
+            for(const [name,sc,tc] of [['marks',400,200],['mark_settings',150,250],['attendance',50,50],['cdc_observations',750,100],['cdc_serofero_indicators',50,50]]){
+              stage=name;
+              const s=await list(root(source)+'/'+name,st,sc);
+              const t=await list(base+'/'+name,tt,tc);
+              if([...t.values()].some(f=>!equal(f.schoolId,str(sid))))throw Error('target scope');
+              result[name]=classify(s,t);
+            }
+            console.log('AGGREGATE SOURCE FIELD PRESERVATION: '+JSON.stringify(result));
+            console.log('SNAPSHOT UTC: '+time+'; GET requests: '+requestCount);
+            console.log('ZERO WRITES; NO IDENTITIES OR VALUES LOGGED; SOURCE FIELD PRESERVATION ONLY, NOT MAPPING, BACKUP, BILLABLE QUOTA OR PUBLICATION APPROVAL');
+          }catch(e){
+            console.error('Audit stopped at '+stage+'; '+(/^HTTP [0-9]{3}$/.test(e.message)?e.message:'guard, inventory limit or read unavailable'));
+            process.exitCode=1;
+          }
+          NODE
