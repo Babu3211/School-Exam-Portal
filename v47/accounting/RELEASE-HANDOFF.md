@@ -74,3 +74,6 @@ Existing private authenticated Monthly Payroll now presents Monthly Salary with 
 
 ## Salary Reports navigation
 All 17 existing document types remain available in the original selector and now have direct grouped shortcuts for salary/bank, funds/tax and accounting. Shortcuts use the existing change handler, invalidate stale report and reviewed export state, and do not automatically load or export. Existing approved-month, bank role/complete-month gates and current-template verification rules are unchanged. Bank letter still print/PDF draft; DOCX export is not yet implemented. Private emulator only; no actual report generated from real salary data.
+
+## Periodic income and expenditure reports
+Same unified validated journal supports monthly, four-month, annual and custom fiscal-month ranges for income/expenditure, income account and expense account. All/approved sample selection remains. Cash opening/closing are computed from the same journal, not net income minus expense; advance/deposit cash effects stay separate. XLSX and print reuse the typed selected-period report. Future or unrecorded months are not represented as verified closed periods. Exact 2076 form geometry, budget subheading/funding mapping and actual durable data remain unverified.
