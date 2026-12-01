@@ -104,3 +104,8 @@ The observed count is not a configured annual maximum. The 7 invalid-count recor
 ## 2026-12-01 — operator-reported successful historical migration
 
 The school owner supplied Cloud Shell screenshots showing the fresh encrypted 5,050-document backup (2,793 V46, 2,257 V47), disk re-open authentication, successful private scoped restore process exit, read-only 602-candidate review, and create-only execution result: `created: 602`, `exact_final_scoped_parity: true`, `official_marks_writes: 0`, `v46_writes: 0`. This is operator evidence, not an independent CI read. Scope: 4 attendance batches and 598 CDC observations. Refresh the existing read-only audits with bounded post-copy collection limits; do not repeat the live migration. Preserve target-only records. Marks and school-specific settings are separately gated; full production acceptance is not implied. Auth and Storage restore are not certified by the scoped rehearsal.
+
+
+## 2026-12-01 — owner-confirmed 187 historical marks migration
+
+Owner screenshot at 20:10 Nepal time confirms exact backed-up review digest ff9106042e1bdf6d6c88277162eee23ae578ed4c09e4f168a21bb724fa6f1dd8, explicit local confirmation and `created:187`, `exact_final_parity:true`, `official_pointer_writes:0`, `v46_writes:0`. Expected 282 of 338 original marks in V47, 56 unresolved. Historical reports may display these marks; this is not official class publication. Independent read-only reconciliation required. Do not rerun the migration. Remaining Class 2 equivalent Settings and Class 4 Health/Science maxima require verified school Settings; Class 3 Science alias remains unresolved. No production or mandatory APK cutover authorized by this evidence alone.

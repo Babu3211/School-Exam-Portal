@@ -338,6 +338,8 @@ jobs:
             const {planHistoricalMarksReview}=await import('./v47/historical-marks-review-plan.mjs');
             const historicalMarksPlan=planHistoricalMarksReview({schoolId:sid,source:inventory.marks.s,target:inventory.marks.t,subjects:deps.subjects,settings:deps.settings,students:deps.students,exams:deps.exams,review:markSettingsReview});
             console.log('HISTORICAL MARKS EXACT REVIEW (aggregate only): '+JSON.stringify(historicalMarksPlan));
+            if(result.marks.changedSourceFields!==0||result.marks.unexpectedTargetExtraFields!==0||result.attendance.changedSourceFields!==0||result.cdc_observations.changedSourceFields!==0)throw Error('Source field preservation regression');
+            console.log('POST-MIGRATION PRESERVATION CHECK: '+JSON.stringify({marksMatched:result.marks.matchedSourceFields,marksMissing:result.marks.missingId,attendanceMissing:result.attendance.missingId,cdcMissing:result.cdc_observations.missingId,readOnly:true,publicationAuthorized:false}));
             console.log('V46 MARKS SETTINGS COMPATIBILITY (configuration and aggregate only): '+JSON.stringify(markSettingsReview));
             console.log('MIGRATION DEPENDENCY AND SHAPE REVIEW (aggregate only): '+JSON.stringify(plan));
             console.log('AGGREGATE SOURCE FIELD PRESERVATION: '+JSON.stringify(result));
