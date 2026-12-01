@@ -14,6 +14,13 @@ export function sampleSalaryDocument(month){
  const letter={schoolName,schoolAddress,title:'विषय: शिक्षक तथा कर्मचारीको तलब खातामा जम्मा गर्ने सम्बन्धमा।',dispatchNo:'SAMPLE-ONLY',letterDate:'नमुना मिति',to:'श्री शाखा प्रबन्धकज्यू, नमुना बैंक, नमुना शाखा',body:m.name+' महिनाको काल्पनिक तलबी भरपाईको खुद पाउने तलब जम्मा रु. '+money(amount)+' नमुना विद्यालयको DEMO-SCHOOL खाताबाट संलग्न नमुना सूचीअनुसार जम्मा गर्ने पत्रको परीक्षण ढाँचा।',attachment:'संलग्न: खातागत नमुना सूची र तलबी भरपाई।',warning,signatures:['अधिकृत खातासञ्चालक','प्रधानाध्यापक / अधिकृत खातासञ्चालक']};
  return {d,letter,sheet,salary,amount,previewOnly:true,paymentAuthorized:false};
 }
+export function sampleSalaryWorkbook(view,month){
+ if(!views.includes(view))throw Error('नमुना प्रतिवेदन मिलेन।');
+ const r=sampleSalaryDocument(month),t=view==='salary-sheet'?r.salary:r.sheet;
+ const meta=[warning,r.letter.schoolName+' · आ.व. '+r.d.fiscalYear+' · '+r.d.monthName+' ('+r.d.month+')',t.title];
+ const rows=meta.map(text=>[text,...Array(t.headers.length-1).fill('')]);
+ return {blob:excelWorkbook(t.headers,[...rows,...t.rows],{sheetName:'Sample salary report'}),filename:'sample-'+view+'-'+month+'.xlsx',previewOnly:true,paymentAuthorized:false};
+}
 export function mountSampleSalaryReports(){
  const el=id=>document.getElementById(id),panel=el('sampleSalaryReports'),out=el('sampleSalaryDocument'),month=el('sampleReportMonth'),word=el('sampleReportWord'),excel=el('sampleReportExcel'),status=el('sampleReportStatus');
  const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);return n;};let view='bank-letter',urls=[];
@@ -25,10 +32,10 @@ export function mountSampleSalaryReports(){
  else{const sheet=view==='salary-sheet'?r.salary:r.sheet;out.append(node('h3',sheet.title),table(sheet));}
  for(const name of r.letter.signatures)out.append(node('p','........................    '+name));
  }
- function prepare(a,blob,filename){const url=URL.createObjectURL(blob);urls.push(url);a.href=url;a.download=filename;status.textContent='नमुना कागजात तयार भयो।';}
- word.addEventListener('click',e=>{if(view!=='bank-letter'){e.preventDefault();return;}try{const r=sampleSalaryDocument(month.value),x=renderBankLetterDocx(r.d,r.letter,r.sheet);prepare(word,x.blob,'sample-'+x.filename);}catch{e.preventDefault();status.textContent='Word तयार भएन।';}});
- excel.addEventListener('click',e=>{try{const r=sampleSalaryDocument(month.value),t=view==='salary-sheet'?r.salary:r.sheet;prepare(excel,excelWorkbook(t.headers,[[warning,...Array(t.headers.length-1).fill('')],...t.rows],{sheetName:'Sample salary report'}),'sample-'+view+'-'+month.value+'.xlsx');}catch{e.preventDefault();status.textContent='Excel तयार भएन।';}});
- month.addEventListener('change',draw);el('sampleReportPrint').addEventListener('click',()=>{document.body.classList.add('printing-sample-salary');try{window.print();}finally{document.body.classList.remove('printing-sample-salary');}});
+ function prepare(a,blob,filename){retire();const url=URL.createObjectURL(blob);urls.push(url);a.href=url;a.download=filename;status.textContent='नमुना कागजात तयार भयो।';}
+ word.addEventListener('click',e=>{if(panel.hidden||!panel.open||view!=='bank-letter'){e.preventDefault();return;}try{const r=sampleSalaryDocument(month.value),x=renderBankLetterDocx(r.d,r.letter,r.sheet);prepare(word,x.blob,'sample-'+x.filename);}catch{e.preventDefault();status.textContent='Word तयार भएन।';}});
+ excel.addEventListener('click',e=>{if(panel.hidden||!panel.open){e.preventDefault();return;}try{const x=sampleSalaryWorkbook(view,month.value);prepare(excel,x.blob,x.filename);}catch{e.preventDefault();status.textContent='Excel तयार भएन।';}});
+ month.addEventListener('change',()=>{if(!panel.hidden)draw();});el('sampleReportPrint').addEventListener('click',()=>{if(panel.hidden||!panel.open)return;document.body.classList.add('printing-sample-salary');try{window.print();}finally{document.body.classList.remove('printing-sample-salary');}});
  window.addEventListener('pagehide',()=>{for(const url of urls)URL.revokeObjectURL(url);urls=[];});
- return {supports:key=>views.includes(key),show(key,scroll=true){if(!views.includes(key))return;view=key;panel.hidden=false;panel.open=true;draw();if(scroll)panel.scrollIntoView({block:'start'});}};
+ return {supports:key=>views.includes(key),hide(){retire();panel.hidden=true;panel.open=false;out.replaceChildren();status.textContent='';},show(key,scroll=true){if(!views.includes(key))return;view=key;panel.hidden=false;panel.open=true;draw();if(scroll)panel.scrollIntoView({block:'start'});}};
 }
