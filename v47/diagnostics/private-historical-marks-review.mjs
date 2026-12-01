@@ -8,6 +8,8 @@ try{
  const raw=JSON.parse(readFileSync(0,'utf8'));
  const input={schoolId:raw.schoolId,review:{existingSettingValidated:187,scopes:scopes.map(([classId,subject,validated])=>({classId,subject,term:'1st',validated,missingStudents:validated,status:'existing_setting_matches_source'}))}};
  for(const key of ['source','target','subjects','settings','students','exams'])input[key]=new Map(Object.entries(raw[key]));
- const {summary}=privateHistoricalMarksCandidates(input,{expectedDigest,expectedCount:187});
- process.stdout.write(JSON.stringify(summary));
+ const result=privateHistoricalMarksCandidates(input,{expectedDigest,expectedCount:187});
+ if(process.argv.length===2)process.stdout.write(JSON.stringify(result.summary));
+ else if(process.argv.length===3&&process.argv[2]==='--private-apply-pipe')process.stdout.write(JSON.stringify(result));
+ else throw Error('Unknown mode');
 }catch{process.stderr.write('Exact reviewed historical marks inventory changed or refused\n');process.exitCode=1}

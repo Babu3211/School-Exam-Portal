@@ -33,8 +33,8 @@ def compare(saved,live):
     if set(saved)!=set(live):raise ValueError("Scope mismatch")
     for key in saved:
         if scoped.canonical(saved[key])!=scoped.canonical(live[key]):raise ValueError("Backup and current marks/dependencies differ; no migration")
-def read_live(token):
-    stamp=(datetime.now(timezone.utc)-timedelta(seconds=10)).isoformat(timespec="microseconds").replace("+00:00","Z")
+def read_live(token,stamp=None):
+    stamp=stamp or (datetime.now(timezone.utc)-timedelta(seconds=10)).isoformat(timespec="microseconds").replace("+00:00","Z")
     req={p:r.backup.api_for(p,token) for p in (SOURCE,TARGET)}
     def list_docs(p,path,cap):
         prefix=r.dry.root(p)+path+"/"
