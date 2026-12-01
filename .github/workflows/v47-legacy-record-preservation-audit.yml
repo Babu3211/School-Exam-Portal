@@ -53,6 +53,51 @@ jobs:
             for(const id of t.keys())if(!s.has(id))out.targetOnly++;
             return out;
           }
+          // Conservative identity candidates only; no automatic duplicate removal.
+          const scalar=v=>v?.stringValue??v?.integerValue??null;
+          const norm=v=>typeof v==='string'?v.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase():null;
+          const cls=v=>norm(v)?.replace(/[०-९]/g,d=>String('०१२३४५६७८९'.indexOf(d))).replace(/^(class|कक्षा)\s*/,'')??null;
+          const subject=v=>{const n=norm(v);return ['स्थानीय','स्थानीय विषय','local','local subject','हाम्रो धुनिबेँशी','hamro dhunibeshi','hamro dhunibesi'].includes(n)?'हाम्रो धुनिबेँशी':n};
+          function identity(name,f){
+            const v=k=>scalar(f[k]), optional=k=>f[k]===undefined?'':norm(v(k));
+            const common=[v('academicYear'),cls(v('className')),optional('section')];
+            let parts;
+            if(name==='marks')parts=[...common,v('examId'),v('termKey'),v('studentId'),subject(v('subject')),v('assessmentType')];
+            else if(name==='attendance'){
+              const type=v('attendanceType');if(!['daily','subject'].includes(type))return null;
+              parts=[...common,v('date'),type,type==='subject'?subject(v('subject')):''];
+            }else if(name==='cdc_observations')parts=[...common,v('studentId'),subject(v('subject')),norm(v('unit')),norm(v('topic')),optional('stage'),v('date')];
+            else return null;
+            if(parts.some(x=>x===null||typeof x!=='string')||!common[0]||!common[1]||parts.some((x,i)=>!x&&i!==2&&!(name==='attendance'&&i===5)&&!(name==='cdc_observations'&&i===7)))return null;
+            return JSON.stringify(parts);
+          }
+          function reconcileCandidates(name,s,t){
+            const out={missingId:0,unresolvedIdentity:0,noLegacyIdentityCandidate:0,oneExactFieldCandidate:0,oneDifferentFieldCandidate:0,ambiguousTargetCandidates:0,sourceIdentityCollision:0,targetUnresolvedIdentity:0,notAuthorization:true};
+            const index=rows=>{const m=new Map();for(const [id,f] of rows){const k=identity(name,f);if(k===null)continue;const a=m.get(k)??[];a.push([id,f]);m.set(k,a)}return m};
+            const si=index(s),ti=index(t);
+            out.targetUnresolvedIdentity=[...t.values()].filter(f=>identity(name,f)===null).length;
+            for(const [id,f] of s){
+              if(t.has(id))continue;out.missingId++;
+              const k=identity(name,f);if(k===null){out.unresolvedIdentity++;continue}
+              if(si.get(k).length!==1){out.sourceIdentityCollision++;continue}
+              const candidates=ti.get(k)??[];
+              if(!candidates.length){out.noLegacyIdentityCandidate++;continue}
+              if(candidates.length!==1){out.ambiguousTargetCandidates++;continue}
+              const g=candidates[0][1],expected={...f,schoolId:str(sid)};
+              if(Object.keys(expected).every(p=>Object.hasOwn(g,p)&&equal(expected[p],g[p])))out.oneExactFieldCandidate++;
+              else out.oneDifferentFieldCandidate++;
+            }
+            return out;
+          }
+          const fake={academicYear:str('2083'),className:str('Class 4'),studentId:str('pupil'),subject:str('Math'),unit:str('U'),topic:str('T'),date:str('2083-01-02'),stage:str('regular'),level:{integerValue:'3'}};
+          const fakeSource=new Map([['a',fake]]);
+          const fakeTarget=new Map([['b',{...fake,schoolId:str(sid)}]]);
+          assert.equal(reconcileCandidates('cdc_observations',fakeSource,fakeTarget).oneExactFieldCandidate,1);
+          assert.equal(reconcileCandidates('cdc_observations',fakeSource,new Map([['b',{...fake,schoolId:str(sid),level:{integerValue:'4'}}]])).oneDifferentFieldCandidate,1);
+          assert.equal(reconcileCandidates('cdc_observations',fakeSource,new Map([['b',fakeTarget.get('b')],['c',fakeTarget.get('b')]])).ambiguousTargetCandidates,1);
+          assert.equal(reconcileCandidates('cdc_observations',new Map([['a',fake],['z',fake]]),fakeTarget).sourceIdentityCollision,2);
+          assert.equal(reconcileCandidates('cdc_observations',fakeSource,new Map()).noLegacyIdentityCandidate,1);
+          console.log('PASS synthetic alternate-ID, changed rating, ambiguity and missing candidate tests');
           const test=classify(new Map([['a',{score:{integerValue:'3'}}],['b',{}],['c',{score:{integerValue:'2'}}]]),new Map([['a',{schoolId:str(sid),score:{integerValue:'3'},class:str('1')}],['c',{schoolId:str(sid),score:{integerValue:'4'}}],['d',{schoolId:str(sid)}]]));
           assert.deepEqual(test,{source:3,target:3,matchedSourceFields:1,exactProjectedFields:0,missingId:1,changedSourceFields:1,targetOnly:1,unexpectedTargetExtraFields:0});
           assert.equal(classify(new Map([['a',{}]]),new Map([['a',{schoolId:str(sid),other:str('x')}]] )).unexpectedTargetExtraFields,1);
@@ -103,15 +148,17 @@ jobs:
             const base=root(target)+'/schools/'+sid;
             const school=await get(base,tt);
             if(school.name!==base||!equal(school.fields?.id,str(sid)))throw Error('target school identity');
-            const result={};
+            const result={},candidates={};
             for(const [name,sc,tc] of [['marks',400,200],['mark_settings',150,250],['attendance',50,50],['cdc_observations',750,100],['cdc_serofero_indicators',50,50]]){
               stage=name;
               const s=await list(root(source)+'/'+name,st,sc);
               const t=await list(base+'/'+name,tt,tc);
               if([...t.values()].some(f=>!equal(f.schoolId,str(sid))))throw Error('target scope');
               result[name]=classify(s,t);
+              if(['marks','attendance','cdc_observations'].includes(name))candidates[name]=reconcileCandidates(name,s,t);
             }
             console.log('AGGREGATE SOURCE FIELD PRESERVATION: '+JSON.stringify(result));
+            console.log('LEGACY IDENTITY CANDIDATES (aggregate only): '+JSON.stringify(candidates));
             console.log('SNAPSHOT UTC: '+time+'; GET requests: '+requestCount);
             console.log('ZERO WRITES; NO IDENTITIES OR VALUES LOGGED; SOURCE FIELD PRESERVATION ONLY, NOT MAPPING, BACKUP, BILLABLE QUOTA OR PUBLICATION APPROVAL');
           }catch(e){
