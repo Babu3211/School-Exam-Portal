@@ -1,3 +1,5 @@
+import {validateYearPostingBackup} from './finance-year-posting-backup-preview.mjs';
+import {sealYearPostingBackup,previewEncryptedYearPostingRestore} from './finance-encrypted-backup-preview.mjs';
 import {validatePrivatePostingBackup} from './finance-private-posting-backup-preview.mjs';
 import {validateUnifiedYearCoreBackup} from './finance-unified-year-core-backup-preview.mjs';
 import {sealUnifiedYearCoreBackup,previewEncryptedUnifiedYearCoreRestore} from './finance-encrypted-backup-preview.mjs';
@@ -772,6 +774,39 @@ try{
  prbno(()=>validatePrivatePostingBackup(corruptPostingBackup(a=>a.documents.set(p.year+'/unknown/doc',{...scope,syntheticOnly:true,postingAuthorized:false}))));
  assert.deepEqual(privatePostingArgs,privatePostingBefore);postingBackupChecks++;
  console.log('PASS '+postingBackupChecks+' private posting receipt, payroll overlay replay and corrupted backup assertions');
+ // Enumerate the complete year subtree in this isolated synthetic fixture,
+ // including private receipts. Assert there is no omitted collection.
+ let yearPostingChecks=0;const ypok=x=>{assert.ok(x);yearPostingChecks++},ypno=fn=>{assert.throws(fn);yearPostingChecks++};
+ const fullYearDocs=new Map([...unifiedDocs,...privatePostingDocs]);
+ const discoveredYearDocs=new Map();
+ async function collectYearTree(ref){
+  const doc=await ref.get();if(doc.exists)discoveredYearDocs.set(ref.path,doc.data());
+  for(const col of await ref.listCollections()){
+   for(const child of await col.listDocuments())await collectYearTree(child);
+  }
+ }
+ await collectYearTree(db.doc(p.year));
+ assert.deepEqual(discoveredYearDocs,fullYearDocs);yearPostingChecks++;
+ const yearPostingArgs={...scope,documents:fullYearDocs,mapping:mapRows},yearPostingBefore=structuredClone(yearPostingArgs);
+ const yearPostingReview=validateYearPostingBackup(yearPostingArgs);
+ ypok(yearPostingReview.documentCount===fullYearDocs.size);ypok(yearPostingReview.privateDocumentCount===5);ypok(yearPostingReview.payrollReceiptCount===3);ypok(yearPostingReview.ordinaryReceiptCount===1);
+ ypok(yearPostingReview.allSuppliedYearDocumentsReconciled===true&&yearPostingReview.approvalMacVerified===false&&yearPostingReview.actualRestoreVerified===false);
+ const yearPostingKey=payrollBackupRandomBytes(32).toString('hex'),yearPostingEnvelope=sealYearPostingBackup({...yearPostingArgs,privateKey:yearPostingKey});
+ const yearPostingTarget=new Map([[other.year,{marker:'untouched'}]]),yearPostingRestoreArgs={...scope,envelope:yearPostingEnvelope,privateKey:yearPostingKey,targetDocuments:yearPostingTarget};
+ const yearPostingRestored=previewEncryptedYearPostingRestore(yearPostingRestoreArgs);
+ ypok(yearPostingRestored.encryptedEnvelopeVerified===true&&yearPostingRestored.documentCount===fullYearDocs.size&&yearPostingRestored.totals.expensePaisa===15233960);
+ ypok(!yearPostingEnvelope.includes('012345678')&&!yearPostingEnvelope.includes('00001234')&&!yearPostingEnvelope.includes(yearPostingKey));
+ ypno(()=>previewEncryptedYearPostingRestore({...yearPostingRestoreArgs,targetDocuments:fullYearDocs}));
+ ypno(()=>previewEncryptedYearPostingRestore({...yearPostingRestoreArgs,schoolId:'000000052'}));
+ ypno(()=>previewEncryptedUnifiedYearCoreRestore(yearPostingRestoreArgs));
+ ypno(()=>previewEncryptedYearPostingRestore({...yearPostingRestoreArgs,privateKey:payrollBackupRandomBytes(32).toString('hex')}));
+ const changedYearEnvelope=JSON.parse(yearPostingEnvelope),changedYearTag=Buffer.from(changedYearEnvelope.tag,'base64');changedYearTag[0]^=1;changedYearEnvelope.tag=changedYearTag.toString('base64');
+ ypno(()=>previewEncryptedYearPostingRestore({...yearPostingRestoreArgs,envelope:JSON.stringify(changedYearEnvelope)}));
+ ypno(()=>sealYearPostingBackup({...yearPostingArgs,privateKey:yearPostingKey,mapping:mapRows.slice(0,-1)}));
+ assert.deepEqual(yearPostingArgs,yearPostingBefore);yearPostingChecks++;
+ ypok(yearPostingTarget.size===1&&yearPostingTarget.get(other.year).marker==='untouched');
+ console.log('PASS '+yearPostingChecks+' complete supplied synthetic year tree, private posting receipts and encrypted restore preview assertions');
+
 
 
 
