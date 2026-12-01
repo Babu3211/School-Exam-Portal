@@ -113,6 +113,7 @@ for(const g of financeGroups){
  assert.ok(group.includes('class="portal-submenu"'));
  const links=[...group.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map(m=>m[0]);
  assert.equal(links.length,g.hashes.length);
+ if(g.id==='accountingMenu'){for(const link of links){assert.match(link,/>[A-Za-z][^<]*<span lang="ne" class="accounting-menu-ne">[^<]*[\u0900-\u097f][^<]*<\/span><\/a>/,'English and Nepali label required');}assert.equal((group.match(/class="portal-menu-label">[^<]*<span lang="ne"/g)??[]).length,4);}
  for(const [i,link] of links.entries()){
   assert.match(link,/data-school-module\b/);assert.match(link,/data-required-role="school_admin"/);assert.match(link,/aria-disabled="true"/);assert.match(link,/tabindex="-1"/);assert.match(link,/class="locked"/);
   assert.ok(link.includes('href="./accounting/'+g.file+g.hashes[i]+'"'),'Missing exact guarded destination '+g.hashes[i]);
