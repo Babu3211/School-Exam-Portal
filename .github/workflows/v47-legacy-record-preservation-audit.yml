@@ -280,7 +280,7 @@ jobs:
             const st=await token('SOURCE_KEY',source),tt=await token('TARGET_KEY',target);
             let requestCount=0;
             async function get(path,auth,params={}){
-              if(++requestCount>32)throw Error('request cap');
+              if(++requestCount>40)throw Error('request cap');
               const url=new URL('https://firestore.googleapis.com/v1/'+path);
               url.search=new URLSearchParams({readTime:time,...params}).toString();
               const response=await fetch(url,{headers:{Authorization:'Bearer '+auth},redirect:'error',signal:AbortSignal.timeout(25000)});
@@ -317,7 +317,7 @@ jobs:
             const deps={students:await list(base+'/students',tt,250),exams:await list(base+'/exams',tt,100),subjects:await list(base+'/subjects',tt,250)};
             for(const rows of Object.values(deps))if([...rows.values()].some(f=>!equal(f.schoolId,str(sid))))throw Error('dependency scope');
             const result={},candidates={},plan={},inventory={};
-            for(const [name,sc,tc] of [['marks',400,200],['mark_settings',150,250],['attendance',50,50],['cdc_observations',750,100],['cdc_serofero_indicators',50,50]]){
+            for(const [name,sc,tc] of [['marks',800,200],['mark_settings',150,250],['attendance',50,50],['cdc_observations',800,1000],['cdc_serofero_indicators',50,50]]){
               stage=name;
               const s=await list(root(source)+'/'+name,st,sc);
               const t=await list(base+'/'+name,tt,tc);
