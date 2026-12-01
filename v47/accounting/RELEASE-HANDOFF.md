@@ -1,11 +1,20 @@
-# V47 Accounting — verified test handoff, 2026-11-30
+# V47 Accounting — verified test handoff, 2026-12-01
 
 ## Verified checkpoint (not release authorization)
-- Exact tested commit: 85c6b316d24a4093aa732f7f538de391324375fa.
-- [Accounting CI run 237](https://github.com/Babu3211/School-Exam-Portal/actions/runs/46428921255), integration job 141883115493: success. 32 unit test files, zero failures; independent xlrd BIFF8 reader checked 200 synthetic rows / 800 typed values; hosting/PWA and academic regression passed.
-- Firestore emulator finance grant/locked record assertions: 311; atomic transaction: 36; authenticated finance: 21; bounded ordinary: 44; separate fund identifier lifecycle: 34. Browser suite completed, including payroll documents, bank settings, bank letter, annual payroll, fund evidence, IRD XLS/XLSX, ledger mapping and fiscal-year-to-date report.
-- Prior CI failure was ambiguous nested summary selectors; corrected and rerun. No live credentials, data writes or deployment in CI.
-- Upstream V47 has one additional academic publication-design commit at this review; the above green result applies only to the exact checkpoint, not a later merge.
+- Exact tested commit: c8f3b99708ada066ce6ec864c2adc2843465792a.
+- [Full Accounting CI](https://github.com/Babu3211/School-Exam-Portal/actions/runs/46553397984), job 142322278634: success; 37 unit files, zero failures; 42 static security assertions.
+- Approved synthetic EPF register + member to BIFF8: 16 assertions; SSF register + member to Collection: 20; insurance register + member to Annex 2: 20. KBB entry/deposit browser review: 16 (populated response fixture, actual empty/role denial); KBB pure report: 29; insurance pure report: 24; payroll atomic overlay: 28.
+- [EPF public sample check](https://github.com/Babu3211/School-Exam-Portal/actions/runs/46457817631) verified official sample structure and independent reader. No actual portal acceptance has been tested.
+- Newer changes after this checkpoint: KBB authenticated register/member review test (4f0385c60f4f2a482a05ce63f9d76e8943e84d73), CIT voluntary pension source/readiness (ee7da0a47df7d7716c193d5356d4a208a462d612). Their full CI is not yet verified at this handoff.
+- Main V47 academic development branch had zero missing upstream commits at inspection. No live credentials, real school data writes, billing upgrade or deployment.
+
+## Portal source status
+- EPF: official .xls sample layout independently tested, actual import not certified; no assumed ID format beyond tested candidate.
+- SSF: Collection review from approved payroll and member IDs, portal evidence values entered by reviewer; no certified bulk import.
+- Teacher insurance: Annex 2 review candidate, not certified upload or exact visual reproduction; additional premium split requires evidence.
+- KBB: consent-backed entry and deposit review candidate, employee-only; actual portal entry number, deposit evidence and applicable deadline must be verified. No certified bulk import.
+- CIT citizen pension: official [program](https://www.nlk.org.np/program/citizen-pension-scheme) describes voluntary contributions. [Procedure listing](https://www.nlk.org.np/content/working-procedure) lists third amendment published 2083-01-02; full amended text unavailable in current verification. [Online Fatwari instructions](https://www.nlk.org.np/content/detail/online-phatwari-sending-process-manula) are listed, but embedded document not independently inspected. Do not infer exact rates, template or institutional payer authorization from those listings.
+- IRD: review XLS/XLSX only; official exact schema and authorized test still needed.
 
 ## Production blockers: do not waive
 1. Production runtime: current persistent payroll, evidence and ledger UI/API is emulator-only. Hosted preview assets are intentionally restricted. Do not point browser requests at emulator endpoints, enable direct finance collection writes, or expose Admin SDK credentials. Keep all active school and academic rules unchanged.
