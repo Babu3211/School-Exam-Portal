@@ -1,6 +1,7 @@
 // Shared salary form. The private emulator owns approval and validation; the public sample adapter has no persistence or approval.
 import {amountToPaisa} from './voucher-draft.mjs';
 import {resolveStaffAppointment,suggestedPayBasis} from '../staff-appointment-types.mjs';
+import {findSalaryScaleForMonth} from './salary-scale-revisions.mjs';
 const el=id=>document.getElementById(id),val=id=>el(id).value,fmt=p=>(p/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const months=['श्रावण','भाद्र','आश्विन','कार्तिक','मंसिर','पौष','माघ','फाल्गुन','चैत्र','वैशाख','जेठ','असार'].map((name,i)=>({id:(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0'),name}));
@@ -27,13 +28,13 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
  function filterStaff(){if(!catalog||edit)return;const category=val('psStaffFilter'),old=val('psStaff'),list=catalog.staff.filter(p=>!category||staffAppointment(p)===category);options('psStaff',list);if(list.some(p=>p.id===old))el('psStaff').value=old;syncAppointment();}
  function syncAppointment(){if(!catalog||edit)return;const person=catalog.staff.find(p=>p.id===val('psStaff')),type=staffAppointment(person);if(type){el('psAppointment').value=type;const suggested=suggestedPayBasis(type);if(suggested)el('psBasis').value=suggested;}updateFields();}
  function updateFields(){
-  const govt=val('psBasis')==='annex7',scale=catalog?.scales.find(s=>s.id===val('psScale'));
+  const govt=val('psBasis')==='annex7',baseScale=catalog?.scales.find(s=>s.id===val('psScale')),scale=sampleOnly&&baseScale&&val('psFrom')?findSalaryScaleForMonth(catalog.scaleRevisions??[],baseScale.id,val('psFrom')):baseScale;
   for(const id of ['psScaleField','psGradeField','psEligibilityField','psIncentiveField'])el(id).hidden=!govt;
   el('psFixedField').hidden=govt;el('psIncentiveRefField').hidden=!(govt&&val('psIncentive')==='yes');
   el('psFixed').required=!govt;el('psEligibility').required=govt;el('psIncentiveRef').required=govt&&val('psIncentive')==='yes';
   el('psGrade').max=String(scale?.maxGrades??0);
   const grade=Number(val('psGrade'));const hint=suggestedPayBasis(val('psAppointment'));el('psPayHint').textContent=hint?'यस वर्गमा निर्णयअनुसार निश्चित तलब र पालिका/प्रदेश/विद्यालय थप रकम राख्न सकिन्छ।':'लागू हुने प्रमाणअनुसार सरकारी तलबमान वा निश्चित रकम छान्नुहोस्।';
-  el('psBase').textContent=govt&&scale&&Number.isInteger(grade)&&grade>=0&&grade<=scale.maxGrades?'सुरु तलब रु. '+fmt(scale.basePaisa)+' · ग्रेडसहित रु. '+fmt(scale.basePaisa+grade*scale.gradePaisa):'';
+  el('psBase').textContent=govt&&scale&&Number.isInteger(grade)&&grade>=0&&grade<=scale.maxGrades?'सुरु तलब रु. '+fmt(scale.basePaisa)+' · ग्रेडसहित रु. '+fmt(scale.basePaisa+grade*scale.gradePaisa)+(sampleOnly&&scale.revision?' · संशोधन '+scale.revision:''):'';
  }
  function ruleRow(rule={}){
   if(el('psRules').children.length>=40)return;
@@ -72,6 +73,7 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
    const p=r.profile,card=node('article'),staff=catalog?.staff.find(s=>s.id===p.staffId)?.name??r.staffName??p.staffId;
    card.append(node('h3',staff+' · '+statusNames[r.status]),node('p',p.appointment+' · '+p.fromMonth+' – '+p.toMonth),node('p',p.payBasis==='fixed'?'निश्चित तलब रु. '+fmt(p.fixedPaisa):p.scaleId+' · ग्रेड '+p.earnedGrades));
    if(sampleOnly&&r.sampleTotals){const x=r.sampleTotals;card.append(node('p','नमुना: कुल तलब रु. '+fmt(x.grossPaisa)+' · कट्टी रु. '+fmt(x.deductionPaisa)+' · खुद तलब रु. '+fmt(x.netPaisa)+' · संस्था योगदान रु. '+fmt(x.employerContributionPaisa)+' · कुल लागत रु. '+fmt(x.totalEmployerCostPaisa)));}
+   if(sampleOnly&&Array.isArray(r.monthlyScalePreview)){const schedule=node('details');schedule.append(node('summary','महिनाअनुसार तलबमान र खुद तलब'));for(const m of r.monthlyScalePreview)schedule.append(node('p',m.month+' · मूल रु. '+fmt(m.basicPaisa)+' · खुद रु. '+fmt(m.netPaisa)+(m.revision?' · संशोधन '+m.revision:'')));card.append(schedule);}
    if(r.reason)card.append(node('p',r.reason));
    const actions=node('div');actions.className='actions';const button=(label,fn)=>{const b=node('button',label);b.type='button';b.disabled=isBusy();b.addEventListener('click',fn);actions.append(b);};
    if(page.yearStatus==='open'&&c.session.role==='accountant'&&r.own&&['draft','returned'].includes(r.status)){button('सेटिङ सच्याउनुहोस्',()=>editProfile(r));if(!sampleOnly)button('सेटिङ स्वीकृतिका लागि पठाउनुहोस्',()=>void commit('submit',r));}
@@ -92,7 +94,7 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
   }catch{page=null;catalog=null;el('psForm').hidden=true;el('psRows').replaceChildren();el('psMessage').textContent='सेटिङ पुष्टि भएन। पुनः खोल्नुहोस्।';}
   finally{lock(false);buttonState();}
  }
- for(const id of ['psBasis','psScale','psGrade','psIncentive','psAppointment'])el(id).addEventListener('input',updateFields);
+ for(const id of ['psBasis','psScale','psGrade','psIncentive','psAppointment','psFrom'])el(id).addEventListener('input',updateFields);
  el('psStaffFilter').addEventListener('change',filterStaff);el('psStaff').addEventListener('change',syncAppointment);
  el('psAdjustScale').addEventListener('click',()=>{if(!catalog||isBusy())return;el('psBasis').value=val('psBasis')==='annex7'?'fixed':'annex7';updateFields();el(val('psBasis')==='fixed'?'psFixed':'psScale').focus();});
  const topups=[['psAddMunicipal','municipalTopup'],['psAddProvince','provinceTopup'],['psAddSchool','schoolTopup']];

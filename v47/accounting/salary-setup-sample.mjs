@@ -1,17 +1,18 @@
 // In-memory sample salary setup; no Firebase, network, real identity, storage or approval.
 import {APPOINTMENT_TYPES,TEACHER_SCALE_2083,PAYROLL_COMPONENTS,makePayroll2083Draft,monthIndex} from './nepal-payroll-2083.mjs';
+import {createSalaryScaleRevisionBook} from './salary-scale-revisions.mjs';
 export const SAMPLE_SALARY_SCOPE=Object.freeze({schoolId:'000000000',fiscalYear:'2083/84'});
 const staff=Object.entries(APPOINTMENT_TYPES).map(([type,name])=>Object.freeze({id:'sample-'+type,appointment:type,name:'नमुना '+name,schoolId:SAMPLE_SALARY_SCOPE.schoolId,active:true}));
 const months=Array.from({length:12},(_,i)=>(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0'));
 const deny=()=>{throw Error('नमुना तलब सेटिङ मिलेन।');};
 const scopeMatches=o=>o?.schoolId===SAMPLE_SALARY_SCOPE.schoolId&&o?.fiscalYear===SAMPLE_SALARY_SCOPE.fiscalYear;
 export function createSalarySetupSample(){
- const rows=new Map();
+ const rows=new Map(),scaleBook=createSalaryScaleRevisionBook();
  function request(route,input){
   if(!scopeMatches(input))deny();
   if(route==='payroll/profile/read'){
    if(input.view!=='own'||input.cursor!==null||input.pageSize!==25)deny();
-   return structuredClone({format:'smss-payroll-profile-page-v1',...SAMPLE_SALARY_SCOPE,view:'own',role:'accountant',yearStatus:'open',staff,appointments:APPOINTMENT_TYPES,scales:TEACHER_SCALE_2083,components:PAYROLL_COMPONENTS,rows:[...rows.values()],nextCursor:null,sampleOnly:true,postingAuthorized:false,paymentAuthorized:false});
+   return structuredClone({format:'smss-payroll-profile-page-v1',...SAMPLE_SALARY_SCOPE,view:'own',role:'accountant',yearStatus:'open',staff,appointments:APPOINTMENT_TYPES,scales:TEACHER_SCALE_2083,scaleRevisions:scaleBook.history(),components:PAYROLL_COMPONENTS,rows:[...rows.values()],nextCursor:null,sampleOnly:true,postingAuthorized:false,paymentAuthorized:false});
   }
   if(route!=='payroll/profile/transaction'||!['create','edit'].includes(input.action)||!/^[-A-Za-z0-9_]{1,128}$/.test(input.recordId))deny();
   const p=input.profile,old=rows.get(input.recordId),person=staff.find(s=>s.id===p?.staffId);
@@ -21,13 +22,15 @@ export function createSalarySetupSample(){
   if([...rows.values()].some(r=>r.id!==p.id&&r.profile.staffId===p.staffId))deny();
   const start=monthIndex(p.fromMonth),end=monthIndex(p.toMonth);if(start>end)deny();
   if(p.rules.some(r=>r.month!==undefined&&(monthIndex(r.month)<start||monthIndex(r.month)>end)))deny();
-  let sampleTotals;
+  let sampleTotals;const monthlyScalePreview=[];
   for(const month of months.slice(start,end+1)){
-   const {row}=makePayroll2083Draft({...SAMPLE_SALARY_SCOPE,month,staff:person,profile:p,period:{unit:'month',fullUnits:1,paidUnits:1,reference:'SAMPLE'},reference:'SAMPLE',requireFunding:false});
+   const scale=p.payBasis==='annex7'?scaleBook.forMonth(p.scaleId,month):null;
+   const {row}=makePayroll2083Draft({...SAMPLE_SALARY_SCOPE,month,staff:person,profile:p,period:{unit:'month',fullUnits:1,paidUnits:1,reference:'SAMPLE'},reference:'SAMPLE',requireFunding:false,sampleScaleOverride:scale?.revision>0?scale:null});
+   monthlyScalePreview.push({month,revision:scale?.revision??null,basicPaisa:row.basicPaisa,grossPaisa:row.grossPaisa,netPaisa:row.netPaisa});
    if(!sampleTotals)sampleTotals=row;
   }
-  const record={id:p.id,profile:structuredClone(p),staffName:person.name,status:'draft',own:true,revision:input.expectedRevision+1,sampleTotals,postingAuthorized:false,paymentAuthorized:false};
+  const record={id:p.id,profile:structuredClone(p),staffName:person.name,status:'draft',own:true,revision:input.expectedRevision+1,sampleTotals,monthlyScalePreview,postingAuthorized:false,paymentAuthorized:false};
   rows.set(record.id,record);return structuredClone({format:'smss-payroll-profile-receipt-v1',record,sampleOnly:true,postingAuthorized:false,paymentAuthorized:false});
  }
- return {request,count:()=>rows.size,staffCount:staff.length};
+ return {request,count:()=>rows.size,staffCount:staff.length,addScaleRevision:scaleBook.add,scaleHistory:scaleBook.history,scaleForMonth:scaleBook.forMonth};
 }
