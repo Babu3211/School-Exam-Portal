@@ -927,6 +927,7 @@ try{
 
 
 
+ {
  // Independent third synthetic school: intake rehearsal does not alter the
  // already verified original backup tree or other school's sentinel.
  const {rehearseApprovedIntakeEmulator}=await import('./finance-intake-approval-emulator.mjs');
@@ -965,4 +966,5 @@ try{
  iok((await get(other.year)).marker==='untouched');
  discoveredYearDocs.clear();await collectYearTree(db.doc(p.year));assert.deepEqual(discoveredYearDocs,fullYearDocs);ic++;
  console.log('PASS '+ic+' private intake atomic receipt, duplicate reference and replay rejection, and school isolation assertions');
+ }
 }finally{for(const a of apps)await deleteClient(a);await db.terminate();await deleteApp(app);}
