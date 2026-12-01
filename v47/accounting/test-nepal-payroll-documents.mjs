@@ -109,3 +109,10 @@ ieq(individual.find(x=>x.fundId==='tax').headers.includes('TDS रकम रु.
 ino(()=>individualFundSheet(incomplete,'epf'));ino(()=>individualFundSheet(d,'unknown'));ino(()=>individualFundSheet({...d,funds:{...d.funds,totals:[]}},'epf'));
 ino(()=>individualFundSheet({...d,funds:{...d.funds,rows:d.funds.rows.map(r=>r.fundId==='epf'?{...r,totalPaisa:1}:r)}},'epf'));
 console.log('PASS '+individualChecks+' individual fund working-sheet isolation, reconciliation, draft guards and XLSX assertions');
+
+import {bankLetterDocx} from './nepal-payroll-monthly-documents.mjs';
+const wordOptions={letterDate:'2083-04-30',dispatchNo:'Demo & <1>'},word=bankLetterDocx(d,wordOptions),zip=Buffer.from(await word.blob.arrayBuffer());
+assert.equal(word.filename,'bank-letter-draft-2083-04.docx');assert.equal(word.paymentAuthorized,false);assert.equal(zip.subarray(0,2).toString(),'PK');
+const zipText=zip.toString('utf8');for(const token of ['word/document.xml','wordprocessingml.document.main+xml','DEMO-SCHOOL','000001','60,800.00','Demo &amp; &lt;1&gt;','परीक्षण मस्यौदा','<w:tblHeader/>'])assert.ok(zipText.includes(token),token);
+assert.throws(()=>bankLetterDocx(incomplete,wordOptions));assert.throws(()=>bankLetterDocx(aud,wordOptions));assert.throws(()=>bankLetterDocx({...d,bank:{...d.bank,totalPaisa:1}},wordOptions));assert.throws(()=>bankLetterDocx({...d,bank:{...d.bank,payments:d.bank.payments.map(r=>({...r,amountPaisa:1}))}},wordOptions));
+console.log('PASS bank letter real DOCX package, escaped text, account zeros, matching total, draft label and incomplete/auditor denial');
