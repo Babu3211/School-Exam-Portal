@@ -2,7 +2,7 @@
 // remittance, legal certification, journal posting or fabricated signature.
 import {PAYROLL_COMPONENTS,monthIndex,APPOINTMENT_TYPES,TEACHER_SCALE_2083} from './nepal-payroll-2083.mjs';
 import {payrollFundPage,FUND_SCHEDULES} from './nepal-payroll-fund-report.mjs';
-import {officeZip} from '../excel-workbook.mjs';
+import {renderBankLetterDocx} from './bank-letter-docx-renderer.mjs';
 const money=x=>Number.isSafeInteger(x)&&x>=0;
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 const text=x=>typeof x==='string'&&x.trim().length>0&&x.length<=300;
@@ -121,18 +121,5 @@ export function individualFundSheet(d,fundId){
 export function bankLetterDocx(d,options){
  const letter=bankLetterDraft(d,options),sheet=bankDepositSheet(d),b=d.bank;
  if(!['accountant','approver'].includes(d.role)||d.previewOnly!==true||d.officialReport!==false||d.remittanceAuthorized!==false||!Array.isArray(b.payments)||b.payments.length<1||b.payments.length>200||b.count!==b.payments.length||!money(b.totalPaisa)||b.totalPaisa!==d.totals.netPaisa||sum(b.payments,'amountPaisa')!==b.totalPaisa||new Set(b.payments.map(r=>r.staffId)).size!==b.payments.length||b.payments.some(r=>!money(r.amountPaisa)||r.amountPaisa===0||!d.rows.some(s=>s.staffId===r.staffId&&s.netPaisa===r.amountPaisa&&s.staffName===r.staffName))||d.rows.filter(r=>r.netPaisa>0).length!==b.payments.length)fail('बैंक र खुद तलब रकम मिलेन।');
- const xml=x=>String(x??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
- const p=(v,{bold=false,center=false,size=22}={})=>'<w:p><w:pPr><w:spacing w:after="100"/>'+(center?'<w:jc w:val="center"/>':'')+'</w:pPr><w:r><w:rPr><w:rFonts w:ascii="Nirmala UI" w:hAnsi="Nirmala UI" w:cs="Nirmala UI"/><w:sz w:val="'+size+'"/><w:szCs w:val="'+size+'"/>'+(bold?'<w:b/><w:bCs/>':'')+'</w:rPr><w:t xml:space="preserve">'+xml(v)+'</w:t></w:r></w:p>';
- const widths=[500,1600,1550,1250,1000,1600,1500];
- const row=(values,header=false)=>'<w:tr><w:trPr><w:cantSplit/>'+(header?'<w:tblHeader/>':'')+'</w:trPr>'+values.map((v,i)=>'<w:tc><w:tcPr><w:tcW w:w="'+widths[i]+'" w:type="dxa"/>'+(header?'<w:shd w:fill="E5F1FF"/>':'')+'</w:tcPr>'+p(typeof v==='number'&&i===6?v.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}):v,{bold:header,size:18})+'</w:tc>').join('')+'</w:tr>';
- const table='<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map(k=>'<w:'+k+' w:val="single" w:sz="4" w:color="999999"/>').join('')+'</w:tblBorders></w:tblPr><w:tblGrid>'+widths.map(w=>'<w:gridCol w:w="'+w+'"/>').join('')+'</w:tblGrid>'+row(sheet.headers,true)+sheet.rows.map(r=>row(r)).join('')+'</w:tbl>';
- const warning='परीक्षण मस्यौदा — बैंकमा पेश वा भुक्तानी नगर्नुहोस्।';
- const content=[p(warning,{bold:true,center:true}),p(letter.schoolName,{bold:true,center:true,size:30}),p(letter.schoolAddress+' · IEMIS: '+d.schoolId,{center:true}),p('आर्थिक वर्ष '+d.fiscalYear+' · '+d.monthName),p('च.नं.: '+letter.dispatchNo+'       मिति: '+letter.letterDate),p(letter.to),p(letter.title,{bold:true}),p('महोदय,'),p(letter.body),p('अक्षरेपी: .................................................................'),p(letter.attachment),p(letter.warning),...letter.signatures.map(x=>p('........................    '+x)),'<w:p><w:r><w:br w:type="page"/></w:r></w:p>',p(warning,{bold:true,center:true}),p(sheet.title,{bold:true,center:true}),p(letter.schoolName+' · '+d.fiscalYear+' · '+d.monthName+' · च.नं. '+letter.dispatchNo),table,...letter.signatures.map(x=>p('........................    '+x))].join('');
- const document='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+content+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>';
- const blob=officeZip([
- ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
- ['_rels/.rels','<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
- ['word/document.xml',document]
- ],'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
- return {blob,filename:'bank-letter-draft-'+d.month+'.docx',draftOnly:true,paymentAuthorized:false};
+ return renderBankLetterDocx(d,letter,sheet);
 }

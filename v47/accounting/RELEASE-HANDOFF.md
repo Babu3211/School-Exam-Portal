@@ -98,3 +98,6 @@ At 47ddcf1 the 53 test files and exact guarded submenu regression passed. Browse
 
 ## Editable bank letter Word draft
 Added a real A4 DOCX package with school identity, dispatch/date, original bank letter text, blank amount-in-words and signatures, separate account-list annex, leading-zero account strings and repeated table header. Uses complete fresh month data and approved bank directory only, refuses auditors/incomplete months and mismatched net totals; no bank transmission. Word is private emulator-only and marked test draft. Unit and real-download browser assertions added; actual Word rendering and integrated CI remain unverified.
+
+## Bank Letter in Salary Setup
+Added three guarded submenu destinations to the main V47 sidebar and Salary Setup (Salary Sheet, Bank Letter, Bank Deposit List). The sample report section uses only fixed fictitious names, account placeholders and reconciled sample payroll amounts; it does not read registered employee identities, bank details or approval state. Word shares the pure DOCX rendering function with the private approved-month implementation; its existing role, completion and net-payment checks remain. Sample Excel/Print/PDF and Word are explicitly marked not for bank submission. Exact submenu count is now 20. Live approved salary reports remain gated and not deployed. Latest integrated tests pending.

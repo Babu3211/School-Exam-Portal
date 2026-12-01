@@ -101,7 +101,7 @@ assert.equal((html.match(/class="module-icon icon-/g)??[]).length,16);
 // Preserve the original academic navigation and access checks. Finance now has
 // two mutually exclusive native disclosures instead of two single links.
 const financeGroups=[
- {id:'salaryMenu',title:'Salary Setup',file:'salary-setup-preview.html',hashes:['','#staff','#scale','#category','#deductions','#monthly']},
+ {id:'salaryMenu',title:'Salary Setup',file:'salary-setup-preview.html',hashes:['','#staff','#scale','#category','#deductions','#monthly','#salary-sheet','#bank-letter','#bank-list']},
  {id:'accountingMenu',title:'Accounting',file:'dashboard-preview.html',hashes:['','#entry','#reports','#income-expense','#bank','#inventory','#payroll','#review','#audit','#import','#settings']}
 ];
 let academicHtml=html,lastGroup=-1;
@@ -122,7 +122,7 @@ for(const g of financeGroups){
 }
 assert.equal((html.match(/class="sidebar-icon"/g)??[]).length,15);
 assert.equal((academicHtml.match(/class="sidebar-icon"/g)??[]).length,13);
-console.log('PASS two independent admin-gated finance disclosures, all 17 exact submenu routes, unchanged academic sidebar');
+console.log('PASS two independent admin-gated finance disclosures, all 20 exact submenu routes, unchanged academic sidebar');
 assert.doesNotMatch(html,/<span class="module-icon[^>]*><svg/);
 for(const icon of ['⚡','🏫','🎓','📝','👩‍🏫','✍️','📅','📈','⚙️','📋','📊'])assert.ok(html.includes(icon),'Missing familiar icon '+icon);
 console.log('PASS familiar V46 emoji icons; compact V47 layout and access guards retained');
