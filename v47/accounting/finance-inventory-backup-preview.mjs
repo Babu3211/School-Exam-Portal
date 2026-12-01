@@ -67,3 +67,22 @@ export function validateInventoryBackup({schoolId,fiscalYear,documents}){
  if(consumed.size!==approved.size)fail();
  return {format:'smss-inventory-backup-review-v1',documentCount:documents.size,recordCount:records.size,auditCount,approvedCount:approved.size,registerCount:registers.size,registersReconciled:true,syntheticOnly:true,historicalConfigVerified:false,actorIdentityVerified:false,fullProductionBackupVerified:false,actualRestoreVerified:false,executionAllowed:false,postingAuthorized:false};
 }
+
+const maxBytes=16000000;
+const backupFormat='smss-inventory-sandbox-backup-v1';
+export function makeInventoryBackup(input){
+ validateInventoryBackup(input);
+ const {schoolId,fiscalYear,documents}=input;
+ const text=JSON.stringify({format:backupFormat,schoolId,fiscalYear,syntheticOnly:true,documents:[...documents]});
+ if(Buffer.byteLength(text)>maxBytes)fail();
+ return text;
+}
+export function previewInventoryRestore({schoolId,fiscalYear,backupText,targetDocuments}){
+ const root=financeStoragePaths(schoolId,fiscalYear).year+'/auxiliary/inventory';
+ if(!(targetDocuments instanceof Map)||[...targetDocuments.keys()].some(path=>typeof path!=='string'||path===root||path.startsWith(root+'/'))||typeof backupText!=='string'||Buffer.byteLength(backupText)>maxBytes)fail();
+ const b=JSON.parse(backupText);
+ if(!exact(b,['format','schoolId','fiscalYear','syntheticOnly','documents'])||b.format!==backupFormat||b.schoolId!==schoolId||b.fiscalYear!==fiscalYear||b.syntheticOnly!==true||!Array.isArray(b.documents)||b.documents.some(r=>!Array.isArray(r)||r.length!==2||typeof r[0]!=='string'))fail();
+ const documents=new Map(b.documents);
+ if(documents.size!==b.documents.length)fail();
+ return validateInventoryBackup({schoolId,fiscalYear,documents});
+}
