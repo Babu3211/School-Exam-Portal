@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {loadVerifiedSchoolStats,dashboardStatsText,DASHBOARD_STATS_COLLECTIONS,createForegroundStatsGate} from './dashboard-stats.mjs';
+import {loadVerifiedSchoolStats,dashboardStatsText,DASHBOARD_STATS_COLLECTIONS,createForegroundStatsGate,DASHBOARD_FOREGROUND_INTERVAL_MS} from './dashboard-stats.mjs';
 const schoolId='300160003',uid='user1',counts={students:384,staff:23,subjects:12,exams:6,members:27,activeMembers:24};
 const make=(role,memberOverride={})=>{
  const member={schoolId,uid,role,active:true,...memberOverride};
@@ -156,3 +156,16 @@ console.log('PASS V46 dashboard source order and retained V47 scope gates');
  assert.match(src,/loadViewerDashboardClassCounts\(/);
  console.log('PASS Viewer V46-style class chart: count-only school-scoped active records, role and stale-session checks; no roster IDs');
 }
+
+// Spark read reduction: initial/manual refresh remains immediate, foreground bursts are deduplicated.
+assert.equal(DASHBOARD_FOREGROUND_INTERVAL_MS,300_000);
+const sparkGate=createForegroundStatsGate();sparkGate.seed(a0);
+for(let ms=1;ms<300_000;ms+=1000)assert.equal(sparkGate.shouldRefresh({...a0,now:a0.now+ms}),false);
+assert.equal(sparkGate.shouldRefresh({...a0,now:a0.now+300_000}),true);
+assert.equal(sparkGate.shouldRefresh({...a0,now:a0.now+300_001}),false);
+assert.match(src,/dashboardRefreshStats'\)\.onclick=\(\)=>\{void refreshStats\(\)\}/);
+assert.match(src,/if\(document\.hidden\|\|!verified\|\|!auth\?\.currentUser\|\|\$\('dashboardRefreshStats'\)\.disabled\)return/);
+assert.equal((src.match(/void showRecentActivity\(\)/g)??[]).length,1);
+assert.match(src,/new IntersectionObserver/);assert.match(src,/workObserver\.observe\(\$\('schoolWorkProgress'\)\)/);
+assert.match(src,/workSession=selected;stopWorkObserver\(\)/);assert.match(src,/sessionStartedAt=null;workSession=null;stopWorkObserver\(\)/);
+console.log('PASS Spark dashboard request controls: immediate manual refresh, five-minute foreground dedupe, one activity read, near-viewport progress and observer cleanup');
