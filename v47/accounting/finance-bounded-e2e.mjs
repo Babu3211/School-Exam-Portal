@@ -1,3 +1,4 @@
+import {validateFundIdentifierBackup} from './finance-fund-id-backup-preview.mjs';
 import {validatePayrollEvidenceBackup} from './finance-payroll-evidence-backup-preview.mjs';
 import {sealPayrollCoreBackup,previewEncryptedPayrollCoreRestore,previewEncryptedInventoryRestore} from './finance-encrypted-backup-preview.mjs';
 import {randomBytes as payrollBackupRandomBytes} from 'node:crypto';
@@ -606,6 +607,29 @@ try{
  const citXlsx=excelWorkbook(citReview.headers,citReview.rows,{sheetName:citReview.sheetName});ctok(Buffer.from(await citXlsx.arrayBuffer()).subarray(0,2).toString()==='PK');
  await ctno(()=>citRead(audit));await ctno(()=>citRead(outsider));assert.deepEqual(await get(p.year),chart);citChecks++;
  console.log('PASS '+citChecks+' authenticated CIT pension register, approved member, separate government pension and review assertions');
+ let memberBackupChecks=0;const mbk=x=>{assert.ok(x);memberBackupChecks++},mbn=fn=>{assert.throws(fn);memberBackupChecks++};
+ const memberBackupDocs=new Map();
+ for(const name of ['fund_identifiers','fund_identifier_audit','fund_identifier_refs']){
+  const snap=await db.collection(policyPath+'/'+name).get();
+  for(const d of snap.docs)memberBackupDocs.set(policyPath+'/'+name+'/'+d.id,d.data());
+ }
+ const memberBackupArgs={...scope,config:await get(policyPath),documents:memberBackupDocs};
+ const memberBackupBefore=structuredClone(memberBackupArgs),memberBackupReview=validateFundIdentifierBackup(memberBackupArgs);
+ mbk(memberBackupReview.approvedCount>=6);mbk(memberBackupReview.uniqueApprovedIndexReconciled===true);mbk(memberBackupReview.actualRestoreVerified===false&&memberBackupReview.externalMembershipVerified===false);
+ const memberRecordPath=[...memberBackupDocs.keys()].find(k=>k.includes('/fund_identifiers/')&&memberBackupDocs.get(k).kind==='citPension');
+ const memberAuditPath=[...memberBackupDocs.keys()].find(k=>k.includes('/fund_identifier_audit/')&&memberBackupDocs.get(k).kind==='citPension'&&memberBackupDocs.get(k).action==='approve');
+ const memberIndexPath=[...memberBackupDocs.keys()].find(k=>k.includes('/fund_identifier_refs/')&&memberBackupDocs.get(k).kind==='citPension');
+ mbk(memberBackupDocs.get(memberRecordPath).number==='000901');
+ const corruptMemberBackup=fn=>{const a=structuredClone(memberBackupArgs);fn(a);return a;};
+ mbn(()=>validateFundIdentifierBackup(corruptMemberBackup(a=>a.documents.get(memberRecordPath).number='000902')));
+ mbn(()=>validateFundIdentifierBackup(corruptMemberBackup(a=>a.documents.delete(memberAuditPath))));
+ mbn(()=>validateFundIdentifierBackup(corruptMemberBackup(a=>a.documents.get(memberAuditPath).actorUid=a.documents.get(memberRecordPath).createdBy)));
+ mbn(()=>validateFundIdentifierBackup(corruptMemberBackup(a=>a.documents.delete(memberIndexPath))));
+ mbn(()=>validateFundIdentifierBackup(corruptMemberBackup(a=>a.documents.get(memberIndexPath).schoolId='000000052')));
+ mbn(()=>validateFundIdentifierBackup(corruptMemberBackup(a=>a.documents.set(policyPath+'/unknown/doc',{...scope}))));
+ assert.deepEqual(memberBackupArgs,memberBackupBefore);memberBackupChecks++;
+ console.log('PASS '+memberBackupChecks+' authenticated synthetic member identifier backup and unique index assertions');
+
 
 
 
