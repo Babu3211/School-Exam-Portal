@@ -83,13 +83,31 @@ else{
  assert.equal((await commit([manyBatches[0][0],...next])).ok,false);
  assert.equal((await get(next[0].update.name)).status,404);
  const rootSchool=root+'/schools/'+manyArgs.schoolId;
- const actualTarget={};
- for(const collection of ['attendance','cdc_observations']){
-  const response=await fetch(rootSchool+'/'+collection+'?pageSize=1000',{headers:{Authorization:'Bearer owner'}});
-  assert.equal(response.ok,true);
-  const data=await response.json();assert.ok(!data.nextPageToken);
-  actualTarget[collection]=(data.documents??[]).map(d=>({id:d.name.split('/').pop(),fields:d.fields}));
+ async function readSyntheticTarget(){
+  const inventory={};
+  for(const collection of ['attendance','cdc_observations']){
+   const rows=[],seen=new Set(),tokens=new Set();let pageToken;
+   do{
+    const params=new URLSearchParams({pageSize:'100',...(pageToken?{pageToken}:{})});
+    const response=await fetch(rootSchool+'/'+collection+'?'+params,{headers:{Authorization:'Bearer owner'}});
+    assert.equal(response.ok,true,'Synthetic list HTTP '+response.status);
+    const data=await response.json();
+    for(const d of data.documents??[]){
+     const prefix='projects/'+projectId+'/databases/(default)/documents/schools/'+manyArgs.schoolId+'/'+collection+'/';
+     assert.ok(d.name.startsWith(prefix));
+     const id=d.name.slice(prefix.length);
+     assert.ok(id&&!id.includes('/')&&!seen.has(id));
+     seen.add(id);rows.push({id,fields:d.fields});
+     assert.ok(rows.length<=800);
+    }
+    pageToken=data.nextPageToken;
+    if(pageToken){assert.ok(!tokens.has(pageToken));tokens.add(pageToken);assert.ok(tokens.size<=20)}
+   }while(pageToken);
+   inventory[collection]=rows;
+  }
+  return inventory;
  }
+ const actualTarget=await readSyntheticTarget();
  const resume=planHistoricalNonMarkCreates({...manyArgs,target:actualTarget});
  assert.equal(resume.creates.length,561);
  assert.equal(resume.reviewDigest,recovered.reviewDigest);
@@ -97,13 +115,7 @@ else{
  for(const group of reviewedHistoricalCreateBatches({plan:resume,expectedDigest:resume.digest,expectedCount:561,projectId})){
   const response=await commit(group);assert.equal(response.ok,true,'Synthetic resume HTTP '+response.status);
  }
- const finalTarget={};
- for(const collection of ['attendance','cdc_observations']){
-  const response=await fetch(rootSchool+'/'+collection+'?pageSize=1000',{headers:{Authorization:'Bearer owner'}});
-  assert.equal(response.ok,true);
-  const data=await response.json();assert.ok(!data.nextPageToken);
-  finalTarget[collection]=(data.documents??[]).map(d=>({id:d.name.split('/').pop(),fields:d.fields}));
- }
+ const finalTarget=await readSyntheticTarget();
  const finalPlan=planHistoricalNonMarkCreates({...manyArgs,target:finalTarget});
  assert.equal(finalPlan.creates.length,0);
  assert.equal(finalPlan.summary.attendance.matched,3);
