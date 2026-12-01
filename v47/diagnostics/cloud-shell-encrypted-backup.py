@@ -5,7 +5,7 @@ Uses active Cloud Shell user credentials; no IAM changes or Firebase writes.
 import concurrent.futures as cf
 from collections import Counter
 from datetime import datetime, timezone, timedelta
-import getpass, json, os, secrets, subprocess, sys, threading, warnings
+import getpass, hashlib, json, os, secrets, stat, subprocess, sys, tempfile, threading, warnings
 from pathlib import Path
 from urllib.parse import quote
 import requests
@@ -105,6 +105,24 @@ def seal_backup(backup,password):
     if AESGCM(key).decrypt(nonce,encrypted,header)!=raw: raise RuntimeError("Encryption verification failed")
     return header+encrypted
 
+def verify_written_backup(path,backup,password):
+    """Reopen the actual private file, not just the in-memory ciphertext."""
+    if path.is_symlink() or not path.is_file() or stat.S_IMODE(path.stat().st_mode)&0o077:
+        raise RuntimeError("Backup file is not private")
+    raw=path.read_bytes()
+    n=len(MAGIC)
+    if len(raw)<n+44 or len(raw)>MAX_BYTES+n+44 or not raw.startswith(MAGIC):
+        raise RuntimeError("Invalid backup file")
+    key=Scrypt(salt=raw[n:n+16],length=32,n=2**17,r=8,p=1).derive(password.encode())
+    try:
+        recovered=AESGCM(key).decrypt(raw[n+16:n+28],raw[n+28:],raw[:n+28])
+    except Exception:
+        raise RuntimeError("Backup disk authentication failed") from None
+    expected=json.dumps(backup,ensure_ascii=False,separators=(",",":"),allow_nan=False).encode()
+    if recovered!=expected:
+        raise RuntimeError("Reopened backup differs from captured snapshot")
+    return hashlib.sha256(raw).hexdigest()
+
 def main():
     if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"): raise RuntimeError("Live backup not permitted in CI")
     warnings.simplefilter("error",getpass.GetPassWarning)
@@ -135,8 +153,13 @@ def main():
     path=folder/("backup-"+datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")+".enc")
     with path.open("xb") as f:
         f.write(sealed);f.flush();os.fsync(f.fileno())
+    digest=verify_written_backup(path,backup,password)
     print("ENCRYPTED BACKUP CREATED:",path)
     print("ENCRYPTION CHECK: PASS")
+    print("PRIVATE DISK REOPEN AND EXACT SNAPSHOT CHECK: PASS")
+    print("ENCRYPTED FILE SHA256:",digest)
+    for p in PROJECTS:
+        print("SNAPSHOT:",p,"READ TIME:",backup[p]["readTime"],"DOCUMENTS:",len(backup[p]["documents"]))
     print("FIREBASE WRITES: ZERO")
     print("Storage and restore rehearsal not included; Auth and Firestore are separate snapshots.")
 
@@ -155,6 +178,22 @@ def self_test():
     assert len(d)==2 and m==[orphan] and sum(c.values())==2
     assert d[0]["fields"]["name"]["stringValue"]=="नेपाली"
     print("PASS recursive concurrent snapshot, missing parent, Unicode and typed values")
+    sample={"synthetic": {"documents":d}}
+    password="synthetic-disk-reopen-test"
+    ciphertext=seal_backup(sample,password)
+    with tempfile.TemporaryDirectory() as folder:
+        path=Path(folder)/"backup.enc"
+        path.write_bytes(ciphertext);path.chmod(0o600)
+        assert verify_written_backup(path,sample,password)==hashlib.sha256(ciphertext).hexdigest()
+        path.write_bytes(ciphertext[:-1]+bytes([ciphertext[-1]^1]))
+        try:verify_written_backup(path,sample,password)
+        except RuntimeError as e:assert str(e)=="Backup disk authentication failed"
+        else:raise AssertionError("Tampered disk backup accepted")
+        path.write_bytes(ciphertext);path.chmod(0o644)
+        try:verify_written_backup(path,sample,password)
+        except RuntimeError as e:assert str(e)=="Backup file is not private"
+        else:raise AssertionError("Nonprivate backup accepted")
+    print("PASS disk reopen exact typed snapshot, tamper and file permission checks")
 
 if __name__=="__main__":
     try:
