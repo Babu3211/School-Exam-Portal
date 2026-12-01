@@ -54,7 +54,7 @@ try{
   if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE,FINANCE_ANNUAL_PAYROLL_ROUTE,FINANCE_BANK_EVIDENCE_READ_ROUTE,FINANCE_BANK_EVIDENCE_WRITE_ROUTE,FINANCE_FUND_EVIDENCE_READ_ROUTE,FINANCE_FUND_EVIDENCE_WRITE_ROUTE,FINANCE_PAYROLL_JOURNAL_ROUTE,FINANCE_FUND_ID_READ_ROUTE,FINANCE_FUND_ID_WRITE_ROUTE,FINANCE_IDENTIFIED_FUND_ROUTE,FINANCE_IRD_REVIEW_ROUTE,FINANCE_PAYROLL_LEDGER_ROUTE].includes(req.url))return financeHttp(req,res);
   try{
    const path=(req.url??'').split('?')[0].slice(1);
-   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs','accounting/nepal-payroll-documents-ui.mjs','accounting/nepal-legacy-excel-review.mjs','accounting/nepal-payroll-epf-fatwari-review.mjs','accounting/nepal-payroll-ssf-collection-review.mjs','accounting/nepal-payroll-teacher-insurance-fatwari-review.mjs','accounting/nepal-payroll-savings-growth-fatwari-review.mjs','accounting/nepal-payroll-cit-pension-review.mjs','accounting/nepal-payroll-ird-historical-layout-review.mjs','accounting/nepal-payroll-monthly-documents.mjs','accounting/nepal-payroll-2083.mjs','accounting/nepal-payroll-bank-settings-ui.mjs','accounting/nepal-salary-demand-draft.mjs','accounting/nepal-payroll-annual-summary.mjs','accounting/nepal-payroll-bank-evidence-ui.mjs','accounting/nepal-payroll-fund-evidence-ui.mjs','accounting/nepal-payroll-journal-report.mjs','accounting/nepal-payroll-cashbook-draft.mjs'].includes(path)){
+   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-private-intake-ui.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs','accounting/nepal-payroll-documents-ui.mjs','accounting/nepal-legacy-excel-review.mjs','accounting/nepal-payroll-epf-fatwari-review.mjs','accounting/nepal-payroll-ssf-collection-review.mjs','accounting/nepal-payroll-teacher-insurance-fatwari-review.mjs','accounting/nepal-payroll-savings-growth-fatwari-review.mjs','accounting/nepal-payroll-cit-pension-review.mjs','accounting/nepal-payroll-ird-historical-layout-review.mjs','accounting/nepal-payroll-monthly-documents.mjs','accounting/nepal-payroll-2083.mjs','accounting/nepal-payroll-bank-settings-ui.mjs','accounting/nepal-salary-demand-draft.mjs','accounting/nepal-payroll-annual-summary.mjs','accounting/nepal-payroll-bank-evidence-ui.mjs','accounting/nepal-payroll-fund-evidence-ui.mjs','accounting/nepal-payroll-journal-report.mjs','accounting/nepal-payroll-cashbook-draft.mjs'].includes(path)){
     res.setHeader('Content-Type',path.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');
     return res.end(await readFile(join('v47',path)));
    }
@@ -191,6 +191,36 @@ try{
  bok((await db.doc(boundedPath).get()).data().recordCount===27);bok((await db.doc(yearPath).get()).data().revision===4);
  for(const item of [bm,bh,ba]){bok(item.errors.length===0);await item.context.close();}
  console.log('PASS '+boundedChecks+' bounded browser Save, pagination, role view and stale cursor assertions');
+ {
+  // Separate demo school with current-year bounded chart. Browser submits
+  // the real candidate rules packet; no ledger mutation is performed.
+  const intakeSchool='000000033',intakeYear='schools/'+intakeSchool+'/accounting_years/2083-84';
+  await db.doc('schools/'+intakeSchool).set({id:intakeSchool,iemisCode:intakeSchool,name:'Synthetic Intake School',active:true});
+  for(const [uid,role] of [['browser-maker','accountant'],['browser-head','approver'],['browser-audit','auditor']])await db.doc('schools/'+intakeSchool+'/accounting_members/'+uid).set({schoolId:intakeSchool,uid,role,active:true});
+  await db.doc(intakeYear).set(initializeBoundedYear({schoolId:intakeSchool,fiscalYear:fy,asOf:'2084-03-30',accounts:[['bank','बैंक','bank'],['grant','अनुदान','income']].map(([id,name,type])=>({schoolId:intakeSchool,id,name,type,active:true}))}));
+  const m=await openPersistent('browser-maker',390,'bounded',fy,intakeSchool),h=await openPersistent('browser-head',1280,'bounded',fy,intakeSchool),a=await openPersistent('browser-audit',390,'bounded',fy,intakeSchool);
+  let nIntake=0;const ck=v=>{assert.ok(v);nIntake++};
+  ck(await a.page.locator('#privateIntake').isHidden());
+  await m.page.locator('#privateIntake summary').click();await h.page.locator('#privateIntake summary').click();
+  for(const [id,value] of Object.entries({intakeAmount:'123.45',intakeReference:'INTAKE-BROWSER-1',intakeDescription:'Synthetic income',intakeApprover:'browser-head'}))await m.page.locator('#'+id).fill(value);
+  await m.page.locator('#intakeSubmit').click();await m.page.locator('#intakeStatus').getByText(/प्रस्ताव सुरक्षित भयो/).waitFor();
+  const id=await m.page.locator('#intakeId').inputValue();ck(/^[a-f0-9]{32}$/.test(id));ck(await m.page.locator('#intakeSubmit').isDisabled());
+  const packet=(await db.doc('schools/'+intakeSchool+'/accounting_intake/'+id).get()).data();ck(packet.source.amountPaisa===12345&&packet.makerUid==='browser-maker');
+  ck(await h.page.locator('#intakeEntry').isHidden());
+  await h.page.locator('#intakeId').fill(id);await h.page.locator('#intakeLoad').click();await h.page.locator('#intakeStatus').getByText('प्रस्ताव खुल्यो।',{exact:true}).waitFor();
+  ck((await h.page.locator('#intakePreview').textContent()).includes('123.45'));
+  await h.page.locator('#intakeApprove').click();await h.page.locator('#intakeStatus').getByText(/निर्णय सुरक्षित भयो/).waitFor();
+  ck(await h.page.locator('#intakeDecision').isHidden());
+  await m.page.locator('#intakeLoad').click();await m.page.locator('#intakeStatus').getByText('प्रस्ताव खुल्यो।',{exact:true}).waitFor();
+  ck((await m.page.locator('#intakePreview').textContent()).includes('प्रस्ताव स्वीकृत (Posting भएको छैन)'));
+  ck((await db.doc(intakeYear).get()).data().revision===0);
+  ck((await db.collection(intakeYear+'/records').get()).empty);
+  ck((await db.doc('schools/'+intakeSchool+'/accounting_intake_decisions/'+id).get()).data().decision==='approve');
+  await m.page.locator('#logout').click();await m.page.locator('#loginPanel').waitFor();ck((await m.page.locator('#intakeId').inputValue())==='');ck((await m.page.locator('#intakePreview').textContent())==='');
+  for(const item of [m,h,a]){ck(item.errors.length===0);ck(await item.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await item.context.close();}
+  console.log('PASS '+nIntake+' private intake browser submission, independent approval, no posting, logout and layout assertions');
+ }
+
  // Current-year advance/deposit workspace in an isolated third synthetic year.
  const subFy='2085/86',subScope={schoolId:sid,fiscalYear:subFy},subPath='schools/'+sid+'/accounting_years/2085-86';
  const subAccounts=[['bank','बैंक','bank'],['grant','सरकारी अनुदान','income'],['expense','कार्यालय खर्च','expense'],['adv','पेश्की','advance'],['dep','धरौटी','deposit']].map(([id,name,type])=>({schoolId:sid,id,name,type,active:true}));
