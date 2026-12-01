@@ -29,9 +29,10 @@ if(!host){if(process.env.V47_REQUIRE_HISTORY_EMULATOR==='true')throw Error('Emul
 else{
  if(!['127.0.0.1:8081','localhost:8081'].includes(host)||projectId!=='demo-smss-v47-history-test')throw Error('Only isolated local emulator');
  const root='http://'+host+'/v1/projects/'+projectId+'/databases/(default)/documents';
- const commit=writes=>fetch(root+':commit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({writes})});
- const get=name=>fetch('http://'+host+'/v1/'+name);
- assert.equal((await commit(batches[0])).ok,true);
+ const commit=writes=>fetch(root+':commit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer owner'},body:JSON.stringify({writes})});
+ const get=name=>fetch('http://'+host+'/v1/'+name,{headers:{Authorization:'Bearer owner'}});
+ const created=await commit(batches[0]);
+ assert.equal(created.ok,true,'Local emulator create-only HTTP '+created.status);
  for(const w of batches[0]){const response=await get(w.update.name);assert.equal(response.ok,true);assert.deepEqual((await response.json()).fields,w.update.fields)}
  const collision={...batches[0][0],update:{...batches[0][0].update,fields:{...attendance,schoolId:s(schoolId),leaveCount:n(0)}}};
  const newDoc={...batches[0][1],update:{...batches[0][1].update,name:batches[0][1].update.name+'-new'}};
