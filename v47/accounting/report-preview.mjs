@@ -3,10 +3,11 @@ export function reportPreview(p,report,period){
  if(!p||p.previewOnly!==true||p.postingAuthorized!==false||p.officialReport!==false||!Array.isArray(p.ledger)||!Array.isArray(p.cashBooks)||!Array.isArray(p.budget))throw Error("नमुना लेखा विवरण आवश्यक छ।");
  const rupees=x=>{if(!Number.isSafeInteger(x))throw Error("रकम मिलेन।");return x/100};
  const table=(title,headers,rows,numeric)=>({title,headers,rows,numeric});
- const titles={voucher:"गोश्वारा भौचर",cash:"बैंक नगदी किताब",ledger:"मूल खाता",budget:"बजेट खाता",advance:"बाँकी पेश्की",advanceLedger:"पेश्की सहायक खाता",deposit:"धरौटी विवरण",depositLedger:"धरौटी सहायक खाता",trial:"सन्तुलन परीक्षण",incomeExpense:"आम्दानी तथा खर्च सारांश",auditReconciliation:"लेखापरीक्षण — हिसाब रुजु",periodIncomeExpense:"आय–व्यय विवरण",monthlyIncome:"मासिक / अवधिगत आम्दानी खाता",monthlyExpense:"मासिक / अवधिगत खर्च खाता"};
+ const titles={voucher:"गोश्वारा भौचर",cash:"बैंक नगदी किताब",ledger:"मूल खाता",budget:"बजेट खाता",advance:"बाँकी पेश्की",advanceLedger:"पेश्की सहायक खाता",deposit:"धरौटी विवरण",depositLedger:"धरौटी सहायक खाता",trial:"सन्तुलन परीक्षण",incomeExpense:"आम्दानी तथा खर्च सारांश",auditReconciliation:"लेखापरीक्षण — हिसाब रुजु",balanceSheetDraft:"वासलात — परीक्षण मस्यौदा",periodIncomeExpense:"आय–व्यय विवरण",monthlyIncome:"मासिक / अवधिगत आम्दानी खाता",monthlyExpense:"मासिक / अवधिगत खर्च खाता"};
  if(!Object.hasOwn(titles,report))throw Error("प्रतिवेदन छान्नुहोस्।");
  let tables=[];
  if(report==='auditReconciliation')return auditReconciliationReport(p);
+ if(report==='balanceSheetDraft')return balanceSheetDraft(p);
  if(['periodIncomeExpense','monthlyIncome','monthlyExpense'].includes(report))return periodIncomeExpense(p,report,period);
  if(report==="voucher"){
   const rows=p.ledger.flatMap(a=>a.entries.map(e=>[e.date,e.draftId,e.description,a.name,rupees(e.debitPaisa),rupees(e.creditPaisa)]));
@@ -164,4 +165,31 @@ export function auditReconciliationReport(p){
  const rows=[...checks.map(x=>[x.label,x.expected/100,x.actual/100,x.difference/100,x.matched?'मिल्यो':'फरक']),...flags.map(x=>[x.label,null,null,null,x.ok?'मिल्यो':'फरक'])];
  const external=['वास्तविक बैंक स्टेटमेन्ट र नगद गणना','तलब स्वीकृति, कर/कोष दायित्व, भुक्तानी र मूल खाता मिलान','जिन्सी भौतिक निरीक्षण र सम्पत्ति मूल्याङ्कन','स्वीकृत बजेट/स्रोत संकेत र स्थानीय तहको निकासा','मूल बिल, रसिद, हस्ताक्षर र जिम्मेवार अधिकारीको रुजु','वर्ष सुरु मौज्दात, पुरानो पेश्की/धरौटी र वर्ष बन्द','लेखापरीक्षकको प्रतिवेदन र बेरुजु फर्छ्योट'];
  return {title:'लेखापरीक्षण — हिसाब रुजु',schoolId:p.schoolId,fiscalYear:p.fiscalYear,asOf:p.asOf,note:'आन्तरिक गणितीय परीक्षण '+(checks.length+flags.length)+' · फरक '+failed+'। वास्तविक बैंक, तलब, जिन्सी, प्रमाण र बाह्य लेखापरीक्षण पुष्टि बाँकी। यो लेखापरीक्षकको राय वा आधिकारिक प्रतिवेदन होइन।',tables:[{title:'आन्तरिक रुजु',headers:['रुजु विवरण','अपेक्षित रु.','अभिलेख रु.','फरक रु.','स्थिति'],rows,numeric:[1,2,3]},{title:'अनिवार्य बाह्य प्रमाण / बाँकी रुजु',headers:['रुजु विवरण','अपेक्षित रु.','अभिलेख रु.','फरक रु.','स्थिति'],rows:external.map(x=>[x,null,null,null,'प्रमाण आवश्यक']),numeric:[1,2,3]}],internalChecks:checks.length+flags.length,failed,internalMatched:failed===0,externalVerified:false,auditReady:false,previewOnly:true,officialReport:false};
+}
+
+// Financial-position reconciliation derived from existing ledger, not an official Form 28.
+// Negative assets/liabilities are shown separately, never silently netted.
+export function balanceSheetDraft(p){
+ const audit=auditReconciliationReport(p);
+ if(!audit.internalMatched)throw Error('हिसाब नमिलेकोले वासलात तयार गर्न मिल्दैन।');
+ const add=(a,b)=>{const n=a+b;if(!Number.isSafeInteger(n))throw Error('रकम सीमा नाघ्यो।');return n;};
+ const groups={assets:[],liabilities:[],equity:[]},warnings=[];
+ const put=(group,label,amount)=>groups[group].push({label,amount});
+ const names={bank:'बैंक',cash:'नगद',advance:'पेश्की',asset:'अन्य सम्पत्ति',deposit:'धरौटी',liability:'अन्य दायित्व',equity:'कोष / जगेडा'};
+ for(const a of p.ledger){
+  if(['income','expense'].includes(a.type))continue;
+  const net=add(a.closingDebitPaisa,-a.closingCreditPaisa);
+  if(!Object.hasOwn(names,a.type))throw Error('खाता प्रकार मिलेन।');
+  const group=['cash','bank','advance','asset'].includes(a.type)?'assets':a.type==='equity'?'equity':'liabilities';
+  const balance=group==='assets'?net:-net;
+  if(balance<0&&group!=='equity')warnings.push(a.name+' विपरीत मौज्दात — वर्गीकरण रुजु');
+  put(group,names[a.type]+' — '+a.name,balance);
+ }
+ const surplus=add(p.summary.incomePaisa,-p.summary.expensePaisa);
+ put('equity','चालु अवधिको आय–व्यय बचत / घाटा',surplus);
+ const total=k=>groups[k].reduce((n,r)=>add(n,r.amount),0),assets=total('assets'),liabilities=total('liabilities'),equity=total('equity'),right=add(liabilities,equity),difference=add(assets,-right);
+ if(difference!==0)throw Error('सम्पत्ति र दायित्व/कोषको जम्मा मिलेन।');
+ const headers=['विवरण','रकम रु.'],table=(title,group,label,value)=>({title,headers,rows:[...groups[group].map(r=>[r.label,r.amount/100]),[label,value/100]],numeric:[1]});
+ const note='मूल खातामा भएको रकमको मात्र वित्तीय स्थिति मस्यौदा। नगद, बैंक, सम्पत्ति मूल्याङ्कन, पुराना मौज्दात, दायित्व र कोषको वास्तविक प्रमाण, वर्ष बन्द तथा आधिकारिक फाराम २८ को ढाँचा रुजु बाँकी।'+(warnings.length?' चेतावनी: '+warnings.join(' · '):'');
+ return {title:'वासलात — परीक्षण मस्यौदा',schoolId:p.schoolId,fiscalYear:p.fiscalYear,asOf:p.asOf,note,tables:[table('सम्पत्ति','assets','सम्पत्ति जम्मा',assets),table('दायित्व','liabilities','दायित्व जम्मा',liabilities),table('कोष तथा जगेडा','equity','कोष तथा जगेडा जम्मा',equity),{title:'वासलात मिलान',headers,rows:[['सम्पत्ति जम्मा',assets/100],['दायित्व + कोष जम्मा',right/100],['फरक',difference/100]],numeric:[1]}],assetsPaisa:assets,liabilitiesPaisa:liabilities,equityPaisa:equity,surplusPaisa:surplus,differencePaisa:difference,internalMatched:true,auditReady:false,previewOnly:true,officialReport:false};
 }
