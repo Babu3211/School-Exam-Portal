@@ -62,3 +62,6 @@ The verified School Admin browser reads only its own existing `schools/{schoolId
 
 ## Manual Staff registration candidate
 Teacher & Staff now has a one-person Add Teacher / Staff form alongside existing Excel import, using the same 20 canonical appointment choices. It requires Employee ID and English name and explicitly marks newly registered staff as working. It reuses existing guarded create-only Excel-row import, complete-school duplicate preflight and transaction, not a separate staff store. Existing accounts and records are not changed. Role/session checks and real duplicate denial remain mandatory. No employee was actually registered by development work; feature branch awaits integrated CI and authorized preview.
+
+## Simplified tabular salary setup
+Reference UI inspected read-only; implementation uses inline editable official 11-row scale table with shared effective month and decision evidence, calculated maximum including grades, and all-or-nothing batch revision. Separate 20-row fixed appointment category table records base, municipal, provincial and school topups with evidence and applies only to selected matching registered employee. No reference-site salary rates copied, no real salary writes, no destructive actions. Mobile table scroll is contained. Custom additional designation levels and durable approved storage remain pending.

@@ -18,5 +18,10 @@ export function createSalaryScaleRevisionBook(){
   const record={id:scaleId,name:base.name,effectiveMonth,revision:existing.length+1,basePaisa,gradePaisa,maxGrades,maxPaisa:basePaisa+gradePaisa*maxGrades,reference:reference.trim(),sampleOnly:true,approved:false,postingAuthorized:false};
   entries.push(Object.freeze(record));return structuredClone(record);
  }
- return {add,history:()=>structuredClone(entries),forMonth:(id,month)=>findSalaryScaleForMonth(entries,id,month)};
+ function addBatch(rows){
+  if(!Array.isArray(rows)||!rows.length||rows.length>TEACHER_SCALE_2083.length||new Set(rows.map(x=>x?.scaleId)).size!==rows.length)fail();
+  const prior=entries.length;
+  try{return rows.map(add);}catch(e){entries.splice(prior);throw e;}
+ }
+ return {add,addBatch,history:()=>structuredClone(entries),forMonth:(id,month)=>findSalaryScaleForMonth(entries,id,month)};
 }

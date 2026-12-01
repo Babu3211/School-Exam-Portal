@@ -24,12 +24,27 @@ ui.show();document.getElementById('payrollSettings').open=true;refreshCount();do
 
 const el=id=>document.getElementById(id),money=p=>(p/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 function option(parent,value,label){const o=document.createElement('option');o.value=value;o.textContent=label;parent.append(o);}
-for(const scale of TEACHER_SCALE_2083)option(el('scaleRevisionLevel'),scale.id,scale.name);
 for(let i=1;i<12;i++){const month=(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0');option(el('scaleRevisionMonth'),month,month);}
-function showScale(){const scale=demo.scaleForMonth(el('scaleRevisionLevel').value,el('scaleRevisionMonth').value);el('scaleRevisionBase').value=String(scale.basePaisa/100);el('scaleRevisionGrade').value=String(scale.gradePaisa/100);el('scaleRevisionMax').value=String(scale.maxGrades);el('scaleRevisionReference').value='';}
+const scaleRows=new Map();
+function showScale(){
+ const body=el('scaleRevisionRows');body.replaceChildren();scaleRows.clear();
+ for(const level of TEACHER_SCALE_2083){
+  const scale=demo.scaleForMonth(level.id,el('scaleRevisionMonth').value),tr=document.createElement('tr');tr.dataset.scaleId=level.id;
+  const label=document.createElement('td');label.textContent=level.name;tr.append(label);
+  const fields={};
+  for(const [key,value,title] of [['base',scale.basePaisa/100,'मूल तलब'],['grade',scale.gradePaisa/100,'ग्रेड दर'],['max',scale.maxGrades,'अधिकतम ग्रेड']]){
+   const td=document.createElement('td'),input=document.createElement('input');input.value=String(value);input.dataset.scaleField=key;input.inputMode=key==='max'?'numeric':'decimal';input.setAttribute('aria-label',level.name+' '+title);td.append(input);tr.append(td);fields[key]=input;
+  }
+  const total=document.createElement('td');tr.append(total);
+  const update=()=>{try{const r=readScale(fields);total.textContent=money(r.basePaisa+r.gradePaisa*r.maxGrades);tr.classList.toggle('changed',r.basePaisa!==scale.basePaisa||r.gradePaisa!==scale.gradePaisa||r.maxGrades!==scale.maxGrades);}catch{total.textContent='रकम जाँच्नुहोस्';tr.classList.add('changed');}};
+  Object.values(fields).forEach(input=>input.addEventListener('input',update));update();body.append(tr);scaleRows.set(level.id,{fields,scale});
+ }
+ el('scaleRevisionReference').value='';
+}
+function readScale(fields){const g=fields.grade.value.trim(),max=fields.max.value.trim(),basePaisa=amountToPaisa(fields.base.value.trim()),gradePaisa=/^(?:0|0\.0{1,2})$/.test(g)?0:amountToPaisa(g);if(!/^\d{1,2}$/.test(max)||Number(max)>30||!Number.isSafeInteger(basePaisa+gradePaisa*Number(max)))throw Error('तलब वा ग्रेड सीमा मिलेन।');return {basePaisa,gradePaisa,maxGrades:Number(max)};}
 function showHistory(){const root=el('scaleRevisionHistory');root.replaceChildren();for(const row of demo.scaleHistory()){const p=document.createElement('p');p.textContent=row.name+' · '+row.effectiveMonth+' · मूल रु. '+money(row.basePaisa)+' · प्रति ग्रेड रु. '+money(row.gradePaisa)+' · अधिकतम '+row.maxGrades+' ग्रेड · संस्करण '+row.revision;root.append(p);}}
-el('scaleRevisionLevel').addEventListener('change',showScale);el('scaleRevisionMonth').addEventListener('change',showScale);
-el('scaleRevisionForm').addEventListener('submit',e=>{e.preventDefault();if(busy)return;try{const base=amountToPaisa(el('scaleRevisionBase').value.trim()),g=el('scaleRevisionGrade').value.trim(),grade=/^(?:0|0\.0{1,2})$/.test(g)?0:amountToPaisa(g),max=Number(el('scaleRevisionMax').value),reference=el('scaleRevisionReference').value.trim();if(!confirm('नमुना नयाँ तलबमान थप्दा खुला तलब फारम पुनः खुल्छ। पुराना सुरक्षित नमुना हिसाब बदलिँदैनन्। जारी राख्ने?'))return;demo.addScaleRevision({scaleId:el('scaleRevisionLevel').value,effectiveMonth:el('scaleRevisionMonth').value,basePaisa:base,gradePaisa:grade,maxGrades:max,reference});showHistory();el('scaleRevisionMessage').textContent='नयाँ नमुना संस्करण थपियो। पहिलेको तलबमान यथावत् छ।';el('psLoad').click();}catch(e){el('scaleRevisionMessage').textContent=e.message;}});
+el('scaleRevisionMonth').addEventListener('change',showScale);el('scaleRevisionReset').addEventListener('click',showScale);
+el('scaleRevisionForm').addEventListener('submit',e=>{e.preventDefault();if(busy)return;try{const effectiveMonth=el('scaleRevisionMonth').value,reference=el('scaleRevisionReference').value.trim(),updates=[];for(const [scaleId,{fields,scale}] of scaleRows){const row=readScale(fields);if(row.basePaisa!==scale.basePaisa||row.gradePaisa!==scale.gradePaisa||row.maxGrades!==scale.maxGrades)updates.push({scaleId,effectiveMonth,reference,...row});}if(!updates.length)throw Error('कुनै तलबमान परिवर्तन भएको छैन।');if(!confirm(updates.length+' तहको नमुना तलबमान थप्ने हो? खुला तलब फारम पुनः खुल्छ; पुराना सुरक्षित हिसाब बदलिँदैनन्।'))return;demo.addScaleRevisions(updates);showHistory();showScale();el('scaleRevisionMessage').textContent='नयाँ नमुना संस्करण थपियो। '+updates.length+' तह संशोधन भयो। पहिलेको तलबमान यथावत् छ।';el('psLoad').click();}catch(e){el('scaleRevisionMessage').textContent=e.message;}});
 showScale();showHistory();
 
 }

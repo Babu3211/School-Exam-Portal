@@ -35,5 +35,5 @@ export function createSalarySetupSample({registeredStaff=null}={}){
   const record={id:p.id,profile:structuredClone(p),staffName:person.name,status:'draft',own:true,revision:input.expectedRevision+1,sampleTotals,monthlyScalePreview,postingAuthorized:false,paymentAuthorized:false};
   rows.set(record.id,record);return structuredClone({format:'smss-payroll-profile-receipt-v1',record,sampleOnly:true,postingAuthorized:false,paymentAuthorized:false});
  }
- return {request,count:()=>rows.size,staffCount:staff.length,addScaleRevision:scaleBook.add,scaleHistory:scaleBook.history,scaleForMonth:scaleBook.forMonth};
+ return {request,count:()=>rows.size,staffCount:staff.length,addScaleRevision:scaleBook.add,addScaleRevisions:scaleBook.addBatch,scaleHistory:scaleBook.history,scaleForMonth:scaleBook.forMonth};
 }
