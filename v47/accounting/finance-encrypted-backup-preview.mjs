@@ -1,14 +1,16 @@
 // Local synthetic backup rehearsal only. No network, live export, restore
 // writes, or key persistence. Existing full-projection sandbox validator
-// bounded ledger core and inventory validators remain authoritative. Payroll
-// and private receipt subcollections are NOT supported by these envelopes.
+// bounded ledger core, inventory and payroll core validators remain authoritative.
+// Bank/fund evidence, member/profile histories and private posting receipts
+// are NOT supported by the payroll core envelope.
 import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
 import {makeFinanceBackup,previewFinanceRestore} from './finance-backup-preview.mjs';
 import {makeBoundedLedgerBackup,previewBoundedLedgerRestore} from './finance-bounded-backup-preview.mjs';
 import {makeInventoryBackup,previewInventoryRestore} from './finance-inventory-backup-preview.mjs';
+import {makePayrollCoreBackup,previewPayrollCoreRestore} from './finance-payroll-core-backup-preview.mjs';
 import {financeStoragePaths} from './finance-storage-plan.mjs';
-const sandboxFormat='smss-encrypted-sandbox-backup-v1',boundedFormat='smss-encrypted-bounded-ledger-core-v1',inventoryFormat='smss-encrypted-inventory-sandbox-v1';
-const sandboxMax=2000000,boundedMax=16000000;
+const sandboxFormat='smss-encrypted-sandbox-backup-v1',boundedFormat='smss-encrypted-bounded-ledger-core-v1',inventoryFormat='smss-encrypted-inventory-sandbox-v1',payrollFormat='smss-encrypted-payroll-core-v1';
+const sandboxMax=2000000,boundedMax=16000000,payrollMax=32000000;
 const fail=()=>{throw Error('Encrypted finance backup verification failed');};
 const exact=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')===[...k].sort().join(',');
 const keyBytes=k=>{if(typeof k!=='string'||!/^[a-f0-9]{64}$/.test(k)||/^0+$/.test(k))fail();return Buffer.from(k,'hex');};
@@ -46,3 +48,6 @@ export function previewEncryptedBoundedLedgerRestore(input){return preview(input
 
 export function sealInventoryBackup(input){return seal(input,inventoryFormat,boundedMax,makeInventoryBackup);}
 export function previewEncryptedInventoryRestore(input){return preview(input,inventoryFormat,boundedMax,previewInventoryRestore);}
+
+export function sealPayrollCoreBackup(input){return seal(input,payrollFormat,payrollMax,makePayrollCoreBackup);}
+export function previewEncryptedPayrollCoreRestore(input){return preview(input,payrollFormat,payrollMax,previewPayrollCoreRestore);}
