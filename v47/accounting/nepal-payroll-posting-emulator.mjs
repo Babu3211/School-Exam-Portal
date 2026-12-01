@@ -7,6 +7,7 @@ import {verifyFinanceEmulatorToken} from './finance-auth-transaction-emulator.mj
 import {financeStoragePaths} from './finance-storage-plan.mjs';
 import {readPayrollJournalInTransaction} from './nepal-payroll-journal-emulator.mjs';
 import {planPayrollPostingRehearsal} from './nepal-payroll-posting-rehearsal.mjs';
+import {reviewPayrollOperatorCapacity} from './finance-spark-capacity.mjs';
 import {monthIndex} from './nepal-payroll-2083.mjs';
 const deny=()=>{throw Error('Synthetic payroll approval refused');};
 const hex=(s,n)=>typeof s==='string'&&new RegExp('^[a-f0-9]{'+n+'}$').test(s);
@@ -38,13 +39,15 @@ export async function preparePayrollPostingRehearsal({auth,db,idToken,schoolId,f
   return requestFor({schoolId,fiscalYear,month,expectedRevision,reviewedCommit,makerUid:user.uid,issuedAt:new Date().toISOString(),journal,plan,privateKey});
  },{readOnly:true});
 }
-export async function commitPayrollPostingRehearsal({auth,db,idToken,schoolId,fiscalYear,month,mapping,expectedRevision,reviewedCommit,privateKey,request,ownerApproval}){
+export async function commitPayrollPostingRehearsal({auth,db,idToken,schoolId,fiscalYear,month,mapping,expectedRevision,reviewedCommit,privateKey,request,ownerApproval,capacityEvidence}){
  const user=await verifyFinanceEmulatorToken({auth,db,idToken});
  if(!request||typeof request.makerUid!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(request.makerUid)||request.makerUid===user.uid||!exact(ownerApproval,['phrase','approvalDigest'])||ownerApproval.phrase!=='APPROVE SYNTHETIC PAYROLL REHEARSAL ONLY')deny();
+ reviewPayrollOperatorCapacity({capacityEvidence,schoolId,month,expectedRevision,now:new Date().toISOString()});
  const result=await db.runTransaction(async tx=>{
   const {p,statePath,year,journal,plan}=await load({tx,db,user,schoolId,fiscalYear,month,mapping,expectedRevision,role:'approver'});
   const expected=requestFor({schoolId,fiscalYear,month,expectedRevision,reviewedCommit,makerUid:request.makerUid,issuedAt:request.issuedAt,journal,plan,privateKey});
   const now=new Date().toISOString();
+  reviewPayrollOperatorCapacity({capacityEvidence,schoolId,month,expectedRevision,now});
   if(now<request.issuedAt||now>=expected.request.expiresAt||!same(mac(request,privateKey),expected.approvalDigest)||!same(ownerApproval.approvalDigest,expected.approvalDigest))deny();
   const receiptPath=p.year+'/payroll_posting_receipts/r'+plan.state.revision;
   const [m,r]=await tx.getAll(db.doc(p.grants+'/'+request.makerUid),db.doc(receiptPath));
@@ -53,10 +56,10 @@ export async function commitPayrollPostingRehearsal({auth,db,idToken,schoolId,fi
   if(expectedRevision===0)tx.create(db.doc(statePath),plan.state);else tx.set(db.doc(statePath),plan.state);
   tx.create(db.doc(receiptPath),receipt);
   return {statePath,receiptPath,yearPath:p.year,state:plan.state,year,receipt,expenseDeltaPaisa:plan.expenseDeltaPaisa,bankDeltaPaisa:plan.bankDeltaPaisa,liabilityDeltaPaisa:plan.liabilityDeltaPaisa};
- });
+ },{maxAttempts:5});
  await db.runTransaction(async tx=>{
   const snapshots=await tx.getAll(...[result.statePath,result.receiptPath,result.yearPath].map(x=>db.doc(x)));
   if(![result.state,result.receipt,result.year].every((v,i)=>isDeepStrictEqual(v,snapshots[i].data())))throw Error('Synthetic payroll postflight uncertain; inspect before retry');
  },{readOnly:true});
- return {rehearsalCommitted:true,postflightVerified:true,revision:result.state.revision,expenseDeltaPaisa:result.expenseDeltaPaisa,bankDeltaPaisa:result.bankDeltaPaisa,liabilityDeltaPaisa:result.liabilityDeltaPaisa,syntheticOnly:true,postingAuthorized:false,paymentAuthorized:false,executionAllowed:false};
+ return {rehearsalCommitted:true,postflightVerified:true,capacityReviewed:true,quotaReserved:false,liveQuotaVerified:false,revision:result.state.revision,expenseDeltaPaisa:result.expenseDeltaPaisa,bankDeltaPaisa:result.bankDeltaPaisa,liabilityDeltaPaisa:result.liabilityDeltaPaisa,syntheticOnly:true,postingAuthorized:false,paymentAuthorized:false,executionAllowed:false};
 }
