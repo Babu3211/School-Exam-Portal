@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {planHistoricalNonMarkCreates,reviewedHistoricalCreateBatches,revalidateHistoricalReview} from './historical-nonmark-migration-plan.mjs';
+import {planHistoricalNonMarkCreates,reviewedHistoricalCreateBatches,revalidateHistoricalReview,compareHistoricalArchiveCoverage} from './historical-nonmark-migration-plan.mjs';
 const s=x=>({stringValue:x}),n=x=>({integerValue:String(x)}),b=x=>({booleanValue:x});
 const schoolId='87654321',projectId='demo-smss-v47-history-test';
 const school={id:s(schoolId),active:b(true),rosterManifestMode:s('ready')},student={id:'p1',fields:{schoolId:s(schoolId),class:s('4')}};
@@ -60,6 +60,25 @@ const largeBatches=reviewedHistoricalCreateBatches({plan:largePlan,expectedDiges
 assert.ok(largeBatches.length>1);
 assert.ok(largeBatches.every(x=>Buffer.byteLength(JSON.stringify({writes:x}),'utf8')<=4*1024*1024));
 console.log('PASS 601 synthetic records in 16 groups; changed partial target requires new review; UTF-8 request byte cap');
+// Read-only private archive coverage: exact typed values, newly created and
+// edited records, and archive-only records. No identifiers in the result.
+{
+ const archived=structuredClone(args.source);
+ const exact=compareHistoricalArchiveCoverage({source:args.source,archive:archived});
+ assert.equal(exact.currentScopedFieldsCovered,true);
+ assert.equal(exact.fullBackupVerified,false);assert.equal(exact.restoreVerified,false);
+ assert.equal(exact.writeAuthorized,false);
+ const delta={attendance:[{id:'other',fields:attendance}],cdc_observations:[{id:'c',fields:{...observation,level:n(4)}}]};
+ const report=compareHistoricalArchiveCoverage({source:args.source,archive:delta});
+ assert.deepEqual(report.byCollection.attendance,{source:1,archived:1,exact:0,changed:0,missing:1,archiveOnly:1});
+ assert.deepEqual(report.byCollection.cdc_observations,{source:1,archived:1,exact:0,changed:1,missing:0,archiveOnly:0});
+ assert.equal(report.currentScopedFieldsCovered,false);
+ assert.doesNotMatch(JSON.stringify(report),/p1|सिकाइ|feedback/);
+ assert.throws(()=>compareHistoricalArchiveCoverage({source:args.source,archive:{...archived,marks:[]}}),/Only attendance/);
+ assert.throws(()=>compareHistoricalArchiveCoverage({source:args.source,archive:{...archived,attendance:[archived.attendance[0],archived.attendance[0]]}}),/duplicate/);
+ assert.deepEqual(archived,args.source);
+ console.log('PASS scoped archive coverage: exact original typed fields, drift and missing records, no restore or write claim');
+}
 const host=process.env.FIRESTORE_EMULATOR_HOST;
 if(!host){if(process.env.V47_REQUIRE_HISTORY_EMULATOR==='true')throw Error('Emulator required');console.log('SKIP emulator outside isolated workflow')}
 else{

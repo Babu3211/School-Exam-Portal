@@ -130,3 +130,24 @@ export function revalidateHistoricalReview({freshPlan,expectedReviewDigest,expec
  const batches=reviewedHistoricalCreateBatches({plan:freshPlan,expectedDigest:freshPlan.digest,expectedCount,projectId});
  return {reviewDigest:expectedReviewDigest,snapshotDigest:freshPlan.digest,count:expectedCount,batchCount:batches.length,writeAuthorized:false,publicationAuthorized:false,currentBackupVerified:false,quotaVerified:false};
 }
+
+// Compare only the two scoped historical collections against the already
+// verified private archive. This is not a full backup or restore verification.
+export function compareHistoricalArchiveCoverage({source,archive}){
+ if(Object.keys(source??{}).sort().join()!==collections.slice().sort().join()||Object.keys(archive??{}).sort().join()!==collections.slice().sort().join())throw Error('Only attendance and ordinary CDC are allowed');
+ const byCollection={};
+ for(const name of collections){
+  const cap=name==='attendance'?100:1000;
+  const live=inventory(source[name],cap),saved=inventory(archive[name],cap);
+  let exact=0,changed=0,missing=0,archiveOnly=0;
+  for(const [id,fields] of live){
+   if(!saved.has(id))missing++;
+   else if(same(fields,saved.get(id)))exact++;
+   else changed++;
+  }
+  for(const id of saved.keys())if(!live.has(id))archiveOnly++;
+  byCollection[name]={source:live.size,archived:saved.size,exact,changed,missing,archiveOnly};
+ }
+ const currentScopedFieldsCovered=Object.values(byCollection).every(r=>r.changed===0&&r.missing===0);
+ return {byCollection,currentScopedFieldsCovered,fullBackupVerified:false,restoreVerified:false,writeAuthorized:false};
+}
