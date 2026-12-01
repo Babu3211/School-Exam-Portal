@@ -46,7 +46,7 @@ if(config.hosting?.target&&typeof config.hosting.target!=='string')
  blockers.push('Invalid Firebase Hosting target');
 
 if(/Development only|development workspace|independent prototypes/i.test(hub))
- blockers.push('V47 dashboard is still a development hub, not a feature-complete portal');
+ blockers.push('V47 dashboard retains a development/acceptance notice; source text does not establish independent live V46 dashboard parity');
 if(/at most 3 students|max 3/i.test(marks)||/complete\.count\s*>\s*3/.test(save))
  blockers.push('Legacy direct mark service remains limited to three students; full-class Draft and trusted publication implementation do not constitute an approved live publication runtime');
 // A per-document mark write permission bypasses the required complete-class save gate.
@@ -66,7 +66,7 @@ if(marksRule&&!rawWrites.length)
 if(rawWrites.some(rule=>rule.condition!=='false'))
  blockers.push('Firestore marks rules contain a writable permission outside verified complete-class publication');
 if(rawWrites.length&&rawWrites.every(rule=>rule.condition==='false'))
- blockers.push('Firestore marks writes are disabled by design; approved trusted-server publication runtime is required, not client write grants');
+ blockers.push('Firestore marks writes are disabled by design; an approved exact-scope trusted publication operation is required, not client write grants');
 const componentRule=rules.match(/match \/component_marks\/\{id\} \{([\s\S]*?)\n      \}/)?.[1]??'';
 if(!componentRule)
  blockers.push('Computer component marks security rule is missing or unreadable');
@@ -81,7 +81,8 @@ const publicDir=config.hosting?.public;
 if(typeof publicDir!=='string'||publicDir!=='dist'||!existsSync(resolve(root,'dist','index.html')))
  blockers.push('Firebase Hosting output is missing its index.html');
 // Never infer operational approval from source presence or synthetic CI.
-blockers.push('Spark-only deployment: static Firebase Hosting cannot execute the privileged Node publication API; approved continuously available trusted runtime and operator configuration required');
+blockers.push('Spark-only deployment: static Firebase Hosting cannot execute the privileged Node publication API. The owner-approved GitHub-reviewed architecture has isolated preflight/emulator coverage, but no separately approved exact one-time live publication invocation or independently verified operator configuration');
+blockers.push('V46 source and V47 target real academic reconciliation, school-confirmed missing Settings, actual quota evidence, deployed rules fingerprint and real backup/restore verification remain outstanding');
 blockers.push('Independent live V47 two-school acceptance, real IEMIS 2083 comparison, backup/restore and project quota validation, and owner deployment sign-off are outstanding');
 console.error('V47 PRODUCTION RELEASE BLOCKED:\n'+blockers.map(x=>' - '+x).join('\n'));
 process.exitCode=1;

@@ -46,3 +46,19 @@ python3 v47/diagnostics/cloud-shell-migration-dry-run.py --compare-marks /privat
 ```
 
 Enter passphrases at the protected prompts. The command prints aggregate added/changed/unchanged/removed source counts and exact-ID target match/missing/different counts only. Target-only records are explicitly preserved, including records deleted at source. Typed fields are compared exactly except the verified schoolId envelope; transformed records or different IDs need separate review. Snapshot comparison cannot prove live synchronization or authorize a write, delete, activation, or publication. Never upload real backups to CI. An owner-approved final fresh inventory and reconciliation are still required before a cutover.
+
+## 2026-12-01 — verified live record preservation checkpoint
+
+[GitHub run 46631130239](https://github.com/Babu3211/School-Exam-Portal/actions/runs/46631130239), commit `a474a3edcf0a5862deeb06331dec89ed2b4aeed0`, succeeded. Both projects were read at 2026-12-01T10:53:55.804Z using 15 GET requests. School identities were verified. Zero Firestore writes; no identities or marks logged.
+
+| Collection | Source | Target | Source fields matched | Missing source IDs | Changed source fields | Target-only IDs |
+|---|---:|---:|---:|---:|---:|---:|
+| marks | 302 | 95 | 95 | 207 | 0 | 0 |
+| mark_settings | 79 | 149 | 79 | 0 | 0 | 70 |
+| attendance | 17 | 14 | 14 | 3 | 0 | 0 |
+| cdc_observations | 600 | 5 | 2 | 598 | 0 | 3 |
+| cdc_serofero_indicators | 0 | 0 | 0 | 0 | 0 | 0 |
+
+The 95 marks preserve original fields but have additional mapped fields whose semantics still need review. The 79 matched settings, 14 attendance and 2 CDC records match exactly after schoolId projection. Preserve the target-only 70 settings and 3 CDC observations. Missing IDs may have differently keyed equivalents; do not blindly insert. This is a historical snapshot, not current parity or quota proof.
+
+Next: reuse existing encrypted backup and mapping helpers. Do not bypass inactive-school guards. Prepare a no-write semantic reconciliation of missing marks (exam, student, subject, class, year, term, scores and assessment components), attendance (batch and original statuses), and CDC (evidence IDs and equivalent destination identities). A fresh snapshot, verified backup/restore, quota check and explicit reviewed write plan are required for real migration. No publication without separate owner approval. No V46, billing or IAM changes. Do not rerun this audit merely to rediscover the same snapshot. Keep release blocked until actual acceptance checks pass.
