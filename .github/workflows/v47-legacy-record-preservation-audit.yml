@@ -140,6 +140,70 @@ jobs:
             }
             return out;
           }
+          // Reuse existing strict V46 prefill and saved Settings editor. Only
+          // scope/configuration and aggregate counts leave memory.
+          function decode(v){
+            if(!v||typeof v!=='object'||Object.keys(v).length!==1)throw Error('invalid typed value');
+            if('stringValue'in v)return v.stringValue;
+            if('integerValue'in v){const n=Number(v.integerValue);if(!Number.isSafeInteger(n))throw Error('integer range');return n}
+            if('doubleValue'in v){if(!Number.isFinite(v.doubleValue))throw Error('number range');return v.doubleValue}
+            if('booleanValue'in v)return v.booleanValue;
+            if('nullValue'in v)return null;
+            if('arrayValue'in v)return (v.arrayValue.values??[]).map(decode);
+            if('mapValue'in v)return Object.fromEntries(Object.entries(v.mapValue.fields??{}).map(([k,x])=>[k,decode(x)]));
+            throw Error('unsupported value');
+          }
+          const pick=(f,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(f,k)).map(k=>[k,decode(f[k])]));
+          async function assessMarkSettings(s,t,deps,sourceSettings){
+            const {prepareLegacySettingsEditor}=await import('./v47/preview-v46-mark-settings-migration.mjs');
+            const {prepareLegacyDraftPrefill}=await import('./v47/legacy-draft-prefill.mjs');
+            const fields=['id','schoolId','classId','subjectId','examId','active','components','classGroup','className','subject','totalFullMarks','term','examName'];
+            const legacy=[...sourceSettings].map(([id,f])=>({id,fields:{...pick(f,fields),schoolId:sid}}));
+            const catalog=[...deps.subjects].map(([id,f])=>({id,...pick(f,['class','name','active'])}));
+            const settings=[...deps.settings].map(([id,f])=>({id,fields:pick(f,fields)}));
+            const groups=new Map();
+            const out={missing:0,unresolvedScope:0,existingSettingValidated:0,proposedSettingValidated:0,reviewRequired:0,scopes:[],writeAuthorized:false};
+            for(const [id,f] of s){
+              const v=k=>scalar(f[k]),classId=cls(v('className')),term=terms[v('termKey')];
+              const exam=deps.exams.get(v('examId'));
+              const matches=catalog.filter(x=>x.class===classId&&x.active===true&&subject(x.name)===subject(v('subject')));
+              if(!term||!exam||scalar(exam.class)!==classId||scalar(exam.term)!==term||scalar(exam.academicYear)!==v('academicYear')||v('academicYear')!=='2083'||matches.length!==1){
+                if(!t.has(id)){out.missing++;out.unresolvedScope++;out.reviewRequired++}continue;
+              }
+              const sub=matches[0],k=JSON.stringify([classId,sub.id,term]);
+              if(!groups.has(k))groups.set(k,{classId,sub,term,rows:[],missing:new Set()});
+              const g=groups.get(k);
+              try{g.rows.push(pick(f,['studentId','examId','academicYear','isAbsent','scores','totalObtained','totalFullMarks']))}
+              catch{g.invalid=true}
+              if(!t.has(id)){out.missing++;g.missing.add(v('studentId'))}
+            }
+            for(const {classId,sub,term,rows,missing,invalid} of groups.values()){
+              if(!missing.size)continue;
+              const result={classId,subject:sub.name,term,missingStudents:missing.size,validated:0,status:'review_required'};
+              const exact=settings.filter(r=>r.fields.classId===classId&&r.fields.subjectId===sub.id&&r.fields.examId===term);
+              let cfg,proposed=false;
+              try{
+                if(exact.length===1&&exact[0].fields.active===true&&exact[0].id===classId+'_'+sub.id+'_'+term)cfg=exact[0].fields;
+                else if(exact.length===0){
+                  const group=Number(classId)<=3?'1-3':Number(classId)<=5?'4-5':Number(classId)<=8?'6-8':'9-10';
+                  const candidate=prepareLegacySettingsEditor({schoolId:sid,classId,subjectId:sub.id,examId:term,subjects:catalog.filter(x=>x.class===classId),records:legacy.filter(r=>r.fields.classGroup===group)});
+                  cfg=candidate.settings;proposed=true;
+                  result.proposedComponents=cfg.components.map(x=>({name:x.name,fullMarks:x.fullMarks}));
+                }else throw Error('existing setting ambiguous');
+                if(invalid)throw Error('source score shape');
+                const studentIds=[...deps.students].filter(([id,f])=>cls(scalar(f.class))===classId).map(([id])=>id);
+                const checked=prepareLegacyDraftPrefill({settings:cfg,studentIds,history:{schoolId:sid,classId,subjectId:sub.id,term,readOnly:true,publicationAllowed:false,rows}});
+                result.validated=checked.entries.filter(x=>missing.has(x.studentId)).length;
+                result.status=checked.skipped||checked.loaded!==rows.length?'source_marks_require_review':proposed?'proposed_setting_matches_source':'existing_setting_matches_source';
+                if(result.status==='source_marks_require_review')result.validated=0;
+              }catch{result.status=proposed?'proposed_setting_or_source_review':'setting_or_source_review'}
+              if(proposed)out.proposedSettingValidated+=result.validated;else out.existingSettingValidated+=result.validated;
+              out.reviewRequired+=missing.size-result.validated;
+              out.scopes.push(result);
+            }
+            out.scopes.sort((a,b)=>Number(a.classId)-Number(b.classId)||a.subject.localeCompare(b.subject)||a.term.localeCompare(b.term));
+            return out;
+          }
           const fake={academicYear:str('2083'),className:str('Class 4'),studentId:str('pupil'),subject:str('Math'),unit:str('U'),topic:str('T'),date:str('2083-01-02'),stage:str('regular'),level:{integerValue:'3'}};
           const validDep={students:new Map([['pupil',{class:str('4')}]]),exams:new Map(),subjects:new Map(),settings:new Map()};
           assert.equal(planDependencies('cdc_observations',new Map([['a',fake]]),new Map(),validDep).dependencyAndShapePass,1);
@@ -223,6 +287,9 @@ jobs:
               const {s,t}=inventory[name];
               plan[name]=planDependencies(name,s,t,deps);
             }
+            stage='source marks versus configured settings';
+            const markSettingsReview=await assessMarkSettings(inventory.marks.s,inventory.marks.t,deps,inventory.mark_settings.s);
+            console.log('V46 MARKS SETTINGS COMPATIBILITY (configuration and aggregate only): '+JSON.stringify(markSettingsReview));
             console.log('MIGRATION DEPENDENCY AND SHAPE REVIEW (aggregate only): '+JSON.stringify(plan));
             console.log('AGGREGATE SOURCE FIELD PRESERVATION: '+JSON.stringify(result));
             console.log('LEGACY IDENTITY CANDIDATES (aggregate only): '+JSON.stringify(candidates));
