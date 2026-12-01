@@ -108,7 +108,15 @@ export function reviewedHistoricalCreateBatches({plan,expectedDigest,expectedCou
   if(seen.has(name))throw Error('Duplicate destination');seen.add(name);
   return {update:{name,fields:structuredClone(x.fields)},currentDocument:{exists:false}};
  });
- const batches=[];for(let i=0;i<writes.length;i+=40)batches.push(writes.slice(i,i+40));
+ // Keep a conservative serialized request bound as well as the 40-write cap.
+ const limit=4*1024*1024, bytes=batch=>Buffer.byteLength(JSON.stringify({writes:batch}),'utf8');
+ const batches=[];let batch=[];
+ for(const write of writes){
+  if(bytes([write])>limit)throw Error('Individual migration write exceeds request budget');
+  if(batch.length===40||bytes([...batch,write])>limit){batches.push(batch);batch=[]}
+  batch.push(write);
+ }
+ if(batch.length)batches.push(batch);
  return batches;
 }
 

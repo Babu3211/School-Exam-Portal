@@ -38,6 +38,28 @@ assert.throws(()=>revalidateHistoricalReview({...check,freshPlan:changedTarget})
 const changedRoster=planHistoricalNonMarkCreates({...args,sourceReadTime:fresh.sourceReadTime,students:[student,{id:'p2',fields:{...student.fields}}]});
 assert.throws(()=>revalidateHistoricalReview({...check,freshPlan:changedRoster}),/Reviewed content changed/);
 console.log('PASS reviewed content stable across snapshot time; changed source, target, roster and stale snapshot refused');
+// Match the live candidate count with fully synthetic rows. No actual pupil data.
+const manySource={
+ attendance:Array.from({length:3},(_,i)=>({id:'batch'+i,fields:{...attendance,date:s('2026-08-2'+(i+1))}})),
+ cdc_observations:Array.from({length:598},(_,i)=>({id:'obs'+String(i).padStart(4,'0'),fields:{...observation,topic:s('नमुना उपलब्धि '+i)}}))
+};
+const manyArgs={...args,schoolId:'87654322',school:{...school,id:s('87654322')},students:[{...student,fields:{...student.fields,schoolId:s('87654322')}}],source:manySource};
+const manyPlan=planHistoricalNonMarkCreates(manyArgs);
+const manyBatches=reviewedHistoricalCreateBatches({plan:manyPlan,expectedDigest:manyPlan.digest,expectedCount:601,projectId});
+assert.equal(manyBatches.length,16);
+assert.deepEqual(manyBatches.map(x=>x.length),[...Array(15).fill(40),1]);
+const recoveredTarget={attendance:[],cdc_observations:[]};
+for(const x of manyPlan.creates.slice(0,40))recoveredTarget[x.collection].push({id:x.id,fields:x.fields});
+const recovered=planHistoricalNonMarkCreates({...manyArgs,target:recoveredTarget});
+assert.equal(recovered.creates.length,561);
+assert.notEqual(recovered.reviewDigest,manyPlan.reviewDigest);
+assert.throws(()=>revalidateHistoricalReview({freshPlan:recovered,expectedReviewDigest:manyPlan.reviewDigest,expectedCount:601,projectId,now:Date.parse(args.sourceReadTime)}),/Reviewed content changed/);
+const largeSource={attendance:[],cdc_observations:Array.from({length:6},(_,i)=>({id:'large'+i,fields:{...observation,topic:s('large '+i),evidence:s('क'.repeat(290000))}}))};
+const largePlan=planHistoricalNonMarkCreates({...args,source:largeSource});
+const largeBatches=reviewedHistoricalCreateBatches({plan:largePlan,expectedDigest:largePlan.digest,expectedCount:6,projectId});
+assert.ok(largeBatches.length>1);
+assert.ok(largeBatches.every(x=>Buffer.byteLength(JSON.stringify({writes:x}),'utf8')<=4*1024*1024));
+console.log('PASS 601 synthetic records in 16 groups; changed partial target requires new review; UTF-8 request byte cap');
 const host=process.env.FIRESTORE_EMULATOR_HOST;
 if(!host){if(process.env.V47_REQUIRE_HISTORY_EMULATOR==='true')throw Error('Emulator required');console.log('SKIP emulator outside isolated workflow')}
 else{
@@ -54,4 +76,38 @@ else{
  assert.equal((await get(newDoc.update.name)).status,404);
  assert.deepEqual((await (await get(batches[0][0].update.name)).json()).fields,batches[0][0].update.fields);
  console.log('PASS real emulator atomic create-only commit and collision rollback; original evidence preserved');
+ // Apply one group, inject a collision into a later group and verify its atomic refusal.
+ // Then re-plan from the exact observed synthetic destination before completing.
+ assert.equal((await commit(manyBatches[0])).ok,true);
+ const next=manyBatches[1];
+ assert.equal((await commit([manyBatches[0][0],...next])).ok,false);
+ assert.equal((await get(next[0].update.name)).status,404);
+ const rootSchool=root+'/schools/'+manyArgs.schoolId;
+ const actualTarget={};
+ for(const collection of ['attendance','cdc_observations']){
+  const response=await fetch(rootSchool+'/'+collection+'?pageSize=1000',{headers:{Authorization:'Bearer owner'}});
+  assert.equal(response.ok,true);
+  const data=await response.json();assert.ok(!data.nextPageToken);
+  actualTarget[collection]=(data.documents??[]).map(d=>({id:d.name.split('/').pop(),fields:d.fields}));
+ }
+ const resume=planHistoricalNonMarkCreates({...manyArgs,target:actualTarget});
+ assert.equal(resume.creates.length,561);
+ assert.equal(resume.reviewDigest,recovered.reviewDigest);
+ // Synthetic rehearsal only: the remaining plan is separately reviewed here.
+ for(const group of reviewedHistoricalCreateBatches({plan:resume,expectedDigest:resume.digest,expectedCount:561,projectId})){
+  const response=await commit(group);assert.equal(response.ok,true,'Synthetic resume HTTP '+response.status);
+ }
+ const finalTarget={};
+ for(const collection of ['attendance','cdc_observations']){
+  const response=await fetch(rootSchool+'/'+collection+'?pageSize=1000',{headers:{Authorization:'Bearer owner'}});
+  assert.equal(response.ok,true);
+  const data=await response.json();assert.ok(!data.nextPageToken);
+  finalTarget[collection]=(data.documents??[]).map(d=>({id:d.name.split('/').pop(),fields:d.fields}));
+ }
+ const finalPlan=planHistoricalNonMarkCreates({...manyArgs,target:finalTarget});
+ assert.equal(finalPlan.creates.length,0);
+ assert.equal(finalPlan.summary.attendance.matched,3);
+ assert.equal(finalPlan.summary.cdc_observations.matched,598);
+ console.log('PASS emulator 601-record interrupted migration, separate remainder review, final exact typed parity');
+
 }
