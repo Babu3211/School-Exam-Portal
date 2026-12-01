@@ -11,7 +11,7 @@ const cls=v=>String(v??'').normalize('NFC').trim().toLowerCase().replace(/[०-�
 const subject=v=>{const n=String(v??'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();return ['स्थानीय','स्थानीय विषय','local','local subject','हाम्रो धुनिबेँशी','hamro dhunibeshi','hamro dhunibesi'].includes(n)?'हाम्रो धुनिबेँशी':n};
 const terms={first:'1st',second:'2nd',third:'3rd',annual:'final'};
 const identity=f=>json([scalar(f.academicYear),cls(scalar(f.className)),String(scalar(f.section)??'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase(),scalar(f.examId),scalar(f.termKey),scalar(f.studentId),subject(scalar(f.subject)),scalar(f.assessmentType)]);
-export function planHistoricalMarksReview({schoolId,source,target,subjects,settings,students,exams,review}){
+function buildHistoricalMarksReview({schoolId,source,target,subjects,settings,students,exams,review}){
  if(schoolId!==sid||![source,target,subjects,settings,students,exams].every(x=>x instanceof Map)||source.size>800||target.size>800||subjects.size>250||settings.size>250||students.size>250||exams.size>100)throw Error('Bounded exact school inventory required');
  if(!Array.isArray(review?.scopes)||!Number.isSafeInteger(review.existingSettingValidated))throw Error('Strict settings review required');
  for(const map of [target,subjects,settings,students,exams])for(const f of map.values())if(!eq(f.schoolId,str(sid)))throw Error('Foreign destination');
@@ -55,5 +55,15 @@ export function planHistoricalMarksReview({schoolId,source,target,subjects,setti
  const digest=createHash('sha256').update(json({schema:'v47-historical-marks-review-v1',schoolId,creates})).digest('hex');
  // Never log the underlying plan: includes private records. Return aggregate
  // metadata only. No operational writes or publication authorization implied.
- return {schoolId,source:source.size,target:target.size,candidateCount:creates.length,remainingMissing:[...source.keys()].filter(k=>!target.has(k)).length-creates.length,scopeCount:scopes.size,digest,writeAuthorized:false,publicationAuthorized:false};
+ return {summary:{schoolId,source:source.size,target:target.size,candidateCount:creates.length,remainingMissing:[...source.keys()].filter(k=>!target.has(k)).length-creates.length,scopeCount:scopes.size,digest,writeAuthorized:false,publicationAuthorized:false},creates};
+}
+
+export function planHistoricalMarksReview(input){return buildHistoricalMarksReview(input).summary}
+// Local review process only. Never call from CI or browser. Exact reviewed
+// digest pins every source field and the persisted Settings used to validate it.
+export function privateHistoricalMarksCandidates(input,{expectedDigest,expectedCount}){
+ if(process.env.CI||process.env.GITHUB_ACTIONS)throw Error('Private candidates forbidden in CI');
+ const {summary,creates}=buildHistoricalMarksReview(input);
+ if(!/^[a-f0-9]{64}$/.test(expectedDigest??'')||summary.digest!==expectedDigest||summary.candidateCount!==expectedCount||expectedCount<1||expectedCount>400)throw Error('Reviewed candidate digest or count changed');
+ return {summary,creates};
 }

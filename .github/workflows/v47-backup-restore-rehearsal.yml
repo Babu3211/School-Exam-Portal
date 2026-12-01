@@ -9,6 +9,9 @@ on:
       - 'v47/diagnostics/cloud-shell-scoped-private-restore.py'
       - 'v47/diagnostics/cloud-shell-apply-private-nonmark.py'
       - 'v47/diagnostics/private-nonmark-plan.mjs'
+      - 'v47/diagnostics/private-historical-marks-review.mjs'
+      - 'v47/diagnostics/cloud-shell-review-private-marks.py'
+      - 'v47/historical-marks-review-plan.mjs'
       - '.github/workflows/v47-backup-restore-rehearsal.yml'
 permissions:
   contents: read
@@ -56,5 +59,7 @@ jobs:
         run: npx firebase emulators:exec --config v47/firebase.v47.json --project demo-smss-v47-backup-test --only firestore "python v47/diagnostics/cloud-shell-scoped-private-restore.py --self-test"
       - run: python v47/diagnostics/cloud-shell-apply-private-nonmark.py --self-test
       - run: node --check v47/diagnostics/private-nonmark-plan.mjs
+      - run: python v47/diagnostics/cloud-shell-review-private-marks.py --self-test
+      - run: node --check v47/diagnostics/private-historical-marks-review.mjs && node v47/test-historical-marks-review-plan.mjs
       - name: Document evidence boundary
         run: echo 'Synthetic Firestore restore only. No actual school snapshot, Auth hashes, Storage, real disaster recovery or release approval. Production credentials are not provided.' >> "$GITHUB_STEP_SUMMARY"
