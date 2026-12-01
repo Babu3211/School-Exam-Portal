@@ -1,3 +1,4 @@
+import {validatePrivatePostingBackup} from './finance-private-posting-backup-preview.mjs';
 import {validateUnifiedYearCoreBackup} from './finance-unified-year-core-backup-preview.mjs';
 import {sealUnifiedYearCoreBackup,previewEncryptedUnifiedYearCoreRestore} from './finance-encrypted-backup-preview.mjs';
 import {validateCombinedPayrollBackup,PAYROLL_BACKUP_COLLECTIONS} from './finance-combined-payroll-backup-preview.mjs';
@@ -749,6 +750,29 @@ try{
  assert.deepEqual(unifiedDocs,unifiedBefore);unifiedBackupChecks++;
  ubok(unifiedTarget.size===1&&unifiedTarget.get(other.year).marker==='untouched');
  console.log('PASS '+unifiedBackupChecks+' unified synthetic accounting year core, same-scope inventory/payroll and encrypted restore preview assertions');
+ let postingBackupChecks=0;const prbok=x=>{assert.ok(x);postingBackupChecks++},prbno=fn=>{assert.throws(fn);postingBackupChecks++};
+ const privatePostingDocs=new Map([[statePath,await get(statePath)]]);
+ for(const root of [receipts,p.year+'/private_operator_receipts']){
+  for(const d of (await db.collection(root).get()).docs)privatePostingDocs.set(d.ref.path,d.data());
+ }
+ const privatePostingArgs={...scope,coreDocuments:unifiedDocs,documents:privatePostingDocs,mapping:mapRows},privatePostingBefore=structuredClone(privatePostingArgs);
+ const privatePostingReview=validatePrivatePostingBackup(privatePostingArgs);
+ prbok(privatePostingReview.documentCount===5);prbok(privatePostingReview.ordinaryReceiptCount===1);prbok(privatePostingReview.payrollReceiptCount===3);
+ prbok(privatePostingReview.overlayReplayed===true&&privatePostingReview.totals.expensePaisa===15233960&&privatePostingReview.totals.outstandingPaisa===0);
+ prbok(privatePostingReview.approvalMacVerified===false&&privatePostingReview.actualRestoreVerified===false);
+ const corruptPostingBackup=fn=>{const a=structuredClone(privatePostingArgs);fn(a);return a;};
+ prbno(()=>validatePrivatePostingBackup(corruptPostingBackup(a=>a.documents.delete(receipts+'/r2'))));
+ prbno(()=>validatePrivatePostingBackup(corruptPostingBackup(a=>a.documents.get(receipts+'/r3').addedVoucherIds=a.documents.get(receipts+'/r2').addedVoucherIds)));
+ prbno(()=>validatePrivatePostingBackup(corruptPostingBackup(a=>a.documents.get(receipts+'/r1').approverUid=a.documents.get(receipts+'/r1').makerUid)));
+ prbno(()=>validatePrivatePostingBackup(corruptPostingBackup(a=>a.documents.get(statePath).totals.expensePaisa++)));
+ prbno(()=>validatePrivatePostingBackup(corruptPostingBackup(a=>a.mapping=a.mapping.slice(0,-1))));
+ const ordinaryReceiptPath=[...privatePostingDocs.keys()].find(k=>k.startsWith(p.year+'/private_operator_receipts/'));
+ prbno(()=>validatePrivatePostingBackup(corruptPostingBackup(a=>a.documents.get(ordinaryReceiptPath).yearRevision++)));
+ prbno(()=>validatePrivatePostingBackup(corruptPostingBackup(a=>a.documents.get(ordinaryReceiptPath).schoolId='000000052')));
+ prbno(()=>validatePrivatePostingBackup(corruptPostingBackup(a=>a.documents.set(p.year+'/unknown/doc',{...scope,syntheticOnly:true,postingAuthorized:false}))));
+ assert.deepEqual(privatePostingArgs,privatePostingBefore);postingBackupChecks++;
+ console.log('PASS '+postingBackupChecks+' private posting receipt, payroll overlay replay and corrupted backup assertions');
+
 
 
 
