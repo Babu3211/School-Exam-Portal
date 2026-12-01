@@ -1,3 +1,5 @@
+import {sealPayrollCoreBackup,previewEncryptedPayrollCoreRestore,previewEncryptedInventoryRestore} from './finance-encrypted-backup-preview.mjs';
+import {randomBytes as payrollBackupRandomBytes} from 'node:crypto';
 import {validatePayrollCoreBackup} from './finance-payroll-core-backup-preview.mjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -285,6 +287,22 @@ try{
  pbn(()=>validatePayrollCoreBackup({...scope,schoolId:'000000052',documents:payrollCore}));
  assert.deepEqual(payrollCore,payrollCoreBefore);payrollBackupChecks++;
  console.log('PASS '+payrollBackupChecks+' authenticated emulator payroll core backup, actual policy/manual register and corrupted snapshot assertions');
+ const payrollBackupKey=payrollBackupRandomBytes(32).toString('hex'),payrollBackupEnvelope=sealPayrollCoreBackup({...scope,documents:payrollCore,privateKey:payrollBackupKey});
+ const payrollRestoreTarget=new Map([[other.year,{marker:'untouched'}]]),payrollRestoreArgs={...scope,envelope:payrollBackupEnvelope,privateKey:payrollBackupKey,targetDocuments:payrollRestoreTarget};
+ const payrollRestore=previewEncryptedPayrollCoreRestore(payrollRestoreArgs);
+ pbk(payrollRestore.encryptedEnvelopeVerified===true&&payrollRestore.registersReconciled===true&&payrollRestore.actualRestoreVerified===false);
+ pbk(payrollRestore.approvedCount===1&&payrollRestore.registerCount===1&&payrollRestore.bankFundEvidenceIncluded===false);
+ pbk(!payrollBackupEnvelope.includes(teacher.name)&&!payrollBackupEnvelope.includes(payrollBackupKey));
+ pbn(()=>previewEncryptedPayrollCoreRestore({...payrollRestoreArgs,schoolId:'000000052'}));
+ pbn(()=>previewEncryptedPayrollCoreRestore({...payrollRestoreArgs,fiscalYear:'2084/85'}));
+ pbn(()=>previewEncryptedPayrollCoreRestore({...payrollRestoreArgs,targetDocuments:payrollCore}));
+ pbn(()=>previewEncryptedPayrollCoreRestore({...payrollRestoreArgs,privateKey:payrollBackupRandomBytes(32).toString('hex')}));
+ pbn(()=>previewEncryptedInventoryRestore(payrollRestoreArgs));
+ for(const field of ['iv','tag','ciphertext']){const e=JSON.parse(payrollBackupEnvelope),b=Buffer.from(e[field],'base64');b[0]^=1;e[field]=b.toString('base64');pbn(()=>previewEncryptedPayrollCoreRestore({...payrollRestoreArgs,envelope:JSON.stringify(e)}));}
+ pbk(payrollRestoreTarget.size===1&&payrollRestoreTarget.get(other.year).marker==='untouched');
+ assert.deepEqual(payrollCore,payrollCoreBefore);payrollBackupChecks++;
+ console.log('PASS '+payrollBackupChecks+' authenticated emulator payroll core and encrypted restore review assertions (cumulative)');
+
 
  // Approve a second staff salary profile through the authenticated workflow,
  // then consume it in the existing monthly payroll engine.
