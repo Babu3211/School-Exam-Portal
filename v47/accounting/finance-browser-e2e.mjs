@@ -54,7 +54,7 @@ try{
   if([FINANCE_TEST_ROUTE,FINANCE_READ_ROUTE,FINANCE_BOUNDED_READ_ROUTE,FINANCE_BOUNDED_WRITE_ROUTE,FINANCE_AUX_READ_ROUTE,FINANCE_AUX_WRITE_ROUTE,FINANCE_SALARY_PROFILE_READ_ROUTE,FINANCE_SALARY_PROFILE_WRITE_ROUTE,FINANCE_MONTHLY_PAYROLL_PREVIEW_ROUTE,FINANCE_PAYROLL_DOCUMENTS_ROUTE,FINANCE_BANK_SETTINGS_READ_ROUTE,FINANCE_BANK_SETTINGS_WRITE_ROUTE,FINANCE_ANNUAL_PAYROLL_ROUTE,FINANCE_BANK_EVIDENCE_READ_ROUTE,FINANCE_BANK_EVIDENCE_WRITE_ROUTE,FINANCE_FUND_EVIDENCE_READ_ROUTE,FINANCE_FUND_EVIDENCE_WRITE_ROUTE,FINANCE_PAYROLL_JOURNAL_ROUTE,FINANCE_FUND_ID_READ_ROUTE,FINANCE_FUND_ID_WRITE_ROUTE,FINANCE_IDENTIFIED_FUND_ROUTE,FINANCE_IRD_REVIEW_ROUTE,FINANCE_PAYROLL_LEDGER_ROUTE].includes(req.url))return financeHttp(req,res);
   try{
    const path=(req.url??'').split('?')[0].slice(1);
-   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs','accounting/nepal-payroll-documents-ui.mjs','accounting/nepal-legacy-excel-review.mjs','accounting/nepal-payroll-epf-fatwari-review.mjs','accounting/nepal-payroll-monthly-documents.mjs','accounting/nepal-payroll-2083.mjs','accounting/nepal-payroll-bank-settings-ui.mjs','accounting/nepal-salary-demand-draft.mjs','accounting/nepal-payroll-annual-summary.mjs','accounting/nepal-payroll-bank-evidence-ui.mjs','accounting/nepal-payroll-fund-evidence-ui.mjs','accounting/nepal-payroll-journal-report.mjs','accounting/nepal-payroll-cashbook-draft.mjs'].includes(path)){
+   if(['accounting/finance-persistent-emulator.html','accounting/finance-persistent-emulator.mjs','accounting/finance-auxiliary-report.mjs','accounting/nepal-payroll-settings-ui.mjs','accounting/nepal-monthly-payroll-ui.mjs','accounting/nepal-payroll-fund-report.mjs','accounting/nepal-payroll-documents-ui.mjs','accounting/nepal-legacy-excel-review.mjs','accounting/nepal-payroll-epf-fatwari-review.mjs','accounting/nepal-payroll-ssf-collection-review.mjs','accounting/nepal-payroll-monthly-documents.mjs','accounting/nepal-payroll-2083.mjs','accounting/nepal-payroll-bank-settings-ui.mjs','accounting/nepal-salary-demand-draft.mjs','accounting/nepal-payroll-annual-summary.mjs','accounting/nepal-payroll-bank-evidence-ui.mjs','accounting/nepal-payroll-fund-evidence-ui.mjs','accounting/nepal-payroll-journal-report.mjs','accounting/nepal-payroll-cashbook-draft.mjs'].includes(path)){
     res.setHeader('Content-Type',path.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');
     return res.end(await readFile(join('v47',path)));
    }
@@ -426,6 +426,30 @@ try{
  await pmp.locator('#epfDate').fill('');epok(await pmp.locator('#pdEpf').isDisabled());epok(epfReads>=6);await pmp.unroute(epfPath,epfStub);
  epok((await db.doc(payrollYear).get()).data().revision===0);
  console.log('PASS '+epfChecks+' EPF Fatwari browser review assertions (populated response fixture; real empty/role denial)');
+ let ssfChecks=0;const ssok=x=>{assert.ok(x);ssfChecks++};
+ await pmp.locator('#pdKind').selectOption('ssfCollection');await pmp.locator('#pdLoad').click();
+ await pmp.locator('#pdStatus').getByText(/कर्मचारी वा प्रमाणित SSFID बाँकी/).waitFor();ssok(await pmp.locator('#pdExcel').isDisabled());
+ await pab.locator('#pdKind').selectOption('ssfCollection');await pab.locator('#pdLoad').click();
+ await pab.locator('#pdStatus').getByText(/कागजात बनाउन अनुमति/).waitFor();ssok(await pab.locator('#pdExcel').isDisabled());
+ let ssfRev=8,ssfReads=0;
+ const ssfStub=async route=>{
+  const q=route.request().postDataJSON();assert.equal(q.schoolId,other);assert.equal(q.fiscalYear,fy);assert.equal(q.month,'2083-04');assert.equal(q.fundId,'ssf');ssfReads++;
+  const report={fundId:'ssf',filename:'entry-draft-ssf-2083-04.xlsx',participantCount:1,identifierCount:1,missingIdentifierCount:0,employeePaisa:330000,employerPaisa:600000,totalPaisa:930000,officialImportVerified:false,uploadReady:false,postingAuthorized:false,paymentAuthorized:false,rows:[['000123456789','Synthetic A',30000,3300,6000,9300]]};
+  await route.fulfill({contentType:'application/json',body:JSON.stringify({format:'smss-identified-fund-sheet-v1',schoolId:other,fiscalYear:fy,month:'2083-04',monthName:'श्रावण',role:'accountant',schoolName:'Synthetic School',schoolAddress:'Synthetic Address',revision:ssfRev,complete:true,emulatorOnly:true,postingAuthorized:false,paymentAuthorized:false,report,readiness:{collectionManualVerified:true,collectionImportTemplateVerified:false,officialImportVerified:false,uploadReady:false}})});
+ };
+ await pmp.route(epfPath,ssfStub);await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/SOSYS बाट रकम भरेर/).waitFor();
+ ssok((await pmp.locator('#ssfRows').textContent()).includes('000123456789'));
+ await pmp.locator('#ssfRows [data-field=basic]').fill('30000');await pmp.locator('#ssfRows [data-field=contribution]').fill('9299.99');await pmp.locator('#ssfGrand').fill('9299.99');await pmp.locator('#ssfReference').fill('Synthetic portal evidence');
+ await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/फरक वा छुट्टै रुजु आवश्यक/).waitFor();
+ ssok((await pmp.locator('#pdPreview').textContent()).includes('-0.01'));
+ await pmp.locator('#ssfRows [data-field=contribution]').fill('9300');ssok(await pmp.locator('#pdExcel').isDisabled());await pmp.locator('#ssfGrand').fill('9300');
+ await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/हिसाब मिल्यो/).waitFor();
+ const sdl=pmp.waitForEvent('download');await pmp.locator('#pdExcel').click();const sf=await sdl;ssok(sf.suggestedFilename()==='ssf-collection-review-2083-04.xlsx');ssok((await readFile(await sf.path())).subarray(0,2).toString()==='PK');
+ await pmp.locator('#ssfPenalty').fill('50');await pmp.locator('#ssfArrears').fill('100');await pmp.locator('#ssfGrand').fill('9450');await pmp.locator('#pdLoad').click();await pmp.locator('#pdStatus').getByText(/फरक वा छुट्टै रुजु आवश्यक/).waitFor();ssok((await pmp.locator('#pdPreview').textContent()).includes('जरिवाना रु. 50'));
+ ssfRev++;await pmp.locator('#pdExcel').click();await pmp.locator('#pdStatus').getByText(/कागजात बनाउन अनुमति/).waitFor();ssok(await pmp.locator('#pdExcel').isDisabled());ssok(await pmp.locator('#ssfRows article').count()===0);
+ ssok(ssfReads>=6);await pmp.unroute(epfPath,ssfStub);ssok((await db.doc(payrollYear).get()).data().revision===0);
+ console.log('PASS '+ssfChecks+' SSF Collection browser review assertions (populated response fixture; real empty/role denial)');
+
 
  let irdChecks=0;const irdo=x=>{assert.ok(x);irdChecks++};
  await pmp.locator('#pdKind').selectOption('irdReview');await pmp.locator('#pdLoad').click();
