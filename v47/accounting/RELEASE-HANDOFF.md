@@ -41,3 +41,6 @@
 
 ## Next action
 Prioritize the actual Spark-compatible production operating model, private backup/restore and owner-approved policy evidence. Do not repeatedly add synthetic UI features or claim the test checkpoint is a production accounting system. Preserve the existing application and all school records.
+
+## Separate Accounting preview
+The user's mobile screenshot confirmed that the academic-only preview does not include Accounting. The integration branch already has the School Admin-gated Accounting menu. A separate 7-day `v47-accounting-test` Hosting preview workflow is added to run the full integration suite and check the actual deployed rules fingerprint before refreshing only the public sample UI. No real accounting entry or posting, finance rules, private runtime, billing change, production Hosting or V46 changes are authorized by this preview. URL and success require completed workflow evidence. The academic `v47-test` preview remains separate.
