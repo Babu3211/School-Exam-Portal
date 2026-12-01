@@ -76,3 +76,33 @@ function periodIncomeExpense(p,report,period){
  }
  return {title,schoolId:p.schoolId,fiscalYear:p.fiscalYear,asOf:p.asOf,period:{from:period.from,to:period.to},note:'अवधि '+period.from+' देखि '+period.to+' · उपलब्ध नमुना कारोबार '+p.asOf+' सम्म मात्र। आम्दानी–खर्च फरक र बैंक/नगद मौज्दात फरक हुन सक्छ (पेश्की/धरौटी)। शून्य रकमले पूर्ण महिना बन्द भएको प्रमाणित गर्दैन। स्रोतगत आधिकारिक फाराम होइन।',tables:[{title:label,headers,rows,numeric:headers.slice(1).map((_,i)=>i+1)}],previewOnly:true,officialReport:false};
 }
+
+// Annex 3, Forms 5 and 9: text-verified fields, draft only; never allocate official numbers.
+export function voucherFormChoices(p,kind){
+ if(!p||p.previewOnly!==true||p.postingAuthorized!==false||p.officialReport!==false||!Array.isArray(p.ledger)||!['income','expense'].includes(kind))throw Error('नमुना भौचर आवश्यक छ।');
+ const map=new Map();
+ for(const a of p.ledger)for(const e of a.entries){if(e.kind!==kind)continue;
+  const r=map.get(e.draftId)??{id:e.draftId,date:e.date,description:e.description,lines:[]};
+  if(r.date!==e.date||r.description!==e.description||r.lines.some(l=>l.accountId===a.accountId)||!Number.isSafeInteger(e.debitPaisa)||!Number.isSafeInteger(e.creditPaisa)||e.debitPaisa<0||e.creditPaisa<0||Boolean(e.debitPaisa)===Boolean(e.creditPaisa))throw Error('भौचर विवरण मिलेन।');
+  r.lines.push({accountId:a.accountId,name:a.name,type:a.type,debit:e.debitPaisa,credit:e.creditPaisa});map.set(r.id,r);
+ }
+ return [...map.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+}
+export function voucherForm2076(p,kind,id){
+ const v=voucherFormChoices(p,kind).find(r=>r.id===id);if(!v)throw Error('भौचर छान्नुहोस्।');
+ const sum=k=>v.lines.reduce((n,l)=>{const t=n+l[k];if(!Number.isSafeInteger(t))throw Error('रकम सीमा नाघ्यो।');return t;},0);
+ const d=sum('debit'),c=sum('credit');if(v.lines.length!==2||d<=0||d!==c)throw Error('डेबिट र क्रेडिट मिलेन।');
+ const income=kind==='income',formNo=income?5:9;
+ const headers=income?['क्र.सं.','संकेत / उपशीर्षक नम्बर','कारोबारको ब्यहोरा','खाता पाना नं.','डेबिट','क्रेडिट']:['क्र.सं.','खर्च शीर्षक नम्बर','खर्च शीर्षकको नाम','कारोबारको ब्यहोरा','खाता पाना नं.','स्रोतको तह','स्रोत व्यहोर्ने संस्था','प्रकार','भुक्तानी विधि','डेबिट','क्रेडिट'];
+ const rows=v.lines.slice().sort((a,b)=>b.debit-a.debit).map((l,i)=>income?[i+1,'',l.name+' — '+v.description,'',l.debit/100||null,l.credit/100||null]:[i+1,'',l.name,v.description,'','','','','',l.debit/100||null,l.credit/100||null]);
+ const total=Array(headers.length).fill('');total[income?2:3]='जम्मा';total[headers.length-2]=d/100;total[headers.length-1]=c/100;rows.push(total);
+ const subHeaders=income?['रसिद नं.','बैंक भौचर नं.','रकम अंकमा']:['क्र.सं.','भुक्तानी पाउनेको नाम','बैंक खाता नं. / भरपाई नं.','मूल्य अभिवृद्धि / स्थायी लेखा नं.','भुक्तानी रकम'];
+ const subRows=[Array(subHeaders.length).fill('')];
+ return {title:'गोश्वारा भौचर — '+(income?'आम्दानी':'खर्च'),formNo,kind,id:v.id,date:v.date,description:v.description,schoolId:p.schoolId,fiscalYear:p.fiscalYear,asOf:p.asOf,headers,rows,subHeaders,subRows,subTitle:income?'बजेट निकासा / आन्तरिक आय प्रयोजनका लागि':'भुक्तानी प्रयोजनका लागि',signatures:['तयार गर्ने','पेश गर्ने','स्वीकृत गर्ने'],note:'नमुना — आधिकारिक होइन। मूल दिग्दर्शनको पाठअनुसार स्तम्भ राखिएका छन्। आधिकारिक गो.भौ.नं., बजेट संकेत, स्रोत, प्रमाण, अक्षरेपी, हस्ताक्षर तथा वास्तविक विद्यालय विवरण पुष्टि बाँकी।',previewOnly:true,officialReport:false};
+}
+export function voucherFormExcel(f){
+ if(!f||f.previewOnly!==true||f.officialReport!==false||![5,9].includes(f.formNo))throw Error('नमुना फाराम आवश्यक छ।');
+ const width=f.headers.length,pad=r=>[...r,...Array(width-r.length).fill('')];
+ const rows=[pad(['नमुना — आधिकारिक होइन','फाराम नं. '+f.formNo]),pad(['विद्यालयको नाम','नमुना विद्यालय']),pad([f.title]),pad(['आर्थिक वर्ष',f.fiscalYear,'मिति',f.date]),pad(['बजेट उपशीर्षक नं.','','गो.भौ.नं.','']),pad(['विद्यालय कोड नं.','','विद्युतीय कारोबार नं.','']),pad(['नमुना अभिलेख ID',f.id]),f.headers,...f.rows,pad(['जम्मा रकम अक्षरमा','']),pad(['कारोबारको संक्षिप्त ब्यहोरा',f.description]),pad([f.subTitle]),pad(f.subHeaders),...f.subRows.map(pad),...(f.kind==='expense'?[pad(['संलग्न कागजात संख्या',''])]:[]),pad(f.signatures),pad(['मिति / दर्जा','','']),pad([f.note])];
+ return {headers:pad(['गोश्वारा भौचर — परीक्षण मस्यौदा']),rows,sheetName:'Voucher '+f.formNo};
+}
