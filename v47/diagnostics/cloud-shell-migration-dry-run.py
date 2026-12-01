@@ -174,8 +174,10 @@ def self_test_orphan_review():
     assert review_orphan_subjects({SOURCE:project(src),TARGET:project(dst)})["review_counts"]["ambiguous_target_subject"]==1
     print("PASS synthetic historical subject evidence; no Firebase writes")
 
-def marks_delta(old,new):
-    """Compare exact typed marks at original IDs; no alias mapping or writes."""
+def academic_collection_delta(old,new,collection):
+    """Compare exact typed academic records at original IDs; no mapping or writes."""
+    if collection not in ('marks','attendance','cdc_observations','cdc_serofero_indicators'):
+        raise ValueError('Unsupported academic collection')
     def timestamp(value):
         if not isinstance(value,str):raise ValueError("Missing snapshot readTime")
         try: t=datetime.fromisoformat(value.replace("Z","+00:00"))
@@ -188,18 +190,18 @@ def marks_delta(old,new):
     for p in (SOURCE,TARGET):
         if timestamp(new[p].get("readTime"))<=timestamp(old[p].get("readTime")):raise ValueError("New snapshot must follow old snapshot")
     def records(b,p):
-        prefix=root(p)+("marks/" if p==SOURCE else "schools/"+SCHOOL+"/marks/")
+        prefix=root(p)+(collection+"/" if p==SOURCE else "schools/"+SCHOOL+"/"+collection+"/")
         out={}
         for doc in b[p]["documents"]:
             name=doc["name"]
             if not name.startswith(prefix):continue
             key=name[len(prefix):]
-            if not key or "/" in key:raise ValueError("Nested marks require separate review")
+            if not key or "/" in key:raise ValueError("Nested academic records require separate review")
             fields=doc.get("fields")
-            if not isinstance(fields,dict):raise ValueError("Invalid marks fields")
+            if not isinstance(fields,dict):raise ValueError("Invalid academic fields")
             if p==TARGET:
-                if fields.get("schoolId")!={"stringValue":SCHOOL}:raise ValueError("Target marks school mismatch")
-            elif "schoolId" in fields and fields["schoolId"]!={"stringValue":SCHOOL}:raise ValueError("Source marks school mismatch")
+                if fields.get("schoolId")!={"stringValue":SCHOOL}:raise ValueError("Target academic school mismatch")
+            elif "schoolId" in fields and fields["schoolId"]!={"stringValue":SCHOOL}:raise ValueError("Source academic school mismatch")
             out[key]={k:v for k,v in fields.items() if k!="schoolId"}
         return out
     previous,current,target=records(old,SOURCE),records(new,SOURCE),records(new,TARGET)
@@ -216,6 +218,15 @@ def marks_delta(old,new):
         "source_changes":dict(sorted(changes.items())),"target_coverage":dict(sorted(coverage.items())),
         "target_only_preserve":len(target.keys()-current.keys()),"write_authorized":False,
         "note":"Exact original document IDs and typed fields only; transformed records need separate review. No deletion or copy authorized."}
+
+def marks_delta(old,new):
+    return academic_collection_delta(old,new,'marks')
+
+def academic_delta(old,new):
+    collections=('marks','attendance','cdc_observations','cdc_serofero_indicators')
+    return {"collections":{c:academic_collection_delta(old,new,c) for c in collections},
+            "write_authorized":False,"restore_verified":False,
+            "note":"Offline aggregate review only; fresh live parity, quota and restore evidence remain separate."}
 
 def self_test_marks_delta():
     from copy import deepcopy
@@ -237,20 +248,53 @@ def self_test_marks_delta():
         else:raise AssertionError("Unsafe snapshot accepted")
     print("PASS marks delta: exact zero, changed source, missing target, removed source, target-only preservation and school guard")
 
+def self_test_academic_delta():
+    from copy import deepcopy
+    def project(p,rt,rows):
+        docs=[{"name":root(p)+("schools/"+SCHOOL+"/" if p==TARGET else "")+c+"/"+i,
+               "updateTime":rt,"fields":{**f,**({"schoolId":{"stringValue":SCHOOL}} if p==TARGET else {})}}
+              for c,i,f in rows]
+        return {"readTime":rt,"documents":docs,"collectionCounts":dict(Counter(d["name"].rsplit("/",1)[0] for d in docs)),"users":[]}
+    t1="2026-11-26T00:00:00Z";t2="2026-12-01T00:00:00Z"
+    attendance={"status":{"stringValue":"leave"}}
+    obs={"level":{"integerValue":"2"},"feedback":{"stringValue":"थप सहायता"}}
+    changed={"level":{"integerValue":"3"},"feedback":{"stringValue":"थप सहायता"}}
+    old={SOURCE:project(SOURCE,t1,[("attendance","a",attendance),("cdc_observations","c",obs)]),TARGET:project(TARGET,t1,[])}
+    new={SOURCE:project(SOURCE,t2,[("attendance","a",attendance),("attendance","b",attendance),("cdc_observations","c",changed)]),
+         TARGET:project(TARGET,t2,[("attendance","a",attendance),("cdc_observations","c",obs),("cdc_observations","other",obs)])}
+    before=deepcopy(new);report=academic_delta(old,new);rows=report["collections"]
+    assert rows["attendance"]["source_changes"]=={"added":1,"removed_from_source":0,"unchanged":1}
+    assert rows["attendance"]["target_coverage"]=={"added_missing_target":1,"unchanged_exact_target":1}
+    assert rows["cdc_observations"]["target_coverage"]=={"changed_target_differs_review":1}
+    assert rows["cdc_observations"]["target_only_preserve"]==1
+    assert rows["marks"]["source_new"]==rows["cdc_serofero_indicators"]["source_new"]==0
+    assert report["write_authorized"] is False and report["restore_verified"] is False and new==before
+    assert "थप सहायता" not in json.dumps(report,ensure_ascii=False)
+    invalid=deepcopy(new);invalid[TARGET]["documents"][0]["fields"]["schoolId"]={"stringValue":"99999"}
+    for candidate in (old,invalid):
+        try:academic_delta(old,candidate)
+        except ValueError:pass
+        else:raise AssertionError("Unsafe academic snapshot accepted")
+    print("PASS academic delta: attendance, CDC, marks, exact typed changes, foreign scope rejection; no writes")
+
 if __name__=="__main__":
     try:
         warnings.simplefilter("error",getpass.GetPassWarning)
         if sys.argv[1:]==["--self-test-marks-delta"]:
             self_test_marks_delta()
-        elif len(sys.argv)==4 and sys.argv[1]=="--compare-marks":
+        elif sys.argv[1:]==["--self-test-academic-delta"]:
+            self_test_academic_delta()
+        elif len(sys.argv)==4 and sys.argv[1] in ("--compare-marks","--compare-academic"):
             if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"):raise ValueError("Private backups must not be opened in CI")
             old=open_backup(Path(sys.argv[2]).expanduser(),getpass.getpass("Older backup passphrase: "))
             new=open_backup(Path(sys.argv[3]).expanduser(),getpass.getpass("Newer backup passphrase: "))
-            print("OFFLINE MARKS DELTA:",json.dumps(marks_delta(old,new),sort_keys=True))
+            result=marks_delta(old,new) if sys.argv[1]=="--compare-marks" else academic_delta(old,new)
+            print("OFFLINE MARKS DELTA:" if sys.argv[1]=="--compare-marks" else "OFFLINE ACADEMIC DELTA:",json.dumps(result,sort_keys=True))
             print("FIREBASE WRITES: ZERO; no migration or deletion authorized.")
         elif sys.argv[1:]==["--self-test-orphans"]:
             self_test_orphan_review()
         elif len(sys.argv)==3 and sys.argv[2]=="--review-orphans":
+            if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"):raise ValueError("Private backups must not be opened in CI")
             data=open_backup(Path(sys.argv[1]).expanduser(),getpass.getpass("Backup passphrase: "))
             print("HISTORICAL BACKUP ONLY:",json.dumps(review_orphan_subjects(data),sort_keys=True))
             print("Recheck current target before any approval; no assignment or Firebase write authorized.")
