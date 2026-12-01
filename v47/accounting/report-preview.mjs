@@ -113,7 +113,7 @@ export function voucherFormExcel(f){
 export function auditReconciliationReport(p){
  if(!p||p.previewOnly!==true||p.postingAuthorized!==false||p.officialReport!==false||!Array.isArray(p.ledger)||!Array.isArray(p.cashBooks)||!Array.isArray(p.budget)||!Array.isArray(p.advances?.advances)||!Array.isArray(p.deposits?.deposits))throw Error('सम्पूर्ण नमुना लेखा आवश्यक छ।');
  const int=x=>{if(!Number.isSafeInteger(x))throw Error('रकम वा सङ्ख्या मिलेन।');return x;};
- const add=(a,b)=>int(int(a)+int(b)),sum=(rows,fn)=>rows.reduce((n,r)=>add(n,fn(r)),diff=(a,b)=>add(a,-int(b));
+ const add=(a,b)=>int(int(a)+int(b)),sum=(rows,fn)=>rows.reduce((n,r)=>add(n,fn(r)),0),diff=(a,b)=>add(a,-int(b));
  const checks=[],flags=[],vouchers=new Map(),accounts=new Map();
  function check(label,expected,actual){const d=diff(actual,expected);checks.push({label,expected,actual,difference:d,matched:d===0});}
  function flag(label,ok){flags.push({label,ok:ok===true});}
