@@ -65,3 +65,10 @@ const shortcut=js.slice(js.indexOf("$('fillPrimarySettings').onclick"),js.indexO
 assert.match(shortcut,/actor\?\.role!=='school_admin'/);assert.match(shortcut,/window\.confirm/);
 assert.doesNotMatch(shortcut,/createNewSubjectExamSettings|runTransaction|\.set\(/);
 console.log('PASS primary settings shortcut: bilingual count, derived maxima, explicit form-only action and no writes');
+
+
+assert.match(js,/prepareReviewableLegacySettingsEditor\(\{schoolId:selectedSchoolId,classId,subjectId,examId,subjects,records\}\)/);
+assert.match(js,/result\.equivalentSources===true&&!window\.confirm/);
+assert.match(js,/candidate=prepareReviewableLegacySettingsEditor\(input\)/);
+assert.match(js,/JSON\.stringify\(now\.sourceIds\?\?\[now\.sourceId\]\)!==JSON\.stringify\(row\.sourceIds\?\?\[row\.sourceId\]\)/);
+console.log('PASS shared equivalent source form preview and complete source identity revalidation before explicit Admin create');

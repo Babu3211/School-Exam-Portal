@@ -110,3 +110,31 @@ export function prepareLegacySettingsEditor({schoolId,classId,subjectId,examId,s
   }
   return result;
  }
+
+
+// Admin-facing review only. The strict single-source editor remains unchanged.
+// When every preferred saved source independently produces exactly the same
+// validated configuration, show their shared configuration and all source
+// identities. Never select a preferred language or modify either original.
+export function prepareReviewableLegacySettingsEditor(input){
+ try{return prepareLegacySettingsEditor(input)}
+ catch(error){
+  if(error?.message!=='Multiple preferred legacy settings')throw error;
+  const {classId,subjectId,subjects,records}=input;
+  const sub=subjects.find(s=>s.id===subjectId&&s.active===true);
+  const key=legacySettingsSubjectKey(sub?.name,classId);
+  const candidates=records.filter(({fields:d})=>legacySettingsSubjectKey(d.subject,classId)===key&&!['classId','subjectId','examId','term','examName'].some(k=>hasLegacyValue(d[k])));
+  const exact=candidates.filter(({fields:d})=>legacySettingsClassValue(d.className)===classId);
+  const preferred=exact.length?exact:candidates.filter(({fields:d})=>!hasLegacyValue(d.className));
+  if(preferred.length<2||preferred.length>10)throw error;
+  const ordered=[...preferred].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+  let previews;
+  try{previews=ordered.map(source=>prepareLegacySettingsEditor({...input,records:[source]}))}
+  catch{throw error}
+  const shared=JSON.stringify(previews[0].settings);
+  if(previews.some(p=>JSON.stringify(p.settings)!==shared||p.sourceScope!==previews[0].sourceScope))throw error;
+  // No representative source ID is chosen. Fresh batch review compares the
+  // complete ordered source identity list as well as the exact shared settings.
+  return Object.freeze({settings:previews[0].settings,sourceId:null,sourceIds:Object.freeze(previews.map(p=>p.sourceId)),sourceSubject:previews.map(p=>p.sourceSubject).join(' / '),sourceScope:previews[0].sourceScope,sourceLabels:Object.freeze(previews.map(p=>p.sourceSubject)),equivalentSources:true,writeAuthorized:false,requiresManualApproval:true});
+ }
+}

@@ -4,7 +4,7 @@ import {studentDisplayName} from './student-display-name.mjs';
 import {loadAdminLegacyMarks} from './assigned-legacy-marks.mjs';
 import {prepareLegacyDraftPrefill,legacyDraftPrefillStatus} from './legacy-draft-prefill.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
-import {prepareLegacySettingsEditor,explainLegacySettingsReview} from './preview-v46-mark-settings-migration.mjs';
+import {prepareLegacySettingsEditor,prepareReviewableLegacySettingsEditor,explainLegacySettingsReview} from './preview-v46-mark-settings-migration.mjs';
 import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
@@ -181,7 +181,7 @@ $('loadLegacySettings').onclick=async()=>{
   const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',selectedSchoolId,'mark_settings'),api.where('classGroup','==',group),api.limit(201)));check();
   if(!Array.isArray(snap.docs)||snap.docs.length>200)throw Error('Legacy settings exceed class group limit');
   const records=snap.docs.map(d=>{if(d.ref?.path!==undefined&&d.ref.path!=='schools/'+selectedSchoolId+'/mark_settings/'+d.id)throw Error('Foreign legacy settings path');return {id:d.id,fields:d.data()}});
-  const result=prepareLegacySettingsEditor({schoolId:selectedSchoolId,classId,subjectId,examId,subjects,records});
+  const result=prepareReviewableLegacySettingsEditor({schoolId:selectedSchoolId,classId,subjectId,examId,subjects,records});
   // Six bounded, server-only canonical ID checks; advisory only, never select terms or authorize writes.
   const terms=['weekly','monthly','1st','2nd','3rd','final'];
   const coverage=await Promise.all(terms.map(async term=>{
@@ -191,6 +191,7 @@ $('loadLegacySettings').onclick=async()=>{
   }));
   await verify();check();
   if($('newSettingsComponents').value.trim()&&!window.confirm('हाल फाराममा भएका शीर्षक र पूर्णाङ्कलाई पुरानो Settings ले बदल्ने? कुनै अभिलेख Save हुँदैन।')){ $('legacySettingsStatus').textContent='पुरानो Settings लोड रद्द भयो।';return; }
+  if(result.equivalentSources===true&&!window.confirm('मूल विषय '+result.sourceSubject+' का सबै प्राथमिकता प्राप्त Settings को शीर्षक र पूर्णाङ्क समान छन्। साझा सेटिङ फाराममा भर्ने? मूल अभिलेख परिवर्तन वा Save हुँदैन।')){ $('legacySettingsStatus').textContent='समान स्रोतको समीक्षा रद्द भयो।';return; }
   $('newSettingsComponents').value=result.settings.components.map(c=>[c.key,c.name,c.fullMarks].join(',')).join('\n');
   legacySettingsLoaded=true;
   $('legacyTermCoverage').textContent='Existing: '+(coverage.filter(x=>x.exists).map(x=>x.term).join(', ')||'—')+' | Missing: '+(coverage.filter(x=>!x.exists).map(x=>x.term).join(', ')||'—');
@@ -253,14 +254,14 @@ async function readLegacyClassPreview(){
   if(existing.some(r=>r.fields.subjectId===subject.id||r.id===classId+'_'+subject.id+'_'+examId)){row.status='Existing — protected';rows.push(row);continue}
   let candidate;
   const input={schoolId:selectedSchoolId,classId,subjectId:subject.id,examId,subjects,records};
-  try{candidate=prepareLegacySettingsEditor(input)}catch(error){
+  try{candidate=prepareReviewableLegacySettingsEditor(input)}catch(error){
    const detail=explainLegacySettingsReview(input,error);
    row.source=detail.notice+(detail.sources.length?' '+detail.sources.map(s=>s.name+': '+(s.invalid?'अमान्य':s.components.map(c=>c.name+' / '+c.fullMarks).join(' | ')+'; Full Marks: '+s.fullMarks)).join(' ; '):'');
    rows.push(row);continue
   }
   const snap=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',candidate.settings.id));check();
   if(snap.exists()){row.status='Existing — protected';rows.push(row);continue}
-  rows.push({...row,status:'Ready',source:candidate.sourceSubject+' ('+candidate.sourceScope+')',sourceId:candidate.sourceId,settings:candidate.settings});
+  rows.push({...row,status:'Ready',source:candidate.sourceSubject+' ('+candidate.sourceScope+(candidate.equivalentSources?' — समान प्रमाणित स्रोत, Admin समीक्षा आवश्यक':'')+')',sourceId:candidate.sourceId,sourceIds:candidate.sourceIds??[candidate.sourceId],settings:candidate.settings});
  }
  await verify();check();return rows;
 }
@@ -295,7 +296,7 @@ $('createLegacyClass').onclick=async()=>{
  try{
   const fresh=await readLegacyClassPreview();
   if(attempt!==epoch||actor!==member)throw Error('Session changed');
-  for(const row of rows){const now=fresh.find(r=>r.subjectId===row.subjectId);if(!now||now.status!=='Ready'||now.sourceId!==row.sourceId||JSON.stringify(now.settings)!==JSON.stringify(row.settings))throw Error('Settings or source changed; review again')}
+  for(const row of rows){const now=fresh.find(r=>r.subjectId===row.subjectId);if(!now||now.status!=='Ready'||JSON.stringify(now.sourceIds??[now.sourceId])!==JSON.stringify(row.sourceIds??[row.sourceId])||now.source!==row.source||JSON.stringify(now.settings)!==JSON.stringify(row.settings))throw Error('Settings or source changed; review again')}
   const result=await createNewSubjectExamSettings({db,api,actor:member,settings:rows[0].settings,additionalSubjects:rows.slice(1).map(r=>r.settings)});
   if(attempt===epoch&&actor===member){
    const created=new Set(rows.map(r=>r.subjectId));

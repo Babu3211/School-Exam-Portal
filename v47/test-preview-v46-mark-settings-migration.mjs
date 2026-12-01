@@ -83,3 +83,31 @@ console.log('PASS normalized legacy class identity: exact precedence, duplicates
   assert.deepEqual(explainLegacySettingsReview({...args,records:[{...records[0],fields:{...records[0].fields,schoolId:'99999'}},records[1]]},error).sources,[]);
   console.log('PASS unresolved Settings review: duplicate bilingual sources visible without selecting, primary derived maximum correct, missing/foreign data protected');
  }
+
+
+{
+ const {prepareReviewableLegacySettingsEditor}=await import('./preview-v46-mark-settings-migration.mjs');
+ const schoolId='12345',classId='2',subjectId='sero',examId='1st';
+ const subjects=[{id:subjectId,name:'Hamro Serofero',active:true}];
+ const parts=[{name:'No. of Learning Achievement',fullMarks:33},{name:'Full Marks',fullMarks:132},{name:'Obtained Learning Achievement',fullMarks:132}];
+ const records=['Hamro Serofero','सेरोफेरो'].map((subject,i)=>({id:'old'+i,fields:{schoolId,classGroup:'1-3',className:classId,subject,components:parts,totalFullMarks:297}}));
+ const args={schoolId,classId,subjectId,examId,subjects,records};
+ const before=structuredClone(args);
+ const result=prepareReviewableLegacySettingsEditor(args);
+ assert.equal(result.equivalentSources,true);
+ assert.equal(result.sourceId,null);assert.deepEqual(result.sourceIds,['old0','old1']);
+ assert.deepEqual(result.settings.components.map(c=>c.fullMarks),[33,132]);
+ assert.equal(result.writeAuthorized,false);assert.equal(result.requiresManualApproval,true);
+ assert.deepEqual(prepareReviewableLegacySettingsEditor({...args,records:[...records].reverse()}),result);
+ assert.deepEqual(args,before);
+ assert.throws(()=>prepareLegacySettingsEditor(args),/Multiple preferred/);
+ const changed=structuredClone(records);changed[1].fields.components=[{name:parts[0].name,fullMarks:30},{name:parts[1].name,fullMarks:120},{name:parts[2].name,fullMarks:120}];changed[1].fields.totalFullMarks=270;
+ assert.throws(()=>prepareReviewableLegacySettingsEditor({...args,records:changed}),/Multiple preferred/);
+ const invalid=structuredClone(records);invalid[1].fields.totalFullMarks=0;
+ assert.throws(()=>prepareReviewableLegacySettingsEditor({...args,records:invalid}),/Multiple preferred/);
+ assert.throws(()=>prepareReviewableLegacySettingsEditor({...args,records:[...records,{id:'bad',fields:{...records[0].fields,className:'unknown'}}]}),/Invalid legacy class-specific/);
+ assert.throws(()=>prepareReviewableLegacySettingsEditor({...args,records:[...records,{id:'foreign',fields:{...records[0].fields,schoolId:'99999'}}]}),/Foreign/);
+ const group={id:'group',fields:{...records[0].fields,className:'',components:changed[1].fields.components,totalFullMarks:270}};
+ assert.deepEqual(prepareReviewableLegacySettingsEditor({...args,records:[group,...records]}).sourceIds,['old0','old1']);
+ console.log('PASS Admin review of identical bilingual settings without source selection; conflicting, invalid and foreign sources refused; strict editor unchanged');
+}
