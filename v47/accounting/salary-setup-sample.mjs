@@ -2,11 +2,14 @@
 import {APPOINTMENT_TYPES,TEACHER_SCALE_2083,PAYROLL_COMPONENTS,makePayroll2083Draft,monthIndex} from './nepal-payroll-2083.mjs';
 import {createSalaryScaleRevisionBook} from './salary-scale-revisions.mjs';
 export const SAMPLE_SALARY_SCOPE=Object.freeze({schoolId:'000000000',fiscalYear:'2083/84'});
-const staff=Object.entries(APPOINTMENT_TYPES).map(([type,name])=>Object.freeze({id:'sample-'+type,appointment:type,name:'नमुना '+name,schoolId:SAMPLE_SALARY_SCOPE.schoolId,active:true}));
+const sampleStaff=Object.entries(APPOINTMENT_TYPES).map(([type,name])=>Object.freeze({id:'sample-'+type,appointment:type,name:'नमुना '+name,schoolId:SAMPLE_SALARY_SCOPE.schoolId,active:true}));
 const months=Array.from({length:12},(_,i)=>(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0'));
 const deny=()=>{throw Error('नमुना तलब सेटिङ मिलेन।');};
 const scopeMatches=o=>o?.schoolId===SAMPLE_SALARY_SCOPE.schoolId&&o?.fiscalYear===SAMPLE_SALARY_SCOPE.fiscalYear;
-export function createSalarySetupSample(){
+export function createSalarySetupSample({registeredStaff=null}={}){
+ if(registeredStaff!==null&&(!Array.isArray(registeredStaff)||registeredStaff.length>200||new Set(registeredStaff.map(p=>p?.id)).size!==registeredStaff.length||registeredStaff.some(p=>!p||typeof p.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(p.id)||typeof p.name!=='string'||!p.name.trim()||p.name.length>160||!Object.hasOwn(APPOINTMENT_TYPES,p.appointment)||p.active!==true)))deny();
+ // Registered identity is a read-only projection. Calculation stays in synthetic scope, memory only.
+ const staff=registeredStaff===null?sampleStaff:registeredStaff.map(({id,name,appointment})=>Object.freeze({id,name,appointment,schoolId:SAMPLE_SALARY_SCOPE.schoolId,active:true}));
  const rows=new Map(),scaleBook=createSalaryScaleRevisionBook();
  function request(route,input){
   if(!scopeMatches(input))deny();
@@ -17,7 +20,7 @@ export function createSalarySetupSample(){
   if(route!=='payroll/profile/transaction'||!['create','edit'].includes(input.action)||!/^[-A-Za-z0-9_]{1,128}$/.test(input.recordId))deny();
   const p=input.profile,old=rows.get(input.recordId),person=staff.find(s=>s.id===p?.staffId);
   if(!scopeMatches(p)||p.id!==input.recordId||p.version!==1||!person||p.appointment!==person.appointment||!Array.isArray(p.rules))deny();
-  if(input.action==='create'?(old||input.expectedRevision!==0||rows.size>=20):(!old||old.profile.staffId!==p.staffId||old.revision!==input.expectedRevision))deny();
+  if(input.action==='create'?(old||input.expectedRevision!==0||rows.size>=staff.length):(!old||old.profile.staffId!==p.staffId||old.revision!==input.expectedRevision))deny();
   // One sample profile for each demo person; never infer eligibility.
   if([...rows.values()].some(r=>r.id!==p.id&&r.profile.staffId===p.staffId))deny();
   const start=monthIndex(p.fromMonth),end=monthIndex(p.toMonth);if(start>end)deny();

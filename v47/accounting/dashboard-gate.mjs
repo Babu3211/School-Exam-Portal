@@ -22,7 +22,17 @@ try{
  ({auth,authSdk,db,api}=await connectSchoolFirebase());
  if(await verify()){
   authSdk.onAuthStateChanged(auth,user=>{if(user?.uid!==actor)deny();});
-  if(location.pathname.endsWith('/salary-setup-preview.html'))await import('./salary-setup-preview.mjs');else await import('./dashboard-preview.mjs');
+  if(location.pathname.endsWith('/salary-setup-preview.html')){
+   const module=await import('./salary-setup-preview.mjs');
+   const readStaff=async()=>{
+    if(!await verify())throw Error('School session no longer valid');
+    const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools/'+requestedSchool+'/staff'),api.orderBy('__name__'),api.limit(201)));
+    if(closed||auth.currentUser?.uid!==actor||sessionStorage.getItem(key)!==requestedSchool||!await verify())throw Error('School session changed');
+    if(snap.docs.length>200)throw Error('Salary roster exceeds preview limit');
+    return snap.docs.map(d=>{if(d.ref.path!=='schools/'+requestedSchool+'/staff/'+d.id)throw Error('Wrong school path');return {id:d.id,data:d.data()};});
+   };
+   await module.openSalarySetup({schoolId:requestedSchool,readStaff});
+  }else await import('./dashboard-preview.mjs');
   if(!closed){opened=true;root.inert=false;root.hidden=false;notice.hidden=true;}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void verify();});
   window.addEventListener('focus',()=>{void verify();});

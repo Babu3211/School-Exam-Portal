@@ -4,10 +4,21 @@ import {mountPayrollSettings} from './nepal-payroll-settings-ui.mjs';
 import {createSalarySetupSample,SAMPLE_SALARY_SCOPE} from './salary-setup-sample.mjs';
 import {TEACHER_SCALE_2083} from './nepal-payroll-2083.mjs';
 import {amountToPaisa} from './voucher-draft.mjs';
-const demo=createSalarySetupSample(),count=document.getElementById('sampleCount');
+import {projectRegisteredSalaryStaff} from './salary-registered-staff.mjs';
+export async function openSalarySetup({schoolId,readStaff}){
+ const status=document.getElementById('staffRosterStatus'),staffLink=document.getElementById('salaryStaffLink');
+ staffLink.href='../staff.html?schoolId='+encodeURIComponent(schoolId);
+ document.getElementById('salaryReloadStaff').addEventListener('click',()=>{if(confirm('सूची पुनः खोल्दा नमुना मस्यौदा हट्छ। जारी राख्ने?'))location.reload();});
+ let roster;
+ try{roster=projectRegisteredSalaryStaff({schoolId,staffDocuments:await readStaff()});}
+ catch{status.textContent='Teacher & Staff सूची रुजु भएन। पुनः खोल्नुहोस्।';return;}
+ status.textContent='Teacher & Staff दर्ता: '+roster.sourceCount+' · तलब सेटिङमा छान्न मिल्ने: '+roster.staff.length+' · विवरण रुजु गर्नुपर्ने: '+roster.excludedCount;
+ if(!roster.staff.length){status.textContent+='। पहिले Teacher & Staff मा कार्यरत कर्मचारी र नियुक्ति प्रकार मिलाउनुहोस्।';return;}
+ const demo=createSalarySetupSample({registeredStaff:roster.staff}),count=document.getElementById('sampleCount');
+ document.getElementById('scaleRevisionPanel').hidden=false;
 let busy=false;
 const context={scope:SAMPLE_SALARY_SCOPE,session:{role:'accountant'}};
-const refreshCount=()=>{count.textContent='नमुना सेटिङ: '+demo.count()+' / '+demo.staffCount+' कर्मचारी वर्ग';};
+const refreshCount=()=>{count.textContent='नमुना सेटिङ: '+demo.count()+' / '+demo.staffCount+' दर्ता भएका कर्मचारी';};
 const ui=mountPayrollSettings({sampleOnly:true,getContext:()=>context,isBusy:()=>busy,lock:value=>{busy=value;for(const el of document.querySelectorAll('#payrollSettings button'))el.disabled=value;},request:async(route,input)=>{const result=demo.request(route,input);refreshCount();return result;}});
 ui.show();document.getElementById('payrollSettings').open=true;refreshCount();document.getElementById('psLoad').click();
 
@@ -20,3 +31,5 @@ function showHistory(){const root=el('scaleRevisionHistory');root.replaceChildre
 el('scaleRevisionLevel').addEventListener('change',showScale);el('scaleRevisionMonth').addEventListener('change',showScale);
 el('scaleRevisionForm').addEventListener('submit',e=>{e.preventDefault();if(busy)return;try{const base=amountToPaisa(el('scaleRevisionBase').value.trim()),g=el('scaleRevisionGrade').value.trim(),grade=/^(?:0|0\.0{1,2})$/.test(g)?0:amountToPaisa(g),max=Number(el('scaleRevisionMax').value),reference=el('scaleRevisionReference').value.trim();if(!confirm('नमुना नयाँ तलबमान थप्दा खुला तलब फारम पुनः खुल्छ। पुराना सुरक्षित नमुना हिसाब बदलिँदैनन्। जारी राख्ने?'))return;demo.addScaleRevision({scaleId:el('scaleRevisionLevel').value,effectiveMonth:el('scaleRevisionMonth').value,basePaisa:base,gradePaisa:grade,maxGrades:max,reference});showHistory();el('scaleRevisionMessage').textContent='नयाँ नमुना संस्करण थपियो। पहिलेको तलबमान यथावत् छ।';el('psLoad').click();}catch(e){el('scaleRevisionMessage').textContent=e.message;}});
 showScale();showHistory();
+
+}

@@ -26,7 +26,7 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
  function options(target,rows,value){const o=typeof target==='string'?el(target):target;o.replaceChildren(...rows.map(r=>{const n=node('option',r.name);n.value=r.id;return n;}));if(value!==undefined)o.value=value;}
  function staffAppointment(p){return resolveStaffAppointment(p?.appointment??p?.appointmentType);}
  function filterStaff(){if(!catalog||edit)return;const category=val('psStaffFilter'),old=val('psStaff'),list=catalog.staff.filter(p=>!category||staffAppointment(p)===category);options('psStaff',list);if(list.some(p=>p.id===old))el('psStaff').value=old;syncAppointment();}
- function syncAppointment(){if(!catalog||edit)return;const person=catalog.staff.find(p=>p.id===val('psStaff')),type=staffAppointment(person);if(type){el('psAppointment').value=type;const suggested=suggestedPayBasis(type);if(suggested)el('psBasis').value=suggested;}updateFields();}
+ function syncAppointment(){if(!catalog||edit)return;const person=catalog.staff.find(p=>p.id===val('psStaff')),type=staffAppointment(person);if(type){el('psAppointment').value=type;const suggested=suggestedPayBasis(type);if(suggested)el('psBasis').value=suggested;}if(sampleOnly)el('psAppointment').disabled=true;updateFields();}
  function updateFields(){
   const govt=val('psBasis')==='annex7',baseScale=catalog?.scales.find(s=>s.id===val('psScale')),scale=sampleOnly&&baseScale&&val('psFrom')?findSalaryScaleForMonth(catalog.scaleRevisions??[],baseScale.id,val('psFrom')):baseScale;
   for(const id of ['psScaleField','psGradeField','psEligibilityField','psIncentiveField'])el(id).hidden=!govt;
@@ -84,7 +84,7 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
  function editProfile(r){
   if(isBusy()||!catalog)return;clearForm();edit=r;const p=r.profile;
   const fields={psStaff:p.staffId,psAppointment:p.appointment,psFrom:p.fromMonth,psTo:p.toMonth,psAppointmentRef:p.appointmentReference,psDecisionRef:p.payDecisionReference,psBasis:p.payBasis,psScale:p.scaleId,psGrade:p.earnedGrades,psEligibility:p.scaleEligibilityReference,psFixed:p.fixedPaisa===undefined?'':p.fixedPaisa/100,psIncentive:p.incentiveEligible?'yes':'no',psIncentiveRef:p.incentiveReference};
-  options('psStaff',catalog.staff);el('psStaffFilter').value='';el('psStaffFilter').disabled=true;for(const [id,v] of Object.entries(fields))if(v!==undefined)el(id).value=String(v);el('psStaff').disabled=true;p.rules.forEach(ruleRow);el('psCancel').hidden=false;el('psSave').textContent=sampleOnly?'नमुना संशोधन गर्नुहोस्':'संशोधन सुरक्षित गर्नुहोस्';updateFields();
+  options('psStaff',catalog.staff);el('psStaffFilter').value='';el('psStaffFilter').disabled=true;for(const [id,v] of Object.entries(fields))if(v!==undefined)el(id).value=String(v);el('psStaff').disabled=true;if(sampleOnly)el('psAppointment').disabled=true;p.rules.forEach(ruleRow);el('psCancel').hidden=false;el('psSave').textContent=sampleOnly?'नमुना संशोधन गर्नुहोस्':'संशोधन सुरक्षित गर्नुहोस्';updateFields();
  }
  async function commit(action,r,profile,reason){
   const c=getContext();if(!c||!page||isBusy())return;lock(true);
