@@ -317,7 +317,10 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
    await assert.rejects(loadSparkDraftReport(input),{code:'smss/report-settings-missing',missingSubjectCount:1});
    const extraPath=base+'/subjects/extra',extra=docs.get(extraPath);
    docs.set(extraPath,{...extra,active:false});
-   const grade=await loadSparkDraftReport(input);
+   const legacyGrade=await loadSparkDraftReport(input);
+   const grade=await loadSparkDraftReport({...input,configuredGrade:true});
+   assert.equal(grade.configuredGradePreview,true);
+   assert.equal(grade.summary.rows[0].gpa,legacyGrade.summary.rows[0].gpa);
    assert.equal(grade.subjectCount,2);assert.equal(grade.unconfiguredSubjectCount,0);assert.equal(grade.summary.rows[0].gpa,4);
    docs.set(extraPath,extra);
    for(const [sid,original,count] of specs){
@@ -334,3 +337,18 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
   }
  }
  console.log('PASS primary custom bilingual subjects, 30 class/term/language cases: configured marks subset, missing active Settings blocks grade, complete grade coverage, achievement maxima and XLSX');
+
+// Primary configured Grade Sheet handles a verified explicit absence without inventing a grade.
+{
+ const {prepareConfiguredGradeReview}=await import('./configured-grade-review.mjs');
+ const students=[{id:'a',schoolId,class:'4',active:true,nameEnglish:'Alpha'},{id:'b',schoolId,class:'4',active:true,nameEnglish:'Beta'}];
+ const subjects=[{id:'custom',schoolId,class:'4',active:true,name:'विद्यालयको विशेष विषय',creditHour:4}];
+ const bySubject=new Map([['custom',{components:[{key:'score',name:'Obtained Learning Achievement',fullMarks:548},{key:'count',name:'No. of Learning Achievement',fullMarks:137}],entries:[{studentId:'a',isAbsent:false,values:{count:125,score:400},totalObtained:525},{studentId:'b',isAbsent:true,values:null,totalObtained:0}]}]]);
+ const result=prepareConfiguredGradeReview({schoolId,school:{nameEnglish:'Synthetic School'},classNo:'4',term:'1st',students,subjects,bySubject});
+ assert.equal(result.summary.rows[0].subjects[0].summary.full,500);
+ assert.equal(result.summary.rows[0].subjects[0].summary.obtained,400);
+ assert.equal(result.summary.rows[0].gpa,3.6);assert.equal(result.summary.rows[1].gpa,null);
+ assert.match(result.ledger.body,/>Abs<\\/td>/);assert.equal(result.printFor('b').ready,false);
+ assert.match(result.printFor('a').html,/400 \\/ 500/);assert.equal(result.publicationAllowed,false);
+ console.log('PASS primary configured grade and print: arbitrary saved maxima, derived denominator, bilingual subject, absent row without fabricated GPA');
+}

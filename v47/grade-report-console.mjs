@@ -38,8 +38,8 @@ function clearReview(){
 // Default to school-configured V47 records, never silently fall back to
 // historical V46 component maxima. Primary grades retain count × 4 mapping.
 function selectSettingsReportSource(){
- const admin=actor?.role==='school_admin',secondary=/^(?:[6-9]|10)$/.test($('schoolClass').value);
- const source=reportMode==='grade'?(secondary?(admin?'configuredGradeDraft':'configuredGradeCommitted'):(admin?'draft':'sparkCommitted')):(admin?'configuredDraft':'configuredCommitted');
+ const admin=actor?.role==='school_admin',configuredClass=/^(?:[1-9]|10)$/.test($('schoolClass').value);
+ const source=reportMode==='grade'?(configuredClass?(admin?'configuredGradeDraft':'configuredGradeCommitted'):(admin?'draft':'sparkCommitted')):(admin?'configuredDraft':'configuredCommitted');
  const select=$('reportSource'),option=select.querySelector('option[value="'+source+'"]');
  if(!option||option.disabled)throw Error('Settings-based report source unavailable');
  select.value=source;
@@ -161,7 +161,7 @@ $('load').onclick=async()=>{
  try{
   await verifyAgain(member,seq,review,klass,term);
   const configuredGrade=['configuredGradeDraft','configuredGradeCommitted'].includes(source);
-  if(configuredGrade&&(reportMode!=='grade'||!/^(?:[6-9]|10)$/.test(klass)||source==='configuredGradeDraft'&&member.role!=='school_admin'))throw Error('Configured grade review requires Classes 6–10 and authorized report source');
+  if(configuredGrade&&(reportMode!=='grade'||!/^(?:[1-9]|10)$/.test(klass)||source==='configuredGradeDraft'&&member.role!=='school_admin'))throw Error('Configured grade review requires Classes 1–10 and authorized report source');
   const data=(source==='sparkCommitted'||source==='configuredCommitted'||source==='configuredGradeCommitted')?await loadSparkCommittedReport({configuredMarks:source==='configuredCommitted',configuredGrade,db,api,auth,actor:member,schoolId:member.schoolId,classNo:klass,term,assertCurrent:check,onProgress:s=>{check();$('progress').textContent=s}}):(source==='draft'||source==='reviewedDraft'||source==='configuredDraft'||source==='configuredGradeDraft')?await loadSparkDraftReport({requireReviewed:source==='reviewedDraft',configuredMarks:source==='configuredDraft',configuredGrade,db,api,auth,actor:member,schoolId:member.schoolId,classNo:klass,term,assertCurrent:check,onProgress:s=>{check();$('progress').textContent=s}}):source==='committed'
    ?await loadCommittedReportPreview({schoolId:member.schoolId,classNo:klass,term,
     getIdToken:()=>auth.currentUser.getIdToken(),fetchImpl:(...args)=>fetch(...args),assertCurrent:check})

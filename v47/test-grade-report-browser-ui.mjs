@@ -119,3 +119,5 @@ assert.match(ui,/admin\?'configuredDraft':'configuredCommitted'/);
 assert.match(ui,/selectSettingsReportSource\(\);resetExamSelection\(\);/);
 assert.match(ui,/schoolClass'\)\.onchange=\(\)=>\{if\(actor\)selectSettingsReportSource\(\)/);
 console.log('PASS Settings-based report source default; historical reference explicit and role gates retained');
+
+assert.match(ui,/configuredClass=\/\^\(\?:\[1-9\]\|10\)\$\//);
