@@ -18,8 +18,8 @@ def typed_school():return {"stringValue":SCHOOL}
 def rows_from_backup(data):
     rows=scoped.scoped(data)
     return {k:{i:f for i,f in v.items()} for k,v in rows.items()}
-def read_live(token):
-    stamp=(datetime.now(timezone.utc)-timedelta(seconds=10)).isoformat(timespec="microseconds").replace("+00:00","Z")
+def read_live(token,stamp=None):
+    stamp=stamp or (datetime.now(timezone.utc)-timedelta(seconds=10)).isoformat(timespec="microseconds").replace("+00:00","Z")
     req={p:r.backup.api_for(p,token) for p in (SOURCE,TARGET)}
     def list_docs(p,path,cap):
         prefix=r.dry.root(p)+path+"/"
@@ -143,17 +143,23 @@ def main():
     # Operator explicitly confirms current observed quota and exclusive V47
     # maintenance window. V46 remains readable, never written by this script.
     if input("Confirm restored backup, current quota, no concurrent V47 attendance/CDC edits; type MIGRATE "+str(count)+": ").strip()!="MIGRATE "+str(count):raise ValueError("Operator confirmation missing")
+    last_commit_time=None
     def reread():
-        _,fresh_school,fresh_students,fresh=read_live(token)
+        _,fresh_school,fresh_students,fresh=read_live(token,last_commit_time)
         if canonical(fresh_school)!=canonical(school) or canonical(fresh_students)!=canonical(students):raise ValueError("School or student inventory changed")
         return fresh
     import requests
     def commit(batch):
+        nonlocal last_commit_time
         response=requests.post("https://firestore.googleapis.com/v1/"+r.dry.root(TARGET)[:-1]+":commit",
           json={"writes":batch},headers={"Authorization":"Bearer "+token,"x-goog-user-project":TARGET},timeout=(10,60),allow_redirects=False)
         if response.status_code!=200:raise ValueError("Commit HTTP "+str(response.status_code))
         result=response.json()
-        if len(result.get("writeResults",[]))!=len(batch):raise ValueError("Commit outcome uncertain")
+        stamp=result.get("commitTime")
+        if len(result.get("writeResults",[]))!=len(batch) or not isinstance(stamp,str):raise ValueError("Commit outcome uncertain")
+        # Firestore server commit timestamp includes the last batch in the
+        # final consistent read, unlike the initial deliberately lagged time.
+        last_commit_time=stamp
     print("HISTORICAL MIGRATION RESULT:",json.dumps(execute(plan,live,reread,commit),sort_keys=True))
 if __name__=="__main__":
     try:main()
