@@ -17,3 +17,64 @@ match /accounting_years/{document=**} {
 match /accounting_audit/{document=**} {
   allow read, write: if false;
 }
+
+// Private ordinary voucher intake candidate: emulator only. No ledger writes.
+function intakeRole(sid, uid, role) {
+  let p = /databases/$(database)/documents/schools/$(sid)/accounting_members/$(uid);
+  return loggedIn() && activeSchool(sid) && exists(p)
+    && get(p).data.keys().hasOnly(['schoolId','uid','role','active'])
+    && get(p).data.schoolId == sid && get(p).data.uid == uid
+    && get(p).data.active == true && get(p).data.role == role;
+}
+function intakeId(id) { return id.matches('^[a-f0-9]{32}$'); }
+function intakeText(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+function intakeAccount(v) { return v is string && v.matches('^[A-Za-z0-9_-]{1,128}$'); }
+function intakePath(sid, id) {
+  return /databases/$(database)/documents/schools/$(sid)/accounting_intake/$(id);
+}
+function intakeReader(sid, d) {
+  return loggedIn() && d.schoolId == sid &&
+    ((d.makerUid == request.auth.uid && intakeRole(sid, request.auth.uid, 'accountant'))
+    || (d.approverUid == request.auth.uid && intakeRole(sid, request.auth.uid, 'approver')));
+}
+match /accounting_intake/{packetId} {
+  function validIntake() {
+    let d = request.resource.data;
+    let s = d.source;
+    return intakeId(packetId) && d.keys().hasAll(['schoolId','fiscalYear','packetId','makerUid','approverUid','source','createdAt','schema'])
+      && d.keys().hasOnly(['schoolId','fiscalYear','packetId','makerUid','approverUid','source','createdAt','schema'])
+      && d.schema == 'ordinary-intake-candidate-v1' && d.schoolId == sid
+      && sid.matches('^[0-9]{9}$') && d.fiscalYear == '2083/84' && d.packetId == packetId
+      && d.makerUid == request.auth.uid && intakeAccount(d.approverUid) && d.approverUid != d.makerUid
+      && intakeRole(sid, d.makerUid, 'accountant') && intakeRole(sid, d.approverUid, 'approver')
+      && d.createdAt == request.time
+      && s is map && s.keys().hasAll(['kind','amountPaisa','date','reference','cashAccountId','otherAccountId','description'])
+      && s.keys().hasOnly(['kind','amountPaisa','date','reference','cashAccountId','otherAccountId','description'])
+      && s.kind in ['income','expense'] && s.amountPaisa is int && s.amountPaisa > 0 && s.amountPaisa <= 1000000000000
+      && s.date is string && s.date.matches('^(2083-(0[4-9]|1[0-2])|2084-0[1-3])-(0[1-9]|[12][0-9]|3[0-2])$')
+      && intakeText(s.reference,100) && intakeText(s.description,300)
+      && intakeAccount(s.cashAccountId) && intakeAccount(s.otherAccountId) && s.cashAccountId != s.otherAccountId;
+  }
+  allow create: if loggedIn() && validIntake();
+  allow get: if intakeReader(sid, resource.data);
+  allow list, update, delete: if false;
+}
+match /accounting_intake_decisions/{packetId} {
+  function validDecision() {
+    let d = request.resource.data;
+    let p = intakePath(sid, packetId);
+    let packet = get(p).data;
+    return intakeId(packetId) && exists(p)
+      && d.keys().hasAll(['schoolId','fiscalYear','packetId','makerUid','approverUid','decision','createdAt'])
+      && d.keys().hasOnly(['schoolId','fiscalYear','packetId','makerUid','approverUid','decision','createdAt'])
+      && d.schoolId == sid && d.fiscalYear == '2083/84' && d.packetId == packetId
+      && packet.schoolId == sid && packet.fiscalYear == d.fiscalYear && packet.packetId == packetId
+      && packet.makerUid == d.makerUid && packet.approverUid == d.approverUid
+      && d.approverUid == request.auth.uid && d.approverUid != d.makerUid
+      && intakeRole(sid, d.makerUid, 'accountant') && intakeRole(sid, d.approverUid, 'approver')
+      && d.createdAt == request.time && d.decision in ['approve','reject'];
+  }
+  allow create: if loggedIn() && validDecision();
+  allow get: if exists(intakePath(sid, packetId)) && intakeReader(sid, get(intakePath(sid, packetId)).data);
+  allow list, update, delete: if false;
+}

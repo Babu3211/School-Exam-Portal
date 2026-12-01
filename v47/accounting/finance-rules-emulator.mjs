@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
-import {doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc} from 'firebase/firestore';
+import {doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,serverTimestamp} from 'firebase/firestore';
 // Only execute against an explicit demo emulator project. Never use live Firebase.
 const projectId='demo-smss-v47-accounting';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081')throw Error('Local accounting emulator required');
@@ -90,6 +90,49 @@ try{
   await no(setDoc(doc(db(uid),'schools/'+a+'/classes/2'),{schoolId:a}));
  }
  for(const uid of ['admin-1','teacher-1','viewer-1','super-1'])await yes(getDoc(doc(db(uid),'schools/'+a+'/classes/1')));
+
+ // Candidate private intake: synthetic only, no posting authority.
+ const packetId='a'.repeat(32),secondId='b'.repeat(32),thirdId='c'.repeat(32);
+ const intake=(sid,id)=>'schools/'+sid+'/accounting_intake/'+id;
+ const decision=(sid,id)=>'schools/'+sid+'/accounting_intake_decisions/'+id;
+ const packet=(id,o={})=>({schoolId:a,fiscalYear:'2083/84',packetId:id,makerUid:'maker-1',approverUid:'head-1',schema:'ordinary-intake-candidate-v1',createdAt:serverTimestamp(),source:{kind:'expense',amountPaisa:12345,date:'2083-04-01',reference:'SYNTHETIC-1',cashAccountId:'bank',otherAccountId:'expense',description:'Synthetic expense'},...o});
+ const approval=(id,o={})=>({schoolId:a,fiscalYear:'2083/84',packetId:id,makerUid:'maker-1',approverUid:'head-1',decision:'approve',createdAt:serverTimestamp(),...o});
+ const mk=db('maker-1'),hd=db('head-1');
+ await yes(setDoc(doc(mk,intake(a,packetId)),packet(packetId)));
+ for(const uid of ['maker-1','head-1'])await yes(getDoc(doc(db(uid),intake(a,packetId))));
+ for(const uid of ['audit-1','admin-1','teacher-1','viewer-1','super-1','other-maker','inactive-1','missing-user'])await no(getDoc(doc(db(uid),intake(a,packetId))));
+ await no(getDoc(doc(env.unauthenticatedContext().firestore(),intake(a,packetId))));
+ await no(getDocs(collection(hd,'schools/'+a+'/accounting_intake')));
+ await no(updateDoc(doc(mk,intake(a,packetId)),{'source.amountPaisa':1}));
+ await no(deleteDoc(doc(mk,intake(a,packetId))));
+ await no(setDoc(doc(hd,intake(a,secondId)),packet(secondId)));
+ await no(setDoc(doc(mk,intake(b,secondId)),packet(secondId)));
+ await no(setDoc(doc(mk,intake(a,secondId)),packet(secondId,{approverUid:'maker-1'})));
+ await no(setDoc(doc(mk,intake(a,secondId)),packet(secondId,{approverUid:'audit-1'})));
+ await no(setDoc(doc(mk,intake(a,secondId)),packet(secondId,{schoolId:b})));
+ await no(setDoc(doc(mk,intake(a,secondId)),packet(secondId,{source:{...packet(secondId).source,amountPaisa:-1}})));
+ await no(setDoc(doc(mk,intake(a,secondId)),packet(secondId,{source:{...packet(secondId).source,date:'2082-04-01'}})));
+ await no(setDoc(doc(mk,intake(a,secondId)),packet(secondId,{postingAuthorized:true})));
+ await no(setDoc(doc(mk,decision(a,packetId)),approval(packetId)));
+ await no(setDoc(doc(hd,decision(a,secondId)),approval(secondId)));
+ await no(setDoc(doc(hd,decision(a,packetId)),approval(packetId,{makerUid:'other-maker'})));
+ await no(setDoc(doc(hd,decision(a,packetId)),approval(packetId,{postingAuthorized:true})));
+ await yes(setDoc(doc(hd,decision(a,packetId)),approval(packetId)));
+ await yes(getDoc(doc(mk,decision(a,packetId))));
+ await yes(getDoc(doc(hd,decision(a,packetId))));
+ for(const uid of ['audit-1','admin-1','super-1','other-maker'])await no(getDoc(doc(db(uid),decision(a,packetId))));
+ await no(getDocs(collection(hd,'schools/'+a+'/accounting_intake_decisions')));
+ await no(updateDoc(doc(hd,decision(a,packetId)),{decision:'reject'}));
+ await no(deleteDoc(doc(hd,decision(a,packetId))));
+ await yes(setDoc(doc(mk,intake(a,secondId)),packet(secondId)));
+ await yes(setDoc(doc(hd,decision(a,secondId)),approval(secondId,{decision:'reject'})));
+ await yes(setDoc(doc(mk,intake(a,thirdId)),packet(thirdId)));
+ await env.withSecurityRulesDisabled(async ctx=>updateDoc(doc(ctx.firestore(),gp(a,'head-1')),{active:false}));
+ await no(getDoc(doc(hd,intake(a,thirdId))));
+ await no(setDoc(doc(hd,decision(a,thirdId)),approval(thirdId)));
+ await env.withSecurityRulesDisabled(async ctx=>updateDoc(doc(ctx.firestore(),gp(a,'head-1')),{active:true}));
+ await no(setDoc(doc(hd,yp(a)+'/records/'+packetId),{schoolId:a,amountPaisa:12345}));
+ await no(getDoc(doc(hd,yp(a)+'/records/r1')));
  await env.withSecurityRulesDisabled(async ctx=>updateDoc(doc(ctx.firestore(),gp(a,'maker-1')),{active:false}));
  await no(getDoc(doc(db('maker-1'),gp(a,'maker-1'))));
  console.log('PASS '+n+' Firebase emulator finance grant and locked-record assertions');
