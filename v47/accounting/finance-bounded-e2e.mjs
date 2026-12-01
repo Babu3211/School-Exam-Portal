@@ -1,3 +1,4 @@
+import {validatePayrollEvidenceBackup} from './finance-payroll-evidence-backup-preview.mjs';
 import {sealPayrollCoreBackup,previewEncryptedPayrollCoreRestore,previewEncryptedInventoryRestore} from './finance-encrypted-backup-preview.mjs';
 import {randomBytes as payrollBackupRandomBytes} from 'node:crypto';
 import {validatePayrollCoreBackup} from './finance-payroll-core-backup-preview.mjs';
@@ -430,6 +431,31 @@ try{
  await fe(maker,'teacherInsurance','create',0,{...proof,receiptReference:'DEMO-FUND-2',confirmedPaisa:20000});await fe(maker,'teacherInsurance','submit',1);await fe(head,'teacherInsurance','approve',2);
  feq((await fer(maker)).rows.find(x=>x.fundId==='savingsGrowth').record===null);feq((await db.collection(policyPath+'/fund_evidence_audit').get()).size===9);feq((await get(p.year)).revision===rev);await feno(()=>fer(outsider));
  console.log('PASS '+fundEvChecks+' fund evidence distinct schemes, exact totals, duplicate receipt, approval and privacy assertions');
+ // Reconcile actual synthetic approved bank/fund evidence, including returned
+ // and edited histories. No live credentials or actual financial records.
+ let evidenceBackupChecks=0;const ebk=x=>{assert.ok(x);evidenceBackupChecks++},ebn=fn=>{assert.throws(fn);evidenceBackupChecks++};
+ const evidenceBackupDocs=new Map();
+ for(const name of ['bank_evidence','bank_evidence_audit','bank_evidence_refs','fund_evidence','fund_evidence_audit','fund_evidence_refs']){
+  const snap=await db.collection(policyPath+'/'+name).get();
+  for(const d of snap.docs)evidenceBackupDocs.set(policyPath+'/'+name+'/'+d.id,d.data());
+ }
+ const evidenceBackupArgs={...scope,config:await get(policyPath),registers:(await db.collection(policyPath+'/registers').get()).docs.map(d=>d.data()),documents:evidenceBackupDocs};
+ const evidenceBackupBefore=structuredClone(evidenceBackupArgs),evidenceBackupReview=validatePayrollEvidenceBackup(evidenceBackupArgs);
+ ebk(evidenceBackupReview.bankCount===1);ebk(evidenceBackupReview.fundCount===2);ebk(evidenceBackupReview.approvedCount===3);ebk(evidenceBackupReview.auditCount===15);ebk(evidenceBackupReview.documentCount===21);
+ ebk(evidenceBackupReview.currentSnapshotsReconciled===true&&evidenceBackupReview.externalDepositVerified===false&&evidenceBackupReview.actualRestoreVerified===false);
+ const corruptEvidenceBackup=fn=>{const a=structuredClone(evidenceBackupArgs);fn(a);return a;};
+ ebn(()=>validatePayrollEvidenceBackup(corruptEvidenceBackup(a=>a.documents.get(policyPath+'/bank_evidence/2083-04').evidence.confirmedPaisa++)));
+ ebn(()=>validatePayrollEvidenceBackup(corruptEvidenceBackup(a=>a.documents.get(policyPath+'/fund_evidence/'+fundMonth+'_epf').snapshot.totalPaisa++)));
+ ebn(()=>validatePayrollEvidenceBackup(corruptEvidenceBackup(a=>a.documents.delete(policyPath+'/fund_evidence_audit/'+fundMonth+'_epf-r2'))));
+ ebn(()=>validatePayrollEvidenceBackup(corruptEvidenceBackup(a=>a.documents.get(policyPath+'/bank_evidence_audit/2083-04-r6').actorUid='bounded-maker')));
+ ebn(()=>validatePayrollEvidenceBackup(corruptEvidenceBackup(a=>a.documents.delete([...a.documents.keys()].find(k=>k.includes('/fund_evidence_refs/'))))));
+ ebn(()=>validatePayrollEvidenceBackup(corruptEvidenceBackup(a=>a.documents.get(policyPath+'/fund_evidence/'+fundMonth+'_epf').schoolId='000000052')));
+ ebn(()=>validatePayrollEvidenceBackup(corruptEvidenceBackup(a=>a.config.paymentDirectory.staffAccounts[0].accountNumber='00009998')));
+ ebn(()=>validatePayrollEvidenceBackup(corruptEvidenceBackup(a=>a.registers.splice(0,1))));
+ ebn(()=>validatePayrollEvidenceBackup(corruptEvidenceBackup(a=>a.documents.set(policyPath+'/unknown/doc',{...scope}))));
+ assert.deepEqual(evidenceBackupArgs,evidenceBackupBefore);evidenceBackupChecks++;
+ console.log('PASS '+evidenceBackupChecks+' authenticated synthetic bank/fund evidence backup reconciliation assertions');
+
  let journalEvChecks=0;const jok=x=>{assert.ok(x);journalEvChecks++},jdeny=async f=>{await assert.rejects(f);journalEvChecks++};
  const jr=(token,month)=>readPayrollJournalPreview({auth,db,idToken:token,request:{...scope,month}});
  const ja=await jr(maker,'2083-04');jok(ja.recognition.totalDebitPaisa===7566980);jok(ja.settledPaisa===7566980);jok(ja.outstandingPaisa===0);jok(ja.postingAuthorized===false);
