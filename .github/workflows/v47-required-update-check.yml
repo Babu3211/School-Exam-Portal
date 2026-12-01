@@ -21,4 +21,9 @@ jobs:
           node-version: '22'
       - run: node v47/test-required-update-policy.mjs
       - run: node --check v47/cutover/required-update.mjs && node --check v47/cutover/cutover-service-worker.js
+      - name: Real Chromium mandatory update and old-route tests (local only)
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.52.0
+          npx playwright install --with-deps chromium
+          node v47/cutover/test-required-update-browser.mjs
       - run: echo 'Staged only; no deployment, V46 changes, app installation or database writes.'
