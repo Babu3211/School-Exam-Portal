@@ -4,7 +4,7 @@ import {checkAccountingAccess} from './preview-access.mjs';
 const root=document.getElementById('accountingWorkspace'),notice=document.getElementById('accountingGate');
 const key='smss-v47-dashboard-school',requestedSchool=new URL(location.href).searchParams.get('schoolId');
 let auth,authSdk,db,api,opened=false,closed=false,checking=false,actor=null;
-function deny(){closed=true;root.hidden=true;root.inert=true;notice.hidden=false;notice.textContent='Accounting परीक्षण खोल्न V47 Dashboard बाट School Admin को रूपमा पुनः प्रवेश गर्नुहोस्।';if(opened)location.replace('../index.html');}
+function deny(){closed=true;root.hidden=true;root.inert=true;notice.hidden=false;notice.textContent=(location.pathname.endsWith('/salary-setup-preview.html')?'Salary Setup':'Accounting')+' परीक्षण खोल्न V47 Dashboard बाट School Admin को रूपमा पुनः प्रवेश गर्नुहोस्।';if(opened)location.replace('../index.html');}
 async function verify(){
  if(closed||checking)return false;
  checking=true;
@@ -22,7 +22,7 @@ try{
  ({auth,authSdk,db,api}=await connectSchoolFirebase());
  if(await verify()){
   authSdk.onAuthStateChanged(auth,user=>{if(user?.uid!==actor)deny();});
-  await import('./dashboard-preview.mjs');
+  if(location.pathname.endsWith('/salary-setup-preview.html'))await import('./salary-setup-preview.mjs');else await import('./dashboard-preview.mjs');
   if(!closed){opened=true;root.inert=false;root.hidden=false;notice.hidden=true;}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void verify();});
   window.addEventListener('focus',()=>{void verify();});

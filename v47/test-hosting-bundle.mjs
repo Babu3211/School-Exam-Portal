@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 execFileSync(process.execPath,['v47/build-hosting.mjs'],{stdio:'inherit'});
 const names=await readdir('v47/dist');
 const accountingNames=await readdir('v47/dist/accounting');
-const expectedAccounting=['dashboard-preview.html','dashboard-gate.mjs','preview-access.mjs','dashboard-preview.mjs','unified-preview.mjs','voucher-draft.mjs','advance-preview.mjs','deposit-preview.mjs','journal-preview.mjs','stock-salary-ui.mjs','inventory-preview.mjs','payroll-preview.mjs','review-ui.mjs','review-with-projection.mjs','review-preview.mjs','settings-preview.mjs','report-preview.mjs','bank-reconciliation-ui.mjs','bank-reconciliation-preview.mjs','transaction-import-ui.mjs','transaction-import-preview.mjs','finance-login.html','finance-login-console.mjs','finance-firebase-identity.mjs','finance-session.mjs'];
+const expectedAccounting=['salary-setup-preview.html','salary-setup-preview.mjs','salary-setup-sample.mjs','nepal-payroll-settings-ui.mjs','nepal-payroll-2083.mjs','dashboard-preview.html','dashboard-gate.mjs','preview-access.mjs','dashboard-preview.mjs','unified-preview.mjs','voucher-draft.mjs','advance-preview.mjs','deposit-preview.mjs','journal-preview.mjs','stock-salary-ui.mjs','inventory-preview.mjs','payroll-preview.mjs','review-ui.mjs','review-with-projection.mjs','review-preview.mjs','settings-preview.mjs','report-preview.mjs','bank-reconciliation-ui.mjs','bank-reconciliation-preview.mjs','transaction-import-ui.mjs','transaction-import-preview.mjs','finance-login.html','finance-login-console.mjs','finance-firebase-identity.mjs','finance-session.mjs'];
 assert.deepEqual([...accountingNames].sort(),[...expectedAccounting].sort(),'Only reviewed Accounting preview assets may be hosted');
 const publicNames=new Set([...names,...accountingNames.map(n=>'accounting/'+n)]);
 
@@ -62,5 +62,11 @@ const accountingPage=await readFile('v47/dist/accounting/dashboard-preview.html'
 assert(accountingPage.includes('id="accountingWorkspace" hidden inert'));
 assert(accountingPage.includes('src="./dashboard-gate.mjs"'));
 assert(hub.includes('href="./accounting/dashboard-preview.html"'));
+assert(hub.includes('href="./accounting/salary-setup-preview.html"'));
+const salaryPage=await readFile('v47/dist/accounting/salary-setup-preview.html','utf8');
+assert(salaryPage.includes('id="accountingWorkspace" hidden inert'));
+assert(salaryPage.includes('src="./dashboard-gate.mjs"'));
+assert(salaryPage.includes('वास्तविक डाटा नराख्नुहोस्'));
+assert(!accountingNames.includes('finance-persistent-emulator.html'));
 
 console.log('PASS V47 isolated hosting bundle smoke test ('+names.length+' public files)');

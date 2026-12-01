@@ -93,6 +93,12 @@ try{
   },{sid,email:uid+'@example.test',password});
  }
  const route=origin+'/accounting/dashboard-preview.html?schoolId='+sid;
+ const salaryRoute=origin+'/accounting/salary-setup-preview.html?schoolId='+sid;
+ const salaryDenied=await session(390,844);await salaryDenied.page.goto(salaryRoute);await salaryDenied.page.locator('#accountingGate').getByText('Salary Setup परीक्षण खोल्न',{exact:false}).waitFor();ok(await salaryDenied.page.locator('#accountingWorkspace').isHidden());await salaryDenied.context.close();
+ const salaryTeacher=await session(390,844);await schoolLogin(salaryTeacher.page,'browser-teacher');await salaryTeacher.page.goto(salaryRoute);await salaryTeacher.page.locator('#accountingGate').getByText('Salary Setup परीक्षण खोल्न',{exact:false}).waitFor();ok(await salaryTeacher.page.locator('#accountingWorkspace').isHidden());await salaryTeacher.context.close();
+ const salaryAdmin=await session(390,844),sp=salaryAdmin.page;await schoolLogin(sp,'browser-admin');await sp.goto(salaryRoute);await sp.locator('#psForm').waitFor();ok(await sp.locator('#psAppointment option').count()===20);ok(await sp.locator('#psStaff option').count()===20);ok(await sp.locator('#psScale option').count()===11);
+ await sp.locator('#psStaff').selectOption('sample-contract');await sp.locator('#psAppointment').selectOption('contract');await sp.locator('#psBasis').selectOption('fixed');await sp.locator('#psFixed').fill('30000');await sp.locator('#psAppointmentRef').fill('SAMPLE-APPOINTMENT');await sp.locator('#psDecisionRef').fill('SAMPLE-DECISION');await sp.locator('#psSave').click();await sp.locator('#psRows article').waitFor();ok((await sp.locator('#psRows').textContent()).includes('30,000.00'));ok(await sp.getByRole('button',{name:'सेटिङ स्वीकृतिका लागि पठाउनुहोस्'}).count()===0);ok(await sp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await sp.reload();await sp.locator('#psForm').waitFor();ok(await sp.locator('#psRows article').count()===0);ok(salaryAdmin.errors.length===0);await salaryAdmin.context.close();
+ console.log('PASS separate Salary Setup admin preview, all appointment types, sample-only save, no approval, refresh and mobile checks');
  const denied=await session(390,844);await denied.page.goto(route);
  await denied.page.locator('#accountingGate').getByText('Accounting परीक्षण खोल्न',{exact:false}).waitFor();
  ok(await denied.page.locator('#accountingWorkspace').isHidden());await denied.context.close();
