@@ -110,3 +110,6 @@ Accounting has 31 direct guarded menu links in four bilingual collapsible catego
 
 ## Private salary shortcuts and sample deep links
 23 bilingual shortcuts in the non-hosted loopback bounded finance emulator. They open the existing role-aware panels and select existing document types via the normal change handler, clearing old previews; they do not load, export, approve, or post. Auditor bank/letter links are hidden, existing access checks retained. Public salary preview awaits initial catalog loading before activating component links. Browser acceptance assertions added; full CI not confirmed. No production or data changes.
+
+## Salary document export isolation
+Sample salary XLSX exports now carry explicit fiscal year, selected month, document title and draft warning; generated through one pure workbook function. Switching to non-document or restricted routes hides and clears prior sample document preview and invalidates old download URLs. Added 36 workbook assertions across 12 months/3 document types plus real download browser checks and stale-link isolation. All data remain fictional; no official fund or bank import certification. Full CI remains unconfirmed.
