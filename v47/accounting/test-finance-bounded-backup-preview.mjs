@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {sealBoundedLedgerBackup,previewEncryptedBoundedLedgerRestore,previewEncryptedFinanceSandboxRestore} from './finance-encrypted-backup-preview.mjs';
 import {initializeBoundedYear,planBoundedOrdinary} from './finance-bounded-ordinary.mjs';
 import {subledgerTarget} from './finance-bounded-subledger.mjs';
 import {financeStoragePaths} from './finance-storage-plan.mjs';
@@ -44,3 +46,23 @@ no(()=>validateBoundedLedgerBackup(bad(d=>d.set(p.year+'/private_operator_receip
 no(()=>previewBoundedLedgerRestore({...args,schoolId:'111111111'}));no(()=>previewBoundedLedgerRestore({...args,targetDocuments:documents}));
 no(()=>previewBoundedLedgerRestore({...args,backupText:JSON.stringify({...JSON.parse(backupText),documents:[...JSON.parse(backupText).documents,JSON.parse(backupText).documents[0]]})}));
 console.log('PASS '+n+' bounded ledger backup replay, advance/deposit reconciliation, audit/reference integrity and no-overwrite assertions');
+
+const privateKey=randomBytes(32).toString('hex'),sealed=sealBoundedLedgerBackup({...input,privateKey}),second=sealBoundedLedgerBackup({...input,privateKey}),encryptedArgs={...scope,envelope:sealed,privateKey,targetDocuments};
+const er=previewEncryptedBoundedLedgerRestore(encryptedArgs);
+eq(er.summary,r.summary);eq(er.historyReplayed,true);eq(er.encryptedEnvelopeVerified,true);eq(er.auxiliaryIncluded,false);eq(er.fullProductionBackupVerified,false);eq(er.actualRestoreVerified,false);eq(er.executionAllowed,false);
+eq(sealed.includes(schoolId),false);eq(sealed.includes('pending-corrected'),false);eq(sealed.includes(privateKey),false);eq(JSON.parse(sealed).iv===JSON.parse(second).iv,false);
+eq(previewEncryptedBoundedLedgerRestore({...encryptedArgs,envelope:second}),er);
+no(()=>previewEncryptedBoundedLedgerRestore({...encryptedArgs,privateKey:randomBytes(32).toString('hex')}));
+no(()=>previewEncryptedBoundedLedgerRestore({...encryptedArgs,schoolId:'111111111'}));
+no(()=>previewEncryptedBoundedLedgerRestore({...encryptedArgs,fiscalYear:'2084/85'}));
+no(()=>previewEncryptedBoundedLedgerRestore({...encryptedArgs,targetDocuments:documents}));
+no(()=>previewEncryptedFinanceSandboxRestore(encryptedArgs));
+no(()=>previewEncryptedFinanceSandboxRestore({...encryptedArgs,envelope:JSON.stringify({...JSON.parse(sealed),format:'smss-encrypted-sandbox-backup-v1'})}));
+for(const field of ['iv','tag','ciphertext']){
+ const e=JSON.parse(sealed),b=Buffer.from(e[field],'base64');b[0]^=1;e[field]=b.toString('base64');
+ no(()=>previewEncryptedBoundedLedgerRestore({...encryptedArgs,envelope:JSON.stringify(e)}));
+}
+no(()=>sealBoundedLedgerBackup({...bad(d=>d.get(p.year).totals[0].debitPaisa++),privateKey}));
+no(()=>sealBoundedLedgerBackup({...bad(d=>d.set(p.year+'/auxiliary/payroll',{...scope})),privateKey}));
+eq(targetDocuments.size,1);eq(documents,original);
+console.log('PASS '+n+' bounded ledger replay and authenticated encryption assertions (cumulative)');
