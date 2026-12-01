@@ -966,5 +966,67 @@ try{
  iok((await get(other.year)).marker==='untouched');
  discoveredYearDocs.clear();await collectYearTree(db.doc(p.year));assert.deepEqual(discoveredYearDocs,fullYearDocs);ic++;
  console.log('PASS '+ic+' private intake atomic receipt, duplicate reference and replay rejection, and school isolation assertions');
+ // Capture both the ordinary ledger and the school-level proposal/decision
+ // collections, including approved-unposted and rejected proposals. The demo
+ // fixture is quiescent; this does not establish production snapshot consistency.
+ const {validateIntakeLedgerBackup}=await import('./finance-intake-backup-preview.mjs');
+ const {sealIntakeLedgerBackup,previewEncryptedIntakeLedgerRestore}=await import('./finance-encrypted-backup-preview.mjs');
+ const normalize=(path,data)=>{
+  if(path.startsWith(ip.school+'/accounting_intake/')||path.startsWith(ip.school+'/accounting_intake_decisions/')){
+   const t=data.createdAt;
+   assert.ok(t instanceof Timestamp);
+   return {...data,createdAt:{seconds:t.seconds,nanoseconds:t.nanoseconds}};
+  }
+  return data;
+ };
+ async function captureIntakeTree(database){
+  const captured=new Map();
+  async function visit(ref){
+   const snap=await ref.get();if(snap.exists)captured.set(ref.path,normalize(ref.path,snap.data()));
+   for(const col of await ref.listCollections())for(const child of await col.listDocuments())await visit(child);
+  }
+  await visit(database.doc(ip.year));
+  for(const name of ['accounting_intake','accounting_intake_decisions'])for(const ref of await database.collection(ip.school+'/'+name).listDocuments())await visit(ref);
+  return captured;
+ }
+ const captured=await captureIntakeTree(db),review=validateIntakeLedgerBackup({...intakeScope,documents:captured});
+ assert.equal(review.proposalCount,3);assert.equal(review.decisionCount,3);assert.equal(review.receiptCount,1);
+ assert.equal(review.approvedNotPostedCount,1);assert.equal(review.summary.incomePaisa,12345);
+ const keyBytes=payrollBackupRandomBytes(32),key=keyBytes.toString('hex');
+ const restoreApp=initializeApp({projectId:'demo-smss-v47-accounting-restore'},'isolated-intake-restore'),restoreDb=getFirestore(restoreApp);
+ let clear,first,last;
+ try{
+  const encrypted=sealIntakeLedgerBackup({...intakeScope,documents:captured,privateKey:key});
+  const target=await captureIntakeTree(restoreDb);
+  assert.equal(target.size,0);
+  const args={...intakeScope,envelope:encrypted,privateKey:key,targetDocuments:target};
+  assert.equal(previewEncryptedIntakeLedgerRestore(args).encryptedEnvelopeVerified,true);
+  const e=JSON.parse(encrypted),decipher=createDecipheriv('aes-256-gcm',keyBytes,Buffer.from(e.iv,'base64'));
+  decipher.setAAD(Buffer.from(JSON.stringify([e.format,intakeSchool,fiscalYear,'synthetic-only','AES-256-GCM'])));
+  decipher.setAuthTag(Buffer.from(e.tag,'base64'));
+  first=decipher.update(Buffer.from(e.ciphertext,'base64'));last=decipher.final();clear=Buffer.concat([first,last]);
+  const recovered=new Map(JSON.parse(clear.toString('utf8')).documents);
+  assert.deepEqual(recovered,captured);
+  const batch=restoreDb.batch();
+  assert.ok(recovered.size<=200);
+  for(const [path,data] of recovered){
+   const inEvidence=path.startsWith(ip.school+'/accounting_intake/')||path.startsWith(ip.school+'/accounting_intake_decisions/');
+   assert.ok(inEvidence||path===ip.year||path.startsWith(ip.year+'/'));
+   batch.create(restoreDb.doc(path),inEvidence?{...data,createdAt:new Timestamp(data.createdAt.seconds,data.createdAt.nanoseconds)}:data);
+  }
+  await batch.commit();
+  const restored=await captureIntakeTree(restoreDb);
+  assert.deepEqual(restored,captured);
+  assert.deepEqual(validateIntakeLedgerBackup({...intakeScope,documents:restored}),review);
+  assert.throws(()=>previewEncryptedIntakeLedgerRestore({...args,targetDocuments:restored}));
+  const duplicate=restoreDb.batch();duplicate.create(restoreDb.doc(proposalPath(pid)),{marker:'must-not-overwrite'});
+  await assert.rejects(()=>duplicate.commit());
+  assert.deepEqual(await captureIntakeTree(restoreDb),captured);
+  assert.deepEqual(await captureIntakeTree(db),captured);
+  assert.deepEqual((await restoreDb.doc(other.year).get()).data(),{marker:'isolated-untouched'});
+  assert.deepEqual((await db.doc(other.year).get()).data(),{marker:'untouched'});
+  console.log('PASS isolated private intake encrypted recovery drill: '+restored.size+' documents, exact timestamps, ledger and evidence reconciliation, duplicate refusal and school isolation');
+ }finally{keyBytes.fill(0);clear?.fill(0);first?.fill(0);last?.fill(0);await restoreDb.terminate();await deleteApp(restoreApp);}
+
  }
 }finally{for(const a of apps)await deleteClient(a);await db.terminate();await deleteApp(app);}
