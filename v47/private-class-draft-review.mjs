@@ -7,6 +7,7 @@ import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs'
 import {loadDraftRoster,sameDraftRoster,recheckDraftRosterTransaction} from './draft-roster-source.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
+import {verifyStoredTeacherClassDraft,sameTeacherDraftEntries} from './teacher-class-draft.mjs';
 
 // Rules require the immutable review to equal the exact source Draft, not
 // merely normalized marks. Compare Firestore timestamps at nanosecond
@@ -19,7 +20,7 @@ export function sameDraftSnapshot(a,b){
 }
 
 
-export async function savePrivateClassReview({db,api,auth,actor,schoolId,classId,subjectId,examId,expectedRevision,confirmed=false,assertCurrent}){
+export async function savePrivateClassReview({db,api,auth,actor,schoolId,classId,subjectId,examId,expectedRevision,confirmed=false,expectedDraftSnapshot=null,expectedTeacherReview=null,assertCurrent}){
  validateSchoolId(schoolId);
  const uid=auth?.currentUser?.uid;
  if(!uid||actor?.uid!==uid||actor.schoolId!==schoolId||actor.role!=='school_admin'||actor.active!==true||typeof assertCurrent!=='function'||confirmed!==true||!Number.isSafeInteger(expectedRevision)||expectedRevision<1||expectedRevision>1000000001)throw Error('Explicit School Admin review of current Draft required');
@@ -40,9 +41,30 @@ export async function savePrivateClassReview({db,api,auth,actor,schoolId,classId
   const sc=school.data(),mem=member.data(),sub=subject.data(),config=settings.data(),draft=source.data();
   if(!school.exists()||sc?.id!==schoolId||sc.active!==true||!member.exists()||mem?.uid!==uid||mem.schoolId!==schoolId||mem.active!==true||mem.role!=='school_admin')throw Error('Active School Admin required');
   if(!subject.exists()||sub?.schoolId!==schoolId||sub.class!==classId||sub.active!==true||!settings.exists()||config?.id!==id)throw Error('Active subject and settings required');
-  validateConfiguredMarkComponents(config,scope);
+  const components=validateConfiguredMarkComponents(config,scope);
   if(!source.exists()||draft?.revision!==expectedRevision)throw Error('Draft revision changed; reload');
-  verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId:id},expectedStudentIds:ids,stored:draft});
+  if(expectedDraftSnapshot!==null&&!sameDraftSnapshot(expectedDraftSnapshot,draft))throw Error('Reviewed Admin Draft snapshot changed; reload');
+  const current=verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId:id},expectedStudentIds:ids,stored:draft});
+  // The same-page Teacher review pins the source at confirmation. Re-read
+  // the teacher, assignment and source within the SAME transaction as the
+  // private review creation; even an otherwise valid newer revision must stop.
+  if(expectedTeacherReview!==null){
+   const t=expectedTeacherReview,teacherUid=t.teacherUid;
+   if(expectedDraftSnapshot===null||t.found!==true||t.reviewOnly!==true||t.publicationAllowed!==false||
+      Object.entries(scope).some(([k,v])=>t[k]!==v)||typeof teacherUid!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(teacherUid)||
+      !Number.isSafeInteger(t.revision)||t.revision<1||t.rosterCount!==ids.length||!Array.isArray(t.entries)||!sameMarkJson(t.components,components))
+     throw Error('Teacher review snapshot or Settings changed; reload');
+   const [teacher,duty,teacherDraft]=await Promise.all([tx.get(ref('members',teacherUid)),tx.get(ref('teacher_assignments',[schoolId,teacherUid,classId,subjectId].join(':'))),tx.get(ref('teacher_mark_drafts',teacherUid,'class_drafts',id))]);check();
+   const m=teacher.data(),a=duty.data(),stored=teacherDraft.data();
+   if(!teacher.exists()||m?.uid!==teacherUid||m.schoolId!==schoolId||m.role!=='teacher'||m.active!==true||
+      !duty.exists()||a?.uid!==teacherUid||a.schoolId!==schoolId||a.classId!==classId||a.subjectId!==subjectId||a.active!==true||
+      !teacherDraft.exists()||stored?.revision!==t.revision)throw Error('Teacher Draft or assignment changed; reload');
+   const verified=verifyStoredTeacherClassDraft({...scope,actor:{uid:teacherUid,schoolId,role:'teacher',active:true},settings:{...config,settingsId:id},expectedStudentIds:ids,stored});
+   const reviewed=t.entries.map(({studentName,...entry})=>entry);
+   if(!sameTeacherDraftEntries(verified.entries,reviewed))throw Error('Teacher Draft marks changed; reload');
+   const byId=new Map(current.entries.map(entry=>[entry.studentId,entry]));
+   if(verified.entries.some(entry=>!sameMarkJson(entry,byId.get(entry.studentId))))throw Error('Admin Draft no longer matches reviewed Teacher Draft');
+  }
   await recheckDraftRosterTransaction({tx,api,db,school,schoolId,classId,roster:initialRoster});check();
   if(review.exists()){
    const old=review.data();

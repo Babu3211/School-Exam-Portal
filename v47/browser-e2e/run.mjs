@@ -820,6 +820,27 @@ try{
     page.once('dialog',d=>d.dismiss());await page.locator('#approveMatchingDraft').click();
     await wait(page,()=>document.getElementById('privateReviewStatus').textContent.includes('समीक्षा रद्द'));
     assert.equal((await db.doc(teacherReviewPath).get()).exists,false);
+    // Simulate a real concurrent teacher edit while the confirmation dialog
+    // is open. The transaction must reject even unchanged marks at revision 2.
+    const priorTeacher=(await db.doc(teacherDraft).get()).data();
+    try{
+     page.once('dialog',async d=>{await db.doc(teacherDraft).update({revision:2});await d.accept()});
+     await page.locator('#approveMatchingDraft').click();
+     await wait(page,()=>document.getElementById('privateReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भएन'));
+     assert.equal((await db.doc(teacherReviewPath).get()).exists,false);
+     assert.deepEqual((await db.doc(adminDraft).get()).data(),priorDraft);
+     assert.deepEqual((await db.doc(officialPointer).get()).data(),priorPointer);
+    }finally{await db.doc(teacherDraft).set(priorTeacher)}
+    await page.locator('#review').click();await wait(page,()=>!document.getElementById('approveMatchingDraft').disabled);
+    // Privileged maintenance could change a snapshot without bumping its
+    // revision; exact nanosecond timestamp equality must still refuse it.
+    try{
+     page.once('dialog',async d=>{await db.doc(adminDraft).update({updatedAt:new Date(0)});await d.accept()});
+     await page.locator('#approveMatchingDraft').click();
+     await wait(page,()=>document.getElementById('privateReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भएन'));
+     assert.equal((await db.doc(teacherReviewPath).get()).exists,false);
+    }finally{await db.doc(adminDraft).set(priorDraft)}
+    await page.locator('#review').click();await wait(page,()=>!document.getElementById('approveMatchingDraft').disabled);
     page.once('dialog',d=>d.accept());await page.locator('#approveMatchingDraft').click();
     await wait(page,()=>document.getElementById('privateReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
     const saved=(await db.doc(teacherReviewPath).get()).data();
@@ -834,7 +855,7 @@ try{
     assert.equal(await page.locator('#approveMatchingDraft').isDisabled(),true);
     await page.locator('#examId').selectOption('final');
     await page.locator('#review').click();await wait(page,()=>!document.getElementById('approveMatchingDraft').disabled);
-    console.log('PASS same-page Teacher to Admin Draft private review: explicit cancel/confirm, exact saved snapshot, repeat preserved, term reset, official pointer unchanged');
+    console.log('PASS same-page Teacher to Admin Draft private review: explicit cancel/confirm, concurrent Teacher revision and Admin snapshot changes rejected, exact saved snapshot, repeat preserved, term reset, official pointer unchanged');
    }finally{await db.doc(teacherReviewPath).delete()}
    assert.deepEqual((await page.locator('#reviewRows tr').first().locator('td').allTextContents()).slice(-3),['5','18','18']);
    const teacherReviewDownload=page.waitForEvent('download',{timeout:30000});

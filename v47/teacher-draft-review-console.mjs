@@ -252,13 +252,14 @@ $('approveMatchingDraft').onclick=async()=>{
   const fresh=await loadSchoolAdminTeacherDraftReview({db,api:serverApi,auth,actor:selected,schoolId:id,...selection,assertSession:check});check();
   if(!fresh.found||fresh.revision!==source.revision||!sameMarkJson(fresh.entries,source.entries)||!sameMarkJson(fresh.components,source.components))throw Error('Teacher Draft changed; review again');
   const target=await api.getDocFromServer(api.doc(db,'schools',id,'class_mark_drafts',completeClassDraftId(scope)));check();
-  const comparison=compareAdminDraftToTeacherReview(fresh,target.exists()?target.data():null);
+  const expectedDraftSnapshot=target.exists()?target.data():null;
+  const comparison=compareAdminDraftToTeacherReview(fresh,expectedDraftSnapshot);
   if(!comparison.exists||!comparison.valid||comparison.revision!==expectedRevision||comparison.differences!==0)throw Error('Matching Admin Draft changed; review again');
   await reverifyAdmin(selected.uid,id);check();
   if(!window.confirm('कक्षा '+scope.classId+' / '+fresh.subjectName+' / '+scope.examId+' / '+fresh.rosterCount+' विद्यार्थी / Admin Draft Revision '+expectedRevision+' को समीक्षा सुरक्षित गर्ने? यसले आधिकारिक अङ्क प्रकाशन गर्दैन।')){show('समीक्षा रद्द भयो। कुनै अङ्क प्रकाशन भएको छैन।');return}
   check();
   const args={db,api:serverApi,auth,actor:selected,...scope,expectedRevision,assertCurrent:check};
-  const saved=await savePrivateClassReview({...args,confirmed:true});check();
+  const saved=await savePrivateClassReview({...args,confirmed:true,expectedDraftSnapshot,expectedTeacherReview:fresh});check();
   if(saved.reviewReverified!==true)throw Error('Saved review requires reload and verification');
   const verified=await loadCurrentPrivateClassReview(args);check();
   show('Revision '+verified.revision+' — '+verified.rosterCount+' विद्यार्थीको निजी समीक्षा पुष्टि भयो। छुट्टै मालिकको स्वीकृति र GitHub जाँचपछि मात्र प्रकाशन।');
