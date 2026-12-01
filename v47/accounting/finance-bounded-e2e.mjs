@@ -550,7 +550,7 @@ try{
  const mayReview=await prep(fundMonth,1);const mayPost=await apply(mayReview);pk(mayPost.expenseDeltaPaisa===7666980);pk(mayPost.liabilityDeltaPaisa===30000);
  const late={...proof,depositDate:'2083-06-01',receiptReference:'DEMO-FUND-3',confirmedPaisa:30000};
  await fe(maker,'savingsGrowth','create',0,late);await fe(maker,'savingsGrowth','submit',1);await fe(head,'savingsGrowth','approve',2);
- const later=await apply(await prep(fundMonth,2));pk(later.expenseDeltaPaisa===0);pk(later.bankDeltaPaisa===30000);pk(later.liabilityDeltaPaisa===-30000);pk(later.postflightVerified);
+ const lateReview=await prep(fundMonth,2);const later=await apply(lateReview);pk(later.expenseDeltaPaisa===0);pk(later.bankDeltaPaisa===30000);pk(later.liabilityDeltaPaisa===-30000);pk(later.postflightVerified);
  const saved=await get(statePath);pk(saved.revision===3);pk(saved.totals.expensePaisa===15233960);pk(saved.totals.outstandingPaisa===0);pk(saved.totals.trialBalance.balanced===true);
  pk((await db.collection(receipts).get()).size===3);assert.deepEqual(await get(p.year),chart);postChecks++;
  pk(!JSON.stringify(saved).includes('00001234'));pk((await get(other.year)).marker==='untouched');
@@ -769,6 +769,40 @@ try{
  prbno(()=>validatePrivatePostingBackup(corruptPostingBackup(a=>a.documents.get(statePath).totals.expensePaisa++)));
  prbno(()=>validatePrivatePostingBackup(corruptPostingBackup(a=>a.mapping=a.mapping.slice(0,-1))));
  const ordinaryReceiptPath=[...privatePostingDocs.keys()].find(k=>k.startsWith(p.year+'/private_operator_receipts/'));
+ // Recheck receipt MACs against independently retained ORIGINAL synthetic
+ // requests. These keys/requests are fixture-only, never backup exports.
+ // A MAC proves integrity under its key, not identity or legal signature.
+ const {createHmac:receiptHmac,timingSafeEqual:receiptEqual}=await import('node:crypto');
+ const canonicalProof=v=>Array.isArray(v)?v.map(canonicalProof):v!==null&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonicalProof(v[k])])):v;
+ const equalMac=(a,b)=>typeof a==='string'&&typeof b==='string'&&/^[a-f0-9]{64}$/.test(a)&&/^[a-f0-9]{64}$/.test(b)&&receiptEqual(Buffer.from(a,'hex'),Buffer.from(b,'hex'));
+ function checkOriginalProof(receipt,review,key,expected){
+  assert.ok(receipt&&review?.request&&/^[a-f0-9]{64}$/.test(key));
+  const req=review.request,secret=Buffer.from(key,'hex');
+  let digest;
+  try{digest=receiptHmac('sha256',secret).update(JSON.stringify(canonicalProof(req))).digest('hex');}
+  finally{secret.fill(0);}
+  assert.ok(equalMac(digest,review.approvalDigest)&&equalMac(digest,receipt.approvalDigest));
+  assert.equal(receipt.schoolId,schoolId);assert.equal(receipt.fiscalYear,fiscalYear);
+  assert.equal(receipt.reviewedCommit,req.reviewedCommit);
+  assert.ok(req.syntheticOnly&&receipt.syntheticOnly&&!receipt.postingAuthorized);
+  assert.ok(Date.parse(receipt.at)>=Date.parse(req.issuedAt)&&Date.parse(receipt.at)<Date.parse(req.expiresAt));
+  for(const [k,v] of Object.entries(expected))assert.deepEqual(receipt[k],v);
+ }
+ const ordinaryProof=[reviewed,reviewed2][compete.findIndex(r=>r.status==='fulfilled')];
+ const firstProof=[firstReview,competingReview][simultaneous.findIndex(r=>r.status==='fulfilled')];
+ const proofs=[
+  [ordinaryReceiptPath,ordinaryProof,opArgs.privateKey,{recordId:opId,previousRevision:2,recordRevision:3}],
+  ...[firstProof,mayReview,lateReview].map((review,i)=>[receipts+'/r'+(i+1),review,postArgs.privateKey,{month:review.request.month,revision:review.request.expectedRevision+1,makerUid:review.request.makerUid,approverUid:'bounded-head'}])
+ ];
+ let macChecks=0;
+ for(const [path,review,key,expected] of proofs){
+  const receipt=privatePostingDocs.get(path);
+  checkOriginalProof(receipt,review,key,expected);macChecks++;
+  assert.throws(()=>checkOriginalProof({...receipt,approvalDigest:(receipt.approvalDigest[0]==='0'?'1':'0')+receipt.approvalDigest.slice(1)},review,key,expected));macChecks++;
+  assert.throws(()=>checkOriginalProof(receipt,review,'ef'.repeat(32),expected));macChecks++;
+  assert.throws(()=>checkOriginalProof(receipt,{...review,request:{...review.request,reviewedCommit:'f'.repeat(40)}},key,expected));macChecks++;
+ }
+ console.log('PASS '+macChecks+' independently retained synthetic request MAC and receipt checks; production approval identity remains unverified');
  prbno(()=>validatePrivatePostingBackup(corruptPostingBackup(a=>a.documents.get(ordinaryReceiptPath).yearRevision++)));
  prbno(()=>validatePrivatePostingBackup(corruptPostingBackup(a=>a.documents.get(ordinaryReceiptPath).schoolId='000000052')));
  prbno(()=>validatePrivatePostingBackup(corruptPostingBackup(a=>a.documents.set(p.year+'/unknown/doc',{...scope,syntheticOnly:true,postingAuthorized:false}))));
