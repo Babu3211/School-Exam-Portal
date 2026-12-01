@@ -8,6 +8,7 @@ import {commitBankSettingEmulator,readBankSettingsEmulator} from './nepal-payrol
 import {readPayrollJournalPreview} from './nepal-payroll-journal-emulator.mjs';
 import {commitFundIdentifierEmulator,readIdentifiedFundSheetEmulator} from './nepal-payroll-fund-identifiers-emulator.mjs';
 import {epfFatwariReviewWorkbook} from './nepal-payroll-epf-fatwari-review.mjs';
+import {ssfCollectionReview} from './nepal-payroll-ssf-collection-review.mjs';
 import {preparePayrollPostingRehearsal,commitPayrollPostingRehearsal} from './nepal-payroll-posting-emulator.mjs';
 import {commitPayrollFundEvidence,readPayrollFundEvidence} from './nepal-payroll-fund-evidence-emulator.mjs';
 import {commitPayrollBankEvidence,readPayrollBankEvidence} from './nepal-payroll-bank-evidence-emulator.mjs';
@@ -428,6 +429,33 @@ try{
  epok(epfExport.review.uploadReady===false);epok(Buffer.from(await epfExport.blob.arrayBuffer()).subarray(0,8).toString('hex')==='d0cf11e0a1b11ae1');
  await epno(()=>epfRead(audit));await epno(()=>epfRead(outsider));assert.deepEqual(await get(p.year),chart);epfChecks++;
  console.log('PASS '+epfChecks+' authenticated EPF register and approved member to BIFF8 review assertions');
+ // A new month uses separately approved synthetic SSF contributions; the
+ // configured amount is evidence-backed, not a guessed statutory rate.
+ let ssfChecks=0;const ssok=x=>{assert.ok(x);ssfChecks++},ssno=async f=>{await assert.rejects(f);ssfChecks++};
+ const ssfMonth='2083-06',ssfRule=(componentId,amountPaisa)=>({componentId,method:'fixed',amountPaisa,reference:'Synthetic approved contribution adjustment',prorate:false,month:ssfMonth});
+ const ssfSource={...input,month:ssfMonth,reference:'ssf-teacher-month',adjustments:[ssfRule('ssfEmployee',100000),ssfRule('ssfEmployer',200000)],funding:[{id:'grant',type:'federal',reference:'Synthetic grant',amountPaisa:5966980}]};
+ const ecdSsfSource={...secondInput,month:ssfMonth,reference:'ssf-ecd-month'};
+ const ssfRead=token=>readIdentifiedFundSheetEmulator({auth,db,idToken:token,request:{...scope,month:ssfMonth,fundId:'ssf'}});
+ for(const [recordId,source] of [['ssf-teacher-month',ssfSource],['ssf-ecd-month',ecdSsfSource]]){
+  const run=(token,action,expectedRevision)=>commitAuxiliaryEmulator({auth,db,idToken:token,request:{...scope,module:'payroll',recordId,action,expectedRevision,...(action==='create'?{source}:{})}});
+  await run(maker,'create',0);await run(maker,'submit',1);await run(head,'approve',2);
+  if(recordId==='ssf-teacher-month')await ssno(()=>ssfRead(maker));
+ }
+ const beforeSsf=await ssfRead(maker);ssok(beforeSsf.report.missingIdentifierCount===1);ssok(beforeSsf.report.totalPaisa===300000);
+ const ssfId=(token,action,expectedRevision,proposal=null)=>commitFundIdentifierEmulator({auth,db,idToken:token,request:{...scope,staffId:'teacher1',kind:'ssf',action,expectedRevision,proposal}});
+ await ssfId(maker,'draft',0,{number:'000123456789',evidenceReference:'Synthetic SSF evidence'});
+ await ssfId(maker,'submit',1);await ssno(()=>ssfId(maker,'approve',2));await ssfId(head,'approve',2);
+ const actualSsf=await ssfRead(maker);ssok(actualSsf.report.identifierCount===1);ssok(actualSsf.report.rows[0][0]==='000123456789');ssok(actualSsf.readiness.collectionManualVerified===true);ssok(actualSsf.readiness.collectionImportTemplateVerified===false);
+ const ssfDoc=await readMonthlyPayrollDocuments({auth,db,idToken:maker,request:{...scope,month:ssfMonth}}),staffRow=ssfDoc.rows.find(r=>r.staffId==='teacher1');
+ const basis=staffRow.basicPaisa+(staffRow.lines.find(l=>l.componentId==='grade')?.amountPaisa??0);
+ ssok(actualSsf.report.rows[0][2]===basis/100);ssok(actualSsf.report.employeePaisa===100000);ssok(actualSsf.report.employerPaisa===200000);
+ const reviewArgs={report:actualSsf.report,month:ssfMonth,portalRows:[{ssfId:'000123456789',basicGradePaisa:basis,contributionPaisa:300000}],penaltyPaisa:0,arrearsPaisa:0,portalGrandTotalPaisa:300000,reference:'Synthetic SOSYS evidence'};
+ const ssfReview=ssfCollectionReview(reviewArgs);ssok(ssfReview.reconciled);ssok(ssfReview.rows[0][0]==='000123456789');ssok(ssfReview.uploadReady===false);
+ const mismatch=ssfCollectionReview({...reviewArgs,portalRows:[{...reviewArgs.portalRows[0],contributionPaisa:299999}],portalGrandTotalPaisa:299999});ssok(!mismatch.reconciled);ssok(mismatch.rows[0][8]===-0.01);
+ const ssfXlsx=excelWorkbook(ssfReview.headers,ssfReview.rows,{sheetName:ssfReview.sheetName});ssok(Buffer.from(await ssfXlsx.arrayBuffer()).subarray(0,2).toString()==='PK');
+ await ssno(()=>ssfRead(audit));await ssno(()=>ssfRead(outsider));assert.deepEqual(await get(p.year),chart);ssfChecks++;
+ console.log('PASS '+ssfChecks+' authenticated SSF register and approved member to Collection reconciliation assertions');
+
 
 
 
