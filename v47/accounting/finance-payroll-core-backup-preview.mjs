@@ -63,3 +63,19 @@ export function validatePayrollCoreBackup({schoolId,fiscalYear,documents}){
  if(count!==audits.size||count!==(config.revision??0)||expectedSlots.size!==slots.size||expectedRegisters.size!==registers.size||[...expectedSlots].some(([k,v])=>!isDeepStrictEqual(v,slots.get(k)))||[...expectedRegisters].some(([k,v])=>!isDeepStrictEqual(v,registers.get(k))))fail();
  return {format:'smss-payroll-core-backup-review-v1',documentCount:documents.size,recordCount:records.size,auditCount:count,approvedCount:approved,registerCount:registers.size,registersReconciled:true,syntheticOnly:true,bankFundEvidenceIncluded:false,memberIdentifiersIncluded:false,postingReceiptsIncluded:false,historicalConfigVerified:false,actorIdentityVerified:false,fullProductionBackupVerified:false,actualRestoreVerified:false,executionAllowed:false,postingAuthorized:false,paymentAuthorized:false};
 }
+
+const maxBytes=32000000,backupFormat='smss-payroll-core-sandbox-backup-v1';
+export function makePayrollCoreBackup(input){
+ validatePayrollCoreBackup(input);
+ const {schoolId,fiscalYear,documents}=input;
+ const text=JSON.stringify({format:backupFormat,schoolId,fiscalYear,syntheticOnly:true,documents:[...documents]});
+ if(Buffer.byteLength(text)>maxBytes)fail();return text;
+}
+export function previewPayrollCoreRestore({schoolId,fiscalYear,backupText,targetDocuments}){
+ const root=financeStoragePaths(schoolId,fiscalYear).year+'/auxiliary/payroll';
+ if(!(targetDocuments instanceof Map)||[...targetDocuments.keys()].some(path=>typeof path!=='string'||path===root||path.startsWith(root+'/'))||typeof backupText!=='string'||Buffer.byteLength(backupText)>maxBytes)fail();
+ const b=JSON.parse(backupText);
+ if(!exact(b,['format','schoolId','fiscalYear','syntheticOnly','documents'])||b.format!==backupFormat||b.schoolId!==schoolId||b.fiscalYear!==fiscalYear||b.syntheticOnly!==true||!Array.isArray(b.documents)||b.documents.some(r=>!Array.isArray(r)||r.length!==2||typeof r[0]!=='string'))fail();
+ const documents=new Map(b.documents);if(documents.size!==b.documents.length)fail();
+ return validatePayrollCoreBackup({schoolId,fiscalYear,documents});
+}
