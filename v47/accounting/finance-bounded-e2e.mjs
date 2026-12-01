@@ -401,16 +401,23 @@ try{
  const mapRows=[['bank-clearing','bank'],['salary-expense','salary'],['employer-contribution-expense','employer'],['deduction-payable:epf','epf'],['deduction-payable:teacherInsurance','teacherInsurance'],['deduction-payable:savingsGrowth','savingsGrowth']].map(([role,accountId])=>({role,accountId}));
  const postArgs={auth,db,...scope,mapping:mapRows,reviewedCommit:'c'.repeat(40),privateKey:'cd'.repeat(32)};
  const prep=(month,expectedRevision,overrides={})=>preparePayrollPostingRehearsal({...postArgs,idToken:maker,month,expectedRevision,...overrides});
- const apply=(review,overrides={})=>commitPayrollPostingRehearsal({...postArgs,idToken:head,month:review.request.month,expectedRevision:review.request.expectedRevision,request:review.request,ownerApproval:{phrase:'APPROVE SYNTHETIC PAYROLL REHEARSAL ONLY',approvalDigest:review.approvalDigest},...overrides});
+ const payrollCapacity=review=>({...capacityEvidence,usage:{...capacityEvidence.usage,observedAt:new Date().toISOString()},workloads:[{schoolId,operationId:'payroll-'+review.request.month+'-r'+review.request.expectedRevision,count:1,maxAttempts:5,unitCost:capVector(700,6,0,2097152),measurementReference:'Synthetic bounded payroll budget'}]});
+ const apply=(review,overrides={})=>commitPayrollPostingRehearsal({...postArgs,idToken:head,month:review.request.month,expectedRevision:review.request.expectedRevision,request:review.request,ownerApproval:{phrase:'APPROVE SYNTHETIC PAYROLL REHEARSAL ONLY',approvalDigest:review.approvalDigest},capacityEvidence:payrollCapacity(review),...overrides});
  const statePath=p.year+'/payroll_posting_rehearsal/state',receipts=p.year+'/payroll_posting_receipts';
  await pn2(()=>prep('2083-04',0,{idToken:audit}));await pn2(()=>prep(fundMonth,0)); // May has no approved bank evidence yet.
  const firstReview=await prep('2083-04',0),competingReview=await prep('2083-04',0);
  await pn2(()=>apply(firstReview,{idToken:maker}));await pn2(()=>apply(firstReview,{idToken:outsider}));await pn2(()=>apply(firstReview,{ownerApproval:{phrase:'approve',approvalDigest:firstReview.approvalDigest}}));
  await pn2(()=>apply(firstReview,{mapping:mapRows.slice(0,-1)}));
+ await pn2(()=>apply(firstReview,{capacityEvidence:null}));
+ const firstCapacity=payrollCapacity(firstReview);
+ await pn2(()=>apply(firstReview,{capacityEvidence:{...firstCapacity,workloads:[{...firstCapacity.workloads[0],operationId:'payroll-2083-04-r1'}]}}));
+ await pn2(()=>apply(firstReview,{capacityEvidence:{...firstCapacity,workloads:[{...firstCapacity.workloads[0],unitCost:capVector(699,6,0,2097152)}]}}));
+ await pn2(()=>apply(firstReview,{capacityEvidence:{...firstCapacity,academicReserve:capVector(35000,14000)}}));
+ await pn2(()=>apply(firstReview,{capacityEvidence:{...firstCapacity,usage:{...firstCapacity.usage,observedAt:new Date(Date.now()-3600000).toISOString()}}}));
  pk(!(await db.doc(statePath).get()).exists);
  const simultaneous=await Promise.allSettled([apply(firstReview),apply(competingReview)]);pk(simultaneous.filter(x=>x.status==='fulfilled').length===1);
  const firstPost=simultaneous.find(x=>x.status==='fulfilled').value;
- pk(firstPost.postflightVerified&&firstPost.postingAuthorized===false);pk(firstPost.expenseDeltaPaisa===7566980);pk(firstPost.bankDeltaPaisa===7566980);pk(firstPost.liabilityDeltaPaisa===0);
+ pk(firstPost.postflightVerified&&firstPost.postingAuthorized===false);pk(firstPost.capacityReviewed===true&&firstPost.quotaReserved===false&&firstPost.liveQuotaVerified===false);pk(firstPost.expenseDeltaPaisa===7566980);pk(firstPost.bankDeltaPaisa===7566980);pk(firstPost.liabilityDeltaPaisa===0);
  await pn2(()=>apply(firstReview));await pn2(()=>prep('2083-04',1));
  const mayDoc=await readMonthlyPayrollDocuments({auth,db,idToken:maker,request:{...scope,month:fundMonth}});
  const mayBank={...evidence,depositDate:'2083-05-30',bankReference:'Synthetic batch 002',confirmedPaisa:mayDoc.totals.netPaisa};
