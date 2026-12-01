@@ -169,3 +169,23 @@ assert.equal((src.match(/void showRecentActivity\(\)/g)??[]).length,1);
 assert.match(src,/new IntersectionObserver/);assert.match(src,/workObserver\.observe\(\$\('schoolWorkProgress'\)\)/);
 assert.match(src,/workSession=selected;stopWorkObserver\(\)/);assert.match(src,/sessionStartedAt=null;workSession=null;stopWorkObserver\(\)/);
 console.log('PASS Spark dashboard request controls: immediate manual refresh, five-minute foreground dedupe, one activity read, near-viewport progress and observer cleanup');
+
+{
+ const {context}=make('school_admin');
+ let checks=0,release,started=[];
+ const hold=new Promise(resolve=>{release=resolve});
+ const pending=loadVerifiedSchoolStats({...context,
+  readDocument:async path=>{checks++;return context.readDocument(path)},
+  readCount:async(name,{activeOnly=false}={})=>{started.push(activeOnly?'activeMembers':name);await hold;return counts[activeOnly?'activeMembers':name]}
+ });
+ // All six independent queries must start before any of their results return.
+ await new Promise(resolve=>setImmediate(resolve));
+ const concurrent=started.length,initialChecks=checks;
+ release();
+ const actual=await pending;
+ assert.equal(concurrent,6);assert.equal(initialChecks,2);assert.equal(checks,4);
+ assert.equal(actual.activeMembers,24);assert.equal(actual.members,27);
+ let changed=false;
+ await assert.rejects(loadVerifiedSchoolStats({...context,readCount:async(name,{activeOnly=false}={})=>{changed=true;return counts[activeOnly?'activeMembers':name]},readDocument:async path=>{const row=await context.readDocument(path);return changed&&path.includes('/members/')?{...row,role:'viewer'}:row}}),/membership changed/);
+ console.log('PASS dashboard parallel count batch: six concurrent aggregates, two fresh session verifications, role change rejected');
+}
