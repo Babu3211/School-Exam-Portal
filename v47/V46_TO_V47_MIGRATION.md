@@ -114,3 +114,8 @@ Owner screenshot at 20:10 Nepal time confirms exact backed-up review digest ff91
 ## 2026-12-01 — owner-confirmed Class 2 Settings creation
 
 Cloud Shell screenshot at 20:41 Nepal time shows `SETTINGS CREATED: 1; EXACT MATCH: PASS; V46 WRITES: ZERO; MARKS WRITES: ZERO; NO PUBLICATION` after the exact owner confirmation. The approved scope is Class 2 Hamro Serofero, first term, 33 learning achievements / 132 full marks, reviewed digest 473d2c9578cd6ef8f7aad33364d57a4f1d9bafbe90f8c78de207895deff2e025. Reconcile independently against the original two equivalent source Settings and current canonical record. No mark migration follows automatically. Before the next create-only operation, require a current verified backup or verified scoped delta, fresh exact candidate digest, quota and operator approval. Forty Class 4 records remain dependent on school-confirmed Settings; never infer full marks from observed scores.
+
+
+## Catch-up review, 2026-12-01 15:23 UTC
+
+Independent audit 46678404943 found 360 V46 marks, 282 preserved V47 marks, 38 compatible missing records (Class 2 Hamro Serofero 16; Class 6 Social Studies and Human Values Education 22), 40 unresolved Class 4 marks. The 16-record operation stopped before any commit when the source inventory grew. New owner-local catch-up operation requires both exact reviewed digests, original field preservation, verified new encrypted scoped backup, no concurrent edits and explicit confirmation; no official publication. Additional records outside the exact reviewed scopes are counted, not automatically selected. Production remains blocked.
