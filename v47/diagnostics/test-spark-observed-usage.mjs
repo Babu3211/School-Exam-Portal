@@ -14,3 +14,15 @@ assert.throws(()=>summarizeObservedMetric({metric:metrics.reads,window,series:[.
 assert.throws(()=>summarizeObservedMetric({metric:metrics.writes,window,series}),/scope/);
 const report=summarizeSparkObservedUsage({window,results:{reads:out,writes:missing,deletes:missing}});assert.equal(report.liveQuotaVerified,false);assert.equal(report.remainingQuota,null);assert.equal(report.publicationAuthorized,false);
 console.log('PASS observed usage: Pacific DST day boundary, DELTA scope and totals, missing not zero, no quota or publication authority');
+
+{
+ const {sourceProjectId}=await import('./spark-observed-usage.mjs');
+ const sourceSeries=series.map(s=>({...s,resource:{...s.resource,labels:{...s.resource.labels,project_id:sourceProjectId}}}));
+ assert.equal(summarizeObservedMetric({metric:metrics.reads,window,series:sourceSeries,expectedProject:sourceProjectId}).observed,19);
+ assert.throws(()=>summarizeObservedMetric({metric:metrics.reads,window,series,expectedProject:sourceProjectId}),/scope/);
+ assert.throws(()=>summarizeObservedMetric({metric:metrics.reads,window,series:sourceSeries}),/scope/);
+ assert.throws(()=>summarizeObservedMetric({metric:metrics.reads,window,series:[],expectedProject:'other-project'}),/Exact SMSS/);
+ const report=summarizeSparkObservedUsage({window,results:{reads:out,writes:missing,deletes:missing},expectedProject:sourceProjectId});
+ assert.equal(report.projectId,sourceProjectId);assert.equal(report.liveQuotaVerified,false);assert.equal(report.remainingQuota,null);assert.equal(report.writeAuthorized,false);
+ console.log('PASS V46 observation scope: exact source only, V47 remains default, no cross-project metrics or quota claim');
+}
