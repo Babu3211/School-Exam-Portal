@@ -1,6 +1,7 @@
 import {mountTransactionImport} from './transaction-import-ui.mjs';
 import {mountBankReconciliation} from './bank-reconciliation-ui.mjs';
 import {reportPreview,reportExcelRows} from './report-preview.mjs';
+import {FORM_GROUPS,manual2076Coverage} from './manual-2076-coverage.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
 import {validFiscalYear,previewSettingsChange} from './settings-preview.mjs';
 import {mountReview} from './review-ui.mjs';
@@ -156,3 +157,5 @@ el('excelReport').addEventListener('click',()=>{try{
  }catch(e){el('reportMessage').textContent='Excel तयार भएन: '+e.message;}});
 
 commit(state);show('dashboard');
+
+const manualGroup=el('manual2076Group');for(const [value,name] of [['all','सबै फाराम'],...Object.entries(FORM_GROUPS)]){const option=document.createElement('option');option.value=value;option.textContent=name;manualGroup.append(option);}function renderManual2076(){const c=manual2076Coverage(manualGroup.value),body=el('manual2076Rows');body.replaceChildren();for(const f of c.forms){const tr=document.createElement('tr');for(const v of [f.number,f.name,f.state==='partial'?'आंशिक':'बाँकी',f.note]){const td=document.createElement('td');td.textContent=String(v);tr.append(td);}body.append(tr);}el('manual2076Count').textContent='जम्मा '+c.total+' · आंशिक '+c.partial+' · बाँकी '+c.pending+' · पूर्ण प्रमाणित '+c.certified;}manualGroup.addEventListener('change',renderManual2076);renderManual2076();
