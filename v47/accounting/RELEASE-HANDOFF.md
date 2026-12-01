@@ -104,3 +104,6 @@ Added three guarded submenu destinations to the main V47 sidebar and Salary Setu
 
 ## Bilingual Accounting navigation
 Accounting has 31 direct guarded menu links in four bilingual collapsible categories, with daily transactions open by default. No separate Accounting Dashboard link or visible Accounting overview tab; an unfragmented Accounting preview opens the transaction entry, while the legacy #dashboard bookmark remains supported for earlier tests. All six transaction types and seventeen reports remain reachable. No financial formula, access rule or live data changed. Integrated browser verification remains pending; do not deploy based solely on static navigation checks.
+
+## Grouped bilingual Salary Setup navigation
+74 direct guarded submenu links across 7 collapsible categories. All 40 existing pay components map to the original component catalog rows without auto-add or rate changes. Six monthly shortcuts reuse existing input fields; three sample documents retain existing fictitious data. 19 restricted report/workflow entries expose only an explicit unavailable/approval-needed explanation, not production data, download or posting. Removed separate overview link. All links retain school-admin gate. Full browser/CI verification pending; V46 and production untouched.
