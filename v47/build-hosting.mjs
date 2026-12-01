@@ -48,7 +48,7 @@ while(queue.length){
    localRef(icon.src,name);
   }
  }else if(ext==='.html'){
-  for(const m of code.matchAll(/(?:src|href)\s*=\s*["'](\.\.?\/[^"'?#]+)["']/g))localRef(m[1],name);
+  for(const m of code.matchAll(/(?:src|href)\s*=\s*["'](\.\.?\/[^"'?#]+)(?:[?#][^"']*)?["']/g))localRef(m[1],name);
   // Inline <script type="module"> imports also need to be copied.
   for(const m of code.matchAll(/(?:\bfrom\s*|\bimport\s*\(|\bimport\s*)["'](\.\.?\/[^"']+)["']/g))localRef(m[1],name);
  }else if(ext==='.mjs'||ext==='.js'){
