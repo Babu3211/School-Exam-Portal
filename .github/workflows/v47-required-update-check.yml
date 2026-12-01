@@ -20,6 +20,7 @@ jobs:
         with:
           node-version: '22'
       - run: node v47/test-required-update-policy.mjs
+      - run: node v47/cutover/test-build-update-hosting.mjs
       - run: node --check v47/cutover/required-update.mjs && node --check v47/cutover/cutover-service-worker.js
       - name: Real Chromium mandatory update and old-route tests (local only)
         run: |
