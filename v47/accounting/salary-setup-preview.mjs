@@ -75,6 +75,31 @@ el('simpleMonthlyForm').addEventListener('submit',e=>{e.preventDefault();clearMo
 const result=demo.calculateMonth({staffId:el('simpleStaff').value,month,period:{unit:el('simpleUnit').value,fullUnits:Number(el('simpleFull').value),paidUnits:Number(el('simplePaid').value),reference:el('simplePeriodRef').value.trim()},adjustments}),r=result.row;
 const table=document.createElement('table');table.className='salary-table';const body=document.createElement('tbody');for(const [name,p] of [['मूल तलब',r.basicPaisa],['ग्रेड तथा भत्ता',r.allowancePaisa],['कुल तलब',r.grossPaisa],['कट्टी',r.deductionPaisa],['खुद तलब',r.netPaisa],['संस्थागत योगदान',r.employerContributionPaisa],['कुल लागत',r.totalEmployerCostPaisa],...r.lines.map(x=>[x.name,x.amountPaisa])]){const tr=document.createElement('tr'),label=document.createElement('td'),amount=document.createElement('td');label.textContent=name;amount.textContent=money(p);tr.append(label,amount);body.append(tr);}table.append(body);const wrap=document.createElement('div');wrap.className='salary-table-wrap';wrap.append(table);el('simpleResult').append(wrap);el('simpleMessage').textContent='नमुना हिसाब मिल्यो। कुनै भुक्तानी वा स्थायी Save भएको छैन।';}catch(e){el('simpleMessage').textContent=e.message;}});
 periodFields();
+// Reference-style month range and staff selection, using only saved sample profiles.
+const periodFrom=el('periodFrom'),periodTo=el('periodTo'),periodStaff=el('periodStaff');
+const nepaliMonths=['साउन','भदौ','असोज','कार्तिक','मंसिर','पुस','माघ','फागुन','चैत','बैशाख','जेठ','असार'];
+for(const [i,o] of [...el('simpleMonth').options].entries()){option(periodFrom,o.value,nepaliMonths[i]+' ('+o.value+')');option(periodTo,o.value,nepaliMonths[i]+' ('+o.value+')');}
+function clearPeriod(){el('periodResult').replaceChildren();el('periodStatus').textContent='';}
+function loadPeriodStaff(){
+ const old=new Set([...periodStaff.querySelectorAll('input:checked')].map(x=>x.value)),had=periodStaff.childElementCount>0;periodStaff.replaceChildren();clearPeriod();
+ if(periodFrom.value>periodTo.value){el('periodCount').textContent='सुरु र अन्त्य महिना मिलाउनुहोस्।';return;}
+ el('periodCount').textContent=String(periodTo.selectedIndex-periodFrom.selectedIndex+1)+' महिना';
+ const data=demo.request('payroll/profile/read',{...SAMPLE_SALARY_SCOPE,view:'own',pageSize:25,cursor:null}),eligible=data.rows.filter(r=>r.profile.fromMonth<=periodFrom.value&&r.profile.toMonth>=periodTo.value);
+ for(const r of eligible){const label=document.createElement('label'),input=document.createElement('input'),name=document.createElement('span');input.type='checkbox';input.value=r.profile.staffId;input.checked=!had||old.has(input.value);name.textContent=r.staffName;label.append(input,name);periodStaff.append(label);}
+ if(!eligible.length)el('periodStatus').textContent='यस अवधिको पूर्ण नमुना तलब सेटिङ छैन।';
+}
+panel.addEventListener('toggle',()=>{if(panel.open)loadPeriodStaff();else clearPeriod();});
+for(const e of [periodFrom,periodTo])e.addEventListener('change',loadPeriodStaff);
+el('periodAll').addEventListener('click',()=>{for(const input of periodStaff.querySelectorAll('input'))input.checked=true;clearPeriod();});el('periodNone').addEventListener('click',()=>{for(const input of periodStaff.querySelectorAll('input'))input.checked=false;clearPeriod();});
+periodStaff.addEventListener('change',clearPeriod);el('periodReference').addEventListener('input',clearPeriod);
+el('salaryPeriodForm').addEventListener('submit',e=>{e.preventDefault();clearPeriod();try{
+ const result=demo.calculateRange({staffIds:[...periodStaff.querySelectorAll('input:checked')].map(x=>x.value),fromMonth:periodFrom.value,toMonth:periodTo.value,reference:el('periodReference').value});
+ const wrap=document.createElement('div'),table=document.createElement('table'),head=document.createElement('thead'),body=document.createElement('tbody'),foot=document.createElement('tfoot');wrap.className='salary-table-wrap';table.className='salary-table';
+ function appendRow(root,values,tag='td'){const tr=document.createElement('tr');for(const value of values){const cell=document.createElement(tag);cell.textContent=String(value);tr.append(cell);}root.append(tr);}
+ const amounts=r=>[r.basicPaisa,r.allowancePaisa,r.grossPaisa,r.deductionPaisa,r.netPaisa].map(money);
+ appendRow(head,['क्र.सं.','शिक्षक तथा कर्मचारी','मूल तलब','ग्रेड तथा भत्ता','कुल तलब','जम्मा कट्टी','खुद पाउने'],'th');
+ result.rows.forEach((r,i)=>appendRow(body,[i+1,r.staffName,...amounts(r)]));appendRow(foot,['','जम्मा',...amounts(result.totals)]);table.append(head,body,foot);wrap.append(table);el('periodResult').append(wrap);el('periodStatus').textContent=result.months.length+' महिना · '+result.rows.length+' जना — नमुना हिसाब मात्र।';
+ }catch(error){el('periodStatus').textContent=error.message;}});
 const salaryMenu=el('salarySubmenu');salaryMenu.hidden=false;let reportProfile={};try{reportProfile=await readProfile();}catch{status.textContent+=' · School Profile रुजु भएन। नमुना शीर्षक मात्र।';}const signers=resolveLetterSigners(schoolId,staffDocuments);const sampleReports=mountSampleSalaryReports(reportProfile,signers);
 const salarySections={staff:['payrollSettings','psStaffMaster'],profile:['payrollSettings','psForm'],scale:['scaleRevisionPanel','scaleRevisionPanel'],category:['payrollSettings','psCategoryTemplates'],deductions:['payrollSettings','psComponentCatalog'],'scale-history':['scaleRevisionPanel','scaleRevisionHistory'],monthly:['simpleMonthly','simpleMonthly'],'paid-period':['simpleMonthly','simpleUnit'],'monthly-advance':['simpleMonthly','simpleAdvance'],'monthly-festival':['simpleMonthly','simpleFestival'],'monthly-dress':['simpleMonthly','simpleDress'],'monthly-arrears':['simpleMonthly','simpleArrears']};
 function salaryView(view,scroll=true){
