@@ -118,9 +118,9 @@ try{
   const root=document.getElementById('schoolModuleNavigation');
   const rows=[...root.querySelectorAll(':scope>a,:scope>details>summary,:scope>#sidebarLogout')];
   const home=root.querySelector('.portal-home'),icon=home.querySelector('.sidebar-icon');
-  return {v46Text:rows.every(row=>getComputedStyle(row).color==='rgb(62, 70, 91)'&&getComputedStyle(row).fontWeight==='400'),iconBlue:rows.every(row=>getComputedStyle(row.querySelector('span.sidebar-icon,span.module-icon')).color==='rgb(23, 105, 210)'),homeBackground:getComputedStyle(home).backgroundColor,iconSize:getComputedStyle(icon).fontSize,iconWidth:getComputedStyle(icon).width};
+  return {blueBold:rows.every(row=>getComputedStyle(row).color==='rgb(40, 102, 166)'&&getComputedStyle(row).fontWeight==='700'),originalIcons:rows.every(row=>{const s=getComputedStyle(row.querySelector('span.sidebar-icon,span.module-icon'));return s.filter==='none'&&s.fontFamily.includes('Color Emoji')}),artwork:rows.map(row=>row.querySelector('span.sidebar-icon,span.module-icon').textContent),sidebarBackground:getComputedStyle(document.getElementById('verifiedSidebar')).backgroundColor,homeBackground:getComputedStyle(home).backgroundColor,iconSize:getComputedStyle(icon).fontSize,iconWidth:getComputedStyle(icon).width};
  });
- ok(mainMenuEvidence.v46Text&&mainMenuEvidence.iconBlue);ok(mainMenuEvidence.homeBackground==='rgb(218, 223, 239)');ok(mainMenuEvidence.iconSize==='26px'&&mainMenuEvidence.iconWidth==='28px');
+ ok(mainMenuEvidence.blueBold&&mainMenuEvidence.originalIcons);ok(mainMenuEvidence.sidebarBackground==='rgb(255, 255, 255)');ok(['⚡','🏫','🎓','📝','👩‍🏫','📈','💵','🧾','⚙️'].every(icon=>mainMenuEvidence.artwork.includes(icon)));ok(mainMenuEvidence.homeBackground==='rgb(218, 223, 239)');ok(mainMenuEvidence.iconSize==='26px'&&mainMenuEvidence.iconWidth==='28px');
  await menuPreview.page.evaluate(()=>{for(const item of document.querySelectorAll('#schoolModuleNavigation>details'))item.open=false;});
  const compactMenu=async()=>menuPreview.page.evaluate(()=>{
   const root=document.getElementById('schoolModuleNavigation'),home=root.querySelector('.portal-home'),s=getComputedStyle(home);

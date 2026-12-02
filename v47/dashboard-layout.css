@@ -755,13 +755,14 @@ html,body{max-width:100%;margin:0}
  .verified-school #accountingMenu .accounting-subgroup>summary,.verified-school #salaryMenu .salary-subgroup>summary{font-size:15px;font-weight:600}
 }
 
-/* Main Menu icon tint only. Retain the approved V46 icon shapes, font,
-   menu background and all Quick Menu / action-button colors. Native emoji
-   need a blue tint rather than just the CSS text color. Finance icons now use the same native artwork tint as the academic menu. */
+/* V46 native full-colour menu artwork. Do not recolour emoji; Salary and
+   Accounting use native banknote and receipt artwork in the same style. */
 .verified-school #schoolModuleNavigation span.sidebar-icon[data-quick-icon],
 .verified-school #schoolModuleNavigation>a>span.module-icon{
- color:#1769d2;
- filter:grayscale(1) brightness(.62) sepia(1) saturate(6) hue-rotate(185deg);
+ color:inherit;
+ filter:none;
+ font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
+ font-weight:400;
 }
 
 /* Medium-blue submenu topics only. Preserve menu layout, weights, and controls. */
@@ -814,20 +815,20 @@ html,body{max-width:100%;margin:0}
  .verified-school #schoolModuleNavigation .finance-menu-icon{left:12px;width:21px;height:21px}
 }
 
-/* V46 original main-menu text palette; only icons are blue and enlarged. */
+/* V46 original background and selection palette with bold blue labels. */
 .verified-school #schoolModuleNavigation>a,
 .verified-school #schoolModuleNavigation>details>summary,
 .verified-school #schoolModuleNavigation>#sidebarLogout{
- color:#3e465b;font-weight:400;
+ color:#2866a6;font-weight:700;
 }
 .verified-school #schoolModuleNavigation>a.portal-home{
- background:#dadfef;color:#3e465b;border-right:3px solid #6259ca;
+ background:#dadfef;color:#2866a6;border-right:3px solid #6259ca;
 }
 .verified-school #schoolModuleNavigation>a:hover,
 .verified-school #schoolModuleNavigation>details>summary:hover,
 .verified-school #schoolModuleNavigation>details[open]>summary,
 .verified-school #schoolModuleNavigation>#sidebarLogout:hover{
- background:#ebecf7;color:#3e465b;
+ background:#ebecf7;color:#2866a6;
 }
 .verified-school #schoolModuleNavigation>a>span.module-icon,
 .verified-school #schoolModuleNavigation>a>span.sidebar-icon,
@@ -845,7 +846,7 @@ html,body{max-width:100%;margin:0}
 }
 
 /* V46 source parity: original compact row metrics and mobile grid.
-   Preserve V46 text palette, enlarged original blue icons and finance submenus. */
+   Preserve V46 backgrounds, bold blue labels, original full-colour icons and finance submenus. */
 .verified-school #schoolModuleNavigation>a,
 .verified-school #schoolModuleNavigation>details>summary,
 .verified-school #schoolModuleNavigation>#sidebarLogout{
