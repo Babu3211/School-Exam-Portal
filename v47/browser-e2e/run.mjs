@@ -429,8 +429,9 @@ try{
    await page.goto(origin+'/teacher-assigned-class.html?schoolId='+sid);
    await wait(page,()=>!document.getElementById('login').disabled);
    await page.locator('#email').fill(email(teacherUid));await page.locator('#password').fill(password);
-   await page.locator('#login').click();await wait(page,()=>!document.getElementById('work').hidden);
-   await page.locator('#classId').selectOption('1');await page.locator('#draftTerm').selectOption('weekly');await page.locator('#loadAssignments').click();
+   await page.locator('#login').click();await wait(page,()=>!document.getElementById('work').hidden&&!document.getElementById('loadAssignments').disabled&&document.getElementById('classId').value==='1');
+   assert.equal(await page.locator('#classId').inputValue(),'1','Initial teacher class comes from active duty');
+   await page.locator('#draftTerm').selectOption('weekly');await page.locator('#loadAssignments').click();
    await wait(page,()=>document.getElementById('message').textContent.includes('Settings बाँकी छ'));
    assert.equal(await page.locator('#subjectId option[value="math"]').count(),0,'Assigned subject without selected-term Settings is not an entry subject');
    await page.locator('#draftTerm').selectOption('final');await page.locator('#loadAssignments').click();
