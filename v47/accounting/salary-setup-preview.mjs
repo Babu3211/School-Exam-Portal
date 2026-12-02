@@ -14,7 +14,7 @@ export async function openSalarySetup({schoolId,readStaff}){
  try{roster=projectRegisteredSalaryStaff({schoolId,staffDocuments:await readStaff()});}
  catch{status.textContent='Teacher & Staff सूची रुजु भएन। पुनः खोल्नुहोस्।';return;}
  status.textContent='Teacher & Staff दर्ता: '+roster.sourceCount+' · तलब सेटिङमा छान्न मिल्ने: '+roster.staff.length+' · विवरण रुजु गर्नुपर्ने: '+roster.excludedCount;
- if(!roster.staff.length){status.textContent+='। पहिले Teacher & Staff मा कार्यरत कर्मचारी र नियुक्ति प्रकार मिलाउनुहोस्।';return;}
+ if(!roster.staff.length){status.textContent+='। कर्मचारी नभए पनि नमुना तलबमान तालिका मिलाउन सकिन्छ।';}
  const demo=createSalarySetupSample({registeredStaff:roster.staff}),count=document.getElementById('sampleCount');
  document.getElementById('scaleRevisionPanel').hidden=false;
 let busy=false;
@@ -47,6 +47,7 @@ function showHistory(){const root=el('scaleRevisionHistory');root.replaceChildre
 el('scaleRevisionMonth').addEventListener('change',showScale);el('scaleRevisionReset').addEventListener('click',showScale);
 el('scaleRevisionForm').addEventListener('submit',e=>{e.preventDefault();if(busy)return;try{const effectiveMonth=el('scaleRevisionMonth').value,reference=el('scaleRevisionReference').value.trim(),updates=[];for(const [scaleId,{fields,scale}] of scaleRows){const row=readScale(fields);if(row.basePaisa!==scale.basePaisa||row.gradePaisa!==scale.gradePaisa||row.maxGrades!==scale.maxGrades)updates.push({scaleId,effectiveMonth,reference,...row});}if(!updates.length)throw Error('कुनै तलबमान परिवर्तन भएको छैन।');if(!confirm(updates.length+' तहको नमुना तलबमान थप्ने हो? खुला तलब फारम पुनः खुल्छ; पुराना सुरक्षित हिसाब बदलिँदैनन्।'))return;demo.addScaleRevisions(updates);el('simpleMonthly').open=false;el('simpleResult').replaceChildren();showHistory();showScale();el('scaleRevisionMessage').textContent='नयाँ नमुना संस्करण थपियो। '+updates.length+' तह संशोधन भयो। पहिलेको तलबमान यथावत् छ।';el('psLoad').click();}catch(e){el('scaleRevisionMessage').textContent=e.message;}});
 showScale();showHistory();
+const master=el('salaryMasterTables'),masterBody=el('salaryMasterTableBody');masterBody.append(el('scaleRevisionPanel'),el('psCategoryTemplates'));master.hidden=false;
 const panel=el('simpleMonthly');panel.hidden=false;
 for(let i=0;i<12;i++){const month=(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0');option(el('simpleMonth'),month,month);}
 function clearMonthly(){el('simpleResult').replaceChildren();el('simpleMessage').textContent='';}
@@ -83,5 +84,8 @@ function salaryView(view,scroll=true){
  if(view==='scale-history')target.closest('details').open=true;
  if(scroll)target.scrollIntoView({block:'start'});
 }
-for(const b of salaryMenu.querySelectorAll('button'))b.addEventListener('click',()=>salaryView(b.dataset.salaryView));const initial=location.hash.slice(1);salaryView(initial||'staff',false);if(initial&&initial!=='staff')requestAnimationFrame(()=>salaryView(initial));window.addEventListener('hashchange',()=>salaryView(location.hash.slice(1)||'staff'));
+for(const b of salaryMenu.querySelectorAll('button'))b.addEventListener('click',()=>salaryView(b.dataset.salaryView));const initial=location.hash.slice(1);
+function openDefault(){salaryView('scale',false);el('scaleRevisionPanel').open=true;el('psCategoryTemplates').open=true;}
+if(initial){salaryView(initial,false);if(initial!=='staff')requestAnimationFrame(()=>salaryView(initial));}else openDefault();
+window.addEventListener('hashchange',()=>{const view=location.hash.slice(1);if(view)salaryView(view);else openDefault();});
 }
