@@ -152,3 +152,5 @@ jobs:
 # Temporary V46 maintenance authorized 2026-12-02; refresh preview at this exact branch head. No production V47 release.
 
 # 2026-12-02: refresh after source freeze and show checked-out build revision on the actual preview UI. Existing rules, emulator and stale-head checks remain mandatory.
+
+# 2026-12-02 actual owner iPhone Admin login succeeded; 192 students, 25 staff, 74 subjects, 10 active classes and 603 saved CDC observations shown. Refresh only after current-source mixed daily attendance, separate leave, empty historical result and icon browser checks pass. No production or official result authorization.
