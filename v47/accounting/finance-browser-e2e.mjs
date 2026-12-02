@@ -98,6 +98,24 @@ try{
  }
  const route=origin+'/accounting/dashboard-preview.html?schoolId='+sid;
  const salaryRoute=origin+'/accounting/salary-setup-preview.html?schoolId='+sid;
+ const menuPreview=await session(390,844);await menuPreview.page.goto(origin+'/index.html');
+ const menuEvidence=await menuPreview.page.evaluate(()=>{
+  const sidebar=document.getElementById('verifiedSidebar'),root=document.getElementById('schoolModuleNavigation');
+  // Presentation fixture only: do not unlock links or fake a Firebase session.
+  document.body.classList.add('verified-school');sidebar.hidden=false;
+  const result=[];
+  for(const id of ['salaryMenu','accountingMenu']){
+   const group=document.getElementById(id);group.open=true;
+   const items=[...group.querySelectorAll('a')];
+   const first=items[0];first.closest('details').open=true;
+   result.push({count:items.length,icons:items.filter(a=>a.querySelector('svg.finance-menu-icon')).length,bullet:getComputedStyle(first,'::before').content,color:getComputedStyle(first).color,locked:first.getAttribute('aria-disabled')});
+  }
+  return result;
+ });
+ ok(menuEvidence[0].count===74&&menuEvidence[0].icons===74);ok(menuEvidence[1].count===31&&menuEvidence[1].icons===31);
+ ok(menuEvidence.every(v=>v.bullet==='none'&&v.color==='rgb(40, 102, 166)'&&v.locked==='true'));
+ await menuPreview.context.close();
+
  for(const [id,name] of Object.entries(APPOINTMENT_TYPES))await db.doc('schools/'+sid+'/staff/registered-'+id).set({schoolId:sid,staffId:'EMP-'+id,nameEnglish:'Synthetic '+name,appointmentType:name,status:'कार्यरत'});
  await db.doc('schools/'+sid+'/staff/not-active').set({schoolId:sid,staffId:'INACTIVE',nameEnglish:'Inactive Synthetic',appointmentType:'स्थायी',status:'retired'});
  await db.doc('schools/'+sid+'/staff/unknown-category').set({schoolId:sid,staffId:'UNKNOWN',nameEnglish:'Unknown Synthetic',appointmentType:'unverified',status:'कार्यरत'});

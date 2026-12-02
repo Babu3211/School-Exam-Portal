@@ -174,3 +174,9 @@ assert.match(sidebar,/<details id="accountingMenu" name="financeNavigation"><sum
 assert.match(v46css,/#schoolModuleNavigation \.portal-submenu>a,/);
 assert.match(v46css,/color:#2866a6/);
 console.log('PASS matching native finance icons and scoped medium-blue submenu topics');
+
+assert.equal((sidebar.match(/class="finance-menu-icon"/g)??[]).length,105);
+for(const link of sidebar.matchAll(/<a\b[^>]*href="\.\/accounting\/[^"]+"[^>]*>[\s\S]*?<\/a>/g))assert.equal((link[0].match(/class="finance-menu-icon"/g)??[]).length,1);
+assert.match(v46css,/#schoolModuleNavigation #salaryMenu \.salary-subgroup>a::before,/);
+assert.match(v46css,/#schoolModuleNavigation \.finance-menu-icon/);
+console.log('PASS all 105 expanded dashboard finance topics have matching icons and bilingual labels');

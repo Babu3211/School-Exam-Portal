@@ -777,3 +777,39 @@ html,body{max-width:100%;margin:0}
 .verified-school #schoolModuleNavigation #salaryMenu .salary-menu-ne{
  color:#2866a6;
 }
+
+/* Expanded Dashboard Salary/Accounting: same bilingual icon rows as the module pages.
+   Keep other Main Menu items and Quick Menu entirely unchanged. */
+.verified-school #schoolModuleNavigation #salaryMenu .salary-subgroup,
+.verified-school #schoolModuleNavigation #accountingMenu .accounting-subgroup{
+ margin:0;padding:0 0 8px;border:0;border-bottom:1px solid #e0e6ee;border-radius:0;
+}
+.verified-school #schoolModuleNavigation #salaryMenu .salary-subgroup>summary,
+.verified-school #schoolModuleNavigation #accountingMenu .accounting-subgroup>summary{
+ padding:11px 7px;min-height:42px;font-size:.83rem;color:#65768d;line-height:1.5;
+}
+.verified-school #schoolModuleNavigation #salaryMenu .salary-subgroup>a,
+.verified-school #schoolModuleNavigation #accountingMenu .accounting-subgroup>a{
+ position:relative;display:block;min-height:58px;padding:11px 5px 11px 35px;
+ margin:2px 0;border:0;border-right:4px solid transparent;border-radius:8px;
+ background:#fff;color:#2866a6;line-height:1.45;font-weight:600;
+}
+.verified-school #schoolModuleNavigation #salaryMenu .salary-subgroup>a::before,
+.verified-school #schoolModuleNavigation #accountingMenu .accounting-subgroup>a::before{content:none}
+.verified-school #schoolModuleNavigation .finance-menu-icon{
+ position:absolute;left:8px;top:50%;transform:translateY(-50%);
+ width:20px;height:20px;color:#2866a6;pointer-events:none;
+}
+.verified-school #schoolModuleNavigation #salaryMenu .salary-subgroup>a:hover,
+.verified-school #schoolModuleNavigation #accountingMenu .accounting-subgroup>a:hover,
+.verified-school #schoolModuleNavigation #salaryMenu .salary-subgroup>a:focus-visible,
+.verified-school #schoolModuleNavigation #accountingMenu .accounting-subgroup>a:focus-visible{
+ background:#e8e9f8;border-right-color:#6259ca;
+}
+@media(max-width:700px){
+ .verified-school #schoolModuleNavigation #salaryMenu .salary-subgroup>a,
+ .verified-school #schoolModuleNavigation #accountingMenu .accounting-subgroup>a{
+ padding-left:44px;min-height:62px;
+ }
+ .verified-school #schoolModuleNavigation .finance-menu-icon{left:12px;width:21px;height:21px}
+}
