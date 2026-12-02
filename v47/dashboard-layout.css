@@ -755,33 +755,12 @@ html,body{max-width:100%;margin:0}
  .verified-school #accountingMenu .accounting-subgroup>summary,.verified-school #salaryMenu .salary-subgroup>summary{font-size:15px;font-weight:600}
 }
 
-/* Unified finance-style blue / indigo artwork. Only the Main Menu is
-   affected. SVG strokes are deterministic on iPhone, Android and desktop;
-   do not tint native emoji or modify the separate Quick Menu. */
-.verified-school #schoolModuleNavigation svg.sidebar-icon,
-.verified-school #schoolModuleNavigation svg.module-icon.icon-school{
- width:28px;height:28px;flex:0 0 28px;box-sizing:border-box;
- padding:4px;border:0;border-radius:7px;
- color:#2f6bff;stroke:#2f6bff;
- background:linear-gradient(145deg,#f6f8ff,#e0e6ff)!important;
- filter:none;visibility:visible;
-}
-.verified-school #schoolModuleNavigation .portal-home{
- background:#eef3ff;border-right-color:#5b5bd6;
-}
-.verified-school #schoolModuleNavigation>details[open]>summary,
-.verified-school #schoolModuleNavigation>a:hover,
-.verified-school #schoolModuleNavigation summary:hover,
-.verified-school #schoolModuleNavigation #sidebarLogout:hover{
- background:#eef3ff;
-}
-.verified-school #schoolModuleNavigation>details[open]>summary>svg,
-.verified-school #schoolModuleNavigation .portal-home>svg{
- color:#5b5bd6;stroke:#5b5bd6;
-}
-@media(max-width:700px){
- .verified-school #schoolModuleNavigation svg.sidebar-icon,
- .verified-school #schoolModuleNavigation svg.module-icon.icon-school{
- width:32px;height:32px;flex-basis:32px;padding:5px;border-radius:8px;
- }
+/* Main Menu icon tint only. Retain the approved V46 icon shapes, font,
+   menu background and all Quick Menu / action-button colors. Native emoji
+   need a blue tint rather than just the CSS text color. Finance SVG icons
+   already use their original blue stroke and are intentionally untouched. */
+.verified-school #schoolModuleNavigation span.sidebar-icon[data-quick-icon],
+.verified-school #schoolModuleNavigation>a>span.module-icon{
+ color:#1769d2;
+ filter:grayscale(1) brightness(.62) sepia(1) saturate(6) hue-rotate(185deg);
 }

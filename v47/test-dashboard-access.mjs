@@ -127,7 +127,7 @@ assert.equal((academicHtml.match(/class="sidebar-icon"/g)??[]).length,9);
 console.log('PASS two independent admin-gated finance disclosures, all 105 exact submenu routes, all existing academic destinations retained');
 assert.doesNotMatch(html,/<span class="module-icon[^>]*><svg/);
 for(const icon of ['⚡','🏫','🎓','📝','👩‍🏫','✍️','📅','📈','⚙️','📋','📊'])assert.ok(html.includes(icon),'Missing familiar icon '+icon);
-console.log('PASS original Quick Menu emoji icons; compact V47 layout and access guards retained');
+console.log('PASS familiar V46 emoji icons; compact V47 layout and access guards retained');
 
 assert.match(html,/महत्त्वपूर्ण सूचना तथा अपडेट/);assert.match(js,/loadDashboardWork/);assert.match(js,/verified\?\.role!=='school_admin'/);
 
@@ -167,9 +167,4 @@ const v46css=readFileSync(new URL('./dashboard-layout.css',import.meta.url),'utf
 assert.match(v46css,/portal-sidebar\{background:#fff;color:#3e465b/);
 assert.match(v46css,/portal-menu>details\[open\]>summary/);
 assert.match(v46css,/portal-submenu>a::before\{content:"•"/);
-assert.equal((sidebar.match(/<svg class="(?:sidebar-icon|module-icon icon-school)"/g)??[]).length,12,'All twelve main menu icons use matching SVG artwork');
-assert.doesNotMatch(sidebar,/<span class="sidebar-icon"/);
-assert.match(v46css,/#schoolModuleNavigation svg.sidebar-icon/);
-assert.match(v46css,/stroke:#2f6bff/);
-assert.match(v46css,/stroke:#5b5bd6/);
-console.log('PASS V46 navigation order, inline disclosure and bullets, scoped school identity, unified twelve SVG icons, all guarded V47 exam and finance destinations');
+console.log('PASS V46 navigation order, inline disclosure and bullets, scoped school identity, all guarded V47 exam and finance destinations');
