@@ -168,3 +168,9 @@ assert.match(v46css,/portal-sidebar\{background:#fff;color:#3e465b/);
 assert.match(v46css,/portal-menu>details\[open\]>summary/);
 assert.match(v46css,/portal-submenu>a::before\{content:"•"/);
 console.log('PASS V46 navigation order, inline disclosure and bullets, scoped school identity, all guarded V47 exam and finance destinations');
+
+assert.match(sidebar,/<details id="salaryMenu" name="financeNavigation"><summary><span class="sidebar-icon" data-quick-icon="other" aria-hidden="true">💳<\/span>Salary Setup/);
+assert.match(sidebar,/<details id="accountingMenu" name="financeNavigation"><summary><span class="sidebar-icon" data-quick-icon="other" aria-hidden="true">🧮<\/span>Accounting/);
+assert.match(v46css,/#schoolModuleNavigation \.portal-submenu>a,/);
+assert.match(v46css,/color:#2866a6/);
+console.log('PASS matching native finance icons and scoped medium-blue submenu topics');

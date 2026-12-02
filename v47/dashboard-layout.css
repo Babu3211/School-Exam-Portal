@@ -757,10 +757,23 @@ html,body{max-width:100%;margin:0}
 
 /* Main Menu icon tint only. Retain the approved V46 icon shapes, font,
    menu background and all Quick Menu / action-button colors. Native emoji
-   need a blue tint rather than just the CSS text color. Finance SVG icons
-   already use their original blue stroke and are intentionally untouched. */
+   need a blue tint rather than just the CSS text color. Finance icons now use the same native artwork tint as the academic menu. */
 .verified-school #schoolModuleNavigation span.sidebar-icon[data-quick-icon],
 .verified-school #schoolModuleNavigation>a>span.module-icon{
  color:#1769d2;
  filter:grayscale(1) brightness(.62) sepia(1) saturate(6) hue-rotate(185deg);
+}
+
+/* Medium-blue submenu topics only. Preserve menu layout, weights, and controls. */
+.verified-school #schoolModuleNavigation .portal-submenu>a,
+.verified-school #schoolModuleNavigation .portal-submenu>a::before,
+.verified-school #schoolModuleNavigation #accountingMenu .accounting-subgroup>summary,
+.verified-school #schoolModuleNavigation #salaryMenu .salary-subgroup>summary,
+.verified-school #schoolModuleNavigation #accountingMenu .accounting-subgroup>a,
+.verified-school #schoolModuleNavigation #salaryMenu .salary-subgroup>a,
+.verified-school #schoolModuleNavigation #accountingMenu .accounting-subgroup>a::before,
+.verified-school #schoolModuleNavigation #salaryMenu .salary-subgroup>a::before,
+.verified-school #schoolModuleNavigation #accountingMenu .accounting-menu-ne,
+.verified-school #schoolModuleNavigation #salaryMenu .salary-menu-ne{
+ color:#2866a6;
 }
