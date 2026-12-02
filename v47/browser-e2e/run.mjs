@@ -228,6 +228,22 @@ try{
    assert.equal(await page.evaluate(()=>{const ids=['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'];return ids.every((id,i)=>i===0||document.getElementById(ids[i-1]).compareDocumentPosition(document.getElementById(id))&Node.DOCUMENT_POSITION_FOLLOWING)}),true,'V46 sections before V47 extras');
    assert.equal(await assessmentQuick.locator('.module-icon').isVisible(),true);
    assert.equal(await assessmentQuick.locator('.module-icon').textContent(),'📝');
+   // The owner observed invisible icons on the actual phone. Check computed
+   // artwork, not merely presence of the icon's text/span.
+   for(const selector of ['a[href="./grade-sheet.html"]','a[href="./marks-entry.html#settingsCreateArea"]','span[data-quick-style="7"]']){
+    const icon=page.locator('.quick-links[aria-label="Daily school work"] '+selector+' .module-icon');
+    assert.equal(await icon.count(),1);
+    assert.match(await icon.evaluate(el=>getComputedStyle(el).backgroundImage),/data:image\/svg\+xml/);
+   }
+   // Empty historical chart must not reserve plot space; a populated chart
+   // still uses the original graph layout. No database changes in this check.
+   assert.equal(await page.locator('#dashboardResultBars').evaluate(el=>{
+    const probe=el.cloneNode(false);probe.removeAttribute('aria-hidden');
+    const wrapper=document.createElement('div');wrapper.style.position='absolute';
+    wrapper.style.visibility='hidden';wrapper.append(probe);document.body.append(wrapper);
+    try{return getComputedStyle(probe).display==='none'}finally{wrapper.remove()}
+   }),true);
+
    assert.equal(await page.locator('.extra-modules[open]').count(),0);
    assert.equal(await page.locator('.extra-modules').count(),3);
    assert.equal(await page.locator('.assessment-table-wrap').isVisible(),false);
