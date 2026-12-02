@@ -14,3 +14,24 @@ export function fundExportReadiness(kind){
  const [title,fileType,evidenceStatus,requirements]=specs[kind];
  return {title,fileType,evidenceStatus,requirements:[...requirements],officialImportVerified:false,uploadReady:false,paymentAuthorized:false};
 }
+
+const templates=Object.freeze({
+ epfFatwari:{portal:'https://officelogin.epf.org.np/',source:'https://epf.org.np/resources/fatwari-data-import-format-excel-file/',officialSample:'https://epf.org.np/wp-content/uploads/2025/06/Fatwari-Data-Import-Form-4f1f.xls',instruction:'आधिकारिक सार्वजनिक .xls नमुना डाउनलोड गर्नुहोस्।'},
+ ssfCollection:{portal:'https://sosys.ssf.gov.np/',source:'https://sosys.ssf.gov.np/manual/collection_manual.pdf',headers:['SSFID','Contributor Name','Basic + Grade (Payroll)','Basic + Grade (SOSYS)','Employee','Employer','Payroll Amount','SOSYS Amount','Difference','Review'],instruction:'SOSYS Collection बाट हालको Excel Export लिनुहोस्। यो रकम रुजु नमुना हो।'},
+ insuranceFatwari:{portal:'https://eservice.nlk.org.np/',source:'https://nlk.org.np/content/download',headers:['सि. नं.','पद','नाम, थर','सिटरोल नं.','बीमा परिचयपत्र नं.','मासिक कट्टी रु.','थप कट्टी रु.','सरकारी योगदान रु.','जम्मा रु.','कोड','कैफियत'],instruction:'शिक्षक सावधिक जीवन बीमा अनुसूची २ को रुजु नमुना।'},
+ savingsFatwari:{portal:'https://eservice.nlk.org.np/',source:'https://nlk.org.np/content/download',headers:['कोष परिचयपत्र नं.','कर्मचारीको नाम, थर','स्वीकृत कोष कट्टी रु.','मञ्जुरी प्रमाण','सदस्य अवस्था','सरुवा जानकारी प्रमाण'],instruction:'कर्मचारी बचत वृद्धि अवकाश कोषको रुजु नमुना।'},
+ citPensionReview:{portal:'https://eservice.nlk.org.np/',source:'https://www.nlk.org.np/program/citizen-pension-scheme',headers:['पेन्सन सदस्य नं.','कर्मचारी','योगदान आवृत्ति','अवधि सुरु','अवधि अन्त्य','कर्मचारी कट्टी रु.','संस्था योगदान रु.','जम्मा रु.','मञ्जुरी प्रमाण','संस्था योगदान स्वीकृति'],instruction:'स्वैच्छिक नागरिक पेन्सनको योगदान रुजु नमुना।'},
+ irdReview:{portal:'https://taxpayerportalb.ird.gov.np/e-tds',source:'https://ird.gov.np/faq/?gid=97',headers:['Pan','Name','T Date','Date Type','Payment Amount','TDS Amount','TDS Type'],instruction:'पुरानो सात स्तम्भको रुजु नमुना (.xlsx)। हालको IRD Download Sample .xls पुष्टि आवश्यक।'}
+});
+export function fundTemplateDirectory(kind){
+ if(typeof kind!=='string'||!Object.hasOwn(templates,kind))return null;
+ const t=templates[kind];return {...t,headers:t.headers?[...t.headers]:null,filename:t.headers?'SMSS-'+kind+'-REVIEW-ONLY.xlsx':null,uploadReady:false,officialImportVerified:false};
+}
+export function renderFundTemplateDirectory(root,kind,{workbook}={}){
+ root.replaceChildren();const t=fundTemplateDirectory(kind);root.hidden=!t;if(!t)return;
+ const node=(tag,value)=>{const e=document.createElement(tag);e.textContent=value;return e;};
+ root.append(node('h3','Excel Sample / Online Portal'),node('p',t.instruction));
+ for(const [label,url] of [['सम्बन्धित Online Portal',t.portal],['आधिकारिक निर्देशिका / नमुना',t.source],['आधिकारिक .xls नमुना डाउनलोड',t.officialSample]]){if(!url)continue;const a=node('a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';const p=node('p','');p.append(a);root.append(p);}
+ if(t.headers&&typeof workbook==='function'){const btn=node('button','Excel रुजु नमुना डाउनलोड (.xlsx)');btn.type='button';btn.addEventListener('click',()=>{const blob=workbook(t.headers,[Array(t.headers.length).fill('')],{sheetName:'REVIEW ONLY'}),url=URL.createObjectURL(blob),a=node('a','');a.href=url;a.download=t.filename;document.body.append(a);try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}});root.append(btn);}
+ root.append(node('p','SMSS बाट निकालिने रुजु फाइल हाल प्रत्यक्ष Upload का लागि प्रमाणित छैन।'));
+}

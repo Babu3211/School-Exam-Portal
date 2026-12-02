@@ -1,3 +1,5 @@
+import {renderFundTemplateDirectory} from './fund-export-readiness-display.mjs';
+import {excelWorkbook} from '../excel-workbook.mjs';
 // Only a verified School Admin may see this sample workspace.
 // All calculations and profile drafts remain in browser memory.
 import {mountPayrollSettings} from './nepal-payroll-settings-ui.mjs';
@@ -80,10 +82,10 @@ function salaryView(view,scroll=true){
  if(!button)return;
  for(const b of salaryMenu.querySelectorAll('button[data-salary-view]'))b.setAttribute('aria-pressed',String(b===button));
  button.closest('details').open=true;
- el('salaryRestrictedReport').hidden=true;
+ el('salaryRestrictedReport').hidden=true;el('salaryFundTemplate').replaceChildren();el('salaryFundTemplate').hidden=true;
  if(!sampleReports.supports(view))sampleReports.hide();
  for(const row of document.querySelectorAll('.salary-component-selected'))row.classList.remove('salary-component-selected');
- if(view.startsWith('restricted-')){el('salaryRestrictedTitle').textContent=button.childNodes[0].textContent+' — '+button.querySelector('.salary-menu-ne').textContent;el('salaryRestrictedReport').hidden=false;if(scroll)el('salaryRestrictedReport').scrollIntoView({block:'start'});return;}
+ if(view.startsWith('restricted-')){el('salaryRestrictedTitle').textContent=button.childNodes[0].textContent+' — '+button.querySelector('.salary-menu-ne').textContent;el('salaryRestrictedReport').hidden=false;renderFundTemplateDirectory(el('salaryFundTemplate'),view.slice('restricted-'.length),{workbook:excelWorkbook});if(scroll)el('salaryRestrictedReport').scrollIntoView({block:'start'});return;}
  if(sampleReports.supports(view)){sampleReports.show(view,scroll);return;}
  if(view.startsWith('component-')){
  const id=view.slice(10);if(!PAYROLL_COMPONENTS.some(c=>c.id===id))return;
