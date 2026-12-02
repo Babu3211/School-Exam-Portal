@@ -11,7 +11,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   maintenance:
-    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event.head_commit.message == 'cutover(v47): owner approved temporary V46 maintenance 2026-12-02'
+    if: >-
+      github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event.head_commit.message == 'cutover(v47): owner approved temporary V46 maintenance 2026-12-02'
     runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 15
