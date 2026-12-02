@@ -798,7 +798,7 @@ html,body{max-width:100%;margin:0}
 .verified-school #schoolModuleNavigation #accountingMenu .accounting-subgroup>a::before{content:none}
 .verified-school #schoolModuleNavigation .finance-menu-icon{
  position:absolute;left:8px;top:50%;transform:translateY(-50%);
- width:20px;height:20px;color:#2866a6;pointer-events:none;
+ width:20px;height:20px;color:#1769d2;pointer-events:none;
 }
 .verified-school #schoolModuleNavigation #salaryMenu .salary-subgroup>a:hover,
 .verified-school #schoolModuleNavigation #accountingMenu .accounting-subgroup>a:hover,
@@ -814,21 +814,20 @@ html,body{max-width:100%;margin:0}
  .verified-school #schoolModuleNavigation .finance-menu-icon{left:12px;width:21px;height:21px}
 }
 
-/* V46 main menu palette with owner-requested blue bold titles and slightly
-   larger original icons. Scope to top-level rows; leave all submenus intact. */
+/* V46 original main-menu text palette; only icons are blue and enlarged. */
 .verified-school #schoolModuleNavigation>a,
 .verified-school #schoolModuleNavigation>details>summary,
 .verified-school #schoolModuleNavigation>#sidebarLogout{
- color:#2866a6;font-weight:700;
+ color:#3e465b;font-weight:400;
 }
 .verified-school #schoolModuleNavigation>a.portal-home{
- background:#dadfef;color:#2866a6;border-right:3px solid #6259ca;
+ background:#dadfef;color:#3e465b;border-right:3px solid #6259ca;
 }
 .verified-school #schoolModuleNavigation>a:hover,
 .verified-school #schoolModuleNavigation>details>summary:hover,
 .verified-school #schoolModuleNavigation>details[open]>summary,
 .verified-school #schoolModuleNavigation>#sidebarLogout:hover{
- background:#ebecf7;color:#2866a6;
+ background:#ebecf7;color:#3e465b;
 }
 .verified-school #schoolModuleNavigation>a>span.module-icon,
 .verified-school #schoolModuleNavigation>a>span.sidebar-icon,
@@ -846,7 +845,7 @@ html,body{max-width:100%;margin:0}
 }
 
 /* V46 source parity: original compact row metrics and mobile grid.
-   Preserve blue bold labels, enlarged original icons and finance submenus. */
+   Preserve V46 text palette, enlarged original blue icons and finance submenus. */
 .verified-school #schoolModuleNavigation>a,
 .verified-school #schoolModuleNavigation>details>summary,
 .verified-school #schoolModuleNavigation>#sidebarLogout{
