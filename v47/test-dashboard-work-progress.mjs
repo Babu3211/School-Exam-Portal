@@ -35,7 +35,7 @@ console.log('PASS active assigned Teacher draft progress, private values not ret
  const manifests=SCHOOL_CLASSES.map(classId=>({schoolId,classId,ids:classId==='6'?['p1','p2','p3']:classId==='7'?['p4']:[]}));
  const records=[{...attendance[0],present:true},{...attendance[1],present:false},{schoolId,studentId:'p4',class:'7',date,present:true}];
  const result=summarizeDashboardWork({...base,manifests,attendance:records});
- assert.deepEqual(result.attendanceSummary,{students:4,present:2,absent:1,pending:1,date,readOnly:true});
+ assert.deepEqual(result.attendanceSummary,{students:4,present:2,absent:1,leave:0,pending:1,date,readOnly:true});
  assert.equal(summarizeDashboardWork({...base,manifests,attendance:[]}).attendanceSummary.pending,4);
  assert.equal(summarizeDashboardWork({...base,manifests,attendance:[...records,records[0]]}).attendanceSummary,null);
  assert.equal(summarizeDashboardWork({...base,manifests:manifests.slice(1),attendance:records}).attendanceSummary,null);
@@ -59,4 +59,23 @@ console.log('PASS active assigned Teacher draft progress, private values not ret
  assert.equal(summarizeHistoricalResult({...args,marks:[{...m,totalObtained:99}]}).percent,null);
  assert.equal(summarizeHistoricalResult({...args,marks:[{...m,assessmentType:'learning-achievement'}]}).included,0);
  console.log('PASS scoped historical result totals: no official grades, absent and achievement excluded, duplicate/foreign exams rejected');
+}
+
+{
+ const {SCHOOL_CLASSES}=await import('./class-catalog.mjs');
+ const manifests=SCHOOL_CLASSES.map(classId=>({schoolId,classId,ids:classId==='6'?['p1','p2']:classId==='7'?['p4']:[]}));
+ const batch={id:'legacy1',schoolId,date,className:'कक्षा ६',academicYear:'2083',attendanceType:'daily',students:[{studentId:'p1',studentName:'One',status:'present',remark:''},{studentId:'p2',studentName:'Two',status:'leave',remark:''}],totalStudents:2,presentCount:1,absentCount:0,leaveCount:1};
+ const subject={...batch,id:'subject1',attendanceType:'subject',subject:'Math'};
+ const single={schoolId,date,class:'7',studentId:'p4',present:false};
+ const run=attendance=>summarizeDashboardWork({...base,manifests,attendance});
+ assert.deepEqual(run([batch,subject,single]).attendanceSummary,{students:3,present:1,absent:1,leave:1,pending:0,date,readOnly:true});
+ assert.equal(run([subject]).attendanceSummary.pending,3);
+ assert.equal(run([batch,{...attendance[0]}]).attendanceSummary,null);
+ assert.equal(run([{...batch,leaveCount:0}]).attendanceSummary,null);
+ assert.equal(run([{...batch,academicYear:'2082'}]).attendanceSummary,null);
+ assert.equal(run([{...batch,className:'unknown'}]).attendanceSummary,null);
+ assert.equal(run([{...batch,students:[batch.students[0],{...batch.students[1],studentId:'foreign'}]}]).attendanceSummary,null);
+ assert.equal(run([batch]).attendanceRows.find(r=>r.label==='Class 6').state,'complete');
+ assert.doesNotMatch(JSON.stringify(run([batch]).attendanceSummary),/p1|p2|One|Two/);
+ console.log('PASS mixed legacy and V47 daily attendance, subject exclusion, separate leave, overlap and malformed batches rejected');
 }
