@@ -1,6 +1,7 @@
 // Build only browser-reachable V47 assets. Never publish tests, rules or backend-only modules.
-import {mkdir,readdir,copyFile,rm,readFile} from 'node:fs/promises';
+import {mkdir,readdir,copyFile,rm,readFile,writeFile} from 'node:fs/promises';
 import {extname} from 'node:path';
+import {execFileSync} from 'node:child_process';
 const source=new URL('./',import.meta.url);
 const dist=new URL('./dist/',import.meta.url);
 const config=JSON.parse(await readFile(new URL('firebase.json',source),'utf8'));
@@ -53,4 +54,11 @@ while(queue.length){
 await rm(dist,{recursive:true,force:true});
 await mkdir(dist,{recursive:true});
 for(const name of assets)await copyFile(new URL(name,source),new URL(name,dist));
-console.log('V47 browser-reachable hosting bundle:',assets.size,'files');
+// Bind the visible build label to the checked-out Git revision, not a mutable UI guess.
+let revision='local';
+try {const value=execFileSync('git',['rev-parse','HEAD'],{cwd:source,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();if(/^[a-f0-9]{40}$/.test(value))revision=value;} catch {}
+if(process.env.GITHUB_ACTIONS==='true'&&(!/^[a-f0-9]{40}$/.test(revision)||revision!==process.env.GITHUB_SHA))throw Error('Hosting revision mismatch');
+const homepage=new URL('index.html',dist),html=await readFile(homepage,'utf8'),marker='>Build local</small>';
+if(html.split(marker).length!==2)throw Error('Visible build label missing');
+await writeFile(homepage,html.replace(marker,'>Build '+revision.slice(0,7)+'</small>'));
+console.log('V47 browser-reachable hosting bundle:',assets.size,'files; build',revision);
