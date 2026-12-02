@@ -1,13 +1,13 @@
 name: V47 Accounting integration checks (no deploy)
 on:
   push:
-    branches: [test/v47-accounting-integration]
+    branches: [test/v47-accounting-integration, dev/v47-accounting-persistence]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   integration:
-    if: github.ref == 'refs/heads/test/v47-accounting-integration'
+    if: github.ref == 'refs/heads/test/v47-accounting-integration' || github.ref == 'refs/heads/dev/v47-accounting-persistence'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -30,6 +30,8 @@ jobs:
         run: |
           node v47/test-hosting-bundle.mjs
           find v47/dist/accounting -name '*.mjs' -exec node --check {} \;
+          test ! -f v47/dist/accounting/nepal-payroll-profile-plan.mjs
+          test ! -f v47/dist/accounting/nepal-payroll-profile-emulator.mjs
           test ! -f v47/dist/accounting/finance-storage-plan.mjs
           test ! -f v47/dist/accounting/finance-backup-preview.mjs
           test ! -f v47/dist/firestore.rules

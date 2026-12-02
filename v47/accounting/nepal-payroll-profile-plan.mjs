@@ -4,6 +4,7 @@ import {makePayroll2083Draft,monthIndex} from './nepal-payroll-2083.mjs';
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 const rev=x=>Number.isSafeInteger(x)&&x>=0;
 const fail=()=>{throw Error('तलब सेटिङ वा स्वीकृति मिलेन।');};
+const recordFields=['schoolId','fiscalYear','id','profile','createdBy','revision','status','reason','previewOnly','postingAuthorized'];
 const keys=(o,allowed)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>allowed.includes(k));
 const months=Array.from({length:12},(_,i)=>(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0'));
 function validateProfile(scope,staff,profile){
@@ -21,9 +22,11 @@ export function planSalaryProfileTransition({actorUid,request,school,grant,year,
  const roles={create:'accountant',edit:'accountant',submit:'accountant',return:'approver',approve:'approver'};
  if(fiscalYear!=='2083/84'||!id(recordId)||!id(actorUid)||!Object.hasOwn(roles,action)||!rev(expectedRevision)||expectedRevision>=50)fail();
 
- if(!/^\d{9}$/.test(schoolId)||typeof now!=='string'||!Number.isFinite(Date.parse(now))||new Date(now).toISOString()!==now)fail();
+ if(typeof schoolId!=='string'||!/^\d{9}$/.test(schoolId)||typeof now!=='string'||!Number.isFinite(Date.parse(now))||new Date(now).toISOString()!==now)fail();
   if(school?.id!==schoolId||school.active!==true||grant?.uid!==actorUid||grant.schoolId!==schoolId||grant.active!==true||grant.role!==roles[action]||year?.schoolId!==schoolId||year.fiscalYear!==fiscalYear||year.status!=='open'||!['sandbox','bounded-ordinary-sandbox-v1','bounded-subledger-sandbox-v1'].includes(year.mode)||config?.schoolId!==schoolId||config.fiscalYear!==fiscalYear||config.mode!=='auxiliary-sandbox-v1'||config.module!=='payroll'||config.payrollPolicy!=='nepal-2083-v1'||!Array.isArray(config.profiles)||config.profiles.length>500||!Array.isArray(config.staff)||config.staff.length>200)fail();
   const cr=config.revision??0;if(!rev(cr)||!rev(cr+1))fail();
+  if(old&&(!keys(old,recordFields)||Object.keys(old).length!==recordFields.length||!id(old.createdBy)||old.previewOnly!==true||!rev(old.revision)||old.revision<1||!old.profile||old.profile.schoolId!==schoolId||old.profile.fiscalYear!==fiscalYear||old.profile.id!==recordId||old.profile.version!==1||!id(old.profile.staffId)||Object.hasOwn(old.profile,'active')||Object.hasOwn(old.profile,'approval')))fail();
+  if(!['create','edit'].includes(action)&&Object.hasOwn(request,'profile'))fail();
   if(action==='create'?old||expectedRevision!==0:!old||old.schoolId!==schoolId||old.fiscalYear!==fiscalYear||old.id!==recordId||old.revision!==expectedRevision||old.postingAuthorized!==false)fail();
   if(old&&['edit','submit'].includes(action)&&(old.createdBy!==actorUid||!['draft','returned'].includes(old.status)))fail();
   if(old&&['approve','return'].includes(action)&&(old.createdBy===actorUid||old.status!=='submitted'))fail();
