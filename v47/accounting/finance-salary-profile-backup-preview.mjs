@@ -2,6 +2,7 @@
 // against current configuration; seeded profiles without approval metadata
 // remain explicitly unverified. No live write or restoration.
 import {isDeepStrictEqual} from 'node:util';
+import {validateSalaryProfilePayload} from './nepal-payroll-profile-plan.mjs';
 import {financeStoragePaths} from './finance-storage-plan.mjs';
 import {makePayroll2083Draft,monthIndex} from './nepal-payroll-2083.mjs';
 const fail=()=>{throw Error('Salary profile backup reconciliation failed');};
@@ -13,12 +14,13 @@ const recordFields=['schoolId','fiscalYear','id','profile','createdBy','revision
 export function validateSalaryProfileBackup({schoolId,fiscalYear,config,documents}){
  const scope={schoolId,fiscalYear},root=financeStoragePaths(schoolId,fiscalYear).year+'/auxiliary/payroll',scoped=x=>x?.schoolId===schoolId&&x.fiscalYear===fiscalYear;
  if(fiscalYear!=='2083/84'||!scoped(config)||config.module!=='payroll'||config.mode!=='auxiliary-sandbox-v1'||config.payrollPolicy!=='nepal-2083-v1'||!Number.isSafeInteger(config.revision)||config.revision<0||!Array.isArray(config.staff)||config.staff.length>200||!Array.isArray(config.profiles)||config.profiles.length>500||!(documents instanceof Map)||documents.size>20000)fail();
- function profileCheck(p){
+ function profileCheck(p,strict=false){
   if(!scoped(p)||!id(p.id)||!id(p.staffId)||p.version!==1||!Array.isArray(p.rules))fail();
   const staff=config.staff.filter(s=>s.id===p.staffId&&s.schoolId===schoolId&&s.active===true);
   const start=monthIndex(p.fromMonth),end=monthIndex(p.toMonth);
   if(staff.length!==1||start>end||p.rules.some(r=>r.month!==undefined&&(monthIndex(r.month)<start||monthIndex(r.month)>end)))fail();
-  for(const month of months.slice(start,end+1))makePayroll2083Draft({...scope,month,staff:staff[0],profile:p,period:{unit:'month',fullUnits:1,paidUnits:1,reference:'profile-backup-review-only'},reference:'profile-backup-review-only',requireFunding:false});
+  if(strict)validateSalaryProfilePayload(scope,staff[0],p);
+  else for(const month of months.slice(start,end+1))makePayroll2083Draft({...scope,month,staff:staff[0],profile:p,period:{unit:'month',fullUnits:1,paidUnits:1,reference:'profile-backup-review-only'},reference:'profile-backup-review-only',requireFunding:false});
   return {start,end};
  }
  const configured=new Map(),periods=new Map();
@@ -40,7 +42,7 @@ export function validateSalaryProfileBackup({schoolId,fiscalYear,config,document
    const ap=root+'/profile_audit/'+key+'-r'+revision,a=documents.get(ap),next=a?.after,p=next?.profile;
    if(!exact(a,['schoolId','fiscalYear','recordId','revision','actorUid','action','at','reason','before','after'])||!scoped(a)||a.recordId!==key||a.revision!==revision||!Object.hasOwn(states,a.action)||!id(a.actorUid)||typeof a.at!=='string'||!Number.isFinite(Date.parse(a.at))||new Date(a.at).toISOString()!==a.at||a.at<lastAt||typeof a.reason!=='string'||a.reason.length>300||!isDeepStrictEqual(a.before,prior))fail();
    if(!exact(next,recordFields)||!scoped(next)||next.id!==key||next.revision!==revision||next.createdBy!==r.createdBy||next.status!==states[a.action]||next.reason!==a.reason||next.previewOnly!==true||next.postingAuthorized!==false||p?.id!==key||Object.hasOwn(p,'active')||Object.hasOwn(p,'approval'))fail();
-   profileCheck(p);
+   profileCheck(p,true);
    if(!prior){if(a.action!=='create'||a.actorUid!==r.createdBy)fail();}
    else{
     if(a.action==='create'||p.staffId!==prior.profile.staffId)fail();

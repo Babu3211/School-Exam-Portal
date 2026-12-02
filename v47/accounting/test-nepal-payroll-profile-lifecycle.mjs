@@ -34,4 +34,19 @@ deny(()=>verify(documents,{...config,profiles:[{...config.profiles[0],fixedPaisa
 deny(()=>verify(documents,{...config,profiles:[{...config.profiles[0],approval:{...config.profiles[0].approval,approvedBy:'maker'}}]}));
 deny(()=>verify(documents,{...config,revision:5}));
 const orphan=new Map(documents);orphan.set(auditPath(7),documents.get(auditPath(6)));deny(()=>verify(orphan));
+// Even a consistently rewritten audit chain must obey the same payload
+// schema as a new Save; matching history is not sufficient by itself.
+function rewrittenHistory(patch){
+ const c=structuredClone(config),d=structuredClone(documents);
+ for(const p of c.profiles)Object.assign(p,patch);
+ for(const [path,x] of d){
+  if(path===recordPath)Object.assign(x.profile,patch);
+  else {if(x.before)Object.assign(x.before.profile,patch);Object.assign(x.after.profile,patch);}
+ }
+ return {config:c,documents:d};
+}
+for(const patch of [{unrecognizedSalaryField:123},{scaleId:'secondary-3'},{scaleEligibilityReference:'Unexpected scale'}]){
+ const bad=rewrittenHistory(patch);
+ deny(()=>validateSalaryProfileBackup({...scope,...bad}));
+}
 console.log('PASS '+checks+' salary profile correction history, backup reconciliation and tampering denial assertions');

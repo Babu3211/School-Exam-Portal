@@ -7,7 +7,7 @@ const fail=()=>{throw Error('तलब सेटिङ वा स्वीकृ
 const recordFields=['schoolId','fiscalYear','id','profile','createdBy','revision','status','reason','previewOnly','postingAuthorized'];
 const keys=(o,allowed)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>allowed.includes(k));
 const months=Array.from({length:12},(_,i)=>(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0'));
-function validateProfile(scope,staff,profile){
+export function validateSalaryProfilePayload(scope,staff,profile){
  if(!keys(profile,['schoolId','fiscalYear','id','version','staffId','appointment','appointmentReference','payDecisionReference','fromMonth','toMonth','payBasis','scaleId','earnedGrades','scaleEligibilityReference','fixedPaisa','incentiveEligible','incentiveReference','rules'])||profile.schoolId!==scope.schoolId||profile.fiscalYear!==scope.fiscalYear||profile.version!==1||!Array.isArray(profile.rules)||profile.rules.some(r=>!keys(r,['componentId','method','amountPaisa','basisPoints','basis','prorate','reference','month'])))fail();
  if(profile.payBasis==='annex7'&&Object.hasOwn(profile,'fixedPaisa')||profile.payBasis==='fixed'&&(Object.hasOwn(profile,'scaleId')||Object.hasOwn(profile,'scaleEligibilityReference')))fail();
  const start=monthIndex(profile.fromMonth),end=monthIndex(profile.toMonth);if(start>end)fail();
@@ -35,7 +35,7 @@ export function planSalaryProfileTransition({actorUid,request,school,grant,year,
   if(!profile||profile.id!==recordId||old&&old.profile.staffId!==profile.staffId||!id(profile.staffId))fail();
   const staff=config.staff.filter(x=>x.id===profile.staffId&&x.schoolId===schoolId&&x.active===true);
   if(action!=='return'){
-   if(staff.length!==1)fail();validateProfile(scope,staff[0],profile);
+   if(staff.length!==1)fail();validateSalaryProfilePayload(scope,staff[0],profile);
    const start=monthIndex(profile.fromMonth),end=monthIndex(profile.toMonth);
    if(config.profiles.some(x=>x.id===profile.id||x.staffId===profile.staffId&&x.active===true&&monthIndex(x.fromMonth)<=end&&monthIndex(x.toMonth)>=start))fail();
   }
