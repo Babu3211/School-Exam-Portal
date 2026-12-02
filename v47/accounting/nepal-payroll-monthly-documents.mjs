@@ -165,5 +165,21 @@ export function selectedPayrollBatch({schoolId,fiscalYear,months:chosen,staffIds
   if(payments.length){bank={schoolAccount:{...source},payments,totalPaisa:totals.netPaisa,count:payments.length};bankBlocker='';}
  }
  if(role==='auditor')bankBlocker='लेखापरीक्षकका लागि बैंक खाता उपलब्ध छैन।';
- return {format:'smss-selected-payroll-batch-v1',schoolId,fiscalYear,revision:annual.revision,role,months:order,monthName:order.map(m=>months[monthIndex(m)]).join(', '),staffIds:rows.map(r=>r.staffId),rows,totals,bank,bankBlocker,emulatorOnly:true,previewOnly:true,officialReport:false,postingAuthorized:false,paymentAuthorized:false,remittanceAuthorized:false};
+ return {format:'smss-selected-payroll-batch-v1',schoolId,fiscalYear,schoolName:first.schoolName,schoolAddress:first.schoolAddress,month:order.join('_'),complete:true,revision:annual.revision,role,months:order,monthName:order.map(m=>months[monthIndex(m)]).join(', '),staffIds:rows.map(r=>r.staffId),rows,totals,bank,bankBlocker,emulatorOnly:true,previewOnly:true,officialReport:false,postingAuthorized:false,paymentAuthorized:false,remittanceAuthorized:false};
+}
+
+function checkBatch(b){
+ if(b?.format!=='smss-selected-payroll-batch-v1'||b.emulatorOnly!==true||b.previewOnly!==true||b.officialReport!==false||b.paymentAuthorized!==false||b.postingAuthorized!==false||b.remittanceAuthorized!==false||!Array.isArray(b.rows)||!b.rows.length||b.rows.length>200||!Array.isArray(b.months)||!b.months.length||b.months.length>12||!keys.every(k=>sum(b.rows,k)===b.totals[k]))fail('छानिएको तलब विवरण मिलेन।');
+}
+export function selectedPayrollSalarySheet(b){
+ checkBatch(b);const active=PAYROLL_COMPONENTS.filter(c=>b.rows.some(r=>Object.hasOwn(r.amounts,c.id))),earn=active.filter(c=>c.type==='earning'),deduct=active.filter(c=>c.type==='deduction'),employer=active.filter(c=>c.type==='employerContribution');
+ const headers=['क्र.सं.','शिक्षक तथा कर्मचारीको नाम थर','नियुक्ति','मूल तलब',...earn.map(c=>c.name),'कुल तलब',...deduct.map(c=>c.name),'कुल कट्टी','खुद पाउने',...employer.map(c=>c.name),'संस्था योगदान जम्मा','कुल लागत'];
+ const values=r=>[r.basicPaisa,...earn.map(c=>r.amounts[c.id]??0),r.grossPaisa,...deduct.map(c=>r.amounts[c.id]??0),r.deductionPaisa,r.netPaisa,...employer.map(c=>r.amounts[c.id]??0),r.employerContributionPaisa,r.totalEmployerCostPaisa].map(rupees);
+ const amounts=Object.fromEntries(active.map(c=>[c.id,b.rows.reduce((n,r)=>add(n,r.amounts[c.id]??0),0)]));
+ return {title:'तलबी भरपाई — छानिएको अवधि',headers,rows:[...b.rows.map((r,i)=>[i+1,r.staffName,r.appointmentName,...values(r)]),['','जम्मा','',...values({...b.totals,amounts})]],metadata:['छानिएका महिना: '+b.monthName,'कर्मचारी: '+b.rows.length,'प्रत्येक महिनाको स्वीकृत अभिलेखबाट जोडिएको रकम'],sheetName:'Selected salary draft',filename:'selected-salary-'+b.month+'.xlsx'};
+}
+export function selectedPayrollBankSheet(b){
+ checkBatch(b);if(b.role==='auditor'||!b.bank)fail(b.bankBlocker||'बैंक विवरण उपलब्ध छैन।');
+ if(b.bank.totalPaisa!==b.totals.netPaisa||sum(b.bank.payments,'amountPaisa')!==b.totals.netPaisa||b.bank.payments.length!==b.rows.filter(r=>r.netPaisa>0).length||new Set(b.bank.payments.map(r=>r.staffId)).size!==b.bank.payments.length||b.bank.payments.some(p=>!b.rows.some(r=>r.staffId===p.staffId&&r.staffName===p.staffName&&r.netPaisa===p.amountPaisa)))fail('बैंक र भरपाई रकम मिलेन।');
+ return {title:'बैंक खातामा खुद तलब जम्मा गर्ने सूची',headers:['क्र.सं.','पद','शिक्षक तथा कर्मचारीको नाम थर','खाता नम्बर','खातामा जम्मा हुने रकम','कैफियत'],rows:[...b.bank.payments.map((p,i)=>[i+1,b.rows.find(r=>r.staffId===p.staffId).position||b.rows.find(r=>r.staffId===p.staffId).appointmentName,p.staffName,p.accountNumber,rupees(p.amountPaisa),'']),['','जम्मा','','',rupees(b.bank.totalPaisa),'']],metadata:['छानिएका महिना: '+b.monthName,'प्रमाणित खुद तलब मात्र'],sheetName:'Selected bank draft',filename:'selected-bank-'+b.month+'.xlsx'};
 }

@@ -134,3 +134,7 @@ const accountChanged=structuredClone(second);accountChanged.bank.payments[0].acc
 const wrongTotal=structuredClone(second);wrongTotal.bank.totalPaisa=1;no(()=>selectedPayrollBatch({...batchArgs,documents:[d,wrongTotal]}));
 const auditBatch=selectedPayrollBatch({...batchArgs,documents:[aud,report({role:'auditor',month:secondMonth,registers:registers.map(r=>({...r,month:secondMonth}))})]});eq(auditBatch.bank,null);eq(JSON.stringify(auditBatch).includes('DEMO-SCHOOL'),false);
 no(()=>salarySheet(batch));no(()=>bankDepositSheet(batch));console.log('PASS selected monthly payroll batch: exact selected net, duplicate and scope denial, same revision and verified accounts, no monthly posting reuse');
+
+import {selectedPayrollSalarySheet,selectedPayrollBankSheet} from './nepal-payroll-monthly-documents.mjs';
+const batchSalary=selectedPayrollSalarySheet(batch),batchBank=selectedPayrollBankSheet(batch);
+eq(batchSalary.rows.at(-1)[batchSalary.headers.indexOf('खुद पाउने')],87600);eq(batchBank.rows.at(-1)[4],87600);eq(batchBank.rows[0][3],'000001');eq(batchSalary.headers.includes('कर्मचारी बचत वृद्धि अवकाश कोष'),true);eq(batchBank.headers.length,6);no(()=>selectedPayrollBankSheet(auditBatch));no(()=>selectedPayrollBankSheet({...batch,bank:{...batch.bank,totalPaisa:1}}));eq(Buffer.from(await excelWorkbook(batchSalary.headers,batchSalary.rows,{sheetName:batchSalary.sheetName}).arrayBuffer()).subarray(0,2).toString(),'PK');console.log('PASS selected approved salary and bank Excel projections, component preservation and exact paisa reconciliation');
