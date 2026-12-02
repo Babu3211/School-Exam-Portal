@@ -148,3 +148,5 @@ jobs:
           echo 'Current-source preview refresh additionally requires the live Rules fingerprint match. Production release gate remains blocked; preview is not an operational cutover or official publication.' >> "$GITHUB_STEP_SUMMARY"
 
 # 2026-12-02 cutover preflight: refresh independent evidence after verified academic catch-up (426 marks, 19 attendance, 600 source CDC). No production deployment or data writes.
+
+# Temporary V46 maintenance authorized 2026-12-02; refresh preview at this exact branch head. No production V47 release.
