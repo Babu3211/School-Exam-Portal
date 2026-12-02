@@ -41,3 +41,5 @@ jobs:
         run: |
           test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
           node v47/diagnostics/check-operator-publication-packets.mjs
+
+# Post-freeze cutover checkpoint: independent source parity 46681113355 / 143571312151. Refresh existing verification only; no publication or production deployment.
