@@ -5,6 +5,12 @@ on:
     paths:
       - '.github/workflows/v47-accounting-preview-hosting.yml'
       - 'v47/accounting/finance-browser-e2e.mjs'
+      - 'v47/test-hosting-bundle.mjs'
+      - 'v47/accounting/salary-document-sample.mjs'
+      - 'v47/accounting/salary-setup-preview.html'
+      - 'v47/accounting/salary-setup-preview.mjs'
+      - 'v47/accounting/nepal-payroll-settings-ui.mjs'
+      - 'v47/accounting/test-salary-document-sample.mjs'
       - 'v47/dashboard-console.mjs'
       - 'v47/index.html'
       - 'v47/dashboard-layout.css'
