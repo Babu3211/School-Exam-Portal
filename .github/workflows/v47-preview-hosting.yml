@@ -156,3 +156,5 @@ jobs:
 # 2026-12-02 actual owner iPhone Admin login succeeded; 192 students, 25 staff, 74 subjects, 10 active classes and 603 saved CDC observations shown. Refresh only after current-source mixed daily attendance, separate leave, empty historical result and icon browser checks pass. No production or official result authorization.
 
 # Owner phone feedback: primary Teacher Marks Entry shortcut opens assigned-class Draft workspace after verified role check; First Term is the default. Refresh current head only, with all prior gates intact.
+
+# Current source: automatically choose first active assigned class and read verified term subjects after teacher sign-in; single configured subject preselected; no automatic marks save. All preview gates remain mandatory.
