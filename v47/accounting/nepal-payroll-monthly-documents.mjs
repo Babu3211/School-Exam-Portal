@@ -149,7 +149,7 @@ export function selectedPayrollBatch({schoolId,fiscalYear,months:chosen,staffIds
  // confidential account numbers from the browser or infer missing payments.
  if(role!=='auditor'&&documents.every(d=>d.complete&&d.bank)){
   const source=first.bank.schoolAccount,accountKeys=['accountName','bankName','branch','accountNumber'],same=(a,b)=>accountKeys.every(k=>a?.[k]===b?.[k]&&text(a?.[k]));
-  if(!documents.every(d=>same(source,d.bank.schoolAccount)))fail('विद्यालयको बैंक खाता परिवर्तन भएको छ।');
+  let changedAccount=documents.every(d=>same(source,d.bank.schoolAccount))?'':'विद्यालयको बैंक खाता परिवर्तन भएको छ। छुट्टै पत्र बनाउनुहोस्।';
   const accountMap=new Map();
   for(const d of documents){
    const b=d.bank,positive=d.rows.filter(r=>r.netPaisa>0);
@@ -157,13 +157,13 @@ export function selectedPayrollBatch({schoolId,fiscalYear,months:chosen,staffIds
    for(const p of b.payments.filter(p=>staffIds.includes(p.staffId))){
     if(!same(p,p)||!/^([A-Za-z0-9-]{4,40})$/.test(p.accountNumber))fail('बैंक खाता विवरण मिलेन।');
     const old=accountMap.get(p.staffId);
-    if(old&&!same(old,p))fail('कर्मचारीको बैंक खाता परिवर्तन भएको छ। छुट्टै पत्र बनाउनुहोस्।');
+    if(old&&!same(old,p))changedAccount=changedAccount||'कर्मचारीको बैंक खाता परिवर्तन भएको छ। छुट्टै पत्र बनाउनुहोस्।';
     accountMap.set(p.staffId,{...p,amountPaisa:add(old?.amountPaisa??0,p.amountPaisa)});
    }
   }
   const payments=rows.filter(r=>r.netPaisa>0).map(r=>{const p=accountMap.get(r.staffId);if(!p||p.amountPaisa!==r.netPaisa)fail('छानिएको खुद तलब र बैंक रकम मिलेन।');return p;});
-  if(new Set(payments.map(p=>p.bankName+'|'+p.accountNumber)).size!==payments.length||sum(payments,'amountPaisa')!==totals.netPaisa)fail('बैंक खाता दोहोरियो वा जम्मा मिलेन।');
-  if(payments.length){bank={schoolAccount:{...source},payments,totalPaisa:totals.netPaisa,count:payments.length};bankBlocker='';}
+  if(sum(payments,'amountPaisa')!==totals.netPaisa)fail('बैंक जम्मा मिलेन।');
+  if(changedAccount){bankBlocker=changedAccount;}else if(new Set(payments.map(p=>p.bankName+'|'+p.accountNumber)).size!==payments.length){bankBlocker='बैंक खाता दोहोरियो। छुट्टाछुट्टै रुजु गर्नुहोस्।';}else if(payments.length){bank={schoolAccount:{...source},payments,totalPaisa:totals.netPaisa,count:payments.length};bankBlocker='';}
  }
  if(role==='auditor')bankBlocker='लेखापरीक्षकका लागि बैंक खाता उपलब्ध छैन।';
  return {format:'smss-selected-payroll-batch-v1',schoolId,fiscalYear,schoolName:first.schoolName,schoolAddress:first.schoolAddress,month:order.join('_'),complete:true,revision:annual.revision,role,months:order,monthName:order.map(m=>months[monthIndex(m)]).join(', '),staffIds:rows.map(r=>r.staffId),rows,totals,bank,bankBlocker,emulatorOnly:true,previewOnly:true,officialReport:false,postingAuthorized:false,paymentAuthorized:false,remittanceAuthorized:false};
