@@ -9,7 +9,11 @@ const termOptions=[...marksTermSelect.matchAll(/<option value="([^"]+)">[^<]*<\/
 assert.deepEqual(termOptions,EXAM_TERMS,'Marks Entry dropdown must expose every supported exam term exactly once');
 const examsHtml=readFileSync(new URL('./exams.html',import.meta.url),'utf8');
 const examsJs=readFileSync(new URL('./exams-console.mjs',import.meta.url),'utf8');
-const examOptions=[...examsHtml.matchAll(/<option value="([^"]+)">[^<]*<\/option>/g)].map(match=>match[1]);
+const examsTermSelect=examsHtml.match(/<select id="term">([\s\S]*?)<\/select>/)?.[1];
+assert.ok(examsTermSelect,"Exam Management term selector must exist");
+const examOptions=[...examsTermSelect.matchAll(/<option value="([^"]+)"(?: selected)?>[^<]*<\/option>/g)].map(match=>match[1]);
+const defaults=[...examsTermSelect.matchAll(/<option value="([^"]+)" selected>/g)].map(match=>match[1]);
+assert.deepEqual(defaults,["1st"],"First Term must be the single initial selection");
 assert.deepEqual(examOptions,EXAM_TERMS,'Exam Management dropdown must expose all six terms');
 const examHistory=readFileSync(new URL('./exam-history.mjs',import.meta.url),'utf8');
 assert.ok(examsJs.includes("import {partitionSchoolExams} from './exam-history.mjs'"),'Exam Management must use scoped term and history partition');
