@@ -1,5 +1,7 @@
 // Presentation only. Do not alter persisted data, roles, rules or internal errors.
 const errors={
+ 'smss/no-exam-settings':'छानिएको कक्षा, विषय र Term को Assessment Settings तयार छैन। School Admin ले Marks Entry मा सही पूर्णाङ्कसहित Settings सिर्जना गर्नुहोस्। त्यसपछि कक्षा पुनः लोड गर्नुहोस्।',
+ 'smss/duplicate-exam-settings':'छानिएको कक्षा, विषय र Term का एकभन्दा बढी सक्रिय Assessment Settings भेटिए। School Admin ले अभिलेख जाँच्नुहोस्। सही सेटिङ प्रमाणित नभएसम्म अङ्क प्रविष्टि रोकिएको छ।',
  'smss/report-settings-missing':'छानिएको कक्षा र Term का सबै सक्रिय विषयको Assessment Settings तयार छैन। School Admin ले Settings जाँचेर पूरा गर्नुहोस्। पुराना अङ्क हेर्न Historical Reference छुट्टै छान्नुहोस्।',
  'smss/report-draft-missing':'सबै विषयको सुरक्षित Draft उपलब्ध छैन। School Admin ले Marks Entry मा पूरा कक्षाको अङ्क जाँचेर Draft Save गर्नुहोस्। पुराना अङ्क हेर्न Historical Reference छुट्टै छान्नुहोस्।',
  'smss/report-publication-missing':'सबै विषयका प्रमाणित प्रकाशित अङ्क उपलब्ध छैनन्। School Admin लाई सम्पर्क गर्नुहोस्। पुराना अङ्क हेर्न Historical Reference छुट्टै छान्नुहोस्।',
