@@ -1029,4 +1029,46 @@ try{
  }finally{keyBytes.fill(0);clear?.fill(0);first?.fill(0);last?.fill(0);await restoreDb.terminate();await deleteApp(restoreApp);}
 
  }
+
+ // Salary profile transaction contention: separate synthetic school, no live writes.
+ {
+  const sid='000000073',sc={schoolId:sid,fiscalYear},paths=financeStoragePaths(sid,fiscalYear),root=paths.year+'/auxiliary/payroll';
+  await put(paths.school,{id:sid,active:true});
+  await put(paths.year,{...sc,status:'open',mode:'sandbox'});
+  for(const [uid,role] of [['bounded-maker','accountant'],['bounded-head','approver']])await put(paths.grants+'/'+uid,{schoolId:sid,uid,role,active:true});
+  await put(root,{...sc,mode:'auxiliary-sandbox-v1',module:'payroll',payrollPolicy:'nepal-2083-v1',revision:0,profiles:[],staff:[{id:'staff1',schoolId:sid,name:'Synthetic staff',active:true}]});
+  const profile=id=>({...sc,id,version:1,staffId:'staff1',appointment:'permanent',appointmentReference:'Synthetic appointment',payDecisionReference:'Synthetic decision',fromMonth:'2083-04',toMonth:'2084-03',payBasis:'fixed',fixedPaisa:3000000,earnedGrades:0,incentiveEligible:false,rules:[]});
+  const runProfile=(token,id,action,expectedRevision,extra={})=>commitSalaryProfileEmulator({auth,db,idToken:token,request:{...sc,recordId:id,action,expectedRevision,...extra}});
+  let count=0;const eq=(a,b)=>{assert.equal(a,b);count++},deny=async f=>{await assert.rejects(f);count++};
+  const one=async calls=>{const results=await Promise.allSettled(calls);eq(results.filter(x=>x.status==='fulfilled').length,1);eq(results.filter(x=>x.status==='rejected').length,1);return results;};
+  const snapshot=async()=>{const docs=new Map();for(const col of ['profile_reviews','profile_audit'])for(const d of (await db.collection(root+'/'+col).get()).docs)docs.set(d.ref.path,d.data());return {config:await get(root),documents:docs};};
+  await one([runProfile(maker,'race-a','create',0,{profile:profile('race-a')}),runProfile(maker,'race-a','create',0,{profile:profile('race-a')})]);
+  eq((await get(root)).revision,1);
+  eq((await db.collection(root+'/profile_audit').get()).size,1);
+  await one([runProfile(maker,'race-a','edit',1,{profile:{...profile('race-a'),fixedPaisa:3100000}}),runProfile(maker,'race-a','edit',1,{profile:{...profile('race-a'),fixedPaisa:3200000}})]);
+  const edited=await get(root+'/profile_reviews/race-a');eq(edited.revision,2);
+  assert.ok([3100000,3200000].includes(edited.profile.fixedPaisa));count++;
+  await runProfile(maker,'race-a','submit',2);
+  await runProfile(maker,'race-b','create',0,{profile:profile('race-b')});
+  await runProfile(maker,'race-b','submit',1);
+  await one([runProfile(head,'race-a','approve',3),runProfile(head,'race-b','approve',2)]);
+  const saved=await snapshot();
+  eq(saved.config.revision,6);eq(saved.config.profiles.length,1);
+  const review=validateSalaryProfileBackup({...sc,...saved});
+  eq(review.approvedCount,1);eq(review.recordCount,2);eq(review.auditCount,6);
+  const winner=saved.config.profiles[0].id,loser=winner==='race-a'?'race-b':'race-a';
+  const losingRevision=loser==='race-a'?3:2;
+  await deny(()=>runProfile(head,loser,'approve',losingRevision));
+  await deny(()=>runProfile(head,winner,'approve',winner==='race-a'?3:2));
+  await deny(()=>runProfile(outsider,'race-c','create',0,{profile:profile('race-c')}));
+  await put(paths.grants+'/bounded-maker',{schoolId:sid,uid:'bounded-maker',role:'accountant',active:false});
+  await deny(()=>runProfile(maker,'race-c','create',0,{profile:profile('race-c')}));
+  await put(paths.grants+'/bounded-maker',{schoolId:sid,uid:'bounded-maker',role:'accountant',active:true});
+  await put(paths.year,{...sc,status:'closed',mode:'sandbox'});
+  await deny(()=>runProfile(maker,'race-c','create',0,{profile:profile('race-c')}));
+  assert.deepEqual(await snapshot(),saved);count++;
+  eq((await get(other.year)).marker,'untouched');
+  console.log('PASS '+count+' salary profile concurrent transaction assertions (synthetic emulator only)');
+ }
+
 }finally{for(const a of apps)await deleteClient(a);await db.terminate();await deleteApp(app);}
