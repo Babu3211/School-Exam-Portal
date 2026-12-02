@@ -1405,6 +1405,20 @@ try{
     assert.equal(await page.locator('#password').inputValue(),'');
     assert.equal(await page.locator('#draftTerm').inputValue(),'1st');
    }
+   // All verified school roles may read Manage Exam; only Admin may create.
+   // No exam mutation: exercise the actual shared-session module.
+   await page.goto(origin+'/exams.html?schoolId='+school.sid);
+   await wait(page,()=>!document.getElementById('work').hidden&&document.getElementById('message').textContent.startsWith('परीक्षा अवधि:'));
+   assert.equal(await page.locator('#create').isDisabled(),role!=='school_admin');
+   assert.equal(await page.locator('#term').isDisabled(),role!=='school_admin');
+   assert.equal(await page.locator('#term').inputValue(),'1st');
+   assert.match(await page.locator('#examRoleNotice').textContent(),role==='school_admin'?/School Admin/:/Read-only/);
+   const marksLink=new URL(await page.locator('#examMarksLink').getAttribute('href'));
+   assert.equal(marksLink.searchParams.get('schoolId'),school.sid);
+   assert.ok(marksLink.pathname.endsWith(role==='teacher'?'/teacher-assigned-class.html':'/marks-entry.html'));
+   await page.locator('#refresh').click();
+   await wait(page,()=>!document.getElementById('refresh').disabled&&document.getElementById('message').textContent.startsWith('परीक्षा अवधि:'));
+   console.log('PASS Manage Exam shared session, scoped records and role-limited controls: '+role);
    await report(page,school,role);assert.deepEqual(errors,[]);
    if(role==='school_admin'){
     await page.goto(origin+'/grade-sheet.html');
