@@ -35,3 +35,5 @@ assert.deepEqual(sorted(mainAccounting),sorted([...panels,...entries,...reports.
 assert.ok(!panels.includes('dashboard'));assert.ok(accountingHtml.includes('id="accountingWorkspace" hidden inert'));assert.ok(salaryHtml.includes('id="accountingWorkspace" hidden inert'));
 assert.ok(privateJs.includes("location.hostname!=='127.0.0.1'"));assert.ok(privateJs.includes("session?.role==='auditor'&&['bank','letter'].includes(b.dataset.report)"));
 console.log('PASS navigation contract: '+mainAccounting.length+' accounting, '+salary.length+' salary, '+privateRoutes.length+' private routes; '+components.length+' components; '+documentKinds.length+' private document types');
+
+assert.equal((salaryNav.match(/class="finance-menu-icon"/g)??[]).length,74);assert.match(salaryHtml,/#salarySubmenu\{display:flex;flex-direction:column;gap:0/);assert.match(accountingHtml,/#nav\{display:flex;flex-direction:column;gap:2px/);assert.match(accountingJs,/decorateFinanceMenu\(b,route,title\)/);assert.match(accountingJs,/decorateFinanceMenu\(b,key,label\)/);console.log('PASS bilingual one-column finance menu icon contract');
