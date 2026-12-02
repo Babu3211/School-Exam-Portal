@@ -813,3 +813,34 @@ html,body{max-width:100%;margin:0}
  }
  .verified-school #schoolModuleNavigation .finance-menu-icon{left:12px;width:21px;height:21px}
 }
+
+/* V46 main menu palette with owner-requested blue bold titles and slightly
+   larger original icons. Scope to top-level rows; leave all submenus intact. */
+.verified-school #schoolModuleNavigation>a,
+.verified-school #schoolModuleNavigation>details>summary,
+.verified-school #schoolModuleNavigation>#sidebarLogout{
+ color:#2866a6;font-weight:700;
+}
+.verified-school #schoolModuleNavigation>a.portal-home{
+ background:#dadfef;color:#2866a6;border-right:3px solid #6259ca;
+}
+.verified-school #schoolModuleNavigation>a:hover,
+.verified-school #schoolModuleNavigation>details>summary:hover,
+.verified-school #schoolModuleNavigation>details[open]>summary,
+.verified-school #schoolModuleNavigation>#sidebarLogout:hover{
+ background:#ebecf7;color:#2866a6;
+}
+.verified-school #schoolModuleNavigation>a>span.module-icon,
+.verified-school #schoolModuleNavigation>a>span.sidebar-icon,
+.verified-school #schoolModuleNavigation>details>summary>span.sidebar-icon,
+.verified-school #schoolModuleNavigation>#sidebarLogout>span.sidebar-icon{
+ width:25px;height:28px;flex-basis:25px;font-size:23px;
+}
+@media(max-width:700px){
+ .verified-school #schoolModuleNavigation>a>span.module-icon,
+ .verified-school #schoolModuleNavigation>a>span.sidebar-icon,
+ .verified-school #schoolModuleNavigation>details>summary>span.sidebar-icon,
+ .verified-school #schoolModuleNavigation>#sidebarLogout>span.sidebar-icon{
+ width:28px;height:30px;flex-basis:28px;font-size:26px;
+ }
+}

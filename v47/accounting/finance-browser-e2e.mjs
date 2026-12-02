@@ -114,6 +114,13 @@ try{
  });
  ok(menuEvidence[0].count===74&&menuEvidence[0].icons===74);ok(menuEvidence[1].count===31&&menuEvidence[1].icons===31);
  ok(menuEvidence.every(v=>v.bullet==='none'&&v.color==='rgb(40, 102, 166)'&&v.locked==='true'));
+ const mainMenuEvidence=await menuPreview.page.evaluate(()=>{
+  const root=document.getElementById('schoolModuleNavigation');
+  const rows=[...root.querySelectorAll(':scope>a,:scope>details>summary,:scope>#sidebarLogout')];
+  const home=root.querySelector('.portal-home'),icon=home.querySelector('.sidebar-icon');
+  return {blueBold:rows.every(row=>getComputedStyle(row).color==='rgb(40, 102, 166)'&&getComputedStyle(row).fontWeight==='700'),homeBackground:getComputedStyle(home).backgroundColor,iconSize:getComputedStyle(icon).fontSize,iconWidth:getComputedStyle(icon).width};
+ });
+ ok(mainMenuEvidence.blueBold);ok(mainMenuEvidence.homeBackground==='rgb(218, 223, 239)');ok(mainMenuEvidence.iconSize==='26px'&&mainMenuEvidence.iconWidth==='28px');
  await menuPreview.context.close();
 
  for(const [id,name] of Object.entries(APPOINTMENT_TYPES))await db.doc('schools/'+sid+'/staff/registered-'+id).set({schoolId:sid,staffId:'EMP-'+id,nameEnglish:'Synthetic '+name,appointmentType:name,status:'कार्यरत'});
