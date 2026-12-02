@@ -11,11 +11,12 @@ for(const file of ['students-console.mjs','school-admin-console.mjs','attendance
 assert.match(read('index.html'),/href="\.\/exams\.html"/);
 assert.match(read('exams.html'),/src="\.\/exams-console\.mjs"/);
 assert.match(read('exams-console.mjs'),/await createSchoolExamTerm\(/);
-assert.match(read('exams-console.mjs'),/auth\.currentUser\.uid!==actor\.uid/);
+assert.match(read('exams-console.mjs'),/auth\?\.currentUser\?\.uid!==selected\.uid/);
+assert.match(read('exams-console.mjs'),/actor!==selected\|\|epoch!==current\|\|session\.role!==selected\.role/);
 assert.doesNotMatch(read('exams.html'),/id="delete"/);
 assert.doesNotMatch(read('exams-console.mjs'),/deleteDoc\(/);
 assert.match(read('exams-console.mjs'),/session.role!=='school_admin'/);
-assert.match(read('exams-console.mjs'),/await reverifyAdmin\(\);const result=/);
+assert.match(read('exams-console.mjs'),/await reverifyRole\(true\);const result=/);
 assert.match(read('exams-console.mjs'),/connectSchoolFirebase|smss-exam-portal-v47/);
 assert.match(read('school-firebase-client.mjs'),/V47_FIREBASE_CONFIG\.projectId!=='smss-exam-portal-v47'/);
 assert.match(read('student-service.mjs'),/\{\.\.\.student,schoolId,active:true\}/);
