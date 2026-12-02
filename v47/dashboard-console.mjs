@@ -413,11 +413,11 @@ $('progressLoad').onclick=async()=>{
   }
   if(result.resultSummary){
    const s=result.resultSummary;
-   for(const node of document.querySelectorAll('[data-result-total]')){const k=node.dataset.resultTotal,v=s[k];node.textContent=v===null?'—':k==='records'?String(v):v.toFixed(1)+(k==='percent'?'%':'')}
+   for(const node of document.querySelectorAll('[data-result-total]')){const k=node.dataset.resultTotal,v=s[k];node.textContent=k==='records'?String(v):s.included===0||v===null?'—':v.toFixed(1)+(k==='percent'?'%':'')}
    const max=Math.max(1,...s.subjects.map(r=>r.percent));
    for(const r of s.subjects){const item=document.createElement('div');item.className='analytics-bar-item';const value=document.createElement('b');value.textContent=r.percent.toFixed(1)+'%';const track=document.createElement('div');track.className='analytics-bar-track';const bar=document.createElement('div');bar.className='analytics-bar-fill';bar.style.height=(r.percent?Math.max(3,r.percent/max*100):0)+'%';if(!r.percent)bar.style.minHeight='0';track.append(bar);const label=document.createElement('small');label.textContent=r.label;item.append(value,track,label);$('dashboardResultBars').append(item)}
    $('dashboardResultSummary').hidden=false;
-   $('dashboardResultStatus').textContent='छानिएको कक्षा र Term का पुराना अङ्क अभिलेख: '+s.included+' समावेश, '+s.excluded+' समावेश नभएका। आधिकारिक ग्रेड वा GPA होइन।';
+   $('dashboardResultStatus').textContent=s.included===0?'छानिएको कक्षा र Term का '+s.records+' पुराना अभिलेख भेटिए। साधारण अङ्कको गणनाका लागि कुनै प्रमाणित अभिलेख समावेश भएन; यो शून्य प्राप्ताङ्क होइन। सिकाइ उपलब्धिका लागि Assessment (1–5) हेर्नुहोस्।': 'छानिएको कक्षा र Term का पुराना अङ्क अभिलेख: '+s.included+' समावेश, '+s.excluded+' समावेश नभएका। आधिकारिक ग्रेड वा GPA होइन।';
   }else $('dashboardResultStatus').textContent='छानिएको कक्षा र Term का पुराना अङ्क अभिलेखबाट पुष्टि भएको सारांश उपलब्ध छैन।';
   $('dashboardAttendanceDate').textContent=date;
   if(result.attendanceSummary){
