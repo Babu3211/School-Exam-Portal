@@ -24,6 +24,24 @@ export const TEACHER_SCALE_2083=Object.freeze([
  ['primary-legacy-2','प्राथमिक दुई विषयसम्म एसएलसी अनुत्तीर्ण',30373,6,1012,36445],
  ['primary-legacy-more','प्राथमिक दुई विषयभन्दा बढी एसएलसी अनुत्तीर्ण',28690,6,956,34426]
 ].map(([id,name,base,maxGrades,grade,max])=>Object.freeze({id,name,basePaisa:base*100,maxGrades,gradePaisa:grade*100,maxPaisa:max*100})));
+// Accept the abbreviated designations used by the reference school salary
+// system, but only where the tier and class are explicitly identified.
+const scaleAliases=[
+ ['secondary-1','मा. शि. प्र.','माध्यमिक प्रथम श्रेणी','Secondary First'],
+ ['secondary-2','मा. शि. द्वि.','माध्यमिक द्वितीय श्रेणी','Secondary Second'],
+ ['secondary-3','मा. शि. त्र.','माध्यमिक तृतीय श्रेणी','Secondary Third'],
+ ['lower-secondary-1','नि. मा. शि. प्र.','निम्न माध्यमिक प्रथम श्रेणी','Lower Secondary First'],
+ ['lower-secondary-2','नि. मा. शि. द्वि.','निम्न माध्यमिक द्वितीय श्रेणी','Lower Secondary Second'],
+ ['lower-secondary-3','नि. मा. शि. त्र.','निम्न माध्यमिक तृतीय श्रेणी','Lower Secondary Third'],
+ ['primary-1','प्रा. शि. प्र.','प्राथमिक प्रथम श्रेणी','Primary First'],
+ ['primary-2','प्रा. शि. द्वि.','प्राथमिक द्वितीय श्रेणी','Primary Second'],
+ ['primary-3','प्रा. शि. त्र.','प्राथमिक तृतीय श्रेणी','Primary Third']
+];
+const normalizeScale=v=>typeof v==='string'?v.normalize('NFKC').trim().toLowerCase().replace(/[\s.।]+/g,''):'';
+export function resolveTeacherScale2083(...designations){
+ const matches=TEACHER_SCALE_2083.filter(s=>{const aliases=scaleAliases.find(r=>r[0]===s.id)?.slice(1)??[];return designations.some(v=>[s.id,s.name,...aliases].some(x=>normalizeScale(v)===normalizeScale(x)));});
+ return matches.length===1?matches[0].id:null;
+}
 // Informational grant references only, never automatic salary defaults.
 // The 2083-05-03 decision and implementation coverage differ in reports.
 // Require the school's applicable official grant-release letter for fixed pay.

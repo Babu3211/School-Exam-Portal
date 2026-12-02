@@ -2,7 +2,7 @@
 // All calculations and profile drafts remain in browser memory.
 import {mountPayrollSettings} from './nepal-payroll-settings-ui.mjs';
 import {createSalarySetupSample,SAMPLE_SALARY_SCOPE} from './salary-setup-sample.mjs';
-import {TEACHER_SCALE_2083,PAYROLL_COMPONENTS} from './nepal-payroll-2083.mjs';
+import {TEACHER_SCALE_2083,PAYROLL_COMPONENTS,resolveTeacherScale2083} from './nepal-payroll-2083.mjs';
 import {amountToPaisa} from './voucher-draft.mjs';
 import {projectRegisteredSalaryStaff} from './salary-registered-staff.mjs';
 import {mountSampleSalaryReports,resolveLetterSigners} from './salary-document-sample.mjs';
@@ -20,7 +20,7 @@ export async function openSalarySetup({schoolId,readStaff,readProfile}){
 let busy=false;
 const context={scope:SAMPLE_SALARY_SCOPE,session:{role:'accountant'}};
 const refreshCount=()=>{count.textContent='नमुना सेटिङ: '+demo.count()+' / '+demo.staffCount+' दर्ता भएका कर्मचारी';};
-const staffScaleHints=Object.fromEntries(staffDocuments.flatMap(({id,data})=>{const values=[data.levelCategory,data.position,data.scaleId].filter(v=>typeof v==='string').map(v=>v.trim().normalize('NFKC'));const matches=TEACHER_SCALE_2083.filter(s=>values.includes(s.id)||values.includes(s.name.normalize('NFKC')));return matches.length===1?[[id,matches[0].id]]:[];}));
+const staffScaleHints=Object.fromEntries(staffDocuments.flatMap(({id,data})=>{const scaleId=resolveTeacherScale2083(data.levelCategory,data.position,data.scaleId);return scaleId?[[id,scaleId]]:[];}));
 const ui=mountPayrollSettings({sampleOnly:true,staffScaleHints,getContext:()=>context,isBusy:()=>busy,lock:value=>{busy=value;for(const el of document.querySelectorAll('#payrollSettings button'))el.disabled=value;},request:async(route,input)=>{const result=demo.request(route,input);refreshCount();if(route==='payroll/profile/transaction'){const monthly=document.getElementById('simpleMonthly');if(monthly.open){monthly.open=false;document.getElementById('simpleResult').replaceChildren();}}return result;}});
 ui.show();document.getElementById('payrollSettings').open=true;refreshCount();await ui.load();
 
