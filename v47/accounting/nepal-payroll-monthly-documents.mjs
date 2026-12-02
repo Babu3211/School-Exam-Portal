@@ -183,3 +183,16 @@ export function selectedPayrollBankSheet(b){
  if(b.bank.totalPaisa!==b.totals.netPaisa||sum(b.bank.payments,'amountPaisa')!==b.totals.netPaisa||b.bank.payments.length!==b.rows.filter(r=>r.netPaisa>0).length||new Set(b.bank.payments.map(r=>r.staffId)).size!==b.bank.payments.length||b.bank.payments.some(p=>!b.rows.some(r=>r.staffId===p.staffId&&r.staffName===p.staffName&&r.netPaisa===p.amountPaisa)))fail('बैंक र भरपाई रकम मिलेन।');
  return {title:'बैंक खातामा खुद तलब जम्मा गर्ने सूची',headers:['क्र.सं.','पद','शिक्षक तथा कर्मचारीको नाम थर','खाता नम्बर','खातामा जम्मा हुने रकम','कैफियत'],rows:[...b.bank.payments.map((p,i)=>[i+1,b.rows.find(r=>r.staffId===p.staffId).position||b.rows.find(r=>r.staffId===p.staffId).appointmentName,p.staffName,p.accountNumber,rupees(p.amountPaisa),'']),['','जम्मा','','',rupees(b.bank.totalPaisa),'']],metadata:['छानिएका महिना: '+b.monthName,'प्रमाणित खुद तलब मात्र'],sheetName:'Selected bank draft',filename:'selected-bank-'+b.month+'.xlsx'};
 }
+
+// Selected-period letter uses exactly the same reconciled bank sheet, never a monthly posting document.
+export function selectedPayrollBankLetter(b,{letterDate,dispatchNo}){
+ const sheet=selectedPayrollBankSheet(b);
+ if(!['accountant','approver'].includes(b.role)||!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[0-2])$/.test(letterDate)||!text(dispatchNo)||!text(b.schoolName)||!text(b.schoolAddress)||!text(b.monthName)||!b.bank.payments.length)fail('पत्र मिति, चलानी र प्रमाणित बैंक खाता आवश्यक छन्।');
+ const s=b.bank.schoolAccount;
+ if(!['accountName','bankName','branch','accountNumber'].every(k=>text(s?.[k])))fail('विद्यालयको बैंक खाता मिलेन।');
+ const amount=rupees(b.bank.totalPaisa).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+ return {layout:'owner-bank-letter-v1',title:'विषय :- रकम जम्मा गरिदिने बारे ।',schoolName:b.schoolName,schoolNameEnglish:'',schoolAddress:b.schoolAddress,letterDate,dispatchNo,to:'श्रीमान् प्रबन्धक ज्यू,',bankName:s.bankName,bankBranch:s.branch,body:'आर्थिक वर्ष '+b.fiscalYear+' को '+b.monthName+' को स्वीकृत तलबी भरपाईअनुसार '+b.bank.count+' जना शिक्षक तथा कर्मचारीको खुद तलब जम्मा रु. '+amount+' विद्यालयको '+s.accountName+' नामको खाता नं. '+s.accountNumber+' बाट तपसिलबमोजिम जम्मा गरिदिनुहुन अनुरोध छ।',attachment:'संलग्न: छानिएको अवधिको तलबी भरपाई र खातागत सूची।',signatures:['लेखापाल','प्रधानाध्यापक'],draftOnly:true,warning:'परीक्षण मस्यौदा — बैंकमा पेश वा भुक्तानी नगर्नुहोस्।',sheet};
+}
+export function selectedPayrollBankLetterDocx(b,options){
+ const letter=selectedPayrollBankLetter(b,options);return renderBankLetterDocx(b,letter,letter.sheet);
+}
