@@ -80,7 +80,8 @@ jobs:
             }
             stage='school identities';
             const schools=await list(src+'/school_settings',st,20,['iemisCode']);
-            if(schools.length!==1||scalar(schools[0].f.iemisCode)!==sid)throw Error('source school identity');
+            if(schools.filter(x=>scalar(x.f.iemisCode)===sid).length!==1)throw Error('source school identity');
+            stage='target school identity';
             const school=await get(dst,tt,{},['id','active']);
             if(school.name!==dst||scalar(school.fields?.id)!==sid||school.fields?.active?.booleanValue!==true)throw Error('target school identity');
             const subjectMask=['schoolId','name','class','active'];
