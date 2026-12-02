@@ -3,6 +3,7 @@
 import {PAYROLL_COMPONENTS,monthIndex,APPOINTMENT_TYPES,TEACHER_SCALE_2083} from './nepal-payroll-2083.mjs';
 import {payrollFundPage,FUND_SCHEDULES} from './nepal-payroll-fund-report.mjs';
 import {renderBankLetterDocx} from './bank-letter-docx-renderer.mjs';
+import {annualPayrollSummary} from './nepal-payroll-annual-summary.mjs';
 const money=x=>Number.isSafeInteger(x)&&x>=0;
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 const text=x=>typeof x==='string'&&x.trim().length>0&&x.length<=300;
@@ -122,4 +123,47 @@ export function bankLetterDocx(d,options){
  const letter=bankLetterDraft(d,options),sheet=bankDepositSheet(d),b=d.bank;
  if(!['accountant','approver'].includes(d.role)||d.previewOnly!==true||d.officialReport!==false||d.remittanceAuthorized!==false||!Array.isArray(b.payments)||b.payments.length<1||b.payments.length>200||b.count!==b.payments.length||!money(b.totalPaisa)||b.totalPaisa!==d.totals.netPaisa||sum(b.payments,'amountPaisa')!==b.totalPaisa||new Set(b.payments.map(r=>r.staffId)).size!==b.payments.length||b.payments.some(r=>!money(r.amountPaisa)||r.amountPaisa===0||!d.rows.some(s=>s.staffId===r.staffId&&s.netPaisa===r.amountPaisa&&s.staffName===r.staffName))||d.rows.filter(r=>r.netPaisa>0).length!==b.payments.length)fail('बैंक र खुद तलब रकम मिलेन।');
  return renderBankLetterDocx(d,letter,sheet);
+}
+
+// Private, read-only aggregation. Input must be fresh server-verified monthly
+// documents from one tenant, fiscal year, role and revision. This is NOT a
+// monthly document: it must never be passed into monthly posting/fund APIs.
+export function selectedPayrollBatch({schoolId,fiscalYear,months:chosen,staffIds,documents}){
+ if(!Array.isArray(chosen)||!chosen.length||chosen.length>12||new Set(chosen).size!==chosen.length||!Array.isArray(documents)||documents.length!==chosen.length||!Array.isArray(staffIds)||!staffIds.length||staffIds.length>200||!staffIds.every(id)||new Set(staffIds).size!==staffIds.length)fail('महिना तथा कर्मचारी छान्नुहोस्।');
+ const order=[...chosen].sort((a,b)=>monthIndex(a)-monthIndex(b));
+ if(!order.every(m=>documents.some(d=>d.month===m)))fail('छानिएको मासिक अभिलेख भेटिएन।');
+ const annual=annualPayrollSummary({schoolId,fiscalYear,documents});
+ const first=documents[0],role=first.role;
+ if(!['accountant','approver','auditor'].includes(role)||documents.some(d=>d.role!==role||d.postingAuthorized!==false||d.remittanceAuthorized!==false||d.previewOnly!==true))fail('अधिकार वा अभिलेख मिलेन।');
+ const rows=staffIds.map(staffId=>{
+  const p=annual.staff.find(x=>x.staffId===staffId);
+  if(!p||order.some(m=>p.months[m]!=='approved'))fail('छानिएका कर्मचारीको सबै महिनाको स्वीकृत तलब आवश्यक छ।');
+  const entries=order.map(m=>documents.find(d=>d.month===m).rows.find(r=>r.staffId===staffId));
+  if(entries.some(r=>!text(r.staffName)||r.staffName!==entries[0].staffName||r.appointment!==entries[0].appointment))fail('कर्मचारीको नाम वा नियुक्ति फरक छ; छुट्टाछुट्टै रुजु गर्नुहोस्।');
+  return {staffId,staffName:entries[0].staffName,position:entries[0].position,appointmentName:entries[0].appointmentName,...p.totals,amounts:{...p.amounts},monthly:entries.map(r=>({month:r.month,...Object.fromEntries(keys.map(k=>[k,r[k]]))}))};
+ }).sort((a,b)=>a.staffName.localeCompare(b.staffName,'ne')||a.staffId.localeCompare(b.staffId));
+ const totals=Object.fromEntries(keys.map(k=>[k,sum(rows,k)]));
+ let bank=null,bankBlocker='सबै छानिएका महिनाका प्रमाणित बैंक अभिलेख आवश्यक छन्।';
+ // Retain existing full-month bank authorization gate. Never reconstruct
+ // confidential account numbers from the browser or infer missing payments.
+ if(role!=='auditor'&&documents.every(d=>d.complete&&d.bank)){
+  const source=first.bank.schoolAccount,accountKeys=['accountName','bankName','branch','accountNumber'],same=(a,b)=>accountKeys.every(k=>a?.[k]===b?.[k]&&text(a?.[k]));
+  if(!documents.every(d=>same(source,d.bank.schoolAccount)))fail('विद्यालयको बैंक खाता परिवर्तन भएको छ।');
+  const accountMap=new Map();
+  for(const d of documents){
+   const b=d.bank,positive=d.rows.filter(r=>r.netPaisa>0);
+   if(!Array.isArray(b.payments)||b.payments.length!==positive.length||b.count!==positive.length||new Set(b.payments.map(p=>p.staffId)).size!==positive.length||sum(b.payments,'amountPaisa')!==d.totals.netPaisa||b.totalPaisa!==d.totals.netPaisa||positive.some(r=>!b.payments.some(p=>p.staffId===r.staffId&&p.staffName===r.staffName&&p.amountPaisa===r.netPaisa)))fail('मासिक बैंक रकम मिलेन।');
+   for(const p of b.payments.filter(p=>staffIds.includes(p.staffId))){
+    if(!same(p,p)||!/^([A-Za-z0-9-]{4,40})$/.test(p.accountNumber))fail('बैंक खाता विवरण मिलेन।');
+    const old=accountMap.get(p.staffId);
+    if(old&&!same(old,p))fail('कर्मचारीको बैंक खाता परिवर्तन भएको छ। छुट्टै पत्र बनाउनुहोस्।');
+    accountMap.set(p.staffId,{...p,amountPaisa:add(old?.amountPaisa??0,p.amountPaisa)});
+   }
+  }
+  const payments=rows.filter(r=>r.netPaisa>0).map(r=>{const p=accountMap.get(r.staffId);if(!p||p.amountPaisa!==r.netPaisa)fail('छानिएको खुद तलब र बैंक रकम मिलेन।');return p;});
+  if(new Set(payments.map(p=>p.bankName+'|'+p.accountNumber)).size!==payments.length||sum(payments,'amountPaisa')!==totals.netPaisa)fail('बैंक खाता दोहोरियो वा जम्मा मिलेन।');
+  if(payments.length){bank={schoolAccount:{...source},payments,totalPaisa:totals.netPaisa,count:payments.length};bankBlocker='';}
+ }
+ if(role==='auditor')bankBlocker='लेखापरीक्षकका लागि बैंक खाता उपलब्ध छैन।';
+ return {format:'smss-selected-payroll-batch-v1',schoolId,fiscalYear,revision:annual.revision,role,months:order,monthName:order.map(m=>months[monthIndex(m)]).join(', '),staffIds:rows.map(r=>r.staffId),rows,totals,bank,bankBlocker,emulatorOnly:true,previewOnly:true,officialReport:false,postingAuthorized:false,paymentAuthorized:false,remittanceAuthorized:false};
 }

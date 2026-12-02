@@ -116,3 +116,21 @@ assert.equal(word.filename,'bank-letter-draft-2083-04.docx');assert.equal(word.p
 const zipText=zip.toString('utf8');for(const token of ['word/document.xml','wordprocessingml.document.main+xml','DEMO-SCHOOL','000001','60,800.00','Demo &amp; &lt;1&gt;','परीक्षण मस्यौदा','<w:tblHeader/>'])assert.ok(zipText.includes(token),token);
 assert.throws(()=>bankLetterDocx(incomplete,wordOptions));assert.throws(()=>bankLetterDocx(aud,wordOptions));assert.throws(()=>bankLetterDocx({...d,bank:{...d.bank,totalPaisa:1}},wordOptions));assert.throws(()=>bankLetterDocx({...d,bank:{...d.bank,payments:d.bank.payments.map(r=>({...r,amountPaisa:1}))}},wordOptions));
 console.log('PASS bank letter real DOCX package, escaped text, account zeros, matching total, draft label and incomplete/auditor denial');
+
+import {selectedPayrollBatch} from './nepal-payroll-monthly-documents.mjs';
+const secondMonth='2083-05',second=report({month:secondMonth,registers:registers.map(r=>({...r,month:secondMonth}))});
+const batchArgs={...scope,months:[month,secondMonth],staffIds:['teacher1'],documents:[d,second]};
+const batch=selectedPayrollBatch(batchArgs);
+eq(batch.format,'smss-selected-payroll-batch-v1');eq(batch.rows.length,1);eq(batch.totals.netPaisa,8760000);eq(batch.bank.totalPaisa,8760000);eq(batch.bank.payments[0].accountNumber,'000001');eq(batch.rows[0].monthly.length,2);eq(batch.paymentAuthorized,false);
+eq(selectedPayrollBatch({...batchArgs,staffIds:['teacher1','teacher2']}).totals.netPaisa,12160000);
+no(()=>selectedPayrollBatch({...batchArgs,months:[month,month]}));
+no(()=>selectedPayrollBatch({...batchArgs,staffIds:['teacher1','teacher1']}));
+no(()=>selectedPayrollBatch({...batchArgs,staffIds:['foreign']}));
+no(()=>selectedPayrollBatch({...batchArgs,documents:[d,{...second,revision:11}]}));
+no(()=>selectedPayrollBatch({...batchArgs,documents:[d,{...second,schoolId:'000000074'}]}));
+no(()=>selectedPayrollBatch({...batchArgs,documents:[d,{...second,role:'approver'}]}));
+no(()=>selectedPayrollBatch({...batchArgs,documents:[d,{...incomplete,month:secondMonth,rows:incomplete.rows.map(r=>({...r,month:secondMonth}))}],staffIds:['teacher2']}));
+const accountChanged=structuredClone(second);accountChanged.bank.payments[0].accountNumber='NEW0001';no(()=>selectedPayrollBatch({...batchArgs,documents:[d,accountChanged]}));
+const wrongTotal=structuredClone(second);wrongTotal.bank.totalPaisa=1;no(()=>selectedPayrollBatch({...batchArgs,documents:[d,wrongTotal]}));
+const auditBatch=selectedPayrollBatch({...batchArgs,documents:[aud,report({role:'auditor',month:secondMonth,registers:registers.map(r=>({...r,month:secondMonth}))})]});eq(auditBatch.bank,null);eq(JSON.stringify(auditBatch).includes('DEMO-SCHOOL'),false);
+no(()=>salarySheet(batch));no(()=>bankDepositSheet(batch));console.log('PASS selected monthly payroll batch: exact selected net, duplicate and scope denial, same revision and verified accounts, no monthly posting reuse');
