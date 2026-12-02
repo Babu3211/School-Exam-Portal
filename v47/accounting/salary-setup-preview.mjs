@@ -5,13 +5,13 @@ import {createSalarySetupSample,SAMPLE_SALARY_SCOPE} from './salary-setup-sample
 import {TEACHER_SCALE_2083,PAYROLL_COMPONENTS} from './nepal-payroll-2083.mjs';
 import {amountToPaisa} from './voucher-draft.mjs';
 import {projectRegisteredSalaryStaff} from './salary-registered-staff.mjs';
-import {mountSampleSalaryReports} from './salary-document-sample.mjs';
+import {mountSampleSalaryReports,resolveLetterSigners} from './salary-document-sample.mjs';
 export async function openSalarySetup({schoolId,readStaff,readProfile}){
  const status=document.getElementById('staffRosterStatus'),staffLink=document.getElementById('salaryStaffLink');
  staffLink.href='../staff.html?schoolId='+encodeURIComponent(schoolId);
  document.getElementById('salaryReloadStaff').addEventListener('click',()=>{if(confirm('सूची पुनः खोल्दा नमुना मस्यौदा हट्छ। जारी राख्ने?'))location.reload();});
- let roster;
- try{roster=projectRegisteredSalaryStaff({schoolId,staffDocuments:await readStaff()});}
+ let roster,staffDocuments;
+ try{staffDocuments=await readStaff();roster=projectRegisteredSalaryStaff({schoolId,staffDocuments});}
  catch{status.textContent='Teacher & Staff सूची रुजु भएन। पुनः खोल्नुहोस्।';return;}
  status.textContent='Teacher & Staff दर्ता: '+roster.sourceCount+' · तलब सेटिङमा छान्न मिल्ने: '+roster.staff.length+' · विवरण रुजु गर्नुपर्ने: '+roster.excludedCount;
  if(!roster.staff.length){status.textContent+='। कर्मचारी नभए पनि नमुना तलबमान तालिका मिलाउन सकिन्छ।';}
@@ -60,7 +60,7 @@ el('simpleMonthlyForm').addEventListener('submit',e=>{e.preventDefault();clearMo
 const result=demo.calculateMonth({staffId:el('simpleStaff').value,month,period:{unit:el('simpleUnit').value,fullUnits:Number(el('simpleFull').value),paidUnits:Number(el('simplePaid').value),reference:el('simplePeriodRef').value.trim()},adjustments}),r=result.row;
 const table=document.createElement('table');table.className='salary-table';const body=document.createElement('tbody');for(const [name,p] of [['मूल तलब',r.basicPaisa],['ग्रेड तथा भत्ता',r.allowancePaisa],['कुल तलब',r.grossPaisa],['कट्टी',r.deductionPaisa],['खुद तलब',r.netPaisa],['संस्थागत योगदान',r.employerContributionPaisa],['कुल लागत',r.totalEmployerCostPaisa],...r.lines.map(x=>[x.name,x.amountPaisa])]){const tr=document.createElement('tr'),label=document.createElement('td'),amount=document.createElement('td');label.textContent=name;amount.textContent=money(p);tr.append(label,amount);body.append(tr);}table.append(body);const wrap=document.createElement('div');wrap.className='salary-table-wrap';wrap.append(table);el('simpleResult').append(wrap);el('simpleMessage').textContent='नमुना हिसाब मिल्यो। कुनै भुक्तानी वा स्थायी Save भएको छैन।';}catch(e){el('simpleMessage').textContent=e.message;}});
 periodFields();
-const salaryMenu=el('salarySubmenu');salaryMenu.hidden=false;let reportProfile={};try{reportProfile=await readProfile();}catch{status.textContent+=' · School Profile रुजु भएन। नमुना शीर्षक मात्र।';}const sampleReports=mountSampleSalaryReports(reportProfile);
+const salaryMenu=el('salarySubmenu');salaryMenu.hidden=false;let reportProfile={};try{reportProfile=await readProfile();}catch{status.textContent+=' · School Profile रुजु भएन। नमुना शीर्षक मात्र।';}const signers=resolveLetterSigners(schoolId,staffDocuments);const sampleReports=mountSampleSalaryReports(reportProfile,signers);
 const salarySections={staff:['payrollSettings','psStaffMaster'],profile:['payrollSettings','psForm'],scale:['scaleRevisionPanel','scaleRevisionPanel'],category:['payrollSettings','psCategoryTemplates'],deductions:['payrollSettings','psComponentCatalog'],'scale-history':['scaleRevisionPanel','scaleRevisionHistory'],monthly:['simpleMonthly','simpleMonthly'],'paid-period':['simpleMonthly','simpleUnit'],'monthly-advance':['simpleMonthly','simpleAdvance'],'monthly-festival':['simpleMonthly','simpleFestival'],'monthly-dress':['simpleMonthly','simpleDress'],'monthly-arrears':['simpleMonthly','simpleArrears']};
 function salaryView(view,scroll=true){
  const button=[...salaryMenu.querySelectorAll('button[data-salary-view]')].find(b=>b.dataset.salaryView===view);

@@ -1,4 +1,5 @@
 import {todayAssessmentDate2083,validAssessmentDate2083} from '../assessment-date-2083.mjs';
+import {v46StaffExcelRow} from '../v46-staff-excel-schema.mjs';
 // Fixed fictitious data, never use registered staff or real bank account values.
 // Original owner document is Word-compatible HTML (.doc), not a binary .doc.
 const htmlEscape=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -17,7 +18,7 @@ export function ownerBankLetterMarkup(d,letter,sheet,{logoData='',amountWords=ne
  '<p style="font-size:10px;font-weight:bold;margin:6px 0 2px 0;">तपसिल :</p><table class="owner-bank-table" style="width:100%;border-collapse:collapse;font-size:9px;"><thead><tr style="background:#f1f5f9;font-weight:bold;">'+sheet.headers.map((h,i)=>'<th style="'+base+headerStyles[i]+'background:#f1f5f9;font-size:9px;">'+e(h)+'</th>').join('')+'</tr></thead><tbody>'+
  data.map(r=>'<tr>'+r.map((v,i)=>'<td style="'+base+bodyStyles[i]+'font-size:9px;">'+e(i===4?Number(v).toFixed(2):v)+'</td>').join('')+'</tr>').join('')+
  '<tr style="background:#f1f5f9;font-weight:bold;"><td colspan="4" style="'+base+'text-align:center;background:#f1f5f9;font-size:9px;">जम्मा</td><td style="'+base+'text-align:right;font-family:monospace;background:#f1f5f9;font-size:9px;">'+Number(total[4]).toFixed(2)+'</td><td style="'+base+'background:#f1f5f9;font-size:9px;">'+e(total[5])+'</td></tr></tbody></table>'+
- '<table class="owner-letter-signatures" style="width:100%;border-collapse:collapse;margin-top:30px;page-break-inside:avoid;"><tbody><tr>'+[['लेखापाल',letter.accountantName],['प्रधानाध्यापक',letter.headteacherName]].map(([role,name])=>'<td style="width:50%;border:0;padding:8px 4px;text-align:center;vertical-align:top;"><p style="margin:0 0 3px;">................................</p><p style="margin:3px 0;">'+(name?e(name):'नाम थर: ................................')+'</p><p style="font-weight:bold;margin:3px 0;">'+role+'</p></td>').join('')+'</tr></tbody></table>';
+ '<table class="owner-letter-signatures" style="width:100%;border-collapse:collapse;margin-top:30px;page-break-inside:avoid;"><tbody><tr>'+[['लेखापाल',letter.accountantName],['प्रधानाध्यापक',letter.headteacherName]].map(([role,name])=>'<td style="width:50%;border:0;padding:8px 4px;text-align:center;vertical-align:top;"><p style="margin:0 0 3px;">................................</p><p style="margin:3px 0;">'+(name?e(name):'')+'</p><p style="font-weight:bold;margin:3px 0;">'+role+'</p></td>').join('')+'</tr></tbody></table>';
 }
 export function sampleOwnerBankLetterDoc(month,logoData='',options={}){
  const r=sampleSalaryDocument(month,options);
@@ -55,27 +56,48 @@ export function sampleSalaryDocument(month,{staffIds=SAMPLE_REPORT_PEOPLE.map(p=
 export function sampleSalaryWorkbook(view,month,options={}){
  if(!views.includes(view))throw Error('नमुना प्रतिवेदन मिलेन।');
  const r=sampleSalaryDocument(month,options),t=view==='salary-sheet'?r.salary:r.sheet;
- const meta=[warning,r.letter.schoolName+' · आ.व. '+r.d.fiscalYear+' · '+r.d.monthName+' ('+r.d.month+')',t.title,...(view==='bank-letter'?['लेखापाल: '+(r.letter.accountantName||'नाम थर: ................'),'प्रधानाध्यापक: '+(r.letter.headteacherName||'नाम थर: ................')]:[])];
+ const meta=[warning,r.letter.schoolName+' · आ.व. '+r.d.fiscalYear+' · '+r.d.monthName+' ('+r.d.month+')',t.title,...(view==='bank-letter'?['लेखापाल: '+(r.letter.accountantName||''),'प्रधानाध्यापक: '+(r.letter.headteacherName||'')]:[])];
  const rows=meta.map(text=>[text,...Array(t.headers.length-1).fill('')]);
  return {blob:excelWorkbook(t.headers,[...t.rows,...rows],{sheetName:view==='salary-sheet'?'Salary_Report':'Bank Letter'}),filename:'sample-'+view+'-'+r.d.month+'.xlsx',previewOnly:true,paymentAuthorized:false};
 }
-export function mountSampleSalaryReports(profile={}){
+// Only explicit, active Staff designations are evidence of signatory identity.
+// Never infer headteacher from school_admin login, seniority or salary level.
+export function resolveLetterSigners(schoolId,documents){
+ if(!/^\d{9}$/.test(schoolId)||!Array.isArray(documents)||documents.length>200||new Set(documents.map(d=>d?.id)).size!==documents.length||documents.some(d=>!d?.id||d.data?.schoolId!==schoolId))throw Error('विद्यालयका कर्मचारीको सूची मिलेन।');
+ const normalized=v=>typeof v==='string'?v.normalize('NFKC').trim().toLowerCase().replace(/[\s._-]+/g,''):'';
+ const head=new Set(['headteacher','headmaster','headmistress','principal','प्रधानाध्यापक','प्रधानाध्यापिका','प्रअ'].map(normalized));
+ const accountant=new Set(['accountant','लेखापाल'].map(normalized));
+ const safeName=n=>typeof n==='string'&&n.trim().length>0&&n.trim().length<=160&&!/[\u0000-\u001f\u007f]/.test(n);
+ const found={headteacher:[],accountant:[]};
+ for(const {data:r} of documents){
+  if(r.active===false||!['कार्यरत','active','working'].includes(String(r.status??'').trim().toLowerCase()))continue;
+  const types=new Set([r.levelCategory,r.position,r.role,r.designation,r.responsibility].map(normalized));
+  const h=[...types].some(v=>head.has(v)),a=[...types].some(v=>accountant.has(v));
+  const fields=v46StaffExcelRow(r),name=[fields[1],fields[2]].find(safeName)?.trim()??'';
+  // Count ambiguous/unnamed records as candidates; do not silently pick another.
+  if(h)found.headteacher.push({name:h&&a?'':name});
+  if(a)found.accountant.push({name:h&&a?'':name});
+ }
+ const result=key=>found[key].length===1?found[key][0].name:'';
+ return {headteacherName:result('headteacher'),accountantName:result('accountant'),headteacherStatus:found.headteacher.length>1?'ambiguous':result('headteacher')?'verified':'missing',accountantStatus:found.accountant.length>1?'ambiguous':result('accountant')?'verified':'missing'};
+}
+export function mountSampleSalaryReports(profile={},signers={}){
  const el=id=>document.getElementById(id),panel=el('sampleSalaryReports'),out=el('sampleSalaryDocument'),month=el('sampleReportMonth'),word=el('sampleReportWord'),excel=el('sampleReportExcel'),status=el('sampleReportStatus');
  const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);return n;};let view='bank-letter',urls=[];
- const staffBox=el('sampleReportStaff'),date=el('sampleLetterDate'),selection=el('sampleReportSelection'),dateBox=el('sampleLetterDateField'),logoData=profile.logoData??'',monthSummary=el('sampleSelectedMonths'),signBox=el('sampleLetterSigners'),accountant=el('sampleLetterAccountant'),headteacher=el('sampleLetterHeadteacher');
+ const staffBox=el('sampleReportStaff'),date=el('sampleLetterDate'),selection=el('sampleReportSelection'),dateBox=el('sampleLetterDateField'),logoData=profile.logoData??'',monthSummary=el('sampleSelectedMonths'),signNote=el('sampleLetterSignerStatus');
  date.value=todayAssessmentDate2083();
  for(const m of months){const o=node('option',m.name);o.value=m.id;month.append(o);}month.options[0].selected=true;
  for(const p of SAMPLE_REPORT_PEOPLE){const label=node('label'),input=node('input');input.type='checkbox';input.value=p.id;input.checked=true;input.addEventListener('change',draw);label.append(input,node('span',p.name));staffBox.append(label);}
  const selectedMonths=()=>[...month.selectedOptions].map(o=>o.value);
- const options=()=>({staffIds:[...staffBox.querySelectorAll('input:checked')].map(x=>x.value),profile,letterDate:date.value,accountantName:accountant.value,headteacherName:headteacher.value});
+ const options=()=>({staffIds:[...staffBox.querySelectorAll('input:checked')].map(x=>x.value),profile,letterDate:date.value,accountantName:signers.accountantName??'',headteacherName:signers.headteacherName??''});
  const current=()=>sampleSalaryDocument(selectedMonths(),options());
  el('sampleStaffAll').addEventListener('click',()=>{for(const x of staffBox.querySelectorAll('input'))x.checked=true;draw();});
  el('sampleStaffNone').addEventListener('click',()=>{for(const x of staffBox.querySelectorAll('input'))x.checked=false;draw();});
- date.addEventListener('input',draw);accountant.addEventListener('input',draw);headteacher.addEventListener('input',draw);
+ date.addEventListener('input',draw);
 
  function retire(){const old=urls;urls=[];for(const url of old)setTimeout(()=>URL.revokeObjectURL(url),30000);for(const a of [word,excel]){a.href='#';a.removeAttribute('download');}}
  function table(sheet){const wrap=node('div');wrap.className='salary-table-wrap';const t=node('table');t.className='salary-table'+(sheet.headers.length===27?' owner-salary-sheet':' owner-bank-table');const head=node('thead'),tr=node('tr');for(const h of sheet.headers)tr.append(node('th',h));head.append(tr);t.append(head);const body=node('tbody');for(const row of sheet.rows){const tr=node('tr');if(sheet.headers.length===6&&row[1]==='जम्मा'){const total=node('td','जम्मा');total.colSpan=4;tr.append(total,node('td',money(row[4])),node('td',row[5]));}else for(const [i,v] of row.entries())tr.append(node('td',typeof v==='number'&&i>1&&!(sheet.headers.length===27&&i===4)?money(v):v));body.append(tr);}t.append(body);wrap.append(t);return wrap;}
- function draw(){retire();status.textContent='';selection.hidden=view!=='salary-sheet';dateBox.hidden=view!=='bank-letter';signBox.hidden=view!=='bank-letter';monthSummary.textContent=months.filter(m=>selectedMonths().includes(m.id)).map(m=>m.name).join(', ')||'महिना छानिएको छैन';word.hidden=view!=='bank-letter';out.dataset.reportView=view;
+ function draw(){retire();status.textContent='';selection.hidden=view!=='salary-sheet';dateBox.hidden=view!=='bank-letter';signNote.hidden=view!=='bank-letter';signNote.textContent=[signers.accountantStatus!=='verified'?'लेखापालको स्पष्ट जिम्मेवारी भेटिएन।':null,signers.headteacherStatus!=='verified'?'प्रधानाध्यापकको स्पष्ट जिम्मेवारी भेटिएन। Teacher & Staff मा रुजु गरी पुनः खोल्नुहोस्।':null].filter(Boolean).join(' ');signNote.hidden=view!=='bank-letter'||!signNote.textContent;monthSummary.textContent=months.filter(m=>selectedMonths().includes(m.id)).map(m=>m.name).join(', ')||'महिना छानिएको छैन';word.hidden=view!=='bank-letter';out.dataset.reportView=view;
  let r;try{r=current();if(view==='bank-letter'&&!validAssessmentDate2083(date.value))throw Error('पत्र मिति २०८३-MM-DD मा मिलाउनुहोस्।');}catch(e){out.replaceChildren(node('p',e.message));status.textContent=e.message;return;}
  const warn=node('p',warning);warn.className='sample-doc-warning';out.replaceChildren(warn);
  if(view==='bank-letter'){const paper=node('div');paper.className='owner-original-letter';paper.innerHTML=ownerBankLetterMarkup(r.d,r.letter,r.sheet,{logoData});out.append(node('p','तलबी भरपाईबाट: '+r.d.monthName+' · '+r.d.staffIds.length+' जना'),paper);}
