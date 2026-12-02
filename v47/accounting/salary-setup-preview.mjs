@@ -20,7 +20,8 @@ export async function openSalarySetup({schoolId,readStaff,readProfile}){
 let busy=false;
 const context={scope:SAMPLE_SALARY_SCOPE,session:{role:'accountant'}};
 const refreshCount=()=>{count.textContent='नमुना सेटिङ: '+demo.count()+' / '+demo.staffCount+' दर्ता भएका कर्मचारी';};
-const ui=mountPayrollSettings({sampleOnly:true,getContext:()=>context,isBusy:()=>busy,lock:value=>{busy=value;for(const el of document.querySelectorAll('#payrollSettings button'))el.disabled=value;},request:async(route,input)=>{const result=demo.request(route,input);refreshCount();if(route==='payroll/profile/transaction'){const monthly=document.getElementById('simpleMonthly');if(monthly.open){monthly.open=false;document.getElementById('simpleResult').replaceChildren();}}return result;}});
+const staffScaleHints=Object.fromEntries(staffDocuments.flatMap(({id,data})=>{const values=[data.levelCategory,data.position,data.scaleId].filter(v=>typeof v==='string').map(v=>v.trim().normalize('NFKC'));const matches=TEACHER_SCALE_2083.filter(s=>values.includes(s.id)||values.includes(s.name.normalize('NFKC')));return matches.length===1?[[id,matches[0].id]]:[];}));
+const ui=mountPayrollSettings({sampleOnly:true,staffScaleHints,getContext:()=>context,isBusy:()=>busy,lock:value=>{busy=value;for(const el of document.querySelectorAll('#payrollSettings button'))el.disabled=value;},request:async(route,input)=>{const result=demo.request(route,input);refreshCount();if(route==='payroll/profile/transaction'){const monthly=document.getElementById('simpleMonthly');if(monthly.open){monthly.open=false;document.getElementById('simpleResult').replaceChildren();}}return result;}});
 ui.show();document.getElementById('payrollSettings').open=true;refreshCount();await ui.load();
 
 const el=id=>document.getElementById(id),money=p=>(p/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -36,7 +37,7 @@ function showScale(){
   for(const [key,value,title] of [['base',scale.basePaisa/100,'मूल तलब'],['grade',scale.gradePaisa/100,'ग्रेड दर'],['max',scale.maxGrades,'अधिकतम ग्रेड']]){
    const td=document.createElement('td'),input=document.createElement('input');input.value=String(value);input.dataset.scaleField=key;input.inputMode=key==='max'?'numeric':'decimal';input.setAttribute('aria-label',level.name+' '+title);td.append(input);tr.append(td);fields[key]=input;
   }
-  const total=document.createElement('td');tr.append(total);
+  const total=document.createElement('td');tr.append(total);const rest=document.createElement('td');rest.colSpan=PAYROLL_COMPONENTS.length-1;rest.textContent='भत्ता र कट्टी तलको नियुक्ति प्रकारबाट मिलाउनुहोस्';tr.append(rest);
   const update=()=>{try{const r=readScale(fields);total.textContent=money(r.basePaisa+r.gradePaisa*r.maxGrades);tr.classList.toggle('changed',r.basePaisa!==scale.basePaisa||r.gradePaisa!==scale.gradePaisa||r.maxGrades!==scale.maxGrades);}catch{total.textContent='रकम जाँच्नुहोस्';tr.classList.add('changed');}};
   Object.values(fields).forEach(input=>input.addEventListener('input',update));update();body.append(tr);scaleRows.set(level.id,{fields,scale});
  }
@@ -48,6 +49,17 @@ el('scaleRevisionMonth').addEventListener('change',showScale);el('scaleRevisionR
 el('scaleRevisionForm').addEventListener('submit',e=>{e.preventDefault();if(busy)return;try{const effectiveMonth=el('scaleRevisionMonth').value,reference=el('scaleRevisionReference').value.trim(),updates=[];for(const [scaleId,{fields,scale}] of scaleRows){const row=readScale(fields);if(row.basePaisa!==scale.basePaisa||row.gradePaisa!==scale.gradePaisa||row.maxGrades!==scale.maxGrades)updates.push({scaleId,effectiveMonth,reference,...row});}if(!updates.length)throw Error('कुनै तलबमान परिवर्तन भएको छैन।');if(!confirm(updates.length+' तहको नमुना तलबमान थप्ने हो? खुला तलब फारम पुनः खुल्छ; पुराना सुरक्षित हिसाब बदलिँदैनन्।'))return;demo.addScaleRevisions(updates);el('simpleMonthly').open=false;el('simpleResult').replaceChildren();showHistory();showScale();el('scaleRevisionMessage').textContent='नयाँ नमुना संस्करण थपियो। '+updates.length+' तह संशोधन भयो। पहिलेको तलबमान यथावत् छ।';el('psLoad').click();}catch(e){el('scaleRevisionMessage').textContent=e.message;}});
 showScale();showHistory();
 const master=el('salaryMasterTables'),masterBody=el('salaryMasterTableBody');masterBody.append(el('scaleRevisionPanel'),el('psCategoryTemplates'));master.hidden=false;
+// Merge the existing live input rows, not copies, into a single master table.
+// Both save actions keep their original validation and revision semantics.
+const scaleBody=el('scaleRevisionRows'),categoryBody=el('psTemplateRows'),scaleWrap=scaleBody.closest('.salary-table-wrap'),categoryWrap=categoryBody.closest('.salary-table-wrap');
+const masterWrap=document.createElement('div');masterWrap.className='salary-table-wrap';masterWrap.id='unifiedSalaryMasterWrap';masterWrap.tabIndex=0;
+const masterTable=document.createElement('table');masterTable.className='salary-table unified-salary-master';masterTable.id='unifiedSalaryMasterTable';
+const head=document.createElement('thead'),header=document.createElement('tr');
+const topupIds=['municipalTopup','provinceTopup','schoolTopup'],componentIds=[...topupIds,...PAYROLL_COMPONENTS.filter(c=>!['grade','incentive',...topupIds].includes(c.id)).map(c=>c.id)];
+for(const name of ['तह / नियुक्ति प्रकार','मूल तलब रु.','ग्रेड दर रु.','अधिकतम ग्रेड','ग्रेडसहित अधिकतम रु.',...componentIds.map(id=>PAYROLL_COMPONENTS.find(c=>c.id===id).name),'निर्णय प्रमाण']){const th=document.createElement('th');th.textContent=name;header.append(th);}head.append(header);
+function band(label){const tbody=document.createElement('tbody'),tr=document.createElement('tr'),th=document.createElement('th');th.colSpan=header.children.length;th.textContent=label;th.className='master-band';tr.append(th);tbody.append(tr);return tbody;}
+masterTable.append(head,band('सरकारी तहगत तलबमान'),scaleBody,band('नियुक्ति प्रकारअनुसार मूल तलब, भत्ता, कट्टी र कोष'),categoryBody);masterWrap.append(masterTable);
+scaleWrap.remove();categoryWrap.remove();masterBody.prepend(masterWrap);
 const panel=el('simpleMonthly');panel.hidden=false;
 for(let i=0;i<12;i++){const month=(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0');option(el('simpleMonth'),month,month);}
 function clearMonthly(){el('simpleResult').replaceChildren();el('simpleMessage').textContent='';}
@@ -79,6 +91,7 @@ function salaryView(view,scroll=true){
  if(row){row.classList.add('salary-component-selected');if(scroll)row.scrollIntoView({block:'center'});}else if(scroll)el('psComponentCatalog').scrollIntoView({block:'start'});
  return;
  }
+ if(view==='scale'||view==='category'){el('scaleRevisionPanel').open=true;el('psCategoryTemplates').open=true;if(scroll)master.scrollIntoView({block:'start'});return;}
  const pair=salarySections[view];if(!pair)return;
  const parent=el(pair[0]),target=el(pair[1]);parent.open=true;if(target.tagName==='DETAILS')target.open=true;
  if(view==='scale-history')target.closest('details').open=true;
