@@ -1,5 +1,6 @@
 import {connectSchoolFirebase,enforceSchoolIdle} from '../school-firebase-client.mjs';
 import {verifySchoolSession} from '../verified-school-session.mjs';
+import {schoolProfileView} from '../school-settings-profile.mjs';
 import {checkAccountingAccess,createPreviewVerificationGate} from './preview-access.mjs';
 const root=document.getElementById('accountingWorkspace'),notice=document.getElementById('accountingGate');
 const key='smss-v47-dashboard-school',requestedSchool=new URL(location.href).searchParams.get('schoolId');
@@ -37,7 +38,17 @@ try{
     if(snap.docs.length>200)throw Error('Salary roster exceeds preview limit');
     return snap.docs.map(d=>{if(d.ref.path!=='schools/'+requestedSchool+'/staff/'+d.id)throw Error('Wrong school path');return {id:d.id,data:d.data()};});
    };
-   await module.openSalarySetup({schoolId:requestedSchool,readStaff});
+   const readProfile=async()=>{
+    if(!await verify())throw Error('School session no longer valid');
+    const base='schools/'+requestedSchool;
+    const get=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;};
+    const [registry,profile,branding,settings]=await Promise.all([get(base),get(base+'/school_settings/profile'),get(base+'/school_public_branding/main').catch(()=>null),get(base+'/school_settings/main').catch(()=>null)]);
+    if(!registry||registry.id!==requestedSchool||[profile,branding,settings].some(r=>r&&r.schoolId!==requestedSchool)||!await verify())throw Error('School profile scope mismatch');
+    const safeLogo=v=>typeof v==='string'&&v.length<=900000&&/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
+    const logoData=[profile,branding,settings].filter(Boolean).flatMap(r=>[r.logoDataUrl,r.schoolLogo,r.logo,r.schoolLogoDataUrl]).find(safeLogo)??'';
+    return {...schoolProfileView(profile??{},registry.name),schoolId:requestedSchool,logoData};
+   };
+   await module.openSalarySetup({schoolId:requestedSchool,readStaff,readProfile});
   }else await import('./dashboard-preview.mjs');
   if(!closed){opened=true;root.inert=false;root.hidden=false;notice.hidden=true;}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void verify();});
