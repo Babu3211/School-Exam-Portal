@@ -692,3 +692,12 @@ html,body{max-width:100%;margin:0}
 /* A Viewer has an aggregate chart but not private Admin work progress. */
 .verified-school .dashboard-lower-grid:has(#dashboardCurrentAttendance[hidden]){grid-template-columns:minmax(0,1fr)}
 .verified-school .dashboard-right-column:has(>#dashboardCurrentAttendance[hidden]){display:none}
+
+/* Real iPhone acceptance: keep empty historical chart from occupying screen;
+   preserve expanded navigation and all V46-style populated charts. */
+.verified-school #dashboardResultBars:empty{display:none}
+.verified-school #dashboardResultSummary:has(#dashboardResultBars:empty) #dashboardResultChartHeading{display:none}
+@media(max-width:700px){
+ .verified-school #dashboardMetricCards .metric-card{padding-left:47px}
+ .verified-school #dashboardMetricCards .metric-card::before{width:25px;height:25px;left:8px;font-size:20px}
+}
