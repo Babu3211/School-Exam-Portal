@@ -62,7 +62,7 @@ function band(label){const tbody=document.createElement('tbody'),tr=document.cre
 masterTable.append(head,band('सरकारी तहगत तलबमान'),scaleBody,band('नियुक्ति प्रकारअनुसार निश्चित तलब'),categoryBody);masterWrap.append(masterTable);
 scaleWrap.remove();categoryWrap.remove();masterBody.prepend(masterWrap);
 el('salaryColumnControls').hidden=true;
-master.parentElement.insertBefore(el('salarySubmenu'),master);
+master.parentElement.insertBefore(el('salaryNavToggle'),master);master.parentElement.insertBefore(el('salarySubmenu'),master);
 const panel=el('simpleMonthly');panel.hidden=false;
 for(let i=0;i<12;i++){const month=(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0');option(el('simpleMonth'),month,month);}
 function clearMonthly(){el('simpleResult').replaceChildren();el('simpleMessage').textContent='';}
@@ -100,11 +100,12 @@ el('salaryPeriodForm').addEventListener('submit',e=>{e.preventDefault();clearPer
  appendRow(head,['क्र.सं.','शिक्षक तथा कर्मचारी','मूल तलब','ग्रेड तथा भत्ता','कुल तलब','जम्मा कट्टी','खुद पाउने'],'th');
  result.rows.forEach((r,i)=>appendRow(body,[i+1,r.staffName,...amounts(r)]));appendRow(foot,['','जम्मा',...amounts(result.totals)]);table.append(head,body,foot);wrap.append(table);el('periodResult').append(wrap);el('periodStatus').textContent=result.months.length+' महिना · '+result.rows.length+' जना — नमुना हिसाब मात्र।';
  }catch(error){el('periodStatus').textContent=error.message;}});
-const salaryMenu=el('salarySubmenu');salaryMenu.hidden=false;let reportProfile={};try{reportProfile=await readProfile();}catch{status.textContent+=' · School Profile रुजु भएन। नमुना शीर्षक मात्र।';}const signers=resolveLetterSigners(schoolId,staffDocuments);const sampleReports=mountSampleSalaryReports(reportProfile,signers);
+const salaryMenu=el('salarySubmenu'),workspace=el('accountingWorkspace'),navToggle=el('salaryNavToggle');salaryMenu.hidden=false;workspace.dataset.navOpen='false';function toggleNav(open){workspace.dataset.navOpen=String(open);navToggle.setAttribute('aria-expanded',String(open));}navToggle.addEventListener('click',()=>toggleNav(workspace.dataset.navOpen!=='true'));let reportProfile={};try{reportProfile=await readProfile();}catch{status.textContent+=' · School Profile रुजु भएन। नमुना शीर्षक मात्र।';}const signers=resolveLetterSigners(schoolId,staffDocuments);const sampleReports=mountSampleSalaryReports(reportProfile,signers);
 const salarySections={staff:['payrollSettings','psStaffMaster'],profile:['payrollSettings','psForm'],scale:['scaleRevisionPanel','scaleRevisionPanel'],category:['payrollSettings','psCategoryTemplates'],deductions:['payrollSettings','psComponentCatalog'],'scale-history':['scaleRevisionPanel','scaleRevisionHistory'],monthly:['simpleMonthly','simpleMonthly'],'paid-period':['simpleMonthly','simpleUnit'],'monthly-advance':['simpleMonthly','simpleAdvance'],'monthly-festival':['simpleMonthly','simpleFestival'],'monthly-dress':['simpleMonthly','simpleDress'],'monthly-arrears':['simpleMonthly','simpleArrears']};
 function salaryView(view,scroll=true){
  const button=[...salaryMenu.querySelectorAll('button[data-salary-view]')].find(b=>b.dataset.salaryView===view);
  if(!button)return;
+ const isReport=sampleReports.supports(view),isFund=view.startsWith('restricted-'),isScale=['scale','category','scale-history'].includes(view),isMonthly=view==='monthly',isIndividual=['paid-period','monthly-advance','monthly-festival','monthly-dress','monthly-arrears'].includes(view);workspace.dataset.salaryPage=isReport?'report':isFund?'fund':isScale?'scale':isMonthly?'monthly':isIndividual?'individual':'staff';toggleNav(false);el('salaryCalculationHeading').textContent=isIndividual?(view==='paid-period'?'Partial Days — दिन मिलान':view==='monthly-advance'?'Advance Deduction — पेश्की कट्टी':'Individual Salary — व्यक्तिगत मिलान'):'Salary Calculation — तलब हिसाब';
  for(const b of salaryMenu.querySelectorAll('button[data-salary-view]'))b.setAttribute('aria-pressed',String(b===button));
  button.closest('details').open=true;
  el('salaryRestrictedReport').hidden=true;el('salaryFundTemplate').replaceChildren();el('salaryFundTemplate').hidden=true;
@@ -121,7 +122,7 @@ function salaryView(view,scroll=true){
  }
  if(view==='scale'||view==='category'){el('scaleRevisionPanel').open=true;el('psCategoryTemplates').open=true;if(scroll)master.scrollIntoView({block:'start'});return;}
  const pair=salarySections[view];if(!pair)return;
- const parent=el(pair[0]),target=el(pair[1]);parent.open=true;if(target.tagName==='DETAILS')target.open=true;
+ const parent=el(pair[0]),target=el(pair[1]);parent.open=true;if(isMonthly)loadPeriodStaff();if(isIndividual)loadMonthlyStaff();if(target.tagName==='DETAILS')target.open=true;
  if(view==='scale-history')target.closest('details').open=true;
  if(scroll)target.scrollIntoView({block:'start'});
 }
