@@ -3,6 +3,7 @@
 import {PAYROLL_COMPONENTS,monthIndex,APPOINTMENT_TYPES,TEACHER_SCALE_2083} from './nepal-payroll-2083.mjs';
 import {payrollFundPage,FUND_SCHEDULES} from './nepal-payroll-fund-report.mjs';
 import {renderBankLetterDocx} from './bank-letter-docx-renderer.mjs';
+import {nepaliAmountWords} from './salary-document-sample.mjs';
 import {annualPayrollSummary} from './nepal-payroll-annual-summary.mjs';
 const money=x=>Number.isSafeInteger(x)&&x>=0;
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
@@ -190,8 +191,8 @@ export function selectedPayrollBankLetter(b,{letterDate,dispatchNo}){
  if(!['accountant','approver'].includes(b.role)||!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[0-2])$/.test(letterDate)||!text(dispatchNo)||!text(b.schoolName)||!text(b.schoolAddress)||!text(b.monthName)||!b.bank.payments.length)fail('पत्र मिति, चलानी र प्रमाणित बैंक खाता आवश्यक छन्।');
  const s=b.bank.schoolAccount;
  if(!['accountName','bankName','branch','accountNumber'].every(k=>text(s?.[k])))fail('विद्यालयको बैंक खाता मिलेन।');
- const amount=rupees(b.bank.totalPaisa).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
- return {layout:'owner-bank-letter-v1',title:'विषय :- रकम जम्मा गरिदिने बारे ।',schoolName:b.schoolName,schoolNameEnglish:'',schoolAddress:b.schoolAddress,letterDate,dispatchNo,to:'श्रीमान् प्रबन्धक ज्यू,',bankName:s.bankName,bankBranch:s.branch,body:'आर्थिक वर्ष '+b.fiscalYear+' को '+b.monthName+' को स्वीकृत तलबी भरपाईअनुसार '+b.bank.count+' जना शिक्षक तथा कर्मचारीको खुद तलब जम्मा रु. '+amount+' विद्यालयको '+s.accountName+' नामको खाता नं. '+s.accountNumber+' बाट तपसिलबमोजिम जम्मा गरिदिनुहुन अनुरोध छ।',attachment:'संलग्न: छानिएको अवधिको तलबी भरपाई र खातागत सूची।',signatures:['लेखापाल','प्रधानाध्यापक'],draftOnly:true,warning:'परीक्षण मस्यौदा — बैंकमा पेश वा भुक्तानी नगर्नुहोस्।',sheet};
+ const amount=rupees(b.bank.totalPaisa).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}),amountWords=nepaliAmountWords(b.bank.totalPaisa);
+ return {layout:'owner-bank-letter-v1',title:'विषय :- रकम जम्मा गरिदिने बारे ।',schoolName:b.schoolName,schoolNameEnglish:'',schoolAddress:b.schoolAddress,letterDate,dispatchNo,amountWords,to:'श्रीमान् प्रबन्धक ज्यू,',bankName:s.bankName,bankBranch:s.branch,body:'आर्थिक वर्ष '+b.fiscalYear+' को '+b.monthName+' को स्वीकृत तलबी भरपाईअनुसार '+b.bank.count+' जना शिक्षक तथा कर्मचारीको खुद तलब जम्मा रु. '+amount+' (अक्षरमा '+amountWords+') विद्यालयको '+s.accountName+' नामको खाता नं. '+s.accountNumber+' बाट तपसिलबमोजिम जम्मा गरिदिनुहुन अनुरोध छ।',attachment:'संलग्न: छानिएको अवधिको तलबी भरपाई र खातागत सूची।',signatures:['लेखापाल','प्रधानाध्यापक'],draftOnly:true,warning:'परीक्षण मस्यौदा — बैंकमा पेश वा भुक्तानी नगर्नुहोस्।',sheet};
 }
 export function selectedPayrollBankLetterDocx(b,options){
  const letter=selectedPayrollBankLetter(b,options);return renderBankLetterDocx(b,letter,letter.sheet);
