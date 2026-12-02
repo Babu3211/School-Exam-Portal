@@ -18,6 +18,8 @@ on:
       - 'v47/diagnostics/private-catchup38-marks-review.mjs'
       - 'v47/diagnostics/private-class4-settings-marks.mjs'
       - 'v47/diagnostics/cloud-shell-final-class4-migration.py'
+      - 'v47/diagnostics/private-reviewed-marks-catchup.mjs'
+      - 'v47/diagnostics/cloud-shell-reviewed-marks-catchup.py'
       - 'v47/historical-marks-review-plan.mjs'
       - '.github/workflows/v47-backup-restore-rehearsal.yml'
 permissions:
@@ -75,5 +77,7 @@ jobs:
       - run: node --check v47/diagnostics/private-historical-marks-review.mjs && node v47/test-historical-marks-review-plan.mjs
       - run: node v47/diagnostics/private-class4-settings-marks.mjs --self-test
       - run: python v47/diagnostics/cloud-shell-final-class4-migration.py --self-test
+      - run: node v47/diagnostics/private-reviewed-marks-catchup.mjs --self-test
+      - run: python v47/diagnostics/cloud-shell-reviewed-marks-catchup.py --self-test
       - name: Document evidence boundary
         run: echo 'Synthetic Firestore restore only. No actual school snapshot, Auth hashes, Storage, real disaster recovery or release approval. Production credentials are not provided.' >> "$GITHUB_STEP_SUMMARY"

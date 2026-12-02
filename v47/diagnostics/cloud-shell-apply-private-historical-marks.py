@@ -15,7 +15,7 @@ SCHOOL=r.SCHOOL
 PREFIX=r.r.dry.root(r.TARGET)+"schools/"+SCHOOL+"/marks/"
 def canonical(x):return r.scoped.canonical(x)
 def typed(x):return {"stringValue":x}
-def checked_writes(plan,live,expected_digest=EXPECTED,expected_count=COUNT):
+def checked_writes(plan,live,expected_digest=EXPECTED,expected_count=COUNT,allowed_terms=('1st',)):
     summary=plan.get("summary",{})
     rows=plan.get("creates",[])
     if summary.get("digest")!=expected_digest or summary.get("candidateCount")!=expected_count or len(rows)!=expected_count or summary.get("schoolId")!=SCHOOL or summary.get("publicationAuthorized") is not False or summary.get("writeAuthorized") is not False:
@@ -29,7 +29,7 @@ def checked_writes(plan,live,expected_digest=EXPECTED,expected_count=COUNT):
         if set(fields)-set(original)-{"schoolId","class","term","subjectId"}:raise ValueError("Unreviewed added field")
         cfg=live["settings"].get(setting)
         if cfg is None or canonical(cfg)!=canonical(item.get("settingsFields")) or cfg.get("schoolId")!=typed(SCHOOL) or cfg.get("active")!={"booleanValue":True}:raise ValueError("Reviewed settings changed")
-        if fields.get("schoolId")!=typed(SCHOOL) or fields.get("term")!=typed("1st") or fields.get("class")!=cfg.get("classId") or fields.get("subjectId")!=cfg.get("subjectId") or fields.get("term")!=cfg.get("examId"):raise ValueError("Unreviewed destination scope")
+        if fields.get("schoolId")!=typed(SCHOOL) or fields.get("term") not in tuple(typed(t) for t in allowed_terms) or fields.get("class")!=cfg.get("classId") or fields.get("subjectId")!=cfg.get("subjectId") or fields.get("term")!=cfg.get("examId"):raise ValueError("Unreviewed destination scope")
         expected[ident]=fields
         writes.append({"update":{"name":PREFIX+ident,"fields":fields},"currentDocument":{"exists":False}})
     if not 1<=len(writes)<=400 or len(canonical({"writes":writes}).encode())>8*1024*1024:raise ValueError("Atomic commit size cap")
