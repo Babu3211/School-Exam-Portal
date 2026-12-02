@@ -741,3 +741,16 @@ html,body{max-width:100%;margin:0}
  .verified-school #accountingMenu .accounting-subgroup>a,.verified-school #salaryMenu .salary-subgroup>a{min-height:44px;font-size:14px}
  .verified-school .portal-menu span.sidebar-icon[data-quick-icon],.verified-school .portal-menu>a>.module-icon{font-size:22px;width:24px;flex-basis:24px}
 }
+
+/* Owner-approved slightly larger, stronger main-menu typography only.
+   Keep the approved V46 palette, inline submenu layout and Quick Menu untouched. */
+.verified-school .portal-menu>a,.verified-school .portal-menu>details>summary,.verified-school #sidebarLogout{font-size:14px;font-weight:600;white-space:normal;overflow-wrap:anywhere}
+.verified-school .portal-menu .portal-submenu>a{font-size:14px;font-weight:500}
+.verified-school #accountingMenu .accounting-subgroup>summary,.verified-school #salaryMenu .salary-subgroup>summary{font-size:14px;font-weight:600}
+.verified-school #accountingMenu .accounting-subgroup>a,.verified-school #salaryMenu .salary-subgroup>a{font-size:14px;font-weight:500}
+.verified-school #accountingMenu .accounting-menu-ne,.verified-school #salaryMenu .salary-menu-ne{font-weight:500}
+@media(max-width:700px){
+ .verified-school .portal-menu>a,.verified-school .portal-menu>details>summary,.verified-school #sidebarLogout{font-size:16px;font-weight:600}
+ .verified-school .portal-menu .portal-submenu>a,.verified-school #accountingMenu .accounting-subgroup>a,.verified-school #salaryMenu .salary-subgroup>a{font-size:15px;font-weight:500}
+ .verified-school #accountingMenu .accounting-subgroup>summary,.verified-school #salaryMenu .salary-subgroup>summary{font-size:15px;font-weight:600}
+}
