@@ -5,6 +5,10 @@ on:
     paths:
       - '.github/workflows/v47-accounting-preview-hosting.yml'
       - 'v47/accounting/finance-browser-e2e.mjs'
+      - 'v47/dashboard-console.mjs'
+      - 'v47/dashboard-stats.mjs'
+      - 'v47/accounting/dashboard-gate.mjs'
+      - 'v47/accounting/preview-access.mjs'
       - 'v47/staff-appointment-types.mjs'
       - 'v47/staff.html'
       - 'v47/staff-console.mjs'
