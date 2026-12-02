@@ -55,6 +55,10 @@ jobs:
       - name: Verify first-release navigation scope and read-only report routes
         run: |
           node v47/test-dashboard-access.mjs
+          node v47/test-class-mark-ui.mjs
+          node v47/test-teacher-assigned-class-ui.mjs
+          node v47/test-exam-history.mjs
+          node v47/test-exam-term-service.mjs
           node v47/test-primary-assessment-class-entry.mjs
           test -f v47/dist/primary-assessment-class-entry.mjs
           grep -q 'id="teacherMatrixArea"' v47/dist/primary-assessment.html
@@ -158,3 +162,5 @@ jobs:
 # Owner phone feedback: primary Teacher Marks Entry shortcut opens assigned-class Draft workspace after verified role check; First Term is the default. Refresh current head only, with all prior gates intact.
 
 # Current source: automatically choose first active assigned class and read verified term subjects after teacher sign-in; single configured subject preselected; no automatic marks save. All preview gates remain mandatory.
+
+# 2026-12-03: prior preview 46926981660 passed at 5f72419; separate security run 46949084828 passed after First Term selector assertion correction. Refresh with shared-session Manage Exam read access and Admin-only create; require all existing gates plus explicit exam/teacher UI and term tests. Preview only, no production or database changes.
