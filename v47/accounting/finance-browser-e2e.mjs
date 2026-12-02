@@ -121,6 +121,14 @@ try{
   return {blueBold:rows.every(row=>getComputedStyle(row).color==='rgb(40, 102, 166)'&&getComputedStyle(row).fontWeight==='700'),homeBackground:getComputedStyle(home).backgroundColor,iconSize:getComputedStyle(icon).fontSize,iconWidth:getComputedStyle(icon).width};
  });
  ok(mainMenuEvidence.blueBold);ok(mainMenuEvidence.homeBackground==='rgb(218, 223, 239)');ok(mainMenuEvidence.iconSize==='26px'&&mainMenuEvidence.iconWidth==='28px');
+ await menuPreview.page.evaluate(()=>{for(const item of document.querySelectorAll('#schoolModuleNavigation>details'))item.open=false;});
+ const compactMenu=async()=>menuPreview.page.evaluate(()=>{
+  const root=document.getElementById('schoolModuleNavigation'),home=root.querySelector('.portal-home'),s=getComputedStyle(home);
+  return {columns:getComputedStyle(root).gridTemplateColumns.split(' ').length,size:s.fontSize,minHeight:s.minHeight,gap:s.gap};
+ });
+ const phoneMenu=await compactMenu();ok(phoneMenu.columns===2&&phoneMenu.size==='12.8px'&&phoneMenu.minHeight==='44px'&&phoneMenu.gap==='6px');
+ await menuPreview.page.setViewportSize({width:375,height:812});ok((await compactMenu()).columns===1);
+ await menuPreview.page.setViewportSize({width:1024,height:768});const desktopMenu=await compactMenu();ok(desktopMenu.size==='12.8px'&&desktopMenu.minHeight==='34px');
  await menuPreview.context.close();
 
  for(const [id,name] of Object.entries(APPOINTMENT_TYPES))await db.doc('schools/'+sid+'/staff/registered-'+id).set({schoolId:sid,staffId:'EMP-'+id,nameEnglish:'Synthetic '+name,appointmentType:name,status:'कार्यरत'});

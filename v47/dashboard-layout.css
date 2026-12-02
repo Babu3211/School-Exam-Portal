@@ -844,3 +844,26 @@ html,body{max-width:100%;margin:0}
  width:28px;height:30px;flex-basis:28px;font-size:26px;
  }
 }
+
+/* V46 source parity: original compact row metrics and mobile grid.
+   Preserve blue bold labels, enlarged original icons and finance submenus. */
+.verified-school #schoolModuleNavigation>a,
+.verified-school #schoolModuleNavigation>details>summary,
+.verified-school #schoolModuleNavigation>#sidebarLogout{
+ font-size:12.8px;line-height:1.7;min-height:34px;padding:4.8px 8px;gap:10px;
+}
+@media(max-width:700px){
+ .verified-school .portal-sidebar{padding:10px}
+ .verified-school .portal-sidebar #schoolModuleNavigation{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;align-items:start;
+ }
+ .verified-school #schoolModuleNavigation>a,
+ .verified-school #schoolModuleNavigation>details>summary,
+ .verified-school #schoolModuleNavigation>#sidebarLogout{
+  min-height:44px;font-size:12.8px;padding:4.8px 8px;gap:6px;
+ }
+ .verified-school #schoolModuleNavigation>details[open]{grid-column:1/-1}
+}
+@media(max-width:380px){
+ .verified-school .portal-sidebar #schoolModuleNavigation{grid-template-columns:minmax(0,1fr)}
+}
