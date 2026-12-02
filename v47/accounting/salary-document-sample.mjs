@@ -25,20 +25,20 @@ export function sampleSalaryWorkbook(view,month){
  const r=sampleSalaryDocument(month),t=view==='salary-sheet'?r.salary:r.sheet;
  const meta=[warning,r.letter.schoolName+' · आ.व. '+r.d.fiscalYear+' · '+r.d.monthName+' ('+r.d.month+')',t.title];
  const rows=meta.map(text=>[text,...Array(t.headers.length-1).fill('')]);
- return {blob:excelWorkbook(t.headers,[...rows,...t.rows],{sheetName:view==='salary-sheet'?'Salary_Report':'Bank Letter'}),filename:'sample-'+view+'-'+month+'.xlsx',previewOnly:true,paymentAuthorized:false};
+ return {blob:excelWorkbook(t.headers,[...t.rows,...rows],{sheetName:view==='salary-sheet'?'Salary_Report':'Bank Letter'}),filename:'sample-'+view+'-'+month+'.xlsx',previewOnly:true,paymentAuthorized:false};
 }
 export function mountSampleSalaryReports(){
  const el=id=>document.getElementById(id),panel=el('sampleSalaryReports'),out=el('sampleSalaryDocument'),month=el('sampleReportMonth'),word=el('sampleReportWord'),excel=el('sampleReportExcel'),status=el('sampleReportStatus');
  const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);return n;};let view='bank-letter',urls=[];
  for(const m of months){const o=node('option',m.name);o.value=m.id;month.append(o);}
  function retire(){const old=urls;urls=[];for(const url of old)setTimeout(()=>URL.revokeObjectURL(url),30000);for(const a of [word,excel]){a.href='#';a.removeAttribute('download');}}
- function table(sheet){const wrap=node('div');wrap.className='salary-table-wrap';const t=node('table');t.className='salary-table'+(sheet.headers.length===27?' owner-salary-sheet':' owner-bank-table');const head=node('thead'),tr=node('tr');for(const h of sheet.headers)tr.append(node('th',h));head.append(tr);t.append(head);const body=node('tbody');for(const row of sheet.rows){const tr=node('tr');for(const [i,v] of row.entries())tr.append(node('td',typeof v==='number'&&i>1&&!(sheet===null)&&!(sheet.headers.length===27&&i===4)?money(v):v));body.append(tr);}t.append(body);wrap.append(t);return wrap;}
+ function table(sheet){const wrap=node('div');wrap.className='salary-table-wrap';const t=node('table');t.className='salary-table'+(sheet.headers.length===27?' owner-salary-sheet':' owner-bank-table');const head=node('thead'),tr=node('tr');for(const h of sheet.headers)tr.append(node('th',h));head.append(tr);t.append(head);const body=node('tbody');for(const row of sheet.rows){const tr=node('tr');if(sheet.headers.length===6&&row[1]==='जम्मा'){const total=node('td','जम्मा');total.colSpan=4;tr.append(total,node('td',money(row[4])),node('td',row[5]));}else for(const [i,v] of row.entries())tr.append(node('td',typeof v==='number'&&i>1&&!(sheet.headers.length===27&&i===4)?money(v):v));body.append(tr);}t.append(body);wrap.append(t);return wrap;}
  function draw(){retire();status.textContent='';const r=sampleSalaryDocument(month.value),warn=node('p',warning);warn.className='sample-doc-warning';out.dataset.reportView=view;
- out.replaceChildren(warn,node('h2',r.letter.schoolName),node('h3',r.letter.schoolNameEnglish),node('p',r.letter.schoolAddress));word.hidden=view!=='bank-letter';
+ const letterhead=node('div');letterhead.className='owner-letterhead';const logo=node('div','Logo');logo.className='owner-logo-placeholder';logo.setAttribute('aria-label','नमुना लोगो स्थान');const identity=node('div');identity.className='owner-school-identity';identity.append(node('h2',r.letter.schoolName),node('h3',r.letter.schoolNameEnglish),node('p',r.letter.schoolAddress));letterhead.append(logo,identity,node('div'));out.replaceChildren(warn,letterhead);word.hidden=view!=='bank-letter';
  if(view==='bank-letter'){
-  const meta=node('div');meta.className='owner-letter-meta';meta.append(node('span','प.सं. '+r.d.fiscalYear+' · च.नं. '+r.letter.dispatchNo),node('span','मिति: '+r.letter.letterDate));
+  const meta=node('div');meta.className='owner-letter-meta';const refs=node('div');refs.append(node('p','प.सं. '+r.d.fiscalYear),node('p','च.नं. '+r.letter.dispatchNo));meta.append(refs,node('span','मिति: '+r.letter.letterDate));
   const subject=node('h3',r.letter.title);subject.className='owner-letter-subject';
-  out.append(meta,node('p',r.letter.to),node('p',r.letter.bankName),node('p',r.letter.bankBranch),subject,node('p',r.letter.body),node('p',r.letter.attachment),table(r.sheet),node('small','नमुना स्रोत खाता: DEMO-SCHOOL — परीक्षण मात्र'));
+  const bank=node('div');bank.className='owner-bank-address';bank.append(node('p',r.letter.to),node('strong',r.letter.bankName),node('p',r.letter.bankBranch));const body=node('p',r.letter.body);body.className='owner-letter-body';out.append(meta,bank,subject,body,node('p',r.letter.attachment),table(r.sheet),node('small','नमुना स्रोत खाता: DEMO-SCHOOL — परीक्षण मात्र'));
  }else{const sheet=view==='salary-sheet'?r.salary:r.sheet;out.append(node('p','आ.व. '+r.d.fiscalYear+' · '+r.d.monthName),node('h3',sheet.title),table(sheet));}
  }
 
