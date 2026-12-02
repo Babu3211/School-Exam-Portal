@@ -50,3 +50,5 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = 'workflow_dispatch' ]; then
             node v47/diagnostics/check-live-access.mjs
           fi
+
+# 2026-12-02 cutover preflight: refresh independent evidence after verified academic catch-up (426 marks, 19 attendance, 600 source CDC). No production deployment or data writes.

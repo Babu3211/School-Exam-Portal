@@ -37,3 +37,5 @@ jobs:
           V47_VERIFY_ORIGINAL_INSTALLATION: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_original_installation && 'yes' || 'no' }}
           V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
         run: node v47/diagnostics/check-live-publication-entry-coverage.mjs
+
+# 2026-12-02 cutover preflight: refresh independent evidence after verified academic catch-up (426 marks, 19 attendance, 600 source CDC). No production deployment or data writes.

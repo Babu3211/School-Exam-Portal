@@ -146,3 +146,5 @@ jobs:
           echo 'Parent 827aa40 Browser 46563066879 passed simultaneous Teacher Draft revision and exact Admin Draft snapshot change refusal within the private review transaction, including cancel, confirm, repeat, unchanged official pointer and incomplete Settings grade refusal. Refresh isolated preview after passing current-head security and browser gates; no official publication.' >> "$GITHUB_STEP_SUMMARY"
 
           echo 'Current-source preview refresh additionally requires the live Rules fingerprint match. Production release gate remains blocked; preview is not an operational cutover or official publication.' >> "$GITHUB_STEP_SUMMARY"
+
+# 2026-12-02 cutover preflight: refresh independent evidence after verified academic catch-up (426 marks, 19 attendance, 600 source CDC). No production deployment or data writes.
