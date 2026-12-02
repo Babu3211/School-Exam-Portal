@@ -16,7 +16,8 @@ export function ownerBankLetterMarkup(d,letter,sheet,{logoData='',amountWords=ne
  '<p style="text-align:justify;font-size:10px;margin:6px 0;line-height:1.3;">प्रस्तुत सम्बन्धमा यस विद्यालयमा कार्यरत शिक्षक कर्मचारीहरूको आ.व. <strong>'+fy+'</strong> को <strong>'+e(d.monthName)+'</strong> महिनाको तलब भत्ता गरी जम्मा रू. <strong>'+Number(total[4]).toFixed(2)+'</strong> (अक्षरमा <strong>'+e(amountWords)+'</strong>) तपसिल बमोजिमको खातामा जम्मा गरिदिनु हुन अनुरोध छ ।</p>'+
  '<p style="font-size:10px;font-weight:bold;margin:6px 0 2px 0;">तपसिल :</p><table class="owner-bank-table" style="width:100%;border-collapse:collapse;font-size:9px;"><thead><tr style="background:#f1f5f9;font-weight:bold;">'+sheet.headers.map((h,i)=>'<th style="'+base+headerStyles[i]+'background:#f1f5f9;font-size:9px;">'+e(h)+'</th>').join('')+'</tr></thead><tbody>'+
  data.map(r=>'<tr>'+r.map((v,i)=>'<td style="'+base+bodyStyles[i]+'font-size:9px;">'+e(i===4?Number(v).toFixed(2):v)+'</td>').join('')+'</tr>').join('')+
- '<tr style="background:#f1f5f9;font-weight:bold;"><td colspan="4" style="'+base+'text-align:center;background:#f1f5f9;font-size:9px;">जम्मा</td><td style="'+base+'text-align:right;font-family:monospace;background:#f1f5f9;font-size:9px;">'+Number(total[4]).toFixed(2)+'</td><td style="'+base+'background:#f1f5f9;font-size:9px;">'+e(total[5])+'</td></tr></tbody></table>';
+ '<tr style="background:#f1f5f9;font-weight:bold;"><td colspan="4" style="'+base+'text-align:center;background:#f1f5f9;font-size:9px;">जम्मा</td><td style="'+base+'text-align:right;font-family:monospace;background:#f1f5f9;font-size:9px;">'+Number(total[4]).toFixed(2)+'</td><td style="'+base+'background:#f1f5f9;font-size:9px;">'+e(total[5])+'</td></tr></tbody></table>'+
+ '<table class="owner-letter-signatures" style="width:100%;border-collapse:collapse;margin-top:30px;page-break-inside:avoid;"><tbody><tr>'+[['लेखापाल',letter.accountantName],['प्रधानाध्यापक',letter.headteacherName]].map(([role,name])=>'<td style="width:50%;border:0;padding:8px 4px;text-align:center;vertical-align:top;"><p style="margin:0 0 3px;">................................</p><p style="margin:3px 0;">'+(name?e(name):'नाम थर: ................................')+'</p><p style="font-weight:bold;margin:3px 0;">'+role+'</p></td>').join('')+'</tr></tbody></table>';
 }
 export function sampleOwnerBankLetterDoc(month,logoData='',options={}){
  const r=sampleSalaryDocument(month,options);
@@ -32,7 +33,8 @@ const smallWords='शून्य एक दुई तीन चार पाँ
 function words(n){if(n<100)return smallWords[n];for(const [unit,name] of [[1000000000,'अर्ब'],[10000000,'करोड'],[100000,'लाख'],[1000,'हजार'],[100,'सय']])if(n>=unit)return words(Math.floor(n/unit))+' '+name+(n%unit?' '+words(n%unit):'');}
 export function nepaliAmountWords(paisa){if(!Number.isSafeInteger(paisa)||paisa<0)throw Error('अक्षरेपी रकम मिलेन।');const r=Math.floor(paisa/100),p=paisa%100;return words(r)+(p?' रुपैयाँ '+words(p)+' पैसा':'')+' मात्र';}
 export const SAMPLE_REPORT_PEOPLE=Object.freeze([{id:'sample-teacher',name:'नमुना शिक्षक',gross:3000000,deduction:300000,net:2700000,account:'DEMO-001',position:'शिक्षक'},{id:'sample-staff',name:'नमुना कर्मचारी',gross:2000000,deduction:200000,net:1800000,account:'DEMO-002',position:'कर्मचारी'}].map(Object.freeze));
-export function sampleSalaryDocument(month,{staffIds=SAMPLE_REPORT_PEOPLE.map(p=>p.id),profile={},letterDate='नमुना मिति'}={}){
+export function sampleSalaryDocument(month,{staffIds=SAMPLE_REPORT_PEOPLE.map(p=>p.id),profile={},letterDate='नमुना मिति',accountantName='',headteacherName=''}={}){
+ if([accountantName,headteacherName].some(v=>typeof v!=='string'||v.length>160||/[\u0000-\u001f\u007f]/.test(v)))throw Error('नाम थर मिलाउनुहोस्।');
  const selected=Array.isArray(month)?month:[month];
  if(!selected.length||selected.length>12||new Set(selected).size!==selected.length||selected.some(x=>!months.some(m=>m.id===x)))throw Error('महिना मिलेन।');
  const chosen=months.filter(m=>selected.includes(m.id)),period=chosen.map(m=>m.id).join('_'),monthName=chosen.map(m=>m.name).join(', ');
@@ -42,38 +44,38 @@ export function sampleSalaryDocument(month,{staffIds=SAMPLE_REPORT_PEOPLE.map(p=
  const total=key=>monthly.reduce((n,p)=>n+p[key],0);
  if(monthly.some(p=>p.gross-p.deduction!==p.net)||total('gross')-total('deduction')!==total('net'))throw Error('नमुना रकम मिलेन।');
  const d={schoolId:profile.schoolId??'000000000',fiscalYear:'2083/84',month:period,monthName,months:chosen.map(m=>m.id),staffIds:people.map(p=>p.id)},amount=total('net')/100,schoolName=profile.nameNepali||profile.nameEnglish||'नमुना विद्यालय',schoolAddress=[profile.addressNepali,profile.addressEnglish].filter(Boolean).join(' · ')||'काल्पनिक ठेगाना';
- const headers=['SN','नाम','दर्जा','तलब स्केल','ग्रेड','ग्रेड रकम','जम्मा','क.सं.को','बिमा','प्रोत्साहन','महंगी','प्र.अ.','स्थानीय','प्रोत्साहन भत्ता','मासिक कुल','क.सं.को','ना.ल.को','बिमा','क.सं.को अवधि','ना.ल.को अवधि','बिमा अवधि','जम्मा कट्टी','चाडपर्व','कर सहित','सा.सु. कर','पेश्की','खुद'];
+ const headers=['क्र.सं.','शिक्षक तथा कर्मचारीको नाम थर','दर्जा','तलब स्केल','ग्रेड','ग्रेड रकम','जम्मा','क.सं.को','बिमा','प्रोत्साहन','महंगी','प्र.अ.','स्थानीय','प्रोत्साहन भत्ता','मासिक कुल','क.सं.को','ना.ल.को','बिमा','क.सं.को अवधि','ना.ल.को अवधि','बिमा अवधि','जम्मा कट्टी','चाडपर्व','कर सहित','सा.सु. कर','पेश्की','खुद'];
  const rows=people.map((p,i)=>{const own=monthly.filter(r=>r.id===p.id),sum=k=>own.reduce((n,r)=>n+r[k],0)/100,gross=sum('gross'),deduction=sum('deduction'),net=sum('net');return [i+1,p.name,p.position,gross,0,0,gross,0,0,0,0,0,0,0,gross,0,deduction,0,0,deduction,0,deduction,0,net,0,0,net];});
  const totals=headers.map((_,i)=>i===0?'':i===1?'जम्मा':i===2?'':rows.reduce((n,row)=>n+row[i],0));
  const salary={title:'तलबी भरपाई — नमुना',headers,rows:[...rows,totals]};
  const sheet={title:'बैंक खातामा खुद तलब जम्मा गर्ने सूची — नमुना',headers:['क्र.सं.','पद','शिक्षक तथा कर्मचारीको नाम थर','खाता नम्बर','खातामा जम्मा हुने रकम','कैफियत'],rows:[...people.map((p,i)=>[i+1,p.position,p.name,p.account,monthly.filter(r=>r.id===p.id).reduce((n,r)=>n+r.net,0)/100,'']),['','जम्मा','','',amount,'']]};
- const letter={layout:'owner-bank-letter-v1',schoolName,schoolNameEnglish:profile.nameEnglish||'Sample School',schoolAddress,title:'विषय :- रकम जम्मा गरिदिने बारे ।',dispatchNo:'SAMPLE-ONLY',letterDate,to:'श्रीमान् प्रबन्धक ज्यू,',bankName:'नमुना बैंक',bankBranch:'नमुना शाखा',body:'प्रस्तुत सम्बन्धमा यस विद्यालयमा कार्यरत शिक्षक कर्मचारीहरूको आ.व. '+d.fiscalYear+' को '+monthName+' महिनाको तलब भत्ता गरी जम्मा रू. '+money(amount)+' (अक्षरमा '+nepaliAmountWords(total('net'))+') तपसिल बमोजिमको खातामा जम्मा गरिदिनु हुन अनुरोध छ ।',attachment:'तपसिल :',warning,signatures:[]};
+ const letter={layout:'owner-bank-letter-v1',schoolName,schoolNameEnglish:profile.nameEnglish||'Sample School',schoolAddress,title:'विषय :- रकम जम्मा गरिदिने बारे ।',dispatchNo:'SAMPLE-ONLY',letterDate,accountantName:accountantName.trim(),headteacherName:headteacherName.trim(),to:'श्रीमान् प्रबन्धक ज्यू,',bankName:'नमुना बैंक',bankBranch:'नमुना शाखा',body:'प्रस्तुत सम्बन्धमा यस विद्यालयमा कार्यरत शिक्षक कर्मचारीहरूको आ.व. '+d.fiscalYear+' को '+monthName+' महिनाको तलब भत्ता गरी जम्मा रू. '+money(amount)+' (अक्षरमा '+nepaliAmountWords(total('net'))+') तपसिल बमोजिमको खातामा जम्मा गरिदिनु हुन अनुरोध छ ।',attachment:'तपसिल :',warning,signatures:[]};
  return {d,letter,sheet,salary,amount,previewOnly:true,paymentAuthorized:false};
 }
 export function sampleSalaryWorkbook(view,month,options={}){
  if(!views.includes(view))throw Error('नमुना प्रतिवेदन मिलेन।');
  const r=sampleSalaryDocument(month,options),t=view==='salary-sheet'?r.salary:r.sheet;
- const meta=[warning,r.letter.schoolName+' · आ.व. '+r.d.fiscalYear+' · '+r.d.monthName+' ('+r.d.month+')',t.title];
+ const meta=[warning,r.letter.schoolName+' · आ.व. '+r.d.fiscalYear+' · '+r.d.monthName+' ('+r.d.month+')',t.title,...(view==='bank-letter'?['लेखापाल: '+(r.letter.accountantName||'नाम थर: ................'),'प्रधानाध्यापक: '+(r.letter.headteacherName||'नाम थर: ................')]:[])];
  const rows=meta.map(text=>[text,...Array(t.headers.length-1).fill('')]);
  return {blob:excelWorkbook(t.headers,[...t.rows,...rows],{sheetName:view==='salary-sheet'?'Salary_Report':'Bank Letter'}),filename:'sample-'+view+'-'+r.d.month+'.xlsx',previewOnly:true,paymentAuthorized:false};
 }
 export function mountSampleSalaryReports(profile={}){
  const el=id=>document.getElementById(id),panel=el('sampleSalaryReports'),out=el('sampleSalaryDocument'),month=el('sampleReportMonth'),word=el('sampleReportWord'),excel=el('sampleReportExcel'),status=el('sampleReportStatus');
  const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);return n;};let view='bank-letter',urls=[];
- const staffBox=el('sampleReportStaff'),date=el('sampleLetterDate'),selection=el('sampleReportSelection'),dateBox=el('sampleLetterDateField'),logoData=profile.logoData??'';
+ const staffBox=el('sampleReportStaff'),date=el('sampleLetterDate'),selection=el('sampleReportSelection'),dateBox=el('sampleLetterDateField'),logoData=profile.logoData??'',monthSummary=el('sampleSelectedMonths'),signBox=el('sampleLetterSigners'),accountant=el('sampleLetterAccountant'),headteacher=el('sampleLetterHeadteacher');
  date.value=todayAssessmentDate2083();
  for(const m of months){const o=node('option',m.name);o.value=m.id;month.append(o);}month.options[0].selected=true;
  for(const p of SAMPLE_REPORT_PEOPLE){const label=node('label'),input=node('input');input.type='checkbox';input.value=p.id;input.checked=true;input.addEventListener('change',draw);label.append(input,node('span',p.name));staffBox.append(label);}
  const selectedMonths=()=>[...month.selectedOptions].map(o=>o.value);
- const options=()=>({staffIds:[...staffBox.querySelectorAll('input:checked')].map(x=>x.value),profile,letterDate:date.value});
+ const options=()=>({staffIds:[...staffBox.querySelectorAll('input:checked')].map(x=>x.value),profile,letterDate:date.value,accountantName:accountant.value,headteacherName:headteacher.value});
  const current=()=>sampleSalaryDocument(selectedMonths(),options());
  el('sampleStaffAll').addEventListener('click',()=>{for(const x of staffBox.querySelectorAll('input'))x.checked=true;draw();});
  el('sampleStaffNone').addEventListener('click',()=>{for(const x of staffBox.querySelectorAll('input'))x.checked=false;draw();});
- date.addEventListener('input',draw);
+ date.addEventListener('input',draw);accountant.addEventListener('input',draw);headteacher.addEventListener('input',draw);
 
  function retire(){const old=urls;urls=[];for(const url of old)setTimeout(()=>URL.revokeObjectURL(url),30000);for(const a of [word,excel]){a.href='#';a.removeAttribute('download');}}
  function table(sheet){const wrap=node('div');wrap.className='salary-table-wrap';const t=node('table');t.className='salary-table'+(sheet.headers.length===27?' owner-salary-sheet':' owner-bank-table');const head=node('thead'),tr=node('tr');for(const h of sheet.headers)tr.append(node('th',h));head.append(tr);t.append(head);const body=node('tbody');for(const row of sheet.rows){const tr=node('tr');if(sheet.headers.length===6&&row[1]==='जम्मा'){const total=node('td','जम्मा');total.colSpan=4;tr.append(total,node('td',money(row[4])),node('td',row[5]));}else for(const [i,v] of row.entries())tr.append(node('td',typeof v==='number'&&i>1&&!(sheet.headers.length===27&&i===4)?money(v):v));body.append(tr);}t.append(body);wrap.append(t);return wrap;}
- function draw(){retire();status.textContent='';selection.hidden=view!=='salary-sheet';dateBox.hidden=view!=='bank-letter';word.hidden=view!=='bank-letter';out.dataset.reportView=view;
+ function draw(){retire();status.textContent='';selection.hidden=view!=='salary-sheet';dateBox.hidden=view!=='bank-letter';signBox.hidden=view!=='bank-letter';monthSummary.textContent=months.filter(m=>selectedMonths().includes(m.id)).map(m=>m.name).join(', ')||'महिना छानिएको छैन';word.hidden=view!=='bank-letter';out.dataset.reportView=view;
  let r;try{r=current();if(view==='bank-letter'&&!validAssessmentDate2083(date.value))throw Error('पत्र मिति २०८३-MM-DD मा मिलाउनुहोस्।');}catch(e){out.replaceChildren(node('p',e.message));status.textContent=e.message;return;}
  const warn=node('p',warning);warn.className='sample-doc-warning';out.replaceChildren(warn);
  if(view==='bank-letter'){const paper=node('div');paper.className='owner-original-letter';paper.innerHTML=ownerBankLetterMarkup(r.d,r.letter,r.sheet,{logoData});out.append(node('p','तलबी भरपाईबाट: '+r.d.monthName+' · '+r.d.staffIds.length+' जना'),paper);}
