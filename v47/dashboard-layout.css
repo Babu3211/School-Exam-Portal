@@ -692,3 +692,52 @@ html,body{max-width:100%;margin:0}
 /* A Viewer has an aggregate chart but not private Admin work progress. */
 .verified-school .dashboard-lower-grid:has(#dashboardCurrentAttendance[hidden]){grid-template-columns:minmax(0,1fr)}
 .verified-school .dashboard-right-column:has(>#dashboardCurrentAttendance[hidden]){display:none}
+
+/* V46 IEMIS-style navigation, from the live V46 source (2026-12-02).
+   Preserve V47 routes, permissions, compact data loaders and dashboard content. */
+.verified-school .portal-sidebar{background:#fff;color:#3e465b;border-right:1px solid #d8dbea;box-shadow:none}
+.verified-school .portal-sidebar::after,.verified-school .portal-brand::after{display:none}
+.verified-school .portal-brand{display:flex;flex-direction:row;text-align:left;align-items:center;gap:11px;padding:5px 4px 14px;margin:0 0 10px;border-bottom:1px solid #d8dbea}
+.verified-school .portal-brand>div{flex:1;min-width:0}
+.verified-school .portal-brand strong{color:#292264;font-size:14px;line-height:1.45;overflow-wrap:anywhere;font-weight:750;max-width:none}
+.verified-school .portal-brand small{color:#718096;font-size:11px;line-height:1.35}
+.verified-school .portal-brand .portal-mark{width:40px;height:40px;flex:0 0 40px;object-fit:contain;padding:0;background:transparent;border-radius:50%}
+.verified-school .portal-menu-label{color:#91a0b2;font-weight:750;letter-spacing:.04em}
+.verified-school .portal-menu{gap:4px}
+.verified-school .portal-menu>a,.verified-school .portal-menu>details>summary,.verified-school #sidebarLogout{box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:34px;padding:5px 8px;color:#3e465b;font:400 13px/1.7 Poppins,Arial,sans-serif;letter-spacing:0;border:0;border-radius:4px;text-align:left;background:transparent;box-shadow:none}
+.verified-school .portal-menu .portal-home{background:#dadfef;color:#3e465b;border:0;border-right:3px solid #6259ca;box-shadow:none}
+.verified-school .portal-menu>details[open]>summary,.verified-school .portal-menu>a:hover,.verified-school .portal-menu summary:hover,.verified-school #sidebarLogout:hover{background:#ebecf7;color:#3e465b}
+.verified-school .portal-menu>details{min-width:0;background:transparent;border:0}
+.verified-school .portal-menu>details>summary:after{content:"⌄";margin-left:auto;flex:none;color:#8b9bb0;opacity:1;transform:none;display:block}
+.verified-school .portal-menu>details[open]>summary:after{transform:rotate(180deg)}
+.verified-school .portal-menu .portal-submenu{padding:0;gap:0}
+.verified-school .portal-menu .portal-submenu>a{position:relative;display:block;box-sizing:border-box;padding:7px 5px 7px 30px;min-height:34px;color:#3e465b;font:400 13px/1.5 Poppins,Arial,sans-serif;letter-spacing:0;background:transparent;border:0;box-shadow:none;white-space:normal;overflow-wrap:anywhere}
+.verified-school .portal-menu .portal-submenu>a::before{content:"•";position:absolute;left:14px;color:#3e465b}
+.verified-school .portal-menu .portal-submenu>a:hover{background:#ebecf7}
+.verified-school .portal-menu a[hidden]{display:none!important}
+.verified-school .portal-menu a:focus-visible,.verified-school .portal-menu summary:focus-visible{outline:2px solid #6259ca;outline-offset:2px}
+.verified-school .portal-menu span.sidebar-icon[data-quick-icon],.verified-school .portal-menu>a>.module-icon{width:21px;height:24px;flex:0 0 21px;display:inline-flex;align-items:center;justify-content:center;font:400 19px/1 system-ui,sans-serif;background:none!important;padding:0;border:0;filter:none;visibility:visible}
+.verified-school #accountingMenu .accounting-subgroup,.verified-school #salaryMenu .salary-subgroup{border:0;margin:0 0 0 10px;border-radius:0;background:none}
+.verified-school #accountingMenu .accounting-subgroup>summary,.verified-school #salaryMenu .salary-subgroup>summary{background:none;color:#3e465b;font-weight:400;font-size:12.8px;padding:7px 5px 7px 12px;min-height:42px;border-radius:4px}
+.verified-school #accountingMenu .accounting-subgroup[open]>summary,.verified-school #salaryMenu .salary-subgroup[open]>summary{background:#ebecf7}
+.verified-school #accountingMenu .accounting-subgroup>a,.verified-school #salaryMenu .salary-subgroup>a{position:relative;padding:8px 4px 8px 20px;color:#3e465b;font-weight:400;min-height:42px;line-height:1.5}
+.verified-school #accountingMenu .accounting-subgroup>a::before,.verified-school #salaryMenu .salary-subgroup>a::before{content:"•";position:absolute;left:7px;top:8px}
+.verified-school #accountingMenu .accounting-menu-ne,.verified-school #salaryMenu .salary-menu-ne{color:#657085;font-weight:400;font-size:.9em}
+.verified-school .portal-sidebar-foot{color:#718096;border-color:#d8dbea}
+.verified-school #verifiedOverview .dashboard-heading{background:#6259ca;border-color:#6259ca}
+.verified-school .dashboard-welcome{background-color:#6259ca;background-image:linear-gradient(110deg,#4f43a8,#6259ca)}
+@media(min-width:701px){.verified-school .portal-shell{grid-template-columns:226px minmax(0,1fr)}}
+@media(min-width:701px) and (max-width:850px){.verified-school .portal-shell{grid-template-columns:190px minmax(0,1fr)}}
+@media(max-width:700px){
+ .verified-school .portal-sidebar{width:100%;max-width:100%;box-sizing:border-box;padding:12px 13px;border-right:0;border-bottom:1px solid #d8dbea}
+ .verified-school .portal-sidebar .portal-menu{display:flex!important;flex-direction:column;gap:4px;position:static;width:100%;max-height:none;overflow:visible}
+ .verified-school .portal-brand{padding:6px 4px 16px;margin-bottom:12px}
+ .verified-school .portal-brand strong{font-size:15px}
+ .verified-school .portal-brand small{font-size:12px}
+ .verified-school .portal-brand .portal-mark{width:42px;height:42px;flex-basis:42px}
+ .verified-school .portal-menu>a,.verified-school .portal-menu>details>summary,.verified-school #sidebarLogout{min-height:48px;font-size:15px;gap:10px;padding:7px 9px}
+ .verified-school .portal-menu .portal-submenu>a{min-height:44px;padding:10px 6px 10px 42px;font-size:14px}
+ .verified-school .portal-menu .portal-submenu>a::before{left:23px}
+ .verified-school #accountingMenu .accounting-subgroup>a,.verified-school #salaryMenu .salary-subgroup>a{min-height:44px;font-size:14px}
+ .verified-school .portal-menu span.sidebar-icon[data-quick-icon],.verified-school .portal-menu>a>.module-icon{font-size:22px;width:24px;flex-basis:24px}
+}

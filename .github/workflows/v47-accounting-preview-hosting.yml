@@ -6,6 +6,8 @@ on:
       - '.github/workflows/v47-accounting-preview-hosting.yml'
       - 'v47/accounting/finance-browser-e2e.mjs'
       - 'v47/dashboard-console.mjs'
+      - 'v47/index.html'
+      - 'v47/dashboard-layout.css'
       - 'v47/dashboard-stats.mjs'
       - 'v47/accounting/dashboard-gate.mjs'
       - 'v47/accounting/preview-access.mjs'

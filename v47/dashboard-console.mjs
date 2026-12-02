@@ -111,6 +111,7 @@ function lock(){
  const roleLabel=verified?.role==='school_admin'?'School Admin':verified?.role==='teacher'?'Teacher':'Viewer';
  $('dashboardSchoolNepali').textContent=verified?.profile?.nameNepali??'';
  $('dashboardSchoolEnglish').textContent=verified?.profile?.nameEnglish??'';
+ $('sidebarSchoolName').textContent=verified?.profile?.nameEnglish||'SMSS Exam Portal';
  $('dashboardSchoolAddress').textContent=[verified?.profile?.addressNepali,verified?.profile?.addressEnglish].filter(Boolean).join(' · ');
  $('dashboardRole').textContent=signedIn?roleLabel:'';
  const displayName=auth?.currentUser?.uid===verified?.uid&&typeof auth?.currentUser?.displayName==='string'?auth.currentUser.displayName.trim().slice(0,100):'';
