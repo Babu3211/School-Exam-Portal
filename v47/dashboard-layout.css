@@ -83,7 +83,7 @@ html,body{max-width:100%;margin:0}
 .quick-report-title{font-size:14px;color:#12345b;margin:14px 0 8px}
 .overview-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .overview-heading h2{margin:0}
-.overview-heading #dashboardRefreshStats{font-size:12px;padding:8px;min-height:40px;background:#e9f2fc;color:#195d96}
+.overview-heading #dashboardRefreshStats{font-size:12px;padding:8px;min-height:40px;background:#edf4ff;color:#124e91}
 .overview-note{font-size:12px;color:#526b80}
 .dashboard-help{margin-top:12px;font-size:12px;color:#526b80}
 .dashboard-help summary{cursor:pointer;font-weight:650;min-height:34px}
@@ -461,8 +461,8 @@ html,body{max-width:100%;margin:0}
 .verified-school .quick-panel h2,.verified-school .work-progress h2{background:linear-gradient(100deg,#e3f1ff,#cde5fb);color:#204d7c}
 .verified-school .dashboard-analytics h2,.verified-school .school-map-section h2{background:#e5f0fc;color:#204d7c}
 .verified-school .activity-panel h2{background:#eeeafc;color:#443b79}
-.verified-school .auth button:not(#dashboardLogout),.verified-school .school-map-section button{background:#e9f2fc;color:#195d96;border:1px solid #b8cde1}
-.verified-school .auth button:not(#dashboardLogout):hover,.verified-school .school-map-section button:hover{background:#dcecff;color:#195d96}
+.verified-school .auth button:not(#dashboardLogout),.verified-school .school-map-section button{background:#dcecfb;color:#204c78;border:1px solid #bad4eb}
+.verified-school .auth button:not(#dashboardLogout):hover,.verified-school .school-map-section button:hover{background:#cde4f8;color:#173f6b}
 .verified-school .dashboard-bar{background:#78b5e9}
 .verified-school .dashboard-bar-item:nth-child(2) .dashboard-bar{background:#79c68a}
 .verified-school .dashboard-bar-item:nth-child(3) .dashboard-bar{background:#efb66c}
@@ -753,4 +753,14 @@ html,body{max-width:100%;margin:0}
  .verified-school .portal-menu>a,.verified-school .portal-menu>details>summary,.verified-school #sidebarLogout{font-size:16px;font-weight:600}
  .verified-school .portal-menu .portal-submenu>a,.verified-school #accountingMenu .accounting-subgroup>a,.verified-school #salaryMenu .salary-subgroup>a{font-size:15px;font-weight:500}
  .verified-school #accountingMenu .accounting-subgroup>summary,.verified-school #salaryMenu .salary-subgroup>summary{font-size:15px;font-weight:600}
+}
+
+/* Main Menu icon tint only. Retain the approved V46 icon shapes, font,
+   menu background and all Quick Menu / action-button colors. Native emoji
+   need a blue tint rather than just the CSS text color. Finance SVG icons
+   already use their original blue stroke and are intentionally untouched. */
+.verified-school #schoolModuleNavigation span.sidebar-icon[data-quick-icon],
+.verified-school #schoolModuleNavigation>a>span.module-icon{
+ color:#1769d2;
+ filter:grayscale(1) sepia(1) saturate(4) hue-rotate(170deg);
 }
