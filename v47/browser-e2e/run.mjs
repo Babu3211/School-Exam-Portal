@@ -1397,10 +1397,12 @@ try{
    if(role!=='school_admin')assert.equal(await page.locator('[data-required-role="school_admin"][aria-disabled="false"]').count(),0);
    assert.equal(await page.locator('[data-required-role="teacher"][aria-disabled="false"]').count(),role==='teacher'?3:0);
    if(role==='teacher'){
-    await page.locator('.quick-action[href="./teacher-assigned-class.html"]').click();
+    assert.match(await page.locator('.quick-action[href="./marks-entry.html"]').getAttribute('aria-label'),/Assigned Class Draft/);
+    await page.locator('.quick-action[href="./marks-entry.html"]').click();
     await wait(page,()=>location.pathname.endsWith('/teacher-assigned-class.html')&&!document.getElementById('work')?.hidden);
     assert.equal(await page.locator('#schoolId').inputValue(),school.sid);
     assert.equal(await page.locator('#password').inputValue(),'');
+    assert.equal(await page.locator('#draftTerm').inputValue(),'1st');
    }
    await report(page,school,role);assert.deepEqual(errors,[]);
    if(role==='school_admin'){
