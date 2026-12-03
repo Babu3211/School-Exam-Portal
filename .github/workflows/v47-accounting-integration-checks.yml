@@ -1,13 +1,13 @@
 name: V47 Accounting integration checks (no deploy)
 on:
   push:
-    branches: [test/v47-accounting-integration, dev/v47-accounting-persistence]
+    branches: [test/v47-accounting-integration, dev/v47-accounting-persistence, test/v47-accounting-final-reconcile-20261203]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   integration:
-    if: github.ref == 'refs/heads/test/v47-accounting-integration' || github.ref == 'refs/heads/dev/v47-accounting-persistence'
+    if: github.ref == 'refs/heads/test/v47-accounting-integration' || github.ref == 'refs/heads/dev/v47-accounting-persistence' || github.ref == 'refs/heads/test/v47-accounting-final-reconcile-20261203'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
