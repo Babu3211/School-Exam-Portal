@@ -15,3 +15,17 @@ const plan=planReviewedSalaryActivation(args);assert.equal(plan.record.status,'a
 for(const x of [{...args,decision:{...decision,decision:'return'}},{...args,config:{...config,revision:1}},{...args,config:{...config,profiles:[{...profile,id:'other',active:true}]}},{...args,config:{...config,staff:[]}},{...args,existingProfile:plan.record},{...args,year:{...year,status:'closed'}},{...args,actorUid:'maker1'},{...args,request:{...args.request,expectedDigest:'0'.repeat(64)}}])assert.throws(()=>planReviewedSalaryActivation(x));
 assert.equal(config.profiles.length,0);
 console.log('PASS reviewed salary activation bridge, existing monthly profile eligibility, overlap and stale revision denial; emulator only');
+
+import {validateSalaryIntakeBackup} from './finance-salary-intake-backup-preview.mjs';
+const schoolRoot='schools/'+schoolId,root=schoolRoot+'/accounting_years/2083-84/auxiliary/payroll';
+const profileDocuments=new Map([[root+'/profile_reviews/draft1',plan.record],...plan.audits.map(a=>[root+'/profile_audit/'+a.id,a.data])]);
+const paths=['accounting_salary_drafts','accounting_salary_draft_reviews','accounting_salary_draft_activation_receipts'].map(c=>schoolRoot+'/'+c+'/draft1');
+const intakeDocuments=new Map(paths.map((k,i)=>[k,[draft,decision,plan.receipt][i]]));
+const backup={...scope,config:{...config,...plan.configPatch},profileDocuments,intakeDocuments};
+const result=validateSalaryIntakeBackup(backup);assert.equal(result.activationCount,1);assert.equal(result.actualRestoreVerified,false);
+for(const key of paths){const missing=new Map(intakeDocuments);missing.delete(key);assert.throws(()=>validateSalaryIntakeBackup({...backup,intakeDocuments:missing}));}
+for(const [key,patch] of [[paths[0],{profile:{...profile,fixedPaisa:1}}],[paths[1],{reviewerUid:'maker1'}],[paths[2],{configRevision:4}],[paths[2],{paymentAuthorized:true}]]){
+ const corrupt=new Map(intakeDocuments);corrupt.set(key,{...corrupt.get(key),...patch});assert.throws(()=>validateSalaryIntakeBackup({...backup,intakeDocuments:corrupt}));
+}
+const draftOnly=validateSalaryIntakeBackup({...scope,config,profileDocuments:new Map(),intakeDocuments:new Map([[paths[0],draft]])});assert.equal(draftOnly.draftCount,1);assert.equal(draftOnly.activationCount,0);
+console.log('PASS salary intake backup reconciliation: draft, independent review, activation receipt, monthly profile and audit linkage; no restore authority');
