@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createBrowserMonthlyClient,buildMonthlyProposal} from './finance-browser-month-client.mjs';
 import {createSalaryFormProposalSaver,mapSalaryFormProposal} from './finance-browser-salary-form-bridge.mjs';
 import {createBrowserSalaryClient,salaryBrowserProposal} from './finance-browser-salary-client.mjs';
 import {getDocFromServer} from 'firebase/firestore';
@@ -303,6 +304,18 @@ try{
  await yes(setDoc(doc(hd,mr(monthId)),review()));await yes(getDoc(doc(mk,mr(monthId))));
  await no(deleteDoc(doc(hd,mr(monthId))));await no(setDoc(doc(hd,mr(monthId)),review()));
  await no(setDoc(doc(hd,yp(a)+'/records/'+monthId),{schoolId:a,amountPaisa:2790000}));
+ // Simulate interrupted Save after one group, then resume the exact payload using real SDK.
+ const monthClient=createBrowserMonthlyClient({db:mk,api:sdk,verifiedSession:session('maker-1','accountant')});
+ const monthInput={schoolId:a,proposalId:sid1,period:2,earnings:{dearness:100000},deductions:{tax:10000,pfEmployee:300000},employer:{pfEmployer:300000},reference:'SYNTHETIC-RESUME'};
+ const plan=buildMonthlyProposal(monthInput,await makerClient.read(a,sid1),'maker-1'),group0=plan.groups[0];
+ const groupPath=sr+'accounting_salary_browser_month_groups/'+group0.monthId+'-'+group0.kind;
+ await yes(setDoc(doc(mk,groupPath),{...group0,createdAt:serverTimestamp()}));
+ await assert.rejects(()=>monthClient.save({...monthInput,earnings:{dearness:100001}}));n++;
+ assert.equal((await monthClient.save(monthInput)).monthId,plan.summary.monthId);n++;
+ assert.equal((await monthClient.save(monthInput)).proposalStored,true);n++;
+ const result=await getDocFromServer(doc(hd,mp(plan.summary.monthId)));assert.equal(result.data().netPaisa,2790000);n++;
+ await assert.rejects(()=>monthClient.save({...monthInput,deductions:{tax:999999999}}));n++;
+ console.log('PASS monthly direct SDK interrupted-save reconciliation, exact replay, changed payload refusal');
  console.log('PASS direct monthly salary component arithmetic and immutable independent review; no payment or posting');
  console.log('PASS direct Firestore Web SDK salary save/read/review, immutable replay and wrong project denial');
  console.log('PASS all eleven Annex 7 salary proposal scale/grade checks; tampered amounts denied; no activation');
