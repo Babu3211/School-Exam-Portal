@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {planPrivateSalaryDraft,transactPrivateSalaryDraftCandidate,commitPrivateSalaryDraft} from './finance-private-salary-draft-candidate.mjs';
+const schoolId='000000073',fiscalYear='2083/84',scope={schoolId,fiscalYear},now='2026-12-03T12:00:00.000Z';
+const profile={...scope,id:'draft1',version:1,staffId:'teacher1',appointment:'permanent',appointmentReference:'Synthetic appointment',payDecisionReference:'Synthetic decision',fromMonth:'2083-04',toMonth:'2084-03',payBasis:'fixed',fixedPaisa:3000000,earnedGrades:0,incentiveEligible:false,rules:[]};
+const request={...scope,draftId:profile.id,profile};
+const args={request,actorUid:'maker1',school:{id:schoolId,active:true},grant:{schoolId,uid:'maker1',role:'accountant',active:true},control:{...scope,status:'open',schema:'salary-draft-intake-v1'},staff:{schoolId,staffId:'E01',nameEnglish:'Synthetic Teacher',appointmentType:'permanent',status:'active',phone:'private-phone'},existing:undefined,now};
+const p=planPrivateSalaryDraft(args);assert.equal(p.create,true);assert.equal(p.record.status,'draft');assert.equal(p.record.paymentAuthorized,false);assert.ok(!JSON.stringify(p).includes('private-phone'));
+assert.equal(planPrivateSalaryDraft({...args,existing:p.record}).create,false);
+for(const a of [{...args,grant:{...args.grant,role:'approver'}},{...args,grant:{...args.grant,active:false}},{...args,staff:{...args.staff,schoolId:'000000074'}},{...args,staff:{...args.staff,status:undefined}},{...args,staff:{...args.staff,appointmentType:'unknown'}},{...args,control:{...args.control,status:'closed'}},{...args,control:undefined},{...args,request:{...request,profile:{...profile,fixedPaisa:-1}}},{...args,request:{...request,profile:{...profile,active:true}}},{...args,existing:{...p.record,createdBy:'other'}},{...args,existing:{...p.record,profile:{...profile,fixedPaisa:1}}}])assert.throws(()=>planPrivateSalaryDraft(a));
+const root='schools/'+schoolId,paths=[root,root+'/accounting_members/maker1',root+'/accounting_salary_draft_control/2083-84',root+'/staff/teacher1',root+'/accounting_salary_drafts/draft1'];
+const docs=new Map(paths.slice(0,4).map((k,i)=>[k,[args.school,args.grant,args.control,args.staff][i]]));let writes=0;
+const db={doc:p=>p,async runTransaction(fn,opts){assert.equal(opts.maxAttempts,5);return fn({async getAll(...refs){assert.deepEqual(refs,paths);return refs.map(k=>({data:()=>docs.get(k)}));},create(k,v){assert.equal(k,paths[4]);assert.ok(!docs.has(k));docs.set(k,v);writes++;}});}};
+const r=await transactPrivateSalaryDraftCandidate({db,request,actorUid:args.actorUid,now:()=>now});assert.equal(r.draftStored,true);assert.equal(r.alreadyStored,false);
+assert.equal((await transactPrivateSalaryDraftCandidate({db,request,actorUid:args.actorUid,now:()=>now})).alreadyStored,true);assert.equal(writes,1);
+assert.ok(!JSON.stringify(r).includes(schoolId));
+await assert.rejects(()=>commitPrivateSalaryDraft({}));
+console.log('PASS private salary draft candidate: five scoped reads, one immutable create, replay and scope denial; production entry disabled');
