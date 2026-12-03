@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {reviewPrivateCapacityInput} from './finance-private-capacity-preflight.mjs';
+const now='2026-12-03T12:15:00.000Z',v=(reads,writes,deletes,storageBytes)=>({reads,writes,deletes,storageBytes});
+const input={usage:{projectId:'smss-exam-portal-v47',edition:'standard',plan:'spark',observedAt:'2026-12-03T12:00:00.000Z',sourceReference:'PRIVATE_REFERENCE',counts:v(10000,5000,100,100000000)},academicReserve:v(5000,2000,100,10000000),workloads:[{schoolId:'000000073',operationId:'private-operation',count:10,maxAttempts:5,unitCost:v(30,12,0,4096),measurementReference:'PRIVATE_MEASUREMENT'}]};
+const run=x=>reviewPrivateCapacityInput(JSON.stringify(x),now);
+const r=run(input);
+assert.equal(r.withinPlanningCeiling,true);
+assert.deepEqual(r.projected,v(16500,7600,200,110204800));
+assert.equal(r.remaining.reads,18500);
+for(const k of ['actualUsageIndependentlyVerified','quotaReserved','liveQuotaVerified','postingAuthorized','executionAllowed'])assert.equal(r[k],false);
+for(const s of ['PRIVATE_REFERENCE','PRIVATE_MEASUREMENT','000000073','private-operation'])assert.ok(!JSON.stringify(r).includes(s));
+assert.equal(run({...input,academicReserve:v(40000,2000,100,10000000)}).withinPlanningCeiling,false);
+for(const x of [{...input,now},{...input,usage:{...input.usage,observedAt:'2026-12-03T10:00:00.000Z'}},{...input,usage:{...input.usage,counts:{reads:1}}},{...input,usage:{...input.usage,plan:'blaze'}},{...input,workloads:[]},{...input,academicReserve:null},{...input,usage:{...input.usage,credentials:'secret'}}])assert.throws(()=>run(x));
+for(const s of ['', '{', ' '.repeat(262145)])assert.throws(()=>reviewPrivateCapacityInput(s,now));
+console.log('PASS private offline capacity preflight, aggregate-only output, missing evidence and authorization denial');
