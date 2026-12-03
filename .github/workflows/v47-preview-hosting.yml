@@ -210,3 +210,5 @@ jobs:
 # Retest direct attendance denial with exact Nepali feedback mapping; retain duty checks and all existing security gates.
 
 # Primary assessment teacher grade filter: direct no-duty rejection and refreshed synthetic class assignments; retain all existing release safeguards.
+
+# Grade report shared-session fix: require dashboard-authenticated direct and linked Grade Ledger routes to restore only the reverified school; no repeated password. Retain all existing preview, role, export and report completeness gates.
