@@ -87,3 +87,7 @@ Read-only TinyFish inspection 4c6db98d-7b02-4f62-9de5-664c4bb55f65 reported dash
 
 ## 2026-12-03 — school Admin preview acceptance
 TinyFish run 2de79505-5cfb-4b08-ba1f-436df02a2856 reported an active School Admin dashboard for 300160003 and all four report routes accessible without re-login. Exact build was not observed in that session; independent HTTPS preview check 47057103686 confirmed f532f0f. Actual complete grade reports were not rendered: saved full-class Drafts are missing for all required subjects. Do not invent marks or silently fall back to V46. Provide explicit Historical Reference selection, keep old data separate, display the actual injected build label on authenticated dashboard. No Grade Sheet design/formula, stored marks, roles, V46 files or importer changes. Actual Teacher/Viewer and second-school acceptance, full historical report rendering, trusted publication, quota/restore evidence and production/APK cutover remain pending.
+
+
+## Latest verified checkpoint
+Preview run 47061923457 successfully deployed a82c7f3; all eight viewport geometry checks passed (1024px header 83.58px); independent HTTPS build assertion and live rules fingerprint matched. Production endpoint still 404. TinyFish admin acceptance confirmed navigation, but actual complete report was not rendered. Add safe first-missing-subject feedback to existing read-only report error path; no extra database reads, writes, grading changes or automatic fallback. Real Teacher/Viewer acceptance and operational cutover gates remain.

@@ -31,3 +31,10 @@ assert.match(neError({code:'smss/no-exam-settings',message:'private data'}),/स
 assert.match(neError({code:'smss/duplicate-exam-settings',message:'private data'}),/अङ्क प्रविष्टि रोकिएको छ/);
 for(const code of ['smss/no-exam-settings','smss/duplicate-exam-settings'])assert.doesNotMatch(neError({code,message:'private data'}),/private data/);
 console.log('PASS missing and duplicate examination settings guidance; no technical data disclosure');
+
+// A report error may identify an authorized subject, never a student's record.
+for(const code of ['smss/report-settings-missing','smss/report-draft-missing','smss/report-publication-missing']){
+ assert.match(neError({code,missingSubjectName:'गणित'}),/पहिलो भेटिएको अपूर्ण विषय: गणित/);
+ assert.doesNotMatch(neError({code,missingSubjectName:'x'.repeat(161)}),/पहिलो भेटिएको अपूर्ण विषय/);
+ assert.doesNotMatch(neError({code,missingSubjectName:'x\nstudent'}),/पहिलो भेटिएको अपूर्ण विषय/);
+}
