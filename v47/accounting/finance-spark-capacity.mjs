@@ -62,3 +62,36 @@ export function reviewPayrollOperatorCapacity({capacityEvidence,schoolId,month,e
  if(!capacity.withinPlanningCeiling||!target||target.count!==1||target.maxAttempts!==5||fields.some(k=>target.unitCost[k]<PAYROLL_REHEARSAL_UNIT_BUDGET[k]))deny();
  return {capacityReviewed:true,quotaReserved:false,liveQuotaVerified:false,postingAuthorized:false};
 }
+
+// Initial rollout target, not a limit on the school registry or a quota guarantee.
+// The bounded planner supports up to 30 school requests per review; later
+// cohorts can be reviewed separately. Never activate a school from this result.
+export const INITIAL_FINANCE_PILOT_SCHOOLS=15;
+// Source-derived planning floor for one complete direct monthly proposal,
+// review and bank-evidence workflow. Not measured billing; caller must supply
+// measured/conservative unit costs including session reads, retry allowance,
+// storage and any additional operations. Fund/ledger posting is not included.
+export const DIRECT_MONTHLY_PLANNING_FLOOR=Object.freeze({reads:120,writes:10,deletes:0,storageBytes:1});
+export function planSparkPayrollDay({usage,academicReserve,workloads,now,pilotSchoolLimit=INITIAL_FINANCE_PILOT_SCHOOLS}){
+ if(!Number.isSafeInteger(pilotSchoolLimit)||pilotSchoolLimit<1||pilotSchoolLimit>30)deny();
+ // Validate the complete request including stale evidence, duplicates and overflow.
+ const full=reviewSparkFinanceCapacity({usage,academicReserve,workloads,now});
+ if(new Set(workloads.map(w=>w.schoolId)).size!==workloads.length||workloads.some(w=>w.operationId!=='monthly-payroll'||fields.some(k=>w.unitCost[k]<DIRECT_MONTHLY_PLANNING_FLOOR[k])))deny();
+ const baseline=Object.fromEntries(fields.map(k=>[k,add(usage.counts[k],academicReserve[k])]));
+ const remaining=Object.fromEntries(fields.map(k=>[k,Math.max(0,FINANCE_PLANNING_LIMITS[k]-baseline[k])]));
+ const baselineBlocked=fields.some(k=>baseline[k]>FINANCE_PLANNING_LIMITS[k]);
+ const scheduled=[],deferred=[],cost=Object.fromEntries(fields.map(k=>[k,0]));
+ // Preserve explicit operator priority. Partial school batches are allowed;
+ // every deferred employee remains visible, never silently discarded.
+ for(let i=0;i<workloads.length;i++){
+  const w=workloads[i],per=Object.fromEntries(fields.map(k=>[k,multiply(w.unitCost[k],w.maxAttempts)]));
+  const fits=baselineBlocked||i>=pilotSchoolLimit?0:Math.min(w.count,...fields.filter(k=>per[k]>0).map(k=>Math.floor(remaining[k]/per[k])));
+  if(fits>0){
+   scheduled.push({...w,count:fits});
+   for(const k of fields){const delta=multiply(fits,per[k]);remaining[k]-=delta;cost[k]=add(cost[k],delta);}
+  }
+  if(fits<w.count)deferred.push({schoolId:w.schoolId,count:w.count-fits,reason:i>=pilotSchoolLimit?'pilot-cohort-limit':baselineBlocked?'existing-project-usage':'shared-quota-budget'});
+ }
+ const projected=Object.fromEntries(fields.map(k=>[k,add(baseline[k],cost[k])]));
+ return {format:'smss-spark-payroll-day-plan-v1',projectId,quotaDay:full.quotaDay,pilotSchoolLimit,requestedSchools:full.schoolCount,scheduledSchools:scheduled.length,scheduledStaff:scheduled.reduce((n,w)=>add(n,w.count),0),deferredStaff:deferred.reduce((n,w)=>add(n,w.count),0),scheduled,deferred,accounting:cost,projected,remaining,withinPlanningCeiling:fields.every(k=>projected[k]<=FINANCE_PLANNING_LIMITS[k]),sourceReference:usage.sourceReference,observedAt:usage.observedAt,planningOnly:true,actualUsageIndependentlyVerified:false,quotaReserved:false,liveQuotaVerified:false,schoolActivationAuthorized:false,postingAuthorized:false,executionAllowed:false};
+}

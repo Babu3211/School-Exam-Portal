@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {reviewSparkFinanceCapacity,SPARK_STANDARD_LIMITS,FINANCE_PLANNING_LIMITS} from './finance-spark-capacity.mjs';
+import {reviewSparkFinanceCapacity,SPARK_STANDARD_LIMITS,FINANCE_PLANNING_LIMITS,planSparkPayrollDay,INITIAL_FINANCE_PILOT_SCHOOLS,DIRECT_MONTHLY_PLANNING_FLOOR} from './finance-spark-capacity.mjs';
 const vector=(reads=0,writes=0,deletes=0,storageBytes=0)=>({reads,writes,deletes,storageBytes});
 const now='2026-12-01T12:15:00.000Z',usage={projectId:'smss-exam-portal-v47',edition:'standard',plan:'spark',observedAt:'2026-12-01T12:00:00.000Z',sourceReference:'Synthetic console observation',counts:vector(10000,5000,100,100000000)};
 const w={schoolId:'000000001',operationId:'ordinary-review',count:10,maxAttempts:2,unitCost:vector(30,12,0,4096),measurementReference:'Synthetic bounded review budget'};
@@ -17,4 +17,18 @@ no(()=>check({now:'2026-12-01T08:05:00.000Z',usage:{...usage,observedAt:'2026-12
 no(()=>check({workloads:[w,w]}));no(()=>check({workloads:[...workloads,{...w,schoolId:'000000031'}]}));no(()=>check({workloads:[{...w,maxAttempts:0}]}));no(()=>check({workloads:[{...w,measurementReference:''}]}));no(()=>check({workloads:[{...w,unitCost:vector()}]}));no(()=>check({academicReserve:vector(-1)}));no(()=>check({workloads:[{...w,count:10000,unitCost:vector(Number.MAX_SAFE_INTEGER)}]}));
 eq(check({usage:{...usage,counts:vector(0,0,0,FINANCE_PLANNING_LIMITS.storageBytes)},academicReserve:vector(),workloads:[w]}).blockers,['storageBytes']);
 eq(check({usage:{...usage,counts:vector(0,0,14001,0)},academicReserve:vector(),workloads:[w]}).blockers,['deletes']);
+// Pilot: 15 schools by default, configurable later; no registry changes.
+const monthly=Array.from({length:20},(_,i)=>({...w,schoolId:String(i+1).padStart(9,'0'),operationId:'monthly-payroll',count:5,maxAttempts:1,unitCost:vector(120,10,0,10000),measurementReference:'Synthetic planning scenario, not measured billing'}));
+const pilot={usage:{...usage,counts:vector(1000,1000,0,1000000)},academicReserve:vector(1000,1000,0,1000000),workloads:monthly,now};
+const pilotResult=planSparkPayrollDay(pilot);
+eq(INITIAL_FINANCE_PILOT_SCHOOLS,15);eq(DIRECT_MONTHLY_PLANNING_FLOOR.writes,10);
+eq(pilotResult.scheduledSchools,15);eq(pilotResult.scheduledStaff,75);eq(pilotResult.deferredStaff,25);eq(pilotResult.deferred[0].reason,'pilot-cohort-limit');eq(pilotResult.schoolActivationAuthorized,false);eq(pilotResult.executionAllowed,false);
+const expanded=planSparkPayrollDay({...pilot,pilotSchoolLimit:20});eq(expanded.scheduledSchools,20);eq(expanded.deferredStaff,0);
+const constrained=planSparkPayrollDay({...pilot,usage:{...pilot.usage,counts:vector(32900,1000,0,1000000)},workloads:monthly.slice(0,15)});
+eq(constrained.scheduledStaff,9);eq(constrained.scheduledSchools,2);eq(constrained.deferredStaff,66);eq(constrained.projected.reads,34980);eq(constrained.withinPlanningCeiling,true);
+const retryPlan=planSparkPayrollDay({...pilot,usage:{...pilot.usage,counts:vector(32900,1000,0,1000000)},workloads:monthly.slice(0,15).map(w=>({...w,maxAttempts:2}))});eq(retryPlan.scheduledStaff,4);eq(retryPlan.deferredStaff,71);
+const blockedPlan=planSparkPayrollDay({...pilot,usage:{...pilot.usage,counts:vector(35001,1000,0,1000000)}});eq(blockedPlan.scheduledStaff,0);eq(blockedPlan.withinPlanningCeiling,false);
+no(()=>planSparkPayrollDay({...pilot,pilotSchoolLimit:31}));no(()=>planSparkPayrollDay({...pilot,workloads:[{...monthly[0],unitCost:vector(119,10,0,10000)}]}));
+no(()=>planSparkPayrollDay({...pilot,usage:{...pilot.usage,observedAt:'2026-12-01T10:00:00.000Z'}}));
+eq(expanded.liveQuotaVerified,false);eq(expanded.quotaReserved,false);
 console.log('PASS '+n+' shared Spark capacity, academic reserve, stale usage, retries and no-authorization assertions');

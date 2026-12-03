@@ -1,5 +1,9 @@
 # V47 Accounting — verified test handoff, 2026-12-03
 
+## Owner-directed initial pilot — 15 schools (planning only)
+
+Start with a target of 10–15 schools, default 15, and expand after measured project-wide usage allows. The school registry and Super Admin activation remain unchanged; no existing school is disabled or newly activated. The new `planSparkPayrollDay` uses the existing fresh Pacific-day Spark evidence and academic reserve, allocates only staff batches fitting the conservative 70% planning ceiling, and explicitly defers excess work. The initial cohort size is configurable (up to 30 requests in this bounded planner; later cohorts can be reviewed separately). It is not a Firestore school limit. Use current measured/conservative unit costs with retries and storage; the 120-read/10-write floor is an engineering estimate, not billing telemetry. Re-observe current quota before each batch; no quota reservation, unattended processing, actual payment, posting or release authorization. Actual 15-school capacity is not yet certified. No real school data, rules or billing changes.
+
 ## Latest verified direct Spark candidate — 2026-12-03 (not release authorization)
 
 - Exact tested commit `b5ca5d78651d50aa0fd963480187728590fd42a7`, [integration run 47117493216](https://github.com/Babu3211/School-Exam-Portal/actions/runs/47117493216), job 144292285202, SUCCESS. All 1,274 finance security assertions passed, including full 39-component monthly payload, actual SDK interruption/exact replay, wrong-scope denial, independent approval/return and local DOM Save/read/approve. Existing browser salary funding, document, advance/deposit, income/expense, IRD and ledger-preview tests passed.
