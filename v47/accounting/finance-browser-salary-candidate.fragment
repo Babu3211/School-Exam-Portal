@@ -182,26 +182,67 @@ function bsmApproved(d,p,r) {
     && r.makerUid == d.makerUid && r.approverUid == d.approverUid && r.decision == 'approve'
     && r.schema == 'browser-fixed-salary-decision-v1';
 }
-function bsmAmounts(d,p) {
-  return d.basePlusGradePaisa == (p.schema == 'browser-fixed-salary-proposal-v1' ? p.fixedPaisa : p.monthlyPaisa)
-    && bsmearnings(d.earnings,d.earningPaisa) && bsmdeductions(d.deductions,d.deductionPaisa)
-    && bsmemployer(d.employer,d.employerPaisa)
-    && !(d.deductions.get('cit',0)>0 && d.deductions.get('savingsGrowthEmployee',0)>0)
-    && (d.earnings.get('incentive',0)==0 || p.schema == 'browser-annex7-salary-proposal-v1')
+// Each immutable component group is validated separately to stay below the
+// Firestore expression budget. The final summary must match all three exactly.
+function bsmGroupPath(mid,kind) {
+  let gid = mid + '-' + kind;
+  return /databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_month_groups/$(gid);
+}
+function bsmGroupAmounts(d,p) {
+  return d.basePlusGradePaisa is int
+    && d.basePlusGradePaisa == (p.schema == 'browser-fixed-salary-proposal-v1' ? p.fixedPaisa : p.monthlyPaisa)
+    && d.totalPaisa is int
+    && ((d.kind == 'earnings' && bsmearnings(d.values,d.totalPaisa)
+      && (d.values.get('incentive',0)==0 || p.schema == 'browser-annex7-salary-proposal-v1'))
+    || (d.kind == 'deductions' && bsmdeductions(d.values,d.totalPaisa)
+      && !(d.values.get('cit',0)>0 && d.values.get('savingsGrowthEmployee',0)>0))
+    || (d.kind == 'employer' && bsmemployer(d.values,d.totalPaisa)));
+}
+match /accounting_salary_browser_month_groups/{gid} {
+  function validGroup() {
+    let d = request.resource.data;
+    let p = get(bspPath(d.proposalId)).data;
+    let r = get(bsmDecisionPath(d.proposalId)).data;
+    return d.keys().hasOnly(['schoolId','fiscalYear','monthId','proposalId','staffId','period','makerUid','approverUid','basePlusGradePaisa','kind','values','totalPaisa','reference','schema','createdAt'])
+      && d.schema == 'browser-salary-month-group-v1' && d.createdAt == request.time
+      && gid == d.monthId + '-' + d.kind && d.makerUid == request.auth.uid
+      && bsmScope(d,d.monthId) && bsmApproved(d,p,r)
+      && bsmGroupAmounts(d,p) && intakeText(d.reference,160)
+      && bspPair(d) && bspOpen() && bspStaff(d.staffId);
+  }
+  allow create: if loggedIn() && validGroup();
+  allow get: if bspReader(resource.data);
+  allow list, update, delete: if false;
+}
+function bsmGroupMatches(g,d,kind,values,total) {
+  return g.schema == 'browser-salary-month-group-v1'
+    && g.schoolId == d.schoolId && g.fiscalYear == d.fiscalYear
+    && g.monthId == d.monthId && g.proposalId == d.proposalId
+    && g.staffId == d.staffId && g.period == d.period
+    && g.makerUid == d.makerUid && g.approverUid == d.approverUid
+    && g.basePlusGradePaisa == d.basePlusGradePaisa
+    && g.kind == kind && g.values == values && g.totalPaisa == total;
+}
+function bsmSummary(d) {
+  let e = get(bsmGroupPath(d.monthId,'earnings')).data;
+  let k = get(bsmGroupPath(d.monthId,'deductions')).data;
+  let c = get(bsmGroupPath(d.monthId,'employer')).data;
+  return bsmGroupMatches(e,d,'earnings',d.earnings,d.earningPaisa)
+    && bsmGroupMatches(k,d,'deductions',d.deductions,d.deductionPaisa)
+    && bsmGroupMatches(c,d,'employer',d.employer,d.employerPaisa)
+    && d.basePlusGradePaisa is int && d.earningPaisa is int && d.deductionPaisa is int && d.employerPaisa is int
+    && d.grossPaisa is int && d.netPaisa is int && d.totalCostPaisa is int
     && d.grossPaisa == d.basePlusGradePaisa+d.earningPaisa
     && d.netPaisa == d.grossPaisa-d.deductionPaisa && d.netPaisa >= 0
-    && d.totalCostPaisa == d.grossPaisa+d.employerPaisa
-    && intakeText(d.reference,160);
+    && d.totalCostPaisa == d.grossPaisa+d.employerPaisa && intakeText(d.reference,160);
 }
 match /accounting_salary_browser_months/{mid} {
   function validMonth() {
     let d = request.resource.data;
-    let p = get(bspPath(d.proposalId)).data;
-    let r = get(bsmDecisionPath(d.proposalId)).data;
     return d.keys().hasOnly(['schoolId','fiscalYear','monthId','proposalId','staffId','period','makerUid','approverUid','basePlusGradePaisa','earnings','deductions','employer','earningPaisa','deductionPaisa','employerPaisa','grossPaisa','netPaisa','totalCostPaisa','reference','schema','createdAt'])
       && d.schema == 'browser-salary-month-proposal-v1' && d.createdAt == request.time
-      && d.makerUid == request.auth.uid && bsmScope(d,mid) && bsmApproved(d,p,r)
-      && bsmAmounts(d,p) && bspPair(d) && bspOpen() && bspStaff(d.staffId);
+      && d.makerUid == request.auth.uid && bsmScope(d,mid)
+      && bspPair(d) && bspOpen() && bspStaff(d.staffId) && bsmSummary(d);
   }
   allow create: if loggedIn() && validMonth();
   allow get: if bspReader(resource.data);
@@ -220,7 +261,7 @@ match /accounting_salary_browser_month_reviews/{mid} {
       && d.decision in ['approve','return'] && d.reason is string && d.reason.size() <= 300
       && (d.decision == 'approve' || d.reason.size() > 0)
       && m.schema == 'browser-salary-month-proposal-v1' && bsmScope(m,mid)
-      && bsmApproved(m,p,r) && bsmAmounts(m,p) && bspPair(d) && bspOpen() && bspStaff(m.staffId);
+      && bsmApproved(m,p,r) && bspPair(d) && bspOpen() && bspStaff(m.staffId);
   }
   allow create: if loggedIn() && validMonthReview();
   allow get: if bspReader(get(bsmPath(mid)).data);

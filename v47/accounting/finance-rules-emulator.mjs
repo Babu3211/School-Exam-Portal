@@ -275,6 +275,22 @@ try{
  const monthId='2083-84-synthetic-salary-staff-01',mp=id=>sr+'accounting_salary_browser_months/'+id,mr=id=>sr+'accounting_salary_browser_month_reviews/'+id;
  const month=(o={})=>({schoolId:a,fiscalYear:'2083/84',monthId,proposalId:sid1,staffId:'synthetic-salary-staff',period:1,makerUid:'maker-1',approverUid:'head-1',basePlusGradePaisa:3000000,earnings:{dearness:100000},deductions:{tax:10000,pfEmployee:300000},employer:{pfEmployer:300000},earningPaisa:100000,deductionPaisa:310000,employerPaisa:300000,grossPaisa:3100000,netPaisa:2790000,totalCostPaisa:3400000,reference:'SYNTHETIC-MONTH',schema:'browser-salary-month-proposal-v1',createdAt:serverTimestamp(),...o});
  const review=(o={})=>({schoolId:a,fiscalYear:'2083/84',monthId,makerUid:'maker-1',approverUid:'head-1',decision:'approve',reason:'',schema:'browser-salary-month-review-v1',createdAt:serverTimestamp(),...o});
+ // A summary cannot be saved until all immutable component records exist.
+ const mg=kind=>sr+'accounting_salary_browser_month_groups/'+monthId+'-'+kind;
+ const group=(kind,values,totalPaisa,o={})=>({schoolId:a,fiscalYear:'2083/84',monthId,proposalId:sid1,staffId:'synthetic-salary-staff',period:1,makerUid:'maker-1',approverUid:'head-1',basePlusGradePaisa:3000000,kind,values,totalPaisa,reference:'SYNTHETIC-GROUP',schema:'browser-salary-month-group-v1',createdAt:serverTimestamp(),...o});
+ await no(setDoc(doc(mk,mp(monthId)),month()));
+ for(const g of [group('earnings',{unknown:100000},100000),group('earnings',{incentive:100000},100000),group('earnings',{dearness:100000},1),group('earnings',{dearness:-1},-1),group('earnings',{dearness:1.5},1.5),group('earnings',{dearness:100000},100000,{proposalId:sid2}),group('earnings',{dearness:100000},100000,{basePlusGradePaisa:1})]){
+  await no(setDoc(doc(mk,mg('earnings')),g));
+ }
+ await no(setDoc(doc(hd,mg('earnings')),group('earnings',{dearness:100000},100000)));
+ await yes(setDoc(doc(mk,mg('earnings')),group('earnings',{dearness:100000},100000)));
+ await yes(getDoc(doc(hd,mg('earnings'))));
+ await no(updateDoc(doc(mk,mg('earnings')),{totalPaisa:1}));
+ await no(deleteDoc(doc(hd,mg('earnings'))));
+ await no(setDoc(doc(mk,mg('deductions')),group('deductions',{cit:100,savingsGrowthEmployee:100},200)));
+ await yes(setDoc(doc(mk,mg('deductions')),group('deductions',{tax:10000,pfEmployee:300000},310000)));
+ await no(setDoc(doc(mk,mp(monthId)),month()));
+ await yes(setDoc(doc(mk,mg('employer')),group('employer',{pfEmployer:300000},300000)));
  for(const bad of [{proposalId:sid2},{proposalId:invalidScale},{basePlusGradePaisa:1},{netPaisa:1},{totalCostPaisa:1},{deductions:{tax:-1}},{deductions:{tax:1.5}},{earnings:{unknown:100000}},{earnings:{incentive:100000}},{period:13},{period:2},{postingAuthorized:true},{staffId:'missing'},{deductions:{cit:10000,savingsGrowthEmployee:300000}}]){
   await no(setDoc(doc(mk,mp(monthId)),month(bad)));
  }
