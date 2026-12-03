@@ -12,10 +12,10 @@ export function requirePrivateIdentityEnvironment(env){
 }
 export async function inspectPrivateFinanceIdentities({auth,db,input,env}){
  requirePrivateIdentityEnvironment(env);
- if(auth?.app?.options?.projectId!==PROJECT||db?.projectId!==PROJECT||!exact(input,['schoolId','fiscalYear','makerToken','approverToken'])||!/^\d{9}$/.test(input.schoolId)||input.fiscalYear!=='2083/84'||!token(input.makerToken)||!token(input.approverToken)||input.makerToken===input.approverToken)deny();
+ if(auth?.app?.options?.projectId!==PROJECT||db?.projectId!==PROJECT||!exact(input,['schoolId','fiscalYear','makerToken','approverToken'])||typeof input.schoolId!=='string'||!/^\d{9}$/.test(input.schoolId)||input.fiscalYear!=='2083/84'||!token(input.makerToken)||!token(input.approverToken)||input.makerToken===input.approverToken)deny();
  const {schoolId,fiscalYear}=input,p=financeStoragePaths(schoolId,fiscalYear);
  const [maker,approver]=await Promise.all([auth.verifyIdToken(input.makerToken,true),auth.verifyIdToken(input.approverToken,true)]);
- const valid=u=>id(u?.uid)&&u.aud===PROJECT&&u.iss==='https://securetoken.google.com/'+PROJECT&&u.sub===u.uid&&u.firebase?.sign_in_provider!=='anonymous'&&u.firebase?.tenant===undefined;
+ const valid=u=>id(u?.uid)&&u.aud===PROJECT&&u.iss==='https://securetoken.google.com/'+PROJECT&&u.sub===u.uid&&typeof u.firebase?.sign_in_provider==='string'&&u.firebase.sign_in_provider.trim().length>0&&u.firebase.sign_in_provider!=='anonymous'&&u.firebase.tenant===undefined;
  if(!valid(maker)||!valid(approver)||maker.uid===approver.uid)deny();
  return db.runTransaction(async tx=>{
   const [s,m,a,y]=await tx.getAll(...[p.school,p.grants+'/'+maker.uid,p.grants+'/'+approver.uid,p.year].map(path=>db.doc(path)));
