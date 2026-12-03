@@ -3,6 +3,7 @@ import {isDeepStrictEqual} from 'node:util';
 import {createHash} from 'node:crypto';
 import {planPrivateSalaryDraft} from './finance-private-salary-draft-candidate.mjs';
 import {verifyFinanceEmulatorToken} from './finance-auth-transaction-emulator.mjs';
+import {requirePrivateFinanceWriteRelease,verifyPrivateFinanceActor} from './finance-private-write-boundary.mjs';
 const fail=()=>{throw Error('Private salary draft review refused');};
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 const exact=(o,k)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).sort().join(',')===[...k].sort().join(',');
@@ -31,8 +32,7 @@ export function planSalaryDraftReview({request,actorUid,school,approverGrant,mak
  }
  return {create:true,record:{...record,reviewedAt:now}};
 }
-export async function reviewSalaryDraftEmulator({auth,db,idToken,request}){
- const actor=await verifyFinanceEmulatorToken({auth,db,idToken});
+async function transactSalaryDraftReview({db,actor,request,emulatorOnly}){
  const {schoolId,fiscalYear}=scopeOf(request),root='schools/'+schoolId,draftPath=root+'/accounting_salary_drafts/'+request.draftId,decisionPath=root+'/accounting_salary_draft_reviews/'+request.draftId;
  return db.runTransaction(async tx=>{
   const [s,a,c,d,e]=await tx.getAll(...[root,root+'/accounting_members/'+actor.uid,root+'/accounting_salary_draft_control/'+fiscalYear.replace('/','-'),draftPath,decisionPath].map(p=>db.doc(p)));
@@ -41,6 +41,17 @@ export async function reviewSalaryDraftEmulator({auth,db,idToken,request}){
   const [m,r]=await tx.getAll(db.doc(root+'/accounting_members/'+draft.createdBy),db.doc(root+'/staff/'+draft.staffId));
   const result=planSalaryDraftReview({request,actorUid:actor.uid,school:s.data(),approverGrant:a.data(),makerGrant:m.data(),control:c.data(),staff:r.data(),draft,existing:e.data(),now:new Date().toISOString()});
   if(result.create)tx.create(db.doc(decisionPath),result.record);
-  return {format:'smss-salary-draft-review-receipt-v1',reviewRecorded:true,alreadyRecorded:!result.create,profileActivated:false,postingAuthorized:false,paymentAuthorized:false,emulatorOnly:true};
+  return {format:'smss-salary-draft-review-receipt-v1',reviewRecorded:true,alreadyRecorded:!result.create,profileActivated:false,postingAuthorized:false,paymentAuthorized:false,emulatorOnly};
  },{maxAttempts:5});
+}
+
+export async function reviewSalaryDraftEmulator({auth,db,idToken,request}){
+ const actor=await verifyFinanceEmulatorToken({auth,db,idToken});
+ return transactSalaryDraftReview({db,actor,request,emulatorOnly:true});
+}
+// Production-targeted adapter is hard-disabled pending independent release review.
+export async function commitPrivateSalaryDraftReview({auth,db,idToken,request,env}){
+ requirePrivateFinanceWriteRelease(env);
+ const actor=await verifyPrivateFinanceActor({auth,db,idToken,env});
+ return transactSalaryDraftReview({db,actor,request,emulatorOnly:false});
 }

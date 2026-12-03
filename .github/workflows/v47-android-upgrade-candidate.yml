@@ -90,13 +90,15 @@ jobs:
           print("SMSS branded icon applied to Android mipmap resources")
           PY
       - name: Cache public Gradle dependencies only
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
-          key: v47-android-public-deps-${{ runner.os }}-${{ hashFiles('android-app/package.json', 'android-app/package-lock.json', 'android-app/android/**/*.gradle', 'android-app/android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: v47-android-public-deps-${{ runner.os }}-${{ hashFiles('android-app/package.json', 'android-app/package-lock.json', 'android-app/android/**/*.gradle', 'android-app/android/gradle/wrapper/gradle-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
+            v47-android-public-deps-${{ runner.os }}-${{ hashFiles('android-app/package.json', 'android-app/package-lock.json', 'android-app/android/**/*.gradle', 'android-app/android/gradle/wrapper/gradle-wrapper.properties') }}-
+            v47-android-public-deps-${{ runner.os }}-${{ hashFiles('android-app/package.json', 'android-app/package-lock.json', 'android-app/android/**/*.gradle', 'android-app/android/gradle/wrapper/gradle-wrapper.properties') }}
             v47-android-public-deps-${{ runner.os }}-
       - name: Prepare signing
         env:
@@ -149,24 +151,37 @@ jobs:
         working-directory: android-app/android
         run: |
           chmod +x gradlew
-          # Retry only explicit repository throttling; never mask compilation/signing failures.
-          for attempt in 1 2 3; do
-            log="$RUNNER_TEMP/gradle-build-$attempt.log"
-            if ./gradlew assembleRelease bundleRelease --no-daemon >"$log" 2>&1; then
+          # Prefer the restored cache; avoid network traffic when dependencies are complete.
+          if ./gradlew assembleRelease bundleRelease --offline --no-daemon --max-workers=2 >"$RUNNER_TEMP/gradle-offline.log" 2>&1; then
+            tail -n 25 "$RUNNER_TEMP/gradle-offline.log"
+          else
+            tail -n 50 "$RUNNER_TEMP/gradle-offline.log"
+            # Only attempt online resolution for a demonstrably incomplete offline cache.
+            if ! grep -Eiq 'No cached version|not available for offline mode|offline mode|no cached resource' "$RUNNER_TEMP/gradle-offline.log"; then
+              exit 1
+            fi
+            log="$RUNNER_TEMP/gradle-online.log"
+            if ./gradlew assembleRelease bundleRelease --no-daemon --max-workers=2 >"$log" 2>&1; then
               tail -n 25 "$log"
-              break
             else
               rc=$?
               tail -n 100 "$log"
-              if [ "$attempt" = 3 ] || ! grep -Eq 'Received status code 429|HTTP[^[:alnum:]]+429|429 Too Many Requests' "$log"; then
-                exit "$rc"
+              if grep -Eq 'Received status code 429|HTTP[^[:alnum:]]+429|429 Too Many Requests' "$log"; then
+                echo "::error::Maven Central rate limited shared CI; preserve public cache and stop rather than repeatedly requesting blocked dependencies."
               fi
-              echo "::warning::Public dependency repository rate limited build attempt $attempt; bounded retry"
-              sleep "$((attempt * 45))"
+              exit "$rc"
             fi
-          done
+          fi
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/SMSS-Exam-Portal.apk"
           cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/SMSS-Exam-Portal.aab"
+      - name: Preserve downloaded public dependencies even if build failed
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: v47-android-public-deps-${{ runner.os }}-${{ hashFiles('android-app/package.json', 'android-app/package-lock.json', 'android-app/android/**/*.gradle', 'android-app/android/gradle/wrapper/gradle-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Verify actual previous signed release and upgrade compatibility
         run: |
           curl -fLsS --proto '=https' https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.7/SMSS-Exam-Portal.apk -o "$RUNNER_TEMP/previous.apk"
@@ -216,22 +231,15 @@ jobs:
           test -x "$ANDROID_HOME/platform-tools/adb"
           adb version
           adb start-server
-          # Use the same explicit Android user and AVD directories for both tools.
-          export ANDROID_USER_HOME="$RUNNER_TEMP/smss-android-home"
-          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
-          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
-          export ANDROID_SDK_HOME="$RUNNER_TEMP/smss-android-legacy"
-          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_SDK_HOME"
-          printf 'no\n' | "$AVDMANAGER" create avd --force --name smss-v47-upgrade-test --path "$ANDROID_AVD_HOME/smss-v47-upgrade-test.avd" --package "system-images;android-35;google_apis;x86_64"
-          "$AVDMANAGER" list avd
-          "$ANDROID_HOME/emulator/emulator" -list-avds
-          test -f "$ANDROID_AVD_HOME/smss-v47-upgrade-test.avd/config.ini"
-          # Some avdmanager builds write the descriptor under the legacy SDK
-          # home instead of ANDROID_AVD_HOME. Register the verified local AVD
-          # explicitly if absent; never copy or reuse another machine's AVD.
-          if [ ! -f "$ANDROID_AVD_HOME/smss-v47-upgrade-test.ini" ]; then
-            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/smss-v47-upgrade-test.avd" > "$ANDROID_AVD_HOME/smss-v47-upgrade-test.ini"
-          fi
+          # Discover the actual AVD directory (including XDG_CONFIG_HOME).
+          unset ANDROID_USER_HOME ANDROID_EMULATOR_HOME ANDROID_AVD_HOME ANDROID_SDK_HOME
+          printf 'no\n' | "$AVDMANAGER" create avd --force --name smss-v47-upgrade-test --package "system-images;android-35;google_apis;x86_64"
+          "$AVDMANAGER" list avd | tee "$RUNNER_TEMP/avd-list.txt"
+          AVD_PATH="$(sed -n 's/^[[:space:]]*Path: //p' "$RUNNER_TEMP/avd-list.txt" | grep '/smss-v47-upgrade-test\.avd$')"
+          test -n "$AVD_PATH"
+          test -f "$AVD_PATH/config.ini"
+          export ANDROID_AVD_HOME="$(dirname "$AVD_PATH")"
+          test -f "$ANDROID_AVD_HOME/smss-v47-upgrade-test.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx smss-v47-upgrade-test
           df -h "$HOME" "$ANDROID_HOME" "$RUNNER_TEMP"
           "$ANDROID_HOME/emulator/emulator" -accel-check

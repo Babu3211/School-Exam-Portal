@@ -12,6 +12,10 @@ import {legacyGradePreviewExcel} from './legacy-grade-report-preview.mjs';
 const $=id=>document.getElementById(id),status=s=>{$('message').textContent=s};
 const reportMode=['number','entry'].includes(document.documentElement.dataset.report)?document.documentElement.dataset.report:'grade';
 const requestedSchool=new URL(location.href).searchParams.get('schoolId');
+const SCHOOL_SELECTION_KEY='smss-v47-dashboard-school';
+// A same-tab school hint only; it never grants permission without fresh verification.
+function dashboardSchoolHint(){try{const id=sessionStorage.getItem(SCHOOL_SELECTION_KEY);return id?validateSchoolId(id):null}catch{return null}}
+const initialSchool=requestedSchool??dashboardSchoolHint();
 let auth,authSdk,api,db,actor=null,schoolId=null,sessionSeq=0,reviewSeq=0,sheetSeq=0,loading=false,busy=false,report=null,configuredTable=null,configuredPage=0;
 const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null};
 const pairSelect=$('terminalSecondStudent');
@@ -28,6 +32,7 @@ function selectedPair(){return pairSelect?.value||''}
 function sheetKey(){return JSON.stringify([$('student').value,selectedPair()])}
 function selectedSheet(){return selectedPair()?combineTerminalGradeSheets(id=>report.printFor(id),[$('student').value,selectedPair()],$('term').value):report.printFor($('student').value)}
 function clearReview(){
+ if($('exportIemisTransfer')){$('exportIemisTransfer').disabled=true;$('exportIemisTransfer').hidden=true;$('iemisTransferHint').hidden=true}
  resetPair();configuredTable=null;configuredPage=0;if($('configuredPaging'))$('configuredPaging').hidden=true;
  reviewSeq++;sheetSeq++;report=null;$('cancel').disabled=true;$('ledgerArea').hidden=true;$('sheetArea').hidden=true;
  $('student').replaceChildren();$('student').disabled=true;$('gradeOutput').replaceChildren();
@@ -65,16 +70,23 @@ $('connect').onclick=async()=>{
   ({auth,authSdk,db,api}=await connectSchoolFirebase());
   authSdk.onAuthStateChanged(auth,user=>{if(actor&&user?.uid!==actor.uid){clearSession();status('Login परिवर्तन भयो। पुनः प्रमाणित गर्नुहोस्।')}});
   $('connect').disabled=true;$('login').disabled=false;
-  if(requestedSchool)try{$('schoolId').value=validateSchoolId(requestedSchool)}catch(e){status('विद्यालय छनोट अमान्य: '+neError(e))}
+  if(initialSchool)try{$('schoolId').value=validateSchoolId(initialSchool)}catch(e){status('विद्यालय छनोट अमान्य: '+neError(e));return}
+  // Restore only the dashboard-selected school in the same authenticated tab.
+  // Explicit links to another school require deliberate verification.
+  if(auth.currentUser&&initialSchool&&initialSchool===dashboardSchoolHint()){
+   await verifyReportLogin({restore:true});return;
+  }
   status('V47 जडान भयो। School Login प्रमाणित गर्नुहोस्।');
  }catch(e){status('जडान असफल: '+neError(e))}
 };
-$('login').onclick=async()=>{
+async function verifyReportLogin({restore=false}={}){
  if(busy||loading||!auth)return;
  clearSession();const seq=sessionSeq;busy=true;$('login').disabled=true;
  try{
   const sid=validateSchoolId($('schoolId').value.trim());
   const fresh=!auth.currentUser;
+  if(restore&&(fresh||sid!==dashboardSchoolHint()))throw Error('School session changed');
+  if(!fresh&&!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired after inactivity');
   const credential=fresh?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};
   $('password').value='';const uid=credential.user.uid;
   const session=await verifySchoolSession({schoolId:sid,uid,readDocument});
@@ -87,9 +99,10 @@ $('login').onclick=async()=>{
   if(fresh)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
   $('verifiedLabel').textContent=String(school.name??sid)+' · '+sid+' · '+session.role;
   $('reportArea').hidden=false;$('logout').disabled=false;status('विद्यालय प्रमाणित भयो।');
- }catch(e){if(seq===sessionSeq){clearSession();try{await authSdk.signOut(auth)}catch{}status('Login असफल: '+neError(e))}}
+ }catch(e){if(seq===sessionSeq){clearSession();if(!restore)try{await authSdk.signOut(auth)}catch{}status('Login असफल: '+neError(e))}}
  finally{busy=false;$('login').disabled=!auth}
-};
+}
+$('login').onclick=()=>verifyReportLogin();
 $('logout').onclick=async()=>{clearSession();try{if(auth)await authSdk.signOut(auth);status('Logout सफल भयो।')}catch(e){status('Logout असफल: '+neError(e))}};
 const resetReportFilters=()=>{clearReview();resetExamSelection()};
 if($('individualReview'))$('individualReview').onchange=clearReview;
@@ -139,7 +152,7 @@ function renderConfiguredPage(){
  const header=document.createElement('tr');let column=0;
  for(const group of configuredTable.groups)for(let i=0;i<group.span;i++){
   const th=document.createElement('th');th.scope='col';const label=configuredTable.headers[column++];
-  th.textContent=group.label==='Student Details'&&column<=3?label:label.slice(group.label.length+3);header.append(th);
+  th.textContent=column<=configuredTable.groups[0].span?label:label.slice(group.label.length+3);header.append(th);
  }
  head.append(header);
  for(const row of configuredTable.rows.slice(start,start+size)){const tr=document.createElement('tr');for(const v of row){const td=document.createElement('td');td.textContent=String(v);tr.append(td)}body.append(tr)}
@@ -183,6 +196,7 @@ $('load').onclick=async()=>{
    if(!['configuredDraft','configuredCommitted'].includes(source)||(source==='configuredDraft'&&member.role!=='school_admin')||!['number','entry'].includes(reportMode)||!$('configuredPaging'))throw Error('Configured marks review is not a grade report');
    configuredTable=data.ledgerTableFor(reportMode);configuredPage=0;renderConfiguredPage();
    $('ledgerArea').hidden=false;$('exportExcel').disabled=false;
+   if($('exportIemisTransfer')&&member.role==='school_admin'&&reportMode==='entry'&&['configuredDraft','configuredCommitted'].includes(source)&&data.unconfiguredSubjectCount===0&&/^(?:[1-9]|10)$/.test(klass)&&['1st','2nd','3rd','final'].includes(term)&&typeof data.iemisTransferExcelFor==='function'){$('exportIemisTransfer').hidden=false;$('exportIemisTransfer').disabled=false;$('iemisTransferHint').hidden=false}
    $('progress').textContent=data.rosterCount+' विद्यार्थी / '+data.subjectCount+' विषय — विद्यालयको Assessment Settings अनुसार '+(data.unconfiguredSubjectCount?'('+data.unconfiguredSubjectCount+' दर्ता भएका विषयको Settings छैन; समावेश छैनन्) ':'')+(source==='configuredCommitted'?'प्रमाणित प्रकाशन अभिलेख।':'सुरक्षित मस्यौदा।');
    status(source==='configuredCommitted'?'प्रमाणित प्रकाशन अभिलेखको अङ्क पूर्वावलोकन मात्र। GPA वा आधिकारिक Grade Sheet होइन।':'निजी Draft अङ्क समीक्षा मात्र। GPA वा आधिकारिक Grade Sheet होइन।');
    return;
@@ -245,4 +259,24 @@ $('exportExcel').onclick=async()=>{
  }catch(e){if(seq===sessionSeq&&review===reviewSeq){clearReview();status('Excel निर्यात रोकियो: '+neError(e))}}
  finally{if(seq===sessionSeq)$('exportExcel').disabled=!report}
 };
-if(requestedSchool)queueMicrotask(()=>$('connect').click());
+if($('exportIemisTransfer'))$('exportIemisTransfer').onclick=async()=>{
+ const snapshot=report,member=actor,seq=sessionSeq,review=reviewSeq,klass=$('schoolClass').value,term=$('term').value,source=$('reportSource').value,button=$('exportIemisTransfer');
+ if(button.disabled||button.hidden||reportMode!=='entry'||member?.role!=='school_admin'||!snapshot?.configuredMarksPreview||snapshot.unconfiguredSubjectCount!==0||!['configuredDraft','configuredCommitted'].includes(source))return;
+ if(!confirm('IEMIS मा Preview गरी वास्तविक विषय, विद्यार्थी र अङ्क जाँच्नुहोस्। यो Excel ले कुनै अङ्क स्वतः Save वा प्रकाशन गर्दैन। Export गर्ने?'))return;
+ button.disabled=true;
+ try{
+  await verifyAgain(member,seq,review,klass,term);
+  if(report!==snapshot||$('reportSource').value!==source)throw Error('Report source changed');
+  // Refresh the verified saved report before download; reject a changed snapshot.
+  const loader=source==='configuredDraft'?loadSparkDraftReport:loadSparkCommittedReport;
+  const check=()=>{assertCurrent(seq,review,member,klass,term);if(report!==snapshot||$('reportSource').value!==source)throw Error('Report source changed')};
+  const fresh=await loader({db,api,auth,actor:member,schoolId:member.schoolId,classNo:klass,term,configuredMarks:true,assertCurrent:check});
+  check();if(fresh.unconfiguredSubjectCount!==0||JSON.stringify(fresh.ledgerTableFor('entry'))!==JSON.stringify(snapshot.ledgerTableFor('entry')))throw Error('Saved marks or Settings changed; reload');
+  const blob=fresh.iemisTransferExcelFor();check();
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  try{link.href=url;link.download='SMSS-IEMIS-'+member.schoolId+'-2083-Class-'+klass+'-'+term+'.xlsx';document.body.append(link);link.click()}finally{link.remove();URL.revokeObjectURL(url)}
+  status('IEMIS Importer Excel तयार भयो। IEMIS मा Preview गर्नुहोस्; स्वतः Save गरिएको छैन।');
+ }catch(e){if(seq===sessionSeq&&review===reviewSeq){clearReview();status('IEMIS Excel निर्यात रोकियो: '+neError(e))}}
+ finally{if(seq===sessionSeq&&review===reviewSeq&&report===snapshot)button.disabled=false}
+};
+if(initialSchool)queueMicrotask(()=>$('connect').click());

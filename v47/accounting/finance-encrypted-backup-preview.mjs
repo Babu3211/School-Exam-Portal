@@ -71,3 +71,7 @@ export function previewEncryptedIntakeLedgerRestore(input){return preview(input,
 import {makeSalaryIntakeBackup,previewSalaryIntakeRestore} from './finance-salary-intake-backup-preview.mjs';
 export function sealSalaryIntakeBackup(input){return seal(input,'smss-encrypted-salary-intake-v1',32000000,makeSalaryIntakeBackup);}
 export function previewEncryptedSalaryIntakeRestore(input){return preview(input,'smss-encrypted-salary-intake-v1',32000000,previewSalaryIntakeRestore);}
+
+import {makeActivatedSalaryEvidenceRehearsal,previewActivatedSalaryEvidenceRecovery} from './finance-private-production-salary-evidence-backup.mjs';
+export function sealActivatedSalaryEvidenceRehearsal(input){return seal(input,'smss-encrypted-activated-salary-evidence-synthetic-v1',32000000,makeActivatedSalaryEvidenceRehearsal);}
+export function previewEncryptedActivatedSalaryEvidenceRecovery(input){return preview(input,'smss-encrypted-activated-salary-evidence-synthetic-v1',32000000,previewActivatedSalaryEvidenceRecovery);}

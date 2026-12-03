@@ -19,7 +19,8 @@ const yp=sid=>'schools/'+sid+'/accounting_years/2083-84';
 const db=uid=>env.authenticatedContext(uid).firestore();
 const payrollRoot=yp(a)+'/auxiliary/payroll';
 const privateFundCollections=['fund_identifiers','fund_identifier_refs','fund_identifier_audit'];
-const privateSalaryCollections=["accounting_salary_draft_control","accounting_salary_drafts","accounting_salary_draft_reviews","accounting_salary_draft_activation_receipts"];
+const privateSalaryCollections=["accounting_salary_draft_control","accounting_salary_drafts","accounting_salary_draft_reviews","accounting_salary_draft_activation_receipts","accounting_payroll_years"];
+const privateProductionYear="schools/"+a+"/accounting_payroll_years/2083-84";
 let n=0;const yes=async p=>{await assertSucceeds(p);n++},no=async p=>{await assertFails(p);n++};
 try{
  await env.withSecurityRulesDisabled(async ctx=>{
@@ -53,6 +54,7 @@ try{
    [payrollRoot+'/fund_identifier_audit/synthetic-record']:{schoolId:a,action:'approve'}
   };
   for(const name of privateSalaryCollections){seed['schools/'+a+'/'+name+'/synthetic-record']={schoolId:a,syntheticOnly:true};seed['schools/'+a+'/'+name+'/synthetic-record/nested/child']={schoolId:a,syntheticOnly:true};}
+  for(const path of [privateProductionYear,privateProductionYear+'/configuration/current',privateProductionYear+'/activation_receipts/draft1'])seed[path]={schoolId:a,syntheticOnly:true};
   for(const [path,value] of Object.entries(seed))await setDoc(doc(d,path),value);
  });
  for(const uid of ['maker-1','head-1','audit-1'])await yes(getDoc(doc(db(uid),gp(a,uid))));
@@ -83,6 +85,10 @@ try{
    await no(setDoc(doc(d,p+'/new'),{schoolId:a}));await no(updateDoc(doc(d,p+'/synthetic-record'),{tampered:true}));await no(deleteDoc(doc(d,p+'/synthetic-record')));
    await no(getDoc(doc(d,p+'/synthetic-record/nested/child')));await no(setDoc(doc(d,p+'/synthetic-record/nested/new'),{schoolId:a}));
   }
+  for(const path of [privateProductionYear,privateProductionYear+'/configuration/current',privateProductionYear+'/activation_receipts/draft1']){
+   await no(getDoc(doc(d,path)));await no(updateDoc(doc(d,path),{tampered:true}));await no(deleteDoc(doc(d,path)));
+  }
+  for(const col of ['configuration','activation_receipts']){await no(getDocs(collection(d,privateProductionYear+'/'+col)));await no(setDoc(doc(d,privateProductionYear+'/'+col+'/new'),{schoolId:a}));}
   await no(getDoc(doc(d,payrollRoot)));
   for(const [collectionName,docId] of [['payroll_posting_rehearsal','state'],['payroll_posting_receipts','r1']]){const q=yp(a)+'/'+collectionName;await no(getDoc(doc(d,q+'/'+docId)));await no(getDocs(collection(d,q)));await no(setDoc(doc(d,q+'/new'),{schoolId:a}));await no(updateDoc(doc(d,q+'/'+docId),{tampered:true}));await no(deleteDoc(doc(d,q+'/'+docId)));}
   const receiptRoot=yp(a)+'/private_operator_receipts';

@@ -1143,6 +1143,79 @@ try{
   assert.deepEqual(await get(payrollRoot),config);
   assert.equal((await monthly()).rows.length,1);
   console.log('PASS salary draft to monthly roster emulator: approved-only, concurrent activation, audit reconciliation and overlapping month denial');
+  // Rehearse the distinct proposed production-format tree, only in this demo project.
+  const {productionPayrollPaths,selectProductionMonthlyRoster,verifyProductionMonthlyProfile}=await import('./finance-private-production-monthly-roster.mjs');
+  const {rehearseProductionSalaryActivation}=await import('./finance-private-production-salary-activation-transaction.mjs');
+  const prod=productionPayrollPaths(sid,fiscalYear),prodYear={...sc,status:'open',mode:'production-payroll-v1'};
+  const prodConfig={...sc,mode:'production-payroll-config-v1',module:'payroll',payrollPolicy:'nepal-2083-v1',revision:0,policyEvidenceReference:'synthetic policy reference',backupEvidenceReference:'synthetic backup reference',staff:[{id:'staff1',schoolId:sid,active:true,name:'Synthetic Teacher',appointment:'permanent'}],profiles:[]};
+  await put(prod.year,prodYear);await put(prod.config,prodConfig);
+  const rehearsal=(token,req)=>rehearseProductionSalaryActivation({auth,db,idToken:token,request:req});
+  await assert.rejects(()=>rehearsal(maker,activation));
+  const races=await Promise.allSettled([rehearsal(head,activation),rehearsal(head,activation)]);
+  assert.equal(races.filter(x=>x.status==='fulfilled').length,1);
+  assert.equal(races.filter(x=>x.status==='rejected').length,1);
+  const prodSaved=await get(prod.config),prodReceipt=await get(prod.receipts+'/same');
+  assert.equal(prodSaved.revision,1);assert.equal(prodSaved.profiles.length,1);
+  const selected=selectProductionMonthlyRoster({request:{...sc,month:'2083-08',expectedRevision:1,after:null,pageSize:25},actorUid:'bounded-maker',school:await get(root),grant:await get(prod.grants+'/bounded-maker'),year:prodYear,config:prodSaved});
+  assert.equal(selected.selected.length,1);
+  assert.equal(verifyProductionMonthlyProfile({profile:selected.selected[0],draft:savedDraft,decision:await get(prod.reviews+'/same'),receipt:prodReceipt,revision:1}),true);
+  await assert.rejects(()=>rehearsal(head,{...sc,draftId:'conflict',expectedDigest:secondDigest,expectedConfigRevision:1}));
+  assert.deepEqual(await get(prod.config),prodSaved);assert.equal((await db.collection(prod.receipts).get()).size,1);
+  assert.deepEqual(await get(payrollRoot),config);
+  console.log('PASS proposed production-format salary transaction rehearsal: atomic config and receipt, concurrent duplicate refusal, approved monthly evidence and sandbox preservation');
+  {
+   const {calculateSalaryBatchEmulator,recordSalaryBatchReviewEmulator}=await import('./finance-private-production-monthly-calculation.mjs');
+   const batchRequest={...sc,expectedRevision:1,inputs:['2083-08','2083-09'].map(month=>({staffId:'staff1',month,reference:'Synthetic batch',profileId:'same',profileVersion:1,period:{unit:'month',fullUnits:1,paidUnits:1,reference:'Synthetic attendance'},adjustments:[]}))};
+   const result=await calculateSalaryBatchEmulator({auth,db,idToken:maker,request:batchRequest});
+   assert.equal(result.results.length,2);
+   assert.equal(result.staffTotals[0].netPaisa,6000000);
+   const req={makerUid:'bounded-maker',expectedDigest:result.batchDigest,batchRequest},record=(token,request)=>recordSalaryBatchReviewEmulator({auth,db,idToken:token,request});
+   await assert.rejects(()=>record(maker,req));
+   await assert.rejects(()=>record(outsider,req));
+   await assert.rejects(()=>record(head,{...req,expectedDigest:'0'.repeat(64)}));
+   const outcomes=await Promise.all([record(head,req),record(head,req)]);
+   assert.equal(outcomes.filter(x=>x.alreadyRecorded).length,1);
+   assert.equal(outcomes[0].approvalGranted,false);
+   const col=prod.year+'/batch_review_rehearsals',saved=await get(col+'/'+result.batchDigest);
+   assert.equal((await db.collection(col).get()).size,1);assert.equal(saved.reviewerUid,'bounded-head');assert.equal(saved.syntheticOnly,true);assert.equal(saved.selectedRowCount,2);
+   await assert.rejects(()=>record(head,{...req,batchRequest:{...batchRequest,inputs:batchRequest.inputs.slice(0,1)}}));
+   assert.deepEqual(await get(col+'/'+result.batchDigest),saved);assert.deepEqual(await get(prod.config),prodSaved);
+   console.log('PASS synthetic salary batch review receipt: independent recomputation and atomic immutable replay, no production approval');
+  }
+
+  // Restore the activated evidence subset only, to a separate demo project.
+  {
+   const {sealActivatedSalaryEvidenceRehearsal,previewEncryptedActivatedSalaryEvidenceRecovery}=await import('./finance-encrypted-backup-preview.mjs');
+   const {createDecipheriv}=await import('node:crypto');
+   const paths=[prod.year,prod.config,prod.drafts+'/same',prod.reviews+'/same',prod.receipts+'/same'];
+   const capture=async database=>{const map=new Map();for(const path of paths){const s=await database.doc(path).get();if(s.exists)map.set(path,s.data());}return map;};
+   const captured=await capture(db),keyBytes=payrollBackupRandomBytes(32),privateKey=keyBytes.toString('hex');
+   assert.equal(captured.size,5);
+   const restoreApp=initializeApp({projectId:'demo-smss-v47-accounting-activated-restore'},'isolated-activated-salary-restore'),restoreDb=getFirestore(restoreApp);
+   let part,tail,plain;
+   try{
+    await restoreDb.doc(other.year).create({marker:'activated-evidence-restore-only'});
+    const envelope=sealActivatedSalaryEvidenceRehearsal({...sc,documents:captured,privateKey});
+    const target=await capture(restoreDb);assert.equal(target.size,0);
+    const restoreArgs={...sc,envelope,privateKey,targetDocuments:target};
+    const preview=previewEncryptedActivatedSalaryEvidenceRecovery(restoreArgs);assert.equal(preview.documentCount,5);assert.equal(preview.activatedProfileCount,1);
+    const e=JSON.parse(envelope),decipher=createDecipheriv('aes-256-gcm',keyBytes,Buffer.from(e.iv,'base64'));
+    decipher.setAAD(Buffer.from(JSON.stringify([e.format,sid,fiscalYear,'synthetic-only','AES-256-GCM'])));
+    decipher.setAuthTag(Buffer.from(e.tag,'base64'));
+    part=decipher.update(Buffer.from(e.ciphertext,'base64'));tail=decipher.final();plain=Buffer.concat([part,tail]);
+    const restoredInput=new Map(JSON.parse(plain.toString('utf8')).documents);
+    assert.deepEqual(restoredInput,captured);
+    const batch=restoreDb.batch();for(const [path,value] of restoredInput){assert.ok(paths.includes(path));batch.create(restoreDb.doc(path),value);}await batch.commit();
+    const restored=await capture(restoreDb);assert.deepEqual(restored,captured);
+    assert.throws(()=>previewEncryptedActivatedSalaryEvidenceRecovery({...restoreArgs,targetDocuments:restored}));
+    const duplicate=restoreDb.batch();duplicate.create(restoreDb.doc(prod.config),{marker:'must-not-overwrite'});await assert.rejects(()=>duplicate.commit());
+    assert.deepEqual(await capture(restoreDb),captured);assert.deepEqual(await capture(db),captured);
+    assert.deepEqual((await restoreDb.doc(other.year).get()).data(),{marker:'activated-evidence-restore-only'});
+    assert.equal((await get(other.year)).marker,'untouched');
+    console.log('PASS isolated encrypted activated salary evidence subset recovery: five exact documents, duplicate refusal, source and other-school preservation');
+   }finally{keyBytes.fill(0);part?.fill(0);tail?.fill(0);plain?.fill(0);await restoreDb.terminate();await deleteApp(restoreApp);}
+  }
+
   await put(ctrl,{...sc,status:'closed',schema:'salary-draft-intake-v1'});
   await assert.rejects(()=>run(maker,request('closed')));
   assert.equal((await db.collection(draft).get()).size,2);
