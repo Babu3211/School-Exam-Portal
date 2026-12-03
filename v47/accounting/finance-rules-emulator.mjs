@@ -413,6 +413,30 @@ try{
  await monthlyHead.review({schoolId:a,monthId:uiOriginal.monthId+'-r1',decision:'approve',reason:''});
  correctionUi.reset();
  console.log('PASS local monthly form returned correction and reapproval with immutable prior history');
+ // Bank evidence is not a payment. Only one immutable receipt per staff/month,
+ // even when the approved salary is a corrected version.
+ const beBase=uiOriginal.monthId,beVersion=beBase+'-r1',beRow=await monthlyHead.read(a,beVersion);
+ const bePath=id=>sr+'accounting_salary_browser_bank_evidence/'+id,berPath=id=>sr+'accounting_salary_browser_bank_evidence_reviews/'+id;
+ const be=(o={})=>({schoolId:a,fiscalYear:'2083/84',evidenceId:beBase,monthId:beVersion,staffId:beRow.staffId,period:beRow.period,makerUid:'maker-1',approverUid:'head-1',amountPaisa:beRow.netPaisa,bankReference:'SYNTHETIC-BANK-REFERENCE',depositDate:'2083-09-15',schema:'browser-salary-bank-evidence-v1',createdAt:serverTimestamp(),...o});
+ const ber=(o={})=>({schoolId:a,fiscalYear:'2083/84',evidenceId:beBase,monthId:beVersion,makerUid:'maker-1',approverUid:'head-1',decision:'approve',reason:'',schema:'browser-salary-bank-evidence-review-v1',createdAt:serverTimestamp(),...o});
+ await no(setDoc(doc(hd,berPath(beBase)),ber()));
+ for(const bad of [{monthId:beBase},{amountPaisa:beRow.netPaisa+1},{amountPaisa:0},{depositDate:'2083-08-30'},{depositDate:'2084-04-01'},{bankReference:''},{staffId:'missing'},{period:5},{paymentAuthorized:true},{bankAccount:'synthetic'}])await no(setDoc(doc(mk,bePath(beBase)),be(bad)));
+ await no(setDoc(doc(mk,bePath(beVersion)),be({evidenceId:beVersion})));
+ await no(setDoc(doc(hd,bePath(beBase)),be()));
+ await yes(setDoc(doc(mk,bePath(beBase)),be()));
+ await yes(getDoc(doc(hd,bePath(beBase))));
+ await no(getDoc(doc(db('other-maker'),bePath(beBase))));
+ await no(updateDoc(doc(mk,bePath(beBase)),{amountPaisa:1}));
+ await no(deleteDoc(doc(mk,bePath(beBase))));
+ await no(setDoc(doc(mk,berPath(beBase)),ber()));
+ await no(setDoc(doc(hd,berPath(beBase)),ber({monthId:beBase})));
+ await no(setDoc(doc(hd,berPath(beBase)),ber({decision:'return'})));
+ await yes(setDoc(doc(hd,berPath(beBase)),ber()));
+ await yes(getDoc(doc(mk,berPath(beBase))));
+ await no(updateDoc(doc(hd,berPath(beBase)),{decision:'return'}));
+ await no(setDoc(doc(hd,yp(a)+'/records/'+beBase),{schoolId:a,amountPaisa:beRow.netPaisa}));
+ console.log('PASS approved corrected monthly bank evidence, exact net/date, independent review, no payment or posting');
+
  dom.window.close();
  console.log('PASS local monthly form Save/read/approve via real emulator SDK');
  console.log('PASS monthly direct SDK interrupted-save reconciliation, exact replay, changed payload refusal');
