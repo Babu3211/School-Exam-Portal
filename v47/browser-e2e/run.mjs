@@ -211,6 +211,19 @@ try{
     assert.equal(geometry.max,width<=480?430:440);
     assert.ok(geometry.singleCard&&geometry.fits&&geometry.width<=width);
     assert.ok(geometry.inputHeight>=42&&geometry.buttonHeight>=43);
+    if(width<=480){
+     assert.ok(geometry.inputHeight>=44&&geometry.buttonHeight>=44);
+     for(const id of ['forgotPasswordToggle','onlineResultToggle']){
+      const button=page.locator('#'+id);
+      assert.ok((await button.boundingBox()).height>=44);
+      await button.click();
+      assert.equal(await button.getAttribute('aria-expanded'),'true');
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      await button.click();
+      assert.equal(await button.getAttribute('aria-expanded'),'false');
+     }
+     assert.equal(await page.locator('.login-social').isVisible(),true);
+    }
    }
   }finally{await page.setViewportSize(viewport)}
   if(await page.locator('#rememberedSchool').isVisible())await page.locator('#changeSchool').click();
