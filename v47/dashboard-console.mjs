@@ -154,6 +154,7 @@ function lock(){
  if(signedIn){$('dashboardPassword').value='';$('dashboardPassword').type='password';$('dashboardPasswordToggle').textContent='Show';$('dashboardPasswordToggle').setAttribute('aria-pressed','false');}
  for(const link of document.querySelectorAll('[data-school-module]')){const allowed=!!verified&&schoolDashboardAccess(verified.role,moduleAccess(link))&&!link.hasAttribute('data-post-release')&&teacherLinkAllowed(verified,link);link.hidden=link.hasAttribute('data-post-release')||(verified?.role==='teacher'&&!allowed);link.setAttribute('aria-disabled',String(!allowed));link.tabIndex=allowed?0:-1;link.classList.toggle('locked',!allowed) }
  const restricted=verified?.role==='teacher';
+ $('teacherNoDutyNotice').hidden=!(restricted&&!(verified.duties?.length));
  for(const link of document.querySelectorAll('#verifiedSidebar a[href="./admin.html"],#verifiedDashboard a[href="./admin.html"],.quick-action:not(a)'))link.hidden=restricted;
  for(const group of document.querySelectorAll('#verifiedSidebar details,.extra-modules,.dashboard-report-panel')){
   const links=[...group.querySelectorAll('[data-school-module]')];
