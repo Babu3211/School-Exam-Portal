@@ -48,7 +48,17 @@ const REMEMBERED_SCHOOL_KEY='smss-v47-remembered-school-id';
 function readRememberedSchool(){
  try{const value=localStorage.getItem(REMEMBERED_SCHOOL_KEY);return value?validateSchoolId(value):null}catch{return null}
 }
+// Cached school name/address only, never a credential or authorization source.
+const LOGIN_SCHOOL_LABEL_KEY='smss-v47-last-verified-school-label';
+const loginProfileFields={loginSchoolName:'nameEnglish',loginSchoolNameNe:'nameNepali',loginSchoolAddress:'addressEnglish',loginSchoolAddressNe:'addressNepali'};
+function displayRememberedSchoolLabel(sid){
+ let data=null;
+ try{const saved=JSON.parse(localStorage.getItem(LOGIN_SCHOOL_LABEL_KEY)||'null');if(sid&&saved?.schoolId===sid)data=saved}catch{}
+ for(const [id,key] of Object.entries(loginProfileFields))$(id).textContent=typeof data?.[key]==='string'?data[key].slice(0,200):'';
+ $('loginSchoolIdentity').hidden=!data||!Object.values(loginProfileFields).some(key=>typeof data[key]==='string'&&data[key].trim());
+}
 function showRememberedSchool(sid){
+ displayRememberedSchoolLabel(sid);
  $('dashboardSchool').value=sid??'';
  $('dashboardSchoolField').hidden=!!sid;
  $('rememberedSchool').hidden=!sid;
@@ -56,12 +66,19 @@ function showRememberedSchool(sid){
 }
 function rememberVerifiedSchool(sid){
  validateSchoolId(sid);
- try{localStorage.setItem(REMEMBERED_SCHOOL_KEY,sid)}catch{/* optional preference; login must still work */}
+ try{
+  localStorage.setItem(REMEMBERED_SCHOOL_KEY,sid);
+  if(verified?.schoolId===sid&&verified.profile){
+   const label={schoolId:sid};
+   for(const key of Object.values(loginProfileFields))label[key]=String(verified.profile[key]??'').slice(0,200);
+   localStorage.setItem(LOGIN_SCHOOL_LABEL_KEY,JSON.stringify(label));
+  }
+ }catch{/* optional display preference; login must still work */}
  showRememberedSchool(sid);
 }
 $('changeSchool').onclick=()=>{
  if(busy||verified)return;
- try{localStorage.removeItem(REMEMBERED_SCHOOL_KEY)}catch{}
+ try{localStorage.removeItem(REMEMBERED_SCHOOL_KEY);localStorage.removeItem(LOGIN_SCHOOL_LABEL_KEY)}catch{}
  showRememberedSchool(null);
  $('dashboardEmail').value='';$('dashboardPassword').value='';
  $('dashboardSchool').focus();message('अर्को विद्यालयको IEMIS ID राख्नुहोस्।');
