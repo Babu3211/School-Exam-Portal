@@ -19,8 +19,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          curl -fLsS --proto '=https' -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' https://api.github.com/repos/Babu3211/School-Exam-Portal/actions/artifacts/15623366589/zip -o "$RUNNER_TEMP/candidate.zip"
-          echo "67b580003ff566aff1cdf80f2ac030bc5ee5e8651359ef0eaba0f431acb952c0  $RUNNER_TEMP/candidate.zip" | sha256sum -c -
+          curl -fLsS --proto '=https' -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' https://api.github.com/repos/Babu3211/School-Exam-Portal/actions/artifacts/15689563700/zip -o "$RUNNER_TEMP/candidate.zip"
+          echo "89c8d9b63fe25b9604483c1fd64a168d5a0d398c748c358967af173363aa5976  $RUNNER_TEMP/candidate.zip" | sha256sum -c -
           python3 - <<'PY'
           from pathlib import Path
           import os,zipfile
@@ -54,13 +54,29 @@ jobs:
               return m[1],int(m[2]),m[3]
           a,b=pkg(old),pkg(new)
           assert a[0]==b[0]=='com.smss.examportal'
-          assert a[1]==10007 and b[1]==470002 and b[2]=='47.0'
+          assert a[1]==10007 and b[1]==470009 and b[2]=='47.0'
           assert cert(old)==cert(new)
           with zipfile.ZipFile(new) as z:
               c=json.loads(z.read('assets/capacitor.config.json'))
               assert c['appId']==b[0]
               assert c['server']['url']=='https://smss-exam-portal-v47.web.app/' and c['server']['cleartext'] is False
           print('PASS existing exact signed candidate versionCode',a[1],'->',b[1])
+          PY
+      - name: Require real V47 production login availability before launch test
+        run: |
+          set -euo pipefail
+          # A 404 or placeholder at the production URL cannot be fixed by rebuilding APKs.
+          # This step is read-only and does not deploy Hosting, change Rules or access school records.
+          curl -fsSL --proto '=https' --max-time 30 https://smss-exam-portal-v47.web.app/ -o "$RUNNER_TEMP/v47-live.html" || {
+            echo "::error::V47 production Hosting not reachable; launch acceptance blocked. Do not distribute APK."
+            exit 1
+          }
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          text=(Path(os.environ['RUNNER_TEMP'])/'v47-live.html').read_text()
+          assert all(s in text for s in ('SMSS Exam Portal','V47','School IEMIS ID','Email Address')), 'Production URL does not serve expected V47 login page'
+          print('PASS public V47 production login HTML preflight; actual Android UI still requires verification')
           PY
       - name: Verify actual in-place upgrade on isolated Android emulator
         timeout-minutes: 17
@@ -199,4 +215,4 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
       - name: Evidence boundary
-        run: echo 'Only previously built artifact 15623366589 (source a6e765ca88da766e0462c7f2fe23a52d266d4a92, version 470002) tested. Public unauthenticated V47 login UI only; no account login, no school data writes, no publication. This does not certify a newer build, physical device relaunch, forced-update UX or production release.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'Only previously built artifact 15689563700 (source 50256f99c4cf9289d452d57d96c3471a08f0b0fe, version 470009) tested. Public unauthenticated V47 login UI only; no account login, no school data writes, no publication. This does not certify a newer build, physical device relaunch, forced-update UX or production release.' >> "$GITHUB_STEP_SUMMARY"
