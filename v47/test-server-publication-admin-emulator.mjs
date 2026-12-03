@@ -445,6 +445,22 @@ try{
  console.log('PASS exact approved request read-only preflight: current review, wrong approval/budget/commit and stale revision refused, no stage or pointer change');
  const oneShotCommit=await rehearseGithubApprovedPublication(githubArgs);
  assert.equal(oneShotCommit.postflightVerified,true);
+ const {inspectExactCommittedPublication}=await import('./server-publication-postflight.mjs');
+ const inspectionArgs={firestore:db,projectId:oneShot.projectId,packet:proposal.request.packet,publicationId:oneShotCommit.publicationId};
+ const inspected=await inspectExactCommittedPublication(inspectionArgs);
+ assert.equal(inspected.postflightVerified,true);assert.equal(inspected.readOnly,true);assert.equal(inspected.retryAuthorized,false);
+ assert.equal(inspected.rosterCount,count);assert.equal('entries' in inspected,false);assert.equal('approvedBy' in inspected,false);
+ await assert.rejects(inspectExactCommittedPublication({...inspectionArgs,projectId:'exam-portal-smss-95016'}),/project required/);
+ await assert.rejects(inspectExactCommittedPublication({...inspectionArgs,publicationId:'pub_once_'+'0'.repeat(64)}),/inspect before retry/);
+ await assert.rejects(inspectExactCommittedPublication({...inspectionArgs,packet:{...inspectionArgs.packet,rosterCount:count+1}}),/inspect before retry/);
+ const exactAudit=db.doc(path('official_marks_audit/'+oneShotCommit.publicationId));
+ const auditBefore=(await exactAudit.get()).data();
+ await exactAudit.update({committedAt:'2026-11-30T00:00:00.000Z'});
+ try{await assert.rejects(inspectExactCommittedPublication(inspectionArgs),/postflight mismatch/)}
+ finally{await exactAudit.set(auditBefore)}
+ assert.deepEqual((await exactAudit.get()).data(),auditBefore);
+ assert.equal((await inspectExactCommittedPublication(inspectionArgs)).postflightVerified,true);
+ console.log('PASS independent exact postflight: correct committed attempt, wrong project/ID/count and mismatched audit refused; no retry authority or pupil data returned');
  await assert.rejects(rehearseGithubApprovedPublication(githubArgs),/concurrent publication/);
  await assert.rejects(preflightGithubApprovedPublication(githubArgs),/Concurrent publication/);
  console.log('PASS GitHub approval rehearsal: separate exact owner consent, budget refusal, existing verified Admin review, atomic publication, independent committed reader and postflight, repeat refused');
