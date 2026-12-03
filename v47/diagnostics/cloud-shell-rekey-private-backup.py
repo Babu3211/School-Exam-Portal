@@ -65,8 +65,25 @@ def main():
     dest=path.with_name(path.stem+"-rekeyed.enc")
     if dest.exists() or dest.is_symlink():raise FileExistsError("Output already exists")
     old=getpass.getpass("Existing backup passphrase: ")
-    new=getpass.getpass("New unique passphrase (16+ characters): ")
-    if new!=getpass.getpass("Repeat new passphrase: "):raise ValueError("Passphrases differ")
+    # Authenticate the old snapshot before asking for a replacement passphrase.
+    data=dry.open_backup(path,old)
+    if set(data)!=set(backup.PROJECTS):raise ValueError("Wrong snapshot")
+    for p in backup.PROJECTS:dry.verify(p,data[p])
+    del data
+    print("EXISTING BACKUP AUTHENTICATION: PASS")
+    for _ in range(3):
+        new=getpass.getpass("New unique passphrase (16+ characters): ")
+        if len(new)<16:
+            print("New passphrase is shorter than 16 characters. Try again.")
+            continue
+        if new==old:
+            print("New passphrase must differ from the old one. Try again.")
+            continue
+        if new!=getpass.getpass("Repeat new passphrase: "):
+            print("New passphrases do not match. Try again.")
+            continue
+        break
+    else:raise ValueError("New passphrase validation failed after three attempts")
     nd,counts=rekey(path,digest,dest,old,new)
     print("REKEY AND EXACT SNAPSHOT REOPEN: PASS")
     print("NEW ENCRYPTED SHA256:",nd)
@@ -76,4 +93,7 @@ def main():
 if __name__=="__main__":
     try:main()
     except (Exception,KeyboardInterrupt) as e:
-        print("PRIVATE REKEY STOPPED:",type(e).__name__,file=sys.stderr);sys.exit(1)
+        print("PRIVATE REKEY STOPPED:",type(e).__name__,file=sys.stderr)
+        if type(e).__name__=="InvalidTag":print("REASON: Existing passphrase or encrypted authentication failed.",file=sys.stderr)
+        elif str(e) in {"Private file required","Backup checksum mismatch","Distinct new passphrase and output required","Wrong snapshot","Output already exists","Owner-local terminal required","New passphrase validation failed after three attempts","Invalid snapshot inventory","Collection count mismatch","Private backup forbidden in CI"}:print("REASON:",str(e),file=sys.stderr)
+        sys.exit(1)
