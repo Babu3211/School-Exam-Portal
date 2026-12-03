@@ -1,5 +1,5 @@
 // Independent reader fixture: only generated synthetic rows; no user workbooks.
-import {irdHistoricalLayoutWorkbook} from './nepal-payroll-ird-historical-layout-review.mjs';
+import {irdHistoricalLayoutWorkbook,irdOwnerSampleLayoutWorkbook} from './nepal-payroll-ird-historical-layout-review.mjs';
 import {writeFile} from 'node:fs/promises';
 import {legacyExcelReviewWorkbook} from './nepal-legacy-excel-review.mjs';
 const path=process.argv[2];if(!path)throw Error('Fixture output required');
@@ -14,3 +14,8 @@ review.paymentPaisa=review.rows.reduce((s,r)=>s+Math.round(r[4]*100),0);
 review.tdsPaisa=review.rows.reduce((s,r)=>s+Math.round(r[5]*100),0);
 const historical=irdHistoricalLayoutWorkbook({review,withholderPan:'999999999',codeEvidenceReference:'Synthetic TDS type reference'});
 await writeFile(path+'.historical.xls',Buffer.from(await historical.blob.arrayBuffer()));
+
+// Exact owner-supplied schema, synthetic data only.
+const ownerReview={...review,rows:review.rows.map((r,i)=>[String(123456000+i),...r.slice(1)])};
+const owner=irdOwnerSampleLayoutWorkbook({review:ownerReview,withholderPan:'999999999',codeEvidenceReference:'Synthetic TDS type reference'});
+await writeFile(path+'.owner.xls',Buffer.from(await owner.blob.arrayBuffer()));
