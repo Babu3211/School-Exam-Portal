@@ -31,3 +31,20 @@ jobs:
         run: |
           test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
           node v47/diagnostics/check-preview-hosting-access.mjs
+
+      - name: Verify actual V47 live Hosting rollback metadata (read only)
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          umask 077
+          credential_file="$(mktemp "$RUNNER_TEMP/v47-hosting-audit.XXXXXX")"
+          trap 'rm -f "$credential_file"' EXIT
+          printf '%s' "$V47_TARGET_AUDIT_CREDENTIAL" > "$credential_file"
+          export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
+          unset V47_TARGET_AUDIT_CREDENTIAL
+          node --check v47/diagnostics/check-production-hosting-rollback.mjs
+          node v47/diagnostics/check-production-hosting-rollback.mjs > "$RUNNER_TEMP/v47-live-hosting-state.json"
+          cat "$RUNNER_TEMP/v47-live-hosting-state.json"
+          echo 'Read-only metadata verification; not deployment or release approval.' >> "$GITHUB_STEP_SUMMARY"
