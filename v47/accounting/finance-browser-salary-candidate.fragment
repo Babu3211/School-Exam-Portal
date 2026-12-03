@@ -357,3 +357,79 @@ match /accounting_salary_browser_bank_evidence_reviews/{eid} {
   allow get: if bspReader(get(bsePath(eid)).data);
   allow list, update, delete: if false;
 }
+
+// Separate fund remittance evidence; one full receipt per staff/period/fund.
+// Excludes generic loan, other and legacy CIT until accounting treatment is verified.
+function bsfFundKeys() {
+  return {
+      'epf': ['pfEmployee','pfEmployer'],
+      'teacherInsurance': ['teacherInsuranceEmployee','teacherInsuranceEmployer'],
+      'savingsGrowth': ['savingsGrowthEmployee','savingsGrowthEmployer'],
+      'citPension': ['citPensionEmployee','citPensionEmployer'],
+      'pension': ['pensionEmployee','pensionEmployer'],
+      'ssf': ['ssfEmployee','ssfEmployer'],
+      'insurance': ['insuranceEmployee','insuranceEmployer'],
+      'health': ['healthInsuranceEmployee','healthInsuranceEmployer'],
+      'accident': ['accidentInsuranceEmployee','accidentInsuranceEmployer'],
+      'gratuity': ['','gratuityEmployer'],
+      'epfLoan': ['pfLoan',''],
+      'citLoan': ['citLoan',''],
+      'ssfLoan': ['ssfLoan',''],
+      'tax': ['tax','']
+  };
+}
+function bsfPath(eid) {
+  return /databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_fund_evidence/$(eid);
+}
+function bsfAmount(d,m) {
+  let k = bsfFundKeys()[d.fundId];
+  return d.employeePaisa is int && d.employerPaisa is int && d.amountPaisa is int
+    && d.employeePaisa == m.deductions.get(k[0],0)
+    && d.employerPaisa == m.employer.get(k[1],0)
+    && d.amountPaisa == d.employeePaisa + d.employerPaisa && d.amountPaisa > 0;
+}
+function bsfApproved(d,m,r,eid) {
+  return m.schema == 'browser-salary-month-proposal-v1' && m.schoolId == sid
+    && m.fiscalYear == d.fiscalYear && m.monthId == d.monthId && m.staffId == d.staffId
+    && m.period == d.period && d.makerUid == m.makerUid && d.approverUid == m.approverUid
+    && d.fundId in bsfFundKeys().keys() && eid == bsmMonthKey(m.staffId,m.period)+'-'+d.fundId
+    && r.schema == 'browser-salary-month-review-v1' && r.schoolId == sid
+    && r.fiscalYear == d.fiscalYear && r.monthId == m.monthId
+    && r.makerUid == m.makerUid && r.approverUid == m.approverUid && r.decision == 'approve'
+    && bsfAmount(d,m);
+}
+match /accounting_salary_browser_fund_evidence/{eid} {
+  function validFundEvidence() {
+    let d = request.resource.data;
+    let m = get(bsmPath(d.monthId)).data;
+    let r = get(/databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_month_reviews/$(d.monthId)).data;
+    return d.keys().hasOnly(['schoolId','fiscalYear','evidenceId','monthId','staffId','period','makerUid','approverUid','fundId','employeePaisa','employerPaisa','amountPaisa','remittanceReference','depositDate','schema','createdAt'])
+      && d.schema == 'browser-salary-fund-evidence-v1' && d.schoolId == sid && d.fiscalYear == '2083/84'
+      && d.evidenceId == eid && d.createdAt == request.time && d.makerUid == request.auth.uid
+      && bsfApproved(d,m,r,eid) && intakeText(d.remittanceReference,160)
+      && d.depositDate is string && d.depositDate.matches('^(2083-(0[4-9]|1[0-2])|2084-0[1-3])-(0[1-9]|[12][0-9]|3[0-2])$')
+      && d.depositDate >= ['2083-04','2083-05','2083-06','2083-07','2083-08','2083-09','2083-10','2083-11','2083-12','2084-01','2084-02','2084-03'][m.period-1]+'-01'
+      && bspPair(d) && bspOpen() && bspStaff(d.staffId);
+  }
+  allow create: if loggedIn() && validFundEvidence();
+  allow get: if bspReader(resource.data);
+  allow list, update, delete: if false;
+}
+match /accounting_salary_browser_fund_evidence_reviews/{eid} {
+  function validFundReview() {
+    let d = request.resource.data;
+    let e = get(bsfPath(eid)).data;
+    return d.keys().hasOnly(['schoolId','fiscalYear','evidenceId','monthId','fundId','makerUid','approverUid','decision','reason','schema','createdAt'])
+      && d.schema == 'browser-salary-fund-evidence-review-v1' && d.createdAt == request.time
+      && d.schoolId == sid && d.fiscalYear == '2083/84' && d.evidenceId == eid
+      && e.schema == 'browser-salary-fund-evidence-v1' && e.schoolId == sid && e.fiscalYear == d.fiscalYear
+      && e.evidenceId == eid && e.monthId == d.monthId && e.fundId == d.fundId
+      && e.makerUid == d.makerUid && e.approverUid == d.approverUid
+      && d.approverUid == request.auth.uid && d.decision in ['approve','return']
+      && d.reason is string && d.reason.size() <= 300 && (d.decision == 'approve' || d.reason.size() > 0)
+      && bspPair(d) && bspOpen() && bspStaff(e.staffId);
+  }
+  allow create: if loggedIn() && validFundReview();
+  allow get: if bspReader(get(bsfPath(eid)).data);
+  allow list, update, delete: if false;
+}

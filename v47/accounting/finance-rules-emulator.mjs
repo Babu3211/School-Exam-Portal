@@ -452,6 +452,34 @@ try{
  assert.equal((await monthlyHead.reviewBankEvidence(bankDecision)).decision,'approve');n++;
  await assert.rejects(()=>monthlyHead.reviewBankEvidence({...bankDecision,decision:'return',reason:'changed'}));n++;
  console.log('PASS direct bank evidence SDK exact net, retry, independent decision, immutable receipt');
+ // All fourteen explicitly mapped fund types from the full component proposal.
+ const fundPath=eid=>sr+'accounting_salary_browser_fund_evidence/'+eid;
+ const fundReviewPath=eid=>sr+'accounting_salary_browser_fund_evidence_reviews/'+eid;
+ const fundRow=full, fundBase=full.monthId;
+ const fund=(fundId,employeePaisa,employerPaisa,o={})=>({schoolId:a,fiscalYear:'2083/84',evidenceId:fundBase+'-'+fundId,monthId:fundBase,staffId:fundRow.staffId,period:fundRow.period,makerUid:'maker-1',approverUid:'head-1',fundId,employeePaisa,employerPaisa,amountPaisa:employeePaisa+employerPaisa,remittanceReference:'SYNTHETIC-FUND-REF',depositDate:'2083-07-15',schema:'browser-salary-fund-evidence-v1',createdAt:serverTimestamp(),...o});
+ const fundReview=(fundId,o={})=>({schoolId:a,fiscalYear:'2083/84',evidenceId:fundBase+'-'+fundId,monthId:fundBase,fundId,makerUid:'maker-1',approverUid:'head-1',decision:'approve',reason:'',schema:'browser-salary-fund-evidence-review-v1',createdAt:serverTimestamp(),...o});
+ const epfId=fundBase+'-epf';
+ await no(setDoc(doc(hd,fundReviewPath(epfId)),fundReview('epf')));
+ for(const bad of [{amountPaisa:201},{employeePaisa:99,employerPaisa:101},{amountPaisa:0},{depositDate:'2083-05-30'},{depositDate:'2084-04-01'},{remittanceReference:''},{staffId:'missing'},{monthId:otherReceipt.monthId},{postingAuthorized:true},{fundId:'tax'}])await no(setDoc(doc(mk,fundPath(epfId)),fund('epf',100,100,bad)));
+ await no(setDoc(doc(mk,fundPath(fundBase+'-r1-epf')),fund('epf',100,100,{evidenceId:fundBase+'-r1-epf'})));
+ await no(setDoc(doc(hd,fundPath(epfId)),fund('epf',100,100)));
+ for(const f of ['loan','other','citLegacy'])await no(setDoc(doc(mk,fundPath(fundBase+'-'+f)),fund(f,100,0)));
+ for(const [f,employeeKey,employerKey] of [["epf","pfEmployee","pfEmployer"],["teacherInsurance","teacherInsuranceEmployee","teacherInsuranceEmployer"],["savingsGrowth","savingsGrowthEmployee","savingsGrowthEmployer"],["citPension","citPensionEmployee","citPensionEmployer"],["pension","pensionEmployee","pensionEmployer"],["ssf","ssfEmployee","ssfEmployer"],["insurance","insuranceEmployee","insuranceEmployer"],["health","healthInsuranceEmployee","healthInsuranceEmployer"],["accident","accidentInsuranceEmployee","accidentInsuranceEmployer"],["gratuity",null,"gratuityEmployer"],["epfLoan","pfLoan",null],["citLoan","citLoan",null],["ssfLoan","ssfLoan",null],["tax","tax",null]]){
+  const eid=fundBase+'-'+f,employee=full.deductions[employeeKey]??0,employer=full.employer[employerKey]??0;
+  await yes(setDoc(doc(mk,fundPath(eid)),fund(f,employee,employer)));
+  await yes(getDoc(doc(hd,fundPath(eid))));
+  await no(setDoc(doc(mk,fundReviewPath(eid)),fundReview(f)));
+  await yes(setDoc(doc(hd,fundReviewPath(eid)),fundReview(f)));
+  await yes(getDoc(doc(mk,fundReviewPath(eid))));
+ }
+ await no(getDoc(doc(db('other-maker'),fundPath(epfId))));
+ await no(updateDoc(doc(mk,fundPath(epfId)),{amountPaisa:1}));
+ await no(deleteDoc(doc(mk,fundPath(epfId))));
+ await no(setDoc(doc(hd,fundReviewPath(epfId)),fundReview('epf')));
+ await no(updateDoc(doc(hd,fundReviewPath(epfId)),{decision:'return'}));
+ await no(setDoc(doc(hd,yp(a)+'/records/'+epfId),{schoolId:a,amountPaisa:200}));
+ console.log('PASS fourteen direct fund evidence types, exact employee and employer components, independent reviews and locked ledger');
+
 
 
  dom.window.close();
