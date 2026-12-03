@@ -215,3 +215,5 @@ jobs:
 # Grade report shared-session fix: require dashboard-authenticated direct and linked Grade Ledger routes to restore only the reverified school; no repeated password. Retain all existing preview, role, export and report completeness gates.
 
 # IEMIS 2083 real screen inspection: Grade Sheet design unchanged. Verify actual existing importer parser/planner with V47 dedicated two-sheet Excel and retain all prior gates. No IEMIS or Firebase marks writes.
+
+# Owner priority: V47 portal release first. Recheck isolated portal preview after restoring shared V46 importer paths.

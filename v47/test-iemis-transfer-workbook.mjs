@@ -3,8 +3,13 @@ import {readFileSync} from 'node:fs';
 import '../iemis-importer/vendor/exceljs.min.js';
 import {prepareConfiguredMarksReview} from './configured-marks-review.mjs';
 import {configuredIemisTransferGrid} from './iemis-transfer-workbook.mjs';
-assert.equal(readFileSync(new URL('./iemis-importer-transfer.js',import.meta.url),'utf8'),readFileSync(new URL('../iemis-importer/transfer.js',import.meta.url),'utf8'));
+// Keep the V47 experimental transfer implementation isolated from V46.
+// Verify the unchanged production importer contract independently.
 const T=globalThis.SmssIemisTransfer,ExcelJS=globalThis.ExcelJS;
+await import('../iemis-importer/transfer.js');
+const stableImporter=globalThis.SmssIemisTransfer;
+assert.deepEqual(T.identity,stableImporter.identity);
+assert.deepEqual(T.metadata,stableImporter.metadata);
 const schoolId='12345';
 function fixture(classNo,term='1st'){
  const students=[{id:'s1',schoolId,class:classNo,active:true,nameEnglish:'Synthetic Student',studentIemisId:'000123',symbolNo:'001'},{id:'s2',schoolId,class:classNo,active:true,nameEnglish:'Synthetic Absent',studentIemisId:'000124',symbolNo:'002'}];
@@ -21,6 +26,7 @@ function fixture(classNo,term='1st'){
 for(const classNo of ['1','6','9'])for(const term of ['1st','2nd','3rd','final']){
  const input=fixture(classNo,term),report=prepareConfiguredMarksReview(input);
  const blob=report.iemisTransferExcelFor(),data=await T.workbookData(ExcelJS,await blob.arrayBuffer());
+ assert.deepEqual(await stableImporter.workbookData(ExcelJS,await blob.arrayBuffer()),data);
  assert.equal(data.context.schoolCode,schoolId);
  assert.equal(data.context.year,'2083');assert.equal(T.classKey(data.context.className),classNo);assert.equal(T.termKey(data.context.term),({'1st':'first','2nd':'second','3rd':'third','final':'final'})[term]);assert.equal(data.context.section,'All');
  assert.deepEqual(data.rows[0].slice(0,4),['1','Synthetic Student','000123','001']);

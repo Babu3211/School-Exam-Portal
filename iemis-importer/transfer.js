@@ -147,11 +147,7 @@
     if (rows.length > 5000 || rows.some(row => row.length !== grid.columns.length + 4)) error('Marks sheet का heading बाहेक सबै ४ विद्यार्थी column र अंक column सँगै Copy/Paste गर्नुहोस्।');
     return {context: {...grid.context}, columns: grid.columns.map((c, i) => ({...c, index: i + 4})), rows};
   }
-  function makePlan(file, grid, overwrite = false, options = {}) {
-    // Only the outgoing IEMIS importer opts into proportional conversion.
-    // All other callers (including the reverse SMSS import) stay strict.
-    const convertMaxima = options.convertMaxima === true;
-    const scalable = new Set(['participation','practical','term','theory']);
+  function makePlan(file, grid, overwrite = false) {
     const sourceContext = normalizeContext(file.context), targetContext = normalizeContext(grid.context);
     if (sourceContext.some((v, i) => v !== targetContext[i])) error('School, Year, Class, Term वा Section मिलेन। खुलेको IEMIS form को Sample प्रयोग गर्नुहोस्।');
     if (!file.rows.length) error('Import गर्ने विद्यार्थी पङ्क्ति छैन।');
@@ -167,20 +163,18 @@
       if (seenColumns.has(id)) error('Excel मा विषय/component दोहोरिएको छ।');
       seenColumns.add(id);
       if (!target) error('IEMIS मा यो विषय/component भेटिएन: ' + c.subject + ' / ' + c.label);
-      const kind = componentKey(c.label), sourceMax = maximum(c.label), targetMax = maximum(target.label);
-      const scaled = sourceMax !== targetMax && convertMaxima && scalable.has(kind) && Number.isFinite(sourceMax) && sourceMax > 0 && Number.isFinite(targetMax) && targetMax > 0;
-      if (sourceMax !== targetMax && !scaled) {
+      if (maximum(c.label) !== maximum(target.label)) {
         const computer = subjectKey(c.subject) === 'computerscience' && ['9','10'].includes(classKey(grid.context.className));
         error('विषयको पूर्णाङ्क मिलेन: ' + c.subject + ' / ' + c.label + (computer ? '। विद्यालयले स्वीकृत गरेको Computer ४/३६/१० र खुलेको IEMIS form को पूर्णाङ्क फरक छ। IEMIS मा सही संरचना भएपछि पुनः Import गर्नुहोस्; अंक स्वतः रूपान्तरण गरिएको छैन।' : ''));
       }
-      return {source: c, target, kind, sourceMax, targetMax, scaled};
+      return {source: c, target, kind: componentKey(c.label)};
     });
     const lookup = index => {
       const map = new Map();
       grid.rows.forEach((r, i) => {const id = clean(r[index]); if (id) map.set(id, map.has(id) ? -1 : i);});
       return map;
     };
-    const registrations = lookup(2), symbols = lookup(3), seenStudents = new Set(), changes = [], conversions = [];
+    const registrations = lookup(2), symbols = lookup(3), seenStudents = new Set(), changes = [];
     for (const row of file.rows) {
       if (file.columns.every(column => !clean(row[column.index]) || clean(row[column.index]) === 'N/A')) continue;
       const reg = clean(row[2]), symbol = clean(row[3]);
@@ -208,19 +202,6 @@
           parsed = Number(value);
           if (!Number.isFinite(parsed)) error('प्राप्ताङ्क मान्य संख्या होइन।');
           const max = maximum(target.label) ?? cell.max;
-          if (item.scaled) {
-            if (parsed > item.sourceMax) error('SMSS पूर्णाङ्कभन्दा बढी अंक छ: ' + target.subject + ' / ' + item.source.label);
-            const original = parsed, exact = original / item.sourceMax * item.targetMax;
-            // Respect the actual native HTML number step; absent metadata in a
-            // synthetic planner fixture uses two decimals. Never round above the cap.
-            const step = cell.step === 'any' || cell.step == null ? 0.01 : Number(cell.step);
-            const min = cell.min == null ? 0 : Number(cell.min);
-            if (!Number.isFinite(step) || step <= 0 || !Number.isFinite(min) || min !== 0 || cell.max != null && (!Number.isFinite(cell.max) || cell.max < item.targetMax)) error('IEMIS input को सीमा वा step मिलेन।');
-            const units = exact / step, cap = Math.floor(item.targetMax / step + 1e-9);
-            parsed = Number((Math.min(Math.round(units + 1e-9), cap) * step).toFixed(10));
-            if (parsed < 0 || parsed > item.targetMax || !Number.isFinite(parsed)) error('रूपान्तरित अंक मान्य छैन।');
-            conversions.push({row:index,column:target.index,subject:target.subject,kind,original,sourceMax:item.sourceMax,targetMax:item.targetMax,value:parsed,exact:Number(exact.toFixed(10)),rounded:Math.abs(exact-parsed)>1e-8});
-          }
           if (max != null && parsed > max) error('पूर्णाङ्कभन्दा बढी अंक छ: ' + target.subject + ' / ' + target.label);
           if (kind === 'count' && (!Number.isInteger(parsed) || parsed > 5000)) error('Learning Achievement संख्या ०–५००० को पूर्णाङ्क हुनुपर्छ।');
         }
@@ -230,7 +211,7 @@
         const current = cell.value;
         const equal = kind === 'absent' ? current === parsed : String(current).trim() !== '' && Number(current) === parsed;
         if (!equal && !overwrite && (kind === 'absent' ? current === true : String(current).trim() !== '')) error('पहिल्यै अंक छ। समीक्षा गरेर Replace Existing Values छान्नुहोस्।');
-        if (!equal) changes.push({row: index, column: target.index, value: parsed, before: current, kind, subject: target.subject, ...(item.scaled?{conversion:conversions.at(-1)}:{})});
+        if (!equal) changes.push({row: index, column: target.index, value: parsed, before: current, kind, subject: target.subject});
       }
       for (const [subject, scores] of values) {
         const field = kind => mapping.find(m => subjectKey(m.target.subject) === subject && m.kind === kind);
@@ -244,7 +225,7 @@
       }
     }
     if (!changes.length) error('परिवर्तन गर्नुपर्ने नयाँ अंक भेटिएन।');
-    return {changes, students: seenStudents.size, conversions};
+    return {changes, students: seenStudents.size};
   }
   scope.SmssIemisTransfer = Object.freeze({metadata, identity, clean, key, classKey, termKey, subjectKey, componentKey, orderSubjects, maximum, columnKey, normalizeContext, workbookData, makeWorkbook, parsePaste, makePlan});
 })(globalThis);

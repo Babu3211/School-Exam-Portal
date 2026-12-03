@@ -75,3 +75,7 @@ Read-only TinyFish run fa05541d-d901-4da7-9bee-b1fbf4b2e473: freshly loaded 2083
 
 ## Owner clarification — outgoing IEMIS scaling only
 The owner explicitly requested dynamic saved Assessment Settings maxima and proportional conversion at IEMIS fill. The previous strict mismatch remains the default for reverse/other callers; outgoing Importer 1.1.0 now offers enabled-by-default conversion for matching score components with positive explicit maxima. Preview shows conversion and rounding; no automatic native Save. This replaces the earlier instruction to block every numeric mismatch on outgoing transfer. Primary learning counts, absent/blank records, subject identities and unknown components remain guarded. Grade Sheet, source scores and Settings are not changed. Real-browser verification of the new extension remains required.
+
+
+## Owner priority correction — V47 portal before importer
+Importer work is deferred by owner instruction. The owner supplied SMSS-IEMIS-V46-Preview-Test-v1.6.4.zip as the actual installed baseline; it is not replaced with the older repository extension. Restore all six shared V46 importer/workflow/test paths byte-for-byte from main. Preserve the experimental proportional conversion in the V47-only copy and historical commits, not in V46 or the distributed importer. Portal transfer workbook tests independently check the unchanged repository importer parser; compatibility with the supplied 1.6.4 extension remains a later task. Prioritize V47 cutover gates; no data or production rules changed.

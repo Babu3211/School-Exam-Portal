@@ -25,8 +25,6 @@
         <label class="label" for="file">Import Excel (.xlsx)</label><input id="file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
         <details><summary>Copy / Paste from Excel</summary><p class="instructions">Marks sheet बाट heading बाहेक विद्यार्थीका चारवटै विवरण र अंकका column सँगै copy गरेर यहाँ paste गर्नुहोस्। खुलेको form कै column क्रम चाहिन्छ।</p><textarea id="paste" aria-label="Paste Excel rows" placeholder="Paste Excel rows here"></textarea><button id="use-paste" class="light" type="button">Use Pasted Rows</button></details>
         <label class="replace label"><input id="replace" type="checkbox">Replace Existing Values</label>
-        <label class="replace"><input id="convert-maxima" type="checkbox" checked>Convert to IEMIS Full Marks</label>
-        <p class="instructions">समान Component मा मात्र SMSS प्राप्ताङ्क ÷ SMSS पूर्णाङ्क × IEMIS पूर्णाङ्क। Preview मा मूल र रूपान्तरित अंक देखिन्छन्। IEMIS को input step अनुसार rounding हुन्छ।</p>
         <p class="instructions">खाली cell ले पहिलेको अंक बदल्दैन। पहिल्यै अंक भएको ठाउँ बदल्न माथिको विकल्प छानेर Preview जाँच्नुहोस्। Import ले form मा अंक भर्छ। स्थायी रूपमा सुरक्षित गर्न IEMIS कै Save बटन थिच्नुहोस्।</p>
         <div class="tools"><button id="preview" type="button" disabled>Preview</button><button id="apply" class="red" type="button" disabled>Fill IEMIS Form</button><button id="clear" class="light" type="button">Clear Import</button></div>
         <div id="status" class="status" role="status">Read Form बाट सुरु गर्नुहोस्।</div><div id="preview-table" class="preview"></div>
@@ -78,7 +76,7 @@
         const text = cell.innerText.trim();
         const value = input ? input.type === 'checkbox' ? input.checked : input.value : text;
         values.push(value);
-        controls.push({input, value, readonly: !input || input.readOnly, disabled: !!input?.disabled, unavailable: /^N\/?A$/i.test(text) || cell.colSpan > 1, max: input?.max ? Number(input.max) : null, min:input?.min ? Number(input.min) : 0, step:input?.type==='number'?(input.step||'1'):'any'});
+        controls.push({input, value, readonly: !input || input.readOnly, disabled: !!input?.disabled, unavailable: /^N\/?A$/i.test(text) || cell.colSpan > 1, max: input?.max ? Number(input.max) : null});
       }
       if (!values[1] || (!values[2] && !values[3])) throw new Error('विद्यार्थीको Regd. No. वा Symbol No. खाली छ। Admit Card मा पहिचान पूरा गर्नुहोस्।');
       rows.push(values); cells.push(controls);
@@ -87,7 +85,7 @@
     if (!rows.length) throw new Error('Import गर्न विद्यार्थी भेटिएनन्।');
     return {context, columns, rows, cells};
   }
-  function fingerprint(value) { return JSON.stringify({context: value.context, columns: value.columns, rows: value.rows, bounds:value.cells.map(row=>row.map(c=>[c.readonly,c.disabled,c.unavailable,c.min,c.max,c.step]))}); }
+  function fingerprint(value) { return JSON.stringify({context: value.context, columns: value.columns, rows: value.rows}); }
   async function downloadSample() {
     const current = readForm();
     const data = await transfer.makeWorkbook(globalThis.ExcelJS, current, true);
@@ -121,22 +119,21 @@
     message('Paste पढियो। खुलेको form सँग Preview मिलाउनुहोस्।');
   });
   $('replace').onchange = resetPlan;
-  $('convert-maxima').onchange = resetPlan;
   $('paste').oninput = () => {file = null; resetPlan(); $('preview').disabled = true;};
   $('preview').onclick = safe(() => {
     resetPlan(); const current = readForm();
     if (fingerprint(current) !== sourceVersion) throw new Error('IEMIS form परिवर्तन भएको छ। Read Form गरेर फाइल पुनः छान्नुहोस्।');
-    plan = transfer.makePlan(file, current, $('replace').checked, {convertMaxima:$('convert-maxima').checked});
+    plan = transfer.makePlan(file, current, $('replace').checked);
     const table = document.createElement('table');
     const header = table.createTHead().insertRow();
-    ['Regd. / Symbol No.', 'Subject', 'Component', 'Before', 'SMSS Source', 'IEMIS After'].forEach(text => {const th = document.createElement('th'); th.textContent = text; header.append(th);});
+    ['Regd. / Symbol No.', 'Subject', 'Component', 'Before', 'After'].forEach(text => {const th = document.createElement('th'); th.textContent = text; header.append(th);});
     const body = table.createTBody();
     plan.changes.slice(0, 150).forEach(change => {
       const row = body.insertRow();
-      [current.rows[change.row][2] || current.rows[change.row][3], change.subject, current.columns[change.column - 4].label, change.before, change.conversion?`${change.conversion.original}/${change.conversion.sourceMax} → /${change.conversion.targetMax}${change.conversion.rounded?' (rounded)':''}`:'—', change.value].forEach(value => {row.insertCell().textContent = String(value ?? '');});
+      [current.rows[change.row][2] || current.rows[change.row][3], change.subject, current.columns[change.column - 4].label, change.before, change.value].forEach(value => {row.insertCell().textContent = String(value ?? '');});
     });
     $('preview-table').append(table); $('apply').disabled = false;
-    message(`${plan.students} विद्यार्थी मिले। ${plan.changes.length} field परिवर्तन हुन्छन्। ${plan.conversions.length} प्राप्ताङ्क अनुपातमा रूपान्तरण, ${plan.conversions.filter(c=>c.rounded).length} rounding। तलका पहिलो १५० परिवर्तन जाँचेर Fill IEMIS Form थिच्नुहोस्।`);
+    message(`${plan.students} विद्यार्थी मिले। ${plan.changes.length} field परिवर्तन हुन्छन्। तलका पहिलो १५० परिवर्तन जाँचेर Fill IEMIS Form थिच्नुहोस्।`);
   });
   function setValue(input, value) {
     const property = input.type === 'checkbox' ? 'checked' : 'value';
