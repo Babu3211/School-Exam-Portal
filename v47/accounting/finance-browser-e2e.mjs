@@ -99,6 +99,31 @@ try{
    startVerifiedSchoolActivity();sessionStorage.setItem('smss-v47-dashboard-school',sid);
   },{sid,email:uid+'@example.test',password});
  }
+ // Exercise actual dashboard login and guarded links, rather than only a seeded session.
+ const navigation=await session(1280,900),navPage=navigation.page;
+ await navPage.goto(origin+'/index.html');
+ if(await navPage.locator('#dashboardConnect').isVisible())await navPage.locator('#dashboardConnect').click();
+ await navPage.waitForFunction(()=>!document.getElementById('dashboardLogin').disabled);
+ await navPage.locator('#dashboardSchool').fill(sid);
+ await navPage.locator('#dashboardEmail').fill('browser-admin@example.test');
+ await navPage.locator('#dashboardPassword').fill(password);
+ await navPage.locator('#dashboardLogin').click();
+ const openFinanceFromDashboard=async(menu,href,hash)=>{
+  const link=navPage.locator('#'+menu+' a[href="'+href+'"]').first();
+  await navPage.waitForFunction(({menu,href})=>document.querySelector('#'+menu+' a[href="'+href+'"]')?.getAttribute('aria-disabled')==='false',{menu,href});
+  if(!await navPage.locator('#'+menu).evaluate(el=>el.open))await navPage.locator('#'+menu+' > summary').click();
+  if(!await link.evaluate(el=>el.closest('details').open))await link.locator('..').locator('summary').first().click();
+  await link.click();
+  await navPage.waitForURL(url=>url.searchParams.get('schoolId')===sid&&url.hash===hash);
+  await navPage.locator('#accountingWorkspace').waitFor({state:'visible'});
+  ok(await navPage.locator('#accountingGate').isHidden());
+ };
+ await openFinanceFromDashboard('salaryMenu','./accounting/salary-setup-preview.html#staff','#staff');
+ await navPage.goto(origin+'/index.html');
+ await openFinanceFromDashboard('accountingMenu','./accounting/dashboard-preview.html#entry','#entry');
+ ok(navigation.errors.length===0);
+ await navigation.context.close();
+ console.log('PASS actual dashboard Admin login and guarded Salary/Accounting menu navigation without repeated password');
  const route=origin+'/accounting/dashboard-preview.html?schoolId='+sid;
  const salaryRoute=origin+'/accounting/salary-setup-preview.html?schoolId='+sid;
  const menuPreview=await session(390,844);await menuPreview.page.goto(origin+'/index.html');
