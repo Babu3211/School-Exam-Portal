@@ -26,7 +26,8 @@ export function buildMonthlyProposal(input,p,uid){
  if((input.earnings.incentive??0)>0&&p.schema!=='browser-annex7-salary-proposal-v1'||(input.deductions.cit??0)>0&&(input.deductions.savingsGrowthEmployee??0)>0)fail();
  const [earningPaisa,deductionPaisa,employerPaisa]=groups.map(g=>g.totalPaisa),grossPaisa=basePlusGradePaisa+earningPaisa,netPaisa=grossPaisa-deductionPaisa,totalCostPaisa=grossPaisa+employerPaisa;
  if(netPaisa<0)fail();
- return {groups,summary:{...common,earnings:{...input.earnings},deductions:{...input.deductions},employer:{...input.employer},earningPaisa,deductionPaisa,employerPaisa,grossPaisa,netPaisa,totalCostPaisa,schema:'browser-salary-month-proposal-v1'}};
+ const {reference:ignored,...anchorScope}=common;
+ return {anchor:{...anchorScope,paySchema:p.schema,schema:'browser-salary-month-anchor-v1'},groups,summary:{...common,earnings:{...input.earnings},deductions:{...input.deductions},employer:{...input.employer},earningPaisa,deductionPaisa,employerPaisa,grossPaisa,netPaisa,totalCostPaisa,schema:'browser-salary-month-proposal-v1'}};
 }
 export function createBrowserMonthlyClient({db,api,verifiedSession}){
  if(db?.app?.options?.projectId!==project||db?._databaseId?.projectId!==project||typeof verifiedSession!=='function')fail();
@@ -50,7 +51,8 @@ export function createBrowserMonthlyClient({db,api,verifiedSession}){
   const p=await get(path(input.schoolId,'accounting_salary_browser_proposals',input.proposalId));
   const r=await get(path(input.schoolId,'accounting_salary_browser_decisions',input.proposalId));
   if(r.schoolId!==input.schoolId||r.fiscalYear!==fy||r.proposalId!==input.proposalId||r.makerUid!==u.uid||r.approverUid!==p.approverUid||r.decision!=='approve'||r.schema!=='browser-fixed-salary-decision-v1')fail();
-  const {groups,summary}=buildMonthlyProposal(input,p,u.uid);
+  const {anchor,groups,summary}=buildMonthlyProposal(input,p,u.uid);
+  await ensure(path(input.schoolId,'accounting_salary_browser_month_anchors',anchor.monthId),anchor,u);
   for(const g of groups)await ensure(path(input.schoolId,'accounting_salary_browser_month_groups',g.monthId+'-'+g.kind),g,u);
   const dest=path(input.schoolId,'accounting_salary_browser_months',summary.monthId);
   await ensure(dest,summary,u);

@@ -112,19 +112,19 @@ function bsmMoney(v) { return v is int && v >= 0 && v <= 1000000000; }
 function bsmearnings(m,total) {
   let v = m.values().concat([0,0,0,0,0,0,0,0,0,0,0,0]);
   return m is map && m.keys().hasOnly(['incentive','dearness','headship','local','festival','dress','technical','arrears','municipalTopup','provinceTopup','schoolTopup','otherEarning'])
-    && bsmMoney(v[0]) && bsmMoney(v[1]) && bsmMoney(v[2]) && bsmMoney(v[3]) && bsmMoney(v[4]) && bsmMoney(v[5]) && bsmMoney(v[6]) && bsmMoney(v[7]) && bsmMoney(v[8]) && bsmMoney(v[9]) && bsmMoney(v[10]) && bsmMoney(v[11])
+    && v[0] is int && v[0] >= 0 && v[0] <= 1000000000 && v[1] is int && v[1] >= 0 && v[1] <= 1000000000 && v[2] is int && v[2] >= 0 && v[2] <= 1000000000 && v[3] is int && v[3] >= 0 && v[3] <= 1000000000 && v[4] is int && v[4] >= 0 && v[4] <= 1000000000 && v[5] is int && v[5] >= 0 && v[5] <= 1000000000 && v[6] is int && v[6] >= 0 && v[6] <= 1000000000 && v[7] is int && v[7] >= 0 && v[7] <= 1000000000 && v[8] is int && v[8] >= 0 && v[8] <= 1000000000 && v[9] is int && v[9] >= 0 && v[9] <= 1000000000 && v[10] is int && v[10] >= 0 && v[10] <= 1000000000 && v[11] is int && v[11] >= 0 && v[11] <= 1000000000
     && total == v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10] + v[11];
 }
 function bsmdeductions(m,total) {
   let v = m.values().concat([0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]);
   return m is map && m.keys().hasOnly(['tax','pfEmployee','pensionEmployee','ssfEmployee','cit','savingsGrowthEmployee','citPensionEmployee','teacherInsuranceEmployee','insuranceEmployee','healthInsuranceEmployee','accidentInsuranceEmployee','loan','pfLoan','citLoan','ssfLoan','otherDeduction'])
-    && bsmMoney(v[0]) && bsmMoney(v[1]) && bsmMoney(v[2]) && bsmMoney(v[3]) && bsmMoney(v[4]) && bsmMoney(v[5]) && bsmMoney(v[6]) && bsmMoney(v[7]) && bsmMoney(v[8]) && bsmMoney(v[9]) && bsmMoney(v[10]) && bsmMoney(v[11]) && bsmMoney(v[12]) && bsmMoney(v[13]) && bsmMoney(v[14]) && bsmMoney(v[15])
+    && v[0] is int && v[0] >= 0 && v[0] <= 1000000000 && v[1] is int && v[1] >= 0 && v[1] <= 1000000000 && v[2] is int && v[2] >= 0 && v[2] <= 1000000000 && v[3] is int && v[3] >= 0 && v[3] <= 1000000000 && v[4] is int && v[4] >= 0 && v[4] <= 1000000000 && v[5] is int && v[5] >= 0 && v[5] <= 1000000000 && v[6] is int && v[6] >= 0 && v[6] <= 1000000000 && v[7] is int && v[7] >= 0 && v[7] <= 1000000000 && v[8] is int && v[8] >= 0 && v[8] <= 1000000000 && v[9] is int && v[9] >= 0 && v[9] <= 1000000000 && v[10] is int && v[10] >= 0 && v[10] <= 1000000000 && v[11] is int && v[11] >= 0 && v[11] <= 1000000000 && v[12] is int && v[12] >= 0 && v[12] <= 1000000000 && v[13] is int && v[13] >= 0 && v[13] <= 1000000000 && v[14] is int && v[14] >= 0 && v[14] <= 1000000000 && v[15] is int && v[15] >= 0 && v[15] <= 1000000000
     && total == v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10] + v[11] + v[12] + v[13] + v[14] + v[15];
 }
 function bsmemployer(m,total) {
   let v = m.values().concat([0,0,0,0,0,0,0,0,0,0,0]);
   return m is map && m.keys().hasOnly(['pfEmployer','pensionEmployer','ssfEmployer','insuranceEmployer','teacherInsuranceEmployer','savingsGrowthEmployer','citPensionEmployer','healthInsuranceEmployer','accidentInsuranceEmployer','gratuityEmployer','otherEmployer'])
-    && bsmMoney(v[0]) && bsmMoney(v[1]) && bsmMoney(v[2]) && bsmMoney(v[3]) && bsmMoney(v[4]) && bsmMoney(v[5]) && bsmMoney(v[6]) && bsmMoney(v[7]) && bsmMoney(v[8]) && bsmMoney(v[9]) && bsmMoney(v[10])
+    && v[0] is int && v[0] >= 0 && v[0] <= 1000000000 && v[1] is int && v[1] >= 0 && v[1] <= 1000000000 && v[2] is int && v[2] >= 0 && v[2] <= 1000000000 && v[3] is int && v[3] >= 0 && v[3] <= 1000000000 && v[4] is int && v[4] >= 0 && v[4] <= 1000000000 && v[5] is int && v[5] >= 0 && v[5] <= 1000000000 && v[6] is int && v[6] >= 0 && v[6] <= 1000000000 && v[7] is int && v[7] >= 0 && v[7] <= 1000000000 && v[8] is int && v[8] >= 0 && v[8] <= 1000000000 && v[9] is int && v[9] >= 0 && v[9] <= 1000000000 && v[10] is int && v[10] >= 0 && v[10] <= 1000000000
     && total == v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10];
 }
 function bsmMonthKey(staff,period) {
@@ -158,15 +158,38 @@ function bsmGroupPath(mid,kind) {
   let gid = mid + '-' + kind;
   return /databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_month_groups/$(gid);
 }
-function bsmGroupAmounts(d,p) {
-  return d.basePlusGradePaisa is int
-    && d.basePlusGradePaisa == (p.schema == 'browser-fixed-salary-proposal-v1' ? p.fixedPaisa : p.monthlyPaisa)
-    && d.totalPaisa is int;
+function bsmAnchorPath(mid) {
+  return /databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_month_anchors/$(mid);
 }
-function bsmGroupKind(d,p) {
+match /accounting_salary_browser_month_anchors/{mid} {
+  function validAnchor() {
+    let d = request.resource.data;
+    let p = get(bspPath(d.proposalId)).data;
+    let r = get(bsmDecisionPath(d.proposalId)).data;
+    return d.keys().hasOnly(['schoolId','fiscalYear','monthId','proposalId','staffId','period','makerUid','approverUid','basePlusGradePaisa','paySchema','schema','createdAt'])
+      && d.schema == 'browser-salary-month-anchor-v1' && d.createdAt == request.time
+      && d.makerUid == request.auth.uid && bsmScope(d,mid)
+      && bsmApproved(d,p,r) && d.paySchema == p.schema
+      && d.basePlusGradePaisa is int
+      && d.basePlusGradePaisa == (p.schema == 'browser-fixed-salary-proposal-v1' ? p.fixedPaisa : p.monthlyPaisa)
+      && bspPair(d) && bspOpen() && bspStaff(d.staffId);
+  }
+  allow create: if loggedIn() && validAnchor();
+  allow get: if bspReader(resource.data);
+  allow list, update, delete: if false;
+}
+function bsmAnchorMatches(a,d) {
+  return a.schema == 'browser-salary-month-anchor-v1'
+    && a.schoolId == d.schoolId && a.fiscalYear == d.fiscalYear
+    && a.monthId == d.monthId && a.proposalId == d.proposalId
+    && a.staffId == d.staffId && a.period == d.period
+    && a.makerUid == d.makerUid && a.approverUid == d.approverUid
+    && a.basePlusGradePaisa == d.basePlusGradePaisa;
+}
+function bsmGroupKind(d,a) {
   return d.kind == 'earnings'
     ? bsmearnings(d.values,d.totalPaisa)
-      && (d.values.get('incentive',0)==0 || p.schema == 'browser-annex7-salary-proposal-v1')
+      && (d.values.get('incentive',0)==0 || a.paySchema == 'browser-annex7-salary-proposal-v1')
     : d.kind == 'deductions'
       ? bsmdeductions(d.values,d.totalPaisa)
         && !(d.values.get('cit',0)>0 && d.values.get('savingsGrowthEmployee',0)>0)
@@ -175,14 +198,13 @@ function bsmGroupKind(d,p) {
 match /accounting_salary_browser_month_groups/{gid} {
   function validGroup() {
     let d = request.resource.data;
-    let p = get(bspPath(d.proposalId)).data;
-    let r = get(bsmDecisionPath(d.proposalId)).data;
+    let a = get(bsmAnchorPath(d.monthId)).data;
     return d.keys().hasOnly(['schoolId','fiscalYear','monthId','proposalId','staffId','period','makerUid','approverUid','basePlusGradePaisa','kind','values','totalPaisa','reference','schema','createdAt'])
       && d.schema == 'browser-salary-month-group-v1' && d.createdAt == request.time
       && gid == d.monthId + '-' + d.kind && d.makerUid == request.auth.uid
-      && bsmScope(d,d.monthId) && bsmApproved(d,p,r)
-      && bsmGroupAmounts(d,p) && bsmGroupKind(d,p) && intakeText(d.reference,160)
-      && bspPair(d) && bspOpen() && bspStaff(d.staffId);
+      && d.totalPaisa is int && bsmAnchorMatches(a,d)
+      && bspPair(d) && bspOpen() && bspStaff(d.staffId)
+      && intakeText(d.reference,160) && bsmGroupKind(d,a);
   }
   allow create: if loggedIn() && validGroup();
   allow get: if bspReader(resource.data);

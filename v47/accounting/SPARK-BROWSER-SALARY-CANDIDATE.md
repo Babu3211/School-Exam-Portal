@@ -29,3 +29,6 @@ CI 47112967279 rejected valid group creation because the full previously verifie
 
 ### Compact sparse-map validation
 CI 47113565975 still exceeded the expression limit on valid earnings creation. Each component group now takes the actual values of its allowlisted map, zero-pads the list to its maximum permitted field count, validates every value as bounded integer paisa, and sums the padded list. Map iteration order does not affect the sum; unknown keys and invalid values remain denied. No role, scope or independent review check is removed. Diagnostic labels identify each valid group and summary in CI. This remains unverified until the new test passes.
+
+### Immutable monthly anchor
+CI 47114031039 pinpointed the first valid earnings group as still over the expression budget. The monthly anchor now verifies the approved proposal, exact period, staff, actors, amount and schema once. Each immutable component group checks the anchor plus live roles, control and staff, rather than repeatedly fetching and evaluating proposal and decision. The SDK saves/reconciles the anchor first, and the tests reject missing, wrong-amount, returned-proposal and wrong-actor anchors. Summary and review retain their existing gates. This is a candidate; no production write is enabled, and the new CI result is required.

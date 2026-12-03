@@ -279,6 +279,15 @@ try{
  // A summary cannot be saved until all immutable component records exist.
  const mg=kind=>sr+'accounting_salary_browser_month_groups/'+monthId+'-'+kind;
  const group=(kind,values,totalPaisa,o={})=>({schoolId:a,fiscalYear:'2083/84',monthId,proposalId:sid1,staffId:'synthetic-salary-staff',period:1,makerUid:'maker-1',approverUid:'head-1',basePlusGradePaisa:3000000,kind,values,totalPaisa,reference:'SYNTHETIC-GROUP',schema:'browser-salary-month-group-v1',createdAt:serverTimestamp(),...o});
+ const ma=id=>sr+'accounting_salary_browser_month_anchors/'+id;
+ const anchor=(o={})=>({schoolId:a,fiscalYear:'2083/84',monthId,proposalId:sid1,staffId:'synthetic-salary-staff',period:1,makerUid:'maker-1',approverUid:'head-1',basePlusGradePaisa:3000000,paySchema:'browser-fixed-salary-proposal-v1',schema:'browser-salary-month-anchor-v1',createdAt:serverTimestamp(),...o});
+ await no(setDoc(doc(mk,mg('earnings')),group('earnings',{dearness:100000},100000)));
+ for(const bad of [{proposalId:sid2},{basePlusGradePaisa:1},{paySchema:'browser-annex7-salary-proposal-v1'},{staffId:'missing'}])await no(setDoc(doc(mk,ma(monthId)),anchor(bad)));
+ await no(setDoc(doc(hd,ma(monthId)),anchor()));
+ console.log('Monthly valid anchor');
+ await yes(setDoc(doc(mk,ma(monthId)),anchor()));
+ await no(updateDoc(doc(mk,ma(monthId)),{basePlusGradePaisa:1}));
+ await no(deleteDoc(doc(mk,ma(monthId))));
  await no(setDoc(doc(mk,mp(monthId)),month()));
  for(const g of [group('earnings',{unknown:100000},100000),group('earnings',{incentive:100000},100000),group('earnings',{dearness:100000},1),group('earnings',{dearness:-1},-1),group('earnings',{dearness:1.5},1.5),group('earnings',{dearness:100000},100000,{proposalId:sid2}),group('earnings',{dearness:100000},100000,{basePlusGradePaisa:1})]){
   await no(setDoc(doc(mk,mg('earnings')),g));
@@ -313,6 +322,7 @@ try{
  const monthInput={schoolId:a,proposalId:sid1,period:2,earnings:{dearness:100000},deductions:{tax:10000,pfEmployee:300000},employer:{pfEmployer:300000},reference:'SYNTHETIC-RESUME'};
  const plan=buildMonthlyProposal(monthInput,await makerClient.read(a,sid1),'maker-1'),group0=plan.groups[0];
  const groupPath=sr+'accounting_salary_browser_month_groups/'+group0.monthId+'-'+group0.kind;
+ await yes(setDoc(doc(mk,ma(plan.anchor.monthId)),{...plan.anchor,createdAt:serverTimestamp()}));
  await yes(setDoc(doc(mk,groupPath),{...group0,createdAt:serverTimestamp()}));
  await assert.rejects(()=>monthClient.save({...monthInput,earnings:{dearness:100001}}));n++;
  assert.equal((await monthClient.save(monthInput)).monthId,plan.summary.monthId);n++;
