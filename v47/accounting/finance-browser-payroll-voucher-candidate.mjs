@@ -65,3 +65,33 @@ export function projectDirectPayrollVoucher({month:m,review:r,bankEvidence:b,ban
  if(assignedD!==m.deductionPaisa||assignedE!==m.employerPaisa||sum(lines.map(l=>l.debitPaisa))!==m.totalCostPaisa||sum(lines.map(l=>l.creditPaisa))!==m.totalCostPaisa)deny();
  return {format:'smss-direct-payroll-voucher-candidate-v1',schoolId:m.schoolId,fiscalYear:fy,monthId:m.monthId,voucherKey:base,date:b.depositDate,lines,totalDebitPaisa:m.totalCostPaisa,totalCreditPaisa:m.totalCostPaisa,bankCreditPaisa:m.netPaisa,remainingPayablesPaisa:add(m.deductionPaisa,m.employerPaisa),balanced:true,previewOnly:true,sourceRecordsIndependentlyVerified:false,officialMappingVerified:false,bankEvidenceExternallyVerified:false,postingAuthorized:false,paymentAuthorized:false,executionAllowed:false};
 }
+
+// Recompute from the immutable source records on every invocation. This is
+// a read-only settlement projection, not an instruction to remit funds.
+export function projectDirectPayrollSettlements(input,receipts=[]){
+ const salary=projectDirectPayrollVoucher(input),m=input.month;
+ if(!Array.isArray(receipts)||receipts.length>14)deny();
+ const byFund=new Map(),vouchers=[];
+ let settled=0;
+ for(const pair of receipts){
+  if(!exact(pair,['evidence','review']))deny();
+  const e=pair.evidence,r=pair.review;
+  if(!scoped(e,m)||e.schema!=='browser-salary-fund-evidence-v1'||e.staffId!==m.staffId||e.period!==m.period||!scoped(r,m)||r.schema!=='browser-salary-fund-evidence-review-v1'||r.decision!=='approve'||r.fundId!==e.fundId||r.evidenceId!==e.evidenceId||e.evidenceId!==salary.voucherKey+'-'+e.fundId||!ref(e.remittanceReference)||byFund.has(e.fundId))deny();
+  if(typeof e.depositDate!=='string'||!/^(2083-(0[4-9]|1[0-2])|2084-0[1-3])-(0[1-9]|[12][0-9]|3[0-2])$/.test(e.depositDate)||e.depositDate<salary.date)deny();
+  const f=FUND_SCHEDULES.find(x=>x.id===e.fundId);
+  if(!f||['loan','other','citLegacy'].includes(f.id))deny();
+  const employee=sum(f.employee.map(k=>m.deductions[k]??0)),employer=sum(f.employer.map(k=>m.employer[k]??0)),amount=add(employee,employer);
+  if(!amount||e.employeePaisa!==employee||e.employerPaisa!==employer||e.amountPaisa!==amount)deny();
+  const liability=salary.lines.find(x=>x.role==='payable:'+f.id);
+  // A distinct approved settlement bank may be configured for each fund.
+  const bank=input.chart.mappings.find(x=>x.role==='bank:remit:'+f.id);
+  if(!liability||liability.creditPaisa!==amount||!bank||!input.chart.accounts.some(a=>a.accountId===bank.accountId&&a.type==='bank'))deny();
+  const lines=[{...liability,debitPaisa:amount,creditPaisa:0},{role:bank.role,accountId:bank.accountId,economicCode:null,fundingSourceId:null,debitPaisa:0,creditPaisa:amount}];
+  byFund.set(f.id,amount);settled=add(settled,amount);
+  vouchers.push({voucherKey:e.evidenceId,date:e.depositDate,fundId:f.id,lines,totalDebitPaisa:amount,totalCreditPaisa:amount,expensePaisa:0,balanced:true,previewOnly:true,postingAuthorized:false,paymentAuthorized:false});
+ }
+ if(settled>salary.remainingPayablesPaisa)deny();
+ const outstanding=salary.lines.filter(x=>x.role.startsWith('payable:')&&!byFund.has(x.role.slice(8))).map(x=>({fundId:x.role.slice(8),accountId:x.accountId,amountPaisa:x.creditPaisa}));
+ if(sum(outstanding.map(x=>x.amountPaisa))!==salary.remainingPayablesPaisa-settled)deny();
+ return {format:'smss-direct-payroll-settlement-candidate-v1',schoolId:m.schoolId,fiscalYear:fy,monthId:m.monthId,salary,vouchers:vouchers.sort((a,b)=>a.date.localeCompare(b.date)||a.voucherKey.localeCompare(b.voucherKey)),outstanding,settledPaisa:settled,remainingPayablesPaisa:salary.remainingPayablesPaisa-settled,totalBankCreditPaisa:add(salary.bankCreditPaisa,settled),totalExpensePaisa:salary.totalDebitPaisa,previewOnly:true,officialMappingVerified:false,bankEvidenceExternallyVerified:false,postingAuthorized:false,paymentAuthorized:false,executionAllowed:false};
+}

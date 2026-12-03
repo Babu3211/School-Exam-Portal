@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {projectDirectPayrollVoucher as project} from './finance-browser-payroll-voucher-candidate.mjs';
+import {projectDirectPayrollVoucher as project,projectDirectPayrollSettlements as settle} from './finance-browser-payroll-voucher-candidate.mjs';
 const schoolId='000000001',fiscalYear='2083/84',monthId='2083-84-staff-01-r1',scope={schoolId,fiscalYear,monthId,makerUid:'maker',approverUid:'reviewer'};
 const month={...scope,schema:'browser-salary-month-proposal-v1',staffId:'staff',period:1,basePlusGradePaisa:3000000,earnings:{dearness:100000},deductions:{tax:10000,pfEmployee:300000},employer:{pfEmployer:300000},earningPaisa:100000,deductionPaisa:310000,employerPaisa:300000,grossPaisa:3100000,netPaisa:2790000,totalCostPaisa:3400000};
 const review={...scope,schema:'browser-salary-month-review-v1',decision:'approve'},bankEvidence={...scope,schema:'browser-salary-bank-evidence-v1',evidenceId:'2083-84-staff-01',staffId:'staff',period:1,amountPaisa:2790000,depositDate:'2083-04-30',bankReference:'synthetic bank reference'},bankReview={...scope,schema:'browser-salary-bank-evidence-review-v1',evidenceId:bankEvidence.evidenceId,decision:'approve'};
@@ -14,3 +14,14 @@ no({review:{...review,decision:'return'}});no({bankReview:{...bankReview,decisio
 const shared={...chart,mappings:chart.mappings.map(x=>x.role==='expense:dearness'?{...x,economicCode:'00001'}:x)};no({chart:shared});
 assert.equal(project({...input,chart:{...shared,budgets:shared.budgets.map(x=>x.economicCode==='00001'?{...x,availablePaisa:3100000}:x)}}).balanced,true);
 console.log('PASS direct payroll voucher candidate: approved revision and bank evidence, component-level account/funding mapping, shared budget, balanced debits/credits, unsafe mappings refused; NO POSTING');
+
+const settlementInput={...input,chart:{...chart,mappings:[...chart.mappings,row('bank:remit:epf','bank'),row('bank:remit:tax','bank')]}};
+const evidence=(fundId,employeePaisa,employerPaisa)=>({...scope,schema:'browser-salary-fund-evidence-v1',evidenceId:'2083-84-staff-01-'+fundId,staffId:'staff',period:1,fundId,employeePaisa,employerPaisa,amountPaisa:employeePaisa+employerPaisa,remittanceReference:'Synthetic remittance',depositDate:'2083-05-02'});
+const pair=e=>({evidence:e,review:{...scope,schema:'browser-salary-fund-evidence-review-v1',fundId:e.fundId,evidenceId:e.evidenceId,decision:'approve'}});
+const epf=pair(evidence('epf',300000,300000)),tax=pair(evidence('tax',10000,0));
+const initial=settle(settlementInput);assert.equal(initial.remainingPayablesPaisa,610000);assert.equal(initial.vouchers.length,0);
+const partial=settle(settlementInput,[epf]);assert.equal(partial.remainingPayablesPaisa,10000);assert.equal(partial.settledPaisa,600000);assert.equal(partial.totalExpensePaisa,3400000);assert.equal(partial.totalBankCreditPaisa,3390000);assert.deepEqual(partial.outstanding,[{fundId:'tax',accountId:'tax',amountPaisa:10000}]);assert.equal(partial.vouchers[0].lines[0].debitPaisa,600000);assert.equal(partial.vouchers[0].expensePaisa,0);
+const complete=settle(settlementInput,[tax,epf]);assert.equal(complete.remainingPayablesPaisa,0);assert.equal(complete.totalBankCreditPaisa,3400000);assert.equal(complete.totalExpensePaisa,3400000);assert.equal(complete.postingAuthorized,false);
+assert.deepEqual(complete,settle(settlementInput,[epf,tax]));
+assert.throws(()=>settle(input,[epf]));assert.throws(()=>settle(settlementInput,[epf,epf]));assert.throws(()=>settle(settlementInput,[{...epf,evidence:{...epf.evidence,employeePaisa:299999,employerPaisa:300001}}]));assert.throws(()=>settle(settlementInput,[{...epf,evidence:{...epf.evidence,depositDate:'2083-04-29'}}]));assert.throws(()=>settle(settlementInput,[{...epf,review:{...epf.review,decision:'return'}}]));assert.throws(()=>settle(settlementInput,[{...epf,review:{...epf.review,schoolId:'000000002'}}]));assert.throws(()=>settle(settlementInput,[{...epf,evidence:{...epf.evidence,monthId:'2083-84-staff-01'}}]));
+console.log('PASS direct payroll fund settlement candidate: exact separate contributions, approved evidence, deterministic unique vouchers, outstanding reconciliation, no duplicate expense or posting');
