@@ -87,3 +87,22 @@ const tampered=JSON.parse(envelope);tampered.tag=Buffer.alloc(16).toString('base
 const plain=JSON.parse(makeActivatedSalaryEvidenceRehearsal(backupArgs));plain.documents.push(plain.documents[0]);assert.throws(()=>previewActivatedSalaryEvidenceRecovery({...scope,backupText:JSON.stringify(plain),targetDocuments:new Map()}));
 assert.throws(()=>sealActivatedSalaryEvidenceRehearsal({...backupArgs,documents:stripped,privateKey}));
 console.log('PASS encrypted activated salary evidence rehearsal: scope/key/tamper/duplicate and nonempty target refusal, no actual restore');
+
+import {calculatePrivateProductionMonthlySalary} from './finance-private-production-monthly-calculation.mjs';
+data.set(paths.config,actualConfig);
+data.set(paths.receipts+'/draft1',p.receipt);
+const monthlyRequest={...scope,expectedRevision:1,input:{staffId:'staff1',month:'2083-08',reference:'Synthetic monthly preview',profileId:'draft1',profileVersion:1,period:{unit:'days',fullUnits:30,paidUnits:15,reference:'Synthetic attendance'},adjustments:[{componentId:'loan',method:'fixed',amountPaisa:100000,prorate:false,reference:'Synthetic advance',month:'2083-08'}]}};
+const calcArgs={...readArgs,request:monthlyRequest};
+const calc=await calculatePrivateProductionMonthlySalary(calcArgs);
+assert.equal(reads,8);assert.equal(calc.row.basicPaisa,1500000);assert.equal(calc.row.netPaisa,1400000);assert.equal(calc.row.deductionPaisa,100000);
+for(const key of ['statutoryRatesVerified','policyEvidenceVerified','backupEvidenceVerified','executionAllowed','postingAuthorized','paymentAuthorized'])assert.equal(calc[key],false);
+for(const request of [{...monthlyRequest,expectedRevision:0},{...monthlyRequest,input:{...monthlyRequest.input,basicPaisa:1}},{...monthlyRequest,input:{...monthlyRequest.input,funding:[]}},{...monthlyRequest,input:{...monthlyRequest.input,adjustments:[{...monthlyRequest.input.adjustments[0],month:'2083-09'}]}},{...monthlyRequest,input:{...monthlyRequest.input,adjustments:[{...monthlyRequest.input.adjustments[0],componentId:'grade'}]}},{...monthlyRequest,input:{...monthlyRequest.input,period:{...monthlyRequest.input.period,paidUnits:31}}}])await assert.rejects(()=>calculatePrivateProductionMonthlySalary({...calcArgs,request}));
+await assert.rejects(()=>calculatePrivateProductionMonthlySalary({...calcArgs,auth:checkerAuth}));
+for(const changed of [{...staff,status:'inactive'},{...staff,appointmentType:'relief'},{...staff,schoolId:'000000075'}]){
+ data.set(paths.school+'/staff/staff1',changed);await assert.rejects(()=>calculatePrivateProductionMonthlySalary(calcArgs));
+}
+data.set(paths.school+'/staff/staff1',staff);
+data.delete(paths.receipts+'/draft1');await assert.rejects(()=>calculatePrivateProductionMonthlySalary(calcArgs));
+data.set(paths.receipts+'/draft1',p.receipt);
+assert.equal(data.get(paths.config).revision,1);
+console.log('PASS private production monthly calculation: approved amounts, partial days and adjustment, eight reads, current staff verification and no posting');
