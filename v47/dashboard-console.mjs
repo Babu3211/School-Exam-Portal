@@ -136,7 +136,7 @@ function lock(){
  $('dashboardSchoolEnglish').textContent=verified?.profile?.nameEnglish??'';
  $('dashboardSchoolAddress').textContent=[verified?.profile?.addressNepali,verified?.profile?.addressEnglish].filter(Boolean).join(' · ');
  $('dashboardRole').textContent=signedIn?roleLabel:'';
- $('dashboardBuild').textContent=signedIn?$('portalBuild').textContent:'';
+ $('dashboardBuild').textContent=signedIn?$('portalBuild').textContent.replace(/^Build\s*/i,'· '):'';
  $('sidebarMarksEntry').textContent=verified?.role==='teacher'?'Assigned Class Marks — Draft':verified?.role==='viewer'?'Marks Entry — Read-only':'Marks Entry — Class Draft / Review';
  for(const tile of document.querySelectorAll('.quick-action[href="./marks-entry.html"]')){const state=tile.querySelector('.tile-state');if(state)state.textContent=verified?.role==='teacher'?'Assigned Class / Draft':verified?.role==='viewer'?'Read-only':'Class Draft / Review';tile.setAttribute('aria-label',verified?.role==='teacher'?'Marks Entry (Assigned Class Draft)':verified?.role==='viewer'?'Marks Entry (Read-only)':'Marks Entry (Class Draft / Review)');}
  const displayName=auth?.currentUser?.uid===verified?.uid&&typeof auth?.currentUser?.displayName==='string'?auth.currentUser.displayName.trim().slice(0,100):'';

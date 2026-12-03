@@ -223,3 +223,5 @@ jobs:
 # Preserve the existing shared-session help contract while clarifying ledger navigation.
 
 # Validate explicit historical report selection and authenticated dashboard build display; preview only.
+
+# Preserve compact header at 1024px while displaying the deployed build in the authenticated version chip.
