@@ -228,6 +228,22 @@ try{
    assert.equal(await page.evaluate(()=>{const ids=['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'];return ids.every((id,i)=>i===0||document.getElementById(ids[i-1]).compareDocumentPosition(document.getElementById(id))&Node.DOCUMENT_POSITION_FOLLOWING)}),true,'V46 sections before V47 extras');
    assert.equal(await assessmentQuick.locator('.module-icon').isVisible(),true);
    assert.equal(await assessmentQuick.locator('.module-icon').textContent(),'📝');
+   // The owner observed invisible icons on the actual phone. Check computed
+   // artwork, not merely presence of the icon's text/span.
+   for(const selector of ['a[href="./grade-sheet.html"]','a[href="./marks-entry.html#settingsCreateArea"]','span[data-quick-style="7"]']){
+    const icon=page.locator('.quick-links[aria-label="Daily school work"] '+selector+' .module-icon');
+    assert.equal(await icon.count(),1);
+    assert.match(await icon.evaluate(el=>getComputedStyle(el).backgroundImage),/data:image\/svg\+xml/);
+   }
+   // Empty historical chart must not reserve plot space; a populated chart
+   // still uses the original graph layout. No database changes in this check.
+   assert.equal(await page.locator('#dashboardResultBars').evaluate(el=>{
+    const probe=el.cloneNode(false);probe.removeAttribute('aria-hidden');
+    const wrapper=document.createElement('div');wrapper.style.position='absolute';
+    wrapper.style.visibility='hidden';wrapper.append(probe);document.body.append(wrapper);
+    try{return getComputedStyle(probe).display==='none'}finally{wrapper.remove()}
+   }),true);
+
    assert.equal(await page.locator('.extra-modules[open]').count(),0);
    assert.equal(await page.locator('.extra-modules').count(),3);
    assert.equal(await page.locator('.assessment-table-wrap').isVisible(),false);
@@ -413,8 +429,9 @@ try{
    await page.goto(origin+'/teacher-assigned-class.html?schoolId='+sid);
    await wait(page,()=>!document.getElementById('login').disabled);
    await page.locator('#email').fill(email(teacherUid));await page.locator('#password').fill(password);
-   await page.locator('#login').click();await wait(page,()=>!document.getElementById('work').hidden);
-   await page.locator('#classId').selectOption('1');await page.locator('#draftTerm').selectOption('weekly');await page.locator('#loadAssignments').click();
+   await page.locator('#login').click();await wait(page,()=>!document.getElementById('work').hidden&&!document.getElementById('loadAssignments').disabled&&document.getElementById('classId').value==='1');
+   assert.equal(await page.locator('#classId').inputValue(),'1','Initial teacher class comes from active duty');
+   await page.locator('#draftTerm').selectOption('weekly');await page.locator('#loadAssignments').click();
    await wait(page,()=>document.getElementById('message').textContent.includes('Settings बाँकी छ'));
    assert.equal(await page.locator('#subjectId option[value="math"]').count(),0,'Assigned subject without selected-term Settings is not an entry subject');
    await page.locator('#draftTerm').selectOption('final');await page.locator('#loadAssignments').click();
@@ -1381,11 +1398,27 @@ try{
    if(role!=='school_admin')assert.equal(await page.locator('[data-required-role="school_admin"][aria-disabled="false"]').count(),0);
    assert.equal(await page.locator('[data-required-role="teacher"][aria-disabled="false"]').count(),role==='teacher'?3:0);
    if(role==='teacher'){
-    await page.locator('.quick-action[href="./teacher-assigned-class.html"]').click();
+    assert.match(await page.locator('.quick-action[href="./marks-entry.html"]').getAttribute('aria-label'),/Assigned Class Draft/);
+    await page.locator('.quick-action[href="./marks-entry.html"]').click();
     await wait(page,()=>location.pathname.endsWith('/teacher-assigned-class.html')&&!document.getElementById('work')?.hidden);
     assert.equal(await page.locator('#schoolId').inputValue(),school.sid);
     assert.equal(await page.locator('#password').inputValue(),'');
+    assert.equal(await page.locator('#draftTerm').inputValue(),'1st');
    }
+   // All verified school roles may read Manage Exam; only Admin may create.
+   // No exam mutation: exercise the actual shared-session module.
+   await page.goto(origin+'/exams.html?schoolId='+school.sid);
+   await wait(page,()=>!document.getElementById('work').hidden&&document.getElementById('message').textContent.startsWith('परीक्षा अवधि:'));
+   assert.equal(await page.locator('#create').isDisabled(),role!=='school_admin');
+   assert.equal(await page.locator('#term').isDisabled(),role!=='school_admin');
+   assert.equal(await page.locator('#term').inputValue(),'1st');
+   assert.match(await page.locator('#examRoleNotice').textContent(),role==='school_admin'?/School Admin/:/Read-only/);
+   const marksLink=new URL(await page.locator('#examMarksLink').getAttribute('href'));
+   assert.equal(marksLink.searchParams.get('schoolId'),school.sid);
+   assert.ok(marksLink.pathname.endsWith(role==='teacher'?'/teacher-assigned-class.html':'/marks-entry.html'));
+   await page.locator('#refresh').click();
+   await wait(page,()=>!document.getElementById('refresh').disabled&&document.getElementById('message').textContent.startsWith('परीक्षा अवधि:'));
+   console.log('PASS Manage Exam shared session, scoped records and role-limited controls: '+role);
    await report(page,school,role);assert.deepEqual(errors,[]);
    if(role==='school_admin'){
     await page.goto(origin+'/grade-sheet.html');

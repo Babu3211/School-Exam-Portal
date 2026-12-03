@@ -25,3 +25,5 @@ jobs:
         env:
           V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
         run: node v47/diagnostics/check-live-school-login.mjs
+
+# Post-freeze cutover checkpoint: independent source parity 46681113355 / 143571312151. Refresh existing verification only; no publication or production deployment.

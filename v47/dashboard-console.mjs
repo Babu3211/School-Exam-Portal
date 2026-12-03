@@ -114,6 +114,7 @@ function lock(){
  $('sidebarSchoolName').textContent=verified?.profile?.nameEnglish||'SMSS Exam Portal';
  $('dashboardSchoolAddress').textContent=[verified?.profile?.addressNepali,verified?.profile?.addressEnglish].filter(Boolean).join(' · ');
  $('dashboardRole').textContent=signedIn?roleLabel:'';
+ for(const tile of document.querySelectorAll('.quick-action[href="./marks-entry.html"]')){const state=tile.querySelector('.tile-state');if(state)state.textContent=verified?.role==='teacher'?'Assigned Class / Draft':verified?.role==='viewer'?'Read-only':'Class Draft / Review';tile.setAttribute('aria-label',verified?.role==='teacher'?'Marks Entry (Assigned Class Draft)':verified?.role==='viewer'?'Marks Entry (Read-only)':'Marks Entry (Class Draft / Review)');}
  const displayName=auth?.currentUser?.uid===verified?.uid&&typeof auth?.currentUser?.displayName==='string'?auth.currentUser.displayName.trim().slice(0,100):'';
  $('dashboardGreeting').textContent=signedIn?'नमस्ते '+(displayName||roleLabel)+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।':'';
  $('dashboardWelcome').textContent='Welcome to Exam Management Portal';
@@ -365,6 +366,8 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
   const school=await readDocument('schools/'+current.schoolId);
   if(verified!==current||school?.active!==true)throw Error('School inactive');
   const destination=new URL(link.getAttribute('href'),location.href);
+  // Main Marks Entry is role-aware; the destination still verifies membership and duty.
+  if(session.role==='teacher'&&destination.origin===location.origin&&destination.pathname.endsWith('/marks-entry.html')&&!destination.hash)destination.pathname=destination.pathname.replace(/marks-entry\.html$/,'teacher-assigned-class.html');
   if(destination.origin!==location.origin)throw Error('External navigation blocked');
   destination.searchParams.set('schoolId',current.schoolId);
   location.assign(destination.href);
@@ -425,11 +428,11 @@ $('progressLoad').onclick=async()=>{
   }
   if(result.resultSummary){
    const s=result.resultSummary;
-   for(const node of document.querySelectorAll('[data-result-total]')){const k=node.dataset.resultTotal,v=s[k];node.textContent=v===null?'—':k==='records'?String(v):v.toFixed(1)+(k==='percent'?'%':'')}
+   for(const node of document.querySelectorAll('[data-result-total]')){const k=node.dataset.resultTotal,v=s[k];node.textContent=k==='records'?String(v):s.included===0||v===null?'—':v.toFixed(1)+(k==='percent'?'%':'')}
    const max=Math.max(1,...s.subjects.map(r=>r.percent));
    for(const r of s.subjects){const item=document.createElement('div');item.className='analytics-bar-item';const value=document.createElement('b');value.textContent=r.percent.toFixed(1)+'%';const track=document.createElement('div');track.className='analytics-bar-track';const bar=document.createElement('div');bar.className='analytics-bar-fill';bar.style.height=(r.percent?Math.max(3,r.percent/max*100):0)+'%';if(!r.percent)bar.style.minHeight='0';track.append(bar);const label=document.createElement('small');label.textContent=r.label;item.append(value,track,label);$('dashboardResultBars').append(item)}
    $('dashboardResultSummary').hidden=false;
-   $('dashboardResultStatus').textContent='छानिएको कक्षा र Term का पुराना अङ्क अभिलेख: '+s.included+' समावेश, '+s.excluded+' समावेश नभएका। आधिकारिक ग्रेड वा GPA होइन।';
+   $('dashboardResultStatus').textContent=s.included===0?'छानिएको कक्षा र Term का '+s.records+' पुराना अभिलेख भेटिए। साधारण अङ्कको गणनाका लागि कुनै प्रमाणित अभिलेख समावेश भएन; यो शून्य प्राप्ताङ्क होइन। सिकाइ उपलब्धिका लागि Assessment (1–5) हेर्नुहोस्।': 'छानिएको कक्षा र Term का पुराना अङ्क अभिलेख: '+s.included+' समावेश, '+s.excluded+' समावेश नभएका। आधिकारिक ग्रेड वा GPA होइन।';
   }else $('dashboardResultStatus').textContent='छानिएको कक्षा र Term का पुराना अङ्क अभिलेखबाट पुष्टि भएको सारांश उपलब्ध छैन।';
   $('dashboardAttendanceDate').textContent=date;
   if(result.attendanceSummary){

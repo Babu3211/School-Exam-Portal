@@ -25,3 +25,9 @@ for(const [code,expected] of [['smss/report-settings-missing',/Assessment Settin
  assert.match(message,expected);assert.match(message,/Historical Reference/);assert.doesNotMatch(message,/private technical/);
 }
 console.log('PASS explicit Nepali report readiness guidance, no technical details or automatic fallback');
+
+// Missing or ambiguous persisted full marks must never be guessed.
+assert.match(neError({code:'smss/no-exam-settings',message:'private data'}),/सही पूर्णाङ्कसहित Settings सिर्जना/);
+assert.match(neError({code:'smss/duplicate-exam-settings',message:'private data'}),/अङ्क प्रविष्टि रोकिएको छ/);
+for(const code of ['smss/no-exam-settings','smss/duplicate-exam-settings'])assert.doesNotMatch(neError({code,message:'private data'}),/private data/);
+console.log('PASS missing and duplicate examination settings guidance; no technical data disclosure');

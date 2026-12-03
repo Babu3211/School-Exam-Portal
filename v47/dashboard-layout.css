@@ -867,3 +867,12 @@ html,body{max-width:100%;margin:0}
 @media(max-width:380px){
  .verified-school .portal-sidebar #schoolModuleNavigation{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Real iPhone acceptance: keep empty historical chart from occupying screen;
+   preserve expanded navigation and all V46-style populated charts. */
+.verified-school #dashboardResultBars:empty{display:none}
+.verified-school #dashboardResultSummary:has(#dashboardResultBars:empty) #dashboardResultChartHeading{display:none}
+@media(max-width:700px){
+ .verified-school #dashboardMetricCards .metric-card{padding-left:47px}
+ .verified-school #dashboardMetricCards .metric-card::before{width:25px;height:25px;left:8px;font-size:20px}
+}

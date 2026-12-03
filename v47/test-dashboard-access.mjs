@@ -92,7 +92,7 @@ assert.equal(quickIcons.length,14,'All quick menu actions have familiar V46-styl
 const dailyMenu=html.slice(html.indexOf('aria-label="Daily school work"'),html.indexOf('id="dashboardMetricCards"'));
 assert.equal((dailyMenu.match(/class="quick-action\b/g)??[]).length,14);
 assert.equal((dailyMenu.match(/class="module-icon\b/g)??[]).length,14);
-assert.match(dailyMenu,/<span class="quick-action locked" aria-disabled="true"><span class="module-icon" aria-hidden="true">📝<\/span>Question Paper Builder/);
+assert.match(dailyMenu,/<span data-quick-style="7" class="quick-action locked" aria-disabled="true"><span class="module-icon" aria-hidden="true">📝<\/span>Question Paper Builder/);
 assert.match(dailyMenu,/<a data-school-module data-required-role="school_admin"[^>]*href="\.\/marks-entry\.html#settingsCreateArea"/);
 for(const id of ['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))??[]).length,1);
 const originalOrder=['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'];

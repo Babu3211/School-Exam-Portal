@@ -17,6 +17,7 @@ import {verifyTeacherAttendanceDuty} from './verified-teacher-attendance-duty.mj
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
 import {loadDisplayClassRoster} from './draft-roster-source.mjs';
 import {validateSchoolId} from './school-paths.mjs';
+import {SCHOOL_CLASSES} from './class-catalog.mjs';
 const requestedSchool=new URL(location.href).searchParams.get('schoolId');
 const $=id=>document.getElementById(id);
 let auth,authSdk,api,db,actor=null,schoolId=null,epoch=0,selectionEpoch=0,busy=false;
@@ -45,38 +46,48 @@ $('login').onclick=async()=>{
   actor={uid:session.uid,role:'teacher',active:true,schoolId:id};if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}schoolId=id;$('work').hidden=false;message('शिक्षकको लगइन सफल भयो। आफ्नो कक्षा र विषय छान्नुहोस्।');
  }catch(e){if(request===epoch){clear();const failedEpoch=epoch;try{await authSdk.signOut(auth)}catch{}if(epoch===failedEpoch){lock(false);message('लगइन असफल: '+neError(e))}}}
  finally{if(request===epoch)lock(false)}
+ if(request===epoch&&actor)await loadAssignedSubjects(true);
 };
 $('logout').onclick=async()=>{if(busy)return;lock(true);clear();try{await authSdk.signOut(auth);message('सफलतापूर्वक लगआउट भयो।')}catch(e){message('लगआउट असफल: '+neError(e))}finally{lock(false)}};
 $('classId').addEventListener('change',()=>{clearTeacherDraft();$('students').replaceChildren();$('count').textContent='';$('subjectId').replaceChildren();selectionEpoch++;if(!busy)lock(false)});
 $('subjectId').addEventListener('change',()=>{clearTeacherDraft();$('students').replaceChildren();$('count').textContent='';selectionEpoch++;if(!busy)lock(false)});
-$('loadAssignments').onclick=async()=>{
+$('loadAssignments').onclick=()=>loadAssignedSubjects(false);
+async function loadAssignedSubjects(chooseInitialClass){
  if(busy||!actor)return;
- const request=epoch,selection=selectionEpoch,uid=actor.uid,id=schoolId,classId=$('classId').value,examId=$('draftTerm').value;
+ const request=epoch,selection=selectionEpoch,uid=actor.uid,id=schoolId,examId=$('draftTerm').value;
+ let classId=$('classId').value;
  clearTeacherDraft();$('subjectId').replaceChildren();$('students').replaceChildren();$('count').textContent='';lock(true);
  const revalidate=async()=>{if(request!==epoch||selection!==selectionEpoch||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==id||classId!==$('classId').value||examId!==$('draftTerm').value)throw new Error('School session or selection changed');await verifiedSession(uid,id)};
  try{
+  if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');
   await revalidate();
-  const seen=new Set(),subjects=[];
+  const seen=new Set(),duties=[];
   let cursor=null,pages=0;
   do{
    const constraints=[api.where('uid','==',uid),api.orderBy('__name__'),api.limit(100)];
    if(cursor)constraints.push(api.startAfter(cursor));
-   const snap=await api.getDocs(api.query(api.collection(db,'schools',id,'teacher_assignments'),...constraints));
+   const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',id,'teacher_assignments'),...constraints));
    await revalidate();
    if(!Array.isArray(snap?.docs)||snap.docs.length>100)throw new Error('Invalid teacher assignment page');
    if(++pages>20)throw new Error('Teacher assignment pagination limit exceeded');
    for(const document of snap.docs){
     const data=document.data();
     if(!document.id||document.id!==id+':'+uid+':'+data.classId+':'+data.subjectId||data.uid!==uid||data.schoolId!==id)throw new Error('Cross-school or forged teacher assignment');
-    if(data.active!==true||data.classId!==classId||data.subjectId==='attendance')continue;
-    if(seen.has(data.subjectId))throw new Error('Duplicate active teacher subject assignment');
-    seen.add(data.subjectId);subjects.push(data.subjectId);
+    if(data.active!==true)continue;
+    if(!SCHOOL_CLASSES.includes(data.classId)||typeof data.subjectId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(data.subjectId)||seen.has(document.id))throw Error('Invalid active teacher assignment');
+    seen.add(document.id);duties.push(data);
    }
-   if(subjects.length>300)throw new Error('Too many assigned subjects');
+   if(duties.length>300)throw new Error('Too many assigned duties');
    const next=snap.docs.length===100?snap.docs.at(-1):null;
    if(next&&next.id===cursor?.id)throw new Error('Teacher assignment pagination stalled');
    cursor=next;
   }while(cursor);
+  await revalidate();
+  if(chooseInitialClass){
+   const first=SCHOOL_CLASSES.find(cls=>duties.some(d=>d.classId===cls&&d.subjectId!=='attendance'))??SCHOOL_CLASSES.find(cls=>duties.some(d=>d.classId===cls));
+   if(first){$('classId').value=first;classId=first;}
+  }
+  const subjects=duties.filter(d=>d.classId===classId&&d.subjectId!=='attendance').map(d=>d.subjectId);
   const verified=[];let missingSettings=0;
   const serverApi={...api,getDoc:api.getDocFromServer,getDocs:api.getDocsFromServer};
   for(const subjectId of subjects){
@@ -94,11 +105,12 @@ $('loadAssignments').onclick=async()=>{
   for(const subject of verified.sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'})||a.id.localeCompare(b.id))){
    const option=document.createElement('option');option.value=subject.id;option.textContent=subject.name;$('subjectId').append(option);
   }
+  if(verified.length===1)$('subjectId').value=verified[0].id;
   $('load').disabled=true;
-  message(verified.length+' तोकिएका विषय छानिएको Term का Assessment Settings बाट पढियो। '+(missingSettings?missingSettings+' तोकिएका विषयको Settings बाँकी छ। ':'')+'विषय छानेर कक्षा लोड गर्नुहोस्।');
+  message(verified.length+' तोकिएका विषय छानिएको Term का Assessment Settings बाट पढियो। '+(missingSettings?missingSettings+' तोकिएका विषयको Settings बाँकी छ। ':'')+'विषय छानेर Load Complete Class Draft थिच्नुहोस्।');
  }catch(e){if(request===epoch&&selection===selectionEpoch){$('subjectId').replaceChildren();message('तोकिएको विषय लोड भएन: '+neError(e))}}
  finally{if(request===epoch)lock(false)}
-};
+}
 $('load').onclick=async()=>{
  if(busy||!actor)return;
  const request=epoch,selection=selectionEpoch,uid=actor.uid,id=schoolId,classId=$('classId').value,subjectId=$('subjectId').value.trim();
@@ -116,7 +128,7 @@ $('load').onclick=async()=>{
    for(const value of [studentDisplayName(student),student.class,student.id]){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}
    fragment.append(tr);
   }
-  $('students').append(fragment);$('count').textContent=roster.count+' assigned-class students (read-only)';message('विद्यार्थी सूची लोड भयो। यो पृष्ठबाट अंक Save गर्न मिल्दैन।');
+  $('students').append(fragment);$('count').textContent=roster.count+' assigned-class students (read-only)';message('विद्यार्थी सूची लोड भयो। Load Complete Class Draft बाट निजी मस्यौदा भर्न मिल्छ। आधिकारिक अङ्क प्रकाशन हुँदैन।');
  }catch(e){if(request===epoch&&selection===selectionEpoch){$('students').replaceChildren();$('count').textContent='';message('अनुमति छैन वा विद्यार्थी सूची उपलब्ध भएन: '+neError(e))}}
  finally{if(request===epoch)lock(false)}
 };

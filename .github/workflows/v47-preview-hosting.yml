@@ -55,6 +55,12 @@ jobs:
       - name: Verify first-release navigation scope and read-only report routes
         run: |
           node v47/test-dashboard-access.mjs
+          node v47/test-class-mark-ui.mjs
+          node v47/test-teacher-assigned-class-ui.mjs
+          node v47/test-exam-history.mjs
+          node v47/test-exam-term-service.mjs
+          node v47/test-console-integration.mjs
+          node v47/test-exam-screen-contract.mjs
           node v47/test-primary-assessment-class-entry.mjs
           test -f v47/dist/primary-assessment-class-entry.mjs
           grep -q 'id="teacherMatrixArea"' v47/dist/primary-assessment.html
@@ -146,3 +152,19 @@ jobs:
           echo 'Parent 827aa40 Browser 46563066879 passed simultaneous Teacher Draft revision and exact Admin Draft snapshot change refusal within the private review transaction, including cancel, confirm, repeat, unchanged official pointer and incomplete Settings grade refusal. Refresh isolated preview after passing current-head security and browser gates; no official publication.' >> "$GITHUB_STEP_SUMMARY"
 
           echo 'Current-source preview refresh additionally requires the live Rules fingerprint match. Production release gate remains blocked; preview is not an operational cutover or official publication.' >> "$GITHUB_STEP_SUMMARY"
+
+# 2026-12-02 cutover preflight: refresh independent evidence after verified academic catch-up (426 marks, 19 attendance, 600 source CDC). No production deployment or data writes.
+
+# Temporary V46 maintenance authorized 2026-12-02; refresh preview at this exact branch head. No production V47 release.
+
+# 2026-12-02: refresh after source freeze and show checked-out build revision on the actual preview UI. Existing rules, emulator and stale-head checks remain mandatory.
+
+# 2026-12-02 actual owner iPhone Admin login succeeded; 192 students, 25 staff, 74 subjects, 10 active classes and 603 saved CDC observations shown. Refresh only after current-source mixed daily attendance, separate leave, empty historical result and icon browser checks pass. No production or official result authorization.
+
+# Owner phone feedback: primary Teacher Marks Entry shortcut opens assigned-class Draft workspace after verified role check; First Term is the default. Refresh current head only, with all prior gates intact.
+
+# Current source: automatically choose first active assigned class and read verified term subjects after teacher sign-in; single configured subject preselected; no automatic marks save. All preview gates remain mandatory.
+
+# 2026-12-03: prior preview 46926981660 passed at 5f72419; separate security run 46949084828 passed after First Term selector assertion correction. Refresh with shared-session Manage Exam read access and Admin-only create; require all existing gates plus explicit exam/teacher UI and term tests. Preview only, no production or database changes.
+
+# 2026-12-03: 72faf01382feac9d006ca8df8efc503076793621 passed all 12 non-release workflows, including browser run 46952626078 (School Admin, Teacher, Viewer Manage Exam read scope and Admin-only create across two synthetic schools), isolated unit/security 46952626003 and full-v47 job 143717951436. Feature-parity and release-readiness remain blocked. Refresh isolated preview only after exact-current-source checks; no production cutover or database writes.

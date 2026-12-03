@@ -2,6 +2,7 @@ import {resolveScopedReportExam} from './scoped-legacy-report-exam.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {SCHOOL_CLASSES} from './class-catalog.mjs';
 import {validateAttendance} from './attendance-service.mjs';
+import {prepareLegacyAttendance} from './legacy-attendance-history.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
 import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -28,19 +29,50 @@ export function summarizeDashboardWork({schoolId,classId,term,date,manifests,sub
   if(seen.size!==history.length||history.some(m=>!selected.includes(m.studentId))||new Set(history.map(m=>m.examId)).size>1)return {label:s.name,state:'unknown',message:'पुराना अङ्कको मिलान आवश्यक'};
   return {label:s.name,state:history.length?'unknown':'pending',message:history.length?'पुराना अङ्क अभिलेख '+seen.size+'/'+selected.length+' — प्रमाणीकरण बाँकी':'पुराना अङ्क वा प्रमाणित Draft भेटिएन'};
  });
- const attendanceTotals={students:0,present:0,absent:0,pending:0};
+ // The same date query returns V47 individual entries and intact V46 batches.
+ // Validate legacy batch totals with the existing historical reader. Daily and
+ // subject attendance are never combined, leave is not absence, and overlapping
+ // daily records fail closed rather than choosing an unverified source.
+ const daily=[],badClasses=new Set();let unscopedInvalid=false;
+ const legacyClass=value=>{
+  if(typeof value!=='string')return null;
+  const normalized=value.normalize('NFC').trim().replace(/[०-९]/g,d=>String('०१२३४५६७८९'.indexOf(d))).replace(/^(?:class|कक्षा)\s*/i,'');
+  return SCHOOL_CLASSES.includes(normalized)?normalized:null;
+ };
+ for(const r of attendance){
+  if(r.date!==date){unscopedInvalid=true;continue}
+  const legacy=['students','className','attendanceType'].some(k=>Object.hasOwn(r,k));
+  if(!legacy){
+   if(!SCHOOL_CLASSES.includes(r.class)){unscopedInvalid=true;continue}
+   try{validateAttendance(r);daily.push({class:r.class,studentId:r.studentId,status:r.present?'present':'absent'})}catch{badClasses.add(r.class)}
+   continue;
+  }
+  // Explicit subject-only batches do not contribute to daily totals.
+  if(r.attendanceType==='subject'&&!Object.hasOwn(r,'present')&&!Object.hasOwn(r,'studentId'))continue;
+  const cls=legacyClass(r.className);
+  if(!cls){unscopedInvalid=true;continue}
+  try{
+   if(r.attendanceType!=='daily'||String(r.academicYear)!=='2083'||Object.hasOwn(r,'present')||Object.hasOwn(r,'studentId')||r.class!==undefined&&r.class!==cls)throw Error('Legacy scope');
+   const parsed=prepareLegacyAttendance({schoolId,date,docs:[{id:r.id,data:()=>r}]});
+   if(parsed.batches.length!==1)throw Error('Legacy daily batch required');
+   for(const s of parsed.batches[0].students)daily.push({class:cls,studentId:s.studentId,status:s.status});
+  }catch{badClasses.add(cls)}
+ }
+ const attendanceTotals={students:0,present:0,absent:0,leave:0,pending:0};
  const attendanceIds=new Set();
- let attendanceVerified=Array.isArray(manifests)&&manifests.length===SCHOOL_CLASSES.length&&new Set(manifests.map(m=>m.classId)).size===SCHOOL_CLASSES.length&&attendance.every(r=>SCHOOL_CLASSES.includes(r.class)&&r.date===date);
+ let attendanceVerified=!unscopedInvalid&&Array.isArray(manifests)&&manifests.length===SCHOOL_CLASSES.length&&new Set(manifests.map(m=>m.classId)).size===SCHOOL_CLASSES.length;
  const attendanceRows=SCHOOL_CLASSES.map(cls=>{
   const ids=roster(cls);if(ids===null){attendanceVerified=false;return {label:'Class '+cls,state:'unknown',message:'विद्यार्थी सूची पुष्टि बाँकी'}};
   for(const id of ids){if(attendanceIds.has(id))attendanceVerified=false;attendanceIds.add(id)}
-  const records=attendance.filter(r=>r.class===cls&&r.date===date);
-  if(!ids.length&&!records.length)return null;
-  const seen=new Set();let valid=true;
-  for(const r of records){try{validateAttendance(r);if(!ids.includes(r.studentId)||seen.has(r.studentId))throw Error('Mismatch');seen.add(r.studentId)}catch{valid=false}}
+  const records=daily.filter(r=>r.class===cls);
+  if(!ids.length&&!records.length&&!badClasses.has(cls))return null;
+  const seen=new Set();let valid=!badClasses.has(cls);
+  for(const r of records){if(!ids.includes(r.studentId)||seen.has(r.studentId))valid=false;seen.add(r.studentId)}
   if(!valid){attendanceVerified=false;return {label:'Class '+cls,state:'unknown',message:'अभिलेख मिलान आवश्यक'}};
-  const count=seen.size,present=records.filter(r=>r.present===true).length;
-  attendanceTotals.students+=ids.length;attendanceTotals.present+=present;attendanceTotals.absent+=count-present;attendanceTotals.pending+=ids.length-count;
+  const count=seen.size;
+  attendanceTotals.students+=ids.length;
+  for(const r of records)attendanceTotals[r.status]++;
+  attendanceTotals.pending+=ids.length-count;
   return {label:'Class '+cls,state:count===ids.length?'complete':'pending',message:(count===ids.length?'सम्पन्न':count?'आंशिक':'बाँकी')+' ('+count+'/'+ids.length+')'};
  }).filter(Boolean);
  return {markRows,attendanceRows,attendanceSummary:attendanceVerified?Object.freeze({...attendanceTotals,date,readOnly:true}):null};
