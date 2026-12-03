@@ -59,6 +59,8 @@ jobs:
           node v47/test-teacher-assigned-class-ui.mjs
           node v47/test-exam-history.mjs
           node v47/test-exam-term-service.mjs
+          node v47/test-console-integration.mjs
+          node v47/test-exam-screen-contract.mjs
           node v47/test-primary-assessment-class-entry.mjs
           test -f v47/dist/primary-assessment-class-entry.mjs
           grep -q 'id="teacherMatrixArea"' v47/dist/primary-assessment.html
@@ -164,3 +166,5 @@ jobs:
 # Current source: automatically choose first active assigned class and read verified term subjects after teacher sign-in; single configured subject preselected; no automatic marks save. All preview gates remain mandatory.
 
 # 2026-12-03: prior preview 46926981660 passed at 5f72419; separate security run 46949084828 passed after First Term selector assertion correction. Refresh with shared-session Manage Exam read access and Admin-only create; require all existing gates plus explicit exam/teacher UI and term tests. Preview only, no production or database changes.
+
+# 2026-12-03: 72faf01382feac9d006ca8df8efc503076793621 passed all 12 non-release workflows, including browser run 46952626078 (School Admin, Teacher, Viewer Manage Exam read scope and Admin-only create across two synthetic schools), isolated unit/security 46952626003 and full-v47 job 143717951436. Feature-parity and release-readiness remain blocked. Refresh isolated preview only after exact-current-source checks; no production cutover or database writes.
