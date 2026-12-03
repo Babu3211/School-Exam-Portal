@@ -12,6 +12,10 @@ import {legacyGradePreviewExcel} from './legacy-grade-report-preview.mjs';
 const $=id=>document.getElementById(id),status=s=>{$('message').textContent=s};
 const reportMode=['number','entry'].includes(document.documentElement.dataset.report)?document.documentElement.dataset.report:'grade';
 const requestedSchool=new URL(location.href).searchParams.get('schoolId');
+const SCHOOL_SELECTION_KEY='smss-v47-dashboard-school';
+// A same-tab school hint only; it never grants permission without fresh verification.
+function dashboardSchoolHint(){try{const id=sessionStorage.getItem(SCHOOL_SELECTION_KEY);return id?validateSchoolId(id):null}catch{return null}}
+const initialSchool=requestedSchool??dashboardSchoolHint();
 let auth,authSdk,api,db,actor=null,schoolId=null,sessionSeq=0,reviewSeq=0,sheetSeq=0,loading=false,busy=false,report=null,configuredTable=null,configuredPage=0;
 const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null};
 const pairSelect=$('terminalSecondStudent');
@@ -65,16 +69,23 @@ $('connect').onclick=async()=>{
   ({auth,authSdk,db,api}=await connectSchoolFirebase());
   authSdk.onAuthStateChanged(auth,user=>{if(actor&&user?.uid!==actor.uid){clearSession();status('Login परिवर्तन भयो। पुनः प्रमाणित गर्नुहोस्।')}});
   $('connect').disabled=true;$('login').disabled=false;
-  if(requestedSchool)try{$('schoolId').value=validateSchoolId(requestedSchool)}catch(e){status('विद्यालय छनोट अमान्य: '+neError(e))}
+  if(initialSchool)try{$('schoolId').value=validateSchoolId(initialSchool)}catch(e){status('विद्यालय छनोट अमान्य: '+neError(e));return}
+  // Restore only the dashboard-selected school in the same authenticated tab.
+  // Explicit links to another school require deliberate verification.
+  if(auth.currentUser&&initialSchool&&initialSchool===dashboardSchoolHint()){
+   await verifyReportLogin({restore:true});return;
+  }
   status('V47 जडान भयो। School Login प्रमाणित गर्नुहोस्।');
  }catch(e){status('जडान असफल: '+neError(e))}
 };
-$('login').onclick=async()=>{
+async function verifyReportLogin({restore=false}={}){
  if(busy||loading||!auth)return;
  clearSession();const seq=sessionSeq;busy=true;$('login').disabled=true;
  try{
   const sid=validateSchoolId($('schoolId').value.trim());
   const fresh=!auth.currentUser;
+  if(restore&&(fresh||sid!==dashboardSchoolHint()))throw Error('School session changed');
+  if(!fresh&&!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired after inactivity');
   const credential=fresh?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};
   $('password').value='';const uid=credential.user.uid;
   const session=await verifySchoolSession({schoolId:sid,uid,readDocument});
@@ -87,9 +98,10 @@ $('login').onclick=async()=>{
   if(fresh)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
   $('verifiedLabel').textContent=String(school.name??sid)+' · '+sid+' · '+session.role;
   $('reportArea').hidden=false;$('logout').disabled=false;status('विद्यालय प्रमाणित भयो।');
- }catch(e){if(seq===sessionSeq){clearSession();try{await authSdk.signOut(auth)}catch{}status('Login असफल: '+neError(e))}}
+ }catch(e){if(seq===sessionSeq){clearSession();if(!restore)try{await authSdk.signOut(auth)}catch{}status('Login असफल: '+neError(e))}}
  finally{busy=false;$('login').disabled=!auth}
-};
+}
+$('login').onclick=()=>verifyReportLogin();
 $('logout').onclick=async()=>{clearSession();try{if(auth)await authSdk.signOut(auth);status('Logout सफल भयो।')}catch(e){status('Logout असफल: '+neError(e))}};
 const resetReportFilters=()=>{clearReview();resetExamSelection()};
 if($('individualReview'))$('individualReview').onchange=clearReview;
@@ -245,4 +257,4 @@ $('exportExcel').onclick=async()=>{
  }catch(e){if(seq===sessionSeq&&review===reviewSeq){clearReview();status('Excel निर्यात रोकियो: '+neError(e))}}
  finally{if(seq===sessionSeq)$('exportExcel').disabled=!report}
 };
-if(requestedSchool)queueMicrotask(()=>$('connect').click());
+if(initialSchool)queueMicrotask(()=>$('connect').click());
