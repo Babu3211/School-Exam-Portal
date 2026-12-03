@@ -18,6 +18,20 @@ match /accounting_audit/{document=**} {
   allow read, write: if false;
 }
 
+// Salary draft and independent review evidence are server-only. No browser access.
+match /accounting_salary_draft_control/{document=**} {
+  allow read, write: if false;
+}
+match /accounting_salary_drafts/{document=**} {
+  allow read, write: if false;
+}
+match /accounting_salary_draft_reviews/{document=**} {
+  allow read, write: if false;
+}
+match /accounting_salary_draft_activation_receipts/{document=**} {
+  allow read, write: if false;
+}
+
 // Private ordinary voucher intake candidate: emulator only. No ledger writes.
 function intakeRole(sid, uid, role) {
   let p = /databases/$(database)/documents/schools/$(sid)/accounting_members/$(uid);

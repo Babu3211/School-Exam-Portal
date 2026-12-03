@@ -9,6 +9,13 @@ assert.deepEqual(JSON.parse(r.indexText).indexes.slice(0,input.baseIndexes.index
 assert.deepEqual(JSON.parse(r.indexText).fieldOverrides.slice(0,input.baseIndexes.fieldOverrides.length),input.baseIndexes.fieldOverrides);
 assert.equal(r.manifest.financeIndexesAdded,2);
 assert.equal(r.manifest.ledgerLocked,true);
+assert.equal(r.manifest.salaryIntakeLocked,true);
+for(const n of ["accounting_salary_draft_control","accounting_salary_drafts","accounting_salary_draft_reviews","accounting_salary_draft_activation_receipts"]){
+ const lock='match /'+n+'/{document=**} {\n  allow read, write: if false;\n}';
+ assert.ok(r.rules.includes(lock));
+ assert.throws(()=>buildFinanceRulesCandidate({...input,fragment:input.fragment.replace(lock,lock.replace('false','true'))}));
+ assert.throws(()=>buildFinanceRulesCandidate({...input,fragment:input.fragment.replace(lock,'')}));
+}
 for(const k of ['deploymentAuthorized','postingAuthorized','executionAllowed'])assert.equal(r.manifest[k],false);
 assert.deepEqual(buildFinanceRulesCandidate(input),r);
 assert.throws(()=>buildFinanceRulesCandidate({...input,baseRules:r.rules}));
