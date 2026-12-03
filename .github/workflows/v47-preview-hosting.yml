@@ -154,6 +154,27 @@ jobs:
 
           echo 'Current-source preview refresh additionally requires the live Rules fingerprint match. Production release gate remains blocked; preview is not an operational cutover or official publication.' >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Verify exact deployed preview login over HTTPS
+        run: |
+          set -euo pipefail
+          # Verified existing preview channel URL; never deploy to or mutate live.
+          URL='https://smss-exam-portal-v47--v47-test-mkxgy83q.web.app/'
+          curl -fsSL --proto '=https' --retry 2 --max-time 30 "$URL" -o "$RUNNER_TEMP/v47-preview-login.html"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          html=(Path(os.environ['RUNNER_TEMP'])/'v47-preview-login.html').read_text()
+          revision=os.environ['GITHUB_SHA'][:7]
+          for marker in ('SMSS Exam Portal','School IEMIS ID','Email Address','id="dashboardLoginForm"','>Build '+revision+'</small>'):
+              assert marker in html, 'Deployed preview missing expected login/build marker: '+marker
+          print('PASS actual preview HTTPS login and exact build '+revision)
+          PY
+          echo "Verified actual preview login and exact build: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "Acceptance preview: $URL" >> "$GITHUB_STEP_SUMMARY"
+          status="$(curl -sSL --proto '=https' --max-time 20 -o /dev/null -w '%{http_code}' https://smss-exam-portal-v47.web.app/ || true)"
+          echo "Production URL HTTP status (read only; not release approval): $status" >> "$GITHUB_STEP_SUMMARY"
+          echo "Production URL HTTP status: $status"
+
 # 2026-12-02 cutover preflight: refresh independent evidence after verified academic catch-up (426 marks, 19 attendance, 600 source CDC). No production deployment or data writes.
 
 # Temporary V46 maintenance authorized 2026-12-02; refresh preview at this exact branch head. No production V47 release.
