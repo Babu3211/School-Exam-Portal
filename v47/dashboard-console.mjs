@@ -147,6 +147,7 @@ function lock(){
  $('dashboardSchoolAddress').textContent=[verified?.profile?.addressNepali,verified?.profile?.addressEnglish].filter(Boolean).join(' · ');
  $('dashboardRole').textContent=signedIn?roleLabel:'';
  for(const tile of document.querySelectorAll('.quick-action[href="./marks-entry.html"]')){const state=tile.querySelector('.tile-state');if(state)state.textContent=verified?.role==='teacher'?'Assigned Class / Draft':verified?.role==='viewer'?'Read-only':'Class Draft / Review';tile.setAttribute('aria-label',verified?.role==='teacher'?'Marks Entry (Assigned Class Draft)':verified?.role==='viewer'?'Marks Entry (Read-only)':'Marks Entry (Class Draft / Review)');}
+ $('sidebarMarksEntry').textContent=verified?.role==='teacher'?'Assigned Class Marks — Draft':verified?.role==='viewer'?'Marks Entry — Read-only':'Marks Entry — Class Draft / Review';
  const displayName=auth?.currentUser?.uid===verified?.uid&&typeof auth?.currentUser?.displayName==='string'?auth.currentUser.displayName.trim().slice(0,100):'';
  $('dashboardGreeting').textContent=signedIn?'नमस्ते '+(displayName||roleLabel)+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।':'';
  $('dashboardWelcome').textContent='Welcome to Exam Management Portal';

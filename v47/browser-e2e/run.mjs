@@ -315,10 +315,13 @@ try{
   }
  }
  async function report(page,school,role){
+  // Restore only the freshly reverified same-tab dashboard school.
+  await page.goto(origin+'/grade-ledger.html');
+  await wait(page,()=>!document.getElementById('reportArea').hidden);
+  assert.equal(await page.locator('#schoolId').inputValue(),school.sid);
+  assert.equal(await page.locator('#password').inputValue(),'');
+  assert.match(await page.locator('#verifiedLabel').textContent(),new RegExp(role));
   await page.goto(origin+'/grade-ledger.html?schoolId='+school.sid);
-  await wait(page,()=>!document.getElementById('login').disabled);
-  // Same verified session; no password is entered again.
-  await page.locator('#login').click();
   await wait(page,()=>!document.getElementById('reportArea').hidden);
   assert.match(await page.locator('#verifiedLabel').textContent(),new RegExp(role));
   // Playwright's generic isDisabled() does not classify native OPTION as a
@@ -1307,8 +1310,8 @@ try{
       const groupHeaders=await review.page.locator('#gradeOutput thead tr').first().locator('th').allTextContents();
       assert.deepEqual(groupHeaders,['Student Details',mode==='entry'?'गणित':'Mathematics']);
       const columnHeaders=await review.page.locator('#gradeOutput thead tr').last().locator('th').allTextContents();
-      assert.deepEqual(columnHeaders,mode==='entry'?['S.N.','Student ID','Student Name','IsAbsent','Assessment (137.5)','Project (62.5)']:['S.N.','Student ID','Student Name','Obtained','Full Marks']);
-      assert.deepEqual(row,mode==='entry'?['1','s1','Alpha Student','No','137.5','62.5']:['1','s1','Alpha Student','200','200']);
+      assert.deepEqual(columnHeaders,mode==='entry'?['S.N','Student Name','Regd. No.','Symbol No.','IsAbsent','Assessment (137.5)','Project (62.5)']:['S.N.','Student ID','Student Name','Obtained','Full Marks']);
+      if(mode==='entry'){assert.deepEqual(row.slice(0,2),['1','Alpha Student']);assert.equal(row.length,7);assert.deepEqual(row.slice(4),['No','137.5','62.5']);}else assert.deepEqual(row,['1','s1','Alpha Student','200','200']);
       assert.equal(await review.page.locator('#gradeOutput thead tr').first().locator('th').last().getAttribute('colspan'),mode==='entry'?'3':'2');
       assert.match(await review.page.locator('#progress').textContent(),/1 दर्ता भएका विषयको Settings छैन/);
       assert.equal(await review.page.locator('#gradeOutput tbody tr').count(),1);

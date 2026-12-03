@@ -2,6 +2,10 @@
 // No grade, GPA, official result, or writes. Inputs come from verified Draft or committed read-view reader.
 import {validateConfiguredMarkComponents,primaryAchievementPair,inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
+import {configuredIemisTransferWorkbook} from './iemis-transfer-workbook.mjs';
+import './iemis-importer-transfer.js';
+const iemisTransfer=globalThis.SmssIemisTransfer;
+const studentIdentity=(s,keys)=>keys.map(k=>s[k]).find(v=>typeof v==='string'&&v.trim()||Number.isSafeInteger(v)&&v>=0)??'';
 import {validSchoolClass} from './class-catalog.mjs';
 import {validateExamTerm} from './term-catalog.mjs';
 export function prepareConfiguredMarksReview({schoolId,classNo,term,students,subjects,bySubject,committed=false}){
@@ -46,17 +50,23 @@ export function prepareConfiguredMarksReview({schoolId,classNo,term,students,sub
  // Keep the existing detailed tableFor/excelFor audit contract unchanged.
  const ledgerTableFor=mode=>{
   if(!['number','entry'].includes(mode))throw Error('Configured preview supports marks only');
-  const headers=['S.N.','Student ID','Student Name'];
+  const entry=mode==='entry';
+  const headers=entry?['S.N','Student Name','Regd. No.','Symbol No.']:['S.N.','Student ID','Student Name'];
   const groups=[{label:'Student Details',span:headers.length}];
-  for(const sub of subjects){
+  // Known IEMIS ordering applies only to the actual configured subject list.
+  // Preserve unknown school-defined subjects and the existing Mark Ledger order.
+  const ordered=entry?/^(?:[1-9]|10)$/.test(classNo)?iemisTransfer.orderSubjects(subjects.map(s=>s.name),classNo).map(name=>subjects.find(s=>s.name===name)):subjects:subjects;
+  const entrySubjects=entry&&new Set(subjects.map(s=>s.name)).size===subjects.length?ordered:subjects;
+  for(const sub of entrySubjects){
    const {parts,pair}=index.get(sub.id);
    const labels=mode==='number'?['Obtained','Full Marks']:pair?['IsAbsent','No. of Learning Achievement','Full Marks (derived)','Obtained Learning Achievement']:['IsAbsent',...parts.map(c=>c.name+' ('+c.fullMarks+')')];
    headers.push(...labels.map(label=>sub.name+' — '+label));
    groups.push({label:sub.name,span:labels.length});
   }
   const rows=students.map((st,i)=>{
-   const row=[i+1,st.id,String(st.nameEnglish??st.name??st.id)];
-   for(const sub of subjects){
+   const name=String(st.studentNameEnglish??st.nameEnglish??st.studentName??st.name??'');
+   const row=entry?[i+1,name,studentIdentity(st,['studentIemisId','studentIemisNo','iemisStudentNo','iemisNumber','iemisNo','studentIemisNumber','registrationNo','regdNo','regNo']),studentIdentity(st,['symbolNo','symbolNumber','examSymbolNo'])]:[i+1,st.id,String(st.nameEnglish??st.name??st.id)];
+   for(const sub of entrySubjects){
     const {parts,pair,verified}=index.get(sub.id),r=verified.get(st.id);
     const full=pair?(r.isAbsent?'—':r.values[pair.countKey]*4):parts.reduce((n,c)=>n+c.fullMarks,0);
     if(mode==='number')row.push(r.isAbsent?'Abs':pair?r.values[pair.scoreKey]:r.totalObtained,full);
@@ -71,5 +81,5 @@ export function prepareConfiguredMarksReview({schoolId,classNo,term,students,sub
   const t=ledgerTableFor(mode);
   return excelWorkbook(['Notice','School ID','Class','Term',...t.headers],t.rows.map(row=>[committed===true?'COMMITTED MARKS PREVIEW — NOT FOR OFFICIAL USE':'PRIVATE DRAFT — NOT FOR OFFICIAL USE',schoolId,classNo,term,...row]),{sheetName:'Configured marks ledger',maxColumns:256});
  };
- return Object.freeze({schoolId,classNo,term,rosterCount:students.length,subjectCount:subjects.length,configuredMarksPreview:true,previewOnly:true,publicationAllowed:false,writeAuthorized:false,tableFor,excelFor,ledgerTableFor,ledgerExcelFor});
+ return Object.freeze({schoolId,classNo,term,rosterCount:students.length,subjectCount:subjects.length,configuredMarksPreview:true,previewOnly:true,publicationAllowed:false,writeAuthorized:false,tableFor,excelFor,ledgerTableFor,ledgerExcelFor,iemisTransferExcelFor:()=>configuredIemisTransferWorkbook({schoolId,classNo,term,students,subjects,index})});
 }

@@ -151,22 +151,27 @@ jobs:
         working-directory: android-app/android
         run: |
           chmod +x gradlew
-          # Retry only explicit repository throttling; never mask compilation/signing failures.
-          for attempt in 1 2 3; do
-            log="$RUNNER_TEMP/gradle-build-$attempt.log"
-            if ./gradlew assembleRelease bundleRelease --no-daemon >"$log" 2>&1; then
+          # Prefer the restored cache; avoid network traffic when dependencies are complete.
+          if ./gradlew assembleRelease bundleRelease --offline --no-daemon --max-workers=2 >"$RUNNER_TEMP/gradle-offline.log" 2>&1; then
+            tail -n 25 "$RUNNER_TEMP/gradle-offline.log"
+          else
+            tail -n 50 "$RUNNER_TEMP/gradle-offline.log"
+            # Only attempt online resolution for a demonstrably incomplete offline cache.
+            if ! grep -Eiq 'No cached version|not available for offline mode|offline mode|no cached resource' "$RUNNER_TEMP/gradle-offline.log"; then
+              exit 1
+            fi
+            log="$RUNNER_TEMP/gradle-online.log"
+            if ./gradlew assembleRelease bundleRelease --no-daemon --max-workers=2 >"$log" 2>&1; then
               tail -n 25 "$log"
-              break
             else
               rc=$?
               tail -n 100 "$log"
-              if [ "$attempt" = 3 ] || ! grep -Eq 'Received status code 429|HTTP[^[:alnum:]]+429|429 Too Many Requests' "$log"; then
-                exit "$rc"
+              if grep -Eq 'Received status code 429|HTTP[^[:alnum:]]+429|429 Too Many Requests' "$log"; then
+                echo "::error::Maven Central rate limited shared CI; preserve public cache and stop rather than repeatedly requesting blocked dependencies."
               fi
-              echo "::warning::Public dependency repository rate limited build attempt $attempt; bounded retry"
-              sleep "$((attempt * 45))"
+              exit "$rc"
             fi
-          done
+          fi
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/SMSS-Exam-Portal.apk"
           cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/SMSS-Exam-Portal.aab"
       - name: Preserve downloaded public dependencies even if build failed

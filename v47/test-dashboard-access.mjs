@@ -197,3 +197,7 @@ const args={db:{},api:{where:(...v)=>v,orderBy:()=>0,limit:()=>100,collection:()
 assert.deepEqual(await readTeacherDashboardDuties(args),primary);
 docs=[{id:'wrong',data:()=>scope}];await assert.rejects(readTeacherDashboardDuties(args),/Invalid teacher duty/);
 console.log('PASS duty-only teacher menu: no assignment, attendance-only, marks-only, primary and invalid assignment');
+
+// Clearly distinguish a saved class draft or report preview from publication.
+assert.match(html,/id="dashboardReleaseNotice"[^>]*role="note"/);
+assert.match(html,/id="sidebarMarksEntry"/);
