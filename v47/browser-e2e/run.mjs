@@ -243,7 +243,23 @@ try{
    assert.equal(await page.locator('[data-post-release]:visible').count(),0);
    assert.equal(await page.locator('[data-post-release][aria-disabled="true"][tabindex="-1"]').count(),2);
    const assessmentQuick=page.locator('.quick-action[href="./primary-assessment.html"]');
-   assert.equal(await assessmentQuick.isVisible(),true);
+   const member=(await db.doc('schools/'+sid+'/members/'+uid).get()).data();
+   const teacher=member?.role==='teacher';
+   let teacherDuties=[];
+   if(teacher){
+    const snapshot=await db.collection('schools/'+sid+'/teacher_assignments').where('uid','==',uid).get();
+    teacherDuties=snapshot.docs.map(d=>d.data()).filter(d=>d.active===true);
+    const permitted=await page.locator('[data-school-module][aria-disabled="false"]').evaluateAll(links=>[...new Set(links.map(link=>link.getAttribute('href')))].sort());
+    const expected=[];
+    if(teacherDuties.some(d=>d.subjectId!=='attendance'))expected.push('./marks-entry.html','./teacher-assigned-class.html');
+    if(teacherDuties.some(d=>d.subjectId==='attendance'))expected.push('./attendance.html');
+    if(teacherDuties.some(d=>d.subjectId!=='attendance'&&['1','2','3','4','5'].includes(d.classId)))expected.push('./primary-assessment.html');
+    assert.deepEqual(permitted,expected.sort(),'Teacher only has active duty navigation');
+    assert.equal(await page.locator('#verifiedSidebar a[href="./admin.html"]').isVisible(),false);
+    assert.equal(await page.locator('.quick-action[href="./school-settings.html"]').first().isVisible(),false);
+   }
+   const assessmentAllowed=!teacher||teacherDuties.some(d=>d.subjectId!=='attendance'&&['1','2','3','4','5'].includes(d.classId));
+   assert.equal(await assessmentQuick.isVisible(),assessmentAllowed);
    assert.equal(await page.locator('.quick-action .module-icon').count(),18);
    await wait(page,()=>!document.getElementById('dashboardClassAnalytics').hidden);
    assert.equal(await page.locator('.dashboard-lower-grid').isVisible(),true);
@@ -258,7 +274,7 @@ try{
    assert.equal(await page.locator('.quick-links[aria-label="Daily school work"] .quick-action').count(),14);
    assert.equal(await page.locator('.quick-action[aria-disabled="true"]').filter({hasText:'Question Paper Builder'}).count(),1);
    assert.equal(await page.evaluate(()=>{const ids=['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'];return ids.every((id,i)=>i===0||document.getElementById(ids[i-1]).compareDocumentPosition(document.getElementById(id))&Node.DOCUMENT_POSITION_FOLLOWING)}),true,'V46 sections before V47 extras');
-   assert.equal(await assessmentQuick.locator('.module-icon').isVisible(),true);
+   assert.equal(await assessmentQuick.locator('.module-icon').isVisible(),assessmentAllowed);
    assert.equal(await assessmentQuick.locator('.module-icon').textContent(),'📝');
    // The owner observed invisible icons on the actual phone. Check computed
    // artwork, not merely presence of the icon's text/span.
@@ -280,11 +296,13 @@ try{
    assert.equal(await page.locator('.extra-modules').count(),3);
    assert.equal(await page.locator('.assessment-table-wrap').isVisible(),false);
    assert.equal(await page.evaluate(()=>document.getElementById('dashboardMetricCards').getBoundingClientRect().top>document.querySelector('.quick-panel').getBoundingClientRect().top),true,'V46 Quick Menu precedes statistics');
-   await page.locator('.extra-modules>summary').first().click();
-   assert.equal(await page.locator('.extra-modules').first().evaluate(d=>d.open),true);
-   await page.locator('.extra-modules>summary').first().click();
-   assert.equal(await assessmentQuick.getAttribute('aria-disabled'),'false');
-   assert.equal(await page.locator('#verifiedSidebar a[href="./primary-assessment.html"]').getAttribute('aria-disabled'),'false');
+   if(!teacher){
+    await page.locator('.extra-modules>summary').first().click();
+    assert.equal(await page.locator('.extra-modules').first().evaluate(d=>d.open),true);
+    await page.locator('.extra-modules>summary').first().click();
+   }
+   assert.equal(await assessmentQuick.getAttribute('aria-disabled'),String(!assessmentAllowed));
+   assert.equal(await page.locator('#verifiedSidebar a[href="./primary-assessment.html"]').getAttribute('aria-disabled'),String(!assessmentAllowed));
    assert.equal(await page.locator('#mobileMenuToggle').isVisible(),false);
    assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),true);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'Dashboard must fit viewport');
@@ -463,6 +481,8 @@ try{
    await page.locator('#email').fill(email(teacherUid));await page.locator('#password').fill(password);
    await page.locator('#login').click();await wait(page,()=>!document.getElementById('work').hidden&&!document.getElementById('loadAssignments').disabled&&document.getElementById('classId').value==='1');
    assert.equal(await page.locator('#classId').inputValue(),'1','Initial teacher class comes from active duty');
+   assert.deepEqual(await page.locator('#classId option').evaluateAll(opts=>opts.map(o=>o.value)),['1'],'No unassigned class choices');
+   assert.equal(await page.locator('#loadAttendance').isDisabled(),true,'Subject assignment alone cannot enable attendance');
    await page.locator('#draftTerm').selectOption('weekly');await wait(page,()=>!document.getElementById('loadAssignments').disabled);
    await wait(page,()=>document.getElementById('message').textContent.includes('Settings बाँकी छ'));
    assert.equal(await page.locator('#subjectId option[value="math"]').count(),0,'Assigned subject without selected-term Settings is not an entry subject');
@@ -1426,6 +1446,7 @@ try{
   const {context,page,errors}=await newSession();
   try{
    if(role==='viewer')await page.setViewportSize({width:375,height:812});
+   if(role==='teacher')await db.doc('schools/'+school.sid+'/teacher_assignments/'+[school.sid,uid,'1','math'].join(':')).set({schoolId:school.sid,uid,classId:'1',subjectId:'math',active:true});
    await login(page,school.sid,uid);
    if(role!=='school_admin')assert.equal(await page.locator('[data-required-role="school_admin"][aria-disabled="false"]').count(),0);
    assert.equal(await page.locator('[data-required-role="teacher"][aria-disabled="false"]').count(),role==='teacher'?3:0);
