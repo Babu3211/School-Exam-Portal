@@ -45,7 +45,42 @@ export function createBrowserMonthlyClient({db,api,verifiedSession}){
    if(typeof createdAt?.toMillis!=='function'||!same(rest,value))fail();
   }
  }
- return Object.freeze({async save(input){
+ const mid=v=>typeof v==='string'&&/^2083-84-[A-Za-z0-9_-]{1,128}-(0[1-9]|1[0-2])$/.test(v);
+ async function readMonth(s,m,role){
+  if(!mid(m))fail();
+  const u=await verifiedSession();
+  if(!['accountant','approver'].includes(u?.role)||role&&u.role!==role)fail();
+  await check(s,u.role,u.uid);
+  const v=await get(path(s,'accounting_salary_browser_months',m));
+  if(v.schoolId!==s||v.fiscalYear!==fy||v.monthId!==m||v.schema!=='browser-salary-month-proposal-v1'||(u.role==='accountant'?v.makerUid:v.approverUid)!==u.uid)fail();
+  await check(s,u.role,u.uid);
+  return {v,u};
+ }
+ return Object.freeze({
+ async read(s,m){return (await readMonth(s,m)).v;},
+ async readReview(s,m){
+  const {v,u}=await readMonth(s,m);
+  const r=await get(path(s,'accounting_salary_browser_month_reviews',m));
+  if(r.schoolId!==s||r.fiscalYear!==fy||r.monthId!==m||r.makerUid!==v.makerUid||r.approverUid!==v.approverUid||r.schema!=='browser-salary-month-review-v1'||!['approve','return'].includes(r.decision))fail();
+  await check(s,u.role,u.uid);return r;
+ },
+ async review(input){
+  if(!keys(input,['schoolId','monthId','decision','reason'])||!['approve','return'].includes(input.decision)||typeof input.reason!=='string'||input.reason!==input.reason.trim()||input.reason.length>300||input.decision==='return'&&!input.reason||/[\u0000-\u001f]/.test(input.reason))fail();
+  const {v,u}=await readMonth(input.schoolId,input.monthId,'approver');
+  if(v.makerUid===u.uid)fail();
+  const review={schoolId:v.schoolId,fiscalYear:fy,monthId:v.monthId,makerUid:v.makerUid,approverUid:u.uid,decision:input.decision,reason:input.reason,schema:'browser-salary-month-review-v1'};
+  const dest=path(v.schoolId,'accounting_salary_browser_month_reviews',v.monthId);
+  await check(v.schoolId,'approver',u.uid);
+  try{await api.setDoc(dest,{...review,createdAt:api.serverTimestamp()});}catch(e){
+   let stored;try{stored=await get(dest);}catch{throw e;}
+   const {createdAt,...rest}=stored;if(typeof createdAt?.toMillis!=='function'||!same(rest,review))fail();
+  }
+  const {createdAt,...stored}=await get(dest);
+  await check(v.schoolId,'approver',u.uid);
+  if(typeof createdAt?.toMillis!=='function'||!same(stored,review))fail();
+  return {monthId:v.monthId,reviewRecorded:true,decision:review.decision,postingAuthorized:false,paymentAuthorized:false};
+ },
+ async save(input){
   const u=await check(input?.schoolId,'accountant');
   if(!pid(input?.proposalId))fail();
   const p=await get(path(input.schoolId,'accounting_salary_browser_proposals',input.proposalId));

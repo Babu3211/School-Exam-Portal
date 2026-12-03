@@ -3,7 +3,7 @@ import {createBrowserMonthlyClient,buildMonthlyProposal} from './finance-browser
 import {createSalaryFormProposalSaver,mapSalaryFormProposal} from './finance-browser-salary-form-bridge.mjs';
 import {createBrowserSalaryClient,salaryBrowserProposal} from './finance-browser-salary-client.mjs';
 import {getDocFromServer} from 'firebase/firestore';
-import {TEACHER_SCALE_2083} from './nepal-payroll-2083.mjs';
+import {TEACHER_SCALE_2083,PAYROLL_COMPONENTS} from './nepal-payroll-2083.mjs';
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
 import {doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,serverTimestamp,query,where,orderBy,documentId,limit,startAfter} from 'firebase/firestore';
@@ -341,6 +341,28 @@ try{
  assert.equal((await monthClient.save(monthInput)).proposalStored,true);n++;
  const result=await getDocFromServer(doc(hd,mp(plan.summary.monthId)));assert.equal(result.data().netPaisa,2790000);n++;
  await assert.rejects(()=>monthClient.save({...monthInput,deductions:{tax:999999999}}));n++;
+ // Exercise every catalog component, including both exclusive legacy/current alternatives
+ // across separate months. All values are synthetic, not statutory entitlements.
+ const allKeys=type=>Object.fromEntries(PAYROLL_COMPONENTS.filter(x=>x.type===type&&x.id!=='grade').map(x=>[x.id,100]));
+ const allInput={schoolId:a,proposalId:clientId,period:3,earnings:allKeys('earning'),deductions:{...allKeys('deduction'),cit:0},employer:allKeys('employerContribution'),reference:'SYNTHETIC-ALL-COMPONENTS'};
+ assert.equal(Object.keys(allInput.earnings).length+Object.keys(allInput.deductions).length+Object.keys(allInput.employer).length,39);n++;
+ const allPlan=buildMonthlyProposal(allInput,await makerClient.read(a,clientId),'maker-1');
+ assert.equal((await monthClient.save(allInput)).monthId,allPlan.summary.monthId);n++;
+ const monthlyHead=createBrowserMonthlyClient({db:hd,api:sdk,verifiedSession:session('head-1','approver')});
+ const full=await monthlyHead.read(a,allPlan.summary.monthId);
+ assert.equal(full.netPaisa,allPlan.summary.netPaisa);assert.deepEqual(full.deductions,allInput.deductions);n+=2;
+ const approval={schoolId:a,monthId:allPlan.summary.monthId,decision:'approve',reason:''};
+ await assert.rejects(()=>monthClient.review(approval));n++;
+ assert.equal((await monthlyHead.review(approval)).reviewRecorded,true);n++;
+ assert.equal((await monthlyHead.review(approval)).reviewRecorded,true);n++;
+ await assert.rejects(()=>monthlyHead.review({...approval,decision:'return',reason:'changed'}));n++;
+ assert.equal((await monthClient.readReview(a,approval.monthId)).decision,'approve');n++;
+ const otherMonth={...monthInput,period:4,deductions:{cit:100,savingsGrowthEmployee:0},reference:'SYNTHETIC-LEGACY-CIT'};
+ const otherReceipt=await monthClient.save(otherMonth);
+ assert.equal((await monthlyHead.review({schoolId:a,monthId:otherReceipt.monthId,decision:'return',reason:'Synthetic correction required'})).decision,'return');n++;
+ await assert.rejects(()=>monthlyHead.review({schoolId:a,monthId:otherReceipt.monthId,decision:'approve',reason:''}));n++;
+ await assert.rejects(()=>monthlyHead.read(b,approval.monthId));n++;
+ console.log('PASS full 39-component monthly payload and direct SDK independent review, exact replay, return and cross-school denial');
  console.log('PASS monthly direct SDK interrupted-save reconciliation, exact replay, changed payload refusal');
  console.log('PASS direct monthly salary component arithmetic and immutable independent review; no payment or posting');
  console.log('PASS direct Firestore Web SDK salary save/read/review, immutable replay and wrong project denial');
