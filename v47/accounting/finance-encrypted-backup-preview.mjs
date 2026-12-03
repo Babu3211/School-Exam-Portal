@@ -67,3 +67,7 @@ export function previewEncryptedYearPostingRestore(input){return preview(input,y
 import {makeIntakeLedgerBackup,previewIntakeLedgerRestore} from './finance-intake-backup-preview.mjs';
 export function sealIntakeLedgerBackup(input){return seal(input,'smss-encrypted-intake-ledger-v1',32000000,makeIntakeLedgerBackup);}
 export function previewEncryptedIntakeLedgerRestore(input){return preview(input,'smss-encrypted-intake-ledger-v1',32000000,previewIntakeLedgerRestore);}
+
+import {makeSalaryIntakeBackup,previewSalaryIntakeRestore} from './finance-salary-intake-backup-preview.mjs';
+export function sealSalaryIntakeBackup(input){return seal(input,'smss-encrypted-salary-intake-v1',32000000,makeSalaryIntakeBackup);}
+export function previewEncryptedSalaryIntakeRestore(input){return preview(input,'smss-encrypted-salary-intake-v1',32000000,previewSalaryIntakeRestore);}

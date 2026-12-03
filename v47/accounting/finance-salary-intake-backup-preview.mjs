@@ -45,3 +45,39 @@ export function validateSalaryIntakeBackup({schoolId,fiscalYear,config,profileDo
  for(const key of receipts.keys())if(!reviews.has(key))fail();
  return {format:'smss-salary-intake-backup-review-v1',draftCount:drafts.size,reviewCount:reviews.size,activationCount:receipts.size,profileAuditCount:profiles.auditCount,syntheticOnly:true,historicalIdentityVerified:false,completeCaptureVerified:false,actualRestoreVerified:false,executionAllowed:false,postingAuthorized:false,paymentAuthorized:false};
 }
+
+const format='smss-salary-intake-backup-v1',maxBytes=32000000;
+const collections=['accounting_salary_draft_control','accounting_salary_drafts','accounting_salary_draft_reviews','accounting_salary_draft_activation_receipts'];
+function backupScope(schoolId,fiscalYear){
+ const p=financeStoragePaths(schoolId,fiscalYear),root=p.year+'/auxiliary/payroll';
+ return {p,root,control:p.school+'/accounting_salary_draft_control/'+fiscalYear.replace('/','-')};
+}
+function reviewDocuments({schoolId,fiscalYear,documents}){
+ const {p,root,control}=backupScope(schoolId,fiscalYear);
+ if(!(documents instanceof Map)||documents.size>23002)fail();
+ const state=documents.get(control);
+ if(!exact(state,['schoolId','fiscalYear','status','schema'])||state.schoolId!==schoolId||state.fiscalYear!==fiscalYear||!['open','closed'].includes(state.status)||state.schema!=='salary-draft-intake-v1')fail();
+ const config=documents.get(root),profileDocuments=new Map(),intakeDocuments=new Map();
+ for(const [path,value] of documents){
+  if(typeof path!=='string')fail();
+  if(path===root||path===control)continue;
+  if(path.startsWith(root+'/'))profileDocuments.set(path,value);
+  else if(collections.slice(1).some(n=>path.startsWith(p.school+'/'+n+'/')))intakeDocuments.set(path,value);
+  else fail();
+ }
+ return {...validateSalaryIntakeBackup({schoolId,fiscalYear,config,profileDocuments,intakeDocuments}),documentCount:documents.size,controlIncluded:true};
+}
+export function makeSalaryIntakeBackup(input){
+ reviewDocuments(input);
+ const {schoolId,fiscalYear,documents}=input;
+ const text=JSON.stringify({format,schoolId,fiscalYear,syntheticOnly:true,documents:[...documents]});
+ if(Buffer.byteLength(text)>maxBytes)fail();return text;
+}
+export function previewSalaryIntakeRestore({schoolId,fiscalYear,backupText,targetDocuments}){
+ const {p,root}=backupScope(schoolId,fiscalYear);
+ if(!(targetDocuments instanceof Map)||[...targetDocuments.keys()].some(path=>typeof path!=='string'||path===root||path.startsWith(root+'/')||collections.some(n=>path.startsWith(p.school+'/'+n+'/')))||typeof backupText!=='string'||Buffer.byteLength(backupText)>maxBytes)fail();
+ const x=JSON.parse(backupText);
+ if(!exact(x,['format','schoolId','fiscalYear','syntheticOnly','documents'])||x.format!==format||x.schoolId!==schoolId||x.fiscalYear!==fiscalYear||x.syntheticOnly!==true||!Array.isArray(x.documents)||x.documents.length>23002||x.documents.some(v=>!Array.isArray(v)||v.length!==2||typeof v[0]!=='string'))fail();
+ const documents=new Map(x.documents);if(documents.size!==x.documents.length)fail();
+ return reviewDocuments({schoolId,fiscalYear,documents});
+}

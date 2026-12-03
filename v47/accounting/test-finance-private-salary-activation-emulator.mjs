@@ -29,3 +29,18 @@ for(const [key,patch] of [[paths[0],{profile:{...profile,fixedPaisa:1}}],[paths[
 }
 const draftOnly=validateSalaryIntakeBackup({...scope,config,profileDocuments:new Map(),intakeDocuments:new Map([[paths[0],draft]])});assert.equal(draftOnly.draftCount,1);assert.equal(draftOnly.activationCount,0);
 console.log('PASS salary intake backup reconciliation: draft, independent review, activation receipt, monthly profile and audit linkage; no restore authority');
+
+import {randomBytes} from 'node:crypto';
+import {sealSalaryIntakeBackup,previewEncryptedSalaryIntakeRestore} from './finance-encrypted-backup-preview.mjs';
+const controlPath=schoolRoot+'/accounting_salary_draft_control/2083-84';
+const documents=new Map([[root,backup.config],[controlPath,control],...profileDocuments,...intakeDocuments]);
+const privateKey=randomBytes(32).toString('hex'),envelope=sealSalaryIntakeBackup({...scope,documents,privateKey});
+const restoreArgs={...scope,privateKey,envelope,targetDocuments:new Map()};
+const restored=previewEncryptedSalaryIntakeRestore(restoreArgs);assert.equal(restored.encryptedEnvelopeVerified,true);assert.equal(restored.controlIncluded,true);assert.equal(restored.documentCount,documents.size);assert.equal(restored.actualRestoreVerified,false);
+assert.ok(!envelope.includes('Synthetic Teacher'));
+for(const path of [root,controlPath,paths[0]])assert.throws(()=>previewEncryptedSalaryIntakeRestore({...restoreArgs,targetDocuments:new Map([[path,{}]])}));
+assert.throws(()=>previewEncryptedSalaryIntakeRestore({...restoreArgs,privateKey:randomBytes(32).toString('hex')}));
+assert.throws(()=>previewEncryptedSalaryIntakeRestore({...restoreArgs,schoolId:'000000075'}));
+const changed=JSON.parse(envelope);changed.tag=Buffer.alloc(16).toString('base64');assert.throws(()=>previewEncryptedSalaryIntakeRestore({...restoreArgs,envelope:JSON.stringify(changed)}));
+const missing=new Map(documents);missing.delete(controlPath);assert.throws(()=>sealSalaryIntakeBackup({...scope,documents:missing,privateKey}));
+console.log('PASS encrypted salary intake backup: control, audit and approval evidence, scope/key mismatch, tamper and overwrite refusal; no restore writes');
