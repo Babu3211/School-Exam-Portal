@@ -1,6 +1,13 @@
 # V47 Accounting — verified test handoff, 2026-12-03
 
-## Latest verified checkpoint (not release authorization)
+## Latest verified direct Spark candidate — 2026-12-03 (not release authorization)
+
+- Exact tested commit `b5ca5d78651d50aa0fd963480187728590fd42a7`, [integration run 47117493216](https://github.com/Babu3211/School-Exam-Portal/actions/runs/47117493216), job 144292285202, SUCCESS. All 1,274 finance security assertions passed, including full 39-component monthly payload, actual SDK interruption/exact replay, wrong-scope denial, independent approval/return and local DOM Save/read/approve. Existing browser salary funding, document, advance/deposit, income/expense, IRD and ledger-preview tests passed.
+- The direct Spark candidate is separate from the earlier private-runtime approach. It demonstrates no school computer is required for the tested proposal/review operations. It does not establish a secure production posting path, corrections after return, statutory calculation eligibility, or real-world capacity. The demo project is explicitly enforced; the direct rules fragment is emulator-only. No deployed rules, actual records, grants, billing or V46 changes.
+- Stop adding duplicate synthetic UI. Next engineering priorities: integrate role-scoped discoverability and correction/version workflow for direct proposals; independently verify production-safe ledger posting and capacity. Keep actual finance writes disabled until the correct implementation and operational release gates pass. Do not require a school computer for the selected direct-browser architecture.
+- Real-school acceptance still needs exact production rules/build review, current Spark aggregate usage and storage, authorized backup and restore evidence, independent maker/checker, correct policy and official external import verification, and explicit scoped release approval. A successful test is not live release authorization.
+
+## Earlier private-runtime checkpoint (historical; not the selected direct-browser architecture)
 
 - Tested source: `038e1742681a12e02789dc44753f9b3f8d562dff`; full integration CI [47046193654](https://github.com/Babu3211/School-Exam-Portal/actions/runs/47046193654), job 144046438138, SUCCESS. 67 test files, zero failures; 852 Firebase emulator security assertions; 11 salary intake documents restored exactly in a distinct demo project, duplicate refusal and school isolation; private command and read-only receipt reconciliation passed; final browser and XLSX checks passed. No real finance credentials, writes or deployment in this run.
 - Academic checkpoint `de0ca442973bebca88570519f606dc760769ed66` synchronized in `616ea5cfd5033e374aa61749c7baee87604ecc20` (21 commits, 10 changed academic files, 213 accounting files preserved); full integration run 47043993801 passed before the later salary changes.
