@@ -168,6 +168,7 @@ try{
       cardsFit:cards.every(x=>x.left>=m.left-1&&x.right<=m.right+1)};
     });
     assert.ok(fit.childrenFit&&fit.cardsFit,name+' compact header and cards fit within main content');
+    const build=await page.locator('#portalBuild').textContent();assert.equal(await page.locator('#dashboardBuild').textContent(),build.replace(/^Build\s*/i,'· '),name+' dashboard displays same injected build');
     assert.ok(Math.max(...fit.cardHeights)-Math.min(...fit.cardHeights)<=1,name+' equal quick menu card heights');
     assert.ok(Math.max(...fit.metricHeights)-Math.min(...fit.metricHeights)<=1,name+' equal metric heights');
     assert.ok(fit.welcomeHeight<=160,name+' compact welcome');

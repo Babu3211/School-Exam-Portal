@@ -109,6 +109,12 @@ if($('individualReview'))$('individualReview').onchange=clearReview;
 $('schoolClass').onchange=()=>{if(actor)selectSettingsReportSource();resetReportFilters()};$('term').onchange=resetReportFilters;$('reportSource').onchange=resetReportFilters;
 if($('individualReview'))$('reportSource').addEventListener('change',()=>{$('individualReview').checked=false;$('individualReview').disabled=$('reportSource').value!=='legacy';});
 $('legacyExam').onchange=clearReview;
+$('historicalReference').onclick=()=>{
+ if(!actor||busy||loading)return;
+ $('reportSource').value='legacy';
+ $('reportSource').dispatchEvent(new Event('change'));
+ status('पुराना अङ्कको Historical Reference छानियो। कक्षा र Term जाँचेर Load Complete Class Preview थिच्नुहोस्। आवश्यक परे Find Original Exams प्रयोग गर्नुहोस्।');
+};
 $('loadLegacyExams').onclick=async()=>{
  if(!actor||busy||loading||$('reportSource').value!=='legacy')return;
  clearReview();resetExamSelection();const seq=sessionSeq,review=reviewSeq,member=actor,klass=$('schoolClass').value,term=$('term').value;

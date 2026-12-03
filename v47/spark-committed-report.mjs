@@ -50,7 +50,7 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
    const id=completeClassDraftId({classId:classNo,subjectId:subject.id,examId:term});
    const [current,settings,stored]=await Promise.all([tx.get(path('subjects',subject.id)),tx.get(path('mark_settings',id)),tx.get(path('official_read_views',keys.get(subject.id)))]);check();
    if(!current.exists()||!same({...current.data(),id:subject.id},subject))throw Error('Subject changed during report');
-   if(!settings.exists()||!stored.exists())throw Object.assign(Error('Missing settings or committed read view for '+subject.name),{code:!settings.exists()?'smss/report-settings-missing':'smss/report-publication-missing'});
+   if(!settings.exists()||!stored.exists())throw Object.assign(Error('Missing settings or committed read view for '+subject.name),{code:!settings.exists()?'smss/report-settings-missing':'smss/report-publication-missing',missingSubjectName:subject.name});
    const config=settings.data();
    if(config.id!==id||config.active!==true)throw Error('Inactive or mismatched settings');
    const initial=subjectScope.settings.find(s=>s.subjectId===subject.id);

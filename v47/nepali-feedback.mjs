@@ -43,6 +43,11 @@ export function neError(error){
  }
  if(code==='smss/report-settings-missing'&&Number.isSafeInteger(error?.missingSubjectCount)&&error.missingSubjectCount>0&&error.missingSubjectCount<=100)
   return error.missingSubjectCount+' सक्रिय विषयको Assessment Settings तयार छैन। पूर्ण Grade Ledger, GPA र Grade Sheet रोकिएको छ। School Admin ले Settings पूरा गर्नुहोस्। Historical Reference वा Settings भएका विषयको Mark Ledger छुट्टै हेर्न सकिन्छ।';
+ if(['smss/report-settings-missing','smss/report-draft-missing','smss/report-publication-missing'].includes(code)&&typeof error?.missingSubjectName==='string'){
+  const name=error.missingSubjectName.trim();
+  if(name.length>0&&name.length<=160&&!/[\u0000-\u001f\u007f]/.test(name))
+   return 'पहिलो भेटिएको अपूर्ण विषय: '+name+'। '+errors[code];
+ }
  if(Object.hasOwn(errors,code))return errors[code];
  const message=typeof error==='string'?error:error?.message;
  if(typeof message==='string'&&Object.hasOwn(exact,message))return exact[message];

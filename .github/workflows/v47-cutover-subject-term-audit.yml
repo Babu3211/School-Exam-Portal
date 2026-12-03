@@ -144,3 +144,5 @@ jobs:
             process.exitCode=1;
           }
           NODE
+
+# 2026-12-03 final cutover: refresh existing read-only configuration/entry evidence and tested preview; no Settings activation, real marks publication, production release or new billing.

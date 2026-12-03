@@ -971,3 +971,7 @@ html,body{max-width:100%;margin:0}
  .verified-school #verifiedOverview button:not([hidden]){min-height:44px}
  .verified-school #verifiedOverview .quick-action{overflow-wrap:anywhere}
 }
+
+/* Keep the verified version and short build within the existing compact chip. */
+.verified-school .dashboard-heading .dashboard-version{white-space:nowrap;font-variant-numeric:tabular-nums}
+.verified-school .dashboard-heading #dashboardBuild{font-size:inherit;white-space:nowrap}

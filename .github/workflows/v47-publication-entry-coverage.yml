@@ -39,3 +39,5 @@ jobs:
         run: node v47/diagnostics/check-live-publication-entry-coverage.mjs
 
 # 2026-12-02 cutover preflight: refresh independent evidence after verified academic catch-up (426 marks, 19 attendance, 600 source CDC). No production deployment or data writes.
+
+# 2026-12-03 final cutover: refresh existing read-only configuration/entry evidence and tested preview; no Settings activation, real marks publication, production release or new billing.

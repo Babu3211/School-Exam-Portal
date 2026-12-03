@@ -7,6 +7,7 @@ on:
       - 'v47/diagnostics/cloud-shell-migration-dry-run.py'
       - 'v47/diagnostics/test-migration-backup-restore-emulator.py'
       - 'v47/diagnostics/cloud-shell-scoped-private-restore.py'
+      - 'v47/diagnostics/cloud-shell-full-private-firestore-restore.py'
       - 'v47/diagnostics/cloud-shell-apply-private-nonmark.py'
       - 'v47/diagnostics/private-nonmark-plan.mjs'
       - 'v47/diagnostics/private-historical-marks-review.mjs'
@@ -67,6 +68,11 @@ jobs:
         run: npx firebase emulators:exec --config v47/firebase.v47.json --project demo-smss-v47-backup-test --only firestore "python v47/diagnostics/test-migration-backup-restore-emulator.py"
       - name: Verify scoped owner-local restore with synthetic records only
         run: npx firebase emulators:exec --config v47/firebase.v47.json --project demo-smss-v47-backup-test --only firestore "python v47/diagnostics/cloud-shell-scoped-private-restore.py --self-test"
+      - name: Verify full owner-local Firestore recovery using synthetic records only
+        run: npx firebase emulators:exec --config v47/firebase.v47.json --project demo-smss-v47-backup-test --only firestore "python v47/diagnostics/cloud-shell-full-private-firestore-restore.py --self-test"
+      - name: Refuse private full restore in CI
+        run: |
+          if FIRESTORE_EMULATOR_HOST=127.0.0.1:8081 python v47/diagnostics/cloud-shell-full-private-firestore-restore.py /tmp/never-open-private-backup.enc invalid; then exit 1; fi
       - run: python v47/diagnostics/cloud-shell-apply-private-nonmark.py --self-test
       - run: node --check v47/diagnostics/private-nonmark-plan.mjs
       - run: python v47/diagnostics/cloud-shell-review-private-marks.py --self-test
