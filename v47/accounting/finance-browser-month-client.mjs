@@ -1,5 +1,6 @@
 // Demo-only direct monthly proposal transport. No ledger or payment operations.
 import {PAYROLL_COMPONENTS} from './nepal-payroll-2083.mjs';
+import {FUND_SCHEDULES} from './nepal-payroll-fund-report.mjs';
 const project='demo-smss-v47-accounting',fy='2083/84';
 const fail=()=>{throw Error('मासिक तलब प्रस्ताव वा सुरक्षित अभिलेख मिलेन।');};
 const id=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
@@ -75,7 +76,46 @@ export function createBrowserMonthlyClient({db,api,verifiedSession}){
   await check(value.schoolId,u.role,u.uid);
   if(typeof createdAt?.toMillis!=='function'||!same(rest,value))fail();
  }
+ const fundCollection='accounting_salary_browser_fund_evidence',fundReviewCollection=fundCollection+'_reviews';
+ function fundAmount(v,fundId){
+  const f=FUND_SCHEDULES.find(x=>x.id===fundId);
+  if(!f||['loan','other','citLegacy'].includes(fundId))fail();
+  const sum=(map,ks)=>ks.reduce((n,k)=>{const value=map[k]??0;if(!money(value))fail();return n+value;},0);
+  const employeePaisa=sum(v.deductions,f.employee),employerPaisa=sum(v.employer,f.employer),amountPaisa=employeePaisa+employerPaisa;
+  if(!amountPaisa||!Number.isSafeInteger(amountPaisa))fail();
+  return {employeePaisa,employerPaisa,amountPaisa};
+ }
+ async function fundRecord(s,m,f,role){
+  const {v,u}=await readMonth(s,m,role),amount=fundAmount(v,f),eid=baseId(m)+'-'+f;
+  const e=await get(path(s,fundCollection,eid));
+  if(e.schema!=='browser-salary-fund-evidence-v1'||e.schoolId!==s||e.fiscalYear!==fy||e.evidenceId!==eid||e.monthId!==m||e.staffId!==v.staffId||e.period!==v.period||e.makerUid!==v.makerUid||e.approverUid!==v.approverUid||e.fundId!==f||Object.keys(amount).some(k=>e[k]!==amount[k]))fail();
+  await check(s,u.role,u.uid);return {e,u};
+ }
  return Object.freeze({
+ async saveFundEvidence(input){
+  if(!keys(input,['schoolId','monthId','fundId','remittanceReference','depositDate'])||!reference(input.remittanceReference)||typeof input.depositDate!=='string'||!/^(2083-(0[4-9]|1[0-2])|2084-0[1-3])-(0[1-9]|[12][0-9]|3[0-2])$/.test(input.depositDate))fail();
+  const {v,u}=await readMonth(input.schoolId,input.monthId,'accountant'),amount=fundAmount(v,input.fundId);
+  const r=await get(path(v.schoolId,'accounting_salary_browser_month_reviews',v.monthId));
+  if(r.schoolId!==v.schoolId||r.fiscalYear!==fy||r.monthId!==v.monthId||r.makerUid!==v.makerUid||r.approverUid!==v.approverUid||r.schema!=='browser-salary-month-review-v1'||r.decision!=='approve')fail();
+  const period=['2083-04','2083-05','2083-06','2083-07','2083-08','2083-09','2083-10','2083-11','2083-12','2084-01','2084-02','2084-03'][v.period-1];
+  if(!period||input.depositDate<period+'-01')fail();
+  const evidenceId=baseId(v.monthId)+'-'+input.fundId,value={schoolId:v.schoolId,fiscalYear:fy,evidenceId,monthId:v.monthId,staffId:v.staffId,period:v.period,makerUid:v.makerUid,approverUid:v.approverUid,fundId:input.fundId,...amount,remittanceReference:input.remittanceReference,depositDate:input.depositDate,schema:'browser-salary-fund-evidence-v1'};
+  await immutableReceipt(path(v.schoolId,fundCollection,evidenceId),value,u);
+  return {evidenceId,monthId:v.monthId,evidenceStored:true,remittanceAuthorized:false,postingAuthorized:false};
+ },
+ async readFundEvidence(s,m,f){return (await fundRecord(s,m,f)).e;},
+ async readFundReview(s,m,f){
+  const {e,u}=await fundRecord(s,m,f),r=await get(path(s,fundReviewCollection,e.evidenceId));
+  if(r.schema!=='browser-salary-fund-evidence-review-v1'||r.schoolId!==s||r.fiscalYear!==fy||r.evidenceId!==e.evidenceId||r.monthId!==m||r.fundId!==f||r.makerUid!==e.makerUid||r.approverUid!==e.approverUid||!['approve','return'].includes(r.decision))fail();
+  await check(s,u.role,u.uid);return r;
+ },
+ async reviewFundEvidence(input){
+  if(!keys(input,['schoolId','monthId','fundId','decision','reason'])||!['approve','return'].includes(input.decision)||typeof input.reason!=='string'||input.reason!==input.reason.trim()||input.reason.length>300||input.decision==='return'&&!input.reason||/[\u0000-\u001f]/.test(input.reason))fail();
+  const {e,u}=await fundRecord(input.schoolId,input.monthId,input.fundId,'approver');
+  const value={schoolId:e.schoolId,fiscalYear:fy,evidenceId:e.evidenceId,monthId:e.monthId,fundId:e.fundId,makerUid:e.makerUid,approverUid:e.approverUid,decision:input.decision,reason:input.reason,schema:'browser-salary-fund-evidence-review-v1'};
+  await immutableReceipt(path(e.schoolId,fundReviewCollection,e.evidenceId),value,u);
+  return {evidenceId:e.evidenceId,reviewRecorded:true,decision:value.decision,remittanceAuthorized:false,postingAuthorized:false};
+ },
  async saveBankEvidence(input){
   if(!keys(input,['schoolId','monthId','bankReference','depositDate'])||!reference(input.bankReference)||typeof input.depositDate!=='string'||!/^(2083-(0[4-9]|1[0-2])|2084-0[1-3])-(0[1-9]|[12][0-9]|3[0-2])$/.test(input.depositDate))fail();
   const {v,u}=await readMonth(input.schoolId,input.monthId,'accountant');

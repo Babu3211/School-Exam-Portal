@@ -479,6 +479,25 @@ try{
  await no(updateDoc(doc(hd,fundReviewPath(epfId)),{decision:'return'}));
  await no(setDoc(doc(hd,yp(a)+'/records/'+epfId),{schoolId:a,amountPaisa:200}));
  console.log('PASS fourteen direct fund evidence types, exact employee and employer components, independent reviews and locked ledger');
+ const fundInput={schoolId:a,monthId:beVersion,fundId:'epf',remittanceReference:'SYNTHETIC-SDK-EPF',depositDate:'2083-09-20'};
+ await assert.rejects(()=>monthlyHead.saveFundEvidence(fundInput));n++;
+ await assert.rejects(()=>monthClient.saveFundEvidence({...fundInput,amountPaisa:1}));n++;
+ await assert.rejects(()=>monthClient.saveFundEvidence({...fundInput,monthId:beBase}));n++;
+ await assert.rejects(()=>monthClient.saveFundEvidence({...fundInput,fundId:'other'}));n++;
+ await assert.rejects(()=>monthClient.saveFundEvidence({...fundInput,depositDate:'2083-08-30'}));n++;
+ const fsaved=await monthClient.saveFundEvidence(fundInput);assert.equal(fsaved.evidenceId,beBase+'-epf');n++;
+ assert.equal((await monthClient.saveFundEvidence(fundInput)).evidenceStored,true);n++;
+ await assert.rejects(()=>monthClient.saveFundEvidence({...fundInput,remittanceReference:'CHANGED'}));n++;
+ const fstored=await monthlyHead.readFundEvidence(a,beVersion,'epf');assert.equal(fstored.employeePaisa,300000);assert.equal(fstored.employerPaisa,300000);n+=2;
+ const fdecision={schoolId:a,monthId:beVersion,fundId:'epf',decision:'approve',reason:''};
+ await assert.rejects(()=>monthClient.reviewFundEvidence(fdecision));n++;
+ assert.equal((await monthlyHead.reviewFundEvidence(fdecision)).reviewRecorded,true);n++;
+ assert.equal((await monthlyHead.reviewFundEvidence(fdecision)).decision,'approve');n++;
+ assert.equal((await monthClient.readFundReview(a,beVersion,'epf')).decision,'approve');n++;
+ await assert.rejects(()=>monthlyHead.reviewFundEvidence({...fdecision,decision:'return',reason:'changed'}));n++;
+ await assert.rejects(()=>monthlyHead.readFundEvidence(b,beVersion,'epf'));n++;
+ console.log('PASS direct fund SDK exact components, corrected revision, immutable replay and independent review');
+
 
 
 

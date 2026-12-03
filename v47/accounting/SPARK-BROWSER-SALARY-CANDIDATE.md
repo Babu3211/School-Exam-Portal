@@ -56,3 +56,5 @@ A separate immutable full-net salary bank evidence record is keyed by staff/mont
 
 ### Direct fund remittance evidence
 Fourteen named funds/tax/loan-to-fund categories now have a separate create-only staff-period-fund receipt candidate and independent review. Employee and employer contributions must individually equal the corresponding approved monthly fields; aggregate-only equality is insufficient. Generic loan, other and legacy CIT remain blocked. Receipt date checks are syntax/fiscal period only. This is not external proof of remittance, cash reconciliation or posting. Partial receipts, returned receipt correction and cross-fiscal-year settlement are unsupported. New emulator checks are pending. No public deployment or rule activation.
+
+The demo-only monthly SDK now exposes save/read/review for fund evidence and readFundReview. Amounts are derived from the approved source, not user-supplied. Exact replay is reconciled against immutable receipts, and wrong scope/revision, unsupported funds and altered retries are rejected. New integration tests pending. No production project permitted by this client; no external payment, posting or remittance enabled.
