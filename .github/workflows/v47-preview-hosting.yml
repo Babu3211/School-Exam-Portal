@@ -183,3 +183,5 @@ jobs:
 # Teacher duty-only menus and class selectors: fail closed without verified current assignments; retain existing write-denial and assignment security rules. Browser acceptance required before preview refresh.
 
 # Empty-duty account acceptance: show an explanatory notice without granting any module; verify new subject-only assignment after activation.
+
+# Verify direct Attendance URL duty requirement, assigned class filtering and server-side duty recheck after revocation before preview refresh.
