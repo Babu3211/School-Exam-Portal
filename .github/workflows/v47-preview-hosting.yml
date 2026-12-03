@@ -221,3 +221,5 @@ jobs:
 # Validate current dashboard release notice and configured Mark Entry Ledger identity alignment, V47 preview only.
 
 # Preserve the existing shared-session help contract while clarifying ledger navigation.
+
+# Validate explicit historical report selection and authenticated dashboard build display; preview only.
