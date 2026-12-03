@@ -4,9 +4,7 @@ import {isDeepStrictEqual} from 'node:util';
 import {validateSalaryProfilePayload} from './nepal-payroll-profile-plan.mjs';
 import {v46StaffExcelRow} from '../v46-staff-excel-schema.mjs';
 import {resolveStaffAppointment} from '../staff-appointment-types.mjs';
-import {requirePrivateIdentityEnvironment} from './finance-private-identity-preflight.mjs';
-const PROJECT='smss-exam-portal-v47';
-const RELEASE_ENABLED=false;
+import {requirePrivateFinanceWriteRelease,verifyPrivateFinanceActor} from './finance-private-write-boundary.mjs';
 const fail=()=>{throw Error('Private salary draft refused');};
 const exact=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')===[...k].sort().join(',');
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
@@ -53,10 +51,7 @@ export async function transactPrivateSalaryDraftCandidate({db,request,actorUid,n
 }
 export async function commitPrivateSalaryDraft({auth,db,idToken,request,env}){
  // No environment variable, HTTP request or browser can enable the candidate.
- if(!RELEASE_ENABLED)fail();
- requirePrivateIdentityEnvironment(env);
- if(auth?.app?.options?.projectId!==PROJECT||db?.projectId!==PROJECT||typeof idToken!=='string'||idToken.length>16384)fail();
- const user=await auth.verifyIdToken(idToken,true);
- if(!id(user?.uid)||user.sub!==user.uid||user.aud!==PROJECT||user.iss!=='https://securetoken.google.com/'+PROJECT||!user.firebase?.sign_in_provider||user.firebase.sign_in_provider==='anonymous'||user.firebase.tenant!==undefined)fail();
+ requirePrivateFinanceWriteRelease(env);
+ const user=await verifyPrivateFinanceActor({auth,db,idToken,env});
  return transactPrivateSalaryDraft({db,request,actorUid:user.uid,now:()=>new Date().toISOString()});
 }
