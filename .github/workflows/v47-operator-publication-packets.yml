@@ -45,3 +45,5 @@ jobs:
 # Post-freeze cutover checkpoint: independent source parity 46681113355 / 143571312151. Refresh existing verification only; no publication or production deployment.
 
 # 2026-12-03: isolated preview 47012364529 deployed at 716c626 after all 12 development workflows and three school-role browser checks passed at 72faf01. Refresh bounded read-only reviewed Draft inventory for school 300160003 after this preview; no actual marks publication, no V46 access and no authorization inferred from results.
+
+# 2026-12-03 final cutover: refresh existing read-only configuration/entry evidence and tested preview; no Settings activation, real marks publication, production release or new billing.
