@@ -1130,6 +1130,26 @@ try{
   assert.deepEqual(await get(payrollRoot),config);
   assert.equal((await monthly()).rows.length,1);
   console.log('PASS salary draft to monthly roster emulator: approved-only, concurrent activation, audit reconciliation and overlapping month denial');
+  // Rehearse the distinct proposed production-format tree, only in this demo project.
+  const {productionPayrollPaths,selectProductionMonthlyRoster,verifyProductionMonthlyProfile}=await import('./finance-private-production-monthly-roster.mjs');
+  const {rehearseProductionSalaryActivation}=await import('./finance-private-production-salary-activation-transaction.mjs');
+  const prod=productionPayrollPaths(sid,fiscalYear),prodYear={...sc,status:'open',mode:'production-payroll-v1'};
+  const prodConfig={...sc,mode:'production-payroll-config-v1',module:'payroll',payrollPolicy:'nepal-2083-v1',revision:0,policyEvidenceReference:'synthetic policy reference',backupEvidenceReference:'synthetic backup reference',staff:[{id:'staff1',schoolId:sid,active:true,name:'Synthetic Teacher',appointment:'permanent'}],profiles:[]};
+  await put(prod.year,prodYear);await put(prod.config,prodConfig);
+  const rehearsal=(token,req)=>rehearseProductionSalaryActivation({auth,db,idToken:token,request:req});
+  await assert.rejects(()=>rehearsal(maker,activation));
+  const races=await Promise.allSettled([rehearsal(head,activation),rehearsal(head,activation)]);
+  assert.equal(races.filter(x=>x.status==='fulfilled').length,1);
+  assert.equal(races.filter(x=>x.status==='rejected').length,1);
+  const prodSaved=await get(prod.config),prodReceipt=await get(prod.receipts+'/same');
+  assert.equal(prodSaved.revision,1);assert.equal(prodSaved.profiles.length,1);
+  const selected=selectProductionMonthlyRoster({request:{...sc,month:'2083-08',expectedRevision:1,after:null,pageSize:25},actorUid:'bounded-maker',school:await get(root),grant:await get(prod.grants+'/bounded-maker'),year:prodYear,config:prodSaved});
+  assert.equal(selected.selected.length,1);
+  assert.equal(verifyProductionMonthlyProfile({profile:selected.selected[0],draft:savedDraft,decision:await get(prod.reviews+'/same'),receipt:prodReceipt,revision:1}),true);
+  await assert.rejects(()=>rehearsal(head,{...sc,draftId:'conflict',expectedDigest:secondDigest,expectedConfigRevision:1}));
+  assert.deepEqual(await get(prod.config),prodSaved);assert.equal((await db.collection(prod.receipts).get()).size,1);
+  assert.deepEqual(await get(payrollRoot),config);
+  console.log('PASS proposed production-format salary transaction rehearsal: atomic config and receipt, concurrent duplicate refusal, approved monthly evidence and sandbox preservation');
   await put(ctrl,{...sc,status:'closed',schema:'salary-draft-intake-v1'});
   await assert.rejects(()=>run(maker,request('closed')));
   assert.equal((await db.collection(draft).get()).size,2);

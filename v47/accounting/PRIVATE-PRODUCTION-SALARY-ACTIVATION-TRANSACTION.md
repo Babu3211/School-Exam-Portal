@@ -1,0 +1,5 @@
+# Production-format salary activation transaction rehearsal
+
+The proposed separate payroll-year tree now has an atomic configuration-update plus immutable receipt-create rehearsal. It uses ten document reads per attempt and at most two writes, five transaction attempts, current authenticated maker/checker grants and active staff, exact revision, draft/decision digest and the monthly reader's size/structure validation. It cannot overwrite an existing receipt. Only the explicitly guarded local demo Firestore/Auth project can execute the writing adapter. Actual tests use fictitious staff and references.
+
+A separate production-targeted private function performs the same checks in a read-only transaction; it emits aggregate status, not amounts or identifiers, and does not certify referenced policy or backup evidence. It is not exposed by a route. No production writing adapter, configuration provisioning, live receipt, monthly salary payment or ledger posting is authorized. The actual host, approved production schema, policy/backup evidence and release approval remain mandatory.
