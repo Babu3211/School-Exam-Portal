@@ -12,7 +12,7 @@ jobs:
   verify:
     if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Retrieve exact existing verified candidate without signing credentials
         env:
@@ -63,7 +63,7 @@ jobs:
           print('PASS existing exact signed candidate versionCode',a[1],'->',b[1])
           PY
       - name: Verify actual in-place upgrade on isolated Android emulator
-        timeout-minutes: 12
+        timeout-minutes: 17
         run: |
           set -euo pipefail
           test -f "$RUNNER_TEMP/previous.apk"
@@ -109,7 +109,7 @@ jobs:
             sleep 2
           done
           test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
-          # Neither APK is launched. No account, network login or school data.
+          # Install without launching the legacy APK; no account or school data.
           adb -s emulator-5554 install "$RUNNER_TEMP/previous.apk"
           adb -s emulator-5554 shell dumpsys package com.smss.examportal > "$RUNNER_TEMP/old-package.txt"
           adb -s emulator-5554 install -r SMSS-Exam-Portal-V47-CANDIDATE.apk
@@ -131,6 +131,43 @@ jobs:
           assert all(new[key]==old[key] for key in ('uid','firstInstall','dataDir')), 'In-place upgrade identity changed'
           print('PASS actual Android in-place install, versionCode',old['version'],'->',new['version'],'; same app UID, first install time and data directory')
           PY
-          echo 'Android emulator verified old signed APK → new signed APK using install -r, unchanged UID/install time/data directory. Neither app was launched. Real device relaunch, forced-update UX and production acceptance are still separate.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Android emulator verified old signed APK → new signed APK using install -r, unchanged UID/install time/data directory. Legacy APK was not launched. Public V47 login smoke follows; physical device and forced-update UX remain separate.' >> "$GITHUB_STEP_SUMMARY"
+          # Read only the unauthenticated V47 public login UI; never enter credentials.
+          ADB=(adb -s emulator-5554)
+          PKG=com.smss.examportal
+          COMPONENT="$("${ADB[@]}" shell cmd package resolve-activity --brief "$PKG" | tr -d '\r' | tail -n 1)"
+          case "$COMPONENT" in "$PKG/"*) ;; *) echo "::error::No launcher activity"; exit 1;; esac
+          assert_login() {
+            phase="$1"
+            for attempt in $(seq 1 12); do
+              sleep 5
+              if "${ADB[@]}" shell uiautomator dump /sdcard/smss-login.xml >/dev/null 2>&1 &&
+                 "${ADB[@]}" pull /sdcard/smss-login.xml "$RUNNER_TEMP/login.xml" >/dev/null 2>&1 &&
+                 python3 - "$RUNNER_TEMP/login.xml" <<'PY'
+          import sys,xml.etree.ElementTree as ET
+          root=ET.parse(sys.argv[1]).getroot()
+          values=' '.join(n.get(k,'') for n in root.iter('node') for k in ('text','content-desc'))
+          assert 'SMSS Exam Portal' in values and 'V47' in values and 'School IEMIS ID' in values and 'Email Address' in values, 'Public V47 login markers not yet present'
+          assert 'ERR_' not in values and 'Web page not available' not in values
+          PY
+              then
+                echo "PASS public V47 login UI: $phase"
+                echo "PASS public V47 login UI: $phase" >> "$GITHUB_STEP_SUMMARY"
+                return 0
+              fi
+            done
+            echo "::error::V47 public login UI not verified for $phase"
+            return 1
+          }
+          "${ADB[@]}" shell am start -W -n "$COMPONENT"
+          assert_login first-launch
+          "${ADB[@]}" shell input keyevent KEYCODE_HOME
+          sleep 3
+          "${ADB[@]}" shell am start -W -n "$COMPONENT"
+          assert_login background-resume
+          "${ADB[@]}" shell am force-stop "$PKG"
+          "${ADB[@]}" shell am start -W -n "$COMPONENT"
+          assert_login cold-relaunch
+          "${ADB[@]}" shell am force-stop "$PKG"
       - name: Evidence boundary
-        run: echo 'Only previously built artifact 15623366589 (source a6e765ca88da766e0462c7f2fe23a52d266d4a92, version 470002) tested. This does not certify a newer build, real-device relaunch, forced-update UX or production release. No Firebase access or publication.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'Only previously built artifact 15623366589 (source a6e765ca88da766e0462c7f2fe23a52d266d4a92, version 470002) tested. Public unauthenticated V47 login UI only; no account login, no school data writes, no publication. This does not certify a newer build, physical device relaunch, forced-update UX or production release.' >> "$GITHUB_STEP_SUMMARY"
