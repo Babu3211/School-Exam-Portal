@@ -31,6 +31,7 @@ import {commitPayrollFundEvidence,readPayrollFundEvidence} from './nepal-payroll
 import {commitPayrollBankEvidence,readPayrollBankEvidence} from './nepal-payroll-bank-evidence-emulator.mjs';
 import {readAnnualPayrollEmulator,readMonthlyPayrollDocuments} from './nepal-payroll-documents-emulator.mjs';
 import {readSalaryProfilePage} from './nepal-payroll-profile-page-emulator.mjs';
+import {reviewSalaryDraftEmulator,salaryDraftDigest} from './finance-private-salary-draft-review.mjs';
 import {transactPrivateSalaryDraftCandidate} from './finance-private-salary-draft-candidate.mjs';
 import {verifyFinanceEmulatorToken} from './finance-auth-transaction-emulator.mjs';
 import {commitSalaryProfileEmulator} from './nepal-payroll-profile-emulator.mjs';
@@ -1092,6 +1093,15 @@ try{
   assert.equal(conflict.filter(r=>r.status==='rejected').length,1);
   await assert.rejects(()=>run(head,request('denied')));
   await assert.rejects(()=>run(outsider,request('denied')));
+  const savedDraft=await get(draft+'/same'),reviewRequest={...sc,draftId:'same',expectedDigest:salaryDraftDigest(savedDraft),decision:'approve',reason:''};
+  const review=(token,req)=>reviewSalaryDraftEmulator({auth,db,idToken:token,request:req});
+  const decisions=await Promise.all([review(head,reviewRequest),review(head,reviewRequest)]);
+  assert.equal(decisions.filter(v=>v.alreadyRecorded).length,1);
+  await assert.rejects(()=>review(maker,reviewRequest));
+  await assert.rejects(()=>review(head,{...reviewRequest,decision:'return',reason:'Different'}));
+  assert.deepEqual(await get(draft+'/same'),savedDraft);
+  assert.equal((await db.collection(root+'/accounting_salary_draft_reviews').get()).size,1);
+  console.log('PASS salary draft review emulator: independent reviewer, immutable content and concurrent retry');
   await put(ctrl,{...sc,status:'closed',schema:'salary-draft-intake-v1'});
   await assert.rejects(()=>run(maker,request('closed')));
   assert.equal((await db.collection(draft).get()).size,2);
