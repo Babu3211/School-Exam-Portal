@@ -1048,6 +1048,19 @@ try{
   await one([runProfile(maker,'race-a','edit',1,{profile:{...profile('race-a'),fixedPaisa:3100000}}),runProfile(maker,'race-a','edit',1,{profile:{...profile('race-a'),fixedPaisa:3200000}})]);
   const edited=await get(root+'/profile_reviews/race-a');eq(edited.revision,2);
   assert.ok([3100000,3200000].includes(edited.profile.fixedPaisa));count++;
+  // A corrupt/missing audit head must not allow even a valid next action.
+  const previousPath=root+'/profile_audit/race-a-r2',previous=await get(previousPath);
+  await db.doc(previousPath).delete();
+  const missingHistory=await snapshot();
+  await deny(()=>runProfile(maker,'race-a','submit',2));
+  assert.deepEqual(await snapshot(),missingHistory);count++;
+  for(const bad of [{...previous,after:{...previous.after,reason:'tampered'}},{...previous,at:'2099-01-01T00:00:00.000Z'},{...previous,recordId:'wrong-record'}]){
+   await put(previousPath,bad);
+   const before=await snapshot();
+   await deny(()=>runProfile(maker,'race-a','submit',2));
+   assert.deepEqual(await snapshot(),before);count++;
+  }
+  await put(previousPath,previous);
   await runProfile(maker,'race-a','submit',2);
   await runProfile(maker,'race-b','create',0,{profile:profile('race-b')});
   await runProfile(maker,'race-b','submit',1);
