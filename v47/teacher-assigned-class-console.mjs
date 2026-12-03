@@ -22,9 +22,12 @@ const requestedSchool=new URL(location.href).searchParams.get('schoolId');
 const $=id=>document.getElementById(id);
 let auth,authSdk,api,db,actor=null,schoolId=null,epoch=0,selectionEpoch=0,busy=false;
 let draftContext=null,draftInspected=false,draftEpoch=0;
+let attendanceClasses=new Set();
+function setDutyClasses(classes,selected){$('classId').replaceChildren();for(const cls of classes){const option=document.createElement('option');option.value=cls;option.textContent=cls;$('classId').append(option)}if(classes.includes(selected))$('classId').value=selected;}
+
 const message=text=>{$('message').textContent=text};
-function clear(){clearTeacherDraft();epoch++;selectionEpoch++;actor=null;schoolId=null;$('subjectId').replaceChildren();$('work').hidden=true;$('students').replaceChildren();$('count').textContent='';$('logout').disabled=true;$('load').disabled=true;$('loadAttendance').disabled=true}
-function lock(value){busy=value;lockTeacherDraft(value);for(const id of ['login','logout','load','loadAttendance','loadAssignments','classId','subjectId','schoolId','email','password'])$(id).disabled=value;if(!value){$('login').disabled=!auth;$('logout').disabled=!actor;$('load').disabled=!actor||!$('subjectId').value;$('loadAttendance').disabled=!actor;$('loadAssignments').disabled=!actor;$('schoolId').disabled=!!actor;$('email').disabled=!!actor;$('password').disabled=!!actor}}
+function clear(){clearTeacherDraft();epoch++;selectionEpoch++;actor=null;schoolId=null;attendanceClasses=new Set();setDutyClasses(SCHOOL_CLASSES,SCHOOL_CLASSES[0]);$('subjectId').replaceChildren();$('work').hidden=true;$('students').replaceChildren();$('count').textContent='';$('logout').disabled=true;$('load').disabled=true;$('loadAttendance').disabled=true}
+function lock(value){busy=value;lockTeacherDraft(value);for(const id of ['login','logout','load','loadAttendance','loadAssignments','classId','subjectId','schoolId','email','password'])$(id).disabled=value;if(!value){$('login').disabled=!auth;$('logout').disabled=!actor;$('load').disabled=!actor||!$('subjectId').value;$('loadAttendance').disabled=!actor||!attendanceClasses.has($('classId').value);$('loadAssignments').disabled=!actor;$('schoolId').disabled=!!actor;$('email').disabled=!!actor;$('password').disabled=!!actor}}
 async function verifiedSession(uid,id){
  const session=await verifySchoolSession({schoolId:id,uid,readDocument:async path=>{const snap=await api.getDoc(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null}});
  if(session.role!=='teacher')throw new Error('Active Teacher membership required');
@@ -56,7 +59,7 @@ async function loadAssignedSubjects(chooseInitialClass){
  if(busy||!actor)return;
  const request=epoch,selection=selectionEpoch,uid=actor.uid,id=schoolId,examId=$('draftTerm').value;
  let classId=$('classId').value;
- clearTeacherDraft();$('subjectId').replaceChildren();$('students').replaceChildren();$('count').textContent='';lock(true);message('तोकिएको कक्षा र Term का विषय जाँच हुँदैछ…');
+ clearTeacherDraft();attendanceClasses=new Set();$('subjectId').replaceChildren();$('students').replaceChildren();$('count').textContent='';lock(true);message('तोकिएको कक्षा र Term का विषय जाँच हुँदैछ…');
  const revalidate=async()=>{if(request!==epoch||selection!==selectionEpoch||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==id||classId!==$('classId').value||examId!==$('draftTerm').value)throw new Error('School session or selection changed');await verifiedSession(uid,id)};
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');
@@ -83,10 +86,15 @@ async function loadAssignedSubjects(chooseInitialClass){
    cursor=next;
   }while(cursor);
   await revalidate();
-  if(chooseInitialClass){
-   const first=SCHOOL_CLASSES.find(cls=>duties.some(d=>d.classId===cls&&d.subjectId!=='attendance'))??SCHOOL_CLASSES.find(cls=>duties.some(d=>d.classId===cls));
-   if(first){$('classId').value=first;classId=first;}
+  const assignedClasses=SCHOOL_CLASSES.filter(cls=>duties.some(d=>d.classId===cls));
+  attendanceClasses=new Set(duties.filter(d=>d.subjectId==='attendance').map(d=>d.classId));
+  if(chooseInitialClass||!assignedClasses.includes(classId)){
+   const first=SCHOOL_CLASSES.find(cls=>duties.some(d=>d.classId===cls&&d.subjectId!=='attendance'))??assignedClasses[0];
+   classId=first??'';
   }
+  setDutyClasses(assignedClasses,classId);
+  if(!assignedClasses.length){message('School Admin ले कुनै सक्रिय कक्षा वा विषय तोक्नुभएको छैन।');return;}
+  await revalidate();
   const subjects=duties.filter(d=>d.classId===classId&&d.subjectId!=='attendance').map(d=>d.subjectId);
   const verified=[];let missingSettings=0;
   const serverApi={...api,getDoc:api.getDocFromServer,getDocs:api.getDocsFromServer};
