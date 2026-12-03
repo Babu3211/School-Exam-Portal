@@ -1,0 +1,25 @@
+name: V47 production Hosting cutover (manual, gated)
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed 40-character branch commit
+        required: true
+        type: string
+      approval:
+        description: Separate owner release approval recorded after all operational gates pass
+        required: true
+        type: string
+      preview_run_id:
+        description: Successful exact-commit V47 isolated preview workflow run ID
+        required: true
+        type: string
+permissions: {}
+jobs:
+  select-v47-branch:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require the V47 deployment branch
+        run: |
+          echo '::error::Select smss-v47-multischool-work in the Run workflow branch menu.'
+          exit 1

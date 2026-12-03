@@ -1,0 +1,12 @@
+name: V47 existing signed APK in-place upgrade proof (no build or publication)
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  select-v47-branch:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require the V47 deployment branch
+        run: |
+          echo '::error::Select smss-v47-multischool-work in the Run workflow branch menu.'
+          exit 1
