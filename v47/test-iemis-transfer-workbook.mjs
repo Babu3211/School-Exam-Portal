@@ -45,3 +45,12 @@ const ui=readFileSync(new URL('./grade-report-console.mjs',import.meta.url),'utf
 assert.match(ui,/member\?\.role!=='school_admin'/);assert.match(ui,/fresh\.iemisTransferExcelFor\(\)/);assert.match(ui,/Saved marks or Settings changed/);
 assert.doesNotMatch(readFileSync(new URL('./grade-sheet.html',import.meta.url),'utf8'),/id="exportIemisTransfer"/);
 console.log('PASS V47 IEMIS workbook roundtrip through existing extension parser and import planner: 12 class/term cases, registration IDs, zero, absence, order, maxima, scope; no writes');
+
+// Fresh real IEMIS 2083 Second Term headers (read-only inspection 2026-12-03).
+// Do not auto-convert the owner-approved Computer maxima to the live IEMIS maxima.
+const second=await T.workbookData(ExcelJS,await prepareConfiguredMarksReview(fixture('9','2nd')).iemisTransferExcelFor().arrayBuffer());
+const liveComputer={...second,columns:second.columns.map(c=>T.subjectKey(c.subject)==='computerscience'?{...c,label:c.label.replace('Participation(4)','Participation(3)').replace('Practical/Project(36)','Practical/Project(41)').replace('Second Term Examination(10)','Second Term Examination(6)')}:c),cells:[]};
+assert.throws(()=>T.makePlan(second,liveComputer),/पूर्णाङ्क मिलेन/,'Actual IEMIS Computer 3/41/6 must refuse SMSS 4/36/10; no conversion');
+const lower=await T.workbookData(ExcelJS,await prepareConfiguredMarksReview(fixture('6','2nd')).iemisTransferExcelFor().arrayBuffer());
+assert.deepEqual(lower.columns.filter(c=>T.subjectKey(c.subject)==='nepali').map(c=>c.label),['IsAbsent','Participation(4)','Practical/Project(36)','Second Term Examination(10)']);
+console.log('PASS real-observed Second Term headers: Class 6 4/36/10; Class 9 Computer mismatch fails closed');
