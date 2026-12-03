@@ -72,3 +72,18 @@ const altered=new Map(activatedDocs);altered.set(paths.receipts+'/draft1',{...p.
 const extra=new Map(activatedDocs);extra.set(paths.drafts+'/unrelated',draft);assert.throws(()=>validateActivatedSalaryEvidenceBackup({...backupArgs,documents:extra}));
 const closed=new Map(activatedDocs);closed.set(paths.year,{...year,status:'closed'});assert.equal(validateActivatedSalaryEvidenceBackup({...backupArgs,documents:closed}).activatedEvidenceReconciled,true);
 console.log('PASS activated salary evidence backup subset: all linked drafts, reviews and receipts required, no actual capture or restore claim');
+
+import {randomBytes as evidenceRandomBytes} from 'node:crypto';
+import {sealActivatedSalaryEvidenceRehearsal,previewEncryptedActivatedSalaryEvidenceRecovery} from './finance-encrypted-backup-preview.mjs';
+import {makeActivatedSalaryEvidenceRehearsal,previewActivatedSalaryEvidenceRecovery} from './finance-private-production-salary-evidence-backup.mjs';
+const privateKey=evidenceRandomBytes(32).toString('hex');
+const envelope=sealActivatedSalaryEvidenceRehearsal({...backupArgs,privateKey});
+const recovery={...scope,envelope,privateKey,targetDocuments:new Map()};
+const restored=previewEncryptedActivatedSalaryEvidenceRecovery(recovery);
+assert.equal(restored.documentCount,5);assert.equal(restored.encryptedEnvelopeVerified,true);assert.equal(restored.syntheticOnly,true);assert.equal(restored.actualRestoreVerified,false);assert.equal(restored.actualTargetVerified,false);
+assert.ok(!envelope.includes('Synthetic Teacher'));
+for(const bad of [{...recovery,privateKey:evidenceRandomBytes(32).toString('hex')},{...recovery,schoolId:'000000075'},{...recovery,targetDocuments:new Map([[paths.config,actualConfig]])},{...recovery,targetDocuments:undefined}])assert.throws(()=>previewEncryptedActivatedSalaryEvidenceRecovery(bad));
+const tampered=JSON.parse(envelope);tampered.tag=Buffer.alloc(16).toString('base64');assert.throws(()=>previewEncryptedActivatedSalaryEvidenceRecovery({...recovery,envelope:JSON.stringify(tampered)}));
+const plain=JSON.parse(makeActivatedSalaryEvidenceRehearsal(backupArgs));plain.documents.push(plain.documents[0]);assert.throws(()=>previewActivatedSalaryEvidenceRecovery({...scope,backupText:JSON.stringify(plain),targetDocuments:new Map()}));
+assert.throws(()=>sealActivatedSalaryEvidenceRehearsal({...backupArgs,documents:stripped,privateKey}));
+console.log('PASS encrypted activated salary evidence rehearsal: scope/key/tamper/duplicate and nonempty target refusal, no actual restore');

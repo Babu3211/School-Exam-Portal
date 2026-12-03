@@ -35,3 +35,21 @@ export function validateActivatedSalaryEvidenceBackup({schoolId,fiscalYear,docum
  for(let i=1;i<=config.revision;i++)if(!revisions.has(i))fail();
  return {format:'smss-activated-salary-evidence-backup-review-v1',documentCount:documents.size,activatedProfileCount:ids.size,revision:config.revision,activatedEvidenceReconciled:true,pendingDraftsIncluded:false,completeCaptureVerified:false,actualRestoreVerified:false,policyEvidenceVerified:false,executionAllowed:false,postingAuthorized:false,paymentAuthorized:false};
 }
+
+const format='smss-activated-salary-evidence-synthetic-v1',maxBytes=32000000;
+export function makeActivatedSalaryEvidenceRehearsal({schoolId,fiscalYear,documents}){
+ validateActivatedSalaryEvidenceBackup({schoolId,fiscalYear,documents});
+ const text=JSON.stringify({format,schoolId,fiscalYear,syntheticOnly:true,documents:[...documents]});
+ if(Buffer.byteLength(text)>maxBytes)fail();return text;
+}
+export function previewActivatedSalaryEvidenceRecovery({schoolId,fiscalYear,backupText,targetDocuments}){
+ productionPayrollPaths(schoolId,fiscalYear);
+ // Require an explicitly empty target inventory, not an unknown target.
+ if(!(targetDocuments instanceof Map)||targetDocuments.size!==0||typeof backupText!=='string'||Buffer.byteLength(backupText)>maxBytes)fail();
+ const b=JSON.parse(backupText);
+ if(!exact(b,['format','schoolId','fiscalYear','syntheticOnly','documents'])||b.format!==format||b.schoolId!==schoolId||b.fiscalYear!==fiscalYear||b.syntheticOnly!==true||!Array.isArray(b.documents)||b.documents.length>1502)fail();
+ if(b.documents.some(x=>!Array.isArray(x)||x.length!==2||typeof x[0]!=='string'))fail();
+ const documents=new Map(b.documents);
+ if(documents.size!==b.documents.length)fail();
+ return {...validateActivatedSalaryEvidenceBackup({schoolId,fiscalYear,documents}),syntheticOnly:true,emptyTargetInventorySupplied:true,actualTargetVerified:false};
+}
