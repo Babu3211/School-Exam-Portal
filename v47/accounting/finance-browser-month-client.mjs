@@ -57,7 +57,44 @@ export function createBrowserMonthlyClient({db,api,verifiedSession}){
   await check(s,u.role,u.uid);
   return {v,u};
  }
+ const bankCollection='accounting_salary_browser_bank_evidence',bankReviewCollection=bankCollection+'_reviews';
+ const baseId=m=>m.replace(/-r[1-3]$/,'');
+ async function bankRecord(s,m,role){
+  const {v,u}=await readMonth(s,m,role),eid=baseId(m);
+  const e=await get(path(s,bankCollection,eid));
+  if(e.schoolId!==s||e.fiscalYear!==fy||e.evidenceId!==eid||e.monthId!==m||e.staffId!==v.staffId||e.period!==v.period||e.makerUid!==v.makerUid||e.approverUid!==v.approverUid||e.amountPaisa!==v.netPaisa||e.schema!=='browser-salary-bank-evidence-v1')fail();
+  await check(s,u.role,u.uid);return {e,u};
+ }
+ async function immutableReceipt(dest,value,u){
+  await check(value.schoolId,u.role,u.uid);
+  try{await api.setDoc(dest,{...value,createdAt:api.serverTimestamp()});}catch(err){
+   let old;try{old=await get(dest);}catch{throw err;}
+   const {createdAt,...rest}=old;if(typeof createdAt?.toMillis!=='function'||!same(rest,value))fail();
+  }
+  const {createdAt,...rest}=await get(dest);
+  await check(value.schoolId,u.role,u.uid);
+  if(typeof createdAt?.toMillis!=='function'||!same(rest,value))fail();
+ }
  return Object.freeze({
+ async saveBankEvidence(input){
+  if(!keys(input,['schoolId','monthId','bankReference','depositDate'])||!reference(input.bankReference)||typeof input.depositDate!=='string'||!/^(2083-(0[4-9]|1[0-2])|2084-0[1-3])-(0[1-9]|[12][0-9]|3[0-2])$/.test(input.depositDate))fail();
+  const {v,u}=await readMonth(input.schoolId,input.monthId,'accountant');
+  const r=await get(path(v.schoolId,'accounting_salary_browser_month_reviews',v.monthId));
+  if(r.schoolId!==v.schoolId||r.fiscalYear!==fy||r.monthId!==v.monthId||r.makerUid!==v.makerUid||r.approverUid!==v.approverUid||r.schema!=='browser-salary-month-review-v1'||r.decision!=='approve'||!Number.isSafeInteger(v.netPaisa)||v.netPaisa<=0)fail();
+  const period=['2083-04','2083-05','2083-06','2083-07','2083-08','2083-09','2083-10','2083-11','2083-12','2084-01','2084-02','2084-03'][v.period-1];
+  if(!period||input.depositDate<period+'-01')fail();
+  const evidenceId=baseId(v.monthId),value={schoolId:v.schoolId,fiscalYear:fy,evidenceId,monthId:v.monthId,staffId:v.staffId,period:v.period,makerUid:v.makerUid,approverUid:v.approverUid,amountPaisa:v.netPaisa,bankReference:input.bankReference,depositDate:input.depositDate,schema:'browser-salary-bank-evidence-v1'};
+  await immutableReceipt(path(v.schoolId,bankCollection,evidenceId),value,u);
+  return {evidenceId,monthId:v.monthId,evidenceStored:true,paymentAuthorized:false,postingAuthorized:false};
+ },
+ async readBankEvidence(s,m){return (await bankRecord(s,m)).e;},
+ async reviewBankEvidence(input){
+  if(!keys(input,['schoolId','monthId','decision','reason'])||!['approve','return'].includes(input.decision)||typeof input.reason!=='string'||input.reason!==input.reason.trim()||input.reason.length>300||input.decision==='return'&&!input.reason||/[\u0000-\u001f]/.test(input.reason))fail();
+  const {e,u}=await bankRecord(input.schoolId,input.monthId,'approver');
+  const value={schoolId:e.schoolId,fiscalYear:fy,evidenceId:e.evidenceId,monthId:e.monthId,makerUid:e.makerUid,approverUid:e.approverUid,decision:input.decision,reason:input.reason,schema:'browser-salary-bank-evidence-review-v1'};
+  await immutableReceipt(path(e.schoolId,bankReviewCollection,e.evidenceId),value,u);
+  return {evidenceId:e.evidenceId,reviewRecorded:true,decision:value.decision,paymentAuthorized:false,postingAuthorized:false};
+ },
  async read(s,m){return (await readMonth(s,m)).v;},
  async readReview(s,m){
   const {v,u}=await readMonth(s,m);

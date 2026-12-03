@@ -436,6 +436,23 @@ try{
  await no(updateDoc(doc(hd,berPath(beBase)),{decision:'return'}));
  await no(setDoc(doc(hd,yp(a)+'/records/'+beBase),{schoolId:a,amountPaisa:beRow.netPaisa}));
  console.log('PASS approved corrected monthly bank evidence, exact net/date, independent review, no payment or posting');
+ // Real SDK: save another approved month's evidence, retry and independently review.
+ const bankInput={schoolId:a,monthId:savedUiId,bankReference:'SYNTHETIC-SDK-BANK',depositDate:'2083-08-20'};
+ await assert.rejects(()=>monthlyHead.saveBankEvidence(bankInput));n++;
+ await assert.rejects(()=>monthClient.saveBankEvidence({...bankInput,depositDate:'2083-07-30'}));n++;
+ await assert.rejects(()=>monthClient.saveBankEvidence({...bankInput,amountPaisa:1}));n++;
+ await assert.rejects(()=>monthClient.saveBankEvidence({...bankInput,monthId:otherReceipt.monthId}));n++;
+ const bankSaved=await monthClient.saveBankEvidence(bankInput);assert.equal(bankSaved.evidenceStored,true);n++;
+ assert.equal((await monthClient.saveBankEvidence(bankInput)).evidenceId,bankSaved.evidenceId);n++;
+ await assert.rejects(()=>monthClient.saveBankEvidence({...bankInput,bankReference:'CHANGED'}));n++;
+ assert.equal((await monthlyHead.readBankEvidence(a,savedUiId)).amountPaisa,3090000);n++;
+ const bankDecision={schoolId:a,monthId:savedUiId,decision:'approve',reason:''};
+ await assert.rejects(()=>monthClient.reviewBankEvidence(bankDecision));n++;
+ assert.equal((await monthlyHead.reviewBankEvidence(bankDecision)).reviewRecorded,true);n++;
+ assert.equal((await monthlyHead.reviewBankEvidence(bankDecision)).decision,'approve');n++;
+ await assert.rejects(()=>monthlyHead.reviewBankEvidence({...bankDecision,decision:'return',reason:'changed'}));n++;
+ console.log('PASS direct bank evidence SDK exact net, retry, independent decision, immutable receipt');
+
 
  dom.window.close();
  console.log('PASS local monthly form Save/read/approve via real emulator SDK');
