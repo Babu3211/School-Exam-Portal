@@ -1,5 +1,7 @@
 // Private, read-only monthly salary calculation candidate. No route or write authority.
 import {createHash} from 'node:crypto';
+import {verifyFinanceEmulatorToken} from './finance-auth-transaction-emulator.mjs';
+import {isDeepStrictEqual} from 'node:util';
 import {verifyPrivateFinanceActor} from './finance-private-write-boundary.mjs';
 import {productionPayrollPaths,selectProductionMonthlyRoster,verifyProductionMonthlyProfile} from './finance-private-production-monthly-roster.mjs';
 import {resolvePayroll2083} from './nepal-payroll-policy-resolver.mjs';
@@ -20,8 +22,9 @@ function checkRequest(request){
  monthIndex(i.month);
  return productionPayrollPaths(request.schoolId,request.fiscalYear);
 }
-async function calculateGroup({auth,db,idToken,scope,expectedRevision,inputs,env,reviewMakerUid=null}){
- const p=productionPayrollPaths(scope.schoolId,scope.fiscalYear),actor=await verifyPrivateFinanceActor({auth,db,idToken,env});
+async function calculateGroup({auth,db,idToken,scope,expectedRevision,inputs,env,reviewMakerUid=null,emulatorOnly=false,finish=null,writeReview=false}){
+ const p=productionPayrollPaths(scope.schoolId,scope.fiscalYear),actor=await (emulatorOnly?verifyFinanceEmulatorToken({auth,db,idToken}):verifyPrivateFinanceActor({auth,db,idToken,env}));
+ if(!id(actor.uid)||writeReview&&(!emulatorOnly||reviewMakerUid===null||!finish))fail();
  const {schoolId,fiscalYear}=scope;
  if(reviewMakerUid!==null&&(!id(reviewMakerUid)||reviewMakerUid===actor.uid))fail();
  const makerUid=reviewMakerUid??actor.uid;
@@ -52,8 +55,8 @@ async function calculateGroup({auth,db,idToken,scope,expectedRevision,inputs,env
    const resolved=resolvePayroll2083({schoolId,fiscalYear,config:{...config,staff:[current]},input:{...scope,...input},requireFunding:false});
    return {format:'smss-private-production-monthly-salary-preview-v1',revision:config.revision,month:input.month,profileId:resolved.profileId,profileVersion:resolved.profileVersion,row:resolved.row,readOnly:true,previewOnly:true,policyEvidenceVerified:false,backupEvidenceVerified:false,statutoryRatesVerified:false,executionAllowed:false,postingAuthorized:false,paymentAuthorized:false};
   });
-  return {results,makerUid};
- },{readOnly:true});
+  return finish?await finish({results,makerUid,actor,tx,db,p}):{results,makerUid};
+ },writeReview?{maxAttempts:5}:{readOnly:true});
 }
 export async function calculatePrivateProductionMonthlySalary({auth,db,idToken,request,env}){
  checkRequest(request);
@@ -63,7 +66,7 @@ export async function calculatePrivateProductionMonthlySalary({auth,db,idToken,r
 }
 const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
 const digest=x=>createHash('sha256').update(JSON.stringify(canonical(x))).digest('hex');
-async function salaryBatch({auth,db,idToken,request,env,reviewMakerUid=null}){
+async function salaryBatch({auth,db,idToken,request,env,reviewMakerUid=null,emulatorOnly=false,reviewDigest=null}){
  if(!exact(request,['schoolId','fiscalYear','expectedRevision','inputs'])||!Array.isArray(request.inputs)||request.inputs.length<1||request.inputs.length>100||Buffer.byteLength(JSON.stringify(request))>1048576)fail();
  const {schoolId,fiscalYear,expectedRevision,inputs}=request,scope={schoolId,fiscalYear},seen=new Set(),months=new Set(),staffIds=new Set();
  for(const input of inputs){
@@ -72,7 +75,7 @@ async function salaryBatch({auth,db,idToken,request,env,reviewMakerUid=null}){
   if(seen.has(key))fail();seen.add(key);months.add(input.month);staffIds.add(input.staffId);
  }
  if(months.size>4||staffIds.size>25)fail();
- const {results,makerUid}=await calculateGroup({auth,db,idToken,scope,expectedRevision,inputs,env,reviewMakerUid});
+ return calculateGroup({auth,db,idToken,scope,expectedRevision,inputs,env,reviewMakerUid,emulatorOnly,writeReview:reviewDigest!==null,finish:async({results,makerUid,actor,tx,db,p})=>{
  const fields=['basicPaisa','allowancePaisa','grossPaisa','deductionPaisa','netPaisa','employerContributionPaisa','totalEmployerCostPaisa'];
  const totals=new Map(),staffTotals=new Map(),sum=(a,b)=>{const n=a+b;if(!Number.isSafeInteger(n)||n<0)fail();return n;};
  for(const {month,row} of results){
@@ -83,12 +86,26 @@ async function salaryBatch({auth,db,idToken,request,env,reviewMakerUid=null}){
  }
  const batch={format:'smss-private-production-salary-batch-preview-v1',revision:expectedRevision,results,monthlyTotals:[...totals.values()].sort((a,b)=>a.month.localeCompare(b.month)),staffTotals:[...staffTotals.values()].map(v=>({...v,months:v.months.sort()})).sort((a,b)=>a.staffId.localeCompare(b.staffId)),selectedStaffCount:staffIds.size,selectedOnly:true,completePayrollVerified:false,readOnly:true,previewOnly:true,policyEvidenceVerified:false,backupEvidenceVerified:false,statutoryRatesVerified:false,executionAllowed:false,postingAuthorized:false,paymentAuthorized:false};
  const batchDigest=digest({format:'smss-salary-batch-review-digest-v1',makerUid,request,batch});
- return {...batch,batchDigest,makerUid,reviewRecorded:false};
+ if(reviewDigest===null)return {...batch,batchDigest,makerUid,reviewRecorded:false};
+ if(batchDigest!==reviewDigest)fail();
+ const path=p.year+'/batch_review_rehearsals/'+batchDigest,ref=db.doc(path),old=(await tx.getAll(ref))[0].data();
+ const stable={...scope,schema:'salary-batch-review-rehearsal-v1',batchDigest,makerUid,reviewerUid:actor.uid,configRevision:expectedRevision,selectedStaffCount:staffIds.size,selectedRowCount:results.length,syntheticOnly:true,approvalGranted:false,postingAuthorized:false,paymentAuthorized:false};
+ if(old!==undefined){if(!isDeepStrictEqual(old,{...stable,at:old.at})||typeof old.at!=='string'||!Number.isFinite(Date.parse(old.at))||new Date(old.at).toISOString()!==old.at)fail();}
+ else tx.create(ref,{...stable,at:new Date().toISOString()});
+ return {format:'smss-salary-batch-review-rehearsal-receipt-v1',batchDigest,reviewRecorded:true,alreadyRecorded:old!==undefined,syntheticOnly:true,approvalGranted:false,executionAllowed:false,postingAuthorized:false,paymentAuthorized:false};
+ }});
 }
-export async function calculatePrivateProductionSalaryBatch(args){return salaryBatch(args);}
+export async function calculatePrivateProductionSalaryBatch({auth,db,idToken,request,env}){return salaryBatch({auth,db,idToken,request,env});}
 export async function reviewPrivateProductionSalaryBatch({auth,db,idToken,request,env}){
  if(!exact(request,['makerUid','expectedDigest','batchRequest'])||!id(request.makerUid)||typeof request.expectedDigest!=='string'||!/^[a-f0-9]{64}$/.test(request.expectedDigest))fail();
  const result=await salaryBatch({auth,db,idToken,request:request.batchRequest,env,reviewMakerUid:request.makerUid});
  if(result.batchDigest!==request.expectedDigest)fail();
  return {format:'smss-private-salary-batch-review-preview-v1',batchDigest:result.batchDigest,revision:result.revision,matched:true,selectedStaffCount:result.selectedStaffCount,selectedRowCount:result.results.length,readOnly:true,reviewRecorded:false,approvalGranted:false,completePayrollVerified:false,policyEvidenceVerified:false,backupEvidenceVerified:false,statutoryRatesVerified:false,executionAllowed:false,postingAuthorized:false,paymentAuthorized:false};
+}
+
+// Explicit local emulator adapters; neither accepts a real Firebase client.
+export async function calculateSalaryBatchEmulator(args){return salaryBatch({...args,emulatorOnly:true,reviewMakerUid:null,reviewDigest:null});}
+export async function recordSalaryBatchReviewEmulator({auth,db,idToken,request}){
+ if(!exact(request,['makerUid','expectedDigest','batchRequest'])||!id(request.makerUid)||typeof request.expectedDigest!=='string'||!/^[a-f0-9]{64}$/.test(request.expectedDigest))fail();
+ return salaryBatch({auth,db,idToken,request:request.batchRequest,reviewMakerUid:request.makerUid,emulatorOnly:true,reviewDigest:request.expectedDigest});
 }

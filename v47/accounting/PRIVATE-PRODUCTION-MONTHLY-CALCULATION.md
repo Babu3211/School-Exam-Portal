@@ -9,3 +9,7 @@ Up to 100 distinct staff-month rows for at most 25 distinct staff across at most
 ## Independent batch reconciliation
 
 Maker receives a SHA-256 digest bound to the exact ordered input, complete result and maker identity. The distinct current approver can recompute the entire batch in one read-only snapshot with both current role grants (one additional read) and compare the digest. Mismatch, revoked roles, missing evidence and self-review fail closed. No amounts are returned by the reconciliation response. This is an exact calculation comparison, not a recorded approval, proof of actual attendance/adjustment references, signature, payment or posting. The production write gate remains closed. Do not transmit private input/digests through public GitHub.
+
+## Local batch review receipt rehearsal
+
+The explicit demo-only adapter recomputes under current maker/checker grants and exact configuration revision in the same transaction as a create-only digest receipt at the private payroll-year subtree. Identical replay returns the existing receipt; mismatched inputs or reviewer identity are refused. No amounts or input payload in the receipt. At most one extra read and one create, five transaction attempts. The live read-only API cannot enable these internal switches. This is not a stored production salary approval, full backup or posting; actual receipt recovery and production release remain separate gates.

@@ -1150,6 +1150,26 @@ try{
   assert.deepEqual(await get(prod.config),prodSaved);assert.equal((await db.collection(prod.receipts).get()).size,1);
   assert.deepEqual(await get(payrollRoot),config);
   console.log('PASS proposed production-format salary transaction rehearsal: atomic config and receipt, concurrent duplicate refusal, approved monthly evidence and sandbox preservation');
+  {
+   const {calculateSalaryBatchEmulator,recordSalaryBatchReviewEmulator}=await import('./finance-private-production-monthly-calculation.mjs');
+   const batchRequest={...sc,expectedRevision:1,inputs:['2083-08','2083-09'].map(month=>({staffId:'staff1',month,reference:'Synthetic batch',profileId:'same',profileVersion:1,period:{unit:'month',fullUnits:1,paidUnits:1,reference:'Synthetic attendance'},adjustments:[]}))};
+   const result=await calculateSalaryBatchEmulator({auth,db,idToken:maker,request:batchRequest});
+   assert.equal(result.results.length,2);
+   assert.equal(result.staffTotals[0].netPaisa,6000000);
+   const req={makerUid:'bounded-maker',expectedDigest:result.batchDigest,batchRequest},record=(token,request)=>recordSalaryBatchReviewEmulator({auth,db,idToken:token,request});
+   await assert.rejects(()=>record(maker,req));
+   await assert.rejects(()=>record(outsider,req));
+   await assert.rejects(()=>record(head,{...req,expectedDigest:'0'.repeat(64)}));
+   const outcomes=await Promise.all([record(head,req),record(head,req)]);
+   assert.equal(outcomes.filter(x=>x.alreadyRecorded).length,1);
+   assert.equal(outcomes[0].approvalGranted,false);
+   const col=prod.year+'/batch_review_rehearsals',saved=await get(col+'/'+result.batchDigest);
+   assert.equal((await db.collection(col).get()).size,1);assert.equal(saved.reviewerUid,'bounded-head');assert.equal(saved.syntheticOnly,true);assert.equal(saved.selectedRowCount,2);
+   await assert.rejects(()=>record(head,{...req,batchRequest:{...batchRequest,inputs:batchRequest.inputs.slice(0,1)}}));
+   assert.deepEqual(await get(col+'/'+result.batchDigest),saved);assert.deepEqual(await get(prod.config),prodSaved);
+   console.log('PASS synthetic salary batch review receipt: independent recomputation and atomic immutable replay, no production approval');
+  }
+
   // Restore the activated evidence subset only, to a separate demo project.
   {
    const {sealActivatedSalaryEvidenceRehearsal,previewEncryptedActivatedSalaryEvidenceRecovery}=await import('./finance-encrypted-backup-preview.mjs');
