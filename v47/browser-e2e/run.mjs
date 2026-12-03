@@ -1424,6 +1424,17 @@ try{
   try{
    const school=schools[0],uid='alpha-teacher',activityPath='schools/'+school.sid+'/dashboard_activity/'+uid;
    assert.equal((await db.doc(activityPath).get()).exists,false);
+   const attendanceDuty=db.doc('schools/'+school.sid+'/teacher_assignments/'+[school.sid,uid,'1','attendance'].join(':'));
+   const denied=await newSession();
+   try{
+    await denied.page.goto(origin+'/attendance.html?schoolId='+school.sid);
+    await wait(denied.page,()=>!document.getElementById('login').disabled);
+    await denied.page.locator('#email').fill(email(uid));await denied.page.locator('#password').fill(password);
+    await denied.page.locator('#login').click();
+    await wait(denied.page,()=>document.getElementById('message').textContent.includes('हाजिरी जिम्मेवारी तोकिएको छैन'));
+    assert.equal(await denied.page.locator('#work').isVisible(),false);
+   }finally{await denied.context.close()}
+   await attendanceDuty.set({schoolId:school.sid,uid,classId:'1',subjectId:'attendance',active:true});
    await page.goto(origin+'/attendance.html?schoolId='+school.sid);
    await wait(page,()=>!document.getElementById('login').disabled);
    await page.locator('#schoolId').fill(school.sid);
@@ -1439,6 +1450,12 @@ try{
    const first=activity.data().lastSeen.toMillis();
    await page.locator('#date').click();
    assert.equal((await db.doc(activityPath).get()).data().lastSeen.toMillis(),first);
+   assert.deepEqual(await page.locator('#schoolClass option').evaluateAll(opts=>opts.map(o=>o.value)),['1']);
+   await attendanceDuty.update({active:false});
+   await page.locator('#load').click();
+   await wait(page,()=>document.getElementById('message').textContent.includes('हाजिरी लोड भएन'));
+   assert.equal(await page.locator('#rows tr').count(),0);
+   await attendanceDuty.delete();
    assert.deepEqual(errors,[]);
   }finally{await context.close()}
   console.log('PASS direct Attendance activity with verified tenant and throttled heartbeat');
