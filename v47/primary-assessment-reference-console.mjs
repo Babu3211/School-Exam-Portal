@@ -17,6 +17,7 @@ import {readSubjectProgressReport,exportSubjectProgressReport} from './primary-a
 import {readAssessmentDraftProgress} from './primary-assessment-draft-progress.mjs';
 import {readSavedAssessmentDraftReport,exportSavedAssessmentDraft,readClassAssessmentDraftReports,exportClassAssessmentDraftReports,summarizeClassDraftCoverage,readClassSubjectCoverage,classSubjectCoverageWorkbook} from './primary-assessment-draft-export.mjs';
 import {neError} from './nepali-feedback.mjs';
+import {readTeacherDashboardDuties} from './teacher-dashboard-duties.mjs';
 const $=id=>document.getElementById(id);
 let actor=null,catalogue=null,auth,authSdk,db,api,epoch=0,portfolioEpoch=0;
 const cell=(row,value)=>{const td=document.createElement('td');td.textContent=value??'—';row.append(td);return td};
@@ -470,7 +471,16 @@ try{
  catalogue=await response.json();await verify();
  // Keep every role-specific control hidden until initial reference loading settles.
  // Initial fill increments the render epoch; premature actions must not race it.
- const member=actor;await fill();
+ const member=actor;
+ if(member.role==='teacher'){
+  const assertSession=()=>{if(actor!==member||auth.currentUser?.uid!==member.uid)throw Error('School session changed')};
+  const duties=await readTeacherDashboardDuties({db,api,schoolId:sid,uid,assertSession});
+  const grades=['1','2','3','4','5'].filter(grade=>duties.some(d=>d.classId===grade&&d.subjectId!=='attendance'));
+  await verify();assertSession();
+  if(!grades.length)throw Object.assign(Error('No assigned primary assessment class'),{code:'smss/no-primary-assessment-duty'});
+  $('teacherGrade').replaceChildren(...grades.map(grade=>new Option(grade,grade)));
+ }
+ await fill();
  if(actor!==member||auth.currentUser?.uid!==member.uid)throw Error('School session changed');
  bindVerifiedModuleActivity(member,()=>actor===member);
  $('identity').textContent='Academic Year 2083 · V47 · '+sid;$('referenceArea').hidden=false;$('adminDraftArea').hidden=actor.role!=='school_admin';$('localSourceArea').hidden=actor.role!=='school_admin';$('portfolioArea').hidden=!['school_admin','viewer'].includes(actor.role);$('teacherWorksheet').hidden=actor.role!=='teacher';$('status').textContent='विद्यालयको अनुमति पुष्टि भयो।';
