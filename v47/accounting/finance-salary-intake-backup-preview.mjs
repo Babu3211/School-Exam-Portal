@@ -30,7 +30,7 @@ export function validateSalaryIntakeBackup({schoolId,fiscalYear,config,profileDo
   if(!exact(d,draftFields)||d.status!=='draft'||d.schema!=='salary-draft-intake-v1'||d.postingAuthorized!==false||d.paymentAuthorized!==false||!id(d.createdBy)||!id(d.staffId)||!iso(d.createdAt)||!scoped(d.profile)||d.profile.id!==key||d.profile.staffId!==d.staffId)fail();
   // Historical draft evidence may outlive the staff roster; this validates
   // the stored payroll payload only, not current employment or eligibility.
-  validateSalaryProfilePayload(scope,{id:d.staffId,schoolId,active:true},d.profile);
+  validateSalaryProfilePayload(scope,{id:d.staffId,schoolId,active:true,name:'Historical payroll validation only'},d.profile);
   const v=reviews.get(key),r=receipts.get(key),profile=profileDocuments.get(root+'/profile_reviews/'+key);
   if(!v){if(r||profile)fail();continue;}
   if(!exact(v,reviewFields)||v.staffId!==d.staffId||v.makerUid!==d.createdBy||!id(v.reviewerUid)||v.reviewerUid===d.createdBy||v.draftDigest!==salaryDraftDigest(d)||!['approve','return'].includes(v.decision)||typeof v.reason!=='string'||v.reason!==v.reason.trim()||v.reason.length>300||/[\u0000-\u001f]/.test(v.reason)||v.decision==='return'&&!v.reason||v.schema!=='salary-draft-review-v1'||v.profileActivated!==false||v.postingAuthorized!==false||v.paymentAuthorized!==false||!iso(v.reviewedAt)||v.reviewedAt<d.createdAt)fail();
