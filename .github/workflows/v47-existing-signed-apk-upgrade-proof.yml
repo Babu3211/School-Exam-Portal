@@ -156,6 +156,27 @@ jobs:
                 return 0
               fi
             done
+            # Collect only anonymous login diagnostics; do not dump arbitrary page text.
+            echo "Public hosting response (runner network):"
+            curl --proto '=https' --max-time 20 -sS -L -o "$RUNNER_TEMP/v47-public.html" -w 'HTTP %{http_code}\n' https://smss-exam-portal-v47.web.app/ || true
+            python3 - "$RUNNER_TEMP/login.xml" "$RUNNER_TEMP/v47-public.html" <<'PY'
+          import sys,xml.etree.ElementTree as ET
+          from pathlib import Path
+          xml,html=map(Path,sys.argv[1:])
+          markers=('SMSS Exam Portal','V47','School IEMIS ID','Email Address','Test Preview','Internet connection required','Web page not available','ERR_','Firebase Hosting Setup Complete','Update')
+          if xml.exists():
+              root=ET.parse(xml).getroot()
+              nodes=list(root.iter('node'))
+              values=' '.join(n.get(k,'') for n in nodes for k in ('text','content-desc','hint'))
+              print('UI nodes:',len(nodes),'WebView:',any('WebView' in n.get('class','') for n in nodes))
+              print('UI marker flags:',{m:m.casefold() in values.casefold() for m in markers})
+          if html.exists():
+              text=html.read_text(errors='replace')
+              print('Hosting HTML bytes:',len(text),'marker flags:',{m:m.casefold() in text.casefold() for m in markers})
+          PY
+            "${ADB[@]}" shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -n 5 || true
+            "${ADB[@]}" shell dumpsys webviewupdate | head -n 15 || true
+            "${ADB[@]}" exec-out screencap -p > "$RUNNER_TEMP/v47-anonymous-launch.png" || true
             echo "::error::V47 public login UI not verified for $phase"
             return 1
           }
@@ -169,5 +190,13 @@ jobs:
           "${ADB[@]}" shell am start -W -n "$COMPONENT"
           assert_login cold-relaunch
           "${ADB[@]}" shell am force-stop "$PKG"
+      - name: Preserve anonymous launch screenshot on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v47-anonymous-launch-diagnostic
+          path: ${{ runner.temp }}/v47-anonymous-launch.png
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Evidence boundary
         run: echo 'Only previously built artifact 15623366589 (source a6e765ca88da766e0462c7f2fe23a52d266d4a92, version 470002) tested. Public unauthenticated V47 login UI only; no account login, no school data writes, no publication. This does not certify a newer build, physical device relaunch, forced-update UX or production release.' >> "$GITHUB_STEP_SUMMARY"
