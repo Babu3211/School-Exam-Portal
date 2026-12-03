@@ -315,10 +315,13 @@ try{
   }
  }
  async function report(page,school,role){
+  // Restore only the freshly reverified same-tab dashboard school.
+  await page.goto(origin+'/grade-ledger.html');
+  await wait(page,()=>!document.getElementById('reportArea').hidden);
+  assert.equal(await page.locator('#schoolId').inputValue(),school.sid);
+  assert.equal(await page.locator('#password').inputValue(),'');
+  assert.match(await page.locator('#verifiedLabel').textContent(),new RegExp(role));
   await page.goto(origin+'/grade-ledger.html?schoolId='+school.sid);
-  await wait(page,()=>!document.getElementById('login').disabled);
-  // Same verified session; no password is entered again.
-  await page.locator('#login').click();
   await wait(page,()=>!document.getElementById('reportArea').hidden);
   assert.match(await page.locator('#verifiedLabel').textContent(),new RegExp(role));
   // Playwright's generic isDisabled() does not classify native OPTION as a
