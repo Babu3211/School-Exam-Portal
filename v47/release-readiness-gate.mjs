@@ -82,7 +82,7 @@ if(typeof publicDir!=='string'||publicDir!=='dist'||!existsSync(resolve(root,'di
  blockers.push('Firebase Hosting output is missing its index.html');
 // Never infer operational approval from source presence or synthetic CI.
 blockers.push('Spark-only deployment: static Firebase Hosting cannot execute the privileged Node publication API. The owner-approved GitHub-reviewed architecture has isolated preflight/emulator coverage, but no separately approved exact one-time live publication invocation or independently verified operator configuration');
-blockers.push('Historical V46/V47 academic reconciliation, owner-local 5050-document recovery and 40-account Auth recovery material are recorded; school-confirmed missing Settings, later changes, fresh quota and deployed Rules evidence, actual Auth restoration and protected operator authorization remain outstanding');
+blockers.push('Historical V46/V47 academic reconciliation, owner-local 5050-document recovery and 40-account Auth recovery material are recorded; real academic reconciliation of later changes, school-confirmed missing Settings, current actual quota evidence, deployed Rules verification, actual Auth restoration and protected operator authorization remain outstanding');
 blockers.push('Independent live V47 two-school acceptance, real IEMIS 2083 comparison, remaining operational recovery evidence, current project quota validation and owner deployment sign-off are outstanding');
 console.error('V47 PRODUCTION RELEASE BLOCKED:\n'+blockers.map(x=>' - '+x).join('\n'));
 process.exitCode=1;
