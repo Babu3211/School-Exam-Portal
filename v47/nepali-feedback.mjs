@@ -8,6 +8,9 @@ const errors={
  'auth/invalid-credential':'इमेल वा पासवर्ड मिलेन।','auth/wrong-password':'इमेल वा पासवर्ड मिलेन।','auth/user-not-found':'यो खाता दर्ता भएको छैन।','auth/invalid-email':'मान्य इमेल ठेगाना राख्नुहोस्।','auth/user-disabled':'यो खाता निष्क्रिय छ।','auth/email-already-in-use':'यो इमेल पहिल्यै दर्ता छ।','auth/too-many-requests':'धेरै प्रयास भएका छन्। केही समयपछि पुनः प्रयास गर्नुहोस्।','auth/network-request-failed':'इन्टरनेट जडान जाँचेर पुनः प्रयास गर्नुहोस्।','auth/operation-not-allowed':'यो लगइन विधि सक्षम गरिएको छैन। व्यवस्थापकलाई सम्पर्क गर्नुहोस्।','permission-denied':'यो काम गर्ने अनुमति छैन। आफ्नो विद्यालयको सदस्यता र भूमिका जाँच्नुहोस्।','unavailable':'सेवा हाल उपलब्ध छैन। पुनः प्रयास गर्नुहोस्।','resource-exhausted':'सेवाको प्रयोग सीमा पुगेको छ। व्यवस्थापकलाई सम्पर्क गर्नुहोस्।','failed-precondition':'आवश्यक पूर्वसर्त पूरा भएको छैन। व्यवस्थापकलाई सम्पर्क गर्नुहोस्।','deadline-exceeded':'अनुरोधको समयसीमा सकियो। फेरि प्रयास गर्नुहोस्।','not-found':'खोजिएको विवरण भेटिएन।','already-exists':'यो विवरण पहिल्यै दर्ता छ।','unauthenticated':'पहिले लगइन गर्नुहोस्।'
 };
 const exact={
+ 'तपाईंलाई कुनै कक्षाको हाजिरी जिम्मेवारी तोकिएको छैन।':'तपाईंलाई कुनै कक्षाको हाजिरी जिम्मेवारी तोकिएको छैन। School Admin सँग सम्पर्क गर्नुहोस्।',
+ 'No verified attendance duty':'तपाईंलाई यो कक्षाको हाजिरी जिम्मेवारी तोकिएको छैन।',
+ 'Attendance duty inactive or mismatched':'यो कक्षाको हाजिरी जिम्मेवारी सक्रिय छैन। School Admin सँग सम्पर्क गर्नुहोस्।',
  'Complete class and subject marks required':'पूर्ण कक्षाको सबै विषयको अङ्क अभिलेख उपलब्ध छैन। Marks Entry र परीक्षा छनोट जाँच्नुहोस्।',
  'No matching records for selected exam':'छानिएको परीक्षाका अङ्क अभिलेख भेटिएनन्।',
  'Multiple exams in this class and term; explicit exam selection required':'यो कक्षा र Term मा एकभन्दा बढी परीक्षा छन्। सही परीक्षा छान्नुहोस्।',
