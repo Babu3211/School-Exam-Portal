@@ -23,7 +23,7 @@ export async function readSalaryProfilePage({auth,db,idToken,request}){
   if(view==='monthly'){
    const i=monthIndex(month),profiles=config.profiles.filter(x=>x.schoolId===schoolId&&x.fiscalYear===fiscalYear&&x.active===true&&staff.some(s=>s.id===x.staffId)&&monthIndex(x.fromMonth)<=i&&monthIndex(x.toMonth)>=i);
    if(new Set(profiles.map(p=>p.staffId)).size!==profiles.length)fail();
-   return {...base,month,rows:profiles.map(({id,version,staffId,appointment})=>({id,version,staffId,appointment,name:staff.find(s=>s.id===staffId).name})),nextCursor:null};
+   return {...base,month,components:PAYROLL_COMPONENTS,rows:profiles.map(({id,version,staffId,appointment})=>({id,version,staffId,appointment,name:staff.find(s=>s.id===staffId).name})),nextCursor:null};
   }
   const col=root+'/profile_reviews';let q=db.collection(col).where(view==='own'?'createdBy':'status','==',view==='own'?user.uid:view).orderBy('__name__');
   if(cursor)q=q.startAfter(db.doc(col+'/'+cursor.after));

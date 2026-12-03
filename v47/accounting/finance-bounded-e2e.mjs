@@ -377,7 +377,7 @@ try{
  profileOk(nextProfile.rows.length===1);profileOk(nextProfile.rows[0].id!==approvedProfiles.rows[0].id);profileOk(nextProfile.nextCursor===null);
  profileOk(!Object.hasOwn(approvedProfiles,'staff'));profileOk((await readProfiles(maker,'own')).scales.length===11);
  const apr=await readProfiles(maker,'monthly',{month:'2083-04'}),jan=await readProfiles(maker,'monthly',{month:'2083-10'});
- profileOk(apr.rows.find(x=>x.staffId==='staff2').id==='ecd-profile');profileOk(jan.rows.find(x=>x.staffId==='staff2').id==='future-profile');profileOk(!Object.hasOwn(apr.rows[0],'fixedPaisa'));
+ profileOk(apr.rows.find(x=>x.staffId==='staff2').id==='ecd-profile');profileOk(jan.rows.find(x=>x.staffId==='staff2').id==='future-profile');profileOk(!Object.hasOwn(apr.rows[0],'fixedPaisa'));profileOk(Array.isArray(apr.components)&&apr.components.some(x=>x.id==='loan'));profileOk(JSON.stringify(apr.components)===JSON.stringify(jan.components));profileOk(!Object.hasOwn(apr,'staff')&&!Object.hasOwn(apr,'scales')&&!Object.hasOwn(approvedProfiles,'components'));
  await profileNo(()=>readProfiles(audit,'own'));await profileNo(()=>readProfiles(head,'monthly',{month:'2083-04'}));await profileNo(()=>readProfiles(outsider,'approved'));await profileNo(()=>readProfiles(maker,'approved',{cursor:approvedProfiles.nextCursor}));
  await profileNo(()=>readProfiles(maker,'approved',{schoolId:'000000052'}));
  console.log('PASS '+profilePageChecks+' role-scoped salary profile list and monthly selection emulator assertions');
