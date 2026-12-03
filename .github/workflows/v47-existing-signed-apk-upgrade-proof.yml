@@ -77,22 +77,15 @@ jobs:
           test -x "$ANDROID_HOME/platform-tools/adb"
           adb version
           adb start-server
-          # Use the same explicit Android user and AVD directories for both tools.
-          export ANDROID_USER_HOME="$RUNNER_TEMP/smss-android-home"
-          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
-          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
-          export ANDROID_SDK_HOME="$RUNNER_TEMP/smss-android-legacy"
-          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_SDK_HOME"
-          printf 'no\n' | "$AVDMANAGER" create avd --force --name smss-v47-upgrade-test --path "$ANDROID_AVD_HOME/smss-v47-upgrade-test.avd" --package "system-images;android-35;google_apis;x86_64"
+          # Use the standard SDK user home on this disposable hosted runner.
+          # Conflicting legacy/new home variables and custom --path caused AVD creation to fail.
+          unset ANDROID_USER_HOME ANDROID_EMULATOR_HOME ANDROID_AVD_HOME ANDROID_SDK_HOME
+          mkdir -p "$HOME/.android/avd"
+          test -f "$ANDROID_HOME/system-images/android-35/google_apis/x86_64/package.xml"
+          printf 'no\n' | "$AVDMANAGER" create avd --force --name smss-v47-upgrade-test --package "system-images;android-35;google_apis;x86_64"
           "$AVDMANAGER" list avd
-          "$ANDROID_HOME/emulator/emulator" -list-avds
-          test -f "$ANDROID_AVD_HOME/smss-v47-upgrade-test.avd/config.ini"
-          # Some avdmanager builds write the descriptor under the legacy SDK
-          # home instead of ANDROID_AVD_HOME. Register the verified local AVD
-          # explicitly if absent; never copy or reuse another machine's AVD.
-          if [ ! -f "$ANDROID_AVD_HOME/smss-v47-upgrade-test.ini" ]; then
-            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/smss-v47-upgrade-test.avd" > "$ANDROID_AVD_HOME/smss-v47-upgrade-test.ini"
-          fi
+          test -f "$HOME/.android/avd/smss-v47-upgrade-test.avd/config.ini"
+          test -f "$HOME/.android/avd/smss-v47-upgrade-test.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx smss-v47-upgrade-test
           df -h "$HOME" "$ANDROID_HOME" "$RUNNER_TEMP"
           "$ANDROID_HOME/emulator/emulator" -accel-check
