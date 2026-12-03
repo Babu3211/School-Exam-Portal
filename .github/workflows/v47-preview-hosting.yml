@@ -229,3 +229,5 @@ jobs:
 # 2026-12-03 final cutover: refresh existing read-only configuration/entry evidence and tested preview; no Settings activation, real marks publication, production release or new billing.
 
 # Retest exact source after adding the gated manual Hosting candidate; preview only.
+
+# 2026-12-03: refresh exact branch preview for final real-school role acceptance after owner-local verified 5050-document recovery, rekey and 40-account Auth recovery-material audit. Existing security, live Rules and exact HTTPS checks unchanged. No production or publication activation.

@@ -1,6 +1,6 @@
 // Exact school-only read-only snapshot. Only projected metadata fetched.
 import {createRequire} from 'node:module';
-import {planTeacherDraftMetadata,summarizeTeacherDraftMetadata} from './teacher-draft-metadata-audit.mjs';
+import {planTeacherDraftMetadata,summarizeTeacherDraftMetadata,teacherSettingsReadPlan,summarizeTeacherSettingsReadiness} from './teacher-draft-metadata-audit.mjs';
 const projectId='smss-exam-portal-v47',schoolId='300160003';
 if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||process.env.GITHUB_WORKFLOW_REF!=='Babu3211/School-Exam-Portal/.github/workflows/v47-teacher-draft-metadata.yml@refs/heads/smss-v47-multischool-work'||process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('Exact V47 metadata workflow required');
 const raw=process.env.V47_TARGET_AUDIT_CREDENTIAL;delete process.env.V47_TARGET_AUDIT_CREDENTIAL;
@@ -34,7 +34,13 @@ try{
    const snapshots=await tx.getAll(...docs,{fieldMask:['format','state','schoolId','classId','subjectId','examId','settingsId','updatedBy','revision','rosterCount']});
    for(const snap of snapshots)responses.push({path:snap.ref.path,fields:snap.exists?snap.data():null});
   }
-  return summarizeTeacherDraftMetadata(plan,responses);
+  const settingResponses=[],settingPlan=teacherSettingsReadPlan(plan);
+  for(let i=0;i<settingPlan.length;i+=100){
+   const docs=settingPlan.slice(i,i+100).map(row=>db.doc(row.path));
+   const snapshots=await tx.getAll(...docs,{fieldMask:['id','schoolId','classId','subjectId','examId','active','components']});
+   for(const snap of snapshots)settingResponses.push({path:snap.ref.path,fields:snap.exists?snap.data():null});
+  }
+  return {...summarizeTeacherDraftMetadata(plan,responses),settingsReadiness:summarizeTeacherSettingsReadiness(plan,settingResponses)};
  },{readOnly:true});
  console.log('TEACHER DRAFT METADATA AGGREGATE: '+JSON.stringify(result));
  console.log('READ ONLY; ZERO WRITES; NO STUDENT MARKS OR IDENTITIES LOGGED; METADATA DOES NOT PROVE COMPLETE OR REVIEWED DRAFT');

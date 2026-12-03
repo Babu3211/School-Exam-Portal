@@ -8,6 +8,8 @@ on:
       - 'v47/diagnostics/test-migration-backup-restore-emulator.py'
       - 'v47/diagnostics/cloud-shell-scoped-private-restore.py'
       - 'v47/diagnostics/cloud-shell-full-private-firestore-restore.py'
+      - 'v47/diagnostics/cloud-shell-rekey-private-backup.py'
+      - 'v47/diagnostics/cloud-shell-private-auth-recovery-audit.py'
       - 'v47/diagnostics/cloud-shell-apply-private-nonmark.py'
       - 'v47/diagnostics/private-nonmark-plan.mjs'
       - 'v47/diagnostics/private-historical-marks-review.mjs'
@@ -39,6 +41,8 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install cryptography requests
       - run: python v47/diagnostics/cloud-shell-encrypted-backup.py --self-test
+      - run: python v47/diagnostics/cloud-shell-rekey-private-backup.py --self-test
+      - run: python v47/diagnostics/cloud-shell-private-auth-recovery-audit.py --self-test
       - run: python v47/diagnostics/cloud-shell-migration-dry-run.py --self-test-marks-delta
       - run: python v47/diagnostics/cloud-shell-migration-dry-run.py --self-test-academic-delta
       - run: python v47/diagnostics/cloud-shell-migration-dry-run.py --self-test-orphans
