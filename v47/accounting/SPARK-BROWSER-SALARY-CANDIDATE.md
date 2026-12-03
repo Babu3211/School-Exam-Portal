@@ -26,3 +26,6 @@ The new demo-only SDK adapter prevalidates every group and final total, reads th
 
 ### Further expression-budget reduction
 CI 47112967279 rejected valid group creation because the full previously verified salary scale evaluator and component evaluator exceeded the 1,000-expression limit. The group path now relies on the immutable validated proposal and decision schema, exact scope, actor and month, while retaining exact base amount and individual component checks. Only the selected component branch is evaluated; component values are captured in a local list before validation and addition. No production release or removal of role checks. A successful emulator run is required before claiming resolution.
+
+### Compact sparse-map validation
+CI 47113565975 still exceeded the expression limit on valid earnings creation. Each component group now takes the actual values of its allowlisted map, zero-pads the list to its maximum permitted field count, validates every value as bounded integer paisa, and sums the padded list. Map iteration order does not affect the sum; unknown keys and invalid values remain denied. No role, scope or independent review check is removed. Diagnostic labels identify each valid group and summary in CI. This remains unverified until the new test passes.

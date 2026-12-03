@@ -110,19 +110,19 @@ match /accounting_salary_browser_decisions/{pid} {
 // Monthly full-period amount proposal, not a payable record. One staff/month per year.
 function bsmMoney(v) { return v is int && v >= 0 && v <= 1000000000; }
 function bsmearnings(m,total) {
-  let v = [m.get('incentive',0),m.get('dearness',0),m.get('headship',0),m.get('local',0),m.get('festival',0),m.get('dress',0),m.get('technical',0),m.get('arrears',0),m.get('municipalTopup',0),m.get('provinceTopup',0),m.get('schoolTopup',0),m.get('otherEarning',0)];
+  let v = m.values().concat([0,0,0,0,0,0,0,0,0,0,0,0]);
   return m is map && m.keys().hasOnly(['incentive','dearness','headship','local','festival','dress','technical','arrears','municipalTopup','provinceTopup','schoolTopup','otherEarning'])
     && bsmMoney(v[0]) && bsmMoney(v[1]) && bsmMoney(v[2]) && bsmMoney(v[3]) && bsmMoney(v[4]) && bsmMoney(v[5]) && bsmMoney(v[6]) && bsmMoney(v[7]) && bsmMoney(v[8]) && bsmMoney(v[9]) && bsmMoney(v[10]) && bsmMoney(v[11])
     && total == v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10] + v[11];
 }
 function bsmdeductions(m,total) {
-  let v = [m.get('tax',0),m.get('pfEmployee',0),m.get('pensionEmployee',0),m.get('ssfEmployee',0),m.get('cit',0),m.get('savingsGrowthEmployee',0),m.get('citPensionEmployee',0),m.get('teacherInsuranceEmployee',0),m.get('insuranceEmployee',0),m.get('healthInsuranceEmployee',0),m.get('accidentInsuranceEmployee',0),m.get('loan',0),m.get('pfLoan',0),m.get('citLoan',0),m.get('ssfLoan',0),m.get('otherDeduction',0)];
+  let v = m.values().concat([0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]);
   return m is map && m.keys().hasOnly(['tax','pfEmployee','pensionEmployee','ssfEmployee','cit','savingsGrowthEmployee','citPensionEmployee','teacherInsuranceEmployee','insuranceEmployee','healthInsuranceEmployee','accidentInsuranceEmployee','loan','pfLoan','citLoan','ssfLoan','otherDeduction'])
     && bsmMoney(v[0]) && bsmMoney(v[1]) && bsmMoney(v[2]) && bsmMoney(v[3]) && bsmMoney(v[4]) && bsmMoney(v[5]) && bsmMoney(v[6]) && bsmMoney(v[7]) && bsmMoney(v[8]) && bsmMoney(v[9]) && bsmMoney(v[10]) && bsmMoney(v[11]) && bsmMoney(v[12]) && bsmMoney(v[13]) && bsmMoney(v[14]) && bsmMoney(v[15])
     && total == v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10] + v[11] + v[12] + v[13] + v[14] + v[15];
 }
 function bsmemployer(m,total) {
-  let v = [m.get('pfEmployer',0),m.get('pensionEmployer',0),m.get('ssfEmployer',0),m.get('insuranceEmployer',0),m.get('teacherInsuranceEmployer',0),m.get('savingsGrowthEmployer',0),m.get('citPensionEmployer',0),m.get('healthInsuranceEmployer',0),m.get('accidentInsuranceEmployer',0),m.get('gratuityEmployer',0),m.get('otherEmployer',0)];
+  let v = m.values().concat([0,0,0,0,0,0,0,0,0,0,0]);
   return m is map && m.keys().hasOnly(['pfEmployer','pensionEmployer','ssfEmployer','insuranceEmployer','teacherInsuranceEmployer','savingsGrowthEmployer','citPensionEmployer','healthInsuranceEmployer','accidentInsuranceEmployer','gratuityEmployer','otherEmployer'])
     && bsmMoney(v[0]) && bsmMoney(v[1]) && bsmMoney(v[2]) && bsmMoney(v[3]) && bsmMoney(v[4]) && bsmMoney(v[5]) && bsmMoney(v[6]) && bsmMoney(v[7]) && bsmMoney(v[8]) && bsmMoney(v[9]) && bsmMoney(v[10])
     && total == v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10];

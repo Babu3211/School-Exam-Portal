@@ -284,19 +284,23 @@ try{
   await no(setDoc(doc(mk,mg('earnings')),g));
  }
  await no(setDoc(doc(hd,mg('earnings')),group('earnings',{dearness:100000},100000)));
+ console.log('Monthly valid earnings group');
  await yes(setDoc(doc(mk,mg('earnings')),group('earnings',{dearness:100000},100000)));
  await yes(getDoc(doc(hd,mg('earnings'))));
  await no(updateDoc(doc(mk,mg('earnings')),{totalPaisa:1}));
  await no(deleteDoc(doc(hd,mg('earnings'))));
  await no(setDoc(doc(mk,mg('deductions')),group('deductions',{cit:100,savingsGrowthEmployee:100},200)));
+ console.log('Monthly valid deductions group');
  await yes(setDoc(doc(mk,mg('deductions')),group('deductions',{tax:10000,pfEmployee:300000},310000)));
  await no(setDoc(doc(mk,mp(monthId)),month()));
+ console.log('Monthly valid employer group');
  await yes(setDoc(doc(mk,mg('employer')),group('employer',{pfEmployer:300000},300000)));
  for(const bad of [{proposalId:sid2},{proposalId:invalidScale},{basePlusGradePaisa:1},{netPaisa:1},{totalCostPaisa:1},{deductions:{tax:-1}},{deductions:{tax:1.5}},{earnings:{unknown:100000}},{earnings:{incentive:100000}},{period:13},{period:2},{postingAuthorized:true},{staffId:'missing'},{deductions:{cit:10000,savingsGrowthEmployee:300000}}]){
   await no(setDoc(doc(mk,mp(monthId)),month(bad)));
  }
  await no(setDoc(doc(hd,mp(monthId)),month()));
  await no(setDoc(doc(hd,mr(monthId)),review()));
+ console.log('Monthly valid summary');
  await yes(setDoc(doc(mk,mp(monthId)),month()));
  await yes(getDoc(doc(hd,mp(monthId))));await no(getDoc(doc(db('other-maker'),mp(monthId))));
  await no(setDoc(doc(mk,mp(monthId)),month()));await no(updateDoc(doc(mk,mp(monthId)),{netPaisa:1}));
