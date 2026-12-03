@@ -1,5 +1,5 @@
 // Read-only production bootstrap readiness. No permission or control writes.
-import {requirePrivateIdentityEnvironment} from './finance-private-identity-preflight.mjs';
+import {requirePrivateIdentityEnvironment,validPrivateFinanceProvider} from './finance-private-identity-preflight.mjs';
 const project='smss-exam-portal-v47';
 const fail=()=>{throw Error('Private finance bootstrap check refused');};
 const exact=(o,k)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).sort().join(',')===[...k].sort().join(',');
@@ -10,7 +10,7 @@ export async function inspectFinanceBootstrap({auth,db,input,env}){
  if(auth?.app?.options?.projectId!==project||db?.projectId!==project||!exact(input,['schoolId','fiscalYear','makerToken','approverToken'])||typeof input.schoolId!=='string'||!/^\d{9}$/.test(input.schoolId)||input.fiscalYear!=='2083/84'||!token(input.makerToken)||!token(input.approverToken)||input.makerToken===input.approverToken)fail();
  const {schoolId,fiscalYear}=input,root='schools/'+schoolId;
  const [m,a]=await Promise.all([auth.verifyIdToken(input.makerToken,true),auth.verifyIdToken(input.approverToken,true)]);
- const valid=u=>id(u?.uid)&&u.sub===u.uid&&u.aud===project&&u.iss==='https://securetoken.google.com/'+project&&typeof u.firebase?.sign_in_provider==='string'&&u.firebase.sign_in_provider.length>0&&u.firebase.sign_in_provider!=='anonymous'&&u.firebase.tenant===undefined;
+ const valid=u=>id(u?.uid)&&u.sub===u.uid&&u.aud===project&&u.iss==='https://securetoken.google.com/'+project&&validPrivateFinanceProvider(u.firebase);
  if(!valid(m)||!valid(a)||m.uid===a.uid)fail();
  const paths=[root,root+'/members/'+m.uid,root+'/members/'+a.uid,root+'/accounting_members/'+m.uid,root+'/accounting_members/'+a.uid,root+'/accounting_salary_draft_control/'+fiscalYear.replace('/','-')];
  return db.runTransaction(async tx=>{

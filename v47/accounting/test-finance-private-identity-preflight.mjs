@@ -21,7 +21,7 @@ await assert.rejects(()=>run({auth:{...auth,verifyIdToken:async()=>identity('mak
 await assert.rejects(()=>run({auth:{...auth,verifyIdToken:async()=>({...identity('maker'),aud:'other'})}}));
 await assert.rejects(()=>run({auth:{...auth,verifyIdToken:async()=>{throw Error('revoked')}}}));
 // Malformed or anonymous provider claims must fail before reading any school data.
-for(const firebase of [undefined,{}, {sign_in_provider:''},{sign_in_provider:' '},{sign_in_provider:123},{sign_in_provider:'anonymous'},{sign_in_provider:'password',tenant:'unexpected'}]){
+for(const firebase of [undefined,{}, {sign_in_provider:''},{sign_in_provider:' '},{sign_in_provider:' anonymous '},{sign_in_provider:'password '},{sign_in_provider:123},{sign_in_provider:'anonymous'},{sign_in_provider:'password',tenant:'unexpected'}]){
  const before=reads;
  await assert.rejects(()=>run({auth:{...auth,verifyIdToken:async t=>({...identity(t===input.makerToken?'maker':'checker'),firebase})}}));
  assert.equal(reads,before);

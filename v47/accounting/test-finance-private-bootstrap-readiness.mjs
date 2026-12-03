@@ -17,4 +17,12 @@ docs.set(paths[5],{schoolId,fiscalYear,status:'open',schema:'wrong'});assert.equ
 for(const x of [{...args,env:{...env,CI:'true'}},{...args,input:{...input,approverToken:input.makerToken}},{...args,db:{...db,projectId:'wrong'}},{...args,auth:{...auth,verifyIdToken:async()=>user('maker')}}])await assert.rejects(()=>inspectFinanceBootstrap(x));
 docs.set(paths[2],member('checker','teacher'));await assert.rejects(()=>inspectFinanceBootstrap(args));
 docs.set(paths[2],member('checker','school_admin'));docs.set(paths[1],member('maker','viewer'));await assert.rejects(()=>inspectFinanceBootstrap(args));
+// Reject malformed provider claims before the first school read.
+for(const firebase of [undefined,{}, {sign_in_provider:' '},{sign_in_provider:' anonymous '},{sign_in_provider:'password '},{sign_in_provider:123},{sign_in_provider:'anonymous'},{sign_in_provider:'password',tenant:'other'}]){
+ let reads=0;
+ const badAuth={...auth,verifyIdToken:async t=>({...user(t===input.makerToken?'maker':'checker'),firebase})};
+ const denyRead={...db,async runTransaction(){reads++;throw Error('Unexpected school read');}};
+ await assert.rejects(()=>inspectFinanceBootstrap({...args,auth:badAuth,db:denyRead}));
+ assert.equal(reads,0);
+}
 console.log('PASS private finance bootstrap readiness: missing/conflicting grants and control, distinct verified members, six read-only documents, no private identifiers in output');

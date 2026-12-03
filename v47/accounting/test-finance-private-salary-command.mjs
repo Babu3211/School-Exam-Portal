@@ -11,6 +11,9 @@ const db={projectId:project,runTransaction(){throw Error('Must not transact');}}
 const args={auth,db,idToken,env};
 assert.deepEqual(await verifyPrivateFinanceActor(args),{uid:user.uid});assert.equal(calls,1);
 for(const x of [{...args,env:{...env,CI:'true'}},{...args,env:{...env,FIRESTORE_EMULATOR_HOST:'127.0.0.1:8081'}},{...args,db:{projectId:'wrong'}},{...args,idToken:'bad'},{...args,auth:{...auth,verifyIdToken:async()=>({...user,firebase:{sign_in_provider:'anonymous'}})}},{...args,auth:{...auth,verifyIdToken:async()=>({...user,firebase:{sign_in_provider:'password',tenant:'other'}})}},{...args,auth:{...auth,verifyIdToken:async()=>({...user,sub:'other'})}}])await assert.rejects(()=>verifyPrivateFinanceActor(x));
+for(const firebase of [undefined,{}, {sign_in_provider:' '},{sign_in_provider:' anonymous '},{sign_in_provider:'password '},{sign_in_provider:123}]){
+ await assert.rejects(()=>verifyPrivateFinanceActor({...args,auth:{...auth,verifyIdToken:async()=>({...user,firebase})}}));
+}
 assert.throws(()=>requirePrivateFinanceWriteRelease({...env,RELEASE_ENABLED:'true'}));
 const input={action:'save-draft',idToken,request:{schoolId:'000000073'}};
 assert.equal(validatePrivateSalaryCommand(input),input);
