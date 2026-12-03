@@ -35,3 +35,6 @@ CI 47114031039 pinpointed the first valid earnings group as still over the expre
 
 ### Deduction split
 CI 47115169962 passed the monthly anchor and earnings group, but failed the 16-field deduction group expression budget. Two eight-field immutable deduction parts now independently validate their allowlisted amounts. Their aggregate must have exactly the union of the part keys, identical component amounts, and exact total, without permitting duplicate CIT/savings growth. The client writes and reconciles both parts before the aggregate. The summary and review retain existing gates. Still emulator-only and pending CI verification.
+
+### Exact map-diff aggregation
+CI 47115691805 passed the anchor, earnings and both deduction parts, but exceeded the expression budget in the aggregate. The revised aggregate verifies exact disjoint map union using two affected-key set comparisons, exact key union, exact shared record scope and exact sum. A missing, added or changed component is denied, even if the aggregate total is unchanged. Both legacy-CIT and savings-growth are in part A, where the exclusive-deduction check remains mandatory. Summary likewise compares the shared scope of immutable component records by map diff and verifies every map and total. No production rules or records changed. Await emulator confirmation before release.

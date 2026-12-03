@@ -309,6 +309,8 @@ try{
  await yes(setDoc(doc(mk,mg('deductionB')),group('deductionB',{},0)));
  await no(setDoc(doc(mk,mg('deductions')),group('deductions',{tax:10001,pfEmployee:300000},310001)));
  await no(setDoc(doc(mk,mg('deductions')),group('deductions',{tax:10000,pfEmployee:300000,loan:0},310000)));
+ await no(setDoc(doc(mk,mg('deductions')),group('deductions',{tax:10000},10000)));
+ await no(setDoc(doc(mk,mg('deductions')),group('deductions',{tax:11000,pfEmployee:299000},310000)));
  console.log('Monthly valid deductions group');
  await yes(setDoc(doc(mk,mg('deductions')),group('deductions',{tax:10000,pfEmployee:300000},310000)));
  await no(setDoc(doc(mk,mp(monthId)),month()));

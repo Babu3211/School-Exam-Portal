@@ -192,31 +192,22 @@ function bsmAnchorMatches(a,d) {
     && a.makerUid == d.makerUid && a.approverUid == d.approverUid
     && a.basePlusGradePaisa == d.basePlusGradePaisa;
 }
+// Both parts were independently validated against the same immutable anchor.
+// Compare exact scope and disjoint map union without 16 individual field comparisons.
+function bsmSameGroupScope(g,d) {
+  return g.diff(d).affectedKeys().hasOnly(['kind','values','totalPaisa','reference','createdAt']);
+}
 function bsmDeductionParts(d) {
   let a = get(bsmGroupPath(d.monthId,'deductionA')).data;
   let b = get(bsmGroupPath(d.monthId,'deductionB')).data;
   let v = d.values;
-  return bsmGroupMatches(a,d,'deductionA',a.values,a.totalPaisa)
-    && bsmGroupMatches(b,d,'deductionB',b.values,b.totalPaisa)
-    && v is map && v.keys().toSet() == a.values.keys().toSet().union(b.values.keys().toSet())
-    && v.get('tax',0) == a.values.get('tax',0)
-    && v.get('pfEmployee',0) == a.values.get('pfEmployee',0)
-    && v.get('pensionEmployee',0) == a.values.get('pensionEmployee',0)
-    && v.get('ssfEmployee',0) == a.values.get('ssfEmployee',0)
-    && v.get('cit',0) == a.values.get('cit',0)
-    && v.get('savingsGrowthEmployee',0) == a.values.get('savingsGrowthEmployee',0)
-    && v.get('citPensionEmployee',0) == a.values.get('citPensionEmployee',0)
-    && v.get('teacherInsuranceEmployee',0) == a.values.get('teacherInsuranceEmployee',0)
-    && v.get('insuranceEmployee',0) == b.values.get('insuranceEmployee',0)
-    && v.get('healthInsuranceEmployee',0) == b.values.get('healthInsuranceEmployee',0)
-    && v.get('accidentInsuranceEmployee',0) == b.values.get('accidentInsuranceEmployee',0)
-    && v.get('loan',0) == b.values.get('loan',0)
-    && v.get('pfLoan',0) == b.values.get('pfLoan',0)
-    && v.get('citLoan',0) == b.values.get('citLoan',0)
-    && v.get('ssfLoan',0) == b.values.get('ssfLoan',0)
-    && v.get('otherDeduction',0) == b.values.get('otherDeduction',0)
-    && d.totalPaisa == a.totalPaisa+b.totalPaisa
-    && !(v.get('cit',0)>0 && v.get('savingsGrowthEmployee',0)>0);
+  return a.kind == 'deductionA' && b.kind == 'deductionB'
+    && bsmSameGroupScope(a,d) && bsmSameGroupScope(b,d)
+    && v is map
+    && v.diff(a.values).affectedKeys() == b.values.keys().toSet()
+    && v.diff(b.values).affectedKeys() == a.values.keys().toSet()
+    && v.keys().toSet() == a.values.keys().toSet().union(b.values.keys().toSet())
+    && d.totalPaisa == a.totalPaisa+b.totalPaisa;
 }
 function bsmGroupKind(d,a) {
   return d.kind == 'earnings'
@@ -258,8 +249,9 @@ function bsmSummary(d) {
   let k = get(bsmGroupPath(d.monthId,'deductions')).data;
   let c = get(bsmGroupPath(d.monthId,'employer')).data;
   return bsmGroupMatches(e,d,'earnings',d.earnings,d.earningPaisa)
-    && bsmGroupMatches(k,d,'deductions',d.deductions,d.deductionPaisa)
-    && bsmGroupMatches(c,d,'employer',d.employer,d.employerPaisa)
+    && bsmSameGroupScope(k,e) && bsmSameGroupScope(c,e)
+    && k.kind == 'deductions' && k.values == d.deductions && k.totalPaisa == d.deductionPaisa
+    && c.kind == 'employer' && c.values == d.employer && c.totalPaisa == d.employerPaisa
     && d.basePlusGradePaisa is int && d.earningPaisa is int && d.deductionPaisa is int && d.employerPaisa is int
     && d.grossPaisa is int && d.netPaisa is int && d.totalCostPaisa is int
     && d.grossPaisa == d.basePlusGradePaisa+d.earningPaisa
