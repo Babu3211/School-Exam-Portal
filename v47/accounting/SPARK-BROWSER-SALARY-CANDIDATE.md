@@ -32,3 +32,6 @@ CI 47113565975 still exceeded the expression limit on valid earnings creation. E
 
 ### Immutable monthly anchor
 CI 47114031039 pinpointed the first valid earnings group as still over the expression budget. The monthly anchor now verifies the approved proposal, exact period, staff, actors, amount and schema once. Each immutable component group checks the anchor plus live roles, control and staff, rather than repeatedly fetching and evaluating proposal and decision. The SDK saves/reconciles the anchor first, and the tests reject missing, wrong-amount, returned-proposal and wrong-actor anchors. Summary and review retain their existing gates. This is a candidate; no production write is enabled, and the new CI result is required.
+
+### Deduction split
+CI 47115169962 passed the monthly anchor and earnings group, but failed the 16-field deduction group expression budget. Two eight-field immutable deduction parts now independently validate their allowlisted amounts. Their aggregate must have exactly the union of the part keys, identical component amounts, and exact total, without permitting duplicate CIT/savings growth. The client writes and reconciles both parts before the aggregate. The summary and review retain existing gates. Still emulator-only and pending CI verification.

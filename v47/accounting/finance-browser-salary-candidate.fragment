@@ -115,11 +115,17 @@ function bsmearnings(m,total) {
     && v[0] is int && v[0] >= 0 && v[0] <= 1000000000 && v[1] is int && v[1] >= 0 && v[1] <= 1000000000 && v[2] is int && v[2] >= 0 && v[2] <= 1000000000 && v[3] is int && v[3] >= 0 && v[3] <= 1000000000 && v[4] is int && v[4] >= 0 && v[4] <= 1000000000 && v[5] is int && v[5] >= 0 && v[5] <= 1000000000 && v[6] is int && v[6] >= 0 && v[6] <= 1000000000 && v[7] is int && v[7] >= 0 && v[7] <= 1000000000 && v[8] is int && v[8] >= 0 && v[8] <= 1000000000 && v[9] is int && v[9] >= 0 && v[9] <= 1000000000 && v[10] is int && v[10] >= 0 && v[10] <= 1000000000 && v[11] is int && v[11] >= 0 && v[11] <= 1000000000
     && total == v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10] + v[11];
 }
-function bsmdeductions(m,total) {
-  let v = m.values().concat([0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]);
-  return m is map && m.keys().hasOnly(['tax','pfEmployee','pensionEmployee','ssfEmployee','cit','savingsGrowthEmployee','citPensionEmployee','teacherInsuranceEmployee','insuranceEmployee','healthInsuranceEmployee','accidentInsuranceEmployee','loan','pfLoan','citLoan','ssfLoan','otherDeduction'])
-    && v[0] is int && v[0] >= 0 && v[0] <= 1000000000 && v[1] is int && v[1] >= 0 && v[1] <= 1000000000 && v[2] is int && v[2] >= 0 && v[2] <= 1000000000 && v[3] is int && v[3] >= 0 && v[3] <= 1000000000 && v[4] is int && v[4] >= 0 && v[4] <= 1000000000 && v[5] is int && v[5] >= 0 && v[5] <= 1000000000 && v[6] is int && v[6] >= 0 && v[6] <= 1000000000 && v[7] is int && v[7] >= 0 && v[7] <= 1000000000 && v[8] is int && v[8] >= 0 && v[8] <= 1000000000 && v[9] is int && v[9] >= 0 && v[9] <= 1000000000 && v[10] is int && v[10] >= 0 && v[10] <= 1000000000 && v[11] is int && v[11] >= 0 && v[11] <= 1000000000 && v[12] is int && v[12] >= 0 && v[12] <= 1000000000 && v[13] is int && v[13] >= 0 && v[13] <= 1000000000 && v[14] is int && v[14] >= 0 && v[14] <= 1000000000 && v[15] is int && v[15] >= 0 && v[15] <= 1000000000
-    && total == v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10] + v[11] + v[12] + v[13] + v[14] + v[15];
+function bsmdeductionA(m,total) {
+  let v = m.values().concat([0,0,0,0,0,0,0,0]);
+  return m is map && m.keys().hasOnly(['tax','pfEmployee','pensionEmployee','ssfEmployee','cit','savingsGrowthEmployee','citPensionEmployee','teacherInsuranceEmployee'])
+    && v[0] is int && v[0] >= 0 && v[0] <= 1000000000 && v[1] is int && v[1] >= 0 && v[1] <= 1000000000 && v[2] is int && v[2] >= 0 && v[2] <= 1000000000 && v[3] is int && v[3] >= 0 && v[3] <= 1000000000 && v[4] is int && v[4] >= 0 && v[4] <= 1000000000 && v[5] is int && v[5] >= 0 && v[5] <= 1000000000 && v[6] is int && v[6] >= 0 && v[6] <= 1000000000 && v[7] is int && v[7] >= 0 && v[7] <= 1000000000
+    && total == v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7];
+}
+function bsmdeductionB(m,total) {
+  let v = m.values().concat([0,0,0,0,0,0,0,0]);
+  return m is map && m.keys().hasOnly(['insuranceEmployee','healthInsuranceEmployee','accidentInsuranceEmployee','loan','pfLoan','citLoan','ssfLoan','otherDeduction'])
+    && v[0] is int && v[0] >= 0 && v[0] <= 1000000000 && v[1] is int && v[1] >= 0 && v[1] <= 1000000000 && v[2] is int && v[2] >= 0 && v[2] <= 1000000000 && v[3] is int && v[3] >= 0 && v[3] <= 1000000000 && v[4] is int && v[4] >= 0 && v[4] <= 1000000000 && v[5] is int && v[5] >= 0 && v[5] <= 1000000000 && v[6] is int && v[6] >= 0 && v[6] <= 1000000000 && v[7] is int && v[7] >= 0 && v[7] <= 1000000000
+    && total == v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7];
 }
 function bsmemployer(m,total) {
   let v = m.values().concat([0,0,0,0,0,0,0,0,0,0,0]);
@@ -186,14 +192,42 @@ function bsmAnchorMatches(a,d) {
     && a.makerUid == d.makerUid && a.approverUid == d.approverUid
     && a.basePlusGradePaisa == d.basePlusGradePaisa;
 }
+function bsmDeductionParts(d) {
+  let a = get(bsmGroupPath(d.monthId,'deductionA')).data;
+  let b = get(bsmGroupPath(d.monthId,'deductionB')).data;
+  let v = d.values;
+  return bsmGroupMatches(a,d,'deductionA',a.values,a.totalPaisa)
+    && bsmGroupMatches(b,d,'deductionB',b.values,b.totalPaisa)
+    && v is map && v.keys().toSet() == a.values.keys().toSet().union(b.values.keys().toSet())
+    && v.get('tax',0) == a.values.get('tax',0)
+    && v.get('pfEmployee',0) == a.values.get('pfEmployee',0)
+    && v.get('pensionEmployee',0) == a.values.get('pensionEmployee',0)
+    && v.get('ssfEmployee',0) == a.values.get('ssfEmployee',0)
+    && v.get('cit',0) == a.values.get('cit',0)
+    && v.get('savingsGrowthEmployee',0) == a.values.get('savingsGrowthEmployee',0)
+    && v.get('citPensionEmployee',0) == a.values.get('citPensionEmployee',0)
+    && v.get('teacherInsuranceEmployee',0) == a.values.get('teacherInsuranceEmployee',0)
+    && v.get('insuranceEmployee',0) == b.values.get('insuranceEmployee',0)
+    && v.get('healthInsuranceEmployee',0) == b.values.get('healthInsuranceEmployee',0)
+    && v.get('accidentInsuranceEmployee',0) == b.values.get('accidentInsuranceEmployee',0)
+    && v.get('loan',0) == b.values.get('loan',0)
+    && v.get('pfLoan',0) == b.values.get('pfLoan',0)
+    && v.get('citLoan',0) == b.values.get('citLoan',0)
+    && v.get('ssfLoan',0) == b.values.get('ssfLoan',0)
+    && v.get('otherDeduction',0) == b.values.get('otherDeduction',0)
+    && d.totalPaisa == a.totalPaisa+b.totalPaisa
+    && !(v.get('cit',0)>0 && v.get('savingsGrowthEmployee',0)>0);
+}
 function bsmGroupKind(d,a) {
   return d.kind == 'earnings'
     ? bsmearnings(d.values,d.totalPaisa)
       && (d.values.get('incentive',0)==0 || a.paySchema == 'browser-annex7-salary-proposal-v1')
-    : d.kind == 'deductions'
-      ? bsmdeductions(d.values,d.totalPaisa)
+    : d.kind == 'deductionA'
+      ? bsmdeductionA(d.values,d.totalPaisa)
         && !(d.values.get('cit',0)>0 && d.values.get('savingsGrowthEmployee',0)>0)
-      : d.kind == 'employer' && bsmemployer(d.values,d.totalPaisa);
+      : d.kind == 'deductionB'
+        ? bsmdeductionB(d.values,d.totalPaisa)
+        : d.kind == 'employer' && bsmemployer(d.values,d.totalPaisa);
 }
 match /accounting_salary_browser_month_groups/{gid} {
   function validGroup() {
@@ -204,7 +238,7 @@ match /accounting_salary_browser_month_groups/{gid} {
       && gid == d.monthId + '-' + d.kind && d.makerUid == request.auth.uid
       && d.totalPaisa is int && bsmAnchorMatches(a,d)
       && bspPair(d) && bspOpen() && bspStaff(d.staffId)
-      && intakeText(d.reference,160) && bsmGroupKind(d,a);
+      && intakeText(d.reference,160) && (d.kind == 'deductions' ? bsmDeductionParts(d) : bsmGroupKind(d,a));
   }
   allow create: if loggedIn() && validGroup();
   allow get: if bspReader(resource.data);

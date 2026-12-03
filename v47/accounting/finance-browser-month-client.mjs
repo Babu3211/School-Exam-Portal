@@ -53,7 +53,17 @@ export function createBrowserMonthlyClient({db,api,verifiedSession}){
   if(r.schoolId!==input.schoolId||r.fiscalYear!==fy||r.proposalId!==input.proposalId||r.makerUid!==u.uid||r.approverUid!==p.approverUid||r.decision!=='approve'||r.schema!=='browser-fixed-salary-decision-v1')fail();
   const {anchor,groups,summary}=buildMonthlyProposal(input,p,u.uid);
   await ensure(path(input.schoolId,'accounting_salary_browser_month_anchors',anchor.monthId),anchor,u);
-  for(const g of groups)await ensure(path(input.schoolId,'accounting_salary_browser_month_groups',g.monthId+'-'+g.kind),g,u);
+  for(const g of groups){
+   if(g.kind==='deductions'){
+    const first=new Set(["tax","pfEmployee","pensionEmployee","ssfEmployee","cit","savingsGrowthEmployee","citPensionEmployee","teacherInsuranceEmployee"]);
+    for(const kind of ['deductionA','deductionB']){
+     const values=Object.fromEntries(Object.entries(g.values).filter(([k])=>first.has(k)===(kind==='deductionA')));
+     const part={...g,kind,values,totalPaisa:Object.values(values).reduce((a,b)=>a+b,0)};
+     await ensure(path(input.schoolId,'accounting_salary_browser_month_groups',g.monthId+'-'+kind),part,u);
+    }
+   }
+   await ensure(path(input.schoolId,'accounting_salary_browser_month_groups',g.monthId+'-'+g.kind),g,u);
+  }
   const dest=path(input.schoolId,'accounting_salary_browser_months',summary.monthId);
   await ensure(dest,summary,u);
   const {createdAt,...stored}=await get(dest);

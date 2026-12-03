@@ -299,6 +299,16 @@ try{
  await no(updateDoc(doc(mk,mg('earnings')),{totalPaisa:1}));
  await no(deleteDoc(doc(hd,mg('earnings'))));
  await no(setDoc(doc(mk,mg('deductions')),group('deductions',{cit:100,savingsGrowthEmployee:100},200)));
+ await no(setDoc(doc(mk,mg('deductions')),group('deductions',{tax:10000,pfEmployee:300000},310000)));
+ await no(setDoc(doc(mk,mg('deductionA')),group('deductionA',{cit:100,savingsGrowthEmployee:100},200)));
+ await no(setDoc(doc(mk,mg('deductionA')),group('deductionA',{loan:100},100)));
+ await no(setDoc(doc(mk,mg('deductionB')),group('deductionB',{tax:100},100)));
+ console.log('Monthly valid deduction part A');
+ await yes(setDoc(doc(mk,mg('deductionA')),group('deductionA',{tax:10000,pfEmployee:300000},310000)));
+ console.log('Monthly valid deduction part B');
+ await yes(setDoc(doc(mk,mg('deductionB')),group('deductionB',{},0)));
+ await no(setDoc(doc(mk,mg('deductions')),group('deductions',{tax:10001,pfEmployee:300000},310001)));
+ await no(setDoc(doc(mk,mg('deductions')),group('deductions',{tax:10000,pfEmployee:300000,loan:0},310000)));
  console.log('Monthly valid deductions group');
  await yes(setDoc(doc(mk,mg('deductions')),group('deductions',{tax:10000,pfEmployee:300000},310000)));
  await no(setDoc(doc(mk,mp(monthId)),month()));
