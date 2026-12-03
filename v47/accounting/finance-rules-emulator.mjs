@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {TEACHER_SCALE_2083} from './nepal-payroll-2083.mjs';
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
 import {doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,serverTimestamp,query,where,orderBy,documentId,limit,startAfter} from 'firebase/firestore';
@@ -229,6 +230,23 @@ try{
  await yes(setDoc(doc(hd,sd(sid2)),salaryDecision(sid2,{decision:'return',reason:'Synthetic review'})));
  await no(setDoc(doc(hd,privateProductionYear+'/configuration/current'),{schoolId:a,active:true}));
  await no(setDoc(doc(hd,yp(a)+'/records/'+sid1),{schoolId:a,amountPaisa:3000000}));
+ // Check every Annex 7 row against existing verified reference; no extra document reads.
+ const annexPacket=(id,scale,grades,o={})=>{
+  const {fixedPaisa,...p}=salaryPacket(id);
+  return {...p,schema:'browser-annex7-salary-proposal-v1',scaleId:scale.id,earnedGrades:grades,monthlyPaisa:scale.basePaisa+scale.gradePaisa*grades,eligibilityReference:'SYNTHETIC-ELIGIBILITY',...o};
+ };
+ for(let i=0;i<TEACHER_SCALE_2083.length;i++){
+  const scale=TEACHER_SCALE_2083[i],id=(100+i).toString(16).padStart(32,'0');
+  await yes(setDoc(doc(mk,sp(id)),annexPacket(id,scale,scale.maxGrades)));
+  const stored=await getDoc(doc(hd,sp(id)));assert.equal(stored.data().monthlyPaisa,scale.maxPaisa);n++;
+  await yes(setDoc(doc(hd,sd(id)),salaryDecision(id)));
+ }
+ const scale=TEACHER_SCALE_2083[0],invalidScale='f'.repeat(32);
+ for(const bad of [{scaleId:'fake'},{earnedGrades:-1},{earnedGrades:scale.maxGrades+1},{earnedGrades:1.5},{monthlyPaisa:1},{eligibilityReference:''},{fixedPaisa:1},{postingAuthorized:true}]){
+  await no(setDoc(doc(mk,sp(invalidScale)),annexPacket(invalidScale,scale,1,bad)));
+ }
+ await yes(setDoc(doc(mk,sp(invalidScale)),annexPacket(invalidScale,scale,0)));
+ console.log('PASS all eleven Annex 7 salary proposal scale/grade checks; tampered amounts denied; no activation');
  console.log('PASS direct browser fixed-salary proposal and independent review; no payroll activation or posting');
 
  await env.withSecurityRulesDisabled(async ctx=>updateDoc(doc(ctx.firestore(),gp(a,'maker-1')),{active:false}));
