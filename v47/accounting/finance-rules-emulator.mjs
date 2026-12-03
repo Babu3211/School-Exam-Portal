@@ -271,6 +271,23 @@ try{
  for(const bad of [{...formProfile,incentiveEligible:true},{...formProfile,rules:[{componentId:'tax'}]},{...formProfile,schoolId:b}]){
   assert.throws(()=>mapSalaryFormProposal(bad,{schoolId:a,approverUid:'head-1',proposalId:formId}));n++;
  }
+ // Fixed monthly components; no automatic statutory rate or disbursement.
+ const monthId='2083-84-synthetic-salary-staff-01',mp=id=>sr+'accounting_salary_browser_months/'+id,mr=id=>sr+'accounting_salary_browser_month_reviews/'+id;
+ const month=(o={})=>({schoolId:a,fiscalYear:'2083/84',monthId,proposalId:sid1,staffId:'synthetic-salary-staff',period:1,makerUid:'maker-1',approverUid:'head-1',basePlusGradePaisa:3000000,earnings:{dearness:100000},deductions:{tax:10000,pfEmployee:300000},employer:{pfEmployer:300000},earningPaisa:100000,deductionPaisa:310000,employerPaisa:300000,grossPaisa:3100000,netPaisa:2790000,totalCostPaisa:3400000,reference:'SYNTHETIC-MONTH',schema:'browser-salary-month-proposal-v1',createdAt:serverTimestamp(),...o});
+ const review=(o={})=>({schoolId:a,fiscalYear:'2083/84',monthId,makerUid:'maker-1',approverUid:'head-1',decision:'approve',reason:'',schema:'browser-salary-month-review-v1',createdAt:serverTimestamp(),...o});
+ for(const bad of [{proposalId:sid2},{proposalId:invalidScale},{basePlusGradePaisa:1},{netPaisa:1},{totalCostPaisa:1},{deductions:{tax:-1}},{deductions:{tax:1.5}},{earnings:{unknown:100000}},{earnings:{incentive:100000}},{period:13},{period:2},{postingAuthorized:true},{staffId:'missing'},{deductions:{cit:10000,savingsGrowthEmployee:300000}}]){
+  await no(setDoc(doc(mk,mp(monthId)),month(bad)));
+ }
+ await no(setDoc(doc(hd,mp(monthId)),month()));
+ await no(setDoc(doc(hd,mr(monthId)),review()));
+ await yes(setDoc(doc(mk,mp(monthId)),month()));
+ await yes(getDoc(doc(hd,mp(monthId))));await no(getDoc(doc(db('other-maker'),mp(monthId))));
+ await no(setDoc(doc(mk,mp(monthId)),month()));await no(updateDoc(doc(mk,mp(monthId)),{netPaisa:1}));
+ await no(setDoc(doc(mk,mr(monthId)),review()));await no(setDoc(doc(hd,mr(monthId)),review({paymentAuthorized:true})));
+ await yes(setDoc(doc(hd,mr(monthId)),review()));await yes(getDoc(doc(mk,mr(monthId))));
+ await no(deleteDoc(doc(hd,mr(monthId))));await no(setDoc(doc(hd,mr(monthId)),review()));
+ await no(setDoc(doc(hd,yp(a)+'/records/'+monthId),{schoolId:a,amountPaisa:2790000}));
+ console.log('PASS direct monthly salary component arithmetic and immutable independent review; no payment or posting');
  console.log('PASS direct Firestore Web SDK salary save/read/review, immutable replay and wrong project denial');
  console.log('PASS all eleven Annex 7 salary proposal scale/grade checks; tampered amounts denied; no activation');
  console.log('PASS direct browser fixed-salary proposal and independent review; no payroll activation or posting');
