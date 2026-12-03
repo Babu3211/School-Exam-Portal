@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createSalaryFormProposalSaver,mapSalaryFormProposal} from './finance-browser-salary-form-bridge.mjs';
 import {createBrowserSalaryClient,salaryBrowserProposal} from './finance-browser-salary-client.mjs';
 import {getDocFromServer} from 'firebase/firestore';
 import {TEACHER_SCALE_2083} from './nepal-payroll-2083.mjs';
@@ -262,6 +263,14 @@ try{
  await no(headClient.review({schoolId:a,proposalId:clientId,decision:'approve',reason:''}));
  assert.throws(()=>salaryBrowserProposal({...input,monthlyPaisa:1},'maker-1'));n++;
  assert.throws(()=>createBrowserSalaryClient({db:{app:{options:{projectId:'smss-exam-portal-v47'}}},api:sdk,verifiedSession:session('maker-1','accountant')}));n++;
+ // Existing form payload, unchanged shape, mapped into a direct immutable proposal.
+ const formProfile={schoolId:a,fiscalYear:'2083/84',id:'synthetic-profile',version:1,staffId:'synthetic-salary-staff',appointment:'permanent',fromMonth:'2083-04',toMonth:'2084-03',appointmentReference:'SYNTHETIC',payDecisionReference:'SYNTHETIC',payBasis:'annex7',earnedGrades:2,scaleId:scale.id,scaleEligibilityReference:'SYNTHETIC',incentiveEligible:false,rules:[]};
+ const formId='8'.repeat(32),saver=createSalaryFormProposalSaver({client:makerClient,schoolId:a,approverUid:'head-1'});
+ assert.equal((await saver(formProfile,formId)).proposalStored,true);n++;
+ const formSaved=await headClient.read(a,formId);assert.equal(formSaved.toPeriod,12);assert.equal(formSaved.monthlyPaisa,scale.basePaisa+2*scale.gradePaisa);n++;
+ for(const bad of [{...formProfile,incentiveEligible:true},{...formProfile,rules:[{componentId:'tax'}]},{...formProfile,schoolId:b}]){
+  assert.throws(()=>mapSalaryFormProposal(bad,{schoolId:a,approverUid:'head-1',proposalId:formId}));n++;
+ }
  console.log('PASS direct Firestore Web SDK salary save/read/review, immutable replay and wrong project denial');
  console.log('PASS all eleven Annex 7 salary proposal scale/grade checks; tampered amounts denied; no activation');
  console.log('PASS direct browser fixed-salary proposal and independent review; no payroll activation or posting');
