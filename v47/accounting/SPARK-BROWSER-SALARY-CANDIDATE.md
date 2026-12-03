@@ -41,3 +41,6 @@ CI 47115691805 passed the anchor, earnings and both deduction parts, but exceede
 
 ### Direct monthly review transport and complete component exercise
 CI 47116026452 passed all 1,258 finance security assertions and the remaining integration job. The new demo-only monthly client exposes authenticated server reads, independent approval/return and exact immutable receipt reconciliation on retry. A complete 39-field synthetic monthly payload (legacy/current CIT alternatives exercised separately) and cross-school denial are added to emulator tests. No payment, ledger posting, real salary calculation authorization, correction-after-return workflow, or production deployment is introduced.
+
+### Local direct monthly form
+CI 47117117667 failed before running the emulator test because of a duplicate local variable declaration; rename the newly introduced test variable. A loopback-only, non-hosted DOM workspace exposes all 39 amount fields, fixed full-month proposal Save, exact record ID read and independent approve/return using the real demo SDK adapter. Its jsdom integration test submits actual UI events against emulator rules and verifies the saved receipt. This is a separate synthetic test surface, not the live monthly UI or a completed real-payroll workflow.
