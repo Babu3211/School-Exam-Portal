@@ -538,6 +538,7 @@ try{
    await page.goto(origin+'/primary-assessment.html?schoolId='+sid);
    await wait(page,()=>!document.getElementById('teacherWorksheet').hidden||document.getElementById('status').textContent.includes('पुनः खोल्नुहोस्'));
    assert.equal(await page.locator('#teacherWorksheet').isVisible(),true,await page.locator('#status').textContent());
+   assert.deepEqual(await page.locator('#teacherGrade option').evaluateAll(options=>options.map(o=>o.value)),['1'],'Only assigned primary grade is selectable');
    await page.locator('#teacherGrade').selectOption('1');
    await page.locator('#teacherLoadSubjects').click();
    await wait(page,()=>Array.from(document.getElementById('teacherSubject').options).some(o=>o.value==='math'));
@@ -594,6 +595,7 @@ try{
      await db.doc(subjectPath).set({schoolId:sid,class:grade,name:({science:'Science and Technology',social:'सामाजिक अध्ययन',nepali:'नेपाली',english:'English',health:'Health Physical Education and Creative Arts'})[kind],active:true});
      await db.doc(studentPath).set({schoolId:sid,class:grade,nameEnglish:'Synthetic '+kind+' '+grade,active:true});
      await db.doc(assignmentPath).set({schoolId:sid,uid:teacherUid,classId:grade,subjectId,active:true});
+     await page.reload();await wait(page,()=>!document.getElementById('teacherWorksheet').hidden);
      const openScience=async()=>{
       await page.locator('#teacherGrade').selectOption(grade);
       await page.locator('#teacherLoadSubjects').click();
@@ -688,6 +690,7 @@ try{
      await db.doc(subjectPath).set({schoolId:sid,class:grade,name:kind==='nepali'?'नेपाली':kind==='serophero'?'हाम्रो सेरोफेरो':'English',active:true});
      await db.doc(studentPath).set({schoolId:sid,class:grade,nameEnglish:'Synthetic lower '+kind+' '+grade,active:true});
      await db.doc(assignmentPath).set({schoolId:sid,uid:teacherUid,classId:grade,subjectId,active:true});
+     await page.reload();await wait(page,()=>!document.getElementById('teacherWorksheet').hidden);
      const openLower=async()=>{
       await page.locator('#teacherGrade').selectOption(grade);
       await page.locator('#teacherLoadSubjects').click();
@@ -815,6 +818,7 @@ try{
      await admin.page.locator('#localSourceSave').click();await wait(admin.page,()=>document.getElementById('localSourceStatus').textContent.includes('स्थानीय पाठ्यक्रम सुरक्षित भयो'));
      assert.equal((await db.doc(sourcePath).get()).data().sourceText,sourceText);
      await db.doc(blankStudentPath).set({schoolId:sid,class:grade,nameEnglish:'Synthetic Unassessed Student',active:true});
+     await page.reload();await wait(page,()=>!document.getElementById('teacherWorksheet').hidden);
      await page.locator('#teacherGrade').selectOption(grade);await page.locator('#teacherLoadSubjects').click();await wait(page,id=>Array.from(document.getElementById('teacherSubject').options).some(o=>o.value===id),subjectId);
      await page.locator('#teacherSubject').selectOption(subjectId);assert.equal(await page.locator('#teacherClassExcel').isDisabled(),true);await page.locator('#teacherEntryMode').selectOption('single');await page.locator('#teacherOpenWorksheet').click();await wait(page,()=>!document.getElementById('teacherSaveDraft').disabled);await page.locator('#teacherStudent').selectOption(studentId);await wait(page,()=>!document.getElementById('teacherSaveDraft').disabled);
      assert.equal(await ratings.count(),2);await ratings.first().selectOption('3');await ratings.nth(1).selectOption('4');await page.locator('#teacherDate').fill('2083-08-10');await page.locator('#teacherDraftRows .assessment-row-date').nth(1).fill('2083-08-11');await page.locator('#teacherSaveDraft').click();await wait(page,()=>document.getElementById('teacherDraftSaveStatus').textContent.includes('Revision 1 सुरक्षित भयो'));
@@ -1424,6 +1428,17 @@ try{
   try{
    const school=schools[0],uid='alpha-teacher',activityPath='schools/'+school.sid+'/dashboard_activity/'+uid;
    assert.equal((await db.doc(activityPath).get()).exists,false);
+   const attendanceDuty=db.doc('schools/'+school.sid+'/teacher_assignments/'+[school.sid,uid,'1','attendance'].join(':'));
+   const denied=await newSession();
+   try{
+    await denied.page.goto(origin+'/attendance.html?schoolId='+school.sid);
+    await wait(denied.page,()=>!document.getElementById('login').disabled);
+    await denied.page.locator('#email').fill(email(uid));await denied.page.locator('#password').fill(password);
+    await denied.page.locator('#login').click();
+    await wait(denied.page,()=>document.getElementById('message').textContent.includes('हाजिरी जिम्मेवारी तोकिएको छैन'));
+    assert.equal(await denied.page.locator('#work').isVisible(),false);
+   }finally{await denied.context.close()}
+   await attendanceDuty.set({schoolId:school.sid,uid,classId:'1',subjectId:'attendance',active:true});
    await page.goto(origin+'/attendance.html?schoolId='+school.sid);
    await wait(page,()=>!document.getElementById('login').disabled);
    await page.locator('#schoolId').fill(school.sid);
@@ -1439,6 +1454,12 @@ try{
    const first=activity.data().lastSeen.toMillis();
    await page.locator('#date').click();
    assert.equal((await db.doc(activityPath).get()).data().lastSeen.toMillis(),first);
+   assert.deepEqual(await page.locator('#schoolClass option').evaluateAll(opts=>opts.map(o=>o.value)),['1']);
+   await attendanceDuty.update({active:false});
+   await page.locator('#load').click();
+   await wait(page,()=>document.getElementById('message').textContent.includes('हाजिरी लोड भएन'));
+   assert.equal(await page.locator('#rows tr').count(),0);
+   await attendanceDuty.delete();
    assert.deepEqual(errors,[]);
   }finally{await context.close()}
   console.log('PASS direct Attendance activity with verified tenant and throttled heartbeat');
@@ -1838,7 +1859,7 @@ try{
    const row=page.locator('#members tr').filter({hasText:linkedUid});await row.waitFor({state:'visible'});
    page.once('dialog',dialog=>dialog.accept());await row.getByRole('button',{name:'Activate',exact:true}).click();
    await wait(page,uid=>Array.from(document.querySelectorAll('#members tr')).some(r=>r.textContent.includes(uid)&&r.textContent.includes('Deactivate')),linkedUid);
-   const after=await newSession();try{await login(after.page,school.sid,linkedUid,true,'1',batchEmail)}finally{await after.context.close()}
+   const after=await newSession();try{await login(after.page,school.sid,linkedUid,true,'1',batchEmail);await after.page.goto(origin+'/primary-assessment.html?schoolId='+school.sid);await wait(after.page,()=>document.getElementById('status').textContent.includes('मूल्याङ्कन जिम्मेवारी तोकिएको छैन'));assert.equal(await after.page.locator('#teacherWorksheet').isVisible(),false)}finally{await after.context.close()}
    const wrong=await newSession();try{await login(wrong.page,foreign.sid,linkedUid,false,'1',batchEmail)}finally{await wrong.context.close()}
    await page.locator('#assignmentUid').fill(linkedUid);await page.locator('#assignmentClass').selectOption('1');await page.locator('#assignmentSubject').fill('math');
    page.once('dialog',dialog=>dialog.accept());await page.locator('#assignTeacher').click();
