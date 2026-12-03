@@ -9,3 +9,9 @@ Run on an authorized private machine from the repository root, never in a public
     node v47/accounting/finance-private-capacity-preflight.mjs < /private/path/capacity-evidence.json
 
 Output contains aggregate counts only; no source references, individual school IDs or workload identifiers. Exit 0 means within the existing 70% planning ceiling; exit 2 means over it; exit 1 means invalid/unavailable evidence. Evidence older than 30 minutes or from a different Pacific day is rejected. The command does not independently verify observations, reserve quota, establish billing eligibility or authorize posting. It makes no network call and no database write. The actual private production operator, official forms, backup/restore and owner acceptance remain separate release gates. This module is not a hosted browser asset. No V46, live rules or billing changes.
+
+## Initial 15-school payroll pilot
+The same optional offline preflight now supports `--payroll-pilot` using fresh observed usage, academic reserve and one `monthly-payroll` workload per school. The caller supplies measured/conservative unit costs and maxAttempts; no automatic estimates from school names or enrollment. The default cohort is 15, adjustable with the optional `pilotSchoolLimit` field (1–30 per planning run). Input order is priority. Output contains input row numbers and staff counts, with partial/deferred batches explicit; no school IDs or private references. Exit 0 means all requested work fits the conservative plan; 2 means any work was deferred or baseline exceeds the ceiling; 1 means invalid evidence. Never interpret these outputs as a quota reservation or automatic activation. Re-observe actual usage before processing each batch. No actual school enablement, posting or payment.
+
+    node v47/accounting/finance-private-capacity-preflight.mjs --payroll-pilot < /private/path/pilot-evidence.json
+
