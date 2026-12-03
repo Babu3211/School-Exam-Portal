@@ -47,3 +47,6 @@ CI 47117117667 failed before running the emulator test because of a duplicate lo
 
 ### Returned monthly proposal correction
 The tested direct Spark workflow now has a candidate deterministic correction chain: original, r1, r2, r3. Each successor anchor requires the preceding immutable independent return decision for the same school, month and actor pair. No successor of an approved or unreviewed record is permitted. Original component validation and immutable records remain intact. The SDK also checks the preceding decision and allows exact replay only. Three corrections is an engineering bound for the demo, not a statutory limit. Partial wrong-content records and changes to the actor pair remain unresolved; no production posting or release is enabled. New CI verification required.
+
+### Returned-record UI
+The local synthetic monthly form can read an independently returned record, display the reason, prefill its amounts, lock its original salary proposal and period, and submit only the next deterministic correction revision. The original remains immutable; the revised record still requires independent review. The test exercises the full local form correction loop with real demo SDK. The full production UI, partial-record recovery and accounting posting are not implemented by this change.

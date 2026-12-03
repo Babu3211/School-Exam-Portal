@@ -398,6 +398,21 @@ try{
  assert.ok(root.textContent.includes('खुद तलब रु. 30900.00'));n++;
  root.querySelectorAll('form')[2].dispatchEvent(event());await waitStatus('स्वीकृति सुरक्षित भयो');
  assert.equal((await monthClient.readReview(a,savedUiId)).decision,'approve');n++;
+ // Complete the correction loop through the local form (not only direct SDK calls).
+ const uiOriginal=await monthClient.save({...monthInput,period:6,reference:'SYNTHETIC-UI-RETURN'});
+ await monthlyHead.review({schoolId:a,monthId:uiOriginal.monthId,decision:'return',reason:'Synthetic amount correction'});
+ headUi.reset();const correctionUi=mountBrowserMonthDemo({root,client:monthClient,verifiedSession:session('maker-1','accountant')});await correctionUi.show();
+ root.querySelector('[name=monthId]').value=uiOriginal.monthId;root.querySelectorAll('form')[1].dispatchEvent(event());
+ await waitStatus('तलब प्रस्ताव खुल्यो');
+ let editButton;for(let j=0;j<250&&!editButton;j++){editButton=[...root.querySelectorAll('button')].find(b=>b.textContent==='तलब सच्याउनुहोस्');if(!editButton||editButton.disabled){editButton=null;await new Promise(r=>setTimeout(r,20));}}
+ assert.ok(editButton);editButton.click();assert.equal(root.querySelector('[name=proposalId]').readOnly,true);assert.equal(root.querySelector('[name=period]').value,'6');n+=3;
+ root.querySelector('[name=tax]').value='200';root.querySelector('form').dispatchEvent(event());await waitStatus('प्रस्ताव सुरक्षित भयो');
+ assert.equal(root.querySelector('[name=monthId]').value,uiOriginal.monthId+'-r1');n++;
+ assert.equal((await monthClient.readReview(a,uiOriginal.monthId)).decision,'return');n++;
+ assert.equal((await monthlyHead.read(a,uiOriginal.monthId+'-r1')).deductions.tax,20000);n++;
+ await monthlyHead.review({schoolId:a,monthId:uiOriginal.monthId+'-r1',decision:'approve',reason:''});
+ correctionUi.reset();
+ console.log('PASS local monthly form returned correction and reapproval with immutable prior history');
  dom.window.close();
  console.log('PASS local monthly form Save/read/approve via real emulator SDK');
  console.log('PASS monthly direct SDK interrupted-save reconciliation, exact replay, changed payload refusal');
