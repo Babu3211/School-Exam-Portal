@@ -1,3 +1,7 @@
 # Private production-format monthly salary calculation candidate
 
 A read-only transaction uses the proposed production year and configuration at an exact revision, the accountant's independent grant, matching immutable salary draft, approval and receipt, and current academic staff record. Eight document reads; no writes. Rejects inactive staff, changed appointment, wrong school, missing receipt, out-of-period adjustment, direct basic-pay overrides and funding input. Uses existing FY 2083/84 arithmetic without changing the 11 teacher scales. Partial attendance and one-time deductions require supplied references; these references are not independently authenticated and calculation is only a preview. No official tax/fund certification, budget reservation, payment, posting or production write. Not exposed through a browser route. Tests use synthetic records; no real school accessed.
+
+## Multiple-month / selected-staff batch preview
+
+Up to 25 distinct staff-month rows across at most four months in one read-only snapshot, with four base reads plus one read per unique draft, review, receipt and current staff path (maximum 104 reads; two months of one unchanged profile use eight reads). All entries must pass the same validation, otherwise no batch is returned. Per-month integer-paisa totals are for selected rows only; no whole-school completeness, funding, official remittance, bank instruction or payment authorization. Larger selections require separate requests; this does not yet connect the UI or support live posting.

@@ -19,26 +19,58 @@ function checkRequest(request){
  monthIndex(i.month);
  return productionPayrollPaths(request.schoolId,request.fiscalYear);
 }
-export async function calculatePrivateProductionMonthlySalary({auth,db,idToken,request,env}){
- const p=checkRequest(request),actor=await verifyPrivateFinanceActor({auth,db,idToken,env});
- const {schoolId,fiscalYear,input,expectedRevision}=request,scope={schoolId,fiscalYear};
+async function calculateGroup({auth,db,idToken,scope,expectedRevision,inputs,env}){
+ const p=productionPayrollPaths(scope.schoolId,scope.fiscalYear),actor=await verifyPrivateFinanceActor({auth,db,idToken,env});
+ const {schoolId,fiscalYear}=scope;
  return db.runTransaction(async tx=>{
   const read=paths=>tx.getAll(...paths.map(x=>db.doc(x)));
   const [s,g,y,c]=await read([p.school,p.grants+'/'+actor.uid,p.year,p.config]);
-  const config=c.data(),year=y.data(),school=s.data(),grant=g.data();
-  const selection=selectProductionMonthlyRoster({request:{...scope,month:input.month,expectedRevision,after:null,pageSize:25},actorUid:actor.uid,school,grant,year,config});
-  const idx=monthIndex(input.month),profile=config.profiles.find(x=>x.id===input.profileId&&x.staffId===input.staffId&&x.version===input.profileVersion&&monthIndex(x.fromMonth)<=idx&&monthIndex(x.toMonth)>=idx);
-  if(!profile||!selection.staff.get(input.staffId)?.active)fail();
-  const [d,e,r,t]=await read([p.drafts+'/'+profile.id,p.reviews+'/'+profile.id,p.receipts+'/'+profile.id,p.school+'/staff/'+input.staffId]);
-  verifyProductionMonthlyProfile({profile,draft:d.data(),decision:e.data(),receipt:r.data(),revision:config.revision});
-  if(r.data().at>new Date().toISOString())fail();
-  const staff=t.data();
-  if(!staff||staff.schoolId!==schoolId||staff.active===false||!['कार्यरत','active','working'].includes(typeof staff.status==='string'?staff.status.trim().toLowerCase():'')||resolveStaffAppointment(staff.appointmentType)!==profile.appointment)fail();
-  const row=v46StaffExcelRow(staff);if(typeof row[0]!=='string'||!row[0].trim()||typeof row[2]!=='string'||!row[2].trim())fail();
-  const current={id:input.staffId,schoolId,active:true,name:row[2].trim(),appointment:profile.appointment};
-  const {active,approval,...payload}=profile;
-  validateSalaryProfilePayload(scope,current,payload);
-  const resolved=resolvePayroll2083({schoolId,fiscalYear,config:{...config,staff:[current]},input:{...scope,...input},requireFunding:false});
-  return {format:'smss-private-production-monthly-salary-preview-v1',revision:config.revision,month:input.month,profileId:resolved.profileId,profileVersion:resolved.profileVersion,row:resolved.row,readOnly:true,previewOnly:true,policyEvidenceVerified:false,backupEvidenceVerified:false,statutoryRatesVerified:false,executionAllowed:false,postingAuthorized:false,paymentAuthorized:false};
+  const config=c.data(),year=y.data(),school=s.data(),grant=g.data(),selectedByMonth=new Map(),proofPaths=new Set(),profiles=[];
+  for(const input of inputs){
+   let selection=selectedByMonth.get(input.month);
+   if(!selection){selection=selectProductionMonthlyRoster({request:{...scope,month:input.month,expectedRevision,after:null,pageSize:25},actorUid:actor.uid,school,grant,year,config});selectedByMonth.set(input.month,selection);}
+   const idx=monthIndex(input.month),profile=config.profiles.find(x=>x.id===input.profileId&&x.staffId===input.staffId&&x.version===input.profileVersion&&monthIndex(x.fromMonth)<=idx&&monthIndex(x.toMonth)>=idx);
+   if(!profile||!selection.staff.get(input.staffId)?.active)fail();
+   const paths=[p.drafts+'/'+profile.id,p.reviews+'/'+profile.id,p.receipts+'/'+profile.id,p.school+'/staff/'+input.staffId];
+   paths.forEach(x=>proofPaths.add(x));profiles.push({profile,paths});
+  }
+  const keys=[...proofPaths],snapshots=await read(keys),proof=new Map(keys.map((k,i)=>[k,snapshots[i].data()]));
+  const now=new Date().toISOString();
+  return inputs.map((input,i)=>{
+   const {profile,paths}=profiles[i],[draft,decision,receipt,staff]=paths.map(k=>proof.get(k));
+   verifyProductionMonthlyProfile({profile,draft,decision,receipt,revision:config.revision});
+   if(receipt.at>now)fail();
+   if(!staff||staff.schoolId!==schoolId||staff.active===false||!['कार्यरत','active','working'].includes(typeof staff.status==='string'?staff.status.trim().toLowerCase():'')||resolveStaffAppointment(staff.appointmentType)!==profile.appointment)fail();
+   const row=v46StaffExcelRow(staff);if(typeof row[0]!=='string'||!row[0].trim()||typeof row[2]!=='string'||!row[2].trim())fail();
+   const current={id:input.staffId,schoolId,active:true,name:row[2].trim(),appointment:profile.appointment};
+   const {active,approval,...payload}=profile;
+   validateSalaryProfilePayload(scope,current,payload);
+   const resolved=resolvePayroll2083({schoolId,fiscalYear,config:{...config,staff:[current]},input:{...scope,...input},requireFunding:false});
+   return {format:'smss-private-production-monthly-salary-preview-v1',revision:config.revision,month:input.month,profileId:resolved.profileId,profileVersion:resolved.profileVersion,row:resolved.row,readOnly:true,previewOnly:true,policyEvidenceVerified:false,backupEvidenceVerified:false,statutoryRatesVerified:false,executionAllowed:false,postingAuthorized:false,paymentAuthorized:false};
+  });
  },{readOnly:true});
+}
+export async function calculatePrivateProductionMonthlySalary({auth,db,idToken,request,env}){
+ checkRequest(request);
+ const {schoolId,fiscalYear,expectedRevision,input}=request;
+ const [result]=await calculateGroup({auth,db,idToken,scope:{schoolId,fiscalYear},expectedRevision,inputs:[input],env});
+ return result;
+}
+export async function calculatePrivateProductionSalaryBatch({auth,db,idToken,request,env}){
+ if(!exact(request,['schoolId','fiscalYear','expectedRevision','inputs'])||!Array.isArray(request.inputs)||request.inputs.length<1||request.inputs.length>25||Buffer.byteLength(JSON.stringify(request))>262144)fail();
+ const {schoolId,fiscalYear,expectedRevision,inputs}=request,scope={schoolId,fiscalYear},seen=new Set(),months=new Set();
+ for(const input of inputs){
+  checkRequest({...scope,expectedRevision,input});
+  const key=input.staffId+'|'+input.month;
+  if(seen.has(key))fail();seen.add(key);months.add(input.month);
+ }
+ if(months.size>4)fail();
+ const results=await calculateGroup({auth,db,idToken,scope,expectedRevision,inputs,env});
+ const fields=['basicPaisa','allowancePaisa','grossPaisa','deductionPaisa','netPaisa','employerContributionPaisa','totalEmployerCostPaisa'];
+ const totals=new Map(),sum=(a,b)=>{const n=a+b;if(!Number.isSafeInteger(n)||n<0)fail();return n;};
+ for(const {month,row} of results){
+  const t=totals.get(month)??{month,count:0,...Object.fromEntries(fields.map(k=>[k,0]))};t.count++;
+  for(const k of fields)t[k]=sum(t[k],row[k]);totals.set(month,t);
+ }
+ return {format:'smss-private-production-salary-batch-preview-v1',revision:expectedRevision,results,monthlyTotals:[...totals.values()].sort((a,b)=>a.month.localeCompare(b.month)),selectedOnly:true,completePayrollVerified:false,readOnly:true,previewOnly:true,policyEvidenceVerified:false,backupEvidenceVerified:false,statutoryRatesVerified:false,executionAllowed:false,postingAuthorized:false,paymentAuthorized:false};
 }

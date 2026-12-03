@@ -106,3 +106,16 @@ data.delete(paths.receipts+'/draft1');await assert.rejects(()=>calculatePrivateP
 data.set(paths.receipts+'/draft1',p.receipt);
 assert.equal(data.get(paths.config).revision,1);
 console.log('PASS private production monthly calculation: approved amounts, partial days and adjustment, eight reads, current staff verification and no posting');
+
+import {calculatePrivateProductionSalaryBatch} from './finance-private-production-monthly-calculation.mjs';
+const batchInput=monthlyRequest.input,nextInput={...batchInput,month:'2083-09',adjustments:[],period:{unit:'month',fullUnits:1,paidUnits:1,reference:'Synthetic attendance'}};
+const batchRequest={...scope,expectedRevision:1,inputs:[batchInput,nextInput]};
+const batchArgs={...readArgs,request:batchRequest};
+const batch=await calculatePrivateProductionSalaryBatch(batchArgs);
+assert.equal(reads,8);assert.equal(batch.results.length,2);assert.deepEqual(batch.results[0],calc);
+assert.equal(batch.monthlyTotals[0].netPaisa,1400000);assert.equal(batch.monthlyTotals[1].netPaisa,3000000);
+assert.equal(batch.completePayrollVerified,false);assert.equal(batch.paymentAuthorized,false);
+for(const inputs of [[],[batchInput,batchInput],Array(26).fill(batchInput),[batchInput,{...nextInput,profileId:'wrong'}],['2083-04','2083-05','2083-06','2083-07','2083-08'].map(month=>({...nextInput,month}))])await assert.rejects(()=>calculatePrivateProductionSalaryBatch({...batchArgs,request:{...batchRequest,inputs}}));
+data.delete(paths.receipts+'/draft1');await assert.rejects(()=>calculatePrivateProductionSalaryBatch(batchArgs));data.set(paths.receipts+'/draft1',p.receipt);
+assert.equal(data.get(paths.config).revision,1);
+console.log('PASS private salary batch preview: shared eight reads for two months, per-month totals, bounded selection and duplicate/missing evidence refusal');
