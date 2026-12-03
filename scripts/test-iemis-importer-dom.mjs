@@ -45,6 +45,25 @@ assert.ok(edits>=3,'Native input/change events must be dispatched');
 assert.deepEqual([...window.document.querySelectorAll('tbody input[type=number]')].map(e=>e.value),['0','23','8']);
 assert.equal(window.document.querySelector('tbody input[type=checkbox]').checked,true,'Imported students must be selected for the native Save');
 assert.match($('status').textContent,/IEMIS मा अंक जाँचेर/);
+// Outgoing IEMIS conversion from different SMSS Assessment Settings.
+// The live synthetic form has 4/36/10 and the source workbook 8/72/20.
+await $('read').onclick();
+const source={...grid,columns:grid.columns.map((c,i)=>({...c,label:i===1?'Participation(8)':i===2?'Practical/Project(72)':i===3?'First Term Examination(20)':c.label})),rows:[['7','Synthetic Student','TEST-REG','001','FALSE','4','35','10']]};
+const scaledBytes=await globalThis.SmssIemisTransfer.makeWorkbook(globalThis.ExcelJS,source);
+Object.defineProperty($('file'),'files',{value:[{name:'scaled.xlsx',size:scaledBytes.byteLength,arrayBuffer:async()=>scaledBytes}],configurable:true});
+await $('file').onchange();$('replace').checked=true;
+$('convert-maxima').checked=false;await $('preview').onclick();
+assert.equal($('apply').disabled,true);assert.match($('status').textContent,/पूर्णाङ्क मिलेन/);
+$('convert-maxima').checked=true;await $('preview').onclick();
+assert.equal($('apply').disabled,false);assert.match($('preview-table').textContent,/35\/72/);
+assert.match($('status').textContent,/3 प्राप्ताङ्क अनुपातमा रूपान्तरण/);
+assert.match($('status').textContent,/1 rounding/);
+await $('apply').onclick();
+assert.deepEqual([...window.document.querySelectorAll('tbody input[type=number]')].map(e=>e.value),['2','18','5']);
+assert.equal(saved,0,'Proportional conversion must never Save');
+assert.equal(source.rows[0][6],'35','Original source remains unchanged');
+// Restore the fixture for the existing concurrent-edit regression.
+for(const [i,v] of ['0','23','8'].entries())window.document.querySelectorAll('tbody input[type=number]')[i].value=v;
 // A concurrent page edit after Preview blocks every import write.
 await $('read').onclick();
 $('paste').value='7\tSynthetic Student\tTEST-REG\t001\tFALSE\t1\t24\t9';

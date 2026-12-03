@@ -1,5 +1,13 @@
 name: IEMIS Excel transfer and importer checks
 on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'iemis-importer/**'
+      - 'scripts/test-iemis-importer-dom.mjs'
+      - 'v47/iemis-transfer-workbook.mjs'
+      - 'v47/test-iemis-transfer-workbook.mjs'
+      - '.github/workflows/iemis-transfer-check.yml'
   pull_request:
     branches: [main]
     paths:
