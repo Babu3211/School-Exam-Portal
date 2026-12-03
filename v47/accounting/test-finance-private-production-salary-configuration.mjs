@@ -144,3 +144,18 @@ for(const t of many.monthlyTotals){assert.equal(t.count,25);assert.equal(t.netPa
 await assert.rejects(()=>calculatePrivateProductionSalaryBatch({...manyArgs,request:{...manyArgs.request,inputs:[...manyInputs,manyInputs[0]]}}));
 await assert.rejects(()=>calculatePrivateProductionSalaryBatch({...manyArgs,request:{...manyArgs.request,inputs:[...manyInputs.slice(0,25),{...manyInputs[0],staffId:'extra-staff'}]}}));
 console.log('PASS 25 staff x four months salary batch: 100 rows, 104 shared reads, exact per-staff and per-month totals');
+
+import {reviewPrivateProductionSalaryBatch} from './finance-private-production-monthly-calculation.mjs';
+const batchReviewRequest={makerUid:'maker1',expectedDigest:many.batchDigest,batchRequest:manyArgs.request};
+const batchReviewArgs={...readArgs,auth:checkerAuth,request:batchReviewRequest};
+const reviewed=await reviewPrivateProductionSalaryBatch(batchReviewArgs);
+assert.equal(reads,105);assert.equal(reviewed.matched,true);assert.equal(reviewed.selectedRowCount,100);assert.equal(reviewed.reviewRecorded,false);assert.equal(reviewed.approvalGranted,false);assert.equal(reviewed.paymentAuthorized,false);
+assert.ok(!Object.hasOwn(reviewed,'results'));
+await assert.rejects(()=>reviewPrivateProductionSalaryBatch({...batchReviewArgs,auth}));
+await assert.rejects(()=>reviewPrivateProductionSalaryBatch({...batchReviewArgs,request:{...batchReviewRequest,expectedDigest:'0'.repeat(64)}}));
+const changedInputs=[{...manyInputs[0],period:{...manyInputs[0].period,paidUnits:0}},...manyInputs.slice(1)];
+await assert.rejects(()=>reviewPrivateProductionSalaryBatch({...batchReviewArgs,request:{...batchReviewRequest,batchRequest:{...manyArgs.request,inputs:changedInputs}}}));
+data.set(paths.grants+'/maker1',{...makerGrant,active:false});await assert.rejects(()=>reviewPrivateProductionSalaryBatch(batchReviewArgs));data.set(paths.grants+'/maker1',makerGrant);
+data.set(paths.grants+'/checker1',{...approverGrant,active:false});await assert.rejects(()=>reviewPrivateProductionSalaryBatch(batchReviewArgs));data.set(paths.grants+'/checker1',approverGrant);
+assert.equal(data.get(paths.config).revision,25);
+console.log('PASS independent read-only salary batch review: 105 reads for 100 rows, exact digest, changed amount and revoked/self review refusal, no recorded approval');

@@ -5,3 +5,7 @@ A read-only transaction uses the proposed production year and configuration at a
 ## Multiple-month / selected-staff batch preview
 
 Up to 100 distinct staff-month rows for at most 25 distinct staff across at most four months in one read-only snapshot, with four base reads plus one read per unique draft, review, receipt and current staff path (maximum 329 reads if every month has a distinct approved profile; 25 staff with one unchanged profile each across four months use 104 reads; two months of one unchanged profile use eight reads). All entries must pass the same validation, otherwise no batch is returned. Per-month and per-staff integer-paisa totals are for selected rows only; no whole-school completeness, funding, official remittance, bank instruction or payment authorization. Larger selections require separate requests; this does not yet connect the UI or support live posting.
+
+## Independent batch reconciliation
+
+Maker receives a SHA-256 digest bound to the exact ordered input, complete result and maker identity. The distinct current approver can recompute the entire batch in one read-only snapshot with both current role grants (one additional read) and compare the digest. Mismatch, revoked roles, missing evidence and self-review fail closed. No amounts are returned by the reconciliation response. This is an exact calculation comparison, not a recorded approval, proof of actual attendance/adjustment references, signature, payment or posting. The production write gate remains closed. Do not transmit private input/digests through public GitHub.
