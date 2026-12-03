@@ -1150,6 +1150,39 @@ try{
   assert.deepEqual(await get(prod.config),prodSaved);assert.equal((await db.collection(prod.receipts).get()).size,1);
   assert.deepEqual(await get(payrollRoot),config);
   console.log('PASS proposed production-format salary transaction rehearsal: atomic config and receipt, concurrent duplicate refusal, approved monthly evidence and sandbox preservation');
+  // Restore the activated evidence subset only, to a separate demo project.
+  {
+   const {sealActivatedSalaryEvidenceRehearsal,previewEncryptedActivatedSalaryEvidenceRecovery}=await import('./finance-encrypted-backup-preview.mjs');
+   const {createDecipheriv}=await import('node:crypto');
+   const paths=[prod.year,prod.config,prod.drafts+'/same',prod.reviews+'/same',prod.receipts+'/same'];
+   const capture=async database=>{const map=new Map();for(const path of paths){const s=await database.doc(path).get();if(s.exists)map.set(path,s.data());}return map;};
+   const captured=await capture(db),keyBytes=payrollBackupRandomBytes(32),privateKey=keyBytes.toString('hex');
+   assert.equal(captured.size,5);
+   const restoreApp=initializeApp({projectId:'demo-smss-v47-accounting-activated-restore'},'isolated-activated-salary-restore'),restoreDb=getFirestore(restoreApp);
+   let part,tail,plain;
+   try{
+    await restoreDb.doc(other.year).create({marker:'activated-evidence-restore-only'});
+    const envelope=sealActivatedSalaryEvidenceRehearsal({...sc,documents:captured,privateKey});
+    const target=await capture(restoreDb);assert.equal(target.size,0);
+    const restoreArgs={...sc,envelope,privateKey,targetDocuments:target};
+    const preview=previewEncryptedActivatedSalaryEvidenceRecovery(restoreArgs);assert.equal(preview.documentCount,5);assert.equal(preview.activatedProfileCount,1);
+    const e=JSON.parse(envelope),decipher=createDecipheriv('aes-256-gcm',keyBytes,Buffer.from(e.iv,'base64'));
+    decipher.setAAD(Buffer.from(JSON.stringify([e.format,sid,fiscalYear,'synthetic-only','AES-256-GCM'])));
+    decipher.setAuthTag(Buffer.from(e.tag,'base64'));
+    part=decipher.update(Buffer.from(e.ciphertext,'base64'));tail=decipher.final();plain=Buffer.concat([part,tail]);
+    const restoredInput=new Map(JSON.parse(plain.toString('utf8')).documents);
+    assert.deepEqual(restoredInput,captured);
+    const batch=restoreDb.batch();for(const [path,value] of restoredInput){assert.ok(paths.includes(path));batch.create(restoreDb.doc(path),value);}await batch.commit();
+    const restored=await capture(restoreDb);assert.deepEqual(restored,captured);
+    assert.throws(()=>previewEncryptedActivatedSalaryEvidenceRecovery({...restoreArgs,targetDocuments:restored}));
+    const duplicate=restoreDb.batch();duplicate.create(restoreDb.doc(prod.config),{marker:'must-not-overwrite'});await assert.rejects(()=>duplicate.commit());
+    assert.deepEqual(await capture(restoreDb),captured);assert.deepEqual(await capture(db),captured);
+    assert.deepEqual((await restoreDb.doc(other.year).get()).data(),{marker:'activated-evidence-restore-only'});
+    assert.equal((await get(other.year)).marker,'untouched');
+    console.log('PASS isolated encrypted activated salary evidence subset recovery: five exact documents, duplicate refusal, source and other-school preservation');
+   }finally{keyBytes.fill(0);part?.fill(0);tail?.fill(0);plain?.fill(0);await restoreDb.terminate();await deleteApp(restoreApp);}
+  }
+
   await put(ctrl,{...sc,status:'closed',schema:'salary-draft-intake-v1'});
   await assert.rejects(()=>run(maker,request('closed')));
   assert.equal((await db.collection(draft).get()).size,2);
