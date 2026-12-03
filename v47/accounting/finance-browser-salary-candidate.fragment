@@ -142,10 +142,28 @@ function bsmDecisionPath(pid) {
 function bsmPath(mid) {
   return /databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_months/$(mid);
 }
+// A returned immutable version may have exactly one deterministic successor.
+// Bound the chain to three corrections; approved versions cannot have successors.
+function bsmVersionKey(d,mid) {
+  let base = bsmMonthKey(d.staffId,d.period);
+  return mid in [base,base+'-r1',base+'-r2',base+'-r3'];
+}
+function bsmPreviousReturned(d,mid,base) {
+  let prev = mid == base+'-r1' ? base : mid == base+'-r2' ? base+'-r1' : base+'-r2';
+  let r = get(/databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_month_reviews/$(prev)).data;
+  return mid in [base+'-r1',base+'-r2',base+'-r3']
+    && r.schema == 'browser-salary-month-review-v1' && r.monthId == prev
+    && r.schoolId == sid && r.fiscalYear == d.fiscalYear
+    && r.makerUid == d.makerUid && r.approverUid == d.approverUid && r.decision == 'return';
+}
+function bsmCorrectionAllowed(d,mid) {
+  let base = bsmMonthKey(d.staffId,d.period);
+  return mid == base || bsmPreviousReturned(d,mid,base);
+}
 function bsmScope(d,mid) {
   return d.schoolId == sid && d.fiscalYear == '2083/84' && d.monthId == mid
     && intakeAccount(d.staffId) && d.period is int && d.period >= 1 && d.period <= 12
-    && mid == bsmMonthKey(d.staffId,d.period) && intakeId(d.proposalId);
+    && bsmVersionKey(d,mid) && intakeId(d.proposalId);
 }
 // Proposal and decision are create-only, schema-validated records. Reuse their
 // verified scope and amounts, not the complete scale-table evaluator.
@@ -174,7 +192,7 @@ match /accounting_salary_browser_month_anchors/{mid} {
     let r = get(bsmDecisionPath(d.proposalId)).data;
     return d.keys().hasOnly(['schoolId','fiscalYear','monthId','proposalId','staffId','period','makerUid','approverUid','basePlusGradePaisa','paySchema','schema','createdAt'])
       && d.schema == 'browser-salary-month-anchor-v1' && d.createdAt == request.time
-      && d.makerUid == request.auth.uid && bsmScope(d,mid)
+      && d.makerUid == request.auth.uid && bsmScope(d,mid) && bsmCorrectionAllowed(d,mid)
       && bsmApproved(d,p,r) && d.paySchema == p.schema
       && d.basePlusGradePaisa is int
       && d.basePlusGradePaisa == (p.schema == 'browser-fixed-salary-proposal-v1' ? p.fixedPaisa : p.monthlyPaisa)

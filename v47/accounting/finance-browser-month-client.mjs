@@ -12,11 +12,12 @@ const types={earnings:'earning',deductions:'deduction',employer:'employerContrib
 const canonical=v=>v&&typeof v==='object'?Array.isArray(v)?v.map(canonical):Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
 const same=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
 export function buildMonthlyProposal(input,p,uid){
- if(!keys(input,['schoolId','proposalId','period','earnings','deductions','employer','reference'])||!school(input.schoolId)||!pid(input.proposalId)||!reference(input.reference)||!Number.isInteger(input.period)||input.period<1||input.period>12||!id(uid))fail();
+ const revision=input?.revision??0;
+ if(!Number.isInteger(revision)||revision<0||revision>3||!keys(input,['schoolId','proposalId','period','earnings','deductions','employer','reference',...('revision' in (input??{})?['revision']:[])])||!school(input.schoolId)||!pid(input.proposalId)||!reference(input.reference)||!Number.isInteger(input.period)||input.period<1||input.period>12||!id(uid))fail();
  if(p?.schoolId!==input.schoolId||p.fiscalYear!==fy||p.proposalId!==input.proposalId||p.makerUid!==uid||!id(p.staffId)||!id(p.approverUid)||p.approverUid===uid||input.period<p.fromPeriod||input.period>p.toPeriod||!['browser-fixed-salary-proposal-v1','browser-annex7-salary-proposal-v1'].includes(p.schema))fail();
  const basePlusGradePaisa=p.schema==='browser-fixed-salary-proposal-v1'?p.fixedPaisa:p.monthlyPaisa;
  if(!money(basePlusGradePaisa)||!basePlusGradePaisa)fail();
- const common={schoolId:input.schoolId,fiscalYear:fy,monthId:'2083-84-'+p.staffId+'-'+String(input.period).padStart(2,'0'),proposalId:p.proposalId,staffId:p.staffId,period:input.period,makerUid:uid,approverUid:p.approverUid,basePlusGradePaisa,reference:input.reference};
+ const common={schoolId:input.schoolId,fiscalYear:fy,monthId:'2083-84-'+p.staffId+'-'+String(input.period).padStart(2,'0')+(revision?'-r'+revision:''),proposalId:p.proposalId,staffId:p.staffId,period:input.period,makerUid:uid,approverUid:p.approverUid,basePlusGradePaisa,reference:input.reference};
  const groups=Object.entries(types).map(([kind,type])=>{
   const values=input[kind],allowed=new Set(PAYROLL_COMPONENTS.filter(c=>c.type===type&&c.id!=='grade').map(c=>c.id));
   if(!values||Object.getPrototypeOf(values)!==Object.prototype||Object.entries(values).some(([k,v])=>!allowed.has(k)||!money(v)))fail();
@@ -45,7 +46,7 @@ export function createBrowserMonthlyClient({db,api,verifiedSession}){
    if(typeof createdAt?.toMillis!=='function'||!same(rest,value))fail();
   }
  }
- const mid=v=>typeof v==='string'&&/^2083-84-[A-Za-z0-9_-]{1,128}-(0[1-9]|1[0-2])$/.test(v);
+ const mid=v=>typeof v==='string'&&/^2083-84-[A-Za-z0-9_-]{1,128}-(0[1-9]|1[0-2])(?:-r[1-3])?$/.test(v);
  async function readMonth(s,m,role){
   if(!mid(m))fail();
   const u=await verifiedSession();
@@ -87,6 +88,12 @@ export function createBrowserMonthlyClient({db,api,verifiedSession}){
   const r=await get(path(input.schoolId,'accounting_salary_browser_decisions',input.proposalId));
   if(r.schoolId!==input.schoolId||r.fiscalYear!==fy||r.proposalId!==input.proposalId||r.makerUid!==u.uid||r.approverUid!==p.approverUid||r.decision!=='approve'||r.schema!=='browser-fixed-salary-decision-v1')fail();
   const {anchor,groups,summary}=buildMonthlyProposal(input,p,u.uid);
+  if(input.revision){
+   const base=anchor.monthId.replace(/-r[1-3]$/,'');
+   const prev=base+(input.revision===1?'':'-r'+(input.revision-1));
+   const prior=await get(path(input.schoolId,'accounting_salary_browser_month_reviews',prev));
+   if(prior.schoolId!==input.schoolId||prior.fiscalYear!==fy||prior.monthId!==prev||prior.makerUid!==anchor.makerUid||prior.approverUid!==anchor.approverUid||prior.schema!=='browser-salary-month-review-v1'||prior.decision!=='return')fail();
+  }
   await ensure(path(input.schoolId,'accounting_salary_browser_month_anchors',anchor.monthId),anchor,u);
   for(const g of groups){
    if(g.kind==='deductions'){

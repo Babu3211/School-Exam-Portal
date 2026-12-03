@@ -44,3 +44,6 @@ CI 47116026452 passed all 1,258 finance security assertions and the remaining in
 
 ### Local direct monthly form
 CI 47117117667 failed before running the emulator test because of a duplicate local variable declaration; rename the newly introduced test variable. A loopback-only, non-hosted DOM workspace exposes all 39 amount fields, fixed full-month proposal Save, exact record ID read and independent approve/return using the real demo SDK adapter. Its jsdom integration test submits actual UI events against emulator rules and verifies the saved receipt. This is a separate synthetic test surface, not the live monthly UI or a completed real-payroll workflow.
+
+### Returned monthly proposal correction
+The tested direct Spark workflow now has a candidate deterministic correction chain: original, r1, r2, r3. Each successor anchor requires the preceding immutable independent return decision for the same school, month and actor pair. No successor of an approved or unreviewed record is permitted. Original component validation and immutable records remain intact. The SDK also checks the preceding decision and allows exact replay only. Three corrections is an engineering bound for the demo, not a statutory limit. Partial wrong-content records and changes to the actor pair remain unresolved; no production posting or release is enabled. New CI verification required.

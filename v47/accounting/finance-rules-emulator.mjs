@@ -364,6 +364,26 @@ try{
  assert.equal((await monthlyHead.review({schoolId:a,monthId:otherReceipt.monthId,decision:'return',reason:'Synthetic correction required'})).decision,'return');n++;
  await assert.rejects(()=>monthlyHead.review({schoolId:a,monthId:otherReceipt.monthId,decision:'approve',reason:''}));n++;
  await assert.rejects(()=>monthlyHead.read(b,monthlyApproval.monthId));n++;
+ // Corrections are deterministic successors of a returned version only.
+ const revised={...otherMonth,revision:1,deductions:{tax:200},reference:'SYNTHETIC-CORRECTION'};
+ const revisedPlan=buildMonthlyProposal(revised,await makerClient.read(a,sid1),'maker-1');
+ for(const bad of [{...monthInput,revision:1},{...allInput,revision:1},{...otherMonth,revision:2},{...otherMonth,revision:4}]){
+  await assert.rejects(()=>monthClient.save(bad));n++;
+ }
+ for(const blocked of [{...monthInput,revision:1},{...allInput,revision:1},{...otherMonth,revision:2}]){
+  const bp=buildMonthlyProposal(blocked,await makerClient.read(a,blocked.proposalId),'maker-1');
+  await no(setDoc(doc(mk,ma(bp.anchor.monthId)),{...bp.anchor,createdAt:serverTimestamp()}));
+ }
+ assert.equal((await monthClient.save(revised)).monthId,otherReceipt.monthId+'-r1');n++;
+ assert.equal((await monthClient.save(revised)).proposalStored,true);n++;
+ await assert.rejects(()=>monthClient.save({...revised,deductions:{tax:201}}));n++;
+ assert.equal((await monthlyHead.read(a,revisedPlan.summary.monthId)).netPaisa,revisedPlan.summary.netPaisa);n++;
+ assert.equal((await monthClient.readReview(a,otherReceipt.monthId)).decision,'return');n++;
+ await no(updateDoc(doc(mk,mp(otherReceipt.monthId)),{netPaisa:1}));
+ assert.equal((await monthlyHead.review({schoolId:a,monthId:revisedPlan.summary.monthId,decision:'approve',reason:''})).decision,'approve');n++;
+ await assert.rejects(()=>monthClient.save({...revised,revision:2}));n++;
+ console.log('PASS returned monthly correction, deterministic successor, immutable history, approved and skipped revision denial');
+
  console.log('PASS full 39-component monthly payload and direct SDK independent review, exact replay, return and cross-school denial');
  const dom=new JSDOM('<main id="app"></main>',{url:'http://127.0.0.1:8080/'});
  const root=dom.window.document.getElementById('app'),event=()=>new dom.window.Event('submit',{cancelable:true,bubbles:true});
