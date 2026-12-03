@@ -25,6 +25,7 @@ jobs:
           test -f v47/dist/index.html
           test -f v47/dist/admin.html
           test -f v47/dist/school-login.html
+          test -f v47/dist/mobile-module.css
           test ! -f v47/dist/firestore.rules
           node --check v47/school-login.mjs
           node --check v47/dist/dashboard-console.mjs
@@ -168,3 +169,17 @@ jobs:
 # 2026-12-03: prior preview 46926981660 passed at 5f72419; separate security run 46949084828 passed after First Term selector assertion correction. Refresh with shared-session Manage Exam read access and Admin-only create; require all existing gates plus explicit exam/teacher UI and term tests. Preview only, no production or database changes.
 
 # 2026-12-03: 72faf01382feac9d006ca8df8efc503076793621 passed all 12 non-release workflows, including browser run 46952626078 (School Admin, Teacher, Viewer Manage Exam read scope and Admin-only create across two synthetic schools), isolated unit/security 46952626003 and full-v47 job 143717951436. Feature-parity and release-readiness remain blocked. Refresh isolated preview only after exact-current-source checks; no production cutover or database writes.
+
+# 2026-12-03 owner requests V46 login size and dashboard layout parity. Source-derived compact one-card login and quick-menu geometry; retain IEMIS school selection, preview notices, all security and browser checks. Preview only; no production or data mutation.
+
+# Owner requested integrated bilingual login branding covering school administration, exams, accounting and salary. Accounting and salary remain separately developed; existing access and preview safeguards unchanged.
+
+# V46 login parity follow-up: restored exact developer/social footer, V47-only explicit password reset, protected online result notice and previous verified school label. Require existing full browser and security checks; preview only.
+
+# Mobile comfort follow-up: 44px touch targets, 16px input text, restored login panels, and independently scrollable tables in daily work modules. Verify all existing browser/security gates before preview refresh.
+
+# Teacher workflow: automatically revalidate configured assigned subjects on class/term change, preserve explicit draft validation and saving. Existing isolated browser and security checks must pass before preview refresh.
+
+# Teacher duty-only menus and class selectors: fail closed without verified current assignments; retain existing write-denial and assignment security rules. Browser acceptance required before preview refresh.
+
+# Empty-duty account acceptance: show an explanatory notice without granting any module; verify new subject-only assignment after activation.

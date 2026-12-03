@@ -7,6 +7,7 @@ import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,touc
 import {validateSchoolId} from './school-paths.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {schoolDashboardAccess} from './dashboard-access.mjs';
+import {readTeacherDashboardDuties,teacherRouteAllowed} from './teacher-dashboard-duties.mjs';
 import {schoolProfileView,schoolBannerPhoto} from './school-settings-profile.mjs';
 import {schoolSatelliteMapLinks} from './dashboard-school-map.mjs';
 import {createActivityGate,recordDashboardActivity,readRecentDashboardActivity} from './dashboard-activity.mjs';
@@ -57,7 +58,17 @@ const REMEMBERED_SCHOOL_KEY='smss-v47-remembered-school-id';
 function readRememberedSchool(){
  try{const value=localStorage.getItem(REMEMBERED_SCHOOL_KEY);return value?validateSchoolId(value):null}catch{return null}
 }
+// Cached school name/address only, never a credential or authorization source.
+const LOGIN_SCHOOL_LABEL_KEY='smss-v47-last-verified-school-label';
+const loginProfileFields={loginSchoolName:'nameEnglish',loginSchoolNameNe:'nameNepali',loginSchoolAddress:'addressEnglish',loginSchoolAddressNe:'addressNepali'};
+function displayRememberedSchoolLabel(sid){
+ let data=null;
+ try{const saved=JSON.parse(localStorage.getItem(LOGIN_SCHOOL_LABEL_KEY)||'null');if(sid&&saved?.schoolId===sid)data=saved}catch{}
+ for(const [id,key] of Object.entries(loginProfileFields))$(id).textContent=typeof data?.[key]==='string'?data[key].slice(0,200):'';
+ $('loginSchoolIdentity').hidden=!data||!Object.values(loginProfileFields).some(key=>typeof data[key]==='string'&&data[key].trim());
+}
 function showRememberedSchool(sid){
+ displayRememberedSchoolLabel(sid);
  $('dashboardSchool').value=sid??'';
  $('dashboardSchoolField').hidden=!!sid;
  $('rememberedSchool').hidden=!sid;
@@ -65,12 +76,19 @@ function showRememberedSchool(sid){
 }
 function rememberVerifiedSchool(sid){
  validateSchoolId(sid);
- try{localStorage.setItem(REMEMBERED_SCHOOL_KEY,sid)}catch{/* optional preference; login must still work */}
+ try{
+  localStorage.setItem(REMEMBERED_SCHOOL_KEY,sid);
+  if(verified?.schoolId===sid&&verified.profile){
+   const label={schoolId:sid};
+   for(const key of Object.values(loginProfileFields))label[key]=String(verified.profile[key]??'').slice(0,200);
+   localStorage.setItem(LOGIN_SCHOOL_LABEL_KEY,JSON.stringify(label));
+  }
+ }catch{/* optional display preference; login must still work */}
  showRememberedSchool(sid);
 }
 $('changeSchool').onclick=()=>{
  if(busy||verified)return;
- try{localStorage.removeItem(REMEMBERED_SCHOOL_KEY)}catch{}
+ try{localStorage.removeItem(REMEMBERED_SCHOOL_KEY);localStorage.removeItem(LOGIN_SCHOOL_LABEL_KEY)}catch{}
  showRememberedSchool(null);
  $('dashboardEmail').value='';$('dashboardPassword').value='';
  $('dashboardSchool').focus();message('अर्को विद्यालयको IEMIS ID राख्नुहोस्।');
@@ -102,6 +120,20 @@ async function loadSchoolBanner(selected){
   const img=$('dashboardWelcomePhoto');img.onerror=()=>{if(current()){img.hidden=true;img.removeAttribute('src')}};img.src=src;img.hidden=false;
  }catch{/* Missing, denied, invalid or oversized branding: keep approved gradient. */}
 }
+async function currentTeacherDuties({uid,schoolId,role}){
+ if(role!=='teacher')return null;
+ const assertSession=()=>{if(auth?.currentUser?.uid!==uid)throw Error('Teacher session changed')};
+ try{
+  const duties=await readTeacherDashboardDuties({db,api,schoolId,uid,assertSession});
+  const membership=await verifySchoolSession({schoolId,uid,readDocument});
+  assertSession();
+  if(membership.role!=='teacher')throw Error('Teacher role changed');
+  return duties;
+ }catch{return []}
+}
+function teacherLinkAllowed(member,link){
+ return member.role!=='teacher'||teacherRouteAllowed(link.getAttribute('href'),member.duties);
+}
 function lock(){
  const signedIn=!!verified;
  if(!signedIn){setMobileMenu(false);resetBanner()}else void loadSchoolBanner(verified);
@@ -130,7 +162,15 @@ function lock(){
  if(!signedIn){resetWorkProgress();$('progressDate').value='';}
  if(signedIn&&!$('progressDate').value)$('progressDate').value=nepalGregorianDate();
  if(signedIn){$('dashboardPassword').value='';$('dashboardPassword').type='password';$('dashboardPasswordToggle').textContent='Show';$('dashboardPasswordToggle').setAttribute('aria-pressed','false');}
- for(const link of document.querySelectorAll('[data-school-module]')){const allowed=!!verified&&schoolDashboardAccess(verified.role,moduleAccess(link))&&!link.hasAttribute('data-post-release');if(link.hasAttribute('data-post-release'))link.hidden=true;link.setAttribute('aria-disabled',String(!allowed));link.tabIndex=allowed?0:-1;link.classList.toggle('locked',!allowed)}$('schoolIdentity').textContent=verified?verified.name+' · '+verified.schoolId+' · '+verified.role:'विद्यालय प्रमाणित भएको छैन।';$('schoolAccessMode').textContent=!verified?'विद्यालयका सुविधा हेर्न पहिले लगइन गर्नुहोस्।':verified.role==='viewer'?'Viewer — पढ्न र रिपोर्ट हेर्न मात्र मिल्छ। Add, Edit, Delete वा Save अनुमति छैन।':verified.role==='teacher'?'Teacher — तोकिएको कक्षा र विषयमा मात्र अनुमति अनुसार काम गर्न मिल्छ।':'School Admin — विद्यालयको व्यवस्थापन गर्न मिल्छ; प्रत्येक Module ले अनुमति पुनः जाँच्छ।';$('dashboardLogout').disabled=!verified;$('dashboardRefreshStats').disabled=!verified;$('schoolMapSection').hidden=!verified;$('schoolMapLoad').disabled=!verified?.map;$('schoolMapMessage').textContent=!verified?'विद्यालय प्रमाणित गरेपछि नक्सा हेर्नुहोस्।':verified.map?'नक्सा खोल्न बटन थिच्नुहोस्। देखाइएको स्थान खोज परिणाम हो, प्रमाणित GPS होइन।':'School Settings मा विद्यालयको ठेगाना राखेपछि Satellite Map उपलब्ध हुन्छ।'}
+ for(const link of document.querySelectorAll('[data-school-module]')){const allowed=!!verified&&schoolDashboardAccess(verified.role,moduleAccess(link))&&!link.hasAttribute('data-post-release')&&teacherLinkAllowed(verified,link);link.hidden=link.hasAttribute('data-post-release')||(verified?.role==='teacher'&&!allowed);link.setAttribute('aria-disabled',String(!allowed));link.tabIndex=allowed?0:-1;link.classList.toggle('locked',!allowed) }
+ const restricted=verified?.role==='teacher';
+ $('teacherNoDutyNotice').hidden=!(restricted&&!(verified.duties?.length));
+ for(const link of document.querySelectorAll('#verifiedSidebar a[href="./admin.html"],#verifiedDashboard a[href="./admin.html"],.quick-action:not(a)'))link.hidden=restricted;
+ for(const group of document.querySelectorAll('#verifiedSidebar details,.extra-modules,.dashboard-report-panel')){
+  const links=[...group.querySelectorAll('[data-school-module]')];
+  if(links.length)group.hidden=restricted&&!links.some(link=>!link.hidden);
+ }
+ $('schoolIdentity').textContent=verified?verified.name+' · '+verified.schoolId+' · '+verified.role:'विद्यालय प्रमाणित भएको छैन।';$('schoolAccessMode').textContent=!verified?'विद्यालयका सुविधा हेर्न पहिले लगइन गर्नुहोस्।':verified.role==='viewer'?'Viewer — पढ्न र रिपोर्ट हेर्न मात्र मिल्छ। Add, Edit, Delete वा Save अनुमति छैन।':verified.role==='teacher'?'Teacher — तोकिएको कक्षा र विषयमा मात्र अनुमति अनुसार काम गर्न मिल्छ।':'School Admin — विद्यालयको व्यवस्थापन गर्न मिल्छ; प्रत्येक Module ले अनुमति पुनः जाँच्छ।';$('dashboardLogout').disabled=!verified;$('dashboardRefreshStats').disabled=!verified;$('schoolMapSection').hidden=!verified;$('schoolMapLoad').disabled=!verified?.map;$('schoolMapMessage').textContent=!verified?'विद्यालय प्रमाणित गरेपछि नक्सा हेर्नुहोस्।':verified.map?'नक्सा खोल्न बटन थिच्नुहोस्। देखाइएको स्थान खोज परिणाम हो, प्रमाणित GPS होइन।':'School Settings मा विद्यालयको ठेगाना राखेपछि Satellite Map उपलब्ध हुन्छ।'}
 const DASHBOARD_METRICS=Object.freeze(['students','staff','subjects','exams','members','activeMembers']);
 let assessmentClassRequest=0;
 function clearAssessmentChart(){$('assessmentClassChart').hidden=true;$('assessmentChartRows').replaceChildren();$('assessmentIndicatorChartRows').replaceChildren();}
@@ -316,7 +356,9 @@ async function restoreVerifiedSchool(){
   if(auth.currentUser?.uid!==uid||school?.active!==true)throw Error('School unavailable');
   const label=await verifiedSchoolLabel(schoolId,String(school.name??schoolId));
   if(auth.currentUser?.uid!==uid)throw Error('Login changed during profile load');
-  verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map};
+  const duties=await currentTeacherDuties({uid,schoolId,role:session.role});
+ if(auth?.currentUser?.uid!==uid)throw Error('Login changed during assignment load');
+ verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map,duties};
   foregroundStatsGate.seed({schoolId,uid,now:Date.now()});
   rememberVerifiedSchool(schoolId);lastActivity=Date.now();lock();
   message('पहिले प्रमाणित विद्यालयको Session पुनः जाँचियो।');void refreshStats();
@@ -344,6 +386,11 @@ async function refreshOnForeground(){
  }))return;
  if(await expireIdle())return;
  if(verified!==selected||auth?.currentUser?.uid!==selected.uid)return;
+ if(selected.role==='teacher'){
+  const duties=await currentTeacherDuties(selected);
+  if(verified!==selected||auth?.currentUser?.uid!==selected.uid)return;
+  selected.duties=duties;lock();
+ }
  await refreshStats();
 }
 window.addEventListener('focus',()=>{void refreshOnForeground()});
@@ -354,7 +401,7 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
  event.preventDefault();
  if(link.hasAttribute('data-post-release'))return;
  if(!verified||checkingLink){message('पहिले विद्यालयको Login प्रमाणित गर्नुहोस्।');return}
- if(!schoolDashboardAccess(verified.role,moduleAccess(link))){message(link.dataset.requiredRole==='teacher'?'यो सुविधा तोकिएको शिक्षकको खाताबाट मात्र खोल्न मिल्छ।':'यो Module खोल्न School Admin अनुमति आवश्यक छ।');return}
+ if(!schoolDashboardAccess(verified.role,moduleAccess(link))||!teacherLinkAllowed(verified,link)){message(link.dataset.requiredRole==='teacher'?'यो सुविधा तोकिएको शिक्षकको खाताबाट मात्र खोल्न मिल्छ।':'यो Module खोल्न School Admin अनुमति आवश्यक छ।');return}
  if(await expireIdle())return;
  checkingLink=true;
  try{
@@ -363,6 +410,12 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
   const session=await verifySchoolSession({schoolId:current.schoolId,uid:current.uid,readDocument});
   if(verified!==current||auth.currentUser?.uid!==current.uid||session.role!==current.role)throw Error('School membership changed');
   if(!schoolDashboardAccess(session.role,moduleAccess(link)))throw Error('School membership changed');
+  if(session.role==='teacher'){
+   const duties=await currentTeacherDuties(current);
+   if(verified!==current||auth?.currentUser?.uid!==current.uid)throw Error('School session changed');
+   current.duties=duties;lock();
+   if(!teacherLinkAllowed(current,link)){message('यो काम तपाईंलाई तोकिएको छैन। School Admin सँग सम्पर्क गर्नुहोस्।');return}
+  }
   const school=await readDocument('schools/'+current.schoolId);
   if(verified!==current||school?.active!==true)throw Error('School inactive');
   const destination=new URL(link.getAttribute('href'),location.href);
@@ -395,7 +448,9 @@ $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||
  if(auth.currentUser?.uid!==uid||school?.active!==true)throw Error('School session changed');
  const label=await verifiedSchoolLabel(schoolId,String(school.name??schoolId));
  if(auth.currentUser?.uid!==uid)throw Error('Login changed during profile load');
- verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map};foregroundStatsGate.seed({schoolId,uid,now:Date.now()});sessionStorage.setItem(SCHOOL_SELECTION_KEY,schoolId);rememberVerifiedSchool(schoolId);startVerifiedSchoolActivity();lastActivity=Date.now();lock();
+ const duties=await currentTeacherDuties({uid,schoolId,role:session.role});
+ if(auth?.currentUser?.uid!==uid)throw Error('Login changed during assignment load');
+ verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map,duties};foregroundStatsGate.seed({schoolId,uid,now:Date.now()});sessionStorage.setItem(SCHOOL_SELECTION_KEY,schoolId);rememberVerifiedSchool(schoolId);startVerifiedSchoolActivity();lastActivity=Date.now();lock();
  message('विद्यालय प्रमाणित भयो। साझा Session समर्थित Module मा पुनः Password आवश्यक पर्दैन।');void refreshStats();
  }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();try{await authSdk.signOut(auth)}catch{}message('Login असफल: '+neError(e))}finally{busy=false;$('dashboardLogin').disabled=!auth;$('changeSchool').disabled=false}};
 $('dashboardLogout').onclick=async()=>{if(busy)return;clear();sessionStorage.removeItem(SCHOOL_SELECTION_KEY);try{if(auth)await authSdk.signOut(auth);message('Logout सफल भयो।')}catch(e){message('Logout असफल: '+neError(e))}};
@@ -404,6 +459,35 @@ $('dashboardPasswordToggle').onclick=()=>{
  field.type=show?'text':'password';$('dashboardPasswordToggle').textContent=show?'Hide':'Show';$('dashboardPasswordToggle').setAttribute('aria-pressed',String(show));$('dashboardPasswordToggle').setAttribute('aria-label',show?'Hide password':'Show password');
 };
 lock();
+// V46 login conveniences. Recovery is limited to the V47 Auth project,
+ // uses explicit user submission, and never confirms account existence.
+for(const [buttonId,panelId] of [['forgotPasswordToggle','forgotPasswordPanel'],['onlineResultToggle','onlineResultPanel']]){
+ $(buttonId).onclick=()=>{
+  const panel=$(panelId),open=panel.hidden;
+  panel.hidden=!open;$(buttonId).setAttribute('aria-expanded',String(open));
+  if(open&&buttonId==='forgotPasswordToggle'){
+   $('forgotPasswordEmail').value=$('dashboardEmail').value.trim();
+   $('forgotPasswordEmail').focus();
+  }
+ };
+}
+let resetBusy=false,resetLast=0;
+$('forgotPasswordForm').onsubmit=async event=>{
+ event.preventDefault();
+ const feedback=$('forgotPasswordStatus');
+ if(resetBusy||verified||auth?.currentUser)return;
+ if(!auth||!authSdk){feedback.textContent='जडान भएपछि पुनः प्रयास गर्नुहोस्।';return}
+ if(Date.now()-resetLast<60000){feedback.textContent='कृपया केही समयपछि पुनः प्रयास गर्नुहोस्।';return}
+ const email=$('forgotPasswordEmail').value.trim();
+ if(!email||email.length>254||!$('forgotPasswordEmail').validity.valid)return;
+ resetBusy=true;resetLast=Date.now();$('sendPasswordResetLink').disabled=true;
+ try{
+  await authSdk.sendPasswordResetEmail(auth,email);
+  feedback.textContent='यदि यो Email V47 मा दर्ता छ भने Password Reset Link पठाइनेछ। Inbox वा Spam/Junk जाँच गर्नुहोस्।';
+ }catch(e){
+  feedback.textContent=['auth/network-request-failed','auth/too-many-requests'].includes(e?.code)?'अहिले अनुरोध पूरा हुन सकेन। केही समयपछि पुनः प्रयास गर्नुहोस्।':'यदि यो Email V47 मा दर्ता छ भने Password Reset Link पठाइनेछ। Inbox वा Spam/Junk जाँच गर्नुहोस्।';
+ }finally{resetBusy=false;$('sendPasswordResetLink').disabled=false;$('forgotPasswordEmail').value=''}
+};
 // Automatically connect, without authenticating or opening any school data.
 queueMicrotask(()=>$('dashboardConnect').click());
 

@@ -98,3 +98,8 @@ assert.match(ui,/api\.getDocsFromServer\(api\.query\(api\.collection\(db,'school
 assert.match(ui,/if\(verified\.length===1\)\$\('subjectId'\)\.value=verified\[0\]\.id/);
 assert.match(html,/<option value="1st" selected>First Term/);
 console.log('PASS initial teacher duty loading and verified single-subject selection');
+
+const classChange=ui.split("$('classId').addEventListener('change',")[1]?.split('\n')[0]??'';
+const termChange=ui.split("$('draftTerm').onchange=")[1]?.split('\n')[0]??'';
+for(const handler of [classChange,termChange]){assert.ok(handler.includes('selectionEpoch++'));assert.ok(handler.includes('clearTeacherDraft()'));assert.ok(handler.includes('void loadAssignedSubjects(false)'));}
+console.log('PASS teacher class and term selection automatically rechecks assigned configured subjects');

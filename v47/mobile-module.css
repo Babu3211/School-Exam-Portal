@@ -1,0 +1,19 @@
+/* Responsive controls shared by the daily work modules. No permission or data changes. */
+@media(max-width:700px){
+ *,*::before,*::after{box-sizing:border-box}
+ main{width:100%;max-width:100%;min-width:0;padding:10px}
+ section{min-width:0;max-width:100%;padding:12px;margin:10px 0;overflow-wrap:anywhere}
+ h1{font-size:clamp(19px,5vw,24px);line-height:1.35}
+ h2{font-size:18px;line-height:1.4}
+ h3{font-size:16px;line-height:1.4}
+ p,label{line-height:1.55}
+ input,select,textarea{font-size:16px;min-height:44px;max-width:100%;min-width:0}
+ input[type=checkbox],input[type=radio]{min-height:0;width:20px;height:20px;vertical-align:middle}
+ label>input:not([type=checkbox]):not([type=radio]),label>select,label>textarea{display:block;width:100%;margin-top:4px}
+ button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;margin-block:3px}
+ .table-wrap,.teacher-table-scroll,.mobile-table-scroll,div[style*="overflow:auto"]{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}
+ table{width:100%;font-size:13px}
+ th,td{padding:8px;overflow-wrap:normal}
+ td input:not([type=checkbox]):not([type=radio]),td select{min-width:80px}
+}
+@media print{.mobile-table-scroll{overflow:visible}}
