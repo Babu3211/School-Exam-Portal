@@ -365,7 +365,11 @@ try{
  const config=(await db.doc(payrollRoot).get()).data();psok(config.profiles.length===1);psok(config.profiles[0].earnedGrades===3);psok(config.profiles[0].rules[0].amountPaisa===500000);
  // Monthly calculation uses only the approved teacher, not the pending ECD setting.
  let mpChecks=0;const mpok=x=>{assert.ok(x);mpChecks++};
+ // One authorized profile read supplies both the monthly roster and the component catalogue.
+ const monthlyProfileViews=[];const observeMonthlyProfile=req=>{if(req.url().endsWith('/api/v47/accounting/emulator/payroll/profile/read'))monthlyProfileViews.push(req.postDataJSON().view);};
+ pmp.on('request',observeMonthlyProfile);
  for(const pg of [pmp,php,pab]){await pg.locator('#monthlyPayroll summary').click();await pg.locator('#mpLoad').click();await pg.locator('#mpMessage').getByText('तलब अभिलेख खुल्यो।',{exact:true}).waitFor();}
+ pmp.off('request',observeMonthlyProfile);mpok(JSON.stringify(monthlyProfileViews)===JSON.stringify(['monthly']));
  mpok(await pmp.locator('#mpStaff option').count()===1);mpok(await pmp.locator('#mpStaff').inputValue()==='teacher1');mpok(await php.locator('#mpForm').isHidden());mpok(await pab.locator('#mpForm').isHidden());
  await pmp.locator('#mpPeriodRef').fill('synthetic attendance');await pmp.locator('#mpRef').fill('monthly-ui');
  await pmp.locator('#mpQuickAdvance').click();const adj=pmp.locator('#mpAdjustments article').first();psok(await adj.locator('[data-field=component]').inputValue()==='loan');await adj.locator('[data-field=component]').selectOption('tax');await adj.locator('[data-field=amount]').fill('1000');await adj.locator('[data-field=reference]').fill('synthetic reviewed tax');

@@ -34,6 +34,9 @@ for(const filename of ['icon-192.png','icon-512.png','apple-touch-icon.png']){
 }
 const hub=await readFile('v47/dist/index.html','utf8');
 assert(hub.includes('SMSS Exam Portal'),'Incorrect V47 homepage');
+const build=hub.match(/id="portalBuild"[^>]*>Build ([a-f0-9]{7}|local)<\/small>/);
+assert.ok(build,'Visible build label missing');
+if(process.env.GITHUB_ACTIONS==='true')assert.equal(build[1],process.env.GITHUB_SHA.slice(0,7));
 assert(hub.includes('href="./apple-touch-icon.png"'),'Missing iOS installed-app icon');
 for(const name of names.filter(n=>n.endsWith('.html'))){
  const html=await readFile('v47/dist/'+name,'utf8');

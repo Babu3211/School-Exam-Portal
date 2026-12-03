@@ -41,7 +41,8 @@ assert.match(emulator,/await assertSucceeds\(getDocs\(ownAssignments\)\)/);
 assert.match(emulator,/await assertFails\(getDocs\(query\(collection\(db\('teacher-a'\)/);
 assert.match(emulator,/where\('uid','==','other-teacher'\)/);
 assert.match(ui,/data\.uid!==uid\|\|data\.schoolId!==id/);
-assert.match(ui,/data\.active!==true\|\|data\.classId!==classId/);
+assert.match(ui,/if\(data\.active!==true\)continue/);
+assert.match(ui,/duties\.filter\(d=>d\.classId===classId&&d\.subjectId!=='attendance'\)/);
 assert.match(ui,/api\.startAfter\(cursor\)/);
 assert.match(ui,/snap\.docs\.length>100/);
 assert.match(ui,/pages>20/);
@@ -50,7 +51,7 @@ assert.match(ui,/pagination stalled/);
 assert.match(ui,/Select a verified subject/);
 assert.match(ui,/\$\('load'\)\.disabled=true/);
 assert.match(ui,/for\(const subjectId of subjects\)/);
-assert.match(ui,/data\.subjectId==='attendance'\)continue/);
+assert.match(ui,/d\.subjectId!=='attendance'/);
 assert.match(ui,/name:subject\.subjectName/);
 assert.match(ui,/option\.textContent=subject\.name/);
 assert.match(ui,/studentDisplayName\(student\)/);
@@ -61,7 +62,7 @@ for(const id of ['teacherDraftArea','draftTerm','loadTeacherDraft','inspectTeach
  'saveTeacherDraft','teacherDraftRows','teacherDraftHeader','teacherDraftStatus'])
  assert.match(html,new RegExp('id="'+id+'"'),'Missing teacher marks Draft element '+id);
 for(const term of ['weekly','monthly','1st','2nd','3rd','final'])
- assert.match(html,new RegExp('<option value="'+term+'">'),'Teacher draft missing term '+term);
+ assert.match(html,new RegExp('<option value="'+term+'"(?: selected)?>'),'Teacher draft missing term '+term);
 for(const name of ['saveVerifiedTeacherClassDraft','verifyStoredTeacherClassDraft',
  'discoverVerifiedSubjectExamSettings','inspectConfiguredClassMarks',
  'verifyTeacherSubjectAssignment','loadCompleteClassRoster','enforceSchoolIdle'])
@@ -90,3 +91,15 @@ assert.match(ui,/e\?\.code==='smss\/no-exam-settings'/);
 assert.match(ui,/settings\.settingsId!==completeClassDraftId/);
 assert.match(ui,/\$\('draftTerm'\)\.onchange=\(\)=>\{clearTeacherDraft\(\);selectionEpoch\+\+;\$\('subjectId'\)\.replaceChildren\(\)/);
 console.log('PASS assigned subjects intersect verified school term Settings; missing term excluded; stale selection cleared');
+
+assert.match(ui,/if\(request===epoch&&actor\)await loadAssignedSubjects\(true\)/);
+assert.match(ui,/SCHOOL_CLASSES\.find\(cls=>duties\.some/);
+assert.match(ui,/api\.getDocsFromServer\(api\.query\(api\.collection\(db,'schools',id,'teacher_assignments'\)/);
+assert.match(ui,/if\(verified\.length===1\)\$\('subjectId'\)\.value=verified\[0\]\.id/);
+assert.match(html,/<option value="1st" selected>First Term/);
+console.log('PASS initial teacher duty loading and verified single-subject selection');
+
+const classChange=ui.split("$('classId').addEventListener('change',")[1]?.split('\n')[0]??'';
+const termChange=ui.split("$('draftTerm').onchange=")[1]?.split('\n')[0]??'';
+for(const handler of [classChange,termChange]){assert.ok(handler.includes('selectionEpoch++'));assert.ok(handler.includes('clearTeacherDraft()'));assert.ok(handler.includes('void loadAssignedSubjects(false)'));}
+console.log('PASS teacher class and term selection automatically rechecks assigned configured subjects');

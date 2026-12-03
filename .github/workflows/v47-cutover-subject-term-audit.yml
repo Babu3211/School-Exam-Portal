@@ -1,0 +1,146 @@
+name: V47 cutover subject and term identity audit (read only)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-cutover-subject-term-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v47-cutover-subject-term-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Compare only source and target subject configuration metadata
+        env:
+          SOURCE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          TARGET_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          node --input-type=module <<'NODE'
+          import {createRequire} from 'node:module';
+          const sid='300160003',sp='exam-portal-smss-95016',tp='smss-exam-portal-v47';
+          const ref='refs/heads/smss-v47-multischool-work';
+          const root=p=>'projects/'+p+'/databases/(default)/documents';
+          const src=root(sp),dst=root(tp)+'/schools/'+sid;
+          const {cert}=createRequire(process.cwd()+'/v47-runtime/package.json')('firebase-admin/app');
+          const readTime=new Date(Date.now()-15000).toISOString();
+          const scalar=v=>v?.stringValue??v?.integerValue??null;
+          const norm=v=>typeof v==='string'?v.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase():'';
+          const klass=v=>norm(v).replace(/[०-९]/g,d=>String('०१२३४५६७८९'.indexOf(d))).replace(/^(class|कक्षा)\s*/,'');
+          const targetNames=new Set(['science','environment science']);
+          const terms=new Map(Object.entries({'1st':'1st','first':'1st','first term':'1st','2nd':'2nd','second':'2nd','second term':'2nd','3rd':'3rd','third':'3rd','third term':'3rd','final':'final','annual':'final','final term':'final','weekly':'weekly','monthly':'monthly'}));
+          const own=f=>f.schoolId===undefined||scalar(f.schoolId)===sid;
+          let stage='scope guard',requests=0;
+          try{
+            if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_REF!==ref||process.env.GITHUB_WORKFLOW_REF!=='Babu3211/School-Exam-Portal/.github/workflows/v47-cutover-subject-term-audit.yml@'+ref||process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('scope guard');
+            async function token(env,project){
+              const raw=process.env[env];delete process.env[env];
+              const key=JSON.parse(raw??'null');
+              if(key?.type!=='service_account'||key.project_id!==project)throw Error('credential guard');
+              return (await cert(key).getAccessToken()).access_token;
+            }
+            const st=await token('SOURCE_KEY',sp),tt=await token('TARGET_KEY',tp);
+            async function get(path,auth,params={},mask=[]){
+              if(++requests>24)throw Error('request cap');
+              const url=new URL('https://firestore.googleapis.com/v1/'+path);
+              url.search=new URLSearchParams({readTime,...params}).toString();
+              for(const field of mask)url.searchParams.append('mask.fieldPaths',field);
+              const r=await fetch(url,{method:'GET',headers:{Authorization:'Bearer '+auth},redirect:'error',signal:AbortSignal.timeout(25000)});
+              if(!r.ok)throw Error('HTTP '+r.status);
+              return r.json();
+            }
+            async function list(path,auth,cap,mask){
+              const out=[],seen=new Set(),tokens=new Set();let pageToken;
+              do{
+                const remaining=cap+1-out.length;if(remaining<=0)throw Error('inventory cap');
+                const body=await get(path,auth,{pageSize:String(Math.min(250,remaining)),...(pageToken?{pageToken}:{})},mask);
+                if(!Array.isArray(body.documents??[]))throw Error('inventory shape');
+                for(const d of body.documents??[]){
+                  const id=d.name?.slice(path.length+1);
+                  if(!d.name?.startsWith(path+'/')||!id||id.includes('/')||seen.has(id))throw Error('document identity');
+                  seen.add(id);out.push({id,f:d.fields??{}});
+                }
+                if(out.length>cap)throw Error('inventory cap');
+                pageToken=body.nextPageToken;
+                if(pageToken){if(tokens.has(pageToken))throw Error('pagination');tokens.add(pageToken)}
+              }while(pageToken);
+              return out;
+            }
+            stage='school identities';
+            const schools=await list(src+'/school_settings',st,20,['iemisCode']);
+            if(schools.filter(x=>scalar(x.f.iemisCode)===sid).length!==1)throw Error('source school identity');
+            stage='target school identity';
+            const school=await get(dst,tt,{},['id','active']);
+            if(school.name!==dst||scalar(school.fields?.id)!==sid||school.fields?.active?.booleanValue!==true)throw Error('target school identity');
+            const subjectMask=['schoolId','name','class','active'];
+            const settingMask=['schoolId','className','classGroup','classId','subject','subjectId','term','termKey','examId','examName','academicYear','active','components'];
+            const examMask=['schoolId','class','term','termKey','academicYear'];
+            stage='source metadata';
+            const source={subjects:await list(src+'/subjects',st,250,subjectMask),settings:await list(src+'/mark_settings',st,250,settingMask),exams:await list(src+'/exams',st,250,examMask)};
+            stage='target metadata';
+            const target={subjects:await list(dst+'/subjects',tt,250,subjectMask),settings:await list(dst+'/mark_settings',tt,400,settingMask),exams:await list(dst+'/exams',tt,250,examMask)};
+            stage='validate tenant scope';
+            for(const bundle of [source,target])for(const rows of Object.values(bundle))if(rows.some(r=>!own(r.f)))throw Error('foreign school metadata');
+            const cls3=rows=>rows.filter(({f})=>klass(scalar(f.class))==='3');
+            const catalog=(a,b)=>cls3(a.subjects).map(({id,f})=>({
+              name:scalar(f.name),active:f.active?.booleanValue??null,
+              sameIdAndExactNameInOtherProject:b.subjects.some(x=>x.id===id&&klass(scalar(x.f.class))==='3'&&norm(scalar(x.f.name))===norm(scalar(f.name)))
+            })).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+            const subjectName=(f,subjects)=>scalar(f.subject)??scalar(subjects.find(x=>x.id===scalar(f.subjectId))?.f.name);
+            const settingClass=f=>klass(scalar(f.classId)??scalar(f.className));
+            function termFor(f,exams){
+              const values=[scalar(f.term),scalar(f.termKey),scalar(f.examId)].filter(v=>v!==null&&v!=='');
+              const mapped=[];
+              for(const value of values){
+                const term=terms.get(norm(value));
+                if(term){mapped.push(term);continue}
+                const linked=exams.find(e=>e.id===value);
+                const linkedTerm=linked&&terms.get(norm(scalar(linked.f.term)??scalar(linked.f.termKey)));
+                if(linkedTerm){mapped.push(linkedTerm);continue}
+                return 'unresolved_explicit_scope';
+              }
+              if(new Set(mapped).size>1)return 'conflicting_explicit_scope';
+              if(mapped.length)return mapped[0];
+              return scalar(f.examName)?'unresolved_explicit_scope':'legacy_no_explicit_term';
+            }
+            function termSummary(bundle){
+              const settings={},exam2083={};let otherClass=0;
+              for(const {f} of bundle.settings){
+                const c=settingClass(f),group=norm(scalar(f.classGroup));
+                if(!/^(?:[1-9]|10)$/.test(c)&&!(c===''&&['1-3','4-5','6-8','9-10'].includes(group))){otherClass++;continue}
+                const term=termFor(f,bundle.exams);settings[term]=(settings[term]??0)+1;
+              }
+              for(const {f} of bundle.exams){
+                if(scalar(f.academicYear)!=='2083'||!/^(?:[1-9]|10)$/.test(klass(scalar(f.class))))continue;
+                const term=termFor(f,[]);exam2083[term]=(exam2083[term]??0)+1;
+              }
+              return {settings,exam2083,otherClassSettings:otherClass,totalSettings:bundle.settings.length};
+            }
+            function focusedSettings(bundle){
+              return bundle.settings.filter(({f})=>targetNames.has(norm(subjectName(f,bundle.subjects)))&&(settingClass(f)==='3'||(settingClass(f)===''&&norm(scalar(f.classGroup))==='1-3'))).map(({f})=>({
+                name:subjectName(f,bundle.subjects),scope:settingClass(f)==='3'?'class 3':'group 1-3',
+                term:termFor(f,bundle.exams),active:f.active?.booleanValue??null,
+                components:Array.isArray(f.components?.arrayValue?.values)&&f.components.arrayValue.values.length<=6?f.components.arrayValue.values.map(c=>({name:scalar(c.mapValue?.fields?.name),fullMarks:c.mapValue?.fields?.fullMarks?.integerValue??c.mapValue?.fields?.fullMarks?.doubleValue??null})):null
+              }));
+            }
+            console.log('CLASS 3 SUBJECT IDENTITY (metadata only): '+JSON.stringify({source:catalog(source,target),target:catalog(target,source)}));
+            console.log('CLASS 3 SCIENCE SETTINGS (exact names only): '+JSON.stringify({source:focusedSettings(source),target:focusedSettings(target),aliasApproved:false,writeAuthorized:false}));
+            console.log('TERM CONFIGURATION COVERAGE (counts only): '+JSON.stringify({source:termSummary(source),target:termSummary(target),termInference:false,readTime,requests,writeAuthorized:false}));
+            console.log('GET ONLY; NO MARKS, STUDENT, STAFF OR AUTH READS; NO SETTINGS OR OTHER WRITES; NO TERM/ALIAS APPROVAL');
+          }catch(e){
+            console.error('Subject/term identity audit stopped at '+stage+'; '+(String(e.message).match(/^HTTP \d+$/)?.[0]??'scope, shape or bounded read failed'));
+            process.exitCode=1;
+          }
+          NODE

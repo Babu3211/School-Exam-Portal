@@ -92,7 +92,7 @@ assert.equal(quickIcons.length,14,'All quick menu actions have familiar V46-styl
 const dailyMenu=html.slice(html.indexOf('aria-label="Daily school work"'),html.indexOf('id="dashboardMetricCards"'));
 assert.equal((dailyMenu.match(/class="quick-action\b/g)??[]).length,14);
 assert.equal((dailyMenu.match(/class="module-icon\b/g)??[]).length,14);
-assert.match(dailyMenu,/<span class="quick-action locked" aria-disabled="true"><span class="module-icon" aria-hidden="true">📝<\/span>Question Paper Builder/);
+assert.match(dailyMenu,/<span data-quick-style="7" class="quick-action locked" aria-disabled="true"><span class="module-icon" aria-hidden="true">📝<\/span>Question Paper Builder/);
 assert.match(dailyMenu,/<a data-school-module data-required-role="school_admin"[^>]*href="\.\/marks-entry\.html#settingsCreateArea"/);
 for(const id of ['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))??[]).length,1);
 const originalOrder=['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'];
@@ -180,3 +180,20 @@ for(const link of sidebar.matchAll(/<a\b[^>]*href="\.\/accounting\/[^"]+"[^>]*>[
 assert.match(v46css,/#schoolModuleNavigation #salaryMenu \.salary-subgroup>a::before,/);
 assert.match(v46css,/#schoolModuleNavigation \.finance-menu-icon/);
 console.log('PASS all 105 expanded dashboard finance topics have matching icons and bilingual labels');
+
+const {teacherRouteAllowed,readTeacherDashboardDuties}=await import('./teacher-dashboard-duties.mjs');
+const attendance=[{classId:'6',subjectId:'attendance'}],marks=[{classId:'9',subjectId:'math'}],primary=[{classId:'4',subjectId:'math'}];
+for(const href of ['./students.html','./staff.html','./school-settings.html','./school-admin.html','./admin.html','./exams.html','./grade-sheet.html','./marks-entry.html#settingsCreateArea'])assert.equal(teacherRouteAllowed(href,[...attendance,...marks,...primary]),false);
+for(const href of ['./marks-entry.html','./teacher-assigned-class.html','./attendance.html','./primary-assessment.html'])assert.equal(teacherRouteAllowed(href,[]),false);
+assert.equal(teacherRouteAllowed('./attendance.html',attendance),true);
+assert.equal(teacherRouteAllowed('./marks-entry.html',attendance),false);
+assert.equal(teacherRouteAllowed('./marks-entry.html',marks),true);
+assert.equal(teacherRouteAllowed('./attendance.html',marks),false);
+assert.equal(teacherRouteAllowed('./primary-assessment.html',marks),false);
+assert.equal(teacherRouteAllowed('./primary-assessment.html',primary),true);
+const scope={schoolId:'12345678',uid:'teacher1',classId:'4',subjectId:'math',active:true};
+let docs=[{id:'12345678:teacher1:4:math',data:()=>scope},{id:'12345678:teacher1:4:attendance',data:()=>({...scope,subjectId:'attendance',active:false})}];
+const args={db:{},api:{where:(...v)=>v,orderBy:()=>0,limit:()=>100,collection:()=>0,query:()=>0,getDocsFromServer:async()=>({docs})},schoolId:scope.schoolId,uid:scope.uid,assertSession:()=>{}};
+assert.deepEqual(await readTeacherDashboardDuties(args),primary);
+docs=[{id:'wrong',data:()=>scope}];await assert.rejects(readTeacherDashboardDuties(args),/Invalid teacher duty/);
+console.log('PASS duty-only teacher menu: no assignment, attendance-only, marks-only, primary and invalid assignment');

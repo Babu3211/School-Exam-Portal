@@ -31,6 +31,10 @@ import {commitPayrollFundEvidence,readPayrollFundEvidence} from './nepal-payroll
 import {commitPayrollBankEvidence,readPayrollBankEvidence} from './nepal-payroll-bank-evidence-emulator.mjs';
 import {readAnnualPayrollEmulator,readMonthlyPayrollDocuments} from './nepal-payroll-documents-emulator.mjs';
 import {readSalaryProfilePage} from './nepal-payroll-profile-page-emulator.mjs';
+import {activateReviewedSalaryEmulator} from './finance-private-salary-activation-emulator.mjs';
+import {reviewSalaryDraftEmulator,salaryDraftDigest} from './finance-private-salary-draft-review.mjs';
+import {transactPrivateSalaryDraftCandidate} from './finance-private-salary-draft-candidate.mjs';
+import {verifyFinanceEmulatorToken} from './finance-auth-transaction-emulator.mjs';
 import {commitSalaryProfileEmulator} from './nepal-payroll-profile-emulator.mjs';
 import {commitAuxiliaryEmulator} from './finance-auxiliary-emulator.mjs';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
@@ -377,7 +381,7 @@ try{
  profileOk(nextProfile.rows.length===1);profileOk(nextProfile.rows[0].id!==approvedProfiles.rows[0].id);profileOk(nextProfile.nextCursor===null);
  profileOk(!Object.hasOwn(approvedProfiles,'staff'));profileOk((await readProfiles(maker,'own')).scales.length===11);
  const apr=await readProfiles(maker,'monthly',{month:'2083-04'}),jan=await readProfiles(maker,'monthly',{month:'2083-10'});
- profileOk(apr.rows.find(x=>x.staffId==='staff2').id==='ecd-profile');profileOk(jan.rows.find(x=>x.staffId==='staff2').id==='future-profile');profileOk(!Object.hasOwn(apr.rows[0],'fixedPaisa'));
+ profileOk(apr.rows.find(x=>x.staffId==='staff2').id==='ecd-profile');profileOk(jan.rows.find(x=>x.staffId==='staff2').id==='future-profile');profileOk(!Object.hasOwn(apr.rows[0],'fixedPaisa'));profileOk(Array.isArray(apr.components)&&apr.components.some(x=>x.id==='loan'));profileOk(JSON.stringify(apr.components)===JSON.stringify(jan.components));profileOk(!Object.hasOwn(apr,'staff')&&!Object.hasOwn(apr,'scales')&&!Object.hasOwn(approvedProfiles,'components'));
  await profileNo(()=>readProfiles(audit,'own'));await profileNo(()=>readProfiles(head,'monthly',{month:'2083-04'}));await profileNo(()=>readProfiles(outsider,'approved'));await profileNo(()=>readProfiles(maker,'approved',{cursor:approvedProfiles.nextCursor}));
  await profileNo(()=>readProfiles(maker,'approved',{schoolId:'000000052'}));
  console.log('PASS '+profilePageChecks+' role-scoped salary profile list and monthly selection emulator assertions');
@@ -1084,4 +1088,104 @@ try{
   console.log('PASS '+count+' salary profile concurrent transaction assertions (synthetic emulator only)');
  }
 
+ // New salary draft candidate: actual Firestore emulator contention only.
+ {
+  const sid='000000074',sc={schoolId:sid,fiscalYear},root='schools/'+sid;
+  const ctrl=root+'/accounting_salary_draft_control/2083-84',staff=root+'/staff/staff1',draft=root+'/accounting_salary_drafts';
+  await put(root,{id:sid,active:true});
+  await put(root+'/accounting_members/bounded-maker',{schoolId:sid,uid:'bounded-maker',role:'accountant',active:true});
+  await put(root+'/accounting_members/bounded-head',{schoolId:sid,uid:'bounded-head',role:'approver',active:true});
+  await put(ctrl,{...sc,status:'open',schema:'salary-draft-intake-v1'});
+  await put(staff,{schoolId:sid,staffId:'E01',nameEnglish:'Synthetic Teacher',appointmentType:'permanent',status:'active'});
+  const request=(id,amount=3000000)=>({...sc,draftId:id,profile:{...sc,id,version:1,staffId:'staff1',appointment:'permanent',appointmentReference:'Synthetic appointment',payDecisionReference:'Synthetic decision',fromMonth:'2083-04',toMonth:'2084-03',payBasis:'fixed',fixedPaisa:amount,earnedGrades:0,incentiveEligible:false,rules:[]}});
+  const run=async(token,r)=>{const u=await verifyFinanceEmulatorToken({auth,db,idToken:token});return transactPrivateSalaryDraftCandidate({db,request:r,actorUid:u.uid,now:()=>new Date().toISOString()});};
+  const identical=await Promise.all([run(maker,request('same')),run(maker,request('same'))]);
+  assert.equal(identical.filter(r=>r.alreadyStored).length,1);
+  assert.equal((await db.collection(draft).get()).size,1);
+  const conflict=await Promise.allSettled([run(maker,request('conflict',3000000)),run(maker,request('conflict',3100000))]);
+  assert.equal(conflict.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal(conflict.filter(r=>r.status==='rejected').length,1);
+  await assert.rejects(()=>run(head,request('denied')));
+  await assert.rejects(()=>run(outsider,request('denied')));
+  const savedDraft=await get(draft+'/same'),reviewRequest={...sc,draftId:'same',expectedDigest:salaryDraftDigest(savedDraft),decision:'approve',reason:''};
+  const review=(token,req)=>reviewSalaryDraftEmulator({auth,db,idToken:token,request:req});
+  const decisions=await Promise.all([review(head,reviewRequest),review(head,reviewRequest)]);
+  assert.equal(decisions.filter(v=>v.alreadyRecorded).length,1);
+  await assert.rejects(()=>review(maker,reviewRequest));
+  await assert.rejects(()=>review(head,{...reviewRequest,decision:'return',reason:'Different'}));
+  assert.deepEqual(await get(draft+'/same'),savedDraft);
+  assert.equal((await db.collection(root+'/accounting_salary_draft_reviews').get()).size,1);
+  console.log('PASS salary draft review emulator: independent reviewer, immutable content and concurrent retry');
+  const yearPath=root+'/accounting_years/2083-84',payrollRoot=yearPath+'/auxiliary/payroll';
+  await put(yearPath,{...sc,status:'open',mode:'sandbox'});
+  await put(payrollRoot,{...sc,mode:'auxiliary-sandbox-v1',module:'payroll',payrollPolicy:'nepal-2083-v1',revision:0,staff:[{id:'staff1',schoolId:sid,name:'Synthetic Teacher',active:true,appointment:'permanent'}],profiles:[]});
+  const monthly=()=>readSalaryProfilePage({auth,db,idToken:maker,request:{...sc,view:'monthly',month:'2083-08'}});
+  assert.equal((await monthly()).rows.length,0);
+  const activation={...sc,draftId:'same',expectedDigest:reviewRequest.expectedDigest,expectedConfigRevision:0};
+  const activate=(token,req)=>activateReviewedSalaryEmulator({auth,db,idToken:token,request:req});
+  await assert.rejects(()=>activate(maker,activation));
+  const outcomes=await Promise.allSettled([activate(head,activation),activate(head,activation)]);
+  assert.equal(outcomes.filter(v=>v.status==='fulfilled').length,1);
+  assert.equal(outcomes.filter(v=>v.status==='rejected').length,1);
+  const roster=await monthly();
+  assert.equal(roster.rows.length,1);
+  assert.deepEqual(roster.rows[0],{id:'same',version:1,staffId:'staff1',appointment:'permanent',name:'Synthetic Teacher'});
+  const config=await get(payrollRoot);
+  assert.equal(config.revision,3);
+  assert.equal(config.profiles[0].fixedPaisa,3000000);
+  const evidence=new Map();
+  for(const col of ['profile_reviews','profile_audit'])for(const d of (await db.collection(payrollRoot+'/'+col).get()).docs)evidence.set(d.ref.path,d.data());
+  assert.equal(validateSalaryProfileBackup({...sc,config,documents:evidence}).approvedCount,1);
+  assert.equal((await db.collection(root+'/accounting_salary_draft_activation_receipts').get()).size,1);
+  const second=await get(draft+'/conflict'),secondDigest=salaryDraftDigest(second);
+  await review(head,{...sc,draftId:'conflict',expectedDigest:secondDigest,decision:'approve',reason:''});
+  await assert.rejects(()=>activate(head,{...sc,draftId:'conflict',expectedDigest:secondDigest,expectedConfigRevision:3}));
+  assert.deepEqual(await get(payrollRoot),config);
+  assert.equal((await monthly()).rows.length,1);
+  console.log('PASS salary draft to monthly roster emulator: approved-only, concurrent activation, audit reconciliation and overlapping month denial');
+  await put(ctrl,{...sc,status:'closed',schema:'salary-draft-intake-v1'});
+  await assert.rejects(()=>run(maker,request('closed')));
+  assert.equal((await db.collection(draft).get()).size,2);
+  assert.equal((await get(other.year)).marker,'untouched');
+  console.log('PASS real emulator salary draft contention: identical retry, conflicting reuse, grant denial, closed control and other-school preservation');
+  // Actual recovery drill, only to a distinct local demo project. No real data.
+  const {sealSalaryIntakeBackup,previewEncryptedSalaryIntakeRestore}=await import('./finance-encrypted-backup-preview.mjs');
+  const {createDecipheriv}=await import('node:crypto');
+  const salaryCollections=['accounting_salary_drafts','accounting_salary_draft_reviews','accounting_salary_draft_activation_receipts'];
+  async function captureSalary(database){
+   const out=new Map();
+   for(const path of [ctrl,payrollRoot]){const s=await database.doc(path).get();if(s.exists)out.set(path,s.data());}
+   for(const col of [...salaryCollections.map(n=>root+'/'+n),...['profile_reviews','profile_audit'].map(n=>payrollRoot+'/'+n)])for(const s of (await database.collection(col).get()).docs)out.set(s.ref.path,s.data());
+   return out;
+  }
+  const captured=await captureSalary(db),keyBytes=payrollBackupRandomBytes(32),key=keyBytes.toString('hex');
+  const restoreApp=initializeApp({projectId:'demo-smss-v47-accounting-salary-restore'},'isolated-salary-intake-restore'),restoreDb=getFirestore(restoreApp);
+  let first,last,clear;
+  try{
+   await restoreDb.doc(other.year).create({marker:'salary-restore-isolated'});
+   const envelope=sealSalaryIntakeBackup({...sc,documents:captured,privateKey:key});
+   const target=await captureSalary(restoreDb);
+   assert.equal(target.size,0);
+   const restoreArgs={...sc,envelope,privateKey:key,targetDocuments:target};
+   const preview=previewEncryptedSalaryIntakeRestore(restoreArgs);
+   assert.equal(preview.documentCount,captured.size);assert.equal(preview.activationCount,1);assert.equal(preview.reviewCount,2);
+   const enc=JSON.parse(envelope),decipher=createDecipheriv('aes-256-gcm',keyBytes,Buffer.from(enc.iv,'base64'));
+   decipher.setAAD(Buffer.from(JSON.stringify([enc.format,sid,fiscalYear,'synthetic-only','AES-256-GCM'])));
+   decipher.setAuthTag(Buffer.from(enc.tag,'base64'));
+   first=decipher.update(Buffer.from(enc.ciphertext,'base64'));last=decipher.final();clear=Buffer.concat([first,last]);
+   const recovered=new Map(JSON.parse(clear.toString('utf8')).documents);
+   assert.deepEqual(recovered,captured);assert.ok(recovered.size<=200);
+   const batch=restoreDb.batch();
+   for(const [path,value] of recovered){assert.ok(captured.has(path));batch.create(restoreDb.doc(path),value);}
+   await batch.commit();
+   const restored=await captureSalary(restoreDb);assert.deepEqual(restored,captured);
+   assert.throws(()=>previewEncryptedSalaryIntakeRestore({...restoreArgs,targetDocuments:restored}));
+   const overwrite=restoreDb.batch();overwrite.create(restoreDb.doc(ctrl),{marker:'must-not-overwrite'});await assert.rejects(()=>overwrite.commit());
+   assert.deepEqual(await captureSalary(restoreDb),captured);assert.deepEqual(await captureSalary(db),captured);
+   assert.deepEqual((await restoreDb.doc(other.year).get()).data(),{marker:'salary-restore-isolated'});
+   assert.equal((await get(other.year)).marker,'untouched');
+   console.log('PASS isolated encrypted salary intake recovery drill: '+restored.size+' documents, exact approval and audit evidence, duplicate refusal and school isolation');
+  }finally{keyBytes.fill(0);clear?.fill(0);first?.fill(0);last?.fill(0);await restoreDb.terminate();await deleteApp(restoreApp);}
+
+ }
 }finally{for(const a of apps)await deleteClient(a);await db.terminate();await deleteApp(app);}
