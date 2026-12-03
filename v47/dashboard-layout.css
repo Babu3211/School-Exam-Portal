@@ -778,3 +778,21 @@ html,body{max-width:100%;margin:0}
 #dashboardLoginFields .social-links .facebook{background:#1877f2}
 #dashboardLoginFields .social-links .youtube{background:#e62117}
 #dashboardLoginFields .social-copy{font-size:10px;color:#71819a}
+
+/* Phone ergonomics: preserve V46 identity and footer, allow vertical
+   scrolling on short screens, and never disable browser zoom. */
+#loginSchoolIdentity{min-width:0;max-width:100%;margin:7px 0;overflow-wrap:anywhere}
+#loginSchoolIdentity h2,#loginSchoolIdentity h3{margin:2px 0;line-height:1.4;color:#263f68;font-size:16px;font-weight:800}
+#loginSchoolIdentity small{font-size:10px;color:#526b80}
+#dashboardLoginFields .portal-hero .login-module-scope{color:#344966;font-size:12px;line-height:1.5}
+@media(max-width:700px){
+ .portal-shell:has(#verifiedSidebar[hidden]) main{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right));padding-bottom:max(12px,env(safe-area-inset-bottom))}
+ #dashboardLoginForm input,#dashboardLoginFields .login-extra-panel input{min-height:46px;font-size:16px}
+ #dashboardLogin,#dashboardPasswordToggle,#changeSchool,#dashboardLoginFields .login-extra-link,#sendPasswordResetLink{min-height:44px}
+ #dashboardLoginFields .super-login{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:2px}
+ #dashboardLoginFields .social-links a{display:flex;align-items:center;justify-content:center;min-height:44px;min-width:92px;font-size:12px}
+ #dashboardLoginFields .login-note,#dashboardStatus,#dashboardLoginFields .login-extra-panel p{font-size:12px;line-height:1.55}
+ .verified-school #verifiedOverview .progress-controls select,.verified-school #verifiedOverview .progress-controls input{font-size:16px;min-height:44px;min-width:0;max-width:100%}
+ .verified-school #verifiedOverview button:not([hidden]){min-height:44px}
+ .verified-school #verifiedOverview .quick-action{overflow-wrap:anywhere}
+}
