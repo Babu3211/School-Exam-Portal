@@ -77,15 +77,15 @@ jobs:
           test -x "$ANDROID_HOME/platform-tools/adb"
           adb version
           adb start-server
-          # Use the standard SDK user home on this disposable hosted runner.
-          # Conflicting legacy/new home variables and custom --path caused AVD creation to fail.
+          # Let avdmanager select its native home, including XDG_CONFIG_HOME.
           unset ANDROID_USER_HOME ANDROID_EMULATOR_HOME ANDROID_AVD_HOME ANDROID_SDK_HOME
-          mkdir -p "$HOME/.android/avd"
-          test -f "$ANDROID_HOME/system-images/android-35/google_apis/x86_64/package.xml"
           printf 'no\n' | "$AVDMANAGER" create avd --force --name smss-v47-upgrade-test --package "system-images;android-35;google_apis;x86_64"
-          "$AVDMANAGER" list avd
-          test -f "$HOME/.android/avd/smss-v47-upgrade-test.avd/config.ini"
-          test -f "$HOME/.android/avd/smss-v47-upgrade-test.ini"
+          "$AVDMANAGER" list avd | tee "$RUNNER_TEMP/avd-list.txt"
+          AVD_PATH="$(sed -n 's/^[[:space:]]*Path: //p' "$RUNNER_TEMP/avd-list.txt" | grep '/smss-v47-upgrade-test\.avd$')"
+          test -n "$AVD_PATH"
+          test -f "$AVD_PATH/config.ini"
+          export ANDROID_AVD_HOME="$(dirname "$AVD_PATH")"
+          test -f "$ANDROID_AVD_HOME/smss-v47-upgrade-test.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx smss-v47-upgrade-test
           df -h "$HOME" "$ANDROID_HOME" "$RUNNER_TEMP"
           "$ANDROID_HOME/emulator/emulator" -accel-check
