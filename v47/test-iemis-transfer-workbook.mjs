@@ -50,7 +50,26 @@ console.log('PASS V47 IEMIS workbook roundtrip through existing extension parser
 // Do not auto-convert the owner-approved Computer maxima to the live IEMIS maxima.
 const second=await T.workbookData(ExcelJS,await prepareConfiguredMarksReview(fixture('9','2nd')).iemisTransferExcelFor().arrayBuffer());
 const liveComputer={...second,columns:second.columns.map(c=>T.subjectKey(c.subject)==='computerscience'?{...c,label:c.label.replace('Participation(4)','Participation(3)').replace('Practical/Project(36)','Practical/Project(41)').replace('Second Term Examination(10)','Second Term Examination(6)')}:c),cells:[]};
-assert.throws(()=>T.makePlan(second,liveComputer),/पूर्णाङ्क मिलेन/,'Actual IEMIS Computer 3/41/6 must refuse SMSS 4/36/10; no conversion');
+assert.throws(()=>T.makePlan(second,liveComputer),/पूर्णाङ्क मिलेन/,'Default strict/reverse import must refuse a different maximum');
 const lower=await T.workbookData(ExcelJS,await prepareConfiguredMarksReview(fixture('6','2nd')).iemisTransferExcelFor().arrayBuffer());
 assert.deepEqual(lower.columns.filter(c=>T.subjectKey(c.subject)==='nepali').map(c=>c.label),['IsAbsent','Participation(4)','Practical/Project(36)','Second Term Examination(10)']);
 console.log('PASS real-observed Second Term headers: Class 6 4/36/10; Class 9 Computer mismatch fails closed');
+
+const target={...liveComputer,rows:second.rows.map(row=>row.map((v,i)=>i<4?v:'')),cells:second.rows.map(row=>row.map((_,i)=>({value:i>=4&&T.componentKey(liveComputer.columns[i-4].label)==='absent'?false:'',readonly:false,max:null,step:'any',min:0})))};
+const source=structuredClone(second);
+const comp=source.columns.find(c=>T.subjectKey(c.subject)==='computerscience'&&T.componentKey(c.label)==='practical');
+source.rows[0][comp.index]='18';
+const converted=T.makePlan(source,target,false,{convertMaxima:true});
+assert.equal(converted.conversions.find(c=>c.kind==='practical').value,20.5);
+assert.equal(converted.conversions.find(c=>c.kind==='term').value,6);
+assert.equal(converted.conversions.find(c=>c.kind==='participation').value,0);
+assert.equal(source.rows[0][comp.index],'18');
+const integerTarget=structuredClone(target);integerTarget.cells[0][comp.index].step='1';
+const rounded=T.makePlan(source,integerTarget,false,{convertMaxima:true}).conversions.find(c=>c.kind==='practical');
+assert.equal(rounded.value,21);assert.equal(rounded.rounded,true);
+const invalid=structuredClone(source);invalid.rows[0][comp.index]='37';
+assert.throws(()=>T.makePlan(invalid,target,false,{convertMaxima:true}),/SMSS पूर्णाङ्कभन्दा/);
+const arbitrary=fixture('9','2nd'),computer=arbitrary.bySubject.get('sub0');computer.components[0].fullMarks=8;
+const exactSource=await T.workbookData(ExcelJS,await prepareConfiguredMarksReview(arbitrary).iemisTransferExcelFor().arrayBuffer());
+assert.equal(exactSource.columns.find(c=>T.subjectKey(c.subject)==='computerscience'&&T.componentKey(c.label)==='participation').label,'Participation(8)');
+console.log('PASS owner-requested outgoing proportional conversion: live Computer 3/41/6, fractional/integer rounding, zero, bounds and unchanged original Settings');

@@ -26,7 +26,7 @@ export function configuredIemisTransferGrid({schoolId,classNo,term,students,subj
   const required=term==='final'?['participation','practical','term','theory']:['participation','practical','term'];
   const mapped=new Map(config.parts.map(p=>[T.componentKey(p.name),p]));
   if(mapped.size!==config.parts.length||mapped.size!==required.length||required.some(k=>!mapped.has(k)))fail('IEMIS को component सँग यो विषयको Assessment Settings मिलेन। प्राप्ताङ्क रूपान्तरण गरिएको छैन।');
-  if(Number(classNo)>=9&&T.subjectKey(s.name)==='computerscience'&&['participation','practical','term'].some(k=>mapped.get(k).fullMarks!==({participation:4,practical:36,term:10})[k]))fail('Computer Science को स्वीकृत ४/३६/१० पूर्णाङ्क मिलेन।');
+  // Preserve the exact saved Settings maxima; the outgoing importer converts against the live IEMIS form.
   const labels={participation:'Participation',practical:'Practical/Project',term:term==='final'?'Total of Term':({ '1st':'First','2nd':'Second','3rd':'Third'}[term]+' Term Examination'),theory:'Total of final marks'};
   return {s,config,columns:[{key:'absent',label:'IsAbsent'},...required.map(k=>({key:k,source:mapped.get(k).key,label:labels[k]+'('+mapped.get(k).fullMarks+')'}))]};
  });
