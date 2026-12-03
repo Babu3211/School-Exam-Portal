@@ -217,3 +217,5 @@ jobs:
 # IEMIS 2083 real screen inspection: Grade Sheet design unchanged. Verify actual existing importer parser/planner with V47 dedicated two-sheet Excel and retain all prior gates. No IEMIS or Firebase marks writes.
 
 # Owner priority: V47 portal release first. Recheck isolated portal preview after restoring shared V46 importer paths.
+
+# Validate current dashboard release notice and configured Mark Entry Ledger identity alignment, V47 preview only.
