@@ -148,7 +148,7 @@ try{
      console.log('Dashboard horizontal overflow diagnostic '+name+': '+JSON.stringify(overflow));
      await page.screenshot({path:'v47-dashboard-visual-artifacts/'+name+'-overflow.png',fullPage:true,animations:'disabled'});
     }
-    assert.ok(layout.fits,name+' dashboard fits viewport');assert.match(layout.lightSidebar,/rgb\(240, 247, 255\)/);assert.equal(layout.menuText,'rgb(21, 75, 179)');assert.equal(layout.regularMenuText,'rgb(23, 82, 186)');assert.match(layout.lightHeading,/rgb\(227, 241, 255\)/);assert.equal(layout.welcomeStrip,'rgb(97, 90, 196)');assert.equal(layout.welcomeTitle,'Welcome to Exam Management Portal');assert.match(layout.analyticsGradient,/rgb\(117, 183, 255\)/);assert.equal(layout.analyticsTrack,width<=700?'120px':'142px');assert.match(layout.illustration,/data:image\/svg\+xml/);assert.equal(layout.sharedIcons,true,name+' exact Quick Access icons reused in main menu');assert.equal(layout.quickColumns,width<=700?2:width<=850?3:5);assert.equal(width<=700?layout.menuAbove:layout.menuLeft,true);assert.equal(layout.toggleHidden,true);assert.equal(layout.topLevelCount,13);assert.equal(layout.allTopicsVisible,true);
+    assert.ok(layout.fits,name+' dashboard fits viewport');assert.match(layout.lightSidebar,/rgb\(240, 247, 255\)/);assert.equal(layout.menuText,'rgb(21, 75, 179)');assert.equal(layout.regularMenuText,'rgb(23, 82, 186)');assert.match(layout.lightHeading,/rgb\(227, 241, 255\)/);assert.equal(layout.welcomeStrip,'rgb(97, 90, 196)');assert.equal(layout.welcomeTitle,'Welcome to Exam Management Portal');assert.match(layout.analyticsGradient,/rgb\(117, 183, 255\)/);assert.equal(layout.analyticsTrack,width<=700?'120px':'142px');assert.match(layout.illustration,/data:image\/svg\+xml/);assert.equal(layout.sharedIcons,true,name+' exact Quick Access icons reused in main menu');assert.equal(layout.quickColumns,width<=700?2:width<=1050?3:5);assert.equal(width<=700?layout.menuAbove:layout.menuLeft,true);assert.equal(layout.toggleHidden,true);assert.equal(layout.topLevelCount,13);assert.equal(layout.allTopicsVisible,true);
     if(width>850){
      assert.match(layout.art,/data:image\/svg\+xml/);
      assert.equal(layout.artPointer,'none');
@@ -194,6 +194,25 @@ try{
   assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
   assert.equal(await page.locator('#dashboardConnect').isVisible(),false);
   assert.equal(await page.locator('#dashboardLoginFields').isVisible(),true);
+  // V46 source geometry: one card with brand, 440px desktop / 430px
+  // phone maximum. V47 retains its extra school identity control.
+  const viewport=page.viewportSize();
+  try{
+   for(const width of [1440,390,320]){
+    await page.setViewportSize({width,height:width===1440?900:740});
+    const geometry=await page.evaluate(()=>{
+     const card=document.querySelector('.login-card'),r=card.getBoundingClientRect();
+     return {width:r.width,max:parseFloat(getComputedStyle(card).maxWidth),
+      singleCard:card.contains(document.querySelector('.portal-hero')),
+      fits:document.documentElement.scrollWidth<=innerWidth,
+      inputHeight:document.getElementById('dashboardEmail').getBoundingClientRect().height,
+      buttonHeight:document.getElementById('dashboardLogin').getBoundingClientRect().height};
+    });
+    assert.equal(geometry.max,width<=480?430:440);
+    assert.ok(geometry.singleCard&&geometry.fits&&geometry.width<=width);
+    assert.ok(geometry.inputHeight>=42&&geometry.buttonHeight>=43);
+   }
+  }finally{await page.setViewportSize(viewport)}
   if(await page.locator('#rememberedSchool').isVisible())await page.locator('#changeSchool').click();
   await page.locator('#dashboardSchool').fill(sid);
   await page.locator('#dashboardEmail').fill(loginEmail);
