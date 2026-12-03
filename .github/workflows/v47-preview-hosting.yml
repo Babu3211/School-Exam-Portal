@@ -172,3 +172,5 @@ jobs:
 # 2026-12-03 owner requests V46 login size and dashboard layout parity. Source-derived compact one-card login and quick-menu geometry; retain IEMIS school selection, preview notices, all security and browser checks. Preview only; no production or data mutation.
 
 # Owner requested integrated bilingual login branding covering school administration, exams, accounting and salary. Accounting and salary remain separately developed; existing access and preview safeguards unchanged.
+
+# V46 login parity follow-up: restored exact developer/social footer, V47-only explicit password reset, protected online result notice and previous verified school label. Require existing full browser and security checks; preview only.
