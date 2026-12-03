@@ -1,0 +1,5 @@
+# Private production monthly roster candidate
+
+Proposed paths: schools/{sid}/accounting_payroll_years/2083-84, configuration/current and activation_receipts/{draftId}; school-level immutable drafts and reviews are reused. This deliberately does not replace the existing accounting_years root or sandbox configuration. No paths are provisioned.
+
+The private reader verifies authenticated accountant identity, active school, exact configuration revision and fiscal scope, unique nonoverlapping profiles, and the exact draft, independent decision and production-format receipt for each selected row. A missing receipt or synthetic receipt fails closed. Maximum 25 rows per call, four base reads plus three evidence reads per row (79 reads maximum), no query or writes; 512 KiB JSON guard is a conservative planning cap, not a certified Firestore serialized size. Private output contains staff names; never print in public CI or expose it on Hosting. Tests use fictitious fixtures. No actual policy/backup certification, browser route, configuration write, payroll posting or payment authorization. Separate production schema and actual operations require review before activation.

@@ -17,3 +17,21 @@ assert.equal(p.configPatch.revision,1);assert.equal(p.configPatch.profiles[0].ap
 for(const x of [{...args,year:{...year,mode:'sandbox'}},{...args,config:{...config,mode:'auxiliary-sandbox-v1'}},{...args,config:{...config,policyEvidenceReference:''}},{...args,config:{...config,revision:1}},{...args,existingReceipt:p.receipt},{...args,actorUid:'maker1'},{...args,decision:{...decision,decision:'return'}},{...args,config:{...config,profiles:p.configPatch.profiles}},{...args,control:{...control,status:'closed'}},{...args,config:{...config,staff:[{...config.staff[0],appointment:'relief'}]}}])assert.throws(()=>planPrivateProductionSalaryConfiguration(x));
 assert.throws(()=>planReviewedSalaryActivation(args));
 console.log('PASS separate production salary configuration planning candidate: sandbox denial, exact approval and revision, no overlapping profile or execution authority');
+
+import {productionPayrollPaths,selectProductionMonthlyRoster,verifyProductionMonthlyProfile,readPrivateProductionMonthlyRoster} from './finance-private-production-monthly-roster.mjs';
+const actualConfig={...config,...p.configPatch},grantRead=makerGrant,readRequest={...scope,month:'2083-08',expectedRevision:1,after:null,pageSize:25};
+const selectArgs={request:readRequest,actorUid:'maker1',school,grant:grantRead,year,config:actualConfig};
+const selection=selectProductionMonthlyRoster(selectArgs);assert.equal(selection.selected.length,1);assert.equal(selection.nextAfter,null);
+const proof={profile:selection.selected[0],draft,decision,receipt:p.receipt,revision:1};
+assert.equal(verifyProductionMonthlyProfile(proof),true);
+for(const x of [{...proof,receipt:undefined},{...proof,receipt:{...p.receipt,syntheticOnly:true}},{...proof,decision:{...decision,decision:'return'}},{...proof,draft:{...draft,profile:{...profile,fixedPaisa:1}}}])assert.throws(()=>verifyProductionMonthlyProfile(x));
+for(const x of [{...selectArgs,grant:approverGrant},{...selectArgs,year:{...year,mode:'sandbox'}},{...selectArgs,request:{...readRequest,expectedRevision:0}},{...selectArgs,request:{...readRequest,pageSize:26}},{...selectArgs,config:{...actualConfig,profiles:[...actualConfig.profiles,{...actualConfig.profiles[0],id:'other',approval:{...actualConfig.profiles[0].approval,recordId:'other'}}]}}])assert.throws(()=>selectProductionMonthlyRoster(x));
+const paths=productionPayrollPaths(schoolId,fiscalYear),project='smss-exam-portal-v47';
+const data=new Map([[paths.school,school],[paths.grants+'/maker1',makerGrant],[paths.year,year],[paths.config,actualConfig],[paths.drafts+'/draft1',draft],[paths.reviews+'/draft1',decision],[paths.receipts+'/draft1',p.receipt]]);
+let reads=0;
+const db={projectId:project,doc:k=>k,async runTransaction(fn,opts){assert.deepEqual(opts,{readOnly:true});reads=0;return fn({async getAll(...keys){reads+=keys.length;return keys.map(k=>({data:()=>data.get(k)}));}});}};
+const auth={app:{options:{projectId:project}},async verifyIdToken(t,revoke){assert.equal(revoke,true);return {uid:'maker1',sub:'maker1',aud:project,iss:'https://securetoken.google.com/'+project,firebase:{sign_in_provider:'password'}};}};
+const readArgs={auth,db,idToken:'a.b.c',request:readRequest,env:{V47_FIREBASE_PROJECT_ID:project}};
+const monthly=await readPrivateProductionMonthlyRoster(readArgs);assert.equal(reads,7);assert.deepEqual(monthly.rows,[{id:'draft1',version:1,staffId:'staff1',appointment:'permanent',name:'Synthetic Teacher'}]);assert.equal(monthly.executionAllowed,false);
+data.delete(paths.receipts+'/draft1');await assert.rejects(()=>readPrivateProductionMonthlyRoster(readArgs));
+console.log('PASS private production monthly roster candidate: separate payroll year, bounded pages, exact draft-review-receipt reconciliation and no write authority');
