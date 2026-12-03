@@ -60,3 +60,19 @@ const settingsExecutor=read('server-reviewed-first-term-settings-create.mjs');
 assert.match(settingsExecutor,/tx\.create\(root\.collection\('mark_settings'\)/);
 assert.doesNotMatch(settingsExecutor,/tx\.(?:set|update|delete)\(/);
 console.log('PASS exact reviewed first-term Settings operation is manual only and create-only; no raw marks or publication writes');
+
+
+// Production Hosting is intentionally manual; existing release gates must
+// succeed before credentials or deploy are reached. This is static evidence.
+const hostingWorkflow=readFileSync(new URL('../.github/workflows/v47-production-hosting.yml',import.meta.url),'utf8');
+assert.doesNotMatch(hostingWorkflow,/^  push:/m);
+assert.match(hostingWorkflow,/workflow_dispatch:/);
+assert.match(hostingWorkflow,/needs: preflight/);
+assert.match(hostingWorkflow,/needs\.preflight\.result == 'success'/);
+assert.match(hostingWorkflow,/environment: v47-production/);
+assert.match(hostingWorkflow,/node v47\/release-evidence-report\.mjs/);
+assert.match(hostingWorkflow,/npm run test:v47:release/);
+assert.match(hostingWorkflow,/firebase-tools@14\.21\.0 deploy --only hosting --project smss-exam-portal-v47 --config v47\/firebase\.json/);
+assert.doesNotMatch(hostingWorkflow,/continue-on-error|if: always\(\)|--only firestore|--only functions/);
+assert.match(hostingWorkflow,/cmp "\$RUNNER_TEMP\/v47-prior-hosting\.json" "\$RUNNER_TEMP\/v47-current-hosting\.json"/);
+console.log('PASS manual exact-source production Hosting candidate remains behind both independent release gates');
