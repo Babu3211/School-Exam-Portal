@@ -185,3 +185,5 @@ jobs:
 # Empty-duty account acceptance: show an explanatory notice without granting any module; verify new subject-only assignment after activation.
 
 # Verify direct Attendance URL duty requirement, assigned class filtering and server-side duty recheck after revocation before preview refresh.
+
+# Retest direct attendance denial with exact Nepali feedback mapping; retain duty checks and all existing security gates.
