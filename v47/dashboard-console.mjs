@@ -393,6 +393,35 @@ $('dashboardPasswordToggle').onclick=()=>{
  field.type=show?'text':'password';$('dashboardPasswordToggle').textContent=show?'Hide':'Show';$('dashboardPasswordToggle').setAttribute('aria-pressed',String(show));$('dashboardPasswordToggle').setAttribute('aria-label',show?'Hide password':'Show password');
 };
 lock();
+// V46 login conveniences. Recovery is limited to the V47 Auth project,
+ // uses explicit user submission, and never confirms account existence.
+for(const [buttonId,panelId] of [['forgotPasswordToggle','forgotPasswordPanel'],['onlineResultToggle','onlineResultPanel']]){
+ $(buttonId).onclick=()=>{
+  const panel=$(panelId),open=panel.hidden;
+  panel.hidden=!open;$(buttonId).setAttribute('aria-expanded',String(open));
+  if(open&&buttonId==='forgotPasswordToggle'){
+   $('forgotPasswordEmail').value=$('dashboardEmail').value.trim();
+   $('forgotPasswordEmail').focus();
+  }
+ };
+}
+let resetBusy=false,resetLast=0;
+$('forgotPasswordForm').onsubmit=async event=>{
+ event.preventDefault();
+ const feedback=$('forgotPasswordStatus');
+ if(resetBusy||verified||auth?.currentUser)return;
+ if(!auth||!authSdk){feedback.textContent='जडान भएपछि पुनः प्रयास गर्नुहोस्।';return}
+ if(Date.now()-resetLast<60000){feedback.textContent='कृपया केही समयपछि पुनः प्रयास गर्नुहोस्।';return}
+ const email=$('forgotPasswordEmail').value.trim();
+ if(!email||email.length>254||!$('forgotPasswordEmail').validity.valid)return;
+ resetBusy=true;resetLast=Date.now();$('sendPasswordResetLink').disabled=true;
+ try{
+  await authSdk.sendPasswordResetEmail(auth,email);
+  feedback.textContent='यदि यो Email V47 मा दर्ता छ भने Password Reset Link पठाइनेछ। Inbox वा Spam/Junk जाँच गर्नुहोस्।';
+ }catch(e){
+  feedback.textContent=['auth/network-request-failed','auth/too-many-requests'].includes(e?.code)?'अहिले अनुरोध पूरा हुन सकेन। केही समयपछि पुनः प्रयास गर्नुहोस्।':'यदि यो Email V47 मा दर्ता छ भने Password Reset Link पठाइनेछ। Inbox वा Spam/Junk जाँच गर्नुहोस्।';
+ }finally{resetBusy=false;$('sendPasswordResetLink').disabled=false;$('forgotPasswordEmail').value=''}
+};
 // Automatically connect, without authenticating or opening any school data.
 queueMicrotask(()=>$('dashboardConnect').click());
 
