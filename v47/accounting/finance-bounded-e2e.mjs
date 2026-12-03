@@ -1135,5 +1135,44 @@ try{
   assert.equal((await db.collection(draft).get()).size,2);
   assert.equal((await get(other.year)).marker,'untouched');
   console.log('PASS real emulator salary draft contention: identical retry, conflicting reuse, grant denial, closed control and other-school preservation');
+  // Actual recovery drill, only to a distinct local demo project. No real data.
+  const {sealSalaryIntakeBackup,previewEncryptedSalaryIntakeRestore}=await import('./finance-encrypted-backup-preview.mjs');
+  const {createDecipheriv}=await import('node:crypto');
+  const salaryCollections=['accounting_salary_drafts','accounting_salary_draft_reviews','accounting_salary_draft_activation_receipts'];
+  async function captureSalary(database){
+   const out=new Map();
+   for(const path of [ctrl,payrollRoot]){const s=await database.doc(path).get();if(s.exists)out.set(path,s.data());}
+   for(const col of [...salaryCollections.map(n=>root+'/'+n),...['profile_reviews','profile_audit'].map(n=>payrollRoot+'/'+n)])for(const s of (await database.collection(col).get()).docs)out.set(s.ref.path,s.data());
+   return out;
+  }
+  const captured=await captureSalary(db),keyBytes=payrollBackupRandomBytes(32),key=keyBytes.toString('hex');
+  const restoreApp=initializeApp({projectId:'demo-smss-v47-accounting-salary-restore'},'isolated-salary-intake-restore'),restoreDb=getFirestore(restoreApp);
+  let first,last,clear;
+  try{
+   await restoreDb.doc(other.year).create({marker:'salary-restore-isolated'});
+   const envelope=sealSalaryIntakeBackup({...sc,documents:captured,privateKey:key});
+   const target=await captureSalary(restoreDb);
+   assert.equal(target.size,0);
+   const restoreArgs={...sc,envelope,privateKey:key,targetDocuments:target};
+   const preview=previewEncryptedSalaryIntakeRestore(restoreArgs);
+   assert.equal(preview.documentCount,captured.size);assert.equal(preview.activationCount,1);assert.equal(preview.reviewCount,2);
+   const enc=JSON.parse(envelope),decipher=createDecipheriv('aes-256-gcm',keyBytes,Buffer.from(enc.iv,'base64'));
+   decipher.setAAD(Buffer.from(JSON.stringify([enc.format,sid,fiscalYear,'synthetic-only','AES-256-GCM'])));
+   decipher.setAuthTag(Buffer.from(enc.tag,'base64'));
+   first=decipher.update(Buffer.from(enc.ciphertext,'base64'));last=decipher.final();clear=Buffer.concat([first,last]);
+   const recovered=new Map(JSON.parse(clear.toString('utf8')).documents);
+   assert.deepEqual(recovered,captured);assert.ok(recovered.size<=200);
+   const batch=restoreDb.batch();
+   for(const [path,value] of recovered){assert.ok(captured.has(path));batch.create(restoreDb.doc(path),value);}
+   await batch.commit();
+   const restored=await captureSalary(restoreDb);assert.deepEqual(restored,captured);
+   assert.throws(()=>previewEncryptedSalaryIntakeRestore({...restoreArgs,targetDocuments:restored}));
+   const overwrite=restoreDb.batch();overwrite.create(restoreDb.doc(ctrl),{marker:'must-not-overwrite'});await assert.rejects(()=>overwrite.commit());
+   assert.deepEqual(await captureSalary(restoreDb),captured);assert.deepEqual(await captureSalary(db),captured);
+   assert.deepEqual((await restoreDb.doc(other.year).get()).data(),{marker:'salary-restore-isolated'});
+   assert.equal((await get(other.year)).marker,'untouched');
+   console.log('PASS isolated encrypted salary intake recovery drill: '+restored.size+' documents, exact approval and audit evidence, duplicate refusal and school isolation');
+  }finally{keyBytes.fill(0);clear?.fill(0);first?.fill(0);last?.fill(0);await restoreDb.terminate();await deleteApp(restoreApp);}
+
  }
 }finally{for(const a of apps)await deleteClient(a);await db.terminate();await deleteApp(app);}
