@@ -12,3 +12,16 @@ const alter=(i,value)=>({...args,review:{...review,rows:review.rows.map((r,j)=>j
 for(const [i,v] of [[0,'12345678'],[2,'AD'],[3,'2083.03.30'],[3,'2083.04.33'],[4,100],[5,0],[5,162.061],[6,'salary'],[6,'033'],[7,'']])no(()=>irdHistoricalLayoutReview(alter(i,v)));
 const x=irdHistoricalLayoutWorkbook(args);eq(x.review,out);eq(Buffer.from(await x.blob.arrayBuffer()).subarray(0,8).toString('hex'),'d0cf11e0a1b11ae1');
 console.log('PASS '+n+' IRD historical seven-column layout, payer PAN, code and BIFF8 review assertions');
+
+import {irdOwnerSampleLayoutReview,irdOwnerSampleLayoutWorkbook,IRD_OWNER_SAMPLE} from './nepal-payroll-ird-historical-layout-review.mjs';
+const ownerArgs={...args,review:{...review,rows:review.rows.map((r,i)=>[i?'123456782':'123456781',...r.slice(1)])}};
+const owner=irdOwnerSampleLayoutReview(ownerArgs);
+eq(owner.rows[0],[123456781,'Synthetic A','2083.04.30','BS',16205.8,162.06,33]);
+eq(owner.emptySheetNames,['Sheet2','Sheet3']);eq(owner.ownerSampleStructureVerified,true);eq(owner.portalAcceptanceVerified,false);eq(owner.uploadReady,false);
+no(()=>irdOwnerSampleLayoutReview(args));
+const wb=Buffer.from(await irdOwnerSampleLayoutWorkbook(ownerArgs).blob.arrayBuffer());
+const stream=wb.subarray(512),sheets=[];let offset=0;
+while(offset+4<=stream.length){const id=stream.readUInt16LE(offset),n=stream.readUInt16LE(offset+2),v=stream.subarray(offset+4,offset+4+n);offset+=4+n;if(id===0x85)sheets.push({at:v.readUInt32LE(0),name:v.subarray(8).toString('utf16le')});if(id===10)break;}
+eq(sheets.map(s=>s.name),IRD_OWNER_SAMPLE.sheetNames);
+for(let i=0;i<sheets.length;i++){let o=sheets[i].at,types=[];eq(stream.readUInt16LE(o),0x809);while(o+4<=stream.length){const id=stream.readUInt16LE(o),n=stream.readUInt16LE(o+2),v=stream.subarray(o+4,o+4+n);o+=4+n;if(id===10)break;if(id===0xfd||id===0x203)types.push([v.readUInt16LE(0),v.readUInt16LE(2),id===0x203?'number':'text']);}if(i===0)eq(types.filter(x=>x[0]===1).map(x=>x[2]),IRD_OWNER_SAMPLE.cellTypes);else eq(types,[]);}
+console.log('PASS supplied IRD sample layout: three sheet names, numeric PAN and TDS type, exact cell types, no leading-zero loss or portal acceptance claim');

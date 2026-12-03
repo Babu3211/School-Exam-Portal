@@ -20,3 +20,5 @@ no(()=>fundImportReadiness(sample('ssf',['=1+1'])));
 no(()=>fundImportReadiness(sample('unknown',[])));
 no(()=>fundImportReadiness({...tax,participantCount:4}));
 console.log('PASS '+n+' fund import readiness assertions');
+
+eq(t.status,'owner-sample-inspected');eq(t.ownerSampleStructureVerified,true);eq(t.ownerSampleSheets,['Sheet1','Sheet2','Sheet3']);eq(t.currentImportTemplateVerified,false);

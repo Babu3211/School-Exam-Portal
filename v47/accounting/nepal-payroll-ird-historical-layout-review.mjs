@@ -30,3 +30,17 @@ export function irdHistoricalLayoutWorkbook(input){
  const review=irdHistoricalLayoutReview(input);
  return {review,blob:legacyExcelReviewWorkbook(review.headers,review.rows,{sheetName:review.sheetName})};
 }
+
+// Owner-supplied TDS Transaction Upload Sample File .xls, BIFF8 schema only.
+// Never retain or publish source workbook, sample PAN, names or amounts.
+export const IRD_OWNER_SAMPLE=Object.freeze({sha256:'05bce2ae635162ff4b1b2bdafd767aca0bd23e7f7160a999c9d1135289221963',sheetNames:Object.freeze(['Sheet1','Sheet2','Sheet3']),headers:Object.freeze(['Pan','Name','T Date','Date Type','Payment Amount','TDS Amount','TDS Type']),cellTypes:Object.freeze(['number','text','text','text','number','number','number']),observedDateType:'BS',observedTdsType:33});
+export function irdOwnerSampleLayoutReview(input){
+ const h=irdHistoricalLayoutReview(input);
+ // Numeric PAN matches supplied sample. Never silently discard leading zeros.
+ if(h.rows.some(r=>!(/^[1-9]\d{8}$/.test(r[0]))))deny();
+ return {...h,format:'smss-ird-owner-sample-layout-review-v1',rows:h.rows.map(r=>[Number(r[0]),...r.slice(1)]),filename:'ird-sample-format-REVIEW-ONLY-'+h.month+'.xls',sampleSha256:IRD_OWNER_SAMPLE.sha256,ownerSampleStructureVerified:true,ownerSampleCellTypesMatched:true,emptySheetNames:['Sheet2','Sheet3'],currentTemplateVerified:false,cellTypesVerified:false,portalAcceptanceVerified:false};
+}
+export function irdOwnerSampleLayoutWorkbook(input){
+ const review=irdOwnerSampleLayoutReview(input);
+ return {review,blob:legacyExcelReviewWorkbook(review.headers,review.rows,{sheetName:'Sheet1',emptySheetNames:review.emptySheetNames})};
+}

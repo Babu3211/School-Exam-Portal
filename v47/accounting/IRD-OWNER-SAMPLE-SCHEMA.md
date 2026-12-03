@@ -1,0 +1,3 @@
+# Owner-supplied IRD sample schema
+
+User supplied BIFF8 XLS, SHA-256 05bce2ae635162ff4b1b2bdafd767aca0bd23e7f7160a999c9d1135289221963. Schema only: Sheet1 seven columns Pan / Name / T Date / Date Type / Payment Amount / TDS Amount / TDS Type; numeric / text / text / text / numeric / numeric / numeric. Sheet2 and Sheet3 empty. Observed BS and code 33; no automatic assignment of code or tax rate. No personal sample records copied. Separate three-sheet numeric PAN export retains existing evidence review and text-PAN historical export. Reject leading-zero PAN in numeric export rather than lose digits. Current portal acceptance, current codes and actual transaction evidence remain unverified; no live upload or payment. All generated test values synthetic.

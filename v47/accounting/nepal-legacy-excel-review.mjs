@@ -15,7 +15,8 @@ function sst(strings,count){const first=bytes(8);u32(first,0,count);u32(first,4,
 function font(){const name='Arial',b=bytes(16+name.length);u16(b,0,200);u16(b,4,0x7fff);u16(b,6,400);b[12]=0;b[14]=name.length;b[15]=0;for(let i=0;i<name.length;i++)b[16+i]=name.charCodeAt(i);return rec(0x0031,b);}
 function xf(style){const b=bytes(20);u16(b,4,style?0xfff5:0x0001);return rec(0x00e0,b);}
 function bound(offset,name){const b=bytes(8+name.length*2);u32(b,0,offset);b[6]=name.length;b[7]=1;b.set(wide(name),8);return rec(0x0085,b);}
-function biff(headers,rows,sheetName,skipEmptyCells=false){
+function biff(headers,rows,sheetName,skipEmptyCells=false,emptySheetNames=[]){
+ if(!Array.isArray(emptySheetNames)||emptySheetNames.length>2||new Set([sheetName,...emptySheetNames]).size!==emptySheetNames.length+1||emptySheetNames.some(n=>!['Sheet2','Sheet3'].includes(n)))fail();
  if(!Array.isArray(headers)||!headers.length||headers.length>32||!Array.isArray(rows)||rows.length>500||rows.some(r=>!Array.isArray(r)||r.length!==headers.length)||typeof sheetName!=='string'||!sheetName.length||sheetName.length>31||/[\\/*?:\[\]\u0000-\u001f]/.test(sheetName))fail();
  const strings=[],index=new Map(),cells=[];let count=0;
  for(const [i,row] of [headers,...rows].entries())for(const [j,v] of row.entries()){
@@ -29,10 +30,12 @@ function biff(headers,rows,sheetName,skipEmptyCells=false){
  const cp=bytes(2);u16(cp,0,1200);const win=bytes(18);u16(win,4,0x3fcf);u16(win,6,0x2a4e);u16(win,8,0x0038);u16(win,14,1);u16(win,16,600);
  const style=bytes(4);u16(style,0,0x8000);style[2]=0;style[3]=0xff;
  const globals=[bof(5),rec(0x0042,cp),rec(0x003d,win),font(),xf(true),xf(false),rec(0x0293,style),...sst(strings,count)];
- const end=rec(0x000a),offset=globals.reduce((n,r)=>n+r.length,0)+bound(0,sheetName).length+end.length;
+ const end=rec(0x000a),names=[sheetName,...emptySheetNames],offset=globals.reduce((n,r)=>n+r.length,0)+names.reduce((n,name)=>n+bound(0,name).length,0)+end.length;
  const dim=bytes(14);u32(dim,4,rows.length+1);u16(dim,10,headers.length);
  const win2=bytes(18);u16(win2,0,0x06b6);
- return cat([...globals,bound(offset,sheetName),end,bof(0x10),rec(0x0200,dim),...cells,rec(0x023e,win2),end]);
+ const sheets=[cat([bof(0x10),rec(0x0200,dim),...cells,rec(0x023e,win2),end]),...emptySheetNames.map(()=>cat([bof(0x10),rec(0x0200,bytes(14)),rec(0x023e,win2),end]))];
+ let pos=offset;const bounds=names.map((name,i)=>{const b=bound(pos,name);pos+=sheets[i].length;return b;});
+ return cat([...globals,...bounds,end,...sheets]);
 }
 function dirEntry(b,o,name,type,child,start,size){
  const n=wide(name+'\0');b.set(n,o);u16(b,o+64,n.length);b[o+66]=type;b[o+67]=1;u32(b,o+68,FREE);u32(b,o+72,FREE);u32(b,o+76,child);u32(b,o+116,start);u32(b,o+120,size);
@@ -52,6 +55,6 @@ function compound(workbook){
  for(let i=0;i<fatCount;i++)u32(f,(dir+1+i)*4,FAT);
  return out;
 }
-export function legacyExcelReviewWorkbook(headers,rows,{sheetName='Review draft',skipEmptyCells=false}={}){
- return new Blob([compound(biff(headers,rows,sheetName,skipEmptyCells))],{type:'application/vnd.ms-excel'});
+export function legacyExcelReviewWorkbook(headers,rows,{sheetName='Review draft',skipEmptyCells=false,emptySheetNames=[]}={}){
+ return new Blob([compound(biff(headers,rows,sheetName,skipEmptyCells,emptySheetNames))],{type:'application/vnd.ms-excel'});
 }
