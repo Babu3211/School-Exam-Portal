@@ -1,6 +1,7 @@
 // Metadata only. Never load entries, marks, student IDs, or private review
 // contents. This counts existing drafts, not complete or approved results.
 import {completeClassDraftId} from '../complete-class-draft-document.mjs';
+import {validateConfiguredMarkComponents} from '../configured-mark-preflight.mjs';
 const terms=['1st','2nd','3rd','final'];
 const segment=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 const inScope=v=>typeof v==='string'&&/^(?:[1-9]|10)$/.test(v);
@@ -49,4 +50,52 @@ export function summarizeTeacherDraftMetadata(plan,read){
  const byClassTerm=[...groups.values()].sort((a,b)=>Number(a.classId)-Number(b.classId)||terms.indexOf(a.term)-terms.indexOf(b.term));
  const totals=Object.fromEntries(['checked','missing','savedMetadata','invalidMetadata','rosterCountMismatch'].map(k=>[k,byClassTerm.reduce((n,x)=>n+x[k],0)]));
  return {...plan.counts,...totals,distinctSavedScopes:savedScopes.size,byClassTerm,metadataOnly:true,marksInspected:false,studentIdentitiesLogged:false,publicationAuthorized:false,writeAuthorized:false};
+}
+
+// Projected examination settings only; no marks or additional student data.
+// Count both teacher-duty opportunities and distinct subject/term scopes.
+export function teacherSettingsReadPlan(plan){
+ const unique=new Map();
+ for(const row of plan.rows){
+  const path='schools/'+row.schoolId+'/mark_settings/'+row.draftId;
+  const prior=unique.get(path);
+  if(prior&&['schoolId','classId','subjectId','examId','rosterCount'].some(k=>prior[k]!==row[k]))throw Error('Ambiguous setting scope');
+  unique.set(path,{path,schoolId:row.schoolId,classId:row.classId,subjectId:row.subjectId,examId:row.examId,draftId:row.draftId,rosterCount:row.rosterCount});
+ }
+ return [...unique.values()];
+}
+export function summarizeTeacherSettingsReadiness(plan,responses){
+ const wanted=teacherSettingsReadPlan(plan);
+ if(!Array.isArray(responses)||responses.length!==wanted.length)throw Error('Exact projected settings response required');
+ const actual=new Map(responses.map(r=>[r.path,r.fields]));
+ if(actual.size!==responses.length)throw Error('Duplicate settings response');
+ const results=new Map();
+ for(const scope of wanted){
+  if(!actual.has(scope.path))throw Error('Setting path mismatch');
+  const data=actual.get(scope.path);
+  let status='missingSettings';
+  if(data!==null){
+   try{
+    if(data?.id!==scope.draftId||data.classId!==scope.classId)throw Error('Wrong settings identity');
+    validateConfiguredMarkComponents(data,scope);
+    status=scope.rosterCount>0?'configuredWithRoster':'emptyRoster';
+   }catch{status='invalidSettings'}
+  }
+  results.set(scope.path,status);
+ }
+ const groups=new Map();
+ const counts=()=>({distinctScopes:0,teacherDuties:0,configuredWithRoster:0,missingSettings:0,invalidSettings:0,emptyRoster:0,configuredTeacherDuties:0});
+ for(const scope of wanted){
+  const key=scope.classId+'|'+scope.examId;
+  if(!groups.has(key))groups.set(key,{classId:scope.classId,term:scope.examId,...counts()});
+  const g=groups.get(key);g.distinctScopes++;g[results.get(scope.path)]++;
+ }
+ for(const row of plan.rows){
+  const g=groups.get(row.classId+'|'+row.examId);
+  g.teacherDuties++;
+  if(results.get('schools/'+row.schoolId+'/mark_settings/'+row.draftId)==='configuredWithRoster')g.configuredTeacherDuties++;
+ }
+ const byClassTerm=[...groups.values()].sort((a,b)=>Number(a.classId)-Number(b.classId)||terms.indexOf(a.term)-terms.indexOf(b.term));
+ const sum=rows=>Object.fromEntries(Object.keys(counts()).map(k=>[k,rows.reduce((n,r)=>n+r[k],0)]));
+ return {...sum(byClassTerm),byTerm:terms.map(term=>({term,...sum(byClassTerm.filter(r=>r.term===term))})),byClassTerm,metadataOnly:true,actualSaveVerified:false,publicationAuthorized:false,writeAuthorized:false};
 }

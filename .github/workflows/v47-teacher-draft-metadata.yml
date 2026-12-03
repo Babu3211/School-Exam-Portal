@@ -4,6 +4,9 @@ on:
     branches: [smss-v47-multischool-work]
     paths:
       - '.github/workflows/v47-teacher-draft-metadata.yml'
+      - 'v47/diagnostics/check-teacher-draft-metadata.mjs'
+      - 'v47/diagnostics/teacher-draft-metadata-audit.mjs'
+      - 'v47/diagnostics/test-teacher-draft-metadata-audit.mjs'
   workflow_dispatch:
 permissions:
   contents: read

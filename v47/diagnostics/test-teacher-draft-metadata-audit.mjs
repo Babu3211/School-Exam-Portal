@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {planTeacherDraftMetadata,summarizeTeacherDraftMetadata} from './teacher-draft-metadata-audit.mjs';
+import {planTeacherDraftMetadata,summarizeTeacherDraftMetadata,teacherSettingsReadPlan,summarizeTeacherSettingsReadiness} from './teacher-draft-metadata-audit.mjs';
 const schoolId='999990001',school={id:schoolId,active:true,rosterManifestMode:'ready'},uid='syntheticTeacher',subjectId='math',classId='6';
 const a=(subjectId,active=true)=>({id:[schoolId,uid,classId,subjectId].join(':'),fields:{schoolId,uid,classId,subjectId,active}});
 const base={schoolId,school,assignments:[a('math'),a('attendance'),a('inactive',false),a('unknown')],members:[{id:uid,fields:{schoolId,uid,active:true,role:'teacher'}}],subjects:[{id:subjectId,fields:{schoolId,class:classId,active:true}}],manifests:[{id:classId,fields:{schoolId,classId,ids:['synthetic1','synthetic2']}}]};
@@ -16,3 +16,20 @@ assert.throws(()=>summarizeTeacherDraftMetadata(plan,[...responses.slice(0,3),re
 assert.throws(()=>planTeacherDraftMetadata({...base,school:{...school,active:false}}));
 assert.throws(()=>planTeacherDraftMetadata({...base,assignments:[a('math'),a('math')]}));
 console.log('PASS teacher metadata audit: exact assignment scope, attendance exclusion, missing/invalid/mismatched drafts, bounded response, zero identity or marks output');
+
+const readPlan=teacherSettingsReadPlan(plan);
+assert.equal(readPlan.length,4);
+const settings=readPlan.map((r,i)=>({path:r.path,fields:i===1?null:{id:r.draftId,schoolId:r.schoolId,classId:r.classId,subjectId:r.subjectId,examId:r.examId,active:true,components:[{key:'theory',name:'Theory',fullMarks:i===2?-1:36}]}}));
+const readiness=summarizeTeacherSettingsReadiness(plan,settings);
+assert.equal(readiness.configuredWithRoster,2);assert.equal(readiness.missingSettings,1);assert.equal(readiness.invalidSettings,1);
+assert.equal(readiness.configuredTeacherDuties,2);assert.equal(readiness.actualSaveVerified,false);
+assert.ok(!JSON.stringify(readiness).includes(uid));
+assert.throws(()=>summarizeTeacherSettingsReadiness(plan,settings.slice(1)),/Exact/);
+assert.throws(()=>summarizeTeacherSettingsReadiness(plan,[...settings.slice(0,3),settings[0]]),/Duplicate/);
+const second=plan.rows.map(row=>({...row,uid:'syntheticOtherTeacher',path:row.path.replace(uid,'syntheticOtherTeacher')}));
+const doubled={...plan,rows:[...plan.rows,...second]};
+assert.equal(teacherSettingsReadPlan(doubled).length,4);
+assert.equal(summarizeTeacherSettingsReadiness(doubled,settings).configuredTeacherDuties,4);
+const empty={...plan,rows:plan.rows.map(r=>({...r,rosterCount:0}))};
+assert.equal(summarizeTeacherSettingsReadiness(empty,settings).emptyRoster,2);
+console.log('PASS projected teacher settings readiness, distinct scope deduplication, invalid settings, empty roster, no publication claim');
