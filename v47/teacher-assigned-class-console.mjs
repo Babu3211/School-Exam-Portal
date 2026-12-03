@@ -49,14 +49,14 @@ $('login').onclick=async()=>{
  if(request===epoch&&actor)await loadAssignedSubjects(true);
 };
 $('logout').onclick=async()=>{if(busy)return;lock(true);clear();try{await authSdk.signOut(auth);message('सफलतापूर्वक लगआउट भयो।')}catch(e){message('लगआउट असफल: '+neError(e))}finally{lock(false)}};
-$('classId').addEventListener('change',()=>{clearTeacherDraft();$('students').replaceChildren();$('count').textContent='';$('subjectId').replaceChildren();selectionEpoch++;if(!busy)lock(false)});
+$('classId').addEventListener('change',()=>{clearTeacherDraft();$('students').replaceChildren();$('count').textContent='';$('subjectId').replaceChildren();selectionEpoch++;if(!busy){lock(false);void loadAssignedSubjects(false)}});
 $('subjectId').addEventListener('change',()=>{clearTeacherDraft();$('students').replaceChildren();$('count').textContent='';selectionEpoch++;if(!busy)lock(false)});
 $('loadAssignments').onclick=()=>loadAssignedSubjects(false);
 async function loadAssignedSubjects(chooseInitialClass){
  if(busy||!actor)return;
  const request=epoch,selection=selectionEpoch,uid=actor.uid,id=schoolId,examId=$('draftTerm').value;
  let classId=$('classId').value;
- clearTeacherDraft();$('subjectId').replaceChildren();$('students').replaceChildren();$('count').textContent='';lock(true);
+ clearTeacherDraft();$('subjectId').replaceChildren();$('students').replaceChildren();$('count').textContent='';lock(true);message('तोकिएको कक्षा र Term का विषय जाँच हुँदैछ…');
  const revalidate=async()=>{if(request!==epoch||selection!==selectionEpoch||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==id||classId!==$('classId').value||examId!==$('draftTerm').value)throw new Error('School session or selection changed');await verifiedSession(uid,id)};
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');
@@ -196,7 +196,7 @@ $('loadLegacyMarks').onclick=async()=>{
  }catch(e){if(req===legacyRequest)$('legacyMarkStatus').textContent='मूल अङ्क खोल्न सकिएन: '+neError(e)}
  finally{if(actor===member)lock(false)}
 };
-$('draftTerm').onchange=()=>{clearTeacherDraft();selectionEpoch++;$('subjectId').replaceChildren();$('students').replaceChildren();$('count').textContent='';message('नयाँ Term का तोकिएका configured subjects लोड गर्नुहोस्।');if(!busy)lock(false)};
+$('draftTerm').onchange=()=>{clearTeacherDraft();selectionEpoch++;$('subjectId').replaceChildren();$('students').replaceChildren();$('count').textContent='';if(!busy){lock(false);void loadAssignedSubjects(false)}};
 $('teacherDraftRows').addEventListener('input',event=>{
  if(!event.target?.matches?.('input[data-component],input[data-absent]'))return;
  if(event.target.matches('input[data-absent]')){
