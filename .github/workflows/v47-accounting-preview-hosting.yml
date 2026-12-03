@@ -1,7 +1,7 @@
 name: V47 isolated Accounting preview hosting (sample only)
 on:
   push:
-    branches: [test/v47-accounting-integration]
+    branches: [test/v47-accounting-final-reconcile-20261203]
     paths:
       - '.github/workflows/v47-accounting-preview-hosting.yml'
       - 'v47/accounting/finance-browser-e2e.mjs'
@@ -32,7 +32,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   integration:
-    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/test/v47-accounting-integration'
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/test/v47-accounting-final-reconcile-20261203'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -126,9 +126,9 @@ jobs:
         run: |
           set -eu
           test "$GITHUB_REPOSITORY" = 'Babu3211/School-Exam-Portal'
-          test "$GITHUB_REF" = 'refs/heads/test/v47-accounting-integration'
-          test "$GITHUB_WORKFLOW_REF" = 'Babu3211/School-Exam-Portal/.github/workflows/v47-accounting-preview-hosting.yml@refs/heads/test/v47-accounting-integration'
-          test "$(git ls-remote origin refs/heads/test/v47-accounting-integration | cut -f1)" = "$GITHUB_SHA"
+          test "$GITHUB_REF" = 'refs/heads/test/v47-accounting-final-reconcile-20261203'
+          test "$GITHUB_WORKFLOW_REF" = 'Babu3211/School-Exam-Portal/.github/workflows/v47-accounting-preview-hosting.yml@refs/heads/test/v47-accounting-final-reconcile-20261203'
+          test "$(git ls-remote origin refs/heads/test/v47-accounting-final-reconcile-20261203 | cut -f1)" = "$GITHUB_SHA"
           node -e 'let c; try {c=JSON.parse(process.env.V47_SERVICE_ACCOUNT)} catch {throw Error("Invalid V47 credential format")} if(c.type!=="service_account"||c.project_id!=="smss-exam-portal-v47")throw Error("Wrong Firebase credential project; preview refused")'
           umask 077
           credential_file="$(mktemp "$RUNNER_TEMP/v47-accounting-credentials.XXXXXX")"
