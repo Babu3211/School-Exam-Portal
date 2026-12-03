@@ -10,7 +10,8 @@ assert.deepEqual(JSON.parse(r.indexText).fieldOverrides.slice(0,input.baseIndexe
 assert.equal(r.manifest.financeIndexesAdded,2);
 assert.equal(r.manifest.ledgerLocked,true);
 assert.equal(r.manifest.salaryIntakeLocked,true);
-for(const n of ["accounting_salary_draft_control","accounting_salary_drafts","accounting_salary_draft_reviews","accounting_salary_draft_activation_receipts"]){
+assert.equal(r.manifest.productionPayrollLocked,true);
+for(const n of ["accounting_salary_draft_control","accounting_salary_drafts","accounting_salary_draft_reviews","accounting_salary_draft_activation_receipts","accounting_payroll_years"]){
  const lock='match /'+n+'/{document=**} {\n  allow read, write: if false;\n}';
  assert.ok(r.rules.includes(lock));
  assert.throws(()=>buildFinanceRulesCandidate({...input,fragment:input.fragment.replace(lock,lock.replace('false','true'))}));

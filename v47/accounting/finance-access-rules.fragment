@@ -32,6 +32,11 @@ match /accounting_salary_draft_activation_receipts/{document=**} {
   allow read, write: if false;
 }
 
+// Proposed production payroll year, configuration and receipts are private server-only.
+match /accounting_payroll_years/{document=**} {
+  allow read, write: if false;
+}
+
 // Private ordinary voucher intake candidate: emulator only. No ledger writes.
 function intakeRole(sid, uid, role) {
   let p = /databases/$(database)/documents/schools/$(sid)/accounting_members/$(uid);

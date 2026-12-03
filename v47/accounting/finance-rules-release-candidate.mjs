@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const deny=()=>{throw Error('Finance rules candidate inputs conflict or are incomplete');};
 const anchor='    match /schools/{sid} {';
-const lockedNames=['accounting_years','accounting_audit','accounting_salary_draft_control','accounting_salary_drafts','accounting_salary_draft_reviews','accounting_salary_draft_activation_receipts'];
+const lockedNames=['accounting_years','accounting_audit','accounting_salary_draft_control','accounting_salary_drafts','accounting_salary_draft_reviews','accounting_salary_draft_activation_receipts','accounting_payroll_years'];
 const matchNames=['accounting_members','accounting_intake','accounting_intake_decisions',...lockedNames];
 const exact=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')===[...k].sort().join(',');
 const indexKey=x=>JSON.stringify([x.collectionGroup,x.queryScope,x.fields]);
@@ -20,5 +20,5 @@ export function buildFinanceRulesCandidate({baseRules,fragment,baseIndexes,candi
  const rules=baseRules.replace(anchor,()=>anchor+'\n'+fragment);
  if(rules.replace(anchor+'\n'+fragment,anchor)!==baseRules)deny();
  const indexText=JSON.stringify({indexes,fieldOverrides},null,2)+'\n';
- return {rules,indexText,manifest:{format:'smss-finance-rules-release-candidate-v1',baseRulesSha256:hash(baseRules),fragmentSha256:hash(fragment),candidateRulesSha256:hash(rules),candidateIndexesSha256:hash(indexText),academicIndexesPreserved:baseIndexes.indexes.length,academicFieldOverridesPreserved:baseIndexes.fieldOverrides.length,financeIndexesAdded:2,financeFieldOverridesAdded:1,ledgerLocked:true,salaryIntakeLocked:true,proposalOnly:true,deploymentAuthorized:false,postingAuthorized:false,executionAllowed:false}};
+ return {rules,indexText,manifest:{format:'smss-finance-rules-release-candidate-v1',baseRulesSha256:hash(baseRules),fragmentSha256:hash(fragment),candidateRulesSha256:hash(rules),candidateIndexesSha256:hash(indexText),academicIndexesPreserved:baseIndexes.indexes.length,academicFieldOverridesPreserved:baseIndexes.fieldOverrides.length,financeIndexesAdded:2,financeFieldOverridesAdded:1,ledgerLocked:true,salaryIntakeLocked:true,productionPayrollLocked:true,proposalOnly:true,deploymentAuthorized:false,postingAuthorized:false,executionAllowed:false}};
 }
