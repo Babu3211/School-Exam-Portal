@@ -2,6 +2,7 @@
 // No grade, GPA, official result, or writes. Inputs come from verified Draft or committed read-view reader.
 import {validateConfiguredMarkComponents,primaryAchievementPair,inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
+import {configuredIemisTransferWorkbook} from './iemis-transfer-workbook.mjs';
 import {validSchoolClass} from './class-catalog.mjs';
 import {validateExamTerm} from './term-catalog.mjs';
 export function prepareConfiguredMarksReview({schoolId,classNo,term,students,subjects,bySubject,committed=false}){
@@ -71,5 +72,5 @@ export function prepareConfiguredMarksReview({schoolId,classNo,term,students,sub
   const t=ledgerTableFor(mode);
   return excelWorkbook(['Notice','School ID','Class','Term',...t.headers],t.rows.map(row=>[committed===true?'COMMITTED MARKS PREVIEW — NOT FOR OFFICIAL USE':'PRIVATE DRAFT — NOT FOR OFFICIAL USE',schoolId,classNo,term,...row]),{sheetName:'Configured marks ledger',maxColumns:256});
  };
- return Object.freeze({schoolId,classNo,term,rosterCount:students.length,subjectCount:subjects.length,configuredMarksPreview:true,previewOnly:true,publicationAllowed:false,writeAuthorized:false,tableFor,excelFor,ledgerTableFor,ledgerExcelFor});
+ return Object.freeze({schoolId,classNo,term,rosterCount:students.length,subjectCount:subjects.length,configuredMarksPreview:true,previewOnly:true,publicationAllowed:false,writeAuthorized:false,tableFor,excelFor,ledgerTableFor,ledgerExcelFor,iemisTransferExcelFor:()=>configuredIemisTransferWorkbook({schoolId,classNo,term,students,subjects,index})});
 }

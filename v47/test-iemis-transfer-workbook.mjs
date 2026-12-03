@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import '../iemis-importer/vendor/exceljs.min.js';
+import {prepareConfiguredMarksReview} from './configured-marks-review.mjs';
+import {configuredIemisTransferGrid} from './iemis-transfer-workbook.mjs';
+assert.equal(readFileSync(new URL('./iemis-importer-transfer.js',import.meta.url),'utf8'),readFileSync(new URL('../iemis-importer/transfer.js',import.meta.url),'utf8'));
+const T=globalThis.SmssIemisTransfer,ExcelJS=globalThis.ExcelJS;
+const schoolId='12345';
+function fixture(classNo,term='1st'){
+ const students=[{id:'s1',schoolId,class:classNo,active:true,nameEnglish:'Synthetic Student',studentIemisId:'000123',symbolNo:'001'},{id:'s2',schoolId,class:classNo,active:true,nameEnglish:'Synthetic Absent',studentIemisId:'000124',symbolNo:'002'}];
+ const names=classNo==='9'?['OPT.II COMPUTER SCIENCE (3031)','COMP. NEPALI (1021)']:['English','Nepali'];
+ const subjects=names.map((name,i)=>({id:'sub'+i,schoolId,class:classNo,active:true,name}));
+ const bySubject=new Map(subjects.map(s=>{
+  const primary=Number(classNo)<=5,computer=T.subjectKey(s.name)==='computerscience',lower=Number(classNo)<=8||computer;
+  const components=primary?[{key:'count',name:'No. of Learning Achievement',fullMarks:5},{key:'got',name:'Obtained Learning Achievement',fullMarks:20}]:[{key:'p',name:'Participation',fullMarks:lower?4:3},{key:'pr',name:'Practical/Project',fullMarks:lower?36:16},{key:'t',name:term==='final'?'Total of Term':({ '1st':'First','2nd':'Second','3rd':'Third'}[term]+' Term Examination'),fullMarks:lower?10:6},...(term==='final'?[{key:'th',name:'TH (Theory)',fullMarks:lower?50:75}]:[])];
+  const values=primary?{count:5,got:0}:Object.fromEntries(components.map((c,i)=>[c.key,i===0?0:c.fullMarks]));
+  return [s.id,{components,entries:[{studentId:'s1',isAbsent:false,values,totalObtained:Object.values(values).reduce((a,b)=>a+b,0)},{studentId:'s2',isAbsent:true,values:null,totalObtained:0}]}]
+ }));
+ return {schoolId,classNo,term,students,subjects,bySubject};
+}
+for(const classNo of ['1','6','9'])for(const term of ['1st','2nd','3rd','final']){
+ const input=fixture(classNo,term),report=prepareConfiguredMarksReview(input);
+ const blob=report.iemisTransferExcelFor(),data=await T.workbookData(ExcelJS,await blob.arrayBuffer());
+ assert.equal(data.context.schoolCode,schoolId);
+ assert.equal(data.context.year,'2083');assert.equal(T.classKey(data.context.className),classNo);assert.equal(T.termKey(data.context.term),({'1st':'first','2nd':'second','3rd':'third','final':'final'})[term]);assert.equal(data.context.section,'All');
+ assert.deepEqual(data.rows[0].slice(0,4),['1','Synthetic Student','000123','001']);
+ assert.deepEqual(data.columns.filter(c=>c.label==='IsAbsent').map(c=>T.subjectKey(c.subject)),classNo==='9'?['nepali','computerscience']:['nepali','english']);
+ assert.equal(data.rows[0][5],classNo==='1'?'5':'0');
+ if(classNo==='1')assert.deepEqual(data.rows[0].slice(4,8),['FALSE','5','20','0']);
+ if(classNo==='9')assert.deepEqual(data.columns.filter(c=>T.subjectKey(c.subject)==='computerscience').slice(0,4).map(c=>c.label),['IsAbsent','Participation(4)','Practical/Project(36)',term==='final'?'Total of Term(10)':({'1st':'First','2nd':'Second','3rd':'Third'}[term]+' Term Examination(10)')]);
+ const target={...data,cells:data.rows.map(row=>row.map((_,i)=>({value:i>=4&&T.componentKey(data.columns[i-4].label)==='absent'?false:'',readonly:i>=4&&T.componentKey(data.columns[i-4].label)==='full',max:null}))),rows:data.rows.map(row=>row.map((v,i)=>i<4?v:''))};
+ const plan=T.makePlan(data,target);
+ assert.equal(plan.students,2);assert.ok(plan.changes.some(c=>c.value===0));assert.ok(plan.changes.some(c=>c.value===true));
+ assert.throws(()=>T.makePlan({...data,context:{...data.context,schoolCode:'99999'}},target),/मिलेन/);
+ const changed=structuredClone(data);changed.columns[1].label=classNo==='1'?'Unknown Component':'Participation(999)';
+ assert.throws(()=>T.makePlan(changed,target));
+}
+const duplicate=fixture('1');duplicate.students[1].studentIemisId=duplicate.students[0].studentIemisId;
+assert.throws(()=>prepareConfiguredMarksReview(duplicate).iemisTransferExcelFor(),/दोहोरिएको/);
+const missing=fixture('1');delete missing.students[0].studentIemisId;delete missing.students[0].symbolNo;
+assert.throws(()=>prepareConfiguredMarksReview(missing).iemisTransferExcelFor(),/खाली/);
+const custom=fixture('6');const p=custom.bySubject.get('sub0');p.components[0].name='Custom Component';
+assert.throws(()=>prepareConfiguredMarksReview(custom).iemisTransferExcelFor(),/component/);
+const ui=readFileSync(new URL('./grade-report-console.mjs',import.meta.url),'utf8');
+assert.match(ui,/member\?\.role!=='school_admin'/);assert.match(ui,/fresh\.iemisTransferExcelFor\(\)/);assert.match(ui,/Saved marks or Settings changed/);
+assert.doesNotMatch(readFileSync(new URL('./grade-sheet.html',import.meta.url),'utf8'),/id="exportIemisTransfer"/);
+console.log('PASS V47 IEMIS workbook roundtrip through existing extension parser and import planner: 12 class/term cases, registration IDs, zero, absence, order, maxima, scope; no writes');

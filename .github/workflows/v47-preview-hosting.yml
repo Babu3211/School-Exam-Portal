@@ -76,6 +76,7 @@ jobs:
           grep -q 'id="sampleFrame" sandbox="allow-same-origin"' v47/dist/grade-sheet.html
           grep -q 'SAMPLE DESIGN ONLY' v47/dist/iemis-grade-sheet-print-preview.mjs
           node v47/test-v46-iemis-rendered-source-parity.mjs
+          node v47/test-iemis-transfer-workbook.mjs
           grep -q 'smss/incomplete-legacy-grid' v47/dist/verified-legacy-grade-report.mjs
           grep -q 'smss/incomplete-legacy-grid' v47/dist/nepali-feedback.mjs
       # Includes configurable component totals and committed marks-only review; IEMIS grading unchanged.
@@ -212,3 +213,5 @@ jobs:
 # Primary assessment teacher grade filter: direct no-duty rejection and refreshed synthetic class assignments; retain all existing release safeguards.
 
 # Grade report shared-session fix: require dashboard-authenticated direct and linked Grade Ledger routes to restore only the reverified school; no repeated password. Retain all existing preview, role, export and report completeness gates.
+
+# IEMIS 2083 real screen inspection: Grade Sheet design unchanged. Verify actual existing importer parser/planner with V47 dedicated two-sheet Excel and retain all prior gates. No IEMIS or Firebase marks writes.

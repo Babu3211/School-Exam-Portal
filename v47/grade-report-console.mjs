@@ -32,6 +32,7 @@ function selectedPair(){return pairSelect?.value||''}
 function sheetKey(){return JSON.stringify([$('student').value,selectedPair()])}
 function selectedSheet(){return selectedPair()?combineTerminalGradeSheets(id=>report.printFor(id),[$('student').value,selectedPair()],$('term').value):report.printFor($('student').value)}
 function clearReview(){
+ if($('exportIemisTransfer')){$('exportIemisTransfer').disabled=true;$('exportIemisTransfer').hidden=true;$('iemisTransferHint').hidden=true}
  resetPair();configuredTable=null;configuredPage=0;if($('configuredPaging'))$('configuredPaging').hidden=true;
  reviewSeq++;sheetSeq++;report=null;$('cancel').disabled=true;$('ledgerArea').hidden=true;$('sheetArea').hidden=true;
  $('student').replaceChildren();$('student').disabled=true;$('gradeOutput').replaceChildren();
@@ -195,6 +196,7 @@ $('load').onclick=async()=>{
    if(!['configuredDraft','configuredCommitted'].includes(source)||(source==='configuredDraft'&&member.role!=='school_admin')||!['number','entry'].includes(reportMode)||!$('configuredPaging'))throw Error('Configured marks review is not a grade report');
    configuredTable=data.ledgerTableFor(reportMode);configuredPage=0;renderConfiguredPage();
    $('ledgerArea').hidden=false;$('exportExcel').disabled=false;
+   if($('exportIemisTransfer')&&member.role==='school_admin'&&reportMode==='entry'&&['configuredDraft','configuredCommitted'].includes(source)&&data.unconfiguredSubjectCount===0&&/^(?:[1-9]|10)$/.test(klass)&&['1st','2nd','3rd','final'].includes(term)&&typeof data.iemisTransferExcelFor==='function'){$('exportIemisTransfer').hidden=false;$('exportIemisTransfer').disabled=false;$('iemisTransferHint').hidden=false}
    $('progress').textContent=data.rosterCount+' विद्यार्थी / '+data.subjectCount+' विषय — विद्यालयको Assessment Settings अनुसार '+(data.unconfiguredSubjectCount?'('+data.unconfiguredSubjectCount+' दर्ता भएका विषयको Settings छैन; समावेश छैनन्) ':'')+(source==='configuredCommitted'?'प्रमाणित प्रकाशन अभिलेख।':'सुरक्षित मस्यौदा।');
    status(source==='configuredCommitted'?'प्रमाणित प्रकाशन अभिलेखको अङ्क पूर्वावलोकन मात्र। GPA वा आधिकारिक Grade Sheet होइन।':'निजी Draft अङ्क समीक्षा मात्र। GPA वा आधिकारिक Grade Sheet होइन।');
    return;
@@ -256,5 +258,25 @@ $('exportExcel').onclick=async()=>{
   status('Excel पूर्वावलोकन निकालियो। यो आधिकारिक Ledger होइन।');
  }catch(e){if(seq===sessionSeq&&review===reviewSeq){clearReview();status('Excel निर्यात रोकियो: '+neError(e))}}
  finally{if(seq===sessionSeq)$('exportExcel').disabled=!report}
+};
+if($('exportIemisTransfer'))$('exportIemisTransfer').onclick=async()=>{
+ const snapshot=report,member=actor,seq=sessionSeq,review=reviewSeq,klass=$('schoolClass').value,term=$('term').value,source=$('reportSource').value,button=$('exportIemisTransfer');
+ if(button.disabled||button.hidden||reportMode!=='entry'||member?.role!=='school_admin'||!snapshot?.configuredMarksPreview||snapshot.unconfiguredSubjectCount!==0||!['configuredDraft','configuredCommitted'].includes(source))return;
+ if(!confirm('IEMIS मा Preview गरी वास्तविक विषय, विद्यार्थी र अङ्क जाँच्नुहोस्। यो Excel ले कुनै अङ्क स्वतः Save वा प्रकाशन गर्दैन। Export गर्ने?'))return;
+ button.disabled=true;
+ try{
+  await verifyAgain(member,seq,review,klass,term);
+  if(report!==snapshot||$('reportSource').value!==source)throw Error('Report source changed');
+  // Refresh the verified saved report before download; reject a changed snapshot.
+  const loader=source==='configuredDraft'?loadSparkDraftReport:loadSparkCommittedReport;
+  const check=()=>{assertCurrent(seq,review,member,klass,term);if(report!==snapshot||$('reportSource').value!==source)throw Error('Report source changed')};
+  const fresh=await loader({db,api,auth,actor:member,schoolId:member.schoolId,classNo:klass,term,configuredMarks:true,assertCurrent:check});
+  check();if(fresh.unconfiguredSubjectCount!==0||JSON.stringify(fresh.ledgerTableFor('entry'))!==JSON.stringify(snapshot.ledgerTableFor('entry')))throw Error('Saved marks or Settings changed; reload');
+  const blob=fresh.iemisTransferExcelFor();check();
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  try{link.href=url;link.download='SMSS-IEMIS-'+member.schoolId+'-2083-Class-'+klass+'-'+term+'.xlsx';document.body.append(link);link.click()}finally{link.remove();URL.revokeObjectURL(url)}
+  status('IEMIS Importer Excel तयार भयो। IEMIS मा Preview गर्नुहोस्; स्वतः Save गरिएको छैन।');
+ }catch(e){if(seq===sessionSeq&&review===reviewSeq){clearReview();status('IEMIS Excel निर्यात रोकियो: '+neError(e))}}
+ finally{if(seq===sessionSeq&&review===reviewSeq&&report===snapshot)button.disabled=false}
 };
 if(initialSchool)queueMicrotask(()=>$('connect').click());
