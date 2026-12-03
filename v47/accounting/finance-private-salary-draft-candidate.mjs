@@ -35,7 +35,7 @@ export function planPrivateSalaryDraft({request,actorUid,school,grant,control,st
 }
 // Adapter core can be rehearsed with synthetic dependencies; no network or credentials
 // are constructed here. All reads and the single create share one transaction.
-export async function transactPrivateSalaryDraftCandidate({db,request,actorUid,now}){
+async function transactPrivateSalaryDraft({db,request,actorUid,now}){
  const {schoolId,fiscalYear}=requestScope(request),root='schools/'+schoolId;
  const refs=[root,root+'/accounting_members/'+actorUid,root+'/accounting_salary_draft_control/'+fiscalYear.replace('/','-'),root+'/staff/'+request.profile.staffId,root+'/accounting_salary_drafts/'+request.draftId];
  if(!id(actorUid))fail();
@@ -46,6 +46,11 @@ export async function transactPrivateSalaryDraftCandidate({db,request,actorUid,n
   return {format:'smss-private-salary-draft-receipt-v1',draftStored:true,alreadyStored:!result.create,approvalGranted:false,postingAuthorized:false,paymentAuthorized:false};
  },{maxAttempts:5});
 }
+// Only this test adapter is exported; never accept a real Firestore client.
+export async function transactPrivateSalaryDraftCandidate({db,request,actorUid,now,env=process.env}){
+ if(env.GCLOUD_PROJECT!=='demo-smss-v47-accounting'||env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099'||db?.projectId!=='demo-smss-v47-accounting')fail();
+ return transactPrivateSalaryDraft({db,request,actorUid,now});
+}
 export async function commitPrivateSalaryDraft({auth,db,idToken,request,env}){
  // No environment variable, HTTP request or browser can enable the candidate.
  if(!RELEASE_ENABLED)fail();
@@ -53,5 +58,5 @@ export async function commitPrivateSalaryDraft({auth,db,idToken,request,env}){
  if(auth?.app?.options?.projectId!==PROJECT||db?.projectId!==PROJECT||typeof idToken!=='string'||idToken.length>16384)fail();
  const user=await auth.verifyIdToken(idToken,true);
  if(!id(user?.uid)||user.sub!==user.uid||user.aud!==PROJECT||user.iss!=='https://securetoken.google.com/'+PROJECT||!user.firebase?.sign_in_provider||user.firebase.sign_in_provider==='anonymous'||user.firebase.tenant!==undefined)fail();
- return transactPrivateSalaryDraftCandidate({db,request,actorUid:user.uid,now:()=>new Date().toISOString()});
+ return transactPrivateSalaryDraft({db,request,actorUid:user.uid,now:()=>new Date().toISOString()});
 }

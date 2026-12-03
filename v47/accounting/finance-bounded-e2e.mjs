@@ -31,6 +31,8 @@ import {commitPayrollFundEvidence,readPayrollFundEvidence} from './nepal-payroll
 import {commitPayrollBankEvidence,readPayrollBankEvidence} from './nepal-payroll-bank-evidence-emulator.mjs';
 import {readAnnualPayrollEmulator,readMonthlyPayrollDocuments} from './nepal-payroll-documents-emulator.mjs';
 import {readSalaryProfilePage} from './nepal-payroll-profile-page-emulator.mjs';
+import {transactPrivateSalaryDraftCandidate} from './finance-private-salary-draft-candidate.mjs';
+import {verifyFinanceEmulatorToken} from './finance-auth-transaction-emulator.mjs';
 import {commitSalaryProfileEmulator} from './nepal-payroll-profile-emulator.mjs';
 import {commitAuxiliaryEmulator} from './finance-auxiliary-emulator.mjs';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
@@ -1071,4 +1073,29 @@ try{
   console.log('PASS '+count+' salary profile concurrent transaction assertions (synthetic emulator only)');
  }
 
+ // New salary draft candidate: actual Firestore emulator contention only.
+ {
+  const sid='000000074',sc={schoolId:sid,fiscalYear},root='schools/'+sid;
+  const ctrl=root+'/accounting_salary_draft_control/2083-84',staff=root+'/staff/staff1',draft=root+'/accounting_salary_drafts';
+  await put(root,{id:sid,active:true});
+  await put(root+'/accounting_members/bounded-maker',{schoolId:sid,uid:'bounded-maker',role:'accountant',active:true});
+  await put(root+'/accounting_members/bounded-head',{schoolId:sid,uid:'bounded-head',role:'approver',active:true});
+  await put(ctrl,{...sc,status:'open',schema:'salary-draft-intake-v1'});
+  await put(staff,{schoolId:sid,staffId:'E01',nameEnglish:'Synthetic Teacher',appointmentType:'permanent',status:'active'});
+  const request=(id,amount=3000000)=>({...sc,draftId:id,profile:{...sc,id,version:1,staffId:'staff1',appointment:'permanent',appointmentReference:'Synthetic appointment',payDecisionReference:'Synthetic decision',fromMonth:'2083-04',toMonth:'2084-03',payBasis:'fixed',fixedPaisa:amount,earnedGrades:0,incentiveEligible:false,rules:[]}});
+  const run=async(token,r)=>{const u=await verifyFinanceEmulatorToken({auth,db,idToken:token});return transactPrivateSalaryDraftCandidate({db,request:r,actorUid:u.uid,now:()=>new Date().toISOString()});};
+  const identical=await Promise.all([run(maker,request('same')),run(maker,request('same'))]);
+  assert.equal(identical.filter(r=>r.alreadyStored).length,1);
+  assert.equal((await db.collection(draft).get()).size,1);
+  const conflict=await Promise.allSettled([run(maker,request('conflict',3000000)),run(maker,request('conflict',3100000))]);
+  assert.equal(conflict.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal(conflict.filter(r=>r.status==='rejected').length,1);
+  await assert.rejects(()=>run(head,request('denied')));
+  await assert.rejects(()=>run(outsider,request('denied')));
+  await put(ctrl,{...sc,status:'closed',schema:'salary-draft-intake-v1'});
+  await assert.rejects(()=>run(maker,request('closed')));
+  assert.equal((await db.collection(draft).get()).size,2);
+  assert.equal((await get(other.year)).marker,'untouched');
+  console.log('PASS real emulator salary draft contention: identical retry, conflicting reuse, grant denial, closed control and other-school preservation');
+ }
 }finally{for(const a of apps)await deleteClient(a);await db.terminate();await deleteApp(app);}
