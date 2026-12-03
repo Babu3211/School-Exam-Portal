@@ -8,7 +8,8 @@ if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=
 const base=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8'),fragment=readFileSync(new URL('./finance-access-rules.fragment',import.meta.url),'utf8');
 const anchor='    match /schools/{sid} {';
 assert.equal(base.split(anchor).length,2);
-const rules=base.replace(anchor,()=>anchor+'\n'+fragment);
+const browserSalary=readFileSync(new URL('./finance-browser-salary-candidate.fragment',import.meta.url),'utf8');
+const rules=base.replace(anchor,()=>anchor+'\n'+fragment+'\n'+browserSalary);
 // Replacement callback preserves literal Firestore $(...) path variables.
 assert.ok(rules.includes(fragment));
 const env=await initializeTestEnvironment({projectId,firestore:{host:'127.0.0.1',port:8081,rules}});
@@ -175,6 +176,60 @@ try{
  await env.withSecurityRulesDisabled(async ctx=>updateDoc(doc(ctx.firestore(),gp(a,'head-1')),{active:false}));
  await no(getDocs(queue(hd,a,'approverUid','head-1')));
  await env.withSecurityRulesDisabled(async ctx=>updateDoc(doc(ctx.firestore(),gp(a,'head-1')),{active:true}));
+
+ // Browser-only salary proposal and review; separate collections, no activation.
+ const sr='schools/'+a+'/',sp=id=>sr+'accounting_salary_browser_proposals/'+id,sd=id=>sr+'accounting_salary_browser_decisions/'+id;
+ const sc=sr+'accounting_salary_browser_control/2083-84',st=sr+'staff/synthetic-salary-staff';
+ const sid1='1'.repeat(32),sid2='2'.repeat(32),sid3='3'.repeat(32);
+ const salaryPacket=(id,o={})=>({schoolId:a,fiscalYear:'2083/84',proposalId:id,makerUid:'maker-1',approverUid:'head-1',staffId:'synthetic-salary-staff',fromPeriod:1,toPeriod:12,fixedPaisa:3000000,appointmentReference:'SYNTHETIC-APPOINTMENT',decisionReference:'SYNTHETIC-DECISION',createdAt:serverTimestamp(),schema:'browser-fixed-salary-proposal-v1',...o});
+ const salaryDecision=(id,o={})=>({schoolId:a,fiscalYear:'2083/84',proposalId:id,makerUid:'maker-1',approverUid:'head-1',decision:'approve',reason:'',createdAt:serverTimestamp(),schema:'browser-fixed-salary-decision-v1',...o});
+ const adminSet=async(path,value)=>env.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),path),value));
+ await adminSet(sr+'members/maker-1',grant(a,'maker-1','teacher'));
+ await adminSet(sr+'members/head-1',grant(a,'head-1','school_admin'));
+ await adminSet(st,{schoolId:a,status:'कार्यरत',active:true});
+ // No control means no write, even if all identities are valid.
+ await no(setDoc(doc(mk,sp(sid1)),salaryPacket(sid1)));
+ const control={schoolId:a,fiscalYear:'2083/84',status:'open',schema:'browser-fixed-salary-proposal-v1'};
+ await adminSet(sc,control);
+ await no(getDoc(doc(mk,sc)));await no(setDoc(doc(hd,sc),control));
+ await yes(setDoc(doc(mk,sp(sid1)),salaryPacket(sid1)));
+ await yes(getDoc(doc(mk,sp(sid1))));await yes(getDoc(doc(hd,sp(sid1))));
+ for(const uid of ['admin-1','teacher-1','viewer-1','super-1','other-maker','audit-1',null]){
+  const d=uid===null?env.unauthenticatedContext().firestore():db(uid);
+  await no(getDoc(doc(d,sp(sid1))));await no(setDoc(doc(d,sp(sid2)),salaryPacket(sid2)));
+ }
+ for(const bad of [{schoolId:b},{fixedPaisa:-1},{fixedPaisa:1.5},{fixedPaisa:1000000001},{fromPeriod:0},{fromPeriod:8,toPeriod:7},{toPeriod:13},{staffId:'missing'},{makerUid:'head-1'},{approverUid:'maker-1'},{approverUid:'audit-1'},{createdAt:new Date(0)},{postingAuthorized:true},{pan:'123456789'},{appointmentReference:''}]){
+  await no(setDoc(doc(mk,sp(sid2)),salaryPacket(sid2,bad)));
+ }
+ await no(setDoc(doc(mk,'schools/'+b+'/accounting_salary_browser_proposals/'+sid2),salaryPacket(sid2)));
+ await no(getDocs(collection(mk,sr+'accounting_salary_browser_proposals')));
+ await no(updateDoc(doc(mk,sp(sid1)),{fixedPaisa:1}));
+ await no(deleteDoc(doc(mk,sp(sid1))));
+ await no(setDoc(doc(mk,sd(sid1)),salaryDecision(sid1)));
+ await no(setDoc(doc(hd,sd(sid2)),salaryDecision(sid2)));
+ await no(setDoc(doc(hd,sd(sid1)),salaryDecision(sid1,{decision:'return'})));
+ await no(setDoc(doc(hd,sd(sid1)),salaryDecision(sid1,{profileActivated:true})));
+ await yes(setDoc(doc(hd,sd(sid1)),salaryDecision(sid1)));
+ await yes(getDoc(doc(mk,sd(sid1))));await yes(getDoc(doc(hd,sd(sid1))));
+ await no(updateDoc(doc(hd,sd(sid1)),{decision:'return'}));await no(deleteDoc(doc(hd,sd(sid1))));
+ await no(getDocs(collection(hd,sr+'accounting_salary_browser_decisions')));
+ await yes(setDoc(doc(mk,sp(sid2)),salaryPacket(sid2)));
+ await adminSet(sc,{...control,status:'closed'});
+ await no(setDoc(doc(mk,sp(sid3)),salaryPacket(sid3)));
+ await no(setDoc(doc(hd,sd(sid2)),salaryDecision(sid2)));
+ await adminSet(sc,control);
+ await adminSet(st,{schoolId:a,status:'retired',active:false});
+ await no(setDoc(doc(hd,sd(sid2)),salaryDecision(sid2)));
+ await no(setDoc(doc(mk,sp(sid3)),salaryPacket(sid3)));
+ await adminSet(st,{schoolId:a,status:'active',active:true});
+ await adminSet(sr+'members/head-1',grant(a,'head-1','school_admin',false));
+ await no(getDoc(doc(hd,sp(sid1))));await no(getDoc(doc(mk,sd(sid1))));
+ await no(setDoc(doc(hd,sd(sid2)),salaryDecision(sid2)));
+ await adminSet(sr+'members/head-1',grant(a,'head-1','school_admin'));
+ await yes(setDoc(doc(hd,sd(sid2)),salaryDecision(sid2,{decision:'return',reason:'Synthetic review'})));
+ await no(setDoc(doc(hd,privateProductionYear+'/configuration/current'),{schoolId:a,active:true}));
+ await no(setDoc(doc(hd,yp(a)+'/records/'+sid1),{schoolId:a,amountPaisa:3000000}));
+ console.log('PASS direct browser fixed-salary proposal and independent review; no payroll activation or posting');
 
  await env.withSecurityRulesDisabled(async ctx=>updateDoc(doc(ctx.firestore(),gp(a,'maker-1')),{active:false}));
  await no(getDoc(doc(db('maker-1'),gp(a,'maker-1'))));

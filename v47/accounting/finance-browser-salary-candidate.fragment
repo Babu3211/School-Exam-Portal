@@ -1,0 +1,69 @@
+// Separate Spark browser salary proposal candidate. Emulator only. No ledger or payroll activation.
+function bspMember(uid, roles) {
+  let p = /databases/$(database)/documents/schools/$(sid)/members/$(uid);
+  let m = get(p).data;
+  return m.keys().hasOnly(['schoolId','uid','role','active'])
+    && m.schoolId == sid && m.uid == uid && m.active == true && m.role in roles;
+}
+function bspPair(d) {
+  return intakeAccount(d.makerUid) && intakeAccount(d.approverUid) && d.makerUid != d.approverUid
+    && intakeRole(sid,d.makerUid,'accountant') && intakeRole(sid,d.approverUid,'approver')
+    && bspMember(d.makerUid,['teacher','school_admin']) && bspMember(d.approverUid,['school_admin']);
+}
+function bspOpen() {
+  let p = /databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_control/2083-84;
+  let c = get(p).data;
+  return c.keys().hasOnly(['schoolId','fiscalYear','status','schema'])
+    && c.schoolId == sid && c.fiscalYear == '2083/84'
+    && c.status == 'open' && c.schema == 'browser-fixed-salary-proposal-v1';
+}
+function bspStaff(staffId) {
+  let p = /databases/$(database)/documents/schools/$(sid)/staff/$(staffId);
+  let s = get(p).data;
+  return s.schoolId == sid && s.get('active',true) != false && s.status in ['कार्यरत','active','working'];
+}
+function bspPath(pid) {
+  return /databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_proposals/$(pid);
+}
+function bspReader(d) {
+  return loggedIn() && d.schoolId == sid && d.fiscalYear == '2083/84'
+    && request.auth.uid in [d.makerUid,d.approverUid] && bspPair(d);
+}
+match /accounting_salary_browser_control/{document=**} {
+  allow read, write: if false;
+}
+match /accounting_salary_browser_proposals/{pid} {
+  function validProposal() {
+    let d = request.resource.data;
+    return d.keys().hasOnly(['schoolId','fiscalYear','proposalId','makerUid','approverUid','staffId','fromPeriod','toPeriod','fixedPaisa','appointmentReference','decisionReference','createdAt','schema'])
+      && d.schoolId == sid && sid.matches('^[0-9]{9}$') && d.fiscalYear == '2083/84'
+      && intakeId(pid) && d.proposalId == pid && d.schema == 'browser-fixed-salary-proposal-v1'
+      && d.makerUid == request.auth.uid && d.createdAt == request.time
+      && intakeAccount(d.staffId) && d.fromPeriod is int && d.toPeriod is int
+      && d.fromPeriod >= 1 && d.toPeriod <= 12 && d.fromPeriod <= d.toPeriod
+      && d.fixedPaisa is int && d.fixedPaisa > 0 && d.fixedPaisa <= 1000000000
+      && intakeText(d.appointmentReference,160) && intakeText(d.decisionReference,160)
+      && bspPair(d) && bspOpen() && bspStaff(d.staffId);
+  }
+  allow create: if loggedIn() && validProposal();
+  allow get: if bspReader(resource.data);
+  allow list, update, delete: if false;
+}
+match /accounting_salary_browser_decisions/{pid} {
+  function validReview() {
+    let d = request.resource.data;
+    let p = get(bspPath(pid)).data;
+    return d.keys().hasOnly(['schoolId','fiscalYear','proposalId','makerUid','approverUid','decision','reason','createdAt','schema'])
+      && d.schoolId == sid && d.fiscalYear == '2083/84' && intakeId(pid) && d.proposalId == pid
+      && d.schema == 'browser-fixed-salary-decision-v1' && d.createdAt == request.time
+      && p.schoolId == sid && p.fiscalYear == d.fiscalYear && p.proposalId == pid
+      && p.schema == 'browser-fixed-salary-proposal-v1'
+      && d.makerUid == p.makerUid && d.approverUid == p.approverUid
+      && d.approverUid == request.auth.uid && d.decision in ['approve','return']
+      && d.reason is string && d.reason.size() <= 300 && (d.decision == 'approve' || d.reason.size() > 0)
+      && bspPair(d) && bspOpen() && bspStaff(p.staffId);
+  }
+  allow create: if loggedIn() && validReview();
+  allow get: if bspReader(get(bspPath(pid)).data);
+  allow list, update, delete: if false;
+}
