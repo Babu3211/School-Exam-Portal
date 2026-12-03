@@ -59,3 +59,16 @@ await assert.rejects(()=>previewPrivateProductionSalaryActivation({...preflightA
 data.set(paths.receipts+'/draft1',p.receipt);
 await assert.rejects(()=>previewPrivateProductionSalaryActivation(preflightArgs));
 console.log('PASS private production activation preflight: ten exact reads, unchanged configuration, identity/revision/duplicate refusal, no execution authority');
+
+import {validateActivatedSalaryEvidenceBackup} from './finance-private-production-salary-evidence-backup.mjs';
+const activatedDocs=new Map([[paths.year,year],[paths.config,actualConfig],[paths.drafts+'/draft1',draft],[paths.reviews+'/draft1',decision],[paths.receipts+'/draft1',p.receipt]]);
+const backupArgs={...scope,documents:activatedDocs};
+const checked=validateActivatedSalaryEvidenceBackup(backupArgs);
+assert.equal(checked.activatedProfileCount,1);assert.equal(checked.documentCount,5);assert.equal(checked.completeCaptureVerified,false);assert.equal(checked.actualRestoreVerified,false);
+for(const k of activatedDocs.keys()){const missing=new Map(activatedDocs);missing.delete(k);assert.throws(()=>validateActivatedSalaryEvidenceBackup({...backupArgs,documents:missing}));}
+const stripped=new Map([[paths.year,year],[paths.config,actualConfig]]);
+assert.throws(()=>validateActivatedSalaryEvidenceBackup({...backupArgs,documents:stripped}));
+const altered=new Map(activatedDocs);altered.set(paths.receipts+'/draft1',{...p.receipt,configRevision:2});assert.throws(()=>validateActivatedSalaryEvidenceBackup({...backupArgs,documents:altered}));
+const extra=new Map(activatedDocs);extra.set(paths.drafts+'/unrelated',draft);assert.throws(()=>validateActivatedSalaryEvidenceBackup({...backupArgs,documents:extra}));
+const closed=new Map(activatedDocs);closed.set(paths.year,{...year,status:'closed'});assert.equal(validateActivatedSalaryEvidenceBackup({...backupArgs,documents:closed}).activatedEvidenceReconciled,true);
+console.log('PASS activated salary evidence backup subset: all linked drafts, reviews and receipts required, no actual capture or restore claim');
