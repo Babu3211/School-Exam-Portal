@@ -35,3 +35,21 @@ const readArgs={auth,db,idToken:'a.b.c',request:readRequest,env:{V47_FIREBASE_PR
 const monthly=await readPrivateProductionMonthlyRoster(readArgs);assert.equal(reads,7);assert.deepEqual(monthly.rows,[{id:'draft1',version:1,staffId:'staff1',appointment:'permanent',name:'Synthetic Teacher'}]);assert.equal(monthly.executionAllowed,false);
 data.delete(paths.receipts+'/draft1');await assert.rejects(()=>readPrivateProductionMonthlyRoster(readArgs));
 console.log('PASS private production monthly roster candidate: separate payroll year, bounded pages, exact draft-review-receipt reconciliation and no write authority');
+
+import {previewPrivateProductionSalaryActivation} from './finance-private-production-salary-activation-transaction.mjs';
+data.set(paths.config,config);
+data.set(paths.grants+'/checker1',approverGrant);
+data.set(paths.school+'/accounting_salary_draft_control/2083-84',control);
+data.set(paths.school+'/staff/staff1',staff);
+const checkerAuth={...auth,async verifyIdToken(t,revoke){const u=await auth.verifyIdToken(t,revoke);return {...u,uid:'checker1',sub:'checker1'};}};
+const preflightArgs={...readArgs,auth:checkerAuth,request:args.request};
+const preview=await previewPrivateProductionSalaryActivation(preflightArgs);
+assert.equal(reads,10);assert.equal(preview.nextRevision,1);assert.equal(preview.candidateValidated,true);
+for(const key of ['executionAllowed','postingAuthorized','paymentAuthorized','policyEvidenceVerified','backupEvidenceVerified'])assert.equal(preview[key],false);
+assert.equal(preview.readOnly,true);assert.equal(data.get(paths.config).revision,0);assert.ok(!JSON.stringify(preview).includes(schoolId));
+await assert.rejects(()=>previewPrivateProductionSalaryActivation({...preflightArgs,auth}));
+await assert.rejects(()=>previewPrivateProductionSalaryActivation({...preflightArgs,request:{...args.request,expectedConfigRevision:1}}));
+await assert.rejects(()=>previewPrivateProductionSalaryActivation({...preflightArgs,env:{...readArgs.env,CI:'true'}}));
+data.set(paths.receipts+'/draft1',p.receipt);
+await assert.rejects(()=>previewPrivateProductionSalaryActivation(preflightArgs));
+console.log('PASS private production activation preflight: ten exact reads, unchanged configuration, identity/revision/duplicate refusal, no execution authority');
