@@ -129,3 +129,20 @@ assert.deepEqual([...html.matchAll(/class="sidebar-icon" data-quick-icon="([^"]+
 const statSection=html.slice(html.indexOf('id="dashboardMetricCards"'),html.indexOf('class="dashboard-lower-grid"'));
 const statOrder=['data-metric="students"','data-metric="staff"','id="dashboardActiveClassCount"','data-metric="exams"','data-metric="subjects"'];
 assert.ok(statOrder.every((id,i)=>statSection.includes(id)&&(i===0||statSection.indexOf(id)>statSection.indexOf(statOrder[i-1]))),'V46 four original metrics first; V47 Subjects retained');
+
+const {teacherRouteAllowed,readTeacherDashboardDuties}=await import('./teacher-dashboard-duties.mjs');
+const attendance=[{classId:'6',subjectId:'attendance'}],marks=[{classId:'9',subjectId:'math'}],primary=[{classId:'4',subjectId:'math'}];
+for(const href of ['./students.html','./staff.html','./school-settings.html','./school-admin.html','./admin.html','./exams.html','./grade-sheet.html','./marks-entry.html#settingsCreateArea'])assert.equal(teacherRouteAllowed(href,[...attendance,...marks,...primary]),false);
+for(const href of ['./marks-entry.html','./teacher-assigned-class.html','./attendance.html','./primary-assessment.html'])assert.equal(teacherRouteAllowed(href,[]),false);
+assert.equal(teacherRouteAllowed('./attendance.html',attendance),true);
+assert.equal(teacherRouteAllowed('./marks-entry.html',attendance),false);
+assert.equal(teacherRouteAllowed('./marks-entry.html',marks),true);
+assert.equal(teacherRouteAllowed('./attendance.html',marks),false);
+assert.equal(teacherRouteAllowed('./primary-assessment.html',marks),false);
+assert.equal(teacherRouteAllowed('./primary-assessment.html',primary),true);
+const scope={schoolId:'12345678',uid:'teacher1',classId:'4',subjectId:'math',active:true};
+let docs=[{id:'12345678:teacher1:4:math',data:()=>scope},{id:'12345678:teacher1:4:attendance',data:()=>({...scope,subjectId:'attendance',active:false})}];
+const args={db:{},api:{where:(...v)=>v,orderBy:()=>0,limit:()=>100,collection:()=>0,query:()=>0,getDocsFromServer:async()=>({docs})},schoolId:scope.schoolId,uid:scope.uid,assertSession:()=>{}};
+assert.deepEqual(await readTeacherDashboardDuties(args),primary);
+docs=[{id:'wrong',data:()=>scope}];await assert.rejects(readTeacherDashboardDuties(args),/Invalid teacher duty/);
+console.log('PASS duty-only teacher menu: no assignment, attendance-only, marks-only, primary and invalid assignment');
