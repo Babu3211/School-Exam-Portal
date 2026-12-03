@@ -764,3 +764,17 @@ html,body{max-width:100%;margin:0}
 @media(max-width:700px){
  .verified-school #verifiedOverview>.quick-panel[aria-label="Quick Menu"] .quick-action{min-height:110px;font-size:12.8px}
 }
+
+/* V46 login footer and recovery panels; keep the same compact card width. */
+#dashboardLoginFields .login-extra-link{display:block;width:100%;margin:3px 0 0;padding:5px 0;background:transparent;border:0;color:#1755a0;font-size:12px;font-weight:750;text-align:center}
+#dashboardLoginFields .login-extra-panel{background:#f6f9ff;border:1px solid #dce5f0;border-radius:9px;padding:10px;margin-top:7px;color:#344966;font-size:12px}
+#dashboardLoginFields .login-extra-panel p{margin:6px 0;line-height:1.5;font-size:11px}
+#dashboardLoginFields .login-extra-panel label{display:block;margin:6px 0 4px;font-size:12px;font-weight:700}
+#dashboardLoginFields .login-extra-panel input{width:100%;min-height:42px;font-size:16px}
+#sendPasswordResetLink{width:100%;margin-top:8px;font-size:12px}
+#dashboardLoginFields .login-social{text-align:center;margin-top:10px;padding-top:8px;border-top:1px solid #dce5f0;font-size:11px;color:#536b91;line-height:1.45}
+#dashboardLoginFields .social-links{display:flex;justify-content:center;flex-wrap:wrap;gap:7px;margin:6px 0}
+#dashboardLoginFields .social-links a{display:inline-block;text-decoration:none;padding:6px 10px;border-radius:9px;color:#fff;font-size:11px;font-weight:700}
+#dashboardLoginFields .social-links .facebook{background:#1877f2}
+#dashboardLoginFields .social-links .youtube{background:#e62117}
+#dashboardLoginFields .social-copy{font-size:10px;color:#71819a}
