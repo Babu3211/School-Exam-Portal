@@ -179,3 +179,5 @@ jobs:
 # Mobile comfort follow-up: 44px touch targets, 16px input text, restored login panels, and independently scrollable tables in daily work modules. Verify all existing browser/security gates before preview refresh.
 
 # Teacher workflow: automatically revalidate configured assigned subjects on class/term change, preserve explicit draft validation and saving. Existing isolated browser and security checks must pass before preview refresh.
+
+# Teacher duty-only menus and class selectors: fail closed without verified current assignments; retain existing write-denial and assignment security rules. Browser acceptance required before preview refresh.
