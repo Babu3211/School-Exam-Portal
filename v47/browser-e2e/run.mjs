@@ -255,6 +255,7 @@ try{
     if(teacherDuties.some(d=>d.subjectId==='attendance'))expected.push('./attendance.html');
     if(teacherDuties.some(d=>d.subjectId!=='attendance'&&['1','2','3','4','5'].includes(d.classId)))expected.push('./primary-assessment.html');
     assert.deepEqual(permitted,expected.sort(),'Teacher only has active duty navigation');
+    assert.equal(await page.locator('#teacherNoDutyNotice').isVisible(),teacherDuties.length===0,'No-duty teacher must see explanation, not permissions');
     assert.equal(await page.locator('#verifiedSidebar a[href="./admin.html"]').isVisible(),false);
     assert.equal(await page.locator('.quick-action[href="./school-settings.html"]').first().isVisible(),false);
    }
@@ -1847,6 +1848,13 @@ try{
    page.once('dialog',dialog=>dialog.accept());await page.locator('#activateAssignment').click();
    await wait(page,()=>!document.getElementById('activateAssignment').disabled);
    assert.equal((await assignment.get()).data().active,true);
+   const assigned=await newSession();
+   try{
+    await login(assigned.page,school.sid,linkedUid,true,'1',batchEmail);
+    assert.equal(await assigned.page.locator('#teacherNoDutyNotice').isVisible(),false);
+    assert.equal(await assigned.page.locator('.quick-action[href="./marks-entry.html"]').isVisible(),true);
+    assert.equal(await assigned.page.locator('.quick-action[href="./attendance.html"]').isVisible(),false);
+   }finally{await assigned.context.close()}
    assert.deepEqual(errors,[]);
    console.log('PASS real XLSX Teacher accounts, duplicate rejection, Staff transaction, inactive login, activation, tenant isolation and class/subject assignment');
   }finally{await context.close()}
