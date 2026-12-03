@@ -152,7 +152,7 @@ function renderConfiguredPage(){
  const header=document.createElement('tr');let column=0;
  for(const group of configuredTable.groups)for(let i=0;i<group.span;i++){
   const th=document.createElement('th');th.scope='col';const label=configuredTable.headers[column++];
-  th.textContent=group.label==='Student Details'&&column<=3?label:label.slice(group.label.length+3);header.append(th);
+  th.textContent=column<=configuredTable.groups[0].span?label:label.slice(group.label.length+3);header.append(th);
  }
  head.append(header);
  for(const row of configuredTable.rows.slice(start,start+size)){const tr=document.createElement('tr');for(const v of row){const td=document.createElement('td');td.textContent=String(v);tr.append(td)}body.append(tr)}

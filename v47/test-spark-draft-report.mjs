@@ -261,7 +261,8 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
   const number=report.ledgerTableFor('number'),entry=report.ledgerTableFor('entry');
   assert.deepEqual(number.groups,[{label:'Student Details',span:3},{label:'गणित',span:2},{label:'Local subject',span:2}]);
   assert.deepEqual(number.rows,[[1,'a','Alpha',60,75,60,100],[2,'b','Beta','Abs',75,'Abs',100]]);
-  assert.deepEqual(entry.rows,[[1,'a','Alpha','No',40,20,'No',40,20],[2,'b','Beta','Yes','—','—','Yes','—','—']]);
+  assert.deepEqual(entry.rows,[[1,'Alpha','','','No',40,20,'No',40,20],[2,'Beta','','','Yes','—','—','Yes','—','—']]);
+  assert.deepEqual(entry.headers.slice(0,4),['S.N','Student Name','Regd. No.','Symbol No.']);
   assert.ok(entry.headers.includes('गणित — Project (50)'));
   assert.ok(entry.headers.includes('Local subject — Project (75)'));
   assert.equal(report.tableFor('number').rows.length,4);
@@ -276,7 +277,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
   const wide=Array.from({length:30},(_,i)=>({id:'sub'+i,schoolId,class:klass,active:true,name:'Subject '+i}));
   const bySubject=new Map(wide.map(sub=>[sub.id,{components:Array.from({length:6},(_,i)=>({key:'part'+i,name:'Part '+i,fullMarks:10})),entries:roster.map(st=>({studentId:st.id,isAbsent:false,values:Object.fromEntries(Array.from({length:6},(_,i)=>['part'+i,5])),totalObtained:30}))}]));
   const wideReport=prepareConfiguredMarksReview({schoolId,classNo:klass,term:exam,students:roster,subjects:wide,bySubject});
-  assert.equal(wideReport.ledgerTableFor('entry').headers.length,213);
+  assert.equal(wideReport.ledgerTableFor('entry').headers.length,214);
   assert.equal(wideReport.ledgerTableFor('entry').rows.length,2);
   assert.ok((await wideReport.ledgerExcelFor('entry').arrayBuffer()).byteLength>0);
   console.log('PASS configured horizontal ledger and XLSX: bilingual subjects, configured maxima, absence, 30 subjects and six components');
@@ -289,7 +290,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  const subjects=[{id:'math',schoolId,class:klass,active:true,name:'गणित'}];
  const bySubject=new Map([['math',{components:[{key:'score',name:'Obtained Learning Achievement',fullMarks:100},{key:'count',name:'No. of Learning Achievement',fullMarks:25}],entries:[{studentId:'a',isAbsent:false,values:{count:10,score:32},totalObtained:42},{studentId:'b',isAbsent:true,values:null,totalObtained:0}]}]]);
  const r=prepareConfiguredMarksReview({schoolId,classNo:klass,term:exam,students,subjects,bySubject});
- assert.deepEqual(r.ledgerTableFor('entry').rows,[[1,'a','Alpha','No',10,40,32],[2,'b','Beta','Yes','—','—','—']]);
+ assert.deepEqual(r.ledgerTableFor('entry').rows,[[1,'Alpha','','','No',10,40,32],[2,'Beta','','','Yes','—','—','—']]);
  assert.deepEqual(r.ledgerTableFor('number').rows,[[1,'a','Alpha',32,40],[2,'b','Beta','Abs','—']]);
  assert.ok(r.ledgerTableFor('entry').headers.includes('गणित — Full Marks (derived)'));
  console.log('PASS primary horizontal ledger preserves achievement count × 4 and does not invent absent scores');
