@@ -89,6 +89,15 @@ jobs:
               path.unlink()
           print("SMSS branded icon applied to Android mipmap resources")
           PY
+      - name: Cache public Gradle dependencies only
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: v47-android-public-deps-${{ runner.os }}-${{ hashFiles('android-app/package.json', 'android-app/package-lock.json', 'android-app/android/**/*.gradle', 'android-app/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            v47-android-public-deps-${{ runner.os }}-
       - name: Prepare signing
         env:
           KEYSTORE_B64: ${{ secrets.SMSS_ANDROID_KEYSTORE_BASE64 }}
@@ -140,7 +149,22 @@ jobs:
         working-directory: android-app/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease bundleRelease --no-daemon
+          # Retry only explicit repository throttling; never mask compilation/signing failures.
+          for attempt in 1 2 3; do
+            log="$RUNNER_TEMP/gradle-build-$attempt.log"
+            if ./gradlew assembleRelease bundleRelease --no-daemon >"$log" 2>&1; then
+              tail -n 25 "$log"
+              break
+            else
+              rc=$?
+              tail -n 100 "$log"
+              if [ "$attempt" = 3 ] || ! grep -Eq 'Received status code 429|HTTP[^[:alnum:]]+429|429 Too Many Requests' "$log"; then
+                exit "$rc"
+              fi
+              echo "::warning::Public dependency repository rate limited build attempt $attempt; bounded retry"
+              sleep "$((attempt * 45))"
+            fi
+          done
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/SMSS-Exam-Portal.apk"
           cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/SMSS-Exam-Portal.aab"
       - name: Verify actual previous signed release and upgrade compatibility
