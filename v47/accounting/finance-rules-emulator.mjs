@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {createBrowserSalaryClient,salaryBrowserProposal} from './finance-browser-salary-client.mjs';
+import {getDocFromServer} from 'firebase/firestore';
 import {TEACHER_SCALE_2083} from './nepal-payroll-2083.mjs';
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
@@ -246,6 +248,21 @@ try{
   await no(setDoc(doc(mk,sp(invalidScale)),annexPacket(invalidScale,scale,1,bad)));
  }
  await yes(setDoc(doc(mk,sp(invalidScale)),annexPacket(invalidScale,scale,0)));
+ // Actual modular Web SDK transport: direct emulator writes, no HTTP or Admin SDK.
+ const sdk={doc,setDoc,getDocFromServer,serverTimestamp};
+ const session=(uid,role)=>async()=>({schoolId:a,uid,role});
+ const makerClient=createBrowserSalaryClient({db:mk,api:sdk,verifiedSession:session('maker-1','accountant')});
+ const headClient=createBrowserSalaryClient({db:hd,api:sdk,verifiedSession:session('head-1','approver')});
+ const clientId='9'.repeat(32),input={schoolId:a,proposalId:clientId,staffId:'synthetic-salary-staff',approverUid:'head-1',fromPeriod:1,toPeriod:3,appointmentReference:'SYNTHETIC',decisionReference:'SYNTHETIC',payBasis:'annex7',scaleId:scale.id,earnedGrades:2,eligibilityReference:'SYNTHETIC'};
+ assert.equal((await makerClient.save(input)).proposalStored,true);n++;
+ assert.equal((await headClient.read(a,clientId)).monthlyPaisa,scale.basePaisa+2*scale.gradePaisa);n++;
+ await no(makerClient.save(input));
+ await assert.rejects(()=>makerClient.review({schoolId:a,proposalId:clientId,decision:'approve',reason:''}));n++;
+ assert.equal((await headClient.review({schoolId:a,proposalId:clientId,decision:'approve',reason:''})).profileActivated,false);n++;
+ await no(headClient.review({schoolId:a,proposalId:clientId,decision:'approve',reason:''}));
+ assert.throws(()=>salaryBrowserProposal({...input,monthlyPaisa:1},'maker-1'));n++;
+ assert.throws(()=>createBrowserSalaryClient({db:{app:{options:{projectId:'smss-exam-portal-v47'}}},api:sdk,verifiedSession:session('maker-1','accountant')}));n++;
+ console.log('PASS direct Firestore Web SDK salary save/read/review, immutable replay and wrong project denial');
  console.log('PASS all eleven Annex 7 salary proposal scale/grade checks; tampered amounts denied; no activation');
  console.log('PASS direct browser fixed-salary proposal and independent review; no payroll activation or posting');
 

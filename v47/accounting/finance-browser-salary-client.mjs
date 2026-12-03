@@ -1,0 +1,36 @@
+// Direct Firestore Web SDK candidate; demo-only until independent release approval.
+import {TEACHER_SCALE_2083} from './nepal-payroll-2083.mjs';
+const project='demo-smss-v47-accounting',fy='2083/84';
+const fail=()=>{throw Error('तलब प्रस्ताव वा अनुमति मिलेन।');};
+const exact=(o,k)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).sort().join(',')===[...k].sort().join(',');
+const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
+const pid=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
+const ref=x=>typeof x==='string'&&x===x.trim()&&x.length>0&&x.length<=160&&!/[\u0000-\u001f]/.test(x);
+const common=['schoolId','proposalId','staffId','approverUid','fromPeriod','toPeriod','appointmentReference','decisionReference','payBasis'];
+function scope(s){if(typeof s!=='string'||!/^\d{9}$/.test(s))fail();return 'schools/'+s+'/';}
+export function salaryBrowserProposal(input,uid){
+ if(!id(uid)||!input||!['fixed','annex7'].includes(input.payBasis))fail();
+ const fixed=input.payBasis==='fixed';
+ if(!exact(input,[...common,...(fixed?['fixedPaisa']:['scaleId','earnedGrades','eligibilityReference'])]))fail();
+ const {schoolId,proposalId,staffId,approverUid,fromPeriod,toPeriod,appointmentReference,decisionReference}=input;
+ scope(schoolId);
+ if(!pid(proposalId)||!id(staffId)||!id(approverUid)||approverUid===uid||!Number.isInteger(fromPeriod)||!Number.isInteger(toPeriod)||fromPeriod<1||toPeriod>12||fromPeriod>toPeriod||!ref(appointmentReference)||!ref(decisionReference))fail();
+ const base={schoolId,fiscalYear:fy,proposalId,makerUid:uid,approverUid,staffId,fromPeriod,toPeriod,appointmentReference,decisionReference};
+ if(fixed){if(!Number.isSafeInteger(input.fixedPaisa)||input.fixedPaisa<1||input.fixedPaisa>1000000000)fail();return {...base,schema:'browser-fixed-salary-proposal-v1',fixedPaisa:input.fixedPaisa};}
+ const scale=TEACHER_SCALE_2083.find(x=>x.id===input.scaleId),g=input.earnedGrades;
+ if(!scale||!Number.isInteger(g)||g<0||g>scale.maxGrades||!ref(input.eligibilityReference))fail();
+ return {...base,schema:'browser-annex7-salary-proposal-v1',scaleId:scale.id,earnedGrades:g,monthlyPaisa:scale.basePaisa+g*scale.gradePaisa,eligibilityReference:input.eligibilityReference};
+}
+export function createBrowserSalaryClient({db,api,verifiedSession}){
+ // A production project cannot be used even if a caller passes a fake session.
+ if(db?.app?.options?.projectId!==project||db?._databaseId?.projectId!==project||typeof verifiedSession!=='function')fail();
+ const check=async(s,role)=>{const u=await verifiedSession();if(u?.schoolId!==s||!id(u.uid)||!['accountant','approver'].includes(u.role)||role&&u.role!==role)fail();return u;};
+ const path=(s,c,p)=>{if(!pid(p))fail();return api.doc(db,scope(s)+c+'/'+p);};
+ const proposals='accounting_salary_browser_proposals',decisions='accounting_salary_browser_decisions';
+ const read=async(s,p)=>{const u=await check(s);const snapshot=await api.getDocFromServer(path(s,proposals,p));const v=snapshot.data();if(!snapshot.exists()||v.schoolId!==s||v.fiscalYear!==fy||v.proposalId!==p||![v.makerUid,v.approverUid].includes(u.uid))fail();const again=await check(s,u.role);if(again.uid!==u.uid)fail();return v;};
+ return Object.freeze({
+  async save(input){const u=await check(input?.schoolId,'accountant');const v=salaryBrowserProposal(input,u.uid);await api.setDoc(path(v.schoolId,proposals,v.proposalId),{...v,createdAt:api.serverTimestamp()});return {proposalId:v.proposalId,proposalStored:true,postingAuthorized:false,paymentAuthorized:false};},
+  read,
+  async review({schoolId,proposalId,decision,reason}){const u=await check(schoolId,'approver');if(!['approve','return'].includes(decision)||typeof reason!=='string'||reason!==reason.trim()||reason.length>300||decision==='return'&&!reason||/[\u0000-\u001f]/.test(reason))fail();const v=await read(schoolId,proposalId);const again=await check(schoolId,'approver');if(again.uid!==u.uid||v.approverUid!==u.uid||v.makerUid===u.uid)fail();await api.setDoc(path(schoolId,decisions,proposalId),{schoolId,fiscalYear:fy,proposalId,makerUid:v.makerUid,approverUid:u.uid,decision,reason,schema:'browser-fixed-salary-decision-v1',createdAt:api.serverTimestamp()});return {proposalId,reviewRecorded:true,profileActivated:false,postingAuthorized:false,paymentAuthorized:false};}
+ });
+}
