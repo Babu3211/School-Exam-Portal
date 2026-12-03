@@ -5,9 +5,20 @@ function bspMember(uid, roles) {
   return m.keys().hasOnly(['schoolId','uid','role','active'])
     && m.schoolId == sid && m.uid == uid && m.active == true && m.role in roles;
 }
+// Single snapshot per dependency: keep the review under the ten-access-call limit.
+function bspGrant(uid, role) {
+  let p = /databases/$(database)/documents/schools/$(sid)/accounting_members/$(uid);
+  let g = get(p).data;
+  return g.keys().hasOnly(['schoolId','uid','role','active'])
+    && g.schoolId == sid && g.uid == uid && g.active == true && g.role == role;
+}
+function bspSchool() {
+  let s = get(schoolPath(sid)).data;
+  return s.id == sid && s.active == true;
+}
 function bspPair(d) {
-  return intakeAccount(d.makerUid) && intakeAccount(d.approverUid) && d.makerUid != d.approverUid
-    && intakeRole(sid,d.makerUid,'accountant') && intakeRole(sid,d.approverUid,'approver')
+  return loggedIn() && intakeAccount(d.makerUid) && intakeAccount(d.approverUid) && d.makerUid != d.approverUid
+    && bspSchool() && bspGrant(d.makerUid,'accountant') && bspGrant(d.approverUid,'approver')
     && bspMember(d.makerUid,['teacher','school_admin']) && bspMember(d.approverUid,['school_admin']);
 }
 function bspOpen() {
