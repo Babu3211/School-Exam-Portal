@@ -57,20 +57,22 @@ export async function calculatePrivateProductionMonthlySalary({auth,db,idToken,r
  return result;
 }
 export async function calculatePrivateProductionSalaryBatch({auth,db,idToken,request,env}){
- if(!exact(request,['schoolId','fiscalYear','expectedRevision','inputs'])||!Array.isArray(request.inputs)||request.inputs.length<1||request.inputs.length>25||Buffer.byteLength(JSON.stringify(request))>262144)fail();
- const {schoolId,fiscalYear,expectedRevision,inputs}=request,scope={schoolId,fiscalYear},seen=new Set(),months=new Set();
+ if(!exact(request,['schoolId','fiscalYear','expectedRevision','inputs'])||!Array.isArray(request.inputs)||request.inputs.length<1||request.inputs.length>100||Buffer.byteLength(JSON.stringify(request))>1048576)fail();
+ const {schoolId,fiscalYear,expectedRevision,inputs}=request,scope={schoolId,fiscalYear},seen=new Set(),months=new Set(),staffIds=new Set();
  for(const input of inputs){
   checkRequest({...scope,expectedRevision,input});
   const key=input.staffId+'|'+input.month;
-  if(seen.has(key))fail();seen.add(key);months.add(input.month);
+  if(seen.has(key))fail();seen.add(key);months.add(input.month);staffIds.add(input.staffId);
  }
- if(months.size>4)fail();
+ if(months.size>4||staffIds.size>25)fail();
  const results=await calculateGroup({auth,db,idToken,scope,expectedRevision,inputs,env});
  const fields=['basicPaisa','allowancePaisa','grossPaisa','deductionPaisa','netPaisa','employerContributionPaisa','totalEmployerCostPaisa'];
- const totals=new Map(),sum=(a,b)=>{const n=a+b;if(!Number.isSafeInteger(n)||n<0)fail();return n;};
+ const totals=new Map(),staffTotals=new Map(),sum=(a,b)=>{const n=a+b;if(!Number.isSafeInteger(n)||n<0)fail();return n;};
  for(const {month,row} of results){
   const t=totals.get(month)??{month,count:0,...Object.fromEntries(fields.map(k=>[k,0]))};t.count++;
   for(const k of fields)t[k]=sum(t[k],row[k]);totals.set(month,t);
+  const v=staffTotals.get(row.staffId)??{staffId:row.staffId,staffName:row.staffName,months:[],...Object.fromEntries(fields.map(k=>[k,0]))};
+  if(v.staffName!==row.staffName)fail();v.months.push(month);for(const k of fields)v[k]=sum(v[k],row[k]);staffTotals.set(row.staffId,v);
  }
- return {format:'smss-private-production-salary-batch-preview-v1',revision:expectedRevision,results,monthlyTotals:[...totals.values()].sort((a,b)=>a.month.localeCompare(b.month)),selectedOnly:true,completePayrollVerified:false,readOnly:true,previewOnly:true,policyEvidenceVerified:false,backupEvidenceVerified:false,statutoryRatesVerified:false,executionAllowed:false,postingAuthorized:false,paymentAuthorized:false};
+ return {format:'smss-private-production-salary-batch-preview-v1',revision:expectedRevision,results,monthlyTotals:[...totals.values()].sort((a,b)=>a.month.localeCompare(b.month)),staffTotals:[...staffTotals.values()].map(v=>({...v,months:v.months.sort()})).sort((a,b)=>a.staffId.localeCompare(b.staffId)),selectedStaffCount:staffIds.size,selectedOnly:true,completePayrollVerified:false,readOnly:true,previewOnly:true,policyEvidenceVerified:false,backupEvidenceVerified:false,statutoryRatesVerified:false,executionAllowed:false,postingAuthorized:false,paymentAuthorized:false};
 }

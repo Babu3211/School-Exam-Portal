@@ -119,3 +119,28 @@ for(const inputs of [[],[batchInput,batchInput],Array(26).fill(batchInput),[batc
 data.delete(paths.receipts+'/draft1');await assert.rejects(()=>calculatePrivateProductionSalaryBatch(batchArgs));data.set(paths.receipts+'/draft1',p.receipt);
 assert.equal(data.get(paths.config).revision,1);
 console.log('PASS private salary batch preview: shared eight reads for two months, per-month totals, bounded selection and duplicate/missing evidence refusal');
+
+assert.equal(batch.staffTotals.length,1);assert.equal(batch.staffTotals[0].netPaisa,4400000);
+const manyStaff=Array.from({length:25},(_,i)=>({id:'staff'+(i+1),schoolId,active:true,name:'Synthetic Teacher '+(i+1),appointment:'permanent'}));
+let manyConfig={...config,staff:manyStaff,profiles:[],revision:0};
+const manyInputs=[];
+for(const s of manyStaff){
+ const currentStaff={...staff,staffId:'E-'+s.id,nameEnglish:s.name};
+ const profileId='draft-'+s.id,profileValue={...profile,id:profileId,staffId:s.id};
+ const draftValue=planPrivateSalaryDraft({request:{...scope,draftId:profileId,profile:profileValue},actorUid:'maker1',school,grant:makerGrant,control,staff:currentStaff,now}).record;
+ const hash=salaryDraftDigest(draftValue);
+ const approval=planSalaryDraftReview({request:{...scope,draftId:profileId,expectedDigest:hash,decision:'approve',reason:''},actorUid:'checker1',school,approverGrant,makerGrant,control,staff:currentStaff,draft:draftValue,now}).record;
+ const planned=planPrivateProductionSalaryConfiguration({...args,request:{...scope,draftId:profileId,expectedDigest:hash,expectedConfigRevision:manyConfig.revision},staff:currentStaff,draft:draftValue,decision:approval,config:manyConfig});
+ manyConfig={...manyConfig,...planned.configPatch};
+ data.set(paths.drafts+'/'+profileId,draftValue);data.set(paths.reviews+'/'+profileId,approval);data.set(paths.receipts+'/'+profileId,planned.receipt);data.set(paths.school+'/staff/'+s.id,currentStaff);
+ for(const month of ['2083-08','2083-09','2083-10','2083-11'])manyInputs.push({...nextInput,staffId:s.id,profileId,month});
+}
+data.set(paths.config,manyConfig);
+const manyArgs={...readArgs,request:{...scope,expectedRevision:25,inputs:manyInputs}};
+const many=await calculatePrivateProductionSalaryBatch(manyArgs);
+assert.equal(reads,104);assert.equal(many.results.length,100);assert.equal(many.selectedStaffCount,25);assert.equal(many.staffTotals.length,25);assert.equal(many.monthlyTotals.length,4);
+for(const t of many.staffTotals){assert.equal(t.months.length,4);assert.equal(t.netPaisa,12000000);}
+for(const t of many.monthlyTotals){assert.equal(t.count,25);assert.equal(t.netPaisa,75000000);}
+await assert.rejects(()=>calculatePrivateProductionSalaryBatch({...manyArgs,request:{...manyArgs.request,inputs:[...manyInputs,manyInputs[0]]}}));
+await assert.rejects(()=>calculatePrivateProductionSalaryBatch({...manyArgs,request:{...manyArgs.request,inputs:[...manyInputs.slice(0,25),{...manyInputs[0],staffId:'extra-staff'}]}}));
+console.log('PASS 25 staff x four months salary batch: 100 rows, 104 shared reads, exact per-staff and per-month totals');
