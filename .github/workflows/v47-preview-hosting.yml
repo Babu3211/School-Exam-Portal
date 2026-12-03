@@ -181,3 +181,5 @@ jobs:
 # Teacher workflow: automatically revalidate configured assigned subjects on class/term change, preserve explicit draft validation and saving. Existing isolated browser and security checks must pass before preview refresh.
 
 # Teacher duty-only menus and class selectors: fail closed without verified current assignments; retain existing write-denial and assignment security rules. Browser acceptance required before preview refresh.
+
+# Empty-duty account acceptance: show an explanatory notice without granting any module; verify new subject-only assignment after activation.
