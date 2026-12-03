@@ -23,3 +23,6 @@ The single monthly rule exceeded Firestore's 1,000 expression budget in CI 47112
 
 ## Recoverable direct monthly transport
 The new demo-only SDK adapter prevalidates every group and final total, reads the exact approved salary proposal, saves deterministic group IDs and the matching summary, then verifies the server receipt. An explicit repeated Save resumes only byte-equivalent semantic content (excluding the server timestamp); a conflicting existing group, permission failure or incomplete receipt stops the operation. The emulator exercises interruption after the first group, changed payload refusal and exact replay. This supports resuming identical data, not correcting an erroneous immutable group or authorizing payroll posting.
+
+### Further expression-budget reduction
+CI 47112967279 rejected valid group creation because the full previously verified salary scale evaluator and component evaluator exceeded the 1,000-expression limit. The group path now relies on the immutable validated proposal and decision schema, exact scope, actor and month, while retaining exact base amount and individual component checks. Only the selected component branch is evaluated; component values are captured in a local list before validation and addition. No production release or removal of role checks. A successful emulator run is required before claiming resolution.

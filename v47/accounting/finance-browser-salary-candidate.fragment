@@ -110,55 +110,22 @@ match /accounting_salary_browser_decisions/{pid} {
 // Monthly full-period amount proposal, not a payable record. One staff/month per year.
 function bsmMoney(v) { return v is int && v >= 0 && v <= 1000000000; }
 function bsmearnings(m,total) {
+  let v = [m.get('incentive',0),m.get('dearness',0),m.get('headship',0),m.get('local',0),m.get('festival',0),m.get('dress',0),m.get('technical',0),m.get('arrears',0),m.get('municipalTopup',0),m.get('provinceTopup',0),m.get('schoolTopup',0),m.get('otherEarning',0)];
   return m is map && m.keys().hasOnly(['incentive','dearness','headship','local','festival','dress','technical','arrears','municipalTopup','provinceTopup','schoolTopup','otherEarning'])
-    && bsmMoney(m.get('incentive',0))
-    && bsmMoney(m.get('dearness',0))
-    && bsmMoney(m.get('headship',0))
-    && bsmMoney(m.get('local',0))
-    && bsmMoney(m.get('festival',0))
-    && bsmMoney(m.get('dress',0))
-    && bsmMoney(m.get('technical',0))
-    && bsmMoney(m.get('arrears',0))
-    && bsmMoney(m.get('municipalTopup',0))
-    && bsmMoney(m.get('provinceTopup',0))
-    && bsmMoney(m.get('schoolTopup',0))
-    && bsmMoney(m.get('otherEarning',0))
-    && total == m.get('incentive',0) + m.get('dearness',0) + m.get('headship',0) + m.get('local',0) + m.get('festival',0) + m.get('dress',0) + m.get('technical',0) + m.get('arrears',0) + m.get('municipalTopup',0) + m.get('provinceTopup',0) + m.get('schoolTopup',0) + m.get('otherEarning',0);
+    && bsmMoney(v[0]) && bsmMoney(v[1]) && bsmMoney(v[2]) && bsmMoney(v[3]) && bsmMoney(v[4]) && bsmMoney(v[5]) && bsmMoney(v[6]) && bsmMoney(v[7]) && bsmMoney(v[8]) && bsmMoney(v[9]) && bsmMoney(v[10]) && bsmMoney(v[11])
+    && total == v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10] + v[11];
 }
 function bsmdeductions(m,total) {
+  let v = [m.get('tax',0),m.get('pfEmployee',0),m.get('pensionEmployee',0),m.get('ssfEmployee',0),m.get('cit',0),m.get('savingsGrowthEmployee',0),m.get('citPensionEmployee',0),m.get('teacherInsuranceEmployee',0),m.get('insuranceEmployee',0),m.get('healthInsuranceEmployee',0),m.get('accidentInsuranceEmployee',0),m.get('loan',0),m.get('pfLoan',0),m.get('citLoan',0),m.get('ssfLoan',0),m.get('otherDeduction',0)];
   return m is map && m.keys().hasOnly(['tax','pfEmployee','pensionEmployee','ssfEmployee','cit','savingsGrowthEmployee','citPensionEmployee','teacherInsuranceEmployee','insuranceEmployee','healthInsuranceEmployee','accidentInsuranceEmployee','loan','pfLoan','citLoan','ssfLoan','otherDeduction'])
-    && bsmMoney(m.get('tax',0))
-    && bsmMoney(m.get('pfEmployee',0))
-    && bsmMoney(m.get('pensionEmployee',0))
-    && bsmMoney(m.get('ssfEmployee',0))
-    && bsmMoney(m.get('cit',0))
-    && bsmMoney(m.get('savingsGrowthEmployee',0))
-    && bsmMoney(m.get('citPensionEmployee',0))
-    && bsmMoney(m.get('teacherInsuranceEmployee',0))
-    && bsmMoney(m.get('insuranceEmployee',0))
-    && bsmMoney(m.get('healthInsuranceEmployee',0))
-    && bsmMoney(m.get('accidentInsuranceEmployee',0))
-    && bsmMoney(m.get('loan',0))
-    && bsmMoney(m.get('pfLoan',0))
-    && bsmMoney(m.get('citLoan',0))
-    && bsmMoney(m.get('ssfLoan',0))
-    && bsmMoney(m.get('otherDeduction',0))
-    && total == m.get('tax',0) + m.get('pfEmployee',0) + m.get('pensionEmployee',0) + m.get('ssfEmployee',0) + m.get('cit',0) + m.get('savingsGrowthEmployee',0) + m.get('citPensionEmployee',0) + m.get('teacherInsuranceEmployee',0) + m.get('insuranceEmployee',0) + m.get('healthInsuranceEmployee',0) + m.get('accidentInsuranceEmployee',0) + m.get('loan',0) + m.get('pfLoan',0) + m.get('citLoan',0) + m.get('ssfLoan',0) + m.get('otherDeduction',0);
+    && bsmMoney(v[0]) && bsmMoney(v[1]) && bsmMoney(v[2]) && bsmMoney(v[3]) && bsmMoney(v[4]) && bsmMoney(v[5]) && bsmMoney(v[6]) && bsmMoney(v[7]) && bsmMoney(v[8]) && bsmMoney(v[9]) && bsmMoney(v[10]) && bsmMoney(v[11]) && bsmMoney(v[12]) && bsmMoney(v[13]) && bsmMoney(v[14]) && bsmMoney(v[15])
+    && total == v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10] + v[11] + v[12] + v[13] + v[14] + v[15];
 }
 function bsmemployer(m,total) {
+  let v = [m.get('pfEmployer',0),m.get('pensionEmployer',0),m.get('ssfEmployer',0),m.get('insuranceEmployer',0),m.get('teacherInsuranceEmployer',0),m.get('savingsGrowthEmployer',0),m.get('citPensionEmployer',0),m.get('healthInsuranceEmployer',0),m.get('accidentInsuranceEmployer',0),m.get('gratuityEmployer',0),m.get('otherEmployer',0)];
   return m is map && m.keys().hasOnly(['pfEmployer','pensionEmployer','ssfEmployer','insuranceEmployer','teacherInsuranceEmployer','savingsGrowthEmployer','citPensionEmployer','healthInsuranceEmployer','accidentInsuranceEmployer','gratuityEmployer','otherEmployer'])
-    && bsmMoney(m.get('pfEmployer',0))
-    && bsmMoney(m.get('pensionEmployer',0))
-    && bsmMoney(m.get('ssfEmployer',0))
-    && bsmMoney(m.get('insuranceEmployer',0))
-    && bsmMoney(m.get('teacherInsuranceEmployer',0))
-    && bsmMoney(m.get('savingsGrowthEmployer',0))
-    && bsmMoney(m.get('citPensionEmployer',0))
-    && bsmMoney(m.get('healthInsuranceEmployer',0))
-    && bsmMoney(m.get('accidentInsuranceEmployer',0))
-    && bsmMoney(m.get('gratuityEmployer',0))
-    && bsmMoney(m.get('otherEmployer',0))
-    && total == m.get('pfEmployer',0) + m.get('pensionEmployer',0) + m.get('ssfEmployer',0) + m.get('insuranceEmployer',0) + m.get('teacherInsuranceEmployer',0) + m.get('savingsGrowthEmployer',0) + m.get('citPensionEmployer',0) + m.get('healthInsuranceEmployer',0) + m.get('accidentInsuranceEmployer',0) + m.get('gratuityEmployer',0) + m.get('otherEmployer',0);
+    && bsmMoney(v[0]) && bsmMoney(v[1]) && bsmMoney(v[2]) && bsmMoney(v[3]) && bsmMoney(v[4]) && bsmMoney(v[5]) && bsmMoney(v[6]) && bsmMoney(v[7]) && bsmMoney(v[8]) && bsmMoney(v[9]) && bsmMoney(v[10])
+    && total == v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10];
 }
 function bsmMonthKey(staff,period) {
   return '2083-84-' + staff + '-' + ['01','02','03','04','05','06','07','08','09','10','11','12'][period-1];
@@ -174,10 +141,13 @@ function bsmScope(d,mid) {
     && intakeAccount(d.staffId) && d.period is int && d.period >= 1 && d.period <= 12
     && mid == bsmMonthKey(d.staffId,d.period) && intakeId(d.proposalId);
 }
+// Proposal and decision are create-only, schema-validated records. Reuse their
+// verified scope and amounts, not the complete scale-table evaluator.
 function bsmApproved(d,p,r) {
   return p.schoolId == sid && p.fiscalYear == d.fiscalYear && p.proposalId == d.proposalId
     && p.staffId == d.staffId && p.makerUid == d.makerUid && p.approverUid == d.approverUid
-    && d.period >= p.fromPeriod && d.period <= p.toPeriod && bspPay(p)
+    && d.period >= p.fromPeriod && d.period <= p.toPeriod
+    && p.schema in ['browser-fixed-salary-proposal-v1','browser-annex7-salary-proposal-v1']
     && r.schoolId == sid && r.fiscalYear == d.fiscalYear && r.proposalId == d.proposalId
     && r.makerUid == d.makerUid && r.approverUid == d.approverUid && r.decision == 'approve'
     && r.schema == 'browser-fixed-salary-decision-v1';
@@ -191,12 +161,16 @@ function bsmGroupPath(mid,kind) {
 function bsmGroupAmounts(d,p) {
   return d.basePlusGradePaisa is int
     && d.basePlusGradePaisa == (p.schema == 'browser-fixed-salary-proposal-v1' ? p.fixedPaisa : p.monthlyPaisa)
-    && d.totalPaisa is int
-    && ((d.kind == 'earnings' && bsmearnings(d.values,d.totalPaisa)
-      && (d.values.get('incentive',0)==0 || p.schema == 'browser-annex7-salary-proposal-v1'))
-    || (d.kind == 'deductions' && bsmdeductions(d.values,d.totalPaisa)
-      && !(d.values.get('cit',0)>0 && d.values.get('savingsGrowthEmployee',0)>0))
-    || (d.kind == 'employer' && bsmemployer(d.values,d.totalPaisa)));
+    && d.totalPaisa is int;
+}
+function bsmGroupKind(d,p) {
+  return d.kind == 'earnings'
+    ? bsmearnings(d.values,d.totalPaisa)
+      && (d.values.get('incentive',0)==0 || p.schema == 'browser-annex7-salary-proposal-v1')
+    : d.kind == 'deductions'
+      ? bsmdeductions(d.values,d.totalPaisa)
+        && !(d.values.get('cit',0)>0 && d.values.get('savingsGrowthEmployee',0)>0)
+      : d.kind == 'employer' && bsmemployer(d.values,d.totalPaisa);
 }
 match /accounting_salary_browser_month_groups/{gid} {
   function validGroup() {
@@ -207,7 +181,7 @@ match /accounting_salary_browser_month_groups/{gid} {
       && d.schema == 'browser-salary-month-group-v1' && d.createdAt == request.time
       && gid == d.monthId + '-' + d.kind && d.makerUid == request.auth.uid
       && bsmScope(d,d.monthId) && bsmApproved(d,p,r)
-      && bsmGroupAmounts(d,p) && intakeText(d.reference,160)
+      && bsmGroupAmounts(d,p) && bsmGroupKind(d,p) && intakeText(d.reference,160)
       && bspPair(d) && bspOpen() && bspStaff(d.staffId);
   }
   allow create: if loggedIn() && validGroup();
