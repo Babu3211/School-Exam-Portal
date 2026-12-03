@@ -219,3 +219,5 @@ jobs:
 # Owner priority: V47 portal release first. Recheck isolated portal preview after restoring shared V46 importer paths.
 
 # Validate current dashboard release notice and configured Mark Entry Ledger identity alignment, V47 preview only.
+
+# Preserve the existing shared-session help contract while clarifying ledger navigation.
