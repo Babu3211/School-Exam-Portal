@@ -43,8 +43,11 @@ try{
  const readAssignment=()=>readSalaryDraftAssignment({schoolId,uid:makerUid,currentUid:()=>makerUid,readDocument:async path=>{const snap=await getDocFromServer(doc(mk,path));return snap.exists()?snap.data():null;}});
  assert.equal((await readAssignment()).approverUid,approverUid);
  await assertFails(getDoc(doc(hd,assignmentPath)));await assertFails(updateDoc(doc(mk,assignmentPath),{active:false}));await assertFails(getDocs(collection(mk,root+'accounting_salary_draft_access')));
- await write(root+'members/'+makerUid,member(makerUid,'teacher'));await assert.rejects(readAssignment);await assert.rejects(()=>maker.save(profile,context));
- await write(root+'members/'+makerUid,member(makerUid,'school_admin'));
+ await write(root+'members/'+makerUid,member(makerUid,'viewer'));await assert.rejects(readAssignment);await assert.rejects(()=>maker.save(profile,context));
+ await write(root+'members/'+makerUid,member(makerUid,'teacher'));assert.equal((await readAssignment()).approverUid,approverUid);
+ await assertFails(setDoc(doc(mk,root+'staff/unauthorized'),{schoolId,name:'SYNTHETIC'}));
+ await assertFails(updateDoc(doc(mk,root+'members/'+makerUid),{role:'school_admin'}));
+ // The entire remaining save, read and review scenario uses a teacher maker.
  const save=createFullSalaryFormDraftSaver({client:maker,schoolId,approverUid,loadStaff});
  const reconcile=createFullSalaryFormDraftSaver({client:maker,schoolId,approverUid,loadStaff,readOnly:true});
  const receipt=await save(profile,proposalId);assert.equal(receipt.draftStored,true);assert.equal(receipt.profileActivated,false);assert.equal(receipt.postingAuthorized,false);

@@ -11,7 +11,7 @@ assert.deepEqual(names,['accounting_members','accounting_years','accounting_audi
 const allows=fragment.split('\n').filter(l=>/^\s*allow /.test(l)&&!l.includes('if false;'));
 assert.equal(allows.length,6);
 const demo=read('./finance-browser-salary-candidate.fragment'),access=read('./finance-access-rules.fragment');
-assert.ok(fragment.includes('bfpAssigned(d) && bspMember(d.makerUid,'));assert.ok(fragment.includes('allow list, create, update, delete: if false;'));assert.ok(fragment.includes('request.auth.uid == uid && bfpAccessValid(resource.data,uid)'));
+assert.ok(fragment.includes('bfpAssigned(d) && bspStaff(d.staffId)'));assert.ok(fragment.includes("bspMember(d.makerUid,['teacher','school_admin']) && bspMember(d.approverUid,['school_admin'])"));assert.ok(fragment.includes('allow list, create, update, delete: if false;'));assert.ok(fragment.includes('request.auth.uid == uid && bfpAccessValid(resource.data,uid)'));
 for(const k of ['serverFinancialValidation','profileActivated','postingAuthorized','paymentAuthorized','deploymentAuthorized'])assert.equal(result.manifest[k],false);
 assert.equal(result.manifest.ledgerLocked,true);assert.deepEqual(result,buildFullDraftReleaseCandidate(input));
 assert.throws(()=>buildFullDraftReleaseCandidate({...input,baseRules:result.rules}));
