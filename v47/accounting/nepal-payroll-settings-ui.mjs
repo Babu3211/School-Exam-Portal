@@ -6,6 +6,11 @@ import {findSalaryScaleForMonth} from './salary-scale-revisions.mjs';
 const el=id=>document.getElementById(id),val=id=>el(id).value,fmt=p=>(p/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const months=['श्रावण','भाद्र','आश्विन','कार्तिक','मंसिर','पौष','माघ','फाल्गुन','चैत्र','वैशाख','जेठ','असार'].map((name,i)=>({id:(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0'),name}));
+// Reference-style shortcuts use the same validated component rows and save operation.
+export const REFERENCE_PROFILE_SHORTCUTS=Object.freeze([
+ ['dearness','महँगी भत्ता'],['headship','प्र.अ. भत्ता'],['local','स्थानीय भत्ता'],['otherEarning','अन्य भत्ता'],
+ ['pfEmployee','क.सं.कोष कर्मचारी'],['pfEmployer','क.सं.कोष संस्था'],['teacherInsuranceEmployee','शिक्षक बीमा कर्मचारी'],['teacherInsuranceEmployer','शिक्षक बीमा संस्था'],['savingsGrowthEmployee','ना.ल.कोष / बचत वृद्धि'],['citPensionEmployee','नागरिक पेन्सन'],['ssfEmployee','सामाजिक सुरक्षा कोष'],['tax','सामाजिक सुरक्षा कर / TDS'],['loan','पेश्की कट्टी'],['otherDeduction','अन्य कट्टी']
+].map(Object.freeze));
 const statusNames={draft:'मस्यौदा',submitted:'पेश गरिएको',returned:'फिर्ता',approved:'स्वीकृत'};
 export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=false,staffScaleHints={},saveBrowserProposal=null}){
  const root=el('payrollSettings');root.innerHTML=`<summary>Payroll Settings — तलब सेटिङ २०८३/८४</summary>
@@ -21,7 +26,7 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
  <label id="psScaleField">तह तथा श्रेणी<select id="psScale"></select></label><label id="psGradeField">प्राप्त ग्रेड<input id="psGrade" type="number" min="0" value="0"></label><label id="psEligibilityField">सरकारी तलबमान लागू हुने प्रमाण<input id="psEligibility" maxlength="300"></label>
  <label id="psFixedField" hidden>मासिक निश्चित तलब रु.<input id="psFixed" inputmode="decimal"></label>
  <label id="psIncentiveField">प्रोत्साहन भत्ता<select id="psIncentive"><option value="no">लागू छैन</option><option value="yes">प्रमाणअनुसार लागू</option></select></label><label id="psIncentiveRefField" hidden>प्रोत्साहन लागू हुने प्रमाण<input id="psIncentiveRef" maxlength="300"></label>
- </div><p id="psBase"></p><details id="psCategoryTemplates" hidden><summary>कर्मचारी वर्गको तलबमान — तालिका</summary><p>कर्मचारी वर्गअनुसार मूल तलब र पालिका, प्रदेश, विद्यालयको थप रकम एउटै तालिकामा मिलाउनुहोस्। प्रमाण नदिई रकम लागू हुँदैन। नमुना मात्र।</p><div class="salary-table-wrap" tabindex="0" aria-label="कर्मचारी वर्गगत तलबमान"><table class="salary-table"><thead><tr><th>वर्ग</th><th>मूल तलब रु.</th><th>पालिका थप रु.</th><th>प्रदेश थप रु.</th><th>विद्यालय थप रु.</th><th>निर्णय प्रमाण</th></tr></thead><tbody id="psTemplateRows"></tbody></table></div><div class="actions"><button type="button" id="psTemplateSave">वर्गगत तलबमान सुरक्षित (नमुना)</button><button type="button" id="psTemplateApply">छानिएको कर्मचारीमा लागू गर्नुहोस्</button></div><p id="psTemplateStatus" role="status"></p></details><h3>भत्ता तथा कट्टी (प्रमाणअनुसार)</h3><details id="psComponentCatalog" hidden><summary>सबै भत्ता, कट्टी र कोष शीर्षक</summary><p>लागू हुने शीर्षक मात्र छान्नुहोस्। ग्रेड र प्रोत्साहन माथिको सेटिङबाट गणना हुन्छ। कुनै दर आफैँ लागू हुँदैन।</p><div class="salary-table-wrap" tabindex="0"><table class="salary-table"><thead><tr><th>शीर्षक</th><th>प्रकार</th><th>कार्य</th></tr></thead><tbody id="psComponentRows"></tbody></table></div></details><div class="actions"><button type="button" id="psAddMunicipal">पालिका थप तलब</button><button type="button" id="psAddProvince">प्रदेश थप तलब</button><button type="button" id="psAddSchool">विद्यालय थप तलब</button></div><div id="psRules"></div><div class="actions"><button type="button" id="psAddRule">शीर्षक थप्नुहोस्</button></div>
+ </div><p id="psBase"></p><details id="psCategoryTemplates" hidden><summary>कर्मचारी वर्गको तलबमान — तालिका</summary><p>कर्मचारी वर्गअनुसार मूल तलब र पालिका, प्रदेश, विद्यालयको थप रकम एउटै तालिकामा मिलाउनुहोस्। प्रमाण नदिई रकम लागू हुँदैन। नमुना मात्र।</p><div class="salary-table-wrap" tabindex="0" aria-label="कर्मचारी वर्गगत तलबमान"><table class="salary-table"><thead><tr><th>वर्ग</th><th>मूल तलब रु.</th><th>पालिका थप रु.</th><th>प्रदेश थप रु.</th><th>विद्यालय थप रु.</th><th>निर्णय प्रमाण</th></tr></thead><tbody id="psTemplateRows"></tbody></table></div><div class="actions"><button type="button" id="psTemplateSave">वर्गगत तलबमान सुरक्षित (नमुना)</button><button type="button" id="psTemplateApply">छानिएको कर्मचारीमा लागू गर्नुहोस्</button></div><p id="psTemplateStatus" role="status"></p></details><h3>भत्ता तथा कट्टी (प्रमाणअनुसार)</h3>${sampleOnly?'<div id="psReferenceQuickFields" class="actions" aria-label="भत्ता तथा कट्टी छिटो थप्नुहोस्"></div><p>शीर्षक थिचेर रकम वा प्रतिशत र निर्णय प्रमाण राख्नुहोस्। एउटै शीर्षक दोहोर्‍याएर नथप्नुहोस्।</p>':''}<details id="psComponentCatalog" hidden><summary>सबै भत्ता, कट्टी र कोष शीर्षक</summary><p>लागू हुने शीर्षक मात्र छान्नुहोस्। ग्रेड र प्रोत्साहन माथिको सेटिङबाट गणना हुन्छ। कुनै दर आफैँ लागू हुँदैन।</p><div class="salary-table-wrap" tabindex="0"><table class="salary-table"><thead><tr><th>शीर्षक</th><th>प्रकार</th><th>कार्य</th></tr></thead><tbody id="psComponentRows"></tbody></table></div></details><div class="actions"><button type="button" id="psAddMunicipal">पालिका थप तलब</button><button type="button" id="psAddProvince">प्रदेश थप तलब</button><button type="button" id="psAddSchool">विद्यालय थप तलब</button></div><div id="psRules"></div><div class="actions"><button type="button" id="psAddRule">शीर्षक थप्नुहोस्</button></div>
  <div class="actions"><button id="psSave" type="submit">तलब सेटिङ सुरक्षित गर्नुहोस्</button><button id="psCancel" type="button" hidden>रद्द गर्नुहोस्</button></div></form>
  <p id="psMessage" role="status"></p><div id="psRows"></div>`;
  let page=null,edit=null,catalog=null,selectedStaff=null;const templates=new Map();el('psCategoryTemplates').hidden=!sampleOnly;el('psComponentCatalog').hidden=!sampleOnly;
@@ -47,7 +52,7 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
   el('psFixed').required=!govt;el('psScale').required=govt;el('psEligibility').required=govt;el('psIncentiveRef').required=govt&&val('psIncentive')==='yes';
   el('psGrade').max=String(scale?.maxGrades??0);
   const grade=Number(val('psGrade'));const hint=suggestedPayBasis(val('psAppointment'));el('psPayHint').textContent=hint?'यस वर्गमा निर्णयअनुसार निश्चित तलब र पालिका/प्रदेश/विद्यालय थप रकम राख्न सकिन्छ।':'लागू हुने प्रमाणअनुसार सरकारी तलबमान वा निश्चित रकम छान्नुहोस्।';
-  el('psBase').textContent=govt&&scale&&Number.isInteger(grade)&&grade>=0&&grade<=scale.maxGrades?'सुरु तलब रु. '+fmt(scale.basePaisa)+' · ग्रेडसहित रु. '+fmt(scale.basePaisa+grade*scale.gradePaisa)+(sampleOnly&&scale.revision?' · संशोधन '+scale.revision:''):'';
+  el('psBase').textContent=govt&&scale&&Number.isInteger(grade)&&grade>=0&&grade<=scale.maxGrades?'तलब स्केल रु. '+fmt(scale.basePaisa)+' · ग्रेड दर रु. '+fmt(scale.gradePaisa)+' · ग्रेड रकम रु. '+fmt(grade*scale.gradePaisa)+' · ग्रेडसहित रु. '+fmt(scale.basePaisa+grade*scale.gradePaisa)+(sampleOnly&&scale.revision?' · संशोधन '+scale.revision:''):'';
  }
  function ruleRow(rule={}){
   if(el('psRules').children.length>=40)return;
@@ -76,7 +81,7 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
    page=data;catalog=data.role==='accountant'?data:null;clearForm();
    if(catalog){const kinds=Object.entries(catalog.appointments).map(([id,name])=>({id,name}));options('psStaff',catalog.staff);options('psAppointment',kinds);options('psStaffFilter',[{id:'',name:'सबै शिक्षक / कर्मचारी'},...kinds],'');if(sampleOnly)renderTemplates();options('psScale',catalog.scales);options('psFrom',months,'2083-04');options('psTo',months,'2084-03');syncAppointment();}
    el('psForm').hidden=!(catalog&&data.yearStatus==='open'&&data.view==='own');
-   render();if(sampleOnly&&catalog){renderStaffMaster();renderComponentCatalog();}el('psMessage').textContent='तलब सेटिङ खुल्यो।';
+   render();if(sampleOnly&&catalog){renderStaffMaster();renderComponentCatalog();renderReferenceQuickFields();}el('psMessage').textContent='तलब सेटिङ खुल्यो।';
   }catch{page=null;catalog=null;el('psForm').hidden=true;el('psStaffMaster').hidden=true;el('psStaffMasterRows').replaceChildren();el('psRows').replaceChildren();el('psMessage').textContent='तलब सेटिङ उपलब्ध भएन वा अनुमति फेरियो।';}
   finally{lock(false);buttonState();}
  }
@@ -96,6 +101,21 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
    const td=node('td'),button=node('button',r?'सच्याउनुहोस्':'सेटिङ गर्नुहोस्');button.type='button';button.addEventListener('click',()=>openStaff(person,r));td.append(node('small',r?'नमुना मस्यौदा':'सेटिङ बाँकी'),button);tr.append(td);root.append(tr);
   }
   el('psMasterCount').textContent='देखिएका '+shown+' / '+catalog.staff.length+' · नमुना सेटिङ '+rows.size+' · बाँकी '+(catalog.staff.length-rows.size);
+ }
+ function renderReferenceQuickFields(){
+  if(!sampleOnly||!catalog)return;
+  const host=el('psReferenceQuickFields');host.replaceChildren();
+  for(const [id,label] of REFERENCE_PROFILE_SHORTCUTS){
+   if(!catalog.components.some(c=>c.id===id))continue;
+   const b=node('button',label);b.type='button';b.dataset.referenceComponent=id;
+   b.addEventListener('click',()=>{
+    if(!catalog||isBusy())return;
+    const existing=[...el('psRules').children].find(row=>row.querySelector('[data-field="component"]').value===id&&!row.querySelector('[data-field="month"]').value);
+    if(existing){existing.querySelector('[data-field="amount"]').focus();return;}
+    ruleRow({componentId:id,method:'fixed',prorate:false});
+    el('psRules').lastElementChild?.querySelector('[data-field="amount"]')?.focus();
+   });host.append(b);
+  }
  }
  function renderComponentCatalog(){
   const root=el('psComponentRows');root.replaceChildren();
