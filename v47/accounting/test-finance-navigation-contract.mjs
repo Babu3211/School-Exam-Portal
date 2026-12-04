@@ -11,14 +11,20 @@ const mainAccounting=capture(index,/href="\.\/accounting\/dashboard-preview\.htm
 const salaryNav=salaryHtml.match(/<nav id="salarySubmenu"[\s\S]*?<\/nav>/)[0];
 const salary=capture(salaryNav,/data-salary-view="([^"]+)"/g);
 unique(salary);unique(mainAccounting);
-const referenceRoutes=['reference-dashboard','staff','scale','reference-import','monthly','salary-sheet','monthly-advance','paid-period','restricted-epfFatwari','restricted-insuranceFatwari','reference-cit','reference-tds','bank-letter','reference-school','reference-backup'];
+const referenceRoutes=['staff','scale','reference-import','monthly','salary-sheet','monthly-advance','paid-period','restricted-epfFatwari','restricted-insuranceFatwari','reference-cit','reference-tds','bank-letter','reference-backup'];
 assert.deepEqual(mainSalary,referenceRoutes);
-assert.match(salaryJs,/salaryMenu\.replaceChildren\(primary,forms\)/);
+// Shared portal dashboard/profile are not duplicated in salary navigation.
+assert.equal(mainSalary.length,13);
+assert.match(salaryJs,/function openDefault\(\)\{salaryView\('staff',false\);\}/);
+assert.match(index,/Salary Scale Setup<span lang="ne" class="salary-menu-ne">तलबमान निर्धारण/);
+assert.match(salaryJs,/scale:\['Salary Scale Setup','तलबमान निर्धारण'\]/);
+assert.doesNotMatch(index,/Salary Scale Settings<span/);
+assert.match(salaryJs,/salaryMenu\.replaceChildren\(\.\.\.primaryRoutes,\.\.\.formRoutes\)/);
 assert.match(salaryJs,/const routes=new Map\(\[\.\.\.legacyRoutes,\.\.\.visibleRoutes\]\)/);
 const primarySource=salaryJs.match(/const primaryRoutes=\[([\s\S]*?)\];/)[1],formsSource=salaryJs.match(/const formRoutes=\[([\s\S]*?)\];/)[1];
 assert.deepEqual(capture(primarySource+','+formsSource,/(?:makeRoute|findRoute)\('([^']+)'/g),referenceRoutes);
 for(const route of referenceRoutes)assert.ok(salary.includes(route)||salaryJs.includes("makeRoute('"+route+"'")||salaryJs.includes("dataset.salaryView='"+route+"'"),'missing route '+route);
-assert.doesNotMatch(salaryJs,/salaryMenu\.replaceChildren\(primary,forms,advanced\)/);
+assert.doesNotMatch(salaryJs,/salaryMenu\.replaceChildren\(primary,forms|formsSummary|primarySummary/);
 const components=capture(componentJs.slice(componentJs.indexOf('PAYROLL_COMPONENTS=Object.freeze'),componentJs.indexOf('export const FUNDING_TYPES')),/\['([^']+)','[^']+','(?:earning|deduction|employerContribution)'\]/g);
 assert.equal(components.length,40);assert.deepEqual(sorted(salary.filter(x=>x.startsWith('component-')).map(x=>x.slice(10))),sorted(components));
 const sectionLine=salaryJs.match(/const salarySections=\{([^\n]+)\};/)[1];

@@ -1,4 +1,5 @@
 // Direct Firestore Web SDK candidate; demo-only until independent release approval.
+import {prepareFullSalaryProfileProposal} from './finance-browser-salary-form-bridge.mjs';
 import {TEACHER_SCALE_2083} from './nepal-payroll-2083.mjs';
 const project='demo-smss-v47-accounting',fy='2083/84';
 const fail=()=>{throw Error('तलब प्रस्ताव वा अनुमति मिलेन।');};
@@ -32,5 +33,30 @@ export function createBrowserSalaryClient({db,api,verifiedSession}){
   async save(input){const u=await check(input?.schoolId,'accountant');const v=salaryBrowserProposal(input,u.uid);await api.setDoc(path(v.schoolId,proposals,v.proposalId),{...v,createdAt:api.serverTimestamp()});return {proposalId:v.proposalId,proposalStored:true,postingAuthorized:false,paymentAuthorized:false};},
   read,
   async review({schoolId,proposalId,decision,reason}){const u=await check(schoolId,'approver');if(!['approve','return'].includes(decision)||typeof reason!=='string'||reason!==reason.trim()||reason.length>300||decision==='return'&&!reason||/[\u0000-\u001f]/.test(reason))fail();const v=await read(schoolId,proposalId);const again=await check(schoolId,'approver');if(again.uid!==u.uid||v.approverUid!==u.uid||v.makerUid===u.uid)fail();await api.setDoc(path(schoolId,decisions,proposalId),{schoolId,fiscalYear:fy,proposalId,makerUid:v.makerUid,approverUid:u.uid,decision,reason,schema:'browser-fixed-salary-decision-v1',createdAt:api.serverTimestamp()});return {proposalId,reviewRecorded:true,profileActivated:false,postingAuthorized:false,paymentAuthorized:false};}
+ });
+}
+
+// Store full draft input for review, never an active salary profile. The
+// emulator rules validate the envelope, not the JSON's financial semantics.
+export function createFullSalaryDraftInboxClient({db,api,verifiedSession}){
+ if(db?.app?.options?.projectId!==project||db?._databaseId?.projectId!==project||typeof verifiedSession!=='function')fail();
+ const check=async(s,role)=>{scope(s);const u=await verifiedSession();if(u?.schoolId!==s||!id(u.uid)||!['accountant','approver'].includes(u.role)||role&&u.role!==role)fail();return u;};
+ const path=(s,p)=>{if(!pid(p))fail();return api.doc(db,scope(s)+'accounting_salary_full_profile_inbox/'+p);};
+ const readRaw=async(s,p)=>{const u=await check(s);const snapshot=await api.getDocFromServer(path(s,p)),v=snapshot.data();if(!snapshot.exists()||v.schema!=='browser-full-salary-inbox-v1'||v.schoolId!==s||v.fiscalYear!==fy||v.proposalId!==p||![v.makerUid,v.approverUid].includes(u.uid)||typeof v.profileJson!=='string'||v.profileJson.length>48000)fail();const again=await check(s,u.role);if(again.uid!==u.uid)fail();return v;};
+ return Object.freeze({
+  async save(profile,{schoolId,staff,approverUid,proposalId}){
+   const u=await check(schoolId,'accountant'),prepared=prepareFullSalaryProfileProposal(profile,{schoolId,staff,makerUid:u.uid,approverUid,proposalId});
+   const profileJson=JSON.stringify(prepared.proposal.profile);if(profileJson.length>48000)fail();
+   const draft={schema:'browser-full-salary-inbox-v1',schoolId,fiscalYear:fy,proposalId,makerUid:u.uid,approverUid,staffId:profile.staffId,profileJson};
+   await api.setDoc(path(schoolId,proposalId),{...draft,createdAt:api.serverTimestamp()});
+   const stored=await readRaw(schoolId,proposalId);if(!Object.keys(draft).every(k=>stored[k]===draft[k]))fail();
+   return {proposalId,draftStored:true,proposalStored:false,serverFinancialValidation:false,profileActivated:false,postingAuthorized:false,paymentAuthorized:false};
+  },
+  async read(s,p,staff){
+   const v=await readRaw(s,p);if(v.staffId!==staff?.id)fail();
+   let profile;try{profile=JSON.parse(v.profileJson);}catch{fail();}
+   const prepared=prepareFullSalaryProfileProposal(profile,{schoolId:s,staff,makerUid:v.makerUid,approverUid:v.approverUid,proposalId:p});
+   return {...prepared,draftStored:true,serverFinancialValidation:false};
+  }
  });
 }
