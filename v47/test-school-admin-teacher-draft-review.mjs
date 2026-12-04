@@ -268,3 +268,25 @@ assert.match(ui,/savePrivateClassReview\(\{\.\.\.args,confirmed:true,expectedDra
 assert.match(ui,/loadCurrentPrivateClassReview\(args\)/);
 assert.doesNotMatch(ui,/commitTrustedOfficialClassPublication|stageTrustedClassMarks|runSavedClassPublication/);
 console.log('PASS same-page explicit Admin private review wiring, matching draft only, no official publication');
+
+{
+ const f=fixture(),root='schools/'+schoolId;
+ f.data.get(root+'/subjects/'+subjectId).name='Optional II Computer';
+ f.data.set(root+'/subjects/other',{schoolId,class:classId,active:true,name:'Optional II Other'});
+ for(const id of studentIds)f.data.get(root+'/students/'+id).optionalSubject2=id==='s3'?'Optional II Other':'Optional II Computer';
+ const stored=f.data.get(draftPath);
+ stored.entries=stored.entries.slice(0,2);stored.rosterCount=2;
+ f.args.api.getDocFromServer=f.args.api.getDoc;
+ const studentsRead=f.args.api.getDocs;
+ f.args.api.getDocsFromServer=async q=>q[0]===root+'/subjects'?{docs:[...f.data].filter(([p])=>p.startsWith(root+'/subjects/')).map(([p,data])=>({id:p.split('/').at(-1),data:()=>structuredClone(data)})).sort((a,b)=>a.id.localeCompare(b.id))}:studentsRead(q);
+ const result=await loadSchoolAdminTeacherDraftReview(f.args);
+ assert.equal(result.electiveReview,true);
+ assert.deepEqual(result.entries.map(e=>e.studentId),['s1','s2']);
+ const {compareAdminDraftToTeacherReview}=await import('./school-admin-teacher-draft-review.mjs');
+ assert.equal(compareAdminDraftToTeacherReview(result,null).copyAllowed,false);
+ f.data.get(root+'/students/s3').optionalSubject2='Optional II Computer';
+ await assert.rejects(loadSchoolAdminTeacherDraftReview(f.args),/missing|roster|complete/i);
+ f.data.get(root+'/students/s3').optionalSubject2='';
+ await assert.rejects(loadSchoolAdminTeacherDraftReview(f.args),/incomplete/i);
+ console.log('PASS Admin elective Teacher Draft read-only review and unresolved/stale selection guards');
+}

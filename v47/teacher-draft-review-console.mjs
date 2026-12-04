@@ -174,10 +174,10 @@ $('review').onclick=async()=>{
   const target=await api.getDocFromServer(api.doc(db,'schools',id,'class_mark_drafts',completeClassDraftId(selection)));check();
   await reverifyAdmin(selected.uid,id);check();
   const comparison=compareAdminDraftToTeacherReview(result,target.exists()?target.data():null);
-  $('adminDraftStatus').textContent=!comparison.exists?'नयाँ Admin Draft बनाउन मिल्छ।':comparison.valid?'Admin Draft Revision '+comparison.revision+' पहिल्यै सुरक्षित छ। फरक अङ्क भएका विद्यार्थी: '+comparison.differences+'। पुरानो Draft बदल्न मिल्दैन।':'पहिलेको Admin Draft हालको विद्यार्थी सूची वा Settings सँग मिलेन। प्रतिलिपि रोकिएको छ।';
+  $('adminDraftStatus').textContent=result.electiveReview===true?'ऐच्छिक विषयको प्रमाणित Teacher Draft हेर्न र Excel निकाल्न मिल्छ। Admin Draft प्रतिलिपि तथा निजी स्वीकृति अझै बन्द छन्।':!comparison.exists?'नयाँ Admin Draft बनाउन मिल्छ।':comparison.valid?'Admin Draft Revision '+comparison.revision+' पहिल्यै सुरक्षित छ। फरक अङ्क भएका विद्यार्थी: '+comparison.differences+'। पुरानो Draft बदल्न मिल्दैन।':'पहिलेको Admin Draft हालको विद्यार्थी सूची वा Settings सँग मिलेन। प्रतिलिपि रोकिएको छ।';
   check();$('reviewHeader').append(header);$('reviewRows').append(rows);
   verifiedSelection=Object.freeze({...selection});verifiedRevision=result.revision;verifiedReview=result;$('copyDraft').disabled=!comparison.copyAllowed;
-  matchingAdminRevision=comparison.exists&&comparison.valid&&comparison.differences===0?comparison.revision:null;
+  matchingAdminRevision=result.electiveReview!==true&&comparison.exists&&comparison.valid&&comparison.differences===0?comparison.revision:null;
   $('approveMatchingDraft').disabled=matchingAdminRevision===null;
   $('exportDraft').disabled=false;
   $('reviewStatus').textContent='प्रमाणित Draft Revision '+result.revision+' · '+result.rosterCount+
@@ -230,7 +230,7 @@ $('copyDraft').onclick=async()=>{
   const serverApi={...api,getDoc:api.getDocFromServer,getDocs:api.getDocsFromServer};
   const fresh=await loadSchoolAdminTeacherDraftReview({db,api:serverApi,auth,actor:selected,schoolId:id,...selection,assertSession:check});
   check();
-  if(!fresh.found||fresh.revision!==review.revision||!sameMarkJson(fresh.entries,review.entries)||!sameMarkJson(fresh.components,review.components))throw Error('Teacher Draft changed; review again');
+  if(fresh.electiveReview===true||!fresh.found||fresh.revision!==review.revision||!sameMarkJson(fresh.entries,review.entries)||!sameMarkJson(fresh.components,review.components))throw Error('Teacher Draft changed; review again');
   const result=await saveVerifiedCompleteClassDraft({db,api:serverApi,auth,actor:selected,schoolId:id,classId:selection.classId,subjectId:selection.subjectId,examId:selection.examId,
    drafts:fresh.entries.map(e=>({studentId:e.studentId,isAbsent:e.isAbsent,values:e.isAbsent?{}:e.values})),expectedRevision:0,reviewedTeacher:{teacherUid:selection.teacherUid,revision:fresh.revision,components:fresh.components},assertCurrent:check});
   check();matchingAdminRevision=result.revision;$('approveMatchingDraft').disabled=false;$('adminDraftStatus').textContent='Admin Draft Revision '+result.revision+' सुरक्षित छ। पुरानो Draft बदल्न मिल्दैन।';$('reviewStatus').textContent=result.rosterCount+' विद्यार्थीको नयाँ Admin Draft सुरक्षित भयो। शिक्षकको मूल Draft र आधिकारिक Marks यथावत् छन्।';
@@ -250,7 +250,7 @@ $('approveMatchingDraft').onclick=async()=>{
   check();if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');check();
   const serverApi={...api,getDoc:api.getDocFromServer,getDocs:api.getDocsFromServer};
   const fresh=await loadSchoolAdminTeacherDraftReview({db,api:serverApi,auth,actor:selected,schoolId:id,...selection,assertSession:check});check();
-  if(!fresh.found||fresh.revision!==source.revision||!sameMarkJson(fresh.entries,source.entries)||!sameMarkJson(fresh.components,source.components))throw Error('Teacher Draft changed; review again');
+  if(fresh.electiveReview===true||!fresh.found||fresh.revision!==source.revision||!sameMarkJson(fresh.entries,source.entries)||!sameMarkJson(fresh.components,source.components))throw Error('Teacher Draft changed; review again');
   const target=await api.getDocFromServer(api.doc(db,'schools',id,'class_mark_drafts',completeClassDraftId(scope)));check();
   const expectedDraftSnapshot=target.exists()?target.data():null;
   const comparison=compareAdminDraftToTeacherReview(fresh,expectedDraftSnapshot);
