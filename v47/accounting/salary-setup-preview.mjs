@@ -179,7 +179,7 @@ const legacyRoutes=new Map(oldGroups.flatMap(group=>[...group.querySelectorAll('
 salaryMenu.replaceChildren(primary,forms);
 const visibleRoutes=new Map([...primaryRoutes,...formRoutes].map(b=>[b.dataset.salaryView,b]));
 const routes=new Map([...legacyRoutes,...visibleRoutes]);
-const labels={staff:'शिक्षक Master Data',scale:'तलब स्केल सेटिङ',monthly:'तलब हिसाब मिलान','salary-sheet':'तलबी भरपाई','monthly-advance':'पेश्की कट्टी','paid-period':'दिन मिलान','restricted-epfFatwari':'कर्मचारी सञ्चय कोष','restricted-insuranceFatwari':'शिक्षक बिमा','reference-cit':'ना.ल.को. कोष','reference-tds':'सामाजिक सुरक्षा कर','bank-letter':'बैङ्क लेटर','reference-backup':'ब्याकअप / पुनर्स्थापना'};
+const labels={staff:'शिक्षक तथा कर्मचारी Main Data',scale:'तलब स्केल सेटिङ',monthly:'तलब हिसाब मिलान','salary-sheet':'तलबी भरपाई','monthly-advance':'पेश्की कट्टी','paid-period':'दिन मिलान','restricted-epfFatwari':'कर्मचारी सञ्चय कोष','restricted-insuranceFatwari':'शिक्षक बिमा','reference-cit':'ना.ल.को. कोष','reference-tds':'सामाजिक सुरक्षा कर','bank-letter':'बैङ्क लेटर','reference-backup':'ब्याकअप / पुनर्स्थापना'};
 for(const [key,label] of Object.entries(labels)){const button=visibleRoutes.get(key);button.querySelector('.salary-menu-ne').textContent=label;}
 // Keep the same working controls; place Backup in its own page, not a duplicate scale menu.
 const backupArea=document.createElement('section');backupArea.id='referenceBackupPage';backupArea.hidden=true;workspace.append(backupArea);
@@ -193,9 +193,9 @@ function renderReferencePage(view){
   const grid=element('div');grid.className='reference-salary-stats';
   for(const [label,value] of [['दर्ता भएका शिक्षक तथा कर्मचारी',roster.sourceCount],['तलब सेटिङ गर्न मिल्ने',roster.staff.length],['नमुना तलब सेटिङ',demo.count()],['विवरण रुजु गर्नुपर्ने',roster.excludedCount]]){const tile=element('article');tile.append(element('p',label),element('strong',String(value)));grid.append(tile);}referenceArea.append(grid);
   referenceArea.append(element('p','वास्तविक रकम प्रविष्टि नगर्नुहोस्। नमुना हिसाब तयार भएपछि तलबी भरपाई र कोष रिपोर्टबाट रकम हेर्नुहोस्।'));
-  const actions=element('div');actions.className='actions';for(const [key,label] of [['staff','शिक्षक Master Data'],['scale','तलब स्केल सेटिङ'],['reference-import','Excel Import'],['monthly','तलब हिसाब मिलान'],['salary-sheet','तलबी भरपाई']]){const button=element('button',label);button.type='button';button.addEventListener('click',()=>salaryView(key));actions.append(button);}referenceArea.append(actions);
+  const actions=element('div');actions.className='actions';for(const [key,label] of [['staff','शिक्षक तथा कर्मचारी Main Data'],['scale','तलब स्केल सेटिङ'],['reference-import','Excel Import'],['monthly','तलब हिसाब मिलान'],['salary-sheet','तलबी भरपाई']]){const button=element('button',label);button.type='button';button.addEventListener('click',()=>salaryView(key));actions.append(button);}referenceArea.append(actions);
  }else if(view==='reference-import'){
-  heading('Excel Import — शिक्षक Master Data');referenceArea.append(importPanel);importPanel.open=true;
+  heading('Excel Import — शिक्षक तथा कर्मचारी Main Data');referenceArea.append(importPanel);importPanel.open=true;
  }else if(view==='reference-school'){
   heading('School Information — विद्यालय विवरण');
   const fields=element('dl');fields.className='reference-school-info';
