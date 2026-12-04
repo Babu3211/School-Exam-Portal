@@ -12,7 +12,7 @@ import {JSDOM} from 'jsdom';
 import {mountBrowserMonthDemo} from './finance-browser-month-demo-ui.mjs';
 import {createBrowserMonthlyClient,buildMonthlyProposal} from './finance-browser-month-client.mjs';
 import {createSalaryFormProposalSaver,mapSalaryFormProposal} from './finance-browser-salary-form-bridge.mjs';
-import {createBrowserSalaryClient,salaryBrowserProposal} from './finance-browser-salary-client.mjs';
+import {createBrowserSalaryClient,salaryBrowserProposal,createFullSalaryDraftInboxClient} from './finance-browser-salary-client.mjs';
 import {getDocFromServer,getDocsFromServer} from 'firebase/firestore';
 import {TEACHER_SCALE_2083,PAYROLL_COMPONENTS} from './nepal-payroll-2083.mjs';
 import {readFileSync} from 'node:fs';
@@ -379,6 +379,30 @@ try{
  for(const bad of [{...formProfile,incentiveEligible:true},{...formProfile,rules:[{componentId:'tax'}]},{...formProfile,schoolId:b}]){
   assert.throws(()=>mapSalaryFormProposal(bad,{schoolId:a,approverUid:'head-1',proposalId:formId}));n++;
  }
+ // Full profile draft inbox: actual demo SDK write, readback, and strict separation.
+ const inboxId='a1'.repeat(16),inboxPath=sr+'accounting_salary_full_profile_inbox/'+inboxId,inboxControl=sr+'accounting_salary_full_profile_control/2083-84';
+ const inboxStaff={id:formProfile.staffId,schoolId:a,active:true,appointment:'permanent',name:'Synthetic salary staff'};
+ const inboxProfile={...formProfile,incentiveEligible:true,incentiveReference:'SYNTHETIC INCENTIVE',rules:[{componentId:'pfEmployee',method:'rate',basisPoints:1000,basis:'basePlusGrade',reference:'SYNTHETIC PF',prorate:true},{componentId:'dearness',method:'fixed',amountPaisa:500000,reference:'SYNTHETIC ALLOWANCE',prorate:true}]};
+ const inboxMaker=createFullSalaryDraftInboxClient({db:mk,api:sdk,verifiedSession:session('maker-1','accountant')}),inboxHead=createFullSalaryDraftInboxClient({db:hd,api:sdk,verifiedSession:session('head-1','approver')});
+ const inboxCtx={schoolId:a,staff:inboxStaff,approverUid:'head-1',proposalId:inboxId};
+ await no(inboxMaker.save(inboxProfile,inboxCtx));
+ await adminSet(inboxControl,{schoolId:a,fiscalYear:'2083/84',status:'open',schema:'browser-full-salary-inbox-v1'});
+ const receipt=await inboxMaker.save(inboxProfile,inboxCtx);assert.equal(receipt.draftStored,true);assert.equal(receipt.serverFinancialValidation,false);assert.equal(receipt.proposalStored,false);n++;
+ const reviewed=await inboxHead.read(a,inboxId,inboxStaff);assert.deepEqual(reviewed.proposal.profile,inboxProfile);assert.equal(reviewed.monthly.length,12);assert.equal(reviewed.profileActivated,false);n++;
+ const savedInbox=(await getDoc(doc(hd,inboxPath))).data();
+ await no(inboxMaker.save(inboxProfile,inboxCtx));await no(updateDoc(doc(mk,inboxPath),{profileJson:'{}'}));await no(deleteDoc(doc(hd,inboxPath)));
+ await no(getDocs(collection(hd,sr+'accounting_salary_full_profile_inbox')));await no(getDoc(doc(db('other-maker'),inboxPath)));await no(getDoc(doc(db('admin-1'),inboxPath)));
+ const tamperId='a2'.repeat(16),tamperPath=sr+'accounting_salary_full_profile_inbox/'+tamperId;
+ for(const bad of [{schoolId:b},{staffId:'missing'},{approverUid:'maker-1'},{profileJson:''},{profileJson:'x'.repeat(48001)},{profileActivated:true}])await no(setDoc(doc(mk,tamperPath),{...savedInbox,proposalId:tamperId,createdAt:serverTimestamp(),...bad}));
+ // The envelope deliberately accepts untrusted input; semantic read refuses it.
+ await yes(setDoc(doc(mk,tamperPath),{...savedInbox,proposalId:tamperId,profileJson:'{}',createdAt:serverTimestamp()}));
+ await assert.rejects(()=>inboxHead.read(a,tamperId,inboxStaff));n++;
+ await no(setDoc(doc(hd,sd(inboxId)),salaryDecision(inboxId)));
+ await no(setDoc(doc(hd,privateProductionYear+'/configuration/current'),{schoolId:a,active:true}));
+ await adminSet(inboxControl,{schoolId:a,fiscalYear:'2083/84',status:'closed',schema:'browser-full-salary-inbox-v1'});
+ await no(inboxMaker.save(inboxProfile,{...inboxCtx,proposalId:'a3'.repeat(16)}));
+ assert.throws(()=>createFullSalaryDraftInboxClient({db:{app:{options:{projectId:'smss-exam-portal-v47'}}},api:sdk,verifiedSession:session('maker-1','accountant')}));n++;
+ console.log('PASS full-profile draft inbox SDK receipt and validation, school/role isolation, immutable storage and no activation');
  // Fixed monthly components; no automatic statutory rate or disbursement.
  const monthId='2083-84-synthetic-salary-staff-01',mp=id=>sr+'accounting_salary_browser_months/'+id,mr=id=>sr+'accounting_salary_browser_month_reviews/'+id;
  const month=(o={})=>({schoolId:a,fiscalYear:'2083/84',monthId,proposalId:sid1,staffId:'synthetic-salary-staff',period:1,makerUid:'maker-1',approverUid:'head-1',basePlusGradePaisa:3000000,earnings:{dearness:100000},deductions:{tax:10000,pfEmployee:300000},employer:{pfEmployer:300000},earningPaisa:100000,deductionPaisa:310000,employerPaisa:300000,grossPaisa:3100000,netPaisa:2790000,totalCostPaisa:3400000,reference:'SYNTHETIC-MONTH',schema:'browser-salary-month-proposal-v1',createdAt:serverTimestamp(),...o});
