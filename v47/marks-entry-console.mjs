@@ -276,11 +276,28 @@ async function readLegacyClassPreview(){
   return snap.docs.map(d=>{const fields=d.data();if(fields.schoolId!==selectedSchoolId||d.ref?.path!==undefined&&d.ref.path!=='schools/'+selectedSchoolId+'/mark_settings/'+d.id)throw Error('Foreign settings record');return {id:d.id,fields}});
  };
  const records=unpack(legacy),existing=unpack(canonical);
+ const later=['2nd','3rd','final'].includes(examId);
+ const firstRecords=later?unpack(await api.getDocsFromServer(api.query(collection,api.where('classId','==',classId),api.where('examId','==','1st'),api.limit(201)))):[];
+ check();
  const rows=[];
  for(const subject of subjects.filter(x=>x.active===true)){
   check();const row={subjectId:subject.id,subject:subject.name,status:'Review required',source:'',settings:null};
   if(existing.some(r=>r.fields.subjectId===subject.id||r.id===classId+'_'+subject.id+'_'+examId)){row.status='Existing — protected';rows.push(row);continue}
   let candidate;
+  if(later){
+   try{
+    const matches=firstRecords.filter(r=>r.fields.subjectId===subject.id||r.id===classId+'_'+subject.id+'_1st');
+    if(matches.length!==1||matches[0].id!==classId+'_'+subject.id+'_1st')throw Error('Missing or ambiguous First Term Settings');
+    const first=matches[0];
+    const preview=laterTermSettingsForm({schoolId:selectedSchoolId,classId,subject:{...subject,schoolId:selectedSchoolId,class:classId},first:first.fields,examId});
+    const target=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',preview.settings.id));check();
+    if(target.exists()){row.status='Existing — protected';rows.push(row);continue}
+    rows.push({...row,status:'Ready',source:'Saved First Term — review '+examId+(preview.theorySuggested?' (Final Theory reference suggestion; confirm full marks)':''),sourceId:first.id,sourceIds:[first.id],settings:preview.settings});
+   }catch(error){
+    check();row.source='पहिलो Term को Settings वा ढाँचा मिलेन। विषयगत फाराममा आफैँ जाँचेर पूर्णाङ्क राख्नुहोस्।';rows.push(row);
+   }
+   continue;
+  }
   const input={schoolId:selectedSchoolId,classId,subjectId:subject.id,examId,subjects,records};
   try{candidate=prepareReviewableLegacySettingsEditor(input)}catch(error){
    const detail=explainLegacySettingsReview(input,error);

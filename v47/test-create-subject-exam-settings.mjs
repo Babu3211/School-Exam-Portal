@@ -107,3 +107,18 @@ console.log('PASS selected class Settings batch: original maxima, one-term scope
  assert.deepEqual(p.settings.components,primary.components);assert.equal(p.theorySuggested,false);
  console.log('PASS later-term editable preview, arbitrary saved maxima, explicit annual reference, primary count, foreign/custom rejection; no writes');
 }
+
+{
+ const ui=readFileSync(new URL('./marks-entry-console.mjs',import.meta.url),'utf8');
+ const review=ui.slice(ui.indexOf('async function readLegacyClassPreview'),ui.indexOf('function renderLegacyClassRows'));
+ assert.match(review,/firstRecords=later\?/);
+ assert.match(review,/matches\.length!==1/);
+ assert.match(review,/laterTermSettingsForm\(/);
+ assert.match(review,/Final Theory reference suggestion/);
+ assert.match(review,/target\.exists\(\)/);
+ const create=ui.slice(ui.indexOf("$('createLegacyClass').onclick"),ui.indexOf('function invalidateClassMarks'));
+ assert.match(create,/const fresh=await readLegacyClassPreview\(\)/);
+ assert.match(create,/JSON\.stringify\(now\.settings\)!==JSON\.stringify\(row\.settings\)/);
+ assert.match(create,/rows\.length>5/);
+ console.log('PASS class later-term review wiring: exact source, explicit Theory suggestion, fresh comparison and bounded create-only batch');
+}
