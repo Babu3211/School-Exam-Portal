@@ -1,0 +1,25 @@
+name: V47 salary activation guard checks (no deployment)
+on:
+  push:
+    branches: [test/v47-salary-canonical-rules-20261204]
+    paths:
+      - 'v47/diagnostics/*salary*rules*.mjs'
+      - '.github/workflows/v47-approved-salary-draft-rules.yml'
+      - '.github/workflows/v47-salary-activation-guards.yml'
+permissions:
+  contents: read
+jobs:
+  guards:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check v47/diagnostics/activate-reviewed-salary-draft-rules.mjs
+      - run: node v47/diagnostics/test-salary-rules-activation-guards.mjs
+      - run: |
+          test "$(git hash-object v47/firestore.rules)" = '346bcb216def82a59d10324db6c401bf7e03da10'
+          test "$(git hash-object v47/firestore.indexes.json)" = '1215325722c720586d685b6f1b3197e2d7159a4d'

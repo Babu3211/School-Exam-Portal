@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {assertActivationContext as context,assertIndexExemption as index,assertClosedControls as controls,reviewedTargetBlob,reviewedIndexesBlob,fieldName} from './salary-rules-activation-guards.mjs';
+const sha='a'.repeat(40),branch='refs/heads/smss-v47-multischool-work';
+const e={GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'Babu3211/School-Exam-Portal',GITHUB_WORKFLOW_REF:'Babu3211/School-Exam-Portal/.github/workflows/v47-approved-salary-draft-rules.yml@'+branch,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_RUN_ATTEMPT:'1',GITHUB_REF:branch,GITHUB_SHA:sha,V47_RULES_APPROVAL:'ACTIVATE REVIEWED V47 SALARY DRAFT RULES '+sha,V47_EXPECTED_RULES_BLOB:reviewedTargetBlob,V47_EXPECTED_INDEXES_BLOB:reviewedIndexesBlob,V47_OWNER_EVIDENCE:'BACKUP QUOTA AND CLOSED PILOT VERIFIED'};
+context(e);for(const key of Object.keys(e))assert.throws(()=>context({...e,[key]:'wrong'}));assert.throws(()=>context({...e,FIRESTORE_EMULATOR_HOST:'localhost'}));
+index({name:fieldName,indexConfig:{indexes:[],usesAncestorConfig:false,reverting:false}});index({name:fieldName,indexConfig:{}});
+for(const c of [{usesAncestorConfig:true},{reverting:true},{indexes:[{}]},{indexes:'bad'},null])assert.throws(()=>index({name:fieldName,indexConfig:c}));assert.throws(()=>index({name:'wrong',indexConfig:{}}));
+const row={path:'schools/300160003/accounting_salary_full_profile_control/2083-84',data:{schoolId:'300160003',fiscalYear:'2083/84',status:'closed',schema:'browser-full-salary-inbox-v1'}};
+controls([]);controls([row]);assert.throws(()=>controls([row,row]));assert.throws(()=>controls([{...row,path:'schools/000000001/accounting_salary_full_profile_control/2083-84'}]));assert.throws(()=>controls([{...row,data:{...row.data,status:'open'}}]));
+console.log('PASS exact approval, isolated branch, index exemption, closed pilot controls; no live requests or writes');
