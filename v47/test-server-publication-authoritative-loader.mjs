@@ -207,3 +207,40 @@ for(const size of [1,101,500,1500]){
  assert.equal(h.writes,0);
 }
 console.log('V47 Firebase Admin authoritative loader: real V47 school/member/subject/settings/complete-class Draft and 1/101/500/1500 roster query, transaction-scoped reads and mutation denials PASSED');
+
+{
+ // Entirely synthetic Firestore: no live credentials, no production writes.
+ const h=makeDatabase(4);
+ const subjectPath=base+'/subjects/computer',draftPath=base+'/class_mark_drafts/'+classDraftId;
+ h.put(subjectPath,{...h.docs.get(subjectPath),name:'Optional II Computer Science'});
+ h.put(base+'/subjects/alternative',{schoolId:scope.schoolId,class:'9',active:true,name:'Optional II Other'});
+ for(let i=0;i<4;i++){
+  const id='s'+String(i).padStart(4,'0'),p=base+'/students/'+id;
+  h.put(p,{...h.docs.get(p),optionalSubject2:i<2?'Optional II Computer Science':'Optional II Other'});
+ }
+ const original=clone(h.docs.get(draftPath));
+ await assert.rejects(h.getSource(),/roster|complete|draft/i);
+ assert.equal(h.writes,0);
+ h.put(draftPath,{...original,rosterCount:2,entries:original.entries.slice(0,2)});
+ const input=await h.getSource();
+ assert.deepEqual(input.expectedStudentIds,['s0000','s0001']);
+ assert.equal(input.drafts.length,2);
+ const review=fingerprintConfiguredClassReview(input);
+ const confirmation=Object.fromEntries(names.map(name=>[name,review[name]]));
+ const options={...h.readers,publicationId,confirmation};
+ const staged=await stageTrustedClassMarks(options);
+ assert.equal(staged.staged,true);assert.equal(staged.publicationAllowed,false);
+ const writes=h.writes,p=base+'/students/s0002',before=clone(h.docs.get(p));
+ h.put(p,{...before,optionalSubject2:''});
+ await assert.rejects(commitTrustedOfficialClassPublication(options),/incomplete|roster|review/i);
+ assert.equal(h.writes,writes);
+ h.put(p,{...before,optionalSubject2:'Optional II Computer Science'});
+ await assert.rejects(commitTrustedOfficialClassPublication(options),/roster|draft|review/i);
+ assert.equal(h.writes,writes);
+ h.put(p,before);
+ const published=await commitTrustedOfficialClassPublication(options);
+ assert.equal(published.rosterCount,2);
+ assert.deepEqual(h.docs.get(base+'/official_read_views/'+officialClassPointerId(scope)).entries.map(x=>x.studentId),['s0000','s0001']);
+ assert.equal(h.writes-writes,4);
+ console.log('PASS trusted elective subset: exact enrollment, full-class stale selection guards and synthetic atomic commit only');
+}
