@@ -3,7 +3,9 @@ import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
 import {doc,setDoc,getDoc,getDocFromServer,getDocs,collection,updateDoc,deleteDoc,serverTimestamp} from 'firebase/firestore';
 import {buildFullDraftReleaseCandidate} from './finance-full-draft-release-candidate.mjs';
-import {readSalaryDraftAssignment} from './finance-hosted-salary-draft-access.mjs';
+import {JSDOM} from 'jsdom';
+import {mountSalaryDraftLookup} from './finance-hosted-salary-draft-lookup-ui.mjs';
+import {readSalaryDraftAssignment,createSalaryDraftLookup} from './finance-hosted-salary-draft-access.mjs';
 import {createFullSalaryDraftInboxClient} from './finance-browser-salary-client.mjs';
 import {createFullSalaryFormDraftSaver} from './finance-browser-salary-form-bridge.mjs';
 const projectId='demo-smss-v47-accounting';
@@ -28,7 +30,7 @@ try{
  await write('schools/'+schoolId,{id:schoolId,active:true});await write('schools/'+other,{id:other,active:true});
  for(const [uid,role] of [[makerUid,'school_admin'],[approverUid,'school_admin'],['viewer-1','viewer']])await write(root+'members/'+uid,member(uid,role));
  await write(root+'accounting_members/'+makerUid,member(makerUid,'accountant'));await write(root+'accounting_members/'+approverUid,member(approverUid,'approver'));
- await write(root+'staff/'+staffId,{schoolId,status:'कार्यरत',active:true});
+ await write(root+'staff/'+staffId,{schoolId,status:'कार्यरत',active:true,employeeId:'SYNTHETIC-01',name:'Synthetic staff',nameEn:'Synthetic staff',appointmentType:'contract'});
  await assertSucceeds(getDoc(doc(mk,root+'accounting_members/'+makerUid)));
  await assertFails(getDoc(doc(mk,root+'accounting_members/'+approverUid)));
  await assertFails(setDoc(doc(viewer,root+'accounting_members/viewer-1'),member('viewer-1','accountant')));
@@ -48,6 +50,20 @@ try{
  const receipt=await save(profile,proposalId);assert.equal(receipt.draftStored,true);assert.equal(receipt.profileActivated,false);assert.equal(receipt.postingAuthorized,false);
  assert.deepEqual(await reconcile(profile,proposalId),receipt);
  assert.deepEqual((await head.read(schoolId,proposalId,staff)).proposal.profile,profile);
+ const lookup=async(d,uid)=>createSalaryDraftLookup({schoolId,uid,currentUid:()=>uid,verify:async()=>true,readDocument:async path=>{const snap=await getDocFromServer(doc(d,path));return snap.exists()?snap.data():null;}});
+ const makerLookup=await lookup(mk,makerUid),headLookup=await lookup(hd,approverUid);
+ const found=await headLookup.read(proposalId);assert.deepEqual(found.profile,profile);assert.equal(found.monthly.length,12);assert.equal(found.monthly[0].netPaisa,1530000);assert.equal(found.profileActivated,false);
+ assert.deepEqual(await makerLookup.read(proposalId),found);
+ await assert.rejects(()=>headLookup.read('not-a-draft'));await assert.rejects(()=>headLookup.read('b9'.repeat(16)));
+ await assert.rejects(()=>lookup(viewer,'viewer-1'));await assert.rejects(()=>lookup(foreign,'other-1'));
+ const dom=new JSDOM('<main></main>',{url:'https://example.invalid/'});
+ mountSalaryDraftLookup({root:dom.window.document.querySelector('main'),lookup:headLookup});
+ const panel=dom.window.document.querySelector('details'),input=panel.querySelector('input'),form=panel.querySelector('form');panel.open=true;
+ input.value=proposalId;form.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));
+ for(let i=0;i<100&&!panel.textContent.includes('सुरक्षित मस्यौदा भेटियो');i++)await new Promise(r=>setTimeout(r,50));
+ assert.ok(panel.textContent.includes('सुरक्षित मस्यौदा भेटियो'));assert.equal(panel.querySelectorAll('tbody:last-child tr').length,13);
+ input.value='';input.dispatchEvent(new dom.window.Event('input'));assert.equal(panel.querySelectorAll('table').length,0);dom.window.close();
+ console.log('PASS assigned maker/reviewer exact-ID draft readback, 12-month calculation and private UI reset');
  await assert.rejects(()=>save(profile,proposalId));await assert.rejects(()=>reconcile({...profile,fixedPaisa:1700001},proposalId));
  await assertFails(getDoc(doc(viewer,inbox+proposalId)));await assertFails(getDoc(doc(foreign,inbox+proposalId)));await assertFails(getDocs(collection(mk,inbox.slice(0,-1))));
  await assertFails(updateDoc(doc(mk,inbox+proposalId),{profileJson:'{}'}));await assertFails(deleteDoc(doc(hd,inbox+proposalId)));
@@ -57,6 +73,6 @@ try{
  await write(assignmentPath,{...assignment,active:false});await assert.rejects(readAssignment);await assert.rejects(()=>save(profile,'d9'.repeat(16)));await write(assignmentPath,assignment);
  await write(control,{schoolId,fiscalYear,status:'closed',schema:'browser-full-salary-inbox-v1'});
  await assert.rejects(()=>save(profile,'c9'.repeat(16)));assert.deepEqual(await reconcile(profile,proposalId),receipt);
- await write(root+'members/'+approverUid,member(approverUid,'school_admin',false));await assert.rejects(()=>reconcile(profile,proposalId));
+ await write(root+'members/'+approverUid,member(approverUid,'school_admin',false));await assert.rejects(()=>reconcile(profile,proposalId));await assert.rejects(()=>headLookup.read(proposalId));
  console.log('PASS exact draft-only release rules: scoped Save/Verify Save, immutable receipt, closed control, foreign school and role denial; all other financial writes locked');
 }finally{await env.cleanup();}

@@ -49,10 +49,11 @@ try{
     return {...schoolProfileView(profile??{},registry.name),schoolId:requestedSchool,logoData};
    };
    // No duplicate login or client-created grants. Unprovisioned schools keep preview mode.
-   let draftAccess=null;
-   try{const {connectHostedSalaryDraft}=await import('./finance-hosted-salary-draft-access.mjs');draftAccess=await connectHostedSalaryDraft({schoolId:requestedSchool,auth,db,api,verify});}catch{}
+   let draftAccess=null,draftLookup=null;
+   try{const {connectHostedSalaryDraftLookup}=await import('./finance-hosted-salary-draft-access.mjs');draftLookup=await connectHostedSalaryDraftLookup({schoolId:requestedSchool,auth,db,api,verify});}catch{}
+   if(draftLookup?.session.role==='accountant')try{const {connectHostedSalaryDraft}=await import('./finance-hosted-salary-draft-access.mjs');draftAccess=await connectHostedSalaryDraft({schoolId:requestedSchool,auth,db,api,verify});}catch{}
    if(closed)throw Error('Session closed');
-   await module.openSalarySetup({schoolId:requestedSchool,readStaff,readProfile,draftAccess});
+   await module.openSalarySetup({schoolId:requestedSchool,readStaff,readProfile,draftAccess,draftLookup});
   }else await import('./dashboard-preview.mjs');
   if(!closed){opened=true;root.inert=false;root.hidden=false;notice.hidden=true;}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void verify();});
