@@ -93,21 +93,50 @@ function refreshAllowance(){
  if([...allowanceMonth.options].some(o=>o.value===old))allowanceMonth.value=old;else allowanceMonth.value=periodTo.value;
 }
 function clearPeriod(){el('periodResult').replaceChildren();el('periodStatus').textContent='';sampleReports?.clearCalculatedRange();}
+// Staff/month adjustment editor. Changes remain local to this sample session.
+const periodChanges=new Map(),changeBox=document.createElement('section');changeBox.id='periodAdjustmentEditor';
+const changeHeading=document.createElement('h3');changeHeading.textContent='पेश्की कट्टी र दिन मिलान';
+const changeHint=document.createElement('p');changeHint.textContent='छानिएका कर्मचारी र महिनामा मात्र लागू हुन्छ। पूर्ण दिन र पाउने दिन प्रमाणअनुसार राख्नुहोस्। नमुना मात्र।';
+const changeFields=document.createElement('div');changeFields.className='fields';
+function adjustmentField(label,tag,id,value=''){const l=document.createElement('label'),n=document.createElement(tag);l.textContent=label;n.id=id;if(tag==='input'){n.value=value;n.type='text';}l.append(n);changeFields.append(l);return n;}
+const changeStaff=adjustmentField('कर्मचारी','select','periodChangeStaff'),changeMonth=adjustmentField('महिना','select','periodChangeMonth'),changeFull=adjustmentField('पूर्ण दिन','input','periodChangeFull','30'),changePaid=adjustmentField('पाउने दिन','input','periodChangePaid','30'),changeAdvance=adjustmentField('पेश्की कट्टी रु.','input','periodChangeAdvance','0'),changeRef=adjustmentField('निर्णय प्रमाण (नमुना)','input','periodChangeReference');changeRef.maxLength=300;changeFull.inputMode=changePaid.inputMode='numeric';changeAdvance.inputMode='decimal';
+const changeActions=document.createElement('div');changeActions.className='actions';const changeApply=document.createElement('button');changeApply.type='button';changeApply.textContent='लागू गर्नुहोस् (नमुना)';changeActions.append(changeApply);
+const changeStatus=document.createElement('p');changeStatus.setAttribute('role','status');const changeList=document.createElement('div');changeList.className='salary-table-wrap';changeBox.append(changeHeading,changeHint,changeFields,changeActions,changeStatus,changeList);el('periodReference').closest('label').before(changeBox);
+const selectedPeriodIds=()=>[...periodStaff.querySelectorAll('input:checked')].map(x=>x.value);
+const activePeriodChanges=()=>[...periodChanges.values()].filter(a=>selectedPeriodIds().includes(a.staffId)&&a.month>=periodFrom.value&&a.month<=periodTo.value);
+function refreshPeriodChanges(){
+ const oldStaff=changeStaff.value,oldMonth=changeMonth.value;changeStaff.replaceChildren();changeMonth.replaceChildren();
+ for(const input of periodStaff.querySelectorAll('input:checked'))option(changeStaff,input.value,input.parentElement.querySelector('span').textContent);
+ for(const o of periodFrom.options)if(o.value>=periodFrom.value&&o.value<=periodTo.value)option(changeMonth,o.value,o.textContent);
+ if([...changeStaff.options].some(o=>o.value===oldStaff))changeStaff.value=oldStaff;
+ if([...changeMonth.options].some(o=>o.value===oldMonth))changeMonth.value=oldMonth;
+ changeApply.disabled=!changeStaff.value||!changeMonth.value;
+ const table=document.createElement('table');table.className='salary-table';const head=document.createElement('thead'),body=document.createElement('tbody'),hr=document.createElement('tr');
+ for(const name of ['कर्मचारी','महिना','दिन','पेश्की रु.','कार्य']){const th=document.createElement('th');th.textContent=name;hr.append(th);}head.append(hr);
+ for(const a of activePeriodChanges()){const tr=document.createElement('tr'),key=a.staffId+'|'+a.month;for(const value of [a.staffName,a.month,a.paidDays+'/'+a.fullDays,money(a.advancePaisa)]){const td=document.createElement('td');td.textContent=value;tr.append(td);}const action=document.createElement('td'),remove=document.createElement('button');remove.type='button';remove.textContent='हटाउनुहोस्';remove.addEventListener('click',()=>{periodChanges.delete(key);clearPeriod();refreshPeriodChanges();});action.append(remove);tr.append(action);body.append(tr);}table.append(head,body);changeList.replaceChildren(table);changeStatus.textContent=activePeriodChanges().length+' मिलान लागू · '+(periodChanges.size-activePeriodChanges().length)+' हालको छनोट बाहिर';
+}
+changeApply.addEventListener('click',()=>{try{
+ const staffId=changeStaff.value,month=changeMonth.value,fullDays=Number(changeFull.value),paidDays=Number(changePaid.value),reference=changeRef.value.trim(),raw=changeAdvance.value.trim(),advancePaisa=/^(?:0|0\\.0{1,2})$/.test(raw)?0:amountToPaisa(raw);
+ if(!selectedPeriodIds().includes(staffId)||!month||month<periodFrom.value||month>periodTo.value||!/^\\d{1,2}$/.test(changeFull.value)||!/^\\d{1,2}$/.test(changePaid.value)||fullDays<1||fullDays>31||paidDays<0||paidDays>fullDays||!reference)throw Error('कर्मचारी, महिना, दिन वा निर्णय प्रमाण मिलेन।');
+ periodChanges.set(staffId+'|'+month,{staffId,staffName:changeStaff.selectedOptions[0].textContent,month,fullDays,paidDays,advancePaisa,reference});clearPeriod();refreshPeriodChanges();
+ }catch(e){changeStatus.textContent=e.message;}
+});
 function loadPeriodStaff(){
  const old=new Set([...periodStaff.querySelectorAll('input:checked')].map(x=>x.value)),had=periodStaff.childElementCount>0;periodStaff.replaceChildren();clearPeriod();refreshAllowance();
- if(periodFrom.value>periodTo.value){el('periodCount').textContent='सुरु र अन्त्य महिना मिलाउनुहोस्।';return;}
+ if(periodFrom.value>periodTo.value){el('periodCount').textContent='सुरु र अन्त्य महिना मिलाउनुहोस्।';refreshPeriodChanges();return;}
  el('periodCount').textContent=String(periodTo.selectedIndex-periodFrom.selectedIndex+1)+' महिना';
  const data=demo.request('payroll/profile/read',{...SAMPLE_SALARY_SCOPE,view:'own',pageSize:25,cursor:null}),eligible=data.rows.filter(r=>r.profile.fromMonth<=periodFrom.value&&r.profile.toMonth>=periodTo.value);
  for(const r of eligible){const label=document.createElement('label'),input=document.createElement('input'),name=document.createElement('span');input.type='checkbox';input.value=r.profile.staffId;input.checked=!had||old.has(input.value);name.textContent=r.staffName;label.append(input,name);periodStaff.append(label);}
+ refreshPeriodChanges();
  if(!eligible.length)el('periodStatus').textContent='यस अवधिको पूर्ण नमुना तलब सेटिङ छैन।';
 }
 panel.addEventListener('toggle',()=>{if(panel.open)loadPeriodStaff();});
 for(const e of [periodFrom,periodTo])e.addEventListener('change',loadPeriodStaff);
-el('periodAll').addEventListener('click',()=>{for(const input of periodStaff.querySelectorAll('input'))input.checked=true;clearPeriod();});el('periodNone').addEventListener('click',()=>{for(const input of periodStaff.querySelectorAll('input'))input.checked=false;clearPeriod();});
-periodStaff.addEventListener('change',clearPeriod);el('periodReference').addEventListener('input',clearPeriod);allowance.addEventListener('change',()=>{refreshAllowance();clearPeriod();});for(const field of [allowanceMonth,dress,allowanceRef])field.addEventListener('input',clearPeriod);refreshAllowance();
+el('periodAll').addEventListener('click',()=>{for(const input of periodStaff.querySelectorAll('input'))input.checked=true;clearPeriod();refreshPeriodChanges();});el('periodNone').addEventListener('click',()=>{for(const input of periodStaff.querySelectorAll('input'))input.checked=false;clearPeriod();refreshPeriodChanges();});
+periodStaff.addEventListener('change',()=>{clearPeriod();refreshPeriodChanges();});el('periodReference').addEventListener('input',clearPeriod);allowance.addEventListener('change',()=>{refreshAllowance();clearPeriod();});for(const field of [allowanceMonth,dress,allowanceRef])field.addEventListener('input',clearPeriod);refreshAllowance();
 el('salaryPeriodForm').addEventListener('submit',e=>{e.preventDefault();clearPeriod();try{
  const oneTimeAllowance=allowance.value==='none'?null:{componentId:allowance.value,month:allowanceMonth.value,reference:allowanceRef.value,...(allowance.value==='dress'?{amountPaisa:amountToPaisa(dress.value.trim())}:{})};
- const result=demo.calculateRange({oneTimeAllowance,staffIds:[...periodStaff.querySelectorAll('input:checked')].map(x=>x.value),fromMonth:periodFrom.value,toMonth:periodTo.value,reference:el('periodReference').value});
+ const result=demo.calculateRange({oneTimeAllowance,staffAdjustments:activePeriodChanges(),staffIds:[...periodStaff.querySelectorAll('input:checked')].map(x=>x.value),fromMonth:periodFrom.value,toMonth:periodTo.value,reference:el('periodReference').value});
  const wrap=document.createElement('div'),table=document.createElement('table'),head=document.createElement('thead'),body=document.createElement('tbody'),foot=document.createElement('tfoot');wrap.className='salary-table-wrap';table.className='salary-table';
  function appendRow(root,values,tag='td'){const tr=document.createElement('tr');for(const value of values){const cell=document.createElement(tag);cell.textContent=String(value);tr.append(cell);}root.append(tr);}
  const amounts=r=>[r.basicPaisa,r.allowancePaisa,r.grossPaisa,r.deductionPaisa,r.netPaisa].map(money);
