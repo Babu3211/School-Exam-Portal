@@ -10,7 +10,15 @@ const mainSalary=capture(index,/href="\.\/accounting\/salary-setup-preview\.html
 const mainAccounting=capture(index,/href="\.\/accounting\/dashboard-preview\.html#([^"]+)"/g);
 const salaryNav=salaryHtml.match(/<nav id="salarySubmenu"[\s\S]*?<\/nav>/)[0];
 const salary=capture(salaryNav,/data-salary-view="([^"]+)"/g);
-unique(salary);unique(mainAccounting);assert.deepEqual(mainSalary,salary);
+unique(salary);unique(mainAccounting);
+const referenceRoutes=['reference-dashboard','staff','scale','reference-import','monthly','salary-sheet','monthly-advance','paid-period','restricted-epfFatwari','restricted-insuranceFatwari','reference-cit','reference-tds','bank-letter','reference-school','reference-backup'];
+assert.deepEqual(mainSalary,referenceRoutes);
+assert.match(salaryJs,/salaryMenu\.replaceChildren\(primary,forms\)/);
+assert.match(salaryJs,/const routes=new Map\(\[\.\.\.legacyRoutes,\.\.\.visibleRoutes\]\)/);
+const primarySource=salaryJs.match(/const primaryRoutes=\[([\s\S]*?)\];/)[1],formsSource=salaryJs.match(/const formRoutes=\[([\s\S]*?)\];/)[1];
+assert.deepEqual(capture(primarySource+','+formsSource,/(?:makeRoute|findRoute)\('([^']+)'/g),referenceRoutes);
+for(const route of referenceRoutes)assert.ok(salary.includes(route)||salaryJs.includes("makeRoute('"+route+"'")||salaryJs.includes("dataset.salaryView='"+route+"'"),'missing route '+route);
+assert.doesNotMatch(salaryJs,/salaryMenu\.replaceChildren\(primary,forms,advanced\)/);
 const components=capture(componentJs.slice(componentJs.indexOf('PAYROLL_COMPONENTS=Object.freeze'),componentJs.indexOf('export const FUNDING_TYPES')),/\['([^']+)','[^']+','(?:earning|deduction|employerContribution)'\]/g);
 assert.equal(components.length,40);assert.deepEqual(sorted(salary.filter(x=>x.startsWith('component-')).map(x=>x.slice(10))),sorted(components));
 const sectionLine=salaryJs.match(/const salarySections=\{([^\n]+)\};/)[1];
