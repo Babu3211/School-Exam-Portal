@@ -175,11 +175,14 @@ assert.match(v46css,/#schoolModuleNavigation \.portal-submenu>a,/);
 assert.match(v46css,/color:#2866a6/);
 console.log('PASS matching native finance icons and scoped medium-blue submenu topics');
 
-assert.equal((sidebar.match(/class="finance-menu-icon"/g)??[]).length,46);
+assert.equal((sidebar.match(/class="finance-menu-icon"/g)??[]).length,44);
+assert.equal([...sidebar.matchAll(/href="\.\/accounting\/salary-setup-preview\.html#[^"]+"/g)].length,13);
+assert.equal([...sidebar.matchAll(/href="\.\/accounting\/dashboard-preview\.html#[^"]+"/g)].length,31);
+assert.doesNotMatch(sidebar,/href="\.\/accounting\/salary-setup-preview\.html#(?:dashboard|school-information)"/);
 for(const link of sidebar.matchAll(/<a\b[^>]*href="\.\/accounting\/[^"]+"[^>]*>[\s\S]*?<\/a>/g))assert.equal((link[0].match(/class="finance-menu-icon"/g)??[]).length,1);
 assert.match(v46css,/#schoolModuleNavigation #salaryMenu \.salary-subgroup>a::before,/);
 assert.match(v46css,/#schoolModuleNavigation \.finance-menu-icon/);
-console.log('PASS all 46 expanded dashboard finance topics have matching icons and bilingual labels');
+console.log('PASS all 44 approved dashboard finance topics have matching icons and bilingual labels');
 
 const {teacherRouteAllowed,readTeacherDashboardDuties}=await import('./teacher-dashboard-duties.mjs');
 const attendance=[{classId:'6',subjectId:'attendance'}],marks=[{classId:'9',subjectId:'math'}],primary=[{classId:'4',subjectId:'math'}];
