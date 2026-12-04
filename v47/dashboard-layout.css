@@ -1016,3 +1016,18 @@ html,body{max-width:100%;margin:0}
  .verified-school #schoolModuleNavigation>#sidebarLogout>span.sidebar-icon{height:26px}
  .verified-school #verifiedSidebar>.portal-sidebar-foot{margin-top:5px;padding:5px 3px}
 }
+
+/* Persistent V46-style school work area; no second top-level page. */
+.verified-school.module-workspace-open .login-card,
+.verified-school.module-workspace-open #verifiedDashboard{display:none!important}
+.verified-school #moduleWorkspace{min-width:0;max-width:100%;padding:0;margin:0;background:transparent;border:0}
+.verified-school .module-workspace-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:white;border:1px solid #d8dbea;border-radius:9px}
+.verified-school .module-workspace-heading h2{font-size:18px;color:#2866a6;margin:2px 0;overflow-wrap:anywhere}
+.verified-school .module-workspace-heading small{color:#536b91;font-size:11px}
+.verified-school #moduleWorkspaceHome{min-height:44px;padding:8px 16px;background:#e9f2fc;color:#195d96;border:1px solid #b8cde1;border-radius:7px;font-weight:700}
+.verified-school #moduleWorkspaceStatus:empty{display:none}
+.verified-school #moduleWorkspaceStatus{font-size:13px;color:#2866a6}
+.verified-school #moduleWorkspaceFrameHost{min-width:0;width:100%}
+.verified-school #moduleWorkspaceFrame{display:block;width:100%;height:calc(100dvh - 100px);min-height:360px;border:1px solid #d8dbea;border-radius:9px;margin-top:8px;background:#f3f7fb}
+.verified-school #schoolModuleNavigation a[aria-current=page]{background:#dcecff!important;color:#195d96!important;box-shadow:inset 3px 0 #2866a6}
+@media(max-width:850px){.verified-school #moduleWorkspaceFrame{height:76dvh;min-height:340px}.verified-school .module-workspace-heading{padding:9px 11px}.verified-school .module-workspace-heading h2{font-size:16px}}

@@ -18,3 +18,6 @@ Finance reference: ce9caafc93c6b71a09134cea7d7de528ded03228
 - Main integration development run 47309224782 rejected six V47-only private finance runtime paths because its explicit pre-integration allowlist did not include them. Permit only those six named paths, retain all original checks against current origin/main, and test the production boundary on this isolated candidate. Do not invoke the private runtime commands.
 - Retest combined source on isolated branch; preserve ongoing main preview and existing production release blockers.
 - Exact combined follow-up 65f2ff1 passed run 47309716922, including preservation against origin/main. Promote only this tested code, not later independent finance work; refresh preview with unchanged production gate.
+
+## Persistent workspace candidate
+User requested V46-style single dashboard instead of navigating away per module. Existing trusted same-origin module pages mount one at a time in a workspace frame, with persistent sidebar, Home, current link, original verification and role gates, shared activity and cleared child on logout. This is UI integration, not a rewritten SPA or production publication activation. Retain direct URLs and all independent tests; exercise actual embedded Admin/Teacher marks and Finance navigation. No live data, Rules, billing or V46 changes. Test branch only pending acceptance.

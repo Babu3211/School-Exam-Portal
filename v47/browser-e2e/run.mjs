@@ -1479,10 +1479,30 @@ try{
    if(role==='teacher'){
     assert.match(await page.locator('.quick-action[href="./marks-entry.html"]').getAttribute('aria-label'),/Assigned Class Draft/);
     await page.locator('.quick-action[href="./marks-entry.html"]').click();
-    await wait(page,()=>location.pathname.endsWith('/teacher-assigned-class.html')&&!document.getElementById('work')?.hidden);
-    assert.equal(await page.locator('#schoolId').inputValue(),school.sid);
-    assert.equal(await page.locator('#password').inputValue(),'');
-    assert.equal(await page.locator('#draftTerm').inputValue(),'1st');
+    const module=page.frameLocator('#moduleWorkspaceFrame');
+    await module.locator('#work').waitFor({state:'visible'});
+    assert.equal(new URL(page.url()).pathname,'/');
+    assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
+    assert.equal(await module.locator('#schoolId').inputValue(),school.sid);
+    assert.equal(await module.locator('#password').inputValue(),'');
+    assert.equal(await module.locator('#draftTerm').inputValue(),'1st');
+    await page.locator('#moduleWorkspaceHome').click();
+    assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+    assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
+   }
+   if(role==='school_admin'){
+    await page.locator('#manageExamMenu > summary').click();
+    await page.locator('#manageExamMenu a[href="./marks-entry.html"]').click();
+    const module=page.frameLocator('#moduleWorkspaceFrame');
+    await module.locator('#work').waitFor({state:'visible'});
+    assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
+    assert.equal(new URL(page.url()).pathname,'/');
+    assert.equal(await module.locator('#schoolId').inputValue(),school.sid);
+    assert.equal(await module.locator('#password').inputValue(),'');
+    await page.locator('#moduleWorkspaceHome').click();
+    assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+    assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
+    console.log('PASS Admin Marks Entry in persistent dashboard, Home removes child session UI');
    }
    // All verified school roles may read Manage Exam; only Admin may create.
    // No exam mutation: exercise the actual shared-session module.
