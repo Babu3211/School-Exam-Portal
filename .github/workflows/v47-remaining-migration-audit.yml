@@ -7,6 +7,7 @@ on:
       - 'v47/diagnostics/check-remaining-migration.mjs'
       - 'v47/diagnostics/elective-field-repair.mjs'
       - '.github/workflows/v47-remaining-migration-audit.yml'
+      - 'v47/diagnostics/reconcile-role-auth-readonly.mjs'
 permissions:
   contents: read
 concurrency:
@@ -33,3 +34,11 @@ jobs:
         run: node v47/diagnostics/check-remaining-migration.mjs
 
 # 2026-12-04: independent post-repair read-only comparison. No apply flag or migration write.
+
+      - name: Review role-to-Auth identity coverage without activating access
+        env:
+          SOURCE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          TARGET_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          node v47/diagnostics/reconcile-role-auth-readonly.mjs --self-test
+          node v47/diagnostics/reconcile-role-auth-readonly.mjs
