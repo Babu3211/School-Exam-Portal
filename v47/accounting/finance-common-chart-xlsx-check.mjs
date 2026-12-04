@@ -27,6 +27,9 @@ try{
  await assert.rejects(()=>reviewCommonChartFiles({...files,budgetFile:file(COMMON_BUDGET_HEADERS,[['salary','00001','grant','1e6','synthetic allocation']])}));
  await assert.rejects(()=>reviewCommonChartFiles({...files,mappingFile:file(COMMON_MAPPING_HEADERS,[...mappingRows,['expense:festival','salary','','','']])}));
  await assert.rejects(()=>reviewCommonChartFiles({...files,mappingFile:file(COMMON_MAPPING_HEADERS,mappingRows.map((row,i)=>i===0?[...row.slice(0,2),1,...row.slice(3)]:row))}));
+ // A five-digit numeric cell must not pass as an economic-code text cell.
+ await assert.rejects(()=>reviewCommonChartFiles({...files,mappingFile:file(COMMON_MAPPING_HEADERS,mappingRows.map((row,i)=>i===0?[...row.slice(0,2),21111,...row.slice(3)]:row))}),/text cells/);
+ await assert.rejects(()=>reviewCommonChartFiles({...files,budgetFile:file(COMMON_BUDGET_HEADERS,[['salary',21111,'grant',1000000,'synthetic allocation']])}),/text cells/);
  console.log('PASS real XLSX chart import round trip, exact headers, decimal/exponent/short codes and incomplete rows refused; review only');
  const uiDom=new JSDOM('<main></main>',{url:'http://127.0.0.1:8080/'}),w=uiDom.window,root=w.document.querySelector('main');
  let made=0,revoked=0,session={schoolId:scope.schoolId,uid:'maker',role:'accountant'};
