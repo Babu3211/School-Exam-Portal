@@ -12,3 +12,17 @@ for(const appointment of Object.keys(APPOINTMENT_TYPES)){
 assert.equal(read().rows.length,20);assert.equal(createSalarySetupSample().count(),0);assert.throws(()=>demo.request('payroll/profile/read',{...scope,schoolId:'300160003',view:'own',pageSize:25,cursor:null}));assert.throws(()=>demo.request('payroll/profile/read',{...scope,view:'approved',pageSize:25,cursor:null}));assert.equal(read().postingAuthorized,false);console.log('PASS all 20 appointment category sample profiles, fund calculations, scope, no approval or persistence');
 
 const range=demo.calculateRange({staffIds:['sample-permanent','sample-relief'],fromMonth:'2083-04',toMonth:'2083-06',reference:'SAMPLE PERIOD'});assert.equal(range.months.length,3);assert.equal(range.rows.length,2);assert.equal(range.totals.grossPaisa,18000000);assert.equal(range.totals.deductionPaisa,1800000);assert.equal(range.totals.netPaisa,16200000);assert.equal(range.paymentAuthorized,false);assert.equal(range.postingAuthorized,false);assert.equal(range.rows[0].monthly.length,3);assert.equal(demo.count(),20);for(const args of [{staffIds:['sample-permanent','sample-permanent']},{staffIds:['foreign']},{staffIds:[]},{fromMonth:'2084-03',toMonth:'2083-04'},{reference:''}])assert.throws(()=>demo.calculateRange({staffIds:['sample-permanent'],fromMonth:'2083-04',toMonth:'2083-06',reference:'SAMPLE',...args}));console.log('PASS selected staff month range, exact totals, invalid selection and no posting');
+
+import {calculatedSalarySheet} from './salary-document-sample.mjs';
+const periodArgs={staffIds:['sample-permanent','sample-relief'],fromMonth:'2083-04',toMonth:'2083-06',reference:'SAMPLE PERIOD'};
+const festival=demo.calculateRange({...periodArgs,oneTimeAllowance:{componentId:'festival',month:'2083-06',reference:'SAMPLE FESTIVAL'}});
+assert.equal(festival.totals.netPaisa,22200000);
+assert.deepEqual(festival.rows[0].monthly.map(m=>m.row.lines.find(l=>l.componentId==='festival')?.amountPaisa??0),[0,0,3000000]);
+const dress=demo.calculateRange({...periodArgs,oneTimeAllowance:{componentId:'dress',month:'2083-05',amountPaisa:500000,reference:'SAMPLE DRESS'}});
+assert.equal(dress.totals.netPaisa,17200000);
+assert.deepEqual(dress.rows[0].monthly.map(m=>m.row.lines.find(l=>l.componentId==='dress')?.amountPaisa??0),[0,500000,0]);
+const sheet=calculatedSalarySheet(dress);
+assert.ok(sheet.headers.includes('पोशाक'));assert.equal(sheet.rows.at(-1)[sheet.headers.indexOf('खुद पाउने')],172000);assert.equal(sheet.paymentAuthorized,false);
+for(const a of [{componentId:'festival',month:'2083-07',reference:'SAMPLE'},{componentId:'dress',month:'2083-05',amountPaisa:0,reference:'SAMPLE'},{componentId:'festival',month:'2083-05',reference:''}])assert.throws(()=>demo.calculateRange({...periodArgs,oneTimeAllowance:a}));
+assert.equal(demo.calculateRange(periodArgs).totals.netPaisa,16200000);
+console.log('PASS one-time festival/dress allowance, exact receipt reconciliation, invalid month and no saved profile mutation');
