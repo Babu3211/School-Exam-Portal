@@ -4,6 +4,8 @@ import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId} from './school-paths.mjs';
+import {readTeacherDashboardDuties} from './teacher-dashboard-duties.mjs';
+import {practiceKey,verifiedGrant,curriculumKeys} from './question-practice-duty.mjs';
 import {prepareCdcSourceCatalog,prepareReadOnlyPracticePaper,recommendedPracticeIndices,printReadOnlyPracticePaper} from './question-paper-cdc-preview.mjs';
 import {exportPracticeDocx} from './practice-docx-export.mjs';
 import {generateMathPractice,printMathPractice} from './optional-math-practice-preview.mjs';
@@ -18,7 +20,7 @@ const status=text=>{$('message').textContent=text};
 let auth,authSdk,db,api,actor=null,school=null,schoolId=null,register=null,paper=null,practicePack=null,practiceChoices=[],selectedQuestions=new Set();
 const PRACTICE_PACK_FILE=Object.freeze({8:'cdc-grade8-science-practice-pack-v1.json',10:'cdc-grade10-science-practice-pack-v1.json'});
 let epoch=0,previewVersion=0,busy=false,loading=false;
-let translations=null;const practiceHistory=new Map();
+let translations=null,grants=[];const practiceHistory=new Map();
 function clearPreview(){
  previewVersion++;paper=null;practicePack=null;translations=null;$('autoPracticeArea').hidden=true;$('autoPracticeUnits').replaceChildren();$('generatePractice').disabled=true;practiceChoices=[];selectedQuestions.clear();
  $('practiceSelection').hidden=true;$('practiceQuestionList').replaceChildren();
@@ -29,7 +31,7 @@ function clearPreview(){
  $('paperStatus').textContent='No practice preview prepared.';
 }
 function reset(){
- epoch++;clearPreview();actor=null;schoolId=null;school=null;register=null;loading=false;practiceHistory.clear();$('grade9CurriculumArea').hidden=true;$('grade9CurriculumTopics').replaceChildren();$('grade9CurriculumStatus').textContent='';$('grade9CurriculumCapacity').textContent='';$('generateGrade9Curriculum').disabled=true;$('mathPracticeArea').hidden=true;$('mathPracticeStatus').textContent='';$('grade9GridLibrary').replaceChildren();$('grade9GridLibraryStatus').textContent='';$('computerGridTable').replaceChildren();$('computerGenerateArea').hidden=true;$('computerGridStatus').textContent='';
+ epoch++;clearPreview();grants=[];actor=null;schoolId=null;school=null;register=null;loading=false;practiceHistory.clear();$('grade9CurriculumArea').hidden=true;$('grade9CurriculumTopics').replaceChildren();$('grade9CurriculumStatus').textContent='';$('grade9CurriculumCapacity').textContent='';$('generateGrade9Curriculum').disabled=true;$('mathPracticeArea').hidden=true;$('mathPracticeStatus').textContent='';$('grade9GridLibrary').replaceChildren();$('grade9GridLibraryStatus').textContent='';$('computerGridTable').replaceChildren();$('computerGenerateArea').hidden=true;$('computerGridStatus').textContent='';
  $('resourceArea').hidden=true;$('sourceList').replaceChildren();$('logout').disabled=true;$('preview8').disabled=true;$('preview10').disabled=true;
  $('identity').textContent='No verified school';$('sourceStatus').textContent='No sources loaded.';
 }
@@ -41,13 +43,54 @@ function assertSame(request,member){
  if(epoch!==request||actor!==member||schoolId!==member.schoolId||auth?.currentUser?.uid!==member.uid)
   throw Error('School Login changed during preview');
 }
-async function verifyAgain(request,member){
+const permits=(grade,key)=>actor?.role==='school_admin'||actor?.role==='teacher'&&grants.some(g=>g.grade===String(grade)&&g.key===key);
+async function loadPracticeGrants(request,member){
+ if(member.role!=='teacher')return [];
+ const duties=await readTeacherDashboardDuties({db,api,schoolId:member.schoolId,uid:member.uid,assertSession:()=>assertSame(request,member)});
+ const eligible=duties.filter(d=>d.subjectId!=='attendance'&&['8','9','10'].includes(d.classId));
+ if(eligible.length>60)throw Error('Question practice duty limit');
+ const result=[];
+ for(const d of eligible){
+  const subject=await readDocument('schools/'+member.schoolId+'/subjects/'+d.subjectId);
+  assertSame(request,member);
+  const grant=verifiedGrant(member,{...d,schoolId:member.schoolId,uid:member.uid,active:true},subject);
+  if(grant)result.push(grant);
+ }
+ return result;
+}
+function applyPracticePermissions(){
+ $('preview8').disabled=!permits(8,'science');$('preview10').disabled=!permits(10,'science');
+ $('mathPracticeArea').hidden=!permits(9,'optionalMath');
+ const select=$('grade9CurriculumSubject');
+ for(const o of select.options){o.disabled=!permits(9,o.value);o.hidden=o.disabled;}
+ const available=curriculumKeys.filter(key=>permits(9,key));
+ $('grade9CurriculumArea').hidden=!available.length;
+ if(available.length&&!available.includes(select.value))select.value=available[0];
+ $('practiceDutyNotice').textContent=actor?.role==='teacher'?'तोकिएको सक्रिय कक्षा र विषयको अभ्यासपत्र मात्र बनाउन र Export गर्न मिल्छ। CDC स्रोत सार्वजनिक सन्दर्भ हुन्।':'';
+}
+async function verifyAgain(request,member,scope){
  assertSame(request,member);
  if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired after inactivity');
  const fresh=await verifySchoolSession({schoolId:member.schoolId,uid:member.uid,readDocument});
  assertSame(request,member);
  if(fresh.role!==member.role)throw Error('School role changed');
+ if(!scope)return;
+ const [grade,key]=scope;
+ if(!permits(grade,key))throw Error('Assigned practice subject required');
+ if(member.role==='teacher'){
+  const candidates=grants.filter(g=>g.grade===String(grade)&&g.key===key);
+  let allowed=false;
+  for(const g of candidates){
+   const base='schools/'+member.schoolId;
+   const [duty,subject]=await Promise.all([readDocument(base+'/teacher_assignments/'+[member.schoolId,member.uid,g.grade,g.subjectId].join(':')),readDocument(base+'/subjects/'+g.subjectId)]);
+   assertSame(request,member);
+   const checked=verifiedGrant(member,duty,subject);
+   if(checked?.grade===String(grade)&&checked.key===key&&checked.subjectId===g.subjectId){allowed=true;break}
+  }
+  if(!allowed){grants=grants.filter(g=>g.grade!==String(grade)||g.key!==key);applyPracticePermissions();renderComputerGrid();clearPreview();throw Error('Assigned practice subject revoked')}
+ }
 }
+const paperScope=value=>[value?.grade,practiceKey(value?.grade,value?.subject)];
 const fetchJson=async name=>{
  const response=await fetch('./'+name,{cache:'no-store',credentials:'same-origin'});
  if(!response.ok)throw Error('Local V46 resource unavailable: '+name);
@@ -112,7 +155,7 @@ $('login').onclick=async()=>{
   $('logout').disabled=false;
   register=await fetchJson('cdc-source-register-2083.json');
   assertSame(request,actor);await verifyAgain(request,actor);
-  $('preview8').disabled=actor.role==='viewer';$('preview10').disabled=actor.role==='viewer';$('resourceArea').hidden=false;renderSources();renderComputerGrid();$('mathPracticeArea').hidden=actor.role==='viewer';$('grade9CurriculumArea').hidden=actor.role==='viewer';renderGrade9CurriculumTopics();await loadGrade9GridLibrary(request,actor);
+  grants=await loadPracticeGrants(request,actor);assertSame(request,actor);applyPracticePermissions();$('resourceArea').hidden=false;renderSources();renderComputerGrid();renderGrade9CurriculumTopics();await loadGrade9GridLibrary(request,actor);
   status('स्रोत सूची खुल्यो। प्रश्नपत्र प्रकाशन वा Firestore Write हुँदैन।');
  }catch(e){
   if(request===epoch){reset();try{await authSdk.signOut(auth)}catch{}status('स्रोत खोल्न सकिएन: '+neError(e))}
@@ -125,11 +168,11 @@ $('logout').onclick=async()=>{
 };
 $('grade').onchange=()=>{if(actor&&register)renderSources()};
 async function loadPractice(grade){
- if(loading||busy||!actor||actor.role==='viewer')return;
+ if(loading||busy||!actor||actor.role==='viewer'||!permits(grade,'science'))return;
  const request=epoch,member=actor;clearPreview();const version=previewVersion;
  loading=true;$('preview8').disabled=true;$('preview10').disabled=true;
  try{
-  await verifyAgain(request,member);
+  await verifyAgain(request,member,[grade,'science']);
   const file=PRACTICE_PACK_FILE[grade];
   if(!file)throw Error('Only verified V46 Grade 8/10 practice references are available');
   const [pack,translationRegister]=await Promise.all([fetchJson(file),fetchJson('cdc-science-bilingual-mcq-v1.json')]);
@@ -139,7 +182,7 @@ async function loadPractice(grade){
    schoolId:member.schoolId,schoolName:String(school.name??''),pack,questionIndices:indices
   });
   if(result.grade!==grade)throw Error('Practice grade mismatch');
-  await verifyAgain(request,member);
+  await verifyAgain(request,member,paperScope(result));
   if(version!==previewVersion)throw Error('Practice selection changed');
   initializeQuestionSelection(pack,indices);
   translations=translationRegister.translations;
@@ -151,7 +194,7 @@ async function loadPractice(grade){
    clearPreview();$('paperStatus').textContent='अभ्यास प्रश्नको पूर्वावलोकन रोकियो: '+neError(e);
    status('अभ्यास प्रश्न लोड हुन सकेन: '+neError(e));
   }
- }finally{loading=false;if(request===epoch){$('preview8').disabled=actor?.role==='viewer';$('preview10').disabled=actor?.role==='viewer'}}
+ }finally{loading=false;if(request===epoch)applyPracticePermissions()}
 }
 $('preview8').onclick=()=>loadPractice(8);
 $('preview10').onclick=()=>loadPractice(10);
@@ -233,7 +276,7 @@ $('updatePractice').onclick=async()=>{
  if(!summary.valid){selectionSummary();return}
  busy=true;$('updatePractice').disabled=true;
  try{
-  await verifyAgain(request,member);
+  await verifyAgain(request,member,[pack.gradeNumber,'science']);
   if(pack!==practicePack||version!==previewVersion)throw Error('Practice selection changed while verifying');
   const fresh=prepareReadOnlyPracticePaper({schoolId:member.schoolId,schoolName:String(school.name??''),
     pack,questionIndices:selected});
@@ -266,7 +309,7 @@ $('generatePractice').onclick=async()=>{
  const key=JSON.stringify([member.schoolId,pack.gradeNumber,language,fullMarks,topicIds]);
  busy=true;$('generatePractice').disabled=true;
  try{
-  await verifyAgain(request,member);
+  await verifyAgain(request,member,[pack.gradeNumber,'science']);
   if(pack!==practicePack||version!==previewVersion)throw Error('Practice selection changed');
   const previous=practiceHistory.get(key)??[];
   const fresh=generatePracticePreview({schoolId:member.schoolId,schoolName:String(school.name??''),pack,bilingual:translations,topicIds,fullMarks,language,avoidSignatures:previous});
@@ -302,7 +345,7 @@ function renderComputerGrid(){
  for(const row of grid.units){const tr=make('tr',null,body);[row.code+'. '+row.name,...row.counts,row.marks].forEach(v=>make('td',v,tr))}
  const total=make('tr',null,body);['Total',...Array.from({length:12},(_,i)=>grid.units.reduce((n,u)=>n+u.counts[i],0)),50].forEach(v=>make('td',v,total));
  make('p','Knowledge 20% · Understanding 30% · Application 30% · Higher 20%',root);
- $('computerGenerateArea').hidden=grade!==9||actor.role==='viewer';
+ $('computerGenerateArea').hidden=grade!==9||!permits(9,'computer');
  $('computerGridStatus').textContent=grade===9?'कक्षा ९ का मौलिक प्रश्नबाट Grid मिल्ने अभ्यासपत्र बनाउन सकिन्छ।':'कक्षा १० को Grid मात्र उपलब्ध छ; प्रश्न बैंक तयार भएको छैन।';
 }
 $('computerGridClass').onchange=()=>{invalidateSelectedPreview();renderComputerGrid()};
@@ -313,7 +356,7 @@ $('generateComputer').onclick=async()=>{
  clearPreview();const version=previewVersion,key=JSON.stringify([member.schoolId,'computer9',language,50]);
  busy=true;$('generateComputer').disabled=true;
  try{
-  await verifyAgain(request,member);
+  await verifyAgain(request,member,[9,'computer']);
   if(version!==previewVersion||$('computerGridClass').value!=='9')throw Error('Grid selection changed');
   const previous=practiceHistory.get(key)??[];
   const fresh=generateComputerPractice({schoolId:member.schoolId,schoolName:String(school.name??''),language,avoidSignatures:previous});
@@ -331,7 +374,7 @@ $('generateMathPractice').onclick=async()=>{
  clearPreview();const version=previewVersion,key=JSON.stringify([member.schoolId,'math9',language,75]);
  busy=true;$('generateMathPractice').disabled=true;
  try{
-  await verifyAgain(request,member);
+  await verifyAgain(request,member,[9,'optionalMath']);
   if(version!==previewVersion)throw Error('Math selection changed');
   const previous=practiceHistory.get(key)??[];
   const fresh=generateMathPractice({schoolId:member.schoolId,schoolName:String(school.name??''),language,avoidSignatures:previous});
@@ -345,7 +388,7 @@ $('generateMathPractice').onclick=async()=>{
 function refreshGrade9Capacity(){
  const btn=$('generateGrade9Curriculum'),out=$('grade9CurriculumCapacity'),marks=$('grade9CurriculumMarks');
  btn.disabled=true;
- if(!actor||actor.role==='viewer'){out.textContent='';return}
+ if(!actor||!permits(9,$('grade9CurriculumSubject').value)){out.textContent='';return}
  const key=$('grade9CurriculumSubject').value,language=$('grade9CurriculumLanguage').value;
  marks.max=key==='health'?'50':'75';
  const topicIds=[...$('grade9CurriculumTopics').querySelectorAll('input:checked')].map(x=>x.value);
@@ -357,7 +400,7 @@ function refreshGrade9Capacity(){
  }catch(e){out.textContent='छनोट जाँच्न सकिएन: '+neError(e)}
 }
 function renderGrade9CurriculumTopics(){
- if(!actor||actor.role==='viewer')return;
+ if(!actor||!permits(9,$('grade9CurriculumSubject').value))return;
  const key=$('grade9CurriculumSubject').value,lang=$('grade9CurriculumLanguage');
  const allowed=grade9PracticeLanguages(key);
  for(const o of lang.options)o.disabled=!allowed.includes(o.value);
@@ -393,7 +436,7 @@ $('generateGrade9Curriculum').onclick=async()=>{
  clearPreview();const coverage=$('grade9CurriculumCoverage').value,version=previewVersion,historyKey=JSON.stringify([member.schoolId,'grade9curriculum',key,language,fullMarks,coverage,[...topicIds].sort()]);
  busy=true;$('generateGrade9Curriculum').disabled=true;
  try{
-  await verifyAgain(request,member);
+  await verifyAgain(request,member,[9,key]);
   if(version!==previewVersion)throw Error('Selection changed');
   const previous=practiceHistory.get(historyKey)??[];
   const fresh=generateGrade9CurriculumPractice({schoolId:member.schoolId,schoolName:String(school.name??''),key,language,topicIds,fullMarks,coverage,avoidSignatures:previous});
@@ -410,9 +453,9 @@ $('downloadPracticeDocx').onclick=async()=>{
  const check=()=>{assertSame(request,member);if(version!==previewVersion||paper!==selected||frame.dataset.loadedVersion!==String(version)||!frame.contentDocument)throw Error('Practice preview changed')};
  busy=true;$('downloadPracticeDocx').disabled=true;
  try{
-  await verifyAgain(request,member);check();
+  await verifyAgain(request,member,paperScope(selected));check();
   const bytes=await exportPracticeDocx({document:frame.contentDocument,paper:selected,assertCurrent:check});
-  await verifyAgain(request,member);check();
+  await verifyAgain(request,member,paperScope(selected));check();
   const blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');
   try{a.href=url;a.download='UNREVIEWED-Class-'+selected.grade+'-Practice'+($('showAnswers').checked?'-Answers':'')+'.docx';document.body.append(a);a.click()}finally{a.remove();URL.revokeObjectURL(url)}
@@ -424,7 +467,7 @@ $('printPractice').onclick=async()=>{
  if(!paper||$('printPractice').disabled||!actor)return;
  const request=epoch,member=actor,version=previewVersion;
  try{
-  await verifyAgain(request,member);
+  await verifyAgain(request,member,paperScope(paper));
   const frame=$('paperFrame');
   if(version!==previewVersion||frame.dataset.loadedVersion!==String(version)||
      !frame.contentWindow)throw Error('Practice preview not ready for printing');

@@ -2,7 +2,7 @@ name: V47 real browser emulator E2E (No Deployment)
 on:
   workflow_dispatch:
   push:
-    branches: [smss-v47-multischool-work]
+    branches: [smss-v47-multischool-work, test/v47-question-teacher-duty-20261204]
     paths:
       - 'v47/**'
       - '.github/workflows/v47-browser-emulator-e2e.yml'
@@ -32,6 +32,10 @@ jobs:
           npx playwright install --with-deps chromium || { sudo apt-get -o Acquire::Retries=3 update && npx playwright install --with-deps chromium; }
       - name: Build the isolated browser UI
         run: node v47/build-hosting.mjs
+      - name: Verify exact question duty and dashboard contracts
+        run: |
+          node v47/test-question-paper-browser-ui.mjs
+          node v47/test-dashboard-access.mjs
       - name: Verify physical grade-sheet print layout using synthetic records
         run: node v47/browser-e2e/grade-sheet-print.mjs
       - name: Run Chromium with real local Auth and Firestore
