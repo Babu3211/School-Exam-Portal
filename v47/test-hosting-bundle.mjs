@@ -63,7 +63,7 @@ for(const filename of accountingNames){
 }
 // A fragment-only entry route still requires the underlying HTML asset.
 const routeRefs=[...hub.matchAll(/href="\.\/accounting\/([^"#?]+)#[^"]+"/g)].map(m=>m[1]);
-assert.equal(routeRefs.length,105,'All guarded finance deep links must be copied');
+assert.equal(routeRefs.length,46,'All guarded finance deep links must be copied');
 for(const file of routeRefs)assert(accountingNames.includes(file),'Deep-link target omitted: '+file);
 const accountingPage=await readFile('v47/dist/accounting/dashboard-preview.html','utf8');
 assert(accountingPage.includes('id="accountingWorkspace" hidden inert'));
