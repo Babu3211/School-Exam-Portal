@@ -80,5 +80,39 @@ try{
  assert.match(root.textContent,/सेटअप वा अनुमति मिलेन/);
  ui.reset();assert.equal(root.querySelector('form').hidden,true);assert.equal(revoked,3);uiDom.window.close();
  console.log('PASS local chart onboarding form: template links, XLSX review, stale result clearing and school switch denial');
+ const flowDom=new JSDOM('<main></main>',{url:'http://127.0.0.1:8080/'}),fw=flowDom.window,fr=fw.document.querySelector('main');
+ fw.URL.createObjectURL=()=> 'blob:workflow';fw.URL.revokeObjectURL=()=>{};
+ let stored=null,flowSession={schoolId:scope.schoolId,uid:'maker',role:'accountant'},flowYear=year,commands=0;
+ const service={read:async sid=>{assert.equal(sid,scope.schoolId);return stored;},execute:async(sid,command)=>{
+  assert.equal(sid,scope.schoolId);commands++;
+  stored=transitionChartDraft({year:flowYear,school:draftSchool,...actor(flowSession.uid,flowSession.role),old:stored,...command});
+  return stored;
+ }};
+ const flow=mountCommonChartDemo({root:fr,verifiedSession:async()=>flowSession,loadSnapshot:async()=>({year:flowYear,syntheticOnly:true}),draftService:service});
+ const until=async pred=>{for(let i=0;i<100&&!pred();i++)await new Promise(r=>setTimeout(r,20));assert.ok(pred());};
+ const click=action=>{const b=fr.querySelector('[data-action="'+action+'"]');assert.ok(b);b.click();};
+ const importFiles=async()=>{
+  for(const k of ['mappingFile','budgetFile'])Object.defineProperty(fr.querySelector('[name='+k+']'),'files',{value:[files[k]],configurable:true});
+  for(const k of ['classificationReference','budgetReference','accountingBasisReference'])fr.querySelector('[name='+k+']').value=files[k];
+  fr.querySelector('form').dispatchEvent(new fw.Event('submit',{bubbles:true,cancelable:true}));
+  await until(()=>!!fr.querySelector('[data-action=save]'));
+ };
+ await flow.show();assert.equal(fr.querySelector('[data-action=save]'),null);
+ await importFiles();click('save');await until(()=>stored?.revision===1&&fr.textContent.includes('Revision: 1'));
+ assert.deepEqual(stored.source.budgetRows,budgetRows);
+ assert.equal(fr.querySelector('[data-action=review]'),null);
+ flowSession={...flowSession,uid:'head',role:'approver'};await flow.show();
+ assert.equal(fr.querySelector('form').hidden,true);
+ assert.ok(fr.querySelector('[data-action=review]'));
+ click('review');await until(()=>stored?.status==='reviewed'&&fr.textContent.includes('Revision: 2'));
+ assert.equal(stored.approvalVerified,false);assert.equal(fr.querySelector('[data-action=save]'),null);
+ fr.querySelector('[name=returnReason]').value='Check allocation';click('return');
+ await until(()=>stored?.status==='returned'&&fr.textContent.includes('Revision: 3'));
+ flowSession={...flowSession,uid:'maker',role:'accountant'};await flow.show();await importFiles();
+ flowYear={...year,revision:1};click('save');await until(()=>fr.textContent.includes('कार्य पुष्टि भएन'));
+ assert.equal(commands,3);assert.equal(stored.revision,3);
+ flow.reset();flowDom.window.close();
+ console.log('PASS local chart workflow import, save, separate reviewer, return and changed-budget refusal');
+
 
 }finally{delete globalThis.DOMParser;dom.window.close();}
