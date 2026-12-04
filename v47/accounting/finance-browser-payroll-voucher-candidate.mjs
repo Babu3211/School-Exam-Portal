@@ -95,3 +95,52 @@ export function projectDirectPayrollSettlements(input,receipts=[]){
  if(sum(outstanding.map(x=>x.amountPaisa))!==salary.remainingPayablesPaisa-settled)deny();
  return {format:'smss-direct-payroll-settlement-candidate-v1',schoolId:m.schoolId,fiscalYear:fy,monthId:m.monthId,salary,vouchers:vouchers.sort((a,b)=>a.date.localeCompare(b.date)||a.voucherKey.localeCompare(b.voucherKey)),outstanding,settledPaisa:settled,remainingPayablesPaisa:salary.remainingPayablesPaisa-settled,totalBankCreditPaisa:add(salary.bankCreditPaisa,settled),totalExpensePaisa:salary.totalDebitPaisa,previewOnly:true,officialMappingVerified:false,bankEvidenceExternallyVerified:false,postingAuthorized:false,paymentAuthorized:false,executionAllowed:false};
 }
+
+// A single school-wide budget/bank snapshot for a bounded selected payroll batch.
+// Never treats each staff member as having a separate copy of the same budget.
+export function projectDirectPayrollBatch({chart,bankBalances,entries,asOf}){
+ if(!Array.isArray(entries)||entries.length<1||entries.length>100||!Array.isArray(bankBalances)||bankBalances.length>150||typeof asOf!=='string'||!/^(2083-(0[4-9]|1[0-2])|2084-0[1-3])-(0[1-9]|[12][0-9]|3[0-2])$/.test(asOf))deny();
+ const bank=new Map(),budget=new Map(),seen=new Set(),vouchers=[],outstanding=[];
+ // Validate the common chart even before processing bank balances.
+ const projects=entries.map(entry=>{
+  if(!exact(entry,['month','review','bankEvidence','bankReview','receipts']))deny();
+  return projectDirectPayrollSettlements({month:entry.month,review:entry.review,bankEvidence:entry.bankEvidence,bankReview:entry.bankReview,chart},entry.receipts);
+ });
+ for(const row of bankBalances){
+  if(!exact(row,['accountId','availablePaisa','evidenceReference'])||!chart.accounts.some(a=>a.accountId===row.accountId&&a.type==='bank')||bank.has(row.accountId)||!money(row.availablePaisa)||!ref(row.evidenceReference))deny();
+  bank.set(row.accountId,{...row,remainingPaisa:row.availablePaisa,usedPaisa:0});
+ }
+ for(const row of chart.budgets){
+  const key=row.accountId+'/'+row.economicCode+'/'+row.fundingSourceId;
+  budget.set(key,{...row,remainingPaisa:row.availablePaisa,usedPaisa:0});
+ }
+ let totalExpensePaisa=0,totalBankCreditPaisa=0,remainingPayablesPaisa=0;
+ for(const p of projects){
+  // Same staff/month, even a different corrected revision, is one obligation.
+  if(seen.has(p.salary.voucherKey))deny();seen.add(p.salary.voucherKey);
+  totalExpensePaisa=add(totalExpensePaisa,p.totalExpensePaisa);
+  totalBankCreditPaisa=add(totalBankCreditPaisa,p.totalBankCreditPaisa);
+  remainingPayablesPaisa=add(remainingPayablesPaisa,p.remainingPayablesPaisa);
+  vouchers.push({...p.salary,kind:'salary'},...p.vouchers.map(v=>({...v,kind:'settlement',monthId:p.monthId})));
+  outstanding.push(...p.outstanding.map(x=>({...x,monthId:p.monthId})));
+ }
+ vouchers.sort((a,b)=>a.date.localeCompare(b.date)||Number(b.kind==='salary')-Number(a.kind==='salary')||a.voucherKey.localeCompare(b.voucherKey));
+ const ids=new Set();
+ for(const v of vouchers){
+  if(ids.has(v.voucherKey)||v.date>asOf)deny();ids.add(v.voucherKey);
+  if(v.totalDebitPaisa!==v.totalCreditPaisa)deny();
+  for(const line of v.lines){
+   if(line.role.startsWith('expense:')){
+    const row=budget.get(line.accountId+'/'+line.economicCode+'/'+line.fundingSourceId);
+    if(!row||line.debitPaisa>row.remainingPaisa||line.creditPaisa)deny();
+    row.remainingPaisa-=line.debitPaisa;row.usedPaisa=add(row.usedPaisa,line.debitPaisa);
+   }else if(line.role.startsWith('bank:')){
+    const row=bank.get(line.accountId);
+    if(!row||line.creditPaisa>row.remainingPaisa||line.debitPaisa)deny();
+    row.remainingPaisa-=line.creditPaisa;row.usedPaisa=add(row.usedPaisa,line.creditPaisa);
+   }
+  }
+ }
+ if(totalExpensePaisa!==add(totalBankCreditPaisa,remainingPayablesPaisa)||sum([...bank.values()].map(x=>x.usedPaisa))!==totalBankCreditPaisa||sum([...budget.values()].map(x=>x.usedPaisa))!==totalExpensePaisa||sum(outstanding.map(x=>x.amountPaisa))!==remainingPayablesPaisa)deny();
+ return {format:'smss-direct-payroll-batch-candidate-v1',schoolId:chart.schoolId,fiscalYear:chart.fiscalYear,asOf,staffPeriods:entries.length,vouchers,budgets:[...budget.values()],bankBalances:[...bank.values()],outstanding,totalExpensePaisa,totalBankCreditPaisa,remainingPayablesPaisa,balanced:true,previewOnly:true,officialMappingVerified:false,bankBalanceIndependentlyVerified:false,sourceRecordsIndependentlyVerified:false,postingAuthorized:false,paymentAuthorized:false,executionAllowed:false};
+}

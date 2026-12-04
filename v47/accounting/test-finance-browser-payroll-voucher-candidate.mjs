@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {projectDirectPayrollVoucher as project,projectDirectPayrollSettlements as settle} from './finance-browser-payroll-voucher-candidate.mjs';
+import {projectDirectPayrollVoucher as project,projectDirectPayrollSettlements as settle,projectDirectPayrollBatch as batch} from './finance-browser-payroll-voucher-candidate.mjs';
 const schoolId='000000001',fiscalYear='2083/84',monthId='2083-84-staff-01-r1',scope={schoolId,fiscalYear,monthId,makerUid:'maker',approverUid:'reviewer'};
 const month={...scope,schema:'browser-salary-month-proposal-v1',staffId:'staff',period:1,basePlusGradePaisa:3000000,earnings:{dearness:100000},deductions:{tax:10000,pfEmployee:300000},employer:{pfEmployer:300000},earningPaisa:100000,deductionPaisa:310000,employerPaisa:300000,grossPaisa:3100000,netPaisa:2790000,totalCostPaisa:3400000};
 const review={...scope,schema:'browser-salary-month-review-v1',decision:'approve'},bankEvidence={...scope,schema:'browser-salary-bank-evidence-v1',evidenceId:'2083-84-staff-01',staffId:'staff',period:1,amountPaisa:2790000,depositDate:'2083-04-30',bankReference:'synthetic bank reference'},bankReview={...scope,schema:'browser-salary-bank-evidence-review-v1',evidenceId:bankEvidence.evidenceId,decision:'approve'};
@@ -25,3 +25,20 @@ const complete=settle(settlementInput,[tax,epf]);assert.equal(complete.remaining
 assert.deepEqual(complete,settle(settlementInput,[epf,tax]));
 assert.throws(()=>settle(input,[epf]));assert.throws(()=>settle(settlementInput,[epf,epf]));assert.throws(()=>settle(settlementInput,[{...epf,evidence:{...epf.evidence,employeePaisa:299999,employerPaisa:300001}}]));assert.throws(()=>settle(settlementInput,[{...epf,evidence:{...epf.evidence,depositDate:'2083-04-29'}}]));assert.throws(()=>settle(settlementInput,[{...epf,review:{...epf.review,decision:'return'}}]));assert.throws(()=>settle(settlementInput,[{...epf,review:{...epf.review,schoolId:'000000002'}}]));assert.throws(()=>settle(settlementInput,[{...epf,evidence:{...epf.evidence,monthId:'2083-84-staff-01'}}]));
 console.log('PASS direct payroll fund settlement candidate: exact separate contributions, approved evidence, deterministic unique vouchers, outstanding reconciliation, no duplicate expense or posting');
+
+const commonChart={...settlementInput.chart,budgets:chart.budgets.map(x=>({...x,availablePaisa:x.availablePaisa*2}))};
+const entry={month,review,bankEvidence,bankReview,receipts:[epf,tax]};
+const secondId='2083-84-staff2-01',secondScope={...scope,monthId:secondId};
+const second={month:{...month,...secondScope,staffId:'staff2'},review:{...review,...secondScope},bankEvidence:{...bankEvidence,...secondScope,staffId:'staff2',evidenceId:secondId},bankReview:{...bankReview,...secondScope,evidenceId:secondId},receipts:[]};
+const batchInput={chart:commonChart,bankBalances:[{accountId:'bank',availablePaisa:6190000,evidenceReference:'Synthetic shared balance'}],entries:[entry,second],asOf:'2083-05-02'};
+const before=structuredClone(batchInput),result=batch(batchInput);
+assert.equal(result.staffPeriods,2);assert.equal(result.totalExpensePaisa,6800000);assert.equal(result.totalBankCreditPaisa,6190000);assert.equal(result.remainingPayablesPaisa,610000);assert.equal(result.bankBalances[0].remainingPaisa,0);assert.equal(result.budgets.find(b=>b.economicCode==='00001').remainingPaisa,0);assert.equal(result.vouchers.length,4);assert.equal(result.postingAuthorized,false);assert.deepEqual(batchInput,before);
+assert.throws(()=>batch({...batchInput,chart:settlementInput.chart})); // each row fits but combined exceeds budget
+assert.throws(()=>batch({...batchInput,bankBalances:[{...batchInput.bankBalances[0],availablePaisa:6189999}]}));
+assert.throws(()=>batch({...batchInput,entries:[entry,entry]}));
+assert.throws(()=>batch({...batchInput,entries:[entry,{...entry,month:{...month,monthId:'2083-84-staff-01-r2'}}]}));
+assert.throws(()=>batch({...batchInput,bankBalances:[]}));
+assert.throws(()=>batch({...batchInput,asOf:'2083-04-30'}));
+assert.throws(()=>batch({...batchInput,bankBalances:[...batchInput.bankBalances,...batchInput.bankBalances]}));
+assert.throws(()=>batch({...batchInput,entries:Array(101).fill(entry)}));
+console.log('PASS selected multi-staff direct payroll batch shares actual supplied budget and bank snapshot, preserves unsettled liability and denies cumulative overspend; preview only');
