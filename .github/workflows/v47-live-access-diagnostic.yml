@@ -14,6 +14,7 @@ on:
     branches: [smss-v47-multischool-work]
     paths:
       - '.github/workflows/v47-live-access-diagnostic.yml'
+      - 'v47/diagnostics/check-live-school-release-evidence.mjs'
 permissions:
   contents: read
 concurrency:
@@ -47,6 +48,8 @@ jobs:
           unset V47_SERVICE_ACCOUNT
           node --check v47/diagnostics/check-live-access.mjs
           node v47/diagnostics/check-live-access.mjs --rules-only
+          node v47/diagnostics/check-live-school-release-evidence.mjs --self-test
+          node v47/diagnostics/check-live-school-release-evidence.mjs
           if [ "$GITHUB_EVENT_NAME" = 'workflow_dispatch' ]; then
             node v47/diagnostics/check-live-access.mjs
           fi

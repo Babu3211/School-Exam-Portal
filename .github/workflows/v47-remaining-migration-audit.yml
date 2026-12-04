@@ -31,3 +31,5 @@ jobs:
           SOURCE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
           TARGET_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
         run: node v47/diagnostics/check-remaining-migration.mjs
+
+# 2026-12-04: independent post-repair read-only comparison. No apply flag or migration write.

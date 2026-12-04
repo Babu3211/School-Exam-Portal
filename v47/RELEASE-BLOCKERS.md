@@ -225,3 +225,9 @@ This checkpoint supersedes historical status descriptions above, not the fail-cl
 - Owner console paths: https://console.firebase.google.com/project/exam-portal-smss-95016/firestore/usage and https://console.firebase.google.com/project/smss-exam-portal-v47/firestore/usage . No Bash required for these screenshots. Do not send private credentials or backup passphrases to GitHub or chat.
 
 No new deployment, source read, academic write, rule update or publication is performed by this documentation checkpoint. No more repetitive diagnostics while the access/usage evidence is unavailable. Continue only work tied to a concrete unresolved requirement or reproducible defect.
+
+
+## Verified 2026-12-04 checkpoint (supersedes stale Rules and elective-repair status)
+- Workflow 47266842955, job 144819531217: at 04:29:25 UTC deployed Rules matched exact Git blob `1933b4ed308e780b5c63db5fa2717395a40d29f3`. At 04:29:45 UTC post-commit comparison of all 192 student documents confirmed only the 84 approved elective fields changed (24 Class 9 + 18 Class 10). Do not reapply. This is point-in-time evidence, not an ongoing guarantee.
+- Exact development commit `cb44575e8a5d74513e9bc9ee44a8e6bf0e52a3a8`: 12 of 13 workflows passed including Chromium emulator E2E 47273423953; Full Verification 47273423842 full-v47 passed, feature-parity and release-readiness failed. Elective private Draft/Teacher review/copy/private approval have automated coverage; actual school ready-mode manifest and selection completeness still require live read-only verification.
+- Pending: post-repair independent read-only coverage, Auth membership reconciliation (not equivalent to restoring all source accounts), actual quota and protected operator configuration, historical/settings reconciliation, independent two-school live acceptance, IEMIS comparison and owner release authorization. Keep the gate blocked. No new production data or Rules writes authorized here.
