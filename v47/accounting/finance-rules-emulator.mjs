@@ -16,6 +16,7 @@ import {doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,serverTimestamp
 // Only execute against an explicit demo emulator project. Never use live Firebase.
 const projectId='demo-smss-v47-accounting';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081')throw Error('Local accounting emulator required');
+await import('./finance-common-chart-xlsx-check.mjs');
 const base=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8'),fragment=readFileSync(new URL('./finance-access-rules.fragment',import.meta.url),'utf8');
 const anchor='    match /schools/{sid} {';
 assert.equal(base.split(anchor).length,2);
