@@ -52,7 +52,7 @@ function showHistory(){const root=el('scaleRevisionHistory');root.replaceChildre
 el('scaleRevisionMonth').addEventListener('change',showScale);el('scaleRevisionReset').addEventListener('click',showScale);
 el('scaleRevisionForm').addEventListener('submit',e=>{e.preventDefault();if(busy)return;try{const effectiveMonth=el('scaleRevisionMonth').value,reference=el('scaleRevisionReference').value.trim(),updates=[];for(const [scaleId,{fields,scale}] of scaleRows){const row=readScale(fields);if(row.basePaisa!==scale.basePaisa||row.gradePaisa!==scale.gradePaisa||row.maxGrades!==scale.maxGrades)updates.push({scaleId,effectiveMonth,reference,...row});}if(!updates.length)throw Error('कुनै तलबमान परिवर्तन भएको छैन।');if(!confirm(updates.length+' तहको नमुना तलबमान थप्ने हो? खुला तलब फारम पुनः खुल्छ; पुराना सुरक्षित हिसाब बदलिँदैनन्।'))return;demo.addScaleRevisions(updates);clearPeriod();el('simpleMonthly').open=false;el('simpleResult').replaceChildren();showHistory();showScale();el('scaleRevisionMessage').textContent='नयाँ नमुना संस्करण थपियो। '+updates.length+' तह संशोधन भयो। पहिलेको तलबमान यथावत् छ।';el('psLoad').click();}catch(e){el('scaleRevisionMessage').textContent=e.message;}});
 showScale();showHistory();
-const importPanel=document.createElement('details');importPanel.id='referenceSalaryImportPanel';const importSummary=document.createElement('summary');importSummary.textContent='Excel Import — २६ स्तम्भ';const importRoot=document.createElement('div');importPanel.append(importSummary,importRoot);el('salaryStaffOverview').append(importPanel);mountReferenceMasterImport(importRoot);
+const importPanel=document.createElement('details');importPanel.id='referenceSalaryImportPanel';const importSummary=document.createElement('summary');importSummary.textContent='Excel Import — २६ स्तम्भ';const importRoot=document.createElement('div');importPanel.append(importSummary,importRoot);mountReferenceMasterImport(importRoot);
 const master=el('salaryMasterTables'),masterBody=el('salaryMasterTableBody');masterBody.append(el('scaleRevisionPanel'),el('psCategoryTemplates'));master.hidden=false;
 // Merge the existing live input rows, not copies, into a single master table.
 // Both save actions keep their original validation and revision semantics.
@@ -132,7 +132,15 @@ const primaryRoutes=[
 ];
 const formRoutes=[findRoute('restricted-epfFatwari'),findRoute('restricted-insuranceFatwari'),findRoute('reference-cit'),findRoute('reference-tds'),findRoute('bank-letter'),makeRoute('reference-school','School Information','विद्यालय विवरण','staff'),makeRoute('reference-backup','Backup / Restore','नमुना स्केल ब्याकअप','scale')];
 primary.append(...primaryRoutes);forms.append(...formRoutes);
-const advanced=document.createElement('details'),advancedSummary=document.createElement('summary');advanced.className='salary-subgroup reference-advanced-menu';advancedSummary.textContent='Additional Settings — थप सेटिङ तथा फाराम';advanced.append(advancedSummary,...oldGroups);salaryMenu.replaceChildren(primary,forms,advanced);
+// Preserve existing deep links for compatibility without extra visible menu items.
+const legacyRoutes=new Map(oldGroups.flatMap(group=>[...group.querySelectorAll('button[data-salary-view]')].map(b=>[b.dataset.salaryView,b])));
+salaryMenu.replaceChildren(primary,forms);
+const visibleRoutes=new Map([...primaryRoutes,...formRoutes].map(b=>[b.dataset.salaryView,b]));
+const routes=new Map([...legacyRoutes,...visibleRoutes]);
+const labels={staff:'शिक्षक Master Data',scale:'तलब स्केल सेटिङ',monthly:'तलब हिसाब मिलान','salary-sheet':'तलबी भरपाई','monthly-advance':'पेश्की कट्टी','paid-period':'दिन मिलान','restricted-epfFatwari':'कर्मचारी सञ्चय कोष','restricted-insuranceFatwari':'शिक्षक बिमा','reference-cit':'ना.ल.को. कोष','reference-tds':'सामाजिक सुरक्षा कर','bank-letter':'बैङ्क लेटर','reference-backup':'Backup / Restore'};
+for(const [key,label] of Object.entries(labels)){const button=visibleRoutes.get(key);button.querySelector('.salary-menu-ne').textContent=label;}
+// Keep the same working controls; place Backup in its own page, not a duplicate scale menu.
+const backupArea=document.createElement('section');backupArea.id='referenceBackupPage';backupArea.hidden=true;workspace.append(backupArea);
 const referenceArea=document.createElement('section');referenceArea.id='referenceSalaryPage';referenceArea.hidden=true;workspace.append(referenceArea);
 function renderReferencePage(view){
  referenceArea.hidden=false;referenceArea.replaceChildren();
@@ -154,11 +162,11 @@ function renderReferencePage(view){
 }
 const salarySections={staff:['payrollSettings','psStaffMaster'],profile:['payrollSettings','psForm'],scale:['scaleRevisionPanel','scaleRevisionPanel'],category:['payrollSettings','psCategoryTemplates'],deductions:['payrollSettings','psComponentCatalog'],'scale-history':['scaleRevisionPanel','scaleRevisionHistory'],monthly:['simpleMonthly','simpleMonthly'],'paid-period':['simpleMonthly','simpleUnit'],'monthly-advance':['simpleMonthly','simpleAdvance'],'monthly-festival':['simpleMonthly','simpleFestival'],'monthly-dress':['simpleMonthly','simpleDress'],'monthly-arrears':['simpleMonthly','simpleArrears']};
 function salaryView(view,scroll=true){
- const button=[...salaryMenu.querySelectorAll('button[data-salary-view]')].find(b=>b.dataset.salaryView===view);
+ const button=routes.get(view);
  if(!button)return;
  if(location.hash.slice(1)!==view)history.replaceState(null,'',location.pathname+location.search+'#'+view);
- const isReference=['reference-dashboard','reference-import','reference-school'].includes(view);referenceArea.hidden=true;
- if(view==='reference-backup'){workspace.dataset.salaryPage='scale';toggleNav(false);for(const b of salaryMenu.querySelectorAll('button[data-salary-view]'))b.setAttribute('aria-pressed',String(b===button));button.closest('details').open=true;sampleReports.hide();if(scroll)referencePanel.scrollIntoView({block:'start'});return;}
+ const isReference=['reference-dashboard','reference-import','reference-school'].includes(view);referenceArea.hidden=true;backupArea.hidden=true;
+ if(view==='reference-backup'){workspace.dataset.salaryPage='backup';toggleNav(false);for(const b of visibleRoutes.values())b.setAttribute('aria-pressed',String(b===button));button.closest('details').open=true;sampleReports.hide();backupArea.hidden=false;backupArea.append(referencePanel);if(scroll)backupArea.scrollIntoView({block:'start'});return;}
  if(isReference){workspace.dataset.salaryPage='reference';toggleNav(false);for(const b of salaryMenu.querySelectorAll('button[data-salary-view]'))b.setAttribute('aria-pressed',String(b===button));button.closest('details').open=true;sampleReports.hide();renderReferencePage(view);if(scroll)referenceArea.scrollIntoView({block:'start'});return;}
  const isReport=sampleReports.supports(view),isFund=view.startsWith('restricted-'),isScale=['scale','category','scale-history'].includes(view),isMonthly=view==='monthly',isIndividual=['paid-period','monthly-advance','monthly-festival','monthly-dress','monthly-arrears'].includes(view);workspace.dataset.salaryPage=isReport?'report':isFund?'fund':isScale?'scale':isMonthly?'monthly':isIndividual?'individual':'staff';toggleNav(false);el('salaryCalculationHeading').textContent=isIndividual?(view==='paid-period'?'Partial Days — दिन मिलान':view==='monthly-advance'?'Advance Deduction — पेश्की कट्टी':'Individual Salary — व्यक्तिगत मिलान'):'Salary Calculation — तलब हिसाब';
  for(const b of salaryMenu.querySelectorAll('button[data-salary-view]'))b.setAttribute('aria-pressed',String(b===button));
@@ -176,7 +184,7 @@ function salaryView(view,scroll=true){
  if(row){row.classList.add('salary-component-selected');if(scroll)row.scrollIntoView({block:'center'});}else if(scroll)el('psComponentCatalog').scrollIntoView({block:'start'});
  return;
  }
- if(view==='scale'||view==='category'){el('scaleRevisionPanel').open=true;el('psCategoryTemplates').open=true;if(scroll)master.scrollIntoView({block:'start'});return;}
+ if(view==='scale'||view==='category'){masterBody.prepend(referencePanel);el('scaleRevisionPanel').open=true;el('psCategoryTemplates').open=true;if(scroll)master.scrollIntoView({block:'start'});return;}
  const pair=salarySections[view];if(!pair)return;
  const parent=el(pair[0]),target=el(pair[1]);parent.open=true;if(isMonthly)loadPeriodStaff();if(isIndividual)loadMonthlyStaff();if(target.tagName==='DETAILS')target.open=true;
  if(view==='scale-history')target.closest('details').open=true;
