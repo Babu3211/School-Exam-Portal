@@ -86,3 +86,17 @@ const refTaxed=calculatedReferenceSalarySheet(taxed);
 assert.equal(refTaxed.rows.at(-1)[24],900);assert.equal(refTaxed.rows.at(-1)[26],taxed.totals.netPaisa/100);assert.equal(refTaxed.rows.at(-1)[23],(taxed.totals.netPaisa+90000)/100);
 assert.equal(refReceipt.paymentAuthorized,false);assert.throws(()=>calculatedReferenceSalarySheet(tampered));
 console.log('PASS exact reference 27-column selected-period receipt, single incentive display, reconciled tax and net, festival and dress separation, tamper refusal');
+
+const change={staffId:'sample-permanent',month:'2083-05',fullDays:30,paidDays:15,advancePaisa:200000,reference:'SAMPLE DAYS AND ADVANCE'};
+const adjusted=demo.calculateRange({...periodArgs,staffAdjustments:[change]});
+assert.equal(adjusted.rows[0].monthly[1].row.basicPaisa,1500000);
+assert.equal(adjusted.rows[0].monthly[1].row.lines.find(l=>l.componentId==='loan').amountPaisa,200000);
+assert.equal(adjusted.rows[0].monthly[0].row.basicPaisa,3000000);
+assert.equal(adjusted.rows[0].monthly[2].row.basicPaisa,3000000);
+assert.equal(adjusted.rows[1].netPaisa,taxed.rows[1].netPaisa);
+assert.equal(adjusted.totals.netPaisa,taxed.totals.netPaisa-1700000);
+const adjustedReceipt=calculatedReferenceSalarySheet(adjusted);assert.equal(adjustedReceipt.rows[0][3],'');assert.equal(adjustedReceipt.rows[0][25],2000);assert.equal(adjustedReceipt.rows.at(-1)[26],adjusted.totals.netPaisa/100);
+const adjustedDress=demo.calculateRange({...periodArgs,staffAdjustments:[change],oneTimeAllowance:{componentId:'dress',month:'2083-05',amountPaisa:500000,reference:'SAMPLE DRESS'}});assert.equal(adjustedDress.totals.netPaisa,adjusted.totals.netPaisa+1000000);
+for(const staffAdjustments of [[change,change],[{...change,staffId:'foreign'}],[{...change,month:'2083-07'}],[{...change,paidDays:31}],[{...change,fullDays:0}],[{...change,advancePaisa:-1}],[{...change,reference:''}]])assert.throws(()=>demo.calculateRange({...periodArgs,staffAdjustments}));
+assert.equal(demo.calculateRange(periodArgs).totals.netPaisa,taxed.totals.netPaisa);
+console.log('PASS selected staff/month paid-day and advance adjustment, one-time allowance combination, exact receipt and invalid adjustment refusal');
