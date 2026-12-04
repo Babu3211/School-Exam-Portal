@@ -1,0 +1,74 @@
+name: V47 separately approved salary draft Rules activation (manual only)
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed V47 development commit
+        required: true
+        type: string
+      approval:
+        description: ACTIVATE REVIEWED V47 SALARY DRAFT RULES followed by exact commit
+        required: true
+        type: string
+      evidence:
+        description: BACKUP QUOTA AND CLOSED PILOT VERIFIED only after checking real evidence
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: v47-rules-only-activation
+  cancel-in-progress: false
+jobs:
+  activate:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1
+    environment: v47-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Require exact owner review and unchanged source
+        env:
+          REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+          APPROVAL: ${{ inputs.approval }}
+          EVIDENCE: ${{ inputs.evidence }}
+        run: |
+          set -euo pipefail
+          test "$REVIEWED_COMMIT" = "$GITHUB_SHA"
+          test "$APPROVAL" = "ACTIVATE REVIEWED V47 SALARY DRAFT RULES $GITHUB_SHA"
+          test "$EVIDENCE" = "BACKUP QUOTA AND CLOSED PILOT VERIFIED"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          test "$(git hash-object v47/firestore.rules)" = '69f20aff0abae49a3aee137bd9b758122733c3d8'
+          test "$(git hash-object v47/firestore.indexes.json)" = '1215325722c720586d685b6f1b3197e2d7159a4d'
+          node v47/diagnostics/test-salary-rules-activation-guards.mjs
+          node v47/accounting/test-finance-full-draft-release-candidate.mjs
+          node scripts/test-v47-rules-structure.mjs
+          node v47/test-production-marks-guard.mjs
+          node --check v47/diagnostics/activate-reviewed-salary-draft-rules.mjs
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Activate exact rules only after existing index and closed-control verification
+        env:
+          V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_RULES_APPROVAL: ${{ inputs.approval }}
+          V47_OWNER_EVIDENCE: ${{ inputs.evidence }}
+          V47_EXPECTED_RULES_BLOB: '69f20aff0abae49a3aee137bd9b758122733c3d8'
+          V47_EXPECTED_INDEXES_BLOB: '1215325722c720586d685b6f1b3197e2d7159a4d'
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          test -n "$V47_SERVICE_ACCOUNT"
+          umask 077
+          credential_file="$(mktemp "$RUNNER_TEMP/v47-salary-rules.XXXXXX")"
+          trap 'rm -f "$credential_file"' EXIT
+          printf '%s' "$V47_SERVICE_ACCOUNT" > "$credential_file"
+          export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
+          unset V47_SERVICE_ACCOUNT
+          node v47/diagnostics/activate-reviewed-salary-draft-rules.mjs
+          node v47/diagnostics/check-live-access.mjs --rules-only
+          echo 'Rules only. No index writes, grants, control opening, document changes, Hosting deployment or actual payroll.' >> "$GITHUB_STEP_SUMMARY"

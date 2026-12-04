@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const project='smss-exam-portal-v47',schoolId='300160003',fy='2083/84';
-const expectedRules='1933b4ed308e780b5c63db5fa2717395a40d29f3',candidateRules='346bcb216def82a59d10324db6c401bf7e03da10';
+const expectedRules='1933b4ed308e780b5c63db5fa2717395a40d29f3',candidateRules='69f20aff0abae49a3aee137bd9b758122733c3d8';
 const exact=(o,ks)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).sort().join(',')===[...ks].sort().join(',');
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 const deny=()=>{throw Error('Read-only finance scope refused');};
