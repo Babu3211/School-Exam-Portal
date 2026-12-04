@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const project='smss-exam-portal-v47',schoolId='300160003',fy='2083/84';
-const expectedRules='1933b4ed308e780b5c63db5fa2717395a40d29f3',candidateRules='346bcb216def82a59d10324db6c401bf7e03da10';
+const expectedRules='1933b4ed308e780b5c63db5fa2717395a40d29f3',candidateRules='69f20aff0abae49a3aee137bd9b758122733c3d8';
 const exact=(o,ks)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).sort().join(',')===[...ks].sort().join(',');
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 const deny=()=>{throw Error('Read-only finance scope refused');};
@@ -26,7 +26,7 @@ export function summarizeFinanceReadiness({registry,members,authUsers,grants,ass
   else invalidOrInactiveAssignments++;
  }
  let controlStatus='absent';if(control!==undefined&&control!==null)controlStatus=exact(control,['schoolId','fiscalYear','status','schema'])&&control.schoolId===schoolId&&control.fiscalYear===fy&&control.schema==='browser-full-salary-inbox-v1'&&['open','closed'].includes(control.status)?control.status:'invalid';
- return {enabledExistingSchoolAdmins:admins.length,enabledExistingTeachers:teachers.length,distinctAdminPairPossible:admins.length>=2,teacherAdminPairPossible:teachers.length>0&&admins.length>0,distinctMakerApproverPairPossible:admins.length>0&&makers.length>=2,financeGrantRecords:g.size,eligibleAccountants:validAccountants.length,eligibleApprovers:validApprovers.length,validAssignments,invalidOrInactiveAssignments,controlStatus,existingDraftModeProvisioned:validAssignments>0&&controlStatus==='open',ownerRoleApprovalStillRequired:true,serverFinancialValidation:false,postingAuthorized:false,paymentAuthorized:false};
+ return {enabledExistingSchoolAdmins:admins.length,enabledExistingTeachers:teachers.length,distinctAdminPairPossible:admins.length>=2,teacherAdminPairPossible:teachers.length>0&&admins.length>0,distinctMakerApproverPairPossible:admins.length>0&&makers.length>=2,financeGrantRecords:g.size,eligibleAccountants:validAccountants.length,eligibleApprovers:validApprovers.length,validAssignments,invalidOrInactiveAssignments,controlStatus,existingDraftModeProvisioned:validAssignments>0&&controlStatus==='open',adminManagesFinanceResponsibilities:true,schoolControlActivationRequired:true,serverFinancialValidation:false,postingAuthorized:false,paymentAuthorized:false};
 }
 function selfTest(){
  const member=(uid,role='school_admin',active=true)=>({id:uid,data:{schoolId,uid,role,active}});
@@ -57,7 +57,20 @@ async function live(){
   if(source?.length!==1||typeof source[0].content!=='string')deny();
   const bytes=Buffer.from(source[0].content),blob=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
   console.log('FINANCE RULES STATUS: '+JSON.stringify({liveBlob:blob,academicBaseMatches:blob===expectedRules,draftCandidateMatches:blob===candidateRules}));
-  const root=getFirestore(app).collection('schools').doc(schoolId),registry=(await root.get()).data();
+  // No changes to index configuration, IAM, billing or school records.
+  const fieldName='projects/'+project+'/databases/(default)/collectionGroups/accounting_salary_full_profile_inbox/fields/profileJson';
+  let fieldStatus='unverified',fieldHttp=null;
+  try{
+   const response=await fetch('https://firestore.googleapis.com/v1/'+fieldName,{method:'GET',headers:{Authorization:'Bearer '+access_token},redirect:'error',signal:AbortSignal.timeout(20000)});
+   fieldHttp=response.status;
+   if(response.ok){const f=await response.json(),c=f?.indexConfig;fieldStatus=f.name===fieldName&&c&&c.usesAncestorConfig!==true&&c.reverting!==true&&Array.isArray(c.indexes??[])&&(c.indexes??[]).length===0?'exempt':'not-exempt-or-not-ready';}
+   else fieldStatus=response.status===404?'not-configured':'unverified';
+  }catch{}
+  const db=getFirestore(app);
+  let controls={status:'unverified'};
+  try{const result=await db.collectionGroup('accounting_salary_full_profile_control').limit(16).get();const documents=result.docs.map(d=>({path:d.ref.path,data:d.data()}));const valid=documents.every(x=>x.path==='schools/'+schoolId+'/accounting_salary_full_profile_control/2083-84'&&exact(x.data,['schoolId','fiscalYear','status','schema'])&&x.data.schoolId===schoolId&&x.data.fiscalYear===fy&&x.data.status==='closed'&&x.data.schema==='browser-full-salary-inbox-v1');controls={status:documents.length<=1&&valid?'closed-or-absent':'not-ready',count:documents.length,capped:documents.length===16};}catch{}
+  console.log('FINANCE ACTIVATION PREFLIGHT: '+JSON.stringify({fieldStatus,fieldHttp,controls,backupVerified:false,quotaVerified:false}));
+  const root=db.collection('schools').doc(schoolId),registry=(await root.get()).data();
   if(registry?.id!==schoolId||registry.active!==true)deny();
   const readRows=async name=>{const snap=await root.collection(name).limit(101).get();if(snap.size>100)deny();return snap.docs.map(d=>({id:d.id,data:d.data()}));};
   const [members,grants,assignments,controlSnap]=await Promise.all([readRows('members'),readRows('accounting_members'),readRows('accounting_salary_draft_access'),root.collection('accounting_salary_full_profile_control').doc('2083-84').get()]);
