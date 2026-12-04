@@ -26,3 +26,18 @@ assert.ok(sheet.headers.includes('पोशाक'));assert.equal(sheet.rows.at(
 for(const a of [{componentId:'festival',month:'2083-07',reference:'SAMPLE'},{componentId:'dress',month:'2083-05',amountPaisa:0,reference:'SAMPLE'},{componentId:'festival',month:'2083-05',reference:''}])assert.throws(()=>demo.calculateRange({...periodArgs,oneTimeAllowance:a}));
 assert.equal(demo.calculateRange(periodArgs).totals.netPaisa,16200000);
 console.log('PASS one-time festival/dress allowance, exact receipt reconciliation, invalid month and no saved profile mutation');
+
+import {calculatedFundSheet} from './salary-document-sample.mjs';
+const epf=calculatedFundSheet(dress,'restricted-epfFatwari');
+assert.equal(epf.employeePaisa,1800000);assert.equal(epf.employerPaisa,1800000);assert.equal(epf.totalPaisa,3600000);
+assert.equal(epf.rows.length,2);assert.equal(epf.rows[0][3],'');assert.equal(epf.rows[0][4],18000);assert.equal(epf.uploadAuthorized,false);
+const old=read().rows.find(r=>r.profile.staffId==='sample-relief');
+const extra=[['teacherInsuranceEmployee',40000],['teacherInsuranceEmployer',40000],['cit',200000],['ssfEmployee',10000],['ssfEmployer',20000]].map(([componentId,amountPaisa])=>({componentId,amountPaisa,method:'fixed',prorate:false,reference:'SAMPLE'}));
+demo.request('payroll/profile/transaction',{...scope,recordId:old.id,action:'edit',expectedRevision:old.revision,profile:{...old.profile,rules:[...old.profile.rules,...extra]}});
+const funded=demo.calculateRange(periodArgs),insurance=calculatedFundSheet(funded,'restricted-insuranceFatwari'),cit=calculatedFundSheet(funded,'reference-cit'),ssf=calculatedFundSheet(funded,'restricted-ssfCollection');
+assert.equal(insurance.totalPaisa,240000);assert.deepEqual(insurance.rows[0].slice(0,4),['','','',2400]);assert.equal(cit.totalPaisa,600000);assert.equal(ssf.totalPaisa,90000);
+assert.equal(calculatedFundSheet(funded,'restricted-savingsFatwari').totalPaisa,0);
+const tampered=structuredClone(funded);tampered.rows[0].monthly[0].row.lines[0].amountPaisa++;
+assert.throws(()=>calculatedFundSheet(tampered,'restricted-epfFatwari'));
+assert.throws(()=>calculatedFundSheet(funded,'bank-letter'));
+console.log('PASS exact multi-month fund deductions and employer contributions, separate CIT and savings, blank IDs, and tampered batch rejection');
