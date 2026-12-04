@@ -28,8 +28,9 @@ export async function transactSyntheticChartDraft({db,api,schoolId,fiscalYear,ac
   const next=transitionChartDraft({year:envelope.year,school,grant,actorUid,old,expectedRevision:cmd.expectedRevision,action:cmd.action,source:cmd.source??null,reason:cmd.reason??''});
   const auditRef=ref(p.year+'/chart_demo_audit/r'+next.revision);
   if((await tx.get(auditRef)).exists())fail();
-  tx.set(draftRef,storedDraft(next));
-  tx.set(auditRef,{schoolId,fiscalYear,actorUid,role:grant.role,action:cmd.action,previousRevision:old?.revision??0,revision:next.revision,previousStatus:old?.status??null,status:next.status,ordinaryRevision:next.ordinaryRevision,reason:next.reason,createdAt:api.serverTimestamp(),syntheticOnly:true,postingAuthorized:false});
+  const before=old?storedDraft(old):null,after=storedDraft(next);
+  tx.set(draftRef,after);
+  tx.set(auditRef,{schoolId,fiscalYear,actorUid,role:grant.role,action:cmd.action,previousRevision:old?.revision??0,revision:next.revision,previousStatus:old?.status??null,status:next.status,previousDraft:before,nextDraft:after,ordinaryRevision:next.ordinaryRevision,reason:next.reason,createdAt:api.serverTimestamp(),syntheticOnly:true,postingAuthorized:false});
   return next;
  });
 }
