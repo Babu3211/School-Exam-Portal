@@ -1,3 +1,4 @@
+import {assertFullClassReportEnrollment} from './elective-roster-display.mjs';
 import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
 import {prepareConfiguredGradeReview} from './configured-grade-review.mjs';
 // Firebase Spark browser reader for PRIVATE School Admin draft previews only.
@@ -34,7 +35,9 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
  await verify();
  const roster=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
  if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in Draft roster');
- const scope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:await subjectsQuery()});const subjects=scope.subjects;
+ const registeredSubjects=await subjectsQuery();
+ const scope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:registeredSubjects});const subjects=scope.subjects;
+ assertFullClassReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects:registeredSubjects,configuredSubjects:subjects});
  // Marks-only reviews intentionally use the configured subset. A full GPA
  // or Grade Sheet must never silently omit an active subject with no Settings.
  if(configuredMarks!==true&&scope.unconfiguredCount>0)throw Object.assign(Error('Incomplete active subject settings for grade report'),{code:'smss/report-settings-missing',missingSubjectCount:scope.unconfiguredCount});

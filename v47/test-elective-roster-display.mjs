@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {projectElectiveSubject,assertFullClassReportEnrollment} from './elective-roster-display.mjs';
+const schoolId='300160003',classId='10',subject=(id,name)=>({id,name,schoolId,class:classId,active:true}),student=(id,a,b)=>({id,schoolId,class:classId,active:true,optionalSubject1:a,optionalSubject2:b});
+const subjects=[subject('compulsory','English'),subject('a','Optional I A'),subject('b','Optional I B'),subject('c','Optional II C')];
+const students=[student('s1','Optional I A','Optional II C'),student('s2','Optional I B','Optional II C')],expectedStudentIds=['s1','s2'];
+const base={schoolId,classId,students,subjects,expectedStudentIds};
+assert.equal(projectElectiveSubject({...base,subjectId:'compulsory'}),null);
+const a=projectElectiveSubject({...base,subjectId:'a'});assert.deepEqual(a.studentIds,['s1']);assert.equal(a.complete,true);assert.equal(a.writeAuthorized,false);
+assert.deepEqual(projectElectiveSubject({...base,subjectId:'c'}).studentIds,['s1','s2']);
+const unresolved=projectElectiveSubject({...base,subjectId:'a',students:[students[0],student('s2','','Optional II C')]});assert.equal(unresolved.complete,false);assert.equal(unresolved.missingSelections,1);assert.deepEqual(unresolved.studentIds,['s1']);
+assert.throws(()=>projectElectiveSubject({...base,subjectId:'a',expectedStudentIds:['s1']}),/Class roster changed/);
+assert.throws(()=>projectElectiveSubject({...base,subjectId:'a',students:[students[0],{...students[1],schoolId:'300160004'}]}),/Foreign/);
+assert.throws(()=>assertFullClassReportEnrollment({...base,configuredSubjects:subjects}),{code:'smss/elective-roster-required'});
+assert.doesNotThrow(()=>assertFullClassReportEnrollment({...base,configuredSubjects:[subjects[0],subjects[3]]}));
+console.log('PASS elective subject enrollment review: exact matches, missing choices, tenant and roster checks; no draft/write authorization');

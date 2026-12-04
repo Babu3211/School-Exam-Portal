@@ -1,3 +1,4 @@
+import {readElectiveSubjectRoster,electiveReviewNotice} from './elective-roster-display.mjs';
 import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
 import {parseSettingsComponents,primarySettingsFromAchievementCount} from './settings-component-parser.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
@@ -328,6 +329,18 @@ $('loadClassMarks').onclick=async()=>{
   const settings=await discoverVerifiedSubjectExamSettings({db,api:{...api,getDocs:api.getDocsFromServer},schoolId:selectedSchoolId,classId,subjectId,examId:term,revalidate:checkSelection});
   const roster=await loadDisplayClassRoster({db,api,actor,schoolId:selectedSchoolId,classId});
   if(roster.students.some(student=>!isActiveEnrolledStudent(student)))throw new Error('Class roster includes inactive student; correct enrollment before marks entry');
+  const elective=await readElectiveSubjectRoster({db,api,actor,schoolId:selectedSchoolId,classId,subjectId,expectedStudentIds:roster.studentIds,assertCurrent:checkSelection});
+  if(elective){
+   const verified=await verifySchoolSession({schoolId:selectedSchoolId,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null}});
+   await checkSelection();if(verified.role!=='school_admin')throw Error('School Admin required');
+   const th=document.createElement('th');th.textContent='Student (Read-only elective roster)';$('classMarkHeader').append(th);
+   const fragment=document.createDocumentFragment();
+   for(const student of [...elective.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id))){
+    const row=document.createElement('tr'),cell=document.createElement('td');cell.textContent=studentDisplayName(student);row.append(cell);fragment.append(row);
+   }
+   $('classMarkRows').append(fragment);$('classMarkCount').textContent=electiveReviewNotice(elective);
+   status(electiveReviewNotice(elective));return;
+  }
   const draftDocId=completeClassDraftId({classId,subjectId,examId:term});
   const draftSnap=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'class_mark_drafts',draftDocId));
   const priorDraft=draftSnap.exists()?draftSnap.data():null;

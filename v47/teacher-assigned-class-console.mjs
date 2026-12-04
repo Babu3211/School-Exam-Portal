@@ -1,3 +1,4 @@
+import {readElectiveSubjectRoster,electiveReviewNotice} from './elective-roster-display.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
 import {buildClassMarksExcelSample} from './class-marks-excel-sample.mjs';
@@ -126,17 +127,19 @@ $('load').onclick=async()=>{
  const revalidate=async()=>{if(request!==epoch||selection!==selectionEpoch||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==id)throw new Error('School session or selection changed');await verifiedSession(uid,id)};
  try{
   await verifyTeacherSubjectAssignment({db,api,actor,schoolId:id,classId,subjectId,revalidate});
-  const roster=await loadCompleteClassRoster({db,api,actor,schoolId:id,classId});
+  const roster=await loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId:id,classId});
+  const elective=await readElectiveSubjectRoster({db,api,actor,schoolId:id,classId,subjectId,expectedStudentIds:roster.studentIds,assertCurrent:revalidate});
+  const displayRoster=elective??roster;
   await revalidate();
   await verifyTeacherSubjectAssignment({db,api,actor,schoolId:id,classId,subjectId,revalidate});
   if(request!==epoch||selection!==selectionEpoch||classId!==$('classId').value||subjectId!==$('subjectId').value.trim())throw new Error('Selection changed');
   const fragment=document.createDocumentFragment();
-  for(const student of [...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id))){
+  for(const student of [...displayRoster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id))){
    const tr=document.createElement('tr');
    for(const value of [studentDisplayName(student),student.class,student.id]){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}
    fragment.append(tr);
   }
-  $('students').append(fragment);$('count').textContent=roster.count+' assigned-class students (read-only)';message('विद्यार्थी सूची लोड भयो। Load Complete Class Draft बाट निजी मस्यौदा भर्न मिल्छ। आधिकारिक अङ्क प्रकाशन हुँदैन।');
+  $('students').append(fragment);$('count').textContent=elective?electiveReviewNotice(elective):roster.count+' assigned-class students (read-only)';message(elective?electiveReviewNotice(elective):'विद्यार्थी सूची लोड भयो। Load Complete Class Draft बाट निजी मस्यौदा भर्न मिल्छ। आधिकारिक अङ्क प्रकाशन हुँदैन।');
  }catch(e){if(request===epoch&&selection===selectionEpoch){$('students').replaceChildren();$('count').textContent='';message('अनुमति छैन वा विद्यार्थी सूची उपलब्ध भएन: '+neError(e))}}
  finally{if(request===epoch)lock(false)}
 };
@@ -271,6 +274,8 @@ $('loadTeacherDraft').onclick=async()=>{
    db,api:serverApi,schoolId:id,classId,subjectId,examId,revalidate});
   stage='विद्यार्थी सूची';
   const roster=await loadDisplayClassRoster({db,api:serverApi,actor,schoolId:id,classId});
+  const elective=await readElectiveSubjectRoster({db,api:serverApi,actor,schoolId:id,classId,subjectId,expectedStudentIds:roster.studentIds,assertCurrent:revalidate});
+  if(elective)throw Object.assign(Error('Elective Draft requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
   await revalidate();
   if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in class roster');
   const path=api.doc(db,'schools',id,'teacher_mark_drafts',uid,
