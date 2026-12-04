@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {fieldName,fieldAction,controlPath,control,controlAction,assertEmptyPilot,assertContext} from './prepare-salary-pilot-guards.mjs';
+assert.equal(fieldAction({name:fieldName,indexConfig:{usesAncestorConfig:true,indexes:[{}]}}),'exempt-inherited-only');
+assert.equal(fieldAction({name:fieldName,indexConfig:{indexes:[]}}),'already-exempt');
+for(const f of [{name:'other',indexConfig:{}},{name:fieldName,indexConfig:{indexes:[{}]}},{name:fieldName,indexConfig:{usesAncestorConfig:true,reverting:true}},{name:fieldName,indexConfig:{usesAncestorConfig:true},ttlConfig:{}}])assert.throws(()=>fieldAction(f));
+assert.equal(controlAction(null),'create-closed');assert.equal(controlAction(control),'already-closed');assert.throws(()=>controlAction({...control,status:'open'}));
+const input={school:{id:'300160003',active:true},grants:[],assignments:[],drafts:[],controls:[]};assertEmptyPilot(input);assertEmptyPilot({...input,controls:[{path:controlPath,data:control}]});
+for(const k of ['grants','assignments','drafts','controls'])assert.throws(()=>assertEmptyPilot({...input,[k]:[{}]}));
+assert.throws(()=>assertEmptyPilot({...input,school:{id:'000000001',active:true}}));assert.throws(()=>assertContext({}));
+const sha='a'.repeat(40),branch='refs/heads/smss-v47-multischool-work',e={GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'Babu3211/School-Exam-Portal',GITHUB_REF:branch,GITHUB_WORKFLOW_REF:'Babu3211/School-Exam-Portal/.github/workflows/v47-prepare-closed-salary-pilot.yml@'+branch,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_RUN_ATTEMPT:'1',GITHUB_SHA:sha,V47_PILOT_APPROVAL:'PREPARE CLOSED SALARY PILOT 300160003 '+sha,V47_EVIDENCE:'BACKUP AND SPARK QUOTA VERIFIED'};assertContext(e);for(const k of Object.keys(e))assert.throws(()=>assertContext({...e,[k]:'wrong'}));
+console.log('PASS exact closed pilot scope and inherited-only index exemption; no live writes');

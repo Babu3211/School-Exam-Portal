@@ -37,6 +37,19 @@ function classify({info,oldAuth,newAuth,emailCollision,root,member,memberExists}
  if(member.role!=='viewer')return 'targetDifferentRole';
  return member.active?'matchingActiveViewer':'matchingInactiveViewer';
 }
+// Independent lookups: a denied legacy Auth read must not hide a verified target result.
+function targetIdentityStatus({info,lookup,root,member,memberExists}){
+ if(!info.valid)return 'invalidSourceRoleIdentity';
+ if(root)return 'targetSuperAdminHeld';
+ if(lookup.status!=='fulfilled')return 'targetAuthLookupBlocked';
+ const auth=lookup.value;
+ if(!auth)return 'targetAuthMissing';
+ if(auth.disabled)return 'targetAuthDisabled';
+ if(!memberExists)return 'targetAuthEnabledMissingMembership';
+ if(member.uid!==auth.uid||member.schoolId!==sid||typeof member.active!=='boolean')return 'targetMembershipInvalid';
+ if(member.role!=='viewer')return 'targetDifferentRole';
+ return member.active?'targetActiveViewer':'targetInactiveViewer';
+}
 function selfTest(){
  const oldAuth={uid:'demo',email:'demo@example.test',disabled:false},info=roleInfo('demo',{uid:'demo',roles:['viewer'],active:true}),base={info,oldAuth,newAuth:oldAuth,memberExists:false,root:false,emailCollision:false};
  assert.equal(classify(base),'matchingAuthMissingViewerMembership');
@@ -49,6 +62,10 @@ function selfTest(){
  assert.deepEqual(effectiveViewerInfo('demo',{uid:'demo',roles:['viewer','subject_teacher'],active:true}),{valid:true,active:true,literalViewer:true,roleSignature:'subject_teacher+viewer',scalarViewer:false});
  assert.equal(effectiveViewerInfo('demo',{uid:'demo',role:'viewer',active:true}).literalViewer,false);
  assert.equal(effectiveViewerInfo('demo',{uid:'demo',roles:['privateUnknownValue','viewer'],active:true}).roleSignature,'other+viewer');
+ assert.equal(targetIdentityStatus({info,lookup:{status:'fulfilled',value:null},root:false,memberExists:false}),'targetAuthMissing');
+ assert.equal(targetIdentityStatus({info,lookup:{status:'fulfilled',value:oldAuth},root:false,memberExists:false}),'targetAuthEnabledMissingMembership');
+ assert.equal(targetIdentityStatus({info,lookup:{status:'rejected'},root:false,memberExists:false}),'targetAuthLookupBlocked');
+ assert.equal(targetIdentityStatus({info,lookup:{status:'fulfilled',value:oldAuth},root:true,memberExists:false}),'targetSuperAdminHeld');
  console.log('PASS exact Viewer classification and legacy Viewer precedence; no Firebase access');
 }
 async function main(){
@@ -70,7 +87,7 @@ async function main(){
   const targetMembers=new Map(members.docs.map(x=>[x.id,x.data()])),rootIds=new Set(roots.docs.map(x=>x.id));
   const targetViewer={active:0,inactive:0};
   for(const m of members.docs){const d=m.data();if(d.uid!==m.id||d.schoolId!==sid||typeof d.active!=='boolean'||!['viewer','teacher','school_admin'].includes(d.role))throw Error('Malformed target membership');if(d.role==='viewer')targetViewer[d.active?'active':'inactive']++}
-  const out={sourceRoleDocs:roles.size,sourceViewerRoleDocs:0,sourceViewerOnlyActive:0,sourceViewerOnlyInactive:0,sourceMixedOrLegacyViewer:0,targetViewer,classification:{},roleSignatures:{},sourceEffectiveViewer:{active:0,inactive:0,scalarOnly:0},identityReview:{},authInspectionComplete:true,writeAuthorized:false};
+  const out={sourceRoleDocs:roles.size,sourceViewerRoleDocs:0,sourceViewerOnlyActive:0,sourceViewerOnlyInactive:0,sourceMixedOrLegacyViewer:0,targetViewer,classification:{},roleSignatures:{},sourceEffectiveViewer:{active:0,inactive:0,scalarOnly:0},identityReview:{},targetActiveEffectiveViewerReview:{},sourceAuthLookupBlocked:0,targetAuthLookupBlocked:0,authInspectionComplete:true,writeAuthorized:false};
   const user=async(auth,uid)=>{try{return await auth.getUser(uid)}catch(e){if(e.code==='auth/user-not-found')return null;throw e}};
   for(const d of roles.docs){
    const info=roleInfo(d.id,d.data());if(!info)continue;
@@ -82,8 +99,18 @@ async function main(){
    if(info.exact)out[info.active?'sourceViewerOnlyActive':'sourceViewerOnlyInactive']++;else out.sourceMixedOrLegacyViewer++;
    let oldAuth=null,newAuth=null,emailCollision=false;
    if(info.valid){
+    const [legacy,targetLookup]=await Promise.allSettled([user(sa,d.id),user(ta,d.id)]);
+    if(effective.active&&effective.literalViewer){
+     const targetState=targetIdentityStatus({info,lookup:targetLookup,root:rootIds.has(d.id),member:targetMembers.get(d.id),memberExists:targetMembers.has(d.id)});
+     out.targetActiveEffectiveViewerReview[targetState]=(out.targetActiveEffectiveViewerReview[targetState]??0)+1;
+    }
+    if(legacy.status!=='fulfilled')out.sourceAuthLookupBlocked++;
+    if(targetLookup.status!=='fulfilled')out.targetAuthLookupBlocked++;
+    if(legacy.status!=='fulfilled'||targetLookup.status!=='fulfilled'){
+     out.authInspectionComplete=false;out.classification.authLookupBlocked=(out.classification.authLookupBlocked??0)+1;continue;
+    }
+    oldAuth=legacy.value;newAuth=targetLookup.value;
     try{
-     [oldAuth,newAuth]=await Promise.all([user(sa,d.id),user(ta,d.id)]);
      if(oldAuth?.email&&!newAuth){try{const found=await ta.getUserByEmail(oldAuth.email);emailCollision=found.uid!==d.id}catch(e){if(e.code!=='auth/user-not-found')throw e}}
     }catch{out.authInspectionComplete=false;out.classification.authLookupBlocked=(out.classification.authLookupBlocked??0)+1;continue}
    }
