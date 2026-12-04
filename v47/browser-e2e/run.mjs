@@ -1149,8 +1149,22 @@ try{
     await wait(page,()=>document.getElementById('settingsCreateResult').textContent.includes('Settings created.'));
     assert.match(settingsConfirmation,/Mathematics/);assert.match(settingsConfirmation,/Assessment \/ 137\.5/);assert.match(settingsConfirmation,/Project \/ 62\.5/);
     const savedSettings=(await db.doc(customSettingsPath).get()).data();
-    // Real multi-term UI: an existing Final setting must abort ALL new terms.
+    // Switching terms must not carry the previous term's manual maxima or selections.
+    await page.locator('#additionalSettingsTerms input[value="weekly"]').check();
     await page.locator('#term').selectOption('2nd');
+    assert.equal(await page.locator('#newSettingsComponents').inputValue(),'');
+    assert.equal(await page.locator('#settingsTotal').textContent(),'Total Full Marks: —');
+    assert.equal(await page.locator('#additionalSettingsTerms input:checked').count(),0);
+    assert.equal(await page.locator('#settingsCreateResult').textContent(),'');
+    for(const path of extraPaths)assert.equal((await db.doc(path).get()).exists,false);
+    // Enter the reviewed maxima explicitly for the new term.
+    await page.locator('#settingsComponentRows input[data-settings-name]').first().fill('Assessment');
+    await page.locator('#settingsComponentRows input[data-settings-max]').first().fill('137.5');
+    await page.locator('#addSettingsComponent').click();
+    await page.locator('#settingsComponentRows input[data-settings-name]').nth(1).fill('Project');
+    await page.locator('#settingsComponentRows input[data-settings-max]').nth(1).fill('62.5');
+    assert.equal(await page.locator('#newSettingsComponents').inputValue(),'assessment,Assessment,137.5\nproject,Project,62.5');
+    // Real multi-term UI: an existing Final setting must abort ALL new terms.
     await page.locator('#additionalSettingsTerms input[value="final"]').check();
     await page.locator('#additionalSettingsTerms input[value="weekly"]').check();
     page.once('dialog',d=>d.accept());await page.locator('#createExamSettings').click();
