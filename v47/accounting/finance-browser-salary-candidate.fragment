@@ -445,3 +445,31 @@ match /accounting_salary_browser_fund_evidence_reviews/{eid} {
   allow get: if bspReader(get(bsfPath(eid)).data);
   allow list, update, delete: if false;
 }
+
+// Full-profile draft inbox. Separate closed-by-default emulator control.
+// The payload is UNTRUSTED input, not a validated/approved payroll profile.
+// No review, activation, monthly proposal or ledger path consumes this collection.
+function bfpOpen() {
+  let c = get(/databases/$(database)/documents/schools/$(sid)/accounting_salary_full_profile_control/2083-84).data;
+  return c.keys().hasOnly(['schoolId','fiscalYear','status','schema'])
+    && c.schoolId == sid && c.fiscalYear == '2083/84'
+    && c.status == 'open' && c.schema == 'browser-full-salary-inbox-v1';
+}
+match /accounting_salary_full_profile_control/{document=**} {
+  allow read, write: if false;
+}
+match /accounting_salary_full_profile_inbox/{pid} {
+  function validInboxDraft() {
+    let d = request.resource.data;
+    return d.keys().hasOnly(['schema','schoolId','fiscalYear','proposalId','makerUid','approverUid','staffId','profileJson','createdAt'])
+      && d.schema == 'browser-full-salary-inbox-v1'
+      && sid.matches('^[0-9]{9}$') && d.schoolId == sid && d.fiscalYear == '2083/84'
+      && intakeId(pid) && d.proposalId == pid && intakeAccount(d.staffId)
+      && d.makerUid == request.auth.uid && d.createdAt == request.time
+      && d.profileJson is string && d.profileJson.size() > 0 && d.profileJson.size() <= 48000
+      && bspPair(d) && bfpOpen() && bspStaff(d.staffId);
+  }
+  allow create: if loggedIn() && validInboxDraft();
+  allow get: if resource.data.schema == 'browser-full-salary-inbox-v1' && bspReader(resource.data);
+  allow list, update, delete: if false;
+}
