@@ -185,7 +185,7 @@ for(const [key,label] of Object.entries(labels)){const button=visibleRoutes.get(
 const backupArea=document.createElement('section');backupArea.id='referenceBackupPage';backupArea.hidden=true;backupArea.append(referenceScaleUI.backupPanel);workspace.append(backupArea);
 const draftBackupSection=document.createElement('section');draftBackupSection.id='salaryDraftBackup';
 const draftBackupHeading=document.createElement('h3');draftBackupHeading.textContent='Salary Settings Backup / Restore — नमुना तलब सेटिङ';
-const draftBackupNote=document.createElement('p');draftBackupNote.textContent='सुरक्षित नमुना कर्मचारी तलब सेटिङ तथा सरकारी स्केल संशोधन मात्र। विद्यालयको पूर्ण डाटा, वास्तविक भुक्तानी, पेश्की/दिन मिलान, सन्दर्भ स्केल र सुरक्षित नभएका फारम यस फाइलमा पर्दैनन्। कर्मचारी ID र तलब विवरण हुन सक्ने भएकाले फाइल निजी राख्नुहोस्।';
+const draftBackupNote=document.createElement('p');draftBackupNote.textContent='सुरक्षित नमुना कर्मचारी तलब सेटिङ, सरकारी स्केल संशोधन र पेश्की/दिन मिलान। विद्यालयको पूर्ण डाटा, वास्तविक भुक्तानी, सन्दर्भ स्केल र सुरक्षित नभएका फारम यस फाइलमा पर्दैनन्। कर्मचारी ID र तलब विवरण हुन सक्ने भएकाले फाइल निजी राख्नुहोस्।';
 const draftBackupActions=document.createElement('div');draftBackupActions.className='actions';
 const draftBackupDownload=document.createElement('button');draftBackupDownload.type='button';draftBackupDownload.textContent='तलब सेटिङ Backup डाउनलोड (नमुना)';
 const draftRestoreLabel=document.createElement('label');draftRestoreLabel.textContent='तलब सेटिङ Backup खोल्नुहोस्';
@@ -195,17 +195,17 @@ let draftBackupUrl=null,draftRestoreRevision=0;
 function revokeDraftBackup(){if(draftBackupUrl){URL.revokeObjectURL(draftBackupUrl);draftBackupUrl=null;}}
 draftBackupDownload.addEventListener('click',()=>{
  if(busy||backupArea.hidden)return;
- try{revokeDraftBackup();draftBackupUrl=URL.createObjectURL(new Blob([demo.backup()],{type:'application/json'}));const a=document.createElement('a');a.href=draftBackupUrl;a.download='SMSS_Salary_Settings_SAMPLE_2083.json';a.click();draftBackupStatus.textContent='निजी नमुना Backup तयार भयो।';}catch(e){draftBackupStatus.textContent=e.message;}
+ try{revokeDraftBackup();draftBackupUrl=URL.createObjectURL(new Blob([demo.backup([...periodChanges.values()].map(({staffName,...a})=>a))],{type:'application/json'}));const a=document.createElement('a');a.href=draftBackupUrl;a.download='SMSS_Salary_Settings_SAMPLE_2083.json';a.click();draftBackupStatus.textContent='निजी नमुना Backup तयार भयो।';}catch(e){draftBackupStatus.textContent=e.message;}
 });
 draftRestoreFile.addEventListener('change',async()=>{
  const revision=++draftRestoreRevision,file=draftRestoreFile.files?.[0];if(!file)return;
  try{
   if(busy||backupArea.hidden||!/\.json$/i.test(file.name)||file.size>4000000)throw Error('Backup फाइल वा हालको अवस्था मिलेन।');
   const content=await file.text();if(revision!==draftRestoreRevision||backupArea.hidden||busy)return;
-  if(!confirm('हालको नमुना तलब सेटिङ र सरकारी स्केल संशोधन बदल्ने हो? पेश्की/दिन मिलान र पुरानो गणना हट्छन्। वास्तविक विद्यालयको डाटा बदलिँदैन।'))return;
+  if(!confirm('हालको नमुना तलब सेटिङ, सरकारी स्केल संशोधन र पेश्की/दिन मिलान Backup बाट बदल्ने हो? पुरानो गणना हट्छ। वास्तविक विद्यालयको डाटा बदलिँदैन।'))return;
   const result=demo.restore(content);
-  periodChanges.clear();clearPeriod();el('simpleResult').replaceChildren();refreshCount();showScale();showHistory();loadPeriodStaff();await ui.load();
-  draftBackupStatus.textContent=result.profileCount+' नमुना तलब सेटिङ र '+result.scaleCount+' स्केल संशोधन खोलियो। वास्तविक डाटा यथावत् छ।';
+  periodChanges.clear();for(const a of result.staffAdjustments)periodChanges.set(a.staffId+'|'+a.month,{...a,staffName:roster.staff.find(p=>p.id===a.staffId).name});clearPeriod();el('simpleResult').replaceChildren();refreshCount();showScale();showHistory();loadPeriodStaff();await ui.load();
+  draftBackupStatus.textContent=result.profileCount+' नमुना तलब सेटिङ र '+result.scaleCount+' स्केल संशोधन तथा '+result.staffAdjustments.length+' पेश्की/दिन मिलान खोलियो। वास्तविक डाटा यथावत् छ।';
  }catch(e){if(revision===draftRestoreRevision)draftBackupStatus.textContent=e.message;}
  finally{if(revision===draftRestoreRevision)draftRestoreFile.value='';}
 });
