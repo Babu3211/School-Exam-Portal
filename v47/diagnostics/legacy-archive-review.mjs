@@ -21,7 +21,7 @@ function inventory(rows,max,schoolId,target){
  }
  return map;
 }
-export function reviewArchives({schoolId,sourceProfile,targetSchool,source,target,studentLinks}){
+export function reviewArchives({schoolId,sourceProfile,targetSchool,source,target,studentLinks},privateCandidates=false){
  if(!/^\d{5,20}$/.test(schoolId)||!(same(sourceProfile?.iemisCode,str(schoolId))||same(sourceProfile?.iemisCode,{integerValue:schoolId}))||!same(targetSchool?.id,str(schoolId))||targetSchool?.active?.booleanValue!==true)throw Error('Exact school identity required');
  const limits={certificates:50,school_gallery:5,school_public_branding:1},summary={},candidates=[];
  const validStudents=new Set(studentLinks.filter(link=>link.verified===true).map(link=>link.id));
@@ -53,7 +53,7 @@ export function reviewArchives({schoolId,sourceProfile,targetSchool,source,targe
   summary[name]=count;
  }
  candidates.sort((a,b)=>a.collection.localeCompare(b.collection)||a.id.localeCompare(b.id));
- return {schoolId,summary,candidateCount:candidates.length,digest:hash({schoolId,source,target,studentLinks:studentLinks.map(s=>({id:s.id,verified:s.verified})),candidates}),writeAuthorized:false,publicationAuthorized:false};
+ return {schoolId,summary,candidateCount:candidates.length,digest:hash({schoolId,source,target,studentLinks:studentLinks.map(s=>({id:s.id,verified:s.verified})),candidates}),writeAuthorized:false,publicationAuthorized:false,...(privateCandidates===true?{privateCandidates:candidates}: {})};
 }
 export function selfTest(){
  const schoolId='12345',sourceProfile={iemisCode:str(schoolId),schoolName:str('Synthetic')},targetSchool={id:str(schoolId),active:{booleanValue:true}};
@@ -69,4 +69,28 @@ export function selfTest(){
  const changed={...source,school_gallery:[{id:'part_01',fields:{photos:{arrayValue:{values:[str('data:image/svg+xml;base64,AAAA')]}}}}]};
  assert.equal(reviewArchives({...input,source:changed}).summary.school_gallery.held,1);
  console.log('PASS scoped archive review, exact existing, invalid student and unsafe image rejection; no writes');
+}
+
+ // Build ONLY the two create-only writes from the exact reviewed snapshot.
+ // Never log this return value, upload it as an artifact or store it in Git.
+export function approvedArchiveWrites(plan,expectedDigest,projectId){
+ const keys=['certificates','school_gallery'];
+ if(projectId!=='smss-exam-portal-v47'||plan?.schoolId!=='300160003'||plan.digest!==expectedDigest||!(/^[a-f0-9]{64}$/.test(expectedDigest??''))||plan.writeAuthorized!==false||plan.publicationAuthorized!==false||plan.candidateCount!==2||!Array.isArray(plan.privateCandidates)||plan.privateCandidates.length!==2||plan.privateCandidates.map(x=>x.collection).join(',')!==keys.join(',')||plan.summary?.school_public_branding?.eligibleCreate!==0||keys.some(k=>{const x=plan.summary?.[k];return x?.source!==1||x.target!==0||x.eligibleCreate!==1||x.held!==0||x.existingConflict!==0||x.targetOnly!==0}))throw Error('Exact two-record approval scope required');
+ return plan.privateCandidates.map(row=>{
+  if(!validId(row.id)||!same(row.fields?.schoolId,str(plan.schoolId)))throw Error('Invalid create scope');
+  return {update:{name:'projects/'+projectId+'/databases/(default)/documents/schools/'+plan.schoolId+'/'+row.collection+'/'+row.id,fields:structuredClone(row.fields)},currentDocument:{exists:false}};
+ });
+}
+export function selfTestApprovedArchiveWrites(){
+ const schoolId='300160003',targetSchool={id:str(schoolId),active:{booleanValue:true}},sourceProfile={iemisCode:str(schoolId),schoolName:str('Synthetic')};
+ const source={certificates:[{id:'c1',fields:{certificateNumber:str('MSS/SC/2083/ABCDEF0123456789'),certificateType:str('Study Certificate'),studentId:str('s1'),studentName:str('Synthetic pupil'),issueDate:str('2026-12-01'),academicYear:str('2083')}}],school_gallery:[{id:'part_01',fields:{photos:{arrayValue:{values:[str('data:image/png;base64,AAAA')]}}}}],school_public_branding:[{id:'main',fields:{schoolName:str('Different name'),schoolPhotos:{arrayValue:{}}}}]};
+ const target={certificates:[],school_gallery:[],school_public_branding:[]},studentLinks=[{id:'s1',verified:true}];
+ const p=reviewArchives({schoolId,targetSchool,sourceProfile,source,target,studentLinks},true);
+ const w=approvedArchiveWrites(p,p.digest,'smss-exam-portal-v47');
+ assert.equal(w.length,2);assert.ok(w.every(x=>x.currentDocument.exists===false));assert.ok(w.every(x=>!x.update.name.includes('school_public_branding')));
+ assert.throws(()=>approvedArchiveWrites(p,'0'.repeat(64),'smss-exam-portal-v47'));
+ assert.throws(()=>approvedArchiveWrites(p,p.digest,'exam-portal-smss-95016'));
+ assert.throws(()=>approvedArchiveWrites({...p,candidateCount:3},p.digest,'smss-exam-portal-v47'));
+ assert.equal(reviewArchives({schoolId,targetSchool,sourceProfile,source,target,studentLinks}).privateCandidates,undefined);
+ console.log('PASS exact two-record scope, create-only preconditions, no Branding or V46 writes, digest and replay guards');
 }

@@ -1,0 +1,57 @@
+# One-time explicit user approval, two reviewed archive documents only.
+name: V47 owner-approved exact certificate and gallery copy 2026-12-04
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-approved-archive-copy-20261204.yml'
+permissions:
+  contents: read
+  deployments: read
+concurrency:
+  group: v47-approved-archive-copy
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name == 'push' && github.event.before == '7f1f0f20dc2c76d43b512a728e5e4a1377333a51' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify existing V47-only deployment environment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/environments/v47-production" > "$RUNNER_TEMP/v47-environment.json"
+          gh api "repos/$GITHUB_REPOSITORY/environments/v47-production/deployment-branch-policies" > "$RUNNER_TEMP/v47-branch-policies.json"
+          node --input-type=module -e 'import fs from "node:fs";const e=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/v47-environment.json"));const p=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/v47-branch-policies.json"));if(e.name!=="v47-production"||e.deployment_branch_policy?.custom_branch_policies!==true||e.deployment_branch_policy?.protected_branches!==false||p.total_count!==1||p.branch_policies?.length!==1||p.branch_policies[0].name!=="smss-v47-multischool-work"||p.branch_policies[0].type!=="branch")throw Error("Exact environment not verified");console.log("Existing V47-only branch environment verified")'
+  copy:
+    needs: preflight
+    if: needs.preflight.result == 'success' && github.run_attempt == 1
+    environment: v47-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact reviewed source and scope tests
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node v47/diagnostics/check-legacy-archive-review.mjs --self-test
+          test "$(git hash-object v47/firestore.rules)" = '1933b4ed308e780b5c63db5fa2717395a40d29f3'
+          node v47/test-production-marks-guard.mjs
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Copy only reviewed certificate and gallery, create-only; verify original retained
+        env:
+          SOURCE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          TARGET_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          ARCHIVE_APPROVAL: COPY REVIEWED CERTIFICATE AND GALLERY 300160003
+          ARCHIVE_CONFIRMATION: '9c709155d4612b65242bc121db1e98e13314acdc355d2dd8cc09a86337314d60'
+        run: node v47/diagnostics/check-legacy-archive-review.mjs --apply-approved-two
