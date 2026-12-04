@@ -1,0 +1,32 @@
+name: V47 remaining migration record coverage (read only)
+on:
+  workflow_dispatch:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/diagnostics/check-remaining-migration.mjs'
+      - '.github/workflows/v47-remaining-migration-audit.yml'
+permissions:
+  contents: read
+concurrency:
+  group: v47-remaining-migration-read-only
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node v47/diagnostics/check-remaining-migration.mjs --self-test
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Read-only compare additional historical collections at same timestamp
+        env:
+          SOURCE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          TARGET_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: node v47/diagnostics/check-remaining-migration.mjs
