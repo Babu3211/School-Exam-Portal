@@ -43,14 +43,28 @@ export function createFullSalaryDraftInboxClient({db,api,verifiedSession}){
  const check=async(s,role)=>{scope(s);const u=await verifiedSession();if(u?.schoolId!==s||!id(u.uid)||!['accountant','approver'].includes(u.role)||role&&u.role!==role)fail();return u;};
  const path=(s,p)=>{if(!pid(p))fail();return api.doc(db,scope(s)+'accounting_salary_full_profile_inbox/'+p);};
  const readRaw=async(s,p)=>{const u=await check(s);const snapshot=await api.getDocFromServer(path(s,p)),v=snapshot.data();if(!snapshot.exists()||v.schema!=='browser-full-salary-inbox-v1'||v.schoolId!==s||v.fiscalYear!==fy||v.proposalId!==p||![v.makerUid,v.approverUid].includes(u.uid)||typeof v.profileJson!=='string'||v.profileJson.length>48000)fail();const again=await check(s,u.role);if(again.uid!==u.uid)fail();return v;};
+ // Reconcile only the original immutable ID and exact original input. This
+ // is a server read, not a retry, approval, or active payroll write.
+ const expectedDraft=(profile,{schoolId,staff,approverUid,proposalId},u)=>{
+  const prepared=prepareFullSalaryProfileProposal(profile,{schoolId,staff,makerUid:u.uid,approverUid,proposalId});
+  const profileJson=JSON.stringify(prepared.proposal.profile);if(profileJson.length>48000)fail();
+  return {schema:'browser-full-salary-inbox-v1',schoolId,fiscalYear:fy,proposalId,makerUid:u.uid,approverUid,staffId:profile.staffId,profileJson};
+ };
+ const confirmDraft=async draft=>{
+  const stored=await readRaw(draft.schoolId,draft.proposalId);
+  if(!Object.keys(draft).every(k=>stored[k]===draft[k]))fail();
+  const current=await check(draft.schoolId,'accountant');if(current.uid!==draft.makerUid)fail();
+  return {proposalId:draft.proposalId,draftStored:true,proposalStored:false,serverFinancialValidation:false,profileActivated:false,postingAuthorized:false,paymentAuthorized:false};
+ };
  return Object.freeze({
-  async save(profile,{schoolId,staff,approverUid,proposalId}){
-   const u=await check(schoolId,'accountant'),prepared=prepareFullSalaryProfileProposal(profile,{schoolId,staff,makerUid:u.uid,approverUid,proposalId});
-   const profileJson=JSON.stringify(prepared.proposal.profile);if(profileJson.length>48000)fail();
-   const draft={schema:'browser-full-salary-inbox-v1',schoolId,fiscalYear:fy,proposalId,makerUid:u.uid,approverUid,staffId:profile.staffId,profileJson};
-   await api.setDoc(path(schoolId,proposalId),{...draft,createdAt:api.serverTimestamp()});
-   const stored=await readRaw(schoolId,proposalId);if(!Object.keys(draft).every(k=>stored[k]===draft[k]))fail();
-   return {proposalId,draftStored:true,proposalStored:false,serverFinancialValidation:false,profileActivated:false,postingAuthorized:false,paymentAuthorized:false};
+  async save(profile,context){
+   const u=await check(context?.schoolId,'accountant'),draft=expectedDraft(profile,context,u);
+   await api.setDoc(path(draft.schoolId,draft.proposalId),{...draft,createdAt:api.serverTimestamp()});
+   return confirmDraft(draft);
+  },
+  async reconcile(profile,context){
+   const u=await check(context?.schoolId,'accountant');
+   return confirmDraft(expectedDraft(profile,context,u));
   },
   async read(s,p,staff){
    const v=await readRaw(s,p);if(v.staffId!==staff?.id)fail();
