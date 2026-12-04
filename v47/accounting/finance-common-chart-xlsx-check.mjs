@@ -1,3 +1,4 @@
+import {REFERENCE_MASTER_HEADERS,REFERENCE_REPORT_HEADERS,referenceMasterTemplate,readReferenceMasterPreview} from './salary-reference-layout.mjs';
 import {transitionChartDraft} from './finance-common-chart-draft.mjs';
 import {mountCommonChartDemo} from './finance-common-chart-demo-ui.mjs';
 import assert from 'node:assert/strict';
@@ -41,6 +42,19 @@ const file=(headers,rows,name='filled.xlsx')=>{
 };
 const files={year,classificationReference:input.classificationReference,budgetReference:input.budgetReference,accountingBasisReference:input.accountingBasisReference,mappingFile:file(COMMON_MAPPING_HEADERS,[...mappingRows,['expense:festival','','','','']]),budgetFile:file(COMMON_BUDGET_HEADERS,budgetRows)};
 try{
+ assert.equal(REFERENCE_MASTER_HEADERS.length,26);
+ const sample=referenceMasterTemplate();
+ assert.equal((await readReferenceMasterPreview({name:sample.filename,size:sample.blob.size,arrayBuffer:()=>sample.blob.arrayBuffer()})).rows.length,0);
+ const masterRow=Array(26).fill('');
+ masterRow[0]='Synthetic staff';masterRow[7]='2083-04-01';masterRow[10]='00001';masterRow[15]='00002';masterRow[20]='00003';masterRow[22]='00004';masterRow[24]='000000005';masterRow[25]='000000000006';
+ const master=await readReferenceMasterPreview(file(REFERENCE_MASTER_HEADERS,[masterRow]));
+ assert.equal(master.rows[0].temporaryAppointmentDate,'2083-04-01');
+ assert.equal(master.rows[0].referenceNumber,'00001');assert.equal(master.rows[0].pan,'000000005');assert.equal(master.rows[0].bankAccount,'000000000006');
+ assert.equal(master.staffReplacementAllowed,false);
+ await assert.rejects(()=>readReferenceMasterPreview(file(REFERENCE_MASTER_HEADERS,[masterRow.map((v,i)=>i===25?6:v)])),/text cells/);
+ await assert.rejects(()=>readReferenceMasterPreview(file([...REFERENCE_MASTER_HEADERS].reverse(),[masterRow])));
+ assert.equal(REFERENCE_REPORT_HEADERS.epf.length,7);assert.equal(REFERENCE_REPORT_HEADERS.insurance.length,5);assert.equal(REFERENCE_REPORT_HEADERS.tax.length,7);
+ console.log('PASS reference 26-column salary template and non-destructive preview with exact identifiers');
  const loaded=await reviewCommonChartFiles(files);
  assert.deepEqual(loaded,r);assert.equal(loaded.chart.mappings[0].economicCode,'00001');
  await assert.rejects(()=>reviewCommonChartFiles({...files,mappingFile:file(COMMON_MAPPING_HEADERS,mappingRows,'filled.csv')}));
