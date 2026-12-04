@@ -8,7 +8,19 @@ const scope={schoolId:'12345',classId:'9',subjectId:'computer',examId:'final'};
 const actorUid='admin_1',publicationId='pub_00000001';
 const base='schools/'+scope.schoolId;
 const classDraftId='9_computer_final';
-const clone=value=>structuredClone(value);
+class MockTimestamp {
+ constructor(seconds,nanoseconds){this.seconds=seconds;this.nanoseconds=nanoseconds}
+ toMillis(){return this.seconds*1000+this.nanoseconds/1e6}
+}
+const clone=value=>{
+ const copy=structuredClone(value);
+ const restore=(original,cloned)=>{
+  if(original instanceof MockTimestamp)return new MockTimestamp(original.seconds,original.nanoseconds);
+  if(original&&typeof original==='object'&&cloned&&typeof cloned==='object')for(const k of Object.keys(original))cloned[k]=restore(original[k],cloned[k]);
+  return cloned;
+ };
+ return restore(value,copy);
+};
 const names=['format','schoolId','classId','subjectId','examId','settingsRevision','rosterRevision','digestAlgorithm','digest'];
 
 function makeDatabase(count){
@@ -212,7 +224,7 @@ console.log('V47 Firebase Admin authoritative loader: real V47 school/member/sub
  // Entirely synthetic Firestore: no live credentials, no production writes.
  const h=makeDatabase(4);
  const subjectPath=base+'/subjects/computer',draftPath=base+'/class_mark_drafts/'+classDraftId;
- h.put(subjectPath,{...h.docs.get(subjectPath),name:'Optional II Computer Science'});
+ h.put(subjectPath,{...h.docs.get(subjectPath),name:'Optional II Computer Science',updatedAt:new MockTimestamp(1795507200,123456789)});
  h.put(base+'/subjects/alternative',{schoolId:scope.schoolId,class:'9',active:true,name:'Optional II Other'});
  for(let i=0;i<4;i++){
   const id='s'+String(i).padStart(4,'0'),p=base+'/students/'+id;
@@ -238,6 +250,11 @@ console.log('V47 Firebase Admin authoritative loader: real V47 school/member/sub
  await assert.rejects(commitTrustedOfficialClassPublication(options),/roster|draft|review/i);
  assert.equal(h.writes,writes);
  h.put(p,before);
+ const subjectBefore=clone(h.docs.get(subjectPath));
+ h.docs.get(subjectPath).updatedAt.nanoseconds++;
+ await assert.rejects(commitTrustedOfficialClassPublication(options),/stale|changed|altered|review/i);
+ assert.equal(h.writes,writes);
+ h.put(subjectPath,subjectBefore);
  const published=await commitTrustedOfficialClassPublication(options);
  assert.equal(published.rosterCount,2);
  assert.deepEqual(h.docs.get(base+'/official_read_views/'+officialClassPointerId(scope)).entries.map(x=>x.studentId),['s0000','s0001']);

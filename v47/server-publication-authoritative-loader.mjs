@@ -1,3 +1,4 @@
+import {sameFirestoreRecord} from './firestore-record-equality.mjs';
 import {electiveSlotForSubject,verifiedSubjectRosterCandidate} from './elective-roster-review.mjs';
 // Standalone Firebase Admin SDK reader for the REAL V47 school collections.
 // Does not accept browser-submitted roster, marks, membership or settings.
@@ -21,7 +22,10 @@ function canonical(value){
  if(Array.isArray(value))return value.map(canonical);
  if(value instanceof Date)return {date:value.toISOString()};
  if(typeof value==='object'){
-  if(typeof value.toMillis==='function')return {timestampMillis:value.toMillis()};
+  if(typeof value.toMillis==='function'){
+   if(!Number.isSafeInteger(value.seconds)||!Number.isInteger(value.nanoseconds)||value.nanoseconds<0||value.nanoseconds>=1000000000)throw Error('Invalid authoritative Firestore timestamp');
+   return {timestampSeconds:value.seconds,timestampNanoseconds:value.nanoseconds};
+  }
   if(typeof value.path==='string')return {referencePath:value.path};
   return Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])]));
  }
@@ -125,7 +129,7 @@ export function createAdminClassPublicationReaders({
     if(value.active)catalogue.push({...value,id:doc.id});
    }
    const current=catalogue.find(s=>s.id===subjectId);
-   if(!current||!sameMarkJson(current,{...subject,id:subjectId}))throw Error('Elective subject changed during authoritative read');
+   if(!current||!sameFirestoreRecord(current,{...subject,id:subjectId}))throw Error('Elective subject changed during authoritative read');
    const candidate=verifiedSubjectRosterCandidate({schoolId,classId,subjectId,expectedStudentIds:ids,students:students.map(({id,record})=>({...record,id})),subjects:catalogue});
    if(!candidate.slot||!candidate.count)throw Error('No verified enrolled students for elective');
    expectedIds=candidate.studentIds;

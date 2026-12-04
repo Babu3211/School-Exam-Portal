@@ -1,3 +1,4 @@
+import {sameFirestoreRecord} from './firestore-record-equality.mjs';
 import {loadDraftRoster} from './draft-roster-source.mjs';
 import {electiveSlotForSubject} from './elective-roster-review.mjs';
 import {readElectiveSubjectRoster} from './elective-roster-display.mjs';
@@ -86,9 +87,9 @@ export async function loadSchoolAdminTeacherDraftReview({
   ]);
   check();
   if(latestDraft||
-   (isElective&&!sameMarkJson(roster.fullStudents,freshRoster.fullStudents))||roster.count!==freshRoster.count||
+   (isElective&&!sameFirestoreRecord(roster.fullStudents,freshRoster.fullStudents))||roster.count!==freshRoster.count||
    roster.studentIds.some((id,i)=>id!==freshRoster.studentIds[i])||
-   roster.students.some((student,i)=>JSON.stringify(student)!==JSON.stringify(freshRoster.students[i]))||
+   roster.students.some((student,i)=>!sameFirestoreRecord(student,freshRoster.students[i]))||
    freshRoster.students.some(student=>!isActiveEnrolledStudent(student)))
    throw Error('Teacher Draft or enrollment changed during lookup; reload');
   if(!latestSettings||JSON.stringify(latestSettings)!==JSON.stringify(settingsDoc))
@@ -110,9 +111,9 @@ export async function loadSchoolAdminTeacherDraftReview({
   readDocument(settingsPath),readDocument(draftPath)
  ]);
  check();
- if((isElective&&!sameMarkJson(roster.fullStudents,freshRoster.fullStudents))||roster.count!==freshRoster.count||
+ if((isElective&&!sameFirestoreRecord(roster.fullStudents,freshRoster.fullStudents))||roster.count!==freshRoster.count||
   roster.studentIds.some((id,i)=>id!==freshRoster.studentIds[i])||
-  roster.students.some((student,i)=>JSON.stringify(student)!==JSON.stringify(freshRoster.students[i]))||
+  roster.students.some((student,i)=>!sameFirestoreRecord(student,freshRoster.students[i]))||
   freshRoster.students.some(student=>!isActiveEnrolledStudent(student)))
   throw Error('Enrollment changed during Teacher Draft Review');
  if(!latestSettings||JSON.stringify(latestSettings)!==JSON.stringify(settingsDoc))

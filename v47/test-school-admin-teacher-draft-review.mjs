@@ -330,3 +330,36 @@ console.log('PASS same-page explicit Admin private review wiring, matching draft
  await assert.rejects(saveVerifiedCompleteClassDraft(args),/Teacher Draft/);assert.equal(writes,2);
  console.log('PASS create-only elective Teacher to Admin Draft transaction, no overwrite, stale revision rejection');
 }
+
+{
+ const {sameFirestoreRecord}=await import('./firestore-record-equality.mjs');
+ class Timestamp{
+  constructor(seconds,nanoseconds){this.seconds=seconds;this.nanoseconds=nanoseconds}
+  toMillis(){return this.seconds*1000+this.nanoseconds/1e6}
+ }
+ const a={id:'s1',updatedAt:new Timestamp(1795507200,123456789),optionalSubject2:'Computer'};
+ const b={optionalSubject2:'Computer',updatedAt:new Timestamp(1795507200,123456789),id:'s1'};
+ assert.equal(sameFirestoreRecord(a,b),true);
+ b.updatedAt.nanoseconds++;
+ assert.equal(sameFirestoreRecord(a,b),false);
+ assert.equal(sameFirestoreRecord(a,{...a,updatedAt:{seconds:1795507200,nanoseconds:123456789}}),false);
+ assert.equal(sameFirestoreRecord(a,{...a,optionalSubject2:'Other'}),false);
+ assert.equal(sameFirestoreRecord(a,{...a,extra:true}),false);
+ const f=fixture(),root='schools/'+schoolId;
+ f.data.get(root+'/subjects/'+subjectId).name='Optional II Computer';
+ f.data.set(root+'/subjects/other',{schoolId,class:classId,active:true,name:'Optional II Other'});
+ for(const id of studentIds)f.data.get(root+'/students/'+id).optionalSubject2=id==='s3'?'Optional II Other':'Optional II Computer';
+ const stored=f.data.get(draftPath);stored.entries=stored.entries.slice(0,2);stored.rosterCount=2;
+ f.args.api.getDocFromServer=f.args.api.getDoc;
+ const studentsRead=f.args.api.getDocs;
+ let rosterReads=0,mutate=false;
+ f.args.api.getDocs=async q=>{
+  const page=await studentsRead(q);rosterReads++;
+  return {docs:page.docs.map(d=>({...d,data:()=>({...d.data(),updatedAt:new Timestamp(1795507200,mutate&&d.id==='s3'&&rosterReads>=3?123456790:123456789)})}))};
+ };
+ f.args.api.getDocsFromServer=async q=>q[0]===root+'/subjects'?{docs:[...f.data].filter(([p])=>p.startsWith(root+'/subjects/')).map(([p,data])=>({id:p.split('/').at(-1),data:()=>structuredClone(data)})).sort((a,b)=>a.id.localeCompare(b.id))}:f.args.api.getDocs(q);
+ assert.equal((await loadSchoolAdminTeacherDraftReview(f.args)).found,true);
+ rosterReads=0;mutate=true;
+ await assert.rejects(loadSchoolAdminTeacherDraftReview(f.args),/Enrollment changed/);
+ console.log('PASS Firestore Timestamp exact nanos, field-order independence, elective Teacher roster review and changed timestamp denial');
+}
