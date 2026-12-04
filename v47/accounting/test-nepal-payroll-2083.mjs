@@ -52,3 +52,10 @@ eq(compareReferenceSalary({...sample,gender:'महिला (छुट सह�
 eq(compareReferenceSalary({...sample,gender:'महिला'}).taxRate,.009);
 no(()=>compareReferenceSalary({...sample,syntheticOnly:false}));no(()=>compareReferenceSalary({...sample,daysWorked:31}));no(()=>compareReferenceSalary({...sample,months:13}));
 console.log('PASS synthetic reference salary formula parity and safety flags');
+
+import {REFERENCE_PROFILE_SHORTCUTS} from './nepal-payroll-settings-ui.mjs';
+eq(new Set(REFERENCE_PROFILE_SHORTCUTS.map(r=>r[0])).size,REFERENCE_PROFILE_SHORTCUTS.length);
+for(const [id,label] of REFERENCE_PROFILE_SHORTCUTS){eq(PAYROLL_COMPONENTS.some(c=>c.id===id),true);eq(label.length>0,true);}
+for(const id of ['cit','savingsGrowthEmployee','citPensionEmployee','ssfEmployee','tax','teacherInsuranceEmployee','teacherInsuranceEmployer','pfEmployee','pfEmployer','loan'])eq(REFERENCE_PROFILE_SHORTCUTS.some(r=>r[0]===id),true);
+eq(REFERENCE_PROFILE_SHORTCUTS.some(r=>['grade','incentive'].includes(r[0])),false);
+console.log('PASS reference quick entry controls use unique supported payroll components, separate statutory and fund categories');
