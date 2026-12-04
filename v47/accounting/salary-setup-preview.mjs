@@ -196,7 +196,7 @@ const tdsMenu=document.createElement('button');tdsMenu.type='button';tdsMenu.dat
 // advanced route and guard rather than deleting supported payroll components.
 const oldGroups=[...salaryMenu.querySelectorAll(':scope > details')];
 const primary=document.createElement('details'),primarySummary=document.createElement('summary');primary.className='salary-subgroup reference-primary-menu';primarySummary.textContent='Salary Management — तलब व्यवस्थापन';primary.append(primarySummary);primary.open=true;
-const forms=document.createElement('details'),formsSummary=document.createElement('summary');forms.className='salary-subgroup reference-forms-menu';formsSummary.textContent='विविध फारामहरू';forms.append(formsSummary);forms.open=true;
+const forms=document.createElement('details'),formsSummary=document.createElement('summary');forms.className='salary-subgroup reference-forms-menu';formsSummary.textContent='Forms — विविध फारामहरू';forms.append(formsSummary);forms.open=true;
 const findRoute=key=>salaryMenu.querySelector('[data-salary-view="'+key+'"]');
 const makeRoute=(key,en,ne,iconKey)=>{const b=document.createElement('button');b.type='button';b.dataset.salaryView=key;b.textContent=en;const span=document.createElement('span');span.className='salary-menu-ne';span.lang='ne';span.textContent=ne;b.append(span,findRoute(iconKey).querySelector('.finance-menu-icon').cloneNode(true));return b;};
 const primaryRoutes=[
@@ -211,12 +211,27 @@ const legacyRoutes=new Map(oldGroups.flatMap(group=>[...group.querySelectorAll('
 salaryMenu.replaceChildren(primary,forms);
 const visibleRoutes=new Map([...primaryRoutes,...formRoutes].map(b=>[b.dataset.salaryView,b]));
 const routes=new Map([...legacyRoutes,...visibleRoutes]);
-const labels={staff:'शिक्षक तथा कर्मचारी Main Data',scale:'तलब स्केल सेटिङ',monthly:'तलब हिसाब मिलान','salary-sheet':'तलबी भरपाई','monthly-advance':'पेश्की कट्टी','paid-period':'दिन मिलान','restricted-epfFatwari':'कर्मचारी सञ्चय कोष','restricted-insuranceFatwari':'शिक्षक बिमा','reference-cit':'ना.ल.को. कोष','reference-tds':'सामाजिक सुरक्षा कर','bank-letter':'बैङ्क लेटर','reference-backup':'ब्याकअप / पुनर्स्थापना'};
-for(const [key,label] of Object.entries(labels)){const button=visibleRoutes.get(key);button.querySelector('.salary-menu-ne').textContent=label;}
+// Keep main portal and workspace labels consistent, bilingual and concise.
+const labels={
+ staff:['Teacher & Staff Main Data','शिक्षक तथा कर्मचारी मूल विवरण'],
+ scale:['Salary Scale Setup','तलबमान निर्धारण'],
+ 'reference-import':['Excel Import','एक्सेल आयात'],
+ monthly:['Salary Calculation','तलब हिसाब'],
+ 'salary-sheet':['Salary Sheet','तलबी भरपाई'],
+ 'monthly-advance':['Advance Deduction','पेश्की कट्टी'],
+ 'paid-period':['Paid Days','दिन मिलान'],
+ 'restricted-epfFatwari':['Provident Fund','कर्मचारी सञ्चय कोष'],
+ 'restricted-insuranceFatwari':['Teacher Insurance','शिक्षक बिमा'],
+ 'reference-cit':['Citizen Investment Trust','नागरिक लगानी कोष'],
+ 'reference-tds':['Social Security Tax','सामाजिक सुरक्षा कर'],
+ 'bank-letter':['Bank Letter','बैंक पत्र'],
+ 'reference-backup':['Backup / Restore','ब्याकअप / पुनर्स्थापना']
+};
+for(const [key,[en,ne]] of Object.entries(labels)){const button=visibleRoutes.get(key);const icon=button.querySelector('.finance-menu-icon'),label=button.querySelector('.salary-menu-ne');label.textContent=ne;button.replaceChildren(document.createTextNode(en),label,icon);}
 // Keep the same working controls; place Backup in its own page, not a duplicate scale menu.
 const backupArea=document.createElement('section');backupArea.id='referenceBackupPage';backupArea.hidden=true;backupArea.append(referenceScaleUI.backupPanel);workspace.append(backupArea);
 const draftBackupSection=document.createElement('section');draftBackupSection.id='salaryDraftBackup';
-const draftBackupHeading=document.createElement('h3');draftBackupHeading.textContent='Salary Settings Backup / Restore — नमुना तलब सेटिङ';
+const draftBackupHeading=document.createElement('h3');draftBackupHeading.textContent='Salary Backup / Restore — नमुना तलब ब्याकअप';
 const draftBackupNote=document.createElement('p');draftBackupNote.textContent='सुरक्षित नमुना कर्मचारी तलब सेटिङ, सरकारी स्केल संशोधन र पेश्की/दिन मिलान। विद्यालयको पूर्ण डाटा, वास्तविक भुक्तानी, सन्दर्भ स्केल र सुरक्षित नभएका फारम यस फाइलमा पर्दैनन्। कर्मचारी ID र तलब विवरण हुन सक्ने भएकाले फाइल निजी राख्नुहोस्।';
 const draftBackupActions=document.createElement('div');draftBackupActions.className='actions';
 const draftBackupDownload=document.createElement('button');draftBackupDownload.type='button';draftBackupDownload.textContent='तलब सेटिङ Backup डाउनलोड (नमुना)';
