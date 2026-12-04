@@ -55,3 +55,20 @@ export async function refreshSubjectDraftRoster({roster,assertCurrent=()=>{},...
  const elective=await readElectiveSubjectRoster({...scope,expectedStudentIds:roster.studentIds,assertCurrent});
  return selectSubjectDraftRoster(roster,elective);
 }
+
+// Pure report enrollment: all configured subject rows must be based on the
+// verified full active catalogue, never on a subset inferred from marks.
+export function configuredReportEnrollment({schoolId,classId,students,subjects,registeredSubjects=subjects}){
+ const ids=students.map(s=>s.id).sort(),result=new Map(subjects.map(s=>[s.id,ids]));
+ if(!['9','10'].includes(classId)||!subjects.some(s=>electiveSlotForSubject(s.name)))return result;
+ const active=registeredSubjects.filter(s=>s.active===true);
+ const review=reviewElectiveRosters({schoolId,classId,students,subjects:active});
+ const fail=()=>Object.assign(Error('Elective report requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
+ if(!review.summary.complete||review.summary.activeStudents!==students.length)throw fail();
+ for(const sub of subjects){
+  const row=review.rows.find(r=>r.subjectId===sub.id);
+  if(!row||row.name!==sub.name||!row.count)throw fail();
+  result.set(sub.id,row.studentIds);
+ }
+ return result;
+}

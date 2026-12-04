@@ -353,3 +353,29 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  assert.ok(result.printFor('a').html.includes('400 / 500'));assert.equal(result.publicationAllowed,false);
  console.log('PASS primary configured grade and print: arbitrary saved maxima, derived denominator, bilingual subject, absent row without fabricated GPA');
 }
+
+{
+ const {prepareConfiguredMarksReview}=await import('./configured-marks-review.mjs');
+ const {prepareConfiguredGradeReview}=await import('./configured-grade-review.mjs');
+ const klass='10',exam='1st';
+ const students=[{id:'a',schoolId,class:klass,active:true,nameEnglish:'Alpha',optionalSubject1:'Optional I Economics'},{id:'b',schoolId,class:klass,active:true,nameEnglish:'Beta',optionalSubject1:'Optional I Mathematics'}];
+ const subjects=[{id:'english',name:'English'},{id:'econ',name:'Optional I Economics'},{id:'math',name:'Optional I Mathematics'}].map(s=>({...s,schoolId,class:klass,active:true,creditHour:4}));
+ const components=[{key:'p',name:'Participation',fullMarks:10},{key:'q',name:'Practical/Project',fullMarks:40},{key:'r',name:'First Term Examination',fullMarks:50}];
+ const rows=ids=>ids.map(studentId=>({studentId,isAbsent:false,values:{p:10,q:40,r:50},totalObtained:100}));
+ const bySubject=new Map([['english',{components,entries:rows(['a','b'])}],['econ',{components,entries:rows(['a'])}],['math',{components,entries:rows(['b'])}]]);
+ const input={schoolId,classNo:klass,term:exam,students,subjects,bySubject,school:{nameEnglish:'Synthetic School'}};
+ const marks=prepareConfiguredMarksReview(input);
+ assert.equal(marks.electiveRosterPreview,true);
+ assert.deepEqual(marks.ledgerTableFor('number').rows[0].slice(3),[100,100,100,100,'N/A','N/A']);
+ assert.equal(typeof marks.iemisTransferExcelFor,'undefined');
+ assert.ok((await marks.ledgerExcelFor('entry').text()).includes('N/A'));
+ const grade=prepareConfiguredGradeReview(input);
+ assert.deepEqual(grade.summary.rows.map(r=>r.subjects.map(s=>s.subjectId)),[['english','econ'],['english','math']]);
+ assert.deepEqual(grade.summary.rows.map(r=>r.gpa),[4,4]);
+ assert.match(grade.ledger.body,/>N\/A<\/td>/);
+ assert.doesNotMatch(grade.printFor('a').html,/Optional I Mathematics/);
+ assert.ok((await legacyGradePreviewExcel(grade).text()).includes('N/A'));
+ assert.throws(()=>prepareConfiguredMarksReview({...input,bySubject:new Map([...bySubject,['econ',{components,entries:rows(['a','b'])}]])}),/Incomplete/);
+ assert.throws(()=>prepareConfiguredMarksReview({...input,students:[students[0],{...students[1],optionalSubject1:''}]}),{code:'smss/elective-roster-required'});
+ console.log('PASS configured elective marks, GPA, Grade Sheet, N/A and ledger export; direct IEMIS transfer held');
+}

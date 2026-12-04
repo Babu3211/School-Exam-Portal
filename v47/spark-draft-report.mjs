@@ -1,4 +1,4 @@
-import {assertFullClassReportEnrollment} from './elective-roster-display.mjs';
+import {assertFullClassReportEnrollment,configuredReportEnrollment} from './elective-roster-display.mjs';
 import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
 import {prepareConfiguredGradeReview} from './configured-grade-review.mjs';
 // Firebase Spark browser reader for PRIVATE School Admin draft previews only.
@@ -37,7 +37,9 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
  if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in Draft roster');
  const registeredSubjects=await subjectsQuery();
  const scope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:registeredSubjects});const subjects=scope.subjects;
- assertFullClassReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects:registeredSubjects,configuredSubjects:subjects});
+ const configured=configuredMarks===true||configuredGrade===true;
+ if(!configured)assertFullClassReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects:registeredSubjects,configuredSubjects:subjects});
+ const enrollment=configuredReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects,registeredSubjects});
  // Marks-only reviews intentionally use the configured subset. A full GPA
  // or Grade Sheet must never silently omit an active subject with no Settings.
  if(configuredMarks!==true&&scope.unconfiguredCount>0)throw Object.assign(Error('Incomplete active subject settings for grade report'),{code:'smss/report-settings-missing',missingSubjectCount:scope.unconfiguredCount});
@@ -51,6 +53,7 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
   if(sc?.id!==schoolId||sc.active!==true||mem?.uid!==uid||mem.schoolId!==schoolId||mem.active!==true||mem.role!=='school_admin'||pr&&pr.schoolId!==schoolId)throw Error('School Admin access or profile changed');
   const bySubject=new Map();
   for(const subject of subjects){
+   const expectedIds=enrollment.get(subject.id);
    const id=completeClassDraftId({classId:classNo,subjectId:subject.id,examId:term});
    const [current,settings,stored]=await Promise.all([tx.get(path('subjects',subject.id)),tx.get(path('mark_settings',id)),tx.get(path('class_mark_drafts',id))]);check();
    if(!current.exists()||!same({...current.data(),id:subject.id},subject))throw Error('Subject changed during report');
@@ -60,7 +63,7 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
    const initial=scope.settings.find(s=>s.subjectId===subject.id);
    const currentConfig={id:config.id,schoolId:config.schoolId,classId:config.classId,subjectId:config.subjectId,examId:config.examId,active:config.active,components:config.components};
    if(!same(initial,currentConfig))throw Error('Settings changed during report; reload');
-   const verified=verifyStoredCompleteClassDraft({schoolId,classId:classNo,subjectId:subject.id,examId:term,settings:{...config,settingsId:id},expectedStudentIds:roster.studentIds,stored:stored.data()});
+   const verified=verifyStoredCompleteClassDraft({schoolId,classId:classNo,subjectId:subject.id,examId:term,settings:{...config,settingsId:id},expectedStudentIds:expectedIds,stored:stored.data()});
    if(requireReviewed===true){
     const review=await tx.get(path('class_mark_draft_reviews',id,'revisions','r'+verified.revision));check();
     const d=review.data();
@@ -73,10 +76,12 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
   return {school:{nameEnglish:pr?.nameEnglish||sc.name,nameNepali:pr?.nameNepali||'',addressEnglish:pr?.addressEnglish||'',addressNepali:pr?.addressNepali||''},bySubject};
  });
  const after=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
- const afterScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:await subjectsQuery()});const afterSubjects=afterScope.subjects;
+ const afterRegistered=await subjectsQuery();
+ if(!same(registeredSubjects,afterRegistered))throw Error('Registered subject catalogue changed during report; reload');
+ const afterScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:afterRegistered});const afterSubjects=afterScope.subjects;
  if(!same(after.students,roster.students)||!same(afterSubjects,subjects)||scope.unconfiguredCount!==afterScope.unconfiguredCount||!same(scope.settings,afterScope.settings))throw Error('Roster or subjects changed during Draft review; reload');
  await verify();
- const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,bySubject:snapshot.bySubject};
+ const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,registeredSubjects,bySubject:snapshot.bySubject};
  const result=configuredMarks===true?prepareConfiguredMarksReview(input):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();
  return Object.freeze({...result,unconfiguredSubjectCount:scope.unconfiguredCount,settingsSubjectScope:true,draftPreview:true,privateReviewedPreview:requireReviewed===true,publicationAllowed:false});
 }
