@@ -1,3 +1,4 @@
+import {mountReferenceScaleTable} from './salary-reference-scale-ui.mjs';
 import {renderFundTemplateDirectory} from './fund-export-readiness-display.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
 // Only a verified School Admin may see this sample workspace.
@@ -61,6 +62,7 @@ for(const name of ['दर्जा / नियुक्ति प्रका�
 function band(label){const tbody=document.createElement('tbody'),tr=document.createElement('tr'),th=document.createElement('th');th.colSpan=4;th.textContent=label;th.className='master-band';tr.append(th);tbody.append(tr);return tbody;}
 masterTable.append(head,band('सरकारी तहगत तलबमान'),scaleBody,band('नियुक्ति प्रकारअनुसार निश्चित तलब'),categoryBody);masterWrap.append(masterTable);
 scaleWrap.remove();categoryWrap.remove();masterBody.prepend(masterWrap);
+const referencePanel=document.createElement('section');referencePanel.id='referenceSalaryScalePanel';masterBody.prepend(referencePanel);mountReferenceScaleTable(referencePanel);
 el('salaryColumnControls').hidden=true;
 master.parentElement.insertBefore(el('salaryNavToggle'),master);master.parentElement.insertBefore(el('salarySubmenu'),master);
 const panel=el('simpleMonthly');panel.hidden=false;
