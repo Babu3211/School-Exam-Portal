@@ -44,6 +44,11 @@ try{
  submitMockFiles();
  for(let i=0;i<100&&!root.textContent.includes('सेटअप समीक्षा तयार भयो');i++)await new Promise(r=>setTimeout(r,20));
  assert.match(root.textContent,/मिलेका शीर्षक: 4/);assert.match(root.textContent,/00001/);assert.match(root.textContent,/आधिकारिक प्रमाणीकरण तथा स्वीकृति बाँकी/);
+ assert.equal(root.querySelectorAll('table').length,2);
+ assert.match(root.querySelectorAll('table')[1].textContent,/10000\.00/);
+ assert.match(root.querySelectorAll('table')[1].textContent,/synthetic allocation/);
+ assert.ok([...root.querySelectorAll('li')].some(li=>li.textContent==='expense:festival'));
+ assert.equal(root.querySelectorAll('li').length,r.unmappedRoles.length);
  root.querySelector('[name=budgetReference]').dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal(root.querySelector('table'),null);
  session={...session,schoolId:'000000002'};submitMockFiles();
  for(let i=0;i<100&&!root.textContent.includes('सेटअप वा अनुमति मिलेन');i++)await new Promise(r=>setTimeout(r,20));
