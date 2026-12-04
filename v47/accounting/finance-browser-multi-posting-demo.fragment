@@ -166,11 +166,7 @@ match /accounting_salary_multi_demo_state/{kind} {
         : n.bankBalancePaisa == s.bankBalancePaisa && (kind == 'employerExpense' ? bmpDelta_employerExpense(s,n,v) : kind == 'employeeLiability' ? bmpDelta_employeeLiability(s,n,v) : kind == 'employerLiability' && bmpDelta_employerLiability(s,n,v)))
      && bspOpen() && bspStaff(v.staffId);
  }
- allow update: if loggedIn() && (request.resource.data.lastVoucherId.matches('.*-(epf|teacherInsurance|savingsGrowth|citPension|pension|ssf|insurance|health|accident|gratuity|epfLoan|citLoan|ssfLoan|tax)
- allow get: if bspReader(resource.data);
- allow create, delete, list: if false;
-}
-)
+ allow update: if loggedIn() && (request.resource.data.lastVoucherId.matches('.*-(epf|teacherInsurance|savingsGrowth|citPension|pension|ssf|insurance|health|accident|gratuity|epfLoan|citLoan|ssfLoan|tax)$')
   ? bmfStateUpdate(kind,resource.data,request.resource.data) : validUpdate());
  allow get: if bspReader(resource.data);
  allow create, delete, list: if false;
