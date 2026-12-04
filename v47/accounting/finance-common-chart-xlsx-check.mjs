@@ -1,3 +1,4 @@
+import {transitionChartDraft} from './finance-common-chart-draft.mjs';
 import {mountCommonChartDemo} from './finance-common-chart-demo-ui.mjs';
 import assert from 'node:assert/strict';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
@@ -9,6 +10,27 @@ const mappingRows=[['expense:basePlusGrade','salary','00001','grant','synthetic 
 const budgetRows=[['salary','00001','grant',1000000,'synthetic allocation']];
 const input={year,mappingRows,budgetRows,classificationReference:'synthetic source',budgetReference:'synthetic approval',accountingBasisReference:'synthetic basis'};
 const r=reviewCommonChartRows(input);
+const draftSchool={id:scope.schoolId,active:true};
+const actor=(uid,role)=>({actorUid:uid,grant:{uid,role,active:true,schoolId:scope.schoolId}});
+const save={year,school:draftSchool,...actor('maker','accountant'),action:'save',expectedRevision:0,source:input};
+const draft=transitionChartDraft(save);
+assert.equal(draft.status,'draft');assert.equal(draft.revision,1);assert.equal(draft.executionAllowed,false);
+const inspect={year,school:draftSchool,...actor('head','approver'),old:draft,expectedRevision:1,action:'review'};
+assert.throws(()=>transitionChartDraft({...inspect,...actor('maker','approver')}));
+assert.throws(()=>transitionChartDraft({...inspect,...actor('head','teacher')}));
+assert.throws(()=>transitionChartDraft({...inspect,expectedRevision:0}));
+assert.throws(()=>transitionChartDraft({...inspect,year:{...year,revision:1}}));
+assert.throws(()=>transitionChartDraft({...inspect,school:{id:'000000002',active:true}}));
+const reviewed=transitionChartDraft(inspect);
+assert.equal(reviewed.status,'reviewed');assert.equal(reviewed.reviewerUid,'head');assert.equal(reviewed.approvalVerified,false);
+assert.throws(()=>transitionChartDraft({...save,old:reviewed,expectedRevision:2}));
+const returned=transitionChartDraft({...inspect,old:reviewed,expectedRevision:2,action:'return',reason:'Check school allocation'});
+assert.equal(returned.status,'returned');
+const revised=transitionChartDraft({...save,old:returned,expectedRevision:3,year:{...year,revision:1}});
+assert.equal(revised.ordinaryRevision,1);assert.equal(revised.revision,4);
+assert.equal(transitionChartDraft({...inspect,old:revised,expectedRevision:4,year:{...year,revision:1}}).status,'reviewed');
+console.log('PASS synthetic chart draft, independent review, stale revision, return and resubmission; no writes');
+
 import {JSDOM} from 'jsdom';
 import {excelWorkbook} from '../excel-workbook.mjs';
 const dom=new JSDOM('');
