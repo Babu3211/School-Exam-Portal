@@ -19,7 +19,7 @@ export async function openSalarySetup({schoolId,readStaff,readProfile}){
  catch{status.textContent='Teacher & Staff सूची रुजु भएन। पुनः खोल्नुहोस्।';return;}
  status.textContent='Teacher & Staff दर्ता: '+roster.sourceCount+' · तलब सेटिङमा छान्न मिल्ने: '+roster.staff.length+' · विवरण रुजु गर्नुपर्ने: '+roster.excludedCount;
  if(!roster.staff.length){status.textContent+='। कर्मचारी नभए पनि नमुना तलबमान तालिका मिलाउन सकिन्छ।';}
- const demo=createSalarySetupSample({registeredStaff:roster.staff}),count=document.getElementById('sampleCount');
+ const demo=createSalarySetupSample({registeredStaff:roster.staff,backupSchoolId:schoolId}),count=document.getElementById('sampleCount');
  document.getElementById('scaleRevisionPanel').hidden=false;
 let busy=false,sampleReports=null;
 const context={scope:SAMPLE_SALARY_SCOPE,session:{role:'accountant'}};
@@ -183,6 +183,34 @@ const labels={staff:'शिक्षक तथा कर्मचारी Main 
 for(const [key,label] of Object.entries(labels)){const button=visibleRoutes.get(key);button.querySelector('.salary-menu-ne').textContent=label;}
 // Keep the same working controls; place Backup in its own page, not a duplicate scale menu.
 const backupArea=document.createElement('section');backupArea.id='referenceBackupPage';backupArea.hidden=true;backupArea.append(referenceScaleUI.backupPanel);workspace.append(backupArea);
+const draftBackupSection=document.createElement('section');draftBackupSection.id='salaryDraftBackup';
+const draftBackupHeading=document.createElement('h3');draftBackupHeading.textContent='Salary Settings Backup / Restore — नमुना तलब सेटिङ';
+const draftBackupNote=document.createElement('p');draftBackupNote.textContent='सुरक्षित नमुना कर्मचारी तलब सेटिङ तथा सरकारी स्केल संशोधन मात्र। विद्यालयको पूर्ण डाटा, वास्तविक भुक्तानी, पेश्की/दिन मिलान, सन्दर्भ स्केल र सुरक्षित नभएका फारम यस फाइलमा पर्दैनन्। कर्मचारी ID र तलब विवरण हुन सक्ने भएकाले फाइल निजी राख्नुहोस्।';
+const draftBackupActions=document.createElement('div');draftBackupActions.className='actions';
+const draftBackupDownload=document.createElement('button');draftBackupDownload.type='button';draftBackupDownload.textContent='तलब सेटिङ Backup डाउनलोड (नमुना)';
+const draftRestoreLabel=document.createElement('label');draftRestoreLabel.textContent='तलब सेटिङ Backup खोल्नुहोस्';
+const draftRestoreFile=document.createElement('input');draftRestoreFile.type='file';draftRestoreFile.accept='.json,application/json';draftRestoreFile.setAttribute('aria-label','तलब सेटिङ Backup खोल्नुहोस्');draftRestoreLabel.append(draftRestoreFile);
+const draftBackupStatus=document.createElement('p');draftBackupStatus.setAttribute('role','status');draftBackupActions.append(draftBackupDownload,draftRestoreLabel);draftBackupSection.append(draftBackupHeading,draftBackupNote,draftBackupActions,draftBackupStatus);backupArea.prepend(draftBackupSection);
+let draftBackupUrl=null,draftRestoreRevision=0;
+function revokeDraftBackup(){if(draftBackupUrl){URL.revokeObjectURL(draftBackupUrl);draftBackupUrl=null;}}
+draftBackupDownload.addEventListener('click',()=>{
+ if(busy||backupArea.hidden)return;
+ try{revokeDraftBackup();draftBackupUrl=URL.createObjectURL(new Blob([demo.backup()],{type:'application/json'}));const a=document.createElement('a');a.href=draftBackupUrl;a.download='SMSS_Salary_Settings_SAMPLE_2083.json';a.click();draftBackupStatus.textContent='निजी नमुना Backup तयार भयो।';}catch(e){draftBackupStatus.textContent=e.message;}
+});
+draftRestoreFile.addEventListener('change',async()=>{
+ const revision=++draftRestoreRevision,file=draftRestoreFile.files?.[0];if(!file)return;
+ try{
+  if(busy||backupArea.hidden||!/\.json$/i.test(file.name)||file.size>4000000)throw Error('Backup फाइल वा हालको अवस्था मिलेन।');
+  const content=await file.text();if(revision!==draftRestoreRevision||backupArea.hidden||busy)return;
+  if(!confirm('हालको नमुना तलब सेटिङ र सरकारी स्केल संशोधन बदल्ने हो? पेश्की/दिन मिलान र पुरानो गणना हट्छन्। वास्तविक विद्यालयको डाटा बदलिँदैन।'))return;
+  const result=demo.restore(content);
+  periodChanges.clear();clearPeriod();el('simpleResult').replaceChildren();refreshCount();showScale();showHistory();loadPeriodStaff();await ui.load();
+  draftBackupStatus.textContent=result.profileCount+' नमुना तलब सेटिङ र '+result.scaleCount+' स्केल संशोधन खोलियो। वास्तविक डाटा यथावत् छ।';
+ }catch(e){if(revision===draftRestoreRevision)draftBackupStatus.textContent=e.message;}
+ finally{if(revision===draftRestoreRevision)draftRestoreFile.value='';}
+});
+window.addEventListener('pagehide',()=>{draftRestoreRevision++;revokeDraftBackup();});
+
 const referenceArea=document.createElement('section');referenceArea.id='referenceSalaryPage';referenceArea.hidden=true;workspace.append(referenceArea);
 function renderReferencePage(view){
  referenceArea.hidden=false;referenceArea.replaceChildren();
