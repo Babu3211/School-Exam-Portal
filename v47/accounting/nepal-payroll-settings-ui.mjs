@@ -12,7 +12,7 @@ export const REFERENCE_PROFILE_SHORTCUTS=Object.freeze([
  ['pfEmployee','क.सं.कोष कर्मचारी'],['pfEmployer','क.सं.कोष संस्था'],['teacherInsuranceEmployee','शिक्षक बीमा कर्मचारी'],['teacherInsuranceEmployer','शिक्षक बीमा संस्था'],['cit','नागरिक लगानी कोष (सामान्य)'],['savingsGrowthEmployee','बचत वृद्धि अवकाश कोष'],['citPensionEmployee','नागरिक पेन्सन'],['ssfEmployee','सामाजिक सुरक्षा कोष'],['tax','पारिश्रमिक कर / TDS (प्रमाणित रकम)'],['loan','पेश्की कट्टी'],['otherDeduction','अन्य कट्टी']
 ].map(Object.freeze));
 const statusNames={draft:'मस्यौदा',submitted:'पेश गरिएको',returned:'फिर्ता',approved:'स्वीकृत'};
-export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=false,staffScaleHints={},saveBrowserProposal=null}){
+export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=false,staffScaleHints={},saveBrowserProposal=null,saveFullSalaryDraft=null}){
  const root=el('payrollSettings');root.innerHTML=`<summary>Payroll Settings — तलब सेटिङ २०८३/८४</summary>
  <p>सरकारी दर लागू हुने प्रमाण वा स्वीकृत निश्चित तलब राख्नुहोस्। यो परीक्षण मात्र हो।</p>
  <label>सेटिङ सूची<select id="psView"></select></label>
@@ -181,6 +181,19 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
    const id=edit?.id??crypto.randomUUID(),govt=val('psBasis')==='annex7',incentive=govt&&val('psIncentive')==='yes';
    const rules=[...el('psRules').children].map(card=>{const get=k=>card.querySelector('[data-field="'+k+'"]').value,method=get('method'),v=get('amount').trim(),amount=/^(?:0|0\.0{1,2})$/.test(v)?0:amountToPaisa(v);return {componentId:get('component'),method,...(method==='fixed'?{amountPaisa:amount}:{basisPoints:amount,basis:get('basis')}),prorate:get('prorate')==='yes',reference:get('reference').trim(),...(get('month')?{month:get('month')}:{})};});
    const profile={...c.scope,id,version:1,staffId:val('psStaff'),appointment:val('psAppointment'),fromMonth:val('psFrom'),toMonth:val('psTo'),appointmentReference:val('psAppointmentRef').trim(),payDecisionReference:val('psDecisionRef').trim(),payBasis:val('psBasis'),earnedGrades:govt?Number(val('psGrade')):0,incentiveEligible:incentive,...(govt?{scaleId:val('psScale'),scaleEligibilityReference:val('psEligibility').trim()}:{fixedPaisa:amountToPaisa(val('psFixed').trim())}),...(incentive?{incentiveReference:val('psIncentiveRef').trim()}:{}),rules};
+   if(!sampleOnly&&typeof saveFullSalaryDraft==='function'){
+    if(edit)throw Error('सुरक्षित मस्यौदा परिवर्तन गर्न मिल्दैन। नयाँ मस्यौदा तयार गर्नुहोस्।');
+    if(!confirm('पूर्ण तलब विवरण मस्यौदाको रूपमा सुरक्षित गर्ने हो? यो स्वीकृति, सक्रिय तलब वा भुक्तानी होइन।'))return;
+    const proposalId=crypto.randomUUID().replaceAll('-','');
+    lock(true);
+    el('psMessage').textContent='मस्यौदा ID: '+proposalId+' — पुष्टि हुँदैछ।';
+    void (async()=>{try{
+     const r=await saveFullSalaryDraft(profile,proposalId);
+     if(r?.draftStored!==true||r.proposalId!==proposalId||r.proposalStored!==false||r.serverFinancialValidation!==false||r.profileActivated!==false||r.postingAuthorized!==false||r.paymentAuthorized!==false)throw Error('receipt');
+     clearForm();el('psMessage').textContent='पूर्ण तलब मस्यौदा सुरक्षित भयो — '+proposalId+'। वित्तीय प्रमाणीकरण र स्वीकृति बाँकी।';
+    }catch{el('psMessage').textContent='मस्यौदा पुष्टि भएन — '+proposalId+'। फेरि Save गर्नुअघि अभिलेख रुजु गर्नुहोस्।';el('psForm').hidden=true;}finally{lock(false);buttonState();}})();
+    return;
+   }
    if(!sampleOnly&&typeof saveBrowserProposal==='function'){
     if(edit)throw Error('पेश भइसकेको प्रस्ताव परिवर्तन गर्न मिल्दैन।');
     if(!confirm('तलब प्रस्ताव समीक्षाका लागि सुरक्षित गर्ने हो? यो भुक्तानी वा Posting होइन।'))return;
