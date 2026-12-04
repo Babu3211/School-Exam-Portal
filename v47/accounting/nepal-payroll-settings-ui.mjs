@@ -12,7 +12,7 @@ export const REFERENCE_PROFILE_SHORTCUTS=Object.freeze([
  ['pfEmployee','क.सं.कोष कर्मचारी'],['pfEmployer','क.सं.कोष संस्था'],['teacherInsuranceEmployee','शिक्षक बीमा कर्मचारी'],['teacherInsuranceEmployer','शिक्षक बीमा संस्था'],['cit','नागरिक लगानी कोष (सामान्य)'],['savingsGrowthEmployee','बचत वृद्धि अवकाश कोष'],['citPensionEmployee','नागरिक पेन्सन'],['ssfEmployee','सामाजिक सुरक्षा कोष'],['tax','पारिश्रमिक कर / TDS (प्रमाणित रकम)'],['loan','पेश्की कट्टी'],['otherDeduction','अन्य कट्टी']
 ].map(Object.freeze));
 const statusNames={draft:'मस्यौदा',submitted:'पेश गरिएको',returned:'फिर्ता',approved:'स्वीकृत'};
-export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=false,staffScaleHints={},saveBrowserProposal=null,saveFullSalaryDraft=null}){
+export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=false,staffScaleHints={},saveBrowserProposal=null,saveFullSalaryDraft=null,reconcileFullSalaryDraft=null}){
  const root=el('payrollSettings');root.innerHTML=`<summary>Payroll Settings — तलब सेटिङ २०८३/८४</summary>
  <p>सरकारी दर लागू हुने प्रमाण वा स्वीकृत निश्चित तलब राख्नुहोस्। यो परीक्षण मात्र हो।</p>
  <label>सेटिङ सूची<select id="psView"></select></label>
@@ -28,8 +28,8 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
  <label id="psIncentiveField">प्रोत्साहन भत्ता<select id="psIncentive"><option value="no">लागू छैन</option><option value="yes">प्रमाणअनुसार लागू</option></select></label><label id="psIncentiveRefField" hidden>प्रोत्साहन लागू हुने प्रमाण<input id="psIncentiveRef" maxlength="300"></label>
  </div><p id="psBase"></p><details id="psCategoryTemplates" hidden><summary>कर्मचारी वर्गको तलबमान — तालिका</summary><p>कर्मचारी वर्गअनुसार मूल तलब र पालिका, प्रदेश, विद्यालयको थप रकम एउटै तालिकामा मिलाउनुहोस्। प्रमाण नदिई रकम लागू हुँदैन। नमुना मात्र।</p><div class="salary-table-wrap" tabindex="0" aria-label="कर्मचारी वर्गगत तलबमान"><table class="salary-table"><thead><tr><th>वर्ग</th><th>मूल तलब रु.</th><th>पालिका थप रु.</th><th>प्रदेश थप रु.</th><th>विद्यालय थप रु.</th><th>निर्णय प्रमाण</th></tr></thead><tbody id="psTemplateRows"></tbody></table></div><div class="actions"><button type="button" id="psTemplateSave">वर्गगत तलबमान सुरक्षित (नमुना)</button><button type="button" id="psTemplateApply">छानिएको कर्मचारीमा लागू गर्नुहोस्</button></div><p id="psTemplateStatus" role="status"></p></details><h3>भत्ता तथा कट्टी (प्रमाणअनुसार)</h3>${sampleOnly?'<p>लागू हुने भत्ता वा कट्टी छान्नुहोस् र रकम वा प्रतिशत राख्नुहोस्।</p>':''}<details id="psComponentCatalog" hidden><summary>सबै भत्ता, कट्टी र कोष शीर्षक</summary><p>लागू हुने शीर्षक मात्र छान्नुहोस्। ग्रेड र प्रोत्साहन माथिको सेटिङबाट गणना हुन्छ। कुनै दर आफैँ लागू हुँदैन।</p><div class="salary-table-wrap" tabindex="0"><table class="salary-table"><thead><tr><th>शीर्षक</th><th>प्रकार</th><th>कार्य</th></tr></thead><tbody id="psComponentRows"></tbody></table></div></details><div id="psRules"></div><div class="fields" id="psAddRuleControls"><label>भत्ता / कट्टीको शीर्षक<select id="psNewComponent"></select></label><div class="actions"><button type="button" id="psAddRule">थप्नुहोस्</button></div></div>
  <div class="actions"><button id="psSave" type="submit">तलब सेटिङ सुरक्षित गर्नुहोस्</button><button id="psCancel" type="button" hidden>रद्द गर्नुहोस्</button></div></form>
- <p id="psMessage" role="status"></p><div id="psRows"></div>`;
- let page=null,edit=null,catalog=null,selectedStaff=null;const templates=new Map();el('psCategoryTemplates').hidden=!sampleOnly;el('psComponentCatalog').hidden=!sampleOnly;
+ <p id="psMessage" role="status"></p><button id="psReconcile" type="button" hidden>Verify Save — सुरक्षित भए नभएको रुजु</button><div id="psRows"></div>`;
+ let page=null,edit=null,catalog=null,selectedStaff=null,pendingDraft=null;const templates=new Map();el('psCategoryTemplates').hidden=!sampleOnly;el('psComponentCatalog').hidden=!sampleOnly;
  function options(target,rows,value){const o=typeof target==='string'?el(target):target;o.replaceChildren(...rows.map(r=>{const n=node('option',r.name);n.value=r.id;return n;}));if(value!==undefined)o.value=value;}
  function staffAppointment(p){return resolveStaffAppointment(p?.appointment??p?.appointmentType);}
  function filterStaff(){if(!catalog||edit)return;const category=val('psStaffFilter'),old=val('psStaff'),list=catalog.staff.filter(p=>!category||staffAppointment(p)===category);options('psStaff',list);if(list.some(p=>p.id===old))el('psStaff').value=old;syncAppointment();}
@@ -71,11 +71,11 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
   const remove=node('button','हटाउनुहोस्');remove.type='button';remove.addEventListener('click',()=>card.remove());card.append(remove);el('psRules').append(card);
  }
  function clearForm(){edit=null;selectedStaff=null;el('psForm').reset();el('psStaff').disabled=false;el('psStaffFilter').disabled=false;el('psRules').replaceChildren();el('psCancel').hidden=true;el('psSave').textContent=sampleOnly?'नमुना सेटिङ बनाउनुहोस्':'तलब सेटिङ सुरक्षित गर्नुहोस्';if(catalog){el('psFrom').value='2083-04';el('psTo').value='2084-03';updateFields();}}
- function reset(){page=null;catalog=null;templates.clear();el('psStaffMaster').hidden=true;el('psStaffMasterRows').replaceChildren();el('psComponentRows').replaceChildren();clearForm();el('psRows').replaceChildren();el('psMessage').textContent='';el('psForm').hidden=true;el('psNext').disabled=true;root.open=false;root.hidden=true;}
+ function reset(){pendingDraft=null;el('psReconcile').hidden=true;page=null;catalog=null;templates.clear();el('psStaffMaster').hidden=true;el('psStaffMasterRows').replaceChildren();el('psComponentRows').replaceChildren();clearForm();el('psRows').replaceChildren();el('psMessage').textContent='';el('psForm').hidden=true;el('psNext').disabled=true;root.open=false;root.hidden=true;}
  function show(){const c=getContext();root.hidden=!c||c.scope.fiscalYear!=='2083/84';if(root.hidden)return;const choices=sampleOnly?[{id:'own',name:'नमुना तलब सेटिङ'}]:c.session.role==='accountant'?[{id:'own',name:'आफ्ना सेटिङ'},{id:'approved',name:'स्वीकृत सेटिङ'}]:c.session.role==='approver'?[{id:'submitted',name:'स्वीकृतिका लागि पेश'},{id:'approved',name:'स्वीकृत सेटिङ'}]:[{id:'approved',name:'स्वीकृत सेटिङ'}];if(!el('psView').options.length||!choices.some(x=>x.id===val('psView')))options('psView',choices);}
- function buttonState(){el('psNext').disabled=isBusy()||!page?.nextCursor;}
+ function buttonState(){el('psNext').disabled=isBusy()||!!pendingDraft||!page?.nextCursor;el('psReconcile').hidden=!pendingDraft||typeof reconcileFullSalaryDraft!=='function';el('psReconcile').disabled=isBusy();el('psLoad').disabled=isBusy()||!!pendingDraft;el('psView').disabled=isBusy()||!!pendingDraft;el('psSave').disabled=isBusy()||!!pendingDraft;}
  async function load(cursor=null){
-  const c=getContext();if(!c||isBusy())return;lock(true);
+  const c=getContext();if(!c||isBusy()||pendingDraft)return;lock(true);
   try{const data=await request('payroll/profile/read',{...c.scope,view:val('psView'),pageSize:25,cursor});
    if(data.format!=='smss-payroll-profile-page-v1'||data.schoolId!==c.scope.schoolId||data.fiscalYear!==c.scope.fiscalYear||data.role!==c.session.role||data.view!==val('psView'))throw Error('scope');
    page=data;catalog=data.role==='accountant'?data:null;clearForm();
@@ -160,8 +160,26 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
  el('psTemplateApply').addEventListener('click',()=>{if(!isBusy())applyTemplate(true);});
  el('psLoad').addEventListener('click',()=>void load());el('psView').addEventListener('change',()=>void load());el('psNext').addEventListener('click',()=>{if(page?.nextCursor)void load(page.nextCursor);});
  el('psAddRule').addEventListener('click',()=>{if(!catalog||isBusy())return;const id=val('psNewComponent');if(!catalog.components.some(c=>c.id===id&&!['grade','incentive'].includes(c.id)))return;ensureTopup(id);});el('psCancel').addEventListener('click',()=>{clearForm();if(sampleOnly)syncAppointment();});
+ // Retain only in-memory original input for exact readback; never retry a write.
+ async function confirmFullDraft(readOnly){
+  const p=pendingDraft,c=getContext();
+  if(!p||!c||isBusy()||c.scope.schoolId!==p.schoolId||c.scope.fiscalYear!==p.fiscalYear||c.session.uid!==p.uid||c.session.role!=='accountant')return;
+  const operation=readOnly?reconcileFullSalaryDraft:saveFullSalaryDraft;if(typeof operation!=='function')return;
+  lock(true);buttonState();
+  el('psMessage').textContent='मस्यौदा ID: '+p.proposalId+' — पुष्टि हुँदैछ।';
+  try{
+   const r=await operation(structuredClone(p.profile),p.proposalId);
+   if(pendingDraft!==p)return;
+   const now=getContext();if(!now||now.scope.schoolId!==p.schoolId||now.scope.fiscalYear!==p.fiscalYear||now.session.uid!==p.uid||now.session.role!=='accountant')return;
+   if(r?.draftStored!==true||r.proposalId!==p.proposalId||r.proposalStored!==false||r.serverFinancialValidation!==false||r.profileActivated!==false||r.postingAuthorized!==false||r.paymentAuthorized!==false)throw Error('receipt');
+   pendingDraft=null;clearForm();el('psForm').hidden=!(catalog&&page?.yearStatus==='open'&&page?.view==='own');
+   el('psMessage').textContent='पूर्ण तलब मस्यौदा सुरक्षित भयो — '+p.proposalId+'। वित्तीय प्रमाणीकरण र स्वीकृति बाँकी।';
+  }catch{if(pendingDraft===p)el('psMessage').textContent='मस्यौदा पुष्टि भएन — '+p.proposalId+'। Verify Save बाट रुजु गर्नुहोस्। नयाँ Save नगर्नुहोस्।';}
+  finally{lock(false);buttonState();}
+ }
+ el('psReconcile').addEventListener('click',()=>void confirmFullDraft(true));
  el('psForm').addEventListener('submit',e=>{
-  e.preventDefault();const c=getContext();if(!c||!catalog||isBusy())return;
+  e.preventDefault();const c=getContext();if(!c||!catalog||isBusy()||pendingDraft)return;
   try{
    const id=edit?.id??crypto.randomUUID(),govt=val('psBasis')==='annex7',incentive=govt&&val('psIncentive')==='yes';
    const rules=[...el('psRules').children].map(card=>{const get=k=>card.querySelector('[data-field="'+k+'"]').value,method=get('method'),v=get('amount').trim(),amount=/^(?:0|0\.0{1,2})$/.test(v)?0:amountToPaisa(v);return {componentId:get('component'),method,...(method==='fixed'?{amountPaisa:amount}:{basisPoints:amount,basis:get('basis')}),prorate:get('prorate')==='yes',reference:get('reference').trim(),...(get('month')?{month:get('month')}:{})};});
@@ -170,13 +188,9 @@ export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=
     if(edit)throw Error('सुरक्षित मस्यौदा परिवर्तन गर्न मिल्दैन। नयाँ मस्यौदा तयार गर्नुहोस्।');
     if(!confirm('पूर्ण तलब विवरण मस्यौदाको रूपमा सुरक्षित गर्ने हो? यो स्वीकृति, सक्रिय तलब वा भुक्तानी होइन।'))return;
     const proposalId=crypto.randomUUID().replaceAll('-','');
-    lock(true);
-    el('psMessage').textContent='मस्यौदा ID: '+proposalId+' — पुष्टि हुँदैछ।';
-    void (async()=>{try{
-     const r=await saveFullSalaryDraft(profile,proposalId);
-     if(r?.draftStored!==true||r.proposalId!==proposalId||r.proposalStored!==false||r.serverFinancialValidation!==false||r.profileActivated!==false||r.postingAuthorized!==false||r.paymentAuthorized!==false)throw Error('receipt');
-     clearForm();el('psMessage').textContent='पूर्ण तलब मस्यौदा सुरक्षित भयो — '+proposalId+'। वित्तीय प्रमाणीकरण र स्वीकृति बाँकी।';
-    }catch{el('psMessage').textContent='मस्यौदा पुष्टि भएन — '+proposalId+'। फेरि Save गर्नुअघि अभिलेख रुजु गर्नुहोस्।';el('psForm').hidden=true;}finally{lock(false);buttonState();}})();
+    pendingDraft={profile:structuredClone(profile),proposalId,schoolId:c.scope.schoolId,fiscalYear:c.scope.fiscalYear,uid:c.session.uid};
+    el('psForm').hidden=true;
+    void confirmFullDraft(false);
     return;
    }
    if(!sampleOnly&&typeof saveBrowserProposal==='function'){
