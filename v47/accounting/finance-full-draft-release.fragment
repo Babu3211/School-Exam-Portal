@@ -95,7 +95,7 @@ function bfpAssigned(d) {
 }
 match /accounting_salary_draft_access/{uid} {
   allow get: if loggedIn() && request.auth.uid == uid && bfpAccessValid(resource.data,uid)
-    && bspPair(resource.data) && bspMember(uid,['school_admin']);
+    && bspPair(resource.data) && bspMember(uid,['school_admin']) && bfpOpen();
   allow list, create, update, delete: if false;
 }
 match /accounting_salary_full_profile_inbox/{pid} {
@@ -111,5 +111,24 @@ match /accounting_salary_full_profile_inbox/{pid} {
   }
   allow create: if loggedIn() && validInboxDraft();
   allow get: if resource.data.schema == 'browser-full-salary-inbox-v1' && bspReader(resource.data);
+  allow list, update, delete: if false;
+}
+
+// Immutable human review note, explicitly not financial approval or activation.
+match /accounting_salary_full_profile_review_notes/{pid} {
+  function original() {
+    return get(/databases/$(database)/documents/schools/$(sid)/accounting_salary_full_profile_inbox/$(pid)).data;
+  }
+  function validNote(d,o) {
+    return d.keys().hasOnly(['schema','schoolId','fiscalYear','proposalId','makerUid','approverUid','decision','reason','createdAt'])
+      && d.schema == 'salary-draft-review-note-v1' && d.schoolId == sid && d.fiscalYear == '2083/84'
+      && intakeId(pid) && d.proposalId == pid && o.proposalId == pid && o.schema == 'browser-full-salary-inbox-v1'
+      && o.schoolId == sid && o.fiscalYear == d.fiscalYear && o.makerUid == d.makerUid && o.approverUid == d.approverUid
+      && d.approverUid == request.auth.uid && d.createdAt == request.time
+      && d.decision in ['reviewed','returned'] && d.reason is string && d.reason.size() > 0 && d.reason.size() <= 300
+      && bspPair(o) && bspMember(o.makerUid,['school_admin']) && bfpOpen() && bfpAssigned(o) && bspStaff(o.staffId);
+  }
+  allow get: if loggedIn() && bspReader(original());
+  allow create: if loggedIn() && validNote(request.resource.data,original());
   allow list, update, delete: if false;
 }

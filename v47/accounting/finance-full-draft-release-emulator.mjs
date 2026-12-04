@@ -50,10 +50,10 @@ try{
  const receipt=await save(profile,proposalId);assert.equal(receipt.draftStored,true);assert.equal(receipt.profileActivated,false);assert.equal(receipt.postingAuthorized,false);
  assert.deepEqual(await reconcile(profile,proposalId),receipt);
  assert.deepEqual((await head.read(schoolId,proposalId,staff)).proposal.profile,profile);
- const lookup=async(d,uid)=>createSalaryDraftLookup({schoolId,uid,currentUid:()=>uid,verify:async()=>true,readDocument:async path=>{const snap=await getDocFromServer(doc(d,path));return snap.exists()?snap.data():null;}});
+ const lookup=async(d,uid)=>createSalaryDraftLookup({schoolId,uid,currentUid:()=>uid,verify:async()=>true,writeReview:async(path,data)=>setDoc(doc(d,path),{...data,createdAt:serverTimestamp()}),readDocument:async path=>{const snap=await getDocFromServer(doc(d,path));return snap.exists()?snap.data():null;}});
  const makerLookup=await lookup(mk,makerUid),headLookup=await lookup(hd,approverUid);
  const found=await headLookup.read(proposalId);assert.deepEqual(found.profile,profile);assert.equal(found.monthly.length,12);assert.equal(found.monthly[0].netPaisa,1530000);assert.equal(found.profileActivated,false);
- assert.deepEqual(await makerLookup.read(proposalId),found);
+ assert.deepEqual(await makerLookup.read(proposalId),found);assert.equal(found.reviewNote,null);assert.equal(makerLookup.review,undefined);
  await assert.rejects(()=>headLookup.read('not-a-draft'));await assert.rejects(()=>headLookup.read('b9'.repeat(16)));
  await assert.rejects(()=>lookup(viewer,'viewer-1'));await assert.rejects(()=>lookup(foreign,'other-1'));
  const dom=new JSDOM('<main></main>',{url:'https://example.invalid/'});
@@ -64,6 +64,15 @@ try{
  assert.ok(panel.textContent.includes('सुरक्षित मस्यौदा भेटियो'));assert.equal(panel.querySelectorAll('tbody:last-child tr').length,13);
  input.value='';input.dispatchEvent(new dom.window.Event('input'));assert.equal(panel.querySelectorAll('table').length,0);dom.window.close();
  console.log('PASS assigned maker/reviewer exact-ID draft readback, 12-month calculation and private UI reset');
+ const notePath=root+'accounting_salary_full_profile_review_notes/'+proposalId;
+ const note={schema:'salary-draft-review-note-v1',schoolId,fiscalYear,proposalId,makerUid,approverUid,decision:'reviewed',reason:'SYNTHETIC CHECK',createdAt:serverTimestamp()};
+ await assertFails(setDoc(doc(mk,notePath),note));await assertFails(setDoc(doc(viewer,notePath),note));await assertFails(setDoc(doc(hd,notePath),{...note,decision:'approve'}));await assertFails(setDoc(doc(hd,notePath),{...note,reason:''}));
+ const reviewed=await headLookup.review({proposalId,decision:'reviewed',reason:'SYNTHETIC CHECK'});
+ assert.deepEqual(reviewed.reviewNote,{decision:'reviewed',reason:'SYNTHETIC CHECK'});assert.equal(reviewed.profileActivated,false);assert.deepEqual(await makerLookup.read(proposalId),reviewed);
+ await assert.rejects(()=>headLookup.review({proposalId,decision:'returned',reason:'REPEAT'}));
+ await assertFails(updateDoc(doc(hd,notePath),{decision:'returned'}));await assertFails(deleteDoc(doc(hd,notePath)));await assertFails(getDoc(doc(viewer,notePath)));await assertFails(getDocs(collection(hd,root+'accounting_salary_full_profile_review_notes')));
+ const returnedId='e9'.repeat(16);await save(profile,returnedId);assert.equal((await headLookup.review({proposalId:returnedId,decision:'returned',reason:'SYNTHETIC FIX'})).reviewNote.decision,'returned');
+ console.log('PASS human review and return are immutable scoped notes, never salary activation');
  await assert.rejects(()=>save(profile,proposalId));await assert.rejects(()=>reconcile({...profile,fixedPaisa:1700001},proposalId));
  await assertFails(getDoc(doc(viewer,inbox+proposalId)));await assertFails(getDoc(doc(foreign,inbox+proposalId)));await assertFails(getDocs(collection(mk,inbox.slice(0,-1))));
  await assertFails(updateDoc(doc(mk,inbox+proposalId),{profileJson:'{}'}));await assertFails(deleteDoc(doc(hd,inbox+proposalId)));
@@ -72,7 +81,7 @@ try{
  for(const name of ['accounting_years','accounting_intake','accounting_intake_decisions','accounting_salary_browser_proposals','accounting_salary_browser_decisions','accounting_salary_browser_months','accounting_payroll_years','accounting_audit'])await assertFails(setDoc(doc(mk,root+name+'/synthetic'),{schoolId}));
  await write(assignmentPath,{...assignment,active:false});await assert.rejects(readAssignment);await assert.rejects(()=>save(profile,'d9'.repeat(16)));await write(assignmentPath,assignment);
  await write(control,{schoolId,fiscalYear,status:'closed',schema:'browser-full-salary-inbox-v1'});
- await assert.rejects(()=>save(profile,'c9'.repeat(16)));assert.deepEqual(await reconcile(profile,proposalId),receipt);
+ await assert.rejects(readAssignment);await assert.rejects(()=>save(profile,'c9'.repeat(16)));assert.deepEqual(await reconcile(profile,proposalId),receipt);assert.equal((await headLookup.read(proposalId)).reviewNote.decision,'reviewed');
  await write(root+'members/'+approverUid,member(approverUid,'school_admin',false));await assert.rejects(()=>reconcile(profile,proposalId));await assert.rejects(()=>headLookup.read(proposalId));
  console.log('PASS exact draft-only release rules: scoped Save/Verify Save, immutable receipt, closed control, foreign school and role denial; all other financial writes locked');
 }finally{await env.cleanup();}
