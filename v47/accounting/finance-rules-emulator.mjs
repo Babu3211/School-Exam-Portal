@@ -96,13 +96,26 @@ try{
   await assert.rejects(()=>run('head-1',{action:'review',expectedRevision:1}));
   assert.equal((await getDoc(doc(d,chartRoot+'/draft'))).data().revision,1);
   assert.equal((await getDoc(doc(d,chartAudit+'/r2'))).exists(),false);
-  const revised={...cmd,expectedRevision:1};
+  const changedSource={...chartSource,budgetRows:[['salary','00001','grant',900000,'synthetic corrected allocation']]};
+  const revised={...cmd,source:changedSource,expectedRevision:1};
   const races=await Promise.allSettled([run('maker-1',revised),run('maker-1',revised)]);
   assert.equal(races.filter(x=>x.status==='fulfilled').length,1);
   const reviewed=await run('head-1',{action:'review',expectedRevision:2});
   assert.equal(reviewed.status,'reviewed');assert.equal(reviewed.approvalVerified,false);
   assert.equal((await getDoc(doc(d,chartAudit+'/r3'))).data().actorUid,'head-1');
   assert.equal((await getDocs(collection(d,chartAudit))).size,3);
+  const a1=(await getDoc(doc(d,chartAudit+'/r1'))).data();
+  const a2=(await getDoc(doc(d,chartAudit+'/r2'))).data();
+  const a3=(await getDoc(doc(d,chartAudit+'/r3'))).data();
+  assert.equal(a1.previousDraft,null);
+  assert.deepEqual(a2.previousDraft,a1.nextDraft);
+  assert.deepEqual(a3.previousDraft,a2.nextDraft);
+  assert.deepEqual(a3.nextDraft,(await getDoc(doc(d,chartRoot+'/draft'))).data());
+  assert.equal(a1.nextDraft.source.budgetRows[0].cells[3],1000000);
+  assert.equal(a2.nextDraft.source.budgetRows[0].cells[3],900000);
+  assert.equal(a3.nextDraft.source.mappingRows[0].cells[2],'00001');
+  for(const event of [a1,a2,a3])assert.ok(typeof event.createdAt.toMillis==='function');
+
  });
  for(const uid of ['maker-1','head-1','audit-1','admin-1','super-1','other-maker']){
   const d=db(uid);
