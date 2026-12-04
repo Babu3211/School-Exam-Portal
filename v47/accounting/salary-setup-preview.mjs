@@ -83,21 +83,31 @@ periodFields();
 const periodFrom=el('periodFrom'),periodTo=el('periodTo'),periodStaff=el('periodStaff');
 const nepaliMonths=['साउन','भदौ','असोज','कार्तिक','मंसिर','पुस','माघ','फागुन','चैत','बैशाख','जेठ','असार'];
 for(const [i,o] of [...el('simpleMonth').options].entries()){option(periodFrom,o.value,nepaliMonths[i]+' ('+o.value+')');option(periodTo,o.value,nepaliMonths[i]+' ('+o.value+')');}
+const allowance=el('periodAllowance'),allowanceMonth=el('periodAllowanceMonth'),dress=el('periodDress'),allowanceRef=el('periodAllowanceRef');
+function refreshAllowance(){
+ const active=allowance.value!=='none',old=allowanceMonth.value;
+ el('periodAllowanceMonthField').hidden=!active;el('periodDressField').hidden=allowance.value!=='dress';el('periodAllowanceRefField').hidden=!active;
+ allowanceMonth.required=active;allowanceRef.required=active;dress.required=allowance.value==='dress';
+ allowanceMonth.replaceChildren();
+ for(const o of periodFrom.options)if(o.value>=periodFrom.value&&o.value<=periodTo.value)option(allowanceMonth,o.value,o.textContent);
+ if([...allowanceMonth.options].some(o=>o.value===old))allowanceMonth.value=old;else allowanceMonth.value=periodTo.value;
+}
 function clearPeriod(){el('periodResult').replaceChildren();el('periodStatus').textContent='';sampleReports?.clearCalculatedRange();}
 function loadPeriodStaff(){
- const old=new Set([...periodStaff.querySelectorAll('input:checked')].map(x=>x.value)),had=periodStaff.childElementCount>0;periodStaff.replaceChildren();clearPeriod();
+ const old=new Set([...periodStaff.querySelectorAll('input:checked')].map(x=>x.value)),had=periodStaff.childElementCount>0;periodStaff.replaceChildren();clearPeriod();refreshAllowance();
  if(periodFrom.value>periodTo.value){el('periodCount').textContent='सुरु र अन्त्य महिना मिलाउनुहोस्।';return;}
  el('periodCount').textContent=String(periodTo.selectedIndex-periodFrom.selectedIndex+1)+' महिना';
  const data=demo.request('payroll/profile/read',{...SAMPLE_SALARY_SCOPE,view:'own',pageSize:25,cursor:null}),eligible=data.rows.filter(r=>r.profile.fromMonth<=periodFrom.value&&r.profile.toMonth>=periodTo.value);
  for(const r of eligible){const label=document.createElement('label'),input=document.createElement('input'),name=document.createElement('span');input.type='checkbox';input.value=r.profile.staffId;input.checked=!had||old.has(input.value);name.textContent=r.staffName;label.append(input,name);periodStaff.append(label);}
  if(!eligible.length)el('periodStatus').textContent='यस अवधिको पूर्ण नमुना तलब सेटिङ छैन।';
 }
-panel.addEventListener('toggle',()=>{if(panel.open)loadPeriodStaff();else clearPeriod();});
+panel.addEventListener('toggle',()=>{if(panel.open)loadPeriodStaff();});
 for(const e of [periodFrom,periodTo])e.addEventListener('change',loadPeriodStaff);
 el('periodAll').addEventListener('click',()=>{for(const input of periodStaff.querySelectorAll('input'))input.checked=true;clearPeriod();});el('periodNone').addEventListener('click',()=>{for(const input of periodStaff.querySelectorAll('input'))input.checked=false;clearPeriod();});
-periodStaff.addEventListener('change',clearPeriod);el('periodReference').addEventListener('input',clearPeriod);
+periodStaff.addEventListener('change',clearPeriod);el('periodReference').addEventListener('input',clearPeriod);allowance.addEventListener('change',()=>{refreshAllowance();clearPeriod();});for(const field of [allowanceMonth,dress,allowanceRef])field.addEventListener('input',clearPeriod);refreshAllowance();
 el('salaryPeriodForm').addEventListener('submit',e=>{e.preventDefault();clearPeriod();try{
- const result=demo.calculateRange({staffIds:[...periodStaff.querySelectorAll('input:checked')].map(x=>x.value),fromMonth:periodFrom.value,toMonth:periodTo.value,reference:el('periodReference').value});
+ const oneTimeAllowance=allowance.value==='none'?null:{componentId:allowance.value,month:allowanceMonth.value,reference:allowanceRef.value,...(allowance.value==='dress'?{amountPaisa:amountToPaisa(dress.value.trim())}:{})};
+ const result=demo.calculateRange({oneTimeAllowance,staffIds:[...periodStaff.querySelectorAll('input:checked')].map(x=>x.value),fromMonth:periodFrom.value,toMonth:periodTo.value,reference:el('periodReference').value});
  const wrap=document.createElement('div'),table=document.createElement('table'),head=document.createElement('thead'),body=document.createElement('tbody'),foot=document.createElement('tfoot');wrap.className='salary-table-wrap';table.className='salary-table';
  function appendRow(root,values,tag='td'){const tr=document.createElement('tr');for(const value of values){const cell=document.createElement(tag);cell.textContent=String(value);tr.append(cell);}root.append(tr);}
  const amounts=r=>[r.basicPaisa,r.allowancePaisa,r.grossPaisa,r.deductionPaisa,r.netPaisa].map(money);
