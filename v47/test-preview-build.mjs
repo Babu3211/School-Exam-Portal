@@ -1,4 +1,4 @@
-import {mkdtempSync,writeFileSync,readFileSync,existsSync,rmSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,existsSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
@@ -9,10 +9,10 @@ const source=readFileSync(join(dirname(fileURLToPath(import.meta.url)),'build-pr
 function run(files){
  const root=mkdtempSync(join(tmpdir(),'v47-preview-test-'));
  try{
-  for(const [name,content] of Object.entries(files))writeFileSync(join(root,name),content);
+  for(const [name,content] of Object.entries(files)){mkdirSync(dirname(join(root,name)),{recursive:true});writeFileSync(join(root,name),content);}
   writeFileSync(join(root,'build-preview.mjs'),source);
   const result=spawnSync(process.execPath,[join(root,'build-preview.mjs')],{encoding:'utf8'});
-  return {status:result.status,output:result.stdout+result.stderr,dist:existsSync(join(root,'dist'))?Object.fromEntries(['index.html','dashboard-console.mjs','v47-firebase-config.mjs','unused.mjs','students.html','students-console.mjs','student-import-preview.html','student-import-helper.mjs','manifest.webmanifest','dev-icon.svg','PREVIEW-ONLY.txt'].map(name=>[name,existsSync(join(root,'dist',name))])):null};
+  return {status:result.status,output:result.stdout+result.stderr,dist:existsSync(join(root,'dist'))?Object.fromEntries(['index.html','dashboard-console.mjs','v47-firebase-config.mjs','unused.mjs','students.html','students-console.mjs','student-import-preview.html','student-import-helper.mjs','manifest.webmanifest','dev-icon.svg','PREVIEW-ONLY.txt','accounting/finance-hosted-salary-draft-access.mjs','accounting/finance-session.mjs','accounting/private-secret.mjs'].map(name=>[name,existsSync(join(root,'dist',name))])):null};
  }finally{rmSync(root,{recursive:true,force:true})}
 }
 const base={
@@ -49,3 +49,9 @@ const missing=run({...base,'dashboard-console.mjs':"import './missing.mjs';"});a
 const wrongProject=run({...base,'v47-firebase-config.mjs':"export const config={projectId:'v46-production'};"});assert.notEqual(wrongProject.status,0);assert.match(wrongProject.output,/non-V47 Firebase/);
 const nodeOnly=run({...base,'dashboard-console.mjs':"import {readFileSync} from 'node:fs'; import './v47-firebase-config.mjs';"});assert.notEqual(nodeOnly.status,0);assert.match(nodeOnly.output,/Node-only module/);
 console.log('PASS: V47 preview fixture checks (bundle, missing dependency, wrong project, Node import)');
+
+const nested=run({...base,'dashboard-console.mjs':base['dashboard-console.mjs']+"\nimport './accounting/finance-hosted-salary-draft-access.mjs';",'accounting/finance-hosted-salary-draft-access.mjs':"import './finance-session.mjs'; import '../v47-firebase-config.mjs';",'accounting/finance-session.mjs':'export const ready=true;','accounting/private-secret.mjs':'export const hidden=true;'});
+assert.equal(nested.status,0,nested.output);assert.equal(nested.dist['accounting/finance-hosted-salary-draft-access.mjs'],true);assert.equal(nested.dist['accounting/finance-session.mjs'],true);assert.equal(nested.dist['accounting/private-secret.mjs'],false);
+const forbidden=run({...base,'dashboard-console.mjs':base['dashboard-console.mjs']+"\nimport './accounting/private-secret.mjs';",'accounting/private-secret.mjs':'export const hidden=true;'});assert.notEqual(forbidden.status,0);assert.match(forbidden.output,/missing or invalid asset/);
+const escape=run({...base,'dashboard-console.mjs':base['dashboard-console.mjs']+"\nimport './accounting/finance-session.mjs';",'accounting/finance-session.mjs':"import '../accounting/private-secret.mjs';",'accounting/private-secret.mjs':'export const hidden=true;'});assert.notEqual(escape.status,0);assert.match(escape.output,/missing or invalid asset/);
+console.log('PASS: nested public browser assets only; private finance files and traversal rejected');
