@@ -64,7 +64,7 @@ for(const name of ['दर्जा / नियुक्ति प्रका�
 function band(label){const tbody=document.createElement('tbody'),tr=document.createElement('tr'),th=document.createElement('th');th.colSpan=4;th.textContent=label;th.className='master-band';tr.append(th);tbody.append(tr);return tbody;}
 masterTable.append(head,band('सरकारी तहगत तलबमान'),scaleBody,band('नियुक्ति प्रकारअनुसार निश्चित तलब'),categoryBody);masterWrap.append(masterTable);
 scaleWrap.remove();categoryWrap.remove();masterBody.prepend(masterWrap);
-const referencePanel=document.createElement('section');referencePanel.id='referenceSalaryScalePanel';masterBody.prepend(referencePanel);mountReferenceScaleTable(referencePanel);
+const referencePanel=document.createElement('section');referencePanel.id='referenceSalaryScalePanel';masterBody.prepend(referencePanel);const referenceScaleUI=mountReferenceScaleTable(referencePanel);
 // A single visible scale table at a time. The reference catalogue is not
 // equivalent to the verified salary scale used by the calculation engine.
 const scaleModeBar=document.createElement('div');scaleModeBar.className='actions';scaleModeBar.id='salaryScaleMode';
@@ -182,7 +182,7 @@ const routes=new Map([...legacyRoutes,...visibleRoutes]);
 const labels={staff:'शिक्षक तथा कर्मचारी Main Data',scale:'तलब स्केल सेटिङ',monthly:'तलब हिसाब मिलान','salary-sheet':'तलबी भरपाई','monthly-advance':'पेश्की कट्टी','paid-period':'दिन मिलान','restricted-epfFatwari':'कर्मचारी सञ्चय कोष','restricted-insuranceFatwari':'शिक्षक बिमा','reference-cit':'ना.ल.को. कोष','reference-tds':'सामाजिक सुरक्षा कर','bank-letter':'बैङ्क लेटर','reference-backup':'ब्याकअप / पुनर्स्थापना'};
 for(const [key,label] of Object.entries(labels)){const button=visibleRoutes.get(key);button.querySelector('.salary-menu-ne').textContent=label;}
 // Keep the same working controls; place Backup in its own page, not a duplicate scale menu.
-const backupArea=document.createElement('section');backupArea.id='referenceBackupPage';backupArea.hidden=true;workspace.append(backupArea);
+const backupArea=document.createElement('section');backupArea.id='referenceBackupPage';backupArea.hidden=true;backupArea.append(referenceScaleUI.backupPanel);workspace.append(backupArea);
 const referenceArea=document.createElement('section');referenceArea.id='referenceSalaryPage';referenceArea.hidden=true;workspace.append(referenceArea);
 function renderReferencePage(view){
  referenceArea.hidden=false;referenceArea.replaceChildren();
@@ -208,7 +208,7 @@ function salaryView(view,scroll=true){
  if(!button)return;
  if(location.hash.slice(1)!==view)history.replaceState(null,'',location.pathname+location.search+'#'+view);
  const isReference=['reference-dashboard','reference-import','reference-school'].includes(view);referenceArea.hidden=true;backupArea.hidden=true;
- if(view==='reference-backup'){workspace.dataset.salaryPage='backup';toggleNav(false);for(const b of visibleRoutes.values())b.setAttribute('aria-pressed',String(b===button));button.closest('details').open=true;sampleReports.hide();backupArea.hidden=false;referencePanel.hidden=false;backupArea.append(referencePanel);if(scroll)backupArea.scrollIntoView({block:'start'});return;}
+ if(view==='reference-backup'){workspace.dataset.salaryPage='backup';toggleNav(false);for(const b of visibleRoutes.values())b.setAttribute('aria-pressed',String(b===button));button.closest('details').open=true;sampleReports.hide();backupArea.hidden=false;if(scroll)backupArea.scrollIntoView({block:'start'});return;}
  if(isReference){workspace.dataset.salaryPage='reference';toggleNav(false);for(const b of salaryMenu.querySelectorAll('button[data-salary-view]'))b.setAttribute('aria-pressed',String(b===button));button.closest('details').open=true;sampleReports.hide();renderReferencePage(view);if(scroll)referenceArea.scrollIntoView({block:'start'});return;}
  const isReport=sampleReports.supports(view),isFund=view.startsWith('restricted-'),isScale=['scale','category','scale-history'].includes(view),isMonthly=view==='monthly',isIndividual=['paid-period','monthly-advance','monthly-festival','monthly-dress','monthly-arrears'].includes(view);workspace.dataset.salaryPage=isReport?'report':isFund?'fund':isScale?'scale':isMonthly?'monthly':isIndividual?'individual':'staff';toggleNav(false);el('salaryCalculationHeading').textContent=isIndividual?(view==='paid-period'?'Partial Days — दिन मिलान':view==='monthly-advance'?'Advance Deduction — पेश्की कट्टी':'Individual Salary — व्यक्तिगत मिलान'):'Salary Calculation — तलब हिसाब';
  for(const b of salaryMenu.querySelectorAll('button[data-salary-view]'))b.setAttribute('aria-pressed',String(b===button));
