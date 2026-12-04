@@ -71,3 +71,5 @@ Multi-component first CI 47244726700 failed at the Firestore 1,000-expression li
 
 ## Atomic fund settlement demo
 Multi-component CI 47245101411 passed after expression optimization. The same four synthetic state groups can now be advanced by a separate immutable fund settlement voucher, with exact approved evidence, original posted salary, deterministic fund ID, employee/employer liabilities reduced, bank reduced, and expense slots unchanged. All five writes must succeed together. The fixture exercises EPF only; other supported funds need additional integrated coverage. No partial settlement, official mapping, actual bank verification, common ledger, or production activation. New CI pending.
+
+A new integrated regression posts a second payroll on the existing demo ledger and settles all fourteen named fund categories without resetting balances. The test verifies employee-only, employer-only and combined contributions, prior outstanding liabilities preserved, exact cumulative bank movement, unchanged expenses, and rejected replays. It remains synthetic; CI pending; no production authorization.

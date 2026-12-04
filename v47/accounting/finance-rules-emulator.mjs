@@ -599,6 +599,48 @@ try{
  assert.equal(settleNext.employeeLiability.amounts.pfEmployee,0);assert.equal(settleNext.employerLiability.amounts.pfEmployer,0);n+=2;
  await no(settleBatch(hd));await no(deleteDoc(doc(hd,settlePath)));await no(getDoc(doc(db('other-maker'),settlePath)));
  console.log('PASS atomic fund settlement demo: exact approved EPF receipt, bank debit and both liabilities reduced, expense unchanged, missing group/replay denied');
+ // All named funds, including employee-only and employer-only categories,
+ // are settled against the SAME advancing ledger rather than reset fixtures.
+ const supportedD=Object.fromEntries(PAYROLL_COMPONENTS.filter(c=>c.type==='deduction'&&!['cit','loan','otherDeduction'].includes(c.id)).map(c=>[c.id,100]));
+ const supportedE=Object.fromEntries(PAYROLL_COMPONENTS.filter(c=>c.type==='employerContribution'&&c.id!=='otherEmployer').map(c=>[c.id,200]));
+ const supportedPay=await monthClient.save({...monthInput,period:10,earnings:{dearness:1000},deductions:supportedD,employer:supportedE,reference:'SYNTHETIC-ALL-FUND-SETTLEMENT'});
+ const supportedMid=supportedPay.monthId;
+ await monthlyHead.review({schoolId:a,monthId:supportedMid,decision:'approve',reason:''});
+ await monthClient.saveBankEvidence({schoolId:a,monthId:supportedMid,bankReference:'SYNTHETIC-ALL-FUND-BANK',depositDate:'2084-01-10'});
+ await monthlyHead.reviewBankEvidence({schoolId:a,monthId:supportedMid,decision:'approve',reason:''});
+ const supported=await monthlyHead.read(a,supportedMid);
+ const allFundPairs=[["epf","pfEmployee","pfEmployer"],["teacherInsurance","teacherInsuranceEmployee","teacherInsuranceEmployer"],["savingsGrowth","savingsGrowthEmployee","savingsGrowthEmployer"],["citPension","citPensionEmployee","citPensionEmployer"],["pension","pensionEmployee","pensionEmployer"],["ssf","ssfEmployee","ssfEmployer"],["insurance","insuranceEmployee","insuranceEmployer"],["health","healthInsuranceEmployee","healthInsuranceEmployer"],["accident","accidentInsuranceEmployee","accidentInsuranceEmployer"],["gratuity",null,"gratuityEmployer"],["epfLoan","pfLoan",null],["citLoan","citLoan",null],["ssfLoan","ssfLoan",null],["tax","tax",null]];
+ const originalFundState=structuredClone(settleNext);
+ const supportedVoucher={...multiVoucher,voucherId:supportedMid,monthId:supportedMid,staffId:supported.staffId,period:supported.period,earnings:supported.earnings,deductions:supported.deductions,employer:supported.employer,basePlusGradePaisa:supported.basePlusGradePaisa,netPaisa:supported.netPaisa,totalCostPaisa:supported.totalCostPaisa,date:'2084-01-10',stateRevision:3,createdAt:serverTimestamp()};
+ function lifecycleBatch(v,states,collection){const batch=writeBatch(hd);batch.set(doc(hd,sr+collection+'/'+v.voucherId),v);for(const [k,s] of Object.entries(states))batch.set(doc(hd,multiPath(k)),s);return batch.commit();}
+ let lifecycle=Object.fromEntries(multiGroups.map(([kind,keys,field])=>[kind,{...originalFundState[kind],revision:3,lastVoucherId:supportedMid,lastDate:supportedVoucher.date,amounts:Object.fromEntries(keys.map(k=>[k,originalFundState[kind].amounts[k]+(k==='basePlusGrade'?supported.basePlusGradePaisa:supported[field][k]??0)])),bankBalancePaisa:originalFundState[kind].bankBalancePaisa-(kind==='earnings'?supported.netPaisa:0)}]));
+ await yes(lifecycleBatch(supportedVoucher,lifecycle,'accounting_salary_multi_demo_vouchers'));
+ const accrued=structuredClone(lifecycle);
+ let paidFunds=0;
+ for(const [fundId,employeeKey,employerKey] of allFundPairs){
+  const depositDate='2084-01-11',evidenceId=supportedMid+'-'+fundId;
+  await monthClient.saveFundEvidence({schoolId:a,monthId:supportedMid,fundId,remittanceReference:'SYNTHETIC-ALL-FUND-'+fundId,depositDate});
+  await monthlyHead.reviewFundEvidence({schoolId:a,monthId:supportedMid,fundId,decision:'approve',reason:''});
+  const e=await monthlyHead.readFundEvidence(a,supportedMid,fundId);
+  const employee=supportedD[employeeKey]??0,employer=supportedE[employerKey]??0;
+  assert.equal(e.employeePaisa,employee);assert.equal(e.employerPaisa,employer);n+=2;
+  const v={...settleVoucher,voucherId:evidenceId,salaryVoucherId:supportedMid,monthId:supportedMid,staffId:supported.staffId,period:supported.period,fundId,employeePaisa:employee,employerPaisa:employer,amountPaisa:employee+employer,date:depositDate,stateRevision:lifecycle.earnings.revision+1,createdAt:serverTimestamp()};
+  const next=Object.fromEntries(Object.entries(lifecycle).map(([k,s])=>[k,{...s,revision:v.stateRevision,lastVoucherId:evidenceId,lastDate:depositDate,amounts:{...s.amounts}}]));
+  next.earnings.bankBalancePaisa-=v.amountPaisa;
+  if(employeeKey)next.employeeLiability.amounts[employeeKey]-=employee;
+  if(employerKey)next.employerLiability.amounts[employerKey]-=employer;
+  await yes(lifecycleBatch(v,next,'accounting_salary_multi_demo_settlements'));
+  await no(lifecycleBatch(v,next,'accounting_salary_multi_demo_settlements'));
+  lifecycle=next;paidFunds+=v.amountPaisa;
+ }
+ assert.equal(paidFunds,supported.deductionPaisa+supported.employerPaisa);n++;
+ assert.equal(lifecycle.earnings.bankBalancePaisa,originalFundState.earnings.bankBalancePaisa-supported.totalCostPaisa);n++;
+ assert.deepEqual(lifecycle.earnings.amounts,accrued.earnings.amounts);assert.deepEqual(lifecycle.employerExpense.amounts,accrued.employerExpense.amounts);n+=2;
+ assert.deepEqual(lifecycle.employeeLiability.amounts,originalFundState.employeeLiability.amounts);assert.deepEqual(lifecycle.employerLiability.amounts,originalFundState.employerLiability.amounts);n+=2;
+ for(const [k,s] of Object.entries(lifecycle)){assert.deepEqual((await getDocFromServer(doc(hd,multiPath(k)))).data(),s);n++;}
+ assert.equal(lifecycle.earnings.revision,17);n++;
+ console.log('PASS all fourteen named funds atomic lifecycle: prior unpaid liabilities preserved, full bank reconciliation, no repeated expense or duplicate settlement');
+
 
 
 
