@@ -404,6 +404,16 @@ try{
  await assert.rejects(()=>inboxHead.reconcile(inboxProfile,lostCtx));n++;
  assert.equal(writeAttempts,1);n++;
  console.log('PASS lost salary Save response reconciled by exact immutable ID without repeated write; changed input, missing ID and approver refused');
+ // The actual form adapter's Verify Save must use only the read-only SDK path.
+ const verifyFullForm=createFullSalaryFormDraftSaver({client:uncertainClient,schoolId:a,approverUid:'head-1',loadStaff:async(s,id)=>{assert.equal(s,a);assert.equal(id,inboxStaff.id);return inboxStaff;},readOnly:true});
+ const verifiedFormReceipt=await verifyFullForm(inboxProfile,lostReceiptId);
+ assert.deepEqual(verifiedFormReceipt,recovered);n++;
+ assert.equal(writeAttempts,1);n++;
+ await assert.rejects(()=>verifyFullForm({...inboxProfile,payDecisionReference:'CHANGED'},lostReceiptId));n++;
+ await assert.rejects(()=>verifyFullForm(inboxProfile,'a7'.repeat(16)));n++;
+ await assert.rejects(()=>verifyFullForm({...inboxProfile,schoolId:b},lostReceiptId));n++;
+ assert.equal(writeAttempts,1);n++;
+ console.log('PASS shared Verify Save adapter reconciles original immutable receipt without issuing another write');
 
  await no(inboxMaker.save(inboxProfile,inboxCtx));await no(updateDoc(doc(mk,inboxPath),{profileJson:'{}'}));await no(deleteDoc(doc(hd,inboxPath)));
  await no(getDocs(collection(hd,sr+'accounting_salary_full_profile_inbox')));await no(getDoc(doc(db('other-maker'),inboxPath)));await no(getDoc(doc(db('admin-1'),inboxPath)));
