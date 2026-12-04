@@ -4,6 +4,17 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const source='exam-portal-smss-95016',target='smss-exam-portal-v47',sid='300160003';
 const uidOk=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
+// V46 roleHas and Firestore isViewer explicitly give Viewer precedence
+// over mixed teacher roles. Scalar-only or normalized-only aliases need review.
+// Effective read-only mapping is not permission to create/activate memberships.
+const recognized=new Set(['viewer','class_teacher','subject_teacher','exam_officer','accountant']);
+function effectiveViewerInfo(id,d){
+ const roles=Array.isArray(d?.roles)?d.roles:[];
+ const safeRoles=roles.map(r=>recognized.has(r)?r:'other');
+ return {valid:uidOk(id)&&d.uid===id,active:d.active===true,
+  literalViewer:roles.includes('viewer'),roleSignature:[...new Set(safeRoles)].sort().join('+')||'noArrayRole',
+  scalarViewer:d?.role==='viewer'};
+}
 function roleInfo(id,d){
  const array=Array.isArray(d?.roles)?d.roles:[],scalar=d?.role;
  if(!array.includes('viewer')&&scalar!=='viewer')return null;
@@ -35,7 +46,10 @@ function selfTest(){
  assert.equal(classify({...base,root:true}),'targetSuperAdminHeld');
  assert.equal(classify({...base,memberExists:true,member:{uid:'demo',schoolId:sid,role:'teacher',active:false}}),'targetDifferentRole');
  assert.equal(classify({...base,memberExists:true,member:{uid:'demo',schoolId:sid,role:'viewer',active:true}}),'matchingActiveViewer');
- console.log('PASS exact Viewer classification; no Firebase access');
+ assert.deepEqual(effectiveViewerInfo('demo',{uid:'demo',roles:['viewer','subject_teacher'],active:true}),{valid:true,active:true,literalViewer:true,roleSignature:'subject_teacher+viewer',scalarViewer:false});
+ assert.equal(effectiveViewerInfo('demo',{uid:'demo',role:'viewer',active:true}).literalViewer,false);
+ assert.equal(effectiveViewerInfo('demo',{uid:'demo',roles:['privateUnknownValue','viewer'],active:true}).roleSignature,'other+viewer');
+ console.log('PASS exact Viewer classification and legacy Viewer precedence; no Firebase access');
 }
 async function main(){
  if(process.argv[2]==='--self-test'){selfTest();return}
@@ -56,20 +70,26 @@ async function main(){
   const targetMembers=new Map(members.docs.map(x=>[x.id,x.data()])),rootIds=new Set(roots.docs.map(x=>x.id));
   const targetViewer={active:0,inactive:0};
   for(const m of members.docs){const d=m.data();if(d.uid!==m.id||d.schoolId!==sid||typeof d.active!=='boolean'||!['viewer','teacher','school_admin'].includes(d.role))throw Error('Malformed target membership');if(d.role==='viewer')targetViewer[d.active?'active':'inactive']++}
-  const out={sourceRoleDocs:roles.size,sourceViewerRoleDocs:0,sourceViewerOnlyActive:0,sourceViewerOnlyInactive:0,sourceMixedOrLegacyViewer:0,targetViewer,classification:{},authInspectionComplete:true,writeAuthorized:false};
+  const out={sourceRoleDocs:roles.size,sourceViewerRoleDocs:0,sourceViewerOnlyActive:0,sourceViewerOnlyInactive:0,sourceMixedOrLegacyViewer:0,targetViewer,classification:{},roleSignatures:{},sourceEffectiveViewer:{active:0,inactive:0,scalarOnly:0},identityReview:{},authInspectionComplete:true,writeAuthorized:false};
   const user=async(auth,uid)=>{try{return await auth.getUser(uid)}catch(e){if(e.code==='auth/user-not-found')return null;throw e}};
   for(const d of roles.docs){
    const info=roleInfo(d.id,d.data());if(!info)continue;
    out.sourceViewerRoleDocs++;
+   const effective=effectiveViewerInfo(d.id,d.data());
+   const signature=effective.roleSignature;
+   out.roleSignatures[signature]=(out.roleSignatures[signature]??0)+1;
+   out.sourceEffectiveViewer[effective.literalViewer?(effective.active?'active':'inactive'):'scalarOnly']++;
    if(info.exact)out[info.active?'sourceViewerOnlyActive':'sourceViewerOnlyInactive']++;else out.sourceMixedOrLegacyViewer++;
    let oldAuth=null,newAuth=null,emailCollision=false;
-   if(info.valid&&info.exact&&info.active){
+   if(info.valid){
     try{
      [oldAuth,newAuth]=await Promise.all([user(sa,d.id),user(ta,d.id)]);
      if(oldAuth?.email&&!newAuth){try{const found=await ta.getUserByEmail(oldAuth.email);emailCollision=found.uid!==d.id}catch(e){if(e.code!=='auth/user-not-found')throw e}}
     }catch{out.authInspectionComplete=false;out.classification.authLookupBlocked=(out.classification.authLookupBlocked??0)+1;continue}
    }
    const state=classify({info,oldAuth,newAuth,emailCollision,root:rootIds.has(d.id),member:targetMembers.get(d.id),memberExists:targetMembers.has(d.id)});
+   const identityState=classify({info:{...info,exact:true,active:true},oldAuth,newAuth,emailCollision,root:rootIds.has(d.id),member:targetMembers.get(d.id),memberExists:targetMembers.has(d.id)});
+   out.identityReview[identityState]=(out.identityReview[identityState]??0)+1;
    out.classification[state]=(out.classification[state]??0)+1;
   }
   console.log('VIEWER MIGRATION RECONCILIATION: '+JSON.stringify(out));
