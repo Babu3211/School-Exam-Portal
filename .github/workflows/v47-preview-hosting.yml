@@ -85,6 +85,7 @@ jobs:
           node v47/test-discover-subject-exam-settings.mjs
           node v47/test-create-settings-ui-wiring.mjs
           node v47/test-create-subject-exam-settings.mjs
+          node v47/test-school-archive.mjs
           node v47/test-school-admin-teacher-draft-review.mjs
           node v47/test-elective-draft-transaction.mjs
           node v47/test-assigned-legacy-marks.mjs
