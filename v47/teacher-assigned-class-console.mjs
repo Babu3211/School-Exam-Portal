@@ -1,4 +1,4 @@
-import {readElectiveSubjectRoster,electiveReviewNotice} from './elective-roster-display.mjs';
+import {readElectiveSubjectRoster,electiveReviewNotice,selectSubjectDraftRoster,subjectDraftLoadedContext,refreshSubjectDraftRoster} from './elective-roster-display.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
 import {buildClassMarksExcelSample} from './class-marks-excel-sample.mjs';
@@ -273,9 +273,9 @@ $('loadTeacherDraft').onclick=async()=>{
   const settings=await discoverVerifiedSubjectExamSettings({
    db,api:serverApi,schoolId:id,classId,subjectId,examId,revalidate});
   stage='विद्यार्थी सूची';
-  const roster=await loadDisplayClassRoster({db,api:serverApi,actor,schoolId:id,classId});
+  let roster=await loadDisplayClassRoster({db,api:serverApi,actor,schoolId:id,classId});
   const elective=await readElectiveSubjectRoster({db,api:serverApi,actor,schoolId:id,classId,subjectId,expectedStudentIds:roster.studentIds,assertCurrent:revalidate});
-  if(elective)throw Object.assign(Error('Elective Draft requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
+  roster=selectSubjectDraftRoster(roster,elective);
   await revalidate();
   if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in class roster');
   const path=api.doc(db,'schools',id,'teacher_mark_drafts',uid,
@@ -291,7 +291,7 @@ $('loadTeacherDraft').onclick=async()=>{
   if(current!==draftEpoch)return;
   const students=[...roster.students].sort((a,b)=>
    studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{numeric:true})||a.id.localeCompare(b.id));
-  draftContext={schoolId:id,classId,subjectId,examId,settings,students,revision:restored?.revision??0,loadedContext:roster.mode==='ready'?{rosterVersion:roster.version,components:structuredClone(settings.components)}:null};
+  draftContext={schoolId:id,classId,subjectId,examId,settings,students,revision:restored?.revision??0,loadedContext:subjectDraftLoadedContext(roster,settings)};
   let prefill=null;
   if(!restored&&['1st','2nd','3rd','final'].includes(examId)&&/^(?:[1-9]|10)$/.test(classId)){
    const assertCurrent=()=>{if(current!==draftEpoch||request!==epoch||selection!==selectionEpoch||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==id||classId!==$('classId').value||subjectId!==$('subjectId').value||examId!==$('draftTerm').value)throw Error('Teacher Draft selection changed')};
@@ -344,7 +344,7 @@ async function withTeacherExcel(action){
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Teacher session expired');
   await verifyTeacherSubjectAssignment({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,revalidate});
   const settings=await discoverVerifiedSubjectExamSettings({db,api:serverApi,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,examId:c.examId,revalidate});
-  const roster=await loadDisplayClassRoster({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId});
+  const roster=await refreshSubjectDraftRoster({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,assertCurrent:check,roster:await loadDisplayClassRoster({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId})});
   const names=new Map(c.students.map(s=>[s.id,studentDisplayName(s)]));
   if(settings.settingsId!==c.settings.settingsId||JSON.stringify(settings.components)!==JSON.stringify(c.settings.components)||roster.count!==c.students.length||roster.students.some(s=>!isActiveEnrolledStudent(s)||names.get(s.id)!==studentDisplayName(s)))throw Error('Roster or settings changed; reload');
   await verifyTeacherSubjectAssignment({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,revalidate});

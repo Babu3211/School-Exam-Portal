@@ -50,3 +50,8 @@ export function subjectDraftLoadedContext(roster,settings){
  if(roster.mode!=='ready')return null;
  return {rosterVersion:roster.version,components:structuredClone(settings.components),...(roster.elective?{electiveStudentIds:[...roster.studentIds]}:{})};
 }
+
+export async function refreshSubjectDraftRoster({roster,assertCurrent=()=>{},...scope}){
+ const elective=await readElectiveSubjectRoster({...scope,expectedStudentIds:roster.studentIds,assertCurrent});
+ return selectSubjectDraftRoster(roster,elective);
+}
