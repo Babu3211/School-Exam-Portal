@@ -1,3 +1,5 @@
+import {transactSyntheticChartDraft} from './finance-common-chart-draft-transaction.mjs';
+import {runTransaction} from 'firebase/firestore';
 import {mountCommonLedgerDemo} from './finance-browser-common-ledger-demo-ui.mjs';
 import {initializeBoundedYear as initializeCommonYear} from './finance-bounded-ordinary.mjs';
 import {mountAtomicDemo} from './finance-browser-atomic-demo-ui.mjs';
@@ -72,6 +74,44 @@ try{
   for(const path of [privateProductionYear,privateProductionYear+'/configuration/current',privateProductionYear+'/activation_receipts/draft1'])seed[path]={schoolId:a,syntheticOnly:true};
   for(const [path,value] of Object.entries(seed))await setDoc(doc(d,path),value);
  });
+
+ // Private chart draft: trusted transaction rehearsal; browser access remains denied.
+ const chartRoot=yp(a)+'/chart_demo',chartAudit=yp(a)+'/chart_demo_audit';
+ const chartYear=initializeCommonYear({schoolId:a,fiscalYear:'2083/84',asOf:'2083-09-30',
+  accounts:[['salary','expense'],['bank','bank']].map(([id,type])=>({id,type,name:id,schoolId:a,fiscalYear:'2083/84',active:true})),
+  budgets:[{schoolId:a,fiscalYear:'2083/84',accountId:'salary',approvedPaisa:1000000}]});
+ const chartSource={mappingRows:[['expense:basePlusGrade','salary','00001','grant','synthetic source'],['bank:netSalary','bank','','','synthetic source']],budgetRows:[['salary','00001','grant',1000000,'synthetic source']],classificationReference:'synthetic class',budgetReference:'synthetic budget',accountingBasisReference:'synthetic basis'};
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const d=ctx.firestore(),api={doc,runTransaction,serverTimestamp};
+  await setDoc(doc(d,chartRoot+'/year'),{syntheticOnly:true,year:chartYear});
+  const run=(actorUid,command)=>transactSyntheticChartDraft({db:d,api,schoolId:a,fiscalYear:'2083/84',actorUid,command});
+  const cmd={action:'save',expectedRevision:0,source:chartSource};
+  await assert.rejects(()=>run('other-maker',cmd));
+  await assert.rejects(()=>run('head-1',cmd));
+  const first=await run('maker-1',cmd);
+  assert.equal(first.revision,1);
+  assert.equal((await getDoc(doc(d,chartAudit+'/r1'))).data().actorUid,'maker-1');
+  await assert.rejects(()=>run('maker-1',{action:'review',expectedRevision:1}));
+  await setDoc(doc(d,chartRoot+'/year'),{syntheticOnly:true,year:{...chartYear,revision:1}});
+  await assert.rejects(()=>run('head-1',{action:'review',expectedRevision:1}));
+  assert.equal((await getDoc(doc(d,chartRoot+'/draft'))).data().revision,1);
+  assert.equal((await getDoc(doc(d,chartAudit+'/r2'))).exists(),false);
+  const revised={...cmd,expectedRevision:1};
+  const races=await Promise.allSettled([run('maker-1',revised),run('maker-1',revised)]);
+  assert.equal(races.filter(x=>x.status==='fulfilled').length,1);
+  const reviewed=await run('head-1',{action:'review',expectedRevision:2});
+  assert.equal(reviewed.status,'reviewed');assert.equal(reviewed.approvalVerified,false);
+  assert.equal((await getDoc(doc(d,chartAudit+'/r3'))).data().actorUid,'head-1');
+  assert.equal((await getDocs(collection(d,chartAudit))).size,3);
+ });
+ for(const uid of ['maker-1','head-1','audit-1','admin-1','super-1','other-maker']){
+  const d=db(uid);
+  for(const p of [chartRoot+'/year',chartRoot+'/draft',chartAudit+'/r1']){
+   await no(getDoc(doc(d,p)));await no(updateDoc(doc(d,p),{tampered:true}));await no(deleteDoc(doc(d,p)));
+  }
+  await no(setDoc(doc(d,chartAudit+'/r4'),{syntheticOnly:true}));
+ }
+ console.log('PASS private synthetic chart atomic save and audit, concurrent revisions, stale budget, and browser denial');
  for(const uid of ['maker-1','head-1','audit-1'])await yes(getDoc(doc(db(uid),gp(a,uid))));
  await yes(getDoc(doc(db('other-maker'),gp(b,'other-maker'))));
  for(const uid of ['inactive-1','wrong-role','wrong-scope','wrong-uid','extra-field','missing-user'])await no(getDoc(doc(db(uid),gp(a,uid))));
