@@ -11,7 +11,7 @@ import {TEACHER_SCALE_2083,PAYROLL_COMPONENTS,resolveTeacherScale2083} from './n
 import {amountToPaisa} from './voucher-draft.mjs';
 import {projectRegisteredSalaryStaff} from './salary-registered-staff.mjs';
 import {mountSampleSalaryReports,resolveLetterSigners} from './salary-document-sample.mjs';
-export async function openSalarySetup({schoolId,readStaff,readProfile,draftAccess=null,draftLookup=null}){
+export async function openSalarySetup({schoolId,readStaff,readProfile,draftAccess=null,draftLookup=null,restrictedMaker=false}){
  const status=document.getElementById('staffRosterStatus'),staffLink=document.getElementById('salaryStaffLink');
  staffLink.href='../staff.html?schoolId='+encodeURIComponent(schoolId);
  document.getElementById('salaryReloadStaff').addEventListener('click',()=>{if(confirm('सूची पुनः खोल्दा नमुना मस्यौदा हट्छ। जारी राख्ने?'))location.reload();});
@@ -31,6 +31,18 @@ const staffScaleHints=Object.fromEntries(staffDocuments.flatMap(({id,data})=>{co
 const ui=mountPayrollSettings({sampleOnly:!liveDraft,draftInboxOnly:liveDraft,saveFullSalaryDraft:draftAccess?.save,reconcileFullSalaryDraft:draftAccess?.reconcile,staffScaleHints,getContext:()=>context,isBusy:()=>busy,lock:value=>{busy=value;for(const el of document.querySelectorAll('#payrollSettings button'))el.disabled=value;},request:async(route,input)=>{if(liveDraft){if(route!=='payroll/profile/read'||input.schoolId!==schoolId||input.fiscalYear!=='2083/84'||input.view!=='own'||input.cursor!==null)throw Error('Draft only');return {format:'smss-payroll-profile-page-v1',...context.scope,role:'accountant',view:'own',yearStatus:'open',staff:roster.staff.map(p=>({...p,schoolId})),appointments:demo.request(route,{...SAMPLE_SALARY_SCOPE,view:'own',pageSize:25,cursor:null}).appointments,scales:TEACHER_SCALE_2083,components:PAYROLL_COMPONENTS,rows:[],nextCursor:null};}const result=demo.request(route,input);refreshCount();if(route==='payroll/profile/transaction'){clearPeriod();const monthly=document.getElementById('simpleMonthly');if(monthly.open){monthly.open=false;document.getElementById('simpleResult').replaceChildren();}}return result;}});
 ui.show();document.getElementById('payrollSettings').open=true;refreshCount();await ui.load();
 if(draftLookup)mountSalaryDraftLookup({root:document.getElementById('salaryStaffOverview'),lookup:draftLookup});
+// Assigned teacher-accountant: only this existing Staff Salary form, no sample
+// reports, backup, imports, salary menus or links to academic staff editing.
+if(restrictedMaker){
+ if(!liveDraft||draftLookup?.session.role!=='accountant')throw Error('Finance assignment required');
+ const workspace=document.getElementById('accountingWorkspace'),keep=new Set(['salaryStaffOverview','payrollSettings']);
+ for(const child of [...workspace.children])if(!keep.has(child.id)&&!child.classList.contains('notice'))child.remove();
+ document.getElementById('salaryStaffLink').hidden=true;
+ document.getElementById('salaryReloadStaff').hidden=true;
+ workspace.dataset.salaryPage='staff';
+ workspace.querySelector(':scope > .notice').textContent='तोकिएको लेखापाल — तलब मस्यौदा Save र रुजु मात्र। शैक्षिक वा भुक्तानी अधिकार परिवर्तन भएको छैन।';
+ return;
+}
 
 const el=id=>document.getElementById(id),money=p=>(p/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 function option(parent,value,label){const o=document.createElement('option');o.value=value;o.textContent=label;parent.append(o);}

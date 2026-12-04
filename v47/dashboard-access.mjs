@@ -7,3 +7,7 @@ export function schoolDashboardAccess(role, moduleName) {
  if(moduleName==='teacher')return role==='teacher';
  return moduleName==='module';
 }
+
+// This exception is UI-only and limited to the exact guarded salary staff link.
+// Child gate and Firestore must independently reverify the finance assignment.
+export function assignedSalaryRoute(member,href){return member?.role==='teacher'&&member.salaryDraftAssigned===true&&href==='./accounting/salary-setup-preview.html#staff';}

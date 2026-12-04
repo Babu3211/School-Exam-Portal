@@ -4,7 +4,8 @@ import {schoolProfileView} from '../school-settings-profile.mjs';
 import {checkAccountingAccess,createPreviewVerificationGate} from './preview-access.mjs';
 const root=document.getElementById('accountingWorkspace'),notice=document.getElementById('accountingGate');
 const key='smss-v47-dashboard-school',requestedSchool=new URL(location.href).searchParams.get('schoolId');
-let auth,authSdk,db,api,opened=false,closed=false,actor=null;
+let auth,authSdk,db,api,opened=false,closed=false,actor=null,academicRole=null;
+const salaryPage=location.pathname.endsWith('/salary-setup-preview.html');
 function deny(){closed=true;root.hidden=true;root.inert=true;notice.hidden=false;notice.textContent=(location.pathname.endsWith('/salary-setup-preview.html')?'Salary Setup':'Accounting')+' परीक्षण खोल्न V47 Dashboard बाट School Admin को रूपमा पुनः प्रवेश गर्नुहोस्।';if(opened)location.replace('../index.html');}
 const verifyFresh=createPreviewVerificationGate(async()=>{
  if(closed)return false;
@@ -13,7 +14,13 @@ const verifyFresh=createPreviewVerificationGate(async()=>{
   const uid=auth.currentUser.uid;
   if(actor&&actor!==uid)throw Error('Session changed');
   const session=await verifySchoolSession({schoolId:requestedSchool,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});
-  checkAccountingAccess({requestedSchool,selectedSchool:sessionStorage.getItem(key),uid,session,currentUid:auth.currentUser?.uid});
+  if(academicRole&&academicRole!==session.role)throw Error('Role changed');
+  if(salaryPage&&session.role==='teacher'){
+   if(location.hash!=='#staff'||sessionStorage.getItem(key)!==requestedSchool)throw Error('Restricted salary route');
+   const {readSalaryDraftAssignment}=await import('./finance-hosted-salary-draft-access.mjs');
+   await readSalaryDraftAssignment({schoolId:requestedSchool,uid,currentUid:()=>auth.currentUser?.uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});
+  }else checkAccountingAccess({requestedSchool,selectedSchool:sessionStorage.getItem(key),uid,session,currentUid:auth.currentUser?.uid});
+  academicRole=session.role;
   if(closed)throw Error('Closed');actor=uid;return true;
  }catch{deny();return false;}
 });
@@ -52,12 +59,13 @@ try{
    let draftAccess=null,draftLookup=null;
    try{const {connectHostedSalaryDraftLookup}=await import('./finance-hosted-salary-draft-access.mjs');draftLookup=await connectHostedSalaryDraftLookup({schoolId:requestedSchool,auth,db,api,verify});}catch{}
    if(draftLookup?.session.role==='accountant')try{const {connectHostedSalaryDraft}=await import('./finance-hosted-salary-draft-access.mjs');draftAccess=await connectHostedSalaryDraft({schoolId:requestedSchool,auth,db,api,verify});}catch{}
-   if(closed)throw Error('Session closed');
-   await module.openSalarySetup({schoolId:requestedSchool,readStaff,readProfile,draftAccess,draftLookup});
+   if(closed||academicRole==='teacher'&&(!draftAccess||draftLookup?.session.role!=='accountant'))throw Error('Session closed or assignment unavailable');
+   await module.openSalarySetup({schoolId:requestedSchool,readStaff,readProfile,draftAccess,draftLookup,restrictedMaker:academicRole==='teacher'});
   }else await import('./dashboard-preview.mjs');
   if(!closed){opened=true;root.inert=false;root.hidden=false;notice.hidden=true;}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void verify();});
   window.addEventListener('focus',()=>{void verify();});
+  window.addEventListener('hashchange',()=>{if(academicRole==='teacher')void verify();});
   window.addEventListener('pageshow',e=>{if(e.persisted){root.hidden=true;location.reload();}});
   setInterval(()=>{if(!document.hidden)void verify();},300000);
  }

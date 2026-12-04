@@ -95,7 +95,7 @@ function bfpAssigned(d) {
 }
 match /accounting_salary_draft_access/{uid} {
   allow get: if loggedIn() && request.auth.uid == uid && bfpAccessValid(resource.data,uid)
-    && bspPair(resource.data) && bspMember(uid,['school_admin']) && bfpOpen();
+    && bspPair(resource.data) && bfpOpen();
   allow list, create, update, delete: if false;
 }
 match /accounting_salary_full_profile_inbox/{pid} {
@@ -107,7 +107,7 @@ match /accounting_salary_full_profile_inbox/{pid} {
       && intakeId(pid) && d.proposalId == pid && intakeAccount(d.staffId)
       && d.makerUid == request.auth.uid && d.createdAt == request.time
       && d.profileJson is string && d.profileJson.size() > 0 && d.profileJson.size() <= 48000
-      && bspPair(d) && bfpOpen() && bfpAssigned(d) && bspMember(d.makerUid,['school_admin']) && bspStaff(d.staffId);
+      && bspPair(d) && bfpOpen() && bfpAssigned(d) && bspStaff(d.staffId);
   }
   allow create: if loggedIn() && validInboxDraft();
   allow get: if resource.data.schema == 'browser-full-salary-inbox-v1' && bspReader(resource.data);
@@ -126,7 +126,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       && o.schoolId == sid && o.fiscalYear == d.fiscalYear && o.makerUid == d.makerUid && o.approverUid == d.approverUid
       && d.approverUid == request.auth.uid && d.createdAt == request.time
       && d.decision in ['reviewed','returned'] && d.reason is string && d.reason.size() > 0 && d.reason.size() <= 300
-      && bspPair(o) && bspMember(o.makerUid,['school_admin']) && bfpOpen() && bfpAssigned(o) && bspStaff(o.staffId);
+      && bspPair(o) && bfpOpen() && bfpAssigned(o) && bspStaff(o.staffId);
   }
   allow get: if loggedIn() && bspReader(original());
   allow create: if loggedIn() && validNote(request.resource.data,original());

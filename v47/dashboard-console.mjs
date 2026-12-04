@@ -6,7 +6,7 @@ import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,touchSchoolActivity} from './school-firebase-client.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
-import {schoolDashboardAccess} from './dashboard-access.mjs';
+import {schoolDashboardAccess,assignedSalaryRoute as salaryAssignmentAllows} from './dashboard-access.mjs';
 import {readTeacherDashboardDuties,teacherRouteAllowed} from './teacher-dashboard-duties.mjs';
 import {schoolProfileView,schoolBannerPhoto} from './school-settings-profile.mjs';
 import {schoolSatelliteMapLinks} from './dashboard-school-map.mjs';
@@ -43,10 +43,11 @@ function closeWorkspace({scroll=false}={}){
 function workspaceRouteAllowed(url,member){
  if(url.origin!==location.origin||url.searchParams.get('schoolId')!==member.schoolId)return false;
  return [...document.querySelectorAll('[data-school-module]')].some(link=>{
-  if(link.hasAttribute('data-post-release')||!schoolDashboardAccess(member.role,moduleAccess(link))||!teacherLinkAllowed(member,link))return false;
+  if(link.hasAttribute('data-post-release')||!modulePermitted(member,link))return false;
   const dest=new URL(link.getAttribute('href'),location.href);
   if(member.role==='teacher'&&dest.pathname.endsWith('/marks-entry.html')&&!dest.hash)dest.pathname=dest.pathname.replace(/marks-entry\.html$/,'teacher-assigned-class.html');
   if(dest.pathname!==url.pathname)return false;
+  if(assignedSalaryRoute(member,link))return url.hash==='#staff';
   // A role-restricted hash must not be opened using a less-restricted root route.
   if(url.hash==='#settingsCreateArea'||url.hash==='#portfolioArea')return dest.hash===url.hash;
   return true;
@@ -276,6 +277,13 @@ async function currentTeacherDuties({uid,schoolId,role}){
   return duties;
  }catch{return []}
 }
+const salaryStaffHref='./accounting/salary-setup-preview.html#staff';
+const assignedSalaryRoute=(member,link)=>salaryAssignmentAllows(member,link.getAttribute('href'));
+const modulePermitted=(member,link)=>assignedSalaryRoute(member,link)||(schoolDashboardAccess(member.role,moduleAccess(link))&&teacherLinkAllowed(member,link));
+async function currentSalaryDraftAssignment({uid,schoolId,role}){
+ if(role!=='teacher')return false;
+ try{const {readSalaryDraftAssignment}=await import('./accounting/finance-hosted-salary-draft-access.mjs');await readSalaryDraftAssignment({schoolId,uid,currentUid:()=>auth?.currentUser?.uid,readDocument});return auth?.currentUser?.uid===uid;}catch{return false;}
+}
 function teacherLinkAllowed(member,link){
  return member.role!=='teacher'||teacherRouteAllowed(link.getAttribute('href'),member.duties);
 }
@@ -309,7 +317,7 @@ function lock(){
  if(!signedIn){resetWorkProgress();$('progressDate').value='';}
  if(signedIn&&!$('progressDate').value)$('progressDate').value=nepalGregorianDate();
  if(signedIn){$('dashboardPassword').value='';$('dashboardPassword').type='password';$('dashboardPasswordToggle').textContent='Show';$('dashboardPasswordToggle').setAttribute('aria-pressed','false');}
- for(const link of document.querySelectorAll('[data-school-module]')){const allowed=!!verified&&schoolDashboardAccess(verified.role,moduleAccess(link))&&!link.hasAttribute('data-post-release')&&teacherLinkAllowed(verified,link);link.hidden=link.hasAttribute('data-post-release')||(verified?.role==='teacher'&&!allowed);link.setAttribute('aria-disabled',String(!allowed));link.tabIndex=allowed?0:-1;link.classList.toggle('locked',!allowed) }
+ for(const link of document.querySelectorAll('[data-school-module]')){const allowed=!!verified&&modulePermitted(verified,link)&&!link.hasAttribute('data-post-release');link.hidden=link.hasAttribute('data-post-release')||(verified?.role==='teacher'&&!allowed);link.setAttribute('aria-disabled',String(!allowed));link.tabIndex=allowed?0:-1;link.classList.toggle('locked',!allowed) }
  const restricted=verified?.role==='teacher';
  $('teacherNoDutyNotice').hidden=!(restricted&&!(verified.duties?.length));
  for(const link of document.querySelectorAll('#verifiedSidebar a[href="./admin.html"],#verifiedDashboard a[href="./admin.html"],.quick-action:not(a)'))link.hidden=restricted;
@@ -505,7 +513,9 @@ async function restoreVerifiedSchool(){
   if(auth.currentUser?.uid!==uid)throw Error('Login changed during profile load');
   const duties=await currentTeacherDuties({uid,schoolId,role:session.role});
  if(auth?.currentUser?.uid!==uid)throw Error('Login changed during assignment load');
- verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map,duties};
+ const salaryDraftAssigned=await currentSalaryDraftAssignment({uid,schoolId,role:session.role});
+ if(auth?.currentUser?.uid!==uid)throw Error('Login changed during finance assignment check');
+ verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map,duties,salaryDraftAssigned};
   foregroundStatsGate.seed({schoolId,uid,now:Date.now()});
   rememberVerifiedSchool(schoolId);lastActivity=Date.now();lock();
   message('पहिले प्रमाणित विद्यालयको Session पुनः जाँचियो।');void refreshStats();
@@ -539,7 +549,7 @@ async function refreshOnForeground(){
  if(selected.role==='teacher'){
   const duties=await currentTeacherDuties(selected);
   if(verified!==selected||auth?.currentUser?.uid!==selected.uid)return;
-  selected.duties=duties;lock();
+  selected.duties=duties;selected.salaryDraftAssigned=await currentSalaryDraftAssignment(selected);if(verified!==selected||auth?.currentUser?.uid!==selected.uid)return;lock();
  }
  await refreshStats();
 }
@@ -551,7 +561,7 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
  event.preventDefault();
  if(link.hasAttribute('data-post-release'))return;
  if(!verified||checkingLink){message('पहिले विद्यालयको Login प्रमाणित गर्नुहोस्।');return}
- if(!schoolDashboardAccess(verified.role,moduleAccess(link))||!teacherLinkAllowed(verified,link)){message(link.dataset.requiredRole==='teacher'?'यो सुविधा तोकिएको शिक्षकको खाताबाट मात्र खोल्न मिल्छ।':'यो Module खोल्न School Admin अनुमति आवश्यक छ।');return}
+ if(!modulePermitted(verified,link)){message(link.dataset.requiredRole==='teacher'?'यो सुविधा तोकिएको शिक्षकको खाताबाट मात्र खोल्न मिल्छ।':'यो Module खोल्न School Admin अनुमति आवश्यक छ।');return}
  if(await expireIdle())return;
  checkingLink=true;
  try{
@@ -559,12 +569,12 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
   if(auth?.currentUser?.uid!==current.uid)throw Error('Login session changed');
   const session=await verifySchoolSession({schoolId:current.schoolId,uid:current.uid,readDocument});
   if(verified!==current||auth.currentUser?.uid!==current.uid||session.role!==current.role)throw Error('School membership changed');
-  if(!schoolDashboardAccess(session.role,moduleAccess(link)))throw Error('School membership changed');
+  if(!modulePermitted(current,link))throw Error('School membership changed');
   if(session.role==='teacher'){
    const duties=await currentTeacherDuties(current);
    if(verified!==current||auth?.currentUser?.uid!==current.uid)throw Error('School session changed');
-   current.duties=duties;lock();
-   if(!teacherLinkAllowed(current,link)){message('यो काम तपाईंलाई तोकिएको छैन। School Admin सँग सम्पर्क गर्नुहोस्।');return}
+   current.duties=duties;if(link.getAttribute('href')===salaryStaffHref)current.salaryDraftAssigned=await currentSalaryDraftAssignment(current);if(verified!==current||auth.currentUser?.uid!==current.uid)throw Error('School session changed');lock();
+   if(!modulePermitted(current,link)){message('यो काम तपाईंलाई तोकिएको छैन। School Admin सँग सम्पर्क गर्नुहोस्।');return}
   }
   const school=await readDocument('schools/'+current.schoolId);
   if(verified!==current||school?.active!==true)throw Error('School inactive');
@@ -600,7 +610,9 @@ $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||
  if(auth.currentUser?.uid!==uid)throw Error('Login changed during profile load');
  const duties=await currentTeacherDuties({uid,schoolId,role:session.role});
  if(auth?.currentUser?.uid!==uid)throw Error('Login changed during assignment load');
- verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map,duties};foregroundStatsGate.seed({schoolId,uid,now:Date.now()});sessionStorage.setItem(SCHOOL_SELECTION_KEY,schoolId);rememberVerifiedSchool(schoolId);startVerifiedSchoolActivity();lastActivity=Date.now();lock();
+ const salaryDraftAssigned=await currentSalaryDraftAssignment({uid,schoolId,role:session.role});
+ if(auth?.currentUser?.uid!==uid)throw Error('Login changed during finance assignment check');
+ verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map,duties,salaryDraftAssigned};foregroundStatsGate.seed({schoolId,uid,now:Date.now()});sessionStorage.setItem(SCHOOL_SELECTION_KEY,schoolId);rememberVerifiedSchool(schoolId);startVerifiedSchoolActivity();lastActivity=Date.now();lock();
  message('विद्यालय प्रमाणित भयो। साझा Session समर्थित Module मा पुनः Password आवश्यक पर्दैन।');void refreshStats();
  }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();try{await authSdk.signOut(auth)}catch{}message('Login असफल: '+neError(e))}finally{busy=false;$('dashboardLogin').disabled=!auth;$('changeSchool').disabled=false}};
 $('dashboardLogout').onclick=async()=>{if(busy)return;clear();sessionStorage.removeItem(SCHOOL_SELECTION_KEY);try{if(auth)await authSdk.signOut(auth);message('Logout सफल भयो।')}catch(e){message('Logout असफल: '+neError(e))}};
