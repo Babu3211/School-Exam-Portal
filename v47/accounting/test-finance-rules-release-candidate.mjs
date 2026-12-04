@@ -1,8 +1,9 @@
+import {readAcademicRulesBase} from './read-academic-rules-base.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildFinanceRulesCandidate} from './finance-rules-release-candidate.mjs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const input={baseRules:read('../firestore.rules'),fragment:read('./finance-access-rules.fragment'),baseIndexes:JSON.parse(read('../firestore.indexes.json')),candidateIndexes:JSON.parse(read('./finance-intake-indexes.candidate.json'))};
+const input={...readAcademicRulesBase(),fragment:read('./finance-access-rules.fragment'),candidateIndexes:JSON.parse(read('./finance-intake-indexes.candidate.json'))};
 const r=buildFinanceRulesCandidate(input);
 assert.equal(r.rules.replace('    match /schools/{sid} {\n'+input.fragment,'    match /schools/{sid} {'),input.baseRules);
 assert.deepEqual(JSON.parse(r.indexText).indexes.slice(0,input.baseIndexes.indexes.length),input.baseIndexes.indexes);

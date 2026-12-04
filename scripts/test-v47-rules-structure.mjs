@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const rules=readFileSync(new URL('../v47/firestore.rules',import.meta.url),'utf8');
+import {readAcademicRulesBase} from '../v47/accounting/read-academic-rules-base.mjs';
+// The exact reviewed finance fragment has its own bounded structural and emulator tests.
+const {baseRules:rules}=readAcademicRulesBase();
 assert.match(rules,/^rules_version = '2';/);
 assert.equal(rules.split("rules_version = '2';").length-1,1);
 assert.match(rules,/match \/schools\/\{sid\}/);

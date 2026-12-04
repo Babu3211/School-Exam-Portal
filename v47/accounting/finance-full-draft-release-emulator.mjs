@@ -1,3 +1,4 @@
+import {readAcademicRulesBase} from './read-academic-rules-base.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
@@ -11,7 +12,7 @@ import {createFullSalaryFormDraftSaver} from './finance-browser-salary-form-brid
 const projectId='demo-smss-v47-accounting';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081')throw Error('Explicit local emulator required');
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const {rules}=buildFullDraftReleaseCandidate({baseRules:read('../firestore.rules'),baseIndexes:JSON.parse(read('../firestore.indexes.json'))});
+const {rules}=buildFullDraftReleaseCandidate({...readAcademicRulesBase()});
 const env=await initializeTestEnvironment({projectId,firestore:{host:'127.0.0.1',port:8081,rules}});
 const schoolId='000000001',other='000000002',staffId='synthetic-staff',makerUid='maker-1',approverUid='head-1',proposalId='a9'.repeat(16),fiscalYear='2083/84';
 const root='schools/'+schoolId+'/',inbox=root+'accounting_salary_full_profile_inbox/',control=root+'accounting_salary_full_profile_control/2083-84';

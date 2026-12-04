@@ -1,0 +1,40 @@
+name: V47 canonical salary draft rules integration (no deploy)
+on:
+  push:
+    branches: [test/v47-salary-canonical-rules-20261204]
+permissions:
+  contents: read
+jobs:
+  exact-canonical:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/test/v47-salary-canonical-rules-20261204'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact reviewed combined rules and unchanged academic bounds
+        run: |
+          test "$(git hash-object v47/firestore.rules)" = '346bcb216def82a59d10324db6c401bf7e03da10'
+          test "$(git hash-object v47/firestore.indexes.json)" = '1215325722c720586d685b6f1b3197e2d7159a4d'
+          node scripts/test-v47-rules-structure.mjs
+          node v47/test-production-marks-guard.mjs
+          node v47/test-rules-integrity.mjs
+          node v47/test-firestore-rules-iemis-syntax.mjs
+          node v47/test-hosting-bundle.mjs
+          node v47/accounting/run-accounting-checks.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - name: Canonical academic tenant isolation
+        run: npx firebase emulators:exec --project v47-isolation-test --config v47/firebase.v47.json --only firestore "node scripts/test-v47-rules-emulator.mjs"
+      - name: Canonical salary draft emulator
+        env:
+          GCLOUD_PROJECT: demo-smss-v47-accounting
+        run: npx firebase emulators:exec --project demo-smss-v47-accounting --config v47/firebase.browser-test.json --only firestore "node v47/accounting/finance-full-draft-release-emulator.mjs"
+      - run: echo 'No live credentials or deployment. Separate owner approval mandatory.'

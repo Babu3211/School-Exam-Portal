@@ -1,3 +1,4 @@
+import {readAcademicRulesBase} from './read-academic-rules-base.mjs';
 import {mountCommonChartDemo} from './finance-common-chart-demo-ui.mjs';
 import {COMMON_MAPPING_HEADERS,COMMON_BUDGET_HEADERS} from './finance-common-chart-review.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
@@ -22,7 +23,7 @@ import {doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,serverTimestamp
 const projectId='demo-smss-v47-accounting';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081')throw Error('Local accounting emulator required');
 await import('./finance-common-chart-xlsx-check.mjs');
-const base=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8'),fragment=readFileSync(new URL('./finance-access-rules.fragment',import.meta.url),'utf8');
+const {baseRules:base}=readAcademicRulesBase(),fragment=readFileSync(new URL('./finance-access-rules.fragment',import.meta.url),'utf8');
 const anchor='    match /schools/{sid} {';
 assert.equal(base.split(anchor).length,2);
 const browserSalary=readFileSync(new URL('./finance-browser-salary-candidate.fragment',import.meta.url),'utf8');
