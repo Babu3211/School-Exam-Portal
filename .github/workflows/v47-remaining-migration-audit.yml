@@ -5,6 +5,7 @@ on:
     branches: [smss-v47-multischool-work]
     paths:
       - 'v47/diagnostics/check-remaining-migration.mjs'
+      - 'v47/diagnostics/elective-field-repair.mjs'
       - '.github/workflows/v47-remaining-migration-audit.yml'
 permissions:
   contents: read

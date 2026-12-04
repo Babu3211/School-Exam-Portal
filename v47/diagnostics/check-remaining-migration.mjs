@@ -3,6 +3,7 @@
 // require projection review; differences are not automatically data loss.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {prepareElectiveRepair,electiveCommitWrites,selfTestElectiveRepair} from './elective-field-repair.mjs';
 import {reviewElectiveRosters,electiveSlotForSubject,verifiedSubjectRosterCandidate} from '../elective-roster-review.mjs';
 import {planStudentLegacyFieldRepair,selfTestStudentLegacyFieldRepair} from './student-legacy-field-repair-plan.mjs';
 const source='exam-portal-smss-95016',target='smss-exam-portal-v47',sid='300160003';
@@ -91,6 +92,7 @@ function selfTest(){
 
  console.log('PASS exact elective scope review, missing selection and tenant guard');
  selfTestStudentLegacyFieldRepair();
+ selfTestElectiveRepair();
  assert.deepEqual(compare(new Map([['a',{name:str('नाम')}],['b',{}]]),new Map([['a',{name:str('नाम'),schoolId:str(sid)}],['c',{}]])),{source:2,target:2,sameId:1,allOriginalFieldsPreserved:1,changedOrMissingFields:0,missingId:1,targetOnly:1});
  const s=new Map([['a',{uid:str('a'),active:{booleanValue:true},roles:{arrayValue:{values:[str('subject_teacher'),str('viewer')]}}}]]);
  assert.equal(rolesReview(s,new Map(),new Map()).activeSourceMissingMembership,1);
@@ -102,6 +104,8 @@ async function main(){
  if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('guard');
  const req=createRequire(new URL('../../v47-runtime/package.json',import.meta.url)),{cert}=req('firebase-admin/app');
  async function token(key,project){const raw=process.env[key];delete process.env[key];const v=JSON.parse(raw??'null');if(v?.project_id!==project||v.type!=='service_account')throw Error('credential');return (await cert(v).getAccessToken()).access_token}
+ const apply=process.argv[2]==='--apply-electives';
+ if(apply&&(process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'||process.env.GITHUB_RUN_ATTEMPT!=='1'||process.env.GITHUB_WORKFLOW_REF!=='Babu3211/School-Exam-Portal/.github/workflows/v47-reviewed-elective-repair.yml@refs/heads/smss-v47-multischool-work'||process.env.ELECTIVE_APPROVAL!=='REPAIR REVIEWED V47 ELECTIVES 300160003'))throw Error('Separate elective repair approval required');
  const [st,tt]=await Promise.all([token('SOURCE_KEY',source),token('TARGET_KEY',target)]);
  const root=p=>'projects/'+p+'/databases/(default)/documents',base=root(target)+'/schools/'+sid,stamp=new Date(Date.now()-15000).toISOString();
  let requests=0;
@@ -113,14 +117,14 @@ async function main(){
   if(!r.ok)throw Error('HTTP '+r.status);
   return r.json();
  }
- async function list(path,auth,cap){
+ async function list(path,auth,cap,versions=null,readTime=stamp){
   const out=new Map(),seen=new Set();let next;
   do{
-   const r=await get(path,auth,{pageSize:String(Math.min(250,cap+1-out.size)),...(next?{pageToken:next}:{})});
+   const r=await get(path,auth,{readTime,pageSize:String(Math.min(250,cap+1-out.size)),...(next?{pageToken:next}:{})});
    for(const d of r.documents??[]){
     const id=d.name?.slice(path.length+1);
     if(!d.name?.startsWith(path+'/')||!id||id.includes('/')||out.has(id))throw Error('identity');
-    out.set(id,d.fields??{});
+    out.set(id,d.fields??{});if(versions)versions.set(id,d.updateTime);
    }
    if(out.size>cap)throw Error('cap');
    next=r.nextPageToken;if(next&&seen.has(next))throw Error('page');if(next)seen.add(next);
@@ -131,11 +135,11 @@ async function main(){
  const sourceProfile=[...ss.values()].filter(f=>eq(f.iemisCode,str(sid))||eq(f.iemisCode,{integerValue:sid}));
  const reg=await get(base,tt);
  if(sourceProfile.length!==1||reg.name!==base||!eq(reg.fields?.id,str(sid))||!active(reg.fields?.active))throw Error('school guard');
- const result={},blocked=[],electiveInputs={};
+ const result={},blocked=[],electiveInputs={},versions=new Map();let academicWrites=0;
  for(const [name,cap] of [['students',300],['staff',100],['classes',200],['subjects',300],['exams',100],['certificates',300],['school_settings',20],['school_gallery',100],['school_public_branding',20],['public_result_exams',100],['public_result_lookup',500],['public_results',500]]){
   try{
    const s=name==='school_settings'?ss:await list(root(source)+'/'+name,st,cap);
-   const t=await list(base+'/'+name,tt,cap);
+   const t=await list(base+'/'+name,tt,cap,name==='students'?versions:null);
    if([...t.values()].some(f=>!eq(f.schoolId,str(sid))))throw Error('target scope');
    if([...s.values()].some(f=>Object.hasOwn(f,'schoolId')&&!eq(f.schoolId,str(sid))))throw Error('source scope');
    result[name]=compare(s,t);
@@ -170,7 +174,22 @@ async function main(){
    console.log('ELECTIVE ROSTER CLASS '+classId+': '+JSON.stringify({current:review(current),projectedAfterVerifiedAdditions:review(projected)}));
   }
  }catch{blocked.push('electiveRoster');console.log('ELECTIVE ROSTER REVIEW BLOCKED')}
- console.log('REMAINING MIGRATION AUDIT: '+JSON.stringify({collectionsChecked:Object.keys(result).length,blocked,readTime:stamp,requests,academicWrites:0,authChecked:false,archiveChecked:false,publicationAuthorized:false}));
+ if(!blocked.length){
+  const {s,t}=electiveInputs.students;
+  const plan=prepareElectiveRepair({schoolId:sid,source:s,target:t,versions});
+  console.log('EXACT ELECTIVE FIELD REPAIR PLAN: '+JSON.stringify(plan.summary));
+  if(apply){
+   const writes=electiveCommitWrites({schoolId:sid,plan,confirmation:process.env.ELECTIVE_CONFIRMATION});
+   const response=await fetch('https://firestore.googleapis.com/v1/projects/'+target+'/databases/(default)/documents:commit',{method:'POST',headers:{Authorization:'Bearer '+tt,'Content-Type':'application/json'},body:JSON.stringify({writes}),redirect:'error',signal:AbortSignal.timeout(25000)});
+   if(!response.ok)throw Error('HTTP '+response.status);
+   const committed=await response.json();academicWrites=writes.length;
+   if(committed.writeResults?.length!==writes.length||typeof committed.commitTime!=='string')throw Error('Commit requires manual inspection; never retry blindly');
+   const fresh=await list(base+'/students',tt,300,null,committed.commitTime);
+   for(const row of plan.rows)if(!Object.entries(row.fields).every(([k,v])=>eq(fresh.get(row.id)?.[k],v)))throw Error('Postcommit verification requires manual inspection');
+   console.log('VERIFIED V47 ELECTIVE FIELD REPAIR: '+JSON.stringify({students:plan.rows.length,fieldsPerStudent:2,officialMarksWritten:0}));
+  }
+ }else if(apply)throw Error('Migration audit incomplete');
+ console.log('REMAINING MIGRATION AUDIT: '+JSON.stringify({collectionsChecked:Object.keys(result).length,blocked,readTime:stamp,requests,academicWrites,authChecked:false,archiveChecked:false,publicationAuthorized:false}));
  if(blocked.length)process.exitCode=1;
 }
 main().catch(e=>{console.error('STOP: '+(/^HTTP [0-9]{3}$/.test(e.message)?e.message:'scope, credential or inventory guard'));process.exitCode=1});
