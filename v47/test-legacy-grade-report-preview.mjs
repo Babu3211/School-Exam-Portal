@@ -314,3 +314,25 @@ console.log('PASS independent student sheet review preserves full subject valida
   }
  }
  console.log('PASS bidirectional bilingual Settings labels: Classes 6–8, first/second/final, all three ledgers, XLSX, GPA and grade sheet unchanged');
+
+{
+ const klass='10', exam='1st';
+ const catalog=[{id:'english',name:'English',creditHour:4},{id:'opt_a',name:'Optional I Economics',creditHour:4},{id:'opt_b',name:'Optional I Mathematics',creditHour:4},{id:'opt_c',name:'Optional II Computer Science',creditHour:4}].map(s=>({...s,schoolId,class:klass,active:true}));
+ const roster=[{id:'s1',nameEnglish:'Alpha',optionalSubject1:catalog[1].name,optionalSubject2:catalog[3].name},{id:'s2',nameEnglish:'Beta',optionalSubject1:catalog[2].name,optionalSubject2:catalog[3].name},{id:'s3',nameEnglish:'Held',optionalSubject2:catalog[3].name}].map(s=>({...s,schoolId,class:klass,active:true}));
+ const mark=(st,sub)=>{const schema=iemisEntrySchema(klass,'first',sub.name);return {...iemisEntryValues(schema,{values:Object.fromEntries(schema.filter(c=>!c.readonly).map(c=>[c.key,String(c.max)])),isAbsent:false,incompatible:false}),schoolId,class:klass,term:exam,examId:exam,studentId:st.id,subjectId:sub.id,subject:sub.name}};
+ const marks=roster.flatMap((st,i)=>[catalog[0],...(i===0?[catalog[1]]:i===1?[catalog[2]]:[]),catalog[3]].map(sub=>mark(st,sub)));
+ const input={schoolId,school,classNo:klass,term:exam,students:roster,subjects:catalog,records:marks};
+ const review=prepareIndividualLegacySheetReview(input);
+ assert.equal(review.completeRecordCount,2);
+ const first=review.printFor('s1'),second=review.printFor('s2');
+ assert.equal(first.ready,true);assert.match(first.html,/Optional I Economics/);assert.doesNotMatch(first.html,/Optional I Mathematics/);
+ assert.equal(second.ready,true);assert.match(second.html,/Optional I Mathematics/);assert.doesNotMatch(second.html,/Optional I Economics/);
+ assert.equal(review.printFor('s3').ready,false);assert.match(review.printFor('s3').reason,/छनोट प्रमाणित छैन/);
+ const extra=prepareIndividualLegacySheetReview({...input,records:[...marks,mark(roster[0],catalog[2])]});
+ assert.equal(extra.completeRecordCount,1);assert.equal(extra.printFor('s1').ready,false);assert.match(extra.printFor('s1').reason,/छनोट नगरेको/);assert.equal(extra.printFor('s2').ready,true);
+ const incomplete=prepareIndividualLegacySheetReview({...input,records:marks.filter(r=>!(r.studentId==='s1'&&r.subjectId==='opt_a'))});
+ assert.equal(incomplete.printFor('s1').ready,false);assert.match(incomplete.printFor('s1').reason,/Optional I Economics/);
+ assert.throws(()=>prepareLegacyGradeReport({...input,records:roster.flatMap(st=>catalog.map(sub=>mark(st,sub)))}),{code:'smss/elective-roster-required'});
+ assert.throws(()=>legacyGradePreviewExcel(review),/read-only/);
+ console.log('PASS elective-aware individual historical sheets: exact selections, no fabricated marks, unresolved and extra records held, no class export');
+}

@@ -1,3 +1,4 @@
+import {electiveSlotForSubject,reviewElectiveRosters} from './elective-roster-review.mjs';
 // V47 read-only V46 IEMIS Grade Ledger/Sheet adapter.
 // No fallback from raw theory/practical records, no Firestore write.
 import {validateSchoolId} from './school-paths.mjs';
@@ -42,6 +43,11 @@ export function prepareLegacyGradeReport({schoolId,school,classNo,term,examId=te
     typeof sub.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(sub.id)||!key||subs.has(key)||
     typeof sub.name!=='string'||!sub.name.trim()||!Number.isFinite(sub.creditHour)||sub.creditHour<=0||sub.creditHour>20)throw Error('Foreign, inactive or duplicate subject');
   subs.set(key,sub);draftsBySubject[sub.id]=Object.create(null);
+ }
+ // Existing full-grid renderer must not accept fabricated rows for electives.
+ if(['9','10'].includes(String(classNo))&&subjects.some(s=>electiveSlotForSubject(s.name))){
+  const review=reviewElectiveRosters({schoolId,classId:String(classNo),students,subjects});
+  if(!review.summary.complete||review.rows.some(row=>row.count!==students.length))throw Object.assign(Error('Elective report requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
  }
  records=reportSubjectLabels(records,subjects,classNo);
  for(const mark of records){
@@ -120,12 +126,23 @@ export function prepareIndividualLegacySheetReview({schoolId,school,classNo,term
  const byStudent=new Map(),bySubject=new Map(),subjectIds=new Set();
  for(const st of students){
   if(!st||st.schoolId!==schoolId||String(st.class)!==String(classNo)||!isActiveEnrolledStudent(st)||typeof st.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(st.id)||byStudent.has(st.id))throw Error('Foreign, inactive or duplicate student');
-  byStudent.set(st.id,{student:st,marks:[],seen:new Set()});
+  byStudent.set(st.id,{student:st,marks:[],seen:new Set(),expected:null});
  }
  for(const sub of subjects){
   const key=iemisSubjectKey(sub?.name);
   if(!sub||sub.schoolId!==schoolId||String(sub.class)!==String(classNo)||sub.active!==true||!key||bySubject.has(key)||typeof sub.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(sub.id)||subjectIds.has(sub.id)||!Number.isFinite(sub.creditHour)||sub.creditHour<=0||sub.creditHour>20)throw Error('Foreign, inactive or duplicate subject');
   bySubject.set(key,sub);subjectIds.add(sub.id);
+ }
+ // Exact current student selections are available in the migrated records.
+ // For this read-only 2083 historical review, do not invent enrollment,
+ // suppress extra marks, or infer a selection from mark presence.
+ const hasElectives=['9','10'].includes(String(classNo))&&subjects.some(s=>electiveSlotForSubject(s.name));
+ for(const entry of byStudent.values()){
+  if(!hasElectives){entry.expected=subjects;continue}
+  const review=reviewElectiveRosters({schoolId,classId:String(classNo),students:[entry.student],subjects});
+  if(!review.summary.complete){entry.hold='ऐच्छिक विषयको छनोट प्रमाणित छैन। विद्यालयको विद्यार्थी विवरण जाँच्नुहोस्।';continue}
+  const ids=new Set(review.rows.filter(row=>row.studentIds.includes(entry.student.id)).map(row=>row.subjectId));
+  entry.expected=subjects.filter(sub=>ids.has(sub.id));
  }
  records=reportSubjectLabels(records,subjects,classNo);
  for(const mark of records){
@@ -136,12 +153,16 @@ export function prepareIndividualLegacySheetReview({schoolId,school,classNo,term
  }
  const printFor=id=>{
   const entry=byStudent.get(id);if(!entry)throw Error('Student not in selected class');
-  const missing=subjects.filter(sub=>!entry.seen.has(sub.id));
+  if(entry.hold)return {ready:false,html:null,reason:entry.hold};
+  const enrolled=new Set(entry.expected.map(sub=>sub.id));
+  if([...entry.seen].some(subjectId=>!enrolled.has(subjectId)))return {ready:false,html:null,reason:'छनोट नगरेको ऐच्छिक विषयको अङ्क अभिलेख भेटियो। मूल अभिलेख र विषय छनोट जाँच्नुहोस्।'};
+  const missing=entry.expected.filter(sub=>!entry.seen.has(sub.id));
   if(missing.length)return {ready:false,html:null,reason:'सबै विषयका अङ्क पूरा भएका छैनन्। बाँकी विषय: '+missing.map(s=>s.name).join(', ')};
-  // Reuse the complete verified calculation for this student's full subject grid.
-  return prepareLegacyGradeReport({schoolId,school,classNo,term,examId,students:[entry.student],subjects,records:entry.marks}).printFor(id);
+  // Reuse the same complete-grid calculation for this student's exact
+  // enrollment. This does not certify historical enrollment or publish grades.
+  return prepareLegacyGradeReport({schoolId,school,classNo,term,examId,students:[entry.student],subjects:entry.expected,records:entry.marks}).printFor(id);
  };
- return Object.freeze({individualOnly:true,previewOnly:true,writeAuthorized:false,publicationAllowed:false,students,rosterCount:students.length,subjectCount:subjects.length,completeRecordCount:[...byStudent.values()].filter(x=>x.marks.length===subjects.length).length,printFor});
+ return Object.freeze({individualOnly:true,previewOnly:true,writeAuthorized:false,publicationAllowed:false,students,rosterCount:students.length,subjectCount:subjects.length,completeRecordCount:[...byStudent.values()].filter(x=>!x.hold&&x.expected&&x.seen.size===x.expected.length&&x.expected.every(sub=>x.seen.has(sub.id))).length,printFor});
 }
 export function legacyGradePreviewExcel(result,mode='grade'){
  if(result?.previewOnly!==true||result.publicationAllowed!==false||result.writeAuthorized!==false||result.summary?.complete!==true)throw Error('Complete read-only grade preview required');
