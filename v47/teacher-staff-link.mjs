@@ -69,3 +69,23 @@ export async function addLinkedTeacherMember({db,api,actor,schoolId,uid,match,as
  });
  return membership;
 }
+
+// Descriptive UI labels only. Exact existing UID links; never infer a
+// person's identity from ordering, name similarity, or email alone.
+export function verifiedMemberDisplayNames(staff,schoolId){
+ if(!Array.isArray(staff)||staff.length>5000)throw Error('Invalid staff label inventory');
+ const names=new Map(),conflicts=new Set(),ids=new Set();
+ for(const record of staff){
+  if(!record||record.schoolId!==schoolId||typeof record.id!=='string'||ids.has(record.id))throw Error('Invalid staff label scope');
+  schoolDocumentPath(schoolId,'staff',record.id);ids.add(record.id);
+  const refs=[record.authUid,record.firebaseUid,record.userUid,record.uid].filter(v=>v!==undefined&&v!==null&&v!=='');
+  if(!refs.length)continue;
+  const valid=refs.filter(v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v));
+  if(valid.length!==refs.length||new Set(valid).size!==1){for(const uid of valid)conflicts.add(uid);continue}
+  const uid=valid[0],row=v46StaffExcelRow(record),name=String(row[2]||row[1]||'').trim();
+  if(names.has(uid)||!name||name.length>160){conflicts.add(uid);continue}
+  names.set(uid,name);
+ }
+ for(const uid of conflicts)names.delete(uid);
+ return names;
+}
