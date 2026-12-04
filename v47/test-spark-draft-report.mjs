@@ -439,7 +439,8 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  const marks=await loadSparkCommittedReport({...input,configuredMarks:true});
  const grade=await loadSparkCommittedReport({...input,configuredGrade:true});
  assert.equal(marks.committedViewPreview,true);assert.equal(marks.electiveRosterPreview,true);
- assert.deepEqual(grade.summary.rows.map(r=>r.subjects.map(s=>s.subjectId)),[['english','econ'],['english','math']]);
+ // Configured scope is ordered by stable subject document ID, not fixture insertion order.
+ assert.deepEqual(grade.summary.rows.map(r=>r.subjects.map(s=>s.subjectId)),[['econ','english'],['english','math']]);
  assert.deepEqual(grade.summary.rows.map(r=>r.gpa),[4,4]);
  assert.match(grade.ledger.body,/>N\/A<\/td>/);
  assert.doesNotMatch(grade.printFor('s1').html,/Optional I Mathematics/);
