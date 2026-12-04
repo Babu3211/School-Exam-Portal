@@ -411,3 +411,50 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  await assert.rejects(loadSparkDraftReport({...input,configuredGrade:true}),/Missing or outdated private review/);
  console.log('PASS actual reviewed elective Draft reader: exact subjects and student IDs, immutable review and no official publication');
 }
+
+{
+ // Actual committed-reader service with synthetic official read views only.
+ // No school data, Firebase writes, or publication are used.
+ const {loadSparkCommittedReport}=await import('./spark-committed-report.mjs');
+ const {createHash}=await import('node:crypto');
+ const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+ const digest=v=>createHash('sha256').update(JSON.stringify(canonical(v))).digest('hex');
+ const klass='10',exam='1st';
+ for(const k of [...docs.keys()])if(/\/(students|subjects|mark_settings|class_mark_drafts|class_mark_draft_reviews|official_read_views)\//.test(k))docs.delete(k);
+ const catalog=[['english','English',['s1','s2']],['econ','Optional I Economics',['s1']],['math','Optional I Mathematics',['s2']]];
+ for(const [studentId,choice] of [['s1','Optional I Economics'],['s2','Optional I Mathematics']])docs.set(base+'/students/'+studentId,{schoolId,class:klass,active:true,name:studentId,optionalSubject1:choice});
+ const components=[{key:'p',name:'Participation',fullMarks:10},{key:'q',name:'Practical/Project',fullMarks:40},{key:'r',name:'First Term Examination',fullMarks:50}];
+ const viewPath=sid=>base+'/official_read_views/'+createHash('sha256').update(JSON.stringify([klass,sid,exam])).digest('hex');
+ const contentDigest=entries=>digest([{index:0,count:entries.length,firstStudentId:entries[0].studentId,lastStudentId:entries.at(-1).studentId,entries}]);
+ for(const [sid,name,ids] of catalog){
+  const key=klass+'_'+sid+'_'+exam,scope={schoolId,classId:klass,subjectId:sid,examId:exam};
+  docs.set(base+'/subjects/'+sid,{schoolId,class:klass,name,active:true,creditHour:4});
+  docs.set(base+'/mark_settings/'+key,{id:key,...scope,active:true,components});
+  const entries=ids.map(studentId=>({studentId,isAbsent:false,values:{p:10,q:40,r:50},totalObtained:100}));
+  docs.set(viewPath(sid),{format:'smss-v47-official-read-view-v1',...scope,publicationId:'synthetic_'+sid,rosterCount:entries.length,entries,digest:'a'.repeat(64),settingsDigest:digest({...scope,components}),contentDigest:contentDigest(entries)});
+ }
+ const viewer={schoolId,uid:'viewer_test',role:'viewer',active:true};
+ docs.set(base+'/members/'+viewer.uid,viewer);
+ const input={...args,auth:{currentUser:{uid:viewer.uid}},actor:viewer,classNo:klass,term:exam};
+ const marks=await loadSparkCommittedReport({...input,configuredMarks:true});
+ const grade=await loadSparkCommittedReport({...input,configuredGrade:true});
+ assert.equal(marks.committedViewPreview,true);assert.equal(marks.electiveRosterPreview,true);
+ assert.deepEqual(grade.summary.rows.map(r=>r.subjects.map(s=>s.subjectId)),[['english','econ'],['english','math']]);
+ assert.deepEqual(grade.summary.rows.map(r=>r.gpa),[4,4]);
+ assert.match(grade.ledger.body,/>N\/A<\/td>/);
+ assert.doesNotMatch(grade.printFor('s1').html,/Optional I Mathematics/);
+ assert.equal(grade.publicationAllowed,false);
+ const p=viewPath('econ'),original=structuredClone(docs.get(p));
+ docs.set(p,{...original,contentDigest:'0'.repeat(64)});
+ await assert.rejects(loadSparkCommittedReport({...input,configuredGrade:true}),/content digest mismatch/);
+ const wrong=[{...original.entries[0],studentId:'s2'}];
+ docs.set(p,{...original,entries:wrong,contentDigest:contentDigest(wrong)});
+ await assert.rejects(loadSparkCommittedReport({...input,configuredMarks:true}),/Published student roster changed/);
+ docs.set(p,original);
+ docs.delete(p);
+ await assert.rejects(loadSparkCommittedReport({...input,configuredGrade:true}),{code:'smss/report-publication-missing'});
+ docs.set(p,original);
+ docs.set(base+'/students/s2',{...docs.get(base+'/students/s2'),optionalSubject1:''});
+ await assert.rejects(loadSparkCommittedReport({...input,configuredGrade:true}),{code:'smss/elective-roster-required'});
+ console.log('PASS committed elective reader: Viewer read-only, enrollment GPA and sheet, digest/roster/missing-publication denials; no live writes');
+}
