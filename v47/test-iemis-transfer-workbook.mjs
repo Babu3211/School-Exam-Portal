@@ -14,6 +14,7 @@ const schoolId='12345';
 function fixture(classNo,term='1st'){
  const students=[{id:'s1',schoolId,class:classNo,active:true,nameEnglish:'Synthetic Student',studentIemisId:'000123',symbolNo:'001'},{id:'s2',schoolId,class:classNo,active:true,nameEnglish:'Synthetic Absent',studentIemisId:'000124',symbolNo:'002'}];
  const names=classNo==='9'?['OPT.II COMPUTER SCIENCE (3031)','COMP. NEPALI (1021)']:['English','Nepali'];
+ if(classNo==='9')for(const student of students)student.optionalSubject2=names[0];
  const subjects=names.map((name,i)=>({id:'sub'+i,schoolId,class:classNo,active:true,name}));
  const bySubject=new Map(subjects.map(s=>{
   const primary=Number(classNo)<=5,computer=T.subjectKey(s.name)==='computerscience',lower=Number(classNo)<=8||computer;
