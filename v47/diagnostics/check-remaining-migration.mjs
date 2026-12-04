@@ -3,7 +3,7 @@
 // require projection review; differences are not automatically data loss.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {reviewElectiveRosters,electiveSlotForSubject} from '../elective-roster-review.mjs';
+import {reviewElectiveRosters,electiveSlotForSubject,verifiedSubjectRosterCandidate} from '../elective-roster-review.mjs';
 import {planStudentLegacyFieldRepair,selfTestStudentLegacyFieldRepair} from './student-legacy-field-repair-plan.mjs';
 const source='exam-portal-smss-95016',target='smss-exam-portal-v47',sid='300160003';
 const str=x=>({stringValue:x}),scalar=x=>x?.stringValue,active=x=>x?.booleanValue===true;
@@ -78,6 +78,17 @@ function selfTest(){
  assert.equal(checked.summary.complete,true);assert.deepEqual(checked.rows.map(x=>x.count),[1,1,2]);
  assert.equal(reviewElectiveRosters({...scope,students:[{...scope.students[0],optionalSubject1:''}]}).summary.complete,false);
  assert.throws(()=>reviewElectiveRosters({...scope,students:[{...scope.students[0],schoolId:'99999'}]}));
+ const candidate={...scope,expectedStudentIds:['s2','s1'],subjectId:'math'};
+ assert.deepEqual(verifiedSubjectRosterCandidate(candidate),{subjectId:'math',slot:'optionalSubject1',studentIds:['s1'],count:1,writeAuthorized:false});
+ assert.deepEqual(verifiedSubjectRosterCandidate({...candidate,subjectId:'eng'}).studentIds,['s1','s2']);
+ assert.throws(()=>verifiedSubjectRosterCandidate({...candidate,expectedStudentIds:['s1']}),/Class roster changed/);
+ assert.throws(()=>verifiedSubjectRosterCandidate({...candidate,subjectId:'foreign'}),/outside active/);
+ assert.throws(()=>verifiedSubjectRosterCandidate({...candidate,students:[{...scope.students[0],optionalSubject1:''},scope.students[1]]}),/incomplete/);
+ assert.throws(()=>verifiedSubjectRosterCandidate({...candidate,subjects:[...scope.subjects,{...scope.subjects[0],id:'math2'}]}),/incomplete/);
+ assert.throws(()=>verifiedSubjectRosterCandidate({...candidate,students:[{...scope.students[0],optionalSubject1:'Unknown'},scope.students[1]]}),/incomplete/);
+ assert.throws(()=>verifiedSubjectRosterCandidate({...candidate,expectedStudentIds:['s1','s1']}),/Invalid authoritative/);
+ console.log('PASS subject roster candidate rejects missing, ambiguous, foreign and stale membership; no write authorization');
+
  console.log('PASS exact elective scope review, missing selection and tenant guard');
  selfTestStudentLegacyFieldRepair();
  assert.deepEqual(compare(new Map([['a',{name:str('नाम')}],['b',{}]]),new Map([['a',{name:str('नाम'),schoolId:str(sid)}],['c',{}]])),{source:2,target:2,sameId:1,allOriginalFieldsPreserved:1,changedOrMissingFields:0,missingId:1,targetOnly:1});

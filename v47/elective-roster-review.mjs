@@ -40,3 +40,20 @@ export function reviewElectiveRosters({schoolId,classId,students,subjects}){
  const rows=[...catalogue.values()].map(s=>({subjectId:s.id,name:s.name,slot:electiveSlotForSubject(s.name),count:rosters.get(s.id).length,studentIds:rosters.get(s.id).sort()}));
  return {summary,rows};
 }
+
+// Strict subject roster candidate for future Mark Entry / Draft / report
+// integration. Does NOT authorize writes or replace the compact manifest.
+// Never silently use the full class for an unresolved elective.
+export function verifiedSubjectRosterCandidate({subjectId,expectedStudentIds,...scope}){
+ if(!idOK(subjectId)||!Array.isArray(expectedStudentIds)||expectedStudentIds.length<1||
+    expectedStudentIds.length>1500||expectedStudentIds.some(id=>!idOK(id))||
+    new Set(expectedStudentIds).size!==expectedStudentIds.length)throw Error('Invalid authoritative class roster');
+ const review=reviewElectiveRosters(scope);
+ const actual=scope.students.filter(isActiveEnrolledStudent).map(s=>s.id).sort();
+ const expected=[...expectedStudentIds].sort();
+ if(actual.length!==expected.length||actual.some((id,i)=>id!==expected[i]))throw Error('Class roster changed; review required');
+ const row=review.rows.find(s=>s.subjectId===subjectId);
+ if(!row)throw Error('Subject outside active class catalogue');
+ if(!review.summary.complete)throw Error('Elective selection review incomplete');
+ return {subjectId,slot:row.slot,studentIds:[...row.studentIds],count:row.count,writeAuthorized:false};
+}
