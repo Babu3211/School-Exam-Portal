@@ -1503,7 +1503,7 @@ try{
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
     assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
     // School Profile previously exposed a duplicate standalone login form.
-    await page.locator('#verifiedSidebar a[href="./school-settings.html"]').click();
+    await page.locator('#verifiedSidebar').getByRole('link',{name:'School Profile',exact:true}).click();
     await module.locator('#settings').waitFor({state:'visible'});
     await module.locator('#password').waitFor({state:'hidden'});
     assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
