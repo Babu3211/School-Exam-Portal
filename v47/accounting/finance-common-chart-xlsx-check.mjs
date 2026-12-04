@@ -1,3 +1,4 @@
+import {mountCommonChartDemo} from './finance-common-chart-demo-ui.mjs';
 import assert from 'node:assert/strict';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
 import {reviewCommonChartRows,reviewCommonChartFiles,COMMON_MAPPING_HEADERS,COMMON_BUDGET_HEADERS} from './finance-common-chart-review.mjs';
@@ -27,4 +28,21 @@ try{
  await assert.rejects(()=>reviewCommonChartFiles({...files,mappingFile:file(COMMON_MAPPING_HEADERS,[...mappingRows,['expense:festival','salary','','','']])}));
  await assert.rejects(()=>reviewCommonChartFiles({...files,mappingFile:file(COMMON_MAPPING_HEADERS,mappingRows.map((row,i)=>i===0?[...row.slice(0,2),1,...row.slice(3)]:row))}));
  console.log('PASS real XLSX chart import round trip, exact headers, decimal/exponent/short codes and incomplete rows refused; review only');
+ const uiDom=new JSDOM('<main></main>',{url:'http://127.0.0.1:8080/'}),w=uiDom.window,root=w.document.querySelector('main');
+ let made=0,revoked=0,session={schoolId:scope.schoolId,uid:'maker',role:'accountant'};
+ w.URL.createObjectURL=()=> 'blob:chart-'+(++made);w.URL.revokeObjectURL=()=>{revoked++;};
+ const ui=mountCommonChartDemo({root,verifiedSession:async()=>session,loadSnapshot:async()=>({year,syntheticOnly:true})});
+ await ui.show();assert.equal(root.querySelectorAll('a[download]').length,3);
+ for(const k of ['mappingFile','budgetFile'])Object.defineProperty(root.querySelector('[name='+k+']'),'files',{value:[files[k]],configurable:true});
+ for(const k of ['classificationReference','budgetReference','accountingBasisReference'])root.querySelector('[name='+k+']').value=files[k];
+ root.querySelector('form').requestSubmit();
+ for(let i=0;i<100&&!root.textContent.includes('सेटअप समीक्षा तयार भयो');i++)await new Promise(r=>setTimeout(r,20));
+ assert.match(root.textContent,/मिलेका शीर्षक: 4/);assert.match(root.textContent,/00001/);assert.match(root.textContent,/आधिकारिक प्रमाणीकरण तथा स्वीकृति बाँकी/);
+ root.querySelector('[name=budgetReference]').dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal(root.querySelector('table'),null);
+ session={...session,schoolId:'000000002'};root.querySelector('form').requestSubmit();
+ for(let i=0;i<100&&!root.textContent.includes('सेटअप वा अनुमति मिलेन');i++)await new Promise(r=>setTimeout(r,20));
+ assert.match(root.textContent,/सेटअप वा अनुमति मिलेन/);
+ ui.reset();assert.equal(root.querySelector('form').hidden,true);assert.equal(revoked,3);uiDom.window.close();
+ console.log('PASS local chart onboarding form: template links, XLSX review, stale result clearing and school switch denial');
+
 }finally{delete globalThis.DOMParser;dom.window.close();}
