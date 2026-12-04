@@ -997,3 +997,22 @@ html,body{max-width:100%;margin:0}
 /* Keep the V46 school profile as a direct topic, separate from Settings. */
 .verified-school .portal-menu>a[href="./school-settings.html"] .module-icon{flex:none;width:24px;height:24px;margin:0}
 
+/* Unified twelve-topic sidebar: keep every collapsed main topic and Logout
+   inside the compact laptop viewport, without changing the reference colours,
+   icon artwork, finance submenus, or mobile touch targets. Expanded groups
+   remain scrollable through the existing sidebar overflow. */
+@media (min-width:851px) and (max-height:700px){
+ .verified-school #verifiedSidebar{padding:7px}
+ .verified-school #verifiedSidebar>.portal-brand{gap:7px;padding:4px 2px 7px;margin:0 0 3px}
+ .verified-school #verifiedSidebar>.portal-brand .portal-mark{width:34px;height:34px;flex-basis:34px}
+ .verified-school #verifiedSidebar>.portal-menu-label{margin:3px 0;padding:2px 5px}
+ .verified-school #schoolModuleNavigation{gap:1px}
+ .verified-school #schoolModuleNavigation>a,
+ .verified-school #schoolModuleNavigation>details>summary,
+ .verified-school #schoolModuleNavigation>#sidebarLogout{min-height:32px;padding:2px 6px;gap:7px;line-height:1.35}
+ .verified-school #schoolModuleNavigation>a>span.module-icon,
+ .verified-school #schoolModuleNavigation>a>span.sidebar-icon,
+ .verified-school #schoolModuleNavigation>details>summary>span.sidebar-icon,
+ .verified-school #schoolModuleNavigation>#sidebarLogout>span.sidebar-icon{height:26px}
+ .verified-school #verifiedSidebar>.portal-sidebar-foot{margin-top:5px;padding:5px 3px}
+}
