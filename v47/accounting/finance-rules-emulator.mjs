@@ -1,3 +1,5 @@
+import {mountCommonLedgerDemo} from './finance-browser-common-ledger-demo-ui.mjs';
+import {initializeBoundedYear as initializeCommonYear} from './finance-bounded-ordinary.mjs';
 import {mountAtomicDemo} from './finance-browser-atomic-demo-ui.mjs';
 import {createAtomicDemoClient} from './finance-browser-atomic-demo-client.mjs';
 import assert from 'node:assert/strict';
@@ -674,6 +676,32 @@ try{
  await assert.rejects(()=>monthlyHead.readApprovedLedgerEntry({...ledgerReadInput,schoolId:b}));n++;
  await assert.rejects(()=>monthlyHead.readApprovedLedgerEntry({...ledgerReadInput,monthId:newSalary.monthId+'-r1'}));n++;
  console.log('PASS direct common ledger source reads: approved salary, bank and selected funds via server SDK, scope and duplicate checks; incomplete selections explicitly bounded');
+ const reportDom=new JSDOM('<div id="common"></div>',{url:'http://127.0.0.1:8080/'});
+ const reportRoot=reportDom.window.document.querySelector('#common'),w=reportDom.window;
+ let issued=0,revoked=0,reportBlob=null;
+ w.URL.createObjectURL=b=>{reportBlob=b;return 'blob:synthetic-'+(++issued);};w.URL.revokeObjectURL=()=>{revoked++;};
+ const commonAccounts=[['bank','bank'],['salary','expense'],['epf','liability'],['tax','liability'],['capital','equity']].map(([id,type])=>({id,type,name:id,schoolId:a,active:true}));
+ const commonScope={schoolId:a,fiscalYear:'2083/84'};
+ const commonYear=initializeCommonYear({...commonScope,asOf:'2084-03-30',accounts:commonAccounts,opening:[{...commonScope,accountId:'bank',debitPaisa:10000000,creditPaisa:0},{...commonScope,accountId:'capital',debitPaisa:0,creditPaisa:10000000}],budgets:[{...commonScope,accountId:'salary',approvedPaisa:9000000}]});
+ const mappingRow=(role,accountId,economicCode=null,fundingSourceId=null)=>({role,accountId,economicCode,fundingSourceId,evidenceReference:'Synthetic mapping'});
+ const commonChart={...commonScope,basis:'school-cash-payment',classificationReference:'Synthetic classification',budgetReference:'Synthetic budget',accountingBasisReference:'Synthetic basis',accounts:commonAccounts.filter(x=>x.type!=='equity').map(x=>({accountId:x.id,schoolId:a,type:x.type,active:true})),mappings:[mappingRow('expense:basePlusGrade','salary','00001','grant'),mappingRow('expense:dearness','salary','00002','grant'),mappingRow('expense:pfEmployer','salary','00003','grant'),mappingRow('bank:netSalary','bank'),mappingRow('bank:remit:epf','bank'),mappingRow('payable:epf','epf'),mappingRow('payable:tax','tax')],budgets:['00001','00002','00003'].map(economicCode=>({accountId:'salary',economicCode,fundingSourceId:'grant',availablePaisa:3000000,evidenceReference:'Synthetic allocation'}))};
+ let reportSession={schoolId:a,uid:'head-1',role:'approver'};
+ const reportUI=mountCommonLedgerDemo({root:reportRoot,client:monthlyHead,verifiedSession:async()=>reportSession,loadSnapshot:async()=>({syntheticOnly:true,year:commonYear,chart:commonChart}),loadSelection:async()=>[ledgerReadInput]});
+ await reportUI.show();
+ const reportSelect=reportRoot.querySelector('select');reportSelect.value='trial';
+ reportRoot.querySelector('form').requestSubmit();
+ for(let i=0;i<250&&reportRoot.querySelector('a').hidden&&!reportRoot.textContent.includes('पुष्टि भएन');i++)await new Promise(r=>setTimeout(r,20));
+ assert.equal(reportRoot.querySelector('a').hidden,false);assert.match(reportRoot.querySelector('a').download,/preview-common-trial/);assert.ok(reportBlob);n+=3;
+ assert.deepEqual([...new Uint8Array(await reportBlob.arrayBuffer()).slice(0,4)],[80,75,3,4]);n++;
+ reportSelect.value='budget';reportSelect.dispatchEvent(new w.Event('change'));
+ assert.equal(reportRoot.querySelector('a').hidden,true);assert.equal(revoked,1);n+=2;
+ reportSession={...reportSession,schoolId:b};reportRoot.querySelector('form').requestSubmit();
+ for(let i=0;i<250&&!reportRoot.textContent.includes('पुष्टि भएन');i++)await new Promise(r=>setTimeout(r,20));
+ assert.match(reportRoot.textContent,/पुष्टि भएन/);assert.equal(issued,1);n+=2;
+ reportUI.reset();assert.equal(reportRoot.querySelector('form').hidden,true);n++;
+ reportDom.window.close();
+ console.log('PASS local common ledger Excel UI using approved emulator reads, native link preparation, report change revocation and changed-school denial');
+
 
  const atomicDom=new JSDOM('<div id="atomic"></div>',{url:'http://127.0.0.1:8080/'});
  const atomicRoot=atomicDom.window.document.querySelector('#atomic');
