@@ -81,6 +81,7 @@ export function previewV46IemisStudentImport({rows,schoolId,existingIemisIds=[],
   else if(studentName.length<2||studentName.length>160)errors.push('Student name must be 2–160 characters');
   if(studentIemisId.length>128)errors.push('Student IEMIS ID exceeds 128 characters');
   if(admissionNo.length>128)errors.push('Admission Number exceeds 128 characters');
+  for(const [header,max] of Object.entries({'School':500,'Class':80,'S.N':30,'Age':30,'Is Transferred':80}))if(excelData[header].length>max)errors.push(header+' exceeds '+max+' characters');
   for(const header of ['Student Name in Nepali','Gender','Father Name','Mother Name','Section','Permanent Address','Temporary Address','DOB','Date of Birth (A.D.)','Mother Tongue','Disability Type','Guardian Name','Guardian Contact Number','Symbol Number','Birth Registration Number','NEB Registration Number','Year']){
    if(excelData[header].length>500)errors.push(header+' exceeds 500 characters');
   }

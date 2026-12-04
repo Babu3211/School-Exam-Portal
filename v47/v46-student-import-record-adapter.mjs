@@ -17,7 +17,7 @@ export function adaptVerifiedV46StudentImport(plan){
   const record={schoolId:plan.schoolId,name,class:className};
   if(studentIemisId)record.studentIemisId=studentIemisId;
   if(admissionNo)record.admissionNo=admissionNo;
-  const fields={'Student Name in Nepali':'studentNameNepali','Gender':'gender','Father Name':'fatherName','Mother Name':'motherName','Section':'section','Permanent Address':'permanentAddress','Temporary Address':'temporaryAddress','DOB':'dob','Date of Birth (A.D.)':'dobAD','Mother Tongue':'motherTongue','Disability Type':'disabilityType','Guardian Name':'guardianName','Guardian Contact Number':'phone','Symbol Number':'symbolNo','Birth Registration Number':'birthRegistrationNo','NEB Registration Number':'nebRegNo','Year':'sourceYear'};
+  const fields={'Student Name in Nepali':'studentNameNepali','Gender':'gender','Father Name':'fatherName','Mother Name':'motherName','Section':'section','Permanent Address':'permanentAddress','Temporary Address':'temporaryAddress','DOB':'dob','Date of Birth (A.D.)':'dobAD','Mother Tongue':'motherTongue','Disability Type':'disabilityType','Guardian Name':'guardianName','Guardian Contact Number':'phone','Symbol Number':'symbolNo','Birth Registration Number':'birthRegistrationNo','NEB Registration Number':'nebRegNo','Year':'sourceYear','IEMIS Code':'iemisCode','School':'school','Class':'sourceClass','S.N':'sourceSerialNo','Age':'age','Is Transferred':'isTransferred'};
   for(const [column,key] of Object.entries(fields)){const v=text(row,column);if(v)record[key]=v}
   return Object.freeze(record);
  }));
