@@ -1,3 +1,4 @@
+import {mountReferenceMasterImport} from './salary-reference-import-ui.mjs';
 import {mountReferenceScaleTable} from './salary-reference-scale-ui.mjs';
 import {REFERENCE_MASTER_HEADERS,REFERENCE_REPORT_HEADERS,referenceMasterTemplate,readReferenceMasterPreview} from './salary-reference-layout.mjs';
 import {transitionChartDraft} from './finance-common-chart-draft.mjs';
@@ -63,6 +64,19 @@ try{
  assert.equal(master.rows[0].temporaryAppointmentDate,'2083-04-01');
  assert.equal(master.rows[0].referenceNumber,'00001');assert.equal(master.rows[0].pan,'000000005');assert.equal(master.rows[0].bankAccount,'000000000006');
  assert.equal(master.staffReplacementAllowed,false);
+ const importRoot=dom.window.document.createElement('section'),importPanel=mountReferenceMasterImport(importRoot);
+ await importPanel.preview(file(REFERENCE_MASTER_HEADERS,[masterRow]));
+ assert.equal(importRoot.querySelectorAll('tbody tr').length,1);
+ assert.equal(importRoot.querySelectorAll('thead th').length,27);
+ assert.match(importRoot.textContent,/000000000006/);
+ assert.match(importRoot.textContent,/कुनै विवरण सुरक्षित भएको छैन/);
+ await importPanel.preview(file([...REFERENCE_MASTER_HEADERS].reverse(),[masterRow]));
+ assert.equal(importRoot.querySelector('table'),null);
+ assert.match(importRoot.textContent,/Excel शीर्षक/);
+ const pending=importPanel.preview(file(REFERENCE_MASTER_HEADERS,[masterRow]));importPanel.clear();await pending;
+ assert.equal(importRoot.querySelector('table'),null);
+ importPanel.destroy();
+ console.log('PASS reference salary Excel panel preview, invalid header and cancelled pending parse');
  await assert.rejects(()=>readReferenceMasterPreview(file(REFERENCE_MASTER_HEADERS,[masterRow.map((v,i)=>i===25?6:v)])),/text cells/);
  await assert.rejects(()=>readReferenceMasterPreview(file([...REFERENCE_MASTER_HEADERS].reverse(),[masterRow])));
  assert.equal(REFERENCE_REPORT_HEADERS.epf.length,7);assert.equal(REFERENCE_REPORT_HEADERS.insurance.length,5);assert.equal(REFERENCE_REPORT_HEADERS.tax.length,7);
