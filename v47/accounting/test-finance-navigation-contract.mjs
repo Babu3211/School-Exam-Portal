@@ -11,8 +11,14 @@ const mainAccounting=capture(index,/href="\.\/accounting\/dashboard-preview\.htm
 const salaryNav=salaryHtml.match(/<nav id="salarySubmenu"[\s\S]*?<\/nav>/)[0];
 const salary=capture(salaryNav,/data-salary-view="([^"]+)"/g);
 unique(salary);unique(mainAccounting);
-const referenceRoutes=['reference-dashboard','staff','scale','reference-import','monthly','salary-sheet','monthly-advance','paid-period','restricted-epfFatwari','restricted-insuranceFatwari','reference-cit','reference-tds','bank-letter','reference-school','reference-backup'];
+const referenceRoutes=['staff','scale','reference-import','monthly','salary-sheet','monthly-advance','paid-period','restricted-epfFatwari','restricted-insuranceFatwari','reference-cit','reference-tds','bank-letter','reference-backup'];
 assert.deepEqual(mainSalary,referenceRoutes);
+// Shared portal dashboard/profile are not duplicated in salary navigation.
+assert.equal(mainSalary.length,13);
+assert.match(salaryJs,/function openDefault\(\)\{salaryView\('staff',false\);\}/);
+assert.match(index,/Salary Scale Setup<span lang="ne" class="salary-menu-ne">तलबमान निर्धारण/);
+assert.match(salaryJs,/scale:\['Salary Scale Setup','तलबमान निर्धारण'\]/);
+assert.doesNotMatch(index,/Salary Scale Settings<span/);
 assert.match(salaryJs,/salaryMenu\.replaceChildren\(primary,forms\)/);
 assert.match(salaryJs,/const routes=new Map\(\[\.\.\.legacyRoutes,\.\.\.visibleRoutes\]\)/);
 const primarySource=salaryJs.match(/const primaryRoutes=\[([\s\S]*?)\];/)[1],formsSource=salaryJs.match(/const formRoutes=\[([\s\S]*?)\];/)[1];
