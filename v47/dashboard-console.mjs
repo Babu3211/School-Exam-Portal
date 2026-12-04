@@ -28,7 +28,16 @@ document.addEventListener('pointerdown',event=>{if($('verifiedSidebar').classLis
 let auth,authSdk,db,api,verified=null,busy=false,checkingLink=false,lastActivity=Date.now();
 const foregroundStatsGate=createForegroundStatsGate();
 const activityGate=createActivityGate();
-let activityRequest=0,workRequest=0,workSession=null,sessionStartedAt=null;
+let activityRequest=0,workRequest=0,workSession=null,sessionStartedAt=null,workObserver=null;
+function stopWorkObserver(){workObserver?.disconnect();workObserver=null;}
+function loadWorkWhenNear(selected){
+ if(selected.role!=='school_admin'||workSession===selected||workObserver)return;
+ const start=()=>{if(verified!==selected||auth?.currentUser?.uid!==selected.uid||workSession===selected)return;stopWorkObserver();$('progressLoad').click();};
+ if(typeof IntersectionObserver!=='function'){start();return;}
+ // Prefetch as the detailed work section approaches the viewport; skip expensive reads if the user opens a module first.
+ workObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))start();},{rootMargin:'250px'});
+ workObserver.observe($('schoolWorkProgress'));
+}
 async function noteDashboardActivity(){
  const selected=verified;
  if(!selected||!activityGate.claim({schoolId:selected.schoolId,uid:selected.uid,now:Date.now(),visible:!document.hidden}))return;
@@ -134,16 +143,17 @@ function lock(){
  const roleLabel=verified?.role==='school_admin'?'School Admin':verified?.role==='teacher'?'Teacher':'Viewer';
  $('dashboardSchoolNepali').textContent=verified?.profile?.nameNepali??'';
  $('dashboardSchoolEnglish').textContent=verified?.profile?.nameEnglish??'';
+ $('sidebarSchoolName').textContent=verified?.profile?.nameEnglish||'SMSS Exam Portal';
  $('dashboardSchoolAddress').textContent=[verified?.profile?.addressNepali,verified?.profile?.addressEnglish].filter(Boolean).join(' · ');
  $('dashboardRole').textContent=signedIn?roleLabel:'';
  $('dashboardBuild').textContent=signedIn?$('portalBuild').textContent.replace(/^Build\s*/i,'· '):'';
- $('sidebarMarksEntry').textContent=verified?.role==='teacher'?'Assigned Class Marks — Draft':verified?.role==='viewer'?'Marks Entry — Read-only':'Marks Entry — Class Draft / Review';
  for(const tile of document.querySelectorAll('.quick-action[href="./marks-entry.html"]')){const state=tile.querySelector('.tile-state');if(state)state.textContent=verified?.role==='teacher'?'Assigned Class / Draft':verified?.role==='viewer'?'Read-only':'Class Draft / Review';tile.setAttribute('aria-label',verified?.role==='teacher'?'Marks Entry (Assigned Class Draft)':verified?.role==='viewer'?'Marks Entry (Read-only)':'Marks Entry (Class Draft / Review)');}
+ $('sidebarMarksEntry').textContent=verified?.role==='teacher'?'Assigned Class Marks — Draft':verified?.role==='viewer'?'Marks Entry — Read-only':'Marks Entry — Class Draft / Review';
  const displayName=auth?.currentUser?.uid===verified?.uid&&typeof auth?.currentUser?.displayName==='string'?auth.currentUser.displayName.trim().slice(0,100):'';
  $('dashboardGreeting').textContent=signedIn?'नमस्ते '+(displayName||roleLabel)+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।':'';
  $('dashboardWelcome').textContent='Welcome to Exam Management Portal';
  const bs=todayAssessmentDate2083();$('dashboardToday').textContent=signedIn?(bs?bs+' B.S.':nepalGregorianDate()+' A.D.'):'';
- if(!signedIn){sessionStartedAt=null;workSession=null}
+ if(!signedIn){sessionStartedAt=null;workSession=null;stopWorkObserver()}
  else if(!sessionStartedAt)sessionStartedAt=new Date();
  $('currentSessionActivity').textContent=signedIn?roleLabel+' (You) — Login':'—';
  $('currentSessionTime').textContent=signedIn?new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kathmandu',hour:'2-digit',minute:'2-digit'}).format(sessionStartedAt):'';
@@ -209,6 +219,8 @@ function clear(){activityRequest++;$('recentActivityCard').hidden=true;$('recent
 async function refreshStats(){
  if(!verified||!api||!db||!auth)return;
  const selected=verified,request=++statsRequest;
+ // Manual refresh and first login are immediate; only duplicate automatic refreshes are throttled.
+ foregroundStatsGate.seed({schoolId:selected.schoolId,uid:selected.uid,now:Date.now()});
  $('dashboardRefreshStats').disabled=true;
  resetMetricCards();
  $('dashboardStats').textContent='विद्यालयका विवरण पढिँदैछन्…';
@@ -276,9 +288,8 @@ async function refreshStats(){
    }catch(e){if(request===statsRequest&&verified===selected)$('assessmentCountStatus').textContent='मूल्याङ्कन संख्या उपलब्ध भएन: '+neError(e)}
   }
   assertSession();
-  // Offline heartbeat must not block the aggregate refresh button.
-  void showRecentActivity();
-  if(selected.role==='school_admin'&&workSession!==selected){workSession=selected;$('progressLoad').click()}
+  // One activity count after the optional heartbeat; neither blocks the main dashboard.
+  if(selected.role==='school_admin'&&workSession!==selected)loadWorkWhenNear(selected);
   void noteDashboardActivity().then(()=>{if(request===statsRequest&&verified===selected)void showRecentActivity()});
  }catch(error){
   if(request===statsRequest&&verified===selected)
@@ -367,9 +378,9 @@ async function expireIdle(){
 setInterval(()=>{void expireIdle()},30*1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void expireIdle()});
 // No recurring aggregate polling: a verified tab rechecks after returning from
-// another tab/window, at most once per minute, preserving Firebase Spark quota.
+// another tab/window, at most once per five minutes, preserving Firebase Spark quota.
 async function refreshOnForeground(){
- if(document.hidden||!verified||!auth?.currentUser)return;
+ if(document.hidden||!verified||!auth?.currentUser||$('dashboardRefreshStats').disabled)return;
  const selected=verified;
  if(auth.currentUser.uid!==selected.uid){void expireIdle();return}
  if(!foregroundStatsGate.shouldRefresh({
@@ -490,6 +501,7 @@ for(const id of ['progressClass','progressTerm','progressDate'])$(id).onchange=r
 $('progressLoad').onclick=async()=>{
  const selected=verified,request=++workRequest,classId=$('progressClass').value,term=$('progressTerm').value,date=$('progressDate').value;
  if(selected?.role!=='school_admin')return;
+ workSession=selected;stopWorkObserver();
  const check=()=>{if(workRequest!==request||verified!==selected||auth?.currentUser?.uid!==selected.uid||classId!==$('progressClass').value||term!==$('progressTerm').value||date!==$('progressDate').value)throw Error('Selection changed')};
  $('progressLoad').disabled=true;clearAttendanceSummary();$('markProgressRows').replaceChildren();$('attendanceProgressRows').replaceChildren();$('progressStatus').textContent='अभिलेख जाँच हुँदैछ…';
  try{

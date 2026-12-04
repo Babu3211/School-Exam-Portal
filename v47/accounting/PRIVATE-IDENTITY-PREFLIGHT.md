@@ -1,0 +1,7 @@
+# Private finance identity preflight (read-only, not live activation)
+
+This tool provides a production-targeted read-only identity check, separate from the emulator. No real school was checked during development. On an authorized private computer with the existing V47 Admin SDK and appropriately scoped Application Default Credentials, supply a short-lived Firebase ID token from each of two distinct authorized accounts and the exact school ID/year via a protected local stdin file. Never send ID tokens in chat, GitHub, screenshots or command-line arguments; do not use a public runner. The tool rejects CI, emulator configuration and wrong projects, checks both token revocation states, reads only the school's root, two existing finance grants and fiscal-year root in a read-only transaction, and prints only status flags. It does not create grants, a ledger, or prove the existing year is production-ready.
+
+    V47_FIREBASE_PROJECT_ID=smss-exam-portal-v47 node v47-runtime/finance-identity-preflight.mjs < /private/path/identity-input.json
+
+Private input keys: schoolId, fiscalYear (2083/84), makerToken, approverToken. Remove temporary token material securely after use. Do not obtain or share another person's password. The two people must independently authorize their own participation. This is not a deployment, production operator, approval, or a permission to write. Exact quota, fiscal policy, actual private execution host and backup/restore acceptance remain separate gates.

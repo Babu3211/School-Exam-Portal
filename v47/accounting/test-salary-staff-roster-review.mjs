@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {reviewSalaryStaffRoster} from './salary-staff-roster-review.mjs';
+const schoolId='000000031';
+const doc=(id,fields={})=>({id,data:{schoolId,staffId:id,nameEnglish:'Synthetic '+id,status:'कार्यरत',phone:'DO NOT COPY',email:'private@example.test',...fields}});
+const run=(staffDocuments,existingPayrollStaff=[],extra={})=>reviewSalaryStaffRoster({schoolId,staffDocuments,existingPayrollStaff,completeSnapshot:true,...extra});
+const old={id:'old',schoolId,name:'Synthetic old',active:true};
+let r=run([doc('old'),doc('new',{appointmentType:'बाल विकास सहजकर्ता'}),doc('legacy',{nameEnglish:'',nameEn:'Legacy English',name:'नमुना',status:'active'})],[old]);
+assert.equal(r.sourceCount,3);assert.deepEqual(r.unchanged,['old']);assert.deepEqual(r.missing.map(x=>x.id),['new','legacy']);assert.equal(r.missing[1].name,'Legacy English');assert.equal(r.missing[0].appointment,'ecd');assert.deepEqual(r.appointmentReview,['old','legacy']);assert.ok(r.readyForIndependentReview);assert.equal(r.writeAuthorized,false);assert.equal(r.postingAuthorized,false);assert.ok(!JSON.stringify(r).includes('private@example.test'));assert.ok(!JSON.stringify(r).includes('DO NOT COPY'));
+r=run([doc('a',{staffId:'EMP1'}),doc('b',{staffId:'emp1'}),doc('c',{status:undefined}),doc('d',{active:false}),doc('e',{staffId:''}),doc('f',{nameEnglish:'',nameEn:'',name:''}),doc('old',{nameEnglish:'Changed'})],[old,{id:'legacy-alias',schoolId,name:'Unlinked',active:true}]);
+assert.equal(r.eligible.length,0);assert.equal(r.review.length,7);assert.deepEqual(r.review[0].reasons,['duplicate_employee_id']);assert.deepEqual(r.review[2].reasons,['employment_status_review']);assert.deepEqual(r.unlinked,['legacy-alias']);assert.equal(r.readyForIndependentReview,false);
+assert.throws(()=>run([doc('a',{schoolId:'000000032'})]));assert.throws(()=>run([doc('a'),doc('a')]));assert.throws(()=>run([],[],{completeSnapshot:false}));assert.throws(()=>run(Array.from({length:201},(_,i)=>doc('a'+i))));assert.throws(()=>run([],[{...old,schoolId:'000000032'}]));assert.throws(()=>run([],[old,old]));
+r=run(Array.from({length:200},(_,i)=>doc('teacher'+i)));assert.equal(r.missing.length,200);assert.equal(r.approved,false);assert.equal(r.paymentAuthorized,false);
+console.log('PASS salary roster review: existing/new, legacy names, duplicate IDs, inactive/unknown status, unlinked profiles, 200 staff, tenant isolation, no writes');

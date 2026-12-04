@@ -23,7 +23,7 @@ assert.match(js,/verifySchoolSession\(\{schoolId:current\.schoolId,uid:current\.
 // as the existing dashboard. A decorative href alone is not access control.
 assert.match(html,/class="portal-sidebar"/);
 assert.match(html,/aria-label="Quick Menu"/);
-for(const name of ['Dashboard','Student Record','Student Information','Teacher | Staff','Attendance','Marks Entry','Reports','Manage Exam','Assessment (Class 1–5)','School Settings','Data Import/Export','Help &amp; Guide','Logout','Grade Ledger (Preview)','Grade Sheet (Preview)'])
+for(const name of ['Home','School Profile','Student Record','Manage Exam','Teacher | Staff','Reports','Settings','Data Import/Export','Help &amp; Guide','Logout','Grade Ledger (Preview)','Grade Sheet (Preview)'])
  assert.ok(html.includes(name),'Dashboard navigation missing: '+name);
 for(const route of ['students.html','attendance.html','staff.html','exams.html','marks-entry.html','grade-ledger.html','grade-sheet.html','school-settings.html']){
  const matches=[...html.matchAll(new RegExp('<a([^>]*?)href="\\./'+route.replace('.','\\.')+'"','g'))];
@@ -98,7 +98,33 @@ for(const id of ['dashboardClassAnalytics','dashboardCurrentAttendance','recentA
 const originalOrder=['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'];
 assert.ok(originalOrder.every((id,i)=>i===0||html.indexOf('id="'+id+'"')>html.indexOf('id="'+originalOrder[i-1]+'"')),'V46 panel order followed by V47 additional panels');
 assert.equal((html.match(/class="module-icon icon-/g)??[]).length,16);
-assert.equal((html.match(/class="sidebar-icon"/g)??[]).length,9);
+// Preserve the original academic navigation and access checks. Finance now has
+// two mutually exclusive native disclosures instead of two single links.
+const financeGroups=[
+ {id:'salaryMenu',title:'Salary Setup',file:'salary-setup-preview.html',hashes:["#reference-dashboard","#staff","#scale","#reference-import","#monthly","#salary-sheet","#monthly-advance","#paid-period","#restricted-epfFatwari","#restricted-insuranceFatwari","#reference-cit","#reference-tds","#bank-letter","#reference-school","#reference-backup"]},
+ {id:'accountingMenu',title:'Accounting',file:'dashboard-preview.html',hashes:["#entry","#entry-income","#entry-expense","#entry-advance-issue","#entry-advance-settlement","#entry-deposit-receive","#entry-deposit-refund","#review","#import","#reports","#report-voucher","#report-voucherIncome2076","#report-voucherExpense2076","#report-cash","#report-ledger","#report-budget","#report-advance","#report-advanceLedger","#report-deposit","#report-depositLedger","#income-expense","#report-monthlyIncome","#report-monthlyExpense","#report-incomeExpense","#report-trial","#report-balanceSheetDraft","#audit","#bank","#inventory","#payroll","#settings"]}
+];
+let academicHtml=html,lastGroup=-1;
+for(const g of financeGroups){
+ const groups=[...html.matchAll(new RegExp('<details id="'+g.id+'" name="financeNavigation">[\\s\\S]*?<\\/div><\\/details>','g'))];
+ assert.equal(groups.length,1,'Exactly one '+g.title+' disclosure');
+ const group=groups[0][0],summary=group.match(/<summary>[\s\S]*?<\/summary>/)?.[0];
+ assert.ok(summary);assert.match(summary,/class="sidebar-icon" data-quick-icon="other"/);assert.ok(summary.endsWith(g.title+'</summary>'));
+ assert.ok(group.includes('class="portal-submenu"'));
+ const links=[...group.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map(m=>m[0]);
+ assert.equal(links.length,g.hashes.length);
+ if(g.id==='salaryMenu'){assert.doesNotMatch(group,/Additional Settings|थप सेटिङ/);const categories=[...group.matchAll(/<details class="salary-subgroup" open><summary>[\s\S]*?<\/summary>([\s\S]*?)<\/details>/g)];assert.equal(categories.length,2);assert.deepEqual(categories.map(m=>(m[1].match(/<a\b/g)??[]).length),[8,7]);for(const link of links){assert.doesNotMatch(link,/<a\s+hidden\b/);assert.match(link,/<span lang="ne" class="salary-menu-ne">[^<]*[\u0900-\u097f]/);}}
+ if(g.id==='accountingMenu'){assert.doesNotMatch(group,/Accounting Dashboard|लेखा ड्यासबोर्ड/);for(const link of links){assert.match(link,/>[A-Za-z][^<]*<span lang="ne" class="accounting-menu-ne">[^<]*[\u0900-\u097f][^<]*<\/span><\/a>/,'English and Nepali label required');}const subgroups=[...group.matchAll(/<details class="accounting-subgroup" name="accountingCategories"(?: open)?><summary><span class="accounting-group-title">([^<]+)<span lang="ne" class="accounting-menu-ne">([^<]+)<\/span><\/span><\/summary>([\s\S]*?)<\/details>/g)];assert.equal(subgroups.length,4);assert.deepEqual(subgroups.map(m=>(m[3].match(/<a\b/g)??[]).length),[9,11,8,3]);assert.equal((group.match(/name="accountingCategories" open/g)??[]).length,1);}
+ for(const [i,link] of links.entries()){
+  assert.match(link,/data-school-module\b/);assert.match(link,/data-required-role="school_admin"/);assert.match(link,/aria-disabled="true"/);assert.match(link,/tabindex="-1"/);assert.match(link,/class="locked"/);
+  assert.ok(link.includes('href="./accounting/'+g.file+g.hashes[i]+'"'),'Missing exact guarded destination '+g.hashes[i]);
+ }
+ assert.equal((html.match(new RegExp('href="\\./accounting/'+g.file.replace('.','\\.')+'(?:#[^"]*)?"','g'))??[]).length,g.hashes.length);
+ const position=html.indexOf(group),nav=html.indexOf('id="schoolModuleNavigation"');assert.ok(position>nav&&position<html.indexOf('</nav>',nav)&&position>lastGroup);lastGroup=position;academicHtml=academicHtml.replace(group,'');
+}
+assert.equal((html.match(/class="sidebar-icon"/g)??[]).length,11);
+assert.equal((academicHtml.match(/class="sidebar-icon"/g)??[]).length,9);
+console.log('PASS two independent admin-gated finance disclosures, all 46 exact submenu routes, all existing academic destinations retained');
 assert.doesNotMatch(html,/<span class="module-icon[^>]*><svg/);
 for(const icon of ['⚡','🏫','🎓','📝','👩‍🏫','✍️','📅','📈','⚙️','📋','📊'])assert.ok(html.includes(icon),'Missing familiar icon '+icon);
 console.log('PASS familiar V46 emoji icons; compact V47 layout and access guards retained');
@@ -124,11 +150,36 @@ assert.match(html,/id="mobileMenuToggle"[^>]*\bhidden\b/);assert.match(readFileS
  console.log('PASS scoped optional school photo, no external URL, logout reset and bounded session load');
 }
 
-assert.deepEqual([...html.matchAll(/class="sidebar-icon" data-quick-icon="([^"]+)"/g)].map(m=>m[1]),["1","3","6","4","9","10","other","other","other"]);console.log('PASS shared Quick Access artwork mappings');
+assert.deepEqual([...academicHtml.matchAll(/class="sidebar-icon" data-quick-icon="([^"]+)"/g)].map(m=>m[1]),['1','3','6','4','9','10','other','other','other']);console.log('PASS shared Quick Access artwork mappings');
 
 const statSection=html.slice(html.indexOf('id="dashboardMetricCards"'),html.indexOf('class="dashboard-lower-grid"'));
 const statOrder=['data-metric="students"','data-metric="staff"','id="dashboardActiveClassCount"','data-metric="exams"','data-metric="subjects"'];
 assert.ok(statOrder.every((id,i)=>statSection.includes(id)&&(i===0||statSection.indexOf(id)>statSection.indexOf(statOrder[i-1]))),'V46 four original metrics first; V47 Subjects retained');
+
+const sidebar=html.slice(html.indexOf('<nav id="schoolModuleNavigation"'),html.indexOf('</nav>',html.indexOf('<nav id="schoolModuleNavigation"')));
+const ordered=['class="portal-home"','href="./school-settings.html"','id="studentRecordMenu"','id="manageExamMenu"','id="teacherStaffMenu"','id="reportsMenu"','id="salaryMenu"','id="accountingMenu"','id="settingsMenu"','id="dataTransferMenu"'];
+assert.ok(ordered.every((tag,i)=>sidebar.includes(tag)&&(!i||sidebar.indexOf(tag)>sidebar.indexOf(ordered[i-1]))));
+const examMenu=sidebar.match(/<details id="manageExamMenu">[\s\S]*?<\/details>/)[0];
+for(const route of ['subjects.html','marks-entry.html','primary-assessment.html','mark-ledger.html','grade-ledger.html','grade-sheet.html','mark-entry-ledger.html','exams.html','teacher-assigned-class.html','teacher-draft-review.html','question-paper.html'])assert.ok(examMenu.includes('href="./'+route+'"'));
+assert.match(html,/id="sidebarSchoolName"/);
+assert.match(js,/sidebarSchoolName'\)\.textContent=verified\?\.profile\?\.nameEnglish/);
+const v46css=readFileSync(new URL('./dashboard-layout.css',import.meta.url),'utf8');
+assert.match(v46css,/portal-sidebar\{background:#fff;color:#3e465b/);
+assert.match(v46css,/portal-menu>details\[open\]>summary/);
+assert.match(v46css,/portal-submenu>a::before\{content:"•"/);
+console.log('PASS V46 navigation order, inline disclosure and bullets, scoped school identity, all guarded V47 exam and finance destinations');
+
+assert.match(sidebar,/<details id="salaryMenu" name="financeNavigation"><summary><span class="sidebar-icon" data-quick-icon="other" aria-hidden="true">💵<\/span>Salary Setup/);
+assert.match(sidebar,/<details id="accountingMenu" name="financeNavigation"><summary><span class="sidebar-icon" data-quick-icon="other" aria-hidden="true">🧾<\/span>Accounting/);
+assert.match(v46css,/#schoolModuleNavigation \.portal-submenu>a,/);
+assert.match(v46css,/color:#2866a6/);
+console.log('PASS matching native finance icons and scoped medium-blue submenu topics');
+
+assert.equal((sidebar.match(/class="finance-menu-icon"/g)??[]).length,46);
+for(const link of sidebar.matchAll(/<a\b[^>]*href="\.\/accounting\/[^"]+"[^>]*>[\s\S]*?<\/a>/g))assert.equal((link[0].match(/class="finance-menu-icon"/g)??[]).length,1);
+assert.match(v46css,/#schoolModuleNavigation #salaryMenu \.salary-subgroup>a::before,/);
+assert.match(v46css,/#schoolModuleNavigation \.finance-menu-icon/);
+console.log('PASS all 46 expanded dashboard finance topics have matching icons and bilingual labels');
 
 const {teacherRouteAllowed,readTeacherDashboardDuties}=await import('./teacher-dashboard-duties.mjs');
 const attendance=[{classId:'6',subjectId:'attendance'}],marks=[{classId:'9',subjectId:'math'}],primary=[{classId:'4',subjectId:'math'}];
@@ -152,7 +203,6 @@ assert.match(html,/id="dashboardReleaseNotice"[^>]*role="note"/);
 assert.match(html,/id="sidebarMarksEntry"/);
 
 // V46 familiar navigation order; keep existing V47 destinations and access gates.
-const sidebar=html.slice(html.indexOf('<nav id="schoolModuleNavigation"'),html.indexOf('</nav>',html.indexOf('<nav id="schoolModuleNavigation"')));
 const familiar=['Home','School Profile','Student Record','Manage Exam','Teacher | Staff','Reports','Settings','Data Import/Export','Help &amp; Guide','Logout'];
 let previous=-1;for(const label of familiar){const next=sidebar.indexOf('>'+label+'<',previous+1);assert.ok(next>previous,'Missing or reordered sidebar item '+label);previous=next;}
 for(const route of ['./students.html','./staff.html','./attendance.html','./marks-entry.html','./teacher-assigned-class.html','./teacher-draft-review.html','./mark-ledger.html','./mark-entry-ledger.html','./grade-ledger.html','./grade-sheet.html','./report-preview.html','./primary-assessment.html#portfolioArea','./subjects.html','./exams.html','./question-paper.html','./primary-assessment.html','./school-settings.html','./school-admin.html','./admin.html'])assert.ok(sidebar.includes('href="'+route+'"'),'Existing V47 route lost: '+route);
@@ -167,4 +217,6 @@ for(const id of ['dashboardSchool','dashboardEmail','dashboardPassword','dashboa
 const sharedStyle=readFileSync(new URL('./dashboard-layout.css',import.meta.url),'utf8');
 assert.match(sharedStyle,/#schoolModuleNavigation[\s\S]*?color:#2866a6/);
 assert.match(sidebar,/<details id="manageExamMenu">[\s\S]*?id="sidebarMarksEntry"[\s\S]*?href="\.\/grade-sheet\.html"[\s\S]*?<\/details>/);
-assert.doesNotMatch(sidebar,/href="\.\/accounting\//);
+
+assert.match(sidebar,/href="\.\/school-archive\.html">Certificates &amp; Transcript \(Archive\)/);
+assert.match(sidebar,/href="\.\/school-archive\.html#gallery">School Gallery/);

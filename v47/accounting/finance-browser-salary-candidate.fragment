@@ -1,0 +1,447 @@
+// Separate Spark browser salary proposal candidate. Emulator only. No ledger or payroll activation.
+function bspMember(uid, roles) {
+  let p = /databases/$(database)/documents/schools/$(sid)/members/$(uid);
+  let m = get(p).data;
+  return m.keys().hasOnly(['schoolId','uid','role','active'])
+    && m.schoolId == sid && m.uid == uid && m.active == true && m.role in roles;
+}
+// Single snapshot per dependency: keep the review under the ten-access-call limit.
+function bspGrant(uid, role) {
+  let p = /databases/$(database)/documents/schools/$(sid)/accounting_members/$(uid);
+  let g = get(p).data;
+  return g.keys().hasOnly(['schoolId','uid','role','active'])
+    && g.schoolId == sid && g.uid == uid && g.active == true && g.role == role;
+}
+function bspSchool() {
+  let s = get(schoolPath(sid)).data;
+  return s.id == sid && s.active == true;
+}
+function bspPair(d) {
+  return loggedIn() && intakeAccount(d.makerUid) && intakeAccount(d.approverUid) && d.makerUid != d.approverUid
+    && bspSchool() && bspGrant(d.makerUid,'accountant') && bspGrant(d.approverUid,'approver')
+    && bspMember(d.makerUid,['teacher','school_admin']) && bspMember(d.approverUid,['school_admin']);
+}
+function bspOpen() {
+  let p = /databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_control/2083-84;
+  let c = get(p).data;
+  return c.keys().hasOnly(['schoolId','fiscalYear','status','schema'])
+    && c.schoolId == sid && c.fiscalYear == '2083/84'
+    && c.status == 'open' && c.schema == 'browser-fixed-salary-proposal-v1';
+}
+function bspStaff(staffId) {
+  let p = /databases/$(database)/documents/schools/$(sid)/staff/$(staffId);
+  let s = get(p).data;
+  return s.schoolId == sid && s.get('active',true) != false && s.status in ['कार्यरत','active','working'];
+}
+// Annex 7 published reference, mirrored from TEACHER_SCALE_2083; not an eligibility decision.
+function bspScaleTable() {
+  return {'secondary-1':[6246600,6,208200],
+    'secondary-2':[5361100,8,178700],
+    'secondary-3':[4805800,8,160200],
+    'lower-secondary-1':[5044800,8,168200],
+    'lower-secondary-2':[4805800,8,160200],
+    'lower-secondary-3':[3820300,8,127300],
+    'primary-1':[4805800,8,160200],
+    'primary-2':[3820300,8,127300],
+    'primary-3':[3619200,6,120600],
+    'primary-legacy-2':[3037300,6,101200],
+    'primary-legacy-more':[2869000,6,95600]};
+}
+function bspAnnexPay(d) {
+  let scales = bspScaleTable();
+  let s = scales.get(d.get('scaleId',''),[0,-1,0]);
+  return d.schema == 'browser-annex7-salary-proposal-v1'
+    && d.keys().hasOnly(['schoolId','fiscalYear','proposalId','makerUid','approverUid','staffId','fromPeriod','toPeriod','scaleId','earnedGrades','monthlyPaisa','eligibilityReference','appointmentReference','decisionReference','createdAt','schema'])
+    && intakeAccount(d.scaleId) && d.earnedGrades is int && d.earnedGrades >= 0 && d.earnedGrades <= s[1]
+    && d.monthlyPaisa is int && d.monthlyPaisa == s[0] + s[2] * d.earnedGrades
+    && intakeText(d.eligibilityReference,160);
+}
+function bspPay(d) {
+  return (d.schema == 'browser-fixed-salary-proposal-v1'
+    && d.keys().hasOnly(['schoolId','fiscalYear','proposalId','makerUid','approverUid','staffId','fromPeriod','toPeriod','fixedPaisa','appointmentReference','decisionReference','createdAt','schema'])
+    && d.fixedPaisa is int && d.fixedPaisa > 0 && d.fixedPaisa <= 1000000000)
+    || bspAnnexPay(d);
+}
+function bspPath(pid) {
+  return /databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_proposals/$(pid);
+}
+function bspReader(d) {
+  return loggedIn() && d.schoolId == sid && d.fiscalYear == '2083/84'
+    && request.auth.uid in [d.makerUid,d.approverUid] && bspPair(d);
+}
+match /accounting_salary_browser_control/{document=**} {
+  allow read, write: if false;
+}
+match /accounting_salary_browser_proposals/{pid} {
+  function validProposal() {
+    let d = request.resource.data;
+    return bspPay(d)
+      && d.schoolId == sid && sid.matches('^[0-9]{9}$') && d.fiscalYear == '2083/84'
+      && intakeId(pid) && d.proposalId == pid
+      && d.makerUid == request.auth.uid && d.createdAt == request.time
+      && intakeAccount(d.staffId) && d.fromPeriod is int && d.toPeriod is int
+      && d.fromPeriod >= 1 && d.toPeriod <= 12 && d.fromPeriod <= d.toPeriod
+      && intakeText(d.appointmentReference,160) && intakeText(d.decisionReference,160)
+      && bspPair(d) && bspOpen() && bspStaff(d.staffId);
+  }
+  allow create: if loggedIn() && validProposal();
+  allow get: if bspReader(resource.data);
+  allow list, update, delete: if false;
+}
+match /accounting_salary_browser_decisions/{pid} {
+  function validReview() {
+    let d = request.resource.data;
+    let p = get(bspPath(pid)).data;
+    return d.keys().hasOnly(['schoolId','fiscalYear','proposalId','makerUid','approverUid','decision','reason','createdAt','schema'])
+      && d.schoolId == sid && d.fiscalYear == '2083/84' && intakeId(pid) && d.proposalId == pid
+      && d.schema == 'browser-fixed-salary-decision-v1' && d.createdAt == request.time
+      && p.schoolId == sid && p.fiscalYear == d.fiscalYear && p.proposalId == pid
+      && bspPay(p)
+      && d.makerUid == p.makerUid && d.approverUid == p.approverUid
+      && d.approverUid == request.auth.uid && d.decision in ['approve','return']
+      && d.reason is string && d.reason.size() <= 300 && (d.decision == 'approve' || d.reason.size() > 0)
+      && bspPair(d) && bspOpen() && bspStaff(p.staffId);
+  }
+  allow create: if loggedIn() && validReview();
+  allow get: if bspReader(get(bspPath(pid)).data);
+  allow list, update, delete: if false;
+}
+
+// Monthly full-period amount proposal, not a payable record. One staff/month per year.
+function bsmMoney(v) { return v is int && v >= 0 && v <= 1000000000; }
+function bsmearnings(m,total) {
+  let v = m.values().concat([0,0,0,0,0,0,0,0,0,0,0,0]);
+  return m is map && m.keys().hasOnly(['incentive','dearness','headship','local','festival','dress','technical','arrears','municipalTopup','provinceTopup','schoolTopup','otherEarning'])
+    && v[0] is int && v[0] >= 0 && v[0] <= 1000000000 && v[1] is int && v[1] >= 0 && v[1] <= 1000000000 && v[2] is int && v[2] >= 0 && v[2] <= 1000000000 && v[3] is int && v[3] >= 0 && v[3] <= 1000000000 && v[4] is int && v[4] >= 0 && v[4] <= 1000000000 && v[5] is int && v[5] >= 0 && v[5] <= 1000000000 && v[6] is int && v[6] >= 0 && v[6] <= 1000000000 && v[7] is int && v[7] >= 0 && v[7] <= 1000000000 && v[8] is int && v[8] >= 0 && v[8] <= 1000000000 && v[9] is int && v[9] >= 0 && v[9] <= 1000000000 && v[10] is int && v[10] >= 0 && v[10] <= 1000000000 && v[11] is int && v[11] >= 0 && v[11] <= 1000000000
+    && total == v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10] + v[11];
+}
+function bsmdeductionA(m,total) {
+  let v = m.values().concat([0,0,0,0,0,0,0,0]);
+  return m is map && m.keys().hasOnly(['tax','pfEmployee','pensionEmployee','ssfEmployee','cit','savingsGrowthEmployee','citPensionEmployee','teacherInsuranceEmployee'])
+    && v[0] is int && v[0] >= 0 && v[0] <= 1000000000 && v[1] is int && v[1] >= 0 && v[1] <= 1000000000 && v[2] is int && v[2] >= 0 && v[2] <= 1000000000 && v[3] is int && v[3] >= 0 && v[3] <= 1000000000 && v[4] is int && v[4] >= 0 && v[4] <= 1000000000 && v[5] is int && v[5] >= 0 && v[5] <= 1000000000 && v[6] is int && v[6] >= 0 && v[6] <= 1000000000 && v[7] is int && v[7] >= 0 && v[7] <= 1000000000
+    && total == v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7];
+}
+function bsmdeductionB(m,total) {
+  let v = m.values().concat([0,0,0,0,0,0,0,0]);
+  return m is map && m.keys().hasOnly(['insuranceEmployee','healthInsuranceEmployee','accidentInsuranceEmployee','loan','pfLoan','citLoan','ssfLoan','otherDeduction'])
+    && v[0] is int && v[0] >= 0 && v[0] <= 1000000000 && v[1] is int && v[1] >= 0 && v[1] <= 1000000000 && v[2] is int && v[2] >= 0 && v[2] <= 1000000000 && v[3] is int && v[3] >= 0 && v[3] <= 1000000000 && v[4] is int && v[4] >= 0 && v[4] <= 1000000000 && v[5] is int && v[5] >= 0 && v[5] <= 1000000000 && v[6] is int && v[6] >= 0 && v[6] <= 1000000000 && v[7] is int && v[7] >= 0 && v[7] <= 1000000000
+    && total == v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7];
+}
+function bsmemployer(m,total) {
+  let v = m.values().concat([0,0,0,0,0,0,0,0,0,0,0]);
+  return m is map && m.keys().hasOnly(['pfEmployer','pensionEmployer','ssfEmployer','insuranceEmployer','teacherInsuranceEmployer','savingsGrowthEmployer','citPensionEmployer','healthInsuranceEmployer','accidentInsuranceEmployer','gratuityEmployer','otherEmployer'])
+    && v[0] is int && v[0] >= 0 && v[0] <= 1000000000 && v[1] is int && v[1] >= 0 && v[1] <= 1000000000 && v[2] is int && v[2] >= 0 && v[2] <= 1000000000 && v[3] is int && v[3] >= 0 && v[3] <= 1000000000 && v[4] is int && v[4] >= 0 && v[4] <= 1000000000 && v[5] is int && v[5] >= 0 && v[5] <= 1000000000 && v[6] is int && v[6] >= 0 && v[6] <= 1000000000 && v[7] is int && v[7] >= 0 && v[7] <= 1000000000 && v[8] is int && v[8] >= 0 && v[8] <= 1000000000 && v[9] is int && v[9] >= 0 && v[9] <= 1000000000 && v[10] is int && v[10] >= 0 && v[10] <= 1000000000
+    && total == v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10];
+}
+function bsmMonthKey(staff,period) {
+  return '2083-84-' + staff + '-' + ['01','02','03','04','05','06','07','08','09','10','11','12'][period-1];
+}
+function bsmDecisionPath(pid) {
+  return /databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_decisions/$(pid);
+}
+function bsmPath(mid) {
+  return /databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_months/$(mid);
+}
+// A returned immutable version may have exactly one deterministic successor.
+// Bound the chain to three corrections; approved versions cannot have successors.
+function bsmVersionKey(d,mid) {
+  let base = bsmMonthKey(d.staffId,d.period);
+  return mid in [base,base+'-r1',base+'-r2',base+'-r3'];
+}
+function bsmPreviousReturned(d,mid,base) {
+  let prev = mid == base+'-r1' ? base : mid == base+'-r2' ? base+'-r1' : base+'-r2';
+  let r = get(/databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_month_reviews/$(prev)).data;
+  return mid in [base+'-r1',base+'-r2',base+'-r3']
+    && r.schema == 'browser-salary-month-review-v1' && r.monthId == prev
+    && r.schoolId == sid && r.fiscalYear == d.fiscalYear
+    && r.makerUid == d.makerUid && r.approverUid == d.approverUid && r.decision == 'return';
+}
+function bsmCorrectionAllowed(d,mid) {
+  let base = bsmMonthKey(d.staffId,d.period);
+  return mid == base || bsmPreviousReturned(d,mid,base);
+}
+function bsmScope(d,mid) {
+  return d.schoolId == sid && d.fiscalYear == '2083/84' && d.monthId == mid
+    && intakeAccount(d.staffId) && d.period is int && d.period >= 1 && d.period <= 12
+    && bsmVersionKey(d,mid) && intakeId(d.proposalId);
+}
+// Proposal and decision are create-only, schema-validated records. Reuse their
+// verified scope and amounts, not the complete scale-table evaluator.
+function bsmApproved(d,p,r) {
+  return p.schoolId == sid && p.fiscalYear == d.fiscalYear && p.proposalId == d.proposalId
+    && p.staffId == d.staffId && p.makerUid == d.makerUid && p.approverUid == d.approverUid
+    && d.period >= p.fromPeriod && d.period <= p.toPeriod
+    && p.schema in ['browser-fixed-salary-proposal-v1','browser-annex7-salary-proposal-v1']
+    && r.schoolId == sid && r.fiscalYear == d.fiscalYear && r.proposalId == d.proposalId
+    && r.makerUid == d.makerUid && r.approverUid == d.approverUid && r.decision == 'approve'
+    && r.schema == 'browser-fixed-salary-decision-v1';
+}
+// Each immutable component group is validated separately to stay below the
+// Firestore expression budget. The final summary must match all three exactly.
+function bsmGroupPath(mid,kind) {
+  let gid = mid + '-' + kind;
+  return /databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_month_groups/$(gid);
+}
+function bsmAnchorPath(mid) {
+  return /databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_month_anchors/$(mid);
+}
+match /accounting_salary_browser_month_anchors/{mid} {
+  function validAnchor() {
+    let d = request.resource.data;
+    let p = get(bspPath(d.proposalId)).data;
+    let r = get(bsmDecisionPath(d.proposalId)).data;
+    return d.keys().hasOnly(['schoolId','fiscalYear','monthId','proposalId','staffId','period','makerUid','approverUid','basePlusGradePaisa','paySchema','schema','createdAt'])
+      && d.schema == 'browser-salary-month-anchor-v1' && d.createdAt == request.time
+      && d.makerUid == request.auth.uid && bsmScope(d,mid) && bsmCorrectionAllowed(d,mid)
+      && bsmApproved(d,p,r) && d.paySchema == p.schema
+      && d.basePlusGradePaisa is int
+      && d.basePlusGradePaisa == (p.schema == 'browser-fixed-salary-proposal-v1' ? p.fixedPaisa : p.monthlyPaisa)
+      && bspPair(d) && bspOpen() && bspStaff(d.staffId);
+  }
+  allow create: if loggedIn() && validAnchor();
+  allow get: if bspReader(resource.data);
+  allow list, update, delete: if false;
+}
+function bsmAnchorMatches(a,d) {
+  return a.schema == 'browser-salary-month-anchor-v1'
+    && a.schoolId == d.schoolId && a.fiscalYear == d.fiscalYear
+    && a.monthId == d.monthId && a.proposalId == d.proposalId
+    && a.staffId == d.staffId && a.period == d.period
+    && a.makerUid == d.makerUid && a.approverUid == d.approverUid
+    && a.basePlusGradePaisa == d.basePlusGradePaisa;
+}
+// Both parts were independently validated against the same immutable anchor.
+// Compare exact scope and disjoint map union without 16 individual field comparisons.
+function bsmSameGroupScope(g,d) {
+  return g.diff(d).affectedKeys().hasOnly(['kind','values','totalPaisa','reference','createdAt']);
+}
+function bsmDeductionParts(d) {
+  let a = get(bsmGroupPath(d.monthId,'deductionA')).data;
+  let b = get(bsmGroupPath(d.monthId,'deductionB')).data;
+  let v = d.values;
+  return a.kind == 'deductionA' && b.kind == 'deductionB'
+    && bsmSameGroupScope(a,d) && bsmSameGroupScope(b,d)
+    && v is map
+    && v.diff(a.values).affectedKeys() == b.values.keys().toSet()
+    && v.diff(b.values).affectedKeys() == a.values.keys().toSet()
+    && v.keys().toSet() == a.values.keys().toSet().union(b.values.keys().toSet())
+    && d.totalPaisa == a.totalPaisa+b.totalPaisa;
+}
+function bsmGroupKind(d,a) {
+  return d.kind == 'earnings'
+    ? bsmearnings(d.values,d.totalPaisa)
+      && (d.values.get('incentive',0)==0 || a.paySchema == 'browser-annex7-salary-proposal-v1')
+    : d.kind == 'deductionA'
+      ? bsmdeductionA(d.values,d.totalPaisa)
+        && !(d.values.get('cit',0)>0 && d.values.get('savingsGrowthEmployee',0)>0)
+      : d.kind == 'deductionB'
+        ? bsmdeductionB(d.values,d.totalPaisa)
+        : d.kind == 'employer' && bsmemployer(d.values,d.totalPaisa);
+}
+match /accounting_salary_browser_month_groups/{gid} {
+  function validGroup() {
+    let d = request.resource.data;
+    let a = get(bsmAnchorPath(d.monthId)).data;
+    return d.keys().hasOnly(['schoolId','fiscalYear','monthId','proposalId','staffId','period','makerUid','approverUid','basePlusGradePaisa','kind','values','totalPaisa','reference','schema','createdAt'])
+      && d.schema == 'browser-salary-month-group-v1' && d.createdAt == request.time
+      && gid == d.monthId + '-' + d.kind && d.makerUid == request.auth.uid
+      && d.totalPaisa is int && bsmAnchorMatches(a,d)
+      && bspPair(d) && bspOpen() && bspStaff(d.staffId)
+      && intakeText(d.reference,160) && (d.kind == 'deductions' ? bsmDeductionParts(d) : bsmGroupKind(d,a));
+  }
+  allow create: if loggedIn() && validGroup();
+  allow get: if bspReader(resource.data);
+  allow list, update, delete: if false;
+}
+function bsmGroupMatches(g,d,kind,values,total) {
+  return g.schema == 'browser-salary-month-group-v1'
+    && g.schoolId == d.schoolId && g.fiscalYear == d.fiscalYear
+    && g.monthId == d.monthId && g.proposalId == d.proposalId
+    && g.staffId == d.staffId && g.period == d.period
+    && g.makerUid == d.makerUid && g.approverUid == d.approverUid
+    && g.basePlusGradePaisa == d.basePlusGradePaisa
+    && g.kind == kind && g.values == values && g.totalPaisa == total;
+}
+function bsmSummary(d) {
+  let e = get(bsmGroupPath(d.monthId,'earnings')).data;
+  let k = get(bsmGroupPath(d.monthId,'deductions')).data;
+  let c = get(bsmGroupPath(d.monthId,'employer')).data;
+  return bsmGroupMatches(e,d,'earnings',d.earnings,d.earningPaisa)
+    && bsmSameGroupScope(k,e) && bsmSameGroupScope(c,e)
+    && k.kind == 'deductions' && k.values == d.deductions && k.totalPaisa == d.deductionPaisa
+    && c.kind == 'employer' && c.values == d.employer && c.totalPaisa == d.employerPaisa
+    && d.basePlusGradePaisa is int && d.earningPaisa is int && d.deductionPaisa is int && d.employerPaisa is int
+    && d.grossPaisa is int && d.netPaisa is int && d.totalCostPaisa is int
+    && d.grossPaisa == d.basePlusGradePaisa+d.earningPaisa
+    && d.netPaisa == d.grossPaisa-d.deductionPaisa && d.netPaisa >= 0
+    && d.totalCostPaisa == d.grossPaisa+d.employerPaisa && intakeText(d.reference,160);
+}
+match /accounting_salary_browser_months/{mid} {
+  function validMonth() {
+    let d = request.resource.data;
+    return d.keys().hasOnly(['schoolId','fiscalYear','monthId','proposalId','staffId','period','makerUid','approverUid','basePlusGradePaisa','earnings','deductions','employer','earningPaisa','deductionPaisa','employerPaisa','grossPaisa','netPaisa','totalCostPaisa','reference','schema','createdAt'])
+      && d.schema == 'browser-salary-month-proposal-v1' && d.createdAt == request.time
+      && d.makerUid == request.auth.uid && bsmScope(d,mid)
+      && bspPair(d) && bspOpen() && bspStaff(d.staffId) && bsmSummary(d);
+  }
+  allow create: if loggedIn() && validMonth();
+  allow get: if bspReader(resource.data);
+  // Scoped pair queue, not a school-wide finance directory. Query must bind
+  // both actors and the fiscal year, and both current memberships must hold.
+  allow list: if loggedIn() && request.query.limit > 0 && request.query.limit <= 20
+    && request.query.get('offset',0) == 0 && resource.data.schoolId == sid
+    && resource.data.fiscalYear == '2083/84'
+    && request.auth.uid == resource.data.makerUid
+    && bspPair(resource.data);
+  allow list: if loggedIn() && request.query.limit > 0 && request.query.limit <= 20
+    && request.query.get('offset',0) == 0 && resource.data.schoolId == sid
+    && resource.data.fiscalYear == '2083/84'
+    && request.auth.uid == resource.data.approverUid
+    && bspPair(resource.data);
+  allow update, delete: if false;
+}
+match /accounting_salary_browser_month_reviews/{mid} {
+  function validMonthReview() {
+    let d = request.resource.data;
+    let m = get(bsmPath(mid)).data;
+    let p = get(bspPath(m.proposalId)).data;
+    let r = get(bsmDecisionPath(m.proposalId)).data;
+    return d.keys().hasOnly(['schoolId','fiscalYear','monthId','makerUid','approverUid','decision','reason','schema','createdAt'])
+      && d.schoolId == sid && d.fiscalYear == '2083/84' && d.monthId == mid
+      && d.schema == 'browser-salary-month-review-v1' && d.createdAt == request.time
+      && d.makerUid == m.makerUid && d.approverUid == m.approverUid && d.approverUid == request.auth.uid
+      && d.decision in ['approve','return'] && d.reason is string && d.reason.size() <= 300
+      && (d.decision == 'approve' || d.reason.size() > 0)
+      && m.schema == 'browser-salary-month-proposal-v1' && bsmScope(m,mid)
+      && bsmApproved(m,p,r) && bspPair(d) && bspOpen() && bspStaff(m.staffId);
+  }
+  allow create: if loggedIn() && validMonthReview();
+  allow get: if bspReader(get(bsmPath(mid)).data);
+  allow list, update, delete: if false;
+}
+
+// Separate independently reviewed bank evidence: no payment or ledger posting.
+// The document key is the staff/month base, never the correction revision.
+function bsePath(eid) {
+  return /databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_bank_evidence/$(eid);
+}
+function bseApproved(d,m,r,eid) {
+  return m.schema == 'browser-salary-month-proposal-v1' && m.schoolId == sid
+    && m.fiscalYear == d.fiscalYear && m.monthId == d.monthId && m.staffId == d.staffId
+    && m.period == d.period && d.makerUid == m.makerUid && d.approverUid == m.approverUid
+    && eid == bsmMonthKey(m.staffId,m.period)
+    && r.schema == 'browser-salary-month-review-v1' && r.schoolId == sid
+    && r.fiscalYear == d.fiscalYear && r.monthId == m.monthId
+    && r.makerUid == m.makerUid && r.approverUid == m.approverUid && r.decision == 'approve'
+    && d.amountPaisa is int && d.amountPaisa > 0 && d.amountPaisa == m.netPaisa;
+}
+match /accounting_salary_browser_bank_evidence/{eid} {
+  function validEvidence() {
+    let d = request.resource.data;
+    let m = get(bsmPath(d.monthId)).data;
+    let r = get(/databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_month_reviews/$(d.monthId)).data;
+    return d.keys().hasOnly(['schoolId','fiscalYear','evidenceId','monthId','staffId','period','makerUid','approverUid','amountPaisa','bankReference','depositDate','schema','createdAt'])
+      && d.schema == 'browser-salary-bank-evidence-v1' && d.schoolId == sid && d.fiscalYear == '2083/84'
+      && d.evidenceId == eid && d.createdAt == request.time && d.makerUid == request.auth.uid
+      && bseApproved(d,m,r,eid) && intakeText(d.bankReference,160)
+      && d.depositDate is string && d.depositDate.matches('^(2083-(0[4-9]|1[0-2])|2084-0[1-3])-(0[1-9]|[12][0-9]|3[0-2])$')
+      && d.depositDate >= ['2083-04','2083-05','2083-06','2083-07','2083-08','2083-09','2083-10','2083-11','2083-12','2084-01','2084-02','2084-03'][m.period-1]+'-01'
+      && bspPair(d) && bspOpen() && bspStaff(d.staffId);
+  }
+  allow create: if loggedIn() && validEvidence();
+  allow get: if bspReader(resource.data);
+  allow list, update, delete: if false;
+}
+match /accounting_salary_browser_bank_evidence_reviews/{eid} {
+  function validEvidenceReview() {
+    let d = request.resource.data;
+    let e = get(bsePath(eid)).data;
+    return d.keys().hasOnly(['schoolId','fiscalYear','evidenceId','monthId','makerUid','approverUid','decision','reason','schema','createdAt'])
+      && d.schema == 'browser-salary-bank-evidence-review-v1' && d.createdAt == request.time
+      && d.schoolId == sid && d.fiscalYear == '2083/84' && d.evidenceId == eid
+      && e.schema == 'browser-salary-bank-evidence-v1' && e.schoolId == sid && e.fiscalYear == d.fiscalYear
+      && e.evidenceId == eid && e.monthId == d.monthId && e.makerUid == d.makerUid && e.approverUid == d.approverUid
+      && d.approverUid == request.auth.uid && d.decision in ['approve','return']
+      && d.reason is string && d.reason.size() <= 300 && (d.decision == 'approve' || d.reason.size() > 0)
+      && bspPair(d) && bspOpen() && bspStaff(e.staffId);
+  }
+  allow create: if loggedIn() && validEvidenceReview();
+  allow get: if bspReader(get(bsePath(eid)).data);
+  allow list, update, delete: if false;
+}
+
+// Separate fund remittance evidence; one full receipt per staff/period/fund.
+// Excludes generic loan, other and legacy CIT until accounting treatment is verified.
+function bsfFundKeys() {
+  return {
+      'epf': ['pfEmployee','pfEmployer'],
+      'teacherInsurance': ['teacherInsuranceEmployee','teacherInsuranceEmployer'],
+      'savingsGrowth': ['savingsGrowthEmployee','savingsGrowthEmployer'],
+      'citPension': ['citPensionEmployee','citPensionEmployer'],
+      'pension': ['pensionEmployee','pensionEmployer'],
+      'ssf': ['ssfEmployee','ssfEmployer'],
+      'insurance': ['insuranceEmployee','insuranceEmployer'],
+      'health': ['healthInsuranceEmployee','healthInsuranceEmployer'],
+      'accident': ['accidentInsuranceEmployee','accidentInsuranceEmployer'],
+      'gratuity': ['','gratuityEmployer'],
+      'epfLoan': ['pfLoan',''],
+      'citLoan': ['citLoan',''],
+      'ssfLoan': ['ssfLoan',''],
+      'tax': ['tax','']
+  };
+}
+function bsfPath(eid) {
+  return /databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_fund_evidence/$(eid);
+}
+function bsfAmount(d,m) {
+  let k = bsfFundKeys()[d.fundId];
+  return d.employeePaisa is int && d.employerPaisa is int && d.amountPaisa is int
+    && d.employeePaisa == m.deductions.get(k[0],0)
+    && d.employerPaisa == m.employer.get(k[1],0)
+    && d.amountPaisa == d.employeePaisa + d.employerPaisa && d.amountPaisa > 0;
+}
+function bsfApproved(d,m,r,eid) {
+  return m.schema == 'browser-salary-month-proposal-v1' && m.schoolId == sid
+    && m.fiscalYear == d.fiscalYear && m.monthId == d.monthId && m.staffId == d.staffId
+    && m.period == d.period && d.makerUid == m.makerUid && d.approverUid == m.approverUid
+    && d.fundId in bsfFundKeys().keys() && eid == bsmMonthKey(m.staffId,m.period)+'-'+d.fundId
+    && r.schema == 'browser-salary-month-review-v1' && r.schoolId == sid
+    && r.fiscalYear == d.fiscalYear && r.monthId == m.monthId
+    && r.makerUid == m.makerUid && r.approverUid == m.approverUid && r.decision == 'approve'
+    && bsfAmount(d,m);
+}
+match /accounting_salary_browser_fund_evidence/{eid} {
+  function validFundEvidence() {
+    let d = request.resource.data;
+    let m = get(bsmPath(d.monthId)).data;
+    let r = get(/databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_month_reviews/$(d.monthId)).data;
+    return d.keys().hasOnly(['schoolId','fiscalYear','evidenceId','monthId','staffId','period','makerUid','approverUid','fundId','employeePaisa','employerPaisa','amountPaisa','remittanceReference','depositDate','schema','createdAt'])
+      && d.schema == 'browser-salary-fund-evidence-v1' && d.schoolId == sid && d.fiscalYear == '2083/84'
+      && d.evidenceId == eid && d.createdAt == request.time && d.makerUid == request.auth.uid
+      && bsfApproved(d,m,r,eid) && intakeText(d.remittanceReference,160)
+      && d.depositDate is string && d.depositDate.matches('^(2083-(0[4-9]|1[0-2])|2084-0[1-3])-(0[1-9]|[12][0-9]|3[0-2])$')
+      && d.depositDate >= ['2083-04','2083-05','2083-06','2083-07','2083-08','2083-09','2083-10','2083-11','2083-12','2084-01','2084-02','2084-03'][m.period-1]+'-01'
+      && bspPair(d) && bspOpen() && bspStaff(d.staffId);
+  }
+  allow create: if loggedIn() && validFundEvidence();
+  allow get: if bspReader(resource.data);
+  allow list, update, delete: if false;
+}
+match /accounting_salary_browser_fund_evidence_reviews/{eid} {
+  function validFundReview() {
+    let d = request.resource.data;
+    let e = get(bsfPath(eid)).data;
+    return d.keys().hasOnly(['schoolId','fiscalYear','evidenceId','monthId','fundId','makerUid','approverUid','decision','reason','schema','createdAt'])
+      && d.schema == 'browser-salary-fund-evidence-review-v1' && d.createdAt == request.time
+      && d.schoolId == sid && d.fiscalYear == '2083/84' && d.evidenceId == eid
+      && e.schema == 'browser-salary-fund-evidence-v1' && e.schoolId == sid && e.fiscalYear == d.fiscalYear
+      && e.evidenceId == eid && e.monthId == d.monthId && e.fundId == d.fundId
+      && e.makerUid == d.makerUid && e.approverUid == d.approverUid
+      && d.approverUid == request.auth.uid && d.decision in ['approve','return']
+      && d.reason is string && d.reason.size() <= 300 && (d.decision == 'approve' || d.reason.size() > 0)
+      && bspPair(d) && bspOpen() && bspStaff(e.staffId);
+  }
+  allow create: if loggedIn() && validFundReview();
+  allow get: if bspReader(get(bsfPath(eid)).data);
+  allow list, update, delete: if false;
+}

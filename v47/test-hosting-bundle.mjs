@@ -5,6 +5,11 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 execFileSync(process.execPath,['v47/build-hosting.mjs'],{stdio:'inherit'});
 const names=await readdir('v47/dist');
+const accountingNames=await readdir('v47/dist/accounting');
+const expectedAccounting=['salary-setup-preview.html','salary-setup-preview.mjs','salary-reference-scale-ui.mjs','salary-reference-school-catalog.mjs','salary-reference-layout.mjs','salary-reference-import-ui.mjs','fund-export-readiness-display.mjs','salary-setup-sample.mjs','salary-document-sample.mjs','salary-scale-revisions.mjs','salary-registered-staff.mjs','salary-staff-roster-review.mjs','nepal-payroll-settings-ui.mjs','nepal-payroll-2083.mjs','dashboard-preview.html','dashboard-gate.mjs','preview-access.mjs','dashboard-preview.mjs','unified-preview.mjs','voucher-draft.mjs','advance-preview.mjs','deposit-preview.mjs','journal-preview.mjs','stock-salary-ui.mjs','inventory-preview.mjs','payroll-preview.mjs','review-ui.mjs','review-with-projection.mjs','review-preview.mjs','settings-preview.mjs','report-preview.mjs','manual-2076-coverage.mjs','bank-reconciliation-ui.mjs','bank-reconciliation-preview.mjs','transaction-import-ui.mjs','transaction-import-preview.mjs','finance-login.html','finance-login-console.mjs','finance-firebase-identity.mjs','finance-session.mjs'];
+assert.deepEqual([...accountingNames].sort(),[...expectedAccounting].sort(),'Only reviewed Accounting preview assets may be hosted');
+const publicNames=new Set([...names,...accountingNames.map(n=>'accounting/'+n)]);
+
 for(const name of ['school-archive.html','school-archive-reader.mjs','school-archive-console.mjs','index.html','admin.html','school-login.html','school-login.mjs','students.html','staff.html','staff-console.mjs','grade-ledger.html','grade-sheet.html','mark-ledger.html','mark-entry-ledger.html','question-paper.html','question-paper-console.mjs','question-paper-cdc-preview.mjs','cdc-source-register-2083.json','cdc-grade8-science-practice-pack-v1.json','cdc-grade10-science-practice-pack-v1.json','grade-report-console.mjs','attendance.html','student-import-preview.html','v46-iemis-student-import-panel.mjs','require-xlsx-preview-file.mjs','pwa-install.mjs','v47-service-worker.js','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'])
  assert(names.includes(name),'Missing public entry '+name);
 for(const name of names){
@@ -36,8 +41,8 @@ assert(hub.includes('href="./apple-touch-icon.png"'),'Missing iOS installed-app 
 for(const name of names.filter(n=>n.endsWith('.html'))){
  const html=await readFile('v47/dist/'+name,'utf8');
  assert(!/babu3211\.github\.io\/School-Exam-Portal|exam-portal-smss-95016\.web\.app/i.test(html),'V46 production URL leaked: '+name);
- for(const match of html.matchAll(/(?:src|href)\s*=\s*["']\.\/([^"'?#]+)["']/g))
-  assert(names.includes(match[1]),name+' links missing file '+match[1]);
+ for(const match of html.matchAll(/(?:src|href)\s*=\s*["']\.\/([^"'?#]+)(?:[?#][^"']*)?["']/g))
+  assert(publicNames.has(match[1]),name+' links missing file '+match[1]);
  for(const match of html.matchAll(/(?:\bfrom\s*|\bimport\s*\(|\bimport\s*)["']\.\/([^"']+)["']/g))
   assert(names.includes(match[1].split(/[?#]/)[0]),name+' inline module missing file '+match[1]);
 }
@@ -46,4 +51,33 @@ for(const name of names.filter(n=>n.endsWith('.mjs'))){
  for(const match of code.matchAll(/(?:\bfrom\s*|\bimport\s*\(|\bimport\s*)["']\.\/([^"']+)["']/g))
   assert(names.includes(match[1].split(/[?#]/)[0]),name+' imports missing module '+match[1]);
 }
+
+// Validate all nested Accounting page and module dependencies, including parent links.
+for(const filename of accountingNames){
+ const source=await readFile('v47/dist/accounting/'+filename,'utf8');
+ for(const match of source.matchAll(/(?:src|href)\s*=\s*["'](\.\.?\/[^"'?#]+)(?:[?#][^"']*)?["']|(?:\bfrom\s*|\bimport\s*\(|\bimport\s*)["'](\.\.?\/[^"']+)["']/g)){
+  const ref=(match[1]??match[2]).split(/[?#]/)[0];
+  const resolved=ref.startsWith('../')?ref.slice(3):'accounting/'+ref.slice(2);
+  assert(publicNames.has(resolved),'Accounting reference missing: '+filename+' '+ref);
+ }
+}
+// A fragment-only entry route still requires the underlying HTML asset.
+const routeRefs=[...hub.matchAll(/href="\.\/accounting\/([^"#?]+)#[^"]+"/g)].map(m=>m[1]);
+assert.equal(routeRefs.length,46,'All guarded finance deep links must be copied');
+for(const file of routeRefs)assert(accountingNames.includes(file),'Deep-link target omitted: '+file);
+const accountingPage=await readFile('v47/dist/accounting/dashboard-preview.html','utf8');
+assert(accountingPage.includes('id="accountingWorkspace" hidden inert'));
+assert(accountingPage.includes('src="./dashboard-gate.mjs"'));
+assert(hub.includes('href="./accounting/dashboard-preview.html#entry"'));
+assert(!hub.includes('href="./accounting/dashboard-preview.html"'));
+assert(hub.includes('href="./accounting/salary-setup-preview.html#staff"'));
+const salaryPage=await readFile('v47/dist/accounting/salary-setup-preview.html','utf8');
+assert(salaryPage.includes('id="accountingWorkspace" hidden inert'));
+assert(salaryPage.includes('src="./dashboard-gate.mjs"'));
+assert(salaryPage.includes('वास्तविक डाटा नराख्नुहोस्'));
+assert(!accountingNames.includes('finance-persistent-emulator.html'));
+// Original-format public DOC generator no longer depends on the private DOCX renderer.
+assert(!accountingNames.includes('bank-letter-docx-renderer.mjs'));
+assert(salaryPage.includes('Word (.doc)'));
+
 console.log('PASS V47 isolated hosting bundle smoke test ('+names.length+' public files)');

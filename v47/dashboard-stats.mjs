@@ -11,12 +11,14 @@ export async function loadVerifiedSchoolStats({schoolId,uid,role,readDocument,re
  assertSession();
  if(before.role!==role)throw new Error('School membership changed before statistics');
  const collections=[...DASHBOARD_STATS_COLLECTIONS];
- if(role==='school_admin')collections.push('members');
+ if(role==='school_admin')collections.push('members','activeMembers');
+ // All independent count queries use the same bounded scope and run together.
+ // Fresh server verification surrounds the entire batch; no cached authority.
  const values=await Promise.all(collections.map(async name=>{
   assertSession();
-  const count=await readCount(name);
+  const count=name==='activeMembers'?await readCount('members',{activeOnly:true}):await readCount(name);
   assertSession();
-  if(!Number.isSafeInteger(count)||count<0)throw new Error('Invalid school count: '+name);
+  if(!Number.isSafeInteger(count)||count<0)throw new Error(name==='activeMembers'?'Invalid active membership count':'Invalid school count: '+name);
   return [name,count];
  }));
  assertSession();
@@ -24,16 +26,7 @@ export async function loadVerifiedSchoolStats({schoolId,uid,role,readDocument,re
  assertSession();
  if(after.role!==role)throw new Error('School membership changed while loading statistics');
  const result=Object.fromEntries(values);
- if(role==='school_admin'){
-  const activeMembers=await readCount('members',{activeOnly:true});
-  assertSession();
-  if(!Number.isSafeInteger(activeMembers)||activeMembers<0||activeMembers>result.members)
-   throw new Error('Invalid active membership count');
-  const final=await verifySchoolSession({schoolId,uid,readDocument});
-  assertSession();
-  if(final.role!==role)throw new Error('School membership changed');
-  result.activeMembers=activeMembers;
- }
+ if(role==='school_admin'&&result.activeMembers>result.members)throw new Error('Invalid active membership count');
  return Object.freeze({schoolId,role,...result});
 }
 export function dashboardStatsText(value){
@@ -52,7 +45,8 @@ export function dashboardStatsText(value){
  * without polling Firestore in the background. Neither a school ID nor
  * activity data is persisted here. This does NOT count online users.
  */
-export function createForegroundStatsGate(minIntervalMs=60_000){
+export const DASHBOARD_FOREGROUND_INTERVAL_MS=5*60_000;
+export function createForegroundStatsGate(minIntervalMs=DASHBOARD_FOREGROUND_INTERVAL_MS){
  if(!Number.isSafeInteger(minIntervalMs)||minIntervalMs<1000)
   throw new TypeError('Valid foreground refresh interval required');
  let key=null,at=-1;

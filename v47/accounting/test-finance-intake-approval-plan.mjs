@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
+import {planApprovedIntakeRehearsal} from './finance-intake-approval-plan.mjs';
+const schoolId='000000083',fiscalYear='2083/84',scope={schoolId,fiscalYear},school={id:schoolId,active:true};
+const accounts=[['bank','bank'],['income','income'],['expense','expense'],['opening','equity']].map(([id,type])=>({schoolId,id,type,name:id,active:true}));
+const year=initializeBoundedYear({...scope,asOf:'2084-03-30',accounts,opening:[{...scope,accountId:'bank',debitPaisa:100000,creditPaisa:0},{...scope,accountId:'opening',debitPaisa:0,creditPaisa:100000}],budgets:[{...scope,accountId:'expense',approvedPaisa:20000}]});
+const makerGrant={schoolId,uid:'maker',role:'accountant',active:true},approverGrant={schoolId,uid:'head',role:'approver',active:true};
+const packet={...scope,packetId:'a'.repeat(32),makerUid:'maker',approverUid:'head',createdAt:'2026-12-01T00:00:00.000Z',schema:'ordinary-intake-candidate-v1',source:{kind:'expense',amountPaisa:12345,date:'2083-04-01',reference:'synthetic-001',description:'नमुना',cashAccountId:'bank',otherAccountId:'expense'}};
+const decision={...scope,packetId:packet.packetId,makerUid:packet.makerUid,approverUid:packet.approverUid,decision:'approve',createdAt:'2026-12-01T00:01:00.000Z'};
+const base={...scope,school,year,makerGrant,approverGrant,packet,decision,expectedYearRevision:0,now:'2026-12-01T00:02:00.000Z'},before=structuredClone(base);
+const run=(x={})=>planApprovedIntakeRehearsal({...base,...x});
+let n=0;const eq=(a,b)=>{assert.deepEqual(a,b);n++},no=x=>{assert.throws(()=>run(x));n++};
+const result=run();
+eq(base,before);eq(result.record.status,'approved');eq(result.record.source.data.amount,'123.45');eq(result.record.history.map(h=>h.action),['create','submit','approve']);eq(result.record.history.map(h=>h.actorUid),['maker','maker','head']);eq(result.year.revision,3);eq(result.year.recordCount,1);eq(result.year.approvedCount,1);eq(result.summary.expensePaisa,12345);eq(result.summary.cashBankPaisa,87655);eq(result.summary.trialBalance.balanced,true);eq(result.changes.length,7);eq(result.requiredAbsentPaths.length,6);eq(new Set(result.changes.map(x=>x.path)).size,7);eq(result.receipt.packetId,packet.packetId);eq(result.executionAllowed,false);eq(result.postingAuthorized,false);
+no({expectedYearRevision:1});no({school:{...school,active:false}});no({makerGrant:{...makerGrant,active:false}});no({approverGrant:{...approverGrant,active:false}});no({approverGrant:{...approverGrant,role:'auditor'}});no({approverGrant:{...approverGrant,schoolId:'000000084'}});no({packet:{...packet,approverUid:'maker'}});no({decision:{...decision,decision:'reject'}});no({decision:{...decision,packetId:'b'.repeat(32)}});no({decision:{...decision,createdAt:'2026-11-30T00:00:00.000Z'}});no({now:'2026-12-02T00:01:00.000Z'});no({packet:{...packet,postingAuthorized:true}});no({packet:{...packet,source:{...packet.source,amountPaisa:20001}}});no({packet:{...packet,source:{...packet.source,amountPaisa:1.5}}});no({packet:{...packet,source:{...packet.source,otherAccountId:'income'}}});no({packet:{...packet,source:{...packet.source,date:'2082-04-01'}}});no({packet:{...packet,source:{...packet.source,reference:' synthetic '}}});
+eq(base,before);
+console.log('PASS '+n+' private approved intake sandbox planning assertions');
