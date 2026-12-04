@@ -1,3 +1,5 @@
+import {electiveSlotForSubject} from './elective-roster-review.mjs';
+import {readElectiveDraftCatalogue,recheckElectiveDraftRoster} from './elective-draft-transaction.mjs';
 // Ready-mode compact save. Existing draft preparation, stored format,
 // assignment, subject and scope invariants are reused. Legacy route remains
 // unchanged. No official mark write or publication.
@@ -31,6 +33,10 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   if(mode==='legacy')return null;
   if(mode!=='ready')throw Error('Roster setup is locked; reload class');
  }
+ // Explicit opt-in from a verified elective display; no fallback to a full class.
+ const elective=pinned?.electiveStudentIds!==undefined;
+ if(elective&&(!Array.isArray(pinned.electiveStudentIds)||!pinned.electiveStudentIds.length||new Set(pinned.electiveStudentIds).size!==pinned.electiveStudentIds.length))throw Error('Invalid loaded elective roster');
+ const catalogue=elective?await readElectiveDraftCatalogue({db,api,schoolId,classId,check}):null;
  const uid=actor.uid,role=actor.role,teacher=role==='teacher';
  const target=teacher?ref('teacher_mark_drafts',uid,'class_drafts',id):ref('class_mark_drafts',id);
  const rosterRef=ref('class_roster_manifests',classId);
@@ -46,13 +52,14 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   if(!setting.exists()||c?.id!==id)throw Error('Verified Examination Settings missing');
   const settings={...c,settingsId:id};
   validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
+  if(['9','10'].includes(classId)&&electiveSlotForSubject(sub.name)&&!elective)throw Object.assign(Error('Elective Draft requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
   return {roster:compactDraftRoster(manifest,schoolId,classId),settings,prior};
  };
  // The independent preflight pins the roster version and exact settings.
  // The registry read above is reused, not fetched again before preflight.
  const before=pinned?null:validate([registry,...await Promise.all(refs.slice(1).map(r=>api.getDocFromServer(r)))]);
  const input=structuredClone(drafts);
- const prepare=current=>(teacher?prepareTeacherClassDraft:prepareCompleteClassDraft)({actor,schoolId,classId,subjectId,examId,settings:current.settings,expectedStudentIds:current.roster.studentIds,drafts:input,expectedRevision});
+ const prepare=current=>(teacher?prepareTeacherClassDraft:prepareCompleteClassDraft)({actor,schoolId,classId,subjectId,examId,settings:current.settings,expectedStudentIds:current.elective?.studentIds??current.roster.studentIds,drafts:input,expectedRevision});
  let planned=before?prepare(before):null,committedContext=null;
  const checkPinned=current=>{
   if(pinned&&(pinned.rosterVersion!==current.roster.version||!sameMarkJson(pinned.components,current.settings.components)))throw Error('Loaded class roster or settings changed; reload class');
@@ -71,6 +78,10 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   if(before&&!sameDraftRoster(before.roster,current.roster))throw Error('Class roster changed before Draft commit');
   if(before&&!sameMarkJson(before.settings.components,current.settings.components))throw Error('Examination Settings changed before Draft commit');
   checkPinned(current);
+  if(elective){
+   current.elective=await recheckElectiveDraftRoster({db,api,get:r=>tx.get(r),schoolId,classId,subjectId,roster:current.roster,catalogue,check});
+   if(!sameMarkJson(current.elective.studentIds,pinned.electiveStudentIds))throw Error('Loaded elective roster changed; reload');
+  }
   if(pinned)planned=prepare(current);
   checkPrior(current.prior);check();
   tx.set(target,{...planned.data,updatedAt:api.serverTimestamp()});
@@ -81,6 +92,11 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   // contract. No blind retry if the acknowledged write cannot be verified.
   const after=validate(await Promise.all(refs.map(r=>api.getDocFromServer(r))));
   if(!sameDraftRoster(committedContext.roster,after.roster)||!sameMarkJson(committedContext.settings.components,after.settings.components)||!after.prior.exists())throw Error('Committed Draft roster or settings changed');
+  if(elective){
+   const fresh=await readElectiveDraftCatalogue({db,api,schoolId,classId,check});
+   const evidence=await recheckElectiveDraftRoster({db,api,get:r=>api.getDocFromServer(r),schoolId,classId,subjectId,roster:after.roster,catalogue:fresh,check});
+   if(!sameMarkJson(evidence,committedContext.elective))throw Error('Committed elective enrollment or catalogue changed');
+  }
   const {updatedAt,...persisted}=after.prior.data();
   if(!sameMarkJson(persisted,planned.data))throw Error('Committed Draft revision or contents changed');
   check();

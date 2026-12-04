@@ -38,3 +38,15 @@ export function assertFullClassReportEnrollment({schoolId,classId,students,subje
  const configured=new Set(configuredSubjects.map(s=>s.id));
  if(!review.summary.complete||review.rows.some(s=>configured.has(s.subjectId)&&s.slot&&s.count!==review.summary.activeStudents))throw Object.assign(Error('Elective report requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
 }
+
+// Only a complete ready-mode class may enter the new elective private-Draft
+// route. Legacy-mode and unresolved selections retain read-only protection.
+export function selectSubjectDraftRoster(roster,elective){
+ if(!elective)return roster;
+ if(roster.mode!=='ready'||!elective.complete||!elective.count)throw Object.assign(Error('Elective Draft requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
+ return {...roster,students:elective.students,studentIds:elective.studentIds,count:elective.count,elective:true};
+}
+export function subjectDraftLoadedContext(roster,settings){
+ if(roster.mode!=='ready')return null;
+ return {rosterVersion:roster.version,components:structuredClone(settings.components),...(roster.elective?{electiveStudentIds:[...roster.studentIds]}:{})};
+}
