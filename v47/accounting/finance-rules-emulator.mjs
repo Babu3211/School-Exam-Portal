@@ -1,3 +1,6 @@
+import {mountCommonChartDemo} from './finance-common-chart-demo-ui.mjs';
+import {COMMON_MAPPING_HEADERS,COMMON_BUDGET_HEADERS} from './finance-common-chart-review.mjs';
+import {excelWorkbook} from '../excel-workbook.mjs';
 import {transactSyntheticChartDraft,createSyntheticChartDraftService} from './finance-common-chart-draft-transaction.mjs';
 import {runTransaction} from 'firebase/firestore';
 import {mountCommonLedgerDemo} from './finance-browser-common-ledger-demo-ui.mjs';
@@ -126,6 +129,37 @@ try{
   assert.equal(a2.nextDraft.source.budgetRows[0].cells[3],900000);
   assert.equal(a3.nextDraft.source.mappingRows[0].cells[2],'00001');
   for(const event of [a1,a2,a3])assert.ok(typeof event.createdAt.toMillis==='function');
+  // Wire the same local form to the real demo Firestore transaction service.
+  const chartFlowDom=new JSDOM('<main></main>',{url:'http://127.0.0.1:8080/'}),cw=chartFlowDom.window,cr=cw.document.querySelector('main');
+  cw.URL.createObjectURL=()=> 'blob:chart-service';cw.URL.revokeObjectURL=()=>{};
+  const oldParser=globalThis.DOMParser;globalThis.DOMParser=cw.DOMParser;
+  const flow=mountCommonChartDemo({root:cr,verifiedSession:async()=>verified,loadSnapshot:service.loadSnapshot,draftService:service});
+  const until=async pred=>{for(let i=0;i<250&&!pred();i++)await new Promise(r=>setTimeout(r,20));assert.ok(pred(),cr.textContent);};
+  const click=action=>{const button=cr.querySelector('[data-action="'+action+'"]');assert.ok(button);button.click();};
+  try{
+   await flow.show();assert.match(cr.textContent,/Revision: 3/);
+   cr.querySelector('[name=returnReason]').value='Verify allocation again';
+   click('return');await until(()=>cr.textContent.includes('Revision: 4'));
+   assert.equal((await service.read(a)).status,'returned');
+   verified={schoolId:a,uid:'maker-1',role:'accountant'};
+   await flow.show();assert.match(cr.textContent,/Verify allocation again/);
+   const makeFile=(headers,rows)=>{const blob=excelWorkbook(headers,rows);return {name:'chart.xlsx',size:blob.size,arrayBuffer:()=>blob.arrayBuffer()};};
+   const inputs={mappingFile:makeFile(COMMON_MAPPING_HEADERS,chartSource.mappingRows),budgetFile:makeFile(COMMON_BUDGET_HEADERS,changedSource.budgetRows)};
+   for(const [k,v] of Object.entries(inputs))Object.defineProperty(cr.querySelector('[name='+k+']'),'files',{value:[v],configurable:true});
+   for(const k of ['classificationReference','budgetReference','accountingBasisReference'])cr.querySelector('[name='+k+']').value=chartSource[k];
+   cr.querySelector('form').dispatchEvent(new cw.Event('submit',{bubbles:true,cancelable:true}));
+   await until(()=>!!cr.querySelector('[data-action=save]'));
+   click('save');await until(()=>cr.textContent.includes('Revision: 5'));
+   assert.equal((await service.read(a)).status,'draft');
+   flow.reset();verified={schoolId:a,uid:'head-1',role:'approver'};await flow.show();
+   assert.equal(cr.querySelector('form').hidden,true);
+   click('review');await until(()=>cr.textContent.includes('Revision: 6'));
+   const confirmed=await service.read(a);assert.equal(confirmed.status,'reviewed');assert.equal(confirmed.approvalVerified,false);
+   assert.equal((await getDoc(doc(d,chartAudit+'/r6'))).data().actorUid,'head-1');
+   assert.equal((await getDocs(collection(d,chartAudit))).size,6);
+   console.log('PASS chart form to trusted demo Firestore service: return, XLSX resave, reopen, independent review and durable audit');
+  }finally{flow.reset();chartFlowDom.window.close();if(oldParser===undefined)delete globalThis.DOMParser;else globalThis.DOMParser=oldParser;}
+
 
  });
  for(const uid of ['maker-1','head-1','audit-1','admin-1','super-1','other-maker']){
@@ -133,7 +167,7 @@ try{
   for(const p of [chartRoot+'/year',chartRoot+'/draft',chartAudit+'/r1']){
    await no(getDoc(doc(d,p)));await no(updateDoc(doc(d,p),{tampered:true}));await no(deleteDoc(doc(d,p)));
   }
-  await no(setDoc(doc(d,chartAudit+'/r4'),{syntheticOnly:true}));
+  await no(setDoc(doc(d,chartAudit+'/r7'),{syntheticOnly:true}));
  }
  console.log('PASS private synthetic chart atomic save and audit, concurrent revisions, stale budget, and browser denial');
  for(const uid of ['maker-1','head-1','audit-1'])await yes(getDoc(doc(db(uid),gp(a,uid))));
