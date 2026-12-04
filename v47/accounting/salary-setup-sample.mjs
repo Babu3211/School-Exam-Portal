@@ -6,11 +6,12 @@ const sampleStaff=Object.entries(APPOINTMENT_TYPES).map(([type,name])=>Object.fr
 const months=Array.from({length:12},(_,i)=>(i<9?'2083':'2084')+'-'+String((i+3)%12+1).padStart(2,'0'));
 const deny=()=>{throw Error('नमुना तलब सेटिङ मिलेन।');};
 const scopeMatches=o=>o?.schoolId===SAMPLE_SALARY_SCOPE.schoolId&&o?.fiscalYear===SAMPLE_SALARY_SCOPE.fiscalYear;
-export function createSalarySetupSample({registeredStaff=null}={}){
+export function createSalarySetupSample({registeredStaff=null,backupSchoolId='000000000'}={}){
+ if(typeof backupSchoolId!=='string'||!/^\d{9}$/.test(backupSchoolId))deny();
  if(registeredStaff!==null&&(!Array.isArray(registeredStaff)||registeredStaff.length>200||new Set(registeredStaff.map(p=>p?.id)).size!==registeredStaff.length||registeredStaff.some(p=>!p||typeof p.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(p.id)||typeof p.name!=='string'||!p.name.trim()||p.name.length>160||!Object.hasOwn(APPOINTMENT_TYPES,p.appointment)||p.active!==true)))deny();
  // Registered identity is a read-only projection. Calculation stays in synthetic scope, memory only.
  const staff=registeredStaff===null?sampleStaff:registeredStaff.map(({id,name,appointment})=>Object.freeze({id,name,appointment,schoolId:SAMPLE_SALARY_SCOPE.schoolId,active:true}));
- const rows=new Map(),scaleBook=createSalaryScaleRevisionBook();
+ let rows=new Map(),scaleBook=createSalaryScaleRevisionBook();
  function request(route,input){
   if(!scopeMatches(input))deny();
   if(route==='payroll/profile/read'){
@@ -78,5 +79,25 @@ export function createSalarySetupSample({registeredStaff=null}={}){
   });
   return structuredClone({format:'smss-sample-payroll-period-v1',months:selectedMonths,rows:result,totals,sampleOnly:true,postingAuthorized:false,paymentAuthorized:false});
  }
- return {request,calculateMonth,calculateRange,count:()=>rows.size,staffCount:staff.length,addScaleRevision:scaleBook.add,addScaleRevisions:scaleBook.addBatch,scaleHistory:scaleBook.history,scaleForMonth:scaleBook.forMonth};
+ // Portable draft-only backup. Rebuild all calculations from validated inputs,
+ // never restore cached amounts, staff identities, approval flags or credentials.
+ const backupFormat='smss-salary-draft-backup-v1';
+ function backup(){return JSON.stringify({format:backupFormat,schoolId:backupSchoolId,fiscalYear:SAMPLE_SALARY_SCOPE.fiscalYear,sampleOnly:true,profiles:[...rows.values()].map(r=>r.profile),scales:scaleBook.history().map(r=>({scaleId:r.id,effectiveMonth:r.effectiveMonth,basePaisa:r.basePaisa,gradePaisa:r.gradePaisa,maxGrades:r.maxGrades,reference:r.reference}))});}
+ function restore(text){
+  const fail=()=>{throw Error('नमुना तलब सेटिङ Backup मिलेन; पुरानो सेटिङ यथावत् छ।');};
+  if(typeof text!=='string'||text.length>4000000)fail();
+  let value;try{value=JSON.parse(text);}catch{fail();}
+  const exact=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k));
+  if(!exact(value,['format','schoolId','fiscalYear','sampleOnly','profiles','scales'])||value.format!==backupFormat||value.schoolId!==backupSchoolId||value.fiscalYear!==SAMPLE_SALARY_SCOPE.fiscalYear||value.sampleOnly!==true||!Array.isArray(value.profiles)||value.profiles.length>staff.length||!Array.isArray(value.scales)||value.scales.length>121)fail();
+  const priorRows=rows,priorScales=scaleBook;rows=new Map();scaleBook=createSalaryScaleRevisionBook();
+  try{
+   for(const r of value.scales){if(!exact(r,['scaleId','effectiveMonth','basePaisa','gradePaisa','maxGrades','reference']))fail();scaleBook.add(r);}
+   for(const p of value.profiles){
+    if(!exact(p,['schoolId','fiscalYear','id','version','staffId','appointment','fromMonth','toMonth','appointmentReference','payDecisionReference','payBasis','earnedGrades','incentiveEligible','scaleId','scaleEligibilityReference','fixedPaisa','incentiveReference','rules'])||!Array.isArray(p.rules)||p.rules.some(r=>!exact(r,['componentId','method','amountPaisa','basisPoints','basis','prorate','reference','month'])))fail();
+    request('payroll/profile/transaction',{...SAMPLE_SALARY_SCOPE,recordId:p.id,action:'create',expectedRevision:0,profile:p});
+   }
+  }catch{rows=priorRows;scaleBook=priorScales;fail();}
+  return {profileCount:rows.size,scaleCount:scaleBook.history().length,sampleOnly:true,postingAuthorized:false,paymentAuthorized:false};
+ }
+ return {backup,restore,request,calculateMonth,calculateRange,count:()=>rows.size,staffCount:staff.length,addScaleRevision:scaleBook.add,addScaleRevisions:scaleBook.addBatch,scaleHistory:scaleBook.history,scaleForMonth:scaleBook.forMonth};
 }
