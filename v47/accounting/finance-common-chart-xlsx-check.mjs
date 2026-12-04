@@ -53,7 +53,16 @@ try{
  clickScale('स्केल सुरक्षित (नमुना)');assert.equal(editor.snapshot().find(r=>r.id==='office-helper-a').basePaisa,2500025);
  assert.equal(editor.snapshot().find(r=>r.id==='office-helper-b').basePaisa,3000000);
  scaleRoot.querySelector('[data-reference-scale-id="custom-1"] button').click();clickScale('स्केल सुरक्षित (नमुना)');assert.equal(editor.snapshot().length,15);
- clickScale('पुनः राख्नुहोस्');assert.deepEqual(editor.snapshot(),original);editor.destroy();
+ const backup=editor.backup(),saved=editor.snapshot();
+ const reopenedRoot=dom.window.document.createElement('section'),reopened=mountReferenceScaleTable(reopenedRoot);
+ reopened.restore(backup);assert.deepEqual(reopened.snapshot(),saved);
+ const corrupt=JSON.parse(backup);corrupt.rows[0].officialId='secondary-1';assert.throws(()=>reopened.restore(JSON.stringify(corrupt)));
+ assert.deepEqual(reopened.snapshot(),saved);
+ const duplicate=JSON.parse(backup);duplicate.rows.push(duplicate.rows[0]);assert.throws(()=>reopened.restore(JSON.stringify(duplicate)));
+ assert.throws(()=>reopened.restore(JSON.stringify({...JSON.parse(backup),sampleOnly:false})));
+ assert.throws(()=>reopened.restore('x'.repeat(100001)));
+ reopened.destroy();clickScale('पुनः राख्नुहोस्');assert.deepEqual(editor.snapshot(),original);editor.destroy();
+ console.log('PASS reference scale saved backup reopened in new editor and tampered identifiers rejected');
  console.log('PASS reference scale UI inline edit, add, remove, save and reset; memory only');
  assert.equal(REFERENCE_MASTER_HEADERS.length,26);
  const sample=referenceMasterTemplate();
