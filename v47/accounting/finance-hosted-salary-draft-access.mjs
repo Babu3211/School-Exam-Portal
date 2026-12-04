@@ -25,8 +25,8 @@ export async function connectHostedSalaryDraft({schoolId,auth,db,api,verify}){
 }
 
 // Exact-ID readback after refresh, including the assigned reviewer. No collection
-// scan, local financial storage, approval, draft edit or additional write.
-export async function createSalaryDraftLookup({schoolId,uid,currentUid,readDocument,verify}){
+// scan, local financial storage, approval or draft edit. Optional immutable human review note.
+export async function createSalaryDraftLookup({schoolId,uid,currentUid,readDocument,verify,writeReview=null}){
  const fresh=async()=>{
   if(typeof verify!=='function'||!await verify())fail();
   const session=await verifyFinanceSession({schoolId,uid,currentUid,readGrant:readDocument});
@@ -34,7 +34,9 @@ export async function createSalaryDraftLookup({schoolId,uid,currentUid,readDocum
   return session;
  };
  const initial=await fresh();
- return Object.freeze({session:initial,async read(proposalId){
+ const notePath=p=>'schools/'+schoolId+'/accounting_salary_full_profile_review_notes/'+p;
+ const validNote=(n,v)=>{if(n===null)return null;const keys=['schema','schoolId','fiscalYear','proposalId','makerUid','approverUid','decision','reason','createdAt'].sort().join(',');if(!n||Object.keys(n).sort().join(',')!==keys||n.schema!=='salary-draft-review-note-v1'||n.schoolId!==schoolId||n.fiscalYear!==fy||n.proposalId!==v.proposalId||n.makerUid!==v.makerUid||n.approverUid!==v.approverUid||!['reviewed','returned'].includes(n.decision)||typeof n.reason!=='string'||!n.reason.trim()||n.reason.length>300)fail();return {decision:n.decision,reason:n.reason};};
+ async function readOriginal(proposalId){
   if(typeof proposalId!=='string'||!/^[a-f0-9]{32}$/.test(proposalId))fail();
   const u=await fresh();if(u.role!==initial.role)fail();
   const root='schools/'+schoolId+'/',v=await readDocument(root+'accounting_salary_full_profile_inbox/'+proposalId);
@@ -45,14 +47,26 @@ export async function createSalaryDraftLookup({schoolId,uid,currentUid,readDocum
   const staff=projectRegisteredSalaryStaff({schoolId,staffDocuments:[{id:v.staffId,data:row}]}).staff[0];
   if(!staff)fail();
   const prepared=prepareFullSalaryProfileProposal(profile,{schoolId,staff:{...staff,schoolId},makerUid:v.makerUid,approverUid:v.approverUid,proposalId});
+  const reviewNote=validNote(await readDocument(notePath(proposalId)),v);
   const again=await fresh();if(again.role!==u.role||currentUid()!==uid)fail();
-  return {proposalId,staffName:staff.name,profile:prepared.proposal.profile,monthly:prepared.monthly,draftStored:true,serverFinancialValidation:false,profileActivated:false,postingAuthorized:false,paymentAuthorized:false};
- }});
+  return {source:v,result:{proposalId,staffName:staff.name,profile:prepared.proposal.profile,monthly:prepared.monthly,reviewNote,draftStored:true,serverFinancialValidation:false,profileActivated:false,postingAuthorized:false,paymentAuthorized:false}};
+ }
+ const read=async p=>(await readOriginal(p)).result;
+ async function review({proposalId,decision,reason}){
+  if(initial.role!=='approver'||typeof writeReview!=='function'||!['reviewed','returned'].includes(decision)||typeof reason!=='string'||!reason.trim()||reason!==reason.trim()||reason.length>300||/[\u0000-\u001f\u007f]/.test(reason))fail();
+  const {source:v,result}=await readOriginal(proposalId);
+  if(result.reviewNote!==null||v.approverUid!==uid)fail();
+  await writeReview(notePath(proposalId),{schema:'salary-draft-review-note-v1',schoolId,fiscalYear:fy,proposalId,makerUid:v.makerUid,approverUid:v.approverUid,decision,reason});
+  const saved=await read(proposalId);
+  if(saved.reviewNote?.decision!==decision||saved.reviewNote.reason!==reason)fail();
+  return saved;
+ }
+ return Object.freeze({session:initial,read,...(initial.role==='approver'&&typeof writeReview==='function'?{review}:{})});
 }
 export async function connectHostedSalaryDraftLookup({schoolId,auth,db,api,verify}){
  if(db?.app?.options?.projectId!=='smss-exam-portal-v47'||db?._databaseId?.projectId!=='smss-exam-portal-v47')fail();
  const uid=auth.currentUser?.uid;
- return createSalaryDraftLookup({schoolId,uid,currentUid:()=>auth.currentUser?.uid,verify,readDocument:async path=>{
+ return createSalaryDraftLookup({schoolId,uid,currentUid:()=>auth.currentUser?.uid,verify,writeReview:async(path,data)=>{if(!await verify()||auth.currentUser?.uid!==uid)fail();await api.setDoc(api.doc(db,...path.split('/')),{...data,createdAt:api.serverTimestamp()});},readDocument:async path=>{
   const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;
  }});
 }

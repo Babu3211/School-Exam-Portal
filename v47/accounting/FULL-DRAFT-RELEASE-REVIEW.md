@@ -10,3 +10,6 @@ It produces three review-only files in a new directory. No deployment command. D
 
 ## 2026-12-04 follow-up
 Scoped assigned-accountant hosted form wiring passed 47338936069. Add exact-ID server readback for the assigned maker and reviewer within the same Salary Staff page; revalidate the current roster and recalculate the submitted profile, do not claim independent financial validation. No local financial storage or listing, no approval, no active salary or posting. This is a receipt lookup (not proof that a failed lookup means the original save failed). The user must retain the draft ID across reload; exact-input reconciliation remains limited to the original open form. No change to active production rules, control or grant records.
+
+## Draft human review
+The assigned approver may record one immutable review/return note with a reason against an existing exact-ID draft. Both authorized parties may read it. It is explicitly not an official approval or payroll activation, and no downstream ledger consumes it. Closed controls disable assignment reads and new intake/review writes; authorized existing receipt lookups remain possible. No active rules changed. This candidate must pass exact rules tests and independent production approval.
