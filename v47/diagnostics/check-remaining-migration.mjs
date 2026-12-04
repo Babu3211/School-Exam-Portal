@@ -19,6 +19,31 @@ function compare(s,t){
  for(const id of t.keys())if(!s.has(id))out.targetOnly++;
  return out;
 }
+// Original field names only from reviewed V46 schema. Never print values,
+// unknown dynamic keys, document IDs, or derived personal information.
+const studentKeys=['studentName','studentNameEnglish','nameEnglish','nameEn','name','studentNameNepali','nameNepali','gender','fatherName','motherName','class','section','iemisCode','school','studentIemisNo','iemisStudentNo','sourceYear','sourceClass','permanentAddress','temporaryAddress','dob','dobAD','isTransferred','motherTongue','disabilityType','age','guardianName','phone','admissionNo','symbolNo','symbolNumber','birthRegistrationNo','birthRegistrationNumber','nebRegNo','nebRegistrationNo','rollNo','sourceSerialNo','studentPortalCode','active','optionalSubjects','optionalSubject1','optionalSubject2'];
+const staffKeys=['name','nameEnglish','nameEn','nameNepali','email','emailId','authUid','firebaseUid','userUid','uid','staffId','phone','position','levelCategory','role','appointmentDateBs','appointmentType','qualification','subject','status','permanentAddress'];
+const aliases={studentName:'name',studentNameEnglish:'name',nameEnglish:'name',nameEn:'name',nameNepali:'studentNameNepali',studentIemisNo:'studentIemisId',iemisStudentNo:'studentIemisId',symbolNumber:'symbolNo',birthRegistrationNumber:'birthRegistrationNo',nebRegistrationNo:'nebRegNo'};
+function fieldReview(s,t,keys,aliasMap={}){
+ const counts={};
+ const nonempty=v=>v!==undefined&&v!==null&&!('nullValue' in v)&&v.stringValue!==''&&!(v.arrayValue&&!(v.arrayValue.values??[]).length);
+ const text=v=>v?.stringValue??v?.integerValue??(typeof v?.doubleValue==='number'?String(v.doubleValue):null);
+ for(const k of keys){
+  const row={sourceNonempty:0,exact:0,textNormalized:0,aliasMatched:0,targetMissing:0,different:0};
+  for(const [id,f] of s){
+   if(!nonempty(f[k]))continue;
+   row.sourceNonempty++;
+   const g=t.get(id)??{},v=f[k],to=g[k],alias=aliasMap[k]===undefined?undefined:g[aliasMap[k]];
+   if(eq(v,to))row.exact++;
+   else if(text(v)!==null&&text(to)!==null&&text(v).trim()===text(to).trim())row.textNormalized++;
+   else if(alias!==undefined&&(eq(v,alias)||text(v)!==null&&text(alias)!==null&&text(v).trim()===text(alias).trim()))row.aliasMatched++;
+   else if(!nonempty(to)&&!nonempty(alias))row.targetMissing++;
+   else row.different++;
+  }
+  if(row.sourceNonempty&&(row.targetMissing||row.different||row.aliasMatched||row.textNormalized))counts[k]=row;
+ }
+ return counts;
+}
 function rolesReview(s,t,assignments){
  const out={sourceRoleDocs:s.size,targetMembers:t.size,activeSourceRoles:0,activeSourceMissingMembership:0,activeSourceDifferentRole:0,activeSourceInactiveTarget:0,activeSourceMatchingRole:0,activeSourceUnsupported:0,invalidSourceRoleIdentity:0,inactiveSourceRoles:0,targetOnlyMembers:0,activeTeacherDuties:0,inactiveTeacherDuties:0,activeDutyWithoutActiveTeacher:0};
  for(const [id,f] of s){
@@ -47,6 +72,7 @@ function selfTest(){
  assert.deepEqual(compare(new Map([['a',{name:str('नाम')}],['b',{}]]),new Map([['a',{name:str('नाम'),schoolId:str(sid)}],['c',{}]])),{source:2,target:2,sameId:1,allOriginalFieldsPreserved:1,changedOrMissingFields:0,missingId:1,targetOnly:1});
  const s=new Map([['a',{uid:str('a'),active:{booleanValue:true},roles:{arrayValue:{values:[str('subject_teacher'),str('viewer')]}}}]]);
  assert.equal(rolesReview(s,new Map(),new Map()).activeSourceMissingMembership,1);
+ assert.deepEqual(fieldReview(new Map([['a',{studentName:str('नाम'),age:str('10')}]]),new Map([['a',{name:str('नाम')}]]),studentKeys,aliases),{studentName:{sourceNonempty:1,exact:0,textNormalized:0,aliasMatched:1,targetMissing:0,different:0},age:{sourceNonempty:1,exact:0,textNormalized:0,aliasMatched:0,targetMissing:1,different:0}});
  console.log('PASS synthetic original field, missing ID and Viewer precedence checks');
 }
 async function main(){
@@ -97,6 +123,7 @@ async function main(){
     result[name].profilePresent=!!f;
    }
    console.log('COLLECTION COMPARISON '+name+': '+JSON.stringify(result[name]));
+   if(name==='students'||name==='staff')console.log('FIELD COVERAGE '+name+': '+JSON.stringify(fieldReview(s,t,name==='students'?studentKeys:staffKeys,name==='students'?aliases:{})));
   }catch(e){blocked.push(name);console.log('COLLECTION BLOCKED '+name+': '+(/^HTTP [0-9]{3}$/.test(e.message)?e.message:'scope or inventory guard'))}
  }
  try{
