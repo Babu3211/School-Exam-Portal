@@ -158,12 +158,13 @@ changeApply.addEventListener('click',()=>{try{
 });
 function openAdjustment(mode){adjustmentMode=mode;changeBox.hidden=false;const days=mode==='days';changeHeading.textContent=days?'दिन मिलान':'पेश्की कट्टी';changeFull.parentElement.hidden=!days;changePaid.parentElement.hidden=!days;changeAdvance.parentElement.hidden=days;refreshPeriodChanges();}
 function loadPeriodStaff(){
- const old=new Set([...periodStaff.querySelectorAll('input:checked')].map(x=>x.value)),had=periodStaff.childElementCount>0;periodStaff.replaceChildren();clearPeriod();refreshAllowance();
+ const previous=[...periodStaff.querySelectorAll('input')],old=new Set(previous.filter(x=>x.checked).map(x=>x.value)),allSelected=previous.every(x=>x.checked);periodStaff.replaceChildren();clearPeriod();refreshAllowance();
  if(periodFrom.value>periodTo.value){el('periodCount').textContent='सुरु र अन्त्य महिना मिलाउनुहोस्।';refreshPeriodChanges();return;}
  el('periodCount').textContent=String(periodTo.selectedIndex-periodFrom.selectedIndex+1)+' महिना';
  const data=demo.request('payroll/profile/read',{...SAMPLE_SALARY_SCOPE,view:'own',pageSize:25,cursor:null}),eligible=data.rows.filter(r=>r.profile.fromMonth<=periodFrom.value&&r.profile.toMonth>=periodTo.value);
- for(const r of eligible){const label=document.createElement('label'),input=document.createElement('input'),name=document.createElement('span');input.type='checkbox';input.value=r.profile.staffId;input.checked=!had||old.has(input.value);name.textContent=r.staffName;label.append(input,name);periodStaff.append(label);}
+ for(const r of eligible){const label=document.createElement('label'),input=document.createElement('input'),name=document.createElement('span');input.type='checkbox';input.value=r.profile.staffId;input.checked=allSelected||old.has(input.value);name.textContent=r.staffName;label.append(input,name);periodStaff.append(label);}
  refreshPeriodChanges();
+ const excluded=demo.staffCount-eligible.length;el('periodCount').textContent+=' · सेटिङ पूरा: '+eligible.length+' / '+demo.staffCount+' जना'+(excluded?' · '+excluded+' जनाको यस अवधिको सेटिङ बाँकी':'');
  if(!eligible.length)el('periodStatus').textContent='यस अवधिको पूर्ण नमुना तलब सेटिङ छैन।';
 }
 panel.addEventListener('toggle',()=>{if(panel.open)loadPeriodStaff();});
