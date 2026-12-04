@@ -49,7 +49,7 @@ for(const name of names.filter(n=>n.endsWith('.html'))){
 for(const name of names.filter(n=>n.endsWith('.mjs'))){
  const code=await readFile('v47/dist/'+name,'utf8');
  for(const match of code.matchAll(/(?:\bfrom\s*|\bimport\s*\(|\bimport\s*)["']\.\/([^"']+)["']/g))
-  assert(names.includes(match[1].split(/[?#]/)[0]),name+' imports missing module '+match[1]);
+  assert(publicNames.has(match[1].split(/[?#]/)[0]),name+' imports missing module '+match[1]);
 }
 
 // Validate all nested Accounting page and module dependencies, including parent links.

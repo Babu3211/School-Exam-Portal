@@ -1,13 +1,13 @@
 name: V47 exact salary draft release candidate (no deploy)
 on:
   push:
-    branches: [test/v47-accounting-draft-review-20261204]
+    branches: [test/v47-salary-assigned-teacher-integrated-20261204]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   draft-only:
-    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/test/v47-accounting-draft-review-20261204'
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/test/v47-salary-assigned-teacher-integrated-20261204'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -19,6 +19,7 @@ jobs:
           node-version: '22'
       - run: node v47/accounting/test-finance-full-draft-release-candidate.mjs
       - run: node v47/test-hosting-bundle.mjs
+      - run: node v47/test-dashboard-access.mjs
       - run: node v47/accounting/run-accounting-checks.mjs
       - uses: actions/setup-java@v4
         with:

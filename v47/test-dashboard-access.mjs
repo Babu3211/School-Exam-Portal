@@ -11,13 +11,13 @@ assert.equal(schoolDashboardAccess('teacher','unsupported'),false);
 const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 const js=readFileSync(new URL('./dashboard-console.mjs',import.meta.url),'utf8');
 assert.match(html,/data-school-module data-required-role="school_admin"/);
-assert.match(js,/import \{schoolDashboardAccess\} from '\.\/dashboard-access\.mjs'/);
+assert.match(js,/import \{schoolDashboardAccess,assignedSalaryRoute as salaryAssignmentAllows\} from '\.\/dashboard-access\.mjs'/);
 assert.match(js,/verifiedSchoolLabel\(/);
 assert.match(js,/school_settings\/profile/);
 assert.match(js,/Cross-school profile rejected/);
-assert.match(js,/const allowed=!!verified&&schoolDashboardAccess/);
-assert.match(js,/if\(!schoolDashboardAccess\(verified\.role/);
-assert.match(js,/if\(!schoolDashboardAccess\(session\.role/);
+assert.match(js,/const allowed=!!verified&&modulePermitted\(verified,link\)/);
+assert.match(js,/if\(!modulePermitted\(verified,link\)\)/);
+assert.match(js,/if\(!modulePermitted\(current,link\)\)/);
 assert.match(js,/verifySchoolSession\(\{schoolId:current\.schoolId,uid:current\.uid,readDocument\}\)/);
 // The V46-style sidebar and quick menu reuse the SAME gated module anchors
 // as the existing dashboard. A decorative href alone is not access control.
@@ -61,7 +61,8 @@ console.log('PASS existing assessment draft/review navigation enabled for verifi
 const teacherLinks=[...html.matchAll(/<a\b[^>]*href="\.\/teacher-assigned-class\.html"[^>]*>/g)];
 assert.equal(teacherLinks.length,3);
 assert.ok(teacherLinks.every(([tag])=>tag.includes('data-required-role="teacher"')&&tag.includes('data-school-module')));
-assert.equal((js.match(/moduleAccess\(link\)/g)??[]).length,4,'Original three navigation checks plus embedded route check');
+assert.equal((js.match(/modulePermitted\(/g)??[]).length,5,'Same role policy at five navigation checks');
+assert.match(js,/current\.salaryDraftAssigned=await currentSalaryDraftAssignment\(current\)/);
 assert.match(js,/function workspaceRouteAllowed\(url,member\)/);
 assert.match(js,/url\.origin!==location\.origin\|\|url\.searchParams\.get\('schoolId'\)!==member\.schoolId/);
 assert.match(js,/schoolDashboardAccess\(member\.role,moduleAccess\(link\)\)/);

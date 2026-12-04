@@ -13,3 +13,6 @@ Scoped assigned-accountant hosted form wiring passed 47338936069. Add exact-ID s
 
 ## Draft human review
 The assigned approver may record one immutable review/return note with a reason against an existing exact-ID draft. Both authorized parties may read it. It is explicitly not an official approval or payroll activation, and no downstream ledger consumes it. Closed controls disable assignment reads and new intake/review writes; authorized existing receipt lookups remain possible. No active rules changed. This candidate must pass exact rules tests and independent production approval.
+
+## One-admin school eligibility correction (Dec 4)
+Actual read-only run 47352340647 reports exactly one enabled school admin, zero finance grants and no control. A teacher can be a maker only with a separately privileged accountant grant and exact assigned approver, active control, active academic membership, and scoped Firestore checks. The approver remains a distinct school admin. No academic promotion, no generic teacher or viewer finance access; only the existing Staff Salary draft page. The exact previous draft rules package is superseded if this candidate passes; no actual roles or rules changed.
