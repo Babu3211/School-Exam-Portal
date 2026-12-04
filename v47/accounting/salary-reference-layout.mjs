@@ -5,6 +5,7 @@ import {readV47StudentXlsx} from '../read-v47-student-xlsx.mjs';
 export const REFERENCE_MASTER_HEADERS=Object.freeze(["शिक्षक तथा कर्मचारीको नाम थर","NAME IN ENGLISH","योग्यता","दर्जा","पद","लिङ्ग","स्थायी / अस्थायी/करार","अस्थायी नियुक्ति मिति","स्थायी नियुक्ति मिति","सरुवा मिति","संकेत नं.","तलब स्केल","ग्रेड","ग्रेड दर","बिमा","बिमा परिचयपत्र नं.","महंगी भत्ता","प्र.अ. भत्ता","स्थानीय भत्ता","प्रोत्साहन भत्ता","क.सं.कोष नं.","क.सं.कोष कट्टी %","ना.ल.कोष नं.","ना.ल.को. कट्टी %","पान नं.","खाता नं."]);
 export const REFERENCE_MASTER_KEYS=Object.freeze(['name','nameEn','qualification','rank','post','gender','appointment','temporaryAppointmentDate','permanentAppointmentDate','transferDate','referenceNumber','scale','gradeCount','gradeRate','insurance','insuranceId','dearness','headship','local','incentive','epfNumber','epfPercent','citNumber','citValue','pan','bankAccount']);
 export const REFERENCE_REPORT_HEADERS=Object.freeze({
+ salary:Object.freeze(['SN','नाम','दर्जा','तलब स्केल','ग्रेड','ग्रेड रकम','जम्मा','क.सं.को','बिमा','प्रोत्साहन','महंगी','प्र.अ.','स्थानीय','प्रोत्साहन भत्ता','मासिक कुल','क.सं.को','ना.ल.को','बिमा','क.सं.को अवधि','ना.ल.को अवधि','बिमा अवधि','जम्मा कट्टी','चाडपर्व','कर सहित','सा.सु. कर','पेश्की','खुद']),
  epf:Object.freeze(['S.NO','Designation','NAME','PF Number','Total Fund','Employee Part','Employer Part']),
  insurance:Object.freeze(['AC NO','OLD AC NO','EMP SERIAL NO','AMOUNT','CUSTOMER NAME']),
  cit:Object.freeze(['AC NO','OLD AC NO','EMP SERIAL NO','AMOUNT','CUSTOMER NAME']),
