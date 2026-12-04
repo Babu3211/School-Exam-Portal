@@ -73,3 +73,16 @@ assert.equal(calculatedTdsSheet(funded).rows.length,0);
 assert.equal(funded.totals.netPaisa-taxed.totals.netPaisa,tds.taxPaisa);
 assert.throws(()=>calculatedTdsSheet(tampered));
 console.log('PASS selected-period tax deduction reconciliation, exact seven headers, unknown IRD fields blank and no upload authorization');
+
+import {calculatedReferenceSalarySheet} from './salary-document-sample.mjs';
+import {REFERENCE_REPORT_HEADERS} from './salary-reference-layout.mjs';
+const refReceipt=calculatedReferenceSalarySheet(dress);
+assert.deepEqual(refReceipt.headers,REFERENCE_REPORT_HEADERS.salary);
+assert.equal(refReceipt.headers.length,27);assert.ok(refReceipt.rows.every(r=>r.length===27));
+assert.equal(refReceipt.rows[0][3],30000);assert.equal(refReceipt.rows[0][5],0);assert.equal(refReceipt.rows[0][14],30000);assert.equal(refReceipt.rows[0][18],9000);assert.equal(refReceipt.rows[0][26],86000);assert.equal(refReceipt.rows.at(-1)[26],172000);
+assert.equal(refReceipt.rows[0][13],'');assert.equal(refReceipt.rows[0][22],0);assert.ok(refReceipt.notes.some(n=>n.includes('पोशाक')));
+assert.equal(calculatedReferenceSalarySheet(festival).rows.at(-1)[22],60000);
+const refTaxed=calculatedReferenceSalarySheet(taxed);
+assert.equal(refTaxed.rows.at(-1)[24],900);assert.equal(refTaxed.rows.at(-1)[26],taxed.totals.netPaisa/100);assert.equal(refTaxed.rows.at(-1)[23],(taxed.totals.netPaisa+90000)/100);
+assert.equal(refReceipt.paymentAuthorized,false);assert.throws(()=>calculatedReferenceSalarySheet(tampered));
+console.log('PASS exact reference 27-column selected-period receipt, single incentive display, reconciled tax and net, festival and dress separation, tamper refusal');
