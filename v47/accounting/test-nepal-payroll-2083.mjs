@@ -25,3 +25,18 @@ const tax=(rupees,firstBandExempt=false)=>estimateResidentTax2083({annualTaxable
 eq(tax(1000000),10000);eq(tax(1500000),60000);eq(tax(2500000),260000);eq(tax(4000000),665000);eq(tax(5000000),955000);eq(tax(1500000,true),50000);
 no(()=>estimateResidentTax2083({annualTaxablePaisa:1000000,firstBandExempt:false,eligibilityReference:''}));
 console.log('PASS '+n+' Nepal 2083/84 teacher salary scales, appointment profiles, grade, funding and illustrative tax assertions');
+
+import {REFERENCE_SALARY_ROWS,referenceSalaryComparison,referenceSalaryRowById} from './salary-reference-school-catalog.mjs';
+eq(REFERENCE_SALARY_ROWS.length,15);
+eq(new Set(REFERENCE_SALARY_ROWS.map(r=>r.id)).size,15);
+eq(referenceSalaryRowById('office-helper-a').basePaisa,2400000);
+eq(referenceSalaryRowById('office-helper-b').basePaisa,3000000);
+eq(referenceSalaryRowById('का.स'),null);
+eq(referenceSalaryRowById('manual').basePaisa,0);
+const referenceComparison=referenceSalaryComparison();
+eq(referenceComparison.filter(r=>r.state==='difference-review-required').length,4);
+eq(referenceComparison.filter(r=>r.state==='matches-existing-annex7').length,5);
+eq(referenceComparison.filter(r=>r.state==='school-decision-required').length,6);
+for(const row of referenceComparison){eq(row.automaticApplication,false);eq(row.postingAuthorized,false);}
+eq(TEACHER_SCALE_2083.find(r=>r.id==='secondary-1').basePaisa,6246600);
+console.log('PASS reference salary catalogue, distinct school rows and non-activation checks');
