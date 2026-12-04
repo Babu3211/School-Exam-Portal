@@ -146,6 +146,32 @@ export function createBrowserMonthlyClient({db,api,verifiedSession}){
   return {evidenceId,monthId:v.monthId,evidenceStored:true,paymentAuthorized:false,postingAuthorized:false};
  },
  async readBankEvidence(s,m){return (await bankRecord(s,m)).e;},
+ async readBankReview(s,m){
+  const {e,u}=await bankRecord(s,m),r=await get(path(s,bankReviewCollection,e.evidenceId));
+  if(r.schoolId!==s||r.fiscalYear!==fy||r.monthId!==m||r.evidenceId!==e.evidenceId||r.makerUid!==e.makerUid||r.approverUid!==e.approverUid||r.schema!=='browser-salary-bank-evidence-review-v1'||!['approve','return'].includes(r.decision))fail();
+  await check(s,u.role,u.uid);return r;
+ },
+ async readApprovedLedgerEntry(input){
+  if(!keys(input,['schoolId','monthId','fundIds'])||!Array.isArray(input.fundIds)||input.fundIds.length>14||new Set(input.fundIds).size!==input.fundIds.length||input.fundIds.some(f=>!FUND_SCHEDULES.some(x=>x.id===f)||['loan','other','citLegacy'].includes(f)))fail();
+  const {v,u}=await readMonth(input.schoolId,input.monthId),s=v.schoolId,m=v.monthId;
+  const review=await get(path(s,'accounting_salary_browser_month_reviews',m));
+  const {e:bankEvidence}=await bankRecord(s,m,u.role);
+  const bankReview=await get(path(s,bankReviewCollection,bankEvidence.evidenceId));
+  const scope=r=>r.schoolId===s&&r.fiscalYear===fy&&r.monthId===m&&r.makerUid===v.makerUid&&r.approverUid===v.approverUid&&r.decision==='approve';
+  if(!scope(review)||review.schema!=='browser-salary-month-review-v1'||!scope(bankReview)||bankReview.schema!=='browser-salary-bank-evidence-review-v1'||bankReview.evidenceId!==bankEvidence.evidenceId)fail();
+  const receipts=[];
+  for(const fundId of input.fundIds){
+   await check(s,u.role,u.uid);
+   const {e:evidence}=await fundRecord(s,m,fundId,u.role);
+   const r=await get(path(s,fundReviewCollection,evidence.evidenceId));
+   if(!scope(r)||r.schema!=='browser-salary-fund-evidence-review-v1'||r.fundId!==fundId||r.evidenceId!==evidence.evidenceId)fail();
+   receipts.push({evidence,review:r});
+  }
+  await check(s,u.role,u.uid);
+  // Only explicitly selected receipts. Missing selections are not a statement
+  // that no other fund payments exist. No production or completeness claim.
+  return {month:v,review,bankEvidence,bankReview,receipts};
+ },
  async reviewBankEvidence(input){
   if(!keys(input,['schoolId','monthId','decision','reason'])||!['approve','return'].includes(input.decision)||typeof input.reason!=='string'||input.reason!==input.reason.trim()||input.reason.length>300||input.decision==='return'&&!input.reason||/[\u0000-\u001f]/.test(input.reason))fail();
   const {e,u}=await bankRecord(input.schoolId,input.monthId,'approver');

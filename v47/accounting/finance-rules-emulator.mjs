@@ -663,6 +663,18 @@ try{
  await assert.rejects(()=>atomicClient.settleFund(sdkFund));n++;
  assert.equal((await getDocFromServer(doc(hd,multiPath('earnings')))).data().revision,19);n++;
  console.log('PASS direct atomic SDK salary and fund settlement, stale revision rejection, immutable voucher readback and production project denial');
+ const ledgerReadInput={schoolId:a,monthId:newSalary.monthId,fundIds:['epf']};
+ const ledgerEntry=await monthlyHead.readApprovedLedgerEntry(ledgerReadInput);
+ assert.equal(ledgerEntry.month.monthId,newSalary.monthId);assert.equal(ledgerEntry.review.decision,'approve');assert.equal(ledgerEntry.bankReview.decision,'approve');assert.equal(ledgerEntry.receipts.length,1);assert.equal(ledgerEntry.receipts[0].evidence.amountPaisa,600000);n+=5;
+ assert.equal((await monthlyHead.readBankReview(a,newSalary.monthId)).decision,'approve');n++;
+ assert.deepEqual((await monthClient.readApprovedLedgerEntry(ledgerReadInput)).month.monthId,ledgerEntry.month.monthId);n++;
+ assert.equal((await monthlyHead.readApprovedLedgerEntry({...ledgerReadInput,fundIds:[]})).receipts.length,0);n++;
+ await assert.rejects(()=>monthlyHead.readApprovedLedgerEntry({...ledgerReadInput,fundIds:['epf','epf']}));n++;
+ await assert.rejects(()=>monthlyHead.readApprovedLedgerEntry({...ledgerReadInput,fundIds:['other']}));n++;
+ await assert.rejects(()=>monthlyHead.readApprovedLedgerEntry({...ledgerReadInput,schoolId:b}));n++;
+ await assert.rejects(()=>monthlyHead.readApprovedLedgerEntry({...ledgerReadInput,monthId:newSalary.monthId+'-r1'}));n++;
+ console.log('PASS direct common ledger source reads: approved salary, bank and selected funds via server SDK, scope and duplicate checks; incomplete selections explicitly bounded');
+
  const atomicDom=new JSDOM('<div id="atomic"></div>',{url:'http://127.0.0.1:8080/'});
  const atomicRoot=atomicDom.window.document.querySelector('#atomic');
  const atomicUI=mountAtomicDemo({root:atomicRoot,client:atomicClient,verifiedSession:session('head-1','approver')});
