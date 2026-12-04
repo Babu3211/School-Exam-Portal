@@ -390,6 +390,21 @@ try{
  const receipt=await inboxMaker.save(inboxProfile,inboxCtx);assert.equal(receipt.draftStored,true);assert.equal(receipt.serverFinancialValidation,false);assert.equal(receipt.proposalStored,false);n++;
  const reviewed=await inboxHead.read(a,inboxId,inboxStaff);assert.deepEqual(reviewed.proposal.profile,inboxProfile);assert.equal(reviewed.monthly.length,12);assert.equal(reviewed.profileActivated,false);n++;
  const savedInbox=(await getDoc(doc(hd,inboxPath))).data();
+ // Simulate a connection failure after the server has committed the original ID.
+ const lostReceiptId='a6'.repeat(16),lostCtx={...inboxCtx,proposalId:lostReceiptId};
+ let writeAttempts=0;
+ const uncertainClient=createFullSalaryDraftInboxClient({db:mk,api:{...sdk,setDoc:async(...args)=>{writeAttempts++;await sdk.setDoc(...args);throw Error('Synthetic lost response');}},verifiedSession:session('maker-1','accountant')});
+ await assert.rejects(()=>uncertainClient.save(inboxProfile,lostCtx));n++;
+ assert.equal(writeAttempts,1);n++;
+ const recovered=await uncertainClient.reconcile(inboxProfile,lostCtx);
+ assert.equal(recovered.proposalId,lostReceiptId);assert.equal(recovered.draftStored,true);assert.equal(recovered.proposalStored,false);assert.equal(recovered.serverFinancialValidation,false);assert.equal(recovered.profileActivated,false);assert.equal(recovered.postingAuthorized,false);assert.equal(recovered.paymentAuthorized,false);n++;
+ assert.equal(writeAttempts,1);n++;
+ await assert.rejects(()=>uncertainClient.reconcile({...inboxProfile,payDecisionReference:'DIFFERENT'},lostCtx));n++;
+ await assert.rejects(()=>uncertainClient.reconcile(inboxProfile,{...lostCtx,proposalId:'a7'.repeat(16)}));n++;
+ await assert.rejects(()=>inboxHead.reconcile(inboxProfile,lostCtx));n++;
+ assert.equal(writeAttempts,1);n++;
+ console.log('PASS lost salary Save response reconciled by exact immutable ID without repeated write; changed input, missing ID and approver refused');
+
  await no(inboxMaker.save(inboxProfile,inboxCtx));await no(updateDoc(doc(mk,inboxPath),{profileJson:'{}'}));await no(deleteDoc(doc(hd,inboxPath)));
  await no(getDocs(collection(hd,sr+'accounting_salary_full_profile_inbox')));await no(getDoc(doc(db('other-maker'),inboxPath)));await no(getDoc(doc(db('admin-1'),inboxPath)));
  const tamperId='a2'.repeat(16),tamperPath=sr+'accounting_salary_full_profile_inbox/'+tamperId;
