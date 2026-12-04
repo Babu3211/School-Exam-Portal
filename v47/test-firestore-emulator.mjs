@@ -299,6 +299,22 @@ try{
  await assertFails(deleteDoc(attendance(teacher,'12345678')));
  // 45 School admin can create own student
  await assertSucceeds(setDoc(doc(admin,'schools','12345678','students','student_2'),{name:'New Student',class:'10',schoolId:'12345678'}));
+ // Preserve historical student metadata without expanding role permissions.
+ const historicalFields={iemisCode:'12345678',school:'Synthetic School',sourceClass:'Class 10',sourceSerialNo:'0008',age:'14',isTransferred:'No',optionalSubject1:'Optional Mathematics',optionalSubject2:'Computer Science'};
+ const legacyStudent=doc(admin,'schools','12345678','students','student_2');
+ await assertSucceeds(updateDoc(legacyStudent,historicalFields));
+ const checkedStudent=await assertSucceeds(getDoc(legacyStudent));
+ for(const [field,value] of Object.entries(historicalFields))assert.equal(checkedStudent.data()[field],value);
+ await assertFails(updateDoc(legacyStudent,{iemisCode:'87654321'}));
+ await assertFails(updateDoc(legacyStudent,{age:14}));
+ await assertFails(updateDoc(legacyStudent,{sourceSerialNo:'x'.repeat(31)}));
+ await assertFails(updateDoc(legacyStudent,{studentPortalCode:'synthetic-private-code'}));
+ await assertFails(updateDoc(legacyStudent,{class:'9'}));
+ await assertFails(updateDoc(doc(viewer,'schools','12345678','students','student_2'),{optionalSubject1:'Unauthorized'}));
+ await assertFails(updateDoc(doc(teacher,'schools','12345678','students','student_2'),{optionalSubject1:'Unauthorized'}));
+ await assertFails(updateDoc(doc(admin,'schools','87654321','students','student_1'),historicalFields));
+ console.log('PASS legacy student metadata: tenant isolation, field limits, unchanged enrollment and private code exclusion');
+
  // 46 School admin cannot create student in other school
  await assertFails(setDoc(doc(admin,'schools','87654321','students','student_2'),{name:'Bad',class:'10',schoolId:'87654321'}));
  // 47 Viewer can read own attendance
