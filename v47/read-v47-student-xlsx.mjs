@@ -58,7 +58,9 @@ async function unzip(buffer){
 }
 // Shared, bounded single-worksheet XLSX parser: the V46 Staff preview uses 11
 // columns while the existing Student preview retains its 26-column default.
-export async function readV47StudentXlsx(file,{columns=26,maxDataRows=1500}={}){
+export async function readV47StudentXlsx(file,{columns=26,maxDataRows=1500,textColumns=[]}={}){
+ if(!Array.isArray(textColumns)||textColumns.some(i=>!Number.isSafeInteger(i)||i<1||i>columns))throw new RangeError('Invalid text column');
+ const strictText=new Set(textColumns);
  if(!Number.isSafeInteger(columns)||columns<1||columns>26||
     !Number.isSafeInteger(maxDataRows)||maxDataRows<1||maxDataRows>1500)
   throw new RangeError('Invalid XLSX preview dimensions');
@@ -89,6 +91,7 @@ export async function readV47StudentXlsx(file,{columns=26,maxDataRows=1500}={}){
    else if(kind==='s'){const n=Number(raw);if(!Number.isSafeInteger(n)||n<0||n>=strings.length)throw new Error('Invalid shared string');value=strings[n];}
    else if(kind===null||kind==='n'||kind==='str')value=raw;
    else throw new Error('Unsupported Excel cell type');
+   if(value!==''&&strictText.has(index)&&!['inlineStr','s'].includes(kind))throw new Error('Excel column must contain text cells');
    cells.push(value);previous=index;
   }
   while(cells.length<columns)cells.push('');
