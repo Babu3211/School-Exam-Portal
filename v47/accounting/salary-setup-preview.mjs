@@ -200,12 +200,11 @@ const forms=document.createElement('details'),formsSummary=document.createElemen
 const findRoute=key=>salaryMenu.querySelector('[data-salary-view="'+key+'"]');
 const makeRoute=(key,en,ne,iconKey)=>{const b=document.createElement('button');b.type='button';b.dataset.salaryView=key;b.textContent=en;const span=document.createElement('span');span.className='salary-menu-ne';span.lang='ne';span.textContent=ne;b.append(span,findRoute(iconKey).querySelector('.finance-menu-icon').cloneNode(true));return b;};
 const primaryRoutes=[
- makeRoute('reference-dashboard','Dashboard','ड्यासबोर्ड','staff'),
  findRoute('staff'),findRoute('scale'),
  makeRoute('reference-import','Excel Import','एक्सेल आयात','staff'),
  findRoute('monthly'),findRoute('salary-sheet'),findRoute('monthly-advance'),findRoute('paid-period')
 ];
-const formRoutes=[findRoute('restricted-epfFatwari'),findRoute('restricted-insuranceFatwari'),findRoute('reference-cit'),findRoute('reference-tds'),findRoute('bank-letter'),makeRoute('reference-school','School Information','विद्यालय विवरण','staff'),makeRoute('reference-backup','Backup / Restore','नमुना स्केल ब्याकअप','scale')];
+const formRoutes=[findRoute('restricted-epfFatwari'),findRoute('restricted-insuranceFatwari'),findRoute('reference-cit'),findRoute('reference-tds'),findRoute('bank-letter'),makeRoute('reference-backup','Backup / Restore','नमुना स्केल ब्याकअप','scale')];
 primary.append(...primaryRoutes);forms.append(...formRoutes);
 // Preserve existing deep links for compatibility without extra visible menu items.
 const legacyRoutes=new Map(oldGroups.flatMap(group=>[...group.querySelectorAll('button[data-salary-view]')].map(b=>[b.dataset.salaryView,b])));
@@ -247,29 +246,17 @@ window.addEventListener('pagehide',()=>{draftRestoreRevision++;revokeDraftBackup
 const referenceArea=document.createElement('section');referenceArea.id='referenceSalaryPage';referenceArea.hidden=true;workspace.append(referenceArea);
 function renderReferencePage(view){
  referenceArea.hidden=false;referenceArea.replaceChildren();
- const element=(tag,value)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;return n;};
- const heading=(value)=>referenceArea.append(element('h2',value));
- if(view==='reference-dashboard'){
-  heading('Salary Dashboard — तलब व्यवस्थापन');
-  const grid=element('div');grid.className='reference-salary-stats';
-  for(const [label,value] of [['दर्ता भएका शिक्षक तथा कर्मचारी',roster.sourceCount],['तलब सेटिङ गर्न मिल्ने',roster.staff.length],['नमुना तलब सेटिङ',demo.count()],['विवरण रुजु गर्नुपर्ने',roster.excludedCount]]){const tile=element('article');tile.append(element('p',label),element('strong',String(value)));grid.append(tile);}referenceArea.append(grid);
-  referenceArea.append(element('p','वास्तविक रकम प्रविष्टि नगर्नुहोस्। नमुना हिसाब तयार भएपछि तलबी भरपाई र कोष रिपोर्टबाट रकम हेर्नुहोस्।'));
-  // The sidebar is the single navigation surface. Avoid duplicate dashboard buttons.
- }else if(view==='reference-import'){
-  heading('Excel Import — शिक्षक तथा कर्मचारी Main Data');referenceArea.append(importPanel);importPanel.open=true;
- }else if(view==='reference-school'){
-  heading('School Information — विद्यालय विवरण');
-  const fields=element('dl');fields.className='reference-school-info';
-  for(const [label,keys] of [['विद्यालयको नाम',['schoolNameNepali','nameNepali','schoolName','name']],['English Name',['schoolNameEnglish','nameEnglish','nameEn']],['IEMIS ID',[]],['ठेगाना',['addressNepali','address','schoolAddress']],['फोन',['phone','telephone']],['इमेल',['email']],['प्रधानाध्यापक',['headteacher','principal','headTeacherName']]]){const value=label==='IEMIS ID'?schoolId:keys.map(k=>reportProfile?.[k]).find(v=>typeof v==='string'&&v.trim());fields.append(element('dt',label),element('dd',value||'—'));}referenceArea.append(fields,element('p','विद्यालयको मूल विवरण School Settings बाट मात्र सच्याउनुहोस्।'));const link=element('a','School Settings खोल्नुहोस्');link.href='../school-settings.html?schoolId='+encodeURIComponent(schoolId);referenceArea.append(link);
- }
+ const heading=document.createElement('h2');heading.textContent='Excel Import — शिक्षक तथा कर्मचारी Main Data';referenceArea.append(heading,importPanel);importPanel.open=true;
 }
 const salarySections={staff:['payrollSettings','psStaffMaster'],profile:['payrollSettings','psForm'],scale:['scaleRevisionPanel','scaleRevisionPanel'],category:['payrollSettings','psCategoryTemplates'],deductions:['payrollSettings','psComponentCatalog'],'scale-history':['scaleRevisionPanel','scaleRevisionHistory'],monthly:['simpleMonthly','simpleMonthly'],'paid-period':['simpleMonthly','simpleUnit'],'monthly-advance':['simpleMonthly','simpleAdvance'],'monthly-festival':['simpleMonthly','simpleFestival'],'monthly-dress':['simpleMonthly','simpleDress'],'monthly-arrears':['simpleMonthly','simpleArrears']};
 function salaryView(view,scroll=true){
+ // Old bookmarks remain usable without exposing duplicate pages.
+ if(view==='reference-dashboard'||view==='reference-school')view='staff';
  const button=routes.get(view);
  if(!button)return;
  if(location.hash.slice(1)!==view)history.replaceState(null,'',location.pathname+location.search+'#'+view);
  adjustmentMode=null;changeBox.hidden=true;
- const isReference=['reference-dashboard','reference-import','reference-school'].includes(view);referenceArea.hidden=true;backupArea.hidden=true;
+ const isReference=view==='reference-import';referenceArea.hidden=true;backupArea.hidden=true;
  if(view==='reference-backup'){workspace.dataset.salaryPage='backup';toggleNav(false);for(const b of visibleRoutes.values())b.setAttribute('aria-pressed',String(b===button));button.closest('details').open=true;sampleReports.hide();backupArea.hidden=false;if(scroll)backupArea.scrollIntoView({block:'start'});return;}
  if(isReference){workspace.dataset.salaryPage='reference';toggleNav(false);for(const b of salaryMenu.querySelectorAll('button[data-salary-view]'))b.setAttribute('aria-pressed',String(b===button));button.closest('details').open=true;sampleReports.hide();renderReferencePage(view);if(scroll)referenceArea.scrollIntoView({block:'start'});return;}
  if(['paid-period','monthly-advance'].includes(view)){workspace.dataset.salaryPage='adjustment';toggleNav(false);for(const b of visibleRoutes.values())b.setAttribute('aria-pressed',String(b===button));button.closest('details').open=true;sampleReports.hide();openAdjustment(view==='paid-period'?'days':'advance');if(scroll)changeBox.scrollIntoView({block:'start'});return;}
@@ -296,7 +283,7 @@ function salaryView(view,scroll=true){
  if(scroll)target.scrollIntoView({block:'start'});
 }
 for(const b of salaryMenu.querySelectorAll('button'))b.addEventListener('click',()=>salaryView(b.dataset.salaryView));const initial=location.hash.slice(1);
-function openDefault(){salaryView('reference-dashboard',false);}
+function openDefault(){salaryView('staff',false);}
 if(initial){salaryView(initial,false);if(initial!=='staff')requestAnimationFrame(()=>salaryView(initial));}else openDefault();
 window.addEventListener('hashchange',()=>{const view=location.hash.slice(1);if(view)salaryView(view);else openDefault();});
 }
