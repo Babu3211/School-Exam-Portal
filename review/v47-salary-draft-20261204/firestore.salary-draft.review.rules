@@ -1,0 +1,1087 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function loggedIn() { return request.auth != null; }
+    function superAdmin() {
+      return loggedIn()
+        && exists(/databases/$(database)/documents/v47_super_admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/v47_super_admins/$(request.auth.uid)).data.get('active', false) == true;
+    }
+    function schoolPath(sid) { return /databases/$(database)/documents/schools/$(sid); }
+    function memberPath(sid) { return /databases/$(database)/documents/schools/$(sid)/members/$(request.auth.uid); }
+    function activeSchool(sid) {
+      return exists(schoolPath(sid)) && get(schoolPath(sid)).data.get('active', false) == true;
+    }
+    function activeMember(sid) {
+      return loggedIn() && activeSchool(sid) && exists(memberPath(sid))
+        && get(memberPath(sid)).data.get('active', false) == true
+        && get(memberPath(sid)).data.get('uid', '') == request.auth.uid
+        && get(memberPath(sid)).data.get('schoolId', '') == sid
+        && get(memberPath(sid)).data.get('role', '') in ['school_admin', 'teacher', 'viewer'];
+    }
+    function memberRole(sid, role) {
+      return activeMember(sid) && get(memberPath(sid)).data.get('role', '') == role;
+    }
+    function canRead(sid) { return superAdmin() || activeMember(sid); }
+    function canAdmin(sid) { return superAdmin() || memberRole(sid, 'school_admin'); }
+    function scopedRecord(sid) {
+      return request.resource.data.get('schoolId', '') == sid;
+    }
+    function immutableSchool(sid) {
+      return resource.data.get('schoolId', '') == sid
+        && request.resource.data.get('schoolId', '') == sid;
+    }
+    function validSchool(sid) {
+      return sid.matches('^[0-9]{5,20}$')
+        && request.resource.data.keys().hasOnly(['id', 'name', 'iemisCode', 'active'])
+        && request.resource.data.keys().hasAll(['id', 'name', 'iemisCode', 'active'])
+        && request.resource.data.id == sid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 3
+        && request.resource.data.name.size() <= 160
+        && request.resource.data.iemisCode is string
+        && request.resource.data.iemisCode == sid
+        && request.resource.data.active == false;
+    }
+    match /v47_super_admins/{uid} { allow read, write: if false; }
+    match /schools/{sid} {
+// Review-only full salary draft intake; no ledger, active profile or payment authorization.
+
+match /accounting_members/{uid} {
+  allow get: if loggedIn() && activeSchool(sid)
+    && request.auth.uid == uid
+    && resource.data.keys().hasOnly(['schoolId','uid','role','active'])
+    && resource.data.schoolId == sid && resource.data.uid == uid
+    && resource.data.active == true
+    && resource.data.role in ['accountant','approver','auditor'];
+  allow list, create, update, delete: if false;
+}
+
+match /accounting_years/{document=**} {
+  allow read, write: if false;
+}
+match /accounting_audit/{document=**} {
+  allow read, write: if false;
+}
+
+// Salary draft and independent review evidence are server-only. No browser access.
+match /accounting_salary_draft_control/{document=**} {
+  allow read, write: if false;
+}
+match /accounting_salary_drafts/{document=**} {
+  allow read, write: if false;
+}
+match /accounting_salary_draft_reviews/{document=**} {
+  allow read, write: if false;
+}
+match /accounting_salary_draft_activation_receipts/{document=**} {
+  allow read, write: if false;
+}
+
+// Proposed production payroll year, configuration and receipts are private server-only.
+match /accounting_payroll_years/{document=**} {
+  allow read, write: if false;
+}
+
+function intakeId(id) { return id.matches('^[a-f0-9]{32}$'); }
+function intakeAccount(v) { return v is string && v.matches('^[A-Za-z0-9_-]{1,128}$'); }
+
+function bspMember(uid, roles) {
+  let p = /databases/$(database)/documents/schools/$(sid)/members/$(uid);
+  let m = get(p).data;
+  return m.keys().hasOnly(['schoolId','uid','role','active'])
+    && m.schoolId == sid && m.uid == uid && m.active == true && m.role in roles;
+}
+// Single snapshot per dependency: keep the review under the ten-access-call limit.
+function bspGrant(uid, role) {
+  let p = /databases/$(database)/documents/schools/$(sid)/accounting_members/$(uid);
+  let g = get(p).data;
+  return g.keys().hasOnly(['schoolId','uid','role','active'])
+    && g.schoolId == sid && g.uid == uid && g.active == true && g.role == role;
+}
+function bspSchool() {
+  let s = get(schoolPath(sid)).data;
+  return s.id == sid && s.active == true;
+}
+function bspPair(d) {
+  return loggedIn() && intakeAccount(d.makerUid) && intakeAccount(d.approverUid) && d.makerUid != d.approverUid
+    && bspSchool() && bspGrant(d.makerUid,'accountant') && bspGrant(d.approverUid,'approver')
+    && bspMember(d.makerUid,['teacher','school_admin']) && bspMember(d.approverUid,['school_admin']);
+}
+
+function bspStaff(staffId) {
+  let p = /databases/$(database)/documents/schools/$(sid)/staff/$(staffId);
+  let s = get(p).data;
+  return s.schoolId == sid && s.get('active',true) != false && s.status in ['कार्यरत','active','working'];
+}
+
+function bspReader(d) {
+  return loggedIn() && d.schoolId == sid && d.fiscalYear == '2083/84'
+    && request.auth.uid in [d.makerUid,d.approverUid] && bspPair(d);
+}
+
+function bfpOpen() {
+  let c = get(/databases/$(database)/documents/schools/$(sid)/accounting_salary_full_profile_control/2083-84).data;
+  return c.keys().hasOnly(['schoolId','fiscalYear','status','schema'])
+    && c.schoolId == sid && c.fiscalYear == '2083/84'
+    && c.status == 'open' && c.schema == 'browser-full-salary-inbox-v1';
+}
+match /accounting_salary_full_profile_control/{document=**} {
+  allow read, write: if false;
+}
+// Privileged assignment: the maker cannot choose or change their reviewer.
+function bfpAccessValid(d,uid) {
+  return d.keys().hasOnly(['schoolId','fiscalYear','makerUid','approverUid','active','schema'])
+    && d.schoolId == sid && d.fiscalYear == '2083/84' && d.makerUid == uid
+    && d.schema == 'salary-draft-access-v1' && d.active == true
+    && intakeAccount(d.approverUid) && d.approverUid != uid;
+}
+function bfpAssigned(d) {
+  let a = get(/databases/$(database)/documents/schools/$(sid)/accounting_salary_draft_access/$(d.makerUid)).data;
+  return bfpAccessValid(a,d.makerUid) && a.approverUid == d.approverUid;
+}
+match /accounting_salary_draft_access/{uid} {
+  allow get: if loggedIn() && request.auth.uid == uid && bfpAccessValid(resource.data,uid)
+    && bspPair(resource.data) && bspMember(uid,['school_admin']) && bfpOpen();
+  allow list, create, update, delete: if false;
+}
+match /accounting_salary_full_profile_inbox/{pid} {
+  function validInboxDraft() {
+    let d = request.resource.data;
+    return d.keys().hasOnly(['schema','schoolId','fiscalYear','proposalId','makerUid','approverUid','staffId','profileJson','createdAt'])
+      && d.schema == 'browser-full-salary-inbox-v1'
+      && sid.matches('^[0-9]{9}$') && d.schoolId == sid && d.fiscalYear == '2083/84'
+      && intakeId(pid) && d.proposalId == pid && intakeAccount(d.staffId)
+      && d.makerUid == request.auth.uid && d.createdAt == request.time
+      && d.profileJson is string && d.profileJson.size() > 0 && d.profileJson.size() <= 48000
+      && bspPair(d) && bfpOpen() && bfpAssigned(d) && bspMember(d.makerUid,['school_admin']) && bspStaff(d.staffId);
+  }
+  allow create: if loggedIn() && validInboxDraft();
+  allow get: if resource.data.schema == 'browser-full-salary-inbox-v1' && bspReader(resource.data);
+  allow list, update, delete: if false;
+}
+
+// Immutable human review note, explicitly not financial approval or activation.
+match /accounting_salary_full_profile_review_notes/{pid} {
+  function original() {
+    return get(/databases/$(database)/documents/schools/$(sid)/accounting_salary_full_profile_inbox/$(pid)).data;
+  }
+  function validNote(d,o) {
+    return d.keys().hasOnly(['schema','schoolId','fiscalYear','proposalId','makerUid','approverUid','decision','reason','createdAt'])
+      && d.schema == 'salary-draft-review-note-v1' && d.schoolId == sid && d.fiscalYear == '2083/84'
+      && intakeId(pid) && d.proposalId == pid && o.proposalId == pid && o.schema == 'browser-full-salary-inbox-v1'
+      && o.schoolId == sid && o.fiscalYear == d.fiscalYear && o.makerUid == d.makerUid && o.approverUid == d.approverUid
+      && d.approverUid == request.auth.uid && d.createdAt == request.time
+      && d.decision in ['reviewed','returned'] && d.reason is string && d.reason.size() > 0 && d.reason.size() <= 300
+      && bspPair(o) && bspMember(o.makerUid,['school_admin']) && bfpOpen() && bfpAssigned(o) && bspStaff(o.staffId);
+  }
+  allow get: if loggedIn() && bspReader(original());
+  allow create: if loggedIn() && validNote(request.resource.data,original());
+  allow list, update, delete: if false;
+}
+
+      allow get: if canRead(sid);
+      allow list: if superAdmin();
+      allow create: if superAdmin() && validSchool(sid);
+      allow update: if superAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
+        && request.resource.data.active is bool;
+      allow delete: if false;
+      match /members/{uid} {
+        function validMember() {
+          return request.resource.data.keys().hasOnly(['uid', 'schoolId', 'role', 'active'])
+            && request.resource.data.keys().hasAll(['uid', 'schoolId', 'role', 'active'])
+            && request.resource.data.uid == uid
+            && request.resource.data.schoolId == sid
+            && request.resource.data.role in ['school_admin', 'teacher', 'viewer']
+            && request.resource.data.active is bool;
+        }
+        allow get: if canAdmin(sid) || (loggedIn() && uid == request.auth.uid && activeMember(sid));
+        allow list: if canAdmin(sid);
+        // School Admin may provision only teacher/viewer memberships, never self-elevate.
+        function subordinateRole() {
+          return request.resource.data.role in ['teacher', 'viewer'];
+        }
+        function adminCanCreate() {
+          return memberRole(sid, 'school_admin') && uid != request.auth.uid
+            && validMember() && subordinateRole()
+            && request.resource.data.active == false;
+        }
+        function adminCanUpdate() {
+          return memberRole(sid, 'school_admin') && uid != request.auth.uid
+            && resource.data.get('role', '') in ['teacher', 'viewer']
+            && validMember() && subordinateRole()
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.schoolId == resource.data.schoolId
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']);
+        }
+        allow create: if (superAdmin() && validMember()) || adminCanCreate();
+        allow update: if (superAdmin() && validMember()) || adminCanUpdate();
+        allow delete: if superAdmin();
+      }
+      // Operational self-activity only; this does not grant any academic writes.
+      // One bounded document per UID; server clock and minimum heartbeat interval.
+      match /dashboard_activity/{uid} {
+        function validActivity() {
+          let d=request.resource.data;
+          return activeMember(sid) && request.auth.uid == uid
+            && d.keys().hasOnly(['schoolId','uid','lastSeen'])
+            && d.keys().hasAll(['schoolId','uid','lastSeen'])
+            && d.schoolId == sid && d.uid == uid && d.lastSeen == request.time;
+        }
+        allow get: if canAdmin(sid) || (activeMember(sid) && request.auth.uid == uid);
+        allow list: if canAdmin(sid);
+        allow create: if validActivity();
+        allow update: if validActivity()
+          && resource.data.schoolId == sid && resource.data.uid == uid
+          && resource.data.lastSeen is timestamp
+          && request.time >= resource.data.lastSeen + duration.value(15,'m');
+        allow delete: if false;
+      }
+      // Teacher assignments are separate from student subject assignments.
+      // Provisioning is school-admin-only; teacher clients cannot self-assign.
+      match /teacher_assignments/{id} {
+        function validTeacherAssignment() {
+          return request.resource.data.keys().hasOnly(['schoolId','uid','classId','subjectId','active'])
+            && request.resource.data.keys().hasAll(['schoolId','uid','classId','subjectId','active'])
+            && request.resource.data.schoolId == sid
+            && request.resource.data.uid is string
+            && request.resource.data.uid.matches('^[A-Za-z0-9_-]{1,128}$')
+            && request.resource.data.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+            && request.resource.data.subjectId is string
+            && request.resource.data.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+            && id == sid + ':' + request.resource.data.uid + ':' + request.resource.data.classId + ':' + request.resource.data.subjectId
+            && request.resource.data.active is bool;
+        }
+        allow get, list: if canAdmin(sid)
+          || (memberRole(sid, 'teacher') && resource.data.get('uid', '') == request.auth.uid);
+        function activeAssignedSubject() {
+          let subjectPath = /databases/$(database)/documents/schools/$(sid)/subjects/$(request.resource.data.subjectId);
+          return request.resource.data.subjectId == 'attendance'
+            || (exists(subjectPath)
+            && get(subjectPath).data.get('schoolId', '') == sid
+            && get(subjectPath).data.get('class', '') == request.resource.data.classId
+            && get(subjectPath).data.get('active', false) == true);
+        }
+        allow create: if memberRole(sid, 'school_admin') && validTeacherAssignment()
+          && activeAssignedSubject()
+          && request.resource.data.active == false
+          && exists(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid))
+          && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('uid', '') == request.resource.data.uid
+          && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('schoolId', '') == sid
+          && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('role', '') == 'teacher'
+          && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('active', false) == true;
+        allow update: if memberRole(sid, 'school_admin') && validTeacherAssignment()
+          && immutableSchool(sid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
+          && (!request.resource.data.active
+            || activeAssignedSubject())
+          && (!request.resource.data.active
+            || (exists(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid))
+              && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('uid', '') == request.resource.data.uid
+          && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('schoolId', '') == sid
+          && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('role', '') == 'teacher'
+              && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('active', false) == true));
+        allow delete: if false;
+      }
+      // Privileged bootstrap state is not writable through any browser,
+      // including Super Admin (registry update allows only active).
+      // Missing state preserves existing V47 school behavior.
+      function rosterMode() {
+        return get(schoolPath(sid)).data.get('rosterManifestMode','legacy');
+      }
+      function readyRosterAdmin() {
+        let s=get(schoolPath(sid)).data;
+        let m=get(memberPath(sid)).data;
+        return s.id==sid && s.active==true && s.get('rosterManifestMode','legacy')=='ready'
+          && m.uid==request.auth.uid && m.schoolId==sid && m.active==true && m.role=='school_admin';
+      }
+      function classRosterPath(cls) {
+        return /databases/$(database)/documents/schools/$(sid)/class_roster_manifests/$(cls);
+      }
+      function rosterAppend(cls,before,after,id) {
+        let oldIds=before.ids;
+        let newIds=after.ids;
+        let oldSet=oldIds.toSet();
+        let newSet=newIds.toSet();
+        return after.keys().hasOnly(['schoolId','classId','version','ids','lastAdded','names'])
+          && after.keys().hasAll(['schoolId','classId','version','ids','lastAdded'])
+          && before.schoolId==sid && before.classId==cls
+          && after.schoolId==sid && after.classId==cls
+          && before.version is int && before.version>=1 && after.version==before.version+1
+          && id is string && id.matches('^[A-Za-z0-9_-]{1,128}$') && after.lastAdded==id
+          && oldIds is list && newIds is list
+          && oldSet.size()==oldIds.size()
+          && newSet.size()==newIds.size()
+          && newIds.size()==oldIds.size()+1 && newIds.size()<=1500
+          && !oldIds.hasAny([id])
+          && newSet.difference(oldSet)==[id].toSet()
+          && oldSet.difference(newSet).size()==0;
+      }
+      // When trusted bootstrap includes names, every subsequent write must
+      // maintain exactly that map. An ID-only manifest remains compatible.
+      function displayAppend(before,after,id,name) {
+        return !('names' in before) ? !('names' in after)
+          : after.names is map && after.names.size()==after.ids.size()
+            && after.names.diff(before.names).affectedKeys()==[id].toSet()
+            && after.names[id]==name;
+      }
+      function displayRename(cls,before,after,id) {
+        let p=/databases/$(database)/documents/schools/$(sid)/students/$(id);
+        let student=getAfter(p).data;
+        return 'names' in before && after.names is map
+          && after.diff(before).affectedKeys().hasOnly(['names','version','lastRenamed'])
+          && before.schoolId==sid && before.classId==cls
+          && after.version==before.version+1 && id in before.ids
+          && after.names.diff(before.names).affectedKeys()==[id].toSet()
+          && after.names.size()==before.names.size()
+          && student.schoolId==sid && student.class==cls && student.get('active',true)==true
+          && student.name==after.names[id] && get(p).data.name!=student.name;
+      }
+      match /class_roster_manifests/{cls} {
+        function newStudentMatches() {
+          let id=request.resource.data.lastAdded;
+          let path=/databases/$(database)/documents/schools/$(sid)/students/$(id);
+          return !exists(path) && existsAfter(path)
+            && getAfter(path).data.schoolId==sid && getAfter(path).data.class==cls
+            && getAfter(path).data.get('active',true)==true
+            && displayAppend(resource.data,request.resource.data,id,getAfter(path).data.name);
+        }
+        allow get: if activeMember(sid) && (memberRole(sid,'school_admin')||memberRole(sid,'teacher')) && rosterMode()=='ready';
+        allow update: if loggedIn() && readyRosterAdmin()
+          && ((rosterAppend(cls,resource.data,request.resource.data,request.resource.data.lastAdded)
+            && newStudentMatches())
+            || ('lastRenamed' in request.resource.data
+              && displayRename(cls,resource.data,request.resource.data,request.resource.data.lastRenamed)));
+        allow list,create,delete: if false;
+      }
+      match /students/{id} {
+        function validStudent() {
+          let d=request.resource.data;
+          return id.matches('^[A-Za-z0-9_-]{1,128}$')
+            && d.keys().hasOnly(['name','class','rollNo','schoolId','studentIemisId','admissionNo','studentNameNepali','gender','fatherName','motherName','section','permanentAddress','temporaryAddress','dob','dobAD','motherTongue','disabilityType','guardianName','phone','symbolNo','birthRegistrationNo','nebRegNo','sourceYear','iemisCode','school','sourceClass','sourceSerialNo','age','isTransferred','optionalSubject1','optionalSubject2','active'])
+            && d.keys().hasAll(['name','class','schoolId'])
+            && d.name is string
+            && d.name.size() >= 2
+            && d.name.size() <= 160
+            && d.class is string
+            && d.class in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+            && request.resource.data.get('active',true) == true
+            && d.get('rollNo','') is string
+            && d.get('rollNo','').size() <= 30
+            && d.get('studentIemisId','') is string
+            && d.get('studentIemisId','').size() <= 128
+            && d.get('admissionNo','') is string
+            && d.get('admissionNo','').size() <= 128
+            && d.get('studentNameNepali','') is string
+            && d.get('studentNameNepali','').size() <= 500
+            && d.get('gender','') is string
+            && d.get('gender','').size() <= 500
+            && d.get('fatherName','') is string
+            && d.get('fatherName','').size() <= 500
+            && d.get('motherName','') is string
+            && d.get('motherName','').size() <= 500
+            && d.get('section','') is string
+            && d.get('section','').size() <= 500
+            && d.get('permanentAddress','') is string
+            && d.get('permanentAddress','').size() <= 500
+            && d.get('temporaryAddress','') is string
+            && d.get('temporaryAddress','').size() <= 500
+            && d.get('dob','') is string
+            && d.get('dob','').size() <= 500
+            && d.get('dobAD','') is string
+            && d.get('dobAD','').size() <= 500
+            && d.get('motherTongue','') is string
+            && d.get('motherTongue','').size() <= 500
+            && d.get('disabilityType','') is string
+            && d.get('disabilityType','').size() <= 500
+            && d.get('guardianName','') is string
+            && d.get('guardianName','').size() <= 500
+            && d.get('phone','') is string
+            && d.get('phone','').size() <= 500
+            && d.get('symbolNo','') is string
+            && d.get('symbolNo','').size() <= 500
+            && d.get('birthRegistrationNo','') is string
+            && d.get('birthRegistrationNo','').size() <= 500
+            && d.get('nebRegNo','') is string
+            && d.get('nebRegNo','').size() <= 500
+            && d.get('sourceYear','') is string
+            && d.get('sourceYear','').size() <= 500
+            && d.get('iemisCode','') is string
+            && d.get('iemisCode','').size() <= 20
+            && d.get('school','') is string
+            && d.get('school','').size() <= 500
+            && d.get('sourceClass','') is string
+            && d.get('sourceClass','').size() <= 80
+            && d.get('sourceSerialNo','') is string
+            && d.get('sourceSerialNo','').size() <= 30
+            && d.get('age','') is string
+            && d.get('age','').size() <= 30
+            && d.get('isTransferred','') is string
+            && d.get('isTransferred','').size() <= 80
+            && d.get('optionalSubject1','') is string
+            && d.get('optionalSubject1','').size() <= 500
+            && d.get('optionalSubject2','') is string
+            && d.get('optionalSubject2','').size() <= 500
+            && d.get('iemisCode',sid)==sid
+            && d.schoolId == sid;
+        }
+        allow get, list: if canRead(sid);
+        function readyStudentAppend() {
+          let cls=request.resource.data.class;
+          let p=classRosterPath(cls);
+          return rosterAppend(cls,get(p).data,getAfter(p).data,id);
+        }
+        allow create: if loggedIn() && validStudent()
+          && ((rosterMode()=='legacy' && canAdmin(sid))
+            || (readyRosterAdmin() && readyStudentAppend()));
+        function readyStudentDisplayMatches() {
+          let p=classRosterPath(request.resource.data.class);
+          let before=get(p).data;
+          return !('names' in before)
+            || getAfter(p).data.names[id]==request.resource.data.name;
+        }
+        allow update: if canAdmin(sid) && validStudent() && immutableSchool(sid)
+          && request.resource.data.class == resource.data.class
+          && (rosterMode()=='legacy'
+            || (rosterMode()=='ready' && resource.data.get('active',true)==true && readyStudentDisplayMatches()));
+        allow delete: if false;
+      }
+      function teacherMarkAllowed(sid, id) {
+        let mark = request.resource.data;
+        let assignmentPath = /databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + mark.class + ':' + mark.subjectId);
+        let studentPath = /databases/$(database)/documents/schools/$(sid)/students/$(mark.studentId);
+        let subjectAssignmentPath = /databases/$(database)/documents/schools/$(sid)/subject_assignments/$(mark.studentId + ':' + mark.subjectId);
+        let subjectPath = /databases/$(database)/documents/schools/$(sid)/subjects/$(mark.subjectId);
+        let assignment = get(assignmentPath).data;
+        let student = get(studentPath).data;
+        let subjectAssignment = get(subjectAssignmentPath).data;
+        let subject = get(subjectPath).data;
+        return memberRole(sid, 'teacher')
+          && validRawMark(sid, id)
+          && assignment.get('active', false) == true
+          && assignment.get('schoolId', '') == sid
+          && assignment.get('uid', '') == request.auth.uid
+          && assignment.get('classId', '') == mark.class
+          && assignment.get('subjectId', '') == mark.subjectId
+          && student.get('schoolId', '') == sid
+          && student.get('class', '') == mark.class
+          && subjectAssignment.get('schoolId', '') == sid
+          && subjectAssignment.get('studentId', '') == mark.studentId
+          && subjectAssignment.get('subjectId', '') == mark.subjectId
+          && subjectAssignment.get('class', '') == mark.class
+          && subjectAssignment.get('active', true) == true
+          && subject.get('active', false) == true
+          && subject.get('schoolId', '') == sid
+          && subject.get('class', '') == mark.class;
+      }
+      function validRawMark(sid, id) {
+        let data = request.resource.data;
+        let studentPath = /databases/$(database)/documents/schools/$(sid)/students/$(data.studentId);
+        let subjectPath = /databases/$(database)/documents/schools/$(sid)/subjects/$(data.subjectId);
+        let assignmentPath = /databases/$(database)/documents/schools/$(sid)/subject_assignments/$(data.studentId + ':' + data.subjectId);
+        let student = get(studentPath).data;
+        let subject = get(subjectPath).data;
+        let assignment = get(assignmentPath).data;
+        return data.keys().hasOnly(['schoolId','studentId','subjectId','class','term','theory','practical'])
+          && data.keys().hasAll(['schoolId','studentId','subjectId','class','term','theory','practical'])
+          && data.schoolId == sid
+          && data.studentId is string
+          && data.studentId.matches('^[A-Za-z0-9_-]{1,128}$')
+          && data.subjectId is string
+          && data.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+          && data.class in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+          && data.term in ['weekly','monthly','1st','2nd','3rd','final']
+          && data.theory is number
+          && data.practical is number
+          && data.theory >= 0
+          && data.theory <= 100
+          && data.practical >= 0
+          && data.practical <= 100
+          && id == data.term + ':' + data.studentId + ':' + data.subjectId
+          && student.get('schoolId','') == sid && subject.get('schoolId','') == sid && assignment.get('schoolId','') == sid
+          && student.get('class','') == data.class
+          && subject.get('class','') == data.class
+          && subject.get('active',false) == true
+          && !(data.class in ['9','10'] && subject.get('name','') == 'Computer')
+          && assignment.get('class','') == data.class
+          && assignment.get('studentId','') == data.studentId
+          && assignment.get('subjectId','') == data.subjectId
+          && assignment.get('active',true) == true;
+      }
+      // Teacher marks are unapproved DRAFTS in an isolated per-teacher path.
+      // A Teacher can modify ONLY their own assigned class/subject/term and
+      // never official marks, an admin draft, or another teacher's draft.
+      // Rules cannot validate every entry: publication stays DISABLED.
+      match /teacher_mark_drafts/{teacherUid} {
+        allow read, write: if false;
+        match /class_drafts/{id} {
+          function currentTeacherAssignment() {
+            return /databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + teacherUid + ':' + request.resource.data.classId + ':' + request.resource.data.subjectId);
+          }
+          function validTeacherDraft() {
+            let d = request.resource.data;
+            let config = /databases/$(database)/documents/schools/$(sid)/mark_settings/$(id);
+            let subject = /databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId);
+            return d.keys().hasOnly(['format','state','schoolId','classId','subjectId','examId',
+                'settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
+              && d.keys().hasAll(['format','state','schoolId','classId','subjectId','examId',
+                'settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
+              && d.format == 'smss-v47-teacher-class-draft-v1'
+              && d.state == 'draft'
+              && d.schoolId == sid
+              && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+              && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+              && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+              && id == d.classId + '_' + d.subjectId + '_' + d.examId
+              && id.size() <= 128 && d.settingsId == id
+              && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 1500
+              && d.entries is list && d.entries.size() == d.rosterCount
+              && d.revision is int && d.revision >= 1 && d.revision <= 1000000001
+              && d.updatedBy == teacherUid
+              && d.updatedAt == request.time
+              && exists(config)
+              && get(config).data.get('id', '') == id
+              && get(config).data.get('schoolId', '') == sid
+              && get(config).data.get('classId', '') == d.classId
+              && get(config).data.get('subjectId', '') == d.subjectId
+              && get(config).data.get('examId', '') == d.examId
+              && get(config).data.get('active', false) == true
+              && exists(subject)
+              && get(subject).data.get('schoolId', '') == sid
+              && get(subject).data.get('class', '') == d.classId
+              && get(subject).data.get('active', false) == true
+              && exists(currentTeacherAssignment())
+              && get(currentTeacherAssignment()).data.get('uid', '') == teacherUid
+              && get(currentTeacherAssignment()).data.get('schoolId', '') == sid
+              && get(currentTeacherAssignment()).data.get('classId', '') == d.classId
+              && get(currentTeacherAssignment()).data.get('subjectId', '') == d.subjectId
+              && get(currentTeacherAssignment()).data.get('active', false) == true;
+          }
+          // Revoking an assignment must revoke access to previously saved
+          // teacher marks too, not only future writes.
+          function teacherMayReadDraft(){
+            let d = resource.data;
+            let duty = /databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + teacherUid + ':' + d.classId + ':' + d.subjectId);
+            return memberRole(sid, 'teacher') && request.auth.uid == teacherUid
+              && d.get('schoolId','') == sid && d.get('updatedBy','') == teacherUid
+              && d.get('state','') == 'draft'
+              && exists(duty)
+              && get(duty).data.get('active',false) == true
+              && get(duty).data.get('uid','') == teacherUid
+              && get(duty).data.get('schoolId','') == sid
+              && get(duty).data.get('classId','') == d.classId
+              && get(duty).data.get('subjectId','') == d.subjectId;
+          }
+          // Authorize missing-draft lookup only with the exact current configuration
+          // and teacher duty. Read each dependency once to stay within rule access limits.
+          function teacherMayReadMissingDraft() {
+            let target = /databases/$(database)/documents/schools/$(sid)/teacher_mark_drafts/$(teacherUid)/class_drafts/$(id);
+            let config = /databases/$(database)/documents/schools/$(sid)/mark_settings/$(id);
+            return loggedIn() && request.auth.uid == teacherUid && !exists(target)
+              && missingDraftMember(get(schoolPath(sid)).data, get(memberPath(sid)).data)
+              && missingDraftDuty(get(config).data);
+          }
+          function missingDraftMember(s, m) {
+            return s.get('active',false) == true && m.get('active',false) == true
+              && m.get('uid','') == teacherUid && m.get('schoolId','') == sid
+              && m.get('role','') == 'teacher';
+          }
+          function missingDraftDuty(c) {
+            let duty = /databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + teacherUid + ':' + c.classId + ':' + c.subjectId);
+            let subject = /databases/$(database)/documents/schools/$(sid)/subjects/$(c.subjectId);
+            return c.get('id','') == id && c.get('schoolId','') == sid
+              && c.get('active',false) == true
+              && c.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+              && c.subjectId is string && c.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+              && c.examId in ['weekly','monthly','1st','2nd','3rd','final']
+              && id == c.classId + '_' + c.subjectId + '_' + c.examId
+              && missingDraftDependencies(c,get(subject).data,get(duty).data);
+          }
+          function missingDraftDependencies(c,s,a) {
+            return s.get('schoolId','') == sid && s.get('class','') == c.classId
+              && s.get('active',false) == true && a.get('active',false) == true
+              && a.get('uid','') == teacherUid && a.get('schoolId','') == sid
+              && a.get('classId','') == c.classId && a.get('subjectId','') == c.subjectId;
+          }
+          allow get: if teacherMayReadMissingDraft() || canAdmin(sid) || teacherMayReadDraft();
+          // Teacher queries other teachers' draft collections are forbidden.
+          allow list: if canAdmin(sid);
+          allow create: if memberRole(sid, 'teacher') && request.auth.uid == teacherUid
+            && validTeacherDraft() && request.resource.data.revision == 1;
+          allow update: if memberRole(sid, 'teacher') && request.auth.uid == teacherUid
+            && resource.data.get('schoolId', '') == sid
+            && resource.data.get('updatedBy', '') == teacherUid
+            && resource.data.get('state', '') == 'draft'
+            && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['entries','rosterCount','revision','updatedAt'])
+            && request.resource.data.revision == resource.data.get('revision', 0) + 1
+            && validTeacherDraft();
+          allow delete: if false;
+        }
+      }
+      // Complete-class DRAFT only. These rows are NOT official marks or grades.
+      // Security Rules cannot inspect all 1,500 component scores; independent
+      // authoritative review remains required before any future publication.
+      match /class_mark_drafts/{id} {
+        function validClassDraft() {
+          let d = request.resource.data;
+          let config = /databases/$(database)/documents/schools/$(sid)/mark_settings/$(id);
+          return d.keys().hasOnly(['format','state','schoolId','classId','subjectId','examId',
+              'settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
+            && d.keys().hasAll(['format','state','schoolId','classId','subjectId','examId',
+              'settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
+            && d.format == 'smss-v47-complete-class-draft-v1'
+            && d.state == 'draft'
+            && d.schoolId == sid
+            && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+            && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && id == d.classId + '_' + d.subjectId + '_' + d.examId
+            && id.size() <= 128 && d.settingsId == id
+            && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 1500
+            && d.entries is list && d.entries.size() == d.rosterCount
+            && d.revision is int && d.revision >= 1 && d.revision <= 1000000001
+            && d.updatedBy == request.auth.uid
+            && d.updatedAt == request.time
+            && exists(config)
+            && get(config).data.get('id', '') == id
+            && get(config).data.get('schoolId', '') == sid
+            && get(config).data.get('classId', '') == d.classId
+            && get(config).data.get('subjectId', '') == d.subjectId
+            && get(config).data.get('examId', '') == d.examId
+            && get(config).data.get('active', false) == true;
+        }
+        // Drafts contain unpublished assessment scores: do not expose them to
+        // teachers or Viewers. Super Admin may audit; only School Admin writes.
+        allow get, list: if canAdmin(sid);
+        allow create: if memberRole(sid, 'school_admin')
+          && validClassDraft() && request.resource.data.revision == 1;
+        allow update: if memberRole(sid, 'school_admin')
+          && resource.data.get('schoolId', '') == sid
+          && resource.data.get('state', '') == 'draft'
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['entries','rosterCount','revision','updatedBy','updatedAt'])
+          && request.resource.data.revision == resource.data.get('revision', 0) + 1
+          && validClassDraft();
+        allow delete: if false;
+      }
+      // Firebase-only private review snapshot. Exact current Draft and
+      // settings copy, immutable, never an official publication or public result.
+      match /class_mark_draft_reviews/{draftId}/revisions/{revisionId} {
+        function validPrivateReview() {
+          let d=request.resource.data;
+          let source=/databases/$(database)/documents/schools/$(sid)/class_mark_drafts/$(draftId);
+          let config=/databases/$(database)/documents/schools/$(sid)/mark_settings/$(draftId);
+          return d.keys().hasOnly(['format','schoolId','draftId','draft','components','reviewedBy','reviewedAt'])
+            && d.keys().hasAll(['format','schoolId','draftId','draft','components','reviewedBy','reviewedAt'])
+            && d.format == 'smss-v47-private-class-review-v1'
+            && d.schoolId == sid && d.draftId == draftId
+            && d.reviewedBy == request.auth.uid && d.reviewedAt == request.time
+            && d.draft is map && d.draft.schoolId == sid
+            && d.draft.settingsId == draftId && d.draft.state == 'draft'
+            && d.draft.revision is int && d.draft.revision > 0
+            && revisionId == 'r' + string(d.draft.revision)
+            && exists(source) && d.draft == get(source).data
+            && exists(config) && get(config).data.schoolId == sid
+            && get(config).data.id == draftId && get(config).data.active == true
+            && d.components == get(config).data.components;
+        }
+        allow get: if canAdmin(sid);
+        allow create: if memberRole(sid,'school_admin') && validPrivateReview();
+        allow list, update, delete: if false;
+      }
+      // Fail closed: individual mark writes bypass complete-class validation.
+      // Re-enable only after an audited all-student publish protocol and emulator tests.
+      // Reads remain available to existing school members.
+      match /marks/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      function teacherAttendanceAllowed(sid, id) {
+        return memberRole(sid, 'teacher')
+          && request.resource.data.keys().hasOnly(['schoolId','studentId','class','date','present'])
+          && request.resource.data.keys().hasAll(['schoolId','studentId','class','date','present'])
+          && request.resource.data.schoolId == sid
+          && request.resource.data.studentId is string
+          && request.resource.data.studentId.matches('^[A-Za-z0-9_-]{1,128}$')
+          && request.resource.data.class in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+          && request.resource.data.date is string
+          && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.present is bool
+          && id == request.resource.data.date + '_' + request.resource.data.studentId
+          && exists(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + request.resource.data.class + ':attendance'))
+          && get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + request.resource.data.class + ':attendance')).data.get('active', false) == true
+          && get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + request.resource.data.class + ':attendance')).data.get('schoolId', '') == sid
+          && get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + request.resource.data.class + ':attendance')).data.get('uid', '') == request.auth.uid
+          && get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + request.resource.data.class + ':attendance')).data.get('classId', '') == request.resource.data.class
+          && get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + request.resource.data.class + ':attendance')).data.get('subjectId', '') == 'attendance'
+          && exists(/databases/$(database)/documents/schools/$(sid)/students/$(request.resource.data.studentId))
+          && get(/databases/$(database)/documents/schools/$(sid)/students/$(request.resource.data.studentId)).data.get('schoolId', '') == sid
+          && get(/databases/$(database)/documents/schools/$(sid)/students/$(request.resource.data.studentId)).data.get('class', '') == request.resource.data.class
+          && get(/databases/$(database)/documents/schools/$(sid)/students/$(request.resource.data.studentId)).data.get('active', true) == true;
+      }
+      match /attendance/{id} {
+        function validAdminAttendance() {
+          let data = request.resource.data;
+          let studentPath = /databases/$(database)/documents/schools/$(sid)/students/$(data.studentId);
+          return data.keys().hasOnly(['schoolId','studentId','class','date','present'])
+            && data.keys().hasAll(['schoolId','studentId','class','date','present'])
+            && data.schoolId == sid
+            && data.studentId is string
+            && data.studentId.matches('^[A-Za-z0-9_-]{1,128}$')
+            && data.class in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+            && data.date is string
+            && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && data.present is bool
+            && id == data.date + '_' + data.studentId
+            && exists(studentPath)
+            && get(studentPath).data.get('schoolId','') == sid
+            && get(studentPath).data.get('class','') == data.class
+            && get(studentPath).data.get('active',true) == true;
+        }
+        allow get, list: if canRead(sid);
+        allow create: if (memberRole(sid, 'school_admin') && validAdminAttendance()) || teacherAttendanceAllowed(sid, id);
+        // Assigned Teachers may correct ONLY Present/Absent for an enrolled
+        // student in their active, same-school attendance class. Identity,
+        // class, date, tenant and any extra fields are immutable.
+        allow update: if immutableSchool(sid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['present'])
+          && request.resource.data.present is bool
+          // Even editing an existing record requires a CURRENT enrolled student.
+          // Do not permit correcting a withdrawn/transferred student's old row.
+          && (memberRole(sid, 'school_admin') && validAdminAttendance()
+              || teacherAttendanceAllowed(sid, id));
+        allow delete: if false;
+      }
+      match /exams/{id} {
+        function validExamTerm() {
+          return id in ['weekly', 'monthly', '1st', '2nd', '3rd', 'final']
+            && request.resource.data.keys().hasOnly(['schoolId', 'term'])
+            && request.resource.data.keys().hasAll(['schoolId', 'term'])
+            && request.resource.data.schoolId == sid
+            && request.resource.data.term == id;
+        }
+        allow get, list: if canRead(sid);
+        allow create: if memberRole(sid, 'school_admin') && validExamTerm();
+        // Exam terms are create-only until audited dependent-record deletion is implemented.
+        allow update, delete: if false;
+      }
+      // Dynamic components are defined by each school's verified subject/exam settings.
+      // No fixed Computer maxima or alternate per-student write path is permitted.
+      // A complete-class audited server publication gate is still required.
+      match /component_marks/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /subjects/{id} {
+        function validSubject() {
+          let data = request.resource.data;
+          return data.keys().hasAll(['schoolId','name','class','active','creditHour','theoryFullMarks','practicalFullMarks'])
+            && data.schoolId == sid
+            && data.creditHour is number && data.creditHour > 0 && data.creditHour <= 100
+            && data.theoryFullMarks is number && data.theoryFullMarks >= 0
+            && data.practicalFullMarks is number && data.practicalFullMarks >= 0
+            && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
+            && data.class in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+            && data.active == true;
+        }
+        allow get, list: if canRead(sid);
+        allow create: if canAdmin(sid) && validSubject();
+        // Existing subjects may be missing creditHour. School Admin may add only
+        // this missing field; no other subject or marks configuration may change.
+        allow update: if canAdmin(sid)
+          && resource.data.get('schoolId','') == sid
+          && !resource.data.keys().hasAny(['creditHour'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['creditHour'])
+          && request.resource.data.creditHour is number
+          && request.resource.data.creditHour > 0 && request.resource.data.creditHour <= 100;
+        allow delete: if false;
+      }
+      match /subject_assignments/{id} {
+        function validAssignment() {
+          let data = request.resource.data;
+          let studentPath = /databases/$(database)/documents/schools/$(sid)/students/$(data.studentId);
+          let subjectPath = /databases/$(database)/documents/schools/$(sid)/subjects/$(data.subjectId);
+          return data.keys().hasOnly(['schoolId','studentId','subjectId','class','active'])
+            && data.keys().hasAll(['schoolId','studentId','subjectId','class'])
+            && data.schoolId == sid
+            && data.studentId is string && data.studentId.matches('^[A-Za-z0-9_-]{1,128}$')
+            && data.subjectId is string && data.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+            && data.class in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+            && data.get('active',true) is bool
+            && id == data.studentId + ':' + data.subjectId
+            && exists(studentPath) && exists(subjectPath)
+            && get(studentPath).data.get('schoolId','') == sid
+            && get(studentPath).data.get('class','') == data.class
+            && get(subjectPath).data.get('schoolId','') == sid
+            && get(subjectPath).data.get('class','') == data.class
+            && get(subjectPath).data.get('active',true) == true;
+        }
+        allow get, list: if canRead(sid);
+        allow create: if canAdmin(sid) && validAssignment();
+        allow update, delete: if false;
+      }
+      // Legacy V46 collections: explicit, tenant-contained READ ONLY compatibility.
+      // Never grant write until each V46 schema and cross-school authorization is audited.
+      match /audit_logs/{id} {
+        allow get, list: if canAdmin(sid);
+        allow create, update, delete: if false;
+      }
+      // Private assessment worksheet drafts; never official observations.
+      match /teacher_assessment_drafts/{teacherUid}/classes/{classId}/subjects/{subjectId}/students/{studentId}/themes/{themeId} {
+        function worksheetScope() {
+          return loggedIn() && request.auth.uid == teacherUid
+            && classId in ['1','2','3','4','5']
+            && themeId.matches('^[a-f0-9]{64}$')
+            && worksheetMember(get(schoolPath(sid)).data,get(memberPath(sid)).data)
+            && worksheetDependencies(
+              get(/databases/$(database)/documents/schools/$(sid)/subjects/$(subjectId)).data,
+              get(/databases/$(database)/documents/schools/$(sid)/students/$(studentId)).data,
+              get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + teacherUid + ':' + classId + ':' + subjectId)).data);
+        }
+        function worksheetMember(s,m) {
+          return s.get('id','') == sid && s.get('active',false) == true
+            && m.get('uid','') == teacherUid && m.get('schoolId','') == sid
+            && m.get('active',false) == true && m.get('role','') == 'teacher';
+        }
+        function worksheetDependencies(s,p,a) {
+          return s.get('schoolId','') == sid && s.get('class','') == classId
+            && s.get('active',false) == true
+            && p.get('schoolId','') == sid && p.get('class','') == classId
+            && p.get('active',true) == true
+            && a.get('schoolId','') == sid && a.get('uid','') == teacherUid
+            && a.get('classId','') == classId && a.get('subjectId','') == subjectId
+            && a.get('active',false) == true;
+        }
+        function validWorksheet() {
+          let d=request.resource.data;
+          return d.keys().hasOnly(['format','schoolId','teacherUid','classId','subjectId','studentId','themeId','sourceRevision','themeName','ratings','date','rowDates','remarks','revision','updatedAt'])
+            && d.keys().hasAll(['format','schoolId','teacherUid','classId','subjectId','studentId','themeId','sourceRevision','themeName','ratings','date','revision','updatedAt'])
+            && (d.format == 'smss-v47-primary-math-draft-v1' || (d.format == 'smss-v47-primary-science-draft-v1' && classId in ['4','5']) || (d.format == 'smss-v47-primary-social-draft-v1' && classId in ['4','5']) || (d.format == 'smss-v47-primary-nepali-draft-v1' && classId in ['4','5']) || (d.format == 'smss-v47-primary-english-draft-v1' && classId in ['4','5']) || (d.format == 'smss-v47-primary-health-draft-v1' && classId in ['4','5']) || (d.format == 'smss-v47-primary-lower-nepali-regular-draft-v1' && classId in ['1','2','3']) || (d.format == 'smss-v47-primary-lower-nepali-support-draft-v1' && classId in ['1','2','3']) || (d.format == 'smss-v47-primary-lower-english-regular-draft-v1' && classId in ['1','2','3']) || (d.format == 'smss-v47-primary-lower-english-support-draft-v1' && classId in ['1','2','3']) || (d.format == 'smss-v47-primary-lower-serophero-regular-draft-v1' && classId in ['1','2','3']) || (d.format == 'smss-v47-primary-lower-serophero-support-draft-v1' && classId in ['1','2','3']) || (d.format in ['smss-v47-primary-math-support-draft-v1','smss-v47-primary-science-support-draft-v1','smss-v47-primary-social-support-draft-v1','smss-v47-primary-nepali-support-draft-v1','smss-v47-primary-english-support-draft-v1','smss-v47-primary-health-support-draft-v1'] && classId in ['4','5']) || (d.format == 'smss-v47-primary-local-draft-v1' && exists(/databases/$(database)/documents/schools/$(sid)/primary_local_curricula/$(classId + '_' + subjectId)))) && d.schoolId == sid
+            && d.teacherUid == teacherUid && d.classId == classId && d.subjectId == subjectId
+            && d.studentId == studentId && d.themeId == themeId
+            && (d.format == 'smss-v47-primary-local-draft-v1' ? d.sourceRevision == 'school-local-curriculum-v1' : d.sourceRevision == 'ad2e3b96a22601fed9d956397a98c564b3ffb768')
+            && d.themeName is string && d.themeName.size() > 0 && d.themeName.size() <= 200
+            && d.ratings is string && ((d.format in ['smss-v47-primary-lower-serophero-regular-draft-v1','smss-v47-primary-lower-serophero-support-draft-v1'] && d.ratings.matches('^[01_]{4,500}$') && d.ratings.size() % 4 == 0 && d.ratings.matches('.*[01].*')) || (!(d.format in ['smss-v47-primary-lower-serophero-regular-draft-v1','smss-v47-primary-lower-serophero-support-draft-v1']) && d.ratings.matches('^[1-4_]{1,500}$') && d.ratings.matches('.*[1-4].*')))
+            && d.date is string && d.date.matches('^2083-((01|02|04|05|06)-(0[1-9]|[12][0-9]|3[01])|03-(0[1-9]|[12][0-9]|3[0-2])|(07|09|11|12)-(0[1-9]|[12][0-9]|30)|(08|10)-(0[1-9]|[12][0-9]))$')
+            && (!('rowDates' in d) || (d.rowDates is string && d.rowDates.matches('^(2083-((01|02|04|05|06)-(0[1-9]|[12][0-9]|3[01])|03-(0[1-9]|[12][0-9]|3[0-2])|(07|09|11|12)-(0[1-9]|[12][0-9]|30)|(08|10)-(0[1-9]|[12][0-9]))){1,500}$') && (d.format in ['smss-v47-primary-lower-serophero-regular-draft-v1','smss-v47-primary-lower-serophero-support-draft-v1'] ? d.rowDates.size()*4 == d.ratings.size()*10 : d.rowDates.size() == d.ratings.size()*10)))
+            && (!('remarks' in d) || (d.remarks is string && d.remarks.size() <= d.ratings.size()*201 && (d.format in ['smss-v47-primary-lower-nepali-regular-draft-v1','smss-v47-primary-lower-english-regular-draft-v1'] || (classId in ['4','5'] && d.format in ['smss-v47-primary-math-draft-v1','smss-v47-primary-science-draft-v1','smss-v47-primary-social-draft-v1','smss-v47-primary-nepali-draft-v1','smss-v47-primary-english-draft-v1','smss-v47-primary-health-draft-v1']))))
+            && d.revision is int && d.revision > 0 && d.revision <= 1000000000
+            && d.updatedAt == request.time;
+        }
+        allow get: if worksheetScope() || (memberRole(sid,'school_admin')
+          && classId in ['1','2','3','4','5'] && themeId.matches('^[a-f0-9]{64}$')
+          && worksheetMember(get(schoolPath(sid)).data,get(/databases/$(database)/documents/schools/$(sid)/members/$(teacherUid)).data)
+          && worksheetDependencies(get(/databases/$(database)/documents/schools/$(sid)/subjects/$(subjectId)).data,get(/databases/$(database)/documents/schools/$(sid)/students/$(studentId)).data,get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + teacherUid + ':' + classId + ':' + subjectId)).data));
+        allow create: if worksheetScope() && validWorksheet() && request.resource.data.revision == 1;
+        allow update: if worksheetScope() && validWorksheet()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ratings','date','rowDates','remarks','revision','updatedAt'])
+          && (!('rowDates' in resource.data) || 'rowDates' in request.resource.data)
+          && (!('remarks' in resource.data) || 'remarks' in request.resource.data)
+          && request.resource.data.ratings.size() == resource.data.ratings.size()
+          && request.resource.data.revision == resource.data.revision + 1;
+        allow list, delete: if false;
+      }
+      // School-specific, immutable 2083 local curriculum source; never a national catalogue.
+      match /primary_local_curricula/{id} {
+        allow get: if memberRole(sid,'school_admin') || (memberRole(sid,'teacher')
+          && id.matches('^[1-5]_[A-Za-z0-9_-]{1,128}$')
+          && (!exists(/databases/$(database)/documents/schools/$(sid)/primary_local_curricula/$(id)) ||
+            (resource.data.schoolId == sid && resource.data.year == '2083'
+            && get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + resource.data.grade + ':' + resource.data.subjectId)).data.get('active',false) == true)));
+        allow create: if memberRole(sid,'school_admin') && validLocalSource();
+        function validLocalSource() {
+          let d=request.resource.data;
+          let s=get(/databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId)).data;
+          return d.keys().hasOnly(['format','schoolId','grade','subjectId','year','sourceText','sourceLabel','createdBy','createdAt'])
+            && d.keys().hasAll(['format','schoolId','grade','subjectId','year','sourceText','sourceLabel','createdBy','createdAt'])
+            && d.schoolId == sid && d.format == 'school-local-curriculum-v1' && d.year == '2083'
+            && d.grade in ['1','2','3','4','5'] && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+            && id == d.grade + '_' + d.subjectId
+            && s.get('schoolId','') == sid && s.get('class','') == d.grade && s.get('active',false) == true
+            && d.sourceText is string && d.sourceText.size() > 0 && d.sourceText.size() <= 60000
+            && d.sourceLabel is string && d.sourceLabel.size() > 0 && d.sourceLabel.size() <= 200
+            && d.createdBy == request.auth.uid && d.createdAt == request.time;
+        }
+        allow list, update, delete: if false;
+      }
+      // Per-student CDC assessment evidence remains tenant-contained;
+      // no web writes until an audited assessment schema is implemented.
+      match /cdc_observations/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      // Migrated four-indicator CDC evidence; Admin and Viewer read only.
+      match /cdc_serofero_indicators/{id} {
+        allow get, list: if (memberRole(sid, 'school_admin') || memberRole(sid, 'viewer'))
+          && resource.data.schoolId == sid;
+        allow create, update, delete: if false;
+      }
+      match /certificates/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /school_public_branding/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /school_gallery/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /user_roles/{id} {
+        allow get, list: if canAdmin(sid);
+        allow create, update, delete: if false;
+      }
+      match /public_result_exams/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /public_result_lookup/{id} {
+        allow get, list: if canAdmin(sid);
+        allow create, update, delete: if false;
+      }
+      match /public_results/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      // One immutable configuration per class/subject/term. No updates or deletes.
+      match /mark_settings/{id} {
+        function validComponent(c) {
+          return c is map
+            && c.keys().hasOnly(['key','name','fullMarks'])
+            && c.keys().hasAll(['key','name','fullMarks'])
+            && c.key is string && c.key.matches('^[A-Za-z][A-Za-z0-9_-]{0,63}$')
+            && c.name is string && c.name.size() >= 1 && c.name.size() <= 160
+            && c.fullMarks is number && c.fullMarks > 0 && c.fullMarks <= 100000;
+        }
+        function validComponents(items) {
+          return items is list && items.size() >= 1 && items.size() <= 6
+            && validComponent(items[0])
+            && (items.size() < 2 || validComponent(items[1]))
+            && (items.size() < 3 || validComponent(items[2]))
+            && (items.size() < 4 || validComponent(items[3]))
+            && (items.size() < 5 || validComponent(items[4]))
+            && (items.size() < 6 || validComponent(items[5]))
+            && (items.size() <= 1 || items[0].key != items[1].key)
+            && (items.size() <= 2 || items[0].key != items[2].key)
+            && (items.size() <= 3 || items[0].key != items[3].key)
+            && (items.size() <= 4 || items[0].key != items[4].key)
+            && (items.size() <= 5 || items[0].key != items[5].key)
+            && (items.size() <= 2 || items[1].key != items[2].key)
+            && (items.size() <= 3 || items[1].key != items[3].key)
+            && (items.size() <= 4 || items[1].key != items[4].key)
+            && (items.size() <= 5 || items[1].key != items[5].key)
+            && (items.size() <= 3 || items[2].key != items[3].key)
+            && (items.size() <= 4 || items[2].key != items[4].key)
+            && (items.size() <= 5 || items[2].key != items[5].key)
+            && (items.size() <= 4 || items[3].key != items[4].key)
+            && (items.size() <= 5 || items[3].key != items[5].key)
+            && (items.size() <= 5 || items[4].key != items[5].key);
+        }
+        function validNewSettings() {
+          let d = request.resource.data;
+          let subject = /databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId);
+          return d.keys().hasOnly(['id','schoolId','classId','subjectId','examId','active','components'])
+            && d.keys().hasAll(['id','schoolId','classId','subjectId','examId','active','components'])
+            && d.id == id && d.schoolId == sid
+            && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+            && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && id == d.classId + '_' + d.subjectId + '_' + d.examId
+            && id.size() <= 128
+            && d.active == true && validComponents(d.components)
+            && exists(subject)
+            && get(subject).data.get('schoolId','') == sid
+            && get(subject).data.get('class','') == d.classId
+            && get(subject).data.get('active',false) == true;
+        }
+        allow get, list: if canRead(sid);
+        allow create: if memberRole(sid, 'school_admin') && validNewSettings();
+        allow update, delete: if false;
+      }
+      // Pointer, committed header and immutable audit belong to the trusted
+      // server transaction. No browser role may read or manipulate them until
+      // a verified tenant-specific Official Results API is released.
+      match /official_read_views/{id} {
+        function currentView() {
+          let p = /databases/$(database)/documents/schools/$(sid)/official_marks_pointers/$(id);
+          return resource.data.schoolId == sid && exists(p)
+            && get(p).data.publicationId == resource.data.publicationId
+            && get(p).data.digest == resource.data.digest
+            && get(p).data.contentDigest == resource.data.contentDigest
+            && get(p).data.settingsDigest == resource.data.settingsDigest;
+        }
+        allow get: if activeMember(sid) && currentView();
+        allow list, write: if false;
+      }
+      match /official_marks_pointers/{id} {
+        allow read, write: if false;
+      }
+      match /official_marks_publications/{id} {
+        allow read, write: if false;
+      }
+      match /official_marks_audit/{id} {
+        allow read, write: if false;
+      }
+      // Trusted-server-only publication staging: no client (including Super
+      // Admin) can read, list, alter, or publish partial staged marks. The
+      // Firebase Admin SDK may write via its separately protected credentials.
+      match /marks_staging/{publicationId} {
+        allow read, write: if false;
+        match /batches/{batchId} {
+          allow read, write: if false;
+        }
+      }
+      // Staff profile updates cannot bypass the browser's identity protection.
+      // A new Auth link is permitted only alongside creation of an inactive
+      // teacher membership in the same school and the same atomic commit.
+      match /staff/{id} {
+        function nonempty(v) { return v != null && v != ''; }
+        function linked(d) {
+          return nonempty(d.get('authUid', '')) || nonempty(d.get('firebaseUid', ''))
+            || nonempty(d.get('userUid', '')) || nonempty(d.get('uid', ''));
+        }
+        function validEmail() {
+          return request.resource.data.get('email', '') is string
+            && request.resource.data.get('email', '').size() <= 254;
+        }
+        function profileEdit() {
+          let changed = request.resource.data.diff(resource.data).affectedKeys();
+          return changed.hasOnly(['name','nameEn','nameEnglish','nameNepali','position',
+            'levelCategory','permanentAddress','appointmentDateBs','appointmentType',
+            'qualification','subject','phone','status','email','emailId'])
+            && (!linked(resource.data) || !changed.hasAny(['email','emailId']))
+            && (!changed.hasAny(['email']) || validEmail());
+        }
+        function newTeacherLink() {
+          let uid = request.resource.data.get('authUid', '');
+          let p = /databases/$(database)/documents/schools/$(sid)/members/$(uid);
+          let changed = request.resource.data.diff(resource.data).affectedKeys();
+          return !linked(resource.data) && uid is string
+            && uid.matches('^[A-Za-z0-9_-]{6,128}$') && uid != request.auth.uid
+            && changed.hasOnly(['authUid','email']) && changed.hasAll(['authUid'])
+            && validEmail() && request.resource.data.email.size() > 0
+            && !exists(p) && existsAfter(p)
+            && getAfter(p).data.uid == uid && getAfter(p).data.schoolId == sid
+            && getAfter(p).data.role == 'teacher' && getAfter(p).data.active == false;
+        }
+        allow get, list: if canRead(sid);
+        allow create: if canAdmin(sid) && scopedRecord(sid)
+          && !request.resource.data.keys().hasAny(['authUid','firebaseUid','userUid','uid']);
+        allow update: if canAdmin(sid) && immutableSchool(sid)
+          && (profileEdit() || (memberRole(sid, 'school_admin') && newTeacherLink()));
+        allow delete: if false;
+      }
+      match /{collection}/{id} {
+        allow get, list: if collection in ['classes','school_settings'] && canRead(sid);
+        allow create: if collection in ['classes','school_settings'] && canAdmin(sid) && scopedRecord(sid);
+        allow update: if collection in ['classes','school_settings'] && canAdmin(sid) && immutableSchool(sid);
+        allow delete: if false;
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

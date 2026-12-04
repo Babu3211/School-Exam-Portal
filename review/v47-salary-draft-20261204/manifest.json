@@ -1,0 +1,26 @@
+{
+  "format": "smss-v47-salary-draft-reviewed-release-packet-v1",
+  "sourceCommit": "362d8e2e404ffdf3fd1d5b194eefa3a21f10e566",
+  "exactTestedCommit": "d9ceedd2519e03ef3283a86a1c790f046b1e337e",
+  "successfulNoDeployRun": 47348823184,
+  "successfulMergePr": 135,
+  "sourceBlobs": {
+    "v47/firestore.rules": "1933b4ed308e780b5c63db5fa2717395a40d29f3",
+    "v47/firestore.indexes.json": "b8a3adf487e9bfa255e7fd06b7b0084bc71053a7",
+    "v47/accounting/finance-full-draft-release.fragment": "8c6ee9de2666507c7eb55e08bbb21e772c3a3a16",
+    "v47/accounting/finance-full-draft-release-candidate.mjs": "1d94291764c31bab51de5875cfe322acc89cfd7f"
+  },
+  "candidateRulesGitBlob": "e32305712bbbca01a861d0dd7d21b9b56c6a5676",
+  "candidateIndexesGitBlob": "1215325722c720586d685b6f1b3197e2d7159a4d",
+  "academicRulesPreserved": true,
+  "academicIndexesPreserved": 8,
+  "academicFieldOverridesPreserved": 6,
+  "financeFieldOverridesAdded": 1,
+  "financeCompositeIndexesAdded": 0,
+  "requiresActualSchoolAuthorizedPair": true,
+  "serverFinancialValidation": false,
+  "profileActivated": false,
+  "ledgerPostingEnabled": false,
+  "paymentAuthorized": false,
+  "deploymentAuthorized": false
+}
