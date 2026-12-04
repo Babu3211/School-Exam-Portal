@@ -10,7 +10,7 @@ import {TEACHER_SCALE_2083,PAYROLL_COMPONENTS,resolveTeacherScale2083} from './n
 import {amountToPaisa} from './voucher-draft.mjs';
 import {projectRegisteredSalaryStaff} from './salary-registered-staff.mjs';
 import {mountSampleSalaryReports,resolveLetterSigners} from './salary-document-sample.mjs';
-export async function openSalarySetup({schoolId,readStaff,readProfile}){
+export async function openSalarySetup({schoolId,readStaff,readProfile,draftAccess=null}){
  const status=document.getElementById('staffRosterStatus'),staffLink=document.getElementById('salaryStaffLink');
  staffLink.href='../staff.html?schoolId='+encodeURIComponent(schoolId);
  document.getElementById('salaryReloadStaff').addEventListener('click',()=>{if(confirm('सूची पुनः खोल्दा नमुना मस्यौदा हट्छ। जारी राख्ने?'))location.reload();});
@@ -22,10 +22,12 @@ export async function openSalarySetup({schoolId,readStaff,readProfile}){
  const demo=createSalarySetupSample({registeredStaff:roster.staff,backupSchoolId:schoolId}),count=document.getElementById('sampleCount');
  document.getElementById('scaleRevisionPanel').hidden=false;
 let busy=false,sampleReports=null;
-const context={scope:SAMPLE_SALARY_SCOPE,session:{role:'accountant'}};
-const refreshCount=()=>{count.textContent='नमुना सेटिङ: '+demo.count()+' / '+demo.staffCount+' दर्ता भएका कर्मचारी';};
+const liveDraft=!!draftAccess;
+const context=liveDraft?{scope:{schoolId,fiscalYear:'2083/84'},session:draftAccess.session}:{scope:SAMPLE_SALARY_SCOPE,session:{role:'accountant'}};
+if(liveDraft){const notice=document.querySelector('#accountingWorkspace > .notice');notice.textContent='तलब मस्यौदा सुरक्षित गर्ने अनुमति छ। Teacher & Staff मा मात्र वास्तविक मस्यौदा राख्नुहोस्; अन्य तलब मेनुहरू अझै नमुना हुन्। मस्यौदा स्वीकृत वा भुक्तानी भएको होइन।';document.getElementById('salaryReloadStaff').hidden=true;}
+const refreshCount=()=>{count.textContent=liveDraft?'मस्यौदा अनुमति सक्रिय — स्वीकृत तलब सूची उपलब्ध छैन।':'नमुना सेटिङ: '+demo.count()+' / '+demo.staffCount+' दर्ता भएका कर्मचारी';};
 const staffScaleHints=Object.fromEntries(staffDocuments.flatMap(({id,data})=>{const scaleId=resolveTeacherScale2083(data.levelCategory,data.position,data.scaleId);return scaleId?[[id,scaleId]]:[];}));
-const ui=mountPayrollSettings({sampleOnly:true,staffScaleHints,getContext:()=>context,isBusy:()=>busy,lock:value=>{busy=value;for(const el of document.querySelectorAll('#payrollSettings button'))el.disabled=value;},request:async(route,input)=>{const result=demo.request(route,input);refreshCount();if(route==='payroll/profile/transaction'){clearPeriod();const monthly=document.getElementById('simpleMonthly');if(monthly.open){monthly.open=false;document.getElementById('simpleResult').replaceChildren();}}return result;}});
+const ui=mountPayrollSettings({sampleOnly:!liveDraft,draftInboxOnly:liveDraft,saveFullSalaryDraft:draftAccess?.save,reconcileFullSalaryDraft:draftAccess?.reconcile,staffScaleHints,getContext:()=>context,isBusy:()=>busy,lock:value=>{busy=value;for(const el of document.querySelectorAll('#payrollSettings button'))el.disabled=value;},request:async(route,input)=>{if(liveDraft){if(route!=='payroll/profile/read'||input.schoolId!==schoolId||input.fiscalYear!=='2083/84'||input.view!=='own'||input.cursor!==null)throw Error('Draft only');return {format:'smss-payroll-profile-page-v1',...context.scope,role:'accountant',view:'own',yearStatus:'open',staff:roster.staff.map(p=>({...p,schoolId})),appointments:demo.request(route,{...SAMPLE_SALARY_SCOPE,view:'own',pageSize:25,cursor:null}).appointments,scales:TEACHER_SCALE_2083,components:PAYROLL_COMPONENTS,rows:[],nextCursor:null};}const result=demo.request(route,input);refreshCount();if(route==='payroll/profile/transaction'){clearPeriod();const monthly=document.getElementById('simpleMonthly');if(monthly.open){monthly.open=false;document.getElementById('simpleResult').replaceChildren();}}return result;}});
 ui.show();document.getElementById('payrollSettings').open=true;refreshCount();await ui.load();
 
 const el=id=>document.getElementById(id),money=p=>(p/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});

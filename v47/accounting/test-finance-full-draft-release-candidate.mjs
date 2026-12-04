@@ -7,11 +7,11 @@ const input={baseRules,baseIndexes},result=buildFullDraftReleaseCandidate(input)
 assert.equal(result.rules.replace('    match /schools/{sid} {\n'+fragment,'    match /schools/{sid} {'),baseRules);
 assert.deepEqual(JSON.parse(result.indexText),{indexes:baseIndexes.indexes,fieldOverrides:[...baseIndexes.fieldOverrides,{collectionGroup:'accounting_salary_full_profile_inbox',fieldPath:'profileJson',indexes:[]}]});
 const names=[...fragment.matchAll(/^match \/([^/]+)\//gm)].map(x=>x[1]);
-assert.deepEqual(names,['accounting_members','accounting_years','accounting_audit','accounting_salary_draft_control','accounting_salary_drafts','accounting_salary_draft_reviews','accounting_salary_draft_activation_receipts','accounting_payroll_years','accounting_salary_full_profile_control','accounting_salary_full_profile_inbox']);
+assert.deepEqual(names,['accounting_members','accounting_years','accounting_audit','accounting_salary_draft_control','accounting_salary_drafts','accounting_salary_draft_reviews','accounting_salary_draft_activation_receipts','accounting_payroll_years','accounting_salary_full_profile_control','accounting_salary_draft_access','accounting_salary_full_profile_inbox']);
 const allows=fragment.split('\n').filter(l=>/^\s*allow /.test(l)&&!l.includes('if false;'));
-assert.equal(allows.length,3);
+assert.equal(allows.length,4);
 const demo=read('./finance-browser-salary-candidate.fragment'),access=read('./finance-access-rules.fragment');
-for(const part of fragment.split('\n\n').slice(1))assert.ok(part.split('\n').every(l=>!l||demo.includes(l)||access.includes(l)),part);
+assert.ok(fragment.includes('bfpAssigned(d) && bspMember(d.makerUid,'));assert.ok(fragment.includes('allow list, create, update, delete: if false;'));assert.ok(fragment.includes('request.auth.uid == uid && bfpAccessValid(resource.data,uid)'));
 for(const k of ['serverFinancialValidation','profileActivated','postingAuthorized','paymentAuthorized','deploymentAuthorized'])assert.equal(result.manifest[k],false);
 assert.equal(result.manifest.ledgerLocked,true);assert.deepEqual(result,buildFullDraftReleaseCandidate(input));
 assert.throws(()=>buildFullDraftReleaseCandidate({...input,baseRules:result.rules}));

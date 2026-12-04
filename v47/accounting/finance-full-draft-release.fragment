@@ -82,6 +82,22 @@ function bfpOpen() {
 match /accounting_salary_full_profile_control/{document=**} {
   allow read, write: if false;
 }
+// Privileged assignment: the maker cannot choose or change their reviewer.
+function bfpAccessValid(d,uid) {
+  return d.keys().hasOnly(['schoolId','fiscalYear','makerUid','approverUid','active','schema'])
+    && d.schoolId == sid && d.fiscalYear == '2083/84' && d.makerUid == uid
+    && d.schema == 'salary-draft-access-v1' && d.active == true
+    && intakeAccount(d.approverUid) && d.approverUid != uid;
+}
+function bfpAssigned(d) {
+  let a = get(/databases/$(database)/documents/schools/$(sid)/accounting_salary_draft_access/$(d.makerUid)).data;
+  return bfpAccessValid(a,d.makerUid) && a.approverUid == d.approverUid;
+}
+match /accounting_salary_draft_access/{uid} {
+  allow get: if loggedIn() && request.auth.uid == uid && bfpAccessValid(resource.data,uid)
+    && bspPair(resource.data) && bspMember(uid,['school_admin']);
+  allow list, create, update, delete: if false;
+}
 match /accounting_salary_full_profile_inbox/{pid} {
   function validInboxDraft() {
     let d = request.resource.data;
@@ -91,7 +107,7 @@ match /accounting_salary_full_profile_inbox/{pid} {
       && intakeId(pid) && d.proposalId == pid && intakeAccount(d.staffId)
       && d.makerUid == request.auth.uid && d.createdAt == request.time
       && d.profileJson is string && d.profileJson.size() > 0 && d.profileJson.size() <= 48000
-      && bspPair(d) && bfpOpen() && bspStaff(d.staffId);
+      && bspPair(d) && bfpOpen() && bfpAssigned(d) && bspMember(d.makerUid,['school_admin']) && bspStaff(d.staffId);
   }
   allow create: if loggedIn() && validInboxDraft();
   allow get: if resource.data.schema == 'browser-full-salary-inbox-v1' && bspReader(resource.data);

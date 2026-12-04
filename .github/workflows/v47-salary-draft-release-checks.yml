@@ -18,6 +18,8 @@ jobs:
         with:
           node-version: '22'
       - run: node v47/accounting/test-finance-full-draft-release-candidate.mjs
+      - run: node v47/test-hosting-bundle.mjs
+      - run: node v47/accounting/run-accounting-checks.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
