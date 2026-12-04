@@ -124,7 +124,7 @@ assert.match(html,/id="mobileMenuToggle"[^>]*\bhidden\b/);assert.match(readFileS
  console.log('PASS scoped optional school photo, no external URL, logout reset and bounded session load');
 }
 
-assert.deepEqual([...html.matchAll(/class="sidebar-icon" data-quick-icon="([^"]+)"/g)].map(m=>m[1]),["1","10","3","5","7","6","8","4","9","other","4","other","other"]);console.log('PASS shared Quick Access artwork mappings');
+assert.deepEqual([...html.matchAll(/class="sidebar-icon" data-quick-icon="([^"]+)"/g)].map(m=>m[1]),["1","3","5","7","6","8","10","4","9","other","4","other","other"]);console.log('PASS shared Quick Access artwork mappings');
 
 const statSection=html.slice(html.indexOf('id="dashboardMetricCards"'),html.indexOf('class="dashboard-lower-grid"'));
 const statOrder=['data-metric="students"','data-metric="staff"','id="dashboardActiveClassCount"','data-metric="exams"','data-metric="subjects"'];
@@ -153,8 +153,13 @@ assert.match(html,/id="sidebarMarksEntry"/);
 
 // V46 familiar navigation order; keep existing V47 destinations and access gates.
 const sidebar=html.slice(html.indexOf('<nav id="schoolModuleNavigation"'),html.indexOf('</nav>',html.indexOf('<nav id="schoolModuleNavigation"')));
-const familiar=['Home / Dashboard','School Profile','Student Record','Manage Exam','Marks Entry','Assessment (1–5)','Teacher | Staff','Results &amp; Reports','Data Import/Export','User Management','Help &amp; Guide','Logout'];
+const familiar=['Home / Dashboard','School Profile','Student Record','Manage Exam','Marks Entry','Assessment (1–5)','Teacher | Staff','Results &amp; Reports','Data Import/Export','Settings','User Management','Help &amp; Guide','Logout'];
 let previous=-1;for(const label of familiar){const next=sidebar.indexOf('>'+label+'<',previous+1);assert.ok(next>previous,'Missing or reordered sidebar item '+label);previous=next;}
 for(const route of ['./students.html','./staff.html','./attendance.html','./marks-entry.html','./teacher-assigned-class.html','./teacher-draft-review.html','./mark-ledger.html','./mark-entry-ledger.html','./grade-ledger.html','./grade-sheet.html','./report-preview.html','./primary-assessment.html#portfolioArea','./subjects.html','./exams.html','./question-paper.html','./primary-assessment.html','./school-settings.html','./school-admin.html','./admin.html'])assert.ok(sidebar.includes('href="'+route+'"'),'Existing V47 route lost: '+route);
 assert.match(sidebar,/<a data-school-module data-required-role="school_admin"[^>]*href="\.\/marks-entry\.html#settingsCreateArea">Assessment Settings<\/a>/);
 console.log('PASS V46 familiar sidebar ordering and retained V47 destinations');
+
+assert.match(sidebar,/<a data-school-module[^>]*href="\.\/school-settings\.html"><span class="module-icon icon-school" aria-hidden="true">🏫<\/span>School Profile<\/a>/);
+assert.match(html,/class="install-heading"><img[^>]*width="42" height="42"/);
+assert.ok(html.indexOf('id="loginSchoolIdentity"')<html.indexOf('<h1>SMSS Exam Portal</h1>'));
+for(const id of ['dashboardSchool','dashboardEmail','dashboardPassword','dashboardLogin','forgotPasswordToggle','onlineResultToggle','rememberedSchool','changeSchool','portalBuild'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))??[]).length,1);

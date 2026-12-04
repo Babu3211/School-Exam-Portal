@@ -800,3 +800,24 @@ html,body{max-width:100%;margin:0}
 /* Keep the verified version and short build within the existing compact chip. */
 .verified-school .dashboard-heading .dashboard-version{white-space:nowrap;font-variant-numeric:tabular-nums}
 .verified-school .dashboard-heading #dashboardBuild{font-size:inherit;white-space:nowrap}
+
+/* Compact V46 login reference: 440px desktop, 430px phone, original
+   school-title hierarchy and install logo. V47 extra school ID, recovery,
+   scope, build and Super Admin controls remain visible. */
+.portal-shell:has(#verifiedSidebar[hidden]){background:linear-gradient(135deg,#eaf2ff,#f7faff)}
+#installBanner .install-heading{display:flex;align-items:center;gap:10px;margin-bottom:5px;color:#16416e}
+#installBanner .install-heading img{width:42px;height:42px;flex:0 0 42px;object-fit:contain;border-radius:9px}
+#installBanner .install-heading strong{font-size:14px;line-height:1.35}
+#dashboardLoginFields .portal-hero>div{width:100%;min-width:0}
+#loginSchoolIdentity:not([hidden]){margin:2px 0 3px}
+#loginSchoolIdentity h2{color:#1769d2;font-family:Arial,sans-serif;font-weight:900;font-size:clamp(20px,4.5vw,24px);line-height:1.25;margin:2px 0}
+#loginSchoolIdentity h3{font-family:Arial,"Noto Sans Devanagari",sans-serif;font-weight:900;font-size:clamp(16px,3.8vw,19px);line-height:1.3}
+#dashboardLoginFields .portal-hero:has(#loginSchoolIdentity:not([hidden])) h1{font-size:13px;line-height:1.3;margin:3px 0 1px}
+#dashboardLoginFields .portal-hero:has(#loginSchoolIdentity:not([hidden])) .login-title-ne{font-size:11px;line-height:1.4}
+#dashboardLoginFields .portal-hero .login-module-scope{font-size:11px;line-height:1.4;margin:1px 0}
+#dashboardLoginFields .role-strip{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0}
+#dashboardLoginFields .role-strip span+span:before{content:"·";margin:0 9px;color:#8a9ab0}
+@media(min-width:701px){#dashboardLoginForm input{font-size:15px}}
+@media(max-height:760px){#dashboardLoginFields .login-social{margin-top:7px;padding-top:6px}}
+/* Keep the V46 school profile as a direct topic, separate from Settings. */
+.verified-school .portal-menu>a[href="./school-settings.html"] .module-icon{flex:none;width:24px;height:24px;margin:0}
