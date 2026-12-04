@@ -1,0 +1,99 @@
+// Review-only full salary draft intake; no ledger, active profile or payment authorization.
+
+match /accounting_members/{uid} {
+  allow get: if loggedIn() && activeSchool(sid)
+    && request.auth.uid == uid
+    && resource.data.keys().hasOnly(['schoolId','uid','role','active'])
+    && resource.data.schoolId == sid && resource.data.uid == uid
+    && resource.data.active == true
+    && resource.data.role in ['accountant','approver','auditor'];
+  allow list, create, update, delete: if false;
+}
+
+match /accounting_years/{document=**} {
+  allow read, write: if false;
+}
+match /accounting_audit/{document=**} {
+  allow read, write: if false;
+}
+
+// Salary draft and independent review evidence are server-only. No browser access.
+match /accounting_salary_draft_control/{document=**} {
+  allow read, write: if false;
+}
+match /accounting_salary_drafts/{document=**} {
+  allow read, write: if false;
+}
+match /accounting_salary_draft_reviews/{document=**} {
+  allow read, write: if false;
+}
+match /accounting_salary_draft_activation_receipts/{document=**} {
+  allow read, write: if false;
+}
+
+// Proposed production payroll year, configuration and receipts are private server-only.
+match /accounting_payroll_years/{document=**} {
+  allow read, write: if false;
+}
+
+function intakeId(id) { return id.matches('^[a-f0-9]{32}$'); }
+function intakeAccount(v) { return v is string && v.matches('^[A-Za-z0-9_-]{1,128}$'); }
+
+function bspMember(uid, roles) {
+  let p = /databases/$(database)/documents/schools/$(sid)/members/$(uid);
+  let m = get(p).data;
+  return m.keys().hasOnly(['schoolId','uid','role','active'])
+    && m.schoolId == sid && m.uid == uid && m.active == true && m.role in roles;
+}
+// Single snapshot per dependency: keep the review under the ten-access-call limit.
+function bspGrant(uid, role) {
+  let p = /databases/$(database)/documents/schools/$(sid)/accounting_members/$(uid);
+  let g = get(p).data;
+  return g.keys().hasOnly(['schoolId','uid','role','active'])
+    && g.schoolId == sid && g.uid == uid && g.active == true && g.role == role;
+}
+function bspSchool() {
+  let s = get(schoolPath(sid)).data;
+  return s.id == sid && s.active == true;
+}
+function bspPair(d) {
+  return loggedIn() && intakeAccount(d.makerUid) && intakeAccount(d.approverUid) && d.makerUid != d.approverUid
+    && bspSchool() && bspGrant(d.makerUid,'accountant') && bspGrant(d.approverUid,'approver')
+    && bspMember(d.makerUid,['teacher','school_admin']) && bspMember(d.approverUid,['school_admin']);
+}
+
+function bspStaff(staffId) {
+  let p = /databases/$(database)/documents/schools/$(sid)/staff/$(staffId);
+  let s = get(p).data;
+  return s.schoolId == sid && s.get('active',true) != false && s.status in ['कार्यरत','active','working'];
+}
+
+function bspReader(d) {
+  return loggedIn() && d.schoolId == sid && d.fiscalYear == '2083/84'
+    && request.auth.uid in [d.makerUid,d.approverUid] && bspPair(d);
+}
+
+function bfpOpen() {
+  let c = get(/databases/$(database)/documents/schools/$(sid)/accounting_salary_full_profile_control/2083-84).data;
+  return c.keys().hasOnly(['schoolId','fiscalYear','status','schema'])
+    && c.schoolId == sid && c.fiscalYear == '2083/84'
+    && c.status == 'open' && c.schema == 'browser-full-salary-inbox-v1';
+}
+match /accounting_salary_full_profile_control/{document=**} {
+  allow read, write: if false;
+}
+match /accounting_salary_full_profile_inbox/{pid} {
+  function validInboxDraft() {
+    let d = request.resource.data;
+    return d.keys().hasOnly(['schema','schoolId','fiscalYear','proposalId','makerUid','approverUid','staffId','profileJson','createdAt'])
+      && d.schema == 'browser-full-salary-inbox-v1'
+      && sid.matches('^[0-9]{9}$') && d.schoolId == sid && d.fiscalYear == '2083/84'
+      && intakeId(pid) && d.proposalId == pid && intakeAccount(d.staffId)
+      && d.makerUid == request.auth.uid && d.createdAt == request.time
+      && d.profileJson is string && d.profileJson.size() > 0 && d.profileJson.size() <= 48000
+      && bspPair(d) && bfpOpen() && bspStaff(d.staffId);
+  }
+  allow create: if loggedIn() && validInboxDraft();
+  allow get: if resource.data.schema == 'browser-full-salary-inbox-v1' && bspReader(resource.data);
+  allow list, update, delete: if false;
+}

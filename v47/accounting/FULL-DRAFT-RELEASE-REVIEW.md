@@ -1,0 +1,9 @@
+# Salary draft-only Spark release review
+
+This candidate separates the exact previously tested full-profile inbox from the broader emulator-only payroll/posting rules. It adds only an own-grant read and a create-only, exact-ID read salary draft inbox. The payload is untrusted; server financial validation, approval, activation, payroll, ledger posting, payment and fund remittance remain disabled. No list or update is allowed. Both existing school membership and independent finance grants are required, and a privileged school-specific closed-by-default control gates new drafts. No client can create its own finance grant or open the control.
+
+The offline assembler preserves the current academic rules byte-for-byte outside the inserted fragment, preserves academic indexes, and excludes the large profile JSON from indexing. Run privately only:
+
+    node v47/accounting/finance-full-draft-release-candidate.mjs /private/new-salary-draft-review
+
+It produces three review-only files in a new directory. No deployment command. Do not replace active rules with these files without independent review of the exact deployed academic fingerprint, role provisioning, backup evidence, quota and explicit release approval. This is not a complete live salary system and does not yet wire the hosted sample form to actual financial data. Synthetic CI covers the exact narrow rules using the existing Save and read-only Verify Save adapter. Real school acceptance is separate.

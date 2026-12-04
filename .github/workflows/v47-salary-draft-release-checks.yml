@@ -1,0 +1,31 @@
+name: V47 exact salary draft release candidate (no deploy)
+on:
+  push:
+    branches: [test/v47-accounting-draft-release-20261204]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  draft-only:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/test/v47-accounting-draft-release-20261204'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node v47/accounting/test-finance-full-draft-release-candidate.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - name: Exact draft-only candidate emulator
+        env:
+          GCLOUD_PROJECT: demo-smss-v47-accounting
+        run: npx firebase emulators:exec --project demo-smss-v47-accounting --config v47/firebase.browser-test.json --only firestore "node v47/accounting/finance-full-draft-release-emulator.mjs"
+      - name: No deployment
+        run: echo 'Synthetic only; no production credentials, deployment or records.'
