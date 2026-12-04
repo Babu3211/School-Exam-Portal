@@ -9,7 +9,7 @@ const months=['श्रावण','भाद्र','आश्विन','क�
 // Reference-style shortcuts use the same validated component rows and save operation.
 export const REFERENCE_PROFILE_SHORTCUTS=Object.freeze([
  ['dearness','महँगी भत्ता'],['headship','प्र.अ. भत्ता'],['local','स्थानीय भत्ता'],['otherEarning','अन्य भत्ता'],
- ['pfEmployee','क.सं.कोष कर्मचारी'],['pfEmployer','क.सं.कोष संस्था'],['teacherInsuranceEmployee','शिक्षक बीमा कर्मचारी'],['teacherInsuranceEmployer','शिक्षक बीमा संस्था'],['savingsGrowthEmployee','ना.ल.कोष / बचत वृद्धि'],['citPensionEmployee','नागरिक पेन्सन'],['ssfEmployee','सामाजिक सुरक्षा कोष'],['tax','सामाजिक सुरक्षा कर / TDS'],['loan','पेश्की कट्टी'],['otherDeduction','अन्य कट्टी']
+ ['pfEmployee','क.सं.कोष कर्मचारी'],['pfEmployer','क.सं.कोष संस्था'],['teacherInsuranceEmployee','शिक्षक बीमा कर्मचारी'],['teacherInsuranceEmployer','शिक्षक बीमा संस्था'],['cit','नागरिक लगानी कोष (सामान्य)'],['savingsGrowthEmployee','बचत वृद्धि अवकाश कोष'],['citPensionEmployee','नागरिक पेन्सन'],['ssfEmployee','सामाजिक सुरक्षा कोष'],['tax','पारिश्रमिक कर / TDS (प्रमाणित रकम)'],['loan','पेश्की कट्टी'],['otherDeduction','अन्य कट्टी']
 ].map(Object.freeze));
 const statusNames={draft:'मस्यौदा',submitted:'पेश गरिएको',returned:'फिर्ता',approved:'स्वीकृत'};
 export function mountPayrollSettings({request,getContext,isBusy,lock,sampleOnly=false,staffScaleHints={},saveBrowserProposal=null}){
