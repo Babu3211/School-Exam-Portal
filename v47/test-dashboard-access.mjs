@@ -101,7 +101,7 @@ assert.equal((html.match(/class="module-icon icon-/g)??[]).length,16);
 // Preserve the original academic navigation and access checks. Finance now has
 // two mutually exclusive native disclosures instead of two single links.
 const financeGroups=[
- {id:'salaryMenu',title:'Salary Setup',file:'salary-setup-preview.html',hashes:["#reference-dashboard","#staff","#scale","#reference-import","#monthly","#salary-sheet","#monthly-advance","#paid-period","#restricted-epfFatwari","#restricted-insuranceFatwari","#reference-cit","#reference-tds","#bank-letter","#reference-school","#reference-backup"]},
+ {id:'salaryMenu',title:'Salary Setup',file:'salary-setup-preview.html',hashes:["#staff","#scale","#reference-import","#monthly","#salary-sheet","#monthly-advance","#paid-period","#restricted-epfFatwari","#restricted-insuranceFatwari","#reference-cit","#reference-tds","#bank-letter","#reference-backup"]},
  {id:'accountingMenu',title:'Accounting',file:'dashboard-preview.html',hashes:["#entry","#entry-income","#entry-expense","#entry-advance-issue","#entry-advance-settlement","#entry-deposit-receive","#entry-deposit-refund","#review","#import","#reports","#report-voucher","#report-voucherIncome2076","#report-voucherExpense2076","#report-cash","#report-ledger","#report-budget","#report-advance","#report-advanceLedger","#report-deposit","#report-depositLedger","#income-expense","#report-monthlyIncome","#report-monthlyExpense","#report-incomeExpense","#report-trial","#report-balanceSheetDraft","#audit","#bank","#inventory","#payroll","#settings"]}
 ];
 let academicHtml=html,lastGroup=-1;
@@ -113,7 +113,7 @@ for(const g of financeGroups){
  assert.ok(group.includes('class="portal-submenu"'));
  const links=[...group.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map(m=>m[0]);
  assert.equal(links.length,g.hashes.length);
- if(g.id==='salaryMenu'){assert.doesNotMatch(group,/Additional Settings|थप सेटिङ/);const categories=[...group.matchAll(/<details class="salary-subgroup" open><summary>[\s\S]*?<\/summary>([\s\S]*?)<\/details>/g)];assert.equal(categories.length,2);assert.deepEqual(categories.map(m=>(m[1].match(/<a\b/g)??[]).length),[8,7]);for(const link of links){assert.doesNotMatch(link,/<a\s+hidden\b/);assert.match(link,/<span lang="ne" class="salary-menu-ne">[^<]*[\u0900-\u097f]/);}}
+ if(g.id==='salaryMenu'){assert.doesNotMatch(group,/Additional Settings|थप सेटिङ/);const categories=[...group.matchAll(/<details class="salary-subgroup" open><summary>[\s\S]*?<\/summary>([\s\S]*?)<\/details>/g)];assert.equal(categories.length,2);assert.deepEqual(categories.map(m=>(m[1].match(/<a\b/g)??[]).length),[7,6]);for(const link of links){assert.doesNotMatch(link,/<a\s+hidden\b/);assert.match(link,/<span lang="ne" class="salary-menu-ne">[^<]*[\u0900-\u097f]/);}}
  if(g.id==='accountingMenu'){assert.doesNotMatch(group,/Accounting Dashboard|लेखा ड्यासबोर्ड/);for(const link of links){assert.match(link,/>[A-Za-z][^<]*<span lang="ne" class="accounting-menu-ne">[^<]*[\u0900-\u097f][^<]*<\/span><\/a>/,'English and Nepali label required');}const subgroups=[...group.matchAll(/<details class="accounting-subgroup" name="accountingCategories"(?: open)?><summary><span class="accounting-group-title">([^<]+)<span lang="ne" class="accounting-menu-ne">([^<]+)<\/span><\/span><\/summary>([\s\S]*?)<\/details>/g)];assert.equal(subgroups.length,4);assert.deepEqual(subgroups.map(m=>(m[3].match(/<a\b/g)??[]).length),[9,11,8,3]);assert.equal((group.match(/name="accountingCategories" open/g)??[]).length,1);}
  for(const [i,link] of links.entries()){
   assert.match(link,/data-school-module\b/);assert.match(link,/data-required-role="school_admin"/);assert.match(link,/aria-disabled="true"/);assert.match(link,/tabindex="-1"/);assert.match(link,/class="locked"/);
@@ -124,7 +124,7 @@ for(const g of financeGroups){
 }
 assert.equal((html.match(/class="sidebar-icon"/g)??[]).length,11);
 assert.equal((academicHtml.match(/class="sidebar-icon"/g)??[]).length,9);
-console.log('PASS two independent admin-gated finance disclosures, all 46 exact submenu routes, all existing academic destinations retained');
+console.log('PASS two independent admin-gated finance disclosures, all 44 exact submenu routes, all existing academic destinations retained');
 assert.doesNotMatch(html,/<span class="module-icon[^>]*><svg/);
 for(const icon of ['⚡','🏫','🎓','📝','👩‍🏫','✍️','📅','📈','⚙️','📋','📊'])assert.ok(html.includes(icon),'Missing familiar icon '+icon);
 console.log('PASS familiar V46 emoji icons; compact V47 layout and access guards retained');
