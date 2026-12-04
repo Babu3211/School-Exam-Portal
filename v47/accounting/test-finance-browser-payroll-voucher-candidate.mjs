@@ -58,7 +58,7 @@ assert.throws(()=>common({...sharedInput,entries:[entry,entry]}));
 assert.throws(()=>common({...sharedInput,year:{...ordinaryYear,budgets:[{...ordinaryYear.budgets[0],approvedPaisa:6899999}]}}));
 console.log('PASS ordinary and direct payroll common ledger: one remaining bank and budget, balanced trial, ordinary totals retained, unpaid fund liability, no writes');
 
-import {directCommonLedgerReports} from './finance-browser-common-ledger-reports.mjs';
+import {directCommonLedgerReports,directCommonLedgerWorkbook} from './finance-browser-common-ledger-reports.mjs';
 const reportSet=directCommonLedgerReports(sharedInput),rr=reportSet.reports;
 assert.equal(Object.keys(rr).length,8);
 assert.deepEqual(rr.trial.rows.at(-1),['','जम्मा',69000,69000]);
@@ -70,3 +70,17 @@ assert.equal(rr.outstanding.rows.reduce((n,r)=>n+Math.round(r[3]*100),0),610000)
 assert.ok(Object.values(rr).every(r=>r.rows.every(row=>row.length===r.headers.length)&&r.metadata[0].includes('आधिकारिक होइन')&&r.filename.endsWith('.xlsx')));
 assert.equal(reportSet.postingAuthorized,false);assert.equal(reportSet.officialReport,false);assert.deepEqual(sharedInput,sharedBefore);
 console.log('PASS eight common-ledger report descriptors, numeric rupee totals and preview labels; no export execution or posting');
+
+for(const key of Object.keys(rr)){
+ const x=directCommonLedgerWorkbook(sharedInput,key),bytes=new Uint8Array(await x.blob.arrayBuffer()),xml=new TextDecoder().decode(bytes);
+ assert.deepEqual([...bytes.slice(0,4)],[80,75,3,4]);
+ assert.ok(x.filename.startsWith('preview-common-')&&x.filename.endsWith('.xlsx'));
+ assert.equal(x.blob.type,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+ assert.ok(xml.includes('xl/worksheets/sheet1.xml')&&xml.includes('आधिकारिक होइन')&&xml.includes('t="inlineStr"'));
+ assert.equal(x.officialReport,false);assert.equal(x.postingAuthorized,false);
+ if(key==='trial')assert.ok(xml.includes('<v>69000</v>'));
+ if(key==='funding')assert.ok(xml.includes('00001')&&!xml.includes('<v>00001</v>'));
+}
+assert.throws(()=>directCommonLedgerWorkbook(sharedInput,'__proto__'));
+assert.throws(()=>directCommonLedgerWorkbook({...sharedInput,entries:[entry,entry]},'trial'));
+console.log('PASS eight common ledger real OOXML workbooks, numeric values, text code preservation and mandatory preview label');

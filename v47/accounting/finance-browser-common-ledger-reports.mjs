@@ -1,3 +1,4 @@
+import {excelWorkbook} from '../excel-workbook.mjs';
 // Report descriptors consumed by the existing XLSX export adapter.
 // Source is a bounded preview, not an official journal or payment instruction.
 import {projectDirectPayrollCommonLedger} from './finance-browser-payroll-voucher-candidate.mjs';
@@ -15,4 +16,15 @@ export function directCommonLedgerReports(input){
  const outstanding=report('Payables','छनोट गरिएको तलबको बाँकी कोष दायित्व',['तलब अभिलेख','कोष','खाता','बाँकी रु.'],b.outstanding.map(r=>[r.monthId,r.fundId,r.accountId,rupees(r.amountPaisa)]));
  const ledger=report('Ledger','संयुक्त खातागत सारांश',['खाता','शीर्षक','सुरु डेबिट रु.','सुरु क्रेडिट रु.','सामान्य डेबिट रु.','सामान्य क्रेडिट रु.','तलब डेबिट रु.','तलब क्रेडिट रु.','अन्तिम डेबिट रु.','अन्तिम क्रेडिट रु.'],d.ledger.map(r=>[r.accountId,r.name,...['openingDebitPaisa','openingCreditPaisa','ordinaryDebitPaisa','ordinaryCreditPaisa','payrollDebitPaisa','payrollCreditPaisa','closingDebitPaisa','closingCreditPaisa'].map(k=>rupees(r[k]))]));
  return {schoolId:d.schoolId,fiscalYear:d.fiscalYear,asOf:d.asOf,ordinaryRevision:d.ordinaryRevision,reports:{summary,trial,budget,funding,bank,vouchers,outstanding,ledger},previewOnly:true,officialReport:false,sourceCompletenessVerified:false,postingAuthorized:false,paymentAuthorized:false,executionAllowed:false};
+}
+
+// Generate a real OOXML workbook from freshly validated source, never a cached
+// or caller-edited report. The preview watermark is in the first worksheet row.
+export function directCommonLedgerWorkbook(input,kind){
+ const bundle=directCommonLedgerReports(input);
+ if(typeof kind!=='string'||!Object.hasOwn(bundle.reports,kind))throw Error('प्रतिवेदन प्रकार मिलेन।');
+ const r=bundle.reports[kind],width=r.headers.length;
+ const meta=r.metadata.map(t=>[t,...Array(width-1).fill('')]);
+ const blob=excelWorkbook(meta[0],[...meta.slice(1),r.headers,...r.rows],{sheetName:r.sheetName});
+ return {blob,filename:'preview-'+r.filename,schoolId:bundle.schoolId,fiscalYear:bundle.fiscalYear,previewOnly:true,officialReport:false,postingAuthorized:false,paymentAuthorized:false};
 }
