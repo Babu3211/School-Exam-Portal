@@ -43,7 +43,7 @@ export function createSalarySetupSample({registeredStaff=null}={}){
  }
  // Reuse the validated single-month calculation; no cross-staff adjustments,
  // no persistence, no approval, and no partially returned period.
- function calculateRange({staffIds,fromMonth,toMonth,reference,oneTimeAllowance=null}){
+ function calculateRange({staffIds,fromMonth,toMonth,reference,oneTimeAllowance=null,staffAdjustments=[]}){
   const from=monthIndex(fromMonth),to=monthIndex(toMonth);
   if(from>to||!Array.isArray(staffIds)||!staffIds.length||staffIds.length>200||new Set(staffIds).size!==staffIds.length||typeof reference!=='string'||!reference.trim()||reference.length>300)deny();
   const selectedMonths=months.slice(from,to+1),totals={basicPaisa:0,allowancePaisa:0,grossPaisa:0,deductionPaisa:0,netPaisa:0,employerContributionPaisa:0,totalEmployerCostPaisa:0};
@@ -52,17 +52,25 @@ export function createSalarySetupSample({registeredStaff=null}={}){
    if(!a||!['festival','dress'].includes(a.componentId)||!selectedMonths.includes(a.month)||typeof a.reference!=='string'||!a.reference.trim()||a.reference.length>300)deny();
    if(a.componentId==='dress'&&(!Number.isSafeInteger(a.amountPaisa)||a.amountPaisa<=0)||a.componentId==='festival'&&a.amountPaisa!==undefined)deny();
   }
+  // Each adjustment belongs to exactly one selected staff member and month.
+  // No duplicate entries, cross-period deductions, automatic approvals or persistence.
+  if(!Array.isArray(staffAdjustments)||staffAdjustments.length>staffIds.length*selectedMonths.length)deny();
+  const changes=new Map();
+  for(const a of staffAdjustments){
+   if(!a||!staffIds.includes(a.staffId)||!selectedMonths.includes(a.month)||typeof a.reference!=='string'||!a.reference.trim()||a.reference.length>300||!Number.isInteger(a.fullDays)||a.fullDays<1||a.fullDays>31||!Number.isInteger(a.paidDays)||a.paidDays<0||a.paidDays>a.fullDays||!Number.isSafeInteger(a.advancePaisa)||a.advancePaisa<0)deny();
+   const key=a.staffId+'|'+a.month;if(changes.has(key))deny();changes.set(key,a);
+  }
   const add=(target,key,amount)=>{if(!Number.isSafeInteger(amount)||amount<0||!Number.isSafeInteger(target[key]+amount))deny();target[key]+=amount;};
   const result=staffIds.map(id=>{
    const person=staff.find(p=>p.id===id),saved=[...rows.values()].find(r=>r.profile.staffId===id);
    if(!person||!saved||saved.profile.fromMonth>fromMonth||saved.profile.toMonth<toMonth)throw Error('छानिएको कर्मचारीको सम्पूर्ण अवधिको तलब सेटिङ छैन।');
    const sum=Object.fromEntries(Object.keys(totals).map(k=>[k,0]));
-   const monthly=selectedMonths.map(month=>{const period={unit:'month',fullUnits:1,paidUnits:1,reference:reference.trim()};let calc=calculateMonth({staffId:id,month,period});
+   const monthly=selectedMonths.map(month=>{const change=changes.get(id+'|'+month),period=change?{unit:'days',fullUnits:change.fullDays,paidUnits:change.paidDays,reference:change.reference.trim()}:{unit:'month',fullUnits:1,paidUnits:1,reference:reference.trim()};const adjustments=change?.advancePaisa?[{componentId:'loan',method:'fixed',amountPaisa:change.advancePaisa,reference:change.reference.trim(),prorate:false,month}]:[];let calc=calculateMonth({staffId:id,month,period,adjustments});
     if(oneTimeAllowance?.month===month){
      const a=oneTimeAllowance;
      const amountPaisa=a.componentId==='dress'?a.amountPaisa:calc.row.basicPaisa+(calc.row.lines.find(l=>l.componentId==='grade')?.amountPaisa??0);
      if(!Number.isSafeInteger(amountPaisa)||amountPaisa<=0)deny();
-     calc=calculateMonth({staffId:id,month,period,adjustments:[{componentId:a.componentId,method:'fixed',amountPaisa,reference:a.reference.trim(),prorate:false,month}]});
+     calc=calculateMonth({staffId:id,month,period,adjustments:[...adjustments,{componentId:a.componentId,method:'fixed',amountPaisa,reference:a.reference.trim(),prorate:false,month}]});
     }for(const k of Object.keys(sum))add(sum,k,calc.row[k]);return calc;});
    if(sum.grossPaisa-sum.deductionPaisa!==sum.netPaisa||sum.grossPaisa+sum.employerContributionPaisa!==sum.totalEmployerCostPaisa)deny();
    for(const k of Object.keys(totals))add(totals,k,sum[k]);
