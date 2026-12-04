@@ -1,7 +1,7 @@
 # One-time owner-approved missing elective migration only, recorded 2026-12-04.
 # Manual workflow is not registered on default branch. Never alter V46/main
 # to register it. Exact parent, plan digest and protected environment required.
-name: V47 one-time approved elective repair 2026-12-04
+name: V47 approved student Rules and elective repair 2026-12-04
 on:
   push:
     branches: [smss-v47-multischool-work]
@@ -11,11 +11,11 @@ permissions:
   contents: read
   deployments: read
 concurrency:
-  group: v47-elective-repair-300160003
+  group: v47-rules-only-activation
   cancel-in-progress: false
 jobs:
   preflight:
-    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name == 'push' && github.event.before == 'd31bb8d3a64ffec631e459ed6f79efda5ffd145b' && github.run_attempt == 1
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name == 'push' && github.event.before == '4b88408007a82494c55ac7fd891ff6e0b4a4fa18' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -32,7 +32,7 @@ jobs:
     if: needs.preflight.result == 'success' && github.run_attempt == 1
     environment: v47-production
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,6 +47,29 @@ jobs:
           test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
           node v47/diagnostics/check-remaining-migration.mjs --self-test
       - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Validate exact reviewed Rules revision and unchanged security boundaries
+        run: |
+          set -euo pipefail
+          test "$(git hash-object v47/firestore.rules)" = '1933b4ed308e780b5c63db5fa2717395a40d29f3'
+          node scripts/test-v47-school-isolation-gate.mjs
+          node scripts/test-v47-rules-structure.mjs
+          node v47/test-production-marks-guard.mjs
+          node --check v47/diagnostics/activate-approved-student-schema-20261204.mjs
+      - name: Activate only the owner-approved V47 student Rules upgrade
+        env:
+          TARGET_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_RULES_APPROVAL: ACTIVATE REVIEWED V47 RULES
+          V47_EXPECTED_RULES_BLOB: '1933b4ed308e780b5c63db5fa2717395a40d29f3'
+          ELECTIVE_APPROVED_PARENT: '4b88408007a82494c55ac7fd891ff6e0b4a4fa18'
+        run: |
+          set -euo pipefail
+          umask 077
+          file="$(mktemp "$RUNNER_TEMP/v47-rule-key.XXXXXX")"
+          trap 'rm -f "$file"' EXIT
+          printf '%s' "$TARGET_KEY" > "$file"
+          export GOOGLE_APPLICATION_CREDENTIALS="$file"
+          unset TARGET_KEY
+          node v47/diagnostics/activate-approved-student-schema-20261204.mjs
       - name: Verify current V47 Rules (read only)
         env:
           TARGET_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
@@ -65,5 +88,5 @@ jobs:
           TARGET_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
           ELECTIVE_APPROVAL: REPAIR REVIEWED V47 ELECTIVES 300160003
           ELECTIVE_CONFIRMATION: '55e2fc46f9f09475281c898f8d6e413b86ef3dc95d6c17764d4b671689a96168'
-          ELECTIVE_APPROVED_PARENT: 'd31bb8d3a64ffec631e459ed6f79efda5ffd145b'
+          ELECTIVE_APPROVED_PARENT: '4b88408007a82494c55ac7fd891ff6e0b4a4fa18'
         run: node v47/diagnostics/check-remaining-migration.mjs --apply-electives

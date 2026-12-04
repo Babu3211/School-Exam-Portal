@@ -109,7 +109,7 @@ async function main(){
  // invocation records the owner's explicit 2026-12-04 approval of the exact
  // read-only plan; both paths still require the same digest and updateTime.
  const manual=process.env.GITHUB_EVENT_NAME==='workflow_dispatch'&&process.env.GITHUB_WORKFLOW_REF==='Babu3211/School-Exam-Portal/.github/workflows/v47-reviewed-elective-repair.yml@refs/heads/smss-v47-multischool-work';
- const once=process.env.GITHUB_EVENT_NAME==='push'&&process.env.GITHUB_WORKFLOW_REF==='Babu3211/School-Exam-Portal/.github/workflows/v47-approved-elective-repair-20261204.yml@refs/heads/smss-v47-multischool-work'&&process.env.ELECTIVE_APPROVED_PARENT==='d31bb8d3a64ffec631e459ed6f79efda5ffd145b'&&process.env.ELECTIVE_CONFIRMATION==='55e2fc46f9f09475281c898f8d6e413b86ef3dc95d6c17764d4b671689a96168';
+ const once=process.env.GITHUB_EVENT_NAME==='push'&&process.env.GITHUB_WORKFLOW_REF==='Babu3211/School-Exam-Portal/.github/workflows/v47-approved-elective-repair-20261204.yml@refs/heads/smss-v47-multischool-work'&&process.env.ELECTIVE_APPROVED_PARENT==='4b88408007a82494c55ac7fd891ff6e0b4a4fa18'&&process.env.ELECTIVE_CONFIRMATION==='55e2fc46f9f09475281c898f8d6e413b86ef3dc95d6c17764d4b671689a96168';
  if(apply&&(!(manual||once)||process.env.GITHUB_RUN_ATTEMPT!=='1'||process.env.ELECTIVE_APPROVAL!=='REPAIR REVIEWED V47 ELECTIVES 300160003'))throw Error('Separate elective repair approval required');
  const [st,tt]=await Promise.all([token('SOURCE_KEY',source),token('TARGET_KEY',target)]);
  const root=p=>'projects/'+p+'/databases/(default)/documents',base=root(target)+'/schools/'+sid,stamp=new Date(Date.now()-15000).toISOString();
