@@ -1,13 +1,44 @@
-// Review-only full salary draft intake; no ledger, active profile or payment authorization.
+// Review-only salary draft intake and school-admin delegated finance roles. No ledger, active profile or payment authorization.
+// The privileged school control must exist; no browser may create or open it.
+function bfpRoleAdmin() {
+  let c = get(/databases/$(database)/documents/schools/$(sid)/accounting_salary_full_profile_control/2083-84).data;
+  return loggedIn() && bspSchool() && bspMember(request.auth.uid,['school_admin'])
+    && c.keys().hasOnly(['schoolId','fiscalYear','status','schema'])
+    && c.schoolId == sid && c.fiscalYear == '2083/84' && c.status in ['open','closed'] && c.schema == 'browser-full-salary-inbox-v1';
+}
+function bfpGrantShape(d,uid) {
+  return d.keys().hasOnly(['schoolId','uid','role','active']) && d.schoolId == sid && d.uid == uid
+    && intakeAccount(uid) && d.active is bool && d.role in ['accountant','approver','auditor'];
+}
+function bfpAfterGrant(uid,role) {
+  let g = getAfter(/databases/$(database)/documents/schools/$(sid)/accounting_members/$(uid)).data;
+  return bfpGrantShape(g,uid) && g.role == role && g.active == true;
+}
+function bfpAfterAssignment(uid) {
+  let a = getAfter(/databases/$(database)/documents/schools/$(sid)/accounting_salary_draft_access/$(uid)).data;
+  return bfpAccessValid(a,uid) && a.approverUid == request.auth.uid && bfpAfterGrant(a.approverUid,'approver');
+}
+function bfpNoActiveAssignment(uid) {
+  let p = /databases/$(database)/documents/schools/$(sid)/accounting_salary_draft_access/$(uid);
+  return !existsAfter(p) || getAfter(p).data.active == false;
+}
+function bfpActiveRole(d,uid) {
+  return d.active == true && ((d.role == 'accountant' && bspMember(uid,['teacher']) && uid != request.auth.uid && bfpAfterAssignment(uid))
+    || (d.role == 'approver' && bspMember(uid,['school_admin']) && bfpNoActiveAssignment(uid))
+    || (d.role == 'auditor' && bspMember(uid,['teacher','viewer']) && bfpNoActiveAssignment(uid)));
+}
 
 match /accounting_members/{uid} {
-  allow get: if loggedIn() && activeSchool(sid)
+  allow get: if bfpRoleAdmin() || (loggedIn() && activeSchool(sid)
     && request.auth.uid == uid
     && resource.data.keys().hasOnly(['schoolId','uid','role','active'])
     && resource.data.schoolId == sid && resource.data.uid == uid
     && resource.data.active == true
-    && resource.data.role in ['accountant','approver','auditor'];
-  allow list, create, update, delete: if false;
+    && resource.data.role in ['accountant','approver','auditor'] && bspMember(uid,['school_admin','teacher','viewer']));
+  allow create: if bfpRoleAdmin() && bfpGrantShape(request.resource.data,uid) && bfpActiveRole(request.resource.data,uid);
+  allow update: if bfpRoleAdmin() && bfpGrantShape(request.resource.data,uid)
+    && (bfpActiveRole(request.resource.data,uid) || (request.resource.data.active == false && request.resource.data.role == resource.data.role && bfpNoActiveAssignment(uid)));
+  allow list, delete: if false;
 }
 
 match /accounting_years/{document=**} {
@@ -94,9 +125,17 @@ function bfpAssigned(d) {
   return bfpAccessValid(a,d.makerUid) && a.approverUid == d.approverUid;
 }
 match /accounting_salary_draft_access/{uid} {
-  allow get: if loggedIn() && request.auth.uid == uid && bfpAccessValid(resource.data,uid)
-    && bspPair(resource.data) && bfpOpen();
-  allow list, create, update, delete: if false;
+  function adminAssignment() {
+    let d = request.resource.data;
+    return bfpRoleAdmin() && bfpAccessValid(d,uid) && d.approverUid == request.auth.uid
+      && bspMember(uid,['teacher']) && bfpAfterGrant(uid,'accountant') && bfpAfterGrant(d.approverUid,'approver');
+  }
+  allow get: if bfpRoleAdmin() || (loggedIn() && request.auth.uid == uid && bfpAccessValid(resource.data,uid)
+    && bspPair(resource.data) && bfpOpen());
+  allow create: if adminAssignment();
+  allow update: if adminAssignment() || (bfpRoleAdmin() && resource.data.makerUid == uid && resource.data.schoolId == sid
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']) && request.resource.data.active == false);
+  allow list, delete: if false;
 }
 match /accounting_salary_full_profile_inbox/{pid} {
   function validInboxDraft() {

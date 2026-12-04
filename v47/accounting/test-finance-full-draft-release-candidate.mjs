@@ -9,9 +9,9 @@ assert.deepEqual(JSON.parse(result.indexText),{indexes:baseIndexes.indexes,field
 const names=[...fragment.matchAll(/^match \/([^/]+)\//gm)].map(x=>x[1]);
 assert.deepEqual(names,['accounting_members','accounting_years','accounting_audit','accounting_salary_draft_control','accounting_salary_drafts','accounting_salary_draft_reviews','accounting_salary_draft_activation_receipts','accounting_payroll_years','accounting_salary_full_profile_control','accounting_salary_draft_access','accounting_salary_full_profile_inbox','accounting_salary_full_profile_review_notes']);
 const allows=fragment.split('\n').filter(l=>/^\s*allow /.test(l)&&!l.includes('if false;'));
-assert.equal(allows.length,6);
+assert.equal(allows.length,10);
 const demo=read('./finance-browser-salary-candidate.fragment'),access=read('./finance-access-rules.fragment');
-assert.ok(fragment.includes('bfpAssigned(d) && bspStaff(d.staffId)'));assert.ok(fragment.includes("bspMember(d.makerUid,['teacher','school_admin']) && bspMember(d.approverUid,['school_admin'])"));assert.ok(fragment.includes('allow list, create, update, delete: if false;'));assert.ok(fragment.includes('request.auth.uid == uid && bfpAccessValid(resource.data,uid)'));
+assert.ok(fragment.includes('bfpAssigned(d) && bspStaff(d.staffId)'));assert.ok(fragment.includes("bspMember(d.makerUid,['teacher','school_admin']) && bspMember(d.approverUid,['school_admin'])"));assert.ok(fragment.includes('allow list, delete: if false;'));assert.ok(fragment.includes('bfpRoleAdmin() && bfpGrantShape(request.resource.data,uid)'));assert.ok(fragment.includes('d.approverUid == request.auth.uid'));assert.ok(fragment.includes('request.auth.uid == uid && bfpAccessValid(resource.data,uid)'));
 for(const k of ['serverFinancialValidation','profileActivated','postingAuthorized','paymentAuthorized','deploymentAuthorized'])assert.equal(result.manifest[k],false);
 assert.equal(result.manifest.ledgerLocked,true);assert.deepEqual(result,buildFullDraftReleaseCandidate(input));
 assert.throws(()=>buildFullDraftReleaseCandidate({...input,baseRules:result.rules}));
