@@ -1,3 +1,4 @@
+import {createAtomicDemoClient} from './finance-browser-atomic-demo-client.mjs';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {mountBrowserMonthDemo} from './finance-browser-month-demo-ui.mjs';
@@ -640,6 +641,28 @@ try{
  for(const [k,s] of Object.entries(lifecycle)){assert.deepEqual((await getDocFromServer(doc(hd,multiPath(k)))).data(),s);n++;}
  assert.equal(lifecycle.earnings.revision,17);n++;
  console.log('PASS all fourteen named funds atomic lifecycle: prior unpaid liabilities preserved, full bank reconciliation, no repeated expense or duplicate settlement');
+ const atomicClient=createAtomicDemoClient({db:hd,api:{...sdk,writeBatch},verifiedSession:session('head-1','approver')});
+ const wrongAtomicClient=createAtomicDemoClient({db:mk,api:{...sdk,writeBatch},verifiedSession:session('maker-1','accountant')});
+ assert.throws(()=>createAtomicDemoClient({db:{app:{options:{projectId:'smss-exam-portal-v47'}},_databaseId:{projectId:'smss-exam-portal-v47'}},api:{...sdk,writeBatch},verifiedSession:session('head-1','approver')}));n++;
+ const newSalary=await monthClient.save({...monthInput,period:11,reference:'SYNTHETIC-ATOMIC-SDK'});
+ await monthlyHead.review({schoolId:a,monthId:newSalary.monthId,decision:'approve',reason:''});
+ await monthClient.saveBankEvidence({schoolId:a,monthId:newSalary.monthId,bankReference:'SYNTHETIC-ATOMIC-SDK-BANK',depositDate:'2084-02-10'});
+ await monthlyHead.reviewBankEvidence({schoolId:a,monthId:newSalary.monthId,decision:'approve',reason:''});
+ const sdkInput={schoolId:a,monthId:newSalary.monthId,expectedRevision:17};
+ await assert.rejects(()=>wrongAtomicClient.postSalary(sdkInput));n++;
+ await assert.rejects(()=>atomicClient.postSalary({...sdkInput,expectedRevision:16}));n++;
+ const sdkPosted=await atomicClient.postSalary(sdkInput);assert.equal(sdkPosted.stateRevision,18);n++;
+ const sdkVoucher=await atomicClient.readVoucher(a,newSalary.monthId);assert.equal(sdkVoucher.stateRevision,18);n++;
+ await assert.rejects(()=>atomicClient.postSalary(sdkInput));n++;
+ await monthClient.saveFundEvidence({schoolId:a,monthId:newSalary.monthId,fundId:'epf',remittanceReference:'SYNTHETIC-ATOMIC-SDK-EPF',depositDate:'2084-02-11'});
+ await monthlyHead.reviewFundEvidence({schoolId:a,monthId:newSalary.monthId,fundId:'epf',decision:'approve',reason:''});
+ const sdkFund={schoolId:a,monthId:newSalary.monthId,fundId:'epf',expectedRevision:18};
+ const sdkSettled=await atomicClient.settleFund(sdkFund);assert.equal(sdkSettled.stateRevision,19);n++;
+ assert.equal((await atomicClient.readVoucher(a,newSalary.monthId,'epf')).amountPaisa,600000);n++;
+ await assert.rejects(()=>atomicClient.settleFund(sdkFund));n++;
+ assert.equal((await getDocFromServer(doc(hd,multiPath('earnings')))).data().revision,19);n++;
+ console.log('PASS direct atomic SDK salary and fund settlement, stale revision rejection, immutable voucher readback and production project denial');
+
 
 
 
