@@ -78,7 +78,10 @@ export const DIRECT_MONTHLY_PLANNING_FLOOR=Object.freeze({reads:120,writes:10,de
 // Excludes initial salary settings, corrections, fund settlement posting,
 // retries beyond maxAttempts, ordinary accounting and index/storage overhead.
 export const DIRECT_FULL_DEMO_PLANNING_FLOOR=Object.freeze({reads:600,writes:43,deletes:0,storageBytes:1});
-const pilotFloors=Object.freeze({'monthly-payroll':DIRECT_MONTHLY_PLANNING_FLOOR,'monthly-payroll-full-demo':DIRECT_FULL_DEMO_PLANNING_FLOOR});
+// Include all fourteen optional full fund settlement batches, five writes each.
+// Conservative provisional read estimate, not actual billed usage.
+export const DIRECT_SETTLEMENT_DEMO_PLANNING_FLOOR=Object.freeze({reads:1400,writes:113,deletes:0,storageBytes:1});
+const pilotFloors=Object.freeze({'monthly-payroll':DIRECT_MONTHLY_PLANNING_FLOOR,'monthly-payroll-full-demo':DIRECT_FULL_DEMO_PLANNING_FLOOR,'monthly-payroll-settlement-demo':DIRECT_SETTLEMENT_DEMO_PLANNING_FLOOR});
 export function planSparkPayrollDay({usage,academicReserve,workloads,now,pilotSchoolLimit=INITIAL_FINANCE_PILOT_SCHOOLS}){
  if(!Number.isSafeInteger(pilotSchoolLimit)||pilotSchoolLimit<1||pilotSchoolLimit>30)deny();
  // Validate the complete request including stale evidence, duplicates and overflow.
