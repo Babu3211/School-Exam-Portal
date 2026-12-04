@@ -60,7 +60,7 @@ export function mountCommonChartDemo({root,verifiedSession,loadSnapshot,draftSer
    if(x!==epoch||!same(u,await session()))throw Error('scope');
    if(action==='save'&&(!review||review.ordinaryRevision!==y.revision))throw Error('stale');
    if(action==='review'&&old?.ordinaryRevision!==y.revision)throw Error('stale');
-   const cmd={action,expectedRevision:old?.revision??0,...(action==='save'?{source:sourceOf(review)}:action==='return'?{reason}:{})};
+   const cmd={action,expectedRevision:old?.revision??0,expectedOrdinaryRevision:y.revision,...(action==='save'?{source:sourceOf(review)}:action==='return'?{reason}:{})};
    const next=checkedDraft(await draftService.execute(u.schoolId,cmd),u);
    if(!next||next.revision!==cmd.expectedRevision+1||x!==epoch||!same(u,await session()))throw Error('scope');
    current=next;prepared=null;yearAtShow=y;renderReview(reviewCommonChartRows({year:y,...next.source}));renderWorkflow();status.textContent='परीक्षण Draft अवस्था अद्यावधिक भयो।';
