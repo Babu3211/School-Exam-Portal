@@ -17,3 +17,13 @@ for(const x of templates.files){const bytes=new Uint8Array(await x.blob.arrayBuf
 assert.ok(!new TextDecoder().decode(await templates.files[0].blob.arrayBuffer()).includes('00001</t>'));assert.equal(templates.officialMappingVerified,false);
 console.log('PASS school chart review templates and strict mapping/budget rows, cumulative available budget, unknown roles and invalid types refused; no code certification or writes');
 
+
+import {chartDraftReadback} from './finance-common-chart-demo-ui.mjs';
+const source=Object.fromEntries(Object.entries(input).filter(([k])=>k!=='year'));
+const receipt={...scope,ordinaryRevision:year.revision,status:'returned',source};
+assert.equal(chartDraftReadback(year,receipt).needsRecheck,false);
+assert.deepEqual(chartDraftReadback({...year,revision:year.revision+1},receipt),{review:null,needsRecheck:true});
+assert.deepEqual(chartDraftReadback(year,{...receipt,source:{...source,budgetRows:[['salary','00001','grant',1000001,'synthetic allocation']]}}),{review:null,needsRecheck:true});
+assert.throws(()=>chartDraftReadback(year,{...receipt,schoolId:'000000002'}));
+assert.equal(receipt.status,'returned');
+console.log('PASS returned chart receipt retained even when current budget preview is stale; never re-enable posting');

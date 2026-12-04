@@ -1,5 +1,13 @@
 // Local review and optional synthetic draft service. Never activates the chart.
 import {commonChartSetupTemplates,reviewCommonChartFiles,reviewCommonChartRows} from './finance-common-chart-review.mjs';
+// A returned chart can be intentionally stale against the current ledger. Its
+// stored receipt remains valid, while recalculation must not be presented as valid.
+export function chartDraftReadback(year,draft){
+ if(!draft||!year||draft.schoolId!==year.schoolId||draft.fiscalYear!==year.fiscalYear||!['draft','reviewed','returned'].includes(draft.status))throw Error('scope');
+ if(draft.ordinaryRevision!==year.revision)return {review:null,needsRecheck:true};
+ try{return {review:reviewCommonChartRows({year,...draft.source}),needsRecheck:false};}
+ catch{return {review:null,needsRecheck:true};}
+}
 export function mountCommonChartDemo({root,verifiedSession,loadSnapshot,draftService=null}){
  const d=root.ownerDocument,w=d.defaultView;
  if(w.location.protocol!=='http:'||w.location.hostname!=='127.0.0.1')throw Error('Local demo only');
@@ -63,7 +71,8 @@ export function mountCommonChartDemo({root,verifiedSession,loadSnapshot,draftSer
    const cmd={action,expectedRevision:old?.revision??0,expectedOrdinaryRevision:y.revision,...(action==='save'?{source:sourceOf(review)}:action==='return'?{reason}:{})};
    const next=checkedDraft(await draftService.execute(u.schoolId,cmd),u);
    if(!next||next.revision!==cmd.expectedRevision+1||x!==epoch||!same(u,await session()))throw Error('scope');
-   current=next;prepared=null;yearAtShow=y;renderReview(reviewCommonChartRows({year:y,...next.source}));renderWorkflow();status.textContent='परीक्षण Draft अवस्था अद्यावधिक भयो।';
+   current=next;prepared=null;yearAtShow=y;
+   const readback=chartDraftReadback(y,next);result.replaceChildren();if(readback.review)renderReview(readback.review);renderWorkflow();status.textContent=readback.needsRecheck?'परीक्षण Draft अवस्था सुरक्षित भयो। पुरानो खाता तथा बजेट पुनः रुजु गर्नुहोस्।':'परीक्षण Draft अवस्था अद्यावधिक भयो।';
   }catch{if(x===epoch){invalidate();current=null;status.textContent='कार्य पुष्टि भएन। पुनः खोल्नुहोस्।';}}
   finally{busy=false;prepare.disabled=false;}
  }
@@ -79,6 +88,6 @@ export function mountCommonChartDemo({root,verifiedSession,loadSnapshot,draftSer
  });
  return {async show(){invalidate();clearLinks();form.reset();form.hidden=true;owner=null;current=null;yearAtShow=null;const x=epoch;const u=await session(),year=await snapshot(u),t=commonChartSetupTemplates(year);if(x!==epoch||!same(u,await session()))return;
   const v=draftService?checkedDraft(await draftService.read(u.schoolId),u):null;if(x!==epoch||!same(u,await session()))return;
-  owner=u;current=v;yearAtShow=year;for(const f of t.files){const url=w.URL.createObjectURL(f.blob);urls.push(url);const a=el('a',f.filename);a.href=url;a.download=f.filename;downloads.append(a);}form.hidden=!!draftService&&u.role!=='accountant';if(v){try{renderReview(reviewCommonChartRows({year,...v.source}));}catch{status.textContent='पुरानो सेटअप पुनः मिलाउनुहोस्।';}}renderWorkflow();
+  owner=u;current=v;yearAtShow=year;for(const f of t.files){const url=w.URL.createObjectURL(f.blob);urls.push(url);const a=el('a',f.filename);a.href=url;a.download=f.filename;downloads.append(a);}form.hidden=!!draftService&&u.role!=='accountant';if(v){const readback=chartDraftReadback(year,v);if(readback.review)renderReview(readback.review);if(readback.needsRecheck)status.textContent='पुरानो सेटअप पुनः मिलाउनुहोस्।';}renderWorkflow();
  },reset(){invalidate();clearLinks();form.reset();form.hidden=true;owner=null;current=null;yearAtShow=null;}};
 }

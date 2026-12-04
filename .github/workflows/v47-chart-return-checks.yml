@@ -1,0 +1,20 @@
+name: V47 chart return regression (no deploy)
+on:
+  push:
+    branches: [test/v47-chart-review-return-20261204]
+permissions:
+  contents: read
+jobs:
+  chart-return:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/test/v47-chart-review-return-20261204'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node v47/accounting/test-finance-common-chart-review.mjs
+      - run: node v47/diagnostics/check-finance-activation-readiness.mjs --self-test
