@@ -43,7 +43,17 @@ assert.match(js,/summarizeOriginalPracticeSelection\(/);
 assert.match(js,/initializeQuestionSelection\(/);
 assert.match(js,/selectedQuestions\.add\(/);
 assert.match(js,/invalidateSelectedPreview\(\)/);
-assert.match(js,/verifyAgain\(request,member\)/);
+// Manual and automatic practice must revalidate the exact active Science duty before using the pack.
+for(const id of ['updatePractice','generatePractice']){
+ const start=js.indexOf("$('"+id+"').onclick=async()=>{");
+ assert(start>=0,'Missing practice handler '+id);
+ const end=js.indexOf('\n};',start);
+ assert(end>start,'Missing handler boundary '+id);
+ const handler=js.slice(start,end);
+ assert.match(handler,/await verifyAgain\(request,member,\[pack\.gradeNumber,'science'\]\);/);
+ assert.match(handler,/pack!==practicePack/);
+}
+assert.match(js,/await verifyAgain\(request,member,paperScope\(selected\)\);check\(\)/);
 assert.match(js,/pack!==practicePack/);
 assert.match(js,/description\.textContent=/);
 assert.match(js,/restoreRecommendedPractice/);
