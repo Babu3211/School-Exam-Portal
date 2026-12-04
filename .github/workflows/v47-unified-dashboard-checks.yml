@@ -12,9 +12,14 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify V46 production paths remain unchanged
+        run: node scripts/test-v47-production-boundary.mjs
       - name: Accounting unit and simulated UI tests
         run: node v47/accounting/run-accounting-checks.mjs
       - uses: actions/setup-python@v5

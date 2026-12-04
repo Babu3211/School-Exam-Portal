@@ -12,3 +12,8 @@ Finance reference: ce9caafc93c6b71a09134cea7d7de528ded03228
 ## Acceptance and preview promotion
 - Exact unified revision 6d26e5d56471fa290e73070d6b6f5068837b5260: all jobs passed in 47307771397; 12-topic compact sidebar fix passed at eight viewports, full academic and finance emulator browser suites passed. Synthetic data only.
 - Promote the tested code unchanged to V47 development; preview workflow only is refreshed to verify actual hosted menus. Production remains blocked by existing release gates, with no finance live posting or real marks approval. The latest finance branch has four additional salary proposal-related files under independent testing (47308653379); these are not included in this tested preview promotion.
+
+## Follow-up candidate
+- Salary reference b58609d1c85102865fbb6091e5ec41d1537cf2e6 passed isolated integration run 47308653379. Four exact files update sample backup/restore of staff advance and days, and pure full-profile proposal preflight. No live persistence, posting or payment activation.
+- Main integration development run 47309224782 rejected six V47-only private finance runtime paths because its explicit pre-integration allowlist did not include them. Permit only those six named paths, retain all original checks against current origin/main, and test the production boundary on this isolated candidate. Do not invoke the private runtime commands.
+- Retest combined source on isolated branch; preserve ongoing main preview and existing production release blockers.
