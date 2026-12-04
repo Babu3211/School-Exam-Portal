@@ -111,3 +111,11 @@ const malicious=JSON.parse(backup);malicious.profiles[0].approved=true;assert.th
 restored.addScaleRevision({scaleId:read().scales[0].id,effectiveMonth:'2083-05',basePaisa:4000000,gradePaisa:100000,maxGrades:5,reference:'SAMPLE'});
 const withScale=restored.backup();const again=createSalarySetupSample();assert.equal(again.restore(withScale).scaleCount,1);assert.equal(again.scaleForMonth(read().scales[0].id,'2083-05').basePaisa,4000000);
 console.log('PASS school-bound salary draft backup, validated recalculation, atomic rollback, foreign school and approval injection rejection');
+
+const adjustmentBackup=demo.backup([change]);const adjustmentRestore=createSalarySetupSample();const restoredChanges=adjustmentRestore.restore(adjustmentBackup);
+assert.deepEqual(restoredChanges.staffAdjustments,[change]);assert.equal(adjustmentRestore.calculateRange({...periodArgs,staffAdjustments:restoredChanges.staffAdjustments}).totals.netPaisa,adjusted.totals.netPaisa);
+const priorAdjustmentBackup=adjustmentRestore.backup([change]);const badAdjustment=JSON.parse(adjustmentBackup);badAdjustment.staffAdjustments[0].paidDays=31;
+assert.throws(()=>adjustmentRestore.restore(JSON.stringify(badAdjustment)));assert.equal(adjustmentRestore.backup([change]),priorAdjustmentBackup);
+assert.throws(()=>demo.backup([change,change]));assert.throws(()=>demo.backup([{...change,staffName:'foreign'}]));
+const legacyBackup=JSON.parse(backup);delete legacyBackup.staffAdjustments;assert.deepEqual(createSalarySetupSample().restore(JSON.stringify(legacyBackup)).staffAdjustments,[]);
+console.log('PASS backup and restore selected staff/month advance and days, recalculation, atomic refusal and legacy compatibility');
