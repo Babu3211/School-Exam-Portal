@@ -82,22 +82,35 @@ export function createSalarySetupSample({registeredStaff=null,backupSchoolId='00
  // Portable draft-only backup. Rebuild all calculations from validated inputs,
  // never restore cached amounts, staff identities, approval flags or credentials.
  const backupFormat='smss-salary-draft-backup-v1';
- function backup(){return JSON.stringify({format:backupFormat,schoolId:backupSchoolId,fiscalYear:SAMPLE_SALARY_SCOPE.fiscalYear,sampleOnly:true,profiles:[...rows.values()].map(r=>r.profile),scales:scaleBook.history().map(r=>({scaleId:r.id,effectiveMonth:r.effectiveMonth,basePaisa:r.basePaisa,gradePaisa:r.gradePaisa,maxGrades:r.maxGrades,reference:r.reference}))});}
+ function validatedBackupAdjustments(changes){
+  if(!Array.isArray(changes)||changes.length>staff.length*12)deny();
+  const seen=new Set(),keys=['staffId','month','fullDays','paidDays','advancePaisa','reference'];
+  return changes.map(a=>{
+   if(!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).sort().join(',')!==[...keys].sort().join(','))deny();
+   const person=staff.find(p=>p.id===a.staffId),key=a.staffId+'|'+a.month;
+   if(!person||seen.has(key))deny();
+   // Validate the same rules and exact amounts as the period calculation.
+   calculateRange({staffIds:[a.staffId],fromMonth:a.month,toMonth:a.month,reference:a.reference,staffAdjustments:[a]});
+   seen.add(key);return {...a,reference:a.reference.trim()};
+  });
+ }
+ function backup(staffAdjustments=[]){const adjustments=validatedBackupAdjustments(staffAdjustments);return JSON.stringify({format:backupFormat,staffAdjustments:adjustments,schoolId:backupSchoolId,fiscalYear:SAMPLE_SALARY_SCOPE.fiscalYear,sampleOnly:true,profiles:[...rows.values()].map(r=>r.profile),scales:scaleBook.history().map(r=>({scaleId:r.id,effectiveMonth:r.effectiveMonth,basePaisa:r.basePaisa,gradePaisa:r.gradePaisa,maxGrades:r.maxGrades,reference:r.reference}))});}
  function restore(text){
   const fail=()=>{throw Error('नमुना तलब सेटिङ Backup मिलेन; पुरानो सेटिङ यथावत् छ।');};
   if(typeof text!=='string'||text.length>4000000)fail();
   let value;try{value=JSON.parse(text);}catch{fail();}
   const exact=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k));
-  if(!exact(value,['format','schoolId','fiscalYear','sampleOnly','profiles','scales'])||value.format!==backupFormat||value.schoolId!==backupSchoolId||value.fiscalYear!==SAMPLE_SALARY_SCOPE.fiscalYear||value.sampleOnly!==true||!Array.isArray(value.profiles)||value.profiles.length>staff.length||!Array.isArray(value.scales)||value.scales.length>121)fail();
-  const priorRows=rows,priorScales=scaleBook;rows=new Map();scaleBook=createSalaryScaleRevisionBook();
+  if(!exact(value,['format','schoolId','fiscalYear','sampleOnly','profiles','scales','staffAdjustments'])||value.format!==backupFormat||value.schoolId!==backupSchoolId||value.fiscalYear!==SAMPLE_SALARY_SCOPE.fiscalYear||value.sampleOnly!==true||!Array.isArray(value.profiles)||value.profiles.length>staff.length||!Array.isArray(value.scales)||value.scales.length>121)fail();
+  let staffAdjustments;const priorRows=rows,priorScales=scaleBook;rows=new Map();scaleBook=createSalaryScaleRevisionBook();
   try{
    for(const r of value.scales){if(!exact(r,['scaleId','effectiveMonth','basePaisa','gradePaisa','maxGrades','reference']))fail();scaleBook.add(r);}
    for(const p of value.profiles){
     if(!exact(p,['schoolId','fiscalYear','id','version','staffId','appointment','fromMonth','toMonth','appointmentReference','payDecisionReference','payBasis','earnedGrades','incentiveEligible','scaleId','scaleEligibilityReference','fixedPaisa','incentiveReference','rules'])||!Array.isArray(p.rules)||p.rules.some(r=>!exact(r,['componentId','method','amountPaisa','basisPoints','basis','prorate','reference','month'])))fail();
     request('payroll/profile/transaction',{...SAMPLE_SALARY_SCOPE,recordId:p.id,action:'create',expectedRevision:0,profile:p});
    }
+   staffAdjustments=validatedBackupAdjustments(Object.hasOwn(value,'staffAdjustments')?value.staffAdjustments:[]);
   }catch{rows=priorRows;scaleBook=priorScales;fail();}
-  return {profileCount:rows.size,scaleCount:scaleBook.history().length,sampleOnly:true,postingAuthorized:false,paymentAuthorized:false};
+  return {profileCount:rows.size,scaleCount:scaleBook.history().length,staffAdjustments,sampleOnly:true,postingAuthorized:false,paymentAuthorized:false};
  }
  return {backup,restore,request,calculateMonth,calculateRange,count:()=>rows.size,staffCount:staff.length,addScaleRevision:(...args)=>scaleBook.add(...args),addScaleRevisions:(...args)=>scaleBook.addBatch(...args),scaleHistory:()=>scaleBook.history(),scaleForMonth:(...args)=>scaleBook.forMonth(...args)};
 }
