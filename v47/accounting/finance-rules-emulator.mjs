@@ -699,6 +699,23 @@ try{
  await assert.rejects(()=>monthlyHead.listAssignedMonths(queueInput));n++;
  await env.withSecurityRulesDisabled(ctx=>updateDoc(doc(ctx.firestore(),gp(a,'maker-1')),{active:true}));
  console.log('PASS bounded assigned monthly proposal queue, exact pair scope, pagination and revoked counterpart denial');
+ const queueDom=new JSDOM('<div id="queue"></div>',{url:'http://127.0.0.1:8080/'});
+ const queueRoot=queueDom.window.document.querySelector('#queue');
+ const queueUI=mountBrowserMonthDemo({root:queueRoot,client:monthlyHead,verifiedSession:session('head-1','approver'),counterpartUid:'maker-1'});
+ await queueUI.show();
+ [...queueRoot.querySelectorAll('button')].find(x=>x.textContent==='मेरो तलब अभिलेख').click();
+ for(let i=0;i<100&&!queueRoot.querySelector('[data-month-id]');i++)await new Promise(r=>setTimeout(r,20));
+ const firstMonth=queueRoot.querySelector('[data-month-id]');
+ assert.ok(firstMonth);n++;
+ const pickedMonth=firstMonth.dataset.monthId;
+ firstMonth.click();
+ for(let i=0;i<100&&!queueRoot.textContent.includes('तलब प्रस्ताव खुल्यो।');i++)await new Promise(r=>setTimeout(r,20));
+ assert.equal(queueRoot.querySelector('[name=monthId]').value,pickedMonth);n++;
+ assert.match(queueRoot.textContent,/तलब प्रस्ताव खुल्यो/);n++;
+ queueUI.reset();assert.equal(queueRoot.querySelector('[data-month-id]'),null);n++;
+ queueDom.window.close();
+ console.log('PASS local monthly queue selection opens assigned salary without manual record ID; reset clears rows');
+
 
 
 
