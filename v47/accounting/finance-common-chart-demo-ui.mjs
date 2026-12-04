@@ -29,7 +29,13 @@ export function mountCommonChartDemo({root,verifiedSession,loadSnapshot}){
    result.append(el('p','मिलेका शीर्षक: '+r.chart.mappings.length),el('p','स्रोतगत बजेट: '+r.chart.budgets.length),el('p','अझै नजोडिएका शीर्षक: '+r.unmappedRoles.length));
    const table=el('table'),head=el('tr');for(const h of ['शीर्षक','खाता','आर्थिक संकेत','स्रोत'])head.append(el('th',h));table.append(head);
    for(const m of r.chart.mappings){const tr=el('tr');for(const v of [m.role,m.accountId,m.economicCode??'',m.fundingSourceId??''])tr.append(el('td',v));table.append(tr);}
-   result.append(table,el('p','आधिकारिक प्रमाणीकरण तथा स्वीकृति बाँकी।'));status.textContent='सेटअप समीक्षा तयार भयो।';
+   result.append(table,el('h3','स्रोतगत उपलब्ध बजेट'));
+   const budgetTable=el('table'),budgetHead=el('tr');for(const h of ['खाता','आर्थिक संकेत','स्रोत','उपलब्ध बजेट (रु.)','प्रमाण'])budgetHead.append(el('th',h));budgetTable.append(budgetHead);
+   for(const b of r.chart.budgets){const tr=el('tr'),p=String(b.availablePaisa).padStart(3,'0'),rupees=p.slice(0,-2)+'.'+p.slice(-2);for(const v of [b.accountId,b.economicCode,b.fundingSourceId,rupees,b.evidenceReference])tr.append(el('td',v));budgetTable.append(tr);}
+   result.append(budgetTable,el('h3','जोड्न बाँकी शीर्षक'));
+   if(r.unmappedRoles.length){const missing=el('ul');for(const role of r.unmappedRoles)missing.append(el('li',role));result.append(missing);}
+   else result.append(el('p','सबै शीर्षक जोडिएका छन्।'));
+   result.append(el('p','आधिकारिक प्रमाणीकरण तथा स्वीकृति बाँकी।'));status.textContent='सेटअप समीक्षा तयार भयो।';
   }catch{if(x===epoch){result.replaceChildren();status.textContent='सेटअप वा अनुमति मिलेन।';}}
   finally{busy=false;prepare.disabled=false;}})();
  });
