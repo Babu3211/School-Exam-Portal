@@ -23,7 +23,7 @@ assert.match(js,/verifySchoolSession\(\{schoolId:current\.schoolId,uid:current\.
 // as the existing dashboard. A decorative href alone is not access control.
 assert.match(html,/class="portal-sidebar"/);
 assert.match(html,/aria-label="Quick Menu"/);
-for(const name of ['Dashboard','Student Record','Student Information','Teacher | Staff','Attendance','Marks Entry','Results &amp; Reports','Manage Exam','Assessment (1–5)','School Settings','Data Import/Export','User Management','Help &amp; Guide','Logout','Grade Ledger (Preview)','Grade Sheet (Preview)'])
+for(const name of ['Dashboard','Student Record','Student Information','Teacher | Staff','Attendance','Marks Entry','Reports','Manage Exam','Assessment (Class 1–5)','School Settings','Data Import/Export','Help &amp; Guide','Logout','Grade Ledger (Preview)','Grade Sheet (Preview)'])
  assert.ok(html.includes(name),'Dashboard navigation missing: '+name);
 for(const route of ['students.html','attendance.html','staff.html','exams.html','marks-entry.html','grade-ledger.html','grade-sheet.html','school-settings.html']){
  const matches=[...html.matchAll(new RegExp('<a([^>]*?)href="\\./'+route.replace('.','\\.')+'"','g'))];
@@ -98,7 +98,7 @@ for(const id of ['dashboardClassAnalytics','dashboardCurrentAttendance','recentA
 const originalOrder=['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'];
 assert.ok(originalOrder.every((id,i)=>i===0||html.indexOf('id="'+id+'"')>html.indexOf('id="'+originalOrder[i-1]+'"')),'V46 panel order followed by V47 additional panels');
 assert.equal((html.match(/class="module-icon icon-/g)??[]).length,16);
-assert.equal((html.match(/class="sidebar-icon"/g)??[]).length,13);
+assert.equal((html.match(/class="sidebar-icon"/g)??[]).length,9);
 assert.doesNotMatch(html,/<span class="module-icon[^>]*><svg/);
 for(const icon of ['⚡','🏫','🎓','📝','👩‍🏫','✍️','📅','📈','⚙️','📋','📊'])assert.ok(html.includes(icon),'Missing familiar icon '+icon);
 console.log('PASS familiar V46 emoji icons; compact V47 layout and access guards retained');
@@ -124,7 +124,7 @@ assert.match(html,/id="mobileMenuToggle"[^>]*\bhidden\b/);assert.match(readFileS
  console.log('PASS scoped optional school photo, no external URL, logout reset and bounded session load');
 }
 
-assert.deepEqual([...html.matchAll(/class="sidebar-icon" data-quick-icon="([^"]+)"/g)].map(m=>m[1]),["1","3","5","7","6","8","4","9","other","10","4","other","other"]);console.log('PASS shared Quick Access artwork mappings');
+assert.deepEqual([...html.matchAll(/class="sidebar-icon" data-quick-icon="([^"]+)"/g)].map(m=>m[1]),["1","3","6","4","9","10","other","other","other"]);console.log('PASS shared Quick Access artwork mappings');
 
 const statSection=html.slice(html.indexOf('id="dashboardMetricCards"'),html.indexOf('class="dashboard-lower-grid"'));
 const statOrder=['data-metric="students"','data-metric="staff"','id="dashboardActiveClassCount"','data-metric="exams"','data-metric="subjects"'];
@@ -153,7 +153,7 @@ assert.match(html,/id="sidebarMarksEntry"/);
 
 // V46 familiar navigation order; keep existing V47 destinations and access gates.
 const sidebar=html.slice(html.indexOf('<nav id="schoolModuleNavigation"'),html.indexOf('</nav>',html.indexOf('<nav id="schoolModuleNavigation"')));
-const familiar=['Home / Dashboard','School Profile','Student Record','Manage Exam','Marks Entry','Assessment (1–5)','Teacher | Staff','Results &amp; Reports','Data Import/Export','Settings','User Management','Help &amp; Guide','Logout'];
+const familiar=['Home','School Profile','Student Record','Manage Exam','Teacher | Staff','Reports','Settings','Data Import/Export','Help &amp; Guide','Logout'];
 let previous=-1;for(const label of familiar){const next=sidebar.indexOf('>'+label+'<',previous+1);assert.ok(next>previous,'Missing or reordered sidebar item '+label);previous=next;}
 for(const route of ['./students.html','./staff.html','./attendance.html','./marks-entry.html','./teacher-assigned-class.html','./teacher-draft-review.html','./mark-ledger.html','./mark-entry-ledger.html','./grade-ledger.html','./grade-sheet.html','./report-preview.html','./primary-assessment.html#portfolioArea','./subjects.html','./exams.html','./question-paper.html','./primary-assessment.html','./school-settings.html','./school-admin.html','./admin.html'])assert.ok(sidebar.includes('href="'+route+'"'),'Existing V47 route lost: '+route);
 assert.match(sidebar,/<a data-school-module data-required-role="school_admin"[^>]*href="\.\/marks-entry\.html#settingsCreateArea">Assessment Settings<\/a>/);
@@ -163,3 +163,8 @@ assert.match(sidebar,/<a data-school-module[^>]*href="\.\/school-settings\.html"
 assert.match(html,/class="install-heading"><img[^>]*width="42" height="42"/);
 assert.ok(html.indexOf('id="loginSchoolIdentity"')<html.indexOf('<h1>SMSS Exam Portal</h1>'));
 for(const id of ['dashboardSchool','dashboardEmail','dashboardPassword','dashboardLogin','forgotPasswordToggle','onlineResultToggle','rememberedSchool','changeSchool','portalBuild'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))??[]).length,1);
+
+const sharedStyle=readFileSync(new URL('./dashboard-layout.css',import.meta.url),'utf8');
+assert.match(sharedStyle,/#schoolModuleNavigation[\s\S]*?color:#2866a6/);
+assert.match(sidebar,/<details id="manageExamMenu">[\s\S]*?id="sidebarMarksEntry"[\s\S]*?href="\.\/grade-sheet\.html"[\s\S]*?<\/details>/);
+assert.doesNotMatch(sidebar,/href="\.\/accounting\//);
