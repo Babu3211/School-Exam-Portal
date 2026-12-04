@@ -40,12 +40,14 @@ checks.push(
  ['Primary assessment official acceptance',false,'Draft entry, portfolio, review and exports do not certify official CDC publication or migrated evidence'],
  ['Trusted Spark publication runtime',false,'Static Hosting cannot execute the Node publication API. GitHub-reviewed Spark architecture and isolated rehearsal are prepared; a separately approved exact one-time live invocation and operator evidence are still required'],
  ['Real migration and Settings reconciliation',false,'Historical V46/V47 academic reconciliation was verified; school-confirmed missing Settings and subsequent changes remain outstanding'],
- ['Live publication operational evidence',false,'Historical Firestore recovery and Auth import material are verified by owner-provided evidence; actual Auth restoration, current operational quota and Rules verification, protected operator authorization and independently verified exact owner consent remain required'],
+ ['Live publication operational evidence',false,'Historical Firestore recovery and Auth import material are verified by owner-provided evidence; two approved Viewer memberships are now restored and read back; remaining Auth recovery/sign-in evidence, current operational quota, Rules verification at cutover, protected operator authorization and independently verified exact owner consent remain required'],
  ['Live V47 acceptance and IEMIS comparison',false,'Independent production-project acceptance, real IEMIS 2083 comparison and owner release sign-off remain required']
 );
 const blocked=checks.filter(([,pass])=>!pass);
 // Historical evidence is descriptive only. It cannot grant release approval.
 const historicalEvidence=[
+ {scope:'2026-12-04 exact two legacy Viewer memberships, school 300160003',status:'LIVE_CREATE_AND_READBACK_VERIFIED',runId:47367983419,jobId:145162955963,created:2,verifiedActiveViewers:2,authWrites:0,sourceWrites:0,teacherAssignmentsWritten:0,limit:'Existing enabled Auth identities matched in owner Console; no new Auth import, sign-in or independent two-school certification'},
+ {scope:'2026-12-04 exact V47 preview Hosting',status:'HTTPS_BUILD_VERIFIED',runId:47358550263,sourceCommit:'f2d7fa60ac151500f1b1b833cd9e4f18b2240a61',limit:'Preview only; production HTTPS returned 404'},
  {scope:'Historical 2026-12-01 Firestore snapshot',status:'OWNER_SCREENSHOT_VERIFIED',documents:5050,sourceCommit:'bfcbf929f7d119b847a32bbed18e89ea8e7c0617',limit:'Local emulator restore only; not current snapshot or live restore'},
  {scope:'Encrypted backup rekey',status:'OWNER_SCREENSHOT_VERIFIED',sourceCommit:'cd27bb61e48c7bbe64b8dfd1c46893fb8a8e7963',limit:'Historical snapshot reopened exactly; exposed old copies require private retirement'},
  {scope:'Auth recovery material',status:'OWNER_SCREENSHOT_VERIFIED',accounts:40,sourceCommit:'ff93e631204c563d8febe0fc770b58e1d6587d47',limit:'Import material validated, not actual Auth restoration or password sign-in'},
