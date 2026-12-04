@@ -31,8 +31,15 @@ def audit(uid,token,role):
         return rows
     registry=get(root,["id","active"])
     c.require(registry=={"id":school,"active":True},"Active school required")
-    m=get(root+"/members/"+uid,["uid","schoolId","role","active"])
-    c.require(m=={"uid":uid,"schoolId":school,"role":role,"active":True},"Expected active school membership required")
+    m=get(root+"/members/"+uid,["uid","schoolId","role","active"],(403,404))
+    # A successful password sign-in is not authorization to act as school Admin.
+    # Explain the actual mismatch without revealing UID, email or granting roles.
+    if m==404:raise c.Stopped("Firebase login passed; no membership document for this school")
+    if m==403:raise c.Stopped("Firebase login passed; school membership read denied")
+    actual=m.get("role")
+    safe_role=actual if actual in ("school_admin","teacher","viewer") else "unknown"
+    print("LOGIN ROLE CHECK:",json.dumps({"firebaseLogin":True,"expectedRole":role,"actualSchoolRole":safe_role,"active":m.get("active") is True,"scopeValid":m.get("uid")==uid and m.get("schoolId")==school}))
+    c.require(m=={"uid":uid,"schoolId":school,"role":role,"active":True},"Role mismatch or inactive membership; no role changed")
     out={"role":role,"loginVerified":True,"metadataReads":{},"academicWrites":0,"browserUIVerified":False,"writeDenialVerified":False,"actualSaveVerified":False}
     for collection,cap in [("students",1500),("subjects",500),("exams",150),("mark_settings",1000)]:
         rows=query(collection,["schoolId"],cap)
