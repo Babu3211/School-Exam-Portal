@@ -27,6 +27,151 @@ $('verifiedSidebar').addEventListener('keydown',event=>{
 document.addEventListener('pointerdown',event=>{if($('verifiedSidebar').classList.contains('mobile-menu-open')&&!$('verifiedSidebar').contains(event.target))setMobileMenu(false)});
 let auth,authSdk,db,api,verified=null,busy=false,checkingLink=false,lastActivity=Date.now();
 const foregroundStatsGate=createForegroundStatsGate();
+
+/* Same-origin trusted school modules inside the persistent dashboard shell.
+   Child modules keep their own Firebase session, authorization, and write gates.
+   No new browser storage, role, credential, or publication permission is introduced. */
+let workspaceFrame=null,workspaceDestination=null,workspaceMember=null,workspaceTimer=null;
+const workspace=$('moduleWorkspace');
+function closeWorkspace({scroll=false}={}){
+ clearTimeout(workspaceTimer);workspaceTimer=null;
+ workspaceFrame?.remove();workspaceFrame=null;workspaceDestination=null;workspaceMember=null;
+ workspace.hidden=true;document.body.classList.remove('module-workspace-open');
+ for(const link of document.querySelectorAll('[data-school-module][aria-current]'))link.removeAttribute('aria-current');
+ if(scroll){window.scrollTo(0,0);if(verified)loadWorkWhenNear(verified);}
+}
+function workspaceRouteAllowed(url,member){
+ if(url.origin!==location.origin||url.searchParams.get('schoolId')!==member.schoolId)return false;
+ return [...document.querySelectorAll('[data-school-module]')].some(link=>{
+  if(link.hasAttribute('data-post-release')||!schoolDashboardAccess(member.role,moduleAccess(link))||!teacherLinkAllowed(member,link))return false;
+  const dest=new URL(link.getAttribute('href'),location.href);
+  if(member.role==='teacher'&&dest.pathname.endsWith('/marks-entry.html')&&!dest.hash)dest.pathname=dest.pathname.replace(/marks-entry\.html$/,'teacher-assigned-class.html');
+  if(dest.pathname!==url.pathname)return false;
+  // A role-restricted hash must not be opened using a less-restricted root route.
+  if(url.hash==='#settingsCreateArea'||url.hash==='#portfolioArea')return dest.hash===url.hash;
+  return true;
+ });
+}
+// Never paint a standalone module's login form inside the authenticated shell.
+// The iframe is revealed only after the child itself opens its verified work area.
+// No authentication, Firestore permissions or standalone login logic is changed.
+function waitForWorkspace(frame){
+ clearTimeout(workspaceTimer);
+ frame.style.visibility='hidden';frame.inert=true;frame.setAttribute('aria-hidden','true');
+ $('moduleWorkspaceStatus').textContent='खुल्दैछ…';
+ workspaceTimer=setTimeout(()=>{
+  if(workspaceFrame!==frame)return;
+  frame.remove();workspaceFrame=null;workspaceDestination=null;workspaceMember=null;
+  $('moduleWorkspaceStatus').textContent='कार्यक्षेत्र खुल्न सकेन। इन्टरनेट वा Login Session जाँच गरी मेनु फेरि थिच्नुहोस्।';
+ },30000);
+}
+function revealWorkspace(frame){
+ if(workspaceFrame!==frame)return;
+ clearTimeout(workspaceTimer);workspaceTimer=null;
+ frame.style.visibility='visible';frame.inert=false;frame.removeAttribute('aria-hidden');
+ $('moduleWorkspaceStatus').textContent='';
+}
+function refineEmbeddedModule(child,url,frame,member){
+ const style=child.createElement('style');
+ style.textContent='@media screen{main{max-width:none!important;width:auto!important;box-sizing:border-box;padding:12px!important}body{margin:0}main>h1,main>header>h1{font-size:18px}section[data-shell-auth-verified]{display:none!important}.accounting-sidebar,#salaryNavToggle,#salarySubmenu{display:none!important}.accounting-shell{display:block!important}#accountingWorkspace:not([hidden]){display:block!important}#accountingWorkspace>*{min-width:0}body>header>a[href="../index.html"]{display:none}}';
+ child.head.append(style);
+ const password=child.getElementById('password'),panel=password?.closest('section');
+ const file=url.pathname.split('/').at(-1);
+ const readiness={
+  'students.html':'recordsArea','staff.html':'records','attendance.html':'work',
+  'school-settings.html':'settings','exams.html':'work','marks-entry.html':'work',
+  'teacher-assigned-class.html':'work','subjects.html':'catalogWork','records.html':'recordsArea',
+  'assignments.html':'work','report-preview.html':'report','teacher-draft-review.html':'reviewArea',
+  'computer-marks.html':'work','marks-preview.html':'work','ledger-exceptions.html':'work',
+  'mark-ledger.html':'reportArea','mark-entry-ledger.html':'reportArea','grade-ledger.html':'reportArea',
+  'grade-sheet.html':'reportArea','school-admin.html':'schoolArea',
+  'primary-assessment.html':'referenceArea','school-archive.html':'certificates',
+  'dashboard-preview.html':'accountingWorkspace','salary-setup-preview.html':'accountingWorkspace'
+ };
+ const ready=child.getElementById(readiness[file]??'');
+ if(!ready){$('moduleWorkspaceStatus').textContent='यो कार्यक्षेत्रको प्रमाणीकरण स्थिति उपलब्ध छैन। Home बाट फर्कनुहोस्।';return;}
+ const sync=()=>{
+  if(workspaceFrame!==frame)return;
+  if(verified!==member||auth?.currentUser?.uid!==member.uid){closeWorkspace();return;}
+  const authorized=!ready.hidden&&!ready.inert;
+  // Do not infer verification from login-button state, a remembered ID or parent role.
+  if(panel)panel.toggleAttribute('data-shell-auth-verified',authorized);
+  if(authorized)revealWorkspace(frame);
+  else if(frame.style.visibility!=='hidden')waitForWorkspace(frame);
+ };
+ const observer=new MutationObserver(sync);observer.observe(ready,{attributes:true,attributeFilter:['hidden','inert']});sync();
+ frame.contentWindow.addEventListener('pagehide',()=>observer.disconnect(),{once:true});
+}
+function workspaceActiveLink(link){
+ for(const item of document.querySelectorAll('[data-school-module][aria-current]'))item.removeAttribute('aria-current');
+ link.setAttribute('aria-current','page');
+ const sidebarLink=[...$('schoolModuleNavigation').querySelectorAll('[data-school-module]')].find(a=>a.getAttribute('href')===link.getAttribute('href'));
+ if(sidebarLink){sidebarLink.setAttribute('aria-current','page');for(let el=sidebarLink.parentElement;el&&el!==$('schoolModuleNavigation');el=el.parentElement)if(el.tagName==='DETAILS')el.open=true;}
+ const label=sidebarLink||link;
+ $('moduleWorkspaceTitle').textContent=(label.querySelector('strong')?.textContent||label.textContent).trim().replace(/\s+/g,' ').slice(0,120);
+}
+function showWorkspace(destination,link,member){
+ if(verified!==member||!workspaceRouteAllowed(destination,member))throw Error('Invalid school workspace route');
+ workspaceActiveLink(link);stopWorkObserver();workspace.hidden=false;document.body.classList.add('module-workspace-open');
+ $('moduleWorkspaceStatus').textContent='सम्बन्धित कार्यक्षेत्र खुल्दैछ…';
+ const previous=workspaceDestination;workspaceDestination=destination;workspaceMember=member;
+ // Finance and assessment submenu anchors retain a single loaded module and its form state.
+ if(workspaceFrame&&previous?.pathname===destination.pathname&&previous.search===destination.search){
+  try{if(workspaceFrame.contentWindow.location.pathname===destination.pathname){workspaceFrame.contentWindow.location.hash=destination.hash;if(workspaceFrame.style.visibility==='visible')$('moduleWorkspaceStatus').textContent='';return;}}catch{}
+ }
+ workspaceFrame?.remove();
+ const frame=document.createElement('iframe');workspaceFrame=frame;frame.id='moduleWorkspaceFrame';
+ frame.title='Verified school module';frame.setAttribute('sandbox','allow-same-origin allow-scripts allow-forms allow-downloads allow-modals allow-popups');
+ frame.referrerPolicy='same-origin';waitForWorkspace(frame);
+ frame.addEventListener('load',()=>{
+  if(workspaceFrame!==frame)return;
+  if(verified!==member||auth?.currentUser?.uid!==member.uid)return closeWorkspace();
+  try{
+   const url=new URL(frame.contentWindow.location.href);
+   if(url.href==='about:blank')return;
+   if(url.origin===location.origin&&(url.pathname===new URL('./index.html',location.href).pathname||url.pathname===new URL('./',location.href).pathname)){closeWorkspace({scroll:true});return;}
+   if(!workspaceRouteAllowed(url,member)){closeWorkspace({scroll:true});message('यो कार्यक्षेत्र खोल्ने अनुमति छैन।');return;}
+   workspaceDestination=url;
+   const child=frame.contentDocument;
+   refineEmbeddedModule(child,url,frame,member);
+   // Keep existing standalone module links functional without losing the shell.
+   child.addEventListener('click',async event=>{
+    const target=event.target?.closest?.('a[href],button');
+    if(!target)return;
+    if(target.id==='logout'||target.id==='dashboardLogout'||target.id==='sidebarLogout'){
+     if(target.disabled)return;
+     event.preventDefault();event.stopImmediatePropagation();$('dashboardLogout').click();return;
+    }
+    if(target.tagName!=='A'||target.hasAttribute('download')||target.target==='_blank'||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+    const next=new URL(target.href);
+    if(next.origin!==location.origin||next.protocol!==location.protocol)return;
+    if(next.pathname===new URL('./index.html',location.href).pathname||next.pathname===new URL('./',location.href).pathname){event.preventDefault();closeWorkspace({scroll:true});return;}
+    if(next.pathname===url.pathname)return;
+    if(!next.searchParams.has('schoolId'))next.searchParams.set('schoolId',member.schoolId);
+    if(!workspaceRouteAllowed(next,member)){event.preventDefault();$('moduleWorkspaceStatus').textContent='यो कार्यक्षेत्र खोल्ने अनुमति छैन।';return;}
+    event.preventDefault();
+    try{
+     if(await expireIdle()||workspaceFrame!==frame||verified!==member)return;
+     const session=await verifySchoolSession({schoolId:member.schoolId,uid:member.uid,readDocument});
+     if(workspaceFrame!==frame||verified!==member||auth?.currentUser?.uid!==member.uid)return;
+     if(session.role!==member.role)throw Error('School membership changed');
+     if(member.role==='teacher')member.duties=await currentTeacherDuties(member);
+     if(workspaceFrame!==frame||verified!==member||auth?.currentUser?.uid!==member.uid)return;
+     if(!workspaceRouteAllowed(next,member))throw Error('Module assignment changed');
+     waitForWorkspace(frame);frame.src=next.href;
+    }catch{if(workspaceFrame===frame){closeWorkspace({scroll:true});message('विद्यालयको अनुमति पुनः प्रमाणित गर्नुहोस्।');}}
+   },true);
+   const activity=()=>{if(verified===member&&touchSchoolActivity()){lastActivity=Date.now();}else void expireIdle();};
+   child.addEventListener('pointerdown',activity,{capture:true,passive:true});
+   child.addEventListener('keydown',activity,{capture:true,passive:true});
+  }catch{closeWorkspace({scroll:true});message('कार्य क्षेत्र खोल्न मिलेन। फेरि प्रयास गर्नुहोस्।');}
+ });
+ frame.src=destination.href;$('moduleWorkspaceFrameHost').replaceChildren(frame);
+ if(matchMedia('(max-width:850px)').matches)workspace.scrollIntoView({block:'start'});else window.scrollTo(0,0);
+}
+$('moduleWorkspaceHome').onclick=()=>closeWorkspace({scroll:true});
+document.querySelector('.portal-home').addEventListener('click',event=>{event.preventDefault();closeWorkspace({scroll:true});});
+
 const activityGate=createActivityGate();
 let activityRequest=0,workRequest=0,workSession=null,sessionStartedAt=null,workObserver=null;
 function stopWorkObserver(){workObserver?.disconnect();workObserver=null;}
@@ -215,7 +360,7 @@ function showMetricCards(stats){
 let statsRequest=0;
 let mapRequest=0;
 function resetSchoolMap(){mapRequest++;$('schoolMapFrame').removeAttribute('src');$('schoolMapFrame').hidden=true;$('schoolMapOpen').removeAttribute('href');$('schoolMapOpen').hidden=true;}
-function clear(){activityRequest++;$('recentActivityCard').hidden=true;$('recentActivityCount').textContent='—';resetSchoolMap();statsRequest++;foregroundStatsGate.reset();verified=null;resetMetricCards();$('dashboardStats').textContent='विद्यालय प्रमाणित गरेपछि विवरण देखिन्छ।';lock()}
+function clear(){closeWorkspace();activityRequest++;$('recentActivityCard').hidden=true;$('recentActivityCount').textContent='—';resetSchoolMap();statsRequest++;foregroundStatsGate.reset();verified=null;resetMetricCards();$('dashboardStats').textContent='विद्यालय प्रमाणित गरेपछि विवरण देखिन्छ।';lock()}
 async function refreshStats(){
  if(!verified||!api||!db||!auth)return;
  const selected=verified,request=++statsRequest;
@@ -369,6 +514,9 @@ async function restoreVerifiedSchool(){
 let expiring=false;
 async function expireIdle(){
  if(!verified||expiring)return false;
+ // The child and parent share sessionStorage, including verified user activity.
+ const sharedActivity=Number(sessionStorage.getItem('smss-v47-last-activity'));
+ if(Number.isFinite(sharedActivity)&&sharedActivity>lastActivity&&sharedActivity<=Date.now())lastActivity=sharedActivity;
  if(Date.now()-lastActivity<MAX_IDLE_MS&&await enforceSchoolIdle(auth,authSdk))return false;
  expiring=true;sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();
  try{if(auth)await authSdk.signOut(auth)}catch{}
@@ -380,7 +528,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void expir
 // No recurring aggregate polling: a verified tab rechecks after returning from
 // another tab/window, at most once per five minutes, preserving Firebase Spark quota.
 async function refreshOnForeground(){
- if(document.hidden||!verified||!auth?.currentUser||$('dashboardRefreshStats').disabled)return;
+ if(document.hidden||workspaceFrame||!verified||!auth?.currentUser||$('dashboardRefreshStats').disabled)return;
  const selected=verified;
  if(auth.currentUser.uid!==selected.uid){void expireIdle();return}
  if(!foregroundStatsGate.shouldRefresh({
@@ -425,7 +573,7 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
   if(session.role==='teacher'&&destination.origin===location.origin&&destination.pathname.endsWith('/marks-entry.html')&&!destination.hash)destination.pathname=destination.pathname.replace(/marks-entry\.html$/,'teacher-assigned-class.html');
   if(destination.origin!==location.origin)throw Error('External navigation blocked');
   destination.searchParams.set('schoolId',current.schoolId);
-  location.assign(destination.href);
+  showWorkspace(destination,link,current);
  }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('विद्यालय अनुमति फेरि जाँच्न आवश्यक छ: '+neError(e))}
  finally{checkingLink=false}
 }));

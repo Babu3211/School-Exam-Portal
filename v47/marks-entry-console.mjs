@@ -1,3 +1,5 @@
+import {laterTermSettingsForm} from './later-term-settings-form.mjs';
+import {readElectiveSubjectRoster,electiveReviewNotice,selectSubjectDraftRoster,subjectDraftLoadedContext,refreshSubjectDraftRoster} from './elective-roster-display.mjs';
 import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
 import {parseSettingsComponents,primarySettingsFromAchievementCount} from './settings-component-parser.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
@@ -106,7 +108,7 @@ function clearSubjectSettingsEditor(){$('primaryAchievementCount').value='';clea
 let classMarkRoster=[],classMarkContext=null,classMarkSettings=null,rosterRequest=0,optionRequest=0,reviewPackage=null,classDraftRevision=null;
 function clearSettingsAudit(){$('exportAllTermSettingsAudit').disabled=true;$('exportEntrySettingsAudit').disabled=true;$('auditEntrySettingsRows').replaceChildren();$('auditEntrySettingsStatus').textContent='';$('auditEntrySettings').disabled=true;}
 function reset(){setupSubjectMode=false;$('subjectScopeNotice').textContent='';$('prefillAdminLegacy').disabled=true;$('adminLegacyStatus').textContent='';clearSettingsAudit();clearSubjectSettingsEditor();$('loadLegacySettings').disabled=true;$('readSavedSettings').disabled=true;$('serverReviewMarks').disabled=true;$('serverPublicationStatus').textContent='';$('privateClassReview').disabled=true;$('privateClassReviewStatus').textContent='';$('saveClassDraft').disabled=true;$('classDraftStatus').textContent='';classDraftRevision=null;$('importClassExcelFile').value='';$('importClassExcelFile').disabled=true;$('importClassExcel').disabled=true;$('downloadClassTemplateExcel').disabled=true;$('reviewFile').value='';$('reviewFile').disabled=true;$('verifyClassReview').disabled=true;$('reviewVerifyResult').textContent='';reviewPackage=null;$('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;$('createExamSettings').disabled=true;for(const option of $('additionalSettingsTerms').querySelectorAll('input')){option.checked=false;option.disabled=true;}$('settingsCreateResult').textContent='';$('iemisSchemaRows').replaceChildren();$('iemisSchemaStatus').textContent='';optionRequest++;rosterRequest++;classMarkRoster=[];classMarkContext=null;classMarkSettings=null;$('classMarkRows').replaceChildren();$('classMarkHeader').replaceChildren();$('classMarkCount').textContent='';$('saveClassMarks').disabled=true;$('inspectClassMarks').disabled=true;$('draftCheckResult').textContent='';$('loadClassMarks').disabled=true;epoch++;studentsLoaded=false;subjectsLoaded=false;loadedStudentClass=null;loadedSubjectClass=null;actor=null;schoolId=null;$('work').hidden=true;$('logout').disabled=true;$('save').disabled=true;$('studentId').replaceChildren();$('subjectId').replaceChildren();}
-function lock(value){busy=value;$('loadSetupSubjects').hidden=actor?.role!=='school_admin';$('loadSetupSubjects').disabled=value||actor?.role!=='school_admin';$('prefillAdminLegacy').disabled=value||actor?.role!=='school_admin'||!classMarkContext||classDraftRevision!==0||!/^(?:[1-9]|10)$/.test(classMarkContext.classId)||!['1st','2nd','3rd','final'].includes(classMarkContext.term);const auditDisabled=value||actor?.role!=='school_admin'||!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test($('schoolClass').value)||!['1st','2nd','3rd','final'].includes($('term').value);$('auditEntrySettings').disabled=auditDisabled;$('exportEntrySettingsAudit').disabled=auditDisabled;$('exportAllTermSettingsAudit').disabled=value||actor?.role!=='school_admin'||!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test($('schoolClass').value);$('serverReviewMarks').disabled=value||actor?.role!=='school_admin'||!classMarkContext||!Number.isSafeInteger(classDraftRevision)||classDraftRevision<1;$('privateClassReview').disabled=$('serverReviewMarks').disabled;$('newSettingsComponents').disabled=value||actor?.role!=='school_admin';for(const option of $('additionalSettingsTerms').querySelectorAll('input')){option.disabled=value||actor?.role!=='school_admin'||option.value===$('term').value;if(option.value===$('term').value)option.checked=false;}$('saveClassDraft').disabled=value||!reviewPackage||classDraftRevision===null||actor?.role!=='school_admin';$('importClassExcelFile').disabled=value||!classMarkContext;$('importClassExcel').disabled=value||!classMarkContext||!$('importClassExcelFile').files?.length;$('downloadClassTemplateExcel').disabled=value||!classMarkContext||!classMarkRoster.length;$('downloadClassReview').disabled=value||!reviewPackage;$('downloadClassReviewExcel').disabled=value||!reviewPackage;$('reviewFile').disabled=value||!classMarkContext;$('verifyClassReview').disabled=value||!classMarkContext||!$('reviewFile').files?.length;$('createExamSettings').disabled=value||!actor||actor.role!=='school_admin'||!subjectsLoaded||loadedSubjectClass!==$('schoolClass').value||!$('subjectId').value;$('readSavedSettings').disabled=$('createExamSettings').disabled;syncSettingsEditor();$('loadLegacySettings').disabled=$('createExamSettings').disabled||!/^(?:[1-9]|10)$/.test($('schoolClass').value);$('previewLegacyClass').disabled=value||actor?.role!=='school_admin'||!/^(?:[1-9]|10)$/.test($('schoolClass').value);for(const input of $('legacyClassRows').querySelectorAll('input'))input.disabled=value;const n=selectedLegacyRows().length;$('createLegacyClass').disabled=value||actor?.role!=='school_admin'||n<1||n>5;for(const input of $('classMarkRows').querySelectorAll('input'))input.disabled=value||(input.matches('input[data-field]')&&input.closest('tr')?.querySelector('input[data-absent]')?.checked===true);$('loadClassMarks').disabled=value||!actor||actor.role!=='school_admin';$('saveClassMarks').disabled=true;$('inspectClassMarks').disabled=value||!actor||!classMarkContext;for(const id of ['login','logout','loadStudents','loadSubjects','save','schoolClass','term','subjectId','studentId','theory','practical'])$(id).disabled=value||(['loadStudents','loadSubjects','save'].includes(id)&&!actor)||(['theory','practical'].includes(id)&&actor?.role!=='school_admin');if(!value){$('login').disabled=!auth;$('logout').disabled=!actor;$('save').disabled=true;}}
+function lock(value){busy=value;$('loadSetupSubjects').hidden=actor?.role!=='school_admin';$('loadSetupSubjects').disabled=value||actor?.role!=='school_admin';$('prefillAdminLegacy').disabled=value||actor?.role!=='school_admin'||!classMarkContext||classDraftRevision!==0||!/^(?:[1-9]|10)$/.test(classMarkContext.classId)||!['1st','2nd','3rd','final'].includes(classMarkContext.term);const auditDisabled=value||actor?.role!=='school_admin'||!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test($('schoolClass').value)||!['1st','2nd','3rd','final'].includes($('term').value);$('auditEntrySettings').disabled=auditDisabled;$('exportEntrySettingsAudit').disabled=auditDisabled;$('exportAllTermSettingsAudit').disabled=value||actor?.role!=='school_admin'||!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test($('schoolClass').value);$('serverReviewMarks').disabled=value||actor?.role!=='school_admin'||!classMarkContext||!!classMarkContext.loadedContext?.electiveStudentIds||!Number.isSafeInteger(classDraftRevision)||classDraftRevision<1;$('privateClassReview').disabled=value||actor?.role!=='school_admin'||!classMarkContext||!Number.isSafeInteger(classDraftRevision)||classDraftRevision<1;$('newSettingsComponents').disabled=value||actor?.role!=='school_admin';for(const option of $('additionalSettingsTerms').querySelectorAll('input')){option.disabled=value||actor?.role!=='school_admin'||option.value===$('term').value;if(option.value===$('term').value)option.checked=false;}$('saveClassDraft').disabled=value||!reviewPackage||classDraftRevision===null||actor?.role!=='school_admin';$('importClassExcelFile').disabled=value||!classMarkContext;$('importClassExcel').disabled=value||!classMarkContext||!$('importClassExcelFile').files?.length;$('downloadClassTemplateExcel').disabled=value||!classMarkContext||!classMarkRoster.length;$('downloadClassReview').disabled=value||!reviewPackage;$('downloadClassReviewExcel').disabled=value||!reviewPackage;$('reviewFile').disabled=value||!classMarkContext;$('verifyClassReview').disabled=value||!classMarkContext||!$('reviewFile').files?.length;$('createExamSettings').disabled=value||!actor||actor.role!=='school_admin'||!subjectsLoaded||loadedSubjectClass!==$('schoolClass').value||!$('subjectId').value;$('readSavedSettings').disabled=$('createExamSettings').disabled;$('previewLaterTermSettings').disabled=$('createExamSettings').disabled||!/^(?:[1-9]|10)$/.test($('schoolClass').value)||!['2nd','3rd','final'].includes($('term').value);syncSettingsEditor();$('loadLegacySettings').disabled=$('createExamSettings').disabled||!/^(?:[1-9]|10)$/.test($('schoolClass').value);$('previewLegacyClass').disabled=value||actor?.role!=='school_admin'||!/^(?:[1-9]|10)$/.test($('schoolClass').value);for(const input of $('legacyClassRows').querySelectorAll('input'))input.disabled=value;const n=selectedLegacyRows().length;$('createLegacyClass').disabled=value||actor?.role!=='school_admin'||n<1||n>5;for(const input of $('classMarkRows').querySelectorAll('input'))input.disabled=value||(input.matches('input[data-field]')&&input.closest('tr')?.querySelector('input[data-absent]')?.checked===true);$('loadClassMarks').disabled=value||!actor||actor.role!=='school_admin';$('saveClassMarks').disabled=true;$('inspectClassMarks').disabled=value||!actor||!classMarkContext;for(const id of ['login','logout','loadStudents','loadSubjects','save','schoolClass','term','subjectId','studentId','theory','practical'])$(id).disabled=value||(['loadStudents','loadSubjects','save'].includes(id)&&!actor)||(['theory','practical'].includes(id)&&actor?.role!=='school_admin');if(!value){$('login').disabled=!auth;$('logout').disabled=!actor;$('save').disabled=true;}}
 $('connect').onclick=async()=>{try{({auth,authSdk,db,api}=await connectSchoolFirebase());authSdk.onAuthStateChanged(auth,user=>{if(actor&&user?.uid!==actor.uid){reset();status('प्रयोगकर्ता सत्र परिवर्तन भयो। अंक समीक्षा फेरि सुरु गर्न लगइन गर्नुहोस्।')}});$('connect').disabled=true;$('login').disabled=false;if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click())}status('V47 मा जडान भयो।')}catch(e){status('जडान असफल: '+neError(e))}};
 $('login').onclick=async()=>{if(busy)return;reset();const attempt=epoch;const loginAuth=auth;lock(true);try{const id=validateSchoolId($('schoolId').value.trim());const freshSignIn=!auth.currentUser;const credential=freshSignIn?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};$('password').value='';if(attempt!==epoch){if(loginAuth.currentUser?.uid===credential.user.uid)await authSdk.signOut(loginAuth);return}const uid=credential.user.uid;const session=await verifySchoolSession({schoolId:id,uid,readDocument:async path=>{const snap=await api.getDoc(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});if(attempt!==epoch){if(loginAuth.currentUser?.uid===uid)await authSdk.signOut(loginAuth);return}if(loginAuth.currentUser?.uid!==uid)throw new Error('School session changed');const school=await api.getDoc(api.doc(db,'schools',id));if(attempt!==epoch){if(loginAuth.currentUser?.uid===uid)await authSdk.signOut(loginAuth);return}if(loginAuth.currentUser?.uid!==uid||!school.exists()||school.data().active!==true)throw new Error('School inactive');actor={role:session.role,active:true,schoolId:id,uid};if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}schoolId=id;$('heading').textContent='Raw mark — '+String(school.data().name??id);$('work').hidden=false;
  const readOnly=session.role!=='school_admin';
@@ -200,6 +202,32 @@ $('loadLegacySettings').onclick=async()=>{
  }catch(e){if(epoch===attempt&&optionRequest===request)$('legacySettingsStatus').textContent='पुरानो Settings लोड भएन। विषय, कक्षा र पूर्णाङ्क जाँच्नुहोस्। '+neError(e)}
  finally{if(epoch===attempt)lock(false)}
 };
+$('previewLaterTermSettings').onclick=async()=>{
+ if(busy||actor?.role!=='school_admin'||$('previewLaterTermSettings').disabled)return;
+ const member=actor,attempt=epoch,request=optionRequest,selectedSchoolId=schoolId,classId=$('schoolClass').value,subjectId=$('subjectId').value,examId=$('term').value;
+ const check=()=>{if(epoch!==attempt||optionRequest!==request||actor!==member||auth?.currentUser?.uid!==member.uid||schoolId!==selectedSchoolId||classId!==$('schoolClass').value||subjectId!==$('subjectId').value||examId!==$('term').value)throw Error('Session or selection changed')};
+ const verify=async()=>{check();const session=await verifySchoolSession({schoolId:selectedSchoolId,uid:member.uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null}});check();if(session.role!=='school_admin')throw Error('School Admin required')};
+ const notice=$('laterTermSettingsNotice');lock(true);
+ try{
+  if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');
+  await verify();
+  const [sub,first,target]=await Promise.all([
+   api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'subjects',subjectId)),
+   api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',classId+'_'+subjectId+'_1st')),
+   api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',classId+'_'+subjectId+'_'+examId))
+  ]);check();
+  if(!sub.exists()||!first.exists()||target.exists())throw Error('First Term Settings missing or target already exists');
+  const preview=laterTermSettingsForm({schoolId:selectedSchoolId,classId,subject:{...sub.data(),id:subjectId},first:first.data(),examId});
+  await verify();check();
+  if(!window.confirm('पहिलो Term का सुरक्षित शीर्षक र पूर्णाङ्कबाट '+examId+' को सम्पादनयोग्य नमुना बनाउने? कुनै Settings वा अङ्क सुरक्षित हुँदैन।'))return;
+  clearLegacySettingsEditor();
+  $('newSettingsComponents').value=preview.settings.components.map(c=>[c.key,c.name,c.fullMarks].join(',')).join('\n');
+  for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;
+  syncSettingsEditor();
+  notice.textContent='नमुना फाराममा भरियो। प्रत्येक पूर्णाङ्क र शीर्षक विद्यालयको वास्तविक Settings अनुसार जाँच वा सम्पादन गर्नुहोस्। '+(preview.theorySuggested?'Final Theory को पूर्णाङ्क V46 सन्दर्भबाट सुझाव मात्र हो। ':'')+'Create नगरेसम्म केही सुरक्षित हुँदैन।';
+ }catch(e){if(epoch===attempt&&optionRequest===request)notice.textContent='नमुना तयार भएन। मूल Settings जाँच्नुहोस् वा आफैँ शीर्षक र पूर्णाङ्क राख्नुहोस्। '+neError(e)}
+ finally{if(epoch===attempt)lock(false)}
+};
 $('createExamSettings').onclick=async()=>{
  if(busy||actor?.role!=='school_admin'||!subjectsLoaded||loadedSubjectClass!==$('schoolClass').value||!$('subjectId').value)return;
  const attempt=epoch,uid=actor.uid,selectedSchoolId=schoolId,classId=$('schoolClass').value,subjectId=$('subjectId').value,examId=$('term').value;
@@ -248,11 +276,28 @@ async function readLegacyClassPreview(){
   return snap.docs.map(d=>{const fields=d.data();if(fields.schoolId!==selectedSchoolId||d.ref?.path!==undefined&&d.ref.path!=='schools/'+selectedSchoolId+'/mark_settings/'+d.id)throw Error('Foreign settings record');return {id:d.id,fields}});
  };
  const records=unpack(legacy),existing=unpack(canonical);
+ const later=['2nd','3rd','final'].includes(examId);
+ const firstRecords=later?unpack(await api.getDocsFromServer(api.query(collection,api.where('classId','==',classId),api.where('examId','==','1st'),api.limit(201)))):[];
+ check();
  const rows=[];
  for(const subject of subjects.filter(x=>x.active===true)){
   check();const row={subjectId:subject.id,subject:subject.name,status:'Review required',source:'',settings:null};
   if(existing.some(r=>r.fields.subjectId===subject.id||r.id===classId+'_'+subject.id+'_'+examId)){row.status='Existing — protected';rows.push(row);continue}
   let candidate;
+  if(later){
+   try{
+    const matches=firstRecords.filter(r=>r.fields.subjectId===subject.id||r.id===classId+'_'+subject.id+'_1st');
+    if(matches.length!==1||matches[0].id!==classId+'_'+subject.id+'_1st')throw Error('Missing or ambiguous First Term Settings');
+    const first=matches[0];
+    const preview=laterTermSettingsForm({schoolId:selectedSchoolId,classId,subject:{...subject,schoolId:selectedSchoolId,class:classId},first:first.fields,examId});
+    const target=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',preview.settings.id));check();
+    if(target.exists()){row.status='Existing — protected';rows.push(row);continue}
+    rows.push({...row,status:'Ready',source:'Saved First Term — review '+examId+(preview.theorySuggested?' (Final Theory reference suggestion; confirm full marks)':''),sourceId:first.id,sourceIds:[first.id],settings:preview.settings});
+   }catch(error){
+    check();row.source='पहिलो Term को Settings वा ढाँचा मिलेन। विषयगत फाराममा आफैँ जाँचेर पूर्णाङ्क राख्नुहोस्।';rows.push(row);
+   }
+   continue;
+  }
   const input={schoolId:selectedSchoolId,classId,subjectId:subject.id,examId,subjects,records};
   try{candidate=prepareReviewableLegacySettingsEditor(input)}catch(error){
    const detail=explainLegacySettingsReview(input,error);
@@ -326,8 +371,21 @@ $('loadClassMarks').onclick=async()=>{
   const initialSession=await verifySchoolSession({schoolId:selectedSchoolId,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});
   if(initialSession.role!=='school_admin')throw Error('School Admin required');
   const settings=await discoverVerifiedSubjectExamSettings({db,api:{...api,getDocs:api.getDocsFromServer},schoolId:selectedSchoolId,classId,subjectId,examId:term,revalidate:checkSelection});
-  const roster=await loadDisplayClassRoster({db,api,actor,schoolId:selectedSchoolId,classId});
+  let roster=await loadDisplayClassRoster({db,api,actor,schoolId:selectedSchoolId,classId});
   if(roster.students.some(student=>!isActiveEnrolledStudent(student)))throw new Error('Class roster includes inactive student; correct enrollment before marks entry');
+  const elective=await readElectiveSubjectRoster({db,api,actor,schoolId:selectedSchoolId,classId,subjectId,expectedStudentIds:roster.studentIds,assertCurrent:checkSelection});
+  if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready')){
+   const verified=await verifySchoolSession({schoolId:selectedSchoolId,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null}});
+   await checkSelection();if(verified.role!=='school_admin')throw Error('School Admin required');
+   const th=document.createElement('th');th.textContent='Student (Read-only elective roster)';$('classMarkHeader').append(th);
+   const fragment=document.createDocumentFragment();
+   for(const student of [...elective.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id))){
+    const row=document.createElement('tr'),cell=document.createElement('td');cell.textContent=studentDisplayName(student);row.append(cell);fragment.append(row);
+   }
+   $('classMarkRows').append(fragment);$('classMarkCount').textContent=electiveReviewNotice(elective);
+   status(electiveReviewNotice(elective));return;
+  }
+  roster=selectSubjectDraftRoster(roster,elective);
   const draftDocId=completeClassDraftId({classId,subjectId,examId:term});
   const draftSnap=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'class_mark_drafts',draftDocId));
   const priorDraft=draftSnap.exists()?draftSnap.data():null;
@@ -346,7 +404,7 @@ $('loadClassMarks').onclick=async()=>{
   const header=$('classMarkHeader');header.replaceChildren();for(const label of ['Student','Absent',...settings.components.map(c=>c.name+' / '+c.fullMarks)]){const th=document.createElement('th');th.textContent=label;header.append(th)}
   classMarkRoster=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id));
   const restoredById=new Map(restoredDraft?.entries.map(entry=>[entry.studentId,entry])??[]);
-  classMarkContext={classId,term,subjectId,loadedContext:roster.mode==='ready'?{rosterVersion:roster.version,components:structuredClone(settings.components)}:null};
+  classMarkContext={classId,term,subjectId,loadedContext:subjectDraftLoadedContext(roster,settings)};
   const body=$('classMarkRows'),fragment=document.createDocumentFragment();
   for(const student of classMarkRoster){
    const row=document.createElement('tr');row.dataset.studentId=student.id;
@@ -362,7 +420,7 @@ $('loadClassMarks').onclick=async()=>{
   }
   body.append(fragment);
   $('downloadClassTemplateExcel').disabled=false;$('importClassExcelFile').disabled=false;
-  $('classMarkCount').textContent=roster.count+' students in full roster. '+(restoredDraft?'Saved Draft restored. ':'')+'Draft Save available after inspection; official Save/Publish remains disabled.';
+  $('classMarkCount').textContent=roster.count+(roster.elective?' enrolled elective students. ':' students in full roster. ')+(restoredDraft?'Saved Draft restored. ':'')+'Draft Save available after inspection; official Save/Publish remains disabled.';
   status('कक्षाका विद्यार्थी लोड भए। सबैको अंक जाँच्न सकिन्छ, तर Save/Publish बन्द छ।');
  }catch(e){if(request===rosterRequest&&attempt===epoch){invalidateClassMarks();lock(false);status('सम्पूर्ण कक्षाको विद्यार्थी सूची लोड भएन: '+neError(e))}}
  finally{if(request===rosterRequest&&attempt===epoch)lock(false)}
@@ -383,7 +441,7 @@ $('prefillAdminLegacy').onclick=async()=>{
   const history=await loadAdminLegacyMarks({db,api,actor:selected,schoolId:id,classId,subjectId,term,assertCurrent:check});
   const serverApi={...api,getDoc:api.getDocFromServer,getDocs:api.getDocsFromServer};
   const fresh=await discoverVerifiedSubjectExamSettings({db,api:serverApi,schoolId:id,classId,subjectId,examId:term,revalidate:async()=>{check();const v=await verifySchoolSession({schoolId:id,uid:selected.uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null}});if(v.role!=='school_admin')throw Error('School Admin required');}});
-  const roster=await loadDraftRoster({db,api:serverApi,actor:selected,schoolId:id,classId});
+  const roster=await refreshSubjectDraftRoster({db,api:serverApi,actor:selected,schoolId:id,classId,subjectId,assertCurrent:check,roster:await loadDraftRoster({db,api:serverApi,actor:selected,schoolId:id,classId})});
   const target=await api.getDocFromServer(api.doc(db,'schools',id,'class_mark_drafts',completeClassDraftId({classId,subjectId,examId:term})));check();
   if(target.exists()||!sameMarkJson(settings.components,fresh.components)||!sameMarkJson([...roster.studentIds].sort(),classMarkRoster.map(x=>x.id).sort())||roster.students.some(x=>!isActiveEnrolledStudent(x))||!blank())throw Error('Draft, settings or roster changed');
   const result=prepareLegacyDraftPrefill({history,settings:fresh,studentIds:roster.studentIds});
@@ -485,7 +543,7 @@ $('inspectClassMarks').onclick=async()=>{
   if(verified.role!=='school_admin'||attempt!==epoch||request!==rosterRequest||actor?.uid!==uid||schoolId!==selectedSchoolId||auth?.currentUser?.uid!==uid)throw new Error('School session changed during inspection');
   const currentSettings=await discoverVerifiedSubjectExamSettings({db,api:{...api,getDocs:api.getDocsFromServer},schoolId:selectedSchoolId,classId:classMarkContext.classId,subjectId:classMarkContext.subjectId,examId:classMarkContext.term,revalidate:async()=>{if(attempt!==epoch||request!==rosterRequest||auth?.currentUser?.uid!==uid||actor?.uid!==uid||actor?.role!=='school_admin'||schoolId!==selectedSchoolId)throw Error('School session changed');}});
   if(!classMarkSettings||currentSettings.settingsId!==classMarkSettings.settingsId||JSON.stringify(currentSettings.components)!==JSON.stringify(classMarkSettings.components))throw new Error('Subject examination settings changed; reload class marks');
-  const latestRoster=await loadDraftRoster({db,api,actor,schoolId:selectedSchoolId,classId:classMarkContext.classId});
+  const latestRoster=await refreshSubjectDraftRoster({db,api,actor,schoolId:selectedSchoolId,classId:classMarkContext.classId,subjectId:classMarkContext.subjectId,assertCurrent:()=>{if(attempt!==epoch||request!==rosterRequest||auth?.currentUser?.uid!==uid||actor?.uid!==uid)throw Error('School session changed')},roster:await loadDraftRoster({db,api,actor,schoolId:selectedSchoolId,classId:classMarkContext.classId})});
   const loadedStudentIds=new Set(classMarkRoster.map(student=>student.id));
   if(latestRoster.students.some(student=>!isActiveEnrolledStudent(student))||latestRoster.count!==loadedStudentIds.size||latestRoster.studentIds.some(id=>!loadedStudentIds.has(id)))throw new Error('Class roster changed or contains inactive student; reload marks entry');
   const finalSession=await verifySchoolSession({schoolId:selectedSchoolId,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});
@@ -532,7 +590,7 @@ $('importClassExcel').onclick=async()=>{
   const verified=await verifySchoolSession({schoolId:selectedSchoolId,uid,readDocument:async path=>{const snap=await api.getDoc(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});
   if(verified.role!=='school_admin')throw new Error('School Admin permission changed');
   const currentSettings=await discoverVerifiedSubjectExamSettings({db,api,schoolId:selectedSchoolId,classId:context.classId,subjectId:context.subjectId,examId:context.term,revalidate:async()=>{if(attempt!==epoch||request!==rosterRequest||auth?.currentUser?.uid!==uid)throw new Error('Session changed')}});
-  const roster=await loadDisplayClassRoster({db,api,actor,schoolId:selectedSchoolId,classId:context.classId});
+  const roster=await refreshSubjectDraftRoster({db,api,actor,schoolId:selectedSchoolId,classId:context.classId,subjectId:context.subjectId,assertCurrent:()=>{if(attempt!==epoch||request!==rosterRequest||auth?.currentUser?.uid!==uid)throw Error('Session changed')},roster:await loadDisplayClassRoster({db,api,actor,schoolId:selectedSchoolId,classId:context.classId})});
   if(roster.students.some(s=>!isActiveEnrolledStudent(s))||roster.count!==classMarkRoster.length||
    roster.studentIds.some(id=>!classMarkRoster.some(s=>s.id===id))||
    currentSettings.settingsId!==classMarkSettings.settingsId||
@@ -593,7 +651,7 @@ $('verifyClassReview').onclick=async()=>{
   const verified=await verifySchoolSession({schoolId:selectedSchoolId,uid,readDocument:async path=>{const snap=await api.getDoc(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});
   if(verified.role!=='school_admin')throw new Error('School Admin permission revoked');
   const settings=await discoverVerifiedSubjectExamSettings({db,api,schoolId:selectedSchoolId,classId:context.classId,subjectId:context.subjectId,examId:context.term,revalidate:async()=>{const session=await verifySchoolSession({schoolId:selectedSchoolId,uid,readDocument:async path=>{const snap=await api.getDoc(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});if(session.role!=='school_admin')throw new Error('School Admin required')}});
-  const roster=await loadDraftRoster({db,api,actor,schoolId:selectedSchoolId,classId:context.classId});
+  const roster=await refreshSubjectDraftRoster({db,api,actor,schoolId:selectedSchoolId,classId:context.classId,subjectId:context.subjectId,assertCurrent:()=>{if(attempt!==epoch||request!==rosterRequest||auth?.currentUser?.uid!==uid)throw Error('Session changed')},roster:await loadDraftRoster({db,api,actor,schoolId:selectedSchoolId,classId:context.classId})});
   const finalSession=await verifySchoolSession({schoolId:selectedSchoolId,uid,readDocument:async path=>{const snap=await api.getDoc(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});
   if(finalSession.role!=='school_admin'||attempt!==epoch||request!==rosterRequest||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==selectedSchoolId||context.classId!==$('schoolClass').value||context.term!==$('term').value||context.subjectId!==$('subjectId').value)throw new Error('School session or selection changed');
   if(!classMarkSettings||JSON.stringify(settings.components)!==JSON.stringify(classMarkSettings.components)||settings.settingsId!==classMarkSettings.settingsId)throw new Error('Settings changed since marks entry was loaded');
@@ -633,6 +691,7 @@ $('saveClassDraft').onclick=async()=>{
   $('saveClassDraft').disabled=true;
   $('classDraftStatus').textContent=saved.rosterCount+' विद्यार्थीको पूरा-कक्षा Draft Revision '+saved.revision+
     ' सुरक्षित भयो। आधिकारिक Marks/Grade मा केही Save वा Publish गरिएको छैन।';
+  if(classMarkContext?.loadedContext?.electiveStudentIds)$('privateClassReviewStatus').textContent='ऐच्छिक विषयको निजी Draft सुरक्षित छ। निजी समीक्षा गर्न मिल्छ; आधिकारिक प्रकाशन बन्द छ।';
   status('Draft Save सफल। यो आधिकारिक नतिजा होइन; फेरि सम्पादन गर्न सबै अंक पुनः जाँच्नुहोस्।');
  }catch(error){
   if(attempt===epoch&&request===rosterRequest&&actor===selectedActor){
@@ -665,6 +724,7 @@ $('privateClassReview').onclick=async()=>{
  finally{if(attempt===epoch&&request===rosterRequest)lock(false)}
 };
 $('serverReviewMarks').onclick=async()=>{
+ if(classMarkContext?.loadedContext?.electiveStudentIds)return;
  if(busy||actor?.role!=='school_admin'||!classMarkContext||classDraftRevision===null||classDraftRevision<1)return status('पहिले सम्पूर्ण कक्षाको मस्यौदा लोड गरी सुरक्षित गर्नुहोस्।');
  const selectedActor=actor,selectedSchool=schoolId,attempt=epoch,request=rosterRequest;
  const scope={schoolId:selectedSchool,classId:classMarkContext.classId,subjectId:classMarkContext.subjectId,examId:classMarkContext.term};

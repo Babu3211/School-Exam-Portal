@@ -141,21 +141,21 @@ try{
     await page.evaluate(()=>{window.scrollTo(0,0);document.getElementById('verifiedSidebar').scrollTop=0});
     const layout=await page.evaluate(()=>{
      const sidebar=document.getElementById('verifiedSidebar'),art=getComputedStyle(sidebar,'::after'),menu=document.getElementById('schoolModuleNavigation'),logout=document.getElementById('sidebarLogout');
-     return {fits:document.documentElement.scrollWidth<=innerWidth,art:art.backgroundImage,artPointer:art.pointerEvents,logoutInside:logout.getBoundingClientRect().bottom<=sidebar.getBoundingClientRect().bottom,menuVisible:getComputedStyle(menu).display!=='none',lowerColumns:getComputedStyle(document.querySelector('.dashboard-lower-grid')).gridTemplateColumns.split(' ').length,quickColumns:getComputedStyle(document.querySelector('.quick-links[aria-label="Daily school work"]')).gridTemplateColumns.split(' ').length,menuLeft:sidebar.getBoundingClientRect().right<=document.getElementById('dashboard-top').getBoundingClientRect().left+1,menuAbove:sidebar.getBoundingClientRect().bottom<=document.getElementById('dashboard-top').getBoundingClientRect().top+1,toggleHidden:getComputedStyle(document.getElementById('mobileMenuToggle')).display==='none',topLevelCount:menu.children.length,allTopicsVisible:[...menu.children].every(el=>getComputedStyle(el).display!=='none'&&el.getBoundingClientRect().width>0),lightSidebar:getComputedStyle(sidebar).backgroundImage,menuText:getComputedStyle(menu.querySelector('a.portal-home')).color,regularMenuText:getComputedStyle(menu.querySelector('a[data-school-module]')).color,lightHeading:getComputedStyle(document.querySelector('.quick-panel h2')).backgroundImage,welcomeStrip:getComputedStyle(document.querySelector('.dashboard-heading')).backgroundColor,welcomeTitle:document.getElementById('dashboardWelcome').textContent,analyticsGradient:getComputedStyle(document.querySelector('.analytics-bar-fill')).backgroundImage,analyticsTrack:getComputedStyle(document.querySelector('.analytics-bar-track')).height,sharedIcons:[...menu.querySelectorAll('.sidebar-icon[data-quick-icon]:not([data-quick-icon="other"])')].every(icon=>getComputedStyle(icon).backgroundImage===getComputedStyle(document.querySelector('.quick-links[aria-label="Daily school work"] .quick-action[data-quick-style="'+icon.dataset.quickIcon+'"] .module-icon')).backgroundImage&&getComputedStyle(icon).backgroundImage.startsWith('url(')),illustration:getComputedStyle(document.querySelector('.quick-action .module-icon')).backgroundImage};
+     return {fits:document.documentElement.scrollWidth<=innerWidth,art:art.backgroundImage,artPointer:art.pointerEvents,artDisplay:art.display,logoutInside:logout.getBoundingClientRect().bottom<=sidebar.getBoundingClientRect().bottom,menuVisible:getComputedStyle(menu).display!=='none',lowerColumns:getComputedStyle(document.querySelector('.dashboard-lower-grid')).gridTemplateColumns.split(' ').length,quickColumns:getComputedStyle(document.querySelector('.quick-links[aria-label="Daily school work"]')).gridTemplateColumns.split(' ').length,menuLeft:sidebar.getBoundingClientRect().right<=document.getElementById('dashboard-top').getBoundingClientRect().left+1,menuAbove:sidebar.getBoundingClientRect().bottom<=document.getElementById('dashboard-top').getBoundingClientRect().top+1,toggleHidden:getComputedStyle(document.getElementById('mobileMenuToggle')).display==='none',topLevelCount:menu.children.length,allTopicsVisible:[...menu.children].every(el=>getComputedStyle(el).display!=='none'&&el.getBoundingClientRect().width>0),lightSidebar:getComputedStyle(sidebar).backgroundColor,menuText:getComputedStyle(menu.querySelector('a.portal-home')).color,regularMenuText:getComputedStyle(menu.querySelector('a[data-school-module]')).color,lightHeading:getComputedStyle(document.querySelector('.quick-panel h2')).backgroundImage,welcomeStrip:getComputedStyle(document.querySelector('.dashboard-heading')).backgroundColor,welcomeTitle:document.getElementById('dashboardWelcome').textContent,analyticsGradient:getComputedStyle(document.querySelector('.analytics-bar-fill')).backgroundImage,analyticsTrack:getComputedStyle(document.querySelector('.analytics-bar-track')).height,sharedIcons:[...menu.querySelectorAll('.sidebar-icon')].every(icon=>icon.tagName==='SPAN'&&getComputedStyle(icon).backgroundImage==='none'&&!!icon.textContent.trim()),illustration:getComputedStyle(document.querySelector('.quick-action .module-icon')).backgroundImage};
     });
     if(!layout.fits){
      const overflow=await page.evaluate(()=>({width:innerWidth,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,boxes:[...document.querySelectorAll('body *')].filter(el=>el.getClientRects().length&& !el.closest('.analytics-bars,.assessment-table-wrap,.class-chart')).map(el=>{const r=el.getBoundingClientRect();return {tag:el.tagName,id:el.id,cls:typeof el.className==='string'?el.className:'svg',left:Math.round(r.left*100)/100,right:Math.round(r.right*100)/100,scroll:el.scrollWidth,client:el.clientWidth}}).filter(r=>r.right>innerWidth+0.5||r.left<-.5||r.scroll>r.client+2).slice(0,25)}));
      console.log('Dashboard horizontal overflow diagnostic '+name+': '+JSON.stringify(overflow));
      await page.screenshot({path:'v47-dashboard-visual-artifacts/'+name+'-overflow.png',fullPage:true,animations:'disabled'});
     }
-    assert.ok(layout.fits,name+' dashboard fits viewport');assert.match(layout.lightSidebar,/rgb\(240, 247, 255\)/);assert.equal(layout.menuText,'rgb(21, 75, 179)');assert.equal(layout.regularMenuText,'rgb(23, 82, 186)');assert.match(layout.lightHeading,/rgb\(227, 241, 255\)/);assert.equal(layout.welcomeStrip,'rgb(97, 90, 196)');assert.equal(layout.welcomeTitle,'Welcome to Exam Management Portal');assert.match(layout.analyticsGradient,/rgb\(117, 183, 255\)/);assert.equal(layout.analyticsTrack,width<=700?'120px':'142px');assert.match(layout.illustration,/data:image\/svg\+xml/);assert.equal(layout.sharedIcons,true,name+' exact Quick Access icons reused in main menu');assert.equal(layout.quickColumns,width<=700?2:width<=1050?3:5);assert.equal(width<=700?layout.menuAbove:layout.menuLeft,true);assert.equal(layout.toggleHidden,true);assert.equal(layout.topLevelCount,13);assert.equal(layout.allTopicsVisible,true);
+    assert.ok(layout.fits,name+' dashboard fits viewport');assert.equal(layout.lightSidebar,'rgb(255, 255, 255)');assert.equal(layout.menuText,'rgb(40, 102, 166)');assert.equal(layout.regularMenuText,'rgb(40, 102, 166)');assert.match(layout.lightHeading,/rgb\(227, 241, 255\)/);assert.equal(layout.welcomeStrip,'rgb(98, 89, 202)');assert.equal(layout.welcomeTitle,'Welcome to Exam Management Portal');assert.match(layout.analyticsGradient,/rgb\(117, 183, 255\)/);assert.equal(layout.analyticsTrack,width<=700?'120px':'142px');assert.match(layout.illustration,/data:image\/svg\+xml/);assert.equal(layout.sharedIcons,true,name+' native full-colour shared menu icons');assert.equal(layout.quickColumns,width<=700?2:width<=1050?3:5);assert.equal(width<=700?layout.menuAbove:layout.menuLeft,true);assert.equal(layout.toggleHidden,true);assert.equal(layout.topLevelCount,12);assert.equal(layout.allTopicsVisible,true);
     if(width>850){
-     assert.match(layout.art,/data:image\/svg\+xml/);
+     assert.equal(layout.artDisplay,'none');
      assert.equal(layout.artPointer,'none');
      assert.equal(layout.menuVisible,true);
      assert.equal(layout.lowerColumns,2);
      assert.equal(layout.logoutInside,true,name+' logout remains visible');
-    }else{assert.equal(layout.menuVisible,true);assert.equal(layout.lowerColumns,1);assert.match(layout.art,/data:image\/svg\+xml/);assert.equal(layout.artPointer,'none');assert.equal(await page.locator('#sidebarLogout').isVisible(),true)}
+    }else{assert.equal(layout.menuVisible,true);assert.equal(layout.lowerColumns,1);assert.equal(layout.artDisplay,'none');assert.equal(layout.artPointer,'none');assert.equal(await page.locator('#sidebarLogout').isVisible(),true)}
     const fit=await page.evaluate(()=>{
      const header=document.querySelector('.dashboard-heading'),greeting=header.querySelector('.dashboard-greeting'),version=header.querySelector('.dashboard-version'),welcome=document.querySelector('.dashboard-welcome'),main=document.getElementById('dashboard-top'),sidebar=document.getElementById('verifiedSidebar');
      const cards=[...document.querySelectorAll('.quick-links[aria-label="Daily school work"] .quick-action')].filter(n=>n.getClientRects().length).map(n=>n.getBoundingClientRect());
@@ -1479,10 +1479,54 @@ try{
    if(role==='teacher'){
     assert.match(await page.locator('.quick-action[href="./marks-entry.html"]').getAttribute('aria-label'),/Assigned Class Draft/);
     await page.locator('.quick-action[href="./marks-entry.html"]').click();
-    await wait(page,()=>location.pathname.endsWith('/teacher-assigned-class.html')&&!document.getElementById('work')?.hidden);
-    assert.equal(await page.locator('#schoolId').inputValue(),school.sid);
-    assert.equal(await page.locator('#password').inputValue(),'');
-    assert.equal(await page.locator('#draftTerm').inputValue(),'1st');
+    const module=page.frameLocator('#moduleWorkspaceFrame');
+    await module.locator('#work').waitFor({state:'visible'});
+    assert.equal(new URL(page.url()).pathname,'/');
+    assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
+    assert.equal(await module.locator('#schoolId').inputValue(),school.sid);
+    assert.equal(await module.locator('#password').inputValue(),'');
+    assert.equal(await module.locator('#draftTerm').inputValue(),'1st');
+    await page.locator('#moduleWorkspaceHome').click();
+    assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+    assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
+   }
+   if(role==='school_admin'){
+    await page.locator('#manageExamMenu > summary').click();
+    await page.locator('#manageExamMenu a[href="./marks-entry.html"]').click();
+    const module=page.frameLocator('#moduleWorkspaceFrame');
+    await module.locator('#work').waitFor({state:'visible'});
+    assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
+    assert.equal(new URL(page.url()).pathname,'/');
+    assert.equal(await module.locator('#schoolId').inputValue(),school.sid);
+    assert.equal(await module.locator('#password').inputValue(),'');
+    await page.locator('#moduleWorkspaceHome').click();
+    assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+    assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
+    // School Profile previously exposed a duplicate standalone login form.
+    // Deterministically delay the child document to prove the first paint is
+    // the parent loading state, never a standalone Connect/Login form.
+    let releaseChild,requestSeen;
+    const childRequested=new Promise(resolve=>{requestSeen=resolve});
+    const childRelease=new Promise(resolve=>{releaseChild=resolve});
+    const routePattern='**/school-settings.html?schoolId=*';
+    const delayChild=async route=>{requestSeen();await childRelease;await route.continue()};
+    await page.route(routePattern,delayChild);
+    try{
+     await page.locator('#verifiedSidebar').getByRole('link',{name:'School Profile',exact:true}).click();
+     await childRequested;
+     assert.equal(await page.locator('#moduleWorkspaceFrame').evaluate(el=>el.style.visibility),'hidden');
+     assert.equal(await page.locator('#moduleWorkspaceFrame').getAttribute('aria-hidden'),'true');
+     assert.match(await page.locator('#moduleWorkspaceStatus').textContent(),/खुल्दैछ/);
+    }finally{releaseChild();await page.unroute(routePattern,delayChild)}
+    await module.locator('#settings').waitFor({state:'visible'});
+    assert.equal(await page.locator('#moduleWorkspaceFrame').evaluate(el=>el.style.visibility),'visible');
+    await module.locator('#password').waitFor({state:'hidden'});
+    assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
+    assert.equal(await module.locator('#saveProfile').isVisible(),true);
+    await page.locator('#moduleWorkspaceHome').click();
+    assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+    assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
+    console.log('PASS Admin Marks Entry and verified School Profile in persistent dashboard, duplicate login hidden and Home clears child');
    }
    // All verified school roles may read Manage Exam; only Admin may create.
    // No exam mutation: exercise the actual shared-session module.

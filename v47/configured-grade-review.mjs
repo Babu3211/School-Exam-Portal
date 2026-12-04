@@ -1,3 +1,4 @@
+import {configuredReportEnrollment} from './elective-roster-display.mjs';
 // Separate read-only configured-maxima grade projection. The strict migrated
 // V46 report remains unchanged. Use existing V46 summary/GPA and layout;
 // no fabricated components, no publication, no grading approval.
@@ -8,11 +9,13 @@ import {prepareConfiguredMarksReview} from './configured-marks-review.mjs';
 import {iemisEntryValues} from './iemis-entry.js';
 import {iemisComponentKey} from './iemis-ledger.js';
 const terms={'1st':'first','2nd':'second','3rd':'third',final:'annual'};
-export function prepareConfiguredGradeReview({schoolId,school,classNo,term,students,subjects,bySubject}){
+export function prepareConfiguredGradeReview({schoolId,school,classNo,term,students,subjects,registeredSubjects=subjects,bySubject}){
  if(!/^(?:[1-9]|10)$/.test(classNo)||!Object.hasOwn(terms,term))throw Error('Configured grade preview requires Classes 1–10 and IEMIS terms');
  const primary=Number(classNo)<=5;
  if(typeof school?.nameEnglish!=='string'||!school.nameEnglish.trim())throw Error('Verified school name required');
- prepareConfiguredMarksReview({schoolId,classNo,term,students,subjects,bySubject});
+ prepareConfiguredMarksReview({schoolId,classNo,term,students,subjects,registeredSubjects,bySubject});
+ const enrollment=configuredReportEnrollment({schoolId,classId:classNo,students,subjects,registeredSubjects});
+ const sparse=subjects.some(s=>enrollment.get(s.id).length!==students.length);
  const names=new Set(),schemas=new Map(),records=[],summaries=new Map();
  const annual=term==='final',termGpa=['1st','2nd'].includes(term);
  // Only the verified grading semantics are fixed. No reference maximum,
@@ -49,18 +52,18 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
   }
  }
  const rows=students.map(st=>{
-  const results=subjects.map(sub=>({subjectId:sub.id,creditHour:sub.creditHour,summary:summaries.get(JSON.stringify([st.id,sub.id]))}));
+  const results=subjects.filter(sub=>enrollment.get(sub.id).includes(st.id)).map(sub=>({subjectId:sub.id,creditHour:sub.creditHour,summary:summaries.get(JSON.stringify([st.id,sub.id]))}));
   const weighted=termGpa&&Number(classNo)>=9?results.map(s=>({...s,creditHour:s.creditHour*s.summary.inFull/100})):results;
   return {studentId:st.id,studentName:String(st.nameEnglish??st.name??''),subjects:results,gpa:iemisGpa(weighted,{annual,primary:primary||termGpa})};
  });
  const byStudent=new Map(rows.map(row=>[row.studentId,row]));
  const credits=new Map(subjects.map(sub=>[iemisSubjectKey(sub.name),sub.creditHour]));
- const ledger=renderV46TenantLedger({schoolId,schoolName:school.nameEnglish,schoolCode:schoolId,classNo,term,mode:'grade',subjects:subjects.map(s=>s.name),students,records,examId:term,academicYear:'2083',creditFor:name=>credits.get(iemisSubjectKey(name)),componentsFor:name=>schemas.get(iemisSubjectKey(name))});
+ const ledger=renderV46TenantLedger({schoolId,schoolName:school.nameEnglish,schoolCode:schoolId,classNo,term,mode:'grade',subjects:subjects.map(s=>s.name),students,records,examId:term,academicYear:'2083',creditFor:name=>credits.get(iemisSubjectKey(name)),componentsFor:name=>schemas.get(iemisSubjectKey(name)),applicable:(st,name)=>{const sub=subjects.find(s=>iemisSubjectKey(s.name)===iemisSubjectKey(name));return !!sub&&enrollment.get(sub.id).includes(st.id)}});
  const printFor=id=>{
   const row=byStudent.get(id);
   if(!row)throw Error('Student outside verified class');
   if(!Number.isFinite(row.gpa))return {ready:false,reason:'GPA cannot be calculated',html:null};
   return renderConfiguredGradeSheetPreview({school,students,subjects,student:{...row,classNo,term}});
  };
- return Object.freeze({schoolId,school,classNo,term,students,subjects,rosterCount:students.length,subjectCount:subjects.length,ledger,ledgers:Object.freeze({grade:ledger}),summary:{complete:true,total:rows.length,rows},printFor,previewOnly:true,configuredGradePreview:true,writeAuthorized:false,publicationAllowed:false});
+ return Object.freeze({schoolId,school,classNo,term,students,subjects,rosterCount:students.length,subjectCount:subjects.length,ledger,ledgers:Object.freeze({grade:ledger}),electiveRosterPreview:sparse,summary:{complete:true,total:rows.length,rows},printFor,previewOnly:true,configuredGradePreview:true,writeAuthorized:false,publicationAllowed:false});
 }

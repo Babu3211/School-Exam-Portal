@@ -56,7 +56,7 @@
     "test:v47:attendance-partial": "node v47/test-attendance-partial-save.mjs",
     "test:v47:teacher-attendance": "node v47/test-teacher-attendance-service.mjs",
     "test:v47:teacher-attendance-ui": "node v47/test-teacher-attendance-ui.mjs",
-    "test:v47:complete-roster": "node v47/test-complete-class-roster.mjs",
+    "test:v47:complete-roster": "node v47/test-complete-class-roster.mjs && node v47/test-elective-roster-display.mjs && node v47/test-elective-draft-transaction.mjs",
     "test:v47:teacher-draft-review": "node v47/test-school-admin-teacher-draft-review.mjs",
     "test:v47:verified-class-marks": "node v47/test-verified-small-class-mark-save.mjs",
     "test:v47:class-mark-ui": "node v47/test-class-mark-ui.mjs",

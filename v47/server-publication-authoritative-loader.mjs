@@ -1,3 +1,5 @@
+import {sameFirestoreRecord} from './firestore-record-equality.mjs';
+import {electiveSlotForSubject,verifiedSubjectRosterCandidate} from './elective-roster-review.mjs';
 // Standalone Firebase Admin SDK reader for the REAL V47 school collections.
 // Does not accept browser-submitted roster, marks, membership or settings.
 // Not wired to a public HTTP endpoint. No Firebase calls happen at import time.
@@ -20,7 +22,10 @@ function canonical(value){
  if(Array.isArray(value))return value.map(canonical);
  if(value instanceof Date)return {date:value.toISOString()};
  if(typeof value==='object'){
-  if(typeof value.toMillis==='function')return {timestampMillis:value.toMillis()};
+  if(typeof value.toMillis==='function'){
+   if(!Number.isSafeInteger(value.seconds)||!Number.isInteger(value.nanoseconds)||value.nanoseconds<0||value.nanoseconds>=1000000000)throw Error('Invalid authoritative Firestore timestamp');
+   return {timestampSeconds:value.seconds,timestampNanoseconds:value.nanoseconds};
+  }
   if(typeof value.path==='string')return {referencePath:value.path};
   return Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])]));
  }
@@ -107,8 +112,33 @@ export function createAdminClassPublicationReaders({
   // retries: Firestore transactions also have an overall document size limit.
   if(Buffer.byteLength(JSON.stringify(canonical(students)),'utf8')>5_000_000)
    throw Error('Authoritative roster too large for safe transaction');
+  // The real class query remains authoritative. For electives, resolve
+  // the complete active catalogue inside the SAME trusted transaction.
+  // Never accept a roster supplied by the browser or infer from mark rows.
+  let expectedIds=ids, rosterEvidence=students;
+  if(['9','10'].includes(classId)&&electiveSlotForSubject(subject.name)){
+   const query=firestore.collection(path('subjects')).where('class','==',classId).orderBy('__name__').limit(101);
+   const snapshot=await get(query);
+   if(!Array.isArray(snapshot?.docs)||snapshot.docs.length<1||snapshot.docs.length>100)throw Error('Complete elective catalogue unavailable');
+   const catalogue=[],seen=new Set();
+   for(const doc of snapshot.docs){
+    if(!active(doc)||!segment.test(doc.id??'')||seen.has(doc.id)||doc.ref?.path!==path('subjects',doc.id))throw Error('Invalid authoritative elective subject identity');
+    seen.add(doc.id);
+    const value=doc.data();
+    if(!value||value.schoolId!==schoolId||value.class!==classId||typeof value.active!=='boolean'||typeof value.name!=='string'||!value.name.trim())throw Error('Invalid authoritative elective catalogue');
+    if(value.active)catalogue.push({...value,id:doc.id});
+   }
+   const current=catalogue.find(s=>s.id===subjectId);
+   if(!current||!sameFirestoreRecord(current,{...subject,id:subjectId}))throw Error('Elective subject changed during authoritative read');
+   const candidate=verifiedSubjectRosterCandidate({schoolId,classId,subjectId,expectedStudentIds:ids,students:students.map(({id,record})=>({...record,id})),subjects:catalogue});
+   if(!candidate.slot||!candidate.count)throw Error('No verified enrolled students for elective');
+   expectedIds=candidate.studentIds;
+   // Hash the WHOLE class plus the active catalogue, not only enrolled
+   // pupils: changing an alternate selection invalidates old approval.
+   rosterEvidence={students,catalogue,selectedSubjectId:subjectId,expectedIds};
+  }
   const restored=verifyStoredCompleteClassDraft({
-   schoolId,classId,subjectId,examId,settings,expectedStudentIds:ids,stored:saved
+   schoolId,classId,subjectId,examId,settings,expectedStudentIds:expectedIds,stored:saved
   });
   // Opt-in trusted bridge: an operator must independently validate the
   // exact saved review, never treat a client-created snapshot as authority.
@@ -127,11 +157,11 @@ export function createAdminClassPublicationReaders({
    ?{studentId:row.studentId,isAbsent:true}
    :{studentId:row.studentId,isAbsent:false,values:{...row.values}});
   return {
-   schoolId,classId,subjectId,examId,actor,settings,expectedStudentIds:ids,drafts,
+   schoolId,classId,subjectId,examId,actor,settings,expectedStudentIds:expectedIds,drafts,
    // Draft revision is intentionally included so even a same-value re-save
    // cannot silently reuse a previously confirmed publication review.
    settingsRevision:'s'+digest({settings:rawSettings,draftRevision:restored.revision}),
-   rosterRevision:'r'+digest(students)
+   rosterRevision:'r'+digest(rosterEvidence)
   };
  };
  const verifyAdmin=async args=>{

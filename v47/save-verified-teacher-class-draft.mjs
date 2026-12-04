@@ -1,3 +1,4 @@
+import {electiveSlotForSubject} from './elective-roster-review.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
 import {tryReadyClassDraftSave} from './save-ready-class-draft.mjs';
 // Authenticated, CAS-safe Teacher DRAFT. Uses verified tenant/assignment,
@@ -17,6 +18,12 @@ export class TeacherDraftPostSaveReviewError extends Error {
   this.name='TeacherDraftPostSaveReviewError';
   this.revision=revision;this.committed=true;this.reviewRequired=true;this.cause=cause;
  }
+}
+// The legacy full-class path cannot validate subject-specific elective enrollment.
+// Require the ready-mode pinned roster, including inside the transaction.
+function assertLegacyNonElective(classId,subjectName){
+ if(['9','10'].includes(classId)&&electiveSlotForSubject(subjectName))
+  throw Object.assign(Error('Elective Draft requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
 }
 export async function saveVerifiedTeacherClassDraft({
  db,api,auth,actor,schoolId,classId,subjectId,examId,drafts,expectedRevision=0,loadedContext=null
@@ -49,7 +56,8 @@ export async function saveVerifiedTeacherClassDraft({
  const verifyAssignment=async()=>verifyTeacherSubjectAssignment({
   db,api,actor,schoolId,classId,subjectId,revalidate:verify
  });
- await verifyAssignment();
+ const duty=await verifyAssignment();
+ assertLegacyNonElective(classId,duty.subjectName);
  const id=completeClassDraftId({classId,subjectId,examId});
  const schoolRef=api.doc(db,'schools',schoolId);
  const memberRef=ref('members',uid),assignmentRef=ref('teacher_assignments',schoolId+':'+uid+':'+classId+':'+subjectId);
@@ -85,6 +93,7 @@ export async function saveVerifiedTeacherClassDraft({
   if(!subject.exists()||subject.data()?.schoolId!==schoolId||
    subject.data()?.class!==classId||subject.data()?.active!==true)
    throw Error('Assigned subject changed before Draft commit');
+  assertLegacyNonElective(classId,subject.data()?.name);
   if(!setting.exists()||setting.data()?.id!==id||
    !sameMarkJson(setting.data()?.components,originalComponents))
    throw Error('Examination Settings changed before Draft commit');

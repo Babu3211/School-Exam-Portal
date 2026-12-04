@@ -1,3 +1,5 @@
+import {electiveSlotForSubject} from './elective-roster-review.mjs';
+import {readElectiveDraftCatalogue,recheckElectiveDraftRoster} from './elective-draft-transaction.mjs';
 // Firebase-only private immutable class review. No official publication,
 // trusted-server substitute, or permission to publish grades.
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
@@ -20,6 +22,36 @@ export function sameDraftSnapshot(a,b){
 }
 
 
+// Resolve the subject from authoritative records. For electives, pin the
+// complete ready-class manifest, catalogue and selections; the transaction
+// re-reads every dependency before recording or verifying a private review.
+async function privateReviewRoster({db,api,actor,schoolId,classId,subjectId,check}){
+ check();
+ const full=await loadDraftRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId});
+ check();if(full.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Active full class roster required');
+ if(!['9','10'].includes(classId))return full;
+ const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'subjects',subjectId));check();
+ const sub=snap.data();
+ if(!snap.exists()||sub?.schoolId!==schoolId||sub.class!==classId||sub.active!==true)throw Error('Active subject required');
+ if(!electiveSlotForSubject(sub.name))return full;
+ const catalogue=await readElectiveDraftCatalogue({db,api,schoolId,classId,check});
+ const evidence=await recheckElectiveDraftRoster({db,api,get:r=>api.getDocFromServer(r),schoolId,classId,subjectId,roster:full,catalogue,check});
+ return {...full,electiveEvidence:evidence,fullRoster:full,studentIds:evidence.studentIds};
+}
+function sameReviewRoster(a,b){
+ return sameDraftRoster(a.fullRoster??a,b.fullRoster??b)&&sameMarkJson(a.electiveEvidence??null,b.electiveEvidence??null);
+}
+async function recheckPrivateReviewRoster({tx,api,db,school,schoolId,classId,subjectId,subject,roster,check}){
+ const elective=['9','10'].includes(classId)&&!!electiveSlotForSubject(subject.name);
+ if(elective!==!!roster.electiveEvidence)throw Error('Subject enrollment scope changed; reload');
+ await recheckDraftRosterTransaction({tx,api,db,school,schoolId,classId,roster:roster.fullRoster??roster});
+ if(elective){
+  const current=await recheckElectiveDraftRoster({db,api,get:r=>tx.get(r),schoolId,classId,subjectId,roster:roster.fullRoster,catalogue:roster.electiveEvidence.catalogue,check});
+  if(!sameMarkJson(current,roster.electiveEvidence))throw Error('Elective enrollment changed during review');
+ }
+ check();
+}
+
 export async function savePrivateClassReview({db,api,auth,actor,schoolId,classId,subjectId,examId,expectedRevision,confirmed=false,expectedDraftSnapshot=null,expectedTeacherReview=null,assertCurrent}){
  validateSchoolId(schoolId);
  const uid=auth?.currentUser?.uid;
@@ -31,8 +63,7 @@ export async function savePrivateClassReview({db,api,auth,actor,schoolId,classId
  const ref=(...p)=>api.doc(db,'schools',schoolId,...p);
  const reviewRef=ref('class_mark_draft_reviews',id,'revisions',revisionId);
  const roster=async()=>{
-  check();const result=await loadDraftRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId});
-  check();if(result.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Active full class roster required');return result;
+  return privateReviewRoster({db,api,actor,schoolId,classId,subjectId,check});
  };
  const initialRoster=await roster(),ids=initialRoster.studentIds;
  const result=await api.runTransaction(db,async tx=>{
@@ -65,7 +96,7 @@ export async function savePrivateClassReview({db,api,auth,actor,schoolId,classId
    const byId=new Map(current.entries.map(entry=>[entry.studentId,entry]));
    if(verified.entries.some(entry=>!sameMarkJson(entry,byId.get(entry.studentId))))throw Error('Admin Draft no longer matches reviewed Teacher Draft');
   }
-  await recheckDraftRosterTransaction({tx,api,db,school,schoolId,classId,roster:initialRoster});check();
+  await recheckPrivateReviewRoster({tx,api,db,school,schoolId,classId,subjectId,subject:sub,roster:initialRoster,check});
   if(review.exists()){
    const old=review.data();
    if(old?.format!=='smss-v47-private-class-review-v1'||old.schoolId!==schoolId||old.draftId!==id||old.draft?.revision!==expectedRevision||!sameDraftSnapshot(old.draft,draft)||!sameMarkJson(old.components,config.components))throw Error('Conflicting immutable review; no overwrite');
@@ -81,7 +112,7 @@ export async function savePrivateClassReview({db,api,auth,actor,schoolId,classId
   const latestIds=latestRoster.studentIds;
   check();
   const data=snap.data();
-  if(!snap.exists()||data?.format!=='smss-v47-private-class-review-v1'||data.schoolId!==schoolId||data.draftId!==id||data.draft?.revision!==expectedRevision||!sameDraftRoster(initialRoster,latestRoster))throw Error('Review or roster changed');
+  if(!snap.exists()||data?.format!=='smss-v47-private-class-review-v1'||data.schoolId!==schoolId||data.draftId!==id||data.draft?.revision!==expectedRevision||!sameReviewRoster(initialRoster,latestRoster))throw Error('Review or roster changed');
   verifyStoredCompleteClassDraft({...scope,settings:{...scope,active:true,settingsId:id,components:data.components},expectedStudentIds:latestIds,stored:data.draft});
  }catch(error){return Object.freeze({...scope,revisionId,revision:expectedRevision,reviewSaved:true,reviewReverified:false,alreadySaved:result.alreadySaved,publicationAllowed:false,warning:'Review may be stored; reload and verify before further use.'})}
  return Object.freeze({...scope,revisionId,revision:expectedRevision,reviewSaved:true,reviewReverified:true,alreadySaved:result.alreadySaved,publicationAllowed:false});
@@ -98,8 +129,7 @@ export async function loadCurrentPrivateClassReview({db,api,auth,actor,schoolId,
  const id=completeClassDraftId({classId,subjectId,examId}),revisionId='r'+expectedRevision,scope={schoolId,classId,subjectId,examId};
  const ref=(...p)=>api.doc(db,'schools',schoolId,...p);
  const readRoster=async()=>{
-  check();const result=await loadDraftRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId});
-  check();if(result.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Active full class roster required');return result;
+  return privateReviewRoster({db,api,actor,schoolId,classId,subjectId,check});
  };
  const initialRoster=await readRoster(),ids=initialRoster.studentIds;
  const verified=await api.runTransaction(db,async tx=>{
@@ -114,9 +144,9 @@ export async function loadCurrentPrivateClassReview({db,api,auth,actor,schoolId,
   const current=verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId:id},expectedStudentIds:ids,stored:draft});
   const snapshot=verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId:id},expectedStudentIds:ids,stored:stored.draft});
   if(!sameDraftSnapshot(stored.draft,draft)||!sameMarkJson(snapshot.entries,current.entries))throw Error('Review no longer matches saved Draft');
-  await recheckDraftRosterTransaction({tx,api,db,school,schoolId,classId,roster:initialRoster});check();
+  await recheckPrivateReviewRoster({tx,api,db,school,schoolId,classId,subjectId,subject:sub,roster:initialRoster,check});
   return {entries:snapshot.entries,components,rosterCount:ids.length,reviewedBy:stored.reviewedBy};
  });
- const after=await readRoster();if(!sameDraftRoster(initialRoster,after))throw Error('Roster changed during review; reload');
+ const after=await readRoster();if(!sameReviewRoster(initialRoster,after))throw Error('Roster changed during review; reload');
  check();return Object.freeze({...scope,...verified,revision:expectedRevision,revisionId,privateReviewVerified:true,publicationAllowed:false,previewOnly:true});
 }

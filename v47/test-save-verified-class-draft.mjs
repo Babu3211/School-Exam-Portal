@@ -200,3 +200,17 @@ console.log('PASS verified full-class Draft single-transaction save: authorized,
  }
  console.log('PASS teacher to admin draft: create-only, atomic teacher revision, assignment and marks equality');
 }
+
+{
+ const subjectPath='schools/'+schoolId+'/subjects/'+subjectId;
+ for(const name of ['Optional II Computer Science','ऐच्छिक द्वितीय: कम्प्युटर विज्ञान']){
+  const f=fixture();
+  f.store.set(subjectPath,{...otherSubject,name});
+  await assert.rejects(saveVerifiedCompleteClassDraft({...context,api:f.api}),{code:'smss/elective-roster-required'});
+  assert.equal(f.writes.length,0);
+ }
+ const f=fixture({beforeTx:store=>store.set(subjectPath,{...otherSubject,name:'Optional II Computer Science'})});
+ await assert.rejects(saveVerifiedCompleteClassDraft({...context,api:f.api}),{code:'smss/elective-roster-required'});
+ assert.equal(f.writes.length,0);
+ console.log('PASS Admin legacy elective Draft rejection before and inside transaction; zero writes');
+}

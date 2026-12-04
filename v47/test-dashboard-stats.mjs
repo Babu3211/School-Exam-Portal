@@ -164,7 +164,7 @@ for(let ms=1;ms<300_000;ms+=1000)assert.equal(sparkGate.shouldRefresh({...a0,now
 assert.equal(sparkGate.shouldRefresh({...a0,now:a0.now+300_000}),true);
 assert.equal(sparkGate.shouldRefresh({...a0,now:a0.now+300_001}),false);
 assert.match(src,/dashboardRefreshStats'\)\.onclick=\(\)=>\{void refreshStats\(\)\}/);
-assert.match(src,/if\(document\.hidden\|\|!verified\|\|!auth\?\.currentUser\|\|\$\('dashboardRefreshStats'\)\.disabled\)return/);
+assert.match(src,/if\(document\.hidden\|\|workspaceFrame\|\|!verified\|\|!auth\?\.currentUser\|\|\$\('dashboardRefreshStats'\)\.disabled\)return/);
 assert.equal((src.match(/void showRecentActivity\(\)/g)??[]).length,1);
 assert.match(src,/new IntersectionObserver/);assert.match(src,/workObserver\.observe\(\$\('schoolWorkProgress'\)\)/);
 assert.match(src,/workSession=selected;stopWorkObserver\(\)/);assert.match(src,/sessionStartedAt=null;workSession=null;stopWorkObserver\(\)/);

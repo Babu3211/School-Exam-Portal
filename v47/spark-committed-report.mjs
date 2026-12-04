@@ -1,3 +1,4 @@
+import {assertFullClassReportEnrollment,configuredReportEnrollment} from './elective-roster-display.mjs';
 import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
 import {prepareConfiguredGradeReview} from './configured-grade-review.mjs';
 // Spark read-only current committed result view. Never reads raw staging or private drafts.
@@ -32,7 +33,11 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
  await verify();
  const roster=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
  if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in published roster');
- const subjectScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:await subjectsQuery()});const subjects=subjectScope.subjects;
+ const registeredSubjects=await subjectsQuery();
+ const subjectScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:registeredSubjects});const subjects=subjectScope.subjects;
+ const configured=configuredMarks===true||configuredGrade===true;
+ if(!configured)assertFullClassReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects:registeredSubjects,configuredSubjects:subjects});
+ const enrollment=configuredReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects,registeredSubjects});
  // Marks-only reviews intentionally use the configured subset. A full GPA
  // or Grade Sheet must never silently omit an active subject with no Settings.
  if(configuredMarks!==true&&subjectScope.unconfiguredCount>0)throw Object.assign(Error('Incomplete active subject settings for grade report'),{code:'smss/report-settings-missing',missingSubjectCount:subjectScope.unconfiguredCount});
@@ -47,6 +52,7 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
   if(sc?.id!==schoolId||sc.active!==true||mem?.uid!==uid||mem.schoolId!==schoolId||mem.active!==true||mem.role!==role||pr&&pr.schoolId!==schoolId)throw Error('School membership or profile changed');
   const bySubject=new Map();
   for(const subject of subjects){
+   const expectedIds=enrollment.get(subject.id);
    const id=completeClassDraftId({classId:classNo,subjectId:subject.id,examId:term});
    const [current,settings,stored]=await Promise.all([tx.get(path('subjects',subject.id)),tx.get(path('mark_settings',id)),tx.get(path('official_read_views',keys.get(subject.id)))]);check();
    if(!current.exists()||!same({...current.data(),id:subject.id},subject))throw Error('Subject changed during report');
@@ -60,8 +66,8 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
    const components=validateConfiguredMarkComponents(config,scope);
    if(Object.keys(view).sort().join(',')!=='classId,contentDigest,digest,entries,examId,format,publicationId,rosterCount,schoolId,settingsDigest,subjectId'||view.format!=='smss-v47-official-read-view-v1'||Object.entries(scope).some(([k,v])=>view[k]!==v)||
     !/^[A-Za-z0-9_-]{8,128}$/.test(view.publicationId??'')||
-    !/^[a-f0-9]{64}$/.test(view.digest??'')||view.rosterCount!==roster.count||
-    !Array.isArray(view.entries)||view.entries.length!==roster.count)throw Error('Invalid committed read view');
+    !/^[a-f0-9]{64}$/.test(view.digest??'')||view.rosterCount!==expectedIds.length||
+    !Array.isArray(view.entries)||view.entries.length!==expectedIds.length)throw Error('Invalid committed read view');
    if(await hash(JSON.stringify(canonical({...scope,components})))!==view.settingsDigest)throw Error('Published Examination Settings changed');
    const pages=[];
    for(let i=0;i<view.entries.length;i+=100){
@@ -69,16 +75,18 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
     pages.push({index:i/100,count:entries.length,firstStudentId:entries[0].studentId,lastStudentId:entries.at(-1).studentId,entries});
    }
    if(await hash(JSON.stringify(canonical(pages)))!==view.contentDigest)throw Error('Published content digest mismatch');
-   if(view.entries.some((row,i)=>!row||Object.keys(row).sort().join(',')!=='isAbsent,studentId,totalObtained,values'||row.studentId!==roster.studentIds[i]))throw Error('Published student roster changed');
+   if(view.entries.some((row,i)=>!row||Object.keys(row).sort().join(',')!=='isAbsent,studentId,totalObtained,values'||row.studentId!==expectedIds[i]))throw Error('Published student roster changed');
    bySubject.set(subject.id,{components,entries:view.entries});
   }
   return {school:{nameEnglish:pr?.nameEnglish||sc.name,nameNepali:pr?.nameNepali||'',addressEnglish:pr?.addressEnglish||'',addressNepali:pr?.addressNepali||''},bySubject};
  });
  const after=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
- const afterScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:await subjectsQuery()});const afterSubjects=afterScope.subjects;
+ const afterRegistered=await subjectsQuery();
+ if(!same(registeredSubjects,afterRegistered))throw Error('Registered subject catalogue changed during report; reload');
+ const afterScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:afterRegistered});const afterSubjects=afterScope.subjects;
  if(!same(after.students,roster.students)||!same(afterSubjects,subjects)||subjectScope.unconfiguredCount!==afterScope.unconfiguredCount||!same(subjectScope.settings,afterScope.settings))throw Error('Roster or subjects changed during committed review; reload');
  await verify();
- const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,bySubject:snapshot.bySubject};
+ const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,registeredSubjects,bySubject:snapshot.bySubject};
  const result=configuredMarks===true?prepareConfiguredMarksReview({...input,committed:true}):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();
  return Object.freeze({...result,unconfiguredSubjectCount:subjectScope.unconfiguredCount,settingsSubjectScope:true,committedViewPreview:true,publicationAllowed:false});
 }

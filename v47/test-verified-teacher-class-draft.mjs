@@ -138,3 +138,17 @@ for(const issue of ['network','post-enrollment','post-name-change','post-active-
  assert.equal(f.writes.length,1,'Acknowledged write must never be reported as rollback');
 }
 console.log('PASS teacher mark Draft: complete configured class, assigned duty, isolated CAS, post-commit review; official marks disabled');
+
+{
+ const subjectPath='schools/'+schoolId+'/subjects/'+subjectId;
+ for(const name of ['Optional II Computer Science','ऐच्छिक द्वितीय: कम्प्युटर विज्ञान']){
+  const f=fixture();
+  f.data.set(subjectPath,{...f.data.get(subjectPath),name});
+  await assert.rejects(saveVerifiedTeacherClassDraft({...source,api:f.api}),{code:'smss/elective-roster-required'});
+  assert.equal(f.writes.length,0);
+ }
+ const f=fixture({beforeTransaction:data=>data.set(subjectPath,{...data.get(subjectPath),name:'Optional II Computer Science'})});
+ await assert.rejects(saveVerifiedTeacherClassDraft({...source,api:f.api}),{code:'smss/elective-roster-required'});
+ assert.equal(f.writes.length,0);
+ console.log('PASS Teacher legacy elective Draft rejection before and inside transaction; zero writes');
+}

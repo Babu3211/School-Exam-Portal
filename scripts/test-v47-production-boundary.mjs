@@ -14,6 +14,13 @@ const allowed=path=>
  path==="v47-runtime/server.mjs" ||
  path==="v47-runtime/package.json" ||
  path==="v47-runtime/static-handler.mjs" ||
+ // Explicit reviewed V47-only private finance entrypoints; no wildcard or V46 exceptions.
+ path==="v47-runtime/finance-bootstrap-readiness.mjs" ||
+ path==="v47-runtime/finance-identity-preflight.mjs" ||
+ path==="v47-runtime/finance-release-readiness.mjs" ||
+ path==="v47-runtime/finance-salary-activation-preflight.mjs" ||
+ path==="v47-runtime/finance-salary-command.mjs" ||
+ path==="v47-runtime/finance-salary-receipt-check.mjs" ||
  path==="v47-runtime/SPARK-LOCAL-OPTION.md" ||
  path.startsWith("scripts/test-v47-") ||
  path==="scripts/build-v47-spark-staging.mjs" ||

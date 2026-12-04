@@ -1,3 +1,4 @@
+import {electiveSlotForSubject} from './elective-roster-review.mjs';
 import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
 import {tryReadyClassDraftSave} from './save-ready-class-draft.mjs';
@@ -23,6 +24,12 @@ export class ClassDraftPostSaveReviewError extends Error {
   this.cause=cause;
  }
 }
+// The legacy full-class path cannot validate subject-specific elective enrollment.
+// Require the ready-mode pinned roster, including inside the transaction.
+function assertLegacyNonElective(classId,subjectName){
+ if(['9','10'].includes(classId)&&electiveSlotForSubject(subjectName))
+  throw Object.assign(Error('Elective Draft requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
+}
 export async function saveVerifiedCompleteClassDraft({
  db,api,auth,actor,schoolId,classId,subjectId,examId,drafts,expectedRevision=0,reviewedTeacher=null,loadedContext=null,assertCurrent=()=>{}
 }){
@@ -42,9 +49,10 @@ export async function saveVerifiedCompleteClassDraft({
      actor.uid!==identity.uid||actor.role!=='school_admin'||actor.active!==true||
      actor.schoolId!==identity.schoolId)throw Error('School Admin session changed; nothing saved');
  };
- if(!source){
-  const ready=await tryReadyClassDraftSave({db,api,actor,schoolId,classId,subjectId,examId,drafts,expectedRevision,loadedContext,check,postCommitError:(planned,cause)=>new ClassDraftPostSaveReviewError({revision:planned.data.revision,rosterCount:planned.rosterCount,cause})});
+ if(!source||loadedContext?.electiveStudentIds){
+  const ready=await tryReadyClassDraftSave({db,api,actor,schoolId,classId,subjectId,examId,drafts,expectedRevision,loadedContext,reviewedTeacher:source,check,postCommitError:(planned,cause)=>new ClassDraftPostSaveReviewError({revision:planned.data.revision,rosterCount:planned.rosterCount,cause})});
   if(ready)return ready;
+  if(source)throw Error('Verified elective copy requires ready roster');
  }
  const ref=(collection,id)=>api.doc(db,'schools',schoolId,collection,id);
  const id=completeClassDraftId({classId,subjectId,examId});
@@ -67,6 +75,7 @@ export async function saveVerifiedCompleteClassDraft({
  if(!subjectSnap?.exists()||subjectSnap.data()?.schoolId!==schoolId||
     subjectSnap.data()?.class!==classId||subjectSnap.data()?.active!==true)
   throw Error('Active class subject missing');
+ assertLegacyNonElective(classId,subjectSnap.data()?.name);
  if(!settingsSnap?.exists())throw Error('Verified Examination Settings missing');
  const settings={...settingsSnap.data(),settingsId:id};
  validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
@@ -117,6 +126,7 @@ export async function saveVerifiedCompleteClassDraft({
   if(!subject.exists()||subject.data()?.schoolId!==schoolId||
      subject.data()?.class!==classId||subject.data()?.active!==true)
    throw Error('Subject changed before draft commit');
+  assertLegacyNonElective(classId,subject.data()?.name);
   if(!setting.exists()||setting.data()?.id!==id||
      !sameMarkJson(setting.data().components,originalComponents))
    throw Error('Examination Settings changed before draft commit');

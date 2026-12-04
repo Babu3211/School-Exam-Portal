@@ -268,3 +268,98 @@ assert.match(ui,/savePrivateClassReview\(\{\.\.\.args,confirmed:true,expectedDra
 assert.match(ui,/loadCurrentPrivateClassReview\(args\)/);
 assert.doesNotMatch(ui,/commitTrustedOfficialClassPublication|stageTrustedClassMarks|runSavedClassPublication/);
 console.log('PASS same-page explicit Admin private review wiring, matching draft only, no official publication');
+
+{
+ const f=fixture(),root='schools/'+schoolId;
+ f.data.get(root+'/subjects/'+subjectId).name='Optional II Computer';
+ f.data.set(root+'/subjects/other',{schoolId,class:classId,active:true,name:'Optional II Other'});
+ for(const id of studentIds)f.data.get(root+'/students/'+id).optionalSubject2=id==='s3'?'Optional II Other':'Optional II Computer';
+ const stored=f.data.get(draftPath);
+ stored.entries=stored.entries.slice(0,2);stored.rosterCount=2;
+ f.args.api.getDocFromServer=f.args.api.getDoc;
+ const studentsRead=f.args.api.getDocs;
+ f.args.api.getDocsFromServer=async q=>q[0]===root+'/subjects'?{docs:[...f.data].filter(([p])=>p.startsWith(root+'/subjects/')).map(([p,data])=>({id:p.split('/').at(-1),data:()=>structuredClone(data)})).sort((a,b)=>a.id.localeCompare(b.id))}:studentsRead(q);
+ const result=await loadSchoolAdminTeacherDraftReview(f.args);
+ assert.equal(result.electiveReview,true);
+ assert.deepEqual(result.entries.map(e=>e.studentId),['s1','s2']);
+ const {compareAdminDraftToTeacherReview}=await import('./school-admin-teacher-draft-review.mjs');
+ assert.equal(compareAdminDraftToTeacherReview(result,null).copyAllowed,false);
+ f.data.get(root+'/students/s3').optionalSubject2='Optional II Computer';
+ await assert.rejects(loadSchoolAdminTeacherDraftReview(f.args),/missing|roster|complete/i);
+ f.data.get(root+'/students/s3').optionalSubject2='';
+ await assert.rejects(loadSchoolAdminTeacherDraftReview(f.args),/incomplete/i);
+ console.log('PASS Admin elective Teacher Draft read-only review and unresolved/stale selection guards');
+}
+
+{
+ const f=fixture(),root='schools/'+schoolId;
+ f.data.get(root).rosterManifestMode='ready';
+ f.data.set(root+'/class_roster_manifests/'+classId,{schoolId,classId,version:7,ids:studentIds});
+ f.data.get(root+'/subjects/'+subjectId).name='Optional II Computer';
+ f.data.set(root+'/subjects/other',{schoolId,class:classId,active:true,name:'Optional II Other'});
+ for(const id of studentIds)f.data.get(root+'/students/'+id).optionalSubject2=id==='s3'?'Optional II Other':'Optional II Computer';
+ const stored=f.data.get(draftPath);stored.entries=stored.entries.slice(0,2);stored.rosterCount=2;
+ f.args.api.getDocFromServer=f.args.api.getDoc;
+ const studentsRead=f.args.api.getDocs;
+ f.args.api.getDocsFromServer=async q=>q[0]===root+'/subjects'?{docs:[...f.data].filter(([p])=>p.startsWith(root+'/subjects/')).map(([p,data])=>({id:p.split('/').at(-1),data:()=>structuredClone(data)})).sort((a,b)=>a.id.localeCompare(b.id))}:studentsRead(q);
+ const result=await loadSchoolAdminTeacherDraftReview(f.args);
+ assert.deepEqual(result.electiveCopyContext,{rosterVersion:7,components:settings.components,electiveStudentIds:['s1','s2']});
+ const {compareAdminDraftToTeacherReview}=await import('./school-admin-teacher-draft-review.mjs');
+ assert.equal(compareAdminDraftToTeacherReview(result,null).copyAllowed,true);
+ let writes=0;
+ f.args.api.serverTimestamp=()=>({seconds:2,nanoseconds:0});
+ f.args.api.runTransaction=async (_db,fn)=>{const pending=[];const res=await fn({get:f.args.api.getDoc,set:(p,d)=>pending.push([p,d])});for(const [p,d] of pending){f.data.set(p,d);writes++}return res};
+ const {saveVerifiedCompleteClassDraft}=await import('./save-verified-class-draft.mjs');
+ const args={...f.args,drafts:result.entries.map(e=>({studentId:e.studentId,isAbsent:e.isAbsent,values:e.values})),loadedContext:result.electiveCopyContext,reviewedTeacher:{teacherUid,revision:result.revision,components:result.components}};
+ const original=structuredClone(stored);
+ const copied=await saveVerifiedCompleteClassDraft(args);
+ assert.equal(copied.rosterCount,2);assert.equal(copied.officialMarksWritten,false);assert.equal(writes,1);
+ assert.deepEqual(f.data.get(draftPath),original);
+ const {savePrivateClassReview,loadCurrentPrivateClassReview}=await import('./private-class-draft-review.mjs');
+ const reviewArgs={...f.args,expectedRevision:1,assertCurrent:()=>{}};
+ const targetPath=root+'/class_mark_drafts/'+draftId;
+ const saved=await savePrivateClassReview({...reviewArgs,confirmed:true,expectedDraftSnapshot:structuredClone(f.data.get(targetPath)),expectedTeacherReview:result});
+ assert.equal(saved.reviewReverified,true);assert.equal(saved.publicationAllowed,false);assert.equal(writes,2);
+ const checked=await loadCurrentPrivateClassReview(reviewArgs);assert.equal(checked.privateReviewVerified,true);assert.equal(checked.rosterCount,2);assert.equal(writes,2);
+ const alternative=f.data.get(root+'/students/s3');alternative.optionalSubject2='Optional II Computer';
+ await assert.rejects(loadCurrentPrivateClassReview(reviewArgs),/roster|Draft|enrollment/i);assert.equal(writes,2);
+ alternative.optionalSubject2='Optional II Other';
+ await assert.rejects(saveVerifiedCompleteClassDraft(args),/Existing|revision/i);assert.equal(writes,2);
+ f.data.delete(root+'/class_mark_drafts/'+draftId);
+ f.data.get(draftPath).revision++;
+ await assert.rejects(saveVerifiedCompleteClassDraft(args),/Teacher Draft/);assert.equal(writes,2);
+ console.log('PASS create-only elective Teacher to Admin Draft transaction, no overwrite, stale revision rejection');
+}
+
+{
+ const {sameFirestoreRecord}=await import('./firestore-record-equality.mjs');
+ class Timestamp{
+  constructor(seconds,nanoseconds){this.seconds=seconds;this.nanoseconds=nanoseconds}
+  toMillis(){return this.seconds*1000+this.nanoseconds/1e6}
+ }
+ const a={id:'s1',updatedAt:new Timestamp(1795507200,123456789),optionalSubject2:'Computer'};
+ const b={optionalSubject2:'Computer',updatedAt:new Timestamp(1795507200,123456789),id:'s1'};
+ assert.equal(sameFirestoreRecord(a,b),true);
+ b.updatedAt.nanoseconds++;
+ assert.equal(sameFirestoreRecord(a,b),false);
+ assert.equal(sameFirestoreRecord(a,{...a,updatedAt:{seconds:1795507200,nanoseconds:123456789}}),false);
+ assert.equal(sameFirestoreRecord(a,{...a,optionalSubject2:'Other'}),false);
+ assert.equal(sameFirestoreRecord(a,{...a,extra:true}),false);
+ const f=fixture(),root='schools/'+schoolId;
+ f.data.get(root+'/subjects/'+subjectId).name='Optional II Computer';
+ f.data.set(root+'/subjects/other',{schoolId,class:classId,active:true,name:'Optional II Other'});
+ for(const id of studentIds)f.data.get(root+'/students/'+id).optionalSubject2=id==='s3'?'Optional II Other':'Optional II Computer';
+ const stored=f.data.get(draftPath);stored.entries=stored.entries.slice(0,2);stored.rosterCount=2;
+ f.args.api.getDocFromServer=f.args.api.getDoc;
+ const studentsRead=f.args.api.getDocs;
+ let rosterReads=0,mutate=false;
+ f.args.api.getDocs=async q=>{
+  const page=await studentsRead(q);rosterReads++;
+  return {docs:page.docs.map(d=>({...d,data:()=>({...d.data(),updatedAt:new Timestamp(1795507200,mutate&&d.id==='s3'&&rosterReads>=3?123456790:123456789)})}))};
+ };
+ f.args.api.getDocsFromServer=async q=>q[0]===root+'/subjects'?{docs:[...f.data].filter(([p])=>p.startsWith(root+'/subjects/')).map(([p,data])=>({id:p.split('/').at(-1),data:()=>structuredClone(data)})).sort((a,b)=>a.id.localeCompare(b.id))}:f.args.api.getDocs(q);
+ assert.equal((await loadSchoolAdminTeacherDraftReview(f.args)).found,true);
+ rosterReads=0;mutate=true;
+ await assert.rejects(loadSchoolAdminTeacherDraftReview(f.args),/Enrollment changed/);
+ console.log('PASS Firestore Timestamp exact nanos, field-order independence, elective Teacher roster review and changed timestamp denial');
+}

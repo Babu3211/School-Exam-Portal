@@ -60,7 +60,20 @@ console.log('PASS existing assessment draft/review navigation enabled for verifi
 const teacherLinks=[...html.matchAll(/<a\b[^>]*href="\.\/teacher-assigned-class\.html"[^>]*>/g)];
 assert.equal(teacherLinks.length,3);
 assert.ok(teacherLinks.every(([tag])=>tag.includes('data-required-role="teacher"')&&tag.includes('data-school-module')));
-assert.equal((js.match(/moduleAccess\(link\)/g)??[]).length,3);
+assert.equal((js.match(/moduleAccess\(link\)/g)??[]).length,4,'Original three navigation checks plus embedded route check');
+assert.match(js,/function workspaceRouteAllowed\(url,member\)/);
+assert.match(js,/url\.origin!==location\.origin\|\|url\.searchParams\.get\('schoolId'\)!==member\.schoolId/);
+assert.match(js,/schoolDashboardAccess\(member\.role,moduleAccess\(link\)\)/);
+assert.match(js,/showWorkspace\(destination,link,current\)/);
+assert.doesNotMatch(js,/location\.assign\(destination\.href\)/);
+assert.match(js,/function clear\(\)\{closeWorkspace\(\)/);
+assert.match(js,/panel\.toggleAttribute\('data-shell-auth-verified',authorized\)/);
+assert.match(js,/frame\.style\.visibility='hidden';frame\.inert=true/);
+assert.match(js,/const authorized=!ready\.hidden&&!ready\.inert/);
+assert.match(js,/if\(authorized\)revealWorkspace\(frame\)/);
+assert.match(js,/waitForWorkspace\(frame\);frame\.src=next\.href/);
+assert.match(js,/frame\.referrerPolicy='same-origin';waitForWorkspace\(frame\)/);
+assert.match(js,/setTimeout\(\(\)=>\{/);
 
 assert.match(html,/id="rememberedSchoolId"/);assert.match(html,/id="changeSchool" type="button"/);
 assert.match(js,/localStorage\.setItem\(REMEMBERED_SCHOOL_KEY,sid\)/);
@@ -204,3 +217,22 @@ console.log('PASS duty-only teacher menu: no assignment, attendance-only, marks-
 // Clearly distinguish a saved class draft or report preview from publication.
 assert.match(html,/id="dashboardReleaseNotice"[^>]*role="note"/);
 assert.match(html,/id="sidebarMarksEntry"/);
+
+// V46 familiar navigation order; keep existing V47 destinations and access gates.
+const familiar=['Home','School Profile','Student Record','Manage Exam','Teacher | Staff','Reports','Settings','Data Import/Export','Help &amp; Guide','Logout'];
+let previous=-1;for(const label of familiar){const next=sidebar.indexOf('>'+label+'<',previous+1);assert.ok(next>previous,'Missing or reordered sidebar item '+label);previous=next;}
+for(const route of ['./students.html','./staff.html','./attendance.html','./marks-entry.html','./teacher-assigned-class.html','./teacher-draft-review.html','./mark-ledger.html','./mark-entry-ledger.html','./grade-ledger.html','./grade-sheet.html','./report-preview.html','./primary-assessment.html#portfolioArea','./subjects.html','./exams.html','./question-paper.html','./primary-assessment.html','./school-settings.html','./school-admin.html','./admin.html'])assert.ok(sidebar.includes('href="'+route+'"'),'Existing V47 route lost: '+route);
+assert.match(sidebar,/<a data-school-module data-required-role="school_admin"[^>]*href="\.\/marks-entry\.html#settingsCreateArea">Assessment Settings<\/a>/);
+console.log('PASS V46 familiar sidebar ordering and retained V47 destinations');
+
+assert.match(sidebar,/<a data-school-module[^>]*href="\.\/school-settings\.html"><span class="module-icon icon-school" aria-hidden="true">🏫<\/span>School Profile<\/a>/);
+assert.match(html,/class="install-heading"><img[^>]*width="42" height="42"/);
+assert.ok(html.indexOf('id="loginSchoolIdentity"')<html.indexOf('<h1>SMSS Exam Portal</h1>'));
+for(const id of ['dashboardSchool','dashboardEmail','dashboardPassword','dashboardLogin','forgotPasswordToggle','onlineResultToggle','rememberedSchool','changeSchool','portalBuild'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))??[]).length,1);
+
+const sharedStyle=readFileSync(new URL('./dashboard-layout.css',import.meta.url),'utf8');
+assert.match(sharedStyle,/#schoolModuleNavigation[\s\S]*?color:#2866a6/);
+assert.match(sidebar,/<details id="manageExamMenu">[\s\S]*?id="sidebarMarksEntry"[\s\S]*?href="\.\/grade-sheet\.html"[\s\S]*?<\/details>/);
+
+assert.match(sidebar,/href="\.\/school-archive\.html">Certificates &amp; Transcript \(Archive\)/);
+assert.match(sidebar,/href="\.\/school-archive\.html#gallery">School Gallery/);

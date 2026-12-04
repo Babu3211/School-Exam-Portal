@@ -114,12 +114,20 @@ try{
   if(!await navPage.locator('#'+menu).evaluate(el=>el.open))await navPage.locator('#'+menu+' > summary').click();
   if(!await link.evaluate(el=>el.closest('details').open))await link.locator('..').locator('summary').first().click();
   await link.click();
-  await navPage.waitForURL(url=>url.searchParams.get('schoolId')===sid&&url.hash===hash);
-  await navPage.locator('#accountingWorkspace').waitFor({state:'visible'});
-  ok(await navPage.locator('#accountingGate').isHidden());
+  const workspace=navPage.frameLocator('#moduleWorkspaceFrame');
+  await workspace.locator('#accountingWorkspace').waitFor({state:'visible'});
+  ok(await workspace.locator('#accountingGate').isHidden());
+  ok(await navPage.locator('#moduleWorkspaceFrame').evaluate(el=>el.style.visibility==='visible'&&!el.inert));
+  if(menu==='salaryMenu'){ok(await workspace.locator('#salarySubmenu').isHidden());ok(await workspace.locator('#salaryNavToggle').isHidden());}
+  else ok(await workspace.locator('.accounting-sidebar').isHidden());
+  ok(new URL(navPage.url()).pathname.endsWith('/index.html'));
+  ok(await navPage.locator('#verifiedSidebar').isVisible());
+  const frameUrl=new URL(await navPage.locator('#moduleWorkspaceFrame').evaluate(el=>el.contentWindow.location.href));
+  ok(frameUrl.searchParams.get('schoolId')===sid&&frameUrl.hash===hash);
  };
  await openFinanceFromDashboard('salaryMenu','./accounting/salary-setup-preview.html#staff','#staff');
- await navPage.goto(origin+'/index.html');
+ await navPage.locator('#moduleWorkspaceHome').click();
+ ok(await navPage.locator('#moduleWorkspaceFrame').count()===0);
  await openFinanceFromDashboard('accountingMenu','./accounting/dashboard-preview.html#entry','#entry');
  ok(navigation.errors.length===0);
  await navigation.context.close();

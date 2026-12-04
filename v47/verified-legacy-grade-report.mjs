@@ -1,3 +1,4 @@
+import {electiveSlotForSubject} from './elective-roster-review.mjs';
 // Authenticated, bounded V47 class report reader; never writes or publishes marks.
 // Incompatible raw marks produce an explicit error rather than fabricated V46 GPA.
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -54,7 +55,9 @@ export async function loadVerifiedLegacyGradeReport({db,api,auth,actor,schoolId,
   const result=prepareIndividualLegacySheetReview({schoolId,school:branding,classNo:String(classNo),term,examId:selectedExamId??examId,students:roster.students,subjects,records:marks.records});
   check();return result;
  }
- assertLegacyReportGridCount(roster.count,subjects.length,marks.records.length);
+ // The elective adapter independently requires the exact enrolled pairs,
+ // not an unverified lower record count. Other classes keep the old gate.
+ if(!(['9','10'].includes(String(classNo))&&subjects.some(s=>electiveSlotForSubject(s.name))))assertLegacyReportGridCount(roster.count,subjects.length,marks.records.length);
  if(selectedExamId!==null&&examId!==selectedExamId)throw Error('No matching records for selected exam');
  const result=prepareLegacyGradeReport({schoolId,school:branding,classNo:String(classNo),term,examId,students:roster.students,subjects,records:marks.records});
  check();

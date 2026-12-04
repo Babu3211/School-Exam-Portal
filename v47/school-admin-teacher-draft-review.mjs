@@ -1,3 +1,7 @@
+import {sameFirestoreRecord} from './firestore-record-equality.mjs';
+import {loadDraftRoster} from './draft-roster-source.mjs';
+import {electiveSlotForSubject} from './elective-roster-review.mjs';
+import {readElectiveSubjectRoster} from './elective-roster-display.mjs';
 // School Admin can review one teacher's complete-class DRAFT only.
 // This deliberately has NO write API, approval or official publication side effect.
 import {validateSchoolId} from './school-paths.mjs';
@@ -59,7 +63,15 @@ export async function loadSchoolAdminTeacherDraftReview({
  if(settingsDoc?.id!==draftId)throw Error('Examination Settings missing or changed');
  const settings={...settingsDoc,settingsId:draftId};
  const components=validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
- const roster=await loadCompleteClassRoster({db,api,actor,schoolId,classId});
+ const isElective=['9','10'].includes(classId)&&!!electiveSlotForSubject(duty.subjectName);
+ const readRoster=async()=>{
+  const full=await loadCompleteClassRoster({db,api,actor,schoolId,classId});check();
+  if(!isElective)return full;
+  const elective=await readElectiveSubjectRoster({db,api,actor,schoolId,classId,subjectId,expectedStudentIds:full.studentIds,assertCurrent:check});
+  if(!elective?.complete||!elective.count||full.students.some(s=>!isActiveEnrolledStudent(s)))throw Object.assign(Error('Elective selection review incomplete'),{code:'smss/elective-roster-required'});
+  return {...full,students:elective.students,studentIds:elective.studentIds,count:elective.count,fullStudents:full.students};
+ };
+ const roster=await readRoster();
  check();
  if(roster.students.some(student=>!isActiveEnrolledStudent(student)))
   throw Error('Class roster contains inactive records; review enrollment first');
@@ -70,14 +82,14 @@ export async function loadSchoolAdminTeacherDraftReview({
   // A missing Draft is also a time-sensitive result: do not report "not found"
   // if it appears, or the roster/settings/duty change during this lookup.
   const [freshRoster,latestSettings,latestDraft]=await Promise.all([
-   loadCompleteClassRoster({db,api,actor,schoolId,classId}),
+   readRoster(),
    readDocument(settingsPath),readDocument(draftPath)
   ]);
   check();
   if(latestDraft||
-   roster.count!==freshRoster.count||
+   (isElective&&!sameFirestoreRecord(roster.fullStudents,freshRoster.fullStudents))||roster.count!==freshRoster.count||
    roster.studentIds.some((id,i)=>id!==freshRoster.studentIds[i])||
-   roster.students.some((student,i)=>JSON.stringify(student)!==JSON.stringify(freshRoster.students[i]))||
+   roster.students.some((student,i)=>!sameFirestoreRecord(student,freshRoster.students[i]))||
    freshRoster.students.some(student=>!isActiveEnrolledStudent(student)))
    throw Error('Teacher Draft or enrollment changed during lookup; reload');
   if(!latestSettings||JSON.stringify(latestSettings)!==JSON.stringify(settingsDoc))
@@ -85,7 +97,7 @@ export async function loadSchoolAdminTeacherDraftReview({
   await verifyDuty();
   check();
   return Object.freeze({found:false,schoolId,teacherUid,classId,subjectId,examId,
-   subjectName:duty.subjectName,rosterCount:roster.count,entries:Object.freeze([]),
+   subjectName:duty.subjectName,electiveReview:isElective,rosterCount:roster.count,entries:Object.freeze([]),
    reviewOnly:true,officialMarksWritten:false,publicationAllowed:false});
  }
  const verified=verifyStoredTeacherClassDraft({
@@ -95,13 +107,13 @@ export async function loadSchoolAdminTeacherDraftReview({
  // Re-read all authoritative inputs after validating the draft. A mid-read
  // assignment, role, enrollment, settings or revision change must not appear approved.
  const [freshRoster,latestSettings,latestDraft]=await Promise.all([
-  loadCompleteClassRoster({db,api,actor,schoolId,classId}),
+  readRoster(),
   readDocument(settingsPath),readDocument(draftPath)
  ]);
  check();
- if(roster.count!==freshRoster.count||
+ if((isElective&&!sameFirestoreRecord(roster.fullStudents,freshRoster.fullStudents))||roster.count!==freshRoster.count||
   roster.studentIds.some((id,i)=>id!==freshRoster.studentIds[i])||
-  roster.students.some((student,i)=>JSON.stringify(student)!==JSON.stringify(freshRoster.students[i]))||
+  roster.students.some((student,i)=>!sameFirestoreRecord(student,freshRoster.students[i]))||
   freshRoster.students.some(student=>!isActiveEnrolledStudent(student)))
   throw Error('Enrollment changed during Teacher Draft Review');
  if(!latestSettings||JSON.stringify(latestSettings)!==JSON.stringify(settingsDoc))
@@ -111,13 +123,23 @@ export async function loadSchoolAdminTeacherDraftReview({
   throw Error('Teacher Draft revision or marks changed during Review');
  await verifyDuty();
  check();
+ let electiveCopyContext=null;
+ if(isElective){
+  const registry=await readDocument('schools/'+schoolId);
+  if(registry?.rosterManifestMode==='ready'){
+   const manifest=await loadDraftRoster({db,api,actor,schoolId,classId});check();
+   if(manifest.mode!=='ready'||!sameMarkJson(manifest.studentIds,[...roster.fullStudents.map(s=>s.id)].sort()))throw Error('Class manifest changed during Teacher Draft Review');
+   electiveCopyContext={rosterVersion:manifest.version,components:structuredClone(settings.components),electiveStudentIds:[...roster.studentIds]};
+   await verifyDuty();check();
+  }
+ }
  const byStudent=new Map(roster.students.map(student=>[student.id,student]));
  const entries=verified.entries.map(entry=>Object.freeze({
   ...entry,values:entry.values?Object.freeze({...entry.values}):null,
   studentName:studentDisplayName(byStudent.get(entry.studentId)??{id:entry.studentId})
  }));
  return Object.freeze({found:true,schoolId,teacherUid,classId,subjectId,examId,
-  subjectName:duty.subjectName,rosterCount:roster.count,revision:verified.revision,
+  subjectName:duty.subjectName,electiveReview:isElective,electiveCopyContext,rosterCount:roster.count,revision:verified.revision,
   components:Object.freeze(components),entries:Object.freeze(entries),
   reviewOnly:true,officialMarksWritten:false,publicationAllowed:false});
 }
@@ -126,7 +148,7 @@ export async function loadSchoolAdminTeacherDraftReview({
 // revision. This is never authorization to replace a previously saved Draft.
 export function compareAdminDraftToTeacherReview(review,stored){
  if(review?.found!==true||review.reviewOnly!==true||review.publicationAllowed!==false||!Array.isArray(review.entries)||review.entries.length!==review.rosterCount)throw Error('Verified Teacher Draft required');
- if(stored===null)return Object.freeze({exists:false,valid:true,copyAllowed:true});
+ if(stored===null)return Object.freeze({exists:false,valid:true,copyAllowed:review.electiveReview!==true||!!review.electiveCopyContext});
  const {schoolId,classId,subjectId,examId}=review;
  const scope={schoolId,classId,subjectId,examId};
  const id=completeClassDraftId(scope);

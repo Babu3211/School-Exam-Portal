@@ -1,3 +1,4 @@
+import {readElectiveSubjectRoster,electiveReviewNotice,selectSubjectDraftRoster,subjectDraftLoadedContext,refreshSubjectDraftRoster} from './elective-roster-display.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
 import {buildClassMarksExcelSample} from './class-marks-excel-sample.mjs';
@@ -126,17 +127,19 @@ $('load').onclick=async()=>{
  const revalidate=async()=>{if(request!==epoch||selection!==selectionEpoch||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==id)throw new Error('School session or selection changed');await verifiedSession(uid,id)};
  try{
   await verifyTeacherSubjectAssignment({db,api,actor,schoolId:id,classId,subjectId,revalidate});
-  const roster=await loadCompleteClassRoster({db,api,actor,schoolId:id,classId});
+  const roster=await loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId:id,classId});
+  const elective=await readElectiveSubjectRoster({db,api,actor,schoolId:id,classId,subjectId,expectedStudentIds:roster.studentIds,assertCurrent:revalidate});
+  const displayRoster=elective??roster;
   await revalidate();
   await verifyTeacherSubjectAssignment({db,api,actor,schoolId:id,classId,subjectId,revalidate});
   if(request!==epoch||selection!==selectionEpoch||classId!==$('classId').value||subjectId!==$('subjectId').value.trim())throw new Error('Selection changed');
   const fragment=document.createDocumentFragment();
-  for(const student of [...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id))){
+  for(const student of [...displayRoster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id))){
    const tr=document.createElement('tr');
    for(const value of [studentDisplayName(student),student.class,student.id]){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}
    fragment.append(tr);
   }
-  $('students').append(fragment);$('count').textContent=roster.count+' assigned-class students (read-only)';message('विद्यार्थी सूची लोड भयो। Load Complete Class Draft बाट निजी मस्यौदा भर्न मिल्छ। आधिकारिक अङ्क प्रकाशन हुँदैन।');
+  $('students').append(fragment);$('count').textContent=elective?electiveReviewNotice(elective):roster.count+' assigned-class students (read-only)';message(elective?electiveReviewNotice(elective):'विद्यार्थी सूची लोड भयो। Load Complete Class Draft बाट निजी मस्यौदा भर्न मिल्छ। आधिकारिक अङ्क प्रकाशन हुँदैन।');
  }catch(e){if(request===epoch&&selection===selectionEpoch){$('students').replaceChildren();$('count').textContent='';message('अनुमति छैन वा विद्यार्थी सूची उपलब्ध भएन: '+neError(e))}}
  finally{if(request===epoch)lock(false)}
 };
@@ -270,7 +273,9 @@ $('loadTeacherDraft').onclick=async()=>{
   const settings=await discoverVerifiedSubjectExamSettings({
    db,api:serverApi,schoolId:id,classId,subjectId,examId,revalidate});
   stage='विद्यार्थी सूची';
-  const roster=await loadDisplayClassRoster({db,api:serverApi,actor,schoolId:id,classId});
+  let roster=await loadDisplayClassRoster({db,api:serverApi,actor,schoolId:id,classId});
+  const elective=await readElectiveSubjectRoster({db,api:serverApi,actor,schoolId:id,classId,subjectId,expectedStudentIds:roster.studentIds,assertCurrent:revalidate});
+  roster=selectSubjectDraftRoster(roster,elective);
   await revalidate();
   if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in class roster');
   const path=api.doc(db,'schools',id,'teacher_mark_drafts',uid,
@@ -286,7 +291,7 @@ $('loadTeacherDraft').onclick=async()=>{
   if(current!==draftEpoch)return;
   const students=[...roster.students].sort((a,b)=>
    studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{numeric:true})||a.id.localeCompare(b.id));
-  draftContext={schoolId:id,classId,subjectId,examId,settings,students,revision:restored?.revision??0,loadedContext:roster.mode==='ready'?{rosterVersion:roster.version,components:structuredClone(settings.components)}:null};
+  draftContext={schoolId:id,classId,subjectId,examId,settings,students,revision:restored?.revision??0,loadedContext:subjectDraftLoadedContext(roster,settings)};
   let prefill=null;
   if(!restored&&['1st','2nd','3rd','final'].includes(examId)&&/^(?:[1-9]|10)$/.test(classId)){
    const assertCurrent=()=>{if(current!==draftEpoch||request!==epoch||selection!==selectionEpoch||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==id||classId!==$('classId').value||subjectId!==$('subjectId').value||examId!==$('draftTerm').value)throw Error('Teacher Draft selection changed')};
@@ -339,7 +344,7 @@ async function withTeacherExcel(action){
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Teacher session expired');
   await verifyTeacherSubjectAssignment({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,revalidate});
   const settings=await discoverVerifiedSubjectExamSettings({db,api:serverApi,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,examId:c.examId,revalidate});
-  const roster=await loadDisplayClassRoster({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId});
+  const roster=await refreshSubjectDraftRoster({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,assertCurrent:check,roster:await loadDisplayClassRoster({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId})});
   const names=new Map(c.students.map(s=>[s.id,studentDisplayName(s)]));
   if(settings.settingsId!==c.settings.settingsId||JSON.stringify(settings.components)!==JSON.stringify(c.settings.components)||roster.count!==c.students.length||roster.students.some(s=>!isActiveEnrolledStudent(s)||names.get(s.id)!==studentDisplayName(s)))throw Error('Roster or settings changed; reload');
   await verifyTeacherSubjectAssignment({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,revalidate});
