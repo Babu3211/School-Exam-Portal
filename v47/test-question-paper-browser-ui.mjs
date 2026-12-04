@@ -41,4 +41,16 @@ assert.match(js,/\$\('grade9CurriculumMarks'\)\.oninput=\(\)=>\{[^}]*refreshGrad
 console.log('PASS Grade 9 capacity refresh wired to full-mark input');
 
 assert.match(js,/if\(auth\.currentUser\)queueMicrotask\(\(\)=>\$\('login'\)\.click\(\)\)/);
-assert.match(js,/if\(loading\|\|busy\|\|!actor\|\|actor\.role==='viewer'\)return;/);
+assert.match(js,/if\(loading\|\|busy\|\|!actor\|\|actor\.role==='viewer'\|\|!permits\(grade,'science'\)\)return;/);
+
+const {practiceKey,verifiedGrant}=await import('./question-practice-duty.mjs');
+const member={schoolId:'12345',uid:'teacher',role:'teacher'},duty={schoolId:'12345',uid:'teacher',classId:'9',subjectId:'s',active:true},subject={schoolId:'12345',class:'9',active:true,name:'विज्ञान तथा प्रविधि'};
+assert.deepEqual(verifiedGrant(member,duty,subject),{grade:'9',key:'science',subjectId:'s'});
+assert.equal(verifiedGrant(member,{...duty,active:false},subject),null);
+assert.equal(verifiedGrant(member,duty,{...subject,schoolId:'99999'}),null);
+assert.equal(verifiedGrant(member,duty,{...subject,class:'10'}),null);
+assert.equal(practiceKey(9,'Additional Mathematics'),'optionalMath');assert.equal(practiceKey(9,'Mathematics'),'math');assert.equal(practiceKey(8,'Mathematics'),null);
+assert.equal(practiceKey(9,'OPT.II COMPUTER SCIENCE (3031)'),'computer');
+assert.equal(practiceKey(9,'Unknown Science'),null);
+assert.match(js,/verifyAgain\(request,member,paperScope\(selected\)\)/);
+console.log('PASS exact teacher practice duty and subject alias guards');

@@ -246,7 +246,7 @@ try{
    const assessmentQuick=page.locator('.quick-action[href="./primary-assessment.html"]');
    const member=(await db.doc('schools/'+sid+'/members/'+uid).get()).data();
    const teacher=member?.role==='teacher';
-   assert.equal(await page.locator('[data-school-module][href="./question-paper.html"][aria-disabled="false"]').count(),teacher?0:2);
+   if(!teacher)assert.equal(await page.locator('[data-school-module][href="./question-paper.html"][aria-disabled="false"]').count(),2);
    let teacherDuties=[];
    if(teacher){
     const snapshot=await db.collection('schools/'+sid+'/teacher_assignments').where('uid','==',uid).get();
@@ -255,6 +255,7 @@ try{
     const expected=[];
     if(teacherDuties.some(d=>d.subjectId!=='attendance'))expected.push('./marks-entry.html','./teacher-assigned-class.html');
     if(teacherDuties.some(d=>d.subjectId==='attendance'))expected.push('./attendance.html');
+    if(teacherDuties.some(d=>d.subjectId!=='attendance'&&['8','9','10'].includes(d.classId)))expected.push('./question-paper.html');
     if(teacherDuties.some(d=>d.subjectId!=='attendance'&&['1','2','3','4','5'].includes(d.classId)))expected.push('./primary-assessment.html');
     assert.deepEqual(permitted,expected.sort(),'Teacher only has active duty navigation');
     assert.equal(await page.locator('#teacherNoDutyNotice').isVisible(),teacherDuties.length===0,'No-duty teacher must see explanation, not permissions');
@@ -1800,6 +1801,38 @@ try{
    assert.equal(await viewer.page.locator('#downloadPracticeDocx').isDisabled(),true);
    assert.deepEqual(viewer.errors,[]);
   }finally{await viewer.context.close()}
+  const teacher=await newSession(),sid=schools[0].sid,uid='alpha-teacher',subjectId='question-duty-science9',base='schools/'+sid;
+  const subjectRef=db.doc(base+'/subjects/'+subjectId),dutyRef=db.doc(base+'/teacher_assignments/'+[sid,uid,'9',subjectId].join(':'));
+  try{
+   await subjectRef.set({schoolId:sid,class:'9',name:'विज्ञान तथा प्रविधि',active:true,creditHour:4,theoryFullMarks:50,practicalFullMarks:50});
+   await dutyRef.set({schoolId:sid,uid,classId:'9',subjectId,active:true});
+   await login(teacher.page,sid,uid);
+   const link=teacher.page.locator('#manageExamMenu a[href="./question-paper.html"]');
+   if(!await link.evaluate(el=>el.closest('details').open))await teacher.page.locator('#manageExamMenu > summary').click();
+   await link.click();
+   const q=teacher.page.frameLocator('#moduleWorkspaceFrame');
+   await q.locator('#resourceArea').waitFor({state:'visible'});
+   assert.deepEqual(await q.locator('#grade9CurriculumSubject option:not([disabled])').evaluateAll(a=>a.map(o=>o.value)),['science']);
+   assert.equal(await q.locator('#mathPracticeArea').isVisible(),false);
+   assert.equal(await q.locator('#computerGenerateArea').isVisible(),false);
+   assert.equal(await q.locator('#preview8').isDisabled(),true);
+   assert.equal(await q.locator('#preview10').isDisabled(),true);
+   await q.locator('#grade9CurriculumTopics input:not([disabled])').first().check();
+   await q.locator('#grade9CurriculumMarks').fill('1');
+   await q.locator('#generateGrade9Curriculum').click();
+   await q.locator('#downloadPracticeDocx:enabled').waitFor({state:'visible'});
+   const download=teacher.page.waitForEvent('download',{timeout:30000});await q.locator('#downloadPracticeDocx').click();
+   assert.match((await download).suggestedFilename(),/^UNREVIEWED-Class-9-Practice\.docx$/);
+   await q.locator('#downloadPracticeDocx:enabled').waitFor({state:'visible'});
+   await dutyRef.update({active:false});
+   await q.locator('#downloadPracticeDocx').click();
+   await q.locator('#downloadPracticeDocx:disabled').waitFor({state:'visible'});
+   await q.locator('#message').filter({hasText:'Word निर्यात रोकियो'}).waitFor({state:'visible'});
+   assert.equal(await q.locator('#grade9CurriculumArea').isVisible(),false);
+   assert.equal(await q.locator('#paperFrame').getAttribute('srcdoc'),null);
+   assert.deepEqual(teacher.errors,[]);
+  }finally{await teacher.context.close();await dutyRef.delete();await subjectRef.delete()}
+  console.log('PASS assigned Class 9 Science teacher practice and DOCX; unrelated subjects and revoked export denied');
   console.log('PASS real Question Paper browser: 11-subject library, Computer and Math generation, actual unreviewed landscape DOCX, Viewer generation denied');
  }
  // Real Staff XLSX import: same Employee ID in different schools is allowed,

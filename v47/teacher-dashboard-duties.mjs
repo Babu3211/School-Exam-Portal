@@ -7,6 +7,7 @@ export function teacherRouteAllowed(href,duties){
  switch(href){
   case './marks-entry.html':case './teacher-assigned-class.html':return subject;
   case './attendance.html':return duties.some(d=>d.subjectId==='attendance');
+  case './question-paper.html':return duties.some(d=>d.subjectId!=='attendance'&&['8','9','10'].includes(d.classId));
   case './primary-assessment.html':return duties.some(d=>d.subjectId!=='attendance'&&['1','2','3','4','5'].includes(d.classId));
   default:return false;
  }
