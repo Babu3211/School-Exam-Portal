@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {loadSchoolArchive} from './school-archive-reader.mjs';
+const schoolId='12345',uid='user1',base='schools/'+schoolId;
+const school={id:schoolId,active:true,name:'Synthetic School'},member={schoolId,uid,active:true,role:'viewer'};
+const cert={schoolId,certificateNumber:'TEST/1',certificateType:'Study Certificate',studentName:'Synthetic Student',className:'5',issueDate:'2026-12-01',academicYear:'2083'};
+const photo='data:image/png;base64,AAAA';
+const data=new Map([[base,school],[base+'/members/'+uid,member],[base+'/certificates/c1',cert],[base+'/school_gallery/part_01',{schoolId,photos:[photo]}]]);
+const snap=p=>({id:p.split('/').at(-1),ref:{path:p},exists:()=>data.has(p),data:()=>structuredClone(data.get(p))});
+const api={doc:(_, ...p)=>p.join('/'),collection:(_, ...p)=>p.join('/'),orderBy:x=>x,limit:x=>x,query:(path,...opts)=>path,getDocFromServer:async p=>snap(p),getDocsFromServer:async p=>({docs:[...data.keys()].filter(k=>k.startsWith(p+'/')&&!k.slice(p.length+1).includes('/')).map(snap)})};
+const args={db:{},api,auth:{currentUser:{uid}},schoolId,assertCurrent:()=>{}};
+for(const role of ['viewer','school_admin']){member.role=role;const r=await loadSchoolArchive(args);assert.equal(r.certificates.length,1);assert.deepEqual(r.photos,[photo]);assert.equal(r.readOnly,true)}
+member.role='teacher';await assert.rejects(loadSchoolArchive(args),/Admin or Viewer/);member.role='viewer';
+cert.schoolId='99999';await assert.rejects(loadSchoolArchive(args),/archive identity/);cert.schoolId=schoolId;
+data.set(base+'/school_gallery/part_01',{schoolId,photos:['https://example.test/unsafe']});await assert.rejects(loadSchoolArchive(args),/Unsafe/);
+data.set(base+'/school_gallery/part_01',{schoolId,photos:[photo]});
+let reads=0;const racing={...api,getDocsFromServer:async p=>{if(++reads===1)member.role='teacher';return api.getDocsFromServer(p)}};
+await assert.rejects(loadSchoolArchive({...args,api:racing}),/membership changed/);
+const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+assert.match(html,/<a data-school-module[^>]*href="\.\/school-archive\.html">Certificates/);
+assert.match(html,/<a data-school-module[^>]*href="\.\/school-archive\.html#gallery">School Gallery/);
+const consoleCode=readFileSync(new URL('./school-archive-console.mjs',import.meta.url),'utf8');
+assert.doesNotMatch(consoleCode,/innerHTML|setDoc|addDoc|updateDoc|deleteDoc/);
+assert.match(consoleCode,/ARCHIVED RECORD COPY/);
+console.log('PASS school-scoped archive reader, Admin/Viewer only, foreign records and unsafe photos denied, no write API');
