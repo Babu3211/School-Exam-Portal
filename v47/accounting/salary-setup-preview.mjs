@@ -1,3 +1,4 @@
+import {mountReferenceMasterImport} from './salary-reference-import-ui.mjs';
 import {mountReferenceScaleTable} from './salary-reference-scale-ui.mjs';
 import {renderFundTemplateDirectory} from './fund-export-readiness-display.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
@@ -51,6 +52,7 @@ function showHistory(){const root=el('scaleRevisionHistory');root.replaceChildre
 el('scaleRevisionMonth').addEventListener('change',showScale);el('scaleRevisionReset').addEventListener('click',showScale);
 el('scaleRevisionForm').addEventListener('submit',e=>{e.preventDefault();if(busy)return;try{const effectiveMonth=el('scaleRevisionMonth').value,reference=el('scaleRevisionReference').value.trim(),updates=[];for(const [scaleId,{fields,scale}] of scaleRows){const row=readScale(fields);if(row.basePaisa!==scale.basePaisa||row.gradePaisa!==scale.gradePaisa||row.maxGrades!==scale.maxGrades)updates.push({scaleId,effectiveMonth,reference,...row});}if(!updates.length)throw Error('कुनै तलबमान परिवर्तन भएको छैन।');if(!confirm(updates.length+' तहको नमुना तलबमान थप्ने हो? खुला तलब फारम पुनः खुल्छ; पुराना सुरक्षित हिसाब बदलिँदैनन्।'))return;demo.addScaleRevisions(updates);sampleReports?.clearCalculatedRange();el('simpleMonthly').open=false;el('simpleResult').replaceChildren();showHistory();showScale();el('scaleRevisionMessage').textContent='नयाँ नमुना संस्करण थपियो। '+updates.length+' तह संशोधन भयो। पहिलेको तलबमान यथावत् छ।';el('psLoad').click();}catch(e){el('scaleRevisionMessage').textContent=e.message;}});
 showScale();showHistory();
+const importPanel=document.createElement('details');importPanel.id='referenceSalaryImportPanel';const importSummary=document.createElement('summary');importSummary.textContent='Excel Import — २६ स्तम्भ';const importRoot=document.createElement('div');importPanel.append(importSummary,importRoot);el('salaryStaffOverview').append(importPanel);mountReferenceMasterImport(importRoot);
 const master=el('salaryMasterTables'),masterBody=el('salaryMasterTableBody');masterBody.append(el('scaleRevisionPanel'),el('psCategoryTemplates'));master.hidden=false;
 // Merge the existing live input rows, not copies, into a single master table.
 // Both save actions keep their original validation and revision semantics.
