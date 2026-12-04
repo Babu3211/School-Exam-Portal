@@ -1,0 +1,30 @@
+name: V47 School Admin finance responsibilities (no deploy)
+on:
+  push:
+    branches: [test/v47-admin-finance-roles-20261204]
+permissions:
+  contents: read
+jobs:
+  roles:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check v47/school-admin-console.mjs
+      - run: node --check v47/finance-role-management.mjs
+      - run: node v47/accounting/test-finance-full-draft-release-candidate.mjs
+      - run: node v47/test-hosting-bundle.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - name: Exact delegated responsibilities and draft-only Rules test
+        env:
+          GCLOUD_PROJECT: demo-smss-v47-accounting
+        run: npx firebase emulators:exec --project demo-smss-v47-accounting --config v47/firebase.browser-test.json --only firestore "node v47/accounting/finance-full-draft-release-emulator.mjs"
