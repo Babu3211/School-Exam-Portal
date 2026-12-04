@@ -60,7 +60,14 @@ console.log('PASS existing assessment draft/review navigation enabled for verifi
 const teacherLinks=[...html.matchAll(/<a\b[^>]*href="\.\/teacher-assigned-class\.html"[^>]*>/g)];
 assert.equal(teacherLinks.length,3);
 assert.ok(teacherLinks.every(([tag])=>tag.includes('data-required-role="teacher"')&&tag.includes('data-school-module')));
-assert.equal((js.match(/moduleAccess\(link\)/g)??[]).length,3);
+assert.equal((js.match(/moduleAccess\(link\)/g)??[]).length,4,'Original three navigation checks plus embedded route check');
+assert.match(js,/function workspaceRouteAllowed\(url,member\)/);
+assert.match(js,/url\.origin!==location\.origin\|\|url\.searchParams\.get\('schoolId'\)!==member\.schoolId/);
+assert.match(js,/schoolDashboardAccess\(member\.role,moduleAccess\(link\)\)/);
+assert.match(js,/showWorkspace\(destination,link,current\)/);
+assert.doesNotMatch(js,/location\.assign\(destination\.href\)/);
+assert.match(js,/function clear\(\)\{closeWorkspace\(\)/);
+assert.match(js,/panel\.toggleAttribute\('data-shell-auth-verified',!ready\.hidden\)/);
 
 assert.match(html,/id="rememberedSchoolId"/);assert.match(html,/id="changeSchool" type="button"/);
 assert.match(js,/localStorage\.setItem\(REMEMBERED_SCHOOL_KEY,sid\)/);

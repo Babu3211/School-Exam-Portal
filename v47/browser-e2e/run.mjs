@@ -1502,7 +1502,16 @@ try{
     await page.locator('#moduleWorkspaceHome').click();
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
     assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
-    console.log('PASS Admin Marks Entry in persistent dashboard, Home removes child session UI');
+    // School Profile previously exposed a duplicate standalone login form.
+    await page.locator('#verifiedSidebar a[href="./school-settings.html"]').click();
+    await module.locator('#settings').waitFor({state:'visible'});
+    await module.locator('#password').waitFor({state:'hidden'});
+    assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
+    assert.equal(await module.locator('#saveProfile').isVisible(),true);
+    await page.locator('#moduleWorkspaceHome').click();
+    assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+    assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
+    console.log('PASS Admin Marks Entry and verified School Profile in persistent dashboard, duplicate login hidden and Home clears child');
    }
    // All verified school roles may read Manage Exam; only Admin may create.
    // No exam mutation: exercise the actual shared-session module.
