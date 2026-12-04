@@ -1,0 +1,50 @@
+name: V46 restore prior working release (owner approved)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-v46-reopen.yml'
+permissions:
+  contents: read
+concurrency:
+  group: smss-production-hosting
+  cancel-in-progress: false
+jobs:
+  reopen:
+    if: >-
+      github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event.head_commit.message == 'cutover(v47): owner approved V46 reopening 2026-12-04'
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check v47/cutover/reopen-v46.mjs
+          npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Restore exactly pre-maintenance V46 Hosting and Rules
+        env:
+          V46_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          V46_REOPEN_APPROVAL: OWNER-APPROVED-2026-12-04
+        run: |
+          set -eu
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          umask 077
+          f="$(mktemp "$RUNNER_TEMP/v46-reopen.XXXXXX")"
+          trap 'rm -f "$f"' EXIT
+          test -n "$V46_SERVICE_ACCOUNT"
+          printf '%s' "$V46_SERVICE_ACCOUNT" > "$f"
+          export GOOGLE_APPLICATION_CREDENTIALS="$f"
+          unset V46_SERVICE_ACCOUNT
+          node v47/cutover/reopen-v46.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: V46-reopen-evidence
+          path: ${{ runner.temp }}/v46-reopen-evidence.json
+          if-no-files-found: ignore
+          retention-days: 30
