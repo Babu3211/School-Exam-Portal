@@ -30,7 +30,7 @@ function clearPreview(){
 }
 function reset(){
  epoch++;clearPreview();actor=null;schoolId=null;school=null;register=null;loading=false;practiceHistory.clear();$('grade9CurriculumArea').hidden=true;$('grade9CurriculumTopics').replaceChildren();$('grade9CurriculumStatus').textContent='';$('grade9CurriculumCapacity').textContent='';$('generateGrade9Curriculum').disabled=true;$('mathPracticeArea').hidden=true;$('mathPracticeStatus').textContent='';$('grade9GridLibrary').replaceChildren();$('grade9GridLibraryStatus').textContent='';$('computerGridTable').replaceChildren();$('computerGenerateArea').hidden=true;$('computerGridStatus').textContent='';
- $('resourceArea').hidden=true;$('sourceList').replaceChildren();$('logout').disabled=true;
+ $('resourceArea').hidden=true;$('sourceList').replaceChildren();$('logout').disabled=true;$('preview8').disabled=true;$('preview10').disabled=true;
  $('identity').textContent='No verified school';$('sourceStatus').textContent='No sources loaded.';
 }
 const readDocument=async path=>{
@@ -89,7 +89,7 @@ $('connect').onclick=async()=>{
   ({auth,authSdk,db,api}=await connectSchoolFirebase());
   authSdk.onAuthStateChanged(auth,user=>{if(actor&&user?.uid!==actor.uid){reset();status('विद्यालय Login परिवर्तन भयो। पुनः प्रमाणित गर्नुहोस्।')}});
   $('connect').disabled=true;$('login').disabled=false;
-  if(requestedSchool)try{$('schoolId').value=validateSchoolId(requestedSchool)}catch(e){status('विद्यालय ID अमान्य: '+neError(e))}
+  if(requestedSchool)try{$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click())}catch(e){status('विद्यालय ID अमान्य: '+neError(e))}
   status('V47 जडान भयो। School Login प्रमाणित गर्नुहोस्।');
  }catch(e){status('V47 जडान असफल: '+neError(e))}
 };
@@ -112,7 +112,7 @@ $('login').onclick=async()=>{
   $('logout').disabled=false;
   register=await fetchJson('cdc-source-register-2083.json');
   assertSame(request,actor);await verifyAgain(request,actor);
-  $('resourceArea').hidden=false;renderSources();renderComputerGrid();$('mathPracticeArea').hidden=actor.role==='viewer';$('grade9CurriculumArea').hidden=actor.role==='viewer';renderGrade9CurriculumTopics();await loadGrade9GridLibrary(request,actor);
+  $('preview8').disabled=actor.role==='viewer';$('preview10').disabled=actor.role==='viewer';$('resourceArea').hidden=false;renderSources();renderComputerGrid();$('mathPracticeArea').hidden=actor.role==='viewer';$('grade9CurriculumArea').hidden=actor.role==='viewer';renderGrade9CurriculumTopics();await loadGrade9GridLibrary(request,actor);
   status('स्रोत सूची खुल्यो। प्रश्नपत्र प्रकाशन वा Firestore Write हुँदैन।');
  }catch(e){
   if(request===epoch){reset();try{await authSdk.signOut(auth)}catch{}status('स्रोत खोल्न सकिएन: '+neError(e))}
@@ -125,7 +125,7 @@ $('logout').onclick=async()=>{
 };
 $('grade').onchange=()=>{if(actor&&register)renderSources()};
 async function loadPractice(grade){
- if(loading||busy||!actor)return;
+ if(loading||busy||!actor||actor.role==='viewer')return;
  const request=epoch,member=actor;clearPreview();const version=previewVersion;
  loading=true;$('preview8').disabled=true;$('preview10').disabled=true;
  try{
@@ -151,7 +151,7 @@ async function loadPractice(grade){
    clearPreview();$('paperStatus').textContent='अभ्यास प्रश्नको पूर्वावलोकन रोकियो: '+neError(e);
    status('अभ्यास प्रश्न लोड हुन सकेन: '+neError(e));
   }
- }finally{loading=false;if(request===epoch){$('preview8').disabled=false;$('preview10').disabled=false}}
+ }finally{loading=false;if(request===epoch){$('preview8').disabled=actor?.role==='viewer';$('preview10').disabled=actor?.role==='viewer'}}
 }
 $('preview8').onclick=()=>loadPractice(8);
 $('preview10').onclick=()=>loadPractice(10);
