@@ -334,5 +334,24 @@ console.log('PASS independent student sheet review preserves full subject valida
  assert.equal(incomplete.printFor('s1').ready,false);assert.match(incomplete.printFor('s1').reason,/Optional I Economics/);
  assert.throws(()=>prepareLegacyGradeReport({...input,records:roster.flatMap(st=>catalog.map(sub=>mark(st,sub)))}),{code:'smss/elective-roster-required'});
  assert.throws(()=>legacyGradePreviewExcel(review),/read-only/);
+
+ const completeRoster=roster.slice(0,2),completeMarks=marks.filter(r=>r.studentId!=='s3');
+ const completeInput={...input,students:completeRoster,records:completeMarks};
+ const full=prepareLegacyGradeReport(completeInput);
+ assert.equal(full.electiveRosterPreview,true);assert.equal(full.rosterCount,2);assert.equal(full.summary.complete,true);
+ assert.deepEqual(full.summary.rows.map(x=>x.subjects.map(s=>s.subjectId)),[['english','opt_a','opt_c'],['english','opt_b','opt_c']]);
+ assert.deepEqual(full.summary.rows.map(x=>x.gpa),[4,4]);
+ for(const mode of ['number','entry','grade']){
+  assert.equal((full.ledgers[mode].body.match(/>N\/A<\/td>/g)||[]).length,2);
+  const workbook=await legacyGradePreviewExcel(full,mode).arrayBuffer();
+  assert.ok(workbook.byteLength>0);
+ }
+ assert.deepEqual(full.printFor('s1'),first);assert.deepEqual(full.printFor('s2'),second);
+ assert.throws(()=>prepareLegacyGradeReport({...completeInput,records:completeMarks.slice(1)}),{code:'smss/elective-roster-required'});
+ assert.throws(()=>prepareLegacyGradeReport({...completeInput,records:[...completeMarks.slice(1),mark(roster[0],catalog[2])]}),{code:'smss/elective-roster-required'});
+ assert.throws(()=>prepareLegacyGradeReport({...completeInput,records:[...completeMarks,mark(roster[0],catalog[2])]}),{code:'smss/elective-roster-required'});
+ assert.throws(()=>prepareLegacyGradeReport({...completeInput,records:[{...completeMarks[0],schoolId:'300160004'},...completeMarks.slice(1)]}),/outside/);
+ assert.equal(full.publicationAllowed,false);assert.equal(full.writeAuthorized,false);
+ console.log('PASS complete elective historical Ledger: exact pairs, N/A cells, aligned XLSX, unchanged GPA and individual sheets');
  console.log('PASS elective-aware individual historical sheets: exact selections, no fabricated marks, unresolved and extra records held, no class export');
 }
