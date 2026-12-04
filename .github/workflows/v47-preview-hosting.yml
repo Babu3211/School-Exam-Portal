@@ -98,6 +98,11 @@ jobs:
         run: |
           node v47/test-teacher-account-excel.mjs
           node v47/test-teacher-staff-link.mjs
+      - name: Verify teacher question practice duties and export guards
+        run: |
+          node v47/test-question-paper-browser-ui.mjs
+          node v47/test-practice-question-selection.mjs
+          node v47/test-preview-build.mjs
       - name: Verify V47 Super Admin session security
         run: node v47/test-super-admin-session-guard.mjs
       - name: Enforce V47 marks publication safety
