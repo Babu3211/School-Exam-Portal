@@ -1,3 +1,4 @@
+import {mountReferenceScaleTable} from './salary-reference-scale-ui.mjs';
 import {REFERENCE_MASTER_HEADERS,REFERENCE_REPORT_HEADERS,referenceMasterTemplate,readReferenceMasterPreview} from './salary-reference-layout.mjs';
 import {transitionChartDraft} from './finance-common-chart-draft.mjs';
 import {mountCommonChartDemo} from './finance-common-chart-demo-ui.mjs';
@@ -42,6 +43,17 @@ const file=(headers,rows,name='filled.xlsx')=>{
 };
 const files={year,classificationReference:input.classificationReference,budgetReference:input.budgetReference,accountingBasisReference:input.accountingBasisReference,mappingFile:file(COMMON_MAPPING_HEADERS,[...mappingRows,['expense:festival','','','','']]),budgetFile:file(COMMON_BUDGET_HEADERS,budgetRows)};
 try{
+ const scaleRoot=dom.window.document.createElement('section'),editor=mountReferenceScaleTable(scaleRoot);
+ assert.equal(scaleRoot.querySelectorAll('tbody tr').length,15);
+ const clickScale=label=>[...scaleRoot.querySelectorAll('button')].find(b=>b.textContent===label).click();
+ const original=editor.snapshot();
+ scaleRoot.querySelector('[data-reference-scale-id="office-helper-a"] input[aria-label$="तलब स्केल"]').value='25000.25';
+ clickScale('नयाँ तह थप्नुहोस्');assert.equal(scaleRoot.querySelectorAll('tbody tr').length,16);
+ clickScale('स्केल सुरक्षित (नमुना)');assert.equal(editor.snapshot().find(r=>r.id==='office-helper-a').basePaisa,2500025);
+ assert.equal(editor.snapshot().find(r=>r.id==='office-helper-b').basePaisa,3000000);
+ scaleRoot.querySelector('[data-reference-scale-id="custom-1"] button').click();clickScale('स्केल सुरक्षित (नमुना)');assert.equal(editor.snapshot().length,15);
+ clickScale('पुनः राख्नुहोस्');assert.deepEqual(editor.snapshot(),original);editor.destroy();
+ console.log('PASS reference scale UI inline edit, add, remove, save and reset; memory only');
  assert.equal(REFERENCE_MASTER_HEADERS.length,26);
  const sample=referenceMasterTemplate();
  assert.equal((await readReferenceMasterPreview({name:sample.filename,size:sample.blob.size,arrayBuffer:()=>sample.blob.arrayBuffer()})).rows.length,0);
