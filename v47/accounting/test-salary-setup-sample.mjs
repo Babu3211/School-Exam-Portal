@@ -100,3 +100,14 @@ const adjustedDress=demo.calculateRange({...periodArgs,staffAdjustments:[change]
 for(const staffAdjustments of [[change,change],[{...change,staffId:'foreign'}],[{...change,month:'2083-07'}],[{...change,paidDays:31}],[{...change,fullDays:0}],[{...change,advancePaisa:-1}],[{...change,reference:''}]])assert.throws(()=>demo.calculateRange({...periodArgs,staffAdjustments}));
 assert.equal(demo.calculateRange(periodArgs).totals.netPaisa,taxed.totals.netPaisa);
 console.log('PASS selected staff/month paid-day and advance adjustment, one-time allowance combination, exact receipt and invalid adjustment refusal');
+
+// Portable, school-bound draft backup; restore does not use calculated values.
+const backup=demo.backup(),restored=createSalarySetupSample();
+assert.equal(restored.restore(backup).profileCount,20);assert.equal(restored.calculateRange(periodArgs).totals.netPaisa,taxed.totals.netPaisa);
+const before=restored.backup();const invalid=JSON.parse(backup);invalid.profiles.at(-1).staffId='not-registered';
+assert.throws(()=>restored.restore(JSON.stringify(invalid)));assert.equal(restored.backup(),before);
+const foreign=createSalarySetupSample({backupSchoolId:'123456789'});assert.throws(()=>foreign.restore(backup));assert.equal(foreign.count(),0);
+const malicious=JSON.parse(backup);malicious.profiles[0].approved=true;assert.throws(()=>restored.restore(JSON.stringify(malicious)));assert.equal(restored.backup(),before);
+restored.addScaleRevision({scaleId:read().scales[0].id,effectiveMonth:'2083-05',basePaisa:4000000,gradePaisa:100000,maxGrades:5,reference:'SAMPLE'});
+const withScale=restored.backup();const again=createSalarySetupSample();assert.equal(again.restore(withScale).scaleCount,1);assert.equal(again.scaleForMonth(read().scales[0].id,'2083-05').basePaisa,4000000);
+console.log('PASS school-bound salary draft backup, validated recalculation, atomic rollback, foreign school and approval injection rejection');
