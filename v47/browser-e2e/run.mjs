@@ -1503,8 +1503,23 @@ try{
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
     assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
     // School Profile previously exposed a duplicate standalone login form.
-    await page.locator('#verifiedSidebar').getByRole('link',{name:'School Profile',exact:true}).click();
+    // Deterministically delay the child document to prove the first paint is
+    // the parent loading state, never a standalone Connect/Login form.
+    let releaseChild,requestSeen;
+    const childRequested=new Promise(resolve=>{requestSeen=resolve});
+    const childRelease=new Promise(resolve=>{releaseChild=resolve});
+    const routePattern='**/school-settings.html?schoolId=*';
+    const delayChild=async route=>{requestSeen();await childRelease;await route.continue()};
+    await page.route(routePattern,delayChild);
+    try{
+     await page.locator('#verifiedSidebar').getByRole('link',{name:'School Profile',exact:true}).click();
+     await childRequested;
+     assert.equal(await page.locator('#moduleWorkspaceFrame').evaluate(el=>el.style.visibility),'hidden');
+     assert.equal(await page.locator('#moduleWorkspaceFrame').getAttribute('aria-hidden'),'true');
+     assert.match(await page.locator('#moduleWorkspaceStatus').textContent(),/खुल्दैछ/);
+    }finally{releaseChild();await page.unroute(routePattern,delayChild)}
     await module.locator('#settings').waitFor({state:'visible'});
+    assert.equal(await page.locator('#moduleWorkspaceFrame').evaluate(el=>el.style.visibility),'visible');
     await module.locator('#password').waitFor({state:'hidden'});
     assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
     assert.equal(await module.locator('#saveProfile').isVisible(),true);

@@ -117,6 +117,7 @@ try{
   const workspace=navPage.frameLocator('#moduleWorkspaceFrame');
   await workspace.locator('#accountingWorkspace').waitFor({state:'visible'});
   ok(await workspace.locator('#accountingGate').isHidden());
+  ok(await navPage.locator('#moduleWorkspaceFrame').evaluate(el=>el.style.visibility==='visible'&&!el.inert));
   if(menu==='salaryMenu'){ok(await workspace.locator('#salarySubmenu').isHidden());ok(await workspace.locator('#salaryNavToggle').isHidden());}
   else ok(await workspace.locator('.accounting-sidebar').isHidden());
   ok(new URL(navPage.url()).pathname.endsWith('/index.html'));

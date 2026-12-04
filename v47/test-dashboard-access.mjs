@@ -67,7 +67,13 @@ assert.match(js,/schoolDashboardAccess\(member\.role,moduleAccess\(link\)\)/);
 assert.match(js,/showWorkspace\(destination,link,current\)/);
 assert.doesNotMatch(js,/location\.assign\(destination\.href\)/);
 assert.match(js,/function clear\(\)\{closeWorkspace\(\)/);
-assert.match(js,/panel\.toggleAttribute\('data-shell-auth-verified',!ready\.hidden\)/);
+assert.match(js,/panel\.toggleAttribute\('data-shell-auth-verified',authorized\)/);
+assert.match(js,/frame\.style\.visibility='hidden';frame\.inert=true/);
+assert.match(js,/const authorized=!ready\.hidden&&!ready\.inert/);
+assert.match(js,/if\(authorized\)revealWorkspace\(frame\)/);
+assert.match(js,/waitForWorkspace\(frame\);frame\.src=next\.href/);
+assert.match(js,/frame\.referrerPolicy='same-origin';waitForWorkspace\(frame\)/);
+assert.match(js,/setTimeout\(\(\)=>\{/);
 
 assert.match(html,/id="rememberedSchoolId"/);assert.match(html,/id="changeSchool" type="button"/);
 assert.match(js,/localStorage\.setItem\(REMEMBERED_SCHOOL_KEY,sid\)/);

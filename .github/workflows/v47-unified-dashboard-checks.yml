@@ -1,13 +1,13 @@
 name: V47 unified Academic Accounting Salary checks (no deploy)
 on:
   push:
-    branches: [test/v47-integrated-workspace-20261204]
+    branches: [test/v47-quiet-module-login-20261204]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   integration:
-    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/test/v47-integrated-workspace-20261204'
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/test/v47-quiet-module-login-20261204'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
