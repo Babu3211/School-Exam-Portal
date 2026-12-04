@@ -225,7 +225,7 @@ service cloud.firestore {
         function validStudent() {
           let d=request.resource.data;
           return id.matches('^[A-Za-z0-9_-]{1,128}$')
-            && d.keys().hasOnly(['name','class','rollNo','schoolId','studentIemisId','admissionNo','studentNameNepali','gender','fatherName','motherName','section','permanentAddress','temporaryAddress','dob','dobAD','motherTongue','disabilityType','guardianName','phone','symbolNo','birthRegistrationNo','nebRegNo','sourceYear','active'])
+            && d.keys().hasOnly(['name','class','rollNo','schoolId','studentIemisId','admissionNo','studentNameNepali','gender','fatherName','motherName','section','permanentAddress','temporaryAddress','dob','dobAD','motherTongue','disabilityType','guardianName','phone','symbolNo','birthRegistrationNo','nebRegNo','sourceYear','iemisCode','school','sourceClass','sourceSerialNo','age','isTransferred','optionalSubject1','optionalSubject2','active'])
             && d.keys().hasAll(['name','class','schoolId'])
             && d.name is string
             && d.name.size() >= 2
@@ -273,6 +273,23 @@ service cloud.firestore {
             && d.get('nebRegNo','').size() <= 500
             && d.get('sourceYear','') is string
             && d.get('sourceYear','').size() <= 500
+            && d.get('iemisCode','') is string
+            && d.get('iemisCode','').size() <= 20
+            && d.get('school','') is string
+            && d.get('school','').size() <= 500
+            && d.get('sourceClass','') is string
+            && d.get('sourceClass','').size() <= 80
+            && d.get('sourceSerialNo','') is string
+            && d.get('sourceSerialNo','').size() <= 30
+            && d.get('age','') is string
+            && d.get('age','').size() <= 30
+            && d.get('isTransferred','') is string
+            && d.get('isTransferred','').size() <= 80
+            && d.get('optionalSubject1','') is string
+            && d.get('optionalSubject1','').size() <= 500
+            && d.get('optionalSubject2','') is string
+            && d.get('optionalSubject2','').size() <= 500
+            && d.get('iemisCode',sid)==sid
             && d.schoolId == sid;
         }
         allow get, list: if canRead(sid);

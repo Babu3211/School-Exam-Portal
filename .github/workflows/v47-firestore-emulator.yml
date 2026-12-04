@@ -6,6 +6,8 @@ on:
       - 'v47/firestore.rules'
       - 'v47/firebase.v47.json'
       - 'scripts/test-v47-rules-emulator.mjs'
+      - 'v47/test-firestore-emulator.mjs'
+      - 'v47/firebase.emulator.json'
       - '.github/workflows/v47-firestore-emulator.yml'
   pull_request:
     branches: [smss-v47-multischool-work]
@@ -29,3 +31,6 @@ jobs:
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Run V47 tenant isolation Firestore emulator suite
         run: npx firebase-tools emulators:exec --config v47/firebase.v47.json --project v47-isolation-test --only firestore "node scripts/test-v47-rules-emulator.mjs"
+
+      - name: Run school student metadata and role boundary tests
+        run: npx firebase-tools emulators:exec --project smss-v47-emulator-tests --config v47/firebase.emulator.json --only firestore "node v47/test-firestore-emulator.mjs"

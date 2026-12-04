@@ -6,7 +6,9 @@ export const STUDENT_OPTIONAL_FIELDS=Object.freeze({
  gender:500,fatherName:500,motherName:500,section:500,
  permanentAddress:500,temporaryAddress:500,dob:500,dobAD:500,
  motherTongue:500,disabilityType:500,guardianName:500,phone:500,
- symbolNo:500,birthRegistrationNo:500,nebRegNo:500,sourceYear:500
+ symbolNo:500,birthRegistrationNo:500,nebRegNo:500,sourceYear:500,
+ // Historical IEMIS metadata; active remains the independent enrollment authority.
+ iemisCode:20,school:500,sourceClass:80,sourceSerialNo:30,age:30,isTransferred:80,optionalSubject1:500,optionalSubject2:500
 });
 export function validateStudent(input){
  if(!input||typeof input!=='object'||Array.isArray(input))throw new TypeError('Student details required');

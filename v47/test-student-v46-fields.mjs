@@ -22,3 +22,11 @@ assert.equal(columns[STUDENT_EXCEL_HEADERS.indexOf('Student IEMIS Id')],'1234567
 assert.equal(columns[STUDENT_EXCEL_HEADERS.indexOf('Father Name')],'Parent');
 assert.equal(columns[STUDENT_EXCEL_HEADERS.indexOf('Admission Number')],'');
 console.log('V47 student V46 optional-field and Excel mapping validation passed');
+
+const legacy=validateStudent({name:'Synthetic Student',class:'9',iemisCode:'300160003',school:'Synthetic School',sourceClass:'Class 9',sourceSerialNo:'0008',age:14,isTransferred:'No',optionalSubject1:'Optional Mathematics',optionalSubject2:'Computer Science',studentPortalCode:'must-not-be-stored'});
+assert.equal(legacy.sourceSerialNo,'0008');
+assert.equal(legacy.age,'14');
+assert.equal(legacy.optionalSubject2,'Computer Science');
+assert.equal(legacy.isTransferred,'No');
+assert.ok(!Object.hasOwn(legacy,'studentPortalCode'));
+console.log('PASS legacy student metadata and private portal code exclusion');
