@@ -13,78 +13,98 @@ function bmpScope(s,v) {
    && s.makerUid == v.makerUid && s.approverUid == v.approverUid
    && v.schoolId == sid && v.fiscalYear == s.fiscalYear;
 }
-function bmpDelta(s,n,k,delta,expense) {
- return delta is int && delta >= 0 && s.amounts[k] is int && n.amounts[k] is int
-   && s.amounts[k] >= 0 && n.amounts[k] == s.amounts[k]+delta
-   && n.amounts[k] <= 100000000000000
-   && (!expense || (s.limits[k] is int && n.amounts[k] <= s.limits[k]));
+// Previous slot values and limits originate in the administrator-only seed.
+// Source amounts are nonnegative integers validated in immutable monthly rules.
+// Check every resulting value and every budget cap, without repeated document
+// map access or revalidating unchanged trusted configuration on every slot.
+function bmpAdd(old,next,delta) {
+ return next is int && next == old+delta && next >= 0 && next <= 100000000000000;
+}
+function bmpSpend(old,next,delta,limit) {
+ return next is int && next == old+delta && next >= 0 && next <= limit && next <= 100000000000000;
 }
 function bmpDelta_earnings(s,n,v) {
- return n.amounts.keys().toSet() == s.amounts.keys().toSet() && n.amounts.keys().hasOnly(['basePlusGrade','incentive','dearness','headship','local','festival','dress','technical','arrears','municipalTopup','provinceTopup','schoolTopup','otherEarning'])
-  && n.amounts.keys().hasAll(['basePlusGrade','incentive','dearness','headship','local','festival','dress','technical','arrears','municipalTopup','provinceTopup','schoolTopup','otherEarning'])
-  && bmpDelta(s,n,'basePlusGrade',v.basePlusGradePaisa,true)
-  && bmpDelta(s,n,'incentive',v.earnings.get('incentive',0),true)
-  && bmpDelta(s,n,'dearness',v.earnings.get('dearness',0),true)
-  && bmpDelta(s,n,'headship',v.earnings.get('headship',0),true)
-  && bmpDelta(s,n,'local',v.earnings.get('local',0),true)
-  && bmpDelta(s,n,'festival',v.earnings.get('festival',0),true)
-  && bmpDelta(s,n,'dress',v.earnings.get('dress',0),true)
-  && bmpDelta(s,n,'technical',v.earnings.get('technical',0),true)
-  && bmpDelta(s,n,'arrears',v.earnings.get('arrears',0),true)
-  && bmpDelta(s,n,'municipalTopup',v.earnings.get('municipalTopup',0),true)
-  && bmpDelta(s,n,'provinceTopup',v.earnings.get('provinceTopup',0),true)
-  && bmpDelta(s,n,'schoolTopup',v.earnings.get('schoolTopup',0),true)
-  && bmpDelta(s,n,'otherEarning',v.earnings.get('otherEarning',0),true);
+ let old = s.amounts;
+ let next = n.amounts;
+ let caps = s.limits;
+ let d = v.earnings;
+ return next.keys().toSet() == old.keys().toSet()
+  && next.keys().hasOnly(['basePlusGrade','incentive','dearness','headship','local','festival','dress','technical','arrears','municipalTopup','provinceTopup','schoolTopup','otherEarning'])
+  && bmpSpend(old.basePlusGrade,next.basePlusGrade,v.basePlusGradePaisa,caps.basePlusGrade)
+  && bmpSpend(old.incentive,next.incentive,d.get('incentive',0),caps.incentive)
+  && bmpSpend(old.dearness,next.dearness,d.get('dearness',0),caps.dearness)
+  && bmpSpend(old.headship,next.headship,d.get('headship',0),caps.headship)
+  && bmpSpend(old.local,next.local,d.get('local',0),caps.local)
+  && bmpSpend(old.festival,next.festival,d.get('festival',0),caps.festival)
+  && bmpSpend(old.dress,next.dress,d.get('dress',0),caps.dress)
+  && bmpSpend(old.technical,next.technical,d.get('technical',0),caps.technical)
+  && bmpSpend(old.arrears,next.arrears,d.get('arrears',0),caps.arrears)
+  && bmpSpend(old.municipalTopup,next.municipalTopup,d.get('municipalTopup',0),caps.municipalTopup)
+  && bmpSpend(old.provinceTopup,next.provinceTopup,d.get('provinceTopup',0),caps.provinceTopup)
+  && bmpSpend(old.schoolTopup,next.schoolTopup,d.get('schoolTopup',0),caps.schoolTopup)
+  && bmpSpend(old.otherEarning,next.otherEarning,d.get('otherEarning',0),caps.otherEarning);
 }
 function bmpDelta_employerExpense(s,n,v) {
- return n.amounts.keys().toSet() == s.amounts.keys().toSet() && n.amounts.keys().hasOnly(['pfEmployer','pensionEmployer','ssfEmployer','insuranceEmployer','teacherInsuranceEmployer','savingsGrowthEmployer','citPensionEmployer','healthInsuranceEmployer','accidentInsuranceEmployer','gratuityEmployer','otherEmployer'])
-  && n.amounts.keys().hasAll(['pfEmployer','pensionEmployer','ssfEmployer','insuranceEmployer','teacherInsuranceEmployer','savingsGrowthEmployer','citPensionEmployer','healthInsuranceEmployer','accidentInsuranceEmployer','gratuityEmployer','otherEmployer'])
-  && bmpDelta(s,n,'pfEmployer',v.employer.get('pfEmployer',0),true)
-  && bmpDelta(s,n,'pensionEmployer',v.employer.get('pensionEmployer',0),true)
-  && bmpDelta(s,n,'ssfEmployer',v.employer.get('ssfEmployer',0),true)
-  && bmpDelta(s,n,'insuranceEmployer',v.employer.get('insuranceEmployer',0),true)
-  && bmpDelta(s,n,'teacherInsuranceEmployer',v.employer.get('teacherInsuranceEmployer',0),true)
-  && bmpDelta(s,n,'savingsGrowthEmployer',v.employer.get('savingsGrowthEmployer',0),true)
-  && bmpDelta(s,n,'citPensionEmployer',v.employer.get('citPensionEmployer',0),true)
-  && bmpDelta(s,n,'healthInsuranceEmployer',v.employer.get('healthInsuranceEmployer',0),true)
-  && bmpDelta(s,n,'accidentInsuranceEmployer',v.employer.get('accidentInsuranceEmployer',0),true)
-  && bmpDelta(s,n,'gratuityEmployer',v.employer.get('gratuityEmployer',0),true)
-  && bmpDelta(s,n,'otherEmployer',v.employer.get('otherEmployer',0),true);
+ let old = s.amounts;
+ let next = n.amounts;
+ let caps = s.limits;
+ let d = v.employer;
+ return next.keys().toSet() == old.keys().toSet()
+  && next.keys().hasOnly(['pfEmployer','pensionEmployer','ssfEmployer','insuranceEmployer','teacherInsuranceEmployer','savingsGrowthEmployer','citPensionEmployer','healthInsuranceEmployer','accidentInsuranceEmployer','gratuityEmployer','otherEmployer'])
+  && bmpSpend(old.pfEmployer,next.pfEmployer,d.get('pfEmployer',0),caps.pfEmployer)
+  && bmpSpend(old.pensionEmployer,next.pensionEmployer,d.get('pensionEmployer',0),caps.pensionEmployer)
+  && bmpSpend(old.ssfEmployer,next.ssfEmployer,d.get('ssfEmployer',0),caps.ssfEmployer)
+  && bmpSpend(old.insuranceEmployer,next.insuranceEmployer,d.get('insuranceEmployer',0),caps.insuranceEmployer)
+  && bmpSpend(old.teacherInsuranceEmployer,next.teacherInsuranceEmployer,d.get('teacherInsuranceEmployer',0),caps.teacherInsuranceEmployer)
+  && bmpSpend(old.savingsGrowthEmployer,next.savingsGrowthEmployer,d.get('savingsGrowthEmployer',0),caps.savingsGrowthEmployer)
+  && bmpSpend(old.citPensionEmployer,next.citPensionEmployer,d.get('citPensionEmployer',0),caps.citPensionEmployer)
+  && bmpSpend(old.healthInsuranceEmployer,next.healthInsuranceEmployer,d.get('healthInsuranceEmployer',0),caps.healthInsuranceEmployer)
+  && bmpSpend(old.accidentInsuranceEmployer,next.accidentInsuranceEmployer,d.get('accidentInsuranceEmployer',0),caps.accidentInsuranceEmployer)
+  && bmpSpend(old.gratuityEmployer,next.gratuityEmployer,d.get('gratuityEmployer',0),caps.gratuityEmployer)
+  && bmpSpend(old.otherEmployer,next.otherEmployer,d.get('otherEmployer',0),caps.otherEmployer);
 }
 function bmpDelta_employeeLiability(s,n,v) {
- return n.amounts.keys().toSet() == s.amounts.keys().toSet() && n.amounts.keys().hasOnly(['tax','pfEmployee','pensionEmployee','ssfEmployee','cit','savingsGrowthEmployee','citPensionEmployee','teacherInsuranceEmployee','insuranceEmployee','healthInsuranceEmployee','accidentInsuranceEmployee','loan','pfLoan','citLoan','ssfLoan','otherDeduction'])
-  && n.amounts.keys().hasAll(['tax','pfEmployee','pensionEmployee','ssfEmployee','cit','savingsGrowthEmployee','citPensionEmployee','teacherInsuranceEmployee','insuranceEmployee','healthInsuranceEmployee','accidentInsuranceEmployee','loan','pfLoan','citLoan','ssfLoan','otherDeduction'])
-  && bmpDelta(s,n,'tax',v.deductions.get('tax',0),false)
-  && bmpDelta(s,n,'pfEmployee',v.deductions.get('pfEmployee',0),false)
-  && bmpDelta(s,n,'pensionEmployee',v.deductions.get('pensionEmployee',0),false)
-  && bmpDelta(s,n,'ssfEmployee',v.deductions.get('ssfEmployee',0),false)
-  && bmpDelta(s,n,'cit',v.deductions.get('cit',0),false)
-  && bmpDelta(s,n,'savingsGrowthEmployee',v.deductions.get('savingsGrowthEmployee',0),false)
-  && bmpDelta(s,n,'citPensionEmployee',v.deductions.get('citPensionEmployee',0),false)
-  && bmpDelta(s,n,'teacherInsuranceEmployee',v.deductions.get('teacherInsuranceEmployee',0),false)
-  && bmpDelta(s,n,'insuranceEmployee',v.deductions.get('insuranceEmployee',0),false)
-  && bmpDelta(s,n,'healthInsuranceEmployee',v.deductions.get('healthInsuranceEmployee',0),false)
-  && bmpDelta(s,n,'accidentInsuranceEmployee',v.deductions.get('accidentInsuranceEmployee',0),false)
-  && bmpDelta(s,n,'loan',v.deductions.get('loan',0),false)
-  && bmpDelta(s,n,'pfLoan',v.deductions.get('pfLoan',0),false)
-  && bmpDelta(s,n,'citLoan',v.deductions.get('citLoan',0),false)
-  && bmpDelta(s,n,'ssfLoan',v.deductions.get('ssfLoan',0),false)
-  && bmpDelta(s,n,'otherDeduction',v.deductions.get('otherDeduction',0),false);
+ let old = s.amounts;
+ let next = n.amounts;
+ 
+ let d = v.deductions;
+ return next.keys().toSet() == old.keys().toSet()
+  && next.keys().hasOnly(['tax','pfEmployee','pensionEmployee','ssfEmployee','cit','savingsGrowthEmployee','citPensionEmployee','teacherInsuranceEmployee','insuranceEmployee','healthInsuranceEmployee','accidentInsuranceEmployee','loan','pfLoan','citLoan','ssfLoan','otherDeduction'])
+  && bmpAdd(old.tax,next.tax,d.get('tax',0))
+  && bmpAdd(old.pfEmployee,next.pfEmployee,d.get('pfEmployee',0))
+  && bmpAdd(old.pensionEmployee,next.pensionEmployee,d.get('pensionEmployee',0))
+  && bmpAdd(old.ssfEmployee,next.ssfEmployee,d.get('ssfEmployee',0))
+  && bmpAdd(old.cit,next.cit,d.get('cit',0))
+  && bmpAdd(old.savingsGrowthEmployee,next.savingsGrowthEmployee,d.get('savingsGrowthEmployee',0))
+  && bmpAdd(old.citPensionEmployee,next.citPensionEmployee,d.get('citPensionEmployee',0))
+  && bmpAdd(old.teacherInsuranceEmployee,next.teacherInsuranceEmployee,d.get('teacherInsuranceEmployee',0))
+  && bmpAdd(old.insuranceEmployee,next.insuranceEmployee,d.get('insuranceEmployee',0))
+  && bmpAdd(old.healthInsuranceEmployee,next.healthInsuranceEmployee,d.get('healthInsuranceEmployee',0))
+  && bmpAdd(old.accidentInsuranceEmployee,next.accidentInsuranceEmployee,d.get('accidentInsuranceEmployee',0))
+  && bmpAdd(old.loan,next.loan,d.get('loan',0))
+  && bmpAdd(old.pfLoan,next.pfLoan,d.get('pfLoan',0))
+  && bmpAdd(old.citLoan,next.citLoan,d.get('citLoan',0))
+  && bmpAdd(old.ssfLoan,next.ssfLoan,d.get('ssfLoan',0))
+  && bmpAdd(old.otherDeduction,next.otherDeduction,d.get('otherDeduction',0));
 }
 function bmpDelta_employerLiability(s,n,v) {
- return n.amounts.keys().toSet() == s.amounts.keys().toSet() && n.amounts.keys().hasOnly(['pfEmployer','pensionEmployer','ssfEmployer','insuranceEmployer','teacherInsuranceEmployer','savingsGrowthEmployer','citPensionEmployer','healthInsuranceEmployer','accidentInsuranceEmployer','gratuityEmployer','otherEmployer'])
-  && n.amounts.keys().hasAll(['pfEmployer','pensionEmployer','ssfEmployer','insuranceEmployer','teacherInsuranceEmployer','savingsGrowthEmployer','citPensionEmployer','healthInsuranceEmployer','accidentInsuranceEmployer','gratuityEmployer','otherEmployer'])
-  && bmpDelta(s,n,'pfEmployer',v.employer.get('pfEmployer',0),false)
-  && bmpDelta(s,n,'pensionEmployer',v.employer.get('pensionEmployer',0),false)
-  && bmpDelta(s,n,'ssfEmployer',v.employer.get('ssfEmployer',0),false)
-  && bmpDelta(s,n,'insuranceEmployer',v.employer.get('insuranceEmployer',0),false)
-  && bmpDelta(s,n,'teacherInsuranceEmployer',v.employer.get('teacherInsuranceEmployer',0),false)
-  && bmpDelta(s,n,'savingsGrowthEmployer',v.employer.get('savingsGrowthEmployer',0),false)
-  && bmpDelta(s,n,'citPensionEmployer',v.employer.get('citPensionEmployer',0),false)
-  && bmpDelta(s,n,'healthInsuranceEmployer',v.employer.get('healthInsuranceEmployer',0),false)
-  && bmpDelta(s,n,'accidentInsuranceEmployer',v.employer.get('accidentInsuranceEmployer',0),false)
-  && bmpDelta(s,n,'gratuityEmployer',v.employer.get('gratuityEmployer',0),false)
-  && bmpDelta(s,n,'otherEmployer',v.employer.get('otherEmployer',0),false);
+ let old = s.amounts;
+ let next = n.amounts;
+ 
+ let d = v.employer;
+ return next.keys().toSet() == old.keys().toSet()
+  && next.keys().hasOnly(['pfEmployer','pensionEmployer','ssfEmployer','insuranceEmployer','teacherInsuranceEmployer','savingsGrowthEmployer','citPensionEmployer','healthInsuranceEmployer','accidentInsuranceEmployer','gratuityEmployer','otherEmployer'])
+  && bmpAdd(old.pfEmployer,next.pfEmployer,d.get('pfEmployer',0))
+  && bmpAdd(old.pensionEmployer,next.pensionEmployer,d.get('pensionEmployer',0))
+  && bmpAdd(old.ssfEmployer,next.ssfEmployer,d.get('ssfEmployer',0))
+  && bmpAdd(old.insuranceEmployer,next.insuranceEmployer,d.get('insuranceEmployer',0))
+  && bmpAdd(old.teacherInsuranceEmployer,next.teacherInsuranceEmployer,d.get('teacherInsuranceEmployer',0))
+  && bmpAdd(old.savingsGrowthEmployer,next.savingsGrowthEmployer,d.get('savingsGrowthEmployer',0))
+  && bmpAdd(old.citPensionEmployer,next.citPensionEmployer,d.get('citPensionEmployer',0))
+  && bmpAdd(old.healthInsuranceEmployer,next.healthInsuranceEmployer,d.get('healthInsuranceEmployer',0))
+  && bmpAdd(old.accidentInsuranceEmployer,next.accidentInsuranceEmployer,d.get('accidentInsuranceEmployer',0))
+  && bmpAdd(old.gratuityEmployer,next.gratuityEmployer,d.get('gratuityEmployer',0))
+  && bmpAdd(old.otherEmployer,next.otherEmployer,d.get('otherEmployer',0));
 }
 function bmpSource(v,m,b,r,vid) {
  return m.schema == 'browser-salary-month-proposal-v1' && m.schoolId == sid
@@ -116,7 +136,7 @@ match /accounting_salary_multi_demo_vouchers/{vid} {
    return v.keys().hasOnly(['schoolId','fiscalYear','voucherId','monthId','staffId','period','makerUid','approverUid','earnings','deductions','employer','basePlusGradePaisa','netPaisa','totalCostPaisa','date','stateRevision','schema','syntheticOnly','createdAt'])
      && v.schema == 'atomic-multi-demo-voucher-v1' && v.syntheticOnly == true
      && v.createdAt == request.time && v.voucherId == vid && v.approverUid == request.auth.uid
-     && bmpScope(s,v) && bmpScope(n,v) && v.stateRevision == s.revision+1
+     && bmpScope(s,v) && v.stateRevision == s.revision+1
      && n.revision == v.stateRevision && n.lastVoucherId == vid
      && bmpSource(v,m,b,r,vid) && bspPair(v);
  }
@@ -132,7 +152,8 @@ match /accounting_salary_multi_demo_state/{kind} {
    let v = getAfter(bmpVoucherPath(vid)).data;
    let successor = {'earnings':'employerExpense','employerExpense':'employeeLiability','employeeLiability':'employerLiability','employerLiability':'earnings'}[kind];
    let after = getAfter(bmpStatePath(successor)).data;
-   return kind == s.kind && bmpScope(s,v) && bmpScope(n,v) && bmpScope(after,v)
+   return kind == s.kind && bmpScope(s,v) && after.schoolId == sid && after.kind == successor
+     // Unchanged scope and configuration are enforced by the exact diff.
      && n.diff(s).affectedKeys().hasOnly(['revision','lastVoucherId','lastDate','amounts','bankBalancePaisa'])
      && v.schema == 'atomic-multi-demo-voucher-v1' && v.syntheticOnly == true
      && v.voucherId == vid && v.createdAt == request.time && !exists(bmpVoucherPath(vid))

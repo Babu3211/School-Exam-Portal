@@ -569,6 +569,9 @@ try{
   await no(multiBatch(hd,multiVoucher,{...multiNext,[k]:{...multiNext[k],amounts:{...multiNext[k].amounts,[key]:multiNext[k].amounts[key]+1}}}));
  }
  await no(multiBatch(hd,multiVoucher,{...multiNext,earnings:{...multiNext.earnings,bankBalancePaisa:1}}));
+ await no(multiBatch(hd,multiVoucher,{...multiNext,employeeLiability:{...multiNext.employeeLiability,amounts:{...multiNext.employeeLiability.amounts,tax:multiNext.employeeLiability.amounts.tax+0.5}}}));
+ await no(multiBatch(hd,multiVoucher,{...multiNext,earnings:{...multiNext.earnings,schoolId:b}}));
+ await no(multiBatch(hd,multiVoucher,{...multiNext,earnings:{...multiNext.earnings,limits:{...multiNext.earnings.limits,basePlusGrade:99999999}}}));
  await adminSet(multiPath('earnings'),{...multiSeeds.earnings,limits:{...multiSeeds.earnings.limits,basePlusGrade:1}});
  await no(multiBatch(hd));await adminSet(multiPath('earnings'),multiSeeds.earnings);
  await yes(multiBatch(hd));
