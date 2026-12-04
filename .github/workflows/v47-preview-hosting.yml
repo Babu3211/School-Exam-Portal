@@ -174,7 +174,13 @@ jobs:
               assert marker in html, 'Deployed preview missing expected login/build marker: '+marker
           for menu in ('id="salaryMenu"','id="accountingMenu"','id="sidebarMarksEntry"','href="./school-archive.html"'):
               assert menu in html, 'Deployed unified preview missing menu: '+menu
-          assert html.count('href="./accounting/') == 46, 'Expected 46 finance menu routes'
+          assert html.count('href="./accounting/') == 44, 'Expected 44 approved finance menu routes'
+          assert html.count('href="./accounting/salary-setup-preview.html#') == 13, 'Expected 13 direct Salary routes'
+          assert html.count('href="./accounting/dashboard-preview.html#') == 31, 'Expected 31 Accounting routes'
+          assert 'href="./accounting/salary-setup-preview.html#reference-dashboard"' not in html
+          assert 'href="./accounting/salary-setup-preview.html#reference-school"' not in html
+          salary_menu=html.split('id="salaryMenu"',1)[1].split('id="accountingMenu"',1)[0]
+          assert '<details class="salary-subgroup"' not in salary_menu, 'Salary menu must be flat'
           print('PASS actual preview HTTPS login and exact build '+revision)
           PY
           echo "Verified actual preview login and exact build: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
