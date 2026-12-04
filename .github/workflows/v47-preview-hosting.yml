@@ -172,6 +172,9 @@ jobs:
           revision=os.environ['GITHUB_SHA'][:7]
           for marker in ('SMSS Exam Portal','School IEMIS ID','Email Address','id="dashboardLoginForm"','>Build '+revision+'</small>'):
               assert marker in html, 'Deployed preview missing expected login/build marker: '+marker
+          for menu in ('id="salaryMenu"','id="accountingMenu"','id="sidebarMarksEntry"','href="./school-archive.html"'):
+              assert menu in html, 'Deployed unified preview missing menu: '+menu
+          assert html.count('href="./accounting/') == 46, 'Expected 46 finance menu routes'
           print('PASS actual preview HTTPS login and exact build '+revision)
           PY
           echo "Verified actual preview login and exact build: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
@@ -235,3 +238,5 @@ jobs:
 # Retest exact source after adding the gated manual Hosting candidate; preview only.
 
 # 2026-12-03: refresh exact branch preview for final real-school role acceptance after owner-local verified 5050-document recovery, rekey and 40-account Auth recovery-material audit. Existing security, live Rules and exact HTTPS checks unchanged. No production or publication activation.
+
+# 2026-12-04: promote unified source 6d26e5d56471fa290e73070d6b6f5068837b5260 after exact-commit successful test 47307771397, including accounting, salary, isolated finance transactions and full academic Chromium eight-viewport acceptance. Preview Hosting only; no production finance activation or official marks publication. Require existing live Rules fingerprint and HTTPS exact build checks; verify both finance menus and all 46 routes in deployed HTML.

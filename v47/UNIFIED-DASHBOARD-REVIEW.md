@@ -8,3 +8,7 @@ Finance reference: ce9caafc93c6b71a09134cea7d7de528ded03228
 - Keeps compact academic login, installation, school identity and archive navigation.
 - Reconciles both sets of regression assertions; new isolated emulator workflow only. Prior test results are not evidence this combined revision passes.
 - No changes to V46, live Firebase data, Rules or billing; no production or preview deployment authorized by this branch. Finance posting and official marks publication remain subject to independent release approval. Existing separate work branches are unchanged.
+
+## Acceptance and preview promotion
+- Exact unified revision 6d26e5d56471fa290e73070d6b6f5068837b5260: all jobs passed in 47307771397; 12-topic compact sidebar fix passed at eight viewports, full academic and finance emulator browser suites passed. Synthetic data only.
+- Promote the tested code unchanged to V47 development; preview workflow only is refreshed to verify actual hosted menus. Production remains blocked by existing release gates, with no finance live posting or real marks approval. The latest finance branch has four additional salary proposal-related files under independent testing (47308653379); these are not included in this tested preview promotion.
