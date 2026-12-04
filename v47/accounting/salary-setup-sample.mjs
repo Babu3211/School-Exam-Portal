@@ -43,16 +43,27 @@ export function createSalarySetupSample({registeredStaff=null}={}){
  }
  // Reuse the validated single-month calculation; no cross-staff adjustments,
  // no persistence, no approval, and no partially returned period.
- function calculateRange({staffIds,fromMonth,toMonth,reference}){
+ function calculateRange({staffIds,fromMonth,toMonth,reference,oneTimeAllowance=null}){
   const from=monthIndex(fromMonth),to=monthIndex(toMonth);
   if(from>to||!Array.isArray(staffIds)||!staffIds.length||staffIds.length>200||new Set(staffIds).size!==staffIds.length||typeof reference!=='string'||!reference.trim()||reference.length>300)deny();
   const selectedMonths=months.slice(from,to+1),totals={basicPaisa:0,allowancePaisa:0,grossPaisa:0,deductionPaisa:0,netPaisa:0,employerContributionPaisa:0,totalEmployerCostPaisa:0};
+  if(oneTimeAllowance!==null){
+   const a=oneTimeAllowance;
+   if(!a||!['festival','dress'].includes(a.componentId)||!selectedMonths.includes(a.month)||typeof a.reference!=='string'||!a.reference.trim()||a.reference.length>300)deny();
+   if(a.componentId==='dress'&&(!Number.isSafeInteger(a.amountPaisa)||a.amountPaisa<=0)||a.componentId==='festival'&&a.amountPaisa!==undefined)deny();
+  }
   const add=(target,key,amount)=>{if(!Number.isSafeInteger(amount)||amount<0||!Number.isSafeInteger(target[key]+amount))deny();target[key]+=amount;};
   const result=staffIds.map(id=>{
    const person=staff.find(p=>p.id===id),saved=[...rows.values()].find(r=>r.profile.staffId===id);
    if(!person||!saved||saved.profile.fromMonth>fromMonth||saved.profile.toMonth<toMonth)throw Error('छानिएको कर्मचारीको सम्पूर्ण अवधिको तलब सेटिङ छैन।');
    const sum=Object.fromEntries(Object.keys(totals).map(k=>[k,0]));
-   const monthly=selectedMonths.map(month=>{const calc=calculateMonth({staffId:id,month,period:{unit:'month',fullUnits:1,paidUnits:1,reference:reference.trim()}});for(const k of Object.keys(sum))add(sum,k,calc.row[k]);return calc;});
+   const monthly=selectedMonths.map(month=>{const period={unit:'month',fullUnits:1,paidUnits:1,reference:reference.trim()};let calc=calculateMonth({staffId:id,month,period});
+    if(oneTimeAllowance?.month===month){
+     const a=oneTimeAllowance;
+     const amountPaisa=a.componentId==='dress'?a.amountPaisa:calc.row.basicPaisa+(calc.row.lines.find(l=>l.componentId==='grade')?.amountPaisa??0);
+     if(!Number.isSafeInteger(amountPaisa)||amountPaisa<=0)deny();
+     calc=calculateMonth({staffId:id,month,period,adjustments:[{componentId:a.componentId,method:'fixed',amountPaisa,reference:a.reference.trim(),prorate:false,month}]});
+    }for(const k of Object.keys(sum))add(sum,k,calc.row[k]);return calc;});
    if(sum.grossPaisa-sum.deductionPaisa!==sum.netPaisa||sum.grossPaisa+sum.employerContributionPaisa!==sum.totalEmployerCostPaisa)deny();
    for(const k of Object.keys(totals))add(totals,k,sum[k]);
    return {staffId:id,staffName:person.name,appointment:person.appointment,monthly,...sum};
