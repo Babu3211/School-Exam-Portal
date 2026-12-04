@@ -17,7 +17,8 @@ const anchor='    match /schools/{sid} {';
 assert.equal(base.split(anchor).length,2);
 const browserSalary=readFileSync(new URL('./finance-browser-salary-candidate.fragment',import.meta.url),'utf8');
 const browserAtomic=readFileSync(new URL('./finance-browser-atomic-posting-demo.fragment',import.meta.url),'utf8');
-const rules=base.replace(anchor,()=>anchor+'\n'+fragment+'\n'+browserSalary+'\n'+browserAtomic);
+const browserMulti=readFileSync(new URL('./finance-browser-multi-posting-demo.fragment',import.meta.url),'utf8');
+const rules=base.replace(anchor,()=>anchor+'\n'+fragment+'\n'+browserSalary+'\n'+browserAtomic+'\n'+browserMulti);
 // Replacement callback preserves literal Firestore $(...) path variables.
 assert.ok(rules.includes(fragment));
 const env=await initializeTestEnvironment({projectId,firestore:{host:'127.0.0.1',port:8081,rules}});
@@ -552,6 +553,30 @@ try{
  await env.withSecurityRulesDisabled(async ctx=>{assert.equal((await getDoc(doc(ctx.firestore(),atomicVoucherPath(loser.v.voucherId)))).exists(),false);n++;});
  await no(atomicBatch(hd,{...loser.v,stateRevision:3},{...finalAtomic,revision:3,lastVoucherId:loser.v.voucherId,lastDate:loser.v.date,budgetRemainingPaisa:-amt,bankBalancePaisa:-amt,expensePaisa:amt*3}));
  console.log('PASS concurrent distinct approved salary vouchers: exactly one last-budget winner, rejected voucher absent, no negative balances');
+ // Multi-component fixture uses an already approved corrected month and bank proof.
+ const multi=await monthlyHead.read(a,beVersion),multiVid=beBase;
+ const multiGroups=[["earnings",["basePlusGrade","incentive","dearness","headship","local","festival","dress","technical","arrears","municipalTopup","provinceTopup","schoolTopup","otherEarning"],"earnings","expense"],["employerExpense",["pfEmployer","pensionEmployer","ssfEmployer","insuranceEmployer","teacherInsuranceEmployer","savingsGrowthEmployer","citPensionEmployer","healthInsuranceEmployer","accidentInsuranceEmployer","gratuityEmployer","otherEmployer"],"employer","expense"],["employeeLiability",["tax","pfEmployee","pensionEmployee","ssfEmployee","cit","savingsGrowthEmployee","citPensionEmployee","teacherInsuranceEmployee","insuranceEmployee","healthInsuranceEmployee","accidentInsuranceEmployee","loan","pfLoan","citLoan","ssfLoan","otherDeduction"],"deductions","liability"],["employerLiability",["pfEmployer","pensionEmployer","ssfEmployer","insuranceEmployer","teacherInsuranceEmployer","savingsGrowthEmployer","citPensionEmployer","healthInsuranceEmployer","accidentInsuranceEmployer","gratuityEmployer","otherEmployer"],"employer","liability"]];
+ const multiPath=k=>sr+'accounting_salary_multi_demo_state/'+k,multiVP=sr+'accounting_salary_multi_demo_vouchers/'+multiVid;
+ const multiSeeds=Object.fromEntries(multiGroups.map(([kind,keys,field,type])=>[kind,{schema:'atomic-multi-demo-state-v1',syntheticOnly:true,schoolId:a,fiscalYear:'2083/84',status:'open',makerUid:'maker-1',approverUid:'head-1',kind,revision:0,lastVoucherId:'',lastDate:'',amounts:Object.fromEntries(keys.map(k=>[k,0])),limits:type==='expense'?Object.fromEntries(keys.map(k=>[k,10000000])):{},bankBalancePaisa:kind==='earnings'?10000000:0}]));
+ for(const [k,s] of Object.entries(multiSeeds))await adminSet(multiPath(k),s);
+ const multiNext=Object.fromEntries(multiGroups.map(([kind,keys,field])=>[kind,{...multiSeeds[kind],revision:1,lastVoucherId:multiVid,lastDate:'2083-09-15',amounts:Object.fromEntries(keys.map(k=>[k,k==='basePlusGrade'?multi.basePlusGradePaisa:multi[field][k]??0])),bankBalancePaisa:kind==='earnings'?10000000-multi.netPaisa:0}]));
+ const multiVoucher={schoolId:a,fiscalYear:'2083/84',voucherId:multiVid,monthId:beVersion,staffId:multi.staffId,period:multi.period,makerUid:'maker-1',approverUid:'head-1',earnings:multi.earnings,deductions:multi.deductions,employer:multi.employer,basePlusGradePaisa:multi.basePlusGradePaisa,netPaisa:multi.netPaisa,totalCostPaisa:multi.totalCostPaisa,date:'2083-09-15',stateRevision:1,schema:'atomic-multi-demo-voucher-v1',syntheticOnly:true,createdAt:serverTimestamp()};
+ function multiBatch(actor,v=multiVoucher,states=multiNext,omit=[]){const batch=writeBatch(actor);if(!omit.includes('voucher'))batch.set(doc(actor,multiVP),v);for(const [k,s] of Object.entries(states))if(!omit.includes(k))batch.set(doc(actor,multiPath(k)),s);return batch.commit();}
+ for(const k of ['voucher',...Object.keys(multiSeeds)])await no(multiBatch(hd,multiVoucher,multiNext,[k]));
+ await no(multiBatch(mk));
+ for(const bad of [{netPaisa:1},{earnings:{}},{deductions:{}},{employer:{}},{monthId:beBase},{totalCostPaisa:1},{stateRevision:2}])await no(multiBatch(hd,{...multiVoucher,...bad}));
+ for(const [k,key] of [['earnings','basePlusGrade'],['employerExpense','pfEmployer'],['employeeLiability','tax'],['employerLiability','pfEmployer']]){
+  await no(multiBatch(hd,multiVoucher,{...multiNext,[k]:{...multiNext[k],amounts:{...multiNext[k].amounts,[key]:multiNext[k].amounts[key]+1}}}));
+ }
+ await no(multiBatch(hd,multiVoucher,{...multiNext,earnings:{...multiNext.earnings,bankBalancePaisa:1}}));
+ await adminSet(multiPath('earnings'),{...multiSeeds.earnings,limits:{...multiSeeds.earnings.limits,basePlusGrade:1}});
+ await no(multiBatch(hd));await adminSet(multiPath('earnings'),multiSeeds.earnings);
+ await yes(multiBatch(hd));
+ for(const [k,s] of Object.entries(multiNext)){const actual=(await getDocFromServer(doc(hd,multiPath(k)))).data();assert.deepEqual(actual,s);n++;}
+ await no(multiBatch(hd));await no(deleteDoc(doc(hd,multiVP)));await no(getDoc(doc(db('other-maker'),multiVP)));
+ await no(setDoc(doc(hd,yp(a)+'/records/'+multiVid),{schoolId:a,amountPaisa:multi.totalCostPaisa}));
+ console.log('PASS atomic multi-component salary demo: every expense and liability slot, bank debit, missing group rollback, budget and tampering denial');
+
 
 
 

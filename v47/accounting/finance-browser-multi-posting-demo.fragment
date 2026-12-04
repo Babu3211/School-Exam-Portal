@@ -1,0 +1,151 @@
+// Isolated multi-component atomic proof. Never assemble into production.
+// Each fixed component has its own synthetic budget slot or liability slot.
+// Chain getAfter checks force all four state documents into the same commit.
+function bmpStatePath(kind) {
+ return /databases/$(database)/documents/schools/$(sid)/accounting_salary_multi_demo_state/$(kind);
+}
+function bmpVoucherPath(vid) {
+ return /databases/$(database)/documents/schools/$(sid)/accounting_salary_multi_demo_vouchers/$(vid);
+}
+function bmpScope(s,v) {
+ return s.schema == 'atomic-multi-demo-state-v1' && s.syntheticOnly == true
+   && s.schoolId == sid && s.fiscalYear == '2083/84' && s.status == 'open'
+   && s.makerUid == v.makerUid && s.approverUid == v.approverUid
+   && v.schoolId == sid && v.fiscalYear == s.fiscalYear;
+}
+function bmpDelta(s,n,k,delta,expense) {
+ return delta is int && delta >= 0 && s.amounts[k] is int && n.amounts[k] is int
+   && s.amounts[k] >= 0 && n.amounts[k] == s.amounts[k]+delta
+   && n.amounts[k] <= 100000000000000
+   && (!expense || (s.limits[k] is int && n.amounts[k] <= s.limits[k]));
+}
+function bmpDelta_earnings(s,n,v) {
+ return n.amounts.keys().toSet() == s.amounts.keys().toSet() && n.amounts.keys().hasOnly(['basePlusGrade','incentive','dearness','headship','local','festival','dress','technical','arrears','municipalTopup','provinceTopup','schoolTopup','otherEarning'])
+  && n.amounts.keys().hasAll(['basePlusGrade','incentive','dearness','headship','local','festival','dress','technical','arrears','municipalTopup','provinceTopup','schoolTopup','otherEarning'])
+  && bmpDelta(s,n,'basePlusGrade',v.basePlusGradePaisa,true)
+  && bmpDelta(s,n,'incentive',v.earnings.get('incentive',0),true)
+  && bmpDelta(s,n,'dearness',v.earnings.get('dearness',0),true)
+  && bmpDelta(s,n,'headship',v.earnings.get('headship',0),true)
+  && bmpDelta(s,n,'local',v.earnings.get('local',0),true)
+  && bmpDelta(s,n,'festival',v.earnings.get('festival',0),true)
+  && bmpDelta(s,n,'dress',v.earnings.get('dress',0),true)
+  && bmpDelta(s,n,'technical',v.earnings.get('technical',0),true)
+  && bmpDelta(s,n,'arrears',v.earnings.get('arrears',0),true)
+  && bmpDelta(s,n,'municipalTopup',v.earnings.get('municipalTopup',0),true)
+  && bmpDelta(s,n,'provinceTopup',v.earnings.get('provinceTopup',0),true)
+  && bmpDelta(s,n,'schoolTopup',v.earnings.get('schoolTopup',0),true)
+  && bmpDelta(s,n,'otherEarning',v.earnings.get('otherEarning',0),true);
+}
+function bmpDelta_employerExpense(s,n,v) {
+ return n.amounts.keys().toSet() == s.amounts.keys().toSet() && n.amounts.keys().hasOnly(['pfEmployer','pensionEmployer','ssfEmployer','insuranceEmployer','teacherInsuranceEmployer','savingsGrowthEmployer','citPensionEmployer','healthInsuranceEmployer','accidentInsuranceEmployer','gratuityEmployer','otherEmployer'])
+  && n.amounts.keys().hasAll(['pfEmployer','pensionEmployer','ssfEmployer','insuranceEmployer','teacherInsuranceEmployer','savingsGrowthEmployer','citPensionEmployer','healthInsuranceEmployer','accidentInsuranceEmployer','gratuityEmployer','otherEmployer'])
+  && bmpDelta(s,n,'pfEmployer',v.employer.get('pfEmployer',0),true)
+  && bmpDelta(s,n,'pensionEmployer',v.employer.get('pensionEmployer',0),true)
+  && bmpDelta(s,n,'ssfEmployer',v.employer.get('ssfEmployer',0),true)
+  && bmpDelta(s,n,'insuranceEmployer',v.employer.get('insuranceEmployer',0),true)
+  && bmpDelta(s,n,'teacherInsuranceEmployer',v.employer.get('teacherInsuranceEmployer',0),true)
+  && bmpDelta(s,n,'savingsGrowthEmployer',v.employer.get('savingsGrowthEmployer',0),true)
+  && bmpDelta(s,n,'citPensionEmployer',v.employer.get('citPensionEmployer',0),true)
+  && bmpDelta(s,n,'healthInsuranceEmployer',v.employer.get('healthInsuranceEmployer',0),true)
+  && bmpDelta(s,n,'accidentInsuranceEmployer',v.employer.get('accidentInsuranceEmployer',0),true)
+  && bmpDelta(s,n,'gratuityEmployer',v.employer.get('gratuityEmployer',0),true)
+  && bmpDelta(s,n,'otherEmployer',v.employer.get('otherEmployer',0),true);
+}
+function bmpDelta_employeeLiability(s,n,v) {
+ return n.amounts.keys().toSet() == s.amounts.keys().toSet() && n.amounts.keys().hasOnly(['tax','pfEmployee','pensionEmployee','ssfEmployee','cit','savingsGrowthEmployee','citPensionEmployee','teacherInsuranceEmployee','insuranceEmployee','healthInsuranceEmployee','accidentInsuranceEmployee','loan','pfLoan','citLoan','ssfLoan','otherDeduction'])
+  && n.amounts.keys().hasAll(['tax','pfEmployee','pensionEmployee','ssfEmployee','cit','savingsGrowthEmployee','citPensionEmployee','teacherInsuranceEmployee','insuranceEmployee','healthInsuranceEmployee','accidentInsuranceEmployee','loan','pfLoan','citLoan','ssfLoan','otherDeduction'])
+  && bmpDelta(s,n,'tax',v.deductions.get('tax',0),false)
+  && bmpDelta(s,n,'pfEmployee',v.deductions.get('pfEmployee',0),false)
+  && bmpDelta(s,n,'pensionEmployee',v.deductions.get('pensionEmployee',0),false)
+  && bmpDelta(s,n,'ssfEmployee',v.deductions.get('ssfEmployee',0),false)
+  && bmpDelta(s,n,'cit',v.deductions.get('cit',0),false)
+  && bmpDelta(s,n,'savingsGrowthEmployee',v.deductions.get('savingsGrowthEmployee',0),false)
+  && bmpDelta(s,n,'citPensionEmployee',v.deductions.get('citPensionEmployee',0),false)
+  && bmpDelta(s,n,'teacherInsuranceEmployee',v.deductions.get('teacherInsuranceEmployee',0),false)
+  && bmpDelta(s,n,'insuranceEmployee',v.deductions.get('insuranceEmployee',0),false)
+  && bmpDelta(s,n,'healthInsuranceEmployee',v.deductions.get('healthInsuranceEmployee',0),false)
+  && bmpDelta(s,n,'accidentInsuranceEmployee',v.deductions.get('accidentInsuranceEmployee',0),false)
+  && bmpDelta(s,n,'loan',v.deductions.get('loan',0),false)
+  && bmpDelta(s,n,'pfLoan',v.deductions.get('pfLoan',0),false)
+  && bmpDelta(s,n,'citLoan',v.deductions.get('citLoan',0),false)
+  && bmpDelta(s,n,'ssfLoan',v.deductions.get('ssfLoan',0),false)
+  && bmpDelta(s,n,'otherDeduction',v.deductions.get('otherDeduction',0),false);
+}
+function bmpDelta_employerLiability(s,n,v) {
+ return n.amounts.keys().toSet() == s.amounts.keys().toSet() && n.amounts.keys().hasOnly(['pfEmployer','pensionEmployer','ssfEmployer','insuranceEmployer','teacherInsuranceEmployer','savingsGrowthEmployer','citPensionEmployer','healthInsuranceEmployer','accidentInsuranceEmployer','gratuityEmployer','otherEmployer'])
+  && n.amounts.keys().hasAll(['pfEmployer','pensionEmployer','ssfEmployer','insuranceEmployer','teacherInsuranceEmployer','savingsGrowthEmployer','citPensionEmployer','healthInsuranceEmployer','accidentInsuranceEmployer','gratuityEmployer','otherEmployer'])
+  && bmpDelta(s,n,'pfEmployer',v.employer.get('pfEmployer',0),false)
+  && bmpDelta(s,n,'pensionEmployer',v.employer.get('pensionEmployer',0),false)
+  && bmpDelta(s,n,'ssfEmployer',v.employer.get('ssfEmployer',0),false)
+  && bmpDelta(s,n,'insuranceEmployer',v.employer.get('insuranceEmployer',0),false)
+  && bmpDelta(s,n,'teacherInsuranceEmployer',v.employer.get('teacherInsuranceEmployer',0),false)
+  && bmpDelta(s,n,'savingsGrowthEmployer',v.employer.get('savingsGrowthEmployer',0),false)
+  && bmpDelta(s,n,'citPensionEmployer',v.employer.get('citPensionEmployer',0),false)
+  && bmpDelta(s,n,'healthInsuranceEmployer',v.employer.get('healthInsuranceEmployer',0),false)
+  && bmpDelta(s,n,'accidentInsuranceEmployer',v.employer.get('accidentInsuranceEmployer',0),false)
+  && bmpDelta(s,n,'gratuityEmployer',v.employer.get('gratuityEmployer',0),false)
+  && bmpDelta(s,n,'otherEmployer',v.employer.get('otherEmployer',0),false);
+}
+function bmpSource(v,m,b,r,vid) {
+ return m.schema == 'browser-salary-month-proposal-v1' && m.schoolId == sid
+   && m.fiscalYear == v.fiscalYear && m.monthId == v.monthId && m.staffId == v.staffId
+   && m.period == v.period && bsmVersionKey(m,m.monthId) && vid == bsmMonthKey(m.staffId,m.period)
+   && m.makerUid == v.makerUid && m.approverUid == v.approverUid
+   && v.earnings == m.earnings && v.deductions == m.deductions && v.employer == m.employer
+   && v.basePlusGradePaisa == m.basePlusGradePaisa && v.netPaisa == m.netPaisa && v.totalCostPaisa == m.totalCostPaisa
+   && v.netPaisa is int && v.netPaisa > 0
+   && m.earningPaisa+m.deductionPaisa+m.employerPaisa > 0
+   && m.deductions.get('loan',0)==0 && m.deductions.get('otherDeduction',0)==0
+   && m.deductions.get('cit',0)==0 && m.employer.get('otherEmployer',0)==0
+   && b.schema == 'browser-salary-bank-evidence-v1' && b.schoolId == sid && b.fiscalYear == v.fiscalYear
+   && b.evidenceId == vid && b.monthId == m.monthId && b.staffId == m.staffId && b.period == m.period
+   && b.makerUid == v.makerUid && b.approverUid == v.approverUid
+   && b.amountPaisa == v.netPaisa && b.depositDate == v.date
+   && r.schema == 'browser-salary-bank-evidence-review-v1' && r.schoolId == sid
+   && r.fiscalYear == v.fiscalYear && r.evidenceId == vid && r.monthId == m.monthId
+   && r.makerUid == v.makerUid && r.approverUid == v.approverUid && r.decision == 'approve';
+}
+match /accounting_salary_multi_demo_vouchers/{vid} {
+ function validVoucher() {
+   let v = request.resource.data;
+   let m = get(bsmPath(v.monthId)).data;
+   let b = get(bsePath(vid)).data;
+   let r = get(/databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_bank_evidence_reviews/$(vid)).data;
+   let s = get(bmpStatePath('earnings')).data;
+   let n = getAfter(bmpStatePath('earnings')).data;
+   return v.keys().hasOnly(['schoolId','fiscalYear','voucherId','monthId','staffId','period','makerUid','approverUid','earnings','deductions','employer','basePlusGradePaisa','netPaisa','totalCostPaisa','date','stateRevision','schema','syntheticOnly','createdAt'])
+     && v.schema == 'atomic-multi-demo-voucher-v1' && v.syntheticOnly == true
+     && v.createdAt == request.time && v.voucherId == vid && v.approverUid == request.auth.uid
+     && bmpScope(s,v) && bmpScope(n,v) && v.stateRevision == s.revision+1
+     && n.revision == v.stateRevision && n.lastVoucherId == vid
+     && bmpSource(v,m,b,r,vid) && bspPair(v);
+ }
+ allow create: if loggedIn() && validVoucher();
+ allow get: if bspReader(resource.data);
+ allow list, update, delete: if false;
+}
+match /accounting_salary_multi_demo_state/{kind} {
+ function validUpdate() {
+   let s = resource.data;
+   let n = request.resource.data;
+   let vid = n.lastVoucherId;
+   let v = getAfter(bmpVoucherPath(vid)).data;
+   let successor = {'earnings':'employerExpense','employerExpense':'employeeLiability','employeeLiability':'employerLiability','employerLiability':'earnings'}[kind];
+   let after = getAfter(bmpStatePath(successor)).data;
+   return kind == s.kind && bmpScope(s,v) && bmpScope(n,v) && bmpScope(after,v)
+     && n.diff(s).affectedKeys().hasOnly(['revision','lastVoucherId','lastDate','amounts','bankBalancePaisa'])
+     && v.schema == 'atomic-multi-demo-voucher-v1' && v.syntheticOnly == true
+     && v.voucherId == vid && v.createdAt == request.time && !exists(bmpVoucherPath(vid))
+     && v.approverUid == request.auth.uid && s.revision is int && s.revision >= 0 && s.revision < 10000000
+     && v.stateRevision == s.revision+1 && n.revision == v.stateRevision
+     && after.revision == v.stateRevision && after.lastVoucherId == vid
+     && n.lastDate == v.date && (s.lastDate == '' || n.lastDate >= s.lastDate)
+     && (kind == 'earnings'
+        ? s.bankBalancePaisa is int && n.bankBalancePaisa is int && n.bankBalancePaisa == s.bankBalancePaisa-v.netPaisa && n.bankBalancePaisa >= 0 && bmpDelta_earnings(s,n,v)
+        : n.bankBalancePaisa == s.bankBalancePaisa && (kind == 'employerExpense' ? bmpDelta_employerExpense(s,n,v) : kind == 'employeeLiability' ? bmpDelta_employeeLiability(s,n,v) : kind == 'employerLiability' && bmpDelta_employerLiability(s,n,v)))
+     && bspOpen() && bspStaff(v.staffId);
+ }
+ allow update: if loggedIn() && validUpdate();
+ allow get: if bspReader(resource.data);
+ allow create, delete, list: if false;
+}
