@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {reviewSparkFinanceCapacity,SPARK_STANDARD_LIMITS,FINANCE_PLANNING_LIMITS,planSparkPayrollDay,INITIAL_FINANCE_PILOT_SCHOOLS,DIRECT_MONTHLY_PLANNING_FLOOR} from './finance-spark-capacity.mjs';
+import {reviewSparkFinanceCapacity,SPARK_STANDARD_LIMITS,FINANCE_PLANNING_LIMITS,planSparkPayrollDay,INITIAL_FINANCE_PILOT_SCHOOLS,DIRECT_MONTHLY_PLANNING_FLOOR,DIRECT_FULL_DEMO_PLANNING_FLOOR} from './finance-spark-capacity.mjs';
 const vector=(reads=0,writes=0,deletes=0,storageBytes=0)=>({reads,writes,deletes,storageBytes});
 const now='2026-12-01T12:15:00.000Z',usage={projectId:'smss-exam-portal-v47',edition:'standard',plan:'spark',observedAt:'2026-12-01T12:00:00.000Z',sourceReference:'Synthetic console observation',counts:vector(10000,5000,100,100000000)};
 const w={schoolId:'000000001',operationId:'ordinary-review',count:10,maxAttempts:2,unitCost:vector(30,12,0,4096),measurementReference:'Synthetic bounded review budget'};
@@ -32,3 +32,14 @@ no(()=>planSparkPayrollDay({...pilot,pilotSchoolLimit:31}));no(()=>planSparkPayr
 no(()=>planSparkPayrollDay({...pilot,usage:{...pilot.usage,observedAt:'2026-12-01T10:00:00.000Z'}}));
 eq(expanded.liveQuotaVerified,false);eq(expanded.quotaReserved,false);
 console.log('PASS '+n+' shared Spark capacity, academic reserve, stale usage, retries and no-authorization assertions');
+
+const fullDemo=monthly.map(w=>({...w,operationId:'monthly-payroll-full-demo',unitCost:vector(600,43,0,100000)}));
+eq(DIRECT_FULL_DEMO_PLANNING_FLOOR.writes,10+14*2+5);
+const fullPlan=planSparkPayrollDay({...pilot,workloads:fullDemo});
+eq(fullPlan.scheduledStaff,55);eq(fullPlan.deferredStaff,45);eq(fullPlan.projected.reads,35000);eq(fullPlan.accounting.writes,2365);
+const fullRetry=planSparkPayrollDay({...pilot,workloads:fullDemo.map(w=>({...w,maxAttempts:2}))});eq(fullRetry.scheduledStaff,27);eq(fullRetry.projected.reads,34400);
+no(()=>planSparkPayrollDay({...pilot,workloads:[{...fullDemo[0],unitCost:vector(599,43,0,100000)}]}));
+no(()=>planSparkPayrollDay({...pilot,workloads:[{...fullDemo[0],unitCost:vector(600,42,0,100000)}]}));
+no(()=>planSparkPayrollDay({...pilot,workloads:[{...fullDemo[0],operationId:'monthly-payroll-production'}]}));
+eq(fullPlan.schoolActivationAuthorized,false);eq(fullPlan.executionAllowed,false);
+console.log('PASS full demo payroll, fourteen fund evidence pairs and atomic posting capacity floor; not measured usage or activation');

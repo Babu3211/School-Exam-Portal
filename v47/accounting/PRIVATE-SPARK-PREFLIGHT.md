@@ -15,3 +15,6 @@ The same optional offline preflight now supports `--payroll-pilot` using fresh o
 
     node v47/accounting/finance-private-capacity-preflight.mjs --payroll-pilot < /private/path/pilot-evidence.json
 
+
+### Full demo payroll capacity scenario
+For the existing private `--payroll-pilot` review, `operationId: monthly-payroll-full-demo` selects the provisional 600-read/43-write planning floor per staff-period, per attempt (10 monthly/review/bank writes + 28 fund evidence/review writes + 5 multi-component atomic demo writes). The earlier `monthly-payroll` floor remains valid only for its narrower scope. These are engineering estimates, not observed usage or proof the multi-component rules pass. Actual measured conservative costs and realistic storage/index estimates must be supplied; use higher costs when warranted. Initial salary settings, corrections, fund settlement posting and ordinary accounting are excluded and need separate budget. No automatic activation or posting.

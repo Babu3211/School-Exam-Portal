@@ -72,11 +72,18 @@ export const INITIAL_FINANCE_PILOT_SCHOOLS=15;
 // measured/conservative unit costs including session reads, retry allowance,
 // storage and any additional operations. Fund/ledger posting is not included.
 export const DIRECT_MONTHLY_PLANNING_FLOOR=Object.freeze({reads:120,writes:10,deletes:0,storageBytes:1});
+// Full demo workflow floor: 10 monthly/review/bank writes, 28 writes for
+// fourteen fund evidence/review pairs, five multi-component posting writes.
+// 600 reads is a deliberately conservative provisional estimate, not telemetry.
+// Excludes initial salary settings, corrections, fund settlement posting,
+// retries beyond maxAttempts, ordinary accounting and index/storage overhead.
+export const DIRECT_FULL_DEMO_PLANNING_FLOOR=Object.freeze({reads:600,writes:43,deletes:0,storageBytes:1});
+const pilotFloors=Object.freeze({'monthly-payroll':DIRECT_MONTHLY_PLANNING_FLOOR,'monthly-payroll-full-demo':DIRECT_FULL_DEMO_PLANNING_FLOOR});
 export function planSparkPayrollDay({usage,academicReserve,workloads,now,pilotSchoolLimit=INITIAL_FINANCE_PILOT_SCHOOLS}){
  if(!Number.isSafeInteger(pilotSchoolLimit)||pilotSchoolLimit<1||pilotSchoolLimit>30)deny();
  // Validate the complete request including stale evidence, duplicates and overflow.
  const full=reviewSparkFinanceCapacity({usage,academicReserve,workloads,now});
- if(new Set(workloads.map(w=>w.schoolId)).size!==workloads.length||workloads.some(w=>w.operationId!=='monthly-payroll'||fields.some(k=>w.unitCost[k]<DIRECT_MONTHLY_PLANNING_FLOOR[k])))deny();
+ if(new Set(workloads.map(w=>w.schoolId)).size!==workloads.length||workloads.some(w=>!Object.hasOwn(pilotFloors,w.operationId)||fields.some(k=>w.unitCost[k]<pilotFloors[w.operationId][k])))deny();
  const baseline=Object.fromEntries(fields.map(k=>[k,add(usage.counts[k],academicReserve[k])]));
  const remaining=Object.fromEntries(fields.map(k=>[k,Math.max(0,FINANCE_PLANNING_LIMITS[k]-baseline[k])]));
  const baselineBlocked=fields.some(k=>baseline[k]>FINANCE_PLANNING_LIMITS[k]);
