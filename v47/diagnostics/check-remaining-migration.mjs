@@ -3,6 +3,7 @@
 // require projection review; differences are not automatically data loss.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {planStudentLegacyFieldRepair,selfTestStudentLegacyFieldRepair} from './student-legacy-field-repair-plan.mjs';
 const source='exam-portal-smss-95016',target='smss-exam-portal-v47',sid='300160003';
 const str=x=>({stringValue:x}),scalar=x=>x?.stringValue,active=x=>x?.booleanValue===true;
 const stable=x=>Array.isArray(x)?x.map(stable):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])])):x;
@@ -69,6 +70,7 @@ function rolesReview(s,t,assignments){
  return out;
 }
 function selfTest(){
+ selfTestStudentLegacyFieldRepair();
  assert.deepEqual(compare(new Map([['a',{name:str('नाम')}],['b',{}]]),new Map([['a',{name:str('नाम'),schoolId:str(sid)}],['c',{}]])),{source:2,target:2,sameId:1,allOriginalFieldsPreserved:1,changedOrMissingFields:0,missingId:1,targetOnly:1});
  const s=new Map([['a',{uid:str('a'),active:{booleanValue:true},roles:{arrayValue:{values:[str('subject_teacher'),str('viewer')]}}}]]);
  assert.equal(rolesReview(s,new Map(),new Map()).activeSourceMissingMembership,1);
@@ -124,6 +126,7 @@ async function main(){
    }
    console.log('COLLECTION COMPARISON '+name+': '+JSON.stringify(result[name]));
    if(name==='students'||name==='staff')console.log('FIELD COVERAGE '+name+': '+JSON.stringify(fieldReview(s,t,name==='students'?studentKeys:staffKeys,name==='students'?aliases:{})));
+   if(name==='students')console.log('STUDENT ADDITIVE REPAIR PLAN: '+JSON.stringify(planStudentLegacyFieldRepair({schoolId:sid,source:s,target:t}).summary));
   }catch(e){blocked.push(name);console.log('COLLECTION BLOCKED '+name+': '+(/^HTTP [0-9]{3}$/.test(e.message)?e.message:'scope or inventory guard'))}
  }
  try{
