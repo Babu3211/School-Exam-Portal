@@ -65,6 +65,19 @@ function band(label){const tbody=document.createElement('tbody'),tr=document.cre
 masterTable.append(head,band('सरकारी तहगत तलबमान'),scaleBody,band('नियुक्ति प्रकारअनुसार निश्चित तलब'),categoryBody);masterWrap.append(masterTable);
 scaleWrap.remove();categoryWrap.remove();masterBody.prepend(masterWrap);
 const referencePanel=document.createElement('section');referencePanel.id='referenceSalaryScalePanel';masterBody.prepend(referencePanel);mountReferenceScaleTable(referencePanel);
+// A single visible scale table at a time. The reference catalogue is not
+// equivalent to the verified salary scale used by the calculation engine.
+const scaleModeBar=document.createElement('div');scaleModeBar.className='actions';scaleModeBar.id='salaryScaleMode';
+const referenceMode=document.createElement('button'),officialMode=document.createElement('button');
+referenceMode.type=officialMode.type='button';referenceMode.textContent='सन्दर्भ स्केल (१५)';officialMode.textContent='सरकारी तथा नियुक्ति स्केल';
+scaleModeBar.append(referenceMode,officialMode);masterBody.prepend(scaleModeBar);
+function setScaleMode(mode){
+ const official=mode==='official';
+ referencePanel.hidden=official;masterWrap.hidden=!official;el('scaleRevisionPanel').hidden=!official;el('psCategoryTemplates').hidden=!official;
+ referenceMode.setAttribute('aria-pressed',String(!official));officialMode.setAttribute('aria-pressed',String(official));
+ if(official){el('scaleRevisionPanel').open=true;el('psCategoryTemplates').open=true;}
+}
+referenceMode.addEventListener('click',()=>setScaleMode('reference'));officialMode.addEventListener('click',()=>setScaleMode('official'));setScaleMode('reference');
 el('salaryColumnControls').hidden=true;
 master.parentElement.insertBefore(el('salaryNavToggle'),master);master.parentElement.insertBefore(el('salarySubmenu'),master);
 const panel=el('simpleMonthly');panel.hidden=false;
@@ -195,7 +208,7 @@ function salaryView(view,scroll=true){
  if(!button)return;
  if(location.hash.slice(1)!==view)history.replaceState(null,'',location.pathname+location.search+'#'+view);
  const isReference=['reference-dashboard','reference-import','reference-school'].includes(view);referenceArea.hidden=true;backupArea.hidden=true;
- if(view==='reference-backup'){workspace.dataset.salaryPage='backup';toggleNav(false);for(const b of visibleRoutes.values())b.setAttribute('aria-pressed',String(b===button));button.closest('details').open=true;sampleReports.hide();backupArea.hidden=false;backupArea.append(referencePanel);if(scroll)backupArea.scrollIntoView({block:'start'});return;}
+ if(view==='reference-backup'){workspace.dataset.salaryPage='backup';toggleNav(false);for(const b of visibleRoutes.values())b.setAttribute('aria-pressed',String(b===button));button.closest('details').open=true;sampleReports.hide();backupArea.hidden=false;referencePanel.hidden=false;backupArea.append(referencePanel);if(scroll)backupArea.scrollIntoView({block:'start'});return;}
  if(isReference){workspace.dataset.salaryPage='reference';toggleNav(false);for(const b of salaryMenu.querySelectorAll('button[data-salary-view]'))b.setAttribute('aria-pressed',String(b===button));button.closest('details').open=true;sampleReports.hide();renderReferencePage(view);if(scroll)referenceArea.scrollIntoView({block:'start'});return;}
  const isReport=sampleReports.supports(view),isFund=view.startsWith('restricted-'),isScale=['scale','category','scale-history'].includes(view),isMonthly=view==='monthly',isIndividual=['paid-period','monthly-advance','monthly-festival','monthly-dress','monthly-arrears'].includes(view);workspace.dataset.salaryPage=isReport?'report':isFund?'fund':isScale?'scale':isMonthly?'monthly':isIndividual?'individual':'staff';toggleNav(false);el('salaryCalculationHeading').textContent=isIndividual?(view==='paid-period'?'Partial Days — दिन मिलान':view==='monthly-advance'?'Advance Deduction — पेश्की कट्टी':'Individual Salary — व्यक्तिगत मिलान'):'Salary Calculation — तलब हिसाब';
  for(const b of salaryMenu.querySelectorAll('button[data-salary-view]'))b.setAttribute('aria-pressed',String(b===button));
@@ -213,7 +226,7 @@ function salaryView(view,scroll=true){
  if(row){row.classList.add('salary-component-selected');if(scroll)row.scrollIntoView({block:'center'});}else if(scroll)el('psComponentCatalog').scrollIntoView({block:'start'});
  return;
  }
- if(view==='scale'||view==='category'){masterBody.prepend(referencePanel);el('scaleRevisionPanel').open=true;el('psCategoryTemplates').open=true;if(scroll)master.scrollIntoView({block:'start'});return;}
+ if(['scale','category','scale-history'].includes(view)){scaleModeBar.after(referencePanel);setScaleMode(view==='scale'?'reference':'official');if(scroll)(view==='scale-history'?el('scaleRevisionHistory'):master).scrollIntoView({block:'start'});return;}
  const pair=salarySections[view];if(!pair)return;
  const parent=el(pair[0]),target=el(pair[1]);parent.open=true;if(isMonthly)loadPeriodStaff();if(isIndividual)loadMonthlyStaff();if(target.tagName==='DETAILS')target.open=true;
  if(view==='scale-history')target.closest('details').open=true;
