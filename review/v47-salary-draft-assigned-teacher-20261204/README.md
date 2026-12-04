@@ -1,0 +1,8 @@
+# Exact assigned-teacher Salary Draft activation packet (not deployed)
+The actual read-only evidence 47352340647 found one enabled school admin, no finance grants, no assignment and no control at school 300160003. Previous two-admin candidate is replaced by this tested candidate at 03895d35096c9b5a2ca246993b65bcfe20bb30be (CI 47354991813). PR #137 development integration still subject to its checks. This packet does not change live Firebase.
+ 
+1. Confirm explicit owner-selected existing active teacher (maker) and existing active school admin (reviewer), both with enabled Auth and different UIDs. Never promote a teacher to school admin or select a person by guess.
+2. Check live academic Rules match blob 1933b4ed308e780b5c63db5fa2717395a40d29f3 and indexes b8a3adf487e9bfa255e7fd06b7b0084bc71053a7; confirm quota and private backup/rollback evidence. Keep Spark.
+3. Review and explicitly authorize exact candidate Rules 346bcb216def82a59d10324db6c401bf7e03da10 and index 1215325722c720586d685b6f1b3197e2d7159a4d. This packet cannot authorize or perform deployment.
+4. Privileged operator records only the approved pair below school 300160003: accountant/approver grants, one assignment, one CLOSED control. The included pure planner refuses pre-existing finance records; no client-side grant changes. Use private operator context; do not publish real UIDs, emails or records in GitHub.
+5. Verify exact new rules/indexes and hosted build, separately approve opening the control. Test real authorized users, ordinary teacher/Viewer denial, and no cross-school access. No actual salary financial approval, posting, payment or remittance allowed.
