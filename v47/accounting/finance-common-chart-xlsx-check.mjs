@@ -33,13 +33,19 @@ try{
  w.URL.createObjectURL=()=> 'blob:chart-'+(++made);w.URL.revokeObjectURL=()=>{revoked++;};
  const ui=mountCommonChartDemo({root,verifiedSession:async()=>session,loadSnapshot:async()=>({year,syntheticOnly:true})});
  await ui.show();assert.equal(root.querySelectorAll('a[download]').length,3);
+ const form=root.querySelector('form');
+ assert.equal(form.querySelectorAll('input[required]').length,5);
+ assert.equal(form.checkValidity(),false);
+ // Mocked file getters do not populate jsdom's internal FileList used for native validation.
+ // Exercise the submit handler explicitly; leave production required-field validation intact.
+ const submitMockFiles=()=>assert.equal(form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true})),false);
  for(const k of ['mappingFile','budgetFile'])Object.defineProperty(root.querySelector('[name='+k+']'),'files',{value:[files[k]],configurable:true});
  for(const k of ['classificationReference','budgetReference','accountingBasisReference'])root.querySelector('[name='+k+']').value=files[k];
- root.querySelector('form').requestSubmit();
+ submitMockFiles();
  for(let i=0;i<100&&!root.textContent.includes('सेटअप समीक्षा तयार भयो');i++)await new Promise(r=>setTimeout(r,20));
  assert.match(root.textContent,/मिलेका शीर्षक: 4/);assert.match(root.textContent,/00001/);assert.match(root.textContent,/आधिकारिक प्रमाणीकरण तथा स्वीकृति बाँकी/);
  root.querySelector('[name=budgetReference]').dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal(root.querySelector('table'),null);
- session={...session,schoolId:'000000002'};root.querySelector('form').requestSubmit();
+ session={...session,schoolId:'000000002'};submitMockFiles();
  for(let i=0;i<100&&!root.textContent.includes('सेटअप वा अनुमति मिलेन');i++)await new Promise(r=>setTimeout(r,20));
  assert.match(root.textContent,/सेटअप वा अनुमति मिलेन/);
  ui.reset();assert.equal(root.querySelector('form').hidden,true);assert.equal(revoked,3);uiDom.window.close();
