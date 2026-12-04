@@ -42,9 +42,10 @@ export async function saveVerifiedCompleteClassDraft({
      actor.uid!==identity.uid||actor.role!=='school_admin'||actor.active!==true||
      actor.schoolId!==identity.schoolId)throw Error('School Admin session changed; nothing saved');
  };
- if(!source){
-  const ready=await tryReadyClassDraftSave({db,api,actor,schoolId,classId,subjectId,examId,drafts,expectedRevision,loadedContext,check,postCommitError:(planned,cause)=>new ClassDraftPostSaveReviewError({revision:planned.data.revision,rosterCount:planned.rosterCount,cause})});
+ if(!source||loadedContext?.electiveStudentIds){
+  const ready=await tryReadyClassDraftSave({db,api,actor,schoolId,classId,subjectId,examId,drafts,expectedRevision,loadedContext,reviewedTeacher:source,check,postCommitError:(planned,cause)=>new ClassDraftPostSaveReviewError({revision:planned.data.revision,rosterCount:planned.rosterCount,cause})});
   if(ready)return ready;
+  if(source)throw Error('Verified elective copy requires ready roster');
  }
  const ref=(collection,id)=>api.doc(db,'schools',schoolId,collection,id);
  const id=completeClassDraftId({classId,subjectId,examId});

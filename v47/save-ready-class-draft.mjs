@@ -5,11 +5,11 @@ import {readElectiveDraftCatalogue,recheckElectiveDraftRoster} from './elective-
 // unchanged. No official mark write or publication.
 import {compactDraftRoster,sameDraftRoster} from './draft-roster-source.mjs';
 import {completeClassDraftId,prepareCompleteClassDraft} from './complete-class-draft-document.mjs';
-import {prepareTeacherClassDraft} from './teacher-class-draft.mjs';
+import {prepareTeacherClassDraft,verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
 
-export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subjectId,examId,drafts,expectedRevision,loadedContext=null,check,postCommitError}){
+export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subjectId,examId,drafts,expectedRevision,loadedContext=null,reviewedTeacher=null,check,postCommitError}){
  // Do not introduce a cache-based decision for production. Existing SDK mocks
  // without a server read retain the legacy path.
  if(typeof api.getDocFromServer!=='function'){
@@ -36,6 +36,7 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
  // Explicit opt-in from a verified elective display; no fallback to a full class.
  const elective=pinned?.electiveStudentIds!==undefined;
  if(elective&&(!Array.isArray(pinned.electiveStudentIds)||!pinned.electiveStudentIds.length||new Set(pinned.electiveStudentIds).size!==pinned.electiveStudentIds.length))throw Error('Invalid loaded elective roster');
+ if(reviewedTeacher!==null&&(!elective||actor.role!=='school_admin'||expectedRevision!==0||!pinned))throw Error('Reviewed elective copy requires pinned create-only Admin Draft');
  const catalogue=elective?await readElectiveDraftCatalogue({db,api,schoolId,classId,check}):null;
  const uid=actor.uid,role=actor.role,teacher=role==='teacher';
  const target=teacher?ref('teacher_mark_drafts',uid,'class_drafts',id):ref('class_mark_drafts',id);
@@ -83,6 +84,15 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
    if(!sameMarkJson(current.elective.studentIds,pinned.electiveStudentIds))throw Error('Loaded elective roster changed; reload');
   }
   if(pinned)planned=prepare(current);
+  if(reviewedTeacher!==null){
+   const teacherUid=reviewedTeacher.teacherUid;
+   const [member,duty,source]=await Promise.all([tx.get(ref('members',teacherUid)),tx.get(ref('teacher_assignments',schoolId+':'+teacherUid+':'+classId+':'+subjectId)),tx.get(ref('teacher_mark_drafts',teacherUid,'class_drafts',id))]);check();
+   const m=member.data(),d=duty.data(),stored=source.data();
+   if(!member.exists()||m?.uid!==teacherUid||m.schoolId!==schoolId||m.role!=='teacher'||m.active!==true||!duty.exists()||d?.uid!==teacherUid||d.schoolId!==schoolId||d.classId!==classId||d.subjectId!==subjectId||d.active!==true||!source.exists()||stored?.revision!==reviewedTeacher.revision||!sameMarkJson(reviewedTeacher.components,validateConfiguredMarkComponents(current.settings,{schoolId,classId,subjectId,examId})))throw Error('Reviewed Teacher Draft or assignment changed');
+   const verified=verifyStoredTeacherClassDraft({actor:{uid:teacherUid,schoolId,role:'teacher',active:true},schoolId,classId,subjectId,examId,settings:current.settings,expectedStudentIds:current.elective.studentIds,stored});
+   const ordered=[...verified.entries].sort((a,b)=>a.studentId<b.studentId?-1:a.studentId>b.studentId?1:0);
+   if(current.prior.exists()||!sameMarkJson(ordered,planned.data.entries))throw Error('Existing Admin Draft retained or reviewed Teacher marks changed');
+  }
   checkPrior(current.prior);check();
   tx.set(target,{...planned.data,updatedAt:api.serverTimestamp()});
   committedContext=current;

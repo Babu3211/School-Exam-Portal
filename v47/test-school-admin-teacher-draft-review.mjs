@@ -290,3 +290,34 @@ console.log('PASS same-page explicit Admin private review wiring, matching draft
  await assert.rejects(loadSchoolAdminTeacherDraftReview(f.args),/incomplete/i);
  console.log('PASS Admin elective Teacher Draft read-only review and unresolved/stale selection guards');
 }
+
+{
+ const f=fixture(),root='schools/'+schoolId;
+ f.data.get(root).rosterManifestMode='ready';
+ f.data.set(root+'/class_roster_manifests/'+classId,{schoolId,classId,version:7,ids:studentIds});
+ f.data.get(root+'/subjects/'+subjectId).name='Optional II Computer';
+ f.data.set(root+'/subjects/other',{schoolId,class:classId,active:true,name:'Optional II Other'});
+ for(const id of studentIds)f.data.get(root+'/students/'+id).optionalSubject2=id==='s3'?'Optional II Other':'Optional II Computer';
+ const stored=f.data.get(draftPath);stored.entries=stored.entries.slice(0,2);stored.rosterCount=2;
+ f.args.api.getDocFromServer=f.args.api.getDoc;
+ const studentsRead=f.args.api.getDocs;
+ f.args.api.getDocsFromServer=async q=>q[0]===root+'/subjects'?{docs:[...f.data].filter(([p])=>p.startsWith(root+'/subjects/')).map(([p,data])=>({id:p.split('/').at(-1),data:()=>structuredClone(data)})).sort((a,b)=>a.id.localeCompare(b.id))}:studentsRead(q);
+ const result=await loadSchoolAdminTeacherDraftReview(f.args);
+ assert.deepEqual(result.electiveCopyContext,{rosterVersion:7,components:settings.components,electiveStudentIds:['s1','s2']});
+ const {compareAdminDraftToTeacherReview}=await import('./school-admin-teacher-draft-review.mjs');
+ assert.equal(compareAdminDraftToTeacherReview(result,null).copyAllowed,true);
+ let writes=0;
+ f.args.api.serverTimestamp=()=>({seconds:2});
+ f.args.api.runTransaction=async fn=>{const pending=[];const res=await fn({get:f.args.api.getDoc,set:(p,d)=>pending.push([p,d])});for(const [p,d] of pending){f.data.set(p,d);writes++}return res};
+ const {saveVerifiedCompleteClassDraft}=await import('./save-verified-class-draft.mjs');
+ const args={...f.args,drafts:result.entries.map(e=>({studentId:e.studentId,isAbsent:e.isAbsent,values:e.values})),loadedContext:result.electiveCopyContext,reviewedTeacher:{teacherUid,revision:result.revision,components:result.components}};
+ const original=structuredClone(stored);
+ const copied=await saveVerifiedCompleteClassDraft(args);
+ assert.equal(copied.rosterCount,2);assert.equal(copied.officialMarksWritten,false);assert.equal(writes,1);
+ assert.deepEqual(f.data.get(draftPath),original);
+ await assert.rejects(saveVerifiedCompleteClassDraft(args),/Existing|revision/i);assert.equal(writes,1);
+ f.data.delete(root+'/class_mark_drafts/'+draftId);
+ f.data.get(draftPath).revision++;
+ await assert.rejects(saveVerifiedCompleteClassDraft(args),/Teacher Draft/);assert.equal(writes,1);
+ console.log('PASS create-only elective Teacher to Admin Draft transaction, no overwrite, stale revision rejection');
+}

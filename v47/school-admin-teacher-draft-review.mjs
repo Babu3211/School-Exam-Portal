@@ -1,3 +1,4 @@
+import {loadDraftRoster} from './draft-roster-source.mjs';
 import {electiveSlotForSubject} from './elective-roster-review.mjs';
 import {readElectiveSubjectRoster} from './elective-roster-display.mjs';
 // School Admin can review one teacher's complete-class DRAFT only.
@@ -121,13 +122,23 @@ export async function loadSchoolAdminTeacherDraftReview({
   throw Error('Teacher Draft revision or marks changed during Review');
  await verifyDuty();
  check();
+ let electiveCopyContext=null;
+ if(isElective){
+  const registry=await readDocument('schools/'+schoolId);
+  if(registry?.rosterManifestMode==='ready'){
+   const manifest=await loadDraftRoster({db,api,actor,schoolId,classId});check();
+   if(manifest.mode!=='ready'||!sameMarkJson(manifest.studentIds,[...roster.fullStudents.map(s=>s.id)].sort()))throw Error('Class manifest changed during Teacher Draft Review');
+   electiveCopyContext={rosterVersion:manifest.version,components:structuredClone(settings.components),electiveStudentIds:[...roster.studentIds]};
+   await verifyDuty();check();
+  }
+ }
  const byStudent=new Map(roster.students.map(student=>[student.id,student]));
  const entries=verified.entries.map(entry=>Object.freeze({
   ...entry,values:entry.values?Object.freeze({...entry.values}):null,
   studentName:studentDisplayName(byStudent.get(entry.studentId)??{id:entry.studentId})
  }));
  return Object.freeze({found:true,schoolId,teacherUid,classId,subjectId,examId,
-  subjectName:duty.subjectName,electiveReview:isElective,rosterCount:roster.count,revision:verified.revision,
+  subjectName:duty.subjectName,electiveReview:isElective,electiveCopyContext,rosterCount:roster.count,revision:verified.revision,
   components:Object.freeze(components),entries:Object.freeze(entries),
   reviewOnly:true,officialMarksWritten:false,publicationAllowed:false});
 }
@@ -136,7 +147,7 @@ export async function loadSchoolAdminTeacherDraftReview({
 // revision. This is never authorization to replace a previously saved Draft.
 export function compareAdminDraftToTeacherReview(review,stored){
  if(review?.found!==true||review.reviewOnly!==true||review.publicationAllowed!==false||!Array.isArray(review.entries)||review.entries.length!==review.rosterCount)throw Error('Verified Teacher Draft required');
- if(stored===null)return Object.freeze({exists:false,valid:true,copyAllowed:review.electiveReview!==true});
+ if(stored===null)return Object.freeze({exists:false,valid:true,copyAllowed:review.electiveReview!==true||!!review.electiveCopyContext});
  const {schoolId,classId,subjectId,examId}=review;
  const scope={schoolId,classId,subjectId,examId};
  const id=completeClassDraftId(scope);
