@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/v47-settings-review-sheet.yml'
       - 'v47/diagnostics/three-term-settings-coverage.mjs'
+      - 'v47/diagnostics/later-term-history-evidence.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,3 +38,10 @@ jobs:
         run: |
           node v47/diagnostics/three-term-settings-coverage.mjs --self-test
           node v47/diagnostics/three-term-settings-coverage.mjs
+
+      - name: Review later term historical component evidence without creating Settings
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          node v47/diagnostics/later-term-history-evidence.mjs --self-test
+          node v47/diagnostics/later-term-history-evidence.mjs
