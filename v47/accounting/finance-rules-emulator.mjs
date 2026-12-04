@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {mountBrowserMonthDemo} from './finance-browser-month-demo-ui.mjs';
 import {createBrowserMonthlyClient,buildMonthlyProposal} from './finance-browser-month-client.mjs';
-import {createSalaryFormProposalSaver,mapSalaryFormProposal} from './finance-browser-salary-form-bridge.mjs';
+import {createSalaryFormProposalSaver,mapSalaryFormProposal,createFullSalaryFormDraftSaver} from './finance-browser-salary-form-bridge.mjs';
 import {createBrowserSalaryClient,salaryBrowserProposal,createFullSalaryDraftInboxClient} from './finance-browser-salary-client.mjs';
 import {getDocFromServer,getDocsFromServer} from 'firebase/firestore';
 import {TEACHER_SCALE_2083,PAYROLL_COMPONENTS} from './nepal-payroll-2083.mjs';
@@ -399,6 +399,20 @@ try{
  await assert.rejects(()=>inboxHead.read(a,tamperId,inboxStaff));n++;
  await no(setDoc(doc(hd,sd(inboxId)),salaryDecision(inboxId)));
  await no(setDoc(doc(hd,privateProductionYear+'/configuration/current'),{schoolId:a,active:true}));
+ // The exact shared form adapter must preserve the complete profile and scoped staff.
+ const formInboxId='a4'.repeat(16);
+ const fullFormSaver=createFullSalaryFormDraftSaver({client:inboxMaker,schoolId:a,approverUid:'head-1',loadStaff:async(s,id)=>{assert.equal(s,a);assert.equal(id,inboxStaff.id);return inboxStaff;}});
+ assert.equal((await fullFormSaver(inboxProfile,formInboxId)).draftStored,true);n++;
+ assert.deepEqual((await inboxHead.read(a,formInboxId,inboxStaff)).proposal.profile,inboxProfile);n++;
+ await assert.rejects(()=>fullFormSaver({...inboxProfile,schoolId:b},'a5'.repeat(16)));n++;
+ for(const staff of [{...inboxStaff,schoolId:b},{...inboxStaff,id:'wrong'},{...inboxStaff,active:false},{...inboxStaff,appointment:'relief'},null]){
+  const rejected=createFullSalaryFormDraftSaver({client:inboxMaker,schoolId:a,approverUid:'head-1',loadStaff:async()=>staff});
+  await assert.rejects(()=>rejected(inboxProfile,'a5'.repeat(16)));n++;
+ }
+ const falseReceipt=createFullSalaryFormDraftSaver({client:{save:async()=>({proposalId:'a5'.repeat(16),draftStored:true,proposalStored:true,serverFinancialValidation:false,profileActivated:false,postingAuthorized:false,paymentAuthorized:false})},schoolId:a,approverUid:'head-1',loadStaff:async()=>inboxStaff});
+ await assert.rejects(()=>falseReceipt(inboxProfile,'a5'.repeat(16)));n++;
+ await no(getDoc(doc(hd,sr+'accounting_salary_full_profile_inbox/'+'a5'.repeat(16))));
+ console.log('PASS scoped full salary form adapter and SDK round trip; denied foreign/inactive staff and false approval receipt');
  await adminSet(inboxControl,{schoolId:a,fiscalYear:'2083/84',status:'closed',schema:'browser-full-salary-inbox-v1'});
  await no(inboxMaker.save(inboxProfile,{...inboxCtx,proposalId:'a3'.repeat(16)}));
  assert.throws(()=>createFullSalaryDraftInboxClient({db:{app:{options:{projectId:'smss-exam-portal-v47'}}},api:sdk,verifiedSession:session('maker-1','accountant')}));n++;
