@@ -30,7 +30,7 @@ try{
  await write('schools/'+schoolId,{id:schoolId,active:true});await write('schools/'+other,{id:other,active:true});
  for(const [uid,role] of [[makerUid,'school_admin'],[approverUid,'school_admin'],['viewer-1','viewer']])await write(root+'members/'+uid,member(uid,role));
  await write(root+'accounting_members/'+makerUid,member(makerUid,'accountant'));await write(root+'accounting_members/'+approverUid,member(approverUid,'approver'));
- await write(root+'staff/'+staffId,{schoolId,status:'कार्यरत',active:true,employeeId:'SYNTHETIC-01',name:'Synthetic staff',nameEn:'Synthetic staff',appointmentType:'contract'});
+ await write(root+'staff/'+staffId,{schoolId,status:'कार्यरत',active:true,staffId:'SYNTHETIC-01',name:'Synthetic staff',nameEn:'Synthetic staff',appointmentType:'contract'});
  await assertSucceeds(getDoc(doc(mk,root+'accounting_members/'+makerUid)));
  await assertFails(getDoc(doc(mk,root+'accounting_members/'+approverUid)));
  await assertFails(setDoc(doc(viewer,root+'accounting_members/viewer-1'),member('viewer-1','accountant')));
