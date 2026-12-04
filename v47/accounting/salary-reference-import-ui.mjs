@@ -4,7 +4,7 @@ export function mountReferenceMasterImport(root){
  const d=root.ownerDocument,w=d.defaultView,el=(tag,text)=>{const n=d.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
  const title=el('h3','Excel File अपलोड (26 स्तम्भ)'),note=el('p','नमुना विवरण मात्र प्रयोग गर्नुहोस्। Import Preview ले दर्ता भएका शिक्षक कर्मचारी वा वास्तविक तलब बदल्दैन।');
  const actions=el('div'),download=el('button','नमूना Template'),cancel=el('button','रद्द'),label=el('label','Excel फाइल छनोट गर्नुहोस्'),input=el('input'),status=el('p'),wrap=el('div');
- actions.className='actions';download.type=cancel.type='button';input.type='file';input.accept='.xlsx';input.setAttribute('aria-label','Salary Master Excel');label.append(input);actions.append(download,cancel);wrap.className='salary-table-wrap';status.setAttribute('role','status');
+ actions.className='actions';download.type=cancel.type='button';input.type='file';input.accept='.xlsx';input.setAttribute('aria-label','Salary Main Data Excel');label.append(input);actions.append(download,cancel);wrap.className='salary-table-wrap';status.setAttribute('role','status');
  let revision=0,url=null;
  function clear(){revision++;input.value='';wrap.replaceChildren();status.textContent='';}
  function revoke(){if(url!==null){w.URL.revokeObjectURL(url);url=null;}}
