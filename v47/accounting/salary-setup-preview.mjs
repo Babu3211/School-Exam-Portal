@@ -137,7 +137,7 @@ const legacyRoutes=new Map(oldGroups.flatMap(group=>[...group.querySelectorAll('
 salaryMenu.replaceChildren(primary,forms);
 const visibleRoutes=new Map([...primaryRoutes,...formRoutes].map(b=>[b.dataset.salaryView,b]));
 const routes=new Map([...legacyRoutes,...visibleRoutes]);
-const labels={staff:'शिक्षक Master Data',scale:'तलब स्केल सेटिङ',monthly:'तलब हिसाब मिलान','salary-sheet':'तलबी भरपाई','monthly-advance':'पेश्की कट्टी','paid-period':'दिन मिलान','restricted-epfFatwari':'कर्मचारी सञ्चय कोष','restricted-insuranceFatwari':'शिक्षक बिमा','reference-cit':'ना.ल.को. कोष','reference-tds':'सामाजिक सुरक्षा कर','bank-letter':'बैङ्क लेटर','reference-backup':'Backup / Restore'};
+const labels={staff:'शिक्षक Master Data',scale:'तलब स्केल सेटिङ',monthly:'तलब हिसाब मिलान','salary-sheet':'तलबी भरपाई','monthly-advance':'पेश्की कट्टी','paid-period':'दिन मिलान','restricted-epfFatwari':'कर्मचारी सञ्चय कोष','restricted-insuranceFatwari':'शिक्षक बिमा','reference-cit':'ना.ल.को. कोष','reference-tds':'सामाजिक सुरक्षा कर','bank-letter':'बैङ्क लेटर','reference-backup':'ब्याकअप / पुनर्स्थापना'};
 for(const [key,label] of Object.entries(labels)){const button=visibleRoutes.get(key);button.querySelector('.salary-menu-ne').textContent=label;}
 // Keep the same working controls; place Backup in its own page, not a duplicate scale menu.
 const backupArea=document.createElement('section');backupArea.id='referenceBackupPage';backupArea.hidden=true;workspace.append(backupArea);
