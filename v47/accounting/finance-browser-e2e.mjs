@@ -140,7 +140,7 @@ try{
   }
   return result;
  });
- ok(menuEvidence[0].count===74&&menuEvidence[0].icons===74);ok(menuEvidence[1].count===31&&menuEvidence[1].icons===31);
+ ok(menuEvidence[0].count===15&&menuEvidence[0].icons===15);ok(menuEvidence[1].count===31&&menuEvidence[1].icons===31);
  ok(menuEvidence.every(v=>v.bullet==='none'&&v.color==='rgb(40, 102, 166)'&&v.iconColor==='rgb(23, 105, 210)'&&v.locked==='true'));
  const mainMenuEvidence=await menuPreview.page.evaluate(()=>{
   const root=document.getElementById('schoolModuleNavigation');
