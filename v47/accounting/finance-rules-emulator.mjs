@@ -391,7 +391,7 @@ try{
  console.log('PASS full 39-component monthly payload and direct SDK independent review, exact replay, return and cross-school denial');
  const dom=new JSDOM('<main id="app"></main>',{url:'http://127.0.0.1:8080/'});
  const root=dom.window.document.getElementById('app'),event=()=>new dom.window.Event('submit',{cancelable:true,bubbles:true});
- const waitStatus=async expected=>{for(let j=0;j<250;j++){if(root.querySelector('[role=status]').textContent.includes(expected))return;await new Promise(r=>setTimeout(r,20));}throw Error('Monthly UI status: '+root.querySelector('[role=status]').textContent);};
+ const waitStatus=async expected=>{for(let j=0;j<250;j++){if(root.querySelector('[data-month-status]').textContent.includes(expected))return;await new Promise(r=>setTimeout(r,20));}throw Error('Monthly UI status: '+root.querySelector('[data-month-status]').textContent);};
  const makerUi=mountBrowserMonthDemo({root,client:monthClient,verifiedSession:session('maker-1','accountant')});await makerUi.show();
  root.querySelector('[name=proposalId]').value=sid1;root.querySelector('[name=period]').value='5';root.querySelector('[name=reference]').value='SYNTHETIC-UI';root.querySelector('[name=dearness]').value='1000';root.querySelector('[name=tax]').value='100';
  root.querySelector('form').dispatchEvent(event());await waitStatus('प्रस्ताव सुरक्षित भयो');
@@ -704,8 +704,8 @@ try{
  const queueUI=mountBrowserMonthDemo({root:queueRoot,client:monthlyHead,verifiedSession:session('head-1','approver'),counterpartUid:'maker-1'});
  await queueUI.show();
  [...queueRoot.querySelectorAll('button')].find(x=>x.textContent==='मेरो तलब अभिलेख').click();
- for(let i=0;i<100&&!queueRoot.querySelector('[data-month-id]');i++)await new Promise(r=>setTimeout(r,20));
- const firstMonth=queueRoot.querySelector('[data-month-id]');
+ for(let i=0;i<250&&!queueRoot.querySelector('[data-month-id]:not(:disabled)');i++)await new Promise(r=>setTimeout(r,20));
+ const firstMonth=queueRoot.querySelector('[data-month-id]:not(:disabled)');
  assert.ok(firstMonth);n++;
  const pickedMonth=firstMonth.dataset.monthId;
  firstMonth.click();

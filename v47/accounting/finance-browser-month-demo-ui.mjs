@@ -6,7 +6,7 @@ export function mountBrowserMonthDemo({root,client,verifiedSession,counterpartUi
  const d=root.ownerDocument,win=d.defaultView;
  if(win.location.protocol!=='http:'||win.location.hostname!=='127.0.0.1')throw Error('Local demo only');
  const make=(tag,text)=>{const n=d.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
- const status=make('p');status.setAttribute('role','status');const form=make('form'),readForm=make('form'),result=make('section'),review=make('form');
+ const status=make('p');status.setAttribute('role','status');status.dataset.monthStatus='true';const form=make('form'),readForm=make('form'),result=make('section'),review=make('form');
  const inputs={},components={};let current=null,busy=false,epoch=0,correction=null;
  const field=(form,key,label,kind='text')=>{const l=make('label',label+' '),n=make('input');n.name=key;n.type=kind;n.required=true;l.append(n);form.append(l);inputs[key]=n;return n;};
  const btn=(form,label)=>{const b=make('button',label);b.type='submit';form.append(b);return b;};
@@ -24,7 +24,7 @@ export function mountBrowserMonthDemo({root,client,verifiedSession,counterpartUi
  const queue=make('section'),queueRows=make('div'),queueStatus=make('p');
  const loadQueue=make('button','मेरो तलब अभिलेख');loadQueue.type='button';
  const moreQueue=make('button','अर्को पृष्ठ');moreQueue.type='button';moreQueue.hidden=true;
- queueStatus.setAttribute('role','status');
+ queueStatus.setAttribute('role','status');queueStatus.dataset.queueStatus='true';
  queue.append(make('h3','तलब अभिलेख सूची'),loadQueue,queueRows,moreQueue,queueStatus);
  const queueEnabled=typeof counterpartUid==='string'&&!!counterpartUid&&typeof client.listAssignedMonths==='function';queue.hidden=true;
  let queueCursor=null,queueOwner=null;
