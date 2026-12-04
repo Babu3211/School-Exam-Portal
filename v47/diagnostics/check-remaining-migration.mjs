@@ -3,6 +3,7 @@
 // require projection review; differences are not automatically data loss.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {reviewElectiveRosters,electiveSlotForSubject} from '../elective-roster-review.mjs';
 import {planStudentLegacyFieldRepair,selfTestStudentLegacyFieldRepair} from './student-legacy-field-repair-plan.mjs';
 const source='exam-portal-smss-95016',target='smss-exam-portal-v47',sid='300160003';
 const str=x=>({stringValue:x}),scalar=x=>x?.stringValue,active=x=>x?.booleanValue===true;
@@ -70,6 +71,14 @@ function rolesReview(s,t,assignments){
  return out;
 }
 function selfTest(){
+ assert.equal(electiveSlotForSubject('Optional II: Computer Science'),'optionalSubject2');
+ assert.equal(electiveSlotForSubject('ऐच्छिक प्रथम गणित'),'optionalSubject1');
+ const scope={schoolId:sid,classId:'9',students:[{id:'s1',schoolId:sid,class:'9',active:true,optionalSubject1:'Optional I: Maths'},{id:'s2',schoolId:sid,class:'9',active:true,optionalSubject1:'Optional I: Economics'}],subjects:[{id:'math',schoolId:sid,class:'9',active:true,name:'Optional I: Maths'},{id:'eco',schoolId:sid,class:'9',active:true,name:'Optional I: Economics'},{id:'eng',schoolId:sid,class:'9',active:true,name:'English'}]};
+ const checked=reviewElectiveRosters(scope);
+ assert.equal(checked.summary.complete,true);assert.deepEqual(checked.rows.map(x=>x.count),[1,1,2]);
+ assert.equal(reviewElectiveRosters({...scope,students:[{...scope.students[0],optionalSubject1:''}]}).summary.complete,false);
+ assert.throws(()=>reviewElectiveRosters({...scope,students:[{...scope.students[0],schoolId:'99999'}]}));
+ console.log('PASS exact elective scope review, missing selection and tenant guard');
  selfTestStudentLegacyFieldRepair();
  assert.deepEqual(compare(new Map([['a',{name:str('नाम')}],['b',{}]]),new Map([['a',{name:str('नाम'),schoolId:str(sid)}],['c',{}]])),{source:2,target:2,sameId:1,allOriginalFieldsPreserved:1,changedOrMissingFields:0,missingId:1,targetOnly:1});
  const s=new Map([['a',{uid:str('a'),active:{booleanValue:true},roles:{arrayValue:{values:[str('subject_teacher'),str('viewer')]}}}]]);
@@ -111,7 +120,7 @@ async function main(){
  const sourceProfile=[...ss.values()].filter(f=>eq(f.iemisCode,str(sid))||eq(f.iemisCode,{integerValue:sid}));
  const reg=await get(base,tt);
  if(sourceProfile.length!==1||reg.name!==base||!eq(reg.fields?.id,str(sid))||!active(reg.fields?.active))throw Error('school guard');
- const result={},blocked=[];
+ const result={},blocked=[],electiveInputs={};
  for(const [name,cap] of [['students',300],['staff',100],['classes',200],['subjects',300],['exams',100],['certificates',300],['school_settings',20],['school_gallery',100],['school_public_branding',20],['public_result_exams',100],['public_result_lookup',500],['public_results',500]]){
   try{
    const s=name==='school_settings'?ss:await list(root(source)+'/'+name,st,cap);
@@ -119,6 +128,7 @@ async function main(){
    if([...t.values()].some(f=>!eq(f.schoolId,str(sid))))throw Error('target scope');
    if([...s.values()].some(f=>Object.hasOwn(f,'schoolId')&&!eq(f.schoolId,str(sid))))throw Error('source scope');
    result[name]=compare(s,t);
+   if(name==='students'||name==='subjects')electiveInputs[name]={s,t};
    if(name==='school_settings'){
     const f=t.get('profile');
     result[name].profileOriginalFieldsPreserved=!!f&&Object.entries(sourceProfile[0]).every(([k,v])=>Object.hasOwn(f,k)&&eq(f[k],v));
@@ -134,6 +144,21 @@ async function main(){
   if([...t].some(([id,f])=>!eq(f.schoolId,str(sid))||scalar(f.uid)!==id)||[...a.values()].some(f=>!eq(f.schoolId,str(sid))))throw Error('scope');
   console.log('ALL ROLE COVERAGE: '+JSON.stringify(rolesReview(s,t,a)));
  }catch{blocked.push('roles');console.log('ROLE COVERAGE BLOCKED')}
+ // Use the original selections only when the existing exact-ID repair plan
+ // establishes name, class and IEMIS identity. Never log student IDs or values.
+ try{
+  const {s,t}=electiveInputs.students,subjects=electiveInputs.subjects.t;
+  const plan=planStudentLegacyFieldRepair({schoolId:sid,source:s,target:t});
+  const additions=new Map(plan.patches.map(p=>[p.id,p.fields]));
+  for(const classId of ['9','10']){
+   const convert=(id,f,patch={})=>({id,schoolId:sid,class:scalar(f.class),active:active(f.active),optionalSubject1:scalar(patch.optionalSubject1??f.optionalSubject1),optionalSubject2:scalar(patch.optionalSubject2??f.optionalSubject2)});
+   const current=[...t].filter(([,f])=>scalar(f.class)===classId).map(([id,f])=>convert(id,f));
+   const projected=[...t].filter(([,f])=>scalar(f.class)===classId).map(([id,f])=>convert(id,f,additions.get(id)));
+   const catalog=[...subjects].filter(([,f])=>scalar(f.class)===classId&&active(f.active)).map(([id,f])=>({id,schoolId:sid,class:classId,active:true,name:scalar(f.name)}));
+   const review=rows=>{const r=reviewElectiveRosters({schoolId:sid,classId,students:rows,subjects:catalog});return {...r.summary,subjectCounts:r.rows.map(x=>({slot:x.slot,count:x.count})),allSubjectsCoverFullClass:r.rows.every(x=>x.count===r.summary.activeStudents)}};
+   console.log('ELECTIVE ROSTER CLASS '+classId+': '+JSON.stringify({current:review(current),projectedAfterVerifiedAdditions:review(projected)}));
+  }
+ }catch{blocked.push('electiveRoster');console.log('ELECTIVE ROSTER REVIEW BLOCKED')}
  console.log('REMAINING MIGRATION AUDIT: '+JSON.stringify({collectionsChecked:Object.keys(result).length,blocked,readTime:stamp,requests,academicWrites:0,authChecked:false,archiveChecked:false,publicationAuthorized:false}));
  if(blocked.length)process.exitCode=1;
 }
