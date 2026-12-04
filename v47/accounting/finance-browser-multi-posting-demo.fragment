@@ -166,7 +166,81 @@ match /accounting_salary_multi_demo_state/{kind} {
         : n.bankBalancePaisa == s.bankBalancePaisa && (kind == 'employerExpense' ? bmpDelta_employerExpense(s,n,v) : kind == 'employeeLiability' ? bmpDelta_employeeLiability(s,n,v) : kind == 'employerLiability' && bmpDelta_employerLiability(s,n,v)))
      && bspOpen() && bspStaff(v.staffId);
  }
- allow update: if loggedIn() && validUpdate();
+ allow update: if loggedIn() && (request.resource.data.lastVoucherId.matches('.*-(epf|teacherInsurance|savingsGrowth|citPension|pension|ssf|insurance|health|accident|gratuity|epfLoan|citLoan|ssfLoan|tax)
  allow get: if bspReader(resource.data);
  allow create, delete, list: if false;
+}
+)
+  ? bmfStateUpdate(kind,resource.data,request.resource.data) : validUpdate());
+ allow get: if bspReader(resource.data);
+ allow create, delete, list: if false;
+}
+
+// Full fund settlement from an existing immutable multi-component demo voucher.
+// All four state groups advance together, preserving one chronological revision.
+function bmfVoucherPath(eid) {
+ return /databases/$(database)/documents/schools/$(sid)/accounting_salary_multi_demo_settlements/$(eid);
+}
+function bmfEvidence(v,p,e,r,eid) {
+ return p.schema == 'atomic-multi-demo-voucher-v1' && p.syntheticOnly == true
+   && p.schoolId == sid && p.fiscalYear == v.fiscalYear && p.voucherId == v.salaryVoucherId
+   && p.monthId == v.monthId && p.staffId == v.staffId && p.period == v.period
+   && p.makerUid == v.makerUid && p.approverUid == v.approverUid
+   && eid == p.voucherId+'-'+v.fundId && v.fundId in bsfFundKeys().keys()
+   && e.schema == 'browser-salary-fund-evidence-v1' && e.schoolId == sid
+   && e.fiscalYear == v.fiscalYear && e.evidenceId == eid && e.monthId == v.monthId
+   && e.staffId == v.staffId && e.period == v.period && e.fundId == v.fundId
+   && e.makerUid == v.makerUid && e.approverUid == v.approverUid
+   && v.employeePaisa == e.employeePaisa && v.employerPaisa == e.employerPaisa
+   && bsfAmount(v,p) && v.amountPaisa == e.amountPaisa && v.date == e.depositDate && v.date >= p.date
+   && r.schema == 'browser-salary-fund-evidence-review-v1' && r.schoolId == sid
+   && r.fiscalYear == v.fiscalYear && r.evidenceId == eid && r.monthId == v.monthId
+   && r.fundId == v.fundId && r.makerUid == v.makerUid && r.approverUid == v.approverUid && r.decision == 'approve';
+}
+match /accounting_salary_multi_demo_settlements/{eid} {
+ function validSettlement() {
+  let v = request.resource.data;
+  let p = get(bmpVoucherPath(v.salaryVoucherId)).data;
+  let e = get(bsfPath(eid)).data;
+  let r = get(/databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_fund_evidence_reviews/$(eid)).data;
+  let s = get(bmpStatePath('earnings')).data;
+  let n = getAfter(bmpStatePath('earnings')).data;
+  return v.keys().hasOnly(['schoolId','fiscalYear','voucherId','salaryVoucherId','monthId','staffId','period','makerUid','approverUid','fundId','employeePaisa','employerPaisa','amountPaisa','date','stateRevision','schema','syntheticOnly','createdAt'])
+   && v.schema == 'atomic-multi-demo-settlement-v1' && v.syntheticOnly == true
+   && v.voucherId == eid && v.createdAt == request.time && v.approverUid == request.auth.uid
+   && bmpScope(s,v) && v.stateRevision == s.revision+1
+   && n.revision == v.stateRevision && n.lastVoucherId == eid
+   && bmfEvidence(v,p,e,r,eid) && bspPair(v);
+ }
+ allow create: if loggedIn() && validSettlement();
+ allow get: if bspReader(resource.data);
+ allow update, delete, list: if false;
+}
+function bmfReduce(s,n,k,amount) {
+ return amount == 0 ? n.amounts == s.amounts :
+  n.amounts.diff(s.amounts).affectedKeys().hasOnly([k])
+  && n.amounts[k] is int && n.amounts[k] == s.amounts[k]-amount && n.amounts[k] >= 0;
+}
+function bmfDelta(kind,s,n,v) {
+ let keys = bsfFundKeys()[v.fundId];
+ return kind == 'earnings'
+  ? n.amounts == s.amounts && n.bankBalancePaisa is int && n.bankBalancePaisa == s.bankBalancePaisa-v.amountPaisa && n.bankBalancePaisa >= 0
+  : n.bankBalancePaisa == s.bankBalancePaisa && (kind == 'employerExpense' ? n.amounts == s.amounts
+    : kind == 'employeeLiability' ? bmfReduce(s,n,keys[0],v.employeePaisa)
+    : kind == 'employerLiability' && bmfReduce(s,n,keys[1],v.employerPaisa));
+}
+function bmfStateUpdate(kind,s,n) {
+ let eid = n.lastVoucherId;
+ let v = getAfter(bmfVoucherPath(eid)).data;
+ let successor = {'earnings':'employerExpense','employerExpense':'employeeLiability','employeeLiability':'employerLiability','employerLiability':'earnings'}[kind];
+ let after = getAfter(bmpStatePath(successor)).data;
+ return kind == s.kind && bmpScope(s,v) && after.schoolId == sid && after.kind == successor
+  && n.diff(s).affectedKeys().hasOnly(['revision','lastVoucherId','lastDate','amounts','bankBalancePaisa'])
+  && v.schema == 'atomic-multi-demo-settlement-v1' && v.syntheticOnly == true
+  && v.voucherId == eid && v.createdAt == request.time && !exists(bmfVoucherPath(eid))
+  && v.approverUid == request.auth.uid && s.revision is int && s.revision >= 0 && s.revision < 10000000
+  && v.stateRevision == s.revision+1 && n.revision == v.stateRevision
+  && after.revision == v.stateRevision && after.lastVoucherId == eid
+  && n.lastDate == v.date && n.lastDate >= s.lastDate
+  && bmfDelta(kind,s,n,v) && bspOpen() && bspStaff(v.staffId);
 }

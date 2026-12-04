@@ -579,6 +579,27 @@ try{
  await no(multiBatch(hd));await no(deleteDoc(doc(hd,multiVP)));await no(getDoc(doc(db('other-maker'),multiVP)));
  await no(setDoc(doc(hd,yp(a)+'/records/'+multiVid),{schoolId:a,amountPaisa:multi.totalCostPaisa}));
  console.log('PASS atomic multi-component salary demo: every expense and liability slot, bank debit, missing group rollback, budget and tampering denial');
+ // Settle the already independently approved EPF receipt from corrected salary.
+ const settleId=beBase+'-epf',settlePath=sr+'accounting_salary_multi_demo_settlements/'+settleId;
+ const fundE=await monthlyHead.readFundEvidence(a,beVersion,'epf');
+ const settleVoucher={schoolId:a,fiscalYear:'2083/84',voucherId:settleId,salaryVoucherId:multiVid,monthId:beVersion,staffId:multi.staffId,period:multi.period,makerUid:'maker-1',approverUid:'head-1',fundId:'epf',employeePaisa:fundE.employeePaisa,employerPaisa:fundE.employerPaisa,amountPaisa:fundE.amountPaisa,date:fundE.depositDate,stateRevision:2,schema:'atomic-multi-demo-settlement-v1',syntheticOnly:true,createdAt:serverTimestamp()};
+ const settleNext=Object.fromEntries(Object.entries(multiNext).map(([k,s])=>[k,{...s,revision:2,lastVoucherId:settleId,lastDate:fundE.depositDate,amounts:{...s.amounts}}]));
+ settleNext.earnings.bankBalancePaisa-=fundE.amountPaisa;
+ settleNext.employeeLiability.amounts.pfEmployee-=fundE.employeePaisa;
+ settleNext.employerLiability.amounts.pfEmployer-=fundE.employerPaisa;
+ function settleBatch(actor,v=settleVoucher,states=settleNext,omit=[]){const batch=writeBatch(actor);if(!omit.includes('voucher'))batch.set(doc(actor,settlePath),v);for(const [k,s] of Object.entries(states))if(!omit.includes(k))batch.set(doc(actor,multiPath(k)),s);return batch.commit();}
+ for(const k of ['voucher',...Object.keys(multiSeeds)])await no(settleBatch(hd,settleVoucher,settleNext,[k]));
+ await no(settleBatch(mk));
+ for(const bad of [{amountPaisa:1},{employeePaisa:fundE.employeePaisa-1,employerPaisa:fundE.employerPaisa+1},{monthId:beBase},{salaryVoucherId:atomicMid},{fundId:'tax'},{date:'2083-09-19'},{stateRevision:3}])await no(settleBatch(hd,{...settleVoucher,...bad}));
+ await no(settleBatch(hd,settleVoucher,{...settleNext,earnings:{...settleNext.earnings,amounts:{...settleNext.earnings.amounts,basePlusGrade:multi.basePlusGradePaisa+fundE.amountPaisa}}}));
+ await no(settleBatch(hd,settleVoucher,{...settleNext,employeeLiability:{...settleNext.employeeLiability,amounts:{...settleNext.employeeLiability.amounts,tax:0}}}));
+ await no(settleBatch(hd,settleVoucher,{...settleNext,earnings:{...settleNext.earnings,bankBalancePaisa:settleNext.earnings.bankBalancePaisa+1}}));
+ await yes(settleBatch(hd));
+ for(const [k,s] of Object.entries(settleNext)){assert.deepEqual((await getDocFromServer(doc(hd,multiPath(k)))).data(),s);n++;}
+ assert.equal(settleNext.employeeLiability.amounts.pfEmployee,0);assert.equal(settleNext.employerLiability.amounts.pfEmployer,0);n+=2;
+ await no(settleBatch(hd));await no(deleteDoc(doc(hd,settlePath)));await no(getDoc(doc(db('other-maker'),settlePath)));
+ console.log('PASS atomic fund settlement demo: exact approved EPF receipt, bank debit and both liabilities reduced, expense unchanged, missing group/replay denied');
+
 
 
 
