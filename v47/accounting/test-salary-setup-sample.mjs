@@ -58,3 +58,18 @@ assert.equal(letter.paymentAuthorized,false);
 assert.throws(()=>calculatedBankLetter(funded,{letterDate:'2083-99-99'}));
 assert.throws(()=>calculatedBankSheet(tampered));
 console.log('PASS selected calculated bank amount, blank account identifiers, explicit non-payment Word draft and invalid batch rejection');
+
+import {calculatedTdsSheet} from './salary-document-sample.mjs';
+const taxOld=read().rows.find(r=>r.profile.staffId==='sample-relief');
+demo.request('payroll/profile/transaction',{...scope,recordId:taxOld.id,action:'edit',expectedRevision:taxOld.revision,profile:{...taxOld.profile,rules:[...taxOld.profile.rules,{componentId:'tax',amountPaisa:30000,method:'fixed',prorate:false,reference:'SAMPLE TAX'}]}});
+const taxed=demo.calculateRange(periodArgs),tds=calculatedTdsSheet(taxed);
+assert.deepEqual(tds.headers,['Pan','Name','TDate','Date Type','Payment Amount','TDS Amount','TDS Type']);
+assert.equal(tds.taxPaisa,90000);
+assert.equal(tds.rows.length,1);
+assert.deepEqual(tds.rows[0],['',taxed.rows[1].staffName,'','','',900,'']);
+assert.equal(tds.uploadAuthorized,false);
+assert.equal(calculatedTdsSheet(funded).taxPaisa,0);
+assert.equal(calculatedTdsSheet(funded).rows.length,0);
+assert.equal(funded.totals.netPaisa-taxed.totals.netPaisa,tds.taxPaisa);
+assert.throws(()=>calculatedTdsSheet(tampered));
+console.log('PASS selected-period tax deduction reconciliation, exact seven headers, unknown IRD fields blank and no upload authorization');
