@@ -66,7 +66,7 @@ export function reviewCommonChartRows({year,mappingRows,budgetRows,classificatio
 // Reuse the bounded V47 XLSX parser; never silently round or pad economic codes.
 async function chartSheet(file,headers,maxDataRows){
  if(typeof file?.name!=='string'||!/\.xlsx$/i.test(file.name))fail();
- const table=await readV47StudentXlsx(file,{columns:headers.length,maxDataRows});
+ const table=await readV47StudentXlsx(file,{columns:headers.length,maxDataRows,textColumns:[headers.indexOf('economicCode')+1]});
  if(table[0].some((x,i)=>x!==headers[i]))fail();
  // Template rows with only the role/account populated are unused placeholders.
  // Any other partially filled row goes through strict review and is rejected.
