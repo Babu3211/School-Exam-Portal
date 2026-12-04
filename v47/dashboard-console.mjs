@@ -85,7 +85,7 @@ function refineEmbeddedModule(child,url,frame,member){
   'computer-marks.html':'work','marks-preview.html':'work','ledger-exceptions.html':'work',
   'mark-ledger.html':'reportArea','mark-entry-ledger.html':'reportArea','grade-ledger.html':'reportArea',
   'grade-sheet.html':'reportArea','school-admin.html':'schoolArea',
-  'primary-assessment.html':'referenceArea','school-archive.html':'certificates',
+  'primary-assessment.html':'referenceArea','school-archive.html':'certificates','question-paper.html':'resourceArea',
   'dashboard-preview.html':'accountingWorkspace','salary-setup-preview.html':'accountingWorkspace'
  };
  const ready=child.getElementById(readiness[file]??'');

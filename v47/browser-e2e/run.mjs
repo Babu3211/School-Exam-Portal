@@ -242,10 +242,11 @@ try{
    assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
    assert.equal(await page.locator('#verifiedDashboard').isVisible(),true);
    assert.equal(await page.locator('[data-post-release]:visible').count(),0);
-   assert.equal(await page.locator('[data-post-release][aria-disabled="true"][tabindex="-1"]').count(),2);
+   assert.equal(await page.locator('[data-post-release][aria-disabled="true"][tabindex="-1"]').count(),0);
    const assessmentQuick=page.locator('.quick-action[href="./primary-assessment.html"]');
    const member=(await db.doc('schools/'+sid+'/members/'+uid).get()).data();
    const teacher=member?.role==='teacher';
+   assert.equal(await page.locator('[data-school-module][href="./question-paper.html"][aria-disabled="false"]').count(),teacher?0:2);
    let teacherDuties=[];
    if(teacher){
     const snapshot=await db.collection('schools/'+sid+'/teacher_assignments').where('uid','==',uid).get();
@@ -1526,7 +1527,18 @@ try{
     await page.locator('#moduleWorkspaceHome').click();
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
     assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
-    console.log('PASS Admin Marks Entry and verified School Profile in persistent dashboard, duplicate login hidden and Home clears child');
+    const questionLink=page.locator('#manageExamMenu a[href="./question-paper.html"]');
+    if(!await questionLink.evaluate(el=>el.closest('details').open))await page.locator('#manageExamMenu > summary').click();
+    await questionLink.click();
+    await module.locator('#resourceArea').waitFor({state:'visible'});
+    await module.locator('#grade9GridLibrary details').first().waitFor({state:'visible'});
+    assert.equal(await page.locator('#moduleWorkspaceFrame').evaluate(el=>el.style.visibility),'visible');
+    await module.locator('#password').waitFor({state:'hidden'});
+    assert.equal(await module.locator('#schoolId').inputValue(),school.sid);
+    assert.match(await module.locator('main > .warn').textContent(),/NOT OFFICIAL QUESTION PAPER GENERATION/);
+    await page.locator('#moduleWorkspaceHome').click();
+    assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+    console.log('PASS Admin Marks Entry, School Profile and read-only Question Paper Resources in persistent dashboard, duplicate login hidden and Home clears child');
    }
    // All verified school roles may read Manage Exam; only Admin may create.
    // No exam mutation: exercise the actual shared-session module.
@@ -1720,8 +1732,6 @@ try{
   try{
    await login(page,schools[0].sid,'alpha-admin');
    await page.goto(origin+'/question-paper.html?schoolId='+schools[0].sid);
-   await wait(page,()=>!document.getElementById('login').disabled);
-   await page.locator('#login').click();
    await wait(page,()=>document.querySelectorAll('#grade9GridLibrary details').length===11);
    await page.locator('#generateComputer').click();
    await wait(page,()=>!document.getElementById('downloadPracticeDocx').disabled);
@@ -1782,9 +1792,9 @@ try{
   const viewer=await newSession();try{
    await login(viewer.page,schools[0].sid,'alpha-viewer');
    await viewer.page.goto(origin+'/question-paper.html?schoolId='+schools[0].sid);
-   await wait(viewer.page,()=>!document.getElementById('login').disabled);
-   await viewer.page.locator('#login').click();
    await wait(viewer.page,()=>document.querySelectorAll('#grade9GridLibrary details').length===11);
+   assert.equal(await viewer.page.locator('#preview8').isDisabled(),true);
+   assert.equal(await viewer.page.locator('#preview10').isDisabled(),true);
    assert.equal(await viewer.page.locator('#mathPracticeArea').isVisible(),false);
    assert.equal(await viewer.page.locator('#computerGenerateArea').isVisible(),false);
    assert.equal(await viewer.page.locator('#downloadPracticeDocx').isDisabled(),true);

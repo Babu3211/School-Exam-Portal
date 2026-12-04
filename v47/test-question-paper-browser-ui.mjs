@@ -39,3 +39,6 @@ console.log('PASS V47 read-only school-verified CDC sources/practice question pa
 
 assert.match(js,/\$\('grade9CurriculumMarks'\)\.oninput=\(\)=>\{[^}]*refreshGrade9Capacity\(\)/,'Recheck attainable marks on every full-mark input change');
 console.log('PASS Grade 9 capacity refresh wired to full-mark input');
+
+assert.match(js,/if\(auth\.currentUser\)queueMicrotask\(\(\)=>\$\('login'\)\.click\(\)\)/);
+assert.match(js,/if\(loading\|\|busy\|\|!actor\|\|actor\.role==='viewer'\)return;/);

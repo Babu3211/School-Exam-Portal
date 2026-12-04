@@ -47,15 +47,16 @@ for(const [tag] of assessmentLinks){
  assert.doesNotMatch(tag,/\bhidden\b|\bdata-post-release\b/);
  if(!tag.includes('data-assessment-preview'))assert.doesNotMatch(tag,/data-required-role/);
 }
-const deferred=[...html.matchAll(/<a\b[^>]*\bhref="\.\/question-paper\.html"[^>]*>/g)];
-assert.equal(deferred.length,2,'Question paper remains deferred');
-for(const [tag] of deferred){
- assert.match(tag,/\bhidden\b/);assert.match(tag,/\bdata-post-release\b/);
- assert.match(tag,/aria-disabled="true"/);assert.match(tag,/tabindex="-1"/);
+const questionResources=[...html.matchAll(/<a\b[^>]*\bhref="\.\/question-paper\.html"[^>]*>/g)];
+assert.equal(questionResources.length,2,'Read-only question resources available in verified dashboard');
+for(const [tag] of questionResources){
+ assert.doesNotMatch(tag,/\bhidden\b|\bdata-post-release\b/);
+ assert.match(tag,/data-school-module/);assert.match(tag,/aria-disabled="true"/);assert.match(tag,/tabindex="-1"/);
 }
+assert.match(js,/'question-paper\.html':'resourceArea'/);
 assert.match(js,/&&!link\.hasAttribute\('data-post-release'\)/);
 assert.match(js,/if\(link\.hasAttribute\('data-post-release'\)\)return;/);
-console.log('PASS existing assessment draft/review navigation enabled for verified roles; question paper remains deferred; official publication not enabled');
+console.log('PASS existing assessment draft/review navigation enabled for verified roles; question resources available for permitted roles; official Question Paper Builder and publication not enabled');
 
 const teacherLinks=[...html.matchAll(/<a\b[^>]*href="\.\/teacher-assigned-class\.html"[^>]*>/g)];
 assert.equal(teacherLinks.length,3);
