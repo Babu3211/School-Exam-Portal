@@ -1,4 +1,4 @@
-import {matchTeacherStaff,readTeacherStaffRoster,addLinkedTeacherMember} from './teacher-staff-link.mjs';
+import {matchTeacherStaff,readTeacherStaffRoster,addLinkedTeacherMember,verifiedMemberDisplayNames} from './teacher-staff-link.mjs';
 import {readV47StudentXlsx} from './read-v47-student-xlsx.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
 import {TEACHER_ACCOUNT_HEADERS,MAX_TEACHER_ACCOUNTS,validateTeacherAccountRows,provisionTeacherAccountBatch} from './teacher-account-excel.mjs';
@@ -32,10 +32,18 @@ async function loadMembersPage(){
  try{
   const page=await listSchoolMembersPage({db,api,actor:requestActor,schoolId:requestSchool,cursor});
   if(current!==sessionEpoch||request!==memberRequest||actor!==requestActor||schoolId!==requestSchool||auth.currentUser?.uid!==requestActor.uid)return;
+  const currentPage=()=>{if(current!==sessionEpoch||request!==memberRequest||actor!==requestActor||schoolId!==requestSchool||auth.currentUser?.uid!==requestActor.uid)throw Error('Member page changed')};
+  let names=new Map(),labelUnavailable=false;
+  try{
+   currentPage();
+   const store=createSchoolStore({db,api:{...api,getDocs:api.getDocsFromServer??api.getDocs},member:requestActor,schoolId:requestSchool,assertSession:currentPage});
+   names=verifiedMemberDisplayNames(await readTeacherStaffRoster({store,assertCurrent:currentPage}),requestSchool);
+  }catch{labelUnavailable=true;}
+  if(current!==sessionEpoch||request!==memberRequest||actor!==requestActor||schoolId!==requestSchool||auth.currentUser?.uid!==requestActor.uid)return;
   const tbody=$('members');
-  for(const member of page.records){const tr=document.createElement('tr');for(const value of [member.uid,member.role,member.active?'Yes':'No']){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}if(['teacher','viewer'].includes(member.role)){const td=document.createElement('td');const btn=document.createElement('button');btn.textContent=member.active?'Deactivate':'Activate';btn.onclick=async()=>{if(busy)return;const session=requireCurrentAdmin();if(!confirm((member.active?'Deactivate ':'Activate ')+member.role+' '+member.uid+'?'))return;assertSameAdmin(session);busy=true;btn.disabled=true;$('logout').disabled=true;try{await setSchoolMemberActive({db,api,actor:session.actor,schoolId:session.schoolId,uid:member.uid,active:!member.active,expectedActive:member.active});await refresh()}catch(e){status(neError(e))}finally{busy=false;btn.disabled=false;$('logout').disabled=false}};td.append(btn);tr.append(td)}tbody.append(tr)}
+  for(const member of page.records){const tr=document.createElement('tr');for(const value of [names.get(member.uid)??'—',member.uid,member.role,member.active?'Yes':'No']){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}if(['teacher','viewer'].includes(member.role)){const td=document.createElement('td');const btn=document.createElement('button');btn.textContent=member.active?'Deactivate':'Activate';btn.onclick=async()=>{if(busy)return;const session=requireCurrentAdmin();if(!confirm((member.active?'Deactivate ':'Activate ')+member.role+' '+member.uid+'?'))return;assertSameAdmin(session);busy=true;btn.disabled=true;$('logout').disabled=true;try{await setSchoolMemberActive({db,api,actor:session.actor,schoolId:session.schoolId,uid:member.uid,active:!member.active,expectedActive:member.active});await refresh()}catch(e){status(neError(e))}finally{busy=false;btn.disabled=false;$('logout').disabled=false}};td.append(btn);tr.append(td)}tbody.append(tr)}
   memberCursor=page.nextCursor;memberHasMore=page.hasMore;
-  status(tbody.children.length+' सदस्य लोड भए।'+(page.hasMore?' थप सदस्य उपलब्ध छन्।':''));
+  status(tbody.children.length+' सदस्य लोड भए।'+(page.hasMore?' थप सदस्य उपलब्ध छन्।':'')+(labelUnavailable?' Staff नाम उपलब्ध भएन; UID बाट सदस्यता जाँच्नुहोस्।':''));
  }catch(e){if(current===sessionEpoch&&request===memberRequest)status(neError(e))}
  finally{memberLoading=false;$('refresh').disabled=false;$('moreMembers').disabled=!memberHasMore||!actor||current!==sessionEpoch||request!==memberRequest;if(memberRefreshPending){memberRefreshPending=false;if(actor&&auth?.currentUser?.uid===actor.uid)void loadMembersPage();}}
 }

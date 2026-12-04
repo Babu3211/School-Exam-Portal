@@ -1,4 +1,13 @@
-# V47 Accounting — verified test handoff, 2026-12-03
+# V47 Accounting — verified test handoff, 2026-12-04
+
+## Latest verified direct Spark checkpoint
+
+- Full CI [47248015888](https://github.com/Babu3211/School-Exam-Portal/actions/runs/47248015888), commit `60022fd8a4fe831d14ba701248bcf44370a11f1a`, job 144756177184: SUCCESS. Log explicitly verifies 1,613 finance emulator security assertions, 501 real Chromium accounting login/layout/report/XLSX assertions, all fourteen fund settlement lifecycle cases on the same advancing synthetic ledger, and the direct SDK atomic salary/settlement path with stale-revision and wrong-project denial. Capacity estimate includes all fourteen settlement batches. Not production certification.
+- Local posting form commit `0c8863b4bef611d7e9fd3792cde3a0635b36be51` has a pending integration run 47249131485 at checkpoint recording time. It is not mounted on the actual production menu.
+- This reconciliation incorporates upstream academic commit `937ca278a7981f6654b22fcd465220bc7661571e` with nine exact upstream file blobs and no overlapping changes to the accounting work. New combined CI required. No change to the upstream branch, live rules or actual data.
+- Critical release blockers remain: authoritative current classification attachment and per-school approved account/budget/source mapping; common ordinary/payroll ledger rather than separate synthetic state; genuine role provisioning and correction/partial settlement policy; actual quota and backup/restore evidence; real school acceptance and explicit release approval. Do not deploy demo rules or seed fictional accounts. No school-owned runtime computer is mandatory for the selected browser approach.
+- The previous pilot floors apply only to narrower workflows; settlement-inclusive provisional planning floor is 1,400 reads and 113 writes per staff-month attempt. Real usage, storage/index overhead and retry estimates are still required. No actual capacity reservation or school activation. Do not claim 15 schools certified.
+
 
 ## Owner-directed initial pilot — 15 schools (planning only)
 

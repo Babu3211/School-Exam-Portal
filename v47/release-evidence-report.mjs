@@ -39,12 +39,21 @@ checks.push(
 checks.push(
  ['Primary assessment official acceptance',false,'Draft entry, portfolio, review and exports do not certify official CDC publication or migrated evidence'],
  ['Trusted Spark publication runtime',false,'Static Hosting cannot execute the Node publication API. GitHub-reviewed Spark architecture and isolated rehearsal are prepared; a separately approved exact one-time live invocation and operator evidence are still required'],
- ['Real migration and Settings reconciliation',false,'Real V46/V47 reconciliation and school-confirmed missing Settings remain outstanding'],
- ['Live publication operational evidence',false,'Actual quota, deployed rules fingerprint, real backup/restore and independently verified exact owner consent remain required'],
+ ['Real migration and Settings reconciliation',false,'Historical V46/V47 academic reconciliation was verified; school-confirmed missing Settings and subsequent changes remain outstanding'],
+ ['Live publication operational evidence',false,'Historical Firestore recovery and Auth import material are verified by owner-provided evidence; actual Auth restoration, current operational quota and Rules verification, protected operator authorization and independently verified exact owner consent remain required'],
  ['Live V47 acceptance and IEMIS comparison',false,'Independent production-project acceptance, real IEMIS 2083 comparison and owner release sign-off remain required']
 );
 const blocked=checks.filter(([,pass])=>!pass);
-const report={project:'SMSS V47',branch:'smss-v47-multischool-work',productionReady:false,checks:checks.map(([name,pass,reason])=>({name,status:pass?'STATIC_CHECK_OK':'BLOCKED',reason:pass?'Static evidence only; not a runtime test':reason})),blockingCount:blocked.length};
+// Historical evidence is descriptive only. It cannot grant release approval.
+const historicalEvidence=[
+ {scope:'Historical 2026-12-01 Firestore snapshot',status:'OWNER_SCREENSHOT_VERIFIED',documents:5050,sourceCommit:'bfcbf929f7d119b847a32bbed18e89ea8e7c0617',limit:'Local emulator restore only; not current snapshot or live restore'},
+ {scope:'Encrypted backup rekey',status:'OWNER_SCREENSHOT_VERIFIED',sourceCommit:'cd27bb61e48c7bbe64b8dfd1c46893fb8a8e7963',limit:'Historical snapshot reopened exactly; exposed old copies require private retirement'},
+ {scope:'Auth recovery material',status:'OWNER_SCREENSHOT_VERIFIED',accounts:40,sourceCommit:'ff93e631204c563d8febe0fc770b58e1d6587d47',limit:'Import material validated, not actual Auth restoration or password sign-in'},
+ {scope:'Firebase Storage Console',status:'READ_ONLY_OBSERVATION',reference:'6dac234c-e39b-42cd-aff3-79b4d1652e3d',limit:'No provisioned Firebase bucket displayed; complete GCS inventory not certified'},
+ {scope:'Assigned teacher First Term settings',status:'READ_ONLY_AUDIT',runId:47109337206,configuredScopes:51,activeSubjectDuties:57,limit:'No actual teacher Save verified; other terms not configured'},
+ {scope:'Manual workflow registration',status:'MERGED_AND_TESTED',pullRequest:131,limit:'Not deployment or operator approval'}
+];
+const report={project:'SMSS V47',branch:'smss-v47-multischool-work',productionReady:false,historicalEvidence,checks:checks.map(([name,pass,reason])=>({name,status:pass?'STATIC_CHECK_OK':'BLOCKED',reason:pass?'Static evidence only; not a runtime test':reason})),blockingCount:blocked.length};
 console.log(JSON.stringify(report,null,2));
 // A zero-blocker static scan cannot certify the live portal, Firestore
 // publication, emulator behavior, or V46 feature parity. Fail closed until
