@@ -113,7 +113,7 @@ for(const g of financeGroups){
  assert.ok(group.includes('class="portal-submenu"'));
  const links=[...group.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map(m=>m[0]);
  assert.equal(links.length,g.hashes.length);
- if(g.id==='salaryMenu'){assert.doesNotMatch(group,/Additional Settings|थप सेटिङ/);const categories=[...group.matchAll(/<details class="salary-subgroup" open><summary>[\s\S]*?<\/summary>([\s\S]*?)<\/details>/g)];assert.equal(categories.length,2);assert.deepEqual(categories.map(m=>(m[1].match(/<a\b/g)??[]).length),[7,6]);for(const link of links){assert.doesNotMatch(link,/<a\s+hidden\b/);assert.match(link,/<span lang="ne" class="salary-menu-ne">[^<]*[\u0900-\u097f]/);}}
+ if(g.id==='salaryMenu'){assert.doesNotMatch(group,/Additional Settings|थप सेटिङ|salary-subgroup|Salary Management|विविध फारामहरू|>Forms</);assert.equal((group.match(/<details\b/g)??[]).length,1);assert.equal((group.match(/<summary>/g)??[]).length,1);for(const link of links){assert.doesNotMatch(link,/<a\s+hidden\b/);assert.match(link,/<span lang="ne" class="salary-menu-ne">[^<]*[\u0900-\u097f]/);}}
  if(g.id==='accountingMenu'){assert.doesNotMatch(group,/Accounting Dashboard|लेखा ड्यासबोर्ड/);for(const link of links){assert.match(link,/>[A-Za-z][^<]*<span lang="ne" class="accounting-menu-ne">[^<]*[\u0900-\u097f][^<]*<\/span><\/a>/,'English and Nepali label required');}const subgroups=[...group.matchAll(/<details class="accounting-subgroup" name="accountingCategories"(?: open)?><summary><span class="accounting-group-title">([^<]+)<span lang="ne" class="accounting-menu-ne">([^<]+)<\/span><\/span><\/summary>([\s\S]*?)<\/details>/g)];assert.equal(subgroups.length,4);assert.deepEqual(subgroups.map(m=>(m[3].match(/<a\b/g)??[]).length),[9,11,8,3]);assert.equal((group.match(/name="accountingCategories" open/g)??[]).length,1);}
  for(const [i,link] of links.entries()){
   assert.match(link,/data-school-module\b/);assert.match(link,/data-required-role="school_admin"/);assert.match(link,/aria-disabled="true"/);assert.match(link,/tabindex="-1"/);assert.match(link,/class="locked"/);
@@ -180,7 +180,7 @@ assert.equal([...sidebar.matchAll(/href="\.\/accounting\/salary-setup-preview\.h
 assert.equal([...sidebar.matchAll(/href="\.\/accounting\/dashboard-preview\.html#[^"]+"/g)].length,31);
 assert.doesNotMatch(sidebar,/href="\.\/accounting\/salary-setup-preview\.html#(?:dashboard|school-information)"/);
 for(const link of sidebar.matchAll(/<a\b[^>]*href="\.\/accounting\/[^"]+"[^>]*>[\s\S]*?<\/a>/g))assert.equal((link[0].match(/class="finance-menu-icon"/g)??[]).length,1);
-assert.match(v46css,/#schoolModuleNavigation #salaryMenu \.salary-subgroup>a::before,/);
+assert.match(v46css,/#schoolModuleNavigation #salaryMenu \.portal-submenu>a::before,/);
 assert.match(v46css,/#schoolModuleNavigation \.finance-menu-icon/);
 console.log('PASS all 44 approved dashboard finance topics have matching icons and bilingual labels');
 

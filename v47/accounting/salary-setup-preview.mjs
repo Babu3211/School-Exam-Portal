@@ -195,8 +195,8 @@ const tdsMenu=document.createElement('button');tdsMenu.type='button';tdsMenu.dat
 // Primary navigation follows the reference salary website; retain every existing
 // advanced route and guard rather than deleting supported payroll components.
 const oldGroups=[...salaryMenu.querySelectorAll(':scope > details')];
-const primary=document.createElement('details'),primarySummary=document.createElement('summary');primary.className='salary-subgroup reference-primary-menu';primarySummary.textContent='Salary Management — तलब व्यवस्थापन';primary.append(primarySummary);primary.open=true;
-const forms=document.createElement('details'),formsSummary=document.createElement('summary');forms.className='salary-subgroup reference-forms-menu';formsSummary.textContent='Forms — विविध फारामहरू';forms.append(formsSummary);forms.open=true;
+
+
 const findRoute=key=>salaryMenu.querySelector('[data-salary-view="'+key+'"]');
 const makeRoute=(key,en,ne,iconKey)=>{const b=document.createElement('button');b.type='button';b.dataset.salaryView=key;b.textContent=en;const span=document.createElement('span');span.className='salary-menu-ne';span.lang='ne';span.textContent=ne;b.append(span,findRoute(iconKey).querySelector('.finance-menu-icon').cloneNode(true));return b;};
 const primaryRoutes=[
@@ -205,10 +205,10 @@ const primaryRoutes=[
  findRoute('monthly'),findRoute('salary-sheet'),findRoute('monthly-advance'),findRoute('paid-period')
 ];
 const formRoutes=[findRoute('restricted-epfFatwari'),findRoute('restricted-insuranceFatwari'),findRoute('reference-cit'),findRoute('reference-tds'),findRoute('bank-letter'),makeRoute('reference-backup','Backup / Restore','नमुना स्केल ब्याकअप','scale')];
-primary.append(...primaryRoutes);forms.append(...formRoutes);
+
 // Preserve existing deep links for compatibility without extra visible menu items.
 const legacyRoutes=new Map(oldGroups.flatMap(group=>[...group.querySelectorAll('button[data-salary-view]')].map(b=>[b.dataset.salaryView,b])));
-salaryMenu.replaceChildren(primary,forms);
+salaryMenu.replaceChildren(...primaryRoutes,...formRoutes);
 const visibleRoutes=new Map([...primaryRoutes,...formRoutes].map(b=>[b.dataset.salaryView,b]));
 const routes=new Map([...legacyRoutes,...visibleRoutes]);
 // Keep main portal and workspace labels consistent, bilingual and concise.
@@ -272,9 +272,9 @@ function salaryView(view,scroll=true){
  if(location.hash.slice(1)!==view)history.replaceState(null,'',location.pathname+location.search+'#'+view);
  adjustmentMode=null;changeBox.hidden=true;
  const isReference=view==='reference-import';referenceArea.hidden=true;backupArea.hidden=true;
- if(view==='reference-backup'){workspace.dataset.salaryPage='backup';toggleNav(false);for(const b of visibleRoutes.values())b.setAttribute('aria-pressed',String(b===button));button.closest('details').open=true;sampleReports.hide();backupArea.hidden=false;if(scroll)backupArea.scrollIntoView({block:'start'});return;}
- if(isReference){workspace.dataset.salaryPage='reference';toggleNav(false);for(const b of salaryMenu.querySelectorAll('button[data-salary-view]'))b.setAttribute('aria-pressed',String(b===button));button.closest('details').open=true;sampleReports.hide();renderReferencePage(view);if(scroll)referenceArea.scrollIntoView({block:'start'});return;}
- if(['paid-period','monthly-advance'].includes(view)){workspace.dataset.salaryPage='adjustment';toggleNav(false);for(const b of visibleRoutes.values())b.setAttribute('aria-pressed',String(b===button));button.closest('details').open=true;sampleReports.hide();openAdjustment(view==='paid-period'?'days':'advance');if(scroll)changeBox.scrollIntoView({block:'start'});return;}
+ if(view==='reference-backup'){workspace.dataset.salaryPage='backup';toggleNav(false);for(const b of visibleRoutes.values())b.setAttribute('aria-pressed',String(b===button));sampleReports.hide();backupArea.hidden=false;if(scroll)backupArea.scrollIntoView({block:'start'});return;}
+ if(isReference){workspace.dataset.salaryPage='reference';toggleNav(false);for(const b of salaryMenu.querySelectorAll('button[data-salary-view]'))b.setAttribute('aria-pressed',String(b===button));sampleReports.hide();renderReferencePage(view);if(scroll)referenceArea.scrollIntoView({block:'start'});return;}
+ if(['paid-period','monthly-advance'].includes(view)){workspace.dataset.salaryPage='adjustment';toggleNav(false);for(const b of visibleRoutes.values())b.setAttribute('aria-pressed',String(b===button));sampleReports.hide();openAdjustment(view==='paid-period'?'days':'advance');if(scroll)changeBox.scrollIntoView({block:'start'});return;}
  const isReport=sampleReports.supports(view),isFund=view.startsWith('restricted-'),isScale=['scale','category','scale-history'].includes(view),isMonthly=view==='monthly',isIndividual=['paid-period','monthly-advance','monthly-festival','monthly-dress','monthly-arrears'].includes(view);workspace.dataset.salaryPage=isReport?'report':isFund?'fund':isScale?'scale':isMonthly?'monthly':isIndividual?'individual':'staff';toggleNav(false);el('salaryCalculationHeading').textContent=isIndividual?(view==='paid-period'?'Partial Days — दिन मिलान':view==='monthly-advance'?'Advance Deduction — पेश्की कट्टी':'Individual Salary — व्यक्तिगत मिलान'):'Salary Calculation — तलब हिसाब';
  for(const b of salaryMenu.querySelectorAll('button[data-salary-view]'))b.setAttribute('aria-pressed',String(b===button));
  for(let group=button.closest('details');group&&salaryMenu.contains(group);group=group.parentElement?.closest('details'))group.open=true;
