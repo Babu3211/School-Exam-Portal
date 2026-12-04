@@ -99,5 +99,5 @@ export function createSalarySetupSample({registeredStaff=null,backupSchoolId='00
   }catch{rows=priorRows;scaleBook=priorScales;fail();}
   return {profileCount:rows.size,scaleCount:scaleBook.history().length,sampleOnly:true,postingAuthorized:false,paymentAuthorized:false};
  }
- return {backup,restore,request,calculateMonth,calculateRange,count:()=>rows.size,staffCount:staff.length,addScaleRevision:scaleBook.add,addScaleRevisions:scaleBook.addBatch,scaleHistory:scaleBook.history,scaleForMonth:scaleBook.forMonth};
+ return {backup,restore,request,calculateMonth,calculateRange,count:()=>rows.size,staffCount:staff.length,addScaleRevision:(...args)=>scaleBook.add(...args),addScaleRevisions:(...args)=>scaleBook.addBatch(...args),scaleHistory:()=>scaleBook.history(),scaleForMonth:(...args)=>scaleBook.forMonth(...args)};
 }
