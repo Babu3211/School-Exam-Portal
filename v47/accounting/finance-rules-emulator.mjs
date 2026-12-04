@@ -530,6 +530,29 @@ try{
  await no(getDoc(doc(db('other-maker'),atomicStatePath)));
  await no(setDoc(doc(hd,yp(a)+'/records/'+atomicMid),{schoolId:a,amountPaisa:amt}));
  console.log('PASS atomic direct single-expense salary demo: matched evidence, one voucher, exact budget/bank/expense update, insufficient funds and replay denied');
+ // Two separately approved months compete for the last available budget.
+ // Both use the same observed state revision; exactly one batch may commit.
+ const raceRows=[];
+ for(const period of [8,9]){
+  const saved=await monthClient.save({...monthInput,period,earnings:{},deductions:{},employer:{},reference:'SYNTHETIC-ATOMIC-RACE'});
+  const monthId=saved.monthId,date=period===8?'2083-11-12':'2083-12-12';
+  await monthlyHead.review({schoolId:a,monthId,decision:'approve',reason:''});
+  await monthClient.saveBankEvidence({schoolId:a,monthId,bankReference:'SYNTHETIC-RACE-'+period,depositDate:date});
+  await monthlyHead.reviewBankEvidence({schoolId:a,monthId,decision:'approve',reason:''});
+  raceRows.push({v:atomicV({voucherId:monthId,monthId,period,date,stateRevision:2}),s:{...nextAtomic,revision:2,lastVoucherId:monthId,lastDate:date,budgetRemainingPaisa:0,bankBalancePaisa:0,expensePaisa:amt*2}});
+ }
+ const raced=await Promise.allSettled(raceRows.map(({v,s})=>atomicBatch(hd,v,s)));
+ assert.equal(raced.filter(x=>x.status==='fulfilled').length,1);n++;
+ assert.equal(raced.filter(x=>x.status==='rejected').length,1);n++;
+ const finalAtomic=(await getDocFromServer(doc(hd,atomicStatePath))).data();
+ assert.equal(finalAtomic.revision,2);assert.equal(finalAtomic.expensePaisa,amt*2);assert.equal(finalAtomic.budgetRemainingPaisa,0);assert.equal(finalAtomic.bankBalancePaisa,0);n+=4;
+ const winner=raceRows.find(x=>x.v.voucherId===finalAtomic.lastVoucherId),loser=raceRows.find(x=>x!==winner);
+ assert.ok(winner&&loser);n++;
+ assert.equal((await getDocFromServer(doc(hd,atomicVoucherPath(winner.v.voucherId)))).data().stateRevision,2);n++;
+ await env.withSecurityRulesDisabled(async ctx=>{assert.equal((await getDoc(doc(ctx.firestore(),atomicVoucherPath(loser.v.voucherId)))).exists(),false);n++;});
+ await no(atomicBatch(hd,{...loser.v,stateRevision:3},{...finalAtomic,revision:3,lastVoucherId:loser.v.voucherId,lastDate:loser.v.date,budgetRemainingPaisa:-amt,bankBalancePaisa:-amt,expensePaisa:amt*3}));
+ console.log('PASS concurrent distinct approved salary vouchers: exactly one last-budget winner, rejected voucher absent, no negative balances');
+
 
 
 
