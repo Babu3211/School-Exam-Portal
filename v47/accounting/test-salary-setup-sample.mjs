@@ -41,3 +41,20 @@ const tampered=structuredClone(funded);tampered.rows[0].monthly[0].row.lines[0].
 assert.throws(()=>calculatedFundSheet(tampered,'restricted-epfFatwari'));
 assert.throws(()=>calculatedFundSheet(funded,'bank-letter'));
 console.log('PASS exact multi-month fund deductions and employer contributions, separate CIT and savings, blank IDs, and tampered batch rejection');
+
+import {calculatedBankSheet,calculatedBankLetter} from './salary-document-sample.mjs';
+const bank=calculatedBankSheet(funded);
+assert.equal(bank.netPaisa,funded.totals.netPaisa);
+assert.equal(bank.rows.at(-1)[4],funded.totals.netPaisa/100);
+assert.ok(bank.rows.slice(0,-1).every(r=>r[3]===''));
+assert.equal(bank.paymentAuthorized,false);
+const letter=calculatedBankLetter(funded,{profile:{nameNepali:'नमुना <विद्यालय>'},letterDate:'2083-06-30'});
+assert.equal(letter.sheet.netPaisa,bank.netPaisa);
+assert.match(letter.markup,/बैंकमा पेश नगर्नुहोस्/);
+assert.match(letter.markup,/कुनै रकम जम्मा गर्ने अनुरोध होइन/);
+assert.match(letter.markup,/&lt;विद्यालय&gt;/);
+assert.match(await letter.blob.text(),/SAMPLE-ONLY/);
+assert.equal(letter.paymentAuthorized,false);
+assert.throws(()=>calculatedBankLetter(funded,{letterDate:'2083-99-99'}));
+assert.throws(()=>calculatedBankSheet(tampered));
+console.log('PASS selected calculated bank amount, blank account identifiers, explicit non-payment Word draft and invalid batch rejection');
