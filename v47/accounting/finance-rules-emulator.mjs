@@ -8,7 +8,7 @@ import {getDocFromServer} from 'firebase/firestore';
 import {TEACHER_SCALE_2083,PAYROLL_COMPONENTS} from './nepal-payroll-2083.mjs';
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
-import {doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,serverTimestamp,query,where,orderBy,documentId,limit,startAfter} from 'firebase/firestore';
+import {doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,serverTimestamp,query,where,orderBy,documentId,limit,startAfter,writeBatch} from 'firebase/firestore';
 // Only execute against an explicit demo emulator project. Never use live Firebase.
 const projectId='demo-smss-v47-accounting';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081')throw Error('Local accounting emulator required');
@@ -16,7 +16,8 @@ const base=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8'),fr
 const anchor='    match /schools/{sid} {';
 assert.equal(base.split(anchor).length,2);
 const browserSalary=readFileSync(new URL('./finance-browser-salary-candidate.fragment',import.meta.url),'utf8');
-const rules=base.replace(anchor,()=>anchor+'\n'+fragment+'\n'+browserSalary);
+const browserAtomic=readFileSync(new URL('./finance-browser-atomic-posting-demo.fragment',import.meta.url),'utf8');
+const rules=base.replace(anchor,()=>anchor+'\n'+fragment+'\n'+browserSalary+'\n'+browserAtomic);
 // Replacement callback preserves literal Firestore $(...) path variables.
 assert.ok(rules.includes(fragment));
 const env=await initializeTestEnvironment({projectId,firestore:{host:'127.0.0.1',port:8081,rules}});
@@ -497,6 +498,39 @@ try{
  await assert.rejects(()=>monthlyHead.reviewFundEvidence({...fdecision,decision:'return',reason:'changed'}));n++;
  await assert.rejects(()=>monthlyHead.readFundEvidence(b,beVersion,'epf'));n++;
  console.log('PASS direct fund SDK exact components, corrected revision, immutable replay and independent review');
+ // Atomic budget+bank+expense state and unique voucher, single-expense demo.
+ const atomicMonth=await monthClient.save({...monthInput,period:7,earnings:{},deductions:{},employer:{},reference:'SYNTHETIC-ATOMIC'});
+ const atomicMid=atomicMonth.monthId;
+ await monthlyHead.review({schoolId:a,monthId:atomicMid,decision:'approve',reason:''});
+ await monthClient.saveBankEvidence({schoolId:a,monthId:atomicMid,bankReference:'SYNTHETIC-ATOMIC-BANK',depositDate:'2083-10-12'});
+ await monthlyHead.reviewBankEvidence({schoolId:a,monthId:atomicMid,decision:'approve',reason:''});
+ const atomicStatePath=sr+'accounting_salary_atomic_demo_state/2083-84',atomicVoucherPath=id=>sr+'accounting_salary_atomic_demo_vouchers/'+id;
+ const atomicSource=await monthlyHead.read(a,atomicMid),amt=atomicSource.netPaisa;
+ const seedAtomic={schema:'atomic-single-expense-demo-state-v1',syntheticOnly:true,schoolId:a,fiscalYear:'2083/84',status:'open',makerUid:'maker-1',approverUid:'head-1',expenseAccountId:'synthetic-expense',bankAccountId:'synthetic-bank',economicCode:'00001',fundingSourceId:'synthetic-grant',revision:0,lastVoucherId:'',lastDate:'',budgetRemainingPaisa:amt*2,bankBalancePaisa:amt*2,expensePaisa:0};
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),atomicStatePath),seedAtomic));
+ const atomicV=(o={})=>({schoolId:a,fiscalYear:'2083/84',voucherId:atomicMid,monthId:atomicMid,staffId:atomicSource.staffId,period:7,makerUid:'maker-1',approverUid:'head-1',amountPaisa:amt,date:'2083-10-12',expenseAccountId:seedAtomic.expenseAccountId,bankAccountId:seedAtomic.bankAccountId,economicCode:'00001',fundingSourceId:'synthetic-grant',stateRevision:1,schema:'atomic-single-expense-demo-voucher-v1',syntheticOnly:true,createdAt:serverTimestamp(),...o});
+ const nextAtomic={...seedAtomic,revision:1,lastVoucherId:atomicMid,lastDate:'2083-10-12',budgetRemainingPaisa:amt,bankBalancePaisa:amt,expensePaisa:amt};
+ function atomicBatch(actor,v=atomicV(),s=nextAtomic){const batch=writeBatch(actor);batch.set(doc(actor,atomicVoucherPath(v.voucherId)),v);batch.set(doc(actor,atomicStatePath),s);return batch.commit();}
+ await no(setDoc(doc(hd,atomicVoucherPath(atomicMid)),atomicV()));
+ await no(setDoc(doc(hd,atomicStatePath),nextAtomic));
+ await no(atomicBatch(mk));
+ for(const bad of [{amountPaisa:amt+1},{economicCode:'00002'},{date:'2083-10-13'},{stateRevision:2},{schoolId:b},{syntheticOnly:false},{monthId:beVersion},{voucherId:atomicMid+'-r1'}])await no(atomicBatch(hd,atomicV(bad)));
+ for(const bad of [{bankBalancePaisa:amt+1},{budgetRemainingPaisa:amt+1},{expensePaisa:amt-1},{revision:2},{lastVoucherId:'fake'},{economicCode:'00002'},{status:'closed'}])await no(atomicBatch(hd,atomicV(),{...nextAtomic,...bad}));
+ await env.withSecurityRulesDisabled(ctx=>updateDoc(doc(ctx.firestore(),atomicStatePath),{budgetRemainingPaisa:amt-1}));
+ await no(atomicBatch(hd,atomicV(),{...nextAtomic,budgetRemainingPaisa:-1}));
+ await env.withSecurityRulesDisabled(ctx=>updateDoc(doc(ctx.firestore(),atomicStatePath),{budgetRemainingPaisa:amt*2,bankBalancePaisa:amt-1}));
+ await no(atomicBatch(hd,atomicV(),{...nextAtomic,bankBalancePaisa:-1}));
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),atomicStatePath),seedAtomic));
+ await yes(atomicBatch(hd));
+ assert.equal((await getDocFromServer(doc(hd,atomicStatePath))).data().expensePaisa,amt);n++;
+ assert.equal((await getDocFromServer(doc(hd,atomicVoucherPath(atomicMid)))).data().amountPaisa,amt);n++;
+ await no(atomicBatch(hd));
+ await no(deleteDoc(doc(hd,atomicVoucherPath(atomicMid))));
+ await no(updateDoc(doc(hd,atomicStatePath),{expensePaisa:0}));
+ await no(getDoc(doc(db('other-maker'),atomicStatePath)));
+ await no(setDoc(doc(hd,yp(a)+'/records/'+atomicMid),{schoolId:a,amountPaisa:amt}));
+ console.log('PASS atomic direct single-expense salary demo: matched evidence, one voucher, exact budget/bank/expense update, insufficient funds and replay denied');
+
 
 
 
