@@ -1,3 +1,4 @@
+import {boundedSummary} from './finance-bounded-ordinary.mjs';
 // Read-only bridge for the direct Spark monthly salary records.
 // Never writes a voucher, reserves quota, or certifies an official economic code.
 // The caller must obtain the source records and school-specific approved chart
@@ -143,4 +144,51 @@ export function projectDirectPayrollBatch({chart,bankBalances,entries,asOf}){
  }
  if(totalExpensePaisa!==add(totalBankCreditPaisa,remainingPayablesPaisa)||sum([...bank.values()].map(x=>x.usedPaisa))!==totalBankCreditPaisa||sum([...budget.values()].map(x=>x.usedPaisa))!==totalExpensePaisa||sum(outstanding.map(x=>x.amountPaisa))!==remainingPayablesPaisa)deny();
  return {format:'smss-direct-payroll-batch-candidate-v1',schoolId:chart.schoolId,fiscalYear:chart.fiscalYear,asOf,staffPeriods:entries.length,vouchers,budgets:[...budget.values()],bankBalances:[...bank.values()],outstanding,totalExpensePaisa,totalBankCreditPaisa,remainingPayablesPaisa,balanced:true,previewOnly:true,officialMappingVerified:false,bankBalanceIndependentlyVerified:false,sourceRecordsIndependentlyVerified:false,postingAuthorized:false,paymentAuthorized:false,executionAllowed:false};
+}
+
+// Reconcile ordinary ledger snapshot and selected direct payroll on one chart.
+// Bounded snapshot is not a trusted production journal or completeness proof.
+export function projectDirectPayrollCommonLedger({year,chart,entries}){
+ const ordinary=boundedSummary(year);
+ if(year.fiscalYear!==fy||chart?.schoolId!==year.schoolId||chart.fiscalYear!==year.fiscalYear||!Array.isArray(chart.accounts)||!Array.isArray(chart.budgets))deny();
+ const rows=new Map(year.accounts.map(a=>{
+  const t=year.totals.find(x=>x.accountId===a.id),o=year.opening.find(x=>x.accountId===a.id);
+  return [a.id,{accountId:a.id,name:a.name,type:a.type,openingDebitPaisa:o?.debitPaisa??0,openingCreditPaisa:o?.creditPaisa??0,ordinaryDebitPaisa:t.debitPaisa,ordinaryCreditPaisa:t.creditPaisa,payrollDebitPaisa:0,payrollCreditPaisa:0}];
+ }));
+ const balance=r=>add(add(r.openingDebitPaisa,r.ordinaryDebitPaisa),r.payrollDebitPaisa)-add(add(r.openingCreditPaisa,r.ordinaryCreditPaisa),r.payrollCreditPaisa);
+ for(const a of chart.accounts){
+  const actual=year.accounts.find(x=>x.id===a.accountId);
+  if(actual?.schoolId!==year.schoolId||actual.active!==true||actual.type!==a.type)deny();
+ }
+ const budgetTotals=new Map();
+ for(const b of chart.budgets)budgetTotals.set(b.accountId,add(budgetTotals.get(b.accountId)??0,b.availablePaisa));
+ for(const [accountId,available] of budgetTotals){
+  const r=rows.get(accountId),approved=year.budgets.find(x=>x.accountId===accountId);
+  if(r?.type!=='expense'||!approved||available>approved.approvedPaisa-r.ordinaryDebitPaisa)deny();
+ }
+ const bankBalances=chart.accounts.filter(a=>a.type==='bank').map(a=>({accountId:a.accountId,availablePaisa:balance(rows.get(a.accountId)),evidenceReference:'Supplied ordinary snapshot, not independently verified'}));
+ const batch=projectDirectPayrollBatch({chart,bankBalances,entries,asOf:year.asOf});
+ const bankMovements=[];
+ for(const v of batch.vouchers){
+  if(year.lastApprovedDate&&v.date<year.lastApprovedDate)deny();
+  for(const l of v.lines){
+   const r=rows.get(l.accountId);if(!r)deny();
+   r.payrollDebitPaisa=add(r.payrollDebitPaisa,l.debitPaisa);r.payrollCreditPaisa=add(r.payrollCreditPaisa,l.creditPaisa);
+   if(r.type==='bank'){
+    const remaining=balance(r);if(remaining<0)deny();
+    bankMovements.push({voucherKey:v.voucherKey,accountId:r.accountId,date:v.date,withdrawalPaisa:l.creditPaisa,balancePaisa:remaining});
+   }else if(r.type==='expense'){
+    const b=year.budgets.find(x=>x.accountId===r.accountId);
+    if(!b||add(r.ordinaryDebitPaisa,r.payrollDebitPaisa)>b.approvedPaisa||r.payrollCreditPaisa)deny();
+   }else if(r.type==='liability'){
+    if(balance(r)>0)deny();
+   }else deny();
+  }
+ }
+ const ledger=[...rows.values()].map(r=>({...r,debitPaisa:add(r.ordinaryDebitPaisa,r.payrollDebitPaisa),creditPaisa:add(r.ordinaryCreditPaisa,r.payrollCreditPaisa),closingDebitPaisa:Math.max(0,balance(r)),closingCreditPaisa:Math.max(0,-balance(r))}));
+ const debitPaisa=sum(ledger.map(r=>r.closingDebitPaisa)),creditPaisa=sum(ledger.map(r=>r.closingCreditPaisa));
+ const cashBankPaisa=sum(ledger.filter(r=>['cash','bank'].includes(r.type)).map(r=>r.closingDebitPaisa));
+ const expensePaisa=sum(ledger.filter(r=>r.type==='expense').map(r=>r.debitPaisa));
+ if(debitPaisa!==creditPaisa||cashBankPaisa!==ordinary.cashBankPaisa-batch.totalBankCreditPaisa||expensePaisa!==add(ordinary.expensePaisa,batch.totalExpensePaisa))deny();
+ return {format:'smss-direct-payroll-common-ledger-preview-v1',schoolId:year.schoolId,fiscalYear:year.fiscalYear,asOf:year.asOf,ordinaryRevision:year.revision,ordinaryVoucherCount:year.approvedCount,payrollVoucherCount:batch.vouchers.length,ledger,bankMovements,budget:year.budgets.map(b=>({...b,ordinaryExpensePaisa:rows.get(b.accountId).ordinaryDebitPaisa,payrollExpensePaisa:rows.get(b.accountId).payrollDebitPaisa,remainingPaisa:b.approvedPaisa-add(rows.get(b.accountId).ordinaryDebitPaisa,rows.get(b.accountId).payrollDebitPaisa)})),batch,summary:{incomePaisa:ordinary.incomePaisa,expensePaisa,cashBankPaisa,payrollOutstandingPaisa:batch.remainingPayablesPaisa,advancePaisa:ordinary.advancePaisa,depositPaisa:ordinary.depositPaisa},trialBalance:{debitPaisa,creditPaisa,balanced:true},previewOnly:true,officialReport:false,sourceCompletenessVerified:false,postingAuthorized:false,paymentAuthorized:false,executionAllowed:false};
 }

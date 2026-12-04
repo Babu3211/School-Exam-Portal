@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {projectDirectPayrollVoucher as project,projectDirectPayrollSettlements as settle,projectDirectPayrollBatch as batch} from './finance-browser-payroll-voucher-candidate.mjs';
+import {projectDirectPayrollVoucher as project,projectDirectPayrollSettlements as settle,projectDirectPayrollBatch as batch,projectDirectPayrollCommonLedger as common} from './finance-browser-payroll-voucher-candidate.mjs';
 const schoolId='000000001',fiscalYear='2083/84',monthId='2083-84-staff-01-r1',scope={schoolId,fiscalYear,monthId,makerUid:'maker',approverUid:'reviewer'};
 const month={...scope,schema:'browser-salary-month-proposal-v1',staffId:'staff',period:1,basePlusGradePaisa:3000000,earnings:{dearness:100000},deductions:{tax:10000,pfEmployee:300000},employer:{pfEmployer:300000},earningPaisa:100000,deductionPaisa:310000,employerPaisa:300000,grossPaisa:3100000,netPaisa:2790000,totalCostPaisa:3400000};
 const review={...scope,schema:'browser-salary-month-review-v1',decision:'approve'},bankEvidence={...scope,schema:'browser-salary-bank-evidence-v1',evidenceId:'2083-84-staff-01',staffId:'staff',period:1,amountPaisa:2790000,depositDate:'2083-04-30',bankReference:'synthetic bank reference'},bankReview={...scope,schema:'browser-salary-bank-evidence-review-v1',evidenceId:bankEvidence.evidenceId,decision:'approve'};
@@ -42,3 +42,18 @@ assert.throws(()=>batch({...batchInput,asOf:'2083-04-30'}));
 assert.throws(()=>batch({...batchInput,bankBalances:[...batchInput.bankBalances,...batchInput.bankBalances]}));
 assert.throws(()=>batch({...batchInput,entries:Array(101).fill(entry)}));
 console.log('PASS selected multi-staff direct payroll batch shares actual supplied budget and bank snapshot, preserves unsettled liability and denies cumulative overspend; preview only');
+
+import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
+const ordinaryAccounts=[['bank','bank'],['salary','expense'],['epf','liability'],['tax','liability'],['capital','equity'],['grantIncome','income']].map(([id,type])=>({id,type,name:id,schoolId,active:true}));
+const opening=[{schoolId,fiscalYear,accountId:'bank',debitPaisa:6090000,creditPaisa:0},{schoolId,fiscalYear,accountId:'capital',debitPaisa:0,creditPaisa:6090000}];
+const y=initializeBoundedYear({schoolId,fiscalYear,asOf:'2083-05-02',accounts:ordinaryAccounts,opening,budgets:[{schoolId,fiscalYear,accountId:'salary',approvedPaisa:6900000}]});
+const ordinaryYear={...y,revision:2,recordCount:2,approvedCount:2,lastApprovedDate:'2083-04-01',totals:y.totals.map(t=>({...t,debitPaisa:t.accountId==='bank'?200000:t.accountId==='salary'?100000:0,creditPaisa:t.accountId==='bank'?100000:t.accountId==='grantIncome'?200000:0}))};
+const mappedChart={...commonChart,budgets:commonChart.budgets.map(x=>({...x,availablePaisa:{'00001':6000000,'00002':200000,'00003':600000}[x.economicCode]}))};
+const sharedInput={year:ordinaryYear,chart:mappedChart,entries:[entry,second]},sharedBefore=structuredClone(sharedInput),combined=common(sharedInput);
+assert.equal(combined.summary.incomePaisa,200000);assert.equal(combined.summary.expensePaisa,6900000);assert.equal(combined.summary.cashBankPaisa,0);assert.equal(combined.summary.payrollOutstandingPaisa,610000);assert.equal(combined.trialBalance.debitPaisa,6900000);assert.equal(combined.trialBalance.creditPaisa,6900000);assert.equal(combined.budget[0].remainingPaisa,0);assert.equal(combined.ledger.find(r=>r.accountId==='epf').closingCreditPaisa,600000);assert.equal(combined.ledger.find(r=>r.accountId==='tax').closingCreditPaisa,10000);assert.equal(combined.bankMovements.at(-1).balancePaisa,0);assert.equal(combined.postingAuthorized,false);assert.deepEqual(sharedInput,sharedBefore);
+assert.throws(()=>common({...sharedInput,chart:commonChart}));
+assert.throws(()=>common({...sharedInput,year:{...ordinaryYear,lastApprovedDate:'2083-05-01'}}));
+assert.throws(()=>common({...sharedInput,chart:{...mappedChart,schoolId:'000000002'}}));
+assert.throws(()=>common({...sharedInput,entries:[entry,entry]}));
+assert.throws(()=>common({...sharedInput,year:{...ordinaryYear,budgets:[{...ordinaryYear.budgets[0],approvedPaisa:6899999}]}}));
+console.log('PASS ordinary and direct payroll common ledger: one remaining bank and budget, balanced trial, ordinary totals retained, unpaid fund liability, no writes');
