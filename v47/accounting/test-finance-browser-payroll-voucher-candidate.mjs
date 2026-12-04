@@ -57,3 +57,16 @@ assert.throws(()=>common({...sharedInput,chart:{...mappedChart,schoolId:'0000000
 assert.throws(()=>common({...sharedInput,entries:[entry,entry]}));
 assert.throws(()=>common({...sharedInput,year:{...ordinaryYear,budgets:[{...ordinaryYear.budgets[0],approvedPaisa:6899999}]}}));
 console.log('PASS ordinary and direct payroll common ledger: one remaining bank and budget, balanced trial, ordinary totals retained, unpaid fund liability, no writes');
+
+import {directCommonLedgerReports} from './finance-browser-common-ledger-reports.mjs';
+const reportSet=directCommonLedgerReports(sharedInput),rr=reportSet.reports;
+assert.equal(Object.keys(rr).length,8);
+assert.deepEqual(rr.trial.rows.at(-1),['','जम्मा',69000,69000]);
+assert.deepEqual(rr.budget.rows[0],['salary',69000,1000,68000,0]);
+assert.deepEqual(rr.bank.rows.at(-1).slice(-2),[100,0]);
+assert.equal(rr.vouchers.rows.reduce((n,r)=>n+Math.round(r[8]*100),0),7410000);
+assert.equal(rr.vouchers.rows.reduce((n,r)=>n+Math.round(r[9]*100),0),7410000);
+assert.equal(rr.outstanding.rows.reduce((n,r)=>n+Math.round(r[3]*100),0),610000);
+assert.ok(Object.values(rr).every(r=>r.rows.every(row=>row.length===r.headers.length)&&r.metadata[0].includes('आधिकारिक होइन')&&r.filename.endsWith('.xlsx')));
+assert.equal(reportSet.postingAuthorized,false);assert.equal(reportSet.officialReport,false);assert.deepEqual(sharedInput,sharedBefore);
+console.log('PASS eight common-ledger report descriptors, numeric rupee totals and preview labels; no export execution or posting');
