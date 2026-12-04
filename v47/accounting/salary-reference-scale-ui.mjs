@@ -21,7 +21,7 @@ export function referenceScaleBackup(rows){
 export function mountReferenceScaleTable(root){
  const d=root.ownerDocument,w=d.defaultView,el=(tag,text)=>{const n=d.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
  const clone=()=>REFERENCE_SALARY_ROWS.map(r=>({...r}));
- let saved=clone(),draft=clone(),nextId=0,downloadUrl=null,restoreRevision=0;
+ let saved=clone(),draft=clone(),nextId=0,downloadUrl=null,restoreRevision=0;const backupControls=el('div'),backupStatus=el('p');backupControls.className='actions';backupStatus.setAttribute('role','status');
  const heading=el('h3','तलब स्केल सेटिङ (दर्जाअनुसार)'),note=el('p','सन्दर्भ वेबसाइटका १५ स्केल। विद्यालयको स्वीकृत प्रमाणबिना वास्तविक तलबमा लागू हुँदैन।'),actions=el('div'),wrap=el('div'),table=el('table'),body=el('tbody'),status=el('p');
  actions.className='actions';wrap.className='salary-table-wrap';table.className='salary-table';status.setAttribute('role','status');
  const head=el('thead'),hr=el('tr');for(const name of ['दर्जा','तलब स्केल (रु.)','ग्रेड दर (रु.)','कार्य'])hr.append(el('th',name));head.append(hr);table.append(head,body);wrap.append(table);
@@ -56,10 +56,11 @@ export function mountReferenceScaleTable(root){
   nextId=Math.max(0,...rows.filter(r=>r.id.startsWith('custom-')).map(r=>Number(r.id.slice(7))));
   revoke();render();status.textContent=saved.length+' दर्जाको नमुना Backup खोलियो। वास्तविक तलब परिवर्तन भएको छैन।';
  }
- button('Backup डाउनलोड (नमुना)',()=>{try{const text=referenceScaleBackup(saved);revoke();downloadUrl=w.URL.createObjectURL(new Blob([text],{type:'application/json'}));const a=el('a');a.href=downloadUrl;a.download='Reference_Salary_Scales_SAMPLE.json';a.click();status.textContent='सुरक्षित नमुना स्केलको Backup तयार भयो।';}catch(e){status.textContent=e.message;}});
+ const backupButton=button('Backup डाउनलोड (नमुना)',()=>{try{const text=referenceScaleBackup(saved);revoke();downloadUrl=w.URL.createObjectURL(new Blob([text],{type:'application/json'}));const a=el('a');a.href=downloadUrl;a.download='Reference_Salary_Scales_SAMPLE.json';a.click();backupStatus.textContent='सुरक्षित नमुना स्केलको Backup तयार भयो।';}catch(e){backupStatus.textContent=e.message;}});
  const restoreLabel=el('label','नमुना स्केल Backup खोल्नुहोस्'),restoreFile=el('input');restoreFile.type='file';restoreFile.accept='.json,application/json';restoreLabel.append(restoreFile);actions.append(restoreLabel);
- restoreFile.addEventListener('change',async()=>{const revision=++restoreRevision,file=restoreFile.files?.[0];if(!file)return;try{if(!/\.json$/i.test(file.name)||file.size>100000)throw Error('Backup .json फाइल मिलेन।');const content=await file.text();if(revision!==restoreRevision)return;if(!w.confirm('हालको नमुना स्केल बदल्ने हो? वास्तविक विद्यालयको तलब बदलिँदैन।'))return;restore(content);}catch(e){if(revision===restoreRevision)status.textContent='नमुना Backup खोल्न मिलेन। पुरानो स्केल यथावत् छ।';}finally{if(revision===restoreRevision)restoreFile.value='';}});
+ restoreFile.addEventListener('change',async()=>{const revision=++restoreRevision,file=restoreFile.files?.[0];if(!file)return;try{if(!/\.json$/i.test(file.name)||file.size>100000)throw Error('Backup .json फाइल मिलेन।');const content=await file.text();if(revision!==restoreRevision)return;if(!w.confirm('हालको नमुना स्केल बदल्ने हो? वास्तविक विद्यालयको तलब बदलिँदैन।'))return;restore(content);backupStatus.textContent=status.textContent;}catch(e){if(revision===restoreRevision)backupStatus.textContent='नमुना Backup खोल्न मिलेन। पुरानो स्केल यथावत् छ।';}finally{if(revision===restoreRevision)restoreFile.value='';}});
  button('Excel Export (नमुना)',()=>{try{const rows=read();revoke();const blob=excelWorkbook(['दर्जा','तलब स्केल','ग्रेड दर'],rows.map(r=>[r.label,r.basePaisa/100,r.gradePaisa/100]),{sheetName:'Reference_Scales'});downloadUrl=w.URL.createObjectURL(blob);const a=el('a');a.href=downloadUrl;a.download='Reference_Salary_Scales.xlsx';a.click();}catch(e){status.textContent=e.message;}});
  root.replaceChildren(heading,note,actions,wrap,status);render();
- return {snapshot:()=>saved.map(r=>({...r})),backup:()=>referenceScaleBackup(saved),restore,destroy(){restoreRevision++;revoke();root.replaceChildren();}};
+ backupControls.append(backupButton,restoreLabel);const backupPanel=el('section');backupPanel.append(el('h3','Backup / Restore — तलब स्केल'),el('p','यो सुरक्षित नमुना स्केलको JSON मात्र हो। कर्मचारी, वास्तविक तलब र विद्यालयको पूर्ण Backup होइन।'),backupControls,backupStatus);root.append(backupPanel);
+ return {backupPanel,snapshot:()=>saved.map(r=>({...r})),backup:()=>referenceScaleBackup(saved),restore,destroy(){restoreRevision++;revoke();root.replaceChildren();}};
 }
