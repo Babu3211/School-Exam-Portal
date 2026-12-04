@@ -58,13 +58,14 @@ export function prepareFullSalaryProfileProposal(profile,{schoolId,staff,makerUi
 // Optional full-draft form adapter. Staff comes from the scoped roster loader,
 // never from editable form fields; the SDK repeats preflight and server readback.
 // A draft receipt must not be promoted to an approved proposal.
-export function createFullSalaryFormDraftSaver({client,schoolId,approverUid,loadStaff}){
- if(typeof client?.save!=='function'||typeof loadStaff!=='function')fail();
+export function createFullSalaryFormDraftSaver({client,schoolId,approverUid,loadStaff,readOnly=false}){
+ const method=readOnly===true?'reconcile':'save';
+ if(typeof client?.[method]!=='function'||typeof loadStaff!=='function')fail();
  return async(profile,proposalId)=>{
   if(profile?.schoolId!==schoolId||typeof profile.staffId!=='string')fail();
   const staff=await loadStaff(schoolId,profile.staffId);
   if(staff?.schoolId!==schoolId||staff.id!==profile.staffId||staff.active!==true||staff.appointment!==profile.appointment)fail();
-  const r=await client.save(profile,{schoolId,staff,approverUid,proposalId});
+  const r=await client[method](profile,{schoolId,staff,approverUid,proposalId});
   if(r?.proposalId!==proposalId||r.draftStored!==true||r.proposalStored!==false||r.serverFinancialValidation!==false||r.profileActivated!==false||r.postingAuthorized!==false||r.paymentAuthorized!==false)fail();
   return r;
  };
