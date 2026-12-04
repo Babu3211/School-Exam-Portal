@@ -1,10 +1,27 @@
 // Reference-style, editable in-memory scale catalogue. Never activates pay.
 import {REFERENCE_SALARY_ROWS,referenceSalaryComparison} from './salary-reference-school-catalog.mjs';
 import {excelWorkbook} from '../excel-workbook.mjs';
+// Portable reference catalogue only. No staff data, scope credentials or live salary.
+const backupFormat='smss-reference-scale-sample-v1';
+export function validateReferenceScaleBackup(value){
+ const fail=()=>{throw Error('तलब स्केल Backup ढाँचा मिलेन।');};
+ if(!value||Object.keys(value).sort().join(',')!=='format,rows,sampleOnly'||value.format!==backupFormat||value.sampleOnly!==true||!Array.isArray(value.rows)||value.rows.length>100)fail();
+ const ids=new Set();
+ return value.rows.map(r=>{
+  if(!r||Object.keys(r).sort().join(',')!=='basePaisa,gradePaisa,id,label,officialId'||typeof r.id!=='string'||ids.has(r.id)||typeof r.label!=='string'||!r.label.trim()||r.label!==r.label.trim()||r.label.length>80||/[\u0000-\u001f\u007f]/.test(r.label)||![r.basePaisa,r.gradePaisa].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=9999999999))fail();
+  const source=REFERENCE_SALARY_ROWS.find(x=>x.id===r.id);
+  if(source?r.officialId!==source.officialId:!/^custom-[1-9][0-9]{0,5}$/.test(r.id)||r.officialId!==null)fail();
+  ids.add(r.id);return {...r};
+ });
+}
+export function referenceScaleBackup(rows){
+ const value={format:backupFormat,sampleOnly:true,rows};
+ return JSON.stringify({...value,rows:validateReferenceScaleBackup(value)});
+}
 export function mountReferenceScaleTable(root){
  const d=root.ownerDocument,w=d.defaultView,el=(tag,text)=>{const n=d.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
  const clone=()=>REFERENCE_SALARY_ROWS.map(r=>({...r}));
- let saved=clone(),draft=clone(),nextId=0,downloadUrl=null;
+ let saved=clone(),draft=clone(),nextId=0,downloadUrl=null,restoreRevision=0;
  const heading=el('h3','तलब स्केल सेटिङ (दर्जाअनुसार)'),note=el('p','सन्दर्भ वेबसाइटका १५ स्केल। विद्यालयको स्वीकृत प्रमाणबिना वास्तविक तलबमा लागू हुँदैन।'),actions=el('div'),wrap=el('div'),table=el('table'),body=el('tbody'),status=el('p');
  actions.className='actions';wrap.className='salary-table-wrap';table.className='salary-table';status.setAttribute('role','status');
  const head=el('thead'),hr=el('tr');for(const name of ['दर्जा','तलब स्केल (रु.)','ग्रेड दर (रु.)','कार्य'])hr.append(el('th',name));head.append(hr);table.append(head,body);wrap.append(table);
@@ -32,7 +49,17 @@ export function mountReferenceScaleTable(root){
  button('नयाँ तह थप्नुहोस्',()=>{try{if(draft.length>=100)throw Error('अधिकतम १०० तह।');draft=read();draft.push({id:'custom-'+(++nextId),label:'नयाँ तह',basePaisa:0,gradePaisa:0,officialId:null});render();}catch(e){status.textContent=e.message;}});
  button('स्केल सुरक्षित (नमुना)',()=>{try{saved=read();draft=saved.map(r=>({...r}));revoke();status.textContent=saved.length+' दर्जाको नमुना सुरक्षित भयो। वास्तविक तलब परिवर्तन भएको छैन।';}catch(e){status.textContent=e.message;}});
  button('पुनः राख्नुहोस्',()=>{draft=clone();saved=clone();revoke();render();status.textContent='मूल सन्दर्भ स्केल पुनः राखियो।';});
+ function restore(text){
+  if(typeof text!=='string'||text.length>100000)throw Error('Backup फाइल ठूलो वा अमान्य छ।');
+  const rows=validateReferenceScaleBackup(JSON.parse(text));
+  saved=rows.map(r=>({...r}));draft=rows.map(r=>({...r}));
+  nextId=Math.max(0,...rows.filter(r=>r.id.startsWith('custom-')).map(r=>Number(r.id.slice(7))));
+  revoke();render();status.textContent=saved.length+' दर्जाको नमुना Backup खोलियो। वास्तविक तलब परिवर्तन भएको छैन।';
+ }
+ button('Backup डाउनलोड (नमुना)',()=>{try{const text=referenceScaleBackup(saved);revoke();downloadUrl=w.URL.createObjectURL(new Blob([text],{type:'application/json'}));const a=el('a');a.href=downloadUrl;a.download='Reference_Salary_Scales_SAMPLE.json';a.click();status.textContent='सुरक्षित नमुना स्केलको Backup तयार भयो।';}catch(e){status.textContent=e.message;}});
+ const restoreLabel=el('label','नमुना स्केल Backup खोल्नुहोस्'),restoreFile=el('input');restoreFile.type='file';restoreFile.accept='.json,application/json';restoreLabel.append(restoreFile);actions.append(restoreLabel);
+ restoreFile.addEventListener('change',async()=>{const revision=++restoreRevision,file=restoreFile.files?.[0];if(!file)return;try{if(!/\.json$/i.test(file.name)||file.size>100000)throw Error('Backup .json फाइल मिलेन।');const content=await file.text();if(revision!==restoreRevision)return;if(!w.confirm('हालको नमुना स्केल बदल्ने हो? वास्तविक विद्यालयको तलब बदलिँदैन।'))return;restore(content);}catch(e){if(revision===restoreRevision)status.textContent='नमुना Backup खोल्न मिलेन। पुरानो स्केल यथावत् छ।';}finally{if(revision===restoreRevision)restoreFile.value='';}});
  button('Excel Export (नमुना)',()=>{try{const rows=read();revoke();const blob=excelWorkbook(['दर्जा','तलब स्केल','ग्रेड दर'],rows.map(r=>[r.label,r.basePaisa/100,r.gradePaisa/100]),{sheetName:'Reference_Scales'});downloadUrl=w.URL.createObjectURL(blob);const a=el('a');a.href=downloadUrl;a.download='Reference_Salary_Scales.xlsx';a.click();}catch(e){status.textContent=e.message;}});
  root.replaceChildren(heading,note,actions,wrap,status);render();
- return {snapshot:()=>saved.map(r=>({...r})),destroy(){revoke();root.replaceChildren();}};
+ return {snapshot:()=>saved.map(r=>({...r})),backup:()=>referenceScaleBackup(saved),restore,destroy(){restoreRevision++;revoke();root.replaceChildren();}};
 }
