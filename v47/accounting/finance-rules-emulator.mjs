@@ -6,7 +6,7 @@ import {mountBrowserMonthDemo} from './finance-browser-month-demo-ui.mjs';
 import {createBrowserMonthlyClient,buildMonthlyProposal} from './finance-browser-month-client.mjs';
 import {createSalaryFormProposalSaver,mapSalaryFormProposal} from './finance-browser-salary-form-bridge.mjs';
 import {createBrowserSalaryClient,salaryBrowserProposal} from './finance-browser-salary-client.mjs';
-import {getDocFromServer} from 'firebase/firestore';
+import {getDocFromServer,getDocsFromServer} from 'firebase/firestore';
 import {TEACHER_SCALE_2083,PAYROLL_COMPONENTS} from './nepal-payroll-2083.mjs';
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
@@ -257,7 +257,7 @@ try{
  }
  await yes(setDoc(doc(mk,sp(invalidScale)),annexPacket(invalidScale,scale,0)));
  // Actual modular Web SDK transport: direct emulator writes, no HTTP or Admin SDK.
- const sdk={doc,setDoc,getDocFromServer,serverTimestamp};
+ const sdk={doc,setDoc,getDocFromServer,serverTimestamp,collection,where,orderBy,documentId,limit,startAfter,query,getDocsFromServer};
  const session=(uid,role)=>async()=>({schoolId:a,uid,role});
  const makerClient=createBrowserSalaryClient({db:mk,api:sdk,verifiedSession:session('maker-1','accountant')});
  const headClient=createBrowserSalaryClient({db:hd,api:sdk,verifiedSession:session('head-1','approver')});
@@ -680,6 +680,26 @@ try{
  assert.equal(atomicRoot.querySelector('form').hidden,true);n++;
  atomicDom.window.close();
  console.log('PASS local atomic UI reads verified ledger and immutable fund voucher; accountant and remote posting remain blocked');
+ const queueInput={schoolId:a,counterpartUid:'maker-1',pageSize:3};
+ const page1=await monthlyHead.listAssignedMonths(queueInput);
+ assert.equal(page1.rows.length,3);assert.equal(page1.nextMonthId,page1.rows.at(-1).monthId);n+=2;
+ const page2=await monthlyHead.listAssignedMonths({...queueInput,afterMonthId:page1.nextMonthId});
+ assert.ok(page2.rows.length>0&&page2.rows.every(r=>!page1.rows.some(p=>p.monthId===r.monthId)));n++;
+ const makerPage=await monthClient.listAssignedMonths({...queueInput,counterpartUid:'head-1'});assert.deepEqual(makerPage.rows,page1.rows);n++;
+ const mq=collection(hd,sr+'accounting_salary_browser_months');
+ const exactQueue=[where('schoolId','==',a),where('fiscalYear','==','2083/84'),where('makerUid','==','maker-1'),where('approverUid','==','head-1')];
+ await no(getDocs(query(mq,...exactQueue)));
+ await no(getDocs(query(mq,...exactQueue,limit(21))));
+ await no(getDocs(query(mq,...exactQueue.slice(0,2),limit(3))));
+ await no(getDocs(query(mq,...exactQueue.filter((_,i)=>i!==2),limit(3))));
+ await no(getDocs(query(mq,...exactQueue.filter((_,i)=>i!==1),limit(3))));
+ await assert.rejects(()=>monthlyHead.listAssignedMonths({...queueInput,schoolId:b}));n++;
+ await assert.rejects(()=>monthlyHead.listAssignedMonths({...queueInput,pageSize:21}));n++;
+ await env.withSecurityRulesDisabled(ctx=>updateDoc(doc(ctx.firestore(),gp(a,'maker-1')),{active:false}));
+ await assert.rejects(()=>monthlyHead.listAssignedMonths(queueInput));n++;
+ await env.withSecurityRulesDisabled(ctx=>updateDoc(doc(ctx.firestore(),gp(a,'maker-1')),{active:true}));
+ console.log('PASS bounded assigned monthly proposal queue, exact pair scope, pagination and revoked counterpart denial');
+
 
 
 

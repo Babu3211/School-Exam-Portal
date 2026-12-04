@@ -286,7 +286,19 @@ match /accounting_salary_browser_months/{mid} {
   }
   allow create: if loggedIn() && validMonth();
   allow get: if bspReader(resource.data);
-  allow list, update, delete: if false;
+  // Scoped pair queue, not a school-wide finance directory. Query must bind
+  // both actors and the fiscal year, and both current memberships must hold.
+  allow list: if loggedIn() && request.query.limit > 0 && request.query.limit <= 20
+    && request.query.get('offset',0) == 0 && resource.data.schoolId == sid
+    && resource.data.fiscalYear == '2083/84'
+    && request.auth.uid == resource.data.makerUid
+    && bspPair(resource.data);
+  allow list: if loggedIn() && request.query.limit > 0 && request.query.limit <= 20
+    && request.query.get('offset',0) == 0 && resource.data.schoolId == sid
+    && resource.data.fiscalYear == '2083/84'
+    && request.auth.uid == resource.data.approverUid
+    && bspPair(resource.data);
+  allow update, delete: if false;
 }
 match /accounting_salary_browser_month_reviews/{mid} {
   function validMonthReview() {

@@ -92,6 +92,24 @@ export function createBrowserMonthlyClient({db,api,verifiedSession}){
   await check(s,u.role,u.uid);return {e,u};
  }
  return Object.freeze({
+ async listAssignedMonths(input){
+  if(!keys(input,['schoolId','counterpartUid','pageSize',...('afterMonthId' in (input??{})?['afterMonthId']:[])])||!id(input.counterpartUid)||!Number.isInteger(input.pageSize)||input.pageSize<1||input.pageSize>20||input.afterMonthId!==undefined&&!mid(input.afterMonthId))fail();
+  const u=await verifiedSession();
+  if(!['accountant','approver'].includes(u?.role)||u.uid===input.counterpartUid)fail();
+  await check(input.schoolId,u.role,u.uid);
+  const makerUid=u.role==='accountant'?u.uid:input.counterpartUid,approverUid=u.role==='approver'?u.uid:input.counterpartUid;
+  const args=[api.where('schoolId','==',input.schoolId),api.where('fiscalYear','==',fy),api.where('makerUid','==',makerUid),api.where('approverUid','==',approverUid),api.orderBy(api.documentId())];
+  if(input.afterMonthId!==undefined)args.push(api.startAfter(input.afterMonthId));
+  args.push(api.limit(input.pageSize));
+  const result=await api.getDocsFromServer(api.query(api.collection(db,'schools/'+input.schoolId+'/accounting_salary_browser_months'),...args));
+  const rows=result.docs.map(s=>{
+   const v=s.data();
+   if(v.schoolId!==input.schoolId||v.fiscalYear!==fy||v.makerUid!==makerUid||v.approverUid!==approverUid||v.monthId!==s.id||!mid(s.id)||v.schema!=='browser-salary-month-proposal-v1')fail();
+   return {monthId:v.monthId,staffId:v.staffId,period:v.period,netPaisa:v.netPaisa,totalCostPaisa:v.totalCostPaisa};
+  });
+  await check(input.schoolId,u.role,u.uid);
+  return {rows,nextMonthId:rows.length===input.pageSize?rows.at(-1).monthId:null,syntheticOnly:true,postingAuthorized:false};
+ },
  async saveFundEvidence(input){
   if(!keys(input,['schoolId','monthId','fundId','remittanceReference','depositDate'])||!reference(input.remittanceReference)||typeof input.depositDate!=='string'||!/^(2083-(0[4-9]|1[0-2])|2084-0[1-3])-(0[1-9]|[12][0-9]|3[0-2])$/.test(input.depositDate))fail();
   const {v,u}=await readMonth(input.schoolId,input.monthId,'accountant'),amount=fundAmount(v,input.fundId);
