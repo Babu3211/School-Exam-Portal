@@ -40,3 +40,15 @@ eq(referenceComparison.filter(r=>r.state==='school-decision-required').length,6)
 for(const row of referenceComparison){eq(row.automaticApplication,false);eq(row.postingAuthorized,false);}
 eq(TEACHER_SCALE_2083.find(r=>r.id==='secondary-1').basePaisa,6246600);
 console.log('PASS reference salary catalogue, distinct school rows and non-activation checks');
+
+import {compareReferenceSalary} from './salary-reference-calculation.mjs';
+const sample={syntheticOnly:true,scale:40000,gradeCount:2,gradeRate:1000,permanent:true,insuranceSelected:true,daysWorked:30,epfPercent:20,citType:'amount',citValue:2000,incentive:0,headship:0,dearness:5000,local:0,months:3,allowance:'festival',dressAmount:5000,advance:1000,gender:'पुरुष'};
+const parity=compareReferenceSalary(sample);
+eq(parity.basic,42000);eq(parity.monthlyGross,51600);eq(parity.periodDeduction,33600);eq(parity.allowanceAmount,42000);eq(parity.taxable,163200);eq(parity.tax,1632);eq(parity.net,160568);eq(parity.executionAllowed,false);
+eq(compareReferenceSalary({...sample,daysWorked:3}).monthlyGross,5160);
+eq(compareReferenceSalary({...sample,allowance:'dress'}).allowanceAmount,5000);
+eq(compareReferenceSalary({...sample,allowance:'none'}).allowanceAmount,0);
+eq(compareReferenceSalary({...sample,gender:'महिला (छुट सहित)'}).taxRate,.01);
+eq(compareReferenceSalary({...sample,gender:'महिला'}).taxRate,.009);
+no(()=>compareReferenceSalary({...sample,syntheticOnly:false}));no(()=>compareReferenceSalary({...sample,daysWorked:31}));no(()=>compareReferenceSalary({...sample,months:13}));
+console.log('PASS synthetic reference salary formula parity and safety flags');
