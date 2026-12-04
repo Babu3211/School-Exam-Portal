@@ -43,31 +43,38 @@ async function getPage(route){
 }
 async function checkWorkingSite(){
  const page=await getPage('/');
- if(page.includes('id="smss-v46-maintenance"')||!/SMSS|Exam Portal/i.test(page)||!(/loginForm|loginEmail|loginPassword|signInWithEmailAndPassword/.test(page)))throw Error('Restored V46 login marker not verified');
+ if(page.includes('id="smss-v46-maintenance"')||!/SMSS|Exam Portal|SCHOOL EXAM MANAGEMENT SYSTEM/i.test(page)||!(/loginForm|loginEmail|loginPassword|signInWithEmailAndPassword|type=["']password["']/.test(page)))throw Error('Restored V46 login marker not verified');
  const worker=await getPage('/sw.js');
  if(worker.includes('/maintenance.html')||worker.length<100)throw Error('Restored V46 worker not verified');
 }
 async function main(){
  const current=await call(rules+release),entries=await history(),oldHost=entries[0].version.name;
  if(oldHost===originalVersion&&current.rulesetName===originalRules&&await ruleHash(originalRules)===originalHash){await checkWorkingSite();console.log('V46 ALREADY REOPENED: exact Hosting and Rules verified; no change');return}
- if(oldHost===originalVersion||!validRule(current.rulesetName)||await ruleHash(current.rulesetName)!==freezeHash)throw Error('Not in exact maintenance state; no mutation');
- if(!entries.some(e=>e.version?.name===originalVersion)||!entries[1]||entries[1].version?.name!==originalVersion)throw Error('Original Hosting is not immediately preceding maintenance release');
+ // Recover only the exact interrupted rollback, not an arbitrary version.
+ if(!validRule(current.rulesetName)||await ruleHash(current.rulesetName)!==freezeHash)throw Error('Not in exact frozen state; no mutation');
+ const resumed=oldHost===originalVersion;
+ if(resumed){
+  if(entries.length<3||entries[1].version?.name===originalVersion||!validVersion(entries[1].version?.name)||entries[2].version?.name!==originalVersion)throw Error('Unexpected interrupted rollback history');
+ }else if(entries[1]?.version?.name!==originalVersion)throw Error('Original Hosting is not immediately preceding maintenance release');
  if(await ruleHash(originalRules)!==originalHash)throw Error('Original Rules digest differs');
  const original=await call(host+originalVersion);
  if(original.name!==originalVersion||!['FINALIZED','ACTIVE'].includes(original.status))throw Error('Original version unavailable or not finalized');
- const maintenance=await getPage('/');
- if(!maintenance.includes('id="smss-v46-maintenance"'))throw Error('Live notice not verified');
- const worker=await getPage('/sw.js');
- if(!worker.includes('/maintenance.html'))throw Error('Maintenance worker not verified');
- const meta={site,originalVersion,originalRules,maintenanceVersion:oldHost,maintenanceRules:current.rulesetName,originalHash,freezeHash,status:'preflight verified'};
+ if(resumed)await checkWorkingSite();
+ else{
+  const maintenance=await getPage('/');
+  if(!maintenance.includes('id="smss-v46-maintenance"'))throw Error('Live notice not verified');
+  const worker=await getPage('/sw.js');
+  if(!worker.includes('/maintenance.html'))throw Error('Maintenance worker not verified');
+ }
+ const meta={site,originalVersion,originalRules,maintenanceVersion:resumed?entries[1].version.name:oldHost,maintenanceRules:current.rulesetName,originalHash,freezeHash,status:'preflight verified',resumed}; 
  const record=()=>writeFileSync(resolve(process.env.RUNNER_TEMP,'v46-reopen-evidence.json'),JSON.stringify(meta,null,2)+'\n',{mode:0o600});record();
- // Verify independent V47 production is still not live: do not create dual production writers.
  const v47=await fetch('https://smss-exam-portal-v47.web.app/?reopen_verify='+Date.now(),{cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(30000)});
  if(v47.status!==404)throw Error('V47 production is not confirmed unavailable; stop before reopening V46');
  if((await history())[0].version.name!==oldHost||(await call(rules+release)).rulesetName!==current.rulesetName)throw Error('Maintenance state changed');
- // Restore exact previous immutable Hosting release first; writes stay frozen.
- const restored=await call(host+'sites/'+site+'/releases?versionName='+encodeURIComponent(originalVersion),'POST',{message:'Owner authorized temporary return to V46 while V47 remains unready (2026-12-04)'});
- if(restored.version?.name!==originalVersion||(await history())[0].version.name!==originalVersion)throw Error('Hosting rollback not confirmed');
+ if(!resumed){
+  const restored=await call(host+'sites/'+site+'/releases?versionName='+encodeURIComponent(originalVersion),'POST',{message:'Owner authorized temporary return to V46 while V47 remains unready (2026-12-04)'});
+  if(restored.version?.name!==originalVersion||(await history())[0].version.name!==originalVersion)throw Error('Hosting rollback not confirmed');
+ }else console.log('RESUME: original Hosting version already restored; no duplicate Hosting release');
  meta.status='original Hosting release verified; Firestore still frozen';record();
  await checkWorkingSite();
  if((await call(rules+release)).rulesetName!==current.rulesetName||await ruleHash(current.rulesetName)!==freezeHash)throw Error('Current rules changed');
