@@ -47,6 +47,13 @@ export function createAtomicDemoClient({db,api,verifiedSession}){
  const advance=(old,v)=>Object.fromEntries(Object.entries(old).map(([k,o])=>[k,{...o,revision:v.stateRevision,lastDate:v.date,lastVoucherId:v.voucherId,amounts:{...o.amounts}}]));
  const date=x=>typeof x==='string'&&/^(2083-(0[4-9]|1[0-2])|2084-0[1-3])-(0[1-9]|[12][0-9]|3[0-2])$/.test(x);
  return Object.freeze({
+ async readState(s){
+  const u=await check(s),first=await get(path(s,stateCollection,'earnings'));
+  if(typeof first.makerUid!=='string'||!first.makerUid||first.makerUid===u.uid)fail();
+  const current=await state(s,u,first.makerUid);
+  const total=values=>Object.values(values).reduce((a,b)=>{const n=a+b;if(!Number.isSafeInteger(n))fail();return n;},0);
+  return {schoolId:s,stateRevision:current.earnings.revision,lastDate:current.earnings.lastDate,bankPaisa:current.earnings.bankBalancePaisa,expensePaisa:total(current.earnings.amounts)+total(current.employerExpense.amounts),liabilityPaisa:total(current.employeeLiability.amounts)+total(current.employerLiability.amounts),syntheticOnly:true,postingAuthorized:false};
+ },
  async readVoucher(s,m,fundId=null){
   if(!mid(m)||fundId!==null&&(!FUND_SCHEDULES.some(f=>f.id===fundId)||['loan','other','citLegacy'].includes(fundId)))fail();
   const u=await check(s),vid=base(m)+(fundId===null?'':'-'+fundId);

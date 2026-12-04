@@ -1,3 +1,4 @@
+import {mountAtomicDemo} from './finance-browser-atomic-demo-ui.mjs';
 import {createAtomicDemoClient} from './finance-browser-atomic-demo-client.mjs';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
@@ -662,6 +663,24 @@ try{
  await assert.rejects(()=>atomicClient.settleFund(sdkFund));n++;
  assert.equal((await getDocFromServer(doc(hd,multiPath('earnings')))).data().revision,19);n++;
  console.log('PASS direct atomic SDK salary and fund settlement, stale revision rejection, immutable voucher readback and production project denial');
+ const atomicDom=new JSDOM('<div id="atomic"></div>',{url:'http://127.0.0.1:8080/'});
+ const atomicRoot=atomicDom.window.document.querySelector('#atomic');
+ const atomicUI=mountAtomicDemo({root:atomicRoot,client:atomicClient,verifiedSession:session('head-1','approver')});
+ await atomicUI.show();
+ assert.match(atomicRoot.textContent,/अभिलेख संस्करण 19/);n++;
+ atomicRoot.querySelector('[name=monthId]').value=newSalary.monthId;
+ atomicRoot.querySelector('[name=fundId]').value='epf';
+ [...atomicRoot.querySelectorAll('button')].find(x=>x.textContent==='सुरक्षित भौचर हेर्नुहोस्').click();
+ for(let i=0;i<100&&!atomicRoot.textContent.includes('सुरक्षित नमुना भौचर पढियो');i++)await new Promise(r=>setTimeout(r,20));
+ assert.match(atomicRoot.textContent,/रकम रु. 6000.00/);n++;
+ assert.match(atomicRoot.textContent,/सुरक्षित नमुना भौचर पढियो/);n++;
+ atomicUI.reset();assert.equal(atomicRoot.querySelector('form').hidden,true);n++;
+ const deniedUI=mountAtomicDemo({root:atomicRoot,client:wrongAtomicClient,verifiedSession:session('maker-1','accountant')});
+ await assert.rejects(()=>deniedUI.show());n++;
+ assert.equal(atomicRoot.querySelector('form').hidden,true);n++;
+ atomicDom.window.close();
+ console.log('PASS local atomic UI reads verified ledger and immutable fund voucher; accountant and remote posting remain blocked');
+
 
 
 
