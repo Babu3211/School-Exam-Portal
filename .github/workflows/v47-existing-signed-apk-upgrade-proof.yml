@@ -62,22 +62,6 @@ jobs:
               assert c['server']['url']=='https://smss-exam-portal-v47.web.app/' and c['server']['cleartext'] is False
           print('PASS existing exact signed candidate versionCode',a[1],'->',b[1])
           PY
-      - name: Require real V47 production login availability before launch test
-        run: |
-          set -euo pipefail
-          # A 404 or placeholder at the production URL cannot be fixed by rebuilding APKs.
-          # This step is read-only and does not deploy Hosting, change Rules or access school records.
-          curl -fsSL --proto '=https' --max-time 30 https://smss-exam-portal-v47.web.app/ -o "$RUNNER_TEMP/v47-live.html" || {
-            echo "::error::V47 production Hosting not reachable; launch acceptance blocked. Do not distribute APK."
-            exit 1
-          }
-          python3 - <<'PY'
-          import os
-          from pathlib import Path
-          text=(Path(os.environ['RUNNER_TEMP'])/'v47-live.html').read_text()
-          assert all(s in text for s in ('SMSS Exam Portal','V47','School IEMIS ID','Email Address')), 'Production URL does not serve expected V47 login page'
-          print('PASS public V47 production login HTML preflight; actual Android UI still requires verification')
-          PY
       - name: Verify actual in-place upgrade on isolated Android emulator
         timeout-minutes: 17
         run: |
@@ -148,6 +132,20 @@ jobs:
           print('PASS actual Android in-place install, versionCode',old['version'],'->',new['version'],'; same app UID, first install time and data directory')
           PY
           echo 'Android emulator verified old signed APK → new signed APK using install -r, unchanged UID/install time/data directory. Legacy APK was not launched. Public V47 login smoke follows; physical device and forced-update UX remain separate.' >> "$GITHUB_STEP_SUMMARY"
+          # Installation and public launch are distinct gates. Record the install
+          # evidence before a missing production site can block the launch.
+          if ! curl -fsSL --proto '=https' --max-time 30 https://smss-exam-portal-v47.web.app/ -o "$RUNNER_TEMP/v47-live.html"; then
+            echo 'BLOCKED: V47 production Hosting unavailable; install compatibility verified, launch and distribution NOT approved.' >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Production Hosting unavailable after in-place installation proof. Do not distribute APK."
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          text=(Path(os.environ['RUNNER_TEMP'])/'v47-live.html').read_text()
+          assert all(s in text for s in ('SMSS Exam Portal','V47','School IEMIS ID','Email Address')), 'Production login markers absent; APK distribution remains blocked'
+          print('PASS public V47 login HTML preflight; Android launch still requires verification')
+          PY
           # Read only the unauthenticated V47 public login UI; never enter credentials.
           ADB=(adb -s emulator-5554)
           PKG=com.smss.examportal
