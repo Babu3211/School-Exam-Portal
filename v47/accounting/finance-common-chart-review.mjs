@@ -1,3 +1,4 @@
+import {readV47StudentXlsx} from '../read-v47-student-xlsx.mjs';
 // School-specific chart onboarding. No default economic codes, no writes.
 import {PAYROLL_COMPONENTS} from './nepal-payroll-2083.mjs';
 import {FUND_SCHEDULES} from './nepal-payroll-fund-report.mjs';
@@ -60,4 +61,24 @@ export function reviewCommonChartRows({year,mappingRows,budgetRows,classificatio
  if([...seenBudgets].some(k=>!usedBudget.has(k))||!seenRoles.has('expense:basePlusGrade')||!seenRoles.has('bank:netSalary'))fail();
  const chart={...s,basis:'school-cash-payment',classificationReference,budgetReference,accountingBasisReference,accounts,mappings,budgets};
  return {chart,unmappedRoles:[...roles.keys()].filter(r=>!seenRoles.has(r)),ordinaryRevision:year.revision,previewOnly:true,officialMappingVerified:false,approvalVerified:false,postingAuthorized:false,executionAllowed:false};
+}
+
+// Reuse the bounded V47 XLSX parser; never silently round or pad economic codes.
+async function chartSheet(file,headers,maxDataRows){
+ if(typeof file?.name!=='string'||!/\.xlsx$/i.test(file.name))fail();
+ const table=await readV47StudentXlsx(file,{columns:headers.length,maxDataRows});
+ if(table[0].some((x,i)=>x!==headers[i]))fail();
+ // Template rows with only the role/account populated are unused placeholders.
+ // Any other partially filled row goes through strict review and is rejected.
+ return table.slice(1).filter(row=>row.slice(1).some(x=>x!==''));
+}
+export async function reviewCommonChartFiles({year,mappingFile,budgetFile,classificationReference,budgetReference,accountingBasisReference}){
+ const mappingRows=await chartSheet(mappingFile,COMMON_MAPPING_HEADERS,100);
+ const rawBudgets=await chartSheet(budgetFile,COMMON_BUDGET_HEADERS,150);
+ const budgetRows=rawBudgets.map(row=>{
+  if(!/^(0|[1-9]\d*)$/.test(row[3]))fail();
+  const value=Number(row[3]);if(!money(value))fail();
+  return [...row.slice(0,3),value,row[4]];
+ });
+ return reviewCommonChartRows({year,mappingRows,budgetRows,classificationReference,budgetReference,accountingBasisReference});
 }
