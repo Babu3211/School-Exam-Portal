@@ -14,21 +14,46 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
+      - name: Require public V47 HTTPS login before repeating Android installation
+        run: |
+          set -euo pipefail
+          if ! curl -fsSL --proto '=https' --max-time 20 https://smss-exam-portal-v47.web.app/ -o "$RUNNER_TEMP/v47-live.html"; then
+            echo 'BLOCKED: public V47 not live. Prior exact install proof 47283448292 is retained; emulator, downloads and distribution skipped.' >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Production Hosting unavailable. Do not repeat install-only test or distribute APK."
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          html=(Path(os.environ['RUNNER_TEMP'])/'v47-live.html').read_text()
+          assert all(x in html for x in ('SMSS Exam Portal','V47','School IEMIS ID','Email Address','id="dashboardLoginForm"')), 'Public V47 login not verified'
+          print('PASS public V47 HTTPS preflight; not production release approval')
+          PY
       - name: Retrieve exact existing verified candidate without signing credentials
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          curl -fLsS --proto '=https' -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' https://api.github.com/repos/Babu3211/School-Exam-Portal/actions/artifacts/15689563700/zip -o "$RUNNER_TEMP/candidate.zip"
-          echo "89c8d9b63fe25b9604483c1fd64a168d5a0d398c748c358967af173363aa5976  $RUNNER_TEMP/candidate.zip" | sha256sum -c -
+          # Use the independently preserved archive. The old build archive
+          # may expire; the exact signed APK digest must never change.
+          curl -fLsS --proto '=https' --max-time 45 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' https://api.github.com/repos/Babu3211/School-Exam-Portal/actions/artifacts/15915429629/zip -o "$RUNNER_TEMP/candidate.zip"
+          echo "b899093e311bbe6b2b3694cd680e2929358b74d6761118f2f4104a2d368e7ed5  $RUNNER_TEMP/candidate.zip" | sha256sum -c -
           python3 - <<'PY'
           from pathlib import Path
-          import os,zipfile
+          import os,zipfile,json,hashlib
+          name='SMSS-Exam-Portal-V47-CANDIDATE.apk'
+          manifest='CANDIDATE-NOT-FOR-DISTRIBUTION.json'
           with zipfile.ZipFile(Path(os.environ['RUNNER_TEMP'])/'candidate.zip') as z:
-              name='SMSS-Exam-Portal-V47-CANDIDATE.apk'
-              assert z.namelist()==[name], 'Unexpected artifact contents'
+              assert sorted(z.namelist())==sorted([name,manifest]), 'Unexpected preserved artifact contents'
               assert 0<z.getinfo(name).file_size<30_000_000
-              Path(name).write_bytes(z.read(name))
+              assert 0<z.getinfo(manifest).file_size<10000
+              apk=z.read(name)
+              m=json.loads(z.read(manifest))
+              expected={'candidateOnly':True,'distributionApproved':False,'sourceArtifactId':15689563700,'sourceCommit':'50256f99c4cf9289d452d57d96c3471a08f0b0fe','installProofRun':47283448292,'versionCode':470009,'package':'com.smss.examportal','apkSha256':'3d5eddee9f843294b618cc0931f3691d2a4697780d34546c5896f7e129a8296f','target':'https://smss-exam-portal-v47.web.app/','publicReleaseCreated':False,'forcedUpdateActivated':False}
+              assert m==expected, 'Preserved candidate manifest mismatch'
+              assert hashlib.sha256(apk).hexdigest()==expected['apkSha256'], 'Signed APK changed'
+              Path(name).write_bytes(apk)
+          print('PASS exact preserved signed APK bytes and manifest; no rebuild')
           PY
           curl -fLsS --proto '=https' https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.7/SMSS-Exam-Portal.apk -o "$RUNNER_TEMP/previous.apk"
       - name: Verify exact candidate signing, package, version and target again
@@ -213,4 +238,4 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
       - name: Evidence boundary
-        run: echo 'Only previously built artifact 15689563700 (source 50256f99c4cf9289d452d57d96c3471a08f0b0fe, version 470009) tested. Public unauthenticated V47 login UI only; no account login, no school data writes, no publication. This does not certify a newer build, physical device relaunch, forced-update UX or production release.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'Only preserved artifact 15915429629 containing the exact previously built artifact 15689563700 signed APK (source 50256f99c4cf9289d452d57d96c3471a08f0b0fe, version 470009) tested. Public unauthenticated V47 login UI only; no account login, no school data writes, no publication. This does not certify a newer build, physical device relaunch, forced-update UX or production release.' >> "$GITHUB_STEP_SUMMARY"
