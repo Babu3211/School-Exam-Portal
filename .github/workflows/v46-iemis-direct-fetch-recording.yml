@@ -633,7 +633,7 @@ jobs:
           shutil.copyfile(vendor,root/'vendor/exceljs.min.js')
           m=json.loads((root/'manifest.json').read_text());assert m['version']=='1.6.4'
           m['name']+=' | LOCAL TRAINING ONLY'
-          m['content_scripts'][0]['matches']=['http://127.0.0.1/iemis/*']
+          m['content_scripts'][0]['matches']=['http://127.0.0.1/result-processing/*']
           m['content_scripts'][1]['matches']=['http://127.0.0.1/*']
           m['host_permissions']=['http://127.0.0.1/*']
           (root/'manifest.json').write_text(json.dumps(m))
@@ -1432,7 +1432,7 @@ jobs:
                   try:
                       pause(900);require(rec.poll() is None,"FFmpeg failed to start")
                       msg=fn();pause(1000);status='VERIFIED'
-                  except Exception as e:msg=str(e).splitlines()[0][:260]
+                  except Exception as e:msg=str(e)[:1200]
                   finally:
                       if rec.poll() is None:
                           rec.send_signal(signal.SIGINT)
@@ -1466,14 +1466,17 @@ jobs:
               score=next((q for q in rows[0]['scores'] if re.search(r'practical|project|प्रयोगात्मक',q.get('name',''),re.I) and isinstance(q.get('obtained'),(int,float))),None)
               require(score and score['fullMarks']>0,"Saved practical score missing")
               maxval=score['fullMarks'];mark=score['obtained']
-              req={'mode':'marks','examTerm':'final','context':{'schoolCode':'000000000','year':'2083','className':'9','term':'Final Term','section':'All'},'columns':[{'subject':'Mathematics','label':f"Practical/Project({maxval})"}]}
+              theory=next((q for q in rows[0]['scores'] if re.search(r'theory|^TH\b|सैद्धान्तिक',q.get('name',''),re.I) and isinstance(q.get('obtained'),(int,float))),None)
+              require(theory and theory['fullMarks']>0,'Saved annual theory score missing')
+              thmax=theory['fullMarks'];thmark=theory['obtained']
+              req={'mode':'marks','examTerm':'final','context':{'schoolCode':'000000000','year':'2083','className':'9','term':'Final Term','section':'All'},'columns':[{'subject':'Mathematics','label':f"Practical/Project({maxval})"},{'subject':'Mathematics','label':f"TH (Theory)({thmax})"}]}
               direct=portal.evaluate("async r=>await globalThis.__SMSS_IEMIS_READ_SAVED_V1__(r)",req)
-              require(direct.get('savedOnly') is True and len(direct['grid']['rows'])==1 and float(direct['grid']['rows'][0][4])==float(mark),"Actual saved reader mismatch")
+              require(direct.get('savedOnly') is True and len(direct['grid']['rows'])==1 and [float(v) for v in direct['grid']['rows'][0][4:]]==[float(mark),float(thmark)],"Actual saved reader mismatch")
               reg,symbol=direct['grid']['rows'][0][2:4]
-              fixture=f"""<!doctype html><meta charset=utf-8><style>body{{margin:0;background:#f2f5fa;font:21px Arial,sans-serif;color:#243c58}}header{{background:#174e88;color:white;padding:24px 40px;font-size:26px;font-weight:bold}}main{{padding:22px 40px}}.notice{{background:#fff0c0;padding:14px;font-weight:bold}}label{{display:inline-grid;gap:8px;margin:10px}}input,select,button{{font:inherit;padding:8px}}table{{border-collapse:collapse;background:white;width:900px}}th,td{{padding:12px;border:1px solid #c7d6e8;text-align:center}}th{{background:#e5eef8}}</style><header>IEMIS · LOCAL TRAINING ENVIRONMENT</header><main><div class=notice>LOCAL IEMIS SAMPLE FORM — NOT GOVERNMENT IEMIS | Actual SMSS V46 saved-data reader</div><h1>Marks Entry (1–12)</h1><label>School<input disabled id=schoolCode value="000000000 | Training School"></label><label>Year<select id=ddlYear><option>2083</option></select></label><label>Class<select id=ddlClass><option>9</option></select></label><label>Section<select id=ddlSections><option>All</option></select></label><label>Term<select id=ddlTerm><option>Final Term</option></select></label><button>Load</button><table><thead><tr><th rowspan=2>Select</th><th rowspan=2>S.N</th><th rowspan=2>Student Name</th><th rowspan=2>Regd. No.</th><th rowspan=2>Symbol No.</th><th colspan=1>Mathematics</th></tr><tr><th>Practical/Project({maxval})</th></tr></thead><tbody><tr><td><input type=checkbox checked></td><td>1</td><td>{html.escape(NAMES[9])}</td><td>{html.escape(str(reg))}</td><td>{html.escape(str(symbol))}</td><td><input type=number min=0 max="{maxval}" value=""></td></tr></tbody></table><p>Preview Test — no native Fill or Save.</p></main>"""
+              fixture=f"""<!doctype html><meta charset=utf-8><style>body{{margin:0;background:#f2f5fa;font:21px Arial,sans-serif;color:#243c58}}header{{background:#174e88;color:white;padding:24px 40px;font-size:26px;font-weight:bold}}main{{padding:22px 40px}}.notice{{background:#fff0c0;padding:14px;font-weight:bold}}label{{display:inline-grid;gap:8px;margin:10px}}input,select,button{{font:inherit;padding:8px}}table{{border-collapse:collapse;background:white;width:900px}}th,td{{padding:12px;border:1px solid #c7d6e8;text-align:center}}th{{background:#e5eef8}}</style><header>IEMIS · LOCAL TRAINING ENVIRONMENT</header><main><div class=notice>LOCAL IEMIS SAMPLE FORM — NOT GOVERNMENT IEMIS | Actual SMSS V46 saved-data reader</div><h1>Marks Entry (1–12)</h1><label>School<input disabled id=schoolCode value="000000000 | Training School"></label><label>Year<select id=ddlYear><option>2083</option></select></label><label>Class<select id=ddlClass><option>9</option></select></label><label>Section<select id=ddlSections><option>All</option></select></label><label>Term<select id=ddlTerm><option>Final Term</option></select></label><button>Load</button><table><thead><tr><th rowspan=2>Select</th><th rowspan=2>S.N</th><th rowspan=2>Student Name</th><th rowspan=2>Regd. No.</th><th rowspan=2>Symbol No.</th><th colspan=2>Mathematics</th></tr><tr><th>Practical/Project({maxval})</th><th>TH (Theory)({thmax})</th></tr></thead><tbody><tr><td><input type=checkbox checked></td><td>1</td><td>{html.escape(NAMES[9])}</td><td>{html.escape(str(reg))}</td><td>{html.escape(str(symbol))}</td><td><input type=number min=0 max="{maxval}" value=""></td><td><input type=number min=0 max="{thmax}" value=""></td></tr></tbody></table><p>Preview Test — no native Fill or Save.</p></main>"""
               class H(http.server.BaseHTTPRequestHandler):
                   def do_GET(self):
-                      if not self.path.startswith('/iemis/'):self.send_error(404);return
+                      if not self.path.startswith('/result-processing/'):self.send_error(404);return
                       b=fixture.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.end_headers();self.wfile.write(b)
                   def log_message(self,*a):pass
               server=http.server.ThreadingHTTPServer(('127.0.0.1',8788),H)
@@ -1481,9 +1484,8 @@ jobs:
               test=portal.context.new_page()
               try:
                   portal.bring_to_front();pause(1500)
-                  test.bring_to_front();test.goto('http://127.0.0.1:8788/iemis/result-processing/result-entry/')
+                  test.bring_to_front();test.goto('http://127.0.0.1:8788/result-processing/result-entry/')
                   test.wait_for_selector('#smss-exam-importer',state='attached',timeout=30000)
-                  test.get_by_role('button',name='Exam Importer',exact=True).click();test.wait_for_timeout(1000)
                   cdp=test.context.new_cdp_session(test)
                   def shadow():
                       def find(n):
@@ -1501,7 +1503,9 @@ jobs:
                   def click_ext(sel):
                       pos=js(f"function(){{let e=this.querySelector({json.dumps(sel)});e.scrollIntoView({{block:'center'}});let r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}}")
                       test.mouse.move(*pos);test.wait_for_timeout(300);test.mouse.click(*pos);test.wait_for_timeout(1000)
-                  native=test.locator('tbody input[type=number]').input_value()
+                  click_ext('.launch')
+                  require(js("function(){return !this.querySelector('.panel').hidden}"),"Importer panel not open")
+                  native=test.locator('tbody input[type=number]').evaluate_all('es=>es.map(e=>e.value)')
                   click_ext('#smss-fetch')
                   until=time.monotonic()+45
                   while time.monotonic()<until:
@@ -1510,15 +1514,15 @@ jobs:
                       test.wait_for_timeout(500)
                   require('SMSS बाट सुरक्षित डेटा आयो' in status,"Direct Fetch failed: "+status)
                   values=js("function(){return [...this.querySelectorAll('#editor input[data-row][data-col]:not([type=checkbox])')].map(e=>e.value)}")
-                  require(any(v!='' and float(v)==float(mark) for v in values),"Fetched score differs from actual saved score")
+                  require([float(v) for v in values if v!='']==[float(mark),float(thmark)],"Fetched scores differ from actual saved scores")
                   test.wait_for_timeout(2500);click_ext('#preview');test.wait_for_timeout(2500)
-                  require(test.locator('tbody input[type=number]').input_value()==native,"Native value modified")
+                  require(test.locator('tbody input[type=number]').evaluate_all('es=>es.map(e=>e.value)')==native,"Native value modified")
                   require(js("function(){return this.querySelector('#apply').disabled&&this.querySelector('#apply').hidden}"),"Preview-only guard absent")
                   with test.expect_download(timeout=30000) as dl:click_ext('#export')
                   out=OUT/'iemis-fetched-marks.xlsx';dl.value.save_as(str(out))
                   require(zipfile.is_zipfile(out),"Excel export invalid")
                   test.wait_for_timeout(1800)
-                  require(test.locator('tbody input[type=number]').input_value()==native,"Native form changed")
+                  require(test.locator('tbody input[type=number]').evaluate_all('es=>es.map(e=>e.value)')==native,"Native form changed")
                   return "Actual v1.6.4 browser extension fetched matching saved V46 emulator mark; Preview and Excel export verified; IEMIS fixture only"
               finally:
                   test.close();portal.bring_to_front();server.shutdown()
