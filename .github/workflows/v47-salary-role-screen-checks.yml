@@ -44,6 +44,8 @@ jobs:
         run: node v47/accounting/fee-expenditure-check.mjs
       - name: Linked receipt Form 3 DOM and Excel regression
         run: node v47/accounting/receipt-form3-check.mjs
+      - name: Sourcewise ledger reconciliation DOM and Excel regression
+        run: node v47/accounting/source-report-check.mjs
       - run: node v47/test-hosting-bundle.mjs
 
   receipt-persistence:
