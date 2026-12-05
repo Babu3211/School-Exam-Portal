@@ -303,3 +303,5 @@ jobs:
 # 2026-12-05: refresh isolated preview for explicit historical report source persistence and visible read-only load guidance. No data source merging or publication permissions changed.
 
 # Dec 5: partial historical Mark Ledger review module test passed in 47483653768; require real browser tenant/role and clear-on-filter assertions before refreshed isolated preview. No production deployment.
+
+# Dec 5 owner confirms parallel Accounting changes paused. Combined parent 6e75d1ee5a5b1dd09225cdb39c3da6376fe5338f: 13/14 workflows pass; browser 47484805242 confirms two-school role isolation, session reuse and historical marks-only review. Refresh isolated preview with existing exact-head and live Rules gates; no production or data change.
