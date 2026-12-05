@@ -28,7 +28,6 @@ jobs:
           java-version: '21'
       - name: Install isolated tools
         run: |
-          npm ci --no-audit --no-fund
           npm install --no-save --no-audit --no-fund firebase-admin@13 playwright@1.51.1
           npx playwright install --with-deps chromium
       - name: Patch pinned source for localhost only
@@ -117,7 +116,7 @@ jobs:
             const email=gate.locator('input[type=email]').first();
             const pass=gate.locator('input[type=password]').first();
             await email.fill('training@example.test'); await pass.fill(password);
-            await gate.locator('button[type=submit]').first().click();
+            await gate.locator('#loginButton').click();
             await p.locator('#logoutBtn').waitFor({state:'visible',timeout:60000});
             report.stages.push('actual V46 emulator login');
             // Start recording only after credentials have been removed from view.
