@@ -31,10 +31,11 @@ const foregroundStatsGate=createForegroundStatsGate();
 /* Same-origin trusted school modules inside the persistent dashboard shell.
    Child modules keep their own Firebase session, authorization, and write gates.
    No new browser storage, role, credential, or publication permission is introduced. */
-let workspaceFrame=null,workspaceDestination=null,workspaceMember=null,workspaceTimer=null;
+let workspaceFrame=null,workspaceDestination=null,workspaceMember=null,workspaceTimer=null,workspaceResizeCleanup=null;
 const workspace=$('moduleWorkspace');
 function closeWorkspace({scroll=false}={}){
  clearTimeout(workspaceTimer);workspaceTimer=null;
+ workspaceResizeCleanup?.();workspaceResizeCleanup=null;
  workspaceFrame?.remove();workspaceFrame=null;workspaceDestination=null;workspaceMember=null;
  workspace.hidden=true;document.body.classList.remove('module-workspace-open');
  for(const link of document.querySelectorAll('[data-school-module][aria-current]'))link.removeAttribute('aria-current');
@@ -72,9 +73,36 @@ function revealWorkspace(frame){
  frame.style.visibility='visible';frame.inert=false;frame.removeAttribute('aria-hidden');
  $('moduleWorkspaceStatus').textContent='';
 }
+// Keep the independently authorized module in the dashboard's single scroll surface.
+function fitWorkspaceContent(child,frame){
+ workspaceResizeCleanup?.();
+ const win=frame.contentWindow;
+ let raf=0,stopped=false,last=0;
+ const measure=()=>{
+  raf=0;if(stopped||workspaceFrame!==frame||frame.contentDocument!==child)return;
+  const body=child.body;if(!body)return;
+  const rect=body.getBoundingClientRect();
+  let bottom=rect.height;
+  for(const el of body.children){
+   const css=win.getComputedStyle(el);
+   if(css.display==='none'||css.position==='fixed'||css.position==='absolute')continue;
+   bottom=Math.max(bottom,el.getBoundingClientRect().bottom-rect.top+(parseFloat(css.marginBottom)||0));
+  }
+  const height=Math.max(340,Math.ceil(bottom)+2);
+  if(height!==last){last=height;frame.style.height=height+'px';}
+ };
+ const schedule=()=>{if(!stopped&&!raf)raf=window.requestAnimationFrame(measure);};
+ const observer=new ResizeObserver(schedule);observer.observe(child.body);
+ const main=child.querySelector('main');if(main)observer.observe(main);
+ const mutation=new MutationObserver(schedule);mutation.observe(child.body,{subtree:true,childList:true,attributes:true,characterData:true});
+ child.addEventListener('load',schedule,true);win.addEventListener('resize',schedule);
+ child.fonts?.ready.then(schedule).catch(()=>{});
+ const dispose=()=>{if(stopped)return;stopped=true;observer.disconnect();mutation.disconnect();child.removeEventListener('load',schedule,true);win.removeEventListener('resize',schedule);if(raf)window.cancelAnimationFrame(raf);};
+ workspaceResizeCleanup=dispose;win.addEventListener('pagehide',dispose,{once:true});schedule();
+}
 function refineEmbeddedModule(child,url,frame,member){
  const style=child.createElement('style');
- style.textContent='@media screen{main{max-width:none!important;width:auto!important;box-sizing:border-box;padding:12px!important}body{margin:0}main>h1,main>header>h1{font-size:18px}section[data-shell-auth-verified]{display:none!important}.accounting-sidebar,#salaryNavToggle,#salarySubmenu{display:none!important}.accounting-shell{display:block!important}#accountingWorkspace:not([hidden]){display:block!important}#accountingWorkspace>*{min-width:0}body>header>a[href="../index.html"]{display:none}}';
+ style.textContent='@media screen{html,body{height:auto!important;min-height:0!important;overflow:visible!important}main{max-width:none!important;width:auto!important;min-height:0!important;box-sizing:border-box;padding:12px!important}body{margin:0!important;background:transparent!important}main>h1,main>header>h1{font-size:18px}section[data-shell-auth-verified]{display:none!important}.accounting-sidebar,#salaryNavToggle,#salarySubmenu{display:none!important}.accounting-shell{display:block!important}#accountingWorkspace:not([hidden]){display:block!important}#accountingWorkspace>*{min-width:0}body>header>a[href="../index.html"]{display:none}}';
  child.head.append(style);
  const password=child.getElementById('password'),panel=password?.closest('section');
  const file=url.pathname.split('/').at(-1);
@@ -97,6 +125,7 @@ function refineEmbeddedModule(child,url,frame,member){
   const authorized=!ready.hidden&&!ready.inert;
   // Do not infer verification from login-button state, a remembered ID or parent role.
   if(panel)panel.toggleAttribute('data-shell-auth-verified',authorized);
+  if(authorized&&frame.style.visibility!=='visible')fitWorkspaceContent(child,frame);
   if(authorized)revealWorkspace(frame);
   else if(frame.style.visibility!=='hidden')waitForWorkspace(frame);
  };
@@ -120,6 +149,7 @@ function showWorkspace(destination,link,member){
  if(workspaceFrame&&previous?.pathname===destination.pathname&&previous.search===destination.search){
   try{if(workspaceFrame.contentWindow.location.pathname===destination.pathname){workspaceFrame.contentWindow.location.hash=destination.hash;if(workspaceFrame.style.visibility==='visible')$('moduleWorkspaceStatus').textContent='';return;}}catch{}
  }
+ workspaceResizeCleanup?.();workspaceResizeCleanup=null;
  workspaceFrame?.remove();
  const frame=document.createElement('iframe');workspaceFrame=frame;frame.id='moduleWorkspaceFrame';
  frame.title='Verified school module';frame.setAttribute('sandbox','allow-same-origin allow-scripts allow-forms allow-downloads allow-modals allow-popups');
@@ -159,7 +189,9 @@ function showWorkspace(destination,link,member){
      if(member.role==='teacher')member.duties=await currentTeacherDuties(member);
      if(workspaceFrame!==frame||verified!==member||auth?.currentUser?.uid!==member.uid)return;
      if(!workspaceRouteAllowed(next,member))throw Error('Module assignment changed');
-     waitForWorkspace(frame);frame.src=next.href;
+     workspaceResizeCleanup?.();workspaceResizeCleanup=null;
+      waitForWorkspace(frame);frame.src=next.href;
+      window.scrollTo(0,0);if(matchMedia('(max-width:850px)').matches)workspace.scrollIntoView({block:'start'});
     }catch{if(workspaceFrame===frame){closeWorkspace({scroll:true});message('विद्यालयको अनुमति पुनः प्रमाणित गर्नुहोस्।');}}
    },true);
    const activity=()=>{if(verified===member&&touchSchoolActivity()){lastActivity=Date.now();}else void expireIdle();};
@@ -171,6 +203,7 @@ function showWorkspace(destination,link,member){
  if(matchMedia('(max-width:850px)').matches)workspace.scrollIntoView({block:'start'});else window.scrollTo(0,0);
 }
 $('moduleWorkspaceHome').onclick=()=>closeWorkspace({scroll:true});
+$('moduleWorkspaceMenu').onclick=()=>{$('verifiedSidebar').scrollIntoView({block:'start'});};
 document.querySelector('.portal-home').addEventListener('click',event=>{event.preventDefault();closeWorkspace({scroll:true});});
 
 const activityGate=createActivityGate();
