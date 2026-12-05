@@ -295,3 +295,5 @@ jobs:
 # Require fresh current-head browser and Rules verification before preview, not production.
 
 # 2026-12-05: closed pilot 47468266660 and separate approved Rules activation 47468694174 / 145511736154 completed. Exact live and candidate Rules blob 69f20aff0abae49a3aee137bd9b758122733c3d8 matched. Refresh isolated preview for latest combined source only; repeat exact live Rules check before deploying. No production, Rules or marks activation by this workflow.
+
+# 2026-12-05: exact main CI registration file 73d6c8480d510871fcecf845d4e91c8d62a845fe synchronized to V47 to resolve preservation comparison failure in 47469051660. Main and V46 app source are untouched; all current-source preview gates remain required.
