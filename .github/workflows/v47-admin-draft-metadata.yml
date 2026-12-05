@@ -1,0 +1,81 @@
+name: V47 Admin complete-class draft inventory (read only)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-admin-draft-metadata.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v47-admin-draft-metadata-300160003
+  cancel-in-progress: false
+jobs:
+  inventory:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Read only bounded Admin draft metadata, never mark entries
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {createRequire} from 'node:module';
+          import {completeClassDraftId,CLASS_DRAFT_FORMAT} from './v47/complete-class-draft-document.mjs';
+          const projectId='smss-exam-portal-v47',schoolId='300160003';
+          const terms=['1st','2nd','3rd','final'];
+          const fields=['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision'];
+          function summarize(rows){
+            const result={checked:rows.length,validMetadata:0,invalidMetadata:0,byTerm:terms.map(term=>({term,validMetadata:0})),metadataOnly:true,marksRead:false,identitiesLogged:false,writeAuthorized:false,publicationAuthorized:false};
+            if(rows.length>600||new Set(rows.map(r=>r.id)).size!==rows.length)throw Error('Bounded unique metadata required');
+            for(const {id,data:d} of rows){
+              let valid=false;
+              try{
+                valid=d.format===CLASS_DRAFT_FORMAT&&d.state==='draft'&&d.schoolId===schoolId&&terms.includes(d.examId)&&id===d.settingsId&&id===completeClassDraftId(d)&&Number.isSafeInteger(d.revision)&&d.revision>=1&&Number.isSafeInteger(d.rosterCount)&&d.rosterCount>=1&&d.rosterCount<=1500;
+              }catch{}
+              if(valid){result.validMetadata++;result.byTerm.find(t=>t.term===d.examId).validMetadata++;}
+              else result.invalidMetadata++;
+            }
+            return result;
+          }
+          const sample={format:CLASS_DRAFT_FORMAT,state:'draft',schoolId,classId:'6',subjectId:'synthetic',examId:'1st',settingsId:'6_synthetic_1st',rosterCount:2,revision:1};
+          assert.equal(summarize([{id:sample.settingsId,data:sample}]).validMetadata,1);
+          assert.equal(summarize([{id:sample.settingsId,data:{...sample,schoolId:'999999999'}}]).invalidMetadata,1);
+          assert.equal(summarize([{id:sample.settingsId,data:{...sample,revision:0}}]).invalidMetadata,1);
+          assert.equal(summarize([{id:sample.settingsId,data:{...sample,examId:'2nd'}}]).invalidMetadata,1);
+          assert.throws(()=>summarize(Array.from({length:601},(_,i)=>({id:String(i),data:sample}))));
+          assert.ok(!JSON.stringify(summarize([{id:sample.settingsId,data:sample}])).includes('synthetic'));
+          console.log('PASS metadata validation, scope mismatch rejection and aggregate-only output');
+          if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||process.env.GITHUB_WORKFLOW_REF!=='Babu3211/School-Exam-Portal/.github/workflows/v47-admin-draft-metadata.yml@refs/heads/smss-v47-multischool-work'||process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('Exact V47 workflow required');
+          const raw=process.env.V47_TARGET_AUDIT_CREDENTIAL;delete process.env.V47_TARGET_AUDIT_CREDENTIAL;
+          const key=JSON.parse(raw??'null');if(key?.type!=='service_account'||key.project_id!==projectId)throw Error('Dedicated V47 credential required');
+          const requireAdmin=createRequire(new URL('./v47-runtime/package.json',import.meta.url));
+          const {initializeApp,cert,deleteApp}=requireAdmin('firebase-admin/app');
+          const {getFirestore}=requireAdmin('firebase-admin/firestore');
+          const app=initializeApp({projectId,credential:cert(key)},'v47-admin-draft-metadata');
+          try{
+            const db=getFirestore(app);if(db.projectId!==projectId)throw Error('Wrong project');
+            const root=db.doc('schools/'+schoolId);
+            const report=await db.runTransaction(async tx=>{
+              const school=await tx.get(root);
+              if(!school.exists||school.data()?.id!==schoolId||school.data()?.active!==true||school.data()?.rosterManifestMode!=='ready')throw Error('Ready school required');
+              const q=await tx.get(root.collection('class_mark_drafts').limit(601).select(...fields));
+              if(q.size>600)throw Error('Inventory cap exceeded');
+              return summarize(q.docs.map(d=>({id:d.id,data:d.data()})));
+            },{readOnly:true});
+            console.log('ADMIN DRAFT METADATA AGGREGATE: '+JSON.stringify(report));
+            console.log('READ ONLY; no entries, obtained marks, student identities, or credentials printed. Metadata does not prove completeness, review or publication readiness.');
+          }catch(e){console.error('Admin draft metadata audit stopped: '+String(e?.code??'guard').replace(/[^A-Za-z0-9_-]/g,'').slice(0,60));process.exitCode=1}
+          finally{await deleteApp(app)}
+          JS
