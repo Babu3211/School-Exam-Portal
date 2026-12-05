@@ -84,6 +84,7 @@ jobs:
         run: |
           node v47/test-discover-subject-exam-settings.mjs
           node v47/test-create-settings-ui-wiring.mjs
+          node v47/test-school-member-account-ui.mjs
           node v47/test-create-subject-exam-settings.mjs
           node v47/test-school-archive.mjs
           node v47/test-school-admin-teacher-draft-review.mjs
@@ -257,3 +258,8 @@ jobs:
 # Refresh isolated preview after quiet module login acceptance 47323388741; no production deployment.
 # Refresh isolated preview after verified integrated flat Salary navigation 47329739614; no production deployment.
 # Refresh preview after question-resource workspace browser proof 47336447715; preserve concurrent finance development and official builder lock.
+ 
+# 2026-12-05: refresh isolated preview for term scope reset and shared Admin UI integration.
+# Prior exact source c888e81011de4535aeff9336e424aa346fcba93b: browser 47373185101 PASS, 12/13 workflows PASS; Full Verification blocked.
+# Latest live read-only 47370249394 verified all 16 active school members including two restored Viewers; do not reapply activation.
+# Require fresh current-head browser and Rules verification before preview, not production.
