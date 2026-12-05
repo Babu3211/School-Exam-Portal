@@ -40,6 +40,8 @@ jobs:
         run: node v47/accounting/budget-asset-ui-check.mjs
       - name: Annual budget and inventory register DOM/Excel regression
         run: node v47/accounting/annual-budget-stock-check.mjs
+      - name: Fee register and expenditure statement DOM/Excel regression
+        run: node v47/accounting/fee-expenditure-check.mjs
       - run: node v47/test-hosting-bundle.mjs
 
   receipt-persistence:
