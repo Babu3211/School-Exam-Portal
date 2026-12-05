@@ -31,6 +31,12 @@ jobs:
           distribution: temurin
           java-version: '21'
       - run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - name: Integrated salary role screen and activation safeguards
+        run: |
+          node v47/accounting/test-salary-role-screen.mjs
+          node v47/diagnostics/test-salary-rules-activation-guards.mjs
+          node v47/diagnostics/test-prepare-salary-pilot-guards.mjs
+          node v47/diagnostics/test-open-salary-pilot-guards.mjs
       - name: Canonical academic tenant isolation
         run: npx firebase emulators:exec --project v47-isolation-test --config v47/firebase.v47.json --only firestore "node scripts/test-v47-rules-emulator.mjs"
       - name: Canonical salary draft emulator

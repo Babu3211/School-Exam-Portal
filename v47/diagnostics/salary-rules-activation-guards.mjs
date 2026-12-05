@@ -10,9 +10,9 @@ export function assertActivationContext(e){
 }
 export function assertIndexExemption(field){
  const c=field?.indexConfig;
- if(field?.name!==fieldName||!c||typeof c!=='object'||Array.isArray(c)||(c.usesAncestorConfig!==undefined&&c.usesAncestorConfig!==false)||(c.reverting!==undefined&&c.reverting!==false)||!Array.isArray(c.indexes??[])||(c.indexes??[]).length!==0)stop();
+ if(field?.name!==fieldName||field.ttlConfig!=null||!c||typeof c!=='object'||Array.isArray(c)||(c.usesAncestorConfig!==undefined&&c.usesAncestorConfig!==false)||(c.reverting!==undefined&&c.reverting!==false)||!Array.isArray(c.indexes??[])||(c.indexes??[]).length!==0)stop();
 }
 export function assertClosedControls(rows){
- if(!Array.isArray(rows)||rows.length>1)stop();
+ if(!Array.isArray(rows)||rows.length!==1)stop();
  for(const r of rows){const c=r.data;if(r.path!=='schools/300160003/accounting_salary_full_profile_control/2083-84'||!c||Object.keys(c).sort().join(',')!=='fiscalYear,schema,schoolId,status'||c.schoolId!=='300160003'||c.fiscalYear!=='2083/84'||c.status!=='closed'||c.schema!=='browser-full-salary-inbox-v1')stop();}
 }

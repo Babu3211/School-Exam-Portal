@@ -34,7 +34,6 @@ async function checkClosedControls(){
   assertClosedControls(rows.docs.map(d=>({path:d.ref.path,data:d.data()})));
  }finally{await deleteApp(app);}
 }
-const normalize=x=>String(x??'').replace(/\r\n/g,'\n').trim();
 const validRuleset=x=>typeof x==='string'&&x.startsWith(root+'/rulesets/')&&/^[A-Za-z0-9_-]+$/.test(x.slice((root+'/rulesets/').length));
 async function call(method,path,body){
  const {access_token}=await credential.getAccessToken();
@@ -46,7 +45,7 @@ async function matches(name){
  if(!validRuleset(name))throw Error('Unexpected V47 ruleset');
  const data=await call('GET',name);
  const files=data.source?.files??[];
- return files.length===1&&normalize(files[0].content)===normalize(content);
+ return files.length===1&&typeof files[0].content==='string'&&blob(files[0].content)===reviewedTargetBlob;
 }
 async function verifyPriorSource(name){
  if(!validRuleset(name))throw Error('Unexpected prior V47 ruleset');

@@ -12,7 +12,7 @@ export function mountSalaryDraftLookup({root,lookup}){
  d.addEventListener('visibilitychange',()=>{if(d.hidden){clear();input.value='';}});
  w.addEventListener('pagehide',()=>{clear();input.value='';});
  w.addEventListener('blur',()=>{clear();input.value='';});
- const money=p=>new Intl.NumberFormat('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(p/100);
+ const money=p=>{if(!Number.isSafeInteger(p)||p<0)throw Error('Invalid salary amount');return new Intl.NumberFormat('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(p/100);};
  const table=(headers,rows)=>{const wrap=el('div'),t=el('table'),head=el('thead'),body=el('tbody'),tr=el('tr');wrap.className='salary-table-wrap';t.className='salary-table';for(const h of headers)tr.append(el('th',h));head.append(tr);for(const row of rows){const r=el('tr');for(const cell of row)r.append(el('td',String(cell??'')));body.append(r);}t.append(head,body);wrap.append(t);return wrap;};
  form.addEventListener('submit',e=>{
   e.preventDefault();if(button.disabled||!panel.open)return;
@@ -30,15 +30,16 @@ export function mountSalaryDraftLookup({root,lookup}){
    if(r.reviewNote){result.append(el('p',describe(r.reviewNote)+' — '+r.reviewNote.reason));}
    else if(typeof lookup.review==='function'){
     const actions=el('section'),noteLabel=el('label','समीक्षा / फिर्ताको कारण'),note=el('textarea'),checkedLabel=el('label',''),checked=el('input');
-    note.maxLength=300;note.required=true;checked.type='checkbox';checkedLabel.append(checked,d.createTextNode('मस्यौदाको विवरण र प्रमाण हेरेँ; यो तलब सक्रिय गर्ने स्वीकृति होइन।'));noteLabel.append(note);
+    note.maxLength=300;note.required=true;checked.type='checkbox';checkedLabel.append(checked,d.createTextNode('मस्यौदाको विवरण र प्रमाण हेरेँ; समीक्षा अभिलेख पछि परिवर्तन गर्न मिल्दैन। यो तलब सक्रिय गर्ने स्वीकृति होइन।'));noteLabel.append(note);
     const reviewed=el('button','समीक्षा अभिलेख राख्नुहोस्'),returned=el('button','सुधारका लागि फिर्ता');reviewed.type=returned.type='button';
     actions.append(noteLabel,checkedLabel,reviewed,returned);result.append(actions);
     let busy=false;
     const submit=async decision=>{
      if(busy||x!==epoch||!checked.checked||!note.value.trim()){if(x===epoch)status.textContent='कारण र रुजु गरेको पुष्टि आवश्यक छ।';return;}
-     if(!w.confirm('यो समीक्षा अभिलेख परिवर्तन गर्न मिल्दैन। तलब स्वीकृति वा भुक्तानी हुँदैन। जारी राख्ने?'))return;
-     busy=true;reviewed.disabled=returned.disabled=button.disabled=true;
-     try{const saved=await lookup.review({proposalId,decision,reason:note.value.trim()});if(x!==epoch)return;actions.replaceChildren(el('p',describe(saved.reviewNote)+' — '+saved.reviewNote.reason));status.textContent='समीक्षा अभिलेख सुरक्षित भयो। वित्तीय स्वीकृति बाँकी।';}
+     const reason=note.value.trim();
+     // Native dialogs can blur the window and invalidate the review epoch. The explicit checkbox and action are the confirmation.
+     busy=true;reviewed.disabled=returned.disabled=button.disabled=true;note.disabled=checked.disabled=true;
+     try{const saved=await lookup.review({proposalId,decision,reason});if(x!==epoch)return;actions.replaceChildren(el('p',describe(saved.reviewNote)+' — '+saved.reviewNote.reason));status.textContent='समीक्षा अभिलेख सुरक्षित भयो। वित्तीय स्वीकृति बाँकी।';}
      catch{if(x===epoch){actions.replaceChildren();status.textContent='समीक्षा Save पुष्टि भएन। त्यही मस्यौदा ID फेरि रुजु गर्नुहोस्; नयाँ निर्णय नदोहोऱ्याउनुहोस्।';}}
      finally{if(x===epoch)button.disabled=false;}
     };

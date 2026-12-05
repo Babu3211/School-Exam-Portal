@@ -72,3 +72,15 @@ assert.match(js,/result\.equivalentSources===true&&!window\.confirm/);
 assert.match(js,/candidate=prepareReviewableLegacySettingsEditor\(input\)/);
 assert.match(js,/JSON\.stringify\(now\.sourceIds\?\?\[now\.sourceId\]\)!==JSON\.stringify\(row\.sourceIds\?\?\[row\.sourceId\]\)/);
 console.log('PASS shared equivalent source form preview and complete source identity revalidation before explicit Admin create');
+
+// Changing term must discard even manually typed or generated later-term
+// values, additional term selections, stale success notices, and batch previews.
+const termChange=js.slice(js.indexOf("$('term').onchange="),js.indexOf("$('subjectId').onchange="));
+assert.match(termChange,/clearSubjectSettingsEditor\(\);lock\(false\)/);
+const clearScope=js.slice(js.indexOf('function clearSubjectSettingsEditor()'),js.indexOf('let classMarkRoster='));
+assert.match(clearScope,/\$\('newSettingsComponents'\)\.value=''/);
+assert.match(clearScope,/\$\('laterTermSettingsNotice'\)\.textContent=''/);
+assert.match(clearScope,/option\.checked=false/);
+assert.match(clearScope,/clearLegacyClass\(\)/);
+assert.match(clearScope,/\$\('settingsCreateResult'\)\.textContent=''/);
+console.log('PASS changing examination term clears manual and suggested settings, stale batch selections and notices');
