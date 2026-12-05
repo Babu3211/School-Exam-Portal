@@ -73,7 +73,15 @@ assert.match(js,/panel\.toggleAttribute\('data-shell-auth-verified',authorized\)
 assert.match(js,/frame\.style\.visibility='hidden';frame\.inert=true/);
 assert.match(js,/const authorized=!ready\.hidden&&!ready\.inert/);
 assert.match(js,/if\(authorized\)revealWorkspace\(frame\)/);
-assert.match(js,/waitForWorkspace\(frame\);frame\.src=next\.href/);
+// Internal module navigation now uses the same guarded workspace opener as the sidebar.
+assert.match(js,/const selected=workspaceLinkForURL\(next,member\);\s*if\(!selected\)throw Error\('Module assignment changed'\)/);
+assert.match(js,/showWorkspace\(next,selected,member\)/);
+assert.match(js,/event\.preventDefault\(\);\s*if\(!workspaceRouteAllowed\(next,member\)\)/);
+assert.match(js,/frame\.src=destination\.href;\$\('moduleWorkspaceFrameHost'\)\.replaceChildren\(frame\)/);
+assert.match(js,/frame\.contentWindow\.location\.hash=next\.hash/);
+assert.doesNotMatch(js,/target\.target==='_blank'/);
+assert.match(js,/main>h1,main>header>h1\{display:none!important\}/);
+assert.match(readFileSync(new URL('./dashboard-layout.css',import.meta.url),'utf8'),/\.module-workspace-open #verifiedSidebar:not\(\.mobile-menu-open\)>\.portal-menu\{display:none!important\}/);
 assert.match(js,/frame\.referrerPolicy='same-origin';waitForWorkspace\(frame\)/);
 assert.match(js,/setTimeout\(\(\)=>\{/);
 
