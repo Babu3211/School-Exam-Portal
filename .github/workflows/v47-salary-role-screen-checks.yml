@@ -38,6 +38,8 @@ jobs:
         run: node v47/accounting/procurement-ui-check.mjs
       - name: Budget release and property transfer DOM/Excel regression
         run: node v47/accounting/budget-asset-ui-check.mjs
+      - name: Annual budget and inventory register DOM/Excel regression
+        run: node v47/accounting/annual-budget-stock-check.mjs
       - run: node v47/test-hosting-bundle.mjs
 
   receipt-persistence:
