@@ -36,6 +36,8 @@ jobs:
         run: node v47/accounting/expense-support-ui-check.mjs
       - name: Grouped procurement and inspection DOM regression
         run: node v47/accounting/procurement-ui-check.mjs
+      - name: Budget release and property transfer DOM/Excel regression
+        run: node v47/accounting/budget-asset-ui-check.mjs
       - run: node v47/test-hosting-bundle.mjs
 
   receipt-persistence:
