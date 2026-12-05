@@ -1,0 +1,64 @@
+name: V47 open reviewed salary draft pilot (manual approval only)
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed V47 commit
+        required: true
+        type: string
+      approval:
+        description: OPEN SALARY DRAFT PILOT 300160003 followed by exact commit
+        required: true
+        type: string
+      evidence:
+        description: BACKUP QUOTA HOSTED ROLE ACCEPTANCE VERIFIED only after checking actual evidence
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: v47-rules-only-activation
+  cancel-in-progress: false
+jobs:
+  open:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1
+    environment: v47-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact owner approval
+        env:
+          REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+          APPROVAL: ${{ inputs.approval }}
+          EVIDENCE: ${{ inputs.evidence }}
+        run: |
+          set -euo pipefail
+          test "$REVIEWED_COMMIT" = "$GITHUB_SHA"
+          test "$APPROVAL" = "OPEN SALARY DRAFT PILOT 300160003 $GITHUB_SHA"
+          test "$EVIDENCE" = "BACKUP QUOTA HOSTED ROLE ACCEPTANCE VERIFIED"
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node v47/diagnostics/test-open-salary-pilot-guards.mjs
+          node --check v47/diagnostics/open-reviewed-salary-pilot.mjs
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Open only the existing closed draft control
+        env:
+          V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_OPEN_APPROVAL: ${{ inputs.approval }}
+          V47_EVIDENCE: ${{ inputs.evidence }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          test -n "$V47_SERVICE_ACCOUNT"
+          umask 077
+          credential_file="$(mktemp "$RUNNER_TEMP/v47-open-pilot.XXXXXX")"
+          trap 'rm -f "$credential_file"' EXIT
+          printf '%s' "$V47_SERVICE_ACCOUNT" > "$credential_file"
+          export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
+          unset V47_SERVICE_ACCOUNT
+          node v47/diagnostics/open-reviewed-salary-pilot.mjs

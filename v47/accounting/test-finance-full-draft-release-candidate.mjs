@@ -1,9 +1,11 @@
+import {readAcademicRulesBase} from './read-academic-rules-base.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildFullDraftReleaseCandidate} from './finance-full-draft-release-candidate.mjs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const baseRules=read('../firestore.rules'),baseIndexes=JSON.parse(read('../firestore.indexes.json')),fragment=read('./finance-full-draft-release.fragment');
+const {baseRules,baseIndexes}=readAcademicRulesBase(),fragment=read('./finance-full-draft-release.fragment');
 const input={baseRules,baseIndexes},result=buildFullDraftReleaseCandidate(input);
+assert.equal(result.rules,read('../firestore.rules'));assert.deepEqual(JSON.parse(result.indexText),JSON.parse(read('../firestore.indexes.json')));
 assert.equal(result.rules.replace('    match /schools/{sid} {\n'+fragment,'    match /schools/{sid} {'),baseRules);
 assert.deepEqual(JSON.parse(result.indexText),{indexes:baseIndexes.indexes,fieldOverrides:[...baseIndexes.fieldOverrides,{collectionGroup:'accounting_salary_full_profile_inbox',fieldPath:'profileJson',indexes:[]}]});
 const names=[...fragment.matchAll(/^match \/([^/]+)\//gm)].map(x=>x[1]);

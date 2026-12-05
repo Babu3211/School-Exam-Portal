@@ -163,6 +163,11 @@
       "collectionGroup": "class_roster_manifests",
       "fieldPath": "ids",
       "indexes": []
+    },
+    {
+      "collectionGroup": "accounting_salary_full_profile_inbox",
+      "fieldPath": "profileJson",
+      "indexes": []
     }
   ]
 }

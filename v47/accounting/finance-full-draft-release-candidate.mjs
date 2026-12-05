@@ -1,3 +1,4 @@
+import {readAcademicRulesBase} from './read-academic-rules-base.mjs';
 // Offline review candidate for the smallest direct-browser salary intake.
 // This file never installs rules, grants, controls or financial data.
 import {createHash} from 'node:crypto';
@@ -24,7 +25,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
  try{
   if(process.argv.length!==3||process.env.CI||process.env.GITHUB_ACTIONS)deny();
   const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-  const result=buildFullDraftReleaseCandidate({baseRules:read('../firestore.rules'),baseIndexes:JSON.parse(read('../firestore.indexes.json'))});
+  const result=buildFullDraftReleaseCandidate({...readAcademicRulesBase()});
   const dir=resolve(process.argv[2]);mkdirSync(dir,{mode:0o700});
   for(const [name,body] of [['firestore.salary-draft.review.rules',result.rules],['firestore.salary-draft.review.indexes.json',result.indexText],['manifest.salary-draft.review.json',JSON.stringify(result.manifest,null,2)+'\n']])writeFileSync(join(dir,name),body,{flag:'wx',mode:0o600});
   console.log(JSON.stringify(result.manifest));
