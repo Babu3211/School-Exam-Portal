@@ -363,3 +363,11 @@ console.log('PASS same-page explicit Admin private review wiring, matching draft
  await assert.rejects(loadSchoolAdminTeacherDraftReview(f.args),/Enrollment changed/);
  console.log('PASS Firestore Timestamp exact nanos, field-order independence, elective Teacher roster review and changed timestamp denial');
 }
+
+// Clearing the assignment or class/session inventory must invalidate both
+// the visible review and the previously selected teacher/subject identities.
+assert.match(ui,/function clearAssignmentIdentity\(\)\{\$\('teacherUid'\)\.value='';\$\('subjectId'\)\.value='';\}/);
+assert.match(ui,/function clearAssignmentChoices\(\)\{assignmentRequest\+\+;reviewAssignments=\[\];clearAssignmentIdentity\(\)/);
+const assignmentChange=ui.slice(ui.indexOf("$('reviewAssignment').onchange="),ui.indexOf("$('review').onclick="));
+assert.ok(assignmentChange.includes('clearReview(')&&assignmentChange.indexOf('clearAssignmentIdentity()')<assignmentChange.indexOf("if(value==='')return"));
+console.log('PASS assignment deselection clears stale teacher and subject identities before any subsequent review');

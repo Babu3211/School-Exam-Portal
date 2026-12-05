@@ -17,7 +17,8 @@ const requestedSchool=new URL(location.href).searchParams.get('schoolId');
 let auth,authSdk,db,api,actor=null,schoolId=null,epoch=0,busy=false,requestId=0,verifiedSelection=null,verifiedRevision=null,verifiedReview=null;
 const status=msg=>{$('loginStatus').textContent=msg};
 let assignmentRequest=0,reviewAssignments=[],matchingAdminRevision=null;
-function clearAssignmentChoices(){assignmentRequest++;reviewAssignments=[];$('reviewAssignment').replaceChildren(new Option('Select an assignment',''));$('reviewAssignment').disabled=true;$('assignmentStatus').textContent='';}
+function clearAssignmentIdentity(){$('teacherUid').value='';$('subjectId').value='';}
+function clearAssignmentChoices(){assignmentRequest++;reviewAssignments=[];clearAssignmentIdentity();$('reviewAssignment').replaceChildren(new Option('Select an assignment',''));$('reviewAssignment').disabled=true;$('assignmentStatus').textContent='';}
 $('classId').addEventListener('change',clearAssignmentChoices);
 function clearReview(msg=''){
  requestId++;verifiedSelection=null;verifiedRevision=null;verifiedReview=null;matchingAdminRevision=null;$('copyDraft').disabled=true;$('exportDraft').disabled=true;$('approveMatchingDraft').disabled=true;$('privateReviewStatus').textContent='';
@@ -129,9 +130,10 @@ $('loadReviewAssignments').onclick=async()=>{
 $('reviewAssignment').onchange=()=>{
  if(busy||!actor)return;
  const value=$('reviewAssignment').value;
- if(value==='')return;
- const row=reviewAssignments[Number(value)];if(!row)return;
  clearReview('छानिएको Draft पुनः प्रमाणित गर्नुहोस्।');
+ clearAssignmentIdentity();
+ if(value==='')return;
+ const row=reviewAssignments[Number(value)];if(!row){$('reviewAssignment').value='';return}
  $('teacherUid').value=row.uid;$('subjectId').value=row.subjectId;
 };
 $('review').onclick=async()=>{

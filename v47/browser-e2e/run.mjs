@@ -882,6 +882,14 @@ try{
    await page.locator('#reviewAssignment').selectOption(selection);
    assert.equal(await page.locator('#teacherUid').inputValue(),teacherUid);
    assert.equal(await page.locator('#subjectId').inputValue(),'math');
+   await page.locator('#reviewAssignment').selectOption('');
+   assert.equal(await page.locator('#teacherUid').inputValue(),'');
+   assert.equal(await page.locator('#subjectId').inputValue(),'');
+   assert.equal(await page.locator('#copyDraft').isDisabled(),true);
+   assert.equal(await page.locator('#exportDraft').isDisabled(),true);
+   await page.locator('#reviewAssignment').selectOption(selection);
+   assert.equal(await page.locator('#teacherUid').inputValue(),teacherUid);
+   assert.equal(await page.locator('#subjectId').inputValue(),'math');
    await page.locator('#examId').selectOption('final');
    await page.locator('#review').click();await wait(page,()=>!document.getElementById('copyDraft').disabled);
    page.once('dialog',d=>d.accept());await page.locator('#copyDraft').click();
