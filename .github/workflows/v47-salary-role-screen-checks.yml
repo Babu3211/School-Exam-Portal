@@ -32,6 +32,8 @@ jobs:
         run: node v47/accounting/finance-common-chart-xlsx-check.mjs
       - name: Receipt control DOM and export lifecycle regression
         run: node v47/accounting/receipt-control-ui-check.mjs
+      - name: Grouped expense and deposit form DOM regression
+        run: node v47/accounting/expense-support-ui-check.mjs
       - run: node v47/test-hosting-bundle.mjs
 
   receipt-persistence:
