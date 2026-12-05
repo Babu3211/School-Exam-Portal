@@ -5,7 +5,7 @@ const styleText='[data-v47-save-control]{background:#2563eb!important;color:#fff
 // appear to be official single-record saves. Keep their explicit safety labels.
 export function classifySaveLabel(value){
  const label=String(value??'').replace(/\s+/g,' ').trim();
- const save=/^save\b|^individual save\b|^review\s*(?:&|and)\s*save\b|सुरक्षित\s*(?:गर्नुहोस्|गर्नुस्|गर)|बचत\s*(?:गर्नुहोस्|गर्नुस्|गर)|सेभ\s*(?:गर्नुहोस्|गर्नुस्|गर)/iu.test(label);
+ const save=/^save\b|^(?:individual|draft|bulk|class) save\b|^review\s*(?:&|and|&amp;)\s*save\b|सुरक्षित\s*(?:गर्नुहोस्|गर्नुस्|गर)|बचत\s*(?:गर्नुहोस्|गर्नुस्|गर)|सेभ\s*(?:गर्नुहोस्|गर्नुस्|गर)/iu.test(label);
  if(!save)return {save:false,shorten:false};
  const qualified=/draft|publish|unavailable|disabled|sample|preview|review|complete|selected|atomic|server|source|verify|नमुना|मस्यौदा|प्रकाशन|परीक्षण|छानिएका|प्रमाणित|स्रोत/iu.test(label);
  return {save:true,shorten:!qualified};
@@ -19,7 +19,7 @@ export function installSavePresentation(doc){
   const input=el.tagName==='INPUT';
   const label=(input?el.value:el.textContent).replace(/\s+/g,' ').trim();
   const prior=own.get(el);
-  if(prior&&label==='Save')return;
+  if(prior&&label===prior.english)return;
   const decision=classifySaveLabel(label);
   // Restore only attributes previously supplied by this presentation module.
   if(prior){
@@ -31,12 +31,15 @@ export function installSavePresentation(doc){
   el.setAttribute('data-v47-save-control','');
   // Do not replace input values (which can be form data), child icons,
   // interactive descendants, or a label with an explicit safety distinction.
-  if(!decision.shorten||input||el.tagName!=='BUTTON'||el.children.length||label==='Save')return;
+  if(input||el.tagName!=='BUTTON'||el.children.length||label==='Save')return;
+  // Translate the reviewed Nepali sample label without concealing sample scope.
+  const english=decision.shorten?'Save':label==='स्केल सुरक्षित गर्नुहोस् (नमुना)'?'Save (Sample)':null;
+  if(!english)return;
   const aria=!el.hasAttribute('aria-label'),title=!el.hasAttribute('title');
   if(aria)el.setAttribute('aria-label',label);
   if(title)el.setAttribute('title',label);
-  own.set(el,{label,aria,title});
-  el.textContent='Save';
+  own.set(el,{label,aria,title,english});
+  el.textContent=english;
  };
  const scan=node=>{
   if(node.nodeType!==1)return;
