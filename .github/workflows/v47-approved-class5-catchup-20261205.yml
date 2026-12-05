@@ -1,0 +1,73 @@
+# Owner approved the exact 19-record historical catch-up on 2026-12-05.
+# One-time immutable parent and digest. No deployment, Rules or publication.
+name: V47 approved Class 5 historical catch-up 2026-12-05
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths: ['.github/workflows/v47-approved-class5-catchup-20261205.yml']
+permissions:
+  contents: read
+  deployments: read
+concurrency:
+  group: v47-approved-class5-catchup-300160003
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name == 'push' && github.event.before == '4e93a76c3d8653521c69b5df5d192b1faeb79fea' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify existing exact branch restricted production environment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/environments/v47-production" > "$RUNNER_TEMP/env.json"
+          gh api "repos/$GITHUB_REPOSITORY/environments/v47-production/deployment-branch-policies" > "$RUNNER_TEMP/policies.json"
+          node --input-type=module -e 'import fs from "node:fs";const e=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/env.json"));const p=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/policies.json"));if(e.name!=="v47-production"||e.deployment_branch_policy?.custom_branch_policies!==true||e.deployment_branch_policy?.protected_branches!==false||p.total_count!==1||p.branch_policies?.length!==1||p.branch_policies[0].name!=="smss-v47-multischool-work"||p.branch_policies[0].type!=="branch")throw Error("Exact environment not verified");console.log("Existing V47 branch-only environment verified")'
+  migrate:
+    needs: preflight
+    if: needs.preflight.result == 'success' && github.run_attempt == 1
+    environment: v47-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = '4e93a76c3d8653521c69b5df5d192b1faeb79fea'
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node --check v47/diagnostics/apply-approved-class5-catchup.mjs
+          node v47/test-legacy-grade-report-preview.mjs
+          node v47/test-iemis-record-compatibility.mjs
+          node v47/test-production-marks-guard.mjs
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Verify current V47 Rules without changing them
+        env:
+          TARGET_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          file="$(mktemp "$RUNNER_TEMP/v47-rule-key.XXXXXX")"
+          trap 'rm -f "$file"' EXIT
+          printf '%s' "$TARGET_KEY" > "$file"
+          export GOOGLE_APPLICATION_CREDENTIALS="$file"
+          unset TARGET_KEY
+          node v47/diagnostics/check-live-access.mjs --rules-only
+      - name: Exact approved 19-record atomic historical migration, no retry
+        env:
+          SOURCE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          TARGET_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          APPROVED_PARENT: '4e93a76c3d8653521c69b5df5d192b1faeb79fea'
+          REVIEW_DIGEST: '2f0b8b0ae68fa879d952e422116ee1f029445c527d92d8bbd8cc81ef67cbed11'
+          APPROVAL: MIGRATE APPROVED CLASS5 HISTORICAL MARKS 19
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node v47/diagnostics/apply-approved-class5-catchup.mjs

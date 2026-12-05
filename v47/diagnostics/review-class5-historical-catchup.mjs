@@ -22,7 +22,7 @@ function decode(x){
 }
 const read=(f,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(f,k)).map(k=>[k,decode(f[k])]));
 const safeId=x=>typeof x==='string'&&/^[A-Za-z0-9_:-]{1,256}$/.test(x);
-export function reviewClass5HistoricalCatchup({source,target,sourceClasses,targetClasses,subjects,settings,students,exams},expected=19){
+function buildClass5HistoricalCatchup({source,target,sourceClasses,targetClasses,subjects,settings,students,exams},expected=19){
  const maps=[source,target,sourceClasses,targetClasses,subjects,settings,students,exams],caps=[800,800,250,250,250,250,250,100];
  if(maps.some((m,i)=>!(m instanceof Map)||m.size>caps[i])||!Number.isSafeInteger(expected)||expected<1||expected>19)throw Error('Bounded review only');
  for(const m of [target,targetClasses,subjects,settings,students,exams])for(const f of m.values())if(!eq(f.schoolId,str(schoolId)))throw Error('Foreign target');
@@ -58,5 +58,14 @@ export function reviewClass5HistoricalCatchup({source,target,sourceClasses,targe
  if(expected===19&&(absent!==3||rows.some(r=>r.isAbsent?r.totalFullMarks!==0:r.totalFullMarks!==40)))throw Error('Reviewed historical denominators changed');
  const ordered=candidates.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
  const digest=createHash('sha256').update(json({schema:'v47-class5-lineage-catchup-v1',schoolId,sourceClass:{id:classRecordId,fields:originalClass},targetClass:migratedClass,subject:{id:subjectId,fields:subject},settings:{id:settingsId,fields:settingsFields},exam:{id:[...examIds][0],fields:exams.get([...examIds][0])},roster:[...roster].sort(),creates:ordered})).digest('hex');
- return {schoolId,classId:'5',term:'1st',originalSubject:oldName,currentSubject:newName,candidates:ordered.length,validPrefill:result.loaded,absent,creditHour:8,configuredMaxima:[30,120],sourceDenominators:[0,40],digest,readOnly:true,requiresExplicitApproval:true,writeAuthorized:false,publicationAuthorized:false};
+ return {summary:{schoolId,classId:'5',term:'1st',originalSubject:oldName,currentSubject:newName,candidates:ordered.length,validPrefill:result.loaded,absent,creditHour:8,configuredMaxima:[30,120],sourceDenominators:[0,40],digest,readOnly:true,requiresExplicitApproval:true,writeAuthorized:false,publicationAuthorized:false},creates:ordered};
+}
+
+export function reviewClass5HistoricalCatchup(input,expected=19){return buildClass5HistoricalCatchup(input,expected).summary}
+// Only the exact approved operation can retrieve the private create plan.
+// Never serialize this return value to logs, CI artifacts, or repository files.
+export function approvedClass5CreatePlan(input,digest){
+ const plan=buildClass5HistoricalCatchup(input);
+ if(digest!=='2f0b8b0ae68fa879d952e422116ee1f029445c527d92d8bbd8cc81ef67cbed11'||plan.summary.digest!==digest||plan.creates.length!==19)throw Error('Approved digest changed');
+ return plan;
 }
