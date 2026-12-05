@@ -116,6 +116,30 @@ jobs:
       - name: Verify exact production HTTPS build
         run: |
           set -euo pipefail
-          curl -fsSL --proto '=https' --retry 2 --max-time 30 https://smss-exam-portal-v47.web.app/ -o "$RUNNER_TEMP/v47-production-login.html"
+          # The Dec 5 preview exposed transient stale edge responses after deploy.
+          # Retry anonymous reads only; do not repeat deployment or waive exact checks.
+          URL='https://smss-exam-portal-v47.web.app/'
+          ready=false
+          for attempt in $(seq 1 8); do
+            if curl -fsSL --proto '=https' --max-time 20 -H 'Cache-Control: no-cache' "${URL}?build=${GITHUB_SHA}&probe=${attempt}" -o "$RUNNER_TEMP/v47-production-login.html" &&
+              cmp -s v47/dist/index.html "$RUNNER_TEMP/v47-production-login.html"; then
+              ready=true
+              break
+            fi
+            if [ "$attempt" -lt 8 ]; then sleep 5; fi
+          done
+          test "$ready" = true || { echo '::error::Production exact HTML did not become visible within bounded HTTPS verification'; exit 1; }
+          for asset in dashboard-console.mjs dashboard-layout.css save-control-presentation.mjs; do
+            matched=false
+            for attempt in $(seq 1 4); do
+              if curl -fsSL --proto '=https' --max-time 20 -H 'Cache-Control: no-cache' "${URL}${asset}?build=${GITHUB_SHA}&probe=${attempt}" -o "$RUNNER_TEMP/$asset" &&
+                cmp -s "v47/dist/$asset" "$RUNNER_TEMP/$asset"; then
+                matched=true
+                break
+              fi
+              if [ "$attempt" -lt 4 ]; then sleep 3; fi
+            done
+            test "$matched" = true || { echo "::error::Production exact asset mismatch: $asset"; exit 1; }
+          done
           node --input-type=module -e 'import fs from "node:fs";const h=fs.readFileSync(process.env.RUNNER_TEMP+"/v47-production-login.html","utf8");for(const m of ["SMSS Exam Portal","School IEMIS ID","Email Address","id=\"dashboardLoginForm\"",">Build "+process.env.GITHUB_SHA.slice(0,7)+"</small>"])if(!h.includes(m))throw Error("Production build verification failed");'
           echo 'Hosting verified only; actual marks publication and APK distribution require separate acceptance.' >> "$GITHUB_STEP_SUMMARY"
