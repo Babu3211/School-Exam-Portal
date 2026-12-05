@@ -1589,14 +1589,16 @@ try{
     // A long module must expand the dashboard document, rather than create
     // a second scrollable viewport. Simulate a tall in-page form, no writes.
     await page.setViewportSize({width:390,height:844});
+    await wait(page,()=>{const f=document.getElementById('moduleWorkspaceFrame');return !!f.style.height&&Math.abs(parseFloat(f.style.height)-Math.max(340,f.contentDocument.body.getBoundingClientRect().height+2))<30;});
+    const baselineHeight=await page.locator('#moduleWorkspaceFrame').evaluate(el=>parseFloat(el.style.height));
     await module.locator('body').evaluate(body=>{const block=body.ownerDocument.createElement('div');block.id='workspaceSizeProbe';block.style.height='1500px';body.append(block);});
-    await wait(page,()=>parseFloat(document.getElementById('moduleWorkspaceFrame').style.height)>1500);
+    await wait(page,base=>parseFloat(document.getElementById('moduleWorkspaceFrame').style.height)>base+1000,baselineHeight);
     assert.equal(await page.locator('#moduleWorkspaceMenu').isVisible(),true);
     assert.equal(new URL(page.url()).pathname,'/');
     assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
     assert.equal(await module.locator('body').evaluate(body=>body.ownerDocument.documentElement.scrollHeight<=body.ownerDocument.defaultView.innerHeight+5),true,'Embedded module must not require an independent vertical scroll');
     await module.locator('#workspaceSizeProbe').evaluate(el=>el.remove());
-    await wait(page,()=>parseFloat(document.getElementById('moduleWorkspaceFrame').style.height)<1500);
+    await wait(page,base=>parseFloat(document.getElementById('moduleWorkspaceFrame').style.height)<base+150,baselineHeight);
     await page.locator('#moduleWorkspaceMenu').click();
     assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
     await page.setViewportSize({width:1280,height:800});
