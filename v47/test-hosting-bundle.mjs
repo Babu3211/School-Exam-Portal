@@ -96,6 +96,8 @@ for(const filename of [...names.filter(n=>n.endsWith('.html')),...accountingName
  const html=await readFile('v47/dist/'+filename,'utf8');
  const path=(filename.startsWith('accounting/')?'../':'./')+'save-control-presentation.mjs';
  assert.equal(html.split('src="'+path+'"').length,2,'Exactly one Save presentation on '+filename);
+ assert.ok(html.includes('<script type="module" src="'+path+'"></script></body>')||html.includes('<script type="module" src="'+path+'"></script></BODY>'),'Save module must precede intact closing body on '+filename);
+ assert.ok(!html.includes('for(const name of assets)await copyFile'),'Build source leaked into '+filename);
 }
 console.log('PASS shared Save control presentation and guarded operation labels');
 
