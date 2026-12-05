@@ -1,0 +1,33 @@
+name: V47 Class 5 source catalogue evidence (read only)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths: ['.github/workflows/v47-class5-subject-catalogue.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v47-class5-catalogue
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check v47/diagnostics/check-class5-subject-catalogue.mjs
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Verify actual source catalogue, credits and saved configuration
+        env:
+          SOURCE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          TARGET_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node v47/diagnostics/check-class5-subject-catalogue.mjs
