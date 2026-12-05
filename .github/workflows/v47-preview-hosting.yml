@@ -269,7 +269,18 @@ jobs:
           set -euo pipefail
           # Verified existing preview channel URL; never deploy to or mutate live.
           URL='https://smss-exam-portal-v47--v47-test-mkxgy83q.web.app/'
-          curl -fsSL --proto '=https' --retry 2 --max-time 30 "$URL" -o "$RUNNER_TEMP/v47-preview-login.html"
+          # A successful release may take a short time to reach all Hosting edges.
+          # Retry only the anonymous HTTPS read, never the deployment or data writes.
+          ready=false
+          for attempt in $(seq 1 8); do
+            if curl -fsSL --proto '=https' --max-time 20 -H 'Cache-Control: no-cache' "${URL}?build=${GITHUB_SHA}&probe=${attempt}" -o "$RUNNER_TEMP/v47-preview-login.html" &&
+              grep -Fq ">Build ${GITHUB_SHA:0:7}</small>" "$RUNNER_TEMP/v47-preview-login.html"; then
+              ready=true
+              break
+            fi
+            if [ "$attempt" -lt 8 ]; then sleep 5; fi
+          done
+          test "$ready" = true || { echo '::error::Exact deployed build did not become visible within bounded HTTPS verification'; exit 1; }
           python3 - <<'PY'
           import os
           from pathlib import Path
@@ -291,8 +302,16 @@ jobs:
           # Verify the same-page workspace HTML and exact deployed presentation source.
           grep -Fq 'id="moduleWorkspaceMenu"' "$RUNNER_TEMP/v47-preview-login.html"
           for asset in dashboard-console.mjs dashboard-layout.css; do
-            curl -fsSL --proto '=https' --max-time 20 "$URL$asset" -o "$RUNNER_TEMP/$asset"
-            cmp "v47/dist/$asset" "$RUNNER_TEMP/$asset"
+            matched=false
+            for attempt in $(seq 1 4); do
+              if curl -fsSL --proto '=https' --max-time 20 -H 'Cache-Control: no-cache' "${URL}${asset}?build=${GITHUB_SHA}&probe=${attempt}" -o "$RUNNER_TEMP/$asset" &&
+                cmp -s "v47/dist/$asset" "$RUNNER_TEMP/$asset"; then
+                matched=true
+                break
+              fi
+              if [ "$attempt" -lt 4 ]; then sleep 3; fi
+            done
+            test "$matched" = true || { echo "::error::Exact hosted asset mismatch: $asset"; exit 1; }
           done
           echo 'Exact same-page workspace assets verified over HTTPS.' >> "$GITHUB_STEP_SUMMARY"
           # Verify the shared Save module is referenced by the deployed pages.
@@ -303,8 +322,16 @@ jobs:
           # Verify the actual hosted historical reader, not just the login build label.
           for asset in reviewed-class5-historical-label.mjs legacy-grade-report-preview.mjs assigned-legacy-marks.mjs iemis-record-compatibility.mjs save-control-presentation.mjs; do
             test -f "v47/dist/$asset"
-            curl -fsSL --proto '=https' --max-time 20 "$URL$asset" -o "$RUNNER_TEMP/$asset"
-            cmp "v47/dist/$asset" "$RUNNER_TEMP/$asset"
+            matched=false
+            for attempt in $(seq 1 4); do
+              if curl -fsSL --proto '=https' --max-time 20 -H 'Cache-Control: no-cache' "${URL}${asset}?build=${GITHUB_SHA}&probe=${attempt}" -o "$RUNNER_TEMP/$asset" &&
+                cmp -s "v47/dist/$asset" "$RUNNER_TEMP/$asset"; then
+                matched=true
+                break
+              fi
+              if [ "$attempt" -lt 4 ]; then sleep 3; fi
+            done
+            test "$matched" = true || { echo "::error::Exact hosted asset mismatch: $asset"; exit 1; }
           done
           echo 'Exact historical marks readers and shared Save presentation asset verified over HTTPS; source catch-up 47503441071 confirmed 445/445 marks. No official publication authorized.' >> "$GITHUB_STEP_SUMMARY"
           echo "Verified actual preview login and exact build: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
@@ -395,3 +422,5 @@ jobs:
 # Dec 5 owner confirms parallel Accounting changes paused. Combined parent 6e75d1ee5a5b1dd09225cdb39c3da6376fe5338f: 13/14 workflows pass; browser 47484805242 confirms two-school role isolation, session reuse and historical marks-only review. Refresh isolated preview with existing exact-head and live Rules gates; no production or data change.
 
 # 2026-12-05: combined dd32bdf Chromium 47530289518 passed same-dashboard automatic sizing, mobile Menu and tenant/session isolation for two synthetic schools. Refresh isolated preview with current-head, live Rules and full browser checks unchanged. Production release remains blocked.
+
+# Dec 5: 47531816945 passed Chromium and deployed preview, but immediate edge read returned a stale build. Independent anonymous HTTPS read later verified ac1f8ac and Menu. Bound read retries and retain exact build/byte checks; no weakening of release gates.
