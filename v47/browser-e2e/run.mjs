@@ -396,6 +396,27 @@ try{
   const configuredText=await page.locator('#gradeOutput').textContent();assert.ok(configuredText.includes(school.student));assert.ok(!configuredText.includes(school.sid===schools[0].sid?schools[1].student:schools[0].student));
   assert.equal(await page.locator('#sheetArea').isVisible(),false);assert.equal(await page.locator('#printSheet').isDisabled(),true);
   assert.match(await page.locator('#gradeOutput thead').textContent(),/Full Marks/);
+  // Explicit marks-only historical review must remain usable when no
+  // complete historical results exist; exercise the actual authenticated DOM.
+  await page.locator('#term').selectOption('1st');
+  await page.locator('#historicalReference').click();
+  assert.equal(await page.locator('#partialHistorical').isEnabled(),true);
+  await page.locator('#partialHistorical').check();
+  await page.locator('#load').click();
+  await wait(page,()=>!document.getElementById('partialHistoryArea').hidden);
+  assert.match(await page.locator('#partialHistoryTable').textContent(),/Missing/);
+  assert.ok((await page.locator('#partialHistoryTable').textContent()).includes(school.student));
+  assert.ok(!(await page.locator('#partialHistoryTable').textContent()).includes(school.sid===schools[0].sid?schools[1].student:schools[0].student));
+  assert.equal(await page.locator('#ledgerArea').isVisible(),false);
+  assert.equal(await page.locator('#sheetArea').isVisible(),false);
+  assert.equal(await page.locator('#exportExcel').isDisabled(),true);
+  assert.equal(await page.locator('#printSheet').isDisabled(),true);
+  await page.locator('#reportSource').selectOption('configuredCommitted');
+  assert.equal(await page.locator('#partialHistorical').isChecked(),false);
+  assert.equal(await page.locator('#partialHistorical').isDisabled(),true);
+  assert.equal(await page.locator('#partialHistoryArea').isVisible(),false);
+  assert.equal(await page.locator('#partialHistoryTable').textContent(),'');
+  console.log('PASS actual browser historical marks-only inventory, missing cells, tenant isolation and cleared review with export/print disabled: '+role);
   await page.locator('#logout').click();await wait(page,()=>document.getElementById('reportArea').hidden);
   assert.equal(await page.locator('#gradeOutput').textContent(),'');
  }

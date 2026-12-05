@@ -301,3 +301,5 @@ jobs:
 # 2026-12-05: refresh candidate after direct academic navigation regression 47474372050 passed. School selection hint is read only via a shared helper; existing static storage restrictions and membership checks retained. Isolated preview only.
 
 # 2026-12-05: refresh isolated preview for explicit historical report source persistence and visible read-only load guidance. No data source merging or publication permissions changed.
+
+# Dec 5: partial historical Mark Ledger review module test passed in 47483653768; require real browser tenant/role and clear-on-filter assertions before refreshed isolated preview. No production deployment.
