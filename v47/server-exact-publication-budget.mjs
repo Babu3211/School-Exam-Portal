@@ -9,6 +9,7 @@ export function createExactPublicationBudget({firestore,schoolId,remainingReadBu
  const root='schools/'+schoolId,rawRefs=new WeakMap();
  const reject=message=>{stopped=true;throw Error(message)};
  const assertRemaining=({read=0,write=0}={})=>{
+  if(!Number.isSafeInteger(read)||read<0||!Number.isSafeInteger(write)||write<0)reject('Invalid publication operation reservation');
   if(stopped||reads+read>remainingReadBudget||writes+write>remainingWriteBudget)reject('Publication operation budget exhausted; inspect before retry');
  };
  const scope=path=>{

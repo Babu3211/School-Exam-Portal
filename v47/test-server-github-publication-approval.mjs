@@ -60,7 +60,8 @@ console.log('PASS exact GitHub owner approval contract: scope, commit, digest, e
  await assert.rejects(root.get(),/budget exhausted/);
  const c=createExactPublicationBudget(args);assert.throws(()=>c.firestore.doc('schools/54321'),/Foreign/);
  const d=createExactPublicationBudget(args);await assert.rejects(d.firestore.runTransaction(async tx=>tx.set(d.firestore.doc('schools/12345/marks/m1'),{})),/Unauthorized/);
- const e=createExactPublicationBudget(args);await assert.rejects(e.firestore.collection('schools/12345/students').get(),/Unbounded/);
+ const e=createExactPublicationBudget(args);assert.throws(()=>e.firestore.collection('schools/12345/students').get(),/Unbounded/);assert.equal(e.usage().stopped,true);
  const g=createExactPublicationBudget({...args,firestore:{...fake,doc:path=>({path,get:async()=>{throw Error('429')}})}});await assert.rejects(g.firestore.doc('schools/12345').get(),/429/);assert.equal(g.usage().stopped,true);await assert.rejects(g.firestore.doc('schools/12345').get(),/budget exhausted/);
+ const bad=createExactPublicationBudget(args);assert.throws(()=>bad.assertRemaining({read:-1}),/Invalid publication operation reservation/);assert.equal(bad.usage().stopped,true);
  console.log('PASS exact publication operation caps, one transaction attempt, fail-closed quota error and tenant/write-path isolation');
 }
