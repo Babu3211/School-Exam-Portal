@@ -1,0 +1,1008 @@
+name: V46 actual attendance source recording
+on:
+  push:
+    branches: [training/v46-iemis-recording-preflight]
+    paths: [.github/workflows/v46-attendance-source-recording.yml]
+concurrency:
+  group: v46-attendance-source-training
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  local-training:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GCLOUD_PROJECT: demo-smss-v46-training
+      GOOGLE_CLOUD_PROJECT: demo-smss-v46-training
+      FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:8784
+      FIRESTORE_EMULATOR_HOST: 127.0.0.1:8785
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1fbed17e56ba6d7bdb5eab0130dac57d0b0a4834
+          persist-credentials: false
+          path: portal
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install isolated tools
+        run: |
+          npm install --no-save --no-audit --no-fund firebase-tools@14 firebase-admin@13 exceljs@4.4.0
+          python3 -m venv .training-venv
+          .training-venv/bin/pip install playwright==1.51.0
+          .training-venv/bin/python -m playwright install --with-deps chromium
+          sudo apt-get install -y xvfb ffmpeg
+      - name: Patch pinned source for localhost only
+        run: |
+          mkdir -p training-output
+          python3 - <<'PY'
+          import pathlib, hashlib, re, json
+          p=pathlib.Path('portal/index.html')
+          raw=p.read_bytes()
+          assert hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()=="1439bf501dabccf9abf88056131f19d41fab48e6"
+          s=raw.decode()
+          def one(old,new):
+              global s
+              assert s.count(old)==1,old
+              s=s.replace(old,new,1)
+          one("import {getAuth,","import {connectAuthEmulator,getAuth,")
+          one("import {getFirestore,","import {connectFirestoreEmulator,getFirestore,")
+          s,n=re.subn(r'const firebaseConfig=\{[^}]*\};','const firebaseConfig='+json.dumps(dict(apiKey="demo-training-key",authDomain="localhost",projectId="demo-smss-v46-training",appId="1:123456789:web:traininglocal"))+";",s,count=1)
+          assert n==1
+          m=re.search(r'const ADMIN_UID="([^"]+)";',s)
+          assert m
+          uid=m.group(1)
+          one(m.group(0),'const ADMIN_UID="smss-v46-training-admin";')
+          old='const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);'
+          one(old,old+'\nconnectAuthEmulator(auth,"http://127.0.0.1:8784",{disableWarnings:true});\nconnectFirestoreEmulator(db,"127.0.0.1",8785);')
+          old='const provisioningApp=initializeApp(firebaseConfig,"userProvisioning"),provisioningAuth=getAuth(provisioningApp);'
+          one(old,old+'\nconnectAuthEmulator(provisioningAuth,"http://127.0.0.1:8784",{disableWarnings:true});')
+          s,n=re.subn(r'(<body(?:\s[^>]*)?>)',r'\1<div style="position:fixed;bottom:5px;right:10px;z-index:2147483647;background:#fff4d4;color:#704000;padding:5px 10px;font:700 12px Arial;pointer-events:none">V46 TRAINING | SAMPLE DATA | LOCAL ONLY</div>',s,count=1,flags=re.I)
+          assert n==1
+          s=s.replace('exam-portal-smss-95016','demo-smss-v46-training')
+          p.write_text(s)
+          rules=pathlib.Path('portal/firestore.rules')
+          t=rules.read_text()
+          assert uid in t
+          rules.write_text(t.replace(uid,'smss-v46-training-admin'))
+          pathlib.Path('firebase.training.json').write_text(json.dumps({"firestore":{"rules":"portal/firestore.rules"},"emulators":{"auth":{"host":"127.0.0.1","port":8784},"firestore":{"host":"127.0.0.1","port":8785},"ui":{"enabled":False},"singleProjectMode":True}}))
+          PY
+      - name: Prepare sanitized fixtures and exact recorder
+        run: |
+          cat > seed_training.json <<'SEED'
+          {
+            "classes": [
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "अनिवार्य विज्ञान तथा प्रविधि",
+                "creditHour": 5,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "ऐच्छिक प्रथम: वातावरण विज्ञान",
+                "creditHour": 4,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "ऐच्छिक द्वितीय: कम्प्युटर विज्ञान",
+                "creditHour": 4,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "अनिवार्य सामाजिक अध्ययन",
+                "creditHour": 4,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "ऐच्छिक प्रथम: अतिरिक्त गणित",
+                "creditHour": 4,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "अनिवार्य गणित",
+                "creditHour": 5,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "अनिवार्य अंग्रेजी",
+                "creditHour": 5,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "अनिवार्य नेपाली",
+                "creditHour": 5,
+                "active": true,
+                "teacher": ""
+              }
+            ],
+            "mark_settings": [
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "अनिवार्य अंग्रेजी",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "अनिवार्य सामाजिक अध्ययन",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "अनिवार्य नेपाली",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "अनिवार्य विज्ञान तथा प्रविधि",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "ऐच्छिक प्रथम: अतिरिक्त गणित",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "ऐच्छिक प्रथम: वातावरण विज्ञान",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "अनिवार्य गणित",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "ऐच्छिक द्वितीय: कम्प्युटर विज्ञान",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 4
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 36
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 10
+                  }
+                ],
+                "totalFullMarks": 50
+              }
+            ],
+            "subjects": [
+              {
+                "name": "अनिवार्य विज्ञान तथा प्रविधि",
+                "code": "1041",
+                "active": true
+              },
+              {
+                "name": "Health, Physical and Creative Arts",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "अनिवार्य गणित",
+                "code": "1031",
+                "active": true
+              },
+              {
+                "name": "Meplai",
+                "code": "",
+                "active": false
+              },
+              {
+                "name": "ऐच्छिक द्वितीय: कम्प्युटर विज्ञान",
+                "code": "3031",
+                "active": true
+              },
+              {
+                "name": "Social",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "OPT. Mathematics",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "Hamro Dhunibeshi",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "Math",
+                "code": "",
+                "active": false
+              },
+              {
+                "name": "ऐच्छिक प्रथम: अतिरिक्त गणित",
+                "code": "2021",
+                "active": true
+              },
+              {
+                "name": "Environment Science",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "ऐच्छिक प्रथम: वातावरण विज्ञान",
+                "code": "2041",
+                "active": true
+              },
+              {
+                "name": "Science",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "English",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "Meplai",
+                "code": "",
+                "active": false
+              },
+              {
+                "name": "Computer",
+                "code": "",
+                "active": false
+              },
+              {
+                "name": "Science and Technology",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "OPT Math",
+                "code": "",
+                "active": false
+              },
+              {
+                "name": "Neplai",
+                "code": "",
+                "active": false
+              },
+              {
+                "name": "अनिवार्य नेपाली",
+                "code": "1021",
+                "active": true
+              },
+              {
+                "name": "Nepali",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "Health & Physical",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "Computer Science",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "अनिवार्य अंग्रेजी",
+                "code": "1011",
+                "active": true
+              },
+              {
+                "name": "अनिवार्य सामाजिक अध्ययन",
+                "code": "1051",
+                "active": true
+              },
+              {
+                "name": "Social Studies and Human Values Education",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "Mathematics",
+                "code": "",
+                "active": true
+              }
+            ],
+            "exams": [
+              {
+                "className": "कक्षा 9",
+                "termKey": "annual",
+                "termName": "Annual",
+                "examName": "Annual",
+                "examType": "Annual",
+                "academicYear": "2083",
+                "startDate": "2083-12-01",
+                "endDate": "2083-12-10",
+                "calendarSystem": "BS",
+                "active": true
+              }
+            ],
+            "school_settings": [
+              {
+                "schoolName": "SMSS V46 — Training",
+                "schoolNameNe": "SMSS V46 — अभ्यास वातावरण",
+                "address": "Training only — Nepal",
+                "addressNe": "अभ्यास मात्र — नेपाल",
+                "academicYear": "2083",
+                "iemisCode": "000000000"
+              }
+            ],
+            "school_public_branding": [
+              {
+                "schoolName": "SMSS V46 — Training",
+                "schoolNameNe": "SMSS V46 — अभ्यास वातावरण",
+                "address": "Training only — Nepal",
+                "addressNe": "अभ्यास मात्र — नेपाल",
+                "academicYear": "2083",
+                "iemisCode": "000000000"
+              }
+            ]
+          }
+          SEED
+          cat > seed_training.cjs <<'SEEDJS'
+          const fs = require('node:fs');
+          const {initializeApp} = require('firebase-admin/app');
+          const {getAuth} = require('firebase-admin/auth');
+          const {getFirestore, FieldValue} = require('firebase-admin/firestore');
+          const projectId='demo-smss-v46-training';
+          if(process.env.GCLOUD_PROJECT!==projectId ||
+             process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:8784' ||
+             process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8785' ||
+             !process.env.SMSS_TRAINING_PASSWORD) throw Error('Local emulator safety check failed');
+          initializeApp({projectId});
+          async function main(){
+           const auth=getAuth();const db=getFirestore();
+           const uid='smss-v46-training-admin';
+           await auth.createUser({uid,email:'training@example.test',password:process.env.SMSS_TRAINING_PASSWORD,displayName:'Training Admin',emailVerified:true});
+           const seed=JSON.parse(fs.readFileSync('seed_training.json','utf8'));
+           const allowed=['classes','mark_settings','subjects','exams','school_settings','school_public_branding'];
+           if(Object.keys(seed).some(k=>!allowed.includes(k)))throw Error('Unexpected seed collection');
+           const batch=db.batch();
+           for(const col of allowed){
+            for(const [i,row] of (seed[col]||[]).entries()){
+             const id=col.startsWith('school_')?'main':`training-${i+1}`;
+             batch.set(db.collection(col).doc(id),{...row,createdBy:uid,createdAt:FieldValue.serverTimestamp()});
+            }
+           }
+           await batch.commit();
+           for(const col of allowed){const snap=await db.collection(col).get();if(snap.size!==seed[col].length)throw Error('Seed count mismatch: '+col);}
+           for(const col of ['students','staff','marks','attendance','public_results','public_result_exams','public_result_lookup']){
+            if(!(await db.collection(col).limit(1).get()).empty)throw Error('Expected empty collection: '+col);
+           }
+           console.log('Verified local configuration; students, staff, marks and published results are empty.');
+           await db.terminate();
+          }
+          main().catch(e=>{console.error(e.message);process.exit(1)});
+          SEEDJS
+          cat > record_full_scroll.py <<'RECORDPY'
+          #!/usr/bin/env python3
+          """Record actual V46 UI with synthetic data, only in the existing local emulator."""
+          import os, sys, re, json, time, math, subprocess, signal, select, zipfile, urllib.request, urllib.parse
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          
+          ROOT=Path.cwd()
+          URL="http://127.0.0.1:8783/"
+          PROJECT="demo-smss-v46-training"
+          DB=f"http://127.0.0.1:8785/v1/projects/{PROJECT}/databases/(default)/documents"
+          NAMES={9:"Babukrishna Khanal"}
+          COUNTS={"mathematics":37,"nepali":201,"english":236,"computer":48,"dhunibeshi":48,"serofero":30}
+          OUT=ROOT/"training-output"/"attendance-source"
+          manifest=[]
+          page=None
+          allow_confirm=False
+          
+          def get(url, owner=False):
+              req=urllib.request.Request(url,headers={"Authorization":"Bearer owner"} if owner else {})
+              with urllib.request.urlopen(req,timeout=12) as r:return r.read()
+          def decode(v):
+              if 'stringValue' in v:return v['stringValue']
+              if 'integerValue' in v:return int(v['integerValue'])
+              if 'doubleValue' in v:return v['doubleValue']
+              if 'booleanValue' in v:return v['booleanValue']
+              if 'arrayValue' in v:return [decode(x) for x in v['arrayValue'].get('values',[])]
+              if 'mapValue' in v:return {k:decode(x) for k,x in v['mapValue'].get('fields',{}).items()}
+              return None
+          def docs(col):
+              data=json.loads(get(f"{DB}/{col}?pageSize=300",True))
+              if data.get('nextPageToken'):raise RuntimeError('Unexpected large dataset; stop')
+              return [dict(id=d['name'].rsplit('/',1)[-1],**{k:decode(v) for k,v in d.get('fields',{}).items() if k!='id'}) for d in data.get('documents',[])]
+          def require(v,msg):
+              if not v:raise RuntimeError(msg)
+          def wait(predicate,msg,timeout=35):
+              until=time.monotonic()+timeout
+              while time.monotonic()<until:
+                  v=predicate()
+                  if v:return v
+                  if page:page.wait_for_timeout(450)
+                  else:time.sleep(.45)
+              raise RuntimeError(msg)
+          def who(cl):
+              return [d for d in docs('students') if d.get('studentName',d.get('name',d.get('studentNameEnglish'))) == NAMES[cl] and d.get('class',d.get('className'))==f"कक्षा {cl}"]
+          def guard():
+              require(page.url.startswith(URL),"Not local training origin")
+              require(page.get_by_text("V46 TRAINING | SAMPLE DATA | LOCAL ONLY",exact=True).is_visible(),"Training label absent")
+          def loc(s):
+              return page.locator(s).first
+          def pause(ms=650):page.wait_for_timeout(ms)
+          def point(l):
+              l.scroll_into_view_if_needed(timeout=15000)
+              b=l.bounding_box()
+              if b:page.mouse.move(b['x']+b['width']/2,b['y']+b['height']/2,steps=10)
+              pause(220)
+          def click(s,confirmation=False):
+              global allow_confirm
+              guard()
+              l=loc(s);l.wait_for(state='visible',timeout=18000);point(l)
+              allow_confirm=confirmation
+              try:l.click(timeout=18000);pause(800)
+              finally:allow_confirm=False
+          def fill(s,value):
+              guard();l=loc(s);point(l);l.fill(str(value),timeout=18000);pause(300)
+          def option(s,match):
+              guard();l=loc(s)
+              def find():
+                  if not l.is_visible():return None
+                  opts=l.locator('option').evaluate_all("os=>os.filter(o=>o.value&&!o.disabled).map(o=>({v:o.value,t:o.textContent.trim()}))")
+                  return next((o for o in opts if match(o)),None)
+              o=wait(find,"Requested option missing: "+s)
+              point(l);l.select_option(value=o['v']);pause()
+              require(l.input_value()==o['v'],"Selection not retained: "+s)
+              return o['v']
+          def val(s,v):return option(s,lambda o:o['v']==v)
+          def menu(key,ready):
+              guard()
+              l=page.locator(f'button[data-page="{key}"]').first
+              l.evaluate("e=>{const d=e.closest('details');if(d)d.open=true}")
+              point(l);l.click();loc(ready).wait_for(state='visible',timeout=25000);pause(1500)
+          def choose_exam(prefix,cl,term):
+              e=[d for d in docs('exams') if d.get('className')==f"कक्षा {cl}" and d.get('termKey')==term and str(d.get('academicYear'))=='2083']
+              require(len(e)==1,"Exactly one local exam required")
+              exam=e[0]['id']
+              if prefix=='ledgerView':
+                  val('#ledgerViewClass',f"कक्षा {cl}")
+              else:val(f'#{prefix}Class',f"कक्षा {cl}")
+              val(f'#{prefix}Term',term);val(f'#{prefix}Exam',exam)
+              require(loc(f'#{prefix}Class').input_value()==f"कक्षा {cl}","Class changed")
+              return exam
+          def registration(cl):
+              menu('students','#studentAddNewBtn')
+              name=NAMES[cl]
+              found=who(cl)
+              require(len(found)<=1,"Duplicate sample student")
+              if found:
+                  fill('#studentSearch',name);click('#studentSearchBtn')
+                  wait(lambda:name in loc('#studentsBody').inner_text(),"Existing student not displayed")
+                  return "existing sample student displayed"
+              click('#studentAddNewBtn')
+              fill('#studentName',name)
+              val('#studentClass',f"कक्षा {cl}")
+              fill('#admissionNo',f"TRAIN-{cl:02d}-01")
+              fill('#rollNo','1')
+              fill('#studentSymbolNo',f"TRAIN{cl:02d}01")
+              if cl in (9,10):
+                  option('#studentOptional1',lambda o:bool(re.search(r'अतिरिक्त गणित|optional.*math|mathematics',o['t']+' '+o['v'],re.I)))
+                  option('#studentOptional2',lambda o:bool(re.search(r'computer|कम्प्युटर|कम्प्यूटर',o['t']+' '+o['v'],re.I)))
+              click('#studentSaveBtn',True)
+              wait(lambda:len(who(cl))==1,"Student Save was not confirmed",45)
+              fill('#studentSearch',name);click('#studentSearchBtn')
+              wait(lambda:name in loc('#studentsBody').inner_text(),"Saved student not displayed")
+              pause(1800)
+              return "student verified in local Firestore"
+          def primary_count(label):
+              if re.search(r'गणित|math',label,re.I):return 37
+              if re.search(r'nepali|नेपाली',label,re.I):return 201
+              if re.search(r'english|अंग्रेजी|अङ्ग्रेजी',label,re.I):return 236
+              if re.search(r'computer|कम्प्युटर|कम्प्यूटर',label,re.I):return 48
+              if re.search(r'dhunib|धुनिब|धुनीब|धुनिवे|धुनीवे',label,re.I):return 48
+              if re.search(r'sero|सेरो',label,re.I):return 30
+              raise RuntimeError('Unmatched sample learning achievement setting: '+label[:100])
+          def marks(cl,term):
+              menu('marks','#entryClass')
+              exam=choose_exam('entry',cl,term)
+              require(len(who(cl))==1,"Sample student not saved")
+              st=who(cl)[0]
+              grid=loc('#useIemisEntryGrid')
+              if not grid.is_checked():grid.check()
+              click('#loadEntryStudents')
+              loc('[data-grid-all-subjects]').wait_for(state='visible',timeout=30000)
+              loc('[data-grid-all-subjects]').check();pause()
+              rows=page.locator('[data-grid-row]')
+              require(rows.count()==1 and NAMES[cl] in rows.first.inner_text(),"Only the intended sample student may be marked")
+              fields=rows.first.locator('input[data-grid-key]:not([readonly]):not([disabled])')
+              require(fields.count()>0,"Marks cells not available")
+              labels=page.locator('.iemis-subject-picker label').evaluate_all("ls=>ls.filter(l=>l.querySelector('[data-grid-subject]')).map(l=>({j:l.querySelector('input').dataset.gridSubject,label:l.innerText.trim()}))")
+              names={a['j']:a['label'] for a in labels}
+              js=fields.evaluate_all("es=>[...new Set(es.map(e=>e.dataset.gridSj))]")
+              expected=6 if cl==4 else 7
+              require(len(js)==expected,f"Expected {expected} eligible subjects; found {len(js)}")
+              # Count first, then the calculated obtained value. Each actual UI fill emits input events.
+              for j in js:
+                  for key in ('count','obtained','participation','practical','term','theory'):
+                      s=f'[data-grid-row] input[data-grid-sj="{j}"][data-grid-key="{key}"]'
+                      l=page.locator(s)
+                      if not l.count():continue
+                      if cl==4:
+                          count=primary_count(names[j])
+                          value=count if key=='count' else count*3
+                      else:
+                          maximum=float(l.first.get_attribute('max') or 0)
+                          require(maximum>0,"Invalid marks maximum")
+                          value=round(maximum*.8,1)
+                      if l.first.input_value()!=str(value):
+                          fill(s,value)
+              require(loc('#entryExam').input_value()==exam,"Exam changed before save")
+              def saved():
+                  ds=[d for d in docs('marks') if d.get('studentId')==st['id'] and d.get('examId')==exam]
+                  return ds if len(ds)==expected and all(d.get('isAbsent') is False and d.get('scores') for d in ds) else None
+              # Only click if changed marks or incomplete local records.
+              if not saved():click('#saveAllMarks',True)
+              wait(saved,"Local marks Save not confirmed",60)
+              pause(1800)
+              return f"{expected} subject marks verified in local Firestore"
+          def sweep(target):
+              guard()
+              target.wait_for(state='visible',timeout=25000)
+              # Show the top of the actual report first; traverse visible scroll containers,
+              # including the report's ancestors and nested horizontal ledger tables.
+              handle=target.element_handle()
+              plan=page.evaluate("""target=>{
+                const seen=new Set(),out=[];
+                const add=e=>{
+                  if(!e||seen.has(e))return;seen.add(e);
+                  const r=e.getBoundingClientRect(),s=getComputedStyle(e);
+                  const doc=e===document.scrollingElement;
+                  if(!doc&&(r.width<150||r.height<45||s.display==='none'||s.visibility==='hidden'))return;
+                  const x=Math.max(0,e.scrollWidth-e.clientWidth),y=Math.max(0,e.scrollHeight-e.clientHeight);
+                  if((x>4||y>4)&&(doc||/auto|scroll|overlay/.test(s.overflowX+' '+s.overflowY))){
+                    const id='training-scroll-'+out.length;e.setAttribute('data-training-scroll-id',id);
+                    out.push({id,x,y,w:e.clientWidth,h:e.clientHeight});
+                  }
+                };
+                let cur=target;while(cur){add(cur);cur=cur.parentElement}
+                for(const e of target.querySelectorAll('*'))add(e);
+                add(document.scrollingElement);
+                return out;
+              }""",handle)
+              # Actual page scroll: no generated imagery, no crop.
+              target.evaluate("el=>el.scrollIntoView({block:'start',inline:'start'})")
+              pause(1800)
+              for item in plan:
+                  l=loc('[data-training-scroll-id="'+item['id']+'"]')
+                  # Bring inner scroll region into view before recording its entire width.
+                  if l.evaluate("e=>e!==document.scrollingElement"):l.evaluate("e=>e.scrollIntoView({block:'start',inline:'nearest'})")
+                  for axis,maximum,size in [('y',item['y'],item['h']),('x',item['x'],item['w'])]:
+                      if maximum<=4:continue
+                      step=max(60,int(size*.55))
+                      positions=list(range(0,maximum,step))+[maximum]
+                      for pos in positions:
+                          l.evaluate("(e,p)=>p.axis==='y'?e.scrollTo({top:p.pos,behavior:'instant'}):e.scrollTo({left:p.pos,behavior:'instant'})",{'axis':axis,'pos':pos})
+                          pause(1500)
+                      actual=l.evaluate("(e,a)=>a==='y'?e.scrollTop:e.scrollLeft",axis)
+                      require(abs(actual-maximum)<5,"Report scroll endpoint not reached")
+                      # Horizontal scroll returns left; vertical pass returns top after showing bottom.
+                      l.evaluate("(e,a)=>a==='y'?e.scrollTo({top:0,behavior:'instant'}):e.scrollTo({left:0,behavior:'instant'})",axis)
+                      pause(800)
+              target.evaluate("e=>e.scrollIntoView({block:'end',inline:'end'})")
+              pause(2200)
+              # Final bottom of report must actually be visible in the frame.
+              visible=target.evaluate("e=>{const r=e.getBoundingClientRect();return r.bottom>0&&r.bottom<=innerHeight+3}")
+              require(visible,"Report bottom not in viewport")
+              target.evaluate("e=>e.scrollIntoView({block:'start',inline:'start'})")
+              pause(1400)
+          
+          def ledgers(cl,term):
+              menu('marks-ledger','#ledgerViewClass')
+              exam=choose_exam('ledgerView',cl,term)
+              require(loc('#ledgerViewExam').input_value()==exam,"Wrong ledger exam")
+              if not loc('#iemisLedgerFormat').is_checked():
+                  loc('#iemisLedgerFormat').check()
+              click('#showLedgerView')
+              errors=[]
+              for selector in ('#entryLedgerTab','#numberLedgerTab','#gradeLedgerTab'):
+                  try:
+                      click(selector)
+                      wait(lambda:NAMES[cl] in loc('#ledgerViewBody').inner_text(),
+                           "Student missing in "+selector,timeout=12)
+                      require(loc('#ledgerViewExam').input_value()==exam,"Ledger selection changed")
+                      sweep(loc('#ledgerViewBody'))
+                  except Exception:
+                      errors.append(selector+": "+loc('#ledgerViewMessage').inner_text()[:180])
+              require(not errors,"; ".join(errors))
+              return "all three IEMIS ledger views verified"
+          
+          def results(cl,term):
+              menu('results','#resultClass')
+              exam=choose_exam('result',cl,term)
+              click('#loadResultsBtn');pause(1200)
+              wait(lambda:NAMES[cl] in loc('#resultsBody').inner_text(),"Result student not displayed")
+              st=who(cl)[0]
+              require('Pending Marks' not in loc('#resultsBody').inner_text(),"Incomplete sample result")
+              val('#gradeStudent',st['id'])
+              sheet=loc('#gradeSheetView .official-grade-sheet')
+              sheet.wait_for(state='visible',timeout=25000)
+              require(NAMES[cl] in sheet.inner_text(),"Incorrect grade sheet student")
+              sweep(sheet)
+              if not [d for d in docs('public_result_exams') if d['id']==exam and d.get('active')]:
+                  cb=loc(f'[data-result-select="{st["id"]}"]')
+                  cb.check();click('#publishSelectedOnlineResultBtn',True)
+              wait(lambda:any(d['id']==exam and d.get('active') and d.get('version') for d in docs('public_result_exams')),"Local publication pointer absent",60)
+              wait(lambda:any(d.get('studentId')==st['id'] and d.get('examId')==exam for d in docs('public_results')),"Local published grade sheet absent",60)
+              pause(1600)
+              return "Grade Sheet and local publication verified"
+          def cdc():
+              menu('cdc-assessment','#cdcAssessmentPage')
+              val('[data-cdc="class"]','4')
+              option('[data-cdc="subject"]',lambda o:bool(re.search(r'math|गणित',o['t']+' '+o['v'],re.I)))
+              # Class-entry mode hides the individual student selector.
+              click('[data-cdc="showSingleForm"]')
+              st=who(4)[0]
+              val('[data-cdc="student"]',st['id'])
+              choices=loc('[data-cdc="themePick"]').locator('option').evaluate_all("os=>os.filter(o=>o.value&&!o.disabled).map(o=>o.value)")
+              require(choices,"No CDC math themes")
+              ready=False
+              for theme in choices:
+                  val('[data-cdc="themePick"]',theme)
+                  pause(1000)
+                  if loc('[data-cdc="gridRead"]').is_visible() and not loc('[data-cdc="gridRead"]').is_disabled():
+                      click('[data-cdc="gridRead"]')
+                  try:
+                      wait(lambda:page.locator('[data-cdc-grid-edit="regular"]:visible').count()>0,
+                           "No editable learning outcomes",timeout=10)
+                      ready=True
+                      break
+                  except RuntimeError:
+                      continue
+              require(ready,"No editable CDC math theme loaded")
+              stid=st['id']
+              def observations():
+                  return [d for d in docs('cdc_observations') if d.get('studentId')==stid and d.get('unit')==theme]
+              # Capture one learning outcome on the same row at both stages.
+              row=page.locator('[data-cdc="annexRows"] tr').filter(has=page.locator('[data-cdc-grid-edit="regular"]:visible')).first
+              require(row.count()==1,"No single outcome row")
+              for stage_name,level,date in [('regular','2','2083-08-10'),('support','3','2083-08-12')]:
+                  existing=observations()
+                  # On retry, never add a duplicate observation merely for the video.
+                  if stage_name=='regular' and any(x.get('stage')=='regular' for x in existing):
+                      raise RuntimeError("Existing regular assessment in selected theme; review before retry")
+                  if stage_name=='support' and not any(x.get('stage')=='regular' for x in existing):
+                      raise RuntimeError("Regular observation absent")
+                  click_target=row.locator(f'[data-cdc-grid-edit="{stage_name}"]')
+                  require(click_target.count()==1,"Stage control missing")
+                  guard();point(click_target);click_target.click();pause()
+                  fill('[data-cdc-grid-editor="date"]',date)
+                  val('[data-cdc-grid-editor="level"]',level)
+                  fill('[data-cdc-grid-editor="remarks"]','Practice and feedback' if stage_name=='regular' else 'Additional support; improved')
+                  before={x['id'] for x in observations()}
+                  click(f'[data-cdc-grid-save="{stage_name}"]',True)
+                  saved=wait(lambda:next((x for x in observations() if x['id'] not in before and x.get('stage')==stage_name and x.get('level')==int(level)),None),"CDC Save not confirmed",50)
+                  if stage_name=='regular':
+                      first=saved
+                  else:
+                      require(saved.get('topic')==first.get('topic'),"Support record not linked to same outcome")
+                  wait(lambda:page.locator('[data-cdc-grid-editor]:visible').count()==0,"CDC editor did not close",25)
+              pause(2500)
+              return "one math learning outcome: regular and additional-support records verified"
+          
+          def online(cl,term):
+              st=who(cl)[0]
+              code=st.get('studentPortalCode')
+              require(code,"Sample student result code not generated")
+              exam=next(d['id'] for d in docs('exams') if d.get('className')==f"कक्षा {cl}" and d.get('termKey')==term)
+              if loc('.app').is_visible():
+                  click('#logoutBtn')
+                  loc('#loginGate').wait_for(state='visible',timeout=25000)
+              if not loc('#onlineResultPanel').is_visible():
+                  click('#onlineResultToggle')
+              loc('#onlineResultPanel').wait_for(state='visible',timeout=20000)
+              val('#onlineResultClass',f"कक्षा {cl}")
+              val('#onlineResultYear','2083');val('#onlineResultExam',exam)
+              fill('#onlineResultCode',code)
+              click('#onlineResultSearchBtn')
+              sheet=loc('#onlineResultSheetWrap .official-grade-sheet')
+              sheet.wait_for(state='visible',timeout=30000)
+              require(NAMES[cl] in sheet.inner_text(),"Wrong local online result")
+              sweep(sheet)
+              return "student-facing local online result verified (not public internet)"
+          def login(email,password):
+              page.goto(URL,wait_until='domcontentloaded',timeout=60000)
+              guard()
+              loc('#loginEmail').wait_for(state='visible',timeout=30000)
+              loc('#loginEmail').fill(email)
+              loc('#loginPassword').fill(password)
+              loc('#loginButton').click()
+              page.wait_for_function("()=>document.querySelector('.app')&&getComputedStyle(document.querySelector('.app')).display!=='none'&&getComputedStyle(document.querySelector('#loginGate')).display==='none'",timeout=90000)
+              guard()
+              page.evaluate("""()=>{if(document.querySelector('#trainingCursor'))return;const e=document.createElement('div');e.id='trainingCursor';e.style.cssText='position:fixed;z-index:2147483646;width:22px;height:22px;border:3px solid #079847;background:#a8ffac55;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);left:-50px;top:-50px';document.body.appendChild(e);document.addEventListener('mousemove',v=>{e.style.left=v.clientX+'px';e.style.top=v.clientY+'px'},true)}""")
+              pause(1200)
+          def stage(name,fn):
+              path=OUT/(name+'.mkv')
+              log=OUT/(name+'.ffmpeg.log')
+              status='FAILED';msg=''
+              with log.open('w') as f:
+                  rec=subprocess.Popen(['ffmpeg','-hide_banner','-nostdin','-loglevel','warning','-y','-f','x11grab','-framerate','30','-video_size','1920x1080','-i',os.environ['DISPLAY']+'.0','-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p',str(path)],stdout=f,stderr=f)
+                  try:
+                      pause(900);require(rec.poll() is None,"FFmpeg failed to start")
+                      msg=fn();pause(1000);status='VERIFIED'
+                  except Exception as e:msg=str(e)[:1200]
+                  finally:
+                      if rec.poll() is None:
+                          rec.send_signal(signal.SIGINT)
+                          try:rec.wait(timeout=15)
+                          except subprocess.TimeoutExpired:rec.kill();rec.wait()
+              if not path.exists() or path.stat().st_size<10000:status='FAILED';msg='Video missing; '+msg
+              manifest.append(dict(stage=name,status=status,detail=msg,file=path.name if path.exists() else None))
+              (OUT/'manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False))
+              print(status,name,msg,flush=True)
+              return status=='VERIFIED'
+          
+          def ensure_training_school_code():
+              for collection in ('school_settings','school_public_branding'):
+                  rows=docs(collection)
+                  require(len(rows)==1 and rows[0]['id']=='main' and 'Training' in rows[0].get('schoolName',''),"Training school guard failed")
+                  code=rows[0].get('iemisCode','')
+                  require(code in ('','000000000',None),"Unexpected school code, stopped")
+                  if not code:
+                      url=f"{DB}/{collection}/main?updateMask.fieldPaths=iemisCode&currentDocument.exists=true"
+                      req=urllib.request.Request(url,data=json.dumps({"fields":{"iemisCode":{"stringValue":"000000000"}}}).encode(),
+                          method='PATCH',headers={"Authorization":"Bearer owner","Content-Type":"application/json"})
+                      with urllib.request.urlopen(req,timeout=12) as response:response.read()
+                  require(docs(collection)[0].get('iemisCode')=='000000000',"Local training code not confirmed")
+          
+          def attendance_practical():
+              portal=page
+              st=who(9)[0]
+              # Actual local V46 daily attendance, three synthetic school days.
+              menu('attendance','#attendanceDate')
+              for date,status in [('2083-08-08','present'),('2083-08-09','absent'),('2083-08-10','present')]:
+                  fill('#attendanceDate',date)
+                  val('#attendanceClass','कक्षा 9')
+                  val('#attendanceType','daily')
+                  click('#loadAttendanceStudents')
+                  wait(lambda:page.locator('[data-attendance-student]').count()==1,"Attendance student not loaded",30)
+                  val('[data-attendance-status]',status)
+                  click('#saveAttendance',True)
+                  wait(lambda:'हाजिरी सुरक्षित भयो' in loc('#attendanceMessage').inner_text(),"Attendance Save not confirmed",45)
+                  pause(800)
+              batches=docs('attendance')
+              require(len(batches)==3 and sum(d.get('presentCount',0) for d in batches)==2 and sum(d.get('absentCount',0) for d in batches)==1,"Saved attendance batch mismatch")
+              dates=sorted(d['date'] for d in batches)
+              require(len(set(dates))==3 and all(re.fullmatch(r'\d{4}-\d{2}-\d{2}',d) for d in dates),"Stored school days invalid")
+              # Real saved-data reader opens its own calendar UI. No substitute response.
+              req={'mode':'attendance','examTerm':'second','context':{'schoolCode':'000000000','year':'2083','className':'9','term':'Attendance / Term','section':'All'},'columns':[{'subject':'Attendance','label':'Present Days(20)'}]}
+              reply=portal.evaluate("async r=>{try{return {result:await globalThis.__SMSS_IEMIS_READ_SAVED_V1__(r)}}catch(e){return {error:e.message}}}",req)
+              require('Attendance Sync Calendar' in reply.get('error',''),"Calendar requirement did not appear")
+              panel=loc('#smss-iemis-calendar-panel');panel.wait_for(state='visible')
+              panel.locator('textarea').fill('\n'.join(dates))
+              panel.locator('input[type=checkbox]').check()
+              panel.get_by_role('button',name='Save Calendar',exact=True).click()
+              wait(lambda:'Calendar सुरक्षित भयो' in panel.inner_text(),"Calendar Save not confirmed",25)
+              pause(2000)
+              panel.get_by_role('button',name='Close',exact=True).click()
+              before=json.dumps(docs('attendance'),sort_keys=True)
+              direct=portal.evaluate("async r=>await globalThis.__SMSS_IEMIS_READ_SAVED_V1__(r)",req)
+              require(direct.get('savedOnly') is True and direct.get('mode')=='attendance' and len(direct['grid']['rows'])==1 and direct['grid']['rows'][0][4]==2,"Attendance Fetch count mismatch")
+              require(json.dumps(docs('attendance'),sort_keys=True)==before,"Fetch modified attendance")
+              # Display the real source response in DevTools-free training evidence via a local-only readout,
+              # explicitly labeled verification rather than a live IEMIS form or extension UI.
+              page.evaluate("""data=>{
+                const p=document.createElement('section');p.id='local-attendance-verification';p.style.cssText='position:fixed;top:90px;right:16px;max-width:520px;z-index:2147483647;background:white;color:#17466e;border:2px solid #b6c8db;padding:20px;border-radius:10px;font:20px system-ui;box-shadow:0 6px 30px #0004';
+                const h=document.createElement('h2');h.textContent='Local attendance reader verification';p.append(h);
+                for(const t of ['TRAINING DATA — not live IEMIS','Class 9 · 2083 · Second Term','Saved school days: '+data.days,'Saved present days: '+data.present,'Saved absent days: '+data.absent,'Actual SMSS attendance reader returned: '+data.fetched,'Read-only: original attendance unchanged']){const row=document.createElement('p');row.textContent=t;p.append(row)}
+                document.body.append(p);
+              }""",{'days':len(dates),'present':2,'absent':1,'fetched':direct['grid']['rows'][0][4]})
+              pause(3500)
+              page.evaluate("document.getElementById('local-attendance-verification').remove()")
+              return "Actual V46 local daily attendance saved on three sample dates, calendar verified, read-only attendance fetch returned two present days; extension UI not tested in this stage"
+          
+          def main():
+              global page
+              require(ROOT.is_dir(),"Existing training workspace not found")
+              html=get(URL).decode()
+              require('V46 TRAINING | SAMPLE DATA | LOCAL ONLY' in html and PROJECT in html and 'exam-portal-smss-95016' not in html,"Wrong portal or production config present")
+              require('127.0.0.1:8784' in html and '127.0.0.1' in html and '8785' in html,"Emulator endpoints not found")
+              schools=docs('school_settings')
+              require(len(schools)==1 and 'Training' in schools[0].get('schoolName',''),"Training DB marker absent")
+              require(all(d.get('studentName',d.get('name',d.get('studentNameEnglish'))) in NAMES.values() for d in docs('students')),"Unexpected student records; stopped safely")
+              require(len(docs('students'))<=3,"Unexpected number of sample students")
+              require(not docs("students"),"Fresh isolated training database required")
+              ensure_training_school_code()
+              email='training@example.test'
+              password=os.environ['SMSS_TRAINING_PASSWORD']
+              require(email=='training@example.test',"Wrong training login")
+              os.umask(0o077);OUT.mkdir(parents=True,exist_ok=False)
+              print("LOCAL TRAINING ONLY. Output:",OUT,flush=True)
+              # Independent full-HD X display; no noVNC, forwarding, or existing display required.
+              rd,wr=os.pipe()
+              xvfb=subprocess.Popen(['Xvfb','-displayfd',str(wr),'-screen','0','1920x1080x24','-nolisten','tcp','-noreset'],pass_fds=(wr,),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+              os.close(wr)
+              try:
+                  require(bool(select.select([rd],[],[],15)[0]),"Xvfb start timeout")
+                  display=os.read(rd,32).decode().strip()
+                  require(display.isdigit(),"Xvfb did not allocate a display")
+                  os.environ['DISPLAY']=':'+display
+                  with sync_playwright() as pw:
+                      browser=pw.chromium.launch(headless=False,args=['--kiosk','--window-size=1920,1080','--disable-features=Translate'])
+                      ctx=browser.new_context(viewport={'width':1920,'height':1080},device_scale_factor=1,service_workers='block',accept_downloads=True)
+                      def route(r):
+                          u=urllib.parse.urlsplit(r.request.url)
+                          local=(u.scheme=='http' and u.hostname=='127.0.0.1' and u.port in (8783,8784,8785,8788))
+                          static=(u.scheme=='https' and u.hostname in {'www.gstatic.com','fonts.googleapis.com','fonts.gstatic.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','unpkg.com','cdn.sheetjs.com','code.jquery.com'} and r.request.method in ('GET','HEAD'))
+                          if local or static:r.continue_()
+                          else:r.abort()
+                      ctx.route('**/*',route)
+                      page=ctx.pages[0] if ctx.pages else ctx.new_page()
+                      page.set_default_timeout(18000)
+                      page.on('dialog',lambda d:d.accept() if allow_confirm and page.url.startswith(URL) and d.type=='confirm' else d.dismiss())
+                      login(email,password)
+                      print("Training login verified. Password not captured.",flush=True)
+                      registration(9)
+                      require(stage("attendance_saved_calendar_fetch",attendance_practical),"Attendance recording gate failed")
+                      require(len(manifest)==1 and all(x['status']=='VERIFIED' for x in manifest),"Fetch recording incomplete")
+                      ctx.close()
+              finally:
+                  os.close(rd);xvfb.terminate()
+                  try:xvfb.wait(timeout=5)
+                  except subprocess.TimeoutExpired:xvfb.kill()
+                  if manifest:
+                      (OUT/'manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False))
+                      print('Verified stages:',sum(x['status']=='VERIFIED' for x in manifest),'of',len(manifest),flush=True)
+                      print('Not final narrated MP4. Review manifest; failures are not completion.',flush=True)
+          if __name__=='__main__':
+              try:main()
+              except Exception as e:print("STOPPED:",str(e).splitlines()[0][:240],file=sys.stderr);sys.exit(1)
+          
+          RECORDPY
+          .training-venv/bin/python -m py_compile record_full_scroll.py
+      - name: Rehearse synthetic data and capture missing real reports
+        run: |
+          export SMSS_TRAINING_PASSWORD="$(python3 -c 'import secrets;print(secrets.token_urlsafe(24)+"aA1!")')"
+          echo "::add-mask::$SMSS_TRAINING_PASSWORD"
+          python3 -m http.server 8783 --bind 127.0.0.1 --directory portal > /tmp/v46-scroll-http.log 2>&1 &
+          npx firebase emulators:exec --only auth,firestore --project demo-smss-v46-training --config firebase.training.json "node seed_training.cjs && .training-venv/bin/python record_full_scroll.py"
+      - name: Preserve actual report recordings and stage manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v46-attendance-source
+          path: training-output/attendance-source/
+          retention-days: 3
+          if-no-files-found: warn
