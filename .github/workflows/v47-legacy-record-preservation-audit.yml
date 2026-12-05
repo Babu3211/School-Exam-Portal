@@ -305,8 +305,16 @@ jobs:
             async function token(env,p){const raw=process.env[env];delete process.env[env];const k=JSON.parse(raw??'null');if(k?.project_id!==p||k?.type!=='service_account')throw Error('credential');return (await cert(k).getAccessToken()).access_token}
             const st=await token('SOURCE_KEY',source),tt=await token('TARGET_KEY',target);
             let requestCount=0;
+            // Bound requested document slots, including unused last-page
+            // capacity. This is NOT actual billable quota telemetry.
+            const requestedSlots={source:0,target:0},slotCaps={source:2400,target:3200};
             async function get(path,auth,params={}){
               if(++requestCount>40)throw Error('request cap');
+              const side=path.startsWith(root(source)+'/')&&auth===st?'source':path.startsWith(root(target)+'/schools/'+sid)&&auth===tt?'target':null;
+              if(!side)throw Error('foreign audit request');
+              const cost=params.pageSize===undefined?1:Number(params.pageSize);
+              if(!Number.isSafeInteger(cost)||cost<1||cost>250||requestedSlots[side]+cost>slotCaps[side])throw Error('document request budget');
+              requestedSlots[side]+=cost;
               const url=new URL('https://firestore.googleapis.com/v1/'+path);
               url.search=new URLSearchParams({readTime:time,...params}).toString();
               const response=await fetch(url,{headers:{Authorization:'Bearer '+auth},redirect:'error',signal:AbortSignal.timeout(25000)});
@@ -392,6 +400,7 @@ jobs:
             console.log('AGGREGATE SOURCE FIELD PRESERVATION: '+JSON.stringify(result));
             console.log('LEGACY IDENTITY CANDIDATES (aggregate only): '+JSON.stringify(candidates));
             console.log('SNAPSHOT UTC: '+time+'; GET requests: '+requestCount);
+            console.log('BOUNDED REQUEST SLOTS (not measured billable quota): '+JSON.stringify({requestedSlots,slotCaps}));
             console.log('ZERO WRITES; NO IDENTITIES OR VALUES LOGGED; SOURCE FIELD PRESERVATION ONLY, NOT MAPPING, BACKUP, BILLABLE QUOTA OR PUBLICATION APPROVAL');
           }catch(e){
             console.error('Audit stopped at '+stage+'; '+(/^HTTP [0-9]{3}$/.test(e.message)?e.message:'guard, inventory limit or read unavailable'));
@@ -400,3 +409,5 @@ jobs:
           NODE
 
 # 2026-12-05: fresh read-only academic reconciliation after combined live Rules match and successful preview 47475525699; earlier 2026-12-02 snapshot is not proof of current source parity. No data changes or publication authorization.
+
+# 2026-12-05 13:50 NPT: owner requested the bounded reconciliation after expected Pacific midnight reset. No quota assumption: stop on first HTTP error, no automatic retry, no writes or publication. Requested document slots capped independently for source and target.
