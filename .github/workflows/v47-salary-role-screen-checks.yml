@@ -26,4 +26,8 @@ jobs:
       - run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
       - run: node --check v47/accounting/dashboard-gate.mjs
       - run: node v47/accounting/test-salary-role-screen.mjs
+      - name: Run accounting contracts including monthly reconciliation
+        run: node v47/accounting/run-accounting-checks.mjs
+      - name: Test real chart and budget XLSX review with DOM
+        run: node v47/accounting/finance-common-chart-xlsx-check.mjs
       - run: node v47/test-hosting-bundle.mjs
