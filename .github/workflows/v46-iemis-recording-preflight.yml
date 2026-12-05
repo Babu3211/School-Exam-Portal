@@ -8,11 +8,12 @@ permissions: {}
 jobs:
   public-login-only:
     if: github.ref == 'refs/heads/training/v46-iemis-recording-preflight'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - name: Install isolated recorder
         run: |
+          mkdir -p public-output
           python3 -m pip install playwright==1.51.0
           python3 -m playwright install --with-deps chromium
       - name: Check public login and capture only unauthenticated screen
