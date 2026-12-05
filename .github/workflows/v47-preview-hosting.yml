@@ -140,6 +140,75 @@ jobs:
           npm install --no-package-lock --no-audit --no-fund --no-save firebase@11.10.0 esbuild@0.25.5 playwright@1.52.0
           npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund
           npx playwright install --with-deps chromium
+      - name: Check blue Save presentation on every hosted HTML page in isolated Chromium
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readdir,readFile} from 'node:fs/promises';
+          import {chromium} from 'playwright';
+          import {classifySaveLabel} from './v47/save-control-presentation.mjs';
+          const root='v47/dist/';
+          const origin='https://v47-save-test.invalid/';
+          const names=(await readdir(root)).filter(n=>n.endsWith('.html'));
+          names.push(...(await readdir(root+'accounting')).filter(n=>n.endsWith('.html')).map(n=>'accounting/'+n));
+          const module=await readFile(root+'save-control-presentation.mjs','utf8');
+          const browser=await chromium.launch({headless:true});
+          const context=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});
+          let controls=0;
+          try {
+            // Offline, presentation-only check of actual bundled HTML.
+            // No school accounts, Firebase network or application scripts.
+            await context.route('**/*',async route=>{
+              const url=route.request().url();
+              if(url===origin+'save-control-presentation.mjs')return route.fulfill({contentType:'application/javascript',body:module});
+              if(!url.startsWith(origin))return route.abort();
+              const name=url.slice(origin.length);
+              if(!names.includes(name))return route.abort();
+              const html=await readFile(root+name,'utf8');
+              const stripped=html.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi,tag=>/src=["'](?:\.\.\/|\.\/)save-control-presentation\.mjs["']/i.test(tag)?tag:'');
+              return route.fulfill({contentType:'text/html; charset=utf-8',body:stripped});
+            });
+            const page=await context.newPage();
+            for(const name of names){
+              await page.goto(origin+name);
+              await page.locator('#v47-save-control-style').waitFor({state:'attached'});
+              const observed=await page.locator('button,input[type="submit"],input[type="button"],[role="button"]').evaluateAll(els=>els.map(el=>({
+                label:el.getAttribute('aria-label')||((el.tagName==='INPUT'?el.value:el.textContent)||'').trim(),
+                text:(el.tagName==='INPUT'?el.value:el.textContent).trim(),
+                marked:el.hasAttribute('data-v47-save-control'),
+                disabled:el.matches(':disabled')||el.getAttribute('aria-disabled')==='true',
+                background:getComputedStyle(el).backgroundColor
+              })));
+              for(const c of observed){
+                if(classifySaveLabel(c.label).save||classifySaveLabel(c.text).save)assert.ok(c.marked,name+': missed '+c.label);
+                if(c.marked){
+                  controls++;
+                  assert.equal(c.background,c.disabled?'rgb(219, 234, 254)':'rgb(37, 99, 235)',name+': incorrect Save colour '+c.label);
+                }
+              }
+            }
+            for(const width of [320,390,1280]){
+              await page.setViewportSize({width,height:844});
+              await page.evaluate(()=>{
+                const fixture=document.createElement('form');fixture.id='saveFixture';
+                fixture.innerHTML='<button id="testSave">Save Student</button><button id="testDraft" type="button">Save Complete Class Draft (Not Published)</button><button id="testLocked" type="button" disabled>Save/Publish unavailable</button><button id="testDelete" type="button">Delete</button>';
+                document.body.replaceChildren(fixture);
+                fixture.addEventListener('submit',e=>{e.preventDefault();fixture.dataset.saved='yes';});
+              });
+              await page.waitForFunction(()=>document.querySelector('#testSave').textContent==='Save');
+              const save=page.locator('#testSave');
+              assert.equal(await save.getAttribute('aria-label'),'Save Student');
+              assert.equal(await save.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(37, 99, 235)');
+              assert.equal(await page.locator('#testDraft').textContent(),'Save Complete Class Draft (Not Published)');
+              assert.ok(await page.locator('#testLocked').isDisabled());
+              assert.equal(await page.locator('#testDelete').getAttribute('data-v47-save-control'),null);
+              await page.evaluate(()=>document.querySelector('#testSave').click());
+              assert.equal(await page.locator('#saveFixture').getAttribute('data-saved'),'yes');
+            }
+            assert.ok(controls>0,'No actual Save controls tested');
+            console.log('PASS isolated Chromium Save presentation: '+names.length+' hosted pages, '+controls+' static Save controls, dynamic form and 3 viewport sizes');
+          } finally {await context.close();await browser.close();}
+          JS
       - name: Browser login and eight-viewport compact dashboard acceptance
         env:
           GCLOUD_PROJECT: demo-smss-v47-browser
@@ -219,13 +288,18 @@ jobs:
           assert '<details class="salary-subgroup"' not in salary_menu, 'Salary menu must be flat'
           print('PASS actual preview HTTPS login and exact build '+revision)
           PY
+          # Verify the shared Save module is referenced by the deployed pages.
+          for page in index.html students.html attendance.html marks-entry.html primary-assessment.html accounting/salary-setup-preview.html accounting/dashboard-preview.html; do
+            curl -fsSL --proto '=https' --max-time 20 "$URL$page" -o "$RUNNER_TEMP/save-page.html"
+            grep -Fq 'save-control-presentation.mjs"></script>' "$RUNNER_TEMP/save-page.html"
+          done
           # Verify the actual hosted historical reader, not just the login build label.
-          for asset in reviewed-class5-historical-label.mjs legacy-grade-report-preview.mjs assigned-legacy-marks.mjs iemis-record-compatibility.mjs; do
+          for asset in reviewed-class5-historical-label.mjs legacy-grade-report-preview.mjs assigned-legacy-marks.mjs iemis-record-compatibility.mjs save-control-presentation.mjs; do
             test -f "v47/dist/$asset"
             curl -fsSL --proto '=https' --max-time 20 "$URL$asset" -o "$RUNNER_TEMP/$asset"
             cmp "v47/dist/$asset" "$RUNNER_TEMP/$asset"
           done
-          echo 'Exact four historical marks reader assets verified over HTTPS; source catch-up 47503441071 confirmed 445/445 marks. No official publication authorized.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Exact historical marks readers and shared Save presentation asset verified over HTTPS; source catch-up 47503441071 confirmed 445/445 marks. No official publication authorized.' >> "$GITHUB_STEP_SUMMARY"
           echo "Verified actual preview login and exact build: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           echo "Acceptance preview: $URL" >> "$GITHUB_STEP_SUMMARY"
           status="$(curl -sSL --proto '=https' --max-time 20 -o /dev/null -w '%{http_code}' https://smss-exam-portal-v47.web.app/ || true)"
