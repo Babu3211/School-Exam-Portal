@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {commitReceiptDraftEmulator as commit,readReceiptDraftEmulator as read} from './receipt-control-draft-emulator.mjs';
+import {financeStoragePaths} from './finance-storage-plan.mjs';
+import {initializeApp as initClient,deleteApp as deleteClient} from 'firebase/app';
+import {getFirestore as clientFirestore,connectFirestoreEmulator,doc,setDoc,getDoc,terminate} from 'firebase/firestore';
+import {getAuth as clientAuth,connectAuthEmulator,signInWithEmailAndPassword} from 'firebase/auth';
+const projectId='demo-smss-v47-accounting';
+if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')throw Error('Local emulators required');
+const require=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
+const {initializeApp,deleteApp}=require('firebase-admin/app'),{getAuth}=require('firebase-admin/auth'),{getFirestore}=require('firebase-admin/firestore');
+const app=initializeApp({projectId}),auth=getAuth(app),db=getFirestore(app);
+const scope={schoolId:'000000081',fiscalYear:'2083/84'},p=financeStoragePaths(scope.schoolId,scope.fiscalYear),draftPath=p.year+'/receipt_control_demo/register',audit=p.year+'/receipt_control_demo_audit/r';
+const apps=[],tokens={},member=(uid,role)=>({schoolId:scope.schoolId,uid,role,active:true});
+const row={kind:'receive',bookId:'A',date:'2083-04-01',from:1,to:10,person:'Synthetic keeper',reference:'Synthetic evidence'};
+const call=(uid,command,patch={})=>commit({auth,db,idToken:tokens[uid],request:{...scope,command,...patch}});
+const lookup=(uid,patch={})=>read({auth,db,idToken:tokens[uid],request:{...scope,...patch}});
+const save=(revision,to=10)=>({action:'save',expectedRevision:revision,events:[{...row,to}]});
+try{
+ await db.doc(p.school).set({id:scope.schoolId,active:true});
+ for(const [uid,role,academic] of [['receipt-maker','accountant','teacher'],['receipt-head','approver','school_admin'],['receipt-other','accountant','teacher'],['receipt-viewer','auditor','viewer']]){
+  const email=uid+'@example.invalid',password='SyntheticTestOnly123!';
+  await auth.createUser({uid,email,password});await db.doc(p.grants+'/'+uid).set(member(uid,role));await db.doc(p.school+'/members/'+uid).set(member(uid,academic));
+  const client=initClient({projectId,apiKey:'fake-api-key',authDomain:projectId+'.firebaseapp.com'},uid);apps.push(client);
+  const a=clientAuth(client);connectAuthEmulator(a,'http://127.0.0.1:9099',{disableWarnings:true});const result=await signInWithEmailAndPassword(a,email,password);tokens[uid]=await result.user.getIdToken();
+ }
+ assert.equal((await lookup('receipt-maker')).draft,null);
+ const first=await call('receipt-maker',save(0));assert.equal(first.draft.revision,1);assert.equal(first.totals.remaining,10);
+ assert.deepEqual((await lookup('receipt-maker')).draft,first.draft);
+ assert.deepEqual((await lookup('receipt-head')).draft,first.draft);
+ await assert.rejects(()=>lookup('receipt-other'));await assert.rejects(()=>lookup('receipt-viewer'));
+ await assert.rejects(()=>lookup('receipt-maker',{schoolId:'000000082'}));
+ await assert.rejects(()=>call('receipt-maker',{action:'review',expectedRevision:1}));
+ await assert.rejects(()=>call('receipt-viewer',save(1)));
+ await db.doc(p.school+'/members/receipt-maker').update({active:false});
+ await assert.rejects(()=>call('receipt-head',{action:'review',expectedRevision:1}));
+ await db.doc(p.school+'/members/receipt-maker').update({active:true});
+ const decisions=await Promise.allSettled([call('receipt-head',{action:'review',expectedRevision:1}),call('receipt-head',{action:'review',expectedRevision:1})]);
+ assert.equal(decisions.filter(x=>x.status==='fulfilled').length,1);
+ assert.equal((await lookup('receipt-head')).draft.status,'reviewed');
+ await call('receipt-head',{action:'return',expectedRevision:2,reason:'Synthetic correction'});
+ const last=await call('receipt-maker',save(3,12));assert.equal(last.draft.revision,4);assert.equal(last.totals.remaining,12);
+ assert.equal((await db.doc(audit+'1').get()).data().next.events[0].to,10);
+ assert.equal((await db.doc(audit+'4').get()).data().previous.events[0].to,10);
+ await db.doc(audit+'5').create({collision:true});await assert.rejects(()=>call('receipt-head',{action:'review',expectedRevision:4}));assert.equal((await lookup('receipt-maker')).draft.revision,4);
+ const client=clientFirestore(apps[0]);connectFirestoreEmulator(client,'127.0.0.1',8081);
+ await assert.rejects(()=>getDoc(doc(client,draftPath)),e=>e.code==='permission-denied');
+ await assert.rejects(()=>setDoc(doc(client,draftPath),{bad:true}),e=>e.code==='permission-denied');await terminate(client);
+ assert.equal((await db.doc(draftPath).get()).data().postingAuthorized,false);
+ console.log('PASS local Auth/Firestore receipt persistence, atomic competing review, reload, revocation, independent audit and direct client denial; no live writes');
+}finally{for(const client of apps)await deleteClient(client);await db.terminate();await deleteApp(app);}

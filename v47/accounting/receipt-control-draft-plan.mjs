@@ -9,7 +9,7 @@ const copy=x=>structuredClone(x);
 const text=x=>typeof x==='string'&&x===x.trim()&&x.length>0&&x.length<=160&&!/[\u0000-\u001f]/.test(x);
 const flags={syntheticOnly:true,officialReceiptIssued:false,postingAuthorized:false,executionAllowed:false};
 const docKeys='events,executionAllowed,fiscalYear,makerUid,officialReceiptIssued,postingAuthorized,reason,reviewerUid,revision,schoolId,status,syntheticOnly';
-function validateOld(old,scope){
+export function validateOld(old,scope){
  if(!exact(old,docKeys)||old.schoolId!==scope.schoolId||old.fiscalYear!==scope.fiscalYear||Object.keys(flags).some(k=>old[k]!==flags[k])||!id(old.makerUid)||!Number.isSafeInteger(old.revision)||old.revision<1||!['draft','reviewed','returned'].includes(old.status))fail();
  if(old.status==='draft'?(old.reviewerUid!==null||old.reason!==''):(!id(old.reviewerUid)||old.reviewerUid===old.makerUid||(old.status==='returned'?!text(old.reason):old.reason!=='')))fail();
  if(!Array.isArray(old.events)||old.events.length<1||old.events.length>100)fail();
