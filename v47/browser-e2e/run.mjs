@@ -359,7 +359,14 @@ try{
   // marks. Reuse the actual authenticated UI; do not fabricate any score.
   if(role==='school_admin'){
    await page.locator('#term').selectOption('1st');
-   await page.locator('#reportSource').selectOption('legacy');
+   await page.locator('#historicalReference').click();
+   const previousClass=await page.locator('#schoolClass').inputValue();
+   await page.locator('#schoolClass').selectOption(previousClass==='6'?'7':'6');
+   assert.equal(await page.locator('#reportSource').inputValue(),'legacy');
+   assert.match(await page.locator('#progress').textContent(),/पुराना सुरक्षित V46 अङ्क मात्र/);
+   assert.equal(await page.locator('#exportExcel').isDisabled(),true);
+   await page.locator('#schoolClass').selectOption(previousClass);
+   assert.equal(await page.locator('#reportSource').inputValue(),'legacy');
    await page.locator('#load').click();
    await wait(page,()=>document.getElementById('message').textContent.includes('0 अङ्क अभिलेख उपलब्ध'));
    assert.match(await page.locator('#message').textContent(),/पूर्ण Grade Preview तयार भएन/);

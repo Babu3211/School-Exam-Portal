@@ -98,15 +98,20 @@ async function verifyReportLogin({restore=false}={}){
   selectSettingsReportSource();resetExamSelection();
   if(fresh)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
   $('verifiedLabel').textContent=String(school.name??sid)+' · '+sid+' · '+session.role;
-  $('reportArea').hidden=false;$('logout').disabled=false;status('विद्यालय प्रमाणित भयो।');
+  $('reportArea').hidden=false;$('logout').disabled=false;reportSelectionHelp();status('विद्यालय प्रमाणित भयो।');
  }catch(e){if(seq===sessionSeq){clearSession();if(!restore)try{await authSdk.signOut(auth)}catch{}status('Login असफल: '+neError(e))}}
  finally{busy=false;$('login').disabled=!auth}
 }
 $('login').onclick=()=>verifyReportLogin();
 $('logout').onclick=async()=>{clearSession();try{if(auth)await authSdk.signOut(auth);status('Logout सफल भयो।')}catch(e){status('Logout असफल: '+neError(e))}};
-const resetReportFilters=()=>{clearReview();resetExamSelection()};
+function reportSelectionHelp(){
+ const source=$('reportSource').value;
+ const hint=source==='legacy'?'पुराना सुरक्षित V46 अङ्क मात्र।':source==='draft'||source==='reviewedDraft'||source==='configuredDraft'||source==='configuredGradeDraft'?'नयाँ V47 निजी Draft मात्र। पुराना अङ्कका लागि Historical Reference (V46) छान्नुहोस्।':'छानिएको V47 प्रकाशन अभिलेख मात्र। पुराना अङ्कका लागि Historical Reference (V46) छान्नुहोस्।';
+ $('progress').textContent=hint+' कक्षा '+$('schoolClass').value+' / '+$('term').value+' — Load Complete Class Preview थिच्नुहोस्।';
+}
+const resetReportFilters=()=>{clearReview();resetExamSelection();if(actor)reportSelectionHelp()};
 if($('individualReview'))$('individualReview').onchange=clearReview;
-$('schoolClass').onchange=()=>{if(actor)selectSettingsReportSource();resetReportFilters()};$('term').onchange=resetReportFilters;$('reportSource').onchange=resetReportFilters;
+$('schoolClass').onchange=()=>{if(actor&&$('reportSource').value!=='legacy')selectSettingsReportSource();resetReportFilters()};$('term').onchange=resetReportFilters;$('reportSource').onchange=resetReportFilters;
 if($('individualReview'))$('reportSource').addEventListener('change',()=>{$('individualReview').checked=false;$('individualReview').disabled=$('reportSource').value!=='legacy';});
 $('legacyExam').onchange=clearReview;
 $('historicalReference').onclick=()=>{
@@ -177,6 +182,7 @@ $('load').onclick=async()=>{
  const individualOnly=source==='legacy'&&$('individualReview')?.checked===true;
  const check=()=>{assertCurrent(seq,review,member,klass,term);if($('reportSource').value!==source||source==='legacy'&&(($('legacyExam').value||null)!==selectedExamId||($('individualReview')?.checked===true)!==individualOnly))throw Error('Report source changed')};
  loading=true;$('load').disabled=true;$('cancel').disabled=false;
+ $('progress').textContent='कक्षा '+klass+' / '+term+' — छानिएको '+(source==='legacy'?'V46 Historical Reference':'V47 अभिलेख')+' जाँच हुँदैछ…';
  try{
   await verifyAgain(member,seq,review,klass,term);
   const configuredGrade=['configuredGradeDraft','configuredGradeCommitted'].includes(source);
@@ -217,7 +223,7 @@ $('load').onclick=async()=>{
   for(const st of data.students){const option=document.createElement('option');option.value=st.id;option.textContent=String(st.nameEnglish??st.name??st.id);$('student').append(option)}
   $('student').disabled=false;$('previewSheet').disabled=false;$('sheetArea').hidden=false;refreshPairOptions();showSheet();
   status((configuredGrade?'विद्यालयको Assessment Settings अनुसार V47 अङ्क':source==='sparkCommitted'?'V47 को प्रमाणित प्रकाशन अभिलेख':source==='reviewedDraft'?'V47 का पुनः प्रमाणित निजी समीक्षा अभिलेख':source==='draft'?'V47 का निजी सुरक्षित मस्यौदा':source==='committed'?'V47 का प्रकाशित अङ्क':'V46 IEMIS का शीर्षकगत अङ्क')+' बाट read-only पूर्वावलोकन तयार भयो। यो आधिकारिक नतिजा होइन।');
- }catch(e){if(seq===sessionSeq&&review===reviewSeq){clearReview();$('progress').textContent='पूर्वावलोकन रोकियो: '+neError(e);status('पूर्ण Grade Preview उपलब्ध छैन: '+neError(e))}}
+ }catch(e){if(seq===sessionSeq&&review===reviewSeq){clearReview();$('progress').textContent='पूर्वावलोकन रोकियो: '+neError(e);status('पूर्ण Grade Preview उपलब्ध छैन: '+neError(e)+(source==='legacy'?'':'। पुराना सुरक्षित अङ्क हेर्न Historical Reference (V46) छान्नुहोस् र Load Complete Class Preview थिच्नुहोस्।'))}}
  finally{loading=false;$('load').disabled=!actor;$('cancel').disabled=true}
 };
 function refreshPairOptions(){

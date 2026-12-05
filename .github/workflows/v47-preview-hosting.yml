@@ -299,3 +299,5 @@ jobs:
 # 2026-12-05: exact main CI registration file 73d6c8480d510871fcecf845d4e91c8d62a845fe synchronized to V47 to resolve preservation comparison failure in 47469051660. Main and V46 app source are untouched; all current-source preview gates remain required.
 
 # 2026-12-05: refresh candidate after direct academic navigation regression 47474372050 passed. School selection hint is read only via a shared helper; existing static storage restrictions and membership checks retained. Isolated preview only.
+
+# 2026-12-05: refresh isolated preview for explicit historical report source persistence and visible read-only load guidance. No data source merging or publication permissions changed.
