@@ -19,6 +19,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Reject superseded source before expensive browser tests
+        run: |
+          set -euo pipefail
+          current="$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)"
+          if [ "$current" != "$GITHUB_SHA" ]; then
+            echo '::error::A newer V47 commit exists. Preview not deployed; select the current combined branch head.'
+            exit 1
+          fi
       - name: Build and validate isolated V47 assets
         run: |
           node v47/build-hosting.mjs
@@ -40,6 +48,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Install isolated read-only Rules diagnostic dependencies
+        run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Require current deployed V47 Rules before expensive acceptance
+        env:
+          V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          umask 077
+          credential_file="$(mktemp "$RUNNER_TEMP/v47-rules-read.XXXXXX")"
+          trap 'rm -f "$credential_file"' EXIT
+          printf '%s' "$V47_SERVICE_ACCOUNT" > "$credential_file"
+          unset V47_SERVICE_ACCOUNT
+          export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
+          node v47/diagnostics/check-live-access.mjs --rules-only
       - name: Install V47 test dependencies
         run: npm install --no-package-lock --ignore-scripts
       - name: Require V47 security checks before preview
@@ -84,6 +107,7 @@ jobs:
         run: |
           node v47/test-discover-subject-exam-settings.mjs
           node v47/test-create-settings-ui-wiring.mjs
+          node v47/test-preview-v46-mark-settings-migration.mjs
           node v47/test-school-member-account-ui.mjs
           node v47/test-create-subject-exam-settings.mjs
           node v47/test-school-archive.mjs
@@ -131,8 +155,12 @@ jobs:
         env:
           V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
         run: |
-          # Never deploy a superseded preview while newer V47 work exists.
-          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          # Preserve exact-current-source deployment guard after browser acceptance.
+          current="$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)"
+          if [ "$current" != "$GITHUB_SHA" ]; then
+            echo '::error::V47 branch advanced during acceptance. No superseded preview deployment attempted.'
+            exit 1
+          fi
           umask 077
           credential_file="$(mktemp "$RUNNER_TEMP/v47-credentials.XXXXXX")"
           trap 'rm -f "$credential_file"' EXIT
