@@ -913,7 +913,7 @@ jobs:
               panel=loc('#smss-iemis-calendar-panel');panel.wait_for(state='visible')
               panel.locator('textarea').fill('\n'.join(dates))
               panel.locator('input[type=checkbox]').check()
-              panel.get_by_role('button',name='Save Calendar',exact=True).click()
+              panel.locator('button').first.click()
               wait(lambda:'Calendar सुरक्षित भयो' in panel.inner_text(),"Calendar Save not confirmed",25)
               pause(2000)
               panel.get_by_role('button',name='Close',exact=True).click()
