@@ -1,7 +1,15 @@
 name: V47 Salary role screen regression (no deployment)
 on:
   push:
-    branches: [test/v47-salary-role-screen-20261204]
+    branches: [test/v47-salary-role-screen-20261204, smss-v47-multischool-work]
+    paths:
+      - 'v47/accounting/**'
+      - '.github/workflows/v47-salary-role-screen-checks.yml'
+  pull_request:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/accounting/**'
+      - '.github/workflows/v47-salary-role-screen-checks.yml'
 permissions:
   contents: read
 jobs:
