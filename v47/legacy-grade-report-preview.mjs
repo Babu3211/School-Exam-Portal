@@ -1,3 +1,4 @@
+import {matchesReviewedClass5HistoricalLabel} from './reviewed-class5-historical-label.mjs';
 import {electiveSlotForSubject,reviewElectiveRosters} from './elective-roster-review.mjs';
 import {inspectV46IemisRecord} from './iemis-record-compatibility.mjs';
 // V47 read-only V46 IEMIS Grade Ledger/Sheet adapter.
@@ -23,7 +24,7 @@ function reportSubjectLabels(records,subjects,classNo){
   const sub=byId.get(mark.subjectId);
   if(!sub||typeof mark.subject!=='string'||mark.subject===sub.name)return mark;
   const current=legacySettingsSubjectKey(sub.name,classNo),original=legacySettingsSubjectKey(mark.subject,classNo);
-  return current&&current===original?{...mark,subject:sub.name}:mark;
+  return (current&&current===original)||matchesReviewedClass5HistoricalLabel(mark,{schoolId:sub.schoolId,classId:classNo,subjectId:sub.id,subjectName:sub.name,term:mark.term})?{...mark,subject:sub.name}:mark;
  });
 }
 // Distinguish missing verified selections from missing historical records.

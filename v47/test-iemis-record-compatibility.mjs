@@ -24,3 +24,13 @@ for(const classNo of [1,2,3,4,5,6,7,8,9,10])for(const term of ['1st','2nd','3rd'
 }
 assert.equal(inspectV46IemisRecord({schoolId,examId,studentId:'s1',subject:'English',theory:30,practical:10},{schoolId,examId,classNo:6,term:'final',subject:'English'}).compatible,false);
 console.log('V47 component inspector passed 40 class/term cases, tenant checks and raw-marks rejection');
+
+{
+ const options={schoolId,examId,classNo:5,term:'1st',subject:'English'};
+ const original={...iemisEntryValues(iemisEntrySchema(5,'first','English'),{values:{count:'',obtained:''},isAbsent:true,incompatible:false}),schoolId,examId,studentId:'s1',subject:'English'};
+ assert.equal(inspectV46IemisRecord(original,options).compatible,true);
+ assert.equal(inspectV46IemisRecord({...original,totalFullMarks:40},options).compatible,false);
+ assert.equal(inspectV46IemisRecord({...original,scores:original.scores.map((s,i)=>i===2?{...s,obtained:0}:s)},options).compatible,false);
+ assert.equal(inspectV46IemisRecord({...original,isAbsent:false},options).compatible,false);
+ console.log('PASS exact V46 zero-denominator explicit primary absence; no invented marks');
+}

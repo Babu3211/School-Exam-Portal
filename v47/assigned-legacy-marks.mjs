@@ -1,3 +1,4 @@
+import {matchesReviewedClass5HistoricalLabel} from './reviewed-class5-historical-label.mjs';
 // Original migrated subject records: teacher assignment and fresh server reads.
 // No fallback to another term, no grade calculation, no write or draft replacement.
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -31,7 +32,7 @@ async function loadScopedLegacyMarks({db,api,actor,schoolId,classId,subjectId,te
  for(const d of snap.docs){
   if(!/^[A-Za-z0-9_:-]{1,256}$/.test(d.id)||seen.has(d.id)||d.ref?.path!==undefined&&d.ref.path!=='schools/'+schoolId+'/marks/'+d.id)throw Error('Invalid original mark identity');
   seen.add(d.id);const r=d.data();
-  if(!r||r.schoolId!==schoolId||r.class!==classId||r.term!==term||r.subjectId!==subjectId||legacySettingsSubjectKey(r.subject,classId)!==subjectKey||typeof r.isAbsent!=='boolean'||!/^[A-Za-z0-9_-]{1,128}$/.test(r.studentId)||!Array.isArray(r.scores)||!r.scores.length||r.scores.length>30)throw Error('Foreign or invalid original marks');
+  if(!r||r.schoolId!==schoolId||r.class!==classId||r.term!==term||r.subjectId!==subjectId||(legacySettingsSubjectKey(r.subject,classId)!==subjectKey&&!matchesReviewedClass5HistoricalLabel(r,{schoolId,classId,subjectId,subjectName:assigned.subjectName,term}))||typeof r.isAbsent!=='boolean'||!/^[A-Za-z0-9_-]{1,128}$/.test(r.studentId)||!Array.isArray(r.scores)||!r.scores.length||r.scores.length>30)throw Error('Foreign or invalid original marks');
   records.push({...r,id:d.id});
  }
  const groups=new Map();

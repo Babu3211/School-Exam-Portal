@@ -25,7 +25,9 @@ export function inspectV46IemisRecord(record,{schoolId,classNo,term,subject,exam
   if(record.totalObtained!==0||record.scores.some(score=>score.obtained!==null))return {compatible:false,reason:'Absent record must not contain obtained marks'};
   if(Number(classNo)<=5){
    const count=record.scores.find(x=>iemisComponentKey(x.name)==='count'),full=record.scores.find(x=>iemisComponentKey(x.name)==='full'),got=record.scores.find(x=>iemisComponentKey(x.name)==='obtained');
-   if(!Number.isSafeInteger(count?.fullMarks)||count.fullMarks<1||count.fullMarks>5000||full?.fullMarks!==count.fullMarks*4||got?.fullMarks!==count.fullMarks*4||record.totalFullMarks!==full.fullMarks)return {compatible:false,reason:'Absent primary learning achievement metadata required'};
+   // V46 explicitly absent, blank-count entries are encoded as three zero maxima and null obtained values. Preserve that evidence without inferring a grade.
+   const zeroAbsence=count?.fullMarks===0&&full?.fullMarks===0&&got?.fullMarks===0&&record.totalFullMarks===0&&record.scores.every(s=>s.obtained===null);
+   if(!zeroAbsence&&(!Number.isSafeInteger(count?.fullMarks)||count.fullMarks<1||count.fullMarks>5000||full?.fullMarks!==count.fullMarks*4||got?.fullMarks!==count.fullMarks*4||record.totalFullMarks!==full.fullMarks))return {compatible:false,reason:'Absent primary learning achievement metadata required'};
   }else if(record.totalFullMarks!==schema.reduce((n,c)=>n+c.max,0))return {compatible:false,reason:'Absent assessment full marks mismatch'};
   return {compatible:true,reason:'Explicit V46 absence; no grade or GPA awarded'};
  }
@@ -33,7 +35,7 @@ export function inspectV46IemisRecord(record,{schoolId,classNo,term,subject,exam
   const count=record.scores.find(x=>iemisComponentKey(x.name)==='count');
   const full=record.scores.find(x=>iemisComponentKey(x.name)==='full');
   const obtained=record.scores.find(x=>iemisComponentKey(x.name)==='obtained');
-  if(!Number.isInteger(Number(count?.fullMarks))||Number(count.fullMarks)>5000||Number(full?.fullMarks)!==Number(count.fullMarks)*4||Number(obtained?.fullMarks)!==Number(count.fullMarks)*4)return {compatible:false,reason:'Primary learning achievement full marks mismatch'};
+  if(!Number.isInteger(Number(count?.fullMarks))||Number(count.fullMarks)<1||Number(count.fullMarks)>5000||Number(full?.fullMarks)!==Number(count.fullMarks)*4||Number(obtained?.fullMarks)!==Number(count.fullMarks)*4)return {compatible:false,reason:'Primary learning achievement full marks mismatch'};
   if(Number(count?.obtained)!==Number(count?.fullMarks))return {compatible:false,reason:'Learning achievement count component mismatch'};
  }else if(record.scores.some(score=>score.obtained===null||score.obtained===undefined))return {compatible:false,reason:'Assessment component marks incomplete'};
  return {compatible:true,reason:'V46 assessment structure recognized; completeness and authorization still require validation'};
