@@ -1,0 +1,1599 @@
+name: V46 actual importer direct fetch
+on:
+  push:
+    branches: [training/v46-iemis-recording-preflight]
+    paths: [.github/workflows/v46-iemis-direct-fetch-recording.yml]
+concurrency:
+  group: v46-iemis-direct-fetch-training
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  local-training:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GCLOUD_PROJECT: demo-smss-v46-training
+      GOOGLE_CLOUD_PROJECT: demo-smss-v46-training
+      FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:8784
+      FIRESTORE_EMULATOR_HOST: 127.0.0.1:8785
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1fbed17e56ba6d7bdb5eab0130dac57d0b0a4834
+          persist-credentials: false
+          path: portal
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install isolated tools
+        run: |
+          npm install --no-save --no-audit --no-fund firebase-tools@14 firebase-admin@13 exceljs@4.4.0
+          python3 -m venv .training-venv
+          .training-venv/bin/pip install playwright==1.51.0
+          .training-venv/bin/python -m playwright install --with-deps chromium
+          sudo apt-get install -y xvfb ffmpeg
+      - name: Patch pinned source for localhost only
+        run: |
+          mkdir -p training-output
+          python3 - <<'PY'
+          import pathlib, hashlib, re, json
+          p=pathlib.Path('portal/index.html')
+          raw=p.read_bytes()
+          assert hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()=="1439bf501dabccf9abf88056131f19d41fab48e6"
+          s=raw.decode()
+          def one(old,new):
+              global s
+              assert s.count(old)==1,old
+              s=s.replace(old,new,1)
+          one("import {getAuth,","import {connectAuthEmulator,getAuth,")
+          one("import {getFirestore,","import {connectFirestoreEmulator,getFirestore,")
+          s,n=re.subn(r'const firebaseConfig=\{[^}]*\};','const firebaseConfig='+json.dumps(dict(apiKey="demo-training-key",authDomain="localhost",projectId="demo-smss-v46-training",appId="1:123456789:web:traininglocal"))+";",s,count=1)
+          assert n==1
+          m=re.search(r'const ADMIN_UID="([^"]+)";',s)
+          assert m
+          uid=m.group(1)
+          one(m.group(0),'const ADMIN_UID="smss-v46-training-admin";')
+          old='const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);'
+          one(old,old+'\nconnectAuthEmulator(auth,"http://127.0.0.1:8784",{disableWarnings:true});\nconnectFirestoreEmulator(db,"127.0.0.1",8785);')
+          old='const provisioningApp=initializeApp(firebaseConfig,"userProvisioning"),provisioningAuth=getAuth(provisioningApp);'
+          one(old,old+'\nconnectAuthEmulator(provisioningAuth,"http://127.0.0.1:8784",{disableWarnings:true});')
+          s,n=re.subn(r'(<body(?:\s[^>]*)?>)',r'\1<div style="position:fixed;bottom:5px;right:10px;z-index:2147483647;background:#fff4d4;color:#704000;padding:5px 10px;font:700 12px Arial;pointer-events:none">V46 TRAINING | SAMPLE DATA | LOCAL ONLY</div>',s,count=1,flags=re.I)
+          assert n==1
+          s=s.replace('exam-portal-smss-95016','demo-smss-v46-training')
+          p.write_text(s)
+          rules=pathlib.Path('portal/firestore.rules')
+          t=rules.read_text()
+          assert uid in t
+          rules.write_text(t.replace(uid,'smss-v46-training-admin'))
+          pathlib.Path('firebase.training.json').write_text(json.dumps({"firestore":{"rules":"portal/firestore.rules"},"emulators":{"auth":{"host":"127.0.0.1","port":8784},"firestore":{"host":"127.0.0.1","port":8785},"ui":{"enabled":False},"singleProjectMode":True}}))
+          PY
+      - name: Restore verified extension source and local-only origins
+        run: |
+          cat > importer-src.b64 <<'B64'
+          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
+          B64
+          python3 - <<'PY'
+          import base64,hashlib,io,json,pathlib,zipfile,shutil
+          payload=base64.b64decode(pathlib.Path('importer-src.b64').read_text())
+          assert hashlib.sha256(payload).hexdigest()=='a4363346c95298e6691a4eac53e1f70f11cf5f6ca91e1d385cc62366d2a14368'
+          root=pathlib.Path('training-extension').resolve();root.mkdir()
+          with zipfile.ZipFile(io.BytesIO(payload)) as z:
+              for n in z.namelist():
+                  if n.startswith('iemis-importer/') and not n.endswith('/'):
+                      q=root/n.split('/',1)[1];q.parent.mkdir(parents=True,exist_ok=True);q.write_bytes(z.read(n))
+          vendor=pathlib.Path('node_modules/exceljs/dist/exceljs.min.js')
+          assert hashlib.sha256(vendor.read_bytes()).hexdigest()=='7e49da68588e250dbb8bba190d2caa8ab3787cc0284bda1d8b2f805c4df742c9'
+          shutil.copyfile(vendor,root/'vendor/exceljs.min.js')
+          m=json.loads((root/'manifest.json').read_text());assert m['version']=='1.6.4'
+          m['name']+=' | LOCAL TRAINING ONLY'
+          m['content_scripts'][0]['matches']=['http://127.0.0.1/iemis/*']
+          m['content_scripts'][1]['matches']=['http://127.0.0.1/*']
+          m['host_permissions']=['http://127.0.0.1/*']
+          (root/'manifest.json').write_text(json.dumps(m))
+          q=root/'bridge.js';t=q.read_text()
+          assert t.count('https://emis.cehrd.gov.np')==1
+          assert t.count('https://exam-portal-smss-95016--iemis-direct-v46-7oxq2cwd.web.app')==1
+          q.write_text(t.replace('https://emis.cehrd.gov.np','http://127.0.0.1:8788').replace('https://exam-portal-smss-95016--iemis-direct-v46-7oxq2cwd.web.app','http://127.0.0.1:8783'))
+          PY
+      - name: Prepare sanitized fixtures and exact recorder
+        run: |
+          cat > seed_training.json <<'SEED'
+          {
+            "classes": [
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "अनिवार्य विज्ञान तथा प्रविधि",
+                "creditHour": 5,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "ऐच्छिक प्रथम: वातावरण विज्ञान",
+                "creditHour": 4,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "ऐच्छिक द्वितीय: कम्प्युटर विज्ञान",
+                "creditHour": 4,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "अनिवार्य सामाजिक अध्ययन",
+                "creditHour": 4,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "ऐच्छिक प्रथम: अतिरिक्त गणित",
+                "creditHour": 4,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "अनिवार्य गणित",
+                "creditHour": 5,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "अनिवार्य अंग्रेजी",
+                "creditHour": 5,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "अनिवार्य नेपाली",
+                "creditHour": 5,
+                "active": true,
+                "teacher": ""
+              }
+            ],
+            "mark_settings": [
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "अनिवार्य अंग्रेजी",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "अनिवार्य सामाजिक अध्ययन",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "अनिवार्य नेपाली",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "अनिवार्य विज्ञान तथा प्रविधि",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "ऐच्छिक प्रथम: अतिरिक्त गणित",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "ऐच्छिक प्रथम: वातावरण विज्ञान",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "अनिवार्य गणित",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "ऐच्छिक द्वितीय: कम्प्युटर विज्ञान",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 4
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 36
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 10
+                  }
+                ],
+                "totalFullMarks": 50
+              }
+            ],
+            "subjects": [
+              {
+                "name": "अनिवार्य विज्ञान तथा प्रविधि",
+                "code": "1041",
+                "active": true
+              },
+              {
+                "name": "Health, Physical and Creative Arts",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "अनिवार्य गणित",
+                "code": "1031",
+                "active": true
+              },
+              {
+                "name": "Meplai",
+                "code": "",
+                "active": false
+              },
+              {
+                "name": "ऐच्छिक द्वितीय: कम्प्युटर विज्ञान",
+                "code": "3031",
+                "active": true
+              },
+              {
+                "name": "Social",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "OPT. Mathematics",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "Hamro Dhunibeshi",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "Math",
+                "code": "",
+                "active": false
+              },
+              {
+                "name": "ऐच्छिक प्रथम: अतिरिक्त गणित",
+                "code": "2021",
+                "active": true
+              },
+              {
+                "name": "Environment Science",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "ऐच्छिक प्रथम: वातावरण विज्ञान",
+                "code": "2041",
+                "active": true
+              },
+              {
+                "name": "Science",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "English",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "Meplai",
+                "code": "",
+                "active": false
+              },
+              {
+                "name": "Computer",
+                "code": "",
+                "active": false
+              },
+              {
+                "name": "Science and Technology",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "OPT Math",
+                "code": "",
+                "active": false
+              },
+              {
+                "name": "Neplai",
+                "code": "",
+                "active": false
+              },
+              {
+                "name": "अनिवार्य नेपाली",
+                "code": "1021",
+                "active": true
+              },
+              {
+                "name": "Nepali",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "Health & Physical",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "Computer Science",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "अनिवार्य अंग्रेजी",
+                "code": "1011",
+                "active": true
+              },
+              {
+                "name": "अनिवार्य सामाजिक अध्ययन",
+                "code": "1051",
+                "active": true
+              },
+              {
+                "name": "Social Studies and Human Values Education",
+                "code": "",
+                "active": true
+              },
+              {
+                "name": "Mathematics",
+                "code": "",
+                "active": true
+              }
+            ],
+            "exams": [
+              {
+                "className": "कक्षा 9",
+                "termKey": "annual",
+                "termName": "Annual",
+                "examName": "Annual",
+                "examType": "Annual",
+                "academicYear": "2083",
+                "startDate": "2083-12-01",
+                "endDate": "2083-12-10",
+                "calendarSystem": "BS",
+                "active": true
+              }
+            ],
+            "school_settings": [
+              {
+                "schoolName": "SMSS V46 — Training",
+                "schoolNameNe": "SMSS V46 — अभ्यास वातावरण",
+                "address": "Training only — Nepal",
+                "addressNe": "अभ्यास मात्र — नेपाल",
+                "academicYear": "2083",
+                "iemisCode": "000000000"
+              }
+            ],
+            "school_public_branding": [
+              {
+                "schoolName": "SMSS V46 — Training",
+                "schoolNameNe": "SMSS V46 — अभ्यास वातावरण",
+                "address": "Training only — Nepal",
+                "addressNe": "अभ्यास मात्र — नेपाल",
+                "academicYear": "2083",
+                "iemisCode": "000000000"
+              }
+            ]
+          }
+          SEED
+          cat > seed_training.cjs <<'SEEDJS'
+          const fs = require('node:fs');
+          const {initializeApp} = require('firebase-admin/app');
+          const {getAuth} = require('firebase-admin/auth');
+          const {getFirestore, FieldValue} = require('firebase-admin/firestore');
+          const projectId='demo-smss-v46-training';
+          if(process.env.GCLOUD_PROJECT!==projectId ||
+             process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:8784' ||
+             process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8785' ||
+             !process.env.SMSS_TRAINING_PASSWORD) throw Error('Local emulator safety check failed');
+          initializeApp({projectId});
+          async function main(){
+           const auth=getAuth();const db=getFirestore();
+           const uid='smss-v46-training-admin';
+           await auth.createUser({uid,email:'training@example.test',password:process.env.SMSS_TRAINING_PASSWORD,displayName:'Training Admin',emailVerified:true});
+           const seed=JSON.parse(fs.readFileSync('seed_training.json','utf8'));
+           const allowed=['classes','mark_settings','subjects','exams','school_settings','school_public_branding'];
+           if(Object.keys(seed).some(k=>!allowed.includes(k)))throw Error('Unexpected seed collection');
+           const batch=db.batch();
+           for(const col of allowed){
+            for(const [i,row] of (seed[col]||[]).entries()){
+             const id=col.startsWith('school_')?'main':`training-${i+1}`;
+             batch.set(db.collection(col).doc(id),{...row,createdBy:uid,createdAt:FieldValue.serverTimestamp()});
+            }
+           }
+           await batch.commit();
+           for(const col of allowed){const snap=await db.collection(col).get();if(snap.size!==seed[col].length)throw Error('Seed count mismatch: '+col);}
+           for(const col of ['students','staff','marks','attendance','public_results','public_result_exams','public_result_lookup']){
+            if(!(await db.collection(col).limit(1).get()).empty)throw Error('Expected empty collection: '+col);
+           }
+           console.log('Verified local configuration; students, staff, marks and published results are empty.');
+           await db.terminate();
+          }
+          main().catch(e=>{console.error(e.message);process.exit(1)});
+          SEEDJS
+          cat > record_full_scroll.py <<'RECORDPY'
+          #!/usr/bin/env python3
+          """Record actual V46 UI with synthetic data, only in the existing local emulator."""
+          import os, sys, re, json, time, math, subprocess, signal, select, zipfile, urllib.request, urllib.parse
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          
+          ROOT=Path.cwd()
+          URL="http://127.0.0.1:8783/"
+          PROJECT="demo-smss-v46-training"
+          DB=f"http://127.0.0.1:8785/v1/projects/{PROJECT}/databases/(default)/documents"
+          NAMES={9:"Babukrishna Khanal"}
+          COUNTS={"mathematics":37,"nepali":201,"english":236,"computer":48,"dhunibeshi":48,"serofero":30}
+          OUT=ROOT/"training-output"/"iemis-direct-fetch"
+          manifest=[]
+          page=None
+          allow_confirm=False
+          
+          def get(url, owner=False):
+              req=urllib.request.Request(url,headers={"Authorization":"Bearer owner"} if owner else {})
+              with urllib.request.urlopen(req,timeout=12) as r:return r.read()
+          def decode(v):
+              if 'stringValue' in v:return v['stringValue']
+              if 'integerValue' in v:return int(v['integerValue'])
+              if 'doubleValue' in v:return v['doubleValue']
+              if 'booleanValue' in v:return v['booleanValue']
+              if 'arrayValue' in v:return [decode(x) for x in v['arrayValue'].get('values',[])]
+              if 'mapValue' in v:return {k:decode(x) for k,x in v['mapValue'].get('fields',{}).items()}
+              return None
+          def docs(col):
+              data=json.loads(get(f"{DB}/{col}?pageSize=300",True))
+              if data.get('nextPageToken'):raise RuntimeError('Unexpected large dataset; stop')
+              return [dict(id=d['name'].rsplit('/',1)[-1],**{k:decode(v) for k,v in d.get('fields',{}).items() if k!='id'}) for d in data.get('documents',[])]
+          def require(v,msg):
+              if not v:raise RuntimeError(msg)
+          def wait(predicate,msg,timeout=35):
+              until=time.monotonic()+timeout
+              while time.monotonic()<until:
+                  v=predicate()
+                  if v:return v
+                  if page:page.wait_for_timeout(450)
+                  else:time.sleep(.45)
+              raise RuntimeError(msg)
+          def who(cl):
+              return [d for d in docs('students') if d.get('studentName',d.get('name',d.get('studentNameEnglish'))) == NAMES[cl] and d.get('class',d.get('className'))==f"कक्षा {cl}"]
+          def guard():
+              require(page.url.startswith(URL),"Not local training origin")
+              require(page.get_by_text("V46 TRAINING | SAMPLE DATA | LOCAL ONLY",exact=True).is_visible(),"Training label absent")
+          def loc(s):
+              return page.locator(s).first
+          def pause(ms=650):page.wait_for_timeout(ms)
+          def point(l):
+              l.scroll_into_view_if_needed(timeout=15000)
+              b=l.bounding_box()
+              if b:page.mouse.move(b['x']+b['width']/2,b['y']+b['height']/2,steps=10)
+              pause(220)
+          def click(s,confirmation=False):
+              global allow_confirm
+              guard()
+              l=loc(s);l.wait_for(state='visible',timeout=18000);point(l)
+              allow_confirm=confirmation
+              try:l.click(timeout=18000);pause(800)
+              finally:allow_confirm=False
+          def fill(s,value):
+              guard();l=loc(s);point(l);l.fill(str(value),timeout=18000);pause(300)
+          def option(s,match):
+              guard();l=loc(s)
+              def find():
+                  if not l.is_visible():return None
+                  opts=l.locator('option').evaluate_all("os=>os.filter(o=>o.value&&!o.disabled).map(o=>({v:o.value,t:o.textContent.trim()}))")
+                  return next((o for o in opts if match(o)),None)
+              o=wait(find,"Requested option missing: "+s)
+              point(l);l.select_option(value=o['v']);pause()
+              require(l.input_value()==o['v'],"Selection not retained: "+s)
+              return o['v']
+          def val(s,v):return option(s,lambda o:o['v']==v)
+          def menu(key,ready):
+              guard()
+              l=page.locator(f'button[data-page="{key}"]').first
+              l.evaluate("e=>{const d=e.closest('details');if(d)d.open=true}")
+              point(l);l.click();loc(ready).wait_for(state='visible',timeout=25000);pause(1500)
+          def choose_exam(prefix,cl,term):
+              e=[d for d in docs('exams') if d.get('className')==f"कक्षा {cl}" and d.get('termKey')==term and str(d.get('academicYear'))=='2083']
+              require(len(e)==1,"Exactly one local exam required")
+              exam=e[0]['id']
+              if prefix=='ledgerView':
+                  val('#ledgerViewClass',f"कक्षा {cl}")
+              else:val(f'#{prefix}Class',f"कक्षा {cl}")
+              val(f'#{prefix}Term',term);val(f'#{prefix}Exam',exam)
+              require(loc(f'#{prefix}Class').input_value()==f"कक्षा {cl}","Class changed")
+              return exam
+          def registration(cl):
+              menu('students','#studentAddNewBtn')
+              name=NAMES[cl]
+              found=who(cl)
+              require(len(found)<=1,"Duplicate sample student")
+              if found:
+                  fill('#studentSearch',name);click('#studentSearchBtn')
+                  wait(lambda:name in loc('#studentsBody').inner_text(),"Existing student not displayed")
+                  return "existing sample student displayed"
+              click('#studentAddNewBtn')
+              fill('#studentName',name)
+              val('#studentClass',f"कक्षा {cl}")
+              fill('#admissionNo',f"TRAIN-{cl:02d}-01")
+              fill('#rollNo','1')
+              fill('#studentSymbolNo',f"TRAIN{cl:02d}01")
+              if cl in (9,10):
+                  option('#studentOptional1',lambda o:bool(re.search(r'अतिरिक्त गणित|optional.*math|mathematics',o['t']+' '+o['v'],re.I)))
+                  option('#studentOptional2',lambda o:bool(re.search(r'computer|कम्प्युटर|कम्प्यूटर',o['t']+' '+o['v'],re.I)))
+              click('#studentSaveBtn',True)
+              wait(lambda:len(who(cl))==1,"Student Save was not confirmed",45)
+              fill('#studentSearch',name);click('#studentSearchBtn')
+              wait(lambda:name in loc('#studentsBody').inner_text(),"Saved student not displayed")
+              pause(1800)
+              return "student verified in local Firestore"
+          def primary_count(label):
+              if re.search(r'गणित|math',label,re.I):return 37
+              if re.search(r'nepali|नेपाली',label,re.I):return 201
+              if re.search(r'english|अंग्रेजी|अङ्ग्रेजी',label,re.I):return 236
+              if re.search(r'computer|कम्प्युटर|कम्प्यूटर',label,re.I):return 48
+              if re.search(r'dhunib|धुनिब|धुनीब|धुनिवे|धुनीवे',label,re.I):return 48
+              if re.search(r'sero|सेरो',label,re.I):return 30
+              raise RuntimeError('Unmatched sample learning achievement setting: '+label[:100])
+          def marks(cl,term):
+              menu('marks','#entryClass')
+              exam=choose_exam('entry',cl,term)
+              require(len(who(cl))==1,"Sample student not saved")
+              st=who(cl)[0]
+              grid=loc('#useIemisEntryGrid')
+              if not grid.is_checked():grid.check()
+              click('#loadEntryStudents')
+              loc('[data-grid-all-subjects]').wait_for(state='visible',timeout=30000)
+              loc('[data-grid-all-subjects]').check();pause()
+              rows=page.locator('[data-grid-row]')
+              require(rows.count()==1 and NAMES[cl] in rows.first.inner_text(),"Only the intended sample student may be marked")
+              fields=rows.first.locator('input[data-grid-key]:not([readonly]):not([disabled])')
+              require(fields.count()>0,"Marks cells not available")
+              labels=page.locator('.iemis-subject-picker label').evaluate_all("ls=>ls.filter(l=>l.querySelector('[data-grid-subject]')).map(l=>({j:l.querySelector('input').dataset.gridSubject,label:l.innerText.trim()}))")
+              names={a['j']:a['label'] for a in labels}
+              js=fields.evaluate_all("es=>[...new Set(es.map(e=>e.dataset.gridSj))]")
+              expected=6 if cl==4 else 7
+              require(len(js)==expected,f"Expected {expected} eligible subjects; found {len(js)}")
+              # Count first, then the calculated obtained value. Each actual UI fill emits input events.
+              for j in js:
+                  for key in ('count','obtained','participation','practical','term','theory'):
+                      s=f'[data-grid-row] input[data-grid-sj="{j}"][data-grid-key="{key}"]'
+                      l=page.locator(s)
+                      if not l.count():continue
+                      if cl==4:
+                          count=primary_count(names[j])
+                          value=count if key=='count' else count*3
+                      else:
+                          maximum=float(l.first.get_attribute('max') or 0)
+                          require(maximum>0,"Invalid marks maximum")
+                          value=round(maximum*.8,1)
+                      if l.first.input_value()!=str(value):
+                          fill(s,value)
+              require(loc('#entryExam').input_value()==exam,"Exam changed before save")
+              def saved():
+                  ds=[d for d in docs('marks') if d.get('studentId')==st['id'] and d.get('examId')==exam]
+                  return ds if len(ds)==expected and all(d.get('isAbsent') is False and d.get('scores') for d in ds) else None
+              # Only click if changed marks or incomplete local records.
+              if not saved():click('#saveAllMarks',True)
+              wait(saved,"Local marks Save not confirmed",60)
+              pause(1800)
+              return f"{expected} subject marks verified in local Firestore"
+          def sweep(target):
+              guard()
+              target.wait_for(state='visible',timeout=25000)
+              # Show the top of the actual report first; traverse visible scroll containers,
+              # including the report's ancestors and nested horizontal ledger tables.
+              handle=target.element_handle()
+              plan=page.evaluate("""target=>{
+                const seen=new Set(),out=[];
+                const add=e=>{
+                  if(!e||seen.has(e))return;seen.add(e);
+                  const r=e.getBoundingClientRect(),s=getComputedStyle(e);
+                  const doc=e===document.scrollingElement;
+                  if(!doc&&(r.width<150||r.height<45||s.display==='none'||s.visibility==='hidden'))return;
+                  const x=Math.max(0,e.scrollWidth-e.clientWidth),y=Math.max(0,e.scrollHeight-e.clientHeight);
+                  if((x>4||y>4)&&(doc||/auto|scroll|overlay/.test(s.overflowX+' '+s.overflowY))){
+                    const id='training-scroll-'+out.length;e.setAttribute('data-training-scroll-id',id);
+                    out.push({id,x,y,w:e.clientWidth,h:e.clientHeight});
+                  }
+                };
+                let cur=target;while(cur){add(cur);cur=cur.parentElement}
+                for(const e of target.querySelectorAll('*'))add(e);
+                add(document.scrollingElement);
+                return out;
+              }""",handle)
+              # Actual page scroll: no generated imagery, no crop.
+              target.evaluate("el=>el.scrollIntoView({block:'start',inline:'start'})")
+              pause(1800)
+              for item in plan:
+                  l=loc('[data-training-scroll-id="'+item['id']+'"]')
+                  # Bring inner scroll region into view before recording its entire width.
+                  if l.evaluate("e=>e!==document.scrollingElement"):l.evaluate("e=>e.scrollIntoView({block:'start',inline:'nearest'})")
+                  for axis,maximum,size in [('y',item['y'],item['h']),('x',item['x'],item['w'])]:
+                      if maximum<=4:continue
+                      step=max(60,int(size*.55))
+                      positions=list(range(0,maximum,step))+[maximum]
+                      for pos in positions:
+                          l.evaluate("(e,p)=>p.axis==='y'?e.scrollTo({top:p.pos,behavior:'instant'}):e.scrollTo({left:p.pos,behavior:'instant'})",{'axis':axis,'pos':pos})
+                          pause(1500)
+                      actual=l.evaluate("(e,a)=>a==='y'?e.scrollTop:e.scrollLeft",axis)
+                      require(abs(actual-maximum)<5,"Report scroll endpoint not reached")
+                      # Horizontal scroll returns left; vertical pass returns top after showing bottom.
+                      l.evaluate("(e,a)=>a==='y'?e.scrollTo({top:0,behavior:'instant'}):e.scrollTo({left:0,behavior:'instant'})",axis)
+                      pause(800)
+              target.evaluate("e=>e.scrollIntoView({block:'end',inline:'end'})")
+              pause(2200)
+              # Final bottom of report must actually be visible in the frame.
+              visible=target.evaluate("e=>{const r=e.getBoundingClientRect();return r.bottom>0&&r.bottom<=innerHeight+3}")
+              require(visible,"Report bottom not in viewport")
+              target.evaluate("e=>e.scrollIntoView({block:'start',inline:'start'})")
+              pause(1400)
+          
+          def ledgers(cl,term):
+              menu('marks-ledger','#ledgerViewClass')
+              exam=choose_exam('ledgerView',cl,term)
+              require(loc('#ledgerViewExam').input_value()==exam,"Wrong ledger exam")
+              if not loc('#iemisLedgerFormat').is_checked():
+                  loc('#iemisLedgerFormat').check()
+              click('#showLedgerView')
+              errors=[]
+              for selector in ('#entryLedgerTab','#numberLedgerTab','#gradeLedgerTab'):
+                  try:
+                      click(selector)
+                      wait(lambda:NAMES[cl] in loc('#ledgerViewBody').inner_text(),
+                           "Student missing in "+selector,timeout=12)
+                      require(loc('#ledgerViewExam').input_value()==exam,"Ledger selection changed")
+                      sweep(loc('#ledgerViewBody'))
+                  except Exception:
+                      errors.append(selector+": "+loc('#ledgerViewMessage').inner_text()[:180])
+              require(not errors,"; ".join(errors))
+              return "all three IEMIS ledger views verified"
+          
+          def results(cl,term):
+              menu('results','#resultClass')
+              exam=choose_exam('result',cl,term)
+              click('#loadResultsBtn');pause(1200)
+              wait(lambda:NAMES[cl] in loc('#resultsBody').inner_text(),"Result student not displayed")
+              st=who(cl)[0]
+              require('Pending Marks' not in loc('#resultsBody').inner_text(),"Incomplete sample result")
+              val('#gradeStudent',st['id'])
+              sheet=loc('#gradeSheetView .official-grade-sheet')
+              sheet.wait_for(state='visible',timeout=25000)
+              require(NAMES[cl] in sheet.inner_text(),"Incorrect grade sheet student")
+              sweep(sheet)
+              if not [d for d in docs('public_result_exams') if d['id']==exam and d.get('active')]:
+                  cb=loc(f'[data-result-select="{st["id"]}"]')
+                  cb.check();click('#publishSelectedOnlineResultBtn',True)
+              wait(lambda:any(d['id']==exam and d.get('active') and d.get('version') for d in docs('public_result_exams')),"Local publication pointer absent",60)
+              wait(lambda:any(d.get('studentId')==st['id'] and d.get('examId')==exam for d in docs('public_results')),"Local published grade sheet absent",60)
+              pause(1600)
+              return "Grade Sheet and local publication verified"
+          def cdc():
+              menu('cdc-assessment','#cdcAssessmentPage')
+              val('[data-cdc="class"]','4')
+              option('[data-cdc="subject"]',lambda o:bool(re.search(r'math|गणित',o['t']+' '+o['v'],re.I)))
+              # Class-entry mode hides the individual student selector.
+              click('[data-cdc="showSingleForm"]')
+              st=who(4)[0]
+              val('[data-cdc="student"]',st['id'])
+              choices=loc('[data-cdc="themePick"]').locator('option').evaluate_all("os=>os.filter(o=>o.value&&!o.disabled).map(o=>o.value)")
+              require(choices,"No CDC math themes")
+              ready=False
+              for theme in choices:
+                  val('[data-cdc="themePick"]',theme)
+                  pause(1000)
+                  if loc('[data-cdc="gridRead"]').is_visible() and not loc('[data-cdc="gridRead"]').is_disabled():
+                      click('[data-cdc="gridRead"]')
+                  try:
+                      wait(lambda:page.locator('[data-cdc-grid-edit="regular"]:visible').count()>0,
+                           "No editable learning outcomes",timeout=10)
+                      ready=True
+                      break
+                  except RuntimeError:
+                      continue
+              require(ready,"No editable CDC math theme loaded")
+              stid=st['id']
+              def observations():
+                  return [d for d in docs('cdc_observations') if d.get('studentId')==stid and d.get('unit')==theme]
+              # Capture one learning outcome on the same row at both stages.
+              row=page.locator('[data-cdc="annexRows"] tr').filter(has=page.locator('[data-cdc-grid-edit="regular"]:visible')).first
+              require(row.count()==1,"No single outcome row")
+              for stage_name,level,date in [('regular','2','2083-08-10'),('support','3','2083-08-12')]:
+                  existing=observations()
+                  # On retry, never add a duplicate observation merely for the video.
+                  if stage_name=='regular' and any(x.get('stage')=='regular' for x in existing):
+                      raise RuntimeError("Existing regular assessment in selected theme; review before retry")
+                  if stage_name=='support' and not any(x.get('stage')=='regular' for x in existing):
+                      raise RuntimeError("Regular observation absent")
+                  click_target=row.locator(f'[data-cdc-grid-edit="{stage_name}"]')
+                  require(click_target.count()==1,"Stage control missing")
+                  guard();point(click_target);click_target.click();pause()
+                  fill('[data-cdc-grid-editor="date"]',date)
+                  val('[data-cdc-grid-editor="level"]',level)
+                  fill('[data-cdc-grid-editor="remarks"]','Practice and feedback' if stage_name=='regular' else 'Additional support; improved')
+                  before={x['id'] for x in observations()}
+                  click(f'[data-cdc-grid-save="{stage_name}"]',True)
+                  saved=wait(lambda:next((x for x in observations() if x['id'] not in before and x.get('stage')==stage_name and x.get('level')==int(level)),None),"CDC Save not confirmed",50)
+                  if stage_name=='regular':
+                      first=saved
+                  else:
+                      require(saved.get('topic')==first.get('topic'),"Support record not linked to same outcome")
+                  wait(lambda:page.locator('[data-cdc-grid-editor]:visible').count()==0,"CDC editor did not close",25)
+              pause(2500)
+              return "one math learning outcome: regular and additional-support records verified"
+          
+          def online(cl,term):
+              st=who(cl)[0]
+              code=st.get('studentPortalCode')
+              require(code,"Sample student result code not generated")
+              exam=next(d['id'] for d in docs('exams') if d.get('className')==f"कक्षा {cl}" and d.get('termKey')==term)
+              if loc('.app').is_visible():
+                  click('#logoutBtn')
+                  loc('#loginGate').wait_for(state='visible',timeout=25000)
+              if not loc('#onlineResultPanel').is_visible():
+                  click('#onlineResultToggle')
+              loc('#onlineResultPanel').wait_for(state='visible',timeout=20000)
+              val('#onlineResultClass',f"कक्षा {cl}")
+              val('#onlineResultYear','2083');val('#onlineResultExam',exam)
+              fill('#onlineResultCode',code)
+              click('#onlineResultSearchBtn')
+              sheet=loc('#onlineResultSheetWrap .official-grade-sheet')
+              sheet.wait_for(state='visible',timeout=30000)
+              require(NAMES[cl] in sheet.inner_text(),"Wrong local online result")
+              sweep(sheet)
+              return "student-facing local online result verified (not public internet)"
+          def login(email,password):
+              page.goto(URL,wait_until='domcontentloaded',timeout=60000)
+              guard()
+              loc('#loginEmail').wait_for(state='visible',timeout=30000)
+              loc('#loginEmail').fill(email)
+              loc('#loginPassword').fill(password)
+              loc('#loginButton').click()
+              page.wait_for_function("()=>document.querySelector('.app')&&getComputedStyle(document.querySelector('.app')).display!=='none'&&getComputedStyle(document.querySelector('#loginGate')).display==='none'",timeout=90000)
+              guard()
+              page.evaluate("""()=>{if(document.querySelector('#trainingCursor'))return;const e=document.createElement('div');e.id='trainingCursor';e.style.cssText='position:fixed;z-index:2147483646;width:22px;height:22px;border:3px solid #079847;background:#a8ffac55;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);left:-50px;top:-50px';document.body.appendChild(e);document.addEventListener('mousemove',v=>{e.style.left=v.clientX+'px';e.style.top=v.clientY+'px'},true)}""")
+              pause(1200)
+          def stage(name,fn):
+              path=OUT/(name+'.mkv')
+              log=OUT/(name+'.ffmpeg.log')
+              status='FAILED';msg=''
+              with log.open('w') as f:
+                  rec=subprocess.Popen(['ffmpeg','-hide_banner','-nostdin','-loglevel','warning','-y','-f','x11grab','-framerate','30','-video_size','1920x1080','-i',os.environ['DISPLAY']+'.0','-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p',str(path)],stdout=f,stderr=f)
+                  try:
+                      pause(900);require(rec.poll() is None,"FFmpeg failed to start")
+                      msg=fn();pause(1000);status='VERIFIED'
+                  except Exception as e:msg=str(e).splitlines()[0][:260]
+                  finally:
+                      if rec.poll() is None:
+                          rec.send_signal(signal.SIGINT)
+                          try:rec.wait(timeout=15)
+                          except subprocess.TimeoutExpired:rec.kill();rec.wait()
+              if not path.exists() or path.stat().st_size<10000:status='FAILED';msg='Video missing; '+msg
+              manifest.append(dict(stage=name,status=status,detail=msg,file=path.name if path.exists() else None))
+              (OUT/'manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False))
+              print(status,name,msg,flush=True)
+              return status=='VERIFIED'
+          
+          def ensure_training_school_code():
+              for collection in ('school_settings','school_public_branding'):
+                  rows=docs(collection)
+                  require(len(rows)==1 and rows[0]['id']=='main' and 'Training' in rows[0].get('schoolName',''),"Training school guard failed")
+                  code=rows[0].get('iemisCode','')
+                  require(code in ('','000000000',None),"Unexpected school code, stopped")
+                  if not code:
+                      url=f"{DB}/{collection}/main?updateMask.fieldPaths=iemisCode&currentDocument.exists=true"
+                      req=urllib.request.Request(url,data=json.dumps({"fields":{"iemisCode":{"stringValue":"000000000"}}}).encode(),
+                          method='PATCH',headers={"Authorization":"Bearer owner","Content-Type":"application/json"})
+                      with urllib.request.urlopen(req,timeout=12) as response:response.read()
+                  require(docs(collection)[0].get('iemisCode')=='000000000',"Local training code not confirmed")
+          
+          def fetch_practical():
+              import threading,http.server,html
+              portal=page;st=who(9)[0]
+              exam=next(d for d in docs('exams') if d['className']=='कक्षा 9' and d['termKey']=='annual')
+              rows=[d for d in docs('marks') if d.get('studentId')==st['id'] and d.get('examId')==exam['id'] and re.search(r'अनिवार्य गणित|Mathematics',d.get('subject',''),re.I)]
+              require(len(rows)==1,"Saved mathematics record missing")
+              score=next((q for q in rows[0]['scores'] if re.search(r'practical|project|प्रयोगात्मक',q.get('name',''),re.I) and isinstance(q.get('obtained'),(int,float))),None)
+              require(score and score['fullMarks']>0,"Saved practical score missing")
+              maxval=score['fullMarks'];mark=score['obtained']
+              req={'mode':'marks','examTerm':'final','context':{'schoolCode':'000000000','year':'2083','className':'9','term':'Final Term','section':'All'},'columns':[{'subject':'Mathematics','label':f"Practical/Project({maxval})"}]}
+              direct=portal.evaluate("async r=>await globalThis.__SMSS_IEMIS_READ_SAVED_V1__(r)",req)
+              require(direct.get('savedOnly') is True and len(direct['grid']['rows'])==1 and float(direct['grid']['rows'][0][4])==float(mark),"Actual saved reader mismatch")
+              reg,symbol=direct['grid']['rows'][0][2:4]
+              fixture=f"""<!doctype html><meta charset=utf-8><style>body{{margin:0;background:#f2f5fa;font:21px Arial,sans-serif;color:#243c58}}header{{background:#174e88;color:white;padding:24px 40px;font-size:26px;font-weight:bold}}main{{padding:22px 40px}}.notice{{background:#fff0c0;padding:14px;font-weight:bold}}label{{display:inline-grid;gap:8px;margin:10px}}input,select,button{{font:inherit;padding:8px}}table{{border-collapse:collapse;background:white;width:900px}}th,td{{padding:12px;border:1px solid #c7d6e8;text-align:center}}th{{background:#e5eef8}}</style><header>IEMIS · LOCAL TRAINING ENVIRONMENT</header><main><div class=notice>LOCAL IEMIS SAMPLE FORM — NOT GOVERNMENT IEMIS | Actual SMSS V46 saved-data reader</div><h1>Marks Entry (1–12)</h1><label>School<input disabled id=schoolCode value="000000000 | Training School"></label><label>Year<select id=ddlYear><option>2083</option></select></label><label>Class<select id=ddlClass><option>9</option></select></label><label>Section<select id=ddlSections><option>All</option></select></label><label>Term<select id=ddlTerm><option>Final Term</option></select></label><button>Load</button><table><thead><tr><th rowspan=2>Select</th><th rowspan=2>S.N</th><th rowspan=2>Student Name</th><th rowspan=2>Regd. No.</th><th rowspan=2>Symbol No.</th><th colspan=1>Mathematics</th></tr><tr><th>Practical/Project({maxval})</th></tr></thead><tbody><tr><td><input type=checkbox checked></td><td>1</td><td>{html.escape(NAMES[9])}</td><td>{html.escape(str(reg))}</td><td>{html.escape(str(symbol))}</td><td><input type=number min=0 max="{maxval}" value=""></td></tr></tbody></table><p>Preview Test — no native Fill or Save.</p></main>"""
+              class H(http.server.BaseHTTPRequestHandler):
+                  def do_GET(self):
+                      if not self.path.startswith('/iemis/'):self.send_error(404);return
+                      b=fixture.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.end_headers();self.wfile.write(b)
+                  def log_message(self,*a):pass
+              server=http.server.ThreadingHTTPServer(('127.0.0.1',8788),H)
+              threading.Thread(target=server.serve_forever,daemon=True).start()
+              test=portal.context.new_page()
+              try:
+                  portal.bring_to_front();pause(1500)
+                  test.bring_to_front();test.goto('http://127.0.0.1:8788/iemis/result-processing/result-entry/')
+                  test.wait_for_selector('#smss-exam-importer',state='attached',timeout=30000)
+                  test.get_by_role('button',name='Exam Importer',exact=True).click();test.wait_for_timeout(1000)
+                  cdp=test.context.new_cdp_session(test)
+                  def shadow():
+                      def find(n):
+                          if 'smss-exam-importer' in n.get('attributes',[]) and n.get('shadowRoots'):return n['shadowRoots'][0]['backendNodeId']
+                          for child in n.get('children',[]):
+                              v=find(child)
+                              if v:return v
+                      v=find(cdp.send('DOM.getDocument',{'depth':-1,'pierce':True})['root'])
+                      require(v,"Real extension shadow host absent")
+                      return cdp.send('DOM.resolveNode',{'backendNodeId':v})['object']['objectId']
+                  def js(code):
+                      r=cdp.send('Runtime.callFunctionOn',{'objectId':shadow(),'functionDeclaration':code,'returnByValue':True})
+                      require(not r.get('exceptionDetails'),"Extension control unavailable")
+                      return r['result'].get('value')
+                  def click_ext(sel):
+                      pos=js(f"function(){{let e=this.querySelector({json.dumps(sel)});e.scrollIntoView({{block:'center'}});let r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}}")
+                      test.mouse.move(*pos);test.wait_for_timeout(300);test.mouse.click(*pos);test.wait_for_timeout(1000)
+                  native=test.locator('tbody input[type=number]').input_value()
+                  click_ext('#smss-fetch')
+                  until=time.monotonic()+45
+                  while time.monotonic()<until:
+                      status=js("function(){return this.querySelector('#status').innerText}")
+                      if 'SMSS बाट सुरक्षित डेटा आयो' in status:break
+                      test.wait_for_timeout(500)
+                  require('SMSS बाट सुरक्षित डेटा आयो' in status,"Direct Fetch failed: "+status)
+                  values=js("function(){return [...this.querySelectorAll('#editor input[data-row][data-col]:not([type=checkbox])')].map(e=>e.value)}")
+                  require(any(v!='' and float(v)==float(mark) for v in values),"Fetched score differs from actual saved score")
+                  test.wait_for_timeout(2500);click_ext('#preview');test.wait_for_timeout(2500)
+                  require(test.locator('tbody input[type=number]').input_value()==native,"Native value modified")
+                  require(js("function(){return this.querySelector('#apply').disabled&&this.querySelector('#apply').hidden}"),"Preview-only guard absent")
+                  with test.expect_download(timeout=30000) as dl:click_ext('#export')
+                  out=OUT/'iemis-fetched-marks.xlsx';dl.value.save_as(str(out))
+                  require(zipfile.is_zipfile(out),"Excel export invalid")
+                  test.wait_for_timeout(1800)
+                  require(test.locator('tbody input[type=number]').input_value()==native,"Native form changed")
+                  return "Actual v1.6.4 browser extension fetched matching saved V46 emulator mark; Preview and Excel export verified; IEMIS fixture only"
+              finally:
+                  test.close();portal.bring_to_front();server.shutdown()
+          
+          def main():
+              global page
+              require(ROOT.is_dir(),"Existing training workspace not found")
+              html=get(URL).decode()
+              require('V46 TRAINING | SAMPLE DATA | LOCAL ONLY' in html and PROJECT in html and 'exam-portal-smss-95016' not in html,"Wrong portal or production config present")
+              require('127.0.0.1:8784' in html and '127.0.0.1' in html and '8785' in html,"Emulator endpoints not found")
+              schools=docs('school_settings')
+              require(len(schools)==1 and 'Training' in schools[0].get('schoolName',''),"Training DB marker absent")
+              require(all(d.get('studentName',d.get('name',d.get('studentNameEnglish'))) in NAMES.values() for d in docs('students')),"Unexpected student records; stopped safely")
+              require(len(docs('students'))<=3,"Unexpected number of sample students")
+              require(not docs("students"),"Fresh isolated training database required")
+              ensure_training_school_code()
+              email='training@example.test'
+              password=os.environ['SMSS_TRAINING_PASSWORD']
+              require(email=='training@example.test',"Wrong training login")
+              os.umask(0o077);OUT.mkdir(parents=True,exist_ok=False)
+              print("LOCAL TRAINING ONLY. Output:",OUT,flush=True)
+              # Independent full-HD X display; no noVNC, forwarding, or existing display required.
+              rd,wr=os.pipe()
+              xvfb=subprocess.Popen(['Xvfb','-displayfd',str(wr),'-screen','0','1920x1080x24','-nolisten','tcp','-noreset'],pass_fds=(wr,),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+              os.close(wr)
+              try:
+                  require(bool(select.select([rd],[],[],15)[0]),"Xvfb start timeout")
+                  display=os.read(rd,32).decode().strip()
+                  require(display.isdigit(),"Xvfb did not allocate a display")
+                  os.environ['DISPLAY']=':'+display
+                  with sync_playwright() as pw:
+                      extension=str(ROOT/'training-extension')
+                      ctx=pw.chromium.launch_persistent_context(str(ROOT/'training-profile'),headless=False,ignore_default_args=['--disable-extensions'],args=['--kiosk','--window-size=1920,1080','--disable-features=Translate','--disable-extensions-except='+extension,'--load-extension='+extension],viewport={'width':1920,'height':1080},device_scale_factor=1,accept_downloads=True)
+                      def route(r):
+                          u=urllib.parse.urlsplit(r.request.url)
+                          local=(u.scheme=='http' and u.hostname=='127.0.0.1' and u.port in (8783,8784,8785,8788))
+                          static=(u.scheme=='https' and u.hostname in {'www.gstatic.com','fonts.googleapis.com','fonts.gstatic.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','unpkg.com','cdn.sheetjs.com','code.jquery.com'} and r.request.method in ('GET','HEAD'))
+                          if local or static:r.continue_()
+                          else:r.abort()
+                      ctx.route('**/*',route)
+                      page=ctx.pages[0] if ctx.pages else ctx.new_page()
+                      page.set_default_timeout(18000)
+                      page.on('dialog',lambda d:d.accept() if allow_confirm and page.url.startswith(URL) and d.type=='confirm' else d.dismiss())
+                      login(email,password)
+                      print("Training login verified. Password not captured.",flush=True)
+                      registration(9)
+                      marks(9,'annual')
+                      require(stage("iemis_real_direct_fetch",fetch_practical),"Direct Fetch recording gate failed")
+                      require(len(manifest)==1 and all(x['status']=='VERIFIED' for x in manifest),"Fetch recording incomplete")
+                      ctx.close()
+              finally:
+                  os.close(rd);xvfb.terminate()
+                  try:xvfb.wait(timeout=5)
+                  except subprocess.TimeoutExpired:xvfb.kill()
+                  if manifest:
+                      (OUT/'manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False))
+                      print('Verified stages:',sum(x['status']=='VERIFIED' for x in manifest),'of',len(manifest),flush=True)
+                      print('Not final narrated MP4. Review manifest; failures are not completion.',flush=True)
+          if __name__=='__main__':
+              try:main()
+              except Exception as e:print("STOPPED:",str(e).splitlines()[0][:240],file=sys.stderr);sys.exit(1)
+          
+          RECORDPY
+          .training-venv/bin/python -m py_compile record_full_scroll.py
+      - name: Rehearse synthetic data and capture missing real reports
+        run: |
+          export SMSS_TRAINING_PASSWORD="$(python3 -c 'import secrets;print(secrets.token_urlsafe(24)+"aA1!")')"
+          echo "::add-mask::$SMSS_TRAINING_PASSWORD"
+          python3 -m http.server 8783 --bind 127.0.0.1 --directory portal > /tmp/v46-scroll-http.log 2>&1 &
+          npx firebase emulators:exec --only auth,firestore --project demo-smss-v46-training --config firebase.training.json "node seed_training.cjs && .training-venv/bin/python record_full_scroll.py"
+      - name: Preserve actual report recordings and stage manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v46-iemis-direct-fetch
+          path: training-output/iemis-direct-fetch/
+          retention-days: 3
+          if-no-files-found: warn
