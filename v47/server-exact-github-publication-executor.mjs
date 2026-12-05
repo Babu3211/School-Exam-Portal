@@ -4,6 +4,7 @@
 // owner decision and live operational evidence before supplying authorize.
 // Never expose this function or authorize to a browser/HTTP request.
 import {createHash} from 'node:crypto';
+import {createExactPublicationBudget} from './server-exact-publication-budget.mjs';
 import {readFileSync} from 'node:fs';
 import {verifyGithubPublicationApproval} from './server-github-publication-approval-request.mjs';
 import {preflightGithubApprovedPublication} from './server-github-publication-preflight.mjs';
@@ -62,6 +63,8 @@ export async function executeExactGithubPublication({firestore,request,ownerAppr
   verifyExactOperatorContext({request,context,receipt,approvalDigest:checked.approvalDigest,now:time});
  };
  await requirePermit();
+ const budget=createExactPublicationBudget({firestore,schoolId:checked.packet.confirmation.schoolId,remainingReadBudget,remainingWriteBudget});
+ firestore=budget.firestore;
  await preflightGithubApprovedPublication({firestore,request,ownerApproval,expectedCommit:request.reviewedCommit,now:now(),remainingReadBudget,remainingWriteBudget});
  const {packet}=checked,c=packet.confirmation;
  const scope={schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,examId:c.examId};
@@ -88,7 +91,11 @@ export async function executeExactGithubPublication({firestore,request,ownerAppr
  await requirePermit();
  await stageTrustedClassMarks(options);
  await requirePermit();
+ // Keep enough capacity for two authoritative preflight reads, atomic
+ // commit and independent postflight, including a full elective catalogue.
+ const pages=Math.ceil(packet.rosterCount/100);
+ budget.assertRemaining({read:4*(1501+101)+120+4*pages,write:4});
  const result=await commitTrustedOfficialClassPublication(options);
  const postflight=await inspectExactCommittedPublication({firestore,projectId:project,packet,publicationId:result.publicationId});
- return Object.freeze({publicationId:postflight.publicationId,rosterCount:postflight.rosterCount,digest:postflight.digest,committed:true,postflightVerified:true,retryAuthorized:false});
+ return Object.freeze({publicationId:postflight.publicationId,rosterCount:postflight.rosterCount,digest:postflight.digest,committed:true,postflightVerified:true,retryAuthorized:false,operations:budget.usage()});
 }

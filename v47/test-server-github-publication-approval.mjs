@@ -45,3 +45,22 @@ console.log('PASS exact GitHub owner approval contract: scope, commit, digest, e
  assert.equal(reads,0);assert.equal(authorized,0);
  console.log('PASS unwired manual operator candidate: rejects reruns, push, wrong project, stale or mismatched authorization; no live activation');
 }
+
+// A bounded exact invocation may not retry a failed transaction or cross school.
+{
+ const {createExactPublicationBudget}=await import('./server-exact-publication-budget.mjs');
+ let calls=0,attempts=[];
+ const fake={projectId:'smss-exam-portal-v47',doc:path=>({path,get:async()=>{calls++;return {exists:true}}}),collection:path=>({path,limit:n=>({get:async()=>{calls++;return {docs:[{}]}}})}),runTransaction:async(fn,options)=>{attempts.push(options);return fn({get:async()=>({exists:true}),set:()=>{calls++}})}};
+ const args={firestore:fake,schoolId:'12345',remainingReadBudget:5,remainingWriteBudget:4};
+ const b=createExactPublicationBudget(args),root=b.firestore.doc('schools/12345');
+ await root.get();await root.collection('students').limit(4).get();assert.equal(b.usage().reads,2);
+ await b.firestore.runTransaction(async tx=>{await tx.get(root);tx.set(root.collection('marks_staging').doc('pub12345'),{})});
+ assert.equal(attempts[0].maxAttempts,1);assert.equal(b.usage().writes,1);
+ assert.throws(()=>b.assertRemaining({read:3}),/budget exhausted/);
+ await assert.rejects(root.get(),/budget exhausted/);
+ const c=createExactPublicationBudget(args);assert.throws(()=>c.firestore.doc('schools/54321'),/Foreign/);
+ const d=createExactPublicationBudget(args);await assert.rejects(d.firestore.runTransaction(async tx=>tx.set(d.firestore.doc('schools/12345/marks/m1'),{})),/Unauthorized/);
+ const e=createExactPublicationBudget(args);await assert.rejects(e.firestore.collection('schools/12345/students').get(),/Unbounded/);
+ const g=createExactPublicationBudget({...args,firestore:{...fake,doc:path=>({path,get:async()=>{throw Error('429')}})}});await assert.rejects(g.firestore.doc('schools/12345').get(),/429/);assert.equal(g.usage().stopped,true);await assert.rejects(g.firestore.doc('schools/12345').get(),/budget exhausted/);
+ console.log('PASS exact publication operation caps, one transaction attempt, fail-closed quota error and tenant/write-path isolation');
+}
