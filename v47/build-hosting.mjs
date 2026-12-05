@@ -79,7 +79,7 @@ for(const name of assets){
  const relative=name.startsWith('accounting/')?'../':'./';
  const script='<script type="module" src="'+relative+savePresentation+'"></script>';
  if(!/<\/body\s*>/i.test(html))throw Error('Missing body end for Save presentation: '+name);
- await writeFile(url,html.replace(/<\/body\s*>/i,script+'for(const name of assets)await copyFile(new URL(name,source),new URL(name,dist));'));
+ await writeFile(url,html.replace(/<\/body\s*>/i,match=>script+match));
 }
 // Bind the visible build label to the checked-out Git revision, not a mutable UI guess.
 let revision='local';
