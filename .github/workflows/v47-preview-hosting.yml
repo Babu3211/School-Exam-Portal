@@ -288,6 +288,13 @@ jobs:
           assert '<details class="salary-subgroup"' not in salary_menu, 'Salary menu must be flat'
           print('PASS actual preview HTTPS login and exact build '+revision)
           PY
+          # Verify the same-page workspace HTML and exact deployed presentation source.
+          grep -Fq 'id="moduleWorkspaceMenu"' "$RUNNER_TEMP/v47-preview-login.html"
+          for asset in dashboard-console.mjs dashboard-layout.css; do
+            curl -fsSL --proto '=https' --max-time 20 "$URL$asset" -o "$RUNNER_TEMP/$asset"
+            cmp "v47/dist/$asset" "$RUNNER_TEMP/$asset"
+          done
+          echo 'Exact same-page workspace assets verified over HTTPS.' >> "$GITHUB_STEP_SUMMARY"
           # Verify the shared Save module is referenced by the deployed pages.
           for page in index.html students.html attendance.html marks-entry.html primary-assessment.html accounting/salary-setup-preview.html accounting/dashboard-preview.html; do
             curl -fsSL --proto '=https' --max-time 20 "$URL$page" -o "$RUNNER_TEMP/save-page.html"
@@ -386,3 +393,5 @@ jobs:
 # Dec 5: partial historical Mark Ledger review module test passed in 47483653768; require real browser tenant/role and clear-on-filter assertions before refreshed isolated preview. No production deployment.
 
 # Dec 5 owner confirms parallel Accounting changes paused. Combined parent 6e75d1ee5a5b1dd09225cdb39c3da6376fe5338f: 13/14 workflows pass; browser 47484805242 confirms two-school role isolation, session reuse and historical marks-only review. Refresh isolated preview with existing exact-head and live Rules gates; no production or data change.
+
+# 2026-12-05: combined dd32bdf Chromium 47530289518 passed same-dashboard automatic sizing, mobile Menu and tenant/session isolation for two synthetic schools. Refresh isolated preview with current-head, live Rules and full browser checks unchanged. Production release remains blocked.
