@@ -1,0 +1,72 @@
+name: V46 IEMIS public login recording preflight
+on:
+  push:
+    branches: ['training/v46-iemis-recording-preflight']
+    paths: ['.github/workflows/v46-iemis-recording-preflight.yml']
+  workflow_dispatch:
+permissions: {}
+jobs:
+  public-login-only:
+    if: github.ref == 'refs/heads/training/v46-iemis-recording-preflight'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Install isolated recorder
+        run: |
+          python3 -m pip install playwright==1.51.0
+          python3 -m playwright install --with-deps chromium
+      - name: Check public login and capture only unauthenticated screen
+        run: |
+          mkdir -p private-work public-output
+          python3 - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          import json
+          report = {"scope":"public login only", "authenticated":False, "extension_tested":False, "recording":False}
+          try:
+              with sync_playwright() as p:
+                  browser = p.chromium.launch()
+                  context = browser.new_context(viewport={"width":1920,"height":1080})
+                  page = context.new_page()
+                  response = page.goto("https://emis.cehrd.gov.np/#/login", wait_until="domcontentloaded", timeout=45000)
+                  page.locator('input[type=password]:visible').first.wait_for(timeout=20000)
+                  assert urlsplit(page.url).hostname == "emis.cehrd.gov.np"
+                  assert response and response.ok
+                  report["public_login_reachable"]=True
+                  context.close()
+                  # Record a fresh, unauthenticated context only.
+                  context = browser.new_context(viewport={"width":1920,"height":1080},record_video_dir="private-work",record_video_size={"width":1920,"height":1080})
+                  page = context.new_page()
+                  page.goto("https://emis.cehrd.gov.np/#/login",wait_until="domcontentloaded",timeout=45000)
+                  page.locator('input[type=password]:visible').first.wait_for(timeout=20000)
+                  assert urlsplit(page.url).hostname == "emis.cehrd.gov.np"
+                  page.wait_for_timeout(4000)
+                  video = page.video
+                  context.close()
+                  Path(video.path()).rename("private-work/login.webm")
+                  browser.close()
+                  report["recording"]=True
+          except Exception as exc:
+              report["failure_type"]=type(exc).__name__
+          Path("public-output/report.json").write_text(json.dumps(report,indent=2))
+          print(json.dumps(report))
+          PY
+          if [ -f private-work/login.webm ]; then
+            if command -v ffmpeg >/dev/null; then
+              ffmpeg -hide_banner -loglevel error -i private-work/login.webm -r 30 -c:v libx264 -pix_fmt yuv420p -movflags +faststart public-output/public-login.mp4
+            else
+              cp private-work/login.webm public-output/public-login.webm
+            fi
+          fi
+      - name: Upload public-only preflight
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v46-iemis-public-login-preflight
+          path: public-output/
+          retention-days: 1
+          if-no-files-found: error
+      - name: Enforce preflight result
+        run: |
+          python3 -c 'import json; r=json.load(open("public-output/report.json")); assert r["recording"], "Public login recording preflight failed"'
