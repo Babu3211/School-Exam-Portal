@@ -356,3 +356,18 @@ console.log('PASS independent student sheet review preserves full subject valida
  console.log('PASS complete elective historical Ledger: exact pairs, N/A cells, aligned XLSX, unchanged GPA and individual sheets');
  console.log('PASS elective-aware individual historical sheets: exact selections, no fabricated marks, unresolved and extra records held, no class export');
 }
+
+{
+ const {prepareHistoricalMarksInventory}=await import('./legacy-grade-report-preview.mjs');
+ const input={schoolId,classNo,term,students,subjects,records:records.slice(0,1)};
+ const before=structuredClone(input);
+ const result=prepareHistoricalMarksInventory(input);
+ assert.equal(result.historicalMarksInventory,true);assert.equal(result.writeAuthorized,false);assert.equal(result.publicationAllowed,false);
+ assert.equal(result.missing,3);assert.equal(result.available,1);assert.equal(result.rows[0][2],'Missing');assert.equal(result.rows[1][1],'Missing');
+ assert.equal(result.summary,undefined);assert.equal(result.printFor,undefined);
+ assert.deepEqual(input,before);
+ assert.throws(()=>legacyGradePreviewExcel(result),/read-only/);
+ assert.throws(()=>prepareHistoricalMarksInventory({...input,records:[input.records[0],input.records[0]]}),/Duplicate/);
+ assert.throws(()=>prepareHistoricalMarksInventory({...input,records:[{...input.records[0],schoolId:'300160004'}]}),/outside/);
+ console.log('PASS explicit incomplete historical Mark Ledger review: no fabricated zero, GPA, print, Excel, writes or foreign marks');
+}

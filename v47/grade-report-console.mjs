@@ -32,6 +32,7 @@ function selectedPair(){return pairSelect?.value||''}
 function sheetKey(){return JSON.stringify([$('student').value,selectedPair()])}
 function selectedSheet(){return selectedPair()?combineTerminalGradeSheets(id=>report.printFor(id),[$('student').value,selectedPair()],$('term').value):report.printFor($('student').value)}
 function clearReview(){
+ if($('partialHistoryArea')){$('partialHistoryArea').hidden=true;$('partialHistoryTable').replaceChildren()}
  if($('exportIemisTransfer')){$('exportIemisTransfer').disabled=true;$('exportIemisTransfer').hidden=true;$('iemisTransferHint').hidden=true}
  resetPair();configuredTable=null;configuredPage=0;if($('configuredPaging'))$('configuredPaging').hidden=true;
  reviewSeq++;sheetSeq++;report=null;$('cancel').disabled=true;$('ledgerArea').hidden=true;$('sheetArea').hidden=true;
@@ -95,7 +96,7 @@ async function verifyReportLogin({restore=false}={}){
   actor={uid,schoolId:sid,role:session.role,active:true};schoolId=sid;
   $('reportSource').querySelector('option[value="draft"]').disabled=session.role!=='school_admin';$('reportSource').querySelector('option[value="reviewedDraft"]').disabled=session.role!=='school_admin';if($('reportSource').querySelector('option[value="configuredDraft"]'))$('reportSource').querySelector('option[value="configuredDraft"]').disabled=session.role!=='school_admin';
   if($('reportSource').querySelector('option[value="configuredGradeDraft"]'))$('reportSource').querySelector('option[value="configuredGradeDraft"]').disabled=session.role!=='school_admin';
-  selectSettingsReportSource();resetExamSelection();
+  selectSettingsReportSource();resetExamSelection();if($('partialHistorical')){$('partialHistorical').checked=false;$('partialHistorical').disabled=true}
   if(fresh)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
   $('verifiedLabel').textContent=String(school.name??sid)+' · '+sid+' · '+session.role;
   $('reportArea').hidden=false;$('logout').disabled=false;reportSelectionHelp();status('विद्यालय प्रमाणित भयो।');
@@ -111,6 +112,7 @@ function reportSelectionHelp(){
 }
 const resetReportFilters=()=>{clearReview();resetExamSelection();if(actor)reportSelectionHelp()};
 if($('individualReview'))$('individualReview').onchange=clearReview;
+if($('partialHistorical')){$('partialHistorical').onchange=clearReview;$('reportSource').addEventListener('change',()=>{$('partialHistorical').checked=false;$('partialHistorical').disabled=$('reportSource').value!=='legacy';});}
 $('schoolClass').onchange=()=>{if(actor&&$('reportSource').value!=='legacy')selectSettingsReportSource();resetReportFilters()};$('term').onchange=resetReportFilters;$('reportSource').onchange=resetReportFilters;
 if($('individualReview'))$('reportSource').addEventListener('change',()=>{$('individualReview').checked=false;$('individualReview').disabled=$('reportSource').value!=='legacy';});
 $('legacyExam').onchange=clearReview;
@@ -180,7 +182,8 @@ $('load').onclick=async()=>{
  clearReview();const seq=sessionSeq,review=reviewSeq,member=actor,klass=$('schoolClass').value,term=$('term').value;
  const source=$('reportSource').value,selectedExamId=source==='legacy'?$('legacyExam').value||null:null;
  const individualOnly=source==='legacy'&&$('individualReview')?.checked===true;
- const check=()=>{assertCurrent(seq,review,member,klass,term);if($('reportSource').value!==source||source==='legacy'&&(($('legacyExam').value||null)!==selectedExamId||($('individualReview')?.checked===true)!==individualOnly))throw Error('Report source changed')};
+ const partialMarksOnly=source==='legacy'&&reportMode==='number'&&$('partialHistorical')?.checked===true;
+ const check=()=>{assertCurrent(seq,review,member,klass,term);if($('reportSource').value!==source||source==='legacy'&&(($('legacyExam').value||null)!==selectedExamId||($('individualReview')?.checked===true)!==individualOnly||(reportMode==='number'&&$('partialHistorical')?.checked===true)!==partialMarksOnly))throw Error('Report source changed')};
  loading=true;$('load').disabled=true;$('cancel').disabled=false;
  $('progress').textContent='कक्षा '+klass+' / '+term+' — छानिएको '+(source==='legacy'?'V46 Historical Reference':'V47 अभिलेख')+' जाँच हुँदैछ…';
  try{
@@ -191,12 +194,31 @@ $('load').onclick=async()=>{
    ?await loadCommittedReportPreview({schoolId:member.schoolId,classNo:klass,term,
     getIdToken:()=>auth.currentUser.getIdToken(),fetchImpl:(...args)=>fetch(...args),assertCurrent:check})
    :source==='legacy'?await loadVerifiedLegacyGradeReport({db,api:{...api,getDocs:api.getDocsFromServer},auth,actor:member,schoolId:member.schoolId,
-   classNo:klass,term,selectedExamId,individualOnly,readDocument,assertCurrent:check,
+   classNo:klass,term,selectedExamId,individualOnly,partialMarksOnly,readDocument,assertCurrent:check,
    onProgress:s=>{check();$('progress').textContent=s}}):null;
   if(!data)throw Error('Unknown report source');
   if(configuredGrade&&data.configuredGradePreview!==true)throw Error('Configured grade preview unavailable');
   await verifyAgain(member,seq,review,klass,term);
   check();report=data;
+  if(data.historicalMarksInventory===true){
+   if(!partialMarksOnly||reportMode!=='number'||!$('partialHistoryArea'))throw Error('Invalid historical marks inventory scope');
+   const table=document.createElement('table'),thead=document.createElement('thead'),tbody=document.createElement('tbody'),header=document.createElement('tr');
+   for(const name of data.headers){const th=document.createElement('th');th.textContent=name;header.append(th)}thead.append(header);
+   let page=0;
+   const draw=()=>{
+    if(report!==data)return;
+    tbody.replaceChildren();
+    const start=page*100;
+    for(const row of data.rows.slice(start,start+100)){const tr=document.createElement('tr');for(const value of row){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}tbody.append(tr)}
+    $('partialHistoryPage').textContent=(start+1)+'–'+Math.min(start+100,data.rows.length)+' / '+data.rows.length;
+    $('partialHistoryPrevious').disabled=page===0;$('partialHistoryNext').disabled=start+100>=data.rows.length;
+   };
+   $('partialHistoryPrevious').onclick=()=>{if(page>0){page--;draw()}};
+   $('partialHistoryNext').onclick=()=>{if((page+1)*100<data.rows.length){page++;draw()}};
+   table.append(thead,tbody);$('partialHistoryTable').replaceChildren(table);$('partialHistoryArea').hidden=false;draw();
+   $('progress').textContent=data.rosterCount+' विद्यार्थी / '+data.subjectCount+' विषय — उपलब्ध अभिलेख '+data.recordCount+'; देखाउन मिल्ने '+data.available+'; छुटेका '+data.missing+'; समीक्षा आवश्यक '+data.reviewRequired+'।';
+   status('पुराना अङ्कको अपूर्ण अभिलेख समीक्षा मात्र। Missing लाई शून्य वा Abs मानिएको छैन। GPA, Excel र Grade Sheet उपलब्ध छैन।');return;
+  }
   if(data.individualOnly===true){
    if(!individualOnly||!$('individualReview'))throw Error('Invalid individual preview scope');
    for(const st of data.students)$('student').append(new Option(String(st.nameEnglish??st.name??st.id),st.id));
@@ -256,7 +278,7 @@ $('printSheet').onclick=async()=>{
  }catch(e){clearReview();status('छपाइ रोकियो: '+neError(e))}
 };
 $('exportExcel').onclick=async()=>{
- if(!report||$('exportExcel').disabled)return;
+ if(!report||report.historicalMarksInventory===true||$('exportExcel').disabled)return;
  const seq=sessionSeq,review=reviewSeq,member=actor,klass=$('schoolClass').value,term=$('term').value;
  $('exportExcel').disabled=true;
  try{

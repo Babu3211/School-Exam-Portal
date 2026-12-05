@@ -128,3 +128,9 @@ assert.match(ui,/configuredClass=\/\^\(\?:\[1-9\]\|10\)\$\//);
 for(const page of ['mark-entry-ledger.html','mark-ledger.html','grade-ledger.html','grade-sheet.html'])assert.match(readFileSync(new URL('./'+page,import.meta.url),'utf8'),/id="historicalReference" type="button"/);
 assert.match(ui,/\$\('historicalReference'\)\.onclick=/);
 assert.match(ui,/\$\('reportSource'\)\.value='legacy';\s*\$\('reportSource'\)\.dispatchEvent/);
+
+assert.match(get('./mark-ledger.html'),/id="partialHistorical" type="checkbox" disabled/);
+for(const page of ['mark-entry-ledger','grade-ledger','grade-sheet'])assert.doesNotMatch(get('./'+page+'.html'),/id="partialHistorical"/);
+assert.match(ui,/if\(data\.historicalMarksInventory===true\)/);
+assert.match(ui,/report\.historicalMarksInventory===true\|\|\$\('exportExcel'\)\.disabled/);
+assert.match(read,/if\(partialMarksOnly===true\)/);

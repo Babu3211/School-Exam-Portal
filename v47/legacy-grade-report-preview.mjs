@@ -1,4 +1,5 @@
 import {electiveSlotForSubject,reviewElectiveRosters} from './elective-roster-review.mjs';
+import {inspectV46IemisRecord} from './iemis-record-compatibility.mjs';
 // V47 read-only V46 IEMIS Grade Ledger/Sheet adapter.
 // No fallback from raw theory/practical records, no Firestore write.
 import {validateSchoolId} from './school-paths.mjs';
@@ -245,4 +246,51 @@ export function legacyGradePreviewExcel(result,mode='grade'){
   return [result.schoolId,result.classNo,result.term,st.studentId,st.studentName,...cells,Number.isFinite(st.gpa)?st.gpa:'—'];
  });
  return excelWorkbook(headers,rows,{sheetName:'Unapproved Grade Ledger'});
+}
+
+ // Explicit incomplete historical marks review, never a grade ledger or
+ // official/exportable result. Display verified enrolled pairs only.
+export function prepareHistoricalMarksInventory({schoolId,classNo,term,examId=term,students,subjects,records}){
+ validateSchoolId(schoolId);
+ if(!/^(?:[1-9]|10)$/.test(String(classNo))||!Object.hasOwn(termMap,term)||typeof examId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(examId)||
+ !Array.isArray(students)||!students.length||students.length>1500||!Array.isArray(subjects)||!subjects.length||subjects.length>30||!Array.isArray(records)||records.length>30000)throw Error('Invalid historical review inventory');
+ const byStudent=new Map(),bySubject=new Map(),keys=new Set();
+ for(const st of students){
+  if(!st||st.schoolId!==schoolId||String(st.class)!==String(classNo)||!isActiveEnrolledStudent(st)||typeof st.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(st.id)||byStudent.has(st.id))throw Error('Foreign, inactive or duplicate student');
+  byStudent.set(st.id,st);
+ }
+ for(const sub of subjects){
+  const key=iemisSubjectKey(sub?.name);
+  if(!sub||sub.schoolId!==schoolId||String(sub.class)!==String(classNo)||sub.active!==true||!key||keys.has(key)||typeof sub.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(sub.id)||bySubject.has(sub.id))throw Error('Foreign, inactive or duplicate subject');
+  keys.add(key);bySubject.set(sub.id,sub);
+ }
+ const index=new Map();
+ for(const m of reportSubjectLabels(records,subjects,classNo)){
+  if(!m||m.schoolId!==schoolId||String(m.class)!==String(classNo)||m.term!==term||m.examId!==examId||(examId!==term&&String(m.academicYear)!=='2083')||!byStudent.has(m.studentId)||!bySubject.has(m.subjectId))throw Error('Mark outside verified school/class/term');
+  const key=JSON.stringify([m.studentId,m.subjectId]);
+  if(index.has(key))throw Error('Duplicate class subject marks');
+  index.set(key,m);
+ }
+ const elective=['9','10'].includes(String(classNo))&&subjects.some(s=>electiveSlotForSubject(s.name));
+ let available=0,missing=0,reviewRequired=0,notApplicable=0;
+ const rows=students.map(st=>{
+  const review=elective?reviewElectiveRosters({schoolId,classId:String(classNo),students:[st],subjects}):null;
+  const enrolled=new Set(review?.rows.filter(r=>r.studentIds.includes(st.id)).map(r=>r.subjectId)??subjects.map(s=>s.id));
+  const cells=subjects.map(sub=>{
+   const m=index.get(JSON.stringify([st.id,sub.id]));
+   if(elective&&electiveSlotForSubject(sub.name)&&!review.summary.complete){reviewRequired++;return 'Review choice'}
+   if(!enrolled.has(sub.id)){
+    if(m){reviewRequired++;return 'Review choice'}
+    notApplicable++;return 'N/A';
+   }
+   if(!m){missing++;return 'Missing'}
+   if(!inspectV46IemisRecord(m,{schoolId,classNo,term,subject:sub.name,examId}).compatible){reviewRequired++;return 'Review marks'}
+   if(m.isAbsent===true){available++;return 'Abs'}
+   const summary=iemisSummary(m,{annual:term==='final',primary:Number(classNo)<=5});
+   if(!summary.complete||!Number.isFinite(summary.obtained)||!Number.isFinite(summary.full)){reviewRequired++;return 'Review marks'}
+   available++;return String(summary.obtained)+' / '+String(summary.full);
+  });
+  return [String(st.nameEnglish??st.name??st.id),...cells];
+ });
+ return Object.freeze({historicalMarksInventory:true,previewOnly:true,publicationAllowed:false,writeAuthorized:false,rosterCount:students.length,subjectCount:subjects.length,recordCount:records.length,available,missing,reviewRequired,notApplicable,headers:['Student Name',...subjects.map(s=>s.name)],rows});
 }
