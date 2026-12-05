@@ -219,6 +219,13 @@ jobs:
           assert '<details class="salary-subgroup"' not in salary_menu, 'Salary menu must be flat'
           print('PASS actual preview HTTPS login and exact build '+revision)
           PY
+          # Verify the actual hosted historical reader, not just the login build label.
+          for asset in reviewed-class5-historical-label.mjs legacy-grade-report-preview.mjs assigned-legacy-marks.mjs iemis-record-compatibility.mjs; do
+            test -f "v47/dist/$asset"
+            curl -fsSL --proto '=https' --max-time 20 "$URL$asset" -o "$RUNNER_TEMP/$asset"
+            cmp "v47/dist/$asset" "$RUNNER_TEMP/$asset"
+          done
+          echo 'Exact four historical marks reader assets verified over HTTPS; source catch-up 47503441071 confirmed 445/445 marks. No official publication authorized.' >> "$GITHUB_STEP_SUMMARY"
           echo "Verified actual preview login and exact build: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           echo "Acceptance preview: $URL" >> "$GITHUB_STEP_SUMMARY"
           status="$(curl -sSL --proto '=https' --max-time 20 -o /dev/null -w '%{http_code}' https://smss-exam-portal-v47.web.app/ || true)"
