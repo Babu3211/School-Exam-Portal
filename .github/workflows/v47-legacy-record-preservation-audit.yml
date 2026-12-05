@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   audit:
-    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work'
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -361,6 +361,15 @@ jobs:
               if(['marks','attendance','cdc_observations'].includes(name))candidates[name]=reconcileCandidates(name,s,t);
             }
             deps.settings=inventory.mark_settings.t;
+            // New exact lineage proposal only. Never change current marks or Settings.
+            if(result.marks.missingId===19&&result.marks.changedSourceFields===0){
+              stage='class5 original subject lineage proposal';
+              const sourceClasses=await list(root(source)+'/classes',st,250);
+              const targetClasses=await list(base+'/classes',tt,250);
+              const {reviewClass5HistoricalCatchup}=await import('./v47/diagnostics/review-class5-historical-catchup.mjs');
+              const proposed=reviewClass5HistoricalCatchup({source:inventory.marks.s,target:inventory.marks.t,sourceClasses,targetClasses,...deps});
+              console.log('CLASS5 EXACT HISTORICAL CATCHUP PROPOSAL: '+JSON.stringify(proposed));
+            }
             for(const name of ['marks','attendance','cdc_observations']){
               stage='dependency review '+name;
               const {s,t}=inventory[name];
