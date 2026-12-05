@@ -1,0 +1,100 @@
+name: V47 billing and observed Firestore usage (read only)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-spark-usage-readonly.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v47-spark-usage-readonly
+  cancel-in-progress: false
+jobs:
+  usage:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Read billing status and measured database operations only
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          TZ: America/Los_Angeles
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {createRequire} from 'node:module';
+          const project='smss-exam-portal-v47';
+          if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||process.env.GITHUB_WORKFLOW_REF!=='Babu3211/School-Exam-Portal/.github/workflows/v47-spark-usage-readonly.yml@refs/heads/smss-v47-multischool-work'||process.env.FIRESTORE_EMULATOR_HOST)throw Error('Exact V47 audit workflow required');
+          const raw=process.env.V47_TARGET_AUDIT_CREDENTIAL;delete process.env.V47_TARGET_AUDIT_CREDENTIAL;
+          const key=JSON.parse(raw??'null');if(key?.type!=='service_account'||key.project_id!==project)throw Error('Dedicated V47 credential required');
+          const req=createRequire(new URL('./v47-runtime/package.json',import.meta.url));
+          const {cert}=req('firebase-admin/app');
+          const cred=cert(key);
+          const {access_token}=await cred.getAccessToken();
+          async function get(url){
+            const response=await fetch(url,{method:'GET',headers:{Authorization:'Bearer '+access_token},redirect:'error',signal:AbortSignal.timeout(20000)});
+            if(!response.ok)return {available:false,http:response.status};
+            return {available:true,data:await response.json()};
+          }
+          const billing=await get('https://cloudbilling.googleapis.com/v1/projects/'+project+'/billingInfo');
+          const billingStatus=billing.available&&typeof billing.data?.billingEnabled==='boolean'?{available:true,billingEnabled:billing.data.billingEnabled}:{available:false,http:billing.http??null};
+          console.log('V47 BILLING STATUS: '+JSON.stringify(billingStatus));
+          function sumPoints(series){
+            let sum=0,points=0;
+            for(const row of series){
+              if(row.resource?.type!=='firestore.googleapis.com/Database'||row.resource?.labels?.project_id!==project)throw Error('Unexpected metric resource scope');
+              for(const p of row.points??[]){
+                const raw=p.value?.int64Value;
+                if(typeof raw!=='string'||!/^[0-9]+$/.test(raw))throw Error('Invalid metric point');
+                const n=Number(raw);if(!Number.isSafeInteger(n)||!Number.isSafeInteger(sum+n))throw Error('Metric overflow');
+                sum+=n;points++;
+              }
+            }
+            return {observed:points?sum:null,points};
+          }
+          const fixture={resource:{type:'firestore.googleapis.com/Database',labels:{project_id:project}},points:[{value:{int64Value:'7'}},{value:{int64Value:'3'}}]};
+          assert.deepEqual(sumPoints([fixture]),{observed:10,points:2});
+          assert.deepEqual(sumPoints([]),{observed:null,points:0});
+          assert.throws(()=>sumPoints([{...fixture,resource:{...fixture.resource,labels:{project_id:'wrong-project'}}}]));
+          async function measure(metric,start,end){
+            const u=new URL('https://monitoring.googleapis.com/v3/projects/'+project+'/timeSeries');
+            u.searchParams.set('filter','metric.type = "firestore.googleapis.com/document/'+metric+'_ops_count" AND resource.type = "firestore.googleapis.com/Database" AND resource.labels.project_id = "'+project+'"');
+            u.searchParams.set('interval.startTime',start.toISOString());
+            u.searchParams.set('interval.endTime',end.toISOString());
+            u.searchParams.set('view','FULL');u.searchParams.set('pageSize','10000');
+            let observed=0,points=0;
+            for(let i=0;i<5;i++){
+              const r=await get(u);if(!r.available)return {available:false,http:r.http};
+              const part=sumPoints(r.data.timeSeries??[]);
+              observed+=part.observed??0;points+=part.points;
+              if(!Number.isSafeInteger(observed))throw Error('Metric overflow');
+              if(!r.data.nextPageToken)return {available:true,observed:points?observed:null,points};
+              u.searchParams.set('pageToken',r.data.nextPageToken);
+            }
+            return {available:false,reason:'bounded pagination exceeded'};
+          }
+          const today=new Date();today.setHours(0,0,0,0);
+          const prior=new Date(today);prior.setDate(prior.getDate()-1);
+          const through=new Date(Date.now()-5*60*1000);
+          const windows=[['previousPacificDay',prior,today]];
+          if(through>today)windows.push(['currentPacificDayPartial',today,through]);
+          const observed=[];
+          for(const [name,start,end] of windows){
+            const metrics={};
+            for(const metric of ['read','write','delete'])metrics[metric]=await measure(metric,start,end);
+            observed.push({name,start:start.toISOString(),end:end.toISOString(),metrics});
+          }
+          console.log('V47 OBSERVED USAGE: '+JSON.stringify(observed));
+          console.log('READ ONLY. Monitoring counts are estimates, may lag or omit billing-related operations. Empty series are unknown, never zero. No API enablement, IAM, billing, database, or Hosting changes. No quota or production approval inferred.');
+          if(!billingStatus.available||billingStatus.billingEnabled!==false||observed.some(w=>Object.values(w.metrics).some(m=>!m.available||m.observed===null)))process.exitCode=1;
+          JS
