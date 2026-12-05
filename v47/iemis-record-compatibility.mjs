@@ -1,7 +1,7 @@
 // Read-only structural check; never upgrades simplified V47 marks into V46 IEMIS scores.
 import {iemisEntrySchema} from './iemis-entry.js';
 import {iemisComponentKey} from './iemis-ledger.js';
-export function inspectV46IemisRecord(record,{schoolId,classNo,term,subject,examId}){
+export function inspectV46IemisRecord(record,{schoolId,classNo,term,subject,examId,allowZeroPrimaryAbsence=false}){
  if(!record||record.schoolId!==schoolId||!record.studentId||record.examId!==examId)return {compatible:false,reason:'Record is outside the authorized school/exam scope'};
  if(typeof schoolId!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(schoolId)||typeof examId!=='string'||!examId)return {compatible:false,reason:'Invalid school or exam identity'};
  if(typeof record.studentId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(record.studentId))return {compatible:false,reason:'Invalid student identity'};
@@ -26,7 +26,7 @@ export function inspectV46IemisRecord(record,{schoolId,classNo,term,subject,exam
   if(Number(classNo)<=5){
    const count=record.scores.find(x=>iemisComponentKey(x.name)==='count'),full=record.scores.find(x=>iemisComponentKey(x.name)==='full'),got=record.scores.find(x=>iemisComponentKey(x.name)==='obtained');
    // V46 explicitly absent, blank-count entries are encoded as three zero maxima and null obtained values. Preserve that evidence without inferring a grade.
-   const zeroAbsence=count?.fullMarks===0&&full?.fullMarks===0&&got?.fullMarks===0&&record.totalFullMarks===0&&record.scores.every(s=>s.obtained===null);
+   const zeroAbsence=allowZeroPrimaryAbsence===true&&count?.fullMarks===0&&full?.fullMarks===0&&got?.fullMarks===0&&record.totalFullMarks===0&&record.scores.every(s=>s.obtained===null);
    if(!zeroAbsence&&(!Number.isSafeInteger(count?.fullMarks)||count.fullMarks<1||count.fullMarks>5000||full?.fullMarks!==count.fullMarks*4||got?.fullMarks!==count.fullMarks*4||record.totalFullMarks!==full.fullMarks))return {compatible:false,reason:'Absent primary learning achievement metadata required'};
   }else if(record.totalFullMarks!==schema.reduce((n,c)=>n+c.max,0))return {compatible:false,reason:'Absent assessment full marks mismatch'};
   return {compatible:true,reason:'Explicit V46 absence; no grade or GPA awarded'};

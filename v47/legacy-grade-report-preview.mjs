@@ -285,7 +285,7 @@ export function prepareHistoricalMarksInventory({schoolId,classNo,term,examId=te
     notApplicable++;return 'N/A';
    }
    if(!m){missing++;return 'Missing'}
-   if(!inspectV46IemisRecord(m,{schoolId,classNo,term,subject:sub.name,examId}).compatible){reviewRequired++;return 'Review marks'}
+   if(!inspectV46IemisRecord(m,{schoolId,classNo,term,subject:sub.name,examId,allowZeroPrimaryAbsence:true}).compatible){reviewRequired++;return 'Review marks'}
    if(m.isAbsent===true){available++;return 'Abs'}
    const summary=iemisSummary(m,{annual:term==='final',primary:Number(classNo)<=5});
    if(!summary.complete||!Number.isFinite(summary.obtained)||!Number.isFinite(summary.full)){reviewRequired++;return 'Review marks'}

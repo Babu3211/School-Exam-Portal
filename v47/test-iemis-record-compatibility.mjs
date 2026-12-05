@@ -26,9 +26,10 @@ assert.equal(inspectV46IemisRecord({schoolId,examId,studentId:'s1',subject:'Engl
 console.log('V47 component inspector passed 40 class/term cases, tenant checks and raw-marks rejection');
 
 {
- const options={schoolId,examId,classNo:5,term:'1st',subject:'English'};
+ const options={schoolId,examId,classNo:5,term:'1st',subject:'English',allowZeroPrimaryAbsence:true};
  const original={...iemisEntryValues(iemisEntrySchema(5,'first','English'),{values:{count:'',obtained:''},isAbsent:true,incompatible:false}),schoolId,examId,studentId:'s1',subject:'English'};
  assert.equal(inspectV46IemisRecord(original,options).compatible,true);
+ assert.equal(inspectV46IemisRecord(original,{...options,allowZeroPrimaryAbsence:false}).compatible,false);
  assert.equal(inspectV46IemisRecord({...original,totalFullMarks:40},options).compatible,false);
  assert.equal(inspectV46IemisRecord({...original,scores:original.scores.map((s,i)=>i===2?{...s,obtained:0}:s)},options).compatible,false);
  assert.equal(inspectV46IemisRecord({...original,isAbsent:false},options).compatible,false);
