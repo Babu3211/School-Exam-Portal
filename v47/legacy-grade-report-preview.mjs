@@ -25,6 +25,13 @@ function reportSubjectLabels(records,subjects,classNo){
   return current&&current===original?{...mark,subject:sub.name}:mark;
  });
 }
+// Distinguish missing verified selections from missing historical records.
+ // Counts are aggregate only and never imply that unrecorded marks are zero.
+function electiveReportError(review,records){
+ const s=review.summary;
+ const expected=review.rows.reduce((sum,row)=>sum+row.count,0);
+ return Object.assign(Error('Elective report requires verified subject-specific roster'),{code:'smss/elective-roster-required',electiveCounts:Object.freeze({students:s.students,missingSelections:s.missingSelections,unresolvedSelections:s.unmatchedSelections+s.ambiguousSelections+s.selectionWithoutSlot,expected,records:records.length})});
+}
 export function prepareLegacyGradeReport({schoolId,school,classNo,term,examId=term,students,subjects,records}){
  validateSchoolId(schoolId);
  if(!/^(?:[1-9]|10)$/.test(String(classNo))||!Object.hasOwn(termMap,term))throw Error('V46 IEMIS preview limited to Classes 1–10, 1st/2nd/3rd/Final');
@@ -48,7 +55,7 @@ export function prepareLegacyGradeReport({schoolId,school,classNo,term,examId=te
  // elective membership permits a non-rectangular mark matrix.
  if(['9','10'].includes(String(classNo))&&subjects.some(s=>electiveSlotForSubject(s.name))){
   const review=reviewElectiveRosters({schoolId,classId:String(classNo),students,subjects});
-  if(!review.summary.complete)throw Object.assign(Error('Elective report requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
+  if(!review.summary.complete)throw electiveReportError(review,records);
   if(review.rows.some(row=>row.count!==students.length))return prepareElectiveLegacyLedger({schoolId,school,classNo,term,examId,students,subjects,records:reportSubjectLabels(records,subjects,classNo),review});
  }
  if(records.length!==students.length*subjects.length)throw Error('Complete class and subject marks required');
@@ -129,7 +136,7 @@ function prepareElectiveLegacyLedger({schoolId,school,classNo,term,examId,studen
  const byId=new Map(subjects.map(s=>[s.id,s])),byName=new Map(subjects.map(s=>[iemisSubjectKey(s.name),s]));
  if(byId.size!==subjects.length||byName.size!==subjects.length)throw Error('Duplicate subject identity');
  const expected=review.rows.reduce((sum,row)=>sum+row.count,0);
- const fail=()=>Object.assign(Error('Elective report requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
+ const fail=()=>electiveReportError(review,records);
  if(records.length!==expected)throw fail();
  const indexed=new Map(students.map(st=>[st.id,new Map()]));
  for(const mark of records){

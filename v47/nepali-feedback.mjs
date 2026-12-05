@@ -37,6 +37,15 @@ const exact={
 };
 export function neError(error){
  const code=typeof error?.code==='string'?error.code.replace(/^firestore\//,''):'';
+ if(code==='smss/elective-roster-required'){
+  const c=error?.electiveCounts;
+  const count=(x,max)=>Number.isSafeInteger(x)&&x>=0&&x<=max;
+  if(c&&count(c.students,1500)&&c.students>0&&count(c.missingSelections,3000)&&count(c.unresolvedSelections,3000)&&count(c.expected,45000)&&count(c.records,30000)){
+   const msg='कक्षा सूची: '+c.students+' विद्यार्थी। छुटेका ऐच्छिक छनोट: '+c.missingSelections+'; नमिलेका छनोट: '+c.unresolvedSelections+'। प्रमाणित छनोटका आधारमा अपेक्षित अङ्क अभिलेख: '+c.expected+'; उपलब्ध: '+c.records+'।';
+   const action=c.missingSelections+c.unresolvedSelections>0?' Student Record मा सम्बन्धित विद्यार्थीको सही विषय छनोट पुष्टि गर्नुहोस्।':'';
+   return msg+action+' Marks Entry र मूल परीक्षा अभिलेख जाँच्नुहोस्। पूर्ण Ledger/GPA/Grade Sheet रोकिएको छ; छुटेका अङ्कलाई शून्य मानिएको छैन।';
+  }
+ }
  if(code==='smss/incomplete-legacy-grid'){
   const c=error.reportCounts;
   if(c&&Number.isSafeInteger(c.students)&&c.students>=1&&c.students<=1500&&Number.isSafeInteger(c.subjects)&&c.subjects>=1&&c.subjects<=30&&Number.isSafeInteger(c.records)&&c.records>=0&&c.records<=30000&&c.expected===c.students*c.subjects&&c.records!==c.expected)

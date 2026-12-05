@@ -347,7 +347,8 @@ console.log('PASS independent student sheet review preserves full subject valida
   assert.ok(workbook.byteLength>0);
  }
  assert.deepEqual(full.printFor('s1'),first);assert.deepEqual(full.printFor('s2'),second);
- assert.throws(()=>prepareLegacyGradeReport({...completeInput,records:completeMarks.slice(1)}),{code:'smss/elective-roster-required'});
+ assert.throws(()=>prepareLegacyGradeReport({...completeInput,records:completeMarks.slice(1)}),e=>e.code==='smss/elective-roster-required'&&e.electiveCounts.expected===6&&e.electiveCounts.records===5&&e.electiveCounts.missingSelections===0);
+ assert.throws(()=>prepareLegacyGradeReport(input),e=>e.code==='smss/elective-roster-required'&&e.electiveCounts.students===3&&e.electiveCounts.missingSelections===1);
  assert.throws(()=>prepareLegacyGradeReport({...completeInput,records:[...completeMarks.slice(1),mark(roster[0],catalog[2])]}),{code:'smss/elective-roster-required'});
  assert.throws(()=>prepareLegacyGradeReport({...completeInput,records:[...completeMarks,mark(roster[0],catalog[2])]}),{code:'smss/elective-roster-required'});
  assert.throws(()=>prepareLegacyGradeReport({...completeInput,records:[{...completeMarks[0],schoolId:'300160004'},...completeMarks.slice(1)]}),/outside/);
