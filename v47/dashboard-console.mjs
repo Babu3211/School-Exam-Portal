@@ -37,13 +37,13 @@ function closeWorkspace({scroll=false}={}){
  clearTimeout(workspaceTimer);workspaceTimer=null;
  workspaceResizeCleanup?.();workspaceResizeCleanup=null;
  workspaceFrame?.remove();workspaceFrame=null;workspaceDestination=null;workspaceMember=null;
- workspace.hidden=true;document.body.classList.remove('module-workspace-open');
+ workspace.hidden=true;document.body.classList.remove('module-workspace-open');setMobileMenu(false);
  for(const link of document.querySelectorAll('[data-school-module][aria-current]'))link.removeAttribute('aria-current');
  if(scroll){window.scrollTo(0,0);if(verified)loadWorkWhenNear(verified);}
 }
-function workspaceRouteAllowed(url,member){
- if(url.origin!==location.origin||url.searchParams.get('schoolId')!==member.schoolId)return false;
- return [...document.querySelectorAll('[data-school-module]')].some(link=>{
+function workspaceLinkForURL(url,member){
+ if(url.origin!==location.origin||url.searchParams.get('schoolId')!==member.schoolId)return null;
+ const links=[...document.querySelectorAll('[data-school-module]')].filter(link=>{
   if(link.hasAttribute('data-post-release')||!modulePermitted(member,link))return false;
   const dest=new URL(link.getAttribute('href'),location.href);
   if(member.role==='teacher'&&dest.pathname.endsWith('/marks-entry.html')&&!dest.hash)dest.pathname=dest.pathname.replace(/marks-entry\.html$/,'teacher-assigned-class.html');
@@ -53,7 +53,9 @@ function workspaceRouteAllowed(url,member){
   if(url.hash==='#settingsCreateArea'||url.hash==='#portfolioArea')return dest.hash===url.hash;
   return true;
  });
+ return links.find(link=>new URL(link.getAttribute('href'),location.href).hash===url.hash)||links[0]||null;
 }
+function workspaceRouteAllowed(url,member){return !!workspaceLinkForURL(url,member);}
 // Never paint a standalone module's login form inside the authenticated shell.
 // The iframe is revealed only after the child itself opens its verified work area.
 // No authentication, Firestore permissions or standalone login logic is changed.
@@ -104,6 +106,18 @@ function refineEmbeddedModule(child,url,frame,member){
  const style=child.createElement('style');
  style.textContent='@media screen{html,body{height:auto!important;min-height:0!important;overflow:visible!important}main{max-width:none!important;width:auto!important;min-height:0!important;box-sizing:border-box;padding:12px!important}body{margin:0!important;background:transparent!important}main>h1,main>header>h1{font-size:18px}section[data-shell-auth-verified]{display:none!important}.accounting-sidebar,#salaryNavToggle,#salarySubmenu{display:none!important}.accounting-shell{display:block!important}#accountingWorkspace:not([hidden]){display:block!important}#accountingWorkspace>*{min-width:0}body>header>a[href="../index.html"]{display:none}}';
  child.head.append(style);
+ // The persistent dashboard supplies the page title and Home navigation.
+ // Keep each module's identity/status, warnings, form headings, print layout and
+ // independently authorized controls; hide only duplicate standalone chrome.
+ const chrome=child.createElement('style');
+ chrome.textContent='@media screen{body{padding:0!important;max-width:none!important;width:auto!important}main{padding:4px 0 12px!important;margin:0!important}main>h1,main>header>h1{display:none!important}main>header{margin:0 0 8px!important;padding:6px 8px!important;background:transparent!important;color:inherit!important;border:0!important;box-shadow:none!important}main>header:has(>h1):not(:has(>p,>div,>button,>section)){display:none!important}main>p[data-shell-home-only],main>header>a[data-shell-home-only]{display:none!important}}';
+ child.head.append(chrome);
+ for(const link of child.querySelectorAll('main>header>a[href],main>p>a[href]')){
+  const destination=new URL(link.href);
+  if(destination.origin!==location.origin||!(destination.pathname===new URL('./index.html',location.href).pathname||destination.pathname===new URL('./',location.href).pathname))continue;
+  if(link.parentElement.tagName==='HEADER')link.setAttribute('data-shell-home-only','');
+  else if(link.parentElement.children.length===1&&link.parentElement.textContent.trim()===link.textContent.trim())link.parentElement.setAttribute('data-shell-home-only','');
+ }
  const password=child.getElementById('password'),panel=password?.closest('section');
  const file=url.pathname.split('/').at(-1);
  const readiness={
@@ -136,13 +150,19 @@ function workspaceActiveLink(link){
  for(const item of document.querySelectorAll('[data-school-module][aria-current]'))item.removeAttribute('aria-current');
  link.setAttribute('aria-current','page');
  const sidebarLink=[...$('schoolModuleNavigation').querySelectorAll('[data-school-module]')].find(a=>a.getAttribute('href')===link.getAttribute('href'));
- if(sidebarLink){sidebarLink.setAttribute('aria-current','page');for(let el=sidebarLink.parentElement;el&&el!==$('schoolModuleNavigation');el=el.parentElement)if(el.tagName==='DETAILS')el.open=true;}
+ if(sidebarLink){
+  sidebarLink.setAttribute('aria-current','page');
+  // Match the V46 accordion: the selected topic stays expanded.
+  const nav=$('schoolModuleNavigation');
+  for(const group of nav.querySelectorAll(':scope > details'))group.open=group.contains(sidebarLink);
+  for(let el=sidebarLink.parentElement;el&&el!==nav;el=el.parentElement)if(el.tagName==='DETAILS')el.open=true;
+ }
  const label=sidebarLink||link;
  $('moduleWorkspaceTitle').textContent=(label.querySelector('strong')?.textContent||label.textContent).trim().replace(/\s+/g,' ').slice(0,120);
 }
 function showWorkspace(destination,link,member){
  if(verified!==member||!workspaceRouteAllowed(destination,member))throw Error('Invalid school workspace route');
- workspaceActiveLink(link);stopWorkObserver();workspace.hidden=false;document.body.classList.add('module-workspace-open');
+ workspaceActiveLink(link);stopWorkObserver();workspace.hidden=false;document.body.classList.add('module-workspace-open');setMobileMenu(false);
  $('moduleWorkspaceStatus').textContent='सम्बन्धित कार्यक्षेत्र खुल्दैछ…';
  const previous=workspaceDestination;workspaceDestination=destination;workspaceMember=member;
  // Finance and assessment submenu anchors retain a single loaded module and its form state.
@@ -173,14 +193,15 @@ function showWorkspace(destination,link,member){
      if(target.disabled)return;
      event.preventDefault();event.stopImmediatePropagation();$('dashboardLogout').click();return;
     }
-    if(target.tagName!=='A'||target.hasAttribute('download')||target.target==='_blank'||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+    if(target.tagName!=='A'||target.hasAttribute('download'))return;
     const next=new URL(target.href);
     if(next.origin!==location.origin||next.protocol!==location.protocol)return;
     if(next.pathname===new URL('./index.html',location.href).pathname||next.pathname===new URL('./',location.href).pathname){event.preventDefault();closeWorkspace({scroll:true});return;}
-    if(next.pathname===url.pathname)return;
     if(!next.searchParams.has('schoolId'))next.searchParams.set('schoolId',member.schoolId);
-    if(!workspaceRouteAllowed(next,member)){event.preventDefault();$('moduleWorkspaceStatus').textContent='यो कार्यक्षेत्र खोल्ने अनुमति छैन।';return;}
+    // Same-origin school topics may never create a second tab or change
+    // school scope, even if a standalone link has target=_blank.
     event.preventDefault();
+    if(!workspaceRouteAllowed(next,member)){$('moduleWorkspaceStatus').textContent='यो कार्यक्षेत्र खोल्ने अनुमति छैन।';return;}
     try{
      if(await expireIdle()||workspaceFrame!==frame||verified!==member)return;
      const session=await verifySchoolSession({schoolId:member.schoolId,uid:member.uid,readDocument});
@@ -188,10 +209,18 @@ function showWorkspace(destination,link,member){
      if(session.role!==member.role)throw Error('School membership changed');
      if(member.role==='teacher')member.duties=await currentTeacherDuties(member);
      if(workspaceFrame!==frame||verified!==member||auth?.currentUser?.uid!==member.uid)return;
-     if(!workspaceRouteAllowed(next,member))throw Error('Module assignment changed');
-     workspaceResizeCleanup?.();workspaceResizeCleanup=null;
-      waitForWorkspace(frame);frame.src=next.href;
-      window.scrollTo(0,0);if(matchMedia('(max-width:850px)').matches)workspace.scrollIntoView({block:'start'});
+     const selected=workspaceLinkForURL(next,member);
+     if(!selected)throw Error('Module assignment changed');
+     if(next.pathname===url.pathname&&next.search===url.search){
+      // Preserve the form on an authorized in-module anchor. A hash-only
+      // control is not a new page and must not destroy unsaved input.
+      frame.contentWindow.location.hash=next.hash;
+      if(next.hash)frame.contentDocument.getElementById(next.hash.slice(1))?.scrollIntoView({block:'start'});
+      workspaceDestination=next;
+      if(new URL(selected.getAttribute('href'),location.href).hash===next.hash)workspaceActiveLink(selected);
+      return;
+     }
+     showWorkspace(next,selected,member);
     }catch{if(workspaceFrame===frame){closeWorkspace({scroll:true});message('विद्यालयको अनुमति पुनः प्रमाणित गर्नुहोस्।');}}
    },true);
    const activity=()=>{if(verified===member&&touchSchoolActivity()){lastActivity=Date.now();}else void expireIdle();};
@@ -200,11 +229,12 @@ function showWorkspace(destination,link,member){
   }catch{closeWorkspace({scroll:true});message('कार्य क्षेत्र खोल्न मिलेन। फेरि प्रयास गर्नुहोस्।');}
  });
  frame.src=destination.href;$('moduleWorkspaceFrameHost').replaceChildren(frame);
- if(matchMedia('(max-width:850px)').matches)workspace.scrollIntoView({block:'start'});else window.scrollTo(0,0);
+ window.scrollTo(0,0);
 }
 $('moduleWorkspaceHome').onclick=()=>closeWorkspace({scroll:true});
-$('moduleWorkspaceMenu').onclick=()=>{$('verifiedSidebar').scrollIntoView({block:'start'});};
+$('moduleWorkspaceMenu').onclick=()=>{if(matchMedia('(max-width:700px)').matches)setMobileMenu(!$('verifiedSidebar').classList.contains('mobile-menu-open'));else $('verifiedSidebar').scrollIntoView({block:'start'});};
 document.querySelector('.portal-home').addEventListener('click',event=>{event.preventDefault();closeWorkspace({scroll:true});});
+$('verifiedSidebar').querySelector('a[href="#dashboardHelp"]').addEventListener('click',event=>{if(workspace.hidden)return;event.preventDefault();closeWorkspace();const help=$('dashboardHelp');help.open=true;help.scrollIntoView({block:'start'});});
 
 const activityGate=createActivityGate();
 let activityRequest=0,workRequest=0,workSession=null,sessionStartedAt=null,workObserver=null;
