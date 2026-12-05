@@ -1,6 +1,6 @@
 // Local synthetic workflow only. No production report or payment permission.
 import {directCommonLedgerWorkbook} from './finance-browser-common-ledger-reports.mjs';
-const labels={summary:'आय व्यय',trial:'Trial Balance',budget:'बजेट खाता',funding:'स्रोतगत खर्च',bank:'बैंक निकास',vouchers:'गोश्वारा भौचर',outstanding:'बाँकी कोष',ledger:'खातागत हिसाब'};
+const labels={summary:'आय व्यय',trial:'Trial Balance',budget:'बजेट खाता',funding:'स्रोतगत खर्च',bank:'बैंक निकास',vouchers:'गोश्वारा भौचर',outstanding:'बाँकी कोष',ledger:'खातागत हिसाब',monthly:'महिनागत तलब तथा कोष मिलान'};
 export function mountCommonLedgerDemo({root,client,verifiedSession,loadSnapshot,loadSelection}){
  const d=root.ownerDocument,w=d.defaultView;
  if(w.location.protocol!=='http:'||w.location.hostname!=='127.0.0.1')throw Error('Local demo only');
