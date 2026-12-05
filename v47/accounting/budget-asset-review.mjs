@@ -20,7 +20,7 @@ export function budgetReleaseReview({schoolId,fiscalYear,authorities,requests,re
  const aa=new Map(),rr=new Map(),dd=new Map(),codes=new Set(),bankRefs=new Set();
  let budgetPaisa=0,requestedPaisa=0,releasedPaisa=0;
  for(const a of authorities){
-  if(!fields(a,'id,date,letterRef,issuer,subheading,code,title,annualPaisa,federal,province,local,other')||![a.id,a.letterRef,a.issuer,a.subheading,a.title].every(str)||!/^\d{5}$/.test(a.code)||!inYear(a.date,fiscalYear)||!pos(a.annualPaisa)||!sources.every(k=>int(a[k]))||aa.has(a.id))fail();
+  if(!fields(a,'id,date,letterRef,issuer,subheading,code,title,annualPaisa,federal,province,local,other')||![a.id,a.letterRef,a.issuer,a.subheading,a.title].every(str)||typeof a.code!=='string'||!/^\d{5}$/.test(a.code)||!inYear(a.date,fiscalYear)||!pos(a.annualPaisa)||!sources.every(k=>int(a[k]))||aa.has(a.id))fail();
   const key=JSON.stringify([a.subheading,a.code]);if(codes.has(key)||sources.reduce((n,k)=>add(n,a[k]),0)!==a.annualPaisa)fail();codes.add(key);
   budgetPaisa=add(budgetPaisa,a.annualPaisa);
   aa.set(a.id,{...a,requested:Object.fromEntries(sources.map(k=>[k,0])),released:Object.fromEntries(sources.map(k=>[k,0]))});
@@ -34,8 +34,8 @@ export function budgetReleaseReview({schoolId,fiscalYear,authorities,requests,re
  for(const d of releases){
   if(!fields(d,'id,date,requestId,letterRef,bankReference,amountPaisa,remarks')||![d.id,d.requestId,d.letterRef,d.bankReference].every(str)||!opt(d.remarks)||!inYear(d.date,fiscalYear)||!pos(d.amountPaisa)||dd.has(d.id))fail();
   const r=rr.get(d.requestId);if(!r||d.date<r.date||d.amountPaisa>r.amountPaisa-r.releasedPaisa)fail();
-  // Same evidence can contain several codes, but cannot be repeated for one request.
-  const key=JSON.stringify([d.requestId,d.bankReference]);if(bankRefs.has(key))fail();bankRefs.add(key);
+  // One bank reference may cover distinct allocations, not repeat the same allocation/source.
+  const key=JSON.stringify([r.authorityId,r.source,d.bankReference]);if(bankRefs.has(key))fail();bankRefs.add(key);
   const a=aa.get(r.authorityId);r.releasedPaisa=add(r.releasedPaisa,d.amountPaisa);a.released[r.source]=add(a.released[r.source],d.amountPaisa);releasedPaisa=add(releasedPaisa,d.amountPaisa);
   dd.set(d.id,{...d,code:r.code,title:r.title,subheading:r.subheading,source:r.source,period:r.period,requestLetter:r.letterRef});
  }
@@ -45,10 +45,10 @@ export function propertyReview({schoolId,fiscalYear,properties}){
  if(!scopeOK(schoolId,fiscalYear)||!bounded(properties))fail();
  const ids=new Set(),parcels=new Set();let totalPaisa=0;
  const rows=properties.map(p=>{
-  if(!fields(p,'id,district,municipality,ward,mapSheet,parcel,landArea,landType,owner,certificate,acquiredDate,landPaisa,footprint,buildingArea,buildingType,constructionDate,buildingPaisa,revaluationDate,revaluationPaisa,remarks')||![p.id,p.district,p.municipality,p.ward,p.mapSheet,p.parcel,p.landArea,p.landType,p.owner,p.certificate].every(str)||!dateSyntax(p.acquiredDate)||p.acquiredDate.slice(0,4)>String(Number(fiscalYear.slice(0,4))+1)||!int(p.landPaisa)||!int(p.buildingPaisa)||![p.footprint,p.buildingArea,p.buildingType,p.remarks].every(opt)||ids.has(p.id))fail();
-  if(p.buildingType){if(!str(p.footprint)||!str(p.buildingArea)||!dateSyntax(p.constructionDate)||p.constructionDate<p.acquiredDate||p.constructionDate.slice(0,4)>String(Number(fiscalYear.slice(0,4))+1))fail();}
+  if(!fields(p,'id,district,municipality,ward,mapSheet,parcel,landArea,landType,owner,certificate,acquiredDate,landPaisa,footprint,buildingArea,buildingType,constructionDate,buildingPaisa,revaluationDate,revaluationPaisa,remarks')||![p.id,p.district,p.municipality,p.ward,p.mapSheet,p.parcel,p.landArea,p.landType,p.owner,p.certificate].every(str)||!dateSyntax(p.acquiredDate)||p.acquiredDate>String(Number(fiscalYear.slice(0,4))+1)+'-03-32'||!int(p.landPaisa)||!int(p.buildingPaisa)||![p.footprint,p.buildingArea,p.buildingType,p.remarks].every(opt)||ids.has(p.id))fail();
+  if(p.buildingType){if(!str(p.footprint)||!str(p.buildingArea)||!dateSyntax(p.constructionDate)||p.constructionDate<p.acquiredDate||p.constructionDate>String(Number(fiscalYear.slice(0,4))+1)+'-03-32')fail();}
   else if(p.footprint||p.buildingArea||p.constructionDate||p.buildingPaisa!==0)fail();
-  if(p.revaluationDate){if(!dateSyntax(p.revaluationDate)||p.revaluationDate<(p.constructionDate||p.acquiredDate)||p.revaluationDate.slice(0,4)>String(Number(fiscalYear.slice(0,4))+1)||!int(p.revaluationPaisa))fail();}
+  if(p.revaluationDate){if(!dateSyntax(p.revaluationDate)||p.revaluationDate<(p.constructionDate||p.acquiredDate)||p.revaluationDate>String(Number(fiscalYear.slice(0,4))+1)+'-03-32'||!int(p.revaluationPaisa))fail();}
   else if(p.revaluationPaisa!==null)fail();
   const key=JSON.stringify([p.district,p.municipality,p.ward,p.mapSheet,p.parcel]);if(parcels.has(key))fail();parcels.add(key);ids.add(p.id);
   const costPaisa=add(p.landPaisa,p.buildingPaisa);totalPaisa=add(totalPaisa,costPaisa);
