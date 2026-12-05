@@ -4,6 +4,7 @@
 // owner decision and live operational evidence before supplying authorize.
 // Never expose this function or authorize to a browser/HTTP request.
 import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {verifyGithubPublicationApproval} from './server-github-publication-approval-request.mjs';
 import {preflightGithubApprovedPublication} from './server-github-publication-preflight.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
@@ -16,7 +17,11 @@ const project='smss-exam-portal-v47';
 const repository='Babu3211/School-Exam-Portal',branch='smss-v47-multischool-work';
 const workflow=repository+'/.github/workflows/v47-exact-publication.yml@refs/heads/'+branch;
 const hex=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
-const rulesBlob='089874e0e441a5555de2d1142e7a180841faf6d7';
+// Exact bytes from the checked-out invocation. The trusted host must also
+// independently verify the reviewed parent's Rules blob and the deployed
+// Rules blob; a local candidate is NOT proof of live activation.
+const rulesBytes=readFileSync(new URL('./firestore.rules',import.meta.url));
+const rulesBlob=createHash('sha1').update('blob '+rulesBytes.length+'\0').update(rulesBytes).digest('hex');
 export function verifyExactOperatorContext({request,context,receipt,approvalDigest,now}){
  if(!context||context.GITHUB_ACTIONS!=='true'||context.GITHUB_REPOSITORY!==repository||
     context.GITHUB_REF!=='refs/heads/'+branch||context.GITHUB_WORKFLOW_REF!==workflow||
@@ -31,7 +36,7 @@ export function verifyExactOperatorContext({request,context,receipt,approvalDige
  if(!receipt||receipt.projectId!==project||receipt.approvalDigest!==approvalDigest||
     receipt.runId!==context.GITHUB_RUN_ID||receipt.invocationCommit!==context.GITHUB_SHA||
     receipt.reviewedParent!==request.reviewedCommit||receipt.currentBranchHead!==context.GITHUB_SHA||
-    receipt.deployedRulesBlob!==rulesBlob||receipt.ownerDecisionVerified!==true||
+    receipt.reviewedRulesBlob!==rulesBlob||receipt.deployedRulesBlob!==rulesBlob||receipt.ownerDecisionVerified!==true||
     receipt.operatorIdentityVerified!==true||receipt.backupRestoreVerified!==true||
     receipt.liveQuotaVerified!==true||receipt.sparkPlanVerified!==true||
     typeof receipt.verifiedAt!=='string'||!Number.isFinite(Date.parse(receipt.verifiedAt))||
