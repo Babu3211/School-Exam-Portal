@@ -35,3 +35,5 @@ jobs:
           node v47/diagnostics/check-teacher-draft-metadata.mjs
 
 # Post-freeze cutover checkpoint: independent source parity 46681113355 / 143571312151. Refresh existing verification only; no publication or production deployment.
+
+# 2026-12-05 release blocker follow-up: refresh projected draft and settings counts after the verified Save presentation deployment. Read-only; no marks, settings, Rules or Hosting changes.
