@@ -188,6 +188,7 @@ jobs:
           root=$(find "$HOME" -maxdepth 2 -name TRAINING_LOGIN.txt -type f -printf '%h\n' | head -1)
           test -n "$root"
           echo "SMSS_TRAINING_ROOT=$root" >> "$GITHUB_ENV"
+          export SMSS_TRAINING_ROOT="$root"
           # Keep emulator and server inside this job.
           cat > "$RUNNER_TEMP/record-scroll.py" <<'TRAINING_RECORD'
           #!/usr/bin/env python3
