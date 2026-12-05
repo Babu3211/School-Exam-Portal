@@ -31,3 +31,5 @@ jobs:
           set -euo pipefail
           test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
           node v47/diagnostics/check-class5-subject-catalogue.mjs
+
+# Verify stable original class-record lineage and recorded denominators, without inferring an alias or creating Settings.
