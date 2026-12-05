@@ -13,6 +13,9 @@ const no=patch=>assert.throws(()=>reviewCommonChartRows({...input,...patch}));
 no({mappingRows:[...mappingRows,mappingRows[0]]});no({mappingRows:mappingRows.slice(1)});no({mappingRows:mappingRows.map((r,i)=>i===0?[...r.slice(0,2),1,...r.slice(3)]:r)});
 no({mappingRows:mappingRows.map((r,i)=>i===2?[r[0],'salary',...r.slice(2)]:r)});no({budgetRows:[...budgetRows,budgetRows[0]]});no({budgetRows:[['salary','00001','grant',1000001,'synthetic allocation']]});no({budgetRows:[...budgetRows,['salary','00002','grant',0,'unused']]});no({classificationReference:''});
 const templates=commonChartSetupTemplates(year);assert.equal(templates.files.length,3);
+assert.ok(templates.files[1].filename.endsWith('budget-rupees.xlsx'));
+assert.ok(new TextDecoder().decode(await templates.files[1].blob.arrayBuffer()).includes('availableRupees'));
+assert.match(templates.instructions,/up to two decimal places/);
 for(const x of templates.files){const bytes=new Uint8Array(await x.blob.arrayBuffer());assert.deepEqual([...bytes.slice(0,4)],[80,75,3,4]);assert.ok(x.filename.includes(scope.schoolId));}
 assert.ok(!new TextDecoder().decode(await templates.files[0].blob.arrayBuffer()).includes('00001</t>'));assert.equal(templates.officialMappingVerified,false);
 console.log('PASS school chart review templates and strict mapping/budget rows, cumulative available budget, unknown roles and invalid types refused; no code certification or writes');

@@ -32,3 +32,6 @@ CI 47260379717 passed the corrected XLSX parser checks. Added local-only chart r
 
 ## Monthly selected-payroll reconciliation (2026-12-05)
 Added a ninth local-only XLSX report using validated common-ledger voucher movement dates, not staff salary periods. It reconciles salary expense, net bank outflow, new and settled fund liabilities, fund bank outflow and selected cumulative outstanding amounts. It displays only represented transaction months and explicitly does not infer ordinary monthly income/expense or completeness from aggregate totals. Synthetic cross-month, no-remittance, reversed selection and OOXML checks added. CI pending; no actual posting, Hosting, Rules, grants or real data changes.
+
+## Budget Excel amount-unit usability
+New local chart template explicitly uses `availableRupees`, supports at most two decimal places and converts to integer paisa exactly. Legacy `availablePaisa` files remain accepted only with their exact header and integer amount. Invalid, negative, exponent, oversize and over-budget amounts fail; no guessed unit, no default economic codes, no official chart certification. Local review only. CI pending.
