@@ -55,8 +55,8 @@ export function sourceReportReview({projection,allocations,from,to}){
 }
 export function sourceReportWorkbook(input){
  const r=sourceReportReview(input);if(!r.complete)fail('सबै आय र व्ययको स्रोत रुजु गर्नुहोस्।');
- const headers=['प्रकार','खाता','शीर्षक संकेत','स्रोत',...r.months.map(m=>m.name+' ('+m.id+')'),'जम्मा रु.'],w=headers.length,pad=a=>[...a,...Array(w-a.length).fill('')];
+ const headers=['प्रकार','खाता','शीर्षक संकेत','स्रोत',...r.months.map(m=>m.name+' ('+m.id+')'),'जम्मा रु.'],w=Math.max(7,headers.length),pad=a=>[...a,...Array(w-a.length).fill('')];
  const rows=r.rows.map(g=>[g.kind==='income'?'आय':'व्यय',g.name,g.economicCode,g.fundingSource,...g.amounts.map(n=>n/100),g.amounts.reduce(add,0)/100]);
  const detail=r.selected.flatMap(e=>e.allocations.map(a=>pad([e.draftId,e.date,e.name,a.economicCode,a.fundingSource,a.amountPaisa/100,a.evidenceReference])));
- return {...flags,blob:excelWorkbook(pad(['स्रोतगत आय व्यय — नमुना रुजु, आधिकारिक फाराम होइन']),[pad(['विद्यालय',r.schoolId,'आ.व.',r.fiscalYear,'मिति सम्म',r.asOf]),headers,...rows,pad(['कुल आय रु.',r.totals.income/100,'कुल व्यय रु.',r.totals.expense/100,'फरक रु.',(r.totals.income-r.totals.expense)/100]),pad(['भौचरगत स्रोत प्रमाण (अप्रमाणित)']),pad(['भौचर नं.','मिति','खाता','शीर्षक संकेत','स्रोत','रकम रु.','प्रमाण']),...detail,pad(['मूल खाता रकमसँग रुजु मात्र; स्रोत, सरकारी छपाइ र अवधि बन्द पुष्टि बाँकी।'])],{sheetName:'SourceReview'}),filename:'preview-source-report.xlsx'};
+ return {...flags,blob:excelWorkbook(pad(['स्रोतगत आय व्यय — नमुना रुजु, आधिकारिक फाराम होइन']),[pad(['विद्यालय',r.schoolId,'आ.व.',r.fiscalYear,'मिति सम्म',r.asOf]),pad(headers),...rows.map(pad),pad(['कुल आय रु.',r.totals.income/100,'कुल व्यय रु.',r.totals.expense/100,'फरक रु.',(r.totals.income-r.totals.expense)/100]),pad(['भौचरगत स्रोत प्रमाण (अप्रमाणित)']),pad(['भौचर नं.','मिति','खाता','शीर्षक संकेत','स्रोत','रकम रु.','प्रमाण']),...detail,pad(['मूल खाता रकमसँग रुजु मात्र; स्रोत, सरकारी छपाइ र अवधि बन्द पुष्टि बाँकी।'])],{sheetName:'SourceReview'}),filename:'preview-source-report.xlsx'};
 }
