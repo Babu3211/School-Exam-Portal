@@ -1,0 +1,636 @@
+name: V46 practical full scroll recapture (sample only)
+on:
+  push:
+    branches: ['training/v46-iemis-recording-preflight']
+    paths: ['.github/workflows/v46-practical-full-scroll.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-scroll:
+    if: github.ref == 'refs/heads/training/v46-iemis-recording-preflight'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated browser recorder
+        run: |
+          mkdir -p "$RUNNER_TEMP/training-public-output"
+          python3 -m venv "$RUNNER_TEMP/recording-venv"
+          "$RUNNER_TEMP/recording-venv/bin/pip" install playwright==1.51.0
+          "$RUNNER_TEMP/recording-venv/bin/python" -m playwright install --with-deps chromium
+          sudo apt-get install -y xvfb ffmpeg fonts-noto-core
+      - name: Prepare original V46 local training source
+        run: |
+          umask 077
+          cat > "$RUNNER_TEMP/prepare-training.sh" <<'TRAINING_SETUP'
+          (
+          set -eu
+          umask 077
+          mkdir -p "$HOME/v46-training-setup"
+          cd "$HOME/v46-training-setup"
+          python3 - <<'SMSS_SETUP_PY'
+          import base64, hashlib, io, zipfile, pathlib
+          payload = '''UEsDBBQAAAAIAPh6hF22OZRJJA4AAIwgAAAVAAAAc2V0dXBfdjQ2X3RyYWluaW5nLnB5pVpbd9u4
+          EX73r8AiDyZjirJ8X2qVrmIriRvHUi2le3rilAciQYkxRXIJ0LLi5nf1vb+sMwBIUbaS7SV7LFHA
+          YDAYzHxz4b74qV2Koj2N0zZP70m+kvMsPdyhlF5lAUtaWZqsyF+PTogsWJzG6YwILsvcJdf8nhck
+          5HmSrQTJChJkqWSBFCQvsrAMZJyl5E1c8CkT3AV+O/EizwpJcibnSTx1iOSLPIoT7pBMOESs4KOA
+          H19EljpkzoSmEjwouESCeSnjBL7LKewQcIFjWXDHpUPKIgFit+C/l1zAbxkvgJNkheY/lzJ3BS9A
+          YlgTz1KW7Lzujwc9I4s7gm/L95Ha923gI7Lknlu2m7OCp3JndDP88+B80qMhX2QtsRCidX900qp0
+          QnfOhx8+XMJ8dHS0v8/22QELOkfR8XFwGJ12pvssDA86ZycsOpuGxyfs7IjuvL4avu7RTnjMpifT
+          8OfgLOwwHp6ddaaHB9OD0yDq/BycnvFgenx23DmmKMKF//Hyokffn5Tjq8Xvs/37387lefl1KR/e
+          f32T/+VDeXJAdxTJMwlbLFzEKd3pj0b+aHgzcfofJ+/008Vr/f3uo3m4Gr5VD72z07NDBz6O8OMY
+          P07w43Qn5BEpytRixUw4L1/eLW2vcS1uPRXMeXDXmxQl11R6IZgMC7ifpQG3hJMloZNy4LBD4F8c
+          EeEGWZlKCybsn3odj8ARBCc3MAa3OiiKrLDoOCuLgJNZyYqQRAzuLfQI3YM1n7zT/c+2YgZ2UxYp
+          MDRbWmYvp6MlSdDCfTRKPyo4t/DJyLGM5dxYl6u/LJswQYSexn/CBacJLYt2Dk7dffivQx3FQTNf
+          slgq3oqtg7pxwJazNBS9zsG+2ScCx/FJnMIh0xmoQxPY611AIbjUzbMkARFiQdJMkuss5dsVM1iU
+          CZPAlT/Ekoddou6AcDPsJtmM2jV3WazWWz09N/gdk9wHiVKu3HnLWR3cOitlr2N7Wt01O/4Q8FyS
+          4VhJ5iGhKxLOc6tjrue5+JFGHaKA4hE/v5EwDtWZBbizpFq54LfB3BfKCKwiy6pry3v4o03hYviD
+          O5eLhJqtlr0czICF/nQlubDsytoMzrhizjrWlE6TbAp2JGRhJTy1YJ1tuzwNshDQYG9Kb/fpHg66
+          c/4QxjMAGwuMFH15rcdt14IIqsUlYcb1JS7wEGCk9zFf8pC8jSXB7btw0izPYUSwiCcrc12iB/u6
+          IdeiVEObvkQNxD7OuOyXcu7Q9ZC5RhyubMSpyf4DfgjlIBgg9HOm9VyTc2OBZg/EUTzr7cK3kCQy
+          oeHcjO4h7rthuciFFcaBtFgev+crA7k1jt3xFXUYCH2RLWCoR5UTzzMhKfrYF5DmMuwZvHZYnsMv
+          2vE6B4dHxyenZz97Sz71Km5qLbXtPdrVdiKcFHTgApbB3W8X9Pbx09+/fX55+6276yRsMQ0ZWXj6
+          aA4gHkJXr1ObV4oIts0gqshotFIWTAVMtAuUClz3e5dCjFz9iw+X1zoi7O5V0WFvl4Jc2yiqSc0V
+          kLC6CNBRD7QhY5bEX3k/z63NE9tK3T1jK3Atue2E017zhtVgd3e7vAi68LcX7d6mW4zQYsoCMUR7
+          7XaNL95jHaG+UefxMYwFmyb8N1bgxQm4wpJ/+2Z3a57PbNAKp04Trx5NoFOLnqsBjOc+FnAHwL7/
+          BypxaAnZxKixgtrOBoOmxp5w/p8V9XSD/0dp5vwvyHsAZCLnnCBroF3neVMGIhQYmwREAg4hCrCn
+          CJGRA6NBUuIzYWiwszh1tziQ9cs0C1fWn7xb8envrz6/tP/0yt51it3bzi9hfA84t0p4j+aZiNH4
+          vSh+gIg1zaTMFt5x/tAt4tlcep19ePzaUpjuHXSOTo/ODk+OTrtTFtzNCnC40HsRRdFReNQNsgRC
+          zYvTfcjC9oFTEfLC6+QPgL0JhJEXwdEZOzwwE62ChXEpvBNgn0OGBqfBXYnaL4JsFjKJfdI5gKF+
+          AabQzbM4lbAOMt9UCi+FIExfIbJPbvqX15fXb8k/yLj/YXQ1IBf9SR9+XQ3P+1dkeH31t1/acOJX
+          u2uIcKKEzdAG3Ms/RovXoEbCE76AjRVGRHjsGiHWGQ4dfxiPyeCBLcgIEBpC6b/+ien7L22Rs/QV
+          QPd3COozVJS1UJQDcStXxDr1/fl4v3NClWWso94L0k9XYCMLYz5zyMxaGKzCZkGQxOmdIJBUE2Ob
+          oWPOkyQZREF3nV41T/UdERyD81rW3F0WkPP4kj9IcCcVtUGSHi1l1DozB6oyhKiCC8hWEy40/Msq
+          SVAstjMAjVRgqyQHLcitdzZ4yMGD4fi4AVH5N6kWNa9vQ2xZn7naxIE/e8thdoKECUHesTRMeGE1
+          Shx3DOE54e8mk9GNLogMkUmSMIHiaejP4aS8EJB0JlEj48SfwKkmsOg5gySyBdAniywBE0qhBELV
+          NRLJLYuAHKy1NeZBCedbtUbgggEE7wgiesTKRLZEEZBdXLnbRYyJ8+YQ2S1TTIDA78Fo+Po3v2fJ
+          rirphNfVGPKjZRVhvJg1yUImmafyLa8mQZ9/TlPNGkhuEvwIf7dMVgGILMV3JvRe7fZyuXRnkPDK
+          OIBqaAGiFWyxcUwleZcss+IOEOn5RDb9UguLQAUqxvjVgruodQ7Fx6LFtGPqseaNljlcIya/a0vR
+          yTd6uNWoX0DABRgYeoIFthFyNJF8AZ9f2D2jm8WMyuRVJe8u53Ewt8xqe5sPmbk9ShaxEGD+cI0Q
+          q1mS6NotWZEpBxE4VqM6DNdSqQQVRfpvSl7b21oT6lxBuOWCiTtrP9s/PTUlDGDJZhOhamq4i7sQ
+          nyFqc4hrPbpRjVMnjIuNhe48W0Beb2u+mJNpnNKgR7swgizjwuT+eQGxyKKjIr6HZFHZAeB2wD3q
+          4EKILqWYq9J7g/4iW6ZJxlTkzmMw6JA0ShMLwY9gy8emzziwIpjH99zIpVe4UJO5s690XTNvdmJc
+          +JnlUEhFtDJtDAkogTsD8nKK5t1+zabl4UGn0x4H8yxLWhieWjo8tfUO7UfdYYG0pq44oYhWJXkR
+          OEY2V+1Fl1OqZkIhPWNrQZav8FrALSxcAFP2WmjTKNLLDS/FQUZr40WjWvDFVOdEzRmlXyhOxfpG
+          y4KPIK15UDahV7kpuLDqKEnxqeN93lhuPENNYjUh47TkTylYurIetJu5LrhXG46JUqkxtdTGRhwy
+          qvaMBR7MUuP1kLKirQ5HPyrwrO4awoQsVg1Q0OFDyB6a4xdIh/DA1ku991NxN/fzcJ0xYd1VE7oz
+          xB9iIf3srmFq1T+eCL6p5koA05j7L/mtLzxyIdoWgH1KPVrS2prUBpumBAb3PVOCKeNizaYEVkQm
+          xdadUkAowky/VKVxFWzCzUA1oXJwiP2YC2fFalfUvVNiytrNStFtltSP63SGeo9UZzSewY7201Tn
+          m0OrdpBAcizA8FsV0V6zZFIcqLcOas7mRt9dUQU0KFHK6Q8pKwgGUigjZojhPyKvgBrIyxgpeaqy
+          SOq9YWAsMIxhIuEjrbMPGI28iSp7lMKsdfan+tLYdKB2MwNrtCG0dg0km5WAsXds9gcLHyn6Ohzg
+          eR9WtxzgOBq4tXAOBQvByg7PjCem38yuT2zOwq41gC/nkKMalloUx8Dy85n/nFHwRWzngxOaDU/v
+          e6o7A9EQnuMiSyszv4hFgN3YOJ1z1EpIoGwMwdKhdIKUHywdU437tT0LLiVWky75CFaObZ56CkOQ
+          W4fyO415b4fDt1cDH+L51eV5f3I5vPbPbwYXg+vJZf9qDDp9c3kzwHP5k+H7wXVz4Hx4/ebyLYwY
+          HudXw48XvqkecPjpgPo9vngPK28G9bjtwZndPMutOwdbsLVO3DKHZJHDxT/h5FWdqO07r6drUZWz
+          DT58vOpPhjf+u+EYqCL6nRJfLRtPUMYfLancEQ92CTaGfQAwsWZicKnzKswLYiiWsQG1RqAKLoiE
+          6CyepwbY8P9kcj6ToMFTqwWFAivDWFY/Iqx6nNr7Wordr52j5pgqlH7tHNLPTrAMVbbhoNXBXwWz
+          QkC6E/bMmyFXZnc89SHTwNBldc7sPcr6nZ9odTmfVM3rVwWuP+qPx78Nby7o517FS5EC/vSMl2+2
+          y6tYUBVsRRb0Gq87Rmr6E/aM9WrMgf0F1LyAtm18S9CuTkftBvZ6uqONukF7hwfVClsjLM4Yj6hL
+          XRzTuESd9Y5P8Oy56oA2xKQJzoOPvCiaJxhPLoYfTRW98Upg/RJjnTyrNxmds327u56tEup6bt0M
+          16ahq4LnqPK9S24gbn1vgP2X1658kJu4SycVtqp3laoZdZsOoEpJvLqb9St2EKAodiXo9jYdmXvH
+          d0aVDezR27SR6rwgY6ymiQ6iBEFT6F4FikWsBrg5uKmGOPABTap6HKmK/KoqD+11a8N0z8EbAuUB
+          9QTmyGGvWcpP5piSwwGwmlcCFZtvYarqxnZqdirFBLksU/ZjrQEmBFlFDy0GMxN7fU7j/7ep7lXV
+          raybQf/ib7fpEGwbi644hONkf70+J+fzIlvE5cJ7XuHiC8P2/6r7i8wUh6g5wBrdblR5UUXmVu3K
+          GFJzXgBQwM2g97nA1lRCuImq3FUQ6QLPZv9J519A/hzEKuNXl6D172NtiSpfU0S4Z7JBVfhBkonq
+          pUxF0FBwFrhGWsmtzc3UJPqRVZc1x2sK8wqt4akTTTV4yOFOQ738LsZXg/UisEW3EgiycN/HXMT3
+          ez3q+1i6+z71ak/XtfxOY7P3fDXNII5fYquzKHPp1RYyqf8XAP2CyqUbKwfqC7UMCTNfL4P4NBoN
+          LqAy5Q76Rk+shKtByO7iM76qxJeC/wZQSwMEFAAAAAgA+HqEXZVX6gKyAwAAkAcAABEAAABzZWVk
+          X3RyYWluaW5nLmNqc4VU74/aOBD9zl/hlSo5UVnf7al3XYHSO9qy7VbbpSLQfkCImmQCLk6cs53d
+          5Vj+944dwg9d2xUIYXvezHszz05UYSzJDImIhn8roSGghUqhkxkadluJP96IQljBpfgPemW5PY7N
+          8HfODZzzNBfFb7wsj2ALsL3KLn8JwPNTxBUGGKs0tMmVAJl+5rKCX6XIGsAhT6nVN0jsdRrRFHJ1
+          bnJjzu9e/HVuNUctxYJ2WyILMCwBYxgUd+zdm5vB+O3s03Dwof9mdBZF+xzk8bFFCDkOvroe9l/3
+          4v6sNx69n/U/jm96o8Fw9n4QOyS9+OMl+x0/F53Ll5cv6E8SxAjpPwH+swGfHaPjj3E8Gw1717fX
+          t+9mn3px/GUwfBsSu9TqnvS1VjqgNyrhkkBeSY7NIYZnYNckWUKyIhkXElLXr5PJBpu96C2ecbMu
+          EpJVRWKFKkiOrQvCTYvUPXaTi3YTDsJuvZnOo+MR4n4TXgkcxv/mUI8Qp0H4PRd1UpZo4BbGBnSw
+          QVgbsLLs0AbzDzzwvJTALBah7ZIbc6902nm6Q+1UmFLy9S3PoUNHu3yk5znUZT6DFpmAtGM1uu5A
+          3wCk0Yd4cMtKrg0EmWHIMr3CPsbYpYC6gFlDkX0zCjPSymaXNDxk4VKqe0w0oYlE2mAwJud6NTNg
+          LeLc2lRzNwL31wn1W8lSKXkSVO+U1VyKZDbXvEidq6dYCX098BnYCtYmcLxCZlQOwSp6dbZjwESR
+          yCoFE6zCMDzxzbiAhxLhkHrRyFxK8A6gByFzbpNllM6Z/+PHnCG4PkQEUVkj1jnm6HAi2lhs6gI8
+          twlGTx8fJ9MQB2e1QEqhh+wqoW0wghnLtTVfBHqtEU/Dv6nzJO183dvp2UY8v9h+7Tq8p8awaQHy
+          PKhAHjJkqUoCkYbtDWMM+bRrz6Wv1x3nuN2qZzuHJwgz6TvQI5Gj7dCAQejtQbYt963tW5dMVJ4L
+          +0RTdrYqeBnV2B+QxKuEWXCgLowZvKT4QOybxiQUC7s8nV5cj6wqLMmFyR2fDqHPXbru9gd8JtRY
+          9EHh/Ya6smxnSbfm1kKR8iIBXOy8hje7kj76ZGPWePV0Vyq1qko69RNFIWfBT8VK4Zp2sVONbshL
+          uz4V12+M6c+OnLmX6GfhBCp8H6RaBLS50ET69xDPMrGoNHewLmnEt4nX3iZeOsHrRLwQs0TkTjLh
+          GurKzN+EvRILGh8QNIwb+bZVv5Ms8TcDolebhg94FcDQQIYvIOzuX6wHr9z56TtQSwMEFAAAAAgA
+          2XqEXSVYuVhVBQAARTUAABIAAABzZWVkX3RyYWluaW5nLmpzb27tWs1r40YUv+evGHzoKdn6Q06c
+          vaXZbANtvAabhVKWZSyP42n1YUZSqFkC2ULooRR66FJol/ZQuQ1Lm10K224vzb8i+pd0ZuSxpViy
+          JXkU22BwRDRv9L5+7715M9KzLQAKqgYtC1mF++BTegvAM34VhDrUESUVPPcF+w2/8dy/PfdfoBS2
+          xTwLqTY2DTYrMOi0P6PjbPAE2j2kQxur1oSuEtTB9rHpEDpFGQ9DyuqMCbSJg8ajNoJqDxEugY+d
+          b6dQtVRMrqvnXnrulefeeO5b+qznvuF8XgN+T0df8vufOO2KjrqeO2RCPPcVp7wRE3+j1xhzqytk
+          7ree+wN/9keu9YugIdSw6/tAeMLl17ec8ku0P5YCb4pIPDJONWz1Vl3NQ1PvOzYioKliZKhoDbIm
+          Iox+5fd+lLje8IJmEQsmKuWaU/wwe+0Nn3vuzzSqViikJFWMd/z+ml9fjv1yyWqDbzr7rYOFSYrE
+          Ja8QN3zsRshyKeF7Wi78IFgDS2OxnGvFKhX1WCso4Utmi4/d8CuebBdLsShFPTyGOjFBExGzS/9i
+          tK2tg/+vuM9f8dE/18DzddSHGl51Lf34eNBzDNxGVk+evvT6hJELOiSfP7WQbWPjNK5T/pCYTp89
+          rOxUAxoEbVRi4iWyuNAmwDSQYU/kBWXyOcaIb928B8wu+BhBYlANwYHaw+gM6fTpMUP+QNfRtBNq
+          C+NZ2RtTzrdn839IHwP+c7HsSkotMb9HbRtiA3VSahwSMfrvyQQ+04baw6CBlUp82I3R2t8J5nYI
+          rlDSy6mvKUBtQEK3TLgPeezHw5jY6w3C4l6F2vsNYnJj4j29mzw2MLFs0EJEB0dfQB0bc/TdTQNh
+          uXrXCKbu2TaIrjiiM9bcDXYrjt1iZy4beOXDm765kZN/mVqccrEktcepFZW8e5yQiPmYlWrF/ZyS
+          Uv6mf5OPq5CPMnvUbFlZSeHgBFm5r+SelSERCZArlZUlZmWW8/pNbi4/N2ec++edkyk274kOA/bL
+          eadkSMR8wJRKOZdq+s9ovziqpl8DvlN8Lhra33mBpbd/3W2N3eApfzOy6WkiWS+/bsa+H8j9CLUo
+          N8vKyfllzbKgiARw7RXvro+R/sJYfm4mbzRT5GaadjhlbpZSoV0dgb0lXnuMEIt44yEUyu/spjOK
+          H6U0GQ29t4kMTKHXMYKa3dsGjd7AYigAaHTAIUGQMQAHxLamZWWRk3q5EGZVMpl1gvoaxIlU70LN
+          mqf7nSShr2Elo8VNU8VQkwPWo0brHoj+Gm0BrjPePi7AlamZJ86LHuX4+pSL5UyoHhlnmJgGW6ui
+          NjuL5GNuG2RhcbaCJNXK6e/YFok0mTVFbGElsRt5jVfvFlJ7hqmZpwNp1QBIzLK63NKc6XWWWFyy
+          JeXUxx6LFEW+/oL3xguwHLazTkhyWcTnH5YKn5cy+Vzqm2ihSnWBlRY0baeDkcVT7tjRoQEeQ82h
+          A0cdRw23mwsvcNnW4S3RniLaAi/w3TqNI/0jNGCzuqyvDlPqUy037bYDYcyEJ5nTGvRnzoEq7CAd
+          q5/QfZy/wNQqgT2TTTcmD6CNBGmnqOwUA/giozNF3gs4FGp0BiTNgWUjnc36oJkGrcQfxW2cmY8z
+          oWE4QQuD3jy4RQt6MYomvHebltZrpfJMr1Fy6DwgrdfG+W2pPdPUZnx3508QJjdPmk3wWNkF/118
+          B1oEYnYsErBjPLk+PZ0X1j9EYaUV9110mxhQvNMhyGJKFYQsYBragLPjS+nU3Pqk5N8WdT0SxdeZ
+          kUahlT4pWpiSrENRRqMd2nfaGlaftgmt8cxFG79m9+vW+f9QSwMEFAAAAAgACXuEXVnYp+5SAwAA
+          zAUAAAoAAABSRUFETUUudHh0XVRdb9s4EHz3r9jHO0CWGyfXBLknw3Z7vmvdIEpa9KmgqHXEWiJ5
+          JGXH//5m6Y8LCgOGZe0OZ2ZnWX2uKvp6854+fZnPPtHT42y1Xq0/UrV8en4YPUcmYym1TPxqYjL2
+          hXwwO5WY5q7h6JXmgqxLucYH1ww6GWcpsHfRJBcO5eiqpOVrCkrnKkCmNjDTxnQcKTlSFNmrIKCN
+          CayPXdOSHgdL/pBaZ69Rkgb/Y3fz/geQjAWT0qPquqRvLdtf6T8uZ4vvpLxnFWJBzqOkTcnfTyZX
+          09vyHT5X93e3d9cTWq2r1WIJDV/Xc5q3wfVm6MvRTUnPmSrTC1sWdg2djx472x1Iae0Gmyi2bm/F
+          p4Mbwv++UOLQG6u6khYue6SVT0NgcgE9KhzRvYpx70JTjv4o6R9mn//Nci8IWcAFZuPCXoVGYHq1
+          BYILKZKoGePrlvxQd0aXo0f+d4CfPdsU72kNXuVPmGF9X9DfaqdIu96rZOqOaW9SSx9QXSuoXvZD
+          pzAGqgaDqfyWq6dXmCpagNdw83sBxeBnORM6HQrIhknZhvgM0bCXBqsNx3L0JIqNtTBTUhfhmD42
+          uGBeslZhEdHJFAZJiBilnTfcFGLNMY4XqsjcT0QmQ6gGbtHzapF74l7m32R2ndOqO05NTNmpTkwp
+          aV49UI2X2/g2vBdw7cA0/4fatRMtnTsU9NGkv4Za/OtNKmQQndm9IbUPYpsBKAcc3zOmWzG4ADAh
+          QpEylX2Lsg57hTdxqEXHRAduTJogFByjjE6iIIsXaYNsZvFrt6PplGqlt4MvyHdDPO1UPFgUJAxi
+          +u7uGkurJD9ZwNGhS4Qp6ta5jjpVc5fFBYb5MQ2NWFPgl9psCiQsbPGkUsIUlZV1P087tuCNWQ1d
+          ejulkr6cR3mhLm8lusae45Cgf76YjzWHZDbSlrPBdmeCs1k4/JMeZWl1StoYKwdbcmJPTE8E8hLI
+          qs3O3DCsHrKhN88UpptGNg6ovxySw5EnUtLDt9mkdzWupoJWy8+rCh5CeRQIMVBWpuMkRJtxcmOW
+          5Ho+HdKq3VFnzcjpjsNRGVU6GJ/PkgGp17FuWW+5+RN3SBpw+GVbQBMyuiOcHBhww5geu8C9kqvY
+          ARv3Qs4Mni+3DXbrP1BLAQIUAxQAAAAIAPh6hF22OZRJJA4AAIwgAAAVAAAAAAAAAAAAAACkgQAA
+          AABzZXR1cF92NDZfdHJhaW5pbmcucHlQSwECFAMUAAAACAD4eoRdlVfqArIDAACQBwAAEQAAAAAA
+          AAAAAAAApIFXDgAAc2VlZF90cmFpbmluZy5janNQSwECFAMUAAAACADZeoRdJVi5WFUFAABFNQAA
+          EgAAAAAAAAAAAAAApIE4EgAAc2VlZF90cmFpbmluZy5qc29uUEsBAhQDFAAAAAgACXuEXVnYp+5S
+          AwAAzAUAAAoAAAAAAAAAAAAAAKSBvRcAAFJFQURNRS50eHRQSwUGAAAAAAQABAD6AAAANxsAAAAA'''
+          data = base64.b64decode(payload)
+          assert hashlib.sha256(data).hexdigest() == "8af1288efed8f7f0085b73909599c076b3c0c7d8034e6a5959bcfb06b000f69b", "Incomplete copy"
+          expected = {"setup_v46_training.py","seed_training.cjs","seed_training.json","README.txt"}
+          with zipfile.ZipFile(io.BytesIO(data)) as z:
+              assert set(z.namelist()) == expected
+              for name in expected:
+                  pathlib.Path(name).write_bytes(z.read(name))
+          print("Training setup extracted and verified.")
+          SMSS_SETUP_PY
+          python3 setup_v46_training.py
+          )
+          TRAINING_SETUP
+          # All login material is ephemeral and local only. Never print or upload setup log.
+          bash "$RUNNER_TEMP/prepare-training.sh" > "$RUNNER_TEMP/setup-private.log" 2>&1 &
+          pid=$!
+          for attempt in $(seq 1 240); do
+            if grep -q 'LOCAL TRAINING READY' "$RUNNER_TEMP/setup-private.log"; then break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then echo 'Local setup stopped before ready'; exit 1; fi
+            sleep 2
+          done
+          grep -q 'LOCAL TRAINING READY' "$RUNNER_TEMP/setup-private.log"
+          root=$(find "$HOME" -maxdepth 2 -name TRAINING_LOGIN.txt -type f -printf '%h\n' | head -1)
+          test -n "$root"
+          echo "SMSS_TRAINING_ROOT=$root" >> "$GITHUB_ENV"
+          # Keep emulator and server inside this job.
+          cat > "$RUNNER_TEMP/record-scroll.py" <<'TRAINING_RECORD'
+          #!/usr/bin/env python3
+          """Record actual V46 UI with synthetic data, only in the existing local emulator."""
+          import os, sys, re, json, time, math, subprocess, signal, select, zipfile, urllib.request, urllib.parse
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          
+          ROOT=Path(os.environ["SMSS_TRAINING_ROOT"])
+          URL="http://127.0.0.1:8783/"
+          PROJECT="demo-smss-v46-training"
+          DB=f"http://127.0.0.1:8785/v1/projects/{PROJECT}/databases/(default)/documents"
+          NAMES={4:"Babu Khanal",10:"Babukrishna Khanal"}
+          COUNTS={"mathematics":37,"nepali":201,"english":236,"computer":48,"dhunibeshi":48,"serofero":30}
+          OUT=ROOT/("practical_"+time.strftime("%Y%m%d_%H%M%S"))
+          manifest=[]
+          page=None
+          allow_confirm=False
+          
+          def get(url, owner=False):
+              req=urllib.request.Request(url,headers={"Authorization":"Bearer owner"} if owner else {})
+              with urllib.request.urlopen(req,timeout=12) as r:return r.read()
+          def decode(v):
+              if 'stringValue' in v:return v['stringValue']
+              if 'integerValue' in v:return int(v['integerValue'])
+              if 'doubleValue' in v:return v['doubleValue']
+              if 'booleanValue' in v:return v['booleanValue']
+              if 'arrayValue' in v:return [decode(x) for x in v['arrayValue'].get('values',[])]
+              if 'mapValue' in v:return {k:decode(x) for k,x in v['mapValue'].get('fields',{}).items()}
+              return None
+          def docs(col):
+              data=json.loads(get(f"{DB}/{col}?pageSize=300",True))
+              if data.get('nextPageToken'):raise RuntimeError('Unexpected large dataset; stop')
+              return [dict(id=d['name'].rsplit('/',1)[-1],**{k:decode(v) for k,v in d.get('fields',{}).items() if k!='id'}) for d in data.get('documents',[])]
+          def require(v,msg):
+              if not v:raise RuntimeError(msg)
+          def wait(predicate,msg,timeout=35):
+              until=time.monotonic()+timeout
+              while time.monotonic()<until:
+                  v=predicate()
+                  if v:return v
+                  if page:page.wait_for_timeout(450)
+                  else:time.sleep(.45)
+              raise RuntimeError(msg)
+          def who(cl):
+              return [d for d in docs('students') if d.get('studentName',d.get('name',d.get('studentNameEnglish'))) == NAMES[cl] and d.get('class',d.get('className'))==f"कक्षा {cl}"]
+          def guard():
+              require(page.url.startswith(URL),"Not local training origin")
+              require(page.get_by_text("V46 TRAINING | SAMPLE DATA | LOCAL ONLY",exact=True).is_visible(),"Training label absent")
+          def loc(s):
+              return page.locator(s).first
+          def pause(ms=650):page.wait_for_timeout(ms)
+          def point(l):
+              l.scroll_into_view_if_needed(timeout=15000)
+              b=l.bounding_box()
+              if b:page.mouse.move(b['x']+b['width']/2,b['y']+b['height']/2,steps=10)
+              pause(220)
+          def sweep(target, label):
+              """Film actual DOM scroll positions with overlapping viewport coverage."""
+              guard()
+              target.wait_for(state='visible')
+              target.evaluate("e=>e.scrollIntoView({block:'start',inline:'start'})")
+              pause(1000)
+              regions=target.evaluate("""e=>{
+                const out=[], seen=new Set();
+                function add(q){
+                  if(!q||seen.has(q)||q.clientWidth<100||q.clientHeight<80)return;
+                  const s=getComputedStyle(q), root=q===document.scrollingElement;
+                  const mx=q.scrollWidth-q.clientWidth,my=q.scrollHeight-q.clientHeight;
+                  if((mx>8&&(root||/auto|scroll/.test(s.overflowX)))||(my>8&&(root||/auto|scroll/.test(s.overflowY)))){
+                    seen.add(q);q.setAttribute('data-training-sweep',String(out.length));
+                    out.push({id:String(out.length),root,mx:Math.max(0,mx),my:Math.max(0,my),w:q.clientWidth,h:q.clientHeight});
+                  }
+                }
+                add(document.scrollingElement);
+                const a=[];for(let p=e;p;p=p.parentElement)a.push(p);
+                a.reverse().forEach(add);
+                for(const p of e.querySelectorAll('*'))if(p.getClientRects().length)add(p);
+                return out;
+              }""")
+              require(len(regions)<=12,"Unexpected scroll container count")
+              def positions(end,step):
+                  if end<=8:return [0]
+                  return sorted(set([0,*range(step,end,step),end]))
+              total=0
+              for r in regions:
+                  l=loc('[data-training-sweep="'+r['id']+'"]')
+                  if not r['root']:l.evaluate("e=>e.scrollIntoView({block:'nearest',inline:'nearest'})")
+                  xs=positions(r['mx'],max(100,int(r['w']*.60)))
+                  ys=positions(r['my'],max(80,int(r['h']*.60)))
+                  total+=len(xs)*len(ys)
+                  require(total<=100,"Page requires further segmented recording")
+                  for iy,y in enumerate(ys):
+                      for x in (xs if iy%2==0 else list(reversed(xs))):
+                          guard()
+                          l.evaluate("(e,p)=>{e.scrollLeft=p[0];e.scrollTop=p[1]}",[x,y])
+                          pause(950)
+                          actual=l.evaluate("e=>[e.scrollLeft,e.scrollTop]")
+                          require(abs(abs(actual[0])-x)<=5 and abs(actual[1]-y)<=5,"Scroll endpoint not reached: "+label)
+                  pause(1400)
+                  l.evaluate("e=>{e.scrollLeft=0;e.scrollTop=0}")
+              page.evaluate("()=>document.querySelectorAll('[data-training-sweep]').forEach(e=>e.removeAttribute('data-training-sweep'))")
+              target.evaluate("e=>e.scrollIntoView({block:'start',inline:'start'})")
+              pause(1000)
+              print("SCROLL VERIFIED",label,"regions",len(regions),"positions",total,flush=True)
+          
+          def click(s,confirmation=False):
+              global allow_confirm
+              guard()
+              l=loc(s);l.wait_for(state='visible',timeout=18000);point(l)
+              allow_confirm=confirmation
+              try:l.click(timeout=18000);pause(800)
+              finally:allow_confirm=False
+          def fill(s,value):
+              guard();l=loc(s);point(l);l.fill(str(value),timeout=18000);pause(300)
+          def option(s,match):
+              guard();l=loc(s)
+              def find():
+                  if not l.is_visible():return None
+                  opts=l.locator('option').evaluate_all("os=>os.filter(o=>o.value&&!o.disabled).map(o=>({v:o.value,t:o.textContent.trim()}))")
+                  return next((o for o in opts if match(o)),None)
+              o=wait(find,"Requested option missing: "+s)
+              point(l);l.select_option(value=o['v']);pause()
+              require(l.input_value()==o['v'],"Selection not retained: "+s)
+              return o['v']
+          def val(s,v):return option(s,lambda o:o['v']==v)
+          def menu(key,ready):
+              guard()
+              l=page.locator(f'button[data-page="{key}"]').first
+              l.evaluate("e=>{const d=e.closest('details');if(d)d.open=true}")
+              point(l);l.click();loc(ready).wait_for(state='visible',timeout=25000);pause(1500)
+          def choose_exam(prefix,cl,term):
+              e=[d for d in docs('exams') if d.get('className')==f"कक्षा {cl}" and d.get('termKey')==term and str(d.get('academicYear'))=='2083']
+              require(len(e)==1,"Exactly one local exam required")
+              exam=e[0]['id']
+              if prefix=='ledgerView':
+                  val('#ledgerViewClass',f"कक्षा {cl}")
+              else:val(f'#{prefix}Class',f"कक्षा {cl}")
+              val(f'#{prefix}Term',term);val(f'#{prefix}Exam',exam)
+              require(loc(f'#{prefix}Class').input_value()==f"कक्षा {cl}","Class changed")
+              return exam
+          def registration(cl):
+              menu('students','#studentAddNewBtn')
+              name=NAMES[cl]
+              found=who(cl)
+              require(len(found)<=1,"Duplicate sample student")
+              if found:
+                  fill('#studentSearch',name);click('#studentSearchBtn')
+                  wait(lambda:name in loc('#studentsBody').inner_text(),"Existing student not displayed")
+                  return "existing sample student displayed"
+              click('#studentAddNewBtn')
+              fill('#studentName',name)
+              val('#studentClass',f"कक्षा {cl}")
+              fill('#admissionNo',f"TRAIN-{cl:02d}-01")
+              fill('#rollNo','1')
+              fill('#studentSymbolNo',f"TRAIN{cl:02d}01")
+              if cl==10:
+                  option('#studentOptional1',lambda o:bool(re.search(r'अतिरिक्त गणित|optional.*math|mathematics',o['t']+' '+o['v'],re.I)))
+                  option('#studentOptional2',lambda o:bool(re.search(r'computer|कम्प्युटर|कम्प्यूटर',o['t']+' '+o['v'],re.I)))
+              click('#studentSaveBtn',True)
+              wait(lambda:len(who(cl))==1,"Student Save was not confirmed",45)
+              fill('#studentSearch',name);click('#studentSearchBtn')
+              wait(lambda:name in loc('#studentsBody').inner_text(),"Saved student not displayed")
+              pause(1800)
+              return "student verified in local Firestore"
+          def primary_count(label):
+              if re.search(r'गणित|math',label,re.I):return 37
+              if re.search(r'nepali|नेपाली',label,re.I):return 201
+              if re.search(r'english|अंग्रेजी|अङ्ग्रेजी',label,re.I):return 236
+              if re.search(r'computer|कम्प्युटर|कम्प्यूटर',label,re.I):return 48
+              if re.search(r'dhunib|धुनिब|धुनीब|धुनिवे|धुनीवे',label,re.I):return 48
+              if re.search(r'sero|सेरो',label,re.I):return 30
+              raise RuntimeError('Unmatched sample learning achievement setting: '+label[:100])
+          def marks(cl,term):
+              menu('marks','#entryClass')
+              exam=choose_exam('entry',cl,term)
+              require(len(who(cl))==1,"Sample student not saved")
+              st=who(cl)[0]
+              grid=loc('#useIemisEntryGrid')
+              if not grid.is_checked():grid.check()
+              click('#loadEntryStudents')
+              loc('[data-grid-all-subjects]').wait_for(state='visible',timeout=30000)
+              loc('[data-grid-all-subjects]').check();pause()
+              rows=page.locator('[data-grid-row]')
+              require(rows.count()==1 and NAMES[cl] in rows.first.inner_text(),"Only the intended sample student may be marked")
+              fields=rows.first.locator('input[data-grid-key]:not([readonly]):not([disabled])')
+              require(fields.count()>0,"Marks cells not available")
+              labels=page.locator('.iemis-subject-picker label').evaluate_all("ls=>ls.filter(l=>l.querySelector('[data-grid-subject]')).map(l=>({j:l.querySelector('input').dataset.gridSubject,label:l.innerText.trim()}))")
+              names={a['j']:a['label'] for a in labels}
+              js=fields.evaluate_all("es=>[...new Set(es.map(e=>e.dataset.gridSj))]")
+              expected=6 if cl==4 else 7
+              require(len(js)==expected,f"Expected {expected} eligible subjects; found {len(js)}")
+              # Count first, then the calculated obtained value. Each actual UI fill emits input events.
+              for j in js:
+                  for key in ('count','obtained','participation','practical','term','theory'):
+                      s=f'[data-grid-row] input[data-grid-sj="{j}"][data-grid-key="{key}"]'
+                      l=page.locator(s)
+                      if not l.count():continue
+                      if cl==4:
+                          count=primary_count(names[j])
+                          value=count if key=='count' else count*3
+                      else:
+                          maximum=float(l.first.get_attribute('max') or 0)
+                          require(maximum>0,"Invalid marks maximum")
+                          value=round(maximum*.8,1)
+                      if l.first.input_value()!=str(value):
+                          fill(s,value)
+              require(loc('#entryExam').input_value()==exam,"Exam changed before save")
+              def saved():
+                  ds=[d for d in docs('marks') if d.get('studentId')==st['id'] and d.get('examId')==exam]
+                  return ds if len(ds)==expected and all(d.get('isAbsent') is False and d.get('scores') for d in ds) else None
+              # Only click if changed marks or incomplete local records.
+              if not saved():click('#saveAllMarks',True)
+              wait(saved,"Local marks Save not confirmed",60)
+              pause(1800)
+              return f"{expected} subject marks verified in local Firestore"
+          def ledgers(cl,term):
+              menu('marks-ledger','#ledgerViewClass')
+              exam=choose_exam('ledgerView',cl,term)
+              require(loc('#ledgerViewExam').input_value()==exam,"Wrong ledger exam")
+              if not loc('#iemisLedgerFormat').is_checked():
+                  loc('#iemisLedgerFormat').check()
+              click('#showLedgerView')
+              errors=[]
+              for selector in ('#entryLedgerTab','#numberLedgerTab','#gradeLedgerTab'):
+                  try:
+                      click(selector)
+                      wait(lambda:NAMES[cl] in loc('#ledgerViewBody').inner_text(),
+                           "Student missing in "+selector,timeout=12)
+                      require(loc('#ledgerViewExam').input_value()==exam,"Ledger selection changed")
+                      sweep(loc('#ledgerViewBody'),selector)
+                  except Exception:
+                      errors.append(selector+": "+loc('#ledgerViewMessage').inner_text()[:180])
+              require(not errors,"; ".join(errors))
+              return "All three ledger views verified; actual horizontal and vertical scroll positions checked"
+          
+          def results(cl,term):
+              menu('results','#resultClass')
+              exam=choose_exam('result',cl,term)
+              click('#loadResultsBtn');pause(1200)
+              wait(lambda:NAMES[cl] in loc('#resultsBody').inner_text(),"Result student not displayed")
+              st=who(cl)[0]
+              require('Pending Marks' not in loc('#resultsBody').inner_text(),"Incomplete sample result")
+              val('#gradeStudent',st['id'])
+              sheet=loc('#gradeSheetView .official-grade-sheet')
+              sheet.wait_for(state='visible',timeout=25000)
+              require(NAMES[cl] in sheet.inner_text(),"Incorrect grade sheet student")
+              sweep(sheet,'Admin Grade Sheet '+str(cl)+' '+term)
+              if not [d for d in docs('public_result_exams') if d['id']==exam and d.get('active')]:
+                  cb=loc(f'[data-result-select="{st["id"]}"]')
+                  cb.check();click('#publishSelectedOnlineResultBtn',True)
+              wait(lambda:any(d['id']==exam and d.get('active') and d.get('version') for d in docs('public_result_exams')),"Local publication pointer absent",60)
+              wait(lambda:any(d.get('studentId')==st['id'] and d.get('examId')==exam for d in docs('public_results')),"Local published grade sheet absent",60)
+              pause(1600)
+              return "Grade Sheet scroll and local publication verified"
+          def cdc():
+              menu('cdc-assessment','#cdcAssessmentPage')
+              option('[data-cdc="class"]',lambda o:o['v'] in ('4','कक्षा 4') or bool(re.fullmatch(r'Class\s+4',o['t'],re.I)))
+              option('[data-cdc="subject"]',lambda o:bool(re.search(r'math|गणित',o['t']+' '+o['v'],re.I)))
+              st=who(4)[0]
+              option('[data-cdc="student"]',lambda o:o['v']==st['id'])
+              option('[data-cdc="themePick"]',lambda o:True)
+              if loc('[data-cdc="showSingleForm"]').is_visible():click('[data-cdc="showSingleForm"]')
+              if loc('[data-cdc="gridRead"]').is_visible():click('[data-cdc="gridRead"]')
+              wait(lambda:page.locator('[data-cdc-grid-edit="regular"]').count()>0,"Editable CDC learning outcome not loaded")
+              # Demonstrate one actual regular assessment followed by support / reassessment.
+              for stage,level,date in [('regular','2','2083-08-10'),('support','3','2083-08-12')]:
+                  old=[d for d in docs('cdc_observations') if d.get('studentId')==st['id'] and d.get('stage')==stage]
+                  if old:continue
+                  click(f'[data-cdc-grid-edit="{stage}"]')
+                  fill('[data-cdc-grid-editor="date"]',date)
+                  val('[data-cdc-grid-editor="level"]',level)
+                  fill('[data-cdc-grid-editor="remarks"]','Practice and feedback' if stage=='regular' else 'Additional support; improved')
+                  click(f'[data-cdc-grid-save="{stage}"]',True)
+                  wait(lambda:any(d.get('studentId')==st['id'] and d.get('stage')==stage and d.get('level')==int(level) for d in docs('cdc_observations')),"CDC Save not confirmed",50)
+              pause(2200)
+              return "one learning outcome: regular and support records verified; remaining outcomes not recorded"
+          def online(cl,term):
+              st=who(cl)[0]
+              code=st.get('studentPortalCode')
+              require(code,"Sample student result code not generated")
+              exam=next(d['id'] for d in docs('exams') if d.get('className')==f"कक्षा {cl}" and d.get('termKey')==term)
+              if loc('.app').is_visible():
+                  click('#logoutBtn')
+                  loc('#loginGate').wait_for(state='visible',timeout=25000)
+              if not loc('#onlineResultPanel').is_visible():
+                  click('#onlineResultToggle')
+              loc('#onlineResultPanel').wait_for(state='visible',timeout=20000)
+              val('#onlineResultClass',f"कक्षा {cl}")
+              val('#onlineResultYear','2083');val('#onlineResultExam',exam)
+              loc('#onlineResultCode').evaluate("e=>e.style.webkitTextSecurity='disc'")
+              fill('#onlineResultCode',code)
+              click('#onlineResultSearchBtn')
+              sheet=loc('#onlineResultSheetWrap .official-grade-sheet')
+              sheet.wait_for(state='visible',timeout=30000)
+              require(NAMES[cl] in sheet.inner_text(),"Wrong local online result")
+              sweep(sheet,'Student Grade Sheet '+str(cl)+' '+term)
+              return "student-facing local online result verified (not public internet)"
+          def login(email,password):
+              page.goto(URL,wait_until='domcontentloaded',timeout=60000)
+              guard()
+              loc('#loginEmail').wait_for(state='visible',timeout=30000)
+              loc('#loginEmail').fill(email)
+              loc('#loginPassword').fill(password)
+              loc('#loginButton').click()
+              page.wait_for_function("()=>document.querySelector('.app')&&getComputedStyle(document.querySelector('.app')).display!=='none'&&getComputedStyle(document.querySelector('#loginGate')).display==='none'",timeout=90000)
+              guard()
+              page.evaluate("""()=>{if(document.querySelector('#trainingCursor'))return;const e=document.createElement('div');e.id='trainingCursor';e.style.cssText='position:fixed;z-index:2147483646;width:22px;height:22px;border:3px solid #079847;background:#a8ffac55;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);left:-50px;top:-50px';document.body.appendChild(e);document.addEventListener('mousemove',v=>{e.style.left=v.clientX+'px';e.style.top=v.clientY+'px'},true)}""")
+              pause(1200)
+          def stage(name,fn):
+              path=OUT/(name+'.mkv')
+              log=OUT/(name+'.ffmpeg.log')
+              status='FAILED';msg=''
+              with log.open('w') as f:
+                  rec=subprocess.Popen(['ffmpeg','-hide_banner','-nostdin','-loglevel','warning','-y','-f','x11grab','-framerate','30','-video_size','1920x1080','-i',os.environ['DISPLAY']+'.0','-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p',str(path)],stdout=f,stderr=f)
+                  try:
+                      pause(900);require(rec.poll() is None,"FFmpeg failed to start")
+                      msg=fn();pause(1000);status='VERIFIED'
+                  except Exception as e:msg=str(e).splitlines()[0][:260]
+                  finally:
+                      if rec.poll() is None:
+                          rec.send_signal(signal.SIGINT)
+                          try:rec.wait(timeout=15)
+                          except subprocess.TimeoutExpired:rec.kill();rec.wait()
+              if not path.exists() or path.stat().st_size<10000:status='FAILED';msg='Video missing; '+msg
+              manifest.append(dict(stage=name,status=status,detail=msg,file=path.name if path.exists() else None))
+              (OUT/'manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False))
+              print(status,name,msg,flush=True)
+              return status=='VERIFIED'
+          def ensure_training_school_code():
+              for collection in ('school_settings','school_public_branding'):
+                  rows=docs(collection)
+                  require(len(rows)==1 and rows[0]['id']=='main' and 'Training' in rows[0].get('schoolName',''),"Training school guard failed")
+                  code=rows[0].get('iemisCode','')
+                  require(code in ('','000000000',None),"Unexpected school code, stopped")
+                  if not code:
+                      url=f"{DB}/{collection}/main?updateMask.fieldPaths=iemisCode&currentDocument.exists=true"
+                      req=urllib.request.Request(url,data=json.dumps({"fields":{"iemisCode":{"stringValue":"000000000"}}}).encode(),
+                          method='PATCH',headers={"Authorization":"Bearer owner","Content-Type":"application/json"})
+                      with urllib.request.urlopen(req,timeout=12) as response:response.read()
+                  require(docs(collection)[0].get('iemisCode')=='000000000',"Local training code not confirmed")
+          
+          def main():
+              global page
+              require(ROOT.is_dir(),"Existing training workspace not found")
+              html=get(URL).decode()
+              require('V46 TRAINING | SAMPLE DATA | LOCAL ONLY' in html and PROJECT in html and 'exam-portal-smss-95016' not in html,"Wrong portal or production config present")
+              require('127.0.0.1:8784' in html and '127.0.0.1' in html and '8785' in html,"Emulator endpoints not found")
+              schools=docs('school_settings')
+              require(len(schools)==1 and 'Training' in schools[0].get('schoolName',''),"Training DB marker absent")
+              require(all(d.get('studentName',d.get('name',d.get('studentNameEnglish'))) in NAMES.values() for d in docs('students')),"Unexpected student records; stopped safely")
+              require(len(docs('students'))<=2,"Unexpected number of sample students")
+              ensure_training_school_code()
+              info=(ROOT/'TRAINING_LOGIN.txt').read_text()
+              email=re.search(r'^Email:\s*(.+)$',info,re.M).group(1).strip()
+              password=re.search(r'^Password:\s*(.+)$',info,re.M).group(1).strip()
+              require(email=='training@example.test',"Wrong training login")
+              os.umask(0o077);OUT.mkdir()
+              print("LOCAL TRAINING ONLY. Output:",OUT,flush=True)
+              # Independent full-HD X display; no noVNC, forwarding, or existing display required.
+              rd,wr=os.pipe()
+              xvfb=subprocess.Popen(['Xvfb','-displayfd',str(wr),'-screen','0','1920x1080x24','-nolisten','tcp','-noreset'],pass_fds=(wr,),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+              os.close(wr)
+              try:
+                  require(bool(select.select([rd],[],[],15)[0]),"Xvfb start timeout")
+                  display=os.read(rd,32).decode().strip()
+                  require(display.isdigit(),"Xvfb did not allocate a display")
+                  os.environ['DISPLAY']=':'+display
+                  with sync_playwright() as pw:
+                      browser=pw.chromium.launch(headless=False,args=['--kiosk','--window-size=1920,1080'])
+                      ctx=browser.new_context(viewport={'width':1920,'height':1080},device_scale_factor=1,service_workers='block',accept_downloads=True)
+                      def route(r):
+                          u=urllib.parse.urlsplit(r.request.url)
+                          local=(u.scheme=='http' and u.hostname=='127.0.0.1' and u.port in (8783,8784,8785))
+                          static=(u.scheme=='https' and u.hostname in {'www.gstatic.com','fonts.googleapis.com','fonts.gstatic.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','unpkg.com','cdn.sheetjs.com','code.jquery.com'} and r.request.method in ('GET','HEAD'))
+                          if local or static:r.continue_()
+                          else:r.abort()
+                      ctx.route('**/*',route)
+                      page=ctx.new_page()
+                      page.set_default_timeout(18000)
+                      page.on('dialog',lambda d:d.accept() if allow_confirm and page.url.startswith(URL) and d.type=='confirm' else d.dismiss())
+                      login(email,password)
+                      print("Training login verified. Password not captured.",flush=True)
+                      # Recover only synthetic students and marks in this fresh local emulator, off camera.
+                      for cl in (4,10):
+                          registration(cl)
+                          for term in (('first',) if cl==4 else ('first','annual')):
+                              marks(cl,term)
+                      for cl,term in ((4,'first'),(10,'first'),(10,'annual')):
+                          stage(f"{cl:02d}_{term}_full_ledgers",lambda cl=cl,term=term:ledgers(cl,term))
+                          stage(f"{cl:02d}_{term}_full_grade_sheet",lambda cl=cl,term=term:results(cl,term))
+                      for cl,term in ((4,'first'),(10,'first'),(10,'annual')):
+                          if any(x['stage']==f'{cl:02d}_{term}_full_grade_sheet' and x['status']=='VERIFIED' for x in manifest):
+                              stage(f'{cl:02d}_{term}_full_student_sheet',lambda cl=cl,term=term:online(cl,term))
+                      ctx.close();browser.close()
+              finally:
+                  os.close(rd);xvfb.terminate()
+                  try:xvfb.wait(timeout=5)
+                  except subprocess.TimeoutExpired:xvfb.kill()
+                  if manifest:
+                      (OUT/'manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False))
+                      target=Path.home()/'v46-download';target.mkdir(exist_ok=True)
+                      archive=target/('V46_Training_Practical_'+OUT.name.split('practical_')[-1]+'.zip')
+                      with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_STORED) as z:
+                          for f in OUT.iterdir():
+                              if f.suffix in ('.mkv','.json','.log'):z.write(f,f.name)
+                      print('RECORDING ZIP:',archive,flush=True)
+                      print('Verified stages:',sum(x['status']=='VERIFIED' for x in manifest),'of',len(manifest),flush=True)
+                      print('Scroll capture only; final video is not certified.',flush=True)
+          if __name__=='__main__':
+              try:main()
+              except Exception as e:print("STOPPED:",str(e).splitlines()[0][:240],file=sys.stderr);sys.exit(1)
+          
+          TRAINING_RECORD
+          "$RUNNER_TEMP/recording-venv/bin/python" -m py_compile "$RUNNER_TEMP/record-scroll.py"
+          "$RUNNER_TEMP/recording-venv/bin/python" "$RUNNER_TEMP/record-scroll.py"
+      - name: Select verified sample scroll captures only
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os, json, pathlib, shutil
+          out=pathlib.Path(os.environ["RUNNER_TEMP"])/"training-public-output"
+          out.mkdir(exist_ok=True)
+          r=os.environ.get("SMSS_TRAINING_ROOT")
+          if not r:
+              (out/"status.json").write_text(json.dumps({"verified":0,"status":"setup incomplete"}))
+          else:
+              m=list(pathlib.Path(r).glob("practical_*/manifest.json"))
+              rows=json.loads(m[-1].read_text()) if m else []
+              safe=[{"stage":x["stage"],"status":x["status"],"detail":x["detail"] if x["status"]=="VERIFIED" else "Not verified"} for x in rows]
+              for x in rows:
+                  if x["status"]=="VERIFIED" and x.get("file") and m:
+                      src=m[-1].parent/x["file"]
+                      if src.is_file():shutil.copyfile(src,out/src.name)
+              (out/"status.json").write_text(json.dumps({"verified":sum(x["status"]=="VERIFIED" for x in rows),"stages":safe},indent=2))
+          PY
+      - name: Retain synthetic-only verified capture artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v46-full-scroll-synthetic-review
+          path: ${{ runner.temp }}/training-public-output/
+          retention-days: 1
+      - name: Require all nine scroll stages
+        if: always()
+        run: python3 -c 'import json,os; r=json.load(open(os.environ["RUNNER_TEMP"]+"/training-public-output/status.json")); assert r["verified"]==9, "Missing scroll stages"'
