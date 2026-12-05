@@ -4,7 +4,7 @@
 // No automatic retry or private artifact. Keep original source as recovery evidence.
 import {createRequire} from 'node:module';
 import {approvedClass5CreatePlan} from './review-class5-historical-catchup.mjs';
-const sid='300160003',source='exam-portal-smss-95016',target='smss-exam-portal-v47',repo='Babu3211/School-Exam-Portal',branch='smss-v47-multischool-work',parent='4e93a76c3d8653521c69b5df5d192b1faeb79fea',digest='2f0b8b0ae68fa879d952e422116ee1f029445c527d92d8bbd8cc81ef67cbed11';
+const sid='300160003',source='exam-portal-smss-95016',target='smss-exam-portal-v47',repo='Babu3211/School-Exam-Portal',branch='smss-v47-multischool-work',parent='f81e720568a3ce844693563823ba774f09f3ea64',digest='2f0b8b0ae68fa879d952e422116ee1f029445c527d92d8bbd8cc81ef67cbed11';
 const wf=repo+'/.github/workflows/v47-approved-class5-catchup-20261205.yml@refs/heads/'+branch;
 if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_REPOSITORY!==repo||process.env.GITHUB_REF!=='refs/heads/'+branch||process.env.GITHUB_WORKFLOW_REF!==wf||process.env.GITHUB_EVENT_NAME!=='push'||process.env.GITHUB_RUN_ATTEMPT!=='1'||process.env.APPROVED_PARENT!==parent||process.env.APPROVAL!=='MIGRATE APPROVED CLASS5 HISTORICAL MARKS 19'||process.env.REVIEW_DIGEST!==digest||process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('Exact one-time approved scope required');
 const req=createRequire(new URL('../../v47-runtime/package.json',import.meta.url)),{cert}=req('firebase-admin/app');

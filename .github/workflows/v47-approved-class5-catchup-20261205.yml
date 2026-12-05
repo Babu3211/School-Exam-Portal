@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   preflight:
-    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name == 'push' && github.event.before == '4e93a76c3d8653521c69b5df5d192b1faeb79fea' && github.run_attempt == 1
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name == 'push' && github.event.before == 'f81e720568a3ce844693563823ba774f09f3ea64' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -35,13 +35,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = '4e93a76c3d8653521c69b5df5d192b1faeb79fea'
+          test "$(git rev-parse HEAD^)" = 'f81e720568a3ce844693563823ba774f09f3ea64'
           test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
           node --check v47/diagnostics/apply-approved-class5-catchup.mjs
           node v47/test-legacy-grade-report-preview.mjs
@@ -64,7 +65,7 @@ jobs:
         env:
           SOURCE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
           TARGET_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
-          APPROVED_PARENT: '4e93a76c3d8653521c69b5df5d192b1faeb79fea'
+          APPROVED_PARENT: 'f81e720568a3ce844693563823ba774f09f3ea64'
           REVIEW_DIGEST: '2f0b8b0ae68fa879d952e422116ee1f029445c527d92d8bbd8cc81ef67cbed11'
           APPROVAL: MIGRATE APPROVED CLASS5 HISTORICAL MARKS 19
         run: |
