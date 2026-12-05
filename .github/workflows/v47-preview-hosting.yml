@@ -131,7 +131,9 @@ jobs:
       - name: Verify V47 Super Admin session security
         run: node v47/test-super-admin-session-guard.mjs
       - name: Enforce V47 marks publication safety
-        run: node v47/test-production-marks-guard.mjs
+        run: |
+          node v47/test-production-marks-guard.mjs
+          node v47/test-server-github-publication-approval.mjs
       # Gate subordinate account creation, stale UID clearing and tenant isolation on real browser testing.
       - name: Install Chromium E2E dependencies
         run: |
@@ -291,3 +293,5 @@ jobs:
 # Prior exact source c888e81011de4535aeff9336e424aa346fcba93b: browser 47373185101 PASS, 12/13 workflows PASS; Full Verification blocked.
 # Latest live read-only 47370249394 verified all 16 active school members including two restored Viewers; do not reapply activation.
 # Require fresh current-head browser and Rules verification before preview, not production.
+
+# 2026-12-05: closed pilot 47468266660 and separate approved Rules activation 47468694174 / 145511736154 completed. Exact live and candidate Rules blob 69f20aff0abae49a3aee137bd9b758122733c3d8 matched. Refresh isolated preview for latest combined source only; repeat exact live Rules check before deploying. No production, Rules or marks activation by this workflow.
