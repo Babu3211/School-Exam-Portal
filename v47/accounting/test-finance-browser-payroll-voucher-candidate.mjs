@@ -60,7 +60,11 @@ console.log('PASS ordinary and direct payroll common ledger: one remaining bank 
 
 import {directCommonLedgerReports,directCommonLedgerWorkbook} from './finance-browser-common-ledger-reports.mjs';
 const reportSet=directCommonLedgerReports(sharedInput),rr=reportSet.reports;
-assert.equal(Object.keys(rr).length,8);
+assert.equal(Object.keys(rr).length,9);
+assert.deepEqual(rr.monthly.rows,[['2083-04',0,68000,55800,12200,0,0,55800,12200],['2083-05',12200,0,0,0,6100,6100,6100,6100]]);
+assert.deepEqual(directCommonLedgerReports({...sharedInput,entries:[second,entry]}).reports.monthly.rows,rr.monthly.rows);
+assert.deepEqual(directCommonLedgerReports({...sharedInput,entries:[{...entry,receipts:[]},second]}).reports.monthly.rows,[['2083-04',0,68000,55800,12200,0,0,55800,12200]]);
+assert.ok(rr.monthly.metadata.at(-1).includes('पूर्ण विद्यालयको मासिक आय व्यय होइन'));
 assert.deepEqual(rr.trial.rows.at(-1),['','जम्मा',69000,69000]);
 assert.deepEqual(rr.budget.rows[0],['salary',69000,1000,68000,0]);
 assert.deepEqual(rr.bank.rows.at(-1).slice(-2),[100,0]);
@@ -69,7 +73,7 @@ assert.equal(rr.vouchers.rows.reduce((n,r)=>n+Math.round(r[9]*100),0),7410000);
 assert.equal(rr.outstanding.rows.reduce((n,r)=>n+Math.round(r[3]*100),0),610000);
 assert.ok(Object.values(rr).every(r=>r.rows.every(row=>row.length===r.headers.length)&&r.metadata[0].includes('आधिकारिक होइन')&&r.filename.endsWith('.xlsx')));
 assert.equal(reportSet.postingAuthorized,false);assert.equal(reportSet.officialReport,false);assert.deepEqual(sharedInput,sharedBefore);
-console.log('PASS eight common-ledger report descriptors, numeric rupee totals and preview labels; no export execution or posting');
+console.log('PASS nine common-ledger report descriptors, numeric rupee totals and preview labels; no export execution or posting');
 
 for(const key of Object.keys(rr)){
  const x=directCommonLedgerWorkbook(sharedInput,key),bytes=new Uint8Array(await x.blob.arrayBuffer()),xml=new TextDecoder().decode(bytes);
@@ -78,9 +82,10 @@ for(const key of Object.keys(rr)){
  assert.equal(x.blob.type,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
  assert.ok(xml.includes('xl/worksheets/sheet1.xml')&&xml.includes('आधिकारिक होइन')&&xml.includes('t="inlineStr"'));
  assert.equal(x.officialReport,false);assert.equal(x.postingAuthorized,false);
+ if(key==='monthly')assert.ok(xml.includes('2083-04')&&xml.includes('2083-05')&&xml.includes('<v>12200</v>')&&xml.includes('<v>6100</v>'));
  if(key==='trial')assert.ok(xml.includes('<v>69000</v>'));
  if(key==='funding')assert.ok(xml.includes('00001')&&!xml.includes('<v>00001</v>'));
 }
 assert.throws(()=>directCommonLedgerWorkbook(sharedInput,'__proto__'));
 assert.throws(()=>directCommonLedgerWorkbook({...sharedInput,entries:[entry,entry]},'trial'));
-console.log('PASS eight common ledger real OOXML workbooks, numeric values, text code preservation and mandatory preview label');
+console.log('PASS nine common ledger real OOXML workbooks, numeric values, text code preservation and mandatory preview label');

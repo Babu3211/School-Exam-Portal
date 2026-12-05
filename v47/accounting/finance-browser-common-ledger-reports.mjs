@@ -3,6 +3,35 @@ import {excelWorkbook} from '../excel-workbook.mjs';
 // Source is a bounded preview, not an official journal or payment instruction.
 import {projectDirectPayrollCommonLedger} from './finance-browser-payroll-voucher-candidate.mjs';
 const rupees=p=>p/100;
+// Movement month is the reviewed bank/remittance date, not the staff salary period.
+ // Show only months represented by selected evidence; no zero-filled missing months.
+function monthlyPayrollRows(batch){
+ const safe=n=>{if(!Number.isSafeInteger(n)||n<0)throw Error('Monthly payroll reconciliation mismatch');return n;};
+ const add=(a,b)=>safe(a+b),months=new Map();
+ for(const v of batch.vouchers){
+  const month=v.date.slice(0,7),r=months.get(month)??{expense:0,salaryBank:0,fundBank:0,newPayable:0,settled:0};
+  if(v.kind!=='salary'&&v.kind!=='settlement')throw Error('Unknown payroll voucher kind');
+  for(const l of v.lines){
+   if(v.kind==='salary'&&l.role.startsWith('expense:'))r.expense=add(r.expense,l.debitPaisa);
+   else if(v.kind==='salary'&&l.role==='bank:netSalary')r.salaryBank=add(r.salaryBank,l.creditPaisa);
+   else if(v.kind==='salary'&&l.role.startsWith('payable:'))r.newPayable=add(r.newPayable,l.creditPaisa);
+   else if(v.kind==='settlement'&&l.role.startsWith('bank:remit:'))r.fundBank=add(r.fundBank,l.creditPaisa);
+   else if(v.kind==='settlement'&&l.role.startsWith('payable:'))r.settled=add(r.settled,l.debitPaisa);
+   else throw Error('Unknown payroll movement');
+  }
+  months.set(month,r);
+ }
+ let closing=0,totalExpense=0,totalBank=0;
+ const rows=[...months].sort(([a],[b])=>a.localeCompare(b)).map(([month,r])=>{
+  const opening=closing,bank=add(r.salaryBank,r.fundBank);
+  if(r.expense!==add(r.salaryBank,r.newPayable)||r.fundBank!==r.settled)throw Error('Monthly payroll balance mismatch');
+  closing=safe(add(opening,r.newPayable)-r.settled);
+  totalExpense=add(totalExpense,r.expense);totalBank=add(totalBank,bank);
+  return [month,...[opening,r.expense,r.salaryBank,r.newPayable,r.settled,r.fundBank,bank,closing].map(rupees)];
+ });
+ if(totalExpense!==batch.totalExpensePaisa||totalBank!==batch.totalBankCreditPaisa||closing!==batch.remainingPayablesPaisa)throw Error('Monthly payroll totals mismatch');
+ return rows;
+}
 export function directCommonLedgerReports(input){
  const d=projectDirectPayrollCommonLedger(input),b=d.batch;
  const metadata=['परीक्षण मस्यौदा — आधिकारिक होइन; Posting निषेध।','विद्यालय '+d.schoolId+' | आर्थिक वर्ष '+d.fiscalYear+' | मिति '+d.asOf+' | आधार संस्करण '+d.ordinaryRevision,'सामान्य लेखाको समग्र सारांश र छनोट गरिएको तलब मात्र। पूर्ण गोश्वारा भौचर वा वास्तविक बैंक विवरण प्रमाणित भएको छैन।'];
@@ -15,7 +44,9 @@ export function directCommonLedgerReports(input){
  const vouchers=report('Vouchers','तलब तथा कोषका प्रस्तावित गोश्वारा भौचर',['भौचर','मिति','तलब अभिलेख','प्रकार','शीर्षक','खाता','आर्थिक संकेत','स्रोत','डेबिट रु.','क्रेडिट रु.'],b.vouchers.flatMap(v=>v.lines.map(l=>[v.voucherKey,v.date,v.monthId,v.kind,l.role,l.accountId,l.economicCode??'',l.fundingSourceId??'',rupees(l.debitPaisa),rupees(l.creditPaisa)])));
  const outstanding=report('Payables','छनोट गरिएको तलबको बाँकी कोष दायित्व',['तलब अभिलेख','कोष','खाता','बाँकी रु.'],b.outstanding.map(r=>[r.monthId,r.fundId,r.accountId,rupees(r.amountPaisa)]));
  const ledger=report('Ledger','संयुक्त खातागत सारांश',['खाता','शीर्षक','सुरु डेबिट रु.','सुरु क्रेडिट रु.','सामान्य डेबिट रु.','सामान्य क्रेडिट रु.','तलब डेबिट रु.','तलब क्रेडिट रु.','अन्तिम डेबिट रु.','अन्तिम क्रेडिट रु.'],d.ledger.map(r=>[r.accountId,r.name,...['openingDebitPaisa','openingCreditPaisa','ordinaryDebitPaisa','ordinaryCreditPaisa','payrollDebitPaisa','payrollCreditPaisa','closingDebitPaisa','closingCreditPaisa'].map(k=>rupees(r[k]))]));
- return {schoolId:d.schoolId,fiscalYear:d.fiscalYear,asOf:d.asOf,ordinaryRevision:d.ordinaryRevision,reports:{summary,trial,budget,funding,bank,vouchers,outstanding,ledger},previewOnly:true,officialReport:false,sourceCompletenessVerified:false,postingAuthorized:false,paymentAuthorized:false,executionAllowed:false};
+ const monthly=report('MonthlyPayroll','महिनागत तलब तथा कोष मिलान',['कारोबार महिना','सुरु दायित्व रु.','तलब खर्च रु.','खुद तलब निकास रु.','थप कोष दायित्व रु.','फर्छ्यौट रु.','कोष निकास रु.','कुल बैंक निकास रु.','बाँकी दायित्व रु.'],monthlyPayrollRows(b));
+ monthly.metadata.push('छनोट गरिएका भौचरको बैंक/कोष प्रमाण मितिअनुसार मात्र। तलबको अवधि वा पूर्ण विद्यालयको मासिक आय व्यय होइन। नछानिएका महिनाको शून्य कारोबार प्रमाणित छैन।');
+ return {schoolId:d.schoolId,fiscalYear:d.fiscalYear,asOf:d.asOf,ordinaryRevision:d.ordinaryRevision,reports:{summary,trial,budget,funding,bank,vouchers,outstanding,ledger,monthly},previewOnly:true,officialReport:false,sourceCompletenessVerified:false,postingAuthorized:false,paymentAuthorized:false,executionAllowed:false};
 }
 
 // Generate a real OOXML workbook from freshly validated source, never a cached
