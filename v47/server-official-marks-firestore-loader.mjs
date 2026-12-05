@@ -7,6 +7,7 @@ import {computePublishedPagesDigest,computeOfficialSettingsDigest} from './serve
 import {resolveVerifiedOfficialClassMarks} from './server-verified-official-class-marks.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
+import {electiveSlotForSubject,verifiedSubjectRosterCandidate} from './elective-roster-review.mjs';
 import {prepareCommittedIemisReport} from './committed-iemis-report-preview.mjs';
 
 const schoolIdPattern=/^[0-9]{5,20}$/;
@@ -113,9 +114,9 @@ async function readCommittedSubject({firestore,tx,scope,actorUid,shared}){
    .where('class','==',classId).orderBy('__name__').limit(1501);
   const snapshot=shared?shared.roster:await tx.get(rosterQuery);
   if(!Array.isArray(snapshot?.docs)||snapshot.docs.length<1||
-     snapshot.docs.length>1500||snapshot.docs.length!==pointer.rosterCount)
+     snapshot.docs.length>1500)
    throw new Error('Published class roster differs from live roster');
-  const expectedStudentIds=[];
+  let expectedStudentIds=[];const classStudents=[];
   for(const doc of snapshot.docs){
    const student=doc.data();
    if(typeof doc.id!=='string'||!segment.test(doc.id)||
@@ -124,8 +125,34 @@ async function readCommittedSubject({firestore,tx,scope,actorUid,shared}){
       !isActiveEnrolledStudent(student)||
       (expectedStudentIds.length&&doc.id<=expectedStudentIds.at(-1)))
     throw new Error('Inactive, mismatched or foreign published student');
-   expectedStudentIds.push(doc.id);
+   expectedStudentIds.push(doc.id);classStudents.push({...student,id:doc.id});
   }
+  // Publication stages only the elected subject roster. Recompute it from
+  // the complete live class and catalogue in this same read transaction.
+  // Never infer enrollment from already-published marks or count alone.
+  if(['9','10'].includes(classId)&&electiveSlotForSubject(subject.name)){
+   let catalogue;
+   if(shared)catalogue=[...shared.subjects.values()];
+   else{
+    const query=firestore.collection(['schools',schoolId,'subjects'].join('/')).where('class','==',classId).orderBy('__name__').limit(101);
+    const result=await tx.get(query);
+    if(!Array.isArray(result?.docs)||result.docs.length<1||result.docs.length>100)throw Error('Complete elective catalogue unavailable');
+    const ids=new Set();catalogue=[];
+    for(const doc of result.docs){
+     const row=doc.data();
+     if(!segment.test(doc.id??'')||ids.has(doc.id)||doc.ref?.path!==ref('subjects',doc.id).path||
+        row?.schoolId!==schoolId||row.class!==classId||typeof row.active!=='boolean'||typeof row.name!=='string'||!row.name.trim())
+      throw Error('Invalid authoritative elective catalogue');
+     ids.add(doc.id);if(row.active)catalogue.push({...row,id:doc.id});
+    }
+   }
+   const current=catalogue.find(row=>row.id===subjectId);
+   if(!current||current.name!==subject.name)throw Error('Elective subject changed during read');
+   const candidate=verifiedSubjectRosterCandidate({schoolId,classId,subjectId,expectedStudentIds,students:classStudents,subjects:catalogue});
+   if(!candidate.slot||!candidate.count)throw Error('No verified elective enrollment');
+   expectedStudentIds=candidate.studentIds;
+  }
+  if(expectedStudentIds.length!==pointer.rosterCount)throw Error('Published subject roster differs from live roster');
   const verified=resolveVerifiedOfficialClassMarks({...scope,pointer,publication,entries,settings,expectedStudentIds});
   // Even if all obtained marks still fit, changed full marks or component
   // ordering would change grading. Require a freshly reviewed publication.

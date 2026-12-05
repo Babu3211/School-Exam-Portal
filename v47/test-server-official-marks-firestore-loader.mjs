@@ -64,7 +64,7 @@ function fixture(){
     reads++;
     if(ref.query){
      if(![path('students'),path('subjects')].includes(ref.query)||ref.field!=='class'||ref.op!=='=='||
-        ref.order!=='__name__'||ref.n!==(ref.query===path('students')?1501:31))throw Error('Invalid roster query');
+        ref.order!=='__name__'||(ref.query===path('students')?ref.n!==1501:![31,101].includes(ref.n)))throw Error('Invalid roster query');
      return {docs:[...docs.entries()]
       .filter(([key,v])=>key.startsWith(ref.query+'/')&&v.class===ref.klass)
       .sort(([a],[b])=>a.localeCompare(b))
@@ -186,3 +186,33 @@ import {createV47CommittedReportHttpHandler} from '../src/v47/committed-report-h
  assert.equal((await handler(req)).status,403);
 }
 console.log('PASS complete committed report snapshot: 101 students, two subjects, one transaction, Viewer, no PII, partial reports refused');
+
+ // Synthetic Class 9 optional-subject publication: a subset, not whole class.
+{
+ const h=fixture();
+ const a='Optional I Computer Science',b='Optional I Mathematics';
+ h.put(path('subjects','computer'),{schoolId:scope.schoolId,class:'9',active:true,name:a});
+ h.put(path('subjects','opt_math'),{schoolId:scope.schoolId,class:'9',active:true,name:b});
+ for(const [i,row] of rows.entries())h.docs.get(path('students',row.studentId)).optionalSubject1=i<40?a:b;
+ const entries=rows.slice(0,40),page={index:0,count:40,firstStudentId:entries[0].studentId,lastStudentId:entries.at(-1).studentId,entries};
+ const contentDigest=computePublishedPagesDigest([page]);
+ const pointer=h.docs.get(path('official_marks_pointers',h.pointerId));
+ Object.assign(pointer,{rosterCount:40,contentDigest});
+ for(const collection of ['official_marks_publications','official_marks_audit']){
+  const row=h.docs.get(path(collection,publicationId));Object.assign(row,{rosterCount:40,contentDigest});
+  if(collection==='official_marks_publications')row.batchCount=1;
+ }
+ Object.assign(h.docs.get(path('marks_staging',publicationId)),{rosterCount:40,batchCount:1});
+ h.put(path('marks_staging',publicationId,'batches','b0000'),{format:'smss-v47-staged-page-v1',...scope,publicationId,digest,...page});
+ h.docs.delete(path('marks_staging',publicationId,'batches','b0001'));
+ const result=await run(h);assert.equal(result.rosterCount,40);assert.equal(result.entries.length,40);
+ // Swap two choices: same count, different roster, must never return stale marks.
+ h.docs.get(path('students','s0000')).optionalSubject1=b;
+ h.docs.get(path('students','s0040')).optionalSubject1=a;
+ await assert.rejects(run(h));
+ h.docs.get(path('students','s0000')).optionalSubject1=a;
+ h.docs.get(path('students','s0040')).optionalSubject1=b;
+ h.docs.get(path('students','s0100')).optionalSubject1='';
+ await assert.rejects(run(h),/Elective selection review incomplete/);
+ console.log('PASS committed elective subject reader: 40 of 101 students; same-count selection swap and incomplete enrollment refused');
+}
