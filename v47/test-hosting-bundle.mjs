@@ -83,4 +83,20 @@ assert(!accountingNames.includes('finance-persistent-emulator.html'));
 assert(!accountingNames.includes('bank-letter-docx-renderer.mjs'));
 assert(salaryPage.includes('Word (.doc)'));
 
+// Save presentation is a shared, isolated browser asset for every hosted page.
+const {classifySaveLabel}=await import('./save-control-presentation.mjs');
+for(const label of ['Save','Save Student','Save Changes','सुरक्षित गर्नुहोस्','सेभ गर्नुहोस्'])
+ assert.deepEqual(classifySaveLabel(label),{save:true,shorten:true},label);
+for(const label of ['Save Complete Class Draft (Not Published)','Save/Publish unavailable — development','Individual Save disabled','Review & Save complete class atomically (server)','स्केल सुरक्षित गर्नुहोस् (नमुना)'])
+ assert.deepEqual(classifySaveLabel(label),{save:true,shorten:false},label);
+for(const label of ['Read Saved Settings','View Saved Draft','Delete','Publish','Download saved Excel'])
+ assert.deepEqual(classifySaveLabel(label),{save:false,shorten:false},label);
+assert(names.includes('save-control-presentation.mjs'));
+for(const filename of [...names.filter(n=>n.endsWith('.html')),...accountingNames.filter(n=>n.endsWith('.html')).map(n=>'accounting/'+n)]){
+ const html=await readFile('v47/dist/'+filename,'utf8');
+ const path=(filename.startsWith('accounting/')?'../':'./')+'save-control-presentation.mjs';
+ assert.equal(html.split('src="'+path+'"').length,2,'Exactly one Save presentation on '+filename);
+}
+console.log('PASS shared Save control presentation and guarded operation labels');
+
 console.log('PASS V47 isolated hosting bundle smoke test ('+names.length+' public files)');
