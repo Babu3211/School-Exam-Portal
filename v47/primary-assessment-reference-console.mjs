@@ -1,6 +1,6 @@
 import {createClassAssessmentEntry} from './primary-assessment-class-entry.mjs';
 import {connectSchoolFirebase,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
-import {validateSchoolId} from './school-paths.mjs';
+import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {subjectsForGrade,assessmentThemeReference} from './primary-assessment-reference.mjs';
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
@@ -461,7 +461,7 @@ $('localSourceSave').onclick=async()=>{if(!localPreview||!confirm('यो वि
 window.addEventListener('afterprint',clearPrint);
 try{
  ({auth,authSdk,db,api}=await connectSchoolFirebase());
- const sid=validateSchoolId(new URL(location.href).searchParams.get('schoolId')||'');
+ const sid=validateSchoolId(schoolRouteHint(location.search,sessionStorage)||'');
  const uid=auth.currentUser?.uid;if(!uid)throw Error('Login required');
  const session=await verifySchoolSession({schoolId:sid,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null}});
  if(auth.currentUser?.uid!==uid)throw Error('Login changed');

@@ -1498,6 +1498,17 @@ try{
    if(role==='viewer')await page.setViewportSize({width:375,height:812});
    if(role==='teacher')await db.doc('schools/'+school.sid+'/teacher_assignments/'+[school.sid,uid,'1','math'].join(':')).set({schoolId:school.sid,uid,classId:'1',subjectId:'math',active:true});
    await login(page,school.sid,uid);
+   if(role==='school_admin'&&school.sid===schools[0].sid){
+    // Direct menu href without a schoolId query, reproduced during live acceptance.
+    for(const [route,ready] of [['marks-entry.html','work'],['attendance.html','work'],['primary-assessment.html','referenceArea'],['mark-ledger.html','reportArea'],['grade-ledger.html','reportArea'],['grade-sheet.html','reportArea']]){
+     await page.goto(origin+'/'+route);
+     await wait(page,id=>!document.getElementById(id).hidden,ready);
+     assert.equal(new URL(page.url()).searchParams.has('schoolId'),false);
+    }
+    await page.goto(origin+'/');
+    await wait(page,()=>!document.getElementById('verifiedDashboard').hidden);
+    console.log('PASS six direct academic menu routes reuse same-tab school scope and Firebase membership without another password');
+   }
    if(role!=='school_admin')assert.equal(await page.locator('[data-required-role="school_admin"][aria-disabled="false"]').count(),0);
    assert.equal(await page.locator('[data-required-role="teacher"][aria-disabled="false"]').count(),role==='teacher'?3:0);
    if(role==='teacher'){

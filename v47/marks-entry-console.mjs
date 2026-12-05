@@ -19,7 +19,7 @@ import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
-import {validateSchoolId} from './school-paths.mjs';
+import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
 import {loadDraftRoster,loadDisplayClassRoster} from './draft-roster-source.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
@@ -32,7 +32,7 @@ import {prepareConfiguredClassPublication} from './configured-class-publication-
 import {prepareNewSubjectExamSettings,createNewSubjectExamSettings} from './create-subject-exam-settings.mjs';
 import {buildClassMarksReviewPackage} from './class-marks-review-package.mjs';
 import {verifyClassMarksReviewPackage} from './verify-class-marks-review-package.mjs';
-const requestedSchool=new URL(location.href).searchParams.get('schoolId');
+const requestedSchool=schoolRouteHint(location.search,sessionStorage);
 const $=id=>document.getElementById(id),status=msg=>{$('message').textContent=msg};
 let auth,authSdk,api,db,actor,schoolId,epoch=0,busy=false,studentsLoaded=false,subjectsLoaded=false,loadedStudentClass=null,loadedSubjectClass=null;
 let legacySettingsLoaded=false,primaryShortcutLoaded=false,legacyClassPreview=null;

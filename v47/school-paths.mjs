@@ -9,3 +9,12 @@ export function schoolDocumentPath(id,name,docId){
  if(typeof docId!=='string'||!pattern.test(docId)||docId.includes('::'))throw new Error('Invalid document ID');
  return base+'/'+docId;
 }
+
+// The same-tab dashboard selection is a routing hint only, never authority.
+// An explicit URL scope takes precedence, including malformed/empty values.
+// Consumers still validate the ID and independently verify Firebase membership.
+export function schoolRouteHint(search,storage){
+ const params=new URLSearchParams(search);
+ if(params.has('schoolId'))return params.get('schoolId');
+ try{const id=storage?.getItem('smss-v47-dashboard-school');return id?validateSchoolId(id):null}catch{return null}
+}
