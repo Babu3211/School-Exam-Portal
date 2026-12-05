@@ -1,0 +1,21 @@
+name: V47 Salary role screen regression (no deployment)
+on:
+  push:
+    branches: [test/v47-salary-role-screen-20261204]
+permissions:
+  contents: read
+jobs:
+  screens:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - run: node --check v47/accounting/dashboard-gate.mjs
+      - run: node v47/accounting/test-salary-role-screen.mjs
+      - run: node v47/test-hosting-bundle.mjs

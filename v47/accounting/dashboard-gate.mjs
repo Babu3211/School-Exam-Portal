@@ -61,6 +61,8 @@ try{
    if(draftLookup?.session.role==='accountant')try{const {connectHostedSalaryDraft}=await import('./finance-hosted-salary-draft-access.mjs');draftAccess=await connectHostedSalaryDraft({schoolId:requestedSchool,auth,db,api,verify});}catch{}
    if(closed||academicRole==='teacher'&&(!draftAccess||draftLookup?.session.role!=='accountant'))throw Error('Session closed or assignment unavailable');
    await module.openSalarySetup({schoolId:requestedSchool,readStaff,readProfile,draftAccess,draftLookup,restrictedMaker:academicRole==='teacher'});
+   // A failed mount or a revoked role must not reveal the hidden workspace.
+   if(!await verify())throw Error('School session changed during Salary setup');
   }else await import('./dashboard-preview.mjs');
   if(!closed){opened=true;root.inert=false;root.hidden=false;notice.hidden=true;}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void verify();});
