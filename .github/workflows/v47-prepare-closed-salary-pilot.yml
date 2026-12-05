@@ -1,0 +1,26 @@
+name: V47 prepare closed salary pilot (separate owner approval)
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_commit:
+        description: Exact approved V47 development commit
+        required: true
+        type: string
+      approval:
+        description: PREPARE CLOSED SALARY PILOT 300160003 followed by exact commit
+        required: true
+        type: string
+      evidence:
+        description: BACKUP AND SPARK QUOTA VERIFIED only after real verification
+        required: true
+        type: string
+# Registration only. This default-branch file cannot access Firebase or deploy.
+permissions: {}
+jobs:
+  select-v47-branch:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Refuse every default-branch invocation
+        run: |
+          echo '::error::Select smss-v47-multischool-work in the Run workflow branch menu. This registration stub has no deployment capability.'
+          exit 1

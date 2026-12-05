@@ -1,0 +1,26 @@
+name: V47 separately approved salary draft Rules activation (manual only)
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed V47 development commit
+        required: true
+        type: string
+      approval:
+        description: ACTIVATE REVIEWED V47 SALARY DRAFT RULES followed by exact commit
+        required: true
+        type: string
+      evidence:
+        description: BACKUP QUOTA AND CLOSED PILOT VERIFIED only after checking real evidence
+        required: true
+        type: string
+# Registration only. This default-branch file cannot access Firebase or deploy.
+permissions: {}
+jobs:
+  select-v47-branch:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Refuse every default-branch invocation
+        run: |
+          echo '::error::Select smss-v47-multischool-work in the Run workflow branch menu. This registration stub has no deployment capability.'
+          exit 1
