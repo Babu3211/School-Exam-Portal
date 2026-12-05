@@ -65,7 +65,22 @@ while(queue.length){
 await rm(dist,{recursive:true,force:true});
 await mkdir(dist,{recursive:true});
 if([...assets].some(name=>accountingPublic.has(name)))await mkdir(new URL('accounting/',dist),{recursive:true});
+// Explicit shared presentation asset; it imports no data or write services.
+const savePresentation='save-control-presentation.mjs';
+if(!available.has(savePresentation))throw Error('Missing shared Save presentation');
+assets.add(savePresentation);
 for(const name of assets)await copyFile(new URL(name,source),new URL(name,dist));
+// Apply to every hosted HTML page, including the explicitly allowed finance
+// previews, without editing module-specific markup or authorization code.
+for(const name of assets){
+ if(!name.endsWith('.html'))continue;
+ const url=new URL(name,dist);
+ const html=await readFile(url,'utf8');
+ const relative=name.startsWith('accounting/')?'../':'./';
+ const script='<script type="module" src="'+relative+savePresentation+'"></script>';
+ if(!/<\/body\s*>/i.test(html))throw Error('Missing body end for Save presentation: '+name);
+ await writeFile(url,html.replace(/<\/body\s*>/i,script+'for(const name of assets)await copyFile(new URL(name,source),new URL(name,dist));'));
+}
 // Bind the visible build label to the checked-out Git revision, not a mutable UI guess.
 let revision='local';
 try {const value=execFileSync('git',['rev-parse','HEAD'],{cwd:source,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();if(/^[a-f0-9]{40}$/.test(value))revision=value;} catch {}
