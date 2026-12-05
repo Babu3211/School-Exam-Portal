@@ -30,4 +30,6 @@ jobs:
         run: node v47/accounting/run-accounting-checks.mjs
       - name: Test real chart and budget XLSX review with DOM
         run: node v47/accounting/finance-common-chart-xlsx-check.mjs
+      - name: Receipt control DOM and export lifecycle regression
+        run: node v47/accounting/receipt-control-ui-check.mjs
       - run: node v47/test-hosting-bundle.mjs
