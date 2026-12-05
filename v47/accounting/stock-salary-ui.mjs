@@ -1,7 +1,7 @@
 import {previewInventory} from './inventory-preview.mjs';
 import {previewPayroll} from './payroll-preview.mjs';
 import {amountToPaisa} from './voucher-draft.mjs';
-export function mountStockAndSalary({scope,el,val,fmt,node,table,opts,download}){
+export function mountStockAndSalary({scope,el,val,fmt,node,table,opts,download,onStockChange=()=>{}}){
  const items=[['desk','डेस्क','durable'],['computer','कम्प्युटर','durable'],['paper','कापी','consumable']].map(([id,name,type])=>({schoolId:scope.schoolId,id,name,type,unit:'थान',active:true}));
  const custodians=[['room','नमुना कक्षाकोठा'],['office','नमुना कार्यालय']].map(([id,name])=>({schoolId:scope.schoolId,id,name,active:true}));
  const staff=[['teacher','नमुना शिक्षक'],['staff','नमुना कर्मचारी']].map(([id,name])=>({schoolId:scope.schoolId,id,name,active:true}));
@@ -36,7 +36,7 @@ export function mountStockAndSalary({scope,el,val,fmt,node,table,opts,download})
   if(kind==='purchase')event.purchasePaisa=amountToPaisa(val('inventoryCost').trim());
   if(items.find(i=>i.id===itemId)?.type==='durable'&&['issue','return'].includes(kind))event.custodianId=val('inventoryCustodian');
   if(kind==='dispose')event.approvalReference=val('inventoryApproval').trim();
-  const next=[...stock,event],p=stockPreview(next);stock=next;renderInventory(p);el('inventoryForm').reset();inventoryFields();
+  const next=[...stock,event],p=stockPreview(next);stock=next;onStockChange();renderInventory(p);el('inventoryForm').reset();inventoryFields();
  }catch(err){el('inventoryError').textContent=err.message;}});
  el('payrollMonth').addEventListener('change',()=>{el('payrollError').textContent='';renderSalary();});
  el('payrollForm').addEventListener('submit',e=>{e.preventDefault();el('payrollError').textContent='';try{
@@ -66,5 +66,5 @@ export function mountStockAndSalary({scope,el,val,fmt,node,table,opts,download})
   }catch(e){el('payrollError').textContent='Excel तयार भएन: '+e.message;}});
  }
  inventoryFields();renderInventory();renderSalary();
- return {reset(){stock=[];salary=[];el('inventoryForm').reset();el('payrollForm').reset();el('inventoryError').textContent='';el('payrollError').textContent='';inventoryFields();renderInventory();renderSalary();}};
+ return {getStock:()=>stockPreview(stock),reset(){stock=[];salary=[];onStockChange();el('inventoryForm').reset();el('payrollForm').reset();el('inventoryError').textContent='';el('payrollError').textContent='';inventoryFields();renderInventory();renderSalary();}};
 }
