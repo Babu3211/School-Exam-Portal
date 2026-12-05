@@ -1039,3 +1039,26 @@ html,body{max-width:100%;margin:0}
 .verified-school .module-workspace-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .verified-school #moduleWorkspaceMenu{display:none;min-height:44px;padding:8px 11px;background:#e9f2fc;color:#195d96;border:1px solid #b8cde1;border-radius:7px;font-weight:700}
 @media(max-width:850px){.verified-school #moduleWorkspaceMenu{display:inline-block}.verified-school #moduleWorkspaceHome{padding:8px 11px}.verified-school .module-workspace-heading{gap:6px}.verified-school #moduleWorkspaceFrame{height:340px}}
+
+/* V46-style working view: the existing menu stays reachable above the
+   selected content, without rendering the complete Home menu twice. The
+   full-width phone menu on Home remains unchanged. */
+.verified-school.module-workspace-open .module-workspace-heading{padding:8px 12px;background:transparent;border:0;border-bottom:1px solid #d8dbea;box-shadow:none}
+.verified-school.module-workspace-open .module-workspace-heading small{display:none}
+.verified-school.module-workspace-open .module-workspace-heading h2{font-size:20px;font-weight:800}
+.verified-school.module-workspace-open #moduleWorkspaceFrameHost{padding-top:6px}
+@media(max-width:700px){
+ .verified-school.module-workspace-open #verifiedSidebar{position:sticky;top:0;z-index:30;padding:5px 9px;min-height:52px;height:auto;background:#eaf4ff;border-bottom:1px solid #b8cde1;box-shadow:0 1px 4px #19355016}
+ .verified-school.module-workspace-open #verifiedSidebar>.portal-brand{gap:7px;padding:0;margin:0;border:0}
+ .verified-school.module-workspace-open #verifiedSidebar>.portal-brand::after,
+ .verified-school.module-workspace-open #verifiedSidebar::after,
+ .verified-school.module-workspace-open #verifiedSidebar>.portal-menu-label,
+ .verified-school.module-workspace-open #verifiedSidebar>.portal-sidebar-foot{display:none!important}
+ .verified-school.module-workspace-open #verifiedSidebar>.portal-brand .portal-mark{width:34px;height:34px;flex-basis:34px}
+ .verified-school.module-workspace-open #mobileMenuToggle{display:inline-flex!important;min-height:44px}
+ .verified-school.module-workspace-open #verifiedSidebar:not(.mobile-menu-open)>.portal-menu{display:none!important}
+ .verified-school.module-workspace-open #verifiedSidebar.mobile-menu-open>.portal-menu{display:flex!important;position:absolute;top:100%;left:0;right:0;width:100%;max-height:calc(100dvh - 64px);overflow-y:auto;overscroll-behavior:contain;gap:3px;padding:8px 12px 16px;background:#eaf4ff;border:1px solid #b8cde1;box-shadow:0 8px 20px #19355030}
+ .verified-school.module-workspace-open .module-workspace-heading{position:relative;top:auto;z-index:1;padding:7px 0}
+ .verified-school.module-workspace-open .module-workspace-heading h2{font-size:17px}
+ .verified-school.module-workspace-open .portal-shell main{padding:7px 9px;min-width:0}
+}
