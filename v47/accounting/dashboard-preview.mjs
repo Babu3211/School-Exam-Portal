@@ -5,6 +5,7 @@ import {mountProcurement} from './procurement-ui.mjs';
 import {mountBudgetRelease,mountPropertyTransfer} from './budget-asset-ui.mjs';
 import {mountAnnualBudget,mountStockRegisters} from './annual-budget-stock-ui.mjs';
 import {mountFeeExpenditure} from './fee-expenditure-ui.mjs';
+import {mountSourceReports} from './source-report-ui.mjs';
 import {mountBankReconciliation} from './bank-reconciliation-ui.mjs';
 import {reportPreview,reportExcelRows,fiscalMonths,voucherFormChoices,voucherForm2076,voucherFormExcel} from './report-preview.mjs';
 import {FORM_GROUPS,manual2076Coverage} from './manual-2076-coverage.mjs';
@@ -32,7 +33,7 @@ let reportExportUrl=null;function clearReportExport(){const a=el('excelReport');
 function setReportExportEnabled(enabled){const a=el('excelReport');a.setAttribute('aria-disabled',String(!enabled));a.tabIndex=enabled?0:-1;clearReportExport();}
 window.addEventListener('pagehide',()=>{if(reportExportUrl)URL.revokeObjectURL(reportExportUrl);reportExportUrl=null;});
 function calculate(s){const dates=[...s.transactions,...s.advanceEvents,...s.depositEvents].map(e=>e.date).sort();return build({...scope,asOf:dates.at(-1)??sampleDate(1),accounts,parties,budgets,...s});}
-function show(key){clearReportExport();if(key!=='reports'){receiptUi.clearExport();expenseUi.clearExport();budgetReleaseUi.clearExport();annualBudgetUi.clearExport();feeExpenditureUi.clearExport();}if(key!=='inventory'){procurementUi.clearExport();propertyTransferUi.clearExport();stockRegisterUi.clearExport();}view=key;el('dashboard').hidden=key!=='dashboard';el('entry').hidden=key!=='entry';el('inventoryPanel').hidden=key!=='inventory';el('payrollPanel').hidden=key!=='payroll';el('reports').hidden=key!=='reports';el('reviewPanel').hidden=key!=='review';el('settingsPanel').hidden=key!=='settings';el('bankPanel').hidden=key!=='bank';el('importPanel').hidden=key!=='import';for(const b of el('nav').querySelectorAll('button[data-key]'))b.setAttribute('aria-pressed',String(b.dataset.key===key));syncSubmenu();if(key==='entry')fields();else render();if(key==='review')review.render();if(key==='settings')renderSettings();if(key==='bank')bankUi.refresh();}
+function show(key){clearReportExport();if(key!=='reports'){receiptUi.clearExport();expenseUi.clearExport();budgetReleaseUi.clearExport();annualBudgetUi.clearExport();feeExpenditureUi.clearExport();sourceReportUi.clearExport();}if(key!=='inventory'){procurementUi.clearExport();propertyTransferUi.clearExport();stockRegisterUi.clearExport();}view=key;el('dashboard').hidden=key!=='dashboard';el('entry').hidden=key!=='entry';el('inventoryPanel').hidden=key!=='inventory';el('payrollPanel').hidden=key!=='payroll';el('reports').hidden=key!=='reports';el('reviewPanel').hidden=key!=='review';el('settingsPanel').hidden=key!=='settings';el('bankPanel').hidden=key!=='bank';el('importPanel').hidden=key!=='import';for(const b of el('nav').querySelectorAll('button[data-key]'))b.setAttribute('aria-pressed',String(b.dataset.key===key));syncSubmenu();if(key==='entry')fields();else render();if(key==='review')review.render();if(key==='settings')renderSettings();if(key==='bank')bankUi.refresh();}
 const entryRoutes=[["income","Income Entry — आम्दानी प्रविष्टि"],["expense","Expense Entry — खर्च प्रविष्टि"],["advance-issue","Advance Payment — पेश्की दिने"],["advance-settlement","Advance Settlement — पेश्की फर्छ्योट"],["deposit-receive","Deposit Receipt — धरौटी प्राप्ति"],["deposit-refund","Deposit Refund — धरौटी फिर्ता"]];
 function syncSubmenu(){for(const b of el('nav').querySelectorAll('[data-subroute]')){const route=b.dataset.subroute,active=(view==='entry'&&route==='entry-'+val('kind'))||(view==='reports'&&route==='report-'+val('reportChoice'));b.setAttribute('aria-pressed',String(active));}}
 function openEntry(kind){if(!entryRoutes.some(([id])=>id===kind))return;if(editingId&&!window.confirm('सच्याउने काम रद्द गर्ने?'))return;cancelEdit();el('kind').value=kind;el('entryFeedback').replaceChildren();el('error').textContent='';show('entry');}
@@ -161,14 +162,14 @@ function updateSettings(change){
  const next=previewSettingsChange({...scope,accounts,budgets,hasFinancialRecords:hasFinancialRecords(),...change});
  const p=build({...scope,asOf:projection.asOf,accounts:next.accounts,budgets:next.budgets,parties,...state});
  accounts.splice(0,accounts.length,...next.accounts);budgets.splice(0,budgets.length,...next.budgets);
- projection=p;review.render();fields();render();renderSettings();
+ projection=p;sourceReportUi.invalidate();review.render();fields();render();renderSettings();
  el('settingsMessage').textContent='नमुना सेटिङ मिलाइयो। Refresh गरेपछि सुरक्षित रहँदैन।';
 }
 el('settingsExpense').addEventListener('change',fillBudget);
 el('accountForm').addEventListener('submit',e=>{e.preventDefault();try{updateSettings({action:'add-account',accountType:val('settingsType'),accountName:val('settingsName').trim()});el('settingsName').value='';}catch(err){el('settingsMessage').textContent=err.message;}});
 el('budgetForm').addEventListener('submit',e=>{e.preventDefault();try{updateSettings({action:'set-budget',accountId:val('settingsExpense'),approvedPaisa:zeroOK('settingsBudget')});}catch(err){el('settingsMessage').textContent=err.message;}});
 el('yearForm').addEventListener('submit',e=>{e.preventDefault();const fy=val('settingsYear').trim();if(!validFiscalYear(fy)){el('settingsMessage').textContent='आर्थिक वर्ष 2083/84 जस्तो लगातार दुई वर्षमा लेख्नुहोस्।';return;}if(fy===fiscalYear){el('settingsMessage').textContent='यो आर्थिक वर्ष अहिले नै खुलिरहेको छ।';return;}if(!window.confirm('नयाँ आर्थिक वर्ष खोल्दा सबै नमुना कारोबार, जिन्सी, तलब र सेटिङ हट्छन्। खोल्ने?'))return;const url=new URL(location.href);url.searchParams.set('fy',fy);location.assign(url.href);});
-function commit(next,replaceReview=false){const p=calculate(next);review.sync(next,replaceReview);state=next;projection=p;expenseUi.invalidateDeposit();render();fields();}
+function commit(next,replaceReview=false){const p=calculate(next);review.sync(next,replaceReview);state=next;projection=p;sourceReportUi.invalidate();expenseUi.invalidateDeposit();render();fields();}
 el('kind').addEventListener('change',()=>{el('entryFeedback').replaceChildren();el('error').textContent='';fields();});
 el('form').addEventListener('submit',ev=>{ev.preventDefault();el('error').textContent='';
  try{
@@ -205,6 +206,7 @@ function download(headers,rows,sheetName,slug){
  try{document.body.append(link);link.click()}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 }
 const receiptUi=mountReceiptControlReview(el('receiptControlReview'),{fiscalYear});
+const sourceReportUi=mountSourceReports(el('sourceReportReview'),{scope,getProjection:()=>projection});
 const feeExpenditureUi=mountFeeExpenditure(el('feeExpenditureReview'),{scope});
 const annualBudgetUi=mountAnnualBudget(el('annualBudgetReview'),{scope});
 const budgetReleaseUi=mountBudgetRelease(el('budgetReleaseReview'),{scope});
@@ -215,7 +217,7 @@ const stockSalary=mountStockAndSalary({scope,el,val,fmt,node,table,opts,download
 const procurementUi=mountProcurement(el('procurementReview'),{scope,getStock:()=>stockSalary.getStock()});
 const propertyTransferUi=mountPropertyTransfer(el('propertyTransferReview'),{scope,getStock:()=>stockSalary.getStock()});
 const stockRegisterUi=mountStockRegisters(el('stockRegisterReview'),{scope,getStock:()=>stockSalary.getStock()});
-el('reset').addEventListener('click',()=>{if(window.confirm('यस पृष्ठका सबै नमुना कारोबार हटाउने?')){cancelEdit();commit({transactions:[],advanceEvents:[],depositEvents:[]},true);stockSalary.reset();bankUi.reset();importUi.reset();receiptUi.reset();expenseUi.reset();procurementUi.reset();budgetReleaseUi.reset();propertyTransferUi.reset();annualBudgetUi.reset();stockRegisterUi.reset();feeExpenditureUi.reset();el('form').reset();fields();el('entryFeedback').replaceChildren();el('error').textContent='';show(view)}});
+el('reset').addEventListener('click',()=>{if(window.confirm('यस पृष्ठका सबै नमुना कारोबार हटाउने?')){cancelEdit();commit({transactions:[],advanceEvents:[],depositEvents:[]},true);stockSalary.reset();bankUi.reset();importUi.reset();receiptUi.reset();expenseUi.reset();procurementUi.reset();budgetReleaseUi.reset();propertyTransferUi.reset();annualBudgetUi.reset();stockRegisterUi.reset();feeExpenditureUi.reset();sourceReportUi.reset();el('form').reset();fields();el('entryFeedback').replaceChildren();el('error').textContent='';show(view)}});
 el('print').addEventListener('click',()=>window.print());
 el('excelReport').addEventListener('click',event=>{if(view!=='reports'||el('excelReport').getAttribute('aria-disabled')==='true'){event.preventDefault();return;}clearReportExport();try{
  const kind=val('reportChoice')==='voucherIncome2076'?'income':val('reportChoice')==='voucherExpense2076'?'expense':null,p=val('reportBasis')==='approved'?review.getApprovedProjection():projection;const data=kind?voucherFormExcel(voucherForm2076(p,kind,val('voucherFormChoice'))):reportExcelRows(currentReport()),book=excelWorkbook(data.headers,data.rows,{sheetName:data.sheetName});
