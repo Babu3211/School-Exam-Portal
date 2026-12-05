@@ -14,7 +14,7 @@ try{
  fill('used','1','1');assert.equal(root.querySelectorAll('tbody tr').length,4);assert.match(root.querySelector('[role=status]').textContent,/मिलेन/);
  link.addEventListener('click',e=>e.preventDefault());link.click();assert.equal(created,1);assert.match(link.download,/preview-receipt-control/);
  form.dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal(revoked,1);assert.equal(link.hasAttribute('href'),false);
- ui.reset();assert.equal(root.querySelectorAll('tbody tr').length,0);assert.equal(link.hidden,true);assert.match(root.textContent,/प्राप्त 0/);
+ const form4=root.querySelectorAll('a')[1];form4.addEventListener('click',e=>e.preventDefault());form4.click();assert.equal(created,2);assert.match(form4.download,/preview-form4/);ui.reset();assert.equal(revoked,2);assert.equal(form4.hasAttribute('href'),false);assert.equal(form4.hidden,true);assert.equal(root.querySelectorAll('tbody tr').length,0);assert.equal(link.hidden,true);assert.match(root.textContent,/प्राप्त 0/);
  const other=w.document.createElement('div');mountReceiptControlReview(other,{fiscalYear:'2082/83'});assert.equal(other.querySelector('form'),null);
  console.log('PASS receipt-control DOM sample entry, duplicate refusal, Excel URL, reset and fiscal-year isolation');
 }finally{dom.window.close();}
