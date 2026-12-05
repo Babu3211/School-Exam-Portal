@@ -3,6 +3,9 @@ on:
   push:
     branches: [training/v46-iemis-recording-preflight]
     paths: [.github/workflows/v46-full-report-scroll.yml]
+concurrency:
+  group: v46-full-report-training
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -182,6 +185,70 @@ jobs:
                 "className": "कक्षा 4",
                 "section": "",
                 "subject": "Hamro Dhunibeshi",
+                "creditHour": 5,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "अनिवार्य विज्ञान तथा प्रविधि",
+                "creditHour": 5,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "ऐच्छिक प्रथम: वातावरण विज्ञान",
+                "creditHour": 4,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "ऐच्छिक द्वितीय: कम्प्युटर विज्ञान",
+                "creditHour": 4,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "अनिवार्य सामाजिक अध्ययन",
+                "creditHour": 4,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "ऐच्छिक प्रथम: अतिरिक्त गणित",
+                "creditHour": 4,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "अनिवार्य गणित",
+                "creditHour": 5,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "अनिवार्य अंग्रेजी",
+                "creditHour": 5,
+                "active": true,
+                "teacher": ""
+              },
+              {
+                "className": "कक्षा 9",
+                "section": "",
+                "subject": "अनिवार्य नेपाली",
                 "creditHour": 5,
                 "active": true,
                 "teacher": ""
@@ -467,6 +534,166 @@ jobs:
                   }
                 ],
                 "totalFullMarks": 50
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "अनिवार्य अंग्रेजी",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "अनिवार्य सामाजिक अध्ययन",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "अनिवार्य नेपाली",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "अनिवार्य विज्ञान तथा प्रविधि",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "ऐच्छिक प्रथम: अतिरिक्त गणित",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "ऐच्छिक प्रथम: वातावरण विज्ञान",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "अनिवार्य गणित",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 3
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 16
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 6
+                  }
+                ],
+                "totalFullMarks": 25
+              },
+              {
+                "classGroup": "9-10",
+                "className": "9",
+                "subject": "ऐच्छिक द्वितीय: कम्प्युटर विज्ञान",
+                "components": [
+                  {
+                    "name": "Participation",
+                    "fullMarks": 4
+                  },
+                  {
+                    "name": "Practical/Project",
+                    "fullMarks": 36
+                  },
+                  {
+                    "name": "First Term Examination",
+                    "fullMarks": 10
+                  }
+                ],
+                "totalFullMarks": 50
               }
             ],
             "subjects": [
@@ -632,7 +859,7 @@ jobs:
                 "active": true
               },
               {
-                "className": "कक्षा 10",
+                "className": "कक्षा 9",
                 "termKey": "annual",
                 "termName": "Annual",
                 "examName": "Annual",
@@ -712,7 +939,7 @@ jobs:
           URL="http://127.0.0.1:8783/"
           PROJECT="demo-smss-v46-training"
           DB=f"http://127.0.0.1:8785/v1/projects/{PROJECT}/databases/(default)/documents"
-          NAMES={4:"Babu Khanal",10:"Babukrishna Khanal"}
+          NAMES={4:"Babu Khanal",9:"Babukrishna Khanal",10:"Babukrishna Khanal"}
           COUNTS={"mathematics":37,"nepali":201,"english":236,"computer":48,"dhunibeshi":48,"serofero":30}
           OUT=ROOT/"training-output"/"full-scroll"
           manifest=[]
@@ -807,7 +1034,7 @@ jobs:
               fill('#admissionNo',f"TRAIN-{cl:02d}-01")
               fill('#rollNo','1')
               fill('#studentSymbolNo',f"TRAIN{cl:02d}01")
-              if cl==10:
+              if cl in (9,10):
                   option('#studentOptional1',lambda o:bool(re.search(r'अतिरिक्त गणित|optional.*math|mathematics',o['t']+' '+o['v'],re.I)))
                   option('#studentOptional2',lambda o:bool(re.search(r'computer|कम्प्युटर|कम्प्यूटर',o['t']+' '+o['v'],re.I)))
               click('#studentSaveBtn',True)
@@ -1085,7 +1312,7 @@ jobs:
               schools=docs('school_settings')
               require(len(schools)==1 and 'Training' in schools[0].get('schoolName',''),"Training DB marker absent")
               require(all(d.get('studentName',d.get('name',d.get('studentNameEnglish'))) in NAMES.values() for d in docs('students')),"Unexpected student records; stopped safely")
-              require(len(docs('students'))<=2,"Unexpected number of sample students")
+              require(len(docs('students'))<=3,"Unexpected number of sample students")
               require(not docs("students"),"Fresh isolated training database required")
               ensure_training_school_code()
               email='training@example.test'
@@ -1118,9 +1345,9 @@ jobs:
                       login(email,password)
                       print("Training login verified. Password not captured.",flush=True)
                       # Re-create the synthetic prerequisites; retain only the missing full-scroll stages.
-                      for cl in (4,10):
+                      for cl in (4,9,10):
                           registration(cl)
-                      cases=((4,'first'),(10,'first'),(10,'annual'))
+                      cases=((4,'first'),(10,'first'),(9,'annual'))
                       for cl,term in cases:
                           marks(cl,term)
                           stage(f"{cl:02d}_{term}_ledgers_scroll",lambda cl=cl,term=term:ledgers(cl,term))
