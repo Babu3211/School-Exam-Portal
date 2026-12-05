@@ -461,7 +461,7 @@ $('localSourceSave').onclick=async()=>{if(!localPreview||!confirm('यो वि
 window.addEventListener('afterprint',clearPrint);
 try{
  ({auth,authSdk,db,api}=await connectSchoolFirebase());
- const sid=validateSchoolId(schoolRouteHint(location.search,sessionStorage)||'');
+ const sid=validateSchoolId(schoolRouteHint(location.search)||'');
  const uid=auth.currentUser?.uid;if(!uid)throw Error('Login required');
  const session=await verifySchoolSession({schoolId:sid,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null}});
  if(auth.currentUser?.uid!==uid)throw Error('Login changed');

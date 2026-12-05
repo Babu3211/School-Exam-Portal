@@ -28,7 +28,12 @@ for(const name of ['dashboard-console.mjs','students-console.mjs','attendance-co
 }
 for(const name of ['students-console.mjs','attendance-console.mjs','school-settings-console.mjs','marks-entry-console.mjs']){
  const code=read(name);
- assert.match(code,/const requestedSchool=new URL\(location\.href\)\.searchParams\.get\('schoolId'\)/,'Dashboard school ID must be initialized: '+name);
+ if(['marks-entry-console.mjs','attendance-console.mjs'].includes(name)){
+  assert.match(code,/const requestedSchool=schoolRouteHint\(location\.search\)/,'Same-tab route hint required: '+name);
+  assert.doesNotMatch(code,/localStorage|sessionStorage/,'Only the shared route helper may read a browser school hint: '+name);
+ }else{
+  assert.match(code,/const requestedSchool=new URL\(location\.href\)\.searchParams\.get\('schoolId'\)/,'Dashboard school ID must be initialized: '+name);
+ }
  assert.match(code,/if\(requestedSchool\)queueMicrotask\(\(\)=>\$\('connect'\)\.click\(\)\)/,'Dashboard-linked module must auto-connect: '+name);
  assert.match(code,/auth\.currentUser/,'Existing session must be checked: '+name);
  assert.match(code,/(?:const\s+)?freshSignIn=!auth\.currentUser/,'Must distinguish fresh login from restored session: '+name);
@@ -89,3 +94,12 @@ assert.match(dashboard,/restoreVerifiedSchool\(\)/,'Dashboard must restore verif
 assert.match(dashboard,/onAuthStateChanged\(auth,user=>\{if\(verified&&user\?\.uid!==verified\.uid\)\{sessionStorage\.removeItem\(SCHOOL_SELECTION_KEY\)/,'Auth changes must clear stale school selection');
 assert.match(dashboard,/catch\(e\)\{sessionStorage\.removeItem\(SCHOOL_SELECTION_KEY\);clear\(\);message\('विद्यालय अनुमति/,'School membership failure must clear stale selection');
 console.log('PASS: V47 shared school session wiring checks');
+
+const routeHint=read('school-paths.mjs');
+assert.match(routeHint,/if\(params\.has\('schoolId'\)\)return params\.get\('schoolId'\)/,'Explicit school scope always wins');
+assert.match(routeHint,/source\?\.getItem\('smss-v47-dashboard-school'\)/);
+assert.match(routeHint,/return id\?validateSchoolId\(id\):null/);
+assert.doesNotMatch(routeHint,/\.setItem\(|\.removeItem\(|localStorage|signIn|setDoc|updateDoc/,'Routing hint cannot write storage, change auth or data');
+const primary=read('primary-assessment-reference-console.mjs');
+assert.match(primary,/validateSchoolId\(schoolRouteHint\(location\.search\)\|\|''\)/);
+assert.match(primary,/verifySchoolSession\(/);

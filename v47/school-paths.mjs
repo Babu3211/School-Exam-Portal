@@ -16,5 +16,5 @@ export function schoolDocumentPath(id,name,docId){
 export function schoolRouteHint(search,storage){
  const params=new URLSearchParams(search);
  if(params.has('schoolId'))return params.get('schoolId');
- try{const id=storage?.getItem('smss-v47-dashboard-school');return id?validateSchoolId(id):null}catch{return null}
+ try{const source=storage===undefined?globalThis.sessionStorage:storage;const id=source?.getItem('smss-v47-dashboard-school');return id?validateSchoolId(id):null}catch{return null}
 }

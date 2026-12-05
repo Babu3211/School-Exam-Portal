@@ -17,7 +17,7 @@ import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {readTeacherDashboardDuties} from './teacher-dashboard-duties.mjs';
 import {SCHOOL_CLASSES} from './class-catalog.mjs';
-const requestedSchool=schoolRouteHint(location.search,sessionStorage);
+const requestedSchool=schoolRouteHint(location.search);
 const $=id=>document.getElementById(id),status=message=>{$('message').textContent=message};
 let auth,authSdk,db,api,actor,schoolId,store,signingIn=false,cursor=null,records=[],epoch=0,busy=false,rosterEpoch=0,rosterCursor=null,rosterStudents=[],rosterBusy=false,rosterSelections=new Map(),savingAttendance=false,attendanceReviewRequired=false,attendanceReviewInProgress=false;
 let teacherDuty=null;
