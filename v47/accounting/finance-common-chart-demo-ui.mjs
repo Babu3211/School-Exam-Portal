@@ -21,7 +21,7 @@ export function mountCommonChartDemo({root,verifiedSession,loadSnapshot,draftSer
   l.append(i);form.append(l);fields[name]=i;
  }
  form.append(prepare);form.hidden=true;
- root.replaceChildren(el('h2','खाता तथा बजेट सेटअप — स्थानीय समीक्षा'),el('p','प्रमाणित विवरण मात्र भर्नुहोस्। बजेट रकम पूर्ण पैसामा राख्नुहोस्। यो सेटअप सक्रिय गर्दैन।'),downloads,form,result,workflow,status);
+ root.replaceChildren(el('h2','खाता तथा बजेट सेटअप — स्थानीय समीक्षा'),el('p','प्रमाणित विवरण मात्र भर्नुहोस्। नयाँ Budget Excel को availableRupees मा रुपैयाँ (बढीमा दुई दशमलव) राख्नुहोस्। उदाहरण: रु. १०,०००.२५ का लागि 10000.25। पुरानो availablePaisa शीर्षक भएको Excel मा रकम पूर्ण पैसामै राख्नुहोस्। शीर्षक नबदल्नुहोस्। यो सेटअप सक्रिय गर्दैन।'),downloads,form,result,workflow,status);
  let owner=null,epoch=0,urls=[],busy=false,current=null,prepared=null,yearAtShow=null;
  const same=(a,b)=>a&&b&&a.uid===b.uid&&a.schoolId===b.schoolId&&a.role===b.role;
  const session=async()=>{const u=await verifiedSession();if(!['accountant','approver'].includes(u?.role)||!/^\d{9}$/.test(u.schoolId??'')||typeof u.uid!=='string'||!u.uid)throw Error('scope');return u;};

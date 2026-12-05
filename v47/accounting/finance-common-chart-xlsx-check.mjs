@@ -5,7 +5,7 @@ import {transitionChartDraft} from './finance-common-chart-draft.mjs';
 import {mountCommonChartDemo} from './finance-common-chart-demo-ui.mjs';
 import assert from 'node:assert/strict';
 import {initializeBoundedYear} from './finance-bounded-ordinary.mjs';
-import {reviewCommonChartRows,reviewCommonChartFiles,COMMON_MAPPING_HEADERS,COMMON_BUDGET_HEADERS} from './finance-common-chart-review.mjs';
+import {reviewCommonChartRows,reviewCommonChartFiles,COMMON_MAPPING_HEADERS,COMMON_BUDGET_HEADERS,COMMON_BUDGET_RUPEE_HEADERS} from './finance-common-chart-review.mjs';
 const scope={schoolId:'000000001',fiscalYear:'2083/84'};
 const accounts=[['salary','expense'],['bank','bank'],['epf','liability'],['capital','equity']].map(([id,type])=>({id,type,name:id,...scope,active:true}));
 const year=initializeBoundedYear({...scope,asOf:'2083-09-30',accounts,budgets:[{...scope,accountId:'salary',approvedPaisa:1000000}]});
@@ -92,6 +92,17 @@ try{
  console.log('PASS reference 26-column salary template and non-destructive preview with exact identifiers');
  const loaded=await reviewCommonChartFiles(files);
  assert.deepEqual(loaded,r);assert.equal(loaded.chart.mappings[0].economicCode,'00001');
+ const rupeesFile=amount=>file(COMMON_BUDGET_RUPEE_HEADERS,[['salary','00001','grant',amount,'synthetic allocation']]);
+ assert.deepEqual(await reviewCommonChartFiles({...files,budgetFile:rupeesFile(10000)}),r);
+ const cents=await reviewCommonChartFiles({...files,budgetFile:rupeesFile('1234.56')});
+ assert.equal(cents.chart.budgets[0].availablePaisa,123456);
+ assert.equal((await reviewCommonChartFiles({...files,budgetFile:rupeesFile(10.1)})).chart.budgets[0].availablePaisa,1010);
+ for(const bad of ['1.001','1e3','-1','1,000',' 1','01','1.','10000.01','90071992547409.92']){
+  await assert.rejects(()=>reviewCommonChartFiles({...files,budgetFile:rupeesFile(bad)}));
+ }
+ await assert.rejects(()=>reviewCommonChartFiles({...files,budgetFile:file(['accountId','economicCode','fundingSourceId','amount','evidenceReference'],budgetRows)}));
+ console.log('PASS explicit rupee and legacy paisa budget headers, exact decimal conversion, no rounding or inferred unit');
+
  await assert.rejects(()=>reviewCommonChartFiles({...files,mappingFile:file(COMMON_MAPPING_HEADERS,mappingRows,'filled.csv')}));
  await assert.rejects(()=>reviewCommonChartFiles({...files,mappingFile:file([...COMMON_MAPPING_HEADERS].reverse(),mappingRows)}));
  await assert.rejects(()=>reviewCommonChartFiles({...files,budgetFile:file(COMMON_BUDGET_HEADERS,[['salary','00001','grant',1.5,'synthetic allocation']])}));
