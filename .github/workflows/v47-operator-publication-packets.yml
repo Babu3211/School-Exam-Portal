@@ -47,3 +47,5 @@ jobs:
 # 2026-12-03: isolated preview 47012364529 deployed at 716c626 after all 12 development workflows and three school-role browser checks passed at 72faf01. Refresh bounded read-only reviewed Draft inventory for school 300160003 after this preview; no actual marks publication, no V46 access and no authorization inferred from results.
 
 # 2026-12-03 final cutover: refresh existing read-only configuration/entry evidence and tested preview; no Settings activation, real marks publication, production release or new billing.
+
+# 2026-12-05 final operational checkpoint: verified publication/elective/operation-budget tests run 47478874759; V47 Console observed about 11K reads, 20 writes. Inspect existing Admin-reviewed Drafts only, max five; no source reads, writes, actual publication, or inferred quota/owner consent. Do not refresh if no new reviewed Drafts.
