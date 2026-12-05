@@ -1,5 +1,6 @@
 // Existing sample accounting page only. No school credentials, storage or receipt issuance.
 import {reviewReceiptControl,receiptControlReviewWorkbook,receiptForm4Workbook} from './receipt-control-review.mjs';
+import {mountReceiptForm3} from './receipt-form3-ui.mjs';
 const kinds={receive:'Receive Pad — ठेली प्राप्ति',handover:'Handover — ठेली बुझाउने',used:'Used — प्रयोग',spoiled:'Spoiled — बिग्रिएको',yearEndCancel:'Year-end Cancel — वर्षान्त रद्द प्रस्ताव'};
 export function mountReceiptControlReview(root,{fiscalYear}){
  const d=root.ownerDocument,w=d.defaultView,el=(tag,t)=>{const n=d.createElement(tag);if(t!==undefined)n.textContent=t;return n;};
@@ -17,9 +18,9 @@ export function mountReceiptControlReview(root,{fiscalYear}){
  const actions=el('div'),add=el('button','नमुना विवरण थप्नुहोस्'),clear=el('button','नमुना हटाउनुहोस्'),link=el('a','Receipt Control Excel (.xlsx)'),form4=el('a','Form 4 Review Excel (.xlsx)'),status=el('p'),totals=el('p'),tableArea=el('div');
  actions.className='actions';add.type='submit';clear.type='button';link.hidden=true;form4.hidden=true;link.className=form4.className='report-export-link';status.setAttribute('role','status');tableArea.className='scroll';
  actions.append(add,clear,link,form4);form.append(fields,actions);root.append(form,status,totals,tableArea);
- let events=[],url=null;
+ let events=[],url=null,receipt3=null;
  const data=()=>({...scope,events});
- const clearExport=()=>{for(const a of [link,form4]){a.removeAttribute('href');a.removeAttribute('download');}if(url){w.URL.revokeObjectURL(url);url=null;}};
+ const clearExport=()=>{receipt3?.clearExport();for(const a of [link,form4]){a.removeAttribute('href');a.removeAttribute('download');}if(url){w.URL.revokeObjectURL(url);url=null;}};
  function render(){
   const r=reviewReceiptControl(data()),t=r.totals;
   totals.textContent='प्राप्त '+t.received+' | प्रयोग '+t.used+' | बिग्रिएको '+t.spoiled+' | रद्द '+t.cancelled+' | बाँकी '+t.remaining+' | नबुझाएको '+t.unallocated;
@@ -40,12 +41,13 @@ export function mountReceiptControlReview(root,{fiscalYear}){
    const raw=Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,v.value.trim()]));
    if(!/^[1-9]\d{0,8}$/.test(raw.from)||!/^[1-9]\d{0,8}$/.test(raw.to))throw Error('रसिद नम्बर मिलेन।');
    const next=[...events,{...raw,from:Number(raw.from),to:Number(raw.to)}];
-   reviewReceiptControl({...scope,events:next});events=next;render();suggest();status.textContent='नमुना विवरण थपियो। वास्तविक रसिद जारी भएको छैन।';
+   reviewReceiptControl({...scope,events:next});events=next;render();receipt3?.refresh();suggest();status.textContent='नमुना विवरण थपियो। वास्तविक रसिद जारी भएको छैन।';
   }catch(e){status.textContent=e.message;}
  });
- function reset(){clearExport();events=[];form.reset();status.textContent='';render();}
+ function reset(){clearExport();events=[];receipt3?.reset();form.reset();status.textContent='';render();}
  clear.addEventListener('click',()=>{if(w.confirm('रसिद नियन्त्रणका नमुना विवरण हटाउने?'))reset();});
  for(const [a,make] of [[link,receiptControlReviewWorkbook],[form4,receiptForm4Workbook]])a.addEventListener('click',e=>{clearExport();try{if(!events.length)throw Error('नमुना विवरण छैन।');const out=make(data());url=w.URL.createObjectURL(out.blob);a.href=url;a.download=out.filename;status.textContent='नमुना Excel तयार भयो।';}catch(err){e.preventDefault();status.textContent=err.message;}});
+ const form3Box=el('details');form3Box.append(el('summary','Receipt Detail — नगदी / प्राप्ति रसिद (३)'));root.append(form3Box);receipt3=mountReceiptForm3(form3Box,{getControl:data});
  w.addEventListener('pagehide',clearExport);render();
  return {reset,clearExport};
 }
