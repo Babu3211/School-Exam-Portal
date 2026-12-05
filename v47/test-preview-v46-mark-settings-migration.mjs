@@ -111,3 +111,30 @@ console.log('PASS normalized legacy class identity: exact precedence, duplicates
  assert.deepEqual(prepareReviewableLegacySettingsEditor({...args,records:[group,...records]}).sourceIds,['old0','old1']);
  console.log('PASS Admin review of identical bilingual settings without source selection; conflicting, invalid and foreign sources refused; strict editor unchanged');
 }
+
+
+// Owner-confirmed distinct subjects: Science and Technology is not Environment Science.
+// Never borrow achievement counts or component maxima across these subjects.
+{
+ const {legacySettingsSubjectKey:key,prepareReviewableLegacySettingsEditor:review}=await import('./preview-v46-mark-settings-migration.mjs');
+ const sciences=['Science','Science and Technology','Science & Technology','विज्ञान','विज्ञान तथा प्रविधि','अनिवार्य विज्ञान तथा प्रविधि'];
+ const environments=['Environment Science','Environmental Science','वातावरण विज्ञान','ऐच्छिक प्रथम: वातावरण विज्ञान','Optional I: Environmental Science'];
+ for(const grade of ['1','2','3','4','5','6','7','8','9','10'])for(const a of sciences)for(const b of environments)assert.notEqual(key(a,grade),key(b,grade),grade+': '+a+' vs '+b);
+ const schoolId='12345',classId='3',examId='1st',subjectId='science';
+ const subjects=[{id:subjectId,name:'Science',active:true},{id:'environment',name:'Environment Science',active:true}];
+ const parts=n=>[{name:'No. of Learning Achievement',fullMarks:n},{name:'Full Marks',fullMarks:4*n},{name:'Obtained Learning Achievement',fullMarks:4*n}];
+ const fields={schoolId,classGroup:'1-3',className:'3'};
+ const environment={id:'old_environment',fields:{...fields,subject:'Environment Science',components:parts(48)}};
+ const science={id:'old_science',fields:{...fields,subject:'Science and Technology',components:parts(12)}};
+ const scope={schoolId,classId,examId,subjectId,subjects};
+ assert.throws(()=>review({...scope,records:[environment]}),/No matching saved legacy settings/);
+ const result=review({...scope,records:[environment,science]});
+ assert.equal(result.sourceId,science.id);
+ assert.deepEqual(result.settings.components.map(c=>c.fullMarks),[12,48]);
+ assert.equal(result.writeAuthorized,false);
+ assert.throws(()=>review({...scope,subjectId:'environment',records:[science]}),/No matching saved legacy settings/);
+ const separate=review({...scope,subjectId:'environment',records:[science,environment]});
+ assert.equal(separate.sourceId,environment.id);
+ assert.deepEqual(separate.settings.components.map(c=>c.fullMarks),[48,192]);
+ console.log('PASS separate Science and Technology / Environment Science identities across grades and exact source-only achievement maxima');
+}
