@@ -1031,3 +1031,11 @@ html,body{max-width:100%;margin:0}
 .verified-school #moduleWorkspaceFrame{display:block;width:100%;height:calc(100dvh - 100px);min-height:360px;border:1px solid #d8dbea;border-radius:9px;margin-top:8px;background:#f3f7fb}
 .verified-school #schoolModuleNavigation a[aria-current=page]{background:#dcecff!important;color:#195d96!important;box-shadow:inset 3px 0 #2866a6}
 @media(max-width:850px){.verified-school #moduleWorkspaceFrame{height:76dvh;min-height:340px}.verified-school .module-workspace-heading{padding:9px 11px}.verified-school .module-workspace-heading h2{font-size:16px}}
+
+/* Work area shares the dashboard's scrolling document, rather than a second viewport. */
+.verified-school #moduleWorkspaceFrame{height:340px;min-height:340px;border:0;border-radius:0;background:transparent;box-sizing:border-box;margin-top:0}
+.verified-school .module-workspace-heading{position:sticky;top:0;z-index:12;border-radius:0;box-shadow:0 2px 5px #19355012}
+.verified-school .module-workspace-heading>div:first-child{min-width:0}
+.verified-school .module-workspace-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.verified-school #moduleWorkspaceMenu{display:none;min-height:44px;padding:8px 11px;background:#e9f2fc;color:#195d96;border:1px solid #b8cde1;border-radius:7px;font-weight:700}
+@media(max-width:850px){.verified-school #moduleWorkspaceMenu{display:inline-block}.verified-school #moduleWorkspaceHome{padding:8px 11px}.verified-school .module-workspace-heading{gap:6px}.verified-school #moduleWorkspaceFrame{height:340px}}
