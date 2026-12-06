@@ -485,10 +485,12 @@ async function refreshStats(){
  $('dashboardRefreshStats').disabled=true;
  resetMetricCards();
  $('dashboardStats').textContent='विद्यालयका विवरण पढिँदैछन्…';
+ const isCurrent=()=>request===statsRequest&&verified===selected&&auth?.currentUser?.uid===selected.uid;
  const assertSession=()=>{
-  if(request!==statsRequest||verified!==selected||auth?.currentUser?.uid!==selected.uid)
-   throw new Error('Login or school changed while loading dashboard');
+  if(!isCurrent())throw new Error('Login or school changed while loading dashboard');
  };
+ // Retry a transient transport failure only; never retry denied or quota-limited reads.
+ const countFromServer=query=>retrySchoolRead(()=>api.getCountFromServer(query),{isCurrent});
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw new Error('Login expired');
   assertSession();
@@ -497,7 +499,7 @@ async function refreshStats(){
    readCount:async(name,{activeOnly=false}={})=>{
     const collection=api.collection(db,'schools',selected.schoolId,name);
     const query=activeOnly?api.query(collection,api.where('active','==',true)):collection;
-    const snap=await api.getCountFromServer(query);
+    const snap=await countFromServer(query);
     return snap.data().count;
    }
   });
@@ -512,7 +514,7 @@ async function refreshStats(){
     const data=selected.role==='viewer'?await loadViewerDashboardClassCounts({...context,readClassCount:async({schoolId,classId,active})=>{
      assertSession();
      const query=api.query(api.collection(db,'schools',schoolId,'students'),api.where('schoolId','==',schoolId),api.where('class','==',classId),api.where('active','==',active));
-     const count=(await api.getCountFromServer(query)).data().count;assertSession();return count;
+     const count=(await countFromServer(query)).data().count;assertSession();return count;
     }}):await loadDashboardClassCounts(context);
     assertSession();
     if(!data){$('dashboardClassStatus').textContent='प्रमाणित कक्षागत सूची उपलब्ध छैन।';}
@@ -540,7 +542,7 @@ async function refreshStats(){
      readDocument:async path=>{const s=await api.getDocFromServer(api.doc(db,...path.split('/')));return s.exists()?s.data():null},
      readCount:async(name,filters)=>{
       const query=api.query(api.collection(db,'schools',selected.schoolId,name),api.where('schoolId','==',filters.schoolId),api.where('academicYear','==',filters.academicYear));
-      return (await api.getCountFromServer(query)).data().count;
+      return (await countFromServer(query)).data().count;
      }});
     assertSession();
     $('assessmentObservationCount').textContent=String(assessment.observations);
