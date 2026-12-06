@@ -1674,7 +1674,7 @@ try{
      assert.ok(downloadedFile);
      await gridScore.fill('10');
      page.once('dialog',d=>d.accept());
-     await marks.locator('#v46GridFile').setInputFiles(downloadedFile);
+     await marks.locator('#v46GridFile').setInputFiles({name:marksDownload.suggestedFilename(),mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:await readFile(downloadedFile)});
      await marks.locator('#v46GridStatus').filter({hasText:'फाराममा भरिए'}).waitFor({state:'visible'});
      assert.equal(await gridScore.inputValue(),'9');
      await count.evaluate(input=>{
