@@ -1,3 +1,4 @@
+import {orderV46SubjectRows} from './v46-subject-order.mjs';
 import {readElectiveSubjectRoster,electiveReviewNotice,selectSubjectDraftRoster,subjectDraftLoadedContext,refreshSubjectDraftRoster} from './elective-roster-display.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
@@ -116,12 +117,12 @@ async function loadAssignedSubjects(chooseInitialClass){
   if(classId!==$('classId').value)throw new Error('Class changed');
   $('subjectId').replaceChildren();
   const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Select a verified subject';$('subjectId').append(placeholder);
-  for(const subject of verified.sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'})||a.id.localeCompare(b.id))){
+  for(const subject of orderV46SubjectRows(verified.sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'})||a.id.localeCompare(b.id)),classId)){
    const option=document.createElement('option');option.value=subject.id;option.textContent=subject.name;$('subjectId').append(option);
   }
   if(verified.length===1)$('subjectId').value=verified[0].id;
   $('load').disabled=true;
-  message(verified.length+' तोकिएका विषय छानिएको Term का Assessment Settings बाट पढियो। '+(missingSettings?missingSettings+' तोकिएका विषयको Settings बाँकी छ। ':'')+'विषय छानेर Load Complete Class Draft थिच्नुहोस्।');
+  message(verified.length+' तोकिएका विषय छानिएको Term का Assessment Settings बाट पढियो। '+(missingSettings?missingSettings+' तोकिएका विषयको Settings बाँकी छ। ':'')+'विषय छानेर Show Students थिच्नुहोस्।');
  }catch(e){if(request===epoch&&selection===selectionEpoch){$('subjectId').replaceChildren();message('तोकिएको विषय लोड भएन: '+neError(e))}}
  finally{if(request===epoch)lock(false)}
 }
