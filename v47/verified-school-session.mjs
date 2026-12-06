@@ -5,9 +5,13 @@ import {SCHOOL_ROLES} from './school-membership.mjs';
 export async function verifySchoolSession({schoolId,uid,readDocument}){
  assertSchoolId(schoolId);assertDocumentId(uid);
  if(typeof readDocument!=='function')throw new TypeError('Firestore document reader required');
- const school=await readDocument('schools/'+schoolId);
+ // These two independent reads must both succeed. Start them together
+ // instead of incurring two sequential network round trips on mobile.
+ const [school,membership]=await Promise.all([
+  readDocument('schools/'+schoolId),
+  readDocument(schoolDocumentPath(schoolId,'members',uid))
+ ]);
  if(!school||school.active!==true||school.id!==schoolId)throw new Error('School unavailable');
- const membership=await readDocument(schoolDocumentPath(schoolId,'members',uid));
  if(!membership||membership.active!==true||membership.uid!==uid||membership.schoolId!==schoolId||!SCHOOL_ROLES.includes(membership.role))throw new Error('Membership unavailable');
  return Object.freeze({schoolId,uid,role:membership.role,authorization:'firestore-verified-read'});
 }
