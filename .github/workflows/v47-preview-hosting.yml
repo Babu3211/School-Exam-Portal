@@ -309,7 +309,7 @@ jobs:
           PY
           # Verify the same-page workspace HTML and exact deployed presentation source.
           grep -Fq 'id="moduleWorkspaceMenu"' "$RUNNER_TEMP/v47-preview-login.html"
-          for asset in dashboard-console.mjs dashboard-layout.css; do
+          for asset in dashboard-console.mjs dashboard-layout.css school-paths.mjs school-settings-console.mjs students-console.mjs staff-console.mjs subjects-console.mjs exams-console.mjs assignments-console.mjs records-console.mjs teacher-assigned-class-console.mjs question-paper-console.mjs school-archive-console.mjs; do
             matched=false
             for attempt in $(seq 1 4); do
               if curl -fsSL --proto '=https' --max-time 20 -H 'Cache-Control: no-cache' "${URL}${asset}?build=${GITHUB_SHA}&probe=${attempt}" -o "$RUNNER_TEMP/$asset" &&
