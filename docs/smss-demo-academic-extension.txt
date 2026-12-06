@@ -3,7 +3,26 @@
 const academicSeed=()=>({profile:{name:'Demo School',nameNepali:'नमुना विद्यालय',address:'Fictional address'},staff:[{id:'T001',name:'Demo Teacher 01',duty:'Class 6 Mathematics / Class Teacher'},{id:'T002',name:'Demo Teacher 02',duty:'Class 6 English and Science'}],users:[{email:'teacher01@example.invalid',role:'Teacher',duty:'Mathematics'},{email:'viewer01@example.invalid',role:'Viewer',duty:'Read only'}],exams:['First Term','Second Term','Final Term'],term:'First Term',termMarks:{},archive:[]});
 let academic=academicSeed();
 const originalSubjects=subjects.map(x=>({...x}));
-function resetAcademic(){academic=academicSeed();subjects.splice(0,subjects.length,...originalSubjects.map(x=>({...x})));}
+const demoClasses=['ECD',...Array.from({length:12},(_,i)=>String(i+1))];
+const classBuckets=new Map();
+let activeClass='6';
+const classLabel=()=>activeClass==='ECD'?'ECD':'Class '+activeClass;
+const classSelector=$('demoClass');
+function resetAcademic(){academic=academicSeed();classBuckets.clear();activeClass='6';classSelector.value='6';subjects.splice(0,subjects.length,...originalSubjects.map(x=>({...x}))); }
+function switchDemoClass(next){
+ if(!demoClasses.includes(next)||role==='teacher'&&next!=='6'){classSelector.value=activeClass;return;}
+ if(next===activeClass)return;
+ classBuckets.set(activeClass,{records,subjects:subjects.map(s=>({...s})),term:academic.term,termMarks:academic.termMarks,published});
+ const bucket=classBuckets.get(next);
+ activeClass=next;classSelector.value=next;
+ subjects.splice(0,subjects.length,...(bucket?.subjects??originalSubjects).map(s=>({...s})));
+ records=bucket?.records??seed().map((r,i)=>({...r,id:'D'+next+'-'+String(i+1).padStart(3,'0'),name:'Demo '+classLabel()+' Student '+String(i+1).padStart(2,'0')}));
+ academic.term=bucket?.term??'First Term';academic.termMarks=bucket?.termMarks??{};published=bucket?.published??null;
+ selectedStudent=records[0].id;subjectIndex=0;render();
+}
+classSelector.addEventListener('change',()=>switchDemoClass(classSelector.value));
+$('demoRole').addEventListener('change',()=>{classSelector.disabled=$('demoRole').value==='teacher';if($('demoRole').value==='teacher')switchDemoClass('6')});
+
 function textField(label,value='',max=100){const l=element('label',label,panel),i=element('input',undefined,l);i.type='text';i.maxLength=max;i.value=value;i.required=true;i.setAttribute('aria-label',label);return i}
 function checkedText(i){const value=i.value.trim();if(!value||value.length>i.maxLength)throw Error('मान्य नमुना विवरण लेख्नुहोस्।');return value}
 function action(label,fn,parent=panel){return button(label,()=>{try{fn()}catch(e){notify(e.message)}},parent)}
@@ -13,12 +32,12 @@ function profilePanel(){
  action('Save Demo Profile',()=>{academic.profile={name:checkedText(a),nameNepali:checkedText(b),address:checkedText(c)};notify('नमुना विद्यालय प्रोफाइल सुरक्षित भयो।')});
 }
 function studentsPanel(){
- heading('Student Information','Fictional Class 6 roster. Use invented names only.');
- const rows=records.map(r=>{const controls=element('div');if(role==='admin'){action('Edit',()=>form(r),controls);action('Delete',()=>{if(records.length<=1)throw Error('कम्तीमा एक नमुना विद्यार्थी राख्नुहोस्।');if(!confirm('नमुना विद्यार्थी हटाउने?'))return;records=records.filter(x=>x.id!==r.id);for(const t of Object.values(academic.termMarks))delete t[r.id];if(selectedStudent===r.id)selectedStudent=records[0].id;published=null;renderPanel()},controls)}return [r.roll,r.id,r.name,'6',controls]});
+ heading('Student Information','Fictional '+classLabel()+' roster. Use invented names only.');
+ const rows=records.map(r=>{const controls=element('div');if(role==='admin'){action('Edit',()=>form(r),controls);action('Delete',()=>{if(records.length<=1)throw Error('कम्तीमा एक नमुना विद्यार्थी राख्नुहोस्।');if(!confirm('नमुना विद्यार्थी हटाउने?'))return;records=records.filter(x=>x.id!==r.id);for(const t of Object.values(academic.termMarks))delete t[r.id];if(selectedStudent===r.id)selectedStudent=records[0].id;published=null;renderPanel()},controls)}return [r.roll,r.id,r.name,activeClass,controls]});
  table(['Roll','Student ID','Student name','Class','Actions'],rows);
  if(role==='admin')action('Add Demo Student',()=>form());
  function form(existing){
-  heading(existing?'Edit Demo Student':'Add Demo Student','Class 6 — local practice');
+  heading(existing?'Edit Demo Student':'Add Demo Student',classLabel()+' — local practice');
   const id=textField('Student ID',existing?.id??'D'+String(records.length+1).padStart(3,'0'),20),name=textField('Student name',existing?.name??''),roll=markInput(existing?.roll??records.length+1,9999,'Roll number');roll.min='1';roll.step='1';panel.append(roll);id.disabled=!!existing;
   action('Save Demo Student',()=>{const key=checkedText(id),n=checkedText(name),r=roll.valueAsNumber;if(!/^D[A-Za-z0-9_-]{1,19}$/.test(key)||!roll.checkValidity()||records.some(x=>x!==existing&&(x.id===key||x.roll===r)))throw Error('Demo ID वा Roll Number मिलेन।');
    if(existing){existing.name=n;existing.roll=r}else{if(records.length>=30)throw Error('Demo मा अधिकतम ३० विद्यार्थी।');records.push({id:key,name:n,roll:r,attendance:'Present',marks:subjects.map(()=>({theory:0,practical:0}))})}published=null;renderPanel();notify('नमुना विद्यार्थी सुरक्षित भयो।')});
@@ -32,7 +51,7 @@ function staffPanel(){
  function form(existing){heading(existing?'Edit Demo Staff':'Add Demo Staff','Use fictional details');const id=textField('Staff ID',existing?.id??'T'+String(academic.staff.length+1).padStart(3,'0'),20),name=textField('Staff name',existing?.name??''),duty=textField('Teaching duty',existing?.duty??'');id.disabled=!!existing;action('Save Demo Staff',()=>{const key=checkedText(id),n=checkedText(name),d=checkedText(duty);if(!/^[A-Za-z0-9_-]+$/.test(key)||academic.staff.some(x=>x!==existing&&x.id===key))throw Error('कर्मचारी ID मिलेन।');if(existing)Object.assign(existing,{name:n,duty:d});else{if(academic.staff.length>=30)throw Error('Demo staff limit 30');academic.staff.push({id:key,name:n,duty:d})}renderPanel();notify('नमुना कर्मचारी सुरक्षित भयो।')});button('Cancel',renderPanel)}
 }
 function subjectPanel(){
- heading('Subject Management & Assessment Settings','Class 6 · Sample subject configuration. Full marks 75 theory + 25 internal; no official settings changed.');
+ heading('Subject Management & Assessment Settings',classLabel()+' · Sample subject configuration. Full marks 75 theory + 25 internal; no official settings changed.');
  table(['Subject','Theory','Internal','Total'],subjects.map(s=>[s.name,s.theoryFullMarks,s.practicalFullMarks,s.theoryFullMarks+s.practicalFullMarks]));
  const name=textField('New subject name');
  action('Add Demo Subject',()=>{const n=checkedText(name);if(subjects.length>=10||subjects.some(s=>s.name.toLowerCase()===n.toLowerCase()))throw Error('विषय दोहोरिएको वा Demo सीमा पुगेको छ।');subjects.push({name:n,theoryFullMarks:75,practicalFullMarks:25});for(const r of records)r.marks.push({theory:0,practical:0});for(const term of Object.values(academic.termMarks))for(const marks of Object.values(term))marks.push({theory:0,practical:0});published=null;renderPanel();notify('नमुना विषय थपियो।')});
@@ -50,19 +69,19 @@ function usersPanel(){
  action('Add Demo User',()=>{const e=checkedText(email).toLowerCase(),duty=checkedText(d);if(!/^[a-z0-9._+-]+@example\.invalid$/.test(e)||academic.users.some(u=>u.email===e)||academic.users.length>=30)throw Error('काल्पनिक example.invalid Email मात्र प्रयोग गर्नुहोस्।');academic.users.push({email:e,role:r.value,duty});renderPanel();notify('नमुना User थपियो।')});
 }
 function gradeLedgerPanel(){
- heading('Grade Ledger — Demo',academic.term+' 2083 · Class 6 · Sample grades only.');
+ heading('Grade Ledger — Demo',academic.term+' 2083 · '+classLabel()+' · Sample grades only.');
  const indices=allowedSubjects();table(['Roll','Student',...indices.map(i=>subjects[i].name)],records.map(r=>[r.roll,r.name,...indices.map(i=>summary(r,i).grade)]));button('Print Demo Ledger',()=>window.print());
 }
 function entryLedgerPanel(){
- heading('Mark Entry Ledger — Demo',academic.term+' 2083 · Class 6 · Theory / internal / total.');
+ heading('Mark Entry Ledger — Demo',academic.term+' 2083 · '+classLabel()+' · Theory / internal / total.');
  const indices=allowedSubjects();const s=select(indices.map(i=>[i,subjects[i].name]),indices[0],()=>draw());s.setAttribute('aria-label','Ledger subject');panel.append(s);const output=element('div',undefined,panel);function draw(){output.replaceChildren();const i=Number(s.value);table(['Roll','Student','Theory / 75','Internal / 25','Total / 100'],records.map(r=>[r.roll,r.name,r.marks[i].theory,r.marks[i].practical,summary(r,i).obtainedMarks]),output)}draw();button('Print Demo Entry Ledger',()=>window.print());
 }
 function reportsPanel(){
- heading('Reports — Demo','Class 6 · '+academic.term+' 2083 · Sample marks and attendance summary.');
+ heading('Reports — Demo',classLabel()+' · '+academic.term+' 2083 · Sample marks and attendance summary.');
  table(['Student','Average marks','Attendance'],records.map(r=>[r.name,(allowedSubjects().reduce((sum,i)=>sum+summary(r,i).obtainedMarks,0)/allowedSubjects().length).toFixed(2),r.attendance]));button('Print Demo Report',()=>window.print());
 }
 function archivePanel(){
  heading('Certificates & Transcript — Demo','Generate an illustrative certificate; never use as an official document.');
  const s=select(records.map(r=>[r.id,r.name]),records[0].id,()=>{});s.setAttribute('aria-label','Student');panel.append(s);
- const out=element('div',undefined,panel);action('Preview Demo Certificate',()=>{out.replaceChildren();const r=records.find(x=>x.id===s.value);element('h2',academic.profile.name,out);element('p','DEMO ONLY — SAMPLE CERTIFICATE',out).className='watermark';element('p',r.name+' · Class 6 · Academic year 2083',out);element('p','This practice certificate has no official validity.',out);});button('Print Demo Certificate',()=>{if(out.children.length)window.print();else notify('पहिले नमुना प्रमाणपत्र तयार गर्नुहोस्।')});
+ const out=element('div',undefined,panel);action('Preview Demo Certificate',()=>{out.replaceChildren();const r=records.find(x=>x.id===s.value);element('h2',academic.profile.name,out);element('p','DEMO ONLY — SAMPLE CERTIFICATE',out).className='watermark';element('p',r.name+' · '+classLabel()+' · Academic year 2083',out);element('p','This practice certificate has no official validity.',out);});button('Print Demo Certificate',()=>{if(out.children.length)window.print();else notify('पहिले नमुना प्रमाणपत्र तयार गर्नुहोस्।')});
 }
