@@ -10,7 +10,7 @@ assert.match(consoleCode,/async function reverifyRole\(adminOnly=false\)/);
 assert.match(consoleCode,/await reverifyRole\(\);\s*const snap=await api\.getDocsFromServer\(api\.query\(api\.collection\(db,'schools',requested,'exams'\),api\.limit\(5001\)\)\)/);
 assert.match(consoleCode,/await reverifyRole\(\);\s*if\(current!==epoch\|\|schoolId!==requested\|\|auth\?\.currentUser\?\.uid!==uid\)return;\s*const \{configured,history\}=partitionSchoolExams/);
 assert.match(html,/id="history"/);
-assert.match(consoleCode,/await reverifyRole\(true\);const result=/);
+assert.match(consoleCode,/await reverifyRole\(true\);if\(!active\(\)\|\|attempt!==epoch\)return;const result=/);
 assert.match(consoleCode,/createSchoolExamTerm/);
 assert.match(consoleCode,/connectSchoolFirebase/);assert.match(read('school-firebase-client.mjs'),/browserSessionPersistence/);
 assert.match(consoleCode,/auth\?\.currentUser\?\.uid!==selected\.uid/);
