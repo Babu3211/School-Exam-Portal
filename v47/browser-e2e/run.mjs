@@ -1763,6 +1763,28 @@ try{
      console.log('PASS native Attendance immediate shell and verified controls: '+role);
     }finally{await page.unroute(pattern,deny)}
    }
+   if(role==='school_admin'||role==='viewer'){
+    for(const route of ['mark-entry-ledger','mark-ledger','grade-ledger','grade-sheet']){
+     const pattern='**/'+route+'.html?schoolId=*',deny=route=>route.abort();
+     await page.route(pattern,deny);
+     try{
+      const paint=await page.locator('.quick-action[href="./'+route+'.html"]').first().evaluate(link=>{
+       link.click();const element=document.getElementById('nativeGradeReport'),root=element?.shadowRoot;
+       return {route:element?.dataset.route,hidden:root?.getElementById('reportArea').hidden,printDisabled:root?.getElementById('printSheet').disabled,exportDisabled:root?.getElementById('exportExcel').disabled};
+      });
+      assert.deepEqual(paint,{route,hidden:true,printDisabled:true,exportDisabled:true});
+      const view=page.locator('#nativeGradeReport');
+      await view.locator('#reportArea').waitFor({state:'visible'});
+      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
+      assert.equal(await view.locator('#reportSource option[value="draft"]').isDisabled(),role!=='school_admin');
+      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+      assert.equal(await view.locator('#password').isVisible(),false);
+      await page.locator('#moduleWorkspaceHome').click();
+      assert.equal(await view.count(),0);
+      console.log('PASS native '+route+' verified scoped controls: '+role);
+     }finally{await page.unroute(pattern,deny)}
+    }
+   }
    // All verified school roles may read Manage Exam; only Admin may create.
    // No exam mutation: exercise the actual shared-session module.
    await page.goto(origin+'/exams.html?schoolId='+school.sid);
