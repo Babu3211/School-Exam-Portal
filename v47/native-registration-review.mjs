@@ -1,6 +1,7 @@
 // Native Super Admin application review. Separate verified reviewer identity;
 // no school activation, account creation or real V47 writes.
 import {DEMO_FIREBASE_CONFIG} from './native-demo-public-config.mjs';
+import {PUBLIC_LOGIN_RELEASE} from './public-login-options.mjs';
 export async function requireReviewer(auth,authSdk){
  const user=auth.currentUser;if(!user||user.uid==='smss-public-demo-admin'||!user.emailVerified)throw Error('अधिकृत समीक्षा खाता आवश्यक छ।');
  const token=await authSdk.getIdTokenResult(user,true);
@@ -70,4 +71,4 @@ export function mountRegistrationReview({doc,win,enabled=false}){
   }catch(e){if(version===epoch)show(e.message)}finally{busy=false}
  };
 }
-if(typeof document!=='undefined'&&typeof window!=='undefined')mountRegistrationReview({doc:document,win:window,enabled:false});
+if(typeof document!=='undefined'&&typeof window!=='undefined')mountRegistrationReview({doc:document,win:window,enabled:PUBLIC_LOGIN_RELEASE.reviewReady===true});
