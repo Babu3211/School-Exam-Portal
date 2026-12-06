@@ -6,6 +6,18 @@
       "**/.*",
       "**/node_modules/**"
     ],
-    "cleanUrls": false
+    "cleanUrls": false,
+    "redirects": [
+      {
+        "source": "/users-roles.html",
+        "destination": "/school-admin.html",
+        "type": 302
+      },
+      {
+        "source": "/certificates.html",
+        "destination": "/school-archive.html",
+        "type": 302
+      }
+    ]
   }
 }
