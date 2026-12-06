@@ -142,3 +142,28 @@ function primaryPracticePanel(){
  action('Export Assessment Excel',()=>{const data=academic.cdc[key];if(!data)throw Error('पहिले नमुना मूल्याङ्कन सुरक्षित गर्नुहोस्।');exportDemoTable('Assessment',['SN','Theme','Student','Outcome','Regular','Remedial','Regular Date','Remedial Date'],rows.map((r,i)=>[i+1,theme.theme,primarySelection.student,r[1],data.regular.ratings.slice(i*width,(i+1)*width),data.support.ratings.slice(i*width,(i+1)*width),data.regular.date,data.support.date]))});
  button('Print Demo Assessment',()=>window.print());
 }
+
+function mountDemoMarksImport(inputs){
+ const target=records.map(r=>({id:r.id,name:r.name,active:true})),scope={schoolId:'999999999',classId:activeClass,subjectId:'demo-'+subjectIndex,examId:academic.term};
+ const subject=subjects[subjectIndex],components=[{key:'theory',name:'Theory',fullMarks:subject.theoryFullMarks},{key:'practical',name:'Internal',fullMarks:subject.practicalFullMarks}];
+ const settings={...scope,active:true,components};
+ const box=element('details',undefined,panel);element('summary','Excel Import / Copy & Paste',box);
+ action('Download Marks Excel Sample',()=>exportDemoTable('Marks Entry Sample',['Student ID','Student Name','Absent (Yes/No)',...components.map(c=>c.name+' (max '+c.fullMarks+')')],target.map(s=>[s.id,s.name,'No','','']),box),box);
+ const fileLabel=element('label','Upload completed .xlsx sample (fictional marks only)',box),file=element('input',undefined,fileLabel);file.type='file';file.accept='.xlsx';file.setAttribute('aria-label','Marks Excel file');
+ const sameScope=()=>activeClass===scope.classId&&academic.term===scope.examId&&'demo-'+subjectIndex===scope.subjectId&&records.length===target.length&&target.every((s,i)=>records[i].id===s.id&&records[i].name===s.name)&&box.isConnected;
+ const importButton=button('Preview Marks Excel',async()=>{try{
+  if(!file.files?.[0])throw Error('Excel नमुना फाइल छान्नुहोस्।');
+  const data=await readSmssMarksExcel(file.files[0],{settings,...scope,students:target});
+  if(!sameScope())throw Error('Selection changed. Open the sample again.');
+  if(data.some(d=>d.isAbsent))throw Error('This demo uses separate attendance. Enter numeric marks for each sample student.');
+  const map=new Map(data.map(d=>[d.studentId,d.values]));
+  for(const [i,s] of target.entries())for(const [j,k] of ['theory','practical'].entries())inputs[i][j].value=map.get(s.id)[k];
+  notify('Excel preview ready. Review and Save Demo Marks.');
+ }catch(e){notify(e.message)}},box);
+ const label=element('label','Paste tab-separated marks (Theory, Internal) in roster order',box),paste=element('textarea',undefined,label);paste.setAttribute('aria-label','Paste Excel marks');paste.rows=4;paste.style.width='100%';
+ action('Preview Pasted Marks',()=>{if(!sameScope())throw Error('Selection changed');if(components.some(c=>c.fullMarks<=0))throw Error('Paste requires two nonzero mark components; use Excel or manual entry.');
+  const plan=planClassMarksGridPaste({text:paste.value,studentRows:target.map(s=>({id:s.id,absent:false})),components,startRowIndex:0,startComponentIndex:0});
+  for(const p of plan.updates)inputs[p.rowIndex][p.componentIndex].value=p.value;
+  notify('Paste preview ready. Review and Save Demo Marks.');
+ },box);
+}
