@@ -8,6 +8,7 @@ export function validateSchoolApplication(input){
   const v=String(input[k]??'').trim();if(v.length>max)throw Error('Invalid '+k);return [k,v];
  }));
  for(const k of ['schoolName','iemisCode','district','localLevel','ward','headTeacher','contactPerson','mobile','email'])if(!data[k])throw Error('आवश्यक विवरण पूरा गर्नुहोस्।');
+ if(data.schoolName.length<3)throw Error('विद्यालयको पूरा नाम राख्नुहोस्।');
  if(!/^\d{5,20}$/.test(data.iemisCode)||data.iemisCode==='999999999')throw Error('मान्य विद्यालय IEMIS कोड राख्नुहोस्।');
  if(!/^\d{1,3}$/.test(data.ward)||Number(data.ward)<1)throw Error('मान्य वडा नं. राख्नुहोस्।');
  if(!/^\+?[0-9 ()-]{7,20}$/.test(data.mobile)||data.mobile.replace(/\D/g,'').length<7)throw Error('मान्य मोबाइल नं. राख्नुहोस्।');
