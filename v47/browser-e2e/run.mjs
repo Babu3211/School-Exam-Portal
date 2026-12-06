@@ -1631,17 +1631,27 @@ try{
     console.log('PASS nested Exam link stays in same tab, duplicate standalone heading hidden and mobile menu switches directly to Student Information');
     // Reports previously had no auto-connect on a dashboard-selected school.
     await page.locator('#reportsMenu > summary').click();
-    await page.locator('#reportsMenu a[href="./report-preview.html"]').click();
-    await module.locator('#report').waitFor({state:'visible'});
-    await module.locator('#password').waitFor({state:'hidden'});
-    assert.equal(new URL(page.url()).pathname,'/');
-    assert.match(await module.locator('#school').textContent(),new RegExp(school.sid));
-    await wait(page,()=>{const d=document.getElementById('moduleWorkspaceFrame')?.contentDocument;return d&&!d.getElementById('summaryRun').disabled});
-    assert.equal(await module.locator('#counts tr').count(),5);
-    console.log('PASS Reports opens automatically from dashboard, no Connect click, verified school and data controls ready');
+    // Block the standalone Reports page: native rendering must not request it.
+    const blockedReportPage=origin+'/report-preview.html*';
+    const rejectReportPage=route=>route.abort();
+    await page.route(blockedReportPage,rejectReportPage);
+    try{
+     await page.locator('#reportsMenu a[href="./report-preview.html"]').click();
+     const native=page.locator('#nativeReportView');
+     await native.waitFor({state:'visible'});
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0,'Reports must render in the dashboard document');
+     await native.locator('#report').waitFor({state:'visible'});
+     await native.locator('#password').waitFor({state:'hidden'});
+     assert.equal(new URL(page.url()).pathname,'/');
+     assert.match(await native.locator('#school').textContent(),new RegExp(school.sid));
+     await wait(page,()=>{const d=document.getElementById('nativeReportView')?.shadowRoot;return d&&!d.getElementById('summaryRun').disabled});
+     assert.equal(await native.locator('#counts tr').count(),5);
+     console.log('PASS Reports native V46-style main-document rendering, no iframe or report page request, verified school controls ready');
+    }finally{await page.unroute(blockedReportPage,rejectReportPage)}
 
     await page.locator('#moduleWorkspaceHome').click();
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+    assert.equal(await page.locator('#nativeReportView').count(),0,'Native report removed on Home');
     assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
     const questionLink=page.locator('#manageExamMenu a[href="./question-paper.html"]');
     if(!await questionLink.evaluate(el=>el.closest('details').open))await page.locator('#manageExamMenu > summary').click();
