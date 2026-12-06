@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
+import {join,resolve} from 'node:path';
+import {once} from 'node:events';
+import {build} from 'esbuild';
+import {chromium} from 'playwright';
+import {createV47StaticHandler} from '../../v47-runtime/static-handler.mjs';
+import {createV47ApiServer} from '../../src/v47/node-api-server.mjs';
+import {DEMO,initializeNativeDemo,resetNativeDemo} from '../native-demo-reset-emulator.mjs';
+if(process.env.GCLOUD_PROJECT!==DEMO.project||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')throw Error('Local emulator only');
+const requireAdmin=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
+const {initializeApp,deleteApp}=requireAdmin('firebase-admin/app');
+const {getAuth}=requireAdmin('firebase-admin/auth'),{getFirestore}=requireAdmin('firebase-admin/firestore');
+const app=initializeApp({projectId:DEMO.project},'native-demo-emulator'),auth=getAuth(app),db=getFirestore(app);
+const temp=await mkdtemp(resolve('.native-demo-sdk-'));let server,browser;
+try{
+ const now=Date.now(),root=db.doc('schools/'+DEMO.schoolId);
+ const other=db.doc('schools/11111001');
+ await other.set({id:'11111001',iemisCode:'11111001',name:'Unrelated synthetic school',active:true});
+ await other.collection('students').doc('sentinel').set({schoolId:'11111001',class:'6',nameEnglish:'Unrelated student',active:true});
+ await initializeNativeDemo({db,auth,now});
+ assert.equal((await root.collection('students').get()).size,15);
+ const clientFiles={
+ 'firebase-app.js':"export * from 'firebase/app';",
+ 'firebase-auth.js':"export * from 'firebase/auth'; import {getAuth as actual,connectAuthEmulator} from 'firebase/auth'; const seen=new WeakSet(); export function getAuth(app){const a=actual(app);if(!seen.has(a)){connectAuthEmulator(a,'http://127.0.0.1:9099',{disableWarnings:true});seen.add(a)}return a}",
+ 'firebase-firestore.js':"export * from 'firebase/firestore'; import {getFirestore as actual,connectFirestoreEmulator} from 'firebase/firestore'; const seen=new WeakSet(); export function getFirestore(app){const d=actual(app);if(!seen.has(d)){connectFirestoreEmulator(d,'127.0.0.1',8081);seen.add(d)}return d}"
+ };
+ for(const [name,source] of Object.entries(clientFiles))await writeFile(join(temp,name),source);
+ const sdk=join(temp,'out');await build({entryPoints:Object.keys(clientFiles).map(n=>join(temp,n)),outdir:sdk,bundle:true,splitting:true,format:'esm',platform:'browser',target:'es2022'});
+ const dist=resolve('v47/dist'),cdn='https://www.gstatic.com/firebasejs/11.10.0/';
+ server=createV47ApiServer({auth,firestore:db,publicationEnabled:false,staticHandler:await createV47StaticHandler(dist)});
+ server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;
+ browser=await chromium.launch();
+ const config="export const V47_FIREBASE_CONFIG=Object.freeze("+JSON.stringify({apiKey:'fake-api-key',authDomain:DEMO.project+'.firebaseapp.com',projectId:DEMO.project,appId:'1:123:web:synthetic'})+");";
+ async function open(){
+  const context=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});
+  await context.route('**/*',async route=>{const url=route.request().url();
+   if(url.startsWith(cdn)){const name=url.slice(cdn.length);if(!/^[A-Za-z0-9_-]+\.js$/.test(name))return route.abort();return route.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:await readFile(join(sdk,name))})}
+   if(url===origin+'/v47-firebase-config.mjs')return route.fulfill({contentType:'application/javascript',body:config});
+   if([origin+'/school-firebase-client.mjs',origin+'/admin-console.mjs',origin+'/first-admin-account.mjs'].includes(url))return route.fulfill({contentType:'application/javascript',body:(await readFile(join(dist,new URL(url).pathname.slice(1)),'utf8')).replaceAll('smss-exam-portal-v47',DEMO.project)});
+   if(url.startsWith(origin+'/')||url.startsWith('http://127.0.0.1:8081/')||url.startsWith('http://127.0.0.1:9099/'))return route.continue();return route.abort();
+  });
+  const page=await context.newPage();await page.goto(origin+'/');
+  await page.waitForFunction(()=>!document.getElementById('dashboardLogin').disabled);
+  await page.locator('#dashboardSchool').fill(DEMO.schoolId);await page.locator('#dashboardEmail').fill(DEMO.email);await page.locator('#dashboardPassword').fill(DEMO.password);await page.locator('#dashboardLogin').click();
+  await page.locator('#verifiedDashboard').waitFor({state:'visible',timeout:60000});
+  assert.ok(await page.locator('#verifiedSidebar').isVisible());
+  return {page,context};
+ }
+ let session=await open();
+ const exercise=await session.page.evaluate(async({sid,otherId})=>{
+  const {connectSchoolFirebase}=await import('/school-firebase-client.mjs'),{db,api}=await connectSchoolFirebase();
+  const own=await api.getDocFromServer(api.doc(db,'schools',sid,'students','demo-6-1'));
+  let deniedRead=false,deniedWrite=false;
+  try{await api.getDocFromServer(api.doc(db,'schools',otherId,'students','sentinel'))}catch(e){deniedRead=e.code==='permission-denied'}
+  try{await api.setDoc(api.doc(db,'schools',otherId,'classes','forged'),{schoolId:otherId,name:'forged'})}catch(e){deniedWrite=e.code==='permission-denied'}
+  await api.setDoc(api.doc(db,'schools',sid,'classes','demo-added'),{schoolId:sid,name:'Demo Added'});
+  return {own:own.exists(),deniedRead,deniedWrite};
+ },{sid:DEMO.schoolId,otherId:'11111001'});
+ assert.deepEqual(exercise,{own:true,deniedRead:true,deniedWrite:true});
+ assert.equal((await root.collection('classes').doc('demo-added').get()).exists,true);
+ assert.equal(await resetNativeDemo({db,now:now+DEMO.periodMs-1}),false);
+ assert.equal(await resetNativeDemo({db,now:now+DEMO.periodMs}),true);
+ assert.equal((await root.collection('classes').doc('demo-added').get()).exists,false);
+ assert.equal((await root.collection('students').get()).size,15);
+ assert.equal((await other.collection('students').doc('sentinel').get()).data().nameEnglish,'Unrelated student');
+ await session.context.close();session=await open();await session.context.close();
+ console.log('PASS actual V47 dashboard login, cross-school read/write denial, 24-hour reset, baseline restore and same-account re-login');
+}finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await rm(temp,{recursive:true,force:true});await deleteApp(app)}
