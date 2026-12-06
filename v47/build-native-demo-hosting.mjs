@@ -45,6 +45,10 @@ for(const name of names){
   const block=code.slice(start,end),anchor='finally{busy=false}};';
   assert.equal(block.split(anchor).length,2);
   code=code.slice(0,start)+block.replace(anchor,"finally{busy=false;document.documentElement.dataset.demoConnected='true';window.dispatchEvent(new Event('smss-demo-connected'))}};")+code.slice(end);
+  const logoutSuccess="if(auth)await authSdk.signOut(auth);message('Logout सफल भयो।')";
+  assert.equal(code.split(logoutSuccess).length,2);
+  code=code.replace(logoutSuccess,"if(auth)await authSdk.signOut(auth);location.assign('../index.html');message('Logout सफल भयो।')");
+
  }
  // The demo is a workspace in the installed V47 app, not another installable PWA.
  if(name.endsWith('.html')){
@@ -79,10 +83,7 @@ let attempted=false;
 const attempt=()=>{if(attempted||document.documentElement.dataset.demoConnected!=='true'||login.disabled||$('dashboardLoginFields').hidden)return;attempted=true;fill();form.requestSubmit(login)};
 window.addEventListener('smss-demo-connected',attempt);
 attempt();
-// Exit only after the real dashboard clears its verified session.
-let exiting=false;
-$('dashboardLogout').addEventListener('click',()=>{exiting=true;if($('dashboardLoginFields').hidden===false)location.assign('../index.html')});
-new MutationObserver(()=>{if(exiting&&!$('dashboardLoginFields').hidden)location.assign('../index.html')}).observe($('dashboardLoginFields'),{attributes:true,attributeFilter:['hidden']});
+// The generated dashboard logout awaits Firebase sign-out before returning to normal login.
 `;
 await writeFile(join(target,'native-demo-start.mjs'),startup);
 const main=await readFile(join(root,'v47-firebase-config.mjs'),'utf8'),demoCfg=await readFile(join(target,'v47-firebase-config.mjs'),'utf8');
