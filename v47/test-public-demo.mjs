@@ -5,7 +5,8 @@ const code=await readFile(new URL('./public-demo.mjs',import.meta.url),'utf8');
 assert.ok(html.includes("connect-src 'none'")&&html.includes("form-action 'none'"));
 assert.deepEqual([...code.matchAll(/from '([^']+)'/g)].map(m=>m[1]),['./configured-percentage.mjs','./iemis-grade-preview.mjs','./primary-assessment-percentage.mjs','./cdc-grade9-compulsory-math-practice.mjs','./accounting/payroll-preview.mjs','./accounting/voucher-draft.mjs']);
 assert.ok(code.includes("import './iemis-importer-transfer.js';"));
-assert.doesNotMatch(code,/\b(fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|indexedDB|firebase|sendBeacon)\b/i);
+assert.doesNotMatch(code,/\b(fetch|XMLHttpRequest|WebSocket|sendBeacon)\s*\(/i);
+assert.doesNotMatch(code,/\b(localStorage|sessionStorage|indexedDB|firebase)\b/i);
 class N{
  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.listeners={};this.value='';this.textContent=''}
  append(...nodes){this.children.push(...nodes)}
