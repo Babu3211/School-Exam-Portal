@@ -16,7 +16,7 @@ assert.match(read('exams-console.mjs'),/actor!==selected\|\|epoch!==current\|\|s
 assert.doesNotMatch(read('exams.html'),/id="delete"/);
 assert.doesNotMatch(read('exams-console.mjs'),/deleteDoc\(/);
 assert.match(read('exams-console.mjs'),/session.role!=='school_admin'/);
-assert.match(read('exams-console.mjs'),/await reverifyRole\(true\);const result=/);
+assert.match(read('exams-console.mjs'),/await reverifyRole\(true\);if\(!active\(\)\|\|attempt!==epoch\)return;const result=/);
 assert.match(read('exams-console.mjs'),/connectSchoolFirebase|smss-exam-portal-v47/);
 assert.match(read('school-firebase-client.mjs'),/V47_FIREBASE_CONFIG\.projectId!=='smss-exam-portal-v47'/);
 assert.match(read('student-service.mjs'),/\{\.\.\.student,schoolId,active:true\}/);
