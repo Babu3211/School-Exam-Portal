@@ -18,15 +18,18 @@ import {readAssessmentDraftProgress} from './primary-assessment-draft-progress.m
 import {readSavedAssessmentDraftReport,exportSavedAssessmentDraft,readClassAssessmentDraftReports,exportClassAssessmentDraftReports,summarizeClassDraftCoverage,readClassSubjectCoverage,classSubjectCoverageWorkbook} from './primary-assessment-draft-export.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {readTeacherDashboardDuties} from './teacher-dashboard-duties.mjs';
-const $=id=>document.getElementById(id);
+export function mountPrimaryAssessment({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true,requestedHash=location.hash,printDocument=null}={}){
+let disposed=false,unsubscribe=null;
+const active=()=>!disposed&&isCurrent();
+const $=id=>root.getElementById(id);
 let actor=null,catalogue=null,auth,authSdk,db,api,epoch=0,portfolioEpoch=0;
 const cell=(row,value)=>{const td=document.createElement('td');td.textContent=value??'—';row.append(td);return td};
 function clear(){$('localSourceArea').hidden=true;resetLocalSource();resetTeacherWorksheet();$('teacherWorksheet').hidden=true;resetPortfolio();$('portfolioArea').hidden=true;epoch++;actor=null;catalogue=null;$('referenceArea').hidden=true;$('rows').replaceChildren();$('totals').replaceChildren();$('identity').textContent='Academic Year 2083 · V47'}
 async function verify(){
  const selected=actor,request=epoch;
- if(!selected||!await enforceSchoolIdle(auth,authSdk))throw Error('Login required');
+ if(!active()||!selected||!await enforceSchoolIdle(auth,authSdk))throw Error('Login required');
  const session=await verifySchoolSession({schoolId:selected.schoolId,uid:selected.uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null}});
- if(request!==epoch||actor!==selected||auth.currentUser?.uid!==selected.uid||session.role!==selected.role)throw Error('School session changed');
+ if(!active()||request!==epoch||actor!==selected||auth.currentUser?.uid!==selected.uid||session.role!==selected.role)throw Error('School session changed');
 }
 async function render(){
  const request=++epoch,selected=actor;
@@ -197,7 +200,7 @@ $('teacherSaveDraft').onclick=async()=>{
  }catch(e){if(request===worksheetRequest){worksheetRevision=null;$('teacherDraftSaveStatus').textContent='Draft सुरक्षित भएको पुष्टि भएन। मिति र अङ्क जाँच्नुहोस्; विद्यार्थी वा थिम पुनः खोलेर सुरक्षित Revision जाँच्नुहोस्। '+neError(e)}}
  finally{if(request===worksheetRequest){fields.forEach(el=>el.disabled=false);dates.forEach(el=>el.disabled=false);remarkFields.forEach(el=>el.disabled=worksheetRevision===null);$('teacherDate').disabled=false}}
 };
-const classEntry=createClassAssessmentEntry({document,verify,selection:worksheetSelection,feedback:neError,freshModel:args=>loadPrimaryTeacherWorksheet({db,api,actor:args.actor,schoolId:args.model.schoolId,grade:args.model.grade,subjectId:args.model.subjectId,catalogue,assertCurrent:args.assertCurrent})});
+const classEntry=createClassAssessmentEntry({document:root===document?document:{getElementById:$,createElement:tag=>document.createElement(tag)},verify,selection:worksheetSelection,feedback:neError,freshModel:args=>loadPrimaryTeacherWorksheet({db,api,actor:args.actor,schoolId:args.model.schoolId,grade:args.model.grade,subjectId:args.model.subjectId,catalogue,assertCurrent:args.assertCurrent})});
 function allowClassEntryChange(){
  if(classEntry.mayLeave(message=>window.confirm(message)))return true;
  classEntry.restoreSelection();return false;
@@ -206,7 +209,8 @@ function changeWorksheet(){if(allowClassEntryChange())void renderTeacherDraft()}
 $('teacherEntryMode').onchange=changeWorksheet;
 $('teacherMatrixClose').onclick=changeWorksheet;
 $('teacherStudent').onchange=changeWorksheet;$('teacherTheme').onchange=changeWorksheet;$('teacherStage').onchange=changeWorksheet;
-window.addEventListener('beforeunload',event=>{if(classEntry.hasUnsaved()){event.preventDefault();event.returnValue='';}});
+const beforeUnload=event=>{if(active()&&classEntry.hasUnsaved()){event.preventDefault();event.returnValue='';}};
+window.addEventListener('beforeunload',beforeUnload);
 $('teacherOpenWorksheet').onclick=async()=>{
  if(!allowClassEntryChange())return;
  clearTeacherModel();const request=teacherEpoch,member=actor,grade=$('teacherGrade').value,subjectId=$('teacherSubject').value;
@@ -245,7 +249,7 @@ async function classDraftOutput(args,kind,statusId){
  finally{try{args.assertCurrent();for(const id of ids)$(id).disabled=false}catch{}}
 }
 $('teacherClassPrint').onclick=()=>void classDraftOutput(worksheetSelection(),'print','teacherDraftSaveStatus');$('teacherClassWord').onclick=()=>void classDraftOutput(worksheetSelection(),'word','teacherDraftSaveStatus');$('teacherClassExcel').onclick=()=>void classDraftOutput(worksheetSelection(),'excel','teacherDraftSaveStatus');
-function clearPrint(){document.body.classList.remove('portfolio-printing');$('portfolioPrint').replaceChildren();$('portfolioPrint').hidden=true}
+function clearPrint(){if(!connection)document.body.classList.remove('portfolio-printing');$('portfolioPrint').replaceChildren();$('portfolioPrint').hidden=true}
 let adminReviewEpoch=0,adminReviewModel=null;
 function resetAnnualReview(){$('annualMigratedRows').replaceChildren();$('annualMigratedStatus').textContent='';$('annualOperatingDays').value='';$('annualRegisterSource').value='';$('annualOperatingDays').disabled=false;$('annualRegisterSource').disabled=false;for(const id of ['annualReviewRead','annualReviewPrint','annualReviewWord','annualReviewExcel'])$(id).disabled=!(actor?.role==='school_admin'&&['1','2','3','4','5'].includes($('portfolioGrade').value)&&$('portfolioStudent').value);$('annualReviewRows').replaceChildren();$('annualReviewHead').replaceChildren(...annualReviewHeaders($('portfolioGrade').value).map(v=>{const th=document.createElement('th');th.textContent=v;return th}));$('annualReviewStatus').textContent='';}
 let classCoverageEpoch=0;
@@ -429,8 +433,10 @@ function renderSavedPrintModels(models){
   for(const row of model.rows){const r=add('tr','',body);for(const v of row)add('td',v??'—',r)}
   for(const line of model.footerLines??[])append('p',line);
   }
-  root.hidden=false;document.body.classList.add('portfolio-printing');
-  try{window.print()}finally{clearPrint()}
+  if(!active())return;
+  root.hidden=false;
+  if(connection){try{if(!printDocument)throw Error('Print workspace unavailable');printDocument(root)}finally{clearPrint()}}
+  else{document.body.classList.add('portfolio-printing');try{window.print()}finally{clearPrint()}}
 }
 async function printPortfolio(kind){
  clearPrint();
@@ -459,14 +465,15 @@ for(const id of ['localSourceText','localSourceLabel'])$(id).oninput=()=>{localP
 $('localSourcePreview').onclick=()=>{try{const sourceText=$('localSourceText').value,sourceLabel=$('localSourceLabel').value;const rows=parseLocalAssessmentSource(sourceText,sourceLabel);localPreview={sourceText,sourceLabel};showLocalRows(rows);$('localSourceSave').disabled=false;$('localSourceStatus').textContent='सूची, उपलब्धि र पूर्णाङ्क जाँच गरी मात्र सुरक्षित गर्नुहोस्।';}catch(e){localPreview=null;$('localSourceSave').disabled=true;$('localSourceStatus').textContent=neError(e)}};
 $('localSourceSave').onclick=async()=>{if(!localPreview||!confirm('यो विद्यालयको आधिकारिक स्थानीय पाठ्यक्रमसँग सूची मिलेको छ? सुरक्षित स्रोत पछि सोझै बदल्न मिल्दैन।'))return;const args=localSelection(),preview=localPreview;$('localSourceSave').disabled=true;try{await verify();args.assertCurrent();const rows=await saveLocalAssessmentSource({...args,...preview});args.assertCurrent();showLocalRows(rows);$('localSourceText').readOnly=$('localSourceLabel').readOnly=true;$('localSourcePreview').disabled=true;localPreview=null;$('localSourceStatus').textContent='स्थानीय पाठ्यक्रम सुरक्षित भयो। तोकिएको शिक्षकले Draft खोल्न सक्छ।';}catch(e){$('localSourceStatus').textContent=neError(e)}};
 window.addEventListener('afterprint',clearPrint);
-try{
- ({auth,authSdk,db,api}=await connectSchoolFirebase());
- const sid=validateSchoolId(schoolRouteHint(location.search)||'');
+async function initialize(){try{
+ const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);
+ const sid=validateSchoolId(requestedSchool||'');
+ if(!await enforceSchoolIdle(auth,authSdk)||!active())throw Error('Login required');
  const uid=auth.currentUser?.uid;if(!uid)throw Error('Login required');
  const session=await verifySchoolSession({schoolId:sid,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null}});
- if(auth.currentUser?.uid!==uid)throw Error('Login changed');
+ if(!active()||auth.currentUser?.uid!==uid||(expectedRole&&session.role!==expectedRole))throw Error('Login changed');
  actor={...session,active:true};
- authSdk.onAuthStateChanged(auth,user=>{if(actor&&user?.uid!==actor.uid){clear();$('status').textContent='लगइन परिवर्तन भयो। Dashboard बाट पुनः खोल्नुहोस्।'}});
+ unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){clear();$('status').textContent='लगइन परिवर्तन भयो। Dashboard बाट पुनः खोल्नुहोस्।'}});
  const response=await fetch('./primary-assessment-reference-2083.json',{cache:'no-store'});if(!response.ok)throw Error('Reference file unavailable');
  catalogue=await response.json();await verify();
  // Keep every role-specific control hidden until initial reference loading settles.
@@ -482,10 +489,10 @@ try{
  }
  await fill();
  if(actor!==member||auth.currentUser?.uid!==member.uid)throw Error('School session changed');
- bindVerifiedModuleActivity(member,()=>actor===member);
+ bindVerifiedModuleActivity(member,()=>active()&&actor===member);
  $('identity').textContent='Academic Year 2083 · V47 · '+sid;$('referenceArea').hidden=false;$('adminDraftArea').hidden=actor.role!=='school_admin';$('localSourceArea').hidden=actor.role!=='school_admin';$('portfolioArea').hidden=!['school_admin','viewer'].includes(actor.role);$('teacherWorksheet').hidden=actor.role!=='teacher';$('status').textContent='विद्यालयको अनुमति पुष्टि भयो।';
- if(location.hash==='#portfolioArea'&&actor.role==='school_admin')$('portfolioArea').scrollIntoView({block:'start'});
-}catch(e){clear();$('status').textContent='Dashboard बाट प्रमाणित विद्यालयमा लगइन गरी पुनः खोल्नुहोस्: '+neError(e)}
+ if(requestedHash==='#portfolioArea'&&actor.role==='school_admin')$('portfolioArea').scrollIntoView({block:'start'});
+}catch(e){if(active()){clear();$('status').textContent='Dashboard बाट प्रमाणित विद्यालयमा लगइन गरी पुनः खोल्नुहोस्: '+neError(e)}}}
 
 $('adminClassCoverage').onclick=async()=>{
  const selection=adminDraftSelection(),model=adminReviewModel,themeIndex=Number($('adminDraftTheme').value),request=++classCoverageEpoch;
@@ -518,3 +525,10 @@ async function outputClassSubjectCoverage(kind){
 }
 $('adminSubjectCoverage').onclick=()=>void outputClassSubjectCoverage('view');
 $('adminSubjectCoverageExcel').onclick=()=>void outputClassSubjectCoverage('excel');
+
+void initialize();
+const dispose=()=>{if(disposed)return;disposed=true;clear();unsubscribe?.();window.removeEventListener('beforeunload',beforeUnload);window.removeEventListener('afterprint',clearPrint);};
+dispose.mayLeave=()=>!active()||classEntry.mayLeave(message=>window.confirm(message));
+return dispose;
+}
+if(location.pathname.endsWith('/primary-assessment.html'))mountPrimaryAssessment();
