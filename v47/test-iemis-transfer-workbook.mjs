@@ -80,3 +80,13 @@ const arbitrary=fixture('9','2nd'),computer=arbitrary.bySubject.get('sub0');comp
 const exactSource=await T.workbookData(ExcelJS,await prepareConfiguredMarksReview(arbitrary).iemisTransferExcelFor().arrayBuffer());
 assert.equal(exactSource.columns.find(c=>T.subjectKey(c.subject)==='computerscience'&&T.componentKey(c.label)==='participation').label,'Participation(8)');
 console.log('PASS owner-requested outgoing proportional conversion: live Computer 3/41/6, fractional/integer rounding, zero, bounds and unchanged original Settings');
+
+// Conflicting migrated identifiers must never be silently resolved to a first field.
+for(const [key,value] of [['registrationNo','000999'],['symbolNumber','999']]){
+ const conflict=fixture('1');conflict.students[0][key]=value;
+ assert.throws(()=>prepareConfiguredMarksReview(conflict).iemisTransferExcelFor(),/अभिलेख आपसमा मिलेनन्/);
+}
+const sameIdentity=fixture('1');sameIdentity.students[0].registrationNo='०००१२३';sameIdentity.students[0].symbolNumber='001';
+const sameWorkbook=await T.workbookData(ExcelJS,await prepareConfiguredMarksReview(sameIdentity).iemisTransferExcelFor().arrayBuffer());
+assert.deepEqual(sameWorkbook.rows[0].slice(2,4),['000123','001']);
+console.log('PASS conflicting registration/symbol identifiers refused; matching normalized aliases accepted');
