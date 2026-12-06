@@ -12,6 +12,7 @@ import {schoolProfileView,schoolBannerPhoto} from './school-settings-profile.mjs
 import {schoolSatelliteMapLinks} from './dashboard-school-map.mjs';
 import {createActivityGate,recordDashboardActivity,readRecentDashboardActivity} from './dashboard-activity.mjs';
 import {loadVerifiedSchoolStats,loadDashboardClassCounts,loadViewerDashboardClassCounts,dashboardStatsText,createForegroundStatsGate} from './dashboard-stats.mjs';
+import {mountNativeReportView} from './native-report-view.mjs';
 const $=id=>document.getElementById(id);
 function setMobileMenu(open){
  $('verifiedSidebar').classList.toggle('mobile-menu-open',open);
@@ -31,9 +32,10 @@ const foregroundStatsGate=createForegroundStatsGate();
 /* Same-origin trusted school modules inside the persistent dashboard shell.
    Child modules keep their own Firebase session, authorization, and write gates.
    No new browser storage, role, credential, or publication permission is introduced. */
-let workspaceFrame=null,workspaceDestination=null,workspaceMember=null,workspaceTimer=null,workspaceResizeCleanup=null;
+let workspaceFrame=null,workspaceDestination=null,workspaceMember=null,workspaceTimer=null,workspaceResizeCleanup=null,workspaceNativeDispose=null;
 const workspace=$('moduleWorkspace');
 function closeWorkspace({scroll=false}={}){
+ workspaceNativeDispose?.();workspaceNativeDispose=null;
  clearTimeout(workspaceTimer);workspaceTimer=null;
  workspaceResizeCleanup?.();workspaceResizeCleanup=null;
  workspaceFrame?.remove();workspaceFrame=null;workspaceDestination=null;workspaceMember=null;
@@ -165,6 +167,24 @@ function showWorkspace(destination,link,member){
  workspaceActiveLink(link);stopWorkObserver();workspace.hidden=false;document.body.classList.add('module-workspace-open');setMobileMenu(false);
  $('moduleWorkspaceStatus').textContent='सम्बन्धित कार्यक्षेत्र खुल्दैछ…';
  const previous=workspaceDestination;workspaceDestination=destination;workspaceMember=member;
+ // V46-style native render: this reviewed route swaps the main work area
+ // synchronously and reuses the established Firebase connection. No iframe.
+ workspaceNativeDispose?.();workspaceNativeDispose=null;
+ if(destination.pathname===new URL('./report-preview.html',location.href).pathname){
+  clearTimeout(workspaceTimer);workspaceTimer=null;
+  workspaceResizeCleanup?.();workspaceResizeCleanup=null;
+  workspaceFrame?.remove();workspaceFrame=null;
+  const host=$('moduleWorkspaceFrameHost');
+  const isCurrent=()=>verified===member&&auth?.currentUser?.uid===member.uid&&workspaceDestination===destination&&!workspace.hidden;
+  workspaceNativeDispose=mountNativeReportView({host,connection:{auth,authSdk,db,api},member,isCurrent,navigate:next=>{
+   if(!isCurrent())return;
+   const selected=workspaceLinkForURL(next,member);
+   if(!selected){$('moduleWorkspaceStatus').textContent='यो कार्यक्षेत्र खोल्ने अनुमति छैन।';return;}
+   selected.click();
+  }});
+  $('moduleWorkspaceStatus').textContent='';
+  window.scrollTo(0,0);return;
+ }
  // Finance and assessment submenu anchors retain a single loaded module and its form state.
  if(workspaceFrame&&previous?.pathname===destination.pathname&&previous.search===destination.search){
   try{if(workspaceFrame.contentWindow.location.pathname===destination.pathname){workspaceFrame.contentWindow.location.hash=destination.hash;if(workspaceFrame.style.visibility==='visible')$('moduleWorkspaceStatus').textContent='';return;}}catch{}
@@ -601,7 +621,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void expir
 // No recurring aggregate polling: a verified tab rechecks after returning from
 // another tab/window, at most once per five minutes, preserving Firebase Spark quota.
 async function refreshOnForeground(){
- if(document.hidden||workspaceFrame||!verified||!auth?.currentUser||$('dashboardRefreshStats').disabled)return;
+ if(document.hidden||workspaceFrame||workspaceNativeDispose||!verified||!auth?.currentUser||$('dashboardRefreshStats').disabled)return;
  const selected=verified;
  if(auth.currentUser.uid!==selected.uid){void expireIdle();return}
  if(!foregroundStatsGate.shouldRefresh({
