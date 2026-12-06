@@ -117,3 +117,11 @@ for(const name of ['students-console.mjs','school-settings-console.mjs','marks-e
  assert.match(code,/connection\?\?await connectSchoolFirebase\(\)/,'Native workspace must reuse parent Firebase');
  assert.match(code,/unsubscribe\?\.\(\)/,'Disposed native workspace must remove auth listener');
 }
+
+// Bare same-tab module links must use only the shared non-authoritative hint.
+for(const name of ["staff-console.mjs","subjects-console.mjs","exams-console.mjs","assignments-console.mjs","records-console.mjs","teacher-assigned-class-console.mjs","question-paper-console.mjs","school-archive-console.mjs"]){
+ const code=read(name);
+ assert.match(code,/requestedSchool=schoolRouteHint\(location\.search\)/,name+' must reuse the verified dashboard school hint');
+ assert.match(code,/import \{validateSchoolId,schoolRouteHint\} from '\.\/school-paths\.mjs'/);
+ assert.match(code,/verifySchoolSession|loadSchoolArchive/,name+' must independently verify school access');
+}

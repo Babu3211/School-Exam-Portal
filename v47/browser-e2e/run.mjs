@@ -2175,6 +2175,23 @@ try{
    assert.equal(await page.locator('#role').textContent(),role);
    assert.equal(await page.locator('#saveProfile').isVisible(),role==='school_admin');
    assert.equal(await page.locator('#password').inputValue(),'');
+   // The same verified school session must survive ordinary direct links.
+   for(const [route,area] of [['staff','records'],['subjects','catalogWork'],['exams','work'],['records','recordsArea']]){
+    await page.goto(origin+'/'+route+'.html');
+    await wait(page,id=>!document.getElementById(id).hidden,area);
+    assert.equal(await page.locator('#schoolId').inputValue(),school.sid);
+    assert.equal(await page.locator('#password').inputValue(),'');
+   }
+   await page.goto(origin+'/question-paper.html');
+   await wait(page,()=>document.querySelectorAll('#grade9GridLibrary details').length===11);
+   if(role==='viewer')assert.equal(await page.locator('#downloadPracticeDocx').isDisabled(),true);
+   await page.goto(origin+'/school-archive.html');
+   await wait(page,()=>!document.getElementById('certificates').hidden);
+   if(role==='school_admin'){
+    await page.goto(origin+'/assignments.html');
+    await wait(page,()=>!document.getElementById('work').hidden);
+    assert.equal(await page.locator('#schoolId').inputValue(),school.sid);
+   }
    await page.goto(origin+'/students.html');
    await wait(page,()=>!document.getElementById('recordsArea').hidden);
    assert.equal(await page.locator('#schoolId').inputValue(),school.sid);
