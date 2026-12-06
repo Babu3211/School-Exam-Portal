@@ -1636,7 +1636,12 @@ try{
     const rejectReportPage=route=>route.abort();
     await page.route(blockedReportPage,rejectReportPage);
     try{
-     await page.locator('#reportsMenu a[href="./report-preview.html"]').click();
+     const immediately=await page.locator('#reportsMenu a[href="./report-preview.html"]').evaluate(link=>{
+      link.click();
+      const root=document.getElementById('nativeReportView')?.shadowRoot;
+      return {rendered:!!root,reportHidden:root?.getElementById('report').hidden,actionDisabled:root?.getElementById('summaryRun').disabled,counts:root?.getElementById('counts').children.length};
+     });
+     assert.deepEqual(immediately,{rendered:true,reportHidden:true,actionDisabled:true,counts:0},'Native screen renders synchronously but does not expose unverified data');
      const native=page.locator('#nativeReportView');
      await native.waitFor({state:'visible'});
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0,'Reports must render in the dashboard document');
