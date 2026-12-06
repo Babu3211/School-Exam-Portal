@@ -43,18 +43,30 @@ try{
   });
   const page=await context.newPage();await page.goto(origin+'/');
   await page.waitForFunction(()=>!document.getElementById('dashboardLogin').disabled);
-  for(const id of ['tryFreeDemo','schoolRegistration']){
-   const button=page.locator('#'+id);assert.ok(await button.isVisible());assert.ok(await button.isDisabled());
-   assert.ok((await button.boundingBox()).height>=44);
-  }
+  assert.ok(await page.locator('#tryFreeDemo').isVisible());
+  assert.ok(await page.locator('#tryFreeDemo').isDisabled());
+  const registration=page.locator('#schoolRegistration');
+  assert.ok(await registration.isVisible());assert.ok(await registration.isEnabled());
+  assert.ok((await registration.boundingBox()).height>=44);
+  await registration.click();assert.ok(await page.locator('#nativeRegistrationPanel').isVisible());
+  assert.equal(await page.locator('#schoolRegistrationForm [required]').count(),9);
+  assert.ok(await page.locator('#registrationSubmit').isDisabled());
+  assert.equal(await page.locator('#schoolRegistrationForm input[type=password]').count(),0);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.locator('#registrationClose').click();assert.ok(await page.locator('#nativeRegistrationPanel').isHidden());
   const releaseChecks=await page.evaluate(async()=>{
    const {resolvePublicLoginOptions}=await import('/public-login-options.mjs');
+   const {validateSchoolApplication}=await import('/native-school-registration.mjs');
    const href='https://smss-exam-portal-v47.web.app/';
-   return {closed:resolvePublicLoginOptions({href}),ready:resolvePublicLoginOptions({href,release:{demoReady:true,registrationReady:true,registrationUrl:'https://docs.google.com/forms/d/example/viewform'}}),unsafe:resolvePublicLoginOptions({href,release:{demoReady:false,registrationReady:true,registrationUrl:'https://example.com/forms/d/example/viewform'}})};
+   const application={schoolName:'Synthetic School',iemisCode:'123456789',district:'Demo District',localLevel:'Demo Local Level',ward:'1',headTeacher:'Sample Head',contactPerson:'Sample Contact',mobile:'9800000000',email:'sample@example.invalid'};
+   const valid=validateSchoolApplication(application);
+   const rejects=(patch)=>{try{validateSchoolApplication({...application,...patch});return false}catch{return true}};
+   return {closed:resolvePublicLoginOptions({href}),ready:resolvePublicLoginOptions({href,release:{demoReady:true,registrationReady:true}}),nested:resolvePublicLoginOptions({href:href+'demo/index.html',release:{demoReady:true,registrationReady:true}}),valid:valid.iemisCode,invalid:[rejects({iemisCode:'999999999'}),rejects({email:'bad'}),rejects({mobile:'abc'}),rejects({ward:'0'}),rejects({schoolName:''})]};
   });
-  assert.deepEqual(releaseChecks.closed,{demo:null,registration:null});
-  assert.deepEqual(releaseChecks.ready,{demo:'https://smss-exam-portal-v47.web.app/demo/index.html',registration:'https://docs.google.com/forms/d/example/viewform'});
-  assert.equal(releaseChecks.unsafe.registration,null);
+  assert.deepEqual(releaseChecks.closed,{demo:null,registration:true,registrationReady:false});
+  assert.deepEqual(releaseChecks.ready,{demo:'https://smss-exam-portal-v47.web.app/demo/index.html',registration:true,registrationReady:true});
+  assert.deepEqual(releaseChecks.nested,{demo:null,registration:false,registrationReady:false});
+  assert.equal(releaseChecks.valid,'123456789');assert.deepEqual(releaseChecks.invalid,[true,true,true,true,true]);
   await page.locator('#dashboardSchool').fill(DEMO.schoolId);await page.locator('#dashboardEmail').fill(DEMO.email);await page.locator('#dashboardPassword').fill(DEMO.password);await page.locator('#dashboardLogin').click();
   await page.locator('#verifiedDashboard').waitFor({state:'visible',timeout:60000});
   assert.ok(await page.locator('#verifiedSidebar').isVisible());
