@@ -22,7 +22,7 @@ assert.match(html,/id="nameNepali"/);
 assert.match(html,/id="addressEnglish"/);
 assert.match(html,/id="addressNepali"/);
 assert.match(js,/verifySchoolSession\(/);
-assert.match(js,/if\(currentSession\.role!=='school_admin'/);
+assert.match(js,/if\(!active\(\)\|\|currentSession\.role!=='school_admin'/);
 assert.match(js,/api\.runTransaction\(db/);
 assert.match(js,/transaction\.get\(memberRef/);
 assert.match(js,/transaction\.get\(profileRef/);
