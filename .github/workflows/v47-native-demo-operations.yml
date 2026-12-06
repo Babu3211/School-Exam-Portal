@@ -2,6 +2,9 @@ name: Dedicated native Demo operations (NOT V47 production)
 # Release candidate only. Schedule must be separately installed on the
 # default branch after V47 release approval and exact demo credential setup.
 on:
+  push:
+    branches: [feat/v47-native-demo-school-safe-reset]
+    paths: ['.github/workflows/v47-native-demo-operations.yml', 'v47/native-demo-live-operations.mjs']
   workflow_dispatch:
     inputs:
       action:
@@ -45,7 +48,7 @@ jobs:
         env:
           SMSS_NATIVE_DEMO_TARGET: smss-v47-demo
           SMSS_DEMO_INITIALIZE_APPROVED: ${{ inputs.initialize_approval }}
-          ACTION: ${{ inputs.action }}
+          ACTION: ${{ github.event_name == 'push' && 'preflight' || inputs.action }}
         run: |
           set -euo pipefail
           case "$ACTION" in
