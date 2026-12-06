@@ -7,7 +7,7 @@ import {auditV46ReportReferences} from './report-reference-audit.mjs';
 import {previewV46MarkSummaries} from './mark-summary-preview.mjs';
 import {inspectClassMarkCoverage} from './class-mark-coverage-preview.mjs';
 // Standalone and dashboard render paths use the SAME report controller.
-export function mountReportPreview({root=document,connection=null,schoolHint=new URL(location.href).searchParams.get('schoolId'),isCurrent=()=>true,navigate=url=>location.assign(url.href)}={}){
+export function mountReportPreview({root=document,connection=null,schoolHint=new URL(location.href).searchParams.get('schoolId'),isCurrent=()=>true,expectedRole=null,navigate=url=>location.assign(url.href)}={}){
 const $=id=>root.getElementById(id);
 let disposed=false,unsubscribe=null;
 const active=()=>!disposed&&isCurrent();
@@ -43,6 +43,7 @@ $('login').onclick=()=>{
  $('login').disabled=true;$('logout').disabled=false;
  try{
   const schoolId=assertIemisSchoolId($('schoolId').value.trim());
+  if(connection&&schoolId!==schoolHint)throw Error('Dashboard school scope changed');
   freshSignIn=!auth.currentUser;
   if(connection&&freshSignIn)throw Error('Verified dashboard login required');
   const credential=freshSignIn?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};
@@ -53,6 +54,7 @@ $('login').onclick=()=>{
   if(!currentSession(current,credential.user.uid))return;
   const bridge=await createV46ReadOnlyBridge({schoolId,auth,db,firestoreApi});
   if(!currentSession(current,credential.user.uid))return;
+  if(expectedRole&&bridge.role!==expectedRole)throw Error('Dashboard school role changed');
   // A verified report shell is useful immediately; expensive multi-page
   // records must never delay painting the authenticated work area.
   verifiedReportUid=credential.user.uid;
@@ -113,7 +115,7 @@ async function withVerifiedReportSnapshot(render){
     return doc.exists()?doc.data():null;
    }
   });
-  if(session.schoolId!==snapshot.schoolId||!currentSession(requestEpoch,uid)||reportRows!==snapshot)
+  if((expectedRole&&session.role!==expectedRole)||session.schoolId!==snapshot.schoolId||!currentSession(requestEpoch,uid)||reportRows!==snapshot)
    throw new Error('Verified school session changed');
   $('primaryAnnualReportArea').hidden=session.role!=='school_admin';$('primaryAnnualReportOpen').disabled=session.role!=='school_admin';
   render(snapshot,session);
