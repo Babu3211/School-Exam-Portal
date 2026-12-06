@@ -23,7 +23,8 @@ import {mountNativeGradeReport} from './native-grade-report-view.mjs';
 import {mountNativeSubjectWorkspace} from './native-subject-workspace.mjs';
 import {mountNativeStaff} from './native-staff-view.mjs';
 import {mountNativeReviewWorkspace} from './native-review-workspace.mjs';
-const NATIVE_ROUTES=new Map([['./records.html',mountNativeReviewWorkspace],['./question-paper.html',mountNativeReviewWorkspace],['./teacher-draft-review.html',mountNativeReviewWorkspace],['./staff.html',mountNativeStaff],['./subjects.html',mountNativeSubjectWorkspace],['./assignments.html',mountNativeSubjectWorkspace],['./mark-ledger.html',mountNativeGradeReport],['./mark-entry-ledger.html',mountNativeGradeReport],['./grade-ledger.html',mountNativeGradeReport],['./grade-sheet.html',mountNativeGradeReport],['./attendance.html',mountNativeAttendance],['./exams.html',mountNativeExams],['./report-preview.html',mountNativeReportView],['./school-settings.html',mountNativeSchoolProfile],['./students.html',mountNativeStudents],['./marks-entry.html',mountNativeMarksEntry],['./teacher-assigned-class.html',mountNativeTeacherAssignedClass]].map(([path,mount])=>[new URL(path,location.href).pathname,mount]));
+import {mountNativePrimaryAssessment} from './native-primary-assessment-view.mjs';
+const NATIVE_ROUTES=new Map([['./primary-assessment.html',mountNativePrimaryAssessment],['./records.html',mountNativeReviewWorkspace],['./question-paper.html',mountNativeReviewWorkspace],['./teacher-draft-review.html',mountNativeReviewWorkspace],['./staff.html',mountNativeStaff],['./subjects.html',mountNativeSubjectWorkspace],['./assignments.html',mountNativeSubjectWorkspace],['./mark-ledger.html',mountNativeGradeReport],['./mark-entry-ledger.html',mountNativeGradeReport],['./grade-ledger.html',mountNativeGradeReport],['./grade-sheet.html',mountNativeGradeReport],['./attendance.html',mountNativeAttendance],['./exams.html',mountNativeExams],['./report-preview.html',mountNativeReportView],['./school-settings.html',mountNativeSchoolProfile],['./students.html',mountNativeStudents],['./marks-entry.html',mountNativeMarksEntry],['./teacher-assigned-class.html',mountNativeTeacherAssignedClass]].map(([path,mount])=>[new URL(path,location.href).pathname,mount]));
 const $=id=>document.getElementById(id);
 function setMobileMenu(open){
  $('verifiedSidebar').classList.toggle('mobile-menu-open',open);
@@ -264,10 +265,11 @@ function showWorkspace(destination,link,member,{authorization}={}){
  frame.src=destination.href;$('moduleWorkspaceFrameHost').replaceChildren(frame);
  window.scrollTo(0,0);
 }
-$('moduleWorkspaceHome').onclick=()=>closeWorkspace({scroll:true});
+const mayLeaveWorkspace=()=>workspaceNativeDispose?.mayLeave?.()!==false;
+$('moduleWorkspaceHome').onclick=()=>{if(mayLeaveWorkspace())closeWorkspace({scroll:true})};
 $('moduleWorkspaceMenu').onclick=()=>{if(matchMedia('(max-width:700px)').matches)setMobileMenu(!$('verifiedSidebar').classList.contains('mobile-menu-open'));else $('verifiedSidebar').scrollIntoView({block:'start'});};
-document.querySelector('.portal-home').addEventListener('click',event=>{event.preventDefault();closeWorkspace({scroll:true});});
-$('verifiedSidebar').querySelector('a[href="#dashboardHelp"]').addEventListener('click',event=>{if(workspace.hidden)return;event.preventDefault();closeWorkspace();const help=$('dashboardHelp');help.open=true;help.scrollIntoView({block:'start'});});
+document.querySelector('.portal-home').addEventListener('click',event=>{event.preventDefault();if(mayLeaveWorkspace())closeWorkspace({scroll:true});});
+$('verifiedSidebar').querySelector('a[href="#dashboardHelp"]').addEventListener('click',event=>{if(workspace.hidden)return;event.preventDefault();if(!mayLeaveWorkspace())return;closeWorkspace();const help=$('dashboardHelp');help.open=true;help.scrollIntoView({block:'start'});});
 
 const activityGate=createActivityGate();
 let activityRequest=0,workRequest=0,workSession=null,sessionStartedAt=null,workObserver=null;
@@ -658,6 +660,7 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
  if(link.hasAttribute('data-post-release'))return;
  if(!verified){message('पहिले विद्यालयको Login प्रमाणित गर्नुहोस्।');return}
  if(!modulePermitted(verified,link)){message(link.dataset.requiredRole==='teacher'?'यो सुविधा तोकिएको शिक्षकको खाताबाट मात्र खोल्न मिल्छ।':'यो Module खोल्न School Admin अनुमति आवश्यक छ।');return}
+ if(!mayLeaveWorkspace())return;
  const request=++navigationRequest;
  const current=verified;
  const superseded=()=>request!==navigationRequest||current!==verified;
