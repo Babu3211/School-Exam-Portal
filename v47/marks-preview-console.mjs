@@ -4,38 +4,43 @@ import {validateSchoolId} from './school-paths.mjs';
 import {loadMarksByClassTerm} from './marks-query.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
 import {auditLoadedMarks} from './marks-audit.mjs';
-import {connectSchoolFirebase,startVerifiedSchoolActivity,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
-const $=id=>document.getElementById(id),status=message=>{$('message').textContent=message};
-const requestedSchool=new URL(location.href).searchParams.get('schoolId');
+import {connectSchoolFirebase,startVerifiedSchoolActivity,bindVerifiedModuleActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
+export function mountMarksPreview({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,isCurrent=()=>true}={}){
+let disposed=false,unsubscribe=null,connecting=false;
+const active=()=>!disposed&&isCurrent();
+const $=id=>root.getElementById(id),status=message=>{if(active())$('message').textContent=message};
 let auth,authSdk,api,db,actor,schoolId,cursor=null,records=[],epoch=0,busy=false,loadingEpoch=null,hasMore=false;
 function clear(){epoch++;actor=null;schoolId=null;cursor=null;records=[];busy=false;loadingEpoch=null;hasMore=false;$('work').hidden=true;$('rows').replaceChildren();$('count').textContent='';$('audit').textContent='Raw data audit not run';$('next').disabled=true;$('export').disabled=true;$('logout').disabled=true;}
-$('connect').onclick=async()=>{try{
- ({auth,authSdk,db,api}=await connectSchoolFirebase());
- authSdk.onAuthStateChanged(auth,user=>{if(actor&&user?.uid!==actor.uid){clear();status('लगइन परिवर्तन भयो। फेरि लगइन गर्नुहोस्।')}});
+$('connect').onclick=async()=>{if(!active()||connecting||auth)return;connecting=true;try{
+ const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);
+ unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){clear();status('लगइन परिवर्तन भयो। फेरि लगइन गर्नुहोस्।')}});
  $('connect').disabled=true;$('login').disabled=false;if(requestedSchool){try{$('schoolId').value=validateSchoolId(requestedSchool)}catch(e){status('विद्यालय ID अमान्य: '+neError(e));return}}status('V47 मा जडान भयो।');
-}catch(error){status('जडान असफल: '+neError(error))}};
+ if(connection&&auth.currentUser&&requestedSchool)queueMicrotask(()=>{if(active())$('login').click()});
+}catch(error){status('जडान असफल: '+neError(error))}finally{connecting=false}};
 $('login').onclick=async()=>{
- if($('login').disabled)return;
+ if(!active()||!auth||$('login').disabled)return;
  clear();const attempt=epoch;$('login').disabled=true;
- const requestedSchool=$('schoolId').value.trim();
+ const schoolInput=$('schoolId').value.trim();
  try{
-  const requestedId=validateSchoolId(requestedSchool);
-  const freshSignIn=!auth.currentUser;
+  const requestedId=validateSchoolId(schoolInput);
+  if(connection&&requestedId!==requestedSchool)throw Error('Dashboard school changed');
+  const freshSignIn=!auth.currentUser;if(connection&&freshSignIn)throw Error('Dashboard login required');
+  if(!freshSignIn&&!await enforceSchoolIdle(auth,authSdk))throw Error('School session expired');
   const credential=freshSignIn?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};
-  $('password').value='';if(attempt!==epoch){if(freshSignIn&&auth.currentUser?.uid===credential.user.uid)await authSdk.signOut(auth);return}
-  const school=await api.getDoc(api.doc(db,'schools',requestedId));if(attempt!==epoch)return;
+  $('password').value='';if(!active()||attempt!==epoch){if(!connection&&freshSignIn&&auth.currentUser?.uid===credential.user.uid)await authSdk.signOut(auth);return}
+  const school=await api.getDocFromServer(api.doc(db,'schools',requestedId));if(attempt!==epoch)return;
   if(!school.exists()||school.data().active!==true)throw new Error('School inactive or unavailable');
-  const uid=credential.user.uid;const session=await verifySchoolSession({schoolId:requestedId,uid,readDocument:async path=>{const snap=await api.getDoc(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});if(attempt!==epoch||auth.currentUser?.uid!==uid)throw new Error('Authentication changed');
+  const uid=credential.user.uid;const session=await verifySchoolSession({schoolId:requestedId,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});if(!active()||attempt!==epoch||auth.currentUser?.uid!==uid||(expectedRole&&session.role!==expectedRole))throw new Error('Authentication changed');
   schoolId=requestedId;actor={uid,role:session.role,active:true,schoolId};
-  if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
+  if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>active()&&actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
   $('heading').textContent='Marks — '+String(school.data().name??schoolId);$('work').hidden=false;$('logout').disabled=false;reset();
- }catch(e){if(attempt===epoch){clear();try{if(auth?.currentUser)await authSdk.signOut(auth)}catch{}status('लगइन असफल: '+neError(e))}}
+ }catch(e){if(active()&&attempt===epoch){clear();try{if(!connection&&auth?.currentUser)await authSdk.signOut(auth)}catch{}status('लगइन असफल: '+neError(e))}}
  finally{$('login').disabled=false}
 };
-$('logout').onclick=async()=>{clear();$('login').disabled=true;try{await authSdk.signOut(auth);status('सफलतापूर्वक लगआउट भयो।')}catch(e){status('लगआउट असफल: '+neError(e))}finally{$('login').disabled=false}};
+$('logout').onclick=async()=>{if(!active()||connection)return;clear();$('login').disabled=true;try{await authSdk.signOut(auth);status('सफलतापूर्वक लगआउट भयो।')}catch(e){status('लगआउट असफल: '+neError(e))}finally{$('login').disabled=false}};
 function render(){const body=$('rows');body.replaceChildren();for(const record of records){const row=document.createElement('tr');for(const value of [record.studentId,record.subjectId,record.theory,record.practical,record.term]){const cell=document.createElement('td');cell.textContent=String(value??'');row.append(cell)}body.append(row)}$('count').textContent=records.length+' raw mark records loaded';const audit=auditLoadedMarks(records,{schoolClass:$('schoolClass').value,term:$('term').value});$('audit').textContent=audit.checked+' loaded records checked; '+audit.issueCount+' raw data issues. This is NOT a completeness or CDC grade check.';$('export').disabled=records.length===0||records.length>1500||busy||hasMore}
 async function load(reset=false){
- if(!actor)return;
+ if(!active()||!actor)return;
  const current=epoch,expectedActor=actor,expectedUid=actor.uid,expectedSchoolId=schoolId;
  if(loadingEpoch===current)return;
  loadingEpoch=current;busy=true;$('next').disabled=true;$('export').disabled=true;
@@ -53,9 +58,10 @@ async function load(reset=false){
 function reset(){epoch++;cursor=null;records=[];hasMore=false;$('next').disabled=true;$('export').disabled=true;$('rows').replaceChildren();$('count').textContent='';$('audit').textContent='Waiting for raw data audit';load(true)}
 $('load').onclick=reset;$('schoolClass').onchange=reset;$('term').onchange=reset;$('next').onclick=()=>load(false);
 async function confirmExportSession(expectedSchoolId,expectedUid,expectedRole){
+ if(!active()||!await enforceSchoolIdle(auth,authSdk))throw Error('School session expired');
  if(auth?.currentUser?.uid!==expectedUid)throw new Error('Authentication changed');
  const session=await verifySchoolSession({schoolId:expectedSchoolId,uid:expectedUid,readDocument:async path=>{
-  const snap=await api.getDoc(api.doc(db,...path.split('/')));
+  const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));
   return snap.exists()?snap.data():null;
  }});
  if(auth?.currentUser?.uid!==expectedUid||session.schoolId!==expectedSchoolId||session.role!==expectedRole)throw new Error('School access changed');
@@ -80,4 +86,7 @@ $('export').onclick=async()=>{
  finally{if(current===epoch)$('export').disabled=!actor||busy||hasMore||records.length===0||records.length>1500}
 };
 
-if(requestedSchool)queueMicrotask(()=>$('connect').click());
+if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
+return ()=>{if(disposed)return;disposed=true;epoch++;actor=null;schoolId=null;records=[];cursor=null;unsubscribe?.();};
+}
+if(location.pathname.endsWith('/marks-preview.html'))mountMarksPreview();
