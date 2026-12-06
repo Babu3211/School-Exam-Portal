@@ -8,6 +8,7 @@ on:
       - 'v47/native-*.mjs'
       - 'v47/public-login-options.mjs'
       - 'v47/build-native-demo-*.mjs'
+      - 'v47/build-hosting.mjs'
       - 'v47/test-native-demo-registration-rules.mjs'
       - '.github/workflows/v47-native-demo-latest-integration.yml'
 permissions:
@@ -31,6 +32,7 @@ jobs:
       - name: Check actual latest build and isolated demo mount
         run: |
           node v47/build-hosting.mjs
+          test ! -e v47/dist/demo
           node v47/build-native-demo-hosting.mjs
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
@@ -43,10 +45,22 @@ jobs:
           }
           const opts=resolvePublicLoginOptions({href:'https://smss-exam-portal-v47.web.app/'});
           assert.equal(opts.demo,null);assert.equal(opts.registrationReady,false);
+          assert.ok(!/<link\b[^>]*\brel=["']manifest["']/i.test(demo));
+          assert.ok(!demo.includes('src="./pwa-install.mjs"'));
+          assert.ok(html.includes('src="./pwa-install.mjs"'));
           const admin=readFileSync('v47/dist/admin.html','utf8');assert.ok(admin.includes('registrationReviewOpen'));
           assert.throws(()=>validateSchoolApplication({}));
           console.log('PASS latest V47 native login, demo build, registration and admin review integration; release closed');
           NODE
+      - name: Verify future release build automatically includes demo workspace
+        run: |
+          cp v47/public-login-options.mjs /tmp/v47-public-login-options-original.mjs
+          trap 'cp /tmp/v47-public-login-options-original.mjs v47/public-login-options.mjs' EXIT
+          sed -i 's/demoReady:false/demoReady:true/' v47/public-login-options.mjs
+          node v47/build-hosting.mjs
+          test -f v47/dist/demo/index.html
+          test -f v47/dist/demo/native-demo-start.mjs
+          echo 'PASS standard V47 release build automatically includes same-app demo'
       - name: Verify expiry and private registration rules
         env:
           GCLOUD_PROJECT: demo-smss-v47-browser
