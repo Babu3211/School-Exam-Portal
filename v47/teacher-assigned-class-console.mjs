@@ -19,40 +19,45 @@ import {loadCompleteClassRoster} from './complete-class-roster.mjs';
 import {loadDisplayClassRoster} from './draft-roster-source.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {SCHOOL_CLASSES} from './class-catalog.mjs';
-const requestedSchool=new URL(location.href).searchParams.get('schoolId');
-const $=id=>document.getElementById(id);
+export function mountTeacherAssignedClass({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,isCurrent=()=>true}={}){
+let disposed=false,unsubscribe=null,connecting=false;
+const active=()=>!disposed&&isCurrent();
+const $=id=>root.getElementById(id);
 let auth,authSdk,api,db,actor=null,schoolId=null,epoch=0,selectionEpoch=0,busy=false;
 let draftContext=null,draftInspected=false,draftEpoch=0;
 let attendanceClasses=new Set();
 function setDutyClasses(classes,selected){$('classId').replaceChildren();for(const cls of classes){const option=document.createElement('option');option.value=cls;option.textContent=cls;$('classId').append(option)}if(classes.includes(selected))$('classId').value=selected;}
 
-const message=text=>{$('message').textContent=text};
+const message=text=>{if(active())$('message').textContent=text};
 function clear(){clearTeacherDraft();epoch++;selectionEpoch++;actor=null;schoolId=null;attendanceClasses=new Set();setDutyClasses(SCHOOL_CLASSES,SCHOOL_CLASSES[0]);$('subjectId').replaceChildren();$('work').hidden=true;$('students').replaceChildren();$('count').textContent='';$('logout').disabled=true;$('load').disabled=true;$('loadAttendance').disabled=true}
 function lock(value){busy=value;lockTeacherDraft(value);for(const id of ['login','logout','load','loadAttendance','loadAssignments','classId','subjectId','schoolId','email','password'])$(id).disabled=value;if(!value){$('login').disabled=!auth;$('logout').disabled=!actor;$('load').disabled=!actor||!$('subjectId').value;$('loadAttendance').disabled=!actor||!attendanceClasses.has($('classId').value);$('loadAssignments').disabled=!actor;$('schoolId').disabled=!!actor;$('email').disabled=!!actor;$('password').disabled=!!actor}}
 async function verifiedSession(uid,id){
- const session=await verifySchoolSession({schoolId:id,uid,readDocument:async path=>{const snap=await api.getDoc(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null}});
+ if(!active()||(connection&&id!==requestedSchool)||(expectedRole&&expectedRole!=='teacher'))throw Error('Teacher workspace changed');
+ const session=await verifySchoolSession({schoolId:id,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null}});
  if(session.role!=='teacher')throw new Error('Active Teacher membership required');
- if(auth?.currentUser?.uid!==uid)throw new Error('Authentication changed');
+ if(!active()||auth?.currentUser?.uid!==uid)throw new Error('Authentication changed');
  return session;
 }
-$('connect').onclick=async()=>{try{({auth,authSdk,db,api}=await connectSchoolFirebase());authSdk.onAuthStateChanged(auth,user=>{if(actor&&user?.uid!==actor.uid){clear();message('प्रयोगकर्ता सत्र परिवर्तन भयो। पुनः लगइन गर्नुहोस्।')}if(!busy)lock(false)});$('connect').disabled=true;$('login').disabled=false;if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click())}message('V47 मा जडान भयो।')}catch(e){message('जडान असफल: '+neError(e))}};
+$('connect').onclick=async()=>{if(!active()||connecting||auth)return;connecting=true;try{const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){clear();message('प्रयोगकर्ता सत्र परिवर्तन भयो। पुनः लगइन गर्नुहोस्।')}if(!busy)lock(false)});$('connect').disabled=true;$('login').disabled=false;if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()})}message('V47 मा जडान भयो।')}catch(e){message('जडान असफल: '+neError(e))}finally{connecting=false}};
 $('login').onclick=async()=>{
- if(busy||!auth)return;
+ if(!active()||busy||!auth)return;
  clear();const request=epoch;lock(true);
  try{
   const id=validateSchoolId($('schoolId').value.trim());
-  const freshSignIn=!auth.currentUser;const credential=freshSignIn?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};
+  if(connection&&id!==requestedSchool)throw Error('Dashboard school changed');
+  const freshSignIn=!auth.currentUser;if(connection&&freshSignIn)throw Error('Dashboard login required');const credential=freshSignIn?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};
   $('password').value='';
-  if(request!==epoch)throw new Error('Login changed');
+  if(!freshSignIn&&!await enforceSchoolIdle(auth,authSdk))throw Error('Teacher session expired');
+  if(!active()||request!==epoch)throw new Error('Login changed');
   const session=await verifiedSession(credential.user.uid,id);
-  if(request!==epoch)throw new Error('Login changed');
+  if(!active()||request!==epoch)throw new Error('Login changed');
   if(id!==$('schoolId').value.trim())throw new Error('School selection changed');
-  actor={uid:session.uid,role:'teacher',active:true,schoolId:id};if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}schoolId=id;$('work').hidden=false;message('शिक्षकको लगइन सफल भयो। आफ्नो कक्षा र विषय छान्नुहोस्।');
- }catch(e){if(request===epoch){clear();const failedEpoch=epoch;try{await authSdk.signOut(auth)}catch{}if(epoch===failedEpoch){lock(false);message('लगइन असफल: '+neError(e))}}}
+  actor={uid:session.uid,role:'teacher',active:true,schoolId:id};if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>active()&&actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}schoolId=id;$('work').hidden=false;message('शिक्षकको लगइन सफल भयो। आफ्नो कक्षा र विषय छान्नुहोस्।');
+ }catch(e){if(active()&&request===epoch){clear();const failedEpoch=epoch;try{if(!connection)await authSdk.signOut(auth)}catch{}if(epoch===failedEpoch){lock(false);message('लगइन असफल: '+neError(e))}}}
  finally{if(request===epoch)lock(false)}
  if(request===epoch&&actor)await loadAssignedSubjects(true);
 };
-$('logout').onclick=async()=>{if(busy)return;lock(true);clear();try{await authSdk.signOut(auth);message('सफलतापूर्वक लगआउट भयो।')}catch(e){message('लगआउट असफल: '+neError(e))}finally{lock(false)}};
+$('logout').onclick=async()=>{if(!active()||busy||connection)return;lock(true);clear();try{await authSdk.signOut(auth);message('सफलतापूर्वक लगआउट भयो।')}catch(e){message('लगआउट असफल: '+neError(e))}finally{lock(false)}};
 $('classId').addEventListener('change',()=>{clearTeacherDraft();$('students').replaceChildren();$('count').textContent='';$('subjectId').replaceChildren();selectionEpoch++;if(!busy){lock(false);void loadAssignedSubjects(false)}});
 $('subjectId').addEventListener('change',()=>{clearTeacherDraft();$('students').replaceChildren();$('count').textContent='';selectionEpoch++;if(!busy)lock(false)});
 $('loadAssignments').onclick=()=>loadAssignedSubjects(false);
@@ -436,4 +441,7 @@ $('saveTeacherDraft').onclick=async()=>{
  }finally{if(epoch===request)lock(false)}
 };
 
-if(requestedSchool)queueMicrotask(()=>$('connect').click());
+if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
+return ()=>{if(disposed)return;disposed=true;epoch++;selectionEpoch++;draftEpoch++;actor=null;schoolId=null;draftContext=null;attendanceClasses.clear();unsubscribe?.();};
+}
+if(location.pathname.endsWith('/teacher-assigned-class.html'))mountTeacherAssignedClass();
