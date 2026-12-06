@@ -1785,6 +1785,44 @@ try{
      }finally{await page.unroute(pattern,deny)}
     }
    }
+   if(role==='school_admin'||role==='viewer'){
+    const pattern='**/subjects.html?schoolId=*',deny=route=>route.abort();
+    await page.route(pattern,deny);
+    try{
+     const link=page.locator('#verifiedSidebar a[href="./subjects.html"]');
+     const paint=await link.evaluate(link=>{
+      link.click();const el=document.getElementById('nativeSubjectWorkspace'),root=el?.shadowRoot;
+      return {route:el?.dataset.route,catalogHidden:root?.getElementById('catalogWork').hidden,writeHidden:root?.getElementById('work').hidden};
+     });
+     assert.deepEqual(paint,{route:'subjects',catalogHidden:true,writeHidden:true});
+     const view=page.locator('#nativeSubjectWorkspace');
+     await view.locator('#catalogWork').waitFor({state:'visible'});
+     await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
+     assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
+     assert.equal(await view.locator('#work').isVisible(),role==='school_admin');
+     assert.equal(await view.locator('#repairWork').isVisible(),role==='school_admin');
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     if(role==='school_admin'){
+      const assignmentPattern='**/assignments.html?schoolId=*';
+      await page.route(assignmentPattern,deny);
+      try{
+       const immediately=await view.locator('a[href="./assignments.html"]').evaluate(link=>{
+        link.click();const el=document.getElementById('nativeSubjectWorkspace'),root=el?.shadowRoot;
+        return {route:el?.dataset.route,hidden:root?.getElementById('work').hidden,saveDisabled:root?.getElementById('save').disabled};
+       });
+       assert.deepEqual(immediately,{route:'assignments',hidden:true,saveDisabled:true});
+       await view.locator('#work').waitFor({state:'visible'});
+       assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
+       assert.equal(await view.locator('#save').isDisabled(),true);
+       assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+       console.log('PASS native Student Subject Assignment with guarded save and verified Admin scope');
+      }finally{await page.unroute(assignmentPattern,deny)}
+     }
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await view.count(),0);
+     console.log('PASS native Subject Management with verified role: '+role);
+    }finally{await page.unroute(pattern,deny)}
+   }
    // All verified school roles may read Manage Exam; only Admin may create.
    // No exam mutation: exercise the actual shared-session module.
    await page.goto(origin+'/exams.html?schoolId='+school.sid);
