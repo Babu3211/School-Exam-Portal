@@ -105,3 +105,15 @@ grid.draft(0,1).dirty=true;assert.throws(()=>grid.prepareSubject(),/one complete
 grid.selectedStudents.delete('s2');assert.throws(()=>grid.prepareSubject(),/Complete assigned roster/);
 grid.destroy();assert.throws(()=>assertDistinctGridSubjects([scopes[0],scopes[0]]),/Ambiguous/);
 console.log('PASS original multi-subject grid, configured maxima, full roster, and one-subject Draft guard');
+
+const {gridStudentSearchText,guardGridScopeChange}=await import('./configured-v46-entry-grid.mjs');
+assert.match(gridStudentSearchText({nameEnglish:'Verified Name',name:'Other',registrationNo:'REG-12'}),/verified name.*reg-12/);
+assert.match(gridStudentSearchText({name:'Compact Name'}),/compact name/);
+const filters=[{value:'7'},{value:'1st'}],previous=['6','1st'];let stopped=0,asked=0;
+const event={stopImmediatePropagation(){stopped++}};
+assert.equal(guardGridScopeChange({event,filters,previous,busy:false,dirty:true,confirmDiscard:()=>{asked++;return false}}),false);
+assert.deepEqual(filters.map(x=>x.value),previous);assert.equal(stopped,1);assert.equal(asked,1);
+filters[0].value='7';assert.equal(guardGridScopeChange({event,filters,previous,busy:false,dirty:true,confirmDiscard:()=>true}),true);assert.equal(filters[0].value,'7');
+assert.equal(guardGridScopeChange({event,filters,previous,busy:true,dirty:false,confirmDiscard:()=>{throw Error('Unexpected confirmation')}}),false);
+assert.deepEqual(filters.map(x=>x.value),previous);
+console.log('PASS displayed-name search and voluntary scope change protection');

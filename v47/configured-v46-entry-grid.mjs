@@ -18,6 +18,14 @@ export function configuredGridSchema({schoolId,classId,examId,subjectId,settings
 }
 export class ConfiguredV46Grid extends IemisEntryGrid{
  schema(j){return this.options.scopes[j].schema}
+ filter(text){
+  this.search=String(text??'');
+  const q=this.search.trim().toLowerCase();
+  this.root.querySelectorAll('[data-grid-row]').forEach(row=>{
+   const student=this.options.students[Number(row.dataset.gridRow)];
+   row.hidden=!!q&&!gridStudentSearchText(student).includes(q);
+  });
+ }
  draft(i,j){
   const key=this.key(i,j);
   if(!this.drafts.has(key)){
@@ -56,4 +64,16 @@ export class ConfiguredV46Grid extends IemisEntryGrid{
 export function assertDistinctGridSubjects(scopes){
  const seen=new Set();
  for(const s of scopes){const k=iemisSubjectKey(s.name);if(!k||seen.has(k))throw Error('Ambiguous IEMIS subject names; use subject-specific entry');seen.add(k)}
+}
+
+// Search the displayed identity without synthesizing missing registration fields.
+export function gridStudentSearchText(s){
+ return [s.studentNameEnglish||s.nameEnglish||s.studentName||s.name||'',s.rollNo??s.rollNumber??'',s.studentIemisNo||s.iemisStudentNo||s.registrationNo||s.iemisNumber||'',s.symbolNo||s.symbolNumber||s.examSymbolNo||''].join(' ').toLowerCase();
+}
+// Capture voluntary scope changes before the existing workspace change handlers.
+export function guardGridScopeChange({event,filters,previous,busy,dirty,confirmDiscard}){
+ if(!busy&&(!dirty||confirmDiscard()))return true;
+ filters.forEach((f,i)=>{f.value=previous[i]});
+ event.stopImmediatePropagation();
+ return false;
 }

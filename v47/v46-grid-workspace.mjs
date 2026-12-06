@@ -1,4 +1,4 @@
-import {ConfiguredV46Grid,configuredGridSchema,assertDistinctGridSubjects,gridTerms} from './configured-v46-entry-grid.mjs';
+import {ConfiguredV46Grid,configuredGridSchema,assertDistinctGridSubjects,gridTerms,guardGridScopeChange} from './configured-v46-entry-grid.mjs';
 import {orderV46SubjectRows} from './v46-subject-order.mjs';
 import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
 import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
@@ -21,14 +21,18 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  const actor={uid:member.uid,schoolId,role:'school_admin',active:true};
  const $=id=>root.getElementById(id),doc=$('work').ownerDocument;
  const panel=doc.createElement('section');
- panel.innerHTML='<h3>IEMIS Mark Entry (All Subjects in One Ledger)</h3><p>कक्षा र Term छान्नुहोस्। सबै विषयको एउटै तालिका; एक पटकमा एउटा पूरा विषयको Draft Save गर्न मिल्छ। आधिकारिक प्रकाशन बन्द छ।</p><button type="button" id="v46GridLoad">Show Students — IEMIS Grid</button><label>Search Students <input type="search" id="v46GridSearch" placeholder="Name or roll number"></label><p id="v46GridStatus" role="status" aria-live="polite"></p><div id="v46GridBody"></div><button type="button" id="v46GridSave" disabled>Save Subject Draft (Not Published)</button>';
+ panel.innerHTML='<h3>IEMIS Mark Entry (All Subjects in One Ledger)</h3><p>कक्षा र Term छान्नुहोस्। सबै विषयको एउटै तालिका; एक पटकमा एउटा पूरा विषयको Draft Save गर्न मिल्छ। आधिकारिक प्रकाशन बन्द छ।</p><button type="button" id="v46GridLoad">Show Students — IEMIS Grid</button><label>Search Students <input type="search" id="v46GridSearch" placeholder="Name, roll or registration number (if available)"></label><p id="v46GridStatus" role="status" aria-live="polite"></p><div id="v46GridBody"></div><button type="button" id="v46GridSave" disabled>Save Subject Draft (Not Published)</button>';
  $('classSaveArea').before(panel);
  const body=$('v46GridBody'),load=$('v46GridLoad'),save=$('v46GridSave'),search=$('v46GridSearch'),status=$('v46GridStatus');
  let grid=null,seq=0,busy=false,disposed=false;
  const clear=()=>{seq++;grid?.destroy();grid=null;save.disabled=true;search.value='';};
  const filters=[$('schoolClass'),$('term')];
- const changed=()=>{clear();status.textContent='कक्षा वा Term परिवर्तन भयो। फेरि Show Students थिच्नुहोस्।';};
- for(const f of filters)f.addEventListener('change',changed);
+ let previous=filters.map(f=>f.value);
+ const changed=event=>{
+  if(!guardGridScopeChange({event,filters,previous,busy,dirty:!!grid&&[...grid.drafts.values()].some(d=>d.dirty),confirmDiscard:()=>window.confirm('असुरक्षित अङ्क हटाएर कक्षा वा Term परिवर्तन गर्ने?')}))return;
+  clear();previous=filters.map(f=>f.value);status.textContent='कक्षा वा Term परिवर्तन भयो। फेरि Show Students थिच्नुहोस्।';
+ };
+ for(const f of filters)f.addEventListener('change',changed,true);
  const verify=async check=>{
   check();if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');
   const verified=await verifySchoolSession({schoolId,uid:actor.uid,readDocument:async path=>{const s=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return s.exists()?s.data():null}});
@@ -39,7 +43,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  load.onclick=async()=>{
   if(busy||disposed)return;
   if(grid&&[...grid.drafts.values()].some(d=>d.dirty)&&!window.confirm('असुरक्षित सम्पादन हटाएर पुनः लोड गर्ने?'))return;
-  clear();const n=seq,classId=$('schoolClass').value,examId=$('term').value,check=scopeCheck(n,classId,examId);setBusy(true);
+  clear();previous=filters.map(f=>f.value);const n=seq,classId=$('schoolClass').value,examId=$('term').value,check=scopeCheck(n,classId,examId);setBusy(true);
   try{
    if(!/^(?:[1-9]|10)$/.test(classId)||!Object.hasOwn(gridTerms,examId))throw Error('IEMIS grid supports Classes 1–10 and four terms; use subject entry otherwise');
    status.textContent='विद्यार्थी, विषय र Settings लोड हुँदैछन्…';await verify(check);
@@ -76,7 +80,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    const applicable=(student,name)=>scopes.find(s=>s.name===name)?.studentIds.includes(student.id)===true;
    grid=new ConfiguredV46Grid(body,{classNo:classId,term:gridTerms[examId],examId,students,subjects:scopes.map(s=>s.name),scopes,records:[],canView:applicable,canEdit:(student,name)=>!disposed&&isCurrent()&&auth.currentUser?.uid===actor.uid&&applicable(student,name),message:s=>{status.textContent=s}});
    grid.selectedSubjects.add(0);grid.render();
-   status.textContent=roster.count+' विद्यार्थी / '+scopes.length+' विषय। All वा विषयको checkbox छान्नुहोस्। '+(inventory.unconfiguredCount?'Settings नभएका '+inventory.unconfiguredCount+' विषय। ':'')+(skipped.length?'छुट्टै विषय फाराम चाहिने: '+skipped.join(', ')+'. ':'')+'मिलेका '+historicalCount+' पुराना अङ्क देखाइयो। '+(historyReview?historyReview+' विषयका पुराना अभिलेख समीक्षा आवश्यक। ':'')+'खाली अङ्क अनुमान गरिएको छैन; लोड गर्दा कुनै अङ्क Save हुँदैन।';
+   status.textContent=roster.count+' विद्यार्थी / '+scopes.length+' विषय। All वा विषयको checkbox छान्नुहोस्। '+(inventory.unconfiguredCount?'Settings नभएका '+inventory.unconfiguredCount+' विषय। ':'')+(skipped.length?'छुट्टै विषय फाराम चाहिने: '+skipped.join(', ')+'. ':'')+'मिलेका '+historicalCount+' पुराना अङ्क देखाइयो। '+(historyReview?historyReview+' विषयका पुराना अभिलेख समीक्षा आवश्यक। ':'')+'खाली अङ्क अनुमान गरिएको छैन; लोड गर्दा कुनै अङ्क Save हुँदैन। '+(roster.compactDisplay?'दर्ता, सिम्बोल र रोल नम्बर यस नामावलीमा उपलब्ध छैनन्।':'');
   }catch(e){if(n===seq&&!disposed){clear();status.textContent='IEMIS Grid खोल्न सकिएन: '+neError(e)}}
   finally{setBusy(false)}
  };
@@ -95,5 +99,5 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   }catch(e){if(n===seq&&!disposed){clear();status.textContent='Save स्थिति पुष्टि गर्न कक्षा पुनः लोड गर्नुहोस्। '+neError(e)}}
   finally{current.busy=false;setBusy(false)}
  };
- return ()=>{disposed=true;clear();for(const f of filters)f.removeEventListener('change',changed);panel.remove()};
+ return ()=>{disposed=true;clear();for(const f of filters)f.removeEventListener('change',changed,true);panel.remove()};
 }
