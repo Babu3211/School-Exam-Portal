@@ -123,3 +123,26 @@ for(const term of ['1st','final']){
 }
 assert.throws(()=>renderGradeSheetLayoutSample('monthly'));
 console.log('PASS blank Terminal and Final design previews reuse the existing renderer, no marks or GPA');
+
+ // Live IEMIS 2083 Grade IX First Term structure, verified 2026-12-06.
+ // Synthetic configured annual credits; no real student or source marks embedded.
+ {
+ const roster=[{id:'fake',nameEnglish:'Synthetic Student'}];
+ const subjects=[{id:'opt2',name:'OPT.II COMPUTER SCIENCE',creditHour:4},{id:'eng',name:'English',creditHour:5},{id:'opt1',name:'OPT.I ENVIRONMENT SCIENCE',creditHour:4},{id:'social',name:'Social Studies',creditHour:4},{id:'nep',name:'Nepali',creditHour:5},{id:'science',name:'Science and Technology',creditHour:5},{id:'math',name:'Mathematics',creditHour:5}];
+ const draftsBySubject=Object.fromEntries(subjects.map(s=>[s.id,{fake:{values:Object.fromEntries(iemisEntrySchema('9','first',s.name).map(c=>[c.key,String(c.max)])),isAbsent:false,incompatible:false}}]));
+ const candidate={school:{nameEnglish:'Synthetic School'},classNo:'9',term:'1st',academicYear:'2083',students:roster,subjects,draftsBySubject,studentId:'fake'};
+ const printed=renderIemisGradeSheetPrint(candidate),projection=previewIemisGradeSheet(candidate);
+ assert.equal(printed.ready,true);
+ const main=printed.html.split('<table class="marks-table">')[1].split('</table>')[0];
+ assert.match(main,/<th>Subjects<\/th><th>Credit Hour\(CH\)<\/th><th>Grade<\/th><th>Grade Point\(GP\)<\/th>/);
+ assert.match(main,/<td>Nepali<\/td><td>1\.25<\/td><td>A\+<\/td><td>4\.0<\/td>/);
+ assert.match(main,/<td>OPT\.II COMPUTER SCIENCE<\/td><td>2\.00<\/td>/);
+ assert.match(main,/<b>Total<\/b><\/td><td>9\.00<\/td>/);
+ assert.ok(main.indexOf('Nepali')<main.indexOf('English')&&main.indexOf('OPT.I ENVIRONMENT SCIENCE')<main.indexOf('OPT.II COMPUTER SCIENCE'));
+ assert.doesNotMatch(main,/Obtained \/ Full|Internal Grade|Theory Grade/);
+ assert.ok(printed.html.includes('Grade Point Average = '+projection.student.gpa.toFixed(2)));
+ assert.match(printed.html,/One Credit Hour equals 32 hours/);assert.match(printed.html,/Details of Grade Sheet/);
+ assert.match(printed.html,/0 to below 35<\/td><td>NG<\/td><td>Not Graded<\/td><td><\/td>/);
+ assert.match(printed.html,/NOT VALID FOR OFFICIAL USE/);
+ console.log('PASS IEMIS 2083 Grade IX First Term observed four-column grade sheet, effective credit, subject order and unchanged GPA');
+ }

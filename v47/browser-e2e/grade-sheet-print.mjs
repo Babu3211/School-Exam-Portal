@@ -31,6 +31,7 @@ try{
   await page.setContent(result.html);
   await page.emulateMedia({media:'print'});
   await page.evaluate(()=>document.fonts.ready);
+  if(classNo==='9'&&term==='1st'){assert.deepEqual(await page.locator('.marks-table').first().locator('thead th').allTextContents(),['Subjects','Credit Hour(CH)','Grade','Grade Point(GP)']);assert.equal(await page.locator('.grade-scale').first().locator('tbody tr').count(),8);assert.equal(await page.locator('.preview-signatures').count(),2);}
   const cards=await page.locator('.sheet').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect(),style=getComputedStyle(n);return {width:r.width,height:r.height,border:style.borderTopColor,inner:getComputedStyle(n,'::after').borderTopColor,scroll:n.scrollWidth,client:n.clientWidth,text:n.textContent,x:r.x,y:r.y}}));
   assert.equal(cards.length,final?1:2);
   const mm=96/25.4;
