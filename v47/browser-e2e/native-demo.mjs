@@ -29,7 +29,11 @@ try{
  for(const [name,source] of Object.entries(clientFiles))await writeFile(join(temp,name),source);
  const sdk=join(temp,'out');await build({entryPoints:Object.keys(clientFiles).map(n=>join(temp,n)),outdir:sdk,bundle:true,splitting:true,format:'esm',platform:'browser',target:'es2022'});
  const dist=resolve('v47/dist'),cdn='https://www.gstatic.com/firebasejs/11.10.0/';
- server=createV47ApiServer({auth,firestore:db,publicationEnabled:false,staticHandler:await createV47StaticHandler(dist)});
+ const mainHandler=await createV47StaticHandler(dist),demoHandler=await createV47StaticHandler(join(dist,'demo'));
+ server=createV47ApiServer({auth,firestore:db,publicationEnabled:false,staticHandler:async(req,res)=>{
+  if(req.url.startsWith('/demo/')){req.url=req.url.slice('/demo'.length);return demoHandler(req,res)}
+  return mainHandler(req,res);
+ }});
  server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch();
  const config="export const V47_FIREBASE_CONFIG=Object.freeze("+JSON.stringify({apiKey:'fake-api-key',authDomain:DEMO.project+'.firebaseapp.com',projectId:DEMO.project,appId:'1:123:web:synthetic'})+");";
@@ -97,5 +101,26 @@ try{
  assert.equal((await root.collection('students').get()).size,45);
  assert.equal((await other.collection('students').doc('sentinel').get()).data().nameEnglish,'Unrelated student');
  await session.context.close();session=await open();await session.context.close();
+ // Load the generated native demo mount itself. Only the emulator config and
+ // corresponding exact project ID guards are changed by the test harness.
+ const demoSession=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});
+ await demoSession.route('**/*',async route=>{
+  const url=route.request().url();
+  if(url.startsWith(cdn)){const name=url.slice(cdn.length);if(!/^[A-Za-z0-9_-]+\.js$/.test(name))return route.abort();return route.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:await readFile(join(sdk,name))})}
+  if(url===origin+'/demo/v47-firebase-config.mjs')return route.fulfill({contentType:'application/javascript',body:config});
+  if([origin+'/demo/school-firebase-client.mjs',origin+'/demo/native-demo-public-config.mjs'].includes(url))return route.fulfill({contentType:'application/javascript',body:(await readFile(join(dist,new URL(url).pathname.slice(1)),'utf8')).replaceAll('smss-v47-demo',DEMO.project)});
+  if(url.startsWith(origin+'/demo/')||url.startsWith('http://127.0.0.1:8081/')||url.startsWith('http://127.0.0.1:9099/'))return route.continue();
+  return route.abort();
+ });
+ const demoPage=await demoSession.newPage();await demoPage.goto(origin+'/demo/index.html');
+ await demoPage.locator('#verifiedDashboard').waitFor({state:'visible',timeout:60000});
+ assert.ok(await demoPage.locator('#verifiedSidebar').isVisible());
+ const state=await demoPage.evaluate(async()=>{
+  const {connectSchoolFirebase}=await import('./school-firebase-client.mjs'),{auth,db,api}=await connectSchoolFirebase();
+  return {uid:auth.currentUser?.uid,projectId:db.app.options.projectId,realSelection:sessionStorage.getItem('smss-v47-dashboard-school'),demoSelection:sessionStorage.getItem('demo:smss-v47-dashboard-school'),school:(await api.getDocFromServer(api.doc(db,'schools','999999999'))).exists()};
+ });
+ assert.deepEqual(state,{uid:DEMO.uid,projectId:DEMO.project,realSelection:null,demoSelection:DEMO.schoolId,school:true});
+ await demoSession.close();
+ console.log('PASS same-origin native V47 demo mount, automatic fixed login and isolated session storage');
  console.log('PASS actual V47 dashboard login, cross-school read/write denial, 24-hour reset, baseline restore and same-account re-login');
 }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await rm(temp,{recursive:true,force:true});await deleteApp(app)}
