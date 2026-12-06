@@ -125,3 +125,8 @@ for(const name of ["staff-console.mjs","subjects-console.mjs","exams-console.mjs
  assert.match(code,/import \{validateSchoolId,schoolRouteHint\} from '\.\/school-paths\.mjs'/);
  assert.match(code,/verifySchoolSession|loadSchoolArchive/,name+' must independently verify school access');
 }
+
+const retry=read('school-read-retry.mjs');
+assert.match(dashboard,/retrySchoolRead\(\(\)=>api\.getDocFromServer/);
+assert.match(dashboard,/const isCurrent=\(\)=>!!uid&&auth\?\.currentUser\?\.uid===uid/);
+assert.doesNotMatch(retry,/setDoc|updateDoc|signIn|signOut|localStorage|sessionStorage/);

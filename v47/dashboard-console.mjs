@@ -3,6 +3,7 @@ import {nepalGregorianDate} from './nepal-date.mjs';
 import {todayAssessmentDate2083} from './assessment-date-2083.mjs';
 import {loadPrimaryAssessmentCounts,loadPrimaryAssessmentClassCounts,assessmentClassChart} from './dashboard-assessment-counts.mjs';
 import {neError} from './nepali-feedback.mjs';
+import {retrySchoolRead} from './school-read-retry.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,touchSchoolActivity} from './school-firebase-client.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -342,7 +343,13 @@ $('changeSchool').onclick=()=>{
 };
 showRememberedSchool(readRememberedSchool());
 const moduleAccess=link=>link.dataset.requiredRole==='school_admin'?'school-admin':link.dataset.requiredRole==='teacher'?'teacher':link.dataset.requiredRole===undefined?'module':'unsupported';
-const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null};
+const readDocument=async path=>{
+ const uid=auth?.currentUser?.uid;
+ const isCurrent=()=>!!uid&&auth?.currentUser?.uid===uid;
+ const snap=await retrySchoolRead(()=>api.getDocFromServer(api.doc(db,...path.split('/'))),{isCurrent});
+ if(!isCurrent())throw Error('School session changed');
+ return snap.exists()?snap.data():null;
+};
 async function verifiedSchoolLabel(schoolId,registryName){
  const settings=await readDocument('schools/'+schoolId+'/school_settings/profile');
  if(settings&&settings.schoolId!==schoolId)throw new Error('Cross-school profile rejected');

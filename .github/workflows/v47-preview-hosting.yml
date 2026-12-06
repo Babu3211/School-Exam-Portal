@@ -93,6 +93,7 @@ jobs:
           node v47/test-nepali-feedback.mjs
           node v47/test-legacy-grade-report-preview.mjs
           node v47/test-spark-draft-report.mjs
+          node v47/test-school-read-retry.mjs
           # Same-tab School Profile / Student Record deep-link regression is also covered by Chromium below.
           # Includes exact Grade IX 2083 configured credit display and nanosecond snapshot checks.
           node v47/test-iemis-grade-sheet-print-preview.mjs
