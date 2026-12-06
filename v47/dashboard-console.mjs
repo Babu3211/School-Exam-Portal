@@ -162,7 +162,7 @@ function workspaceActiveLink(link){
  const label=sidebarLink||link;
  $('moduleWorkspaceTitle').textContent=(label.querySelector('strong')?.textContent||label.textContent).trim().replace(/\s+/g,' ').slice(0,120);
 }
-function showWorkspace(destination,link,member){
+function showWorkspace(destination,link,member,{authorization}={}){
  if(verified!==member||!workspaceRouteAllowed(destination,member))throw Error('Invalid school workspace route');
  workspaceActiveLink(link);stopWorkObserver();workspace.hidden=false;document.body.classList.add('module-workspace-open');setMobileMenu(false);
  $('moduleWorkspaceStatus').textContent='सम्बन्धित कार्यक्षेत्र खुल्दैछ…';
@@ -176,7 +176,7 @@ function showWorkspace(destination,link,member){
   workspaceFrame?.remove();workspaceFrame=null;
   const host=$('moduleWorkspaceFrameHost');
   const isCurrent=()=>verified===member&&auth?.currentUser?.uid===member.uid&&workspaceDestination===destination&&!workspace.hidden;
-  workspaceNativeDispose=mountNativeReportView({host,connection:{auth,authSdk,db,api},member,isCurrent,navigate:next=>{
+  workspaceNativeDispose=mountNativeReportView({host,connection:{auth,authSdk,db,api},member,isCurrent,authorization,navigate:next=>{
    if(!isCurrent())return;
    const selected=workspaceLinkForURL(next,member);
    if(!selected){$('moduleWorkspaceStatus').textContent='यो कार्यक्षेत्र खोल्ने अनुमति छैन।';return;}
@@ -645,11 +645,21 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
  if(link.hasAttribute('data-post-release'))return;
  if(!verified||checkingLink){message('पहिले विद्यालयको Login प्रमाणित गर्नुहोस्।');return}
  if(!modulePermitted(verified,link)){message(link.dataset.requiredRole==='teacher'?'यो सुविधा तोकिएको शिक्षकको खाताबाट मात्र खोल्न मिल्छ।':'यो Module खोल्न School Admin अनुमति आवश्यक छ।');return}
- if(await expireIdle())return;
  checkingLink=true;
+ let finishNative=null;
  try{
   const current=verified;
   if(auth?.currentUser?.uid!==current.uid)throw Error('Login session changed');
+  const nativeDestination=new URL(link.getAttribute('href'),location.href);
+  if(nativeDestination.origin===location.origin&&nativeDestination.pathname===new URL('./report-preview.html',location.href).pathname){
+   nativeDestination.searchParams.set('schoolId',current.schoolId);
+   // Render the static native route in the same click; authorize its data
+   // separately. No school records are requested until both guards pass.
+   const authorization=new Promise(resolve=>{finishNative=resolve});
+   showWorkspace(nativeDestination,link,current,{authorization});
+  }
+  if(await expireIdle())return;
+  if(verified!==current||auth?.currentUser?.uid!==current.uid)throw Error('Login session changed');
   const session=await verifySchoolSession({schoolId:current.schoolId,uid:current.uid,readDocument});
   if(verified!==current||auth.currentUser?.uid!==current.uid||session.role!==current.role)throw Error('School membership changed');
   if(!modulePermitted(current,link))throw Error('School membership changed');
@@ -672,9 +682,10 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
   if(session.role==='teacher'&&destination.origin===location.origin&&destination.pathname.endsWith('/marks-entry.html')&&!destination.hash)destination.pathname=destination.pathname.replace(/marks-entry\.html$/,'teacher-assigned-class.html');
   if(destination.origin!==location.origin)throw Error('External navigation blocked');
   destination.searchParams.set('schoolId',current.schoolId);
-  showWorkspace(destination,link,current);
+  if(finishNative)finishNative(true);
+  else showWorkspace(destination,link,current);
  }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('विद्यालय अनुमति फेरि जाँच्न आवश्यक छ: '+neError(e))}
- finally{checkingLink=false}
+ finally{finishNative?.(false);checkingLink=false}
 }));
 for(const eventName of ['pointerdown','keydown'])document.addEventListener(eventName,()=>{
  if(!verified)return;
