@@ -1,6 +1,7 @@
 // Synthetic-only Chromium print regression. No Firebase or live student data.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
+import {ARCHIVE_CERTIFICATE_STYLE,renderArchivedCertificate} from '../archive-certificate-layout.mjs';
 import {iemisEntrySchema} from '../iemis-entry.js';
 import {createIemisGradeSheetPrinter,combineTerminalGradeSheets} from '../iemis-grade-sheet-print-preview.mjs';
 const browser=await chromium.launch({headless:true});
@@ -45,6 +46,42 @@ try{
   const body=pdf.toString('latin1');
   assert.equal((body.match(/\/Type\s*\/Page\b/g)||[]).length,1,'Exactly one physical PDF page: '+classNo+' '+term);
   console.log('PASS printed single page: class '+classNo+' '+term+' '+(final?'A4 portrait':'A4 landscape pair'));
+ }
+ // Physical A4 landscape certificate, not merely a mocked print-dialog call.
+ const logo='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+ const cases=[
+  {certificateType:'Character Certificate',schoolName:'Synthetic Secondary School',schoolLogo:logo},
+  {certificateType:'Transfer Certificate',schoolName:'Synthetic Community Secondary School and Learning Centre',schoolLogo:logo},
+  {certificateType:'Study Certificate',schoolName:'Synthetic Basic School',schoolLogo:''}
+ ];
+ for(const sample of cases){
+  const school={schoolName:sample.schoolName,schoolAddress:'Municipality, District, Nepal',schoolLogo:sample.schoolLogo};
+  const record={certificateType:sample.certificateType,studentName:'Synthetic Student Example',fatherName:'Synthetic Guardian',className:'10',academicYear:'2083',certificateNumber:'TEST-2083-001',issueDate:'2083-08-20',remarks:'Archived synthetic record for layout verification only.'};
+  await page.setViewportSize({width:1200,height:1000});
+  await page.setContent('<!doctype html><html><head><style>@page{size:A4 landscape;margin:10mm}body{margin:0}'+ARCHIVE_CERTIFICATE_STYLE+'</style></head><body><article id="cert" class="certificate"></article></body></html>');
+  await page.evaluate(({render,school,record})=>{const fn=new Function('return ('+render+')')();fn(document.getElementById('cert'),school,record)},{render:renderArchivedCertificate.toString(),school,record});
+  await page.emulateMedia({media:'print'});
+  await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(img=>img.decode()))});
+  const physical=await page.locator('#cert').evaluate(el=>{const r=el.getBoundingClientRect(),notice=el.querySelector('.archive-copy-notice').getBoundingClientRect();return {height:r.height,width:r.width,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,noticeBottom:notice.bottom,bottom:r.bottom,border:getComputedStyle(el).borderTopStyle}});
+  assert.equal(physical.border,'double');
+  assert.ok(physical.height<=190*96/25.4+2,'Certificate height fits A4 landscape');
+  assert.ok(physical.scrollWidth<=physical.clientWidth+1,'Certificate has no horizontal overflow');
+  assert.ok(physical.noticeBottom<physical.bottom,'Archived notice remains visible');
+  assert.equal(await page.locator('.archive-watermarks span').count(),36);
+  assert.equal(await page.locator('.archive-watermarks span').last().textContent(),school.schoolName);
+  assert.equal(await page.locator('.archive-logo').count(),school.schoolLogo?1:0);
+  assert.equal(await page.locator('.archive-logo-watermark').count(),school.schoolLogo?1:0);
+  assert.equal(await page.locator('.archive-ornament').count(),1);
+  const pdf=await page.pdf({preferCSSPageSize:true,printBackground:true});
+  const pdfBody=pdf.toString('latin1');
+  assert.equal((pdfBody.match(/\/Type\s*\/Page\b/g)||[]).length,1,'Exactly one physical certificate PDF page');
+  const media=pdfBody.match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/);
+  assert.ok(media&&Math.abs(Number(media[1])-841.89)<3&&Math.abs(Number(media[2])-595.28)<3,'A4 landscape media dimensions');
+  await page.emulateMedia({media:'screen'});
+  await page.setViewportSize({width:390,height:844});
+  const mobile=await page.locator('#cert').evaluate(el=>({scroll:el.scrollWidth,client:el.clientWidth,width:el.getBoundingClientRect().width,viewport:innerWidth}));
+  assert.ok(mobile.width<=mobile.viewport+1&&mobile.scroll<=mobile.client+1,'Mobile certificate fits viewport');
+  console.log('PASS physical A4 landscape and mobile archive certificate: '+sample.certificateType);
  }
  await context.close();
 }finally{await browser.close()}

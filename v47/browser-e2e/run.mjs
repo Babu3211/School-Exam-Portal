@@ -50,6 +50,10 @@ try{
    await db.doc(base+'/members/'+uid).set({uid,schoolId:sid,role,active:true});
   }
   await db.doc(base+'/students/s1').set({schoolId:sid,class:'1',active:true,nameEnglish:student});
+  // Only synthetic emulator fixtures, never real certificates or gallery images.
+  await db.doc(base+'/certificates/c1').set({schoolId:sid,certificateNumber:'TEST/'+sid,certificateType:'Study Certificate',studentName:student,className:'1',issueDate:'2083-08-01',academicYear:'2083'});
+  await db.doc(base+'/school_gallery/part_01').set({schoolId:sid,photos:['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=']});
+  await db.doc(base+'/school_public_branding/main').set({schoolId:sid,logoDataUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='});
   await db.doc(base+'/subjects/math').set({schoolId:sid,class:'1',name:'Mathematics',creditHour:4,active:true});
   const scope={schoolId:sid,classId:'1',subjectId:'math',examId:'final'},components=[
    {key:'count',name:'No. of Learning Achievement',fullMarks:5},
@@ -1730,32 +1734,80 @@ try{
      assert.equal(await question.count(),0);
      console.log('PASS native Question Paper immediate shell, verified resources and mobile');
     }finally{await page.unroute(routePattern,denyQuestion)}
-    // Keep delayed iframe guard and sizing coverage on the still-standalone archive.
-    const archiveLink=page.locator('#verifiedSidebar a[href="./school-archive.html"]').first();
-    let releaseChild,requestSeen;
-    const childRequested=new Promise(resolve=>{requestSeen=resolve});
-    const childRelease=new Promise(resolve=>{releaseChild=resolve});
-    const archivePattern='**/school-archive.html?schoolId=*';
-    const delayChild=async route=>{requestSeen();await childRelease;await route.continue()};
-    await page.route(archivePattern,delayChild);
+    // Users & Roles mounts immediately, but no privileged fields before live verification.
+    const adminPattern='**/school-admin.html?schoolId=*',denyAdmin=route=>route.abort();
+    await page.route(adminPattern,denyAdmin);
     try{
-     await archiveLink.evaluate(link=>link.click());await childRequested;
-     assert.equal(await page.locator('#moduleWorkspaceFrame').evaluate(el=>el.style.visibility),'hidden');
-     assert.equal(await page.locator('#moduleWorkspaceFrame').getAttribute('aria-hidden'),'true');
-    }finally{releaseChild();await page.unroute(archivePattern,delayChild)}
-    await module.locator('#certificates').waitFor({state:'visible'});
-    await page.setViewportSize({width:390,height:844});
-    await wait(page,()=>{const f=document.getElementById('moduleWorkspaceFrame');return !!f.style.height&&Math.abs(parseFloat(f.style.height)-Math.max(340,f.contentDocument.body.getBoundingClientRect().height+2))<30;});
-    const baselineHeight=await page.locator('#moduleWorkspaceFrame').evaluate(el=>parseFloat(el.style.height));
-    await module.locator('body').evaluate(body=>{const block=body.ownerDocument.createElement('div');block.id='workspaceSizeProbe';block.style.height='1500px';body.append(block);});
-    await wait(page,base=>parseFloat(document.getElementById('moduleWorkspaceFrame').style.height)>base+1000,baselineHeight);
-    assert.equal(await module.locator('body').evaluate(body=>body.ownerDocument.documentElement.scrollHeight<=body.ownerDocument.defaultView.innerHeight+5),true,'Embedded module must not require an independent vertical scroll');
-    await module.locator('#workspaceSizeProbe').evaluate(el=>el.remove());
-    await wait(page,base=>parseFloat(document.getElementById('moduleWorkspaceFrame').style.height)<base+150,baselineHeight);
-    await page.setViewportSize({width:1280,height:800});
-    await page.locator('#moduleWorkspaceHome').click();
-    assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     const link=page.locator('#verifiedSidebar a[href="./school-admin.html"]').first();
+     const paint=await link.evaluate(el=>{el.click();const root=document.getElementById('nativeSchoolAdmin')?.shadowRoot;return {mounted:!!root,hidden:root?.getElementById('schoolArea').hidden,loginHidden:root?.getElementById('connect').closest('section').hidden}});
+     assert.deepEqual(paint,{mounted:true,hidden:true,loginHidden:true});
+     const view=page.locator('#nativeSchoolAdmin');
+     await view.locator('#schoolArea').waitFor({state:'visible'});
+     await view.locator('#members tr').first().waitFor({state:'visible'});
+     assert.match(await view.locator('#schoolTitle').textContent(),new RegExp(school.sid));
+     assert.match(await view.locator('#members').textContent(),new RegExp(school.accounts[0][0]));
+     assert.doesNotMatch(await view.locator('#members').textContent(),new RegExp(schools.find(other=>other.sid!==school.sid).accounts[0][0]));
+     assert.equal(await view.locator('#connect').isVisible(),false);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await page.setViewportSize({width:390,height:844});
+     assert.equal(await view.locator('#schoolArea').isVisible(),true);
+     assert.equal(await view.locator('#teacherBatchFile').isVisible(),false);
+     await view.locator('#teacherBatch > summary').click();
+     assert.equal(await view.locator('#teacherBatchFile').isVisible(),true);
+     await page.setViewportSize({width:1280,height:800});
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await view.count(),0);
+     console.log('PASS native Users & Roles school scope, verified member list, no duplicate login and mobile');
+    }finally{await page.unroute(adminPattern,denyAdmin)}
     console.log('PASS Admin Marks Entry, School Profile and read-only Question Paper Resources in persistent dashboard, duplicate login hidden and Home clears child');
+   }
+   if(role==='school_admin'||role==='viewer'){
+    const pattern='**/school-archive.html?schoolId=*',deny=route=>route.abort();
+    await page.route(pattern,deny);
+    try{
+     const link=page.locator('#verifiedSidebar a[href="./school-archive.html"]').first();
+     const paint=await link.evaluate(el=>{el.click();const root=document.getElementById('nativeSchoolArchive')?.shadowRoot;return {mounted:!!root,certHidden:root?.getElementById('certificates').hidden,galleryHidden:root?.getElementById('gallery').hidden,refreshDisabled:root?.getElementById('refresh').disabled}});
+     assert.deepEqual(paint,{mounted:true,certHidden:true,galleryHidden:true,refreshDisabled:true});
+     const view=page.locator('#nativeSchoolArchive');
+     await view.locator('#certificates').waitFor({state:'visible'});
+     await view.locator('#gallery').waitFor({state:'visible'});
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     assert.equal(await view.locator('#rows tr').count(),1);
+     assert.match(await view.locator('#rows').textContent(),new RegExp('TEST/'+school.sid));
+     assert.equal(await view.locator('#photos img').count(),1);
+     await view.locator('#rows button').click();
+     await view.locator('#printArea').waitFor({state:'visible'});
+     assert.match(await view.locator('#certificatePrint').textContent(),/ARCHIVED RECORD COPY/);
+     assert.equal(await view.locator('.archive-watermarks span').count(),36);
+     assert.equal(await view.locator('.archive-logo').count(),1);
+     assert.equal(await view.locator('.archive-logo-watermark').count(),1);
+     assert.equal(await view.locator('.archive-logo').getAttribute('src'),await view.locator('.archive-logo-watermark').getAttribute('src'));
+     assert.equal(await view.locator('.archive-ornament').count(),1);
+     assert.equal(await view.locator('.archive-watermarks span').first().textContent(),school.name);
+     assert.equal(await view.locator('.archive-watermarks span').first().evaluate(el=>getComputedStyle(el).transform),'none');
+     assert.equal(await view.locator('#certificatePrint').evaluate(el=>el.classList.contains('archive-landscape')),true);
+     await page.evaluate(()=>{window.__archivePrint=null;window.print=()=>{window.__archivePrint={text:document.getElementById('nativeArchivePrint')?.textContent,isolated:document.body.classList.contains('native-archive-printing')}}});
+     await view.locator('#print').click();await wait(page,()=>!!window.__archivePrint);
+     const archivePrint=await page.evaluate(()=>window.__archivePrint);
+     assert.equal(archivePrint.isolated,true);
+     assert.match(archivePrint.text,new RegExp('TEST/'+school.sid));
+     assert.match(archivePrint.text,/ARCHIVED RECORD COPY/);
+     assert.equal(await page.locator('#nativeArchivePrint').count(),0);
+     assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('native-archive-printing')),false);
+     await view.locator('#closePrint').click();
+     assert.equal(await view.locator('#printArea').isVisible(),false);
+     await page.setViewportSize({width:390,height:844});
+     assert.equal(await view.locator('#gallery').isVisible(),true);
+     await page.setViewportSize({width:1280,height:800});
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await view.count(),0);
+     await page.locator('#verifiedSidebar a[href="./school-archive.html#gallery"]').first().evaluate(el=>el.click());
+     await view.locator('#gallery').waitFor({state:'visible'});
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await view.count(),0);
+     console.log('PASS native Certificates and Gallery verified role, mobile and cleanup: '+role);
+    }finally{await page.unroute(pattern,deny)}
    }
    if(role==='school_admin'||role==='viewer'){
     const pattern='**/attendance.html?schoolId=*',deny=route=>route.abort();
@@ -1927,6 +1979,60 @@ try{
       console.log('PASS native '+route+' read-only scoped diagnostic: '+role);
      }finally{await page.unroute(pattern,deny)}
     }
+   }
+   {
+    const pattern='**/primary-assessment.html?schoolId=*',deny=route=>route.abort();
+    await page.route(pattern,deny);
+    try{
+     const paint=await page.locator('.quick-action[href="./primary-assessment.html"]').evaluate(link=>{
+      link.click();const root=document.getElementById('nativePrimaryAssessment')?.shadowRoot;
+      return {mounted:!!root,hidden:root?.getElementById('referenceArea').hidden,teacherHidden:root?.getElementById('teacherWorksheet').hidden,adminHidden:root?.getElementById('adminDraftArea').hidden};
+     });
+     assert.deepEqual(paint,{mounted:true,hidden:true,teacherHidden:true,adminHidden:true});
+     const view=page.locator('#nativePrimaryAssessment');
+     await view.locator('#referenceArea').waitFor({state:'visible'});
+     assert.match(await view.locator('#identity').textContent(),new RegExp(school.sid));
+     assert.equal(await view.locator('#teacherWorksheet').isVisible(),role==='teacher');
+     assert.equal(await view.locator('#portfolioArea').isVisible(),role!=='teacher');
+     assert.equal(await view.locator('#adminDraftArea').isVisible(),role==='school_admin');
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     if(role==='teacher'){
+      await view.locator('#teacherGrade').selectOption('1');
+      await view.locator('#teacherLoadSubjects').click();
+      await view.locator('#teacherSubject option[value="math"]').waitFor({state:'attached'});
+      await view.locator('#teacherSubject').selectOption('math');
+      await view.locator('#teacherEntryMode').selectOption('class');
+      await view.locator('#teacherOpenWorksheet').click();
+      await view.locator('#teacherMatrixSave:enabled').waitFor({state:'visible'});
+      const rating=view.locator('#teacherMatrixRows select').first();
+      const changed=(await rating.inputValue())==='3'?'2':'3';
+      await rating.selectOption(changed);
+      page.once('dialog',dialog=>dialog.dismiss());
+      await page.locator('#moduleWorkspaceHome').click();
+      assert.equal(await view.isVisible(),true,'Unsaved assessment must remain after declining navigation');
+      assert.equal(await rating.inputValue(),changed);
+      page.once('dialog',dialog=>dialog.accept());
+     }
+     if(role==='school_admin'&&school.sid===schools[0].sid){
+      await view.locator('#portfolioGrade').selectOption('1');
+      await view.locator('#portfolioRoster').click();
+      await view.locator('#portfolioStudent option[value="s1"]').waitFor({state:'attached'});
+      await view.locator('#portfolioStudent').selectOption('s1');
+      await view.locator('#annualReviewRead').click();
+      await view.locator('#annualReviewRows tr').first().waitFor({state:'visible'});
+      await page.evaluate(()=>{window.__nativeAssessmentPrint=null;window.print=()=>{const article=document.querySelector('body>#portfolioPrint');window.__nativeAssessmentPrint={text:article?.textContent,isolated:document.body.classList.contains('native-assessment-printing')}}});
+      await view.locator('#annualReviewPrint').click();
+      await wait(page,()=>!!window.__nativeAssessmentPrint);
+      const printed=await page.evaluate(()=>window.__nativeAssessmentPrint);
+      assert.equal(printed.isolated,true);
+      assert.match(printed.text,/NOT official annual report/);
+      assert.equal(await page.locator('body > #portfolioPrint').count(),0);
+      assert.equal(await page.locator('body').evaluate(b=>b.classList.contains('native-assessment-printing')),false);
+     }
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await view.count(),0);
+     console.log('PASS native CDC Assessment verified role, print isolation and unsaved class navigation: '+role);
+    }finally{await page.unroute(pattern,deny)}
    }
    // All verified school roles may read Manage Exam; only Admin may create.
    // No exam mutation: exercise the actual shared-session module.
