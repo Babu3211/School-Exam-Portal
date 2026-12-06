@@ -35,11 +35,9 @@ jobs:
             ${{ runner.temp }}/baseline-certificate.txt
             ${{ runner.temp }}/baseline-package.txt
           if-no-files-found: error
-  signed:
+  unsigned:
     needs: baseline
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/smss-v47-multischool-work' && inputs.confirm == 'BUILD-V47-CANDIDATE'
     runs-on: ubuntu-latest
-    environment: v47-production
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -117,6 +115,55 @@ jobs:
           PY
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
+      - name: Verify unsigned release package and V47 configuration
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/v47-android/android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$apk"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/unsigned-package.txt"
+          unzip -p "$apk" assets/capacitor.config.json > "$RUNNER_TEMP/unsigned-config.json"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os,re,json
+          root=Path(os.environ['RUNNER_TEMP'])
+          old=(root/'baseline/baseline-package.txt').read_text()
+          new=(root/'unsigned-package.txt').read_text()
+          assert "name='com.smss.examportal'" in new
+          assert int(re.search(r"versionCode='(\d+)'",new).group(1))>int(re.search(r"versionCode='(\d+)'",old).group(1))
+          c=json.loads((root/'unsigned-config.json').read_text())
+          assert c['appId']=='com.smss.examportal'
+          assert c['server']['url']=='https://smss-exam-portal-v47.web.app/'
+          assert c['server']['cleartext'] is False
+          print('PASS unsigned release package, version and endpoint')
+          PY
+          git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        with:
+          name: V47-unsigned-release-input
+          path: ${{ runner.temp }}/v47-android/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 7
+          if-no-files-found: error
+  signed:
+    needs: [baseline, unsigned]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/smss-v47-multischool-work' && inputs.confirm == 'BUILD-V47-CANDIDATE'
+    runs-on: ubuntu-latest
+    environment: v47-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: V47-previous-apk-verification
+          path: ${{ runner.temp }}/baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: V47-unsigned-release-input
+          path: ${{ runner.temp }}/unsigned
+      - name: Install signing SDK tools
+        run: |
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" "build-tools;35.0.0"
       - name: Sign privately and verify exact upgrade compatibility
         env:
           KEYSTORE_B64: ${{ secrets.SMSS_ANDROID_KEYSTORE_BASE64 }}
@@ -131,7 +178,7 @@ jobs:
           trap 'rm -f "$keystore"' EXIT
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$keystore"
           tools="$ANDROID_HOME/build-tools/35.0.0"
-          "$tools/zipalign" -p -f 4 "$RUNNER_TEMP/v47-android/android/app/build/outputs/apk/release/app-release-unsigned.apk" "$RUNNER_TEMP/v47-aligned.apk"
+          "$tools/zipalign" -p -f 4 "$RUNNER_TEMP/unsigned/app-release-unsigned.apk" "$RUNNER_TEMP/v47-aligned.apk"
           "$tools/apksigner" sign --ks "$keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$RUNNER_TEMP/SMSS-V47-SIGNED-CANDIDATE.apk" "$RUNNER_TEMP/v47-aligned.apk"
           "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/SMSS-V47-SIGNED-CANDIDATE.apk" > "$RUNNER_TEMP/v47-certificate.txt"
           "$tools/aapt" dump badging "$RUNNER_TEMP/SMSS-V47-SIGNED-CANDIDATE.apk" | head -n 1 > "$RUNNER_TEMP/v47-package.txt"
