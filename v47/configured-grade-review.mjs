@@ -6,7 +6,7 @@ import {iemisSummary,iemisGpa,iemisSubjectKey} from './iemis-ledger.js';
 import {renderV46TenantLedger} from './iemis-v46-ledger-adapter.mjs';
 import {renderConfiguredGradeSheetPreview} from './iemis-grade-sheet-print-preview.mjs';
 import {prepareConfiguredMarksReview} from './configured-marks-review.mjs';
-import {iemisEntryValues} from './iemis-entry.js';
+import {iemisEntryValues,iemisEntrySchema} from './iemis-entry.js';
 import {iemisComponentKey} from './iemis-ledger.js';
 const terms={'1st':'first','2nd':'second','3rd':'third',final:'annual'};
 export function prepareConfiguredGradeReview({schoolId,school,classNo,term,students,subjects,registeredSubjects=subjects,bySubject}){
@@ -18,6 +18,10 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
  const sparse=subjects.some(s=>enrollment.get(s.id).length!==students.length);
  const names=new Set(),schemas=new Map(),records=[],summaries=new Map();
  const annual=term==='final',termGpa=['1st','2nd'].includes(term);
+ // This report already uses the 2083 IEMIS ledger scope. Reuse the observed
+ // Grade IX first-term presentation only when every configured component is
+ // identical to its verified IEMIS reference; preserve custom Settings previews.
+ let exactObservedSchema=classNo==='9'&&term==='1st';
  // Only the verified grading semantics are fixed. No reference maximum,
  // subject-specific scale or compulsory subject list enters this projection.
  const required=primary?['count','obtained']:['participation','practical','term',...(annual?['theory']:[])];
@@ -39,6 +43,10 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
   // Primary per-pupil full marks remain count × 4 (including exact absence).
   // The only maximum used for entry validation is the saved term Settings.
   if(primary&&(!Number.isSafeInteger(configured[0].max)||configured[1].max!==configured[0].max*4))throw Error('Primary count and derived full marks must match Settings');
+  if(exactObservedSchema){
+   const reference=iemisEntrySchema(classNo,terms[term],sub.name);
+   exactObservedSchema=reference.length===configured.length&&reference.every((ref,i)=>ref.key===configured[i].key&&ref.max===configured[i].max);
+  }
   const schema=primary?[configured[0],{key:'full',name:'Full Marks',label:'Full Marks (derived)',readonly:true},configured[1]]:configured;
   schemas.set(name,schema);
   for(const row of data.entries){
@@ -63,7 +71,7 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
   const row=byStudent.get(id);
   if(!row)throw Error('Student outside verified class');
   if(!Number.isFinite(row.gpa))return {ready:false,reason:'GPA cannot be calculated',html:null};
-  return renderConfiguredGradeSheetPreview({school,students,subjects,student:{...row,classNo,term}});
+  return renderConfiguredGradeSheetPreview({school,students,subjects,student:{...row,classNo,term},academicYear:exactObservedSchema?'2083':undefined});
  };
  return Object.freeze({schoolId,school,classNo,term,students,subjects,rosterCount:students.length,subjectCount:subjects.length,ledger,ledgers:Object.freeze({grade:ledger}),electiveRosterPreview:sparse,summary:{complete:true,total:rows.length,rows},printFor,previewOnly:true,configuredGradePreview:true,writeAuthorized:false,publicationAllowed:false});
 }

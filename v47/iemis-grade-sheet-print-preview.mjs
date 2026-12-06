@@ -16,9 +16,9 @@ export function createIemisGradeSheetPrinter({school,...args}){
  };
 }
 // Only used by the separately verified configured-grade review. Same design and warning.
-export function renderConfiguredGradeSheetPreview({school,students,subjects,student}){
+export function renderConfiguredGradeSheetPreview({school,students,subjects,student,academicYear}){
  if(!student||!Number.isFinite(student.gpa)||student.gpa<0||student.gpa>4)throw Error('Valid preview GPA required');
- return renderResolvedGradeSheet(school,{students,subjects},{ready:true,student});
+ return renderResolvedGradeSheet(school,{students,subjects,academicYear},{ready:true,student});
 }
 // Blank design only: no real identity, grades, GPA, Firebase access or records.
 export function renderGradeSheetLayoutSample(term){
@@ -38,7 +38,8 @@ function renderResolvedGradeSheet(school,args,result,layoutOnly=false){
  const detail=[['Registration No.',reg],['Symbol No.',symbol],['Date of Birth',dob]].filter(([,value])=>value!==''&&value!=null).map(([label,value])=>esc(label)+': '+esc(value)).join(' | ');
  if(school.addressEnglish!==undefined&&(typeof school.addressEnglish!=='string'||school.addressEnglish.length>250))throw Error('Invalid school address');
  // Live IEMIS observation 2026-12-06: Grade IX, First Term, 2083 only.
- // Keep all other classes/terms and configured-only previews unchanged until verified.
+ // Keep other classes/terms and custom configured maxima unchanged. The
+ // configured reader may pass 2083 only after exact IEMIS schema comparison.
  const observedIX=!layoutOnly&&String(student.classNo)==='9'&&student.term==='1st'&&args.academicYear==='2083';
  const sourceName=item=>args.subjects.find(s=>s.id===item.subjectId)?.name??item.subjectId;
  const order=['nepali','english','mathematics','science & technology','social studies','opt.i environment science','opt.ii computer science'];

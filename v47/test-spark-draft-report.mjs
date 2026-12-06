@@ -459,3 +459,36 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  await assert.rejects(loadSparkCommittedReport({...input,configuredGrade:true}),{code:'smss/elective-roster-required'});
  console.log('PASS committed elective reader: Viewer read-only, enrollment GPA and sheet, digest/roster/missing-publication denials; no live writes');
 }
+
+{
+ // Configured report path (used by Draft and committed report readers):
+ // only exact observed Grade IX first-term Settings get the four-column
+ // IEMIS presentation; do not reinterpret custom maxima as official IEMIS.
+ const {prepareConfiguredGradeReview}=await import('./configured-grade-review.mjs');
+ const {iemisEntrySchema}=await import('./iemis-entry.js');
+ const klass='9',term='1st';
+ const students=[{id:'synthetic',schoolId,class:klass,active:true,nameEnglish:'Synthetic'}];
+ const subjects=[{id:'math',name:'Mathematics',creditHour:5},{id:'nep',name:'Nepali',creditHour:5},{id:'eng',name:'English',creditHour:5}].map(s=>({...s,schoolId,class:klass,active:true}));
+ const bySubject=new Map(subjects.map(s=>{
+  const components=iemisEntrySchema(klass,'first',s.name).map(c=>({key:c.key,name:c.name,fullMarks:c.max}));
+  const values=Object.fromEntries(components.map(c=>[c.key,c.fullMarks]));
+  return [s.id,{components,entries:[{studentId:'synthetic',isAbsent:false,values,totalObtained:components.reduce((n,c)=>n+c.fullMarks,0)}]}];
+ }));
+ const input={schoolId,school:{nameEnglish:'Synthetic School'},classNo:klass,term,students,subjects,bySubject};
+ const r=prepareConfiguredGradeReview(input),html=r.printFor('synthetic').html;
+ assert.equal(r.summary.rows[0].gpa,4);
+ assert.equal(r.summary.rows[0].subjects[0].creditHour,5);
+ assert.match(html,/<th>Credit Hour\(CH\)<\/th>/);
+ assert.match(html,/<td>Nepali<\/td><td>1\.25<\/td><td>A\+<\/td><td>4\.0<\/td>/);
+ assert.match(html,/<b>Total<\/b><\/td><td>3\.75<\/td>/);
+ assert.match(html,/Grade Point Average = 4\.00/);
+ assert.match(html,/NOT VALID FOR OFFICIAL USE/);
+ assert.equal(r.publicationAllowed,false);
+ const custom=new Map(structuredClone(bySubject));
+ const m=custom.get('math');m.components[0].fullMarks=4;m.entries[0].values.participation=4;m.entries[0].totalObtained=26;
+ const other=prepareConfiguredGradeReview({...input,bySubject:custom});
+ assert.equal(other.summary.rows[0].gpa,4);
+ assert.match(other.printFor('synthetic').html,/Obtained \/ Full/);
+ assert.doesNotMatch(other.printFor('synthetic').html,/Credit Hour\(CH\)/);
+ console.log('PASS exact configured Grade IX IEMIS print wiring, effective credits and custom Settings fallback; no publication');
+}
