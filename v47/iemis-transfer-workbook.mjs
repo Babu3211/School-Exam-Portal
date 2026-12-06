@@ -7,7 +7,11 @@ const T=globalThis.SmssIemisTransfer;
 const terms=Object.freeze({'1st':'first','2nd':'second','3rd':'third','final':'final'});
 const fail=message=>{throw Error(message)};
 const identityValue=v=>typeof v==='string'?T.clean(v):Number.isSafeInteger(v)&&v>=0?String(v):'';
-const firstIdentity=(s,keys)=>keys.map(k=>identityValue(s[k])).find(Boolean)||'';
+const firstIdentity=(s,keys)=>{
+ const values=[...new Set(keys.map(k=>identityValue(s[k])).filter(Boolean))];
+ if(values.length>1)fail('विद्यार्थीको IEMIS दर्ता वा Symbol नम्बरका अभिलेख आपसमा मिलेनन्।');
+ return values[0]||'';
+};
 const reg=s=>firstIdentity(s,['studentIemisId','studentIemisNo','iemisStudentNo','iemisNumber','iemisNo','studentIemisNumber','registrationNo','regdNo','regNo']);
 const sym=s=>firstIdentity(s,['symbolNo','symbolNumber','examSymbolNo']);
 export function configuredIemisTransferGrid({schoolId,classNo,term,students,subjects,index}){
