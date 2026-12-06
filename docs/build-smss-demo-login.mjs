@@ -16,8 +16,8 @@ const login=get('demoLogin'),workspace=get('demoWorkspace'),form=get('demoLoginF
 const finance=get('demoFinance'),panel=get('demoPanel'),frames=new Map(),nav=get('demoNav');
 const resetFinance=()=>{for(const f of frames.values())f.remove();frames.clear();finance.hidden=true;panel.hidden=false};
 const showFinance=name=>{
- if(!['Salary','Accounting'].includes(name)||get('demoRole').value!=='admin'){finance.hidden=true;panel.hidden=false;for(const f of frames.values())f.hidden=true;return;}
- const key=name.toLowerCase();
+ if(!['Salary','Accounting','Question Paper'].includes(name)||(name==='Question Paper'?get('demoRole').value==='viewer':get('demoRole').value!=='admin')){finance.hidden=true;panel.hidden=false;for(const f of frames.values())f.hidden=true;return;}
+ const key=name==='Question Paper'?'question-paper':name.toLowerCase();
  if(!frames.has(key)){const f=document.createElement('iframe');f.title='V47 '+name+' Demo';f.setAttribute('sandbox','allow-scripts allow-forms allow-downloads allow-modals');f.referrerPolicy='no-referrer';f.src='./finance/'+key+'.html';finance.append(f);frames.set(key,f)}
  for(const [k,f] of frames)f.hidden=k!==key;
  panel.hidden=true;finance.hidden=false;
