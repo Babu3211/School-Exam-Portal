@@ -1,0 +1,36 @@
+name: SMSS isolated demo daily reset (NO V47 deployment)
+on:
+  schedule:
+    - cron: '17 * * * *'
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: smss-v47-demo-operations
+  cancel-in-progress: false
+jobs:
+  reset:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/main' && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout reviewed isolated demo runner, not main app
+        uses: actions/checkout@v4
+        with:
+          ref: 55a7db3f34db6673abced8ead2c494eaae36f79f
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Keyless authentication to dedicated Spark demo project
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: smss-v47-demo
+          workload_identity_provider: projects/821195485777/locations/global/workloadIdentityPools/smss-demo-github/providers/github
+          service_account: smss-demo-reset@smss-v47-demo.iam.gserviceaccount.com
+          create_credentials_file: true
+      - name: Reset only when the reserved demo school is due
+        env:
+          SMSS_NATIVE_DEMO_TARGET: smss-v47-demo
+        run: node v47/native-demo-live-operations.mjs --reset-due
