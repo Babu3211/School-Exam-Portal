@@ -6,38 +6,46 @@ import {assertIemisSchoolId} from './iemis-school-identity.mjs';
 import {auditV46ReportReferences} from './report-reference-audit.mjs';
 import {previewV46MarkSummaries} from './mark-summary-preview.mjs';
 import {inspectClassMarkCoverage} from './class-mark-coverage-preview.mjs';
-const $=id=>document.getElementById(id);
+// Standalone and dashboard render paths use the SAME report controller.
+export function mountReportPreview({root=document,connection=null,schoolHint=new URL(location.href).searchParams.get('schoolId'),isCurrent=()=>true,expectedRole=null,navigate=url=>location.assign(url.href)}={}){
+const $=id=>root.getElementById(id);
+let disposed=false,unsubscribe=null;
+const active=()=>!disposed&&isCurrent();
 let auth,authSdk,db,firestoreApi,epoch=0,busy=false,connecting=false,loginTask=null,loggingOut=false,reportRows=null,verifyingReport=false,verifiedReportUid=null;
-const status=message=>{$('message').textContent=message};
+const status=message=>{if(active())$('message').textContent=message};
 function clear(){reportRows=null;verifiedReportUid=null;$('primaryAnnualReportArea').hidden=true;$('primaryAnnualReportOpen').disabled=true;$('summaryRows').replaceChildren();for(const id of ['summaryExam','summaryClass','summaryAnnual','summaryRun','coverageSubject','coverageSection','coverageRun'])$(id).disabled=true;$('summaryResult').textContent='Choose an exam and class after loading records.';$('coverageResult').textContent='Class-wide coverage not checked.';epoch++;$('report').hidden=true;$('counts').replaceChildren();$('school').textContent='';$('password').value=''}
-function currentSession(requestEpoch,uid){return requestEpoch===epoch&&auth?.currentUser?.uid===uid}
+function currentSession(requestEpoch,uid){return active()&&requestEpoch===epoch&&auth?.currentUser?.uid===uid}
 $('connect').onclick=async()=>{
- if(connecting||auth)return;
+ if(!active()||connecting||auth)return;
  connecting=true;$('connect').disabled=true;
  try{
-  const connected=await connectSchoolFirebase();
+  const connected=connection??await connectSchoolFirebase();
+  if(!active())return;
   ({auth,authSdk,db}=connected);firestoreApi=connected.api;
-  authSdk.onAuthStateChanged(auth,user=>{
+  unsubscribe=authSdk.onAuthStateChanged(auth,user=>{
+   if(!active())return;
    if(verifiedReportUid&&(!user||user.uid!==verifiedReportUid)){clear();status('विद्यालयको Login फेरिएको छ। पुनः प्रमाणित गर्नुहोस्।')}
   });
   $('login').disabled=false;
-  const requestedSchool=new URL(location.href).searchParams.get('schoolId');
+  const requestedSchool=schoolHint;
   if(requestedSchool)$('schoolId').value=assertIemisSchoolId(requestedSchool);
   status(auth.currentUser?'V47 session भेटियो। विद्यालय पुनः प्रमाणित गर्दै…':'V47 connected. Sign in to inspect your school.');
   // Dashboard already passes the selected IEMIS school in its verified link.
   // Reuse that Firebase login, but always reload live school membership and records.
-  if(requestedSchool&&auth.currentUser)queueMicrotask(()=>$('login').click());
- }catch(error){status(neError(error));$('connect').disabled=false}
+  if(requestedSchool&&auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()});
+ }catch(error){if(active()){status(neError(error));$('connect').disabled=false}}
  finally{connecting=false}
 };
 $('login').onclick=()=>{
- if(busy||loggingOut)return;
+ if(!active()||busy||loggingOut)return;
  loginTask=(async()=>{
  busy=true;clear();const current=epoch;let freshSignIn=false,signedUid=null;
  $('login').disabled=true;$('logout').disabled=false;
  try{
   const schoolId=assertIemisSchoolId($('schoolId').value.trim());
+  if(connection&&schoolId!==schoolHint)throw Error('Dashboard school scope changed');
   freshSignIn=!auth.currentUser;
+  if(connection&&freshSignIn)throw Error('Verified dashboard login required');
   const credential=freshSignIn?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};
   signedUid=credential.user.uid;
   if(freshSignIn)startVerifiedSchoolActivity();
@@ -46,6 +54,7 @@ $('login').onclick=()=>{
   if(!currentSession(current,credential.user.uid))return;
   const bridge=await createV46ReadOnlyBridge({schoolId,auth,db,firestoreApi});
   if(!currentSession(current,credential.user.uid))return;
+  if(expectedRole&&bridge.role!==expectedRole)throw Error('Dashboard school role changed');
   // A verified report shell is useful immediately; expensive multi-page
   // records must never delay painting the authenticated work area.
   verifiedReportUid=credential.user.uid;
@@ -72,12 +81,12 @@ $('login').onclick=()=>{
   for(const id of ['summaryExam','summaryClass','summaryAnnual','summaryRun','coverageSection','coverageSubject','coverageRun'])$(id).disabled=false;
   $('primaryAnnualReportArea').hidden=bridge.role!=='school_admin';$('primaryAnnualReportOpen').disabled=bridge.role!=='school_admin';
   $('report').hidden=false;status('हेर्न मात्र मिल्ने प्रतिवेदनका विवरण लोड भए। कुनै नतिजा प्रकाशित गरिएको छैन।');
- }catch(error){if(current===epoch){clear();try{if(freshSignIn&&signedUid&&auth?.currentUser?.uid===signedUid)await authSdk.signOut(auth)}catch{}status('प्रतिवेदन उपलब्ध भएन: '+neError(error))}}
- finally{busy=false;$('login').disabled=!auth||loggingOut;if(!auth?.currentUser)$('logout').disabled=true}
+ }catch(error){if(active()&&current===epoch){clear();try{if(freshSignIn&&signedUid&&auth?.currentUser?.uid===signedUid)await authSdk.signOut(auth)}catch{}status('प्रतिवेदन उपलब्ध भएन: '+neError(error))}}
+ finally{busy=false;if(active()){$('login').disabled=!auth||loggingOut;if(!auth?.currentUser)$('logout').disabled=true}}
  })();
 };
 $('logout').onclick=async()=>{
- if(loggingOut)return;
+ if(!active()||loggingOut||connection)return;
  loggingOut=true;
  clear();$('logout').disabled=true;$('login').disabled=true;
  try{
@@ -86,13 +95,13 @@ $('logout').onclick=async()=>{
   if(auth)await authSdk.signOut(auth);
   status('सफलतापूर्वक लगआउट भयो।');
  }catch(error){status('लगआउट गर्न सकिएन: '+neError(error))}
- finally{loggingOut=false;$('login').disabled=!auth;loginTask=null}
+ finally{loggingOut=false;if(active())$('login').disabled=!auth;loginTask=null}
 };
 
 // The preview is a cached snapshot. Check live membership and inactivity before
 // each interaction; do not display a cached school result after role revocation.
 async function withVerifiedReportSnapshot(render){
- if(!reportRows||busy||loggingOut||verifyingReport||!auth?.currentUser)return;
+ if(!active()||!reportRows||busy||loggingOut||verifyingReport||!auth?.currentUser)return;
  verifyingReport=true;
  const snapshot=reportRows,requestEpoch=epoch,uid=snapshot.verifiedUid;
  try{
@@ -106,21 +115,20 @@ async function withVerifiedReportSnapshot(render){
     return doc.exists()?doc.data():null;
    }
   });
-  if(session.schoolId!==snapshot.schoolId||!currentSession(requestEpoch,uid)||reportRows!==snapshot)
+  if((expectedRole&&session.role!==expectedRole)||session.schoolId!==snapshot.schoolId||!currentSession(requestEpoch,uid)||reportRows!==snapshot)
    throw new Error('Verified school session changed');
   $('primaryAnnualReportArea').hidden=session.role!=='school_admin';$('primaryAnnualReportOpen').disabled=session.role!=='school_admin';
   render(snapshot,session);
  }catch(error){
-  if(reportRows===snapshot){
+  if(active()&&reportRows===snapshot){
    clear();
    status('विद्यालयको अनुमति पुनः जाँच्न सकिएन। फेरि Login गर्नुहोस्: '+neError(error));
   }
  }finally{verifyingReport=false}
 }
 
-document.addEventListener('visibilitychange',()=>{
- if(!document.hidden&&reportRows)void withVerifiedReportSnapshot(()=>{});
-});
+const onVisibility=()=>{if(active()&&!document.hidden&&reportRows)void withVerifiedReportSnapshot(()=>{});};
+document.addEventListener('visibilitychange',onVisibility);
 
 $('summaryRun').onclick=()=>withVerifiedReportSnapshot(rows=>{
  try{
@@ -150,9 +158,12 @@ $('primaryAnnualReportOpen').onclick=()=>withVerifiedReportSnapshot((rows,sessio
  if(session.role!=='school_admin')throw Error('School Admin required');
  const destination=new URL('./primary-assessment.html#portfolioArea',location.href);
  destination.searchParams.set('schoolId',rows.schoolId);
- location.assign(destination.href);
+ navigate(destination);
 });
 
 // Dashboard passes the verified school scope; the child still verifies Auth,
 // school and membership itself before revealing report data.
-if(new URL(location.href).searchParams.get('schoolId'))queueMicrotask(()=>$('connect').click());
+if(schoolHint)queueMicrotask(()=>{if(active())$('connect').click()});
+return ()=>{if(disposed)return;disposed=true;epoch++;reportRows=null;verifiedReportUid=null;unsubscribe?.();document.removeEventListener('visibilitychange',onVisibility);};
+}
+if(location.pathname.endsWith('/report-preview.html'))mountReportPreview();
