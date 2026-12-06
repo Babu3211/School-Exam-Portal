@@ -57,7 +57,7 @@ $('login').onclick=async()=>{
   const credential=freshSignIn?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};
   $('password').value='';
   const uid=credential.user.uid;
-  if(!await enforceSchoolIdle(auth,authSdk)||!active()||request!==epoch)return;
+  if((!freshSignIn&&!await enforceSchoolIdle(auth,authSdk))||!active()||request!==epoch)return;
   const session=await verifySchoolSession({schoolId:id,uid,readDocument});
   const [schoolSnap,profileSnap]=await Promise.all([api.getDocFromServer(registryRef(id)),api.getDocFromServer(profileRef(id))]);
   const fresh=await verifySchoolSession({schoolId:id,uid,readDocument});
