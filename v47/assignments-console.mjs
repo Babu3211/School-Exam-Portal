@@ -1,9 +1,9 @@
 import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,bindVerifiedModuleActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
-import {validateSchoolId} from './school-paths.mjs';
+import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {createSubjectAssignment} from './assignment-create-service.mjs';
-export function mountAssignments({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,isCurrent=()=>true}={}){
+export function mountAssignments({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true}={}){
 let disposed=false,unsubscribe=null,connecting=false;
 const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id),status=msg=>{if(active())$('message').textContent=msg};

@@ -3,7 +3,7 @@ import {neError} from './nepali-feedback.mjs';
 // Never imports V46's project-global Firebase question-paper writer.
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
-import {validateSchoolId} from './school-paths.mjs';
+import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {readTeacherDashboardDuties} from './teacher-dashboard-duties.mjs';
 import {practiceKey,verifiedGrant,curriculumKeys} from './question-practice-duty.mjs';
 import {prepareCdcSourceCatalog,prepareReadOnlyPracticePaper,recommendedPracticeIndices,printReadOnlyPracticePaper} from './question-paper-cdc-preview.mjs';
@@ -14,7 +14,7 @@ import {renderGrade9GridLibrary} from './cdc-grade9-grid-library.mjs';
 import {computerGridReference,generateComputerPractice} from './computer-grid-practice.mjs';
 import {practiceUnitOptions,generatePracticePreview} from './automatic-practice-preview.mjs';
 import {listOriginalPracticeChoices,summarizeOriginalPracticeSelection,MAX_PRACTICE_SELECTION} from './practice-question-selection.mjs';
-export function mountQuestionPaper({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,isCurrent=()=>true}={}){
+export function mountQuestionPaper({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true}={}){
 let disposed=false,unsubscribe=null,connecting=false;
 const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id);

@@ -1,9 +1,9 @@
 import {connectSchoolFirebase,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {loadSchoolArchive} from './school-archive-reader.mjs';
-import {validateSchoolId} from './school-paths.mjs';
+import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {ARCHIVE_CERTIFICATE_STYLE,renderArchivedCertificate} from './archive-certificate-layout.mjs';
-export function mountSchoolArchive({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,isCurrent=()=>true,requestedHash=location.hash,printDocument=null}={}){
+export function mountSchoolArchive({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true,requestedHash=location.hash,printDocument=null}={}){
 const $=id=>root.getElementById(id);
 const certificateStyle=document.createElement('style');certificateStyle.textContent=ARCHIVE_CERTIFICATE_STYLE;(root===document?document.head:root).append(certificateStyle);
 let client=connection,unsubscribe=null,disposed=false,epoch=0,archive=null,busy=false,selectedId=null,certificateRequest=0;

@@ -1,7 +1,7 @@
 import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
-import {validateSchoolId} from './school-paths.mjs';
+import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {createSchoolStore} from './firestore-adapter.mjs';
 import {collectCompleteSchoolStaffExport} from './complete-school-staff-excel.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
@@ -13,7 +13,7 @@ import {importNewStaff,MAX_STAFF_IMPORT} from './staff-import-save.mjs';
 import {checkExistingStaffEmployeeIds} from './staff-import-duplicate-preflight.mjs';
 import {APPOINTMENT_TYPES} from './staff-appointment-types.mjs';
 import {manualStaffImportCells} from './manual-staff-registration.mjs';
-export function mountStaff({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,isCurrent=()=>true}={}){
+export function mountStaff({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true}={}){
 let disposed=false,unsubscribe=null,connecting=false;
 const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id);

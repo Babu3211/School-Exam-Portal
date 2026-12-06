@@ -17,9 +17,9 @@ import {verifyTeacherSubjectAssignment} from './verified-teacher-subject-assignm
 import {verifyTeacherAttendanceDuty} from './verified-teacher-attendance-duty.mjs';
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
 import {loadDisplayClassRoster} from './draft-roster-source.mjs';
-import {validateSchoolId} from './school-paths.mjs';
+import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {SCHOOL_CLASSES} from './class-catalog.mjs';
-export function mountTeacherAssignedClass({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,isCurrent=()=>true}={}){
+export function mountTeacherAssignedClass({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true}={}){
 let disposed=false,unsubscribe=null,connecting=false;
 const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id);
