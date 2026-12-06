@@ -9,9 +9,11 @@ import {loadSparkCommittedReport} from './spark-committed-report.mjs';
 import {loadSparkDraftReport} from './spark-draft-report.mjs';
 import {loadCommittedReportPreview} from './committed-report-client.mjs';
 import {legacyGradePreviewExcel} from './legacy-grade-report-preview.mjs';
-const $=id=>document.getElementById(id),status=s=>{$('message').textContent=s};
-const reportMode=['number','entry'].includes(document.documentElement.dataset.report)?document.documentElement.dataset.report:'grade';
-const requestedSchool=new URL(location.href).searchParams.get('schoolId');
+export function mountGradeReport({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,mode=document.documentElement.dataset.report,isCurrent=()=>true}={}){
+let disposed=false,unsubscribe=null,connecting=false;
+const active=()=>!disposed&&isCurrent();
+const $=id=>root.getElementById(id),status=s=>{if(active())$('message').textContent=s};
+const reportMode=['number','entry'].includes(mode)?mode:'grade';
 const SCHOOL_SELECTION_KEY='smss-v47-dashboard-school';
 // A same-tab school hint only; it never grants permission without fresh verification.
 function dashboardSchoolHint(){try{const id=sessionStorage.getItem(SCHOOL_SELECTION_KEY);return id?validateSchoolId(id):null}catch{return null}}
@@ -54,7 +56,7 @@ function selectSettingsReportSource(){
 function resetExamSelection(){ $('legacyExam').replaceChildren(new Option('Automatic (Term only)','')); $('legacyExam').disabled=true; $('legacyExamArea').hidden=$('reportSource').value!=='legacy'; }
 function clearSession(){sessionSeq++;clearReview();$('reportSource').value='legacy';resetExamSelection();$('reportSource').querySelector('option[value="draft"]').disabled=true;$('reportSource').querySelector('option[value="reviewedDraft"]').disabled=true;if($('reportSource').querySelector('option[value="configuredDraft"]'))$('reportSource').querySelector('option[value="configuredDraft"]').disabled=true;if($('reportSource').querySelector('option[value="configuredGradeDraft"]'))$('reportSource').querySelector('option[value="configuredGradeDraft"]').disabled=true;actor=null;schoolId=null;$('reportArea').hidden=true;$('logout').disabled=true}
 function assertCurrent(seq,review,member,klass,term){
- if(seq!==sessionSeq||review!==reviewSeq||actor!==member||schoolId!==member.schoolId||
+ if(!active()||seq!==sessionSeq||review!==reviewSeq||actor!==member||schoolId!==member.schoolId||
   auth?.currentUser?.uid!==member.uid||$('schoolClass').value!==klass||$('term').value!==term)
   throw Error('School Login, class or term changed during review');
 }
@@ -66,45 +68,47 @@ async function verifyAgain(member,seq,review,klass,term){
  if(session.role!==member.role)throw Error('School membership changed');
 }
 $('connect').onclick=async()=>{
- if(auth)return;
+ if(!active()||auth||connecting)return;connecting=true;
  try{
-  ({auth,authSdk,db,api}=await connectSchoolFirebase());
-  authSdk.onAuthStateChanged(auth,user=>{if(actor&&user?.uid!==actor.uid){clearSession();status('Login परिवर्तन भयो। पुनः प्रमाणित गर्नुहोस्।')}});
+  const connected=connection??await connectSchoolFirebase();if(!active())return;
+  ({auth,authSdk,db,api}=connected);
+  unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){clearSession();status('Login परिवर्तन भयो। पुनः प्रमाणित गर्नुहोस्।')}});
   $('connect').disabled=true;$('login').disabled=false;
   if(initialSchool)try{$('schoolId').value=validateSchoolId(initialSchool)}catch(e){status('विद्यालय छनोट अमान्य: '+neError(e));return}
   // Restore only the dashboard-selected school in the same authenticated tab.
   // Explicit links to another school require deliberate verification.
-  if(auth.currentUser&&initialSchool&&initialSchool===dashboardSchoolHint()){
+  if(auth.currentUser&&initialSchool&&(connection?initialSchool===requestedSchool:initialSchool===dashboardSchoolHint())){
    await verifyReportLogin({restore:true});return;
   }
   status('V47 जडान भयो। School Login प्रमाणित गर्नुहोस्।');
- }catch(e){status('जडान असफल: '+neError(e))}
+ }catch(e){status('जडान असफल: '+neError(e))}finally{connecting=false}
 };
 async function verifyReportLogin({restore=false}={}){
- if(busy||loading||!auth)return;
+ if(!active()||busy||loading||!auth)return;
  clearSession();const seq=sessionSeq;busy=true;$('login').disabled=true;
  try{
   const sid=validateSchoolId($('schoolId').value.trim());
   const fresh=!auth.currentUser;
-  if(restore&&(fresh||sid!==dashboardSchoolHint()))throw Error('School session changed');
+  if(connection&&(fresh||sid!==requestedSchool))throw Error('Dashboard school session changed');
+  if(restore&&(fresh||sid!==(connection?requestedSchool:dashboardSchoolHint())))throw Error('School session changed');
   if(!fresh&&!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired after inactivity');
   const credential=fresh?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};
   $('password').value='';const uid=credential.user.uid;
   const session=await verifySchoolSession({schoolId:sid,uid,readDocument});
   const school=await readDocument('schools/'+sid);
-  if(seq!==sessionSeq||auth.currentUser?.uid!==uid||!school||school.id!==sid||school.active!==true)throw Error('School sign-in changed');
+  if(!active()||seq!==sessionSeq||auth.currentUser?.uid!==uid||(expectedRole&&session.role!==expectedRole)||!school||school.id!==sid||school.active!==true)throw Error('School sign-in changed');
   actor={uid,schoolId:sid,role:session.role,active:true};schoolId=sid;
   $('reportSource').querySelector('option[value="draft"]').disabled=session.role!=='school_admin';$('reportSource').querySelector('option[value="reviewedDraft"]').disabled=session.role!=='school_admin';if($('reportSource').querySelector('option[value="configuredDraft"]'))$('reportSource').querySelector('option[value="configuredDraft"]').disabled=session.role!=='school_admin';
   if($('reportSource').querySelector('option[value="configuredGradeDraft"]'))$('reportSource').querySelector('option[value="configuredGradeDraft"]').disabled=session.role!=='school_admin';
   selectSettingsReportSource();resetExamSelection();if($('partialHistorical')){$('partialHistorical').checked=false;$('partialHistorical').disabled=true}
-  if(fresh)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
+  if(fresh)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>active()&&actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
   $('verifiedLabel').textContent=String(school.name??sid)+' · '+sid+' · '+session.role;
   $('reportArea').hidden=false;$('logout').disabled=false;reportSelectionHelp();status('विद्यालय प्रमाणित भयो।');
- }catch(e){if(seq===sessionSeq){clearSession();if(!restore)try{await authSdk.signOut(auth)}catch{}status('Login असफल: '+neError(e))}}
+ }catch(e){if(seq===sessionSeq){clearSession();if(!restore&&!connection)try{await authSdk.signOut(auth)}catch{}status('Login असफल: '+neError(e))}}
  finally{busy=false;$('login').disabled=!auth}
 }
 $('login').onclick=()=>verifyReportLogin();
-$('logout').onclick=async()=>{clearSession();try{if(auth)await authSdk.signOut(auth);status('Logout सफल भयो।')}catch(e){status('Logout असफल: '+neError(e))}};
+$('logout').onclick=async()=>{if(!active()||connection)return;clearSession();try{if(auth)await authSdk.signOut(auth);status('Logout सफल भयो।')}catch(e){status('Logout असफल: '+neError(e))}};
 function reportSelectionHelp(){
  const source=$('reportSource').value;
  const hint=source==='legacy'?'पुराना सुरक्षित V46 अङ्क मात्र।':source==='draft'||source==='reviewedDraft'||source==='configuredDraft'||source==='configuredGradeDraft'?'नयाँ V47 निजी Draft मात्र। पुराना अङ्कका लागि Historical Reference (V46) छान्नुहोस्।':'छानिएको V47 प्रकाशन अभिलेख मात्र। पुराना अङ्कका लागि Historical Reference (V46) छान्नुहोस्।';
@@ -313,4 +317,7 @@ if($('exportIemisTransfer'))$('exportIemisTransfer').onclick=async()=>{
  }catch(e){if(seq===sessionSeq&&review===reviewSeq){clearReview();status('IEMIS Excel निर्यात रोकियो: '+neError(e))}}
  finally{if(seq===sessionSeq&&review===reviewSeq&&report===snapshot)button.disabled=false}
 };
-if(initialSchool)queueMicrotask(()=>$('connect').click());
+if(initialSchool)queueMicrotask(()=>{if(active())$('connect').click()});
+return ()=>{if(disposed)return;disposed=true;sessionSeq++;reviewSeq++;sheetSeq++;actor=null;schoolId=null;report=null;configuredTable=null;unsubscribe?.();const frame=$('sheetFrame');if(frame){frame.onload=null;frame.removeAttribute('srcdoc')}};
+}
+if(/\/(mark-ledger|mark-entry-ledger|grade-ledger|grade-sheet)\.html$/.test(location.pathname))mountGradeReport();
