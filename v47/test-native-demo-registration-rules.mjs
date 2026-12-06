@@ -48,5 +48,17 @@ try{
  await assertFails(deleteDoc(doc(google,req)));
  await assertFails(setDoc(doc(google,req),form));
  await env.withSecurityRulesDisabled(async c=>{const result=await getDoc(doc(c.firestore(),req));assert.equal(result.data().status,'pending')});
+ const reviewerUid='authorized-reviewer';
+ const reviewer=env.authenticatedContext(reviewerUid,{email:'reviewer@example.invalid',email_verified:true,firebase:{sign_in_provider:'google.com'},smssRegistrationReviewer:true}).firestore();
+ const falseReviewer=env.authenticatedContext(uid,{email:'demo@smssportal.com',email_verified:true,firebase:{sign_in_provider:'google.com'},smssRegistrationReviewer:true}).firestore();
+ await assertSucceeds(getDoc(doc(reviewer,req)));
+ await assertFails(getDoc(doc(falseReviewer,req)));
+ await assertFails(updateDoc(doc(reviewer,req),{iemisCode:'11111001'}));
+ await assertFails(updateDoc(doc(reviewer,req),{status:'approved',reviewedAt:serverTimestamp(),reviewedBy:applicant}));
+ await assertSucceeds(updateDoc(doc(reviewer,req),{status:'approved',reviewedAt:serverTimestamp(),reviewedBy:reviewerUid}));
+ await assertFails(updateDoc(doc(reviewer,req),{status:'rejected',reviewedAt:serverTimestamp(),reviewedBy:reviewerUid}));
+ await assertFails(deleteDoc(doc(reviewer,req)));
+ await assertFails(setDoc(doc(reviewer,'schools/123456789'),{id:'123456789',active:true}));
+ console.log('PASS private authorized registration review, no applicant/demo access and no school activation');
  console.log('PASS dedicated demo expiry, cross-school denial, reset lock, Google-verified native registration create-only and private records');
 }finally{await env.cleanup()}
