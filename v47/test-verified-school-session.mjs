@@ -25,3 +25,9 @@ await assert.rejects(()=>verifySchoolSession({...base,readDocument:async path=>p
 await assert.rejects(()=>verifySchoolSession({...base,readDocument:async path=>path.includes('/members/')?{uid,schoolId,role:'super_admin',active:true}:records[path]}));
 await assert.rejects(()=>verifySchoolSession({...base,readDocument:async()=>{throw new Error('Permission denied')}}));
 console.log('V47 verified school session checks passed');
+
+// A delayed school read must not prevent the independent membership request.
+const pending=[];let finishSchool,finishMember;
+const check=verifySchoolSession({...base,readDocument:path=>new Promise(resolve=>{pending.push(path);if(path.includes('/members/'))finishMember=()=>resolve(records[path]);else finishSchool=()=>resolve(records[path]);})});
+assert.equal(pending.length,2,'Both permission reads start concurrently');finishMember();finishSchool();assert.equal((await check).role,'teacher');
+console.log('PASS parallel school and membership verification with both responses required');
