@@ -17,7 +17,7 @@ assert.match(consoleCode,/auth\?\.currentUser\?\.uid!==selected\.uid/);
 assert.match(consoleCode,/actor!==selected\|\|epoch!==current\|\|session\.role!==selected\.role/);
 assert.match(consoleCode,/adminOnly&&session\.role!=='school_admin'/);
 assert.match(consoleCode,/readableRoles=\['school_admin','teacher','viewer'\]/);
-assert.match(consoleCode,/\$\('create'\)\.onclick=async\(\)=>\{if\(busy\|\|actor\?\.role!=='school_admin'\)return/);
+assert.match(consoleCode,/\$\('create'\)\.onclick=async\(\)=>\{if\(!active\(\)\|\|busy\|\|actor\?\.role!=='school_admin'\)return/);
 assert.match(consoleCode,/\$\('create'\)\.disabled=value\|\|actor\?\.role!=='school_admin'/);
 assert.match(consoleCode,/await enforceSchoolIdle\(auth,authSdk\)/);
 assert.match(consoleCode,/getDocFromServer\(api\.doc\(db/);
