@@ -14,9 +14,11 @@ import {renderGrade9GridLibrary} from './cdc-grade9-grid-library.mjs';
 import {computerGridReference,generateComputerPractice} from './computer-grid-practice.mjs';
 import {practiceUnitOptions,generatePracticePreview} from './automatic-practice-preview.mjs';
 import {listOriginalPracticeChoices,summarizeOriginalPracticeSelection,MAX_PRACTICE_SELECTION} from './practice-question-selection.mjs';
-const $=id=>document.getElementById(id);
-const requestedSchool=new URL(location.href).searchParams.get('schoolId');
-const status=text=>{$('message').textContent=text};
+export function mountQuestionPaper({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,isCurrent=()=>true}={}){
+let disposed=false,unsubscribe=null,connecting=false;
+const active=()=>!disposed&&isCurrent();
+const $=id=>root.getElementById(id);
+const status=text=>{if(active())$('message').textContent=text};
 let auth,authSdk,db,api,actor=null,school=null,schoolId=null,register=null,paper=null,practicePack=null,practiceChoices=[],selectedQuestions=new Set();
 const PRACTICE_PACK_FILE=Object.freeze({8:'cdc-grade8-science-practice-pack-v1.json',10:'cdc-grade10-science-practice-pack-v1.json'});
 let epoch=0,previewVersion=0,busy=false,loading=false;
@@ -40,7 +42,7 @@ const readDocument=async path=>{
  return snap.exists()?snap.data():null;
 };
 function assertSame(request,member){
- if(epoch!==request||actor!==member||schoolId!==member.schoolId||auth?.currentUser?.uid!==member.uid)
+ if(!active()||epoch!==request||actor!==member||schoolId!==member.schoolId||auth?.currentUser?.uid!==member.uid)
   throw Error('School Login changed during preview');
 }
 const permits=(grade,key)=>actor?.role==='school_admin'||actor?.role==='teacher'&&grants.some(g=>g.grade===String(grade)&&g.key===key);
@@ -127,27 +129,30 @@ function displayPaper(){
  frame.srcdoc=html;
 }
 $('connect').onclick=async()=>{
- if(auth)return;
+ if(!active()||auth||connecting)return;connecting=true;
  try{
-  ({auth,authSdk,db,api}=await connectSchoolFirebase());
-  authSdk.onAuthStateChanged(auth,user=>{if(actor&&user?.uid!==actor.uid){reset();status('विद्यालय Login परिवर्तन भयो। पुनः प्रमाणित गर्नुहोस्।')}});
+  const connected=connection??await connectSchoolFirebase();if(!active())return;
+  ({auth,authSdk,db,api}=connected);
+  unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){reset();status('विद्यालय Login परिवर्तन भयो। पुनः प्रमाणित गर्नुहोस्।')}});
   $('connect').disabled=true;$('login').disabled=false;
-  if(requestedSchool)try{$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click())}catch(e){status('विद्यालय ID अमान्य: '+neError(e))}
+  if(requestedSchool)try{$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()})}catch(e){status('विद्यालय ID अमान्य: '+neError(e))}
   status('V47 जडान भयो। School Login प्रमाणित गर्नुहोस्।');
- }catch(e){status('V47 जडान असफल: '+neError(e))}
+ }catch(e){status('V47 जडान असफल: '+neError(e))}finally{connecting=false}
 };
 $('login').onclick=async()=>{
- if(!auth||busy)return;
+ if(!active()||!auth||busy)return;
  reset();const request=epoch;busy=true;$('login').disabled=true;
  try{
   const sid=validateSchoolId($('schoolId').value.trim());
-  const fresh=!auth.currentUser;
+  if(connection&&sid!==requestedSchool)throw Error('Dashboard school changed');
+  const fresh=!auth.currentUser;if(connection&&fresh)throw Error('Dashboard login required');
+  if(!fresh&&!await enforceSchoolIdle(auth,authSdk))throw Error('School session expired');
   const credential=fresh?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};
   $('password').value='';
   const uid=credential.user.uid;
   const access=await verifySchoolSession({schoolId:sid,uid,readDocument});
   const schoolDoc=await readDocument('schools/'+sid);
-  if(request!==epoch||auth.currentUser?.uid!==uid||!schoolDoc||schoolDoc.id!==sid||schoolDoc.active!==true)
+  if(!active()||request!==epoch||auth.currentUser?.uid!==uid||(expectedRole&&access.role!==expectedRole)||!schoolDoc||schoolDoc.id!==sid||schoolDoc.active!==true)
    throw Error('School Login or membership changed');
   actor={uid,role:access.role,schoolId:sid,active:true};schoolId=sid;school=schoolDoc;
   if(fresh)startVerifiedSchoolActivity();
@@ -158,10 +163,11 @@ $('login').onclick=async()=>{
   grants=await loadPracticeGrants(request,actor);assertSame(request,actor);applyPracticePermissions();$('resourceArea').hidden=false;renderSources();renderComputerGrid();renderGrade9CurriculumTopics();await loadGrade9GridLibrary(request,actor);
   status('स्रोत सूची खुल्यो। प्रश्नपत्र प्रकाशन वा Firestore Write हुँदैन।');
  }catch(e){
-  if(request===epoch){reset();try{await authSdk.signOut(auth)}catch{}status('स्रोत खोल्न सकिएन: '+neError(e))}
+  if(active()&&request===epoch){reset();try{if(!connection)await authSdk.signOut(auth)}catch{}status('स्रोत खोल्न सकिएन: '+neError(e))}
  }finally{busy=false;$('login').disabled=!auth}
 };
 $('logout').onclick=async()=>{
+ if(!active()||connection)return;
  reset();
  try{if(auth)await authSdk.signOut(auth);status('Logout सफल भयो।')}
  catch(e){status('Logout असफल: '+neError(e))}
@@ -474,4 +480,7 @@ $('printPractice').onclick=async()=>{
   frame.contentWindow.focus();frame.contentWindow.print();
  }catch(e){clearPreview();status('अभ्यास प्रश्नको छपाइ रोकियो: '+neError(e))}
 };
-if(requestedSchool)queueMicrotask(()=>$('connect').click());
+if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
+return ()=>{if(disposed)return;disposed=true;epoch++;previewVersion++;actor=null;school=null;schoolId=null;register=null;paper=null;practicePack=null;practiceChoices=[];selectedQuestions.clear();practiceHistory.clear();grants=[];unsubscribe?.();const frame=$('paperFrame');frame.onload=null;frame.removeAttribute('srcdoc');};
+}
+if(location.pathname.endsWith('/question-paper.html'))mountQuestionPaper();
