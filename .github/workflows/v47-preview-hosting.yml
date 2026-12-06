@@ -437,3 +437,5 @@ jobs:
 # Dec 6: refresh after merged original IEMIS grid PR #199; verify all four grid assets byte-for-byte after existing browser and live Rules gates. Isolated preview only.
 
 # Dec 6: refresh exact isolated preview after direct Mark Entry grid acceptance 47663786148. Existing Rules/browser/HTTPS gates retained; no production.
+
+# Dec 6: deploy the consolidated V46 calculation imports to isolated preview; existing browser, exact-byte HTTPS and Rules checks retained.
