@@ -2,7 +2,7 @@ name: V47 real browser emulator E2E (No Deployment)
 on:
   workflow_dispatch:
   push:
-    branches: [smss-v47-multischool-work, test/v47-question-teacher-duty-20261204]
+    branches: [smss-v47-multischool-work, test/v47-question-teacher-duty-20261204, feat/v47-original-iemis-grid-drafts]
     paths:
       - 'v47/**'
       - '.github/workflows/v47-browser-emulator-e2e.yml'

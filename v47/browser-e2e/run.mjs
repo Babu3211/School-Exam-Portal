@@ -1613,6 +1613,34 @@ try{
     assert.equal(await marks.locator('#password').inputValue(),'');
     await marks.locator('main > h1').waitFor({state:'hidden'});
     assert.equal(await marks.locator('main > .warn').isVisible(),true,'Release warning must remain visible');
+    // Exercise the original grid inside the authenticated native workspace.
+    // Both schools have their own synthetic Grade 1 final Mathematics scope.
+    const gridDraftRef=db.doc('schools/'+school.sid+'/class_mark_drafts/1_math_final');
+    const gridBefore=(await gridDraftRef.get()).data();
+    await marks.locator('#term').selectOption('final');
+    await marks.locator('#v46GridLoad').click();
+    const grid=marks.locator('#v46GridBody');
+    await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
+    assert.match(await grid.locator('thead').textContent(),/Mathematics/);
+    assert.match(await grid.locator('[data-grid-row]').first().textContent(),new RegExp(school.student));
+    await marks.locator('#v46GridSearch').fill('no-such-synthetic-name');
+    assert.equal(await grid.locator('[data-grid-row]:visible').count(),0);
+    await marks.locator('#v46GridSearch').fill(school.student);
+    assert.equal(await grid.locator('[data-grid-row]:visible').count(),1);
+    await marks.locator('#v46GridSearch').fill('');
+    const gridScore=grid.locator('input[data-grid-key="obtained"]').first();
+    const edited=await gridScore.inputValue()==='7'?'8':'7';
+    await gridScore.fill(edited);
+    page.once('dialog',d=>d.dismiss());
+    await marks.locator('#term').selectOption('1st');
+    assert.equal(await marks.locator('#term').inputValue(),'final');
+    assert.equal(await gridScore.inputValue(),edited);
+    page.once('dialog',d=>d.accept());
+    await marks.locator('#term').selectOption('1st');
+    assert.equal(await marks.locator('#term').inputValue(),'1st');
+    assert.equal(await grid.locator('[data-grid-row]').count(),0);
+    assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Unsaved grid edits must not persist');
+    console.log('PASS original V46 grid real browser load, displayed-name search, unsaved scope cancellation and tenant-local no-write: '+school.sid);
     const tabsBefore=page.context().pages().length;
     const nestedExam=marks.locator('main > p > a[href="./exams.html"]');
     await nestedExam.evaluate(a=>a.target='_blank');
