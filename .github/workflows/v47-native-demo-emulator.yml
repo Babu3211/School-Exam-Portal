@@ -8,6 +8,7 @@ on:
       - 'v47/native-school-registration.mjs'
       - 'v47/public-login-options.mjs'
       - 'v47/build-native-demo-rules.mjs'
+      - 'v47/build-native-demo-hosting.mjs'
       - 'v47/test-native-demo-registration-rules.mjs'
       - '.github/workflows/v47-native-demo-emulator.yml'
 permissions:
@@ -34,7 +35,9 @@ jobs:
           npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund
           npx playwright install --with-deps chromium
       - name: Build actual V47 app
-        run: node v47/build-hosting.mjs
+        run: |
+          node v47/build-hosting.mjs
+          node v47/build-native-demo-hosting.mjs
       - name: Verify real V47 login, school isolation and 24-hour reset
         env:
           GCLOUD_PROJECT: demo-smss-v47-browser
