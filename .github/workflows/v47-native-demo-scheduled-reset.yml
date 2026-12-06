@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci --prefix v47-runtime --no-audit --no-fund --ignore-scripts
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
       - name: Keyless authentication to dedicated Spark demo project
         uses: google-github-actions/auth@v3
         with:
