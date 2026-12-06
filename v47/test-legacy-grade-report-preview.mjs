@@ -61,7 +61,7 @@ for(const klass of ['6','7','8','9','10'])for(const exam of ['1st','2nd','final'
  assert.equal(report.summary.rows[0].gpa,4);
  assert.match(report.ledger.body,/<td>4\.00<\/td><\/tr>/,'Grade Ledger must display the source GPA');
  const sheet=report.printFor('s1');assert.equal(sheet.ready,true);assert.match(sheet.html,/NOT VALID FOR OFFICIAL USE/);
- assert.ok(sheet.html.includes('GPA: '+report.summary.rows[0].gpa.toFixed(2)));
+ assert.ok(sheet.html.includes((klass==='9'&&exam==='1st'?'Grade Point Average = ':'GPA: ')+report.summary.rows[0].gpa.toFixed(2)));
  assert.ok(sheet.html.includes(exam==='final'?'@page{size:A4 portrait':'@page{size:A5 portrait'));
  if(exam!=='final'){
   const pair=combineTerminalGradeSheets(report.printFor,['s1','s2'],exam);
@@ -137,7 +137,7 @@ console.log('PASS committed primary learning achievement preview: Classes 1–5,
   assert.equal(result.summary.rows[0].gpa,expectedGpa);
   assert.match(result.ledger.body,new RegExp('<td>'+expectedGpa.toFixed(2)+'</td></tr>'));
   const sheet=result.printFor(roster[0].id);assert.equal(sheet.ready,true);
-  assert.ok(sheet.html.includes('GPA: '+expectedGpa.toFixed(2)),'Grade Sheet must use the identical credit-weighted V46 GPA');
+  assert.ok(sheet.html.includes((klass==='9'&&exam==='1st'?'Grade Point Average = ':'GPA: ')+expectedGpa.toFixed(2)),'Grade Sheet must use the identical credit-weighted V46 GPA');
   assert.match(sheet.html,/NOT VALID FOR OFFICIAL USE/);
  }
  console.log('PASS V46 2083 credit-weighted grade ledger and export GPA parity');
