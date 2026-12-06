@@ -1885,6 +1885,26 @@ try{
      console.log('PASS native Teacher Draft Review verified Admin scope and guarded transfer');
     }finally{await page.unroute(pattern,deny)}
    }
+   if(role==='school_admin'||role==='viewer'){
+    const pattern='**/records.html?schoolId=*',deny=route=>route.abort();
+    await page.route(pattern,deny);
+    try{
+     const paint=await page.locator('a[data-school-module][href="./records.html"]').first().evaluate(link=>{
+      link.click();const root=document.getElementById('nativeSchoolRecords')?.shadowRoot;
+      return {mounted:!!root,hidden:root?.getElementById('recordsArea').hidden,rows:root?.getElementById('records').children.length};
+     });
+     assert.deepEqual(paint,{mounted:true,hidden:true,rows:0});
+     const records=page.locator('#nativeSchoolRecords');
+     await records.locator('#recordsArea').waitFor({state:'visible'});
+     await records.locator('#message').filter({hasText:'हेर्न मात्र मिल्ने अभिलेख लोड भए'}).waitFor({state:'visible'});
+     assert.equal(await records.locator('#schoolId').inputValue(),school.sid);
+     assert.equal(await records.locator('#password').isVisible(),false);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await records.count(),0);
+     console.log('PASS native read-only School Records: '+role);
+    }finally{await page.unroute(pattern,deny)}
+   }
    // All verified school roles may read Manage Exam; only Admin may create.
    // No exam mutation: exercise the actual shared-session module.
    await page.goto(origin+'/exams.html?schoolId='+school.sid);
