@@ -57,7 +57,7 @@ assert.match(ui,/option\.textContent=subject\.name/);
 assert.match(ui,/studentDisplayName\(student\)/);
 assert.match(ui,/import \{studentDisplayName\} from '\.\/student-display-name\.mjs'/);
 assert.doesNotMatch(ui,/setDoc\(|addDoc\(|updateDoc\(|deleteDoc\(|runTransaction\(|writeBatch\(/);
-assert.match(ui,/const failedEpoch=epoch;try\{await authSdk\.signOut\(auth\)\}catch\{\}if\(epoch===failedEpoch\)\{lock\(false\)/);
+assert.match(ui,/const failedEpoch=epoch;try\{if\(!connection\)await authSdk\.signOut\(auth\)\}catch\{\}if\(epoch===failedEpoch\)\{lock\(false\)/);
 for(const id of ['teacherDraftArea','draftTerm','loadTeacherDraft','inspectTeacherDraft',
  'saveTeacherDraft','teacherDraftRows','teacherDraftHeader','teacherDraftStatus'])
  assert.match(html,new RegExp('id="'+id+'"'),'Missing teacher marks Draft element '+id);

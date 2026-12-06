@@ -62,7 +62,7 @@ const teacherLinks=[...html.matchAll(/<a\b[^>]*href="\.\/teacher-assigned-class\
 assert.equal(teacherLinks.length,3);
 assert.ok(teacherLinks.every(([tag])=>tag.includes('data-required-role="teacher"')&&tag.includes('data-school-module')));
 assert.equal((js.match(/modulePermitted\(/g)??[]).length,5,'Same role policy at five navigation checks');
-assert.match(js,/current\.salaryDraftAssigned=await currentSalaryDraftAssignment\(current\)/);
+assert.match(js,/const assigned=await currentSalaryDraftAssignment\(current\);\s*if\(superseded\(\)\)return;\s*current\.salaryDraftAssigned=assigned/);
 assert.match(js,/function workspaceRouteAllowed\(url,member\)/);
 assert.match(js,/url\.origin!==location\.origin\|\|url\.searchParams\.get\('schoolId'\)!==member\.schoolId/);
 assert.match(js,/schoolDashboardAccess\(member\.role,moduleAccess\(link\)\)/);

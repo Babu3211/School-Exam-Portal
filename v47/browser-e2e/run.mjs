@@ -1565,6 +1565,16 @@ try{
    }
    if(role==='school_admin'){
     await page.locator('#manageExamMenu > summary').click();
+    // Two quick taps may have membership reads in flight. The second must win,
+    // and Home must cancel both without signing the user out.
+    const rapidSwitch=await page.evaluate(()=>{
+     document.querySelector('#manageExamMenu a[href="./marks-entry.html"]').click();
+     document.querySelector('#verifiedSidebar a[href="./school-settings.html"]').click();
+     const profileMounted=!!document.getElementById('nativeSchoolProfile');
+     document.getElementById('moduleWorkspaceHome').click();
+     return profileMounted&&document.getElementById('moduleWorkspace').hidden;
+    });
+    assert.equal(rapidSwitch,true);
     const denyMarksPage=route=>route.abort();
     await page.route('**/marks-entry.html?schoolId=*',denyMarksPage);
     const firstPaint=await page.locator('#manageExamMenu a[href="./marks-entry.html"]').evaluate(link=>{
