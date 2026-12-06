@@ -1613,6 +1613,68 @@ try{
     assert.equal(await marks.locator('#password').inputValue(),'');
     await marks.locator('main > h1').waitFor({state:'hidden'});
     assert.equal(await marks.locator('main > .warn').isVisible(),true,'Release warning must remain visible');
+    // Exercise the original grid inside the authenticated native workspace.
+    // Both schools have their own synthetic Grade 1 final Mathematics scope.
+    const gridDraftRef=db.doc('schools/'+school.sid+'/class_mark_drafts/1_math_final');
+    const gridBefore=(await gridDraftRef.get()).data();
+    await marks.locator('#term').selectOption('final');
+    await marks.locator('#v46GridLoad').click();
+    const grid=marks.locator('#v46GridBody');
+    await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
+    assert.match(await grid.locator('thead').textContent(),/Mathematics/);
+    assert.match(await grid.locator('[data-grid-row]').first().textContent(),new RegExp(school.student));
+    await marks.locator('#v46GridSearch').fill('no-such-synthetic-name');
+    assert.equal(await grid.locator('[data-grid-row]:visible').count(),0);
+    await marks.locator('#v46GridSearch').fill(school.student);
+    assert.equal(await grid.locator('[data-grid-row]:visible').count(),1);
+    await marks.locator('#v46GridSearch').fill('');
+    const gridScore=grid.locator('input[data-grid-key="obtained"]').first();
+    const edited=await gridScore.inputValue()==='7'?'8':'7';
+    await gridScore.fill(edited);
+    page.once('dialog',d=>d.dismiss());
+    await marks.locator('#term').selectOption('1st');
+    assert.equal(await marks.locator('#term').inputValue(),'final');
+    assert.equal(await gridScore.inputValue(),edited);
+    page.once('dialog',d=>d.accept());
+    await marks.locator('#term').selectOption('1st');
+    assert.equal(await marks.locator('#term').inputValue(),'1st');
+    assert.equal(await grid.locator('[data-grid-row]').count(),0);
+    assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Unsaved grid edits must not persist');
+    console.log('PASS original V46 grid real browser load, displayed-name search, unsaved scope cancellation and tenant-local no-write: '+school.sid);
+    // Test actual private Draft save and reload through the new grid, not the old editor.
+    const officialKey=sha(JSON.stringify(['1','math','final']));
+    const officialRef=db.doc('schools/'+school.sid+'/official_marks_pointers/'+officialKey);
+    const officialBefore=(await officialRef.get()).data();
+    const foreignSid=schools.find(s=>s.sid!==school.sid).sid;
+    const foreignRef=db.doc('schools/'+foreignSid+'/class_mark_drafts/1_math_final');
+    const foreignBefore=(await foreignRef.get()).data();
+    try{
+     await marks.locator('#term').selectOption('final');
+     await marks.locator('#v46GridLoad').click();
+     await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
+     const count=grid.locator('input[data-grid-key="count"]').first();
+     await count.fill('5');
+     await gridScore.fill('');
+     await marks.locator('#v46GridSave').click();
+     assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Incomplete grid must not save');
+     await gridScore.fill(edited);
+     page.once('dialog',d=>d.accept());
+     await marks.locator('#v46GridSave').click();
+     await marks.locator('#v46GridStatus').filter({hasText:'सुरक्षित भयो'}).waitFor({state:'visible'});
+     const persisted=(await gridDraftRef.get()).data();
+     assert.equal(persisted.revision,(gridBefore?.revision??0)+1);
+     assert.equal(persisted.entries[0].values.got,Number(edited));
+     await marks.locator('#v46GridLoad').click();
+     await gridScore.waitFor({state:'visible'});
+     assert.equal(await gridScore.inputValue(),edited);
+     assert.deepEqual((await officialRef.get()).data(),officialBefore);
+     assert.deepEqual((await foreignRef.get()).data(),foreignBefore);
+     await marks.locator('#term').selectOption('1st');
+     console.log('PASS original grid complete-subject Draft save, reload, revision and no official or foreign change: '+school.sid);
+    }finally{
+     // Restore synthetic fixture so the independent report tests see their original state.
+     if(gridBefore)await gridDraftRef.set(gridBefore);else await gridDraftRef.delete();
+    }
     const tabsBefore=page.context().pages().length;
     const nestedExam=marks.locator('main > p > a[href="./exams.html"]');
     await nestedExam.evaluate(a=>a.target='_blank');
