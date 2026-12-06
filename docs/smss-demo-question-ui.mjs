@@ -4,7 +4,7 @@ import {generateComputerPractice,computerGridReference} from './computer-grid-pr
 import {generateMathPractice,printMathPractice} from './optional-math-practice-preview.mjs';
 import {practiceUnitOptions,generatePracticePreview} from './automatic-practice-preview.mjs';
 import {printReadOnlyPracticePaper} from './question-paper-cdc-preview.mjs';
-import {buildQuestionPaperDocx,rasterizePaperFigures} from './cdc-optional-math-render.mjs';
+import {exportPracticeDocx} from './practice-docx-export.mjs';
 import pack8 from './cdc-grade8-science-practice-pack-v1.json';
 import pack10 from './cdc-grade10-science-practice-pack-v1.json';
 import bilingual from './cdc-science-bilingual-mcq-v1.json';
@@ -44,5 +44,5 @@ function generate(){
 }
 grade.addEventListener('change',gradeChanged);subject.addEventListener('change',subjectChanged);language.addEventListener('change',languageChanged);unit.addEventListener('change',unitChanged);marks.addEventListener('input',clear);$('generate').addEventListener('click',generate);answer.addEventListener('change',render);
 $('print').addEventListener('click',()=>{if(paper)window.print()});
-$('word').addEventListener('click',async()=>{const selected=paper;if(!selected)return;try{const figures=await rasterizePaperFigures(output);if(paper!==selected)throw Error('Paper changed');const blob=buildQuestionPaperDocx(output,{figurePngs:figures});const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='SMSS_DEMO_Practice_Class_'+selected.grade+'.docx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)}catch(e){say(e.message)}});
+$('word').addEventListener('click',async()=>{const selected=paper;if(!selected)return;try{const bytes=await exportPracticeDocx({document,paper:selected,assertCurrent:()=>{if(paper!==selected)throw Error('Paper changed')}});const blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='SMSS_DEMO_Practice_Class_'+selected.grade+'.docx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)}catch(e){say(e.message)}});
 gradeChanged();document.documentElement.dataset.demoReady='true';
