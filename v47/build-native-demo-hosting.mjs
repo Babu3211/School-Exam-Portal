@@ -46,6 +46,11 @@ for(const name of names){
   assert.equal(block.split(anchor).length,2);
   code=code.slice(0,start)+block.replace(anchor,"finally{busy=false;document.documentElement.dataset.demoConnected='true';window.dispatchEvent(new Event('smss-demo-connected'))}};")+code.slice(end);
  }
+ // The demo is a workspace in the installed V47 app, not another installable PWA.
+ if(name.endsWith('.html')){
+  code=code.replace(/<link\b[^>]*\brel=["']manifest["'][^>]*>/gi,'');
+  code=code.replace(/<script\b[^>]*\bsrc=["']\.\/pwa-install\.mjs["'][^>]*>\s*<\/script>/gi,'');
+ }
  if(name==='index.html'){
   assert.ok(code.includes('id="dashboardLoginForm"'));
   code=code.replace('</body>','<script type="module" src="./native-demo-start.mjs"></script></body>');
@@ -57,7 +62,7 @@ import {DEMO_LOGIN,DEMO_FIREBASE_CONFIG} from './native-demo-public-config.mjs';
 import {V47_FIREBASE_CONFIG} from './v47-firebase-config.mjs';
 if(V47_FIREBASE_CONFIG.projectId!==DEMO_FIREBASE_CONFIG.projectId||!location.pathname.startsWith('/demo/'))throw Error('Demo scope required');
 const $=id=>document.getElementById(id);
-for(const id of ['tryFreeDemo','schoolRegistration','nativeRegistrationPanel','forgotPasswordToggle','forgotPasswordPanel'])if($(id))$(id).hidden=true;
+for(const id of ['tryFreeDemo','schoolRegistration','nativeRegistrationPanel','forgotPasswordToggle','forgotPasswordPanel','installBanner'])if($(id))$(id).hidden=true;
 const form=$('dashboardLoginForm'),login=$('dashboardLogin');
 const banner=document.createElement('p');banner.className='warning';banner.textContent='DEMO ONLY — काल्पनिक विद्यालय। डाटा २४ घण्टापछि Reset हुन्छ। वास्तविक विवरण नराख्नुहोस्।';
 const back=document.createElement('a');back.href='../index.html';back.textContent='Return to School Login';back.style.display='block';
