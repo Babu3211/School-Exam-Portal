@@ -57,18 +57,18 @@ export function mountRegistrationReview({doc,win,enabled=false}){
   if($('adminArea').hidden||busy)return;
   panel.hidden=false;if(!enabled){show('सुरक्षित समीक्षा प्रणाली सक्रिय भएपछि आवेदन उपलब्ध हुनेछन्।');return}
   if(session){await refresh();return}
-  busy=true;const version=++epoch;try{
+  busy=true;const version=++epoch;let pendingAuth=null,pendingSdk=null;try{
    const base='https://www.gstatic.com/firebasejs/11.10.0/';
    const [appSdk,authSdk,api]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
    const name='smss-v47-registration-review',app=appSdk.getApps().find(a=>a.name===name)??appSdk.initializeApp(DEMO_FIREBASE_CONFIG,name);
    if(app.options.projectId!=='smss-v47-demo')throw Error('Wrong review backend');
-   const auth=authSdk.getAuth(app);await authSdk.setPersistence(auth,authSdk.inMemoryPersistence);
+   const auth=authSdk.getAuth(app);pendingAuth=auth;pendingSdk=authSdk;await authSdk.setPersistence(auth,authSdk.inMemoryPersistence);
    await authSdk.signInWithPopup(auth,new authSdk.GoogleAuthProvider());
    if(version!==epoch||$('adminArea').hidden){await authSdk.signOut(auth);return}
    await requireReviewer(auth,authSdk);
-   session={auth,authSdk,api,db:api.getFirestore(app)};
+   session={auth,authSdk,api,db:api.getFirestore(app)};pendingAuth=null;
    await refresh();
-  }catch(e){if(version===epoch)show(e.message)}finally{busy=false}
+  }catch(e){if(version===epoch)show(e.message)}finally{if(pendingAuth&&pendingSdk)await pendingSdk.signOut(pendingAuth).catch(()=>{});busy=false}
  };
 }
 if(typeof document!=='undefined'&&typeof window!=='undefined')mountRegistrationReview({doc:document,win:window,enabled:PUBLIC_LOGIN_RELEASE.reviewReady===true});
