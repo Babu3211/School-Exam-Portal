@@ -1,0 +1,48 @@
+name: Dedicated native Demo operations (NOT V47 production)
+# Release candidate only. Schedule must be separately installed on the
+# default branch after V47 release approval and exact demo credential setup.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Exact demo project operation
+        required: true
+        default: preflight
+        type: choice
+        options: [preflight, initialize, reset-due]
+      initialize_approval:
+        description: Enter YES for first initialization only
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: smss-v47-demo-operations
+  cancel-in-progress: false
+jobs:
+  demo:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/feat/v47-native-demo-school-safe-reset'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Operate only dedicated synthetic project
+        env:
+          SMSS_NATIVE_DEMO_TARGET: smss-v47-demo
+          SMSS_DEMO_SERVICE_ACCOUNT: ${{ secrets.SMSS_V47_DEMO_SERVICE_ACCOUNT }}
+          SMSS_DEMO_INITIALIZE_APPROVED: ${{ inputs.initialize_approval }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          case "$ACTION" in
+            preflight|initialize|reset-due) ;;
+            *) exit 1;;
+          esac
+          node v47/native-demo-live-operations.mjs "--$ACTION"
