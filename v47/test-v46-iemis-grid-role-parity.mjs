@@ -76,3 +76,32 @@ for(let c=1;c<=10;c++){
 }
 assert.equal(orderV46SubjectRows(rows,'ECD'),rows);
 console.log('PASS V46 subject ordering in daily entry selectors; custom subjects and IDs preserved');
+
+ // The original grid renderer now also supports V47 configured maxima,
+ // with explicit one-subject complete-roster Draft validation.
+const {ConfiguredV46Grid,configuredGridSchema,assertDistinctGridSubjects}=await import('./configured-v46-entry-grid.mjs');
+const gridSchool='300160003',classId='6',examId='1st';
+const makeScope=(subjectId,name)=>{
+ const context={schoolId:gridSchool,classId,examId,subjectId};
+ const settings={...context,active:true,components:[
+  {key:'p',name:'Participation',fullMarks:5},{key:'r',name:'Practical/Project',fullMarks:20},{key:'t',name:'Term Examination',fullMarks:15}
+ ]};
+ return {name,context,settings,schema:configuredGridSchema({...context,settings}),studentIds:['s1','s2'],saved:new Map(),revision:0};
+};
+const scopes=[makeScope('english','English'),makeScope('math','Mathematics')];
+const mount={innerHTML:'',addEventListener(){},removeEventListener(){},querySelectorAll(){return []}};
+const grid=new ConfiguredV46Grid(mount,{classNo:classId,term:'first',examId,scopes,subjects:scopes.map(s=>s.name),students:[{id:'s1',nameEnglish:'One'},{id:'s2',nameEnglish:'Two'}],records:[],canView:()=>true,canEdit:()=>true});
+grid.selectedSubjects.add(0);grid.selectedSubjects.add(1);grid.render();
+assert.match(mount.innerHTML,/Participation \(5\)/);
+assert.match(mount.innerHTML,/Practical\/Project \(20\)/);
+assert.match(mount.innerHTML,/data-grid-all-subjects/);
+assert.throws(()=>grid.prepareSubject(),/one complete changed subject/);
+grid.draft(0,0).dirty=true;
+Object.assign(grid.draft(0,0).values,{participation:'5',practical:'20',term:'15'});
+assert.throws(()=>grid.prepareSubject(),/All marks/);
+grid.draft(1,0).isAbsent=true;
+assert.deepEqual(grid.prepareSubject().drafts,[{studentId:'s1',isAbsent:false,values:{p:'5',r:'20',t:'15'}},{studentId:'s2',isAbsent:true}]);
+grid.draft(0,1).dirty=true;assert.throws(()=>grid.prepareSubject(),/one complete changed subject/);grid.draft(0,1).dirty=false;
+grid.selectedStudents.delete('s2');assert.throws(()=>grid.prepareSubject(),/Complete assigned roster/);
+grid.destroy();assert.throws(()=>assertDistinctGridSubjects([scopes[0],scopes[0]]),/Ambiguous/);
+console.log('PASS original multi-subject grid, configured maxima, full roster, and one-subject Draft guard');
