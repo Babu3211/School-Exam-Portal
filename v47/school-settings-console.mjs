@@ -3,14 +3,16 @@ import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} fro
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {schoolProfileView,validateSchoolProfile,canEditSchoolProfile,profileSignature,SCHOOL_PROFILE_FIELDS} from './school-settings-profile.mjs';
-const requestedSchool=new URL(location.href).searchParams.get('schoolId');
-const $=id=>document.getElementById(id);
+export function mountSchoolProfile({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,isCurrent=()=>true}={}){
+const $=id=>root.getElementById(id);
+let disposed=false,unsubscribe=null;
+const active=()=>!disposed&&isCurrent();
 let auth,authSdk,api,db,busy=false,epoch=0,actor=null,loadedProfile=null;
-const message=text=>{$('message').textContent=text};
+const message=text=>{if(active())$('message').textContent=text};
 const registryRef=id=>api.doc(db,'schools',id);
 const memberRef=(id,uid)=>api.doc(db,'schools',id,'members',uid);
 const profileRef=id=>api.doc(db,'schools',id,'school_settings','profile');
-const readDocument=async path=>{const snap=await api.getDoc(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null};
+const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null};
 function reset(){
  epoch++;actor=null;loadedProfile=null;$('settings').hidden=true;
  $('saveProfile').hidden=true;for(const id of ['iemis','name','active','role'])$(id).textContent='';
@@ -30,30 +32,36 @@ function lock(value){
  }
 }
 $('connect').onclick=async()=>{
- if(auth)return;
+ if(!active()||auth)return;
  try{
-  ({auth,authSdk,db,api}=await connectSchoolFirebase());
-  authSdk.onAuthStateChanged(auth,user=>{
+  const connected=connection??await connectSchoolFirebase();
+  if(!active())return;
+  ({auth,authSdk,db,api}=connected);
+  unsubscribe=authSdk.onAuthStateChanged(auth,user=>{
+   if(!active())return;
    if(actor&&user?.uid!==actor.uid){reset();message('प्रयोगकर्ता सत्र परिवर्तन भयो। पुनः लगइन गर्नुहोस्।')}
    if(!busy)lock(false);
   });
   $('connect').disabled=true;lock(false);message('V47 जडान भयो।');
-  if(requestedSchool){try{$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click())}catch(e){message('विद्यालय छनोट अमान्य: '+neError(e))}}
+  if(requestedSchool){try{$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()})}catch(e){message('विद्यालय छनोट अमान्य: '+neError(e))}}
  }catch(e){message('जडान असफल: '+neError(e))}
 };
 $('login').onclick=async()=>{
- if(busy||!auth)return;
+ if(!active()||busy||!auth)return;
  reset();const request=epoch;lock(true);
  try{
   const id=validateSchoolId($('schoolId').value.trim());
+  if(connection&&id!==requestedSchool)throw Error('Dashboard school changed');
   const freshSignIn=!auth.currentUser;
+  if(connection&&freshSignIn)throw Error('Dashboard login required');
   const credential=freshSignIn?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};
   $('password').value='';
   const uid=credential.user.uid;
+  if(!await enforceSchoolIdle(auth,authSdk)||!active()||request!==epoch)return;
   const session=await verifySchoolSession({schoolId:id,uid,readDocument});
-  const [schoolSnap,profileSnap]=await Promise.all([api.getDoc(registryRef(id)),api.getDoc(profileRef(id))]);
+  const [schoolSnap,profileSnap]=await Promise.all([api.getDocFromServer(registryRef(id)),api.getDocFromServer(profileRef(id))]);
   const fresh=await verifySchoolSession({schoolId:id,uid,readDocument});
-  if(request!==epoch||auth.currentUser?.uid!==uid||id!==$('schoolId').value.trim()||fresh.role!==session.role)
+  if(!active()||request!==epoch||auth.currentUser?.uid!==uid||id!==$('schoolId').value.trim()||fresh.role!==session.role||(expectedRole&&session.role!==expectedRole))
    throw new Error('Session or school selection changed');
   const school=schoolSnap.exists()?schoolSnap.data():null;
   if(!school||school.id!==id||school.iemisCode!==id||school.active!==true)
@@ -72,18 +80,18 @@ $('login').onclick=async()=>{
   if(freshSignIn)startVerifiedSchoolActivity();
   message('विद्यालयको विवरण प्रमाणित भयो।');
  }catch(e){
-  if(request===epoch){reset();try{await authSdk.signOut(auth)}catch{}message('विद्यालय पुष्टि असफल: '+neError(e))}
+  if(active()&&request===epoch){reset();try{if(!connection)await authSdk.signOut(auth)}catch{}message('विद्यालय पुष्टि असफल: '+neError(e))}
  }finally{lock(false)}
 };
 $('saveProfile').onclick=async()=>{
- if(busy||!actor||!canEditSchoolProfile(actor.role))return;
+ if(!active()||busy||!actor||!canEditSchoolProfile(actor.role))return;
  const current=actor,request=epoch;lock(true);
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw new Error('एक घण्टाको निष्क्रियता: फेरि Login गर्नुहोस्');
   if(auth.currentUser?.uid!==current.uid)throw new Error('Login changed');
   const data=validateSchoolProfile(Object.fromEntries(SCHOOL_PROFILE_FIELDS.map(field=>[field,$(field).value])),current.schoolId);
   const currentSession=await verifySchoolSession({schoolId:current.schoolId,uid:current.uid,readDocument});
-  if(currentSession.role!=='school_admin'||request!==epoch||actor!==current||auth.currentUser?.uid!==current.uid)
+  if(!active()||currentSession.role!=='school_admin'||request!==epoch||actor!==current||auth.currentUser?.uid!==current.uid)
    throw new Error('School Admin permission changed');
   const baseline=profileSignature(loadedProfile);
   await api.runTransaction(db,async transaction=>{
@@ -101,20 +109,23 @@ $('saveProfile').onclick=async()=>{
     throw new Error('Invalid school profile scope');
    if(profileSignature(schoolProfileView(settings,school.name))!==baseline)
     throw new Error('Settings changed in another session. Sign in again to reload.');
-   if(request!==epoch||actor!==current||auth.currentUser?.uid!==current.uid)
+   if(!active()||request!==epoch||actor!==current||auth.currentUser?.uid!==current.uid)
     throw new Error('Session changed before settings save');
    transaction.set(profileRef(current.schoolId),{...data,updatedBy:current.uid,updatedAt:api.serverTimestamp()},{merge:true});
   });
-  if(request!==epoch||actor!==current||auth.currentUser?.uid!==current.uid)return;
+  if(!active()||request!==epoch||actor!==current||auth.currentUser?.uid!==current.uid)return;
   loadedProfile=schoolProfileView(data);
   message('विद्यालयको नाम र ठेगाना सुरक्षित गरियो। IEMIS ID परिवर्तन भएको छैन।');
  }catch(e){if(request===epoch&&actor===current)message('विद्यालय विवरण सुरक्षित भएन: '+neError(e))}
  finally{lock(false)}
 };
 $('logout').onclick=async()=>{
- if(busy)return;
+ if(!active()||busy||connection)return;
  reset();lock(true);
  try{await authSdk.signOut(auth);message('Logout सफल भयो।')}
  catch(e){message('Logout असफल: '+neError(e))}finally{lock(false)}
 };
-if(requestedSchool)queueMicrotask(()=>$('connect').click());
+if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
+return ()=>{if(disposed)return;disposed=true;epoch++;actor=null;loadedProfile=null;unsubscribe?.();};
+}
+if(location.pathname.endsWith('/school-settings.html'))mountSchoolProfile();
