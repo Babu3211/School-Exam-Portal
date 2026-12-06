@@ -112,7 +112,9 @@ jobs:
               await page.locator('#demoNav').getByRole('button',{name:'Accounting',exact:true}).click();
               const accounting=page.frameLocator('iframe[title="V47 Accounting Demo"]');
               await accounting.locator('html[data-demo-ready="true"]').waitFor();
+              await accounting.locator('#demoTools > summary').click();
               await accounting.locator('#sample').click();
+              assert.ok(await accounting.locator('#sample').isVisible());
               assert.ok(await accounting.locator('#accountingWorkspace').isVisible());
               assert.equal(await page.locator('#demoFinance iframe').count(),2);
               await page.locator('#demoNav').getByRole('button',{name:'Salary',exact:true}).click();
