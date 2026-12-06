@@ -1,0 +1,50 @@
+name: Native V47 demo identity collision preflight (READ ONLY)
+on:
+  push:
+    branches: [feat/v47-native-demo-school-safe-reset]
+    paths: ['.github/workflows/v47-native-demo-preflight.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-v47-demo-preflight
+  cancel-in-progress: false
+jobs:
+  inspect:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/feat/v47-native-demo-school-safe-reset'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Check only exact reserved demo identifiers without any writes
+        env:
+          V47_DEMO_PREFLIGHT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          node --input-type=module <<'JS'
+          import {createRequire} from 'node:module';
+          const projectId='smss-exam-portal-v47',schoolId='999999999',uid='smss-public-demo-admin',email='demo@smssportal.com';
+          if(process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_REF!=='refs/heads/feat/v47-native-demo-school-safe-reset'||process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('Wrong audit context');
+          const key=JSON.parse(process.env.V47_DEMO_PREFLIGHT_CREDENTIAL??'null');delete process.env.V47_DEMO_PREFLIGHT_CREDENTIAL;
+          if(key?.type!=='service_account'||key.project_id!==projectId)throw Error('Dedicated V47 credential required');
+          const require=createRequire(new URL('./v47-runtime/package.json',import.meta.url));
+          const {initializeApp,cert,deleteApp}=require('firebase-admin/app');
+          const {getFirestore}=require('firebase-admin/firestore'),{getAuth}=require('firebase-admin/auth');
+          const app=initializeApp({projectId,credential:cert(key)},'native-demo-read-only');
+          try{
+            const db=getFirestore(app),auth=getAuth(app);if(db.projectId!==projectId)throw Error('Wrong project');
+            const root=db.doc('schools/'+schoolId);
+            const [school,collections,control,superGrant,accounts]=await Promise.all([
+              root.get(),root.listCollections(),db.doc('native_demo_control/'+schoolId).get(),db.doc('v47_super_admins/'+uid).get(),auth.getUsers([{uid},{email}])
+            ]);
+            const result={schoolIdAvailable:!school.exists&&collections.length===0,resetControlAvailable:!control.exists,demoUidAndEmailAvailable:accounts.users.length===0,superAdminGrantAbsent:!superGrant.exists,readOnly:true};
+            console.log('NATIVE_DEMO_PREFLIGHT '+JSON.stringify(result));
+            if(!Object.entries(result).every(([k,v])=>v===true))throw Error('Reserved demo identifier collision or unexpected data. No creation or deletion performed.');
+            console.log('PASS exact demo identifier availability only. No production account, school, rules, marks or hosting changed.');
+          }finally{await deleteApp(app)}
+          JS
