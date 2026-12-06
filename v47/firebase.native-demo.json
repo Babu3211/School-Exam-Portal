@@ -1,0 +1,6 @@
+{
+  "firestore": {
+    "rules": "firestore.native-demo.generated.rules",
+    "indexes": "firestore.indexes.json"
+  }
+}
