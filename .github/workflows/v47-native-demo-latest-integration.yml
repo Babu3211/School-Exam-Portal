@@ -5,6 +5,9 @@ on:
     paths:
       - 'v47/index.html'
       - 'v47/admin.html'
+      - 'v47/admin-console.html'
+      - 'v47/test-console-contract.mjs'
+      - 'scripts/test-v47-development-hub.mjs'
       - 'v47/native-*.mjs'
       - 'v47/public-login-options.mjs'
       - 'v47/build-native-demo-*.mjs'
@@ -29,6 +32,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Verify exact landing module allowlist and Super Admin alias parity
+        run: |
+          node scripts/test-v47-development-hub.mjs
+          node v47/test-console-contract.mjs
       - name: Check actual latest build and isolated demo mount
         run: |
           node v47/build-hosting.mjs
