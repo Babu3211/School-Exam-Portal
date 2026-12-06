@@ -222,6 +222,7 @@ jobs:
             }
           }finally{await browser.close()}
           console.log('PASS exact standalone demo on phone and desktop');
+          console.log('Verified configurable academic demo release');
           JS
       - name: Refresh the SAME isolated demo preview channel (30 days)
         working-directory: ${{ runner.temp }}/smss-demo
