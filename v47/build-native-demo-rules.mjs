@@ -13,6 +13,12 @@ const updated=body.replace(/\ballow\s+([a-z,\s]+):\s*if\s+([^;]+);/g,(_,ops,cond
 assert.equal(guarded,(body.match(/\ballow\s+[a-z,\s]+:\s*if\s+/g)||[]).length);
 assert.ok(guarded>50,'Expected actual school rule clauses');
 const gate=`
+    function registrationReviewer() {
+      return request.auth != null && request.auth.uid != 'smss-public-demo-admin'
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.get('smssRegistrationReviewer', false) == true;
+    }
     function demoWindow(sid) {
       let c = get(/databases/$(database)/documents/native_demo_control/999999999).data;
       return sid == '999999999' && c.schoolId == sid && c.scope == 'native-v47-synthetic-demo'
@@ -20,7 +26,8 @@ const gate=`
     }
     // Registration intake is deliberately outside the reset scope. Authenticated,
     // verified Google applicants can create exactly one pending request per UID.
-    // No browser can read, list, edit or delete submissions.
+    // Only a separately granted verified reviewer may read the private applications.
+    // Review is not school creation. Only two terminal review decisions are allowed.
     match /school_registration_requests/{uid} {
       function validRequest(d) {
         return d.keys().hasOnly(['schoolName','iemisCode','district','localLevel','ward','headTeacher','contactPerson','mobile','email','students','staff','services','notes','applicantUid','status','submittedAt'])
@@ -44,7 +51,13 @@ const gate=`
         && uid != 'smss-public-demo-admin' && request.auth.token.email_verified == true
         && request.auth.token.firebase.sign_in_provider == 'google.com'
         && validRequest(request.resource.data);
-      allow read, update, delete: if false;
+      allow get, list: if registrationReviewer();
+      allow update: if registrationReviewer() && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy'])
+        && request.resource.data.status in ['approved','rejected']
+        && request.resource.data.reviewedAt == request.time
+        && request.resource.data.reviewedBy == request.auth.uid;
+      allow delete: if false;
     }
 `;
 const rules=head+gate+updated+tail;
