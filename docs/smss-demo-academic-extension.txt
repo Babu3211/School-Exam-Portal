@@ -1,6 +1,6 @@
 // Inserted inside the existing synthetic demo closure at build time.
 // No external requests, persistent storage, or actual school records.
-const academicSeed=()=>({profile:{name:'Demo School',nameNepali:'नमुना विद्यालय',address:'Fictional address'},staff:[{id:'T001',name:'Demo Teacher 01',duty:'Class 6 Mathematics / Class Teacher'},{id:'T002',name:'Demo Teacher 02',duty:'Class 6 English and Science'}],users:[{email:'teacher01@example.invalid',role:'Teacher',duty:'Mathematics'},{email:'viewer01@example.invalid',role:'Viewer',duty:'Read only'}],exams:['First Term','Second Term','Final Term'],term:'First Term',termMarks:{},archive:[]});
+const academicSeed=()=>({profile:{name:'Demo School',nameNepali:'नमुना विद्यालय',address:'Fictional address'},staff:[{id:'T001',name:'Demo Teacher 01',duty:'Class 6 Mathematics / Class Teacher'},{id:'T002',name:'Demo Teacher 02',duty:'Class 6 English and Science'}],users:[{email:'teacher01@example.invalid',role:'Teacher',duty:'Mathematics'},{email:'viewer01@example.invalid',role:'Viewer',duty:'Read only'}],exams:['First Term','Second Term','Final Term'],term:'First Term',termMarks:{},archive:[],cdc:{}});
 let academic=academicSeed();
 const originalSubjects=subjects.map(x=>({...x}));
 const demoClasses=['ECD',...Array.from({length:12},(_,i)=>String(i+1))];
@@ -96,4 +96,49 @@ function archivePanel(){
  heading('Certificates & Transcript — Demo','Generate an illustrative certificate; never use as an official document.');
  const s=select(records.map(r=>[r.id,r.name]),records[0].id,()=>{});s.setAttribute('aria-label','Student');panel.append(s);
  const out=element('div',undefined,panel);action('Preview Demo Certificate',()=>{out.replaceChildren();const r=records.find(x=>x.id===s.value);element('h2',academic.profile.name,out);element('p','DEMO ONLY — SAMPLE CERTIFICATE',out).className='watermark';element('p',r.name+' · '+classLabel()+' · Academic year 2083',out);element('p','This practice certificate has no official validity.',out);});button('Print Demo Certificate',()=>{if(out.children.length)window.print();else notify('पहिले नमुना प्रमाणपत्र तयार गर्नुहोस्।')});
+}
+
+const primaryNames={nepali:'Nepali',english:'English',mathematics:'Mathematics',serophero:'Our Surroundings',science:'Science and Technology',socialstudies:'Social Studies',healthphysicalcreativeart:'Health, Physical and Creative Arts'};
+let primarySelection={subject:'',theme:0,student:''};
+function primaryPracticePanel(){
+ heading('CDC Assessment — Classes 1–5','V47 working reference · Academic year 2083 · Practice only. Not a certified CDC form.');
+ if(!['1','2','3','4','5'].includes(activeClass)){element('p','Select Class 1–5 using the Demo class selector.',panel);if(role==='admin')button('Open Class 4 Assessment',()=>switchDemoClass('4'));return}
+ const sources=Object.keys(primaryCatalogue).filter(k=>k.startsWith(activeClass+':')).map(k=>k.split(':')[1]);
+ if(!sources.includes(primarySelection.subject))primarySelection={subject:sources[0],theme:0,student:records[0].id};
+ const themes=primaryCatalogue[activeClass+':'+primarySelection.subject];
+ if(!themes[primarySelection.theme])primarySelection.theme=0;
+ if(!records.some(r=>r.id===primarySelection.student))primarySelection.student=records[0].id;
+ const choose=(label,options,value,fn)=>{const l=element('label',label,panel),s=select(options,value,v=>{fn(v);renderPanel()});s.setAttribute('aria-label',label);l.append(s)};
+ choose('Assessment subject',sources.map(k=>[k,primaryNames[k]]),primarySelection.subject,v=>{primarySelection.subject=v;primarySelection.theme=0});
+ choose('Assessment theme',themes.map((t,i)=>[i,t.theme+(t.en&&t.en!==t.theme?' — '+t.en:'')]),primarySelection.theme,v=>{primarySelection.theme=Number(v)});
+ choose('Assessment student',records.map(r=>[r.id,r.name]),primarySelection.student,v=>{primarySelection.student=v});
+ const theme=themes[primarySelection.theme],key=JSON.stringify([activeClass,primarySelection.subject,primarySelection.theme,primarySelection.student]);
+ const count=theme.count,width=theme.binary?4:1,saved=academic.cdc[key]??{};
+ const dateModule=module3,defaultDate=dateModule.todayAssessmentDate2083()||'2083-01-01';
+ element('p','Source: '+theme.status+' · '+count+' scoring blocks · Raw maximum '+count*4+(theme.page?' · Reference page '+theme.page:''),panel);
+ if(!theme.labels)element('p','The source provides counts only; numbered practice outcomes below are not verbatim learning achievements.',panel);
+ const rd=textField('Regular assessment date (BS)',saved.regular?.date??defaultDate,10),sd=textField('Remedial assessment date (BS)',saved.support?.date??defaultDate,10);
+ const controls=[];
+ const optionList=theme.binary?[['_','—'],['0','0'],['1','1']]:[['_','—'],['1','1'],['2','2'],['3','3'],['4','4']];
+ const rows=Array.from({length:count},(_,i)=>{const labels=theme.labels?.[i],title=labels?[labels.title,labels.titleEn].filter(Boolean).join(' / '):'Practice outcome '+(i+1);
+  const make=(stage)=>{const group=element('div'),selects=[];for(let j=0;j<width;j++){const label=(theme.binary&&labels?.indicators?.[j])||('Outcome '+(i+1)+(theme.binary?' indicator '+(j+1):''));const l=element('label',theme.binary?label:undefined,group),s=select(optionList,saved[stage]?.ratings?.[i*width+j]??'_',()=>{});s.setAttribute('aria-label',stage+' '+(i+1)+' '+(j+1));l.append(s);selects.push(s)}return {group,selects}};
+  const regular=make('regular'),support=make('support');controls.push({regular:regular.selects,support:support.selects});return [i+1,title,regular.group,support.group]});
+ table(['SN','Learning achievement / scoring block','Regular Assessment','After Remedial Class'],rows);
+ const status=element('p','',panel);
+ function summarize(data){
+  const r=data.regular,s=data.support;
+  if(theme.binary||Number(activeClass)<=3){const review=module4.reviewLowerAchievement(r,s,count,theme.binary);status.textContent='Completed '+review.count+' / '+count+' · Score '+review.sum+' / '+(count*4)+' · Conflicts '+review.conflicts+' · Partial '+review.partial;return}
+  const review=module4.reviewAnnualAchievement(r,s,count);status.textContent='Completed '+review.count+' / '+count+' · '+(review.percentage===null?'—':review.percentage.toFixed(2)+'%')+' · '+(review.grade?.letter??'Grade pending')+' · Conflicts '+review.conflicts;
+ }
+ summarize(saved);
+ action('Save Demo Assessment',()=>{
+  if(role!=='admin')throw Error('Demo admin required');
+  const collect=stage=>controls.flatMap(r=>r[stage]).map(x=>x.value).join('');
+  const dates=[rd.value.trim(),sd.value.trim()];if(dates.some(d=>!dateModule.validAssessmentDate2083(d)))throw Error('2083 को मान्य मूल्याङ्कन मिति राख्नुहोस्।');
+  const regular={ratings:collect('regular'),date:dates[0]},support={ratings:collect('support'),date:dates[1]};
+  if(/[^_]/.test(support.ratings)&&support.date<regular.date)throw Error('थप सहायता मूल्याङ्कन नियमित मूल्याङ्कनभन्दा अगाडि हुन मिल्दैन।');
+  academic.cdc[key]={regular,support};summarize(academic.cdc[key]);notify('नमुना मूल्याङ्कन सुरक्षित भयो।');
+ });
+ action('Export Assessment Excel',()=>{const data=academic.cdc[key];if(!data)throw Error('पहिले नमुना मूल्याङ्कन सुरक्षित गर्नुहोस्।');exportDemoTable('Assessment',['SN','Theme','Student','Outcome','Regular','Remedial','Regular Date','Remedial Date'],rows.map((r,i)=>[i+1,theme.theme,primarySelection.student,r[1],data.regular.ratings.slice(i*width,(i+1)*width),data.support.ratings.slice(i*width,(i+1)*width),data.regular.date,data.support.date]))});
+ button('Print Demo Assessment',()=>window.print());
 }
