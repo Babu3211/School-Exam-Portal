@@ -38,6 +38,14 @@ for(const name of names){
  // use the dedicated Firebase project; server-only features remain gated.
  code=code.replace(/(['"`])\/api\//g,'$1/demo/api/');
  for(const [a] of replacements)assert.ok(!code.includes(a),'Production configuration retained in '+name);
+ if(name==='dashboard-console.mjs'){
+  const start=code.indexOf("$('dashboardConnect').onclick=");
+  const end=code.indexOf("$('dashboardLoginForm').onsubmit=",start);
+  assert.ok(start>=0&&end>start);
+  const block=code.slice(start,end),anchor='finally{busy=false}};';
+  assert.equal(block.split(anchor).length,2);
+  code=code.slice(0,start)+block.replace(anchor,"finally{busy=false;document.documentElement.dataset.demoConnected='true';window.dispatchEvent(new Event('smss-demo-connected'))}};")+code.slice(end);
+ }
  if(name==='index.html'){
   assert.ok(code.includes('id="dashboardLoginForm"'));
   code=code.replace('</body>','<script type="module" src="./native-demo-start.mjs"></script></body>');
@@ -56,8 +64,10 @@ const back=document.createElement('a');back.href='../index.html';back.textConten
 form.before(banner,back);
 const fill=()=>{if(!$('rememberedSchool').hidden)$('changeSchool').click();$('dashboardSchool').value=DEMO_LOGIN.schoolId;$('dashboardEmail').value=DEMO_LOGIN.email;$('dashboardPassword').value=DEMO_LOGIN.password;};
 fill();
-const attempt=()=>{if(!login.disabled&&!$('dashboardLoginFields').hidden){fill();form.requestSubmit(login);return true}return false};
-if(!attempt()){const observer=new MutationObserver(()=>{if(attempt())observer.disconnect()});observer.observe(login,{attributes:true,attributeFilter:['disabled']});setTimeout(()=>observer.disconnect(),30000)}
+let attempted=false;
+const attempt=()=>{if(attempted||document.documentElement.dataset.demoConnected!=='true'||login.disabled||$('dashboardLoginFields').hidden)return;attempted=true;fill();form.requestSubmit(login)};
+window.addEventListener('smss-demo-connected',attempt);
+attempt();
 $('dashboardLogout').addEventListener('click',()=>{setTimeout(()=>location.assign('../index.html'),800)});
 `;
 await writeFile(join(target,'native-demo-start.mjs'),startup);
