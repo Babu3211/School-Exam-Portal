@@ -129,6 +129,29 @@ jobs:
               await go('Subject Management');assert.doesNotMatch(await page.locator('#demoPanel').innerText(),/Sample Art/);
               await go('Users & Roles');assert.doesNotMatch(await page.locator('#demoPanel').innerText(),/newteacher@example.invalid/);
               console.log('PASS academic CRUD, exam-term isolation, reports and reset');
+              const classPicker=page.getByLabel('Demo class',{exact:true});
+              assert.equal(await classPicker.locator('option').count(),13);
+              await classPicker.selectOption('9');await go('Students');
+              assert.match(await page.locator('#demoPanel').innerText(),/Demo Class 9 Student 01/);
+              await go('Marks Entry');await page.locator('#demoPanel input').first().fill('40');await act('Save Demo Marks');
+              await go('Mark Ledger');assert.equal(await page.locator('#demoPanel tbody tr').first().locator('td').nth(2).innerText(),'62');
+              await classPicker.selectOption('6');await go('Mark Ledger');
+              assert.equal(await page.locator('#demoPanel tbody tr').first().locator('td').nth(2).innerText(),'86');
+              await classPicker.selectOption('9');await go('Mark Ledger');
+              assert.equal(await page.locator('#demoPanel tbody tr').first().locator('td').nth(2).innerText(),'62');
+              for(const id of ['ECD','1','2','3','4','5','7','8','10','11','12']){
+                await classPicker.selectOption(id);await go('Students');
+                assert.equal(await page.locator('#demoPanel tbody tr').count(),3);
+                assert.equal(await page.locator('#demoPanel tbody tr').first().locator('td').nth(3).innerText(),id);
+              }
+              await page.locator('#demoRole').selectOption('teacher');
+              assert.equal(await classPicker.inputValue(),'6');assert.ok(await classPicker.isDisabled());
+              await page.locator('#demoRole').selectOption('admin');assert.ok(await classPicker.isEnabled());
+              await page.locator('#demoReset').click();assert.equal(await classPicker.inputValue(),'6');
+              await classPicker.selectOption('9');await go('Mark Ledger');
+              assert.equal(await page.locator('#demoPanel tbody tr').first().locator('td').nth(2).innerText(),'86');
+              await classPicker.selectOption('6');
+              console.log('PASS ECD–12 isolated sample classes and reset');
               await page.locator('#demoNav').getByRole('button',{name:'Marks Entry',exact:true}).click();
               await page.locator('#demoPanel input').first().fill('70');
               await page.getByRole('button',{name:'Save Demo Marks'}).click();
