@@ -45,6 +45,36 @@ const wrong=structuredClone(reviewRecord);wrong.draft.entries[0].totalObtained=9
 await assert.rejects(loadSparkDraftReport({...args,requireReviewed:true}),/Missing or outdated private review/);
 docs.set(reviewPath,reviewRecord);docs.set(base+'/class_mark_drafts/'+id,{...sourceDraft,revision:2});
 await assert.rejects(loadSparkDraftReport({...args,requireReviewed:true}),/Missing or outdated private review/);
+
+ // SDK-like Timestamp values differing by one nanosecond may round to the
+ // same JS millisecond. Preserve the original objects in mocked snapshots.
+ class ReportTimestamp {
+  constructor(seconds,nanoseconds){this.seconds=seconds;this.nanoseconds=nanoseconds}
+  toMillis(){return this.seconds*1000+this.nanoseconds/1e6}
+ }
+ const stampA=new ReportTimestamp(1800000000,1001),stampB=new ReportTimestamp(1800000000,1002);
+ assert.equal(stampA.toMillis(),stampB.toMillis());
+ const stampPath=base+'/class_mark_drafts/'+id,subjectPath=base+'/subjects/math';
+ const originalSubject=docs.get(subjectPath);
+ const timestampSnap=(p,stamp)=>{const s=snap(p);return {...s,data:()=>{const f=s.data();if(!f)return f;if(p===stampPath)f.updatedAt=stampA;if(p===reviewPath)f.draft.updatedAt=stamp;if(p===subjectPath)f.updatedAt=stampA;return f}}};
+ const timestampApi=stamp=>({...api,
+  getDocsFromServer:async q=>{const r=await api.getDocsFromServer(q);return {docs:r.docs.map(d=>timestampSnap(d.ref.path,stamp))}},
+  runTransaction:async(_db,fn)=>fn({get:async p=>timestampSnap(p,stamp),set:()=>{throw Error('No writes')}})});
+ docs.set(stampPath,sourceDraft);docs.set(reviewPath,reviewRecord);
+ const exact=await loadSparkDraftReport({...args,api:timestampApi(stampA),requireReviewed:true});
+ assert.equal(exact.privateReviewedPreview,true);
+ await assert.rejects(loadSparkDraftReport({...args,api:timestampApi(stampB),requireReviewed:true}),/Missing or outdated private review/);
+ // Same-millisecond changes in the authoritative subject catalogue must also
+ // invalidate the report even when the verified marks themselves are unchanged.
+ const race=timestampApi(stampA);
+ race.runTransaction=async(_db,fn)=>fn({get:async p=>{
+  const s=timestampSnap(p,stampA);
+  return p===subjectPath?{...s,data:()=>({...s.data(),updatedAt:stampB})}:s;
+ },set:()=>{throw Error('No writes')}});
+ await assert.rejects(loadSparkDraftReport({...args,api:race,requireReviewed:true}),/Subject changed during report/);
+ docs.set(subjectPath,originalSubject);
+ console.log('PASS exact Firestore Timestamp comparison in actual private review and subject snapshot; no writes');
+
 docs.set(base+'/class_mark_drafts/'+id,sourceDraft);docs.delete(reviewPath);
 console.log('PASS reviewed Draft report: exact current snapshot required, old revision refused, identical IEMIS result and preview watermark');
 assert.equal(first.draftPreview,true);assert.equal(first.summary.rows[0].gpa,3.6);
@@ -445,6 +475,24 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  assert.match(grade.ledger.body,/>N\/A<\/td>/);
  assert.doesNotMatch(grade.printFor('s1').html,/Optional I Mathematics/);
  assert.equal(grade.publicationAllowed,false);
+
+ // Keep the committed content hash contract unchanged; only exact subject
+ // comparison must reject a same-millisecond catalogue change.
+ {
+  const path=base+'/subjects/econ';
+  const firstTime={seconds:1800000000,nanoseconds:1001,toMillis(){return this.seconds*1000+this.nanoseconds/1e6}};
+  const changedTime={...firstTime,nanoseconds:1002};
+  assert.equal(firstTime.toMillis(),changedTime.toMillis());
+  const wrap=(s,time)=>s.ref.path===path?{...s,data:()=>({...s.data(),updatedAt:time})}:s;
+  const testApi={...api,getDocsFromServer:async q=>{const r=await api.getDocsFromServer(q);return {docs:r.docs.map(s=>wrap(s,firstTime))}},
+   runTransaction:async(_db,fn)=>fn({get:async p=>wrap(snap(p),firstTime),set:()=>{throw Error('No writes')}})};
+  const exact=await loadSparkCommittedReport({...input,api:testApi,configuredGrade:true});
+  assert.deepEqual(exact.summary.rows.map(r=>r.gpa),[4,4]);
+  testApi.runTransaction=async(_db,fn)=>fn({get:async p=>wrap(snap(p),changedTime),set:()=>{throw Error('No writes')}});
+  await assert.rejects(loadSparkCommittedReport({...input,api:testApi,configuredGrade:true}),/Subject changed during/);
+  console.log('PASS exact Firestore Timestamp comparison in committed report; existing publication digest verified unchanged');
+ }
+
  const p=viewPath('econ'),original=structuredClone(docs.get(p));
  docs.set(p,{...original,contentDigest:'0'.repeat(64)});
  await assert.rejects(loadSparkCommittedReport({...input,configuredGrade:true}),/content digest mismatch/);

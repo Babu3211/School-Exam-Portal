@@ -1,3 +1,4 @@
+import {sameFirestoreRecord as same} from './firestore-record-equality.mjs';
 import {assertFullClassReportEnrollment,configuredReportEnrollment} from './elective-roster-display.mjs';
 import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
 import {prepareConfiguredGradeReview} from './configured-grade-review.mjs';
@@ -95,6 +96,6 @@ function canonical(v){
  if(v&&typeof v==='object'){if(typeof v.toMillis==='function')return v.toMillis();return Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])]))}
  return v;
 }
-function same(a,b){return JSON.stringify(canonical(a))===JSON.stringify(canonical(b))}
+// Exact record equality is independent of the existing published digest format.
 
 async function hash(value){const bytes=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')}

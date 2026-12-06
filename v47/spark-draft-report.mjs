@@ -1,3 +1,4 @@
+import {sameFirestoreRecord as same} from './firestore-record-equality.mjs';
 import {assertFullClassReportEnrollment,configuredReportEnrollment} from './elective-roster-display.mjs';
 import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
 import {prepareConfiguredGradeReview} from './configured-grade-review.mjs';
@@ -85,9 +86,3 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
  const result=configuredMarks===true?prepareConfiguredMarksReview(input):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();
  return Object.freeze({...result,unconfiguredSubjectCount:scope.unconfiguredCount,settingsSubjectScope:true,draftPreview:true,privateReviewedPreview:requireReviewed===true,publicationAllowed:false});
 }
-function canonical(v){
- if(Array.isArray(v))return v.map(canonical);
- if(v&&typeof v==='object'){if(typeof v.toMillis==='function')return v.toMillis();return Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])]))}
- return v;
-}
-function same(a,b){return JSON.stringify(canonical(a))===JSON.stringify(canonical(b))}
