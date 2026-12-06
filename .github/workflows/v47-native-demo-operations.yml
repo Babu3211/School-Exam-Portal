@@ -56,7 +56,12 @@ jobs:
             *) exit 1;;
           esac
           node v47/native-demo-live-operations.mjs "--$ACTION"
-          # Only the dedicated demo reset; returns false before the stored deadline.
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$(git log -1 --format=%s)" = "Verify owned demo reset readiness without early deletion" ]; then
-            node v47/native-demo-live-operations.mjs --reset-due
-          fi
+      - name: Compile and deploy only reviewed dedicated demo rules
+        if: github.event_name == 'push' && github.event.head_commit.message == 'Apply verified rules to dedicated demo project only'
+        env:
+          GCLOUD_PROJECT: smss-v47-demo
+        run: |
+          set -euo pipefail
+          test "$GOOGLE_CLOUD_PROJECT" = smss-v47-demo
+          node v47/build-native-demo-rules.mjs
+          npx --yes firebase-tools@14.8.0 deploy --only firestore:rules --project smss-v47-demo --config v47/firebase.native-demo.json --non-interactive
