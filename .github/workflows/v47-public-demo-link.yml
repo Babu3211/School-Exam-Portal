@@ -47,11 +47,22 @@ jobs:
           assert.doesNotMatch(script,/\b(?:fetch|XMLHttpRequest|WebSocket|sendBeacon)\s*\(/);
           assert.doesNotMatch(script,/\b(?:localStorage|sessionStorage|indexedDB)\b/);
           JS
-      - name: Install test-only browser
+      - name: Install test-only browser and local finance bundler
         working-directory: ${{ runner.temp }}/smss-demo
         run: |
-          npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.52.0
+          npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.52.0 esbuild@0.25.5
           npx playwright install --with-deps chromium
+      - name: Prepare actual V47 sample finance pages from exact source
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin 227dbdfd4de3d432b7105fde575709a19268f35b
+          git worktree add --detach "$RUNNER_TEMP/smss-demo-finance-source" 227dbdfd4de3d432b7105fde575709a19268f35b
+          cp docs/build-smss-demo-finance.mjs "$RUNNER_TEMP/smss-demo/build-finance.mjs"
+          cd "$RUNNER_TEMP/smss-demo"
+          node build-finance.mjs "$RUNNER_TEMP/smss-demo-finance-source" public
+          test "$(find public -type f | wc -l)" = 3
+          test -f public/finance/salary.html
+          test -f public/finance/accounting.html
       - name: Verify exact packaged demo in browser, with no network
         working-directory: ${{ runner.temp }}/smss-demo
         run: |
@@ -60,6 +71,7 @@ jobs:
           import {chromium} from 'playwright';
           import {readFileSync} from 'node:fs';
           const html=readFileSync('public/index.html','utf8');
+          const financePages=new Map(['salary','accounting'].map(name=>['https://demo.invalid/finance/'+name+'.html',readFileSync('public/finance/'+name+'.html','utf8')]));
           const browser=await chromium.launch();
           try {
             for(const viewport of [{width:390,height:844},{width:1366,height:768}]){
@@ -67,10 +79,12 @@ jobs:
               const errors=[],requests=[];
               await context.route('**/*',route=>{
                 if(route.request().url()==='https://demo.invalid/')return route.fulfill({contentType:'text/html; charset=utf-8',body:html});
+                if(financePages.has(route.request().url()))return route.fulfill({contentType:'text/html; charset=utf-8',body:financePages.get(route.request().url())});
                 requests.push(route.request().url());return route.abort();
               });
               const page=await context.newPage();
               page.on('pageerror',e=>errors.push(e.message));
+              await page.clock.install();
               await page.goto('https://demo.invalid/');
               const login=page.locator('#demoLogin'),workspace=page.locator('#demoWorkspace');
               const fill=async(code,email,password)=>{await page.locator('#demoSchoolCode').fill(code);await page.locator('#demoEmail').fill(email);await page.locator('#demoPassword').fill(password);await page.getByRole('button',{name:'Login to Demo',exact:true}).click()};
@@ -88,14 +102,36 @@ jobs:
               await page.locator('#demoNav').getByRole('button',{name:'Mark Ledger',exact:true}).click();
               assert.match(await page.locator('#demoPanel').innerText(),/92/);
               await page.locator('#demoNav').getByRole('button',{name:'Salary',exact:true}).click();
-              await page.getByRole('button',{name:'Calculate Demo Salary'}).click();
-              assert.match(await page.locator('#demoPanel').innerText(),/37100\.00/);
+              const salary=page.frameLocator('iframe[title="V47 Salary Demo"]');
+              await salary.locator('html[data-demo-ready="true"]').waitFor();
+              assert.match(await salary.locator('#staffRosterStatus').innerText(),/3/);
+              assert.ok(await salary.locator('#accountingWorkspace').isVisible());
+              await page.locator('#demoNav').getByRole('button',{name:'Accounting',exact:true}).click();
+              const accounting=page.frameLocator('iframe[title="V47 Accounting Demo"]');
+              await accounting.locator('html[data-demo-ready="true"]').waitFor();
+              await accounting.locator('#sample').click();
+              assert.ok(await accounting.locator('#accountingWorkspace').isVisible());
+              assert.equal(await page.locator('#demoFinance iframe').count(),2);
+              await page.locator('#demoNav').getByRole('button',{name:'Salary',exact:true}).click();
+              assert.equal(await page.locator('#demoFinance iframe').count(),2);
               await page.locator('#demoRole').selectOption('viewer');
               assert.equal(await page.locator('#demoNav').getByRole('button',{name:'Marks Entry',exact:true}).count(),0);
+              assert.equal(await page.locator('#demoFinance iframe').count(),0);
               await page.getByRole('button',{name:'Logout',exact:true}).click();
               assert.ok(await workspace.isHidden());assert.ok(await login.isVisible());
               await fill('999999999','demo@smssportal.com','SMSSDemo@2083');
               assert.ok(await workspace.isVisible());assert.equal(await page.locator('#demoRole').inputValue(),'admin');
+              await page.locator('#demoNav').getByRole('button',{name:'Mark Ledger',exact:true}).click();
+              assert.match(await page.locator('#demoPanel').innerText(),/86/);
+              await page.locator('#demoNav').getByRole('button',{name:'Marks Entry',exact:true}).click();
+              await page.locator('#demoPanel input').first().fill('70');
+              await page.getByRole('button',{name:'Save Demo Marks'}).click();
+              await page.locator('#demoNav').getByRole('button',{name:'Salary',exact:true}).click();
+              await page.frameLocator('iframe[title="V47 Salary Demo"]').locator('html[data-demo-ready="true"]').waitFor();
+              await page.clock.fastForward(86400001);
+              assert.ok(await login.isVisible());assert.ok(await workspace.isHidden());
+              assert.equal(await page.locator('#demoFinance iframe').count(),0);
+              await fill('999999999','demo@smssportal.com','SMSSDemo@2083');
               await page.locator('#demoNav').getByRole('button',{name:'Mark Ledger',exact:true}).click();
               assert.match(await page.locator('#demoPanel').innerText(),/86/);
               assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
@@ -141,5 +177,9 @@ jobs:
             sleep 3
           done
           test "$verified" = true
+          for page in salary accounting; do
+            curl -fsSL --proto '=https' --max-time 20 "$url/finance/$page.html" -o "$RUNNER_TEMP/live-$page.html"
+            cmp -s "public/finance/$page.html" "$RUNNER_TEMP/live-$page.html"
+          done
           echo "VERIFIED_DEMO_URL=$url/" 
           echo "Public Demo: $url/ (30-day preview, static synthetic data only; production not changed)" >> "$GITHUB_STEP_SUMMARY"
