@@ -76,7 +76,7 @@ for(const klass of ['1','2','3','4','5','6','7','8','9','10'])for(const exam of 
  const sheet=result.printFor('s1');
  assert.equal(sheet.ready,true);
  assert.match(sheet.html,/NOT VALID FOR OFFICIAL USE/);
- assert.ok(sheet.html.includes('GPA: '+result.summary.rows[0].gpa.toFixed(2)));
+ assert.ok(sheet.html.includes((klass==='9'&&exam==='1st'?'Grade Point Average = ':'GPA: ')+result.summary.rows[0].gpa.toFixed(2)));
  assert.ok(sheet.html.includes(exam==='final'?'@page{size:A4 portrait':'@page{size:A5 portrait'));
  assert.match(sheet.html,/background-repeat:repeat/);
 }
