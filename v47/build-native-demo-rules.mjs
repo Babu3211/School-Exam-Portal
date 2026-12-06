@@ -22,6 +22,7 @@ const gate=`
     function demoWindow(sid) {
       let c = get(/databases/$(database)/documents/native_demo_control/999999999).data;
       return sid == '999999999' && c.schoolId == sid && c.scope == 'native-v47-synthetic-demo'
+        && c.get('publicEnabled', false) == true
         && c.resetting == false && c.expiresAt is timestamp && request.time < c.expiresAt;
     }
     // Registration intake is deliberately outside the reset scope. Authenticated,
@@ -47,7 +48,8 @@ const gate=`
           && d.services is string && d.services.size() <= 250
           && d.notes is string && d.notes.size() <= 500;
       }
-      allow create: if request.auth != null && request.auth.uid == uid
+      allow create: if get(/databases/$(database)/documents/native_demo_control/999999999).data.get('registrationEnabled', false) == true
+        && request.auth != null && request.auth.uid == uid
         && uid != 'smss-public-demo-admin' && request.auth.token.email_verified == true
         && request.auth.token.firebase.sign_in_provider == 'google.com'
         && validRequest(request.resource.data);
