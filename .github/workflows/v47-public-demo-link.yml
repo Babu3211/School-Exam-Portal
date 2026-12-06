@@ -43,7 +43,10 @@ jobs:
           assert.ok(html.includes('999999999')&&html.includes('demo@smssportal.com')&&html.includes('SMSSDemo@2083'));
           assert.ok(html.includes("connect-src 'none'")&&html.includes("form-action 'none'"));
           assert.deepEqual(readdirSync('public'),['index.html']);
-          assert.doesNotMatch(html,/(?:src|href)=["']\.\//);
+          const markup=html.replace(/<script>[\s\S]*?<\/script>/g,'');
+          assert.doesNotMatch(markup,/(?:src|href)=["']\.\//);
+          assert.deepEqual([...script.matchAll(/\.src\s*=\s*['"]([^'"]*)['"]/g)].map(m=>m[1]),['./finance/']);
+          assert.ok(script.includes("['Salary','Accounting'].includes(name)"));
           assert.doesNotMatch(script,/\b(?:fetch|XMLHttpRequest|WebSocket|sendBeacon)\s*\(/);
           assert.doesNotMatch(script,/\b(?:localStorage|sessionStorage|indexedDB)\b/);
           JS
