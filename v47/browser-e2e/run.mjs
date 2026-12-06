@@ -998,6 +998,16 @@ try{
    await wait(page,()=>!document.getElementById('work').hidden);
    await page.locator('#schoolClass').selectOption('1');
    await page.locator('#term').selectOption('final');
+   // Direct links and the native dashboard must expose the same verified grid.
+   const standaloneBefore=(await db.doc(adminDraft).get()).data();
+   await page.locator('#v46GridLoad').click();
+   await page.locator('#v46GridBody [data-grid-row]').first().waitFor({state:'visible'});
+   assert.match(await page.locator('#v46GridBody thead').textContent(),/Mathematics/);
+   assert.deepEqual((await db.doc(adminDraft).get()).data(),standaloneBefore);
+   await page.locator('#term').selectOption('1st');
+   assert.equal(await page.locator('#v46GridBody [data-grid-row]').count(),0);
+   await page.locator('#term').selectOption('final');
+   console.log('PASS standalone shared-session IEMIS grid, scope reset and no writes');
    const settingPath=root+'/mark_settings/1_math_final',settingBefore=(await db.doc(settingPath).get()).data();
    await page.locator('#auditEntrySettings').click();await wait(page,()=>document.getElementById('auditEntrySettingsStatus').textContent.includes('1 वैध सेटिङ'));
    assert.match(await page.locator('#auditEntrySettingsRows').textContent(),/Mathematics.*Schema match/);
