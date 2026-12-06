@@ -1730,12 +1730,12 @@ try{
      assert.equal(await question.count(),0);
      console.log('PASS native Question Paper immediate shell, verified resources and mobile');
     }finally{await page.unroute(routePattern,denyQuestion)}
-    // Keep delayed iframe guard and sizing coverage on the still-standalone archive.
-    const archiveLink=page.locator('#verifiedSidebar a[href="./school-archive.html"]').first();
+    // Keep delayed iframe guard and sizing coverage on the still-standalone Users & Roles.
+    const archiveLink=page.locator('#verifiedSidebar a[href="./school-admin.html"]').first();
     let releaseChild,requestSeen;
     const childRequested=new Promise(resolve=>{requestSeen=resolve});
     const childRelease=new Promise(resolve=>{releaseChild=resolve});
-    const archivePattern='**/school-archive.html?schoolId=*';
+    const archivePattern='**/school-admin.html?schoolId=*';
     const delayChild=async route=>{requestSeen();await childRelease;await route.continue()};
     await page.route(archivePattern,delayChild);
     try{
@@ -1743,7 +1743,7 @@ try{
      assert.equal(await page.locator('#moduleWorkspaceFrame').evaluate(el=>el.style.visibility),'hidden');
      assert.equal(await page.locator('#moduleWorkspaceFrame').getAttribute('aria-hidden'),'true');
     }finally{releaseChild();await page.unroute(archivePattern,delayChild)}
-    await module.locator('#certificates').waitFor({state:'visible'});
+    await module.locator('#schoolArea').waitFor({state:'visible'});
     await page.setViewportSize({width:390,height:844});
     await wait(page,()=>{const f=document.getElementById('moduleWorkspaceFrame');return !!f.style.height&&Math.abs(parseFloat(f.style.height)-Math.max(340,f.contentDocument.body.getBoundingClientRect().height+2))<30;});
     const baselineHeight=await page.locator('#moduleWorkspaceFrame').evaluate(el=>parseFloat(el.style.height));
@@ -1756,6 +1756,30 @@ try{
     await page.locator('#moduleWorkspaceHome').click();
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
     console.log('PASS Admin Marks Entry, School Profile and read-only Question Paper Resources in persistent dashboard, duplicate login hidden and Home clears child');
+   }
+   if(role==='school_admin'||role==='viewer'){
+    const pattern='**/school-archive.html?schoolId=*',deny=route=>route.abort();
+    await page.route(pattern,deny);
+    try{
+     const link=page.locator('#verifiedSidebar a[href="./school-archive.html"]').first();
+     const paint=await link.evaluate(el=>{el.click();const root=document.getElementById('nativeSchoolArchive')?.shadowRoot;return {mounted:!!root,certHidden:root?.getElementById('certificates').hidden,galleryHidden:root?.getElementById('gallery').hidden,refreshDisabled:root?.getElementById('refresh').disabled}});
+     assert.deepEqual(paint,{mounted:true,certHidden:true,galleryHidden:true,refreshDisabled:true});
+     const view=page.locator('#nativeSchoolArchive');
+     await view.locator('#certificates').waitFor({state:'visible'});
+     await view.locator('#gallery').waitFor({state:'visible'});
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await page.setViewportSize({width:390,height:844});
+     assert.equal(await view.locator('#gallery').isVisible(),true);
+     await page.setViewportSize({width:1280,height:800});
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await view.count(),0);
+     await page.locator('#verifiedSidebar a[href="./school-archive.html#gallery"]').first().evaluate(el=>el.click());
+     await view.locator('#gallery').waitFor({state:'visible'});
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await view.count(),0);
+     console.log('PASS native Certificates and Gallery verified role, mobile and cleanup: '+role);
+    }finally{await page.unroute(pattern,deny)}
    }
    if(role==='school_admin'||role==='viewer'){
     const pattern='**/attendance.html?schoolId=*',deny=route=>route.abort();

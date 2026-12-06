@@ -10,6 +10,8 @@ const snap=p=>({id:p.split('/').at(-1),ref:{path:p},exists:()=>data.has(p),data:
 const api={doc:(_, ...p)=>p.join('/'),collection:(_, ...p)=>p.join('/'),orderBy:x=>x,limit:x=>x,query:(path,...opts)=>path,getDocFromServer:async p=>snap(p),getDocsFromServer:async p=>({docs:[...data.keys()].filter(k=>k.startsWith(p+'/')&&!k.slice(p.length+1).includes('/')).map(snap)})};
 const args={db:{},api,auth:{currentUser:{uid}},schoolId,assertCurrent:()=>{}};
 for(const role of ['viewer','school_admin']){member.role=role;const r=await loadSchoolArchive(args);assert.equal(r.certificates.length,1);assert.deepEqual(r.photos,[photo]);assert.equal(r.readOnly,true)}
+member.role='viewer';await assert.rejects(loadSchoolArchive({...args,expectedRole:'school_admin'}),/membership changed/);
+assert.equal((await loadSchoolArchive({...args,expectedRole:'viewer'})).readOnly,true);
 member.role='teacher';await assert.rejects(loadSchoolArchive(args),/Admin or Viewer/);member.role='viewer';
 cert.schoolId='99999';await assert.rejects(loadSchoolArchive(args),/archive identity/);cert.schoolId=schoolId;
 data.set(base+'/school_gallery/part_01',{schoolId,photos:['https://example.test/unsafe']});await assert.rejects(loadSchoolArchive(args),/Unsafe/);
@@ -22,4 +24,13 @@ assert.match(html,/<a data-school-module[^>]*href="\.\/school-archive\.html#gall
 const consoleCode=readFileSync(new URL('./school-archive-console.mjs',import.meta.url),'utf8');
 assert.doesNotMatch(consoleCode,/innerHTML|setDoc|addDoc|updateDoc|deleteDoc/);
 assert.match(consoleCode,/ARCHIVED RECORD COPY/);
+const native=readFileSync(new URL('./native-school-archive-view.mjs',import.meta.url),'utf8');
+const dashboard=readFileSync(new URL('./dashboard-console.mjs',import.meta.url),'utf8');
+assert.match(dashboard, /\['\.\/school-archive\.html',mountNativeSchoolArchive\]/);
+assert.match(native,/requestedSchool:member.schoolId,expectedRole:member.role/);
+assert.match(native,/allowed!==true/);
+assert.match(native,/native-archive-printing/);
+assert.match(consoleCode,/verifySchoolSession\(\{schoolId:current.schoolId/);
+assert.match(consoleCode,/certificateRequest\+\+/);
+assert.match(consoleCode,/unsubscribe\?\.\(\)/);
 console.log('PASS school-scoped archive reader, Admin/Viewer only, foreign records and unsafe photos denied, no write API');

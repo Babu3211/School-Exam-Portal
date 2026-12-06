@@ -3,7 +3,7 @@ import {validateSchoolId} from './school-paths.mjs';
 const roleAllowed=r=>['school_admin','viewer'].includes(r);
 const boundedText=(v,max)=>typeof v==='string'&&v.length<=max;
 const safePhoto=v=>typeof v==='string'&&v.length<=246000&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
-export async function loadSchoolArchive({db,api,auth,schoolId,assertCurrent}){
+export async function loadSchoolArchive({db,api,auth,schoolId,assertCurrent,expectedRole=null}){
  validateSchoolId(schoolId);
  const uid=auth?.currentUser?.uid;
  if(!uid||typeof assertCurrent!=='function')throw Error('Verified school session required');
@@ -12,6 +12,7 @@ export async function loadSchoolArchive({db,api,auth,schoolId,assertCurrent}){
  const verify=()=>verifySchoolSession({schoolId,uid,readDocument:read});
  const session=await verify();
  if(!roleAllowed(session.role))throw Error('School Admin or Viewer required');
+ if(expectedRole!==null&&session.role!==expectedRole)throw Error('School membership changed');
  const list=async(collection,cap)=>{
   const q=api.query(api.collection(db,'schools',schoolId,collection),api.orderBy('__name__'),api.limit(cap+1));
   const result=await api.getDocsFromServer(q);check();
