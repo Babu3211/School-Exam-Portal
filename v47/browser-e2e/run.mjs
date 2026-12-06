@@ -50,6 +50,9 @@ try{
    await db.doc(base+'/members/'+uid).set({uid,schoolId:sid,role,active:true});
   }
   await db.doc(base+'/students/s1').set({schoolId:sid,class:'1',active:true,nameEnglish:student});
+  // Only synthetic emulator fixtures, never real certificates or gallery images.
+  await db.doc(base+'/certificates/c1').set({schoolId:sid,certificateNumber:'TEST/'+sid,certificateType:'Study Certificate',studentName:student,className:'1',issueDate:'2083-08-01',academicYear:'2083'});
+  await db.doc(base+'/school_gallery/part_01').set({schoolId:sid,photos:['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=']});
   await db.doc(base+'/subjects/math').set({schoolId:sid,class:'1',name:'Mathematics',creditHour:4,active:true});
   const scope={schoolId:sid,classId:'1',subjectId:'math',examId:'final'},components=[
    {key:'count',name:'No. of Learning Achievement',fullMarks:5},
@@ -1768,6 +1771,22 @@ try{
      await view.locator('#certificates').waitFor({state:'visible'});
      await view.locator('#gallery').waitFor({state:'visible'});
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     assert.equal(await view.locator('#rows tr').count(),1);
+     assert.match(await view.locator('#rows').textContent(),new RegExp('TEST/'+school.sid));
+     assert.equal(await view.locator('#photos img').count(),1);
+     await view.locator('#rows button').click();
+     await view.locator('#printArea').waitFor({state:'visible'});
+     assert.match(await view.locator('#certificatePrint').textContent(),/ARCHIVED RECORD COPY/);
+     await page.evaluate(()=>{window.__archivePrint=null;window.print=()=>{window.__archivePrint={text:document.getElementById('nativeArchivePrint')?.textContent,isolated:document.body.classList.contains('native-archive-printing')}}});
+     await view.locator('#print').click();await wait(page,()=>!!window.__archivePrint);
+     const archivePrint=await page.evaluate(()=>window.__archivePrint);
+     assert.equal(archivePrint.isolated,true);
+     assert.match(archivePrint.text,new RegExp('TEST/'+school.sid));
+     assert.match(archivePrint.text,/ARCHIVED RECORD COPY/);
+     assert.equal(await page.locator('#nativeArchivePrint').count(),0);
+     assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('native-archive-printing')),false);
+     await view.locator('#closePrint').click();
+     assert.equal(await view.locator('#printArea').isVisible(),false);
      await page.setViewportSize({width:390,height:844});
      assert.equal(await view.locator('#gallery').isVisible(),true);
      await page.setViewportSize({width:1280,height:800});
