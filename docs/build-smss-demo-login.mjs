@@ -59,7 +59,11 @@ modify("viewer:['Dashboard','Students','Mark Ledger','Grade Sheet','Online Resul
 modify("teacher:['Dashboard','Marks Entry','Attendance','Mark Ledger','Grade Sheet','CDC Assessment','Question Paper','IEMIS Importer','Online Result']","teacher:['Dashboard','Marks Entry','Attendance','Mark Entry Ledger','Mark Ledger','Grade Ledger','Grade Sheet','CDC Assessment','Question Paper','IEMIS Importer','Online Result','Reports']");
 modify("function reset(){assessment=","function reset(){resetAcademic();assessment=");
 modify("return role==='teacher'?[0]:[0,1,2]","return role==='teacher'?[0]:subjects.map((_,i)=>i)");
-modify("function renderPanel(){",extension+"\nfunction renderPanel(){");
+const primaryCatalogue=JSON.parse(readFileSync(new URL('./smss-demo-cdc-catalog.json',import.meta.url),'utf8'));
+assert.equal(Object.keys(primaryCatalogue).length,24);
+assert.equal(Object.values(primaryCatalogue).flat().length,243);
+modify("function renderPanel(){","const primaryCatalogue="+JSON.stringify(primaryCatalogue)+";\n"+extension+"\nfunction renderPanel(){");
+modify("case 'CDC Assessment':assessmentPanel();break;","case 'CDC Assessment':primaryPracticePanel();break;");
 modify("case 'School Profile':heading('School Profile','Demo School · विद्यालय नमुना · Class 6 · Academic Year 2083 · No real IEMIS ID');break;","case 'School Profile':profilePanel();break;");
 modify("case 'Students':students();break;","case 'Students':studentsPanel();break;");
 modify("case 'Teacher & Staff':heading('Teacher & Staff','Fictional teaching assignments');table(['Name','Role','Assignment'],[['Demo Teacher 01','Teacher','Class 6 Mathematics / Class Teacher'],['Demo Teacher 02','Teacher','Class 6 English and Science']]);break;","case 'Teacher & Staff':staffPanel();break;case 'Subject Management':subjectPanel();break;case 'Examinations':examPanel();break;case 'Users & Roles':usersPanel();break;case 'Grade Ledger':gradeLedgerPanel();break;case 'Mark Entry Ledger':entryLedgerPanel();break;case 'Reports':reportsPanel();break;case 'Certificates & Transcript':archivePanel();break;");
