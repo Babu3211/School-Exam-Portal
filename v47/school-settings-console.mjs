@@ -1,9 +1,9 @@
 import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
-import {validateSchoolId} from './school-paths.mjs';
+import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {schoolProfileView,validateSchoolProfile,canEditSchoolProfile,profileSignature,SCHOOL_PROFILE_FIELDS} from './school-settings-profile.mjs';
-export function mountSchoolProfile({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,isCurrent=()=>true}={}){
+export function mountSchoolProfile({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true}={}){
 const $=id=>root.getElementById(id);
 let disposed=false,unsubscribe=null;
 const active=()=>!disposed&&isCurrent();

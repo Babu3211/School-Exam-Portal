@@ -2163,6 +2163,35 @@ try{
   }finally{await context.close()}
   console.log('PASS remembered school across logout/reload, foreign account denied, teacher email/password login, Change School verified');
  }
+ // Same-tab bare module URLs must reuse only the verified dashboard school
+ // hint and authenticated session; neither ID nor the hint grants authority.
+ for(const [school,uid,role] of [[schools[0],'alpha-admin','school_admin'],[schools[0],'alpha-viewer','viewer']]){
+  const {context,page,errors}=await newSession();
+  try{
+   await login(page,school.sid,uid);
+   await page.goto(origin+'/school-settings.html');
+   await wait(page,()=>!document.getElementById('settings').hidden);
+   assert.equal(await page.locator('#iemis').textContent(),school.sid);
+   assert.equal(await page.locator('#role').textContent(),role);
+   assert.equal(await page.locator('#saveProfile').isVisible(),role==='school_admin');
+   assert.equal(await page.locator('#password').inputValue(),'');
+   await page.goto(origin+'/students.html');
+   await wait(page,()=>!document.getElementById('recordsArea').hidden);
+   assert.equal(await page.locator('#schoolId').inputValue(),school.sid);
+   assert.equal(await page.locator('#createArea').isVisible(),role==='school_admin');
+   assert.equal(await page.locator('#password').inputValue(),'');
+   await page.goto(origin+'/');
+   await wait(page,()=>!document.getElementById('verifiedDashboard').hidden);
+   assert.match(await page.locator('#schoolIdentity').textContent(),new RegExp(school.sid));
+   await page.locator('#dashboardLogout').click();
+   await wait(page,()=>document.getElementById('dashboardStatus').textContent.includes('Logout सफल'));
+   await page.goto(origin+'/school-settings.html');
+   assert.equal(await page.locator('#settings').isVisible(),false);
+   assert.equal(await page.locator('#saveProfile').isDisabled(),true);
+   assert.deepEqual(errors,[]);
+  }finally{await context.close()}
+ }
+ console.log('PASS same-tab bare School Profile and Student Record routes: verified Admin/Viewer, no duplicate login, dashboard return and signed-out protection');
  // Verify actual Attendance page, default Nepal date, roster name and Viewer read-only controls.
  for(const [school,uid,role] of [[schools[0],'alpha-admin','school_admin'],[schools[0],'alpha-viewer','viewer'],[schools[1],'beta-admin','school_admin']]){
   const {context,page,errors}=await newSession();

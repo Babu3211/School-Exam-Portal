@@ -28,12 +28,8 @@ for(const name of ['dashboard-console.mjs','students-console.mjs','attendance-co
 }
 for(const name of ['students-console.mjs','attendance-console.mjs','school-settings-console.mjs','marks-entry-console.mjs']){
  const code=read(name);
- if(['marks-entry-console.mjs','attendance-console.mjs'].includes(name)){
-  assert.match(code,/\brequestedSchool=schoolRouteHint\(location\.search\)/,'Same-tab route hint required: '+name);
-  assert.doesNotMatch(code,/localStorage|sessionStorage/,'Only the shared route helper may read a browser school hint: '+name);
- }else{
-  assert.match(code,/requestedSchool=new URL\(location\.href\)\.searchParams\.get\('schoolId'\)/,'Dashboard school ID must be initialized: '+name);
- }
+ assert.match(code,/\brequestedSchool=schoolRouteHint\(location\.search\)/,'Same-tab route hint required: '+name);
+ assert.doesNotMatch(code,/localStorage|sessionStorage/,'Only the shared route helper may read a browser school hint: '+name);
  assert.match(code,/if\(requestedSchool\)queueMicrotask\(\(\)=>(?:\{if\(active\(\)\))?\$\('connect'\)\.click\(\)(?:\})?\)/,'Dashboard-linked module must auto-connect: '+name);
  assert.match(code,/auth\.currentUser/,'Existing session must be checked: '+name);
  assert.match(code,/(?:const\s+)?freshSignIn=!auth\.currentUser/,'Must distinguish fresh login from restored session: '+name);

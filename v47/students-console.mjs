@@ -6,7 +6,7 @@ import {createSchoolStudent} from './student-service.mjs';
 import {renameStudentWithRosterManifest} from './student-roster-transaction.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {STUDENT_OPTIONAL_FIELDS} from './student-validation.mjs';
-import {validateSchoolId} from './school-paths.mjs';
+import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {nextPageState} from './pagination.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
 import {STUDENT_EXCEL_HEADERS,studentExcelRow} from './v46-student-excel-schema.mjs';
@@ -15,7 +15,7 @@ import {parsePastedStudentTable} from './pasted-student-table.mjs';
 import {checkExistingStudentIemisIds} from './student-import-duplicate-preflight.mjs';
 import {readV47StudentXlsx} from './read-v47-student-xlsx.mjs';
 import {collectCompleteSchoolStudentExport} from './complete-school-student-excel.mjs';
-export function mountStudents({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,isCurrent=()=>true}={}){
+export function mountStudents({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true}={}){
 let disposed=false,unsubscribe=null;
 const active=()=>!disposed&&isCurrent();
 const optionalFields=Object.keys(STUDENT_OPTIONAL_FIELDS).filter(key=>key!=='rollNo');
