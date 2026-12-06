@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 import {chromium} from 'playwright';
 import {createV47StaticHandler} from '../../v47-runtime/static-handler.mjs';
 import {createV47ApiServer} from '../../src/v47/node-api-server.mjs';
-import {DEMO,initializeNativeDemo,resetNativeDemo} from '../native-demo-reset-emulator.mjs';
+import {DEMO,assertNativeDemoTarget,initializeNativeDemo,resetNativeDemo} from '../native-demo-reset-emulator.mjs';
 if(process.env.GCLOUD_PROJECT!==DEMO.project||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')throw Error('Local emulator only');
 const requireAdmin=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
 const {initializeApp,deleteApp}=requireAdmin('firebase-admin/app');
@@ -19,7 +19,15 @@ try{
  const other=db.doc('schools/11111001');
  await other.set({id:'11111001',iemisCode:'11111001',name:'Unrelated synthetic school',active:true});
  await other.collection('students').doc('sentinel').set({schoolId:'11111001',class:'6',nameEnglish:'Unrelated student',active:true});
+ // Wrong-project guard runs before any live mutation or credential use.
+ assert.throws(()=>assertNativeDemoTarget({db,auth,live:true}),/Refuse non-demo live project/);
+ assert.throws(()=>assertNativeDemoTarget({db:{projectId:'smss-exam-portal-v47'},auth,live:true}),/Refuse non-demo live project/);
  await initializeNativeDemo({db,auth,now});
+ const marker=db.doc('native_demo_control/'+DEMO.schoolId);
+ assert.equal((await marker.get()).data().scope,'native-v47-synthetic-demo');
+ assert.equal((await marker.get()).data().expiresAt.toMillis(),now+DEMO.periodMs);
+ const registrationSentinel=db.doc('school_registration_requests/synthetic-sentinel');
+ await registrationSentinel.set({status:'pending',synthetic:true});
  assert.equal((await root.collection('students').get()).size,45);
  const clientFiles={
  'firebase-app.js':"export * from 'firebase/app';",
@@ -93,6 +101,9 @@ try{
  await root.collection('students').doc('demo-9-3').delete();
  assert.equal(await resetNativeDemo({db,now:now+DEMO.periodMs-1}),false);
  assert.equal(await resetNativeDemo({db,now:now+DEMO.periodMs}),true);
+ assert.equal((await marker.get()).data().expiresAt.toMillis(),now+DEMO.periodMs*2);
+ assert.equal((await registrationSentinel.get()).data().status,'pending');
+
  assert.equal((await root.collection('classes').doc('demo-added').get()).exists,false);
  assert.equal((await root.collection('classes').doc('demo-added').collection('nested').doc('changed').get()).exists,false);
  assert.equal((await root.collection('students').doc('demo-6-1').get()).data().nameEnglish,'Demo Class 6 Student 1');
