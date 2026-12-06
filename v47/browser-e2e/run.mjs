@@ -1827,6 +1827,29 @@ try{
      console.log('PASS native Subject Management with verified role: '+role);
     }finally{await page.unroute(pattern,deny)}
    }
+   if(role==='school_admin'||role==='viewer'){
+    const pattern='**/staff.html?schoolId=*',deny=route=>route.abort();
+    await page.route(pattern,deny);
+    try{
+     const paint=await page.locator('.quick-action[href="./staff.html"]').evaluate(link=>{
+      link.click();const root=document.getElementById('nativeStaff')?.shadowRoot;
+      return {mounted:!!root,recordsHidden:root?.getElementById('records').hidden,addHidden:root?.getElementById('staffAddArea').hidden,exportDisabled:root?.getElementById('exportAll').disabled,rows:root?.getElementById('staffRows').children.length};
+     });
+     assert.deepEqual(paint,{mounted:true,recordsHidden:true,addHidden:true,exportDisabled:true,rows:0});
+     const view=page.locator('#nativeStaff');
+     await view.locator('#records').waitFor({state:'visible'});
+     await view.locator('#refresh:enabled').waitFor({state:'visible'});
+     assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
+     assert.equal(await view.locator('#staffAddArea').isVisible(),role==='school_admin');
+     assert.equal(await view.locator('#staffImportArea').isVisible(),role==='school_admin');
+     assert.equal(await view.locator('#staffActionHeader').isVisible(),role==='school_admin');
+     assert.equal(await view.locator('#password').isVisible(),false);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await view.count(),0);
+     console.log('PASS native Staff management and scoped controls: '+role);
+    }finally{await page.unroute(pattern,deny)}
+   }
    // All verified school roles may read Manage Exam; only Admin may create.
    // No exam mutation: exercise the actual shared-session module.
    await page.goto(origin+'/exams.html?schoolId='+school.sid);
