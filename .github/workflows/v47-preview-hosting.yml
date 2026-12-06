@@ -264,6 +264,7 @@ jobs:
 
           echo 'Parent 211c11d: Chromium run 47542259139 passed nested Exam same-tab transitions, hidden duplicate standalone heading and direct mobile Student Information switching in both emulator schools. Refresh only the isolated preview after current-source tests pass.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Parent 2b5e391: browser run 47596541716 verified Reports auto-connect and same-dashboard navigation in both emulator schools; concurrent authorization reads retain both checks. Actual mobile network latency remains unverified.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Parent 2f3999e: two-school Chromium run 47608456681 proved synchronous native Reports rendering, no iframe or standalone page request, fresh scoped controls and Home disposal; report integration and security suites passed. Production remains gated; other menu routes are not yet native.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Current-source preview refresh additionally requires the live Rules fingerprint match. Production release gate remains blocked; preview is not an operational cutover or official publication.' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify exact deployed preview login over HTTPS
