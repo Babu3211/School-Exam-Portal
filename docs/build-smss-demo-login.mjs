@@ -75,6 +75,14 @@ modify("academic.term+' 2083 · Class 6 · Total percentage preview, not an offi
 modify("'Class 6 · Sample attendance'","classLabel()+' · Sample attendance'");
 modify("r.name+' · Class 6 · '+academic.term+' 2083'","r.name+' · '+classLabel()+' · '+academic.term+' 2083'");
 modify("T.orderSubjects(subjects.map(s=>s.name),'Class 6')","T.orderSubjects(subjects.map(s=>s.name),classLabel())");
+const excelSource=readFileSync(new URL('./smss-demo-excel.txt',import.meta.url),'utf8');
+modify("const academicSeed=()=>", "const {excelWorkbook}=(()=>{"+excelSource+"\nreturn {excelWorkbook};})();\nconst academicSeed=()=>");
+modify("markInput(r.marks[subjectIndex].theory,75,r.name+' theory')","markInput(r.marks[subjectIndex].theory,subjects[subjectIndex].theoryFullMarks,r.name+' theory')");
+modify("markInput(r.marks[subjectIndex].practical,25,r.name+' practical')","markInput(r.marks[subjectIndex].practical,subjects[subjectIndex].practicalFullMarks,r.name+' practical')");
+modify("table(['Roll','Student','Theory / 75','Internal / 25'],records.map((r,i)=>[r.roll,r.name,...inputs[i]]));","table(['Roll','Student','Theory / '+subjects[subjectIndex].theoryFullMarks,'Internal / '+subjects[subjectIndex].practicalFullMarks],records.map((r,i)=>[r.roll,r.name,...inputs[i]]));");
+modify("function ledger(){heading('Mark Ledger — Demo',academic.term+' 2083 · '+classLabel()+' · Total percentage preview, not an official result.');const indices=allowedSubjects();table(['Roll','Student',...indices.map(i=>subjects[i].name+' / 100')],records.map(r=>[r.roll,r.name,...indices.map(i=>summary(r,i).obtainedMarks)]))}","function ledger(){heading('Mark Ledger — Demo',academic.term+' 2083 · '+classLabel()+' · Sample configured marks, not an official result.');const indices=allowedSubjects(),headers=['Roll','Student',...indices.map(i=>subjects[i].name+' / '+(subjects[i].theoryFullMarks+subjects[i].practicalFullMarks))],rows=records.map(r=>[r.roll,r.name,...indices.map(i=>summary(r,i).obtainedMarks)]);table(headers,rows);action('Export Mark Ledger Excel',()=>exportDemoTable('Mark Ledger',headers,rows));}");
+modify("a.obtainedMarks,100,max,(a.obtainedMarks*max/100).toFixed(2)","a.obtainedMarks,a.fullMarks,max,(a.percentage*max/100).toFixed(2)");
+modify("Practice marks only (75 + 25 illustration).","Sample configured marks only.");
 assert.doesNotMatch(academicScript,/<\/script/i);
 const academicHash=createHash('sha256').update(academicScript).digest('base64');
 change('<script>'+originalScript+'</script>','<script>'+academicScript+'</script>');
