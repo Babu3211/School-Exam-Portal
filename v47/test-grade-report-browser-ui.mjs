@@ -134,3 +134,10 @@ for(const page of ['mark-entry-ledger','grade-ledger','grade-sheet'])assert.does
 assert.match(ui,/if\(data\.historicalMarksInventory===true\)/);
 assert.match(ui,/report\.historicalMarksInventory===true\|\|\$\('exportExcel'\)\.disabled/);
 assert.match(read,/if\(partialMarksOnly===true\)/);
+
+// Explicit historical action loads the selected class/term with the existing guarded loader.
+assert.match(ui,/\$\('historicalReference'\)\.onclick=\(\)=>\{[\s\S]*?if\(!actor\|\|busy\|\|loading\)return;[\s\S]*?\$\('reportSource'\)\.value='legacy';[\s\S]*?void \$\('load'\)\.onclick\(\);/);
+for(const page of ['mark-entry-ledger.html','mark-ledger.html','grade-ledger.html','grade-sheet.html','native-grade-report-view.mjs'])assert.match(get('./'+page),/>Load Saved V46 Marks<\/button>/);
+const marks=get('./marks-entry-console.mjs');
+assert.doesNotMatch(marks,/Development preview only; mark saving is disabled/);
+assert.match(marks,/पूर्ण कक्षा जाँचपछि निजी Draft Save गर्न मिल्छ; आधिकारिक प्रकाशन बन्द छ/);
