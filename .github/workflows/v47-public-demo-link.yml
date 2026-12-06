@@ -78,7 +78,10 @@ jobs:
           const browser=await chromium.launch();
           try {
             for(const viewport of [{width:390,height:844},{width:1366,height:768}]){
-              const context=await browser.newContext({viewport,serviceWorkers:'block'});
+              // Fresh context; the page CSP denies workers and the finance frames have opaque origins.
+              // Playwright's serviceWorkers:block init script itself touches navigator.serviceWorker
+              // in every iframe, which throws in the intentionally sandboxed finance pages.
+              const context=await browser.newContext({viewport});
               const errors=[],requests=[];
               await context.route('**/*',route=>{
                 if(route.request().url()==='https://demo.invalid/')return route.fulfill({contentType:'text/html; charset=utf-8',body:html});
@@ -140,6 +143,7 @@ jobs:
               await page.locator('#demoNav').getByRole('button',{name:'Mark Ledger',exact:true}).click();
               assert.match(await page.locator('#demoPanel').innerText(),/86/);
               assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
+              assert.equal(context.serviceWorkers().length,0,'Demo must never start a service worker');
               await context.close();
             }
           }finally{await browser.close()}
