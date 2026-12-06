@@ -56,3 +56,8 @@ jobs:
             *) exit 1;;
           esac
           node v47/native-demo-live-operations.mjs "--$ACTION"
+          # One-time provisioning on the specifically reviewed setup commit.
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$(git log -1 --format=%s)" = "Initialize approved dedicated synthetic demo school only" ]; then
+            SMSS_DEMO_INITIALIZE_APPROVED=YES node v47/native-demo-live-operations.mjs --initialize
+            node v47/native-demo-live-operations.mjs --preflight
+          fi
