@@ -1733,31 +1733,31 @@ try{
      assert.equal(await question.count(),0);
      console.log('PASS native Question Paper immediate shell, verified resources and mobile');
     }finally{await page.unroute(routePattern,denyQuestion)}
-    // Keep delayed iframe guard and sizing coverage on the still-standalone Users & Roles.
-    const archiveLink=page.locator('#verifiedSidebar a[href="./school-admin.html"]').first();
-    let releaseChild,requestSeen;
-    const childRequested=new Promise(resolve=>{requestSeen=resolve});
-    const childRelease=new Promise(resolve=>{releaseChild=resolve});
-    const archivePattern='**/school-admin.html?schoolId=*';
-    const delayChild=async route=>{requestSeen();await childRelease;await route.continue()};
-    await page.route(archivePattern,delayChild);
+    // Users & Roles mounts immediately, but no privileged fields before live verification.
+    const adminPattern='**/school-admin.html?schoolId=*',denyAdmin=route=>route.abort();
+    await page.route(adminPattern,denyAdmin);
     try{
-     await archiveLink.evaluate(link=>link.click());await childRequested;
-     assert.equal(await page.locator('#moduleWorkspaceFrame').evaluate(el=>el.style.visibility),'hidden');
-     assert.equal(await page.locator('#moduleWorkspaceFrame').getAttribute('aria-hidden'),'true');
-    }finally{releaseChild();await page.unroute(archivePattern,delayChild)}
-    await module.locator('#schoolArea').waitFor({state:'visible'});
-    await page.setViewportSize({width:390,height:844});
-    await wait(page,()=>{const f=document.getElementById('moduleWorkspaceFrame');return !!f.style.height&&Math.abs(parseFloat(f.style.height)-Math.max(340,f.contentDocument.body.getBoundingClientRect().height+2))<30;});
-    const baselineHeight=await page.locator('#moduleWorkspaceFrame').evaluate(el=>parseFloat(el.style.height));
-    await module.locator('body').evaluate(body=>{const block=body.ownerDocument.createElement('div');block.id='workspaceSizeProbe';block.style.height='1500px';body.append(block);});
-    await wait(page,base=>parseFloat(document.getElementById('moduleWorkspaceFrame').style.height)>base+1000,baselineHeight);
-    assert.equal(await module.locator('body').evaluate(body=>body.ownerDocument.documentElement.scrollHeight<=body.ownerDocument.defaultView.innerHeight+5),true,'Embedded module must not require an independent vertical scroll');
-    await module.locator('#workspaceSizeProbe').evaluate(el=>el.remove());
-    await wait(page,base=>parseFloat(document.getElementById('moduleWorkspaceFrame').style.height)<base+150,baselineHeight);
-    await page.setViewportSize({width:1280,height:800});
-    await page.locator('#moduleWorkspaceHome').click();
-    assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     const link=page.locator('#verifiedSidebar a[href="./school-admin.html"]').first();
+     const paint=await link.evaluate(el=>{el.click();const root=document.getElementById('nativeSchoolAdmin')?.shadowRoot;return {mounted:!!root,hidden:root?.getElementById('schoolArea').hidden,loginHidden:root?.getElementById('connect').closest('section').hidden}});
+     assert.deepEqual(paint,{mounted:true,hidden:true,loginHidden:true});
+     const view=page.locator('#nativeSchoolAdmin');
+     await view.locator('#schoolArea').waitFor({state:'visible'});
+     await view.locator('#members tr').first().waitFor({state:'visible'});
+     assert.match(await view.locator('#schoolTitle').textContent(),new RegExp(school.sid));
+     assert.match(await view.locator('#members').textContent(),new RegExp(school.accounts[0][0]));
+     assert.doesNotMatch(await view.locator('#members').textContent(),new RegExp(schools.find(other=>other.sid!==school.sid).accounts[0][0]));
+     assert.equal(await view.locator('#connect').isVisible(),false);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await page.setViewportSize({width:390,height:844});
+     assert.equal(await view.locator('#schoolArea').isVisible(),true);
+     assert.equal(await view.locator('#teacherBatchFile').isVisible(),false);
+     await view.locator('#teacherBatch > summary').click();
+     assert.equal(await view.locator('#teacherBatchFile').isVisible(),true);
+     await page.setViewportSize({width:1280,height:800});
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await view.count(),0);
+     console.log('PASS native Users & Roles school scope, verified member list, no duplicate login and mobile');
+    }finally{await page.unroute(adminPattern,denyAdmin)}
     console.log('PASS Admin Marks Entry, School Profile and read-only Question Paper Resources in persistent dashboard, duplicate login hidden and Home clears child');
    }
    if(role==='school_admin'||role==='viewer'){
