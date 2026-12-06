@@ -32,18 +32,18 @@ for(const name of ['students-console.mjs','attendance-console.mjs','school-setti
   assert.match(code,/const requestedSchool=schoolRouteHint\(location\.search\)/,'Same-tab route hint required: '+name);
   assert.doesNotMatch(code,/localStorage|sessionStorage/,'Only the shared route helper may read a browser school hint: '+name);
  }else{
-  assert.match(code,/const requestedSchool=new URL\(location\.href\)\.searchParams\.get\('schoolId'\)/,'Dashboard school ID must be initialized: '+name);
+  assert.match(code,/requestedSchool=new URL\(location\.href\)\.searchParams\.get\('schoolId'\)/,'Dashboard school ID must be initialized: '+name);
  }
- assert.match(code,/if\(requestedSchool\)queueMicrotask\(\(\)=>\$\('connect'\)\.click\(\)\)/,'Dashboard-linked module must auto-connect: '+name);
+ assert.match(code,/if\(requestedSchool\)queueMicrotask\(\(\)=>(?:\{if\(active\(\)\))?\$\('connect'\)\.click\(\)(?:\})?\)/,'Dashboard-linked module must auto-connect: '+name);
  assert.match(code,/auth\.currentUser/,'Existing session must be checked: '+name);
  assert.match(code,/(?:const\s+)?freshSignIn=!auth\.currentUser/,'Must distinguish fresh login from restored session: '+name);
  assert.match(code,/if\(freshSignIn\)startVerifiedSchoolActivity\(\)/,'Restoring a session must not reset idle expiry: '+name);
 }
 const studentCode=read('students-console.mjs');
-assert.match(studentCode,/onAuthStateChanged\(auth,user=>\{if\(actor&&user\?\.uid!==actor\.uid\)\{clear\(\)/,'Student screen must remove stale records when account changes');
+assert.match(studentCode,/onAuthStateChanged\(auth,user=>\{if\(!active\(\)\)return;if\(actor&&user\?\.uid!==actor\.uid\)\{clear\(\)/,'Student screen must remove stale records when account changes');
 assert.match(studentCode,/const attempt=loadEpoch;try\{schoolId=/,'Student login must capture the session epoch');
 assert.match(studentCode,/attempt!==loadEpoch\|\|auth\.currentUser\?\.uid!==uid/,'Student login must reject superseded verification');
-assert.match(studentCode,/catch\(e\)\{if\(attempt===loadEpoch\)\{clear\(\)/,'Superseded student login errors must not clear a newer session');
+assert.match(studentCode,/catch\(e\)\{if\(active\(\)&&attempt===loadEpoch\)\{clear\(\)/,'Superseded student login errors must not clear a newer session');
 const marks=read('marks-entry-console.mjs');
 assert.match(marks,/onAuthStateChanged\(auth,user=>\{if\(actor&&user\?\.uid!==actor\.uid\)\{reset\(\)/,'Mark entry must clear stale review and roster after auth change');
 assert.match(marks,/roster\.students\.some\(student=>!isActiveEnrolledStudent\(student\)\)/,'Initial class marks roster must reject inactive students');
@@ -103,3 +103,11 @@ assert.doesNotMatch(routeHint,/\.setItem\(|\.removeItem\(|localStorage|signIn|se
 const primary=read('primary-assessment-reference-console.mjs');
 assert.match(primary,/validateSchoolId\(schoolRouteHint\(location\.search\)\|\|''\)/);
 assert.match(primary,/verifySchoolSession\(/);
+
+for(const name of ['students-console.mjs','school-settings-console.mjs']){
+ const code=read(name);
+ assert.match(code,/!freshSignIn&&!await enforceSchoolIdle\(auth,authSdk\)/,'Restored session must enforce expiry without rejecting fresh login: '+name);
+ assert.match(code,/if\(freshSignIn\)startVerifiedSchoolActivity\(\)/,'Start idle clock only after fresh membership verification: '+name);
+ assert.match(code,/connection\?\?await connectSchoolFirebase\(\)/,'Native workspace must reuse parent Firebase');
+ assert.match(code,/unsubscribe\?\.\(\)/,'Disposed native workspace must remove auth listener');
+}
