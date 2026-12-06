@@ -1742,6 +1742,27 @@ try{
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
     console.log('PASS Admin Marks Entry, School Profile and read-only Question Paper Resources in persistent dashboard, duplicate login hidden and Home clears child');
    }
+   if(role==='school_admin'||role==='viewer'){
+    const pattern='**/attendance.html?schoolId=*',deny=route=>route.abort();
+    await page.route(pattern,deny);
+    try{
+     const paint=await page.locator('.quick-action[href="./attendance.html"]').evaluate(link=>{
+      link.click();const root=document.getElementById('nativeAttendance')?.shadowRoot;
+      return {mounted:!!root,hidden:root?.getElementById('work').hidden,writeHidden:root?.getElementById('writeArea').hidden,rows:root?.getElementById('rows').children.length};
+     });
+     assert.deepEqual(paint,{mounted:true,hidden:true,writeHidden:true,rows:0});
+     const view=page.locator('#nativeAttendance');
+     await view.locator('#work').waitFor({state:'visible'});
+     await view.locator('#message').filter({hasText:'कक्षा र मितिअनुसार हाजिरी लोड भयो'}).waitFor({state:'visible'});
+     assert.equal(await view.locator('#writeArea').isVisible(),role==='school_admin');
+     assert.equal(await view.locator('#bulkArea').isVisible(),role==='school_admin');
+     assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await view.count(),0);
+     console.log('PASS native Attendance immediate shell and verified controls: '+role);
+    }finally{await page.unroute(pattern,deny)}
+   }
    // All verified school roles may read Manage Exam; only Admin may create.
    // No exam mutation: exercise the actual shared-session module.
    await page.goto(origin+'/exams.html?schoolId='+school.sid);
