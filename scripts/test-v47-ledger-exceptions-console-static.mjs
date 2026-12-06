@@ -43,7 +43,11 @@ assert.match(code,/excelWorkbook\(columns,selectedPreview\.invalidOrMissingDetai
 assert.match(code,/\.xlsx/);
 assert.match(code,/td\.textContent=value/);
 assert.match(code,/\$\('logout'\)\.disabled=!actor/);
-assert.match(code,/\$\('logout'\)\.onclick=async\(\)=>\{reset\(\)/);
+assert.match(code,/\$\('logout'\)\.onclick=async\(\)=>\{if\(!active\(\)\|\|connection\)return;reset\(\)/);
 assert.doesNotMatch(code,/api\.(addDoc|updateDoc|deleteDoc|setDoc)\(/);
 assert.doesNotMatch(code,/inMemoryPersistence|localStorage|eval\(/);
 console.log('V47 missing marks Excel UI uses shared V47 login, live membership, and scoped read-only pages');
+
+assert.match(code,/connection\?\?await connectSchoolFirebase\(\)/);
+assert.match(code,/expectedRole&&session.role!==expectedRole/);
+assert.match(code,/unsubscribe\?\.\(\)/);
