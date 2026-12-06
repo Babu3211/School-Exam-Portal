@@ -16,4 +16,13 @@ let calls=0;await assert.rejects(retrySchoolRead(async()=>{calls++;throw error('
 let current=true;calls=0;
 await assert.rejects(retrySchoolRead(async()=>{calls++;throw error('unavailable')},{isCurrent:()=>current,delay:async()=>{current=false}}),/School session changed/);
 assert.equal(calls,1);
+for(const retry of [false,true]){
+ current=true;calls=0;
+ await assert.rejects(retrySchoolRead(async()=>{
+  calls++;
+  if(retry&&calls===1)throw error('unavailable');
+  current=false;return 42;
+ },{isCurrent:()=>current,delay:async()=>{}}),/School session changed/);
+ assert.equal(calls,retry?2:1);
+}
 console.log('PASS bounded school read retry; no permission/quota retry, no superseded session retry');
