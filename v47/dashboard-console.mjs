@@ -19,7 +19,8 @@ import {mountNativeMarksEntry} from './native-marks-entry-view.mjs';
 import {mountNativeTeacherAssignedClass} from './native-teacher-assigned-class-view.mjs';
 import {mountNativeExams} from './native-exams-view.mjs';
 import {mountNativeAttendance} from './native-attendance-view.mjs';
-const NATIVE_ROUTES=new Map([['./attendance.html',mountNativeAttendance],['./exams.html',mountNativeExams],['./report-preview.html',mountNativeReportView],['./school-settings.html',mountNativeSchoolProfile],['./students.html',mountNativeStudents],['./marks-entry.html',mountNativeMarksEntry],['./teacher-assigned-class.html',mountNativeTeacherAssignedClass]].map(([path,mount])=>[new URL(path,location.href).pathname,mount]));
+import {mountNativeGradeReport} from './native-grade-report-view.mjs';
+const NATIVE_ROUTES=new Map([['./mark-ledger.html',mountNativeGradeReport],['./mark-entry-ledger.html',mountNativeGradeReport],['./grade-ledger.html',mountNativeGradeReport],['./grade-sheet.html',mountNativeGradeReport],['./attendance.html',mountNativeAttendance],['./exams.html',mountNativeExams],['./report-preview.html',mountNativeReportView],['./school-settings.html',mountNativeSchoolProfile],['./students.html',mountNativeStudents],['./marks-entry.html',mountNativeMarksEntry],['./teacher-assigned-class.html',mountNativeTeacherAssignedClass]].map(([path,mount])=>[new URL(path,location.href).pathname,mount]));
 const $=id=>document.getElementById(id);
 function setMobileMenu(open){
  $('verifiedSidebar').classList.toggle('mobile-menu-open',open);
