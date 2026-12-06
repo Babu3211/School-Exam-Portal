@@ -25,7 +25,7 @@ jobs:
           set -euo pipefail
           test "$(git hash-object docs/SMSS-V47-Free-Demo.html)" = f44828a658f692a82bdae259f17a2a1de4ad72e1
           mkdir -p "$RUNNER_TEMP/smss-demo/public"
-          cp docs/SMSS-V47-Free-Demo.html "$RUNNER_TEMP/smss-demo/public/index.html"
+          node docs/build-smss-demo-login.mjs docs/SMSS-V47-Free-Demo.html "$RUNNER_TEMP/smss-demo/public/index.html"
           cat > "$RUNNER_TEMP/smss-demo/firebase.json" <<'JSON'
           {"hosting":{"site":"smss-exam-portal-v47","public":"public","ignore":["firebase.json","**/.*","**/node_modules/**"],"headers":[{"source":"**","headers":[{"key":"X-Content-Type-Options","value":"nosniff"},{"key":"Referrer-Policy","value":"no-referrer"}]}]}}
           JSON
@@ -35,9 +35,12 @@ jobs:
           import {readFileSync,readdirSync} from 'node:fs';
           import {createHash} from 'node:crypto';
           const html=readFileSync('public/index.html','utf8');
-          const script=html.match(/<script>([\s\S]+)<\/script>/)[1];
-          const hash=createHash('sha256').update(script).digest('base64');
-          assert.ok(html.includes("script-src 'sha256-"+hash+"'"));
+          const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+          assert.equal(scripts.length,2);
+          const policy=html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
+          for(const source of scripts)assert.ok(policy.includes("'sha256-"+createHash('sha256').update(source).digest('base64')+"'"));
+          const script=scripts.join('\n');
+          assert.ok(html.includes('999999999')&&html.includes('demo@smssportal.com')&&html.includes('SMSSDemo@2083'));
           assert.ok(html.includes("connect-src 'none'")&&html.includes("form-action 'none'"));
           assert.deepEqual(readdirSync('public'),['index.html']);
           assert.doesNotMatch(html,/(?:src|href)=["']\.\//);
@@ -69,6 +72,15 @@ jobs:
               const page=await context.newPage();
               page.on('pageerror',e=>errors.push(e.message));
               await page.goto('https://demo.invalid/');
+              const login=page.locator('#demoLogin'),workspace=page.locator('#demoWorkspace');
+              const fill=async(code,email,password)=>{await page.locator('#demoSchoolCode').fill(code);await page.locator('#demoEmail').fill(email);await page.locator('#demoPassword').fill(password);await page.getByRole('button',{name:'Login to Demo',exact:true}).click()};
+              assert.ok(await login.isVisible());assert.ok(await workspace.isHidden());
+              await fill('999999998','demo@smssportal.com','SMSSDemo@2083');
+              assert.ok(await workspace.isHidden());assert.match(await page.locator('#demoLoginStatus').innerText(),/मिलेन/);
+              await fill('999999999','wrong@example.com','SMSSDemo@2083');assert.ok(await workspace.isHidden());
+              await fill('999999999','demo@smssportal.com','incorrect');assert.ok(await workspace.isHidden());
+              await fill('999999999','demo@smssportal.com','SMSSDemo@2083');
+              assert.ok(await login.isHidden());assert.ok(await workspace.isVisible());
               await page.getByRole('heading',{name:'Namaste! Welcome to Demo School'}).waitFor();
               await page.locator('#demoNav').getByRole('button',{name:'Marks Entry',exact:true}).click();
               await page.locator('#demoPanel input').first().fill('70');
@@ -80,13 +92,19 @@ jobs:
               assert.match(await page.locator('#demoPanel').innerText(),/37100\.00/);
               await page.locator('#demoRole').selectOption('viewer');
               assert.equal(await page.locator('#demoNav').getByRole('button',{name:'Marks Entry',exact:true}).count(),0);
+              await page.getByRole('button',{name:'Logout',exact:true}).click();
+              assert.ok(await workspace.isHidden());assert.ok(await login.isVisible());
+              await fill('999999999','demo@smssportal.com','SMSSDemo@2083');
+              assert.ok(await workspace.isVisible());assert.equal(await page.locator('#demoRole').inputValue(),'admin');
+              await page.locator('#demoNav').getByRole('button',{name:'Mark Ledger',exact:true}).click();
+              assert.match(await page.locator('#demoPanel').innerText(),/86/);
               assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
               await context.close();
             }
           }finally{await browser.close()}
           console.log('PASS exact standalone demo on phone and desktop');
           JS
-      - name: Deploy ONLY a new isolated demo preview channel (30 days)
+      - name: Refresh the SAME isolated demo preview channel (30 days)
         working-directory: ${{ runner.temp }}/smss-demo
         env:
           V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
@@ -105,7 +123,7 @@ jobs:
           const result=JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/smss-demo-deploy.json','utf8'));
           if(result.status!=='success')throw Error('Preview deployment failed');
           const matches=[...new Set(JSON.stringify(result).match(/https:\/\/smss-exam-portal-v47--smss-demo-20261206-[a-z0-9]+\.web\.app/g)||[])];
-          if(matches.length!==1)throw Error('Expected one dedicated demo preview URL');
+          if(matches.length!==1||matches[0]!=='https://smss-exam-portal-v47--smss-demo-20261206-awabnh1k.web.app')throw Error('Expected the existing public demo URL');
           writeFileSync(process.env.RUNNER_TEMP+'/smss-demo-url.txt',matches[0]);
           console.log('DEMO_PUBLIC_URL='+matches[0]);
           JS
