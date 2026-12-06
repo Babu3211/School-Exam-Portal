@@ -93,3 +93,7 @@ assert.match(js,/if\(!blank\(\)\)/);
 assert.match(html,/id="loadSetupSubjects"[^>]*hidden/);
 assert.match(js,/readConfiguredSubjectScope\(\{db,api,schoolId:selectedSchoolId,classId:schoolClass,examId/);
 assert.match(js,/if\(!setupSubjectMode\)\{optionRequest\+\+;subjectsLoaded=false;loadedSubjectClass=null/);
+
+assert.doesNotMatch(js,/Development preview only; mark saving is disabled/,'Roster load must not misrepresent available complete-class draft save');
+assert.match(js,/सफल जाँचपछि Save Complete Class Draft सक्रिय हुन्छ/,'Full-class workflow must explain draft save activation');
+assert.match(js,/\$\('saveClassDraft'\)\.disabled=classDraftRevision===null/,'Draft still requires a validated revision');
