@@ -101,7 +101,18 @@ assert.match(routeHint,/source\?\.getItem\('smss-v47-dashboard-school'\)/);
 assert.match(routeHint,/return id\?validateSchoolId\(id\):null/);
 assert.doesNotMatch(routeHint,/\.setItem\(|\.removeItem\(|localStorage|signIn|setDoc|updateDoc/,'Routing hint cannot write storage, change auth or data');
 const primary=read('primary-assessment-reference-console.mjs');
-assert.match(primary,/validateSchoolId\(schoolRouteHint\(location\.search\)\|\|''\)/);
+// The standalone route hint is the default, but native mounts use the verified dashboard school.
+assert.match(primary,/requestedSchool=schoolRouteHint\(location\.search\)/);
+assert.match(primary,/const sid=validateSchoolId\(requestedSchool\|\|''\)/);
+assert.match(primary,/connection\?\?await connectSchoolFirebase\(\)/);
+assert.match(primary,/!await enforceSchoolIdle\(auth,authSdk\)\|\|!active\(\)/);
+assert.match(primary,/verifySchoolSession\(\{schoolId:sid,uid,readDocument:async path=>\{const snap=await api\.getDocFromServer/);
+assert.match(primary,/!active\(\)\|\|auth\.currentUser\?\.uid!==uid\|\|\(expectedRole&&session\.role!==expectedRole\)/);
+assert.match(primary,/unsubscribe\?\.\(\)/);
+const nativePrimary=read('native-primary-assessment-view.mjs');
+assert.match(nativePrimary,/requestedSchool:member\.schoolId/);
+assert.match(nativePrimary,/expectedRole:member\.role/);
+assert.match(nativePrimary,/allowed!==true/);
 assert.match(primary,/verifySchoolSession\(/);
 
 for(const name of ['students-console.mjs','school-settings-console.mjs','marks-entry-console.mjs','teacher-assigned-class-console.mjs']){
