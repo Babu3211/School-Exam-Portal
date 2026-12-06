@@ -124,7 +124,8 @@ $('historicalReference').onclick=()=>{
  if(!actor||busy||loading)return;
  $('reportSource').value='legacy';
  $('reportSource').dispatchEvent(new Event('change'));
- status('पुराना अङ्कको Historical Reference छानियो। कक्षा र Term जाँचेर Load Complete Class Preview थिच्नुहोस्। आवश्यक परे Find Original Exams प्रयोग गर्नुहोस्।');
+ status('छानिएको कक्षा र Term का पुराना सुरक्षित V46 अङ्क लोड हुँदैछन्।');
+ void $('load').onclick();
 };
 $('loadLegacyExams').onclick=async()=>{
  if(!actor||busy||loading||$('reportSource').value!=='legacy')return;
