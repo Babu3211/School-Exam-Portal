@@ -28,6 +28,12 @@ for(const classNo of ['1','6','9'])for(const term of ['1st','2nd','3rd','final']
  const input=fixture(classNo,term),report=prepareConfiguredMarksReview(input);
  const blob=report.iemisTransferExcelFor(),data=await T.workbookData(ExcelJS,await blob.arrayBuffer());
  assert.deepEqual(await stableImporter.workbookData(ExcelJS,await blob.arrayBuffer()),data);
+ // The saved-report transfer payload is the same data used by the V46 Excel
+ // importer, with no duplicated source-mark reader or automatic IEMIS write.
+ const direct=report.iemisTransferGridFor();
+ assert.deepEqual(direct.context,data.context);
+ assert.deepEqual(direct.rows,data.rows);
+ assert.deepEqual(direct.columns,data.columns.map(({subject,label})=>({subject,label})));
  assert.equal(data.context.schoolCode,schoolId);
  assert.equal(data.context.year,'2083');assert.equal(T.classKey(data.context.className),classNo);assert.equal(T.termKey(data.context.term),({'1st':'first','2nd':'second','3rd':'third','final':'final'})[term]);assert.equal(data.context.section,'All');
  assert.deepEqual(data.rows[0].slice(0,4),['1','Synthetic Student','000123','001']);
