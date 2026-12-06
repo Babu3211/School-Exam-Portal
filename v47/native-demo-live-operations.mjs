@@ -26,6 +26,10 @@ try{
  const owned=school.exists&&control.exists&&control.data()?.scope==='native-v47-synthetic-demo'&&control.data()?.schoolId===DEMO.schoolId&&control.data()?.uid===DEMO.uid&&school.data()?.id===DEMO.schoolId&&school.data()?.iemisCode===DEMO.schoolId&&authUsers.users.every(u=>u.uid===DEMO.uid)&&authUsers.users.some(u=>u.uid===DEMO.uid);
  if(!empty&&!owned)throw Error('Unexpected reserved identity or marker; no mutation');
  console.log('DEMO PREFLIGHT '+JSON.stringify({project:target,empty,owned,resetLocked:control.data()?.resetting===true,action}));
+ if(action==='--preflight'&&owned){
+  const markerData=control.data(),students=await root.collection('students').count().get(),subjects=await root.collection('subjects').count().get();
+  console.log('DEMO STATUS '+JSON.stringify({students:students.data().count,subjects:subjects.data().count,publicEnabled:markerData.publicEnabled===true,registrationEnabled:markerData.registrationEnabled===true,nextResetAt:new Date(markerData.nextResetAt).toISOString()}));
+ }
  if(action==='--initialize'){
   if(!empty||process.env.SMSS_DEMO_INITIALIZE_APPROVED!=='YES')throw Error('Explicit one-time initialization approval required');
   await initializeNativeDemo({db,auth,live:true});
