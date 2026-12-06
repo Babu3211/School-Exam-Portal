@@ -7,7 +7,10 @@ if(!['--preflight','--initialize','--reset-due'].includes(action)||process.env.S
 import {readFileSync} from 'node:fs';
 const sa='smss-demo-reset@smss-v47-demo.iam.gserviceaccount.com';
 const audience='//iam.googleapis.com/projects/821195485777/locations/global/workloadIdentityPools/smss-demo-github/providers/github';
-if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_REPOSITORY_ID!=='1439848973'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_REF!=='refs/heads/feat/v47-native-demo-school-safe-reset')throw Error('Exact demo GitHub workflow context required');
+const workflow=process.env.GITHUB_WORKFLOW_REF,ref=process.env.GITHUB_REF,event=process.env.GITHUB_EVENT_NAME;
+const feature=ref==='refs/heads/feat/v47-native-demo-school-safe-reset'&&workflow==='Babu3211/School-Exam-Portal/.github/workflows/v47-native-demo-operations.yml@'+ref&&['push','workflow_dispatch'].includes(event);
+const scheduler=ref==='refs/heads/main'&&workflow==='Babu3211/School-Exam-Portal/.github/workflows/v47-native-demo-scheduled-reset.yml@'+ref&&event==='schedule'&&action==='--reset-due';
+if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_REPOSITORY_ID!=='1439848973'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||(!feature&&!scheduler))throw Error('Exact demo GitHub workflow context required');
 const raw=process.env.GOOGLE_APPLICATION_CREDENTIALS;
 if(!raw||process.env.SMSS_DEMO_SERVICE_ACCOUNT)throw Error('Keyless dedicated ADC required');
 const config=JSON.parse(readFileSync(raw,'utf8'));
