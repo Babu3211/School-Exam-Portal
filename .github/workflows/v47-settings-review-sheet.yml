@@ -32,7 +32,7 @@ jobs:
       # Independent verification of the 68 owner-approved Settings against the original reviewed maxima; no marks or student reads.
       # Equivalent preferred bilingual records are reported separately; strict creation digest is unchanged.
 
-      - name: Compare first, second and final term configured subject coverage
+      - name: Compare all four terms and prepare editable later-term review candidates
         env:
           V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
         run: |
@@ -45,3 +45,5 @@ jobs:
         run: |
           node v47/diagnostics/later-term-history-evidence.mjs --self-test
           node v47/diagnostics/later-term-history-evidence.mjs
+
+# Dec 6: produce exact candidate metadata for school review from verified First Term, never auto-create Settings.
