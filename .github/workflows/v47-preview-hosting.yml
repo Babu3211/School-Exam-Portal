@@ -267,6 +267,7 @@ jobs:
           echo 'Parent 2f3999e: two-school Chromium run 47608456681 proved synchronous native Reports rendering, no iframe or standalone page request, fresh scoped controls and Home disposal; report integration and security suites passed. Production remains gated; other menu routes are not yet native.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Parent fdcb328: Chromium run 47611883669 passed native School Profile and Student Information in two schools, mobile navigation, fresh standalone login and Student edit, stale editor denial, Viewer read-only and foreign school isolation. Production remains gated.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Parent cd3e888: Chromium run 47614525456 passed native Admin and Teacher Marks Entry with raw save disabled and verified duty scope. Prior native Reports, School Profile, Students and standalone regression coverage passed. Production remains gated.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Parent c45f1f5: Chromium 47618024235 passed native Staff management, four ledgers and Grade Sheet, Subject Management and Student Subject Assignment, Attendance, Exams, Marks Entry and Reports with synthetic school/role boundaries. Production remains gated.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Current-source preview refresh additionally requires the live Rules fingerprint match. Production release gate remains blocked; preview is not an operational cutover or official publication.' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify exact deployed preview login over HTTPS
