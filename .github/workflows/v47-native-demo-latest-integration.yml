@@ -49,6 +49,13 @@ jobs:
           assert.ok(!demo.includes('src="./pwa-install.mjs"'));
           assert.ok(html.includes('src="./pwa-install.mjs"'));
           const admin=readFileSync('v47/dist/admin.html','utf8');assert.ok(admin.includes('registrationReviewOpen'));
+          const start=readFileSync('v47/dist/demo/native-demo-start.mjs','utf8');
+          assert.ok(start.includes('nativeDemoWorkspaceNotice')&&start.includes('exitNativeDemo')&&start.includes("verifiedOverview').prepend(notice)"));
+          const demoDashboard=readFileSync('v47/dist/demo/dashboard-console.mjs','utf8');
+          const mainDashboard=readFileSync('v47/dist/dashboard-console.mjs','utf8');
+          assert.ok(demoDashboard.includes("await authSdk.signOut(auth);location.assign('../index.html')"));
+          assert.ok(!mainDashboard.includes("await authSdk.signOut(auth);location.assign('../index.html')"));
+          console.log('PASS persistent Demo warning and exit route isolated from normal login');
           assert.throws(()=>validateSchoolApplication({}));
           console.log('PASS latest V47 native login, demo build, registration and admin review integration; release closed');
           NODE
