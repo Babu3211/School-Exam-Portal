@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   core-regressions:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -29,6 +29,15 @@ jobs:
           node-version: '22'
       - name: V47 module syntax
         run: find v47 -name '*.mjs' -print0 | xargs -0 -n1 node --check
+      - name: Public demo isolation, native Node regression and Hosting build
+        run: |
+          node v47/test-public-demo.mjs
+          node v47/test-hosting-bundle.mjs
+      - name: Public demo real Chromium (phone and desktop, no deployment)
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.52.0
+          npx playwright install --with-deps chromium
+          node v47/browser-e2e/public-demo.mjs
       - name: Migration comparison synthetic tests (no credentials or network)
         run: |
           python3 -m py_compile v47/diagnostics/cloud-shell-stage-additive-delta.py
