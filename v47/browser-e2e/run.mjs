@@ -1905,6 +1905,60 @@ try{
      console.log('PASS native read-only School Records: '+role);
     }finally{await page.unroute(pattern,deny)}
    }
+   {
+    const pattern='**/primary-assessment.html?schoolId=*',deny=route=>route.abort();
+    await page.route(pattern,deny);
+    try{
+     const paint=await page.locator('.quick-action[href="./primary-assessment.html"]').evaluate(link=>{
+      link.click();const root=document.getElementById('nativePrimaryAssessment')?.shadowRoot;
+      return {mounted:!!root,hidden:root?.getElementById('referenceArea').hidden,teacherHidden:root?.getElementById('teacherWorksheet').hidden,adminHidden:root?.getElementById('adminDraftArea').hidden};
+     });
+     assert.deepEqual(paint,{mounted:true,hidden:true,teacherHidden:true,adminHidden:true});
+     const view=page.locator('#nativePrimaryAssessment');
+     await view.locator('#referenceArea').waitFor({state:'visible'});
+     assert.match(await view.locator('#identity').textContent(),new RegExp(school.sid));
+     assert.equal(await view.locator('#teacherWorksheet').isVisible(),role==='teacher');
+     assert.equal(await view.locator('#portfolioArea').isVisible(),role!=='teacher');
+     assert.equal(await view.locator('#adminDraftArea').isVisible(),role==='school_admin');
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     if(role==='teacher'){
+      await view.locator('#teacherGrade').selectOption('1');
+      await view.locator('#teacherLoadSubjects').click();
+      await view.locator('#teacherSubject option[value="math"]').waitFor({state:'attached'});
+      await view.locator('#teacherSubject').selectOption('math');
+      await view.locator('#teacherEntryMode').selectOption('class');
+      await view.locator('#teacherOpenWorksheet').click();
+      await view.locator('#teacherMatrixSave:enabled').waitFor({state:'visible'});
+      const rating=view.locator('#teacherMatrixRows select').first();
+      const changed=(await rating.inputValue())==='3'?'2':'3';
+      await rating.selectOption(changed);
+      page.once('dialog',dialog=>dialog.dismiss());
+      await page.locator('#moduleWorkspaceHome').click();
+      assert.equal(await view.isVisible(),true,'Unsaved assessment must remain after declining navigation');
+      assert.equal(await rating.inputValue(),changed);
+      page.once('dialog',dialog=>dialog.accept());
+     }
+     if(role==='school_admin'&&school.sid===schools[0].sid){
+      await view.locator('#portfolioGrade').selectOption('1');
+      await view.locator('#portfolioRoster').click();
+      await view.locator('#portfolioStudent option[value="s1"]').waitFor({state:'attached'});
+      await view.locator('#portfolioStudent').selectOption('s1');
+      await view.locator('#annualReviewRead').click();
+      await view.locator('#annualReviewRows tr').first().waitFor({state:'visible'});
+      await page.evaluate(()=>{window.__nativeAssessmentPrint=null;window.print=()=>{const article=document.querySelector('body>#portfolioPrint');window.__nativeAssessmentPrint={text:article?.textContent,isolated:document.body.classList.contains('native-assessment-printing')}}});
+      await view.locator('#annualReviewPrint').click();
+      await wait(page,()=>!!window.__nativeAssessmentPrint);
+      const printed=await page.evaluate(()=>window.__nativeAssessmentPrint);
+      assert.equal(printed.isolated,true);
+      assert.match(printed.text,/NOT official annual report/);
+      assert.equal(await page.locator('body > #portfolioPrint').count(),0);
+      assert.equal(await page.locator('body').evaluate(b=>b.classList.contains('native-assessment-printing')),false);
+     }
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await view.count(),0);
+     console.log('PASS native CDC Assessment verified role, print isolation and unsaved class navigation: '+role);
+    }finally{await page.unroute(pattern,deny)}
+   }
    // All verified school roles may read Manage Exam; only Admin may create.
    // No exam mutation: exercise the actual shared-session module.
    await page.goto(origin+'/exams.html?schoolId='+school.sid);
