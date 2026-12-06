@@ -5,12 +5,12 @@ import {createVerifiedTenantFirestore} from './verified-tenant-firestore.mjs';
 import {prepareV46ReportSnapshot} from './v46-report-snapshot.mjs';
 export async function createV46ReadOnlyBridge({schoolId,auth,db,firestoreApi}){
  if(!auth?.currentUser?.uid||!db||!firestoreApi)throw new Error('Authenticated V47 Firebase services required');
- const {doc,getDoc}=firestoreApi;
- if(typeof doc!=='function'||typeof getDoc!=='function')throw new TypeError('Firestore document methods required');
+ const {doc,getDocFromServer}=firestoreApi;
+ if(typeof doc!=='function'||typeof getDocFromServer!=='function')throw new TypeError('Firestore server document methods required');
  const readDocument=async path=>{
   const segments=path.split('/');
   if(segments.length!==2&&segments.length!==4)throw new Error('Invalid membership path');
-  const snap=await getDoc(doc(db,...segments));
+  const snap=await getDocFromServer(doc(db,...segments));
   return snap.exists()?snap.data():null;
  };
  const context=await createVerifiedTenantContext({schoolId,auth,readDocument});

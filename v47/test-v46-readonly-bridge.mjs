@@ -10,6 +10,8 @@ const firestoreApi={
  query:(path,...constraints)=>({path,constraints}),orderBy:field=>['orderBy',field],documentId:()=> '__name__',limit:n=>['limit',n],startAfter:id=>['startAfter',id],
  getDocs:async query=>({docs:[],path:query.path??query})
 };
+firestoreApi.getDocFromServer=firestoreApi.getDoc;
+await assert.rejects(createV46ReadOnlyBridge({schoolId,auth,db:{},firestoreApi:{...firestoreApi,getDocFromServer:undefined}}),/server document methods/);
 const bridge=await createV46ReadOnlyBridge({schoolId,auth,db:{},firestoreApi});
 assert.equal(bridge.role,'viewer');
 for(const [method,collection] of Object.entries({listStudents:'students',listStaff:'staff',listSubjects:'subjects',listExams:'exams',listAttendance:'attendance',listMarks:'marks',listClasses:'classes',listMarkSettings:'mark_settings',listCertificates:'certificates',listPublicResultExams:'public_result_exams',listPublicResultLookup:'public_result_lookup',listPublicResults:'public_results',listSchoolGallery:'school_gallery',listSchoolPublicBranding:'school_public_branding'})){

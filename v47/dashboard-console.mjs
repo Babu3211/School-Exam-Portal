@@ -639,8 +639,14 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
    current.duties=duties;if(link.getAttribute('href')===salaryStaffHref)current.salaryDraftAssigned=await currentSalaryDraftAssignment(current);if(verified!==current||auth.currentUser?.uid!==current.uid)throw Error('School session changed');lock();
    if(!modulePermitted(current,link)){message('यो काम तपाईंलाई तोकिएको छैन। School Admin सँग सम्पर्क गर्नुहोस्।');return}
   }
-  const school=await readDocument('schools/'+current.schoolId);
-  if(verified!==current||school?.active!==true)throw Error('School inactive');
+  // verifySchoolSession already checked the active school and membership.
+  // Teacher duties involve a further asynchronous lookup: keep the final
+  // school recheck in that path. The child always verifies independently.
+  if(session.role==='teacher'){
+   const school=await readDocument('schools/'+current.schoolId);
+   if(verified!==current||school?.active!==true)throw Error('School inactive');
+  }
+  if(verified!==current||auth.currentUser?.uid!==current.uid)throw Error('School session changed');
   const destination=new URL(link.getAttribute('href'),location.href);
   // Main Marks Entry is role-aware; the destination still verifies membership and duty.
   if(session.role==='teacher'&&destination.origin===location.origin&&destination.pathname.endsWith('/marks-entry.html')&&!destination.hash)destination.pathname=destination.pathname.replace(/marks-entry\.html$/,'teacher-assigned-class.html');

@@ -1629,6 +1629,17 @@ try{
     assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),true);
     console.log('PASS verified school workspace grows and shrinks in the same dashboard, mobile menu reachable');
     console.log('PASS nested Exam link stays in same tab, duplicate standalone heading hidden and mobile menu switches directly to Student Information');
+    // Reports previously had no auto-connect on a dashboard-selected school.
+    await page.locator('#reportsMenu > summary').click();
+    await page.locator('#reportsMenu a[href="./report-preview.html"]').click();
+    await module.locator('#report').waitFor({state:'visible'});
+    await module.locator('#password').waitFor({state:'hidden'});
+    assert.equal(new URL(page.url()).pathname,'/');
+    assert.match(await module.locator('#school').textContent(),new RegExp(school.sid));
+    await wait(page,()=>{const d=document.getElementById('moduleWorkspaceFrame')?.contentDocument;return d&&!d.getElementById('summaryRun').disabled});
+    assert.equal(await module.locator('#counts tr').count(),5);
+    console.log('PASS Reports opens automatically from dashboard, no Connect click, verified school and data controls ready');
+
     await page.locator('#moduleWorkspaceHome').click();
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
     assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
