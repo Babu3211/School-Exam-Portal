@@ -9,6 +9,11 @@ const draft={values:Object.fromEntries(schema.filter(x=>!x.readonly).map(x=>[x.k
 const args={school:{nameEnglish:'<img src=x onerror=alert(1)>',addressEnglish:'Main & School Road'},classNo:'1',term:'1st',students,subjects,draftsBySubject:{english:{s1:draft}},studentId:'s1'};
 const result=renderIemisGradeSheetPrint(args);
 assert.equal(result.ready,true);
+for(const scope of [{academicYear:'2082'},{academicYear:'2083',term:'3rd'}]){
+ const html=renderIemisGradeSheetPrint({...args,...scope}).html;
+ assert.ok(html.includes('<td>English &amp; &lt;Science&gt;</td><td>4</td>'));
+ assert.doesNotMatch(html,/Total Credit Hours/);
+}
 const sheet=previewIemisGradeSheet(args).student;
 const summary=sheet.subjects[0].summary;
 const sourceGrade=summary.totalGrade.grade;

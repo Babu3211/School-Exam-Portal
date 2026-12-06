@@ -61,6 +61,13 @@ for(const klass of ['6','7','8','9','10'])for(const exam of ['1st','2nd','final'
  assert.equal(report.summary.rows[0].gpa,4);
  assert.match(report.ledger.body,/<td>4\.00<\/td><\/tr>/,'Grade Ledger must display the source GPA');
  const sheet=report.printFor('s1');assert.equal(sheet.ready,true);assert.match(sheet.html,/NOT VALID FOR OFFICIAL USE/);
+ const creditForMath=exam==='final'?5:Number(klass)<=8?2.5:1.25;
+ const creditForComputer=exam==='final'?4:2;
+ const creditInSheet=(name,credit)=>sheet.html.includes('<td>'+name+'</td><td>'+credit+'</td>');
+ const compactSheet=klass==='9'&&exam==='1st';
+ assert.ok(creditInSheet('Mathematics',compactSheet?creditForMath.toFixed(2):creditForMath),'Print the selected term credit for mathematics');
+ assert.ok(creditInSheet('Computer Science',compactSheet?creditForComputer.toFixed(2):creditForComputer),'Print the selected term credit for computer');
+ assert.equal(catalog[1].creditHour,5);
  assert.ok(sheet.html.includes((klass==='9'&&exam==='1st'?'Grade Point Average = ':'GPA: ')+report.summary.rows[0].gpa.toFixed(2)));
  assert.ok(sheet.html.includes(exam==='final'?'@page{size:A4 portrait':'@page{size:A5 portrait'));
  if(exam!=='final'){
@@ -99,7 +106,10 @@ for(const klass of ['1','2','3','4','5'])for(const exam of ['1st','2nd','final']
  assert.equal(report.summary.rows[0].gpa,4);
  assert.ok(Math.abs(report.summary.rows[1].gpa-3.6)<1e-9);
  assert.equal(report.previewOnly,true);
- assert.match(report.printFor('s1').html,/NOT VALID FOR OFFICIAL USE/);
+ const sheet=report.printFor('s1').html;
+ assert.match(sheet,/NOT VALID FOR OFFICIAL USE/);
+ assert.ok(sheet.includes('<td>Nepali</td><td>'+(exam==='final'?5:2.5)+'</td>'));
+ if(exam!=='final')assert.ok(sheet.includes('<b>Total Credit Hours</b></td><td>4.50</td>'));
  for(const mutate of [
   a=>a.publications[0].components[1].fullMarks=39,
   a=>a.publications[0].components.push({key:'full',name:'Full Marks',fullMarks:40}),

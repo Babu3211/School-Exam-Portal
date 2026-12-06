@@ -381,6 +381,8 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  assert.equal(result.summary.rows[0].gpa,3.6);assert.equal(result.summary.rows[1].gpa,null);
  assert.ok(result.ledger.body.includes('>Abs</td>'));assert.equal(result.printFor('b').ready,false);
  assert.ok(result.printFor('a').html.includes('400 / 500'));assert.equal(result.publicationAllowed,false);
+ assert.ok(result.printFor('a').html.includes('<td>विद्यालयको विशेष विषय</td><td>2</td>'));
+ assert.equal(subjects[0].creditHour,4);
  console.log('PASS primary configured grade and print: arbitrary saved maxima, derived denominator, bilingual subject, absent row without fabricated GPA');
 }
 
@@ -538,5 +540,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  assert.equal(other.summary.rows[0].gpa,4);
  assert.match(other.printFor('synthetic').html,/Obtained \/ Full/);
  assert.doesNotMatch(other.printFor('synthetic').html,/Credit Hour\(CH\)/);
+ assert.ok(other.printFor('synthetic').html.includes('<td>Mathematics</td><td>5</td>'));
+ assert.doesNotMatch(other.printFor('synthetic').html,/Total Credit Hours/);
  console.log('PASS exact configured Grade IX IEMIS print wiring, effective credits and custom Settings fallback; no publication');
 }
