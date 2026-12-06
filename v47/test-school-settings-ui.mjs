@@ -28,7 +28,7 @@ assert.match(js,/auth\.currentUser\?\.uid!==uid/);
 assert.match(js,/fresh\.role!==session\.role/);
 assert.match(js,/\$\('settings'\)\.hidden=false/);
 assert.match(js,/canEditSchoolProfile\(session\.role\)/);
-assert.match(js,/if\(currentSession\.role!=='school_admin'/);
+assert.match(js,/if\(!active\(\)\|\|currentSession\.role!=='school_admin'/);
 assert.match(js,/api\.runTransaction\(db,async transaction=>/);
 assert.match(js,/transaction\.get\(memberRef/);
 assert.match(js,/member\?\.role!=='school_admin'/);
@@ -40,5 +40,5 @@ assert.doesNotMatch(js,/transaction\.set\(registryRef/,'School registry and IEMI
 assert.doesNotMatch(js,/deleteDoc\(|transaction\.delete\(/,'School profile cannot be deleted');
 assert.match(rules,/collection in \['classes','school_settings'\] && canAdmin\(sid\)/);
 assert.doesNotMatch(rules,/collection in \[[^\]]*'staff'/,'Staff must have separate explicit write rules');
-assert.match(js,/if\(request!==epoch\|\|actor!==current/);
+assert.match(js,/if\(!active\(\)\|\|request!==epoch\|\|actor!==current/);
 console.log('PASS V47 school settings role-gated editor, immutable IEMIS ID, tenant-scoped transactional save and viewer read-only');
