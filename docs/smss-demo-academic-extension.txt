@@ -34,7 +34,7 @@ function profilePanel(){
 function studentsPanel(){
  heading('Student Information','Fictional '+classLabel()+' roster. Use invented names only.');
  const rows=records.map(r=>{const controls=element('div');if(role==='admin'){action('Edit',()=>form(r),controls);action('Delete',()=>{if(records.length<=1)throw Error('कम्तीमा एक नमुना विद्यार्थी राख्नुहोस्।');if(!confirm('नमुना विद्यार्थी हटाउने?'))return;records=records.filter(x=>x.id!==r.id);for(const t of Object.values(academic.termMarks))delete t[r.id];if(selectedStudent===r.id)selectedStudent=records[0].id;published=null;renderPanel()},controls)}return [r.roll,r.id,r.name,activeClass,controls]});
- table(['Roll','Student ID','Student name','Class','Actions'],rows);
+ table(['Roll','Student ID','Student name','Class','Actions'],rows);if(role==='admin')action('Export Students Excel',()=>exportDemoTable('Students',['Roll','Student ID','Student name','Class'],records.map(r=>[r.roll,r.id,r.name,activeClass])));
  if(role==='admin')action('Add Demo Student',()=>form());
  function form(existing){
   heading(existing?'Edit Demo Student':'Add Demo Student',classLabel()+' — local practice');
@@ -47,14 +47,26 @@ function studentsPanel(){
 function staffPanel(){
  heading('Teacher & Staff Information','Sample staff and duty assignments; no real account creation.');
  table(['Staff ID','Name','Assigned duty','Actions'],academic.staff.map(r=>{const controls=element('div');action('Edit',()=>form(r),controls);action('Delete',()=>{if(confirm('नमुना कर्मचारी हटाउने?')){academic.staff=academic.staff.filter(x=>x!==r);renderPanel()}},controls);return[r.id,r.name,r.duty,controls]}));
- action('Add Demo Staff',()=>form());
+ action('Export Staff Excel',()=>exportDemoTable('Staff',['Staff ID','Name','Assigned duty'],academic.staff.map(r=>[r.id,r.name,r.duty])));action('Add Demo Staff',()=>form());
  function form(existing){heading(existing?'Edit Demo Staff':'Add Demo Staff','Use fictional details');const id=textField('Staff ID',existing?.id??'T'+String(academic.staff.length+1).padStart(3,'0'),20),name=textField('Staff name',existing?.name??''),duty=textField('Teaching duty',existing?.duty??'');id.disabled=!!existing;action('Save Demo Staff',()=>{const key=checkedText(id),n=checkedText(name),d=checkedText(duty);if(!/^[A-Za-z0-9_-]+$/.test(key)||academic.staff.some(x=>x!==existing&&x.id===key))throw Error('कर्मचारी ID मिलेन।');if(existing)Object.assign(existing,{name:n,duty:d});else{if(academic.staff.length>=30)throw Error('Demo staff limit 30');academic.staff.push({id:key,name:n,duty:d})}renderPanel();notify('नमुना कर्मचारी सुरक्षित भयो।')});button('Cancel',renderPanel)}
 }
 function subjectPanel(){
- heading('Subject Management & Assessment Settings',classLabel()+' · Sample subject configuration. Full marks 75 theory + 25 internal; no official settings changed.');
- table(['Subject','Theory','Internal','Total'],subjects.map(s=>[s.name,s.theoryFullMarks,s.practicalFullMarks,s.theoryFullMarks+s.practicalFullMarks]));
+ heading('Subject Management & Assessment Settings',classLabel()+' · Sample theory and internal full marks; not certified CDC settings.');
+ const fields=subjects.map((s,i)=>[markInput(s.theoryFullMarks,1000,s.name+' theory full marks'),markInput(s.practicalFullMarks,1000,s.name+' internal full marks')]);
+ table(['Subject','Theory','Internal','Total'],subjects.map((s,i)=>[s.name,...fields[i],s.theoryFullMarks+s.practicalFullMarks]));
+ action('Save Demo Full Marks',()=>{const proposed=fields.map(([a,b],i)=>{if(!a.checkValidity()||!b.checkValidity()||a.valueAsNumber+b.valueAsNumber<=0)throw Error('पूर्णाङ्क मान्य छैन।');return {...subjects[i],theoryFullMarks:a.valueAsNumber,practicalFullMarks:b.valueAsNumber}});
+  // Validate every term in this class. Never truncate or rescale saved scores.
+  for(const list of [records.map(r=>r.marks),...Object.values(academic.termMarks).map(t=>Object.values(t))])for(const marks of list)for(let i=0;i<proposed.length;i++)calculateConfiguredPercentage(proposed[i],marks[i]??{theory:0,practical:0});
+  subjects.splice(0,subjects.length,...proposed);published=null;renderPanel();notify('नमुना पूर्णाङ्क सुरक्षित भयो।');
+ });
  const name=textField('New subject name');
  action('Add Demo Subject',()=>{const n=checkedText(name);if(subjects.length>=10||subjects.some(s=>s.name.toLowerCase()===n.toLowerCase()))throw Error('विषय दोहोरिएको वा Demo सीमा पुगेको छ।');subjects.push({name:n,theoryFullMarks:75,practicalFullMarks:25});for(const r of records)r.marks.push({theory:0,practical:0});for(const term of Object.values(academic.termMarks))for(const marks of Object.values(term))marks.push({theory:0,practical:0});published=null;renderPanel();notify('नमुना विषय थपियो।')});
+}
+function exportDemoTable(name,headers,rows,parent=panel){
+ const blob=excelWorkbook(headers,rows,{sheetName:'DEMO '+name});
+ const url=URL.createObjectURL(blob),a=element('a');
+ a.href=url;a.download='SMSS_DEMO_'+name.replace(/[^A-Za-z0-9]+/g,'_')+'_'+activeClass+'.xlsx';
+ parent.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
 function examPanel(){
  heading('Examinations — Demo','Choose one of the three terms; each term has separate in-memory marks. Current: '+academic.term);
@@ -70,15 +82,15 @@ function usersPanel(){
 }
 function gradeLedgerPanel(){
  heading('Grade Ledger — Demo',academic.term+' 2083 · '+classLabel()+' · Sample grades only.');
- const indices=allowedSubjects();table(['Roll','Student',...indices.map(i=>subjects[i].name)],records.map(r=>[r.roll,r.name,...indices.map(i=>summary(r,i).grade)]));button('Print Demo Ledger',()=>window.print());
+ const indices=allowedSubjects(),headers=['Roll','Student',...indices.map(i=>subjects[i].name)],rows=records.map(r=>[r.roll,r.name,...indices.map(i=>summary(r,i).grade)]);table(headers,rows);action('Export Grade Ledger Excel',()=>exportDemoTable('Grade Ledger',headers,rows));button('Print Demo Ledger',()=>window.print());
 }
 function entryLedgerPanel(){
  heading('Mark Entry Ledger — Demo',academic.term+' 2083 · '+classLabel()+' · Theory / internal / total.');
- const indices=allowedSubjects();const s=select(indices.map(i=>[i,subjects[i].name]),indices[0],()=>draw());s.setAttribute('aria-label','Ledger subject');panel.append(s);const output=element('div',undefined,panel);function draw(){output.replaceChildren();const i=Number(s.value);table(['Roll','Student','Theory / 75','Internal / 25','Total / 100'],records.map(r=>[r.roll,r.name,r.marks[i].theory,r.marks[i].practical,summary(r,i).obtainedMarks]),output)}draw();button('Print Demo Entry Ledger',()=>window.print());
+ const indices=allowedSubjects();const s=select(indices.map(i=>[i,subjects[i].name]),indices[0],()=>draw());s.setAttribute('aria-label','Ledger subject');panel.append(s);const output=element('div',undefined,panel);function draw(){output.replaceChildren();const i=Number(s.value);const s=subjects[i],headers=['Roll','Student','Theory / '+s.theoryFullMarks,'Internal / '+s.practicalFullMarks,'Total / '+(s.theoryFullMarks+s.practicalFullMarks)],rows=records.map(r=>[r.roll,r.name,r.marks[i].theory,r.marks[i].practical,summary(r,i).obtainedMarks]);table(headers,rows,output);action('Export Mark Entry Ledger Excel',()=>exportDemoTable('Mark Entry Ledger',headers,rows),output)}draw();button('Print Demo Entry Ledger',()=>window.print());
 }
 function reportsPanel(){
  heading('Reports — Demo',classLabel()+' · '+academic.term+' 2083 · Sample marks and attendance summary.');
- table(['Student','Average marks','Attendance'],records.map(r=>[r.name,(allowedSubjects().reduce((sum,i)=>sum+summary(r,i).obtainedMarks,0)/allowedSubjects().length).toFixed(2),r.attendance]));button('Print Demo Report',()=>window.print());
+ table(['Student','Average percentage','Attendance'],records.map(r=>[r.name,(allowedSubjects().reduce((sum,i)=>sum+summary(r,i).percentage,0)/allowedSubjects().length).toFixed(2),r.attendance]));button('Print Demo Report',()=>window.print());
 }
 function archivePanel(){
  heading('Certificates & Transcript — Demo','Generate an illustrative certificate; never use as an official document.');
