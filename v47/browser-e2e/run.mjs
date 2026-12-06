@@ -1708,21 +1708,42 @@ try{
     assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
     const questionLink=page.locator('#manageExamMenu a[href="./question-paper.html"]');
     if(!await questionLink.evaluate(el=>el.closest('details').open))await page.locator('#manageExamMenu > summary').click();
+    const routePattern='**/question-paper.html?schoolId=*',denyQuestion=route=>route.abort();
+    await page.route(routePattern,denyQuestion);
+    try{
+     const paint=await questionLink.evaluate(link=>{
+      link.click();const root=document.getElementById('nativeQuestionPaper')?.shadowRoot;
+      return {mounted:!!root,hidden:root?.getElementById('resourceArea').hidden,printDisabled:root?.getElementById('printPractice').disabled};
+     });
+     assert.deepEqual(paint,{mounted:true,hidden:true,printDisabled:true});
+     const question=page.locator('#nativeQuestionPaper');
+     await question.locator('#resourceArea').waitFor({state:'visible'});
+     await question.locator('#grade9GridLibrary details').first().waitFor({state:'visible'});
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     assert.equal(await question.locator('#password').isVisible(),false);
+     assert.equal(await question.locator('#schoolId').inputValue(),school.sid);
+     assert.match(await question.locator('main > .warn').textContent(),/NOT OFFICIAL QUESTION PAPER GENERATION/);
+     await page.setViewportSize({width:390,height:844});
+     assert.equal(await question.locator('#resourceArea').isVisible(),true);
+     await page.setViewportSize({width:1280,height:800});
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await question.count(),0);
+     console.log('PASS native Question Paper immediate shell, verified resources and mobile');
+    }finally{await page.unroute(routePattern,denyQuestion)}
+    // Keep delayed iframe guard and sizing coverage on the still-standalone archive.
+    const archiveLink=page.locator('#verifiedSidebar a[href="./school-archive.html"]').first();
     let releaseChild,requestSeen;
     const childRequested=new Promise(resolve=>{requestSeen=resolve});
     const childRelease=new Promise(resolve=>{releaseChild=resolve});
-    const routePattern='**/question-paper.html?schoolId=*';
+    const archivePattern='**/school-archive.html?schoolId=*';
     const delayChild=async route=>{requestSeen();await childRelease;await route.continue()};
-    await page.route(routePattern,delayChild);
+    await page.route(archivePattern,delayChild);
     try{
-     await questionLink.click();
-     await childRequested;
+     await archiveLink.evaluate(link=>link.click());await childRequested;
      assert.equal(await page.locator('#moduleWorkspaceFrame').evaluate(el=>el.style.visibility),'hidden');
      assert.equal(await page.locator('#moduleWorkspaceFrame').getAttribute('aria-hidden'),'true');
-     assert.match(await page.locator('#moduleWorkspaceStatus').textContent(),/खुल्दैछ/);
-    }finally{releaseChild();await page.unroute(routePattern,delayChild)}
-    await module.locator('#resourceArea').waitFor({state:'visible'});
-    await module.locator('#grade9GridLibrary details').first().waitFor({state:'visible'});
+    }finally{releaseChild();await page.unroute(archivePattern,delayChild)}
+    await module.locator('#certificates').waitFor({state:'visible'});
     await page.setViewportSize({width:390,height:844});
     await wait(page,()=>{const f=document.getElementById('moduleWorkspaceFrame');return !!f.style.height&&Math.abs(parseFloat(f.style.height)-Math.max(340,f.contentDocument.body.getBoundingClientRect().height+2))<30;});
     const baselineHeight=await page.locator('#moduleWorkspaceFrame').evaluate(el=>parseFloat(el.style.height));
@@ -1732,12 +1753,6 @@ try{
     await module.locator('#workspaceSizeProbe').evaluate(el=>el.remove());
     await wait(page,base=>parseFloat(document.getElementById('moduleWorkspaceFrame').style.height)<base+150,baselineHeight);
     await page.setViewportSize({width:1280,height:800});
-
-    await module.locator('#grade9GridLibrary details').first().waitFor({state:'visible'});
-    assert.equal(await page.locator('#moduleWorkspaceFrame').evaluate(el=>el.style.visibility),'visible');
-    await module.locator('#password').waitFor({state:'hidden'});
-    assert.equal(await module.locator('#schoolId').inputValue(),school.sid);
-    assert.match(await module.locator('main > .warn').textContent(),/NOT OFFICIAL QUESTION PAPER GENERATION/);
     await page.locator('#moduleWorkspaceHome').click();
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
     console.log('PASS Admin Marks Entry, School Profile and read-only Question Paper Resources in persistent dashboard, duplicate login hidden and Home clears child');
@@ -1848,6 +1863,46 @@ try{
      await page.locator('#moduleWorkspaceHome').click();
      assert.equal(await view.count(),0);
      console.log('PASS native Staff management and scoped controls: '+role);
+    }finally{await page.unroute(pattern,deny)}
+   }
+   if(role==='school_admin'){
+    const pattern='**/teacher-draft-review.html?schoolId=*',deny=route=>route.abort();
+    await page.route(pattern,deny);
+    try{
+     const paint=await page.locator('#verifiedSidebar a[href="./teacher-draft-review.html"]').first().evaluate(link=>{
+      link.click();const root=document.getElementById('nativeTeacherDraftReview')?.shadowRoot;
+      return {mounted:!!root,hidden:root?.getElementById('reviewArea').hidden,copyDisabled:root?.getElementById('copyDraft').disabled};
+     });
+     assert.deepEqual(paint,{mounted:true,hidden:true,copyDisabled:true});
+     const review=page.locator('#nativeTeacherDraftReview');
+     await review.locator('#reviewArea').waitFor({state:'visible'});
+     assert.equal(await review.locator('#schoolId').inputValue(),school.sid);
+     assert.equal(await review.locator('#copyDraft').isDisabled(),true);
+     assert.equal(await review.locator('#approveMatchingDraft').isDisabled(),true);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await review.count(),0);
+     console.log('PASS native Teacher Draft Review verified Admin scope and guarded transfer');
+    }finally{await page.unroute(pattern,deny)}
+   }
+   if(role==='school_admin'||role==='viewer'){
+    const pattern='**/records.html?schoolId=*',deny=route=>route.abort();
+    await page.route(pattern,deny);
+    try{
+     const paint=await page.locator('a[data-school-module][href="./records.html"]').first().evaluate(link=>{
+      link.click();const root=document.getElementById('nativeSchoolRecords')?.shadowRoot;
+      return {mounted:!!root,hidden:root?.getElementById('recordsArea').hidden,rows:root?.getElementById('records').children.length};
+     });
+     assert.deepEqual(paint,{mounted:true,hidden:true,rows:0});
+     const records=page.locator('#nativeSchoolRecords');
+     await records.locator('#recordsArea').waitFor({state:'visible'});
+     await records.locator('#message').filter({hasText:'हेर्न मात्र मिल्ने अभिलेख लोड भए'}).waitFor({state:'visible'});
+     assert.equal(await records.locator('#schoolId').inputValue(),school.sid);
+     assert.equal(await records.locator('#password').isVisible(),false);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await records.count(),0);
+     console.log('PASS native read-only School Records: '+role);
     }finally{await page.unroute(pattern,deny)}
    }
    // All verified school roles may read Manage Exam; only Admin may create.
@@ -2119,7 +2174,7 @@ try{
    const link=teacher.page.locator('#manageExamMenu a[href="./question-paper.html"]');
    if(!await link.evaluate(el=>el.closest('details').open))await teacher.page.locator('#manageExamMenu > summary').click();
    await link.click();
-   const q=teacher.page.frameLocator('#moduleWorkspaceFrame');
+   const q=teacher.page.locator('#nativeQuestionPaper');
    await q.locator('#resourceArea').waitFor({state:'visible'});
    assert.deepEqual(await q.locator('#grade9CurriculumSubject option:not([disabled])').evaluateAll(a=>a.map(o=>o.value)),['science']);
    assert.equal(await q.locator('#mathPracticeArea').isVisible(),false);

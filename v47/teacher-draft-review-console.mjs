@@ -12,10 +12,12 @@ import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {teacherDraftReviewExcel} from './teacher-draft-review-excel.mjs';
 import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
-const $=id=>document.getElementById(id);
-const requestedSchool=new URL(location.href).searchParams.get('schoolId');
+export function mountTeacherDraftReview({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,isCurrent=()=>true}={}){
+let disposed=false,unsubscribe=null,connecting=false;
+const active=()=>!disposed&&isCurrent();
+const $=id=>root.getElementById(id);
 let auth,authSdk,db,api,actor=null,schoolId=null,epoch=0,busy=false,requestId=0,verifiedSelection=null,verifiedRevision=null,verifiedReview=null;
-const status=msg=>{$('loginStatus').textContent=msg};
+const status=msg=>{if(active())$('loginStatus').textContent=msg};
 let assignmentRequest=0,reviewAssignments=[],matchingAdminRevision=null;
 function clearAssignmentIdentity(){$('teacherUid').value='';$('subjectId').value='';}
 function clearAssignmentChoices(){assignmentRequest++;reviewAssignments=[];clearAssignmentIdentity();$('reviewAssignment').replaceChildren(new Option('Select an assignment',''));$('reviewAssignment').disabled=true;$('assignmentStatus').textContent='';}
@@ -34,16 +36,19 @@ const readDocument=async path=>{
  return snap.exists()?snap.data():null;
 };
 async function reverifyAdmin(uid,id){
+ if(!active()||(connection&&(id!==requestedSchool||expectedRole!=='school_admin')))throw Error('School Admin scope changed');
  const session=await verifySchoolSession({schoolId:id,uid,readDocument});
- if(auth?.currentUser?.uid!==uid||session.role!=='school_admin')
+ if(!active()||auth?.currentUser?.uid!==uid||session.role!=='school_admin')
   throw Error('Active School Admin membership required');
 }
 $('connect').onclick=async()=>{
- if(auth)return;
+ if(!active()||auth||connecting)return;connecting=true;
  $('connect').disabled=true;
  try{
-  ({auth,authSdk,db,api}=await connectSchoolFirebase());
-  authSdk.onAuthStateChanged(auth,user=>{
+  const connected=connection??await connectSchoolFirebase();if(!active())return;
+  ({auth,authSdk,db,api}=connected);
+  unsubscribe=authSdk.onAuthStateChanged(auth,user=>{
+   if(!active())return;
    if(actor&&user?.uid!==actor.uid){clearSession();status('Login परिवर्तन भयो। फेरि लगइन गर्नुहोस्।')}
   });
   $('login').disabled=false;
@@ -51,25 +56,27 @@ $('connect').onclick=async()=>{
   if(requestedSchool){
    $('schoolId').value=validateSchoolId(requestedSchool);
    $('adminBack').href='./school-admin.html?schoolId='+encodeURIComponent(requestedSchool);
-   if(auth.currentUser)queueMicrotask(()=>$('login').click());
+   if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()});
   }
- }catch(e){$('connect').disabled=false;status('जडान असफल: '+neError(e))}
+ }catch(e){$('connect').disabled=false;status('जडान असफल: '+neError(e))}finally{connecting=false}
 };
 $('login').onclick=async()=>{
- if(busy||!auth)return;
+ if(!active()||busy||!auth)return;
  busy=true;clearSession();const current=epoch;
  $('login').disabled=true;
  try{
   const id=validateSchoolId($('schoolId').value.trim());
   const existing=!!auth.currentUser;
+  if(connection&&(!existing||id!==requestedSchool||expectedRole!=='school_admin'))throw Error('Dashboard Admin scope changed');
+  if(existing&&!await enforceSchoolIdle(auth,authSdk))throw Error('School session expired');
   const user=existing?auth.currentUser:(await authSdk.signInWithEmailAndPassword(
    auth,$('email').value,$('password').value)).user;
   $('password').value='';
-  if(current!==epoch)throw Error('Login changed');
+  if(!active()||current!==epoch)throw Error('Login changed');
   await reverifyAdmin(user.uid,id);
-  if(current!==epoch||id!==$('schoolId').value.trim())throw Error('School selection changed');
+  if(!active()||current!==epoch||id!==$('schoolId').value.trim())throw Error('School selection changed');
   actor={uid:user.uid,role:'school_admin',active:true,schoolId:id};
-  schoolId=id;$('schoolId').disabled=true;if(!existing)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
+  schoolId=id;$('schoolId').disabled=true;if(!existing)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>active()&&actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
   $('reviewArea').hidden=false;$('logout').disabled=false;
   $('adminBack').href='./school-admin.html?schoolId='+encodeURIComponent(id);
   status('विद्यालयको School Admin प्रमाणित भयो: '+id+'. Reviews are read-only.');
@@ -78,7 +85,7 @@ $('login').onclick=async()=>{
  }finally{busy=false;$('login').disabled=!auth}
 };
 $('logout').onclick=async()=>{
- if(busy)return;
+ if(!active()||busy||connection)return;
  clearSession();
  try{if(auth)await authSdk.signOut(auth);status('सफलतापूर्वक लगआउट भयो।')}catch(e){status('लगआउट असफल: '+neError(e))}
 };
@@ -268,4 +275,7 @@ $('approveMatchingDraft').onclick=async()=>{
  }catch(e){if(current===epoch&&request===requestId){matchingAdminRevision=null;show('निजी समीक्षा पुष्टि भएन। Draft पुनः जाँच्नुहोस्। '+neError(e));}}
  finally{busy=false;$('review').disabled=!actor;$('exportDraft').disabled=!verifiedReview;$('approveMatchingDraft').disabled=!actor||matchingAdminRevision===null;}
 };
-if(requestedSchool)queueMicrotask(()=>$('connect').click());
+if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
+return ()=>{if(disposed)return;disposed=true;epoch++;requestId++;assignmentRequest++;actor=null;schoolId=null;verifiedSelection=null;verifiedRevision=null;verifiedReview=null;reviewAssignments=[];matchingAdminRevision=null;unsubscribe?.();};
+}
+if(location.pathname.endsWith('/teacher-draft-review.html'))mountTeacherDraftReview();

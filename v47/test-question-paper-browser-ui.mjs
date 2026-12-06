@@ -40,7 +40,7 @@ console.log('PASS V47 read-only school-verified CDC sources/practice question pa
 assert.match(js,/\$\('grade9CurriculumMarks'\)\.oninput=\(\)=>\{[^}]*refreshGrade9Capacity\(\)/,'Recheck attainable marks on every full-mark input change');
 console.log('PASS Grade 9 capacity refresh wired to full-mark input');
 
-assert.match(js,/if\(auth\.currentUser\)queueMicrotask\(\(\)=>\$\('login'\)\.click\(\)\)/);
+assert.match(js,/if\(auth\.currentUser\)queueMicrotask\(\(\)=>\{if\(active\(\)\)\$\('login'\)\.click\(\)\}\)/);
 assert.match(js,/if\(loading\|\|busy\|\|!actor\|\|actor\.role==='viewer'\|\|!permits\(grade,'science'\)\)return;/);
 
 const {practiceKey,verifiedGrant}=await import('./question-practice-duty.mjs');
@@ -54,3 +54,8 @@ assert.equal(practiceKey(9,'OPT.II COMPUTER SCIENCE (3031)'),'computer');
 assert.equal(practiceKey(9,'Unknown Science'),null);
 assert.match(js,/verifyAgain\(request,member,paperScope\(selected\)\)/);
 console.log('PASS exact teacher practice duty and subject alias guards');
+
+assert.match(js,/connection\?\?await connectSchoolFirebase\(\)/);
+assert.match(js,/expectedRole&&access.role!==expectedRole/);
+assert.match(js,/!fresh&&!await enforceSchoolIdle\(auth,authSdk\)/);
+assert.match(js,/unsubscribe\?\.\(\)/);
