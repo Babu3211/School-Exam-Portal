@@ -1,0 +1,87 @@
+import {ConfiguredV46Grid,configuredGridSchema,assertDistinctGridSubjects,gridTerms} from './configured-v46-entry-grid.mjs';
+import {orderV46SubjectRows} from './v46-subject-order.mjs';
+import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
+import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
+import {loadDisplayClassRoster} from './draft-roster-source.mjs';
+import {readElectiveSubjectRoster,selectSubjectDraftRoster,subjectDraftLoadedContext} from './elective-roster-display.mjs';
+import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
+import {completeClassDraftId} from './complete-class-draft-document.mjs';
+import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
+import {verifySchoolSession} from './verified-school-session.mjs';
+import {enforceSchoolIdle} from './school-firebase-client.mjs';
+import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
+import {studentDisplayName} from './student-display-name.mjs';
+import {neError} from './nepali-feedback.mjs';
+
+export function mountV46GridWorkspace({root,connection,member,isCurrent}){
+ if(member.role!=='school_admin')return ()=>{};
+ const {db,api,auth,authSdk}=connection,schoolId=member.schoolId;
+ const actor={uid:member.uid,schoolId,role:'school_admin',active:true};
+ const $=id=>root.getElementById(id),doc=$('work').ownerDocument;
+ const panel=doc.createElement('section');
+ panel.innerHTML='<h3>IEMIS Mark Entry (All Subjects in One Ledger)</h3><p>कक्षा र Term छान्नुहोस्। सबै विषयको एउटै तालिका; एक पटकमा एउटा पूरा विषयको Draft Save गर्न मिल्छ। आधिकारिक प्रकाशन बन्द छ।</p><button type="button" id="v46GridLoad">Show Students — IEMIS Grid</button><label>Search Students <input type="search" id="v46GridSearch" placeholder="Name or roll number"></label><p id="v46GridStatus" role="status" aria-live="polite"></p><div id="v46GridBody"></div><button type="button" id="v46GridSave" disabled>Save Subject Draft (Not Published)</button>';
+ $('classSaveArea').before(panel);
+ const body=$('v46GridBody'),load=$('v46GridLoad'),save=$('v46GridSave'),search=$('v46GridSearch'),status=$('v46GridStatus');
+ let grid=null,seq=0,busy=false,disposed=false;
+ const clear=()=>{seq++;grid?.destroy();grid=null;save.disabled=true;search.value='';};
+ const filters=[$('schoolClass'),$('term')];
+ const changed=()=>{clear();status.textContent='कक्षा वा Term परिवर्तन भयो। फेरि Show Students थिच्नुहोस्।';};
+ for(const f of filters)f.addEventListener('change',changed);
+ const verify=async check=>{
+  check();if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');
+  const verified=await verifySchoolSession({schoolId,uid:actor.uid,readDocument:async path=>{const s=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return s.exists()?s.data():null}});
+  check();if(verified.role!=='school_admin')throw Error('School Admin required');
+ };
+ const scopeCheck=(n,classId,examId)=>()=>{if(disposed||!isCurrent()||seq!==n||auth.currentUser?.uid!==actor.uid||$('work').hidden||$('schoolClass').value!==classId||$('term').value!==examId)throw Error('School or selected class changed')};
+ function setBusy(value){busy=value;load.disabled=value;save.disabled=value||!grid;body.inert=value}
+ load.onclick=async()=>{
+  if(busy||disposed)return;
+  if(grid&&[...grid.drafts.values()].some(d=>d.dirty)&&!window.confirm('असुरक्षित सम्पादन हटाएर पुनः लोड गर्ने?'))return;
+  clear();const n=seq,classId=$('schoolClass').value,examId=$('term').value,check=scopeCheck(n,classId,examId);setBusy(true);
+  try{
+   if(!/^(?:[1-9]|10)$/.test(classId)||!Object.hasOwn(gridTerms,examId))throw Error('IEMIS grid supports Classes 1–10 and four terms; use subject entry otherwise');
+   status.textContent='विद्यार्थी, विषय र Settings लोड हुँदैछन्…';await verify(check);
+   const subjects=(await readSchoolSubjectCatalog({db,api,actor,schoolId,schoolClass:classId,assertCurrent:check})).map(s=>({...s,schoolId,class:classId}));
+   const inventory=await readConfiguredSubjectScope({db,api,schoolId,classId,examId,assertCurrent:check,subjects});check();
+   const roster=await loadDisplayClassRoster({db,api,actor,schoolId,classId});check();
+   if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in roster');
+   const scopes=[],skipped=[];
+   for(const sub of orderV46SubjectRows(inventory.subjects,classId)){
+    const context={schoolId,classId,subjectId:sub.id,examId},settingsId=completeClassDraftId(context);
+    const settings={...inventory.settings.find(x=>x.subjectId===sub.id),settingsId};
+    let schema;try{schema=configuredGridSchema({...context,settings})}catch{skipped.push(sub.name);continue}
+    const elective=await readElectiveSubjectRoster({db,api,actor,schoolId,classId,subjectId:sub.id,expectedStudentIds:roster.studentIds,assertCurrent:check});check();
+    if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready')){skipped.push(sub.name);continue}
+    const scoped=selectSubjectDraftRoster(roster,elective);
+    const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'class_mark_drafts',settingsId));check();
+    const restored=snap.exists()?verifyStoredCompleteClassDraft({...context,settings,expectedStudentIds:scoped.studentIds,stored:snap.data()}):null;
+    scopes.push({name:sub.name,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map((restored?.entries??[]).map(row=>[row.studentId,row])),revision:restored?.revision??0});
+   }
+   if(!scopes.length)throw Error('No compatible configured subjects; use subject-specific entry');
+   assertDistinctGridSubjects(scopes);await verify(check);check();
+   if(roster.count*scopes.length>12000)throw Error('Class grid too large; use subject-specific entry');
+   const students=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{numeric:true,sensitivity:'base'})||a.id.localeCompare(b.id)).map(s=>({...s,studentNameEnglish:studentDisplayName(s)}));
+   const applicable=(student,name)=>scopes.find(s=>s.name===name)?.studentIds.includes(student.id)===true;
+   grid=new ConfiguredV46Grid(body,{classNo,term:gridTerms[examId],examId,students,subjects:scopes.map(s=>s.name),scopes,records:[],canView:applicable,canEdit:(student,name)=>!disposed&&isCurrent()&&auth.currentUser?.uid===actor.uid&&applicable(student,name),message:s=>{status.textContent=s}});
+   grid.selectedSubjects.add(0);grid.render();
+   status.textContent=roster.count+' विद्यार्थी / '+scopes.length+' विषय। All वा विषयको checkbox छान्नुहोस्। '+(inventory.unconfiguredCount?'Settings नभएका '+inventory.unconfiguredCount+' विषय। ':'')+(skipped.length?'छुट्टै विषय फाराम चाहिने: '+skipped.join(', ')+'. ':'')+'पुराना V46 अङ्क ल्याउन विद्यमान Fill from Saved V46 Marks प्रयोग गर्नुहोस्।';
+  }catch(e){if(n===seq&&!disposed){clear();status.textContent='IEMIS Grid खोल्न सकिएन: '+neError(e)}}
+  finally{setBusy(false)}
+ };
+ search.oninput=()=>grid?.filter(search.value);
+ save.onclick=async()=>{
+  if(busy||!grid||disposed)return;const current=grid,n=seq,classId=$('schoolClass').value,examId=$('term').value,check=scopeCheck(n,classId,examId);
+  let plan;try{check();plan=grid.prepareSubject()}catch(e){status.textContent=neError(e);return}
+  if(!window.confirm(plan.scope.name+' को पूरा विषय Draft मात्र सुरक्षित गर्ने? नतिजा प्रकाशित हुँदैन।'))return;
+  setBusy(true);current.busy=true;
+  try{await verify(check);const s=plan.scope;
+   const result=await saveVerifiedCompleteClassDraft({db,api,auth,actor,...s.context,drafts:plan.drafts,expectedRevision:s.revision,loadedContext:s.loadedContext,assertCurrent:check});check();
+   if(result.rosterReverified!==true)throw Error('Saved revision verification incomplete; reload first');
+   s.revision=result.revision;
+   for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
+   status.textContent=s.name+' — '+result.rosterCount+' विद्यार्थीको Draft Revision '+result.revision+' सुरक्षित भयो। आधिकारिक प्रकाशन गरिएको छैन।';
+  }catch(e){if(n===seq&&!disposed){clear();status.textContent='Save स्थिति पुष्टि गर्न कक्षा पुनः लोड गर्नुहोस्। '+neError(e)}}
+  finally{current.busy=false;setBusy(false)}
+ };
+ return ()=>{disposed=true;clear();for(const f of filters)f.removeEventListener('change',changed);panel.remove()};
+}
