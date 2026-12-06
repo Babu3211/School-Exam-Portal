@@ -35,6 +35,20 @@ export const ARCHIVE_CERTIFICATE_STYLE=`
 @media screen and (max-width:600px){.certificate.archive-landscape{padding:23px 17px;aspect-ratio:auto}.archive-watermarks{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(18,minmax(0,1fr));inset:18px}.archive-brand-line{grid-template-columns:42px minmax(0,1fr) 0;gap:4px}.archive-landscape .archive-title{font-size:15px;width:95%}.archive-landscape .archive-school{font-size:19px}.archive-logo-watermark{width:65%;left:17.5%}}
 @media print{.certificate.archive-landscape{border:2mm double #103c81;outline-offset:-3mm;padding:12mm;min-height:174mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}.archive-ornament{inset:3mm;width:calc(100% - 6mm);height:calc(100% - 6mm)}.archive-watermarks{inset:7mm}.archive-brand-line{min-height:22mm}.archive-logo{max-width:24mm;max-height:24mm}.archive-landscape .archive-school{font-size:24pt}.archive-landscape .archive-title{font-size:18pt;padding:2mm 4mm}}
 
+/* Fixed reference-style certificate narrative and record metadata. */
+.archive-landscape .archive-narrative{font-size:clamp(14px,1.75vw,21px);line-height:1.58;color:#182439;font-style:italic;margin:0 0 9px;text-align:justify}
+.archive-landscape .archive-narrative p{margin:0 0 8px}
+.archive-landscape .archive-inline-value{font-weight:700;font-style:normal;border-bottom:1px solid #32496d;padding:0 5px;color:#111c2e;white-space:pre-wrap;overflow-wrap:anywhere}
+.archive-landscape .archive-metadata{display:grid;grid-template-columns:1fr 1fr;gap:3px 18px;font-size:clamp(12px,1.4vw,17px);margin:4px 0}
+.archive-landscape .archive-metadata p{margin:0}
+.archive-landscape .archive-metadata strong{color:#142e5d}
+.archive-landscape .archive-signatures{display:flex;justify-content:space-between;gap:20px;margin:22px 0 4px;text-align:center;font-size:clamp(13px,1.6vw,18px);font-weight:bold}
+.archive-landscape .archive-signatures span{display:block;width:24%;min-width:85px;border-top:1px solid #143f82;padding-top:4px}
+.archive-landscape .archive-record-limit{font:11px/1.4 system-ui,sans-serif;color:#34517d;margin:2px 0 0}
+.archive-landscape .archive-remarks{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.9em;text-align:left}
+@media screen and (max-width:600px){.archive-landscape .archive-narrative{text-align:left;font-size:14px}.archive-landscape .archive-metadata{grid-template-columns:1fr}.archive-landscape .archive-signatures{margin-top:18px}}
+@media print{.archive-landscape .archive-narrative{font-size:13pt;line-height:1.45;margin:0 0 2mm}.archive-landscape .archive-narrative p{margin:0 0 2mm}.archive-landscape .archive-metadata{font-size:10.5pt;gap:1mm 5mm}.archive-landscape .archive-signatures{margin:7mm 0 1mm;font-size:11pt}.archive-landscape .archive-record-limit{font-size:8pt}.archive-landscape .archive-title{margin:2mm auto 4mm}.archive-landscape .archive-copy-notice{margin:2mm 0 0;padding-top:1mm}}
+
 `;
 export function renderArchivedCertificate(article,school,record){
  const doc=article.ownerDocument;
@@ -61,8 +75,20 @@ export function renderArchivedCertificate(article,school,record){
  if(safeLogo)brand.append(logo('archive-logo','School logo'));brand.append(brandText);header.append(brand);
  const watermarkLogo=safeLogo?logo('archive-logo-watermark',''):null;if(watermarkLogo)watermarkLogo.setAttribute('aria-hidden','true');
  header.append(make('h3','archive-title',record.certificateType));
- const fields=make('div','archive-fields');
- const field=(label,value,wide=false)=>{if(!value)return;const row=make('p','archive-field'+(wide?' archive-field-wide':''));row.append(make('span','archive-field-label',label+':'),make('span','archive-field-value',value));fields.append(row)};
- field('Student Name',record.studentName,true);field('Parent / Guardian',record.fatherName||record.guardianName,true);field('Class',record.className);field('Academic Year',record.academicYear);field('Certificate No.',record.certificateNumber);field('Date of Issue',record.issueDate);field('Remarks',record.remarks,true);
- article.append(watermarks,svg);if(watermarkLogo)article.append(watermarkLogo);article.append(header,fields,make('p','archive-copy-notice','ARCHIVED RECORD COPY — original signature and school seal not reproduced.'));
+ const narrative=make('div','archive-narrative');
+ const value=v=>typeof v==='string'&&v.trim()?v:'Not recorded';
+ const para=parts=>{const p=make('p','');for(const part of parts){if(typeof part==='string')p.append(doc.createTextNode(part));else p.append(make('strong','archive-inline-value',value(part.value)))}narrative.append(p);return p};
+ const v=x=>({value:x});
+ const parents=[record.fatherName,record.guardianName].filter((x,i,all)=>typeof x==='string'&&x.trim()&&all.indexOf(x)===i).join(' / ');
+ // The archived certificate proves only its recorded fields, not new exam or conduct findings.
+ para(['This is to certify that ',v(record.studentName),', son/daughter of Mr/Ms ',v(parents),', an inhabitant of ',v(record.address),', is recorded as a bona fide student of this school in Grade ',v(record.className),', during the academic year ',v(record.academicYear),'.']);
+ para(['According to the record of this school, his/her date of birth is ',v(record.dob),'.']);
+ const limit=make('p','archive-record-limit','Examination completion, GPA, registration number, symbol number and moral character are not separately verified in this archived record.');
+ if(record.remarks){const remarks=make('p','archive-remarks');remarks.append(make('strong','','Remarks: '),doc.createTextNode(record.remarks));narrative.append(remarks)}
+ const metadata=make('div','archive-metadata');
+ const meta=(label,x)=>{const p=make('p','');p.append(make('strong','',label+': '),doc.createTextNode(value(x)));metadata.append(p)};
+ meta('Certificate No.',record.certificateNumber);meta('Date of Issue',record.issueDate);
+ meta('Registration No.','');meta('Symbol No.','');
+ const signatures=make('div','archive-signatures');signatures.append(make('span','','Checked by'),make('span','','Principal'));
+ article.append(watermarks,svg);if(watermarkLogo)article.append(watermarkLogo);article.append(header,narrative,metadata,limit,signatures,make('p','archive-copy-notice','ARCHIVED RECORD COPY — original signature and school seal not reproduced.'));
 }

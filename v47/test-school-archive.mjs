@@ -10,6 +10,7 @@ const snap=p=>({id:p.split('/').at(-1),ref:{path:p},exists:()=>data.has(p),data:
 const api={doc:(_, ...p)=>p.join('/'),collection:(_, ...p)=>p.join('/'),orderBy:x=>x,limit:x=>x,query:(path,...opts)=>path,getDocFromServer:async p=>snap(p),getDocsFromServer:async p=>({docs:[...data.keys()].filter(k=>k.startsWith(p+'/')&&!k.slice(p.length+1).includes('/')).map(snap)})};
 const args={db:{},api,auth:{currentUser:{uid}},schoolId,assertCurrent:()=>{}};
 for(const role of ['viewer','school_admin']){member.role=role;const r=await loadSchoolArchive(args);assert.equal(r.certificates.length,1);assert.deepEqual(r.photos,[photo]);assert.equal(r.readOnly,true)}
+cert.address='Synthetic municipality';cert.dob='2070-01-01';const original=await loadSchoolArchive(args);assert.equal(original.certificates[0].address,cert.address);assert.equal(original.certificates[0].dob,cert.dob);delete cert.address;delete cert.dob;
 member.role='viewer';await assert.rejects(loadSchoolArchive({...args,expectedRole:'school_admin'}),/membership changed/);
 assert.equal((await loadSchoolArchive({...args,expectedRole:'viewer'})).readOnly,true);
 member.role='teacher';await assert.rejects(loadSchoolArchive(args),/Admin or Viewer/);member.role='viewer';
@@ -48,6 +49,10 @@ assert.match(layout,/i<36/);
 assert.match(layout,/ARCHIVED RECORD COPY/);
 assert.match(layout,/archive-logo-watermark/);
 assert.match(layout,/archive-ornament/);
+assert.match(layout,/This is to certify that/);
+assert.match(layout,/not separately verified in this archived record/);
+assert.match(layout,/archive-signatures/);
+assert.doesNotMatch(layout,/Gandaki Boarding School|SUJATA PARIYAR|784410030117/);
 assert.match(layout,/school\.schoolLogo/);
 assert.doesNotMatch(layout,/innerHTML|setDoc|addDoc|updateDoc|deleteDoc/);
 assert.match(native,/size:A4 landscape/);
