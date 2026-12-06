@@ -29,7 +29,7 @@ export async function resetNativeDemo({db,now=Date.now()}){
  for(const collection of await root.listCollections())await db.recursiveDelete(collection);
  const batch=db.batch();
  batch.set(root.collection('members').doc(DEMO.uid),{uid:DEMO.uid,schoolId:DEMO.schoolId,role:'school_admin',active:true});
- for(const grade of ['1','4','6','9','10']){
+ for(const grade of ['ECD','LKG','UKG',...Array.from({length:12},(_,i)=>String(i+1))]){
   for(let n=1;n<=3;n++)batch.set(root.collection('students').doc('demo-'+grade+'-'+n),{schoolId:DEMO.schoolId,class:grade,active:true,nameEnglish:'Demo Class '+grade+' Student '+n,roll:String(n)});
   batch.set(root.collection('subjects').doc('demo-math-'+grade),{schoolId:DEMO.schoolId,class:grade,name:'Mathematics',creditHour:4,active:true});
  }
