@@ -1589,6 +1589,16 @@ try{
     const marks=page.locator('#nativeMarksEntry');
     const module=page.frameLocator('#moduleWorkspaceFrame');
     await marks.locator('#work').waitFor({state:'visible'});
+    assert.equal(await marks.locator('#term').inputValue(),'1st');
+    assert.equal(await marks.locator('#schoolClass').inputValue(),'1');
+    assert.equal(await marks.locator('#loadClassMarks').textContent(),'Show Students');
+    assert.equal(await marks.locator('#classSaveArea').isVisible(),true);
+    assert.equal(await marks.locator('#settingsCreateArea').isVisible(),false);
+    assert.equal(await marks.locator('#theory').isVisible(),false);
+    assert.equal(await marks.locator('#saveClassDraft').isDisabled(),true);
+    assert.equal(await marks.locator('#saveClassMarks').isDisabled(),true);
+    assert.equal(await marks.locator('#password').isVisible(),false);
+
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
     await page.unroute('**/marks-entry.html?schoolId=*',denyMarksPage);
     console.log('PASS native Admin Marks Entry immediate render with raw save disabled');
@@ -1842,6 +1852,11 @@ try{
       assert.deepEqual(paint,{route,hidden:true,printDisabled:true,exportDisabled:true});
       const view=page.locator('#nativeGradeReport');
       await view.locator('#reportArea').waitFor({state:'visible'});
+      assert.equal(await view.locator('#load').isVisible(),true);
+      assert.equal(await view.locator('#historicalReference').isVisible(),true);
+      assert.equal(await view.locator('#reportSource').isVisible(),true);
+      if(route==='grade-sheet')assert.equal(await view.locator('#layoutSampleArea').isVisible(),false);
+
       assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
       assert.match(await view.locator('#verifiedLabel').textContent(),new RegExp(' · '+role+'$'));
       for(const source of ['draft','reviewedDraft','configuredDraft','configuredGradeDraft']){
