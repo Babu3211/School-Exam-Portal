@@ -56,7 +56,7 @@ try{
  ];
  for(const sample of cases){
   const school={schoolName:sample.schoolName,schoolAddress:'Municipality, District, Nepal',schoolLogo:sample.schoolLogo};
-  const record={certificateType:sample.certificateType,studentName:'Synthetic Student Example',fatherName:'Synthetic Guardian',className:'10',academicYear:'2083',certificateNumber:'TEST-2083-001',issueDate:'2083-08-20',remarks:'Archived synthetic record for layout verification only.'};
+  const record={certificateType:sample.certificateType,studentName:'Synthetic Student Example',fatherName:'Synthetic Guardian',className:'10',academicYear:'2083',certificateNumber:'TEST-2083-001',issueDate:'2083-08-20',address:'Synthetic Municipality, Nepal',dob:'2070-01-01',remarks:'Archived synthetic record for layout verification only.'};
   await page.setViewportSize({width:1200,height:1000});
   await page.setContent('<!doctype html><html><head><style>@page{size:A4 landscape;margin:10mm}body{margin:0}'+ARCHIVE_CERTIFICATE_STYLE+'</style></head><body><article id="cert" class="certificate"></article></body></html>');
   await page.evaluate(({render,school,record})=>{const fn=new Function('return ('+render+')')();fn(document.getElementById('cert'),school,record)},{render:renderArchivedCertificate.toString(),school,record});
@@ -72,6 +72,8 @@ try{
   assert.equal(await page.locator('.archive-logo').count(),school.schoolLogo?1:0);
   assert.equal(await page.locator('.archive-logo-watermark').count(),school.schoolLogo?1:0);
   assert.equal(await page.locator('.archive-ornament').count(),1);
+  const narrative=await page.locator('.archive-narrative').textContent();assert.match(narrative,/This is to certify that Synthetic Student Example/);assert.match(narrative,/Synthetic Municipality, Nepal/);assert.match(narrative,/2070-01-01/);
+  assert.match(await page.locator('.archive-record-limit').textContent(),/not separately verified/);assert.equal(await page.locator('.archive-signatures span').count(),2);assert.match(await page.locator('.archive-metadata').textContent(),/Registration No\.: Not recorded/);
   const pdf=await page.pdf({preferCSSPageSize:true,printBackground:true});
   const pdfBody=pdf.toString('latin1');
   assert.equal((pdfBody.match(/\/Type\s*\/Page\b/g)||[]).length,1,'Exactly one physical certificate PDF page');

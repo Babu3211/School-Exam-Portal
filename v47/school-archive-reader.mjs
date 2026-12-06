@@ -28,8 +28,8 @@ export async function loadSchoolArchive({db,api,auth,schoolId,assertCurrent,expe
  const [certs,parts,profile,school]=await Promise.all([list('certificates',300),list('school_gallery',5),read('schools/'+schoolId+'/school_settings/profile'),read('schools/'+schoolId)]);
  if(profile&&profile.schoolId!==schoolId||school?.id!==schoolId||school.active!==true)throw Error('School profile changed');
  const certificates=certs.map(f=>{
-  if(!boundedText(f.certificateNumber,128)||!f.certificateNumber.trim()||!['Transfer Certificate','Character Certificate','Study Certificate'].includes(f.certificateType)||!boundedText(f.studentName,300)||!boundedText(f.className,80)||!boundedText(f.issueDate,30)||!boundedText(f.academicYear,20)||['fatherName','guardianName','remarks'].some(k=>f[k]!==undefined&&!boundedText(f[k],2000)))throw Error('Invalid original certificate format');
-  return Object.freeze(Object.fromEntries(['id','certificateNumber','certificateType','studentName','className','issueDate','academicYear','fatherName','guardianName','remarks'].map(k=>[k,f[k]??''])));
+  if(!boundedText(f.certificateNumber,128)||!f.certificateNumber.trim()||!['Transfer Certificate','Character Certificate','Study Certificate'].includes(f.certificateType)||!boundedText(f.studentName,300)||!boundedText(f.className,80)||!boundedText(f.issueDate,30)||!boundedText(f.academicYear,20)||['fatherName','guardianName','remarks','address','dob'].some(k=>f[k]!==undefined&&!boundedText(f[k],2000)))throw Error('Invalid original certificate format');
+  return Object.freeze(Object.fromEntries(['id','certificateNumber','certificateType','studentName','className','issueDate','academicYear','fatherName','guardianName','remarks','address','dob'].map(k=>[k,f[k]??''])));
  }).sort((a,b)=>b.issueDate.localeCompare(a.issueDate)||a.certificateNumber.localeCompare(b.certificateNumber));
  const photos=[];
  for(const p of parts.sort((a,b)=>a.id.localeCompare(b.id))){
