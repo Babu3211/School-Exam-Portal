@@ -3,13 +3,19 @@ import {createRequire} from 'node:module';
 import {assertNativeDemoTarget,initializeNativeDemo,resetNativeDemo,DEMO} from './native-demo-reset-emulator.mjs';
 const target='smss-v47-demo',action=process.argv[2];
 if(!['--preflight','--initialize','--reset-due'].includes(action)||process.env.SMSS_NATIVE_DEMO_TARGET!==target||process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('Explicit dedicated demo target and action required');
-const raw=process.env.SMSS_DEMO_SERVICE_ACCOUNT;delete process.env.SMSS_DEMO_SERVICE_ACCOUNT;
-const key=JSON.parse(raw??'null');
-if(key?.type!=='service_account'||key.project_id!==target||!key.client_email?.endsWith('@'+target+'.iam.gserviceaccount.com'))throw Error('Dedicated demo service credential required; no production credential accepted');
+// Keyless ADC: require the exact restricted GitHub federation configuration.
+import {readFileSync} from 'node:fs';
+const sa='smss-demo-reset@smss-v47-demo.iam.gserviceaccount.com';
+const audience='//iam.googleapis.com/projects/821195485777/locations/global/workloadIdentityPools/smss-demo-github/providers/github';
+if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_REPOSITORY_ID!=='1439848973'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_REF!=='refs/heads/feat/v47-native-demo-school-safe-reset')throw Error('Exact demo GitHub workflow context required');
+const raw=process.env.GOOGLE_APPLICATION_CREDENTIALS;
+if(!raw||process.env.SMSS_DEMO_SERVICE_ACCOUNT)throw Error('Keyless dedicated ADC required');
+const config=JSON.parse(readFileSync(raw,'utf8'));
+if(config.type!=='external_account'||config.audience!==audience||config.service_account_impersonation_url!=='https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/'+sa+':generateAccessToken')throw Error('Wrong dedicated federation credential');
 const require=createRequire(new URL('../v47-runtime/package.json',import.meta.url));
-const {initializeApp,cert,deleteApp}=require('firebase-admin/app');
+const {initializeApp,applicationDefault,deleteApp}=require('firebase-admin/app');
 const {getFirestore}=require('firebase-admin/firestore'),{getAuth}=require('firebase-admin/auth');
-const app=initializeApp({projectId:target,credential:cert(key)},'native-demo-operations');
+const app=initializeApp({projectId:target,credential:applicationDefault()},'native-demo-operations');
 try{
  const db=getFirestore(app),auth=getAuth(app);
  assertNativeDemoTarget({db,auth,live:true});
