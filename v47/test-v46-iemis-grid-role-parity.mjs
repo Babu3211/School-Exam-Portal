@@ -62,3 +62,17 @@ assert.equal(comp.totalObtained,100);
 assert.deepEqual(iemisGrade(90),{grade:'A+',point:4,remark:'Outstanding'});
 assert.deepEqual(iemisGrade(34.999),{grade:'NG',point:null,remark:'Not Graded'});
 console.log('PASS V47 exact V46 IEMIS source + Viewer/Teacher/Admin read-only Grid parity (Class 1,6,9)');
+
+// Actual Admin/Teacher selectors share the V46 subject-order helper.
+const {orderV46SubjectRows}=await import('./v46-subject-order.mjs');
+const {iemisSubjects:originalOrder}=await import('../iemis-ledger.js');
+const names=['School custom','Computer Science','English','Nepali','Mathematics','English','Science and Technology','Social Studies'];
+const rows=names.map((name,i)=>Object.freeze({name,id:'id'+i}));
+for(let c=1;c<=10;c++){
+ const ordered=orderV46SubjectRows(rows,c);
+ assert.deepEqual(ordered.map(r=>r.name),originalOrder(names,'entry',c));
+ assert.deepEqual(ordered.map(r=>r.id).sort(),rows.map(r=>r.id).sort());
+ assert.equal(ordered.filter(r=>r.name==='English').length,2);
+}
+assert.equal(orderV46SubjectRows(rows,'ECD'),rows);
+console.log('PASS V46 subject ordering in daily entry selectors; custom subjects and IDs preserved');
