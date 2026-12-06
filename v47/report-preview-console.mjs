@@ -7,9 +7,9 @@ import {auditV46ReportReferences} from './report-reference-audit.mjs';
 import {previewV46MarkSummaries} from './mark-summary-preview.mjs';
 import {inspectClassMarkCoverage} from './class-mark-coverage-preview.mjs';
 const $=id=>document.getElementById(id);
-let auth,authSdk,db,firestoreApi,epoch=0,busy=false,connecting=false,loginTask=null,loggingOut=false,reportRows=null,verifyingReport=false;
+let auth,authSdk,db,firestoreApi,epoch=0,busy=false,connecting=false,loginTask=null,loggingOut=false,reportRows=null,verifyingReport=false,verifiedReportUid=null;
 const status=message=>{$('message').textContent=message};
-function clear(){reportRows=null;$('primaryAnnualReportArea').hidden=true;$('primaryAnnualReportOpen').disabled=true;$('summaryRows').replaceChildren();for(const id of ['summaryExam','summaryClass','summaryAnnual','summaryRun','coverageSubject','coverageSection','coverageRun'])$(id).disabled=true;$('summaryResult').textContent='Choose an exam and class after loading records.';$('coverageResult').textContent='Class-wide coverage not checked.';epoch++;$('report').hidden=true;$('counts').replaceChildren();$('school').textContent='';$('password').value=''}
+function clear(){reportRows=null;verifiedReportUid=null;$('primaryAnnualReportArea').hidden=true;$('primaryAnnualReportOpen').disabled=true;$('summaryRows').replaceChildren();for(const id of ['summaryExam','summaryClass','summaryAnnual','summaryRun','coverageSubject','coverageSection','coverageRun'])$(id).disabled=true;$('summaryResult').textContent='Choose an exam and class after loading records.';$('coverageResult').textContent='Class-wide coverage not checked.';epoch++;$('report').hidden=true;$('counts').replaceChildren();$('school').textContent='';$('password').value=''}
 function currentSession(requestEpoch,uid){return requestEpoch===epoch&&auth?.currentUser?.uid===uid}
 $('connect').onclick=async()=>{
  if(connecting||auth)return;
@@ -18,7 +18,7 @@ $('connect').onclick=async()=>{
   const connected=await connectSchoolFirebase();
   ({auth,authSdk,db}=connected);firestoreApi=connected.api;
   authSdk.onAuthStateChanged(auth,user=>{
-   if(reportRows&&(!user||user.uid!==reportRows.verifiedUid)){clear();status('विद्यालयको Login फेरिएको छ। पुनः प्रमाणित गर्नुहोस्।')}
+   if(verifiedReportUid&&(!user||user.uid!==verifiedReportUid)){clear();status('विद्यालयको Login फेरिएको छ। पुनः प्रमाणित गर्नुहोस्।')}
   });
   $('login').disabled=false;
   const requestedSchool=new URL(location.href).searchParams.get('schoolId');
@@ -46,6 +46,14 @@ $('login').onclick=()=>{
   if(!currentSession(current,credential.user.uid))return;
   const bridge=await createV46ReadOnlyBridge({schoolId,auth,db,firestoreApi});
   if(!currentSession(current,credential.user.uid))return;
+  // A verified report shell is useful immediately; expensive multi-page
+  // records must never delay painting the authenticated work area.
+  verifiedReportUid=credential.user.uid;
+  $('school').textContent='IEMIS School ID: '+bridge.schoolId;
+  $('audit').textContent='अभिलेख जाँच हुँदैछ…';
+  $('summaryResult').textContent='अभिलेख लोड हुँदैछन्…';
+  $('report').hidden=false;
+  status('विद्यालय प्रमाणित भयो। प्रतिवेदनका अभिलेख लोड हुँदैछन्…');
   const rows=await bridge.loadExamReportRows();
   if(!currentSession(current,credential.user.uid))return;
   if(rows.publicationAllowed!==false||rows.complete!==false)throw new Error('Preview-only report protection missing');
@@ -144,3 +152,7 @@ $('primaryAnnualReportOpen').onclick=()=>withVerifiedReportSnapshot((rows,sessio
  destination.searchParams.set('schoolId',rows.schoolId);
  location.assign(destination.href);
 });
+
+// Dashboard passes the verified school scope; the child still verifies Auth,
+// school and membership itself before revealing report data.
+if(new URL(location.href).searchParams.get('schoolId'))queueMicrotask(()=>$('connect').click());
