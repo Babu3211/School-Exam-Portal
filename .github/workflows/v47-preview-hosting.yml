@@ -435,3 +435,5 @@ jobs:
 # Dec 5: 47531816945 passed Chromium and deployed preview, but immediate edge read returned a stale build. Independent anonymous HTTPS read later verified ac1f8ac and Menu. Bound read retries and retain exact build/byte checks; no weakening of release gates.
 
 # Dec 6: refresh after merged original IEMIS grid PR #199; verify all four grid assets byte-for-byte after existing browser and live Rules gates. Isolated preview only.
+
+# Dec 6: refresh exact isolated preview after direct Mark Entry grid acceptance 47663786148. Existing Rules/browser/HTTPS gates retained; no production.

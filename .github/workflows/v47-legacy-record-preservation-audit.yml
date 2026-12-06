@@ -420,3 +420,5 @@ jobs:
 # 2026-12-05: fresh read-only academic reconciliation after combined live Rules match and successful preview 47475525699; earlier 2026-12-02 snapshot is not proof of current source parity. No data changes or publication authorization.
 
 # 2026-12-05 13:50 NPT: owner requested the bounded reconciliation after expected Pacific midnight reset. No quota assumption: stop on first HTTP error, no automatic retry, no writes or publication. Requested document slots capped independently for source and target.
+
+# Dec 6: refresh bounded source/target preservation before final acceptance; existing GET-only caps and stop-on-error remain; no data changes.

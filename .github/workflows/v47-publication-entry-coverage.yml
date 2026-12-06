@@ -41,3 +41,5 @@ jobs:
 # 2026-12-02 cutover preflight: refresh independent evidence after verified academic catch-up (426 marks, 19 attendance, 600 source CDC). No production deployment or data writes.
 
 # 2026-12-03 final cutover: refresh existing read-only configuration/entry evidence and tested preview; no Settings activation, real marks publication, production release or new billing.
+
+# Dec 6: refresh current configured scope and private Draft coverage after grid integration; read only, no original approval replay.
