@@ -87,6 +87,9 @@ modify("table(['Roll','Student','Theory / 75','Internal / 25'],records.map((r,i)
 modify("function ledger(){heading('Mark Ledger — Demo',academic.term+' 2083 · '+classLabel()+' · Total percentage preview, not an official result.');const indices=allowedSubjects();table(['Roll','Student',...indices.map(i=>subjects[i].name+' / 100')],records.map(r=>[r.roll,r.name,...indices.map(i=>summary(r,i).obtainedMarks)]))}","function ledger(){heading('Mark Ledger — Demo',academic.term+' 2083 · '+classLabel()+' · Sample configured marks, not an official result.');const indices=allowedSubjects(),headers=['Roll','Student',...indices.map(i=>subjects[i].name+' / '+(subjects[i].theoryFullMarks+subjects[i].practicalFullMarks))],rows=records.map(r=>[r.roll,r.name,...indices.map(i=>summary(r,i).obtainedMarks)]);table(headers,rows);action('Export Mark Ledger Excel',()=>exportDemoTable('Mark Ledger',headers,rows));}");
 modify("a.obtainedMarks,100,max,(a.obtainedMarks*max/100).toFixed(2)","a.obtainedMarks,a.fullMarks,max,(a.percentage*max/100).toFixed(2)");
 modify("Practice marks only (75 + 25 illustration).","Sample configured marks only.");
+const importSource=readFileSync(new URL('./smss-demo-marks-import.txt',import.meta.url),'utf8');
+modify("const academicSeed=()=>","const {readSmssMarksExcel,planClassMarksGridPaste}=(()=>{"+importSource+"\nreturn {readSmssMarksExcel,planClassMarksGridPaste};})();\nconst academicSeed=()=>");
+modify("button('Save Demo Marks',()=>{try{","mountDemoMarksImport(inputs);button('Save Demo Marks',()=>{try{");
 assert.doesNotMatch(academicScript,/<\/script/i);
 const academicHash=createHash('sha256').update(academicScript).digest('base64');
 change('<script>'+originalScript+'</script>','<script>'+academicScript+'</script>');
