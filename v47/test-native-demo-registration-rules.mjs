@@ -9,7 +9,7 @@ const rules=readFileSync(new URL('./firestore.native-demo.generated.rules',impor
 const env=await initializeTestEnvironment({projectId,firestore:{rules,host:'127.0.0.1',port:8081}});
 try{
  const marker='native_demo_control/'+sid,school='schools/'+sid;
- const seed={scope:'native-v47-synthetic-demo',schoolId:sid,resetting:false,expiresAt:Timestamp.fromMillis(Date.now()+3600000)};
+ const seed={scope:'native-v47-synthetic-demo',schoolId:sid,resetting:false,publicEnabled:true,registrationEnabled:true,expiresAt:Timestamp.fromMillis(Date.now()+3600000)};
  await env.withSecurityRulesDisabled(async c=>{
   const db=c.firestore();await setDoc(doc(db,marker),seed);
   await setDoc(doc(db,school),{id:sid,iemisCode:sid,name:'Demo School',active:true});
@@ -19,6 +19,9 @@ try{
   await setDoc(doc(db,'schools/11111001/members/'+uid),{uid,schoolId:'11111001',role:'school_admin',active:true});
  });
  const admin=env.authenticatedContext(uid,{email:'demo@smssportal.com',email_verified:false,firebase:{sign_in_provider:'password'}}).firestore();
+ await env.withSecurityRulesDisabled(async c=>updateDoc(doc(c.firestore(),marker),{publicEnabled:false,registrationEnabled:false}));
+ await assertFails(getDoc(doc(admin,school+'/students/sample')));
+ await env.withSecurityRulesDisabled(async c=>updateDoc(doc(c.firestore(),marker),seed));
  await assertSucceeds(getDoc(doc(admin,school+'/students/sample')));
  await assertFails(getDoc(doc(admin,'schools/11111001')));
  await assertFails(setDoc(doc(admin,marker),seed));
@@ -35,6 +38,9 @@ try{
  const password=env.authenticatedContext(applicant,{email,email_verified:true,firebase:{sign_in_provider:'password'}}).firestore();
  const unverified=env.authenticatedContext(applicant,{email,email_verified:false,firebase:{sign_in_provider:'google.com'}}).firestore();
  const form={schoolName:'Synthetic School',iemisCode:'123456789',district:'District',localLevel:'Local Level',ward:'1',headTeacher:'Head',contactPerson:'Contact',mobile:'9800000000',email,students:'',staff:'',services:'Exams',notes:'',applicantUid:applicant,status:'pending',submittedAt:serverTimestamp()};
+ await env.withSecurityRulesDisabled(async c=>updateDoc(doc(c.firestore(),marker),{registrationEnabled:false}));
+ await assertFails(setDoc(doc(google,req),form));
+ await env.withSecurityRulesDisabled(async c=>updateDoc(doc(c.firestore(),marker),seed));
  await assertFails(setDoc(doc(password,req),form));
  await assertFails(setDoc(doc(unverified,req),form));
  await assertFails(setDoc(doc(admin,'school_registration_requests/'+uid),{...form,applicantUid:uid,email:'demo@smssportal.com'}));
