@@ -16,6 +16,12 @@ assert.doesNotMatch(html,/id="config"/,'No pasted Firebase configuration request
 assert.doesNotMatch(js,/JSON\.parse\(\$\('config'\)/,'No user-supplied Firebase project accepted');
 assert.match(html,/id="coverageRun"/,'Roster coverage controls remain available');
 assert.match(js,/coverageSubject/,'Coverage inspection must be enabled on verified load');
-assert.match(js,/if\(requestedSchool&&auth\.currentUser\)queueMicrotask\(\(\)=>\$\('login'\)\.click\(\)\)/,'Dashboard report navigation reuses an existing school session');
+assert.match(js,/if\(requestedSchool&&auth\.currentUser\)queueMicrotask\(\(\)=>\{if\(active\(\)\)\$\('login'\)\.click\(\)\}\)/,'Dashboard report navigation reuses an existing school session');
 assert.match(js,/getDocFromServer\(ref\)/,'Every report rendering action revalidates membership from Firestore server');
 console.log('V47 shared school session report preview integration checks passed (static only)');
+
+assert.match(js,/connection\?\?await connectSchoolFirebase\(\)/,'Native route reuses established connection');
+assert.match(js,/if\(connection&&schoolId!==schoolHint\)throw/,'Native school scope pinned');
+assert.match(js,/if\(expectedRole&&bridge\.role!==expectedRole\)throw/,'Native role pinned');
+assert.match(js,/unsubscribe\?\.\(\)/,'Auth listener removed when view is disposed');
+console.log('PASS same-document controller shared session and disposal contract');
