@@ -16,6 +16,8 @@ export function arrangeNativeMarksWorkspace(root,{settingsMode=false,admin=false
  const toolbar=doc.createElement('div');toolbar.className='marks-filters';
  toolbar.append(label('schoolClass'),label('term'),label('subjectId'));
  const actions=doc.createElement('div');actions.className='marks-actions';
+ // Attach the toolbar before moving controls so scoped IDs remain addressable.
+ $('readOnlyNav').after(toolbar,actions);
  actions.append($('loadSubjects'),$('loadSetupSubjects'),$('loadClassMarks'));
  const hint=doc.createElement('p');hint.className='marks-hint';
  hint.textContent=settingsMode?'कक्षा, Term र विषय छान्नुहोस्। Settings जाँच वा सिर्जना गर्नुहोस्।':'कक्षा, Term र विषय छान्नुहोस्, Show Students थिच्नुहोस्। सबै विद्यार्थीको अङ्क जाँचेर Draft Save गर्नुहोस्। आधिकारिक प्रकाशन बन्द छ।';
@@ -30,7 +32,13 @@ export function arrangeNativeMarksWorkspace(root,{settingsMode=false,admin=false
  saveRow.after($('draftCheckResult'),$('classDraftStatus'));
  const review=group('Advanced review / publication status',[$('privateClassReview'),$('privateClassReviewStatus'),$('saveClassMarks'),$('serverReviewMarks').parentElement]);
  entry.append(review);
- work.insertBefore(toolbar,settings);toolbar.after(actions,hint);
+ actions.after(hint);
+ if(!settingsMode)settings.querySelector('h3').after($('loadSetupSubjects'));
+ if(settingsMode)entry.prepend($('loadClassMarks'));
+ const message=$('message');work.before(message.parentElement);
+ const topWarning=work.parentElement.querySelector(':scope > p.warn');
+ if(topWarning)topWarning.textContent='अङ्क पूर्ण विषयगत Draft मा सुरक्षित गर्न मिल्छ। आधिकारिक नतिजा प्रकाशन बन्द छ।';
+ const intro=entry.querySelector('h3 + p');if(intro)intro.textContent='Examination Settings अनुसार सबै विद्यार्थीको अङ्क राख्नुहोस्। अपूर्ण विषय सुरक्षित हुँदैन।';
  if(admin){
   if(settingsMode){hint.after(settings,group('Marks Entry', [entry]),raw);}
   else{hint.after(entry,group('Assessment Settings',[settings]),raw);}
@@ -60,6 +68,16 @@ export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate
  void Promise.all([authorization,controller]).then(([allowed,{mountMarksEntry}])=>{
   if(disposed||!isCurrent()||allowed!==true)return;
   dispose=mountMarksEntry({root,connection,requestedSchool:member.schoolId,expectedRole:member.role,isCurrent});
+  if(member.role==='school_admin'&&!settingsMode){
+   const work=root.getElementById('work'),load=root.getElementById('loadSubjects');
+   const refreshSubjects=()=>queueMicrotask(()=>{if(!disposed&&isCurrent()&&!work.hidden&&!load.disabled)load.click()});
+   const observer=new MutationObserver(()=>{if(!work.hidden)refreshSubjects()});
+   observer.observe(work,{attributes:true,attributeFilter:['hidden']});
+   const filters=['schoolClass','term'].map(id=>root.getElementById(id));
+   for(const filter of filters)filter.addEventListener('change',refreshSubjects);
+   if(!work.hidden)refreshSubjects();
+   const prior=dispose;dispose=()=>{observer.disconnect();for(const filter of filters)filter.removeEventListener('change',refreshSubjects);prior?.()};
+  }
   if(destination?.hash){const scroll=()=>{if(!disposed&&isCurrent()&&!root.getElementById('work').hidden){root.getElementById(destination.hash.slice(1))?.scrollIntoView({block:'start'});observer.disconnect();}};const observer=new MutationObserver(scroll);observer.observe(root.getElementById('work'),{attributes:true,attributeFilter:['hidden']});const original=dispose;dispose=()=>{observer.disconnect();original?.()};scroll();}
  }).catch(()=>{
   if(!disposed&&isCurrent())root.getElementById('message').textContent='कार्यक्षेत्र खोल्न सकिएन। मेनुबाट फेरि खोल्नुहोस्।';
