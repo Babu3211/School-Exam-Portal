@@ -67,13 +67,22 @@ const form=$('dashboardLoginForm'),login=$('dashboardLogin');
 const banner=document.createElement('p');banner.className='warning';banner.textContent='DEMO ONLY — काल्पनिक विद्यालय। डाटा २४ घण्टापछि Reset हुन्छ। वास्तविक विवरण नराख्नुहोस्।';
 const back=document.createElement('a');back.href='../index.html';back.textContent='Return to School Login';back.style.display='block';
 form.before(banner,back);
+const notice=document.createElement('div');notice.id='nativeDemoWorkspaceNotice';notice.setAttribute('role','status');notice.style.cssText='margin:8px 0;padding:10px 12px;border:1px solid #a7c4e7;background:#eaf4ff;border-radius:8px;color:#164678;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap';
+const noticeText=document.createElement('span');noticeText.textContent='DEMO MODE — नमुना विद्यालय। वास्तविक विवरण नराख्नुहोस्। Demo डाटा २४ घण्टामा Reset हुन्छ।';
+const exit=document.createElement('button');exit.id='exitNativeDemo';exit.type='button';exit.textContent='Exit Demo';exit.style.cssText='min-height:44px;padding:8px 14px;border-radius:8px;background:#124e91;color:white;border:0;font-weight:700';
+exit.onclick=()=>{const logout=$('dashboardLogout');if(logout.disabled)return;logout.click()};
+notice.append(noticeText,exit);$('verifiedOverview').prepend(notice);
+
 const fill=()=>{if(!$('rememberedSchool').hidden)$('changeSchool').click();$('dashboardSchool').value=DEMO_LOGIN.schoolId;$('dashboardEmail').value=DEMO_LOGIN.email;$('dashboardPassword').value=DEMO_LOGIN.password;};
 fill();
 let attempted=false;
 const attempt=()=>{if(attempted||document.documentElement.dataset.demoConnected!=='true'||login.disabled||$('dashboardLoginFields').hidden)return;attempted=true;fill();form.requestSubmit(login)};
 window.addEventListener('smss-demo-connected',attempt);
 attempt();
-$('dashboardLogout').addEventListener('click',()=>{setTimeout(()=>location.assign('../index.html'),800)});
+// Exit only after the real dashboard clears its verified session.
+let exiting=false;
+$('dashboardLogout').addEventListener('click',()=>{exiting=true;if($('dashboardLoginFields').hidden===false)location.assign('../index.html')});
+new MutationObserver(()=>{if(exiting&&!$('dashboardLoginFields').hidden)location.assign('../index.html')}).observe($('dashboardLoginFields'),{attributes:true,attributeFilter:['hidden']});
 `;
 await writeFile(join(target,'native-demo-start.mjs'),startup);
 const main=await readFile(join(root,'v47-firebase-config.mjs'),'utf8'),demoCfg=await readFile(join(target,'v47-firebase-config.mjs'),'utf8');
