@@ -1,29 +1,42 @@
-// Native V47 demo tenant rehearsal. This module is intentionally emulator-only.
-// No production credentials, live Firestore access, or reset of a real school.
+// Native V47 demo reset. Exact emulator or separately authorized dedicated demo project only.
+// Never pass actual V47/V46 credentials or school IDs.
 export const DEMO=Object.freeze({project:'demo-smss-v47-browser',schoolId:'999999999',uid:'smss-public-demo-admin',email:'demo@smssportal.com',password:'SMSSDemo@2083',periodMs:86400000});
 function assertEmulator(db){
  if(process.env.GCLOUD_PROJECT!==DEMO.project||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099'||db.projectId!==DEMO.project)throw Error('Refuse reset outside exact local demo emulator');
 }
-export async function initializeNativeDemo({db,auth,now=Date.now()}){
- assertEmulator(db);if(auth.app.options.projectId!==DEMO.project)throw Error('Wrong Auth project');
+const LIVE_PROJECT='smss-v47-demo',MARKER_SCOPE='native-v47-synthetic-demo';
+export function assertNativeDemoTarget({db,auth,live=false}){
+ if(!live){assertEmulator(db);if(auth&&auth.app.options.projectId!==DEMO.project)throw Error('Wrong Auth project');return;}
+ if(process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST||db.projectId!==LIVE_PROJECT||auth?.app.options.projectId!==LIVE_PROJECT||process.env.SMSS_NATIVE_DEMO_TARGET!==LIVE_PROJECT)throw Error('Refuse non-demo live project');
+}
+export async function initializeNativeDemo({db,auth,now=Date.now(),live=false}){
+ assertNativeDemoTarget({db,auth,live});
  const root=db.doc('schools/'+DEMO.schoolId),control=db.doc('native_demo_control/'+DEMO.schoolId);
- if((await root.get()).exists||(await control.get()).exists)throw Error('Demo already exists; do not overwrite');
+ if((await root.get()).exists||(await control.get()).exists||(await root.listCollections()).length)throw Error('Demo already exists; do not overwrite');
  await auth.createUser({uid:DEMO.uid,email:DEMO.email,password:DEMO.password,displayName:'SMSS Demo Admin'});
  await root.set({id:DEMO.schoolId,iemisCode:DEMO.schoolId,name:'SMSS Demo School',active:false});
- await control.set({scope:'native-v47-synthetic-emulator',schoolId:DEMO.schoolId,uid:DEMO.uid,nextResetAt:now,resetting:false});
- await resetNativeDemo({db,now});
+ await control.set({scope:MARKER_SCOPE,schoolId:DEMO.schoolId,uid:DEMO.uid,nextResetAt:now,expiresAt:new Date(now),resetting:false});
+ await resetNativeDemo({db,auth,now,live});
 }
-export async function resetNativeDemo({db,now=Date.now()}){
- assertEmulator(db);if(!Number.isSafeInteger(now)||now<0)throw Error('Invalid clock');
+export async function resetNativeDemo({db,auth,now=Date.now(),live=false}){
+ assertNativeDemoTarget({db,auth,live});if(!Number.isSafeInteger(now)||now<0)throw Error('Invalid clock');
  const root=db.doc('schools/'+DEMO.schoolId),control=db.doc('native_demo_control/'+DEMO.schoolId);
  const claimed=await db.runTransaction(async tx=>{
   const [s,c]=await Promise.all([tx.get(root),tx.get(control)]),d=c.data();
-  if(!s.exists||s.data().id!==DEMO.schoolId||s.data().iemisCode!==DEMO.schoolId||d?.scope!=='native-v47-synthetic-emulator'||d.schoolId!==DEMO.schoolId||d.uid!==DEMO.uid)throw Error('Missing exact demo ownership marker; no deletion');
+  if(!s.exists||s.data().id!==DEMO.schoolId||s.data().iemisCode!==DEMO.schoolId||d?.scope!==MARKER_SCOPE||d.schoolId!==DEMO.schoolId||d.uid!==DEMO.uid)throw Error('Missing exact demo ownership marker; no deletion');
   if(d.resetting)throw Error('Reset already running or needs operator recovery');
   if(now<d.nextResetAt)return false;
   tx.update(root,{active:false});tx.update(control,{resetting:true});return true;
  });
  if(!claimed)return false;
+ // Restore only the reserved demo Auth identity. Never delete unknown Auth users.
+ // The inactive school/marker stays locked if verification or restoration fails.
+ if(live){
+  const user=await auth.getUser(DEMO.uid);
+  if(user.uid!==DEMO.uid||user.customClaims&&Object.keys(user.customClaims).length)throw Error('Unexpected demo identity privileges');
+  await auth.updateUser(DEMO.uid,{email:DEMO.email,password:DEMO.password,disabled:false,displayName:'SMSS Demo Admin',emailVerified:false});
+  await auth.revokeRefreshTokens(DEMO.uid);
+ }
  // School is disabled before clearing any descendants. Production use is blocked
  // until a separate dedicated backend and automated scheduler are verified.
  // Enumerate the exact descendants, including missing parent documents with
@@ -54,6 +67,6 @@ export async function resetNativeDemo({db,now=Date.now()}){
   batch.set(root.collection('subjects').doc('demo-math-'+grade),{schoolId:DEMO.schoolId,class:grade,name:'Mathematics',creditHour:4,active:true});
  }
  batch.set(root,{id:DEMO.schoolId,iemisCode:DEMO.schoolId,name:'SMSS Demo School',active:true});
- batch.update(control,{resetting:false,nextResetAt:now+DEMO.periodMs,lastResetAt:now});
+ batch.update(control,{resetting:false,nextResetAt:now+DEMO.periodMs,expiresAt:new Date(now+DEMO.periodMs),lastResetAt:now,epochSeconds:Math.floor(now/1000)});
  await batch.commit();return true;
 }
