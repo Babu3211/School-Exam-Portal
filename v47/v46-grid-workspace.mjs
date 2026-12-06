@@ -116,7 +116,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   const input=event.target;
   if(!input?.matches?.('input[data-grid-key]')||!grid||busy||disposed)return;
   const value=event.clipboardData?.getData('text/plain');
-  if(!value||!/[\\t\\r\\n]/.test(value))return;
+  if(!value||!/[\t\r\n]/.test(value))return;
   event.preventDefault();
   try{scopeCheck(seq,$('schoolClass').value,$('term').value)();const count=pasteGridSubject(grid,{text:value,i:Number(input.dataset.gridSi),j:Number(input.dataset.gridSj),key:input.dataset.gridKey});status.textContent=count+' कोठामा अङ्क भरिए। Save गरिएको छैन।'}
   catch(e){status.textContent=neError(e)}
