@@ -147,7 +147,7 @@ async function loadOptions(collection,element,label,setup=false){if(busy||!actor
  }
  element.replaceChildren();if(collection==='students'){studentsLoaded=true;loadedStudentClass=schoolClass}else{subjectsLoaded=true;loadedSubjectClass=schoolClass}
  for(const row of filtered){const option=document.createElement('option');option.value=row.id;option.textContent=(collection==='students'?studentDisplayName(row):String(row.name??row.id))+' ('+row.id+')';element.append(option)}
- status(filtered.length+' '+label+' loaded. Development preview only; mark saving is disabled.');
+ status(filtered.length+' '+label+' loaded. '+(collection==='students'?'सम्पूर्ण विषयको अङ्क राख्न Class Marks लोड गर्नुहोस्।':setup?'Settings जाँच वा सिर्जना गर्नुहोस्।':'विषय छानेर Class Marks लोड गर्नुहोस्।')+' पूर्ण कक्षा जाँचपछि निजी Draft Save गर्न मिल्छ; आधिकारिक प्रकाशन बन्द छ।');
  }catch(e){if(request===optionRequest&&attempt===epoch&&actor){if(collection==='students'){studentsLoaded=false;loadedStudentClass=null;$('studentId').replaceChildren()}else{subjectsLoaded=false;loadedSubjectClass=null;$('subjectId').replaceChildren()}status('विवरण लोड भएन: '+neError(e))}}finally{if(request===optionRequest&&attempt===epoch)lock(false)}}
 $('loadStudents').onclick=()=>loadOptions('students',$('studentId'),'students');$('loadSubjects').onclick=()=>loadOptions('subjects',$('subjectId'),'subjects');$('loadSetupSubjects').onclick=()=>{if(actor?.role==='school_admin')return loadOptions('subjects',$('subjectId'),'subjects',true)};
 $('schoolClass').onchange=()=>{optionRequest++;invalidateClassMarks();clearSettingsAudit();setupSubjectMode=false;$('subjectScopeNotice').textContent='';clearSubjectSettingsEditor();studentsLoaded=false;subjectsLoaded=false;loadedStudentClass=null;loadedSubjectClass=null;$('studentId').replaceChildren();$('subjectId').replaceChildren();lock(false)};
@@ -423,7 +423,7 @@ $('loadClassMarks').onclick=async()=>{
   body.append(fragment);
   $('downloadClassTemplateExcel').disabled=false;$('importClassExcelFile').disabled=false;
   $('classMarkCount').textContent=roster.count+(roster.elective?' enrolled elective students. ':' students in full roster. ')+(restoredDraft?'Saved Draft restored. ':'')+'Draft Save available after inspection; official Save/Publish remains disabled.';
-  status('कक्षाका विद्यार्थी लोड भए। सबैको अंक जाँच्न सकिन्छ, तर Save/Publish बन्द छ।');
+  status('कक्षाका विद्यार्थी लोड भए। सबै विद्यार्थीको अङ्क भरेर Inspect गर्नुहोस्, त्यसपछि पूरा कक्षाको Draft Save गर्न मिल्छ। आधिकारिक प्रकाशन बन्द छ।');
  }catch(e){if(request===rosterRequest&&attempt===epoch){invalidateClassMarks();lock(false);status('सम्पूर्ण कक्षाको विद्यार्थी सूची लोड भएन: '+neError(e))}}
  finally{if(request===rosterRequest&&attempt===epoch)lock(false)}
 };
