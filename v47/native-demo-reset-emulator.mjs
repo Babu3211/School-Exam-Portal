@@ -26,7 +26,27 @@ export async function resetNativeDemo({db,now=Date.now()}){
  if(!claimed)return false;
  // School is disabled before clearing any descendants. Production use is blocked
  // until a separate dedicated backend and automated scheduler are verified.
- for(const collection of await root.listCollections())await db.recursiveDelete(collection);
+ // Enumerate the exact descendants, including missing parent documents with
+ // subcollections. Bound work and stop closed rather than run an unbounded delete.
+ const targets=[],prefix=root.path+'/';
+ async function walk(parent,depth=0){
+  if(depth>8)throw Error('Demo nesting limit; leave school locked for review');
+  const collections=await parent.listCollections();
+  if(collections.length>80)throw Error('Demo collection limit; leave school locked');
+  for(const col of collections){
+   if(!col.path.startsWith(prefix))throw Error('Outside demo scope');
+   const refs=await col.listDocuments();
+   for(const ref of refs){
+    if(!ref.path.startsWith(prefix)||targets.length>=2000)throw Error('Demo reset limit; leave school locked for review');
+    targets.push(ref);await walk(ref,depth+1);
+   }
+  }
+ }
+ await walk(root);
+ // Explicit batches, never a database-wide recursive deletion.
+ for(let i=0;i<targets.length;i+=400){
+  const deletion=db.batch();for(const ref of targets.slice(i,i+400))deletion.delete(ref);await deletion.commit();
+ }
  const batch=db.batch();
  batch.set(root.collection('members').doc(DEMO.uid),{uid:DEMO.uid,schoolId:DEMO.schoolId,role:'school_admin',active:true});
  for(const grade of ['ECD','LKG','UKG',...Array.from({length:12},(_,i)=>String(i+1))]){
