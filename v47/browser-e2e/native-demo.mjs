@@ -20,7 +20,7 @@ try{
  await other.set({id:'11111001',iemisCode:'11111001',name:'Unrelated synthetic school',active:true});
  await other.collection('students').doc('sentinel').set({schoolId:'11111001',class:'6',nameEnglish:'Unrelated student',active:true});
  await initializeNativeDemo({db,auth,now});
- assert.equal((await root.collection('students').get()).size,15);
+ assert.equal((await root.collection('students').get()).size,45);
  const clientFiles={
  'firebase-app.js':"export * from 'firebase/app';",
  'firebase-auth.js':"export * from 'firebase/auth'; import {getAuth as actual,connectAuthEmulator} from 'firebase/auth'; const seen=new WeakSet(); export function getAuth(app){const a=actual(app);if(!seen.has(a)){connectAuthEmulator(a,'http://127.0.0.1:9099',{disableWarnings:true});seen.add(a)}return a}",
@@ -60,10 +60,17 @@ try{
  },{sid:DEMO.schoolId,otherId:'11111001'});
  assert.deepEqual(exercise,{own:true,deniedRead:true,deniedWrite:true});
  assert.equal((await root.collection('classes').doc('demo-added').get()).exists,true);
+ await root.collection('classes').doc('demo-added').collection('nested').doc('changed').set({sample:true});
+ await root.collection('students').doc('demo-6-1').update({nameEnglish:'Changed demo student'});
+ await root.collection('students').doc('demo-9-3').delete();
  assert.equal(await resetNativeDemo({db,now:now+DEMO.periodMs-1}),false);
  assert.equal(await resetNativeDemo({db,now:now+DEMO.periodMs}),true);
  assert.equal((await root.collection('classes').doc('demo-added').get()).exists,false);
- assert.equal((await root.collection('students').get()).size,15);
+ assert.equal((await root.collection('classes').doc('demo-added').collection('nested').doc('changed').get()).exists,false);
+ assert.equal((await root.collection('students').doc('demo-6-1').get()).data().nameEnglish,'Demo Class 6 Student 1');
+ assert.equal((await root.collection('students').doc('demo-9-3').get()).exists,true);
+ assert.equal(await resetNativeDemo({db,now:now+DEMO.periodMs}),false);
+ assert.equal((await root.collection('students').get()).size,45);
  assert.equal((await other.collection('students').doc('sentinel').get()).data().nameEnglish,'Unrelated student');
  await session.context.close();session=await open();await session.context.close();
  console.log('PASS actual V47 dashboard login, cross-school read/write denial, 24-hour reset, baseline restore and same-account re-login');
