@@ -1,0 +1,84 @@
+name: Latest V47 native demo integration (NO DEPLOY)
+on:
+  push:
+    branches: [feat/v47-native-demo-latest-integration]
+    paths:
+      - 'v47/index.html'
+      - 'v47/admin.html'
+      - 'v47/admin-console.html'
+      - 'v47/test-console-contract.mjs'
+      - 'scripts/test-v47-development-hub.mjs'
+      - 'v47/native-*.mjs'
+      - 'v47/public-login-options.mjs'
+      - 'v47/build-native-demo-*.mjs'
+      - 'v47/build-hosting.mjs'
+      - 'v47/test-native-demo-registration-rules.mjs'
+      - '.github/workflows/v47-native-demo-latest-integration.yml'
+permissions:
+  contents: read
+jobs:
+  integration:
+    if: github.ref == 'refs/heads/feat/v47-native-demo-latest-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify exact landing module allowlist and Super Admin alias parity
+        run: |
+          node scripts/test-v47-development-hub.mjs
+          node v47/test-console-contract.mjs
+      - name: Check actual latest build and isolated demo mount
+        run: |
+          node v47/build-hosting.mjs
+          test ! -e v47/dist/demo
+          node v47/build-native-demo-hosting.mjs
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {resolvePublicLoginOptions} from './v47/public-login-options.mjs';
+          import {validateSchoolApplication} from './v47/native-school-registration.mjs';
+          const html=readFileSync('v47/dist/index.html','utf8'),demo=readFileSync('v47/dist/demo/index.html','utf8');
+          for(const id of ['dashboardLogin','tryFreeDemo','schoolRegistration','schoolRegistrationForm','verifiedDashboard','verifiedSidebar']) {
+           assert.ok(html.includes('id="'+id+'"'));assert.ok(demo.includes('id="'+id+'"'));
+          }
+          const opts=resolvePublicLoginOptions({href:'https://smss-exam-portal-v47.web.app/'});
+          assert.equal(opts.demo,null);assert.equal(opts.registrationReady,false);
+          assert.ok(!/<link\b[^>]*\brel=["']manifest["']/i.test(demo));
+          assert.ok(!demo.includes('src="./pwa-install.mjs"'));
+          assert.ok(html.includes('src="./pwa-install.mjs"'));
+          const admin=readFileSync('v47/dist/admin.html','utf8');assert.ok(admin.includes('registrationReviewOpen'));
+          const start=readFileSync('v47/dist/demo/native-demo-start.mjs','utf8');
+          assert.ok(start.includes('nativeDemoWorkspaceNotice')&&start.includes('exitNativeDemo')&&start.includes("verifiedOverview').prepend(notice)"));
+          const demoDashboard=readFileSync('v47/dist/demo/dashboard-console.mjs','utf8');
+          const mainDashboard=readFileSync('v47/dist/dashboard-console.mjs','utf8');
+          assert.ok(demoDashboard.includes("await authSdk.signOut(auth);location.assign('../index.html')"));
+          assert.ok(!mainDashboard.includes("await authSdk.signOut(auth);location.assign('../index.html')"));
+          console.log('PASS persistent Demo warning and exit route isolated from normal login');
+          assert.throws(()=>validateSchoolApplication({}));
+          console.log('PASS latest V47 native login, demo build, registration and admin review integration; release closed');
+          NODE
+      - name: Verify future release build automatically includes demo workspace
+        run: |
+          cp v47/public-login-options.mjs /tmp/v47-public-login-options-original.mjs
+          trap 'cp /tmp/v47-public-login-options-original.mjs v47/public-login-options.mjs' EXIT
+          sed -i 's/demoReady:false/demoReady:true/' v47/public-login-options.mjs
+          node v47/build-hosting.mjs
+          test -f v47/dist/demo/index.html
+          test -f v47/dist/demo/native-demo-start.mjs
+          echo 'PASS standard V47 release build automatically includes same-app demo'
+      - name: Verify expiry and private registration rules
+        env:
+          GCLOUD_PROJECT: demo-smss-v47-browser
+        run: |
+          npm install --no-package-lock --no-audit --no-fund --no-save firebase@11.10.0 @firebase/rules-unit-testing@4.0.1
+          node v47/build-native-demo-rules.mjs
+          npx firebase emulators:exec --project demo-smss-v47-browser --config v47/firebase.browser-test.json --only firestore "node v47/test-native-demo-registration-rules.mjs"

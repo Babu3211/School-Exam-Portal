@@ -89,3 +89,8 @@ const homepage=new URL('index.html',dist),html=await readFile(homepage,'utf8'),m
 if(html.split(marker).length!==2)throw Error('Visible build label missing');
 await writeFile(homepage,html.replace(marker,'>Build '+revision.slice(0,7)+'</small>'));
 console.log('V47 browser-reachable hosting bundle:',assets.size,'files; build',revision);
+
+// Keep public login closed by default. Any future reviewed release enabling Demo
+// automatically builds the identical isolated mount; no second site or manual copy.
+const {PUBLIC_LOGIN_RELEASE}=await import('./public-login-options.mjs');
+if(PUBLIC_LOGIN_RELEASE.demoReady===true)await import('./build-native-demo-hosting.mjs');
