@@ -13,15 +13,17 @@ import {importNewStaff,MAX_STAFF_IMPORT} from './staff-import-save.mjs';
 import {checkExistingStaffEmployeeIds} from './staff-import-duplicate-preflight.mjs';
 import {APPOINTMENT_TYPES} from './staff-appointment-types.mjs';
 import {manualStaffImportCells} from './manual-staff-registration.mjs';
-const $=id=>document.getElementById(id);
+export function mountStaff({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,isCurrent=()=>true}={}){
+let disposed=false,unsubscribe=null,connecting=false;
+const active=()=>!disposed&&isCurrent();
+const $=id=>root.getElementById(id);
 for(const name of Object.values(APPOINTMENT_TYPES)){const o=document.createElement('option');o.value=name;$('staffAppointmentTypes').append(o);}
 for(const [id,name] of Object.entries(APPOINTMENT_TYPES)){const o=document.createElement('option');o.value=id;o.textContent=name;$('manualStaffAppointment').append(o);}
-const requestedSchool=new URL(location.href).searchParams.get('schoolId');
 let auth,authSdk,db,api,actor=null,store=null,schoolId=null,epoch=0,busy=false,loading=false,exporting=false,previewBusy=false,previewToken=0,cursor=null,seen=new Set(),hasMore=false;
 let reviewedCells=null,importing=false,editing=false,editState=null;
 function clearEdit(){editState=null;$('staffEditArea').hidden=true;$('saveStaffEdit').disabled=true;$('editStaffId').value='';for(const k of STAFF_EDIT_FIELDS)$('editStaff-'+k).value='';$('staffEditStatus').textContent='';}
 const clearImport=()=>{reviewedCells=null;$('saveStaffImport').disabled=true;};
-const status=s=>{$('message').textContent=s;};
+const status=s=>{if(active())$('message').textContent=s;};
 const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;};
 function reset(){
  epoch++;previewToken++;clearImport();clearEdit();actor=null;$('staffActionHeader').hidden=true;
@@ -31,50 +33,55 @@ function reset(){
  $('next').disabled=true;$('exportAll').disabled=true;$('logout').disabled=true;
 }
 const assertCurrent=(token,selectedActor,selectedStore,selectedSchool,uid)=>{
- if(token!==epoch||!selectedActor||actor!==selectedActor||store!==selectedStore||
+ if(!active()||token!==epoch||!selectedActor||actor!==selectedActor||store!==selectedStore||
     schoolId!==selectedSchool||auth?.currentUser?.uid!==uid)
   throw new Error('विद्यालय वा Login परिवर्तन भयो। फेरि प्रमाणित गर्नुहोस्।');
 };
 $('connect').onclick=async()=>{
- if(auth)return;
+ if(!active()||auth||connecting)return;connecting=true;
  try{
-  ({auth,authSdk,db,api}=await connectSchoolFirebase());
-  authSdk.onAuthStateChanged(auth,user=>{
+  const connected=connection??await connectSchoolFirebase();if(!active())return;
+  ({auth,authSdk,db,api}=connected);
+  unsubscribe=authSdk.onAuthStateChanged(auth,user=>{
+   if(!active())return;
    if(actor&&user?.uid!==actor.uid){reset();status('Login फेरिएको छ। पुनः Login गर्नुहोस्।');}
   });
   $('connect').disabled=true;$('login').disabled=false;
   if(requestedSchool){
-   try{$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click());}
+   try{$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()});}
    catch(e){status('विद्यालय छनोट अमान्य: '+neError(e));}
   }else status('V47 जडान भयो। विद्यालय Login प्रमाणित गर्नुहोस्।');
- }catch(e){status('जडान असफल: '+neError(e))}
+ }catch(e){status('जडान असफल: '+neError(e))}finally{connecting=false}
 };
 $('login').onclick=async()=>{
- if(!auth||busy||loading||exporting||importing||editing||previewBusy)return;
+ if(!active()||!auth||busy||loading||exporting||importing||editing||previewBusy)return;
  reset();const request=epoch;busy=true;$('login').disabled=true;
  try{
   const selectedSchool=validateSchoolId($('schoolId').value.trim());
-  const freshSignIn=!auth.currentUser;
+  if(connection&&selectedSchool!==requestedSchool)throw Error('Dashboard school changed');
+  const freshSignIn=!auth.currentUser;if(connection&&freshSignIn)throw Error('Dashboard login required');
+  if(!freshSignIn&&!await enforceSchoolIdle(auth,authSdk))throw Error('School session expired');
   const credential=freshSignIn?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};
   $('password').value='';const uid=credential.user.uid;
   const session=await verifySchoolSession({schoolId:selectedSchool,uid,readDocument});
   const school=await readDocument('schools/'+selectedSchool);
-  if(request!==epoch||auth.currentUser?.uid!==uid||school?.active!==true||school?.id!==selectedSchool)
+  if(!active()||request!==epoch||auth.currentUser?.uid!==uid||(expectedRole&&session.role!==expectedRole)||school?.active!==true||school?.id!==selectedSchool)
    throw new Error('विद्यालय वा Login प्रमाणित भएन।');
   const member={uid,schoolId:selectedSchool,role:session.role,active:true};
   const selectedStore=createSchoolStore({db,api,member,schoolId:selectedSchool,
    assertSession:()=>{if(request!==epoch||auth?.currentUser?.uid!==uid||actor!==member||schoolId!==selectedSchool)throw new Error('School session changed')}});
   actor=member;schoolId=selectedSchool;store=selectedStore;
-  if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
+  if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>active()&&actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
   $('heading').textContent='Staff — '+String(school.name??selectedSchool);
   $('mode').textContent=member.role==='viewer'?'Viewer — Read-only':member.role==='teacher'?'Teacher — Read-only':'School Admin — Staff management';
   $('records').hidden=false;$('staffActionHeader').hidden=member.role!=='school_admin';$('previewStaffImport').disabled=member.role!=='school_admin';$('staffImportArea').hidden=member.role!=='school_admin';$('staffAddArea').hidden=member.role!=='school_admin';$('logout').disabled=false;$('exportAll').disabled=false;
   busy=false;await loadPage(true);
  }catch(e){
-  if(request===epoch){reset();try{if(auth?.currentUser)await authSdk.signOut(auth)}catch{}status('Login असफल: '+neError(e))}
+  if(active()&&request===epoch){reset();try{if(!connection&&auth?.currentUser)await authSdk.signOut(auth)}catch{}status('Login असफल: '+neError(e))}
  }finally{busy=false;$('login').disabled=!auth}
 };
 $('logout').onclick=async()=>{
+ if(!active()||connection)return;
  reset();
  try{if(auth)await authSdk.signOut(auth);status('Logout सफल भयो।')}
  catch(e){status('Logout असफल: '+neError(e))}
@@ -269,4 +276,7 @@ $('exportAll').onclick=async()=>{
  }catch(e){if(token===epoch&&actor===selectedActor)status('Excel Export रोकियो: '+neError(e))}
  finally{exporting=false;if(token===epoch&&actor===selectedActor)$('exportAll').disabled=false}
 };
-if(requestedSchool)queueMicrotask(()=>$('connect').click());
+if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
+return ()=>{if(disposed)return;disposed=true;epoch++;previewToken++;actor=null;schoolId=null;store=null;reviewedCells=null;editState=null;seen.clear();unsubscribe?.();};
+}
+if(location.pathname.endsWith('/staff.html'))mountStaff();
