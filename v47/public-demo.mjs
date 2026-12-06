@@ -24,7 +24,7 @@ const $=id=>document.getElementById(id);
 const panel=$('demoPanel'),nav=$('demoNav');
 function element(tag,text,parent){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(parent)parent.append(e);return e}
 function heading(title,description){panel.replaceChildren();element('h2',title,panel);if(description)element('p',description,panel).className='muted'}
-function table(headers,rows){const wrap=element('div',undefined,panel);wrap.className='scroll';const t=element('table',undefined,wrap);const h=element('tr',undefined,element('thead',undefined,t));for(const title of headers){const th=element('th',title,h);th.scope='col'}const body=element('tbody',undefined,t);for(const row of rows){const tr=element('tr',undefined,body);for(const cell of row){const td=element('td',undefined,tr);if(cell instanceof Node)td.append(cell);else td.textContent=String(cell)}}return t}
+function table(headers,rows,parent=panel){const wrap=element('div',undefined,parent);wrap.className='scroll';const t=element('table',undefined,wrap);const h=element('tr',undefined,element('thead',undefined,t));for(const title of headers){const th=element('th',title,h);th.scope='col'}const body=element('tbody',undefined,t);for(const row of rows){const tr=element('tr',undefined,body);for(const cell of row){const td=element('td',undefined,tr);if(cell instanceof Node)td.append(cell);else td.textContent=String(cell)}}return t}
 function button(label,handler,parent=panel){const b=element('button',label,parent);b.type='button';b.className='primary';b.addEventListener('click',handler);return b}
 function select(options,value,handler){const s=element('select');for(const [v,label] of options){const opt=element('option',label,s);opt.value=String(v)}s.value=String(value);s.addEventListener('change',()=>handler(s.value));return s}
 function markInput(value,max,label){const i=element('input');i.type='number';i.min='0';i.max=String(max);i.step='0.01';i.value=String(value);i.required=true;i.setAttribute('aria-label',label);return i}
@@ -57,15 +57,15 @@ function questionPanel(){
  language.setAttribute('aria-label','Language');panel.append(language);
  const output=element('div',undefined,panel);
  button('Generate Practice Paper',()=>{output.replaceChildren();const pool=bank.questions.filter(q=>q.unitCode===unit.value);const chosen=[1,2,3].map(m=>{const group=pool.filter(q=>q.marks===m);return group[Math.floor(Math.random()*group.length)]}).filter(Boolean);element('h3','Practice paper · Full marks '+chosen.reduce((a,q)=>a+q.marks,0),output);chosen.forEach((q,i)=>element('p',(i+1)+'. '+(language.value==='en'?q.questionTextEn:language.value==='ne'?q.questionText:q.questionText+' / '+q.questionTextEn)+' ['+q.marks+']',output));element('p','DEMO ONLY — TEACHER REVIEW REQUIRED',output).className='watermark'});
- button('Print Practice Paper',()=>window.print());
+ button('Print Practice Paper',()=>{if(output.children.length)window.print();else notify('पहिले नमुना प्रश्नपत्र बनाउनुहोस्।')});
 }
 function importerPanel(){
  heading('IEMIS Importer — Safe Preview','Uses the real subject-name and column mapping helpers on synthetic data. No connection to the IEMIS website; no transfer or publication.');
  const T=globalThis.SmssIemisTransfer;
  const target=select([['50','50'],['25','25'],['100','100']],'50',()=>{});
- target.setAttribute('aria-label','Sample target full marks');panel.append(target);
+ target.setAttribute('aria-label','Sample target full marks');panel.append(target);const output=element('div',undefined,panel);
  button('Fetch Sample SMSS Marks',()=>{const max=Number(target.value);const order=T.orderSubjects(subjects.map(s=>s.name),'Class 6');const rows=records.flatMap(r=>order.filter(name=>allowedSubjects().some(i=>subjects[i].name===name)).map(name=>{const i=subjects.findIndex(s=>s.name===name);const a=summary(r,i);return [r.id,name,T.subjectKey(name),a.obtainedMarks,100,max,(a.obtainedMarks*max/100).toFixed(2)]}));renderPreview(rows);notify('नमुना अङ्क मिलान भयो। वास्तविक IEMIS मा पठाइएको छैन।')});
- function renderPreview(rows){const previous=panel.querySelector?.('[data-demo-import]');if(previous)previous.remove();const t=table(['Student','Subject','Mapped subject','Source marks','Source full','Target full','Converted (illustration)'],rows);t.parentElement?.setAttribute('data-demo-import','true')}
+ function renderPreview(rows){output.replaceChildren();table(['Student','Subject','Mapped subject','Source marks','Source full','Target full','Converted (illustration)'],rows,output)}
 }
 function resultPanel(){
  heading('Online Result — Demo','Only an in-memory sample publication snapshot is visible. No official results are released.');
