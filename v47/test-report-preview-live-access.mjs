@@ -6,7 +6,7 @@ import {neError} from './nepali-feedback.mjs';
 
 const source=readFileSync(new URL('./report-preview-console.mjs',import.meta.url),'utf8');
 const begin=source.indexOf('async function withVerifiedReportSnapshot(');
-const end=source.indexOf("\ndocument.addEventListener('visibilitychange'",begin);
+const end=source.indexOf("\nconst onVisibility=",begin);
 assert.ok(begin>=0&&end>begin,'Report access guard must exist');
 const guard=source.slice(begin,end);
 const session={schoolId:'12345',verifiedUid:'admin123'};
@@ -22,10 +22,10 @@ function fixture(){
    if(path==='schools/12345/members/admin123')return {exists:()=>true,data:()=>({uid:'admin123',schoolId:state.schoolId,role:state.role,active:state.valid})};
    throw Error('Unexpected Firestore path: '+path);
   }},
-  epoch:1,
+  epoch:1,active:()=>state.mounted!==false,expectedRole:null,
   enforceSchoolIdle:async()=>!state.expire,
   verifySchoolSession,neError,
-  currentSession:(attempt,uid)=>attempt===1&&auth.currentUser?.uid===uid,
+  currentSession:(attempt,uid)=>state.mounted!==false&&attempt===1&&auth.currentUser?.uid===uid,
   clear:()=>{state.cleared++;context.reportRows=null;context.epoch++},
   status:message=>messages.push(message),
   Error,
@@ -97,3 +97,20 @@ function fixture(){
  assert.equal(test.state.cleared,1);
 }
 console.log('V47 report access guard dynamic tests passed: valid, revoked, expired, swapped login and concurrent checks');
+
+{
+ const test=fixture();test.context.expectedRole='viewer';test.state.role='school_admin';
+ await test.run(()=>test.state.rendered++);
+ assert.equal(test.state.rendered,0,'Native route rejects role changes');assert.equal(test.state.cleared,1);
+}
+{
+ const test=fixture();test.state.mounted=false;
+ await test.run(()=>test.state.rendered++);assert.equal(test.state.reads,0);assert.equal(test.state.rendered,0);
+}
+{
+ const test=fixture();let release;
+ test.context.enforceSchoolIdle=()=>new Promise(resolve=>{release=resolve});
+ const pending=test.run(()=>test.state.rendered++);test.state.mounted=false;release(true);await pending;
+ assert.equal(test.state.rendered,0,'Disposed view must not render pending data');
+}
+console.log('PASS native report role changes and disposed route protection');
