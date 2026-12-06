@@ -1597,34 +1597,26 @@ try{
     const tabsBefore=page.context().pages().length;
     const nestedExam=marks.locator('main > p > a[href="./exams.html"]');
     await nestedExam.evaluate(a=>a.target='_blank');
-    let releaseChild,requestSeen;
-    const childRequested=new Promise(resolve=>{requestSeen=resolve});
-    const childRelease=new Promise(resolve=>{releaseChild=resolve});
-    const routePattern='**/exams.html?schoolId=*';
-    const delayChild=async route=>{requestSeen();await childRelease;await route.continue()};
-    await page.route(routePattern,delayChild);
+    const examPattern='**/exams.html?schoolId=*',rejectExam=route=>route.abort();
+    await page.route(examPattern,rejectExam);
     try{
-     await nestedExam.click();
-     await childRequested;
-     assert.equal(await page.locator('#moduleWorkspaceFrame').evaluate(el=>el.style.visibility),'hidden');
-     assert.equal(await page.locator('#moduleWorkspaceFrame').getAttribute('aria-hidden'),'true');
-     assert.match(await page.locator('#moduleWorkspaceStatus').textContent(),/खुल्दैछ/);
-    }finally{releaseChild();await page.unroute(routePattern,delayChild)}
-    await module.locator('#work').waitFor({state:'visible'});
-    await wait(page,()=>document.getElementById('moduleWorkspaceFrame').contentWindow.location.pathname==='/exams.html'&&document.getElementById('moduleWorkspaceFrame').style.visibility==='visible');
-    assert.equal(page.context().pages().length,tabsBefore,'Internal school topic must never open another tab');
-    assert.equal(new URL(page.url()).pathname,'/');
-    assert.match(await page.locator('#moduleWorkspaceTitle').textContent(),/Examinations/);
-    assert.equal(await page.locator('#manageExamMenu a[href="./exams.html"]').getAttribute('aria-current'),'page');
-    await page.setViewportSize({width:390,height:844});
-    await wait(page,()=>{const f=document.getElementById('moduleWorkspaceFrame');return !!f.style.height&&Math.abs(parseFloat(f.style.height)-Math.max(340,f.contentDocument.body.getBoundingClientRect().height+2))<30;});
-    const baselineHeight=await page.locator('#moduleWorkspaceFrame').evaluate(el=>parseFloat(el.style.height));
-    await module.locator('body').evaluate(body=>{const block=body.ownerDocument.createElement('div');block.id='workspaceSizeProbe';block.style.height='1500px';body.append(block);});
-    await wait(page,base=>parseFloat(document.getElementById('moduleWorkspaceFrame').style.height)>base+1000,baselineHeight);
-    assert.equal(await module.locator('body').evaluate(body=>body.ownerDocument.documentElement.scrollHeight<=body.ownerDocument.defaultView.innerHeight+5),true,'Embedded module must not require an independent vertical scroll');
-    await module.locator('#workspaceSizeProbe').evaluate(el=>el.remove());
-    await wait(page,base=>parseFloat(document.getElementById('moduleWorkspaceFrame').style.height)<base+150,baselineHeight);
-    await page.setViewportSize({width:1280,height:800});
+     const immediately=await nestedExam.evaluate(link=>{
+      link.click();const root=document.getElementById('nativeExams')?.shadowRoot;
+      return {mounted:!!root,hidden:root?.getElementById('work').hidden,disabled:root?.getElementById('create').disabled,terms:root?.getElementById('terms').children.length};
+     });
+     assert.deepEqual(immediately,{mounted:true,hidden:true,disabled:true,terms:0});
+     const exams=page.locator('#nativeExams');
+     await exams.locator('#work').waitFor({state:'visible'});
+     await exams.locator('#message').filter({hasText:'परीक्षा अवधि:'}).waitFor({state:'visible'});
+     assert.equal(await exams.locator('#create').isDisabled(),false);
+     assert.equal(await exams.locator('#schoolId').inputValue(),school.sid);
+     assert.equal(await page.locator('#nativeMarksEntry').count(),0);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     assert.equal(await page.locator('#manageExamMenu a[href="./exams.html"]').getAttribute('aria-current'),'page');
+     assert.equal(page.context().pages().length,tabsBefore,'Internal school topic must never open another tab');
+     assert.equal(new URL(page.url()).pathname,'/');
+     console.log('PASS native Examination Management with fresh verified terms and Admin control');
+    }finally{await page.unroute(examPattern,rejectExam)}
     await page.locator('#moduleWorkspaceHome').click();
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
     assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
@@ -1716,8 +1708,31 @@ try{
     assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
     const questionLink=page.locator('#manageExamMenu a[href="./question-paper.html"]');
     if(!await questionLink.evaluate(el=>el.closest('details').open))await page.locator('#manageExamMenu > summary').click();
-    await questionLink.click();
+    let releaseChild,requestSeen;
+    const childRequested=new Promise(resolve=>{requestSeen=resolve});
+    const childRelease=new Promise(resolve=>{releaseChild=resolve});
+    const routePattern='**/question-paper.html?schoolId=*';
+    const delayChild=async route=>{requestSeen();await childRelease;await route.continue()};
+    await page.route(routePattern,delayChild);
+    try{
+     await questionLink.click();
+     await childRequested;
+     assert.equal(await page.locator('#moduleWorkspaceFrame').evaluate(el=>el.style.visibility),'hidden');
+     assert.equal(await page.locator('#moduleWorkspaceFrame').getAttribute('aria-hidden'),'true');
+     assert.match(await page.locator('#moduleWorkspaceStatus').textContent(),/खुल्दैछ/);
+    }finally{releaseChild();await page.unroute(routePattern,delayChild)}
     await module.locator('#resourceArea').waitFor({state:'visible'});
+    await module.locator('#grade9GridLibrary details').first().waitFor({state:'visible'});
+    await page.setViewportSize({width:390,height:844});
+    await wait(page,()=>{const f=document.getElementById('moduleWorkspaceFrame');return !!f.style.height&&Math.abs(parseFloat(f.style.height)-Math.max(340,f.contentDocument.body.getBoundingClientRect().height+2))<30;});
+    const baselineHeight=await page.locator('#moduleWorkspaceFrame').evaluate(el=>parseFloat(el.style.height));
+    await module.locator('body').evaluate(body=>{const block=body.ownerDocument.createElement('div');block.id='workspaceSizeProbe';block.style.height='1500px';body.append(block);});
+    await wait(page,base=>parseFloat(document.getElementById('moduleWorkspaceFrame').style.height)>base+1000,baselineHeight);
+    assert.equal(await module.locator('body').evaluate(body=>body.ownerDocument.documentElement.scrollHeight<=body.ownerDocument.defaultView.innerHeight+5),true,'Embedded module must not require an independent vertical scroll');
+    await module.locator('#workspaceSizeProbe').evaluate(el=>el.remove());
+    await wait(page,base=>parseFloat(document.getElementById('moduleWorkspaceFrame').style.height)<base+150,baselineHeight);
+    await page.setViewportSize({width:1280,height:800});
+
     await module.locator('#grade9GridLibrary details').first().waitFor({state:'visible'});
     assert.equal(await page.locator('#moduleWorkspaceFrame').evaluate(el=>el.style.visibility),'visible');
     await module.locator('#password').waitFor({state:'hidden'});
