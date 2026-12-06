@@ -1541,31 +1541,61 @@ try{
    assert.equal(await page.locator('[data-required-role="teacher"][aria-disabled="false"]').count(),role==='teacher'?3:0);
    if(role==='teacher'){
     assert.match(await page.locator('.quick-action[href="./marks-entry.html"]').getAttribute('aria-label'),/Assigned Class Draft/);
-    await page.locator('.quick-action[href="./marks-entry.html"]').click();
-    const module=page.frameLocator('#moduleWorkspaceFrame');
+    const denyTeacherPage=route=>route.abort();
+    await page.route('**/teacher-assigned-class.html?schoolId=*',denyTeacherPage);
+    const firstPaint=await page.locator('.quick-action[href="./marks-entry.html"]').evaluate(link=>{
+     link.click();const root=document.getElementById('nativeTeacherAssignedClass')?.shadowRoot;
+     return {mounted:!!root,hidden:root?.getElementById('work').hidden,draftHidden:root?.getElementById('teacherDraftArea').hidden};
+    });
+    assert.deepEqual(firstPaint,{mounted:true,hidden:true,draftHidden:true});
+    const module=page.locator('#nativeTeacherAssignedClass');
     await module.locator('#work').waitFor({state:'visible'});
     assert.equal(new URL(page.url()).pathname,'/');
     assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
     assert.equal(await module.locator('#schoolId').inputValue(),school.sid);
     assert.equal(await module.locator('#password').inputValue(),'');
     assert.equal(await module.locator('#draftTerm').inputValue(),'1st');
+    assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+    await page.unroute('**/teacher-assigned-class.html?schoolId=*',denyTeacherPage);
+    console.log('PASS native Teacher Marks Entry immediate render with verified duty scope');
     await page.locator('#moduleWorkspaceHome').click();
+    assert.equal(await page.locator('#nativeTeacherAssignedClass').count(),0);
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
     assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
    }
    if(role==='school_admin'){
     await page.locator('#manageExamMenu > summary').click();
-    await page.locator('#manageExamMenu a[href="./marks-entry.html"]').click();
+    // Two quick taps may have membership reads in flight. The second must win,
+    // and Home must cancel both without signing the user out.
+    const rapidSwitch=await page.evaluate(()=>{
+     document.querySelector('#manageExamMenu a[href="./marks-entry.html"]').click();
+     document.querySelector('#verifiedSidebar a[href="./school-settings.html"]').click();
+     const profileMounted=!!document.getElementById('nativeSchoolProfile');
+     document.getElementById('moduleWorkspaceHome').click();
+     return profileMounted&&document.getElementById('moduleWorkspace').hidden;
+    });
+    assert.equal(rapidSwitch,true);
+    const denyMarksPage=route=>route.abort();
+    await page.route('**/marks-entry.html?schoolId=*',denyMarksPage);
+    const firstPaint=await page.locator('#manageExamMenu a[href="./marks-entry.html"]').evaluate(link=>{
+     link.click();const root=document.getElementById('nativeMarksEntry')?.shadowRoot;
+     return {mounted:!!root,hidden:root?.getElementById('work').hidden,saveDisabled:root?.getElementById('save').disabled};
+    });
+    assert.deepEqual(firstPaint,{mounted:true,hidden:true,saveDisabled:true});
+    const marks=page.locator('#nativeMarksEntry');
     const module=page.frameLocator('#moduleWorkspaceFrame');
-    await module.locator('#work').waitFor({state:'visible'});
+    await marks.locator('#work').waitFor({state:'visible'});
+    assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+    await page.unroute('**/marks-entry.html?schoolId=*',denyMarksPage);
+    console.log('PASS native Admin Marks Entry immediate render with raw save disabled');
     assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
     assert.equal(new URL(page.url()).pathname,'/');
-    assert.equal(await module.locator('#schoolId').inputValue(),school.sid);
-    assert.equal(await module.locator('#password').inputValue(),'');
-    await module.locator('main > h1').waitFor({state:'hidden'});
-    assert.equal(await module.locator('main > .warn').isVisible(),true,'Release warning must remain visible');
+    assert.equal(await marks.locator('#schoolId').inputValue(),school.sid);
+    assert.equal(await marks.locator('#password').inputValue(),'');
+    await marks.locator('main > h1').waitFor({state:'hidden'});
+    assert.equal(await marks.locator('main > .warn').isVisible(),true,'Release warning must remain visible');
     const tabsBefore=page.context().pages().length;
-    const nestedExam=module.locator('main > p > a[href="./exams.html"]');
+    const nestedExam=marks.locator('main > p > a[href="./exams.html"]');
     await nestedExam.evaluate(a=>a.target='_blank');
     let releaseChild,requestSeen;
     const childRequested=new Promise(resolve=>{requestSeen=resolve});

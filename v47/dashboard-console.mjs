@@ -15,6 +15,9 @@ import {loadVerifiedSchoolStats,loadDashboardClassCounts,loadViewerDashboardClas
 import {mountNativeReportView} from './native-report-view.mjs';
 import {mountNativeSchoolProfile} from './native-school-profile.mjs';
 import {mountNativeStudents} from './native-students-view.mjs';
+import {mountNativeMarksEntry} from './native-marks-entry-view.mjs';
+import {mountNativeTeacherAssignedClass} from './native-teacher-assigned-class-view.mjs';
+const NATIVE_ROUTES=new Map([['./report-preview.html',mountNativeReportView],['./school-settings.html',mountNativeSchoolProfile],['./students.html',mountNativeStudents],['./marks-entry.html',mountNativeMarksEntry],['./teacher-assigned-class.html',mountNativeTeacherAssignedClass]].map(([path,mount])=>[new URL(path,location.href).pathname,mount]));
 const $=id=>document.getElementById(id);
 function setMobileMenu(open){
  $('verifiedSidebar').classList.toggle('mobile-menu-open',open);
@@ -28,7 +31,7 @@ $('verifiedSidebar').addEventListener('keydown',event=>{
  }
 });
 document.addEventListener('pointerdown',event=>{if($('verifiedSidebar').classList.contains('mobile-menu-open')&&!$('verifiedSidebar').contains(event.target))setMobileMenu(false)});
-let auth,authSdk,db,api,verified=null,busy=false,checkingLink=false,lastActivity=Date.now();
+let auth,authSdk,db,api,verified=null,busy=false,navigationRequest=0,lastActivity=Date.now();
 const foregroundStatsGate=createForegroundStatsGate();
 
 /* Same-origin trusted school modules inside the persistent dashboard shell.
@@ -37,6 +40,7 @@ const foregroundStatsGate=createForegroundStatsGate();
 let workspaceFrame=null,workspaceDestination=null,workspaceMember=null,workspaceTimer=null,workspaceResizeCleanup=null,workspaceNativeDispose=null;
 const workspace=$('moduleWorkspace');
 function closeWorkspace({scroll=false}={}){
+ navigationRequest++;
  workspaceNativeDispose?.();workspaceNativeDispose=null;
  clearTimeout(workspaceTimer);workspaceTimer=null;
  workspaceResizeCleanup?.();workspaceResizeCleanup=null;
@@ -172,14 +176,14 @@ function showWorkspace(destination,link,member,{authorization}={}){
  // V46-style native render: this reviewed route swaps the main work area
  // synchronously and reuses the established Firebase connection. No iframe.
  workspaceNativeDispose?.();workspaceNativeDispose=null;
- const nativeMount=destination.pathname===new URL('./students.html',location.href).pathname?mountNativeStudents:destination.pathname===new URL('./school-settings.html',location.href).pathname?mountNativeSchoolProfile:destination.pathname===new URL('./report-preview.html',location.href).pathname?mountNativeReportView:null;
+ const nativeMount=NATIVE_ROUTES.get(destination.pathname);
  if(nativeMount){
   clearTimeout(workspaceTimer);workspaceTimer=null;
   workspaceResizeCleanup?.();workspaceResizeCleanup=null;
   workspaceFrame?.remove();workspaceFrame=null;
   const host=$('moduleWorkspaceFrameHost');
   const isCurrent=()=>verified===member&&auth?.currentUser?.uid===member.uid&&workspaceDestination===destination&&!workspace.hidden;
-  workspaceNativeDispose=nativeMount({host,connection:{auth,authSdk,db,api},member,isCurrent,authorization,navigate:next=>{
+  workspaceNativeDispose=nativeMount({host,connection:{auth,authSdk,db,api},member,isCurrent,authorization,destination,navigate:next=>{
    if(!isCurrent())return;
    const selected=workspaceLinkForURL(next,member);
    if(!selected){$('moduleWorkspaceStatus').textContent='यो कार्यक्षेत्र खोल्ने अनुमति छैन।';return;}
@@ -646,37 +650,48 @@ document.addEventListener('visibilitychange',()=>{
 document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventListener('click',async event=>{
  event.preventDefault();
  if(link.hasAttribute('data-post-release'))return;
- if(!verified||checkingLink){message('पहिले विद्यालयको Login प्रमाणित गर्नुहोस्।');return}
+ if(!verified){message('पहिले विद्यालयको Login प्रमाणित गर्नुहोस्।');return}
  if(!modulePermitted(verified,link)){message(link.dataset.requiredRole==='teacher'?'यो सुविधा तोकिएको शिक्षकको खाताबाट मात्र खोल्न मिल्छ।':'यो Module खोल्न School Admin अनुमति आवश्यक छ।');return}
- checkingLink=true;
+ const request=++navigationRequest;
+ const current=verified;
+ const superseded=()=>request!==navigationRequest||current!==verified;
  let finishNative=null;
  try{
-  const current=verified;
   if(auth?.currentUser?.uid!==current.uid)throw Error('Login session changed');
   const nativeDestination=new URL(link.getAttribute('href'),location.href);
-  if(nativeDestination.origin===location.origin&&['./report-preview.html','./school-settings.html','./students.html'].some(path=>nativeDestination.pathname===new URL(path,location.href).pathname)){
+  if(current.role==='teacher'&&nativeDestination.origin===location.origin&&nativeDestination.pathname.endsWith('/marks-entry.html')&&!nativeDestination.hash)nativeDestination.pathname=nativeDestination.pathname.replace(/marks-entry\.html$/,'teacher-assigned-class.html');
+  if(nativeDestination.origin===location.origin&&NATIVE_ROUTES.has(nativeDestination.pathname)){
    nativeDestination.searchParams.set('schoolId',current.schoolId);
    // Render the static native route in the same click; authorize its data
    // separately. No school records are requested until both guards pass.
    const authorization=new Promise(resolve=>{finishNative=resolve});
    showWorkspace(nativeDestination,link,current,{authorization});
   }
-  if(await expireIdle())return;
+  if(await expireIdle()||superseded())return;
   if(verified!==current||auth?.currentUser?.uid!==current.uid)throw Error('Login session changed');
   const session=await verifySchoolSession({schoolId:current.schoolId,uid:current.uid,readDocument});
+  if(superseded())return;
   if(verified!==current||auth.currentUser?.uid!==current.uid||session.role!==current.role)throw Error('School membership changed');
   if(!modulePermitted(current,link))throw Error('School membership changed');
   if(session.role==='teacher'){
    const duties=await currentTeacherDuties(current);
+   if(superseded())return;
    if(verified!==current||auth?.currentUser?.uid!==current.uid)throw Error('School session changed');
-   current.duties=duties;if(link.getAttribute('href')===salaryStaffHref)current.salaryDraftAssigned=await currentSalaryDraftAssignment(current);if(verified!==current||auth.currentUser?.uid!==current.uid)throw Error('School session changed');lock();
-   if(!modulePermitted(current,link)){message('यो काम तपाईंलाई तोकिएको छैन। School Admin सँग सम्पर्क गर्नुहोस्।');return}
+   if(link.getAttribute('href')===salaryStaffHref){
+    const assigned=await currentSalaryDraftAssignment(current);
+    if(superseded())return;
+    current.salaryDraftAssigned=assigned;
+   }
+   if(auth.currentUser?.uid!==current.uid)throw Error('School session changed');
+   current.duties=duties;lock();
+   if(!modulePermitted(current,link)){closeWorkspace();message('यो काम तपाईंलाई तोकिएको छैन। School Admin सँग सम्पर्क गर्नुहोस्।');return}
   }
   // verifySchoolSession already checked the active school and membership.
   // Teacher duties involve a further asynchronous lookup: keep the final
   // school recheck in that path. The child always verifies independently.
   if(session.role==='teacher'){
    const school=await readDocument('schools/'+current.schoolId);
+   if(superseded())return;
    if(verified!==current||school?.active!==true)throw Error('School inactive');
   }
   if(verified!==current||auth.currentUser?.uid!==current.uid)throw Error('School session changed');
@@ -687,8 +702,8 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
   destination.searchParams.set('schoolId',current.schoolId);
   if(finishNative)finishNative(true);
   else showWorkspace(destination,link,current);
- }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('विद्यालय अनुमति फेरि जाँच्न आवश्यक छ: '+neError(e))}
- finally{finishNative?.(false);checkingLink=false}
+ }catch(e){if(superseded())return;sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('विद्यालय अनुमति फेरि जाँच्न आवश्यक छ: '+neError(e))}
+ finally{finishNative?.(false)}
 }));
 for(const eventName of ['pointerdown','keydown'])document.addEventListener(eventName,()=>{
  if(!verified)return;

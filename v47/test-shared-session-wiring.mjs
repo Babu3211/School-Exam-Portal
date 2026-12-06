@@ -29,7 +29,7 @@ for(const name of ['dashboard-console.mjs','students-console.mjs','attendance-co
 for(const name of ['students-console.mjs','attendance-console.mjs','school-settings-console.mjs','marks-entry-console.mjs']){
  const code=read(name);
  if(['marks-entry-console.mjs','attendance-console.mjs'].includes(name)){
-  assert.match(code,/const requestedSchool=schoolRouteHint\(location\.search\)/,'Same-tab route hint required: '+name);
+  assert.match(code,/\brequestedSchool=schoolRouteHint\(location\.search\)/,'Same-tab route hint required: '+name);
   assert.doesNotMatch(code,/localStorage|sessionStorage/,'Only the shared route helper may read a browser school hint: '+name);
  }else{
   assert.match(code,/requestedSchool=new URL\(location\.href\)\.searchParams\.get\('schoolId'\)/,'Dashboard school ID must be initialized: '+name);
@@ -45,7 +45,7 @@ assert.match(studentCode,/const attempt=loadEpoch;try\{schoolId=/,'Student login
 assert.match(studentCode,/attempt!==loadEpoch\|\|auth\.currentUser\?\.uid!==uid/,'Student login must reject superseded verification');
 assert.match(studentCode,/catch\(e\)\{if\(active\(\)&&attempt===loadEpoch\)\{clear\(\)/,'Superseded student login errors must not clear a newer session');
 const marks=read('marks-entry-console.mjs');
-assert.match(marks,/onAuthStateChanged\(auth,user=>\{if\(actor&&user\?\.uid!==actor\.uid\)\{reset\(\)/,'Mark entry must clear stale review and roster after auth change');
+assert.match(marks,/onAuthStateChanged\(auth,user=>\{if\(!active\(\)\)return;if\(actor&&user\?\.uid!==actor\.uid\)\{reset\(\)/,'Mark entry must clear stale review and roster after auth change');
 assert.match(marks,/roster\.students\.some\(student=>!isActiveEnrolledStudent\(student\)\)/,'Initial class marks roster must reject inactive students');
 assert.match(marks,/latestRoster\.students\.some\(student=>!isActiveEnrolledStudent\(student\)\)/,'Class marks review must recheck inactive students');
 assert.match(marks,/roster\.students\.some\(student=>!isActiveEnrolledStudent\(student\)\)\|\|loadedIds\.size!==roster\.count/,'Downloaded marks review must reject inactive students');
@@ -92,7 +92,7 @@ assert.match(dashboard,/if\(!touchSchoolActivity\(\)\)/,'Dashboard interaction m
 assert.match(dashboard,/sessionStorage\.removeItem\(SCHOOL_SELECTION_KEY\)/,'School selection must clear on logout or expiry');
 assert.match(dashboard,/restoreVerifiedSchool\(\)/,'Dashboard must restore verified school after navigation');
 assert.match(dashboard,/onAuthStateChanged\(auth,user=>\{if\(verified&&user\?\.uid!==verified\.uid\)\{sessionStorage\.removeItem\(SCHOOL_SELECTION_KEY\)/,'Auth changes must clear stale school selection');
-assert.match(dashboard,/catch\(e\)\{sessionStorage\.removeItem\(SCHOOL_SELECTION_KEY\);clear\(\);message\('विद्यालय अनुमति/,'School membership failure must clear stale selection');
+assert.match(dashboard,/catch\(e\)\{if\(superseded\(\)\)return;sessionStorage\.removeItem\(SCHOOL_SELECTION_KEY\);clear\(\);message\('विद्यालय अनुमति/,'School membership failure must clear stale selection');
 console.log('PASS: V47 shared school session wiring checks');
 
 const routeHint=read('school-paths.mjs');
@@ -104,7 +104,7 @@ const primary=read('primary-assessment-reference-console.mjs');
 assert.match(primary,/validateSchoolId\(schoolRouteHint\(location\.search\)\|\|''\)/);
 assert.match(primary,/verifySchoolSession\(/);
 
-for(const name of ['students-console.mjs','school-settings-console.mjs']){
+for(const name of ['students-console.mjs','school-settings-console.mjs','marks-entry-console.mjs','teacher-assigned-class-console.mjs']){
  const code=read(name);
  assert.match(code,/!freshSignIn&&!await enforceSchoolIdle\(auth,authSdk\)/,'Restored session must enforce expiry without rejecting fresh login: '+name);
  assert.match(code,/if\(freshSignIn\)startVerifiedSchoolActivity\(\)/,'Start idle clock only after fresh membership verification: '+name);
