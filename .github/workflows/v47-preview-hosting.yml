@@ -329,7 +329,7 @@ jobs:
             grep -Fq 'save-control-presentation.mjs"></script>' "$RUNNER_TEMP/save-page.html"
           done
           # Verify the actual hosted historical reader, not just the login build label.
-          for asset in reviewed-class5-historical-label.mjs legacy-grade-report-preview.mjs assigned-legacy-marks.mjs iemis-record-compatibility.mjs save-control-presentation.mjs; do
+          for asset in reviewed-class5-historical-label.mjs legacy-grade-report-preview.mjs assigned-legacy-marks.mjs iemis-record-compatibility.mjs save-control-presentation.mjs native-marks-entry-view.mjs v46-grid-workspace.mjs configured-v46-entry-grid.mjs iemis-entry.js; do
             test -f "v47/dist/$asset"
             matched=false
             for attempt in $(seq 1 4); do
@@ -433,3 +433,5 @@ jobs:
 # 2026-12-05: combined dd32bdf Chromium 47530289518 passed same-dashboard automatic sizing, mobile Menu and tenant/session isolation for two synthetic schools. Refresh isolated preview with current-head, live Rules and full browser checks unchanged. Production release remains blocked.
 
 # Dec 5: 47531816945 passed Chromium and deployed preview, but immediate edge read returned a stale build. Independent anonymous HTTPS read later verified ac1f8ac and Menu. Bound read retries and retain exact build/byte checks; no weakening of release gates.
+
+# Dec 6: refresh after merged original IEMIS grid PR #199; verify all four grid assets byte-for-byte after existing browser and live Rules gates. Isolated preview only.
