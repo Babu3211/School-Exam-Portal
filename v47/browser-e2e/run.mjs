@@ -53,6 +53,7 @@ try{
   // Only synthetic emulator fixtures, never real certificates or gallery images.
   await db.doc(base+'/certificates/c1').set({schoolId:sid,certificateNumber:'TEST/'+sid,certificateType:'Study Certificate',studentName:student,className:'1',issueDate:'2083-08-01',academicYear:'2083'});
   await db.doc(base+'/school_gallery/part_01').set({schoolId:sid,photos:['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=']});
+  await db.doc(base+'/school_public_branding/main').set({schoolId:sid,logoDataUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='});
   await db.doc(base+'/subjects/math').set({schoolId:sid,class:'1',name:'Mathematics',creditHour:4,active:true});
   const scope={schoolId:sid,classId:'1',subjectId:'math',examId:'final'},components=[
    {key:'count',name:'No. of Learning Achievement',fullMarks:5},
@@ -1778,6 +1779,10 @@ try{
      await view.locator('#printArea').waitFor({state:'visible'});
      assert.match(await view.locator('#certificatePrint').textContent(),/ARCHIVED RECORD COPY/);
      assert.equal(await view.locator('.archive-watermarks span').count(),36);
+     assert.equal(await view.locator('.archive-logo').count(),1);
+     assert.equal(await view.locator('.archive-logo-watermark').count(),1);
+     assert.equal(await view.locator('.archive-logo').getAttribute('src'),await view.locator('.archive-logo-watermark').getAttribute('src'));
+     assert.equal(await view.locator('.archive-ornament').count(),1);
      assert.equal(await view.locator('.archive-watermarks span').first().textContent(),school.name);
      assert.equal(await view.locator('.archive-watermarks span').first().evaluate(el=>getComputedStyle(el).transform),'none');
      assert.equal(await view.locator('#certificatePrint').evaluate(el=>el.classList.contains('archive-landscape')),true);
