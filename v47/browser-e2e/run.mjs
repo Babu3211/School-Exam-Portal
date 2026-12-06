@@ -1776,7 +1776,11 @@ try{
       const view=page.locator('#nativeGradeReport');
       await view.locator('#reportArea').waitFor({state:'visible'});
       assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
-      assert.equal(await view.locator('#reportSource option[value="draft"]').isDisabled(),role!=='school_admin');
+      assert.match(await view.locator('#verifiedLabel').textContent(),new RegExp(' · '+role+'$'));
+      for(const source of ['draft','reviewedDraft','configuredDraft','configuredGradeDraft']){
+       const option=view.locator('#reportSource option[value="'+source+'"]');
+       if(await option.count())assert.equal(await option.evaluate(el=>el.disabled),role!=='school_admin','Native '+route+' '+source+' role restriction');
+      }
       assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
       assert.equal(await view.locator('#password').isVisible(),false);
       await page.locator('#moduleWorkspaceHome').click();
