@@ -13,6 +13,8 @@ import {schoolSatelliteMapLinks} from './dashboard-school-map.mjs';
 import {createActivityGate,recordDashboardActivity,readRecentDashboardActivity} from './dashboard-activity.mjs';
 import {loadVerifiedSchoolStats,loadDashboardClassCounts,loadViewerDashboardClassCounts,dashboardStatsText,createForegroundStatsGate} from './dashboard-stats.mjs';
 import {mountNativeReportView} from './native-report-view.mjs';
+import {mountNativeSchoolProfile} from './native-school-profile.mjs';
+import {mountNativeStudents} from './native-students-view.mjs';
 const $=id=>document.getElementById(id);
 function setMobileMenu(open){
  $('verifiedSidebar').classList.toggle('mobile-menu-open',open);
@@ -170,13 +172,14 @@ function showWorkspace(destination,link,member,{authorization}={}){
  // V46-style native render: this reviewed route swaps the main work area
  // synchronously and reuses the established Firebase connection. No iframe.
  workspaceNativeDispose?.();workspaceNativeDispose=null;
- if(destination.pathname===new URL('./report-preview.html',location.href).pathname){
+ const nativeMount=destination.pathname===new URL('./students.html',location.href).pathname?mountNativeStudents:destination.pathname===new URL('./school-settings.html',location.href).pathname?mountNativeSchoolProfile:destination.pathname===new URL('./report-preview.html',location.href).pathname?mountNativeReportView:null;
+ if(nativeMount){
   clearTimeout(workspaceTimer);workspaceTimer=null;
   workspaceResizeCleanup?.();workspaceResizeCleanup=null;
   workspaceFrame?.remove();workspaceFrame=null;
   const host=$('moduleWorkspaceFrameHost');
   const isCurrent=()=>verified===member&&auth?.currentUser?.uid===member.uid&&workspaceDestination===destination&&!workspace.hidden;
-  workspaceNativeDispose=mountNativeReportView({host,connection:{auth,authSdk,db,api},member,isCurrent,authorization,navigate:next=>{
+  workspaceNativeDispose=nativeMount({host,connection:{auth,authSdk,db,api},member,isCurrent,authorization,navigate:next=>{
    if(!isCurrent())return;
    const selected=workspaceLinkForURL(next,member);
    if(!selected){$('moduleWorkspaceStatus').textContent='यो कार्यक्षेत्र खोल्ने अनुमति छैन।';return;}
@@ -651,7 +654,7 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
   const current=verified;
   if(auth?.currentUser?.uid!==current.uid)throw Error('Login session changed');
   const nativeDestination=new URL(link.getAttribute('href'),location.href);
-  if(nativeDestination.origin===location.origin&&nativeDestination.pathname===new URL('./report-preview.html',location.href).pathname){
+  if(nativeDestination.origin===location.origin&&['./report-preview.html','./school-settings.html','./students.html'].some(path=>nativeDestination.pathname===new URL(path,location.href).pathname)){
    nativeDestination.searchParams.set('schoolId',current.schoolId);
    // Render the static native route in the same click; authorize its data
    // separately. No school records are requested until both guards pass.

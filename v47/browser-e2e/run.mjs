@@ -1567,58 +1567,84 @@ try{
     const tabsBefore=page.context().pages().length;
     const nestedExam=module.locator('main > p > a[href="./exams.html"]');
     await nestedExam.evaluate(a=>a.target='_blank');
-    await nestedExam.click();
+    let releaseChild,requestSeen;
+    const childRequested=new Promise(resolve=>{requestSeen=resolve});
+    const childRelease=new Promise(resolve=>{releaseChild=resolve});
+    const routePattern='**/exams.html?schoolId=*';
+    const delayChild=async route=>{requestSeen();await childRelease;await route.continue()};
+    await page.route(routePattern,delayChild);
+    try{
+     await nestedExam.click();
+     await childRequested;
+     assert.equal(await page.locator('#moduleWorkspaceFrame').evaluate(el=>el.style.visibility),'hidden');
+     assert.equal(await page.locator('#moduleWorkspaceFrame').getAttribute('aria-hidden'),'true');
+     assert.match(await page.locator('#moduleWorkspaceStatus').textContent(),/खुल्दैछ/);
+    }finally{releaseChild();await page.unroute(routePattern,delayChild)}
     await module.locator('#work').waitFor({state:'visible'});
     await wait(page,()=>document.getElementById('moduleWorkspaceFrame').contentWindow.location.pathname==='/exams.html'&&document.getElementById('moduleWorkspaceFrame').style.visibility==='visible');
     assert.equal(page.context().pages().length,tabsBefore,'Internal school topic must never open another tab');
     assert.equal(new URL(page.url()).pathname,'/');
     assert.match(await page.locator('#moduleWorkspaceTitle').textContent(),/Examinations/);
     assert.equal(await page.locator('#manageExamMenu a[href="./exams.html"]').getAttribute('aria-current'),'page');
-    await page.locator('#moduleWorkspaceHome').click();
-    assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
-    assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
-    // School Profile previously exposed a duplicate standalone login form.
-    // Deterministically delay the child document to prove the first paint is
-    // the parent loading state, never a standalone Connect/Login form.
-    let releaseChild,requestSeen;
-    const childRequested=new Promise(resolve=>{requestSeen=resolve});
-    const childRelease=new Promise(resolve=>{releaseChild=resolve});
-    const routePattern='**/school-settings.html?schoolId=*';
-    const delayChild=async route=>{requestSeen();await childRelease;await route.continue()};
-    await page.route(routePattern,delayChild);
-    try{
-     await page.locator('#verifiedSidebar').getByRole('link',{name:'School Profile',exact:true}).click();
-     await childRequested;
-     assert.equal(await page.locator('#moduleWorkspaceFrame').evaluate(el=>el.style.visibility),'hidden');
-     assert.equal(await page.locator('#moduleWorkspaceFrame').getAttribute('aria-hidden'),'true');
-     assert.match(await page.locator('#moduleWorkspaceStatus').textContent(),/खुल्दैछ/);
-    }finally{releaseChild();await page.unroute(routePattern,delayChild)}
-    await module.locator('#settings').waitFor({state:'visible'});
-    assert.equal(await page.locator('#moduleWorkspaceFrame').evaluate(el=>el.style.visibility),'visible');
-    await module.locator('#password').waitFor({state:'hidden'});
-    assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
-    assert.equal(await module.locator('#saveProfile').isVisible(),true);
-    // A long module must expand the dashboard document, rather than create
-    // a second scrollable viewport. Simulate a tall in-page form, no writes.
     await page.setViewportSize({width:390,height:844});
     await wait(page,()=>{const f=document.getElementById('moduleWorkspaceFrame');return !!f.style.height&&Math.abs(parseFloat(f.style.height)-Math.max(340,f.contentDocument.body.getBoundingClientRect().height+2))<30;});
     const baselineHeight=await page.locator('#moduleWorkspaceFrame').evaluate(el=>parseFloat(el.style.height));
     await module.locator('body').evaluate(body=>{const block=body.ownerDocument.createElement('div');block.id='workspaceSizeProbe';block.style.height='1500px';body.append(block);});
     await wait(page,base=>parseFloat(document.getElementById('moduleWorkspaceFrame').style.height)>base+1000,baselineHeight);
-    assert.equal(await page.locator('#moduleWorkspaceMenu').isVisible(),true);
-    assert.equal(new URL(page.url()).pathname,'/');
-    assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
     assert.equal(await module.locator('body').evaluate(body=>body.ownerDocument.documentElement.scrollHeight<=body.ownerDocument.defaultView.innerHeight+5),true,'Embedded module must not require an independent vertical scroll');
     await module.locator('#workspaceSizeProbe').evaluate(el=>el.remove());
     await wait(page,base=>parseFloat(document.getElementById('moduleWorkspaceFrame').style.height)<base+150,baselineHeight);
+    await page.setViewportSize({width:1280,height:800});
+    await page.locator('#moduleWorkspaceHome').click();
+    assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+    assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
+    // School Profile now renders directly in the dashboard, even if its
+    // standalone HTML is unavailable. No unauthorized profile data is painted.
+    const profilePattern='**/school-settings.html?schoolId=*';
+    const rejectProfile=route=>route.abort();
+    await page.route(profilePattern,rejectProfile);
+    try{
+     const immediately=await page.locator('#verifiedSidebar').getByRole('link',{name:'School Profile',exact:true}).evaluate(link=>{
+      link.click();const root=document.getElementById('nativeSchoolProfile')?.shadowRoot;
+      return {mounted:!!root,hidden:root?.getElementById('settings').hidden,disabled:root?.getElementById('saveProfile').disabled,name:root?.getElementById('name').textContent};
+     });
+     assert.deepEqual(immediately,{mounted:true,hidden:true,disabled:true,name:''});
+     const profile=page.locator('#nativeSchoolProfile');
+     await profile.locator('#settings').waitFor({state:'visible'});
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await profile.locator('#password').waitFor({state:'hidden'});
+     assert.equal(await profile.locator('#saveProfile').isVisible(),true);
+     assert.equal(await profile.locator('#iemis').textContent(),school.sid);
+     assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
+     console.log('PASS native School Profile immediately mounted with verified school data and admin controls');
+    }finally{await page.unroute(profilePattern,rejectProfile)}
+    await page.setViewportSize({width:390,height:844});
+    assert.equal(await page.locator('#moduleWorkspaceMenu').isVisible(),true);
+    assert.equal(new URL(page.url()).pathname,'/');
+    assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
     await page.locator('#moduleWorkspaceMenu').click();
     assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
     assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),true);
     assert.equal(await page.locator('#mobileMenuToggle').getAttribute('aria-expanded'),'true');
     if(!await page.locator('#studentRecordMenu').evaluate(el=>el.open))await page.locator('#studentRecordMenu > summary').click();
-    await page.locator('#studentRecordMenu a[href="./students.html"]').click();
-    await module.locator('#recordsArea').waitFor({state:'visible'});
-    await module.locator('main > h1').waitFor({state:'hidden'});
+    const studentPattern='**/students.html?schoolId=*',rejectStudent=route=>route.abort();
+    await page.route(studentPattern,rejectStudent);
+    try{
+     const immediately=await page.locator('#studentRecordMenu a[href="./students.html"]').evaluate(link=>{
+      link.click();const root=document.getElementById('nativeStudents')?.shadowRoot;
+      return {mounted:!!root,hidden:root?.getElementById('recordsArea').hidden,createHidden:root?.getElementById('createArea').hidden,rows:root?.getElementById('students').children.length};
+     });
+     assert.deepEqual(immediately,{mounted:true,hidden:true,createHidden:true,rows:0});
+     const studentView=page.locator('#nativeStudents');
+     assert.equal(await page.locator('#nativeSchoolProfile').count(),0);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await studentView.locator('#recordsArea').waitFor({state:'visible'});
+     await studentView.locator('#password').waitFor({state:'hidden'});
+     await studentView.locator('#students tr').first().waitFor({state:'visible'});
+     assert.equal(await studentView.locator('#schoolId').inputValue(),school.sid);
+     assert.equal(await studentView.locator('#createArea').isVisible(),true);
+     console.log('PASS native Student Information on mobile, no standalone page request, records and Admin controls gated');
+    }finally{await page.unroute(studentPattern,rejectStudent)}
     assert.equal(new URL(page.url()).pathname,'/');
     assert.equal(page.context().pages().length,tabsBefore);
     assert.equal(await page.locator('#mobileMenuToggle').getAttribute('aria-expanded'),'false');
