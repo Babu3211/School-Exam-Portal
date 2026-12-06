@@ -1,6 +1,7 @@
 // Native entry points on the existing V47 login screen. No external form.
 import {mountRegistration} from './native-school-registration.mjs';
-export const PUBLIC_LOGIN_RELEASE=Object.freeze({demoReady:false,registrationReady:false});
+// A deployment must include the demo mount AND explicitly reviewed release flags.
+export const PUBLIC_LOGIN_RELEASE=Object.freeze({demoReady:false,registrationReady:false,reviewReady:false});
 export function resolvePublicLoginOptions({release=PUBLIC_LOGIN_RELEASE,href}={}){
  const base=new URL(href),isDemo=base.pathname.startsWith('/demo/');
  const demo=release.demoReady===true&&!isDemo&&base.protocol==='https:'?new URL('./demo/index.html',base).href:null;
