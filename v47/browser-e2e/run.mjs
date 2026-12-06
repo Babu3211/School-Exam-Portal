@@ -1905,6 +1905,29 @@ try{
      console.log('PASS native read-only School Records: '+role);
     }finally{await page.unroute(pattern,deny)}
    }
+   if(role==='school_admin'||role==='viewer'){
+    for(const route of role==='school_admin'?['marks-preview','ledger-exceptions','computer-marks']:['marks-preview','ledger-exceptions']){
+     const pattern='**/'+route+'.html?schoolId=*',deny=route=>route.abort();
+     await page.route(pattern,deny);
+     try{
+      const paint=await page.locator('a[data-school-module][href="./'+route+'.html"]').first().evaluate(link=>{
+       link.click();const element=document.getElementById('nativeRawDiagnostics'),root=element?.shadowRoot;
+       return {route:element?.dataset.route,hidden:root?.getElementById('work').hidden,blocked:(root?.getElementById('save')??root?.getElementById('export'))?.disabled};
+      });
+      assert.deepEqual(paint,{route,hidden:true,blocked:true});
+      const view=page.locator('#nativeRawDiagnostics');
+      await view.locator('#work').waitFor({state:'visible'});
+      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
+      assert.equal(await view.locator('#password').isVisible(),false);
+      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+      if(route==='computer-marks')assert.equal(await view.locator('#save').isDisabled(),true);
+      if(route==='ledger-exceptions')assert.equal(await view.locator('#export').isDisabled(),true);
+      await page.locator('#moduleWorkspaceHome').click();
+      assert.equal(await view.count(),0);
+      console.log('PASS native '+route+' read-only scoped diagnostic: '+role);
+     }finally{await page.unroute(pattern,deny)}
+    }
+   }
    {
     const pattern='**/primary-assessment.html?schoolId=*',deny=route=>route.abort();
     await page.route(pattern,deny);

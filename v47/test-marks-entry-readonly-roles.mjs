@@ -30,7 +30,13 @@ assert.match(editor,/\$\('save'\)\.disabled=true/);
 assert.match(editor,/\$\('work'\)\.hidden=true/);
 assert.match(editor,/new URL\('\.\/marks-preview\.html',location\.href\)/);
 assert.match(editor,/previewUrl\.searchParams\.set\('schoolId',id\)/);
-assert.match(preview,/const requestedSchool=new URL\(location\.href\)\.searchParams\.get\('schoolId'\)/);
+// Standalone uses the URL school; native workspace supplies the verified dashboard school.
+assert.match(preview,/export function mountMarksPreview\(\{root=document,connection=null,requestedSchool=new URL\(location\.href\)\.searchParams\.get\('schoolId'\),expectedRole=null,isCurrent=\(\)=>true\}/);
+assert.match(preview,/if\(connection&&requestedId!==requestedSchool\)throw Error\('Dashboard school changed'\)/);
+assert.match(preview,/if\(connection&&freshSignIn\)throw Error\('Dashboard login required'\)/);
+assert.match(preview,/auth\.currentUser\?\.uid!==uid\|\|\(expectedRole&&session\.role!==expectedRole\)/);
+assert.match(preview,/if\(connection&&auth\.currentUser&&requestedSchool\)queueMicrotask/);
+assert.match(preview,/if\(!active\(\)\|\|connection\)return;clear\(\)/);
 assert.match(preview,/\$\('schoolId'\)\.value=validateSchoolId\(requestedSchool\)/);
 assert.match(preview,/verifySchoolSession\(/);
 assert.match(preview,/if\(requestedSchool\)queueMicrotask/);

@@ -4,53 +4,60 @@ import {validateSchoolId} from './school-paths.mjs';
 import {buildRawLedgerPreview} from './raw-ledger-preview.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
 import {validateLedgerReviewPage} from './ledger-review-page-guard.mjs';
-import {connectSchoolFirebase,startVerifiedSchoolActivity,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
+import {connectSchoolFirebase,startVerifiedSchoolActivity,bindVerifiedModuleActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
-const $=id=>document.getElementById(id),status=message=>{$('message').textContent=message};
+export function mountLedgerExceptions({root=document,connection=null,requestedSchool=null,expectedRole=null,isCurrent=()=>true}={}){
+let disposed=false,unsubscribe=null,connecting=false;
+const active=()=>!disposed&&isCurrent();
+const $=id=>root.getElementById(id),status=message=>{if(active())$('message').textContent=message};
 let auth,authSdk,api,db,actor,schoolId,epoch=0,busy=false,preview=null;
 function reset(){epoch++;actor=null;schoolId=null;preview=null;busy=false;$('cancel').disabled=true;$('work').hidden=true;$('logout').disabled=true;$('export').disabled=true;$('rows').replaceChildren();$('summary').textContent='No review loaded';$('issues').textContent='';}
 function lock(value){busy=value;$('cancel').disabled=!value;$('load').disabled=value||!actor;$('export').disabled=value||!preview||!actor;$('logout').disabled=!actor;$('schoolClass').disabled=value;$('term').disabled=value;}
-$('connect').onclick=async()=>{try{
- ({auth,authSdk,db,api}=await connectSchoolFirebase());
- authSdk.onAuthStateChanged(auth,user=>{if(actor&&user?.uid!==actor.uid){reset();status('लगइन परिवर्तन भयो। फेरि लगइन गर्नुहोस्।')}});
+$('connect').onclick=async()=>{if(!active()||connecting||auth)return;connecting=true;try{
+ const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);
+ unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){reset();status('लगइन परिवर्तन भयो। फेरि लगइन गर्नुहोस्।')}});
  $('connect').disabled=true;$('login').disabled=false;
  status('छुट्टै V47 Firebase परियोजनामा जडान भयो।');
-}catch(error){status('जडान असफल: '+neError(error))}};
+ if(connection&&requestedSchool&&auth.currentUser){$('schoolId').value=validateSchoolId(requestedSchool);queueMicrotask(()=>{if(active())$('login').click()})}
+}catch(error){status('जडान असफल: '+neError(error))}finally{connecting=false}};
 $('login').onclick=async()=>{
- if(busy||!auth)return;
+ if(!active()||busy||!auth)return;
  reset();const attempt=epoch;$('login').disabled=true;
  let freshSignIn=false,loginUid=null;
  try{
   const id=validateSchoolId($('schoolId').value.trim());
-  freshSignIn=!auth.currentUser;
+  if(connection&&id!==requestedSchool)throw Error('Dashboard school changed');
+  freshSignIn=!auth.currentUser;if(connection&&freshSignIn)throw Error('Dashboard login required');
+  if(!freshSignIn&&!await enforceSchoolIdle(auth,authSdk))throw Error('School session expired');
   const credential=freshSignIn
    ?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value)
    :{user:auth.currentUser};
   $('password').value='';
   loginUid=credential.user.uid;
-  if(attempt!==epoch){if(freshSignIn&&auth.currentUser?.uid===loginUid)await authSdk.signOut(auth);return}
+  if(attempt!==epoch){if(!connection&&freshSignIn&&auth.currentUser?.uid===loginUid)await authSdk.signOut(auth);return}
   const session=await verifySchoolSession({schoolId:id,uid:loginUid,readDocument:async path=>{
-   const snap=await api.getDoc(api.doc(db,...path.split('/')));
+   const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));
    return snap.exists()?snap.data():null;
   }});
-  if(attempt!==epoch||auth.currentUser?.uid!==loginUid){if(freshSignIn&&auth.currentUser?.uid===loginUid)await authSdk.signOut(auth);return}
-  if(!['school_admin','teacher','viewer'].includes(session.role))throw new Error('School membership required');
-  const school=await api.getDoc(api.doc(db,'schools',id));
+  if(attempt!==epoch||auth.currentUser?.uid!==loginUid){if(!connection&&freshSignIn&&auth.currentUser?.uid===loginUid)await authSdk.signOut(auth);return}
+  if(!active()||!['school_admin','teacher','viewer'].includes(session.role)||(expectedRole&&session.role!==expectedRole))throw new Error('School membership required');
+  const school=await api.getDocFromServer(api.doc(db,'schools',id));
   if(attempt!==epoch||auth.currentUser?.uid!==loginUid)return;
   if(!school.exists()||school.data().active!==true||school.data().id!==id)throw new Error('School unavailable');
   actor={schoolId:id,role:session.role,active:true,uid:loginUid};schoolId=id;
-  if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
+  if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>active()&&actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
   $('heading').textContent='Missing marks — '+String(school.data().name??id);
   $('work').hidden=false;lock(false);
   status('लगइन सफल भयो। कक्षा र परीक्षा अवधि छानेर समीक्षा गर्नुहोस्।');
  }catch(error){
-  if(attempt===epoch){reset();try{if(auth?.currentUser)await authSdk.signOut(auth)}catch{}status('लगइन असफल: '+neError(error))}
+  if(active()&&attempt===epoch){reset();try{if(!connection&&auth?.currentUser)await authSdk.signOut(auth)}catch{}status('लगइन असफल: '+neError(error))}
  }finally{$('login').disabled=false}
 };
-$('logout').onclick=async()=>{reset();try{await authSdk.signOut(auth);status('सफलतापूर्वक लगआउट भयो।')}catch(e){status('लगआउट असफल: '+neError(e))}};
+$('logout').onclick=async()=>{if(!active()||connection)return;reset();try{await authSdk.signOut(auth);status('सफलतापूर्वक लगआउट भयो।')}catch(e){status('लगआउट असफल: '+neError(e))}};
 async function confirmMembership(expectedSchoolId,expectedUid){
+ if(!active()||!await enforceSchoolIdle(auth,authSdk))throw Error('School session expired');
  const session=await verifySchoolSession({schoolId:expectedSchoolId,uid:expectedUid,readDocument:async path=>{
-  const snap=await api.getDoc(api.doc(db,...path.split('/')));
+  const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));
   return snap.exists()?snap.data():null;
  }});
  if(auth?.currentUser?.uid!==expectedUid||actor?.uid!==expectedUid||
@@ -65,3 +72,8 @@ function invalidate(){epoch++;preview=null;busy=false;lock(false);$('export').di
 $('schoolClass').onchange=invalidate;$('term').onchange=invalidate;
 $('load').onclick=async()=>{if(busy||!actor)return;const attempt=++epoch,schoolClass=$('schoolClass').value,term=$('term').value;preview=null;lock(true);$('rows').replaceChildren();$('summary').textContent='Loading class-scoped records…';try{const [students,subjects,assignments,rawMarks,componentMarks]=await Promise.all([fetchAll('students',schoolClass,term,attempt),fetchAll('subjects',schoolClass,term,attempt),fetchAll('subject_assignments',schoolClass,term,attempt),fetchAll('marks',schoolClass,term,attempt),fetchAll('component_marks',schoolClass,term,attempt)]);if(attempt!==epoch||!actor)return;await confirmMembership(schoolId,actor.uid);if(attempt!==epoch||!actor)return;const result=buildRawLedgerPreview({schoolClass,term,students,subjects,assignments,rawMarks,componentMarks,allPagesLoaded:true});let exportAllowed=true,exportBlockReason='';try{assertLedgerReviewExportable(result)}catch(error){exportAllowed=false;exportBlockReason=error.message}preview=exportAllowed?result:null;for(const item of result.invalidOrMissingDetails){const tr=document.createElement('tr');for(const value of [item.studentName+' ('+item.studentId+')',item.subjectName+' ('+item.subjectId+')',item.reason]){const td=document.createElement('td');td.textContent=value;tr.append(td)}$('rows').append(tr)}$('summary').textContent=result.summary.students+' students, '+result.summary.assignedPairs+' assigned pairs, '+result.summary.invalidOrMissingPairs+' missing/invalid pairs';$('issues').textContent='Audit issues: '+(result.issues.join(', ')||'none')+'. Diagnostic only; no official grades.';status(exportAllowed?'Read-only class review loaded. No records modified.':'Read-only diagnostics loaded, but Excel export blocked: '+exportBlockReason)}catch(e){if(attempt===epoch){preview=null;$('summary').textContent='Review incomplete; export disabled';status('समीक्षा असफल: '+neError(e))}}finally{if(attempt===epoch)lock(false)}};
 $('export').onclick=async()=>{if(!actor||busy||!preview)return;const attempt=epoch,expectedSchoolId=schoolId,expectedUid=actor.uid,selectedActor=actor,selectedPreview=preview;lock(true);try{await confirmMembership(expectedSchoolId,expectedUid);if(attempt!==epoch||actor!==selectedActor||actor.uid!==expectedUid||schoolId!==expectedSchoolId||preview!==selectedPreview)return;const columns=['Class','Term','Student ID','Student Name','Subject ID','Subject Name','Issue'];const workbook=excelWorkbook(columns,selectedPreview.invalidOrMissingDetails.map(item=>[selectedPreview.schoolClass,selectedPreview.term,item.studentId,item.studentName,item.subjectId,item.subjectName,item.reason]),{sheetName:'Missing Marks'}),url=URL.createObjectURL(workbook),link=document.createElement('a');link.href=url;link.download='smss-v47-missing-marks-'+schoolId+'-'+preview.schoolClass+'-'+preview.term+'.xlsx';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);status('जाँचमा भेटिएका असङ्गत अभिलेखको Excel निर्यात भयो। यो आधिकारिक नतिजा होइन।')}catch(e){if(attempt===epoch){preview=null;status('निर्यात रोकियो: '+neError(e))}}finally{if(attempt===epoch)lock(false)}};
+
+if(connection&&requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
+return ()=>{if(disposed)return;disposed=true;epoch++;actor=null;schoolId=null;preview=null;unsubscribe?.();};
+}
+if(location.pathname.endsWith('/ledger-exceptions.html'))mountLedgerExceptions();
