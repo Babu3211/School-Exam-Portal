@@ -17,6 +17,7 @@ on:
         type: string
 permissions:
   contents: read
+  id-token: write
 concurrency:
   group: smss-v47-demo-operations
   cancel-in-progress: false
@@ -33,10 +34,16 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Authenticate only to dedicated demo project without private key
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: smss-v47-demo
+          workload_identity_provider: projects/821195485777/locations/global/workloadIdentityPools/smss-demo-github/providers/github
+          service_account: smss-demo-reset@smss-v47-demo.iam.gserviceaccount.com
+          create_credentials_file: true
       - name: Operate only dedicated synthetic project
         env:
           SMSS_NATIVE_DEMO_TARGET: smss-v47-demo
-          SMSS_DEMO_SERVICE_ACCOUNT: ${{ secrets.SMSS_V47_DEMO_SERVICE_ACCOUNT }}
           SMSS_DEMO_INITIALIZE_APPROVED: ${{ inputs.initialize_approval }}
           ACTION: ${{ inputs.action }}
         run: |
