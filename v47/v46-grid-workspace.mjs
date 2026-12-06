@@ -12,6 +12,8 @@ import {enforceSchoolIdle} from './school-firebase-client.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {neError} from './nepali-feedback.mjs';
+import {loadAdminLegacyMarks} from './assigned-legacy-marks.mjs';
+import {prepareLegacyDraftPrefill} from './legacy-draft-prefill.mjs';
 
 export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  if(member.role!=='school_admin')return ()=>{};
@@ -45,7 +47,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    const inventory=await readConfiguredSubjectScope({db,api,schoolId,classId,examId,assertCurrent:check,subjects});check();
    const roster=await loadDisplayClassRoster({db,api,actor,schoolId,classId});check();
    if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in roster');
-   const scopes=[],skipped=[];
+   const scopes=[],skipped=[];let historicalCount=0,historyReview=0;
    for(const sub of orderV46SubjectRows(inventory.subjects,classId)){
     const context={schoolId,classId,subjectId:sub.id,examId},settingsId=completeClassDraftId(context);
     const settings={...inventory.settings.find(x=>x.subjectId===sub.id),settingsId};
@@ -55,7 +57,17 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     const scoped=selectSubjectDraftRoster(roster,elective);
     const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'class_mark_drafts',settingsId));check();
     const restored=snap.exists()?verifyStoredCompleteClassDraft({...context,settings,expectedStudentIds:scoped.studentIds,stored:snap.data()}):null;
-    scopes.push({name:sub.name,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map((restored?.entries??[]).map(row=>[row.studentId,row])),revision:restored?.revision??0});
+    // A current saved Draft always takes precedence. Otherwise display only
+    // historical entries whose original year, components and roster are verified.
+    // Never synthesize missing values or save during load.
+    let entries=restored?.entries??[];
+    if(!restored){
+     const history=await loadAdminLegacyMarks({db,api,actor,schoolId,classId,subjectId:sub.id,term:examId,assertCurrent:check});check();
+     const prefill=prepareLegacyDraftPrefill({history,settings,studentIds:scoped.studentIds});
+     entries=prefill.entries;historicalCount+=prefill.loaded;
+     if(prefill.reason||prefill.skipped)historyReview++;
+    }
+    scopes.push({name:sub.name,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map(entries.map(row=>[row.studentId,row])),revision:restored?.revision??0});
    }
    if(!scopes.length)throw Error('No compatible configured subjects; use subject-specific entry');
    assertDistinctGridSubjects(scopes);await verify(check);check();
@@ -64,7 +76,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    const applicable=(student,name)=>scopes.find(s=>s.name===name)?.studentIds.includes(student.id)===true;
    grid=new ConfiguredV46Grid(body,{classNo:classId,term:gridTerms[examId],examId,students,subjects:scopes.map(s=>s.name),scopes,records:[],canView:applicable,canEdit:(student,name)=>!disposed&&isCurrent()&&auth.currentUser?.uid===actor.uid&&applicable(student,name),message:s=>{status.textContent=s}});
    grid.selectedSubjects.add(0);grid.render();
-   status.textContent=roster.count+' विद्यार्थी / '+scopes.length+' विषय। All वा विषयको checkbox छान्नुहोस्। '+(inventory.unconfiguredCount?'Settings नभएका '+inventory.unconfiguredCount+' विषय। ':'')+(skipped.length?'छुट्टै विषय फाराम चाहिने: '+skipped.join(', ')+'. ':'')+'पुराना V46 अङ्क ल्याउन विद्यमान Fill from Saved V46 Marks प्रयोग गर्नुहोस्।';
+   status.textContent=roster.count+' विद्यार्थी / '+scopes.length+' विषय। All वा विषयको checkbox छान्नुहोस्। '+(inventory.unconfiguredCount?'Settings नभएका '+inventory.unconfiguredCount+' विषय। ':'')+(skipped.length?'छुट्टै विषय फाराम चाहिने: '+skipped.join(', ')+'. ':'')+'मिलेका '+historicalCount+' पुराना अङ्क देखाइयो। '+(historyReview?historyReview+' विषयका पुराना अभिलेख समीक्षा आवश्यक। ':'')+'खाली अङ्क अनुमान गरिएको छैन; लोड गर्दा कुनै अङ्क Save हुँदैन।';
   }catch(e){if(n===seq&&!disposed){clear();status.textContent='IEMIS Grid खोल्न सकिएन: '+neError(e)}}
   finally{setBusy(false)}
  };
