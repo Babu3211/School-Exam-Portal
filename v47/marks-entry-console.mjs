@@ -1,3 +1,4 @@
+import {orderV46SubjectRows} from './v46-subject-order.mjs';
 import {laterTermSettingsForm} from './later-term-settings-form.mjs';
 import {readElectiveSubjectRoster,electiveReviewNotice,selectSubjectDraftRoster,subjectDraftLoadedContext,refreshSubjectDraftRoster} from './elective-roster-display.mjs';
 import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
@@ -145,8 +146,9 @@ async function loadOptions(collection,element,label,setup=false){if(busy||!actor
   if(!setup){const scope=await readConfiguredSubjectScope({db,api,schoolId:selectedSchoolId,classId:schoolClass,examId,assertCurrent:check,subjects:rows});check();filtered=scope.subjects;$('subjectScopeNotice').textContent=filtered.length+' विषय Assessment Settings बाट पढियो। '+(scope.unconfiguredCount?scope.unconfiguredCount+' विषयको Settings बाँकी छ।':'');}
   else $('subjectScopeNotice').textContent='Settings तयार गर्न दर्ता भएका विषय। अङ्क प्रविष्टिमा सुरक्षित Settings अनिवार्य छ।';
  }
+ if(collection==='subjects')filtered=orderV46SubjectRows(filtered,schoolClass);
  element.replaceChildren();if(collection==='students'){studentsLoaded=true;loadedStudentClass=schoolClass}else{subjectsLoaded=true;loadedSubjectClass=schoolClass}
- for(const row of filtered){const option=document.createElement('option');option.value=row.id;option.textContent=(collection==='students'?studentDisplayName(row):String(row.name??row.id))+' ('+row.id+')';element.append(option)}
+ for(const row of filtered){const option=document.createElement('option');option.value=row.id;const title=collection==='students'?studentDisplayName(row):String(row.name??row.id);option.textContent=collection==='subjects'&&filtered.filter(s=>String(s.name??s.id)===title).length===1?title:title+' ('+row.id+')';element.append(option)}
  status(filtered.length+' '+label+' loaded. '+(collection==='students'?'सम्पूर्ण विषयको अङ्क राख्न Class Marks लोड गर्नुहोस्।':setup?'Settings जाँच वा सिर्जना गर्नुहोस्।':'विषय छानेर Class Marks लोड गर्नुहोस्।')+' पूर्ण कक्षा जाँचपछि निजी Draft Save गर्न मिल्छ; आधिकारिक प्रकाशन बन्द छ।');
  }catch(e){if(request===optionRequest&&attempt===epoch&&actor){if(collection==='students'){studentsLoaded=false;loadedStudentClass=null;$('studentId').replaceChildren()}else{subjectsLoaded=false;loadedSubjectClass=null;$('subjectId').replaceChildren()}status('विवरण लोड भएन: '+neError(e))}}finally{if(request===optionRequest&&attempt===epoch)lock(false)}}
 $('loadStudents').onclick=()=>loadOptions('students',$('studentId'),'students');$('loadSubjects').onclick=()=>loadOptions('subjects',$('subjectId'),'subjects');$('loadSetupSubjects').onclick=()=>{if(actor?.role==='school_admin')return loadOptions('subjects',$('subjectId'),'subjects',true)};

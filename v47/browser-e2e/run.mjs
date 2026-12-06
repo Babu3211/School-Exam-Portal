@@ -1559,6 +1559,11 @@ try{
     assert.equal(await module.locator('#schoolId').inputValue(),school.sid);
     assert.equal(await module.locator('#password').inputValue(),'');
     assert.equal(await module.locator('#draftTerm').inputValue(),'1st');
+    assert.deepEqual(await module.locator('.teacher-filters select').evaluateAll(nodes=>nodes.map(x=>x.id)),['classId','draftTerm','subjectId']);
+    assert.equal(await module.locator('#loadTeacherDraft').textContent(),'Show Students');
+    assert.equal(await module.locator('.teacher-secondary[open]').count(),0);
+    assert.equal(await module.locator('#loadLegacyMarks').isVisible(),false);
+    assert.equal(await module.locator('#saveTeacherDraft').isDisabled(),true);
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
     await page.unroute('**/teacher-assigned-class.html?schoolId=*',denyTeacherPage);
     console.log('PASS native Teacher Marks Entry immediate render with verified duty scope');
