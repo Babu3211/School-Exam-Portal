@@ -193,7 +193,7 @@ for(const mutate of [
  assert.match(ui,/पुनः प्रयास गर्नुअघि Attendance सूची Reload गरी जाँच्नुहोस्/);
  assert.match(ui,/if\(attendanceReviewRequired\)/);
  assert.match(ui,/if\(attendanceReviewRequired\)throw new Error\('अघिल्लो Bulk Save/);
- assert.match(ui,/\$\('bulkSave'\)\.onclick=async\(\)=>\{if\(savingAttendance\)return;savingAttendance=true/);
+ assert.match(ui,/\$\('bulkSave'\)\.onclick=async\(\)=>\{if\(!active\(\)\|\|savingAttendance\)return;savingAttendance=true/);
  assert.match(ui,/const button=\$\('bulkSave'\);button\.disabled=true;\$\('logout'\)\.disabled=true;\$\('login'\)\.disabled=true;\$\('save'\)\.disabled=true/);
  assert.match(ui,/if\(review\)\{attendanceReviewInProgress=true;if\(result\.hasMore\)/);
  assert.match(ui,/attendanceReviewRequired=false/);
@@ -203,7 +203,7 @@ for(const mutate of [
  assert.match(ui,/async function load\(reset=false,review=false\)\{if\(savingAttendance\|\|!store/);
  assert.match(ui,/savingAttendance=true;epoch\+\+;busy=false;\$\('next'\)\.disabled=true;rosterEpoch\+\+;rosterBusy=false;const button=\$\('bulkSave'\)/);
  assert.match(ui,/const button=\$\('save'\);savingAttendance=true;epoch\+\+;busy=false;\$\('next'\)\.disabled=true/);
- assert.match(ui,/\$\('bulkSave'\)\.onclick=async\(\)=>\{if\(savingAttendance\)return;savingAttendance=true;epoch\+\+;busy=false;\$\('next'\)\.disabled=true/);
+ assert.match(ui,/\$\('bulkSave'\)\.onclick=async\(\)=>\{if\(!active\(\)\|\|savingAttendance\)return;savingAttendance=true;epoch\+\+;busy=false;\$\('next'\)\.disabled=true/);
  assert.match(ui,/if\(!attendanceReviewRequired&&!savingAttendance\)/);
  assert.match(ui,/load\(true,true\)/);
  assert.match(ui,/\$\('schoolClass'\)\.disabled=attendanceReviewRequired/);
