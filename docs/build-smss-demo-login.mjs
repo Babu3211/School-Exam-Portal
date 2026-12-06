@@ -68,6 +68,13 @@ modify("'First Term 2083 · Class 6 · Changes remain in this demo tab only.'","
 modify("'First Term 2083 · Class 6 · Total percentage preview, not an official result.'","academic.term+' 2083 · Class 6 · Total percentage preview, not an official result.'");
 modify("r.name+' · Class 6 · First Term 2083'","r.name+' · Class 6 · '+academic.term+' 2083'");
 modify("r.name+' · First Term 2083'","r.name+' · '+academic.term+' 2083'");
+modify("'Academic Year 2083 · Class 6 · Sample records only'","'Academic Year 2083 · '+classLabel()+' · Sample records only'");
+modify("['Classes',1]","['Classes',demoClasses.length]");
+modify("academic.term+' 2083 · Class 6 · Changes remain in this demo tab only.'","academic.term+' 2083 · '+classLabel()+' · Practice marks only (75 + 25 illustration).'");
+modify("academic.term+' 2083 · Class 6 · Total percentage preview, not an official result.'","academic.term+' 2083 · '+classLabel()+' · Total percentage preview, not an official result.'");
+modify("'Class 6 · Sample attendance'","classLabel()+' · Sample attendance'");
+modify("r.name+' · Class 6 · '+academic.term+' 2083'","r.name+' · '+classLabel()+' · '+academic.term+' 2083'");
+modify("T.orderSubjects(subjects.map(s=>s.name),'Class 6')","T.orderSubjects(subjects.map(s=>s.name),classLabel())");
 assert.doesNotMatch(academicScript,/<\/script/i);
 const academicHash=createHash('sha256').update(academicScript).digest('base64');
 change('<script>'+originalScript+'</script>','<script>'+academicScript+'</script>');
@@ -76,6 +83,7 @@ change('</style>',css+'#demoFinance{min-width:0}#demoFinance iframe{width:100%;h
 change("frame-src 'none'","frame-src 'self'");
 change('id="demoPanel" aria-live="polite"></section></div>','id="demoPanel" aria-live="polite"></section><div id="demoFinance" hidden></div></div>');
 change('<div class="toolbar">',login+'<div class="toolbar">');
+change('<span>Offline practice copy</span>','<label for="demoClass">Class</label><select id="demoClass" aria-label="Demo class">'+['ECD',...Array.from({length:12},(_,i)=>String(i+1))].map(x=>'<option value="'+x+'"'+(x==='6'?' selected':'')+'>'+ (x==='ECD'?'ECD':'Class '+x)+'</option>').join('')+'</select><span>Offline practice copy</span>');
 change('<span>Offline practice copy</span>','<span>Demo IEMIS: 999999999</span><button id="demoLogout" type="button">Logout</button>');
 change('<footer>Register Your School','</div><footer>Register Your School');
 change('Offline demonstration from verified build 5fc6eb5. No real login or password required. Practice data resets on reload and after 24 hours.','Public sample login · Verified demo build 5fc6eb5. No real school account required. All sample data resets on logout, reload, Reset Demo and after 24 hours.');
