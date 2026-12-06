@@ -2,8 +2,10 @@ import {connectSchoolFirebase,enforceSchoolIdle} from './school-firebase-client.
 import {loadSchoolArchive} from './school-archive-reader.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
+import {ARCHIVE_CERTIFICATE_STYLE,renderArchivedCertificate} from './archive-certificate-layout.mjs';
 export function mountSchoolArchive({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,isCurrent=()=>true,requestedHash=location.hash,printDocument=null}={}){
 const $=id=>root.getElementById(id);
+const certificateStyle=document.createElement('style');certificateStyle.textContent=ARCHIVE_CERTIFICATE_STYLE;(root===document?document.head:root).append(certificateStyle);
 let client=connection,unsubscribe=null,disposed=false,epoch=0,archive=null,busy=false,selectedId=null,certificateRequest=0;
 const active=()=>!disposed&&isCurrent();
 const checkRole=role=>!expectedRole||role===expectedRole;
@@ -43,11 +45,8 @@ async function showCertificate(id){
   const fresh=await loadSchoolArchive({db,api,auth,schoolId:current.schoolId,expectedRole,assertCurrent:()=>{if(!active()||request!==certificateRequest||archive!==current||auth.currentUser?.uid!==current.uid)throw Error('Session changed')}});
   const c=fresh.certificates.find(x=>x.id===id);
   if(!active()||request!==certificateRequest||!c||archive!==current)throw Error('Certificate changed');
-  const a=$('certificatePrint');a.replaceChildren();
-  a.append(el('h2',fresh.schoolName),el('p',fresh.schoolAddress),el('p','Certificate No.: '+c.certificateNumber+'  |  Date: '+c.issueDate),el('h3',c.certificateType));
-  // Display archived facts only: no newly invented certification or signature.
-  for(const [label,value] of [['Student Name',c.studentName],['Class',c.className],['Academic Year',c.academicYear],['Parent / Guardian',c.fatherName||c.guardianName],['Remarks',c.remarks]])if(value)a.append(el('p',label+': '+value));
-  a.append(el('p','ARCHIVED RECORD COPY — original signature and school seal not reproduced.'));
+  // ARCHIVED RECORD COPY: display only verified archived facts.
+  renderArchivedCertificate($('certificatePrint'),fresh,c);
   selectedId=id;$('printArea').hidden=false;$('printArea').scrollIntoView();return true;
  }catch{if(active()&&request===certificateRequest){clear();msg('प्रमाणपत्रको अनुमति वा अभिलेख परिवर्तन भयो। पुनः Refresh गर्नुहोस्।')}return false}
 }
@@ -66,6 +65,6 @@ $('print').onclick=async()=>{
  }catch{if(active()&&request===certificateRequest){clear();msg('प्रमाणपत्रको अनुमति परिवर्तन भयो। पुनः Refresh गर्नुहोस्।')}}
 };
 void refresh();
-return ()=>{if(disposed)return;disposed=true;unsubscribe?.();clear()};
+return ()=>{if(disposed)return;disposed=true;unsubscribe?.();clear();certificateStyle.remove()};
 }
 if(location.pathname.endsWith('/school-archive.html'))mountSchoolArchive();

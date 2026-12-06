@@ -1777,6 +1777,10 @@ try{
      await view.locator('#rows button').click();
      await view.locator('#printArea').waitFor({state:'visible'});
      assert.match(await view.locator('#certificatePrint').textContent(),/ARCHIVED RECORD COPY/);
+     assert.equal(await view.locator('.archive-watermarks span').count(),36);
+     assert.equal(await view.locator('.archive-watermarks span').first().textContent(),school.name);
+     assert.equal(await view.locator('.archive-watermarks span').first().evaluate(el=>getComputedStyle(el).transform),'none');
+     assert.equal(await view.locator('#certificatePrint').evaluate(el=>el.classList.contains('archive-landscape')),true);
      await page.evaluate(()=>{window.__archivePrint=null;window.print=()=>{window.__archivePrint={text:document.getElementById('nativeArchivePrint')?.textContent,isolated:document.body.classList.contains('native-archive-printing')}}});
      await view.locator('#print').click();await wait(page,()=>!!window.__archivePrint);
      const archivePrint=await page.evaluate(()=>window.__archivePrint);
