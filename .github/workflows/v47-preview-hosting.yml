@@ -456,3 +456,6 @@ jobs:
 
 # 2026-12-07: refresh isolated preview for verified historical entry-ledger inventory PR #217.
 # Preview only; no production or data changes.
+
+# 2026-12-07: refresh isolated preview for verified native dashboard ledger parity PR #218.
+# Preview only; no production release or data changes.
