@@ -43,3 +43,49 @@ const pCtx={...ctx,className:'5',term:'Class 5 Final / Final Term'};
 const primary=fields(pCtx)+'<table><thead><tr>'+identity+'<th colspan="3">English</th></tr><tr><th>No. Of Learning Achievement</th><th>Full Marks</th><th>Obtained Learning Achievement</th></tr></thead><tbody><tr>'+cells+'<td><input value="4"></td><td>16</td><td><input value="12"></td></tr></tbody></table>';
 f=fixture('/class5-final',primary,pCtx);g=f.read();assert.equal(g.mode,'class5');assert.deepEqual(Array.from(g.rows[0].slice(4)),['4','16','12']);validateTarget(T,g);
 console.log('PASS: packaged V1.7.0 read-only parser for synthetic native Marks, Attendance and Class 5 DOM, exact load scope and no live DOM writes.');
+
+import {createMobileConnector,ORIGINS} from '../mobile-iemis-connector/preview.mjs';
+import {createNativeHost} from '../mobile-iemis-connector/native-host.mjs';
+import {createPortalSession} from '../mobile-iemis-connector/portal-session.mjs';
+import {createV46DirectReader} from '../iemis-direct-saved-marks.js';
+// Full read-only integration: exact extension reader -> native host -> actual
+// V46 saved-only provider with synthetic Firestore SDK -> review and rehearsal.
+const school={iemisCode:ctx.schoolCode,academicYear:'2083'};
+const user={uid:'synthetic-admin'},auth={currentUser:user},role={active:true};
+let isAdmin=true,reads=0;
+const records={
+ classes:[{id:'c',className:'6',subject:'English'}],
+ students:[{id:'s',class:'6',section:'A',studentNameEnglish:'Synthetic Student',studentIemisNo:'12345',symbolNo:'S1'}],
+ exams:[{id:'e',className:'6',academicYear:'2083',term:'first'}],
+ marks:[{id:'m',examId:'e',studentId:'s',className:'6',academicYear:'2083',section:'A',subject:'English',isAbsent:false,scores:[{name:'Participation',fullMarks:10,obtained:4}]}]
+};
+const doc=(name,value)=>({id:value.id,ref:{path:name+'/'+value.id},data:()=>structuredClone(value)});
+const api={collection:(_db,name)=>name,query:(name,...args)=>({name,args}),where:(key,_op,value)=>({key,value}),limit:limit=>({limit}),orderBy:()=>({}),startAfter:()=>({}),doc:(_db,...parts)=>parts.join('/'),
+ getDocFromServer:async key=>{assert.equal(key,'school_settings/main');return {exists:()=>true,data:()=>structuredClone(school)};},
+ getDocsFromServer:async ({name,args})=>{reads++;let rows=records[name];for(const a of args)if(a.key)rows=rows.filter(r=>r[a.key]===a.value);return {docs:rows.map(r=>doc(name,r))};}
+};
+const portal=createPortalSession({origin:ORIGINS.portal,authorized:()=>isAdmin,user:()=>auth.currentUser,readSchool:async()=>structuredClone(school),nonce:()=> 'synthetic-session'});
+const saved=createV46DirectReader({getWorkspace:()=>({auth,db:{},role,isAdmin:()=>isAdmin,api}),T,examTermKey:e=>e.term,subjectLabel:s=>s,optionalSlot:()=>null,studentOptional:()=>null});
+f=fixture('/marks',marks.replace('value="8"','value=""'),ctx);
+let generation=1;
+const transport={inspect:async site=>({url:ORIGINS[site]+(site==='iemis'?'/marks':'/'),ready:true,generation}),open:async()=>{},assertSession:()=>portal.session(),verifySchool:async context=>context.schoolCode===school.iemisCode&&context.year===school.academicYear,readIemisGrid:async()=>f.read(),readPortalSaved:saved};
+const connector=createMobileConnector(createNativeHost(transport));
+const domBefore=f.dom.window.document.documentElement.outerHTML;
+const review=await connector.preview({selection:{className:'6',kind:'marks'},examTerm:'first'});
+assert.equal(review.rows[0][4],8);assert.equal(review.conversions.length,1);assert.equal(review.canWrite,false);
+assert.equal(f.dom.window.document.documentElement.outerHTML,domBefore);
+assert.equal((await connector.rehearse()).rehearsal,true);
+assert.equal(f.dom.window.document.querySelector('input[type=number]').value,'');
+assert(reads>=8);
+await connector.preview();records.marks[0].scores[0].obtained=5;
+await assert.rejects(connector.rehearse(),/फेरियो/);
+records.marks[0].scores[0].obtained=4;
+await connector.preview();generation++;
+await assert.rejects(connector.rehearse(),/फेरियो/);
+isAdmin=false;await assert.rejects(connector.preview(),/Admin/);isAdmin=true;
+records.students[0].studentIemisNo='99999';
+await assert.rejects(connector.preview(),/नम्बर/);
+records.students[0].studentIemisNo='12345';
+school.iemisCode='999990002';
+await assert.rejects(connector.preview(),/विद्यालय/);
+console.log('PASS: end-to-end native reader, trusted transport, real V46 saved-only provider with synthetic SDK, converted preview, stale data/login/ID/school guards and untouched native form.');
