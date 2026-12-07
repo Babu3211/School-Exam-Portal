@@ -50,7 +50,7 @@ jobs:
         working-directory: android-app/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
           test -s app/build/outputs/apk/debug/app-debug.apk
           test -s app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
       - name: Start emulator and run offline native reader test
@@ -84,7 +84,7 @@ jobs:
           test "$booted" = true
           adb shell input keyevent 82
           chmod +x gradlew
-          ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=np.smss.iemis.mobile.NativeReaderInstrumentedTest
+          ./gradlew :app:connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=np.smss.iemis.mobile.NativeReaderInstrumentedTest
           echo 'Offline synthetic native WebView test passed. No live site, real school or production release was tested.' >> "$GITHUB_STEP_SUMMARY"
       - name: Preserve native test diagnostics
         if: always()
