@@ -6,6 +6,12 @@ on:
       - 'v47/cutover/**'
       - 'v47/test-required-update-policy.mjs'
       - '.github/workflows/v47-required-update-check.yml'
+  pull_request:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/cutover/**'
+      - 'v47/test-required-update-policy.mjs'
+      - '.github/workflows/v47-required-update-check.yml'
   workflow_dispatch:
 permissions:
   contents: read

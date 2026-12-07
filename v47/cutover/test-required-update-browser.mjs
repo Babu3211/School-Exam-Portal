@@ -11,6 +11,9 @@ const server=createServer((req,res)=>{
  const p=new URL(req.url,'http://127.0.0.1').pathname;
  res.setHeader('Cache-Control','no-store');
  if(p==='/update-policy.json'){res.setHeader('Content-Type','application/json');if(unavailable){res.statusCode=503;res.end('{}')}else res.end(JSON.stringify(policy));return}
+ // The Hosting rewrite serves the gate at the original deep URL, even when
+ // this device has never installed the cutover service worker.
+ if(p==='/school/staff/marks'){res.setHeader('Content-Type','text/html');res.end(readFileSync(new URL('required-update.html',import.meta.url)));return}
  if(files[p]){res.setHeader('Content-Type',files[p][1]);res.end(readFileSync(new URL(files[p][0],import.meta.url)));return}
  res.setHeader('Content-Type','text/html');res.end('<!doctype html><h1>OLD PORTAL SYNTHETIC</h1>');
 });
@@ -27,6 +30,27 @@ try{
  policy={...active};
  await page.locator('#retry').click();await apk.waitFor({state:'visible'});
  assert.equal(await apk.getAttribute('href'),active.apk);assert.equal(await web.getAttribute('href'),portal);
+ await page.goto(root+'/school/staff/marks');
+ await apk.waitFor({state:'visible',timeout:5000});
+ assert.equal(await web.getAttribute('href'),portal);
+ for(const bridge of ['capacitor','androidBridge']){
+  const native=await browser.newContext();
+  try{
+   await native.addInitScript(kind=>{
+    if(kind==='capacitor')window.Capacitor={getPlatform:()=>'android'};
+    else window.androidBridge={postMessage(){}};
+   },bridge);
+   const launch=await native.newPage();
+   await launch.goto(root+'/school/staff/marks');
+   await launch.locator('#apk').waitFor({state:'visible',timeout:5000});
+   assert.equal(await launch.locator('#apk').getAttribute('href'),active.apk);
+   assert.equal(await launch.locator('#web').isVisible(),false);
+   assert.equal(await launch.locator('#web').getAttribute('href'),null);
+   await launch.locator('#retry').click();
+   await launch.waitForFunction(()=>!document.querySelector('#retry').disabled);
+   assert.equal(await launch.locator('#web').getAttribute('href'),null);
+  }finally{await native.close()}
+ }
  policy={...active,apk:'https://evil.example/fake.apk'};
  await page.locator('#retry').click();await page.waitForFunction(()=>!document.querySelector('#retry').disabled);
  assert.equal(await apk.isVisible(),false);assert.equal(await apk.getAttribute('href'),null);
@@ -44,5 +68,5 @@ try{
  await page.goto(root+'/old/marks').catch(()=>{});
  assert.doesNotMatch(await page.locator('body').innerText().catch(()=>''),/OLD CACHED MARKS|OLD PORTAL SYNTHETIC/);
  await context.close();
- console.log('PASS real mobile Chromium gate: inactive, verified link, bad URL refusal, outage, deep navigation and offline old-cache refusal');
+ console.log('PASS Chromium update gate: native bridge, web entry, cold deep links, retries, verified policy and offline service worker');
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
