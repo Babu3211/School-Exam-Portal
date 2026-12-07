@@ -1,7 +1,7 @@
 name: V46 Direct Sync read-only checks
 on:
   push:
-    branches: [feat/v46-iemis-direct-sync-safe]
+    branches: [feat/v46-iemis-direct-sync-safe, feat/v46-iemis-connect-menu-safe]
   pull_request:
     branches: [main]
     paths:
