@@ -18,7 +18,15 @@ assert.match(client,/authStateReady\(\)/,'Auth must finish restoring before use'
 assert.match(client,/smss-exam-portal-v47/,'V47 project isolation must be explicit');
 assert.match(client,/startVerifiedSchoolActivity/,'New verified logins must reset idle clock');
 assert.match(client,/enforceSchoolIdle/,'Shared idle enforcement required');
-assert.match(client,/auth\.currentUser&&\(!Number\.isFinite\(previous\)\|\|previous<=0/,'Missing or invalid idle timestamp must reject restored login');
+assert.match(client,/auth\.currentUser&&!validActivity\(verifiedSchoolActivity\(\)\)/,'Missing or invalid idle timestamp must reject restored login');
+assert.match(client,/Number\.isFinite\(value\)&&value>0&&value<=now\+60000&&now-value<IDLE_LIMIT/,'Reject missing, invalid, future or expired activity');
+assert.match(client,/const IDLE_LIMIT=60\*60\*1000/,'One-hour idle expiry required');
+assert.match(client,/r\.uid===schoolAuth\?\.currentUser\?\.uid/,'Trusted session must match authenticated UID');
+assert.match(client,/await authSdk\.setPersistence\(auth,authSdk\.browserLocalPersistence\)/,'Opt-in local Firebase persistence required');
+assert.match(client,/clearTrustedSchoolSession\(\);\s*await authSdk\.signOut\(auth\)/,'Expired sessions must clear trusted state and sign out');
+assert.match(client,/if\(!validActivity\(previous,now\)\)return false/,'Expired interaction cannot renew login');
+assert.match(read('index.html'),/id="dashboardTrustedDevice" type="checkbox"/,'Private-device opt-in must exist');
+assert.doesNotMatch(read('index.html'),/id="dashboardTrustedDevice"[^>]*\bchecked\b/,'Private-device persistence must not be selected by default');
 for(const name of ['dashboard-console.mjs','students-console.mjs','attendance-console.mjs','school-settings-console.mjs','marks-entry-console.mjs','school-admin-console.mjs','records-console.mjs','subjects-console.mjs','exams-console.mjs','assignments-console.mjs','teacher-assigned-class-console.mjs','computer-marks-console.mjs']){
  const code=read(name);
  assert.match(code,/connectSchoolFirebase/,'Shared client required: '+name);
