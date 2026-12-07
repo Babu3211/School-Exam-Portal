@@ -161,3 +161,20 @@ click(true);changeGrid();observer.confirm();passwordVisible=true;assert.throws((
 click(true);changeGrid();observer.confirm();winHandlers.get('pagehide')();assert.throws(()=>observer.observation(),/Fresh/);
 observer.dispose();assert(disconnected);assert.equal(handlers.size,0);assert.equal(winHandlers.size,0);
 console.log('PASS: synthetic Load observation rejects untrusted click, unchanged grid, disabled Load, edits, wrong context, navigation and login page.');
+
+import {buildMarkObserverSource} from '../mobile-iemis-connector/build-reader.mjs';
+const observerSource=buildMarkObserverSource();
+assert.throws(()=>buildMarkObserverSource(Buffer.from('modified')),/Unreviewed/);
+assert(!observerSource.includes('chrome.runtime'));
+assert(!observerSource.includes('function setValue('));
+const observerFixture=fixture('/marks',marks,ctx);
+const createObserver=vm.runInContext(observerSource,observerFixture.dom.getInternalVMContext());
+const observerInstance=createObserver();
+assert.throws(()=>observerInstance.confirm(),/Fresh/);
+observerFixture.dom.window.document.querySelector('button').click();
+assert.throws(()=>observerInstance.confirm(),/Fresh/);
+assert.equal(observerFixture.dom.window.SmssIemisTransfer,undefined);
+observerInstance.dispose();
+const badObserverFixture=fixture('/marks',marks,ctx,'https://evil.example');
+assert.throws(()=>vm.runInContext(observerSource,badObserverFixture.dom.getInternalVMContext())(),/Official/);
+console.log('PASS: pinned native Load observer factory uses the archived context parser, rejects synthetic click and wrong origin, and exposes no bridge.');
