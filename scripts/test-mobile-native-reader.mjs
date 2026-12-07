@@ -89,3 +89,22 @@ records.students[0].studentIemisNo='12345';
 school.iemisCode='999990002';
 await assert.rejects(connector.preview(),/विद्यालय/);
 console.log('PASS: end-to-end native reader, trusted transport, real V46 saved-only provider with synthetic SDK, converted preview, stale data/login/ID/school guards and untouched native form.');
+
+import {createLoadGate} from '../mobile-iemis-connector/load-gate.mjs';
+const gate=createLoadGate();
+const observed={url:ORIGINS.iemis+'/marks',sessionId:'native-school-session',generation:1,gridRevision:2,ready:true,loading:false,loginPage:false,context:ctx};
+const loaded={...observed,gridRevision:3};
+assert.throws(()=>gate.observation(observed),/फेरि Load/);
+gate.begin(observed);assert.throws(()=>gate.complete(observed),/Load/);
+gate.begin(observed);gate.complete(loaded);
+assert.deepEqual(gate.observation(loaded),{loadConfirmed:true,route:'/marks',context:ctx});
+for(const change of [
+ {context:{...ctx,className:'7'}},{context:{...ctx,term:'Second Term'}},{context:{...ctx,schoolCode:'999990002'}},
+ {sessionId:'other'},{generation:2},{gridRevision:4},{loading:true},{loginPage:true},{ready:false},{url:ORIGINS.iemis+'/other'},{url:'https://example.test/marks'}
+]){
+ gate.begin(observed);gate.complete(loaded);assert.throws(()=>gate.observation({...loaded,...change}));
+ assert.throws(()=>gate.observation(loaded));
+}
+gate.begin(observed);assert.throws(()=>gate.complete({...loaded,context:{...ctx,className:'7'}}),/Load/);
+gate.begin(observed);gate.complete(loaded);gate.clear();assert.throws(()=>gate.observation(loaded));
+console.log('PASS: native Load gate rejects missing or stale form, selection, navigation, session, login and origin changes.');
