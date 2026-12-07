@@ -2,6 +2,7 @@ import {assertSameIemisTransferSnapshot,savedReportDirectIemisGrid} from './iemi
 import {combineTerminalGradeSheets,renderGradeSheetLayoutSample} from './iemis-grade-sheet-print-preview.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {renderNebBlankGrade11Design} from './neb-grade-sheet-review.mjs';
+import {NEB_REGISTRATION_HEADER,NEB_CREDIT_HEADER} from './neb-credit-registration-review.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId} from './school-paths.mjs';
@@ -43,6 +44,7 @@ function selectedPair(){return pairSelect?.value||''}
 function sheetKey(){return JSON.stringify([$('student').value,selectedPair()])}
 function selectedSheet(){return selectedPair()?combineTerminalGradeSheets(id=>report.printFor(id),[$('student').value,selectedPair()],$('term').value):report.printFor($('student').value)}
 function clearReview(){
+ $('nebCreditReview')?.remove();
  if($('partialHistoryArea')){$('partialHistoryArea').hidden=true;$('partialHistoryTable').replaceChildren()}
  if($('exportIemisTransfer')){$('exportIemisTransfer').disabled=true;$('exportIemisTransfer').hidden=true;$('iemisTransferHint').hidden=true}
  resetPair();configuredTable=null;configuredPage=0;if($('configuredPaging'))$('configuredPaging').hidden=true;
@@ -256,6 +258,22 @@ $('load').onclick=async()=>{
    if(mode==='sheet'){
     for(const st of data.students)$('student').append(new Option(st.nameEnglish,st.id));
     $('student').disabled=false;$('previewSheet').disabled=false;$('sheetArea').hidden=false;resetPair();showSheet();
+   }
+   if(term==='final'&&typeof data.reviewCredits==='function'){
+    const area=document.createElement('details');area.id='nebCreditReview';
+    const summary=document.createElement('summary');summary.textContent='NEB registration & credit review (private)';area.append(summary);
+    const help=document.createElement('p');help.textContent='Paste independent school registration and reviewed TH/IN credits from Excel. These stay in this tab; matching lists do not authenticate NEB registration. Extra credit students remain blocked.';area.append(help);
+    const createPaste=(id,header)=>{const label=document.createElement('label');label.textContent=header.join(' / ');const input=document.createElement('textarea');input.id=id;input.rows=4;input.style.width='100%';input.placeholder=header.join('\\t');label.append(input);area.append(label);return input};
+    const registration=createPaste('nebRegistrationPaste',NEB_REGISTRATION_HEADER),credits=createPaste('nebCreditPaste',NEB_CREDIT_HEADER);
+    const button=document.createElement('button'),output=document.createElement('div');button.type='button';button.id='nebCompareCredits';button.textContent='Compare registration and review GPA';output.id='nebCreditOutput';area.append(button,output);
+    const reset=()=>output.replaceChildren();registration.oninput=credits.oninput=reset;
+    button.onclick=async()=>{reset();const reg=registration.value,cr=credits.value;button.disabled=true;try{
+     await verifyAgain(member,seq,review,klass,term);check();if(report!==data||reg!==registration.value||cr!==credits.value)throw Error('Review input changed');
+     const result=data.reviewCredits(reg,cr);check();const message=document.createElement('p');message.textContent=result.status;output.append(message);
+     const rows=result.students.slice(0,1500),table=document.createElement('table'),h=document.createElement('tr');for(const value of ['Student ID','Credit Hours','Candidate GPA (NOT OFFICIAL)','Review']){const th=document.createElement('th');th.textContent=value;h.append(th)}table.append(h);
+     for(const r of rows){const tr=document.createElement('tr');for(const value of [r.studentId,r.creditHours??'—',r.candidateGpa===null?'—':r.candidateGpa.toFixed(4),r.reason]){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}table.append(tr)}if(rows.length)output.append(table);
+    }catch(e){if(report===data)output.textContent='Review blocked: '+neError(e)}finally{button.disabled=false}};
+    $('progress').after(area);
    }
    status((term==='final'?'TH/IN ग्रेड समीक्षा मात्र।':'विद्यालयको Term Settings अनुसार प्रतिशत र सन्दर्भ Grade मात्र।')+' NEB पूर्ण दर्ता, आधिकारिक GPA, Grade Sheet, Excel, छपाइ वा प्रकाशन प्रमाणित भएको छैन।');return;
   }
