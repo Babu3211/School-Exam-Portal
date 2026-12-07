@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {JSDOM} from 'jsdom';
+import '../iemis-importer/transfer.js';
+import {validateTarget,mountInlineImporter} from '../iemis-inline-importer.js';
+const T=globalThis.SmssIemisTransfer;
+const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+assert.match(html,/data-page="iemis-importer"/);
+assert.match(html,/if\(page==="iemis-importer"\)return !!auth.currentUser&&isAdmin\(\)&&currentUserRole\?\.active===true/);
+const context={schoolCode:'999990001',year:'2083',className:'6',term:'First Term',section:'All'};
+const columns=[{subject:'English',label:'Participation(10)'}];
+const rows=[['1','Synthetic Student','123','S1','']];
+const cells=rows.map(r=>r.map((value,i)=>({value,readonly:i<4,disabled:false,unavailable:false,max:i===4?10:null})));
+const grid={mode:'marks',context,columns,rows,cells};
+assert.equal(validateTarget(T,grid).columns[0].index,4);
+for(const bad of [{...grid,context:{...context,schoolCode:'UNVERIFIED'}},{...grid,cells:[]},{...grid,rows:[['1','Synthetic','','','']]},{...grid,columns:[...columns,...columns]}])assert.throws(()=>validateTarget(T,bad));
+const blocked=structuredClone(grid);blocked.cells[0][4].disabled=true;assert.equal(validateTarget(T,blocked).cells[0][4].readonly,true);
+const dom=new JSDOM('<section id="root"></section>',{url:'https://example.test'});
+globalThis.document=dom.window.document;globalThis.location=dom.window.location;
+const root=document.getElementById('root');
+for(const id of ['connect','read','fetch','import','pasteuse','sample','export','copy','preview','clear','fill','status','scope','grid','paste','file','replace','term']){
+ const el=document.createElement(['paste','file','replace','term'].includes(id)?'input':['status','scope','grid'].includes(id)?'div':'button');el.dataset.import=id;root.append(el);
+}
+const get=id=>root.querySelector('[data-import="'+id+'"]');
+const bridge={listener:null,addEventListener(t,f){this.listener=f},removeEventListener(){this.listener=null},postMessage(d,o){assert.equal(o,location.origin);queueMicrotask(()=>this.listener?.({source:this,origin:o,data:{type:'smss-v46-inline-response',nonce:d.nonce,action:d.action,ok:true,importerVersion:'1.7.0',grid}}));}};
+let active=true,user={id:'admin'},readCount=0,scopeCount=0;
+const dispose=mountInlineImporter(root,{T,bridge,authorized:()=>active,session:()=>user,verifyScope:async c=>{scopeCount++;assert.deepEqual(c,context)},readSaved:async q=>{readCount++;assert.equal(q.examTerm,'first');return {format:'SMSS-IEMIS-DIRECT-1',savedOnly:true,mode:'marks',examTerm:'first',grid:{context,columns:[{...columns[0],index:4}],rows:[['1','Synthetic Student','123','S1','8']]}}},excel:()=>{throw Error('unused')}});
+assert.equal(get('fetch').disabled,true);assert.equal(get('fill').disabled,true);
+await get('read').onclick();assert.equal(scopeCount,1);assert.equal(get('fetch').disabled,false);
+await get('fetch').onclick();assert.equal(readCount,1);assert.match(get('grid').textContent,/8/);
+await get('preview').onclick();assert.match(get('status').textContent,/Preview सफल/);assert.equal(get('fill').disabled,true);
+await get('clear').onclick();assert.equal(get('grid').textContent,'');assert.equal(get('fetch').disabled,true);
+active=false;await get('read').onclick();assert.equal(scopeCount,2);
+dispose();assert.equal(root.children.length,0);
+console.log('PASS: inline native grid validation, admin scope, read/fetch/preview, clear and disposal; Fill remains disabled.');
