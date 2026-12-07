@@ -84,3 +84,58 @@ jobs:
             android-app/android/app/build/outputs/apk/debug/app-debug.apk.sha256
           if-no-files-found: error
           retention-days: 7
+
+  deploy-mobile-preview:
+    name: Update only the existing V46 IEMIS test Hosting channel
+    needs: [verify, android-preview-compile]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/v46-mobile-iemis-connector' && contains(github.event.head_commit.message, '[iemis-mobile-preview]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: smss-v46-iemis-direct-preview
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm mobile entry and original extension both remain present
+        run: |
+          set -euo pipefail
+          grep -Fq 'mountPortalMobileEntry(root' index.html
+          grep -Fq '__SMSS_IEMIS_MOBILE_SESSION_V1__' index.html
+          grep -Fq '__SMSS_IEMIS_READ_SAVED_V1__' index.html
+          grep -Fq 'smss-v46-inline-request' iemis-inline-importer.js
+          test -f mobile-iemis-connector/portal-entry.mjs
+          test -f mobile-iemis-connector/portal-session.mjs
+          echo '2ce868cb7539883c004f7de568a1468df60938ead5f15acdf6e67bab437bc893  downloads/SMSS-IEMIS-V46-Inline-Preview-v1.7.0.zip' | sha256sum -c -
+      - name: Deploy Hosting preview only (no live Hosting or Firestore rules)
+        id: preview
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          projectId: exam-portal-smss-95016
+          channelId: iemis-direct-v46
+          expires: 7d
+          entryPoint: .
+      - name: Verify exact test origin and deployed files
+        env:
+          DEPLOYED_URL: ${{ steps.preview.outputs.details_url }}
+        run: |
+          set -euo pipefail
+          expected='https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app'
+          test "${DEPLOYED_URL%/}" = "$expected"
+          for file in index.html iemis-inline-importer.js iemis-direct-saved-marks.js iemis-direct-attendance.js sw.js mobile-iemis-connector/portal-entry.mjs mobile-iemis-connector/portal-session.mjs downloads/SMSS-IEMIS-V46-Inline-Preview-v1.7.0.zip; do
+            resource="$file"
+            if [ "$file" = index.html ]; then resource=''; fi
+            served="$(mktemp)"
+            matched=false
+            for attempt in 1 2 3 4 5 6; do
+              if curl -fsSL --max-time 20 -H 'Cache-Control: no-cache' "$expected/$resource?build=$GITHUB_SHA&attempt=$attempt" -o "$served" && cmp -s "$file" "$served"; then
+                matched=true
+                break
+              fi
+              if [ "$attempt" -lt 6 ]; then sleep 5; fi
+            done
+            rm -f "$served"
+            if [ "$matched" != true ]; then echo "Preview mismatch: $file" >&2; exit 1; fi
+            echo "Verified $file SHA-256: $(sha256sum "$file" | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
+          done
+          echo 'Mobile preview files match commit. Live Hosting, rules, and real school data are not deployed or modified by this job. Authenticated device tests and permission for live IEMIS integration remain required.' >> "$GITHUB_STEP_SUMMARY"
