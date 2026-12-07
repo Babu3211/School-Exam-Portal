@@ -106,3 +106,32 @@ for(const className of CLASSES){
 }
 assert.throws(()=>menuForClass('11'),/कक्षा/);
 console.log('PASS: all 10 classes, first/second/final terms, separate Class 5 final, 9–10 Computer 4/36/10, attendance and mismatch guards.');
+
+import {createNativeHost,allowedNavigation} from '../mobile-iemis-connector/native-host.mjs';
+assert(allowedNavigation('iemis',ORIGINS.iemis+'/'));
+assert(allowedNavigation('portal',ORIGINS.portal+'/'));
+for(const url of ['http://emis.cehrd.gov.np/','https://emis.cehrd.gov.np.evil.test/','https://emis.cehrd.gov.np@evil.test/','https://user@emis.cehrd.gov.np/','https://emis.cehrd.gov.np:444/','file:///tmp/page','javascript:alert(1)'])assert(!allowedNavigation('iemis',url));
+let pages={portal:{url:ORIGINS.portal+'/',generation:1,ready:true},iemis:{url:ORIGINS.iemis+'/',generation:1,ready:true}};
+let nativeSession={id:'verified-admin',admin:true,active:true,schoolCode:context.schoolCode},scopeOkay=true,mutation=null,nativeReadCount=0,opened=null;
+const transport={
+ inspect:async site=>structuredClone(pages[site]),
+ open:async(site,url)=>{opened={site,url}},
+ assertSession:async()=>structuredClone(nativeSession),
+ verifySchool:async()=>scopeOkay,
+ readIemisGrid:async()=>{nativeReadCount++;if(mutation)mutation();return {fixture:true,origin:'https://untrusted-page.test'};},
+ readPortalSaved:async()=>({fixture:true})
+};
+const nativeHost=createNativeHost(transport);
+const nativeId=(await nativeHost.session()).id;
+assert.equal((await nativeHost.readIemis()).origin,ORIGINS.iemis);
+assert.equal((await nativeHost.readSaved({mode:'marks'})).origin,ORIGINS.portal);
+assert(await nativeHost.verifyScope(context));assert.equal(await nativeHost.verifyScope({...context,schoolCode:'999990002'}),false);
+scopeOkay=false;assert.equal(await nativeHost.verifyScope(context),false);scopeOkay=true;
+pages.iemis.url='https://example.test/';const reads=nativeReadCount;await assert.rejects(nativeHost.readIemis(),/वेबसाइट/);assert.equal(nativeReadCount,reads);pages.iemis.url=ORIGINS.iemis+'/';
+mutation=()=>pages.iemis.generation++;await assert.rejects(nativeHost.readIemis(),/परिवर्तन/);mutation=null;
+assert.notEqual((await nativeHost.session()).id,nativeId);
+mutation=()=>{nativeSession.id='different';};await assert.rejects(nativeHost.readIemis(),/परिवर्तन/);mutation=null;
+nativeSession.admin=false;await assert.rejects(nativeHost.readSaved({}),/Admin/);nativeSession.admin=true;
+nativeHost.suspend();await assert.rejects(nativeHost.readIemis(),/रोकिएको/);nativeHost.resume();assert((await nativeHost.session()).active);
+await nativeHost.openIemis();assert.deepEqual(opened,{site:'iemis',url:ORIGINS.iemis+'/'});
+console.log('PASS: native transport origins, navigation races, verified admin, school, suspend/resume and read-only transport.');
