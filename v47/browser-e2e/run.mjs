@@ -577,6 +577,9 @@ try{
     assert.match(await rows.filter({hasText:'NEB Missing Saved Draft'}).textContent(),/Settings or Draft requires review/);
     assert.deepEqual(await rows.filter({hasText:'NEB Mathematics'}).locator('td').allTextContents(),[studentId,'NEB Assigned Student','NEB Mathematics','27','75','D','10','25','C','D/C minimum met']);
     assert.match(await rows.filter({hasText:'NEB Missing Assignment'}).textContent(),/No assigned subjects/);
+    const annualDownload=p.waitForEvent('download');await p.locator('#nebPrivateExcel').click();
+    const annualFile=await annualDownload;assert.equal(annualFile.suggestedFilename(),'SMSS-NEB-PRIVATE-REVIEW-'+sid+'-Class-'+klass+'-final.xlsx');
+    assert.equal(await p.locator('#exportExcel').isDisabled(),true);
     await p.locator('#nebCreditReview summary').click();
     await p.locator('#nebRegistrationPaste').fill('School ID\\tClass\\tStudent ID\\tSubject ID\\tCredit Type\\n'+[sid,klass,studentId,sub,'regular'].join('\\t'));
     await p.locator('#nebCreditPaste').fill('School ID\\tClass\\tSubject ID\\tTH Credit\\tIN Credit\\n'+[sid,klass,sub,'3.75','1.25'].join('\\t'));
@@ -590,6 +593,8 @@ try{
     await p.locator('#load').click();await wait(p,()=>!document.getElementById('ledgerArea').hidden);
     assert.equal(await p.locator('#nebCreditReview').count(),0);
     assert.deepEqual(await p.locator('#gradeOutput tbody tr').filter({hasText:'NEB Mathematics'}).locator('td').allTextContents(),[studentId,'NEB Assigned Student','NEB Mathematics','Participation: 4 / 4; Project: 12 / 16; Written: 24 / 30','40','50','80','A','School term review only']);
+    const termDownload=p.waitForEvent('download');await p.locator('#nebPrivateExcel').click();
+    assert.equal((await termDownload).suggestedFilename(),'SMSS-NEB-PRIVATE-REVIEW-'+sid+'-Class-'+klass+'-1st.xlsx');
     assert.equal(await p.locator('#exportExcel').isDisabled(),true);
     await p.goto(origin+'/grade-sheet.html?schoolId='+sid);
     await wait(p,()=>!document.getElementById('login').disabled);
