@@ -1,4 +1,4 @@
-import {assertSameIemisTransferSnapshot} from './iemis-transfer-workbook.mjs';
+import {assertSameIemisTransferSnapshot,savedReportDirectIemisGrid} from './iemis-transfer-workbook.mjs';
 import {combineTerminalGradeSheets,renderGradeSheetLayoutSample} from './iemis-grade-sheet-print-preview.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
@@ -320,7 +320,30 @@ if($('exportIemisTransfer'))$('exportIemisTransfer').onclick=async()=>{
  }catch(e){if(seq===sessionSeq&&review===reviewSeq){clearReview();status('IEMIS Excel निर्यात रोकियो: '+neError(e))}}
  finally{if(seq===sessionSeq&&review===reviewSeq&&report===snapshot)button.disabled=false}
 };
+// Direct fetch is available only on the explicitly loaded, verified Mark
+// Entry Ledger report, including the native dashboard workspace. No automatic
+// source fallback or publication; require Admin consent and re-read the source.
+const directKey='__SMSS_IEMIS_READ_SAVED_V1__';
+const directReader=async request=>{
+ const snapshot=report,member=actor,seq=sessionSeq,review=reviewSeq,klass=$('schoolClass').value,term=$('term').value,source=$('reportSource').value;
+ if(!active()||reportMode!=='entry'||member?.role!=='school_admin'||!snapshot?.configuredMarksPreview||
+    snapshot.unconfiguredSubjectCount!==0||!['configuredDraft','configuredCommitted'].includes(source)||
+    typeof snapshot.iemisTransferGridFor!=='function')throw Error('Mark Entry Ledger मा School Admin बाट सुरक्षित अङ्कको पूर्ण रिपोर्ट लोड गर्नुहोस्।');
+ // Validate the requested IEMIS context before additional database reads.
+ savedReportDirectIemisGrid(request,snapshot.iemisTransferGridFor());
+ const check=()=>{assertCurrent(seq,review,member,klass,term);if(report!==snapshot||$('reportSource').value!==source)throw Error('Report source changed')};
+ await verifyAgain(member,seq,review,klass,term);check();
+ if(!confirm('छानिएको सुरक्षित रिपोर्ट IEMIS Importer मा समीक्षा गर्न पठाउने? IEMIS मा स्वतः Save हुँदैन।'))throw Error('Direct Sync cancelled');
+ check();
+ const loader=source==='configuredDraft'?loadSparkDraftReport:loadSparkCommittedReport;
+ const fresh=await loader({db,api,auth,actor:member,schoolId:member.schoolId,classNo:klass,term,configuredMarks:true,assertCurrent:check});
+ check();await verifyAgain(member,seq,review,klass,term);check();
+ assertSameIemisTransferSnapshot(snapshot,fresh);
+ const response=savedReportDirectIemisGrid(request,fresh.iemisTransferGridFor());check();return response;
+};
+if(reportMode==='entry'&&!Object.hasOwn(globalThis,directKey))
+ Object.defineProperty(globalThis,directKey,{value:directReader,configurable:true,writable:false,enumerable:false});
 if(initialSchool)queueMicrotask(()=>{if(active())$('connect').click()});
-return ()=>{if(disposed)return;disposed=true;sessionSeq++;reviewSeq++;sheetSeq++;actor=null;schoolId=null;report=null;configuredTable=null;unsubscribe?.();const frame=$('sheetFrame');if(frame){frame.onload=null;frame.removeAttribute('srcdoc')}};
+return ()=>{if(disposed)return;disposed=true;if(globalThis[directKey]===directReader)delete globalThis[directKey];sessionSeq++;reviewSeq++;sheetSeq++;actor=null;schoolId=null;report=null;configuredTable=null;unsubscribe?.();const frame=$('sheetFrame');if(frame){frame.onload=null;frame.removeAttribute('srcdoc')}};
 }
 if(/\/(mark-ledger|mark-entry-ledger|grade-ledger|grade-sheet)\.html$/.test(location.pathname))mountGradeReport();
