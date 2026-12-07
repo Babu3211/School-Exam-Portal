@@ -57,3 +57,93 @@ assert.match(html,/catch\(startupError\)\{if\(auth\.currentUser!==user\)return;/
 assert.match(html,/catch\(err\)\{console\.error\("Role authentication failed",err\);currentUserRole=null;await signOut\(auth\);/,'Role failure retains logout');
 assert.match(html,/initIdleLogout\(\{auth,minutes:60,/,'One-hour idle logout preserved');
 console.log('V46 preview session persistence and authorization structure checks passed.');
+
+// Run the actual V46 login and authentication callbacks with controlled SDK
+// doubles. These are behavioural regression checks, not real Firebase login.
+const loginStart=html.indexOf('loginForm.addEventListener("submit",async event=>');
+const loginEnd=html.indexOf('const forgotPanel=',loginStart);
+const authStart=html.indexOf('onAuthStateChanged(auth,async user=>{clearCdcCoverageCache();');
+const authEnd=html.indexOf('</script>',authStart);
+assert.ok(loginStart>=0&&loginEnd>loginStart&&authStart>=0&&authEnd>authStart);
+
+function sessionHarness({storageDenied=false,startupDenied=false,roleActive=true,roleDenied=false}={}){
+ const events=[],elements=new Map(),calls=[];
+ const admin={uid:'test-admin'},teacher={uid:'test-teacher'};
+ const auth={currentUser:null},gate={style:{display:'flex'}},shell={style:{display:'none'},prepend(node){elements.set(node.id,node)}};
+ const loginButton={disabled:false,textContent:''},errorBox={textContent:''},statusBox={textContent:''};
+ const node=id=>({id,textContent:'',value:'',style:{},setAttribute(){},remove(){elements.delete(this.id)}});
+ const document={getElementById(id){return elements.get(id)||null},createElement(){return node('')}};
+ elements.set('loginEmail',{value:'test@example.invalid'});
+ elements.set('loginPassword',{value:'synthetic-only'});
+ let submit,observe;
+ const env={auth,gate,shell,loginButton,errorBox,statusBox,document,
+  loginForm:{addEventListener(type,fn){assert.equal(type,'submit');submit=fn}},
+  currentUserRole:null,ADMIN_UID:admin.uid,browserLocalPersistence:{type:'LOCAL'},
+  setPersistence:async(a,p)=>{assert.equal(a,auth);assert.equal(p.type,'LOCAL');calls.push('persistence');if(storageDenied)throw Error('storage unavailable')},
+  signInWithEmailAndPassword:async(a)=>{assert.equal(a,auth);calls.push('sign-in');auth.currentUser=admin;return {user:admin}},
+  onAuthStateChanged(a,fn){assert.equal(a,auth);observe=fn},
+  signOut:async(a)=>{assert.equal(a,auth);calls.push('sign-out');auth.currentUser=null},
+  db:{},doc(...parts){return parts},
+  getDoc:async()=>{calls.push('role-read');if(roleDenied)throw Error('role unavailable');return {exists:()=>roleActive,data:()=>({active:roleActive,roles:['viewer']})}},
+  normalizeRoleKey:r=>r,
+  clearLoginSecret(){events.push('clear-password');elements.get('loginPassword').value=''},
+  clearCdcCoverageCache(){},
+  idleSession:{start(){calls.push('idle-start')},stop(){calls.push('idle-stop')}},
+  userActivity:{async onAuth(){},async login(){calls.push('activity-login')}},
+  safeNoticeError:e=>String(e?.message||e||''),
+  isAdmin:()=>env.currentUserRole?.roles?.includes('admin'),
+  window:{currentPage:'dashboard',renderSmssUserActivity(){}},
+  applyRoleNavigation(){},
+  loadSchoolSettings:async()=>{calls.push('startup');if(startupDenied)throw Error('temporary startup failure')},
+  rolePageAllowed:()=>true,render(){calls.push('render')},
+  console:{warn(){},error(){}}
+ };
+ runInNewContext(html.slice(loginStart,loginEnd),env);
+ runInNewContext(html.slice(authStart,authEnd),env);
+ return {env,auth,admin,teacher,calls,elements,gate,shell,errorBox,loginButton,
+  login:()=>submit({preventDefault(){}}),
+  observe:async user=>{auth.currentUser=user;await observe(user)}};
+}
+{
+ const h=sessionHarness();
+ await h.login();
+ assert.deepEqual(h.calls,['persistence','sign-in','activity-login']);
+ assert.equal(h.elements.get('loginPassword').value,'');
+ await h.observe(h.admin);
+ assert.equal(h.shell.style.display,'flex');assert.equal(h.gate.style.display,'none');
+ assert.ok(h.calls.includes('idle-start'));assert.ok(h.calls.includes('render'));
+ assert.ok(!h.calls.includes('sign-out'));
+}
+{
+ const h=sessionHarness({storageDenied:true});
+ await h.login();
+ assert.deepEqual(h.calls,['persistence']);
+ assert.match(h.errorBox.textContent,/Storage/);
+ assert.equal(h.loginButton.disabled,false);
+ assert.equal(h.elements.get('loginPassword').value,'');
+}
+{
+ const h=sessionHarness({startupDenied:true});
+ await h.observe(h.admin);
+ assert.equal(h.auth.currentUser,h.admin);
+ assert.ok(!h.calls.includes('sign-out'));
+ assert.match(h.elements.get('smssStartupWarning').textContent,/Login/);
+ assert.equal(h.shell.style.display,'flex');
+}
+for(const options of [{roleActive:false},{roleDenied:true}]){
+ const h=sessionHarness(options);
+ await h.observe(h.teacher);
+ assert.equal(h.auth.currentUser,null);
+ assert.ok(h.calls.includes('role-read'));assert.ok(h.calls.includes('sign-out'));
+ assert.ok(!h.calls.includes('startup'));assert.equal(h.shell.style.display,'none');
+}
+{
+ const h=sessionHarness();
+ await h.observe(h.teacher);
+ assert.equal(h.auth.currentUser,h.teacher);
+ assert.equal(h.env.currentUserRole.roles[0],'viewer');
+ await h.observe(null);
+ assert.equal(h.env.currentUserRole,null);assert.equal(h.shell.style.display,'none');
+ assert.ok(h.calls.includes('idle-stop'));
+}
+console.log('Executed login callback and auth observer: persistent sign-in order, storage-denied failure, dashboard error without logout, role denial and signed-out UI passed.');
