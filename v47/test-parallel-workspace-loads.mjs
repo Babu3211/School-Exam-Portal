@@ -50,3 +50,25 @@ assert.equal(assignmentReads,5);assert.equal(assignmentPeak,4);
 assert.deepEqual(list.map(s=>s.id),['a','c','d','e']);
 invalidAssignment=true;await assert.rejects(loadAssignedPrimarySubjects(teacherOpts),/Assignment identity mismatch/);
 console.log('PASS bounded CDC assignment reads, source order, inactive and foreign assignment protections');
+
+const {loadOrderedGridSubjects}=await import('./v46-grid-workspace.mjs');
+let gridActive=0,gridPeak=0,gridStarted=[],gridStale=false;
+const gridCheck=()=>{if(gridStale)throw Error('Grid scope changed')};
+const gridLoad=async value=>{
+ gridStarted.push(value);gridPeak=Math.max(gridPeak,++gridActive);
+ try{await new Promise(resolve=>setTimeout(resolve,value===1?15:1));return value*10}
+ finally{gridActive--}
+};
+assert.deepEqual(await loadOrderedGridSubjects([1,2,3,4,5],gridLoad,gridCheck),[10,20,30,40,50]);
+assert.equal(gridPeak,2);assert.deepEqual(gridStarted,[1,2,3,4,5]);
+gridStarted=[];gridActive=0;
+await assert.rejects(loadOrderedGridSubjects([1,2,3],async value=>{
+ const result=await gridLoad(value);if(value===2)throw Error('Read rejected');return result;
+},gridCheck),/Read rejected/);
+assert.deepEqual(gridStarted,[1,2]);assert.equal(gridActive,0,'Settle both reads before reporting an error');
+gridStarted=[];
+await assert.rejects(loadOrderedGridSubjects([1,2,3],async value=>{
+ const result=await gridLoad(value);if(value===2)gridStale=true;return result;
+},gridCheck),/Grid scope changed/);
+assert.deepEqual(gridStarted,[1,2]);assert.equal(gridActive,0);
+console.log('PASS original V46 grid bounded two-subject reads, source order, failure and stale-scope stop');
