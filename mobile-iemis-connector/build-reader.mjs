@@ -53,7 +53,7 @@ export function buildReaderSource(archive=readFileSync(archivePath)){
  const scope={};
  ${scoped}
  const transfer=scope.SmssIemisTransfer;
- const loading=false,readingContext=JSON.stringify(observation.context);
+ const loading=false,readingContext=JSON.stringify(Object.fromEntries(['schoolCode','year','className','term','section','nativeExamTerm'].filter(k=>Object.hasOwn(observation.context,k)).map(k=>[k,observation.context[k]])));
  const attendanceTableChanged=()=>false;
  ${basic}
  ${mode}
