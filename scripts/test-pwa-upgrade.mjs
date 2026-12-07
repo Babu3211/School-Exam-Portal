@@ -34,6 +34,13 @@ const request=async (path,mode='cors',method='GET')=>{let pending;listeners.fetc
 assert.match(await (await request(ledgerImport)).text(),/export function iemisLegacyTheory/);
 assert.ok(fetched.includes(key(ledgerImport)));
 await request(qbImport);assert.ok(fetched.includes(key(qbImport)),'Versioned Question Builder must bypass old cache');
+for(const module of ['portal-entry','manual-workbook']){
+ const path='./mobile-iemis-connector/'+module+'.mjs?v=6';
+ assert.ok(html.includes(path)&&source.includes("'"+path+"'"));
+ buckets.get('smss-pwa-old').set(key('./mobile-iemis-connector/'+module+'.mjs?v=1'),'stale mobile module');
+ assert.notEqual(await (await request(path)).text(),'stale mobile module');
+ assert.ok(fetched.includes(key(path)));
+}
 let pending;listeners.install({waitUntil:p=>pending=p});await pending;
 listeners.activate({waitUntil:p=>pending=p});await pending;
 assert.equal(claimed,true);assert.equal(buckets.has('smss-pwa-old'),false);assert.equal(buckets.has('unrelated-cache'),true);

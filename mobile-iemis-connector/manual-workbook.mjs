@@ -60,18 +60,18 @@ export function mountManualWorkbook(root,{T,authorized,session,readSaved,verifyS
  if(!root||!authorized())return ()=>{};
  const owner=session(),d=root.ownerDocument;
  const create=(tag,text='')=>{const e=d.createElement(tag);e.textContent=text;return e;};
- const panel=create('section');panel.className='panel';panel.style.cssText='min-width:0;max-width:100%;overflow-wrap:anywhere;';
+ const panel=create('section');panel.className='panel';panel.style.cssText='min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;display:grid;gap:10px;';
  panel.append(create('h3','Mobile Excel Review'),create('p','SMSS/IEMIS Sample Excel बाट सुरक्षित प्रतिलिपिमा Review गर्नुहोस्। यो प्रत्यक्ष IEMIS Connect वा Save होइन।'));
- const file=create('input');file.type='file';file.accept='.xlsx';file.setAttribute('aria-label','SMSS/IEMIS Sample Excel');
+ const file=create('input');file.type='file';file.accept='.xlsx';file.setAttribute('aria-label','SMSS/IEMIS Sample Excel');file.style.cssText='font-size:16px;max-width:100%;min-width:0;box-sizing:border-box;';
  const paste=create('textarea');paste.rows=4;paste.placeholder='Paste SMSS/IEMIS Copy Table here';paste.setAttribute('aria-label','Scoped IEMIS Copy Table');paste.setAttribute('autocapitalize','off');paste.setAttribute('autocorrect','off');paste.spellcheck=false;paste.style.cssText='display:block;width:100%;box-sizing:border-box;font-size:16px;min-height:100px;';
- const term=create('select');term.setAttribute('aria-label','Attendance Term');for(const [v,l] of [['','Read Term from Excel'],['first','First Term'],['second','Second Term'],['third','Third Term'],['final','Final Term']]){const o=create('option',l);o.value=v;term.append(o);}
+ const term=create('select');term.setAttribute('aria-label','Attendance Term');term.style.cssText='font-size:16px;max-width:100%;min-width:0;min-height:44px;';for(const [v,l] of [['','Read Term from Excel'],['first','First Term'],['second','Second Term'],['third','Third Term'],['final','Final Term']]){const o=create('option',l);o.value=v;term.append(o);}
  const replace=create('input');replace.type='checkbox';const label=create('label',' Replace existing worksheet values only');label.prepend(replace);
- const btn=t=>{const e=create('button',t);e.type='button';e.className='btn';e.style.minHeight='44px';return e;};
+ const btn=t=>{const e=create('button',t);e.type='button';e.className='btn';e.style.cssText='min-height:44px;width:100%;max-width:100%;white-space:normal;box-sizing:border-box;font-size:14px;padding:10px;';return e;};
  const review=btn('Fetch Saved SMSS & Review'),download=btn('Download Reviewed Excel'),clear=btn('Clear Review'),prepareCopy=btn('Prepare Copy Table'),selectCopy=btn('Select Text to Copy');
  const status=create('p','पहिले Context र Marks भएको .xlsx Sample छान्नुहोस्।');status.setAttribute('role','status');
  const out=create('div');out.style.cssText='overflow:auto;max-height:45vh;';
  const copyText=create('textarea');copyText.readOnly=true;copyText.rows=6;copyText.setAttribute('aria-label','Reviewed scoped Copy Table');copyText.style.cssText='display:block;width:100%;box-sizing:border-box;font-size:16px;';copyText.hidden=true;copyText.style.display='none';
- panel.append(create('p','iPhone / Android: Files बाट Excel छान्नुहोस् वा तल पूरा Copy Table Paste गर्नुहोस्। दुवै एकैपटक नछान्नुहोस्।'),file,paste,term,label,review,download,clear,prepareCopy,selectCopy,copyText,status,out);root.append(panel);
+ const actions=create('div');actions.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;';actions.append(download,clear,prepareCopy,selectCopy);panel.append(create('p','iPhone / Android: Files बाट Excel छान्नुहोस् वा तल पूरा Copy Table Paste गर्नुहोस्। दुवै एकैपटक नछान्नुहोस्।'),file,paste,term,label,review,actions,copyText,status,out);root.append(panel);
  let disposed=false,busy=false,result=null,reviewedInputs=null,generation=0;
  const alive=()=>!disposed&&panel.isConnected&&authorized()&&session()===owner;
  const controls=()=>{for(const e of [file,paste,term,replace,review,clear])e.disabled=busy;download.disabled=prepareCopy.disabled=busy||!result;selectCopy.disabled=busy||!copyText.value;};

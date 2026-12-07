@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {JSDOM} from 'jsdom';
-import {mountPortalMobileEntry,mobileCapability,PREVIEW_ORIGIN,IEMIS_URL} from '../mobile-iemis-connector/portal-entry.mjs';
+import {mountPortalMobileEntry,mobileCapability,useMobileWorkspace,PREVIEW_ORIGIN,IEMIS_URL} from '../mobile-iemis-connector/portal-entry.mjs';
 const html=readFileSync('index.html','utf8'),sw=readFileSync('sw.js','utf8');
 assert.equal((html.match(/data-page="iemis-importer"/g)||[]).length,1);
 assert.match(html,/mountPortalMobileEntry\(root,\{authorized:\(\)=>rolePageAllowed\("iemis-importer"\),session:\(\)=>auth.currentUser\}\)/);
 assert.match(html,/return \(\)=>\{nativeReview\(\);manual\(\);mobile\(\);desktop\(\);\}/);
 assert.match(html,/if\(page==="iemis-importer"\)return !!auth.currentUser&&isAdmin\(\)&&currentUserRole\?\.active===true/);
-assert.match(sw,/portal-entry\.mjs\?v=1/);
+assert.match(sw,/portal-entry\.mjs\?v=6/);
 const make=()=>new JSDOM('<main id="root"><button id="existing">Desktop Extension</button></main>',{url:PREVIEW_ORIGIN});
 const env=(platform='android',origin=PREVIEW_ORIGIN,available=true)=>({location:{origin},navigator:{userAgent:'Android'},Capacitor:{getPlatform:()=>platform,isNativePlatform:()=>true,isPluginAvailable:()=>available,Plugins:{SmssIemisBrowser:{open:async()=>{opens++}}}}});
 let opens=0;
@@ -79,7 +79,7 @@ import '../iemis-importer/transfer.js';
 import '../iemis-importer/vendor/exceljs.min.js';
 const T=globalThis.SmssIemisTransfer,X=globalThis.ExcelJS;
 assert.match(html,/mountManualWorkbook\(root,\{T:globalThis.SmssIemisTransfer/);
-assert.match(sw,/manual-workbook\.mjs\?v=1/);
+assert.match(sw,/manual-workbook\.mjs\?v=6/);
 const ctx={schoolCode:'999990001',year:'2083',className:'6',term:'First Term',section:'All'};
 const wb={context:ctx,columns:[{subject:'English',label:'Participation(20)',index:4}],rows:[['1','Synthetic Student','12345','S1','']]};
 const source={context:ctx,columns:[{subject:'English',label:'Participation(10)',index:4}],rows:[['1','Synthetic Student','12345','S1','4']]};
@@ -183,3 +183,11 @@ source.rows[0][4]='5';await prepare.onclick();assert(selectText.disabled);assert
 await pasteReview.onclick();await prepare.onclick();pastePanel.ownerDocument.dispatchEvent(new pasteDom.window.Event('visibilitychange'));assert.equal(copyOutput.value,'');
 await pasteReview.onclick();await prepare.onclick();pasteClear.onclick();assert.equal(pasteInput.value,'');assert.equal(copyOutput.value,'');stopPaste();
 console.log('PASS: iPhone PWA scoped manual paste, revalidated Copy Table, native selection fallback and clipboard draft cleanup.');
+
+assert.equal(useMobileWorkspace({location:{origin:PREVIEW_ORIGIN},navigator:{userAgent:'iPhone'}}),true);
+assert.equal(useMobileWorkspace({location:{origin:PREVIEW_ORIGIN},navigator:{userAgent:'Windows Chrome'}}),false);
+assert.equal(useMobileWorkspace({location:{origin:'https://exam-portal-smss-95016.web.app'},navigator:{userAgent:'iPhone'}}),false);
+assert.match(html,/if\(mobileOnly\)root\.replaceChildren\(\);const desktop=mobileOnly\?\(\)=>\{\}:mountV46DesktopImporter\(\)/);
+assert.match(html,/manual-workbook\.mjs\?v=6/);
+assert.match(html,/portal-entry\.mjs\?v=6/);
+console.log('PASS: isolated mobile-only workspace, desktop preservation, new cache-busting imports.');

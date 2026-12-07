@@ -12,6 +12,9 @@ export function mobileCapability(env){
  const mobile=/Android|iPhone|iPad|iPod/i.test(ua)||env?.navigator?.platform==='MacIntel'&&env.navigator.maxTouchPoints>1;
  return {kind:mobile?'mobile-web':'desktop'};
 }
+// Only the exact isolated preview may replace the desktop workspace.
+// Desktop browsers and production keep their existing extension controls.
+export function useMobileWorkspace(env){return env?.location?.origin===PREVIEW_ORIGIN&&mobileCapability(env).kind!=='desktop';}
 export function mountPortalMobileEntry(root,{authorized,session,env=root?.ownerDocument?.defaultView}){
  if(!root||!authorized())return ()=>{};
  const owner=session(),d=root.ownerDocument,cap=mobileCapability(env);
@@ -21,16 +24,16 @@ export function mountPortalMobileEntry(root,{authorized,session,env=root?.ownerD
  const section=make('section');section.className='panel';
  section.setAttribute('aria-label','Mobile IEMIS Connect');section.style.cssText='max-width:100%;min-width:0;overflow-wrap:anywhere;';
  const title=make('h3','IEMIS Connect — Mobile');
- const note=make('p',cap.kind==='native-browser'?'SMSS App भित्रै आधिकारिक IEMIS Login खोल्न सकिन्छ। Data Fetch र Fill अझै प्रमाणीकरणमा छन्।':cap.kind==='mobile-web'?'मोबाइल Browser/PWA बाट IEMIS फाराम स्वतः नियन्त्रण गर्न मिल्दैन। आधिकारिक IEMIS खोल्नुहोस् वा प्रमाणित Desktop Extension प्रयोग गर्नुहोस्।':'Desktop का लागि तलको Extension Importer प्रयोग गर्नुहोस्। Native Mobile Connector परीक्षणमा छ।');
+ const note=make('p',cap.kind==='native-browser'?'SMSS App भित्रै आधिकारिक IEMIS Login खोल्न सकिन्छ। Data Fetch र Fill अझै प्रमाणीकरणमा छन्।':cap.kind==='mobile-web'?'मोबाइल Browser/PWA बाट IEMIS फाराम स्वतः नियन्त्रण गर्न मिल्दैन। तलको Mobile Excel Review बाट Excel वा Copy Table प्रयोग गर्नुहोस्।':'Desktop का लागि तलको Extension Importer प्रयोग गर्नुहोस्। Native Mobile Connector परीक्षणमा छ।');
  note.className='hint';
  const status=make('p','Automatic Mobile Fetch / Fill: verification pending');status.className='notice';status.setAttribute('role','status');
- section.append(title,note);
+ section.append(title,note);if(useMobileWorkspace(env)){const build=make('p','Mobile Preview · v1.7.0 / M6');build.className='hint';section.append(build);}
  let open;
  if(cap.kind==='native-browser'){
   open=make('button','Connect IEMIS');open.type='button';open.className='btn';open.style.minHeight='44px';
   open.onclick=async()=>{if(!alive()||busy)return;busy=true;open.disabled=true;try{await cap.open();if(alive())status.textContent='IEMIS Browser खोलियो। Login आफैँ गर्नुहोस्। Automatic Fetch / Fill अझै बन्द छ।';}catch{if(alive())status.textContent='IEMIS Browser खोल्न सकिएन।';}finally{busy=false;if(alive())open.disabled=false;}};
  }else{
-  open=make('a','Open Official IEMIS');open.href=IEMIS_URL;open.target='_blank';open.rel='noopener noreferrer';open.className='btn';open.style.minHeight='44px';open.addEventListener('click',e=>{if(!alive())e.preventDefault();});
+  open=make('a','Open Official IEMIS');open.href=IEMIS_URL;open.target='_blank';open.rel='noopener noreferrer';open.className='btn';open.style.cssText='min-height:44px;display:inline-flex;align-items:center;text-decoration:none;max-width:100%;box-sizing:border-box;';open.addEventListener('click',e=>{if(!alive())e.preventDefault();});
  }
  section.append(open,status);root.prepend(section);
  const cleanup=()=>{if(disposed)return;disposed=true;open.onclick=null;section.remove();};
