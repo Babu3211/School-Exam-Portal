@@ -131,3 +131,18 @@ assert.match(ui,/__SMSS_IEMIS_READ_SAVED_V1__/);
 assert.match(ui,/assertSameIemisTransferSnapshot\(snapshot,fresh\)/);
 assert.match(ui,/delete globalThis\[directKey\]/);
 console.log('PASS saved-report Direct Sync protocol, original source maxima, scope and absence guards');
+
+// Exact separate Class 5 Final form in the existing importer, using saved final marks only.
+const class5Grid=prepareConfiguredMarksReview(fixture('5','final')).iemisTransferGridFor();
+for(const form of ['Class 5 Final','Class 5 Final / Final Term','Class 5 Final / Annual','Class 5 Final / वार्षिक']){
+ const req={mode:'class5',examTerm:'final',context:{...class5Grid.context,term:form},columns:class5Grid.columns};
+ const result=savedReportDirectIemisGrid(req,class5Grid);
+ assert.equal(result.mode,'class5');assert.equal(result.savedOnly,true);assert.equal(result.grid.context.term,form);
+ assert.deepEqual(result.grid.rows,class5Grid.rows);assert.deepEqual(result.grid.context,{...class5Grid.context,term:form});
+ const target={...result.grid,rows:result.grid.rows.map(r=>r.map((v,i)=>i<4?v:'')),cells:result.grid.rows.map(r=>r.map((_,i)=>({value:i>=4&&T.componentKey(result.grid.columns[i-4].label)==='absent'?false:'',readonly:i>=4&&T.componentKey(result.grid.columns[i-4].label)==='full',max:null})))};
+ assert.equal(stableImporter.makePlan(result.grid,target).students,2);
+ for(const wrong of [{...req,examTerm:'first'},{...req,context:{...req.context,className:'Class 4'}},{...req,context:{...req.context,schoolCode:'99999'}},{...req,context:{...req.context,section:'B'}},{...req,context:{...req.context,year:'2082'}},{...req,context:{...req.context,term:'Class 5 Final / First Term'}},{...req,mode:'marks'}])assert.throws(()=>savedReportDirectIemisGrid(wrong,class5Grid),/मिलेन/);
+ assert.throws(()=>savedReportDirectIemisGrid(req,prepareConfiguredMarksReview(fixture('5','1st')).iemisTransferGridFor()),/मिलेन/);
+ assert.throws(()=>savedReportDirectIemisGrid({...req,columns:[{subject:'English',label:'Obtained Learning Achievement'}]},class5Grid),/count column/);
+}
+console.log('PASS exact Class 5 Final Direct Sync: original importer planner, saved final marks, wrong scope and missing count rejection');
