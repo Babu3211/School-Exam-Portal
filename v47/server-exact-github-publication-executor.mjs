@@ -45,6 +45,19 @@ export function verifyExactOperatorContext({request,context,receipt,approvalDige
   throw Error('Independent exact operational authorization required');
  return true;
 }
+// Reserve the entire remaining bounded stage + commit path BEFORE the
+// first staging write. The declared Spark budget is not live telemetry.
+// Each authoritative load must reserve the full class and elective query
+// cap even when an approved subject's enrolled roster is small.
+export function exactPublicationStageReservation(rosterCount){
+ if(!Number.isSafeInteger(rosterCount)||rosterCount<1||rosterCount>1500)throw Error('Invalid approved publication roster');
+ const pages=Math.ceil(rosterCount/100);
+ const commit=Object.freeze({read:4*(1501+101)+120+4*pages,write:4});
+ // Stage reads two authoritative snapshots, before/after membership,
+ // page-level membership + existing page + persisted page, and manifest.
+ const stage=Object.freeze({read:2*(1501+101)+32+4*pages,write:pages+1});
+ return Object.freeze({stage,commit,total:Object.freeze({read:stage.read+commit.read,write:stage.write+commit.write})});
+}
 export async function executeExactGithubPublication({firestore,request,ownerApproval,authorize,remainingReadBudget,remainingWriteBudget}){
  const context=process.env,now=()=>new Date().toISOString();
  const checked=verifyGithubPublicationApproval({request,ownerApproval,expectedCommit:request?.reviewedCommit,now:now(),remainingReadBudget,remainingWriteBudget});
@@ -89,12 +102,12 @@ export async function executeExactGithubPublication({firestore,request,ownerAppr
  const priorPage=await root.collection('marks_staging').doc(publicationId).collection('batches').limit(1).get();
  if(prior.exists||!priorPage.empty)throw Error('Previous attempt exists; inspect before retry');
  await requirePermit();
+ const reservation=exactPublicationStageReservation(packet.rosterCount);
+ budget.assertRemaining(reservation.total);
  await stageTrustedClassMarks(options);
  await requirePermit();
- // Keep enough capacity for two authoritative preflight reads, atomic
- // commit and independent postflight, including a full elective catalogue.
- const pages=Math.ceil(packet.rosterCount/100);
- budget.assertRemaining({read:4*(1501+101)+120+4*pages,write:4});
+ // Independently recheck remaining capacity before the atomic pointer change.
+ budget.assertRemaining(reservation.commit);
  const result=await commitTrustedOfficialClassPublication(options);
  const postflight=await inspectExactCommittedPublication({firestore,projectId:project,packet,publicationId:result.publicationId});
  return Object.freeze({publicationId:postflight.publicationId,rosterCount:postflight.rosterCount,digest:postflight.digest,committed:true,postflightVerified:true,retryAuthorized:false,operations:budget.usage()});
