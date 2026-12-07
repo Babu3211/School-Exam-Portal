@@ -41,7 +41,12 @@ async function loadScopedLegacyMarks({db,api,actor,schoolId,classId,subjectId,te
  for(const [examId,list] of groups){
   await resolveScopedReportExam({schoolId,classNo:classId,term,records:list,readDocument,assertCurrent:check});
   const ids=new Set();
-  for(const r of list){
+  // Preserve all fresh reads and exact row order. Bound independent Admin
+  // student lookups to eight at a time; keep teacher duty path unchanged.
+  const width=requiredRole==='school_admin'?8:1;
+  for(let offset=0;offset<list.length;offset+=width){
+   check();
+   const batch=await Promise.all(list.slice(offset,offset+width).map(async r=>{
    if(ids.has(r.studentId))throw Error('Duplicate original student marks in one exam');
    ids.add(r.studentId);
    const scores=r.scores.map(s=>{
@@ -50,7 +55,9 @@ async function loadScopedLegacyMarks({db,api,actor,schoolId,classId,subjectId,te
    });
    const student=await readDocument('schools/'+schoolId+'/students/'+r.studentId);
    if(!student||student.schoolId!==schoolId)throw Error('Original student identity unavailable');
-   rows.push(Object.freeze({id:r.id,examId,academicYear:r.academicYear??null,studentId:r.studentId,studentName:String(student.nameEnglish??student.name??r.studentId),isAbsent:r.isAbsent,scores:Object.freeze(scores),totalObtained:r.totalObtained??null,totalFullMarks:r.totalFullMarks??null}));
+   return Object.freeze({id:r.id,examId,academicYear:r.academicYear??null,studentId:r.studentId,studentName:String(student.nameEnglish??student.name??r.studentId),isAbsent:r.isAbsent,scores:Object.freeze(scores),totalObtained:r.totalObtained??null,totalFullMarks:r.totalFullMarks??null});
+   }));
+   check();rows.push(...batch);
   }
  }
  await assignment();check();
