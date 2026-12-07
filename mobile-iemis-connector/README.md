@@ -1,10 +1,11 @@
 # SMSS Mobile IEMIS Connector — isolated development
-This is Phase 1, not a released app or a working live IEMIS integration. Based on the verified V46 Inline Preview commit 0c12c96. Existing extension and production systems are untouched.
+This is a read-only mobile prototype, not a released app or a working live IEMIS integration. Based on the verified V46 Inline Preview commit 0c12c96. Existing extension and production systems are untouched.
 
 ## Implemented
 - Reuses the existing V46 saved-only data provider response contract, IEMIS grid validator and transfer engine.
 - Requires a verified active Admin session, exact school IEMIS number, year 2083, class, term, section and exact official/preview top-level origins.
 - Requires a unique student IEMIS registration number; no name-only or roll-number fallback.
+- Class 1–10 workspace with automatic Assessment (1–5), Mark Entry (6–10), Attendance routing and special Class 5 final form.
 - Marks/Attendance/Class 5 Preview and in-memory rehearsal with score conversions. Existing data cannot be overwritten without explicit review. Fresh data and session are checked again before rehearsal.
 - No network access, passwords, token extraction, CAPTCHA handling, persistent storage, native form writes, or deployment. Only synthetic CI fixtures.
 
@@ -24,3 +25,10 @@ No WebView JavaScript bridge should be exposed to arbitrary websites. Use exact 
 4. Review production integration and release. This branch does not deploy Firebase, change Firestore, modify existing APK/PWA, or publish real records.
 
 Run `node scripts/test-mobile-iemis-connector.mjs`. CI is confined to this branch, uses synthetic data and needs no secrets.
+
+## Native browser prototype (Phase 2)
+- `native-host.mjs` adapts a trusted native transport into the preview engine. It validates exact observed top-level origins, navigation generations, active Admin/school session before and after each read, payload size, and app suspend/resume.
+- `android/ConnectorBrowser.java` and `ios/ConnectorBrowser.swift` implement separate allowlisted WebView navigation wrappers with TLS failure handling/default trust, navigation snapshots, and no remote JavaScript bridge. These are source prototypes, not compiled APK/IPA or a complete host implementation.
+- The native app must wire the trusted transport, verified login/session observation, real IEMIS form reader, existing SMSS saved-only provider, local workspace, and lifecycle cleanup. Page-ready is NOT proof of authentication. Do not enable transfer by treating a loaded page or school code as authentication. No native form writer is implemented.
+- If login requires a redirect or supported authentication flow not on the exact allowed origin, stop and review the official flow; do not disable TLS checks or broaden origins indiscriminately.
+- JS unit tests exercise the native host contract with synthetic observations; Android/iOS compilation, real-device navigation and authenticated reads are still outstanding.
