@@ -4,15 +4,15 @@ import {validateTarget} from '../iemis-inline-importer.js';
 import {registrationIds,requestFor,sourceGrid} from './preview.mjs';
 import {PREVIEW_ORIGIN,mobileCapability} from './portal-entry.mjs?v=1';
 const same=(a,b)=>a?.id&&a.id===b?.id&&a.schoolCode===b.schoolCode&&a.year===b.year&&a.admin===true&&b.admin===true&&a.active===true&&b.active===true&&a.year==='2083';
-export async function reviewCapturedMarks({T,grid,session,owner,readSaved,replaceExisting=false,guard=()=>{}}){
+export async function reviewCapturedForm({T,grid,session,owner,readSaved,examTerm,replaceExisting=false,guard=()=>{}}){
  guard();
  if(!same(owner,await session()))throw Error('Admin Login वा विद्यालय परिवर्तन भयो।');
  guard();
- if(grid?.mode!=='marks'||JSON.stringify(grid).length>240000)throw Error('Marks form snapshot required');
+ if(!['marks','attendance','class5'].includes(grid?.mode)||new TextEncoder().encode(JSON.stringify(grid)).length>240000)throw Error('Supported form snapshot required');
  const target=validateTarget(T,structuredClone(grid));
  if(target.context.schoolCode!==owner.schoolCode||target.context.year!==owner.year)throw Error('विद्यालय वा वर्ष मिलेन।');
  const ids=registrationIds(target.rows,'IEMIS');
- const request=requestFor(target);
+ const request=requestFor(target,examTerm);
  const reply=await readSaved(request);
  guard();
  if(!same(owner,await session()))throw Error('Admin Login वा विद्यालय परिवर्तन भयो।');
@@ -27,7 +27,13 @@ export async function reviewCapturedMarks({T,grid,session,owner,readSaved,replac
    if(full&&!target.cells[change.row][full.index].unavailable)rows[change.row][full.index]=change.value*4;
   }
  }
- return {context:target.context,columns:target.columns,rows,changes:plan.changes,conversions:plan.conversions,matchedStudents:plan.students,snapshotOnly:true,canWrite:false};
+ return {mode:target.mode,examTerm:request.examTerm,context:target.context,columns:target.columns,rows,changes:plan.changes,conversions:plan.conversions,matchedStudents:plan.students,snapshotOnly:true,canWrite:false};
+}
+// Keep the live pilot marks-only until special-form Load controls have
+// been verified on an authorized device. The shared review is testable now.
+export async function reviewCapturedMarks(options){
+ if(options.grid?.mode!=='marks')throw Error('Marks form snapshot required');
+ return reviewCapturedForm(options);
 }
 export function mountNativeCaptureReview(root,{T,authorized,user,session,readSaved,env=root?.ownerDocument?.defaultView}){
  const native=env?.Capacitor?.Plugins?.SmssIemisBrowser;

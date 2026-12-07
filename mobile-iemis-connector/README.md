@@ -49,3 +49,6 @@ Run `node scripts/test-mobile-iemis-connector.mjs`. CI is confined to this branc
 - These changes are a candidate for authorized device testing only. No production release, signed iPhone installation, official integration approval, real authenticated IEMIS test, or original-APK signing continuity has been established. The Android debug identity remains distinct.
 
 The pilot is permitted only as a read-only test on the existing preview channel. Backgrounding invalidates a returned review, including in-flight SMSS validation or rehearsal; the expected native capture activity is the only exception. The Android Emulator runtime must still pass separately, and real school/device use requires an authorized IEMIS workflow. A successful compile or Hosting preview does not authorize a live release.
+
+## Special-form review candidate (offline)
+The shared snapshot review now accepts attendance and separate Class 5 Final with the existing term, ID and full-mark rules. A special-form observer factory is available for synthetic fixture testing, but the bundled native observer and live pilot UI remain marks-only. The actual Load button and table lifecycle for these two forms must be verified in an authorized IEMIS session before enabling their native capture. No write or Save path is included.

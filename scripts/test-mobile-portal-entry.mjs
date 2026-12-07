@@ -142,3 +142,23 @@ assert(testBtn.disabled);assert(!nativePanel.querySelector('table'));
 await captureBtn.onclick();assert(!testBtn.disabled);
 clearBtn.onclick();assert(!nativePanel.querySelector('table'));assert(captureBtn.disabled);stopNative();assert(!nativeRoot.querySelector('[aria-label="Native Marks Review Pilot"]'));
 console.log('PASS: native capture snapshot, matching school, same Admin, saved-only preview, stale mark guard, no live writes and same portal cleanup.');
+
+import {reviewCapturedForm} from '../mobile-iemis-connector/capture-review.mjs';
+function specialGrid(mode,context,columns,values){
+ const rows=[['1','Synthetic Student','12345','S1',...values]];
+ return {mode,context,columns,rows,cells:[rows[0].map((value,i)=>({value,readonly:i<4||columns[i-4]?.label==='Full Marks',disabled:false,unavailable:false,max:null}))]};
+}
+for(const [mode,context,columns,values,sourceValues,term] of [
+ ['attendance',{...ctx,term:'Attendance / Asar',nativeExamTerm:'second'},[{subject:'Attendance',label:'Asar Attendance (30)'}],[''],['0'],'second'],
+ ['class5',{...ctx,className:'5',term:'Class 5 Final'},['No. Of Learning Achievement','Full Marks','Obtained Learning Achievement'].map(label=>({subject:'English',label})),['','',''],['4','16','12'],'final']
+]){
+ const grid=specialGrid(mode,context,columns,values);
+ const saved=async req=>({format:'SMSS-IEMIS-DIRECT-1',savedOnly:true,mode:req.mode,examTerm:req.examTerm,grid:{context:req.context,columns:columns.map((c,i)=>({...c,index:i+4})),rows:[['1','Synthetic Student','12345','S1',...sourceValues]]}});
+ const opts={T,grid,owner,session:async()=>currentOwner,readSaved:saved};
+ const result=await reviewCapturedForm(opts);
+ assert.equal(result.mode,mode);assert.equal(result.examTerm,term);assert.deepEqual(result.rows[0].slice(4),sourceValues.map(Number));assert(!result.canWrite);
+ assert.deepEqual(grid.rows[0].slice(4),values);
+ await assert.rejects(reviewCapturedMarks(opts),/Marks form/);
+ await assert.rejects(reviewCapturedForm({...opts,examTerm:'first'}),/Term/);
+}
+console.log('PASS: special-form snapshot review attendance zero and Class 5 count × 4; marks-only live pilot unchanged.');

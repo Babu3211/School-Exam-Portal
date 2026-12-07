@@ -2,7 +2,7 @@
 // reads. Must run in a trusted native-controlled document context. The caller
 // must additionally verify the authorized IEMIS session and native navigation.
 // No live UI invokes this prototype.
-export function observeMarkLoad(doc, readContext, route){
+export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks'){
  if(!doc||typeof readContext!=='function'||typeof route!=='function')throw Error('Native observation unavailable');
  const w=doc.defaultView,origin='https://emis.cehrd.gov.np';
  let pending=null,confirmed=null,closed=false;
@@ -10,12 +10,23 @@ export function observeMarkLoad(doc, readContext, route){
  const clear=()=>{pending=confirmed=null;};
  const context=()=>{
   if(closed||w.location.origin!==origin||w.top!==w||[...doc.querySelectorAll('input[type=password]')].some(visible))throw Error('Official authenticated form required');
+  const mode=readMode();
+  if(!['marks','attendance','class5'].includes(mode))throw Error('Unsupported form mode');
   const c=readContext();
   if(!c||!/^\d{5,20}$/.test(c.schoolCode)||c.year!=='2083'||!['className','term','section'].every(k=>typeof c[k]==='string'&&c[k]&&!/UNVERIFIED/i.test(c[k])))throw Error('Invalid form scope');
+  if(mode==='class5'&&(!/^5$/.test(c.className)||!/^Class 5 Final(?:\s*\/|$)/i.test(c.term)))throw Error('Class 5 Final scope required');
+  if(mode==='attendance'&&!/^Attendance(?:\s*\/|$)/i.test(c.term))throw Error('Attendance scope required');
   return JSON.stringify(c);
  };
  const table=()=>{
-  const list=[...doc.querySelectorAll('table')].filter(t=>visible(t)&&/Student Name/i.test(t.tHead?.innerText||'')&&/Regd\. No\./i.test(t.tHead?.innerText||''));
+  const mode=readMode();
+  const list=[...doc.querySelectorAll('table')].filter(t=>{
+   const h=t.tHead?.innerText||'';
+   if(!visible(t)||!/Student Name/i.test(h))return false;
+   const id=/Regd\. No\./i.test(h)||mode==='attendance'&&/\bID\b/.test(h)&&w.location.pathname==='/student-records/student-attendance';
+   if(!id)return false;
+   return mode==='marks'||mode==='attendance'&&/attendance/i.test(h)||mode==='class5'&&/Learning Achievement/i.test(h);
+  });
   if(list.length>1)throw Error('Ambiguous form');
   return list[0]||null;
  };
@@ -24,8 +35,8 @@ export function observeMarkLoad(doc, readContext, route){
   return {table:t,bodies:t?[...t.tBodies]:[],rows:t?[...t.tBodies].flatMap(b=>[...b.rows]):[]};
  };
  const different=(a,b)=>a.table!==b.table||a.bodies.length!==b.bodies.length||a.bodies.some((x,i)=>x!==b.bodies[i])||a.rows.length!==b.rows.length||a.rows.some((x,i)=>x!==b.rows[i]);
- const same=(a,b)=>a&&b&&a.route===b.route&&a.scope===b.scope;
- const current=()=>({route:route(),scope:context(),grid:snapshot()});
+ const same=(a,b)=>a&&b&&a.route===b.route&&a.scope===b.scope&&a.mode===b.mode;
+ const current=()=>({route:route(),mode:readMode(),scope:context(),grid:snapshot()});
  const loadButton=()=>[...doc.querySelectorAll('button')].filter(b=>visible(b)&&b.textContent.trim()==='Load');
  const onClick=e=>{
   const b=e.target?.closest?.('button');

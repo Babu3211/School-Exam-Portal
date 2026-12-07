@@ -178,3 +178,31 @@ observerInstance.dispose();
 const badObserverFixture=fixture('/marks',marks,ctx,'https://evil.example');
 assert.throws(()=>vm.runInContext(observerSource,badObserverFixture.dom.getInternalVMContext())(),/Official/);
 console.log('PASS: pinned native Load observer factory uses the archived context parser, rejects synthetic click and wrong origin, and exposes no bridge.');
+
+// Special forms are enabled in this offline observer factory only. The native
+// bundled asset still uses the default marks-only factory.
+const specialObserverSource=buildMarkObserverSource(undefined,{specialForms:true});
+for(const [route,html,context,mode] of [
+ ['/student-records/student-attendance',attendance,aCtx,'attendance'],
+ ['/class5-final',primary,pCtx,'class5']
+]){
+ const sample=fixture(route,'<button>Load</button>'+html,context);
+ const syntheticDoc=sample.dom.window.document;
+ const originalAdd=syntheticDoc.addEventListener.bind(syntheticDoc);
+ let listener;
+ syntheticDoc.addEventListener=(type,fn,...rest)=>{if(type==='click')listener=fn;return originalAdd(type,fn,...rest);};
+ const specialObserver=vm.runInContext(specialObserverSource,sample.dom.getInternalVMContext())();
+ const b=syntheticDoc.querySelector('button');
+ const click=trusted=>listener({target:b,isTrusted:trusted});
+ const replace=()=>{const body=syntheticDoc.querySelector('tbody');body.replaceWith(body.cloneNode(true));};
+ click(false);replace();assert.throws(()=>specialObserver.confirm(),/Fresh/);
+ click(true);assert.throws(()=>specialObserver.confirm(),/Fresh/);
+ click(true);replace();const observation=specialObserver.confirm();
+ assert.equal(observation.context.term,context.term);
+ assert.equal(sample.read(observation).mode,mode);
+ specialObserver.dispose();
+ const defaultObserver=vm.runInContext(observerSource,sample.dom.getInternalVMContext())();
+ click(true);replace();assert.throws(()=>defaultObserver.confirm());
+ defaultObserver.dispose();
+}
+console.log('PASS: offline special-form Load observation candidate and pinned parser; native default remains marks-only.');
