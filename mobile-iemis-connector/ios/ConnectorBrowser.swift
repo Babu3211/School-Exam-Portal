@@ -24,6 +24,7 @@ final class ConnectorBrowser: NSObject, WKNavigationDelegate, WKUIDelegate {
     private var generation = 0
     private var ready = false
     private var pending: WKNavigation?
+    private var observerKey: String?
     init(site: Site) {
         self.site = site
         let config = WKWebViewConfiguration()
@@ -38,6 +39,7 @@ final class ConnectorBrowser: NSObject, WKNavigationDelegate, WKUIDelegate {
         generation += 1
         ready = false
         pending = nil
+        observerKey = nil
     }
     func open() {
         invalidate()
@@ -115,6 +117,53 @@ final class ConnectorBrowser: NSObject, WKNavigationDelegate, WKUIDelegate {
                 }
             }
             completion(grid, nil)
+        }
+    }
+    private func asset(_ name: String) -> String? {
+        guard let url=Bundle.main.url(forResource:name,withExtension:"js"),
+              let source=try? String(contentsOf:url,encoding:.utf8),
+              source.utf8.count<=1024*1024 else { return nil }
+        return source
+    }
+    private func unchanged(_ before:Snapshot)->Bool{
+        let after=snapshot()
+        return before.ready && after.ready && before.generation==after.generation && before.url==after.url
+    }
+    // All execution is in the isolated client world and only after a native
+    // user action. No message handler or externally supplied JS is accepted.
+    func armMarkObserver(_ completion:@escaping (String?)->Void){
+        let before=snapshot(), previous=observerKey ?? ""
+        observerKey=nil
+        guard site == .iemis,before.ready,let source=asset("smss-iemis-observer") else{
+            completion("Open the IEMIS Marks form first");return
+        }
+        let key="__smss_"+UUID().uuidString.replacingOccurrences(of:"-",with:"")
+        let script="try {const old=globalThis[previous];if(old)old.dispose();if(Array.from(document.querySelectorAll('input[type=password]')).some(e=>e.getBoundingClientRect().height))return false;Object.defineProperty(globalThis,key,{value:("+source+")(),configurable:true});return true;}catch(e){return false;}"
+        webView.callAsyncJavaScript(script,arguments:["key":key,"previous":previous],in:nil,in:.defaultClient){[weak self] result in
+            guard let self,self.unchanged(before),case .success(let v)=result,v as? Bool == true else{
+                completion("Open the correct form and prepare again");return
+            }
+            self.observerKey=key;completion(nil)
+        }
+    }
+    func captureObservedMarks(_ school:String, completion:@escaping ([String:Any]?,String?)->Void){
+        let before=snapshot(),key=observerKey
+        observerKey=nil
+        guard site == .iemis,before.ready,let key,
+              school.range(of:"^[0-9]{5,20}$",options:.regularExpression) != nil,
+              let source=asset("smss-iemis-reader") else{
+            completion(nil,"Prepare and manually Load the form first");return
+        }
+        let script="const o=globalThis[key];try{if(!o)return null;const v=o.confirm();if(v.context.schoolCode!==school||v.context.year!=='2083')return null;return ("+source+")(v);}catch(e){return null;}finally{if(o)o.dispose();delete globalThis[key];}"
+        webView.callAsyncJavaScript(script,arguments:["key":key,"school":school],in:nil,in:.defaultClient){[weak self] result in
+            guard let self,self.unchanged(before),case .success(let v)=result,
+                  let grid=v as? [String:Any],let scope=grid["context"] as? [String:Any],
+                  scope["schoolCode"] as? String == school,scope["year"] as? String == "2083",
+                  grid["mode"] as? String == "marks",let data=try? JSONSerialization.data(withJSONObject:grid),
+                  data.count<=240000 else{
+                completion(nil,"Fresh matching Marks form required (or form too large)");return
+            }
+            completion(grid,nil)
         }
     }
     // Default TLS trust evaluation is deliberately not overridden.

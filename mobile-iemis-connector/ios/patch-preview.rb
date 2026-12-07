@@ -16,6 +16,10 @@ asset='smss-iemis-reader.js'
 abort 'Pinned reader generation failed' unless system('node','../mobile-iemis-connector/emit-reader.mjs',"ios/App/App/#{asset}")
 ref=group.files.find { |f| f.path==asset } || group.new_file(asset)
 target.resources_build_phase.add_file_reference(ref) unless target.resources_build_phase.files_references.include?(ref)
+observer='smss-iemis-observer.js'
+abort 'Pinned observer generation failed' unless system('node','../mobile-iemis-connector/emit-reader.mjs',"ios/App/App/#{observer}",'observer')
+observer_ref=group.files.find { |f| f.path==observer } || group.new_file(observer)
+target.resources_build_phase.add_file_reference(observer_ref) unless target.resources_build_phase.files_references.include?(observer_ref)
 story='ios/App/App/Base.lproj/Main.storyboard'
 xml=File.read(story)
 abort 'Expected Capacitor bridge storyboard' unless xml.include?('customClass="CAPBridgeViewController"')

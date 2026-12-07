@@ -19,6 +19,7 @@ import org.json.JSONObject;
 import java.io.InputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 /** Read-only integration prototype: normal website navigation only. No JS bridge. */
 public final class ConnectorBrowser {
@@ -54,6 +55,7 @@ public final class ConnectorBrowser {
     private long generation = 0;
     private boolean ready = false, failed = false;
     private String url = "";
+    private String observerKey = null;
     @SuppressLint("SetJavaScriptEnabled")
     public ConnectorBrowser(Context context, Site site) {
         this.site = site;
@@ -97,7 +99,7 @@ public final class ConnectorBrowser {
     }
     public WebView view() { return web; }
     public void open() { invalidate(); web.loadUrl(site.home()); }
-    public void invalidate() { generation++; ready=false; url=""; }
+    public void invalidate() { generation++; ready=false; url=""; observerKey=null; }
     public Snapshot snapshot() {
         String actual=web.getUrl();
         return new Snapshot(actual==null?"":actual,generation,ready && allowed(site,actual) && actual.equals(url));
@@ -145,6 +147,61 @@ public final class ConnectorBrowser {
                 } catch (Exception error) { callback.complete(null, "Verified form read failed"); }
             });
         } catch (Exception error) { callback.complete(null, "Bundled reader unavailable"); }
+    }
+    private String asset(String name) throws Exception {
+        try (InputStream stream = context.getAssets().open(name);
+             ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192]; int n;
+            while ((n=stream.read(buffer))!=-1) {
+                bytes.write(buffer,0,n);
+                if (bytes.size()>1024*1024) throw new IllegalStateException();
+            }
+            return new String(bytes.toByteArray(),StandardCharsets.UTF_8);
+        }
+    }
+    private boolean unchanged(Snapshot before) {
+        Snapshot after=snapshot();
+        return before.ready && after.ready && before.generation==after.generation && before.url.equals(after.url);
+    }
+    // User-initiated, read-only pilot. The official site remains responsible for
+    // login and Load. No remotely supplied executable code or write operation.
+    void armMarkObserver(ReadResult callback) {
+        Snapshot before=snapshot();
+        if(site!=Site.IEMIS||!before.ready){callback.complete(null,"Open the IEMIS Marks form first");return;}
+        String previous=observerKey, key="__smss_"+UUID.randomUUID().toString().replace("-","");
+        observerKey=null;
+        try {
+            String script="(function(){try{var old=window["+JSONObject.quote(previous==null?"":previous)+"];if(old)old.dispose();"
+                +"if(Array.from(document.querySelectorAll('input[type=password]')).some(e=>e.getBoundingClientRect().height))return false;"
+                +"Object.defineProperty(window,"+JSONObject.quote(key)+",{value:("+asset("smss-iemis-observer.js")+")(),configurable:true});return true;}catch(e){return false;}})()";
+            web.evaluateJavascript(script, raw->{
+                if(!unchanged(before)||!"true".equals(raw)){callback.complete(null,"Open the correct form and prepare again");return;}
+                observerKey=key;callback.complete(new JSONObject(),null);
+            });
+        } catch(Exception error){callback.complete(null,"Reader unavailable");}
+    }
+    void captureObservedMarks(String school, ReadResult callback) {
+        Snapshot before=snapshot();
+        String key=observerKey;observerKey=null;
+        if(site!=Site.IEMIS||!before.ready||key==null||school==null||!school.matches("[0-9]{5,20}")){
+            callback.complete(null,"Prepare and manually Load the form first");return;
+        }
+        try {
+            String quoted=JSONObject.quote(key);
+            String script="(function(){var o=window["+quoted+"];try{if(!o)return null;var v=o.confirm();"
+                +"if(v.context.schoolCode!=="+JSONObject.quote(school)+"||v.context.year!=='2083')return null;"
+                +"return ("+asset("smss-iemis-reader.js")+")(v);"
+                +"}catch(e){return null;}finally{if(o)o.dispose();delete window["+quoted+"];}})()";
+            web.evaluateJavascript(script,raw->{
+                if(!unchanged(before)){callback.complete(null,"IEMIS navigation changed");return;}
+                try {
+                    if(raw==null||raw.getBytes(StandardCharsets.UTF_8).length>240000)throw new IllegalStateException();
+                    JSONObject grid=new JSONObject(raw),scope=grid.getJSONObject("context");
+                    if(!school.equals(scope.optString("schoolCode"))||!"2083".equals(scope.optString("year"))||!"marks".equals(grid.optString("mode")))throw new IllegalStateException();
+                    callback.complete(grid,null);
+                }catch(Exception error){callback.complete(null,"Fresh matching Marks form required (or form too large)");}
+            });
+        }catch(Exception error){callback.complete(null,"Reader unavailable");}
     }
     public void destroy() { invalidate(); web.stopLoading(); web.destroy(); }
 }

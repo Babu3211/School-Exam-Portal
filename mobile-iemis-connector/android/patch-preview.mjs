@@ -2,7 +2,7 @@
 // Never change the checked-in production Capacitor config or distribute as live APK.
 import {readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {buildReaderSource} from '../build-reader.mjs';
+import {buildReaderSource,buildMarkObserverSource} from '../build-reader.mjs';
 const phase=process.argv[2];
 const here=process.cwd();
 const configPath=resolve(here,'capacitor.config.json');
@@ -20,6 +20,7 @@ if(phase==='configure'){
  const assets=resolve(base,'assets');
  mkdirSync(assets,{recursive:true});
  writeFileSync(resolve(assets,'smss-iemis-reader.js'),buildReaderSource()+'\n');
+ writeFileSync(resolve(assets,'smss-iemis-observer.js'),buildMarkObserverSource()+'\n');
  const main=resolve(base,'java/com/smss/examportal/MainActivity.java');
  let java=readFileSync(main,'utf8');
  const anchor='public class MainActivity extends BridgeActivity {';

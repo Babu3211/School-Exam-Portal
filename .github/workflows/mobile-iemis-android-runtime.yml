@@ -3,7 +3,9 @@ on:
   push:
     branches: [feat/v46-mobile-iemis-connector]
     paths:
-      - 'mobile-iemis-connector/android/tests/**'
+      - 'mobile-iemis-connector/android/**'
+      - 'mobile-iemis-connector/build-reader.mjs'
+      - 'mobile-iemis-connector/dom-load-observer.mjs'
       - '.github/workflows/mobile-iemis-android-runtime.yml'
   workflow_dispatch:
 permissions:

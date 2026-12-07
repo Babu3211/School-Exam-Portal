@@ -4,6 +4,16 @@ import android.app.Instrumentation;
 import android.content.Context;
 import android.os.SystemClock;
 import android.view.View;
+import android.graphics.Bitmap;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebResourceError;
+import android.webkit.SslErrorHandler;
+import android.net.http.SslError;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import org.json.JSONObject;
@@ -69,11 +79,28 @@ public final class NativeReaderInstrumentedTest {
         instrumentation.runOnMainSync(() -> {
             ConnectorBrowser browser = new ConnectorBrowser(context, ConnectorBrowser.Site.IEMIS);
             ref.set(browser);
-            browser.view().getSettings().setBlockNetworkLoads(true);
+            // loadDataWithBaseURL did not produce the normal main-frame
+            // navigation lifecycle on the emulator. Route the actual request
+            // entirely to local HTML; intercept every other web request too.
+            WebViewClient original=browser.view().getWebViewClient();
+            browser.view().getSettings().setSafeBrowsingEnabled(false);
+            browser.view().setWebViewClient(new WebViewClient(){
+                @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){
+                    boolean fixture=URL.equals(request.getUrl().toString())&&request.isForMainFrame();
+                    byte[] bytes=(fixture?FORM:"").getBytes(StandardCharsets.UTF_8);
+                    return new WebResourceResponse("text/html","UTF-8",fixture?200:403,fixture?"OK":"Blocked",java.util.Collections.emptyMap(),new ByteArrayInputStream(bytes));
+                }
+                @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return original.shouldOverrideUrlLoading(v,r);}
+                @Override public void onPageStarted(WebView v,String url,Bitmap icon){original.onPageStarted(v,url,icon);}
+                @Override public void onPageFinished(WebView v,String url){original.onPageFinished(v,url);}
+                @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){original.onReceivedError(v,r,e);}
+                @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse e){original.onReceivedHttpError(v,r,e);}
+                @Override public void onReceivedSslError(WebView v,SslErrorHandler h,SslError e){original.onReceivedSslError(v,h,e);}
+            });
             browser.view().measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.EXACTLY));
             browser.view().layout(0,0,1080,1600);
-            browser.view().loadDataWithBaseURL(URL, FORM, "text/html", "UTF-8", null);
+            browser.view().loadUrl(URL);
         });
         ConnectorBrowser browser = ref.get();
         try {
