@@ -117,6 +117,8 @@ jobs:
           node v47/test-school-admin-teacher-draft-review.mjs
           node v47/test-elective-draft-transaction.mjs
           node v47/test-assigned-legacy-marks.mjs
+          node v47/test-parallel-workspace-loads.mjs
+          node v47/test-attendance-roster-scope.mjs
           node v47/test-legacy-draft-prefill.mjs
       - name: Verify approved dashboard analytics and attendance summaries
         run: |
@@ -439,3 +441,5 @@ jobs:
 # Dec 6: refresh exact isolated preview after direct Mark Entry grid acceptance 47663786148. Existing Rules/browser/HTTPS gates retained; no production.
 
 # Dec 6: deploy the consolidated V46 calculation imports to isolated preview; existing browser, exact-byte HTTPS and Rules checks retained.
+
+# Dec 7: refresh isolated V47 preview after verified PRs 207–209. Require the new performance and attendance scope regression tests plus all existing preview gates; no production or real-data changes.
