@@ -30,7 +30,7 @@ async function checkAttendanceDuty(member,sid,classId,assertCurrent){
  const serverApi={...api,getDoc:api.getDocFromServer};
  return verifyTeacherAttendanceDuty({db,api:serverApi,actor:member,schoolId:sid,classId,revalidate:async()=>{assertCurrent();const session=await verifySchoolSession({schoolId:sid,uid:member.uid,readDocument:async path=>{const doc=await api.getDocFromServer(api.doc(db,...path.split('/')));return doc.exists()?doc.data():null}});assertCurrent();if(session.role!=='teacher')throw Error('Teacher role changed')}});
 }
-function clear(){document.getElementById('smss-iemis-calendar-panel')?.remove();setAttendanceClasses(SCHOOL_CLASSES);resetLegacy();$('legacyAttendance').hidden=true;teacherDuty=null;$('teacherBulkArea').hidden=true;attendanceReviewRequired=false;attendanceReviewInProgress=false;rosterEpoch++;rosterCursor=null;rosterStudents=[];rosterSelections.clear();rosterBusy=false;$('bulkArea').hidden=true;$('rosterRows').replaceChildren();$('rosterCount').textContent='';$('rosterNext').disabled=true;epoch++;busy=false;actor=null;schoolId=null;store=null;cursor=null;records=[];$('rows').replaceChildren();$('work').hidden=true;$('writeArea').hidden=true;$('next').disabled=true;$('count').textContent=''}
+function clear(){directCalendar.clear();document.getElementById('smss-iemis-calendar-panel')?.remove();setAttendanceClasses(SCHOOL_CLASSES);resetLegacy();$('legacyAttendance').hidden=true;teacherDuty=null;$('teacherBulkArea').hidden=true;attendanceReviewRequired=false;attendanceReviewInProgress=false;rosterEpoch++;rosterCursor=null;rosterStudents=[];rosterSelections.clear();rosterBusy=false;$('bulkArea').hidden=true;$('rosterRows').replaceChildren();$('rosterCount').textContent='';$('rosterNext').disabled=true;epoch++;busy=false;actor=null;schoolId=null;store=null;cursor=null;records=[];$('rows').replaceChildren();$('work').hidden=true;$('writeArea').hidden=true;$('next').disabled=true;$('count').textContent=''}
 let legacyEpoch=0;
 function resetLegacy(){legacyEpoch++;$('legacyRows').replaceChildren();$('legacyStatus').textContent='';}
 $('legacyDate').onchange=resetLegacy;
@@ -232,10 +232,12 @@ $('teacherBulkSave').onclick=async()=>{
 
 // Reuse the existing read-only IEMIS attendance provider from PR #92.
 const directKey='__SMSS_IEMIS_READ_SAVED_V1__';
+// Calendar dates only; held in this verified workspace, never persist attendance or identities in browser storage.
+const directCalendar=new Map();
 const attendanceDirect=attendanceModule({version:'v47',T:globalThis.SmssIemisTransfer,
  getWorkspace:()=>({auth,authSdk,db,api,actor:active()?actor:null,schoolId,sessionSeq:epoch}),
  verifySchoolSession,enforceSchoolIdle,
- storage:{getItem:key=>globalThis.localStorage.getItem(key),setItem:(key,value)=>globalThis.localStorage.setItem(key,value)},
+ storage:{getItem:key=>directCalendar.get(key),setItem:(key,value)=>directCalendar.set(key,value)},
  authorizeTransfer:async()=>active()&&actor?.role==='school_admin'&&confirm('सुरक्षित हाजिरी IEMIS Importer मा समीक्षा गर्न पठाउने? IEMIS मा स्वतः Save हुँदैन।')});
 let directBusy=false;
 const directReader=async request=>{
@@ -246,6 +248,6 @@ if(!Object.hasOwn(globalThis,directKey))Object.defineProperty(globalThis,directK
 
 // Automatically resume a dashboard-selected school; authorization is rechecked on this page.
 if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
-return ()=>{if(disposed)return;disposed=true;if(globalThis[directKey]===directReader){delete globalThis[directKey];document.getElementById('smss-iemis-calendar-panel')?.remove();}epoch++;rosterEpoch++;legacyEpoch++;actor=null;schoolId=null;store=null;teacherDuty=null;records=[];rosterStudents=[];rosterSelections.clear();unsubscribe?.();};
+return ()=>{if(disposed)return;disposed=true;epoch++;rosterEpoch++;legacyEpoch++;directCalendar.clear();if(globalThis[directKey]===directReader){delete globalThis[directKey];document.getElementById('smss-iemis-calendar-panel')?.remove();}actor=null;schoolId=null;store=null;teacherDuty=null;records=[];rosterStudents=[];rosterSelections.clear();unsubscribe?.();};
 }
 if(location.pathname.endsWith('/attendance.html'))mountAttendance();
