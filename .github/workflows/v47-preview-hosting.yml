@@ -462,3 +462,5 @@ jobs:
 
 # 2026-12-07: refresh isolated preview for verified saved-subject private review PR #219.
 # Preview only; no production release, live review invocation or data changes.
+
+# Preview refresh: verified class-wise subject settings and numeric draft review, 2026-12-07 (b63397b).
