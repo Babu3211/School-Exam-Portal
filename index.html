@@ -12772,7 +12772,7 @@ window.refreshIemisConnectStatus=(action='status')=>{
  status.textContent="SMSS Provider Ready — Importer जाँच हुँदैछ...";
  iemisConnectPending={nonce,user,timer:setTimeout(()=>{
  if(iemisConnectPending?.nonce!==nonce)return;stopIemisConnectProbe();
- if(iemisConnectAuthorized()&&auth.currentUser===user&&document.getElementById("iemisConnectStatus")===status)status.textContent="SMSS Provider Ready — Preview Extension प्रतिक्रिया आएन। V1.6.8 स्थापना गरेर portal reload गर्नुहोस् वा Open IEMIS manually प्रयोग गर्नुहोस्।";
+ if(iemisConnectAuthorized()&&auth.currentUser===user&&document.getElementById("iemisConnectStatus")===status)status.textContent="SMSS Provider Ready — Preview Extension प्रतिक्रिया आएन। V1.6.9 स्थापना गरेर portal reload गर्नुहोस् वा Open IEMIS manually प्रयोग गर्नुहोस्।";
  },4000)};
  window.postMessage({type:"smss-v46-connect-request",action:action==="open"?"open":"status",nonce},location.origin);
 };
@@ -12782,7 +12782,8 @@ window.addEventListener("message",event=>{
  stopIemisConnectProbe();
  if(!iemisConnectAuthorized()||auth.currentUser!==p.user)return;
  const status=document.getElementById("iemisConnectStatus");if(!status)return;
- const labels={"multiple-tabs":"धेरै IEMIS tab छन्। सही विद्यालयको एउटा tab मात्र खुला राख्नुहोस्।","not-open":"Preview Extension सक्रिय छ। Connect IEMIS थिच्नुहोस्।","opened":"IEMIS खोलियो। आफ्नो विद्यालयमा Login गरेर फाराम Load गर्नुहोस्।","importer-not-ready":"IEMIS खुला छ। Preview Importer को प्रतिक्रिया आएन। IEMIS tab Reload गर्नुहोस्।","importer-ready":"Preview Importer Ready — वास्तविक Login र विद्यालयको मिलान Fetch गर्दा जाँच हुन्छ।","unavailable":"Extension जडान जाँच गर्न सकिएन।"};
+ if(d.state!=="unavailable"&&d.importerVersion!=="1.6.9"){status.textContent="Preview Extension संस्करण पुष्टि भएन। V1.6.9 मात्र सक्रिय गरेर दुवै tab Reload गर्नुहोस्।";return;}
+ const labels={"multiple-tabs":"धेरै IEMIS tab छन्। सही विद्यालयको एउटा tab मात्र खुला राख्नुहोस्।","not-open":"Preview Extension सक्रिय छ। Connect IEMIS थिच्नुहोस्।","opened":"IEMIS खोलियो। आफ्नो विद्यालयमा Login गरेर फाराम Load गर्नुहोस्।","importer-not-ready":"IEMIS खुला छ। Preview Importer को प्रतिक्रिया आएन। IEMIS tab Reload गर्नुहोस्।","version-mismatch":"Extension र IEMIS tab को संस्करण मिलेन। V1.6.9 मात्र सक्रिय गरेर दुवै tab Reload गर्नुहोस्।","importer-ready":"Preview Importer Ready — V1.6.9 · वास्तविक Login र विद्यालयको मिलान Fetch गर्दा जाँच हुन्छ।","unavailable":"Extension जडान जाँच गर्न सकिएन।"};
  status.textContent=Object.hasOwn(labels,d.state)?labels[d.state]:labels.unavailable;
 });
 document.addEventListener("click",event=>{
