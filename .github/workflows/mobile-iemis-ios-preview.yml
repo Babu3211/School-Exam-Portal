@@ -39,4 +39,7 @@ jobs:
       - name: Compile unsigned simulator app only
         working-directory: android-app
         run: |
-          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/smss-ios-build" CODE_SIGNING_ALLOWED=NO build
+          test -f "$RUNNER_TEMP/smss-ios-build/Build/Products/Debug-iphonesimulator/App.app/smss-iemis-reader.js"
+          cmp ios/App/App/smss-iemis-reader.js "$RUNNER_TEMP/smss-ios-build/Build/Products/Debug-iphonesimulator/App.app/smss-iemis-reader.js"
+          echo 'Simulator app contains exact bundled reader. This is not a signed device release.' >> "$GITHUB_STEP_SUMMARY"
