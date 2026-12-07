@@ -450,3 +450,6 @@ jobs:
 
 # 2026-12-07: isolated preview refresh after verified Class 5 Final Direct Sync PR #213.
 # All five exact-head checks passed; unchanged preview safeguards, no production release or live marks publication.
+
+# 2026-12-07: owner-requested isolated preview refresh after verified publication budget and protected baseline PRs #215–216.
+# Preview only; existing deployment and acceptance guards unchanged.
