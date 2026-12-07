@@ -62,3 +62,14 @@ await assert.rejects(inFlight,/परिवर्तन/);pendingSchool=null;
 school={...school,academicYear:'2082'};await assert.rejects(sessionAdapter.session(),/2083/);
 school={...school,academicYear:'2083'};portalUser=null;await assert.rejects(sessionAdapter.session(),/Admin/);
 console.log('PASS: preview-only opaque Admin session, server school/year, auth change, no UID or credential exposure.');
+
+import {parseIdentity,verifyUpgrade} from '../mobile-iemis-connector/android/verify-apk-upgrade.mjs';
+const sig='Signer #1 certificate SHA-256 digest: '+'a'.repeat(64);
+const apk=(id,version,signature=sig)=>parseIdentity("package: name='"+id+"' versionCode='"+version+"' versionName='test'",signature);
+const old=apk('com.smss.examportal',10),next=apk('com.smss.examportal',11);
+assert(verifyUpgrade(old,next));
+assert.throws(()=>verifyUpgrade(old,apk('com.smss.examportal.iemispreview',11)),/application ID/);
+assert.throws(()=>verifyUpgrade(old,apk('com.smss.examportal',10)),/versionCode/);
+assert.throws(()=>verifyUpgrade(old,apk('com.smss.examportal',11,sig.replace('a'.repeat(64),'b'.repeat(64)))),/certificate mismatch/);
+assert.throws(()=>parseIdentity("package: name='test' versionCode='1'",''),/Cannot establish/);
+console.log('PASS: existing APK upgrade release gate, test APK isolation, signing mismatch and versionCode rejection.');
