@@ -58,3 +58,6 @@ The separate SMSSIEMISRuntime logic test target uses Apple's WKWebView simulated
 
 ## Free iPhone PWA fallback
 Mobile Excel Review accepts the existing versioned and scoped Copy Table format as ordinary editable text, as well as the two-sheet .xlsx file. Paste must retain school/year/class/term/section, identity and component headings. A separate Prepare Copy Table action rechecks the current saved marks before producing a selectable text snapshot. iOS uses native text selection and Copy, with no clipboard-read permission, native signing or App Store required. This remains manual, not a direct IEMIS form fill; previously copied system clipboard content cannot be revoked. Production is unchanged.
+
+## Mobile entry: no IEMIS form-read prerequisite
+The Mobile submenu starts with saved SMSS source selection, Excel/Copy Table review, and an optional official IEMIS browser link. The native form-reader pilot remains in source and standalone tests, but is not mounted in either importer submenu. The Desktop Read IEMIS Form workflow is unchanged. Mobile source export does not certify IEMIS target marks or write to IEMIS.

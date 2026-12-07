@@ -5,9 +5,9 @@ import {mountPortalMobileEntry,mobileCapability,useMobileWorkspace,PREVIEW_ORIGI
 const html=readFileSync('index.html','utf8'),sw=readFileSync('sw.js','utf8');
 assert.equal((html.match(/data-page="iemis-importer"/g)||[]).length,1);
 assert.match(html,/mountPortalMobileEntry\(root,\{authorized:\(\)=>window.currentPage==="iemis-mobile"&&rolePageAllowed\("iemis-mobile"\),session:\(\)=>auth.currentUser\}\)/);
-assert.match(html,/return \(\)=>\{nativeReview\(\);manual\(\);mobileSource\(\);mobile\(\);\}/);
+assert.match(html,/return \(\)=>\{manual\(\);mobileSource\(\);mobile\(\);\}/);
 assert.match(html,/if\(page==="iemis-importer"\)return !!auth.currentUser&&isAdmin\(\)&&currentUserRole\?\.active===true/);
-assert.match(sw,/portal-entry\.mjs\?v=10/);
+assert.match(sw,/portal-entry\.mjs\?v=11/);
 const make=()=>new JSDOM('<main id="root"><button id="existing">Desktop Extension</button></main>',{url:PREVIEW_ORIGIN});
 const env=(platform='android',origin=PREVIEW_ORIGIN,available=true)=>({location:{origin},navigator:{userAgent:'Android'},Capacitor:{getPlatform:()=>platform,isNativePlatform:()=>true,isPluginAvailable:()=>available,Plugins:{SmssIemisBrowser:{open:async()=>{opens++}}}}});
 let opens=0;
@@ -33,7 +33,7 @@ dispose();assert(!panel());assert(root.querySelector('#existing'));
 dispose=mountPortalMobileEntry(root,{...opts,env:{navigator:{userAgent:'iPhone'}}});
 let a=panel().querySelector('a');
 assert.equal(a.href,IEMIS_URL);assert.equal(a.target,'_blank');assert.match(a.rel,/noopener/);
-assert.match(panel().textContent,/स्वतः नियन्त्रण गर्न मिल्दैन/);
+assert.match(panel().textContent,/IEMIS Login वा फाराम Read गर्नुपर्दैन/);
 active=false;const e=new dom.window.MouseEvent('click',{cancelable:true,bubbles:true});assert.equal(a.dispatchEvent(e),false);
 dispose();assert(!panel());
 assert.equal(JSON.parse(readFileSync('android-app/capacitor.config.json','utf8')).server.url,'https://exam-portal-smss-95016.web.app/');
@@ -112,7 +112,7 @@ enabled=false;await reviewBtn.onclick();assert(downloadBtn.disabled);stop();asse
 console.log('PASS: mobile manual workbook review, saved-only fetch, ID/full-mark/school guard, overwrite approval and UI draft cleanup.');
 
 import {reviewCapturedMarks,mountNativeCaptureReview} from '../mobile-iemis-connector/capture-review.mjs';
-assert.match(html,/mountNativeCaptureReview\(root/);
+assert.doesNotMatch(html,/mountNativeCaptureReview\(/);
 assert.match(sw,/capture-review\.mjs\?v=1/);
 const owner={id:'synthetic-native-session',admin:true,active:true,schoolCode:ctx.schoolCode,year:'2083'};
 let currentOwner=owner;
@@ -189,7 +189,7 @@ assert.equal(useMobileWorkspace({location:{origin:PREVIEW_ORIGIN},navigator:{use
 assert.equal(useMobileWorkspace({location:{origin:'https://exam-portal-smss-95016.web.app'},navigator:{userAgent:'iPhone'}}),false);
 assert.match(html,/if\(page==="iemis-importer"\)return document.getElementById\("inlineIemisRoot"\)&&!document.getElementById\("mobileIemisRoot"\)\?mountV46DesktopImporter\(\):\(\)=>\{\}/);
 assert.match(html,/manual-workbook\.mjs\?v=7/);
-assert.match(html,/portal-entry\.mjs\?v=10/);
+assert.match(html,/portal-entry\.mjs\?v=11/);
 console.log('PASS: isolated mobile-only workspace, desktop preservation, new cache-busting imports.');
 
 import {fetchMobileSavedSource,mountMobileSavedExport} from '../mobile-iemis-connector/manual-workbook.mjs';
@@ -228,8 +228,9 @@ let routeAdmin=true,desktopMounts=0,desktopDisposes=0;
 const desktopMarkup=JSON.parse(html.match(/^if\(p==="iemis-importer"\)h=head\(.*?\)\+(".*");$/m)[1]);
 const mobileMarkup=html.match(/^if\(p==="iemis-mobile"\)h=head\(.*?\)\+ '(.*)';$/m)[1];
 const dispatchSource=html.split('\n').find(line=>line.startsWith('window.mountV46InlineImporter='));
-const installDispatch=new Function('window','document','rolePageAllowed','mountV46DesktopImporter','useMobileWorkspace','mountPortalMobileEntry','mountMobileSavedExport','mountManualWorkbook','mountNativeCaptureReview','auth','mobilePortalSession','v46InlineRead',dispatchSource);
-installDispatch(routeWindow,routeDoc,()=>routeAdmin,()=>{desktopMounts++;return ()=>{desktopDisposes++;routeDoc.querySelector('#inlineIemisRoot')?.replaceChildren();};},useMobileWorkspace,mountPortalMobileEntry,mountMobileSavedExport,mountManualWorkbook,mountNativeCaptureReview,{currentUser:user},{session:async()=>exportSession},reader);
+const installDispatch=new Function('window','document','rolePageAllowed','mountV46DesktopImporter','useMobileWorkspace','mountPortalMobileEntry','mountMobileSavedExport','mountManualWorkbook','auth','mobilePortalSession','v46InlineRead',dispatchSource);
+installDispatch(routeWindow,routeDoc,()=>routeAdmin,()=>{desktopMounts++;return ()=>{desktopDisposes++;routeDoc.querySelector('#inlineIemisRoot')?.replaceChildren();};},useMobileWorkspace,mountPortalMobileEntry,mountMobileSavedExport,mountManualWorkbook,{currentUser:user},{session:async()=>exportSession},reader);
+Object.defineProperty(routeWindow,'Capacitor',{value:nativeEnv.Capacitor,configurable:true});
 let routeDispose=()=>{};
 function openRoute(page,markup){routeDispose();view.innerHTML=markup;routeWindow.currentPage=page;routeDispose=routeWindow.mountV46InlineImporter(page);}
 for(let i=0;i<2;i++){
@@ -240,11 +241,15 @@ for(let i=0;i<2;i++){
  assert(view.querySelector('[aria-label="Scoped IEMIS Copy Table"]'));
  assert(!view.querySelector('#inlineIemisRoot,[data-import],a[download]'));
  assert(!/Extension/i.test(view.textContent));
+ assert(!view.querySelector('[aria-label="Native Marks Review Pilot"]'));
+ assert(![...view.querySelectorAll('button')].some(b=>/Read IEMIS/i.test(b.textContent)));
+ assert.match(view.textContent,/IEMIS Login वा फाराम Read गर्नुपर्दैन/);
  routeWindow.mountV46InlineImporter('iemis-importer')();
  assert.equal(desktopMounts,i);
  openRoute('iemis-importer',desktopMarkup);
  assert(view.querySelector('#inlineIemisRoot a[download]'));
  assert(view.querySelector('[data-import="fetch"]'));
+ assert.equal(view.querySelector('[data-import="read"]').textContent,'Read IEMIS Form');
  assert(!view.querySelector('#mobileIemisRoot,[aria-label="Mobile IEMIS Connect"],[aria-label="Mobile saved SMSS export"],[aria-label="Scoped IEMIS Copy Table"],[aria-label="Native Marks Review Pilot"]'));
  routeWindow.mountV46InlineImporter('iemis-mobile')();
  assert.equal(desktopMounts,i+1);
