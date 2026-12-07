@@ -96,3 +96,20 @@ const sameIdentity=fixture('1');sameIdentity.students[0].registrationNo='००�
 const sameWorkbook=await T.workbookData(ExcelJS,await prepareConfiguredMarksReview(sameIdentity).iemisTransferExcelFor().arrayBuffer());
 assert.deepEqual(sameWorkbook.rows[0].slice(2,4),['000123','001']);
 console.log('PASS conflicting registration/symbol identifiers refused; matching normalized aliases accepted');
+
+const {assertSameIemisTransferSnapshot}=await import('./iemis-transfer-workbook.mjs');
+const transferReport=input=>({...prepareConfiguredMarksReview(input),unconfiguredSubjectCount:0});
+const original=fixture('1');
+const initial=transferReport(original);
+assert.doesNotThrow(()=>assertSameIemisTransferSnapshot(initial,transferReport(fixture('1'))));
+const conflictAfter=fixture('1');conflictAfter.students[0].registrationNo='000999';
+const invalidAfter=transferReport(conflictAfter);
+assert.deepEqual(initial.ledgerTableFor('entry'),invalidAfter.ledgerTableFor('entry'));
+assert.throws(()=>assertSameIemisTransferSnapshot(initial,invalidAfter),/अभिलेख आपसमा मिलेनन्/);
+assert.throws(()=>assertSameIemisTransferSnapshot(invalidAfter,initial),/अभिलेख आपसमा मिलेनन्/);
+assert.throws(()=>assertSameIemisTransferSnapshot(initial,{...initial,unconfiguredSubjectCount:1}),/Saved marks or Settings changed/);
+assert.throws(()=>assertSameIemisTransferSnapshot(initial,{...initial,iemisTransferGridFor:()=>{const data=initial.iemisTransferGridFor();return {...data,context:{...data.context,schoolCode:'99999'}}}}),/Saved marks or Settings changed/);
+const changedMarks=fixture('1');const entry=changedMarks.bySubject.get('sub0').entries[0];entry.values.got=1;entry.totalObtained+=1;
+assert.throws(()=>assertSameIemisTransferSnapshot(initial,transferReport(changedMarks)),/Saved marks or Settings changed/);
+assert.match(ui,/assertSameIemisTransferSnapshot\(snapshot,fresh\)/);
+console.log('PASS exact IEMIS transfer snapshot: unchanged accepted, alias conflict, changed scope, missing Settings and changed marks rejected');
