@@ -3146,6 +3146,32 @@ try{
    assert.deepEqual((await db.doc(adminPath).get()).data(),savedAdmin);
    await db.doc(bPath).delete();
    assert.deepEqual((await db.doc(teacherPath).get()).data(),savedTeacher);
+   // This is an isolated synthetic fixture. Retire only its temporary direct
+   // Admin Draft/review to independently exercise the create-only Teacher handoff.
+   await db.doc(reviewPath).delete();await db.doc(adminPath).delete();
+   const rev=await newSession();
+   try{
+    const page=rev.page;await page.goto(origin+'/teacher-draft-review.html?schoolId='+sid);
+    await wait(page,()=>!document.getElementById('login').disabled);
+    await page.locator('#email').fill(email('alpha-admin'));await page.locator('#password').fill(password);await page.locator('#login').click();await wait(page,()=>!document.getElementById('reviewArea').hidden);
+    await page.locator('#classId').selectOption(klass);await page.locator('#loadReviewAssignments').click();await wait(page,()=>!document.getElementById('reviewAssignment').disabled);
+    const choice=await page.locator('#reviewAssignment option').evaluateAll((opts,uid)=>opts.find(o=>o.textContent.includes(uid)&&o.textContent.includes('Custom Upper Secondary Subject'))?.value,teacherUid);
+    assert.ok(choice);await page.locator('#reviewAssignment').selectOption(choice);await page.locator('#examId').selectOption('final');
+    await page.locator('#review').click();await wait(page,()=>!document.getElementById('copyDraft').disabled);
+    assert.equal(await page.locator('#reviewRows tr').count(),1);
+    assert.deepEqual((await page.locator('#reviewRows tr td').allTextContents()).slice(-3),['60','20','80']);
+    const dl=page.waitForEvent('download',{timeout:30000});await page.locator('#exportDraft').click();const file=await dl;assert.match((await readFile(await file.path())).toString(),/DRAFT ONLY/);
+    await wait(page,()=>!document.getElementById('exportDraft').disabled);
+    page.once('dialog',d=>d.accept());await page.locator('#copyDraft').click();await wait(page,()=>document.getElementById('reviewStatus').textContent.includes('नयाँ Admin Draft सुरक्षित भयो'));
+    const copied=(await db.doc(adminPath).get()).data();assert.deepEqual(copied.entries,savedTeacher.entries);
+    await page.locator('#review').click();await wait(page,()=>!document.getElementById('approveMatchingDraft').disabled);
+    assert.equal(await page.locator('#copyDraft').isDisabled(),true);
+    page.once('dialog',d=>d.accept());await page.locator('#approveMatchingDraft').click();await wait(page,()=>document.getElementById('privateReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
+    assert.deepEqual((await db.doc(reviewPath).get()).data().draft,copied);
+    assert.deepEqual((await db.doc(teacherPath).get()).data(),savedTeacher);
+    assert.deepEqual(rev.errors,[]);
+    console.log('PASS actual NEB Teacher to Admin private handoff, Excel review, create-only copy and immutable matching review');
+   }finally{await rev.context.close();}
    assert.equal((await db.collection(base+'/marks').get()).size,oldMarks);assert.equal((await db.collection(base+'/official_marks_pointers').get()).size,oldOfficial);
    assert.deepEqual(t.errors,[]);assert.deepEqual(ad.errors,[]);
    console.log('PASS actual NEB subject-specific Admin and Teacher private Save/reload, immutable review, stale assignment refusal and official data unchanged');
