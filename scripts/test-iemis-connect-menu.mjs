@@ -43,7 +43,7 @@ for(const [state,pattern] of [['multiple-tabs',/tab/],['not-open',/Connect IEMIS
 }
 refresh();const previous=latest().nonce;refresh();const before=status.textContent;
 reply('importer-ready',{data:{type:'smss-v46-connect-response',nonce:previous,state:'importer-ready'}});assert.equal(status.textContent,before);
-expires();assert.match(status.textContent,/V1\.6\.7/);assert.equal(timers.size,0);
+expires();assert.match(status.textContent,/V1\.6\.8/);assert.equal(timers.size,0);
 refresh();auth.currentUser={uid:'different'};const switched=status.textContent;reply('importer-ready');assert.equal(status.textContent,switched);
 refresh();role.active=false;const revoked=status.textContent;reply('importer-ready');assert.equal(status.textContent,revoked);
 role.active=true;refresh();visible=false;expires();assert.equal(timers.size,0);
