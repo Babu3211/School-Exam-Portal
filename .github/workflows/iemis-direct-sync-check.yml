@@ -37,7 +37,7 @@ jobs:
 
   restore-connect-preview:
     name: Restore only V46 Connect test Hosting channel
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/v46-iemis-connect-menu-safe' && contains(github.event.head_commit.message, '[iemis-preview]')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/v46-iemis-connect-menu-safe' && (contains(github.event.head_commit.message, '[iemis-preview]') || contains(github.event.head_commit.message, '[iemis-verify-origin]'))
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -54,6 +54,7 @@ jobs:
           test -f iemis-direct-saved-marks.js
           test -f iemis-direct-attendance.js
       - name: Deploy Hosting preview only (no live Hosting or Firestore rules)
+        if: contains(github.event.head_commit.message, '[iemis-preview]')
         id: preview
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
@@ -62,14 +63,18 @@ jobs:
           channelId: iemis-direct-v46
           expires: 7d
           entryPoint: .
-      - name: Verify exact V1.6.6 allowed origin and served files
+      - name: Verify exact V1.6.7 allowed origin and served files
         env:
           DEPLOYED_URL: ${{ steps.preview.outputs.details_url }}
+          VERIFY_ONLY: ${{ contains(github.event.head_commit.message, '[iemis-verify-origin]') && !contains(github.event.head_commit.message, '[iemis-preview]') }}
         run: |
           set -euo pipefail
-          expected='https://exam-portal-smss-95016--iemis-direct-v46-7oxq2cwd.web.app'
+          expected='https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app'
+          if [ "$VERIFY_ONLY" = true ]; then
+            DEPLOYED_URL="$expected"
+          fi
           actual="${DEPLOYED_URL%/}"
-          echo "Deployed preview: $actual" >> "$GITHUB_STEP_SUMMARY"
+          echo "Preview being checked: $actual" >> "$GITHUB_STEP_SUMMARY"
           if [ "$actual" != "$expected" ]; then
             echo 'Preview origin changed; do not enable extension until exact new origin is reviewed.' >&2
             exit 1
