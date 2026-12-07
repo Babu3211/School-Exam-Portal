@@ -273,7 +273,7 @@ $('load').onclick=async()=>{
      if(report!==data||!fresh.nebPrivateGradePreview||JSON.stringify([data.headers,data.rows])!==JSON.stringify([fresh.headers,fresh.rows]))throw Error('Private review changed; reload before Excel export');
      const blob=fresh.reviewExcel(reportMode);check();
      const url=URL.createObjectURL(blob),link=document.createElement('a');
-     try{link.href=url;link.download='SMSS-NEB-PRIVATE-REVIEW-'+member.schoolId+'-Class-'+klass+'-'+term+'.xlsx';document.body.append(link);link.click()}finally{link.remove();URL.revokeObjectURL(url)}
+     try{link.href=url;link.download='SMSS-NEB-PRIVATE-REVIEW-'+(reportMode==='grade'?'':reportMode==='number'?'MARK-LEDGER-':'MARK-ENTRY-LEDGER-')+member.schoolId+'-Class-'+klass+'-'+term+'.xlsx';document.body.append(link);link.click()}finally{link.remove();URL.revokeObjectURL(url)}
      status('NEB निजी समीक्षा Excel तयार भयो। आधिकारिक नतिजा वा प्रकाशन होइन।');
     }catch(e){if(report===data){clearReview();status('NEB Excel निर्यात रोकियो: '+neError(e))}}
     finally{privateExport.disabled=false}
@@ -369,7 +369,7 @@ $('exportExcel').onclick=async()=>{
 };
 if($('exportIemisTransfer'))$('exportIemisTransfer').onclick=async()=>{
  const snapshot=report,member=actor,seq=sessionSeq,review=reviewSeq,klass=$('schoolClass').value,term=$('term').value,source=$('reportSource').value,button=$('exportIemisTransfer');
- if(button.disabled||button.hidden||reportMode!=='entry'||member?.role!=='school_admin'||!snapshot?.configuredMarksPreview||snapshot.unconfiguredSubjectCount!==0||!['configuredDraft','configuredCommitted'].includes(source))return;
+ if(button.disabled||button.hidden||!/^(?:[1-9]|10)$/.test(klass)||reportMode!=='entry'||member?.role!=='school_admin'||!snapshot?.configuredMarksPreview||snapshot.unconfiguredSubjectCount!==0||!['configuredDraft','configuredCommitted'].includes(source))return;
  if(!confirm('IEMIS मा Preview गरी वास्तविक विषय, विद्यार्थी र अङ्क जाँच्नुहोस्। यो Excel ले कुनै अङ्क स्वतः Save वा प्रकाशन गर्दैन। Export गर्ने?'))return;
  button.disabled=true;
  try{
@@ -394,7 +394,7 @@ if($('exportIemisTransfer'))$('exportIemisTransfer').onclick=async()=>{
 const directKey='__SMSS_IEMIS_READ_SAVED_V1__';
 const directReader=async request=>{
  const snapshot=report,member=actor,seq=sessionSeq,review=reviewSeq,klass=$('schoolClass').value,term=$('term').value,source=$('reportSource').value;
- if(!active()||reportMode!=='entry'||member?.role!=='school_admin'||!snapshot?.configuredMarksPreview||
+ if(!active()||!/^(?:[1-9]|10)$/.test(klass)||reportMode!=='entry'||member?.role!=='school_admin'||!snapshot?.configuredMarksPreview||
     snapshot.unconfiguredSubjectCount!==0||!['configuredDraft','configuredCommitted'].includes(source)||
     typeof snapshot.iemisTransferGridFor!=='function')throw Error('Mark Entry Ledger मा School Admin बाट सुरक्षित अङ्कको पूर्ण रिपोर्ट लोड गर्नुहोस्।');
  // Validate the requested IEMIS context before additional database reads.
