@@ -149,3 +149,15 @@ for(const page of ['mark-entry-ledger.html','mark-ledger.html','grade-ledger.htm
 const marks=get('./marks-entry-console.mjs');
 assert.doesNotMatch(marks,/Development preview only; mark saving is disabled/);
 assert.match(marks,/पूर्ण कक्षा जाँचपछि निजी Draft Save गर्न मिल्छ; आधिकारिक प्रकाशन बन्द छ/);
+
+
+ // Standalone and dashboard-native review controls must stay in parity.
+ const {VIEWS}=await import('./native-grade-report-view.mjs');
+ for(const name of ['mark-ledger','mark-entry-ledger']){
+  const {markup,style}=VIEWS[name];
+  for(const id of ['partialHistorical','partialHistoryArea','partialHistoryTable','partialHistoryPrevious','partialHistoryNext','partialHistoryPage'])assert.match(markup,new RegExp('id="'+id+'"'));
+  assert.match(markup,/id="partialHistoryArea" hidden/);
+  assert.match(style,/@media print\{[^}]*#partialHistoryArea[^}]*display:none!important/);
+ }
+ for(const name of ['grade-ledger','grade-sheet'])assert.doesNotMatch(VIEWS[name].markup,/id="partialHistorical"/);
+ console.log('PASS native and standalone historical inventory controls and print restriction');
