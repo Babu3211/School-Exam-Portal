@@ -19,7 +19,7 @@ export function assertLegacyReportGridCount(students,subjects,records){
   throw error;
  }
 }
-export async function loadVerifiedLegacyGradeReport({db,api,auth,actor,schoolId,classNo,term,selectedExamId=null,individualOnly=false,partialMarksOnly=false,readDocument,assertCurrent,onProgress=()=>{}}){
+export async function loadVerifiedLegacyGradeReport({db,api,auth,actor,schoolId,classNo,term,selectedExamId=null,individualOnly=false,partialMarksOnly=false,partialOnIncomplete=false,readDocument,assertCurrent,onProgress=()=>{}}){
  validateSchoolId(schoolId);
  if(typeof assertCurrent!=='function'||typeof readDocument!=='function'||typeof onProgress!=='function')throw TypeError('Verified report callbacks required');
  const uid=auth?.currentUser?.uid;
@@ -66,7 +66,17 @@ export async function loadVerifiedLegacyGradeReport({db,api,auth,actor,schoolId,
  }
  // The elective adapter independently requires the exact enrolled pairs,
  // not an unverified lower record count. Other classes keep the old gate.
- if(!(['9','10'].includes(String(classNo))&&subjects.some(s=>electiveSlotForSubject(s.name))))assertLegacyReportGridCount(roster.count,subjects.length,marks.records.length);
+ const elective=['9','10'].includes(String(classNo))&&subjects.some(s=>electiveSlotForSubject(s.name));
+ if(selectedExamId!==null&&marks.records.length&&examId!==selectedExamId)throw Error('No matching records for selected exam');
+ // Only an explicitly enabled marks-only screen may show the verified
+ // inventory on the exact incomplete-grid error, without rereading Firestore.
+ if(!elective){
+  try{assertLegacyReportGridCount(roster.count,subjects.length,marks.records.length)}
+  catch(error){
+   if(partialOnIncomplete!==true||error.code!=='smss/incomplete-legacy-grid')throw error;
+   const result=prepareHistoricalMarksInventory({schoolId,classNo:String(classNo),term,examId:selectedExamId??examId,students:roster.students,subjects,records:marks.records});check();return result;
+  }
+ }
  if(selectedExamId!==null&&examId!==selectedExamId)throw Error('No matching records for selected exam');
  const result=prepareLegacyGradeReport({schoolId,school:branding,classNo:String(classNo),term,examId,students:roster.students,subjects,records:marks.records});
  check();

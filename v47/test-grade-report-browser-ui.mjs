@@ -129,8 +129,16 @@ for(const page of ['mark-entry-ledger.html','mark-ledger.html','grade-ledger.htm
 assert.match(ui,/\$\('historicalReference'\)\.onclick=/);
 assert.match(ui,/\$\('reportSource'\)\.value='legacy';\s*\$\('reportSource'\)\.dispatchEvent/);
 
-assert.match(get('./mark-ledger.html'),/id="partialHistorical" type="checkbox" disabled/);
-for(const page of ['mark-entry-ledger','grade-ledger','grade-sheet'])assert.doesNotMatch(get('./'+page+'.html'),/id="partialHistorical"/);
+for(const page of ['mark-ledger','mark-entry-ledger']){
+ const html=get('./'+page+'.html');
+ assert.match(html,/id="partialHistorical" type="checkbox" disabled/);
+ assert.match(html,/id="partialHistoryArea" hidden/);
+ assert.match(html,/@media print\{[^}]*#partialHistoryArea[^}]*display:none!important/);
+}
+for(const page of ['grade-ledger','grade-sheet'])assert.doesNotMatch(get('./'+page+'.html'),/id="partialHistorical"/);
+assert.match(ui,/const partialOnIncomplete=partialScope&&reportMode==='entry'/);
+assert.match(read,/partialOnIncomplete!==true\|\|error\.code!=='smss\/incomplete-legacy-grid'/);
+assert.match(ui,/if\(!partialScope\|\|\(!partialMarksOnly&&!partialOnIncomplete\)/);
 assert.match(ui,/if\(data\.historicalMarksInventory===true\)/);
 assert.match(ui,/report\.historicalMarksInventory===true\|\|\$\('exportExcel'\)\.disabled/);
 assert.match(read,/if\(partialMarksOnly===true\)/);

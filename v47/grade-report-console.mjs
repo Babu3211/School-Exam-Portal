@@ -188,8 +188,10 @@ $('load').onclick=async()=>{
  clearReview();const seq=sessionSeq,review=reviewSeq,member=actor,klass=$('schoolClass').value,term=$('term').value;
  const source=$('reportSource').value,selectedExamId=source==='legacy'?$('legacyExam').value||null:null;
  const individualOnly=source==='legacy'&&$('individualReview')?.checked===true;
- const partialMarksOnly=source==='legacy'&&reportMode==='number'&&$('partialHistorical')?.checked===true;
- const check=()=>{assertCurrent(seq,review,member,klass,term);if($('reportSource').value!==source||source==='legacy'&&(($('legacyExam').value||null)!==selectedExamId||($('individualReview')?.checked===true)!==individualOnly||(reportMode==='number'&&$('partialHistorical')?.checked===true)!==partialMarksOnly))throw Error('Report source changed')};
+ const partialScope=source==='legacy'&&['number','entry'].includes(reportMode)&&!!$('partialHistorical');
+ const partialMarksOnly=partialScope&&$('partialHistorical').checked===true;
+ const partialOnIncomplete=partialScope&&reportMode==='entry';
+ const check=()=>{assertCurrent(seq,review,member,klass,term);if($('reportSource').value!==source||source==='legacy'&&(($('legacyExam').value||null)!==selectedExamId||($('individualReview')?.checked===true)!==individualOnly||(partialScope&&$('partialHistorical').checked===true)!==partialMarksOnly))throw Error('Report source changed')};
  loading=true;$('load').disabled=true;$('cancel').disabled=false;
  $('progress').textContent='कक्षा '+klass+' / '+term+' — छानिएको '+(source==='legacy'?'V46 Historical Reference':'V47 अभिलेख')+' जाँच हुँदैछ…';
  try{
@@ -200,14 +202,14 @@ $('load').onclick=async()=>{
    ?await loadCommittedReportPreview({schoolId:member.schoolId,classNo:klass,term,
     getIdToken:()=>auth.currentUser.getIdToken(),fetchImpl:(...args)=>fetch(...args),assertCurrent:check})
    :source==='legacy'?await loadVerifiedLegacyGradeReport({db,api:{...api,getDocs:api.getDocsFromServer},auth,actor:member,schoolId:member.schoolId,
-   classNo:klass,term,selectedExamId,individualOnly,partialMarksOnly,readDocument,assertCurrent:check,
+   classNo:klass,term,selectedExamId,individualOnly,partialMarksOnly,partialOnIncomplete,readDocument,assertCurrent:check,
    onProgress:s=>{check();$('progress').textContent=s}}):null;
   if(!data)throw Error('Unknown report source');
   if(configuredGrade&&data.configuredGradePreview!==true)throw Error('Configured grade preview unavailable');
   await verifyAgain(member,seq,review,klass,term);
   check();report=data;
   if(data.historicalMarksInventory===true){
-   if(!partialMarksOnly||reportMode!=='number'||!$('partialHistoryArea'))throw Error('Invalid historical marks inventory scope');
+   if(!partialScope||(!partialMarksOnly&&!partialOnIncomplete)||!$('partialHistoryArea'))throw Error('Invalid historical marks inventory scope');
    const table=document.createElement('table'),thead=document.createElement('thead'),tbody=document.createElement('tbody'),header=document.createElement('tr');
    for(const name of data.headers){const th=document.createElement('th');th.textContent=name;header.append(th)}thead.append(header);
    let page=0;
