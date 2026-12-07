@@ -29,7 +29,11 @@ assert.equal(get('fetch').disabled,true);assert.equal(get('fill').disabled,true)
 await get('read').onclick();assert.equal(scopeCount,1);assert.equal(get('fetch').disabled,false);
 await get('fetch').onclick();assert.equal(readCount,1);assert.match(get('grid').textContent,/8/);
 await get('preview').onclick();assert.match(get('status').textContent,/Preview सफल/);assert.equal(get('fill').disabled,true);
+get('replace').checked=true;get('replace').onchange();assert.match(get('status').textContent,/पुनः Preview/);
+get('paste').value='invalid';await get('pasteuse').onclick();assert.equal(get('preview').disabled,true);assert.equal(get('export').disabled,true);assert.equal(get('copy').disabled,true);assert.equal(get('grid').querySelector('tbody tr').lastElementChild.textContent,'');
+await get('fetch').onclick();assert.equal(readCount,2);assert.equal(get('preview').disabled,false);
+await get('preview').onclick();assert.match(get('status').textContent,/Preview सफल/);
 await get('clear').onclick();assert.equal(get('grid').textContent,'');assert.equal(get('fetch').disabled,true);
-active=false;await get('read').onclick();assert.equal(scopeCount,2);
+active=false;await get('read').onclick();assert.equal(scopeCount,3);
 dispose();assert.equal(root.children.length,0);
 console.log('PASS: inline native grid validation, admin scope, read/fetch/preview, clear and disposal; Fill remains disabled.');
