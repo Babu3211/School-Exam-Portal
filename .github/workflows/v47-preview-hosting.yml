@@ -464,3 +464,5 @@ jobs:
 # Preview only; no production release, live review invocation or data changes.
 
 # Preview refresh: verified class-wise subject settings and numeric draft review, 2026-12-07 (b63397b).
+
+# Preview refresh: NEB Grade 11/12 optional annual Settings reference, verified PR #222 (59058a9), 2026-12-07.
