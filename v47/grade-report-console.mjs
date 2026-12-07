@@ -262,6 +262,23 @@ $('load').onclick=async()=>{
    previous.onclick=()=>{if(page>0){page--;draw()}};next.onclick=()=>{if((page+1)*100<data.rows.length){page++;draw()}};
    table.append(head,body);$('gradeOutput').replaceChildren(paging,table);$('ledgerArea').hidden=false;draw();
    $('progress').textContent=data.rosterCount+' students; '+data.recordedCount+' assigned subject mark reviews. PRIVATE NEB '+term.toUpperCase()+' REVIEW — registration not certified.';
+   // A separate clearly marked private export; official Excel remains disabled.
+   const privateExport=document.createElement('button');privateExport.type='button';privateExport.id='nebPrivateExcel';privateExport.textContent='Export NEB Private Review (Excel)';paging.append(privateExport);
+   privateExport.onclick=async()=>{
+    if(privateExport.disabled||report!==data||!nebSourceAllowed(source))return;
+    privateExport.disabled=true;
+    try{
+     await verifyAgain(member,seq,review,klass,term);check();
+     const fresh=await loadSparkDraftReport({nebPrivateGrade:true,db,api,auth,actor:member,schoolId:member.schoolId,classNo:klass,term,assertCurrent:check});check();
+     await verifyAgain(member,seq,review,klass,term);check();
+     if(report!==data||!fresh.nebPrivateGradePreview||JSON.stringify([data.headers,data.rows])!==JSON.stringify([fresh.headers,fresh.rows]))throw Error('Private review changed; reload before Excel export');
+     const blob=fresh.reviewExcel();check();
+     const url=URL.createObjectURL(blob),link=document.createElement('a');
+     try{link.href=url;link.download='SMSS-NEB-PRIVATE-REVIEW-'+member.schoolId+'-Class-'+klass+'-'+term+'.xlsx';document.body.append(link);link.click()}finally{link.remove();URL.revokeObjectURL(url)}
+     status('NEB निजी समीक्षा Excel तयार भयो। आधिकारिक नतिजा वा प्रकाशन होइन।');
+    }catch(e){if(report===data){clearReview();status('NEB Excel निर्यात रोकियो: '+neError(e))}}
+    finally{privateExport.disabled=false}
+   };
    if(mode==='sheet'){
     for(const st of data.students)$('student').append(new Option(st.nameEnglish,st.id));
     $('student').disabled=false;$('previewSheet').disabled=false;$('sheetArea').hidden=false;resetPair();showSheet();
@@ -282,7 +299,7 @@ $('load').onclick=async()=>{
     }catch(e){if(report===data)output.textContent='Review blocked: '+neError(e)}finally{button.disabled=false}};
     $('progress').after(area);
    }
-   status((term==='final'?'TH/IN ग्रेड समीक्षा मात्र।':'विद्यालयको Term Settings अनुसार प्रतिशत र सन्दर्भ Grade मात्र।')+' NEB पूर्ण दर्ता, आधिकारिक GPA, Grade Sheet, Excel, छपाइ वा प्रकाशन प्रमाणित भएको छैन।');return;
+   status((term==='final'?'TH/IN ग्रेड समीक्षा मात्र।':'विद्यालयको Term Settings अनुसार प्रतिशत र सन्दर्भ Grade मात्र।')+' NEB पूर्ण दर्ता, आधिकारिक GPA, Grade Sheet, आधिकारिक Excel, छपाइ वा प्रकाशन प्रमाणित भएको छैन।');return;
   }
   if(data.configuredMarksPreview===true){
    if(!['configuredDraft','configuredCommitted'].includes(source)||(source==='configuredDraft'&&member.role!=='school_admin')||!['number','entry'].includes(reportMode)||!$('configuredPaging'))throw Error('Configured marks review is not a grade report');
