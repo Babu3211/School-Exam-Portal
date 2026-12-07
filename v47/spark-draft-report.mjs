@@ -2,6 +2,8 @@ import {sameFirestoreRecord as same} from './firestore-record-equality.mjs';
 import {assertFullClassReportEnrollment,configuredReportEnrollment} from './elective-roster-display.mjs';
 import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
 import {prepareConfiguredGradeReview} from './configured-grade-review.mjs';
+import {readNebAssignmentInventory} from './neb-enrollment-reader.mjs';
+import {prepareNebPrivateGradeLedger} from './neb-private-grade-ledger.mjs';
 // Firebase Spark browser reader for PRIVATE School Admin draft previews only.
 // No official result, server dependency, publication, or raw mark writes.
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -14,12 +16,12 @@ import {validateSchoolId} from './school-paths.mjs';
 import {validSchoolClass} from './class-catalog.mjs';
 import {validateExamTerm} from './term-catalog.mjs';
 import {prepareConfiguredMarksReview} from './configured-marks-review.mjs';
-export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,term,assertCurrent,onProgress=()=>{},configuredMarks=false,configuredGrade=false,requireReviewed=false}){
+export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,term,assertCurrent,onProgress=()=>{},configuredMarks=false,configuredGrade=false,requireReviewed=false,nebPrivateGrade=false}){
  validateSchoolId(schoolId);
  const uid=auth?.currentUser?.uid;
  if(!uid||actor?.uid!==uid||actor?.schoolId!==schoolId||actor?.active!==true||actor?.role!=='school_admin'||typeof assertCurrent!=='function')
   throw Error('School Admin required for private Draft preview');
- if(configuredMarks===true){if(!validSchoolClass(classNo))throw Error('Invalid class');validateExamTerm(term)}else if(!/^(?:[1-9]|10)$/.test(classNo)||!['1st','2nd','3rd','final'].includes(term))throw Error('IEMIS Classes 1–10 and exam terms only');
+ if(nebPrivateGrade===true){if(!['11','12'].includes(classNo)||term!=='final'||configuredMarks||configuredGrade||requireReviewed)throw Error('NEB private Final review scope required')}else if(configuredMarks===true){if(!validSchoolClass(classNo))throw Error('Invalid class');validateExamTerm(term)}else if(!/^(?:[1-9]|10)$/.test(classNo)||!['1st','2nd','3rd','final'].includes(term))throw Error('IEMIS Classes 1–10 and exam terms only');
  const check=()=>{assertCurrent();if(auth.currentUser?.uid!==uid||actor.role!=='school_admin'||actor.active!==true||actor.schoolId!==schoolId)throw Error('School session changed')};
  const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null};
  const verify=async()=>{check();const session=await verifySchoolSession({schoolId,uid,readDocument});check();if(session.role!=='school_admin')throw Error('School Admin revoked')};
@@ -34,16 +36,17 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
  // Server-only query reads to avoid stale browser cache being treated as verified.
  const serverApi={...api,getDocs:api.getDocsFromServer,getDoc:api.getDocFromServer};
  await verify();
+ const observed=nebPrivateGrade===true?await readNebAssignmentInventory({db,api,auth,actor,schoolId,classId:classNo,assertCurrent:check}):null;
  const roster=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
  if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in Draft roster');
  const registeredSubjects=await subjectsQuery();
  const scope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:registeredSubjects});const subjects=scope.subjects;
- const configured=configuredMarks===true||configuredGrade===true;
+ const configured=configuredMarks===true||configuredGrade===true||nebPrivateGrade===true;
  if(!configured)assertFullClassReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects:registeredSubjects,configuredSubjects:subjects});
  const enrollment=configuredReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects,registeredSubjects});
  // Marks-only reviews intentionally use the configured subset. A full GPA
  // or Grade Sheet must never silently omit an active subject with no Settings.
- if(configuredMarks!==true&&scope.unconfiguredCount>0)throw Object.assign(Error('Incomplete active subject settings for grade report'),{code:'smss/report-settings-missing',missingSubjectCount:scope.unconfiguredCount});
+ if(configuredMarks!==true&&nebPrivateGrade!==true&&scope.unconfiguredCount>0)throw Object.assign(Error('Incomplete active subject settings for grade report'),{code:'smss/report-settings-missing',missingSubjectCount:scope.unconfiguredCount});
  if(subjects.length>30)throw Error('Configured report exceeds 30 subjects');
  if(!subjects.length)throw Object.assign(Error('No active examination settings for selected class and term'),{code:'smss/report-settings-missing'});
  onProgress('Checking '+subjects.length+' subject Drafts for '+roster.count+' students');
@@ -83,6 +86,8 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
  if(!same(after.students,roster.students)||!same(afterSubjects,subjects)||scope.unconfiguredCount!==afterScope.unconfiguredCount||!same(scope.settings,afterScope.settings))throw Error('Roster or subjects changed during Draft review; reload');
  await verify();
  const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,registeredSubjects,bySubject:snapshot.bySubject};
- const result=configuredMarks===true?prepareConfiguredMarksReview(input):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();
+ const observedAfter=nebPrivateGrade===true?await readNebAssignmentInventory({db,api,auth,actor,schoolId,classId:classNo,assertCurrent:check}):null;
+ if(observed&&!same(observed,observedAfter))throw Error('Student assignments changed during review');
+ const result=nebPrivateGrade===true?prepareNebPrivateGradeLedger({...input,inventory:observed.inventory}):configuredMarks===true?prepareConfiguredMarksReview(input):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();
  return Object.freeze({...result,unconfiguredSubjectCount:scope.unconfiguredCount,settingsSubjectScope:true,draftPreview:true,privateReviewedPreview:requireReviewed===true,publicationAllowed:false});
 }

@@ -27,3 +27,6 @@ Existing subject_assignments documents use studentId:subjectId identity. The sep
 
 ## Admin enrollment inventory UI
 The existing Student Subject Assignment workspace now provides a server-read-only Grade 11/12 inventory with explicit per-student subjects, missing assignments, 25-row pages, class/session invalidation and a 2,000 scanned-document safety limit. No certification of NEB registration or snapshot consistency, no official grades. No new data fields, writes or Rules. Larger inventories fail closed and require a reviewed paginated design. Browser tests cover separate schools and synthetic records.
+
+## Private component grade ledger
+Grade 11/12 Final Admin-only source reuses the existing exact Draft transaction and roster/settings rechecks. Observed explicit assignments are read before/after, never treated as authenticated registration. Grade rows show only assigned subjects, exact Theory/Internal maxima and component grades; missing registration/settings remain visibly missing. Current Draft reader requires whole-class saved drafts, so sparse elective entry is not yet supported. No official GPA, student sheet, Excel/print, or publication. This source is a private review, not a NEB-certified result.
