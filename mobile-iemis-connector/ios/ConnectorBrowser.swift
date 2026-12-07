@@ -80,5 +80,42 @@ final class ConnectorBrowser: NSObject, WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { invalidate() }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { invalidate() }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { invalidate() }
+    // Internal native API only. No exposed message handler or enabled UI
+    // caller. The trusted host must prove authenticated scope and a fresh Load.
+    func readVerifiedForm(_ observation: [String: Any],
+                          completion: @escaping ([String: Any]?, String?) -> Void) {
+        let before = snapshot()
+        guard site == .iemis, before.ready,
+              observation["loadConfirmed"] as? Bool == true,
+              let expected = observation["context"] as? [String: Any],
+              let url = Bundle.main.url(forResource: "smss-iemis-reader", withExtension: "js"),
+              let source = try? String(contentsOf: url, encoding: .utf8),
+              source.utf8.count <= 1024 * 1024 else {
+            completion(nil, "Verified IEMIS Load and bundled reader required")
+            return
+        }
+        let script = "try { return {ok:true, grid: (" + source + ")(observation)}; } catch (error) { return {ok:false}; }"
+        webView.callAsyncJavaScript(script, arguments: ["observation": observation],
+                                    in: nil, in: .defaultClient) { [weak self] result in
+            guard let self else { completion(nil, "Browser closed"); return }
+            let after = self.snapshot()
+            guard after.ready, after.generation == before.generation, after.url == before.url,
+                  case .success(let value) = result,
+                  let envelope = value as? [String: Any], envelope["ok"] as? Bool == true,
+                  let grid = envelope["grid"] as? [String: Any],
+                  let observed = grid["context"] as? [String: Any],
+                  let bytes = try? JSONSerialization.data(withJSONObject: grid),
+                  bytes.count <= 8 * 1024 * 1024 else {
+                completion(nil, "Verified form read failed")
+                return
+            }
+            for key in ["schoolCode", "year", "className", "term", "section", "nativeExamTerm"] {
+                guard expected[key] as? String == observed[key] as? String else {
+                    completion(nil, "IEMIS form scope changed"); return
+                }
+            }
+            completion(grid, nil)
+        }
+    }
     // Default TLS trust evaluation is deliberately not overridden.
 }
