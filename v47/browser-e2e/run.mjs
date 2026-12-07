@@ -557,7 +557,19 @@ try{
     await p.locator('#login').click();await wait(p,()=>!document.getElementById('reportArea').hidden);
     await p.locator('#schoolClass').selectOption(klass);await p.locator('#term').selectOption('final');
     assert.equal(await p.locator('#reportSource option[value="nebPrivateDraft"]').evaluate(o=>o.disabled),role!=='admin');
-    if(role!=='admin')continue;
+    assert.equal(await p.locator('#historicalReference').isVisible(),false);
+    assert.equal(await p.locator('#reportSource option[value="legacy"]').evaluate(o=>o.hidden),true);
+    // Attempt a stale legacy source without dispatching a selection change.
+    await p.evaluate(()=>{document.getElementById('reportSource').value='legacy';document.getElementById('load').click()});
+    assert.equal(await p.locator('#ledgerArea').isVisible(),false);
+    assert.match(await p.locator('#message').textContent(),/NEB वा V46/);
+    await p.locator('#schoolClass').selectOption('10');
+    assert.equal(await p.locator('#historicalReference').isVisible(),true);
+    assert.equal(await p.locator('#reportSource option[value="legacy"]').evaluate(o=>o.hidden),false);
+    await p.locator('#reportSource').selectOption('legacy');
+    await p.locator('#schoolClass').selectOption(klass);
+    assert.equal(await p.locator('#historicalReference').isVisible(),false);
+    if(role!=='admin'){assert.equal(await p.locator('#reportSource').inputValue(),'');continue;}
     assert.equal(await p.locator('#reportSource').inputValue(),'nebPrivateDraft');
     await p.locator('#load').click();await wait(p,()=>!document.getElementById('ledgerArea').hidden);
     const rows=p.locator('#gradeOutput tbody tr');
