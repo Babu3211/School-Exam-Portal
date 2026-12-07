@@ -9,6 +9,7 @@ import {readElectiveSubjectRoster,selectSubjectDraftRoster,subjectDraftLoadedCon
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
+import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {enforceSchoolIdle} from './school-firebase-client.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
@@ -39,13 +40,19 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  const actor={uid:member.uid,schoolId,role:'school_admin',active:true};
  const $=id=>root.getElementById(id),doc=$('work').ownerDocument;
  const panel=doc.createElement('section');
- panel.innerHTML='<h3>IEMIS Mark Entry (All Subjects in One Ledger)</h3><p>कक्षा र Term छान्नुहोस्। सबै विषयको एउटै तालिका; एक पटकमा एउटा पूरा विषयको Draft Save गर्न मिल्छ। आधिकारिक प्रकाशन बन्द छ।</p><button type="button" id="v46GridLoad">Show Students — IEMIS Grid</button><label>Search Students <input type="search" id="v46GridSearch" placeholder="Name, roll or registration number (if available)"></label><div class="marks-actions"><button type="button" id="v46GridSample" disabled>Download Sample Excel</button><button type="button" id="v46GridExport" disabled>Export Excel</button><label>Import Excel <input id="v46GridFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled></label></div><p id="v46GridStatus" role="status" aria-live="polite"></p><div id="v46GridBody"></div><button type="button" id="v46GridSave" disabled>Save Subject Draft (Not Published)</button>';
+ panel.innerHTML='<h3>IEMIS Mark Entry (All Subjects in One Ledger)</h3><p>कक्षा र Term छान्नुहोस्। सबै विषयको एउटै तालिका; एक पटकमा एउटा पूरा विषयको Draft Save गर्न मिल्छ। आधिकारिक प्रकाशन बन्द छ।</p><button type="button" id="v46GridLoad">Show Students — IEMIS Grid</button><label>Search Students <input type="search" id="v46GridSearch" placeholder="Name, roll or registration number (if available)"></label><div class="marks-actions"><button type="button" id="v46GridSample" disabled>Download Sample Excel</button><button type="button" id="v46GridExport" disabled>Export Excel</button><label>Import Excel <input id="v46GridFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled></label></div><p id="v46GridStatus" role="status" aria-live="polite"></p><div id="v46GridBody"></div><button type="button" id="v46GridSave" disabled>Save Subject Draft (Not Published)</button> <button type="button" id="v46GridReview" disabled>Review Saved Subject (Private)</button><p id="v46GridReviewStatus" role="status" aria-live="polite"></p>';
  $('classSaveArea').before(panel);
  const body=$('v46GridBody'),load=$('v46GridLoad'),save=$('v46GridSave'),search=$('v46GridSearch'),status=$('v46GridStatus');
  let grid=null,seq=0,busy=false,disposed=false;
- const sample=$('v46GridSample'),exportExcel=$('v46GridExport'),file=$('v46GridFile');
- const syncExcel=()=>{const disabled=busy||!grid||grid.selectedSubjects.size!==1;sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;};
- const clear=()=>{seq++;grid?.destroy();grid=null;save.disabled=true;search.value='';file.value='';syncExcel();};
+ const sample=$('v46GridSample'),exportExcel=$('v46GridExport'),file=$('v46GridFile'),review=$('v46GridReview'),reviewStatus=$('v46GridReviewStatus');
+ const selectedCleanScope=()=>{
+  if(!grid||grid.selectedSubjects.size!==1)return null;
+  const j=[...grid.selectedSubjects][0],scope=grid.options.scopes[j];
+  if(!Number.isSafeInteger(scope?.revision)||scope.revision<1||[...grid.drafts].some(([key,d])=>Number(key.split(':')[1])===j&&d.dirty))return null;
+  return {j,scope};
+ };
+ const syncExcel=()=>{const disabled=busy||!grid||grid.selectedSubjects.size!==1;sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;review.disabled=busy||!selectedCleanScope();};
+ const clear=()=>{seq++;grid?.destroy();grid=null;save.disabled=true;search.value='';file.value='';reviewStatus.textContent='';syncExcel();};
  const filters=[$('schoolClass'),$('term')];
  let previous=filters.map(f=>f.value);
  const changed=event=>{
@@ -111,7 +118,9 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   finally{setBusy(false)}
  };
  search.oninput=()=>grid?.filter(search.value);
- body.addEventListener('change',syncExcel);
+ const onGridChange=()=>{reviewStatus.textContent='';syncExcel()};
+ body.addEventListener('change',onGridChange);
+ body.addEventListener('input',onGridChange);
  function download(blob,name){const url=URL.createObjectURL(blob),a=doc.createElement('a');a.href=url;a.download=name;try{doc.body.append(a);a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}}
  async function exportSubject(make,suffix){
   if(busy||!grid||disposed)return;
@@ -130,7 +139,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   try{await verify(check);const {j,args}=selectedGridSubject(current);const drafts=await readSmssMarksExcel(selectedFile,args);check();
    if(grid!==current)throw Error('Grid changed');
    if(!window.confirm('छानिएको विषयका हाल फाराममा भएका अङ्क Excel बाट बदल्ने? अङ्क स्वतः सुरक्षित हुँदैनन्।'))return;
-   check();const count=applyGridExcel(current,j,drafts);status.textContent=count+' विद्यार्थीका अङ्क फाराममा भरिए। Save गर्नुअघि जाँच्नुहोस्।';
+   check();const count=applyGridExcel(current,j,drafts);reviewStatus.textContent='';status.textContent=count+' विद्यार्थीका अङ्क फाराममा भरिए। Save गर्नुअघि जाँच्नुहोस्।';
   }catch(e){if(n===seq&&!disposed)status.textContent='Excel Import असफल: '+neError(e)}
   finally{setBusy(false)}
  };
@@ -140,7 +149,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   const value=event.clipboardData?.getData('text/plain');
   if(!value||!/[\t\r\n]/.test(value))return;
   event.preventDefault();
-  try{scopeCheck(seq,$('schoolClass').value,$('term').value)();const count=pasteGridSubject(grid,{text:value,i:Number(input.dataset.gridSi),j:Number(input.dataset.gridSj),key:input.dataset.gridKey});status.textContent=count+' कोठामा अङ्क भरिए। Save गरिएको छैन।'}
+  try{scopeCheck(seq,$('schoolClass').value,$('term').value)();const count=pasteGridSubject(grid,{text:value,i:Number(input.dataset.gridSi),j:Number(input.dataset.gridSj),key:input.dataset.gridKey});onGridChange();status.textContent=count+' कोठामा अङ्क भरिए। Save गरिएको छैन।'}
   catch(e){status.textContent=neError(e)}
  });
  save.onclick=async()=>{
@@ -151,11 +160,43 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   try{await verify(check);const s=plan.scope;
    const result=await saveVerifiedCompleteClassDraft({db,api,auth,actor,...s.context,drafts:plan.drafts,expectedRevision:s.revision,loadedContext:s.loadedContext,assertCurrent:check});check();
    if(result.rosterReverified!==true)throw Error('Saved revision verification incomplete; reload first');
-   s.revision=result.revision;
+   s.revision=result.revision;reviewStatus.textContent='';
    for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
    status.textContent=s.name+' — '+result.rosterCount+' विद्यार्थीको Draft Revision '+result.revision+' सुरक्षित भयो। आधिकारिक प्रकाशन गरिएको छैन।';
   }catch(e){if(n===seq&&!disposed){clear();status.textContent='Save स्थिति पुष्टि गर्न कक्षा पुनः लोड गर्नुहोस्। '+neError(e)}}
   finally{current.busy=false;setBusy(false)}
+ };
+ review.onclick=async()=>{
+  if(busy||disposed)return;
+  const selected=selectedCleanScope();if(!selected)return;
+  const {j,scope}=selected,current=grid,n=seq,revision=scope.revision;
+  const baseCheck=scopeCheck(n,$('schoolClass').value,$('term').value);
+  const check=()=>{baseCheck();const s=selectedCleanScope();if(grid!==current||s?.j!==j||s.scope!==scope||scope.revision!==revision)throw Error('Selected saved subject changed; reload')};
+  setBusy(true);reviewStatus.textContent='सुरक्षित विषयको Revision जाँच भइरहेको छ…';
+  try{
+   await verify(check);check();
+   const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'class_mark_drafts',completeClassDraftId(scope.context)));check();
+   if(!snap.exists())throw Error('Saved Draft missing; reload');
+   const snapshot=snap.data();
+   const verified=verifyStoredCompleteClassDraft({...scope.context,settings:scope.settings,expectedStudentIds:scope.studentIds,stored:snapshot});
+   if(verified.revision!==revision)throw Error('Saved Draft revision changed; reload');
+   // Match each visible grid draft to the exact stored subject before consent.
+   const byId=new Map(verified.entries.map(row=>[row.studentId,row]));
+   for(let i=0;i<current.options.students.length;i++){
+    const st=current.options.students[i];if(!scope.studentIds.includes(st.id))continue;
+    const stored=byId.get(st.id),local=current.draft(i,j);
+    if(!stored||local.dirty||stored.isAbsent!==local.isAbsent||(!stored.isAbsent&&scope.schema.filter(x=>!x.readonly).some(x=>String(stored.values[x.storageKey])!==String(local.values[x.key]))))throw Error('Displayed marks differ from saved revision; reload');
+   }
+   check();
+   if(!window.confirm(scope.name+' — Revision '+revision+', '+verified.rosterCount+' विद्यार्थीको सुरक्षित निजी समीक्षा पुष्टि गर्ने? आधिकारिक अङ्क प्रकाशन हुँदैन।')){reviewStatus.textContent='निजी समीक्षा रद्द भयो।';return}
+   check();const args={db,api,auth,actor,...scope.context,expectedRevision:revision,assertCurrent:check};
+   const saved=await savePrivateClassReview({...args,confirmed:true,expectedDraftSnapshot:snapshot});check();
+   if(saved.reviewReverified!==true)throw Error('Review may be saved; reload and verify');
+   const confirmed=await loadCurrentPrivateClassReview(args);check();
+   if(confirmed.privateReviewVerified!==true||confirmed.publicationAllowed!==false)throw Error('Private review verification failed');
+   reviewStatus.textContent='Revision '+confirmed.revision+' — '+confirmed.rosterCount+' विद्यार्थीको निजी समीक्षा पुष्टि भयो। आधिकारिक प्रकाशनका लागि छुट्टै स्वीकृति आवश्यक छ।';
+  }catch(e){if(n===seq&&!disposed)reviewStatus.textContent='निजी समीक्षा पुष्टि भएन; सुरक्षित Draft पुनः लोड गरी जाँच गर्नुहोस्। '+neError(e)}
+  finally{setBusy(false)}
  };
  return ()=>{disposed=true;clear();for(const f of filters)f.removeEventListener('change',changed,true);panel.remove()};
 }
