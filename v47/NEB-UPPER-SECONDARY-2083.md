@@ -18,3 +18,6 @@ terminal conversion, pure-theory/practical exceptions, NEB sheet layout,
 official GPA and publication require further independent verification.
 No authentication, persistence or production route is connected by this
 foundation. It does not modify class 1–10 or the V46 calculation or hosting.
+
+## Selected annual reference prefill
+Seven general-stream subject pairs were transcribed from the official NEB Ashadh 2083 PDF text: separate Grade 11/12 code, TH/IN maxima and credit split. The PDF screenshot endpoint failed, so these rows are a review reference rather than a certified complete catalogue. The existing Admin Final settings form offers explicit selection/confirmation, fills only the unsaved editor, and displays (does not persist) credit splits. No mandatory list, no automatic writes, no use in terminal terms. Full subject catalogue and grade-sheet integration remain pending.

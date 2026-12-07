@@ -1,4 +1,5 @@
 import {mountV46GridWorkspace} from './v46-grid-workspace.mjs';
+import {listNebSubjectReferences,nebReferenceSettings,NEB_REFERENCE_URL} from './neb-upper-secondary-reference.mjs';
 import {orderV46SubjectRows} from './v46-subject-order.mjs';
 import {laterTermSettingsForm} from './later-term-settings-form.mjs';
 import {readElectiveSubjectRoster,electiveReviewNotice,selectSubjectDraftRoster,subjectDraftLoadedContext,refreshSubjectDraftRoster} from './elective-roster-display.mjs';
@@ -46,6 +47,46 @@ let legacySettingsLoaded=false,primaryShortcutLoaded=false,legacyClassPreview=nu
 
 let settingsEditorRows=[];
 let settingsEditorRaw=null;
+// Optional reference only, available in the existing class-specific Final
+// Settings form. A local school subject must be explicitly selected first.
+// The source code and credit split are displayed, never silently persisted.
+const nebReferenceBox=document.createElement('details');
+nebReferenceBox.id='nebAnnualReference';nebReferenceBox.hidden=true;
+const nebSummary=document.createElement('summary');nebSummary.textContent='NEB 2083 — Final Subject Reference (selected subjects)';
+const nebSelect=document.createElement('select');nebSelect.id='nebReferenceCode';nebSelect.setAttribute('aria-label','NEB reference subject code');
+const nebText=document.createElement('p');nebText.id='nebReferenceSummary';
+const nebApply=document.createElement('button');nebApply.type='button';nebApply.id='nebReferenceFill';nebApply.textContent='Fill Theory / Internal (Review)';
+const nebSource=document.createElement('a');nebSource.href=NEB_REFERENCE_URL;nebSource.target='_blank';nebSource.rel='noopener noreferrer';nebSource.textContent='NEB source (2083 Ashadh)';
+const nebHint=document.createElement('p');nebHint.textContent='सन्दर्भका केही विषय मात्र। आफ्नो विद्यालयको विषय र NEB कोड मिलाएर छान्नुहोस्। Credit Hours देखाइएको मात्र हो; यसबाट Save हुँदैन।';
+nebReferenceBox.append(nebSummary,nebHint,nebSelect,nebText,nebApply,nebSource);
+$('primarySettingsShortcut').after(nebReferenceBox);
+let nebScope='';
+function refreshNebReference(){
+ const classId=$('schoolClass').value,term=$('term').value,subject=$('subjectId').value;
+ const enabled=actor?.role==='school_admin'&&['11','12'].includes(classId)&&term==='final';
+ nebReferenceBox.hidden=!enabled;
+ const scope=enabled?JSON.stringify([classId,term,subject]):'';
+ if(nebScope!==scope){nebScope=scope;nebSelect.replaceChildren(new Option('Select NEB reference',''));for(const row of enabled?listNebSubjectReferences(classId):[])nebSelect.append(new Option(row.code+' — '+row.name,row.code));nebText.textContent='';}
+ nebSelect.disabled=!enabled||busy||!subject||$('createExamSettings').disabled;
+ nebApply.disabled=nebSelect.disabled||!nebSelect.value;
+}
+nebSelect.onchange=()=>{
+ const row=listNebSubjectReferences($('schoolClass').value).find(r=>r.code===nebSelect.value);
+ nebText.textContent=row?'TH '+row.theoryFullMarks+' / IN '+row.internalFullMarks+'; Credit Hours: '+row.theoryCreditHour+' + '+row.internalCreditHour+' = '+row.creditHour:'';
+ refreshNebReference();
+};
+nebApply.onclick=()=>{
+ if(nebApply.disabled||busy||actor?.role!=='school_admin')return;
+ try{
+  const selected=nebReferenceSettings({classId:$('schoolClass').value,code:nebSelect.value,term:$('term').value});
+  const name=$('subjectId').selectedOptions[0]?.textContent||'';
+  if(!name||!window.confirm('विद्यालयको विषय '+name+' का लागि NEB '+selected.reference.code+' — '+selected.reference.name+' को पूर्णाङ्क फाराममा राख्ने? कुनै Settings वा अङ्क Save हुँदैन।'))return;
+  clearLegacySettingsEditor();
+  $('newSettingsComponents').value=selected.components.map(c=>[c.key,c.name,c.fullMarks].join(',')).join('\n');
+  syncSettingsEditor();
+  $('settingsCreateResult').textContent='NEB सन्दर्भका पूर्णाङ्क फाराममा राखियो। विषय र Credit Hours जाँचेर मात्र Settings Create गर्नुहोस्।';
+ }catch(error){$('settingsCreateResult').textContent=neError(error);}
+};
 function settingsEditorTotal(){
  const total=$('settingsTotal');
  try{
@@ -81,7 +122,7 @@ function paintSettingsEditor(){
   const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Remove component');remove.disabled=disabled;remove.onclick=()=>{settingsEditorRows=settingsEditorRows.filter(r=>r!==row);if(!settingsEditorRows.length)settingsEditorRows.push({key:'',name:'',max:''});saveSettingsEditorRows();paintSettingsEditor()};line.append(remove);area.append(line);
  }
  $('addSettingsComponent').disabled=disabled||settingsEditorRows.length>=6;
- settingsEditorTotal();
+ settingsEditorTotal();refreshNebReference();
 }
 function syncSettingsEditor(){
  const raw=$('newSettingsComponents').value;
