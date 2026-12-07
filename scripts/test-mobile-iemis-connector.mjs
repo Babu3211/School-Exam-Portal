@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import {createMobileConnector,ORIGINS} from '../mobile-iemis-connector/preview.mjs';
+import {createMobileConnector,ORIGINS,formKind} from '../mobile-iemis-connector/preview.mjs';
+import {menuForClass,CLASSES} from '../mobile-iemis-connector/workspace.mjs';
+import {iemisEntrySchema} from '../iemis-entry.js';
 const clone=structuredClone;
 const context={schoolCode:'999990001',year:'2083',className:'6',term:'First Term',section:'All'};
 const columns=[{subject:'English',label:'Participation(20)'}];
@@ -63,3 +65,44 @@ p=await connector.preview();assert.equal(p.examTerm,'final');assert.deepEqual(p.
 source.rows[0][6]='17';await assert.rejects(connector.preview(),/प्राप्ताङ्क/);
 connector.clear();assert(readCount>10);
 console.log('PASS: extension-free mobile preview, IEMIS ID, school/term/admin/origin checks, marks scaling, attendance zero, Class 5, stale data, read-only rehearsal.');
+
+// All ten classes and the three normal examination terms, plus the separate
+// Class 5 final form. These are synthetic fixtures, not live IEMIS evidence.
+assert.equal(CLASSES.length,10);
+for(const className of CLASSES){
+ const primary=Number(className)<=5;
+ const expectedKind=primary?'assessment':'marks';
+ assert.deepEqual(menuForClass(className).map(x=>x.kind),[expectedKind,'attendance']);
+ for(const examTerm of ['first','second','final']){
+  const mode=className==='5'&&examTerm==='final'?'class5':'marks';
+  const term=mode==='class5'?'Class 5 Final':{first:'First Term',second:'Second Term',final:'Final Term'}[examTerm];
+  const ctx={...context,className,term};
+  const subject=Number(className)>=9?'Computer Science':'English';
+  const schema=iemisEntrySchema(className,examTerm==='final'?'annual':examTerm,subject);
+  const cols=schema.map(x=>({subject,label:x.label}));
+  const values=primary?['4','16','12']:schema.map(x=>String(x.max));
+  native=target(mode,ctx,cols,values.map(()=>''));
+  native.cells[0].forEach((cell,i)=>{if(i>=4)cell.max=schema[i-4].max??null;});
+  source={context:clone(ctx),columns:cols.map((c,i)=>({...c,index:i+4})),rows:[['1','Synthetic Student','12345','S1',...values]]};
+  assert.equal(formKind(native),expectedKind);
+  const selection={className,kind:expectedKind};
+  const p=await connector.preview({examTerm,selection});
+  assert.equal(p.kind,expectedKind);
+  assert.equal(p.context.className,className);
+  assert.deepEqual(p.rows[0].slice(4),values.map(Number));
+  assert.equal(p.canWrite,false);
+  await connector.rehearse();
+  const readsBefore=readCount;
+  await assert.rejects(connector.preview({examTerm,selection:{className,kind:'attendance'}}),/कक्षा वा फाराम/);
+  await assert.rejects(connector.preview({examTerm,selection:{className:className==='1'?'2':'1',kind:expectedKind}}),/कक्षा वा फाराम/);
+  assert.equal(readCount,readsBefore,'Wrong selection must stop before fetching saved marks');
+  if(Number(className)>=9)assert.deepEqual(schema.slice(0,3).map(x=>x.max),[4,36,10]);
+ }
+ const ctx={...attendanceContext,className};
+ native=target('attendance',ctx,attendanceColumns,['']);
+ source={context:clone(ctx),columns:attendanceColumns.map((c,i)=>({...c,index:i+4})),rows:[['1','Synthetic Student','12345','S1','18']]};
+ const p=await connector.preview({selection:{className,kind:'attendance'}});
+ assert.equal(p.kind,'attendance');assert.equal(p.rows[0][4],18);
+}
+assert.throws(()=>menuForClass('11'),/कक्षा/);
+console.log('PASS: all 10 classes, first/second/final terms, separate Class 5 final, 9–10 Computer 4/36/10, attendance and mismatch guards.');
