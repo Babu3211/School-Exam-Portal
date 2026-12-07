@@ -16,6 +16,8 @@ for(const schoolId of ['11111001','22222002'])for(const classNo of ['11','12']){
  assert.deepEqual(r.rows[1],['s2','s2','robotics',75,75,'A+',9,25,'D','D/C minimum not met']);
  assert.match(r.printFor('s1').html,/PRIVATE REVIEW — NOT OFFICIAL/);assert.match(r.printFor('s1').html,/27 \/ 75/);assert.match(r.printFor('s1').html,/Not certified; not calculated here/);assert.doesNotMatch(r.printFor('s1').html,/>robotics</);assert.throws(()=>r.printFor('foreign'),/outside/);
  assert.equal(r.rows[2][2],'No assigned subjects');assert.equal(r.officialGpa,null);assert.equal(r.publicationAllowed,false);
+ const excel=r.reviewExcel();assert.equal(excel.type,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+ const annualXml=await excel.text();assert.match(annualXml,/PRIVATE NEB REVIEW — NOT OFFICIAL/);assert.match(annualXml,/TH Full Marks/);assert.match(annualXml,/Registration incomplete/);assert.match(annualXml,new RegExp(schoolId));assert.doesNotMatch(annualXml,/Official GPA/);
  const terminalParts=[{key:'participation',name:'Participation',fullMarks:4},{key:'project',name:'Project',fullMarks:16},{key:'exam',name:'Written',fullMarks:30}];
  const terminalEntries=[{studentId:'s1',isAbsent:false,values:{participation:4,project:12,exam:24},totalObtained:40},{studentId:'s2',isAbsent:true,values:null,totalObtained:0},{studentId:'s3',isAbsent:false,values:{participation:4,project:16,exam:30},totalObtained:50}];
  for(const term of ['1st','2nd','3rd']){
@@ -26,6 +28,7 @@ for(const schoolId of ['11111001','22222002'])for(const classNo of ['11','12']){
   assert.match(report.printFor('s1').html,/40 \/ 50/);assert.match(report.printFor('s1').html,/annual D\/C certificate thresholds do not apply here/);
   assert.doesNotMatch(report.printFor('s1').html,/D\/C minimum not met/);
   assert.equal(report.publicationAllowed,false);
+  const termXml=await report.reviewExcel().text();assert.match(termXml,/Assessment Components/);assert.match(termXml,/Participation: 4 \/ 4/);assert.match(termXml,/PRIVATE NEB REVIEW — NOT OFFICIAL/);assert.match(termXml,/Absent/);
  }
  assert.throws(()=>prepareNebPrivateGradeLedger({...input,term:'weekly'}),/Term/);
  assert.throws(()=>prepareNebPrivateGradeLedger({...input,inventory:{...inventory,schoolId:'99999999'}}),/inventory/);
