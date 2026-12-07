@@ -541,7 +541,9 @@ try{
   try{
    const batch=db.batch();for(const [path,value] of fixture){assert.equal((await db.doc(path).get()).exists,false);batch.set(db.doc(path),value)}await batch.commit();
    const before=await Promise.all([...fixture.keys()].map(async path=>(await db.doc(path).get()).data()));
-   for(const [session,role] of [[admin,'admin'],[viewer,'viewer']]){
+   // Beta has no Viewer account in the shared synthetic school fixture.
+   // Keep the Alpha Viewer test and independently test the Beta Admin.
+   for(const [session,role] of [[admin,'admin'],...(school.accounts.some(([uid,role])=>uid===userPrefix+'-viewer'&&role==='viewer')?[[viewer,'viewer']]:[])]){
     const p=session.page;await p.goto(origin+'/grade-ledger.html?schoolId='+sid);await wait(p,()=>!document.getElementById('login').disabled);
     await p.locator('#email').fill(email(userPrefix+'-'+role));await p.locator('#password').fill(password);
     await p.locator('#login').click();await wait(p,()=>!document.getElementById('reportArea').hidden);
