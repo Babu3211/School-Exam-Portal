@@ -99,6 +99,14 @@ const stop=mountManualWorkbook(manualRoot,{T,authorized:()=>enabled,session:()=>
 const panel2=manualRoot.querySelector('section');const input=panel2.querySelector('input[type=file]');Object.defineProperty(input,'files',{value:[{name:'sample.xlsx',size:bytes.byteLength,arrayBuffer:async()=>bytes}]});
 const [reviewBtn,downloadBtn]=panel2.querySelectorAll('button');assert(downloadBtn.disabled);
 await reviewBtn.onclick();assert(!downloadBtn.disabled);assert.match(panel2.textContent,/IEMIS Save भएको छैन/);assert.equal(panel2.querySelector('tbody tr td:last-child').textContent,'8');
+assert.match(panel2.textContent,/Full Marks Conversion Review/);
+assert.match(panel2.textContent,/4 \/ 10/);
+assert.match(panel2.textContent,/8 \/ 20/);
+source.rows[0][4]='5';await downloadBtn.onclick();assert(downloadBtn.disabled);assert.match(panel2.textContent,/फेरियो/);assert(!panel2.querySelector('table'));
+source.rows[0][4]='4';await reviewBtn.onclick();assert(!downloadBtn.disabled);
+scopeOk=false;await downloadBtn.onclick();assert(downloadBtn.disabled);assert.match(panel2.textContent,/विद्यालय/);scopeOk=true;
+await reviewBtn.onclick();assert(!downloadBtn.disabled);
 panel2.querySelector('select').onchange();assert(downloadBtn.disabled);assert(!panel2.querySelector('table'));
+console.log('PASS: fresh saved marks and school rechecked before download, stale export blocked, conversion audit shown.');
 enabled=false;await reviewBtn.onclick();assert(downloadBtn.disabled);stop();assert(!manualRoot.querySelector('section'));
 console.log('PASS: mobile manual workbook review, saved-only fetch, ID/full-mark/school guard, overwrite approval and UI draft cleanup.');
