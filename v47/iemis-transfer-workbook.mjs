@@ -76,11 +76,17 @@ export function assertSameIemisTransferSnapshot(snapshot,fresh){
 // PR #92's existing SMSS-IEMIS-DIRECT-1 envelope. Use the same verified
 // saved report as the Excel transfer; do not implement another marks reader.
 export function savedReportDirectIemisGrid(request,grid){
- if(request?.mode!=='marks'||!['first','second','third','final'].includes(request.examTerm)||
-    T.termKey(request.context?.term)!==request.examTerm||
-    T.termKey(grid?.context?.term)!==request.examTerm||
-    !request.context||T.key(request.context.section)!=='all'||
-    JSON.stringify(T.normalizeContext(request.context))!==JSON.stringify(T.normalizeContext(grid.context))||
+ const class5=request?.mode==='class5',context=request?.context;
+ // Match the existing Class 5 Final importer route exactly, not a generic
+ // term alias. Keep the original requested form label for its import planner.
+ const class5Form=class5&&request.examTerm==='final'&&T.classKey(context?.className)==='5'&&
+    /^Class 5 Final(?:\s*\/\s*(?:Final(?: Term)?|Annual|वार्षिक))?$/i.test(T.clean(context?.term));
+ const comparable=class5Form?{...context,term:'final'}:context;
+ if((!class5&&request?.mode!=='marks')||(class5&&!class5Form)||!['first','second','third','final'].includes(request?.examTerm)||
+    !context||!grid?.context||T.termKey(comparable.term)!==request.examTerm||
+    T.termKey(grid.context.term)!==request.examTerm||
+    T.key(context.section)!=='all'||
+    JSON.stringify(T.normalizeContext(comparable))!==JSON.stringify(T.normalizeContext(grid.context))||
     !Array.isArray(request.columns)||!request.columns.length||request.columns.length>150)
   fail('IEMIS को विद्यालय, वर्ष, कक्षा, Term वा Section मिलेन। All Sections को Marks form आवश्यक छ।');
  const available=new Map();
@@ -98,8 +104,8 @@ export function savedReportDirectIemisGrid(request,grid){
   const absent=available.get(subject+'::absent');
   if(absent&&!seen.has(subject+'::absent')&&grid.rows.some(row=>row[absent.index]==='TRUE'))fail('IsAbsent column आवश्यक छ।');
  }
- return {format:'SMSS-IEMIS-DIRECT-1',savedOnly:true,mode:'marks',examTerm:request.examTerm,grid:{
-  context:{...grid.context},columns:selected.map(({subject,label},i)=>({subject,label,index:i+4})),
+ return {format:'SMSS-IEMIS-DIRECT-1',savedOnly:true,mode:class5?'class5':'marks',examTerm:request.examTerm,grid:{
+  context:{...grid.context,...(class5?{term:context.term}:{})},columns:selected.map(({subject,label},i)=>({subject,label,index:i+4})),
   rows:grid.rows.map(row=>[...row.slice(0,4),...selected.map(c=>row[c.index])])
  }};
 }
