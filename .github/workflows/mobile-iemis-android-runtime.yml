@@ -46,6 +46,13 @@ jobs:
           node ../mobile-iemis-connector/android/patch-preview.mjs patch
           mkdir -p android/app/src/androidTest/java/np/smss/iemis/mobile
           cp ../mobile-iemis-connector/android/tests/NativeReaderInstrumentedTest.java android/app/src/androidTest/java/np/smss/iemis/mobile/
+      - name: Compile app and instrumentation APK independently of emulator
+        working-directory: android-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          test -s app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
       - name: Start emulator and run offline native reader test
         working-directory: android-app/android
         run: |
@@ -54,9 +61,21 @@ jobs:
           adb version
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -avd smss-iemis-test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot >"$RUNNER_TEMP/smss-emulator.log" 2>&1 &
-          trap 'adb emu kill || true' EXIT
-          timeout 180 adb wait-for-device
+          EMU="$ANDROID_HOME/emulator/emulator"
+          "$EMU" -version
+          "$EMU" -list-avds
+          "$EMU" -accel-check
+          adb start-server
+          "$EMU" -avd smss-iemis-test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -verbose >"$RUNNER_TEMP/smss-emulator.log" 2>&1 &
+          emupid=$!
+          trap 'rc=$?; if [ "$rc" -ne 0 ]; then tail -n 120 "$RUNNER_TEMP/smss-emulator.log" || true; adb devices -l || true; fi; adb emu kill || true; kill "$emupid" 2>/dev/null || true' EXIT
+          connected=false
+          for i in $(seq 1 120); do
+            if ! kill -0 "$emupid" 2>/dev/null; then echo "::error::Emulator exited before ADB connection"; exit 1; fi
+            if adb devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device$'; then connected=true; break; fi
+            sleep 2
+          done
+          if [ "$connected" != true ]; then echo "::error::Emulator did not connect to ADB"; exit 1; fi
           booted=false
           for i in $(seq 1 90); do
             if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; then booted=true; break; fi
