@@ -14,7 +14,7 @@ concurrency:
 jobs:
   offline-webview:
     if: github.ref == 'refs/heads/feat/v46-mobile-iemis-connector'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
       SMSS_MOBILE_PREVIEW_BUILD: '1'
@@ -58,7 +58,12 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libpulse0 libgl1 libegl1 libnss3 libx11-6 libxcb1 libxkbcommon0 libasound2t64
           QEMU="$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64"
-          ldd "$QEMU" | tee "$RUNNER_TEMP/smss-qemu-dependencies.log"
+          # The emulator launcher adds its own SDK library paths for QEMU.
+          # Mirror those paths for the diagnostic; bare ldd reports bundled Qt
+          # and emulator libraries as missing even when they are installed.
+          EMU_LIBS="$ANDROID_HOME/emulator/lib64"
+          BUNDLED="$(find "$EMU_LIBS" -type f -name '*.so*' -printf '%h\n' | sort -u | paste -sd: -)"
+          LD_LIBRARY_PATH="$BUNDLED${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ldd "$QEMU" | tee "$RUNNER_TEMP/smss-qemu-dependencies.log"
           if grep -q 'not found' "$RUNNER_TEMP/smss-qemu-dependencies.log"; then
             echo "::error::Missing emulator shared libraries"
             exit 1
