@@ -2,19 +2,35 @@
 // enrollment completeness, credit splits, final grades, GPA or official sheet.
 import {iemisGrade} from './iemis-ledger.js';
 import {renderNebPrivateComponentSheet} from './neb-grade-sheet-review.mjs';
-import {prepareConfiguredMarksReview} from './configured-marks-review.mjs';
+import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {compareNebCreditRegistration} from './neb-credit-registration-review.mjs';
 const eq=(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
 const component=(c,key)=>c.key===key&&c.name.trim().toLowerCase()===key;
 export function prepareNebPrivateGradeLedger({schoolId,classNo,term,school,students,subjects,registeredSubjects=subjects,bySubject,inventory}){
  if(!['11','12'].includes(classNo)||!['1st','2nd','3rd','final'].includes(term)||inventory?.schoolId!==schoolId||inventory.classId!==classNo||inventory.registrationComplete!==false||inventory.gradeAuthorized!==false)throw Error('Upper secondary private Term assignment inventory required');
  if(!Array.isArray(subjects)||!(bySubject instanceof Map)||subjects.length!==bySubject.size||!Array.isArray(students)||!students.length||students.some(s=>s.schoolId!==schoolId||s.class!==classNo||s.active!==true)||new Set(students.map(s=>s.id)).size!==students.length)throw Error('Invalid private Draft inventory');
- if(subjects.length)prepareConfiguredMarksReview({schoolId,classNo,term,students,subjects,registeredSubjects,bySubject});
+
  const byId=new Map(subjects.map(s=>[s.id,s])),studentIds=students.map(s=>s.id);
  if(!Array.isArray(inventory.studentRows)||!eq(inventory.studentRows.map(r=>r.studentId),studentIds))throw Error('Assignment and Draft roster mismatch');
  const assigned=new Map(inventory.studentRows.map(r=>[r.studentId,r.subjectIds]));
  const allowed=new Set(registeredSubjects.filter(s=>s.active===true).map(s=>s.id));
  if(assigned.size!==students.length||[...assigned.values()].some(ids=>!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(id=>!allowed.has(id))))throw Error('Invalid observed assignment list');
+ // Validate every stored record against either the independent explicit
+ // subject roster or the historical complete-class roster. Never infer the
+ // enrolled roster from a saved marks document. Missing drafts stay missing.
+ if(!Array.isArray(registeredSubjects)||new Set(registeredSubjects.map(s=>s.id)).size!==registeredSubjects.length||registeredSubjects.some(s=>s.schoolId!==schoolId||s.class!==classNo||typeof s.active!=='boolean'||typeof s.name!=='string'||!s.name.trim())||new Set(subjects.map(s=>s.id)).size!==subjects.length)throw Error('Invalid NEB subject catalogue');
+ for(const s of subjects){
+  if(s.schoolId!==schoolId||s.class!==classNo||s.active!==true||!allowed.has(s.id))throw Error('Foreign or inactive NEB subject');
+  const p=bySubject.get(s.id);if(!p||!Array.isArray(p.entries))throw Error('Missing subject Draft');
+  const explicit=students.filter(st=>assigned.get(st.id).includes(s.id)).map(st=>st.id);
+  const ids=p.entries.map(r=>r.studentId),expected=explicit.length&&eq(ids,explicit)?explicit:studentIds;
+  if(!eq(ids,expected))throw Error('NEB Draft roster mismatch');
+  const settings={schoolId,classId:classNo,subjectId:s.id,examId:term,active:true,components:p.components};
+  const checked=inspectConfiguredClassMarks({...settings,settings,expectedStudentIds:expected,drafts:p.entries.map(r=>({studentId:r.studentId,isAbsent:r.isAbsent,values:r.isAbsent?undefined:r.values}))});
+  if(!checked.complete)throw Error('Incomplete NEB subject Draft');
+  const rows=new Map(checked.ready.map(r=>[r.studentId,r]));
+  for(const r of p.entries){const v=rows.get(r.studentId);if(!v||typeof r.totalObtained!=='number'||!Number.isFinite(r.totalObtained)||Math.abs(r.totalObtained-v.totalObtained)>1e-7||r.isAbsent===true&&r.values!==null)throw Error('NEB Draft total mismatch');}
+ }
  const annual=term==='final';
  const index=new Map();
  for(const sub of subjects){

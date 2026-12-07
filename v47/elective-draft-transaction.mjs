@@ -59,15 +59,15 @@ export async function readNebSubjectAssignmentEvidence({db,api,get,schoolId,clas
  if(!['11','12'].includes(classId)||!/^\d{5,20}$/.test(schoolId)||!validId(subjectId)||!Array.isArray(studentIds)||!studentIds.length||studentIds.length>1500||studentIds.some(id=>!validId(id))||new Set(studentIds).size!==studentIds.length)throw Error('Invalid NEB assignment roster');
  const entries=[];
  for(let i=0;i<studentIds.length;i+=40){
-  check();const batch=await Promise.all(studentIds.slice(i,i+40).map(async studentId=>{
+  await check();const batch=await Promise.all(studentIds.slice(i,i+40).map(async studentId=>{
    const id=studentId+':'+subjectId,path='schools/'+schoolId+'/subject_assignments/'+id;
-   const snap=await get(api.doc(db,...path.split('/')));check();
+   const snap=await get(api.doc(db,...path.split('/')));await check();
    if(!snap||typeof snap.exists!=='function'||snap.id!==undefined&&snap.id!==id||snap.ref?.path!==undefined&&snap.ref.path!==path)throw Error('Invalid assignment document identity');
    if(!snap.exists())return {studentId,state:'missing'};
    const a=snap.data();if(!a||a.schoolId!==schoolId||a.class!==classId||a.studentId!==studentId||a.subjectId!==subjectId||Object.hasOwn(a,'active')&&typeof a.active!=='boolean')throw Error('Invalid NEB assignment record');
    return {studentId,state:a.active===false?'inactive':'assigned'};
   }));entries.push(...batch);
  }
- check();entries.sort((a,b)=>a.studentId<b.studentId?-1:a.studentId>b.studentId?1:0);
+ await check();entries.sort((a,b)=>a.studentId<b.studentId?-1:a.studentId>b.studentId?1:0);
  return {studentIds:entries.filter(e=>e.state==='assigned').map(e=>e.studentId),assignments:entries};
 }

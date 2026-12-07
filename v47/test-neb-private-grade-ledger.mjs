@@ -30,6 +30,10 @@ for(const schoolId of ['11111001','22222002'])for(const classNo of ['11','12']){
  assert.throws(()=>prepareNebPrivateGradeLedger({...input,term:'weekly'}),/Term/);
  assert.throws(()=>prepareNebPrivateGradeLedger({...input,inventory:{...inventory,schoolId:'99999999'}}),/inventory/);
  assert.throws(()=>prepareNebPrivateGradeLedger({...input,inventory:{...inventory,studentRows:inventory.studentRows.slice(1)}}),/roster/);
+ const sparse=new Map([['math',{components,entries:[entries[0]]}],['robotics',{components,entries:[entries[1]]}]]);
+ const scoped=prepareNebPrivateGradeLedger({...input,bySubject:sparse});assert.deepEqual(scoped.rows,r.rows);
+ assert.throws(()=>prepareNebPrivateGradeLedger({...input,bySubject:new Map([['math',{components,entries:[entries[1]]}],['robotics',{components,entries:[entries[1]]}]])}),/roster mismatch/);
+ assert.throws(()=>prepareNebPrivateGradeLedger({...input,bySubject:new Map([['math',{components,entries:[{...entries[0],totalObtained:100}]}],['robotics',{components,entries:[entries[1]]}]])}),/total mismatch/);
  const allMissing=prepareNebPrivateGradeLedger({...input,subjects:[],registeredSubjects:subjects,bySubject:new Map()});assert.equal(allMissing.recordedCount,0);assert.equal(allMissing.rows[0].at(-1),'Settings or Draft requires review');assert.equal(allMissing.officialGpa,null);
  const fullInventory=inspectNebEnrollment({schoolId,classId:classNo,students,subjects,assignments:[assignment('s1','math'),assignment('s2','robotics'),assignment('s3','math')]});
  const annualReview=prepareNebPrivateGradeLedger({...input,inventory:fullInventory});
@@ -51,3 +55,5 @@ console.log('PASS NEB blank Grade XI reference and private student component she
 console.log('PASS Grade 11/12 school-configured 1st/2nd/3rd terminal totals, indicative grades, absence, missing assignments and private sheet');
 
 console.log('PASS NEB incomplete Draft inventory and exact independent Excel registration/credit comparison, candidate GPA only, no official authorization');
+
+console.log('PASS NEB exact assignment-only saved Draft and historical full-class compatibility; foreign roster or wrong totals blocked');
