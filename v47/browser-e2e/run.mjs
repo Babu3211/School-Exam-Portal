@@ -89,8 +89,8 @@ try{
  browser=await chromium.launch({headless:true});
  const cdn='https://www.gstatic.com/firebasejs/11.10.0/';
  const fixtureConfig="export const V47_FIREBASE_CONFIG=Object.freeze("+JSON.stringify({apiKey:'fake-api-key',authDomain:'demo-smss-v47-browser.firebaseapp.com',projectId,appId:'1:123:web:synthetic'})+");";
- async function newSession(){
-  const context=await browser.newContext({serviceWorkers:'block',acceptDownloads:true,viewport:{width:1280,height:800}});
+ async function newSession(storageState){
+  const context=await browser.newContext({serviceWorkers:'block',acceptDownloads:true,viewport:{width:1280,height:800},...(storageState?{storageState}:{})});
   // Explicit allowlist: no production Firebase, CDN, maps, or other network.
   await context.route('**/*',async route=>{
    const url=route.request().url();
@@ -2289,6 +2289,55 @@ try{
    assert.deepEqual(errors,[]);
   }finally{await context.close()}
   console.log('PASS remembered school across logout/reload, foreign account denied, teacher email/password login, Change School verified');
+ }
+ // A fresh browser context restores only the explicitly trusted device.
+ // Exported emulator state here is synthetic; no live tokens are retained.
+ {
+  const key='smss-v47-trusted-school-session',alpha=schools[0].sid;
+  async function signInTrusted(enabled){
+   const {context,page}=await newSession();
+   try{
+    await page.goto(origin+'/');await wait(page,()=>!document.getElementById('dashboardLogin').disabled);
+    assert.equal(await page.locator('#dashboardTrustedDevice').isChecked(),false);
+    if(enabled)await page.locator('#dashboardTrustedDevice').check();
+    await page.locator('#dashboardSchool').fill(alpha);
+    await page.locator('#dashboardEmail').fill(email('alpha-admin'));
+    await page.locator('#dashboardPassword').fill(password);
+    await page.locator('#dashboardLogin').click();
+    await wait(page,()=>!document.getElementById('verifiedDashboard').hidden);
+    assert.equal(await page.evaluate(k=>!!localStorage.getItem(k),key),enabled);
+    return await context.storageState();
+   }finally{await context.close()}
+  }
+  const trusted=await signInTrusted(true);
+  const restored=await newSession(trusted);
+  let loggedOut;
+  try{
+   await restored.page.goto(origin+'/');
+   await wait(restored.page,()=>!document.getElementById('verifiedDashboard').hidden);
+   assert.match(await restored.page.locator('#schoolIdentity').textContent(),/school_admin/);
+   await restored.page.locator('#dashboardLogout').click();
+   await wait(restored.page,()=>document.getElementById('dashboardStatus').textContent.includes('Logout सफल'));
+   assert.equal(await restored.page.evaluate(k=>localStorage.getItem(k),key),null);
+   loggedOut=await restored.context.storageState();
+   assert.deepEqual(restored.errors,[]);
+  }finally{await restored.context.close()}
+  async function assertSignedOut(state){
+   const {context,page}=await newSession(state);
+   try{
+    await page.goto(origin+'/');await wait(page,()=>!document.getElementById('dashboardLogin').disabled);
+    assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+    assert.equal(await page.locator('#dashboardLoginFields').isVisible(),true);
+    assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||'null'),key),null);
+   }finally{await context.close()}
+  }
+  await assertSignedOut(loggedOut);
+  await assertSignedOut(await signInTrusted(false));
+  const expired=JSON.parse(JSON.stringify(trusted));
+  const item=expired.origins.find(o=>o.origin===origin).localStorage.find(x=>x.name===key);
+  const record=JSON.parse(item.value);record.lastActivity=Date.now()-3600001;item.value=JSON.stringify(record);
+  await assertSignedOut(expired);
+  console.log('PASS private-device opt-in survives fresh browser context; logout, default session and one-hour expiry deny restore');
  }
  // Same-tab bare module URLs must reuse only the verified dashboard school
  // hint and authenticated session; neither ID nor the hint grants authority.
