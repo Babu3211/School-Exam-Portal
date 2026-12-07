@@ -4,6 +4,7 @@ import {chromium} from 'playwright';
 import {ARCHIVE_CERTIFICATE_STYLE,renderArchivedCertificate} from '../archive-certificate-layout.mjs';
 import {iemisEntrySchema} from '../iemis-entry.js';
 import {createIemisGradeSheetPrinter,combineTerminalGradeSheets} from '../iemis-grade-sheet-print-preview.mjs';
+import {renderNebPrivateComponentSheet} from '../neb-grade-sheet-review.mjs';
 const browser=await chromium.launch({headless:true});
 try{
  const context=await browser.newContext({viewport:{width:1200,height:1000},offline:true});
@@ -47,6 +48,21 @@ try{
   const body=pdf.toString('latin1');
   assert.equal((body.match(/\/Type\s*\/Page\b/g)||[]).length,1,'Exactly one physical PDF page: '+classNo+' '+term);
   console.log('PASS printed single page: class '+classNo+' '+term+' '+(final?'A4 portrait':'A4 landscape pair'));
+ }
+ // NEB private student review: real PDF, all four terms and both classes.
+ for(const classNo of ['11','12'])for(const term of ['1st','2nd','3rd','final']){
+  const rows=['Nepali','English','Mathematics','Computer','Economics','Social Studies'].map(subject=>term==='final'?['s1','Synthetic Student',subject,45,75,'B',20,25,'A','D/C minimum met']:['s1','Synthetic Student',subject,'Project: 10 / 20; Written: 24 / 30',34,50,68,'B','School term review only']);
+  const sheet=renderNebPrivateComponentSheet({school:{nameEnglish:'Synthetic School'},classNo,term,student:{id:'s1',nameEnglish:'Synthetic Student'},rows});
+  assert.equal(sheet.privatePrintAllowed,true);
+  await page.setContent(sheet.html);await page.emulateMedia({media:'print'});
+  assert.equal(await page.locator('body').isVisible(),true);
+  assert.match(await page.locator('.notice').textContent(),/NOT VALID FOR OFFICIAL USE/);
+  assert.equal(await page.locator('table').last().locator('tbody tr').count(),8);
+  const pdf=await page.pdf({preferCSSPageSize:true,printBackground:true});
+  const bytes=pdf.toString('latin1'),media=bytes.match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/);
+  assert.ok(media&&Math.abs(Number(media[1])-595.28)<3&&Math.abs(Number(media[2])-841.89)<3,'NEB A4 portrait');
+  assert.equal((bytes.match(/\/Type\s*\/Page\b/g)||[]).length,1,'Six-subject NEB private review fits A4');
+  console.log('PASS NEB private A4 PDF '+classNo+' '+term);
  }
  // Physical A4 landscape certificate, not merely a mocked print-dialog call.
  const logo='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
