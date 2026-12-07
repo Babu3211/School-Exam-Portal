@@ -1,3 +1,4 @@
+import {assertSameIemisTransferSnapshot} from './iemis-transfer-workbook.mjs';
 import {combineTerminalGradeSheets,renderGradeSheetLayoutSample} from './iemis-grade-sheet-print-preview.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
@@ -310,7 +311,8 @@ if($('exportIemisTransfer'))$('exportIemisTransfer').onclick=async()=>{
   const loader=source==='configuredDraft'?loadSparkDraftReport:loadSparkCommittedReport;
   const check=()=>{assertCurrent(seq,review,member,klass,term);if(report!==snapshot||$('reportSource').value!==source)throw Error('Report source changed')};
   const fresh=await loader({db,api,auth,actor:member,schoolId:member.schoolId,classNo:klass,term,configuredMarks:true,assertCurrent:check});
-  check();if(fresh.unconfiguredSubjectCount!==0||JSON.stringify(fresh.ledgerTableFor('entry'))!==JSON.stringify(snapshot.ledgerTableFor('entry')))throw Error('Saved marks or Settings changed; reload');
+  check();assertSameIemisTransferSnapshot(snapshot,fresh); // Saved marks or Settings changed: refuse stale transfer.
+  check();
   const blob=fresh.iemisTransferExcelFor();check();
   const url=URL.createObjectURL(blob),link=document.createElement('a');
   try{link.href=url;link.download='SMSS-IEMIS-'+member.schoolId+'-2083-Class-'+klass+'-'+term+'.xlsx';document.body.append(link);link.click()}finally{link.remove();URL.revokeObjectURL(url)}
