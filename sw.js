@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smss-pwa-v170-mobile-iemis-preview-8';
+const CACHE_NAME = 'smss-pwa-v170-mobile-iemis-preview-9';
 const APP_SHELL = [
   './',
   './index.html',
@@ -7,7 +7,7 @@ const APP_SHELL = [
   './iemis-transfer-export.js',
   './iemis-importer/transfer.js',
   './iemis-inline-importer.js?v=170.1',
-  './mobile-iemis-connector/portal-entry.mjs?v=8',
+  './mobile-iemis-connector/portal-entry.mjs?v=9',
   './mobile-iemis-connector/portal-session.mjs?v=1',
   './mobile-iemis-connector/manual-workbook.mjs?v=7',
   './mobile-iemis-connector/capture-review.mjs?v=1',
