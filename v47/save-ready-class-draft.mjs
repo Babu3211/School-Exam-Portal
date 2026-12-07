@@ -53,7 +53,7 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   if(!setting.exists()||c?.id!==id)throw Error('Verified Examination Settings missing');
   const settings={...c,settingsId:id};
   validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
-  if(['9','10'].includes(classId)&&electiveSlotForSubject(sub.name)&&!elective)throw Object.assign(Error('Elective Draft requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
+  if((['11','12'].includes(classId)||['9','10'].includes(classId)&&electiveSlotForSubject(sub.name))&&!elective)throw Object.assign(Error('Elective Draft requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
   return {roster:compactDraftRoster(manifest,schoolId,classId),settings,prior};
  };
  // The independent preflight pins the roster version and exact settings.
@@ -70,6 +70,7 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   if(!Number.isSafeInteger(current)||current!==expectedRevision)throw Error('Class Draft changed in another session. Reload before saving.');
   if(prior.exists()){
    const p=prior.data();
+   if(['11','12'].includes(classId)&&(!Array.isArray(p?.entries)||!sameMarkJson(p.entries.map(r=>r.studentId).sort(),planned.data.entries.map(r=>r.studentId).sort())))throw Error('Existing NEB Draft has different enrollment; preserve it and review separately');
    if(p?.format!==planned.data.format||p.state!=='draft'||p.schoolId!==schoolId||p.classId!==classId||p.subjectId!==subjectId||p.examId!==examId||p.settingsId!==id||teacher&&p.updatedBy!==uid)throw Error('Stored Draft identity mismatch');
   }
  };

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readElectiveDraftCatalogue,recheckElectiveDraftRoster} from './elective-draft-transaction.mjs';
+import {readElectiveDraftCatalogue,recheckElectiveDraftRoster,readNebSubjectAssignmentEvidence} from './elective-draft-transaction.mjs';
 import {selectSubjectDraftRoster,subjectDraftLoadedContext} from './elective-roster-display.mjs';
 const schoolId='12345',classId='10',subjectId='opt_a',root='schools/'+schoolId;
 const docs=new Map();
@@ -21,3 +21,18 @@ assert.deepEqual(subjectDraftLoadedContext(selected,{components:[]}),{rosterVers
 assert.throws(()=>selectSubjectDraftRoster({...roster,mode:'legacy'},{complete:true,count:1}),{code:'smss/elective-roster-required'});
 assert.throws(()=>selectSubjectDraftRoster(roster,{complete:false,count:1}),{code:'smss/elective-roster-required'});
 console.log('PASS compact elective Draft transaction evidence, changed choices, tenant and catalogue guards');
+
+for(const cls of ['11','12']){
+ const subjectId='custom_'+cls,prefix=root+'/subject_assignments/',a=prefix+'a:'+subjectId,b=prefix+'b:'+subjectId;
+ docs.set(a,{schoolId,class:cls,studentId:'a',subjectId});docs.delete(b);
+ const args={db:{},api,get,schoolId,classId:cls,subjectId,studentIds:['a','b'],check};
+ assert.deepEqual((await readNebSubjectAssignmentEvidence(args)).studentIds,['a']);
+ docs.set(b,{schoolId,class:cls,studentId:'b',subjectId,active:false});
+ assert.deepEqual((await readNebSubjectAssignmentEvidence(args)).studentIds,['a']);
+ docs.set(b,{schoolId,class:cls,studentId:'b',subjectId,active:true});
+ assert.deepEqual((await readNebSubjectAssignmentEvidence(args)).studentIds,['a','b']);
+ docs.set(b,{schoolId:'99999',class:cls,studentId:'b',subjectId});
+ await assert.rejects(readNebSubjectAssignmentEvidence(args),/Invalid NEB assignment record/);
+ docs.delete(b);docs.delete(a);
+}
+console.log('PASS NEB exact assigned-subject evidence: missing, inactive, concurrent additions and foreign scope');

@@ -27,7 +27,7 @@ export class ClassDraftPostSaveReviewError extends Error {
 // The legacy full-class path cannot validate subject-specific elective enrollment.
 // Require the ready-mode pinned roster, including inside the transaction.
 function assertLegacyNonElective(classId,subjectName){
- if(['9','10'].includes(classId)&&electiveSlotForSubject(subjectName))
+ if(['11','12'].includes(classId)||['9','10'].includes(classId)&&electiveSlotForSubject(subjectName))
   throw Object.assign(Error('Elective Draft requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
 }
 export async function saveVerifiedCompleteClassDraft({
