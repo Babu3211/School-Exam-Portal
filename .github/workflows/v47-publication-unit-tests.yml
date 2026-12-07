@@ -2,7 +2,7 @@ name: V47 Marks Publication Unit Tests (No Deployment)
 on:
   workflow_dispatch:
   push:
-    branches: [smss-v47-multischool-work]
+    branches: [smss-v47-multischool-work, fix/v47-publication-reservation-20261207]
     paths:
       - 'v47/server-*.mjs'
       - 'v47/configured-*.mjs'

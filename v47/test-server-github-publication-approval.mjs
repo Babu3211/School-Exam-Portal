@@ -65,3 +65,29 @@ console.log('PASS exact GitHub owner approval contract: scope, commit, digest, e
  const bad=createExactPublicationBudget(args);assert.throws(()=>bad.assertRemaining({read:-1}),/Invalid publication operation reservation/);assert.equal(bad.usage().stopped,true);
  console.log('PASS exact publication operation caps, one transaction attempt, fail-closed quota error and tenant/write-path isolation');
 }
+
+// No first staging write when the remaining bounded invocation cannot
+// accommodate the whole stage and commit, even for small elective rosters.
+{
+ const {exactPublicationStageReservation}=await import('./server-exact-github-publication-executor.mjs');
+ const {createExactPublicationBudget}=await import('./server-exact-publication-budget.mjs');
+ for(const count of [1,20,100,101,1500]){
+  const r=exactPublicationStageReservation(count),pages=Math.ceil(count/100);
+  assert.equal(r.total.write,pages+5);
+  assert.equal(r.total.read,r.stage.read+r.commit.read);
+  assert.ok(r.total.read>r.commit.read&&r.total.read>1501);
+  let operations=0;
+  const firestore={projectId:'smss-exam-portal-v47',runTransaction(){operations++;throw Error('unexpected transaction')},doc(){operations++;throw Error('unexpected doc')}};
+  for(const patch of [{remainingReadBudget:r.total.read-1},{remainingWriteBudget:r.total.write-1}]){
+   const budget=createExactPublicationBudget({firestore,schoolId:'12345',remainingReadBudget:r.total.read,remainingWriteBudget:r.total.write,...patch});
+   assert.throws(()=>budget.assertRemaining(r.total),/budget exhausted/);
+   assert.equal(budget.usage().writes,0);
+  }
+  const enough=createExactPublicationBudget({firestore,schoolId:'12345',remainingReadBudget:r.total.read,remainingWriteBudget:r.total.write});
+  assert.doesNotThrow(()=>enough.assertRemaining(r.total));assert.equal(operations,0);
+ }
+ for(const n of [0,-1,1.5,1501,NaN,'20'])assert.throws(()=>exactPublicationStageReservation(n),/Invalid approved/);
+ const source=readFileSync(new URL('./server-exact-github-publication-executor.mjs',import.meta.url),'utf8');
+ assert.match(source,/budget\.assertRemaining\(reservation\.total\);\s*await stageTrustedClassMarks\(options\);\s*await requirePermit\(\);\s*\/\/[^\n]*\n\s*budget\.assertRemaining\(reservation\.commit\);/);
+ console.log('PASS whole remaining publication stage/commit reservation before first write; no live quota claim');
+}
