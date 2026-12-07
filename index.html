@@ -12772,7 +12772,7 @@ window.refreshIemisConnectStatus=(action='status')=>{
  status.textContent="SMSS Provider Ready — Importer जाँच हुँदैछ...";
  iemisConnectPending={nonce,user,timer:setTimeout(()=>{
  if(iemisConnectPending?.nonce!==nonce)return;stopIemisConnectProbe();
- if(iemisConnectAuthorized()&&auth.currentUser===user&&document.getElementById("iemisConnectStatus")===status)status.textContent="SMSS Provider Ready — Preview Extension प्रतिक्रिया आएन। V1.6.7 स्थापना गरेर portal reload गर्नुहोस् वा Open IEMIS manually प्रयोग गर्नुहोस्।";
+ if(iemisConnectAuthorized()&&auth.currentUser===user&&document.getElementById("iemisConnectStatus")===status)status.textContent="SMSS Provider Ready — Preview Extension प्रतिक्रिया आएन। V1.6.8 स्थापना गरेर portal reload गर्नुहोस् वा Open IEMIS manually प्रयोग गर्नुहोस्।";
  },4000)};
  window.postMessage({type:"smss-v46-connect-request",action:action==="open"?"open":"status",nonce},location.origin);
 };
