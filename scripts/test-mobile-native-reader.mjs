@@ -108,3 +108,27 @@ for(const change of [
 gate.begin(observed);assert.throws(()=>gate.complete({...loaded,context:{...ctx,className:'7'}}),/Load/);
 gate.begin(observed);gate.complete(loaded);gate.clear();assert.throws(()=>gate.observation(loaded));
 console.log('PASS: native Load gate rejects missing or stale form, selection, navigation, session, login and origin changes.');
+
+assert.equal(fixture('/marks',marks,ctx).read({context:{section:'All',term:'First Term',className:'6',year:'2083',schoolCode:'999990001'}}).rows[0][4],'8');
+import {readFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
+const temp=mkdtempSync(join(tmpdir(),'smss-native-reader-'));
+try{
+ const dest=join(temp,'smss-iemis-reader.js');
+ execFileSync(process.execPath,['mobile-iemis-connector/emit-reader.mjs',dest]);
+ assert.equal(readFileSync(dest,'utf8'),src+'\n');
+}finally{rmSync(temp,{recursive:true,force:true});}
+const android=readFileSync('mobile-iemis-connector/android/ConnectorBrowser.java','utf8');
+const ios=readFileSync('mobile-iemis-connector/ios/ConnectorBrowser.swift','utf8');
+assert(android.includes('getAssets().open("smss-iemis-reader.js")'));
+assert(android.includes('after.generation != before.generation'));
+assert(!android.includes('addJavascriptInterface('));
+assert(ios.includes('in: .defaultClient'));
+assert(ios.includes('after.generation == before.generation'));
+assert(!ios.includes('addScriptMessageHandler('));
+for(const file of ['mobile-iemis-connector/android/SmssIemisBrowserPlugin.java','mobile-iemis-connector/ios/SmssIemisBrowserPlugin.swift']){
+ assert(!readFileSync(file,'utf8').includes('readVerifiedForm'));
+}
+console.log('PASS: exact pinned native reader asset, native JSON ordering, private execution boundaries and navigation guards.');
