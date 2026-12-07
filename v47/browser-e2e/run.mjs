@@ -2140,7 +2140,9 @@ try{
         await settings.locator('#subjectId option[value="'+subjectId+'"]').waitFor({state:'attached'});
         await settings.locator('#loadSetupSubjects:enabled').waitFor({state:'visible'});
         await settings.locator('#subjectId').selectOption(subjectId);
-        await settings.locator('#newSettingsComponents').fill('assessment,Assessment,'+full);
+        await settings.locator('#settingsComponentRows input[data-settings-name]').first().fill('Assessment');
+        await settings.locator('#settingsComponentRows input[data-settings-max]').first().fill(String(full));
+        assert.equal(await settings.locator('#newSettingsComponents').inputValue(),'assessment,Assessment,'+full);
         page.once('dialog',dialog=>dialog.accept());
         await settings.locator('#createExamSettings').click();
         await settings.locator('#settingsCreateResult').filter({hasText:'Settings created.'}).waitFor({state:'visible'});
