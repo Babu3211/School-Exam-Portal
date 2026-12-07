@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {JSDOM} from 'jsdom';
+import '../iemis-importer/vendor/exceljs.min.js';
 import '../iemis-importer/transfer.js';
 import {validateTarget,mountInlineImporter} from '../iemis-inline-importer.js';
 const T=globalThis.SmssIemisTransfer;
@@ -15,16 +17,22 @@ const grid={mode:'marks',context,columns,rows,cells};
 assert.equal(validateTarget(T,grid).columns[0].index,4);
 for(const bad of [{...grid,context:{...context,schoolCode:'UNVERIFIED'}},{...grid,cells:[]},{...grid,rows:[['1','Synthetic','','','']]},{...grid,columns:[...columns,...columns]}])assert.throws(()=>validateTarget(T,bad));
 const blocked=structuredClone(grid);blocked.cells[0][4].disabled=true;assert.equal(validateTarget(T,blocked).cells[0][4].readonly,true);
-const dom=new JSDOM('<section id="root"></section>',{url:'https://example.test'});
+const markup=html.match(/^if\(p==="iemis-importer"\)h=head\(.*?\)\+(".*");$/m)[1];
+const dom=new JSDOM(JSON.parse(markup),{url:'https://example.test'});
 globalThis.document=dom.window.document;globalThis.location=dom.window.location;
-const root=document.getElementById('root');
-for(const id of ['connect','read','fetch','import','pasteuse','sample','export','copy','preview','clear','fill','status','scope','grid','paste','file','replace','term']){
- const el=document.createElement(['paste','file','replace','term'].includes(id)?'input':['status','scope','grid'].includes(id)?'div':'button');el.dataset.import=id;root.append(el);
-}
+const root=document.getElementById('inlineIemisRoot');
+const archive=readFileSync(new URL('../'+root.querySelector('a[download]').getAttribute('href'),import.meta.url));
+assert.equal(createHash('sha256').update(archive).digest('hex'),'2ce868cb7539883c004f7de568a1468df60938ead5f15acdf6e67bab437bc893');
 const get=id=>root.querySelector('[data-import="'+id+'"]');
-const bridge={listener:null,addEventListener(t,f){this.listener=f},removeEventListener(){this.listener=null},postMessage(d,o){assert.equal(o,location.origin);queueMicrotask(()=>this.listener?.({source:this,origin:o,data:{type:'smss-v46-inline-response',nonce:d.nonce,action:d.action,ok:true,importerVersion:'1.7.0',grid}}));}};
+let nativeGrid=grid;
+const actions=[];
+const bridge={listener:null,addEventListener(t,f){this.listener=f},removeEventListener(){this.listener=null},postMessage(d,o){assert.equal(o,location.origin);actions.push(d.action);assert.equal(d.action,'read');queueMicrotask(()=>this.listener?.({source:this,origin:o,data:{type:'smss-v46-inline-response',nonce:d.nonce,action:d.action,ok:true,importerVersion:'1.7.0',grid:structuredClone(nativeGrid)}}));}};
 let active=true,user={id:'admin'},readCount=0,scopeCount=0;
-const dispose=mountInlineImporter(root,{T,bridge,authorized:()=>active,session:()=>user,verifyScope:async c=>{scopeCount++;assert.deepEqual(c,context)},readSaved:async q=>{readCount++;assert.equal(q.examTerm,'first');return {format:'SMSS-IEMIS-DIRECT-1',savedOnly:true,mode:'marks',examTerm:'first',grid:{context,columns:[{...columns[0],index:4}],rows:[['1','Synthetic Student','123','S1','8']]}}},excel:()=>{throw Error('unused')}});
+const savedMarks={context,columns:[{...columns[0],index:4}],rows:[['1','Synthetic Student','123','S1','8']]};
+let saved=savedMarks,expectedTerm='first';
+let copied='';
+Object.defineProperty(globalThis,'navigator',{configurable:true,value:{clipboard:{writeText:async text=>{copied=text}}}});
+const dispose=mountInlineImporter(root,{T,bridge,authorized:()=>active,session:()=>user,verifyScope:async c=>{scopeCount++;assert.deepEqual(c,nativeGrid.context)},readSaved:async q=>{readCount++;assert.equal(q.examTerm,expectedTerm);return {format:'SMSS-IEMIS-DIRECT-1',savedOnly:true,mode:nativeGrid.mode,examTerm:q.examTerm,grid:saved}},excel:async()=>globalThis.ExcelJS});
 assert.equal(get('fetch').disabled,true);assert.equal(get('fill').disabled,true);
 await get('read').onclick();assert.equal(scopeCount,1);assert.equal(get('fetch').disabled,false);
 await get('fetch').onclick();assert.equal(readCount,1);assert.match(get('grid').textContent,/8/);
@@ -34,6 +42,59 @@ get('paste').value='invalid';await get('pasteuse').onclick();assert.equal(get('p
 await get('fetch').onclick();assert.equal(readCount,2);assert.equal(get('preview').disabled,false);
 await get('preview').onclick();assert.match(get('status').textContent,/Preview सफल/);
 await get('clear').onclick();assert.equal(get('grid').textContent,'');assert.equal(get('fetch').disabled,true);
-active=false;await get('read').onclick();assert.equal(scopeCount,3);
+await get('read').onclick();
+await get('fetch').onclick();
+await get('preview').onclick();
+const beforeTrial=JSON.stringify(nativeGrid);
+await get('trial').onclick();
+assert.match(get('status').textContent,/Test Fill पूरा भयो/);
+assert.equal(JSON.stringify(nativeGrid),beforeTrial);
+assert.equal(get('trial').disabled,true);
+await get('preview').onclick();
+nativeGrid=structuredClone(grid);nativeGrid.cells[0][4].value=nativeGrid.rows[0][4]='9';
+await get('trial').onclick();assert.match(get('status').textContent,/फाराम फेरियो/);assert.equal(get('export').disabled,true);
+assert.equal(nativeGrid.rows[0][4],'9');
+
+// The exact V1.7.0 special-form descriptors leave four identity values empty.
+function specialGrid(mode,term,cols,values){
+ const ctx={...context,className:'5',term,...(mode==='attendance'?{nativeExamTerm:'second'}:{})};
+ const rows=[['1','Synthetic Student','123','S1',...values]];
+ const cells=rows.map(row=>row.map((value,i)=>({value:i<4?'':value,readonly:i<4||T.componentKey(cols[i-4]?.label)==='full',disabled:false,unavailable:false,max:i>=4?T.maximum(cols[i-4].label):null})));
+ return {mode,context:ctx,columns:cols,rows,cells};
+}
+for(const [mode,term,cols,values,incoming,expected] of [
+ ['attendance','Attendance / Asar',[{subject:'Attendance',label:'Asar Attendance (30)'}],[''],['0'],'second'],
+ ['class5','Class 5 Final / Final Term',['No. Of Learning Achievement','Full Marks','Obtained Learning Achievement'].map(label=>({subject:'English',label})),['','',''],['4','16','12'],'final'],
+]){
+ nativeGrid=specialGrid(mode,term,cols,values);expectedTerm=expected;
+ const original=JSON.stringify(nativeGrid);
+ const normalized=validateTarget(T,nativeGrid);assert.equal(normalized.cells[0][1].value,'Synthetic Student');
+ const bad=structuredClone(nativeGrid);bad.cells[0][1].readonly=false;assert.throws(()=>validateTarget(T,bad));
+ saved={context:nativeGrid.context,columns:cols.map((c,i)=>({...c,index:i+4})),rows:[[...nativeGrid.rows[0].slice(0,4),...incoming]]};
+ await get('read').onclick();await get('fetch').onclick();await get('preview').onclick();
+ assert.match(get('status').textContent,/Preview सफल/);
+ await get('trial').onclick();assert.match(get('status').textContent,/Test Fill पूरा/);
+ await get('copy').onclick();get('paste').value=copied;await get('pasteuse').onclick();await get('preview').onclick();
+ assert.match(get('status').textContent,/Preview सफल/);
+ const bytes=await T.makeWorkbook(globalThis.ExcelJS,saved);
+ Object.defineProperty(get('file'),'files',{configurable:true,value:[{name:'fixture.xlsx',size:bytes.byteLength,arrayBuffer:async()=>bytes}]});
+ await get('file').onchange();await get('preview').onclick();assert.match(get('status').textContent,/Preview सफल/);
+ if(mode==='class5')assert.equal(get('grid').querySelector('tbody tr').cells[5].textContent,'16');
+ assert.equal(JSON.stringify(nativeGrid),original);
+}
+nativeGrid=structuredClone(grid);expectedTerm='first';
+nativeGrid.columns.push({subject:'Mathematics',label:'Participation(20)'});
+nativeGrid.rows[0].push('');nativeGrid.cells[0].push({...nativeGrid.cells[0][4],max:20});
+saved={context,columns:[{subject:'Mathematics',label:'Participation(10)',index:4},{subject:'English',label:'Participation(10)',index:5}],rows:[['1','Synthetic Student','123','S1',4,8]]};
+await get('read').onclick();await get('fetch').onclick();await get('copy').onclick();
+get('paste').value=copied;await get('pasteuse').onclick();await get('preview').onclick();
+assert.match(get('status').textContent,/Preview सफल/);
+assert.deepEqual([...get('grid').querySelectorAll('table:first-child tbody tr td')].slice(4).map(c=>c.textContent),['8','8']);
+assert.match(get('grid').querySelector('table:nth-child(2)').textContent,/4 \/ 108 \/ 20/);
+get('paste').value=copied.replace('999990001','999990002');await get('pasteuse').onclick();
+assert.equal(get('trial').disabled,true);assert.equal(get('export').disabled,true);
+assert(actions.length>8);
+const beforeLogout=scopeCount;
+active=false;await get('read').onclick();assert.equal(scopeCount,beforeLogout);
 dispose();assert.equal(root.children.length,0);
-console.log('PASS: inline native grid validation, admin scope, read/fetch/preview, clear and disposal; Fill remains disabled.');
+console.log('PASS: V1.7.0 inline marks, attendance, Class 5, identity placeholders, clipboard, XLSX, score scales, changed form rejection and read-only One Click Fill rehearsal.');
