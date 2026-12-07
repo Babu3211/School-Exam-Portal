@@ -24,3 +24,6 @@ Seven general-stream subject pairs were transcribed from the official NEB Ashadh
 
 ## Explicit student subject assignment review
 Existing subject_assignments documents use studentId:subjectId identity. The separate inventory validates school/class, active catalogue and roster, exact assignment IDs and duplicates. It never assumes all pupils take all subjects, never infers registration from marks and never certifies a complete enrollment even when every pupil has at least one subject. The exact registration comparison is a consistency check only, not an authenticated registration source. The 15,000 assignment cap is a technical review bound, not a subject-count requirement. No grade-report route or Firestore write is enabled until an independently verified registration source and read bounds are integrated.
+
+## Admin enrollment inventory UI
+The existing Student Subject Assignment workspace now provides a server-read-only Grade 11/12 inventory with explicit per-student subjects, missing assignments, 25-row pages, class/session invalidation and a 2,000 scanned-document safety limit. No certification of NEB registration or snapshot consistency, no official grades. No new data fields, writes or Rules. Larger inventories fail closed and require a reviewed paginated design. Browser tests cover separate schools and synthetic records.
