@@ -39,10 +39,12 @@ export class ConfiguredV46Grid extends IemisEntryGrid{
  // One complete subject roster must pass the V47 Settings validator.
  prepareSubject(){
   const touched=new Set();
-  for(const [key,d] of this.drafts)if(d.dirty)touched.add(Number(key.split(':')[1]));
-  if(touched.size!==1)throw Error('Save one complete changed subject at a time; finish or reload other subjects first.');
+  for(const [key,d] of this.drafts){
+   const j=Number(key.split(':')[1]);
+   if(d.dirty&&this.selectedSubjects.has(j))touched.add(j);
+  }
+  if(touched.size!==1)throw Error('Save one complete changed subject at a time; select one changed subject. Other unsaved edits stay in the grid.');
   const j=[...touched][0],scope=this.options.scopes[j];
-  if(!this.selectedSubjects.has(j))throw Error('Select the changed subject before saving');
   const drafts=[];
   for(let i=0;i<this.options.students.length;i++){
    const student=this.options.students[i];

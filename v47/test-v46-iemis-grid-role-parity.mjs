@@ -101,7 +101,17 @@ Object.assign(grid.draft(0,0).values,{participation:'5',practical:'20',term:'15'
 assert.throws(()=>grid.prepareSubject(),/All marks/);
 grid.draft(1,0).isAbsent=true;
 assert.deepEqual(grid.prepareSubject().drafts,[{studentId:'s1',isAbsent:false,values:{p:'5',r:'20',t:'15'}},{studentId:'s2',isAbsent:true}]);
-grid.draft(0,1).dirty=true;assert.throws(()=>grid.prepareSubject(),/one complete changed subject/);grid.draft(0,1).dirty=false;
+grid.draft(0,1).dirty=true;
+grid.draft(0,1).values.participation='2';
+assert.throws(()=>grid.prepareSubject(),/one complete changed subject/);
+grid.selectedSubjects.delete(1);
+assert.equal(grid.prepareSubject().j,0,'One selected complete subject can save despite another hidden dirty subject');
+assert.equal(grid.draft(0,1).dirty,true);
+assert.equal(grid.draft(0,1).values.participation,'2');
+grid.selectedSubjects.clear();
+assert.throws(()=>grid.prepareSubject(),/one complete changed subject/);
+grid.selectedSubjects.add(0);grid.selectedSubjects.add(1);
+grid.draft(0,1).dirty=false;
 grid.selectedStudents.delete('s2');assert.throws(()=>grid.prepareSubject(),/Complete assigned roster/);
 grid.destroy();assert.throws(()=>assertDistinctGridSubjects([scopes[0],scopes[0]]),/Ambiguous/);
 console.log('PASS original multi-subject grid, configured maxima, full roster, and one-subject Draft guard');
