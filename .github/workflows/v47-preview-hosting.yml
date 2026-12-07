@@ -447,3 +447,6 @@ jobs:
 # 2026-12-07: owner-requested isolated preview refresh after verified attendance Direct Sync PR #212.
 # Exact reviewed candidate fb9def4 passed 6/6 CI, including Chromium 47768747560.
 # Keep all preview guards; no production deployment, real data writes or marks publication.
+
+# 2026-12-07: isolated preview refresh after verified Class 5 Final Direct Sync PR #213.
+# All five exact-head checks passed; unchanged preview safeguards, no production release or live marks publication.
