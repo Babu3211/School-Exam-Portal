@@ -29,6 +29,7 @@ jobs:
       - run: node scripts/test-mobile-iemis-connector.mjs
       - run: npm install --no-package-lock --no-audit --no-fund
       - run: node scripts/test-mobile-portal-entry.mjs
+      - run: node scripts/test-mobile-native-reader.mjs
       - run: node scripts/check-inline-js.mjs
       - run: node scripts/test-iemis-inline-importer.mjs
       - run: npm run test:pwa
