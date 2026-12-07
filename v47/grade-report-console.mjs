@@ -26,9 +26,9 @@ const pairSelect=$('terminalSecondStudent');
 // Only Grade Ledger/Sheet routes expose the separate private NEB source.
 if(reportMode==='grade'){
  for(const klass of ['11','12'])$('schoolClass').append(new Option('Class '+klass,klass));
- const o=new Option('NEB Final — Private Component Review (Admin)','nebPrivateDraft');o.disabled=true;$('reportSource').append(o);
+ const o=new Option('NEB Term — Private Component Review (Admin)','nebPrivateDraft');o.disabled=true;$('reportSource').append(o);
 }
-function refreshNebSource(){const o=$('reportSource').querySelector('option[value="nebPrivateDraft"]');if(o)o.disabled=actor?.role!=='school_admin'||!['11','12'].includes($('schoolClass').value)||$('term').value!=='final';}
+function refreshNebSource(){const o=$('reportSource').querySelector('option[value="nebPrivateDraft"]');if(o)o.disabled=actor?.role!=='school_admin'||!['11','12'].includes($('schoolClass').value)||!['1st','2nd','3rd','final'].includes($('term').value);}
 // Separate public blank-design frame; never attach real results or print actions.
 if($('sampleFrame')){
  const frame=$('sampleFrame'),close=$('sampleClose');
@@ -121,7 +121,7 @@ $('login').onclick=()=>verifyReportLogin();
 $('logout').onclick=async()=>{if(!active()||connection)return;clearSession();try{if(auth)await authSdk.signOut(auth);status('Logout सफल भयो।')}catch(e){status('Logout असफल: '+neError(e))}};
 function reportSelectionHelp(){
  const source=$('reportSource').value;
- const hint=source==='nebPrivateDraft'?'NEB निजी Final TH/IN समीक्षा मात्र। दर्ता प्रमाणित वा GPA होइन।':source==='legacy'?'पुराना सुरक्षित V46 अङ्क मात्र।':source==='draft'||source==='reviewedDraft'||source==='configuredDraft'||source==='configuredGradeDraft'?'नयाँ V47 निजी Draft मात्र। पुराना अङ्कका लागि Historical Reference (V46) छान्नुहोस्।':'छानिएको V47 प्रकाशन अभिलेख मात्र। पुराना अङ्कका लागि Historical Reference (V46) छान्नुहोस्।';
+ const hint=source==='nebPrivateDraft'?'NEB निजी Term समीक्षा मात्र। दर्ता प्रमाणित वा GPA होइन।':source==='legacy'?'पुराना सुरक्षित V46 अङ्क मात्र।':source==='draft'||source==='reviewedDraft'||source==='configuredDraft'||source==='configuredGradeDraft'?'नयाँ V47 निजी Draft मात्र। पुराना अङ्कका लागि Historical Reference (V46) छान्नुहोस्।':'छानिएको V47 प्रकाशन अभिलेख मात्र। पुराना अङ्कका लागि Historical Reference (V46) छान्नुहोस्।';
  $('progress').textContent=hint+' कक्षा '+$('schoolClass').value+' / '+$('term').value+' — Load Complete Class Preview थिच्नुहोस्।';
 }
 const resetReportFilters=()=>{clearReview();refreshNebSource();if($('reportSource').value==='nebPrivateDraft'&&$('reportSource').selectedOptions[0]?.disabled)selectSettingsReportSource();resetExamSelection();if(actor)reportSelectionHelp()};
@@ -252,12 +252,12 @@ $('load').onclick=async()=>{
    const draw=()=>{if(report!==data)return;body.replaceChildren();for(const row of data.rows.slice(page*100,(page+1)*100)){const tr=document.createElement('tr');for(const value of row){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}body.append(tr)}previous.disabled=page===0;next.disabled=(page+1)*100>=data.rows.length;label.textContent=' Page '+(page+1)+' / '+Math.ceil(data.rows.length/100)+' ';};
    previous.onclick=()=>{if(page>0){page--;draw()}};next.onclick=()=>{if((page+1)*100<data.rows.length){page++;draw()}};
    table.append(head,body);$('gradeOutput').replaceChildren(paging,table);$('ledgerArea').hidden=false;draw();
-   $('progress').textContent=data.rosterCount+' students; '+data.recordedCount+' assigned subject mark reviews. PRIVATE NEB FINAL REVIEW — registration not certified.';
+   $('progress').textContent=data.rosterCount+' students; '+data.recordedCount+' assigned subject mark reviews. PRIVATE NEB '+term.toUpperCase()+' REVIEW — registration not certified.';
    if(mode==='sheet'){
     for(const st of data.students)$('student').append(new Option(st.nameEnglish,st.id));
     $('student').disabled=false;$('previewSheet').disabled=false;$('sheetArea').hidden=false;resetPair();showSheet();
    }
-   status('TH/IN ग्रेड समीक्षा मात्र। NEB पूर्ण दर्ता, आधिकारिक GPA, Grade Sheet, Excel, छपाइ वा प्रकाशन प्रमाणित भएको छैन।');return;
+   status((term==='final'?'TH/IN ग्रेड समीक्षा मात्र।':'विद्यालयको Term Settings अनुसार प्रतिशत र सन्दर्भ Grade मात्र।')+' NEB पूर्ण दर्ता, आधिकारिक GPA, Grade Sheet, Excel, छपाइ वा प्रकाशन प्रमाणित भएको छैन।');return;
   }
   if(data.configuredMarksPreview===true){
    if(!['configuredDraft','configuredCommitted'].includes(source)||(source==='configuredDraft'&&member.role!=='school_admin')||!['number','entry'].includes(reportMode)||!$('configuredPaging'))throw Error('Configured marks review is not a grade report');
@@ -284,7 +284,7 @@ $('load').onclick=async()=>{
 function refreshPairOptions(){
  if(!pairSelect)return;
  const second=selectedPair(),first=$('student').value;
- const eligible=report&&!report.individualOnly&&['1st','2nd','3rd'].includes($('term').value)&&report.students.length>1;
+ const eligible=report&&!report.individualOnly&&!report.nebPrivateGradePreview&&['1st','2nd','3rd'].includes($('term').value)&&report.students.length>1;
  pairSelect.replaceChildren(new Option('Single Grade Sheet',''));
  if(eligible)for(const st of report.students){if(st.id!==first)pairSelect.append(new Option(String(st.nameEnglish??st.name??st.id),st.id))}
  if([...pairSelect.options].some(o=>o.value===second))pairSelect.value=second;

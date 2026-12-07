@@ -16,7 +16,18 @@ for(const schoolId of ['11111001','22222002'])for(const classNo of ['11','12']){
  assert.deepEqual(r.rows[1],['s2','s2','robotics',75,75,'A+',9,25,'D','D/C minimum not met']);
  assert.match(r.printFor('s1').html,/PRIVATE REVIEW — NOT OFFICIAL/);assert.match(r.printFor('s1').html,/27 \/ 75/);assert.match(r.printFor('s1').html,/Not certified; not calculated here/);assert.doesNotMatch(r.printFor('s1').html,/>robotics</);assert.throws(()=>r.printFor('foreign'),/outside/);
  assert.equal(r.rows[2][2],'No assigned subjects');assert.equal(r.officialGpa,null);assert.equal(r.publicationAllowed,false);
- assert.throws(()=>prepareNebPrivateGradeLedger({...input,term:'1st'}),/Final/);
+ const terminalParts=[{key:'participation',name:'Participation',fullMarks:4},{key:'project',name:'Project',fullMarks:16},{key:'exam',name:'Written',fullMarks:30}];
+ const terminalEntries=[{studentId:'s1',isAbsent:false,values:{participation:4,project:12,exam:24},totalObtained:40},{studentId:'s2',isAbsent:true,values:null,totalObtained:0},{studentId:'s3',isAbsent:false,values:{participation:4,project:16,exam:30},totalObtained:50}];
+ for(const term of ['1st','2nd','3rd']){
+  const report=prepareNebPrivateGradeLedger({...input,term,bySubject:new Map(subjects.map(s=>[s.id,{components:terminalParts,entries:terminalEntries}]))});
+  assert.deepEqual(report.rows[0],['s1','s1','math','Participation: 4 / 4; Project: 12 / 16; Written: 24 / 30',40,50,80,'A','School term review only']);
+  assert.deepEqual(report.rows[1].slice(4),['Abs',50,'—','—','Absent']);
+  assert.equal(report.rows[2].at(-1),'Registration incomplete');assert.equal(report.officialGpa,null);
+  assert.match(report.printFor('s1').html,/40 \/ 50/);assert.match(report.printFor('s1').html,/annual D\/C certificate thresholds do not apply here/);
+  assert.doesNotMatch(report.printFor('s1').html,/D\/C minimum not met/);
+  assert.equal(report.publicationAllowed,false);
+ }
+ assert.throws(()=>prepareNebPrivateGradeLedger({...input,term:'weekly'}),/Term/);
  assert.throws(()=>prepareNebPrivateGradeLedger({...input,inventory:{...inventory,schoolId:'99999999'}}),/inventory/);
  assert.throws(()=>prepareNebPrivateGradeLedger({...input,inventory:{...inventory,studentRows:inventory.studentRows.slice(1)}}),/roster/);
  const missing=prepareNebPrivateGradeLedger({...input,subjects:[subjects[0]],registeredSubjects:subjects,bySubject:new Map([['math',{components,entries}]])});
@@ -26,3 +37,5 @@ console.log('PASS NEB private Final component ledger: explicit assignments only,
 
 const sample=renderNebBlankGrade11Design();assert.equal(sample.layoutOnly,true);assert.match(sample.html,/0011[\s\S]*2.25[\s\S]*0012[\s\S]*0.75/);assert.match(sample.html,/Extra Credit Subject/);assert.match(sample.html,/NOT VALID FOR OFFICIAL USE/);assert.match(sample.html,/@media print\{body\{display:none!important/);
 console.log('PASS NEB blank Grade XI reference and private student component sheet, no official GPA or print');
+
+console.log('PASS Grade 11/12 school-configured 1st/2nd/3rd terminal totals, indicative grades, absence, missing assignments and private sheet');

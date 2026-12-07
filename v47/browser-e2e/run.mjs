@@ -537,6 +537,10 @@ try{
    [base+'/mark_settings/'+id,{...scope,id,active:true,components}],
    [base+'/class_mark_drafts/'+id,{...scope,format:'smss-v47-complete-class-draft-v1',state:'draft',settingsId:id,rosterCount:2,revision:1,updatedBy:userPrefix+'-admin',updatedAt:new Date(),entries:[{studentId,isAbsent:false,values:{theory:27,internal:10},totalObtained:37},{studentId:missingId,isAbsent:false,values:{theory:75,internal:25},totalObtained:100}]}]
   ]);
+  const termId=klass+'_'+sub+'_1st',termScope={...scope,examId:'1st'};
+  const termParts=[{key:'participation',name:'Participation',fullMarks:4},{key:'project',name:'Project',fullMarks:16},{key:'exam',name:'Written',fullMarks:30}];
+  fixture.set(base+'/mark_settings/'+termId,{...termScope,id:termId,active:true,components:termParts});
+  fixture.set(base+'/class_mark_drafts/'+termId,{...termScope,format:'smss-v47-complete-class-draft-v1',state:'draft',settingsId:termId,rosterCount:2,revision:1,updatedBy:userPrefix+'-admin',updatedAt:new Date(),entries:[{studentId,isAbsent:false,values:{participation:4,project:12,exam:24},totalObtained:40},{studentId:missingId,isAbsent:true,values:null,totalObtained:0}]});
   const admin=await newSession(),viewer=await newSession();
   try{
    const batch=db.batch();for(const [path,value] of fixture){assert.equal((await db.doc(path).get()).exists,false);batch.set(db.doc(path),value)}await batch.commit();
@@ -561,7 +565,10 @@ try{
     assert.equal(await p.locator('#printSheet').isDisabled(),true);
     await p.locator('#term').selectOption('1st');
     assert.equal(await p.locator('#gradeOutput').textContent(),'');
-    assert.equal(await p.locator('#reportSource option[value="nebPrivateDraft"]').evaluate(o=>o.disabled),true);
+    assert.equal(await p.locator('#reportSource option[value="nebPrivateDraft"]').evaluate(o=>o.disabled),false);
+    await p.locator('#load').click();await wait(p,()=>!document.getElementById('ledgerArea').hidden);
+    assert.deepEqual(await p.locator('#gradeOutput tbody tr').filter({hasText:'NEB Assigned Student'}).locator('td').allTextContents(),[studentId,'NEB Assigned Student','NEB Mathematics','Participation: 4 / 4; Project: 12 / 16; Written: 24 / 30','40','50','80','A','School term review only']);
+    assert.equal(await p.locator('#exportExcel').isDisabled(),true);
     await p.goto(origin+'/grade-sheet.html?schoolId='+sid);
     await wait(p,()=>!document.getElementById('login').disabled);
     await p.locator('#login').click();await wait(p,()=>!document.getElementById('reportArea').hidden);
@@ -575,6 +582,14 @@ try{
     await sheet.filter({hasText:'NEB Assigned Student'}).waitFor({state:'visible'});
     assert.match(await sheet.textContent(),/27 \/ 75/);assert.match(await sheet.textContent(),/Not certified; not calculated here/);
     assert.equal(await p.locator('#printSheet').isDisabled(),true);assert.equal(await p.locator('#exportExcel').isDisabled(),true);
+    await p.locator('#term').selectOption('1st');
+    await p.locator('#load').click();await wait(p,()=>!document.getElementById('sheetArea').hidden);
+    await p.locator('#student').selectOption(studentId);
+    await sheet.filter({hasText:'40 / 50'}).waitFor({state:'visible'});
+    assert.match(await sheet.textContent(),/annual D\/C certificate thresholds do not apply here/);
+    assert.equal(await p.locator('#terminalSecondStudent').isDisabled(),true);
+    assert.equal(await p.locator('#printSheet').isDisabled(),true);assert.equal(await p.locator('#exportExcel').isDisabled(),true);
+    console.log('PASS actual NEB terminal private ledger and sheet, exact school maxima, scope reset: '+sid);
    }
    assert.deepEqual(await Promise.all([...fixture.keys()].map(async path=>(await db.doc(path).get()).data())),before);
    assert.deepEqual(admin.errors,[]);assert.deepEqual(viewer.errors,[]);
