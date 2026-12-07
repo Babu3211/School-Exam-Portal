@@ -524,6 +524,48 @@ try{
    console.log('PASS real configured Grade Ledger and Grade Sheet: 40/50, GPA 3.60, Draft Admin only, committed Viewer, XLSX, unchanged stored data');
   }finally{await review.context.close();await viewer.context.close();await Promise.all([...fixture.keys()].map(p=>db.doc(p).delete()))}
  }
+ // Actual NEB Final component ledger, separate schools; no GPA/print/export.
+ for(const [school,userPrefix] of [[schools[0],'alpha'],[schools[1],'beta']]){
+  const sid=school.sid,base='schools/'+sid,klass='12',sub='neb_ledger_math',studentId='neb_ledger_s1',missingId='neb_ledger_s2',id=klass+'_'+sub+'_final';
+  const scope={schoolId:sid,classId:klass,subjectId:sub,examId:'final'};
+  const components=[{key:'theory',name:'Theory',fullMarks:75},{key:'internal',name:'Internal',fullMarks:25}];
+  const fixture=new Map([
+   [base+'/students/'+studentId,{schoolId:sid,class:klass,active:true,nameEnglish:'NEB Assigned Student'}],
+   [base+'/students/'+missingId,{schoolId:sid,class:klass,active:true,nameEnglish:'NEB Missing Assignment'}],
+   [base+'/subjects/'+sub,{schoolId:sid,class:klass,active:true,name:'NEB Mathematics',creditHour:5,theoryFullMarks:75,practicalFullMarks:25}],
+   [base+'/subject_assignments/'+studentId+':'+sub,{schoolId:sid,class:klass,studentId,subjectId:sub}],
+   [base+'/mark_settings/'+id,{...scope,id,active:true,components}],
+   [base+'/class_mark_drafts/'+id,{...scope,format:'smss-v47-complete-class-draft-v1',state:'draft',settingsId:id,rosterCount:2,revision:1,updatedBy:userPrefix+'-admin',updatedAt:new Date(),entries:[{studentId,isAbsent:false,values:{theory:27,internal:10},totalObtained:37},{studentId:missingId,isAbsent:false,values:{theory:75,internal:25},totalObtained:100}]}]
+  ]);
+  const admin=await newSession(),viewer=await newSession();
+  try{
+   const batch=db.batch();for(const [path,value] of fixture){assert.equal((await db.doc(path).get()).exists,false);batch.set(db.doc(path),value)}await batch.commit();
+   const before=await Promise.all([...fixture.keys()].map(async path=>(await db.doc(path).get()).data()));
+   for(const [session,role] of [[admin,'admin'],[viewer,'viewer']]){
+    const p=session.page;await p.goto(origin+'/grade-ledger.html?schoolId='+sid);await wait(p,()=>!document.getElementById('login').disabled);
+    await p.locator('#email').fill(email(userPrefix+'-'+role));await p.locator('#password').fill(password);
+    await p.locator('#login').click();await wait(p,()=>!document.getElementById('reportArea').hidden);
+    await p.locator('#schoolClass').selectOption(klass);await p.locator('#term').selectOption('final');
+    assert.equal(await p.locator('#reportSource option[value="nebPrivateDraft"]').evaluate(o=>o.disabled),role!=='admin');
+    if(role!=='admin')continue;
+    assert.equal(await p.locator('#reportSource').inputValue(),'nebPrivateDraft');
+    await p.locator('#load').click();await wait(p,()=>!document.getElementById('ledgerArea').hidden);
+    const rows=p.locator('#gradeOutput tbody tr');
+    assert.equal(await rows.count(),2);
+    assert.deepEqual(await rows.filter({hasText:'NEB Assigned Student'}).locator('td').allTextContents(),[studentId,'NEB Assigned Student','NEB Mathematics','27','75','D','10','25','C','D/C minimum met']);
+    assert.match(await rows.filter({hasText:'NEB Missing Assignment'}).textContent(),/No assigned subjects/);
+    assert.equal(await p.locator('#sheetArea').isVisible(),false);
+    assert.equal(await p.locator('#exportExcel').isDisabled(),true);
+    assert.equal(await p.locator('#printSheet').isDisabled(),true);
+    await p.locator('#term').selectOption('1st');
+    assert.equal(await p.locator('#gradeOutput').textContent(),'');
+    assert.equal(await p.locator('#reportSource option[value="nebPrivateDraft"]').evaluate(o=>o.disabled),true);
+   }
+   assert.deepEqual(await Promise.all([...fixture.keys()].map(async path=>(await db.doc(path).get()).data())),before);
+   assert.deepEqual(admin.errors,[]);assert.deepEqual(viewer.errors,[]);
+   console.log('PASS actual NEB private Final component ledger, role and source guards, assigned marks only, no GPA or write: '+sid);
+  }finally{await admin.context.close();await viewer.context.close();for(const path of [...fixture.keys()].reverse())await db.doc(path).delete();}
+ }
  // Real first teacher draft, original marks prefill, save, reload and Admin transfer.
  {
   const school=schools[0],sid=school.sid,root='schools/'+sid,teacherUid='alpha-teacher';

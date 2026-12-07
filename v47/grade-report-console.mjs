@@ -125,7 +125,7 @@ function reportSelectionHelp(){
 const resetReportFilters=()=>{clearReview();refreshNebSource();if($('reportSource').value==='nebPrivateDraft'&&$('reportSource').selectedOptions[0]?.disabled)selectSettingsReportSource();resetExamSelection();if(actor)reportSelectionHelp()};
 if($('individualReview'))$('individualReview').onchange=clearReview;
 if($('partialHistorical')){$('partialHistorical').onchange=clearReview;$('reportSource').addEventListener('change',()=>{$('partialHistorical').checked=false;$('partialHistorical').disabled=$('reportSource').value!=='legacy';});}
-$('schoolClass').onchange=()=>{if(actor&&$('reportSource').value!=='legacy')selectSettingsReportSource();resetReportFilters()};$('term').onchange=()=>{if(actor&&$('reportSource').value!=='legacy')selectSettingsReportSource();resetReportFilters()};$('reportSource').onchange=resetReportFilters;
+$('schoolClass').onchange=()=>{if(actor&&$('reportSource').value!=='legacy')selectSettingsReportSource();resetReportFilters()};$('term').onchange=()=>{refreshNebSource();if(actor&&$('reportSource').value!=='legacy'&&['11','12'].includes($('schoolClass').value)&&reportMode==='grade')selectSettingsReportSource();resetReportFilters()};$('reportSource').onchange=resetReportFilters;
 if($('individualReview'))$('reportSource').addEventListener('change',()=>{$('individualReview').checked=false;$('individualReview').disabled=$('reportSource').value!=='legacy';});
 $('legacyExam').onchange=clearReview;
 $('historicalReference').onclick=()=>{
