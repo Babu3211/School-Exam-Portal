@@ -616,6 +616,17 @@ try{
     assert.match(await sheet.textContent(),/annual D\/C certificate thresholds do not apply here/);
     assert.equal(await p.locator('#terminalSecondStudent').isDisabled(),true);
     assert.equal(await p.locator('#printSheet').isDisabled(),true);assert.equal(await p.locator('#exportExcel').isDisabled(),true);
+    for(const [route,expected] of [['mark-ledger.html',[studentId,'NEB Assigned Student','NEB Mathematics','37','100','D/C minimum met']],['mark-entry-ledger.html',[studentId,'NEB Assigned Student','NEB Mathematics','27','75','10','25','D/C minimum met']]]){
+     await p.goto(origin+'/'+route+'?schoolId='+sid);await wait(p,()=>!document.getElementById('login').disabled);
+     await p.locator('#login').click();await wait(p,()=>!document.getElementById('reportArea').hidden);
+     await p.locator('#schoolClass').selectOption(klass);await p.locator('#term').selectOption('final');
+     assert.equal(await p.locator('#reportSource').inputValue(),'nebPrivateDraft');
+     await p.locator('#load').click();await wait(p,()=>!document.getElementById('ledgerArea').hidden);
+     assert.deepEqual(await p.locator('#gradeOutput tbody tr').filter({hasText:'NEB Mathematics'}).locator('td').allTextContents(),expected);
+     if(await p.locator('#exportIemisTransfer').count())assert.equal(await p.locator('#exportIemisTransfer').isVisible(),false);
+     const download=p.waitForEvent('download');await p.locator('#nebPrivateExcel').click();assert.match((await download).suggestedFilename(),/^SMSS-NEB-PRIVATE-REVIEW-/);
+     await p.locator('#schoolClass').selectOption('10');assert.equal(await p.locator('#historicalReference').isVisible(),true);
+    }
     console.log('PASS actual NEB terminal private ledger and sheet, exact school maxima, scope reset: '+sid);
    }
    assert.deepEqual(await Promise.all([...fixture.keys()].map(async path=>(await db.doc(path).get()).data())),before);
