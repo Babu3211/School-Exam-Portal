@@ -2000,6 +2000,26 @@ try{
       }
       assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
       assert.equal(await view.locator('#password').isVisible(),false);
+      if(route==='mark-entry-ledger'){
+       await view.locator('#schoolClass').selectOption('1');
+       await view.locator('#term').selectOption('1st');
+       await view.locator('#reportSource').selectOption('legacy');
+       await view.locator('summary').filter({hasText:'Original exam / additional report options'}).click();
+       assert.equal(await view.locator('#partialHistorical').isEnabled(),true);
+       await view.locator('#partialHistorical').check();
+       await view.locator('#load').click();
+       await view.locator('#partialHistoryArea').waitFor({state:'visible'});
+       assert.ok((await view.locator('#partialHistoryTable').textContent()).includes(school.student));
+       assert.equal(await view.locator('#ledgerArea').isVisible(),false);
+       assert.equal(await view.locator('#sheetArea').isVisible(),false);
+       assert.equal(await view.locator('#exportExcel').isDisabled(),true);
+       assert.equal(await view.locator('#exportIemisTransfer').isDisabled(),true);
+       assert.equal(await view.locator('#printSheet').isDisabled(),true);
+       await view.locator('#reportSource').selectOption('configuredCommitted');
+       assert.equal(await view.locator('#partialHistoryArea').isVisible(),false);
+       assert.equal(await view.locator('#partialHistoryTable').textContent(),'');
+       console.log('PASS native dashboard historical entry inventory and source reset: '+role);
+      }
       await page.locator('#moduleWorkspaceHome').click();
       assert.equal(await view.count(),0);
       console.log('PASS native '+route+' verified scoped controls: '+role);
