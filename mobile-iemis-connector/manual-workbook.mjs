@@ -90,3 +90,81 @@ export function mountManualWorkbook(root,{T,authorized,session,readSaved,verifyS
  controls();
  return ()=>{disposed=true;reset();d.removeEventListener('visibilitychange',hide);paste.value='';panel.remove();};
 }
+
+// Read-only source export. No assertion about IEMIS target columns or current
+// values; those can only be reviewed using an independently obtained form.
+export async function fetchMobileSavedSource({T,readSaved,session,guard=()=>{},className,examTerm,subject,components,section='All',mode='marks',attendanceLabel}){
+ guard();
+ const owner=await session();guard();
+ if(!owner?.id||owner.admin!==true||owner.active!==true||owner.year!=='2083'||!/^\d{5,20}$/.test(owner.schoolCode)||!['first','second','third','final'].includes(examTerm)||!/^(?:[1-9]|10)$/.test(className)||!section||section.length>100)throw Error('सक्रिय Admin Login, विद्यालय र सही कक्षा/Term आवश्यक छ।');
+ const termNames={first:'First Term',second:'Second Term',third:'Third Term',final:'Final Term'};
+ const primary=Number(className)<=5;
+ if(!['marks','class5','attendance'].includes(mode)||mode==='class5'&&(className!=='5'||examTerm!=='final'))throw Error('सही Form/Term छान्नुहोस्।');
+ const labels=primary?{absent:'IsAbsent',count:'No. Of Learning Achievement',full:'Full Marks',obtained:'Obtained Learning Achievement'}:{absent:'IsAbsent',participation:'Participation',practical:'Practical/Project',term:examTerm==='final'?'Total of Term':termNames[examTerm]+' Examination',theory:'TH (Theory)'};
+ let columns;
+ if(mode==='attendance'){
+  if(typeof attendanceLabel!=='string'||!attendanceLabel.trim()||attendanceLabel.length>100||!(T.maximum(attendanceLabel)>0))throw Error('IEMIS उपस्थित दिनको heading र अधिकतम दिन राख्नुहोस्।');
+  columns=[{subject:'Attendance',label:attendanceLabel.trim()}];
+ }else{
+  if(typeof subject!=='string'||!subject.trim()||subject.length>200)throw Error('विषय छान्नुहोस्।');
+  const parts=primary?Object.keys(labels):components;
+  if(!Array.isArray(parts)||!parts.length||!parts.some(k=>k!=='absent')||new Set(parts).size!==parts.length||parts.some(k=>!Object.hasOwn(labels,k)))throw Error('सही अंक component छान्नुहोस्।');
+  columns=parts.map(k=>({subject,label:labels[k]}));
+ }
+ const request={mode,examTerm,context:{schoolCode:owner.schoolCode,year:owner.year,className,term:mode==='attendance'?'Attendance':mode==='class5'?'Class 5 Final':termNames[examTerm],section},columns};
+ const reply=await readSaved(request);guard();
+ const current=await session();guard();
+ if(current?.id!==owner.id||current.schoolCode!==owner.schoolCode||current.year!==owner.year||current.admin!==true||current.active!==true)throw Error('Login वा विद्यालय परिवर्तन भयो।');
+ if(!Array.isArray(reply?.grid?.rows))throw Error('सुरक्षित SMSS data उपलब्ध छैन।');
+ const ids=registrationIds(reply.grid.rows,'SMSS');
+ const grid=sourceGrid(reply,request,ids);
+ const expected=columns.map(c=>T.columnKey(c.subject,c.label)).sort();
+ if(JSON.stringify(grid.columns.map(c=>T.columnKey(c.subject,c.label)).sort())!==JSON.stringify(expected))throw Error('SMSS subject/components मिलेनन्।');
+ return {grid,examTerm,sourceOnly:true};
+}
+export function mountMobileSavedExport(root,{T,authorized,user,session,readSaved,readSubjects,excel}){
+ if(!root||!authorized())return ()=>{};
+ const d=root.ownerDocument,owner=user(),make=(tag,t='')=>{const e=d.createElement(tag);e.textContent=t;return e;};
+ const panel=make('section');panel.className='panel';panel.setAttribute('aria-label','Mobile saved SMSS export');panel.style.cssText='display:grid;gap:10px;min-width:0;max-width:100%;box-sizing:border-box;';
+ panel.append(make('h3','Fetch Saved SMSS — Mobile'),make('p','Excel वा Desktop बिना सुरक्षित SMSS अङ्क/हाजिरी निकाल्नुहोस्। यो स्रोत तालिका हो; वास्तविक IEMIS फारामसँग मिलान वा Save भएको होइन।'));
+ const select=(name,items)=>{const e=make('select');e.setAttribute('aria-label',name);e.style.cssText='font-size:16px;min-height:44px;max-width:100%;';for(const [value,text] of items){const o=make('option',text);o.value=value;e.append(o);}return e;};
+ const mode=select('Form',[['marks','Marks / Assessment'],['class5','Class 5 Final'],['attendance','Attendance']]);
+ const klass=select('Class',Array.from({length:10},(_,i)=>[String(i+1),'Class '+(i+1)]));
+ const term=select('Term',[['first','First Term'],['second','Second Term'],['third','Third Term'],['final','Final Term']]);
+ const section=make('input');section.value='All';section.setAttribute('aria-label','Section');section.style.cssText='font-size:16px;min-height:44px;max-width:100%;';
+ const subject=select('Subject',[['','Load Subjects first']]);
+ const period=make('input');period.placeholder='Present Days(60)';period.setAttribute('aria-label','IEMIS attendance column heading');period.style.cssText='font-size:16px;min-height:44px;max-width:100%;';
+ const parts=make('fieldset');parts.append(make('legend','Saved score components'));
+ for(const [v,t] of [['absent','IsAbsent'],['participation','Participation'],['practical','Practical / Project'],['term','Term Examination'],['theory','Theory']]){const label=make('label',t);label.style.display='block';const input=make('input');input.type='checkbox';input.value=v;input.checked=v==='absent'||v==='term';label.prepend(input);parts.append(label);}
+ const button=t=>{const b=make('button',t);b.type='button';b.className='btn';b.style.cssText='min-height:44px;max-width:100%;width:100%;white-space:normal;';return b;};
+ const load=button('Load Subjects'),fetch=button('Fetch Saved SMSS'),download=button('Download Source Excel'),prepare=button('Prepare Source Copy Table'),copy=button('Select Text to Copy'),clear=button('Clear Source');
+ const status=make('p','कक्षा र Term छान्नुहोस्।');status.setAttribute('role','status');
+ const out=make('div');out.style.cssText='max-width:100%;overflow:auto;max-height:40vh;';
+ const text=make('textarea');text.readOnly=true;text.rows=5;text.setAttribute('aria-label','Saved source Copy Table');text.style.cssText='font-size:16px;width:100%;box-sizing:border-box;display:none;';
+ const field=(title,input)=>{const l=make('label',title);l.style.cssText='display:grid;gap:4px;min-width:0;';l.append(input);return l;};
+ const subjectField=field('Subject',subject),periodField=field('IEMIS attendance heading (maximum days in brackets)',period);
+ panel.append(field('Form',mode),field('Class',klass),field('Term',term),field('Section',section),load,subjectField,parts,periodField,fetch,download,prepare,copy,text,clear,status,out);root.append(panel);
+ let disposed=false,busy=false,gen=0,result=null,selection=null;
+ const alive=()=>!disposed&&panel.isConnected&&authorized()&&user()===owner;
+ const show=(e,yes)=>{e.hidden=!yes;e.style.display=yes?'':'none';};
+ const controls=()=>{const attendance=mode.value==='attendance';show(load,!attendance);show(subjectField,!attendance);show(parts,!attendance&&Number(klass.value)>5);show(periodField,attendance);for(const e of [mode,klass,term,section,subject,period,load,fetch,clear,...parts.querySelectorAll('input')])e.disabled=busy;download.disabled=prepare.disabled=busy||!result;copy.disabled=busy||!text.value;};
+ const reset=()=>{gen++;result=selection=null;text.value='';text.style.display='none';out.replaceChildren();controls();};
+ const say=t=>{if(alive())status.textContent=String(t).slice(0,400);};
+ const invalidateSubjects=()=>{subject.replaceChildren();const o=make('option','Load Subjects first');o.value='';subject.append(o);};
+ const modeChanged=()=>{if(mode.value==='class5'){klass.value='5';term.value='final';}invalidateSubjects();reset();};
+ mode.onchange=modeChanged;klass.onchange=()=>{invalidateSubjects();reset();};term.onchange=section.oninput=subject.onchange=period.oninput=parts.onchange=reset;
+ const run=fn=>async()=>{if(!alive()||busy)return;busy=true;controls();const version=gen;const guard=()=>{if(!alive()||version!==gen)throw Error('Login वा चयन बदलियो।');};try{await fn(guard);}catch(e){reset();say(e.message||e);}finally{busy=false;if(alive())controls();}};
+ load.onclick=run(async guard=>{result=selection=null;out.replaceChildren();text.value='';text.style.display='none';invalidateSubjects();const list=await readSubjects(klass.value);guard();if(!Array.isArray(list)||!list.length||list.length>100)throw Error('कक्षाका विषय भेटिएनन्।');for(const v of list){const o=make('option',v);o.value=v;subject.append(o);}subject.selectedIndex=1;say('विषय छान्नुहोस्।');});
+ const args=()=>({className:klass.value,examTerm:term.value,subject:subject.value,section:section.value.trim(),mode:mode.value,attendanceLabel:period.value,components:[...parts.querySelectorAll('input:checked')].map(x=>x.value)});
+ const collect=(a,guard)=>fetchMobileSavedSource({T,readSaved,session,guard,...a});
+ const draw=()=>{const table=make('table'),head=table.createTHead().insertRow();for(const v of [...T.identity,...result.grid.columns.map(c=>c.subject+' / '+c.label)])head.append(make('th',v));const body=table.createTBody();for(const r of result.grid.rows){const tr=body.insertRow();for(const v of r)tr.append(make('td',String(v??'')));}out.replaceChildren(table);};
+ fetch.onclick=run(async guard=>{result=selection=null;text.value='';text.style.display='none';out.replaceChildren();const a=args();const next=await collect(a,guard);guard();selection=a;result=next;draw();say(next.grid.rows.length+' विद्यार्थीको सुरक्षित SMSS स्रोत तयार। IEMIS मा लेखिएको छैन।');});
+ const fresh=async guard=>{if(!result||!selection)throw Error('पहिले Fetch गर्नुहोस्।');const next=await collect(selection,guard);guard();if(JSON.stringify(next)!==JSON.stringify(result))throw Error('सुरक्षित अङ्क परिवर्तन भयो। पुनः Fetch गर्नुहोस्।');return next;};
+ download.onclick=run(async guard=>{const next=await fresh(guard);const bytes=await T.makeWorkbook(await excel(),next.grid);guard();const url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const a=make('a');a.href=url;a.download='SMSS_2083_Saved_Source.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);say('SMSS स्रोत Excel तयार। IEMIS target प्रमाणित छैन।');});
+ prepare.onclick=run(async guard=>{const next=await fresh(guard);text.value=scopedReviewText(T,next.grid,next.examTerm);text.style.display='block';say('स्रोत Copy Table तयार। Select Text to Copy थिच्नुहोस्।');});
+ copy.onclick=()=>{if(!alive()||busy||!text.value)return;text.focus();text.select();text.setSelectionRange(0,text.value.length);};
+ clear.onclick=()=>{reset();say('स्थानीय स्रोत हटाइयो।');};
+ const hide=()=>{if(d.hidden){text.value='';text.style.display='none';controls();}};
+ d.addEventListener('visibilitychange',hide);controls();
+ return ()=>{disposed=true;reset();d.removeEventListener('visibilitychange',hide);panel.remove();};
+}
