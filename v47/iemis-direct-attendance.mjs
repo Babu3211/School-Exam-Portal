@@ -1,6 +1,6 @@
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 // Attendance direct sync: authorized fresh reads, confirmed school-day calendar, no Firestore writes.
-export function attendanceModule({version,getWorkspace,T,verifySchoolSession,enforceSchoolIdle,storage=globalThis.localStorage,showCalendar=displayCalendar,authorizeTransfer=async()=>true}){
+export function attendanceModule({version,getWorkspace,T,verifySchoolSession,enforceSchoolIdle,storage=null,showCalendar=displayCalendar,authorizeTransfer=async()=>true}){
  const fail=m=>{throw Error(m)};
  const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T00:00:00Z'))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
  const statuses=new Set(['present','absent','leave']);
@@ -49,7 +49,7 @@ export function attendanceModule({version,getWorkspace,T,verifySchoolSession,enf
   try{const saved=storage?.getItem(key);if(saved)calendar=validateCalendar(JSON.parse(saved),columns);}catch{}
   if(!calendar){
    showCalendar({context:{...c},term,columns,onSave:async value=>{await verify();const valid=validateCalendar(value,columns);if(!storage)fail('Browser storage unavailable');storage.setItem(key,JSON.stringify(valid));}});
-   fail('SMSS Portal को Attendance Sync Calendar खोल्नुहोस्। यस अवधि/कक्षाको वास्तविक विद्यालय-दिन एकपटक राखेर Save गर्नुहोस्; त्यसपछि IEMIS बाट फेरि Fetch गर्नुहोस्।');
+   fail('SMSS Portal को Attendance Sync Calendar खोल्नुहोस्। यस अवधि/कक्षाको वास्तविक विद्यालय-दिन राखेर Save गर्नुहोस्; त्यसपछि IEMIS बाट फेरि Fetch गर्नुहोस्।');
   }
   if(!await authorizeTransfer())fail('Direct Sync cancelled');check();
   const dates=new Set(calendar.flat()),section=T.key(c.section),allSections=section==='all';
@@ -118,7 +118,7 @@ function displayCalendar({context,term,columns,onSave}){
  const panel=document.createElement('section');panel.id='smss-iemis-calendar-panel';panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Attendance Sync Calendar');
  Object.assign(panel.style,{position:'fixed',right:'12px',top:'12px',zIndex:'2147483647',background:'#fff',color:'#153457',border:'1px solid #c3d1e0',borderRadius:'10px',padding:'16px',maxWidth:'min(520px,90vw)',maxHeight:'85vh',overflow:'auto',boxShadow:'0 8px 35px #0004',font:'15px system-ui'});
  const make=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
- panel.append(make('h2','Attendance Sync Calendar'),make('p',`${context.year} · Class ${context.className} · ${context.section} · ${term}`),make('p','विद्यालय खुलेका वास्तविक AD मिति YYYY-MM-DD (प्रति लाइन एक) प्रत्येक IEMIS column का लागि राख्नुहोस्। बिदाका दिन नराख्नुहोस्। यो सूची यही Browser मा मात्र सुरक्षित हुन्छ।'));
+ panel.append(make('h2','Attendance Sync Calendar'),make('p',`${context.year} · Class ${context.className} · ${context.section} · ${term}`),make('p','विद्यालय खुलेका वास्तविक AD मिति YYYY-MM-DD (प्रति लाइन एक) प्रत्येक IEMIS column का लागि राख्नुहोस्। बिदाका दिन नराख्नुहोस्। यो सूची हाल खुलेको सुरक्षित Attendance कार्यक्षेत्रमा मात्र रहन्छ। पुनः खोल्दा Calendar प्रमाणित गर्नुहोस्।'));
  const inputs=columns.map(col=>{const label=make('label',col.label);label.style.display='block';const field=make('textarea');field.rows=4;field.placeholder='2026-09-01\n2026-09-02';field.style.width='100%';label.append(field);panel.append(label);return field});
  const confirmation=make('label');const box=make('input');box.type='checkbox';confirmation.append(box,document.createTextNode(' यी विद्यालयका प्रमाणित वास्तविक खुला दिन हुन्।'));panel.append(confirmation);
  const status=make('p'),save=make('button','Save Calendar'),close=make('button','Close');save.type=close.type='button';panel.append(status,save,close);
