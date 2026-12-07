@@ -2203,6 +2203,61 @@ try{
    console.log('PASS browser school/report/logout for '+uid+' ('+role+')');
   }finally{await context.close()}
  }
+
+ // Direct Sync must use the exact verified saved report, including on the
+ // dashboard's native Mark Entry Ledger, never unsaved inputs or foreign data.
+ // All records here are synthetic, and the production network is blocked.
+ {
+  const sid=schools[0].sid,base='schools/'+sid,studentRef=db.doc(base+'/students/s1');
+  const pointerRef=db.doc(base+'/official_marks_pointers/'+sha(JSON.stringify(['1','math','final'])));
+  const viewRef=db.doc(base+'/official_read_views/'+sha(JSON.stringify(['1','math','final'])));
+  const before=await studentRef.get(),pointerBefore=(await pointerRef.get()).data(),viewBefore=(await viewRef.get()).data();
+  const adminSession=await newSession(),viewerSession=await newSession();
+  const request={mode:'marks',examTerm:'final',context:{schoolCode:sid,year:'2083',className:'Class 1',term:'Final Term',section:'All'},columns:[{subject:'Mathematics',label:'IsAbsent'},{subject:'Mathematics',label:'No. of Learning Achievement'},{subject:'Mathematics',label:'Full Marks'},{subject:'Mathematics',label:'Obtained Learning Achievement'}]};
+  const ask=(page,req)=>page.evaluate(async req=>{
+   try{return {ok:true,data:await window.__SMSS_IEMIS_READ_SAVED_V1__(req)}}
+   catch(error){return {ok:false,error:String(error.message)}}
+  },req);
+  try{
+   await studentRef.update({studentIemisId:'000123'});
+   for(const [session,uid] of [[adminSession,'alpha-admin'],[viewerSession,'alpha-viewer']]){
+    await login(session.page,sid,uid);
+    await session.page.locator('.quick-action[href="./mark-entry-ledger.html"]').first().click();
+    const native=session.page.locator('#nativeGradeReport');
+    await native.locator('#reportArea').waitFor({state:'visible'});
+    assert.equal((await ask(session.page,request)).ok,false,'No transfer before an explicit saved-report load');
+    await native.locator('#schoolClass').selectOption('1');
+    await native.locator('#term').selectOption('final');
+    await native.locator('#reportSource').selectOption('configuredCommitted');
+    await native.locator('#load').click();
+    await native.locator('#ledgerArea').waitFor({state:'visible'});
+    if(uid==='alpha-viewer'){
+     assert.equal((await ask(session.page,request)).ok,false,'Viewer cannot send saved marks');
+    }else{
+     assert.equal((await ask(session.page,{...request,context:{...request.context,schoolCode:schools[1].sid}})).ok,false,'Foreign school refused before confirmation');
+     session.page.once('dialog',dialog=>dialog.dismiss());
+     assert.match((await ask(session.page,request)).error,/cancelled/);
+     session.page.once('dialog',dialog=>dialog.accept());
+     const result=await ask(session.page,request);
+     assert.equal(result.ok,true,JSON.stringify(result));
+     assert.equal(result.data.format,'SMSS-IEMIS-DIRECT-1');
+     assert.deepEqual(result.data.grid.rows,[['1','Alpha Student','000123','','FALSE','5','20','18']]);
+     assert.equal(result.data.savedOnly,true);
+     await native.locator('#term').selectOption('1st');
+     assert.equal((await ask(session.page,request)).ok,false,'Changed term clears the report');
+    }
+    await session.page.locator('#moduleWorkspaceHome').click();
+    assert.equal(await session.page.evaluate(()=>typeof window.__SMSS_IEMIS_READ_SAVED_V1__),'undefined','Closed workspace removes the provider');
+   }
+   assert.deepEqual((await pointerRef.get()).data(),pointerBefore);
+   assert.deepEqual((await viewRef.get()).data(),viewBefore);
+   assert.deepEqual(adminSession.errors,[]);assert.deepEqual(viewerSession.errors,[]);
+   console.log('PASS real Chromium Direct Sync: native verified report, explicit consent, Admin/Viewer, foreign scope, unchanged official marks and disposal');
+  }finally{
+   await Promise.all([adminSession.context.close(),viewerSession.context.close()]);
+   await studentRef.set(before.data());
+  }
+ }
  // Reuse the existing IEMIS primary fixture, across ALL four report pages.
  // These are synthetic data only; a missing or stale review must fail closed.
  {
