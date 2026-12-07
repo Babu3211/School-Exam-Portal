@@ -29,7 +29,11 @@ if(reportMode==='grade'){
  for(const klass of ['11','12'])$('schoolClass').append(new Option('Class '+klass,klass));
  const o=new Option('NEB Term — Private Component Review (Admin)','nebPrivateDraft');o.disabled=true;$('reportSource').append(o);
 }
-function refreshNebSource(){const o=$('reportSource').querySelector('option[value="nebPrivateDraft"]');if(o)o.disabled=actor?.role!=='school_admin'||!['11','12'].includes($('schoolClass').value)||!['1st','2nd','3rd','final'].includes($('term').value);}
+const isUpperSecondary=()=>['11','12'].includes($('schoolClass').value);
+function refreshNebSource(){const select=$('reportSource'),o=select.querySelector('option[value="nebPrivateDraft"]');if(o)o.disabled=actor?.role!=='school_admin'||!isUpperSecondary()||!['1st','2nd','3rd','final'].includes($('term').value);
+ if(o){for(const option of select.options)option.hidden=isUpperSecondary()?option!==o:option===o;$('historicalReference').hidden=isUpperSecondary();}
+}
+function nebSourceAllowed(source){return isUpperSecondary()?source==='nebPrivateDraft'&&actor?.role==='school_admin'&&['1st','2nd','3rd','final'].includes($('term').value):source!=='nebPrivateDraft';}
 // Separate public blank-design frame; never attach real results or print actions.
 if($('sampleFrame')){
  const frame=$('sampleFrame'),close=$('sampleClose');
@@ -61,8 +65,8 @@ function selectSettingsReportSource(){
  const source=reportMode==='grade'?(configuredClass?(admin?'configuredGradeDraft':'configuredGradeCommitted'):(admin?'draft':'sparkCommitted')):(admin?'configuredDraft':'configuredCommitted');
  refreshNebSource();
  const select=$('reportSource'),neb=select.querySelector('option[value="nebPrivateDraft"]'),option=select.querySelector('option[value="'+source+'"]');
- if(!option||option.disabled)throw Error('Settings-based report source unavailable');
- select.value=neb&&!neb.disabled?'nebPrivateDraft':source;
+ if(isUpperSecondary()&&reportMode==='grade'){select.value=neb&&!neb.disabled?'nebPrivateDraft':'';}
+ else{if(!option||option.disabled)throw Error('Settings-based report source unavailable');select.value=source;}
  if($('individualReview')){$('individualReview').checked=false;$('individualReview').disabled=true}
 }
 function resetExamSelection(){ $('legacyExam').replaceChildren(new Option('Automatic (Term only)','')); $('legacyExam').disabled=true; $('legacyExamArea').hidden=$('reportSource').value!=='legacy'; }
@@ -123,24 +127,26 @@ $('login').onclick=()=>verifyReportLogin();
 $('logout').onclick=async()=>{if(!active()||connection)return;clearSession();try{if(auth)await authSdk.signOut(auth);status('Logout सफल भयो।')}catch(e){status('Logout असफल: '+neError(e))}};
 function reportSelectionHelp(){
  const source=$('reportSource').value;
+ if(isUpperSecondary()&&!nebSourceAllowed(source)){$('progress').textContent='कक्षा ११/१२ का लागि NEB समीक्षा मात्र। हाल समर्थित Term र School Admin आवश्यक छन्; IEMIS वा V46 Historical स्रोत प्रयोग हुँदैन।';return;}
  const hint=source==='nebPrivateDraft'?'NEB निजी Term समीक्षा मात्र। दर्ता प्रमाणित वा GPA होइन।':source==='legacy'?'पुराना सुरक्षित V46 अङ्क मात्र।':source==='draft'||source==='reviewedDraft'||source==='configuredDraft'||source==='configuredGradeDraft'?'नयाँ V47 निजी Draft मात्र। पुराना अङ्कका लागि Historical Reference (V46) छान्नुहोस्।':'छानिएको V47 प्रकाशन अभिलेख मात्र। पुराना अङ्कका लागि Historical Reference (V46) छान्नुहोस्।';
  $('progress').textContent=hint+' कक्षा '+$('schoolClass').value+' / '+$('term').value+' — Load Complete Class Preview थिच्नुहोस्।';
 }
-const resetReportFilters=()=>{clearReview();refreshNebSource();if($('reportSource').value==='nebPrivateDraft'&&$('reportSource').selectedOptions[0]?.disabled)selectSettingsReportSource();resetExamSelection();if(actor)reportSelectionHelp()};
+const resetReportFilters=()=>{clearReview();refreshNebSource();if(actor&&(isUpperSecondary()&&!nebSourceAllowed($('reportSource').value)||!isUpperSecondary()&&['','nebPrivateDraft'].includes($('reportSource').value)))selectSettingsReportSource();resetExamSelection();if(actor)reportSelectionHelp()};
 if($('individualReview'))$('individualReview').onchange=clearReview;
 if($('partialHistorical')){$('partialHistorical').onchange=clearReview;$('reportSource').addEventListener('change',()=>{$('partialHistorical').checked=false;$('partialHistorical').disabled=$('reportSource').value!=='legacy';});}
-$('schoolClass').onchange=()=>{if(actor&&$('reportSource').value!=='legacy')selectSettingsReportSource();resetReportFilters()};$('term').onchange=()=>{refreshNebSource();if(actor&&$('reportSource').value!=='legacy'&&['11','12'].includes($('schoolClass').value)&&reportMode==='grade')selectSettingsReportSource();resetReportFilters()};$('reportSource').onchange=resetReportFilters;
+$('schoolClass').onchange=()=>{if(actor&&($('reportSource').value!=='legacy'||isUpperSecondary()))selectSettingsReportSource();resetReportFilters()};$('term').onchange=()=>{refreshNebSource();if(actor&&isUpperSecondary()&&reportMode==='grade')selectSettingsReportSource();resetReportFilters()};$('reportSource').onchange=resetReportFilters;
 if($('individualReview'))$('reportSource').addEventListener('change',()=>{$('individualReview').checked=false;$('individualReview').disabled=$('reportSource').value!=='legacy';});
 $('legacyExam').onchange=clearReview;
 $('historicalReference').onclick=()=>{
  if(!actor||busy||loading)return;
+ if(isUpperSecondary()){status('कक्षा ११/१२ मा NEB स्रोत मात्र प्रयोग गर्नुहोस्।');return;}
  $('reportSource').value='legacy';
  $('reportSource').dispatchEvent(new Event('change'));
  status('छानिएको कक्षा र Term का पुराना सुरक्षित V46 अङ्क लोड हुँदैछन्।');
  void $('load').onclick();
 };
 $('loadLegacyExams').onclick=async()=>{
- if(!actor||busy||loading||$('reportSource').value!=='legacy')return;
+ if(!actor||busy||loading||isUpperSecondary()||$('reportSource').value!=='legacy')return;
  clearReview();resetExamSelection();const seq=sessionSeq,review=reviewSeq,member=actor,klass=$('schoolClass').value,term=$('term').value;
  const check=()=>{assertCurrent(seq,review,member,klass,term);if($('reportSource').value!=='legacy')throw Error('Report source changed')};
  $('loadLegacyExams').disabled=true;
@@ -196,6 +202,7 @@ if($('configuredPaging')){
 }
 $('load').onclick=async()=>{
  if(loading||busy||!actor)return;
+ if(!nebSourceAllowed($('reportSource').value)){clearReview();status('कक्षा र Term अनुसार उपलब्ध NEB वा V46 रिपोर्ट स्रोत छान्नुहोस्।');return;}
  clearReview();const seq=sessionSeq,review=reviewSeq,member=actor,klass=$('schoolClass').value,term=$('term').value;
  const source=$('reportSource').value,selectedExamId=source==='legacy'?$('legacyExam').value||null:null;
  const individualOnly=source==='legacy'&&$('individualReview')?.checked===true;
