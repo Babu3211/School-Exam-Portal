@@ -43,8 +43,17 @@ for(const [state,pattern] of [['multiple-tabs',/tab/],['not-open',/Connect IEMIS
 }
 refresh();const previous=latest().nonce;refresh();const before=status.textContent;
 reply('importer-ready',{data:{type:'smss-v46-connect-response',nonce:previous,state:'importer-ready'}});assert.equal(status.textContent,before);
-expires();assert.match(status.textContent,/V1\.6\.5/);assert.equal(timers.size,0);
+expires();assert.match(status.textContent,/V1\.6\.7/);assert.equal(timers.size,0);
 refresh();auth.currentUser={uid:'different'};const switched=status.textContent;reply('importer-ready');assert.equal(status.textContent,switched);
 refresh();role.active=false;const revoked=status.textContent;reply('importer-ready');assert.equal(status.textContent,revoked);
 role.active=true;refresh();visible=false;expires();assert.equal(timers.size,0);
 console.log('V46 IEMIS Connect menu: admin guard, missing provider, origin/source/nonce checks, connection states, timeout and session changes passed.');
+
+assert.match(html,/await setPersistence\(auth,browserLocalPersistence\);/,'Login explicitly requests persistent browser storage');
+assert.ok(html.indexOf('await setPersistence(auth,browserLocalPersistence);')<html.indexOf('const credential=await signInWithEmailAndPassword(auth,email,password);'),'Storage must be configured before login');
+assert.match(html,/catch\(storageError\)\{[^}]*throw new Error/,'Login fails visibly if persistence is unavailable');
+assert.match(html,/if\(!rs\.exists\(\)\|\|rs\.data\(\)\.active!==true\)throw new Error/,'Role authorization remains fail closed');
+assert.match(html,/catch\(startupError\)\{if\(auth\.currentUser!==user\)return;/,'Authenticated startup errors do not affect another session');
+assert.match(html,/catch\(err\)\{console\.error\("Role authentication failed",err\);currentUserRole=null;await signOut\(auth\);/,'Role failure retains logout');
+assert.match(html,/initIdleLogout\(\{auth,minutes:60,/,'One-hour idle logout preserved');
+console.log('V46 preview session persistence and authorization structure checks passed.');
