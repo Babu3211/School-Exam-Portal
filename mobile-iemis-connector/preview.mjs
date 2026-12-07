@@ -10,7 +10,7 @@ const allowedClasses=new Set(['1','2','3','4','5','6','7','8','9','10']);
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const normalized=c=>T.normalizeContext(c);
 const primitive=v=>v===null||typeof v==='boolean'||typeof v==='number'&&Number.isFinite(v)||typeof v==='string'&&v.length<=500;
-function registrationIds(rows,label){
+export function registrationIds(rows,label){
  const ids=new Set();
  for(const row of rows){
   const id=T.clean(row[2]);
@@ -27,7 +27,7 @@ export function formKind(grid){
  if(grid.mode!=='marks'&&grid.mode!=='class5')fail('असमर्थित IEMIS फाराम।');
  return Number(klass)<=5?'assessment':'marks';
 }
-function requestFor(grid,selectedTerm,selection){
+export function requestFor(grid,selectedTerm,selection){
  const c=grid.context,mode=grid.mode,kind=formKind(grid);
  if(selection&&(String(selection.className)!==T.classKey(c.className)||selection.kind!==kind))fail('छानिएको कक्षा वा फाराम खुलेको IEMIS सँग मिलेन।');
  const components=new Set(grid.columns.map(col=>T.componentKey(col.label)));
@@ -37,7 +37,7 @@ function requestFor(grid,selectedTerm,selection){
  if(!terms.has(examTerm)||mode==='class5'&&T.classKey(c.className)!=='5'||selectedTerm&&selectedTerm!==examTerm)fail('IEMIS Term र कक्षा मिलेन।');
  return {mode,examTerm,context:Object.fromEntries(['schoolCode','year','className','term','section'].map(k=>[k,c[k]])),columns:grid.columns.map(({subject,label})=>({subject,label}))};
 }
-function sourceGrid(reply,request,targetIds){
+export function sourceGrid(reply,request,targetIds){
  const g=reply?.grid;
  if(reply?.format!=='SMSS-IEMIS-DIRECT-1'||reply.savedOnly!==true||reply.mode!==request.mode||reply.examTerm!==request.examTerm||!g?.context||!equal(normalized(g.context),normalized(request.context))||!Array.isArray(g.columns)||!g.columns.length||g.columns.length>150||!Array.isArray(g.rows)||!g.rows.length||g.rows.length>5000)fail('प्रमाणित Saved SMSS डेटा आवश्यक छ।');
  if(g.columns.some((c,i)=>!c||c.index!==i+4||typeof c.subject!=='string'||!c.subject.trim()||typeof c.label!=='string'||!c.label.trim()||c.subject.length>200||c.label.length>200)||g.rows.some(r=>!Array.isArray(r)||r.length!==g.columns.length+4||!r.every(primitive)||!T.clean(r[1])))fail('SMSS डेटा संरचना मिलेन।');
