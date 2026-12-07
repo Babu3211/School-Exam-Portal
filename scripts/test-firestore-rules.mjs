@@ -425,7 +425,7 @@ try {
   const versionStart=application.indexOf("function markVersion(");
   const markVersion=new Function(application.slice(versionStart,controllerStart)+";return markVersion;")();
   const cache=[];
-  const controllerDeps={roleHas:()=>false,iemisEntryContext:()=>"grid-context",auth:{currentUser:{uid:formatTeacher}},marksStudents:gridStudents,iemisEntryAllowed:()=>true,crypto:globalThis.crypto,TextEncoder,doc,db:db(formatTeacher),currentSchoolSettings:{academicYear:"2083"},smssExamTermKey:()=>"first",smssTermLabel:()=>"First Term",window:{confirm:()=>true},iemisEntryBatches,runTransaction,serverTimestamp,getDoc,existingMarks:cache,writeAuditLog:async()=>true,markVersion,safeNoticeError:e=>e.message};
+  const controllerDeps={roleHas:()=>false,iemisEntryContext:()=>"grid-context",auth:{currentUser:{uid:formatTeacher}},marksStudents:gridStudents,iemisEntryAllowed:()=>true,crypto:globalThis.crypto,TextEncoder,doc,db:db(formatTeacher),currentSchoolSettings:{academicYear:"2083"},smssExamTermKey:()=>"first",smssTermLabel:()=>"First Term",window:{confirm:()=>true},iemisEntryBatches,runTransaction,serverTimestamp,getDocFromServer,existingMarks:cache,writeAuditLog:async()=>true,markVersion,safeNoticeError:e=>e.message};
   const actualSave=new Function(...Object.keys(controllerDeps),application.slice(controllerStart,controllerEnd)+";return saveIemisEntryRecords;")(...Object.values(controllerDeps));
   const gridPlans=gridStudents.map((student,i)=>({key:"grid-"+i,student,subject:"Nepali",old:null,data:iemisEntryValues(iemisEntrySchema(1,"first","Nepali"),{values:{count:"5",obtained:"17"},isAbsent:false})}));
   const gridResult=await actualSave(gridPlans,"grid-context",{id:"format-exam-1",academicYear:"2083"},"1",formatTeacher);
@@ -433,6 +433,23 @@ try {
   const edits=gridStudents.map((student,i)=>({key:"grid-"+i,student,subject:"Nepali",old:cache.find(r=>r.studentId===student.id),data:iemisEntryValues(iemisEntrySchema(1,"first","Nepali"),{values:{count:"5",obtained:"18"},isAbsent:false})}));
   await actualSave(edits,"grid-context",{id:"format-exam-1",academicYear:"2083"},"1",formatTeacher);
   if(cache.some(r=>r.totalObtained!==18))throw new Error("Real transaction update did not reload new marks");
+  // Editing via a normalized display class must preserve the stored identity.
+  const originalGrid=cache.map(r=>({id:r.id,className:r.className,subject:r.subject,studentId:r.studentId,examId:r.examId,section:r.section,createdBy:r.createdBy,createdAt:r.createdAt,academicYear:r.academicYear,termKey:r.termKey,termName:r.termName,totalFullMarks:r.totalFullMarks}));
+  const repeated=gridStudents.map((student,i)=>({key:"grid-"+i,student,subject:"Nepali",old:cache.find(r=>r.studentId===student.id),data:iemisEntryValues(iemisEntrySchema(1,"first","Nepali"),{values:{count:"5",obtained:"19"},isAbsent:false})}));
+  const repeatedResult=await actualSave(repeated,"grid-context",{id:"format-exam-1",academicYear:"2083",termName:"Different display label"},"Class 1",formatTeacher);
+  assert.equal(repeatedResult.savedKeys.length,12);
+  assert.equal(cache.length,12);
+  for(const prior of originalGrid){
+    const current=cache.find(r=>r.id===prior.id);
+    assert.equal(current.totalObtained,19);
+    for(const key of Object.keys(prior))assert.deepEqual(current[key],prior[key],"Existing mark must retain "+key);
+    assert.equal(current.updatedBy,formatTeacher);
+  }
+  const existingRef=doc(db(formatTeacher),"marks",originalGrid[0].id);
+  await assertFails(updateDoc(existingRef,{className:"Class 1",updatedBy:formatTeacher,updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(doc(db(otherUid),"marks",originalGrid[0].id),{totalObtained:0,updatedBy:otherUid,updatedAt:serverTimestamp()}));
+  console.log("Firestore emulator: assigned teacher creates and re-edits 12 marks twice; historical identity and creator retained; unauthorized edits denied.");
+
 
   // CDC uses an independent collection and verifies the student's stored section.
   const cdcUid = 'cdc-assigned-teacher';
