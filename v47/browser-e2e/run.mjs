@@ -1696,6 +1696,8 @@ try{
     const foreignSid=schools.find(s=>s.sid!==school.sid).sid;
     const foreignRef=db.doc('schools/'+foreignSid+'/class_mark_drafts/1_math_final');
     const foreignBefore=(await foreignRef.get()).data();
+    const gridReviewRef=db.doc('schools/'+school.sid+'/class_mark_draft_reviews/1_math_final/revisions/r'+((gridBefore?.revision??0)+1));
+    const gridReviewBefore=(await gridReviewRef.get()).data();
     try{
      await marks.locator('#term').selectOption('final');
      await marks.locator('#v46GridLoad').click();
@@ -1735,6 +1737,26 @@ try{
      await marks.locator('#v46GridLoad').click();
      await gridScore.waitFor({state:'visible'});
      assert.equal(await gridScore.inputValue(),edited);
+     const reviewButton=marks.locator('#v46GridReview');
+     assert.equal(await reviewButton.isEnabled(),true);
+     await gridScore.fill(edited==='7'?'8':'7');
+     assert.equal(await reviewButton.isDisabled(),true);
+     page.once('dialog',d=>d.accept());
+     await marks.locator('#v46GridLoad').click();
+     await gridScore.waitFor({state:'visible'});
+     assert.equal(await gridScore.inputValue(),edited);
+     page.once('dialog',d=>d.dismiss());
+     await reviewButton.click();
+     await marks.locator('#v46GridReviewStatus').filter({hasText:'निजी समीक्षा रद्द भयो'}).waitFor({state:'visible'});
+     assert.deepEqual((await gridReviewRef.get()).data(),gridReviewBefore);
+     page.once('dialog',d=>d.accept());
+     await reviewButton.click();
+     await marks.locator('#v46GridReviewStatus').filter({hasText:'निजी समीक्षा पुष्टि भयो'}).waitFor({state:'visible'});
+     const reviewed=(await gridReviewRef.get()).data();
+     assert.equal(reviewed.draft.revision,persisted.revision);
+     assert.deepEqual(reviewed.draft,persisted);
+     assert.deepEqual((await gridDraftRef.get()).data(),persisted);
+     console.log('PASS grid saved subject private review, dirty/cancel guards, exact revision and no official write: '+school.sid);
      assert.deepEqual((await officialRef.get()).data(),officialBefore);
      assert.deepEqual((await foreignRef.get()).data(),foreignBefore);
      await marks.locator('#term').selectOption('1st');
@@ -1742,6 +1764,7 @@ try{
     }finally{
      // Restore synthetic fixture so the independent report tests see their original state.
      if(gridBefore)await gridDraftRef.set(gridBefore);else await gridDraftRef.delete();
+     if(gridReviewBefore)await gridReviewRef.set(gridReviewBefore);else await gridReviewRef.delete();
     }
     const tabsBefore=page.context().pages().length;
     const nestedExam=marks.locator('main > p > a[href="./exams.html"]');
