@@ -136,5 +136,9 @@ assert.match(nativePanel.textContent,/IEMIS मा Save भएको छैन/)
 assert.equal(nativePanel.querySelector('tbody td:last-child').textContent,'8');
 await testBtn.onclick();assert.match(nativePanel.textContent,/Snapshot-only Test Fill सफल/);
 source.rows[0][4]='5';await testBtn.onclick();assert(testBtn.disabled);assert.match(nativePanel.textContent,/फेरियो/);source.rows[0][4]='4';
+await captureBtn.onclick();assert(!testBtn.disabled);
+nativeDom.window.document.dispatchEvent(new nativeDom.window.Event('visibilitychange'));
+assert(testBtn.disabled);assert(!nativePanel.querySelector('table'));
+await captureBtn.onclick();assert(!testBtn.disabled);
 clearBtn.onclick();assert(!nativePanel.querySelector('table'));assert(captureBtn.disabled);stopNative();assert(!nativeRoot.querySelector('[aria-label="Native Marks Review Pilot"]'));
 console.log('PASS: native capture snapshot, matching school, same Admin, saved-only preview, stale mark guard, no live writes and same portal cleanup.');

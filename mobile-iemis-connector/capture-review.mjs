@@ -44,7 +44,7 @@ export function mountNativeCaptureReview(root,{T,authorized,user,session,readSav
  const status=create('p','Login manually in IEMIS, open Marks, Prepare Read, press the official Load and review.');status.setAttribute('role','status');
  const output=create('div');output.style.cssText='overflow:auto;max-height:50vh';
  section.append(create('h3','Native Marks Review — Pilot'),create('p','Class 1–10 marks/assessment snapshot only. Attendance and separate Class 5 Final native Load need further verification. No IEMIS Save.'),consentLabel,replaceLabel,capture,test,clear,send,status,output);root.append(section);
- let disposed=false,busy=false,generation=0,review=null;
+ let disposed=false,busy=false,generation=0,review=null,nativeCapturePending=false;
  const alive=()=>!disposed&&section.isConnected&&authorized()&&user()===ownerUser;
  const controls=()=>{capture.disabled=busy||!consent.checked;test.disabled=busy||!review;clear.disabled=busy;consent.disabled=busy;replace.disabled=busy;send.disabled=true;};
  const reset=()=>{generation++;review=null;output.replaceChildren();controls();};
@@ -61,7 +61,12 @@ export function mountNativeCaptureReview(root,{T,authorized,user,session,readSav
   const version=generation,guard=()=>{if(!alive()||version!==generation)throw Error('Login वा Review परिवर्तन भयो।');};
   const owner=await session();guard();
   if(!same(owner,owner)||!/^\d{5,20}$/.test(owner.schoolCode))throw Error('Verified Admin required');
-  const reply=await native.capture({schoolCode:owner.schoolCode,year:owner.year});guard();
+  // The expected native activity can hide the portal. Once its result
+  // returns, backgrounding must invalidate all subsequent async work.
+  let reply;nativeCapturePending=true;
+  try{reply=await native.capture({schoolCode:owner.schoolCode,year:owner.year});}
+  finally{nativeCapturePending=false;}
+  guard();
   if(reply?.snapshotOnly!==true)throw Error('Native snapshot required');
   const grid=structuredClone(reply.grid),replaceExisting=replace.checked;
   const result=await reviewCapturedMarks({T,grid,session,owner,readSaved,replaceExisting,guard});guard();
@@ -75,7 +80,7 @@ export function mountNativeCaptureReview(root,{T,authorized,user,session,readSav
   if(JSON.stringify(result)!==JSON.stringify(previous.result))throw Error('SMSS अङ्क फेरियो। पुनः Capture गर्नुहोस्।');
   draw(result);say('Snapshot-only Test Fill सफल। ताजा IEMIS form वा Save प्रमाणित भएको छैन।');
  });
- const onHide=()=>{if(d.hidden&&!busy)reset();};
+ const onHide=()=>{if(d.hidden&&!nativeCapturePending){reset();say('Preview हटाइयो। पुनः Capture गर्नुहोस्।');}};
  d.addEventListener('visibilitychange',onHide);env.addEventListener?.('pagehide',reset);
  consent.onchange=replace.onchange=()=>{reset();say('पुनः Capture गर्नुहोस्।');};
  clear.onclick=()=>{reset();consent.checked=false;replace.checked=false;controls();say('स्थानीय Review हटाइयो।');};

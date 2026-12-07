@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smss-pwa-v170-mobile-iemis-preview-4';
+const CACHE_NAME = 'smss-pwa-v170-mobile-iemis-preview-5';
 const APP_SHELL = [
   './',
   './index.html',
