@@ -28,7 +28,15 @@ Run `node scripts/test-mobile-iemis-connector.mjs`. CI is confined to this branc
 
 ## Native browser prototype (Phase 2)
 - `native-host.mjs` adapts a trusted native transport into the preview engine. It validates exact observed top-level origins, navigation generations, active Admin/school session before and after each read, payload size, and app suspend/resume.
-- `android/ConnectorBrowser.java` and `ios/ConnectorBrowser.swift` implement separate allowlisted WebView navigation wrappers with TLS failure handling/default trust, navigation snapshots, and no remote JavaScript bridge. These are source prototypes, not compiled APK/IPA or a complete host implementation.
+- `android/ConnectorBrowser.java` and `ios/ConnectorBrowser.swift` implement separate allowlisted WebView navigation wrappers with TLS failure handling/default trust, navigation snapshots, and no remote JavaScript bridge. The browser-launch wrappers now compile on Android and iOS Simulator; they are not a complete native data transport.
 - The native app must wire the trusted transport, verified login/session observation, real IEMIS form reader, existing SMSS saved-only provider, local workspace, and lifecycle cleanup. Page-ready is NOT proof of authentication. Do not enable transfer by treating a loaded page or school code as authentication. No native form writer is implemented.
 - If login requires a redirect or supported authentication flow not on the exact allowed origin, stop and review the official flow; do not disable TLS checks or broaden origins indiscriminately.
-- JS unit tests exercise the native host contract with synthetic observations; Android/iOS compilation, real-device navigation and authenticated reads are still outstanding.
+- JS unit tests exercise the native host contract with synthetic observations; Real-device navigation, signed iOS installation, authenticated native reads and live writes are still outstanding.
+
+## Verified checkpoint — 2026-12-07
+- Android isolated preview APK build and iOS unsigned Simulator build passed. Test APK identity is deliberately different; it must not be distributed as the update of the installed APK. The existing release requires original package, increasing versionCode and identical verified signing certificate.
+- Existing test Hosting channel deployed at commit 2f499d8: https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app (Hosting version 3bba309715657b29). Eight files matched the commit, including the unchanged downloadable V1.7.0 archive. This is not a production deployment.
+- Mobile entry is mounted inside the existing Admin IEMIS Importer menu. Native browser launch remains separate from native data read. Browser/PWA displays a manual official IEMIS link; no cross-origin data access is claimed.
+- The archived reader, existing V46 saved-only provider, session adapter and preview engine passed integration tests with synthetic SDK and form fixtures.
+- load-gate.mjs adds a fail-closed observation contract. The native adapter must independently observe a real Load and a fresh grid revision and must invalidate on navigation, session, scope or table changes. The gate alone cannot establish a live authenticated Load.
+- A real device and authorized IEMIS workflow are required before native transfer is enabled. No production deployment, actual student record change or automatic IEMIS Save was made.
