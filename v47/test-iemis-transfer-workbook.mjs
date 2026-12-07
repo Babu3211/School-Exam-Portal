@@ -96,3 +96,38 @@ const sameIdentity=fixture('1');sameIdentity.students[0].registrationNo='००�
 const sameWorkbook=await T.workbookData(ExcelJS,await prepareConfiguredMarksReview(sameIdentity).iemisTransferExcelFor().arrayBuffer());
 assert.deepEqual(sameWorkbook.rows[0].slice(2,4),['000123','001']);
 console.log('PASS conflicting registration/symbol identifiers refused; matching normalized aliases accepted');
+
+const {assertSameIemisTransferSnapshot}=await import('./iemis-transfer-workbook.mjs');
+const transferReport=input=>({...prepareConfiguredMarksReview(input),unconfiguredSubjectCount:0});
+const original=fixture('1');
+const initial=transferReport(original);
+assert.doesNotThrow(()=>assertSameIemisTransferSnapshot(initial,transferReport(fixture('1'))));
+const conflictAfter=fixture('1');conflictAfter.students[0].registrationNo='000999';
+const invalidAfter=transferReport(conflictAfter);
+assert.deepEqual(initial.ledgerTableFor('entry'),invalidAfter.ledgerTableFor('entry'));
+assert.throws(()=>assertSameIemisTransferSnapshot(initial,invalidAfter),/अभिलेख आपसमा मिलेनन्/);
+assert.throws(()=>assertSameIemisTransferSnapshot(invalidAfter,initial),/अभिलेख आपसमा मिलेनन्/);
+assert.throws(()=>assertSameIemisTransferSnapshot(initial,{...initial,unconfiguredSubjectCount:1}),/Saved marks or Settings changed/);
+assert.throws(()=>assertSameIemisTransferSnapshot(initial,{...initial,iemisTransferGridFor:()=>{const data=initial.iemisTransferGridFor();return {...data,context:{...data.context,schoolCode:'99999'}}}}),/Saved marks or Settings changed/);
+const changedMarks=fixture('1');const entry=changedMarks.bySubject.get('sub0').entries[0];entry.values.got=1;entry.totalObtained+=1;
+assert.throws(()=>assertSameIemisTransferSnapshot(initial,transferReport(changedMarks)),/Saved marks or Settings changed/);
+assert.match(ui,/assertSameIemisTransferSnapshot\(snapshot,fresh\)/);
+console.log('PASS exact IEMIS transfer snapshot: unchanged accepted, alias conflict, changed scope, missing Settings and changed marks rejected');
+
+const {savedReportDirectIemisGrid}=await import('./iemis-transfer-workbook.mjs');
+const directGrid=prepareConfiguredMarksReview(fixture('9','2nd')).iemisTransferGridFor();
+const requestDirect={mode:'marks',examTerm:'second',context:{...directGrid.context},columns:directGrid.columns.map(c=>({...c,label:c.label.replace('Participation(4)','Participation(3)').replace('Practical/Project(36)','Practical/Project(41)')}))};
+const responseDirect=savedReportDirectIemisGrid(requestDirect,directGrid);
+assert.deepEqual([responseDirect.format,responseDirect.savedOnly,responseDirect.mode,responseDirect.examTerm],['SMSS-IEMIS-DIRECT-1',true,'marks','second']);
+assert.deepEqual(responseDirect.grid.rows,directGrid.rows);
+assert.deepEqual(responseDirect.grid.columns,directGrid.columns.map((c,i)=>({...c,index:i+4})));
+assert.throws(()=>savedReportDirectIemisGrid({...requestDirect,context:{...requestDirect.context,schoolCode:'99999'}},directGrid),/मिलेन/);
+assert.throws(()=>savedReportDirectIemisGrid({...requestDirect,context:{...requestDirect.context,section:'B'}},directGrid),/मिलेन/);
+assert.throws(()=>savedReportDirectIemisGrid({...requestDirect,columns:[...requestDirect.columns,requestDirect.columns[0]]},directGrid),/दोहोरियो/);
+assert.throws(()=>savedReportDirectIemisGrid({...requestDirect,columns:[{subject:'Computer',label:'Practical/Project(41)'}]},directGrid),/IsAbsent/);
+const directPrimary=prepareConfiguredMarksReview(fixture('1')).iemisTransferGridFor();
+assert.throws(()=>savedReportDirectIemisGrid({mode:'marks',examTerm:'first',context:directPrimary.context,columns:[{subject:'English',label:'Obtained Learning Achievement'}]},directPrimary),/count column/);
+assert.match(ui,/__SMSS_IEMIS_READ_SAVED_V1__/);
+assert.match(ui,/assertSameIemisTransferSnapshot\(snapshot,fresh\)/);
+assert.match(ui,/delete globalThis\[directKey\]/);
+console.log('PASS saved-report Direct Sync protocol, original source maxima, scope and absence guards');
