@@ -59,6 +59,20 @@ export function configuredIemisTransferGrid({schoolId,classNo,term,students,subj
  });
  return {context,columns:schemas.flatMap(({s,columns})=>columns.map(c=>({subject:s.name,label:c.label}))),rows};
 }
+// The visible ledger omits some transfer details and normalizes others.
+// Revalidate the exact source payload, including identity aliases and headers,
+// before giving any refreshed workbook to the existing V46 importer.
+export function assertSameIemisTransferSnapshot(snapshot,fresh){
+ if(snapshot?.configuredMarksPreview!==true||fresh?.configuredMarksPreview!==true||
+    snapshot.unconfiguredSubjectCount!==0||fresh.unconfiguredSubjectCount!==0||
+    typeof snapshot.iemisTransferGridFor!=='function'||typeof fresh.iemisTransferGridFor!=='function'||
+    typeof snapshot.ledgerTableFor!=='function'||typeof fresh.ledgerTableFor!=='function')
+  fail('Saved marks or Settings changed; reload');
+ const before=snapshot.iemisTransferGridFor(),after=fresh.iemisTransferGridFor();
+ if(JSON.stringify(before)!==JSON.stringify(after)||
+    JSON.stringify(snapshot.ledgerTableFor('entry'))!==JSON.stringify(fresh.ledgerTableFor('entry')))
+  fail('Saved marks or Settings changed; reload');
+}
 const xml=v=>String(v??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const col=i=>{let v='';for(let n=i+1;n;n=Math.floor((n-1)/26))v=String.fromCharCode(65+(n-1)%26)+v;return v};
 const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main', rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pkg='http://schemas.openxmlformats.org/package/2006/relationships',ct='http://schemas.openxmlformats.org/package/2006/content-types';
