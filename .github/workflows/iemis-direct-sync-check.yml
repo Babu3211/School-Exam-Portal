@@ -34,3 +34,50 @@ jobs:
       - run: npm run test:iemis
       - run: npm run test:pwa
       - run: npm run test:v46-preservation
+
+  restore-connect-preview:
+    name: Restore only V46 Connect test Hosting channel
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/v46-iemis-connect-menu-safe' && contains(github.event.head_commit.message, '[iemis-preview]')
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: smss-v46-iemis-direct-preview
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify preview source and scope
+        run: |
+          set -euo pipefail
+          grep -Fq '__SMSS_IEMIS_READ_SAVED_V1__' index.html
+          grep -Fq 'smss-v46-connect-request' index.html
+          test -f iemis-direct-saved-marks.js
+          test -f iemis-direct-attendance.js
+      - name: Deploy Hosting preview only (no live Hosting or Firestore rules)
+        id: preview
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          projectId: exam-portal-smss-95016
+          channelId: iemis-direct-v46
+          expires: 7d
+          entryPoint: .
+      - name: Verify exact V1.6.6 allowed origin and served files
+        env:
+          DEPLOYED_URL: ${{ steps.preview.outputs.details_url }}
+        run: |
+          set -euo pipefail
+          expected='https://exam-portal-smss-95016--iemis-direct-v46-7oxq2cwd.web.app'
+          actual="${DEPLOYED_URL%/}"
+          echo "Deployed preview: $actual" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$actual" != "$expected" ]; then
+            echo 'Preview origin changed; do not enable extension until exact new origin is reviewed.' >&2
+            exit 1
+          fi
+          curl -fsSL --retry 4 "$expected/" -o "$RUNNER_TEMP/iemis-preview.html"
+          cmp index.html "$RUNNER_TEMP/iemis-preview.html"
+          for file in iemis-direct-saved-marks.js iemis-direct-attendance.js; do
+            curl -fsSL --retry 4 "$expected/$file" -o "$RUNNER_TEMP/$file"
+            cmp "$file" "$RUNNER_TEMP/$file"
+          done
+          echo 'Exact origin and three deployed files verified. Authenticated extension test still required.' >> "$GITHUB_STEP_SUMMARY"
