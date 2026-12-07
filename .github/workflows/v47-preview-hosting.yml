@@ -443,3 +443,7 @@ jobs:
 # Dec 6: deploy the consolidated V46 calculation imports to isolated preview; existing browser, exact-byte HTTPS and Rules checks retained.
 
 # Dec 7: refresh isolated V47 preview after verified PRs 207–209. Require the new performance and attendance scope regression tests plus all existing preview gates; no production or real-data changes.
+
+# 2026-12-07: owner-requested isolated preview refresh after verified attendance Direct Sync PR #212.
+# Exact reviewed candidate fb9def4 passed 6/6 CI, including Chromium 47768747560.
+# Keep all preview guards; no production deployment, real data writes or marks publication.
