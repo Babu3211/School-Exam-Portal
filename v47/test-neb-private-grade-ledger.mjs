@@ -30,6 +30,16 @@ for(const schoolId of ['11111001','22222002'])for(const classNo of ['11','12']){
  assert.throws(()=>prepareNebPrivateGradeLedger({...input,term:'weekly'}),/Term/);
  assert.throws(()=>prepareNebPrivateGradeLedger({...input,inventory:{...inventory,schoolId:'99999999'}}),/inventory/);
  assert.throws(()=>prepareNebPrivateGradeLedger({...input,inventory:{...inventory,studentRows:inventory.studentRows.slice(1)}}),/roster/);
+ const allMissing=prepareNebPrivateGradeLedger({...input,subjects:[],registeredSubjects:subjects,bySubject:new Map()});assert.equal(allMissing.recordedCount,0);assert.equal(allMissing.rows[0].at(-1),'Settings or Draft requires review');assert.equal(allMissing.officialGpa,null);
+ const fullInventory=inspectNebEnrollment({schoolId,classId:classNo,students,subjects,assignments:[assignment('s1','math'),assignment('s2','robotics'),assignment('s3','math')]});
+ const annualReview=prepareNebPrivateGradeLedger({...input,inventory:fullInventory});
+ const reg=['School ID\tClass\tStudent ID\tSubject ID\tCredit Type',...[[ 's1','math'],['s2','robotics'],['s3','math']].map(([s,id])=>[schoolId,classNo,s,id,'regular'].join('\t'))].join('\n');
+ const cred=['School ID\tClass\tSubject ID\tTH Credit\tIN Credit',...[ 'math','robotics'].map(id=>[schoolId,classNo,id,'3.75','1.25'].join('\t'))].join('\n');
+ const candidate=annualReview.reviewCredits(reg,cred);assert.equal(candidate.matches,true);assert.equal(candidate.registrationAuthenticated,false);assert.equal(candidate.officialGpa,null);assert.ok(Math.abs(candidate.students[0].candidateGpa-1.7)<1e-9);assert.equal(candidate.students[1].candidateGpa,null);assert.equal(candidate.students[2].candidateGpa,null);
+ assert.equal(annualReview.reviewCredits(reg.replace('s1\tmath','s1\trobotics'),cred).matches,false);
+ assert.throws(()=>annualReview.reviewCredits(reg,cred.replace('3.75','4')),/equal saved/);
+ assert.throws(()=>annualReview.reviewCredits(reg+'\n'+[schoolId,classNo,'s1','math','regular'].join('\t'),cred),/duplicate/);
+ assert.equal(annualReview.reviewCredits(reg.replace('s1\tmath\tregular','s1\tmath\textra'),cred).students[0].candidateGpa,null);
  const missing=prepareNebPrivateGradeLedger({...input,subjects:[subjects[0]],registeredSubjects:subjects,bySubject:new Map([['math',{components,entries}]])});
  assert.equal(missing.rows[1].at(-1),'Settings or Draft requires review');
 }
@@ -39,3 +49,5 @@ const sample=renderNebBlankGrade11Design();assert.equal(sample.layoutOnly,true);
 console.log('PASS NEB blank Grade XI reference and private student component sheet, no official GPA or print');
 
 console.log('PASS Grade 11/12 school-configured 1st/2nd/3rd terminal totals, indicative grades, absence, missing assignments and private sheet');
+
+console.log('PASS NEB incomplete Draft inventory and exact independent Excel registration/credit comparison, candidate GPA only, no official authorization');

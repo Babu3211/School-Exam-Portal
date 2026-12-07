@@ -537,6 +537,10 @@ try{
    [base+'/mark_settings/'+id,{...scope,id,active:true,components}],
    [base+'/class_mark_drafts/'+id,{...scope,format:'smss-v47-complete-class-draft-v1',state:'draft',settingsId:id,rosterCount:2,revision:1,updatedBy:userPrefix+'-admin',updatedAt:new Date(),entries:[{studentId,isAbsent:false,values:{theory:27,internal:10},totalObtained:37},{studentId:missingId,isAbsent:false,values:{theory:75,internal:25},totalObtained:100}]}]
   ]);
+  const missingSub='neb_missing_saved_draft',missingScope={...scope,subjectId:missingSub},missingSettingsId=klass+'_'+missingSub+'_final';
+  fixture.set(base+'/subjects/'+missingSub,{schoolId:sid,class:klass,active:true,name:'NEB Missing Saved Draft',creditHour:5,theoryFullMarks:75,practicalFullMarks:25});
+  fixture.set(base+'/mark_settings/'+missingSettingsId,{...missingScope,id:missingSettingsId,active:true,components});
+  fixture.set(base+'/subject_assignments/'+studentId+':'+missingSub,{schoolId:sid,class:klass,studentId,subjectId:missingSub});
   const termId=klass+'_'+sub+'_1st',termScope={...scope,examId:'1st'};
   const termParts=[{key:'participation',name:'Participation',fullMarks:4},{key:'project',name:'Project',fullMarks:16},{key:'exam',name:'Written',fullMarks:30}];
   fixture.set(base+'/mark_settings/'+termId,{...termScope,id:termId,active:true,components:termParts});
@@ -557,9 +561,14 @@ try{
     assert.equal(await p.locator('#reportSource').inputValue(),'nebPrivateDraft');
     await p.locator('#load').click();await wait(p,()=>!document.getElementById('ledgerArea').hidden);
     const rows=p.locator('#gradeOutput tbody tr');
-    assert.equal(await rows.count(),2);
-    assert.deepEqual(await rows.filter({hasText:'NEB Assigned Student'}).locator('td').allTextContents(),[studentId,'NEB Assigned Student','NEB Mathematics','27','75','D','10','25','C','D/C minimum met']);
+    assert.equal(await rows.count(),3);
+    assert.match(await rows.filter({hasText:'NEB Missing Saved Draft'}).textContent(),/Settings or Draft requires review/);
+    assert.deepEqual(await rows.filter({hasText:'NEB Mathematics'}).locator('td').allTextContents(),[studentId,'NEB Assigned Student','NEB Mathematics','27','75','D','10','25','C','D/C minimum met']);
     assert.match(await rows.filter({hasText:'NEB Missing Assignment'}).textContent(),/No assigned subjects/);
+    await p.locator('#nebCreditReview summary').click();
+    await p.locator('#nebRegistrationPaste').fill('School ID\\tClass\\tStudent ID\\tSubject ID\\tCredit Type\\n'+[sid,klass,studentId,sub,'regular'].join('\\t'));
+    await p.locator('#nebCreditPaste').fill('School ID\\tClass\\tSubject ID\\tTH Credit\\tIN Credit\\n'+[sid,klass,sub,'3.75','1.25'].join('\\t'));
+    await p.locator('#nebCompareCredits').click();await p.locator('#nebCreditOutput').filter({hasText:'Review blocked'}).waitFor({state:'visible'});
     assert.equal(await p.locator('#sheetArea').isVisible(),false);
     assert.equal(await p.locator('#exportExcel').isDisabled(),true);
     assert.equal(await p.locator('#printSheet').isDisabled(),true);
@@ -567,7 +576,8 @@ try{
     assert.equal(await p.locator('#gradeOutput').textContent(),'');
     assert.equal(await p.locator('#reportSource option[value="nebPrivateDraft"]').evaluate(o=>o.disabled),false);
     await p.locator('#load').click();await wait(p,()=>!document.getElementById('ledgerArea').hidden);
-    assert.deepEqual(await p.locator('#gradeOutput tbody tr').filter({hasText:'NEB Assigned Student'}).locator('td').allTextContents(),[studentId,'NEB Assigned Student','NEB Mathematics','Participation: 4 / 4; Project: 12 / 16; Written: 24 / 30','40','50','80','A','School term review only']);
+    assert.equal(await p.locator('#nebCreditReview').count(),0);
+    assert.deepEqual(await p.locator('#gradeOutput tbody tr').filter({hasText:'NEB Mathematics'}).locator('td').allTextContents(),[studentId,'NEB Assigned Student','NEB Mathematics','Participation: 4 / 4; Project: 12 / 16; Written: 24 / 30','40','50','80','A','School term review only']);
     assert.equal(await p.locator('#exportExcel').isDisabled(),true);
     await p.goto(origin+'/grade-sheet.html?schoolId='+sid);
     await wait(p,()=>!document.getElementById('login').disabled);

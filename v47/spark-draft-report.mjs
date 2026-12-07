@@ -48,7 +48,7 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
  // or Grade Sheet must never silently omit an active subject with no Settings.
  if(configuredMarks!==true&&nebPrivateGrade!==true&&scope.unconfiguredCount>0)throw Object.assign(Error('Incomplete active subject settings for grade report'),{code:'smss/report-settings-missing',missingSubjectCount:scope.unconfiguredCount});
  if(subjects.length>30)throw Error('Configured report exceeds 30 subjects');
- if(!subjects.length)throw Object.assign(Error('No active examination settings for selected class and term'),{code:'smss/report-settings-missing'});
+ if(!subjects.length&&nebPrivateGrade!==true)throw Object.assign(Error('No active examination settings for selected class and term'),{code:'smss/report-settings-missing'});
  onProgress('Checking '+subjects.length+' subject Drafts for '+roster.count+' students');
  const path=(...parts)=>api.doc(db,'schools',schoolId,...parts);
  const snapshot=await api.runTransaction(db,async tx=>{
@@ -61,12 +61,14 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
    const id=completeClassDraftId({classId:classNo,subjectId:subject.id,examId:term});
    const [current,settings,stored]=await Promise.all([tx.get(path('subjects',subject.id)),tx.get(path('mark_settings',id)),tx.get(path('class_mark_drafts',id))]);check();
    if(!current.exists()||!same({...current.data(),id:subject.id},subject))throw Error('Subject changed during report');
-   if(!settings.exists()||!stored.exists())throw Object.assign(Error('Missing settings or saved Draft for '+subject.name),{code:!settings.exists()?'smss/report-settings-missing':'smss/report-draft-missing',missingSubjectName:subject.name});
+   if(!settings.exists()||!stored.exists()&&nebPrivateGrade!==true)throw Object.assign(Error('Missing settings or saved Draft for '+subject.name),{code:!settings.exists()?'smss/report-settings-missing':'smss/report-draft-missing',missingSubjectName:subject.name});
    const config=settings.data();
    if(config.id!==id||config.active!==true)throw Error('Inactive or mismatched settings');
    const initial=scope.settings.find(s=>s.subjectId===subject.id);
    const currentConfig={id:config.id,schoolId:config.schoolId,classId:config.classId,subjectId:config.subjectId,examId:config.examId,active:config.active,components:config.components};
    if(!same(initial,currentConfig))throw Error('Settings changed during report; reload');
+   // Only an absent saved Draft may be omitted; malformed or stale existing data still fails closed.
+   if(!stored.exists()&&nebPrivateGrade===true)continue;
    const verified=verifyStoredCompleteClassDraft({schoolId,classId:classNo,subjectId:subject.id,examId:term,settings:{...config,settingsId:id},expectedStudentIds:expectedIds,stored:stored.data()});
    if(requireReviewed===true){
     const review=await tx.get(path('class_mark_draft_reviews',id,'revisions','r'+verified.revision));check();
@@ -88,6 +90,6 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
  const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,registeredSubjects,bySubject:snapshot.bySubject};
  const observedAfter=nebPrivateGrade===true?await readNebAssignmentInventory({db,api,auth,actor,schoolId,classId:classNo,assertCurrent:check}):null;
  if(observed&&!same(observed,observedAfter))throw Error('Student assignments changed during review');
- const result=nebPrivateGrade===true?prepareNebPrivateGradeLedger({...input,inventory:observed.inventory}):configuredMarks===true?prepareConfiguredMarksReview(input):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();
+ const result=nebPrivateGrade===true?prepareNebPrivateGradeLedger({...input,subjects:subjects.filter(s=>snapshot.bySubject.has(s.id)),inventory:observed.inventory}):configuredMarks===true?prepareConfiguredMarksReview(input):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();
  return Object.freeze({...result,unconfiguredSubjectCount:scope.unconfiguredCount,settingsSubjectScope:true,draftPreview:true,privateReviewedPreview:requireReviewed===true,publicationAllowed:false});
 }

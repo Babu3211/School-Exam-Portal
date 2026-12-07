@@ -3,11 +3,13 @@
 import {iemisGrade} from './iemis-ledger.js';
 import {renderNebPrivateComponentSheet} from './neb-grade-sheet-review.mjs';
 import {prepareConfiguredMarksReview} from './configured-marks-review.mjs';
+import {compareNebCreditRegistration} from './neb-credit-registration-review.mjs';
 const eq=(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
 const component=(c,key)=>c.key===key&&c.name.trim().toLowerCase()===key;
 export function prepareNebPrivateGradeLedger({schoolId,classNo,term,school,students,subjects,registeredSubjects=subjects,bySubject,inventory}){
  if(!['11','12'].includes(classNo)||!['1st','2nd','3rd','final'].includes(term)||inventory?.schoolId!==schoolId||inventory.classId!==classNo||inventory.registrationComplete!==false||inventory.gradeAuthorized!==false)throw Error('Upper secondary private Term assignment inventory required');
- prepareConfiguredMarksReview({schoolId,classNo,term,students,subjects,registeredSubjects,bySubject});
+ if(!Array.isArray(subjects)||!(bySubject instanceof Map)||subjects.length!==bySubject.size||!Array.isArray(students)||!students.length||students.some(s=>s.schoolId!==schoolId||s.class!==classNo||s.active!==true)||new Set(students.map(s=>s.id)).size!==students.length)throw Error('Invalid private Draft inventory');
+ if(subjects.length)prepareConfiguredMarksReview({schoolId,classNo,term,students,subjects,registeredSubjects,bySubject});
  const byId=new Map(subjects.map(s=>[s.id,s])),studentIds=students.map(s=>s.id);
  if(!Array.isArray(inventory.studentRows)||!eq(inventory.studentRows.map(r=>r.studentId),studentIds))throw Error('Assignment and Draft roster mismatch');
  const assigned=new Map(inventory.studentRows.map(r=>[r.studentId,r.subjectIds]));
@@ -51,7 +53,8 @@ export function prepareNebPrivateGradeLedger({schoolId,classNo,term,school,stude
    records.push({studentId:st.id,subjectId:id,minimum});
   }
  }
+ const reviewCredits=annual?(registrationText,creditText)=>compareNebCreditRegistration({schoolId,classId:classNo,inventory,subjects:registeredSubjects,bySubject,registrationText,creditText}):null;
  const safeStudents=students.map(s=>Object.freeze({id:s.id,nameEnglish:String(s.nameEnglish??s.name??s.id)}));
  const sheetFor=studentId=>{const student=safeStudents.find(s=>s.id===studentId);if(!student)throw Error('Student outside private review');return renderNebPrivateComponentSheet({school,classNo,term,student,rows:rows.filter(r=>r[0]===studentId)});};
- return Object.freeze({schoolId,classNo,term,headers,rows,students:safeStudents,printFor:sheetFor,rosterCount:students.length,subjectCount:subjects.length,recordedCount:records.length,nebPrivateGradePreview:true,registrationComplete:false,officialGpa:null,previewOnly:true,writeAuthorized:false,publicationAllowed:false});
+ return Object.freeze({schoolId,classNo,term,headers,rows,students:safeStudents,printFor:sheetFor,reviewCredits,rosterCount:students.length,subjectCount:subjects.length,recordedCount:records.length,nebPrivateGradePreview:true,registrationComplete:false,officialGpa:null,previewOnly:true,writeAuthorized:false,publicationAllowed:false});
 }
