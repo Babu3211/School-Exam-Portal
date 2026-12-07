@@ -1,0 +1,40 @@
+name: SMSS iOS IEMIS preview compilation
+on:
+  push:
+    branches: [feat/v46-mobile-iemis-connector]
+    paths:
+      - 'mobile-iemis-connector/ios/**'
+      - '.github/workflows/mobile-iemis-ios-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mobile-iemis-ios-preview
+  cancel-in-progress: true
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/feat/v46-mobile-iemis-connector'
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate isolated iOS simulator wrapper of SMSS
+        working-directory: android-app
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const p="capacitor.config.json",c=JSON.parse(fs.readFileSync(p)); if(c.appId!=="com.smss.examportal")throw Error("Unexpected app ID");c.appId+=".iemispreview";c.server={url:"https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app/",cleartext:false};fs.writeFileSync(p,JSON.stringify(c));'
+          npm install --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund @capacitor/ios@^7.4.0
+          npx cap add ios --packagemanager SPM
+          npx cap sync ios
+      - name: Register local native plugin in generated Xcode project
+        working-directory: android-app
+        run: |
+          gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
+          ruby ../mobile-iemis-connector/ios/patch-preview.rb
+      - name: Compile unsigned simulator app only
+        working-directory: android-app
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
