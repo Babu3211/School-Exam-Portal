@@ -2150,6 +2150,37 @@ try{
         assert.equal(saved.schoolId,school.sid);assert.equal(saved.classId,klass);assert.equal(saved.subjectId,subjectId);assert.equal(saved.examId,'1st');
         assert.deepEqual(saved.components,[{key:'assessment',name:'Assessment',fullMarks:full}]);
         console.log('PASS ECD–12 independent custom subject and Assessment Settings UI create: '+klass+' / '+school.sid);
+        if(klass==='12'){
+         const annualRef=db.doc('schools/'+school.sid+'/mark_settings/'+klass+'_'+subjectId+'_final');
+         assert.equal((await annualRef.get()).exists,false);
+         assert.equal(await settings.locator('#nebAnnualReference').isVisible(),false);
+         await settings.locator('#term').selectOption('final');
+         await settings.locator('#loadSetupSubjects').click();
+         await settings.locator('#subjectId option[value="'+subjectId+'"]').waitFor({state:'attached'});
+         await settings.locator('#loadSetupSubjects:enabled').waitFor({state:'visible'});
+         await settings.locator('#subjectId').selectOption(subjectId);
+         await settings.locator('#nebAnnualReference summary').click();
+         const codes=await settings.locator('#nebReferenceCode option').evaluateAll(options=>options.map(o=>o.value));
+         assert.ok(codes.includes('4281'));assert.ok(!codes.includes('4271'));
+         await settings.locator('#nebReferenceCode').selectOption('4281');
+         assert.match(await settings.locator('#nebReferenceSummary').textContent(),/TH 50 \/ IN 50; Credit Hours: 2.5 \+ 2.5 = 5/);
+         const before=await settings.locator('#newSettingsComponents').inputValue();
+         page.once('dialog',d=>d.dismiss());await settings.locator('#nebReferenceFill').click();
+         assert.equal(await settings.locator('#newSettingsComponents').inputValue(),before);
+         page.once('dialog',d=>d.accept());await settings.locator('#nebReferenceFill').click();
+         assert.equal(await settings.locator('#newSettingsComponents').inputValue(),'theory,Theory,50\ninternal,Internal,50');
+         assert.equal((await annualRef.get()).exists,false);
+         assert.deepEqual((await settingsRef.get()).data(),saved);
+         assert.deepEqual((await subjectRef.get()).data(),subject);
+         await settings.locator('#schoolClass').selectOption('11');
+         const c11=await settings.locator('#nebReferenceCode option').evaluateAll(options=>options.map(o=>o.value));
+         assert.ok(c11.includes('4271'));assert.ok(!c11.includes('4281'));
+         assert.equal(await settings.locator('#nebReferenceFill').isDisabled(),true);
+         assert.equal(await settings.locator('#newSettingsComponents').inputValue(),'');
+         await settings.locator('#schoolClass').selectOption('10');
+         assert.equal(await settings.locator('#nebAnnualReference').isVisible(),false);
+         console.log('PASS NEB Final reference in actual Settings UI: class codes, consent, no save, scope reset: '+school.sid);
+        }
        }finally{await settingsRef.delete();await subjectRef.delete();}
        await page.locator('#moduleWorkspaceHome').click();
        await page.locator('#verifiedSidebar a[href="./subjects.html"]').click();
