@@ -3,6 +3,7 @@
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {inflateRawSync} from 'node:zlib';
+import {observeMarkLoad} from './dom-load-observer.mjs';
 const expected='2ce868cb7539883c004f7de568a1468df60938ead5f15acdf6e67bab437bc893';
 const archivePath=new URL('../downloads/SMSS-IEMIS-V46-Inline-Preview-v1.7.0.zip',import.meta.url);
 function members(archive){
@@ -67,5 +68,30 @@ export function buildReaderSource(archive=readFileSync(archivePath)){
  if(c.nativeExamTerm)data.context.nativeExamTerm=c.nativeExamTerm;
  if(JSON.stringify(data).length>8*1024*1024)throw Error('Form size limit exceeded');
  return data;
+ })`;
+}
+
+// Build the observer from the same exact archive and the same context parser.
+// This is a factory for the trusted native host, not a script that installs
+// itself on the live page. Only the known Marks form is supported here.
+// Attendance/Class 5 require separately verified Load controls.
+export function buildMarkObserverSource(archive=readFileSync(archivePath)){
+ const files=members(archive);
+ const original=files['iemis-importer/content.js'],shared=files['iemis-importer/transfer.js'];
+ if(!original||!shared||!shared.includes('})(globalThis);'))throw Error('Observer source missing');
+ const scoped=shared.replace('})(globalThis);','})(scope);');
+ const context=between(original,'  function currentContext()','  function visibleControl(');
+ const mode=between(original,'  function pageMode()','  function syncModeUI()');
+ return `(function(){
+ 'use strict';
+ if(location.origin!=='https://emis.cehrd.gov.np'||window.top!==window)throw Error('Official top-level IEMIS page required');
+ const scope={};
+ ${scoped}
+ const transfer=scope.SmssIemisTransfer;
+ ${context}
+ ${mode}
+ const observe=${observeMarkLoad.toString()};
+ const checkedContext=()=>{if(pageMode()!=='marks')throw Error('Marks observation only');return currentContext();};
+ return observe(document,checkedContext,()=>location.pathname+location.search+location.hash);
  })`;
 }
