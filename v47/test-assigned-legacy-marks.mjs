@@ -56,3 +56,45 @@ console.log('PASS Admin and Teacher original marks reject ambiguous absence indi
  rows=[mark];
  console.log('PASS bilingual historical subject names retain exact scoped subject ID and original marks');
 }
+
+
+// Original marks must retain exact ordering and score values even when
+// independent student document reads resolve out of order.
+{
+ role='school_admin';active=true;stale=false;
+ rows=Array.from({length:17},(_,i)=>({...mark,studentId:'s'+(i+1)}));
+ let inFlight=0,peak=0,reads=0;
+ const slowApi={...api,getDocFromServer:async p=>{
+  if(!p.startsWith(root+'/students/'))return api.getDocFromServer(p);
+  const id=p.split('/').pop();reads++;inFlight++;peak=Math.max(peak,inFlight);
+  try{
+   await new Promise(resolve=>setTimeout(resolve,18-Number(id.slice(1))));
+   return doc(id,{schoolId,name:'Synthetic '+id});
+  }finally{inFlight--}
+ }};
+ const loaded=await loadAdminLegacyMarks({...adminArgs,api:slowApi});
+ assert.equal(reads,17);
+ assert.equal(peak,8);
+ assert.deepEqual(loaded.rows.map(r=>r.studentId),rows.map(r=>r.studentId));
+ assert.ok(loaded.rows.every(r=>r.totalObtained===15&&r.scores[0].obtained===0));
+ assert.equal(loaded.publicationAllowed,false);
+ // No teacher assignment check is removed and teacher reads stay sequential.
+ role='teacher';peak=0;reads=0;
+ await loadAssignedLegacyMarks({...args,api:slowApi});
+ assert.equal(peak,1);assert.equal(reads,17);
+ role='school_admin';
+ // A foreign student still blocks the entire historical load.
+ const foreignApi={...slowApi,getDocFromServer:async p=>p===root+'/students/s9'?doc('s9',{schoolId:'99999'}):slowApi.getDocFromServer(p)};
+ await assert.rejects(loadAdminLegacyMarks({...adminArgs,api:foreignApi}),/Original student identity unavailable/);
+ // Let already-started read-only requests settle before the next test.
+ while(inFlight)await new Promise(resolve=>setTimeout(resolve,1));
+ const staleApi={...slowApi,getDocFromServer:async p=>{
+  const d=await slowApi.getDocFromServer(p);
+  if(p===root+'/students/s9')stale=true;
+  return d;
+ }};
+ await assert.rejects(loadAdminLegacyMarks({...adminArgs,api:staleApi}),/Stale/);
+ while(inFlight)await new Promise(resolve=>setTimeout(resolve,1));
+ stale=false;rows=[mark];
+ console.log('PASS bounded Admin history reads: 17 fresh reads, max 8 concurrent, exact order and values, Teacher sequential, foreign and stale scope denied');
+}
