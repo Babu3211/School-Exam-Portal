@@ -45,6 +45,7 @@ jobs:
           npm run test:v47:marks-complete
           npm run test:v47:marks-save
           node v47/test-class-marks-grid-paste.mjs
+          node v47/test-neb-upper-secondary-review.mjs
           node v47/test-assigned-legacy-marks.mjs
           node v47/test-parallel-workspace-loads.mjs
           node v47/test-attendance-roster-scope.mjs
