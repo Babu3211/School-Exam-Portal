@@ -2109,6 +2109,51 @@ try{
       await page.locator('#verifiedSidebar a[href="./subjects.html"]').click();
       await view.locator('#catalogWork').waitFor({state:'visible'});
       await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
+      // The shared class catalogue must span ECD through 12, including
+      // independent non-IEMIS class settings. Exercise real create-only UI
+      // transactions with temporary emulator fixtures, not live school data.
+      assert.deepEqual(await view.locator('#catalogClass option').allTextContents(),['ECD','LKG','UKG',...Array.from({length:12},(_,i)=>String(i+1))]);
+      for(const [klass,subjectId,subjectName,full] of [['ECD','browser_ecd_scope','Play and Exploration',17],['12','browser_grade12_scope','Advanced Robotics',83]]){
+       const subjectRef=db.doc('schools/'+school.sid+'/subjects/'+subjectId);
+       const settingsRef=db.doc('schools/'+school.sid+'/mark_settings/'+klass+'_'+subjectId+'_1st');
+       assert.equal((await subjectRef.get()).exists,false);
+       assert.equal((await settingsRef.get()).exists,false);
+       try{
+        await view.locator('#catalogClass').selectOption(klass);
+        await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
+        assert.equal(await view.locator('#schoolClass').inputValue(),klass);
+        await view.locator('#subjectId').fill(subjectId);
+        await view.locator('#subjectName').fill(subjectName);
+        await view.locator('#creditHour').fill('1');
+        await view.locator('#theoryFullMarks').fill(String(full));
+        await view.locator('#practicalFullMarks').fill('0');
+        await view.locator('#save').click();
+        await view.locator('#catalogRows tr').filter({hasText:subjectName}).waitFor({state:'visible'});
+        const subject=(await subjectRef.get()).data();
+        assert.equal(subject.schoolId,school.sid);assert.equal(subject.class,klass);assert.equal(subject.theoryFullMarks,full);
+        await view.locator('#subjectAssessmentSettingsLink').click();
+        const settings=page.locator('#nativeMarksEntry');
+        await settings.locator('#work').waitFor({state:'visible'});
+        assert.equal(await settings.locator('#schoolClass').inputValue(),klass);
+        await settings.locator('#term').selectOption('1st');
+        await settings.locator('#loadSetupSubjects').click();
+        await settings.locator('#subjectId option[value="'+subjectId+'"]').waitFor({state:'attached'});
+        await settings.locator('#loadSetupSubjects:enabled').waitFor({state:'visible'});
+        await settings.locator('#subjectId').selectOption(subjectId);
+        await settings.locator('#newSettingsComponents').fill('assessment,Assessment,'+full);
+        page.once('dialog',dialog=>dialog.accept());
+        await settings.locator('#createExamSettings').click();
+        await settings.locator('#settingsCreateResult').filter({hasText:'Settings created.'}).waitFor({state:'visible'});
+        const saved=(await settingsRef.get()).data();
+        assert.equal(saved.schoolId,school.sid);assert.equal(saved.classId,klass);assert.equal(saved.subjectId,subjectId);assert.equal(saved.examId,'1st');
+        assert.deepEqual(saved.components,[{key:'assessment',name:'Assessment',fullMarks:full}]);
+        console.log('PASS ECD–12 independent custom subject and Assessment Settings UI create: '+klass+' / '+school.sid);
+       }finally{await settingsRef.delete();await subjectRef.delete();}
+       await page.locator('#moduleWorkspaceHome').click();
+       await page.locator('#verifiedSidebar a[href="./subjects.html"]').click();
+       await view.locator('#catalogWork').waitFor({state:'visible'});
+       await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
+      }
       const assignmentPattern='**/assignments.html?schoolId=*';
       await page.route(assignmentPattern,deny);
       try{
