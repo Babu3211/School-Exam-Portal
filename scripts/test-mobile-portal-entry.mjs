@@ -5,9 +5,9 @@ import {mountPortalMobileEntry,mobileCapability,useMobileWorkspace,PREVIEW_ORIGI
 const html=readFileSync('index.html','utf8'),sw=readFileSync('sw.js','utf8');
 assert.equal((html.match(/data-page="iemis-importer"/g)||[]).length,1);
 assert.match(html,/mountPortalMobileEntry\(root,\{authorized:\(\)=>rolePageAllowed\("iemis-importer"\),session:\(\)=>auth.currentUser\}\)/);
-assert.match(html,/return \(\)=>\{nativeReview\(\);manual\(\);mobileSource\(\);mobile\(\);desktop\(\);\}/);
+assert.match(html,/return \(\)=>\{nativeReview\(\);manual\(\);mobileSource\(\);mobile\(\);\}/);
 assert.match(html,/if\(page==="iemis-importer"\)return !!auth.currentUser&&isAdmin\(\)&&currentUserRole\?\.active===true/);
-assert.match(sw,/portal-entry\.mjs\?v=6/);
+assert.match(sw,/portal-entry\.mjs\?v=8/);
 const make=()=>new JSDOM('<main id="root"><button id="existing">Desktop Extension</button></main>',{url:PREVIEW_ORIGIN});
 const env=(platform='android',origin=PREVIEW_ORIGIN,available=true)=>({location:{origin},navigator:{userAgent:'Android'},Capacitor:{getPlatform:()=>platform,isNativePlatform:()=>true,isPluginAvailable:()=>available,Plugins:{SmssIemisBrowser:{open:async()=>{opens++}}}}});
 let opens=0;
@@ -187,9 +187,9 @@ console.log('PASS: iPhone PWA scoped manual paste, revalidated Copy Table, nativ
 assert.equal(useMobileWorkspace({location:{origin:PREVIEW_ORIGIN},navigator:{userAgent:'iPhone'}}),true);
 assert.equal(useMobileWorkspace({location:{origin:PREVIEW_ORIGIN},navigator:{userAgent:'Windows Chrome'}}),false);
 assert.equal(useMobileWorkspace({location:{origin:'https://exam-portal-smss-95016.web.app'},navigator:{userAgent:'iPhone'}}),false);
-assert.match(html,/if\(mobileOnly\)root\.replaceChildren\(\);const desktop=mobileOnly\?\(\)=>\{\}:mountV46DesktopImporter\(\)/);
+assert.match(html,/if\(page==="iemis-importer"\)return mountV46DesktopImporter\(\);const mobileOnly=useMobileWorkspace\(window,true\)/);
 assert.match(html,/manual-workbook\.mjs\?v=7/);
-assert.match(html,/portal-entry\.mjs\?v=6/);
+assert.match(html,/portal-entry\.mjs\?v=8/);
 console.log('PASS: isolated mobile-only workspace, desktop preservation, new cache-busting imports.');
 
 import {fetchMobileSavedSource,mountMobileSavedExport} from '../mobile-iemis-connector/manual-workbook.mjs';
@@ -211,3 +211,11 @@ await srcFetch.onclick();assert(!srcDownload.disabled);assert.match(srcPanel.tex
 await srcPrepare.onclick();assert(!srcCopy.disabled);assert.equal(parseScopedPaste(T,srcPanel.querySelector('textarea').value).workbook.rows[0][4],'4');
 srcClear.onclick();assert(srcDownload.disabled);assert.equal(srcPanel.querySelector('textarea').value,'');disposeSource();
 console.log('PASS: source-only mobile fetch without Desktop workbook, scope and subject rejection, copy and clear.');
+
+const menuDoc=new JSDOM(html).window.document,importerMenu=menuDoc.querySelector('#iemisImporterMenu');
+assert.deepEqual([...importerMenu.querySelectorAll('[data-page]')].map(b=>[b.dataset.page,b.textContent.trim()]),[['iemis-importer','Desktop Extension'],['iemis-mobile','Mobile Connector']]);
+assert.match(html,/if\(page==="iemis-mobile"\)return rolePageAllowed\("iemis-importer"\)&&location.origin===/);
+assert.match(html,/window.disposeInlineImporter=window.mountV46InlineImporter\(p\)/);
+assert.equal(useMobileWorkspace({location:{origin:PREVIEW_ORIGIN},navigator:{userAgent:'Windows Chrome'}},true),true);
+assert.equal(useMobileWorkspace({location:{origin:'https://exam-portal-smss-95016.web.app'},navigator:{userAgent:'iPhone'}},true),false);
+console.log('PASS: two explicit IEMIS submenus, inline selection, admin and preview guards, independent cleanup.');
