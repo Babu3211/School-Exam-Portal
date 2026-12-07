@@ -60,10 +60,10 @@ assert.ok(start>0&&end>start);
 function persistence({failBatch=0,confirm=true,allowed=true,initial=new Map()}={}){
  const saved=new Map(initial);let batches=0,writes=0;
  const students=entries.map(e=>({...e.student,class:'1',section:'A'}));
- const dependencies={roleHas:()=>false,iemisEntryContext:()=> 'context',auth:{currentUser:{uid:'teacher-test'}},marksStudents:students,iemisEntryAllowed:()=>allowed,crypto:globalThis.crypto,TextEncoder,doc:(_db,_collection,id)=>({id}),db:null,currentSchoolSettings:{academicYear:'2083'},smssExamTermKey:()=> 'first',smssTermLabel:()=> 'First Term',window:{confirm:()=>confirm},iemisEntryBatches,runTransaction:async(_db,fn)=>{batches++;if(batches===failBatch)throw new Error('Synthetic transaction failure');const pending=[];await fn({get:async ref=>({exists:()=>saved.has(ref.id),data:()=>saved.get(ref.id)}),set:(ref,data)=>pending.push([ref.id,data]),update:(ref,data)=>pending.push([ref.id,{...saved.get(ref.id),...data}])});for(const [id,data] of pending){saved.set(id,data);writes++;}},serverTimestamp:()=>({seconds:1,nanoseconds:0}),getDoc:async ref=>({id:ref.id,exists:()=>saved.has(ref.id),data:()=>saved.get(ref.id)}),existingMarks:[],writeAuditLog:async()=>true,markVersion:r=>JSON.stringify(r?.scores),safeNoticeError:e=>e.message};
+ const dependencies={roleHas:()=>false,iemisEntryContext:()=> 'context',auth:{currentUser:{uid:'teacher-test'}},marksStudents:students,iemisEntryAllowed:()=>allowed,crypto:globalThis.crypto,TextEncoder,doc:(_db,_collection,id)=>({id}),db:null,currentSchoolSettings:{academicYear:'2083'},smssExamTermKey:()=> 'first',smssTermLabel:()=> 'First Term',window:{confirm:()=>confirm},iemisEntryBatches,runTransaction:async(_db,fn)=>{batches++;if(batches===failBatch)throw new Error('Synthetic transaction failure');const pending=[];await fn({get:async ref=>({exists:()=>saved.has(ref.id),data:()=>saved.get(ref.id)}),set:(ref,data)=>pending.push([ref.id,data]),update:(ref,data)=>pending.push([ref.id,{...saved.get(ref.id),...data}])});for(const [id,data] of pending){saved.set(id,data);writes++;}},serverTimestamp:()=>({seconds:1,nanoseconds:0}),getDocFromServer:async ref=>({id:ref.id,exists:()=>saved.has(ref.id),data:()=>saved.get(ref.id)}),existingMarks:[],writeAuditLog:async()=>true,markVersion:r=>JSON.stringify(r?.scores),safeNoticeError:e=>e.message};
  const save=new Function(...Object.keys(dependencies),html.slice(start,end)+';return saveIemisEntryRecords;')(...Object.values(dependencies));
  const plans=entries.map((entry,i)=>({key:entry.key,student:students[i],subject:'Nepali',old:null,data:iemisEntryValues(iemisEntrySchema(1,'first'),{values:{count:'3',obtained:'10'},isAbsent:false})}));
- return {save,plans,saved,counts:()=>({batches,writes})};
+ return {save,plans,saved,cache:dependencies.existingMarks,counts:()=>({batches,writes})};
 }
 const success=persistence();const result=await success.save(success.plans,'context',{id:'exam-test',academicYear:'2083'},'1','teacher-test');assert.equal(result.savedKeys.length,23);assert.equal(success.counts().batches,3);assert.equal(success.saved.size,23);
 const denied=persistence({allowed:false});await assert.rejects(()=>denied.save(denied.plans,'context',{id:'exam-test'},'1','teacher-test'),/अनुमति/);assert.equal(denied.counts().writes,0);
@@ -114,3 +114,35 @@ for(const term of ['first','second','annual']){
  assert.deepEqual(scores,snapshot);
 }
 console.log('Single-subject editor recognizes original IX/X Computer assessment limits.');
+
+
+// Saved marks must remain editable without changing their original Firestore
+// identity, even when the displayed class uses a different spelling.
+const original={studentId:entries[0].student.id,examId:'exam-test',className:'कक्षा १',subject:'नेपाली',section:'A',academicYear:'2083',termKey:'first',termName:'First Terminal',createdAt:{seconds:0,nanoseconds:0},createdBy:'original-teacher',...iemisEntryValues(iemisEntrySchema(1,'first'),{values:{count:'3',obtained:'10'},isAbsent:false})};
+const repeat=persistence({initial:new Map([['old-existing',structuredClone(original)]])});
+const plan=repeat.plans[0];plan.old={id:'old-existing',...structuredClone(original)};
+plan.data=iemisEntryValues(iemisEntrySchema(1,'first'),{values:{count:'3',obtained:'11'},isAbsent:false});
+await repeat.save([plan],'context',{id:'exam-test',academicYear:'2083',termName:'First Term'},'Class 1','teacher-test');
+let edited=repeat.saved.get('old-existing');
+assert.equal(edited.totalObtained,11);
+for(const key of ['studentId','examId','className','subject','section','academicYear','termKey','termName','createdAt','createdBy','totalFullMarks'])assert.deepEqual(edited[key],original[key],'Preserve '+key);
+assert.equal(repeat.saved.size,1);
+assert.equal(repeat.cache[0].totalObtained,11,'Server refresh supplies the latest record for another edit');
+plan.old=repeat.cache[0];
+plan.data=iemisEntryValues(iemisEntrySchema(1,'first'),{values:{count:'3',obtained:'9'},isAbsent:false});
+await repeat.save([plan],'context',{id:'exam-test',academicYear:'2083'},'Class 1','teacher-test');
+assert.equal(repeat.saved.get('old-existing').totalObtained,9);
+assert.equal(repeat.saved.size,1);
+assert.equal(repeat.counts().writes,2);
+assert.equal(repeat.cache[0].totalObtained,9);
+const moved=persistence({initial:new Map([['old-existing',original]])});
+moved.plans[0].old={id:'old-existing',...original,section:'B'};
+await assert.rejects(()=>moved.save([moved.plans[0]],'context',{id:'exam-test'},'1','teacher-test'),/Section/);
+assert.equal(moved.counts().writes,0);
+const readDedup=html.match(/existingMarks=\[\.\.\.new Map\(st\.docs\.map\(d=>\[d\.id,\{\.\.\.d\.data\(\),id:d\.id\}\]\)\)\.values\(\)\];/);
+assert.ok(readDedup,'Deduplicate overlapping assignment queries by document ID');
+const dedup=new Function('st','let existingMarks;'+readDedup[0]+'return existingMarks;');
+const fakeDoc=id=>({id,data:()=>({...original})});
+assert.equal(dedup({docs:[fakeDoc('a'),fakeDoc('a'),fakeDoc('b')]}).length,2,'Actual duplicate documents are not silently merged');
+assert.ok(html.includes("batch.update(doc(db,'marks',old.id),{scores,totalFullMarks,totalObtained,assessmentType,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid})"),'Original single-subject editor also preserves identity');
+console.log('Saved marks re-edit twice, original identity/creator preservation, section protection, authoritative refresh and overlapping assignment document deduplication passed.');
