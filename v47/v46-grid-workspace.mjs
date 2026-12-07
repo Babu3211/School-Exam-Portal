@@ -7,6 +7,7 @@ import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
 import {loadDisplayClassRoster} from './draft-roster-source.mjs';
 import {readElectiveSubjectRoster,selectSubjectDraftRoster,subjectDraftLoadedContext} from './elective-roster-display.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
+import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
@@ -183,13 +184,21 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    const snapshot=snap.data();
    const verified=verifyStoredCompleteClassDraft({...scope.context,settings:scope.settings,expectedStudentIds:scope.studentIds,stored:snapshot});
    if(verified.revision!==revision)throw Error('Saved Draft revision changed; reload');
-   // Match each visible grid draft to the exact stored subject before consent.
-   const byId=new Map(verified.entries.map(row=>[row.studentId,row]));
+   // Use the same strict Settings validator as Save: decimal spelling is not
+   // a changed mark. Blank, out-of-range, malformed or changed values still fail.
+   const localRows=[];
    for(let i=0;i<current.options.students.length;i++){
     const st=current.options.students[i];if(!scope.studentIds.includes(st.id))continue;
-    const stored=byId.get(st.id),local=current.draft(i,j);
-    if(!stored||local.dirty||stored.isAbsent!==local.isAbsent||(!stored.isAbsent&&scope.schema.filter(x=>!x.readonly).some(x=>String(stored.values[x.storageKey])!==String(local.values[x.key]))))throw Error('Displayed marks differ from saved revision; reload');
+    const local=current.draft(i,j);
+    if(local.dirty)throw Error('Displayed marks differ from saved revision; reload');
+    localRows.push(local.isAbsent?{studentId:st.id,isAbsent:true}:{studentId:st.id,isAbsent:false,values:Object.fromEntries(scope.schema.filter(x=>!x.readonly).map(x=>[x.storageKey,local.values[x.key]]))});
    }
+   const normalized=inspectConfiguredClassMarks({...scope.context,settings:scope.settings,expectedStudentIds:scope.studentIds,drafts:localRows});
+   const byId=new Map(verified.entries.map(row=>[row.studentId,row]));
+   if(!normalized.complete||normalized.ready.length!==verified.rosterCount||normalized.ready.some(local=>{
+    const stored=byId.get(local.studentId);
+    return !stored||stored.isAbsent!==local.isAbsent||(!local.isAbsent&&normalized.components.some(c=>stored.values[c.key]!==local.values[c.key]));
+   }))throw Error('Displayed marks differ from saved revision; reload');
    check();
    if(!window.confirm(scope.name+' — Revision '+revision+', '+verified.rosterCount+' विद्यार्थीको सुरक्षित निजी समीक्षा पुष्टि गर्ने? आधिकारिक अङ्क प्रकाशन हुँदैन।')){reviewStatus.textContent='निजी समीक्षा रद्द भयो।';return}
    check();const args={db,api,auth,actor,...scope.context,expectedRevision:revision,assertCurrent:check};

@@ -1727,13 +1727,22 @@ try{
      await gridScore.fill('');
      await marks.locator('#v46GridSave').click();
      assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Incomplete grid must not save');
-     await gridScore.fill(edited);
+     // Keep a different but numerically identical spelling in the grid
+     // after Save; Review must not require a reload just for normalization.
+     await gridScore.fill(edited+'.0');
+     assert.equal(await gridScore.inputValue(),edited+'.0');
      page.once('dialog',d=>d.accept());
      await marks.locator('#v46GridSave').click();
      await marks.locator('#v46GridStatus').filter({hasText:'सुरक्षित भयो'}).waitFor({state:'visible'});
      const persisted=(await gridDraftRef.get()).data();
      assert.equal(persisted.revision,(gridBefore?.revision??0)+1);
      assert.equal(persisted.entries[0].values.got,Number(edited));
+     assert.equal(await marks.locator('#v46GridReview').isEnabled(),true);
+     page.once('dialog',d=>d.dismiss());
+     await marks.locator('#v46GridReview').click();
+     await marks.locator('#v46GridReviewStatus').filter({hasText:'निजी समीक्षा रद्द भयो'}).waitFor({state:'visible'});
+     assert.deepEqual((await gridReviewRef.get()).data(),gridReviewBefore,'Normalized review cancel must not write');
+     console.log('PASS immediate saved decimal spelling review without reload: '+school.sid);
      await marks.locator('#v46GridLoad').click();
      await gridScore.waitFor({state:'visible'});
      assert.equal(await gridScore.inputValue(),edited);

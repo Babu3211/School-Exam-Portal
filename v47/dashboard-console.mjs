@@ -49,6 +49,8 @@ const foregroundStatsGate=createForegroundStatsGate();
    Child modules keep their own Firebase session, authorization, and write gates.
    No new browser storage, role, credential, or publication permission is introduced. */
 let workspaceFrame=null,workspaceDestination=null,workspaceMember=null,workspaceTimer=null,workspaceResizeCleanup=null,workspaceNativeDispose=null;
+// One-use display hint for the authorized Subject Settings route only.
+const classNavigationHints=new WeakMap();
 const workspace=$('moduleWorkspace');
 function closeWorkspace({scroll=false}={}){
  navigationRequest++;
@@ -198,7 +200,11 @@ function showWorkspace(destination,link,member,{authorization}={}){
    if(!isCurrent())return;
    const selected=workspaceLinkForURL(next,member);
    if(!selected){$('moduleWorkspaceStatus').textContent='यो कार्यक्षेत्र खोल्ने अनुमति छैन।';return;}
-   selected.click();
+   const klass=next.searchParams.get('classId');
+   if(member.role==='school_admin'&&destination.pathname.endsWith('/subjects.html')&&next.pathname.endsWith('/marks-entry.html')&&next.hash==='#settingsCreateArea'&&/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test(klass??'')){
+    classNavigationHints.set(selected,klass);
+   }
+   try{selected.click();}finally{classNavigationHints.delete(selected);}
   }});
   $('moduleWorkspaceStatus').textContent='';
   window.scrollTo(0,0);return;
@@ -669,6 +675,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventListener('click',async event=>{
  event.preventDefault();
+ const initialClass=classNavigationHints.get(link);classNavigationHints.delete(link);
  if(link.hasAttribute('data-post-release'))return;
  if(!verified){message('पहिले विद्यालयको Login प्रमाणित गर्नुहोस्।');return}
  if(!modulePermitted(verified,link)){message(link.dataset.requiredRole==='teacher'?'यो सुविधा तोकिएको शिक्षकको खाताबाट मात्र खोल्न मिल्छ।':'यो Module खोल्न School Admin अनुमति आवश्यक छ।');return}
@@ -683,6 +690,7 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
   if(current.role==='teacher'&&nativeDestination.origin===location.origin&&nativeDestination.pathname.endsWith('/marks-entry.html')&&!nativeDestination.hash)nativeDestination.pathname=nativeDestination.pathname.replace(/marks-entry\.html$/,'teacher-assigned-class.html');
   if(nativeDestination.origin===location.origin&&NATIVE_ROUTES.has(nativeDestination.pathname)){
    nativeDestination.searchParams.set('schoolId',current.schoolId);
+   if(initialClass&&current.role==='school_admin'&&nativeDestination.pathname.endsWith('/marks-entry.html')&&nativeDestination.hash==='#settingsCreateArea')nativeDestination.searchParams.set('classId',initialClass);
    // Render the static native route in the same click; authorize its data
    // separately. No school records are requested until both guards pass.
    const authorization=new Promise(resolve=>{finishNative=resolve});
