@@ -105,6 +105,8 @@ jobs:
           grep -Fq 'smss-v46-inline-request' iemis-inline-importer.js
           test -f mobile-iemis-connector/portal-entry.mjs
           test -f mobile-iemis-connector/portal-session.mjs
+          test -f mobile-iemis-connector/manual-workbook.mjs
+          grep -Fq 'mountManualWorkbook(root' index.html
           echo '2ce868cb7539883c004f7de568a1468df60938ead5f15acdf6e67bab437bc893  downloads/SMSS-IEMIS-V46-Inline-Preview-v1.7.0.zip' | sha256sum -c -
       - name: Deploy Hosting preview only (no live Hosting or Firestore rules)
         id: preview
@@ -122,7 +124,7 @@ jobs:
           set -euo pipefail
           expected='https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app'
           test "${DEPLOYED_URL%/}" = "$expected"
-          for file in index.html iemis-inline-importer.js iemis-direct-saved-marks.js iemis-direct-attendance.js sw.js mobile-iemis-connector/portal-entry.mjs mobile-iemis-connector/portal-session.mjs downloads/SMSS-IEMIS-V46-Inline-Preview-v1.7.0.zip; do
+          for file in index.html iemis-inline-importer.js iemis-direct-saved-marks.js iemis-direct-attendance.js sw.js mobile-iemis-connector/portal-entry.mjs mobile-iemis-connector/portal-session.mjs mobile-iemis-connector/manual-workbook.mjs mobile-iemis-connector/preview.mjs downloads/SMSS-IEMIS-V46-Inline-Preview-v1.7.0.zip; do
             resource="$file"
             if [ "$file" = index.html ]; then resource=''; fi
             served="$(mktemp)"
