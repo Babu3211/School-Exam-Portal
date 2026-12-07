@@ -28,3 +28,25 @@ xml=xml.sub(/customClass="SmssBridgeViewController"[^>]*customModule="Capacitor"
 File.write(story,xml)
 project.save
 puts 'SMSS iOS preview plugin registered'
+
+# A separate logic-test bundle includes the same reader source and assets.
+# It does not launch the Capacitor app or access the live portal.
+test_group=project.main_group.new_group('IemisRuntimeTests','IemisRuntimeTests')
+FileUtils.mkdir_p('ios/App/IemisRuntimeTests')
+FileUtils.cp('../mobile-iemis-connector/ios/tests/IemisRuntimeTests.swift','ios/App/IemisRuntimeTests/IemisRuntimeTests.swift')
+test_target=project.new_target(:unit_test_bundle,'IemisRuntimeTests',:ios,'15.0')
+test_target.add_file_references([test_group.new_file('IemisRuntimeTests.swift'),group.files.find { |f| f.path=='ConnectorBrowser.swift' }])
+[ref,observer_ref].each { |file| test_target.resources_build_phase.add_file_reference(file) }
+test_target.build_configurations.each do |config|
+  config.build_settings['PRODUCT_BUNDLE_IDENTIFIER']='com.smss.examportal.iemispreview.runtimeTests'
+  config.build_settings['GENERATE_INFOPLIST_FILE']='YES'
+  config.build_settings['SWIFT_VERSION']='5.0'
+  config.build_settings['CODE_SIGNING_ALLOWED']='NO'
+  config.build_settings['TARGETED_DEVICE_FAMILY']='1,2'
+end
+project.save
+scheme=Xcodeproj::XCScheme.new
+scheme.add_build_target(test_target)
+scheme.add_test_target(test_target)
+scheme.save_as(project.path,'SMSSIEMISRuntime',true)
+puts 'Offline iOS runtime test scheme registered'

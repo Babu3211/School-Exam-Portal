@@ -52,3 +52,6 @@ The pilot is permitted only as a read-only test on the existing preview channel.
 
 ## Special-form review candidate (offline)
 The shared snapshot review now accepts attendance and separate Class 5 Final with the existing term, ID and full-mark rules. A special-form observer factory is available for synthetic fixture testing, but the bundled native observer and live pilot UI remain marks-only. The actual Load button and table lifecycle for these two forms must be verified in an authorized IEMIS session before enabling their native capture. No write or Save path is included.
+
+## iOS simulator runtime verification
+The separate SMSSIEMISRuntime logic test target uses Apple's WKWebView simulated request API with fictional HTML and a restrictive Content Security Policy. It compiles the same ConnectorBrowser and bundles the exact reader/observer, tests the scope and navigation guards, and rejects capture without a user Load. It does not establish live IEMIS compatibility, install a signed iPhone app, or test a real school. The native special forms remain disabled pending authorized live verification.

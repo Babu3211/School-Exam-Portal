@@ -21,12 +21,14 @@ final class ConnectorBrowser: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
     let site: Site
     let webView: WKWebView
+    private let resourceBundle: Bundle
     private var generation = 0
     private var ready = false
     private var pending: WKNavigation?
     private var observerKey: String?
-    init(site: Site) {
+    init(site: Site, resourceBundle: Bundle = .main) {
         self.site = site
+        self.resourceBundle = resourceBundle
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
@@ -90,7 +92,7 @@ final class ConnectorBrowser: NSObject, WKNavigationDelegate, WKUIDelegate {
         guard site == .iemis, before.ready,
               observation["loadConfirmed"] as? Bool == true,
               let expected = observation["context"] as? [String: Any],
-              let url = Bundle.main.url(forResource: "smss-iemis-reader", withExtension: "js"),
+              let url = resourceBundle.url(forResource: "smss-iemis-reader", withExtension: "js"),
               let source = try? String(contentsOf: url, encoding: .utf8),
               source.utf8.count <= 1024 * 1024 else {
             completion(nil, "Verified IEMIS Load and bundled reader required")
@@ -120,7 +122,7 @@ final class ConnectorBrowser: NSObject, WKNavigationDelegate, WKUIDelegate {
         }
     }
     private func asset(_ name: String) -> String? {
-        guard let url=Bundle.main.url(forResource:name,withExtension:"js"),
+        guard let url=resourceBundle.url(forResource:name,withExtension:"js"),
               let source=try? String(contentsOf:url,encoding:.utf8),
               source.utf8.count<=1024*1024 else { return nil }
         return source
