@@ -2204,6 +2204,53 @@ try{
   }finally{await context.close()}
  }
 
+
+ // Reuse the real native Attendance workspace with a confirmed calendar.
+ // Only synthetic emulator records, no IEMIS website or production access.
+ {
+  const sid=schools[0].sid,base='schools/'+sid,student=db.doc(base+'/students/s1'),before=await student.get();
+  const days=['2026-04-20','2026-04-21'];
+  const rows=days.map(date=>db.doc(base+'/attendance/'+date+'_s1'));
+  const previous=await Promise.all(rows.map(ref=>ref.get()));
+  const a=await newSession(),v=await newSession();
+  const request={mode:'attendance',examTerm:'first',context:{schoolCode:sid,year:'2083',className:'Class 1',term:'Attendance / Term',section:'All'},columns:[{subject:'Attendance',label:'Present Days(20)'}]};
+  const ask=(page,req)=>page.evaluate(async req=>{try{return {ok:true,data:await window.__SMSS_IEMIS_READ_SAVED_V1__(req)}}catch(e){return {ok:false,error:String(e.message)}}},req);
+  try{
+   await student.update({studentIemisId:'000123'});
+   for(let i=0;i<rows.length;i++)await rows[i].set({schoolId:sid,class:'1',date:days[i],studentId:'s1',present:i===0});
+   for(const [session,user] of [[a,'alpha-admin'],[v,'alpha-viewer']]){
+    await login(session.page,sid,user);
+    await session.page.locator('.quick-action[href="./attendance.html"]').first().click();
+    const view=session.page.locator('#nativeAttendance');
+    await view.locator('#work').waitFor({state:'visible'});
+    if(user==='alpha-viewer'){
+     assert.equal((await ask(session.page,request)).ok,false);
+    }else{
+     assert.equal((await ask(session.page,{...request,context:{...request.context,schoolCode:schools[1].sid}})).ok,false);
+     const pending=await ask(session.page,request);assert.equal(pending.ok,false);assert.match(pending.error,/Attendance Sync Calendar/);
+     const panel=session.page.locator('#smss-iemis-calendar-panel');
+     await panel.locator('textarea').fill(days.join('\n'));await panel.locator('input[type="checkbox"]').check();
+     await panel.getByRole('button',{name:'Save Calendar'}).click();
+     await panel.getByText('Calendar सुरक्षित भयो। IEMIS मा फर्केर Fetch SMSS Attendance थिच्नुहोस्।',{exact:true}).waitFor();
+     session.page.once('dialog',d=>d.dismiss());assert.match((await ask(session.page,request)).error,/cancelled/);
+     session.page.once('dialog',d=>d.accept());const result=await ask(session.page,request);
+     assert.equal(result.ok,true,JSON.stringify(result));assert.equal(result.data.savedOnly,true);
+     assert.deepEqual(result.data.grid.rows.map(r=>[r[2],r[4]]),[['000123',1]]);
+     assert.equal(result.data.mode,'attendance');
+    }
+    await session.page.locator('#moduleWorkspaceHome').click();
+    assert.equal(await session.page.evaluate(()=>typeof window.__SMSS_IEMIS_READ_SAVED_V1__),'undefined');
+    assert.equal(await session.page.locator('#smss-iemis-calendar-panel').count(),0);
+   }
+   for(let i=0;i<rows.length;i++)assert.deepEqual((await rows[i].get()).data(),{schoolId:sid,class:'1',date:days[i],studentId:'s1',present:i===0});
+   assert.deepEqual(a.errors,[]);assert.deepEqual(v.errors,[]);
+   console.log('PASS real Chromium attendance Direct Sync: verified calendar, Admin consent, Viewer and foreign-school denial, saved records unchanged, disposal');
+  }finally{
+   await Promise.all([a.context.close(),v.context.close()]);
+   await student.set(before.data());
+   await Promise.all(rows.map((ref,i)=>previous[i].exists?ref.set(previous[i].data()):ref.delete()));
+  }
+ }
  // Direct Sync must use the exact verified saved report, including on the
  // dashboard's native Mark Entry Ledger, never unsaved inputs or foreign data.
  // All records here are synthetic, and the production network is blocked.
