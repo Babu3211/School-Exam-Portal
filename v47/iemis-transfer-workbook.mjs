@@ -73,6 +73,36 @@ export function assertSameIemisTransferSnapshot(snapshot,fresh){
     JSON.stringify(snapshot.ledgerTableFor('entry'))!==JSON.stringify(fresh.ledgerTableFor('entry')))
   fail('Saved marks or Settings changed; reload');
 }
+// PR #92's existing SMSS-IEMIS-DIRECT-1 envelope. Use the same verified
+// saved report as the Excel transfer; do not implement another marks reader.
+export function savedReportDirectIemisGrid(request,grid){
+ if(request?.mode!=='marks'||!['first','second','third','final'].includes(request.examTerm)||
+    T.termKey(request.context?.term)!==request.examTerm||
+    T.termKey(grid?.context?.term)!==request.examTerm||
+    !request.context||T.key(request.context.section)!=='all'||
+    JSON.stringify(T.normalizeContext(request.context))!==JSON.stringify(T.normalizeContext(grid.context))||
+    !Array.isArray(request.columns)||!request.columns.length||request.columns.length>150)
+  fail('IEMIS को विद्यालय, वर्ष, कक्षा, Term वा Section मिलेन। All Sections को Marks form आवश्यक छ।');
+ const available=new Map();
+ grid.columns.forEach((c,i)=>{const k=T.columnKey(c.subject,c.label);if(available.has(k))fail('Duplicate saved IEMIS component');available.set(k,{...c,index:i+4})});
+ const selected=[],seen=new Set();
+ for(const col of request.columns){
+  if(typeof col?.subject!=='string'||typeof col.label!=='string')fail('Invalid IEMIS column');
+  const k=T.columnKey(col.subject,col.label),source=available.get(k);
+  if(!source||seen.has(k))fail('IEMIS विषय वा component मिलेन वा दोहोरियो।');
+  seen.add(k);selected.push(source);
+ }
+ for(const c of selected){
+  const subject=T.subjectKey(c.subject),kind=T.componentKey(c.label);
+  if(['obtained','full'].includes(kind)&&!seen.has(subject+'::count'))fail('Learning Achievement count column आवश्यक छ।');
+  const absent=available.get(subject+'::absent');
+  if(absent&&!seen.has(subject+'::absent')&&grid.rows.some(row=>row[absent.index]==='TRUE'))fail('IsAbsent column आवश्यक छ।');
+ }
+ return {format:'SMSS-IEMIS-DIRECT-1',savedOnly:true,mode:'marks',examTerm:request.examTerm,grid:{
+  context:{...grid.context},columns:selected.map(({subject,label},i)=>({subject,label,index:i+4})),
+  rows:grid.rows.map(row=>[...row.slice(0,4),...selected.map(c=>row[c.index])])
+ }};
+}
 const xml=v=>String(v??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const col=i=>{let v='';for(let n=i+1;n;n=Math.floor((n-1)/26))v=String.fromCharCode(65+(n-1)%26)+v;return v};
 const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main', rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pkg='http://schemas.openxmlformats.org/package/2006/relationships',ct='http://schemas.openxmlformats.org/package/2006/content-types';
