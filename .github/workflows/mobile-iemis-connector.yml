@@ -63,8 +63,24 @@ jobs:
           npx cap sync android
           node scripts/patch-relaunch-recovery.mjs
           node ../mobile-iemis-connector/android/patch-preview.mjs patch
-      - name: Compile SMSS preview APK without deploying or publishing
+      - name: Compile SMSS preview APK without deploying
         working-directory: android-app/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+      - name: Verify test APK cannot replace installed SMSS
+        working-directory: android-app/android
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.smss.examportal.iemispreview'"
+          sha256sum "$APK" > "$APK.sha256"
+      - name: Retain isolated test build (not a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMSS-IEMIS-Mobile-Preview-Android
+          path: |
+            android-app/android/app/build/outputs/apk/debug/app-debug.apk
+            android-app/android/app/build/outputs/apk/debug/app-debug.apk.sha256
+          if-no-files-found: error
+          retention-days: 7
