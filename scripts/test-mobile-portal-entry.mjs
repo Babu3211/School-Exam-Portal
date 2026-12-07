@@ -38,3 +38,27 @@ active=false;const e=new dom.window.MouseEvent('click',{cancelable:true,bubbles:
 dispose();assert(!panel());
 assert.equal(JSON.parse(readFileSync('android-app/capacitor.config.json','utf8')).server.url,'https://exam-portal-smss-95016.web.app/');
 console.log('PASS: same portal entry, Admin gate, old extension preserved, native preview capability, mobile web fallback, logout and cache.');
+
+import {createPortalSession} from '../mobile-iemis-connector/portal-session.mjs';
+assert.match(html,/__SMSS_IEMIS_MOBILE_SESSION_V1__/);
+assert.match(html,/onAuthStateChanged\(auth,async user=>\{mobilePortalSession.clear\(\)/);
+assert.match(sw,/portal-session\.mjs\?v=1/);
+let portalUser={uid:'private-synthetic-uid'},portalAdmin=true,school={iemisCode:'999990001',academicYear:'2083'},nonce=0,pendingSchool=null;
+const config={origin:PREVIEW_ORIGIN,authorized:()=>portalAdmin,user:()=>portalUser,readSchool:async()=>pendingSchool?await pendingSchool:school,nonce:()=>String(++nonce)};
+const sessionAdapter=createPortalSession(config);
+const first=await sessionAdapter.session();
+assert.equal(first.schoolCode,school.iemisCode);
+assert.equal(first.year,'2083');
+assert.equal(first.admin,true);
+assert(!JSON.stringify(first).includes(portalUser.uid));
+assert.equal((await sessionAdapter.session()).id,first.id);
+await assert.rejects(createPortalSession({...config,origin:'https://example.test'}).session(),/Admin/);
+portalAdmin=false;await assert.rejects(sessionAdapter.session(),/Admin/);
+portalAdmin=true;assert.notEqual((await sessionAdapter.session()).id,first.id);
+let release;
+pendingSchool=new Promise(resolve=>{release=resolve;});
+const inFlight=sessionAdapter.session();sessionAdapter.clear();release(school);
+await assert.rejects(inFlight,/परिवर्तन/);pendingSchool=null;
+school={...school,academicYear:'2082'};await assert.rejects(sessionAdapter.session(),/2083/);
+school={...school,academicYear:'2083'};portalUser=null;await assert.rejects(sessionAdapter.session(),/Admin/);
+console.log('PASS: preview-only opaque Admin session, server school/year, auth change, no UID or credential exposure.');
