@@ -15,6 +15,7 @@ for(const schoolId of ['11111001','22222002'])for(const classNo of ['11','12']){
  assert.equal(r.rows.length,3);assert.deepEqual(r.rows[0],['s1','s1','math',27,75,'D',10,25,'C','D/C minimum met']);
  assert.deepEqual(r.rows[1],['s2','s2','robotics',75,75,'A+',9,25,'D','D/C minimum not met']);
  assert.match(r.printFor('s1').html,/PRIVATE REVIEW — NOT OFFICIAL/);assert.match(r.printFor('s1').html,/27 \/ 75/);assert.match(r.printFor('s1').html,/Not certified; not calculated here/);assert.doesNotMatch(r.printFor('s1').html,/>robotics</);assert.throws(()=>r.printFor('foreign'),/outside/);
+ const printable=r.printFor('s1');assert.equal(printable.privatePrintAllowed,true);assert.match(printable.html,/@page\{size:A4 portrait/);assert.match(printable.html,/Grading reference — CDC 2083/);assert.match(printable.html,/Below 35/);assert.match(printable.html,/Outstanding/);assert.match(printable.html,/NOT VALID FOR OFFICIAL USE/);
  assert.equal(r.rows[2][2],'No assigned subjects');assert.equal(r.officialGpa,null);assert.equal(r.publicationAllowed,false);
  assert.deepEqual(r.tableFor('number').rows[0],['s1','s1','math',37,100,'D/C minimum met']);
  assert.deepEqual(r.tableFor('entry').rows[0],['s1','s1','math',27,75,10,25,'D/C minimum met']);
