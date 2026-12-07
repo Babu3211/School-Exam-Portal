@@ -95,7 +95,7 @@ export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate
  const controller=import('./marks-entry-console.mjs');
  void Promise.all([authorization,controller]).then(([allowed,{mountMarksEntry}])=>{
   if(disposed||!isCurrent()||allowed!==true)return;
-  dispose=mountMarksEntry({root,connection,requestedSchool:member.schoolId,expectedRole:member.role,isCurrent});
+  dispose=mountMarksEntry({root,connection,requestedSchool:member.schoolId,expectedRole:member.role,isCurrent,initialClass:settingsMode?destination.searchParams.get('classId'):null});
   if(member.role==='school_admin'&&!settingsMode){
    const disposeGrid=mountV46GridWorkspace({root,connection,member,isCurrent});
    const disposeMode=arrangeNativeEntryMode(root);

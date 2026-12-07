@@ -2067,6 +2067,39 @@ try{
      assert.equal(await view.locator('#repairWork').isVisible(),role==='school_admin');
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
      if(role==='school_admin'){
+      // Distinct class catalogues accept arbitrary school-defined names, not
+      // a prescribed IEMIS subject count or fixed list. Synthetic fixtures only.
+      const custom=[['browser_classwise_a','Classwise Robotics'],['browser_classwise_b','Classwise Music']];
+      const customRefs=custom.map(([id])=>db.doc('schools/'+school.sid+'/subjects/'+id));
+      for(const ref of customRefs)assert.equal((await ref.get()).exists,false);
+      try{
+       for(let i=0;i<custom.length;i++)await customRefs[i].set({schoolId:school.sid,class:'2',name:custom[i][1],active:true,creditHour:1,theoryFullMarks:20,practicalFullMarks:30});
+       await view.locator('#catalogClass').selectOption('2');
+       await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
+       assert.equal(await view.locator('#schoolClass').inputValue(),'2');
+       assert.equal(await view.locator('#schoolClass').isDisabled(),true);
+       for(const [,name] of custom)assert.match(await view.locator('#catalogRows').textContent(),new RegExp(name));
+       assert.ok(!(await view.locator('#catalogRows').textContent()).includes(school.student));
+       await view.locator('#catalogClass').selectOption('1');
+       await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
+       assert.equal(await view.locator('#schoolClass').inputValue(),'1');
+       for(const [,name] of custom)assert.ok(!(await view.locator('#catalogRows').textContent()).includes(name));
+       await view.locator('#catalogClass').selectOption('2');
+       await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
+       await view.locator('#subjectAssessmentSettingsLink').click();
+       const settings=page.locator('#nativeMarksEntry');
+       await settings.locator('#work').waitFor({state:'visible'});
+       assert.equal(await settings.locator('#schoolClass').inputValue(),'2');
+       await settings.locator('#loadSetupSubjects').click();
+       await settings.locator('#subjectId option').filter({hasText:'Classwise Robotics'}).waitFor({state:'attached'});
+       const options=await settings.locator('#subjectId option').allTextContents();
+       for(const [,name] of custom)assert.ok(options.includes(name));
+       console.log('PASS class-specific subject catalogue, custom subject names and exact class handoff to Assessment Settings: '+school.sid);
+      }finally{for(const ref of customRefs)await ref.delete();}
+      await page.locator('#moduleWorkspaceHome').click();
+      await page.locator('#verifiedSidebar a[href="./subjects.html"]').click();
+      await view.locator('#catalogWork').waitFor({state:'visible'});
+      await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
       const assignmentPattern='**/assignments.html?schoolId=*';
       await page.route(assignmentPattern,deny);
       try{

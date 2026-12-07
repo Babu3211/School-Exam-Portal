@@ -34,10 +34,13 @@ import {prepareConfiguredClassPublication} from './configured-class-publication-
 import {prepareNewSubjectExamSettings,createNewSubjectExamSettings} from './create-subject-exam-settings.mjs';
 import {buildClassMarksReviewPackage} from './class-marks-review-package.mjs';
 import {verifyClassMarksReviewPackage} from './verify-class-marks-review-package.mjs';
-export function mountMarksEntry({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true}={}){
+export function mountMarksEntry({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true,initialClass=!connection&&location.hash==='#settingsCreateArea'?new URLSearchParams(location.search).get('classId'):null}={}){
 let disposed=false,unsubscribe=null,connecting=false,disposeStandaloneGrid=null;
 const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id),status=msg=>{if(active())$('message').textContent=msg};
+// Route hints only preselect an existing class option. All reads/writes still
+// verify the authenticated school's class, subject and term independently.
+if(typeof initialClass==='string'&&[...$('schoolClass').options].some(o=>o.value===initialClass))$('schoolClass').value=initialClass;
 let auth,authSdk,api,db,actor,schoolId,epoch=0,busy=false,studentsLoaded=false,subjectsLoaded=false,loadedStudentClass=null,loadedSubjectClass=null;
 let legacySettingsLoaded=false,primaryShortcutLoaded=false,legacyClassPreview=null;
 
