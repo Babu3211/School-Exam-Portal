@@ -4,7 +4,7 @@ import {todayAssessmentDate2083} from './assessment-date-2083.mjs';
 import {loadPrimaryAssessmentCounts,loadPrimaryAssessmentClassCounts,assessmentClassChart} from './dashboard-assessment-counts.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {retrySchoolRead} from './school-read-retry.mjs';
-import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,touchSchoolActivity} from './school-firebase-client.mjs';
+import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,touchSchoolActivity,verifiedSchoolActivity,trustedSchoolHint,useTrustedSchoolDevice,clearTrustedSchoolSession} from './school-firebase-client.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {schoolDashboardAccess,assignedSalaryRoute as salaryAssignmentAllows} from './dashboard-access.mjs';
@@ -611,7 +611,7 @@ $('schoolMapLoad').onclick=async()=>{
 
 
 async function restoreVerifiedSchool(){
- const saved=sessionStorage.getItem(SCHOOL_SELECTION_KEY);
+ const saved=sessionStorage.getItem(SCHOOL_SELECTION_KEY)||trustedSchoolHint();
  if(!saved||!auth?.currentUser)return;
  try{
   const schoolId=validateSchoolId(saved),uid=auth.currentUser.uid;
@@ -627,18 +627,18 @@ async function restoreVerifiedSchool(){
  if(auth?.currentUser?.uid!==uid)throw Error('Login changed during finance assignment check');
  verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map,duties,salaryDraftAssigned};
   foregroundStatsGate.seed({schoolId,uid,now:Date.now()});
-  rememberVerifiedSchool(schoolId);lastActivity=Date.now();lock();
+  sessionStorage.setItem(SCHOOL_SELECTION_KEY,schoolId);rememberVerifiedSchool(schoolId);lastActivity=verifiedSchoolActivity();lock();
   message('पहिले प्रमाणित विद्यालयको Session पुनः जाँचियो।');void refreshStats();
- }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('विद्यालय फेरि Login गर्नुहोस्: '+neError(e))}
+ }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();clear();try{await authSdk.signOut(auth)}catch{}message('विद्यालय फेरि Login गर्नुहोस्: '+neError(e))}
 }
 let expiring=false;
 async function expireIdle(){
  if(!verified||expiring)return false;
  // The child and parent share sessionStorage, including verified user activity.
- const sharedActivity=Number(sessionStorage.getItem('smss-v47-last-activity'));
+ const sharedActivity=verifiedSchoolActivity();
  if(Number.isFinite(sharedActivity)&&sharedActivity>lastActivity&&sharedActivity<=Date.now())lastActivity=sharedActivity;
  if(Date.now()-lastActivity<MAX_IDLE_MS&&await enforceSchoolIdle(auth,authSdk))return false;
- expiring=true;sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();
+ expiring=true;sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();clear();
  try{if(auth)await authSdk.signOut(auth)}catch{}
  message('एक घण्टा निष्क्रिय भएपछि Login समाप्त भयो। फेरि Login गर्नुहोस्।');
  expiring=false;return true;
@@ -751,10 +751,12 @@ $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||
  if(auth?.currentUser?.uid!==uid)throw Error('Login changed during assignment load');
  const salaryDraftAssigned=await currentSalaryDraftAssignment({uid,schoolId,role:session.role});
  if(auth?.currentUser?.uid!==uid)throw Error('Login changed during finance assignment check');
+ await useTrustedSchoolDevice(auth,authSdk,schoolId,$('dashboardTrustedDevice').checked);
+ if(auth.currentUser?.uid!==uid)throw Error('Login changed during persistence setup');
  verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map,duties,salaryDraftAssigned};foregroundStatsGate.seed({schoolId,uid,now:Date.now()});sessionStorage.setItem(SCHOOL_SELECTION_KEY,schoolId);rememberVerifiedSchool(schoolId);startVerifiedSchoolActivity();lastActivity=Date.now();lock();
  message('विद्यालय प्रमाणित भयो। साझा Session समर्थित Module मा पुनः Password आवश्यक पर्दैन।');void refreshStats();
- }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();try{await authSdk.signOut(auth)}catch{}message('Login असफल: '+neError(e))}finally{busy=false;$('dashboardLogin').disabled=!auth;$('changeSchool').disabled=false}};
-$('dashboardLogout').onclick=async()=>{if(busy)return;clear();sessionStorage.removeItem(SCHOOL_SELECTION_KEY);try{if(auth)await authSdk.signOut(auth);message('Logout सफल भयो।')}catch(e){message('Logout असफल: '+neError(e))}};
+ }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();clear();try{await authSdk.signOut(auth)}catch{}message('Login असफल: '+neError(e))}finally{busy=false;$('dashboardLogin').disabled=!auth;$('changeSchool').disabled=false}};
+$('dashboardLogout').onclick=async()=>{if(busy)return;clear();sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();$('dashboardTrustedDevice').checked=false;try{if(auth)await authSdk.signOut(auth);message('Logout सफल भयो।')}catch(e){message('Logout असफल: '+neError(e))}};
 $('dashboardPasswordToggle').onclick=()=>{
  const field=$('dashboardPassword'),show=field.type==='password';
  field.type=show?'text':'password';$('dashboardPasswordToggle').textContent=show?'Hide':'Show';$('dashboardPasswordToggle').setAttribute('aria-pressed',String(show));$('dashboardPasswordToggle').setAttribute('aria-label',show?'Hide password':'Show password');
