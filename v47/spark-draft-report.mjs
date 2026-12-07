@@ -21,7 +21,7 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
  const uid=auth?.currentUser?.uid;
  if(!uid||actor?.uid!==uid||actor?.schoolId!==schoolId||actor?.active!==true||actor?.role!=='school_admin'||typeof assertCurrent!=='function')
   throw Error('School Admin required for private Draft preview');
- if(nebPrivateGrade===true){if(!['11','12'].includes(classNo)||term!=='final'||configuredMarks||configuredGrade||requireReviewed)throw Error('NEB private Final review scope required')}else if(configuredMarks===true){if(!validSchoolClass(classNo))throw Error('Invalid class');validateExamTerm(term)}else if(!/^(?:[1-9]|10)$/.test(classNo)||!['1st','2nd','3rd','final'].includes(term))throw Error('IEMIS Classes 1–10 and exam terms only');
+ if(nebPrivateGrade===true){if(!['11','12'].includes(classNo)||!['1st','2nd','3rd','final'].includes(term)||configuredMarks||configuredGrade||requireReviewed)throw Error('NEB private Term review scope required')}else if(configuredMarks===true){if(!validSchoolClass(classNo))throw Error('Invalid class');validateExamTerm(term)}else if(!/^(?:[1-9]|10)$/.test(classNo)||!['1st','2nd','3rd','final'].includes(term))throw Error('IEMIS Classes 1–10 and exam terms only');
  const check=()=>{assertCurrent();if(auth.currentUser?.uid!==uid||actor.role!=='school_admin'||actor.active!==true||actor.schoolId!==schoolId)throw Error('School session changed')};
  const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null};
  const verify=async()=>{check();const session=await verifySchoolSession({schoolId,uid,readDocument});check();if(session.role!=='school_admin')throw Error('School Admin revoked')};

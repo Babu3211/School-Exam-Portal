@@ -33,3 +33,6 @@ Grade 11/12 Final Admin-only source reuses the existing exact Draft transaction 
 
 ## Grade XI blank design and private per-student component review
 Official NEB source screenshot verified, PDF page 72 (printed page 66), https://surkhet.neb.gov.np/neb-notice-file/Notices-202508301214059778.pdf#page=72 . The older 2082 sample explicitly includes separate TH/IN subject codes, credits, GPA, extra-credit subjects, and prepared/checked/head teacher fields. The blank XI reference uses only clearly shown rows and does not certify 2083 or Grade XII design. Actual Grade 11/12 private student component review derives from the same verified Draft and observed assignments, not a forged official grade sheet. No inferred code, credit split, final grade or GPA; print and Excel remain blocked. Scope and role tests added.
+
+## School-configured terminal review
+The same verified private source now supports 1st, 2nd and 3rd Terms. It uses actual saved component maxima and totals; shows a reference letter grade from the unrounded total percentage, not NEB-certified terminal grading. Annual D/C eligibility is not applied to terminal terms. Student sheets remain private, print/export/pairing and official GPA disabled. Full-class saved Draft limitation and authenticated registration requirements remain. Two-school emulator coverage and separate term regressions added.
