@@ -17,6 +17,22 @@ import {neError} from './nepali-feedback.mjs';
 import {loadAdminLegacyMarks} from './assigned-legacy-marks.mjs';
 import {prepareLegacyDraftPrefill} from './legacy-draft-prefill.mjs';
 
+// Keep the V46 subject order while overlapping at most two independent reads.
+// Settle the entire batch before propagating failure; never start a later
+// batch after a stale session or a rejected subject.
+export async function loadOrderedGridSubjects(subjects,load,check){
+ const results=[];
+ for(let offset=0;offset<subjects.length;offset+=2){
+  check();
+  const batch=await Promise.allSettled(subjects.slice(offset,offset+2).map(async subject=>{check();return load(subject)}));
+  check();
+  const failure=batch.find(result=>result.status==='rejected');
+  if(failure)throw failure.reason;
+  results.push(...batch.map(result=>result.value));
+ }
+ return results;
+}
+
 export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  if(member.role!=='school_admin')return ()=>{};
  const {db,api,auth,authSdk}=connection,schoolId=member.schoolId;
@@ -58,26 +74,30 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    ]);check();
    if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in roster');
    const scopes=[],skipped=[];let historicalCount=0,historyReview=0;
-   for(const sub of orderV46SubjectRows(inventory.subjects,classId)){
+   const loaded=await loadOrderedGridSubjects(orderV46SubjectRows(inventory.subjects,classId),async sub=>{
     const context={schoolId,classId,subjectId:sub.id,examId},settingsId=completeClassDraftId(context);
     const settings={...inventory.settings.find(x=>x.subjectId===sub.id),settingsId};
-    let schema;try{schema=configuredGridSchema({...context,settings})}catch{skipped.push(sub.name);continue}
+    let schema;try{schema=configuredGridSchema({...context,settings})}catch{return {skipped:sub.name}}
     const elective=await readElectiveSubjectRoster({db,api,actor,schoolId,classId,subjectId:sub.id,expectedStudentIds:roster.studentIds,assertCurrent:check});check();
-    if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready')){skipped.push(sub.name);continue}
+    if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready')){return {skipped:sub.name}}
     const scoped=selectSubjectDraftRoster(roster,elective);
     const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'class_mark_drafts',settingsId));check();
     const restored=snap.exists()?verifyStoredCompleteClassDraft({...context,settings,expectedStudentIds:scoped.studentIds,stored:snap.data()}):null;
     // A current saved Draft always takes precedence. Otherwise display only
     // historical entries whose original year, components and roster are verified.
     // Never synthesize missing values or save during load.
-    let entries=restored?.entries??[];
+    let entries=restored?.entries??[],loadedCount=0,needsReview=false;
     if(!restored){
      const history=await loadAdminLegacyMarks({db,api,actor,schoolId,classId,subjectId:sub.id,term:examId,assertCurrent:check});check();
      const prefill=prepareLegacyDraftPrefill({history,settings,studentIds:scoped.studentIds});
-     entries=prefill.entries;historicalCount+=prefill.loaded;
-     if(prefill.reason||prefill.skipped)historyReview++;
+     entries=prefill.entries;loadedCount=prefill.loaded;
+     needsReview=!!(prefill.reason||prefill.skipped);
     }
-    scopes.push({name:sub.name,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map(entries.map(row=>[row.studentId,row])),revision:restored?.revision??0});
+    return {scope:{name:sub.name,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map(entries.map(row=>[row.studentId,row])),revision:restored?.revision??0},loadedCount,needsReview};
+   },check);
+   for(const item of loaded){
+    if(item.skipped!==undefined){skipped.push(item.skipped);continue}
+    scopes.push(item.scope);historicalCount+=item.loadedCount;if(item.needsReview)historyReview++;
    }
    if(!scopes.length)throw Error('No compatible configured subjects; use subject-specific entry');
    assertDistinctGridSubjects(scopes);await verify(check);check();
