@@ -46,7 +46,7 @@ export async function loadAssignedPrimarySubjects(args){
  const {check,verify}=scope(args);
  await verify();
  const subjects=await readSchoolSubjectCatalog({db,api,actor,schoolId,schoolClass:grade,assertCurrent:check});
- const out=[];
+ const out=[],eligible=[];
  for(const s of subjects){
   check();
   if(s.active!==true)continue;
@@ -54,12 +54,27 @@ export async function loadAssignedPrimarySubjects(args){
   if(!key)continue;
   let ref;try{ref=assessmentThemeReference({catalogue,grade,subject:key})}catch{continue}
   if(key!=='hamrodhunibeshi'&&!ref.rows.length)continue;
-  const id=schoolId+':'+actor.uid+':'+grade+':'+s.id;
-  const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'teacher_assignments',id));check();
-  if(!snap.exists())continue;
-  const a=snap.data();
-  if(a?.schoolId!==schoolId||a.uid!==actor.uid||a.classId!==grade||a.subjectId!==s.id)throw Error('Assignment identity mismatch');
-  if(a.active===true){if(key==='hamrodhunibeshi'&&!(await readLocalAssessmentSource({...args,subjectId:s.id})))continue;out.push(Object.freeze({id:s.id,name:s.name,key}));}
+  eligible.push({s,key});
+ }
+ // Fresh assignment lookups are independent. Bound simultaneous requests
+ // and retain catalogue order, local curriculum checks and final verification.
+ for(let offset=0;offset<eligible.length;offset+=4){
+  check();
+  const batch=await Promise.all(eligible.slice(offset,offset+4).map(async ({s,key})=>{
+   check();
+   const id=schoolId+':'+actor.uid+':'+grade+':'+s.id;
+   const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'teacher_assignments',id));check();
+   if(!snap.exists())return null;
+   const a=snap.data();
+   if(a?.schoolId!==schoolId||a.uid!==actor.uid||a.classId!==grade||a.subjectId!==s.id)throw Error('Assignment identity mismatch');
+   return a.active===true?{s,key}:null;
+  }));check();
+  for(const item of batch){
+   if(!item)continue;
+   const {s,key}=item;
+   if(key==='hamrodhunibeshi'&&!(await readLocalAssessmentSource({...args,subjectId:s.id})))continue;
+   check();out.push(Object.freeze({id:s.id,name:s.name,key}));
+  }
  }
  await verify();check();return Object.freeze(out);
 }

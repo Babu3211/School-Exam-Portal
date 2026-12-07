@@ -34,10 +34,14 @@ export async function loadVerifiedLegacyGradeReport({db,api,auth,actor,schoolId,
  const profile=await readDocument('schools/'+schoolId+'/school_settings/profile');check();
  if(profile&&profile.schoolId!==schoolId)throw Error('Cross-school profile blocked');
  const branding={nameEnglish:profile?.nameEnglish||school.name,nameNepali:profile?.nameNepali||'',addressEnglish:profile?.addressEnglish||'',addressNepali:profile?.addressNepali||''};
- const roster=await loadCompleteClassRoster({db,api,actor,schoolId,classId:String(classNo)});check();
+ // The roster and catalogue do not depend on each other. Complete and
+ // validate both before reading marks; do not change report or grade logic.
+ const [roster,response]=await Promise.all([
+  loadCompleteClassRoster({db,api,actor,schoolId,classId:String(classNo)}),
+  api.getDocs(api.query(api.collection(db,'schools',schoolId,'subjects'),
+   api.where('class','==',String(classNo)),api.orderBy('__name__'),api.limit(31)))
+ ]);check();
  onProgress('Full class roster: '+roster.count+' students');
- const response=await api.getDocs(api.query(api.collection(db,'schools',schoolId,'subjects'),
-   api.where('class','==',String(classNo)),api.orderBy('__name__'),api.limit(31)));check();
  if(!Array.isArray(response?.docs)||response.docs.length<1||response.docs.length>30)throw Error('Complete class subject catalog unavailable or over 30 subjects');
  const subjects=response.docs.map(doc=>({...doc.data(),id:doc.id}));
  if(subjects.some(s=>s.schoolId!==schoolId||s.class!==String(classNo)))throw Error('Foreign or wrong-class subject');

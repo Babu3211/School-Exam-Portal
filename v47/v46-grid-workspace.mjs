@@ -51,9 +51,11 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   try{
    if(!/^(?:[1-9]|10)$/.test(classId)||!Object.hasOwn(gridTerms,examId))throw Error('IEMIS grid supports Classes 1–10 and four terms; use subject entry otherwise');
    status.textContent='विद्यार्थी, विषय र Settings लोड हुँदैछन्…';await verify(check);
-   const subjects=(await readSchoolSubjectCatalog({db,api,actor,schoolId,schoolClass:classId,assertCurrent:check})).map(s=>({...s,schoolId,class:classId}));
-   const inventory=await readConfiguredSubjectScope({db,api,schoolId,classId,examId,assertCurrent:check,subjects});check();
-   const roster=await loadDisplayClassRoster({db,api,actor,schoolId,classId});check();
+   // Independent, school-scoped reads; retain the same validation and final role check.
+   const [inventory,roster]=await Promise.all([
+    (async()=>{const subjects=(await readSchoolSubjectCatalog({db,api,actor,schoolId,schoolClass:classId,assertCurrent:check})).map(s=>({...s,schoolId,class:classId}));check();return readConfiguredSubjectScope({db,api,schoolId,classId,examId,assertCurrent:check,subjects})})(),
+    loadDisplayClassRoster({db,api,actor,schoolId,classId})
+   ]);check();
    if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in roster');
    const scopes=[],skipped=[];let historicalCount=0,historyReview=0;
    for(const sub of orderV46SubjectRows(inventory.subjects,classId)){
