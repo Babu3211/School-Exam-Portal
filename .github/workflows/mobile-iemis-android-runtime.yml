@@ -37,7 +37,16 @@ jobs:
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           test -x "$ANDROID_HOME/platform-tools/adb"
-          echo no | "$AVDBIN" create avd -n smss-iemis-test -k 'system-images;android-35;google_apis;x86_64' -d pixel_2 --force
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/smss-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo no | "$AVDBIN" create avd -n smss-iemis-test -k 'system-images;android-35;google_apis;x86_64' -d pixel_2 -p "$ANDROID_AVD_HOME/smss-iemis-test.avd" --force
+          if [ ! -f "$ANDROID_AVD_HOME/smss-iemis-test.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s/smss-iemis-test.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/smss-iemis-test.ini"
+          fi
+          test -s "$ANDROID_AVD_HOME/smss-iemis-test.avd/config.ini"
+          test -s "$ANDROID_AVD_HOME/smss-iemis-test.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx smss-iemis-test
           node ../mobile-iemis-connector/android/patch-preview.mjs configure
           npm install --no-audit --no-fund
           npx cap add android
@@ -78,7 +87,8 @@ jobs:
           sudo chmod a+rw /dev/kvm
           EMU="$ANDROID_HOME/emulator/emulator"
           "$EMU" -version
-          "$EMU" -list-avds
+          test -s "$ANDROID_AVD_HOME/smss-iemis-test.ini"
+          "$EMU" -list-avds | grep -Fx smss-iemis-test
           "$EMU" -accel-check
           adb start-server
           "$EMU" -avd smss-iemis-test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -verbose >"$RUNNER_TEMP/smss-emulator.log" 2>&1 &
