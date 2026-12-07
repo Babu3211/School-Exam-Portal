@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
+import {inflateRawSync} from 'node:zlib';
+import {execFileSync} from 'node:child_process';
+import {join,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {JSDOM} from 'jsdom';
 import '../iemis-importer/vendor/exceljs.min.js';
@@ -98,3 +102,52 @@ const beforeLogout=scopeCount;
 active=false;await get('read').onclick();assert.equal(scopeCount,beforeLogout);
 dispose();assert.equal(root.children.length,0);
 console.log('PASS: V1.7.0 inline marks, attendance, Class 5, identity placeholders, clipboard, XLSX, score scales, changed form rejection and read-only One Click Fill rehearsal.');
+
+// Packaged extension bridge regression: test the actual downloadable ZIP,
+// not the legacy source manifest or a mock of the entire extension.
+const packageDir=mkdtempSync(fileURLToPath(new URL('../.iemis-package-ci-',import.meta.url)));
+try {
+ let end=archive.length-22;
+ while(end>=0&&archive.readUInt32LE(end)!==0x06054b50)end--;
+ assert(end>=0,'ZIP end record missing');
+ let pos=archive.readUInt32LE(end+16);
+ const names=new Set();
+ for(let i=0;i<archive.readUInt16LE(end+10);i++){
+  assert.equal(archive.readUInt32LE(pos),0x02014b50);
+  const nameLength=archive.readUInt16LE(pos+28);
+  const name=archive.subarray(pos+46,pos+46+nameLength).toString('utf8');
+  const compressedSize=archive.readUInt32LE(pos+20);
+  const size=archive.readUInt32LE(pos+24);
+  const method=archive.readUInt16LE(pos+10);
+  const offset=archive.readUInt32LE(pos+42);
+  pos+=46+nameLength+archive.readUInt16LE(pos+30)+archive.readUInt16LE(pos+32);
+  assert.match(name,/^(iemis-importer|portal-integration|tests)\/|^VERIFICATION\.md$/);
+  assert(!name.includes('..')&&!name.includes('\\')&&!name.startsWith('/'));
+  assert(!names.has(name),'Duplicate ZIP member');names.add(name);
+  if(name.endsWith('/'))continue;
+  assert(size<=4*1024*1024,'Oversized ZIP member');
+  assert.equal(archive.readUInt32LE(offset),0x04034b50);
+  const start=offset+30+archive.readUInt16LE(offset+26)+archive.readUInt16LE(offset+28);
+  const compressed=archive.subarray(start,start+compressedSize);
+  assert([0,8].includes(method),'Unsupported ZIP compression');
+  const data=method===8?inflateRawSync(compressed,{maxOutputLength:4*1024*1024}):compressed;
+  assert.equal(data.length,size);
+  const dest=join(packageDir,name);mkdirSync(dirname(dest),{recursive:true});writeFileSync(dest,data);
+ }
+ const manifest=JSON.parse(readFileSync(join(packageDir,'iemis-importer/manifest.json'),'utf8'));
+ const preview='https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app/*';
+ const iemis='https://emis.cehrd.gov.np/*';
+ assert.equal(manifest.version,'1.7.0');
+ assert.equal(manifest.manifest_version,3);
+ assert.deepEqual([...manifest.host_permissions].sort(),[preview,iemis].sort());
+ assert.deepEqual([...manifest.permissions].sort(),['scripting','storage']);
+ assert.equal(manifest.background.service_worker,'bridge.js');
+ assert(manifest.content_scripts.some(s=>s.matches.length===1&&s.matches[0]===preview&&s.js.includes('portal-relay.js')));
+ assert(manifest.content_scripts.some(s=>s.matches.length===1&&s.matches[0]===iemis&&s.js.includes('content.js')));
+ for(const test of ['connect-preview.cjs','inline-read.cjs']){
+  const testPath=join(packageDir,'tests',test);
+  assert(names.has('tests/'+test),'Missing packaged test '+test);
+  execFileSync(process.execPath,[testPath],{cwd:packageDir,stdio:'inherit',timeout:30000});
+ }
+ console.log('PASS: exact downloadable V1.7.0 extension manifest, preview-only origins, packaged Connect and Inline Read tests.');
+} finally {rmSync(packageDir,{recursive:true,force:true});}
