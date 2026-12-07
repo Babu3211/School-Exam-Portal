@@ -1,0 +1,44 @@
+// Run only in the isolated mobile preview CI checkout, before/after cap add.
+// Never change the checked-in production Capacitor config or distribute as live APK.
+import {readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+const phase=process.argv[2];
+const here=process.cwd();
+const configPath=resolve(here,'capacitor.config.json');
+if(process.env.SMSS_MOBILE_PREVIEW_BUILD!=='1')throw Error('Preview build opt-in required');
+if(phase==='configure'){
+ const cfg=JSON.parse(readFileSync(configPath,'utf8'));
+ if(cfg.appId!=='com.smss.examportal'||cfg.appName!=='SMSS Exam Portal')throw Error('Unexpected application identity');
+ cfg.server={...cfg.server,url:'https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app/',cleartext:false};
+ writeFileSync(configPath,JSON.stringify(cfg,null,2)+'\n');
+}else if(phase==='patch'){
+ const base=resolve(here,'android/app/src/main');
+ const dir=resolve(base,'java/np/smss/iemis/mobile');
+ mkdirSync(dir,{recursive:true});
+ for(const name of ['ConnectorBrowser.java','SmssIemisBrowserPlugin.java','IemisBrowserActivity.java'])copyFileSync(resolve(here,'../mobile-iemis-connector/android',name),resolve(dir,name));
+ const main=resolve(base,'java/com/smss/examportal/MainActivity.java');
+ let java=readFileSync(main,'utf8');
+ const anchor='public class MainActivity extends BridgeActivity {';
+ if(!java.includes(anchor)||!java.includes('SMSS_RELAUNCH_RECOVERY'))throw Error('Existing recovery must be installed first');
+ if(!java.includes('registerPlugin(np.smss.iemis.mobile.SmssIemisBrowserPlugin.class)')){
+  java=java.replace(anchor,anchor+'\n  @Override public void onCreate(Bundle savedInstanceState) {\n    registerPlugin(np.smss.iemis.mobile.SmssIemisBrowserPlugin.class);\n    super.onCreate(savedInstanceState);\n  }\n');
+  writeFileSync(main,java);
+ }
+ const manifest=resolve(base,'AndroidManifest.xml');
+ let xml=readFileSync(manifest,'utf8');
+ if(!xml.includes('np.smss.iemis.mobile.IemisBrowserActivity')){
+  if(!xml.includes('</application>'))throw Error('Invalid generated manifest');
+  xml=xml.replace('</application>','<activity android:name="np.smss.iemis.mobile.IemisBrowserActivity" android:exported="false" />\n    </application>');
+  writeFileSync(manifest,xml);
+ }
+ const gradle=resolve(here,'android/app/build.gradle');
+ let g=readFileSync(gradle,'utf8');
+ if(!g.includes('applicationIdSuffix ".iemispreview"')){
+  if(!/debug\s*\{/.test(g)){
+   if(!/buildTypes\s*\{/.test(g))throw Error('Unexpected Gradle buildTypes');
+   g=g.replace(/buildTypes\s*\{/,'buildTypes {\n        debug { applicationIdSuffix ".iemispreview" }');
+  }else g=g.replace(/debug\s*\{/,'debug {\n            applicationIdSuffix ".iemispreview"');
+  writeFileSync(gradle,g);
+ }
+ console.log('Mobile preview plugin registered; debug APK identity isolated from installed SMSS.');
+}else throw Error('Expected configure or patch');
