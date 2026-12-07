@@ -117,3 +117,23 @@ filters[0].value='7';assert.equal(guardGridScopeChange({event,filters,previous,b
 assert.equal(guardGridScopeChange({event,filters,previous,busy:true,dirty:false,confirmDiscard:()=>{throw Error('Unexpected confirmation')}}),false);
 assert.deepEqual(filters.map(x=>x.value),previous);
 console.log('PASS displayed-name search and voluntary scope change protection');
+
+const {selectedGridSubject,gridExcelSample,gridExcelCurrent,applyGridExcel,pasteGridSubject}=await import('./v46-grid-excel.mjs');
+const excelGrid=new ConfiguredV46Grid(mount,{classNo:classId,term:'first',examId,scopes,subjects:scopes.map(s=>s.name),students:[{id:'s1',nameEnglish:'One',active:true},{id:'s2',nameEnglish:'Two',active:true}],records:[],canView:()=>true,canEdit:()=>true});
+excelGrid.selectedSubjects.add(0);
+assert.equal(selectedGridSubject(excelGrid).students.length,2);
+assert.equal(new Uint8Array(await gridExcelSample(excelGrid).arrayBuffer())[0],80);
+assert.equal(new Uint8Array(await gridExcelCurrent(excelGrid).arrayBuffer())[0],80);
+assert.throws(()=>pasteGridSubject(excelGrid,{text:'5\t21',i:0,j:0,key:'participation'}),/Invalid marks/);
+assert.equal(excelGrid.draft(0,0).values.participation,'');
+assert.equal(pasteGridSubject(excelGrid,{text:'5\t20\t15\n4\t19\t14',i:0,j:0,key:'participation'}),6);
+assert.equal(excelGrid.prepareSubject().drafts[1].values.r,'19');
+assert.throws(()=>applyGridExcel(excelGrid,0,[{studentId:'s1',isAbsent:false,values:{p:'5',r:'20',t:'15'}}]),/incomplete/);
+assert.equal(excelGrid.draft(1,0).values.practical,'19');
+assert.equal(applyGridExcel(excelGrid,0,[{studentId:'s1',isAbsent:false,values:{p:'3',r:'10',t:'12'}},{studentId:'s2',isAbsent:true}]),2);
+assert.equal(excelGrid.draft(1,0).isAbsent,true);
+assert.equal(excelGrid.draft(0,0).values.practical,'10');
+excelGrid.selectedSubjects.add(1);
+assert.throws(()=>selectedGridSubject(excelGrid),/exactly one/);
+excelGrid.destroy();
+console.log('PASS V46 grid XLSX sample/export, complete roster import, atomic clipboard validation');

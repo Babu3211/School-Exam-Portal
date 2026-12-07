@@ -1663,6 +1663,26 @@ try{
      await marks.locator('#v46GridLoad').click();
      await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
      const count=grid.locator('input[data-grid-key="count"]').first();
+     // Exercise the original grid's real Excel and clipboard actions with synthetic data only.
+     const [sampleDownload]=await Promise.all([page.waitForEvent('download'),marks.locator('#v46GridSample').click()]);
+     assert.match(sampleDownload.suggestedFilename(),/Sample\.xlsx$/);
+     await count.fill('5');
+     await gridScore.fill('9');
+     const [marksDownload]=await Promise.all([page.waitForEvent('download'),marks.locator('#v46GridExport').click()]);
+     assert.match(marksDownload.suggestedFilename(),/Marks\.xlsx$/);
+     const downloadedFile=await marksDownload.path();
+     assert.ok(downloadedFile);
+     await gridScore.fill('10');
+     page.once('dialog',d=>d.accept());
+     await marks.locator('#v46GridFile').setInputFiles({name:marksDownload.suggestedFilename(),mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:await readFile(downloadedFile)});
+     await marks.locator('#v46GridStatus').filter({hasText:'फाराममा भरिए'}).waitFor({state:'visible'});
+     assert.equal(await gridScore.inputValue(),'9');
+     await count.evaluate(input=>{
+      const data=new DataTransfer();data.setData('text/plain','5\t11');
+      input.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,composed:true,cancelable:true,clipboardData:data}));
+     });
+     assert.equal(await gridScore.inputValue(),'11');
+     assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Excel and clipboard must not save marks');
      await count.fill('5');
      await gridScore.fill('');
      await marks.locator('#v46GridSave').click();

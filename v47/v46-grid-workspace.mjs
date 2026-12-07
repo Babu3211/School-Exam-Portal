@@ -1,3 +1,5 @@
+import {selectedGridSubject,gridExcelSample,gridExcelCurrent,applyGridExcel,pasteGridSubject} from './v46-grid-excel.mjs';
+import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
 import {ConfiguredV46Grid,configuredGridSchema,assertDistinctGridSubjects,gridTerms,guardGridScopeChange} from './configured-v46-entry-grid.mjs';
 import {orderV46SubjectRows} from './v46-subject-order.mjs';
 import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
@@ -21,11 +23,13 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  const actor={uid:member.uid,schoolId,role:'school_admin',active:true};
  const $=id=>root.getElementById(id),doc=$('work').ownerDocument;
  const panel=doc.createElement('section');
- panel.innerHTML='<h3>IEMIS Mark Entry (All Subjects in One Ledger)</h3><p>कक्षा र Term छान्नुहोस्। सबै विषयको एउटै तालिका; एक पटकमा एउटा पूरा विषयको Draft Save गर्न मिल्छ। आधिकारिक प्रकाशन बन्द छ।</p><button type="button" id="v46GridLoad">Show Students — IEMIS Grid</button><label>Search Students <input type="search" id="v46GridSearch" placeholder="Name, roll or registration number (if available)"></label><p id="v46GridStatus" role="status" aria-live="polite"></p><div id="v46GridBody"></div><button type="button" id="v46GridSave" disabled>Save Subject Draft (Not Published)</button>';
+ panel.innerHTML='<h3>IEMIS Mark Entry (All Subjects in One Ledger)</h3><p>कक्षा र Term छान्नुहोस्। सबै विषयको एउटै तालिका; एक पटकमा एउटा पूरा विषयको Draft Save गर्न मिल्छ। आधिकारिक प्रकाशन बन्द छ।</p><button type="button" id="v46GridLoad">Show Students — IEMIS Grid</button><label>Search Students <input type="search" id="v46GridSearch" placeholder="Name, roll or registration number (if available)"></label><div class="marks-actions"><button type="button" id="v46GridSample" disabled>Download Sample Excel</button><button type="button" id="v46GridExport" disabled>Export Excel</button><label>Import Excel <input id="v46GridFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled></label></div><p id="v46GridStatus" role="status" aria-live="polite"></p><div id="v46GridBody"></div><button type="button" id="v46GridSave" disabled>Save Subject Draft (Not Published)</button>';
  $('classSaveArea').before(panel);
  const body=$('v46GridBody'),load=$('v46GridLoad'),save=$('v46GridSave'),search=$('v46GridSearch'),status=$('v46GridStatus');
  let grid=null,seq=0,busy=false,disposed=false;
- const clear=()=>{seq++;grid?.destroy();grid=null;save.disabled=true;search.value='';};
+ const sample=$('v46GridSample'),exportExcel=$('v46GridExport'),file=$('v46GridFile');
+ const syncExcel=()=>{const disabled=busy||!grid||grid.selectedSubjects.size!==1;sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;};
+ const clear=()=>{seq++;grid?.destroy();grid=null;save.disabled=true;search.value='';file.value='';syncExcel();};
  const filters=[$('schoolClass'),$('term')];
  let previous=filters.map(f=>f.value);
  const changed=event=>{
@@ -39,7 +43,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   check();if(verified.role!=='school_admin')throw Error('School Admin required');
  };
  const scopeCheck=(n,classId,examId)=>()=>{if(disposed||!isCurrent()||seq!==n||auth.currentUser?.uid!==actor.uid||$('work').hidden||$('schoolClass').value!==classId||$('term').value!==examId)throw Error('School or selected class changed')};
- function setBusy(value){busy=value;load.disabled=value;save.disabled=value||!grid;body.inert=value}
+ function setBusy(value){busy=value;load.disabled=value;save.disabled=value||!grid;body.inert=value;syncExcel()}
  load.onclick=async()=>{
   if(busy||disposed)return;
   if(grid&&[...grid.drafts.values()].some(d=>d.dirty)&&!window.confirm('असुरक्षित सम्पादन हटाएर पुनः लोड गर्ने?'))return;
@@ -85,6 +89,38 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   finally{setBusy(false)}
  };
  search.oninput=()=>grid?.filter(search.value);
+ body.addEventListener('change',syncExcel);
+ function download(blob,name){const url=URL.createObjectURL(blob),a=doc.createElement('a');a.href=url;a.download=name;try{doc.body.append(a);a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}}
+ async function exportSubject(make,suffix){
+  if(busy||!grid||disposed)return;
+  const current=grid,n=seq,check=scopeCheck(n,$('schoolClass').value,$('term').value);
+  setBusy(true);try{await verify(check);check();if(grid!==current)throw Error('Grid changed');const {scope}=selectedGridSubject(current);download(make(current),['SMSS',scope.context.classId,scope.context.examId,scope.context.subjectId,suffix].join('-')+'.xlsx')}
+  catch(e){if(n===seq&&!disposed)status.textContent=neError(e)}
+  finally{setBusy(false)}
+ }
+ sample.onclick=()=>void exportSubject(gridExcelSample,'Sample');
+ exportExcel.onclick=()=>void exportSubject(gridExcelCurrent,'Marks');
+ file.onchange=async()=>{
+  const selectedFile=file.files?.[0];file.value='';
+  if(!selectedFile||busy||!grid||disposed)return;
+  const current=grid,n=seq,check=scopeCheck(n,$('schoolClass').value,$('term').value);
+  setBusy(true);
+  try{await verify(check);const {j,args}=selectedGridSubject(current);const drafts=await readSmssMarksExcel(selectedFile,args);check();
+   if(grid!==current)throw Error('Grid changed');
+   if(!window.confirm('छानिएको विषयका हाल फाराममा भएका अङ्क Excel बाट बदल्ने? अङ्क स्वतः सुरक्षित हुँदैनन्।'))return;
+   check();const count=applyGridExcel(current,j,drafts);status.textContent=count+' विद्यार्थीका अङ्क फाराममा भरिए। Save गर्नुअघि जाँच्नुहोस्।';
+  }catch(e){if(n===seq&&!disposed)status.textContent='Excel Import असफल: '+neError(e)}
+  finally{setBusy(false)}
+ };
+ body.addEventListener('paste',event=>{
+  const input=event.target;
+  if(!input?.matches?.('input[data-grid-key]')||!grid||busy||disposed)return;
+  const value=event.clipboardData?.getData('text/plain');
+  if(!value||!/[\t\r\n]/.test(value))return;
+  event.preventDefault();
+  try{scopeCheck(seq,$('schoolClass').value,$('term').value)();const count=pasteGridSubject(grid,{text:value,i:Number(input.dataset.gridSi),j:Number(input.dataset.gridSj),key:input.dataset.gridKey});status.textContent=count+' कोठामा अङ्क भरिए। Save गरिएको छैन।'}
+  catch(e){status.textContent=neError(e)}
+ });
  save.onclick=async()=>{
   if(busy||!grid||disposed)return;const current=grid,n=seq,classId=$('schoolClass').value,examId=$('term').value,check=scopeCheck(n,classId,examId);
   let plan;try{check();plan=grid.prepareSubject()}catch(e){status.textContent=neError(e);return}
