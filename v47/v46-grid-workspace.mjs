@@ -119,8 +119,12 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  };
  search.oninput=()=>grid?.filter(search.value);
  const onGridChange=()=>{reviewStatus.textContent='';syncExcel()};
- body.addEventListener('change',onGridChange);
- body.addEventListener('input',onGridChange);
+ // The renderer installs its delegated input/change listeners when the
+ // grid is constructed, after this workspace. Refresh controls only after
+ // it has applied the current event to the local draft and selection.
+ const afterGridEvent=()=>{const current=grid,n=seq;review.disabled=true;queueMicrotask(()=>{if(!disposed&&current===grid&&n===seq)onGridChange()})};
+ body.addEventListener('change',afterGridEvent);
+ body.addEventListener('input',afterGridEvent);
  function download(blob,name){const url=URL.createObjectURL(blob),a=doc.createElement('a');a.href=url;a.download=name;try{doc.body.append(a);a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}}
  async function exportSubject(make,suffix){
   if(busy||!grid||disposed)return;
