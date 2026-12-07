@@ -4,6 +4,7 @@ import {iemisGrade} from './iemis-ledger.js';
 import {renderNebPrivateComponentSheet} from './neb-grade-sheet-review.mjs';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {compareNebCreditRegistration} from './neb-credit-registration-review.mjs';
+import {excelWorkbook} from './excel-workbook.mjs';
 const eq=(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
 const component=(c,key)=>c.key===key&&c.name.trim().toLowerCase()===key;
 export function prepareNebPrivateGradeLedger({schoolId,classNo,term,school,students,subjects,registeredSubjects=subjects,bySubject,inventory}){
@@ -72,5 +73,6 @@ export function prepareNebPrivateGradeLedger({schoolId,classNo,term,school,stude
  const reviewCredits=annual?(registrationText,creditText)=>compareNebCreditRegistration({schoolId,classId:classNo,inventory,subjects:registeredSubjects,bySubject,registrationText,creditText}):null;
  const safeStudents=students.map(s=>Object.freeze({id:s.id,nameEnglish:String(s.nameEnglish??s.name??s.id)}));
  const sheetFor=studentId=>{const student=safeStudents.find(s=>s.id===studentId);if(!student)throw Error('Student outside private review');return renderNebPrivateComponentSheet({school,classNo,term,student,rows:rows.filter(r=>r[0]===studentId)});};
- return Object.freeze({schoolId,classNo,term,headers,rows,students:safeStudents,printFor:sheetFor,reviewCredits,rosterCount:students.length,subjectCount:subjects.length,recordedCount:records.length,nebPrivateGradePreview:true,registrationComplete:false,officialGpa:null,previewOnly:true,writeAuthorized:false,publicationAllowed:false});
+ const reviewExcel=()=>excelWorkbook(['Notice','School ID','Class','Term',...headers],rows.map(row=>['PRIVATE NEB REVIEW — NOT OFFICIAL',schoolId,classNo,term,...row]),{sheetName:'NEB private component review'});
+ return Object.freeze({schoolId,classNo,term,headers,rows,students:safeStudents,printFor:sheetFor,reviewCredits,reviewExcel,rosterCount:students.length,subjectCount:subjects.length,recordedCount:records.length,nebPrivateGradePreview:true,registrationComplete:false,officialGpa:null,previewOnly:true,writeAuthorized:false,publicationAllowed:false});
 }
