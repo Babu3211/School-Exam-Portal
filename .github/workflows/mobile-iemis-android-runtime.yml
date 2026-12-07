@@ -34,7 +34,9 @@ jobs:
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
           AVDBIN="$(dirname "$SDKMANAGER")/avdmanager"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          test -x "$ANDROID_HOME/platform-tools/adb"
           echo no | "$AVDBIN" create avd -n smss-iemis-test -k 'system-images;android-35;google_apis;x86_64' -d pixel_2 --force
           node ../mobile-iemis-connector/android/patch-preview.mjs configure
           npm install --no-audit --no-fund
@@ -48,6 +50,8 @@ jobs:
         working-directory: android-app/android
         run: |
           set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb version
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd smss-iemis-test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot >"$RUNNER_TEMP/smss-emulator.log" 2>&1 &
