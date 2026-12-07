@@ -15,6 +15,10 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import org.json.JSONObject;
+import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 
 /** Read-only integration prototype: normal website navigation only. No JS bridge. */
 public final class ConnectorBrowser {
@@ -46,12 +50,14 @@ public final class ConnectorBrowser {
     }
     private final Site site;
     private final WebView web;
+    private final Context context;
     private long generation = 0;
     private boolean ready = false, failed = false;
     private String url = "";
     @SuppressLint("SetJavaScriptEnabled")
     public ConnectorBrowser(Context context, Site site) {
         this.site = site;
+        this.context = context.getApplicationContext();
         web = new WebView(context);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -95,6 +101,50 @@ public final class ConnectorBrowser {
     public Snapshot snapshot() {
         String actual=web.getUrl();
         return new Snapshot(actual==null?"":actual,generation,ready && allowed(site,actual) && actual.equals(url));
+    }
+    // Internal native API only. There is no JavascriptInterface, remote
+    // plugin method or enabled UI caller. The caller must independently
+    // verify the authenticated school, completed Load and scope first.
+    interface ReadResult { void complete(JSONObject grid, String error); }
+    void readVerifiedForm(JSONObject observation, ReadResult callback) {
+        Snapshot before = snapshot();
+        if (site != Site.IEMIS || !before.ready || observation == null
+                || !observation.optBoolean("loadConfirmed", false)
+                || observation.optJSONObject("context") == null) {
+            callback.complete(null, "Verified IEMIS Load required"); return;
+        }
+        try {
+            String source;
+            try (InputStream stream = context.getAssets().open("smss-iemis-reader.js");
+                 ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[8192]; int n;
+                while ((n = stream.read(buffer)) != -1) {
+                    bytes.write(buffer, 0, n);
+                    if (bytes.size() > 1024 * 1024) throw new IllegalStateException("Reader too large");
+                }
+                source = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
+            }
+            String script = "(function(){try{return {ok:true,grid:(" + source
+                    + ")(JSON.parse(" + JSONObject.quote(observation.toString())
+                    + "))};}catch(e){return {ok:false};}})()";
+            web.evaluateJavascript(script, raw -> {
+                Snapshot after = snapshot();
+                if (!after.ready || after.generation != before.generation || !after.url.equals(before.url)) {
+                    callback.complete(null, "IEMIS navigation changed"); return;
+                }
+                try {
+                    if (raw == null || raw.length() > 8 * 1024 * 1024) throw new IllegalStateException();
+                    JSONObject envelope = new JSONObject(raw);
+                    JSONObject grid = envelope.optJSONObject("grid");
+                    if (!envelope.optBoolean("ok") || grid == null) throw new IllegalStateException();
+                    JSONObject expected = observation.getJSONObject("context"), observed = grid.getJSONObject("context");
+                    for (String key : new String[]{"schoolCode","year","className","term","section","nativeExamTerm"}) {
+                        if (!expected.optString(key).equals(observed.optString(key))) throw new IllegalStateException();
+                    }
+                    callback.complete(grid, null);
+                } catch (Exception error) { callback.complete(null, "Verified form read failed"); }
+            });
+        } catch (Exception error) { callback.complete(null, "Bundled reader unavailable"); }
     }
     public void destroy() { invalidate(); web.stopLoading(); web.destroy(); }
 }
