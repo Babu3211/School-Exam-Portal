@@ -25,7 +25,7 @@ const sandbox={window,auth,currentUserRole:role,isAdmin:()=>admin,location:{orig
 runInNewContext(snippet,sandbox);
 const refresh=action=>window.refreshIemisConnectStatus(action);
 const latest=()=>messages.at(-1).data;
-const reply=(state,extra={})=>listeners.message({source:window,origin,data:{type:'smss-v46-connect-response',nonce:latest().nonce,state},...extra});
+const reply=(state,extra={})=>listeners.message({source:window,origin,data:{type:'smss-v46-connect-response',nonce:latest().nonce,state,importerVersion:'1.6.9'},...extra});
 const expires=()=>{for(const [id,fn] of [...timers]){timers.delete(id);fn()}};
 admin=false;refresh('open');assert.equal(messages.length,0);assert.equal(button.disabled,true);
 admin=true;role.active=false;refresh();assert.equal(messages.length,0);
@@ -37,13 +37,15 @@ const pending=status.textContent;
 reply('importer-ready',{origin:'https://other.test'});assert.equal(status.textContent,pending);
 reply('importer-ready',{source:{}});assert.equal(status.textContent,pending);
 reply('importer-ready',{data:{type:'smss-v46-connect-response',nonce:'wrong',state:'importer-ready'}});assert.equal(status.textContent,pending);
-reply('importer-ready');assert.match(status.textContent,/Preview Importer Ready/);assert.equal(timers.size,0);
-for(const [state,pattern] of [['multiple-tabs',/tab/],['not-open',/Connect IEMIS/],['opened',/Login/],['importer-not-ready',/Reload/],['unavailable',/Extension/],['unexpected',/Extension/]]){
+reply('importer-ready');assert.match(status.textContent,/Preview Importer Ready.*V1\.6\.9/);
+refresh();reply('importer-ready',{data:{type:'smss-v46-connect-response',nonce:latest().nonce,state:'importer-ready',importerVersion:'1.6.8'}});assert.match(status.textContent,/संस्करण पुष्टि भएन/);
+refresh();reply('importer-ready',{data:{type:'smss-v46-connect-response',nonce:latest().nonce,state:'importer-ready'}});assert.match(status.textContent,/संस्करण पुष्टि भएन/);assert.equal(timers.size,0);
+for(const [state,pattern] of [['multiple-tabs',/tab/],['not-open',/Connect IEMIS/],['opened',/Login/],['importer-not-ready',/Reload/],['unavailable',/Extension/],['version-mismatch',/संस्करण/],['unexpected',/Extension/]]){
  refresh('open');assert.equal(latest().action,'open');reply(state);assert.match(status.textContent,pattern);
 }
 refresh();const previous=latest().nonce;refresh();const before=status.textContent;
 reply('importer-ready',{data:{type:'smss-v46-connect-response',nonce:previous,state:'importer-ready'}});assert.equal(status.textContent,before);
-expires();assert.match(status.textContent,/V1\.6\.8/);assert.equal(timers.size,0);
+expires();assert.match(status.textContent,/V1\.6\.9/);assert.equal(timers.size,0);
 refresh();auth.currentUser={uid:'different'};const switched=status.textContent;reply('importer-ready');assert.equal(status.textContent,switched);
 refresh();role.active=false;const revoked=status.textContent;reply('importer-ready');assert.equal(status.textContent,revoked);
 role.active=true;refresh();visible=false;expires();assert.equal(timers.size,0);
