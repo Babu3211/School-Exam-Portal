@@ -43,3 +43,7 @@ console.log(await runAttendanceRegression(attendanceModule,globalThis.SmssIemisT
 const ui=readFileSync(new URL('./attendance-console.mjs',import.meta.url),'utf8');
 if(!ui.includes("__SMSS_IEMIS_READ_SAVED_V1__")||!ui.includes("actor:active()?actor:null")||!ui.includes("delete globalThis[directKey]")||!ui.includes("authorizeTransfer:async()=>active()"))throw Error('Native attendance provider lifecycle missing');
 console.log('PASS reused attendance reader, explicit transfer consent and native session disposal contract');
+
+if(ui.includes('localStorage')||!ui.includes('directCalendar.clear()')||!ui.includes('storage:{getItem:key=>directCalendar.get(key)'))throw Error('Attendance calendar must stay in verified workspace memory');
+const provider=readFileSync(new URL('./iemis-direct-attendance.mjs',import.meta.url),'utf8');if(provider.includes('localStorage'))throw Error('Persistent attendance calendar cache forbidden');
+console.log('PASS session-only attendance calendar and existing cleanup guard');
