@@ -562,6 +562,19 @@ try{
     await p.locator('#term').selectOption('1st');
     assert.equal(await p.locator('#gradeOutput').textContent(),'');
     assert.equal(await p.locator('#reportSource option[value="nebPrivateDraft"]').evaluate(o=>o.disabled),true);
+    await p.goto(origin+'/grade-sheet.html?schoolId='+sid);
+    await wait(p,()=>!document.getElementById('login').disabled);
+    await p.locator('#login').click();await wait(p,()=>!document.getElementById('reportArea').hidden);
+    await p.locator('#sampleNebGrade11').click();
+    assert.match(await p.locator('#sampleFrame').getAttribute('srcdoc'),/Extra Credit Subject/);
+    await p.locator('#sampleClose').click();
+    await p.locator('#schoolClass').selectOption(klass);await p.locator('#term').selectOption('final');
+    await p.locator('#load').click();await wait(p,()=>!document.getElementById('sheetArea').hidden);
+    await p.locator('#student').selectOption(studentId);
+    const sheet=p.frameLocator('#sheetFrame').locator('body');
+    await sheet.filter({hasText:'NEB Assigned Student'}).waitFor({state:'visible'});
+    assert.match(await sheet.textContent(),/27 \/ 75/);assert.match(await sheet.textContent(),/Not certified; not calculated here/);
+    assert.equal(await p.locator('#printSheet').isDisabled(),true);assert.equal(await p.locator('#exportExcel').isDisabled(),true);
    }
    assert.deepEqual(await Promise.all([...fixture.keys()].map(async path=>(await db.doc(path).get()).data())),before);
    assert.deepEqual(admin.errors,[]);assert.deepEqual(viewer.errors,[]);

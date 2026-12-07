@@ -1,6 +1,7 @@
 import {assertSameIemisTransferSnapshot,savedReportDirectIemisGrid} from './iemis-transfer-workbook.mjs';
 import {combineTerminalGradeSheets,renderGradeSheetLayoutSample} from './iemis-grade-sheet-print-preview.mjs';
 import {neError} from './nepali-feedback.mjs';
+import {renderNebBlankGrade11Design} from './neb-grade-sheet-review.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId} from './school-paths.mjs';
@@ -34,6 +35,7 @@ if($('sampleFrame')){
  const showSample=term=>{frame.srcdoc=renderGradeSheetLayoutSample(term).html;frame.hidden=false;close.hidden=false;};
  $('sampleTerminal').onclick=()=>showSample('1st');
  $('sampleFinal').onclick=()=>showSample('final');
+ const nebSample=document.createElement('button');nebSample.type='button';nebSample.id='sampleNebGrade11';nebSample.textContent='NEB Grade XI (Blank Reference)';$('sampleFinal').after(nebSample);nebSample.onclick=()=>{frame.srcdoc=renderNebBlankGrade11Design().html;frame.hidden=false;close.hidden=false;};
  close.onclick=()=>{frame.hidden=true;frame.removeAttribute('srcdoc');close.hidden=true;};
 }
 function resetPair(){if(pairSelect){pairSelect.replaceChildren(new Option('Single Grade Sheet',''));pairSelect.disabled=true;$('terminalPairArea').hidden=true}}
@@ -162,7 +164,7 @@ function showSheet(){
   frame.onload=()=>{
    if(sheetSeq!==seq||!report||sheetKey()!==selection)return;
    frame.dataset.loadedStudent=studentId;frame.dataset.loadedSelection=selection;
-   $('printSheet').disabled=report.individualOnly===true;
+   $('printSheet').disabled=report.individualOnly===true||report.nebPrivateGradePreview===true;
    $('sheetStatus').textContent='पूर्वावलोकन मात्र — आधिकारिक प्रयोगका लागि मान्य छैन।';
   };
   frame.srcdoc=doc.html;
@@ -251,7 +253,11 @@ $('load').onclick=async()=>{
    previous.onclick=()=>{if(page>0){page--;draw()}};next.onclick=()=>{if((page+1)*100<data.rows.length){page++;draw()}};
    table.append(head,body);$('gradeOutput').replaceChildren(paging,table);$('ledgerArea').hidden=false;draw();
    $('progress').textContent=data.rosterCount+' students; '+data.recordedCount+' assigned subject mark reviews. PRIVATE NEB FINAL REVIEW — registration not certified.';
-   status('TH/IN ग्रेड समीक्षा मात्र। NEB पूर्ण दर्ता, GPA, Grade Sheet, Excel, छपाइ वा प्रकाशन प्रमाणित भएको छैन।');return;
+   if(mode==='sheet'){
+    for(const st of data.students)$('student').append(new Option(st.nameEnglish,st.id));
+    $('student').disabled=false;$('previewSheet').disabled=false;$('sheetArea').hidden=false;resetPair();showSheet();
+   }
+   status('TH/IN ग्रेड समीक्षा मात्र। NEB पूर्ण दर्ता, आधिकारिक GPA, Grade Sheet, Excel, छपाइ वा प्रकाशन प्रमाणित भएको छैन।');return;
   }
   if(data.configuredMarksPreview===true){
    if(!['configuredDraft','configuredCommitted'].includes(source)||(source==='configuredDraft'&&member.role!=='school_admin')||!['number','entry'].includes(reportMode)||!$('configuredPaging'))throw Error('Configured marks review is not a grade report');
@@ -287,7 +293,7 @@ function refreshPairOptions(){
 $('student').onchange=()=>{refreshPairOptions();showSheet()};$('previewSheet').onclick=showSheet;
 if(pairSelect)pairSelect.onchange=showSheet;
 $('printSheet').onclick=async()=>{
- if(!report||report.individualOnly||$('printSheet').disabled)return;
+ if(!report||report.individualOnly||report.nebPrivateGradePreview===true||$('printSheet').disabled)return;
  const seq=sessionSeq,review=reviewSeq,member=actor,klass=$('schoolClass').value,term=$('term').value;
  try{
   await verifyAgain(member,seq,review,klass,term);
@@ -305,7 +311,7 @@ $('printSheet').onclick=async()=>{
  }catch(e){clearReview();status('छपाइ रोकियो: '+neError(e))}
 };
 $('exportExcel').onclick=async()=>{
- if(!report||report.historicalMarksInventory===true||$('exportExcel').disabled)return;
+ if(!report||report.historicalMarksInventory===true||$('exportExcel').disabled||report.nebPrivateGradePreview===true)return;
  const seq=sessionSeq,review=reviewSeq,member=actor,klass=$('schoolClass').value,term=$('term').value;
  $('exportExcel').disabled=true;
  try{

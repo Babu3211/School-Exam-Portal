@@ -1,6 +1,7 @@
 // Private upper secondary component-grade review. No guessed subject codes,
 // enrollment completeness, credit splits, final grades, GPA or official sheet.
 import {iemisGrade} from './iemis-ledger.js';
+import {renderNebPrivateComponentSheet} from './neb-grade-sheet-review.mjs';
 import {prepareConfiguredMarksReview} from './configured-marks-review.mjs';
 const eq=(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
 const component=(c,key)=>c.key===key&&c.name.trim().toLowerCase()===key;
@@ -37,5 +38,7 @@ export function prepareNebPrivateGradeLedger({schoolId,classNo,term,school,stude
    records.push({studentId:st.id,subjectId:id,minimum});
   }
  }
- return Object.freeze({schoolId,classNo,term,headers,rows,rosterCount:students.length,subjectCount:subjects.length,recordedCount:records.length,nebPrivateGradePreview:true,registrationComplete:false,officialGpa:null,previewOnly:true,writeAuthorized:false,publicationAllowed:false});
+ const safeStudents=students.map(s=>Object.freeze({id:s.id,nameEnglish:String(s.nameEnglish??s.name??s.id)}));
+ const sheetFor=studentId=>{const student=safeStudents.find(s=>s.id===studentId);if(!student)throw Error('Student outside private review');return renderNebPrivateComponentSheet({school,classNo,student,rows:rows.filter(r=>r[0]===studentId)});};
+ return Object.freeze({schoolId,classNo,term,headers,rows,students:safeStudents,printFor:sheetFor,rosterCount:students.length,subjectCount:subjects.length,recordedCount:records.length,nebPrivateGradePreview:true,registrationComplete:false,officialGpa:null,previewOnly:true,writeAuthorized:false,publicationAllowed:false});
 }

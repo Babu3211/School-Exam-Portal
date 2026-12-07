@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {prepareNebPrivateGradeLedger} from './neb-private-grade-ledger.mjs';
 import {inspectNebEnrollment} from './neb-enrollment-review.mjs';
+import {renderNebBlankGrade11Design} from './neb-grade-sheet-review.mjs';
 for(const schoolId of ['11111001','22222002'])for(const classNo of ['11','12']){
  const students=['s1','s2','s3'].map(id=>({id,schoolId,class:classNo,active:true,nameEnglish:id}));
  const subjects=['math','robotics'].map(id=>({id,schoolId,class:classNo,active:true,name:id,creditHour:5}));
@@ -13,6 +14,7 @@ for(const schoolId of ['11111001','22222002'])for(const classNo of ['11','12']){
  const r=prepareNebPrivateGradeLedger(input);
  assert.equal(r.rows.length,3);assert.deepEqual(r.rows[0],['s1','s1','math',27,75,'D',10,25,'C','D/C minimum met']);
  assert.deepEqual(r.rows[1],['s2','s2','robotics',75,75,'A+',9,25,'D','D/C minimum not met']);
+ assert.match(r.printFor('s1').html,/PRIVATE REVIEW — NOT OFFICIAL/);assert.match(r.printFor('s1').html,/27 \/ 75/);assert.match(r.printFor('s1').html,/Not certified; not calculated here/);assert.doesNotMatch(r.printFor('s1').html,/>robotics</);assert.throws(()=>r.printFor('foreign'),/outside/);
  assert.equal(r.rows[2][2],'No assigned subjects');assert.equal(r.officialGpa,null);assert.equal(r.publicationAllowed,false);
  assert.throws(()=>prepareNebPrivateGradeLedger({...input,term:'1st'}),/Final/);
  assert.throws(()=>prepareNebPrivateGradeLedger({...input,inventory:{...inventory,schoolId:'99999999'}}),/inventory/);
@@ -21,3 +23,6 @@ for(const schoolId of ['11111001','22222002'])for(const classNo of ['11','12']){
  assert.equal(missing.rows[1].at(-1),'Settings or Draft requires review');
 }
 console.log('PASS NEB private Final component ledger: explicit assignments only, D/C minimums, missing registration/settings, tenant scope, no official GPA');
+
+const sample=renderNebBlankGrade11Design();assert.equal(sample.layoutOnly,true);assert.match(sample.html,/0011[\s\S]*2.25[\s\S]*0012[\s\S]*0.75/);assert.match(sample.html,/Extra Credit Subject/);assert.match(sample.html,/NOT VALID FOR OFFICIAL USE/);assert.match(sample.html,/@media print\{body\{display:none!important/);
+console.log('PASS NEB blank Grade XI reference and private student component sheet, no official GPA or print');
