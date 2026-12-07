@@ -1,0 +1,24 @@
+name: Mobile IEMIS Connector (read-only)
+on:
+  push:
+    branches: [feat/v46-mobile-iemis-connector]
+    paths:
+      - 'mobile-iemis-connector/**'
+      - 'scripts/test-mobile-iemis-connector.mjs'
+      - 'iemis-importer/transfer.js'
+      - 'iemis-inline-importer.js'
+      - '.github/workflows/mobile-iemis-connector.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/feat/v46-mobile-iemis-connector'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check mobile-iemis-connector/preview.mjs
+      - run: node scripts/test-mobile-iemis-connector.mjs
