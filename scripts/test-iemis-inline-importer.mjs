@@ -30,7 +30,7 @@ assert.equal(createHash('sha256').update(archive).digest('hex'),'2ce868cb7539883
 const get=id=>root.querySelector('[data-import="'+id+'"]');
 let nativeGrid=grid;
 const actions=[];
-const bridge={listener:null,addEventListener(t,f){this.listener=f},removeEventListener(){this.listener=null},postMessage(d,o){assert.equal(o,location.origin);actions.push(d.action);assert.equal(d.action,'read');queueMicrotask(()=>this.listener?.({source:this,origin:o,data:{type:'smss-v46-inline-response',nonce:d.nonce,action:d.action,ok:true,importerVersion:'1.7.0',grid:structuredClone(nativeGrid)}}));}};
+const bridge={listener:null,addEventListener(t,f){this.listener=f},removeEventListener(){this.listener=null},postMessage(d,o){assert.equal(o,location.origin);actions.push(d.action);assert(['open','read'].includes(d.action));queueMicrotask(()=>this.listener?.({source:this,origin:o,data:{type:'smss-v46-inline-response',nonce:d.nonce,action:d.action,ok:true,importerVersion:'1.7.0',...(d.action==='open'?{state:'opened'}:{grid:structuredClone(nativeGrid)})}}));}};
 let active=true,user={id:'admin'},readCount=0,scopeCount=0;
 const savedMarks={context,columns:[{...columns[0],index:4}],rows:[['1','Synthetic Student','123','S1','8']]};
 let saved=savedMarks,expectedTerm='first';
@@ -38,6 +38,7 @@ let copied='';
 Object.defineProperty(globalThis,'navigator',{configurable:true,value:{clipboard:{writeText:async text=>{copied=text}}}});
 const dispose=mountInlineImporter(root,{T,bridge,authorized:()=>active,session:()=>user,verifyScope:async c=>{scopeCount++;assert.deepEqual(c,nativeGrid.context)},readSaved:async q=>{readCount++;assert.equal(q.examTerm,expectedTerm);return {format:'SMSS-IEMIS-DIRECT-1',savedOnly:true,mode:nativeGrid.mode,examTerm:q.examTerm,grid:saved}},excel:async()=>globalThis.ExcelJS});
 assert.equal(get('fetch').disabled,true);assert.equal(get('fill').disabled,true);
+await get('connect').onclick();assert.equal(actions[0],'open');assert.match(get('status').textContent,/Connection: opened/);assert.equal(get('fetch').disabled,true);assert.equal(get('fill').disabled,true);
 await get('read').onclick();assert.equal(scopeCount,1);assert.equal(get('fetch').disabled,false);
 await get('fetch').onclick();assert.equal(readCount,1);assert.match(get('grid').textContent,/8/);
 await get('preview').onclick();assert.match(get('status').textContent,/Preview सफल/);assert.equal(get('fill').disabled,true);
