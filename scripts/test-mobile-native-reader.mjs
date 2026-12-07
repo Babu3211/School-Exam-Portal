@@ -132,3 +132,32 @@ for(const file of ['mobile-iemis-connector/android/SmssIemisBrowserPlugin.java',
  assert(!readFileSync(file,'utf8').includes('readVerifiedForm'));
 }
 console.log('PASS: exact pinned native reader asset, native JSON ordering, private execution boundaries and navigation guards.');
+
+import {observeMarkLoad} from '../mobile-iemis-connector/dom-load-observer.mjs';
+// Deliberately synthetic event/DOM doubles: do not claim live trusted events.
+const handlers=new Map(), winHandlers=new Map();
+let activeContext={...ctx},currentRoute='/marks',passwordVisible=false;
+const visible=()=>({height:20,width:100});
+const button={textContent:'Load',disabled:false,getBoundingClientRect:visible};
+const head={innerText:'S.N Student Name Regd. No. Symbol No.'};
+const initialTable={tHead:head,tBodies:[{rows:[{}]}],getBoundingClientRect:visible};
+let nativeTable=initialTable,mutationCallback,disconnected=false;
+const fakeWindow={location:{origin:ORIGINS.iemis},MutationObserver:class{constructor(fn){mutationCallback=fn;}observe(){}disconnect(){disconnected=true;}},addEventListener:(n,fn)=>winHandlers.set(n,fn),removeEventListener:n=>winHandlers.delete(n)};
+fakeWindow.top=fakeWindow;
+const fakeDoc={defaultView:fakeWindow,documentElement:{},querySelectorAll:q=>q==='button'?[button]:q==='table'?[nativeTable]:q==='input[type=password]'&&passwordVisible?[{getBoundingClientRect:visible}]:[],addEventListener:(n,fn)=>handlers.set(n,fn),removeEventListener:n=>handlers.delete(n)};
+const observer=observeMarkLoad(fakeDoc,()=>activeContext,()=>currentRoute);
+const click=trusted=>handlers.get('click')({isTrusted:trusted,target:{closest:()=>button}});
+const changeGrid=()=>{nativeTable={...initialTable,tBodies:[{rows:[{}]}]};mutationCallback();};
+assert.throws(()=>observer.confirm(),/Fresh/);
+click(false);changeGrid();assert.throws(()=>observer.confirm(),/Fresh/);
+click(true);assert.throws(()=>observer.confirm(),/Fresh/);
+click(true);changeGrid();button.disabled=true;assert.throws(()=>observer.confirm(),/Fresh/);button.disabled=false;
+click(true);changeGrid();assert.deepEqual(observer.confirm(),{loadConfirmed:true,route:'/marks',context:ctx});
+assert.deepEqual(observer.observation().context,ctx);
+handlers.get('input')();assert.throws(()=>observer.observation(),/Fresh/);
+click(true);changeGrid();observer.confirm();activeContext={...ctx,className:'7'};assert.throws(()=>observer.observation(),/Fresh/);activeContext={...ctx};
+click(true);changeGrid();observer.confirm();changeGrid();assert.throws(()=>observer.observation(),/Fresh/);
+click(true);changeGrid();observer.confirm();passwordVisible=true;assert.throws(()=>observer.observation(),/Official/);passwordVisible=false;
+click(true);changeGrid();observer.confirm();winHandlers.get('pagehide')();assert.throws(()=>observer.observation(),/Fresh/);
+observer.dispose();assert(disconnected);assert.equal(handlers.size,0);assert.equal(winHandlers.size,0);
+console.log('PASS: synthetic Load observation rejects untrusted click, unchanged grid, disabled Load, edits, wrong context, navigation and login page.');
