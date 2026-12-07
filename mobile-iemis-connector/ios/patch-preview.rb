@@ -12,6 +12,10 @@ group=project.main_group['App'] or abort 'App group missing'
   ref=group.files.find { |f| f.path==name } || group.new_file(name)
   target.add_file_references([ref]) unless target.source_build_phase.files_references.include?(ref)
 end
+asset='smss-iemis-reader.js'
+abort 'Pinned reader generation failed' unless system('node','../mobile-iemis-connector/emit-reader.mjs',"ios/App/App/#{asset}")
+ref=group.files.find { |f| f.path==asset } || group.new_file(asset)
+target.resources_build_phase.add_file_reference(ref) unless target.resources_build_phase.files_references.include?(ref)
 story='ios/App/App/Base.lproj/Main.storyboard'
 xml=File.read(story)
 abort 'Expected Capacitor bridge storyboard' unless xml.include?('customClass="CAPBridgeViewController"')
