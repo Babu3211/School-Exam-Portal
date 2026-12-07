@@ -47,6 +47,33 @@ export function arrangeNativeMarksWorkspace(root,{settingsMode=false,admin=false
  if(!settingsMode){$('schoolClass').value='1';$('term').value='1st';}
 }
 
+// Match V46's choice between all-subject IEMIS grid and individual subject entry.
+function arrangeNativeEntryMode(root){
+ const $=id=>root.getElementById(id),doc=$('work').ownerDocument;
+ const grid=$('v46GridLoad').closest('section'),entry=$('classSaveArea');
+ const label=doc.createElement('label'),toggle=doc.createElement('input');
+ toggle.type='checkbox';toggle.id='v46EntryMode';toggle.checked=true;
+ label.append(toggle,doc.createTextNode(' IEMIS Mark Entry (All Subjects in One Ledger)'));
+ label.style.display='flex';label.style.alignItems='center';label.style.gap='6px';
+ const single=doc.createElement('div');single.id='nativeSubjectEntryMode';
+ entry.before(single);single.append(entry);
+ grid.before(label);
+ const subject=$('subjectId').closest('label'),actions=$('loadClassMarks').parentElement;
+ const show=()=>{
+  const eligible=/^(?:[1-9]|10)$/.test($('schoolClass').value)&&['1st','2nd','3rd','final'].includes($('term').value);
+  toggle.disabled=!eligible;
+  const useGrid=eligible&&toggle.checked;
+  grid.hidden=!useGrid;single.hidden=useGrid;subject.hidden=useGrid;actions.hidden=useGrid;
+ };
+ const change=()=>show();
+ toggle.addEventListener('change',change);
+ for(const id of ['schoolClass','term'])$(id).addEventListener('change',change);
+ const title=grid.querySelector('h3');if(title)title.textContent='Student Marks — Marks Entry';
+ $('v46GridLoad').textContent='Show Students';
+ show();
+ return ()=>{toggle.removeEventListener('change',change);for(const id of ['schoolClass','term'])$(id).removeEventListener('change',change)};
+}
+
 export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate,authorization=Promise.resolve(true),destination}){
  const element=document.createElement('div');element.id='nativeMarksEntry';
  const root=element.attachShadow({mode:'open'});
@@ -71,7 +98,8 @@ export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate
   dispose=mountMarksEntry({root,connection,requestedSchool:member.schoolId,expectedRole:member.role,isCurrent});
   if(member.role==='school_admin'&&!settingsMode){
    const disposeGrid=mountV46GridWorkspace({root,connection,member,isCurrent});
-   const existingDispose=dispose;dispose=()=>{disposeGrid();existingDispose?.()};
+   const disposeMode=arrangeNativeEntryMode(root);
+   const existingDispose=dispose;dispose=()=>{disposeMode();disposeGrid();existingDispose?.()};
    const work=root.getElementById('work'),load=root.getElementById('loadSubjects');
    const refreshSubjects=()=>queueMicrotask(()=>{if(!disposed&&isCurrent()&&!work.hidden&&!load.disabled)load.click()});
    const observer=new MutationObserver(()=>{if(!work.hidden)refreshSubjects()});
