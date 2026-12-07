@@ -2199,6 +2199,28 @@ try{
        assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
        assert.equal(await view.locator('#save').isDisabled(),true);
        assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+       assert.equal(await view.locator('#nebEnrollmentArea').isVisible(),false);
+       const fixtureStudents=['neb_inventory_s1','neb_inventory_s2'];
+       const fixtureSubjects=['neb_inventory_math','neb_inventory_social'];
+       const refs=[];
+       try{
+        for(const id of fixtureStudents){const ref=db.doc('schools/'+school.sid+'/students/'+id);refs.push(ref);await ref.set({schoolId:school.sid,class:'11',active:true,name:id});}
+        for(const id of fixtureSubjects){const ref=db.doc('schools/'+school.sid+'/subjects/'+id);refs.push(ref);await ref.set({schoolId:school.sid,class:'11',active:true,name:id,creditHour:5,theoryFullMarks:75,practicalFullMarks:25});}
+        const assignment=db.doc('schools/'+school.sid+'/subject_assignments/'+fixtureStudents[0]+':'+fixtureSubjects[0]);refs.push(assignment);
+        await assignment.set({schoolId:school.sid,class:'11',studentId:fixtureStudents[0],subjectId:fixtureSubjects[0]});
+        await view.locator('#schoolClass').selectOption('11');
+        await view.locator('#loadNebEnrollment').click();
+        await view.locator('#nebEnrollmentStatus').filter({hasText:'Registration NOT certified.'}).waitFor({state:'visible'});
+        const table=view.locator('#nebEnrollmentRows');
+        assert.match(await table.locator('tr').filter({hasText:fixtureStudents[0]}).textContent(),/neb_inventory_math/);
+        assert.match(await table.locator('tr').filter({hasText:fixtureStudents[1]}).textContent(),/Missing assignments/);
+        assert.equal(await view.locator('#save').isDisabled(),true);
+        assert.equal((await assignment.get()).exists,true);
+        await view.locator('#schoolClass').selectOption('10');
+        assert.equal(await view.locator('#nebEnrollmentArea').isVisible(),false);
+        assert.equal(await table.locator('tr').count(),0);
+        console.log('PASS native NEB enrollment inventory, explicit assignment and missing student, no save, scope reset: '+school.sid);
+       }finally{for(const ref of refs.reverse())await ref.delete();}
        console.log('PASS native Student Subject Assignment with guarded save and verified Admin scope');
       }finally{await page.unroute(assignmentPattern,deny)}
      }
