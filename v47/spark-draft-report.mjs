@@ -57,7 +57,7 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
   if(sc?.id!==schoolId||sc.active!==true||mem?.uid!==uid||mem.schoolId!==schoolId||mem.active!==true||mem.role!=='school_admin'||pr&&pr.schoolId!==schoolId)throw Error('School Admin access or profile changed');
   const bySubject=new Map();
   for(const subject of subjects){
-   const expectedIds=enrollment.get(subject.id);
+   let expectedIds=enrollment.get(subject.id);
    const id=completeClassDraftId({classId:classNo,subjectId:subject.id,examId:term});
    const [current,settings,stored]=await Promise.all([tx.get(path('subjects',subject.id)),tx.get(path('mark_settings',id)),tx.get(path('class_mark_drafts',id))]);check();
    if(!current.exists()||!same({...current.data(),id:subject.id},subject))throw Error('Subject changed during report');
@@ -69,6 +69,15 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
    if(!same(initial,currentConfig))throw Error('Settings changed during report; reload');
    // Only an absent saved Draft may be omitted; malformed or stale existing data still fails closed.
    if(!stored.exists()&&nebPrivateGrade===true)continue;
+   if(nebPrivateGrade===true){
+    const assigned=observed.inventory.subjectRows.find(r=>r.subjectId===subject.id)?.studentIds??[];
+    const data=stored.data();
+    const savedIds=Array.isArray(data?.entries)?data.entries.map(r=>r.studentId).sort():[];
+    // Existing full-class drafts remain reviewable without being rewritten.
+    // A new sparse draft must exactly match explicit observed assignments.
+    if(assigned.length&&same(savedIds,[...assigned].sort()))expectedIds=assigned;
+    else if(!same(savedIds,[...expectedIds].sort()))throw Error('NEB saved Draft does not match current assigned or historical full class roster');
+   }
    const verified=verifyStoredCompleteClassDraft({schoolId,classId:classNo,subjectId:subject.id,examId:term,settings:{...config,settingsId:id},expectedStudentIds:expectedIds,stored:stored.data()});
    if(requireReviewed===true){
     const review=await tx.get(path('class_mark_draft_reviews',id,'revisions','r'+verified.revision));check();

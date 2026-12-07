@@ -535,7 +535,7 @@ try{
    [base+'/subjects/'+sub,{schoolId:sid,class:klass,active:true,name:'NEB Mathematics',creditHour:5,theoryFullMarks:75,practicalFullMarks:25}],
    [base+'/subject_assignments/'+studentId+':'+sub,{schoolId:sid,class:klass,studentId,subjectId:sub}],
    [base+'/mark_settings/'+id,{...scope,id,active:true,components}],
-   [base+'/class_mark_drafts/'+id,{...scope,format:'smss-v47-complete-class-draft-v1',state:'draft',settingsId:id,rosterCount:2,revision:1,updatedBy:userPrefix+'-admin',updatedAt:new Date(),entries:[{studentId,isAbsent:false,values:{theory:27,internal:10},totalObtained:37},{studentId:missingId,isAbsent:false,values:{theory:75,internal:25},totalObtained:100}]}]
+   [base+'/class_mark_drafts/'+id,{...scope,format:'smss-v47-complete-class-draft-v1',state:'draft',settingsId:id,rosterCount:userPrefix==='beta'?1:2,revision:1,updatedBy:userPrefix+'-admin',updatedAt:new Date(),entries:[{studentId,isAbsent:false,values:{theory:27,internal:10},totalObtained:37},...(userPrefix==='beta'?[]:[{studentId:missingId,isAbsent:false,values:{theory:75,internal:25},totalObtained:100}])]}]
   ]);
   const missingSub='neb_missing_saved_draft',missingScope={...scope,subjectId:missingSub},missingSettingsId=klass+'_'+missingSub+'_final';
   fixture.set(base+'/subjects/'+missingSub,{schoolId:sid,class:klass,active:true,name:'NEB Missing Saved Draft',creditHour:5,theoryFullMarks:75,practicalFullMarks:25});
@@ -3077,6 +3077,79 @@ try{
    assert.deepEqual(errors,[]);
    console.log('PASS real XLSX Teacher accounts, duplicate rejection, Staff transaction, inactive login, activation, tenant isolation and class/subject assignment');
   }finally{await context.close()}
+ }
+ // Real Grade 12 subject-specific private Draft entry, save and review.
+ // Use temporary named-ready fixture, independent exact assignment records.
+ {
+  const sid=schools[0].sid,base='schools/'+sid,registry=db.doc(base),klass='12',sub='neb_sparse_browser',a='neb_sparse_a',b='neb_sparse_b',teacherUid='alpha-teacher';
+  const original=(await registry.get()).data(),id=klass+'_'+sub+'_final',scope={schoolId:sid,classId:klass,subjectId:sub,examId:'final'};
+  const components=[{key:'theory',name:'Theory',fullMarks:75},{key:'internal',name:'Internal',fullMarks:25}];
+  const aPath=base+'/subject_assignments/'+a+':'+sub,bPath=base+'/subject_assignments/'+b+':'+sub;
+  const teacherPath=base+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+id,adminPath=base+'/class_mark_drafts/'+id,reviewPath=base+'/class_mark_draft_reviews/'+id+'/revisions/r1';
+  const manifest=base+'/class_roster_manifests/'+klass;
+  const fixture=new Map([
+   [base+'/students/'+a,{schoolId:sid,class:klass,active:true,name:'NEB Sparse A'}],
+   [base+'/students/'+b,{schoolId:sid,class:klass,active:true,name:'NEB Sparse B'}],
+   [manifest,{schoolId:sid,classId:klass,version:1,ids:[a,b],names:{[a]:'NEB Sparse A',[b]:'NEB Sparse B'}}],
+   [base+'/subjects/'+sub,{schoolId:sid,class:klass,active:true,name:'Custom Upper Secondary Subject',creditHour:5,theoryFullMarks:75,practicalFullMarks:25}],
+   [base+'/mark_settings/'+id,{...scope,id,active:true,components}],
+   [aPath,{schoolId:sid,class:klass,studentId:a,subjectId:sub}],
+   [base+'/teacher_assignments/'+[sid,teacherUid,klass,sub].join(':'),{schoolId:sid,uid:teacherUid,classId:klass,subjectId:sub,active:true}]
+  ]);
+  const extras=[bPath,teacherPath,adminPath,reviewPath];
+  const t=await newSession(),ad=await newSession();
+  const login=async(page,route,uid)=>{
+   await page.goto(origin+'/'+route+'.html?schoolId='+sid);await wait(page,()=>!document.getElementById('login').disabled);
+   await page.locator('#email').fill(email(uid));await page.locator('#password').fill(password);await page.locator('#login').click();await wait(page,()=>!document.getElementById('work').hidden);
+  };
+  try{
+   for(const p of [...fixture.keys(),...extras])assert.equal((await db.doc(p).get()).exists,false,p+' collision');
+   const batch=db.batch();for(const [p,v] of fixture)batch.set(db.doc(p),v);await batch.commit();await registry.update({rosterManifestMode:'ready'});
+   const oldMarks=(await db.collection(base+'/marks').get()).size,oldOfficial=(await db.collection(base+'/official_marks_pointers').get()).size;
+   await login(t.page,'teacher-assigned-class',teacherUid);
+   await t.page.locator('#classId').selectOption(klass);await t.page.locator('#draftTerm').selectOption('final');
+   await wait(t.page,subject=>Array.from(document.getElementById('subjectId').options).some(o=>o.value===subject),sub);
+   await t.page.locator('#subjectId').selectOption(sub);await t.page.locator('#loadTeacherDraft').click();
+   await wait(t.page,()=>document.querySelectorAll('#teacherDraftRows tr').length===1);
+   assert.equal(await t.page.locator('#teacherDraftRows tr').getAttribute('data-student-id'),a);
+   await t.page.locator('#teacherDraftRows input[data-component="theory"]').fill('60');
+   await t.page.locator('#teacherDraftRows input[data-component="internal"]').fill('20');
+   await t.page.locator('#inspectTeacherDraft').click();await wait(t.page,()=>!document.getElementById('saveTeacherDraft').disabled);
+   t.page.once('dialog',d=>d.accept());await t.page.locator('#saveTeacherDraft').click();
+   await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Revision 1 सुरक्षित'));
+   const savedTeacher=(await db.doc(teacherPath).get()).data();
+   assert.equal(savedTeacher.rosterCount,1);assert.deepEqual(savedTeacher.entries,[{studentId:a,isAbsent:false,values:{theory:60,internal:20},totalObtained:80}]);
+   await t.page.locator('#loadTeacherDraft').click();await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Draft Revision 1 सुरक्षित'));
+   assert.equal(await t.page.locator('#teacherDraftRows input[data-component="theory"]').inputValue(),'60');
+   await login(ad.page,'marks-entry','alpha-admin');
+   await ad.page.locator('#schoolClass').selectOption(klass);await ad.page.locator('#term').selectOption('final');
+   await ad.page.locator('#loadSubjects').click();await wait(ad.page,subject=>Array.from(document.getElementById('subjectId').options).some(o=>o.value===subject),sub);
+   await ad.page.locator('#subjectId').selectOption(sub);await ad.page.locator('#loadClassMarks').click();
+   await wait(ad.page,()=>!document.getElementById('inspectClassMarks').disabled);
+   assert.equal(await ad.page.locator('#classMarkRows tr').count(),1);assert.equal(await ad.page.locator('#classMarkRows tr').getAttribute('data-student-id'),a);
+   await ad.page.locator('#classMarkRows input[data-field="theory"]').fill('60');
+   await ad.page.locator('#classMarkRows input[data-field="internal"]').fill('20');
+   await ad.page.locator('#inspectClassMarks').click();await wait(ad.page,()=>!document.getElementById('saveClassDraft').disabled);
+   ad.page.once('dialog',d=>d.accept());await ad.page.locator('#saveClassDraft').click();
+   await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 सुरक्षित भयो'));
+   const savedAdmin=(await db.doc(adminPath).get()).data();
+   assert.equal(savedAdmin.rosterCount,1);assert.deepEqual(savedAdmin.entries,savedTeacher.entries);
+   ad.page.once('dialog',d=>d.accept());await ad.page.locator('#privateClassReview').click();
+   await wait(ad.page,()=>document.getElementById('privateClassReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
+   assert.deepEqual((await db.doc(reviewPath).get()).data().draft,savedAdmin);
+   // New assignment after the form was loaded invalidates the pinned roster.
+   await ad.page.locator('#classMarkRows input[data-field="theory"]').fill('61');
+   await ad.page.locator('#inspectClassMarks').click();await wait(ad.page,()=>!document.getElementById('saveClassDraft').disabled);
+   await db.doc(bPath).set({schoolId:sid,class:klass,studentId:b,subjectId:sub});
+   ad.page.once('dialog',d=>d.accept());await ad.page.locator('#saveClassDraft').click();
+   await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Draft Save को स्थिति पुष्टि भएन'));
+   assert.deepEqual((await db.doc(adminPath).get()).data(),savedAdmin);
+   await db.doc(bPath).delete();
+   assert.deepEqual((await db.doc(teacherPath).get()).data(),savedTeacher);
+   assert.equal((await db.collection(base+'/marks').get()).size,oldMarks);assert.equal((await db.collection(base+'/official_marks_pointers').get()).size,oldOfficial);
+   assert.deepEqual(t.errors,[]);assert.deepEqual(ad.errors,[]);
+   console.log('PASS actual NEB subject-specific Admin and Teacher private Save/reload, immutable review, stale assignment refusal and official data unchanged');
+  }finally{await t.context.close();await ad.context.close();await registry.set(original);for(const p of [...extras,...fixture.keys()].reverse())await db.doc(p).delete();}
  }
  // Actual Student Information browser edit against the named-ready Rules.
  // Temporary synthetic record only. Restore registry and delete only fixtures.
