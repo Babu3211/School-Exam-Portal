@@ -453,3 +453,6 @@ jobs:
 
 # 2026-12-07: owner-requested isolated preview refresh after verified publication budget and protected baseline PRs #215–216.
 # Preview only; existing deployment and acceptance guards unchanged.
+
+# 2026-12-07: refresh isolated preview for verified historical entry-ledger inventory PR #217.
+# Preview only; no production or data changes.
