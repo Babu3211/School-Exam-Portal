@@ -258,6 +258,16 @@ jobs:
             before_sw=subprocess.check_output(['git','show','origin/main:sw.js'],text=True)
             import re
             assert open('sw.js').read()==re.sub(r"const CACHE_NAME = '[^']+';", "const CACHE_NAME = 'smss-pwa-v141-question-export-fix-live';", before_sw, count=1), 'Unexpected service worker behavior change'
+          # Proposed V46 saved-marks hotfix: exact source and regression blobs only.
+          # This exception requires PR review; all normal permission and release tests still run.
+          if os.environ.get('GITHUB_HEAD_REF')=='fix/v46-saved-marks-reedit-safe':
+            reviewed_pairs=[["index.html","1d5ab6bd9c8d1aed881b32b27cf19c78ecb58515","18f64325bc38bf9444f017b2ddff7b268e0287a1"],["scripts/test-iemis-entry.mjs","4876c3dfb878b428878bacf0c9b20b7d911ad57c","fdf77276a923869b129037f6aa8d3e28f251ff8d"],["scripts/test-firestore-rules.mjs","07190549867f82ddf8e295bcc6562e0a6f00f116","fa47a833b3c69e60016e46d2e6758ba2ccbdf793"]]
+            expected={p[0] for p in reviewed_pairs}|{'.github/workflows/v45-final-integration-check.yml'}
+            assert changed==expected, 'Unexpected saved marks hotfix scope'
+            for path, before, after in reviewed_pairs:
+              assert subprocess.check_output(['git','rev-parse','origin/main:'+path],text=True).strip()==before, 'Hotfix base changed: '+path
+              assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==after, 'Hotfix source changed: '+path
+            allowed=expected
           unexpected=changed-allowed
           assert not unexpected, f'Unexpected changes to protected V44/IEMIS files: {sorted(unexpected)}'
           print('Approved dashboard and IEMIS source files remain protected.')
