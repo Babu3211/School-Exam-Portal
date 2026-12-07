@@ -421,6 +421,29 @@ try{
   assert.equal(await page.locator('#partialHistoryArea').isVisible(),false);
   assert.equal(await page.locator('#partialHistoryTable').textContent(),'');
   console.log('PASS actual browser historical marks-only inventory, missing cells, tenant isolation and cleared review with export/print disabled: '+role);
+  // The native Mark Entry Ledger must show available historical totals even
+  // when a class is incomplete, without silently treating it as a full report.
+  await page.goto(origin+'/mark-entry-ledger.html?schoolId='+school.sid);
+  await wait(page,()=>!document.getElementById('login').disabled);await page.locator('#login').click();await wait(page,()=>!document.getElementById('reportArea').hidden);
+  await page.locator('#term').selectOption('1st');
+  await page.locator('#reportSource').selectOption('legacy');
+  assert.equal(await page.locator('#partialHistorical').isChecked(),false);
+  await page.locator('#load').click();
+  await wait(page,()=>!document.getElementById('partialHistoryArea').hidden);
+  const partial=await page.locator('#partialHistoryTable').textContent();
+  assert.match(partial,/Missing/);
+  assert.ok(partial.includes(school.student));
+  assert.ok(!partial.includes(school.sid===schools[0].sid?schools[1].student:schools[0].student));
+  assert.equal(await page.locator('#ledgerArea').isVisible(),false);
+  assert.equal(await page.locator('#sheetArea').isVisible(),false);
+  assert.equal(await page.locator('#exportExcel').isDisabled(),true);
+  assert.equal(await page.locator('#exportIemisTransfer').isDisabled(),true);
+  assert.equal(await page.locator('#exportIemisTransfer').isVisible(),false);
+  assert.equal(await page.locator('#printSheet').isDisabled(),true);
+  await page.locator('#reportSource').selectOption('configuredCommitted');
+  assert.equal(await page.locator('#partialHistoryArea').isVisible(),false);
+  assert.equal(await page.locator('#partialHistoryTable').textContent(),'');
+  console.log('PASS actual browser incomplete Mark Entry Ledger shows verified inventory only, no grade/Excel/IEMIS transfer: '+role);
   await page.locator('#logout').click();await wait(page,()=>document.getElementById('reportArea').hidden);
   assert.equal(await page.locator('#gradeOutput').textContent(),'');
  }
