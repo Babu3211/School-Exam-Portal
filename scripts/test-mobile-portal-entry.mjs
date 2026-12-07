@@ -79,7 +79,7 @@ import '../iemis-importer/transfer.js';
 import '../iemis-importer/vendor/exceljs.min.js';
 const T=globalThis.SmssIemisTransfer,X=globalThis.ExcelJS;
 assert.match(html,/mountManualWorkbook\(root,\{T:globalThis.SmssIemisTransfer/);
-assert.match(sw,/manual-workbook\.mjs\?v=7/);
+assert.match(sw,/manual-workbook\.mjs\?v=8/);
 const ctx={schoolCode:'999990001',year:'2083',className:'6',term:'First Term',section:'All'};
 const wb={context:ctx,columns:[{subject:'English',label:'Participation(20)',index:4}],rows:[['1','Synthetic Student','12345','S1','']]};
 const source={context:ctx,columns:[{subject:'English',label:'Participation(10)',index:4}],rows:[['1','Synthetic Student','12345','S1','4']]};
@@ -188,7 +188,7 @@ assert.equal(useMobileWorkspace({location:{origin:PREVIEW_ORIGIN},navigator:{use
 assert.equal(useMobileWorkspace({location:{origin:PREVIEW_ORIGIN},navigator:{userAgent:'Windows Chrome'}}),false);
 assert.equal(useMobileWorkspace({location:{origin:'https://exam-portal-smss-95016.web.app'},navigator:{userAgent:'iPhone'}}),false);
 assert.match(html,/if\(page==="iemis-importer"\)return document.getElementById\("inlineIemisRoot"\)&&!document.getElementById\("mobileIemisRoot"\)\?mountV46DesktopImporter\(\):\(\)=>\{\}/);
-assert.match(html,/manual-workbook\.mjs\?v=7/);
+assert.match(html,/manual-workbook\.mjs\?v=8/);
 assert.match(html,/portal-entry\.mjs\?v=11/);
 console.log('PASS: isolated mobile-only workspace, desktop preservation, new cache-busting imports.');
 
@@ -209,7 +209,10 @@ await srcLoad.onclick();assert.equal(srcSubject.value,'English');
 for(const check of srcPanel.querySelectorAll('fieldset input'))check.checked=check.value==='participation';
 await srcFetch.onclick();assert(!srcDownload.disabled);assert.match(srcPanel.textContent,/IEMIS मा लेखिएको छैन/);
 await srcPrepare.onclick();assert(!srcCopy.disabled);assert.equal(parseScopedPaste(T,srcPanel.querySelector('textarea').value).workbook.rows[0][4],'4');
-srcClear.onclick();assert(srcDownload.disabled);assert.equal(srcPanel.querySelector('textarea').value,'');disposeSource();
+srcClear.onclick();assert(srcDownload.disabled);assert.equal(srcPanel.querySelector('textarea').value,'');
+ srcMode.value='class5';srcMode.onchange();assert.equal(srcClass.value,'5');assert.equal(srcTerm.value,'final');assert(srcClass.disabled&&srcTerm.disabled);assert(srcDownload.disabled);assert.equal(srcSubject.value,'');
+ await srcLoad.onclick();assert(srcClass.disabled&&srcTerm.disabled);assert.equal(srcSubject.value,'English');
+ srcMode.value='marks';srcMode.onchange();assert(!srcClass.disabled&&!srcTerm.disabled);assert.equal(srcSubject.value,'');assert(srcDownload.disabled);disposeSource();
 console.log('PASS: source-only mobile fetch without Desktop workbook, scope and subject rejection, copy and clear.');
 
 const menuDoc=new JSDOM(html).window.document,importerMenu=menuDoc.querySelector('#iemisImporterMenu');

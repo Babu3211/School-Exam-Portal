@@ -147,12 +147,13 @@ export function mountMobileSavedExport(root,{T,authorized,user,session,readSaved
  let disposed=false,busy=false,gen=0,result=null,selection=null;
  const alive=()=>!disposed&&panel.isConnected&&authorized()&&user()===owner;
  const show=(e,yes)=>{e.hidden=!yes;e.style.display=yes?'':'none';};
- const controls=()=>{const attendance=mode.value==='attendance';show(load,!attendance);show(subjectField,!attendance);show(parts,!attendance&&Number(klass.value)>5);show(periodField,attendance);for(const e of [mode,klass,term,section,subject,period,load,fetch,clear,...parts.querySelectorAll('input')])e.disabled=busy;download.disabled=prepare.disabled=busy||!result;copy.disabled=busy||!text.value;};
+ const controls=()=>{const attendance=mode.value==='attendance',class5=mode.value==='class5';show(load,!attendance);show(subjectField,!attendance);show(parts,!attendance&&Number(klass.value)>5);show(periodField,attendance);for(const e of [mode,klass,term,section,subject,period,load,fetch,clear,...parts.querySelectorAll('input')])e.disabled=busy;klass.disabled=term.disabled=busy||class5;download.disabled=prepare.disabled=busy||!result;copy.disabled=busy||!text.value;};
  const reset=()=>{gen++;result=selection=null;text.value='';text.style.display='none';out.replaceChildren();controls();};
  const say=t=>{if(alive())status.textContent=String(t).slice(0,400);};
  const invalidateSubjects=()=>{subject.replaceChildren();const o=make('option','Load Subjects first');o.value='';subject.append(o);};
  const modeChanged=()=>{if(mode.value==='class5'){klass.value='5';term.value='final';}invalidateSubjects();reset();};
- mode.onchange=modeChanged;klass.onchange=()=>{invalidateSubjects();reset();};term.onchange=section.oninput=subject.onchange=period.oninput=parts.onchange=reset;
+ const changed=()=>{reset();say('नयाँ चयनका लागि Fetch Saved SMSS थिच्नुहोस्।');};
+ mode.onchange=()=>{modeChanged();say(mode.value==='class5'?'Class 5 / Final Term चयन भयो। विषय Load गर्नुहोस्।':'नयाँ Form का लागि कक्षा, Term र विषय छान्नुहोस्।');};klass.onchange=()=>{invalidateSubjects();changed();};term.onchange=section.oninput=subject.onchange=period.oninput=parts.onchange=changed;
  const run=fn=>async()=>{if(!alive()||busy)return;busy=true;controls();const version=gen;const guard=()=>{if(!alive()||version!==gen)throw Error('Login वा चयन बदलियो।');};try{await fn(guard);}catch(e){reset();say(e.message||e);}finally{busy=false;if(alive())controls();}};
  load.onclick=run(async guard=>{result=selection=null;out.replaceChildren();text.value='';text.style.display='none';invalidateSubjects();const list=await readSubjects(klass.value);guard();if(!Array.isArray(list)||!list.length||list.length>100)throw Error('कक्षाका विषय भेटिएनन्।');for(const v of list){const o=make('option',v);o.value=v;subject.append(o);}subject.selectedIndex=1;say('विषय छान्नुहोस्।');});
  const args=()=>({className:klass.value,examTerm:term.value,subject:subject.value,section:section.value.trim(),mode:mode.value,attendanceLabel:period.value,components:[...parts.querySelectorAll('input:checked')].map(x=>x.value)});
