@@ -19,9 +19,20 @@ function registrationIds(rows,label){
  }
  return ids;
 }
-function requestFor(grid,selectedTerm){
- const c=grid.context,mode=grid.mode;
- if(!allowedClasses.has(T.classKey(c.className)))fail('कक्षा १–१० मात्र।');
+export function formKind(grid){
+ const klass=T.classKey(grid.context.className);
+ if(!allowedClasses.has(klass))fail('कक्षा १–१० मात्र।');
+ if(grid.mode==='attendance')return 'attendance';
+ if(grid.mode==='class5'&&klass!=='5')fail('विशेष फाराम कक्षा ५ का लागि मात्र हो।');
+ if(grid.mode!=='marks'&&grid.mode!=='class5')fail('असमर्थित IEMIS फाराम।');
+ return Number(klass)<=5?'assessment':'marks';
+}
+function requestFor(grid,selectedTerm,selection){
+ const c=grid.context,mode=grid.mode,kind=formKind(grid);
+ if(selection&&(String(selection.className)!==T.classKey(c.className)||selection.kind!==kind))fail('छानिएको कक्षा वा फाराम खुलेको IEMIS सँग मिलेन।');
+ const components=new Set(grid.columns.map(col=>T.componentKey(col.label)));
+ if(kind==='assessment'&&[...components].some(k=>!['absent','count','full','obtained'].includes(k)))fail('कक्षा १–५ को मूल्याङ्कन component मिलेन।');
+ if(kind==='marks'&&[...components].some(k=>!['absent','participation','practical','term','theory'].includes(k)))fail('कक्षा ६–१० को अङ्क component मिलेन।');
  const examTerm=mode==='class5'?'final':mode==='attendance'?(c.nativeExamTerm||selectedTerm):T.termKey(c.term);
  if(!terms.has(examTerm)||mode==='class5'&&T.classKey(c.className)!=='5'||selectedTerm&&selectedTerm!==examTerm)fail('IEMIS Term र कक्षा मिलेन।');
  return {mode,examTerm,context:Object.fromEntries(['schoolCode','year','className','term','section'].map(k=>[k,c[k]])),columns:grid.columns.map(({subject,label})=>({subject,label}))};
@@ -44,7 +55,7 @@ export function createMobileConnector(host){
  for(const name of ['session','verifyScope','readIemis','readSaved'])if(typeof host?.[name]!=='function')fail('Mobile host missing '+name);
  let reviewed=null,busy=false,generation=0;
  const clear=()=>{generation++;reviewed=null;};
- async function collect({examTerm,replaceExisting=false}={},version){
+ async function collect({examTerm,replaceExisting=false,selection=null}={},version){
   const session=await host.session();
   if(!session?.id||session.admin!==true||session.active!==true||!session.schoolCode)fail('सक्रिय Admin Login आवश्यक छ।');
   const guard=async()=>{
@@ -57,7 +68,7 @@ export function createMobileConnector(host){
   const target=validateTarget(T,structuredClone(native.grid));
   if(target.context.schoolCode!==session.schoolCode)fail('विद्यालयको IEMIS नम्बर मिलेन।');
   const targetIds=registrationIds(target.rows,'IEMIS');
-  const request=requestFor(target,examTerm);
+  const request=requestFor(target,examTerm,selection);
   if(await host.verifyScope(request.context)!==true)fail('विद्यालय र वर्ष प्रमाणित भएन।');
   await guard();
   const response=await host.readSaved(request);
@@ -66,7 +77,7 @@ export function createMobileConnector(host){
   const source=sourceGrid(response.data,request,targetIds);
   const plan=T.makePlan(source,target,replaceExisting===true,{autoConvert:'labeled',allowUnchanged:true});
   await guard();
-  return {sessionId:session.id,schoolCode:session.schoolCode,request,target,source,plan,replaceExisting:replaceExisting===true};
+  return {sessionId:session.id,schoolCode:session.schoolCode,request,target,source,plan,selection:selection?{className:String(selection.className),kind:selection.kind}:null,replaceExisting:replaceExisting===true};
  }
  function result(d){
   const rows=d.target.rows.map(row=>[...row]);
@@ -77,7 +88,7 @@ export function createMobileConnector(host){
     if(full&&!d.target.cells[c.row][full.index].unavailable)rows[c.row][full.index]=c.value*4;
    }
   }
-  return structuredClone({mode:d.request.mode,context:d.request.context,examTerm:d.request.examTerm,matchedStudents:d.plan.students,targetStudents:d.target.rows.length,unmatchedTargetStudents:d.target.rows.length-d.plan.students,changes:d.plan.changes,conversions:d.plan.conversions,columns:d.target.columns,rows,readOnly:true,canWrite:false});
+  return structuredClone({mode:d.request.mode,kind:formKind(d.target),context:d.request.context,examTerm:d.request.examTerm,matchedStudents:d.plan.students,targetStudents:d.target.rows.length,unmatchedTargetStudents:d.target.rows.length-d.plan.students,changes:d.plan.changes,conversions:d.plan.conversions,columns:d.target.columns,rows,readOnly:true,canWrite:false});
  }
  async function exclusive(fn){if(busy)fail('एउटा परीक्षण चलिरहेको छ।');busy=true;try{return await fn();}finally{busy=false;}}
  return Object.freeze({
@@ -88,7 +99,7 @@ export function createMobileConnector(host){
    const previous=reviewed,version=generation;
    reviewed=null;
    try{
-    const fresh=await collect({examTerm:previous.request.examTerm,replaceExisting:previous.replaceExisting},version);
+    const fresh=await collect({examTerm:previous.request.examTerm,replaceExisting:previous.replaceExisting,selection:previous.selection},version);
     if(!equal(previous,fresh))fail('SMSS वा IEMIS डेटा फेरियो। पुनः Preview गर्नुहोस्।');
     return {...result(fresh),rehearsal:true};
    }finally{clear();}
