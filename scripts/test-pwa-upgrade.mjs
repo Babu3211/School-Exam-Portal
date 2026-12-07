@@ -35,7 +35,7 @@ assert.match(await (await request(ledgerImport)).text(),/export function iemisLe
 assert.ok(fetched.includes(key(ledgerImport)));
 await request(qbImport);assert.ok(fetched.includes(key(qbImport)),'Versioned Question Builder must bypass old cache');
 for(const module of ['portal-entry','manual-workbook']){
- const path='./mobile-iemis-connector/'+module+'.mjs?v='+(module==='manual-workbook'?'7':'9');
+ const path='./mobile-iemis-connector/'+module+'.mjs?v='+(module==='manual-workbook'?'7':'10');
  assert.ok(html.includes(path)&&source.includes("'"+path+"'"));
  buckets.get('smss-pwa-old').set(key('./mobile-iemis-connector/'+module+'.mjs?v=1'),'stale mobile module');
  assert.notEqual(await (await request(path)).text(),'stale mobile module');

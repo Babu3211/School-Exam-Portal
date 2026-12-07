@@ -24,10 +24,10 @@ export function mountPortalMobileEntry(root,{authorized,session,env=root?.ownerD
  const section=make('section');section.className='panel';
  section.setAttribute('aria-label','Mobile IEMIS Connect');section.style.cssText='max-width:100%;min-width:0;overflow-wrap:anywhere;';
  const title=make('h3','IEMIS Connect — Mobile');
- const note=make('p',cap.kind==='native-browser'?'SMSS App भित्रै आधिकारिक IEMIS Login खोल्न सकिन्छ। Data Fetch र Fill अझै प्रमाणीकरणमा छन्।':cap.kind==='mobile-web'?'मोबाइल Browser/PWA बाट IEMIS फाराम स्वतः नियन्त्रण गर्न मिल्दैन। तलको Mobile Excel Review बाट Excel वा Copy Table प्रयोग गर्नुहोस्।':'यो Mobile Connector को Excel/Copy Table Review हो। Desktop Extension प्रयोग गर्न IEMIS Importer को Mark Importer Desktop submenu खोल्नुहोस्।');
+ const note=make('p',cap.kind==='native-browser'?'SMSS App भित्रै आधिकारिक IEMIS Login खोल्न सकिन्छ। Data Fetch र Fill अझै प्रमाणीकरणमा छन्।':cap.kind==='mobile-web'?'मोबाइल Browser/PWA बाट IEMIS फाराम स्वतः नियन्त्रण गर्न मिल्दैन। तलको Mobile Excel Review बाट Excel वा Copy Table प्रयोग गर्नुहोस्।':'यो Mobile Connector को सुरक्षित अङ्क Fetch, Excel र Copy Table Review हो।');
  note.className='hint';
  const status=make('p','Automatic Mobile Fetch / Fill: verification pending');status.className='notice';status.setAttribute('role','status');
- section.append(title,note);if(useMobileWorkspace(env,true)){const build=make('p','Mobile Preview · v1.7.0 / M9');build.className='hint';section.append(build);}
+ section.append(title,note);if(useMobileWorkspace(env,true)){const build=make('p','Mobile Preview · v1.7.0 / M10');build.className='hint';section.append(build);}
  let open;
  if(cap.kind==='native-browser'){
   open=make('button','Connect IEMIS');open.type='button';open.className='btn';open.style.minHeight='44px';
