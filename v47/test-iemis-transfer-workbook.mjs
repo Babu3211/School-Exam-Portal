@@ -113,3 +113,21 @@ const changedMarks=fixture('1');const entry=changedMarks.bySubject.get('sub0').e
 assert.throws(()=>assertSameIemisTransferSnapshot(initial,transferReport(changedMarks)),/Saved marks or Settings changed/);
 assert.match(ui,/assertSameIemisTransferSnapshot\(snapshot,fresh\)/);
 console.log('PASS exact IEMIS transfer snapshot: unchanged accepted, alias conflict, changed scope, missing Settings and changed marks rejected');
+
+const {savedReportDirectIemisGrid}=await import('./iemis-transfer-workbook.mjs');
+const directGrid=prepareConfiguredMarksReview(fixture('9','2nd')).iemisTransferGridFor();
+const requestDirect={mode:'marks',examTerm:'second',context:{...directGrid.context},columns:directGrid.columns.map(c=>({...c,label:c.label.replace('Participation(4)','Participation(3)').replace('Practical/Project(36)','Practical/Project(41)')}))};
+const responseDirect=savedReportDirectIemisGrid(requestDirect,directGrid);
+assert.deepEqual([responseDirect.format,responseDirect.savedOnly,responseDirect.mode,responseDirect.examTerm],['SMSS-IEMIS-DIRECT-1',true,'marks','second']);
+assert.deepEqual(responseDirect.grid.rows,directGrid.rows);
+assert.deepEqual(responseDirect.grid.columns,directGrid.columns.map((c,i)=>({...c,index:i+4})));
+assert.throws(()=>savedReportDirectIemisGrid({...requestDirect,context:{...requestDirect.context,schoolCode:'99999'}},directGrid),/मिलेन/);
+assert.throws(()=>savedReportDirectIemisGrid({...requestDirect,context:{...requestDirect.context,section:'B'}},directGrid),/मिलेन/);
+assert.throws(()=>savedReportDirectIemisGrid({...requestDirect,columns:[...requestDirect.columns,requestDirect.columns[0]]},directGrid),/दोहोरियो/);
+assert.throws(()=>savedReportDirectIemisGrid({...requestDirect,columns:[{subject:'Computer',label:'Practical/Project(41)'}]},directGrid),/IsAbsent/);
+const directPrimary=prepareConfiguredMarksReview(fixture('1')).iemisTransferGridFor();
+assert.throws(()=>savedReportDirectIemisGrid({mode:'marks',examTerm:'first',context:directPrimary.context,columns:[{subject:'English',label:'Obtained Learning Achievement'}]},directPrimary),/count column/);
+assert.match(ui,/__SMSS_IEMIS_READ_SAVED_V1__/);
+assert.match(ui,/assertSameIemisTransferSnapshot\(snapshot,fresh\)/);
+assert.match(ui,/delete globalThis\[directKey\]/);
+console.log('PASS saved-report Direct Sync protocol, original source maxima, scope and absence guards');
