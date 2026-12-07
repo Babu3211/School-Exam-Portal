@@ -34,6 +34,15 @@ jobs:
       - run: npm run test:iemis
       - run: npm run test:pwa
       - run: npm run test:v46-preservation
+      - name: Set up Java for isolated Firestore emulator
+        if: github.ref == 'refs/heads/feat/v46-iemis-connect-menu-safe'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify saved marks re-edit with unchanged security rules
+        if: github.ref == 'refs/heads/feat/v46-iemis-connect-menu-safe'
+        run: npm run test:rules
 
   restore-connect-preview:
     name: Restore only V46 Connect test Hosting channel
