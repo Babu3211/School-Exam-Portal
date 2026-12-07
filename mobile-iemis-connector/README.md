@@ -55,3 +55,6 @@ The shared snapshot review now accepts attendance and separate Class 5 Final wit
 
 ## iOS simulator runtime verification
 The separate SMSSIEMISRuntime logic test target uses Apple's WKWebView simulated request API with fictional HTML and a restrictive Content Security Policy. It compiles the same ConnectorBrowser and bundles the exact reader/observer, tests the scope and navigation guards, and rejects capture without a user Load. It does not establish live IEMIS compatibility, install a signed iPhone app, or test a real school. The native special forms remain disabled pending authorized live verification.
+
+## Free iPhone PWA fallback
+Mobile Excel Review accepts the existing versioned and scoped Copy Table format as ordinary editable text, as well as the two-sheet .xlsx file. Paste must retain school/year/class/term/section, identity and component headings. A separate Prepare Copy Table action rechecks the current saved marks before producing a selectable text snapshot. iOS uses native text selection and Copy, with no clipboard-read permission, native signing or App Store required. This remains manual, not a direct IEMIS form fill; previously copied system clipboard content cannot be revoked. Production is unchanged.

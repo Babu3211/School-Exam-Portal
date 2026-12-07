@@ -162,3 +162,24 @@ for(const [mode,context,columns,values,sourceValues,term] of [
  await assert.rejects(reviewCapturedForm({...opts,examTerm:'first'}),/Term/);
 }
 console.log('PASS: special-form snapshot review attendance zero and Class 5 count × 4; marks-only live pilot unchanged.');
+
+import {parseScopedPaste,scopedReviewText} from '../mobile-iemis-connector/manual-workbook.mjs';
+const tagged=scopedReviewText(T,wb,'first');
+assert.deepEqual(parseScopedPaste(T,tagged).workbook,wb);
+assert.throws(()=>parseScopedPaste(T,'4\t8'),/Copy Table/);
+assert.throws(()=>parseScopedPaste(T,tagged.replace('marks\tfirst','marks\tsecond')),/Term/);
+const pasteDom=make(),pasteRoot=pasteDom.window.document.querySelector('#root');
+enabled=true;scopeOk=true;
+const stopPaste=mountManualWorkbook(pasteRoot,{T,authorized:()=>enabled,session:()=>user,readSaved:reader,verifyScope:async()=>scopeOk,excel:async()=>X});
+const pastePanel=pasteRoot.querySelector('section'),[pasteInput,copyOutput]=pastePanel.querySelectorAll('textarea');
+const [pasteReview,,pasteClear,prepare,selectText]=pastePanel.querySelectorAll('button');
+assert.equal(pasteInput.style.fontSize,'16px');
+assert(prepare.disabled&&selectText.disabled);
+pasteInput.value=tagged;pasteInput.oninput();await pasteReview.onclick();
+assert(!prepare.disabled);assert.equal(pastePanel.querySelector('tbody td:last-child').textContent,'8');
+await prepare.onclick();assert(!selectText.disabled);assert.equal(parseScopedPaste(T,copyOutput.value).workbook.rows[0][4],'8');
+selectText.onclick();assert.equal(copyOutput.selectionEnd,copyOutput.value.length);
+source.rows[0][4]='5';await prepare.onclick();assert(selectText.disabled);assert.equal(copyOutput.value,'');source.rows[0][4]='4';
+await pasteReview.onclick();await prepare.onclick();pastePanel.ownerDocument.dispatchEvent(new pasteDom.window.Event('visibilitychange'));assert.equal(copyOutput.value,'');
+await pasteReview.onclick();await prepare.onclick();pasteClear.onclick();assert.equal(pasteInput.value,'');assert.equal(copyOutput.value,'');stopPaste();
+console.log('PASS: iPhone PWA scoped manual paste, revalidated Copy Table, native selection fallback and clipboard draft cleanup.');
