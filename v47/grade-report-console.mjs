@@ -46,7 +46,7 @@ function selectedPair(){return pairSelect?.value||''}
 function sheetKey(){return JSON.stringify([$('student').value,selectedPair()])}
 function selectedSheet(){return selectedPair()?combineTerminalGradeSheets(id=>report.printFor(id),[$('student').value,selectedPair()],$('term').value):report.printFor($('student').value)}
 function clearReview(){
- $('nebCreditReview')?.remove();
+ $('nebCreditReview')?.remove();$('nebPrivatePrint')?.remove();
  if($('partialHistoryArea')){$('partialHistoryArea').hidden=true;$('partialHistoryTable').replaceChildren()}
  if($('exportIemisTransfer')){$('exportIemisTransfer').disabled=true;$('exportIemisTransfer').hidden=true;$('iemisTransferHint').hidden=true}
  resetPair();configuredTable=null;configuredPage=0;if($('configuredPaging'))$('configuredPaging').hidden=true;
@@ -161,7 +161,7 @@ $('loadLegacyExams').onclick=async()=>{
 $('cancel').onclick=()=>{clearReview();status('हेर्न मात्र मिल्ने समीक्षा रद्द भयो। कुनै अङ्क परिवर्तन गरिएको छैन।')};
 function showSheet(){
  const seq=++sheetSeq,frame=$('sheetFrame'),studentId=$('student').value,selection=sheetKey();
- frame.onload=null;delete frame.dataset.loadedStudent;delete frame.dataset.loadedSelection;$('printSheet').disabled=true;
+ frame.onload=null;delete frame.dataset.loadedStudent;delete frame.dataset.loadedSelection;$('printSheet').disabled=true;if($('nebPrivatePrint'))$('nebPrivatePrint').disabled=true;
  if(!report){frame.removeAttribute('srcdoc');return}
  try{
   const doc=selectedSheet();
@@ -171,6 +171,7 @@ function showSheet(){
    if(sheetSeq!==seq||!report||sheetKey()!==selection)return;
    frame.dataset.loadedStudent=studentId;frame.dataset.loadedSelection=selection;
    $('printSheet').disabled=report.individualOnly===true||report.nebPrivateGradePreview===true;
+   if($('nebPrivatePrint'))$('nebPrivatePrint').disabled=!(report.nebPrivateGradePreview===true&&doc.privatePrintAllowed===true&&!selectedPair());
    $('sheetStatus').textContent='पूर्वावलोकन मात्र — आधिकारिक प्रयोगका लागि मान्य छैन।';
   };
   frame.srcdoc=doc.html;
@@ -280,6 +281,20 @@ $('load').onclick=async()=>{
    };
    if(mode==='sheet'){
     for(const st of data.students)$('student').append(new Option(st.nameEnglish,st.id));
+    const privatePrint=document.createElement('button');privatePrint.type='button';privatePrint.id='nebPrivatePrint';privatePrint.textContent='Print / Save PDF (Private NEB Review)';privatePrint.disabled=true;$('printSheet').after(privatePrint);
+    privatePrint.onclick=async()=>{
+     if(privatePrint.disabled||report!==data||!nebSourceAllowed(source)||selectedPair())return;
+     const studentId=$('student').value,selection=sheetKey(),frame=$('sheetFrame');
+     privatePrint.disabled=true;
+     try{
+      await verifyAgain(member,seq,review,klass,term);check();
+      const fresh=await loadSparkDraftReport({nebPrivateGrade:true,db,api,auth,actor:member,schoolId:member.schoolId,classNo:klass,term,assertCurrent:check});check();
+      await verifyAgain(member,seq,review,klass,term);check();
+      if(report!==data||studentId!==$('student').value||selection!==sheetKey()||frame.dataset.loadedSelection!==selection||!fresh.nebPrivateGradePreview||JSON.stringify(data.rows)!==JSON.stringify(fresh.rows)||fresh.printFor(studentId).html!==data.printFor(studentId).html||!fresh.printFor(studentId).privatePrintAllowed||!frame.contentWindow)throw Error('Private sheet changed; reload before printing');
+      frame.contentWindow.focus();frame.contentWindow.print();
+     }catch(e){if(report===data&&selection===sheetKey()){clearReview();status('NEB निजी छपाइ रोकियो: '+neError(e))}}
+     finally{if(report===data&&selection===sheetKey())privatePrint.disabled=false}
+    };
     $('student').disabled=false;$('previewSheet').disabled=false;$('sheetArea').hidden=false;resetPair();showSheet();
    }
    if(reportMode==='grade'&&term==='final'&&typeof data.reviewCredits==='function'){
@@ -298,7 +313,7 @@ $('load').onclick=async()=>{
     }catch(e){if(report===data)output.textContent='Review blocked: '+neError(e)}finally{button.disabled=false}};
     $('progress').after(area);
    }
-   status((term==='final'?'TH/IN ग्रेड समीक्षा मात्र।':'विद्यालयको Term Settings अनुसार प्रतिशत र सन्दर्भ Grade मात्र।')+' NEB पूर्ण दर्ता, आधिकारिक GPA, Grade Sheet, आधिकारिक Excel, छपाइ वा प्रकाशन प्रमाणित भएको छैन।');return;
+   status((term==='final'?'TH/IN ग्रेड समीक्षा मात्र।':'विद्यालयको Term Settings अनुसार प्रतिशत र सन्दर्भ Grade मात्र।')+' NEB पूर्ण दर्ता, आधिकारिक GPA, Grade Sheet, आधिकारिक Excel, आधिकारिक छपाइ वा प्रकाशन प्रमाणित भएको छैन।');return;
   }
   if(data.configuredMarksPreview===true){
    if(!['configuredDraft','configuredCommitted'].includes(source)||(source==='configuredDraft'&&member.role!=='school_admin')||!['number','entry'].includes(reportMode)||!$('configuredPaging'))throw Error('Configured marks review is not a grade report');
