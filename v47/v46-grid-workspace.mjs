@@ -52,7 +52,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   return {j,scope};
  };
  const syncExcel=()=>{const disabled=busy||!grid||grid.selectedSubjects.size!==1;sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;review.disabled=busy||!selectedCleanScope();};
- const clear=()=>{seq++;grid?.destroy();grid=null;save.disabled=true;search.value='';file.value='';reviewStatus.textContent='';syncExcel();};
+ const clear=()=>{seq++;body.removeEventListener('input',onGridChange);body.removeEventListener('change',onGridChange);grid?.destroy();grid=null;save.disabled=true;search.value='';file.value='';reviewStatus.textContent='';syncExcel();};
  const filters=[$('schoolClass'),$('term')];
  let previous=filters.map(f=>f.value);
  const changed=event=>{
@@ -113,18 +113,17 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    const applicable=(student,name)=>scopes.find(s=>s.name===name)?.studentIds.includes(student.id)===true;
    grid=new ConfiguredV46Grid(body,{classNo:classId,term:gridTerms[examId],examId,students,subjects:scopes.map(s=>s.name),scopes,records:[],canView:applicable,canEdit:(student,name)=>!disposed&&isCurrent()&&auth.currentUser?.uid===actor.uid&&applicable(student,name),message:s=>{status.textContent=s}});
    grid.selectedSubjects.add(0);grid.render();
+   // Register AFTER the renderer's own synchronous input/change listeners.
+   // The current edit is now in the draft before checking review eligibility.
+   body.addEventListener('input',onGridChange);
+   body.addEventListener('change',onGridChange);
    status.textContent=roster.count+' विद्यार्थी / '+scopes.length+' विषय। All वा विषयको checkbox छान्नुहोस्। '+(inventory.unconfiguredCount?'Settings नभएका '+inventory.unconfiguredCount+' विषय। ':'')+(skipped.length?'छुट्टै विषय फाराम चाहिने: '+skipped.join(', ')+'. ':'')+'मिलेका '+historicalCount+' पुराना अङ्क देखाइयो। '+(historyReview?historyReview+' विषयका पुराना अभिलेख समीक्षा आवश्यक। ':'')+'खाली अङ्क अनुमान गरिएको छैन; लोड गर्दा कुनै अङ्क Save हुँदैन। '+(roster.compactDisplay?'दर्ता, सिम्बोल र रोल नम्बर यस नामावलीमा उपलब्ध छैनन्।':'');
   }catch(e){if(n===seq&&!disposed){clear();status.textContent='IEMIS Grid खोल्न सकिएन: '+neError(e)}}
   finally{setBusy(false)}
  };
  search.oninput=()=>grid?.filter(search.value);
  const onGridChange=()=>{reviewStatus.textContent='';syncExcel()};
- // The renderer installs its delegated input/change listeners when the
- // grid is constructed, after this workspace. Refresh controls only after
- // it has applied the current event to the local draft and selection.
- const afterGridEvent=()=>{const current=grid,n=seq;review.disabled=true;queueMicrotask(()=>{if(!disposed&&current===grid&&n===seq)onGridChange()})};
- body.addEventListener('change',afterGridEvent);
- body.addEventListener('input',afterGridEvent);
+
  function download(blob,name){const url=URL.createObjectURL(blob),a=doc.createElement('a');a.href=url;a.download=name;try{doc.body.append(a);a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}}
  async function exportSubject(make,suffix){
   if(busy||!grid||disposed)return;
