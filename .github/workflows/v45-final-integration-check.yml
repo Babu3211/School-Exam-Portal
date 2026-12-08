@@ -46,6 +46,18 @@ jobs:
               assert subprocess.run(['git','cat-file','-e','origin/main:'+path],capture_output=True).returncode!=0, 'Registration must add a new workflow: '+path
               assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Reviewed registration stub changed: '+path
             allowed=expected
+          # Exact V47 Rules workflow registration; no application or runtime changes.
+          if os.environ.get('GITHUB_HEAD_REF')=='ops/v47-register-manual-rules-workflows':
+            reviewed_rules_stubs={
+              '.github/workflows/v47-exact-rules-rollback.yml':'b8777944a83024f5def7b3654dea7699d3562214',
+              '.github/workflows/v47-reviewed-subject-attendance-rules.yml':'f46e325f02bf8a55b00bedcf30b63e2d11399d18',
+            }
+            expected=set(reviewed_rules_stubs)|{'.github/workflows/v45-final-integration-check.yml'}
+            assert changed==expected, 'Rules registration must change only the two exact stubs and this CI scope check'
+            for path, blob in reviewed_rules_stubs.items():
+              assert subprocess.run(['git','cat-file','-e','origin/main:'+path],capture_output=True).returncode!=0, 'Registration must add a new workflow: '+path
+              assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Reviewed registration stub changed: '+path
+            allowed=expected
           # Owner-approved V47 salary registration: exact inert stub blobs only.
           # The original protection remains unchanged for every other branch.
           if os.environ.get('GITHUB_HEAD_REF')=='review/v47-manual-workflow-registration-20261205':
