@@ -1,0 +1,25 @@
+# Registration only: select smss-v47-multischool-work when dispatching.
+# This default-branch definition cannot deploy or access secrets.
+name: V47 exact prior Rules recovery (manual only)
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_commit:
+        description: Exact integrated V47 commit
+        required: true
+        type: string
+      expected_active_ruleset:
+        description: Exact activated V47 ruleset resource from activation readback
+        required: true
+        type: string
+      approval:
+        description: RESTORE V47 PRIOR RULES followed by exact commit and active ruleset
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  refuse-default-branch:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo 'Select the reviewed smss-v47-multischool-work branch. This definition never deploys.' && exit 1
