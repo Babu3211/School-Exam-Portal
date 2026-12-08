@@ -10,13 +10,13 @@ export function buildMobileWriterSource(){
  const parser=reader.slice(0,-ending.length)+' return {data,raw:g,transfer};\n })';
  const helpers=load('./fill-handoff.mjs').replace(/export /g,'');
  const core=load('./native-fill-candidate.js');
- return `(async function(observation,packet){
+ return `(async function(observation,packet,isCurrent=()=>true){
  'use strict';
  ${helpers}
  ${core}
  const parse=${parser};
  const h=validateHandoff(packet?.handoff);
- if(packet?.confirmed!==true||!packet.source||h.request.mode!=='marks')throw Error('Explicit reviewed Fill required');
+ if(!isCurrent()||packet?.confirmed!==true||!packet.source||h.request.mode!=='marks')throw Error('Explicit reviewed Fill required');
  const read=()=>parse(observation);
  const before=read();
  if(before.data.mode!=='marks'||JSON.stringify(fillTarget(before.data).context)!==JSON.stringify(h.request.context)||JSON.stringify(before.data.columns)!==JSON.stringify(h.request.columns))throw Error('IEMIS form scope changed');
@@ -36,7 +36,7 @@ export function buildMobileWriterSource(){
   el.dispatchEvent(new Event('input',{bubbles:true}));
   el.dispatchEvent(new Event('change',{bubbles:true}));
  };
- const result=await applyReviewedNativeMarks({readForm,fingerprint,makePlan,source,reviewed,stamp,overwrite:h.overwrite,setValue,frame:()=>new Promise(r=>requestAnimationFrame(r)),stillCurrent:()=>location.origin==='https://emis.cehrd.gov.np'&&window.top===window&&observation.route===location.pathname+location.search+location.hash&&!document.querySelector('input[type=password]')});
+ const result=await applyReviewedNativeMarks({readForm,fingerprint,makePlan,source,reviewed,stamp,overwrite:h.overwrite,setValue,frame:()=>new Promise(r=>requestAnimationFrame(r)),stillCurrent:()=>isCurrent()&&location.origin==='https://emis.cehrd.gov.np'&&window.top===window&&observation.route===location.pathname+location.search+location.hash&&!document.querySelector('input[type=password]')});
  return {...result,filled:true,saved:false};
  })`;
 }

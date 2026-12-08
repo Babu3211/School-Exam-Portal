@@ -112,8 +112,8 @@ enabled=false;await reviewBtn.onclick();assert(downloadBtn.disabled);stop();asse
 console.log('PASS: mobile manual workbook review, saved-only fetch, ID/full-mark/school guard, overwrite approval and UI draft cleanup.');
 
 import {reviewCapturedMarks,mountNativeCaptureReview} from '../mobile-iemis-connector/capture-review.mjs';
-assert.doesNotMatch(html,/mountNativeCaptureReview\(/);
-assert.match(sw,/capture-review\.mjs\?v=1/);
+assert.match(html,/mountNativeCaptureReview\(root/);
+assert.match(sw,/capture-review\.mjs\?v=2/);
 const owner={id:'synthetic-native-session',admin:true,active:true,schoolCode:ctx.schoolCode,year:'2083'};
 let currentOwner=owner;
 const nativeGrid={mode:'marks',context:ctx,columns:wb.columns,rows:wb.rows,cells:[wb.rows[0].map((value,i)=>({value,readonly:i<4,disabled:false,unavailable:false,max:i===4?20:null}))]};
@@ -234,8 +234,8 @@ let routeAdmin=true,desktopMounts=0,desktopDisposes=0;
 const desktopMarkup=JSON.parse(html.match(/^if\(p==="iemis-importer"\)h=head\(.*?\)\+(".*");$/m)[1]);
 const mobileMarkup=html.match(/^if\(p==="iemis-mobile"\)h=head\(.*?\)\+ '(.*)';$/m)[1];
 const dispatchSource=html.split('\n').find(line=>line.startsWith('window.mountV46InlineImporter='));
-const installDispatch=new Function('window','document','rolePageAllowed','mountV46DesktopImporter','useMobileWorkspace','mountPortalMobileEntry','mountMobileSavedExport','mountManualWorkbook','auth','mobilePortalSession','v46InlineRead',dispatchSource);
-installDispatch(routeWindow,routeDoc,()=>routeAdmin,()=>{desktopMounts++;return ()=>{desktopDisposes++;routeDoc.querySelector('#inlineIemisRoot')?.replaceChildren();};},useMobileWorkspace,mountPortalMobileEntry,mountMobileSavedExport,mountManualWorkbook,{currentUser:user},{session:async()=>exportSession},reader);
+const installDispatch=new Function('window','document','rolePageAllowed','mountV46DesktopImporter','useMobileWorkspace','mountPortalMobileEntry','mountMobileSavedExport','mountManualWorkbook','mountNativeCaptureReview','auth','mobilePortalSession','v46InlineRead',dispatchSource);
+installDispatch(routeWindow,routeDoc,()=>routeAdmin,()=>{desktopMounts++;return ()=>{desktopDisposes++;routeDoc.querySelector('#inlineIemisRoot')?.replaceChildren();};},useMobileWorkspace,mountPortalMobileEntry,mountMobileSavedExport,mountManualWorkbook,mountNativeCaptureReview,{currentUser:user},{session:async()=>exportSession},reader);
 Object.defineProperty(routeWindow,'Capacitor',{value:nativeEnv.Capacitor,configurable:true});
 let routeDispose=()=>{};
 function openRoute(page,markup){routeDispose();view.innerHTML=markup;routeWindow.currentPage=page;routeDispose=routeWindow.mountV46InlineImporter(page);}
@@ -247,8 +247,8 @@ for(let i=0;i<2;i++){
  assert(view.querySelector('[aria-label="Scoped IEMIS Copy Table"]'));
  assert(!view.querySelector('#inlineIemisRoot,[data-import],a[download]'));
  assert(!/Extension/i.test(view.textContent));
- assert(!view.querySelector('[aria-label="Native Marks Review Pilot"]'));
- assert(![...view.querySelectorAll('button')].some(b=>/Read IEMIS/i.test(b.textContent)));
+ assert(view.querySelector('[aria-label="Native Marks Review Pilot"]'));
+ assert([...view.querySelectorAll('button')].some(b=>/Read IEMIS/i.test(b.textContent)));
  assert.match(view.textContent,/IEMIS Login वा फाराम Read गर्नुपर्दैन/);
  routeWindow.mountV46InlineImporter('iemis-importer')();
  assert.equal(desktopMounts,i);
