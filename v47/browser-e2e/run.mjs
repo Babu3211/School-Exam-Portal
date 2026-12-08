@@ -2193,6 +2193,36 @@ try{
      assert.equal(await view.locator('#bulkArea').isVisible(),role==='school_admin');
      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     const sa=view.locator('#subjectAttendancePanel');
+     assert.equal(await sa.locator('#saSave').isVisible(),role==='school_admin');
+     await sa.locator('#saClass').selectOption('1');
+     await sa.locator('#saDate').fill('2026-12-08');
+     const subjectDoc=db.doc('schools/'+school.sid+'/subject_attendance/1/subjects/math/days/2026-12-08/students/s1');
+     const previousSubject=(await subjectDoc.get()).data();
+     const dailyDoc=db.doc('schools/'+school.sid+'/attendance/2026-12-08_s1');
+     const previousDaily=(await dailyDoc.get()).data();
+     try{
+      if(role==='viewer')await subjectDoc.set({schoolId:school.sid,classId:'1',subjectId:'math',date:'2026-12-08',studentId:'s1',status:'leave',remark:'Viewer fixture',revision:1,updatedBy:'fixture'});
+      await sa.locator('#saLoadSubjects').click();
+      await sa.locator('#saSubject option[value="math"]').waitFor({state:'attached'});
+      await sa.locator('#saSubject').selectOption('math');
+      await sa.locator('#saLoadStudents').click();
+      await sa.locator('#saStudent option[value="s1"]').waitFor({state:'attached'});
+      await sa.locator('#saStudent').selectOption('s1');
+      await sa.locator('#saLoadRecord').click();
+      await sa.locator('#saSaved').filter({hasText:role==='viewer'?'Saved: leave':'Not marked'}).waitFor({state:'visible'});
+      if(role==='school_admin'){
+       await sa.locator('#saStatus').selectOption('leave');await sa.locator('#saRemark').fill('Synthetic leave');
+       page.once('dialog',d=>d.accept());await sa.locator('#saSave').click();
+       await sa.locator('#saSaved').filter({hasText:'Saved: leave'}).waitFor({state:'visible'});
+       assert.equal((await subjectDoc.get()).data().remark,'Synthetic leave');
+       await sa.locator('#saStatus').selectOption('present');
+       page.once('dialog',d=>d.accept());await sa.locator('#saSave').click();
+       await sa.locator('#saSaved').filter({hasText:'Saved: present'}).waitFor({state:'visible'});
+       assert.equal((await subjectDoc.get()).data().revision,2);
+      }else assert.equal(await sa.locator('#saStatus').isDisabled(),true);
+      assert.deepEqual((await dailyDoc.get()).data(),previousDaily);
+     }finally{if(previousSubject)await subjectDoc.set(previousSubject);else await subjectDoc.delete();}
      if(role==='school_admin'){
       await view.locator('#schoolClass').selectOption('1');
       await view.locator('#rosterLoad').click();

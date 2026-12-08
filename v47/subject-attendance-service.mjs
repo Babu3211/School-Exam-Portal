@@ -1,5 +1,6 @@
 import {validateAttendance} from './attendance-service.mjs';
 import {validateSchoolId} from './school-paths.mjs';
+import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 const idPattern=/^[A-Za-z0-9_-]{1,128}$/;
 export function validateSubjectAttendance(input){
  const {date,studentId,class:classId}=validateAttendance({date:input?.date,studentId:input?.studentId,class:input?.classId,present:true});
@@ -22,7 +23,7 @@ export async function saveSubjectAttendance({db,api,actor,schoolId,input,assertC
   const previous=await tx.get(target);
   check();
   const s=subject.data(),p=student.data();
-  if(!subject.exists()||s.schoolId!==schoolId||s.class!==entry.classId||s.active!==true||!student.exists()||p.schoolId!==schoolId||p.class!==entry.classId||p.active===false)throw Error('Subject or student scope changed');
+  if(!subject.exists()||s.schoolId!==schoolId||s.class!==entry.classId||s.active!==true||!student.exists()||p.schoolId!==schoolId||p.class!==entry.classId||!isActiveEnrolledStudent(p))throw Error('Subject or student scope changed');
   if(actor.role==='teacher'){
    const duty=await tx.get(ref('teacher_assignments',[schoolId,actor.uid,entry.classId,entry.subjectId].join(':')));
    const d=duty.data();
@@ -31,7 +32,7 @@ export async function saveSubjectAttendance({db,api,actor,schoolId,input,assertC
   if(['9','10','11','12'].includes(entry.classId)){
    const enrollment=await tx.get(ref('subject_assignments',entry.studentId+':'+entry.subjectId));
    const e=enrollment.data();
-   if(!enrollment.exists()||e.schoolId!==schoolId||e.studentId!==entry.studentId||e.subjectId!==entry.subjectId||e.class!==entry.classId||e.active===false)throw Error('Explicit subject enrollment required');
+   if(!enrollment.exists()||e.schoolId!==schoolId||e.studentId!==entry.studentId||e.subjectId!==entry.subjectId||e.class!==entry.classId||!isActiveEnrolledStudent(e))throw Error('Explicit subject enrollment required');
   }
   const old=previous.data();
   if(previous.exists()&&(!Number.isSafeInteger(old.revision)||old.revision<1||['classId','subjectId','date','studentId'].some(k=>old[k]!==entry[k])||old.schoolId!==schoolId))throw Error('Stored attendance scope invalid');
