@@ -258,7 +258,7 @@ try{
     const permitted=await page.locator('[data-school-module][aria-disabled="false"]').evaluateAll(links=>[...new Set(links.map(link=>link.getAttribute('href')))].sort());
     const expected=[];
     if(teacherDuties.some(d=>d.subjectId!=='attendance'))expected.push('./marks-entry.html','./teacher-assigned-class.html');
-    if(teacherDuties.some(d=>d.subjectId==='attendance'))expected.push('./attendance.html');
+    if(teacherDuties.length>0)expected.push('./attendance.html'); // Daily and academic duties use separate guarded controls.
     if(teacherDuties.some(d=>d.subjectId!=='attendance'&&['8','9','10'].includes(d.classId)))expected.push('./question-paper.html');
     if(teacherDuties.some(d=>d.subjectId!=='attendance'&&['1','2','3','4','5'].includes(d.classId)))expected.push('./primary-assessment.html');
     assert.deepEqual(permitted,expected.sort(),'Teacher only has active duty navigation');
