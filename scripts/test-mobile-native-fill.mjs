@@ -54,3 +54,11 @@ await assert.rejects(refresh(draft.handoff,'other'),/session changed/);
 await assert.rejects(refresh(draft.handoff,owner.id,()=>false),/Portal changed/);
 const stopped=fixture();await assert.rejects(stopped.write(observation,packet,()=>false),/Explicit/);assert.equal(stopped.saves(),0);
 console.log('PASS: synthetic native refresh session and cancellation guards');
+
+ // Optional CI-only fixture for the offline Android instrumentation APK.
+ // Contains fictional data only and is never part of the application package.
+ if(process.argv[2]==='--emit-offline-fixture'){
+  if(!process.argv[3])throw Error('Fixture path required');
+  const {writeFileSync}=await import('node:fs');
+  writeFileSync(process.argv[3],JSON.stringify({html:'<!doctype html><html><body>'+html+'<script>window.fixtureSaves=0;document.querySelector("form").addEventListener("submit",e=>{e.preventDefault();window.fixtureSaves++;});</script></body></html>',observation,packet}));
+ }

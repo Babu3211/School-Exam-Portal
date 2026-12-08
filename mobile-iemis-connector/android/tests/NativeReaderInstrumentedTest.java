@@ -13,6 +13,8 @@ import android.webkit.WebResourceError;
 import android.webkit.SslErrorHandler;
 import android.net.http.SslError;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -112,7 +114,14 @@ public final class NativeReaderInstrumentedTest {
             assertFalse("Cancelled operation cannot report success",cancelled.await(2,TimeUnit.SECONDS));
         }finally{instrumentation.runOnMainSync(web::destroy);}
     }
-    @Test public void syntheticFormReadsAndRejectsInvalidScope() throws Exception {
+    private String readAsset(Context ctx,String name)throws Exception{
+        try(InputStream in=ctx.getAssets().open(name);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            byte[] buf=new byte[8192];int n;
+            while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>1024*1024)throw new IllegalStateException();}
+            return new String(out.toByteArray(),StandardCharsets.UTF_8);
+        }
+    }
+    private ConnectorBrowser offlineBrowser(String html) {
         AtomicReference<ConnectorBrowser> ref = new AtomicReference<>();
         Context context = instrumentation.getTargetContext();
         instrumentation.runOnMainSync(() -> {
@@ -126,7 +135,7 @@ public final class NativeReaderInstrumentedTest {
             browser.view().setWebViewClient(new WebViewClient(){
                 @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){
                     boolean fixture=URL.equals(request.getUrl().toString())&&request.isForMainFrame();
-                    byte[] bytes=(fixture?FORM:"").getBytes(StandardCharsets.UTF_8);
+                    byte[] bytes=(fixture?html:"").getBytes(StandardCharsets.UTF_8);
                     return new WebResourceResponse("text/html","UTF-8",fixture?200:403,fixture?"OK":"Blocked",java.util.Collections.emptyMap(),new ByteArrayInputStream(bytes));
                 }
                 @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return original.shouldOverrideUrlLoading(v,r);}
@@ -141,7 +150,10 @@ public final class NativeReaderInstrumentedTest {
             browser.view().layout(0,0,1080,1600);
             browser.view().loadUrl(URL);
         });
-        ConnectorBrowser browser = ref.get();
+        return ref.get();
+    }
+    @Test public void syntheticFormReadsAndRejectsInvalidScope() throws Exception {
+        ConnectorBrowser browser=offlineBrowser(FORM);
         try {
             ready(browser);
             JSONObject grid = read(browser, observation(true,"6"), true);
@@ -157,5 +169,33 @@ public final class NativeReaderInstrumentedTest {
         } finally {
             instrumentation.runOnMainSync(browser::destroy);
         }
+    }
+    // Actual packaged writer in an intercepted local fictional document.
+    // No official server request and no Save submission is permitted.
+    @Test public void packagedWriterFillsFictionalControlsWithoutSave() throws Exception {
+        JSONObject fixture=new JSONObject(readAsset(instrumentation.getContext(),"mobile-fill-fixture.json"));
+        String writer=readAsset(instrumentation.getTargetContext(),"smss-iemis-writer.js");
+        JSONObject observation=fixture.getJSONObject("observation"),packet=fixture.getJSONObject("packet");
+        assertEquals("999990001",observation.getJSONObject("context").getString("schoolCode"));
+        ConnectorBrowser browser=offlineBrowser(fixture.getString("html"));
+        try{
+            ready(browser);
+            assertEquals("",read(browser,observation,true).getJSONArray("rows").getJSONArray(0).getString(4));
+            CountDownLatch finished=new CountDownLatch(1);
+            AtomicReference<JSONObject> reply=new AtomicReference<>();
+            AtomicReference<String> err=new AtomicReference<>();
+            String operation="const r=await ("+writer+")(JSON.parse("+JSONObject.quote(observation.toString())+"),JSON.parse("+JSONObject.quote(packet.toString())+"),current);return {result:r,value:document.querySelector('input[type=number]').value,selected:document.querySelector('input[type=checkbox]').checked,saves:window.fixtureSaves};";
+            instrumentation.runOnMainSync(()->new AsyncPageCall(browser.view()).start(operation,(v,e)->{reply.set(v);err.set(e);finished.countDown();}));
+            assertTrue("Fictional writer callback",finished.await(30,TimeUnit.SECONDS));assertNull(err.get());assertNotNull(reply.get());
+            JSONObject value=reply.get();
+            assertTrue(value.getJSONObject("result").getBoolean("filled"));
+            assertFalse(value.getJSONObject("result").getBoolean("saved"));
+            assertEquals("8",value.getString("value"));assertTrue(value.getBoolean("selected"));assertEquals(0,value.getInt("saves"));
+            assertEquals("8",read(browser,observation,true).getJSONArray("rows").getJSONArray(0).getString(4));
+            CountDownLatch stale=new CountDownLatch(1);
+            instrumentation.runOnMainSync(()->new AsyncPageCall(browser.view()).start(operation,(v,e)->{reply.set(v);err.set(e);stale.countDown();}));
+            assertTrue("Stale target rejected",stale.await(30,TimeUnit.SECONDS));assertNull(reply.get());assertNotNull(err.get());
+            assertEquals("8",read(browser,observation,true).getJSONArray("rows").getJSONArray(0).getString(4));
+        }finally{instrumentation.runOnMainSync(browser::destroy);}
     }
 }

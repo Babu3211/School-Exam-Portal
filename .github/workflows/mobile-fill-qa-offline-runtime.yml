@@ -1,4 +1,4 @@
-name: Mobile Fill QA offline Android reader runtime
+name: Mobile Fill QA offline Android reader and writer runtime
 on:
   push:
     branches: [qa/v46-mobile-native-fill]
@@ -29,6 +29,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Generate fictional instrumentation fixture
+        run: |
+          npm install --no-package-lock --no-audit --no-fund
+          mkdir -p "$RUNNER_TEMP/mobile-fixture"
+          node scripts/test-mobile-native-fill.mjs --emit-offline-fixture "$RUNNER_TEMP/mobile-fixture/mobile-fill-fixture.json"
       - name: Set up Android emulator and isolated preview wrapper
         working-directory: android-app
         run: |
@@ -57,6 +62,8 @@ jobs:
           node ../mobile-iemis-connector/android/patch-preview.mjs patch
           mkdir -p android/app/src/androidTest/java/np/smss/iemis/mobile
           cp ../mobile-iemis-connector/android/tests/NativeReaderInstrumentedTest.java android/app/src/androidTest/java/np/smss/iemis/mobile/
+          mkdir -p android/app/src/androidTest/assets
+          cp "$RUNNER_TEMP/mobile-fixture/mobile-fill-fixture.json" android/app/src/androidTest/assets/
       - name: Compile app and instrumentation APK independently of emulator
         working-directory: android-app/android
         run: |
@@ -79,7 +86,7 @@ jobs:
             echo "::error::Missing emulator shared libraries"
             exit 1
           fi
-      - name: Start emulator and run offline native reader test
+      - name: Start emulator and run offline native reader and writer tests
         working-directory: android-app/android
         run: |
           set -euo pipefail
