@@ -47,6 +47,7 @@ jobs:
           npm run test:v47:marks-complete
           npm run test:v47:marks-save
           node v47/test-class-marks-grid-paste.mjs
+          node v47/test-marks-workspace-leave-guard.mjs
           node v47/test-neb-upper-secondary-review.mjs
           node v47/test-neb-enrollment-review.mjs
           node v47/test-neb-private-grade-ledger.mjs

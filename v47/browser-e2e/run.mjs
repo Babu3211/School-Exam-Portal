@@ -1736,9 +1736,31 @@ try{
     assert.equal(await module.locator('.teacher-secondary[open]').count(),0);
     assert.equal(await module.locator('#loadLegacyMarks').isVisible(),false);
     assert.equal(await module.locator('#saveTeacherDraft').isDisabled(),true);
+    assert.equal(await module.locator('#saveTeacherDraft').textContent(),'Save');
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
     await page.unroute('**/teacher-assigned-class.html?schoolId=*',denyTeacherPage);
     console.log('PASS native Teacher Marks Entry immediate render with verified duty scope');
+    await module.locator('#classId').selectOption('1');
+    await module.locator('#draftTerm').selectOption('final');
+    await module.locator('#subjectId option[value="math"]').waitFor({state:'attached'});
+    await module.locator('#subjectId').selectOption('math');
+    await module.locator('#loadTeacherDraft').click();
+    const teacherMark=module.locator('#teacherDraftRows input[data-component]').first();
+    await teacherMark.waitFor({state:'visible'});
+    const teacherEdit=await teacherMark.inputValue()==='1'?'2':'1';
+    await teacherMark.fill(teacherEdit);
+    page.once('dialog',d=>d.dismiss());
+    await module.locator('#draftTerm').selectOption('2nd');
+    assert.equal(await module.locator('#draftTerm').inputValue(),'final');
+    assert.equal(await teacherMark.inputValue(),teacherEdit);
+    page.once('dialog',d=>d.dismiss());
+    await module.locator('#loadTeacherDraft').click();
+    assert.equal(await teacherMark.inputValue(),teacherEdit);
+    page.once('dialog',d=>d.dismiss());
+    await page.locator('#moduleWorkspaceHome').click();
+    assert.equal(await module.count(),1,'Cancelled Home must preserve unsaved Teacher marks');
+    assert.equal(await teacherMark.inputValue(),teacherEdit);
+    page.once('dialog',d=>d.accept());
     await page.locator('#moduleWorkspaceHome').click();
     assert.equal(await page.locator('#nativeTeacherAssignedClass').count(),0);
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
@@ -1772,6 +1794,8 @@ try{
     assert.equal(await marks.locator('#v46EntryMode').isChecked(),true);
     assert.equal(await marks.locator('#classSaveArea').isVisible(),false);
     assert.equal(await marks.locator('#v46GridLoad').isVisible(),true);
+    assert.equal(await marks.locator('#v46GridSave').textContent(),'Save');
+    assert.equal(await marks.locator('#saveClassDraft').textContent(),'Save');
     await marks.locator('#v46EntryMode').uncheck();
     assert.equal(await marks.locator('#classSaveArea').isVisible(),true);
     assert.equal(await marks.locator('#loadClassMarks').isVisible(),true);
@@ -1819,6 +1843,15 @@ try{
     const edited=await gridScore.inputValue()==='7'?'8':'7';
     await gridScore.fill(edited);
     page.once('dialog',d=>d.dismiss());
+    await page.locator('#moduleWorkspaceHome').click();
+    assert.equal(await marks.count(),1,'Cancelled Home must retain the unsaved marks workspace');
+    assert.equal(await gridScore.inputValue(),edited);
+    page.once('dialog',d=>d.dismiss());
+    await page.locator('#verifiedSidebar a[href="./school-settings.html"]:not([data-required-role])').click();
+    assert.equal(await marks.count(),1,'Cancelled menu switch must retain unsaved marks');
+    assert.equal(await gridScore.inputValue(),edited);
+    assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Navigation must not save unsaved marks');
+    page.once('dialog',d=>d.dismiss());
     await marks.locator('#term').selectOption('1st');
     assert.equal(await marks.locator('#term').inputValue(),'final');
     assert.equal(await gridScore.inputValue(),edited);
@@ -1839,6 +1872,25 @@ try{
     const gridReviewBefore=(await gridReviewRef.get()).data();
     try{
      await marks.locator('#term').selectOption('final');
+     await marks.locator('#v46EntryMode').uncheck();
+     await marks.locator('#subjectId option[value="math"]').waitFor({state:'attached'});
+     await marks.locator('#subjectId').selectOption('math');
+     await marks.locator('#loadClassMarks').click();
+     const singleMark=marks.locator('#classMarkRows input[data-field]').first();
+     await singleMark.waitFor({state:'visible'});
+     const singleEdit=await singleMark.inputValue()==='1'?'2':'1';
+     await singleMark.fill(singleEdit);
+     page.once('dialog',d=>d.dismiss());
+     await marks.locator('#term').selectOption('2nd');
+     assert.equal(await marks.locator('#term').inputValue(),'final');
+     assert.equal(await singleMark.inputValue(),singleEdit);
+     page.once('dialog',d=>d.dismiss());
+     await marks.locator('#loadClassMarks').click();
+     assert.equal(await singleMark.inputValue(),singleEdit);
+     page.once('dialog',d=>d.accept());
+     await marks.locator('#loadClassMarks').click();
+     await singleMark.waitFor({state:'visible'});
+     await marks.locator('#v46EntryMode').check();
      await marks.locator('#v46GridLoad').click();
      await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
      const count=grid.locator('input[data-grid-key="count"]').first();
@@ -2141,6 +2193,30 @@ try{
      assert.equal(await view.locator('#bulkArea').isVisible(),role==='school_admin');
      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     if(role==='school_admin'){
+      await view.locator('#schoolClass').selectOption('1');
+      await view.locator('#rosterLoad').click();
+      const selection=view.locator('#rosterRows select').first();
+      await selection.waitFor({state:'visible'});
+      const date=await view.locator('#date').inputValue();
+      await selection.selectOption('true');
+      page.once('dialog',d=>d.dismiss());
+      await view.locator('#date').fill(date==='2080-01-01'?'2080-01-02':'2080-01-01');
+      assert.equal(await view.locator('#date').inputValue(),date);
+      assert.equal(await selection.inputValue(),'true');
+      page.once('dialog',d=>d.dismiss());
+      await view.locator('#schoolClass').selectOption('2');
+      assert.equal(await view.locator('#schoolClass').inputValue(),'1');
+      assert.equal(await selection.inputValue(),'true');
+      page.once('dialog',d=>d.dismiss());
+      await view.locator('#rosterLoad').click();
+      assert.equal(await selection.inputValue(),'true');
+      page.once('dialog',d=>d.dismiss());
+      await page.locator('#moduleWorkspaceHome').click();
+      assert.equal(await view.count(),1);
+      assert.equal(await selection.inputValue(),'true');
+      page.once('dialog',d=>d.accept());
+     }
      await page.locator('#moduleWorkspaceHome').click();
      assert.equal(await view.count(),0);
      console.log('PASS native Attendance immediate shell and verified controls: '+role);
@@ -2159,8 +2235,11 @@ try{
       const view=page.locator('#nativeGradeReport');
       await view.locator('#reportArea').waitFor({state:'visible'});
       assert.equal(await view.locator('#load').isVisible(),true);
-      assert.equal(await view.locator('#historicalReference').isVisible(),true);
-      assert.equal(await view.locator('#reportSource').isVisible(),true);
+      assert.equal(await view.locator('#historicalReference').isVisible(),false);
+      assert.equal(await view.locator('#reportSource').isVisible(),false);
+      assert.equal(await view.locator('.report-tabs a[aria-current="page"]').getAttribute('href'),'./'+route+'.html');
+      assert.equal(await view.locator('#schoolClass').isVisible(),true);
+      assert.equal(await view.locator('#term').isVisible(),true);
       if(route==='grade-sheet')assert.equal(await view.locator('#layoutSampleArea').isVisible(),false);
 
       assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
@@ -2174,8 +2253,9 @@ try{
       if(route==='mark-entry-ledger'){
        await view.locator('#schoolClass').selectOption('1');
        await view.locator('#term').selectOption('1st');
-       await view.locator('#reportSource').selectOption('legacy');
        await view.locator('summary').filter({hasText:'Original exam / additional report options'}).click();
+       assert.equal(await view.locator('#historicalReference').isVisible(),true);
+       await view.locator('#reportSource').selectOption('legacy');
        assert.equal(await view.locator('#partialHistorical').isEnabled(),true);
        await view.locator('#partialHistorical').check();
        await view.locator('#load').click();
@@ -2190,6 +2270,19 @@ try{
        assert.equal(await view.locator('#partialHistoryArea').isVisible(),false);
        assert.equal(await view.locator('#partialHistoryTable').textContent(),'');
        console.log('PASS native dashboard historical entry inventory and source reset: '+role);
+       // The V46-style report tabs keep only common class/term preferences.
+       await view.locator('#schoolClass').selectOption('2');
+       await view.locator('#term').selectOption('2nd');
+       await view.locator('.report-tabs a[href="./grade-ledger.html"]').click();
+       const next=page.locator('#nativeGradeReport[data-route="grade-ledger"]');
+       await next.locator('#reportArea').waitFor({state:'visible'});
+       assert.equal(await next.locator('#schoolClass').inputValue(),'2');
+       assert.equal(await next.locator('#term').inputValue(),'2nd');
+       assert.equal(await next.locator('#reportSource').inputValue(),role==='school_admin'?'configuredGradeDraft':'configuredGradeCommitted');
+       assert.equal(await next.locator('#ledgerArea').isVisible(),false);
+       assert.equal(await next.locator('#exportExcel').isDisabled(),true);
+       assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+       console.log('PASS native ledger tabs keep class/term, reset source/result and preserve same dashboard: '+role);
       }
       await page.locator('#moduleWorkspaceHome').click();
       assert.equal(await view.count(),0);
@@ -2622,6 +2715,7 @@ try{
     assert.equal((await ask(session.page,request)).ok,false,'No transfer before an explicit saved-report load');
     await native.locator('#schoolClass').selectOption('1');
     await native.locator('#term').selectOption('final');
+    await native.locator('summary').filter({hasText:'Original exam / additional report options'}).click();
     await native.locator('#reportSource').selectOption('configuredCommitted');
     await native.locator('#load').click();
     await native.locator('#ledgerArea').waitFor({state:'visible'});

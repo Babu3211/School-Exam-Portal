@@ -5,6 +5,12 @@ export function mountNativeAttendance({host,connection,member,isCurrent,navigate
  const root=element.attachShadow({mode:'open'});
  const style=document.createElement('style');style.textContent=STYLE;
  const main=document.createElement('main');main.innerHTML=VIEW_MARKUP;root.append(style,main);host.replaceChildren(element);
+ const date=root.getElementById('date'),klass=root.getElementById('schoolClass');
+ const filters=document.createElement('div');filters.className='attendance-filters';
+ date.closest('label').before(filters);filters.append(klass.closest('label'),date.closest('label'));
+ root.getElementById('rosterLoad').textContent='Show Students';
+ for(const [id,label] of [['save','Save'],['verifiedSave','Save'],['teacherBulkSave','Save']]){const button=root.getElementById(id);button.title=button.textContent;button.textContent=label;button.setAttribute('aria-label',button.title);}
+ style.textContent+=' .attendance-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}.attendance-filters label{min-width:0;margin:0}.attendance-filters select,.attendance-filters input{width:100%;box-sizing:border-box} @media(max-width:360px){.attendance-filters{grid-template-columns:1fr}}';
  let disposed=false,dispose=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{
@@ -17,5 +23,7 @@ export function mountNativeAttendance({host,connection,member,isCurrent,navigate
   if(disposed||!isCurrent()||allowed!==true)return;
   dispose=mountAttendance({root,connection,requestedSchool:member.schoolId,expectedRole:member.role,isCurrent});
  }).catch(()=>{if(!disposed&&isCurrent())root.getElementById('message').textContent='हाजिरी कार्यक्षेत्र खोल्न सकिएन। मेनुबाट फेरि खोल्नुहोस्।';});
- return ()=>{disposed=true;dispose?.();element.remove();};
+ const close=()=>{disposed=true;dispose?.();element.remove();};
+ close.mayLeave=()=>!isCurrent()||dispose?.mayLeave?.()!==false;
+ return close;
 }

@@ -210,5 +210,8 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   }catch(e){if(n===seq&&!disposed)reviewStatus.textContent='निजी समीक्षा पुष्टि भएन; सुरक्षित Draft पुनः लोड गरी जाँच गर्नुहोस्। '+neError(e)}
   finally{setBusy(false)}
  };
- return ()=>{disposed=true;clear();for(const f of filters)f.removeEventListener('change',changed,true);panel.remove()};
+ const dispose=()=>{disposed=true;clear();for(const f of filters)f.removeEventListener('change',changed,true);panel.remove()};
+ dispose.hasPendingChanges=()=>!!grid&&[...grid.drafts.values()].some(d=>d.dirty);
+ dispose.hasPendingOperation=()=>!!grid&&busy;
+ return dispose;
 }
