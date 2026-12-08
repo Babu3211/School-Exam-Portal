@@ -63,9 +63,11 @@ export async function loadSchoolAdminTeacherDraftReview({
  if(settingsDoc?.id!==draftId)throw Error('Examination Settings missing or changed');
  const settings={...settingsDoc,settingsId:draftId};
  const components=validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
- const isElective=['9','10'].includes(classId)&&!!electiveSlotForSubject(duty.subjectName);
+ const upper=['11','12'].includes(classId);
+ if(upper&&(typeof api.getDocFromServer!=='function'||typeof api.getDocsFromServer!=='function'))throw Error('NEB server-only roster evidence required');
+ const isElective=upper||['9','10'].includes(classId)&&!!electiveSlotForSubject(duty.subjectName);
  const readRoster=async()=>{
-  const full=await loadCompleteClassRoster({db,api,actor,schoolId,classId});check();
+  const full=await loadCompleteClassRoster({db,api:upper?{...api,getDocs:api.getDocsFromServer}:api,actor,schoolId,classId});check();
   if(!isElective)return full;
   const elective=await readElectiveSubjectRoster({db,api,actor,schoolId,classId,subjectId,expectedStudentIds:full.studentIds,assertCurrent:check});
   if(!elective?.complete||!elective.count||full.students.some(s=>!isActiveEnrolledStudent(s)))throw Object.assign(Error('Elective selection review incomplete'),{code:'smss/elective-roster-required'});
