@@ -4,7 +4,8 @@ const roleAllowed=r=>['school_admin','viewer'].includes(r);
 const boundedText=(v,max)=>typeof v==='string'&&v.length<=max;
 const safePhoto=v=>typeof v==='string'&&v.length<=246000&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
 const safeLogo=v=>typeof v==='string'&&v.length<=900000&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
-export async function loadSchoolArchive({db,api,auth,schoolId,assertCurrent,expectedRole=null}){
+export async function loadSchoolArchive({db,api,auth,schoolId,assertCurrent,expectedRole=null,scope='all'}){
+ if(!['all','certificates','gallery'].includes(scope))throw Error('Invalid archive scope');
  validateSchoolId(schoolId);
  const uid=auth?.currentUser?.uid;
  if(!uid||typeof assertCurrent!=='function')throw Error('Verified school session required');
@@ -25,7 +26,7 @@ export async function loadSchoolArchive({db,api,auth,schoolId,assertCurrent,expe
    seen.add(d.id);return {...f,id:d.id};
   });
  };
- const [certs,parts,profile,school]=await Promise.all([list('certificates',300),list('school_gallery',5),read('schools/'+schoolId+'/school_settings/profile'),read('schools/'+schoolId)]);
+ const [certs,parts,profile,school]=await Promise.all([scope==='gallery'?Promise.resolve([]):list('certificates',300),scope==='certificates'?Promise.resolve([]):list('school_gallery',5),read('schools/'+schoolId+'/school_settings/profile'),read('schools/'+schoolId)]);
  if(profile&&profile.schoolId!==schoolId||school?.id!==schoolId||school.active!==true)throw Error('School profile changed');
  const certificates=certs.map(f=>{
   if(!boundedText(f.certificateNumber,128)||!f.certificateNumber.trim()||!['Transfer Certificate','Character Certificate','Study Certificate'].includes(f.certificateType)||!boundedText(f.studentName,300)||!boundedText(f.className,80)||!boundedText(f.issueDate,30)||!boundedText(f.academicYear,20)||['fatherName','guardianName','remarks','address','dob'].some(k=>f[k]!==undefined&&!boundedText(f[k],2000)))throw Error('Invalid original certificate format');

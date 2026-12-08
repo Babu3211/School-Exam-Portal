@@ -2143,11 +2143,11 @@ try{
      assert.deepEqual(paint,{mounted:true,certHidden:true,galleryHidden:true,refreshDisabled:true});
      const view=page.locator('#nativeSchoolArchive');
      await view.locator('#certificates').waitFor({state:'visible'});
-     await view.locator('#gallery').waitFor({state:'visible'});
+     assert.equal(await view.locator('#gallery').isVisible(),false);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
      assert.equal(await view.locator('#rows tr').count(),1);
      assert.match(await view.locator('#rows').textContent(),new RegExp('TEST/'+school.sid));
-     assert.equal(await view.locator('#photos img').count(),1);
+     assert.equal(await view.locator('#photos img').count(),0);
      await view.locator('#rows button').click();
      await view.locator('#printArea').waitFor({state:'visible'});
      assert.match(await view.locator('#certificatePrint').textContent(),/ARCHIVED RECORD COPY/);
@@ -2170,12 +2170,16 @@ try{
      await view.locator('#closePrint').click();
      assert.equal(await view.locator('#printArea').isVisible(),false);
      await page.setViewportSize({width:390,height:844});
-     assert.equal(await view.locator('#gallery').isVisible(),true);
+     assert.equal(await view.locator('#certificates').isVisible(),true);
+     assert.equal(await view.locator('#gallery').isVisible(),false);
      await page.setViewportSize({width:1280,height:800});
      await page.locator('#moduleWorkspaceHome').click();
      assert.equal(await view.count(),0);
      await page.locator('#verifiedSidebar a[href="./school-archive.html#gallery"]').first().evaluate(el=>el.click());
      await view.locator('#gallery').waitFor({state:'visible'});
+     assert.equal(await view.locator('#certificates').isVisible(),false);
+     assert.equal(await view.locator('#photos img').count(),1);
+     assert.equal(await view.locator('#rows button').count(),0);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
      await page.locator('#moduleWorkspaceHome').click();
      assert.equal(await view.count(),0);
@@ -2198,6 +2202,11 @@ try{
      assert.equal(await view.locator('#bulkArea').isVisible(),role==='school_admin');
      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     assert.equal(await view.locator('#attendanceModeDaily').getAttribute('aria-pressed'),'true');
+     assert.equal(await view.locator('#subjectAttendancePanel').isVisible(),false);
+     await view.locator('#attendanceModeHistory').click();
+     assert.equal(await view.locator('#dailyAttendanceArea').isVisible(),false);
+     assert.equal(await view.locator('#legacyAttendance').isVisible(),true);
      // Synthetic V46 batch only; verify read filters without changing any saved status.
      const historyDate=await view.locator('#legacyDate').inputValue();
      const historyDoc=db.doc('schools/'+school.sid+'/attendance/history_filter_fixture');
@@ -2218,6 +2227,8 @@ try{
       await view.locator('#legacyRows tr').filter({hasText:'Filter Present'}).waitFor({state:'visible'});
       assert.deepEqual((await historyDoc.get()).data(),historyBatch);
      }finally{if(historyBefore)await historyDoc.set(historyBefore);else await historyDoc.delete();}
+     await view.locator('#attendanceModeSubject').click();
+     assert.equal(await view.locator('#legacyAttendance').isVisible(),false);
      const sa=view.locator('#subjectAttendancePanel');
      assert.equal(await sa.locator('#saSave').isVisible(),role==='school_admin');
      await sa.locator('#saClass').selectOption('1');
@@ -2281,6 +2292,8 @@ try{
       }
       assert.deepEqual((await dailyDoc.get()).data(),previousDaily);
      }finally{if(previousSubject)await subjectDoc.set(previousSubject);else await subjectDoc.delete();}
+     await view.locator('#attendanceModeDaily').click();
+     assert.equal(await sa.isVisible(),false);
      const originalAd=await view.locator('#date').inputValue();
      await view.locator('#attendanceBsDate').fill('2083-08-30');
      await view.locator('#attendanceBsApply').click();
@@ -3352,6 +3365,8 @@ try{
     const av=assigned.page.locator('#nativeAttendance');
     await av.locator('#subjectAttendancePanel').waitFor({state:'visible'});
     assert.equal(await av.locator('#dailyAttendanceArea').isVisible(),false);
+    assert.equal(await av.locator('#attendanceModeDaily').isVisible(),false);
+    assert.equal(await av.locator('#attendanceModeSubject').getAttribute('aria-pressed'),'true');
     await av.locator('#saClass').selectOption('1');
     await av.locator('#saLoadSubjects').click();
     await av.locator('#saSubject option[value="math"]').waitFor({state:'attached'});
