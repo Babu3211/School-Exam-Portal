@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {JSDOM} from 'jsdom';
-import {mountPortalMobileEntry,mobileCapability,useMobileWorkspace,PREVIEW_ORIGIN,IEMIS_URL} from '../mobile-iemis-connector/portal-entry.mjs';
+import {mountPortalMobileEntry,mobileCapability,useMobileWorkspace,PREVIEW_ORIGIN,PRODUCTION_ORIGIN,isManualPortalOrigin,IEMIS_URL} from '../mobile-iemis-connector/portal-entry.mjs';
 const html=readFileSync('index.html','utf8'),sw=readFileSync('sw.js','utf8');
 assert.equal((html.match(/data-page="iemis-importer"/g)||[]).length,1);
 assert.match(html,/mountPortalMobileEntry\(root,\{authorized:\(\)=>window.currentPage==="iemis-mobile"&&rolePageAllowed\("iemis-mobile"\),session:\(\)=>auth.currentUser\}\)/);
@@ -61,7 +61,11 @@ const inFlight=sessionAdapter.session();sessionAdapter.clear();release(school);
 await assert.rejects(inFlight,/परिवर्तन/);pendingSchool=null;
 school={...school,academicYear:'2082'};await assert.rejects(sessionAdapter.session(),/2083/);
 school={...school,academicYear:'2083'};portalUser=null;await assert.rejects(sessionAdapter.session(),/Admin/);
-console.log('PASS: preview-only opaque Admin session, server school/year, auth change, no UID or credential exposure.');
+// A stable authenticated identity is required; test it independently.
+const rcUser={uid:'synthetic'}; const rcStable=createPortalSession({origin:PRODUCTION_ORIGIN,authorized:()=>true,user:()=>rcUser,readSchool:async()=>({iemisCode:'12345',academicYear:'2083'}),nonce:()=> 'rc-test'});
+assert.equal((await rcStable.session()).schoolCode,'12345');
+await assert.rejects(createPortalSession({origin:PRODUCTION_ORIGIN,authorized:()=>false,user:()=>rcUser,readSchool:async()=>({iemisCode:'12345',academicYear:'2083'})}).session(),/Admin/);
+console.log('PASS: exact-origin opaque Admin session, server school/year, auth change, no UID or credential exposure.');
 
 import {parseIdentity,verifyUpgrade} from '../mobile-iemis-connector/android/verify-apk-upgrade.mjs';
 const sig='Signer #1 certificate SHA-256 digest: '+'a'.repeat(64);
@@ -186,7 +190,9 @@ console.log('PASS: iPhone PWA scoped manual paste, revalidated Copy Table, nativ
 
 assert.equal(useMobileWorkspace({location:{origin:PREVIEW_ORIGIN},navigator:{userAgent:'iPhone'}}),true);
 assert.equal(useMobileWorkspace({location:{origin:PREVIEW_ORIGIN},navigator:{userAgent:'Windows Chrome'}}),false);
-assert.equal(useMobileWorkspace({location:{origin:'https://exam-portal-smss-95016.web.app'},navigator:{userAgent:'iPhone'}}),false);
+assert.equal(useMobileWorkspace({location:{origin:PRODUCTION_ORIGIN},navigator:{userAgent:'iPhone'}}),true);
+assert.equal(mobileCapability(env('android',PRODUCTION_ORIGIN)).kind,'mobile-web');
+assert.equal(isManualPortalOrigin('https://exam-portal-smss-95016.web.app.evil.example'),false);
 assert.match(html,/if\(page==="iemis-importer"\)return document.getElementById\("inlineIemisRoot"\)&&!document.getElementById\("mobileIemisRoot"\)\?mountV46DesktopImporter\(\):\(\)=>\{\}/);
 assert.match(html,/manual-workbook\.mjs\?v=12/);
 assert.match(html,/portal-entry\.mjs\?v=16/);
@@ -220,10 +226,11 @@ console.log('PASS: source-only mobile fetch without Desktop workbook, scope and 
 
 const menuDoc=new JSDOM(html).window.document,importerMenu=menuDoc.querySelector('#iemisImporterMenu');
 assert.deepEqual([...importerMenu.querySelectorAll('[data-page]')].map(b=>[b.dataset.page,b.textContent.trim()]),[['iemis-mobile','Marks Importer Mobile'],['iemis-importer','Mark Importer Desktop']]);
-assert.match(html,/if\(page==="iemis-mobile"\)return rolePageAllowed\("iemis-importer"\)&&location.origin===/);
+assert.match(html,/if\(page==="iemis-mobile"\)return rolePageAllowed\("iemis-importer"\)&&isManualPortalOrigin\(location.origin\)/);
 assert.match(html,/window.disposeInlineImporter=window.mountV46InlineImporter\(p\)/);
 assert.equal(useMobileWorkspace({location:{origin:PREVIEW_ORIGIN},navigator:{userAgent:'Windows Chrome'}},true),true);
-assert.equal(useMobileWorkspace({location:{origin:'https://exam-portal-smss-95016.web.app'},navigator:{userAgent:'iPhone'}},true),false);
+assert.equal(useMobileWorkspace({location:{origin:PRODUCTION_ORIGIN},navigator:{userAgent:'iPhone'}},true),true);
+assert.equal(useMobileWorkspace({location:{origin:'https://smss-exam-portal-v47.web.app'},navigator:{userAgent:'iPhone'}},true),false);
 console.log('PASS: two explicit IEMIS submenus, inline selection, admin and preview guards, independent cleanup.');
 
 // Exercise the actual portal mount dispatch with distinct DOM roots and real
