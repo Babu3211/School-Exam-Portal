@@ -1,0 +1,54 @@
+name: Compare existing QA APK identities (read-only)
+on:
+  push:
+    branches: [qa/v46-apk-identity-audit]
+    paths: ['.github/workflows/qa-apk-identity-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/qa/v46-apk-identity-audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Retrieve previously built test artifacts
+        run: |
+          set -euo pipefail
+          gh run download 48006487137 --repo Babu3211/School-Exam-Portal --name SMSS-Mobile-Fill-QA-Android-NOT-RELEASED --dir "$RUNNER_TEMP/previous"
+          gh run download 48068233043 --repo Babu3211/School-Exam-Portal --name SMSS-Android-navigation-QA --dir "$RUNNER_TEMP/current"
+      - name: Compare public package metadata and certificate fingerprints
+        run: |
+          set -euo pipefail
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          if [ ! -x "$TOOLS/apksigner" ]; then
+            sdkmanager "build-tools;35.0.0"
+          fi
+          python3 - "$TOOLS" "$RUNNER_TEMP" <<'PY'
+          import pathlib, subprocess, re, sys
+          tools, tmp = map(pathlib.Path,sys.argv[1:])
+          def identity(label):
+              files=list((tmp/label).rglob("*.apk"))
+              assert len(files)==1, "Expected precisely one APK"
+              apk=files[0]
+              badging=subprocess.check_output([str(tools/"aapt"),"dump","badging",str(apk)],text=True)
+              line=next(s for s in badging.splitlines() if s.startswith("package: "))
+              package=re.search(r"name='([^']+)'",line).group(1)
+              version=int(re.search(r"versionCode='(\d+)'",line).group(1))
+              report=subprocess.check_output([str(tools/"apksigner"),"verify","--print-certs",str(apk)],text=True)
+              certs=sorted(re.findall(r"Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]+)",report))
+              assert certs and all(len(c)==64 for c in certs)
+              assert package=="com.smss.examportal.iemispreview", "Expected QA package only"
+              print(label, "package:",package,"versionCode:",version,"certificate SHA256:",",".join(certs))
+              return package,version,certs
+          old,new=identity("previous"),identity("current")
+          same=old[2]==new[2]
+          increased=new[1]>old[1]
+          print("CERTIFICATE_MATCH="+str(same).lower())
+          print("VERSION_INCREASED="+str(increased).lower())
+          print("UPDATE_IDENTITY_GATE="+("PASS" if same and increased and old[0]==new[0] else "BLOCKED"))
+          print("Read-only comparison; no APK installation, signing, release or deployment.")
+          PY
