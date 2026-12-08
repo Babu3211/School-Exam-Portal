@@ -62,6 +62,9 @@ jobs:
           node ../mobile-iemis-connector/android/patch-preview.mjs patch
           mkdir -p android/app/src/androidTest/java/np/smss/iemis/mobile
           cp ../mobile-iemis-connector/android/tests/NativeReaderInstrumentedTest.java android/app/src/androidTest/java/np/smss/iemis/mobile/
+          mkdir -p android/app/src/debug/java/np/smss/iemis/mobile
+          cp ../mobile-iemis-connector/android/tests/OfflineFixtureActivity.java android/app/src/debug/java/np/smss/iemis/mobile/
+          printf '%s\n' '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application><activity android:name="np.smss.iemis.mobile.OfflineFixtureActivity" android:exported="false" /></application></manifest>' > android/app/src/debug/AndroidManifest.xml
           mkdir -p android/app/src/androidTest/assets
           cp "$RUNNER_TEMP/mobile-fixture/mobile-fill-fixture.json" android/app/src/androidTest/assets/
       - name: Compile app and instrumentation APK independently of emulator

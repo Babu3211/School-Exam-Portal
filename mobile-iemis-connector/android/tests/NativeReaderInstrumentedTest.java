@@ -1,6 +1,8 @@
 package np.smss.iemis.mobile;
 
 import android.app.Instrumentation;
+import android.app.Activity;
+import android.content.Intent;
 import android.content.Context;
 import android.os.SystemClock;
 import android.view.View;
@@ -97,7 +99,7 @@ public final class NativeReaderInstrumentedTest {
             AtomicReference<JSONObject> value=new AtomicReference<>();
             AtomicReference<String> error=new AtomicReference<>();
             instrumentation.runOnMainSync(()->new AsyncPageCall(web).start(
-                "return await Promise.resolve({testValue:8});",(v,e)->{value.set(v);error.set(e);good.countDown();}));
+                "return await new Promise(resolve=>setTimeout(()=>resolve({testValue:8}),300));",(v,e)->{value.set(v);error.set(e);good.countDown();}));
             assertTrue("Native promise callback",good.await(30,TimeUnit.SECONDS));
             assertNull(error.get());assertNotNull(value.get());assertEquals(8,value.get().getInt("testValue"));
             CountDownLatch bad=new CountDownLatch(1);
@@ -121,9 +123,10 @@ public final class NativeReaderInstrumentedTest {
             return new String(out.toByteArray(),StandardCharsets.UTF_8);
         }
     }
-    private ConnectorBrowser offlineBrowser(String html) {
+    private ConnectorBrowser offlineBrowser(String html) {return offlineBrowser(html,null);}
+    private ConnectorBrowser offlineBrowser(String html, Activity host) {
         AtomicReference<ConnectorBrowser> ref = new AtomicReference<>();
-        Context context = instrumentation.getTargetContext();
+        Context context = host==null?instrumentation.getTargetContext():host;
         instrumentation.runOnMainSync(() -> {
             ConnectorBrowser browser = new ConnectorBrowser(context, ConnectorBrowser.Site.IEMIS);
             ref.set(browser);
@@ -148,6 +151,7 @@ public final class NativeReaderInstrumentedTest {
             browser.view().measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.EXACTLY));
             browser.view().layout(0,0,1080,1600);
+            if(host!=null)host.setContentView(browser.view());
             browser.view().loadUrl(URL);
         });
         return ref.get();
@@ -177,7 +181,9 @@ public final class NativeReaderInstrumentedTest {
         String writer=readAsset(instrumentation.getTargetContext(),"smss-iemis-writer.js");
         JSONObject observation=fixture.getJSONObject("observation"),packet=fixture.getJSONObject("packet");
         assertEquals("999990001",observation.getJSONObject("context").getString("schoolCode"));
-        ConnectorBrowser browser=offlineBrowser(fixture.getString("html"));
+        Intent intent=new Intent().setClassName(instrumentation.getTargetContext().getPackageName(),"np.smss.iemis.mobile.OfflineFixtureActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Activity host=instrumentation.startActivitySync(intent);
+        ConnectorBrowser browser=offlineBrowser(fixture.getString("html"),host);
         try{
             ready(browser);
             assertEquals("",read(browser,observation,true).getJSONArray("rows").getJSONArray(0).getString(4));
@@ -196,6 +202,6 @@ public final class NativeReaderInstrumentedTest {
             instrumentation.runOnMainSync(()->new AsyncPageCall(browser.view()).start(operation,(v,e)->{reply.set(v);err.set(e);stale.countDown();}));
             assertTrue("Stale target rejected",stale.await(30,TimeUnit.SECONDS));assertNull(reply.get());assertNotNull(err.get());
             assertEquals("8",read(browser,observation,true).getJSONArray("rows").getJSONArray(0).getString(4));
-        }finally{instrumentation.runOnMainSync(browser::destroy);}
+        }finally{instrumentation.runOnMainSync(()->{host.setContentView(new android.widget.FrameLayout(host));browser.destroy();host.finish();});}
     }
 }
