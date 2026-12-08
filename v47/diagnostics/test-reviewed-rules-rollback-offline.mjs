@@ -1,0 +1,115 @@
+// Offline rehearsal only: runs the reviewed activation code against an in-memory
+// Rules API, with no network, credentials, live project or document access.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {runInNewContext} from 'node:vm';
+import {fileURLToPath} from 'node:url';
+
+const root='projects/smss-exam-portal-v47';
+const release=root+'/releases/cloud.firestore';
+const prior=root+'/rulesets/prior-test';
+const candidate=root+'/rulesets/candidate-test';
+const foreign=root+'/rulesets/concurrent-test';
+const oldHash='69f20aff0abae49a3aee137bd9b758122733c3d8';
+const newHash='4f68d55de3f1b0b0310169a725fdca2473b4ef02';
+const old=execFileSync('git',['cat-file','blob',oldHash],{encoding:'utf8'});
+const next=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
+const indexes=readFileSync(new URL('../firestore.indexes.json',import.meta.url),'utf8');
+const hash=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
+assert.equal(hash(old),oldHash);
+assert.equal(hash(next),newHash);
+assert.equal(hash(indexes),'1215325722c720586d685b6f1b3197e2d7159a4d');
+const activationURL=new URL('./activate-reviewed-subject-attendance-rules.mjs',import.meta.url);
+const source=readFileSync(activationURL,'utf8')
+  .replace(/^import .*;$/gm,'')
+  .replaceAll('import.meta.url','activationURL');
+assert.ok(!/^import /m.test(source));
+const sha='a'.repeat(40);
+const env={
+ GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'Babu3211/School-Exam-Portal',
+ GITHUB_WORKFLOW_REF:'Babu3211/School-Exam-Portal/.github/workflows/v47-reviewed-subject-attendance-rules.yml@refs/heads/smss-v47-multischool-work',
+ GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_RUN_ATTEMPT:'1',
+ GITHUB_REF:'refs/heads/smss-v47-multischool-work',GITHUB_SHA:sha,
+ V47_REVIEWED_COMMIT:sha,V47_RULES_APPROVAL:'ACTIVATE REVIEWED V47 SUBJECT ATTENDANCE RULES '+sha,
+ V47_OWNER_EVIDENCE:'BACKUP QUOTA AND ROLLBACK VERIFIED',V47_EXPECTED_RULES_BLOB:newHash,
+ GOOGLE_APPLICATION_CREDENTIALS:'fake-credential'
+};
+async function scenario(mode){
+ let active=mode==='already'?candidate:mode==='unknown'?foreign:prior;
+ const rules=new Map([[prior,old],[candidate,next],[foreign,'unreviewed source']]);
+ const mutations=[];const errors=[];let gets=0;
+ const response=(data,status=200)=>({ok:status===200,status,json:async()=>data});
+ const mockFetch=async(url,opts)=>{
+   assert.ok(url.startsWith('https://firebaserules.googleapis.com/v1/'));
+   const path=url.slice('https://firebaserules.googleapis.com/v1/'.length);
+   const method=opts.method;
+   if(method==='GET'&&path===release){
+     gets++;
+     if(mode==='race'&&gets===2)active=foreign;
+     if(mode==='readback-failure'&&gets===3)return response({},503);
+     return response({name:release,rulesetName:active});
+   }
+   if(method==='GET'&&rules.has(path))return response({source:{files:[{name:'firestore.rules',content:rules.get(path)}]}});
+   if(method==='POST'&&path===root+'/rulesets'){
+     mutations.push('create');
+     const body=JSON.parse(opts.body);
+     assert.equal(hash(body.source.files[0].content),newHash);
+     if(mode==='create-denied')return response({},403);
+     if(mode==='bad-created')rules.set(candidate,old);
+     return response({name:candidate});
+   }
+   if(method==='PATCH'&&path===release){
+     mutations.push('patch');
+     const body=JSON.parse(opts.body);
+     assert.equal(body.updateMask,'rulesetName');
+     assert.equal(body.release.name,release);
+     assert.ok(rules.has(body.release.rulesetName));
+     if(mode==='patch-denied')return response({},403);
+     active=body.release.rulesetName;
+     return response({name:release,rulesetName:active});
+   }
+   throw Error('Unexpected simulated API operation: '+method+' '+path);
+ };
+ const proc={env:{...env,...(mode==='missing-approval'?{V47_RULES_APPROVAL:''}:{})},exitCode:0};
+ const context={activationURL:activationURL.href,URL,Buffer,AbortSignal,createHash,
+   createRequire:()=>name=>{assert.equal(name,'firebase-admin/app');return {cert:()=>({getAccessToken:async()=>({access_token:'fake-token'})})}},
+   readFileSync:(path)=>{
+     if(path==='fake-credential')return JSON.stringify({type:'service_account',project_id:'smss-exam-portal-v47'});
+     const filename=fileURLToPath(path);
+     if(filename.endsWith('/firestore.rules'))return next;
+     if(filename.endsWith('/firestore.indexes.json'))return indexes;
+     throw Error('Unexpected fixture path');
+   },fetch:mockFetch,process:proc,console:{log(){},error(msg){errors.push(msg)}}};
+ try{await runInNewContext('(async()=>{'+source+'\n})()',context,{timeout:2000});}
+ catch(e){errors.push(e.message);proc.exitCode=1;}
+ return {get active(){return active},mutations,errors,exitCode:proc.exitCode,
+   rollback:async()=>{
+     // Rehearse a guarded release-pointer restore, not a live rollback action.
+     const before=await mockFetch('https://firebaserules.googleapis.com/v1/'+release,{method:'GET'});
+     assert.equal((await before.json()).rulesetName,candidate);
+     const saved=await mockFetch('https://firebaserules.googleapis.com/v1/'+prior,{method:'GET'});
+     assert.equal(hash((await saved.json()).source.files[0].content),oldHash);
+     const restored=await mockFetch('https://firebaserules.googleapis.com/v1/'+release,{method:'PATCH',body:JSON.stringify({release:{name:release,rulesetName:prior},updateMask:'rulesetName'})});
+     assert.equal((await restored.json()).rulesetName,prior);
+     const after=await mockFetch('https://firebaserules.googleapis.com/v1/'+release,{method:'GET'});
+     assert.equal((await after.json()).rulesetName,prior);
+   }};
+}
+const ok=await scenario('normal');
+assert.equal(ok.exitCode,0);assert.equal(ok.active,candidate);assert.deepEqual(ok.mutations,['create','patch']);
+await ok.rollback();assert.equal(ok.active,prior);
+for(const [mode,expected,writes] of [
+ ['already',candidate,[]],['missing-approval',prior,[]],['unknown',foreign,[]],
+ ['race',foreign,['create']],['create-denied',prior,['create']],
+ ['bad-created',prior,['create']],['patch-denied',prior,['create','patch']],
+ ['readback-failure',candidate,['create','patch']]
+]){
+ const result=await scenario(mode);
+ assert.equal(result.exitCode,mode==='already'?0:1,mode+': '+result.errors.join('; '));
+ assert.equal(result.active,expected,mode);
+ assert.deepEqual(result.mutations,writes,mode);
+ console.log('PASS '+mode);
+}
+console.log('PASS reviewed activation and simulated prior Rules restoration. No real rollback or deployment certified.');
