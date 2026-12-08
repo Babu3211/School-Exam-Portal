@@ -34,6 +34,7 @@ import static org.junit.Assert.*;
 public final class NativeReaderInstrumentedTest {
     private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
     private static final String URL = "https://emis.cehrd.gov.np/marks";
+    private static final String MARKS_PAGE = "https://emis.cehrd.gov.np/result-processing/result-entry";
     private static final String FORM =
         "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head><body>"
         + "<input disabled value='999990001 | Synthetic School'>"
@@ -137,7 +138,7 @@ public final class NativeReaderInstrumentedTest {
             browser.view().getSettings().setSafeBrowsingEnabled(false);
             browser.view().setWebViewClient(new WebViewClient(){
                 @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){
-                    boolean fixture=URL.equals(request.getUrl().toString())&&request.isForMainFrame();
+                    boolean fixture=(URL.equals(request.getUrl().toString())||MARKS_PAGE.equals(request.getUrl().toString()))&&request.isForMainFrame();
                     byte[] bytes=(fixture?html:"").getBytes(StandardCharsets.UTF_8);
                     return new WebResourceResponse("text/html","UTF-8",fixture?200:403,fixture?"OK":"Blocked",java.util.Collections.emptyMap(),new ByteArrayInputStream(bytes));
                 }
@@ -185,6 +186,12 @@ public final class NativeReaderInstrumentedTest {
             }));
             assertTrue("Prepare callback",callback.await(10,TimeUnit.SECONDS));
             assertEquals("Open the IEMIS Marks form first",error.get());
+            instrumentation.runOnMainSync(browser::openMarksPageForReview);
+            ready(browser);
+            instrumentation.runOnMainSync(()->observed.set(browser.snapshot()));
+            assertEquals(MARKS_PAGE,observed.get().url);
+            assertTrue("Normal full navigation restores verified readiness",observed.get().ready);
+            assertFalse("Prior navigation snapshot must be obsolete",observed.get().generation==0);
         } finally {
             instrumentation.runOnMainSync(browser::destroy);
         }

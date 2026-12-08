@@ -107,7 +107,7 @@ jobs:
           adb shell input keyevent 82
           chmod +x gradlew
           ./gradlew :app:connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=np.smss.iemis.mobile.NativeReaderInstrumentedTest#diagnoseSameDocumentNavigationReadiness
-          echo 'Offline navigation diagnostic reproduced the existing readiness rejection. No live site, real data, writes or deployment tested.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Offline navigation diagnostic reproduced the readiness rejection and verified ordinary full-page navigation recovery. No live site, real data, writes or deployment tested.' >> "$GITHUB_STEP_SUMMARY"
       - name: Preserve native test diagnostics
         if: always()
         uses: actions/upload-artifact@v4

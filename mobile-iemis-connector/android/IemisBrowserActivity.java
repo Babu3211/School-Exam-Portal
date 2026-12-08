@@ -40,6 +40,16 @@ public final class IemisBrowserActivity extends Activity {
             notice.setText(request==null?"Read-only review pilot: Login manually, open Marks, Prepare, then press IEMIS Load.":"QA Fill: Login, open the SAME Marks form, Prepare, and press official Load. Save is manual.");
             Button prepare=new Button(this), review=new Button(this);
             prepare.setText("Prepare Read");review.setText(request==null?"Review Loaded Marks":"Fill Reviewed Marks");review.setEnabled(false);
+            if(request==null){
+                Button openMarks=new Button(this);
+                openMarks.setText("Open IEMIS Marks Entry");
+                layout.addView(openMarks,new LinearLayout.LayoutParams(-1,-2));
+                openMarks.setOnClickListener(v->{
+                    review.setEnabled(false);
+                    notice.setText("Opening official Marks Entry. Login if requested; choose class and term, then use IEMIS Load.");
+                    browser.openMarksPageForReview();
+                });
+            }
             layout.addView(prepare,new LinearLayout.LayoutParams(-1,-2));
             layout.addView(review,new LinearLayout.LayoutParams(-1,-2));
             prepare.setOnClickListener(v->{

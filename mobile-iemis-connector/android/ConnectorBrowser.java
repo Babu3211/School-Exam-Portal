@@ -100,6 +100,14 @@ public final class ConnectorBrowser {
     }
     public WebView view() { return web; }
     public void open() { invalidate(); web.loadUrl(site.home()); }
+    // Explicit normal navigation to the official page for the read-only review.
+    // The site still handles login, permission and any redirect. Do not mark
+    // readiness here; existing full navigation callbacks must establish it.
+    void openMarksPageForReview() {
+        if (site != Site.IEMIS) throw new IllegalStateException("IEMIS browser required");
+        invalidate();
+        web.loadUrl(site.home()+"result-processing/result-entry");
+    }
     public void invalidate() { generation++; ready=false; url=""; observerKey=null; if(fillCall!=null){fillCall.cancel();fillCall=null;} }
     public Snapshot snapshot() {
         String actual=web.getUrl();
