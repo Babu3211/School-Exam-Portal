@@ -1,0 +1,127 @@
+name: SMSS Android native reader runtime test
+on:
+  push:
+    branches: [feat/v46-mobile-iemis-connector]
+    paths:
+      - 'mobile-iemis-connector/android/**'
+      - 'mobile-iemis-connector/build-reader.mjs'
+      - 'mobile-iemis-connector/dom-load-observer.mjs'
+      - '.github/workflows/mobile-iemis-android-runtime.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mobile-iemis-android-runtime
+  cancel-in-progress: true
+jobs:
+  offline-webview:
+    if: github.ref == 'refs/heads/feat/v46-mobile-iemis-connector'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SMSS_MOBILE_PREVIEW_BUILD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Android emulator and isolated preview wrapper
+        working-directory: android-app
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          AVDBIN="$(dirname "$SDKMANAGER")/avdmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/smss-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo no | "$AVDBIN" create avd -n smss-iemis-test -k 'system-images;android-35;google_apis;x86_64' -d pixel_2 -p "$ANDROID_AVD_HOME/smss-iemis-test.avd" --force
+          if [ ! -f "$ANDROID_AVD_HOME/smss-iemis-test.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s/smss-iemis-test.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/smss-iemis-test.ini"
+          fi
+          test -s "$ANDROID_AVD_HOME/smss-iemis-test.avd/config.ini"
+          test -s "$ANDROID_AVD_HOME/smss-iemis-test.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx smss-iemis-test
+          node ../mobile-iemis-connector/android/patch-preview.mjs configure
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+          node scripts/patch-relaunch-recovery.mjs
+          node ../mobile-iemis-connector/android/patch-preview.mjs patch
+          mkdir -p android/app/src/androidTest/java/np/smss/iemis/mobile
+          cp ../mobile-iemis-connector/android/tests/NativeReaderInstrumentedTest.java android/app/src/androidTest/java/np/smss/iemis/mobile/
+      - name: Compile app and instrumentation APK independently of emulator
+        working-directory: android-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          test -s app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+      - name: Install missing emulator runtime libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0 libgl1 libegl1 libnss3 libx11-6 libxcb1 libxkbcommon0 libasound2t64
+          QEMU="$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+          # The emulator launcher adds its own SDK library paths for QEMU.
+          # Mirror those paths for the diagnostic; bare ldd reports bundled Qt
+          # and emulator libraries as missing even when they are installed.
+          EMU_LIBS="$ANDROID_HOME/emulator/lib64"
+          BUNDLED="$(find "$EMU_LIBS" -type f -name '*.so*' -printf '%h\n' | sort -u | paste -sd: -)"
+          LD_LIBRARY_PATH="$BUNDLED${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ldd "$QEMU" | tee "$RUNNER_TEMP/smss-qemu-dependencies.log"
+          if grep -q 'not found' "$RUNNER_TEMP/smss-qemu-dependencies.log"; then
+            echo "::error::Missing emulator shared libraries"
+            exit 1
+          fi
+      - name: Start emulator and run offline native reader test
+        working-directory: android-app/android
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb version
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          EMU="$ANDROID_HOME/emulator/emulator"
+          "$EMU" -version
+          test -s "$ANDROID_AVD_HOME/smss-iemis-test.ini"
+          "$EMU" -list-avds | grep -Fx smss-iemis-test
+          "$EMU" -accel-check
+          adb start-server
+          "$EMU" -avd smss-iemis-test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -verbose >"$RUNNER_TEMP/smss-emulator.log" 2>&1 &
+          emupid=$!
+          trap 'rc=$?; if [ "$rc" -ne 0 ]; then tail -n 120 "$RUNNER_TEMP/smss-emulator.log" || true; adb devices -l || true; fi; adb emu kill || true; kill "$emupid" 2>/dev/null || true' EXIT
+          connected=false
+          for i in $(seq 1 120); do
+            if ! kill -0 "$emupid" 2>/dev/null; then echo "::error::Emulator exited before ADB connection"; exit 1; fi
+            if adb devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device$'; then connected=true; break; fi
+            sleep 2
+          done
+          if [ "$connected" != true ]; then echo "::error::Emulator did not connect to ADB"; exit 1; fi
+          booted=false
+          for i in $(seq 1 90); do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; then booted=true; break; fi
+            sleep 2
+          done
+          test "$booted" = true
+          adb shell input keyevent 82
+          chmod +x gradlew
+          ./gradlew :app:connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=np.smss.iemis.mobile.NativeReaderInstrumentedTest
+          echo 'Offline synthetic native WebView test passed. No live site, real school or production release was tested.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve native test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMSS-Android-native-test-diagnostics
+          path: |
+            android-app/android/app/build/reports/androidTests/
+            android-app/android/app/build/outputs/androidTest-results/
+            ${{ runner.temp }}/smss-emulator.log
+            ${{ runner.temp }}/smss-qemu-dependencies.log
+          if-no-files-found: warn
+          retention-days: 7
