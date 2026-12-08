@@ -2193,6 +2193,30 @@ try{
      assert.equal(await view.locator('#bulkArea').isVisible(),role==='school_admin');
      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     if(role==='school_admin'){
+      await view.locator('#schoolClass').selectOption('1');
+      await view.locator('#rosterLoad').click();
+      const selection=view.locator('#rosterRows select').first();
+      await selection.waitFor({state:'visible'});
+      const date=await view.locator('#date').inputValue();
+      await selection.selectOption('true');
+      page.once('dialog',d=>d.dismiss());
+      await view.locator('#date').fill(date==='2080-01-01'?'2080-01-02':'2080-01-01');
+      assert.equal(await view.locator('#date').inputValue(),date);
+      assert.equal(await selection.inputValue(),'true');
+      page.once('dialog',d=>d.dismiss());
+      await view.locator('#schoolClass').selectOption('2');
+      assert.equal(await view.locator('#schoolClass').inputValue(),'1');
+      assert.equal(await selection.inputValue(),'true');
+      page.once('dialog',d=>d.dismiss());
+      await view.locator('#rosterLoad').click();
+      assert.equal(await selection.inputValue(),'true');
+      page.once('dialog',d=>d.dismiss());
+      await page.locator('#moduleWorkspaceHome').click();
+      assert.equal(await view.count(),1);
+      assert.equal(await selection.inputValue(),'true');
+      page.once('dialog',d=>d.accept());
+     }
      await page.locator('#moduleWorkspaceHome').click();
      assert.equal(await view.count(),0);
      console.log('PASS native Attendance immediate shell and verified controls: '+role);
