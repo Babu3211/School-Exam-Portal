@@ -1,0 +1,37 @@
+name: M19 isolated permission preflight
+on:
+  push:
+    branches: [qa/v46-m19-permission-preflight]
+    paths: ['.github/workflows/v46-m19-permission-preflight.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  permission-emulator:
+    if: github.ref == 'refs/heads/qa/v46-m19-permission-preflight'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install test dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Verify immutable M19 rules and Hosting configuration
+        run: |
+          git fetch --no-tags --depth=1 origin 26731a79ca351ac01b55c01a1268c53b685b3046
+          git diff --exit-code FETCH_HEAD HEAD -- firestore.rules firebase.json index.html sw.js mobile-iemis-connector iemis-inline-importer.js iemis-direct-saved-marks.js iemis-direct-attendance.js
+      - name: Admin and Teacher rules (local emulator, fictional records)
+        run: npm run test:rules
+      - name: Viewer and mixed-role restrictions (local emulator, fictional records)
+        run: npm run test:viewer
+      - name: Record scope
+        run: |
+          echo 'Local emulator only; no Firebase credentials, production writes, deploy, backup, APK signing, or live authentication. Successful checks do not satisfy real-school release gates.' >> "$GITHUB_STEP_SUMMARY"
