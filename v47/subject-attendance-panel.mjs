@@ -165,5 +165,5 @@ export function mountSubjectAttendancePanel({host,getSession,isCurrent}){
  function reset(){seq++;clearScope();syncBs();render()}
  function dispose(){disposed=true;seq++;section.remove()}
  render();
- return {reset,refresh:render,dispose,mayLeave:()=>!busy&&discard()};
+ return {reset,refresh:render,dispose,isBusy:()=>busy,mayLeave:()=>!busy&&discard()};
 }
