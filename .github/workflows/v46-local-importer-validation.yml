@@ -1,0 +1,29 @@
+name: V46 local Excel and saved-data regression (synthetic only)
+on:
+  push:
+    branches: [qa/v46-local-importer-validation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-tests:
+    if: github.ref == 'refs/heads/qa/v46-local-importer-validation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Excel transfer and local importer DOM
+        run: npm run test:iemis-transfer
+      - name: Saved marks mock regression
+        if: always()
+        run: node scripts/test-iemis-direct-saved-marks.mjs
+      - name: Class 1–5 local mock regression
+        if: always()
+        run: node scripts/test-iemis-direct-primary.mjs
+      - name: Attendance local mock regression
+        if: always()
+        run: node scripts/test-iemis-direct-attendance.mjs
