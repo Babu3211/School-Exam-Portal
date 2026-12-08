@@ -4,7 +4,7 @@ on:
     branches: [test/v47-native-fill-171-20261208]
     paths: ['v47/extension-preview/**', '.github/workflows/v47-native-fill-171-qa.yml']
   pull_request:
-    paths: ['v47/extension-preview/native-fill-candidate.js','v47/extension-preview/build-native-fill-qa.py','v47/extension-preview/test-native-fill-qa.mjs','.github/workflows/v47-native-fill-171-qa.yml']
+    paths: ['v47/extension-preview/native-fill-candidate.js','v47/extension-preview/build-native-fill-qa.py','v47/extension-preview/test-native-fill-qa.mjs','v47/extension-preview/test-native-fill-fresh-source.mjs','.github/workflows/v47-native-fill-171-qa.yml']
 permissions:
   contents: read
 jobs:
@@ -28,6 +28,7 @@ jobs:
           git show 26731a79ca351ac01b55c01a1268c53b685b3046:downloads/SMSS-IEMIS-V46-Inline-Preview-v1.7.0.zip > "$RUNNER_TEMP/source.zip"
           python3 v47/extension-preview/build-native-fill-qa.py "$RUNNER_TEMP/source.zip" "$RUNNER_TEMP/native-fill-qa"
           for f in "$RUNNER_TEMP/native-fill-qa/"*.js; do node --check "$f"; done
+          node v47/extension-preview/test-native-fill-fresh-source.mjs "$RUNNER_TEMP/native-fill-qa"
       - uses: actions/upload-artifact@v4
         with:
           name: V47-NATIVE-FILL-171-QA-NOT-FOR-DISTRIBUTION
