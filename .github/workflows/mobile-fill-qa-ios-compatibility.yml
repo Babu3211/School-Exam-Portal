@@ -1,0 +1,75 @@
+name: Mobile Fill QA iOS read-only compatibility
+on:
+  push:
+    branches: [qa/v46-mobile-native-fill]
+    paths:
+      - 'mobile-iemis-connector/ios/**'
+      - 'mobile-iemis-connector/build-reader.mjs'
+      - 'mobile-iemis-connector/dom-load-observer.mjs'
+      - 'mobile-iemis-connector/emit-reader.mjs'
+      - '.github/workflows/mobile-fill-qa-ios-compatibility.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mobile-fill-qa-ios-readonly
+  cancel-in-progress: true
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/qa/v46-mobile-native-fill'
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm existing iOS plugin remains read-only
+        run: |
+          set -euo pipefail
+          grep -Fq 'CAPPluginMethod(name: "capture"' mobile-iemis-connector/ios/SmssIemisBrowserPlugin.swift
+          if grep -Eq 'CAPPluginMethod\(name: "(fillReviewedMarks|getFillCapability)"' mobile-iemis-connector/ios/SmssIemisBrowserPlugin.swift; then
+            echo 'Unexpected write capability in read-only compatibility job'
+            exit 1
+          fi
+          echo 'iOS compatibility only: no native Fill, Save, signing or distribution.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Generate isolated iOS simulator wrapper of SMSS
+        working-directory: android-app
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const p="capacitor.config.json",c=JSON.parse(fs.readFileSync(p)); if(c.appId!=="com.smss.examportal")throw Error("Unexpected app ID");c.appId+=".iemispreview";c.server={url:"https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app/",cleartext:false};fs.writeFileSync(p,JSON.stringify(c));'
+          npm install --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund @capacitor/ios@^7.4.0
+          npx cap add ios
+          test -f ios/App/Podfile
+          npx cap sync ios
+          test -d ios/App/App.xcworkspace
+      - name: Register local native plugin in generated Xcode project
+        working-directory: android-app
+        run: |
+          gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
+          ruby ../mobile-iemis-connector/ios/patch-preview.rb
+      - name: Compile unsigned simulator app only
+        working-directory: android-app
+        run: |
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/smss-ios-build" CODE_SIGNING_ALLOWED=NO build
+          test -f "$RUNNER_TEMP/smss-ios-build/Build/Products/Debug-iphonesimulator/App.app/smss-iemis-reader.js"
+          cmp ios/App/App/smss-iemis-reader.js "$RUNNER_TEMP/smss-ios-build/Build/Products/Debug-iphonesimulator/App.app/smss-iemis-reader.js"
+          cmp ios/App/App/smss-iemis-observer.js "$RUNNER_TEMP/smss-ios-build/Build/Products/Debug-iphonesimulator/App.app/smss-iemis-observer.js"
+          echo 'Simulator app contains exact bundled reader. This is not a signed device release.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Test offline iPhone WKWebView runtime
+        working-directory: android-app
+        run: |
+          set -euo pipefail
+          UDID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for key in sorted(d,reverse=True) if "iOS-" in key for x in d[key] if x["name"].startswith("iPhone") and x.get("isAvailable",True)))')"
+          test -n "$UDID"
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme SMSSIEMISRuntime -configuration Debug -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/smss-ios-test" -resultBundlePath "$RUNNER_TEMP/smss-ios-runtime.xcresult" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+          echo 'Offline simulated WKWebView tests passed; no real login, signing or production release was tested.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve iOS runtime diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMSS-Mobile-Fill-QA-iOS-readonly-diagnostics
+          path: ${{ runner.temp }}/smss-ios-runtime.xcresult
+          if-no-files-found: warn
+          retention-days: 7
