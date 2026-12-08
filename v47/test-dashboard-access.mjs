@@ -214,7 +214,7 @@ for(const href of ['./marks-entry.html','./teacher-assigned-class.html','./atten
 assert.equal(teacherRouteAllowed('./attendance.html',attendance),true);
 assert.equal(teacherRouteAllowed('./marks-entry.html',attendance),false);
 assert.equal(teacherRouteAllowed('./marks-entry.html',marks),true);
-assert.equal(teacherRouteAllowed('./attendance.html',marks),false);
+assert.equal(teacherRouteAllowed('./attendance.html',marks),true); // Subject-only teacher; daily controls separately gated.
 assert.equal(teacherRouteAllowed('./primary-assessment.html',marks),false);
 assert.equal(teacherRouteAllowed('./primary-assessment.html',primary),true);
 assert.equal(teacherRouteAllowed('./question-paper.html',[{classId:'9',subjectId:'science'}]),true);

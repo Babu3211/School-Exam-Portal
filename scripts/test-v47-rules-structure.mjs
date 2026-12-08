@@ -151,7 +151,40 @@ assert.ok(rosterStudentBlock.length<1500);
 for(const guard of ["rosterMode()=='legacy' && canAdmin(sid)","readyRosterAdmin() && readyStudentAppend()","rosterAppend(cls,get(p).data,getAfter(p).data,id)","validStudent()","request.resource.data.class == resource.data.class","resource.data.get('active',true)==true","readyStudentDisplayMatches()","getAfter(p).data.names[id]==request.resource.data.name","allow delete: if false;"])assert.ok(rosterStudentBlock.includes(guard),'Student roster guard missing '+guard);
 assert.equal((rosterStudentBlock.match(/allow\s+/g)||[]).length,3);
 assert.doesNotMatch(rosterStudentBlock,/allow\s+(?:read|write)\s*:/);
-const normalizedRules=rules.replace(rosterBlock,'').replace(rosterStudentBlock,'        allow create: if canAdmin(sid) && validStudent();\n        allow update: if canAdmin(sid) && validStudent() && immutableSchool(sid)\n          && request.resource.data.class == resource.data.class;\n        allow delete: if false;\n      }\n').replace(missingBlock,'').replace('teacherMayReadMissingDraft() || ','').replace(worksheetBlock,'').replace(reviewBlock,'');
+
+ // Independently bound the proposed subject-attendance namespace; retain the
+ // original global budget and all existing marks/daily/finance protections.
+const subjectAttendanceStart='      // Subject attendance is independent from daily boolean and legacy batch attendance.';
+const subjectAttendanceEnd='      match /exams/{id} {';
+const saStart=rules.indexOf(subjectAttendanceStart),saEnd=rules.indexOf(subjectAttendanceEnd,saStart);
+assert.ok(saStart>=0&&saEnd>saStart);
+const subjectAttendanceBlock=rules.slice(saStart,saEnd);
+assert.ok(subjectAttendanceBlock.length<3300,'Unexpected subject attendance rules expansion');
+assert.equal(rules.split('match /subject_attendance/{classId}/subjects/{subjectId}/days/{date}/students/{studentId}').length-1,1);
+for(const guard of [
+ "memberRole(sid, 'teacher') && a.schoolId == sid && a.uid == request.auth.uid",
+ "a.classId == classId && a.subjectId == subjectId && a.active == true",
+ "s.schoolId == sid && s.class == classId && s.active == true",
+ "a.schoolId == sid && a.studentId == studentId && a.subjectId == subjectId",
+ "a.class == classId && a.get('active',true) == true",
+ "d.schoolId == sid && d.classId == classId && d.subjectId == subjectId && d.date == date && d.studentId == studentId",
+ "d.status in ['present','absent','leave']",
+ "d.remark.size() <= 300",
+ "d.updatedBy == request.auth.uid",
+ "s.get('active',true) == true",
+ "(!(classId in ['9','10','11','12']) || enrolledUpper())",
+ "allow get, list: if memberRole(sid, 'school_admin') || memberRole(sid, 'viewer') || subjectDuty();",
+ "allow create: if (memberRole(sid, 'school_admin') || subjectDuty()) && validSubjectAttendance()",
+ "request.resource.data.revision == 1",
+ "allow update: if (memberRole(sid, 'school_admin') || subjectDuty()) && validSubjectAttendance()",
+ "request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','remark','revision','updatedBy'])",
+ "request.resource.data.revision == resource.data.revision + 1",
+ "allow delete: if false;"
+])assert.ok(subjectAttendanceBlock.includes(guard),'Subject attendance guard missing '+guard);
+assert.equal((subjectAttendanceBlock.match(/allow\s+/g)||[]).length,4);
+assert.doesNotMatch(subjectAttendanceBlock,/allow\s+(?:read|write)\s*:/);
+
+const normalizedRules=rules.replace(subjectAttendanceBlock,'').replace(rosterBlock,'').replace(rosterStudentBlock,'        allow create: if canAdmin(sid) && validStudent();\n        allow update: if canAdmin(sid) && validStudent() && immutableSchool(sid)\n          && request.resource.data.class == resource.data.class;\n        allow delete: if false;\n      }\n').replace(missingBlock,'').replace('teacherMayReadMissingDraft() || ','').replace(worksheetBlock,'').replace(reviewBlock,'');
 assert.ok(normalizedRules.length-activity.length-viewBlock.length-staff.length<40000,'Unexpected Firestore rules expansion outside bounded additions');
 for(const guard of ["activeMember(sid) && request.auth.uid == uid","d.keys().hasOnly(['schoolId','uid','lastSeen'])","d.schoolId == sid && d.uid == uid && d.lastSeen == request.time","allow list: if canAdmin(sid);","request.time >= resource.data.lastSeen + duration.value(15,'m')","allow delete: if false;"])
  assert.ok(activity.includes(guard),'Activity guard missing: '+guard);

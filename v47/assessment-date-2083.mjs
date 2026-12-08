@@ -21,3 +21,17 @@ export function todayAssessmentDate2083(now=new Date()){
  }
  return '';
 }
+
+/** Convert only within the verified academic-year calendar; never guess outside it. */
+export function assessmentBsToAd2083(bs){
+ if(!validAssessmentDate2083(bs))return '';
+ const [,m,d]=bs.split('-').map(Number);
+ const offset=days.slice(0,m-1).reduce((a,b)=>a+b,0)+d-1;
+ return new Date(epoch+offset*dayMs).toISOString().slice(0,10);
+}
+export function assessmentAdToBs2083(ad){
+ if(typeof ad!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(ad))return '';
+ const date=new Date(ad+'T12:00:00Z');
+ if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==ad)return '';
+ return todayAssessmentDate2083(date);
+}
