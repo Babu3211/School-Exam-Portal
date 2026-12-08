@@ -71,3 +71,11 @@ Commit bb57892a76b0a27bd4e5ca92234a634f5d9beb18 passed workflow run 47855730962 
 - On iPhone Safari/PWA and Android, test native text selection, worksheet download, navigation and logout. This is manual transfer only, not a claim of automatic IEMIS form fill.
 - On Desktop, verify the separately installed V1.7.0 extension and read-only IEMIS form/SMSS comparison with official sign-in. Do not submit or save real marks without explicit approval. Native direct fill remains disabled pending authorized implementation and verification.
 - Do not distribute the isolated debug APK as an upgrade. Existing APK package, original signing certificate, versionCode and production release gates must be verified separately.
+
+
+## Mobile native Fill QA branch checkpoint — 2026-12-08
+The earlier no-read Mobile menu remains the web/PWA fallback. This isolated QA branch mounts Native Marks Review only on the exact preview origin in a supported native app. Android source now includes reviewed handoff and fixed bundled writer/refresh assets; the app requires explicit native confirmation, official login and a fresh matching Load. The ordinary browser has no native Send capability. No automatic Save is implemented. A second official form load is required after returning from review; reuse of an authenticated login is not established.
+
+CI run 48000975288 passed the synthetic writer, reader, mock native Send, stale saved marks, PWA and V46 preservation checks at cc08f68d9513e3611e47013d4239b5ea6c1983ea. Android compile is tracked separately in that run. The new offline runtime workflow checks the existing reader on an Android emulator and the native Send UI with a mock plugin in Chromium and WebKit mobile browser engines. These are not actual device native Fill tests.
+
+Release blockers: verified official integration permissions; native app compile, actual Android WebView Fill with fictional local form, authorized real-school read/Fill without Save; iOS native Fill implementation, signed device distribution and acceptance; real special Class 5/attendance form verification; production candidate, backup, permissions and original APK upgrade gates. Do not publish a debug APK as an upgrade or save actual marks as a test. No credentials, student information or real marks should enter CI or issue logs.
