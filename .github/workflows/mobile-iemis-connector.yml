@@ -19,7 +19,8 @@ concurrency:
 jobs:
   verify:
     if: github.ref == 'refs/heads/feat/v46-mobile-iemis-connector'
-    runs-on: ubuntu-latest
+    # Playwright 1.56.1 supports Ubuntu 24.04; avoid a moving latest runner.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
