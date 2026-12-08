@@ -1,0 +1,31 @@
+name: V46 native Fill extension candidate (fictional controls only)
+on:
+  push:
+    branches: [qa/v46-native-fill-candidate]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-package-lock --no-audit --no-fund
+      - run: node scripts/test-v46-native-fill-candidate.mjs
+      - name: Assemble isolated extension from pinned M19 ZIP
+        run: |
+          python scripts/build-v46-native-fill-candidate.py "$RUNNER_TEMP/native-fill-qa"
+          node --check "$RUNNER_TEMP/native-fill-qa/iemis-importer/content.js"
+          cd "$RUNNER_TEMP/native-fill-qa"
+          zip -qr "$RUNNER_TEMP/SMSS-IEMIS-1.7.1-FILL-QA-NOT-RELEASED.zip" iemis-importer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SMSS-IEMIS-FILL-QA-NOT-RELEASED
+          path: ${{ runner.temp }}/SMSS-IEMIS-1.7.1-FILL-QA-NOT-RELEASED.zip
+          retention-days: 7
+      - run: echo 'Candidate only, not production; extension-side Mark Entry form Fill, manual native Save, real IEMIS test required. No inline bridge write, no mobile native Fill, no real student data.' >> "$GITHUB_STEP_SUMMARY"
