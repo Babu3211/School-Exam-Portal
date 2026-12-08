@@ -22,4 +22,60 @@ jobs:
       - run: node scripts/test-v46-native-fill-candidate.mjs
       - run: npm run test:v46-preservation
       - run: npm run test:pwa
-      - run: echo 'Synthetic candidate only. No native app integration, real IEMIS writes, Save, Hosting deployment or APK publication.' >> "$GITHUB_STEP_SUMMARY"
+      - run: echo 'Synthetic candidate only. QA build only; no real IEMIS writes, Save, Hosting deployment or APK publication.' >> "$GITHUB_STEP_SUMMARY"
+
+  android-preview-compile:
+    needs: mobile-fill
+    runs-on: ubuntu-latest
+    env:
+      SMSS_MOBILE_PREVIEW_BUILD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Android SDK
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+      - name: Generate existing SMSS wrapper in isolated preview checkout
+        working-directory: android-app
+        run: |
+          node ../mobile-iemis-connector/android/patch-preview.mjs configure
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+          node scripts/patch-relaunch-recovery.mjs
+          node ../mobile-iemis-connector/android/patch-preview.mjs patch
+      - name: Compile SMSS preview APK without deploying
+        working-directory: android-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - name: Verify test APK cannot replace installed SMSS
+        working-directory: android-app/android
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.smss.examportal.iemispreview'"
+          unzip -p "$APK" assets/smss-iemis-reader.js | cmp - app/src/main/assets/smss-iemis-reader.js
+          unzip -p "$APK" assets/smss-iemis-observer.js | cmp - app/src/main/assets/smss-iemis-observer.js
+          unzip -p "$APK" assets/smss-iemis-writer.js | cmp - app/src/main/assets/smss-iemis-writer.js
+          unzip -p "$APK" assets/smss-iemis-refresh.js | cmp - app/src/main/assets/smss-iemis-refresh.js
+          sha256sum "$APK" > "$APK.sha256"
+      - name: Retain isolated test build (not a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMSS-Mobile-Fill-QA-Android-NOT-RELEASED
+          path: |
+            android-app/android/app/build/outputs/apk/debug/app-debug.apk
+            android-app/android/app/build/outputs/apk/debug/app-debug.apk.sha256
+          if-no-files-found: error
+          retention-days: 7
+

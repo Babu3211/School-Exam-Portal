@@ -10,8 +10,9 @@ export function buildMobileWriterSource(){
  const parser=reader.slice(0,-ending.length)+' return {data,raw:g,transfer};\n })';
  const helpers=load('./fill-handoff.mjs').replace(/export /g,'');
  const core=load('./native-fill-candidate.js');
- return `(async function(observation,packet,isCurrent=()=>true){
+ return `(async function(observation,packet,isCurrent){
  'use strict';
+ isCurrent=typeof isCurrent==='function'?isCurrent:()=>true;
  ${helpers}
  ${core}
  const parse=${parser};
