@@ -6,7 +6,7 @@ import {chromium,webkit,devices} from 'playwright';
 const origin='https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app';
 const html=await readFile('index.html','utf8');
 const desktop=JSON.parse(html.match(/^if\(p==="iemis-importer"\)h=head\(.*?\)\+(".*");$/m)[1]);
-const fixture='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:8px;font:16px system-ui}main{min-width:0}.panel{padding:8px;border:1px solid #aaa;margin:8px 0;box-sizing:border-box}table{border-collapse:collapse}td,th{padding:5px;white-space:nowrap}</style></head><body><button id="mobile">Mobile</button><button id="desktop">Desktop</button><button id="logout">Logout</button><main id="view"></main><script type="module" src="/browser-smoke-fixture.mjs"></script></body></html>';
+const fixture='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:8px;font:16px system-ui}main{min-width:0}.panel{padding:8px;border:1px solid #aaa;margin:8px 0;box-sizing:border-box}table{border-collapse:collapse}td,th{padding:5px;white-space:nowrap}</style></head><body><header class="top" style="background:#6259ca">Header</header><button id="mobile">Mobile</button><button id="desktop">Desktop</button><button id="logout">Logout</button><main id="view"></main><script type="module" src="/browser-smoke-fixture.mjs"></script></body></html>';
 const boot=[
 "import './iemis-importer/transfer.js';",
 "import {mountInlineImporter} from './iemis-inline-importer.js';",
@@ -46,7 +46,7 @@ for(const [engine,profile] of [[chromium,'Pixel 7'],[webkit,'iPhone 13']]){
   assert.equal(await page.getByRole('button',{name:'Read IEMIS Form'}).count(),0);
   await src.getByLabel('Class',{exact:true}).selectOption('6');
   const fetch=src.getByRole('button',{name:'Fetch Saved SMSS',exact:true}),download=src.getByRole('button',{name:'Download Source Excel'});
-  assert(await fetch.isDisabled());
+  assert(await fetch.isDisabled());assert.equal(await fetch.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(232, 237, 244)');assert(await download.isDisabled());assert.equal(await download.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(232, 237, 244)');assert.equal(await page.locator('.top').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(23, 105, 210)');assert.equal(await src.getByLabel('Form',{exact:true}).evaluate(e=>Math.abs(e.getBoundingClientRect().width-e.parentElement.getBoundingClientRect().width)<2&&e.parentElement.parentElement===e.closest('section')),true);
   await src.getByRole('button',{name:'Load Subjects'}).click();
   await src.getByLabel('Subject',{exact:true}).selectOption('English');
   await src.getByRole('checkbox',{name:'IsAbsent'}).uncheck();
@@ -74,7 +74,7 @@ for(const [engine,profile] of [[chromium,'Pixel 7'],[webkit,'iPhone 13']]){
   await manual.fill(target);
   await page.getByRole('button',{name:'Fetch Saved SMSS & Review'}).click();
   await page.getByRole('heading',{name:'Full Marks Conversion Review'}).waitFor();
-  assert.equal(await page.getByRole('button',{name:'Download Reviewed Excel'}).isEnabled(),true);
+  assert.equal(await page.getByRole('button',{name:'Download Reviewed Excel'}).isEnabled(),true);assert.equal(await page.getByRole('button',{name:'Download Reviewed Excel'}).evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(23, 105, 210)');
   await page.getByText('Mobile Excel Review (Optional)',{exact:true}).click();assert(!await manual.isVisible());
   await src.getByLabel('Term',{exact:true}).selectOption('second');
   assert(await download.isDisabled());
@@ -92,13 +92,13 @@ for(const [engine,profile] of [[chromium,'Pixel 7'],[webkit,'iPhone 13']]){
   assert.equal(await src.locator('tbody tr td:last-child').textContent(),'0');
   await page.getByRole('button',{name:'Desktop',exact:true}).click();
   await page.getByRole('button',{name:'Read IEMIS Form'}).waitFor();
-  assert.equal(await src.count(),0);
+  assert.equal(await src.count(),0);assert.equal(await page.locator('body').evaluate(e=>e.classList.contains('smss-mobile-importer-active')),false);assert.equal(await page.locator('.top').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(98, 89, 202)');
   assert(await page.locator('[data-import="fill"]').isDisabled());
   await page.getByRole('button',{name:'Mobile',exact:true}).click();
   await src.waitFor();
   assert.equal(await page.locator('#inlineIemisRoot').count(),0);
   await page.getByRole('button',{name:'Logout',exact:true}).click();
-  assert.equal(await page.locator('#view').textContent(),'');
+  assert.equal(await page.locator('#view').textContent(),'');assert.equal(await page.locator('body').evaluate(e=>e.classList.contains('smss-mobile-importer-active')),false);
   assert.deepEqual(errors,[]);
   console.log('PASS '+profile+': browser engine, source fetch, XLSX download, text selection, worksheet review, Class 5, attendance zero, independent menu and logout (fictional records only).');
   await context.close();

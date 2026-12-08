@@ -138,13 +138,13 @@ export function mountMobileSavedExport(root,{T,authorized,user,session,readSaved
  for(const [v,t] of [['absent','IsAbsent'],['participation','Participation'],['practical','Practical / Project'],['term','Term Examination'],['theory','Theory']]){const label=make('label',t);label.style.display='block';const input=make('input');input.type='checkbox';input.value=v;input.checked=v==='absent'||v==='term';label.prepend(input);parts.append(label);}
  const button=t=>{const b=make('button',t);b.type='button';b.className='btn';b.style.cssText='min-height:44px;max-width:100%;width:100%;white-space:normal;';return b;};
  const load=button('Load Subjects'),fetch=button('Fetch Saved SMSS'),download=button('Download Source Excel'),prepare=button('Prepare Source Copy Table'),copy=button('Select Text to Copy'),clear=button('Clear Source');
- const status=make('p','कक्षा र Term छान्नुहोस्।');status.setAttribute('role','status');
+ const status=make('p','कक्षा र Term छानेर Load Subjects थिच्नुहोस्।');status.setAttribute('role','status');
  const out=make('div');out.className='mobile-results';out.style.cssText='max-width:100%;overflow:auto;max-height:40vh;';
  const text=make('textarea');text.readOnly=true;text.rows=5;text.setAttribute('aria-label','Saved source Copy Table');text.style.cssText='font-size:16px;width:100%;box-sizing:border-box;display:none;';
  const field=(title,input)=>{const l=make('label',title);l.className='mobile-field';l.style.cssText='display:grid;gap:4px;min-width:0;';l.append(input);return l;};
  const subjectField=field('Subject',subject),periodField=field('IEMIS attendance heading (maximum days in brackets)',period);
- const formRow=make('div');formRow.className='mobile-two';formRow.append(field('Form',mode),field('Class',klass));const termRow=make('div');termRow.className='mobile-two';termRow.append(field('Term',term),field('Section',section));const exportRow=make('div');exportRow.className='mobile-two';exportRow.append(download,prepare,copy,clear);for(const e of [load,prepare,copy,clear])e.classList.add('mobile-secondary');
- panel.append(formRow,termRow,load,subjectField,parts,periodField,fetch,status,out,exportRow,text);root.append(panel);
+ const formRow=field('Form',mode);const termRow=make('div');termRow.className='mobile-two';termRow.append(field('Class',klass),field('Term',term));const sectionField=field('Section',section);const exportRow=make('div');exportRow.className='mobile-two';exportRow.append(download,prepare,copy,clear);for(const e of [load,prepare,copy,clear])e.classList.add('mobile-secondary');
+ panel.append(formRow,termRow,sectionField,load,subjectField,parts,periodField,fetch,status,out,exportRow,text);root.append(panel);
  let disposed=false,busy=false,gen=0,result=null,selection=null;
  const alive=()=>!disposed&&panel.isConnected&&authorized()&&user()===owner;
  const show=(e,yes)=>{e.hidden=!yes;e.style.display=yes?'':'none';};

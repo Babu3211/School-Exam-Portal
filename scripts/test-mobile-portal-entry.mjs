@@ -7,7 +7,7 @@ assert.equal((html.match(/data-page="iemis-importer"/g)||[]).length,1);
 assert.match(html,/mountPortalMobileEntry\(root,\{authorized:\(\)=>window.currentPage==="iemis-mobile"&&rolePageAllowed\("iemis-mobile"\),session:\(\)=>auth.currentUser\}\)/);
 assert.match(html,/return \(\)=>\{manual\(\);mobileSource\(\);mobile\(\);\}/);
 assert.match(html,/if\(page==="iemis-importer"\)return !!auth.currentUser&&isAdmin\(\)&&currentUserRole\?\.active===true/);
-assert.match(sw,/portal-entry\.mjs\?v=14/);
+assert.match(sw,/portal-entry\.mjs\?v=15/);
 const make=()=>new JSDOM('<main id="root"><button id="existing">Desktop Extension</button></main>',{url:PREVIEW_ORIGIN});
 const env=(platform='android',origin=PREVIEW_ORIGIN,available=true)=>({location:{origin},navigator:{userAgent:'Android'},Capacitor:{getPlatform:()=>platform,isNativePlatform:()=>true,isPluginAvailable:()=>available,Plugins:{SmssIemisBrowser:{open:async()=>{opens++}}}}});
 let opens=0;
@@ -79,7 +79,7 @@ import '../iemis-importer/transfer.js';
 import '../iemis-importer/vendor/exceljs.min.js';
 const T=globalThis.SmssIemisTransfer,X=globalThis.ExcelJS;
 assert.match(html,/mountManualWorkbook\(root,\{T:globalThis.SmssIemisTransfer/);
-assert.match(sw,/manual-workbook\.mjs\?v=10/);
+assert.match(sw,/manual-workbook\.mjs\?v=11/);
 const ctx={schoolCode:'999990001',year:'2083',className:'6',term:'First Term',section:'All'};
 const wb={context:ctx,columns:[{subject:'English',label:'Participation(20)',index:4}],rows:[['1','Synthetic Student','12345','S1','']]};
 const source={context:ctx,columns:[{subject:'English',label:'Participation(10)',index:4}],rows:[['1','Synthetic Student','12345','S1','4']]};
@@ -188,8 +188,8 @@ assert.equal(useMobileWorkspace({location:{origin:PREVIEW_ORIGIN},navigator:{use
 assert.equal(useMobileWorkspace({location:{origin:PREVIEW_ORIGIN},navigator:{userAgent:'Windows Chrome'}}),false);
 assert.equal(useMobileWorkspace({location:{origin:'https://exam-portal-smss-95016.web.app'},navigator:{userAgent:'iPhone'}}),false);
 assert.match(html,/if\(page==="iemis-importer"\)return document.getElementById\("inlineIemisRoot"\)&&!document.getElementById\("mobileIemisRoot"\)\?mountV46DesktopImporter\(\):\(\)=>\{\}/);
-assert.match(html,/manual-workbook\.mjs\?v=10/);
-assert.match(html,/portal-entry\.mjs\?v=14/);
+assert.match(html,/manual-workbook\.mjs\?v=11/);
+assert.match(html,/portal-entry\.mjs\?v=15/);
 console.log('PASS: isolated mobile-only workspace, desktop preservation, new cache-busting imports.');
 
 import {fetchMobileSavedSource,mountMobileSavedExport} from '../mobile-iemis-connector/manual-workbook.mjs';
