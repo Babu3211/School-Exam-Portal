@@ -1810,6 +1810,9 @@ try{
     assert.equal(await marks.locator('#v46EntryMode').isDisabled(),false);
     assert.equal(await marks.locator('#v46GridLoad').isVisible(),true);
     assert.equal(await marks.locator('#settingsCreateArea').isVisible(),false);
+    assert.equal(await marks.locator('#academicWorkspaceTitle').textContent(),'Marks Entry');
+    assert.equal(await marks.locator('#inactiveAcademicControls').isVisible(),false);
+    assert.equal(await marks.locator('#inactiveAcademicControls').getAttribute('inert'),'');
     assert.equal(await marks.locator('#theory').isVisible(),false);
     assert.equal(await marks.locator('#saveClassDraft').isDisabled(),true);
     assert.equal(await marks.locator('#saveClassMarks').isDisabled(),true);
@@ -2409,6 +2412,11 @@ try{
        const settings=page.locator('#nativeMarksEntry');
        await settings.locator('#work').waitFor({state:'visible'});
        assert.equal(await settings.locator('#schoolClass').inputValue(),'2');
+       assert.equal(await settings.locator('#academicWorkspaceTitle').textContent(),'Assessment Settings');
+       assert.equal(await settings.locator('#classSaveArea').isVisible(),false);
+       assert.equal(await settings.locator('#loadClassMarks').isVisible(),false);
+       assert.equal(await settings.locator('#settingsCreateArea').isVisible(),true);
+       assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
        await settings.locator('#loadSetupSubjects').click();
        await settings.locator('#subjectId option').filter({hasText:'Classwise Robotics'}).waitFor({state:'attached'});
        const options=await settings.locator('#subjectId option').allTextContents();
