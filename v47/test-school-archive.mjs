@@ -10,6 +10,16 @@ const snap=p=>({id:p.split('/').at(-1),ref:{path:p},exists:()=>data.has(p),data:
 const api={doc:(_, ...p)=>p.join('/'),collection:(_, ...p)=>p.join('/'),orderBy:x=>x,limit:x=>x,query:(path,...opts)=>path,getDocFromServer:async p=>snap(p),getDocsFromServer:async p=>({docs:[...data.keys()].filter(k=>k.startsWith(p+'/')&&!k.slice(p.length+1).includes('/')).map(snap)})};
 const args={db:{},api,auth:{currentUser:{uid}},schoolId,assertCurrent:()=>{}};
 for(const role of ['viewer','school_admin']){member.role=role;const r=await loadSchoolArchive(args);assert.equal(r.certificates.length,1);assert.deepEqual(r.photos,[photo]);assert.equal(r.readOnly,true)}
+const collectionReads=[];
+const traced={...api,getDocsFromServer:async p=>{collectionReads.push(p);return api.getDocsFromServer(p)}};
+for(const scope of ['certificates','gallery']){
+ collectionReads.length=0;
+ const result=await loadSchoolArchive({...args,api:traced,scope});
+ assert.deepEqual(collectionReads,[base+'/'+(scope==='gallery'?'school_gallery':'certificates')]);
+ assert.equal(result.certificates.length,scope==='gallery'?0:1);
+ assert.equal(result.photos.length,scope==='certificates'?0:1);
+}
+await assert.rejects(loadSchoolArchive({...args,scope:'invalid'}),/Invalid archive scope/);
 cert.address='Synthetic municipality';cert.dob='2070-01-01';const original=await loadSchoolArchive(args);assert.equal(original.certificates[0].address,cert.address);assert.equal(original.certificates[0].dob,cert.dob);delete cert.address;delete cert.dob;
 member.role='viewer';await assert.rejects(loadSchoolArchive({...args,expectedRole:'school_admin'}),/membership changed/);
 assert.equal((await loadSchoolArchive({...args,expectedRole:'viewer'})).readOnly,true);

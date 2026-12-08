@@ -1810,6 +1810,11 @@ try{
     assert.equal(await marks.locator('#v46EntryMode').isDisabled(),false);
     assert.equal(await marks.locator('#v46GridLoad').isVisible(),true);
     assert.equal(await marks.locator('#settingsCreateArea').isVisible(),false);
+    assert.equal(await marks.locator('#academicWorkspaceTitle').textContent(),'Marks Entry');
+    assert.equal(await marks.locator('#nativeAcademicPresentation').count(),1);
+    assert.equal(await marks.locator('#v46GridSave').getAttribute('data-native-save'),'');
+    assert.equal(await marks.locator('#inactiveAcademicControls').isVisible(),false);
+    assert.equal(await marks.locator('#inactiveAcademicControls').getAttribute('inert'),'');
     assert.equal(await marks.locator('#theory').isVisible(),false);
     assert.equal(await marks.locator('#saveClassDraft').isDisabled(),true);
     assert.equal(await marks.locator('#saveClassMarks').isDisabled(),true);
@@ -2138,11 +2143,11 @@ try{
      assert.deepEqual(paint,{mounted:true,certHidden:true,galleryHidden:true,refreshDisabled:true});
      const view=page.locator('#nativeSchoolArchive');
      await view.locator('#certificates').waitFor({state:'visible'});
-     await view.locator('#gallery').waitFor({state:'visible'});
+     assert.equal(await view.locator('#gallery').isVisible(),false);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
      assert.equal(await view.locator('#rows tr').count(),1);
      assert.match(await view.locator('#rows').textContent(),new RegExp('TEST/'+school.sid));
-     assert.equal(await view.locator('#photos img').count(),1);
+     assert.equal(await view.locator('#photos img').count(),0);
      await view.locator('#rows button').click();
      await view.locator('#printArea').waitFor({state:'visible'});
      assert.match(await view.locator('#certificatePrint').textContent(),/ARCHIVED RECORD COPY/);
@@ -2165,12 +2170,16 @@ try{
      await view.locator('#closePrint').click();
      assert.equal(await view.locator('#printArea').isVisible(),false);
      await page.setViewportSize({width:390,height:844});
-     assert.equal(await view.locator('#gallery').isVisible(),true);
+     assert.equal(await view.locator('#certificates').isVisible(),true);
+     assert.equal(await view.locator('#gallery').isVisible(),false);
      await page.setViewportSize({width:1280,height:800});
      await page.locator('#moduleWorkspaceHome').click();
      assert.equal(await view.count(),0);
      await page.locator('#verifiedSidebar a[href="./school-archive.html#gallery"]').first().evaluate(el=>el.click());
      await view.locator('#gallery').waitFor({state:'visible'});
+     assert.equal(await view.locator('#certificates').isVisible(),false);
+     assert.equal(await view.locator('#photos img').count(),1);
+     assert.equal(await view.locator('#rows button').count(),0);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
      await page.locator('#moduleWorkspaceHome').click();
      assert.equal(await view.count(),0);
@@ -2193,6 +2202,11 @@ try{
      assert.equal(await view.locator('#bulkArea').isVisible(),role==='school_admin');
      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     assert.equal(await view.locator('#attendanceModeDaily').getAttribute('aria-pressed'),'true');
+     assert.equal(await view.locator('#subjectAttendancePanel').isVisible(),false);
+     await view.locator('#attendanceModeHistory').click();
+     assert.equal(await view.locator('#dailyAttendanceArea').isVisible(),false);
+     assert.equal(await view.locator('#legacyAttendance').isVisible(),true);
      // Synthetic V46 batch only; verify read filters without changing any saved status.
      const historyDate=await view.locator('#legacyDate').inputValue();
      const historyDoc=db.doc('schools/'+school.sid+'/attendance/history_filter_fixture');
@@ -2213,10 +2227,20 @@ try{
       await view.locator('#legacyRows tr').filter({hasText:'Filter Present'}).waitFor({state:'visible'});
       assert.deepEqual((await historyDoc.get()).data(),historyBatch);
      }finally{if(historyBefore)await historyDoc.set(historyBefore);else await historyDoc.delete();}
+     await view.locator('#attendanceModeSubject').click();
+     assert.equal(await view.locator('#legacyAttendance').isVisible(),false);
      const sa=view.locator('#subjectAttendancePanel');
      assert.equal(await sa.locator('#saSave').isVisible(),role==='school_admin');
      await sa.locator('#saClass').selectOption('1');
      await sa.locator('#saDate').fill('2026-12-08');
+     await sa.locator('#saBsDate').fill('2083-08-30');
+     await sa.locator('#saBsApply').click();
+     assert.equal(await sa.locator('#saDate').inputValue(),'2026-12-08');
+     await sa.locator('#saBsDate').fill('2083-08-23');
+     await sa.locator('#saBsApply').click();
+     assert.equal(await sa.locator('#saDate').inputValue(),'2026-12-09');
+     await sa.locator('#saDate').fill('2026-12-08');
+     assert.equal(await sa.locator('#saBsDate').inputValue(),'2083-08-22');
      const subjectDoc=db.doc('schools/'+school.sid+'/subject_attendance/1/subjects/math/days/2026-12-08/students/s1');
      const previousSubject=(await subjectDoc.get()).data();
      const dailyDoc=db.doc('schools/'+school.sid+'/attendance/2026-12-08_s1');
@@ -2240,9 +2264,36 @@ try{
        page.once('dialog',d=>d.accept());await sa.locator('#saSave').click();
        await sa.locator('#saSaved').filter({hasText:'Saved: present'}).waitFor({state:'visible'});
        assert.equal((await subjectDoc.get()).data().revision,2);
-      }else assert.equal(await sa.locator('#saStatus').isDisabled(),true);
+       await sa.locator('#saPageLoad').click();
+       const row=sa.locator('#saPageRows tr[data-student-id="s1"]');
+       await row.waitFor({state:'visible'});
+       assert.match(await row.textContent(),/present/);
+       await row.locator('select').selectOption('absent');
+       await row.locator('input').fill('Class page correction');
+       page.once('dialog',d=>d.accept());await sa.locator('#saPageSave').click();
+       await sa.locator('#saPageMessage').filter({hasText:'1 विद्यार्थी सुरक्षित भए'}).waitFor({state:'visible'});
+       assert.equal((await subjectDoc.get()).data().revision,3);
+       assert.equal((await subjectDoc.get()).data().remark,'Class page correction');
+       await row.locator('select').selectOption('leave');
+       await sa.locator('#saBsDate').fill('2083-08-23');
+       page.once('dialog',d=>d.dismiss());
+       await sa.locator('#saBsApply').click();
+       assert.equal(await sa.locator('#saDate').inputValue(),'2026-12-08');
+       assert.equal(await row.locator('select').inputValue(),'leave');
+       await row.locator('select').selectOption('');
+      }else{
+       assert.equal(await sa.locator('#saStatus').isDisabled(),true);
+       await sa.locator('#saPageLoad').click();
+       const row=sa.locator('#saPageRows tr[data-student-id="s1"]');
+       await row.waitFor({state:'visible'});
+       assert.match(await row.textContent(),/leave/);
+       assert.equal(await row.locator('select').isDisabled(),true);
+       assert.equal(await sa.locator('#saPageSave').isVisible(),false);
+      }
       assert.deepEqual((await dailyDoc.get()).data(),previousDaily);
      }finally{if(previousSubject)await subjectDoc.set(previousSubject);else await subjectDoc.delete();}
+     await view.locator('#attendanceModeDaily').click();
+     assert.equal(await sa.isVisible(),false);
      const originalAd=await view.locator('#date').inputValue();
      await view.locator('#attendanceBsDate').fill('2083-08-30');
      await view.locator('#attendanceBsApply').click();
@@ -2312,6 +2363,7 @@ try{
       assert.deepEqual(paint,{route,hidden:true,printDisabled:true,exportDisabled:true});
       const view=page.locator('#nativeGradeReport');
       await view.locator('#reportArea').waitFor({state:'visible'});
+      assert.equal(await view.locator('#nativeAcademicPresentation').count(),1);
       assert.equal(await view.locator('#load').isVisible(),true);
       assert.equal(await view.locator('#historicalReference').isVisible(),false);
       assert.equal(await view.locator('#reportSource').isVisible(),false);
@@ -2409,6 +2461,13 @@ try{
        const settings=page.locator('#nativeMarksEntry');
        await settings.locator('#work').waitFor({state:'visible'});
        assert.equal(await settings.locator('#schoolClass').inputValue(),'2');
+       assert.equal(await settings.locator('#academicWorkspaceTitle').textContent(),'Assessment Settings');
+       assert.equal(await settings.locator('#createExamSettings').textContent(),'Save');
+       assert.equal(await settings.locator('#nativeAcademicPresentation').count(),1);
+       assert.equal(await settings.locator('#classSaveArea').isVisible(),false);
+       assert.equal(await settings.locator('#loadClassMarks').isVisible(),false);
+       assert.equal(await settings.locator('#settingsCreateArea').isVisible(),true);
+       assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
        await settings.locator('#loadSetupSubjects').click();
        await settings.locator('#subjectId option').filter({hasText:'Classwise Robotics'}).waitFor({state:'attached'});
        const options=await settings.locator('#subjectId option').allTextContents();
@@ -3306,6 +3365,8 @@ try{
     const av=assigned.page.locator('#nativeAttendance');
     await av.locator('#subjectAttendancePanel').waitFor({state:'visible'});
     assert.equal(await av.locator('#dailyAttendanceArea').isVisible(),false);
+    assert.equal(await av.locator('#attendanceModeDaily').isVisible(),false);
+    assert.equal(await av.locator('#attendanceModeSubject').getAttribute('aria-pressed'),'true');
     await av.locator('#saClass').selectOption('1');
     await av.locator('#saLoadSubjects').click();
     await av.locator('#saSubject option[value="math"]').waitFor({state:'attached'});

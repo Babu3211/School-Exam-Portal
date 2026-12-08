@@ -5,6 +5,7 @@ import {verifySchoolSession} from './verified-school-session.mjs';
 import {ARCHIVE_CERTIFICATE_STYLE,renderArchivedCertificate} from './archive-certificate-layout.mjs';
 export function mountSchoolArchive({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true,requestedHash=location.hash,printDocument=null}={}){
 const $=id=>root.getElementById(id);
+const scope=connection?(requestedHash==='#gallery'?'gallery':'certificates'):'all';
 const certificateStyle=document.createElement('style');certificateStyle.textContent=ARCHIVE_CERTIFICATE_STYLE;(root===document?document.head:root).append(certificateStyle);
 let client=connection,unsubscribe=null,disposed=false,epoch=0,archive=null,busy=false,selectedId=null,certificateRequest=0;
 const active=()=>!disposed&&isCurrent();
@@ -22,8 +23,8 @@ async function refresh(){
   if(!await enforceSchoolIdle(auth,authSdk)||!active()||!auth.currentUser)throw Error('Login required');
   const uid=auth.currentUser.uid,schoolId=validateSchoolId(requestedSchool);
   const assertCurrent=()=>{if(!active()||request!==epoch||auth.currentUser?.uid!==uid)throw Error('Session changed')};
-  const data=await loadSchoolArchive({db,api,auth,schoolId,assertCurrent,expectedRole});assertCurrent();
-  archive={...data,uid};$('certificates').hidden=false;$('gallery').hidden=false;
+  const data=await loadSchoolArchive({db,api,auth,schoolId,assertCurrent,expectedRole,scope});assertCurrent();
+  archive={...data,uid};$('certificates').hidden=scope==='gallery';$('gallery').hidden=scope==='certificates';
   for(const c of data.certificates){
    const row=el('tr');for(const value of [c.certificateNumber,c.studentName,c.className,c.certificateType,c.issueDate])row.append(el('td',value));
    const td=el('td'),button=el('button','View / Print');button.type='button';button.onclick=()=>void showCertificate(c.id);td.append(button);row.append(td);$('rows').append(row);
@@ -31,18 +32,18 @@ async function refresh(){
   if(!data.certificates.length){const row=el('tr'),cell=el('td','कुनै प्रमाणपत्र छैन।');cell.colSpan=6;row.append(cell);$('rows').append(row)}
   data.photos.forEach((src,i)=>{const photo=el('img');photo.src=src;photo.alt='विद्यालयको फोटो '+(i+1);photo.loading='lazy';$('photos').append(photo)});
   if(!data.photos.length)$('photos').append(el('p','विद्यालयका फोटो छैनन्।'));
-  msg('विद्यालयका '+data.certificates.length+' प्रमाणपत्र र '+data.photos.length+' फोटो प्रमाणित भए।');
+  msg(scope==='certificates'?'विद्यालयका '+data.certificates.length+' प्रमाणपत्र प्रमाणित भए।':scope==='gallery'?'विद्यालयका '+data.photos.length+' फोटो प्रमाणित भए।':'विद्यालयका '+data.certificates.length+' प्रमाणपत्र र '+data.photos.length+' फोटो प्रमाणित भए।');
   if(requestedHash==='#gallery')$('gallery').scrollIntoView();
  }catch{if(active()){clear();msg('अभिलेख हेर्न मिलेन। प्रमाणित School Admin वा Viewer खाताबाट Dashboard हुँदै खोल्नुहोस्।')}}
  finally{busy=false;if(active())$('refresh').disabled=false}
 }
 async function showCertificate(id){
- const current=archive;if(!active()||!current||busy)return false;
+ const current=archive;if(!active()||!current||busy||scope==='gallery')return false;
  const request=++certificateRequest;selectedId=null;$('printArea').hidden=true;$('certificatePrint').replaceChildren();
  const {auth,authSdk,db,api}=client;
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Expired');
-  const fresh=await loadSchoolArchive({db,api,auth,schoolId:current.schoolId,expectedRole,assertCurrent:()=>{if(!active()||request!==certificateRequest||archive!==current||auth.currentUser?.uid!==current.uid)throw Error('Session changed')}});
+  const fresh=await loadSchoolArchive({db,api,auth,schoolId:current.schoolId,expectedRole,scope,assertCurrent:()=>{if(!active()||request!==certificateRequest||archive!==current||auth.currentUser?.uid!==current.uid)throw Error('Session changed')}});
   const c=fresh.certificates.find(x=>x.id===id);
   if(!active()||request!==certificateRequest||!c||archive!==current)throw Error('Certificate changed');
   // ARCHIVED RECORD COPY: display only verified archived facts.
