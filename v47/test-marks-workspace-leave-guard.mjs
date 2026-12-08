@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {marksInputSnapshot,mayLeaveMarksWorkspace} from './marks-workspace-leave-guard.mjs';
+const inputs=[{type:'number',value:''},{type:'checkbox',checked:false}];
+const body={querySelectorAll:()=>inputs};
+const baseline=marksInputSnapshot(body);
+let busy=false,gridDirty=false,prompts=0,notices=0,accept=false;
+const controller={hasPendingChanges:()=>marksInputSnapshot(body)!==baseline,hasPendingOperation:()=>busy};
+const grid={hasPendingChanges:()=>gridDirty};
+const leave=()=>mayLeaveMarksWorkspace({controllers:[controller,grid,null],confirmDiscard:()=>{prompts++;return accept},onBusy:()=>{notices++}});
+assert.equal(leave(),true);assert.equal(prompts,0);
+inputs[0].value='0';assert.equal(leave(),false);assert.equal(prompts,1);
+busy=true;accept=true;assert.equal(leave(),false);assert.equal(prompts,1);assert.equal(notices,1);
+busy=false;assert.equal(leave(),true);assert.equal(prompts,2);
+inputs[0].value='';inputs[1].checked=true;accept=false;assert.equal(leave(),false);
+inputs[1].checked=false;gridDirty=true;assert.equal(leave(),false);
+gridDirty=false;assert.equal(leave(),true);
+console.log('PASS marks workspace leave guard: clean, zero mark, absent, grid dirty, cancel, confirm and in-flight operation');
