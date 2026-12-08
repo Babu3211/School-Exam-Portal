@@ -3,6 +3,8 @@
 import {readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {buildReaderSource,buildMarkObserverSource} from '../build-reader.mjs';
+import {buildMobileWriterSource} from '../build-mobile-writer.mjs';
+import {buildMobileRefreshSource} from '../build-mobile-refresh.mjs';
 const phase=process.argv[2];
 const here=process.cwd();
 const configPath=resolve(here,'capacitor.config.json');
@@ -16,11 +18,13 @@ if(phase==='configure'){
  const base=resolve(here,'android/app/src/main');
  const dir=resolve(base,'java/np/smss/iemis/mobile');
  mkdirSync(dir,{recursive:true});
- for(const name of ['ConnectorBrowser.java','SmssIemisBrowserPlugin.java','IemisBrowserActivity.java'])copyFileSync(resolve(here,'../mobile-iemis-connector/android',name),resolve(dir,name));
+ for(const name of ['ConnectorBrowser.java','SmssIemisBrowserPlugin.java','IemisBrowserActivity.java','AsyncPageCall.java'])copyFileSync(resolve(here,'../mobile-iemis-connector/android',name),resolve(dir,name));
  const assets=resolve(base,'assets');
  mkdirSync(assets,{recursive:true});
  writeFileSync(resolve(assets,'smss-iemis-reader.js'),buildReaderSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-observer.js'),buildMarkObserverSource()+'\n');
+ writeFileSync(resolve(assets,'smss-iemis-writer.js'),buildMobileWriterSource()+'\n');
+ writeFileSync(resolve(assets,'smss-iemis-refresh.js'),buildMobileRefreshSource()+'\n');
  const main=resolve(base,'java/com/smss/examportal/MainActivity.java');
  let java=readFileSync(main,'utf8');
  const anchor='public class MainActivity extends BridgeActivity {';

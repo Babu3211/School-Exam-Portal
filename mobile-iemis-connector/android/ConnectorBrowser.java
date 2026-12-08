@@ -56,6 +56,7 @@ public final class ConnectorBrowser {
     private boolean ready = false, failed = false;
     private String url = "";
     private String observerKey = null;
+    private AsyncPageCall fillCall;
     @SuppressLint("SetJavaScriptEnabled")
     public ConnectorBrowser(Context context, Site site) {
         this.site = site;
@@ -99,7 +100,7 @@ public final class ConnectorBrowser {
     }
     public WebView view() { return web; }
     public void open() { invalidate(); web.loadUrl(site.home()); }
-    public void invalidate() { generation++; ready=false; url=""; observerKey=null; }
+    public void invalidate() { generation++; ready=false; url=""; observerKey=null; if(fillCall!=null){fillCall.cancel();fillCall=null;} }
     public Snapshot snapshot() {
         String actual=web.getUrl();
         return new Snapshot(actual==null?"":actual,generation,ready && allowed(site,actual) && actual.equals(url));
@@ -202,6 +203,15 @@ public final class ConnectorBrowser {
                 }catch(Exception error){callback.complete(null,"Fresh matching Marks form required (or form too large)");}
             });
         }catch(Exception error){callback.complete(null,"Reader unavailable");}
+    }
+    void fillObservedMarks(String school, JSONObject packet, ReadResult callback) {
+        Snapshot before=snapshot();String key=observerKey;observerKey=null;
+        if(site!=Site.IEMIS||!before.ready||key==null||packet==null||fillCall!=null){callback.complete(null,"Prepare and Load the matching form again");return;}
+        try {
+            String k=JSONObject.quote(key),p=JSONObject.quote(packet.toString());
+            String body="const o=window["+k+"];if(!o)throw Error('Fresh Load required');let v;try{v=o.confirm();}finally{o.dispose();delete window["+k+"]; }if(v.context.schoolCode!=="+JSONObject.quote(school)+"||v.context.year!=='2083')throw Error('School changed');return await ("+asset("smss-iemis-writer.js")+")(v,JSON.parse("+p+"),current);";
+            fillCall=new AsyncPageCall(web);fillCall.start(body,(value,error)->{fillCall=null;if(!unchanged(before)||error!=null||value==null||!value.optBoolean("filled")||value.optBoolean("saved",true)){callback.complete(null,"Fill not verified. Reload IEMIS; do not Save.");return;}callback.complete(value,null);});
+        }catch(Exception error){callback.complete(null,"Bundled writer unavailable");}
     }
     public void destroy() { invalidate(); web.stopLoading(); web.destroy(); }
 }
