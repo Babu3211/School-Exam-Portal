@@ -61,7 +61,7 @@ export function mountManualWorkbook(root,{T,authorized,session,readSaved,verifyS
  const owner=session(),d=root.ownerDocument;
  const create=(tag,text='')=>{const e=d.createElement(tag);e.textContent=text;return e;};
  const panel=create('section');panel.className='panel';panel.style.cssText='min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;display:grid;gap:10px;';
- panel.append(create('h3','Mobile Excel Review'),create('p','SMSS/IEMIS Sample Excel बाट सुरक्षित प्रतिलिपिमा Review गर्नुहोस्। यो प्रत्यक्ष IEMIS Connect वा Save होइन।'));
+ const details=create('details');details.className='mobile-review';const summary=create('summary','Mobile Excel Review (Optional)');details.append(summary);const body=create('div');body.className='mobile-review-body';body.append(create('p','Excel वा पूरा Copy Table बाट IEMIS worksheet समीक्षा गर्नुहोस्। IEMIS मा Save हुँदैन।'));
  const file=create('input');file.type='file';file.accept='.xlsx';file.setAttribute('aria-label','SMSS/IEMIS Sample Excel');file.style.cssText='font-size:16px;max-width:100%;min-width:0;box-sizing:border-box;';
  const paste=create('textarea');paste.rows=4;paste.placeholder='Paste SMSS/IEMIS Copy Table here';paste.setAttribute('aria-label','Scoped IEMIS Copy Table');paste.setAttribute('autocapitalize','off');paste.setAttribute('autocorrect','off');paste.spellcheck=false;paste.style.cssText='display:block;width:100%;box-sizing:border-box;font-size:16px;min-height:100px;';
  const term=create('select');term.setAttribute('aria-label','Attendance Term');term.style.cssText='font-size:16px;max-width:100%;min-width:0;min-height:44px;';for(const [v,l] of [['','Read Term from Excel'],['first','First Term'],['second','Second Term'],['third','Third Term'],['final','Final Term']]){const o=create('option',l);o.value=v;term.append(o);}
@@ -69,12 +69,12 @@ export function mountManualWorkbook(root,{T,authorized,session,readSaved,verifyS
  const btn=t=>{const e=create('button',t);e.type='button';e.className='btn';e.style.cssText='min-height:44px;width:100%;max-width:100%;white-space:normal;box-sizing:border-box;font-size:14px;padding:10px;';return e;};
  const review=btn('Fetch Saved SMSS & Review'),download=btn('Download Reviewed Excel'),clear=btn('Clear Review'),prepareCopy=btn('Prepare Copy Table'),selectCopy=btn('Select Text to Copy');
  const status=create('p','पहिले Context र Marks भएको .xlsx Sample छान्नुहोस्।');status.setAttribute('role','status');
- const out=create('div');out.style.cssText='overflow:auto;max-height:45vh;';
+ const out=create('div');out.className='mobile-results';out.style.cssText='overflow:auto;max-height:45vh;';
  const copyText=create('textarea');copyText.readOnly=true;copyText.rows=6;copyText.setAttribute('aria-label','Reviewed scoped Copy Table');copyText.style.cssText='display:block;width:100%;box-sizing:border-box;font-size:16px;';copyText.hidden=true;copyText.style.display='none';
- const actions=create('div');actions.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;';actions.append(download,clear,prepareCopy,selectCopy);panel.append(create('p','iPhone / Android: Files बाट Excel छान्नुहोस् वा तल पूरा Copy Table Paste गर्नुहोस्। दुवै एकैपटक नछान्नुहोस्।'),file,paste,term,label,review,actions,copyText,status,out);root.append(panel);
+ const actions=create('div');actions.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;';actions.append(download,clear,prepareCopy,selectCopy);body.append(create('p','Excel वा Copy Table मध्ये एउटा मात्र छान्नुहोस्।'),file,paste,term,label,review,actions,copyText,status,out);details.append(body);panel.append(details);root.append(panel);for(const e of [clear,prepareCopy,selectCopy])e.classList.add('mobile-secondary');
  let disposed=false,busy=false,result=null,reviewedInputs=null,generation=0;
  const alive=()=>!disposed&&panel.isConnected&&authorized()&&session()===owner;
- const controls=()=>{for(const e of [file,paste,term,replace,review,clear])e.disabled=busy;download.disabled=prepareCopy.disabled=busy||!result;selectCopy.disabled=busy||!copyText.value;};
+ const controls=()=>{for(const e of [file,paste,term,replace,clear])e.disabled=busy;review.disabled=busy||(!file.files?.length&&!paste.value.trim());download.disabled=prepareCopy.disabled=busy||!result;selectCopy.disabled=busy||!copyText.value;};
  const reset=()=>{generation++;result=null;reviewedInputs=null;copyText.value='';copyText.hidden=true;copyText.style.display='none';out.replaceChildren();controls();};
  const say=t=>{if(alive())status.textContent=String(t).slice(0,300);};
  const run=fn=>async()=>{if(!alive()||busy)return;busy=true;controls();try{await fn();}catch(e){reset();say(e.message||e);}finally{busy=false;if(alive())controls();}};
@@ -126,7 +126,7 @@ export function mountMobileSavedExport(root,{T,authorized,user,session,readSaved
  if(!root||!authorized())return ()=>{};
  const d=root.ownerDocument,owner=user(),make=(tag,t='')=>{const e=d.createElement(tag);e.textContent=t;return e;};
  const panel=make('section');panel.className='panel';panel.setAttribute('aria-label','Mobile saved SMSS export');panel.style.cssText='display:grid;gap:10px;min-width:0;max-width:100%;box-sizing:border-box;';
- panel.append(make('h3','Fetch Saved SMSS — Mobile'),make('p','Excel वा Desktop बिना सुरक्षित SMSS अङ्क/हाजिरी निकाल्नुहोस्। यो स्रोत तालिका हो; वास्तविक IEMIS फारामसँग मिलान वा Save भएको होइन।'));
+ panel.append(make('h3','Fetch Saved SMSS — Mobile'),make('p','कक्षा, Term र विषय छानी सुरक्षित SMSS अङ्क/हाजिरी निकाल्नुहोस्। IEMIS मा Save हुँदैन।'));
  const select=(name,items)=>{const e=make('select');e.setAttribute('aria-label',name);e.style.cssText='font-size:16px;min-height:44px;max-width:100%;';for(const [value,text] of items){const o=make('option',text);o.value=value;e.append(o);}return e;};
  const mode=select('Form',[['marks','Marks / Assessment'],['class5','Class 5 Final'],['attendance','Attendance']]);
  const klass=select('Class',Array.from({length:10},(_,i)=>[String(i+1),'Class '+(i+1)]));
@@ -139,16 +139,17 @@ export function mountMobileSavedExport(root,{T,authorized,user,session,readSaved
  const button=t=>{const b=make('button',t);b.type='button';b.className='btn';b.style.cssText='min-height:44px;max-width:100%;width:100%;white-space:normal;';return b;};
  const load=button('Load Subjects'),fetch=button('Fetch Saved SMSS'),download=button('Download Source Excel'),prepare=button('Prepare Source Copy Table'),copy=button('Select Text to Copy'),clear=button('Clear Source');
  const status=make('p','कक्षा र Term छान्नुहोस्।');status.setAttribute('role','status');
- const out=make('div');out.style.cssText='max-width:100%;overflow:auto;max-height:40vh;';
+ const out=make('div');out.className='mobile-results';out.style.cssText='max-width:100%;overflow:auto;max-height:40vh;';
  const text=make('textarea');text.readOnly=true;text.rows=5;text.setAttribute('aria-label','Saved source Copy Table');text.style.cssText='font-size:16px;width:100%;box-sizing:border-box;display:none;';
- const field=(title,input)=>{const l=make('label',title);l.style.cssText='display:grid;gap:4px;min-width:0;';l.append(input);return l;};
+ const field=(title,input)=>{const l=make('label',title);l.className='mobile-field';l.style.cssText='display:grid;gap:4px;min-width:0;';l.append(input);return l;};
  const subjectField=field('Subject',subject),periodField=field('IEMIS attendance heading (maximum days in brackets)',period);
- panel.append(field('Form',mode),field('Class',klass),field('Term',term),field('Section',section),load,subjectField,parts,periodField,fetch,download,prepare,copy,text,clear,status,out);root.append(panel);
+ const formRow=make('div');formRow.className='mobile-two';formRow.append(field('Form',mode),field('Class',klass));const termRow=make('div');termRow.className='mobile-two';termRow.append(field('Term',term),field('Section',section));const exportRow=make('div');exportRow.className='mobile-two';exportRow.append(download,prepare,copy,clear);for(const e of [load,prepare,copy,clear])e.classList.add('mobile-secondary');
+ panel.append(formRow,termRow,load,subjectField,parts,periodField,fetch,status,out,exportRow,text);root.append(panel);
  let disposed=false,busy=false,gen=0,result=null,selection=null;
  const alive=()=>!disposed&&panel.isConnected&&authorized()&&user()===owner;
  const show=(e,yes)=>{e.hidden=!yes;e.style.display=yes?'':'none';};
  const closeCalendar=()=>d.getElementById('smss-iemis-calendar-panel')?.remove();
- const controls=()=>{const attendance=mode.value==='attendance',class5=mode.value==='class5';show(load,!attendance);show(subjectField,!attendance);show(parts,!attendance&&Number(klass.value)>5);show(periodField,attendance);for(const e of [mode,klass,term,section,subject,period,load,fetch,clear,...parts.querySelectorAll('input')])e.disabled=busy;klass.disabled=term.disabled=busy||class5;fetch.disabled=busy||(attendance?!(T.maximum(period.value)>0):!subject.value);download.disabled=prepare.disabled=busy||!result;copy.disabled=busy||!text.value;};
+ const controls=()=>{const attendance=mode.value==='attendance',class5=mode.value==='class5';show(load,!attendance);show(subjectField,!attendance);show(parts,!attendance&&Number(klass.value)>5);show(periodField,attendance);for(const e of [mode,klass,term,section,subject,period,load,fetch,clear,...parts.querySelectorAll('input')])e.disabled=busy;klass.disabled=term.disabled=busy||class5;fetch.disabled=busy||!section.value.trim()||(attendance?!(T.maximum(period.value)>0):!subject.value||Number(klass.value)>5&&![...parts.querySelectorAll('input:checked')].some(e=>e.value!=='absent'));download.disabled=prepare.disabled=busy||!result;copy.disabled=busy||!text.value;};
  const reset=()=>{gen++;result=selection=null;text.value='';text.style.display='none';out.replaceChildren();controls();};
  const say=t=>{if(alive())status.textContent=String(t).slice(0,400);};
  const invalidateSubjects=()=>{subject.replaceChildren();const o=make('option','Load Subjects first');o.value='';subject.append(o);};

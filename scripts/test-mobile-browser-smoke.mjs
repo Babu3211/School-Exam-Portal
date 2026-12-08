@@ -68,12 +68,14 @@ for(const [engine,profile] of [[chromium,'Pixel 7'],[webkit,'iPhone 13']]){
   assert.match(text,/Synthetic Student/);
   await src.getByRole('button',{name:'Select Text to Copy'}).click();
   assert.equal(await copy.evaluate(e=>e.selectionEnd-e.selectionStart),text.length);
-  const manual=page.getByLabel('Scoped IEMIS Copy Table');
+  const root=page.locator('#mobileIemisRoot');assert.equal(await root.evaluate(e=>e.scrollWidth<=e.clientWidth+2),true);assert.equal(await fetch.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(23, 105, 184)');assert.equal(await src.getByLabel('Subject',{exact:true}).evaluate(e=>Math.abs(e.getBoundingClientRect().width-e.parentElement.getBoundingClientRect().width)<2),true);
+  const manual=page.getByLabel('Scoped IEMIS Copy Table');assert(!await manual.isVisible());await page.getByText('Mobile Excel Review (Optional)',{exact:true}).click();assert(await manual.isVisible());
   const target=text.replace('Participation(10)','Participation(20)').replace(/\t4$/,'\t');
   await manual.fill(target);
   await page.getByRole('button',{name:'Fetch Saved SMSS & Review'}).click();
   await page.getByRole('heading',{name:'Full Marks Conversion Review'}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Download Reviewed Excel'}).isEnabled(),true);
+  await page.getByText('Mobile Excel Review (Optional)',{exact:true}).click();assert(!await manual.isVisible());
   await src.getByLabel('Term',{exact:true}).selectOption('second');
   assert(await download.isDisabled());
   assert.equal(await copy.inputValue(),'');
