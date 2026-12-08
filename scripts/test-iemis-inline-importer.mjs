@@ -44,7 +44,7 @@ await get('fetch').onclick();assert.equal(readCount,1);assert.match(get('grid').
 await get('preview').onclick();assert.match(get('status').textContent,/Preview सफल/);assert.equal(get('fill').disabled,true);
 get('replace').checked=true;get('replace').onchange();assert.match(get('status').textContent,/पुनः Preview/);
 get('paste').value='invalid';await get('pasteuse').onclick();assert.equal(get('preview').disabled,true);assert.equal(get('export').disabled,true);assert.equal(get('copy').disabled,true);assert.equal(get('grid').querySelector('tbody tr').lastElementChild.textContent,'');
-await get('fetch').onclick();assert.equal(readCount,2);assert.equal(get('preview').disabled,false);
+await get('fetch').onclick();assert.equal(readCount,3);assert.equal(get('preview').disabled,false);
 await get('preview').onclick();assert.match(get('status').textContent,/Preview सफल/);
 await get('clear').onclick();assert.equal(get('grid').textContent,'');assert.equal(get('fetch').disabled,true);
 await get('read').onclick();
@@ -99,7 +99,16 @@ assert.match(get('grid').querySelector('table:nth-child(2)').textContent,/4 \/ 1
 get('paste').value=copied.replace('999990001','999990002');await get('pasteuse').onclick();
 assert.equal(get('trial').disabled,true);assert.equal(get('export').disabled,true);
 assert(actions.length>8);
-const beforeLogout=scopeCount;
+// A fetched source is an immutable snapshot; a later saved-mark edit must
+// invalidate both the preview and all export paths. Imported workbooks remain explicit offline drafts.
+ nativeGrid=structuredClone(grid);saved=structuredClone(savedMarks);expectedTerm='first';
+ await get('read').onclick();await get('fetch').onclick();await get('preview').onclick();
+ saved.rows[0][4]='7';await get('trial').onclick();assert.match(get('status').textContent,/पुनः Fetch/);assert(get('export').disabled&&get('trial').disabled);assert.equal(nativeGrid.rows[0][4],'');
+ await get('fetch').onclick();saved.rows[0][4]='6';const previousCopy=copied;await get('copy').onclick();assert.equal(copied,previousCopy);assert(get('export').disabled);
+ await get('fetch').onclick();saved.rows[0][4]='5';await get('export').onclick();assert.match(get('status').textContent,/पुनः Fetch/);assert(get('export').disabled);
+ await get('fetch').onclick();saved.rows[0][4]='4';await get('preview').onclick();assert.match(get('status').textContent,/पुनः Fetch/);assert(get('trial').disabled);
+ console.log('PASS: desktop saved-mark freshness before Preview, Test Fill, Copy and Excel; stale source discarded without writing to IEMIS.');
+ const beforeLogout=scopeCount;
 active=false;await get('read').onclick();assert.equal(scopeCount,beforeLogout);
 dispose();assert.equal(root.children.length,0);
 console.log('PASS: V1.7.0 inline marks, attendance, Class 5, identity placeholders, clipboard, XLSX, score scales, changed form rejection and read-only One Click Fill rehearsal.');
