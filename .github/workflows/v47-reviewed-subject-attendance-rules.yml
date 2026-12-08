@@ -1,0 +1,25 @@
+# Registration only: select smss-v47-multischool-work when dispatching.
+# This default-branch definition cannot deploy or access secrets.
+name: V47 subject attendance reviewed Rules activation (manual only)
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_commit:
+        description: Exact integrated V47 branch commit
+        required: true
+        type: string
+      approval:
+        description: ACTIVATE REVIEWED V47 SUBJECT ATTENDANCE RULES followed by exact commit
+        required: true
+        type: string
+      evidence:
+        description: BACKUP QUOTA AND ROLLBACK VERIFIED only after independent review
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  refuse-default-branch:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo 'Select the reviewed smss-v47-multischool-work branch. This definition never deploys.' && exit 1
