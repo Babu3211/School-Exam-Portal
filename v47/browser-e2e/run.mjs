@@ -1736,6 +1736,7 @@ try{
     assert.equal(await module.locator('.teacher-secondary[open]').count(),0);
     assert.equal(await module.locator('#loadLegacyMarks').isVisible(),false);
     assert.equal(await module.locator('#saveTeacherDraft').isDisabled(),true);
+    assert.equal(await module.locator('#saveTeacherDraft').textContent(),'Save');
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
     await page.unroute('**/teacher-assigned-class.html?schoolId=*',denyTeacherPage);
     console.log('PASS native Teacher Marks Entry immediate render with verified duty scope');
@@ -1772,6 +1773,8 @@ try{
     assert.equal(await marks.locator('#v46EntryMode').isChecked(),true);
     assert.equal(await marks.locator('#classSaveArea').isVisible(),false);
     assert.equal(await marks.locator('#v46GridLoad').isVisible(),true);
+    assert.equal(await marks.locator('#v46GridSave').textContent(),'Save');
+    assert.equal(await marks.locator('#saveClassDraft').textContent(),'Save');
     await marks.locator('#v46EntryMode').uncheck();
     assert.equal(await marks.locator('#classSaveArea').isVisible(),true);
     assert.equal(await marks.locator('#loadClassMarks').isVisible(),true);
@@ -2159,8 +2162,11 @@ try{
       const view=page.locator('#nativeGradeReport');
       await view.locator('#reportArea').waitFor({state:'visible'});
       assert.equal(await view.locator('#load').isVisible(),true);
-      assert.equal(await view.locator('#historicalReference').isVisible(),true);
-      assert.equal(await view.locator('#reportSource').isVisible(),true);
+      assert.equal(await view.locator('#historicalReference').isVisible(),false);
+      assert.equal(await view.locator('#reportSource').isVisible(),false);
+      assert.equal(await view.locator('.report-tabs a[aria-current="page"]').getAttribute('href'),'./'+route+'.html');
+      assert.equal(await view.locator('#schoolClass').isVisible(),true);
+      assert.equal(await view.locator('#term').isVisible(),true);
       if(route==='grade-sheet')assert.equal(await view.locator('#layoutSampleArea').isVisible(),false);
 
       assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
@@ -2174,8 +2180,9 @@ try{
       if(route==='mark-entry-ledger'){
        await view.locator('#schoolClass').selectOption('1');
        await view.locator('#term').selectOption('1st');
-       await view.locator('#reportSource').selectOption('legacy');
        await view.locator('summary').filter({hasText:'Original exam / additional report options'}).click();
+       assert.equal(await view.locator('#historicalReference').isVisible(),true);
+       await view.locator('#reportSource').selectOption('legacy');
        assert.equal(await view.locator('#partialHistorical').isEnabled(),true);
        await view.locator('#partialHistorical').check();
        await view.locator('#load').click();
@@ -2190,6 +2197,19 @@ try{
        assert.equal(await view.locator('#partialHistoryArea').isVisible(),false);
        assert.equal(await view.locator('#partialHistoryTable').textContent(),'');
        console.log('PASS native dashboard historical entry inventory and source reset: '+role);
+       // The V46-style report tabs keep only common class/term preferences.
+       await view.locator('#schoolClass').selectOption('2');
+       await view.locator('#term').selectOption('2nd');
+       await view.locator('.report-tabs a[href="./grade-ledger.html"]').click();
+       const next=page.locator('#nativeGradeReport[data-route="grade-ledger"]');
+       await next.locator('#reportArea').waitFor({state:'visible'});
+       assert.equal(await next.locator('#schoolClass').inputValue(),'2');
+       assert.equal(await next.locator('#term').inputValue(),'2nd');
+       assert.equal(await next.locator('#reportSource').inputValue(),role==='school_admin'?'configuredGradeDraft':'configuredGradeCommitted');
+       assert.equal(await next.locator('#ledgerArea').isVisible(),false);
+       assert.equal(await next.locator('#exportExcel').isDisabled(),true);
+       assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+       console.log('PASS native ledger tabs keep class/term, reset source/result and preserve same dashboard: '+role);
       }
       await page.locator('#moduleWorkspaceHome').click();
       assert.equal(await view.count(),0);
@@ -2622,6 +2642,7 @@ try{
     assert.equal((await ask(session.page,request)).ok,false,'No transfer before an explicit saved-report load');
     await native.locator('#schoolClass').selectOption('1');
     await native.locator('#term').selectOption('final');
+    await native.locator('summary').filter({hasText:'Original exam / additional report options'}).click();
     await native.locator('#reportSource').selectOption('configuredCommitted');
     await native.locator('#load').click();
     await native.locator('#ledgerArea').waitFor({state:'visible'});
