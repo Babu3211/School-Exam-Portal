@@ -16,7 +16,7 @@ export function arrangeTeacherMarksWorkspace(root){
  $('loadTeacherDraft').textContent='Show Students';
  $('loadAssignments').textContent='Refresh Subjects';
  $('inspectTeacherDraft').textContent='Check All Marks';
- $('saveTeacherDraft').textContent='Save Draft (Not Published)';
+ $('saveTeacherDraft').textContent='Save';$('saveTeacherDraft').title='Save complete assigned subject draft (not published)';
  area.querySelector('h2').textContent='Student Marks — Marks Entry';
  area.querySelector('p.warning').textContent='सबै विद्यार्थीको अङ्क भरेर जाँच्नुहोस्। Draft सुरक्षित हुन्छ; आधिकारिक नतिजा प्रकाशित हुँदैन।';
  const warning=work.parentElement.querySelector(':scope > p.warning');
@@ -30,7 +30,7 @@ export function mountNativeTeacherAssignedClass({host,connection,member,isCurren
  const style=document.createElement('style');style.textContent=STYLE;
  const main=document.createElement('main');main.innerHTML=VIEW_MARKUP;root.append(style,main);host.replaceChildren(element);
  arrangeTeacherMarksWorkspace(root);
- style.textContent+=' .teacher-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.teacher-filters label{min-width:0;margin:0}.teacher-filters select{display:block;width:100%;margin-top:4px}.teacher-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.teacher-secondary{margin:10px 0;border:1px solid #dbe5f0;padding:12px;border-radius:9px}.teacher-secondary summary{font-weight:650;color:#175eb5;cursor:pointer} @media(max-width:560px){.teacher-filters{grid-template-columns:1fr}.teacher-actions button{width:100%}}';
+ style.textContent+=' button#saveTeacherDraft:enabled{background:#1764b2;color:#fff;border-color:#1764b2} .teacher-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.teacher-filters label{min-width:0;margin:0}.teacher-filters select{display:block;width:100%;margin-top:4px}.teacher-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.teacher-secondary{margin:10px 0;border:1px solid #dbe5f0;padding:12px;border-radius:9px}.teacher-secondary summary{font-weight:650;color:#175eb5;cursor:pointer} @media(max-width:560px){.teacher-filters{grid-template-columns:1fr}.teacher-actions button{width:100%}}';
  let disposed=false,dispose=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{
