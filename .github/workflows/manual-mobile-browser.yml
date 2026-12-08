@@ -1,0 +1,23 @@
+name: Manual mobile browser-engine acceptance (fictional only)
+on:
+  push:
+    branches: [qa/v46-manual-mobile-release-candidate]
+    paths:
+      - 'scripts/test-manual-mobile-browser.mjs'
+      - '.github/workflows/manual-mobile-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: github.ref == 'refs/heads/qa/v46-manual-mobile-release-candidate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node scripts/test-manual-mobile-browser.mjs
