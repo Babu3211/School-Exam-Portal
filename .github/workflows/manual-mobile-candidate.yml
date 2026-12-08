@@ -16,8 +16,27 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
+      - run: node scripts/check-inline-js.mjs
+      - run: node scripts/test-pwa-upgrade.mjs
       - run: node scripts/test-mobile-manual-only-candidate.mjs
       - run: node scripts/test-iemis-transfer.mjs
       - run: node scripts/test-iemis-direct-saved-marks.mjs
       - run: node scripts/test-iemis-direct-primary.mjs
       - run: node scripts/test-iemis-direct-attendance.mjs
+      - name: Package only the manual candidate web changes (no deployment)
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/manual-mobile-web-delta"
+          mkdir -p "$out"
+          for file in index.html sw.js mobile-iemis-connector/portal-entry.mjs; do
+            install -D "$file" "$out/$file"
+          done
+          printf '%s\n' "$GITHUB_SHA" > "$out/SOURCE-COMMIT.txt"
+          printf '%s\n' 'Preview-only source delta; not a complete site, signed APK or production release. Native Fill excluded from Mobile UI. Do not deploy this delta independently.' > "$out/NOT-A-RELEASE.txt"
+          (cd "$out" && sha256sum index.html sw.js mobile-iemis-connector/portal-entry.mjs SOURCE-COMMIT.txt NOT-A-RELEASE.txt > SHA256SUMS && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SMSS-manual-mobile-preview-delta-NOT-RELEASED
+          path: ${{ runner.temp }}/manual-mobile-web-delta/
+          if-no-files-found: error
+          retention-days: 7
