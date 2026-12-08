@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import '../iemis-importer/transfer.js';
+import {fillDigest,fillTarget,fillSource,fillChanges,validateHandoff} from '../mobile-iemis-connector/fill-handoff.mjs';
+const T=globalThis.SmssIemisTransfer;
+const context={schoolCode:'999990001',year:'2083',className:'6',term:'First Term',section:'All'};
+const columns=[{subject:'English',label:'Participation(10)'}],rows=[['1','Fictional Student','123','S1','']];
+const grid={mode:'marks',context,columns,rows,cells:rows.map(r=>r.map((value,i)=>({value,readonly:i<4,disabled:false,unavailable:false,max:i===4?10:null})))};
+const source={context,columns:[{...columns[0],index:4}],rows:[['1','Fictional Student','123','S1','8']]};
+const plan=T.makePlan(source,grid,false,{autoConvert:'labeled',allowUnchanged:true});
+const h=validateHandoff({request:{mode:'marks',examTerm:'first',context,columns},overwrite:false,sourceHash:await fillDigest(fillSource(source)),targetHash:await fillDigest(fillTarget(grid)),planHash:await fillDigest(fillChanges(plan))});
+assert.equal(JSON.stringify(h).includes('Fictional Student'),false);
+const edited=structuredClone(source);edited.rows[0][4]='7';
+assert.notEqual(await fillDigest(fillSource(edited)),h.sourceHash);
+const other=structuredClone(grid);other.context.schoolCode='999990002';assert.notEqual(await fillDigest(fillTarget(other)),h.targetHash);
+const blocked=structuredClone(grid);blocked.cells[0][4].disabled=true;assert.notEqual(await fillDigest(fillTarget(blocked)),h.targetHash);
+for(const bad of [{...h,overwrite:'false'},{...h,sourceHash:'x'},{...h,request:{...h.request,mode:'attendance'}},{...h,request:{...h.request,context:{...context,year:'2082'}}}])assert.throws(()=>validateHandoff(bad));
+assert.equal(plan.changes[0].value,8);
+console.log('PASS: exact scoped handoff, digest of saved marks, target controls and reviewed plan; scope-only request excludes student records.');

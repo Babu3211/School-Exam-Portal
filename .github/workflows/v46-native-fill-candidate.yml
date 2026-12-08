@@ -17,10 +17,14 @@ jobs:
           node-version: '22'
       - run: npm install --no-package-lock --no-audit --no-fund
       - run: node scripts/test-v46-native-fill-candidate.mjs
+      - run: node scripts/test-v46-fill-handoff.mjs
+      - run: node scripts/test-iemis-inline-importer.mjs
       - name: Assemble isolated extension from pinned M19 ZIP
         run: |
           python scripts/build-v46-native-fill-candidate.py "$RUNNER_TEMP/native-fill-qa"
           node --check "$RUNNER_TEMP/native-fill-qa/iemis-importer/content.js"
+          node --check "$RUNNER_TEMP/native-fill-qa/iemis-importer/bridge.js"
+          node --check "$RUNNER_TEMP/native-fill-qa/iemis-importer/portal-relay.js"
           cd "$RUNNER_TEMP/native-fill-qa"
           zip -qr "$RUNNER_TEMP/SMSS-IEMIS-1.7.1-FILL-QA-NOT-RELEASED.zip" iemis-importer
       - uses: actions/upload-artifact@v4
@@ -28,4 +32,4 @@ jobs:
           name: SMSS-IEMIS-FILL-QA-NOT-RELEASED
           path: ${{ runner.temp }}/SMSS-IEMIS-1.7.1-FILL-QA-NOT-RELEASED.zip
           retention-days: 7
-      - run: echo 'Candidate only, not production; extension-side Mark Entry form Fill, manual native Save, real IEMIS test required. No inline bridge write, no mobile native Fill, no real student data.' >> "$GITHUB_STEP_SUMMARY"
+      - run: echo 'Candidate only, not production; extension-side Mark Entry form Fill, manual native Save, real IEMIS test required. Portal-to-extension draft handoff only, no mobile native Fill, no real student data.' >> "$GITHUB_STEP_SUMMARY"

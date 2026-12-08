@@ -1,3 +1,4 @@
+import {fillDigest,fillTarget,fillSource,fillChanges,validateHandoff} from "./mobile-iemis-connector/fill-handoff.mjs?v=1";
 // V46 in-portal IEMIS workspace. All drafts are volatile; no Firestore or native IEMIS writes.
 export function validateTarget(T,g){
  if(!g||!['marks','class5','attendance'].includes(g.mode)||!g.context||!Array.isArray(g.columns)||!Array.isArray(g.rows)||!Array.isArray(g.cells)||g.rows.length<1||g.rows.length>5000||g.columns.length<1||g.columns.length>150||g.cells.length!==g.rows.length)throw Error('IEMIS form संरचना मिलेन।');
@@ -46,7 +47,7 @@ function clipboardGrid(T,text,target,term){
 }
 export function mountInlineImporter(root,{T,authorized,session,readSaved,verifyScope,excel,bridge=window}){
  if(!root||!authorized())return ()=>{};
- const owner=session(),origin=location.origin;let target=null,source=null,plan=null,pending=null,busy=false,disposed=false,sourceFromSaved=false;
+ const owner=session(),origin=location.origin;let target=null,source=null,plan=null,pending=null,busy=false,disposed=false,sourceFromSaved=false,extensionVersion='';
  const get=id=>root.querySelector('[data-import="'+id+'"]');
  const alive=()=>!disposed&&root.isConnected&&authorized()&&session()===owner;
  const guard=()=>{if(!alive())throw Error('Admin Login वा पेज परिवर्तन भयो।');};
@@ -54,7 +55,7 @@ export function mountInlineImporter(root,{T,authorized,session,readSaved,verifyS
  const make=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el;};
  const selectedTerm=()=>target.mode==='class5'?'final':target.mode==='attendance'?(target.context.nativeExamTerm||get('term').value):T.termKey(target.context.term);
  const reset=()=>{target=source=plan=null;sourceFromSaved=false;get('grid').replaceChildren();get('paste').value='';get('file').value='';get('replace').checked=false;get('scope').textContent='IEMIS फाराम पढ्न बाँकी';buttons();};
- const buttons=()=>{for(const id of ['connect','read','fetch','import','pasteuse','sample','export','copy','preview','clear']){const e=get(id);if(e)e.disabled=busy||(['fetch','import','pasteuse','sample'].includes(id)&&!target)||(['export','copy','preview'].includes(id)&&!source);}get('fill').disabled=true;get('trial').disabled=busy||!plan;get('term').disabled=busy||!!target?.context.nativeExamTerm;get('paste').disabled=busy;get('replace').disabled=busy;};
+ const buttons=()=>{for(const id of ['connect','read','fetch','import','pasteuse','sample','export','copy','preview','clear']){const e=get(id);if(e)e.disabled=busy||(['fetch','import','pasteuse','sample'].includes(id)&&!target)||(['export','copy','preview'].includes(id)&&!source);}get('fill').disabled=true;if(get('handoff'))get('handoff').disabled=busy||!plan||!plan.changes.length||!sourceFromSaved||target?.mode!=='marks'||extensionVersion!=='1.7.1';get('trial').disabled=busy||!plan;get('term').disabled=busy||!!target?.context.nativeExamTerm;get('paste').disabled=busy;get('replace').disabled=busy;};
  const draw=grid=>{const table=document.createElement('table'),head=table.createTHead(),r=head.insertRow();for(const title of [...T.identity,...grid.columns.map(x=>x.subject+' / '+x.label)])r.append(make('th',title));const body=table.createTBody();for(const row of grid.rows){const tr=body.insertRow();for(const v of row)tr.append(make('td',String(v??'')));}get('grid').replaceChildren(table);};
  const discardSource=()=>{source=plan=null;sourceFromSaved=false;if(target)draw(target);buttons();};
  const stage=(g,fromSaved=false)=>{
@@ -63,8 +64,8 @@ export function mountInlineImporter(root,{T,authorized,session,readSaved,verifyS
    if(JSON.stringify(T.normalizeContext(g.context))!==JSON.stringify(T.normalizeContext(target.context)))throw Error('School/Year/Class/Term/Section मिलेन।');
    source=structuredClone(g);sourceFromSaved=fromSaved;plan=null;draw(source);buttons();say('तालिकामा डेटा आयो। Preview बाट विद्यार्थी/विषय/पूर्णाङ्क जाँच गर्नुहोस्।');
  };
- const connect=action=>new Promise((resolve,reject)=>{guard();const nonce=crypto.randomUUID();pending={nonce,resolve,reject,action,timer:setTimeout(()=>{pending=null;reject(Error('V1.7.0 Preview Extension प्रतिक्रिया आएन। Chrome/Edge मा स्थापना गर्नुहोस्।'));},12000)};bridge.postMessage({type:'smss-v46-inline-request',action,nonce},origin);});
- const receive=e=>{const d=e.data,p=pending;if(!p||e.source!==bridge||e.origin!==origin||d?.type!=='smss-v46-inline-response'||d.nonce!==p.nonce||d.action!==p.action)return;clearTimeout(p.timer);pending=null;if(!alive()||d.importerVersion!=='1.7.0'||d.ok!==true)p.reject(Error(d.error||'Extension संस्करण वा Login मिलेन।'));else p.resolve(d);};
+ const connect=(action,handoff)=>new Promise((resolve,reject)=>{guard();const nonce=crypto.randomUUID();pending={nonce,resolve,reject,action,timer:setTimeout(()=>{pending=null;reject(Error('V1.7.0 Preview Extension प्रतिक्रिया आएन। Chrome/Edge मा स्थापना गर्नुहोस्।'));},12000)};bridge.postMessage({type:'smss-v46-inline-request',action,nonce,...(handoff?{handoff}:{})},origin);});
+ const receive=e=>{const d=e.data,p=pending;if(!p||e.source!==bridge||e.origin!==origin||d?.type!=='smss-v46-inline-response'||d.nonce!==p.nonce||d.action!==p.action)return;clearTimeout(p.timer);pending=null;if(!alive()||!['1.7.0','1.7.1'].includes(d.importerVersion)||p.action==='stage'&&d.importerVersion!=='1.7.1'||d.ok!==true)p.reject(Error(d.error||'Extension संस्करण वा Login मिलेन।'));else {extensionVersion=d.importerVersion;p.resolve(d);}};
  bridge.addEventListener('message',receive);
  const run=fn=>async()=>{if(busy||!alive())return;busy=true;buttons();try{await fn();guard();}catch(e){say(e.message||e);}finally{busy=false;if(alive())buttons();}};
  const bind=(id,fn)=>get(id).onclick=run(fn);
@@ -124,6 +125,19 @@ export function mountInlineImporter(root,{T,authorized,session,readSaved,verifyS
      get('grid').append(audit);
    }
    say(plan.students+' विद्यार्थी · '+plan.changes.length+' cell परिवर्तनको Preview सफल। रूपान्तरित अङ्क '+plan.conversions.length+'।');
+ });
+ if(get('handoff'))bind('handoff',async()=>{
+   if(extensionVersion!=='1.7.1'||!sourceFromSaved||target?.mode!=='marks'||!plan?.changes.length)throw Error('V1.7.1 Candidate र नयाँ Saved Marks Preview आवश्यक छ।');
+   const reviewed=plan;plan=null;
+   const fresh=await checkedTarget();await ensureFreshSaved();
+   const overwrite=get('replace').checked;
+   const checked=T.makePlan(source,fresh,overwrite,{autoConvert:'labeled',allowUnchanged:true});
+   if(JSON.stringify(checked)!==JSON.stringify(reviewed))throw Error('Preview फेरियो।');
+   const request={mode:'marks',examTerm:selectedTerm(),context:fillTarget(fresh).context,columns:fresh.columns.map(({subject,label})=>({subject,label}))};
+   const handoff=validateHandoff({request,overwrite,sourceHash:await fillDigest(fillSource(source)),targetHash:await fillDigest(fillTarget(fresh)),planHash:await fillDigest(fillChanges(checked))});
+   guard();const reply=await connect('stage',handoff);guard();
+   if(reply.staged!==true)throw Error('IEMIS draft तयार भएन।');
+   say('समीक्षा गरिएको अङ्क IEMIS Extension को Draft मा पुग्यो। IEMIS मा Fill पुष्टि गर्नुहोस् र त्यहाँकै Save थिच्नुहोस्।');
  });
  bind('trial',async()=>{
    const reviewed=plan;plan=null;

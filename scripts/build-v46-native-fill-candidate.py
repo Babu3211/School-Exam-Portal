@@ -26,12 +26,82 @@ exact("  $('apply').onclick = safe(() => {throw Error('Preview Test: वास�
     if(!window.confirm('Preview का '+reviewed.changes.length+' field IEMIS form मा भर्ने? Save स्वतः हुँदैन।'))return;
     applying=true;$('apply').disabled=true;
     try{
+      if(handoffReview){
+        const h=handoffReview;
+        if(h.rev!==rev||h.stamp!==stamp||h.overwrite!==replace)throw Error('SMSS draft फेरियो। पुनः Portal बाट पठाउनुहोस्।');
+        const r=await chrome.runtime.sendMessage({type:'smss-direct',version:'v46',request:h.request});
+        if(!r?.ok||r.data?.format!=='SMSS-IEMIS-DIRECT-1'||r.data.savedOnly!==true||r.data.mode!=='marks'||r.data.examTerm!==h.request.examTerm||await fillDigest(fillSource(r.data.grid))!==h.sourceHash)throw Error('SMSS सुरक्षित अङ्क वा Login फेरियो। पुनः Fetch गर्नुहोस्।');
+        if(revision!==rev||sourceVersion!==stamp||$('replace').checked!==replace||fingerprint(readForm())!==stamp)throw Error('IEMIS फाराम वा draft फेरियो।');
+      }
       const result=await applyReviewedNativeMarks({readForm,fingerprint,makePlan:transfer.makePlan,source,reviewed,stamp,overwrite:replace,setValue,frame:()=>new Promise(r=>requestAnimationFrame(r)),stillCurrent:()=>applying&&revision===rev&&sourceVersion===stamp&&$('replace').checked===replace});
       message(result.changes+' field भरियो। IEMIS को वास्तविक फाराम समीक्षा गरी त्यहाँकै Save बटन आफैँ थिच्नुहोस्।');
     }finally{applying=false;resetPlan();}
   });
 """)
+
+# Stage action transports hashes and scope only from the Portal. The service
+# worker re-reads the saved marks from the same authenticated sender tab.
+helpers=(root/'mobile-iemis-connector/fill-handoff.mjs').read_text().replace('export ','')
+s=s.replace("  let syncRequest=null;", "  let syncRequest=null;let handoffReview=null;\n"+helpers,1)
+assert s.count('let handoffReview=null;')==1
+exact("  // Read native form only. No Load, Fill, Save or other native action is triggered.", """
+  // Transfer into the extension's isolated draft only, never native inputs.
+  chrome.runtime.onMessage.addListener((m,sender,reply)=>{
+    if(m?.type!=='smss-inline-native-stage'||sender.id!==chrome.runtime.id)return;
+    (async()=>{
+      if(applying||syncRequest||loading||file?.rows.some(row=>row.slice(4).some(v=>v!=='')))throw Error('IEMIS मा पुरानो draft छ वा काम चलिरहेको छ।');
+      const h=validateHandoff(m.handoff),data=m.data;
+      if(data?.format!=='SMSS-IEMIS-DIRECT-1'||data.savedOnly!==true||data.mode!=='marks'||data.examTerm!==h.request.examTerm)throw Error('Saved data scope मिलेन।');
+      const current=readForm(),stamp=fingerprint(current),rev=revision;
+      if(current.localOnly||current.readOnly||current.mode!=='marks'||await fillDigest(fillTarget(current))!==h.targetHash||await fillDigest(fillSource(data.grid))!==h.sourceHash)throw Error('Portal समीक्षा वा IEMIS फाराम फेरियो।');
+      const reviewed=transfer.makePlan(data.grid,current,h.overwrite,{autoConvert:'labeled',allowUnchanged:true});
+      if(!reviewed.changes.length||await fillDigest(fillChanges(reviewed))!==h.planHash)throw Error('Reviewed plan मिलेन।');
+      if(revision!==rev||applying||syncRequest||loading||fingerprint(readForm())!==stamp)throw Error('IEMIS फाराम फेरियो।');
+      readLoadedForm(current);startDraft();
+      for(const c of reviewed.changes)file.rows[c.row][c.column]=c.value;
+      $('replace').checked=h.overwrite;
+      showConversions(reviewed.conversions);renderEditor();
+      plan=transfer.makePlan(file,current,h.overwrite);
+      if(JSON.stringify(fillChanges(plan))!==JSON.stringify(fillChanges(reviewed))){resetPlan();throw Error('Native preview मिलेन।');}
+      handoffReview={...h,rev:revision,stamp:sourceVersion};
+      $('preview').disabled=false;$('apply').hidden=false;$('apply').disabled=false;
+      panel.hidden=false;host.hidden=false;launcher.hidden=true;
+      message('Portal को समीक्षा गरिएको अङ्क Draft मा आयो। Fill पुष्टि गर्नुहोस्; Save IEMIS कै बटनबाट गर्नुहोस्।');
+      return {ok:true,staged:true};
+    })().then(reply,e=>{resetPlan();reply({ok:false,error:String(e.message||e).slice(0,300)});});return true;
+  });
+  // Read native form only. No Load, Fill, Save or other native action is triggered.
+""")
+# Reset only on an entirely new form; edits after a handoff fail the Fill revision guard.
+exact("  function readLoadedForm(", "  function readLoadedForm(")
+# The candidate label must not impersonate the public extension.
+exact(" · V46 Preview · V1.7.0", " · V46 Fill QA · V1.7.1")
 p.write_text(s)
+p=base/'portal-relay.js'
+s=p.read_text()
+exact("!['open','read'].includes(d.action)", "!['open','read','stage'].includes(d.action)")
+exact(":{type:'smss-v46-inline-read'}",":d.action==='read'?{type:'smss-v46-inline-read'}:{type:'smss-v46-inline-stage',handoff:d.handoff}")
+exact("if(d.action==='read')out.grid=response.grid;else out.state=response.state;", "if(d.action==='read')out.grid=response.grid;else if(d.action==='stage')out.staged=response.staged===true;else out.state=response.state;")
+p.write_text(s)
+p=base/'bridge.js'
+s=p.read_text()
+exact("const MAX=8*1024*1024, STORE='smssTransferRequests';","const MAX=8*1024*1024, STORE='smssTransferRequests';\n"+helpers)
+exact("  if(m.type==='smss-v46-inline-read'&&o===PORTALS.v46){", """
+  if(m.type==='smss-v46-inline-stage'&&o===PORTALS.v46){
+   const h=validateHandoff(m.handoff),request=validateDirectRequest(h.request);
+   const tabs=(await chrome.tabs.query({url:IEMIS+'/*'})).filter(t=>t.id!==undefined&&origin(t)===IEMIS);
+   if(tabs.length!==1)throw Error('IEMIS को एउटा सही tab मात्र खोल्नुहोस्।');
+   const response=await chrome.scripting.executeScript({target:{tabId:id,frameIds:[0]},world:'MAIN',func:requestPortalGrid,args:[PORTALS.v46,request]});
+   const result=response?.[0]?.result,data=result?.data;
+   if(!result?.ok||data?.format!=='SMSS-IEMIS-DIRECT-1'||data.savedOnly!==true||data.mode!=='marks'||data.examTerm!==request.examTerm||JSON.stringify(data).length>MAX||await fillDigest(fillSource(data.grid))!==h.sourceHash)throw Error('SMSS अङ्क वा Login फेरियो। पुनः Fetch गर्नुहोस्।');
+   const staged=await chrome.tabs.sendMessage(tabs[0].id,{type:'smss-inline-native-stage',handoff:h,data},{frameId:0});
+   if(staged?.ok!==true||staged.staged!==true)throw Error(staged?.error||'IEMIS draft तयार भएन।');
+   await chrome.tabs.update(tabs[0].id,{active:true});return {ok:true,staged:true};
+  }
+  if(m.type==='smss-v46-inline-read'&&o===PORTALS.v46){
+""")
+p.write_text(s)
+
 manifest=base/'manifest.json'
 m=json.loads(manifest.read_text())
 m['name']='SMSS IEMIS Importer – V46 Native Fill QA Candidate'
