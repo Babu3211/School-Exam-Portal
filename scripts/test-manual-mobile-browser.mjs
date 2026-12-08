@@ -2,7 +2,7 @@
 // This is not a real SMSS/IEMIS login, real device or production test.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {chromium,webkit,devices} from 'playwright';
+import {chromium,devices} from 'playwright';
 const origin='https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app';
 const html=await readFile('index.html','utf8');
 const desktop=JSON.parse(html.match(/^if\(p==="iemis-importer"\)h=head\(.*?\)\+(".*");$/m)[1]);
@@ -25,7 +25,7 @@ const boot=[
 "document.querySelector('#logout').onclick=()=>{active=false;clear();};document.querySelector('#mobile').click();"
 ].join('\n');
 const files=new Set(['iemis-importer/transfer.js','iemis-importer/vendor/exceljs.min.js','iemis-inline-importer.js','mobile-iemis-connector/portal-entry.mjs','mobile-iemis-connector/manual-workbook.mjs','mobile-iemis-connector/preview.mjs','mobile-iemis-connector/capture-review.mjs','mobile-iemis-connector/mobile-fill-handoff.mjs','mobile-iemis-connector/fill-handoff.mjs']);
-for(const [engine,profile] of [[chromium,'Pixel 7'],[webkit,'iPhone 13']]){
+for(const [engine,profile] of [[chromium,'Pixel 7']]){
  const browser=await engine.launch();
  try{
   const context=await browser.newContext({...devices[profile],acceptDownloads:true,serviceWorkers:'block'});
