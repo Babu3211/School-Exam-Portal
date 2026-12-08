@@ -1,0 +1,51 @@
+name: V47 dedicated IEMIS preview connector (no deployment)
+on:
+  push:
+    branches: [test/v47-dedicated-iemis-connector-20261208, test/v47-iemis-release-integration-20261208]
+    paths:
+      - 'v47/extension-preview/**'
+      - '.github/workflows/v47-dedicated-iemis-preview-connector.yml'
+  pull_request:
+    paths:
+      - 'v47/extension-preview/**'
+      - '.github/workflows/v47-dedicated-iemis-preview-connector.yml'
+permissions:
+  contents: read
+jobs:
+  preview-connector:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Retrieve exact source archive read-only
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 26731a79ca351ac01b55c01a1268c53b685b3046
+          git show 26731a79ca351ac01b55c01a1268c53b685b3046:downloads/SMSS-IEMIS-V46-Inline-Preview-v1.7.0.zip > "$RUNNER_TEMP/source.zip"
+          test "$(git hash-object "$RUNNER_TEMP/source.zip")" = f59ba7ae89d77d3a1623ed5ef5e5f5e990ca0b28
+      - name: Build isolated preview connector
+        run: python3 v47/extension-preview/build-connector.py "$RUNNER_TEMP/source.zip" "$RUNNER_TEMP/v47-connector"
+      - name: Verify synthetic-only scope and native Fill lock
+        run: |
+          set -euo pipefail
+          for f in "$RUNNER_TEMP/v47-connector/"*.js; do node --check "$f"; done
+          node v47/extension-preview/test-connector.mjs "$RUNNER_TEMP/v47-connector"
+      - name: Install Chromium test-only dependencies
+        run: |
+          npm install --no-package-lock --no-audit --no-fund --no-save playwright@1.52.0
+          npx playwright install --with-deps chromium
+      - name: Verify actual extension transport in isolated Chromium
+        run: node v47/extension-preview/test-browser-connector.mjs "$RUNNER_TEMP/v47-connector"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: V47-IEMIS-PREVIEW-CONNECTOR-CANDIDATE-NOT-FOR-DISTRIBUTION
+          path: ${{ runner.temp }}/v47-connector/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Verification boundary
+        run: echo 'Read-only preview-only candidate; no real IEMIS login, native Fill, publication, deployment, V46 edits or Firebase access. Not a release.' >> "$GITHUB_STEP_SUMMARY"
