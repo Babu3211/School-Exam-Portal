@@ -1,28 +1,34 @@
 // Candidate subject attendance workspace. Separate from daily and V46 history.
 import {SCHOOL_CLASSES} from './class-catalog.mjs';
 import {nepalGregorianDate} from './nepal-date.mjs';
+import {assessmentBsToAd2083,assessmentAdToBs2083} from './assessment-date-2083.mjs';
 import {loadClassRoster} from './attendance-roster.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {readTeacherDashboardDuties} from './teacher-dashboard-duties.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {saveSubjectAttendance,validateSubjectAttendance} from './subject-attendance-service.mjs';
 import {neError} from './nepali-feedback.mjs';
+import {saveSubjectAttendancePage} from './subject-attendance-page.mjs';
 const ids=/^[A-Za-z0-9_-]{1,128}$/;
 export function mountSubjectAttendancePanel({host,getSession,isCurrent}){
  const section=document.createElement('section');
  section.id='subjectAttendancePanel';
- section.innerHTML='<h3>Subject Attendance</h3><p>विषयगत हाजिरी दैनिक हाजिरीभन्दा अलग सुरक्षित हुन्छ। कक्षा ९–१२ मा विद्यार्थीको स्पष्ट विषय दर्ता आवश्यक छ।</p><label>Class <select id="saClass"></select></label><label>Date (AD) <input id="saDate" type="date"></label><button type="button" id="saLoadSubjects">Load Subjects</button><label>Subject <select id="saSubject"></select></label><button type="button" id="saLoadStudents">Show Students</button><label>Student <select id="saStudent"></select></label><button type="button" id="saMore">More Students</button><button type="button" id="saLoadRecord">Load Record</button><p id="saSaved" role="status"></p><label>Status <select id="saStatus"><option value="">Select status</option><option value="present">Present</option><option value="absent">Absent</option><option value="leave">Leave</option></select></label><label>Remark <input id="saRemark" maxlength="300"></label><button type="button" id="saSave" style="background:#2563eb;color:white">Save</button><p id="saMessage" role="status" aria-live="polite"></p>';
+ section.innerHTML='<h3>Subject Attendance</h3><p>विषयगत हाजिरी दैनिक हाजिरीभन्दा अलग सुरक्षित हुन्छ। कक्षा ९–१२ मा विद्यार्थीको स्पष्ट विषय दर्ता आवश्यक छ।</p><label>Class <select id="saClass"></select></label><label>Date (AD) <input id="saDate" type="date"></label><label>नेपाली मिति (वि.सं. २०८३) <input id="saBsDate" type="text" inputmode="numeric" placeholder="2083-08-23" maxlength="10"></label><button type="button" id="saBsApply">Apply BS</button><p id="saBsMessage" role="status"></p><button type="button" id="saLoadSubjects">Load Subjects</button><label>Subject <select id="saSubject"></select></label><button type="button" id="saLoadStudents">Show Students</button><label>Student <select id="saStudent"></select></label><button type="button" id="saMore">More Students</button><button type="button" id="saLoadRecord">Load Record</button><p id="saSaved" role="status"></p><label>Status <select id="saStatus"><option value="">Select status</option><option value="present">Present</option><option value="absent">Absent</option><option value="leave">Leave</option></select></label><label>Remark <input id="saRemark" maxlength="300"></label><button type="button" id="saSave" style="background:#2563eb;color:white">Save</button><p id="saMessage" role="status" aria-live="polite"></p><h4>Class Subject Attendance</h4><p>एक पृष्ठमा २५ विद्यार्थी। छानिएका अभिलेख मात्र सुरक्षित हुन्छन्। आंशिक Save सम्भव छ। पहिले सफल भएका अभिलेख स्वतः हट्दैनन्।</p><button type="button" id="saPageLoad">Load Class Page</button><button type="button" id="saPageNext">Next Page</button><button type="button" id="saAllPresent">All Present</button><button type="button" id="saPageSave" style="background:#2563eb;color:white">Save</button><div style="overflow:auto"><table><thead><tr><th>Student</th><th>Saved</th><th>New status</th><th>Remark</th></tr></thead><tbody id="saPageRows"></tbody></table></div><p id="saPageMessage" role="status"></p>';
  host.append(section);const $=id=>section.querySelector('#'+id);
  const cls=$('saClass'),date=$('saDate'),sub=$('saSubject'),stu=$('saStudent'),status=$('saStatus'),remark=$('saRemark'),save=$('saSave');
- const controls=[cls,date,sub,stu,status,remark,...section.querySelectorAll('button')];
+ const bs=$('saBsDate');
+ const controls=[cls,date,bs,sub,stu,status,remark,...section.querySelectorAll('button')];
+ const syncBs=()=>{bs.value=assessmentAdToBs2083(date.value);$('saBsMessage').textContent=bs.value?'':'वि.सं. रूपान्तरण २०८३ का लागि मात्र उपलब्ध छ।'};
  let disposed=false,seq=0,busy=false,dirty=false,loaded=null,cursor=null,hasMore=false,scope=null;
+ let pageRows=[],pageCursor=null,pageMore=false,pagePending=false;
  const msg=t=>{if(!disposed&&isCurrent())$('saMessage').textContent=t};
  const option=(el,value,label)=>{const o=document.createElement('option');o.value=value;o.textContent=label;el.append(o)};
  const clearSelect=el=>{el.replaceChildren();option(el,'','Select')};
  const clearRecord=()=>{loaded=null;dirty=false;status.value='';remark.value='';$('saSaved').textContent=''};
  const resetStudents=()=>{clearSelect(stu);cursor=null;hasMore=false;clearRecord()};
- const clearScope=()=>{scope=null;clearSelect(sub);resetStudents()};
- for(const c of SCHOOL_CLASSES)option(cls,c,c);cls.value='1';date.value=nepalGregorianDate();clearScope();
+ const resetPage=()=>{pageRows=[];pageCursor=null;pageMore=false;pagePending=false;$('saPageRows').replaceChildren();$('saPageMessage').textContent=''};
+ const clearScope=()=>{scope=null;clearSelect(sub);resetStudents();resetPage()};
+ for(const c of SCHOOL_CLASSES)option(cls,c,c);cls.value='1';date.value=nepalGregorianDate();syncBs();clearScope();
  function render(){
   const session=getSession(),editable=['school_admin','teacher'].includes(session?.actor?.role);
   section.hidden=!session?.actor||disposed;
@@ -32,6 +38,18 @@ export function mountSubjectAttendancePanel({host,getSession,isCurrent}){
   $('saLoadRecord').disabled=busy||!stu.value;
   status.disabled=remark.disabled=busy||!loaded||!editable;
   save.hidden=!editable;save.disabled=busy||!loaded||!dirty||!status.value||!editable;
+  $('saPageLoad').disabled=busy||!scopeMatches()||!sub.value;
+  $('saPageNext').disabled=busy||!pageMore||pagePending||dirty;
+  $('saAllPresent').hidden=$('saPageSave').hidden=!editable;
+  $('saAllPresent').disabled=busy||!pageRows.length||dirty||!editable;
+  $('saPageSave').disabled=busy||!pagePending||dirty||!editable;
+  $('saLoadRecord').disabled=busy||!stu.value||pagePending;
+  $('saLoadStudents').disabled=busy||!scope||!sub.value||pagePending;
+  $('saMore').disabled=busy||!hasMore||pagePending;
+  for(const tr of $('saPageRows').querySelectorAll('tr')){
+   const pick=tr.querySelector('select'),note=tr.querySelector('input');
+   pick.disabled=busy||!editable||dirty;note.disabled=pick.disabled||!pick.value;
+  }
  }
  function snapshot(){
   const session=getSession();if(!session?.actor||!session.auth?.currentUser?.uid||session.actor.uid!==session.auth.currentUser.uid)throw Error('Verified login required');
@@ -44,11 +62,12 @@ export function mountSubjectAttendancePanel({host,getSession,isCurrent}){
  async function run(task){if(busy||disposed||!isCurrent())return;busy=true;render();try{const c=snapshot();await c.verify();await task(c)}catch(e){msg('हाजिरी खोल्न वा सुरक्षित गर्न सकिएन: '+neError(e))}finally{busy=false;render()}}
  const selection=()=>({classId:cls.value,subjectId:sub.value,date:date.value,studentId:stu.value});
  function scopeMatches(){return scope&&scope.classId===cls.value&&scope.date===date.value}
- function discard(){return !dirty||window.confirm('Save नगरेको विषयगत हाजिरी हटाउने?')}
+ function discard(){return !(dirty||pagePending)||window.confirm('Save नगरेको विषयगत हाजिरी हटाउने?')}
  let lastClass=cls.value,lastDate=date.value,lastSubject='',lastStudent='';
- cls.onchange=date.onchange=()=>{if(!discard()){cls.value=lastClass;date.value=lastDate;return}lastClass=cls.value;lastDate=date.value;seq++;clearScope();render()};
- sub.onchange=()=>{if(!discard()){sub.value=lastSubject;return}lastSubject=sub.value;seq++;resetStudents();lastStudent='';render()};
- stu.onchange=()=>{if(!discard()){stu.value=lastStudent;return}lastStudent=stu.value;seq++;clearRecord();render()};
+ cls.onchange=date.onchange=()=>{if(!discard()){cls.value=lastClass;date.value=lastDate;syncBs();return}lastClass=cls.value;lastDate=date.value;syncBs();seq++;clearScope();render()};
+ $('saBsApply').onclick=()=>{if(busy||disposed)return;const ad=assessmentBsToAd2083(bs.value.trim());if(!ad){$('saBsMessage').textContent='मान्य वि.सं. २०८३ मिति राख्नुहोस्।';return}if(ad===date.value){syncBs();return}date.value=ad;date.dispatchEvent(new Event('change',{bubbles:true}))};
+ sub.onchange=()=>{if(!discard()){sub.value=lastSubject;return}lastSubject=sub.value;seq++;resetStudents();resetPage();lastStudent='';render()};
+ stu.onchange=()=>{if(pagePending){stu.value=lastStudent;return}if(!discard()){stu.value=lastStudent;return}lastStudent=stu.value;seq++;clearRecord();render()};
  status.onchange=remark.oninput=()=>{dirty=!!loaded&&(status.value!==loaded.status||remark.value!==loaded.remark);render()};
  $('saLoadSubjects').onclick=()=>{if(!discard())return;seq++;clearScope();void run(async c=>{
   const classId=cls.value,day=date.value;
@@ -71,7 +90,7 @@ export function mountSubjectAttendancePanel({host,getSession,isCurrent}){
  }
  $('saLoadStudents').onclick=()=>{if(discard()){seq++;void run(c=>rosterPage(c,true))}};
  $('saMore').onclick=()=>void run(c=>rosterPage(c,false));
- $('saLoadRecord').onclick=()=>{if(!discard())return;seq++;clearRecord();void run(async c=>{
+ $('saLoadRecord').onclick=()=>{if(!discard())return;seq++;resetPage();clearRecord();void run(async c=>{
   const input=selection(),{api,db,schoolId,check}=c;
   validateSubjectAttendance({...input,status:'present',remark:'',expectedRevision:0});
   const ref=(...p)=>api.doc(db,'schools',schoolId,...p);
@@ -91,7 +110,59 @@ export function mountSubjectAttendancePanel({host,getSession,isCurrent}){
   try{const next=await saveSubjectAttendance({...c,input,assertCurrent:c.check});c.check();loaded={...selection(),status:next.status,remark:next.remark,revision:next.revision};dirty=false;$('saSaved').textContent='Saved: '+next.status;msg('विषयगत हाजिरी सुरक्षित भयो।')}
   catch(e){clearRecord();throw e}
  })};
- function reset(){seq++;clearScope();render()}
+ function renderPage(){
+  const body=$('saPageRows');body.replaceChildren();
+  for(const row of pageRows){
+   const tr=document.createElement('tr');tr.dataset.studentId=row.studentId;
+   const cell=value=>{const td=document.createElement('td');td.textContent=value;tr.append(td);return td};
+   cell(row.name);cell(row.saved||'Not marked');
+   const pick=document.createElement('select');for(const [value,label] of [['','No change'],['present','Present'],['absent','Absent'],['leave','Leave']])option(pick,value,label);
+   pick.value=row.status;const note=document.createElement('input');note.maxLength=300;note.value=row.remark;
+   const sync=()=>{row.status=pick.value;row.remark=note.value;pagePending=pageRows.some(r=>!!r.status);render()};
+   pick.onchange=note.oninput=sync;cell('').append(pick);cell('').append(note);body.append(tr);
+  }
+  pagePending=pageRows.some(r=>!!r.status);render();
+ }
+ async function loadPage(c,reset){
+  if(!scopeMatches()||!sub.value)throw Error('Select subject first');
+  const classId=cls.value,subjectId=sub.value,day=date.value;
+  const result=await loadClassRoster({db:c.db,api:{...c.api,getDocs:c.api.getDocsFromServer},actor:c.actor,schoolId:c.schoolId,schoolClass:classId,pageSize:25,cursor:reset?null:pageCursor});
+  c.check();const rows=[],{api,db,schoolId}=c;
+  const ref=(...p)=>api.doc(db,'schools',schoolId,...p);
+  for(const student of result.students.filter(isActiveEnrolledStudent)){
+   c.check();
+   if(['9','10','11','12'].includes(classId)){
+    const enrollment=await api.getDocFromServer(ref('subject_assignments',student.id+':'+subjectId));c.check();
+    if(!enrollment.exists())continue;
+    const e=enrollment.data();if(e.schoolId!==schoolId||e.class!==classId||e.subjectId!==subjectId||e.studentId!==student.id)throw Error('Enrollment scope mismatch');
+    if(!isActiveEnrolledStudent(e))continue;
+   }
+   const snap=await api.getDocFromServer(ref('subject_attendance',classId,'subjects',subjectId,'days',day,'students',student.id));c.check();
+   const old=snap.exists()?snap.data():null;
+   if(old){
+    if(old.schoolId!==schoolId||old.classId!==classId||old.subjectId!==subjectId||old.date!==day||old.studentId!==student.id||!Number.isSafeInteger(old.revision)||old.revision<1)throw Error('Stored attendance scope invalid');
+    validateSubjectAttendance({...old,expectedRevision:old.revision});
+   }
+   rows.push({classId,subjectId,date:day,studentId:student.id,name:String(student.nameEnglish||student.name||student.studentName||student.id),saved:old?.status??'',status:'',remark:old?.remark??'',revision:old?.revision??0});
+  }
+  await c.verify();pageRows=rows;pageCursor=result.cursor;pageMore=result.hasMore;renderPage();$('saPageMessage').textContent=rows.length+' विद्यार्थीको पृष्ठ लोड भयो।';
+ }
+ $('saPageLoad').onclick=()=>{if(!discard())return;seq++;clearRecord();resetPage();void run(c=>loadPage(c,true))};
+ $('saPageNext').onclick=()=>{if(pagePending||dirty)return;seq++;clearRecord();pageRows=[];renderPage();void run(c=>loadPage(c,false))};
+ $('saAllPresent').onclick=()=>{if(busy||dirty||!['school_admin','teacher'].includes(getSession()?.actor?.role))return;for(const row of pageRows)row.status='present';renderPage()};
+ $('saPageSave').onclick=()=>{if(busy||dirty||!pagePending||!window.confirm('छानिएका विद्यार्थीको विषयगत हाजिरी सुरक्षित गर्ने? आंशिक Save सम्भव छ।'))return;
+  void run(async c=>{
+   const entries=pageRows.filter(r=>r.status).map(r=>({classId:r.classId,subjectId:r.subjectId,date:r.date,studentId:r.studentId,status:r.status,remark:r.remark,expectedRevision:r.revision}));
+   const expected={classId:cls.value,subjectId:sub.value,date:date.value};
+   try{
+    const result=await saveSubjectAttendancePage({...c,entries,expected,assertCurrent:c.check,verify:c.verify,onSaved:next=>{
+     const row=pageRows.find(r=>r.studentId===next.studentId);row.saved=next.status;row.revision=next.revision;row.status='';renderPage();
+    }});
+    c.check();$('saPageMessage').textContent=result.saved+' विद्यार्थी सुरक्षित भए।';
+   }catch(e){resetPage();$('saPageMessage').textContent='Save को स्थिति पूर्ण निश्चित छैन। नयाँ पृष्ठ लोड गरी सुरक्षित अभिलेख जाँच्नुहोस्। '+neError(e);throw e}
+  });
+ };
+ function reset(){seq++;clearScope();syncBs();render()}
  function dispose(){disposed=true;seq++;section.remove()}
  render();
  return {reset,refresh:render,dispose,mayLeave:()=>!busy&&discard()};
