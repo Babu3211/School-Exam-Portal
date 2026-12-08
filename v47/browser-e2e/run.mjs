@@ -2193,6 +2193,15 @@ try{
      assert.equal(await view.locator('#bulkArea').isVisible(),role==='school_admin');
      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     const originalAd=await view.locator('#date').inputValue();
+     await view.locator('#attendanceBsDate').fill('2083-08-30');
+     await view.locator('#attendanceBsApply').click();
+     assert.equal(await view.locator('#date').inputValue(),originalAd);
+     await view.locator('#attendanceBsDate').fill('2083-08-23');
+     await view.locator('#attendanceBsApply').click();
+     assert.equal(await view.locator('#date').inputValue(),'2026-12-09');
+     await view.locator('#message').filter({hasText:'कक्षा र मितिअनुसार हाजिरी लोड भयो'}).waitFor({state:'visible'});
+     assert.equal(await view.locator('#attendanceBsDate').inputValue(),'2083-08-23');
      if(role==='school_admin'){
       await view.locator('#schoolClass').selectOption('1');
       await view.locator('#rosterLoad').click();
@@ -2200,6 +2209,12 @@ try{
       await selection.waitFor({state:'visible'});
       const date=await view.locator('#date').inputValue();
       await selection.selectOption('true');
+      await view.locator('#attendanceBsDate').fill('2083-08-24');
+      page.once('dialog',d=>d.dismiss());
+      await view.locator('#attendanceBsApply').click();
+      assert.equal(await view.locator('#date').inputValue(),date);
+      assert.equal(await view.locator('#attendanceBsDate').inputValue(),'2083-08-23');
+      assert.equal(await selection.inputValue(),'true');
       page.once('dialog',d=>d.dismiss());
       await view.locator('#date').fill(date==='2080-01-01'?'2080-01-02':'2080-01-01');
       assert.equal(await view.locator('#date').inputValue(),date);
