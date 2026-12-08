@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {savedAttendanceStatus} from './saved-attendance-status.mjs';
+const schoolId='11111001',classId='1',date='2026-12-08',studentId='s1',record={id:date+'_'+studentId,schoolId,class:classId,date,studentId,present:false};
+const args={records:[record],scope:{schoolId,classId,date,complete:true},schoolId,classId,date,studentId};
+assert.equal(savedAttendanceStatus(args),'Absent');
+assert.equal(savedAttendanceStatus({...args,records:[{...record,present:true}]}),'Present');
+assert.equal(savedAttendanceStatus({...args,records:[]}),'Not marked');
+assert.equal(savedAttendanceStatus({...args,records:[],scope:{...args.scope,complete:false}}),'Not loaded');
+assert.equal(savedAttendanceStatus({...args,date:'2026-12-09'}),'Not loaded');
+assert.equal(savedAttendanceStatus({...args,schoolId:'22222002'}),'Not loaded');
+assert.equal(savedAttendanceStatus({...args,records:[record,record]}),'Review required');
+assert.equal(savedAttendanceStatus({...args,records:[{...record,present:null}]}),'Review required');
+assert.equal(savedAttendanceStatus({...args,records:[{...record,id:'wrong'}]}),'Review required');
+console.log('PASS saved attendance display: exact scope, absent, present, incomplete page, stale date, foreign school, duplicate and invalid data');

@@ -2199,6 +2199,19 @@ try{
       const selection=view.locator('#rosterRows select').first();
       await selection.waitFor({state:'visible'});
       const date=await view.locator('#date').inputValue();
+      const fixture=db.doc('schools/'+school.sid+'/attendance/'+date+'_s1'),previous=(await fixture.get()).data();
+      const stored={schoolId:school.sid,class:'1',date,studentId:'s1',present:false};
+      try{
+       await fixture.set(stored);
+       await view.locator('#load').click();
+       const savedCell=view.locator('[data-saved-attendance="s1"]');
+       await savedCell.filter({hasText:'Absent'}).waitFor({state:'visible'});
+       assert.equal(await selection.inputValue(),'');
+       await selection.selectOption('true');
+       assert.equal(await savedCell.textContent(),'Absent');
+       assert.deepEqual((await fixture.get()).data(),stored,'Selecting a new status does not overwrite the saved attendance');
+       await selection.selectOption('');
+      }finally{if(previous)await fixture.set(previous);else await fixture.delete();}
       await selection.selectOption('true');
       page.once('dialog',d=>d.dismiss());
       await view.locator('#date').fill(date==='2080-01-01'?'2080-01-02':'2080-01-01');
