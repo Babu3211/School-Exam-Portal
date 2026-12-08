@@ -1,0 +1,114 @@
+name: Isolated V46 manual mobile Hosting preview
+on:
+  push:
+    branches: [qa/v46-manual-mobile-release-candidate]
+    paths:
+      - '.github/workflows/manual-mobile-isolated-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: smss-v46-manual-only-preview
+  cancel-in-progress: false
+jobs:
+  manual-preview:
+    if: github.ref == 'refs/heads/qa/v46-manual-mobile-release-candidate'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Stage audited manual-only source and separate Hosting config
+        run: |
+          set -euo pipefail
+          python3 scripts/stage-manual-mobile-preview.py "$RUNNER_TEMP/manual-preview"
+          mkdir -p manual-preview-hosting placeholder-hosting/public
+          mv "$RUNNER_TEMP/manual-preview" manual-preview-hosting/public
+          python3 - <<'PY'
+          import json, subprocess, pathlib
+          baseline=json.loads(subprocess.check_output(['git','show','d59f5033b23d676a0b6cfb7843369ce011753db8:firebase.json']))
+          hosting=baseline['hosting']
+          hosting['public']='public'
+          config={'hosting':hosting}
+          for p in ['manual-preview-hosting','placeholder-hosting']:
+              pathlib.Path(p,'firebase.json').write_text(json.dumps(config))
+          pathlib.Path('placeholder-hosting/public/index.html').write_text('<!doctype html><html lang="en"><title>SMSS manual preview setup</title><p>Manual-only preview setup. No sign-in or school data on this placeholder.</p></html>')
+          PY
+      - name: Reserve dedicated manual-only preview channel (no school data)
+        id: reserve
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          projectId: exam-portal-smss-95016
+          channelId: iemis-manual-v46
+          expires: 7d
+          entryPoint: placeholder-hosting
+      - name: Pin exact dedicated preview origin without broadening login or role scope
+        env:
+          DEDICATED_URL: ${{ steps.reserve.outputs.details_url }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os,re,pathlib
+          url=os.environ['DEDICATED_URL'].rstrip('/')
+          assert re.fullmatch(r'https://exam-portal-smss-95016--iemis-manual-v46-[a-z0-9]+\.web\.app',url), 'Unexpected preview URL'
+          root=pathlib.Path('manual-preview-hosting/public')
+          old='https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app'
+          for f in ['index.html','mobile-iemis-connector/portal-entry.mjs','mobile-iemis-connector/preview.mjs']:
+              p=root/f
+              s=p.read_text()
+              assert old in s,f
+              p.write_text(s.replace(old,url))
+          # Exact origin and active Admin/school/year checks remain. No external writer.
+          assert 'rolePageAllowed("iemis-importer")&&location.origin==="'+url+'"' in (root/'index.html').read_text()
+          assert "origin!==PREVIEW_ORIGIN||!authorized()" in (root/'mobile-iemis-connector/portal-session.mjs').read_text()
+          assert 'manualOnly:true' in (root/'index.html').read_text()
+          assert 'fillReviewedMarks' not in (root/'mobile-iemis-connector/portal-entry.mjs').read_text()
+          assert not (root/'mobile-iemis-connector/android').exists()
+          assert not (root/'mobile-iemis-connector/capture-review.mjs').exists()
+          # Unique cache identity for the manual channel, no changes to any live origin.
+          p=root/'sw.js'
+          s=p.read_text()
+          assert 'smss-pwa-v171-manual-only-staged1' in s
+          p.write_text(s.replace('smss-pwa-v171-manual-only-staged1','smss-pwa-v171-manual-isolated1'))
+          pathlib.Path('manual-preview-hosting/public/manual-preview-build.txt').write_text('Manual Mobile Preview only; source 433a1dc4fad3352d92c68adc71e6f7a244c4577c\n')
+          PY
+          (cd manual-preview-hosting/public && node ../../scripts/check-inline-js.mjs)
+      - name: Deploy manual-only Hosting preview (not live, no Firestore rules)
+        id: deploy
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          projectId: exam-portal-smss-95016
+          channelId: iemis-manual-v46
+          expires: 7d
+          entryPoint: manual-preview-hosting
+      - name: Verify exact hosted manual bytes
+        env:
+          EXPECTED_URL: ${{ steps.reserve.outputs.details_url }}
+          DEPLOYED_URL: ${{ steps.deploy.outputs.details_url }}
+        run: |
+          set -euo pipefail
+          expected="${EXPECTED_URL%/}"
+          test "${DEPLOYED_URL%/}" = "$expected"
+          cd manual-preview-hosting/public
+          for file in index.html sw.js mobile-iemis-connector/portal-entry.mjs mobile-iemis-connector/portal-session.mjs mobile-iemis-connector/manual-workbook.mjs mobile-iemis-connector/preview.mjs iemis-inline-importer.js iemis-direct-saved-marks.js iemis-direct-attendance.js manual-preview-build.txt; do
+            resource="$file"
+            if [ "$file" = index.html ]; then resource=''; fi
+            served="$(mktemp)"
+            matched=false
+            for attempt in 1 2 3 4 5 6; do
+              if curl -fsSL --max-time 20 -H 'Cache-Control: no-cache' "$expected/$resource?build=$GITHUB_SHA&attempt=$attempt" -o "$served" && cmp -s "$file" "$served"; then matched=true; break; fi
+              sleep 5
+            done
+            rm -f "$served"
+            test "$matched" = true
+            echo "Verified $file" >> "$GITHUB_STEP_SUMMARY"
+          done
+          echo "Manual-only preview: $expected" >> "$GITHUB_STEP_SUMMARY"
+          echo 'No production, existing desktop channel, Firestore rules, native writer, or APK release. Actual account/device tests still required.' >> "$GITHUB_STEP_SUMMARY"
