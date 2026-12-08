@@ -7,7 +7,7 @@ assert.equal((html.match(/data-page="iemis-importer"/g)||[]).length,1);
 assert.match(html,/mountPortalMobileEntry\(root,\{authorized:\(\)=>window.currentPage==="iemis-mobile"&&rolePageAllowed\("iemis-mobile"\),session:\(\)=>auth.currentUser\}\)/);
 assert.match(html,/return \(\)=>\{manual\(\);mobileSource\(\);mobile\(\);\}/);
 assert.match(html,/if\(page==="iemis-importer"\)return !!auth.currentUser&&isAdmin\(\)&&currentUserRole\?\.active===true/);
-assert.match(sw,/portal-entry\.mjs\?v=13/);
+assert.match(sw,/portal-entry\.mjs\?v=14/);
 const make=()=>new JSDOM('<main id="root"><button id="existing">Desktop Extension</button></main>',{url:PREVIEW_ORIGIN});
 const env=(platform='android',origin=PREVIEW_ORIGIN,available=true)=>({location:{origin},navigator:{userAgent:'Android'},Capacitor:{getPlatform:()=>platform,isNativePlatform:()=>true,isPluginAvailable:()=>available,Plugins:{SmssIemisBrowser:{open:async()=>{opens++}}}}});
 let opens=0;
@@ -189,7 +189,7 @@ assert.equal(useMobileWorkspace({location:{origin:PREVIEW_ORIGIN},navigator:{use
 assert.equal(useMobileWorkspace({location:{origin:'https://exam-portal-smss-95016.web.app'},navigator:{userAgent:'iPhone'}}),false);
 assert.match(html,/if\(page==="iemis-importer"\)return document.getElementById\("inlineIemisRoot"\)&&!document.getElementById\("mobileIemisRoot"\)\?mountV46DesktopImporter\(\):\(\)=>\{\}/);
 assert.match(html,/manual-workbook\.mjs\?v=10/);
-assert.match(html,/portal-entry\.mjs\?v=13/);
+assert.match(html,/portal-entry\.mjs\?v=14/);
 console.log('PASS: isolated mobile-only workspace, desktop preservation, new cache-busting imports.');
 
 import {fetchMobileSavedSource,mountMobileSavedExport} from '../mobile-iemis-connector/manual-workbook.mjs';
