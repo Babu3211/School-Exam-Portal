@@ -1,0 +1,82 @@
+name: V47 exact prior Rules recovery (manual only)
+on:
+  pull_request:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/diagnostics/restore-reviewed-prior-rules.mjs'
+      - '.github/workflows/v47-exact-rules-rollback.yml'
+  workflow_dispatch:
+    inputs:
+      reviewed_commit:
+        description: Exact integrated V47 commit
+        required: true
+        type: string
+      expected_active_ruleset:
+        description: Exact activated V47 ruleset resource from activation readback
+        required: true
+        type: string
+      approval:
+        description: RESTORE V47 PRIOR RULES followed by exact commit and active ruleset
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: v47-rules-only-activation
+  cancel-in-progress: false
+jobs:
+  isolated-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check v47/diagnostics/restore-reviewed-prior-rules.mjs
+      - run: node v47/diagnostics/restore-reviewed-prior-rules.mjs --self-test
+  restore:
+    needs: isolated-test
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.run_attempt == 1
+    environment: v47-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm exact reviewed source
+        env:
+          REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+          EXPECTED_ACTIVE: ${{ inputs.expected_active_ruleset }}
+          APPROVAL: ${{ inputs.approval }}
+        run: |
+          set -euo pipefail
+          test "$REVIEWED_COMMIT" = "$GITHUB_SHA"
+          test "$APPROVAL" = "RESTORE V47 PRIOR RULES $GITHUB_SHA $EXPECTED_ACTIVE"
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          test "$(git hash-object v47/firestore.rules)" = '4f68d55de3f1b0b0310169a725fdca2473b4ef02'
+          test "$(git hash-object v47/firestore.indexes.json)" = '1215325722c720586d685b6f1b3197e2d7159a4d'
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Restore reviewed previous release pointer only
+        env:
+          V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+          V47_EXPECTED_ACTIVE_RULESET: ${{ inputs.expected_active_ruleset }}
+          V47_ROLLBACK_APPROVAL: ${{ inputs.approval }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          test -n "$V47_SERVICE_ACCOUNT"
+          umask 077
+          credential_file="$(mktemp "$RUNNER_TEMP/v47-restore.XXXXXX")"
+          trap 'rm -f "$credential_file"' EXIT
+          printf '%s' "$V47_SERVICE_ACCOUNT" > "$credential_file"
+          export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
+          unset V47_SERVICE_ACCOUNT
+          node v47/diagnostics/restore-reviewed-prior-rules.mjs
