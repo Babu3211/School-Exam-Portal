@@ -371,3 +371,52 @@ assert.match(ui,/function clearAssignmentChoices\(\)\{assignmentRequest\+\+;revi
 const assignmentChange=ui.slice(ui.indexOf("$('reviewAssignment').onchange="),ui.indexOf("$('review').onclick="));
 assert.ok(assignmentChange.includes('clearReview(')&&assignmentChange.indexOf('clearAssignmentIdentity()')<assignmentChange.indexOf("if(value==='')return"));
 console.log('PASS assignment deselection clears stale teacher and subject identities before any subsequent review');
+
+for(const upperClass of ['11','12']){
+ const root='schools/'+schoolId,scope={schoolId,classId:upperClass,subjectId,examId},newId=upperClass+'_'+subjectId+'_final';
+ const upperSettings={...settings,...scope,id:newId};
+ const original=fixture(),data=original.data,teacherPath=root+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+newId;
+ data.get(root).rosterManifestMode='ready';
+ data.delete(draftPath);data.delete(assignmentPath);data.delete(root+'/mark_settings/'+draftId);
+ data.set(root+'/teacher_assignments/'+[schoolId,teacherUid,upperClass,subjectId].join(':'),{schoolId,uid:teacherUid,classId:upperClass,subjectId,active:true});
+ data.set(root+'/mark_settings/'+newId,upperSettings);
+ data.set(root+'/class_roster_manifests/'+upperClass,{schoolId,classId:upperClass,version:9,ids:studentIds});
+ data.get(root+'/subjects/'+subjectId).class=upperClass;
+ for(const id of studentIds)data.get(root+'/students/'+id).class=upperClass;
+ for(const id of ['s1','s2'])data.set(root+'/subject_assignments/'+id+':'+subjectId,{schoolId,class:upperClass,studentId:id,subjectId});
+ const planned=prepareTeacherClassDraft({actor:teacher,...scope,settings:{...upperSettings,settingsId:newId},expectedStudentIds:['s1','s2'],drafts:marks.slice(0,2)});
+ data.set(teacherPath,{...planned.data,updatedAt:{seconds:1,nanoseconds:0}});
+ const api=original.args.api;
+ api.getDocFromServer=api.getDoc;
+ api.getDocs=api.getDocsFromServer=async q=>{
+  const prefix=q[0]+'/',cls=q.find(x=>x?.type==='where'&&x.key==='class')?.val;
+  const all=[...data].filter(([p,d])=>p.startsWith(prefix)&&!p.slice(prefix.length).includes('/')&&(!cls||d.class===cls)).map(([p,d])=>({id:p.split('/').at(-1),ref:{path:p},data:()=>structuredClone(d)})).sort((a,b)=>a.id.localeCompare(b.id));
+  const cursor=q.find(x=>x?.type==='after')?.id,n=q.find(x=>x?.type==='limit')?.n??101;
+  const start=cursor?all.findIndex(d=>d.id===cursor)+1:0;return {docs:all.slice(start,start+n)};
+ };
+ const args={...original.args,...scope};
+ const reviewed=await loadSchoolAdminTeacherDraftReview(args);
+ assert.deepEqual(reviewed.entries.map(r=>r.studentId),['s1','s2']);
+ assert.deepEqual(reviewed.electiveCopyContext,{rosterVersion:9,components:upperSettings.components,electiveStudentIds:['s1','s2']});
+ const {compareAdminDraftToTeacherReview}=await import('./school-admin-teacher-draft-review.mjs');
+ assert.equal(compareAdminDraftToTeacherReview(reviewed,null).copyAllowed,true);
+ let writes=0;api.serverTimestamp=()=>({seconds:2,nanoseconds:0});
+ api.runTransaction=async(_db,fn)=>{const pending=[];const result=await fn({get:api.getDoc,set:(p,d)=>pending.push([p,d])});for(const [p,d] of pending){data.set(p,d);writes++}return result};
+ const {saveVerifiedCompleteClassDraft}=await import('./save-verified-class-draft.mjs');
+ const copyArgs={...args,drafts:reviewed.entries.map(e=>({studentId:e.studentId,isAbsent:e.isAbsent,values:e.values})),loadedContext:reviewed.electiveCopyContext,reviewedTeacher:{teacherUid,revision:reviewed.revision,components:reviewed.components}};
+ const source=structuredClone(data.get(teacherPath));
+ const added=root+'/subject_assignments/s3:'+subjectId;
+ data.set(added,{schoolId,class:upperClass,studentId:'s3',subjectId});
+ await assert.rejects(saveVerifiedCompleteClassDraft(copyArgs),/roster changed/i);
+ assert.equal(writes,0);data.delete(added);
+ const copied=await saveVerifiedCompleteClassDraft(copyArgs);
+ assert.equal(copied.rosterCount,2);assert.equal(copied.officialMarksWritten,false);assert.equal(writes,1);
+ const target=root+'/class_mark_drafts/'+newId;
+ assert.deepEqual(data.get(target).entries,source.entries);assert.deepEqual(data.get(teacherPath),source);
+ const {savePrivateClassReview,loadCurrentPrivateClassReview}=await import('./private-class-draft-review.mjs');
+ const reviewArgs={...args,expectedRevision:1,assertCurrent:()=>{}};
+ assert.equal((await savePrivateClassReview({...reviewArgs,confirmed:true,expectedDraftSnapshot:structuredClone(data.get(target)),expectedTeacherReview:reviewed})).reviewReverified,true);
+ assert.equal((await loadCurrentPrivateClassReview(reviewArgs)).rosterCount,2);assert.equal(writes,2);
+ await assert.rejects(saveVerifiedCompleteClassDraft(copyArgs),/revision|existing/i);assert.equal(writes,2);
+ console.log('PASS NEB '+upperClass+' exact assigned Teacher review, stale assignment refusal, create-only Admin copy and immutable private review');
+}
