@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smss-pwa-v170-mobile-iemis-preview-12';
+const CACHE_NAME = 'smss-pwa-v170-mobile-iemis-preview-13';
 const APP_SHELL = [
   './',
   './index.html',
@@ -9,12 +9,12 @@ const APP_SHELL = [
   './iemis-inline-importer.js?v=170.1',
   './mobile-iemis-connector/portal-entry.mjs?v=11',
   './mobile-iemis-connector/portal-session.mjs?v=1',
-  './mobile-iemis-connector/manual-workbook.mjs?v=8',
+  './mobile-iemis-connector/manual-workbook.mjs?v=9',
   './mobile-iemis-connector/capture-review.mjs?v=1',
   './mobile-iemis-connector/preview.mjs',
   './iemis-inline-importer.js',
-  './iemis-direct-saved-marks.js?v=20261127-sync-r141',
-  './iemis-direct-attendance.js?v=20261127-sync-r141',
+  './iemis-direct-saved-marks.js?v=20261208-mobile-calendar',
+  './iemis-direct-attendance.js?v=20261208-mobile-calendar',
   './iemis-ledger.js?v=20261115-class6-ledger',
   './iemis-entry.js?v=20261122-viewer-readonly',
   './cdc-question-paper.js',

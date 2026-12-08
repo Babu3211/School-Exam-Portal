@@ -48,7 +48,7 @@ export function attendanceModule({version,getWorkspace,T,verifySchoolSession,enf
   try{const saved=storage?.getItem(key);if(saved)calendar=validateCalendar(JSON.parse(saved),columns);}catch{}
   if(!calendar){
    showCalendar({context:{...c},term,columns,onSave:async value=>{await verify();const valid=validateCalendar(value,columns);if(!storage)fail('Browser storage unavailable');storage.setItem(key,JSON.stringify(valid));}});
-   fail('SMSS Portal को Attendance Sync Calendar खोल्नुहोस्। यस अवधि/कक्षाको वास्तविक विद्यालय-दिन एकपटक राखेर Save गर्नुहोस्; त्यसपछि IEMIS बाट फेरि Fetch गर्नुहोस्।');
+   fail('SMSS Portal को Attendance Sync Calendar खोल्नुहोस्। यस अवधि/कक्षाको वास्तविक विद्यालय-दिन एकपटक राखेर Save गर्नुहोस्; त्यसपछि आफूले प्रयोग गरेको Importer बाट फेरि Fetch गर्नुहोस्।');
   }
   const dates=new Set(calendar.flat()),section=T.key(c.section),allSections=section==='all';
   let readCount=0;
@@ -116,10 +116,10 @@ function displayCalendar({context,term,columns,onSave}){
  Object.assign(panel.style,{position:'fixed',right:'12px',top:'12px',zIndex:'2147483647',background:'#fff',color:'#153457',border:'1px solid #c3d1e0',borderRadius:'10px',padding:'16px',maxWidth:'min(520px,90vw)',maxHeight:'85vh',overflow:'auto',boxShadow:'0 8px 35px #0004',font:'15px system-ui'});
  const make=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
  panel.append(make('h2','Attendance Sync Calendar'),make('p',`${context.year} · Class ${context.className} · ${context.section} · ${term}`),make('p','विद्यालय खुलेका वास्तविक AD मिति YYYY-MM-DD (प्रति लाइन एक) प्रत्येक IEMIS column का लागि राख्नुहोस्। बिदाका दिन नराख्नुहोस्। यो सूची यही Browser मा मात्र सुरक्षित हुन्छ।'));
- const inputs=columns.map(col=>{const label=make('label',col.label);label.style.display='block';const field=make('textarea');field.rows=4;field.placeholder='2026-09-01\n2026-09-02';field.style.width='100%';label.append(field);panel.append(label);return field});
+ const inputs=columns.map(col=>{const label=make('label',col.label);label.style.display='block';const field=make('textarea');field.rows=4;field.placeholder='2026-09-01\n2026-09-02';field.style.cssText='width:100%;box-sizing:border-box;font-size:16px;min-height:88px;';label.append(field);panel.append(label);return field});
  const confirmation=make('label');const box=make('input');box.type='checkbox';confirmation.append(box,document.createTextNode(' यी विद्यालयका प्रमाणित वास्तविक खुला दिन हुन्।'));panel.append(confirmation);
- const status=make('p'),save=make('button','Save Calendar'),close=make('button','Close');save.type=close.type='button';panel.append(status,save,close);
+ const status=make('p'),save=make('button','Save Calendar'),close=make('button','Close');save.type=close.type='button';for(const b of [save,close])b.style.minHeight='44px';panel.append(status,save,close);
  close.onclick=()=>panel.remove();
- save.onclick=async()=>{if(!box.checked){status.textContent='पहिले वास्तविक दिन प्रमाणित गर्नुहोस्।';return}save.disabled=true;try{await onSave(inputs.map(e=>e.value.trim().split(/[\s,;]+/).filter(Boolean)));status.textContent='Calendar सुरक्षित भयो। IEMIS मा फर्केर Fetch SMSS Attendance थिच्नुहोस्।';save.remove();}catch(e){status.textContent=String(e.message||e);save.disabled=false}};
+ save.onclick=async()=>{if(!box.checked){status.textContent='पहिले वास्तविक दिन प्रमाणित गर्नुहोस्।';return}save.disabled=true;try{await onSave(inputs.map(e=>e.value.trim().split(/[\s,;]+/).filter(Boolean)));status.textContent='Calendar सुरक्षित भयो। Close गरी आफूले प्रयोग गरेको Mobile वा Desktop Importer बाट फेरि Fetch गर्नुहोस्।';save.remove();}catch(e){status.textContent=String(e.message||e);save.disabled=false}};
  (document.body||document.documentElement).append(panel);
 }

@@ -1,4 +1,4 @@
-import {attendanceModule} from './iemis-direct-attendance.js?v=20261127-sync-r141';
+import {attendanceModule} from './iemis-direct-attendance.js?v=20261208-mobile-calendar';
 // V46 single-school saved marks, no writes or draft/UI state reads.
 export function createV46DirectReader({getWorkspace,T,examTermKey,subjectLabel,optionalSlot,studentOptional}){
  const termKeys={first:'first',second:'second',third:'third',final:'annual'};
