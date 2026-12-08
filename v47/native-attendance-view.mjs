@@ -9,6 +9,10 @@ export function mountNativeAttendance({host,connection,member,isCurrent,navigate
  const filters=document.createElement('div');filters.className='attendance-filters';
  date.closest('label').before(filters);filters.append(klass.closest('label'),date.closest('label'));
  root.getElementById('rosterLoad').textContent='Show Students';
+ const rosterHeader=root.getElementById('rosterRows').closest('table').querySelector('thead tr');
+ const savedHeader=document.createElement('th');savedHeader.textContent='Saved status';savedHeader.scope='col';rosterHeader.insertBefore(savedHeader,rosterHeader.lastElementChild);
+ rosterHeader.lastElementChild.textContent='New selection';
+ const savedHint=document.createElement('p');savedHint.textContent='Saved status देखिएका अभिलेखमा आधारित छ। नयाँ छनोट Save गरेपछि मात्र परिवर्तन हुन्छ। Not loaded भए Show attendance / Load more बाट जाँच्नुहोस्।';root.getElementById('rosterCount').after(savedHint);
  for(const [id,label] of [['save','Save'],['verifiedSave','Save'],['teacherBulkSave','Save']]){const button=root.getElementById(id);button.title=button.textContent;button.textContent=label;button.setAttribute('aria-label',button.title);}
  style.textContent+=' .attendance-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}.attendance-filters label{min-width:0;margin:0}.attendance-filters select,.attendance-filters input{width:100%;box-sizing:border-box} @media(max-width:360px){.attendance-filters{grid-template-columns:1fr}}';
  let disposed=false,dispose=null;
