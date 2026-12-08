@@ -7,7 +7,7 @@ assert.equal((html.match(/data-page="iemis-importer"/g)||[]).length,1);
 assert.match(html,/mountPortalMobileEntry\(root,\{authorized:\(\)=>window.currentPage==="iemis-mobile"&&rolePageAllowed\("iemis-mobile"\),session:\(\)=>auth.currentUser\}\)/);
 assert.match(html,/return \(\)=>\{nativeReview\(\);manual\(\);mobileSource\(\);mobile\(\);\}/);
 assert.match(html,/if\(page==="iemis-importer"\)return !!auth.currentUser&&isAdmin\(\)&&currentUserRole\?\.active===true/);
-assert.match(sw,/portal-entry\.mjs\?v=16/);
+assert.match(sw,/portal-entry\.mjs\?v=17/);
 const make=()=>new JSDOM('<main id="root"><button id="existing">Desktop Extension</button></main>',{url:PREVIEW_ORIGIN});
 const env=(platform='android',origin=PREVIEW_ORIGIN,available=true)=>({location:{origin},navigator:{userAgent:'Android'},Capacitor:{getPlatform:()=>platform,isNativePlatform:()=>true,isPluginAvailable:()=>available,Plugins:{SmssIemisBrowser:{open:async()=>{opens++}}}}});
 let opens=0;
@@ -37,7 +37,24 @@ assert.match(panel().textContent,/IEMIS Login वा फाराम Read गर
 active=false;const e=new dom.window.MouseEvent('click',{cancelable:true,bubbles:true});assert.equal(a.dispatchEvent(e),false);
 dispose();assert(!panel());
 assert.equal(JSON.parse(readFileSync('android-app/capacitor.config.json','utf8')).server.url,'https://exam-portal-smss-95016.web.app/');
-console.log('PASS: same portal entry, Admin gate, old extension preserved, native preview capability, mobile web fallback, logout and cache.');
+active=true;
+const statusEnv=env(),statusPlugin=statusEnv.Capacitor.Plugins.SmssIemisBrowser;
+statusPlugin.getFillCapability=async()=>({enabled:true,qaOnly:true});
+statusPlugin.fillReviewedMarks=async()=>{throw Error('Status must not call Fill');};
+dispose=mountPortalMobileEntry(root,{...opts,env:statusEnv});
+await new Promise(r=>setImmediate(r));
+assert.match(panel().textContent,/Native Marks Review/);
+assert.match(panel().textContent,/Save IEMIS मै/);
+assert.doesNotMatch(panel().textContent,/अझै बन्द/);
+await panel().querySelector('button').onclick();
+assert.match(panel().textContent,/Fill परीक्षणका लागि Native Marks Review/);
+dispose();
+statusPlugin.getFillCapability=async()=>({enabled:true,qaOnly:false});
+dispose=mountPortalMobileEntry(root,{...opts,env:statusEnv});
+await new Promise(r=>setImmediate(r));
+assert.match(panel().textContent,/अझै बन्द/);
+dispose();
+console.log('PASS: same portal entry, Admin gate, old extension preserved, native preview capability, mobile web fallback, truthful capability status, logout and cache.');
 
 import {createPortalSession} from '../mobile-iemis-connector/portal-session.mjs';
 assert.match(html,/__SMSS_IEMIS_MOBILE_SESSION_V1__/);
@@ -224,7 +241,7 @@ assert.equal(useMobileWorkspace({location:{origin:PREVIEW_ORIGIN},navigator:{use
 assert.equal(useMobileWorkspace({location:{origin:'https://exam-portal-smss-95016.web.app'},navigator:{userAgent:'iPhone'}}),false);
 assert.match(html,/if\(page==="iemis-importer"\)return document.getElementById\("inlineIemisRoot"\)&&!document.getElementById\("mobileIemisRoot"\)\?mountV46DesktopImporter\(\):\(\)=>\{\}/);
 assert.match(html,/manual-workbook\.mjs\?v=12/);
-assert.match(html,/portal-entry\.mjs\?v=16/);
+assert.match(html,/portal-entry\.mjs\?v=17/);
 console.log('PASS: isolated mobile-only workspace, desktop preservation, new cache-busting imports.');
 
 import {fetchMobileSavedSource,mountMobileSavedExport} from '../mobile-iemis-connector/manual-workbook.mjs';
