@@ -28,6 +28,7 @@ import {mountNativePrimaryAssessment} from './native-primary-assessment-view.mjs
 import {mountNativeRawDiagnostics} from './native-raw-diagnostics-view.mjs';
 import {mountNativeSchoolArchive} from './native-school-archive-view.mjs';
 import {mountNativeSchoolAdmin} from './native-school-admin-view.mjs';
+import {installNativeAcademicPresentation} from './native-academic-presentation.mjs';
 const NATIVE_ROUTES=new Map([['./school-admin.html',mountNativeSchoolAdmin],['./school-archive.html',mountNativeSchoolArchive],['./marks-preview.html',mountNativeRawDiagnostics],['./ledger-exceptions.html',mountNativeRawDiagnostics],['./computer-marks.html',mountNativeRawDiagnostics],['./primary-assessment.html',mountNativePrimaryAssessment],['./records.html',mountNativeReviewWorkspace],['./question-paper.html',mountNativeReviewWorkspace],['./teacher-draft-review.html',mountNativeReviewWorkspace],['./staff.html',mountNativeStaff],['./subjects.html',mountNativeSubjectWorkspace],['./assignments.html',mountNativeSubjectWorkspace],['./mark-ledger.html',mountNativeGradeReport],['./mark-entry-ledger.html',mountNativeGradeReport],['./grade-ledger.html',mountNativeGradeReport],['./grade-sheet.html',mountNativeGradeReport],['./attendance.html',mountNativeAttendance],['./exams.html',mountNativeExams],['./report-preview.html',mountNativeReportView],['./school-settings.html',mountNativeSchoolProfile],['./students.html',mountNativeStudents],['./marks-entry.html',mountNativeMarksEntry],['./teacher-assigned-class.html',mountNativeTeacherAssignedClass]].map(([path,mount])=>[new URL(path,location.href).pathname,mount]));
 const $=id=>document.getElementById(id);
 function setMobileMenu(open){
@@ -213,6 +214,9 @@ function showWorkspace(destination,link,member,{authorization}={}){
    }
    try{selected.click();}finally{classNavigationHints.delete(selected);reportNavigationHints.delete(selected);}
   }});
+  const disposeNative=workspaceNativeDispose,disposePresentation=installNativeAcademicPresentation({host,pathname:destination.pathname});
+  const close=()=>{disposePresentation();disposeNative?.()};
+  close.mayLeave=()=>disposeNative?.mayLeave?.()!==false;workspaceNativeDispose=close;
   $('moduleWorkspaceStatus').textContent='';
   window.scrollTo(0,0);return;
  }
@@ -422,7 +426,7 @@ function lock(){
  $('dashboardRole').textContent=signedIn?roleLabel:'';
  $('dashboardBuild').textContent=signedIn?$('portalBuild').textContent.replace(/^Build\s*/i,'· '):'';
  for(const tile of document.querySelectorAll('.quick-action[href="./marks-entry.html"]')){const state=tile.querySelector('.tile-state');if(state)state.textContent=verified?.role==='teacher'?'Assigned Class / Draft':verified?.role==='viewer'?'Read-only':'Class Draft / Review';tile.setAttribute('aria-label',verified?.role==='teacher'?'Marks Entry (Assigned Class Draft)':verified?.role==='viewer'?'Marks Entry (Read-only)':'Marks Entry (Class Draft / Review)');}
- $('sidebarMarksEntry').textContent=verified?.role==='teacher'?'Assigned Class Marks — Draft':verified?.role==='viewer'?'Marks Entry — Read-only':'Marks Entry — Class Draft / Review';
+ $('sidebarMarksEntry').textContent=verified?.role==='teacher'?'Marks Entry — Assigned Class':verified?.role==='viewer'?'Marks Entry — Read-only':'Marks Entry';
  const displayName=auth?.currentUser?.uid===verified?.uid&&typeof auth?.currentUser?.displayName==='string'?auth.currentUser.displayName.trim().slice(0,100):'';
  $('dashboardGreeting').textContent=signedIn?'नमस्ते '+(displayName||roleLabel)+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।':'';
  $('dashboardWelcome').textContent='Welcome to Exam Management Portal';

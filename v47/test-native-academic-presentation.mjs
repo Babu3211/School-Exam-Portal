@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {nativeAcademicRoute,NATIVE_ACADEMIC_ROUTES} from './native-academic-presentation.mjs';
+const source=readFileSync(new URL('./dashboard-console.mjs',import.meta.url),'utf8');
+const routeLine=source.split('\n').find(l=>l.startsWith('const NATIVE_ROUTES='));
+const routes=[...routeLine.matchAll(/\['\.\/([^']+)\.html',mount/g)].map(m=>m[1]);
+assert.deepEqual([...routes].sort(),[...NATIVE_ACADEMIC_ROUTES].sort());
+assert.equal(new Set(routes).size,23);
+for(const route of routes)assert.equal(nativeAcademicRoute('/'+route+'.html'),route);
+for(const route of ['/accounting/dashboard-preview.html','/accounting/salary-setup-preview.html','/admin.html','/index.html','/marks-entry.mjs'])assert.equal(nativeAcademicRoute(route),null);
+assert.match(source,/close\.mayLeave=\(\)=>disposeNative\?\.mayLeave\?\.\(\)!==false/);
+console.log('PASS all 23 native route coverage, finance excluded, native close guard retained');

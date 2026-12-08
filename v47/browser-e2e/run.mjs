@@ -1811,6 +1811,8 @@ try{
     assert.equal(await marks.locator('#v46GridLoad').isVisible(),true);
     assert.equal(await marks.locator('#settingsCreateArea').isVisible(),false);
     assert.equal(await marks.locator('#academicWorkspaceTitle').textContent(),'Marks Entry');
+    assert.equal(await marks.locator('#nativeAcademicPresentation').count(),1);
+    assert.equal(await marks.locator('#v46GridSave').getAttribute('data-native-save'),'');
     assert.equal(await marks.locator('#inactiveAcademicControls').isVisible(),false);
     assert.equal(await marks.locator('#inactiveAcademicControls').getAttribute('inert'),'');
     assert.equal(await marks.locator('#theory').isVisible(),false);
@@ -2315,6 +2317,7 @@ try{
       assert.deepEqual(paint,{route,hidden:true,printDisabled:true,exportDisabled:true});
       const view=page.locator('#nativeGradeReport');
       await view.locator('#reportArea').waitFor({state:'visible'});
+      assert.equal(await view.locator('#nativeAcademicPresentation').count(),1);
       assert.equal(await view.locator('#load').isVisible(),true);
       assert.equal(await view.locator('#historicalReference').isVisible(),false);
       assert.equal(await view.locator('#reportSource').isVisible(),false);
@@ -2413,6 +2416,8 @@ try{
        await settings.locator('#work').waitFor({state:'visible'});
        assert.equal(await settings.locator('#schoolClass').inputValue(),'2');
        assert.equal(await settings.locator('#academicWorkspaceTitle').textContent(),'Assessment Settings');
+       assert.equal(await settings.locator('#createExamSettings').textContent(),'Save');
+       assert.equal(await settings.locator('#nativeAcademicPresentation').count(),1);
        assert.equal(await settings.locator('#classSaveArea').isVisible(),false);
        assert.equal(await settings.locator('#loadClassMarks').isVisible(),false);
        assert.equal(await settings.locator('#settingsCreateArea').isVisible(),true);

@@ -38,6 +38,7 @@ jobs:
           node v47/test-dashboard-access.mjs
           node v47/test-assessment-date-2083.mjs
           node v47/test-legacy-attendance-history.mjs
+          node v47/test-native-academic-presentation.mjs
       - name: Verify physical grade-sheet print layout using synthetic records
         run: node v47/browser-e2e/grade-sheet-print.mjs
       - name: Verify isolated V47 workbook to native IEMIS form fill

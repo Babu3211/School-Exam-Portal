@@ -27,7 +27,10 @@ export function arrangeNativeMarksWorkspace(root,{settingsMode=false,admin=false
  const hint=doc.createElement('p');hint.className='marks-hint';
  hint.textContent=settingsMode?'कक्षा, Term र विषय छान्नुहोस्। Settings जाँच वा सिर्जना गर्नुहोस्।':'कक्षा, Term र विषय छान्नुहोस्, Show Students थिच्नुहोस्। सबै विद्यार्थीको अङ्क जाँचेर Draft Save गर्नुहोस्। आधिकारिक प्रकाशन बन्द छ।';
  $('loadSubjects').textContent='Load Subjects';
- $('loadSetupSubjects').textContent='Load Subjects for Settings';
+ $('loadSetupSubjects').textContent='Load Subjects';
+ $('createExamSettings').title='Create new subject exam settings (cannot overwrite)';
+ $('createExamSettings').setAttribute('aria-label','Create new subject exam settings (cannot overwrite)');
+ $('createExamSettings').textContent='Save';
  $('loadClassMarks').textContent='Show Students';
  $('inspectClassMarks').textContent='Check All Marks';
  $('saveClassDraft').textContent='Save';$('saveClassDraft').title='Save complete subject draft (not published)';
