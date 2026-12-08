@@ -41,7 +41,10 @@ assert.ok(helper.indexOf('await transaction.get(target.ref)')<helper.indexOf('tr
 // Assigning onchange twice silently overrides the earlier safety handler.
 assert.equal((js.match(/\$\('subjectId'\)\.onchange=/g)??[]).length,1);
 assert.match(js,/\$\('subjectId'\)\.onchange=\(\)=>\{optionRequest\+\+;invalidateClassMarks\(\);clearSubjectSettingsEditor\(\);lock\(false\)\}/);
-assert.match(js,/if\(collection==='subjects'\)\{invalidateClassMarks\(\);clearSubjectSettingsEditor\(\)\}/);
+// Native unsaved-mark protection must precede invalidation; standalone behavior remains unchanged.
+assert.match(js,/if\(collection==='subjects'\)\{if\(connection&&!canDiscardLocalMarks\(\)\)return;invalidateClassMarks\(\);clearSubjectSettingsEditor\(\)\}/);
+assert.match(js,/const canDiscardLocalMarks=\(\)=>!busy&&\(!hasLocalMarkEdits\(\)\|\|window\.confirm/);
+assert.match(js,/if\(connection\)for\(const id of Object\.keys\(markFilterKeys\)\)\$\(id\)\.addEventListener\('change',guardLocalMarkFilter,true\)/);
 assert.match(js,/function clearSubjectSettingsEditor\(\)\{\$\('primaryAchievementCount'\)\.value='';clearLegacySettingsEditor\(\);\$\('newSettingsComponents'\)\.value='';/);
 
 assert.match(html,/id="legacyTermCoverage"/);
