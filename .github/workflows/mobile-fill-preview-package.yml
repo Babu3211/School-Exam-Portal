@@ -4,6 +4,11 @@ on:
     branches: [qa/v46-mobile-native-fill]
     paths:
       - '.github/workflows/mobile-fill-preview-package.yml'
+      - 'index.html'
+      - 'sw.js'
+      - 'mobile-iemis-connector/portal-entry.mjs'
+      - 'mobile-iemis-connector/capture-review.mjs'
+      - 'mobile-iemis-connector/mobile-fill-handoff.mjs'
 permissions:
   contents: read
 jobs:

@@ -39,6 +39,8 @@ test_target.add_file_references([test_group.new_file('IemisRuntimeTests.swift'),
 [ref,observer_ref].each { |file| test_target.resources_build_phase.add_file_reference(file) }
 test_target.build_configurations.each do |config|
   config.build_settings['PRODUCT_BUNDLE_IDENTIFIER']='com.smss.examportal.iemispreview.runtimeTests'
+  config.build_settings['PRODUCT_NAME']='IemisRuntimeTests'
+  config.build_settings['EXECUTABLE_NAME']='IemisRuntimeTests'
   config.build_settings['GENERATE_INFOPLIST_FILE']='YES'
   config.build_settings['SWIFT_VERSION']='5.0'
   config.build_settings['CODE_SIGNING_ALLOWED']='NO'
