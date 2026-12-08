@@ -1,3 +1,4 @@
+# 2026-12-08: refresh current merged candidate's read-only quota evidence via existing push trigger.
 name: V47 billing and observed Firestore usage (read only)
 on:
   push:
