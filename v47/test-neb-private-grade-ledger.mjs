@@ -53,7 +53,12 @@ for(const schoolId of ['11111001','22222002'])for(const classNo of ['11','12']){
  const reg=['School ID\tClass\tStudent ID\tSubject ID\tCredit Type',...[[ 's1','math'],['s2','robotics'],['s3','math']].map(([s,id])=>[schoolId,classNo,s,id,'regular'].join('\t'))].join('\n');
  const cred=['School ID\tClass\tSubject ID\tTH Credit\tIN Credit',...[ 'math','robotics'].map(id=>[schoolId,classNo,id,'3.75','1.25'].join('\t'))].join('\n');
  const candidate=annualReview.reviewCredits(reg,cred);assert.equal(candidate.matches,true);assert.equal(candidate.registrationAuthenticated,false);assert.equal(candidate.officialGpa,null);assert.ok(Math.abs(candidate.students[0].candidateGpa-1.7)<1e-9);assert.equal(candidate.students[1].candidateGpa,null);assert.equal(candidate.students[2].candidateGpa,null);
- assert.equal(annualReview.reviewCredits(reg.replace('s1\tmath','s1\trobotics'),cred).matches,false);
+ assert.deepEqual(candidate.detailRows.find(row=>row[0]==='s1'),['s1','math','math',3.75,'D',1.6,1.25,'C',2,5,1.7,'D/C minimum met']);
+ assert.equal(candidate.detailRows.find(row=>row[0]==='s2')[10],'—');assert.equal(candidate.detailRows.some(row=>row[0]==='s3'),false);
+ const summaryXml=await candidate.reviewExcel().text(),detailsXml=await candidate.detailExcel().text();
+ assert.match(summaryXml,/PRIVATE NEB GPA REVIEW — NOT OFFICIAL/);assert.match(summaryXml,/Candidate GPA \(unrounded\)/);assert.match(detailsXml,/TH Credit/);assert.match(detailsXml,/Weighted Point/);assert.match(summaryXml,/Absent or missing marks/);
+ const mismatch=annualReview.reviewCredits(reg.replace('s1\tmath','s1\trobotics'),cred);assert.equal(mismatch.matches,false);assert.equal(mismatch.reviewExcel,undefined);
+
  assert.throws(()=>annualReview.reviewCredits(reg,cred.replace('3.75','4')),/equal saved/);
  assert.throws(()=>annualReview.reviewCredits(reg+'\n'+[schoolId,classNo,'s1','math','regular'].join('\t'),cred),/duplicate/);
  assert.equal(annualReview.reviewCredits(reg.replace('s1\tmath\tregular','s1\tmath\textra'),cred).students[0].candidateGpa,null);
