@@ -13,7 +13,7 @@ import {loadSparkCommittedReport} from './spark-committed-report.mjs';
 import {loadSparkDraftReport} from './spark-draft-report.mjs';
 import {loadCommittedReportPreview} from './committed-report-client.mjs';
 import {legacyGradePreviewExcel} from './legacy-grade-report-preview.mjs';
-export function mountGradeReport({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,mode=document.documentElement.dataset.report,isCurrent=()=>true}={}){
+export function mountGradeReport({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,mode=document.documentElement.dataset.report,isCurrent=()=>true,initialFilters=null}={}){
 let disposed=false,unsubscribe=null,connecting=false;
 const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id),status=s=>{if(active())$('message').textContent=s};
@@ -27,6 +27,9 @@ const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db
 const pairSelect=$('terminalSecondStudent');
 // Every ledger uses the separate upper-secondary private NEB source.
 for(const klass of ['11','12'])if(!Array.from($('schoolClass').options).some(o=>o.value===klass))$('schoolClass').append(new Option('Class '+klass,klass));
+// A report-tab filter is only a display preference; never inherit a source, result or authorization.
+if(/^(?:[1-9]|1[012])$/.test(initialFilters?.classId??'')&&Array.from($('schoolClass').options).some(o=>o.value===initialFilters.classId))$('schoolClass').value=initialFilters.classId;
+if(['1st','2nd','3rd','final'].includes(initialFilters?.term)&&Array.from($('term').options).some(o=>o.value===initialFilters.term))$('term').value=initialFilters.term;
 const nebOption=new Option('NEB Term — Private Component Review (Admin)','nebPrivateDraft');nebOption.disabled=true;$('reportSource').append(nebOption);
 const isUpperSecondary=()=>['11','12'].includes($('schoolClass').value);
 function refreshNebSource(){const select=$('reportSource'),o=select.querySelector('option[value="nebPrivateDraft"]');if(o)o.disabled=actor?.role!=='school_admin'||!isUpperSecondary()||!['1st','2nd','3rd','final'].includes($('term').value);
