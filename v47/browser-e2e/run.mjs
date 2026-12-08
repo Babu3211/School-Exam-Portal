@@ -2240,6 +2240,16 @@ try{
        page.once('dialog',d=>d.accept());await sa.locator('#saSave').click();
        await sa.locator('#saSaved').filter({hasText:'Saved: present'}).waitFor({state:'visible'});
        assert.equal((await subjectDoc.get()).data().revision,2);
+       await sa.locator('#saPageLoad').click();
+       const row=sa.locator('#saPageRows tr[data-student-id="s1"]');
+       await row.waitFor({state:'visible'});
+       assert.match(await row.textContent(),/present/);
+       await row.locator('select').selectOption('absent');
+       await row.locator('input').fill('Class page correction');
+       page.once('dialog',d=>d.accept());await sa.locator('#saPageSave').click();
+       await sa.locator('#saPageMessage').filter({hasText:'1 विद्यार्थी सुरक्षित भए'}).waitFor({state:'visible'});
+       assert.equal((await subjectDoc.get()).data().revision,3);
+       assert.equal((await subjectDoc.get()).data().remark,'Class page correction');
       }else assert.equal(await sa.locator('#saStatus').isDisabled(),true);
       assert.deepEqual((await dailyDoc.get()).data(),previousDaily);
      }finally{if(previousSubject)await subjectDoc.set(previousSubject);else await subjectDoc.delete();}
