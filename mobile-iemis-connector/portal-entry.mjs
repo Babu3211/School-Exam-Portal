@@ -15,9 +15,9 @@ export function mobileCapability(env){
 // Only the exact isolated preview may replace the desktop workspace.
 // Desktop browsers and production keep their existing extension controls.
 export function useMobileWorkspace(env,selected=false){return env?.location?.origin===PREVIEW_ORIGIN&&(selected||mobileCapability(env).kind!=='desktop');}
-export function mountPortalMobileEntry(root,{authorized,session,env=root?.ownerDocument?.defaultView}){
+export function mountPortalMobileEntry(root,{authorized,session,env=root?.ownerDocument?.defaultView,manualOnly=false}){
  if(!root||!authorized())return ()=>{};
- const owner=session(),d=root.ownerDocument,cap=mobileCapability(env);
+ const owner=session(),d=root.ownerDocument,cap=manualOnly?{kind:"mobile-web"}:mobileCapability(env);
  root.setAttribute('data-smss-mobile-workspace','');d.body.classList.add('smss-mobile-importer-active');
  const alive=()=>!disposed&&root.isConnected&&authorized()&&session()===owner;
  let disposed=false,busy=false;

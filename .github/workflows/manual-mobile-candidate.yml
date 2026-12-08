@@ -1,0 +1,23 @@
+name: V46 manual mobile candidate local verification (no deployment)
+on:
+  push:
+    branches: [qa/v46-manual-mobile-release-candidate]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  manual:
+    if: github.ref == 'refs/heads/qa/v46-manual-mobile-release-candidate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
+      - run: node scripts/test-mobile-manual-only-candidate.mjs
+      - run: node scripts/test-iemis-transfer.mjs
+      - run: node scripts/test-iemis-direct-saved-marks.mjs
+      - run: node scripts/test-iemis-direct-primary.mjs
+      - run: node scripts/test-iemis-direct-attendance.mjs
