@@ -19,6 +19,6 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
-      - name: Install Chromium only for Android browser acceptance
-        run: npx playwright install --with-deps chromium
+      - name: Install Chromium and WebKit for mobile browser-engine acceptance
+        run: npx playwright install --with-deps chromium webkit
       - run: node scripts/test-manual-mobile-browser.mjs
