@@ -30,7 +30,7 @@ try{
  try{
   const release=await getJson('projects/'+projectId+'/releases/cloud.firestore');
   if(!release.rulesetName?.startsWith('projects/'+projectId+'/rulesets/'))throw Error('Unexpected ruleset path');
-  if(preflight)console.log('Previous V47 ruleset for rollback: '+release.rulesetName);
+  if(preflight||rulesOnly)console.log('Previous V47 ruleset for rollback: '+release.rulesetName);
   const ruleset=await getJson(release.rulesetName);
   const current=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8').replace(/\r\n/g,'\n').trim();
   const sources=ruleset.source?.files??[];
