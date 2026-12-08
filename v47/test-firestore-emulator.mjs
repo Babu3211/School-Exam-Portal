@@ -8,6 +8,7 @@ import {loadAssignedPrimarySubjects,loadPrimaryTeacherWorksheet,loadAdminAssessm
 import {loadSparkCommittedReport} from './spark-committed-report.mjs';
 import {loadSparkDraftReport} from './spark-draft-report.mjs';
 import {saveTeacherClassAttendance} from './teacher-class-attendance.mjs';
+import {saveSubjectAttendance} from './subject-attendance-service.mjs';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import {readFileSync} from 'node:fs';
 import {doc,getDoc,setDoc,updateDoc,deleteDoc,deleteField,collection,getDocs,serverTimestamp,runTransaction,getDocFromServer,getDocsFromServer,query,where,orderBy,limit,startAfter} from 'firebase/firestore';
@@ -40,6 +41,36 @@ try{
   await setDoc(doc(admin,'schools','12345678','members','forged_user'),{uid:'someone_else',schoolId:'12345678',role:'viewer',active:true});
  });
  const viewer=db('viewer_12345678'),teacher=db('teacher_12345678'),admin=db('admin_12345678'),superDb=db('root_super');
+ // Isolated subject attendance: never alters existing daily records.
+ const saSid='12345678',saDate='2026-11-18';
+ const saRef=(f,sid=saSid)=>doc(f,'schools',sid,'subject_attendance','10','subjects','math','days',saDate,'students','student_1');
+ const saInput={classId:'10',subjectId:'math',date:saDate,studentId:'student_1',status:'leave',remark:'Approved leave',expectedRevision:0};
+ const saActor=(uid,role)=>({uid,role,schoolId:saSid,active:true});
+ const saArgs={db:admin,api:{doc,runTransaction},actor:saActor('admin_'+saSid,'school_admin'),schoolId:saSid,input:saInput,assertCurrent:()=>{}};
+ const dailyBefore=(await getDoc(attendance(admin,saSid))).data();
+ await assertSucceeds(saveSubjectAttendance(saArgs));
+ assert.equal((await getDoc(saRef(viewer))).data().status,'leave');
+ await assert.rejects(saveSubjectAttendance(saArgs),/revision changed/);
+ const saTeacherArgs={...saArgs,db:teacher,actor:saActor('teacher_'+saSid,'teacher'),input:{...saInput,status:'present',remark:'',expectedRevision:1}};
+ await assertFails(saveSubjectAttendance(saTeacherArgs));
+ await env.withSecurityRulesDisabled(async ctx=>{
+  await setDoc(doc(ctx.firestore(),'schools',saSid,'teacher_assignments',saSid+':teacher_'+saSid+':10:math'),{schoolId:saSid,uid:'teacher_'+saSid,classId:'10',subjectId:'math',active:true});
+ });
+ await assertSucceeds(saveSubjectAttendance(saTeacherArgs));
+ const saSaved=(await getDoc(saRef(admin))).data();
+ assert.equal(saSaved.status,'present');assert.equal(saSaved.revision,2);
+ await assertFails(updateDoc(saRef(viewer),{status:'absent',revision:3,updatedBy:'viewer_'+saSid}));
+ await assertFails(updateDoc(saRef(teacher),{classId:'9',revision:3}));
+ await assertFails(updateDoc(saRef(admin),{status:'unknown',revision:3}));
+ await assertFails(getDoc(saRef(db('admin_87654321'))));
+ await assertFails(deleteDoc(saRef(admin)));
+ assert.deepEqual((await getDoc(attendance(admin,saSid))).data(),dailyBefore);
+ // Restore the original fixture's unassigned teacher state for later regression checks.
+ await env.withSecurityRulesDisabled(async ctx=>{
+  await deleteDoc(doc(ctx.firestore(),'schools',saSid,'teacher_assignments',saSid+':teacher_'+saSid+':10:math'));
+  await deleteDoc(saRef(ctx.firestore()));
+ });
+ console.log('PASS subject attendance isolated from daily, Leave, assigned teacher, stale revision, Viewer and tenant denial');
  // Activity telemetry is a narrow self-only exception, not academic permission.
  const activity=(db,sid,uid)=>doc(db,'schools',sid,'dashboard_activity',uid);
  const activityPayload=(sid,uid)=>({schoolId:sid,uid,lastSeen:serverTimestamp()});
