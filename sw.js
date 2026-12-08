@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smss-pwa-v171-native-fill-qa1';
+const CACHE_NAME = 'smss-pwa-v171-native-fill-qa2';
 const APP_SHELL = [
   './',
   './index.html',
