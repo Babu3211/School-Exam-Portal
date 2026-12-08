@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {chromium,webkit,devices} from 'playwright';
-const origin='https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app';
+const origin=process.env.SMSS_FIXTURE_PRODUCTION==='1'?'https://exam-portal-smss-95016.web.app':'https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app';
 const html=await readFile('index.html','utf8');
 const desktop=JSON.parse(html.match(/^if\(p==="iemis-importer"\)h=head\(.*?\)\+(".*");$/m)[1]);
 const fixture='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:8px;font:16px system-ui}main{min-width:0}.panel{padding:8px;border:1px solid #aaa;margin:8px 0;box-sizing:border-box}table{border-collapse:collapse}td,th{padding:5px;white-space:nowrap}</style></head><body><header class="top" style="background:#6259ca;display:flex"><div class="topwelcome"><h1>Marks Importer Mobile</h1></div><div class="topright" style="display:flex;white-space:nowrap"><span id="smssVersionBadge">SMSS Exam Portal · V46</span><span id="topUserName">Fictional Administrator With A Long Name</span></div></header><button id="mobile">Mobile</button><button id="desktop">Desktop</button><button id="logout">Logout</button><main id="view"></main><script type="module" src="/browser-smoke-fixture.mjs"></script></body></html>';
