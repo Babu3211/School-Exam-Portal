@@ -1,3 +1,4 @@
+# Refresh existing read-only Rules fingerprint and rollback reference after merged academic candidate.
 name: V47 live access and legacy school migration preflight (read only)
 on:
   workflow_dispatch:
