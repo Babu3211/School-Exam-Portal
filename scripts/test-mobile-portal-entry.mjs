@@ -5,7 +5,7 @@ import {mountPortalMobileEntry,mobileCapability,useMobileWorkspace,PREVIEW_ORIGI
 const html=readFileSync('index.html','utf8'),sw=readFileSync('sw.js','utf8');
 assert.equal((html.match(/data-page="iemis-importer"/g)||[]).length,1);
 assert.match(html,/mountPortalMobileEntry\(root,\{authorized:\(\)=>window.currentPage==="iemis-mobile"&&rolePageAllowed\("iemis-mobile"\),session:\(\)=>auth.currentUser\}\)/);
-assert.match(html,/return \(\)=>\{manual\(\);mobileSource\(\);mobile\(\);\}/);
+assert.match(html,/return \(\)=>\{nativeReview\(\);manual\(\);mobileSource\(\);mobile\(\);\}/);
 assert.match(html,/if\(page==="iemis-importer"\)return !!auth.currentUser&&isAdmin\(\)&&currentUserRole\?\.active===true/);
 assert.match(sw,/portal-entry\.mjs\?v=16/);
 const make=()=>new JSDOM('<main id="root"><button id="existing">Desktop Extension</button></main>',{url:PREVIEW_ORIGIN});
@@ -142,6 +142,41 @@ assert(testBtn.disabled);assert(!nativePanel.querySelector('table'));
 await captureBtn.onclick();assert(!testBtn.disabled);
 clearBtn.onclick();assert(!nativePanel.querySelector('table'));assert(captureBtn.disabled);stopNative();assert(!nativeRoot.querySelector('[aria-label="Native Marks Review Pilot"]'));
 console.log('PASS: native capture snapshot, matching school, same Admin, saved-only preview, stale mark guard, no live writes and same portal cleanup.');
+
+// Exercise the new Send button with fictional records and a mock native plugin.
+const qaDom=make(),qaRoot=qaDom.window.document.querySelector('#root');
+let sent=0,qaCapability=true,qaReply={filled:true,saved:false};
+const qaEnv={...env(),addEventListener:()=>{},removeEventListener:()=>{}};
+const qaNative=qaEnv.Capacitor.Plugins.SmssIemisBrowser;
+qaNative.capture=async()=>({snapshotOnly:true,grid:structuredClone(nativeGrid)});
+qaNative.getFillCapability=async()=>({enabled:qaCapability,qaOnly:true});
+qaNative.fillReviewedMarks=async args=>{
+ assert.equal(args.sessionId,owner.id);
+ assert.equal(args.handoff.request.context.schoolCode,ctx.schoolCode);
+ assert.match(args.handoff.sourceHash,/^[a-f0-9]{64}$/);
+ assert.deepEqual(Object.keys(args).sort(),['handoff','sessionId']);
+ sent++;return qaReply;
+};
+const qaStop=mountNativeCaptureReview(qaRoot,{T,authorized:()=>true,user:()=>user,session:async()=>currentOwner,readSaved:reader,env:qaEnv});
+await new Promise(resolve=>setImmediate(resolve));
+const qaPanel=qaRoot.querySelector('[aria-label="Native Marks Review Pilot"]');
+const [qaCapture,,,qaSend]=qaPanel.querySelectorAll('button');
+const qaConsent=qaPanel.querySelector('input');assert(qaSend.disabled);
+qaConsent.checked=true;qaConsent.onchange();
+await qaCapture.onclick();assert(!qaSend.disabled);
+await qaSend.onclick();assert.equal(sent,1);assert(qaSend.disabled);assert.match(qaPanel.textContent,/Native Fill reported complete/);
+await qaCapture.onclick();source.rows[0][4]='5';await qaSend.onclick();assert.equal(sent,1);assert(qaSend.disabled);source.rows[0][4]='4';
+await qaCapture.onclick();currentOwner={...owner,id:'other'};await qaSend.onclick();assert.equal(sent,1);assert(qaSend.disabled);currentOwner=owner;
+await qaCapture.onclick();qaReply={filled:false,saved:false};await qaSend.onclick();assert.equal(sent,2);assert(qaSend.disabled);assert.match(qaPanel.textContent,/Fill not verified/);
+qaStop();
+qaCapability=false;
+const noFillStop=mountNativeCaptureReview(qaRoot,{T,authorized:()=>true,user:()=>user,session:async()=>currentOwner,readSaved:reader,env:qaEnv});
+await new Promise(resolve=>setImmediate(resolve));
+const noFillPanel=qaRoot.querySelector('[aria-label="Native Marks Review Pilot"]');
+const noFillConsent=noFillPanel.querySelector('input');noFillConsent.checked=true;noFillConsent.onchange();
+const [noFillCapture,,,noFillSend]=noFillPanel.querySelectorAll('button');
+await noFillCapture.onclick();assert(noFillSend.disabled);noFillStop();
+console.log('PASS: native Send capability, reviewed hash-only handoff, stale saved data, changed login and failed Fill rejection (mock only).');
 
 import {reviewCapturedForm} from '../mobile-iemis-connector/capture-review.mjs';
 function specialGrid(mode,context,columns,values){

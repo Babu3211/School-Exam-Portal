@@ -40,3 +40,17 @@ f=fixture();const stale=structuredClone(packet);stale.source.rows[0][4]='9';awai
 value='9';await assert.rejects(prepareMobileFill(args),/Review changed/);value='8';
 active=false;await assert.rejects(prepareMobileFill(args),/Login/);
 console.log('PASS: mobile candidate bundled DOM writer, reviewed saved-only handoff, exact origin, stale source/target, explicit confirmation and zero Save submissions');
+
+import {buildMobileRefreshSource} from '../mobile-iemis-connector/build-mobile-refresh.mjs';
+const portalDom=new JSDOM('',{url:'https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app/',runScripts:'outside-only'});
+const refresh=vm.runInContext(buildMobileRefreshSource(),portalDom.getInternalVMContext());
+active=true;value='8';
+portalDom.window.__SMSS_IEMIS_MOBILE_SESSION_V1__=session;
+portalDom.window.__SMSS_IEMIS_READ_SAVED_V1__=readSaved;
+const fresh=await refresh(draft.handoff,owner.id);
+assert.equal(fresh.confirmed,true);assert.equal(fresh.source.rows[0][4],'8');
+active=false;await assert.rejects(refresh(draft.handoff,owner.id),/session changed/);active=true;
+await assert.rejects(refresh(draft.handoff,'other'),/session changed/);
+await assert.rejects(refresh(draft.handoff,owner.id,()=>false),/Portal changed/);
+const stopped=fixture();await assert.rejects(stopped.write(observation,packet,()=>false),/Explicit/);assert.equal(stopped.saves(),0);
+console.log('PASS: synthetic native refresh session and cancellation guards');

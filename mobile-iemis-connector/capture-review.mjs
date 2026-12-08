@@ -44,8 +44,8 @@ export function mountNativeCaptureReview(root,{T,authorized,user,session,readSav
  const section=create('section');section.className='panel';section.style.cssText='max-width:100%;min-width:0;overflow-wrap:anywhere;';
  section.setAttribute('aria-label','Native Marks Review Pilot');
  const consent=create('input');consent.type='checkbox';
- const consentLabel=create('label',' I am authorized to review this school’s IEMIS marks in SMSS.');consentLabel.prepend(consent);
- const replace=create('input');replace.type='checkbox';const replaceLabel=create('label',' Review replacing existing values in the snapshot only');replaceLabel.prepend(replace);
+ const consentLabel=create('label',' I am authorized to review and, on a supported test app, fill this school’s IEMIS marks.');consentLabel.prepend(consent);
+ const replace=create('input');replace.type='checkbox';const replaceLabel=create('label',' Allow replacing existing marks in the reviewed Fill');replaceLabel.prepend(replace);
  const btn=t=>{const b=create('button',t);b.type='button';b.className='btn';b.style.minHeight='44px';return b;};
  const capture=btn('Read IEMIS Marks & Fetch SMSS'),test=btn('Test Fill (Snapshot Only)'),clear=btn('Clear Review'),send=btn('Send to IEMIS');
  send.disabled=true;send.title='Native QA Fill requires a supported app and explicit confirmation; Save is manual.';
@@ -102,6 +102,6 @@ export function mountNativeCaptureReview(root,{T,authorized,user,session,readSav
  consent.onchange=replace.onchange=()=>{reset();say('पुनः Capture गर्नुहोस्।');};
  clear.onclick=()=>{reset();consent.checked=false;replace.checked=false;controls();say('स्थानीय Review हटाइयो।');};
  controls();
- if(canFill)Promise.resolve(native.getFillCapability()).then(r=>{if(alive()){fillEnabled=r?.enabled===true&&r?.qaOnly===true;controls();}}).catch(()=>{});
+ if(canFill)Promise.resolve().then(()=>native.getFillCapability()).then(r=>{if(alive()){fillEnabled=r?.enabled===true&&r?.qaOnly===true;controls();}}).catch(()=>{});
  return ()=>{disposed=true;reset();d.removeEventListener('visibilitychange',onHide);env.removeEventListener?.('pagehide',reset);section.remove();};
 }
