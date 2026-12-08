@@ -1,3 +1,4 @@
+import {marksInputSnapshot} from './marks-workspace-leave-guard.mjs';
 import {orderV46SubjectRows} from './v46-subject-order.mjs';
 import {readElectiveSubjectRoster,electiveReviewNotice,selectSubjectDraftRoster,subjectDraftLoadedContext,refreshSubjectDraftRoster} from './elective-roster-display.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
@@ -26,6 +27,7 @@ const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id);
 let auth,authSdk,api,db,actor=null,schoolId=null,epoch=0,selectionEpoch=0,busy=false;
 let draftContext=null,draftInspected=false,draftEpoch=0;
+let savedFormSnapshot=null;
 let attendanceClasses=new Set();
 function setDutyClasses(classes,selected){$('classId').replaceChildren();for(const cls of classes){const option=document.createElement('option');option.value=cls;option.textContent=cls;$('classId').append(option)}if(classes.includes(selected))$('classId').value=selected;}
 
@@ -330,6 +332,7 @@ $('loadTeacherDraft').onclick=async()=>{
    fragment.append(tr);
   }
   $('teacherDraftRows').append(fragment);
+  savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));
   $('teacherDraftStatus').textContent=roster.count+' विद्यार्थी, '+settings.components.length+
     ' Examination Settings Components। '+(restored?'Draft Revision '+restored.revision+' सुरक्षित छ।':'नयाँ Draft।')+
     (prefill?' '+legacyDraftPrefillStatus(prefill,roster.studentIds.length):'')+
@@ -426,7 +429,7 @@ $('saveTeacherDraft').onclick=async()=>{
   if(epoch!==request||draftEpoch!==current||actor!==selectedActor||
    auth?.currentUser?.uid!==selectedActor.uid)return;
   if(saved.rosterReverified!==true)throw Error('Teacher Draft verification incomplete');
-  c.revision=saved.revision;draftInspected=false;
+  c.revision=saved.revision;savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));draftInspected=false;
   $('teacherDraftStatus').textContent=saved.rosterCount+' विद्यार्थीको Teacher Draft Revision '+
    saved.revision+' सुरक्षित र पुनः जाँच भयो। आधिकारिक Marks/Grade अपरिवर्तित छन्।';
   message('Teacher Draft सुरक्षित भयो। फेरि Save गर्नुअघि अंक पुनः Validate गर्नुहोस्।');
@@ -443,6 +446,9 @@ $('saveTeacherDraft').onclick=async()=>{
 };
 
 if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
-return ()=>{if(disposed)return;disposed=true;epoch++;selectionEpoch++;draftEpoch++;actor=null;schoolId=null;draftContext=null;attendanceClasses.clear();unsubscribe?.();};
+const dispose=()=>{if(disposed)return;disposed=true;epoch++;selectionEpoch++;draftEpoch++;actor=null;schoolId=null;draftContext=null;attendanceClasses.clear();unsubscribe?.();};
+dispose.hasPendingChanges=()=>!!draftContext&&savedFormSnapshot!==null&&marksInputSnapshot($('teacherDraftRows'))!==savedFormSnapshot;
+dispose.hasPendingOperation=()=>!!draftContext&&busy;
+return dispose;
 }
 if(location.pathname.endsWith('/teacher-assigned-class.html'))mountTeacherAssignedClass();
