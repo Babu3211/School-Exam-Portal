@@ -1,0 +1,36 @@
+name: V46 complete manual-only staging package (offline)
+on:
+  push:
+    branches: [qa/v46-manual-mobile-release-candidate]
+    paths:
+      - 'scripts/stage-manual-mobile-preview.py'
+      - '.github/workflows/manual-mobile-stage.yml'
+permissions:
+  contents: read
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 scripts/stage-manual-mobile-preview.py "$RUNNER_TEMP/manual-preview"
+      - name: Archive offline staging tree and checksums
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/manual-stage-artifact"
+          mkdir -p "$out"
+          tar -czf "$out/manual-preview.tar.gz" -C "$RUNNER_TEMP/manual-preview" .
+          printf '%s\n' 'Offline complete manual-only staging tree. No deployment or APK. Candidate desktop and native transport omitted; not a replacement for production.' > "$out/NOT-A-RELEASE.txt"
+          (cd "$out" && sha256sum manual-preview.tar.gz NOT-A-RELEASE.txt > SHA256SUMS && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SMSS-V46-MANUAL-ONLY-STAGING-NOT-RELEASED
+          path: ${{ runner.temp }}/manual-stage-artifact/
+          if-no-files-found: error
+          retention-days: 7
