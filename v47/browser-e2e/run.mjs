@@ -2193,13 +2193,61 @@ try{
      assert.equal(await view.locator('#bulkArea').isVisible(),role==='school_admin');
      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     // Synthetic V46 batch only; verify read filters without changing any saved status.
+     const historyDate=await view.locator('#legacyDate').inputValue();
+     const historyDoc=db.doc('schools/'+school.sid+'/attendance/history_filter_fixture');
+     const historyBefore=(await historyDoc.get()).data();
+     const historyBatch={schoolId:school.sid,date:historyDate,className:'Class 1',section:'A',attendanceType:'subject',subject:'Filter test subject',academicYear:'2083',students:[{studentId:'s1',studentName:'Filter Leave',status:'leave',remark:'Leave note'},{studentId:'s2',studentName:'Filter Present',status:'present',remark:''}],totalStudents:2,presentCount:1,absentCount:0,leaveCount:1};
+     try{
+      await historyDoc.set(historyBatch);
+      await view.locator('#legacyTypeFilter').selectOption('subject');
+      await view.locator('#legacySubjectFilter').fill('Filter test subject');
+      await view.locator('#legacyStatusFilter').selectOption('leave');
+      await view.locator('#legacyLoad').click();
+      await view.locator('#legacyRows tr').filter({hasText:'Filter Leave'}).waitFor({state:'visible'});
+      assert.equal(await view.locator('#legacyRows tr').count(),1);
+      assert.equal(await view.locator('#legacyRows tr').filter({hasText:'Filter Present'}).count(),0);
+      await view.locator('#legacyStatusFilter').selectOption('present');
+      assert.equal(await view.locator('#legacyRows tr').count(),0);
+      await view.locator('#legacyLoad').click();
+      await view.locator('#legacyRows tr').filter({hasText:'Filter Present'}).waitFor({state:'visible'});
+      assert.deepEqual((await historyDoc.get()).data(),historyBatch);
+     }finally{if(historyBefore)await historyDoc.set(historyBefore);else await historyDoc.delete();}
+     const originalAd=await view.locator('#date').inputValue();
+     await view.locator('#attendanceBsDate').fill('2083-08-30');
+     await view.locator('#attendanceBsApply').click();
+     assert.equal(await view.locator('#date').inputValue(),originalAd);
+     await view.locator('#attendanceBsDate').fill('2083-08-23');
+     await view.locator('#attendanceBsApply').click();
+     assert.equal(await view.locator('#date').inputValue(),'2026-12-09');
+     await view.locator('#message').filter({hasText:'कक्षा र मितिअनुसार हाजिरी लोड भयो'}).waitFor({state:'visible'});
+     assert.equal(await view.locator('#attendanceBsDate').inputValue(),'2083-08-23');
      if(role==='school_admin'){
       await view.locator('#schoolClass').selectOption('1');
       await view.locator('#rosterLoad').click();
       const selection=view.locator('#rosterRows select').first();
       await selection.waitFor({state:'visible'});
       const date=await view.locator('#date').inputValue();
+      const fixture=db.doc('schools/'+school.sid+'/attendance/'+date+'_s1'),previous=(await fixture.get()).data();
+      const stored={schoolId:school.sid,class:'1',date,studentId:'s1',present:false};
+      try{
+       await fixture.set(stored);
+       await view.locator('#load').click();
+       const savedCell=view.locator('[data-saved-attendance="s1"]');
+       await savedCell.filter({hasText:'Absent'}).waitFor({state:'visible'});
+       assert.equal(await selection.inputValue(),'');
+       await selection.selectOption('true');
+       assert.equal(await savedCell.textContent(),'Absent');
+       assert.deepEqual((await fixture.get()).data(),stored,'Selecting a new status does not overwrite the saved attendance');
+       await selection.selectOption('');
+      }finally{if(previous)await fixture.set(previous);else await fixture.delete();}
       await selection.selectOption('true');
+      await view.locator('#attendanceBsDate').fill('2083-08-24');
+      page.once('dialog',d=>d.dismiss());
+      await view.locator('#attendanceBsApply').click();
+      assert.equal(await view.locator('#date').inputValue(),date);
+      assert.equal(await view.locator('#attendanceBsDate').inputValue(),'2083-08-23');
+      assert.equal(await selection.inputValue(),'true');
       page.once('dialog',d=>d.dismiss());
       await view.locator('#date').fill(date==='2080-01-01'?'2080-01-02':'2080-01-01');
       assert.equal(await view.locator('#date').inputValue(),date);
