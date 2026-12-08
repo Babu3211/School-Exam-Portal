@@ -195,7 +195,7 @@ assert.equal(mobileCapability(env('android',PRODUCTION_ORIGIN)).kind,'mobile-web
 assert.equal(isManualPortalOrigin('https://exam-portal-smss-95016.web.app.evil.example'),false);
 assert.match(html,/if\(page==="iemis-importer"\)return document.getElementById\("inlineIemisRoot"\)&&!document.getElementById\("mobileIemisRoot"\)\?mountV46DesktopImporter\(\):\(\)=>\{\}/);
 assert.match(html,/manual-workbook\.mjs\?v=12/);
-assert.match(html,/portal-entry\.mjs\?v=16/);
+assert.match(html,/portal-entry\.mjs\?v=17/);
 console.log('PASS: isolated mobile-only workspace, desktop preservation, new cache-busting imports.');
 
 import {fetchMobileSavedSource,mountMobileSavedExport} from '../mobile-iemis-connector/manual-workbook.mjs';
