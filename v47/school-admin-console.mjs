@@ -16,11 +16,11 @@ import {findSchoolMember} from './member-lookup-service.mjs';
 import {addSchoolMember} from './member-management.mjs';
 import {setSchoolMemberActive} from './member-status-service.mjs';
 import {createTeacherAssignment,setTeacherAssignmentActive} from './teacher-assignment-management.mjs';
-import {validateSchoolId} from './school-paths.mjs';
+import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 export function mountSchoolAdmin({root=document,connection=null,schoolHint=null,expectedUid=null,expectedRole=null,isCurrent=()=>true}={}){
 let disposed=false,unsubscribe=null;
 const active=()=>!disposed&&isCurrent();
-const requestedSchool=new URL(location.href).searchParams.get('schoolId');
+const requestedSchool=schoolRouteHint(location.search);
 const $=id=>root.getElementById(id);const status=msg=>{if(active())$('message').textContent=msg};let auth,authSdk,db,api,actor=null,schoolId=null,sessionEpoch=0,busy=false,loggingIn=false,signingOut=false,memberCursor=null,memberHasMore=false,memberLoading=false,memberRequest=0,memberRefreshPending=false,foundMember=null,lookupRequest=0,snapshotBusy=false;
 let financeSelection=null,financeEpoch=0;
 function clearFinanceRole(){financeEpoch++;financeSelection=null;$('financeRolePanel').open=false;$('financeRolePerson').textContent='सदस्य छान्नुहोस्।';$('financeRoleChoice').replaceChildren();$('financeRoleChoice').disabled=true;$('saveFinanceRole').disabled=true;$('financeRoleStatus').textContent='';}

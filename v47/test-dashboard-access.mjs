@@ -249,3 +249,14 @@ assert.match(sidebar,/<details id="manageExamMenu">[\s\S]*?id="sidebarMarksEntry
 
 assert.match(sidebar,/href="\.\/school-archive\.html">Certificates &amp; Transcript \(Archive\)/);
 assert.match(sidebar,/href="\.\/school-archive\.html#gallery">School Gallery/);
+
+// Keep credential entry hidden until Firebase and retained school restoration finish.
+assert.match(html,/<form id="dashboardLoginForm" hidden>/);
+const connectionHandler=js.slice(js.indexOf("$('dashboardConnect').onclick="),js.indexOf("$('dashboardLoginForm').onsubmit="));
+assert.ok(connectionHandler.includes('await restoreVerifiedSchool();'));
+assert.ok(connectionHandler.indexOf('await restoreVerifiedSchool();')<connectionHandler.indexOf("$('dashboardLoginForm').hidden=false"));
+assert.match(connectionHandler,/finally\{\$\('dashboardLoginForm'\)\.hidden=false;\$\('dashboardLogin'\)\.disabled=!auth;busy=false\}/);
+const adminSource=readFileSync(new URL('./school-admin-console.mjs',import.meta.url),'utf8');
+assert.match(adminSource,/const requestedSchool=schoolRouteHint\(location.search\)/);
+assert.match(adminSource,/verifySchoolSession\(/);
+console.log('PASS login form waits for restoration; standalone Users & Roles uses only a validated routing hint, with membership verification retained');
