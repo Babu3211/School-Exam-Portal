@@ -35,12 +35,15 @@ assert.match(await (await request(ledgerImport)).text(),/export function iemisLe
 assert.ok(fetched.includes(key(ledgerImport)));
 await request(qbImport);assert.ok(fetched.includes(key(qbImport)),'Versioned Question Builder must bypass old cache');
 for(const module of ['portal-entry','manual-workbook']){
- const path='./mobile-iemis-connector/'+module+'.mjs?v='+(module==='manual-workbook'?'12':'16');
+ const path='./mobile-iemis-connector/'+module+'.mjs?v='+(module==='manual-workbook'?'12':'17');
  assert.ok(html.includes(path)&&source.includes("'"+path+"'"));
  buckets.get('smss-pwa-old').set(key('./mobile-iemis-connector/'+module+'.mjs?v=1'),'stale mobile module');
  assert.notEqual(await (await request(path)).text(),'stale mobile module');
  assert.ok(fetched.includes(key(path)));
 }
+assert.ok(html.includes('./mobile-iemis-connector/portal-session.mjs?v=2')&&source.includes("'./mobile-iemis-connector/portal-session.mjs?v=2'"));
+const sessionModule=await readFile('mobile-iemis-connector/portal-session.mjs','utf8');
+assert.ok(sessionModule.includes('./portal-entry.mjs?v=17'));
 let pending;listeners.install({waitUntil:p=>pending=p});await pending;
 listeners.activate({waitUntil:p=>pending=p});await pending;
 assert.equal(claimed,true);assert.equal(buckets.has('smss-pwa-old'),false);assert.equal(buckets.has('unrelated-cache'),true);
