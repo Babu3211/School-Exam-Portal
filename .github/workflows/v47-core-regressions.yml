@@ -33,6 +33,8 @@ jobs:
         run: |
           python3 -m py_compile v47/diagnostics/cloud-shell-stage-additive-delta.py
           python3 v47/diagnostics/cloud-shell-stage-additive-delta.py --self-test
+      - name: Read-only school release evidence self-test (synthetic only)
+        run: node v47/diagnostics/check-live-school-release-evidence.mjs --self-test
       - name: Tenant isolation and identity
         run: |
           npm run test:v47:scope
