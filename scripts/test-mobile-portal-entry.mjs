@@ -7,7 +7,7 @@ assert.equal((html.match(/data-page="iemis-importer"/g)||[]).length,1);
 assert.match(html,/mountPortalMobileEntry\(root,\{authorized:\(\)=>window.currentPage==="iemis-mobile"&&rolePageAllowed\("iemis-mobile"\),session:\(\)=>auth.currentUser\}\)/);
 assert.match(html,/return \(\)=>\{manual\(\);mobileSource\(\);mobile\(\);\}/);
 assert.match(html,/if\(page==="iemis-importer"\)return !!auth.currentUser&&isAdmin\(\)&&currentUserRole\?\.active===true/);
-assert.match(sw,/portal-entry\.mjs\?v=16/);
+assert.match(sw,/portal-entry\.mjs\?v=17/);
 const make=()=>new JSDOM('<main id="root"><button id="existing">Desktop Extension</button></main>',{url:PREVIEW_ORIGIN});
 const env=(platform='android',origin=PREVIEW_ORIGIN,available=true)=>({location:{origin},navigator:{userAgent:'Android'},Capacitor:{getPlatform:()=>platform,isNativePlatform:()=>true,isPluginAvailable:()=>available,Plugins:{SmssIemisBrowser:{open:async()=>{opens++}}}}});
 let opens=0;
@@ -42,7 +42,7 @@ console.log('PASS: same portal entry, Admin gate, old extension preserved, nativ
 import {createPortalSession} from '../mobile-iemis-connector/portal-session.mjs';
 assert.match(html,/__SMSS_IEMIS_MOBILE_SESSION_V1__/);
 assert.match(html,/onAuthStateChanged\(auth,async user=>\{mobilePortalSession.clear\(\)/);
-assert.match(sw,/portal-session\.mjs\?v=1/);
+assert.match(sw,/portal-session\.mjs\?v=2/);
 let portalUser={uid:'private-synthetic-uid'},portalAdmin=true,school={iemisCode:'999990001',academicYear:'2083'},nonce=0,pendingSchool=null;
 const config={origin:PREVIEW_ORIGIN,authorized:()=>portalAdmin,user:()=>portalUser,readSchool:async()=>pendingSchool?await pendingSchool:school,nonce:()=>String(++nonce)};
 const sessionAdapter=createPortalSession(config);
