@@ -156,6 +156,39 @@ public final class NativeReaderInstrumentedTest {
         });
         return ref.get();
     }
+    // Regression diagnosis only: this synthetic document never makes a network
+    // request. Check whether same-document history navigation causes the current
+    // readiness guard to fail before the reader is invoked. No marks operations.
+    @Test public void diagnoseSameDocumentNavigationReadiness() throws Exception {
+        ConnectorBrowser browser=offlineBrowser(FORM);
+        try {
+            ready(browser);
+            CountDownLatch moved=new CountDownLatch(1);
+            AtomicReference<String> route=new AtomicReference<>();
+            instrumentation.runOnMainSync(()->browser.view().evaluateJavascript(
+                "history.pushState(null,'','/offline-diagnostic');location.pathname",
+                value->{route.set(value);moved.countDown();}));
+            assertTrue("History transition callback",moved.await(20,TimeUnit.SECONDS));
+            assertEquals("\"/offline-diagnostic\"",route.get());
+            AtomicReference<ConnectorBrowser.Snapshot> observed=new AtomicReference<>();
+            for(int i=0;i<50;i++){
+                instrumentation.runOnMainSync(()->observed.set(browser.snapshot()));
+                if(observed.get().url.endsWith("/offline-diagnostic"))break;
+                SystemClock.sleep(100);
+            }
+            assertTrue("WebView reports new route",observed.get().url.endsWith("/offline-diagnostic"));
+            assertFalse("Existing guard rejects stale tracked navigation",observed.get().ready);
+            CountDownLatch callback=new CountDownLatch(1);
+            AtomicReference<String> error=new AtomicReference<>();
+            instrumentation.runOnMainSync(()->browser.armMarkObserver((result,reason)->{
+                error.set(reason);callback.countDown();
+            }));
+            assertTrue("Prepare callback",callback.await(10,TimeUnit.SECONDS));
+            assertEquals("Open the IEMIS Marks form first",error.get());
+        } finally {
+            instrumentation.runOnMainSync(browser::destroy);
+        }
+    }
     @Test public void syntheticFormReadsAndRejectsInvalidScope() throws Exception {
         ConnectorBrowser browser=offlineBrowser(FORM);
         try {
