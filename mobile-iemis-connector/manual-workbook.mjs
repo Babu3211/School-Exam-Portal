@@ -132,13 +132,13 @@ export function mountMobileSavedExport(root,{T,authorized,user,session,readSaved
  const klass=select('Class',Array.from({length:10},(_,i)=>[String(i+1),'Class '+(i+1)]));
  const term=select('Term',[['first','First Term'],['second','Second Term'],['third','Third Term'],['final','Final Term']]);
  const section=make('input');section.value='All';section.setAttribute('aria-label','Section');section.style.cssText='font-size:16px;min-height:44px;max-width:100%;';
- const subject=select('Subject',[['','Load Subjects first']]);
+ const subject=select('Subject',[['','Loading subjects…']]);
  const period=make('input');period.placeholder='Present Days(60)';period.setAttribute('aria-label','IEMIS attendance column heading');period.style.cssText='font-size:16px;min-height:44px;max-width:100%;';
  const parts=make('fieldset');parts.append(make('legend','Saved score components'));
  for(const [v,t] of [['absent','IsAbsent'],['participation','Participation'],['practical','Practical / Project'],['term','Term Examination'],['theory','Theory']]){const label=make('label',t);label.style.display='block';const input=make('input');input.type='checkbox';input.value=v;input.checked=v==='absent'||v==='term';label.prepend(input);parts.append(label);}
  const button=t=>{const b=make('button',t);b.type='button';b.className='btn';b.style.cssText='min-height:44px;max-width:100%;width:100%;white-space:normal;';return b;};
  const load=button('Load Subjects'),fetch=button('Fetch Saved SMSS'),download=button('Download Source Excel'),prepare=button('Prepare Source Copy Table'),copy=button('Select Text to Copy'),clear=button('Clear Source');
- const status=make('p','कक्षा र Term छानेर Load Subjects थिच्नुहोस्।');status.setAttribute('role','status');
+ const status=make('p','कक्षाका विषय लोड हुँदैछन्।');status.setAttribute('role','status');
  const out=make('div');out.className='mobile-results';out.style.cssText='max-width:100%;overflow:auto;max-height:40vh;';
  const text=make('textarea');text.readOnly=true;text.rows=5;text.setAttribute('aria-label','Saved source Copy Table');text.style.cssText='font-size:16px;width:100%;box-sizing:border-box;display:none;';
  const field=(title,input)=>{const l=make('label',title);l.className='mobile-field';l.style.cssText='display:grid;gap:4px;min-width:0;';l.append(input);return l;};
@@ -149,15 +149,15 @@ export function mountMobileSavedExport(root,{T,authorized,user,session,readSaved
  const alive=()=>!disposed&&panel.isConnected&&authorized()&&user()===owner;
  const show=(e,yes)=>{e.hidden=!yes;e.style.display=yes?'':'none';};
  const closeCalendar=()=>d.getElementById('smss-iemis-calendar-panel')?.remove();
- const controls=()=>{const attendance=mode.value==='attendance',class5=mode.value==='class5';show(load,!attendance);show(subjectField,!attendance);show(parts,!attendance&&Number(klass.value)>5);show(periodField,attendance);for(const e of [mode,klass,term,section,subject,period,load,fetch,clear,...parts.querySelectorAll('input')])e.disabled=busy;klass.disabled=term.disabled=busy||class5;fetch.disabled=busy||!section.value.trim()||(attendance?!(T.maximum(period.value)>0):!subject.value||Number(klass.value)>5&&![...parts.querySelectorAll('input:checked')].some(e=>e.value!=='absent'));download.disabled=prepare.disabled=busy||!result;copy.disabled=busy||!text.value;};
+ const controls=()=>{const attendance=mode.value==='attendance',class5=mode.value==='class5';show(load,!attendance);show(subjectField,!attendance);show(parts,!attendance&&Number(klass.value)>5);show(periodField,attendance);for(const e of [mode,klass,term,section,subject,period,load,fetch,clear,...parts.querySelectorAll('input')])e.disabled=busy;klass.disabled=term.disabled=busy||class5;subject.disabled=busy||subject.options.length<2;clear.disabled=busy||!result&&!text.value;fetch.disabled=busy||!section.value.trim()||(attendance?!(T.maximum(period.value)>0):!subject.value||Number(klass.value)>5&&![...parts.querySelectorAll('input:checked')].some(e=>e.value!=='absent'));download.disabled=prepare.disabled=busy||!result;copy.disabled=busy||!text.value;};
  const reset=()=>{gen++;result=selection=null;text.value='';text.style.display='none';out.replaceChildren();controls();};
  const say=t=>{if(alive())status.textContent=String(t).slice(0,400);};
- const invalidateSubjects=()=>{subject.replaceChildren();const o=make('option','Load Subjects first');o.value='';subject.append(o);};
+ const invalidateSubjects=(label='Load Subjects first')=>{subject.replaceChildren();const o=make('option',label);o.value='';subject.append(o);};
  const modeChanged=()=>{if(mode.value==='class5'){klass.value='5';term.value='final';}invalidateSubjects();reset();};
  const changed=()=>{closeCalendar();reset();say(mode.value==='attendance'?'उपस्थित दिनको heading र अधिकतम दिन राख्नुहोस्। पहिलोपटक Calendar Save गरी Close गर्नुहोस् र Fetch Saved SMSS थिच्नुहोस्।':'नयाँ चयनका लागि विषय Load गर्नुहोस् वा Fetch Saved SMSS थिच्नुहोस्।');};
- mode.onchange=()=>{closeCalendar();modeChanged();say(mode.value==='class5'?'Class 5 / Final Term चयन भयो। विषय Load गर्नुहोस्।':mode.value==='attendance'?'कक्षा र Term छान्नुहोस्। उपस्थित दिनको heading राख्नुहोस्। पहिलोपटक Calendar Save गरी Close गर्नुहोस् र Fetch Saved SMSS थिच्नुहोस्।':'नयाँ Form का लागि कक्षा, Term र विषय छान्नुहोस्।');};klass.onchange=()=>{invalidateSubjects();changed();};term.onchange=section.oninput=subject.onchange=period.oninput=parts.onchange=changed;
+ mode.onchange=()=>{closeCalendar();modeChanged();if(mode.value==='attendance'){changed();return;}return load.onclick();};klass.onchange=()=>{invalidateSubjects();changed();if(mode.value!=='attendance')return load.onclick();};term.onchange=section.oninput=subject.onchange=period.oninput=parts.onchange=changed;
  const run=fn=>async()=>{if(!alive()||busy)return;busy=true;controls();const version=gen;const guard=()=>{if(!alive()||version!==gen)throw Error('Login वा चयन बदलियो।');};try{await fn(guard);}catch(e){reset();say(e.message||e);}finally{busy=false;if(alive())controls();}};
- load.onclick=run(async guard=>{result=selection=null;out.replaceChildren();text.value='';text.style.display='none';invalidateSubjects();const list=await readSubjects(klass.value);guard();if(!Array.isArray(list)||!list.length||list.length>100)throw Error('कक्षाका विषय भेटिएनन्।');for(const v of list){const o=make('option',v);o.value=v;subject.append(o);}subject.selectedIndex=1;say('विषय छान्नुहोस्।');});
+ load.onclick=run(async guard=>{result=selection=null;out.replaceChildren();text.value='';text.style.display='none';invalidateSubjects('Loading subjects…');say('कक्षाका विषय लोड हुँदैछन्।');try{const list=await readSubjects(klass.value);guard();if(!Array.isArray(list)||!list.length||list.length>100||list.some(v=>typeof v!=='string'||!v.trim()))throw Error('कक्षाका विषय भेटिएनन्।');invalidateSubjects('Select Subject');for(const v of [...new Set(list)]){const o=make('option',v);o.value=v;subject.append(o);}subject.selectedIndex=0;say('विषय छानेर Fetch Saved SMSS थिच्नुहोस्।');}catch(e){if(alive())invalidateSubjects('Retry Load Subjects');throw e;}});
  const args=()=>({className:klass.value,examTerm:term.value,subject:subject.value,section:section.value.trim(),mode:mode.value,attendanceLabel:period.value,components:[...parts.querySelectorAll('input:checked')].map(x=>x.value)});
  const collect=(a,guard)=>fetchMobileSavedSource({T,readSaved,session,guard,...a});
  const draw=()=>{const table=make('table'),head=table.createTHead().insertRow();for(const v of [...T.identity,...result.grid.columns.map(c=>c.subject+' / '+c.label)])head.append(make('th',v));const body=table.createTBody();for(const r of result.grid.rows){const tr=body.insertRow();for(const v of r)tr.append(make('td',String(v??'')));}out.replaceChildren(table);};
@@ -168,6 +168,6 @@ export function mountMobileSavedExport(root,{T,authorized,user,session,readSaved
  copy.onclick=()=>{if(!alive()||busy||!text.value)return;text.focus();text.select();text.setSelectionRange(0,text.value.length);};
  clear.onclick=()=>{closeCalendar();reset();say('स्थानीय स्रोत हटाइयो।');};
  const hide=()=>{if(d.hidden){gen++;text.value='';text.style.display='none';controls();}};
- d.addEventListener('visibilitychange',hide);controls();
+ d.addEventListener('visibilitychange',hide);controls();void load.onclick();
  return ()=>{disposed=true;closeCalendar();reset();d.removeEventListener('visibilitychange',hide);panel.remove();};
 }

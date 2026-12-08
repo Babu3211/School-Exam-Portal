@@ -6,7 +6,7 @@ import {chromium,webkit,devices} from 'playwright';
 const origin='https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app';
 const html=await readFile('index.html','utf8');
 const desktop=JSON.parse(html.match(/^if\(p==="iemis-importer"\)h=head\(.*?\)\+(".*");$/m)[1]);
-const fixture='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:8px;font:16px system-ui}main{min-width:0}.panel{padding:8px;border:1px solid #aaa;margin:8px 0;box-sizing:border-box}table{border-collapse:collapse}td,th{padding:5px;white-space:nowrap}</style></head><body><header class="top" style="background:#6259ca">Header</header><button id="mobile">Mobile</button><button id="desktop">Desktop</button><button id="logout">Logout</button><main id="view"></main><script type="module" src="/browser-smoke-fixture.mjs"></script></body></html>';
+const fixture='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:8px;font:16px system-ui}main{min-width:0}.panel{padding:8px;border:1px solid #aaa;margin:8px 0;box-sizing:border-box}table{border-collapse:collapse}td,th{padding:5px;white-space:nowrap}</style></head><body><header class="top" style="background:#6259ca;display:flex"><div class="topwelcome"><h1>Marks Importer Mobile</h1></div><div class="topright" style="display:flex;white-space:nowrap"><span id="smssVersionBadge">SMSS Exam Portal · V46</span><span id="topUserName">Fictional Administrator With A Long Name</span></div></header><button id="mobile">Mobile</button><button id="desktop">Desktop</button><button id="logout">Logout</button><main id="view"></main><script type="module" src="/browser-smoke-fixture.mjs"></script></body></html>';
 const boot=[
 "import './iemis-importer/transfer.js';",
 "import {mountInlineImporter} from './iemis-inline-importer.js';",
@@ -44,10 +44,10 @@ for(const [engine,profile] of [[chromium,'Pixel 7'],[webkit,'iPhone 13']]){
   await src.waitFor();
   assert.equal(await page.locator('#inlineIemisRoot').count(),0);
   assert.equal(await page.getByRole('button',{name:'Read IEMIS Form'}).count(),0);
+  await src.getByLabel('Subject',{exact:true}).locator('option[value="English"]').waitFor({state:'attached'});assert.equal(await src.getByLabel('Subject',{exact:true}).inputValue(),'');
   await src.getByLabel('Class',{exact:true}).selectOption('6');
   const fetch=src.getByRole('button',{name:'Fetch Saved SMSS',exact:true}),download=src.getByRole('button',{name:'Download Source Excel'});
-  assert(await fetch.isDisabled());assert.equal(await fetch.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(232, 237, 244)');assert(await download.isDisabled());assert.equal(await download.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(232, 237, 244)');assert.equal(await page.locator('.top').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(23, 105, 210)');assert.equal(await src.getByLabel('Form',{exact:true}).evaluate(e=>Math.abs(e.getBoundingClientRect().width-e.parentElement.getBoundingClientRect().width)<2&&e.parentElement.parentElement===e.closest('section')),true);
-  await src.getByRole('button',{name:'Load Subjects'}).click();
+  assert(await fetch.isDisabled());assert.equal(await fetch.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(232, 237, 244)');assert(await download.isDisabled());assert.equal(await download.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(232, 237, 244)');assert.equal(await page.locator('.top').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(23, 105, 210)');assert.equal(await page.locator('.top').evaluate(e=>e.scrollWidth<=e.clientWidth+2),true);assert(await src.getByRole('button',{name:'Clear Source'}).isDisabled());assert.equal(await src.getByLabel('Form',{exact:true}).evaluate(e=>Math.abs(e.getBoundingClientRect().width-e.parentElement.getBoundingClientRect().width)<2&&e.parentElement.parentElement===e.closest('section')),true);
   await src.getByLabel('Subject',{exact:true}).selectOption('English');
   await src.getByRole('checkbox',{name:'IsAbsent'}).uncheck();
   await src.getByRole('checkbox',{name:'Term Examination'}).uncheck();
