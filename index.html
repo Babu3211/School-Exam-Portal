@@ -427,10 +427,10 @@ document.addEventListener("click",e=>{const pageButton=e.target.closest("[data-p
 import "./iemis-importer/transfer.js";
 import {createV46DirectReader} from "./iemis-direct-saved-marks.js?v=20261208-mobile-calendar";
 import {mountInlineImporter} from "./iemis-inline-importer.js?v=170.2";
-import {mountPortalMobileEntry,mobileCapability,useMobileWorkspace} from "./mobile-iemis-connector/portal-entry.mjs?v=16";
+import {mountPortalMobileEntry,mobileCapability,useMobileWorkspace,isManualPortalOrigin} from "./mobile-iemis-connector/portal-entry.mjs?v=17";
 import {mountManualWorkbook,mountMobileSavedExport} from "./mobile-iemis-connector/manual-workbook.mjs?v=12";
 // Native form-reader pilot retained in source and tests; not mounted in Mobile Marks Importer.
-import {createPortalSession} from "./mobile-iemis-connector/portal-session.mjs?v=1";
+import {createPortalSession} from "./mobile-iemis-connector/portal-session.mjs?v=2";
 import {buildIemisTransferExport,renderIemisTransferLedger,planIemisPortalImport} from "./iemis-transfer-export.js";
 import {iemisLegacyTheory,iemisSubjectKey,iemisSubjects,iemisSummary,iemisGpa,iemisLedger,iemisComponentKey,iemisDisplaySubject} from "./iemis-ledger.js?v=20261115-class6-ledger";
 import {IemisEntryGrid,iemisEntrySchema,iemisEntryBatches,normalizeIemisEntryScores} from "./iemis-entry.js?v=20261122-viewer-readonly";
@@ -550,7 +550,7 @@ window.loadCertificatesPage=loadCertificatesPage;
 document.addEventListener("click",e=>{if(e.target.closest("#refreshAuditLogs"))loadAuditLogs();});
 function rolePageAllowed(page){
  if(page==="iemis-importer")return !!auth.currentUser&&isAdmin()&&currentUserRole?.active===true;
- if(page==="iemis-mobile")return rolePageAllowed("iemis-importer")&&location.origin==="https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app";
+ if(page==="iemis-mobile")return rolePageAllowed("iemis-importer")&&isManualPortalOrigin(location.origin);
  if(isAdmin())return true;
  if(!currentUserRole||currentUserRole.active!==true)return false;
  if(roleHas("viewer"))return true;
