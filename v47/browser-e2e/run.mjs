@@ -581,6 +581,9 @@ try{
     const annualFile=await annualDownload;assert.equal(annualFile.suggestedFilename(),'SMSS-NEB-PRIVATE-REVIEW-'+sid+'-Class-'+klass+'-final.xlsx');
     assert.equal(await p.locator('#exportExcel').isDisabled(),true);
     await p.locator('#nebCreditReview summary').click();
+    for(const template of ['nebRegistrationTemplate','nebCreditTemplate']){
+     const pending=p.waitForEvent('download');await p.locator('#'+template).click();assert.equal((await pending).suggestedFilename(),'SMSS-NEB-'+template+'-BLANK.xlsx');
+    }
     await p.locator('#nebRegistrationPaste').fill('School ID\\tClass\\tStudent ID\\tSubject ID\\tCredit Type\\n'+[sid,klass,studentId,sub,'regular'].join('\\t'));
     await p.locator('#nebCreditPaste').fill('School ID\\tClass\\tSubject ID\\tTH Credit\\tIN Credit\\n'+[sid,klass,sub,'3.75','1.25'].join('\\t'));
     await p.locator('#nebCompareCredits').click();await p.locator('#nebCreditOutput').filter({hasText:'Review blocked'}).waitFor({state:'visible'});
