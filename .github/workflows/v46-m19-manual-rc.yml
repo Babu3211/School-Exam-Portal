@@ -1,0 +1,46 @@
+name: V46 M19 manual release candidate (no deployment)
+on:
+  push:
+    branches: [qa/v46-m19-manual-release-candidate]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v46-m19-manual-rc
+  cancel-in-progress: true
+jobs:
+  manual-candidate:
+    if: github.ref == 'refs/heads/qa/v46-m19-manual-release-candidate'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-package-lock --no-audit --no-fund
+      - name: Check production candidate is manual only
+        run: |
+          git fetch --no-tags --depth=1 origin 26731a79ca351ac01b55c01a1268c53b685b3046
+          git diff --exit-code FETCH_HEAD HEAD -- firebase.json firestore.rules android-app mobile-iemis-connector/android mobile-iemis-connector/ios downloads iemis-inline-importer.js iemis-direct-saved-marks.js iemis-direct-attendance.js
+          grep -Fq "get('fill').disabled=true" iemis-inline-importer.js
+          grep -Fq 'env?.location?.origin===PREVIEW_ORIGIN&&cap' mobile-iemis-connector/portal-entry.mjs
+      - run: node scripts/check-inline-js.mjs
+      - run: node scripts/test-mobile-iemis-connector.mjs
+      - run: node scripts/test-mobile-portal-entry.mjs
+      - run: node scripts/test-mobile-native-reader.mjs
+      - run: node scripts/test-iemis-inline-importer.mjs
+      - run: npm run test:pwa
+      - run: npm run test:v46-preservation
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Intercepted preview-origin browser fixtures
+        run: node scripts/test-mobile-browser-smoke.mjs
+      - name: Intercepted official-origin browser fixtures (no live requests)
+        env:
+          SMSS_FIXTURE_PRODUCTION: '1'
+        run: node scripts/test-mobile-browser-smoke.mjs
+      - name: Record limitations
+        run: echo 'Manual-only release candidate. No production requests, real data, live login, deployment, official APK release, or native Fill/Save. Real acceptance and verified backup required.' >> "$GITHUB_STEP_SUMMARY"
