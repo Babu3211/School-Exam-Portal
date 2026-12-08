@@ -323,6 +323,31 @@ $('load').onclick=async()=>{
      const result=fresh.reviewCredits(reg,cr);check();const message=document.createElement('p');message.textContent=result.status;output.append(message);
      const rows=result.students.slice(0,1500),table=document.createElement('table'),h=document.createElement('tr');for(const value of ['Student ID','Credit Hours','Candidate GPA (NOT OFFICIAL)','Review']){const th=document.createElement('th');th.textContent=value;h.append(th)}table.append(h);
      for(const r of rows){const tr=document.createElement('tr');for(const value of [r.studentId,r.creditHours??'—',r.candidateGpa===null?'—':r.candidateGpa.toFixed(4),r.reason]){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}table.append(tr)}if(rows.length)output.append(table);
+     if(result.matches===true){
+      const detail=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Subject credit and grade point breakdown (private)';detail.append(summary);output.append(detail);
+      const selected=document.createElement('select');selected.setAttribute('aria-label','Student GPA breakdown');detail.append(selected);
+      for(const r of rows)selected.append(new Option(data.students.find(s=>s.id===r.studentId)?.nameEnglish??r.studentId,r.studentId));
+      const breakdown=document.createElement('div');detail.append(breakdown);
+      const draw=()=>{breakdown.replaceChildren();const selectedRows=result.detailRows.filter(r=>r[0]===selected.value);if(!selectedRows.length){breakdown.textContent='No complete component credit review for this student.';return;}const t=document.createElement('table');const h=document.createElement('tr');for(const x of result.detailHeaders){const th=document.createElement('th');th.textContent=x;h.append(th)}t.append(h);for(const r of selectedRows){const tr=document.createElement('tr');for(const x of r){const td=document.createElement('td');td.textContent=typeof x==='number'?String(x):x;tr.append(td)}t.append(tr)}breakdown.append(t);};
+      selected.onchange=draw;draw();
+      for(const [id,label,exporter] of [['nebGpaSummaryExcel','Export GPA Review Excel','reviewExcel'],['nebGpaDetailExcel','Export Component Credit Excel','detailExcel']]){
+       const exportButton=document.createElement('button');exportButton.type='button';exportButton.id=id;exportButton.textContent=label;output.append(exportButton);
+       exportButton.onclick=async()=>{
+        if(exportButton.disabled||report!==data||!output.contains(exportButton))return;
+        exportButton.disabled=true;
+        try{
+         await verifyAgain(member,seq,review,klass,term);check();
+         const latest=await loadSparkDraftReport({nebPrivateGrade:true,db,api,auth,actor:member,schoolId:member.schoolId,classNo:klass,term,assertCurrent:check});check();
+         await verifyAgain(member,seq,review,klass,term);check();
+         if(report!==data||!output.contains(exportButton)||reg!==registration.value||cr!==credits.value||JSON.stringify(data.rows)!==JSON.stringify(latest.rows))throw Error('GPA inputs changed; compare again');
+         const checked=latest.reviewCredits(reg,cr);check();
+         if(!checked.matches||JSON.stringify([checked.students,checked.detailRows])!==JSON.stringify([result.students,result.detailRows]))throw Error('GPA evidence changed; compare again');
+         const blob=checked[exporter](),url=URL.createObjectURL(blob),link=document.createElement('a');
+         try{link.href=url;link.download='SMSS-NEB-PRIVATE-'+(exporter==='reviewExcel'?'GPA':'CREDIT-DETAIL')+'-'+member.schoolId+'-Class-'+klass+'.xlsx';document.body.append(link);link.click()}finally{link.remove();URL.revokeObjectURL(url)}
+        }catch(e){if(report===data&&output.contains(exportButton)){reset();output.textContent='GPA export blocked: '+neError(e)}}finally{exportButton.disabled=false}
+       };
+      }
+     }
     }catch(e){if(report===data)output.textContent='Review blocked: '+neError(e)}finally{button.disabled=false}};
     $('progress').after(area);
    }
