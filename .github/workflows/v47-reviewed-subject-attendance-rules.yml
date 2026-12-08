@@ -1,5 +1,10 @@
 name: V47 subject attendance reviewed Rules activation (manual only)
 on:
+  pull_request:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-reviewed-subject-attendance-rules.yml'
+      - 'v47/diagnostics/drill-identical-live-rules-rollback.mjs'
   workflow_dispatch:
     inputs:
       reviewed_commit:
@@ -7,21 +12,80 @@ on:
         required: true
         type: string
       approval:
-        description: ACTIVATE REVIEWED V47 SUBJECT ATTENDANCE RULES followed by exact commit
+        description: ACTIVATE REVIEWED V47 SUBJECT ATTENDANCE RULES or AUTHORIZE V47 IDENTICAL RULES ROLLBACK DRILL followed by exact commit
         required: true
         type: string
       evidence:
-        description: BACKUP QUOTA AND ROLLBACK VERIFIED only after independent review
+        description: BACKUP QUOTA AND ROLLBACK VERIFIED for activation; PRIOR RULES FINGERPRINT VERIFIED; IDENTICAL SOURCE DRILL ONLY for drill
         required: true
         type: string
 permissions:
   contents: read
 concurrency:
-  group: v47-rules-only-activation
+  group: ${{ github.event_name == 'workflow_dispatch' && 'v47-rules-only-activation' || format('v47-drill-test-{0}', github.ref) }}
   cancel-in-progress: false
 jobs:
+  offline-drill:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check v47/diagnostics/drill-identical-live-rules-rollback.mjs
+      - run: node v47/diagnostics/drill-identical-live-rules-rollback.mjs --self-test
+  identical-source-drill:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && inputs.evidence == 'PRIOR RULES FINGERPRINT VERIFIED; IDENTICAL SOURCE DRILL ONLY'
+    environment: v47-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify separate identical-source drill authorization
+        env:
+          REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+          APPROVAL: ${{ inputs.approval }}
+          EVIDENCE: ${{ inputs.evidence }}
+        run: |
+          set -euo pipefail
+          test "$REVIEWED_COMMIT" = "$GITHUB_SHA"
+          test "$APPROVAL" = "AUTHORIZE V47 IDENTICAL RULES ROLLBACK DRILL $GITHUB_SHA"
+          test "$EVIDENCE" = 'PRIOR RULES FINGERPRINT VERIFIED; IDENTICAL SOURCE DRILL ONLY'
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          test "$(git hash-object v47/firestore.rules)" = '4f68d55de3f1b0b0310169a725fdca2473b4ef02'
+          test "$(git hash-object v47/firestore.indexes.json)" = '1215325722c720586d685b6f1b3197e2d7159a4d'
+          node --check v47/diagnostics/drill-identical-live-rules-rollback.mjs
+          node v47/diagnostics/drill-identical-live-rules-rollback.mjs --self-test
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Rehearse real pointer restoration with byte-identical old Rules only
+        env:
+          V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+          V47_RULES_APPROVAL: ${{ inputs.approval }}
+          V47_OWNER_EVIDENCE: ${{ inputs.evidence }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          test -n "$V47_SERVICE_ACCOUNT"
+          umask 077
+          credential_file="$(mktemp "$RUNNER_TEMP/v47-identical-drill.XXXXXX")"
+          trap 'rm -f "$credential_file"' EXIT
+          printf '%s' "$V47_SERVICE_ACCOUNT" > "$credential_file"
+          export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
+          unset V47_SERVICE_ACCOUNT
+          node v47/diagnostics/drill-identical-live-rules-rollback.mjs
+          echo 'Identical old Rules pointer restored and verified; no candidate activation, documents, Auth, indexes or Hosting changes. Separate approval and all activation evidence remain required.' >> "$GITHUB_STEP_SUMMARY"
   verified-rules:
-    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && inputs.evidence != 'PRIOR RULES FINGERPRINT VERIFIED; IDENTICAL SOURCE DRILL ONLY'
     environment: v47-production
     runs-on: ubuntu-24.04
     timeout-minutes: 20
