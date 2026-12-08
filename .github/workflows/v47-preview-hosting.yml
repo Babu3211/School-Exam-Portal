@@ -67,7 +67,7 @@ jobs:
           # No school document, Auth, billing, or publication writes.
           node v47/diagnostics/check-live-school-release-evidence.mjs --self-test
           if node v47/diagnostics/check-live-school-release-evidence.mjs; then
-            echo 'Bounded V47 school member/Auth and Grade 9/10 roster evidence collected (read only; real sign-in not certified).' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Bounded V47 school member/Auth, ECD–12 roster and configured term coverage evidence collected (read only; real sign-in not certified).' >> "$GITHUB_STEP_SUMMARY"
           else
             echo '::warning::School release evidence unavailable; live acceptance remains unverified. Preview validation is separate.'
             echo 'Bounded school release evidence: BLOCKED. Do not infer production readiness.' >> "$GITHUB_STEP_SUMMARY"
