@@ -1,0 +1,54 @@
+name: SMSS QA APK identity comparison only
+on:
+  push:
+    branches: [qa/v46-apk-identity-only]
+    paths: ['.github/workflows/qa-apk-identity-only.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/qa/v46-apk-identity-only'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48006487137
+          name: SMSS-Mobile-Fill-QA-Android-NOT-RELEASED
+          path: old
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48068233043
+          name: SMSS-Android-navigation-QA
+          path: new
+      - name: Compare only public APK signing certificates and package versions
+        run: |
+          set -euo pipefail
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          if [ ! -x "$TOOLS/apksigner" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+            "$SDKMANAGER" "build-tools;35.0.0"
+          fi
+          for side in old new; do
+            test "$(find "$side" -name '*.apk' -type f | wc -l)" -eq 1
+            apk="$(find "$side" -name '*.apk' -type f)"
+            "$TOOLS/aapt" dump badging "$apk" | sed -n '/^package: /p' > "$side.identity"
+            "$TOOLS/apksigner" verify --print-certs "$apk" | sed -n '/^Signer #[0-9]* certificate SHA-256 digest:/p' | sort > "$side.cert"
+            test -s "$side.cert"
+            sha256sum "$apk"
+          done
+          python3 - <<'PY'
+          import re, os
+          def read(side):
+              identity=open(side+'.identity').read()
+              return re.search(r"name='([^']+)'",identity).group(1),int(re.search(r"versionCode='(\d+)'",identity).group(1)),open(side+'.cert').read()
+          old,new=read('old'),read('new')
+          rows=[('Same package',old[0]==new[0]),('Same signing certificates',old[2]==new[2]),('New versionCode is greater',new[1]>old[1])]
+          lines=['# APK identity comparison (read-only)',f'Old package: {old[0]}, versionCode {old[1]}',f'New package: {new[0]}, versionCode {new[1]}',*[f'{label}: {"YES" if passed else "NO"}' for label,passed in rows],f'Update identity gate: {"PASS; device test still required" if all(p for _,p in rows) else "BLOCKED"}','No install, signing, deployment, or real data access performed.']
+          print('\n'.join(lines))
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:f.write('\n'.join(lines)+'\n')
+          PY
