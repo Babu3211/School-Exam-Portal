@@ -1,0 +1,25 @@
+name: Mobile IEMIS native Fill candidate (synthetic only)
+on:
+  push:
+    branches: [qa/v46-mobile-native-fill]
+permissions:
+  contents: read
+jobs:
+  mobile-fill:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-package-lock --no-audit --no-fund
+      - run: node scripts/test-mobile-native-fill.mjs
+      - run: node scripts/test-mobile-native-reader.mjs
+      - run: node scripts/test-mobile-portal-entry.mjs
+      - run: node scripts/test-v46-native-fill-candidate.mjs
+      - run: npm run test:v46-preservation
+      - run: npm run test:pwa
+      - run: echo 'Synthetic candidate only. No native app integration, real IEMIS writes, Save, Hosting deployment or APK publication.' >> "$GITHUB_STEP_SUMMARY"
