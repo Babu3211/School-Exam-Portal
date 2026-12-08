@@ -2,6 +2,8 @@
 // an unverified WebView is an authenticated data connector.
 export const IEMIS_URL='https://emis.cehrd.gov.np/';
 export const PREVIEW_ORIGIN='https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app';
+export const PRODUCTION_ORIGIN='https://exam-portal-smss-95016.web.app';
+export const isManualPortalOrigin=origin=>origin===PREVIEW_ORIGIN||origin===PRODUCTION_ORIGIN;
 export function mobileCapability(env){
  const cap=env?.Capacitor;
  try{
@@ -12,9 +14,8 @@ export function mobileCapability(env){
  const mobile=/Android|iPhone|iPad|iPod/i.test(ua)||env?.navigator?.platform==='MacIntel'&&env.navigator.maxTouchPoints>1;
  return {kind:mobile?'mobile-web':'desktop'};
 }
-// Only the exact isolated preview may replace the desktop workspace.
-// Desktop browsers and production keep their existing extension controls.
-export function useMobileWorkspace(env,selected=false){return env?.location?.origin===PREVIEW_ORIGIN&&(selected||mobileCapability(env).kind!=='desktop');}
+// Exact preview and production origins support manual review; native browser pilot remains preview-only.
+export function useMobileWorkspace(env,selected=false){return isManualPortalOrigin(env?.location?.origin)&&(selected||mobileCapability(env).kind!=='desktop');}
 export function mountPortalMobileEntry(root,{authorized,session,env=root?.ownerDocument?.defaultView}){
  if(!root||!authorized())return ()=>{};
  const owner=session(),d=root.ownerDocument,cap=mobileCapability(env);
@@ -29,7 +30,7 @@ export function mountPortalMobileEntry(root,{authorized,session,env=root?.ownerD
  const note=make('p','SMSS बाट अङ्क वा हाजिरी Fetch गर्न IEMIS Login वा फाराम Read गर्नुपर्दैन।');
  note.className='hint';
  const status=make('p','SMSS Fetch उपलब्ध छ। IEMIS मा स्वतः Fill/Save अझै सक्रिय छैन।');status.className='notice';status.setAttribute('role','status');
- section.append(title,note);if(useMobileWorkspace(env,true)){const build=make('p','Mobile Preview · v1.7.0 / M19');build.className='hint';section.append(build);}
+ section.append(title,note);if(useMobileWorkspace(env,true)){const build=make('p',env?.location?.origin===PREVIEW_ORIGIN?'Mobile Preview · v1.7.0 / M19':'Mobile Manual · v1.7.0');build.className='hint';section.append(build);}
  let open;
  if(cap.kind==='native-browser'){
   open=make('button','Open Official IEMIS (Optional)');open.type='button';open.className='btn';open.style.minHeight='44px';
