@@ -258,7 +258,7 @@ try{
     const permitted=await page.locator('[data-school-module][aria-disabled="false"]').evaluateAll(links=>[...new Set(links.map(link=>link.getAttribute('href')))].sort());
     const expected=[];
     if(teacherDuties.some(d=>d.subjectId!=='attendance'))expected.push('./marks-entry.html','./teacher-assigned-class.html');
-    if(teacherDuties.some(d=>d.subjectId==='attendance'))expected.push('./attendance.html');
+    if(teacherDuties.length>0)expected.push('./attendance.html'); // Daily and academic duties use separate guarded controls.
     if(teacherDuties.some(d=>d.subjectId!=='attendance'&&['8','9','10'].includes(d.classId)))expected.push('./question-paper.html');
     if(teacherDuties.some(d=>d.subjectId!=='attendance'&&['1','2','3','4','5'].includes(d.classId)))expected.push('./primary-assessment.html');
     assert.deepEqual(permitted,expected.sort(),'Teacher only has active duty navigation');
@@ -2193,13 +2193,91 @@ try{
      assert.equal(await view.locator('#bulkArea').isVisible(),role==='school_admin');
      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     // Synthetic V46 batch only; verify read filters without changing any saved status.
+     const historyDate=await view.locator('#legacyDate').inputValue();
+     const historyDoc=db.doc('schools/'+school.sid+'/attendance/history_filter_fixture');
+     const historyBefore=(await historyDoc.get()).data();
+     const historyBatch={schoolId:school.sid,date:historyDate,className:'Class 1',section:'A',attendanceType:'subject',subject:'Filter test subject',academicYear:'2083',students:[{studentId:'s1',studentName:'Filter Leave',status:'leave',remark:'Leave note'},{studentId:'s2',studentName:'Filter Present',status:'present',remark:''}],totalStudents:2,presentCount:1,absentCount:0,leaveCount:1};
+     try{
+      await historyDoc.set(historyBatch);
+      await view.locator('#legacyTypeFilter').selectOption('subject');
+      await view.locator('#legacySubjectFilter').fill('Filter test subject');
+      await view.locator('#legacyStatusFilter').selectOption('leave');
+      await view.locator('#legacyLoad').click();
+      await view.locator('#legacyRows tr').filter({hasText:'Filter Leave'}).waitFor({state:'visible'});
+      assert.equal(await view.locator('#legacyRows tr').count(),1);
+      assert.equal(await view.locator('#legacyRows tr').filter({hasText:'Filter Present'}).count(),0);
+      await view.locator('#legacyStatusFilter').selectOption('present');
+      assert.equal(await view.locator('#legacyRows tr').count(),0);
+      await view.locator('#legacyLoad').click();
+      await view.locator('#legacyRows tr').filter({hasText:'Filter Present'}).waitFor({state:'visible'});
+      assert.deepEqual((await historyDoc.get()).data(),historyBatch);
+     }finally{if(historyBefore)await historyDoc.set(historyBefore);else await historyDoc.delete();}
+     const sa=view.locator('#subjectAttendancePanel');
+     assert.equal(await sa.locator('#saSave').isVisible(),role==='school_admin');
+     await sa.locator('#saClass').selectOption('1');
+     await sa.locator('#saDate').fill('2026-12-08');
+     const subjectDoc=db.doc('schools/'+school.sid+'/subject_attendance/1/subjects/math/days/2026-12-08/students/s1');
+     const previousSubject=(await subjectDoc.get()).data();
+     const dailyDoc=db.doc('schools/'+school.sid+'/attendance/2026-12-08_s1');
+     const previousDaily=(await dailyDoc.get()).data();
+     try{
+      if(role==='viewer')await subjectDoc.set({schoolId:school.sid,classId:'1',subjectId:'math',date:'2026-12-08',studentId:'s1',status:'leave',remark:'Viewer fixture',revision:1,updatedBy:'fixture'});
+      await sa.locator('#saLoadSubjects').click();
+      await sa.locator('#saSubject option[value="math"]').waitFor({state:'attached'});
+      await sa.locator('#saSubject').selectOption('math');
+      await sa.locator('#saLoadStudents').click();
+      await sa.locator('#saStudent option[value="s1"]').waitFor({state:'attached'});
+      await sa.locator('#saStudent').selectOption('s1');
+      await sa.locator('#saLoadRecord').click();
+      await sa.locator('#saSaved').filter({hasText:role==='viewer'?'Saved: leave':'Not marked'}).waitFor({state:'visible'});
+      if(role==='school_admin'){
+       await sa.locator('#saStatus').selectOption('leave');await sa.locator('#saRemark').fill('Synthetic leave');
+       page.once('dialog',d=>d.accept());await sa.locator('#saSave').click();
+       await sa.locator('#saSaved').filter({hasText:'Saved: leave'}).waitFor({state:'visible'});
+       assert.equal((await subjectDoc.get()).data().remark,'Synthetic leave');
+       await sa.locator('#saStatus').selectOption('present');
+       page.once('dialog',d=>d.accept());await sa.locator('#saSave').click();
+       await sa.locator('#saSaved').filter({hasText:'Saved: present'}).waitFor({state:'visible'});
+       assert.equal((await subjectDoc.get()).data().revision,2);
+      }else assert.equal(await sa.locator('#saStatus').isDisabled(),true);
+      assert.deepEqual((await dailyDoc.get()).data(),previousDaily);
+     }finally{if(previousSubject)await subjectDoc.set(previousSubject);else await subjectDoc.delete();}
+     const originalAd=await view.locator('#date').inputValue();
+     await view.locator('#attendanceBsDate').fill('2083-08-30');
+     await view.locator('#attendanceBsApply').click();
+     assert.equal(await view.locator('#date').inputValue(),originalAd);
+     await view.locator('#attendanceBsDate').fill('2083-08-23');
+     await view.locator('#attendanceBsApply').click();
+     assert.equal(await view.locator('#date').inputValue(),'2026-12-09');
+     await view.locator('#message').filter({hasText:'कक्षा र मितिअनुसार हाजिरी लोड भयो'}).waitFor({state:'visible'});
+     assert.equal(await view.locator('#attendanceBsDate').inputValue(),'2083-08-23');
      if(role==='school_admin'){
       await view.locator('#schoolClass').selectOption('1');
       await view.locator('#rosterLoad').click();
       const selection=view.locator('#rosterRows select').first();
       await selection.waitFor({state:'visible'});
       const date=await view.locator('#date').inputValue();
+      const fixture=db.doc('schools/'+school.sid+'/attendance/'+date+'_s1'),previous=(await fixture.get()).data();
+      const stored={schoolId:school.sid,class:'1',date,studentId:'s1',present:false};
+      try{
+       await fixture.set(stored);
+       await view.locator('#load').click();
+       const savedCell=view.locator('[data-saved-attendance="s1"]');
+       await savedCell.filter({hasText:'Absent'}).waitFor({state:'visible'});
+       assert.equal(await selection.inputValue(),'');
+       await selection.selectOption('true');
+       assert.equal(await savedCell.textContent(),'Absent');
+       assert.deepEqual((await fixture.get()).data(),stored,'Selecting a new status does not overwrite the saved attendance');
+       await selection.selectOption('');
+      }finally{if(previous)await fixture.set(previous);else await fixture.delete();}
       await selection.selectOption('true');
+      await view.locator('#attendanceBsDate').fill('2083-08-24');
+      page.once('dialog',d=>d.dismiss());
+      await view.locator('#attendanceBsApply').click();
+      assert.equal(await view.locator('#date').inputValue(),date);
+      assert.equal(await view.locator('#attendanceBsDate').inputValue(),'2083-08-23');
+      assert.equal(await selection.inputValue(),'true');
       page.once('dialog',d=>d.dismiss());
       await view.locator('#date').fill(date==='2080-01-01'?'2080-01-02':'2080-01-01');
       assert.equal(await view.locator('#date').inputValue(),date);
@@ -3223,7 +3301,21 @@ try{
     await login(assigned.page,school.sid,linkedUid,true,'1',batchEmail);
     assert.equal(await assigned.page.locator('#teacherNoDutyNotice').isVisible(),false);
     assert.equal(await assigned.page.locator('.quick-action[href="./marks-entry.html"]').isVisible(),true);
-    assert.equal(await assigned.page.locator('.quick-action[href="./attendance.html"]').isVisible(),false);
+    assert.equal(await assigned.page.locator('.quick-action[href="./attendance.html"]').isVisible(),true);
+    await assigned.page.locator('.quick-action[href="./attendance.html"]').click();
+    const av=assigned.page.locator('#nativeAttendance');
+    await av.locator('#subjectAttendancePanel').waitFor({state:'visible'});
+    assert.equal(await av.locator('#dailyAttendanceArea').isVisible(),false);
+    await av.locator('#saClass').selectOption('1');
+    await av.locator('#saLoadSubjects').click();
+    await av.locator('#saSubject option[value="math"]').waitFor({state:'attached'});
+    await av.locator('#saSubject').selectOption('math');
+    await av.locator('#saLoadStudents').click();
+    await av.locator('#saStudent option[value="s1"]').waitFor({state:'attached'});
+    await av.locator('#saStudent').selectOption('s1');
+    await av.locator('#saLoadRecord').click();
+    await av.locator('#saSaved').filter({hasText:/Not marked|Saved:/}).waitFor({state:'visible'});
+    assert.equal(await av.locator('#saStatus').isEnabled(),true);
    }finally{await assigned.context.close()}
    assert.deepEqual(errors,[]);
    console.log('PASS real XLSX Teacher accounts, duplicate rejection, Staff transaction, inactive login, activation, tenant isolation and class/subject assignment');

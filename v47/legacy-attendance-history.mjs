@@ -40,11 +40,22 @@ export async function readLegacyAttendance({db,api,actor,schoolId,date,assertCur
  const result=prepareLegacyAttendance({schoolId,date,docs:snapshot.docs});
  await verify();check();return result;
 }
+// Exact display filters over verified original batches; never change batch totals.
+export function selectLegacyAttendance(model,{className='',attendanceType='',subject='',status=''}={}){
+ if(!['','daily','subject'].includes(attendanceType)||!['','present','absent','leave'].includes(status)||typeof className!=='string'||typeof subject!=='string')throw Error('Invalid attendance filter');
+ const rows=[];
+ for(const batch of model.batches){
+  if(className&&batch.className!==className||attendanceType&&batch.attendanceType!==attendanceType||subject&&batch.subject!==subject)continue;
+  for(const student of batch.students)if(!status||student.status===status)rows.push({batch,student});
+ }
+ return rows;
+}
 export async function exportLegacyAttendance(args){
  const data=await readLegacyAttendance(args);args.assertCurrent();
  if(!data.batches.length)throw Error('No saved V46 attendance');
  const headers=['School ID','Original Batch ID','Date (AD)','Academic Year','Class','Section','Attendance Type','Subject','Student ID','Student Name','Roll No','Status','Remark','Batch Total','Batch Present','Batch Absent','Batch Leave'];
- const rows=data.batches.flatMap(b=>b.students.map(s=>[data.schoolId,b.id,b.date,b.academicYear,b.className,b.section,b.attendanceType,b.subject,s.studentId,s.studentName,s.rollNo,s.status,s.remark,b.totalStudents,b.presentCount,b.absentCount,b.leaveCount]));
+ const rows=selectLegacyAttendance(data,args.filters).map(({batch:b,student:s})=>[data.schoolId,b.id,b.date,b.academicYear,b.className,b.section,b.attendanceType,b.subject,s.studentId,s.studentName,s.rollNo,s.status,s.remark,b.totalStudents,b.presentCount,b.absentCount,b.leaveCount]);
+ if(!rows.length)throw Error('No matching saved V46 attendance');
  const blob=excelWorkbook(headers,rows,{sheetName:'V46 attendance'});
  args.assertCurrent();return Object.freeze({blob,filename:'V46-attendance-'+data.schoolId+'-'+data.date+'.xlsx',count:rows.length});
 }
