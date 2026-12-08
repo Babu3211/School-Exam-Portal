@@ -5,7 +5,7 @@ export function arrangeNativeReportWorkspace(root,name){
  const filters=doc.createElement('div');filters.className='report-filters';
  $('verifiedLabel').after(filters);
  for(const id of ['schoolClass','term'])filters.append($(id).closest('label'));
- const tabs=root.querySelector('header p');if(tabs){tabs.classList.add('report-tabs');tabs.setAttribute('aria-label','Ledger and grade sheet');for(const link of tabs.querySelectorAll('a')){if(link.getAttribute('href')==='./'+name+'.html')link.setAttribute('aria-current','page');}}
+ const tabs=root.querySelector('header p');if(tabs){tabs.classList.add('report-tabs');tabs.setAttribute('aria-label','Ledger and grade sheet');for(const node of [...tabs.childNodes])if(node.nodeType===3&&node.textContent.trim()==='·')node.remove();for(const link of tabs.querySelectorAll('a')){if(link.getAttribute('href')==='./'+name+'.html')link.setAttribute('aria-current','page');}}
  const buttons=doc.createElement('div');buttons.className='report-actions';filters.after(buttons);
  buttons.append($('load'),$('cancel'));
  $('load').textContent=name==='grade-sheet'?'View Grade Sheet':'View Ledger';
