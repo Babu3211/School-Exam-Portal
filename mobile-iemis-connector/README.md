@@ -61,3 +61,13 @@ Mobile Excel Review accepts the existing versioned and scoped Copy Table format 
 
 ## Mobile entry: no IEMIS form-read prerequisite
 The Mobile submenu starts with saved SMSS source selection, Excel/Copy Table review, and an optional official IEMIS browser link. The native form-reader pilot remains in source and standalone tests, but is not mounted in either importer submenu. The Desktop Read IEMIS Form workflow is unchanged. Mobile source export does not certify IEMIS target marks or write to IEMIS.
+
+## Mobile Class 5 source selection — verified CI checkpoint
+Commit bb57892a76b0a27bd4e5ca92234a634f5d9beb18 passed workflow run 47855730962 (unit/regression tests and isolated Android APK compilation). The Class 5 Final source selector locks class 5 and final term, invalidates old results on selection changes, and updates the PWA cache. This run skipped Hosting deployment because the explicit preview marker was absent; this documentation-only checkpoint requests the existing guarded preview deployment. No production deploy or real IEMIS write is authorized.
+
+### Authenticated acceptance checklist (not yet verified)
+- On the exact V46 preview origin, sign in as authorized Admin; open Mobile, confirm no Desktop Extension or Read IEMIS Form control, select Class 5 Final and check locked class/term. Return to normal Marks and verify both selectors unlock.
+- Use an authorized existing saved source with class, term, subject and school/year verified; compare counts and components to SMSS without displaying personal student details in logs. Test Excel and selectable Copy Table; change selection and confirm export is disabled until fresh Fetch.
+- On iPhone Safari/PWA and Android, test native text selection, worksheet download, navigation and logout. This is manual transfer only, not a claim of automatic IEMIS form fill.
+- On Desktop, verify the separately installed V1.7.0 extension and read-only IEMIS form/SMSS comparison with official sign-in. Do not submit or save real marks without explicit approval. Native direct fill remains disabled pending authorized implementation and verification.
+- Do not distribute the isolated debug APK as an upgrade. Existing APK package, original signing certificate, versionCode and production release gates must be verified separately.
