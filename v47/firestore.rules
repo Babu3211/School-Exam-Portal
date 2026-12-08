@@ -794,6 +794,47 @@ match /accounting_salary_full_profile_review_notes/{pid} {
               || teacherAttendanceAllowed(sid, id));
         allow delete: if false;
       }
+
+      // Subject attendance is independent from daily boolean and legacy batch attendance.
+      // Candidate only; no deployment of these rules is authorized by this PR.
+      match /subject_attendance/{classId}/subjects/{subjectId}/days/{date}/students/{studentId} {
+        function subjectDuty() {
+          let a = get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + classId + ':' + subjectId)).data;
+          return memberRole(sid, 'teacher') && a.schoolId == sid && a.uid == request.auth.uid
+            && a.classId == classId && a.subjectId == subjectId && a.active == true;
+        }
+        function validSubjectScope() {
+          let s = get(/databases/$(database)/documents/schools/$(sid)/subjects/$(subjectId)).data;
+          return classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+            && subjectId.matches('^[A-Za-z0-9_-]{1,128}$') && subjectId != 'attendance'
+            && s.schoolId == sid && s.class == classId && s.active == true;
+        }
+        function enrolledUpper() {
+          let a = get(/databases/$(database)/documents/schools/$(sid)/subject_assignments/$(studentId + ':' + subjectId)).data;
+          return a.schoolId == sid && a.studentId == studentId && a.subjectId == subjectId
+            && a.class == classId && a.get('active',true) == true;
+        }
+        function validSubjectAttendance() {
+          let d = request.resource.data;
+          let s = get(/databases/$(database)/documents/schools/$(sid)/students/$(studentId)).data;
+          return d.keys().hasOnly(['schoolId','classId','subjectId','date','studentId','status','remark','revision','updatedBy'])
+            && d.keys().hasAll(['schoolId','classId','subjectId','date','studentId','status','remark','revision','updatedBy'])
+            && d.schoolId == sid && d.classId == classId && d.subjectId == subjectId && d.date == date && d.studentId == studentId
+            && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && studentId.matches('^[A-Za-z0-9_-]{1,128}$')
+            && d.status in ['present','absent','leave'] && d.remark is string && d.remark.size() <= 300
+            && d.revision is int && d.revision >= 1 && d.updatedBy == request.auth.uid
+            && validSubjectScope() && s.schoolId == sid && s.class == classId && s.get('active',true) == true
+            && (!(classId in ['9','10','11','12']) || enrolledUpper());
+        }
+        allow get, list: if memberRole(sid, 'school_admin') || memberRole(sid, 'viewer') || subjectDuty();
+        allow create: if (memberRole(sid, 'school_admin') || subjectDuty()) && validSubjectAttendance()
+          && request.resource.data.revision == 1;
+        allow update: if (memberRole(sid, 'school_admin') || subjectDuty()) && validSubjectAttendance()
+          && resource.data.schoolId == sid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','remark','revision','updatedBy'])
+          && request.resource.data.revision == resource.data.revision + 1;
+        allow delete: if false;
+      }
       match /exams/{id} {
         function validExamTerm() {
           return id in ['weekly', 'monthly', '1st', '2nd', '3rd', 'final']
