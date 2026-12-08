@@ -2217,6 +2217,14 @@ try{
      assert.equal(await sa.locator('#saSave').isVisible(),role==='school_admin');
      await sa.locator('#saClass').selectOption('1');
      await sa.locator('#saDate').fill('2026-12-08');
+     await sa.locator('#saBsDate').fill('2083-08-30');
+     await sa.locator('#saBsApply').click();
+     assert.equal(await sa.locator('#saDate').inputValue(),'2026-12-08');
+     await sa.locator('#saBsDate').fill('2083-08-23');
+     await sa.locator('#saBsApply').click();
+     assert.equal(await sa.locator('#saDate').inputValue(),'2026-12-09');
+     await sa.locator('#saDate').fill('2026-12-08');
+     assert.equal(await sa.locator('#saBsDate').inputValue(),'2083-08-22');
      const subjectDoc=db.doc('schools/'+school.sid+'/subject_attendance/1/subjects/math/days/2026-12-08/students/s1');
      const previousSubject=(await subjectDoc.get()).data();
      const dailyDoc=db.doc('schools/'+school.sid+'/attendance/2026-12-08_s1');
@@ -2250,7 +2258,22 @@ try{
        await sa.locator('#saPageMessage').filter({hasText:'1 विद्यार्थी सुरक्षित भए'}).waitFor({state:'visible'});
        assert.equal((await subjectDoc.get()).data().revision,3);
        assert.equal((await subjectDoc.get()).data().remark,'Class page correction');
-      }else assert.equal(await sa.locator('#saStatus').isDisabled(),true);
+       await row.locator('select').selectOption('leave');
+       await sa.locator('#saBsDate').fill('2083-08-23');
+       page.once('dialog',d=>d.dismiss());
+       await sa.locator('#saBsApply').click();
+       assert.equal(await sa.locator('#saDate').inputValue(),'2026-12-08');
+       assert.equal(await row.locator('select').inputValue(),'leave');
+       await row.locator('select').selectOption('');
+      }else{
+       assert.equal(await sa.locator('#saStatus').isDisabled(),true);
+       await sa.locator('#saPageLoad').click();
+       const row=sa.locator('#saPageRows tr[data-student-id="s1"]');
+       await row.waitFor({state:'visible'});
+       assert.match(await row.textContent(),/leave/);
+       assert.equal(await row.locator('select').isDisabled(),true);
+       assert.equal(await sa.locator('#saPageSave').isVisible(),false);
+      }
       assert.deepEqual((await dailyDoc.get()).data(),previousDaily);
      }finally{if(previousSubject)await subjectDoc.set(previousSubject);else await subjectDoc.delete();}
      const originalAd=await view.locator('#date').inputValue();
