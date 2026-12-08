@@ -1,6 +1,6 @@
 import './iemis-importer-transfer.js';
 import {attendanceModule} from './iemis-direct-attendance.mjs';
-import {readLegacyAttendance,exportLegacyAttendance} from './legacy-attendance-history.mjs';
+import {readLegacyAttendance,exportLegacyAttendance,selectLegacyAttendance} from './legacy-attendance-history.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,bindVerifiedModuleActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -46,12 +46,27 @@ function clear(){directCalendar.clear();document.getElementById('smss-iemis-cale
 let legacyEpoch=0;
 function resetLegacy(){legacyEpoch++;$('legacyRows').replaceChildren();$('legacyStatus').textContent='';}
 $('legacyDate').onchange=resetLegacy;
+const filterPanel=document.createElement('div');
+function historyFilter(id,label,options){
+ const wrap=document.createElement('label');wrap.textContent=label+' ';
+ const control=document.createElement(options?'select':'input');control.id=id;
+ if(options){for(const [value,name] of options){const option=document.createElement('option');option.value=value;option.textContent=name;control.append(option)}}
+ else{control.type='text';control.placeholder='Exact original name';}
+ control.addEventListener(options?'change':'input',resetLegacy);wrap.append(control);filterPanel.append(wrap);
+ return control;
+}
+const historyClass=historyFilter('legacyClassFilter','Class',null);
+const historyType=historyFilter('legacyTypeFilter','Attendance type',[['','All'],['daily','Daily'],['subject','Subject']]);
+const historySubject=historyFilter('legacySubjectFilter','Subject',null);
+const historyStatus=historyFilter('legacyStatusFilter','Status',[['','All'],['present','Present'],['absent','Absent'],['leave','Leave']]);
+$('legacyDate').closest('label').after(filterPanel);
+const historyFilters=()=>({className:historyClass.value.trim(),attendanceType:historyType.value,subject:historySubject.value.trim(),status:historyStatus.value});
 async function openLegacy(exportFile=false){
- resetLegacy();const request=legacyEpoch,member=actor,date=$('legacyDate').value;
+ resetLegacy();const request=legacyEpoch,member=actor,date=$('legacyDate').value,filters=historyFilters();
  const check=()=>{if(request!==legacyEpoch||!member||actor!==member||auth?.currentUser?.uid!==member.uid||$('legacyDate').value!==date)throw Error('History selection changed')};
  $('legacyStatus').textContent='पुरानो हाजिरी जाँच हुँदैछ…';
  try{
-  check();const args={db,api,actor:member,schoolId:member.schoolId,date,assertCurrent:check};
+  check();const args={db,api,actor:member,schoolId:member.schoolId,date,filters,assertCurrent:check};
   if(exportFile){
    const f=await exportLegacyAttendance(args);check();
    const url=URL.createObjectURL(f.blob),a=document.createElement('a');a.href=url;a.download=f.filename;
@@ -59,12 +74,13 @@ async function openLegacy(exportFile=false){
    $('legacyStatus').textContent=f.count+' अभिलेखको Excel तयार भयो।';
   }else{
    const model=await readLegacyAttendance(args);check();
-   for(const b of model.batches)for(const s of b.students){
+   const matching=selectLegacyAttendance(model,filters);
+   for(const {batch:b,student:s} of matching){
     const tr=document.createElement('tr');for(const value of [b.id,b.className,b.section,b.attendanceType,b.subject,s.studentName,s.studentId,s.status,s.remark]){
      const td=document.createElement('td');td.textContent=String(value??'');tr.append(td)
     }$('legacyRows').append(tr);
    }
-   $('legacyStatus').textContent=model.batches.length+' पुराना कक्षागत अभिलेख भेटिए। Present, Absent र Leave मूल अभिलेखअनुसार देखाइएको छ।';
+   $('legacyStatus').textContent=matching.length+' विद्यार्थी हाजिरी भेटिए। Present, Absent र Leave मूल अभिलेखअनुसार देखाइएको छ।';
   }
  }catch(e){if(request===legacyEpoch)$('legacyStatus').textContent='पुरानो हाजिरी खोल्न सकिएन: '+neError(e)}
 }

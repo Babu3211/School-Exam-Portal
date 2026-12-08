@@ -2193,6 +2193,26 @@ try{
      assert.equal(await view.locator('#bulkArea').isVisible(),role==='school_admin');
      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     // Synthetic V46 batch only; verify read filters without changing any saved status.
+     const historyDate=await view.locator('#legacyDate').inputValue();
+     const historyDoc=db.doc('schools/'+school.sid+'/attendance/history_filter_fixture');
+     const historyBefore=(await historyDoc.get()).data();
+     const historyBatch={schoolId:school.sid,date:historyDate,className:'Class 1',section:'A',attendanceType:'subject',subject:'Filter test subject',academicYear:'2083',students:[{studentId:'s1',studentName:'Filter Leave',status:'leave',remark:'Leave note'},{studentId:'s2',studentName:'Filter Present',status:'present',remark:''}],totalStudents:2,presentCount:1,absentCount:0,leaveCount:1};
+     try{
+      await historyDoc.set(historyBatch);
+      await view.locator('#legacyTypeFilter').selectOption('subject');
+      await view.locator('#legacySubjectFilter').fill('Filter test subject');
+      await view.locator('#legacyStatusFilter').selectOption('leave');
+      await view.locator('#legacyLoad').click();
+      await view.locator('#legacyRows tr').filter({hasText:'Filter Leave'}).waitFor({state:'visible'});
+      assert.equal(await view.locator('#legacyRows tr').count(),1);
+      assert.equal(await view.locator('#legacyRows tr').filter({hasText:'Filter Present'}).count(),0);
+      await view.locator('#legacyStatusFilter').selectOption('present');
+      assert.equal(await view.locator('#legacyRows tr').count(),0);
+      await view.locator('#legacyLoad').click();
+      await view.locator('#legacyRows tr').filter({hasText:'Filter Present'}).waitFor({state:'visible'});
+      assert.deepEqual((await historyDoc.get()).data(),historyBatch);
+     }finally{if(historyBefore)await historyDoc.set(historyBefore);else await historyDoc.delete();}
      if(role==='school_admin'){
       await view.locator('#schoolClass').selectOption('1');
       await view.locator('#rosterLoad').click();
