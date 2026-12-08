@@ -23,3 +23,17 @@
 5. Do not release or claim direct IEMIS Fill. Normal school login does not itself establish approval for external automated integration.
 
 No production deployment, main merge, Firestore write/rules activation, paid plan change, V47 or Accounting/Salary change was performed by this audit.
+
+## Isolated Hosting checkpoint — 2026-12-08
+- Deployment commit: 137f04c713be5a2b0cc15b2e31d3c785b755f78c. Source: 433a1dc4fad3352d92c68adc71e6f7a244c4577c.
+- [Manual preview deployment and exact hosted-byte checks](https://github.com/Babu3211/School-Exam-Portal/actions/runs/48106348144) completed successfully, including exact origin, isolated cache identity and 10 hosted files. Preview: https://exam-portal-smss-95016--iemis-manual-v46-zk4ha8mu.web.app/ (7-day channel).
+- [Candidate CI](https://github.com/Babu3211/School-Exam-Portal/actions/runs/48106347994) completed successfully; logs confirm syntax, PWA upgrade, manual-only workspace, XLSX roundtrip, saved marks, primary assessment and attendance tests. [Web delta artifact](https://github.com/Babu3211/School-Exam-Portal/actions/runs/48106347994/artifacts/16186599314) is not an APK or public release.
+- Gate 1 complete for this isolated preview; gate 2 hosting-byte portion complete, authenticated real-school/device portion pending. No actual account, phone, native Fill, or real Save verified by these runs.
+- [Offline baseline APK upgrade](https://github.com/Babu3211/School-Exam-Portal/actions/runs/48078613754) confirmed installation/update without launching; [signed candidate](https://github.com/Babu3211/School-Exam-Portal/actions/runs/47975497406/artifacts/16130591302) is from separate preflight commit eca33843b8cf2c3cbaf51952767bdcd7fe416572. Neither is evidence of the current manual build's actual device upgrade.
+- Main comparison at deployment checkpoint: 138 ahead, 4 behind. Do not merge the whole QA history or stale draft PR #239. Build a reviewed minimal release candidate on current main only after live acceptance and authorization; keep actual data and desktop preview unchanged.
+
+### Actual device acceptance (not yet run)
+1. On Android Chrome and iPhone Safari, open the exact manual preview URL, sign in with an authorized Admin and select the correct school/year/class/term. Verify the saved marks load without making writes.
+2. Open Marks Importer (Mobile); verify the manual workspace, Excel download/import using fictional test data, selectable Copy Table and paste, zero/absent values, Class 5 achievement columns and attendance source display. Do not save or publish real marks. Check logout clears access and school/role mismatch is denied.
+3. Verify keyboard, touch, horizontal scrolling and reopening the preview. Record only device/browser version, pass/fail and error messages with student information removed. Desktop extension/official IEMIS acceptance is separate; manual mobile does not promise direct Fill.
+4. Keep production deployment, force-update, and public signed APK release blocked until actual acceptance, exact release CI, live backup/rollback and separate release approval. No billing, Firebase rules, or production changes.
