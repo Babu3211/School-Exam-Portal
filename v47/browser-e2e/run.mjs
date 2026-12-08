@@ -1847,7 +1847,7 @@ try{
     assert.equal(await marks.count(),1,'Cancelled Home must retain the unsaved marks workspace');
     assert.equal(await gridScore.inputValue(),edited);
     page.once('dialog',d=>d.dismiss());
-    await page.locator('#verifiedSidebar a[href="./school-settings.html"]').click();
+    await page.locator('#verifiedSidebar a[href="./school-settings.html"][data-required-role="school_admin"]').click();
     assert.equal(await marks.count(),1,'Cancelled menu switch must retain unsaved marks');
     assert.equal(await gridScore.inputValue(),edited);
     assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Navigation must not save unsaved marks');
