@@ -19,8 +19,8 @@ async function applyReviewedNativeMarks({readForm,fingerprint,makePlan,source,re
   return i;
  };
  for(const c of changes){const i=check(before,c);assert(!controls.has(i)&&equal(valueOf(i),c.before),'IEMIS input दोहोरियो वा बदलियो।');controls.add(i);writes.push({c,i,old:valueOf(i),value:c.value});}
- const selections=[];
- for(const row of new Set(changes.map(c=>c.row))){const i=before.cells[row].selection;assert(i?.isConnected&&i.type==='checkbox'&&!i.disabled&&!i.readOnly&&!controls.has(i),'विद्यार्थी Save selection प्रमाणित भएन।');controls.add(i);if(!i.checked)selections.push({i,old:false,value:true,row});}
+ const selections=[],requiredSelections=[];
+ for(const row of new Set(changes.map(c=>c.row))){const i=before.cells[row].selection;assert(i?.isConnected&&i.type==='checkbox'&&!i.disabled&&!i.readOnly&&!controls.has(i),'विद्यार्थी Save selection प्रमाणित भएन।');controls.add(i);const selection={i,old:i.checked,value:true,row};requiredSelections.push(selection);if(!i.checked)selections.push(selection);}
  try{
   for(const w of [...writes,...selections]){
    assert(stillCurrent(),'Preview वा चयन फेरियो।');
@@ -32,7 +32,7 @@ async function applyReviewedNativeMarks({readForm,fingerprint,makePlan,source,re
   }
   const final=readForm();assert(scope(final)===originalScope&&stillCurrent(),'IEMIS फाराम फेरियो।');
   for(const w of writes)assert(check(final,w.c)===w.i&&equal(valueOf(w.i),w.value),'अन्तिम अङ्क मिलेन।');
-  for(const w of selections)assert(final.cells[w.row]?.selection===w.i&&w.i.checked,'विद्यार्थी चयन मिलेन।');
+  for(const w of requiredSelections)assert(final.cells[w.row]?.selection===w.i&&w.i.isConnected&&!w.i.disabled&&!w.i.readOnly&&w.i.checked,'विद्यार्थी चयन मिलेन।');
   return {students:next.students,changes:writes.length};
  }catch(e){
   let rollback=true;

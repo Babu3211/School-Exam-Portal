@@ -23,4 +23,15 @@ f=fixture();f.i.disabled=true;await assert.rejects(apply(f.args));assert.equal(f
 f=fixture();f.args.frame=async()=>{f.context.className='7';};await assert.rejects(apply(f.args),/Save/);assert.equal(f.i.value,'');assert(!f.pick.checked);assert.equal(f.saves(),0);
 f=fixture();f.args.setValue=(e,v)=>{if(e.type==='checkbox')throw Error('selection rejected');else e.value=v;};await assert.rejects(apply(f.args),/Save/);assert.equal(f.i.value,'');assert.equal(f.saves(),0);
 f=fixture();f.args.stillCurrent=()=>false;await assert.rejects(apply(f.args));assert.equal(f.i.value,'');
-console.log('PASS synthetic native input Fill, stale source/plan, disabled control, context change, rollback attempt and zero Save submissions.');
+// A preselected student must still be selected when Fill completes.
+f=fixture();f.pick.checked=true;f.args.stamp=f.args.fingerprint(f.args.readForm());
+f.args.frame=async()=>{f.pick.checked=false;};
+await assert.rejects(apply(f.args),/Save/);assert.equal(f.i.value,'');assert.equal(f.saves(),0);
+// A preselected student must remain editable and attached to the same form.
+f=fixture();f.pick.checked=true;f.args.frame=async()=>{f.pick.disabled=true;};
+await assert.rejects(apply(f.args),/Save/);assert.equal(f.i.value,'');assert.equal(f.saves(),0);
+f=fixture();f.pick.checked=true;f.args.frame=async()=>{f.pick.remove();};
+await assert.rejects(apply(f.args),/Save/);assert.equal(f.i.value,'');assert.equal(f.saves(),0);
+// Valid preselection remains untouched.
+f=fixture();f.pick.checked=true;result=await apply(f.args);assert.equal(result.changes,1);assert(f.pick.checked);assert.equal(f.saves(),0);
+console.log('PASS synthetic native Fill, stale scope, rollback, preselected row integrity and zero Save submissions.');
