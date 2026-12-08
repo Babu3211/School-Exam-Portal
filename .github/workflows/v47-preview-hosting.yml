@@ -63,6 +63,15 @@ jobs:
           unset V47_SERVICE_ACCOUNT
           export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
           node v47/diagnostics/check-live-access.mjs --rules-only
+          # Reuse the existing scoped diagnostic without a separate dispatch.
+          # No school document, Auth, billing, or publication writes.
+          node v47/diagnostics/check-live-school-release-evidence.mjs --self-test
+          if node v47/diagnostics/check-live-school-release-evidence.mjs; then
+            echo 'Bounded V47 school member/Auth and Grade 9/10 roster evidence collected (read only; real sign-in not certified).' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '::warning::School release evidence unavailable; live acceptance remains unverified. Preview validation is separate.'
+            echo 'Bounded school release evidence: BLOCKED. Do not infer production readiness.' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Install V47 test dependencies
         run: npm install --no-package-lock --ignore-scripts
       - name: Require V47 security checks before preview
