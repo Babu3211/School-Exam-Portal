@@ -2,6 +2,7 @@
 // Excel tab-separated paste only. Never treated as authenticated NEB registration.
 import {compareNebRegistration} from './neb-enrollment-review.mjs';
 import {reviewNebAnnualStudent} from './neb-upper-secondary-review.mjs';
+import {excelWorkbook} from './excel-workbook.mjs';
 const safeId=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(s);
 const parse=(text,header,max)=>{
  if(typeof text!=='string'||text.length>2000000)throw Error('Invalid Excel paste size');
@@ -35,6 +36,8 @@ export function compareNebCreditRegistration({schoolId,classId,inventory,subject
  }
  const assigned=new Set(registration.studentRows.flatMap(r=>r.subjectIds));
  if([...credits.keys()].some(id=>!assigned.has(id)))throw Error('Credit outside registered subjects');
+ const detailRows=[];
+ const draftEntries=new Map([...bySubject].map(([id,draft])=>[id,new Map(draft.entries.map(row=>[row.studentId,row]))]));
  const results=registration.studentRows.map(({studentId,subjectIds})=>{
   const unavailable=reason=>({studentId,creditHours:null,candidateGpa:null,reason});
   if(extra.has(studentId))return unavailable('Extra credit treatment requires separate review');
@@ -44,12 +47,22 @@ export function compareNebCreditRegistration({schoolId,classId,inventory,subject
    if(!p||!c)return unavailable('Missing verified Draft or explicit credit split');
    const th=p.components.find(x=>x.key==='theory'&&x.name.trim().toLowerCase()==='theory'),ip=p.components.find(x=>x.key==='internal'&&x.name.trim().toLowerCase()==='internal');
    if(p.components.length!==2||!th||!ip||th.fullMarks<=0||ip.fullMarks<=0)return unavailable('Theory/Internal settings require review');
-   const row=p.entries.find(r=>r.studentId===studentId);
+   const row=draftEntries.get(id)?.get(studentId);
    if(!row||row.isAbsent)return unavailable('Absent or missing marks');
    inputs.push({classId,subjectId:id,creditHour:c.total,theory:{fullMarks:th.fullMarks,creditHour:c.a,obtained:row.values.theory},internal:{fullMarks:ip.fullMarks,creditHour:c.b,obtained:row.values.internal}});
   }
   const r=reviewNebAnnualStudent({classId,expectedSubjectIds:subjectIds,subjects:inputs});
+  for(const subject of r.subjects){
+   const th=subject.theory,ip=subject.internal;
+   detailRows.push([studentId,subject.subjectId,catalog.get(subject.subjectId).name,th.creditHour,th.grade,th.point??'—',ip.creditHour,ip.grade,ip.point??'—',subject.creditHour,subject.weightedPoint??'—',subject.meetsMinimum?'D/C minimum met':'D/C minimum not met']);
+  }
   return {studentId,creditHours:r.creditHours,candidateGpa:r.candidateGpa,reason:r.meetsMinimum?'Unapproved weighted candidate — registration not authenticated':'Annual D/C minimum not met'};
  });
- return {...match,students:results,status:'Registration lists match; independent authenticity not established. Candidate only.',officialGpa:null,publicationAllowed:false};
+ const detailHeaders=['Student ID','Subject ID','Subject','TH Credit','TH Grade','TH Point','IN Credit','IN Grade','IN Point','Total Credit','Weighted Point (unrounded candidate)','Review'];
+ const reviewExcel=()=>{
+  const rows=results.map(r=>['PRIVATE NEB GPA REVIEW — NOT OFFICIAL',schoolId,classId,r.studentId,r.creditHours??'—',r.candidateGpa??'—',r.reason]);
+  return excelWorkbook(['Notice','School ID','Class','Student ID','Credit Hours','Candidate GPA (unrounded)','Review'],rows,{sheetName:'NEB GPA private review'});
+ };
+ const detailExcel=()=>excelWorkbook(['Notice','School ID','Class',...detailHeaders],detailRows.map(r=>['PRIVATE NEB GPA REVIEW — NOT OFFICIAL',schoolId,classId,...r]),{sheetName:'NEB component credit review'});
+ return {...match,students:results,detailHeaders,detailRows,reviewExcel,detailExcel,status:'Registration lists match; independent authenticity not established. Candidate only.',officialGpa:null,publicationAllowed:false};
 }

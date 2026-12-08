@@ -587,6 +587,25 @@ try{
     await p.locator('#nebRegistrationPaste').fill('School ID\\tClass\\tStudent ID\\tSubject ID\\tCredit Type\\n'+[sid,klass,studentId,sub,'regular'].join('\\t'));
     await p.locator('#nebCreditPaste').fill('School ID\\tClass\\tSubject ID\\tTH Credit\\tIN Credit\\n'+[sid,klass,sub,'3.75','1.25'].join('\\t'));
     await p.locator('#nebCompareCredits').click();await p.locator('#nebCreditOutput').filter({hasText:'Review blocked'}).waitFor({state:'visible'});
+    if(userPrefix==='alpha'){
+     // Synthetic emulator only: temporarily assign the second pupil so an
+     // independent matching registration can exercise the positive GPA path.
+     const added=db.doc(base+'/subject_assignments/'+missingId+':'+sub);
+     await added.set({schoolId:sid,class:klass,studentId:missingId,subjectId:sub});
+     try{
+      await p.locator('#load').click();await wait(p,()=>!document.getElementById('ledgerArea').hidden);
+      await p.locator('#nebCreditReview summary').click();
+      const reg=['School ID\tClass\tStudent ID\tSubject ID\tCredit Type',...[ [studentId,sub],[studentId,missingSub],[missingId,sub] ].map(([student,subject])=>[sid,klass,student,subject,'regular'].join('\t'))].join('\n');
+      const credit=['School ID\tClass\tSubject ID\tTH Credit\tIN Credit',...[sub,missingSub].map(subject=>[sid,klass,subject,'3.75','1.25'].join('\t'))].join('\n');
+      await p.locator('#nebRegistrationPaste').fill(reg);await p.locator('#nebCreditPaste').fill(credit);
+      await p.locator('#nebCompareCredits').click();await p.locator('#nebGpaSummaryExcel').waitFor({state:'visible'});
+      assert.match(await p.locator('#nebCreditOutput').textContent(),/4\.0000/);
+      for(const [button,kind] of [['nebGpaSummaryExcel','GPA'],['nebGpaDetailExcel','CREDIT-DETAIL']]){
+       const download=p.waitForEvent('download');await p.locator('#'+button).click();assert.equal((await download).suggestedFilename(),'SMSS-NEB-PRIVATE-'+kind+'-'+sid+'-Class-'+klass+'.xlsx');
+      }
+      await p.locator('#nebCreditPaste').fill(credit+'\n');assert.equal(await p.locator('#nebGpaSummaryExcel').count(),0);
+     }finally{await added.delete();}
+    }
     assert.equal(await p.locator('#sheetArea').isVisible(),false);
     assert.equal(await p.locator('#exportExcel').isDisabled(),true);
     assert.equal(await p.locator('#printSheet').isDisabled(),true);
