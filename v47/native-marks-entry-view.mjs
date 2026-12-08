@@ -26,7 +26,7 @@ export function arrangeNativeMarksWorkspace(root,{settingsMode=false,admin=false
  $('loadSetupSubjects').textContent='Load Subjects for Settings';
  $('loadClassMarks').textContent='Show Students';
  $('inspectClassMarks').textContent='Check All Marks';
- $('saveClassDraft').textContent='Save Draft (Not Published)';
+ $('saveClassDraft').textContent='Save';$('saveClassDraft').title='Save complete subject draft (not published)';
  entry.querySelector('h3').textContent='Student Marks — Marks Entry';
  const saveRow=doc.createElement('div');saveRow.className='marks-actions';
  $('draftCheckResult').before(saveRow);saveRow.append($('inspectClassMarks'),$('saveClassDraft'));
@@ -70,6 +70,7 @@ function arrangeNativeEntryMode(root){
  for(const id of ['schoolClass','term'])$(id).addEventListener('change',change);
  const title=grid.querySelector('h3');if(title)title.textContent='Student Marks — Marks Entry';
  $('v46GridLoad').textContent='Show Students';
+ $('v46GridSave').textContent='Save';$('v46GridSave').title='Save one complete subject draft (not published)';
  show();
  return ()=>{toggle.removeEventListener('change',change);for(const id of ['schoolClass','term'])$(id).removeEventListener('change',change)};
 }
@@ -81,7 +82,7 @@ export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate
  const main=document.createElement('main');main.innerHTML=VIEW_MARKUP;root.append(style,main);host.replaceChildren(element);
  const settingsMode=destination?.hash==='#settingsCreateArea';
  arrangeNativeMarksWorkspace(root,{settingsMode,admin:member.role==='school_admin'});
- style.textContent+=' #v46GridBody .tablewrap{overflow:auto;max-width:100%;max-height:560px} #v46GridBody table{border-collapse:collapse;min-width:max-content} #v46GridBody th,#v46GridBody td{padding:7px;border:1px solid #dbe5f0;white-space:nowrap} #v46GridBody th{background:#edf4ff} #v46GridBody .iemis-subject-picker label{display:inline-flex;align-items:center} .marks-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.marks-filters label{min-width:0;margin:0}.marks-filters select{display:block;width:100%;margin-top:4px}.marks-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.marks-secondary{margin:12px 0;border:1px solid #dbe5f0;padding:12px;border-radius:9px}.marks-secondary summary{color:#175eb5;font-weight:650;cursor:pointer}.marks-hint{font-size:14px;color:#244c72} @media(max-width:560px){.marks-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.marks-filters label:last-child{grid-column:1/-1}}';
+ style.textContent+=' #v46GridBody .tablewrap{overflow:auto;max-width:100%;max-height:560px} #v46GridBody table{border-collapse:collapse;min-width:max-content} #v46GridBody th,#v46GridBody td{padding:7px;border:1px solid #dbe5f0;white-space:nowrap} #v46GridBody th{background:#edf4ff} #v46GridBody .iemis-subject-picker label{display:inline-flex;align-items:center} button#saveClassDraft:enabled,button#v46GridSave:enabled{background:#1764b2;color:#fff;border-color:#1764b2} .marks-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.marks-filters label{min-width:0;margin:0}.marks-filters select{display:block;width:100%;margin-top:4px}.marks-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.marks-secondary{margin:12px 0;border:1px solid #dbe5f0;padding:12px;border-radius:9px}.marks-secondary summary{color:#175eb5;font-weight:650;cursor:pointer}.marks-hint{font-size:14px;color:#244c72} @media(max-width:560px){.marks-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.marks-filters label:last-child{grid-column:1/-1}}';
  let disposed=false,dispose=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{
