@@ -73,7 +73,13 @@ exact("  // Read native form only. No Load, Fill, Save or other native action is
   // Read native form only. No Load, Fill, Save or other native action is triggered.
 """)
 # Reset only on an entirely new form; edits after a handoff fail the Fill revision guard.
-exact("  function readLoadedForm(", "  function readLoadedForm(")
+exact("  function forgetForm() {", "  function forgetForm() {\n    handoffReview=null;")
+# readLoadedForm always replaces the previous draft; insert reset at its function opening.
+import re
+s,n=re.subn(r'(  function readLoadedForm\([^\n]*?\) \{)',r'\1\n    handoffReview=null;',s)
+assert n==1, 'readLoadedForm signature changed'
+exact("  $('clear').onclick = () => {\n    if (applying) return;", "  $('clear').onclick = () => {\n    if (applying) return;\n    handoffReview=null;")
+exact("  $('clear-read').onclick = () => {\n    if (applying) return;", "  $('clear-read').onclick = () => {\n    if (applying) return;\n    handoffReview=null;")
 # The candidate label must not impersonate the public extension.
 exact(" · V46 Preview · V1.7.0", " · V46 Fill QA · V1.7.1")
 p.write_text(s)

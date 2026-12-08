@@ -25,6 +25,7 @@ jobs:
           node --check "$RUNNER_TEMP/native-fill-qa/iemis-importer/content.js"
           node --check "$RUNNER_TEMP/native-fill-qa/iemis-importer/bridge.js"
           node --check "$RUNNER_TEMP/native-fill-qa/iemis-importer/portal-relay.js"
+          node scripts/test-v46-portal-handoff-e2e.mjs "$RUNNER_TEMP/native-fill-qa"
           cd "$RUNNER_TEMP/native-fill-qa"
           zip -qr "$RUNNER_TEMP/SMSS-IEMIS-1.7.1-FILL-QA-NOT-RELEASED.zip" iemis-importer
       - uses: actions/upload-artifact@v4
