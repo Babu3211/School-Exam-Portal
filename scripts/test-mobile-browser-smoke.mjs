@@ -1,0 +1,104 @@
+// Real browser-engine smoke test with intercepted, fictional records only.
+// This is not a real SMSS/IEMIS login, real device or production test.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {chromium,webkit,devices} from 'playwright';
+const origin='https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app';
+const html=await readFile('index.html','utf8');
+const desktop=JSON.parse(html.match(/^if\(p==="iemis-importer"\)h=head\(.*?\)\+(".*");$/m)[1]);
+const fixture='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:8px;font:16px system-ui}main{min-width:0}.panel{padding:8px;border:1px solid #aaa;margin:8px 0;box-sizing:border-box}table{border-collapse:collapse}td,th{padding:5px;white-space:nowrap}</style></head><body><button id="mobile">Mobile</button><button id="desktop">Desktop</button><button id="logout">Logout</button><main id="view"></main><script type="module" src="/browser-smoke-fixture.mjs"></script></body></html>';
+const boot=[
+"import './iemis-importer/transfer.js';",
+"import {mountInlineImporter} from './iemis-inline-importer.js';",
+"import {mountPortalMobileEntry} from './mobile-iemis-connector/portal-entry.mjs';",
+"import {mountMobileSavedExport,mountManualWorkbook} from './mobile-iemis-connector/manual-workbook.mjs';",
+"const T=globalThis.SmssIemisTransfer, user={uid:'fictional'}, view=document.querySelector('#view');",
+"let active=true, cleanup=()=>{};",
+"const session=async()=>({id:'fictional',schoolCode:'999990001',year:'2083',active:true,admin:true});",
+"const readSaved=async req=>({format:'SMSS-IEMIS-DIRECT-1',savedOnly:true,mode:req.mode,examTerm:req.examTerm,grid:{context:req.context,columns:req.columns.map((c,i)=>({...c,label:T.componentKey(c.label)==='participation'?'Participation(10)':c.label,index:i+4})),rows:[['1','Synthetic Student','12345','S1',...req.columns.map(c=>req.mode==='attendance'?0:T.componentKey(c.label)==='absent'?'FALSE':'4')]]}});",
+"const excel=async()=>{if(!globalThis.ExcelJS)await import('./iemis-importer/vendor/exceljs.min.js');return globalThis.ExcelJS;};",
+"const common={T,authorized:()=>active,session:()=>user,readSaved,verifyScope:async()=>true,excel};",
+"function clear(){cleanup();view.replaceChildren();cleanup=()=>{};}",
+"document.querySelector('#mobile').onclick=()=>{clear();if(!active)return;const root=document.createElement('div');root.id='mobileIemisRoot';view.append(root);const a=mountPortalMobileEntry(root,common);const b=mountMobileSavedExport(root,{...common,user:()=>user,session,readSubjects:async()=>['English']});const c=mountManualWorkbook(root,common);cleanup=()=>{c();b();a();};};",
+"document.querySelector('#desktop').onclick=()=>{clear();if(!active)return;view.innerHTML="+JSON.stringify(desktop)+";cleanup=mountInlineImporter(view.querySelector('#inlineIemisRoot'),common);};",
+"document.querySelector('#logout').onclick=()=>{active=false;clear();};document.querySelector('#mobile').click();"
+].join('\n');
+const files=new Set(['iemis-importer/transfer.js','iemis-importer/vendor/exceljs.min.js','iemis-inline-importer.js','mobile-iemis-connector/portal-entry.mjs','mobile-iemis-connector/manual-workbook.mjs','mobile-iemis-connector/preview.mjs']);
+for(const [engine,profile] of [[chromium,'Pixel 7'],[webkit,'iPhone 13']]){
+ const browser=await engine.launch();
+ try{
+  const context=await browser.newContext({...devices[profile],acceptDownloads:true,serviceWorkers:'block'});
+  await context.route('**/*',async route=>{
+   const u=new URL(route.request().url());
+   if(u.origin!==origin)return route.abort();
+   const name=u.pathname.slice(1);
+   if(!name)return route.fulfill({contentType:'text/html; charset=utf-8',body:fixture});
+   if(name==='browser-smoke-fixture.mjs')return route.fulfill({contentType:'text/javascript; charset=utf-8',body:boot});
+   if(files.has(name))return route.fulfill({contentType:'text/javascript; charset=utf-8',body:await readFile(name)});
+   return route.abort();
+  });
+  const page=await context.newPage();
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(origin);
+  const src=page.locator('[aria-label="Mobile saved SMSS export"]');
+  await src.waitFor();
+  assert.equal(await page.locator('#inlineIemisRoot').count(),0);
+  assert.equal(await page.getByRole('button',{name:'Read IEMIS Form'}).count(),0);
+  await src.getByLabel('Class',{exact:true}).selectOption('6');
+  const fetch=src.getByRole('button',{name:'Fetch Saved SMSS',exact:true}),download=src.getByRole('button',{name:'Download Source Excel'});
+  assert(await fetch.isDisabled());
+  await src.getByRole('button',{name:'Load Subjects'}).click();
+  await src.getByLabel('Subject',{exact:true}).selectOption('English');
+  await src.getByRole('checkbox',{name:'IsAbsent'}).uncheck();
+  await src.getByRole('checkbox',{name:'Term Examination'}).uncheck();
+  await src.getByRole('checkbox',{name:'Participation'}).check();
+  await fetch.click();
+  await src.getByText('Synthetic Student',{exact:true}).waitFor();
+  const downloadEvent=page.waitForEvent('download');
+  await download.click();
+  const exported=await downloadEvent;
+  assert.match(exported.suggestedFilename(),/\.xlsx$/);
+  const bytes=await readFile(await exported.path());
+  assert.equal(bytes.subarray(0,2).toString(),'PK');
+  await src.getByRole('button',{name:'Prepare Source Copy Table'}).click();
+  const copy=src.getByLabel('Saved source Copy Table');
+  await copy.waitFor({state:'visible'});
+  const text=await copy.inputValue();
+  assert.match(text,/SMSS-IEMIS-1\tmarks\tfirst/);
+  assert.match(text,/Synthetic Student/);
+  await src.getByRole('button',{name:'Select Text to Copy'}).click();
+  assert.equal(await copy.evaluate(e=>e.selectionEnd-e.selectionStart),text.length);
+  const manual=page.getByLabel('Scoped IEMIS Copy Table');
+  const target=text.replace('Participation(10)','Participation(20)').replace(/\t4$/,'\t');
+  await manual.fill(target);
+  await page.getByRole('button',{name:'Fetch Saved SMSS & Review'}).click();
+  await page.getByRole('heading',{name:'Full Marks Conversion Review'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Download Reviewed Excel'}).isEnabled(),true);
+  await src.getByLabel('Term',{exact:true}).selectOption('second');
+  assert(await download.isDisabled());
+  assert.equal(await copy.inputValue(),'');
+  await src.getByLabel('Form',{exact:true}).selectOption('class5');
+  assert.equal(await src.getByLabel('Class',{exact:true}).inputValue(),'5');
+  assert(await src.getByLabel('Class',{exact:true}).isDisabled());
+  assert.equal(await src.getByLabel('Term',{exact:true}).inputValue(),'final');
+  assert(await src.getByLabel('Term',{exact:true}).isDisabled());
+  await src.getByLabel('Form',{exact:true}).selectOption('attendance');
+  assert(await fetch.isDisabled());
+  await src.getByLabel('IEMIS attendance column heading').fill('Present Days(60)');
+  await fetch.click();
+  await src.getByText('Synthetic Student',{exact:true}).waitFor();
+  assert.equal(await src.locator('tbody tr td:last-child').textContent(),'0');
+  await page.getByRole('button',{name:'Desktop',exact:true}).click();
+  await page.getByRole('button',{name:'Read IEMIS Form'}).waitFor();
+  assert.equal(await src.count(),0);
+  assert(await page.locator('[data-import="fill"]').isDisabled());
+  await page.getByRole('button',{name:'Mobile',exact:true}).click();
+  await src.waitFor();
+  assert.equal(await page.locator('#inlineIemisRoot').count(),0);
+  await page.getByRole('button',{name:'Logout',exact:true}).click();
+  assert.equal(await page.locator('#view').textContent(),'');
+  assert.deepEqual(errors,[]);
+  console.log('PASS '+profile+': browser engine, source fetch, XLSX download, text selection, worksheet review, Class 5, attendance zero, independent menu and logout (fictional records only).');
+  await context.close();
+ }finally{await browser.close();}
+}
