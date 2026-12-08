@@ -73,6 +73,45 @@ public final class NativeReaderInstrumentedTest {
         else { assertNull(grid.get()); assertNotNull(error.get()); }
         return grid.get();
     }
+    // Native callback transport only: a local blank document, no remote
+    // page, no IEMIS operations and no real records.
+    @Test public void asyncNativeTransportResolvesAndRejects() throws Exception {
+        AtomicReference<WebView> webRef=new AtomicReference<>();
+        CountDownLatch loaded=new CountDownLatch(1);
+        instrumentation.runOnMainSync(()->{
+            WebView web=new WebView(instrumentation.getTargetContext());
+            webRef.set(web);
+            web.getSettings().setJavaScriptEnabled(true);
+            web.getSettings().setBlockNetworkLoads(true);
+            web.setWebViewClient(new WebViewClient(){
+                @Override public void onPageFinished(WebView v,String url){loaded.countDown();}
+            });
+            web.loadDataWithBaseURL(null,"<html><body>Local fixture</body></html>","text/html","UTF-8",null);
+        });
+        WebView web=webRef.get();
+        try{
+            assertTrue("Local fixture ready",loaded.await(20,TimeUnit.SECONDS));
+            CountDownLatch good=new CountDownLatch(1);
+            AtomicReference<JSONObject> value=new AtomicReference<>();
+            AtomicReference<String> error=new AtomicReference<>();
+            instrumentation.runOnMainSync(()->new AsyncPageCall(web).start(
+                "return await Promise.resolve({testValue:8});",(v,e)->{value.set(v);error.set(e);good.countDown();}));
+            assertTrue("Native promise callback",good.await(30,TimeUnit.SECONDS));
+            assertNull(error.get());assertNotNull(value.get());assertEquals(8,value.get().getInt("testValue"));
+            CountDownLatch bad=new CountDownLatch(1);
+            instrumentation.runOnMainSync(()->new AsyncPageCall(web).start(
+                "throw Error('Fictional failure');",(v,e)->{value.set(v);error.set(e);bad.countDown();}));
+            assertTrue("Native failure callback",bad.await(30,TimeUnit.SECONDS));
+            assertNull(value.get());assertNotNull(error.get());
+            CountDownLatch cancelled=new CountDownLatch(1);
+            instrumentation.runOnMainSync(()->{
+                AsyncPageCall call=new AsyncPageCall(web);
+                call.start("return await Promise.resolve({testValue:9});",(v,e)->cancelled.countDown());
+                call.cancel();
+            });
+            assertFalse("Cancelled operation cannot report success",cancelled.await(2,TimeUnit.SECONDS));
+        }finally{instrumentation.runOnMainSync(web::destroy);}
+    }
     @Test public void syntheticFormReadsAndRejectsInvalidScope() throws Exception {
         AtomicReference<ConnectorBrowser> ref = new AtomicReference<>();
         Context context = instrumentation.getTargetContext();
