@@ -81,3 +81,43 @@ console.log('PASS exact V47 preview connector scope, direct provider, version, w
   console.log('PASS derived V1.7.0 connector + actual V47 saved-report protocol + exact extension planner: class '+classNo+' '+term);
  }
  console.log('PASS all four real-code protocol roundtrips; synthetic records only, native Fill disabled');
+
+
+ // Exercise actual V47 attendance reader through the derived bridge and exact
+ // V1.7.0 planner. Calendar and consent are required; no database write API exists.
+ const {attendanceModule}=await import('../iemis-direct-attendance.mjs');
+ const sid=request.context.schoolCode,uid='synthetic-admin',classNo='9';
+ const auth={currentUser:{uid}},actor={uid,schoolId:sid,role:'school_admin',active:true};
+ const days=['2026-09-01','2026-09-02','2026-09-03'];
+ const students=['s1','s2'].map((id,i)=>({id,schoolId:sid,class:classNo,active:true,nameEnglish:'Synthetic '+id,studentIemisId:'00010'+(i+1),symbolNo:'00'+(i+1),section:'A'}));
+ const batch=(date,statuses)=>({id:date,schoolId:sid,className:classNo,date,academicYear:'2083',attendanceType:'daily',subject:null,students:statuses.map((status,i)=>({studentId:students[i].id,status})),totalStudents:2,presentCount:statuses.filter(x=>x==='present').length,absentCount:statuses.filter(x=>x==='absent').length,leaveCount:statuses.filter(x=>x==='leave').length});
+ const records=[batch(days[0],['present','absent']),batch(days[1],['leave','absent']),...students.map((s,i)=>({id:days[2]+'_'+s.id,schoolId:sid,class:classNo,date:days[2],studentId:s.id,present:i===0}))];
+ const school={id:sid,active:true};
+ const docs=(value,path)=>({id:value.id,ref:{path},exists:()=>true,data:()=>value});
+ let calendarPanel,approved=true,role='school_admin',readCount=0;
+ const api={doc:(_, ...p)=>p.join('/'),collection:(_, ...p)=>p.join('/'),query:(path,...filters)=>({path,filters}),where:(k,op,v)=>[k,v],limit:n=>n,getDocFromServer:async path=>{assert.equal(path,'schools/'+sid);return docs(school,path)},getDocsFromServer:async({path,filters})=>{
+   assert.ok(path.startsWith('schools/'+sid+'/'));readCount++;
+   const data=path.endsWith('/students')?students:records;
+   return {docs:data.filter(d=>filters.filter(Array.isArray).every(([k,v])=>d[k]===v)).map(d=>docs(d,path+'/'+d.id))};
+ }};
+ const workspace={auth,actor,db:{},api,schoolId:sid,sessionSeq:1,authSdk:{}},calendar=new Map();
+ // Use the actual portal transfer library for the reader, not extension aliases.
+ const reader=attendanceModule({version:'v47',T:globalThis.SmssIemisTransfer,getWorkspace:()=>workspace,verifySchoolSession:async()=>({schoolId:sid,uid,role}),enforceSchoolIdle:async()=>true,storage:{getItem:k=>calendar.get(k),setItem:(k,v)=>calendar.set(k,v)},showCalendar:p=>calendarPanel=p,authorizeTransfer:async()=>approved});
+ const req={mode:'attendance',examTerm:'second',context:{schoolCode:sid,year:'2083',className:'Class 9',term:'Attendance / Term',section:'All'},columns:[{subject:'Attendance',label:'Present Days(20)'}]};
+ sandbox.window={__SMSS_IEMIS_READ_SAVED_V1__:reader};
+ const fetchAttendance=()=>send({type:'smss-direct',version:'v47',request:req});
+ const before=JSON.stringify(records);
+ assert.match((await fetchAttendance()).error,/Attendance Sync Calendar/);
+ assert.equal(readCount,0);
+ await calendarPanel.onSave([days]);
+ approved=false;assert.match((await fetchAttendance()).error,/cancelled/);assert.equal(readCount,0);approved=true;
+ const response=await fetchAttendance();assert.equal(response.ok,true,response.error);
+ const data=JSON.parse(JSON.stringify(response.data.grid));
+ assert.deepEqual(data.rows.map(row=>row[4]),[2,0]);
+ const target={mode:'attendance',context:req.context,columns:req.columns,rows:data.rows.map(row=>row.map((v,i)=>i<4?v:'')),cells:data.rows.map(row=>row.map((_,i)=>({value:'',readonly:false,max:i===4?20:null,step:'1',min:0})))};
+ const plan=T.makePlan(data,target,false,{autoConvert:true});
+ assert.equal(plan.students,2);assert.deepEqual(Array.from(plan.changes,c=>c.value),[2,0]);
+ const missing=records.pop();assert.match((await fetchAttendance()).error,/हाजिरी अपूर्ण/);records.push(missing);
+ role='viewer';assert.match((await fetchAttendance()).error,/access changed/);role='school_admin';
+ assert.equal(JSON.stringify(records),before);
+ console.log('PASS exact V47 attendance provider and V1.7.0 planner: confirmed calendar, consent, present/absent/leave, zero, missing data and Viewer denial; no writes');
