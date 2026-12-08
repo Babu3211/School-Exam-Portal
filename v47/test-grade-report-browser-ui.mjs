@@ -120,7 +120,7 @@ assert.match(ui,/function selectSettingsReportSource\(\)/);
 assert.match(ui,/admin\?'configuredGradeDraft':'configuredGradeCommitted'/);
 assert.match(ui,/admin\?'configuredDraft':'configuredCommitted'/);
 assert.match(ui,/selectSettingsReportSource\(\);resetExamSelection\(\);/);
-assert.match(ui,/schoolClass'\)\.onchange=\(\)=>\{if\(actor&&\$\('reportSource'\)\.value!=='legacy'\)selectSettingsReportSource\(\)/);
+assert.match(ui,/schoolClass'\)\.onchange=\(\)=>\{if\(actor&&\(\$\('reportSource'\)\.value!=='legacy'\|\|isUpperSecondary\(\)\)\)selectSettingsReportSource\(\)/);
 assert.match(ui,/function reportSelectionHelp\(\)/);
 assert.match(ui,/source==='legacy'\?'V46 Historical Reference':'V47 अभिलेख'/);
 console.log('PASS Settings-based report source default; historical reference explicit and role gates retained');
@@ -164,3 +164,10 @@ assert.match(marks,/पूर्ण कक्षा जाँचपछि नि
  }
  for(const name of ['grade-ledger','grade-sheet'])assert.doesNotMatch(VIEWS[name].markup,/id="partialHistorical"/);
  console.log('PASS native and standalone historical inventory controls and print restriction');
+
+// Grade XI/XII cannot use V46/IEMIS report fallbacks even if an old source is manually selected.
+assert.match(ui,/function nebSourceAllowed\(source\)\{return isUpperSecondary\(\)\?source==='nebPrivateDraft'/);
+assert.match(ui,/option\.hidden=isUpperSecondary\(\)\?option!==o:option===o/);
+assert.match(ui,/historicalReference'\)\.hidden=isUpperSecondary\(\)/);
+assert.match(ui,/if\(!nebSourceAllowed\(\$\('reportSource'\)\.value\)\)\{clearReview\(\);status\(/);
+console.log('PASS NEB-only Grade XI/XII report source guard; V46 historical reports remain available for Classes 1–10');

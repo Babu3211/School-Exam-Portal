@@ -4,6 +4,7 @@ import {iemisGrade} from './iemis-ledger.js';
 import {renderNebPrivateComponentSheet} from './neb-grade-sheet-review.mjs';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {compareNebCreditRegistration} from './neb-credit-registration-review.mjs';
+import {excelWorkbook} from './excel-workbook.mjs';
 const eq=(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
 const component=(c,key)=>c.key===key&&c.name.trim().toLowerCase()===key;
 export function prepareNebPrivateGradeLedger({schoolId,classNo,term,school,students,subjects,registeredSubjects=subjects,bySubject,inventory}){
@@ -72,5 +73,19 @@ export function prepareNebPrivateGradeLedger({schoolId,classNo,term,school,stude
  const reviewCredits=annual?(registrationText,creditText)=>compareNebCreditRegistration({schoolId,classId:classNo,inventory,subjects:registeredSubjects,bySubject,registrationText,creditText}):null;
  const safeStudents=students.map(s=>Object.freeze({id:s.id,nameEnglish:String(s.nameEnglish??s.name??s.id)}));
  const sheetFor=studentId=>{const student=safeStudents.find(s=>s.id===studentId);if(!student)throw Error('Student outside private review');return renderNebPrivateComponentSheet({school,classNo,term,student,rows:rows.filter(r=>r[0]===studentId)});};
- return Object.freeze({schoolId,classNo,term,headers,rows,students:safeStudents,printFor:sheetFor,reviewCredits,rosterCount:students.length,subjectCount:subjects.length,recordedCount:records.length,nebPrivateGradePreview:true,registrationComplete:false,officialGpa:null,previewOnly:true,writeAuthorized:false,publicationAllowed:false});
+ // Marks-only projections use the very same verified assignments and Draft rows.
+ // Missing and absent marks must never become zero in a total.
+ const tableFor=(mode='grade')=>{
+  if(mode==='grade')return {headers,rows};
+  if(!['number','entry'].includes(mode))throw Error('Invalid NEB report mode');
+  const base=['Student ID','Student Name','Subject'];
+  if(mode==='entry')return annual?{headers:[...base,'TH Marks','TH Full Marks','IN Marks','IN Full Marks','Review Status'],rows:rows.map(r=>[...r.slice(0,5),r[6],r[7],r[9]])}:{headers:[...base,'Assessment Components','Obtained','Full Marks','Review Status'],rows:rows.map(r=>[...r.slice(0,6),r[8]])};
+  return {headers:[...base,'Obtained','Full Marks','Review Status'],rows:rows.map(r=>{
+   if(!annual)return [...r.slice(0,3),r[4],r[5],r[8]];
+   const sum=(a,b)=>typeof a==='number'&&typeof b==='number'?a+b:'—';
+   return [...r.slice(0,3),r[3]==='Abs'?'Abs':sum(r[3],r[6]),sum(r[4],r[7]),r[9]];
+  })};
+ };
+ const reviewExcel=(mode='grade')=>{const table=tableFor(mode);return excelWorkbook(['Notice','School ID','Class','Term',...table.headers],table.rows.map(row=>['PRIVATE NEB REVIEW — NOT OFFICIAL',schoolId,classNo,term,...row]),{sheetName:'NEB private component review'});};
+ return Object.freeze({schoolId,classNo,term,headers,rows,students:safeStudents,printFor:sheetFor,reviewCredits,reviewExcel,tableFor,rosterCount:students.length,subjectCount:subjects.length,recordedCount:records.length,nebPrivateGradePreview:true,registrationComplete:false,officialGpa:null,previewOnly:true,writeAuthorized:false,publicationAllowed:false});
 }

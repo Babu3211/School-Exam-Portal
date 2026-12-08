@@ -557,7 +557,19 @@ try{
     await p.locator('#login').click();await wait(p,()=>!document.getElementById('reportArea').hidden);
     await p.locator('#schoolClass').selectOption(klass);await p.locator('#term').selectOption('final');
     assert.equal(await p.locator('#reportSource option[value="nebPrivateDraft"]').evaluate(o=>o.disabled),role!=='admin');
-    if(role!=='admin')continue;
+    assert.equal(await p.locator('#historicalReference').isVisible(),false);
+    assert.equal(await p.locator('#reportSource option[value="legacy"]').evaluate(o=>o.hidden),true);
+    // Attempt a stale legacy source without dispatching a selection change.
+    await p.evaluate(()=>{document.getElementById('reportSource').value='legacy';document.getElementById('load').click()});
+    assert.equal(await p.locator('#ledgerArea').isVisible(),false);
+    assert.match(await p.locator('#message').textContent(),/NEB वा V46/);
+    await p.locator('#schoolClass').selectOption('10');
+    assert.equal(await p.locator('#historicalReference').isVisible(),true);
+    assert.equal(await p.locator('#reportSource option[value="legacy"]').evaluate(o=>o.hidden),false);
+    await p.locator('#reportSource').selectOption('legacy');
+    await p.locator('#schoolClass').selectOption(klass);
+    assert.equal(await p.locator('#historicalReference').isVisible(),false);
+    if(role!=='admin'){assert.equal(await p.locator('#reportSource').inputValue(),'');continue;}
     assert.equal(await p.locator('#reportSource').inputValue(),'nebPrivateDraft');
     await p.locator('#load').click();await wait(p,()=>!document.getElementById('ledgerArea').hidden);
     const rows=p.locator('#gradeOutput tbody tr');
@@ -565,10 +577,35 @@ try{
     assert.match(await rows.filter({hasText:'NEB Missing Saved Draft'}).textContent(),/Settings or Draft requires review/);
     assert.deepEqual(await rows.filter({hasText:'NEB Mathematics'}).locator('td').allTextContents(),[studentId,'NEB Assigned Student','NEB Mathematics','27','75','D','10','25','C','D/C minimum met']);
     assert.match(await rows.filter({hasText:'NEB Missing Assignment'}).textContent(),/No assigned subjects/);
+    const annualDownload=p.waitForEvent('download');await p.locator('#nebPrivateExcel').click();
+    const annualFile=await annualDownload;assert.equal(annualFile.suggestedFilename(),'SMSS-NEB-PRIVATE-REVIEW-'+sid+'-Class-'+klass+'-final.xlsx');
+    assert.equal(await p.locator('#exportExcel').isDisabled(),true);
     await p.locator('#nebCreditReview summary').click();
+    for(const template of ['nebRegistrationTemplate','nebCreditTemplate']){
+     const pending=p.waitForEvent('download');await p.locator('#'+template).click();assert.equal((await pending).suggestedFilename(),'SMSS-NEB-'+template+'-BLANK.xlsx');
+    }
     await p.locator('#nebRegistrationPaste').fill('School ID\\tClass\\tStudent ID\\tSubject ID\\tCredit Type\\n'+[sid,klass,studentId,sub,'regular'].join('\\t'));
     await p.locator('#nebCreditPaste').fill('School ID\\tClass\\tSubject ID\\tTH Credit\\tIN Credit\\n'+[sid,klass,sub,'3.75','1.25'].join('\\t'));
     await p.locator('#nebCompareCredits').click();await p.locator('#nebCreditOutput').filter({hasText:'Review blocked'}).waitFor({state:'visible'});
+    if(userPrefix==='alpha'){
+     // Synthetic emulator only: temporarily assign the second pupil so an
+     // independent matching registration can exercise the positive GPA path.
+     const added=db.doc(base+'/subject_assignments/'+missingId+':'+sub);
+     await added.set({schoolId:sid,class:klass,studentId:missingId,subjectId:sub});
+     try{
+      await p.locator('#load').click();await wait(p,()=>!document.getElementById('ledgerArea').hidden);
+      await p.locator('#nebCreditReview summary').click();
+      const reg=['School ID\tClass\tStudent ID\tSubject ID\tCredit Type',...[ [studentId,sub],[studentId,missingSub],[missingId,sub] ].map(([student,subject])=>[sid,klass,student,subject,'regular'].join('\t'))].join('\n');
+      const credit=['School ID\tClass\tSubject ID\tTH Credit\tIN Credit',...[sub,missingSub].map(subject=>[sid,klass,subject,'3.75','1.25'].join('\t'))].join('\n');
+      await p.locator('#nebRegistrationPaste').fill(reg);await p.locator('#nebCreditPaste').fill(credit);
+      await p.locator('#nebCompareCredits').click();await p.locator('#nebGpaSummaryExcel').waitFor({state:'visible'});
+      assert.match(await p.locator('#nebCreditOutput').textContent(),/4\.0000/);
+      for(const [button,kind] of [['nebGpaSummaryExcel','GPA'],['nebGpaDetailExcel','CREDIT-DETAIL']]){
+       const download=p.waitForEvent('download');await p.locator('#'+button).click();assert.equal((await download).suggestedFilename(),'SMSS-NEB-PRIVATE-'+kind+'-'+sid+'-Class-'+klass+'.xlsx');
+      }
+      await p.locator('#nebCreditPaste').fill(credit+'\n');assert.equal(await p.locator('#nebGpaSummaryExcel').count(),0);
+     }finally{await added.delete();}
+    }
     assert.equal(await p.locator('#sheetArea').isVisible(),false);
     assert.equal(await p.locator('#exportExcel').isDisabled(),true);
     assert.equal(await p.locator('#printSheet').isDisabled(),true);
@@ -578,6 +615,8 @@ try{
     await p.locator('#load').click();await wait(p,()=>!document.getElementById('ledgerArea').hidden);
     assert.equal(await p.locator('#nebCreditReview').count(),0);
     assert.deepEqual(await p.locator('#gradeOutput tbody tr').filter({hasText:'NEB Mathematics'}).locator('td').allTextContents(),[studentId,'NEB Assigned Student','NEB Mathematics','Participation: 4 / 4; Project: 12 / 16; Written: 24 / 30','40','50','80','A','School term review only']);
+    const termDownload=p.waitForEvent('download');await p.locator('#nebPrivateExcel').click();
+    assert.equal((await termDownload).suggestedFilename(),'SMSS-NEB-PRIVATE-REVIEW-'+sid+'-Class-'+klass+'-1st.xlsx');
     assert.equal(await p.locator('#exportExcel').isDisabled(),true);
     await p.goto(origin+'/grade-sheet.html?schoolId='+sid);
     await wait(p,()=>!document.getElementById('login').disabled);
@@ -590,15 +629,33 @@ try{
     await p.locator('#student').selectOption(studentId);
     const sheet=p.frameLocator('#sheetFrame').locator('body');
     await sheet.filter({hasText:'NEB Assigned Student'}).waitFor({state:'visible'});
+    await wait(p,()=>document.getElementById('nebPrivatePrint')&&!document.getElementById('nebPrivatePrint').disabled);
+    assert.equal(await p.locator('#printSheet').isDisabled(),true);
+    assert.match(await sheet.textContent(),/Grading reference — CDC 2083/);
+    await p.evaluate(()=>{const f=document.getElementById('sheetFrame');f.contentWindow.print=()=>{f.dataset.privatePrintCalled='yes'};});
+    await p.locator('#nebPrivatePrint').click();await wait(p,()=>document.getElementById('sheetFrame').dataset.privatePrintCalled==='yes');
     assert.match(await sheet.textContent(),/27 \/ 75/);assert.match(await sheet.textContent(),/Not certified; not calculated here/);
     assert.equal(await p.locator('#printSheet').isDisabled(),true);assert.equal(await p.locator('#exportExcel').isDisabled(),true);
     await p.locator('#term').selectOption('1st');
     await p.locator('#load').click();await wait(p,()=>!document.getElementById('sheetArea').hidden);
     await p.locator('#student').selectOption(studentId);
     await sheet.filter({hasText:'40 / 50'}).waitFor({state:'visible'});
+    await wait(p,()=>document.getElementById('nebPrivatePrint')&&!document.getElementById('nebPrivatePrint').disabled);
+    assert.match(await sheet.textContent(),/Grading reference — CDC 2083/);
     assert.match(await sheet.textContent(),/annual D\/C certificate thresholds do not apply here/);
     assert.equal(await p.locator('#terminalSecondStudent').isDisabled(),true);
     assert.equal(await p.locator('#printSheet').isDisabled(),true);assert.equal(await p.locator('#exportExcel').isDisabled(),true);
+    for(const [route,expected] of [['mark-ledger.html',[studentId,'NEB Assigned Student','NEB Mathematics','37','100','D/C minimum met']],['mark-entry-ledger.html',[studentId,'NEB Assigned Student','NEB Mathematics','27','75','10','25','D/C minimum met']]]){
+     await p.goto(origin+'/'+route+'?schoolId='+sid);await wait(p,()=>!document.getElementById('login').disabled);
+     await p.locator('#login').click();await wait(p,()=>!document.getElementById('reportArea').hidden);
+     await p.locator('#schoolClass').selectOption(klass);await p.locator('#term').selectOption('final');
+     assert.equal(await p.locator('#reportSource').inputValue(),'nebPrivateDraft');
+     await p.locator('#load').click();await wait(p,()=>!document.getElementById('ledgerArea').hidden);
+     assert.deepEqual(await p.locator('#gradeOutput tbody tr').filter({hasText:'NEB Mathematics'}).locator('td').allTextContents(),expected);
+     if(await p.locator('#exportIemisTransfer').count())assert.equal(await p.locator('#exportIemisTransfer').isVisible(),false);
+     const download=p.waitForEvent('download');await p.locator('#nebPrivateExcel').click();assert.match((await download).suggestedFilename(),/^SMSS-NEB-PRIVATE-REVIEW-/);
+     await p.locator('#schoolClass').selectOption('10');assert.equal(await p.locator('#historicalReference').isVisible(),true);
+    }
     console.log('PASS actual NEB terminal private ledger and sheet, exact school maxima, scope reset: '+sid);
    }
    assert.deepEqual(await Promise.all([...fixture.keys()].map(async path=>(await db.doc(path).get()).data())),before);
@@ -3146,6 +3203,32 @@ try{
    assert.deepEqual((await db.doc(adminPath).get()).data(),savedAdmin);
    await db.doc(bPath).delete();
    assert.deepEqual((await db.doc(teacherPath).get()).data(),savedTeacher);
+   // This is an isolated synthetic fixture. Retire only its temporary direct
+   // Admin Draft/review to independently exercise the create-only Teacher handoff.
+   await db.doc(reviewPath).delete();await db.doc(adminPath).delete();
+   const rev=await newSession();
+   try{
+    const page=rev.page;await page.goto(origin+'/teacher-draft-review.html?schoolId='+sid);
+    await wait(page,()=>!document.getElementById('login').disabled);
+    await page.locator('#email').fill(email('alpha-admin'));await page.locator('#password').fill(password);await page.locator('#login').click();await wait(page,()=>!document.getElementById('reviewArea').hidden);
+    await page.locator('#classId').selectOption(klass);await page.locator('#loadReviewAssignments').click();await wait(page,()=>!document.getElementById('reviewAssignment').disabled);
+    const choice=await page.locator('#reviewAssignment option').evaluateAll((opts,uid)=>opts.find(o=>o.textContent.includes(uid)&&o.textContent.includes('Custom Upper Secondary Subject'))?.value,teacherUid);
+    assert.ok(choice);await page.locator('#reviewAssignment').selectOption(choice);await page.locator('#examId').selectOption('final');
+    await page.locator('#review').click();await wait(page,()=>!document.getElementById('copyDraft').disabled);
+    assert.equal(await page.locator('#reviewRows tr').count(),1);
+    assert.deepEqual((await page.locator('#reviewRows tr td').allTextContents()).slice(-3),['60','20','80']);
+    const dl=page.waitForEvent('download',{timeout:30000});await page.locator('#exportDraft').click();const file=await dl;assert.match((await readFile(await file.path())).toString(),/DRAFT ONLY/);
+    await wait(page,()=>!document.getElementById('exportDraft').disabled);
+    page.once('dialog',d=>d.accept());await page.locator('#copyDraft').click();await wait(page,()=>document.getElementById('reviewStatus').textContent.includes('नयाँ Admin Draft सुरक्षित भयो'));
+    const copied=(await db.doc(adminPath).get()).data();assert.deepEqual(copied.entries,savedTeacher.entries);
+    await page.locator('#review').click();await wait(page,()=>!document.getElementById('approveMatchingDraft').disabled);
+    assert.equal(await page.locator('#copyDraft').isDisabled(),true);
+    page.once('dialog',d=>d.accept());await page.locator('#approveMatchingDraft').click();await wait(page,()=>document.getElementById('privateReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
+    assert.deepEqual((await db.doc(reviewPath).get()).data().draft,copied);
+    assert.deepEqual((await db.doc(teacherPath).get()).data(),savedTeacher);
+    assert.deepEqual(rev.errors,[]);
+    console.log('PASS actual NEB Teacher to Admin private handoff, Excel review, create-only copy and immutable matching review');
+   }finally{await rev.context.close();}
    assert.equal((await db.collection(base+'/marks').get()).size,oldMarks);assert.equal((await db.collection(base+'/official_marks_pointers').get()).size,oldOfficial);
    assert.deepEqual(t.errors,[]);assert.deepEqual(ad.errors,[]);
    console.log('PASS actual NEB subject-specific Admin and Teacher private Save/reload, immutable review, stale assignment refusal and official data unchanged');
