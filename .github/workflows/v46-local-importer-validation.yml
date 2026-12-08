@@ -15,9 +15,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Excel transfer and local importer DOM
-        run: npm run test:iemis-transfer
+      - name: Offline Excel roundtrip regression
+        run: node scripts/test-iemis-transfer.mjs
+      - name: Install dependencies (repository has no lockfile)
+        run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
+      - name: Local synthetic importer DOM regression
+        run: node scripts/test-iemis-importer-dom.mjs
       - name: Saved marks mock regression
         if: always()
         run: node scripts/test-iemis-direct-saved-marks.mjs
