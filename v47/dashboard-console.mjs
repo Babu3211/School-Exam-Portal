@@ -51,6 +51,9 @@ const foregroundStatsGate=createForegroundStatsGate();
 let workspaceFrame=null,workspaceDestination=null,workspaceMember=null,workspaceTimer=null,workspaceResizeCleanup=null,workspaceNativeDispose=null;
 // One-use display hint for the authorized Subject Settings route only.
 const classNavigationHints=new WeakMap();
+// Non-authoritative, one-click filter hints between the four native report tabs.
+const reportNavigationHints=new WeakMap();
+const reportRoute=path=>/\/(?:mark-entry-ledger|mark-ledger|grade-ledger|grade-sheet)\.html$/.test(path);
 const workspace=$('moduleWorkspace');
 function closeWorkspace({scroll=false}={}){
  navigationRequest++;
@@ -204,7 +207,11 @@ function showWorkspace(destination,link,member,{authorization}={}){
    if(member.role==='school_admin'&&destination.pathname.endsWith('/subjects.html')&&next.pathname.endsWith('/marks-entry.html')&&next.hash==='#settingsCreateArea'&&/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test(klass??'')){
     classNavigationHints.set(selected,klass);
    }
-   try{selected.click();}finally{classNavigationHints.delete(selected);}
+   if(reportRoute(destination.pathname)&&reportRoute(next.pathname)){
+    const term=next.searchParams.get('term');
+    if(/^(?:[1-9]|1[012])$/.test(klass??'')&&['1st','2nd','3rd','final'].includes(term))reportNavigationHints.set(selected,{classId:klass,term});
+   }
+   try{selected.click();}finally{classNavigationHints.delete(selected);reportNavigationHints.delete(selected);}
   }});
   $('moduleWorkspaceStatus').textContent='';
   window.scrollTo(0,0);return;
@@ -676,6 +683,7 @@ document.addEventListener('visibilitychange',()=>{
 document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventListener('click',async event=>{
  event.preventDefault();
  const initialClass=classNavigationHints.get(link);classNavigationHints.delete(link);
+ const reportHint=reportNavigationHints.get(link);reportNavigationHints.delete(link);
  if(link.hasAttribute('data-post-release'))return;
  if(!verified){message('पहिले विद्यालयको Login प्रमाणित गर्नुहोस्।');return}
  if(!modulePermitted(verified,link)){message(link.dataset.requiredRole==='teacher'?'यो सुविधा तोकिएको शिक्षकको खाताबाट मात्र खोल्न मिल्छ।':'यो Module खोल्न School Admin अनुमति आवश्यक छ।');return}
@@ -690,6 +698,7 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
   if(current.role==='teacher'&&nativeDestination.origin===location.origin&&nativeDestination.pathname.endsWith('/marks-entry.html')&&!nativeDestination.hash)nativeDestination.pathname=nativeDestination.pathname.replace(/marks-entry\.html$/,'teacher-assigned-class.html');
   if(nativeDestination.origin===location.origin&&NATIVE_ROUTES.has(nativeDestination.pathname)){
    nativeDestination.searchParams.set('schoolId',current.schoolId);
+   if(reportHint&&reportRoute(nativeDestination.pathname)){nativeDestination.searchParams.set('classId',reportHint.classId);nativeDestination.searchParams.set('term',reportHint.term);}
    if(initialClass&&current.role==='school_admin'&&nativeDestination.pathname.endsWith('/marks-entry.html')&&nativeDestination.hash==='#settingsCreateArea')nativeDestination.searchParams.set('classId',initialClass);
    // Render the static native route in the same click; authorize its data
    // separately. No school records are requested until both guards pass.
