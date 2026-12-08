@@ -3,6 +3,7 @@ import {combineTerminalGradeSheets,renderGradeSheetLayoutSample} from './iemis-g
 import {neError} from './nepali-feedback.mjs';
 import {renderNebBlankGrade11Design} from './neb-grade-sheet-review.mjs';
 import {NEB_REGISTRATION_HEADER,NEB_CREDIT_HEADER} from './neb-credit-registration-review.mjs';
+import {excelWorkbook} from './excel-workbook.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId} from './school-paths.mjs';
@@ -303,11 +304,23 @@ $('load').onclick=async()=>{
     const help=document.createElement('p');help.textContent='Paste independent school registration and reviewed TH/IN credits from Excel. These stay in this tab; matching lists do not authenticate NEB registration. Extra credit students remain blocked.';area.append(help);
     const createPaste=(id,header)=>{const label=document.createElement('label');label.textContent=header.join(' / ');const input=document.createElement('textarea');input.id=id;input.rows=4;input.style.width='100%';input.placeholder=header.join('\\t');label.append(input);area.append(label);return input};
     const registration=createPaste('nebRegistrationPaste',NEB_REGISTRATION_HEADER),credits=createPaste('nebCreditPaste',NEB_CREDIT_HEADER);
+    for(const [id,label,headers] of [['nebRegistrationTemplate','Registration',NEB_REGISTRATION_HEADER],['nebCreditTemplate','Credit Hours',NEB_CREDIT_HEADER]]){
+     const template=document.createElement('button');template.type='button';template.id=id;template.textContent='Download '+label+' Excel Template';area.append(template);
+     template.onclick=()=>{
+      if(report!==data||!nebSourceAllowed(source))return;
+      // Header-only template: never present observed assignments as independent registration.
+      const blob=excelWorkbook(headers,[],{sheetName:label}),url=URL.createObjectURL(blob),link=document.createElement('a');
+      try{link.href=url;link.download='SMSS-NEB-'+id+'-BLANK.xlsx';document.body.append(link);link.click()}finally{link.remove();URL.revokeObjectURL(url)}
+     };
+    }
     const button=document.createElement('button'),output=document.createElement('div');button.type='button';button.id='nebCompareCredits';button.textContent='Compare registration and review GPA';output.id='nebCreditOutput';area.append(button,output);
     const reset=()=>output.replaceChildren();registration.oninput=credits.oninput=reset;
     button.onclick=async()=>{reset();const reg=registration.value,cr=credits.value;button.disabled=true;try{
      await verifyAgain(member,seq,review,klass,term);check();if(report!==data||reg!==registration.value||cr!==credits.value)throw Error('Review input changed');
-     const result=data.reviewCredits(reg,cr);check();const message=document.createElement('p');message.textContent=result.status;output.append(message);
+     const fresh=await loadSparkDraftReport({nebPrivateGrade:true,db,api,auth,actor:member,schoolId:member.schoolId,classNo:klass,term,assertCurrent:check});check();
+     await verifyAgain(member,seq,review,klass,term);check();
+     if(report!==data||reg!==registration.value||cr!==credits.value||!fresh.nebPrivateGradePreview||JSON.stringify(data.rows)!==JSON.stringify(fresh.rows))throw Error('Private review changed; reload before GPA comparison');
+     const result=fresh.reviewCredits(reg,cr);check();const message=document.createElement('p');message.textContent=result.status;output.append(message);
      const rows=result.students.slice(0,1500),table=document.createElement('table'),h=document.createElement('tr');for(const value of ['Student ID','Credit Hours','Candidate GPA (NOT OFFICIAL)','Review']){const th=document.createElement('th');th.textContent=value;h.append(th)}table.append(h);
      for(const r of rows){const tr=document.createElement('tr');for(const value of [r.studentId,r.creditHours??'—',r.candidateGpa===null?'—':r.candidateGpa.toFixed(4),r.reason]){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}table.append(tr)}if(rows.length)output.append(table);
     }catch(e){if(report===data)output.textContent='Review blocked: '+neError(e)}finally{button.disabled=false}};
