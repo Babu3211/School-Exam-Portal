@@ -1,0 +1,43 @@
+name: M19 resume legacy regressions (test-only)
+on:
+  push:
+    branches: [qa/v46-m19-permission-preflight]
+    paths: ['.github/workflows/v46-m19-regression-resume.yml','scripts/test-v45-ui.mjs']
+permissions:
+  contents: read
+jobs:
+  resume:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-package-lock --no-audit --no-fund
+      - name: Verify only the explicitly scoped QA files differ from M19
+        run: |
+          git fetch --no-tags --depth=1 origin 26731a79ca351ac01b55c01a1268c53b685b3046
+          git diff --exit-code FETCH_HEAD HEAD -- . ':!.github/workflows/v46-m19-permission-preflight.yml' ':!.github/workflows/v46-m19-final-preflight.yml' ':!.github/workflows/v46-m19-regression-resume.yml' ':!scripts/test-v45-ui.mjs'
+      - name: Resume V45 UI regression
+        run: npm run test:v45
+      - name: User activity security
+        if: always() && !cancelled()
+        run: node scripts/test-v46-user-activity-security.mjs
+      - name: Viewer class and exam read-only
+        if: always() && !cancelled()
+        run: node scripts/test-v46-viewer-class-exam-readonly.mjs
+      - name: English exam term options
+        if: always() && !cancelled()
+        run: node scripts/test-v46-english-exam-term-options.mjs
+      - name: Idle logout behavior
+        if: always() && !cancelled()
+        run: node scripts/test-v46-idle-logout-behavior.mjs
+      - name: Existing integration regression
+        if: always() && !cancelled()
+        run: node scripts/test-v45-final-integration.mjs
+      - name: Record scope
+        if: always() && !cancelled()
+        run: echo 'Only QA test expectations changed to include the intentional Admin-only importer; no application change, production data, deployment, or release. Earlier successful backup, IEMIS, question paper and permission tests were not repeated.' >> "$GITHUB_STEP_SUMMARY"

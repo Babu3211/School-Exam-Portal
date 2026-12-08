@@ -6,7 +6,19 @@ const nav=html.match(/<nav class="nav" id="nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
 assert.ok(nav,'Sidebar navigation must exist');
 const expected=['⚡','🏫','🎓','📝','👩‍🏫','📈','⚙️'];
 const icons=[...nav.matchAll(/class="ico"[^>]*>(.*?)<\/span>/g)].map(m=>m[1]);
-assert.deepEqual(icons,expected,'V45 must retain V44 sidebar icon order');
+// V46 M19 intentionally adds exactly one hidden, Admin-only importer group.
+const importer=nav.match(/<details class="menu-group" id="iemisImporterMenu" style="display:none">([\s\S]*?)<\/details>/)?.[1];
+if(importer){
+ assert.deepEqual(icons,['⚡','🏫','🔗',...expected.slice(2)],'V46 must preserve the original sidebar order with only the importer inserted');
+ assert.deepEqual([...importer.matchAll(/data-page="([^"]+)"/g)].map(m=>m[1]),['iemis-mobile','iemis-importer']);
+ assert.match(importer,/<button data-page="iemis-mobile" style="display:none">Marks Importer Mobile<\/button>/);
+ assert.match(importer,/<button data-page="iemis-importer" style="display:none">Mark Importer Desktop<\/button>/);
+ assert.ok(html.includes('if(page==="iemis-importer")return !!auth.currentUser&&isAdmin()&&currentUserRole?.active===true;'),'Importer requires active Admin');
+ assert.match(html,/if\(page==="iemis-mobile"\)return rolePageAllowed\("iemis-importer"\)&&location\.origin===/,'Mobile inherits importer role guard and origin guard');
+}else{
+ assert.deepEqual(icons,expected,'V45 must retain V44 sidebar icon order');
+ assert.ok(!nav.includes('iemis-importer')&&!nav.includes('iemis-mobile'),'Importer routes cannot appear outside the approved group');
+}
 for(const title of ['Home','School Profile','Student Record','Manage Exam','Teacher | Staff','Reports','Settings','Marks Entry(1-12)','Mark wise ledger','Grade wise ledger','Grade Sheet']){
  assert.ok(nav.includes(title),'Missing V44 menu label: '+title);
 }
