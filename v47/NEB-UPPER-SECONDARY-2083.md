@@ -45,3 +45,9 @@ Admin and assigned Teacher subject entry use explicit existing school-scoped stu
 
 ## Separate Grade XI/XII school report routes
 Grade Ledger, Grade Sheet, Mark Ledger and Mark Entry Ledger use the same school-scoped NEB private Draft reader, with explicit student subject assignments. No IEMIS login or IEMIS transfer for Grade XI/XII. The existing Grade 1–10 V46/IEMIS behavior is preserved. Private XLSX exports carry an explicit non-official notice and require fresh role and report verification; missing and absent totals stay distinct from numeric zero. Official GPA, grade issuance and publication remain outside this private review. The readable 2083 directive copy, PDF pages 3 and 6, confirms the existing percentage bands and Grade XII theory D/internal C certificate thresholds; the official-host URL was unavailable on 2026-12-07. Grade XI school assessment must follow the directive without implying Grade XII board certificate authority. No data migration or permission changes.
+
+## Assigned Teacher to Admin handoff
+Grade 11/12 uses the same exact subject-specific roster in the Teacher Draft review reader, Excel export, create-only Admin Draft copy and matching immutable private review. Requires a ready manifest for copy; never replaces a pre-existing Admin Draft. Stale assignment/revision or mismatched roster blocks the transaction. Unit coverage for both upper-secondary classes and isolated Chromium handoff added. No publication, official grade or live data changes.
+
+## Combined release candidate
+Consolidates NEB private Teacher-to-Admin handoff, four report routes, private print and GPA component audit from separate reviewed branches. Official grade issuance, publication and production remain gated.
