@@ -1,11 +1,11 @@
 // Minimal authenticated SMSS-side session contract for the future native
 // transport. No user UID, credential, token, student data or write method.
-import {PREVIEW_ORIGIN} from './portal-entry.mjs?v=1';
+import {isManualPortalOrigin} from './portal-entry.mjs?v=17';
 export function createPortalSession({origin,authorized,user,readSchool,nonce=()=>crypto.randomUUID()}){
  let owner=null,sessionId=null,generation=0;
  const clear=()=>{owner=null;sessionId=null;generation++;};
  async function session(){
-  if(origin!==PREVIEW_ORIGIN||!authorized()){clear();throw Error('सक्रिय Preview Admin Login आवश्यक छ।');}
+  if(!isManualPortalOrigin(origin)||!authorized()){clear();throw Error('सक्रिय Admin Login आवश्यक छ।');}
   const current=user();
   if(!current?.uid){clear();throw Error('Admin Login आवश्यक छ।');}
   if(owner!==current){clear();owner=current;sessionId=nonce();}
