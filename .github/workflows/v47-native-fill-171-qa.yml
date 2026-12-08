@@ -4,13 +4,13 @@ on:
     branches: [test/v47-native-fill-171-20261208]
     paths: ['v47/extension-preview/**', '.github/workflows/v47-native-fill-171-qa.yml']
   pull_request:
-    paths: ['v47/extension-preview/native-fill-candidate.js','v47/extension-preview/build-native-fill-qa.py','v47/extension-preview/test-native-fill-qa.mjs','v47/extension-preview/test-native-fill-fresh-source.mjs','.github/workflows/v47-native-fill-171-qa.yml']
+    paths: ['v47/extension-preview/native-fill-candidate.js','v47/extension-preview/build-native-fill-qa.py','v47/extension-preview/test-native-fill-qa.mjs','v47/extension-preview/test-native-fill-fresh-source.mjs','v47/extension-preview/test-browser-native-fill-171.mjs','.github/workflows/v47-native-fill-171-qa.yml']
 permissions:
   contents: read
 jobs:
   candidate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-package-lock --no-audit --no-fund --no-save jsdom@26.1.0
+      - run: npm install --no-package-lock --no-audit --no-fund --no-save jsdom@26.1.0 playwright@1.52.0
       - name: Verify exact reused QA core with fictional controls
         run: node v47/extension-preview/test-native-fill-qa.mjs
       - name: Build separate V47 V1.7.1 candidate
@@ -29,6 +29,10 @@ jobs:
           python3 v47/extension-preview/build-native-fill-qa.py "$RUNNER_TEMP/source.zip" "$RUNNER_TEMP/native-fill-qa"
           for f in "$RUNNER_TEMP/native-fill-qa/"*.js; do node --check "$f"; done
           node v47/extension-preview/test-native-fill-fresh-source.mjs "$RUNNER_TEMP/native-fill-qa"
+      - name: Verify exact generated candidate in isolated Chromium
+        run: |
+          npx playwright install --with-deps chromium
+          node v47/extension-preview/test-browser-native-fill-171.mjs "$RUNNER_TEMP/native-fill-qa"
       - uses: actions/upload-artifact@v4
         with:
           name: V47-NATIVE-FILL-171-QA-NOT-FOR-DISTRIBUTION

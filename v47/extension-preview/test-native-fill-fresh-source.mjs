@@ -22,7 +22,7 @@ function fixture(){
  const columns=[{subject:'Nepali',label:'Participation(4)',index:4}];
  const row=['1','Synthetic Student','000123','001',''];
  const grid={mode:'marks',context,columns,rows:[row]};
- let source={context,columns,rows:[['1','Synthetic Student','000123','001','3']]};
+ let source=structuredClone({context,columns,rows:[['1','Synthetic Student','000123','001','3']]});
  let calls=0,applied=0,lastError='',beforeResponse=null,loggedIn=true,confirmed=true;
  const controls=new Map();
  const $=id=>{if(!controls.has(id))controls.set(id,{value:id==='smss-version'?'v47':'',checked:false,disabled:false,hidden:false});return controls.get(id)};
