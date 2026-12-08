@@ -3,7 +3,7 @@ import {validateSchoolId} from './school-paths.mjs';
 const idPattern=/^[A-Za-z0-9_-]{1,128}$/;
 export function validateSubjectAttendance(input){
  const {date,studentId,class:classId}=validateAttendance({date:input?.date,studentId:input?.studentId,class:input?.classId,present:true});
- if(!idPattern.test(input.subjectId??'')||input.subjectId==='attendance')throw Error('Invalid academic subject');
+ if(typeof input.subjectId!=='string'||!idPattern.test(input.subjectId)||input.subjectId==='attendance')throw Error('Invalid academic subject');
  if(!['present','absent','leave'].includes(input.status)||typeof input.remark!=='string'||input.remark.length>300)throw Error('Invalid status or remark');
  if(!Number.isSafeInteger(input.expectedRevision)||input.expectedRevision<0||input.expectedRevision>=Number.MAX_SAFE_INTEGER)throw Error('Invalid expected revision');
  return {date,studentId,classId,subjectId:input.subjectId,status:input.status,remark:input.remark,expectedRevision:input.expectedRevision};

@@ -64,6 +64,20 @@ try{
  await assertFails(updateDoc(saRef(admin),{status:'unknown',revision:3}));
  await assertFails(getDoc(saRef(db('admin_87654321'))));
  await assertFails(deleteDoc(saRef(admin)));
+ await assert.rejects(saveSubjectAttendance({...saArgs,input:{...saInput,subjectId:123}}),/Invalid academic subject/);
+ await assert.rejects(saveSubjectAttendance({...saArgs,input:{...saInput,date:'2026-02-30'}}),/Invalid ISO date/);
+ await assertFails(updateDoc(saRef(admin),{status:'leave',remark:'x'.repeat(301),revision:3,updatedBy:'admin_'+saSid}));
+ await assertFails(updateDoc(saRef(admin),{status:'leave',revision:4,updatedBy:'admin_'+saSid}));
+ await assertFails(updateDoc(saRef(admin),{status:'leave',revision:3,updatedBy:'teacher_'+saSid}));
+ const noEnrollment=doc(admin,'schools',saSid,'subject_attendance','10','subjects','math','days','2026-11-19','students','student_1');
+ await env.withSecurityRulesDisabled(async ctx=>{
+  await deleteDoc(doc(ctx.firestore(),'schools',saSid,'subject_assignments','student_1:math'));
+ });
+ try{
+  await assertFails(setDoc(noEnrollment,{schoolId:saSid,classId:'10',subjectId:'math',date:'2026-11-19',studentId:'student_1',status:'leave',remark:'',revision:1,updatedBy:'admin_'+saSid}));
+ }finally{
+  await env.withSecurityRulesDisabled(async ctx=>await setDoc(doc(ctx.firestore(),'schools',saSid,'subject_assignments','student_1:math'),{schoolId:saSid,studentId:'student_1',subjectId:'math',class:'10'}));
+ }
  assert.deepEqual((await getDoc(attendance(admin,saSid))).data(),dailyBefore);
  // Restore the original fixture's unassigned teacher state for later regression checks.
  await env.withSecurityRulesDisabled(async ctx=>{
