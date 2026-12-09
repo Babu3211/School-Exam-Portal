@@ -13279,5 +13279,9 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
  observer.observe(document.body,{childList:true,characterData:true,subtree:true});
 })();
 </script>
+<script type="module">
+import {checkAndroidUpdate} from "./android-update-notice.mjs";
+void checkAndroidUpdate();
+</script>
 </body>
 </html>

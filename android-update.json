@@ -1,0 +1,7 @@
+{
+  "enabled": false,
+  "channel": "official",
+  "packageId": "com.smss.examportal",
+  "allowVerifiedLegacy": false,
+  "required": false
+}
