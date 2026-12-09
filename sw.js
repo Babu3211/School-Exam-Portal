@@ -96,6 +96,11 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  // Never cache release control metadata or reuse an obsolete forced update.
+  if (url.pathname.endsWith('/android-update.json')) {
+    event.respondWith(fetch(request, {cache:'no-store'}));
+    return;
+  }
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
