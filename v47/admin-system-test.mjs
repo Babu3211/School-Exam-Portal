@@ -27,10 +27,10 @@ function synthetic(){
 }
 export async function runAdminSystemTest({schoolId,uid,role,readDocument,list,readCount,assertSession,routeAvailable,build}){
  if(role!=='school_admin'||!idOk(uid)||typeof assertSession!=='function'||typeof readDocument!=='function'||typeof list!=='function'||typeof readCount!=='function'||typeof routeAvailable!=='function')throw Error('School Admin required');
- const rows=[];let calls=0;let stopped=false;
+ const rows=[];let calls=0;let stopped=false;let rosterReady=false;let stage='Initial school authorization';
  const add=(label,status,detail,kind='live-read')=>rows.push(Object.freeze({label,status,detail,kind}));
  const read=async(fn)=>{assertSession();calls++;const result=await fn();assertSession();return result};
- const check=async()=>{assertSession();const s=await verifySchoolSession({schoolId,uid,readDocument:path=>read(()=>readDocument(path))});assertSession();if(s.role!=='school_admin')throw Error('School Admin required')};
+ const check=async()=>{assertSession();const s=await verifySchoolSession({schoolId,uid,readDocument:path=>read(async()=>{const result=await readDocument(path);if(path==='schools/'+schoolId)rosterReady=result?.rosterManifestMode==='ready';return result})});assertSession();if(s.role!=='school_admin')throw Error('School Admin required')};
  // Initial authorization fails closed without any report or additional data reads.
  await check();
  add('School Admin permission','PASS','Fresh server membership and school verification.');
@@ -41,7 +41,7 @@ export async function runAdminSystemTest({schoolId,uid,role,readDocument,list,re
  };
  const ntext=n=>n===SYSTEM_TEST_COUNT_CAP?'1001+':String(n);
  const countRow=async(label,name,filters=[])=>{
-  const n=await capCount(name,filters);add(label,n?'PASS':'REVIEW',ntext(n)+' records accessible; count only.');
+  stage=label;const n=await capCount(name,filters);add(label,n?'PASS':'REVIEW',ntext(n)+' records accessible; count only.');
  };
  try{
   await countRow('Student records','students');
@@ -53,10 +53,14 @@ export async function runAdminSystemTest({schoolId,uid,role,readDocument,list,re
   // Sample two fixed classes, one term; never scan the entire marks collection.
   for(const cls of scopes){
    const prefix='Class '+cls+' / First Term';
-   const manifest=await read(()=>readDocument('schools/'+schoolId+'/class_roster_manifests/'+cls));
+   stage=prefix+' roster';
+   // Rules permit manifest reads ONLY for explicitly ready schools. Legacy or
+   // bootstrap schools must not probe a known-denied path or activate anything.
+   const manifest=rosterReady?await read(()=>readDocument('schools/'+schoolId+'/class_roster_manifests/'+cls)):null;
    const valid=manifest?.schoolId===schoolId&&manifest.classId===cls&&Number.isSafeInteger(manifest.version)&&manifest.version>0&&Array.isArray(manifest.ids)&&manifest.ids.length<=1500&&manifest.ids.every(idOk)&&new Set(manifest.ids).size===manifest.ids.length;
-   add(prefix+' roster',valid&&manifest.ids.length?'PASS':'REVIEW',valid?String(manifest.ids.length)+' active roster entries.':'Compact roster not verified.');
-   const [subjects,settings]=[await read(()=>list('subjects',[['class',cls],['active',true]],SYSTEM_TEST_QUERY_CAP)),await read(()=>list('mark_settings',[['classId',cls],['examId',term],['active',true]],SYSTEM_TEST_QUERY_CAP))];
+   add(prefix+' roster',valid&&manifest.ids.length?'PASS':'REVIEW',valid?String(manifest.ids.length)+' active roster entries.':rosterReady?'Compact roster not verified.':'School roster mode not ready; manifest read skipped.');
+   stage=prefix+' subjects';const subjects=await read(()=>list('subjects',[['class',cls],['active',true]],SYSTEM_TEST_QUERY_CAP));
+   stage=prefix+' examination settings';const settings=await read(()=>list('mark_settings',[['classId',cls],['examId',term],['active',true]],SYSTEM_TEST_QUERY_CAP));
    if(!Array.isArray(subjects)||!Array.isArray(settings)||subjects.length>SYSTEM_TEST_QUERY_CAP||settings.length>SYSTEM_TEST_QUERY_CAP)fail();
    if(subjects.length===SYSTEM_TEST_QUERY_CAP||settings.length===SYSTEM_TEST_QUERY_CAP){add(prefix+' settings','REVIEW','Sample cap reached; coverage not certified.');}
    else{
@@ -75,16 +79,17 @@ export async function runAdminSystemTest({schoolId,uid,role,readDocument,list,re
    await countRow(prefix+' saved Admin drafts','class_mark_drafts',[['classId',cls],['examId',term]]);
    await countRow(prefix+' saved historical marks','marks',[['class',cls],['term',term]]);
   }
+  stage='Native route checks';
   // Route checks are registered authorized native entries, not end-to-end rendering.
   for(const name of routes)add(name+' route',routeAvailable(name)?'PASS':'FAIL','Native route registration and Admin menu only.','route');
-  rows.push(...synthetic().map(Object.freeze));
-  await check();add('Final Admin verification','PASS','Fresh server school and membership verification.');
+  stage='Local sample validation';rows.push(...synthetic().map(Object.freeze));
+  stage='Final school authorization';await check();add('Final Admin verification','PASS','Fresh server school and membership verification.');
  }catch(error){
   // Stop on first remote error; do not retry quota or denied reads or expose error strings.
   assertSession();stopped=true;
   const code=String(error?.code??'').split('/').pop();
   const safe=['resource-exhausted','permission-denied','unavailable','deadline-exceeded','unauthenticated','failed-precondition'].includes(code)?code:'validation-or-connection';
-  add('System test stopped','FAIL',safe+'; remaining checks not run. Final permission not verified.');
+  add('System test stopped','FAIL',stage+': '+safe+'; remaining checks not run. Final permission not verified.');
   // No previously collected school counts when final membership cannot be verified.
   rows.splice(0,rows.length-1);
  }

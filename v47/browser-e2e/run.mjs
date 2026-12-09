@@ -3078,6 +3078,7 @@ try{
    assert.equal(diagnostic.readOnly,true);assert.equal(diagnostic.publicationAllowed,false);assert.equal(diagnostic.releaseCertified,false);
    assert.ok(diagnostic.serverRequests<=20);
    assert.equal(diagnostic.rows.filter(r=>r.kind==='synthetic'&&r.status==='PASS').length,4);
+   assert.equal(diagnostic.rows.filter(r=>r.label.endsWith(' roster')&&r.status==='REVIEW'&&r.detail.includes('read skipped')).length,2);
    assert.ok(diagnostic.rows.some(r=>r.kind==='manual'&&r.status==='NOT TESTED'));
    assert.ok(!JSON.stringify(diagnostic).includes(alpha));assert.ok(!JSON.stringify(diagnostic).includes('Alpha Student'));assert.ok(!JSON.stringify(diagnostic).includes('alpha-admin'));
    console.log('PASS real Chromium Admin System Test, bounded synthetic-project server reads, local JSON export and explicit non-certification');
