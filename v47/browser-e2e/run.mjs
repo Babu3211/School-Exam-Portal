@@ -325,10 +325,19 @@ try{
   // Restore only the freshly reverified same-tab dashboard school.
   await page.goto(origin+'/grade-ledger.html');
   const native=page.locator('#nativeGradeReport[data-route="grade-ledger"]');
-  await native.locator('#reportArea').waitFor({state:'visible'});
-  assert.equal(await native.locator('#schoolId').inputValue(),school.sid);
-  assert.equal(await native.locator('#password').isVisible(),false);
-  assert.match(await native.locator('#verifiedLabel').textContent(),new RegExp(role));
+  if(role==='teacher'){
+   // The dashboard intentionally offers duty-only Teacher navigation.
+   // A bare bookmark must not bypass that existing menu permission.
+   await page.locator('#dashboardStatus').filter({hasText:'यो कार्यक्षेत्र खोल्ने अनुमति छैन।'}).waitFor({state:'attached'});
+   assert.equal(await native.count(),0);
+   assert.equal(await page.locator('#verifiedDashboard').isVisible(),true);
+   console.log('PASS Teacher bare Grade Ledger bookmark respects duty-only dashboard permissions');
+  }else{
+   await native.locator('#reportArea').waitFor({state:'visible'});
+   assert.equal(await native.locator('#schoolId').inputValue(),school.sid);
+   assert.equal(await native.locator('#password').isVisible(),false);
+   assert.match(await native.locator('#verifiedLabel').textContent(),new RegExp(role));
+  }
   await page.goto(origin+'/grade-ledger.html?schoolId='+school.sid);
   await wait(page,()=>!document.getElementById('reportArea').hidden);
   assert.match(await page.locator('#verifiedLabel').textContent(),new RegExp(role));
