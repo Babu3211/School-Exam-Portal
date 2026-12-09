@@ -1,0 +1,41 @@
+name: Verify V46 live release assets (read only)
+on:
+  push:
+    branches: [qa/v46-live-asset-verification]
+    paths: [.github/workflows/v46-live-asset-verification.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d55c01fc5a0304859d66296181204fe3d5b6b9a1
+          persist-credentials: false
+      - name: Compare exact live assets using canonical clean URL
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = d55c01fc5a0304859d66296181204fe3d5b6b9a1
+          root=https://exam-portal-smss-95016.web.app
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          failed=0
+          for file in index.html sw.js android-update.json android-update-notice.mjs iemis-inline-importer.js iemis-direct-saved-marks.js iemis-direct-attendance.js mobile-iemis-connector/portal-entry.mjs mobile-iemis-connector/preview.mjs cdc-question-paper.js cdc-grade9-reference-preview.mjs manifest.webmanifest; do
+            url="$root/$file"
+            if [ "$file" = index.html ]; then url="$root/"; fi
+            ok=false
+            for attempt in 1 2 3; do
+              if curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "$url?verify=$GITHUB_RUN_ID-$attempt" -o "$tmp/asset" && cmp -s "$file" "$tmp/asset"; then ok=true; break; fi
+              sleep 2
+            done
+            if [ "$ok" = true ]; then
+              echo "PASS $file byte-identical"
+            else
+              echo "FAIL $file"
+              failed=1
+            fi
+          done
+          node -e 'const m=require("./android-update.json");if(m.enabled!==false||m.required!==false)process.exit(1)'
+          test "$failed" -eq 0
