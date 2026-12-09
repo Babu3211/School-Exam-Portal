@@ -2436,7 +2436,7 @@ try{
      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await view.locator('#work').isVisible(),role==='school_admin');
      const repair=view.locator('#repairWork');
-     const repairDetails=view.locator('details').filter({has:repair});
+     const repairDetails=view.locator('details').filter({has:page.locator('#repairWork')});
      assert.equal(await repairDetails.count(),1);
      assert.equal(await repair.isVisible(),false,'Advanced repair starts collapsed');
      await repairDetails.locator('summary').click();

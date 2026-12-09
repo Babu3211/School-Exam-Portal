@@ -14,6 +14,8 @@ const checks=[
 const students=read('students.html'),attendance=read('attendance.html'),admin=read('admin.html'),schoolAdmin=read('school-admin.html'),exams=read('exams.html'),reports=read('report-preview.html'),manifest=JSON.parse(read('manifest.webmanifest'));
 const attendanceJs=read('attendance-console.mjs'),attendanceQuery=read('attendance-query.mjs'),adminJs=read('admin-console.mjs');
 const gradeSheet=read('grade-sheet.html'),gradeLedger=read('grade-ledger.html');
+// Inspect actual selectable terms, not legacy labels in history or help text.
+const termOptions=[...(exams.match(/<select\b[^>]*\bid="term"[^>]*>([\s\S]*?)<\/select>/i)?.[1]||'').matchAll(/<option\b[^>]*\bvalue="([^"]+)"[^>]*>([^<]+)<\/option>/gi)].map(m=>[m[1],m[2].trim()]);
 checks.push(
  ['Student entry exists',/Save Student/.test(students),'Student entry form not found'],
  ['Student Excel preview',/Excel Preview/.test(students),'V46-compatible student Excel preview not found'],
@@ -22,7 +24,7 @@ checks.push(
  ['Super Admin school registration',/Register inactive school and Admin/.test(admin),'Super Admin registration form missing'],
  ['IEMIS school identity',/id="schoolId"[^>]*pattern="\[0-9\]\{5,20\}"/.test(admin)&&/type="hidden" id="iemis"/.test(admin)&&/suppliedIemis!==schoolId/.test(adminJs)&&/iemisCode:schoolId/.test(adminJs),'IEMIS school ID validation UI missing'],
  ['Teacher and Viewer roles',/value="teacher"/.test(schoolAdmin)&&/value="viewer"/.test(schoolAdmin),'Teacher/Viewer management missing'],
- ['All required exam terms', ['Weekly','Monthly','1st','2nd','3rd','Final'].every(x=>exams.includes(x)),'One or more exam terms missing'],
+ ['All required exam terms', JSON.stringify(termOptions)===JSON.stringify([['1st','First Term'],['2nd','Second Term'],['final','Final Term']]),'Exam Term selector must expose exactly First Term, Second Term and Final Term; historical exams remain separate'],
  ['Official grade sheet',!/Official grade sheets, printing and publication are disabled|आधिकारिक ग्रेड सिट, छपाइ र प्रकाशन बन्द/i.test(reports)&&!/NOT VALID FOR OFFICIAL USE/.test(gradeSheet+gradeLedger),'Grade sheet/ledger and print are still restricted to unofficial preview'],
  ['Production PWA identity',!/Development|Dev/.test(manifest.name+' '+manifest.short_name),'PWA manifest still development-branded']
 );
