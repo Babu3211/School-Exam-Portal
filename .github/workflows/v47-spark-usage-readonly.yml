@@ -60,6 +60,21 @@ jobs:
           const {cert}=req('firebase-admin/app');
           const cred=cert(key);
           const {access_token}=await cred.getAccessToken();
+          // Compare inside the runner only. Never log principal, key or token.
+          console.log('V47 AUDIT PRINCIPAL MATCH: '+JSON.stringify({matchesReviewedAccount:key.client_email==='firebase-adminsdk-fbsvc@'+project+'.iam.gserviceaccount.com'}));
+          // testIamPermissions is a read-only IAM query, despite its HTTP POST verb.
+          // Fixed project, fixed permission list, no policy mutations.
+          const permissionNames=['monitoring.timeSeries.list','monitoring.metricDescriptors.list','serviceusage.services.use','resourcemanager.projects.get'];
+          async function testEffectivePermissions(){
+            try{
+              const response=await fetch('https://cloudresourcemanager.googleapis.com/v3/projects/'+project+':testIamPermissions',{method:'POST',headers:{Authorization:'Bearer '+access_token,'Content-Type':'application/json'},body:JSON.stringify({permissions:permissionNames}),redirect:'error',signal:AbortSignal.timeout(20000)});
+              let data=null;try{data=await response.json()}catch{}
+              if(!response.ok)return safeGoogleReadFailure(response.status,data);
+              if(!data||typeof data!=='object'||(data.permissions!==undefined&&!Array.isArray(data.permissions)))return {available:false,category:'INVALID_RESPONSE'};
+              return {available:true,permissions:Object.fromEntries(permissionNames.map(p=>[p,(data.permissions??[]).includes(p)]))};
+            }catch{return {available:false,category:'REQUEST_FAILED'}}
+          }
+          console.log('V47 EFFECTIVE PERMISSIONS: '+JSON.stringify(await testEffectivePermissions()));
           async function get(url){
             const response=await fetch(url,{method:'GET',headers:{Authorization:'Bearer '+access_token},redirect:'error',signal:AbortSignal.timeout(20000)});
             if(!response.ok){
@@ -118,7 +133,7 @@ jobs:
             observed.push({name,start:start.toISOString(),end:end.toISOString(),metrics});
           }
           console.log('V47 OBSERVED USAGE: '+JSON.stringify(observed));
-          console.log('READ ONLY. Monitoring counts are estimates, may lag or omit billing-related operations. Empty series are unknown, never zero. No API enablement, IAM, billing, database, or Hosting changes. No quota or production approval inferred.');
+          console.log('READ ONLY. Monitoring counts are estimates, may lag or omit billing-related operations. Empty series are unknown, never zero. No API enablement, IAM policy mutation, billing, database, or Hosting changes. No quota or production approval inferred.');
           if(!billingStatus.available||billingStatus.billingEnabled!==false||observed.some(w=>Object.values(w.metrics).some(m=>!m.available||m.observed===null)))process.exitCode=1;
           JS
 

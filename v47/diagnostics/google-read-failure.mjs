@@ -6,6 +6,13 @@ export function safeGoogleReadFailure(http,body){
  const details=Array.isArray(body?.error?.details)?body.error.details:[];
  const reasons=[...new Set(details.filter(d=>d?.['@type']==='type.googleapis.com/google.rpc.ErrorInfo'&&d.domain==='googleapis.com'&&reasonCodes.has(d.reason)).map(d=>d.reason))].sort();
  const status=reasonCodes.has(body?.error?.status)?body.error.status:null;
+ // Older APIs may omit ErrorInfo details. Inspect only fixed phrases locally.
+ const msg=typeof body?.error?.message==='string'?body.error.message.slice(0,4096):'';
+ const hints=[];
+ if(/billing (?:is |has been )?(?:disabled|not enabled|required)|requires (?:an active |a valid )?billing account|enable billing/i.test(msg))hints.push('BILLING_REQUIRED_HINT');
+ if(/monitoring\.timeSeries\.list/i.test(msg))hints.push('TIME_SERIES_PERMISSION_HINT');
+ if(/serviceusage\.services\.use/i.test(msg))hints.push('SERVICE_USAGE_PERMISSION_HINT');
+ if(/insufficient authentication scopes|insufficient (?:oauth |access token )?scope/i.test(msg))hints.push('TOKEN_SCOPE_HINT');
  let category='UNKNOWN';
  if(reasons.some(r=>r==='SERVICE_DISABLED'||r==='API_DISABLED'))category='API_DISABLED';
  else if(reasons.includes('IAM_PERMISSION_DENIED'))category='IAM_PERMISSION_DENIED';
@@ -14,5 +21,5 @@ export function safeGoogleReadFailure(http,body){
  else if(code===429||reasons.some(r=>r==='RATE_LIMIT_EXCEEDED'||r==='QUOTA_EXCEEDED'))category='RATE_OR_QUOTA_LIMIT';
  else if(code===403)category='FORBIDDEN_UNCLASSIFIED';
  else if(code!==null&&code>=500)category='SERVICE_UNAVAILABLE';
- return {available:false,http:code,category,reasons,status};
+ return {available:false,http:code,category,reasons,status,hints};
 }

@@ -15,3 +15,10 @@ assert.equal(classify(503,null).category,'SERVICE_UNAVAILABLE');
 assert.ok(!JSON.stringify(classify(403,body('SERVICE_DISABLED'))).includes('DO_NOT_LOG'));
 assert.ok(!JSON.stringify(classify(403,body('UNKNOWN_PRIVATE_VALUE'))).includes('UNKNOWN_PRIVATE_VALUE'));
 console.log('PASS sanitized read-only API failure classification; no raw errors or metadata');
+
+assert.deepEqual(classify(403,{error:{message:'Permission monitoring.timeSeries.list denied: PRIVATE_VALUE'}}).hints,['TIME_SERIES_PERMISSION_HINT']);
+assert.deepEqual(classify(403,{error:{message:'Billing is disabled on PRIVATE_PROJECT'}}).hints,['BILLING_REQUIRED_HINT']);
+assert.deepEqual(classify(403,{error:{message:'serviceusage.services.use denied'}}).hints,['SERVICE_USAGE_PERMISSION_HINT']);
+assert.deepEqual(classify(403,{error:{message:'Request had insufficient authentication scopes.'}}).hints,['TOKEN_SCOPE_HINT']);
+assert.ok(!JSON.stringify(classify(403,{error:{message:'Permission monitoring.timeSeries.list denied: PRIVATE_VALUE'}})).includes('PRIVATE_VALUE'));
+console.log('PASS fixed error-message hints without raw message output');
