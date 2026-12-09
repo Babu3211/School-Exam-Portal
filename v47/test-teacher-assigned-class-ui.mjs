@@ -103,3 +103,20 @@ const classChange=ui.split("$('classId').addEventListener('change',")[1]?.split(
 const termChange=ui.split("$('draftTerm').onchange=")[1]?.split('\n')[0]??'';
 for(const handler of [classChange,termChange]){assert.ok(handler.includes('selectionEpoch++'));assert.ok(handler.includes('clearTeacherDraft()'));assert.ok(handler.includes('void loadAssignedSubjects(false)'));}
 console.log('PASS teacher class and term selection automatically rechecks assigned configured subjects');
+
+// Quota failure retains the authenticated form, not a new persistent record.
+const saveHandler=ui.slice(ui.indexOf("$('saveTeacherDraft').onclick=async()=>"));
+assert.ok(saveHandler.includes("!draftInspected||draftRecoveryRequired"));
+const recovery=saveHandler.slice(saveHandler.indexOf("if(quota&&active()"),saveHandler.indexOf("clearTeacherDraft();",saveHandler.indexOf("if(quota&&active()")));
+assert.ok(recovery.includes("draftRecoveryRequired=true;draftInspected=false;"));
+assert.ok(recovery.includes("RESOURCE_EXHAUSTED"));
+assert.ok(recovery.includes("दैनिक Quota सकिएको हो भन्ने निश्चित छैन"));
+assert.ok(recovery.includes("auth?.currentUser?.uid===selectedActor.uid"));
+assert.ok(recovery.includes("return;"));
+assert.ok(ui.includes("draftInspected=false;draftRecoveryRequired=false;savedFormSnapshot=null"));
+assert.ok(ui.includes("input.readOnly=draftRecoveryRequired"));
+assert.ok(ui.includes("!draftInspected||draftRecoveryRequired"));
+assert.ok(ui.includes("!draftContext||draftRecoveryRequired||!actor"));
+assert.ok(ui.includes("draftRecoveryRequired||!event.target"));
+assert.ok(ui.includes("draftRecoveryRequired||savedFormSnapshot!==null"));
+console.log('PASS quota failure retains local marks, distinguishes unknown quota and blocks repeat Save until reload');
