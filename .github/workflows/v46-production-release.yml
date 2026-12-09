@@ -11,8 +11,12 @@ on:
         required: true
         type: string
       backup_confirmation:
-        description: 'Type BACKUP-VERIFIED only after confirming an accessible production Firestore export and rollback point'
+        description: 'BACKUP-VERIFIED for full export; SCOPED-BACKUP-ACCEPTED only for this approved Hosting-only V46 release'
         required: true
+        type: string
+      scoped_backup_evidence:
+        description: 'For scoped backup only: OWNER-ACCEPTED-SCOPED-BACKUP-1243fc after confirming downloaded backup and available Hosting rollback; never claim full export'
+        required: false
         type: string
       roles_confirmation:
         description: 'Type ROLES-VERIFIED after real Admin, Teacher and Viewer login/read-only smoke tests'
@@ -25,7 +29,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify-and-deploy:
-    if: ${{ github.event.inputs.confirmation == 'DEPLOY-V46' && github.event.inputs.backup_confirmation == 'BACKUP-VERIFIED' && github.event.inputs.roles_confirmation == 'ROLES-VERIFIED' && github.ref == 'refs/heads/main' }}
+    if: ${{ github.event.inputs.confirmation == 'DEPLOY-V46' && (github.event.inputs.backup_confirmation == 'BACKUP-VERIFIED' || (github.event.inputs.backup_confirmation == 'SCOPED-BACKUP-ACCEPTED' && github.event.inputs.scoped_backup_evidence == 'OWNER-ACCEPTED-SCOPED-BACKUP-1243fc')) && github.event.inputs.roles_confirmation == 'ROLES-VERIFIED' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 30
@@ -39,10 +43,17 @@ jobs:
           test "$(git branch --show-current)" = main
           test "${#APPROVED_SHA}" -eq 40
           test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
+          if [ "$BACKUP_MODE" = SCOPED-BACKUP-ACCEPTED ]; then
+            git fetch --no-tags --depth=1 origin dc6af3c5a8c5fc6d187404979e16c200df8d42f8
+            git diff --exit-code dc6af3c5a8c5fc6d187404979e16c200df8d42f8 HEAD -- . ':!.github/workflows/v46-production-release.yml' ':!.github/workflows/v45-final-integration-check.yml'
+            node -e 'if(require("./android-update.json").enabled!==false)process.exit(1)'
+            echo 'Owner accepted application-level scoped backup, not a full Firestore export. Hosting-only release pinned to PR #270 source. Rollback 1243fc must be accessible. Real role attestation and production environment approval remain mandatory.' >> "$GITHUB_STEP_SUMMARY"
+          fi
           test -f scripts/test-v46-preservation.mjs
           test -f scripts/test-v46-viewer-class-exam-readonly.mjs
         env:
           APPROVED_SHA: ${{ inputs.expected_commit }}
+          BACKUP_MODE: ${{ inputs.backup_confirmation }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -71,6 +82,8 @@ jobs:
           channelId: live
           entryPoint: .
       - name: Verify live V46 resources
+        env:
+          BACKUP_MODE: ${{ inputs.backup_confirmation }}
         run: |
           set -euo pipefail
           url=https://exam-portal-smss-95016.web.app
@@ -78,6 +91,20 @@ jobs:
           grep -Fq 'SMSS Exam Portal' /tmp/smss-v46-index.html
           grep -Fq 'initIdleLogout' /tmp/smss-v46-index.html
           grep -Fq 'subjectCatalogList' /tmp/smss-v46-index.html
+          # Verify the native importer release itself as well as legacy features.
+          if [ "$BACKUP_MODE" = SCOPED-BACKUP-ACCEPTED ]; then
+            grep -Fq 'iemisImporterMenu' /tmp/smss-v46-index.html
+            for file in index.html sw.js android-update.json android-update-notice.mjs iemis-inline-importer.js iemis-direct-saved-marks.js iemis-direct-attendance.js mobile-iemis-connector/portal-entry.mjs mobile-iemis-connector/preview.mjs; do
+              tmp=$(mktemp)
+              ok=false
+              for attempt in 1 2 3 4 5; do
+                if curl -fsSL -H 'Cache-Control: no-cache' "$url/$file?release=$GITHUB_SHA&attempt=$attempt" -o "$tmp" && cmp -s "$file" "$tmp"; then ok=true; break; fi
+                sleep 3
+              done
+              rm -f "$tmp"
+              test "$ok" = true
+            done
+          fi
           # Verify the deployed builder itself, not merely the generic dashboard.
           qb_url=$(grep -oE 'cdc-question-paper\.js\?v=[A-Za-z0-9._-]+' index.html | head -1)
           test -n "$qb_url"
