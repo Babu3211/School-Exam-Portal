@@ -6,6 +6,7 @@ on:
       - '.github/workflows/v46-native-navigation-candidate.yml'
       - 'mobile-iemis-connector/android/ConnectorBrowser.java'
       - 'mobile-iemis-connector/android/IemisBrowserActivity.java'
+      - 'mobile-iemis-connector/capture-review.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,7 +42,7 @@ jobs:
           python3 - <<'PY'
           import subprocess
           base="d55c01fc5a0304859d66296181204fe3d5b6b9a1"
-          expected={".github/workflows/v46-native-navigation-candidate.yml","mobile-iemis-connector/android/ConnectorBrowser.java","mobile-iemis-connector/android/IemisBrowserActivity.java"}
+          expected={".github/workflows/v46-native-navigation-candidate.yml","mobile-iemis-connector/android/ConnectorBrowser.java","mobile-iemis-connector/android/IemisBrowserActivity.java","mobile-iemis-connector/capture-review.mjs"}
           changed=set(subprocess.check_output(["git","diff","--name-only",base,"HEAD"],text=True).splitlines())
           assert changed==expected, changed
           PY
@@ -78,6 +79,7 @@ jobs:
             static class AsyncPageCall {boolean cancelled;void cancel(){cancelled=true;}}
             static class Snapshot {final String url;final long generation;final boolean ready;Snapshot(String u,long g,boolean r){url=u;generation=g;ready=r;}}
             WebView web=new WebView();long generation=0;boolean ready=false,failed=false;String url="",observerKey=null;AsyncPageCall fillCall;
+            void installMarksScrolling(){} // layout injection is tested separately
             static void check(boolean b){if(!b)throw new AssertionError();}
             public static void main(String[] args){
               NavigationFixture n=new NavigationFixture();
@@ -103,6 +105,28 @@ jobs:
           assert "browser.suspend()" in activity
           PY
           java /tmp/NavigationFixture.java
+          node --check mobile-iemis-connector/capture-review.mjs
+      - name: Verify saved source comparison and horizontal review using fictional data
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {reviewCapturedMarks} from './mobile-iemis-connector/capture-review.mjs';
+          import './iemis-importer/transfer.js';
+          const T=globalThis.SmssIemisTransfer;
+          const context={schoolCode:'999990001',year:'2083',className:'6',term:'First Term',section:'All'};
+          const owner={id:'fictional',schoolCode:context.schoolCode,year:'2083',active:true,admin:true};
+          const columns=[{subject:'English',label:'Participation(10)',index:4},{subject:'Mathematics',label:'Participation(10)',index:5}];
+          const values=['1','Synthetic Student','12345','S1','',''];
+          const grid={mode:'marks',context,columns,rows:[values],cells:[values.map((value,i)=>({value,readonly:i<4,disabled:false,unavailable:false,max:i<4?null:10}))]};
+          const result=await reviewCapturedMarks({T,grid,owner,session:async()=>owner,readSaved:async req=>({format:'SMSS-IEMIS-DIRECT-1',savedOnly:true,mode:req.mode,examTerm:req.examTerm,grid:{context:req.context,columns,rows:[['1','Synthetic Student','12345','S1','7','8']]}})});
+          assert.equal(result.matchedStudents,1);
+          assert.deepEqual(result.sourceValues,[['7','8']]);
+          assert.deepEqual(result.originalRows,[values]);
+          assert.deepEqual(result.rows[0].slice(4).map(String),['7','8']);
+          assert.equal(result.changes.length,2);
+          assert.equal(result.canWrite,false);
+          console.log('PASS two-subject read-only current IEMIS / saved SMSS / proposed marks review');
+          JS
       - name: Check release signing secrets
         env:
           KEYSTORE_B64: ${{ secrets.SMSS_ANDROID_KEYSTORE_BASE64 }}
@@ -198,10 +222,10 @@ jobs:
           assert "package: name='com.smss.examportal'" in badging
           previous=int(re.search(r"versionCode='(\d+)'",badging).group(1))
           path=Path('app/build.gradle')
-          candidate=max(previous+1,10102)
+          candidate=max(previous+1,10103)
           source,count=re.subn(r'versionCode\s+\d+',f'versionCode {candidate}',path.read_text(),count=1)
           assert count==1
-          source, count_name=re.subn(r'versionName\s+"[^"]+"','versionName "1.0.102"',source,count=1)
+          source, count_name=re.subn(r'versionName\s+"[^"]+"','versionName "1.0.103"',source,count=1)
           assert count_name==1
           path.write_text(source)
           print('Previous official versionCode:',previous,'candidate:',candidate)
