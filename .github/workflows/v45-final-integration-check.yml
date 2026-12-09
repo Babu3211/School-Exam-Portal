@@ -344,6 +344,15 @@ jobs:
             assert subprocess.check_output(['git','rev-parse','origin/main:'+path],text=True).strip()=='fa637867f328ec079e6496f85086cc05d4a6a8f2'
             assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()=='381bf39c2fe9d80c79ac716983ce917af6bda91b'
             allowed=expected
+          # Exact workspace candidate scope; all other data and application features preserved.
+          if os.environ.get('GITHUB_HEAD_REF')=='fix/v46-native-marks-workspace-10104':
+            reviewed=[[".github/workflows/v46-native-marks-workspace-candidate.yml","cb98984c9ef7ae63e38f9c8e51379652cbe6b2a1"],["mobile-iemis-connector/android/ConnectorBrowser.java","1f6961d75a47f15cc3b0e9d147d0a1cd4962cb3d"],["mobile-iemis-connector/android/IemisBrowserActivity.java","d20fa9258cdb88b2981e987dee6927a934d3e0c2"],["mobile-iemis-connector/capture-review.mjs","ed15448d1bc729756cbf522dd2d7b2be4890ec61"],["index.html","6adeab91d9804e9af79545548ac82445ce5884b6"],["sw.js","292bc3ea512f9b04550ce0e5078bb6ea9279267a"],["scripts/test-v46-native-marks-workspace.mjs","d2ed3fc4e2cbb0d66877c5d6f0867758bf10a6e7"]]
+            expected={p[0] for p in reviewed}|{'.github/workflows/v45-final-integration-check.yml'}
+            assert changed==expected, 'Unexpected workspace candidate scope'
+            assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='81e2595dcaa2b929c5950774dad515939639d749', 'Source drift'
+            for path, blob in reviewed:
+              assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Workspace source drift: '+path
+            allowed=expected
           unexpected=changed-allowed
           assert not unexpected, f'Unexpected changes to protected V44/IEMIS files: {sorted(unexpected)}'
           print('Approved dashboard and IEMIS source files remain protected.')
