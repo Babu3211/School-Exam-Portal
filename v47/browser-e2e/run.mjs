@@ -2435,7 +2435,14 @@ try{
      await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await view.locator('#work').isVisible(),role==='school_admin');
-     assert.equal(await view.locator('#repairWork').isVisible(),role==='school_admin');
+     const repair=view.locator('#repairWork');
+     const repairDetails=view.locator('details').filter({has:repair});
+     assert.equal(await repairDetails.count(),1);
+     assert.equal(await repair.isVisible(),false,'Advanced repair starts collapsed');
+     await repairDetails.locator('summary').click();
+     assert.equal(await repair.isVisible(),role==='school_admin','Only Admin can access expanded repair controls');
+     await repairDetails.locator('summary').click();
+     assert.equal(await repair.isVisible(),false,'Repair collapses again');
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
      if(role==='school_admin'){
       // Distinct class catalogues accept arbitrary school-defined names, not
