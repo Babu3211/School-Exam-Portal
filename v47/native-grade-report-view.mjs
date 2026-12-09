@@ -11,7 +11,8 @@ export function arrangeNativeReportWorkspace(root,name){
  $('load').textContent=name==='grade-sheet'?'View Grade Sheet':'View Ledger';
  $('load').title='Read-only review; official publication is disabled';
  $('historicalReference').textContent='View Saved V46 Marks';
- const select=$('reportSource');
+ const select=$('reportSource'),sourceLabel=select.closest('label');
+ sourceLabel.classList.add('report-source-field');filters.after(sourceLabel);
  const labels={legacy:'Saved V46 Marks',draft:'V47 Draft — IEMIS reference',configuredDraft:'V47 Saved Draft (Admin)',configuredGradeDraft:'V47 Saved Draft (Admin)',reviewedDraft:'Reviewed Draft (Admin)',configuredCommitted:'V47 Committed Marks',configuredGradeCommitted:'V47 Committed Grades',sparkCommitted:'V47 Committed — Free Plan',committed:'V47 Committed — Server API'};
  for(const option of select.options)if(labels[option.value])option.textContent=labels[option.value];
  const details=doc.createElement('details'),summary=doc.createElement('summary');
@@ -20,8 +21,12 @@ export function arrangeNativeReportWorkspace(root,name){
  const partial=$('partialHistorical')?.closest('label'),individual=$('individualReviewArea');
  // Keep explanatory copy and original selection controls, including hidden states.
  const extra=[...area.children].filter(node=>node.tagName==='P'&&!node.id);
- details.append($('reportSource').closest('label'),$('historicalReference'),...extra,originals,...[partial,individual].filter(Boolean));
- buttons.after($('progress'),details);
+ // The active source stays visible beside class/term; technical details are optional.
+ const warning=root.querySelector('main > .warn'),short=warning?.querySelector('strong');
+ if(warning&&short){const full=doc.createElement('p');full.textContent=[...warning.childNodes].filter(node=>node!==short).map(node=>node.textContent).join('').trim();warning.replaceChildren(short);warning.classList.add('report-compact-notice');details.append(full)}
+ details.append($('historicalReference'),...extra,originals,...[partial,individual].filter(Boolean));
+ for(const id of ['partialHistoryTable','gradeOutput']){const container=$(id);if(!container)continue;const hint=doc.createElement('p');hint.className='report-scroll-hint';hint.textContent='पूरै तालिका हेर्न बायाँ–दायाँ सार्नुहोस्।';container.before(hint);container.tabIndex=0;container.setAttribute('role','region');container.setAttribute('aria-label','Scrollable ledger table')}
+ sourceLabel.after(buttons);buttons.after($('progress'),details);
  const sample=$('layoutSampleArea');
  if(sample){const design=doc.createElement('details'),title=doc.createElement('summary');title.textContent='Blank Grade Sheet Design';design.append(title,sample);area.after(design)}
 }

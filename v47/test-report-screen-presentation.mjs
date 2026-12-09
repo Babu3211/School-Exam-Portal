@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {REPORT_SCREEN_STYLE} from './report-screen-presentation.mjs';
+const native=readFileSync(new URL('./native-grade-report-view.mjs',import.meta.url),'utf8');
+assert.match(REPORT_SCREEN_STYLE,/@media screen/);
+assert.match(REPORT_SCREEN_STYLE,/width:max-content;min-width:100%;max-width:none;table-layout:auto/);
+assert.match(REPORT_SCREEN_STYLE,/min-width:82px;max-width:220px;overflow-wrap:normal;word-break:normal/);
+assert.match(REPORT_SCREEN_STYLE,/overflow-x:auto/);
+assert.match(native,/filters.after\(sourceLabel\)/);
+assert.match(native,/warning.replaceChildren\(short\)/);
+assert.match(native,/details.append\(full\)/);
+assert.match(native,/sourceLabel.after\(buttons\)/);
+console.log('PASS compact report presentation and screen-only horizontal scroll; warning retained');

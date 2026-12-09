@@ -1,3 +1,4 @@
+import {installReportScreenStyle} from './report-screen-presentation.mjs';
 import {redirectBareAcademicPage} from './academic-workspace-route.mjs';
 import {assertSameIemisTransferSnapshot,savedReportDirectIemisGrid} from './iemis-transfer-workbook.mjs';
 import {combineTerminalGradeSheets,renderGradeSheetLayoutSample} from './iemis-grade-sheet-print-preview.mjs';
@@ -16,6 +17,7 @@ import {loadCommittedReportPreview} from './committed-report-client.mjs';
 import {legacyGradePreviewExcel} from './legacy-grade-report-preview.mjs';
 export function mountGradeReport({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,mode=document.documentElement.dataset.report,isCurrent=()=>true,initialFilters=null}={}){
 let disposed=false,unsubscribe=null,connecting=false;
+const removeReportScreenStyle=installReportScreenStyle(root);
 const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id),status=s=>{if(active())$('message').textContent=s};
 const reportMode=['number','entry'].includes(mode)?mode:'grade';
@@ -471,6 +473,6 @@ const directReader=async request=>{
 if(reportMode==='entry'&&!Object.hasOwn(globalThis,directKey))
  Object.defineProperty(globalThis,directKey,{value:directReader,configurable:true,writable:false,enumerable:false});
 if(initialSchool)queueMicrotask(()=>{if(active())$('connect').click()});
-return ()=>{if(disposed)return;disposed=true;if(globalThis[directKey]===directReader)delete globalThis[directKey];sessionSeq++;reviewSeq++;sheetSeq++;actor=null;schoolId=null;report=null;configuredTable=null;unsubscribe?.();const frame=$('sheetFrame');if(frame){frame.onload=null;frame.removeAttribute('srcdoc')}};
+return ()=>{if(disposed)return;disposed=true;removeReportScreenStyle();if(globalThis[directKey]===directReader)delete globalThis[directKey];sessionSeq++;reviewSeq++;sheetSeq++;actor=null;schoolId=null;report=null;configuredTable=null;unsubscribe?.();const frame=$('sheetFrame');if(frame){frame.onload=null;frame.removeAttribute('srcdoc')}};
 }
 if(/\/(mark-ledger|mark-entry-ledger|grade-ledger|grade-sheet)\.html$/.test(location.pathname)&&!redirectBareAcademicPage())mountGradeReport();
