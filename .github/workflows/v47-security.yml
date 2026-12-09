@@ -1,7 +1,7 @@
 name: V47 isolated security tests
 on:
   push:
-    branches: [smss-v47-multischool-work]
+    branches: [smss-v47-multischool-work, fix/v47-term-selector-security-20261209]
   workflow_dispatch:
 jobs:
   security:
