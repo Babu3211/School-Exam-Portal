@@ -2,7 +2,7 @@
 Only reviewed importer deltas are taken from the signed QA source. Fail closed
 on merge conflict, configuration drift, or a preview-only native origin.
 """
-import pathlib, subprocess, tempfile, re, json
+import pathlib, subprocess, tempfile, re, json, hashlib
 root=pathlib.Path.cwd()
 base="94eb84c79f8de3c34dfbb548f4c79a9bd10f62b7"
 qa="89d8f2b9970529d4c0327aef92c7c49eec1a22c7"
@@ -32,6 +32,12 @@ def merge(p,theirs=None):
 for p in ("iemis-direct-saved-marks.js","iemis-direct-attendance.js","iemis-inline-importer.js"):
     put(p,at(qa,p))
 merge("iemis-importer/transfer.js")
+# The reviewed ZIP is an internal build input, not a hosted download.
+archive="downloads/SMSS-IEMIS-V46-Inline-Preview-v1.7.0.zip"
+raw=at(qa,archive)
+assert hashlib.sha256(raw).hexdigest()=="2ce868cb7539883c004f7de568a1468df60938ead5f15acdf6e67bab437bc893"
+put(archive,raw)
+
 # Keep main's independent update startup block rather than inserting it twice.
 q=at(qa,"index.html").decode()
 q,n=re.subn(r'<script type="module">\s*import \{checkAndroidUpdate\} from [\x27"]\./android-update-notice\.mjs[\x27"];\s*void checkAndroidUpdate\(\);\s*</script>\s*', "",q)
