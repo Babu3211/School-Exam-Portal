@@ -22,7 +22,10 @@
       "package.json",
       "package-lock.json",
       "firestore.rules",
-      "README.md"
+      "README.md",
+      "downloads/SMSS-IEMIS-V46-Inline-Preview-v1.7.0.zip",
+      "mobile-iemis-connector/android/**",
+      "mobile-iemis-connector/build-*.mjs"
     ],
     "cleanUrls": true,
     "trailingSlash": false,

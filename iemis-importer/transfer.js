@@ -54,9 +54,9 @@
   function termKey(value) {
     const text = key(value);
     if (['annual', 'final', 'finalterm', 'वार्षिक'].includes(text)) return 'final';
-    if (['first', 'firstterm', 'firstterminal', '1stterm'].includes(text)) return 'first';
-    if (['second', 'secondterm', 'secondterminal', '2ndterm'].includes(text)) return 'second';
-    if (['third', 'thirdterm', 'thirdterminal', '3rdterm'].includes(text)) return 'third';
+    if (['first', 'firstterm', 'firstterminal', '1st', '1stterm'].includes(text)) return 'first';
+    if (['second', 'secondterm', 'secondterminal', '2nd', '2ndterm'].includes(text)) return 'second';
+    if (['third', 'thirdterm', 'thirdterminal', '3rd', '3rdterm'].includes(text)) return 'third';
     return text;
   }
   function maximum(label) {
@@ -117,6 +117,7 @@
     info.addRow(['निर्देशन', 'Context र heading नबदल्नुहोस्। खाली अंक खाली नै रहन्छ। Regd. No. वा Symbol No. बाट विद्यार्थी मिलाइन्छ।']);
     info.columns = [{width: 26}, {width: 90}];
     const sheet = book.addWorksheet('Marks', {views: [{state: 'frozen', xSplit: 4, ySplit: 2}]});
+    book.views = [{activeTab: 1}];
     sheet.addRow([...identity, ...grid.columns.map(c => c.subject)]);
     sheet.addRow(['', '', '', '', ...grid.columns.map(c => c.label)]);
     for (let col = 1; col <= 4; col++) sheet.mergeCells(1, col, 2, col);
@@ -127,7 +128,7 @@
       if (end > start) sheet.mergeCells(1, start, 1, end);
       start = end + 1;
     }
-    grid.rows.forEach(row => sheet.addRow(row.map((value, i) => blank && i >= 4 ? '' : String(value ?? ''))));
+    grid.rows.forEach(row => sheet.addRow(row.map((value, i) => blank && i >= 4 && clean(value) !== 'N/A' ? '' : String(value ?? ''))));
     sheet.columns.forEach((col, i) => { col.width = i === 1 ? 30 : i < 4 ? 23 : 23; col.numFmt = '@'; });
     sheet.eachRow((row, rowNo) => row.eachCell({includeEmpty: true}, cell => {
       cell.alignment = {vertical: 'middle', wrapText: true};
@@ -141,13 +142,71 @@
     sheet.pageSetup = {orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:2'};
     return book.xlsx.writeBuffer();
   }
-  function parsePaste(text, grid) {
+  function parsePaste(text, grid, numbersOnly = false) {
     const lines = String(text).replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n');
     const rows = lines.map(line => line.split('\t'));
+    if (numbersOnly) {
+      const positions = grid.columns.flatMap((c,i) => ['absent','full'].includes(componentKey(c.label)) ? [] : [i+4]);
+      if (rows.length !== grid.rows.length || rows.some(row => row.length !== positions.length)) error('सबै विद्यार्थी र अंकका column तालिकाकै क्रममा चाहिन्छ। IsAbsent र Full Marks हटाउनुहोस्।');
+      const aligned = rows.map((row,r) => {
+        const values = [...grid.rows[r].slice(0,4), ...grid.columns.map(() => '')];
+        positions.forEach((c,i) => {values[c] = row[i];});
+        return values;
+      });
+      return {context:{...grid.context}, columns:grid.columns.map((c,i) => ({...c,index:i+4})), rows:aligned};
+    }
+    if (identity.every((heading,i) => clean(rows[0][i]) === heading)) {
+      const [subjects, labels] = rows.splice(0,2);
+      if (!labels || subjects.length !== grid.columns.length+4 || labels.length !== subjects.length) error('Paste गरिएको heading खुलेको form सँग मिलेन।');
+      let subject = '';
+      grid.columns.forEach((column,i) => {
+        subject = clean(subjects[i+4]) || subject;
+        if (subject !== clean(column.subject) || clean(labels[i+4]) !== clean(column.label)) error('Paste को विषय वा अंकको column क्रम मिलेन।');
+      });
+    }
     if (rows.length > 5000 || rows.some(row => row.length !== grid.columns.length + 4)) error('Marks sheet का heading बाहेक सबै ४ विद्यार्थी column र अंक column सँगै Copy/Paste गर्नुहोस्।');
     return {context: {...grid.context}, columns: grid.columns.map((c, i) => ({...c, index: i + 4})), rows};
   }
-  function makePlan(file, grid, overwrite = false) {
+  // Only like-for-like score components may be scaled. Counts, attendance,
+  // calculated totals and absence flags are never proportionally converted.
+  function scalableComponent(component, mode) {
+    return mode !== 'attendance' && ['participation','practical','theory','term','marks'].includes(component);
+  }
+  function verifiedMaximum(label, cell) {
+    const header = maximum(label), control = cell.max;
+    if (control != null && (!Number.isFinite(control) || control < 0)) error('IEMIS को Full Marks मान्य छैन।');
+    if (header != null && control != null && header !== control) error('IEMIS heading र input को Full Marks फरक छ।');
+    return header ?? control ?? null;
+  }
+  function scaledMark(value, from, to, cell) {
+    if (!(Number.isFinite(from) && from > 0 && Number.isFinite(to) && to > 0)) error('SMSS वा IEMIS को प्रमाणित Full Marks भेटिएन।');
+    if (value > from) error('SMSS प्राप्ताङ्क आफ्नै पूर्णाङ्कभन्दा बढी छ।');
+    const raw = value / from * to;
+    // Preserve identical scales. Only round converted values. A number input
+    // uses its declared step (HTML default 1); text/step=any uses 2 decimals.
+    let result = value;
+    if (from !== to) {
+      const input=cell.input;
+      const stepText=input?.getAttribute?.('step');
+      const step=stepText==='any'?null:stepText?Number(stepText):input?.type==='number'?1:null;
+      const minText=input?.getAttribute?.('min');
+      const baseText=minText!=null&&minText!==''?minText:input?.getAttribute?.('value');
+      const base=baseText!=null&&baseText!==''&&Number.isFinite(Number(baseText))?Number(baseText):0;
+      if (step!==null && (!Number.isFinite(step)||step<=0)) error('IEMIS अंकको step मान्य छैन।');
+      if (step!==null) {
+        const min=minText!=null&&minText!==''?Number(minText):0;
+        const lo=Math.ceil((Math.max(0,min)-base)/step-1e-9),hi=Math.floor((to-base)/step+1e-9);
+        if(lo>hi)error('IEMIS अंकको स्वीकार्य सीमा भेटिएन।');
+        result=Number((base+Math.max(lo,Math.min(hi,Math.round((raw-base)/step)))*step).toFixed(10));
+        if(value===0&&result!==0||value===from&&result!==to)error('IEMIS step ले शून्य वा पूरा अंक ठीकसँग स्वीकार गर्दैन।');
+      } else result=Number(raw.toFixed(2));
+      if(result>to||result<0)error('रूपान्तरित अंक IEMIS को सीमाभित्र छैन।');
+    }
+    // Validate on a detached clone: never touch a real IEMIS input to test it.
+    if(cell.input?.cloneNode){const probe=cell.input.cloneNode(false);probe.value=String(result);if(probe.value!==String(result)||probe.validity&&!probe.validity.valid)error('IEMIS को cell ले यो अंक स्वीकार गर्दैन।');}
+    return {result,raw};
+  }
+  function makePlan(file, grid, overwrite = false, {autoConvert=false,allowUnchanged=false}={}) {
     const sourceContext = normalizeContext(file.context), targetContext = normalizeContext(grid.context);
     if (sourceContext.some((v, i) => v !== targetContext[i])) error('School, Year, Class, Term वा Section मिलेन। खुलेको IEMIS form को Sample प्रयोग गर्नुहोस्।');
     if (!file.rows.length) error('Import गर्ने विद्यार्थी पङ्क्ति छैन।');
@@ -157,17 +216,22 @@
       if (targetColumns.has(id)) error('IEMIS मा उस्तै विषय/component दोहोरिएको छ।');
       targetColumns.set(id, {...c, index: i + 4});
     });
-    const seenColumns = new Set();
+    const seenColumns = new Set(), conversions=[];
+    const mode=grid.mode || (/^attendance/i.test(grid.context.term)?'attendance':'marks');
     const mapping = file.columns.map(c => {
       const id = columnKey(c.subject, c.label), target = targetColumns.get(id);
       if (seenColumns.has(id)) error('Excel मा विषय/component दोहोरिएको छ।');
       seenColumns.add(id);
       if (!target) error('IEMIS मा यो विषय/component भेटिएन: ' + c.subject + ' / ' + c.label);
-      if (maximum(c.label) !== maximum(target.label)) {
+      const kind=componentKey(c.label), convertible=!!autoConvert&&scalableComponent(kind,mode)&&(autoConvert===true||maximum(c.label)!==null||maximum(target.label)!==null);
+      // Prevent a term-labelled source column from contradicting the context.
+      const termLabel=label=>{const m=clean(label).match(/^(first|second|third|final|1st|2nd|3rd)\b/i);const t=m?.[1].toLowerCase();return ({'1st':'first','2nd':'second','3rd':'third'})[t]||t;};
+      if(kind==='term'&&[termLabel(c.label),termLabel(target.label)].some(t=>t&&t!==termKey(grid.context.term)))error('Term component र चयन गरिएको Term मिलेन।');
+      if (maximum(c.label) !== maximum(target.label) && !convertible) {
         const computer = subjectKey(c.subject) === 'computerscience' && ['9','10'].includes(classKey(grid.context.className));
         error('विषयको पूर्णाङ्क मिलेन: ' + c.subject + ' / ' + c.label + (computer ? '। विद्यालयले स्वीकृत गरेको Computer ४/३६/१० र खुलेको IEMIS form को पूर्णाङ्क फरक छ। IEMIS मा सही संरचना भएपछि पुनः Import गर्नुहोस्; अंक स्वतः रूपान्तरण गरिएको छैन।' : ''));
       }
-      return {source: c, target, kind: componentKey(c.label)};
+      return {source: c, target, kind, convertible};
     });
     const lookup = index => {
       const map = new Map();
@@ -201,15 +265,22 @@
           if (!/^\d+(?:\.\d+)?$/.test(value)) error('प्राप्ताङ्कमा शून्य वा सकारात्मक संख्या मात्र राख्नुहोस्।');
           parsed = Number(value);
           if (!Number.isFinite(parsed)) error('प्राप्ताङ्क मान्य संख्या होइन।');
-          const max = maximum(target.label) ?? cell.max;
+          const max = item.convertible ? verifiedMaximum(target.label,cell) : maximum(target.label) ?? cell.max;
+          if(item.convertible){
+            const from=maximum(item.source.label), before=parsed;
+            const {result,raw}=scaledMark(parsed,from,max,cell);
+            parsed=result;
+            if(from!==max)conversions.push({row:index,column:target.index,subject:target.subject,component:target.label,before,from,to:max,after:result,rounded:Math.abs(result-raw)>1e-9});
+          }
           if (max != null && parsed > max) error('पूर्णाङ्कभन्दा बढी अंक छ: ' + target.subject + ' / ' + target.label);
+          if (/^attendance/i.test(grid.context.term) && (!Number.isInteger(parsed) || parsed > (cell.max??366))) error('उपस्थित दिन मान्य पूर्ण संख्या हुनुपर्छ; फारामको सीमा ननाघ्नुहोस्।');
           if (kind === 'count' && (!Number.isInteger(parsed) || parsed > 5000)) error('Learning Achievement संख्या ०–५००० को पूर्णाङ्क हुनुपर्छ।');
         }
         values.get(subject).set(kind, parsed);
         if (kind === 'full') continue;
-        if (cell.readonly) error('यो IEMIS को गणना गरिएको वा परिवर्तन गर्न नमिल्ने field हो: ' + target.label);
         const current = cell.value;
         const equal = kind === 'absent' ? current === parsed : String(current).trim() !== '' && Number(current) === parsed;
+        if ((cell.readonly || cell.disabled) && !equal) error('यो IEMIS को गणना गरिएको वा परिवर्तन गर्न नमिल्ने field हो: ' + target.label);
         if (!equal && !overwrite && (kind === 'absent' ? current === true : String(current).trim() !== '')) error('पहिल्यै अंक छ। समीक्षा गरेर Replace Existing Values छान्नुहोस्।');
         if (!equal) changes.push({row: index, column: target.index, value: parsed, before: current, kind, subject: target.subject});
       }
@@ -224,8 +295,8 @@
         if (absent === true && [...scores.keys()].some(k => !['absent', 'count', 'full'].includes(k))) error('अनुपस्थित विद्यार्थीको प्राप्ताङ्क खाली राख्नुहोस्।');
       }
     }
-    if (!changes.length) error('परिवर्तन गर्नुपर्ने नयाँ अंक भेटिएन।');
-    return {changes, students: seenStudents.size};
+    if (!changes.length && !(allowUnchanged && seenStudents.size)) error('परिवर्तन गर्नुपर्ने नयाँ अंक भेटिएन।');
+    return {changes, students: seenStudents.size, conversions};
   }
-  scope.SmssIemisTransfer = Object.freeze({metadata, identity, clean, key, classKey, termKey, subjectKey, componentKey, orderSubjects, maximum, columnKey, normalizeContext, workbookData, makeWorkbook, parsePaste, makePlan});
+  scope.SmssIemisTransfer = Object.freeze({metadata, identity, clean, key, classKey, termKey, subjectKey, componentKey, orderSubjects, maximum, columnKey, normalizeContext, workbookData, makeWorkbook, parsePaste, makePlan, scalableComponent});
 })(globalThis);
