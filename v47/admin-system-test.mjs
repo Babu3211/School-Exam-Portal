@@ -20,7 +20,7 @@ function synthetic(){
  const cases=[
  ['Primary mark validation',valid.complete&&!invalid.complete&&valid.writeAuthorized===false],
  ['Grade calculation',previewGrade(90)?.grade==='A+'&&previewGrade(34)?.grade==='NG'&&previewFinalGrade(4)?.grade==='A+'&&previewGrade(101)===null],
- ['Attendance validation',validateAttendance({date:'2083-01-01',class:'5',studentId:'sample',present:true}).present===true],
+ ['Attendance validation',validateAttendance({date:'2026-12-09',class:'5',studentId:'sample',present:true}).present===true],
  ['Excel table validation',rowsFromV46IemisXlsxTable([['IEMIS Code','Student Name','Class','Student IEMIS Id'],[s,'Synthetic student','5','sample']]).length===1]
  ];
  return cases.map(([label,ok])=>({label,kind:'synthetic',status:ok?'PASS':'FAIL',detail:'Local sample only; no real records changed.'}));

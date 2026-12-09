@@ -2999,6 +2999,7 @@ try{
    assert.equal(await page.goto(origin+'/')!==null,true);
    assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
    await login(page,alpha,'alpha-teacher');
+   assert.equal(await page.locator('#adminSystemTest').isVisible(),false);
    assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),alpha);
    await page.locator('#dashboardLogout').click();
    await wait(page,()=>document.getElementById('dashboardStatus').textContent.includes('Logout सफल'));
@@ -3064,6 +3065,22 @@ try{
    await wait(recoverable.page,()=>!document.getElementById('verifiedDashboard').hidden);
    assert.match(await recoverable.page.locator('#schoolIdentity').textContent(),/school_admin/);
    assert.equal(await recoverable.page.locator('#dashboardRetrySession').isVisible(),false);
+   // Real Admin UI, server-only synthetic-project reads and local JSON export.
+   assert.equal(await recoverable.page.locator('#adminSystemTest').isVisible(),true);
+   await recoverable.page.locator('#systemTestRun').click();
+   await recoverable.page.locator('#systemTestDownload:enabled').waitFor({state:'visible',timeout:45000});
+   const diagnosticDownload=recoverable.page.waitForEvent('download');
+   await recoverable.page.locator('#systemTestDownload').click();
+   const diagnosticFile=await diagnosticDownload;
+   assert.equal(diagnosticFile.suggestedFilename(),'V47-System-Test.json');
+   const diagnostic=JSON.parse(await readFile(await diagnosticFile.path(),'utf8'));
+   assert.equal(diagnostic.finalAdminVerified,true,JSON.stringify(diagnostic.rows));
+   assert.equal(diagnostic.readOnly,true);assert.equal(diagnostic.publicationAllowed,false);assert.equal(diagnostic.releaseCertified,false);
+   assert.ok(diagnostic.serverRequests<=20);
+   assert.equal(diagnostic.rows.filter(r=>r.kind==='synthetic'&&r.status==='PASS').length,4);
+   assert.ok(diagnostic.rows.some(r=>r.kind==='manual'&&r.status==='NOT TESTED'));
+   assert.ok(!JSON.stringify(diagnostic).includes(alpha));assert.ok(!JSON.stringify(diagnostic).includes('Alpha Student'));assert.ok(!JSON.stringify(diagnostic).includes('alpha-admin'));
+   console.log('PASS real Chromium Admin System Test, bounded synthetic-project server reads, local JSON export and explicit non-certification');
    assert.deepEqual(recoverable.errors,[]);
    console.log('PASS emulator quota read failure retains trusted session, denies modules until explicit verified recheck without password');
   }finally{await recoverable.context.close()}
@@ -3102,6 +3119,7 @@ try{
   const {context,page,errors}=await newSession();
   try{
    await login(page,school.sid,uid);
+   assert.equal(await page.locator('#adminSystemTest').isVisible(),role==='school_admin');
    await page.goto(origin+'/school-settings.html');
    await wait(page,()=>!document.getElementById('settings').hidden);
    assert.equal(await page.locator('#iemis').textContent(),school.sid);
