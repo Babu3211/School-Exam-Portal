@@ -76,7 +76,7 @@ try{
  const sources={
   'firebase-app.js':"export * from 'firebase/app';",
   'firebase-auth.js':"export * from 'firebase/auth'; import {getAuth as actual,connectAuthEmulator} from 'firebase/auth'; const seen=new WeakSet(); export function getAuth(app){const auth=actual(app);if(!seen.has(auth)){connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});seen.add(auth)}return auth}",
-  'firebase-firestore.js':"export * from 'firebase/firestore'; import {getFirestore as actual,connectFirestoreEmulator} from 'firebase/firestore'; const seen=new WeakSet(); export function getFirestore(app){const db=actual(app);if(!seen.has(db)){connectFirestoreEmulator(db,'127.0.0.1',8081);seen.add(db)}return db}"
+  'firebase-firestore.js':"export * from 'firebase/firestore'; import {getFirestore as actual,connectFirestoreEmulator,getDocFromServer as actualRead} from 'firebase/firestore'; export async function getDocFromServer(ref){if(globalThis.__v47TestQuotaReadOnce===true){globalThis.__v47TestQuotaReadOnce=false;throw Object.assign(new Error('Synthetic quota read failure'),{code:'resource-exhausted'})}return actualRead(ref)} const seen=new WeakSet(); export function getFirestore(app){const db=actual(app);if(!seen.has(db)){connectFirestoreEmulator(db,'127.0.0.1',8081);seen.add(db)}return db}"
  };
  for(const [name,source] of Object.entries(sources))await writeFile(join(temp,name),source);
  const out=join(temp,'out');
@@ -3048,6 +3048,25 @@ try{
    }finally{await context.close()}
   }
   const trusted=await signInTrusted(true);
+  // Fault injection only in the emulator SDK wrapper. Reopen a real saved
+  // browser profile with a resource-exhausted verification read. The portal
+  // must deny module access until the same authenticated scope rechecks.
+  const recoverable=await newSession(trusted);
+  try{
+   await recoverable.page.addInitScript(()=>{globalThis.__v47TestQuotaReadOnce=true});
+   await recoverable.page.goto(origin+'/');
+   await recoverable.page.locator('#dashboardRetrySession').waitFor({state:'visible'});
+   assert.equal(await recoverable.page.locator('#verifiedDashboard').isVisible(),false);
+   assert.equal(await recoverable.page.locator('#verifiedSidebar').isVisible(),false);
+   assert.equal(await recoverable.page.locator('#dashboardPassword').inputValue(),'');
+   assert.equal(await recoverable.page.evaluate(k=>!!localStorage.getItem(k),key),true);
+   await recoverable.page.locator('#dashboardRetrySession').click();
+   await wait(recoverable.page,()=>!document.getElementById('verifiedDashboard').hidden);
+   assert.match(await recoverable.page.locator('#schoolIdentity').textContent(),/school_admin/);
+   assert.equal(await recoverable.page.locator('#dashboardRetrySession').isVisible(),false);
+   assert.deepEqual(recoverable.errors,[]);
+   console.log('PASS emulator quota read failure retains trusted session, denies modules until explicit verified recheck without password');
+  }finally{await recoverable.context.close()}
   const restored=await newSession(trusted);
   let loggedOut;
   try{

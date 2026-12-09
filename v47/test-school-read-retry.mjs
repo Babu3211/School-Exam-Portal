@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {retrySchoolRead,isTransientSchoolReadError} from './school-read-retry.mjs';
+import {retrySchoolRead,isTransientSchoolReadError,isRecoverableSchoolSessionReadError} from './school-read-retry.mjs';
 const error=code=>Object.assign(new Error(code),{code});
 for(const code of ['unavailable','firestore/unavailable','deadline-exceeded','auth/network-request-failed']){
  let calls=0,delays=0;
@@ -26,3 +26,8 @@ for(const retry of [false,true]){
  assert.equal(calls,retry?2:1);
 }
 console.log('PASS bounded school read retry; no permission/quota retry, no superseded session retry');
+
+for(const code of ['unavailable','firestore/unavailable','deadline-exceeded','auth/network-request-failed','resource-exhausted','firestore/resource-exhausted'])assert.equal(isRecoverableSchoolSessionReadError(error(code)),true);
+for(const code of ['permission-denied','firestore/permission-denied','unauthenticated','auth/user-disabled','auth/user-token-expired','failed-precondition','unknown','aborted',''])assert.equal(isRecoverableSchoolSessionReadError(error(code)),false);
+assert.equal(isRecoverableSchoolSessionReadError(new Error('quota')),false);
+console.log('PASS manual session recovery allowlist; quota never auto-retried; access denial and unknown errors not recoverable');

@@ -4,7 +4,7 @@ import {nepalGregorianDate} from './nepal-date.mjs';
 import {todayAssessmentDate2083} from './assessment-date-2083.mjs';
 import {loadPrimaryAssessmentCounts,loadPrimaryAssessmentClassCounts,assessmentClassChart} from './dashboard-assessment-counts.mjs';
 import {neError} from './nepali-feedback.mjs';
-import {retrySchoolRead} from './school-read-retry.mjs';
+import {retrySchoolRead,isRecoverableSchoolSessionReadError} from './school-read-retry.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,touchSchoolActivity,verifiedSchoolActivity,trustedSchoolHint,useTrustedSchoolDevice,clearTrustedSchoolSession} from './school-firebase-client.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -44,7 +44,7 @@ $('verifiedSidebar').addEventListener('keydown',event=>{
  }
 });
 document.addEventListener('pointerdown',event=>{if($('verifiedSidebar').classList.contains('mobile-menu-open')&&!$('verifiedSidebar').contains(event.target))setMobileMenu(false)});
-let auth,authSdk,db,api,verified=null,busy=false,navigationRequest=0,lastActivity=Date.now();
+let auth,authSdk,db,api,verified=null,busy=false,navigationRequest=0,lastActivity=Date.now(),pendingSessionRecovery=null;
 const foregroundStatsGate=createForegroundStatsGate();
 
 /* Same-origin trusted school modules inside the persistent dashboard shell.
@@ -372,6 +372,7 @@ function rememberVerifiedSchool(sid){
 }
 $('changeSchool').onclick=()=>{
  if(busy||verified)return;
+ pendingSessionRecovery=null;$('dashboardRetrySession').hidden=true;sessionStorage.removeItem(SCHOOL_SELECTION_KEY);
  try{localStorage.removeItem(REMEMBERED_SCHOOL_KEY);localStorage.removeItem(LOGIN_SCHOOL_LABEL_KEY)}catch{}
  showRememberedSchool(null);
  $('dashboardEmail').value='';$('dashboardPassword').value='';
@@ -512,7 +513,7 @@ function showMetricCards(stats){
 let statsRequest=0;
 let mapRequest=0;
 function resetSchoolMap(){mapRequest++;$('schoolMapFrame').removeAttribute('src');$('schoolMapFrame').hidden=true;$('schoolMapOpen').removeAttribute('href');$('schoolMapOpen').hidden=true;}
-function clear(){closeWorkspace();activityRequest++;$('recentActivityCard').hidden=true;$('recentActivityCount').textContent='—';resetSchoolMap();statsRequest++;foregroundStatsGate.reset();verified=null;resetMetricCards();$('dashboardStats').textContent='विद्यालय प्रमाणित गरेपछि विवरण देखिन्छ।';lock()}
+function clear(){closeWorkspace();pendingSessionRecovery=null;$('dashboardRetrySession').hidden=true;activityRequest++;$('recentActivityCard').hidden=true;$('recentActivityCount').textContent='—';resetSchoolMap();statsRequest++;foregroundStatsGate.reset();verified=null;resetMetricCards();$('dashboardStats').textContent='विद्यालय प्रमाणित गरेपछि विवरण देखिन्छ।';lock()}
 async function refreshStats(){
  if(!verified||!api||!db||!auth)return;
  const selected=verified,request=++statsRequest;
@@ -646,12 +647,27 @@ $('schoolMapLoad').onclick=async()=>{
 };
 
 
+// Keep no verified module or role visible during temporary read failure.
+ // The retry button is a fresh verification of the SAME Firebase identity,
+ // never a cached authorization, and never an automatic quota retry.
+function offerSessionRecovery(error,schoolId,uid){
+ if(!isRecoverableSchoolSessionReadError(error)||!/^\d{5,20}$/.test(schoolId??'')||!uid||auth?.currentUser?.uid!==uid)return false;
+ const saved=sessionStorage.getItem(SCHOOL_SELECTION_KEY)||trustedSchoolHint();
+ if(saved!==schoolId)return false;
+ clear();
+ pendingSessionRecovery={schoolId,uid};
+ $('dashboardRetrySession').hidden=false;
+ $('dashboardRetrySession').disabled=false;
+ message('विद्यालयको Session पुनः प्रमाणित हुन सकेन। कुनै Module खुलेको छैन। Password नहाली Recheck Session थिच्नुहोस्। कारण: '+neError(error));
+ return true;
+}
 async function restoreVerifiedSchool(){
  const saved=sessionStorage.getItem(SCHOOL_SELECTION_KEY)||trustedSchoolHint();
- if(!saved||!auth?.currentUser)return;
+ const uid=auth?.currentUser?.uid;
+ if(!saved||!uid)return;
  try{
-  const schoolId=validateSchoolId(saved),uid=auth.currentUser.uid;
-  if(!await enforceSchoolIdle(auth,authSdk)){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);return;}
+  const schoolId=validateSchoolId(saved);
+  if(!await enforceSchoolIdle(auth,authSdk)){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('एक घण्टा निष्क्रिय भएपछि Login समाप्त भयो। फेरि Login गर्नुहोस्।');return;}
   const session=await verifySchoolSession({schoolId,uid,readDocument});
   const school=await readDocument('schools/'+schoolId);
   if(auth.currentUser?.uid!==uid||school?.active!==true)throw Error('School unavailable');
@@ -661,12 +677,29 @@ async function restoreVerifiedSchool(){
  if(auth?.currentUser?.uid!==uid)throw Error('Login changed during assignment load');
  const salaryDraftAssigned=await currentSalaryDraftAssignment({uid,schoolId,role:session.role});
  if(auth?.currentUser?.uid!==uid)throw Error('Login changed during finance assignment check');
+ pendingSessionRecovery=null;$('dashboardRetrySession').hidden=true;
  verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map,duties,salaryDraftAssigned};
   foregroundStatsGate.seed({schoolId,uid,now:Date.now()});
   sessionStorage.setItem(SCHOOL_SELECTION_KEY,schoolId);rememberVerifiedSchool(schoolId);lastActivity=verifiedSchoolActivity();lock();
   message('पहिले प्रमाणित विद्यालयको Session पुनः जाँचियो।');openRequestedAcademicWorkspace();void refreshStats();
- }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();clear();try{await authSdk.signOut(auth)}catch{}message('विद्यालय फेरि Login गर्नुहोस्: '+neError(e))}
+ }catch(e){
+  if(offerSessionRecovery(e,saved,uid))return;
+  sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();clear();
+  if(auth?.currentUser?.uid===uid)try{await authSdk.signOut(auth)}catch{}
+  message('विद्यालय फेरि Login गर्नुहोस्: '+neError(e));
+ }
 }
+$('dashboardRetrySession').onclick=async()=>{
+ if(busy||verified||!pendingSessionRecovery)return;
+ const p=pendingSessionRecovery;
+ const saved=sessionStorage.getItem(SCHOOL_SELECTION_KEY)||trustedSchoolHint();
+ if(auth?.currentUser?.uid!==p.uid||saved!==p.schoolId){
+  sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('Login सत्र उपलब्ध छैन। फेरि Login गर्नुहोस्।');return;
+ }
+ busy=true;$('dashboardRetrySession').disabled=true;$('dashboardLogin').disabled=true;
+ try{await restoreVerifiedSchool()}
+ finally{busy=false;$('dashboardLogin').disabled=!auth;$('dashboardRetrySession').disabled=false}
+};
 let expiring=false;
 async function expireIdle(){
  if(!verified||expiring)return false;
@@ -763,7 +796,7 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
   destination.searchParams.set('schoolId',current.schoolId);
   if(finishNative)finishNative(true);
   else showWorkspace(destination,link,current);
- }catch(e){if(superseded())return;sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('विद्यालय अनुमति फेरि जाँच्न आवश्यक छ: '+neError(e))}
+ }catch(e){if(superseded())return;if(offerSessionRecovery(e,current.schoolId,current.uid))return;sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('विद्यालय अनुमति फेरि जाँच्न आवश्यक छ: '+neError(e))}
  finally{finishNative?.(false)}
 }));
 for(const eventName of ['pointerdown','keydown'])document.addEventListener(eventName,()=>{
@@ -774,7 +807,7 @@ for(const eventName of ['pointerdown','keydown'])document.addEventListener(event
 },{passive:true,capture:true});
 $('dashboardConnect').onclick=async()=>{if(busy||auth)return;busy=true;$('dashboardConnect').disabled=true;$('dashboardConnect').hidden=true;message('V47 मा सुरक्षित रूपमा जडान हुँदैछ…');try{
  ({auth,authSdk,db,api}=await connectSchoolFirebase());
- authSdk.onAuthStateChanged(auth,user=>{if(verified&&user?.uid!==verified.uid){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('Login सत्र परिवर्तन भयो। फेरि प्रमाणित गर्नुहोस्।')}});
+ authSdk.onAuthStateChanged(auth,user=>{if(verified&&user?.uid!==verified.uid){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('Login सत्र परिवर्तन भयो। फेरि प्रमाणित गर्नुहोस्।')}else if(pendingSessionRecovery&&user?.uid!==pendingSessionRecovery.uid){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('Login सत्र उपलब्ध छैन। फेरि Login गर्नुहोस्।')}});
  message($('rememberedSchool').hidden?'विद्यालयको IEMIS ID, इमेल र पासवर्ड राख्नुहोस्।':'इमेल र पासवर्ड राख्नुहोस्। विद्यालय परिवर्तन गर्न Change School थिच्नुहोस्।');await restoreVerifiedSchool();
  }catch(e){message('जडान असफल: '+neError(e));$('dashboardConnect').disabled=false;$('dashboardConnect').hidden=false}finally{$('dashboardLoginForm').hidden=false;$('dashboardLogin').disabled=!auth;busy=false}};
 $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||!auth)return;busy=true;$('dashboardLogin').disabled=true;$('changeSchool').disabled=true;clear();try{

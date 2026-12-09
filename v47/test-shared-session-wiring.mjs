@@ -96,7 +96,7 @@ assert.match(dashboard,/if\(!touchSchoolActivity\(\)\)/,'Dashboard interaction m
 assert.match(dashboard,/sessionStorage\.removeItem\(SCHOOL_SELECTION_KEY\)/,'School selection must clear on logout or expiry');
 assert.match(dashboard,/restoreVerifiedSchool\(\)/,'Dashboard must restore verified school after navigation');
 assert.match(dashboard,/onAuthStateChanged\(auth,user=>\{if\(verified&&user\?\.uid!==verified\.uid\)\{sessionStorage\.removeItem\(SCHOOL_SELECTION_KEY\)/,'Auth changes must clear stale school selection');
-assert.match(dashboard,/catch\(e\)\{if\(superseded\(\)\)return;sessionStorage\.removeItem\(SCHOOL_SELECTION_KEY\);clear\(\);message\('विद्यालय अनुमति/,'School membership failure must clear stale selection');
+assert.match(dashboard,/catch\(e\)\{if\(superseded\(\)\)return;if\(offerSessionRecovery\(e,current\.schoolId,current\.uid\)\)return;sessionStorage\.removeItem\(SCHOOL_SELECTION_KEY\);clear\(\);message\('विद्यालय अनुमति/,'School membership failure must clear stale selection');
 console.log('PASS: V47 shared school session wiring checks');
 
 const routeHint=read('school-paths.mjs');
@@ -138,3 +138,12 @@ const retry=read('school-read-retry.mjs');
 assert.match(dashboard,/retrySchoolRead\(\(\)=>api\.getDocFromServer/);
 assert.match(dashboard,/const isCurrent=\(\)=>!!uid&&auth\?\.currentUser\?\.uid===uid/);
 assert.doesNotMatch(retry,/setDoc|updateDoc|signIn|signOut|localStorage|sessionStorage/);
+
+assert.match(hub,/id="dashboardRetrySession" type="button" hidden/);
+assert.match(dashboard,/if\(!isRecoverableSchoolSessionReadError\(error\)/);
+assert.match(dashboard,/if\(saved!==schoolId\)return false;\s*clear\(\);\s*pendingSessionRecovery=\{schoolId,uid\}/);
+assert.match(dashboard,/if\(offerSessionRecovery\(e,saved,uid\)\)return/);
+assert.match(dashboard,/if\(auth\?\.currentUser\?\.uid!==p\.uid\|\|saved!==p\.schoolId\)/);
+assert.match(dashboard,/try\{await restoreVerifiedSchool\(\)\}/);
+assert.match(dashboard,/pendingSessionRecovery&&user\?\.uid!==pendingSessionRecovery\.uid/);
+console.log('PASS manual transient session recovery: same identity and scope, no visible verified access, no automatic retry');
