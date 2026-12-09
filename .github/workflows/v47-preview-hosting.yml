@@ -499,3 +499,5 @@ jobs:
 # 2026-12-09: owner-approved PR #282 (f084cd4; five exact-head CI checks passed) merged as 5ef8c4e. Refresh isolated V47 test preview only after all existing exact-head, live Rules, browser and HTTPS gates pass. No data writes, billing, production or V46 change.
 
 # 2026-12-09: owner-approved PR #283 (71e2c19; six exact-head CI checks passed, including Chromium session recovery) merged as 7b41d55. Refresh isolated V47 test preview only after existing exact-head, live Rules, browser and HTTPS checks. No data writes, billing, production or V46 change.
+
+# 2026-12-09: exact protected main baseline PR #284 (9b79732) merged 3841044; all six merge checks passed. Required exact-head preview for production preflight only, preserving every existing check. No V46 deployment, data writes, billing, APK distribution or production release.
