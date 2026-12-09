@@ -25,7 +25,7 @@ export function arrangeNativeMarksWorkspace(root,{settingsMode=false,admin=false
  $('readOnlyNav').after(toolbar,actions);
  actions.append($('loadSubjects'),$('loadSetupSubjects'),$('loadClassMarks'));
  const hint=doc.createElement('p');hint.className='marks-hint';
- hint.textContent=settingsMode?'कक्षा, Term र विषय छान्नुहोस्। Settings जाँच वा सिर्जना गर्नुहोस्।':'कक्षा, Term र विषय छान्नुहोस्, Show Students थिच्नुहोस्। सबै विद्यार्थीको अङ्क जाँचेर Draft Save गर्नुहोस्। आधिकारिक प्रकाशन बन्द छ।';
+ hint.textContent=settingsMode?'कक्षा, Term र विषय छान्नुहोस्। Settings जाँच वा सिर्जना गर्नुहोस्।':'कक्षा, Term र विषय छान्नुहोस्। Show Students थिच्नुहोस्।';
  $('loadSubjects').textContent='Load Subjects';
  $('loadSetupSubjects').textContent='Load Subjects';
  $('createExamSettings').title='Create new subject exam settings (cannot overwrite)';
@@ -38,6 +38,14 @@ export function arrangeNativeMarksWorkspace(root,{settingsMode=false,admin=false
  const saveRow=doc.createElement('div');saveRow.className='marks-actions';
  $('draftCheckResult').before(saveRow);saveRow.append($('inspectClassMarks'),$('saveClassDraft'));
  saveRow.after($('draftCheckResult'),$('classDraftStatus'));
+ const extras=group('Excel / Saved Marks',[$('prefillAdminLegacy'),$('adminLegacyStatus'),$('downloadClassTemplateExcel'),$('importClassExcelFile').closest('label'),$('importClassExcel'),$('downloadClassReviewExcel')]);
+ entry.append(extras);
+ if(settingsMode){
+  const advanced=group('Review / Audit',[]);
+  const headings=[...settings.querySelectorAll('h3')];
+  const start=headings.find(h=>h.textContent==='Review Class Term Settings');
+  if(start){let node=start;while(node){const next=node.nextSibling;advanced.append(node);node=next;}settings.append(advanced);}
+ }
  const review=group('Advanced review / publication status',[$('privateClassReview'),$('privateClassReviewStatus'),$('saveClassMarks'),$('serverReviewMarks').parentElement]);
  entry.append(review);
  actions.after($('subjectScopeNotice'),hint);
