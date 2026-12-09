@@ -1,0 +1,71 @@
+name: Publish verified V46 Android 10103 public test APK
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'PUBLIC-TEST-10103 (optional public prerelease; physical Android acceptance pending)'
+        required: true
+        type: string
+      expected_commit:
+        description: 'Exact approved main commit SHA'
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: v46-public-android-10103
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirmation == 'PUBLIC-TEST-10103' }}
+    runs-on: ubuntu-24.04
+    environment: production
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify approved source and disabled forced update
+        env:
+          APPROVED: ${{ inputs.expected_commit }}
+        run: |
+          set -euo pipefail
+          test "${#APPROVED}" -eq 40
+          test "$(git rev-parse HEAD)" = "$APPROVED"
+          git diff --exit-code 81e2595dcaa2b929c5950774dad515939639d749 HEAD -- . ':!.github/workflows/v46-public-android-10103.yml' ':!.github/workflows/v45-final-integration-check.yml'
+          node -e 'const m=require("./android-update.json");if(m.enabled!==false||m.required!==false)process.exit(1)'
+          git diff --exit-code f3c71880b8bb97eb98eed9e8a78d98bc48e0b8e6 HEAD -- mobile-iemis-connector/android mobile-iemis-connector/capture-review.mjs android-app
+      - name: Verify exact candidate provenance and artifact digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48337222282" | jq -e '.conclusion=="success" and .head_sha=="f3c71880b8bb97eb98eed9e8a78d98bc48e0b8e6"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16301701735" | jq -e '.expired==false and .workflow_run.id==48337222282 and .digest=="sha256:9059201821f6575ba710c4d3014e806e7c48bbf9bedb42f547ffd546cec01818"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16301701735/zip" > "$RUNNER_TEMP/candidate.zip"
+          echo "9059201821f6575ba710c4d3014e806e7c48bbf9bedb42f547ffd546cec01818  $RUNNER_TEMP/candidate.zip" | sha256sum -c -
+          unzip -p "$RUNNER_TEMP/candidate.zip" SMSS-Exam-Portal-CANDIDATE.apk > "$RUNNER_TEMP/SMSS-Exam-Portal.apk"
+          test -s "$RUNNER_TEMP/SMSS-Exam-Portal.apk"
+      - name: Verify package, signer and actual versionCode
+        run: |
+          set -euo pipefail
+          sdkmanager=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -1)
+          "$sdkmanager" "build-tools;35.0.0"
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          curl -fsSL --retry 3 https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.7/SMSS-Exam-Portal.apk -o "$RUNNER_TEMP/old.apk"
+          echo "6ee77917f1a821680ceb685cff61c2773f1c738b2277c7e0e35bf2a4752f7131  $RUNNER_TEMP/old.apk" | sha256sum -c -
+          node mobile-iemis-connector/android/verify-apk-upgrade.mjs "$RUNNER_TEMP/old.apk" "$RUNNER_TEMP/SMSS-Exam-Portal.apk"
+          aapt dump badging "$RUNNER_TEMP/SMSS-Exam-Portal.apk" | grep -F "versionCode='10103'"
+          unzip -p "$RUNNER_TEMP/SMSS-Exam-Portal.apk" assets/capacitor.config.json | jq -e '.appId=="com.smss.examportal" and .server.url=="https://exam-portal-smss-95016.web.app/"' >/dev/null
+          cd "$RUNNER_TEMP"
+          sha256sum SMSS-Exam-Portal.apk > SHA256SUMS.txt
+      - name: Publish optional public prerelease only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create android-v1.0.103-beta "$RUNNER_TEMP/SMSS-Exam-Portal.apk" "$RUNNER_TEMP/SHA256SUMS.txt" --target "$GITHUB_SHA" --title "SMSS Exam Portal Android 1.0.103 — public test" --prerelease --latest=false --notes "Optional public test of the signed V46 native IEMIS connector. Build, package identity and signer verified; physical device upgrade, real authenticated IEMIS read/fill and Save acceptance remain pending. Do not use for unreviewed actual marks writes. Existing stable release and automatic/forced update remain unchanged. No Firestore or Hosting deployment."

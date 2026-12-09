@@ -344,6 +344,13 @@ jobs:
             assert subprocess.check_output(['git','rev-parse','origin/main:'+path],text=True).strip()=='fa637867f328ec079e6496f85086cc05d4a6a8f2'
             assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()=='381bf39c2fe9d80c79ac716983ce917af6bda91b'
             allowed=expected
+          # Optional public prerelease: exact workflow-only scope, not an automatic update.
+          if os.environ.get('GITHUB_HEAD_REF')=='release/v46-public-android-10103-beta':
+            expected={'.github/workflows/v46-public-android-10103.yml','.github/workflows/v45-final-integration-check.yml'}
+            assert changed==expected, 'Unexpected public APK release scope'
+            assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='81e2595dcaa2b929c5950774dad515939639d749', 'Release source drift'
+            assert subprocess.check_output(['git','rev-parse','HEAD:.github/workflows/v46-public-android-10103.yml'],text=True).strip()=='859b5ffe5bf78092e5977bb99c1a645ca1d0c96d', 'Reviewed publication workflow changed'
+            allowed=expected
           unexpected=changed-allowed
           assert not unexpected, f'Unexpected changes to protected V44/IEMIS files: {sorted(unexpected)}'
           print('Approved dashboard and IEMIS source files remain protected.')
