@@ -14,6 +14,33 @@ const styleText=`@media screen{
  button:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
  @media(max-width:560px){main :is(input:not([type=checkbox]):not([type=radio]),select,textarea){font-size:16px;min-width:0} main button{min-height:40px;white-space:normal}}
 }`;
+// V46's verified list pattern: a readable 680px table within its own scroll region.
+// Keep this restricted to daily academic screens; report/print, question and finance are untouched.
+export const V46_DAILY_ROUTES=Object.freeze(['students','staff','subjects','assignments','exams','attendance','marks-entry','primary-assessment','school-settings']);
+export const V46_LIST_ROUTES=Object.freeze(['students','staff','subjects','assignments','exams','attendance']);
+const dailyStyle=`@media screen{
+ main :is(.tablewrap,.table-wrap,.table-scroll,.mobile-table-scroll,.teacher-table-scroll,.wrap,div[style*="overflow:auto"]){min-width:0;max-width:100%;overscroll-behavior-x:contain}
+ main>section{border-color:#e4ebf4;border-radius:13px}
+ main :is(h2,h3,h4){font-weight:700}
+ @media(max-width:700px){
+  main{padding:8px}
+  main>section{padding:12px;margin:10px 0}
+  main :is(h2,h3){font-size:17px;line-height:1.4}
+  main label{font-weight:600;line-height:1.5;min-width:0;max-width:100%}
+  main label>:is(input:not([type=checkbox]):not([type=radio]),select,textarea){min-height:44px;font-size:16px;min-width:0;max-width:100%}
+  main button{min-height:44px}
+ }
+}`;
+const listStyle=`@media screen{
+ main :is(.tablewrap,.table-wrap,.table-scroll,.mobile-table-scroll,.teacher-table-scroll,div[style*="overflow:auto"]){overflow-x:auto;width:100%;border:1px solid #e4ebf4;border-radius:10px;box-sizing:border-box;-webkit-overflow-scrolling:touch}
+ main :is(.tablewrap,.table-wrap,.table-scroll,.mobile-table-scroll,.teacher-table-scroll,div[style*="overflow:auto"])>table{min-width:680px;width:100%;border-collapse:collapse}
+ main :is(.tablewrap,.table-wrap,.table-scroll,.mobile-table-scroll,.teacher-table-scroll,div[style*="overflow:auto"])>table :is(th,td){padding:10px;min-width:80px;overflow-wrap:normal;word-break:normal;font-size:13px}
+ main :is(.tablewrap,.table-wrap,.table-scroll,.mobile-table-scroll,.teacher-table-scroll,div[style*="overflow:auto"])>table th{background:#f7faff;color:#405c78;font-weight:700}
+}`;
+export function dailyPresentationStyle(route){
+ return (V46_DAILY_ROUTES.includes(route)?dailyStyle:'')+(V46_LIST_ROUTES.includes(route)?listStyle:'');
+}
+
 export function nativeAcademicRoute(pathname){
  const name=String(pathname).split('/').pop().replace(/\.html$/,'');
  return String(pathname).endsWith('.html')&&NATIVE_ACADEMIC_ROUTES.includes(name)?name:null;
@@ -23,7 +50,7 @@ export function installNativeAcademicPresentation({host,pathname}){
  const root=host.firstElementChild?.shadowRoot;
  if(!root)return ()=>{};
  const doc=host.ownerDocument,style=doc.createElement('style');
- style.id='nativeAcademicPresentation';style.textContent=styleText;root.append(style);
+ style.id='nativeAcademicPresentation';style.textContent=styleText+dailyPresentationStyle(nativeAcademicRoute(pathname));root.append(style);
  const original=new WeakMap();
  function decorate(){
   for(const button of root.querySelectorAll('button')){

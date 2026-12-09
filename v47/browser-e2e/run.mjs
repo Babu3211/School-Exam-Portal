@@ -2085,6 +2085,13 @@ try{
      await studentView.locator('#students tr').first().waitFor({state:'visible'});
      assert.equal(await studentView.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await studentView.locator('#createArea').isVisible(),true);
+     const mobileList=await studentView.locator('#students').evaluate(body=>{
+      const table=body.closest('table'),wrapper=table.parentElement;
+      wrapper.scrollLeft=0;wrapper.scrollLeft=wrapper.scrollWidth;
+      return {tableWidth:table.getBoundingClientRect().width,wrapperWidth:wrapper.clientWidth,scrollWidth:wrapper.scrollWidth,scrollLeft:wrapper.scrollLeft,pageWidth:document.documentElement.scrollWidth,viewport:innerWidth};
+     });
+     assert.ok(mobileList.tableWidth>=680,JSON.stringify(mobileList));assert.ok(mobileList.scrollWidth>mobileList.wrapperWidth,JSON.stringify(mobileList));assert.ok(mobileList.scrollLeft>0,JSON.stringify(mobileList));assert.ok(mobileList.pageWidth<=mobileList.viewport+2,JSON.stringify(mobileList));
+     console.log('PASS V46-style student table mobile local scrolling');
      console.log('PASS native Student Information on mobile, no standalone page request, records and Admin controls gated');
     }finally{await page.unroute(studentPattern,rejectStudent)}
     assert.equal(new URL(page.url()).pathname,'/');
