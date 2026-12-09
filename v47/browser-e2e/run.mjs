@@ -2508,10 +2508,20 @@ try{
        assert.equal(await settings.locator('#loadClassMarks').isVisible(),false);
        assert.equal(await settings.locator('#settingsCreateArea').isVisible(),true);
        assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
-       await settings.locator('#loadSetupSubjects').click();
        await settings.locator('#subjectId option').filter({hasText:'Classwise Robotics'}).waitFor({state:'attached'});
        const options=await settings.locator('#subjectId option').allTextContents();
        for(const [,name] of custom)assert.ok(options.includes(name));
+       await settings.locator('#loadSetupSubjects:enabled').waitFor({state:'visible'});
+       await settings.locator('#schoolClass').selectOption('1');
+       await settings.locator('#loadSetupSubjects:enabled').waitFor({state:'visible'});
+       for(const [,name] of custom)assert.ok(!(await settings.locator('#subjectId option').allTextContents()).includes(name),'Previous class subjects must clear');
+       await settings.locator('#schoolClass').selectOption('2');
+       await settings.locator('#subjectId option').filter({hasText:'Classwise Robotics'}).waitFor({state:'attached'});
+       await settings.locator('#loadSetupSubjects:enabled').waitFor({state:'visible'});
+       const beforeTerm=await settings.locator('#subjectId option').allTextContents();
+       await settings.locator('#term').selectOption('2nd');
+       assert.deepEqual(await settings.locator('#subjectId option').allTextContents(),beforeTerm,'Term changes must retain registered class catalogue');
+       console.log('PASS Assessment Settings automatic scoped subject load, class switch, and retained catalogue across terms');
        console.log('PASS class-specific subject catalogue, custom subject names and exact class handoff to Assessment Settings: '+school.sid);
       }finally{for(const ref of customRefs)await ref.delete();}
       await page.locator('#moduleWorkspaceHome').click();
@@ -2545,7 +2555,6 @@ try{
         await settings.locator('#work').waitFor({state:'visible'});
         assert.equal(await settings.locator('#schoolClass').inputValue(),klass);
         await settings.locator('#term').selectOption('1st');
-        await settings.locator('#loadSetupSubjects').click();
         await settings.locator('#subjectId option[value="'+subjectId+'"]').waitFor({state:'attached'});
         await settings.locator('#loadSetupSubjects:enabled').waitFor({state:'visible'});
         await settings.locator('#subjectId').selectOption(subjectId);
@@ -2564,7 +2573,6 @@ try{
          assert.equal((await annualRef.get()).exists,false);
          assert.equal(await settings.locator('#nebAnnualReference').isVisible(),false);
          await settings.locator('#term').selectOption('final');
-         await settings.locator('#loadSetupSubjects').click();
          await settings.locator('#subjectId option[value="'+subjectId+'"]').waitFor({state:'attached'});
          await settings.locator('#loadSetupSubjects:enabled').waitFor({state:'visible'});
          await settings.locator('#subjectId').selectOption(subjectId);
