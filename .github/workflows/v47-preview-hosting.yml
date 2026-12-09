@@ -495,3 +495,5 @@ jobs:
 # 2026-12-09: owner-approved PR #278 (ad9f73f, six exact-head checks passed) merged as 4d122b9. Refresh isolated preview only for verified partial historical Mark Ledger display. Preserve all existing Rules, security, browser and exact-hosted-build checks; no production deployment, data writes, billing changes or official marks publication.
 
 # 2026-12-09: owner-approved PR #281 (4a5773d; five exact-head CI checks passed) merged as 4ba6560. Refresh isolated V47 test preview only. Keep exact-head, live Rules, browser and HTTPS gates. No billing, data, production or V46 change.
+
+# 2026-12-09: owner-approved PR #282 (f084cd4; five exact-head CI checks passed) merged as 5ef8c4e. Refresh isolated V47 test preview only after all existing exact-head, live Rules, browser and HTTPS gates pass. No data writes, billing, production or V46 change.
