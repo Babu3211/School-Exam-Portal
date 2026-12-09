@@ -1,0 +1,45 @@
+name: Android startup update notice safety
+on:
+  push:
+    branches: [qa/v46-mobile-native-fill]
+    paths:
+      - android-update-notice.mjs
+      - android-update.json
+      - index.html
+      - sw.js
+      - .github/workflows/android-startup-update-qa.yml
+permissions:
+  contents: read
+jobs:
+  notice:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test update decision and inactive publication gate
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {decideAndroidUpdate as decide} from './android-update-notice.mjs';
+          const url='https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.9/SMSS-Exam-Portal.apk';
+          const manifest={enabled:true,channel:'official',packageId:'com.smss.examportal',versionCode:10009,downloadUrl:url,required:true,allowVerifiedLegacy:true};
+          const args={origin:'https://exam-portal-smss-95016.web.app',native:true,platform:'android',installedVersion:10007,manifest};
+          assert.deepEqual(decide(args),{url,versionCode:10009,required:true});
+          for(const patch of [{native:false},{platform:'ios'},{origin:'https://example.test'},{installedVersion:10009},{installedVersion:10010},{installedVersion:null,legacyVerified:false}])assert.equal(decide({...args,...patch}),null);
+          assert.equal(decide({...args,manifest:{...manifest,enabled:false}}),null);
+          assert.equal(decide({...args,manifest:{...manifest,downloadUrl:'https://github.com/Babu3211/School-Exam-Portal/actions/runs/48204155850/artifacts/16237444143'}}),null);
+          assert.equal(decide({...args,manifest:{...manifest,channel:'qa'}}),null);
+          assert.equal(decide({...args,installedVersion:null,legacyVerified:true}).required,false);
+          const config=JSON.parse(readFileSync('android-update.json','utf8'));
+          assert.equal(config.enabled,false);
+          assert.equal(config.allowVerifiedLegacy,false);
+          assert.equal(decide({...args,manifest:config}),null);
+          assert.match(readFileSync('index.html','utf8'),/void checkAndroidUpdate\(\)/);
+          assert.match(readFileSync('sw.js','utf8'),/android-update\.json/);
+          console.log('PASS: synthetic startup decision, known older version, no iOS/PWA, no QA artifact, disabled publication, unknown versions never force-blocked.');
+          NODE
