@@ -485,3 +485,5 @@ jobs:
 # Preview refresh: verified NEB incomplete Draft inventory and independent credit review (#227), 2026-12-07 (7299da0).
 
 # Preview refresh: verified NEB subject-specific private Admin/Teacher drafts (#228), 2026-12-07 (d3b1392).
+
+# 2026-12-09: owner-approved PR #273 (44c9c6f; eight exact-head CI checks passed) merged as 6451e67. Refresh isolated v47-test preview only; all existing Rules, browser, stale-head, and HTTPS checks remain unchanged. No production deployment, billing, data writes, or release authorization.
