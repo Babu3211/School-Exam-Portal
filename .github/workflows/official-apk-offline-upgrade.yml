@@ -97,23 +97,7 @@ jobs:
           assert old==10007 and new==10010
           def uid(filename):
               text=(p/filename).read_text()
-              ids=re.findall(r'^package:com\.smss\.examportal\s+uid:(\d+)\s*
-          assert new>old
-          assert val(a,'firstInstallTime')==val(b,'firstInstallTime')
-          print(f'OFFLINE_UPGRADE_PASS: versionCode {old} -> {new}; firstInstallTime and application UID unchanged')
-          PY
-          echo 'Existing signed baseline APK installed and updated without uninstall. App was not launched; no live site, account, marks, local user-data retention or latest IEMIS functionality tested.' >> "$GITHUB_STEP_SUMMARY"
-      - name: Retain emulator diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: official-upgrade-offline-diagnostics
-          path: |
-            ${{ runner.temp }}/upgrade-emulator.log
-            ${{ runner.temp }}/qemu-dependencies.log
-          if-no-files-found: warn
-          retention-days: 7
-,text,re.M)
+              ids=re.findall(r'^package:com\.smss\.examportal\s+uid:(\d+)\s*$',text,re.M)
               assert len(ids)==1, 'Exact package UID missing or ambiguous: '+filename
               return int(ids[0])
           assert uid('old-uid.txt')==uid('new-uid.txt'), 'Application UID changed'
