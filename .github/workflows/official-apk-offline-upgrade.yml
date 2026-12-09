@@ -79,8 +79,10 @@ jobs:
           test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
           adb install "$RUNNER_TEMP/old-smss.apk"
           adb shell dumpsys package com.smss.examportal > "$RUNNER_TEMP/old-package.txt"
+          adb shell pm list packages -U com.smss.examportal > "$RUNNER_TEMP/old-uid.txt"
           adb install -r "$RUNNER_TEMP/candidate/SMSS-Exam-Portal-CANDIDATE.apk"
           adb shell dumpsys package com.smss.examportal > "$RUNNER_TEMP/new-package.txt"
+          adb shell pm list packages -U com.smss.examportal > "$RUNNER_TEMP/new-uid.txt"
           python3 - "$RUNNER_TEMP" <<'PY'
           import pathlib,re,sys
           p=pathlib.Path(sys.argv[1])
@@ -93,7 +95,28 @@ jobs:
           old=int(val(a,'versionCode').split()[0])
           new=int(val(b,'versionCode').split()[0])
           assert old==10007 and new==10010
-          assert val(a,'userId')==val(b,'userId')
+          def uid(filename):
+              text=(p/filename).read_text()
+              ids=re.findall(r'^package:com\.smss\.examportal\s+uid:(\d+)\s*
+          assert new>old
+          assert val(a,'firstInstallTime')==val(b,'firstInstallTime')
+          print(f'OFFLINE_UPGRADE_PASS: versionCode {old} -> {new}; firstInstallTime and application UID unchanged')
+          PY
+          echo 'Existing signed baseline APK installed and updated without uninstall. App was not launched; no live site, account, marks, local user-data retention or latest IEMIS functionality tested.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: official-upgrade-offline-diagnostics
+          path: |
+            ${{ runner.temp }}/upgrade-emulator.log
+            ${{ runner.temp }}/qemu-dependencies.log
+          if-no-files-found: warn
+          retention-days: 7
+,text,re.M)
+              assert len(ids)==1, 'Exact package UID missing or ambiguous: '+filename
+              return int(ids[0])
+          assert uid('old-uid.txt')==uid('new-uid.txt'), 'Application UID changed'
           assert new>old
           assert val(a,'firstInstallTime')==val(b,'firstInstallTime')
           print(f'OFFLINE_UPGRADE_PASS: versionCode {old} -> {new}; firstInstallTime and application UID unchanged')
