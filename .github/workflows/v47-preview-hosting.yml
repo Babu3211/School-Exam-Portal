@@ -491,3 +491,5 @@ jobs:
 # 2026-12-09: owner-approved PR #275 (6a4a87c, six exact-head CI checks passed) merged as bf27be6. Refresh isolated preview only for verified academic bookmark and term-default improvements; existing security, browser, exact-hosted-build and live Rules checks remain unchanged. No production deployment, data writes, billing changes or official marks publication.
 
 # 2026-12-09: owner-approved PR #277 (a0e3447, six exact-head checks passed) merged as 1390990. Refresh isolated preview only; keep all existing Rules, security, browser and exact-hosted-build checks. No production or school data changes.
+
+# 2026-12-09: owner-approved PR #278 (ad9f73f, six exact-head checks passed) merged as 4d122b9. Refresh isolated preview only for verified partial historical Mark Ledger display. Preserve all existing Rules, security, browser and exact-hosted-build checks; no production deployment, data writes, billing changes or official marks publication.
