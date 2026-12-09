@@ -24,6 +24,13 @@ def once(s,a,b):
     assert s.count(a)==1, a
     return s.replace(a,b,1)
 def index(s):
+    # Classic scripts execute before the deferred Firebase module defines role helpers.
+    # The authenticated onAuthStateChanged callback already renders the first permitted page.
+    # Do not render or expose any dashboard while authentication is still starting.
+    s=once(s,'function render(p){if(!names[p])return;', 'function render(p){if(typeof window.roleHas!=="function"||typeof window.isAdmin!=="function")return;if(!names[p])return;')
+    s=once(s,'if(goButton){render(goButton.dataset.go);}});render("dashboard");','if(goButton){render(goButton.dataset.go);}});')
+    assert 'window.isAdmin=isAdmin;' in s and 'window.roleHas=roleHas;' in s
+    assert 'render(rolePageAllowed(window.currentPage||"dashboard")?window.currentPage||"dashboard":"dashboard");' in s
     s=once(s,'<button data-page="iemis-importer" style="display:none">Mark Importer Desktop</button>','')
     s=once(s,'import {mountInlineImporter} from "./iemis-inline-importer.js?v=171.qa1";\n','')
     s=once(s,'import {mountNativeCaptureReview} from "./mobile-iemis-connector/capture-review.mjs?v=2";\n','')
