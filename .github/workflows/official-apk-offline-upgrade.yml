@@ -24,7 +24,7 @@ jobs:
           set -euo pipefail
           curl -fL --retry 3 'https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.7/SMSS-Exam-Portal.apk' -o "$RUNNER_TEMP/old-smss.apk"
           echo "6ee77917f1a821680ceb685cff61c2773f1c738b2277c7e0e35bf2a4752f7131  $RUNNER_TEMP/old-smss.apk" | sha256sum -c -
-          gh run download 47975497406 --repo Babu3211/School-Exam-Portal --name SMSS-V46-Signed-Candidate-NOT-PUBLISHED --dir "$RUNNER_TEMP/candidate"
+          gh run download 48205426492 --repo Babu3211/School-Exam-Portal --name SMSS-Same-Package-Native-QA-NOT-PUBLISHED --dir "$RUNNER_TEMP/candidate"
           test -s "$RUNNER_TEMP/candidate/SMSS-Exam-Portal-CANDIDATE.apk"
       - name: Verify SDK, package, version and signature
         run: |
@@ -92,9 +92,11 @@ jobs:
               return m.group(1).strip()
           old=int(val(a,'versionCode').split()[0])
           new=int(val(b,'versionCode').split()[0])
+          assert old==10007 and new==10010
+          assert val(a,'userId')==val(b,'userId')
           assert new>old
           assert val(a,'firstInstallTime')==val(b,'firstInstallTime')
-          print(f'OFFLINE_UPGRADE_PASS: versionCode {old} -> {new}; firstInstallTime unchanged')
+          print(f'OFFLINE_UPGRADE_PASS: versionCode {old} -> {new}; firstInstallTime and application UID unchanged')
           PY
           echo 'Existing signed baseline APK installed and updated without uninstall. App was not launched; no live site, account, marks, local user-data retention or latest IEMIS functionality tested.' >> "$GITHUB_STEP_SUMMARY"
       - name: Retain emulator diagnostics
