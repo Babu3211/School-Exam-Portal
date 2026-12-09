@@ -92,7 +92,7 @@ public final class IemisBrowserActivity extends Activity {
     @Override protected void onResume(){super.onResume();paused=false;}
     @Override protected void onPause() {
         paused=true;if(refreshCall!=null){refreshCall.cancel();refreshCall=null;}
-        if (browser != null) browser.invalidate();
+        if (browser != null) browser.suspend();
         super.onPause();
     }
     @Override protected void onDestroy() {
