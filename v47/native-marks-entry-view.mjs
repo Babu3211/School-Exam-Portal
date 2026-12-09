@@ -61,7 +61,7 @@ export function arrangeNativeMarksWorkspace(root,{settingsMode=false,admin=false
  }else{hint.hidden=true;actions.hidden=true;inactive.append(settings,entry,raw);}
  // Keep existing controller IDs mounted, but never expose a second workspace here.
  for(const p of work.parentElement.querySelectorAll(':scope > p'))if(p.querySelector('a[href]'))p.hidden=true;
- if(!settingsMode){$('schoolClass').value='1';$('term').value='1st';}
+ $('schoolClass').value='1';$('term').value='1st';
 }
 
 // Match V46's choice between all-subject IEMIS grid and individual subject entry.
@@ -118,11 +118,17 @@ export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate
    const disposeGrid=gridController=mountV46GridWorkspace({root,connection,member,isCurrent});
    const disposeMode=arrangeNativeEntryMode(root);
    const existingDispose=dispose;dispose=()=>{disposeMode();disposeGrid();existingDispose?.()};
-   const work=root.getElementById('work'),load=root.getElementById('loadSubjects');
+  }
+  if(member.role==='school_admin'){
+   // Settings needs the registered class catalogue, including subjects not yet
+   // configured for a term. Daily entry retains its configured-only lookup.
+   // A term change does not invalidate the registered catalogue in Settings;
+   // do not repeat the read or discard an existing subject selection.
+   const work=root.getElementById('work'),load=root.getElementById(settingsMode?'loadSetupSubjects':'loadSubjects');
    const refreshSubjects=()=>queueMicrotask(()=>{if(!disposed&&isCurrent()&&!work.hidden&&!load.disabled)load.click()});
    const observer=new MutationObserver(()=>{if(!work.hidden)refreshSubjects()});
    observer.observe(work,{attributes:true,attributeFilter:['hidden']});
-   const filters=['schoolClass','term'].map(id=>root.getElementById(id));
+   const filters=(settingsMode?['schoolClass']:['schoolClass','term']).map(id=>root.getElementById(id));
    for(const filter of filters)filter.addEventListener('change',refreshSubjects);
    if(!work.hidden)refreshSubjects();
    const prior=dispose;dispose=()=>{observer.disconnect();for(const filter of filters)filter.removeEventListener('change',refreshSubjects);prior?.()};
