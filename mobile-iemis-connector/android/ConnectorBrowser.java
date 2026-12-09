@@ -1,0 +1,217 @@
+package np.smss.iemis.mobile;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.net.http.SslError;
+import android.os.Build;
+import android.webkit.CookieManager;
+import android.webkit.SslErrorHandler;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import org.json.JSONObject;
+import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+
+/** Read-only integration prototype: normal website navigation only. No JS bridge. */
+public final class ConnectorBrowser {
+    public enum Site {
+        PORTAL("exam-portal-smss-95016.web.app"),
+        IEMIS("emis.cehrd.gov.np");
+        final String host;
+        Site(String host) { this.host = host; }
+        String home() { return "https://" + host + "/"; }
+    }
+    public static final class Snapshot {
+        public final String url;
+        public final long generation;
+        public final boolean ready;
+        Snapshot(String url, long generation, boolean ready) {
+            this.url = url; this.generation = generation; this.ready = ready;
+        }
+    }
+    public static boolean allowed(Site site, String value) {
+        try {
+            Uri u = Uri.parse(value);
+            return "https".equals(u.getScheme()) && site.host.equalsIgnoreCase(u.getHost())
+                    && (u.getPort() == -1 || u.getPort() == 443)
+                    && u.getUserInfo() == null
+                    && u.getEncodedAuthority() != null
+                    && (u.getEncodedAuthority().equalsIgnoreCase(site.host)
+                        || u.getEncodedAuthority().equalsIgnoreCase(site.host + ":443"));
+        } catch (RuntimeException e) { return false; }
+    }
+    private final Site site;
+    private final WebView web;
+    private final Context context;
+    private long generation = 0;
+    private boolean ready = false, failed = false;
+    private String url = "";
+    private String observerKey = null;
+    private AsyncPageCall fillCall;
+    @SuppressLint("SetJavaScriptEnabled")
+    public ConnectorBrowser(Context context, Site site) {
+        this.site = site;
+        this.context = context.getApplicationContext();
+        web = new WebView(context);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
+        s.setSupportMultipleWindows(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if (Build.VERSION.SDK_INT >= 26) s.setSafeBrowsingEnabled(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
+        web.setWebChromeClient(new WebChromeClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (!request.isForMainFrame()) return false;
+                if (!allowed(site, request.getUrl().toString())) { invalidate(); return true; }
+                return false;
+            }
+            @Override public void onPageStarted(WebView view, String next, Bitmap icon) {
+                invalidate(); failed = false;
+                if (!allowed(site,next)) { failed=true; view.stopLoading(); return; }
+                url = next;
+            }
+            @Override public void onPageFinished(WebView view, String next) {
+                if (!failed && allowed(site,next) && next.equals(url) && next.equals(view.getUrl())) ready = true;
+            }
+            @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) { failed=true; invalidate(); }
+            }
+            @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse error) {
+                if (request.isForMainFrame()) { failed=true; invalidate(); }
+            }
+            @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+                failed=true; invalidate(); handler.cancel();
+            }
+        });
+    }
+    public WebView view() { return web; }
+    public void open() { invalidate(); web.loadUrl(site.home()); }
+    public void invalidate() { generation++; ready=false; url=""; observerKey=null; if(fillCall!=null){fillCall.cancel();fillCall=null;} }
+    public Snapshot snapshot() {
+        String actual=web.getUrl();
+        return new Snapshot(actual==null?"":actual,generation,ready && allowed(site,actual) && actual.equals(url));
+    }
+    // Internal native API only. There is no JavascriptInterface, remote
+    // plugin method or enabled UI caller. The caller must independently
+    // verify the authenticated school, completed Load and scope first.
+    interface ReadResult { void complete(JSONObject grid, String error); }
+    void readVerifiedForm(JSONObject observation, ReadResult callback) {
+        Snapshot before = snapshot();
+        if (site != Site.IEMIS || !before.ready || observation == null
+                || !observation.optBoolean("loadConfirmed", false)
+                || observation.optJSONObject("context") == null) {
+            callback.complete(null, "Verified IEMIS Load required"); return;
+        }
+        try {
+            String source;
+            try (InputStream stream = context.getAssets().open("smss-iemis-reader.js");
+                 ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[8192]; int n;
+                while ((n = stream.read(buffer)) != -1) {
+                    bytes.write(buffer, 0, n);
+                    if (bytes.size() > 1024 * 1024) throw new IllegalStateException("Reader too large");
+                }
+                source = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
+            }
+            String script = "(function(){try{return {ok:true,grid:(" + source
+                    + ")(JSON.parse(" + JSONObject.quote(observation.toString())
+                    + "))};}catch(e){return {ok:false};}})()";
+            web.evaluateJavascript(script, raw -> {
+                Snapshot after = snapshot();
+                if (!after.ready || after.generation != before.generation || !after.url.equals(before.url)) {
+                    callback.complete(null, "IEMIS navigation changed"); return;
+                }
+                try {
+                    if (raw == null || raw.length() > 8 * 1024 * 1024) throw new IllegalStateException();
+                    JSONObject envelope = new JSONObject(raw);
+                    JSONObject grid = envelope.optJSONObject("grid");
+                    if (!envelope.optBoolean("ok") || grid == null) throw new IllegalStateException();
+                    JSONObject expected = observation.getJSONObject("context"), observed = grid.getJSONObject("context");
+                    for (String key : new String[]{"schoolCode","year","className","term","section","nativeExamTerm"}) {
+                        if (!expected.optString(key).equals(observed.optString(key))) throw new IllegalStateException();
+                    }
+                    callback.complete(grid, null);
+                } catch (Exception error) { callback.complete(null, "Verified form read failed"); }
+            });
+        } catch (Exception error) { callback.complete(null, "Bundled reader unavailable"); }
+    }
+    private String asset(String name) throws Exception {
+        try (InputStream stream = context.getAssets().open(name);
+             ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192]; int n;
+            while ((n=stream.read(buffer))!=-1) {
+                bytes.write(buffer,0,n);
+                if (bytes.size()>1024*1024) throw new IllegalStateException();
+            }
+            return new String(bytes.toByteArray(),StandardCharsets.UTF_8);
+        }
+    }
+    private boolean unchanged(Snapshot before) {
+        Snapshot after=snapshot();
+        return before.ready && after.ready && before.generation==after.generation && before.url.equals(after.url);
+    }
+    // User-initiated, read-only pilot. The official site remains responsible for
+    // login and Load. No remotely supplied executable code or write operation.
+    void armMarkObserver(ReadResult callback) {
+        Snapshot before=snapshot();
+        if(site!=Site.IEMIS||!before.ready){callback.complete(null,"Open the IEMIS Marks form first");return;}
+        String previous=observerKey, key="__smss_"+UUID.randomUUID().toString().replace("-","");
+        observerKey=null;
+        try {
+            String script="(function(){try{var old=window["+JSONObject.quote(previous==null?"":previous)+"];if(old)old.dispose();"
+                +"if(Array.from(document.querySelectorAll('input[type=password]')).some(e=>e.getBoundingClientRect().height))return false;"
+                +"Object.defineProperty(window,"+JSONObject.quote(key)+",{value:("+asset("smss-iemis-observer.js")+")(),configurable:true});return true;}catch(e){return false;}})()";
+            web.evaluateJavascript(script, raw->{
+                if(!unchanged(before)||!"true".equals(raw)){callback.complete(null,"Open the correct form and prepare again");return;}
+                observerKey=key;callback.complete(new JSONObject(),null);
+            });
+        } catch(Exception error){callback.complete(null,"Reader unavailable");}
+    }
+    void captureObservedMarks(String school, ReadResult callback) {
+        Snapshot before=snapshot();
+        String key=observerKey;observerKey=null;
+        if(site!=Site.IEMIS||!before.ready||key==null||school==null||!school.matches("[0-9]{5,20}")){
+            callback.complete(null,"Prepare and manually Load the form first");return;
+        }
+        try {
+            String quoted=JSONObject.quote(key);
+            String script="(function(){var o=window["+quoted+"];try{if(!o)return null;var v=o.confirm();"
+                +"if(v.context.schoolCode!=="+JSONObject.quote(school)+"||v.context.year!=='2083')return null;"
+                +"return ("+asset("smss-iemis-reader.js")+")(v);"
+                +"}catch(e){return null;}finally{if(o)o.dispose();delete window["+quoted+"];}})()";
+            web.evaluateJavascript(script,raw->{
+                if(!unchanged(before)){callback.complete(null,"IEMIS navigation changed");return;}
+                try {
+                    if(raw==null||raw.getBytes(StandardCharsets.UTF_8).length>240000)throw new IllegalStateException();
+                    JSONObject grid=new JSONObject(raw),scope=grid.getJSONObject("context");
+                    if(!school.equals(scope.optString("schoolCode"))||!"2083".equals(scope.optString("year"))||!"marks".equals(grid.optString("mode")))throw new IllegalStateException();
+                    callback.complete(grid,null);
+                }catch(Exception error){callback.complete(null,"Fresh matching Marks form required (or form too large)");}
+            });
+        }catch(Exception error){callback.complete(null,"Reader unavailable");}
+    }
+    void fillObservedMarks(String school, JSONObject packet, ReadResult callback) {
+        Snapshot before=snapshot();String key=observerKey;observerKey=null;
+        if(site!=Site.IEMIS||!before.ready||key==null||packet==null||fillCall!=null){callback.complete(null,"Prepare and Load the matching form again");return;}
+        try {
+            String k=JSONObject.quote(key),p=JSONObject.quote(packet.toString());
+            String body="const o=window["+k+"];if(!o)throw Error('Fresh Load required');let v;try{v=o.confirm();}finally{o.dispose();delete window["+k+"]; }if(v.context.schoolCode!=="+JSONObject.quote(school)+"||v.context.year!=='2083')throw Error('School changed');return await ("+asset("smss-iemis-writer.js")+")(v,JSON.parse("+p+"),current);";
+            fillCall=new AsyncPageCall(web);fillCall.start(body,(value,error)->{fillCall=null;if(!unchanged(before)||error!=null||value==null||!value.optBoolean("filled")||value.optBoolean("saved",true)){callback.complete(null,"Fill not verified. Reload IEMIS; do not Save.");return;}callback.complete(value,null);});
+        }catch(Exception error){callback.complete(null,"Bundled writer unavailable");}
+    }
+    public void destroy() { invalidate(); web.stopLoading(); web.destroy(); }
+}
