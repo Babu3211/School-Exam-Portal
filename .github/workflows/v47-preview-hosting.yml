@@ -497,3 +497,5 @@ jobs:
 # 2026-12-09: owner-approved PR #281 (4a5773d; five exact-head CI checks passed) merged as 4ba6560. Refresh isolated V47 test preview only. Keep exact-head, live Rules, browser and HTTPS gates. No billing, data, production or V46 change.
 
 # 2026-12-09: owner-approved PR #282 (f084cd4; five exact-head CI checks passed) merged as 5ef8c4e. Refresh isolated V47 test preview only after all existing exact-head, live Rules, browser and HTTPS gates pass. No data writes, billing, production or V46 change.
+
+# 2026-12-09: owner-approved PR #283 (71e2c19; six exact-head CI checks passed, including Chromium session recovery) merged as 7b41d55. Refresh isolated V47 test preview only after existing exact-head, live Rules, browser and HTTPS checks. No data writes, billing, production or V46 change.
