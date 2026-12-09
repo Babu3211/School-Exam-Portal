@@ -503,3 +503,5 @@ jobs:
 # 2026-12-09: exact protected main baseline PR #284 (9b79732) merged 3841044; all six merge checks passed. Required exact-head preview for production preflight only, preserving every existing check. No V46 deployment, data writes, billing, APK distribution or production release.
 
 # Owner-approved PR #287: exact-head isolated preview validation for the Admin-only read-only System Test.
+
+# Owner-approved PR #289: exact-head Preview after protected workflow baseline alignment; no runtime changes.
