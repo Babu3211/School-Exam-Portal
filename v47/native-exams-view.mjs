@@ -5,6 +5,10 @@ export function mountNativeExams({host,connection,member,isCurrent,navigate,auth
  const root=element.attachShadow({mode:'open'});
  const style=document.createElement('style');style.textContent=STYLE;
  const main=document.createElement('main');main.innerHTML=VIEW_MARKUP;root.append(style,main);host.replaceChildren(element);
+ const history=root.getElementById('history').closest('.table-wrap');
+ const description=history.previousElementSibling,heading=description.previousElementSibling;
+ const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Historical Exams (V46)';heading.before(details);details.append(summary,description,history);heading.remove();
+ main.querySelector('p.warn').textContent='School Admin ले परीक्षा अवधि थप्न सक्छन्। पुराना परीक्षा र अङ्क सुरक्षित रहन्छन्। Delete हाल बन्द छ।';
  let disposed=false,dispose=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{

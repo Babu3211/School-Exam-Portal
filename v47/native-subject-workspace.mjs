@@ -7,6 +7,13 @@ export function mountNativeSubjectWorkspace({host,connection,member,isCurrent,na
  const root=element.attachShadow({mode:'open'});
  const style=document.createElement('style');style.textContent=view.style+' :host{display:block;min-width:0} main{max-width:100%;margin:0;padding:0;min-width:0} [hidden]{display:none!important} section{max-width:100%;overflow-x:auto} p{overflow-wrap:anywhere} button#save:enabled{background:#2563eb;color:white}';
  const main=document.createElement('main');main.innerHTML=view.markup;root.append(style,main);host.replaceChildren(element);
+ if(name==='subjects'){
+  const repair=root.getElementById('repairWork');
+  const details=document.createElement('details'),summary=document.createElement('summary');
+  summary.textContent='Advanced: Credit Hour Repair';details.append(summary);repair.before(details);details.append(repair);
+  main.querySelector('p.warn').textContent='कक्षाअनुसार विषय हेर्नुहोस् वा थप्नुहोस्। विषय सम्पादन र हटाउने सुविधा हाल उपलब्ध छैन।';
+  main.querySelector(':scope > p:first-child').hidden=true;
+ }
  let disposed=false,dispose=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{
