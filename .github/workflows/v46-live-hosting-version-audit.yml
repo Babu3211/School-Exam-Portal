@@ -1,0 +1,43 @@
+name: Read-only V46 live Hosting rollback identity audit
+on:
+  push:
+    branches: [qa/v46-live-hosting-version-audit]
+    paths: [.github/workflows/v46-live-hosting-version-audit.yml]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read current Hosting version and release identity only
+        env:
+          HOSTING_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/audit-env"
+          "$RUNNER_TEMP/audit-env/bin/pip" -q install google-auth requests
+          "$RUNNER_TEMP/audit-env/bin/python" - <<'PY'
+          import json, os, re
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import AuthorizedSession
+          info=json.loads(os.environ["HOSTING_SERVICE_ACCOUNT"])
+          assert info.get("project_id")=="exam-portal-smss-95016"
+          credentials=service_account.Credentials.from_service_account_info(info,scopes=["https://www.googleapis.com/auth/firebase.hosting"])
+          session=AuthorizedSession(credentials)
+          root="https://firebasehosting.googleapis.com/v1beta1/"
+          site="sites/exam-portal-smss-95016"
+          def get(path,params=None):
+              r=session.get(root+path,params=params,timeout=30)
+              r.raise_for_status()
+              return r.json()
+          release=get(site+"/channels/live")["release"]
+          version=release["version"]["name"]
+          assert re.fullmatch(r"sites/exam-portal-smss-95016/versions/[A-Za-z0-9_-]+",version)
+          detail=get(version)
+          print(json.dumps({"release":release.get("name"),"releaseTime":release.get("releaseTime"),"version":version,"status":detail.get("status"),"finalizeTime":detail.get("finalizeTime")}))
+          recent=get(site+"/channels/live/releases",{"pageSize":10})
+          for item in recent.get("releases",[]):
+              print(json.dumps({"release":item.get("name"),"releaseTime":item.get("releaseTime"),"version":item.get("version",{}).get("name"),"type":item.get("type")}))
+          assert detail.get("status")=="FINALIZED"
+          PY
