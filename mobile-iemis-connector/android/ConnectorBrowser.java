@@ -99,7 +99,7 @@ public final class ConnectorBrowser {
             @Override public void doUpdateVisitedHistory(WebView view, String next, boolean isReload) {
                 // A route change invalidates all prior Load/Fill observations, not the
                 // committed document. Never treat a history event as a new document commit.
-                if (isReload) { invalidate(); return; }
+                if (isReload) { clearObservation(); return; }
                 if (ready && !failed && allowed(site,next) && next.equals(view.getUrl()) && !next.equals(url)) {
                     clearObservation(); url=next;
                 }
