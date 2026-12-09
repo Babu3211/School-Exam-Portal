@@ -27,11 +27,11 @@ const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id);
 let auth,authSdk,api,db,actor=null,schoolId=null,epoch=0,selectionEpoch=0,busy=false;
 let draftContext=null,draftInspected=false,draftEpoch=0;
-let savedFormSnapshot=null;
-const hasLocalMarkEdits=()=>!!draftContext&&savedFormSnapshot!==null&&marksInputSnapshot($('teacherDraftRows'))!==savedFormSnapshot;
+let savedFormSnapshot=null,draftRecoveryRequired=false;
+const hasLocalMarkEdits=()=>!!draftContext&&(draftRecoveryRequired||savedFormSnapshot!==null&&marksInputSnapshot($('teacherDraftRows'))!==savedFormSnapshot);
 const canDiscardLocalMarks=()=>!busy&&(!hasLocalMarkEdits()||window.confirm('असुरक्षित अङ्क हटाएर छनोट परिवर्तन वा Reload गर्ने?'));
 const teacherFilterKeys={classId:'classId',subjectId:'subjectId',draftTerm:'examId'};
-if(connection)for(const id of Object.keys(teacherFilterKeys))$(id).addEventListener('change',event=>{if(draftContext)guardMarksFilterChange({event,previous:draftContext[teacherFilterKeys[id]],canDiscard:canDiscardLocalMarks})},true);
+for(const id of Object.keys(teacherFilterKeys))$(id).addEventListener('change',event=>{if(draftContext)guardMarksFilterChange({event,previous:draftContext[teacherFilterKeys[id]],canDiscard:canDiscardLocalMarks})},true);
 let attendanceClasses=new Set();
 function setDutyClasses(classes,selected){$('classId').replaceChildren();for(const cls of classes){const option=document.createElement('option');option.value=cls;option.textContent=cls;$('classId').append(option)}if(classes.includes(selected))$('classId').value=selected;}
 
@@ -69,7 +69,7 @@ $('classId').addEventListener('change',()=>{clearTeacherDraft();$('students').re
 $('subjectId').addEventListener('change',()=>{clearTeacherDraft();$('students').replaceChildren();$('count').textContent='';selectionEpoch++;if(!busy)lock(false)});
 $('loadAssignments').onclick=()=>loadAssignedSubjects(false);
 async function loadAssignedSubjects(chooseInitialClass){
- if(busy||!actor||connection&&!canDiscardLocalMarks())return;
+ if(busy||!actor||!canDiscardLocalMarks())return;
  const request=epoch,selection=selectionEpoch,uid=actor.uid,id=schoolId,examId=$('draftTerm').value;
  let classId=$('classId').value;
  clearTeacherDraft();attendanceClasses=new Set();$('subjectId').replaceChildren();$('students').replaceChildren();$('count').textContent='';lock(true);message('तोकिएको कक्षा र Term का विषय जाँच हुँदैछ…');
@@ -181,7 +181,7 @@ $('loadAttendance').onclick=async()=>{
 
 function clearTeacherDraft(){
  resetLegacyMarks();
- draftEpoch++;draftContext=null;draftInspected=false;
+ draftEpoch++;draftContext=null;draftInspected=false;draftRecoveryRequired=false;savedFormSnapshot=null;
  $('teacherDraftRows').replaceChildren();$('teacherDraftHeader').replaceChildren();
  $('teacherDraftStatus').textContent='';
  $('inspectTeacherDraft').disabled=true;$('saveTeacherDraft').disabled=true;
@@ -192,11 +192,11 @@ function lockTeacherDraft(value){
  $('draftTerm').disabled=value||!actor;
  $('loadLegacyMarks').disabled=value||!actor||!$('subjectId').value||!['1st','2nd','3rd','final'].includes($('draftTerm').value);
  $('loadTeacherDraft').disabled=value||!actor||!$('subjectId').value;
- $('inspectTeacherDraft').disabled=value||!draftContext;
- $('saveTeacherDraft').disabled=value||!draftContext||!draftInspected;
- $('teacherExcelFile').disabled=value||!draftContext;$('teacherExcelSample').disabled=value||!draftContext;$('teacherExcelImport').disabled=value||!draftContext||!$('teacherExcelFile').files?.length;
- for(const input of $('teacherDraftRows').querySelectorAll('input'))input.disabled=value||
-  (input.matches('input[data-component]')&&input.closest('tr')?.querySelector('input[data-absent]')?.checked===true);
+ $('inspectTeacherDraft').disabled=value||!draftContext||draftRecoveryRequired;
+ $('saveTeacherDraft').disabled=value||!draftContext||!draftInspected||draftRecoveryRequired;
+ $('teacherExcelFile').disabled=value||!draftContext||draftRecoveryRequired;$('teacherExcelSample').disabled=value||!draftContext||draftRecoveryRequired;$('teacherExcelImport').disabled=value||!draftContext||draftRecoveryRequired||!$('teacherExcelFile').files?.length;
+ for(const input of $('teacherDraftRows').querySelectorAll('input')){input.readOnly=draftRecoveryRequired;input.disabled=value||(draftRecoveryRequired&&input.matches('input[data-absent]'))||
+  (input.matches('input[data-component]')&&input.closest('tr')?.querySelector('input[data-absent]')?.checked===true);}
 }
 let legacyRequest=0;
 function resetLegacyMarks(){legacyRequest++;$('legacyMarkRows').replaceChildren();$('legacyMarkStatus').textContent=''}
@@ -221,7 +221,7 @@ $('loadLegacyMarks').onclick=async()=>{
 };
 $('draftTerm').onchange=()=>{clearTeacherDraft();selectionEpoch++;$('subjectId').replaceChildren();$('students').replaceChildren();$('count').textContent='';if(!busy){lock(false);void loadAssignedSubjects(false)}};
 $('teacherDraftRows').addEventListener('input',event=>{
- if(!event.target?.matches?.('input[data-component],input[data-absent]'))return;
+ if(draftRecoveryRequired||!event.target?.matches?.('input[data-component],input[data-absent]'))return;
  if(event.target.matches('input[data-absent]')){
   const row=event.target.closest('tr');
   for(const input of row.querySelectorAll('input[data-component]')){
@@ -258,7 +258,7 @@ function collectTeacherDraft(){
  });
 }
 $('loadTeacherDraft').onclick=async()=>{
- if(busy||!actor||actor.role!=='teacher'||!$('subjectId').value||connection&&!canDiscardLocalMarks())return;
+ if(busy||!actor||actor.role!=='teacher'||!$('subjectId').value||!canDiscardLocalMarks())return;
  clearTeacherDraft();
  const current=++draftEpoch,request=epoch,selection=selectionEpoch,
   uid=actor.uid,id=schoolId,classId=$('classId').value,
@@ -347,7 +347,7 @@ $('loadTeacherDraft').onclick=async()=>{
 // Reuse the existing Admin XLSX sample/parser. The teacher must still have a
 // fresh verified assignment, settings and complete roster. Import is local only.
 async function withTeacherExcel(action){
- if(busy||!draftContext||actor?.role!=='teacher'||auth?.currentUser?.uid!==actor.uid)return;
+ if(busy||!draftContext||draftRecoveryRequired||actor?.role!=='teacher'||auth?.currentUser?.uid!==actor.uid)return;
  const c=draftContext,member=actor,request=epoch,current=draftEpoch;
  const check=()=>{if(epoch!==request||draftEpoch!==current||draftContext!==c||actor!==member||auth.currentUser?.uid!==member.uid||schoolId!==c.schoolId||$('classId').value!==c.classId||$('subjectId').value!==c.subjectId||$('draftTerm').value!==c.examId)throw Error('Teacher session or selection changed')};
  const serverApi={...api,getDoc:api.getDocFromServer,getDocs:api.getDocsFromServer};
@@ -375,7 +375,7 @@ $('teacherExcelSample').onclick=()=>withTeacherExcel(async({c,settings,check})=>
  $('teacherDraftStatus').textContent='Excel Sample डाउनलोड भयो। कुनै अङ्क सुरक्षित गरिएको छैन।';
 });
 $('teacherExcelImport').onclick=()=>{
- const file=$('teacherExcelFile').files?.[0];if(!file||busy||!draftContext)return;
+ const file=$('teacherExcelFile').files?.[0];if(!file||busy||!draftContext||draftRecoveryRequired)return;
  $('teacherDraftStatus').textContent='Excel अभिलेख जाँच हुँदैछ…';
  return withTeacherExcel(async({c,settings,roster,check,revalidate})=>{
   const drafts=await readSmssMarksExcel(file,{...c,settings,students:roster.students});
@@ -398,7 +398,7 @@ $('teacherExcelImport').onclick=()=>{
  });
 };
 $('inspectTeacherDraft').onclick=()=>{
- if(busy||!draftContext||!actor||actor.uid!==auth?.currentUser?.uid)return;
+ if(busy||!draftContext||draftRecoveryRequired||!actor||actor.uid!==auth?.currentUser?.uid)return;
  const c=draftContext;
  if(c.schoolId!==schoolId||c.classId!==$('classId').value||
   c.subjectId!==$('subjectId').value||c.examId!==$('draftTerm').value){
@@ -416,7 +416,7 @@ $('inspectTeacherDraft').onclick=()=>{
  lockTeacherDraft(false);
 };
 $('saveTeacherDraft').onclick=async()=>{
- if(busy||!draftContext||!draftInspected||actor?.role!=='teacher')return;
+ if(busy||!draftContext||!draftInspected||draftRecoveryRequired||actor?.role!=='teacher')return;
  const c=draftContext,request=epoch,current=draftEpoch,selectedActor=actor;
  if(!confirm('यो कक्षाका सबै विद्यार्थीको अंक Teacher DRAFT मा मात्र Save गर्ने हो। आधिकारिक नतिजा प्रकाशित हुँदैन। अगाडि बढ्ने?'))return;
  let drafts;
@@ -439,6 +439,13 @@ $('saveTeacherDraft').onclick=async()=>{
   message('Teacher Draft सुरक्षित भयो। फेरि Save गर्नुअघि अंक पुनः Validate गर्नुहोस्।');
  }catch(e){
   if(epoch===request&&draftEpoch===current){
+   const cause=e.cause??e;
+   const quota=typeof cause?.code==='string'&&cause.code.replace(/^firestore\//,'')==='resource-exhausted';
+   if(quota&&active()&&actor===selectedActor&&auth?.currentUser?.uid===selectedActor.uid){
+    draftRecoveryRequired=true;draftInspected=false;
+    $('teacherDraftStatus').textContent=(e.name==='TeacherDraftPostSaveReviewError'?'Draft Revision '+e.revision+' Commit भएको छ, तर अन्तिम जाँच असफल भयो। ':'Draft Save को स्थिति पुष्टि भएन। ')+'Firebase RESOURCE_EXHAUSTED: दैनिक Quota सकिएको हो भन्ने निश्चित छैन। भरेका अङ्क यसै स्क्रिनमा राखिएका छन्। आवश्यक परे सुरक्षित रूपमा टिप्नुहोस्। पुनः Save नगर्नुहोस्; कक्षा Reload गर्नुअघि अङ्क जोगाउनुहोस् र सुरक्षित Revision जाँच्नुहोस्।';
+    return;
+   }
    clearTeacherDraft();
    $('teacherDraftStatus').textContent=
     (e.name==='TeacherDraftPostSaveReviewError'
