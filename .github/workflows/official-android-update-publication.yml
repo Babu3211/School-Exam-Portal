@@ -1,0 +1,105 @@
+name: Publish exact verified Android updater and activate notice
+on:
+  workflow_dispatch:
+    inputs:
+      physical_acceptance:
+        description: 'Type DEVICE-VERIFIED only after real Android 10007 to 10100 upgrade, startup notice and no repeat are verified'
+        type: string
+        required: true
+      backup_confirmation:
+        description: 'Type BACKUP-VERIFIED after accessible production backup and rollback point are checked'
+        type: string
+        required: true
+      roles_confirmation:
+        description: 'Type ROLES-VERIFIED after real Admin, Teacher and Viewer read-only smoke tests'
+        type: string
+        required: true
+      expected_commit:
+        description: 'Exact approved main commit SHA'
+        type: string
+        required: true
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: smss-production-hosting
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.physical_acceptance == 'DEVICE-VERIFIED' && inputs.backup_confirmation == 'BACKUP-VERIFIED' && inputs.roles_confirmation == 'ROLES-VERIFIED'
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APPROVED_SHA: ${{ inputs.expected_commit }}
+      TAG: android-v1.1.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact approved source and inactive manifest
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
+          test "${#APPROVED_SHA}" -eq 40
+          node -e "const m=require('./android-update.json');if(m.enabled!==false||m.allowVerifiedLegacy!==false)process.exit(1)"
+          npm install --no-package-lock --no-audit --no-fund
+          node scripts/check-inline-js.mjs
+          node scripts/check-v44-requirements.mjs
+          npm run test:v46-preservation
+          npm run test:viewer
+          npm run test:pwa
+          npm run test:iemis
+          npm run test:rules
+      - name: Fetch exact pretested signed candidate without rebuilding
+        run: |
+          set -euo pipefail
+          gh api repos/Babu3211/School-Exam-Portal/actions/runs/48214946787 --jq '.conclusion' | grep -Fx success
+          gh api repos/Babu3211/School-Exam-Portal/actions/artifacts/16242674848 --jq '.digest' | grep -Fx 'sha256:3423de568b8b712e4ad3ec06d26c9f7278a871c33a2fb03cc5a00891c56627b7'
+          gh api repos/Babu3211/School-Exam-Portal/actions/artifacts/16242674848/zip > "$RUNNER_TEMP/approved.zip"
+          echo "3423de568b8b712e4ad3ec06d26c9f7278a871c33a2fb03cc5a00891c56627b7  $RUNNER_TEMP/approved.zip" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/approved"
+          unzip -q "$RUNNER_TEMP/approved.zip" -d "$RUNNER_TEMP/approved"
+          test -s "$RUNNER_TEMP/approved/SMSS-Exam-Portal.apk"
+          test -s "$RUNNER_TEMP/approved/SMSS-Exam-Portal.aab"
+          curl -fL --retry 3 'https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.7/SMSS-Exam-Portal.apk' -o "$RUNNER_TEMP/old.apk"
+          echo "6ee77917f1a821680ceb685cff61c2773f1c738b2277c7e0e35bf2a4752f7131  $RUNNER_TEMP/old.apk" | sha256sum -c -
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          "$SDKMANAGER" "build-tools;35.0.0"
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          node scripts/verify-official-apk-upgrade.mjs "$RUNNER_TEMP/old.apk" "$RUNNER_TEMP/approved/SMSS-Exam-Portal.apk"
+          aapt dump badging "$RUNNER_TEMP/approved/SMSS-Exam-Portal.apk" | grep -F "versionCode='10100'"
+      - name: Publish approved updater (no native IEMIS or QA features)
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" --repo Babu3211/School-Exam-Portal >/dev/null 2>&1; then
+            gh release create "$TAG" "$RUNNER_TEMP/approved/SMSS-Exam-Portal.apk" "$RUNNER_TEMP/approved/SMSS-Exam-Portal.aab" --repo Babu3211/School-Exam-Portal --target "$APPROVED_SHA" --title "SMSS Exam Portal Android updater 1.1.0" --notes "Signed update-only wrapper, versionCode 10100. Same package and certificate. Native IEMIS Fill not included." --latest
+          fi
+          curl -fL --retry 3 "https://github.com/Babu3211/School-Exam-Portal/releases/download/$TAG/SMSS-Exam-Portal.apk" -o "$RUNNER_TEMP/published.apk"
+          cmp "$RUNNER_TEMP/approved/SMSS-Exam-Portal.apk" "$RUNNER_TEMP/published.apk"
+      - name: Activate optional verified legacy update (no forced lockout)
+        run: |
+          node --input-type=module <<'NODE'
+          import {writeFileSync} from 'node:fs';
+          writeFileSync('android-update.json',JSON.stringify({enabled:true,channel:'official',packageId:'com.smss.examportal',allowVerifiedLegacy:true,required:false,versionCode:10100,downloadUrl:'https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.1.0/SMSS-Exam-Portal.apk'},null,2)+'\n');
+          NODE
+      - name: Deploy approved Hosting only (never school records or Firestore rules)
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          projectId: exam-portal-smss-95016
+          channelId: live
+          entryPoint: .
+      - name: Verify live update files and public APK
+        run: |
+          set -euo pipefail
+          for asset in android-update.json android-update-notice.mjs sw.js index.html; do
+            curl -fsSL --retry 5 -H 'Cache-Control: no-cache' "https://exam-portal-smss-95016.web.app/$asset" -o "$RUNNER_TEMP/live-$asset"
+            cmp "$asset" "$RUNNER_TEMP/live-$asset"
+          done
+          echo 'Verified optional startup update is live. No school data or rules deployed. Native IEMIS remains separate.' >> "$GITHUB_STEP_SUMMARY"
