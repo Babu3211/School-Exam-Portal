@@ -1,0 +1,41 @@
+name: V46 local backup rehearsal safety (synthetic only)
+on:
+  push:
+    branches: [ops/v46-local-backup-rehearsal]
+    paths:
+      - '.github/workflows/v46-local-backup-rehearsal.yml'
+      - 'scripts/v46-local-backup-rehearsal.py'
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Protect production code
+        run: |
+          git diff --exit-code dc6af3c5a8c5fc6d187404979e16c200df8d42f8 -- . ':!scripts/v46-local-backup-rehearsal.py' ':!.github/workflows/v46-local-backup-rehearsal.yml'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install cryptography
+      - run: python scripts/v46-local-firestore-backup.py --self-test
+      - name: Real data paths forbidden in CI
+        run: |
+          if python scripts/v46-local-firestore-backup.py --output /tmp/forbidden.enc --confirm READ-ONLY-V46-BACKUP; then exit 1; fi
+          if python scripts/v46-local-backup-rehearsal.py --snapshot /tmp/forbidden.enc --confirm LOCAL-EMULATOR-ONLY; then exit 1; fi
+          test ! -e /tmp/forbidden.enc
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm install --no-package-lock --no-audit --no-fund
+      - name: Synthetic encrypted snapshot rehearsal only
+        run: npx firebase emulators:exec --only firestore --project demo-smss-v46-backup-test 'python scripts/v46-local-backup-rehearsal.py --self-test'
