@@ -5,6 +5,11 @@ on:
     branches: [smss-v47-multischool-work]
     paths:
       - '.github/workflows/v47-spark-usage-readonly.yml'
+  pull_request:
+    paths:
+      - '.github/workflows/v47-spark-usage-readonly.yml'
+      - 'v47/diagnostics/google-read-failure.mjs'
+      - 'v47/diagnostics/test-google-read-failure.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +17,19 @@ concurrency:
   group: v47-spark-usage-readonly
   cancel-in-progress: false
 jobs:
+  offline-diagnostic-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node v47/diagnostics/test-google-read-failure.mjs
   usage:
+    needs: offline-diagnostic-test
     if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work'
     runs-on: ubuntu-24.04
     timeout-minutes: 7
@@ -34,6 +51,7 @@ jobs:
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import {createRequire} from 'node:module';
+          import {safeGoogleReadFailure} from './v47/diagnostics/google-read-failure.mjs';
           const project='smss-exam-portal-v47';
           if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||process.env.GITHUB_WORKFLOW_REF!=='Babu3211/School-Exam-Portal/.github/workflows/v47-spark-usage-readonly.yml@refs/heads/smss-v47-multischool-work'||process.env.FIRESTORE_EMULATOR_HOST)throw Error('Exact V47 audit workflow required');
           const raw=process.env.V47_TARGET_AUDIT_CREDENTIAL;delete process.env.V47_TARGET_AUDIT_CREDENTIAL;
@@ -44,11 +62,15 @@ jobs:
           const {access_token}=await cred.getAccessToken();
           async function get(url){
             const response=await fetch(url,{method:'GET',headers:{Authorization:'Bearer '+access_token},redirect:'error',signal:AbortSignal.timeout(20000)});
-            if(!response.ok)return {available:false,http:response.status};
+            if(!response.ok){
+              let body=null;
+              try{body=await response.json()}catch{}
+              return safeGoogleReadFailure(response.status,body);
+            }
             return {available:true,data:await response.json()};
           }
           const billing=await get('https://cloudbilling.googleapis.com/v1/projects/'+project+'/billingInfo');
-          const billingStatus=billing.available&&typeof billing.data?.billingEnabled==='boolean'?{available:true,billingEnabled:billing.data.billingEnabled}:{available:false,http:billing.http??null};
+          const billingStatus=billing.available&&typeof billing.data?.billingEnabled==='boolean'?{available:true,billingEnabled:billing.data.billingEnabled}:(billing.available?{available:false,http:null,category:'INVALID_RESPONSE'}:billing);
           console.log('V47 BILLING STATUS: '+JSON.stringify(billingStatus));
           function sumPoints(series){
             let sum=0,points=0;
@@ -75,7 +97,7 @@ jobs:
             u.searchParams.set('view','FULL');u.searchParams.set('pageSize','10000');
             let observed=0,points=0;
             for(let i=0;i<5;i++){
-              const r=await get(u);if(!r.available)return {available:false,http:r.http};
+              const r=await get(u);if(!r.available)return r;
               const part=sumPoints(r.data.timeSeries??[]);
               observed+=part.observed??0;points+=part.points;
               if(!Number.isSafeInteger(observed))throw Error('Metric overflow');

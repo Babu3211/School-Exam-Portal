@@ -1,0 +1,18 @@
+// Only fixed reason codes may leave the diagnostic. Never emit error messages,
+ // arbitrary detail metadata, project identifiers or credentials from API errors.
+const reasonCodes=new Set(['SERVICE_DISABLED','API_DISABLED','IAM_PERMISSION_DENIED','ACCESS_TOKEN_SCOPE_INSUFFICIENT','ACCESS_TOKEN_EXPIRED','CONSUMER_INVALID','BILLING_DISABLED','RATE_LIMIT_EXCEEDED','QUOTA_EXCEEDED','RESOURCE_EXHAUSTED','PERMISSION_DENIED','UNAUTHENTICATED']);
+export function safeGoogleReadFailure(http,body){
+ const code=Number.isInteger(http)&&http>=400&&http<=599?http:null;
+ const details=Array.isArray(body?.error?.details)?body.error.details:[];
+ const reasons=[...new Set(details.filter(d=>d?.['@type']==='type.googleapis.com/google.rpc.ErrorInfo'&&d.domain==='googleapis.com'&&reasonCodes.has(d.reason)).map(d=>d.reason))].sort();
+ const status=reasonCodes.has(body?.error?.status)?body.error.status:null;
+ let category='UNKNOWN';
+ if(reasons.some(r=>r==='SERVICE_DISABLED'||r==='API_DISABLED'))category='API_DISABLED';
+ else if(reasons.includes('IAM_PERMISSION_DENIED'))category='IAM_PERMISSION_DENIED';
+ else if(reasons.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT'))category='TOKEN_SCOPE_INSUFFICIENT';
+ else if(code===401||status==='UNAUTHENTICATED')category='AUTHENTICATION_REQUIRED';
+ else if(code===429||reasons.some(r=>r==='RATE_LIMIT_EXCEEDED'||r==='QUOTA_EXCEEDED'))category='RATE_OR_QUOTA_LIMIT';
+ else if(code===403)category='FORBIDDEN_UNCLASSIFIED';
+ else if(code!==null&&code>=500)category='SERVICE_UNAVAILABLE';
+ return {available:false,http:code,category,reasons,status};
+}
