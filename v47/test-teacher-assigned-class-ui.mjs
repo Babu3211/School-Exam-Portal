@@ -120,3 +120,20 @@ assert.ok(ui.includes("!draftContext||draftRecoveryRequired||!actor"));
 assert.ok(ui.includes("draftRecoveryRequired||!event.target"));
 assert.ok(ui.includes("draftRecoveryRequired||savedFormSnapshot!==null"));
 console.log('PASS quota failure retains local marks, distinguishes unknown quota and blocks repeat Save until reload');
+
+// Teacher subject-list discovery: retain fresh server reads and four live
+// membership boundaries, not five school/member re-reads per subject.
+const listStart=ui.indexOf('async function loadAssignedSubjects(chooseInitialClass)'),listEnd=ui.indexOf("$('load').onclick=async()=>{",listStart);
+assert.ok(listStart>=0&&listEnd>listStart);
+const list=ui.slice(listStart,listEnd);
+assert.match(list,/const verifyLive=async\(\)=>\{await revalidate\(\);await verifiedSession\(uid,id\);await revalidate\(\)\}/);
+assert.equal((list.match(/await verifyLive\(\)/g)||[]).length,4);
+assert.equal((list.match(/await verifiedSession\(uid,id\)/g)||[]).length,1);
+assert.match(list,/if\(!active\(\)\|\|request!==epoch\|\|selection!==selectionEpoch/);
+assert.match(list,/actor\?\.role!=='teacher'\|\|actor\?\.active!==true\|\|actor\?\.schoolId!==id/);
+assert.match(list,/getDoc:api\.getDocFromServer,getDocs:api\.getDocsFromServer/);
+assert.match(list,/verifyTeacherSubjectAssignment\(\{db,api:serverApi,actor,schoolId:id,classId,subjectId,revalidate\}\)/);
+assert.match(list,/discoverVerifiedSubjectExamSettings\(\{db,api:serverApi,schoolId:id,classId,subjectId,examId,revalidate\}\)/);
+assert.match(list,/await verifyLive\(\);\s*if\(classId!==\$\('classId'\)\.value\)/);
+assert.match(list,/\}while\(cursor\);\s*await verifyLive\(\)/);
+console.log('PASS teacher subject-list Spark read consolidation: server reads retained, four live membership boundaries, local scope checks throughout, no Save changes');

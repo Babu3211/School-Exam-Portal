@@ -73,10 +73,14 @@ async function loadAssignedSubjects(chooseInitialClass){
  const request=epoch,selection=selectionEpoch,uid=actor.uid,id=schoolId,examId=$('draftTerm').value;
  let classId=$('classId').value;
  clearTeacherDraft();attendanceClasses=new Set();$('subjectId').replaceChildren();$('students').replaceChildren();$('count').textContent='';lock(true);message('तोकिएको कक्षा र Term का विषय जाँच हुँदैछ…');
- const revalidate=async()=>{if(request!==epoch||selection!==selectionEpoch||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==id||classId!==$('classId').value||examId!==$('draftTerm').value)throw new Error('School session or selection changed');await verifiedSession(uid,id)};
+ const revalidate=async()=>{if(!active()||request!==epoch||selection!==selectionEpoch||auth?.currentUser?.uid!==uid||actor?.uid!==uid||actor?.role!=='teacher'||actor?.active!==true||actor?.schoolId!==id||schoolId!==id||classId!==$('classId').value||examId!==$('draftTerm').value)throw new Error('School session or selection changed')};
+ // List rendering is read-only: bracket the batch with live membership checks.
+ // All assignment and settings lookups remain server-only and Rules-authorized.
+ // Nested service callbacks check the current selection without repeated school/member reads.
+ const verifyLive=async()=>{await revalidate();await verifiedSession(uid,id);await revalidate()};
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');
-  await revalidate();
+  await verifyLive();
   const seen=new Set(),duties=[];
   let cursor=null,pages=0;
   do{
@@ -98,7 +102,7 @@ async function loadAssignedSubjects(chooseInitialClass){
    if(next&&next.id===cursor?.id)throw new Error('Teacher assignment pagination stalled');
    cursor=next;
   }while(cursor);
-  await revalidate();
+  await verifyLive();
   const assignedClasses=SCHOOL_CLASSES.filter(cls=>duties.some(d=>d.classId===cls));
   attendanceClasses=new Set(duties.filter(d=>d.subjectId==='attendance').map(d=>d.classId));
   if(chooseInitialClass||!assignedClasses.includes(classId)){
@@ -107,7 +111,7 @@ async function loadAssignedSubjects(chooseInitialClass){
   }
   setDutyClasses(assignedClasses,classId);
   if(!assignedClasses.length){message('School Admin ले कुनै सक्रिय कक्षा वा विषय तोक्नुभएको छैन।');return;}
-  await revalidate();
+  await verifyLive();
   const subjects=duties.filter(d=>d.classId===classId&&d.subjectId!=='attendance').map(d=>d.subjectId);
   const verified=[];let missingSettings=0;
   const serverApi={...api,getDoc:api.getDocFromServer,getDocs:api.getDocsFromServer};
@@ -119,7 +123,7 @@ async function loadAssignedSubjects(chooseInitialClass){
    if(settings.settingsId!==completeClassDraftId({classId,subjectId,examId}))throw Error('Invalid configured subject identity');
    verified.push({id:subjectId,name:subject.subjectName});
   }
-  await revalidate();
+  await verifyLive();
   if(classId!==$('classId').value)throw new Error('Class changed');
   $('subjectId').replaceChildren();
   const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Select a verified subject';$('subjectId').append(placeholder);
