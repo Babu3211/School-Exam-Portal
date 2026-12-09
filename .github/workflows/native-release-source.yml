@@ -1,0 +1,58 @@
+name: Prepare verified integrated 10101 release source (no deployment)
+on:
+  push:
+    branches: [qa/v46-native-combined-acceptance]
+    paths: ['.github/workflows/native-release-source.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify completed signed build, runtime and upgrade runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for id in 48218911111 48219581099 48219688137; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '.conclusion' | grep -Fx success
+          done
+          git diff --exit-code 688ab421b0b530a23548e5ce3c676f757909a856 -- scripts/stage-native-production-candidate.py
+          cp scripts/stage-native-production-candidate.py "$RUNNER_TEMP/"
+      - name: Materialize exact reviewed source on release branch
+        run: |
+          set -euo pipefail
+          git fetch origin main release/v46-native-iemis-10101
+          test "$(git rev-parse origin/main)" = 2a95258b32835c7ffe036a5d4bab225a2e2a02e7
+          test "$(git rev-parse origin/release/v46-native-iemis-10101)" = "$(git rev-parse origin/main)"
+          git checkout --detach origin/main
+          python3 "$RUNNER_TEMP/stage-native-production-candidate.py"
+          mkdir -p docs
+          cat > docs/native-10101-release-evidence.md <<'EOF'
+          # Native IEMIS + Android updater 10101
+          Signed candidate: run 48218911111, artifact 16244537232.
+          SHA256 archive: 75f9b693850dc6bfee01c85de065818ac3465a44343f5d55a45745336cbcc7b5.
+          Offline exact APK in-place upgrade: run 48219581099.
+          Offline Android runtime fixture using identical bundled scripts: run 48219688137.
+          QA preview: run 48217818717 (separate QA APK 10010).
+          No physical-device startup/download test or real authenticated IEMIS fill has been verified.
+          Desktop QA extension is not approved for production. Attendance and separate Class 5 native Fill are not verified.
+          Release requires physical acceptance, real roles and backup/rollback verification. Existing production release gate remains.
+          No real student data, rules or production hosting changes in this preparation.
+          EOF
+          node -e "let fs=require('fs'),p='firebase.json',c=JSON.parse(fs.readFileSync(p));c.hosting.ignore.push('downloads/SMSS-IEMIS-V46-Inline-Preview-v1.7.0.zip','mobile-iemis-connector/android/**','mobile-iemis-connector/build-*.mjs');fs.writeFileSync(p,JSON.stringify(c,null,2)+'\\n')"
+          node scripts/check-inline-js.mjs
+          git diff --exit-code -- firestore.rules android-update.json android-update-notice.mjs android-app/capacitor.config.json
+          git add -- index.html sw.js firebase.json android-app/package.json iemis-direct-saved-marks.js iemis-direct-attendance.js iemis-inline-importer.js iemis-importer/transfer.js mobile-iemis-connector downloads/SMSS-IEMIS-V46-Inline-Preview-v1.7.0.zip docs/native-10101-release-evidence.md
+          git diff --cached --stat
+          git -c user.name='SMSS release preparation' -c user.email='github-actions[bot]@users.noreply.github.com' commit -m 'release candidate: integrated Native IEMIS 10101 source; no deployment'
+          git push origin HEAD:refs/heads/release/v46-native-iemis-10101
+          echo 'Release source branch prepared. No release published and no hosting deployment.' >> "$GITHUB_STEP_SUMMARY"
