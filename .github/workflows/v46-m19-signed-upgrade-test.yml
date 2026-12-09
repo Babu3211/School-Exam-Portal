@@ -1,0 +1,100 @@
+name: V46 signed APK offline in-place upgrade (no publication)
+on:
+  push:
+    branches: [qa/v46-m19-signed-apk-upgrade]
+    paths: ['.github/workflows/v46-m19-signed-upgrade-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  signed-upgrade:
+    if: github.ref == 'refs/heads/qa/v46-m19-signed-apk-upgrade'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Retrieve exact previously signed APK candidate and old release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/"$GITHUB_REPOSITORY"/actions/runs/47975497406 --jq '.head_sha + " " + .conclusion' | grep -Fx 'eca33843b8cf2c3cbaf51952767bdcd7fe416572 success'
+          curl -fL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/16130591302/zip" -o "$RUNNER_TEMP/candidate.zip"
+          echo "2dab55ebd6fa0fe0baf793e730bd8f0983dafa5e08c817883c5ce57af3b08460  $RUNNER_TEMP/candidate.zip" | sha256sum -c -
+          unzip -p "$RUNNER_TEMP/candidate.zip" SMSS-Exam-Portal-CANDIDATE.apk > "$RUNNER_TEMP/candidate.apk"
+          test -s "$RUNNER_TEMP/candidate.apk"
+          curl -fL --retry 3 'https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.7/SMSS-Exam-Portal.apk' -o "$RUNNER_TEMP/old.apk"
+          echo "6ee77917f1a821680ceb685cff61c2773f1c738b2277c7e0e35bf2a4752f7131  $RUNNER_TEMP/old.apk" | sha256sum -c -
+      - name: Prepare SDK and verify APK signing continuity
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          AVDBIN="$(dirname "$SDKMANAGER")/avdmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platform-tools" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$ANDROID_HOME/platform-tools:$PATH"
+          node mobile-iemis-connector/android/verify-apk-upgrade.mjs "$RUNNER_TEMP/old.apk" "$RUNNER_TEMP/candidate.apk"
+          aapt dump badging "$RUNNER_TEMP/old.apk" | grep -F "versionCode='10007'"
+          aapt dump badging "$RUNNER_TEMP/candidate.apk" | grep -F "versionCode='10008'"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/smss-upgrade-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo no | "$AVDBIN" create avd -n smss-upgrade -k 'system-images;android-35;google_apis;x86_64' -d pixel_2 -p "$ANDROID_AVD_HOME/smss-upgrade.avd" --force
+          if [ ! -f "$ANDROID_AVD_HOME/smss-upgrade.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s/smss-upgrade.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/smss-upgrade.ini"
+          fi
+          test -s "$ANDROID_AVD_HOME/smss-upgrade.avd/config.ini"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0 libgl1 libegl1 libnss3 libx11-6 libxcb1 libxkbcommon0 libasound2t64
+      - name: Install previous official APK then upgrade without uninstall or clear
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          EMU="$ANDROID_HOME/emulator/emulator"
+          "$EMU" -accel-check
+          adb start-server
+          "$EMU" -avd smss-upgrade -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot >"$RUNNER_TEMP/emulator-upgrade.log" 2>&1 &
+          emupid=$!
+          trap 'rc=$?; if [ "$rc" -ne 0 ]; then tail -n 100 "$RUNNER_TEMP/emulator-upgrade.log" || true; adb devices -l || true; fi; adb emu kill || true; kill "$emupid" 2>/dev/null || true' EXIT
+          connected=false
+          for i in $(seq 1 120); do
+            kill -0 "$emupid"
+            if adb devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device$'; then connected=true; break; fi
+            sleep 2
+          done
+          test "$connected" = true
+          booted=false
+          for i in $(seq 1 90); do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then booted=true; break; fi
+            sleep 2
+          done
+          test "$booted" = true
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell settings put global airplane_mode_on 1
+          adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true
+          package=com.smss.examportal
+          adb install "$RUNNER_TEMP/old.apk" | tee "$RUNNER_TEMP/old-install.log"
+          grep -Fx Success "$RUNNER_TEMP/old-install.log"
+          adb shell dumpsys package "$package" > "$RUNNER_TEMP/before.txt"
+          grep -E 'versionCode=10007([[:space:]]|$)' "$RUNNER_TEMP/before.txt"
+          old_uid="$(adb shell cmd package list packages -U "$package" | tr -d '\r' | grep -E '^package:com\.smss\.examportal uid:[0-9]+$')"
+          old_install="$(grep -m1 'firstInstallTime=' "$RUNNER_TEMP/before.txt" | tr -d '\r' | sed 's/^[[:space:]]*//')"
+          test -n "$old_uid" && test -n "$old_install"
+          adb install -r "$RUNNER_TEMP/candidate.apk" | tee "$RUNNER_TEMP/upgrade-install.log"
+          grep -Fx Success "$RUNNER_TEMP/upgrade-install.log"
+          adb shell dumpsys package "$package" > "$RUNNER_TEMP/after.txt"
+          grep -E 'versionCode=10008([[:space:]]|$)' "$RUNNER_TEMP/after.txt"
+          new_uid="$(adb shell cmd package list packages -U "$package" | tr -d '\r' | grep -E '^package:com\.smss\.examportal uid:[0-9]+$')"
+          new_install="$(grep -m1 'firstInstallTime=' "$RUNNER_TEMP/after.txt" | tr -d '\r' | sed 's/^[[:space:]]*//')"
+          test "$old_uid" = "$new_uid"
+          test "$old_install" = "$new_install"
+          echo 'PASS: Android package manager accepted signed 10007 → 10008 upgrade in place; UID and first install time unchanged. App not launched; no real data, session persistence, update prompt, physical device, hosting or publication tested.' | tee -a "$GITHUB_STEP_SUMMARY"
