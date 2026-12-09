@@ -1,3 +1,4 @@
+import {runAdminSystemTest,systemTestReportText} from './admin-system-test.mjs';
 import {readAcademicWorkspaceHint} from './academic-workspace-route.mjs';
 import {loadDashboardWork} from './dashboard-work-progress.mjs';
 import {nepalGregorianDate} from './nepal-date.mjs';
@@ -46,6 +47,8 @@ $('verifiedSidebar').addEventListener('keydown',event=>{
 document.addEventListener('pointerdown',event=>{if($('verifiedSidebar').classList.contains('mobile-menu-open')&&!$('verifiedSidebar').contains(event.target))setMobileMenu(false)});
 let auth,authSdk,db,api,verified=null,busy=false,navigationRequest=0,lastActivity=Date.now(),pendingSessionRecovery=null;
 const foregroundStatsGate=createForegroundStatsGate();
+let systemTestRequest=0,systemTestReport=null,systemTestRunning=false;
+function resetSystemTest(){systemTestRequest++;systemTestReport=null;systemTestRunning=false;$('systemTestRun').disabled=false;$('systemTestDownload').disabled=true;$('systemTestResult').replaceChildren();$('systemTestStatus').textContent='';}
 
 /* Same-origin trusted school modules inside the persistent dashboard shell.
    Child modules keep their own Firebase session, authorization, and write gates.
@@ -455,6 +458,7 @@ function lock(){
  else if(!sessionStartedAt)sessionStartedAt=new Date();
  $('currentSessionActivity').textContent=signedIn?roleLabel+' (You) — Login':'—';
  $('currentSessionTime').textContent=signedIn?new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kathmandu',hour:'2-digit',minute:'2-digit'}).format(sessionStartedAt):'';
+ $('adminSystemTest').hidden=verified?.role!=='school_admin';
  $('schoolWorkProgress').hidden=verified?.role!=='school_admin';
  $('dashboardCurrentAttendance').hidden=verified?.role!=='school_admin';
  $('dashboardResultPanel').hidden=verified?.role!=='school_admin';
@@ -513,7 +517,7 @@ function showMetricCards(stats){
 let statsRequest=0;
 let mapRequest=0;
 function resetSchoolMap(){mapRequest++;$('schoolMapFrame').removeAttribute('src');$('schoolMapFrame').hidden=true;$('schoolMapOpen').removeAttribute('href');$('schoolMapOpen').hidden=true;}
-function clear(){closeWorkspace();pendingSessionRecovery=null;$('dashboardRetrySession').hidden=true;activityRequest++;$('recentActivityCard').hidden=true;$('recentActivityCount').textContent='—';resetSchoolMap();statsRequest++;foregroundStatsGate.reset();verified=null;resetMetricCards();$('dashboardStats').textContent='विद्यालय प्रमाणित गरेपछि विवरण देखिन्छ।';lock()}
+function clear(){resetSystemTest();closeWorkspace();pendingSessionRecovery=null;$('dashboardRetrySession').hidden=true;activityRequest++;$('recentActivityCard').hidden=true;$('recentActivityCount').textContent='—';resetSchoolMap();statsRequest++;foregroundStatsGate.reset();verified=null;resetMetricCards();$('dashboardStats').textContent='विद्यालय प्रमाणित गरेपछि विवरण देखिन्छ।';lock()}
 async function refreshStats(){
  if(!verified||!api||!db||!auth)return;
  const selected=verified,request=++statsRequest;
@@ -597,6 +601,34 @@ async function refreshStats(){
  }finally{if(request===statsRequest)$('dashboardRefreshStats').disabled=!verified}
 }
 $('dashboardRefreshStats').onclick=()=>{void refreshStats()};
+$('systemTestRun').onclick=async()=>{
+ const selected=verified;if(selected?.role!=='school_admin'||systemTestRunning||!auth||!api||!db)return;
+ resetSystemTest();const request=systemTestRequest;systemTestRunning=true;$('systemTestRun').disabled=true;
+ const current=()=>request===systemTestRequest&&verified===selected&&auth.currentUser?.uid===selected.uid&&selected.role==='school_admin';
+ const check=()=>{if(!current()||Date.now()-lastActivity>=MAX_IDLE_MS)throw Error('Diagnostic session changed')};
+ $('systemTestStatus').textContent='सीमित Read-only परीक्षण हुँदैछ…';
+ try{
+  check();
+  const scopedQuery=(name,filters,cap)=>api.query(api.collection(db,'schools',selected.schoolId,name),...filters.map(([key,value])=>api.where(key,'==',value)),api.limit(cap));
+  const result=await runAdminSystemTest({schoolId:selected.schoolId,uid:selected.uid,role:selected.role,build:$('portalBuild').textContent.replace(/^Build\s*/,''),assertSession:check,
+   readDocument:async path=>{check();if(!path.startsWith('schools/'+selected.schoolId+'/')&&path!=='schools/'+selected.schoolId)throw Error('School scope');const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null},
+   list:async(name,filters,cap)=>{check();const snap=await api.getDocsFromServer(scopedQuery(name,filters,cap));return snap.docs.map(d=>({...d.data(),id:d.id}))},
+   readCount:async(name,filters,cap)=>{check();const query=scopedQuery(name,filters,cap);return (await api.getCountFromServer(query)).data().count},
+   routeAvailable:name=>{const url=new URL('./'+name+'.html',location.href);url.searchParams.set('schoolId',selected.schoolId);return NATIVE_ROUTES.has(url.pathname)&&!!workspaceLinkForURL(url,selected)}
+  });
+  check();systemTestReport=result;
+  for(const row of result.rows){const li=document.createElement('li');li.textContent=row.status+' · '+row.label+' — '+row.detail;$('systemTestResult').append(li)}
+  $('systemTestStatus').textContent=(result.finalAdminVerified?'Read-only परीक्षण सम्पन्न।':'परीक्षण रोकियो।')+' Server requests: '+result.serverRequests+'। Production प्रमाणित होइन।';
+  $('systemTestDownload').disabled=false;
+ }catch{$('systemTestStatus').textContent=current()?'परीक्षण असफल वा सत्र उपलब्ध छैन। पुनः Login जाँच्नुहोस्।':'';}
+ finally{if(request===systemTestRequest){systemTestRunning=false;$('systemTestRun').disabled=false}}
+};
+$('systemTestDownload').onclick=()=>{
+ if(!systemTestReport||verified?.role!=='school_admin'||auth?.currentUser?.uid!==verified.uid)return;
+ const url=URL.createObjectURL(new Blob([systemTestReportText(systemTestReport)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='V47-System-Test.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+
 $('assessmentClassLoad').onclick=async()=>{
  const selected=verified,request=++assessmentClassRequest;
  if(selected?.role!=='school_admin'||!auth?.currentUser)return;
@@ -799,11 +831,11 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
  }catch(e){if(superseded())return;if(offerSessionRecovery(e,current.schoolId,current.uid))return;sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('विद्यालय अनुमति फेरि जाँच्न आवश्यक छ: '+neError(e))}
  finally{finishNative?.(false)}
 }));
-for(const eventName of ['pointerdown','keydown'])document.addEventListener(eventName,()=>{
+for(const eventName of ['pointerdown','keydown'])document.addEventListener(eventName,event=>{
  if(!verified)return;
  if(Date.now()-lastActivity>=MAX_IDLE_MS){void expireIdle();return}
  if(!touchSchoolActivity()){void expireIdle();return}
- lastActivity=Date.now();void noteDashboardActivity();
+ lastActivity=Date.now();if(!event.target?.closest?.('#adminSystemTest'))void noteDashboardActivity();
 },{passive:true,capture:true});
 $('dashboardConnect').onclick=async()=>{if(busy||auth)return;busy=true;$('dashboardConnect').disabled=true;$('dashboardConnect').hidden=true;message('V47 मा सुरक्षित रूपमा जडान हुँदैछ…');try{
  ({auth,authSdk,db,api}=await connectSchoolFirebase());
