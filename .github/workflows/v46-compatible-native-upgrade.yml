@@ -137,7 +137,7 @@ jobs:
           assert "package: name='com.smss.examportal'" in badging
           previous=int(re.search(r"versionCode='(\d+)'",badging).group(1))
           path=Path('app/build.gradle')
-          candidate=max(previous+1,10009)
+          candidate=max(previous+1,10010)
           source,count=re.subn(r'versionCode\s+\d+',f'versionCode {candidate}',path.read_text(),count=1)
           assert count==1
           path.write_text(source)
