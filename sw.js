@@ -84,6 +84,11 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  // Never reuse a cached APK publication decision.
+  if (url.pathname === '/android-update.json' || url.pathname === '/android-update-notice.mjs') {
+    event.respondWith(fetch(request, {cache:'no-store'}));
+    return;
+  }
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
