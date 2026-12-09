@@ -293,6 +293,34 @@ jobs:
             assert changed==reviewed|tests, 'Unexpected integrated native release scope'
             subprocess.check_call(['git','diff','--exit-code',candidate,'HEAD','--','.',':!scripts/test-v45-ui.mjs',':!.github/workflows/v45-final-integration-check.yml'])
             allowed=reviewed|tests
+          # Scoped backup acceptance: exact manual Hosting-only workflow change.
+          # No application, permission, APK, or other workflow change allowed.
+          if os.environ.get('GITHUB_HEAD_REF')=='ops/v46-scoped-backup-hosting-release':
+            expected={'.github/workflows/v46-production-release.yml','.github/workflows/v45-final-integration-check.yml'}
+            assert changed==expected, 'Unexpected Hosting release scope'
+            assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='dc6af3c5a8c5fc6d187404979e16c200df8d42f8', 'Release source drift'
+            path='.github/workflows/v46-production-release.yml'
+            assert subprocess.check_output(['git','rev-parse','origin/main:'+path],text=True).strip()=='74647815ecf29be521f5e84ac328c56649790849'
+            assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()=='2989584cd9050d30af65e124ce36b5e714bf9620'
+            allowed=expected
+          # One-time staged Hosting release: exact workflow-only change.
+          if os.environ.get('GITHUB_HEAD_REF')=='ops/v46-owner-staged-hosting-release':
+            expected={'.github/workflows/v46-production-release.yml','.github/workflows/v45-final-integration-check.yml'}
+            assert changed==expected, 'Unexpected staged Hosting release scope'
+            assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='bede839b6ce5a6c17cfc1eaac928179247f5d753', 'Release source drift'
+            path='.github/workflows/v46-production-release.yml'
+            assert subprocess.check_output(['git','rev-parse','origin/main:'+path],text=True).strip()=='2989584cd9050d30af65e124ce36b5e714bf9620'
+            assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()=='76b9c819fd7a2f94150208371a7716cc6b1dec0e'
+            allowed=expected
+          # Exact audited live Hosting version correction only.
+          if os.environ.get('GITHUB_HEAD_REF')=='fix/v46-exact-hosting-rollback-id':
+            expected={'.github/workflows/v46-production-release.yml','.github/workflows/v45-final-integration-check.yml'}
+            assert changed==expected, 'Unexpected rollback correction scope'
+            assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='3a81bbfae638444daab85185b934ebcd9265a8c4', 'Release source drift'
+            path='.github/workflows/v46-production-release.yml'
+            assert subprocess.check_output(['git','rev-parse','origin/main:'+path],text=True).strip()=='76b9c819fd7a2f94150208371a7716cc6b1dec0e'
+            assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()=='fa637867f328ec079e6496f85086cc05d4a6a8f2'
+            allowed=expected
           unexpected=changed-allowed
           assert not unexpected, f'Unexpected changes to protected V44/IEMIS files: {sorted(unexpected)}'
           print('Approved dashboard and IEMIS source files remain protected.')
