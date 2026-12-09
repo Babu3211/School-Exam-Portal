@@ -2439,7 +2439,24 @@ try{
        const oldViewport=page.viewportSize();await page.setViewportSize({width:375,height:812});
        try{
         const layout=await view.locator('#partialHistoryTable').evaluate(el=>{const t=el.querySelector('table'),cells=[...t.querySelectorAll('th,td')],before=el.scrollLeft;el.scrollLeft=1000;return {width:el.clientWidth,scrollWidth:el.scrollWidth,scrollLeft:el.scrollLeft,before,minCell:Math.min(...cells.map(c=>c.getBoundingClientRect().width)),wrap:getComputedStyle(cells[0]).overflowWrap,wordBreak:getComputedStyle(cells[0]).wordBreak,pageWidth:document.documentElement.scrollWidth,viewport:innerWidth}});
-        assert.ok(layout.scrollWidth>layout.width,JSON.stringify(layout));assert.ok(layout.scrollLeft>layout.before);assert.ok(layout.minCell>=80);assert.equal(layout.wrap,'normal');assert.equal(layout.wordBreak,'normal');assert.ok(layout.pageWidth<=layout.viewport+2,JSON.stringify(layout));
+        // The narrow emulator fixture may fit without scrolling. Verify its readability first.
+        assert.ok(layout.minCell>=80);assert.equal(layout.wrap,'normal');assert.equal(layout.wordBreak,'normal');assert.ok(layout.pageWidth<=layout.viewport+2,JSON.stringify(layout));
+        if(layout.scrollWidth>layout.width)assert.ok(layout.scrollLeft>layout.before,JSON.stringify(layout));
+        // Exercise a genuinely wide ledger in the SAME rendered container using transient synthetic columns.
+        // Never write these cells to Auth/Firestore or modify the saved report.
+        const wide=await view.locator('#partialHistoryTable').evaluate(el=>{
+         const table=el.querySelector('table'),added=[],savedScroll=el.scrollLeft;
+         try{
+          for(const row of table.rows)for(let i=0;i<8;i++){
+           const cell=document.createElement(row.cells[0]?.tagName==='TH'?'th':'td');
+           cell.textContent=row.cells[0]?.tagName==='TH'?'Synthetic subject '+(i+1):'25';
+           row.append(cell);added.push(cell);
+          }
+          el.scrollLeft=0;const before=el.scrollLeft;el.scrollLeft=el.scrollWidth;
+          return {width:el.clientWidth,scrollWidth:el.scrollWidth,before,scrollLeft:el.scrollLeft,minCell:Math.min(...added.map(c=>c.getBoundingClientRect().width)),pageWidth:document.documentElement.scrollWidth,viewport:innerWidth,wrap:getComputedStyle(added[0]).overflowWrap,wordBreak:getComputedStyle(added[0]).wordBreak};
+         }finally{for(const cell of added)cell.remove();el.scrollLeft=savedScroll}
+        });
+        assert.ok(wide.scrollWidth>wide.width,JSON.stringify(wide));assert.ok(wide.scrollLeft>wide.before,JSON.stringify(wide));assert.ok(wide.minCell>=80,JSON.stringify(wide));assert.equal(wide.wrap,'normal');assert.equal(wide.wordBreak,'normal');assert.ok(wide.pageWidth<=wide.viewport+2,JSON.stringify(wide));
         const filter=await view.locator('#reportSource').evaluate(el=>({right:el.getBoundingClientRect().right,viewport:innerWidth}));assert.ok(filter.right<=filter.viewport+1,JSON.stringify(filter));
        }finally{if(oldViewport)await page.setViewportSize(oldViewport)}
        console.log('PASS 375px native historical ledger readable columns and contained horizontal scrolling: '+role);
