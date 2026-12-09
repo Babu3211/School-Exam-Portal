@@ -324,10 +324,20 @@ try{
  async function report(page,school,role){
   // Restore only the freshly reverified same-tab dashboard school.
   await page.goto(origin+'/grade-ledger.html');
-  await wait(page,()=>!document.getElementById('reportArea').hidden);
-  assert.equal(await page.locator('#schoolId').inputValue(),school.sid);
-  assert.equal(await page.locator('#password').inputValue(),'');
-  assert.match(await page.locator('#verifiedLabel').textContent(),new RegExp(role));
+  const native=page.locator('#nativeGradeReport[data-route="grade-ledger"]');
+  if(role==='teacher'){
+   // The dashboard intentionally offers duty-only Teacher navigation.
+   // A bare bookmark must not bypass that existing menu permission.
+   await page.locator('#dashboardStatus').filter({hasText:'यो कार्यक्षेत्र खोल्ने अनुमति छैन।'}).waitFor({state:'attached'});
+   assert.equal(await native.count(),0);
+   assert.equal(await page.locator('#verifiedDashboard').isVisible(),true);
+   console.log('PASS Teacher bare Grade Ledger bookmark respects duty-only dashboard permissions');
+  }else{
+   await native.locator('#reportArea').waitFor({state:'visible'});
+   assert.equal(await native.locator('#schoolId').inputValue(),school.sid);
+   assert.equal(await native.locator('#password').isVisible(),false);
+   assert.match(await native.locator('#verifiedLabel').textContent(),new RegExp(role));
+  }
   await page.goto(origin+'/grade-ledger.html?schoolId='+school.sid);
   await wait(page,()=>!document.getElementById('reportArea').hidden);
   assert.match(await page.locator('#verifiedLabel').textContent(),new RegExp(role));
@@ -1704,14 +1714,37 @@ try{
    await login(page,school.sid,uid);
    if(role==='school_admin'&&school.sid===schools[0].sid){
     // Direct menu href without a schoolId query, reproduced during live acceptance.
-    for(const [route,ready] of [['marks-entry.html','work'],['attendance.html','work'],['primary-assessment.html','referenceArea'],['mark-ledger.html','reportArea'],['grade-ledger.html','reportArea'],['grade-sheet.html','reportArea']]){
+    for(const [route,host,ready] of [['marks-entry.html','#nativeMarksEntry','work'],['subjects.html','#nativeSubjectWorkspace','catalogWork'],['exams.html','#nativeExams','work'],['mark-entry-ledger.html','#nativeGradeReport','reportArea'],['mark-ledger.html','#nativeGradeReport','reportArea'],['grade-ledger.html','#nativeGradeReport','reportArea'],['grade-sheet.html','#nativeGradeReport','reportArea']]){
+     await page.goto(origin+'/'+route);
+     const native=page.locator(host);
+     await native.locator('#'+ready).waitFor({state:'visible'});
+     assert.equal(await native.locator('#schoolId').inputValue(),school.sid);
+     assert.equal(await native.locator('#password').isVisible(),false);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     assert.equal(new URL(page.url()).searchParams.has('schoolId'),false);
+     assert.equal(new URL(page.url()).pathname,'/index.html');
+     if(route==='marks-entry.html'){
+      assert.equal(await native.locator('#term').inputValue(),'1st');
+      assert.equal(await native.locator('#v46GridLoad').textContent(),'Show Students');
+      assert.equal(await native.locator('#v46GridSave').textContent(),'Save');
+      assert.equal(await native.locator('#save').isDisabled(),true);
+     }
+     if(route==='subjects.html')await native.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
+     if(route==='exams.html')assert.equal(await native.locator('#term').inputValue(),'1st');
+    }
+    await page.goto(origin+'/marks-entry.html?classId=2#settingsCreateArea');
+    const settings=page.locator('#nativeMarksEntry');
+    await settings.locator('#settingsCreateArea').waitFor({state:'visible'});
+    assert.equal(await settings.locator('#schoolClass').inputValue(),'2');
+    assert.equal(await settings.locator('#term').inputValue(),'1st');
+    assert.equal(await settings.locator('#classSaveArea').isVisible(),false);
+    for(const [route,ready] of [['attendance.html','work'],['primary-assessment.html','referenceArea']]){
      await page.goto(origin+'/'+route);
      await wait(page,id=>!document.getElementById(id).hidden,ready);
-     assert.equal(new URL(page.url()).searchParams.has('schoolId'),false);
     }
     await page.goto(origin+'/');
     await wait(page,()=>!document.getElementById('verifiedDashboard').hidden);
-    console.log('PASS six direct academic menu routes reuse same-tab school scope and Firebase membership without another password');
+    console.log('PASS seven native bare academic routes, separate Settings and two compatibility routes reuse verified same-tab school scope');
    }
    if(role!=='school_admin')assert.equal(await page.locator('[data-required-role="school_admin"][aria-disabled="false"]').count(),0);
    assert.equal(await page.locator('[data-required-role="teacher"][aria-disabled="false"]').count(),role==='teacher'?3:0);
@@ -2761,7 +2794,7 @@ try{
    console.log('PASS Manage Exam shared session, scoped records and role-limited controls: '+role);
    await report(page,school,role);assert.deepEqual(errors,[]);
    if(role==='school_admin'){
-    await page.goto(origin+'/grade-sheet.html');
+    await page.goto(origin+'/grade-sheet.html?schoolId='+school.sid);
     await page.locator('#sampleTerminal').click();
     const sample=page.frameLocator('#sampleFrame').locator('body');
     await sample.getByText('GRADE SHEET — SAMPLE DESIGN ONLY',{exact:true}).waitFor();
@@ -3039,11 +3072,23 @@ try{
    assert.equal(await page.locator('#saveProfile').isVisible(),role==='school_admin');
    assert.equal(await page.locator('#password').inputValue(),'');
    // The same verified school session must survive ordinary direct links.
-   for(const [route,area] of [['staff','records'],['subjects','catalogWork'],['exams','work'],['records','recordsArea']]){
+   for(const [route,area] of [['staff','records'],['records','recordsArea']]){
     await page.goto(origin+'/'+route+'.html');
     await wait(page,id=>!document.getElementById(id).hidden,area);
     assert.equal(await page.locator('#schoolId').inputValue(),school.sid);
     assert.equal(await page.locator('#password').inputValue(),'');
+   }
+   for(const [route,host,area] of [['subjects','#nativeSubjectWorkspace','catalogWork'],['exams','#nativeExams','work']]){
+    await page.goto(origin+'/'+route+'.html');
+    const view=page.locator(host);
+    await view.locator('#'+area).waitFor({state:'visible'});
+    assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
+    assert.equal(await view.locator('#password').isVisible(),false);
+   }
+   if(role==='viewer'){
+    await page.goto(origin+'/marks-entry.html#settingsCreateArea');
+    await wait(page,()=>!document.getElementById('verifiedDashboard').hidden);
+    assert.equal(await page.locator('#nativeMarksEntry').count(),0,'Viewer bookmark cannot open Admin settings');
    }
    await page.goto(origin+'/question-paper.html');
    await wait(page,()=>document.querySelectorAll('#grade9GridLibrary details').length===11);
@@ -3065,6 +3110,9 @@ try{
    assert.match(await page.locator('#schoolIdentity').textContent(),new RegExp(school.sid));
    await page.locator('#dashboardLogout').click();
    await wait(page,()=>document.getElementById('dashboardStatus').textContent.includes('Logout सफल'));
+   await page.goto(origin+'/subjects.html');
+   await page.locator('#dashboardLoginForm').waitFor({state:'visible'});
+   assert.equal(await page.locator('#nativeSubjectWorkspace').count(),0);
    await page.goto(origin+'/school-settings.html');
    assert.equal(await page.locator('#settings').isVisible(),false);
    assert.equal(await page.locator('#saveProfile').isDisabled(),true);

@@ -1,3 +1,4 @@
+import {redirectBareAcademicPage} from './academic-workspace-route.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,bindVerifiedModuleActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {partitionSchoolExams} from './exam-history.mjs';
@@ -47,4 +48,4 @@ $('create').onclick=async()=>{if(!active()||busy||actor?.role!=='school_admin')r
 if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
 return ()=>{if(disposed)return;disposed=true;epoch++;actor=null;schoolId=null;unsubscribe?.();};
 }
-if(location.pathname.endsWith('/exams.html'))mountExams();
+if(location.pathname.endsWith('/exams.html')&&!redirectBareAcademicPage())mountExams();

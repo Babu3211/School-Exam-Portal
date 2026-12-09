@@ -1,3 +1,4 @@
+import {readAcademicWorkspaceHint} from './academic-workspace-route.mjs';
 import {loadDashboardWork} from './dashboard-work-progress.mjs';
 import {nepalGregorianDate} from './nepal-date.mjs';
 import {todayAssessmentDate2083} from './assessment-date-2083.mjs';
@@ -81,6 +82,24 @@ function workspaceLinkForURL(url,member){
  return links.find(link=>new URL(link.getAttribute('href'),location.href).hash===url.hash)||links[0]||null;
 }
 function workspaceRouteAllowed(url,member){return !!workspaceLinkForURL(url,member);}
+// Consume navigation hints only after verified login. The existing link handler
+// rechecks membership, teacher duties, idle timeout and route permissions.
+function openRequestedAcademicWorkspace(){
+ const hint=readAcademicWorkspaceHint(location.href);
+ if(!hint||!verified||auth?.currentUser?.uid!==verified.uid)return;
+ const clean=new URL(location.href);
+ for(const k of ['workspace','classId','term'])clean.searchParams.delete(k);
+ history.replaceState(history.state,'',clean.href);
+ const url=new URL('./'+hint.workspace,location.href);
+ if(verified.role==='teacher'&&url.pathname.endsWith('/marks-entry.html')&&!url.hash)url.pathname=url.pathname.replace(/marks-entry\.html$/,'teacher-assigned-class.html');
+ url.searchParams.set('schoolId',verified.schoolId);
+ const link=workspaceLinkForURL(url,verified);
+ if(!link){message('यो कार्यक्षेत्र खोल्ने अनुमति छैन।');return;}
+ if(verified.role==='school_admin'&&url.hash==='#settingsCreateArea'&&hint.classId)classNavigationHints.set(link,hint.classId);
+ if(reportRoute(url.pathname)&&hint.classId&&hint.term&&/^(?:[1-9]|1[012])$/.test(hint.classId))reportNavigationHints.set(link,{classId:hint.classId,term:hint.term});
+ try{link.click();}finally{classNavigationHints.delete(link);reportNavigationHints.delete(link);}
+}
+
 // Never paint a standalone module's login form inside the authenticated shell.
 // The iframe is revealed only after the child itself opens its verified work area.
 // No authentication, Firestore permissions or standalone login logic is changed.
@@ -645,7 +664,7 @@ async function restoreVerifiedSchool(){
  verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map,duties,salaryDraftAssigned};
   foregroundStatsGate.seed({schoolId,uid,now:Date.now()});
   sessionStorage.setItem(SCHOOL_SELECTION_KEY,schoolId);rememberVerifiedSchool(schoolId);lastActivity=verifiedSchoolActivity();lock();
-  message('पहिले प्रमाणित विद्यालयको Session पुनः जाँचियो।');void refreshStats();
+  message('पहिले प्रमाणित विद्यालयको Session पुनः जाँचियो।');openRequestedAcademicWorkspace();void refreshStats();
  }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();clear();try{await authSdk.signOut(auth)}catch{}message('विद्यालय फेरि Login गर्नुहोस्: '+neError(e))}
 }
 let expiring=false;
@@ -775,7 +794,7 @@ $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||
  await useTrustedSchoolDevice(auth,authSdk,schoolId,$('dashboardTrustedDevice').checked);
  if(auth.currentUser?.uid!==uid)throw Error('Login changed during persistence setup');
  verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map,duties,salaryDraftAssigned};foregroundStatsGate.seed({schoolId,uid,now:Date.now()});sessionStorage.setItem(SCHOOL_SELECTION_KEY,schoolId);rememberVerifiedSchool(schoolId);startVerifiedSchoolActivity();lastActivity=Date.now();lock();
- message('विद्यालय प्रमाणित भयो। साझा Session समर्थित Module मा पुनः Password आवश्यक पर्दैन।');void refreshStats();
+ message('विद्यालय प्रमाणित भयो। साझा Session समर्थित Module मा पुनः Password आवश्यक पर्दैन।');openRequestedAcademicWorkspace();void refreshStats();
  }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();clear();try{await authSdk.signOut(auth)}catch{}message('Login असफल: '+neError(e))}finally{busy=false;$('dashboardLogin').disabled=!auth;$('changeSchool').disabled=false}};
 $('dashboardLogout').onclick=async()=>{if(busy)return;clear();sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();$('dashboardTrustedDevice').checked=false;try{if(auth)await authSdk.signOut(auth);message('Logout सफल भयो।')}catch(e){message('Logout असफल: '+neError(e))}};
 $('dashboardPasswordToggle').onclick=()=>{

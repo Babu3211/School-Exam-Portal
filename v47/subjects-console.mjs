@@ -1,3 +1,4 @@
+import {redirectBareAcademicPage} from './academic-workspace-route.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,bindVerifiedModuleActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -85,4 +86,4 @@ $('catalogClass').onchange=loadCatalog;$('refreshCatalog').onclick=loadCatalog;
 
 return ()=>{if(disposed)return;disposed=true;epoch++;catalogRequest++;actor=null;schoolId=null;inspected=null;unsubscribe?.();};
 }
-if(location.pathname.endsWith('/subjects.html'))mountSubjects();
+if(location.pathname.endsWith('/subjects.html')&&!redirectBareAcademicPage())mountSubjects();

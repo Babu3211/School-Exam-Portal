@@ -6,7 +6,9 @@ import {EXAM_TERMS} from './term-catalog.mjs';
 const marksTermSelect=html.match(/<select id="term">([\s\S]*?)<\/select>/)?.[1];
 assert.ok(marksTermSelect,"Marks Entry term selector must exist");
 const termOptions=[...marksTermSelect.matchAll(/<option value="([^"]+)">[^<]*<\/option>/g)].map(match=>match[1]);
-assert.deepEqual(termOptions,EXAM_TERMS,'Marks Entry dropdown must expose every supported exam term exactly once');
+assert.deepEqual([...termOptions].sort(),[...EXAM_TERMS].sort(),'Legacy supported terms remain available');
+assert.deepEqual(termOptions.slice(0,3),['1st','2nd','final'],'Current school terms first, First Term default');
+assert.match(marksTermSelect,/<optgroup label="Additional \/ historical terms">/);
 const examsHtml=readFileSync(new URL('./exams.html',import.meta.url),'utf8');
 const examsJs=readFileSync(new URL('./exams-console.mjs',import.meta.url),'utf8');
 const examsTermSelect=examsHtml.match(/<select id="term">([\s\S]*?)<\/select>/)?.[1];
@@ -100,3 +102,27 @@ assert.match(js,/if\(!blank\(\)\)/);
 assert.match(html,/id="loadSetupSubjects"[^>]*hidden/);
 assert.match(js,/readConfiguredSubjectScope\(\{db,api,schoolId:selectedSchoolId,classId:schoolClass,examId/);
 assert.match(js,/if\(!setupSubjectMode\)\{optionRequest\+\+;subjectsLoaded=false;loadedSubjectClass=null/);
+
+const {dashboardAcademicURL,readAcademicWorkspaceHint}=await import('./academic-workspace-route.mjs');
+const base='https://example.test/';
+for(const page of ['subjects.html','exams.html','marks-entry.html','mark-ledger.html','mark-entry-ledger.html','grade-ledger.html','grade-sheet.html']){
+ const target=new URL(dashboardAcademicURL(base+page));
+ assert.equal(target.pathname,'/index.html');
+ assert.equal(readAcademicWorkspaceHint(target.href).workspace,page);
+ assert.equal(dashboardAcademicURL(base+page+'?schoolId=12345'),null,'Explicit compatibility link unchanged');
+}
+const settings=readAcademicWorkspaceHint(dashboardAcademicURL(base+'marks-entry.html?classId=5#settingsCreateArea'));
+assert.deepEqual(settings,{workspace:'marks-entry.html#settingsCreateArea',classId:'5',term:null});
+assert.equal(dashboardAcademicURL(base+'marks-entry.html#unexpected'),null);
+assert.equal(dashboardAcademicURL(base+'accounting/dashboard-preview.html'),null);
+for(const bad of ['https://evil.test/subjects.html','../subjects.html','admin.html','marks-entry.html#bad','subjects.html#settingsCreateArea']){
+ const url=new URL(base+'index.html');url.searchParams.set('workspace',bad);assert.equal(readAcademicWorkspaceHint(url.href),null);
+}
+const {VIEW_MARKUP:nativeMarks}=await import('./native-marks-entry-view.mjs');
+const nativeTerms=nativeMarks.match(/<select id="term">([\s\S]*?)<\/select>/)?.[1];
+assert.equal(nativeTerms,marksTermSelect,'Native and standalone term controls match');
+const dashboard=readFileSync(new URL('./dashboard-console.mjs',import.meta.url),'utf8');
+assert.match(dashboard,/const link=workspaceLinkForURL\(url,verified\)/);
+assert.match(dashboard,/try\{link\.click\(\);\}finally/);
+assert.match(dashboard,/if\(!hint\|\|!verified\|\|auth\?\.currentUser\?\.uid!==verified\.uid\)return/);
+console.log('PASS academic bookmark routing, legacy explicit links, role-checked workspace and First Term default');
