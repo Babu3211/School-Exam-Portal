@@ -139,7 +139,10 @@ for(const page of ['mark-ledger','mark-entry-ledger']){
  assert.match(html,/@media print\{[^}]*#partialHistoryArea[^}]*display:none!important/);
 }
 for(const page of ['grade-ledger','grade-sheet'])assert.doesNotMatch(get('./'+page+'.html'),/id="partialHistorical"/);
-assert.match(ui,/const partialOnIncomplete=partialScope&&reportMode==='entry'/);
+// Both marks-only ledgers may show the incomplete historical inventory;
+// grade reports and all other sources remain outside the partial scope.
+assert.ok(ui.includes("const partialScope=source==='legacy'&&['number','entry'].includes(reportMode)&&!!$('partialHistorical');"));
+assert.match(ui,/const partialOnIncomplete=partialScope;/);
 assert.match(read,/partialOnIncomplete!==true\|\|error\.code!=='smss\/incomplete-legacy-grid'/);
 assert.match(ui,/if\(!partialScope\|\|\(!partialMarksOnly&&!partialOnIncomplete\)/);
 assert.match(ui,/if\(data\.historicalMarksInventory===true\)/);

@@ -212,7 +212,9 @@ $('load').onclick=async()=>{
  const individualOnly=source==='legacy'&&$('individualReview')?.checked===true;
  const partialScope=source==='legacy'&&['number','entry'].includes(reportMode)&&!!$('partialHistorical');
  const partialMarksOnly=partialScope&&$('partialHistorical').checked===true;
- const partialOnIncomplete=partialScope&&reportMode==='entry';
+ // Number and entry ledgers may show existing historical marks when a
+ // complete report is impossible. Grade Ledger/Sheet remain fail-closed.
+ const partialOnIncomplete=partialScope;
  const check=()=>{assertCurrent(seq,review,member,klass,term);if($('reportSource').value!==source||source==='legacy'&&(($('legacyExam').value||null)!==selectedExamId||($('individualReview')?.checked===true)!==individualOnly||(partialScope&&$('partialHistorical').checked===true)!==partialMarksOnly))throw Error('Report source changed')};
  loading=true;$('load').disabled=true;$('cancel').disabled=false;
  $('progress').textContent='कक्षा '+klass+' / '+term+' — छानिएको '+(source==='legacy'?'V46 Historical Reference':'V47 अभिलेख')+' जाँच हुँदैछ…';
