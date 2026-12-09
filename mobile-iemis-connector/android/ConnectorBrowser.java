@@ -84,8 +84,25 @@ public final class ConnectorBrowser {
                 if (!allowed(site,next)) { failed=true; view.stopLoading(); return; }
                 url = next;
             }
+            @Override public void onPageCommitVisible(WebView view, String next) {
+                // A committed main-frame document is trusted only on the exact official origin.
+                // SPA history changes after commit do not fire another onPageFinished.
+                if (!failed && allowed(site,next) && next.equals(view.getUrl())) {
+                    url=next; ready=true;
+                }
+            }
             @Override public void onPageFinished(WebView view, String next) {
-                if (!failed && allowed(site,next) && next.equals(url) && next.equals(view.getUrl())) ready = true;
+                if (!failed && allowed(site,next) && next.equals(view.getUrl())) {
+                    url=next; ready=true;
+                }
+            }
+            @Override public void doUpdateVisitedHistory(WebView view, String next, boolean isReload) {
+                // A route change invalidates all prior Load/Fill observations, not the
+                // committed document. Never treat a history event as a new document commit.
+                if (isReload) { invalidate(); return; }
+                if (ready && !failed && allowed(site,next) && next.equals(view.getUrl()) && !next.equals(url)) {
+                    clearObservation(); url=next;
+                }
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) { failed=true; invalidate(); }
@@ -100,10 +117,23 @@ public final class ConnectorBrowser {
     }
     public WebView view() { return web; }
     public void open() { invalidate(); web.loadUrl(site.home()); }
-    public void invalidate() { generation++; ready=false; url=""; observerKey=null; if(fillCall!=null){fillCall.cancel();fillCall=null;} }
+    private void clearObservation() {
+        generation++; observerKey=null;
+        if(fillCall!=null){AsyncPageCall pending=fillCall;fillCall=null;pending.cancel();}
+    }
+    // Pause always discards armed observations and pending native operations.
+    // It must not permanently disable a committed document on resume.
+    public void suspend() { clearObservation(); }
+    public void invalidate() { clearObservation(); ready=false; url=""; }
     public Snapshot snapshot() {
         String actual=web.getUrl();
-        return new Snapshot(actual==null?"":actual,generation,ready && allowed(site,actual) && actual.equals(url));
+        if(ready && !failed && allowed(site,actual) && !actual.equals(url)){
+            // Some WebView versions report pushState/replaceState history changes
+            // late or omit the callback. Fail closed for stale observations while
+            // allowing a fresh user-initiated Prepare on the committed document.
+            clearObservation(); url=actual;
+        }
+        return new Snapshot(actual==null?"":actual,generation,ready && !failed && allowed(site,actual) && actual.equals(url));
     }
     // Internal native API only. There is no JavascriptInterface, remote
     // plugin method or enabled UI caller. The caller must independently
