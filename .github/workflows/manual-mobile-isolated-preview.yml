@@ -68,6 +68,8 @@ jobs:
           assert 'rolePageAllowed("iemis-importer")&&location.origin==="'+url+'"' in (root/'index.html').read_text()
           assert "origin!==PREVIEW_ORIGIN||!authorized()" in (root/'mobile-iemis-connector/portal-session.mjs').read_text()
           assert 'manualOnly:true' in (root/'index.html').read_text()
+          assert 'function render(p){if(typeof window.roleHas!=="function"||typeof window.isAdmin!=="function")return;' in (root/'index.html').read_text()
+          assert 'if(goButton){render(goButton.dataset.go);}});render("dashboard");' not in (root/'index.html').read_text()
           assert 'fillReviewedMarks' not in (root/'mobile-iemis-connector/portal-entry.mjs').read_text()
           assert not (root/'mobile-iemis-connector/android').exists()
           assert not (root/'mobile-iemis-connector/capture-review.mjs').exists()
@@ -75,7 +77,7 @@ jobs:
           p=root/'sw.js'
           s=p.read_text()
           assert 'smss-pwa-v171-manual-only-staged1' in s
-          p.write_text(s.replace('smss-pwa-v171-manual-only-staged1','smss-pwa-v171-manual-isolated1'))
+          p.write_text(s.replace('smss-pwa-v171-manual-only-staged1','smss-pwa-v171-manual-isolated2'))
           pathlib.Path('manual-preview-hosting/public/manual-preview-build.txt').write_text('Manual Mobile Preview only; source 433a1dc4fad3352d92c68adc71e6f7a244c4577c\n')
           PY
           (cd manual-preview-hosting/public && node ../../scripts/check-inline-js.mjs)
