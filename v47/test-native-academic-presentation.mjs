@@ -14,5 +14,12 @@ console.log('PASS all 23 native route coverage, finance excluded, native close g
 for(const route of V46_DAILY_ROUTES){assert.match(dailyPresentationStyle(route),/@media screen/);assert.match(dailyPresentationStyle(route),/min-height:44px;font-size:16px/);}
 for(const route of V46_LIST_ROUTES){assert.match(dailyPresentationStyle(route),/min-width:680px/);assert.match(dailyPresentationStyle(route),/overflow-x:auto/);}
 for(const route of ['mark-ledger','mark-entry-ledger','grade-ledger','grade-sheet','question-paper','accounting','salary-setup-preview'])assert.equal(dailyPresentationStyle(route),'');
-for(const route of ['marks-entry','primary-assessment','school-settings'])assert.doesNotMatch(dailyPresentationStyle(route),/min-width:680px/);
+for(const route of ['marks-entry','primary-assessment','school-settings','teacher-assigned-class','computer-marks','report-preview'])assert.doesNotMatch(dailyPresentationStyle(route),/min-width:680px/);
 console.log('PASS V46 daily presentation scope, readable lists, touch controls, no report or finance changes');
+
+assert.equal(V46_DAILY_ROUTES.length,18);
+assert.equal(V46_LIST_ROUTES.length,12);
+assert.deepEqual(NATIVE_ACADEMIC_ROUTES.filter(route=>!V46_DAILY_ROUTES.includes(route)).sort(),['grade-ledger','grade-sheet','mark-entry-ledger','mark-ledger','question-paper']);
+assert.match(dailyPresentationStyle('teacher-draft-review'),/\.scroll,div/);
+assert.match(dailyPresentationStyle('school-admin'),/label:not\(#financeRolePanel \*\)/);
+console.log('PASS all 18 non-ledger academic workspaces; Question Paper, finance, teacher numeric grid sizing and print preserved');

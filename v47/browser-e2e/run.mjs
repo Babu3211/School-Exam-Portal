@@ -1782,6 +1782,13 @@ try{
     assert.equal(await module.locator('#saveTeacherDraft').textContent(),'Save');
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
     await page.unroute('**/teacher-assigned-class.html?schoolId=*',denyTeacherPage);
+    const teacherOldViewport=page.viewportSize();
+    await page.setViewportSize({width:375,height:812});
+    try{
+     const teacherControl=await module.locator('#classId').evaluate(el=>({height:el.getBoundingClientRect().height,font:parseFloat(getComputedStyle(el).fontSize),right:el.getBoundingClientRect().right,viewport:innerWidth}));
+     assert.ok(teacherControl.height>=44,JSON.stringify(teacherControl));assert.ok(teacherControl.font>=16,JSON.stringify(teacherControl));assert.ok(teacherControl.right<=teacherControl.viewport+2,JSON.stringify(teacherControl));
+     console.log('PASS teacher mobile 44px touch controls and no iOS font zoom');
+    }finally{if(teacherOldViewport)await page.setViewportSize(teacherOldViewport)}
     console.log('PASS native Teacher Marks Entry immediate render with verified duty scope');
     await module.locator('#classId').selectOption('1');
     await module.locator('#draftTerm').selectOption('final');
@@ -2167,6 +2174,16 @@ try{
      const view=page.locator('#nativeSchoolAdmin');
      await view.locator('#schoolArea').waitFor({state:'visible'});
      await view.locator('#members tr').first().waitFor({state:'visible'});
+     const adminOldViewport=page.viewportSize();
+     await page.setViewportSize({width:375,height:812});
+     try{
+      const memberLayout=await view.locator('#members').evaluate(body=>{
+       const table=body.closest('table'),wrap=table.parentElement;wrap.scrollLeft=0;wrap.scrollLeft=wrap.scrollWidth;
+       return {tableWidth:table.getBoundingClientRect().width,width:wrap.clientWidth,scrollWidth:wrap.scrollWidth,scrollLeft:wrap.scrollLeft,pageWidth:document.documentElement.scrollWidth,viewport:innerWidth};
+      });
+      assert.ok(memberLayout.tableWidth>=680,JSON.stringify(memberLayout));assert.ok(memberLayout.scrollWidth>memberLayout.width,JSON.stringify(memberLayout));assert.ok(memberLayout.scrollLeft>0,JSON.stringify(memberLayout));assert.ok(memberLayout.pageWidth<=memberLayout.viewport+2,JSON.stringify(memberLayout));
+      console.log('PASS V46-style school member list local mobile scrolling');
+     }finally{if(adminOldViewport)await page.setViewportSize(adminOldViewport)}
      assert.match(await view.locator('#schoolTitle').textContent(),new RegExp(school.sid));
      assert.match(await view.locator('#members').textContent(),new RegExp(school.accounts[0][0]));
      assert.doesNotMatch(await view.locator('#members').textContent(),new RegExp(schools.find(other=>other.sid!==school.sid).accounts[0][0]));
