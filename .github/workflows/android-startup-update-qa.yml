@@ -43,3 +43,72 @@ jobs:
           assert.match(readFileSync('sw.js','utf8'),/android-update\.json/);
           console.log('PASS: synthetic startup decision, known older version, no iOS/PWA, no QA artifact, disabled publication, unknown versions never force-blocked.');
           NODE
+
+      - name: Install isolated browser test runtime
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Exercise real update dialog in a synthetic Android WebView context
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {chromium,devices} from 'playwright';
+          const origin='https://exam-portal-smss-95016.web.app';
+          const code=readFileSync('android-update-notice.mjs','utf8');
+          const url='https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.9/SMSS-Exam-Portal.apk';
+          const manifest={enabled:true,channel:'official',packageId:'com.smss.examportal',versionCode:10010,downloadUrl:url,required:true,allowVerifiedLegacy:true};
+          const browser=await chromium.launch();
+          async function check({version=10007,platform='android',native=true,legacy=false,broken=false,offline=false,policy=manifest}={}){
+            const ctx=await browser.newContext({...devices['Pixel 7'],serviceWorkers:'block'});
+            try{
+              const page=await ctx.newPage();
+              const errors=[];
+              page.on('pageerror',e=>errors.push(e.message));
+              await page.addInitScript(({version,platform,native,legacy,broken})=>{
+                window.Capacitor={getPlatform:()=>platform,isNativePlatform:()=>native,isPluginAvailable:name=>name==='App'&&!legacy,Plugins:legacy?{}:{App:{getInfo:async()=>{if(broken)throw Error('Synthetic failure');return {id:'com.smss.examportal',build:String(version)}}}}};
+              },{version,platform,native,legacy,broken});
+              let requests=0;
+              await page.route('**/*',async route=>{
+                const u=new URL(route.request().url());
+                if(u.origin!==origin||route.request().method()!=='GET')return route.abort();
+                if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><html><body><main>Fictional portal</main><script type="module">import {checkAndroidUpdate} from "/android-update-notice.mjs";await checkAndroidUpdate();window.done=true;</script></body></html>'});
+                if(u.pathname==='/android-update-notice.mjs')return route.fulfill({contentType:'text/javascript',body:code});
+                if(u.pathname==='/android-update.json'){requests++;return offline?route.abort():route.fulfill({contentType:'application/json',body:JSON.stringify(policy)});}
+                return route.abort();
+              });
+              await page.goto(origin+'/');
+              await page.waitForFunction(()=>window.done===true);
+              const dialog=page.locator('#smssAndroidUpdateNotice');
+              const shouldShow=native&&platform==='android'&&!offline&&!broken&&policy.enabled&&(legacy?policy.allowVerifiedLegacy:version<policy.versionCode);
+              assert.equal(await dialog.count(),shouldShow?1:0);
+              if(shouldShow){
+                assert(await dialog.isVisible());
+                assert.equal(await dialog.locator('a').getAttribute('href'),url);
+                assert.equal(await dialog.locator('button').count(),legacy||!policy.required?1:0);
+                if(legacy||!policy.required){await dialog.getByText('Later',{exact:true}).click();assert.equal(await dialog.isVisible(),false);}
+                else {await page.keyboard.press('Escape');assert(await dialog.isVisible());}
+                assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+                // Rechecking in one session must not stack dialogs.
+                await page.evaluate(async()=>{const m=await import('/android-update-notice.mjs');await m.checkAndroidUpdate();});
+                assert.equal(await dialog.count(),1);
+              }
+              if(!native||platform!=='android')assert.equal(requests,0);
+              assert.deepEqual(errors,[]);
+            }finally{await ctx.close();}
+          }
+          try{
+            await check();
+            await check({version:10010});
+            await check({version:10011});
+            await check({legacy:true});
+            await check({legacy:true,policy:{...manifest,allowVerifiedLegacy:false}});
+            await check({policy:{...manifest,required:false}});
+            await check({policy:{...manifest,enabled:false}});
+            await check({offline:true});
+            await check({broken:true});
+            await check({platform:'ios'});
+            await check({native:false});
+            console.log('PASS: actual dialog visible on fictional older Android; correct official link, optional legacy prompt, no duplicate, no repeat on current build, offline and iOS/PWA safe. No real network or installation.');
+          }finally{await browser.close();}
+          NODE
