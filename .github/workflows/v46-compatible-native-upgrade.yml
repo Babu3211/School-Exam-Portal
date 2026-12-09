@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/v46-compatible-native-upgrade.yml'
       - 'mobile-iemis-connector/android/patch-compatible-upgrade.mjs'
+      - 'android-app/package.json'
   workflow_dispatch:
 permissions:
   contents: read
@@ -153,6 +154,7 @@ jobs:
             unzip -p "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk" "assets/smss-iemis-$name.js" | cmp - "app/src/main/assets/smss-iemis-$name.js"
           done
           unzip -p "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk" assets/capacitor.config.json | node -e "const c=JSON.parse(require('fs').readFileSync(0,'utf8'));if(c.appId!=='com.smss.examportal'||c.server.url!=='https://exam-portal-smss-95016.web.app/'||JSON.stringify(c.server.allowNavigation)!==JSON.stringify(['exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app']))process.exit(1)"
+          unzip -p "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk" assets/capacitor.plugins.json | node -e "const p=JSON.parse(require('fs').readFileSync(0,'utf8'));if(!p.some(x=>x.classpath==='com.capacitorjs.plugins.app.AppPlugin'))process.exit(1)"
           cd "$GITHUB_WORKSPACE"
           node mobile-iemis-connector/android/verify-apk-upgrade.mjs "$RUNNER_TEMP/old-smss.apk" "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk"
           echo 'Signing continuity verified against pinned official release. Production home remains the default; explicit QA shortcut runtime is NOT yet verified. No public release, Hosting deployment or real-data modification. Physical device upgrade and authorization remain required.' >> "$GITHUB_STEP_SUMMARY"
