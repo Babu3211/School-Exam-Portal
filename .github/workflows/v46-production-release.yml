@@ -86,7 +86,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/hosting-preflight"
           "$RUNNER_TEMP/hosting-preflight/bin/pip" -q install google-auth requests
           "$RUNNER_TEMP/hosting-preflight/bin/python" - <<'PY'
-          import json, os, re
+          import json, os
           from google.oauth2 import service_account
           from google.auth.transport.requests import AuthorizedSession
           info=json.loads(os.environ["HOSTING_SERVICE_ACCOUNT"])
@@ -97,7 +97,7 @@ jobs:
           response=session.get(root+"sites/exam-portal-smss-95016/channels/live",timeout=30)
           response.raise_for_status()
           version=response.json()["release"]["version"]["name"]
-          assert re.fullmatch(r"sites/exam-portal-smss-95016/versions/1243fc[a-fA-F0-9]*",version), "Current Hosting version changed; stop and re-review rollback"
+          assert version == "sites/exam-portal-smss-95016/versions/316a720c841243fc", "Current Hosting version changed; stop and re-review rollback"
           response=session.get(root+version,timeout=30)
           response.raise_for_status()
           assert response.json()["status"]=="FINALIZED", "Rollback version is not finalized"
