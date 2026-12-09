@@ -1,0 +1,95 @@
+name: V46 exact merged release preflight and role preview (no live deploy)
+on:
+  push:
+    branches: [qa/v46-native-combined-acceptance]
+    paths: ['.github/workflows/native-10101-merged-preflight.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: v46-10101-role-preview
+  cancel-in-progress: false
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dc6af3c5a8c5fc6d187404979e16c200df8d42f8
+          persist-credentials: false
+      - name: Verify pinned release and prior CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = dc6af3c5a8c5fc6d187404979e16c200df8d42f8
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = dc6af3c5a8c5fc6d187404979e16c200df8d42f8
+          for id in 48290654181 48290654255 48290654555 48290654104 48290654305 48290654140 48290654136 48290654595 48290654675 48293172988; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq .conclusion | grep -Fx success
+          done
+          node -e 'if(require("./android-update.json").enabled!==false)process.exit(1)'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm install --no-package-lock --no-audit --no-fund
+      - name: Run exact existing production regression gate in isolation
+        run: |
+          set -euo pipefail
+          node scripts/check-inline-js.mjs
+          node scripts/check-v44-requirements.mjs
+          npm run test:v46-preservation
+          npm run test:viewer
+          npm run test:rules
+          npm run test:pwa
+          npm run test:question-paper
+          node scripts/test-v46-user-activity-security.mjs
+          node scripts/test-v46-viewer-class-exam-readonly.mjs
+          node scripts/test-v46-english-exam-term-options.mjs
+          node scripts/test-v46-idle-logout-behavior.mjs
+          node scripts/test-v45-final-integration.mjs
+          npm run test:v45
+          npm run test:iemis-transfer
+      - name: Verify no source or rules changes
+        run: |
+          git diff --exit-code
+          test "$(git rev-parse HEAD)" = dc6af3c5a8c5fc6d187404979e16c200df8d42f8
+          echo 'Exact merged source passed preflight. Real role smoke evidence and accepted backup still required; no production release authorization inferred.' >> "$GITHUB_STEP_SUMMARY"
+  role-preview:
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dc6af3c5a8c5fc6d187404979e16c200df8d42f8
+          persist-credentials: false
+      - name: Deploy temporary non-live Hosting channel only
+        id: preview
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          projectId: exam-portal-smss-95016
+          channelId: v46-10101-role-preview
+          expires: 7d
+          entryPoint: .
+      - name: Verify served exact merged source
+        env:
+          PREVIEW: ${{ steps.preview.outputs.details_url }}
+        run: |
+          set -euo pipefail
+          [[ "$PREVIEW" == https://exam-portal-smss-95016--v46-10101-role-preview-*.web.app ]]
+          for file in index.html sw.js android-update.json android-update-notice.mjs iemis-inline-importer.js iemis-direct-saved-marks.js iemis-direct-attendance.js mobile-iemis-connector/portal-entry.mjs mobile-iemis-connector/preview.mjs; do
+            resource="$file"
+            if [ "$file" = index.html ]; then resource=''; fi
+            tmp=$(mktemp)
+            curl -fsSL --retry 5 -H 'Cache-Control: no-cache' "$PREVIEW/$resource?sha=dc6af3c5a8c5fc6d187404979e16c200df8d42f8" -o "$tmp"
+            cmp "$file" "$tmp"
+            rm "$tmp"
+          done
+          echo "Role preview: $PREVIEW" >> "$GITHUB_STEP_SUMMARY"
+          echo 'Read-only authenticated role smoke tests only. This preview connects to existing Firebase data; do not save/publish/edit/restore. Production-origin native mobile Fill intentionally disabled here. No live Hosting, rules, APK publication, or production data changes.' >> "$GITHUB_STEP_SUMMARY"
