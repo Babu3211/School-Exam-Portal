@@ -1,0 +1,141 @@
+name: Exact signed native IEMIS acceptance preview
+on:
+  push:
+    branches: [qa/v46-native-combined-acceptance]
+    paths:
+      - '.github/workflows/native-combined-acceptance.yml'
+      - 'index.html'
+      - 'sw.js'
+      - 'mobile-iemis-connector/portal-entry.mjs'
+      - 'mobile-iemis-connector/capture-review.mjs'
+      - 'mobile-iemis-connector/mobile-fill-handoff.mjs'
+permissions:
+  contents: read
+jobs:
+  package-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact signed APK source
+        run: |
+          git diff --exit-code 89d8f2b9970529d4c0327aef92c7c49eec1a22c7 -- . ':!.github/workflows/native-combined-acceptance.yml'
+      - name: Verify production configuration and existing data providers unchanged
+        run: |
+          set -euo pipefail
+          git diff --exit-code 23a41b7f3aab7d5529b71721208a2b8f2cd484f7 -- firestore.rules firebase.json android-app/capacitor.config.json iemis-direct-saved-marks.js iemis-direct-attendance.js iemis-importer iemis-inline-importer.js
+          echo '2ce868cb7539883c004f7de568a1468df60938ead5f15acdf6e67bab437bc893  downloads/SMSS-IEMIS-V46-Inline-Preview-v1.7.0.zip' | sha256sum -c -
+      - run: npm install --no-package-lock --no-audit --no-fund
+      - run: node scripts/check-inline-js.mjs
+      - run: node scripts/test-iemis-inline-importer.mjs
+      - run: node scripts/test-mobile-portal-entry.mjs
+      - run: node scripts/test-mobile-native-fill.mjs
+      - run: node scripts/test-v46-native-fill-candidate.mjs
+      - name: Rebuild and verify the existing Desktop V1.7.1 QA package
+        run: |
+          set -euo pipefail
+          python scripts/build-v46-native-fill-candidate.py "$RUNNER_TEMP/native-fill-qa"
+          node --check "$RUNNER_TEMP/native-fill-qa/iemis-importer/content.js"
+          node --check "$RUNNER_TEMP/native-fill-qa/iemis-importer/bridge.js"
+          node --check "$RUNNER_TEMP/native-fill-qa/iemis-importer/portal-relay.js"
+          node scripts/test-v46-portal-handoff-e2e.mjs "$RUNNER_TEMP/native-fill-qa"
+          (cd "$RUNNER_TEMP/native-fill-qa" && zip -qr "$RUNNER_TEMP/desktop-qa.zip" iemis-importer)
+          python - "$RUNNER_TEMP/desktop-qa.zip" <<'PY'
+          import json,sys,zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              m=json.loads(z.read('iemis-importer/manifest.json'))
+              assert m['version']=='1.7.1'
+              assert set(m['host_permissions'])=={'https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app/*','https://emis.cehrd.gov.np/*'}
+              assert set(m['permissions'])=={'scripting','storage'}
+          PY
+      - name: Prepare verified preview web delta and checksums only
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/combined-preview"
+          mkdir -p "$out/downloads"
+          for file in index.html sw.js iemis-inline-importer.js iemis-direct-saved-marks.js iemis-direct-attendance.js mobile-iemis-connector/portal-entry.mjs mobile-iemis-connector/portal-session.mjs mobile-iemis-connector/manual-workbook.mjs mobile-iemis-connector/preview.mjs mobile-iemis-connector/capture-review.mjs mobile-iemis-connector/mobile-fill-handoff.mjs mobile-iemis-connector/fill-handoff.mjs downloads/SMSS-IEMIS-V46-Inline-Preview-v1.7.0.zip; do
+            install -D "$file" "$out/$file"
+            cmp "$file" "$out/$file"
+          done
+          cp "$RUNNER_TEMP/desktop-qa.zip" "$out/downloads/SMSS-IEMIS-V46-Fill-QA-v1.7.1.zip"
+          grep -Fq 'downloads/SMSS-IEMIS-V46-Fill-QA-v1.7.1.zip' "$out/index.html"
+          grep -Fq 'mountNativeCaptureReview(root' "$out/index.html"
+          grep -Fq 'mobile-fill-handoff.mjs' "$out/sw.js"
+          printf '%s\n' "$GITHUB_SHA" > "$out/SOURCE-COMMIT.txt"
+          printf '%s\n' 'QA web delta only: not a full hosting tree, not production, not a signed APK. Do not deploy without complete runtime acceptance and separate release checks.' > "$out/NOT-A-RELEASE.txt"
+          (cd "$out" && find . -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/preview-checksums.txt")
+          mv "$RUNNER_TEMP/preview-checksums.txt" "$out/SHA256SUMS"
+          (cd "$out" && sha256sum -c SHA256SUMS)
+          echo 'Combined web delta and both desktop ZIPs assembled offline; production config, data providers and source extension unchanged. No Hosting deployment, credentials, real student records, or APK publication.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SMSS-V46-COMBINED-PREVIEW-WEB-DELTA-NOT-RELEASED
+          path: ${{ runner.temp }}/combined-preview/
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy-combined-test-preview:
+    name: Update ONLY existing IEMIS QA Hosting channel
+    needs: package-preview
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/v46-native-combined-acceptance' && contains(github.event.head_commit.message, '[mobile-qa-preview]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: smss-v46-iemis-direct-preview
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SMSS-V46-COMBINED-PREVIEW-WEB-DELTA-NOT-RELEASED
+          path: ${{ runner.temp }}/combined-preview
+      - name: Verify tested source and restore both Desktop download packages
+        run: |
+          set -euo pipefail
+          git diff --exit-code 89d8f2b9970529d4c0327aef92c7c49eec1a22c7 -- index.html sw.js iemis-inline-importer.js iemis-importer iemis-direct-saved-marks.js iemis-direct-attendance.js firestore.rules firebase.json android-app mobile-iemis-connector/android mobile-iemis-connector/build-mobile-writer.mjs mobile-iemis-connector/build-mobile-refresh.mjs mobile-iemis-connector/build-reader.mjs mobile-iemis-connector/dom-load-observer.mjs mobile-iemis-connector/native-fill-candidate.js mobile-iemis-connector/fill-handoff.mjs mobile-iemis-connector/mobile-fill-handoff.mjs mobile-iemis-connector/portal-entry.mjs mobile-iemis-connector/portal-session.mjs mobile-iemis-connector/manual-workbook.mjs mobile-iemis-connector/capture-review.mjs mobile-iemis-connector/preview.mjs
+          out="$RUNNER_TEMP/combined-preview"
+          test "$(cat "$out/SOURCE-COMMIT.txt")" = "$GITHUB_SHA"
+          (cd "$out" && sha256sum -c SHA256SUMS)
+          for file in index.html sw.js iemis-inline-importer.js iemis-direct-saved-marks.js iemis-direct-attendance.js mobile-iemis-connector/portal-entry.mjs mobile-iemis-connector/portal-session.mjs mobile-iemis-connector/manual-workbook.mjs mobile-iemis-connector/preview.mjs mobile-iemis-connector/capture-review.mjs mobile-iemis-connector/mobile-fill-handoff.mjs mobile-iemis-connector/fill-handoff.mjs downloads/SMSS-IEMIS-V46-Inline-Preview-v1.7.0.zip; do
+            cmp "$file" "$out/$file"
+          done
+          cp "$out/downloads/SMSS-IEMIS-V46-Fill-QA-v1.7.1.zip" downloads/
+          echo 'Signed native APK run 48205426492 and in-place upgrade run 48207943891 at pinned source. Test Hosting only; real form acceptance remains required.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Deploy existing test Hosting only
+        id: preview
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          projectId: exam-portal-smss-95016
+          channelId: iemis-direct-v46
+          expires: 7d
+          entryPoint: .
+      - name: Verify served bytes at exact QA origin
+        env:
+          DEPLOYED_URL: ${{ steps.preview.outputs.details_url }}
+        run: |
+          set -euo pipefail
+          expected='https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app'
+          test "${DEPLOYED_URL%/}" = "$expected"
+          for file in index.html sw.js iemis-inline-importer.js iemis-direct-saved-marks.js iemis-direct-attendance.js mobile-iemis-connector/portal-entry.mjs mobile-iemis-connector/portal-session.mjs mobile-iemis-connector/manual-workbook.mjs mobile-iemis-connector/preview.mjs mobile-iemis-connector/capture-review.mjs mobile-iemis-connector/mobile-fill-handoff.mjs mobile-iemis-connector/fill-handoff.mjs downloads/SMSS-IEMIS-V46-Inline-Preview-v1.7.0.zip downloads/SMSS-IEMIS-V46-Fill-QA-v1.7.1.zip; do
+            resource="$file"
+            if [ "$file" = index.html ]; then resource=''; fi
+            served="$(mktemp)"
+            matched=false
+            for attempt in 1 2 3 4 5 6; do
+              if curl -fsSL --max-time 20 -H 'Cache-Control: no-cache' "$expected/$resource?build=$GITHUB_SHA&attempt=$attempt" -o "$served" && cmp -s "$file" "$served"; then matched=true; break; fi
+              sleep 5
+            done
+            rm -f "$served"
+            test "$matched" = true
+          done
+          echo 'Combined QA Hosting verified. No live Hosting, Firestore rules, real marks, automatic Save or official APK update. Native Android acceptance still requires authorized device and official login. iOS native Fill remains unavailable.' >> "$GITHUB_STEP_SUMMARY"
