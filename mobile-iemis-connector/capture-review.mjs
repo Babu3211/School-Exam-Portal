@@ -28,7 +28,14 @@ export async function reviewCapturedForm({T,grid,session,owner,readSaved,examTer
    if(full&&!target.cells[change.row][full.index].unavailable)rows[change.row][full.index]=change.value*4;
   }
  }
- return {mode:target.mode,examTerm:request.examTerm,context:target.context,columns:target.columns,rows,changes:plan.changes,conversions:plan.conversions,matchedStudents:plan.students,snapshotOnly:true,canWrite:false};
+ const byId=new Map(source.rows.map(row=>[T.clean(row[2]),row]));
+ const columnKey=c=>T.subjectKey(c.subject)+'|'+T.componentKey(c.label);
+ const byColumn=new Map(source.columns.map(c=>[columnKey(c),c.index]));
+ const sourceValues=target.rows.map(row=>target.columns.map(c=>{
+  const saved=byId.get(T.clean(row[2])),index=byColumn.get(columnKey(c));
+  return saved&&index!==undefined?saved[index]??null:null;
+ }));
+ return {mode:target.mode,examTerm:request.examTerm,context:target.context,columns:target.columns,rows,originalRows:target.rows,sourceValues,changes:plan.changes,conversions:plan.conversions,matchedStudents:plan.students,snapshotOnly:true,canWrite:false};
 }
 // Keep the live pilot marks-only until special-form Load controls have
 // been verified on an authorized device. The shared review is testable now.
@@ -47,10 +54,10 @@ export function mountNativeCaptureReview(root,{T,authorized,user,session,readSav
  const consentLabel=create('label',' I am authorized to review and, on a supported test app, fill this school’s IEMIS marks.');consentLabel.prepend(consent);
  const replace=create('input');replace.type='checkbox';const replaceLabel=create('label',' Allow replacing existing marks in the reviewed Fill');replaceLabel.prepend(replace);
  const btn=t=>{const b=create('button',t);b.type='button';b.className='btn';b.style.minHeight='44px';return b;};
- const capture=btn('Read IEMIS Marks & Fetch SMSS'),test=btn('Test Fill (Snapshot Only)'),clear=btn('Clear Review'),send=btn('Send to IEMIS');
+ const capture=btn('Read IEMIS Marks & Fetch SMSS'),test=btn('Test Fill (Snapshot Only)'),clear=btn('Clear Review'),send=btn('Fill IEMIS');
  send.disabled=true;send.title='Native QA Fill requires a supported app and explicit confirmation; Save is manual.';
  const status=create('p','Login manually in IEMIS, open Marks, Prepare Read, press the official Load and review.');status.setAttribute('role','status');
- const output=create('div');output.style.cssText='overflow:auto;max-height:50vh';
+ const output=create('div');output.style.cssText='overflow:auto;max-height:50vh;max-width:100%;min-width:0;touch-action:pan-x pan-y;overscroll-behavior-x:contain;';
  section.append(create('h3','Native Marks Review — Pilot'),create('p','Class 1–10 Marks review. Native QA app may offer Send after review; official Login and fresh Load required. Attendance and separate Class 5 Final native Fill remain disabled. Save is manual.'),consentLabel,replaceLabel,capture,test,clear,send,status,output);root.append(section);
  let disposed=false,busy=false,generation=0,review=null,nativeCapturePending=false,fillEnabled=false;
  const alive=()=>!disposed&&section.isConnected&&authorized()&&user()===ownerUser;
@@ -59,9 +66,29 @@ export function mountNativeCaptureReview(root,{T,authorized,user,session,readSav
  const say=t=>{if(alive())status.textContent=String(t).slice(0,300);};
  const run=fn=>async()=>{if(!alive()||busy)return;busy=true;controls();try{await fn();}catch(e){reset();say(e.message||e);}finally{busy=false;if(alive())controls();}};
  const draw=result=>{
-  const table=create('table'),head=table.createTHead().insertRow();for(const t of [...T.identity,...result.columns.map(c=>c.subject+' / '+c.label)])head.append(create('th',t));
-  const body=table.createTBody();for(const row of result.rows){const tr=body.insertRow();for(const v of row)tr.append(create('td',String(v??'')));}
-  output.replaceChildren(create('p',result.matchedStudents+' matched • '+result.changes.length+' proposed cells'),table);
+  const table=create('table');table.style.cssText='width:max-content;min-width:100%;border-collapse:collapse;white-space:nowrap;';
+  const head=table.createTHead().insertRow();for(const t of [...T.identity,...result.columns.map(c=>c.subject+' / '+c.label)]){const th=create('th',t);th.style.cssText='white-space:nowrap;padding:8px;';head.append(th);}
+  const changed=new Set(result.changes.map(c=>c.row+':'+c.column));
+  const columnsByIndex=new Map(result.columns.map((c,i)=>[c.index,i]));
+  const body=table.createTBody();for(const [ri,row] of result.rows.entries()){
+   const tr=body.insertRow();for(const [ci,v] of row.entries()){
+    const cell=create('td');cell.style.cssText='padding:6px 8px;white-space:nowrap;';
+    if(ci<4){cell.textContent=String(v??'');}
+    else {
+     const col=columnsByIndex.get(ci),saved=result.sourceValues[ri]?.[col],original=result.originalRows[ri]?.[ci];
+     const proposed=changed.has(ri+':'+ci)||String(v??'')!==String(original??'');
+     const value=create('strong',String(v??'—'));cell.append(value);
+     if(proposed){cell.style.backgroundColor='#e5f2ff';value.style.color='#174d85';}
+     const small=create('small','SMSS: '+String(saved??'—')+' · IEMIS: '+String(original??'—'));
+     small.style.cssText='display:block;font-size:11px;color:#536c82;';cell.append(small);
+    }
+    tr.append(cell);
+   }
+  }
+  const summary=create('p',result.matchedStudents+' matched • '+result.changes.length+' proposed cells • '+result.context.className+' / '+result.context.term);
+  const hint=create('p','Swipe left/right to see all subjects. Bold = proposed value; SMSS = saved source; IEMIS = current value. Blue cells will change; no automatic Save.');
+  hint.className='hint';
+  output.replaceChildren(summary,hint,table);
   if(result.conversions.length){const audit=create('ul');for(const c of result.conversions)audit.append(create('li',result.rows[c.row][1]+' — '+c.subject+' '+c.component+': '+c.before+'/'+c.from+' → '+c.after+'/'+c.to));output.append(audit);}
  };
  capture.onclick=run(async()=>{
@@ -79,7 +106,7 @@ export function mountNativeCaptureReview(root,{T,authorized,user,session,readSav
   const grid=structuredClone(reply.grid),replaceExisting=replace.checked;
   const result=await reviewCapturedMarks({T,grid,session,owner,readSaved,replaceExisting,guard});guard();
   review={grid,owner,replaceExisting,result};draw(result);
-  say('Reviewed snapshot ready. IEMIS मा Save भएको छैन।');
+  say('IEMIS Form Read र Saved SMSS Marks Fetch पूरा। सबै विषय Review गरी Fill IEMIS थिच्नुहोस्। Save भएको छैन।');
  });
  test.onclick=run(async()=>{
   const previous=review,version=generation;if(!previous)throw Error('पहिले Preview गर्नुहोस्।');
