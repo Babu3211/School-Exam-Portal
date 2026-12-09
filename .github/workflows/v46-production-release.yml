@@ -44,10 +44,10 @@ jobs:
           test "${#APPROVED_SHA}" -eq 40
           test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
           if [ "$BACKUP_MODE" = SCOPED-BACKUP-ACCEPTED ]; then
-            git fetch --no-tags --depth=1 origin dc6af3c5a8c5fc6d187404979e16c200df8d42f8
-            git diff --exit-code dc6af3c5a8c5fc6d187404979e16c200df8d42f8 HEAD -- . ':!.github/workflows/v46-production-release.yml' ':!.github/workflows/v45-final-integration-check.yml'
-            node -e 'if(require("./android-update.json").enabled!==false)process.exit(1)'
-            echo 'Owner accepted application-level scoped backup, not a full Firestore export. Hosting-only release pinned to PR #270 source. Rollback 1243fc must be accessible. Production environment approval remains mandatory.' >> "$GITHUB_STEP_SUMMARY"
+            git fetch --no-tags --depth=1 origin d77af519734a2d9648d511c02ee88677ae2618c3
+            git diff --exit-code d77af519734a2d9648d511c02ee88677ae2618c3 HEAD -- . ':!.github/workflows/v46-production-release.yml' ':!.github/workflows/v45-final-integration-check.yml'
+            node -e 'const m=require("./android-update.json");if(m.enabled!==false||m.required!==false)process.exit(1)'
+            echo 'Owner accepted application-level scoped backup, not a full Firestore export. Hosting-only release pinned to approved PR #291 merge source. Current rollback d28460d43b0521ef must be accessible. Production environment approval remains mandatory.' >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ "$RELEASE_MODE" = STAGE-V46-HOSTING ]; then
             echo 'STAGED HOSTING ONLY: real Teacher/Viewer smoke tests PENDING. Not a fully verified release. Keep APK update disabled. Owner must test roles immediately after deployment and roll back to the recorded version if any regression appears.' >> "$GITHUB_STEP_SUMMARY"
@@ -97,7 +97,7 @@ jobs:
           response=session.get(root+"sites/exam-portal-smss-95016/channels/live",timeout=30)
           response.raise_for_status()
           version=response.json()["release"]["version"]["name"]
-          assert version == "sites/exam-portal-smss-95016/versions/316a720c841243fc", "Current Hosting version changed; stop and re-review rollback"
+          assert version == "sites/exam-portal-smss-95016/versions/d28460d43b0521ef", "Current Hosting version changed; stop and re-review rollback"
           response=session.get(root+version,timeout=30)
           response.raise_for_status()
           assert response.json()["status"]=="FINALIZED", "Rollback version is not finalized"
@@ -118,18 +118,19 @@ jobs:
         run: |
           set -euo pipefail
           url=https://exam-portal-smss-95016.web.app
-          curl --fail --location --retry 5 --retry-delay 3 "$url/" -o /tmp/smss-v46-index.html
+          curl --fail --location --max-redirs 5 --retry 5 --retry-delay 3 -H 'Cache-Control: no-cache' "$url/?release=$GITHUB_SHA" -o /tmp/smss-v46-index.html
+          cmp index.html /tmp/smss-v46-index.html
           grep -Fq 'SMSS Exam Portal' /tmp/smss-v46-index.html
           grep -Fq 'initIdleLogout' /tmp/smss-v46-index.html
           grep -Fq 'subjectCatalogList' /tmp/smss-v46-index.html
           # Verify the native importer release itself as well as legacy features.
           if [ "$BACKUP_MODE" = SCOPED-BACKUP-ACCEPTED ]; then
             grep -Fq 'iemisImporterMenu' /tmp/smss-v46-index.html
-            for file in index.html sw.js android-update.json android-update-notice.mjs iemis-inline-importer.js iemis-direct-saved-marks.js iemis-direct-attendance.js mobile-iemis-connector/portal-entry.mjs mobile-iemis-connector/preview.mjs; do
+            for file in sw.js android-update.json android-update-notice.mjs iemis-inline-importer.js iemis-direct-saved-marks.js iemis-direct-attendance.js mobile-iemis-connector/portal-entry.mjs mobile-iemis-connector/preview.mjs mobile-iemis-connector/capture-review.mjs; do
               tmp=$(mktemp)
               ok=false
               for attempt in 1 2 3 4 5; do
-                if curl -fsSL -H 'Cache-Control: no-cache' "$url/$file?release=$GITHUB_SHA&attempt=$attempt" -o "$tmp" && cmp -s "$file" "$tmp"; then ok=true; break; fi
+                if curl -fsSL --max-redirs 5 -H 'Cache-Control: no-cache' "$url/$file?release=$GITHUB_SHA&attempt=$attempt" -o "$tmp" && cmp -s "$file" "$tmp"; then ok=true; break; fi
                 sleep 3
               done
               rm -f "$tmp"
@@ -144,7 +145,7 @@ jobs:
             file="${asset%%\?*}"
             ok=false
             for attempt in 1 2 3 4 5; do
-              if curl -fsSL -H 'Cache-Control: no-cache' "$url/$asset" -o "/tmp/live-$file" && cmp -s "$file" "/tmp/live-$file"; then ok=true; break; fi
+              if curl -fsSL --max-redirs 5 -H 'Cache-Control: no-cache' "$url/$asset" -o "/tmp/live-$file" && cmp -s "$file" "/tmp/live-$file"; then ok=true; break; fi
               sleep 3
             done
             test "$ok" = true

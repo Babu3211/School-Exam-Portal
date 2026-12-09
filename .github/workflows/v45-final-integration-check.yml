@@ -335,6 +335,15 @@ jobs:
             assert subprocess.check_output(['git','rev-parse','HEAD:index.html'],text=True).strip()=='85046cef6ef6ecdec92bd35873f04265533a257b'
             assert subprocess.check_output(['git','rev-parse','HEAD:sw.js'],text=True).strip()=='2366bc2af264831e91d94b69dd80564b98b28d32'
             allowed=expected
+          # Exact reviewed 10103 Hosting workflow-only correction; no app or data changes.
+          if os.environ.get('GITHUB_HEAD_REF')=='fix/v46-hosting-gate-10103':
+            expected={'.github/workflows/v46-production-release.yml','.github/workflows/v45-final-integration-check.yml'}
+            assert changed==expected, 'Unexpected 10103 Hosting correction scope'
+            assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='d77af519734a2d9648d511c02ee88677ae2618c3', 'Release source drift'
+            path='.github/workflows/v46-production-release.yml'
+            assert subprocess.check_output(['git','rev-parse','origin/main:'+path],text=True).strip()=='fa637867f328ec079e6496f85086cc05d4a6a8f2'
+            assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()=='381bf39c2fe9d80c79ac716983ce917af6bda91b'
+            allowed=expected
           unexpected=changed-allowed
           assert not unexpected, f'Unexpected changes to protected V44/IEMIS files: {sorted(unexpected)}'
           print('Approved dashboard and IEMIS source files remain protected.')
