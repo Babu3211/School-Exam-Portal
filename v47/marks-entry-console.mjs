@@ -1,3 +1,4 @@
+import {redirectBareAcademicPage} from './academic-workspace-route.mjs';
 import {marksInputSnapshot,guardMarksFilterChange} from './marks-workspace-leave-guard.mjs';
 import {mountV46GridWorkspace} from './v46-grid-workspace.mjs';
 import {listNebSubjectReferences,nebReferenceSettings,NEB_REFERENCE_URL} from './neb-upper-secondary-reference.mjs';
@@ -42,6 +43,7 @@ const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id),status=msg=>{if(active())$('message').textContent=msg};
 // Route hints only preselect an existing class option. All reads/writes still
 // verify the authenticated school's class, subject and term independently.
+if(!connection){$('schoolClass').value='1';$('term').value='1st';}
 if(typeof initialClass==='string'&&[...$('schoolClass').options].some(o=>o.value===initialClass))$('schoolClass').value=initialClass;
 let auth,authSdk,api,db,actor,schoolId,epoch=0,busy=false,studentsLoaded=false,subjectsLoaded=false,loadedStudentClass=null,loadedSubjectClass=null;
 let legacySettingsLoaded=false,primaryShortcutLoaded=false,legacyClassPreview=null;
@@ -868,4 +870,4 @@ dispose.hasPendingChanges=hasLocalMarkEdits;
 dispose.hasPendingOperation=()=>!!classMarkContext&&busy;
 return dispose;
 }
-if(location.pathname.endsWith('/marks-entry.html'))mountMarksEntry();
+if(location.pathname.endsWith('/marks-entry.html')&&!redirectBareAcademicPage())mountMarksEntry();
