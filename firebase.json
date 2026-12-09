@@ -28,6 +28,24 @@
     "trailingSlash": false,
     "headers": [
       {
+        "source": "/android-update.json",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-store, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/android-update-notice.mjs",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-store, must-revalidate"
+          }
+        ]
+      },
+      {
         "source": "/cdc-*.js",
         "headers": [
           {
