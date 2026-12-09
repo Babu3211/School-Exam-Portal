@@ -1,0 +1,69 @@
+name: Manual mobile hosted public boot smoke (no login)
+on:
+  push:
+    branches: [qa/v46-manual-mobile-release-candidate]
+    paths:
+      - '.github/workflows/manual-mobile-hosted-boot.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  hosted-boot:
+    if: github.ref == 'refs/heads/qa/v46-manual-mobile-release-candidate'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PREVIEW_URL: https://exam-portal-smss-95016--iemis-manual-v46-zk4ha8mu.web.app/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Test the exact public deployed application without authentication
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium,webkit,devices} from 'playwright';
+          const url=process.env.PREVIEW_URL;
+          assert.equal(new URL(url).origin,'https://exam-portal-smss-95016--iemis-manual-v46-zk4ha8mu.web.app');
+          const marker=await fetch(new URL('manual-preview-build.txt',url),{redirect:'error',signal:AbortSignal.timeout(20000)});
+          assert.equal(marker.status,200);
+          assert.equal((await marker.text()).trim(),'Manual Mobile Preview only; source 433a1dc4fad3352d92c68adc71e6f7a244c4577c');
+          for(const [engine,profile] of [[chromium,'Pixel 7'],[webkit,'iPhone 13']]){
+            const browser=await engine.launch();
+            try{
+              const context=await browser.newContext({...devices[profile],serviceWorkers:'block'});
+              // Fresh anonymous browser; never submit credentials or permit non-read HTTP methods.
+              await context.route('**/*',route=>{
+                const r=route.request(),u=new URL(r.url());
+                if(!['GET','HEAD'].includes(r.method()))return route.abort();
+                if(u.origin!==new URL(url).origin&&u.hostname!=='www.gstatic.com')return route.abort();
+                return route.continue();
+              });
+              const page=await context.newPage();
+              const errors=[];
+              page.on('pageerror',e=>errors.push(e.name));
+              const response=await page.goto(url,{waitUntil:'domcontentloaded',timeout:60000});
+              assert.equal(response.status(),200);
+              assert.equal(new URL(page.url()).origin,new URL(url).origin);
+              await page.waitForFunction(()=>typeof window.mountV46InlineImporter==='function',{},{timeout:45000});
+              const login=page.locator('#loginGate');
+              await login.waitFor({state:'visible'});
+              await page.locator('#loginEmail').fill('fictional@example.invalid');
+              await page.locator('#loginPassword').fill('fictional-not-submitted');
+              assert.equal(await page.locator('#loginEmail').inputValue(),'fictional@example.invalid');
+              assert.equal(await page.locator('#loginPassword').inputValue(),'fictional-not-submitted');
+              await page.locator('#loginEmail').fill('');
+              await page.locator('#loginPassword').fill('');
+              assert.equal(await page.locator('.app').isVisible(),false);
+              assert.equal(await page.locator('#mobileIemisRoot').count(),0);
+              assert.deepEqual(errors,[]);
+              console.log('PASS '+profile+': exact hosted build, full module startup, anonymous login inputs, authenticated shell hidden; no login or writes.');
+              await context.close();
+            }finally{await browser.close();}
+          }
+          JS
