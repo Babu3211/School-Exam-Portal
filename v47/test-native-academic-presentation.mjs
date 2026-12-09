@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {nativeAcademicRoute,NATIVE_ACADEMIC_ROUTES} from './native-academic-presentation.mjs';
+import {nativeAcademicRoute,NATIVE_ACADEMIC_ROUTES,dailyPresentationStyle,V46_DAILY_ROUTES,V46_LIST_ROUTES} from './native-academic-presentation.mjs';
 const source=readFileSync(new URL('./dashboard-console.mjs',import.meta.url),'utf8');
 const routeLine=source.split('\n').find(l=>l.startsWith('const NATIVE_ROUTES='));
 const routes=[...routeLine.matchAll(/\['\.\/([^']+)\.html',mount/g)].map(m=>m[1]);
@@ -10,3 +10,9 @@ for(const route of routes)assert.equal(nativeAcademicRoute('/'+route+'.html'),ro
 for(const route of ['/accounting/dashboard-preview.html','/accounting/salary-setup-preview.html','/admin.html','/index.html','/marks-entry.mjs'])assert.equal(nativeAcademicRoute(route),null);
 assert.match(source,/close\.mayLeave=\(\)=>disposeNative\?\.mayLeave\?\.\(\)!==false/);
 console.log('PASS all 23 native route coverage, finance excluded, native close guard retained');
+
+for(const route of V46_DAILY_ROUTES){assert.match(dailyPresentationStyle(route),/@media screen/);assert.match(dailyPresentationStyle(route),/min-height:44px;font-size:16px/);}
+for(const route of V46_LIST_ROUTES){assert.match(dailyPresentationStyle(route),/min-width:680px/);assert.match(dailyPresentationStyle(route),/overflow-x:auto/);}
+for(const route of ['mark-ledger','mark-entry-ledger','grade-ledger','grade-sheet','question-paper','accounting','salary-setup-preview'])assert.equal(dailyPresentationStyle(route),'');
+for(const route of ['marks-entry','primary-assessment','school-settings'])assert.doesNotMatch(dailyPresentationStyle(route),/min-width:680px/);
+console.log('PASS V46 daily presentation scope, readable lists, touch controls, no report or finance changes');
