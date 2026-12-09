@@ -99,3 +99,5 @@ jobs:
           console.log('READ ONLY. Monitoring counts are estimates, may lag or omit billing-related operations. Empty series are unknown, never zero. No API enablement, IAM, billing, database, or Hosting changes. No quota or production approval inferred.');
           if(!billingStatus.available||billingStatus.billingEnabled!==false||observed.some(w=>Object.values(w.metrics).some(m=>!m.available||m.observed===null)))process.exitCode=1;
           JS
+
+# 2026-12-09 release preflight: refresh existing GET-only billing and measured Firestore operation evidence for current V47 candidate. No quota authorization inferred; no API enablement, IAM, billing, document or Hosting change by this diagnostic.
