@@ -280,6 +280,19 @@ jobs:
               assert subprocess.check_output(['git','rev-parse','origin/main:'+path],text=True).strip()==before, 'Hotfix base changed: '+path
               assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==after, 'Hotfix source changed: '+path
             allowed=expected
+          # Proposed integrated native release: exact reviewed source tree and
+          # only these two test adjustments. All other branches remain unchanged.
+          # Production gates remain independent of this code-scope check.
+          if os.environ.get('GITHUB_HEAD_REF')=='release/v46-native-iemis-10101':
+            baseline='2a95258b32835c7ffe036a5d4bab225a2e2a02e7'
+            candidate='65ee8a15f322413f681f07429649c66778956c89'
+            assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()==baseline, 'Production base drift: re-review required'
+            subprocess.check_call(['git','fetch','--no-tags','--depth=1','origin',candidate])
+            reviewed=set(subprocess.check_output(['git','diff','--name-only',baseline,candidate],text=True).splitlines())
+            tests={'scripts/test-v45-ui.mjs','.github/workflows/v45-final-integration-check.yml'}
+            assert changed==reviewed|tests, 'Unexpected integrated native release scope'
+            subprocess.check_call(['git','diff','--exit-code',candidate,'HEAD','--','.',':!scripts/test-v45-ui.mjs',':!.github/workflows/v45-final-integration-check.yml'])
+            allowed=reviewed|tests
           unexpected=changed-allowed
           assert not unexpected, f'Unexpected changes to protected V44/IEMIS files: {sorted(unexpected)}'
           print('Approved dashboard and IEMIS source files remain protected.')

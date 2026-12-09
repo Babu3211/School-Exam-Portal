@@ -1,5 +1,17 @@
-const CACHE_NAME = 'smss-pwa-v141-question-export-fix-live';
+const CACHE_NAME = 'smss-pwa-v46-native-production-candidate';
 const APP_SHELL = [
+  './iemis-direct-attendance.js?v=20261208-mobile-calendar',
+  './iemis-direct-saved-marks.js?v=20261208-mobile-calendar',
+  './mobile-iemis-connector/fill-handoff.mjs',
+  './mobile-iemis-connector/fill-handoff.mjs?v=1',
+  './iemis-inline-importer.js',
+  './mobile-iemis-connector/preview.mjs',
+  './mobile-iemis-connector/mobile-fill-handoff.mjs',
+  './mobile-iemis-connector/capture-review.mjs?v=2',
+  './mobile-iemis-connector/manual-workbook.mjs?v=12',
+  './mobile-iemis-connector/portal-session.mjs?v=1',
+  './mobile-iemis-connector/portal-entry.mjs?v=17',
+  './iemis-inline-importer.js?v=171.qa1',
   './',
   './index.html',
   './iemis-ledger.js',

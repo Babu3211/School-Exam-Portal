@@ -6,7 +6,30 @@ const nav=html.match(/<nav class="nav" id="nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
 assert.ok(nav,'Sidebar navigation must exist');
 const expected=['⚡','🏫','🎓','📝','👩‍🏫','📈','⚙️'];
 const icons=[...nav.matchAll(/class="ico"[^>]*>(.*?)<\/span>/g)].map(m=>m[1]);
-assert.deepEqual(icons,expected,'V45 must retain V44 sidebar icon order');
+// Native IEMIS adds exactly one independent menu; the seven original icons and order remain mandatory.
+const importer=nav.match(/<details class="menu-group" id="iemisImporterMenu" style="display:none">[\s\S]*?<\/details>/g)||[];
+if(importer.length){
+ assert.equal(importer.length,1);
+ assert.deepEqual(icons,[...expected.slice(0,2),'🔗',...expected.slice(2)]);
+ const pages=[...importer[0].matchAll(/data-page="([^"]+)"/g)].map(m=>m[1]);
+ assert.deepEqual(pages,['iemis-mobile','iemis-importer']);
+ assert.ok(importer[0].includes('Marks Importer Mobile')&&importer[0].includes('Mark Importer Desktop'));
+ const code=html.match(/function rolePageAllowed\(page\)\{[\s\S]*?\n\}/)?.[0];
+ assert.ok(code,'Importer requires role authorization');
+ const allowed=(admin,active,origin,logged=true)=>new Function('auth','isAdmin','currentUserRole','location','roleHas',code+';return rolePageAllowed')({currentUser:logged?{}:null},()=>admin,{active},{origin},()=>!admin);
+ const live='https://exam-portal-smss-95016.web.app';
+ assert.equal(allowed(true,true,live)('iemis-mobile'),true);
+ assert.equal(allowed(true,true,live)('iemis-importer'),true);
+ for(const p of pages){
+  assert.equal(allowed(false,true,live)(p),false);
+  assert.equal(allowed(true,false,live)(p),false);
+  assert.equal(allowed(true,true,live,false)(p),false);
+ }
+ assert.equal(allowed(true,true,'https://example.invalid')('iemis-mobile'),false);
+}else{
+ assert.deepEqual(icons,expected,'V45 must retain V44 sidebar icon order');
+ assert.ok(!nav.includes('data-page="iemis-mobile"')&&!nav.includes('data-page="iemis-importer"'),'Unexpected standalone importer links');
+}
 for(const title of ['Home','School Profile','Student Record','Manage Exam','Teacher | Staff','Reports','Settings','Marks Entry(1-12)','Mark wise ledger','Grade wise ledger','Grade Sheet']){
  assert.ok(nav.includes(title),'Missing V44 menu label: '+title);
 }
