@@ -1722,6 +1722,17 @@ try{
    if(role==='viewer')await page.setViewportSize({width:375,height:812});
    if(role==='teacher')await db.doc('schools/'+school.sid+'/teacher_assignments/'+[school.sid,uid,'1','math'].join(':')).set({schoolId:school.sid,uid,classId:'1',subjectId:'math',active:true});
    await login(page,school.sid,uid);
+   assert.equal(await page.locator('#roleAcceptanceTest').isVisible(),role!=='school_admin');
+   if(role!=='school_admin'){
+    await page.locator('#roleAcceptanceRun').click();
+    await page.locator('#roleAcceptanceDownload:enabled').waitFor({state:'visible',timeout:45000});
+    const pending=page.waitForEvent('download');await page.locator('#roleAcceptanceDownload').click();
+    const file=await pending;assert.equal(file.suggestedFilename(),'V47-Role-Test.json');
+    const report=JSON.parse(await readFile(await file.path(),'utf8'));
+    assert.equal(report.role,role);assert.equal(report.finalRoleVerified,true);assert.equal(report.releaseCertified,false);assert.equal(report.readOnly,true);assert.equal(report.publicationAllowed,false);
+    assert.ok(report.rows.every(r=>r.status!=='FAIL'),JSON.stringify(report.rows));assert.ok(report.rows.some(r=>r.status==='NOT TESTED'));assert.ok(!JSON.stringify(report).includes(school.sid));assert.ok(!JSON.stringify(report).includes(uid));
+    console.log('PASS bounded read-only role report and JSON download: '+role);
+   }
    if(role==='school_admin'&&school.sid===schools[0].sid){
     // Direct menu href without a schoolId query, reproduced during live acceptance.
     for(const [route,host,ready] of [['marks-entry.html','#nativeMarksEntry','work'],['subjects.html','#nativeSubjectWorkspace','catalogWork'],['exams.html','#nativeExams','work'],['mark-entry-ledger.html','#nativeGradeReport','reportArea'],['mark-ledger.html','#nativeGradeReport','reportArea'],['grade-ledger.html','#nativeGradeReport','reportArea'],['grade-sheet.html','#nativeGradeReport','reportArea']]){
