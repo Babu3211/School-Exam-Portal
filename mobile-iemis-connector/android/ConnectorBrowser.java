@@ -140,6 +140,12 @@ public final class ConnectorBrowser {
             web.evaluateJavascript("(function(){const r=("+asset("smss-iemis-official-layout.js")+")(document);if(r){r.table.scrollIntoView({block:'start',inline:'nearest',behavior:'auto'});}else window.scrollTo(0,0);})()",null);
         }catch(Exception ignored){}
     }
+    public void enableWideMarks(){
+        if(site!=Site.IEMIS||!snapshot().ready||fillCall!=null)return;
+        try{
+            web.evaluateJavascript("(function(){const r=("+asset("smss-iemis-own-scroll.js")+")(document);if(!r)return false;r.table.scrollIntoView({block:'start',inline:'nearest',behavior:'auto'});return true;})()",null);
+        }catch(Exception ignored){}
+    }
     public void zoomMarks(boolean in){
         if(site!=Site.IEMIS||!snapshot().ready||fillCall!=null)return;
         if(in)web.zoomIn();else web.zoomOut();
@@ -156,7 +162,14 @@ public final class ConnectorBrowser {
         if(site!=Site.IEMIS||!snapshot().ready||direction==0)return;
         try{
             String script="("+asset("smss-iemis-official-scroll.js")+")(document,"+(direction<0?"-1":"1")+")";
-            web.evaluateJavascript(script,raw->{if(!"true".equals(raw)&&snapshot().ready&&fillCall==null)web.scrollBy(direction*Math.max(120,web.getWidth()*2/3),0);});
+            Snapshot before=snapshot();
+            web.evaluateJavascript(script,raw->{
+                if("true".equals(raw)||!unchanged(before)||fillCall!=null)return;
+                try{
+                    String fallback="(function(){const r=("+asset("smss-iemis-own-scroll.js")+")(document);if(!r)return false;return ("+asset("smss-iemis-official-scroll.js")+")(document,"+(direction<0?"-1":"1")+");})()";
+                    web.evaluateJavascript(fallback,ok->{if(!"true".equals(ok)&&unchanged(before)&&fillCall==null)web.scrollBy(direction*Math.max(120,web.getWidth()*2/3),0);});
+                }catch(Exception ignored){}
+            });
         }catch(Exception ignored){}
     }
     public WebView view() { return web; }
