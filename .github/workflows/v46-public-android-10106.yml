@@ -1,0 +1,84 @@
+name: V46 10106 optional public Android test release
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'PUBLIC-TEST-10106; real device acceptance pending, no force update'
+        required: true
+        type: string
+      expected_commit:
+        description: 'Exact approved main commit'
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: v46-public-android-10106
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirmation == 'PUBLIC-TEST-10106' }}
+    runs-on: ubuntu-24.04
+    environment: production
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify approved source and candidate equivalence
+        env:
+          APPROVED: ${{ inputs.expected_commit }}
+        run: |
+          set -euo pipefail
+          test "${#APPROVED}" -eq 40
+          test "$(git rev-parse HEAD)" = "$APPROVED"
+          git diff --exit-code 08fe4ff05101a3b293cd014d567ae4bc13af6a8b HEAD -- . ':!.github/workflows/v46-public-android-10106.yml' ':!.github/workflows/v45-final-integration-check.yml' ':!.github/workflows/v46-production-release.yml'
+          git diff --exit-code 8a632c598d2bb3d49ae8b8ac00f7dce5638f7cdd 08fe4ff05101a3b293cd014d567ae4bc13af6a8b -- .
+          node -e 'const m=require("./android-update.json");if(m.enabled!==false||m.required!==false)process.exit(1)'
+      - name: Verify matching public Hosting before APK publication
+        run: |
+          set -euo pipefail
+          url=https://exam-portal-smss-95016.web.app
+          curl -fsSL --max-redirs 5 --retry 3 -H 'Cache-Control: no-cache' "$url/?release=$GITHUB_SHA" -o "$RUNNER_TEMP/live-index.html"
+          cmp index.html "$RUNNER_TEMP/live-index.html"
+          for file in sw.js android-update.json mobile-iemis-connector/capture-review.mjs mobile-iemis-connector/portal-entry.mjs; do
+            curl -fsSL --max-redirs 5 --retry 3 -H 'Cache-Control: no-cache' "$url/$file?release=$GITHUB_SHA" -o "$RUNNER_TEMP/live-asset"
+            cmp "$file" "$RUNNER_TEMP/live-asset"
+          done
+      - name: Retrieve exact signed candidate and validate digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48457305716" | jq -e '.conclusion=="success" and .head_sha=="8a632c598d2bb3d49ae8b8ac00f7dce5638f7cdd"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16359598554" | jq -e '.expired==false and .workflow_run.id==48457305716 and .digest=="sha256:3c1f2dc1ff746ea1edcc754d20c65c91a3c47db0ef223fe1f210223bf79fbfab"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16359598554/zip" > "$RUNNER_TEMP/candidate.zip"
+          echo "3c1f2dc1ff746ea1edcc754d20c65c91a3c47db0ef223fe1f210223bf79fbfab  $RUNNER_TEMP/candidate.zip" | sha256sum -c -
+          unzip -p "$RUNNER_TEMP/candidate.zip" SMSS-Exam-Portal-CANDIDATE.apk > "$RUNNER_TEMP/SMSS-Exam-Portal.apk"
+          test -s "$RUNNER_TEMP/SMSS-Exam-Portal.apk"
+      - name: Verify Android upgrade identity and signer
+        run: |
+          set -euo pipefail
+          sdkmanager=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -1)
+          "$sdkmanager" "build-tools;35.0.0"
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          curl -fsSL --retry 3 https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.7/SMSS-Exam-Portal.apk -o "$RUNNER_TEMP/old.apk"
+          echo "6ee77917f1a821680ceb685cff61c2773f1c738b2277c7e0e35bf2a4752f7131  $RUNNER_TEMP/old.apk" | sha256sum -c -
+          node mobile-iemis-connector/android/verify-apk-upgrade.mjs "$RUNNER_TEMP/old.apk" "$RUNNER_TEMP/SMSS-Exam-Portal.apk"
+          curl -fsSL --retry 3 https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.105-beta/SMSS-Exam-Portal.apk -o "$RUNNER_TEMP/previous-beta.apk"
+          echo "c3e0fab8a6868acd28756f215cf8bc0822a31717bb2b9cc537b675f3d6ece563  $RUNNER_TEMP/previous-beta.apk" | sha256sum -c -
+          node mobile-iemis-connector/android/verify-apk-upgrade.mjs "$RUNNER_TEMP/previous-beta.apk" "$RUNNER_TEMP/SMSS-Exam-Portal.apk"
+          aapt dump badging "$RUNNER_TEMP/SMSS-Exam-Portal.apk" | grep -F "versionCode='10106'"
+          unzip -p "$RUNNER_TEMP/SMSS-Exam-Portal.apk" assets/capacitor.config.json | jq -e '.appId=="com.smss.examportal" and .server.url=="https://exam-portal-smss-95016.web.app/" and .server.cleartext==false and ((.server.allowNavigation//[])|length)==0' >/dev/null
+          cd "$RUNNER_TEMP"
+          sha256sum SMSS-Exam-Portal.apk > SHA256SUMS.txt
+      - name: Publish optional public test APK, not stable or forced update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create android-v1.0.106-beta "$RUNNER_TEMP/SMSS-Exam-Portal.apk" "$RUNNER_TEMP/SHA256SUMS.txt" --target "$GITHUB_SHA" --title "SMSS Exam Portal Android 1.0.106 — public test" --prerelease --latest=false --notes "Optional signed V46 test APK for Android. Official IEMIS form-first, one workspace login, no duplicate class or term selection; revised Load observation and saved SMSS review. Automated build and signing verified; physical device upgrade, real IEMIS read/fill and Save acceptance remain pending. Do not Save real marks without authorization. Stable release and automatic/forced update are unchanged. No data migration or Firestore writes."
