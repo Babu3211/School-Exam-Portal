@@ -23,3 +23,14 @@ assert.deepEqual(NATIVE_ACADEMIC_ROUTES.filter(route=>!V46_DAILY_ROUTES.includes
 assert.match(dailyPresentationStyle('teacher-draft-review'),/\.scroll,div/);
 assert.match(dailyPresentationStyle('school-admin'),/label:not\(#financeRolePanel \*\)/);
 console.log('PASS all 18 non-ledger academic workspaces; Question Paper, finance, teacher numeric grid sizing and print preserved');
+
+import {classifySaveLabel,setRevisionAction} from './save-control-presentation.mjs';
+const attrs=new Map();const action={textContent:'',title:'',disabled:true,getAttribute:key=>attrs.get(key)??null,setAttribute:(key,value)=>attrs.set(key,value)};
+for(const [revision,label] of [[null,'Save'],[0,'Save'],[1,'Update'],[2,'Update'],[null,'Save']]){
+ assert.equal(setRevisionAction(action,revision,'subject draft (not published)'),label);
+ assert.equal(action.textContent,label);assert.equal(action.title,label+' subject draft (not published)');assert.equal(attrs.get('aria-label'),action.title);assert.equal(action.disabled,true);
+ assert.equal(classifySaveLabel(label).save,true);
+}
+assert.deepEqual(classifySaveLabel('Update'),{save:true,shorten:false});
+assert.equal(classifySaveLabel('Save draft (not published)').shorten,false);
+console.log('PASS Save/Update persisted revision labels, accessible scope and disabled state');
