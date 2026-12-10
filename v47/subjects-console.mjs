@@ -1,3 +1,4 @@
+import {requestPermanentDeleteReview} from './delete-review-client.mjs';
 import {setRevisionAction} from './save-control-presentation.mjs';
 import {updateSchoolSubjectName} from './subject-name-edit.mjs';
 import {showProtectedRecordReview,clearProtectedRecordReview} from './native-academic-presentation.mjs';
@@ -96,7 +97,7 @@ async function loadCatalog(){
     edit.onclick=()=>{if(allowed()&&item.active===true)openEdit(item,klass);};
     if(item.creditHour===null&&item.active===true){const repairButton=document.createElement('button');repairButton.type='button';repairButton.textContent='Edit Credit Hour';repairButton.className='record-edit';repairButton.onclick=()=>{if(!allowed())return;const repair=$('repairWork');const disclosure=repair.closest('details');if(disclosure)disclosure.open=true;$('repairSubjectId').value=item.id;invalidateInspection();repair.scrollIntoView({block:'start'});$('repairCreditHour').focus();};cell.append(repairButton);}
     remove.type='button';remove.textContent='Delete review';remove.className='record-delete-review';
-    remove.onclick=()=>{if(!allowed())return;showProtectedRecordReview({root,anchor:$('catalogRows').closest('table').parentElement,operation:'Delete',recordLabel:item.name+' · Class '+klass,reason:'Subject Settings, विद्यार्थी/शिक्षक जिम्मेवारी, पुराना अङ्क र CDC अभिलेख नबिग्रने गरी हटाउने प्रक्रिया आवश्यक छ। सीधा Delete बन्द छ।'});};
+    remove.onclick=()=>{if(!allowed())return;showProtectedRecordReview({root,anchor:$('catalogRows').closest('table').parentElement,operation:'Delete',recordLabel:item.name+' · Class '+klass,reason:'Subject Settings, विद्यार्थी/शिक्षक जिम्मेवारी, पुराना अङ्क र CDC अभिलेख नबिग्रने गरी हटाउने प्रक्रिया आवश्यक छ। सीधा Delete बन्द छ।',loadImpact:signal=>requestPermanentDeleteReview({auth,schoolId:member.schoolId,kind:'subject',targetId:item.id,signal,assertCurrent:()=>{if(!allowed())throw Error('School or class changed')}})});};
     cell.append(edit,remove);row.append(cell);
    }
    $('catalogRows').append(row);

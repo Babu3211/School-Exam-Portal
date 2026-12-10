@@ -34,3 +34,17 @@ for(const [revision,label] of [[null,'Save'],[0,'Save'],[1,'Update'],[2,'Update'
 assert.deepEqual(classifySaveLabel('Update'),{save:true,shorten:false});
 assert.equal(classifySaveLabel('Save draft (not published)').shorten,false);
 console.log('PASS Save/Update persisted revision labels, accessible scope and disabled state');
+
+import {requestPermanentDeleteReview} from './delete-review-client.mjs';
+const reviewUser={uid:'admin1',getIdToken:async()=> 'synthetic-token'};
+const reviewResult={format:'smss-v47-delete-review-v1',schoolId:'300160001',kind:'student',targetId:'ram',counts:{student_record:1,individual_record_review:2},candidateCounts:{delete:3,replace:0},blockers:[{type:'production_delete_not_enabled'}],writeAuthorized:false,inventoryComplete:false,permanentDeletion:true};
+const reviewArgs={auth:{currentUser:reviewUser},schoolId:'300160001',kind:'student',targetId:'ram',assertCurrent:()=>{},fetcher:async(url,options)=>{
+ assert.equal(url,'/api/v47/delete/review');assert.equal(options.redirect,'error');assert.equal(options.headers.Authorization,'Bearer synthetic-token');
+ assert.deepEqual(JSON.parse(options.body),{schoolId:'300160001',kind:'student',targetId:'ram'});
+ return {ok:true,headers:{get:()=> 'application/json'},json:async()=>({result:reviewResult})};
+}};
+assert.deepEqual(await requestPermanentDeleteReview(reviewArgs),{counts:reviewResult.counts,candidateCounts:reviewResult.candidateCounts,writeAuthorized:false});
+for(const bad of [{...reviewResult,targetId:'sita'},{...reviewResult,writeAuthorized:true},{...reviewResult,inventoryComplete:true},{...reviewResult,counts:{student_record:-1}}])await assert.rejects(requestPermanentDeleteReview({...reviewArgs,fetcher:async()=>({ok:true,headers:{get:()=> 'application/json'},json:async()=>({result:bad})})}),/Unverified/);
+await assert.rejects(requestPermanentDeleteReview({...reviewArgs,fetcher:async()=>({ok:true,headers:{get:()=> 'text/html'}})}),/unavailable/);
+await assert.rejects(requestPermanentDeleteReview({...reviewArgs,assertCurrent:()=>{throw Error('School session changed')}}),/session changed/);
+console.log('PASS same-origin Delete review client: scope, HTML fallback, stale session and false write permission');

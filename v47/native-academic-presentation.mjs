@@ -45,7 +45,7 @@ export function addRecordFormButton({root,host,formId,focusId,label,id,allowed})
 // pretending a delete succeeded, changing the record, or issuing extra reads.
 export const PERMANENT_DELETE_WARNING='चेतावनी: चयन गरिएको अभिलेख र त्यससँग सम्बन्धित डाटा स्थायी रूपमा मेटिनेछन्। यो कार्य सामान्य रूपमा Undo गर्न मिल्दैन।';
 export function clearProtectedRecordReview(root){root.getElementById('protectedRecordReview')?.remove();}
-export function showProtectedRecordReview({root,anchor,operation,recordLabel,reason}){
+export function showProtectedRecordReview({root,anchor,operation,recordLabel,reason,loadImpact=null}){
  clearProtectedRecordReview(root);
  const doc=root.ownerDocument??root,box=doc.createElement('section'),heading=doc.createElement('h3'),body=doc.createElement('p'),close=doc.createElement('button');
  box.id='protectedRecordReview';box.setAttribute('role','region');box.setAttribute('aria-label',operation+' review');
@@ -55,6 +55,18 @@ export function showProtectedRecordReview({root,anchor,operation,recordLabel,rea
   const warning=doc.createElement('p');warning.className='permanent-delete-warning';warning.textContent=PERMANENT_DELETE_WARNING;
   const unavailable=doc.createElement('p');unavailable.textContent='स्थायी Delete अहिले सक्रिय छैन। सम्बन्धित अभिलेखको पूर्ण जाँच र सुरक्षित कार्यान्वयन प्रमाणित भएपछि मात्र Delete गर्न मिल्नेछ।';
   box.append(heading,warning,body,unavailable,close);
+  if(typeof loadImpact==='function'){
+   const impact=doc.createElement('p'),inspect=doc.createElement('button');
+   inspect.type='button';inspect.textContent='Check related records';impact.setAttribute('role','status');
+   let controller=null;close.onclick=()=>{controller?.abort();box.remove();};
+   inspect.onclick=async()=>{if(controller)return;controller=new AbortController();inspect.disabled=true;impact.textContent='सम्बन्धित अभिलेख जाँच हुँदैछ…';try{
+    const result=await loadImpact(controller.signal);
+    if(!box.isConnected||controller.signal.aborted)return;
+    const count=Object.values(result.counts).reduce((a,b)=>a+b,0);
+    impact.textContent='जाँचमा भेटिएका सम्बन्धित अभिलेख: '+count+(result.candidateCounts?' | मेटाउने प्रस्ताव: '+result.candidateCounts.delete+' | साझा अभिलेख सुधार: '+result.candidateCounts.replace:' | थप जाँच आवश्यक।')+'। यो पूर्ण Delete अनुमति होइन।';
+   }catch{if(box.isConnected&&!controller.signal.aborted)impact.textContent='सम्बन्धित अभिलेखको जाँच उपलब्ध भएन। कुनै डाटा मेटाइएको छैन।';}finally{controller=null;if(box.isConnected)inspect.disabled=false;}};
+   box.insertBefore(inspect,close);box.insertBefore(impact,close);
+  }
  }else box.append(heading,body,close);anchor.before(box);box.scrollIntoView({block:'nearest'});close.focus({preventScroll:true});
 }
 const styleText=`@media screen{
