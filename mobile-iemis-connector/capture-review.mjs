@@ -43,6 +43,20 @@ export async function reviewCapturedMarks(options){
  if(options.grid?.mode!=='marks')throw Error('Marks form snapshot required');
  return reviewCapturedForm(options);
 }
+// Native single-activity review uses the exact same saved-only and reviewed-plan gates.
+export async function prepareWorkspaceReview({T,grid,selection,session,readSaved,guard=()=>{}}){
+ guard();
+ const owner=await session();guard();
+ if(!same(owner,owner)||owner.id!==selection.sessionId||owner.schoolCode!==selection.schoolCode)throw Error('Admin session changed');
+ const target=validateTarget(T,structuredClone(grid));
+ if(T.classKey(target.context.className)!==selection.className)throw Error('Class mismatch');
+ requestFor(target,selection.term);
+ const result=await reviewCapturedMarks({T,grid,owner,session,readSaved,examTerm:selection.term,replaceExisting:selection.overwrite===true,guard});
+ guard();
+ const packet=result.changes.length?await prepareMobileFill({T,grid,owner,session,readSaved,review:result,overwrite:selection.overwrite===true,guard}):null;
+ guard();
+ return {result,handoff:packet?.handoff??null};
+}
 export function mountNativeCaptureReview(root,{T,authorized,user,session,readSaved,env=root?.ownerDocument?.defaultView}){
  const native=env?.Capacitor?.Plugins?.SmssIemisBrowser;
  if(!root||!authorized()||env?.location?.origin!==PREVIEW_ORIGIN||mobileCapability(env).kind!=='native-browser'||typeof native?.capture!=='function')return ()=>{};
@@ -62,7 +76,8 @@ export function mountNativeCaptureReview(root,{T,authorized,user,session,readSav
  const fields=create('div');fields.className='mobile-two';
  const field=(label,control)=>{const e=create('label',label);e.className='mobile-field';e.append(control);return e;};
  fields.append(field('Class',cls),field('Term',term));
- const actions=create('div');actions.className='mobile-two';actions.append(capture,fetch,test,send,clear);
+ const workspace=btn('Open IEMIS Marks Workspace');workspace.hidden=true;
+ const actions=create('div');actions.className='mobile-two';actions.append(workspace,capture,fetch,test,send,clear);
  const left=btn('← Left'),right=btn('Right →'),scroll=create('div');scroll.className='mobile-two';scroll.append(left,right);
  left.onclick=()=>output.scrollBy({left:-Math.max(120,output.clientWidth*.65),behavior:'smooth'});
  right.onclick=()=>output.scrollBy({left:Math.max(120,output.clientWidth*.65),behavior:'smooth'});
@@ -71,9 +86,9 @@ export function mountNativeCaptureReview(root,{T,authorized,user,session,readSav
  const output=create('div');output.style.cssText='overflow:auto;max-height:50vh;max-width:100%;min-width:0;touch-action:pan-x pan-y;overscroll-behavior-x:contain;';
  output.className='mobile-results';output.tabIndex=0;output.setAttribute('aria-label','IEMIS and SMSS marks grid');
  section.append(create('h3','IEMIS Marks Workspace'),create('p','Class 1–10 · 2083. Read IEMIS → Read SMSS → Compare → Fill IEMIS. Official Save is manual. Native Fill is still a device-test feature.'),fields,consentLabel,replaceLabel,actions,status,scroll,output);root.append(section);
- let disposed=false,busy=false,generation=0,review=null,captured=null,nativeCapturePending=false,fillEnabled=false;
+ let disposed=false,busy=false,generation=0,review=null,captured=null,nativeCapturePending=false,fillEnabled=false,workspaceEnabled=false;
  const alive=()=>!disposed&&section.isConnected&&authorized()&&user()===ownerUser;
- const controls=()=>{cls.disabled=term.disabled=busy;capture.disabled=busy||!consent.checked||!cls.value||!term.value;fetch.disabled=busy||!captured||!consent.checked;test.disabled=busy||!review;clear.disabled=busy;consent.disabled=busy;replace.disabled=busy;send.disabled=busy||!fillEnabled||!review?.result.changes.length||!consent.checked;left.disabled=right.disabled=!captured;};
+ const controls=()=>{workspace.disabled=busy||!workspaceEnabled||!consent.checked||!cls.value||!term.value;cls.disabled=term.disabled=busy;capture.disabled=busy||!consent.checked||!cls.value||!term.value;fetch.disabled=busy||!captured||!consent.checked;test.disabled=busy||!review;clear.disabled=busy;consent.disabled=busy;replace.disabled=busy;send.disabled=busy||!fillEnabled||!review?.result.changes.length||!consent.checked;left.disabled=right.disabled=!captured;};
  const reset=()=>{generation++;review=null;captured=null;output.replaceChildren();controls();};
  const say=t=>{if(alive())status.textContent=String(t).slice(0,300);};
  const run=fn=>async()=>{if(!alive()||busy)return;busy=true;controls();try{await fn();}catch(e){reset();say(e.message||e);}finally{busy=false;if(alive())controls();}};
@@ -103,6 +118,14 @@ export function mountNativeCaptureReview(root,{T,authorized,user,session,readSav
   output.replaceChildren(summary,hint,table);
   if(result.conversions.length){const audit=create('ul');for(const c of result.conversions)audit.append(create('li',result.rows[c.row][1]+' — '+c.subject+' '+c.component+': '+c.before+'/'+c.from+' → '+c.after+'/'+c.to));output.append(audit);}
  };
+ workspace.onclick=run(async()=>{
+  reset();if(!workspaceEnabled||!consent.checked)throw Error('Authorized workspace required');
+  const owner=await session();if(!same(owner,owner)||!alive())throw Error('Verified Admin required');
+  nativeCapturePending=true;
+  try{await native.openMarksWorkspace({sessionId:owner.id,schoolCode:owner.schoolCode,year:owner.year,className:cls.value,term:term.value,overwrite:replace.checked});}
+  finally{nativeCapturePending=false;}
+  reset();say('Native workspace बन्द भयो। SMSS बाट Save गरिएको छैन।');
+ });
  capture.onclick=run(async()=>{
   reset();if(!consent.checked)throw Error('Authorized review confirmation required');
   const version=generation,guard=()=>{if(!alive()||version!==generation)throw Error('Login वा Review परिवर्तन भयो।');};
@@ -152,6 +175,7 @@ export function mountNativeCaptureReview(root,{T,authorized,user,session,readSav
  consent.onchange=replace.onchange=cls.onchange=term.onchange=()=>{reset();say('कक्षा, Term र अनुमति मिलाई पुनः Read IEMIS Data गर्नुहोस्।');};
  clear.onclick=()=>{reset();consent.checked=false;replace.checked=false;controls();say('स्थानीय Review हटाइयो।');};
  controls();
+ if(typeof native.getWorkspaceCapability==='function'&&typeof native.openMarksWorkspace==='function')Promise.resolve().then(()=>native.getWorkspaceCapability()).then(r=>{if(alive()){workspaceEnabled=r?.enabled===true&&r?.qaOnly===true;workspace.hidden=!workspaceEnabled;controls();}}).catch(()=>{});
  if(canFill)Promise.resolve().then(()=>native.getFillCapability()).then(r=>{if(alive()){fillEnabled=r?.enabled===true&&r?.qaOnly===true;controls();}}).catch(()=>{});
  return ()=>{disposed=true;reset();d.removeEventListener('visibilitychange',onHide);env.removeEventListener?.('pagehide',reset);section.remove();};
 }
