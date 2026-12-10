@@ -1,0 +1,381 @@
+name: V46 Android Purple Indigo sample 5 theme 10115 signed candidate (not public)
+on:
+  push:
+    branches: [fix/v46-mobile-purple-theme-10115]
+    paths:
+      - '.github/workflows/v46-mobile-purple-theme-10115.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: v46-mobile-purple-theme-10115
+  cancel-in-progress: false
+jobs:
+  verify-signed-candidate:
+    if: github.ref == 'refs/heads/fix/v46-mobile-purple-theme-10115'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SMSS_MOBILE_PREVIEW_BUILD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify official wrapper target
+        run: |
+          node -e "const c=require('./android-app/capacitor.config.json');if(c.appId!=='com.smss.examportal'||c.server.url!=='https://exam-portal-smss-95016.web.app/'||c.server.cleartext!==false)process.exit(1)"
+      - name: Pin current live source and limit changes to native form navigation
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import subprocess
+          base="48baeb66e56933819d09399f798938103c5a911c"
+          expected={".github/workflows/v46-mobile-purple-theme-10115.yml","mobile-iemis-connector/android/IemisBrowserActivity.java","mobile-iemis-connector/android/MobileMarkGrid.java"}
+          changed=set(subprocess.check_output(["git","diff","--name-only",base,"HEAD"],text=True).splitlines())
+          assert changed==expected, changed
+          assert subprocess.check_output(['git','rev-parse','HEAD:mobile-iemis-connector/android/IemisBrowserActivity.java'],text=True).strip()=='43c2eb2e198fd1587e5ae1c2744ab558e9da78d7'
+          assert subprocess.check_output(['git','rev-parse','HEAD:mobile-iemis-connector/android/MobileMarkGrid.java'],text=True).strip()=='6bc4a53980965caaed3ddfcdb8eb444c476c22ae'
+          assert subprocess.check_output(['git','rev-parse','HEAD:mobile-iemis-connector/android/ConnectorBrowser.java'],text=True).strip()=='c3b686a02a86500aedf5e472ca8ab0691fb2ce1d'
+          PY
+          node -e 'const m=require("./android-update.json");if(m.enabled!==false||m.required!==false)process.exit(1)'
+          npm install --no-package-lock --no-audit --no-fund
+          node scripts/check-inline-js.mjs
+          npm run test:v46-preservation
+          npm run test:viewer
+          npm run test:pwa
+          npm run test:rules
+      - name: Exercise actual Java route and pause logic with isolated stub WebView
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          src=Path("mobile-iemis-connector/android/ConnectorBrowser.java").read_text()
+          def method(signature):
+              i=src.index(signature)
+              begin=src.index("{",i)
+              level=1
+              j=begin+1
+              while level:
+                  level+=(src[j]=="{")-(src[j]=="}")
+                  j+=1
+              return src[i:j]
+          parts=[method(s) for s in ["private void clearObservation()", "public void suspend()", "public void invalidate()", "public Snapshot snapshot()", "public void onPageFinished(", "public void onPageCommitVisible(", "public void doUpdateVisitedHistory("]]
+          body="\n".join(parts)
+          test='''public class NavigationFixture {
+            enum Site { IEMIS }
+            Site site=Site.IEMIS;
+            static boolean allowed(Site site,String u){return u!=null&&u.startsWith("https://emis.cehrd.gov.np/");}
+            static class WebView {String actual="";String getUrl(){return actual;}}
+            static class AsyncPageCall {boolean cancelled;void cancel(){cancelled=true;}}
+            static class Snapshot {final String url;final long generation;final boolean ready;Snapshot(String u,long g,boolean r){url=u;generation=g;ready=r;}}
+            WebView web=new WebView();long generation=0;boolean ready=false,failed=false;String url="",observerKey=null;AsyncPageCall fillCall;
+            void installMarksScrolling(){} // layout injection is tested separately
+            static void check(boolean b){if(!b)throw new AssertionError();}
+            public static void main(String[] args){
+              NavigationFixture n=new NavigationFixture();
+              String home="https://emis.cehrd.gov.np/", marks=home+"student-records/marks";
+              n.web.actual=home;check(!n.snapshot().ready);
+              n.onPageCommitVisible(n.web,home);check(n.snapshot().ready);
+              n.observerKey="old";long g=n.generation;n.web.actual=marks;
+              n.doUpdateVisitedHistory(n.web,marks,false);check(n.snapshot().ready&&n.generation>g&&n.observerKey==null);
+              n.observerKey="old";g=n.generation;n.web.actual=marks+"?term=1";
+              check(n.snapshot().ready&&n.generation>g&&n.observerKey==null);
+              n.observerKey="old";n.fillCall=new AsyncPageCall();AsyncPageCall pending=n.fillCall;g=n.generation;n.suspend();
+              check(n.snapshot().ready&&n.generation>g&&n.observerKey==null&&pending.cancelled);
+              n.invalidate();check(!n.snapshot().ready);
+              n.doUpdateVisitedHistory(n.web,n.web.actual,false);check(!n.snapshot().ready);
+              n.onPageFinished(n.web,n.web.actual);check(n.snapshot().ready);
+              n.web.actual="https://other.invalid/";check(!n.snapshot().ready);
+              n.invalidate();n.failed=true;n.web.actual=marks;n.onPageCommitVisible(n.web,marks);check(!n.snapshot().ready);
+              System.out.println("PASS official navigation, SPA route changes, stale observation invalidation, pause, pending operation cancellation and failed-origin guards (synthetic Java fixture)");
+            }
+          '''
+          Path("/tmp/NavigationFixture.java").write_text(test+body+"\n}")
+          activity=Path("mobile-iemis-connector/android/IemisBrowserActivity.java").read_text()
+          assert "browser.suspend()" in activity
+          assert activity.count("recoverWorkspaceRead(prepare)") >= 7
+          assert "workspaceBusy=true;workspaceFill.setEnabled(false)" in activity
+          method_start=activity.index("private void recoverWorkspaceRead(")
+          method_end=activity.index("private String readAsset(",method_start)
+          recovery=activity[method_start:method_end]
+          stub='''public class RecoveryFixture {
+            static class Button {boolean enabled,visible;void setEnabled(boolean b){enabled=b;}void setVisibility(int x){visible=true;}}
+            static class View {static final int VISIBLE=0;}
+            Button workspaceRead=new Button(),workspaceRecovery=new Button(),prepare=new Button();
+            boolean paused,authorized=true,direct=true,cleared,finishing,destroyed;
+            boolean workspaceAuthorized=true;
+            boolean direct(){return direct;}
+            boolean isFinishing(){return finishing;}
+            boolean isDestroyed(){return destroyed;}
+            void clearWorkspaceReview(){cleared=true;}
+            static void check(boolean b){if(!b)throw new AssertionError();}
+            public static void main(String[] args){
+              RecoveryFixture n=new RecoveryFixture();n.recoverWorkspaceRead(n.prepare);
+              check(n.cleared&&n.prepare.enabled&&n.workspaceRead.enabled&&n.workspaceRecovery.visible&&n.workspaceRecovery.enabled);
+              n=new RecoveryFixture();n.paused=true;n.recoverWorkspaceRead(n.prepare);
+              check(n.cleared&&!n.prepare.enabled&&!n.workspaceRead.enabled&&!n.workspaceRecovery.enabled);
+              n=new RecoveryFixture();n.workspaceAuthorized=false;n.recoverWorkspaceRead(n.prepare);
+              check(n.cleared&&!n.workspaceRead.enabled&&!n.workspaceRecovery.enabled);
+              n=new RecoveryFixture();n.destroyed=true;n.recoverWorkspaceRead(n.prepare);
+              check(n.cleared&&!n.prepare.enabled&&!n.workspaceRead.enabled);
+              System.out.println("PASS same-session recovery, stale review clear, paused/unauthorized/destroyed guards");
+            }
+          '''
+          Path("/tmp/RecoveryFixture.java").write_text(stub+recovery+"\n}")
+          PY
+          java /tmp/NavigationFixture.java
+          java /tmp/RecoveryFixture.java
+          node --check mobile-iemis-connector/capture-review.mjs
+          node scripts/test-v46-native-marks-workspace.mjs
+          node scripts/test-v46-mobile-selected-subject.mjs
+          node scripts/test-v46-mobile-attendance-read.mjs
+          node scripts/test-v46-mobile-attendance-compare.mjs
+          node scripts/test-v46-mobile-mark-grid-read.mjs
+          node scripts/test-v46-mobile-official-layout.mjs
+          node scripts/test-v46-mobile-scroll-edit-fetch.mjs
+      - name: Verify saved source comparison and horizontal review using fictional data
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {reviewCapturedMarks} from './mobile-iemis-connector/capture-review.mjs';
+          import './iemis-importer/transfer.js';
+          const T=globalThis.SmssIemisTransfer;
+          const context={schoolCode:'999990001',year:'2083',className:'6',term:'First Term',section:'All'};
+          const owner={id:'fictional',schoolCode:context.schoolCode,year:'2083',active:true,admin:true};
+          const columns=[{subject:'English',label:'Participation(10)',index:4},{subject:'Mathematics',label:'Participation(10)',index:5}];
+          const values=['1','Synthetic Student','12345','S1','',''];
+          const grid={mode:'marks',context,columns,rows:[values],cells:[values.map((value,i)=>({value,readonly:i<4,disabled:false,unavailable:false,max:i<4?null:10}))]};
+          const result=await reviewCapturedMarks({T,grid,owner,session:async()=>owner,readSaved:async req=>({format:'SMSS-IEMIS-DIRECT-1',savedOnly:true,mode:req.mode,examTerm:req.examTerm,grid:{context:req.context,columns,rows:[['1','Synthetic Student','12345','S1','7','8']]}})});
+          assert.equal(result.matchedStudents,1);
+          assert.deepEqual(result.sourceValues,[['7','8']]);
+          assert.deepEqual(result.originalRows,[values]);
+          assert.deepEqual(result.rows[0].slice(4).map(String),['7','8']);
+          assert.equal(result.changes.length,2);
+          assert.equal(result.canWrite,false);
+          console.log('PASS two-subject read-only current IEMIS / saved SMSS / proposed marks review');
+          JS
+      - name: Check release signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.SMSS_ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SMSS_ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SMSS_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SMSS_ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_B64" && test -n "$STORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD" || {
+            echo "::error::Configure all four SMSS_ANDROID signing secrets before publishing a public APK."
+            exit 1
+          }
+      - name: Install SDK platform
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+      - name: Generate Android project
+        working-directory: android-app
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+          node scripts/patch-relaunch-recovery.mjs
+          node ../mobile-iemis-connector/android/patch-preview.mjs patch
+      - name: Apply SMSS branded Android icon
+        working-directory: android-app/android
+        run: |
+          python3 -m pip install --user --quiet cairosvg pillow
+          python3 - <<'PY'
+          import io
+          from pathlib import Path
+          import cairosvg
+          from PIL import Image
+          source = Path("../../icon-book.svg")
+          assert source.is_file(), "SMSS icon source missing"
+          png = cairosvg.svg2png(url=str(source), output_width=1024, output_height=1024)
+          original = Image.open(io.BytesIO(png)).convert("RGBA")
+          res = Path("app/src/main/res")
+          for folder, size in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]:
+              target = res / folder
+              target.mkdir(parents=True, exist_ok=True)
+              icon = original.resize((size,size),Image.Resampling.LANCZOS)
+              for name in ("ic_launcher.png","ic_launcher_round.png","ic_launcher_foreground.png"):
+                  icon.save(target / name)
+          for path in (res / "mipmap-anydpi-v26").glob("ic_launcher*.xml"):
+              path.unlink()
+          print("SMSS branded icon applied to Android mipmap resources")
+          PY
+      - name: Prepare signing
+        env:
+          KEYSTORE_B64: ${{ secrets.SMSS_ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SMSS_ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SMSS_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SMSS_ANDROID_KEY_PASSWORD }}
+        working-directory: android-app/android
+        run: |
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > release.keystore
+          cat >> app/build.gradle <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  smssRelease {
+                      storeFile file("../release.keystore")
+                      storePassword System.getenv("SMSS_ANDROID_STORE_PASSWORD")
+                      keyAlias System.getenv("SMSS_ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("SMSS_ANDROID_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.smssRelease
+                  }
+              }
+          }
+          GRADLE
+          echo "SMSS_ANDROID_STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "SMSS_ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "SMSS_ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+      - name: Download pinned previous official APK and verify its digest
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 'https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.7/SMSS-Exam-Portal.apk' -o "$RUNNER_TEMP/old-smss.apk"
+          echo "6ee77917f1a821680ceb685cff61c2773f1c738b2277c7e0e35bf2a4752f7131  $RUNNER_TEMP/old-smss.apk" | sha256sum -c -
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+      - name: Set version above previous official APK
+        working-directory: android-app/android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re, subprocess
+          badging = subprocess.check_output(['aapt','dump','badging',os.environ['RUNNER_TEMP']+'/old-smss.apk'],text=True)
+          assert "package: name='com.smss.examportal'" in badging
+          previous=int(re.search(r"versionCode='(\d+)'",badging).group(1))
+          path=Path('app/build.gradle')
+          candidate=max(previous+1,10115)
+          source,count=re.subn(r'versionCode\s+\d+',f'versionCode {candidate}',path.read_text(),count=1)
+          assert count==1
+          source, count_name=re.subn(r'versionName\s+"[^"]+"','versionName "1.0.115"',source,count=1)
+          assert count_name==1
+          path.write_text(source)
+          print('Previous official versionCode:',previous,'candidate:',candidate)
+          PY
+      - name: Verify exact public 10106 beta as upgrade predecessor
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/previous-candidate"
+          curl -fL --retry 3 'https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.106-beta/SMSS-Exam-Portal.apk' -o "$RUNNER_TEMP/previous-candidate/SMSS-Exam-Portal-CANDIDATE.apk"
+          echo "fe3c3ed882ac3bbc5f3a664357c022c372b80c2184a6e55e969070f6f43513c8  $RUNNER_TEMP/previous-candidate/SMSS-Exam-Portal-CANDIDATE.apk" | sha256sum -c -
+      - name: Verify exact public 10107 predecessor against reviewed signed artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16365111416" | jq -e '.expired==false and .workflow_run.id==48467951315 and .digest=="sha256:47e8ffe025f9e677b21408c1de9475e8155e9f4b4c07f274087c7bd187b33774"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16365111416/zip" > "$RUNNER_TEMP/prior10107.zip"
+          echo "47e8ffe025f9e677b21408c1de9475e8155e9f4b4c07f274087c7bd187b33774  $RUNNER_TEMP/prior10107.zip" | sha256sum -c -
+          unzip -p "$RUNNER_TEMP/prior10107.zip" SMSS-Exam-Portal-CANDIDATE.apk > "$RUNNER_TEMP/prior10107.apk"
+          curl -fsSL --retry 3 https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.107-beta/SMSS-Exam-Portal.apk -o "$RUNNER_TEMP/public10107.apk"
+          cmp "$RUNNER_TEMP/prior10107.apk" "$RUNNER_TEMP/public10107.apk"
+          aapt dump badging "$RUNNER_TEMP/public10107.apk" | grep -F "versionCode='10107'"
+      - name: Verify exact signed 10108 candidate upgrade predecessor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16404510278" | jq -e '.expired==false and .workflow_run.id==48541482090 and .digest=="sha256:4335cf90099c0174a66e8900206c38355348e36b0ddf4d3ba5907162e61ffa2c"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16404510278/zip" > "$RUNNER_TEMP/prior10108.zip"
+          echo "4335cf90099c0174a66e8900206c38355348e36b0ddf4d3ba5907162e61ffa2c  $RUNNER_TEMP/prior10108.zip" | sha256sum -c -
+          unzip -p "$RUNNER_TEMP/prior10108.zip" SMSS-Exam-Portal-CANDIDATE.apk > "$RUNNER_TEMP/prior10108.apk"
+          aapt dump badging "$RUNNER_TEMP/prior10108.apk" | grep -F "versionCode='10108'"
+      - name: Verify exact 10110 signed predecessor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16405361197" | jq -e '.expired==false and .workflow_run.id==48543199322 and .digest=="sha256:ce70ad2f1610b9cc7942863c826be819645afc14dc7a53e54bbe87a3ed1c864b"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16405361197/zip" > "$RUNNER_TEMP/prior10110.zip"
+          echo "ce70ad2f1610b9cc7942863c826be819645afc14dc7a53e54bbe87a3ed1c864b  $RUNNER_TEMP/prior10110.zip" | sha256sum -c -
+          unzip -p "$RUNNER_TEMP/prior10110.zip" SMSS-Exam-Portal-CANDIDATE.apk > "$RUNNER_TEMP/prior10110.apk"
+          aapt dump badging "$RUNNER_TEMP/prior10110.apk" | grep -F "versionCode='10110'"
+      - name: Verify exact 10111 signed predecessor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16404243753" | jq -e '.expired==false and .workflow_run.id==48545174361 and .digest=="sha256:c60ef5090d3df234d72ed71f70149cd4fd0197f4551b8f2fdd9f9748a3cc69cc"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16404243753/zip" > "$RUNNER_TEMP/prior10111.zip"
+          echo "c60ef5090d3df234d72ed71f70149cd4fd0197f4551b8f2fdd9f9748a3cc69cc  $RUNNER_TEMP/prior10111.zip" | sha256sum -c -
+          unzip -p "$RUNNER_TEMP/prior10111.zip" SMSS-Exam-Portal-CANDIDATE.apk > "$RUNNER_TEMP/prior10111.apk"
+          aapt dump badging "$RUNNER_TEMP/prior10111.apk" | grep -F "versionCode='10111'"
+      - name: Verify exact 10112 signed predecessor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16406927353" | jq -e '.expired==false and .workflow_run.id==48549426506 and .digest=="sha256:b1d82f9a0a62864cdf882e750e593b6e1c24f66d2008e20be9205a5627a0c97c"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16406927353/zip" > "$RUNNER_TEMP/prior10112.zip"
+          echo "b1d82f9a0a62864cdf882e750e593b6e1c24f66d2008e20be9205a5627a0c97c  $RUNNER_TEMP/prior10112.zip" | sha256sum -c -
+          unzip -p "$RUNNER_TEMP/prior10112.zip" SMSS-Exam-Portal-CANDIDATE.apk > "$RUNNER_TEMP/prior10112.apk"
+          aapt dump badging "$RUNNER_TEMP/prior10112.apk" | grep -F "versionCode='10112'"
+      - name: Verify exact 10113 signed predecessor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16408810247" | jq -e '.expired==false and .workflow_run.id==48551219094 and .digest=="sha256:d395943c22f3296fdf753cef0352ce635ae2e392274d196f4fb41c3a659bde30"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16408810247/zip" > "$RUNNER_TEMP/prior10113.zip"
+          echo "d395943c22f3296fdf753cef0352ce635ae2e392274d196f4fb41c3a659bde30  $RUNNER_TEMP/prior10113.zip" | sha256sum -c -
+          unzip -p "$RUNNER_TEMP/prior10113.zip" SMSS-Exam-Portal-CANDIDATE.apk > "$RUNNER_TEMP/prior10113.apk"
+          aapt dump badging "$RUNNER_TEMP/prior10113.apk" | grep -F "versionCode='10113'"
+      - name: Verify exact 10114 signed predecessor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16410807646" | jq -e '.expired==false and .workflow_run.id==48556167995 and .digest=="sha256:d9f2a2237afa226afb68290b3f71ec7f6bc8d39c05170aa3e990fcc9af0e2d02"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16410807646/zip" > "$RUNNER_TEMP/prior10114.zip"
+          echo "d9f2a2237afa226afb68290b3f71ec7f6bc8d39c05170aa3e990fcc9af0e2d02  $RUNNER_TEMP/prior10114.zip" | sha256sum -c -
+          unzip -p "$RUNNER_TEMP/prior10114.zip" SMSS-Exam-Portal-CANDIDATE.apk > "$RUNNER_TEMP/prior10114.apk"
+          aapt dump badging "$RUNNER_TEMP/prior10114.apk" | grep -F "versionCode='10114'"
+      - name: Build and verify signed candidate
+        working-directory: android-app/android
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk"
+          for name in reader observer writer refresh subject-scope attendance-observer attendance-compare mark-review official-layout official-scroll manual-edit; do
+            unzip -p "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk" "assets/smss-iemis-$name.js" | cmp - "app/src/main/assets/smss-iemis-$name.js"
+          done
+          unzip -p "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk" assets/capacitor.config.json | node -e "const c=JSON.parse(require('fs').readFileSync(0,'utf8'));if(c.appId!=='com.smss.examportal'||c.server.url!=='https://exam-portal-smss-95016.web.app/'||(c.server.allowNavigation||[]).length!==0)process.exit(1)"
+          unzip -p "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk" assets/capacitor.plugins.json | node -e "const p=JSON.parse(require('fs').readFileSync(0,'utf8'));if(!p.some(x=>x.classpath==='com.capacitorjs.plugins.app.AppPlugin'))process.exit(1)"
+          cd "$GITHUB_WORKSPACE"
+          node mobile-iemis-connector/android/verify-apk-upgrade.mjs "$RUNNER_TEMP/old-smss.apk" "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk"
+          node mobile-iemis-connector/android/verify-apk-upgrade.mjs "$RUNNER_TEMP/previous-candidate/SMSS-Exam-Portal-CANDIDATE.apk" "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk"
+          node mobile-iemis-connector/android/verify-apk-upgrade.mjs "$RUNNER_TEMP/public10107.apk" "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk"
+          node mobile-iemis-connector/android/verify-apk-upgrade.mjs "$RUNNER_TEMP/prior10108.apk" "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk"
+          node mobile-iemis-connector/android/verify-apk-upgrade.mjs "$RUNNER_TEMP/prior10110.apk" "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk"
+          node mobile-iemis-connector/android/verify-apk-upgrade.mjs "$RUNNER_TEMP/prior10111.apk" "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk"
+          node mobile-iemis-connector/android/verify-apk-upgrade.mjs "$RUNNER_TEMP/prior10112.apk" "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk"
+          node mobile-iemis-connector/android/verify-apk-upgrade.mjs "$RUNNER_TEMP/prior10113.apk" "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk"
+          node mobile-iemis-connector/android/verify-apk-upgrade.mjs "$RUNNER_TEMP/prior10114.apk" "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk"
+          aapt dump badging "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk" | grep -F "versionCode='10115'"
+          echo 'Native 10115 Purple Indigo sample 5 theme candidate, identical package and signer to previous official and beta APKs. No deployment or publication. Physical Android IEMIS read/fill still required.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain signed candidate for controlled device verification only
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMSS-V46-MOBILE-PURPLE-THEME-10115-NOT-PUBLISHED
+          path: ${{ runner.temp }}/SMSS-Exam-Portal-CANDIDATE.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Remove local signing material
+        if: always()
+        run: rm -f android-app/android/release.keystore
