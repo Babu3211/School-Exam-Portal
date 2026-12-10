@@ -1,3 +1,4 @@
+import {setRevisionAction} from './save-control-presentation.mjs';
 import {showProtectedRecordReview,clearProtectedRecordReview} from './native-academic-presentation.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
@@ -21,6 +22,7 @@ const $=id=>root.getElementById(id);
 for(const name of Object.values(APPOINTMENT_TYPES)){const o=document.createElement('option');o.value=name;$('staffAppointmentTypes').append(o);}
 for(const [id,name] of Object.entries(APPOINTMENT_TYPES)){const o=document.createElement('option');o.value=id;o.textContent=name;$('manualStaffAppointment').append(o);}
 let auth,authSdk,db,api,actor=null,store=null,schoolId=null,epoch=0,busy=false,loading=false,exporting=false,previewBusy=false,previewToken=0,cursor=null,seen=new Set(),hasMore=false;
+setRevisionAction($('saveStaffEdit'),1,'staff details');
 let reviewedCells=null,importing=false,editing=false,editState=null;
 function clearEdit(){editState=null;$('staffEditArea').hidden=true;$('saveStaffEdit').disabled=true;$('editStaffId').value='';for(const k of STAFF_EDIT_FIELDS)$('editStaff-'+k).value='';$('staffEditStatus').textContent='';}
 const clearImport=()=>{reviewedCells=null;$('saveStaffImport').disabled=true;};
