@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const actions=['portal','iemis','read','load','fetch','review','fill','clear','sample','blankSample','upload'];
+const actions=['portal','iemis','read','load','fetch','review','fill','clear','sample','blankSample','upload','dates'];
 let state={canFill:false,hasGrid:false,hasReview:false,busy:false};
 const display=v=>v===null||v===undefined||v===''?'—':typeof v==='boolean'?(v?'TRUE':'FALSE'):String(v);
 function draw(data){
@@ -42,9 +42,9 @@ function update(data){
  $('scopeLabel').textContent=attendance?'Month':'Subject';
  $('subjectLabel').hidden=false;select.disabled=data.busy||!data.hasGrid;
  if(!data.hasGrid){select.value='';$('overwrite').checked=false;}
- $('attendanceTermLabel').hidden=!attendance;if(!attendance)term.value='';else if(data.nativeExamTerm)term.value=data.nativeExamTerm;
+ $('dates').hidden=!attendance;$('attendanceTermLabel').hidden=!attendance;if(!attendance)term.value='';else if(data.nativeExamTerm)term.value=data.nativeExamTerm;
  term.disabled=data.busy||!data.hasGrid||!!data.nativeExamTerm;
- state=data;for(const a of actions)$(a).disabled=data.busy||(a==='fetch'&&(!data.hasGrid||data.canFetch===false||attendance&&!term.value))||(['review','sample','blankSample'].includes(a)&&!data.hasGrid)||(a==='upload'&&(!data.canUpload||attendance&&!term.value))||(a==='fill'&&!data.canFill);
+ state=data;for(const a of actions)$(a).disabled=data.busy||(a==='fetch'&&(!data.hasGrid||data.canFetch===false||attendance&&!term.value))||(['review','sample','blankSample'].includes(a)&&!data.hasGrid)||(a==='upload'&&(!data.canUpload||attendance&&!term.value))||(a==='fill'&&!data.canFill)||(a==='dates'&&(!data.canEditDates||!term.value));
  $('overwrite').disabled=data.busy||!data.hasGrid;draw(data);
 }
 for(const a of actions)$(a).onclick=async()=>{try{update(await window.smssDesktop.command(a,$('overwrite').checked,$('subject').value,$('attendanceTerm').value));}catch{$('status').textContent='कार्य पूरा भएन। पुनः जाँच गर्नुहोस्।';}};
