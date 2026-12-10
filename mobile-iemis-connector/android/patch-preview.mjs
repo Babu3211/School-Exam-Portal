@@ -6,6 +6,7 @@ import {buildReaderSource,buildMarkObserverSource} from '../build-reader.mjs';
 import {buildMobileWriterSource} from '../build-mobile-writer.mjs';
 import {buildMobileRefreshSource} from '../build-mobile-refresh.mjs';
 import {buildMobileSubjectScopeSource} from '../mobile-subject-scope.mjs';
+import {buildMobileAttendanceObserverSource} from '../build-mobile-attendance-observer.mjs';
 const phase=process.argv[2];
 const here=process.cwd();
 const configPath=resolve(here,'capacitor.config.json');
@@ -24,6 +25,7 @@ if(phase==='configure'){
  mkdirSync(assets,{recursive:true});
  writeFileSync(resolve(assets,'smss-iemis-reader.js'),buildReaderSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-observer.js'),buildMarkObserverSource()+'\n');
+ writeFileSync(resolve(assets,'smss-iemis-attendance-observer.js'),buildMobileAttendanceObserverSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-writer.js'),buildMobileWriterSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-refresh.js'),buildMobileRefreshSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-subject-scope.js'),buildMobileSubjectScopeSource()+'\n');
