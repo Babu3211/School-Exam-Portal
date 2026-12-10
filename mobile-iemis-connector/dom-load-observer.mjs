@@ -45,6 +45,15 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
  const current=()=>({route:route(),mode:readMode(),scope:context(),grid:snapshot()});
  const loadButton=()=>[...doc.querySelectorAll('button')].filter(b=>visible(b)&&b.textContent.trim()==='Load');
  const onClick=e=>{
+  if(flexible&&e.isTrusted&&isSubject(e.target)){
+   try{
+    const now=current(),base=loaded||pending;
+    if(base&&same(now,base)&&(loaded||changed(now.grid,pending.grid))){
+     loaded=now;confirmed=null;subjectChange={...now,control:e.target};return;
+    }
+   }catch{}
+   clear();return;
+  }
   const b=e.target?.closest?.('button');
   if(!b||b.textContent.trim()!=='Load')return;
   clear();
@@ -53,22 +62,12 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
  };
  // Any user edit, navigation, selection change, or new grid after confirmation
  // invalidates the observation. A synthetic click never establishes a Load.
+ const isSubject=el=>{
+  const t=table(),label=el?.labels?.[0]?.textContent||el?.closest?.('label')?.textContent||el?.parentElement?.textContent||'';
+  return el?.matches?.('input[type=checkbox]')&&t&&!t.contains(el)&&!!(el.compareDocumentPosition(t)&w.Node.DOCUMENT_POSITION_FOLLOWING)&&label.trim()&&!/religious|school|section|year|term|class/i.test(label);
+ };
  const onChange=e=>{
-  if(!flexible){clear();return;}
-  // Only a genuine post-Load subject choice outside the table can retain the
-  // same verified school/class/term. All other edits invalidate immediately.
-  const el=e.target,t=table();
-  const label=el?.labels?.[0]?.textContent||el?.closest?.('label')?.textContent||el?.parentElement?.textContent||'';
-  const subject=el?.matches?.('input[type=checkbox]')&&e.isTrusted&&t&&!t.contains(el)&&!!(el.compareDocumentPosition(t)&w.Node.DOCUMENT_POSITION_FOLLOWING)&&label.trim()&&!/religious|school|section|year|term|class/i.test(label);
-  if(subject){
-   try{
-    const now=current();
-    const base=loaded||pending;
-    if(base&&same(now,base)&&(loaded||changed(now.grid,pending.grid))){
-     loaded=now;confirmed=null;subjectChange=now;return;
-    }
-   }catch{}
-  }
+  if(flexible&&e.isTrusted&&subjectChange?.control===e.target)return;
   clear();
  };
  const onMutations=()=>{
