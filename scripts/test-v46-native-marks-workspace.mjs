@@ -102,3 +102,48 @@ formScope={...formScope,className:'4'};
 assert.throws(()=>obs.observation(),/Fresh native Load/);
 obs.dispose();fixture.window.close();
 console.log('PASS official trusted Load, in-place row update, post-Load subjects, stale scope/edit rejection and no synthetic Load');
+
+const snapshotPacket=await prepareWorkspaceReview({...options,grid:{...grid,loadVerified:false},selection:{sessionId:owner.id,schoolCode:owner.schoolCode,formFirst:true}});
+assert.equal(snapshotPacket.result.loadVerified,false);
+assert.equal(snapshotPacket.result.changes.length,2);
+assert.equal(snapshotPacket.handoff,null,'Late-attached snapshot must never authorize Fill');
+const {buildReaderSource,buildMarkObserverSource}=await import('../mobile-iemis-connector/build-reader.mjs');
+const bundled=new JSDOM(`<!doctype html><body>
+<input disabled value="999990001 | Fictional School">
+<select id="ddlYear"><option>2083</option></select>
+<select id="ddlClass"><option>3</option><option>4</option></select>
+<select id="ddlTerm"><option>1st Term</option></select>
+<select id="ddlSections"><option>All</option></select>
+<button id="load">Load</button><button id="save">Save</button>
+<label><input type="checkbox" checked>All</label>
+<label><input type="checkbox" checked>Nepali</label>
+<table><thead><tr><th rowspan="2"></th><th rowspan="2">S.N</th><th rowspan="2">Student Name</th><th rowspan="2">Regd. No.</th><th rowspan="2">Symbol No.</th><th colspan="4">Nepali</th></tr>
+<tr><th>IsAbsent</th><th>No. Of Learning Achievement</th><th>Full Marks</th><th>Obtained Learning Achievement</th></tr></thead>
+<tbody><tr><td><input type="checkbox" checked></td><td>1</td><td>Fictional Student</td><td>12345</td><td>S1</td><td><input type="checkbox"></td><td><input type="number" value="5"></td><td><input type="number" readonly value="20"></td><td><input type="number" value="16"></td></tr></tbody></table></body>`,{url:'https://emis.cehrd.gov.np/result-processing/result-entry',runScripts:'outside-only',pretendToBeVisual:true});
+const bw=bundled.window,bd=bw.document;
+Object.defineProperty(bw.HTMLElement.prototype,'innerText',{get(){return this.textContent;}});
+bw.HTMLElement.prototype.getBoundingClientRect=()=>({height:20});
+const realReader=bw.eval(buildReaderSource()),realObserver=bw.eval(buildMarkObserverSource())(true);
+let loadCount=0,saveCount=0;
+bd.querySelector('#save').onclick=()=>saveCount++;
+bd.querySelector('#load').onclick=()=>{loadCount++;bd.querySelector('tbody input[type=number]:last-child')?.setAttribute('data-fixture','new');const r=bd.querySelector('tbody tr');r.replaceWith(r.cloneNode(true));};
+const readOnly=realObserver.visibleSnapshot('999990001');
+assert.equal(readOnly.snapshotOnly,true);
+assert.notEqual(readOnly.loadConfirmed,true);
+assert.throws(()=>realReader(readOnly),/Verified loaded form required/);
+const visible=realReader(readOnly,true);
+assert.equal(visible.context.className,'3');
+assert.equal(visible.rows.length,1);
+assert.equal(visible.columns.length,4);
+assert.throws(()=>realObserver.beginNativeLoad('999990002'),/FORM_SCOPE/);
+assert.equal(loadCount,0);
+assert.equal(realObserver.beginNativeLoad('999990001'),true);
+const verified=realObserver.confirm();
+assert.equal(verified.loadConfirmed,true);
+assert.equal(realReader(verified).rows.length,1);
+assert.equal(loadCount,1);
+assert.equal(saveCount,0);
+bd.querySelector('#ddlClass').value='4';
+assert.throws(()=>realObserver.observation(),/Fresh native Load/);
+realObserver.dispose();bw.close();
+console.log('PASS exact bundled Class 3 reader, late-attach read-only inspection, explicit same-page official Load, wrong-school rejection, stale scope and no Save');
