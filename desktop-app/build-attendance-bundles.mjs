@@ -10,6 +10,9 @@ function exact(s,a,b){if(s.split(a).length!==2)throw Error('Reviewed source boun
 let observed=exact(observer,"const h=t.tHead?.innerText||t.tHead?.textContent||'';","const first=t.tBodies[0]?.rows[0];const h=t.tHead?.innerText||t.tHead?.textContent||(mode==='attendance'&&first&&!first.querySelector('input:not([type=checkbox]):not([type=hidden])')?first.innerText||first.textContent:'')||'';");
 observed=exact(observed,"if(!visible(t)||!/Student Name/i.test(h))return false;","if(!visible(t)||!/Student\\s*Name/i.test(h))return false;");
 observed=exact(observed,"return mode==='marks'||mode==='attendance'&&/attendance/i.test(h)||mode==='class5'&&/Learning Achievement/i.test(h);","return mode==='marks'||mode==='attendance'&&/attendance|present|हाजिरी|उपस्थित/i.test(h)||mode==='class5'&&/Learning Achievement/i.test(h);");
+// The native Load button may also explicitly request the verified Attendance
+// form, but the read-only snapshot fallback remains marks-only.
+observed=exact(observed,"before.mode!=='marks'||JSON.parse(before.scope).schoolCode!==school","!['marks','attendance'].includes(before.mode)||JSON.parse(before.scope).schoolCode!==school");
 writeFileSync(new URL('observer.js',dir),observed+'\n');
 const original=buildReaderSource(),ending=' return data;\n })';
 if(!original.endsWith(ending))throw Error('Reader boundary changed');
