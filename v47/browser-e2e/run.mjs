@@ -1948,6 +1948,7 @@ try{
     await page.locator('#moduleWorkspaceHome').click();
     assert.equal(await marks.count(),1,'Cancelled Home must retain the unsaved marks workspace');
     assert.equal(await gridScore.inputValue(),edited);
+     assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
     page.once('dialog',d=>d.dismiss());
     await page.locator('#verifiedSidebar a[href="./school-settings.html"]:not([data-required-role])').click();
     assert.equal(await marks.count(),1,'Cancelled menu switch must retain unsaved marks');
@@ -2030,6 +2031,7 @@ try{
      await marks.locator('#v46GridStatus').filter({hasText:'सुरक्षित भयो'}).waitFor({state:'visible'});
      const persisted=(await gridDraftRef.get()).data();
      assert.equal(persisted.revision,(gridBefore?.revision??0)+1);
+     assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
      assert.equal(persisted.entries[0].values.got,Number(edited));
      assert.equal(await marks.locator('#v46GridReview').isEnabled(),true);
      page.once('dialog',d=>d.dismiss());
@@ -3500,6 +3502,7 @@ try{
    assert.equal(await page.locator('#editStaffId').inputValue(),'000071');
    await page.locator('#editStaff-email').fill('staff-profile@example.invalid');
    await page.locator('#editStaff-phone').fill('00009876');
+   assert.equal(await page.locator('#saveStaffEdit').textContent(),'Update');
    page.once('dialog',d=>d.accept());await page.locator('#saveStaffEdit').click();
    await wait(page,()=>document.getElementById('message').textContent.includes('कर्मचारी विवरण सुरक्षित भयो'));
    const edit=(await db.collection(base+'/staff').get()).docs.find(d=>d.data().staffId==='000071').data();
@@ -3664,6 +3667,7 @@ try{
    await ad.page.locator('#inspectClassMarks').click();await wait(ad.page,()=>!document.getElementById('saveClassDraft').disabled);
    ad.page.once('dialog',d=>d.accept());await ad.page.locator('#saveClassDraft').click();
    await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 सुरक्षित भयो'));
+   assert.equal(await ad.page.locator('#saveClassDraft').textContent(),'Update');
    const savedAdmin=(await db.doc(adminPath).get()).data();
    assert.equal(savedAdmin.rosterCount,1);assert.deepEqual(savedAdmin.entries,savedTeacher.entries);
    ad.page.once('dialog',d=>d.accept());await ad.page.locator('#privateClassReview').click();
@@ -3742,6 +3746,7 @@ try{
     await page.locator('#editName').fill('Browser Corrected Synthetic');
     await page.locator('#editRoll').fill('');
     page.once('dialog',dialog=>dialog.accept());
+    assert.equal(await page.locator('#saveStudentEdit').textContent(),'Update');
     await page.locator('#saveStudentEdit').click();
     await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('नाम र रोल नम्बर सुरक्षित भयो'));
     assert.deepEqual((await pupil.get()).data(),{...initial,name:'Browser Corrected Synthetic',rollNo:''});
