@@ -36,6 +36,7 @@ jobs:
           npm install --no-package-lock --no-audit --no-fund
           node scripts/test-v46-native-marks-workspace.mjs
           node desktop-app/test-subject-scope.mjs
+          node desktop-app/test-read-display.mjs
           npm run test:iemis-transfer
           npm run test:v46-preservation
       - name: Bundle exact reviewed native sources and check syntax
@@ -57,14 +58,14 @@ jobs:
           npm install --no-package-lock --no-audit --no-fund
           node build-icon.cjs
           npm run dist
-          test -s dist/SMSS-Exam-Portal-Desktop-1.0.1-x64-TEST.exe
+          test -s dist/SMSS-Exam-Portal-Desktop-1.0.2-x64-TEST.exe
           cd dist
-          sha256sum SMSS-Exam-Portal-Desktop-1.0.1-x64-TEST.exe > SHA256SUMS.txt
+          sha256sum SMSS-Exam-Portal-Desktop-1.0.2-x64-TEST.exe > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: SMSS-WINDOWS-X64-UNSIGNED-TEST-NOT-PUBLIC
           path: |
-            desktop-app/dist/SMSS-Exam-Portal-Desktop-1.0.1-x64-TEST.exe
+            desktop-app/dist/SMSS-Exam-Portal-Desktop-1.0.2-x64-TEST.exe
             desktop-app/dist/SHA256SUMS.txt
           retention-days: 7
           if-no-files-found: error
