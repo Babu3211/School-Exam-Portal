@@ -66,7 +66,7 @@ final class MobileMarkGrid {
         table.removeAllViews();
         int[] widths={48,176,150,105};String[] identities={"S.N","Student Name","Regd. No.","Symbol No."};
         LinearLayout groups=row();
-        for(int i=0;i<4;i++)groups.addView(cell(i==0?"":"Student details",widths[i],32,BLUE,WHITE,true,false));
+        groups.addView(cell("Student details",widths[0]+widths[1]+widths[2]+widths[3],32,BLUE,WHITE,true,false));
         for(int p=0;p<visible.size();){
             JSONObject c=columns.getJSONObject(visible.get(p));String subject=c.getString("subject");
             int width=0,q=p;
