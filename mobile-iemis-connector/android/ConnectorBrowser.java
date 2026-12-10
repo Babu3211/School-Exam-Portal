@@ -155,8 +155,8 @@ public final class ConnectorBrowser {
     public void scrollMarks(int direction) {
         if(site!=Site.IEMIS||!snapshot().ready||direction==0)return;
         try{
-            String script="(function(){const r=("+asset("smss-iemis-official-layout.js")+")(document);if(r)r.scroller.scrollLeft+=("+(direction<0?"-":"+")+"Math.max(120,r.scroller.clientWidth*0.65));})()";
-            web.evaluateJavascript(script,null);
+            String script="("+asset("smss-iemis-official-scroll.js")+")(document,"+(direction<0?"-1":"1")+")";
+            web.evaluateJavascript(script,raw->{if(!"true".equals(raw)&&snapshot().ready&&fillCall==null)web.scrollBy(direction*Math.max(120,web.getWidth()*2/3),0);});
         }catch(Exception ignored){}
     }
     public WebView view() { return web; }
@@ -372,6 +372,15 @@ public final class ConnectorBrowser {
             String body="const o=window["+k+"];if(!o)throw Error('Fresh Load required');let v;try{v=o."+(formFirst?"observation":"confirm")+"();}finally{o.dispose();delete window["+k+"]; }if(v.context.schoolCode!=="+JSONObject.quote(school)+"||v.context.year!=='2083')throw Error('School changed');return await ("+asset("smss-iemis-writer.js")+")(v,JSON.parse("+p+"),current);";
             fillCall=new AsyncPageCall(web);fillCall.start(body,(value,error)->{fillCall=null;if(!unchanged(before)||error!=null||value==null||!value.optBoolean("filled")||value.optBoolean("saved",true)){callback.complete(null,"Fill not verified. Reload IEMIS; do not Save.");return;}callback.complete(value,null);});
         }catch(Exception error){callback.complete(null,"Bundled writer unavailable");}
+    }
+    void applyManualMarks(String school,JSONObject grid,org.json.JSONArray edits,ReadResult callback){
+        Snapshot before=snapshot();String key=observerKey;observerKey=null;
+        if(!formFirst||site!=Site.IEMIS||!before.ready||key==null||fillCall!=null||grid==null||edits==null||!grid.optBoolean("loadVerified",false)||!"marks".equals(grid.optString("mode"))){callback.complete(null,"Fresh official Load & Read required before manual Apply.");return;}
+        try{
+            String k=JSONObject.quote(key);
+            String body="const o=window["+k+"];if(!o)throw Error('Fresh Load required');let v;try{v=o.observation();}finally{o.dispose();delete window["+k+"]; }if(v.context.schoolCode!=="+JSONObject.quote(school)+"||v.context.year!=='2083')throw Error('School changed');return await ("+asset("smss-iemis-manual-edit.js")+")(v,JSON.parse("+JSONObject.quote(grid.toString())+"),JSON.parse("+JSONObject.quote(edits.toString())+"),current);";
+            fillCall=new AsyncPageCall(web);fillCall.start(body,(value,error)->{fillCall=null;if(!unchanged(before)||error!=null||value==null||!value.optBoolean("filled")||value.optBoolean("saved",true)){callback.complete(null,"Manual Apply not verified. Reload IEMIS; do not Save.");return;}callback.complete(value,null);});
+        }catch(Exception e){callback.complete(null,"Manual Apply unavailable. Do not Save.");}
     }
     public void destroy() { invalidate(); web.stopLoading(); web.destroy(); }
 }
