@@ -121,24 +121,17 @@ public final class ConnectorBrowser {
     }
     // Local presentation only: never alter the official inputs, selections,
     // Load, Save, form values, or authenticated session. No remote code.
+    private static final String MARKS_LAYOUT = "function target(){const matches=Array.from(document.querySelectorAll('table')).filter(t=>{const h=t.tHead?.textContent||Array.from(t.querySelectorAll('th')).map(x=>x.textContent).join(' ');return t.getBoundingClientRect().height>0&&/Student Name/i.test(h)&&/Regd\\.?\\s*No\\.?/i.test(h)});return matches.length===1?matches[0]:null;}function fit(){if(Array.from(document.querySelectorAll('input[type=password]')).some(e=>e.getBoundingClientRect().height))return null;const t=target(),p=t?.parentElement;if(!p||p===document.body||p===document.documentElement)return null;const width=Math.max(1,document.documentElement.clientWidth);const count=Math.max(1,t.tBodies[0]?.rows[0]?.cells.length||t.rows[0]?.cells.length||1);for(let e=p;e&&e!==document.body&&e!==document.documentElement;e=e.parentElement){e.style.setProperty('min-width','0','important');e.style.setProperty('max-width','100%','important');}p.style.setProperty('width','100%','important');p.style.setProperty('max-width',width+'px','important');p.style.setProperty('overflow-x','auto','important');p.style.setProperty('touch-action','pan-x pan-y');t.style.setProperty('width','max-content','important');t.style.setProperty('min-width',Math.max(width,count*88)+'px','important');return p;}";
     private void installMarksScrolling() {
         if(site!=Site.IEMIS||!ready||failed||!allowed(site,web.getUrl()))return;
-        String script="(function(){if(location.origin!=='https://emis.cehrd.gov.np'||window.top!==window||window.__smssMarksScroll)return;"
-            +"function fit(){if(Array.from(document.querySelectorAll('input[type=password]')).some(e=>e.getBoundingClientRect().height))return;"
-            +"const list=Array.from(document.querySelectorAll('table')).filter(t=>t.getBoundingClientRect().height&&/Student Name/i.test(t.tHead?.innerText||'')&&/Regd\\. No\\./i.test(t.tHead?.innerText||''));"
-            +"if(list.length!==1)return;const t=list[0],p=t.parentElement;if(!p||p===document.body)return;"
-            +"p.style.setProperty('overflow-x','auto','important');p.style.setProperty('max-width','100%','important');p.style.setProperty('min-width','0','important');p.style.setProperty('overscroll-behavior-x','contain');"
-            +"t.style.setProperty('min-width','max-content','important');t.style.setProperty('width','max-content','important');}"
-            +"const o=new MutationObserver(fit);o.observe(document.documentElement,{childList:true,subtree:true});"
-            +"Object.defineProperty(window,'__smssMarksScroll',{value:o,configurable:true});fit();})()";
+        String script="(function(){"+"if(location.origin!=='https://emis.cehrd.gov.np'||window.top!==window)return;"+"if(window.__smssMarksScroll)return;"+MARKS_LAYOUT
+            +"const o=new MutationObserver(fit);o.observe(document.documentElement,{childList:true,subtree:true});Object.defineProperty(window,'__smssMarksScroll',{value:o,configurable:true});fit();})()";
         web.evaluateJavascript(script,null);
     }
     public void scrollMarks(int direction) {
         if(site!=Site.IEMIS||!snapshot().ready||direction==0)return;
-        // Scroll only the single visible registration-number marks table.
-        String script="(function(){if(location.origin!=='https://emis.cehrd.gov.np'||window.top!==window)return;"
-            +"const a=Array.from(document.querySelectorAll('table')).filter(t=>t.getBoundingClientRect().height&&/Student Name/i.test(t.tHead?.innerText||'')&&/Regd\\. No\\./i.test(t.tHead?.innerText||''));"
-            +"if(a.length===1)a[0].parentElement?.scrollBy({left:"+(direction<0?"-":"")+"Math.max(160,a[0].parentElement.clientWidth*0.8),behavior:'smooth'});})()";
+        String script="(function(){"+"if(location.origin!=='https://emis.cehrd.gov.np'||window.top!==window)return;"+" "+MARKS_LAYOUT
+            +"const p=fit();if(p)p.scrollLeft+=( "+(direction<0?"-":"+")+"Math.max(120,p.clientWidth*0.65));})()";
         web.evaluateJavascript(script,null);
     }
     public WebView view() { return web; }
@@ -252,11 +245,12 @@ public final class ConnectorBrowser {
             web.evaluateJavascript(script,raw->{
                 if(!unchanged(before)){callback.complete(null,"IEMIS navigation changed");return;}
                 try {
-                    if(raw==null||raw.getBytes(StandardCharsets.UTF_8).length>240000)throw new IllegalStateException();
+                    if(raw==null||"null".equals(raw)){callback.complete(null,"Fresh Load or scope verification failed. Select subjects first, Prepare, then official Load.");return;}
+                    if(raw.getBytes(StandardCharsets.UTF_8).length>240000){callback.complete(null,"Form exceeds safe native transfer size. Read fewer subjects per batch.");return;}
                     JSONObject grid=new JSONObject(raw),scope=grid.getJSONObject("context");
                     if(!school.equals(scope.optString("schoolCode"))||!"2083".equals(scope.optString("year"))||!"marks".equals(grid.optString("mode")))throw new IllegalStateException();
                     callback.complete(grid,null);
-                }catch(Exception error){callback.complete(null,"Fresh matching Marks form required (or form too large)");}
+                }catch(Exception error){callback.complete(null,"IEMIS form verification failed. Check the class, term, school and selected subjects.");}
             });
         }catch(Exception error){callback.complete(null,"Reader unavailable");}
     }
