@@ -826,6 +826,8 @@ try{
    record('attendance/2026-12-10_ram',{studentId,class:classId,date:'2026-12-10',present:true}),
    record('attendance/2026-12-10_sita',{studentId:'sita',class:classId,date:'2026-12-10',present:true}),
    record('cdc_observations/ram_fixture',{studentId,level:'Achieved'}),
+   record('teacher_assessment_drafts/teacher_fixture/classes/5/subjects/oldmath/students/ram/themes/'+'a'.repeat(64),{studentId,teacherUid:'teacher_fixture',classId:'5',subjectId:'oldmath',themeId:'a'.repeat(64),format:'smss-v47-primary-math-draft-v1'}),
+   record('teacher_assessment_drafts/teacher_fixture/classes/5/subjects/oldmath/students/sita/themes/'+'a'.repeat(64),{studentId:'sita',teacherUid:'teacher_fixture',classId:'5',subjectId:'oldmath',themeId:'a'.repeat(64),format:'smss-v47-primary-math-draft-v1'}),
    record('certificates/ram_fixture',{studentId}),
    record('subject_assignments/ram:math',{studentId,class:classId,subjectId:'math'}),
    record('subject_attendance/5/subjects/oldmath/days/2026-11-18/students/ram',{studentId,classId:'5',subjectId:'oldmath',date:'2026-11-18',status:'present',revision:1}),
@@ -858,7 +860,7 @@ try{
    assert.throws(()=>buildStudentCascadeMutations({...args,records:[...reviewed,{path:foreignPath,data:foreignData}]}),/Foreign/);
    const prepared=buildStudentCascadeMutations(args);
    assert.equal(prepared.writeAuthorized,false);assert.equal(prepared.inventoryComplete,false);
-   assert.equal(prepared.mutations.filter(m=>m.operation==='delete').length,7);
+   assert.equal(prepared.mutations.filter(m=>m.operation==='delete').length,8);
    assert.equal(prepared.mutations.filter(m=>m.operation==='replace').length,3);
    assert.deepEqual(await read(),reviewed);
    // Test harness only: transaction reads the entire known synthetic
@@ -894,7 +896,7 @@ try{
     const stored=(await getDoc(ref(f,root+path))).data();
     assert.deepEqual(stored.entries,[b]);assert.equal(stored.revision,2);assert.equal(stored.rosterCount,1);
    }
-   console.log('PASS synthetic permanent student cascade: seven records physically deleted, three shared records rebuilt, Cancel and stale refused, Sita and other school unchanged. Not production authorization.');
+   console.log('PASS synthetic permanent student cascade: eight records physically deleted, three shared records rebuilt, Cancel and stale refused, Sita and other school unchanged. Not production authorization.');
   });
  }
 
@@ -917,6 +919,7 @@ try{
    record('members/teacher_math',{uid:'teacher_math',role:'teacher',active:true}),
    record('teacher_assignments/'+[sid,uid,classId,'science'].join(':'),{uid,classId,subjectId:'science'}),
    record('teacher_mark_drafts/'+uid+'/class_drafts/6_science_1st',{classId,subjectId:'science',examId:'1st',settingsId:'6_science_1st',updatedBy:uid,entries:[{studentId:'ram'}]}),
+   record('teacher_assessment_drafts/'+uid+'/classes/6/subjects/science/students/ram/themes/'+'b'.repeat(64),{teacherUid:uid,classId,subjectId:'science',studentId:'ram',themeId:'b'.repeat(64),format:'smss-v47-primary-math-draft-v1'}),
    record('dashboard_activity/'+uid,{uid})
   ];
   const foreignPath='schools/'+foreign+'/members/'+uid,foreignData={schoolId:foreign,uid,role:'teacher',active:true};
@@ -944,7 +947,7 @@ try{
    assert.throws(()=>buildMemberCascadeMutations({...memberArgs,records:[...remaining,record('staff/linked',{authUid:uid})]}),/Unreviewed/);
    assert.throws(()=>buildMemberCascadeMutations({...memberArgs,records:[...remaining,{path:foreignPath,data:foreignData}]}),/Foreign/);
    const memberBatch=buildMemberCascadeMutations(memberArgs);
-   assert.equal(memberBatch.mutations.length,4);assert.equal(memberBatch.globalAuthDeletionAuthorized,false);
+   assert.equal(memberBatch.mutations.length,5);assert.equal(memberBatch.globalAuthDeletionAuthorized,false);
    await apply(memberBatch,remaining);
    for(const m of memberBatch.mutations)assert.equal((await getDoc(at(m.path))).exists(),false);
    for(const r of remaining.filter(r=>!memberBatch.mutations.some(m=>m.path===r.path)))assert.deepEqual((await getDoc(at(r.path))).data(),r.data);

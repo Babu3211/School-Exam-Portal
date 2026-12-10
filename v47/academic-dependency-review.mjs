@@ -5,7 +5,7 @@ import {validSchoolClass} from './class-catalog.mjs';
 import {prepareNewSubjectExamSettings} from './create-subject-exam-settings.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
 const safeId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
-const direct=new Set(['marks','component_marks','attendance','cdc_observations','subject_assignments','certificates','subject_attendance']);
+const direct=new Set(['marks','component_marks','attendance','cdc_observations','subject_assignments','certificates','subject_attendance','teacher_assessment_drafts','cdc_serofero_indicators']);
 const shared=new Set(['class_mark_drafts','teacher_mark_drafts','class_roster_manifests','attendance','cdc_observations']);
 const immutable=new Set(['class_mark_draft_reviews','official_marks_pointers','official_marks_publications','official_marks_audit','official_read_views','marks_staging','public_results','public_result_exams','public_result_lookup','audit_logs']);
 const settingsDependencies=new Set([...direct,...shared,...immutable,'mark_settings','teacher_assignments','cdc_serofero_indicators','primary_local_curricula']);
@@ -40,7 +40,8 @@ export function planStudentCascadeReview({schoolId,studentId,classId,records}){
   const embedded=studentRows(d).some(row=>row?.studentId===studentId);
   const roster=c==='class_roster_manifests'&&(Array.isArray(d.ids)&&d.ids.includes(studentId)||d.names&&Object.hasOwn(d.names,studentId));
   const nested=c==='subject_attendance'&&p.length===10&&p[8]==='students'&&p[9]===studentId;
-  const references=directStudent||embedded||roster||nested;
+  const worksheet=c==='teacher_assessment_drafts'&&p[8]==='students'&&p[9]===studentId;
+  const references=directStudent||embedded||roster||nested||worksheet;
   if(references){
    if(immutable.has(c))rows.push({path,action:'immutable_history_review'});
    else if((embedded||roster)&&shared.has(c))rows.push({path,action:'shared_record_rebuild'});
@@ -75,7 +76,7 @@ export function planAssessmentSettingsRevision({schoolId,classId,subjectId,examI
 
  // Permanent deletion policy: no inactive replacement. These are proposed
  // operations, never execution permission. Unknown references must block.
-const subjectOwned=new Set(['mark_settings','marks','component_marks','class_mark_drafts','teacher_mark_drafts','subject_assignments','teacher_assignments','subject_attendance','cdc_observations','cdc_serofero_indicators','primary_local_curricula']);
+const subjectOwned=new Set(['mark_settings','marks','component_marks','class_mark_drafts','teacher_mark_drafts','subject_assignments','teacher_assignments','subject_attendance','teacher_assessment_drafts','cdc_observations','cdc_serofero_indicators','primary_local_curricula']);
 export function planSubjectCascadeReview({schoolId,subjectId,classId,records}){
  if(!safeId(subjectId)||!validSchoolClass(classId))throw Error('Invalid subject scope');
  const all=inventory(schoolId,records),target='schools/'+schoolId+'/subjects/'+subjectId;
@@ -85,13 +86,13 @@ export function planSubjectCascadeReview({schoolId,subjectId,classId,records}){
  for(const r of all){
   if(r.path===target||r.collection==='subjects')continue;
   const {data:d,collection:c,parts:p,path}=r,n=d.draft??d;
-  const nested=c==='subject_attendance'&&p[4]==='subjects'&&p[5]===subjectId;
+  const nested=c==='subject_attendance'&&p[4]==='subjects'&&p[5]===subjectId||c==='teacher_assessment_drafts'&&p[6]==='subjects'&&p[7]===subjectId;
   const exact=n.subjectId===subjectId;
   const embedded=[d.entries,d.students,d.subjects,d.components,d.draft?.entries].filter(Array.isArray).some(items=>items.some(x=>x?.subjectId===subjectId));
   if(exact||nested||embedded){
    if(immutable.has(c))rows.push({path,action:'immutable_history_review'});
    else if(embedded&&!exact&&!nested)rows.push({path,action:'shared_record_rebuild'});
-   else if(subjectOwned.has(c)&&(n.classId??n.class)===classId&&(!nested||p[3]===classId))rows.push({path,action:'subject_owned_record_review'});
+   else if(subjectOwned.has(c)&&(n.classId??n.class??n.grade)===classId&&(!nested||(c==='teacher_assessment_drafts'?p[5]:p[3])===classId))rows.push({path,action:'subject_owned_record_review'});
    else rows.push({path,action:'ambiguous_reference_review'});
   }else if((subjectOwned.has(c)||immutable.has(c))&&!n.subjectId&&!Array.isArray(d.subjects)&&!Array.isArray(d.entries))rows.push({path,action:'unclassified_schema_review'});
  }
@@ -106,13 +107,13 @@ export function planMemberCascadeReview({schoolId,uid,actorUid,records}){
  for(const r of all){
   if(r.path===target||r.collection==='members')continue;
   const {data:d,collection:c,parts:p,path}=r;
-  const owned=c==='teacher_mark_drafts'&&p[3]===uid||c==='dashboard_activity'&&p[3]===uid||c==='teacher_assignments'&&d.uid===uid;
+  const owned=(c==='teacher_mark_drafts'||c==='teacher_assessment_drafts')&&p[3]===uid||c==='dashboard_activity'&&p[3]===uid||c==='teacher_assignments'&&d.uid===uid;
   const linked=c==='staff'&&[d.authUid,d.firebaseUid,d.userUid,d.uid].includes(uid);
   const authored=[d.updatedBy,d.createdBy,d.reviewedBy,d.actorUid,d.draft?.updatedBy].includes(uid);
   if(owned)rows.push({path,action:'member_owned_record_review'});
   else if(linked)rows.push({path,action:'staff_identity_link_review'});
   else if(authored)rows.push({path,action:'shared_authorship_review'});
-  else if(d.uid===uid||d.teacherUid===uid||d.userUid===uid)rows.push({path,action:'ambiguous_reference_review'});
+  else if(d.uid===uid||d.teacherUid===uid||d.userUid===uid||c==='user_roles'&&p[3]===uid)rows.push({path,action:'ambiguous_reference_review'});
  }
  return {...summary(rows),kind:'member_cascade_review',schoolId,uid,permanentDeletion:true,globalAuthDeletionAuthorized:false,requiresCrossSchoolAuthInventory:true};
 }

@@ -1,3 +1,4 @@
+import {isOwnedWorksheet} from './worksheet-cascade-identity.mjs';
 // Server-side candidate only; incomplete inventory never authorizes writes.
 // No client API, Firebase Auth removal, or live execution.
 import {planSubjectCascadeReview,planMemberCascadeReview} from '../../v47/academic-dependency-review.mjs';
@@ -18,14 +19,18 @@ export function buildSubjectCascadeMutations({schoolId,subjectId,classId,records
   if(row.action==='subject_record'){
    if(p.length!==4||p[3]!==subjectId)reject();
   }else if(row.action==='subject_owned_record_review'){
-   if(d.subjectId!==subjectId||(d.classId??d.class)!==classId||sharedKeys.some(k=>Object.hasOwn(d,k)))reject();
+   if(d.subjectId!==subjectId||(d.classId??d.class??d.grade)!==classId||sharedKeys.some(k=>Object.hasOwn(d,k)))reject();
    if(c==='subject_attendance'){
     if(p.length!==10||p[3]!==classId||p[4]!=='subjects'||p[5]!==subjectId||p[6]!=='days'||p[7]!==d.date||p[8]!=='students'||p[9]!==d.studentId)reject();
+   }else if(c==='teacher_assessment_drafts'){
+    if(!isOwnedWorksheet(row.path,d))reject();
+   }else if(c==='primary_local_curricula'){
+    if(p.length!==4||p[3]!==classId+'_'+subjectId||d.format!=='school-local-curriculum-v1')reject();
    }else if(c==='teacher_mark_drafts'){
     if(p.length!==6||p[4]!=='class_drafts'||p[5]!==completeClassDraftId(d)||p[3]!==d.updatedBy||d.settingsId!==p[5])reject();
    }else if(c==='mark_settings'||c==='class_mark_drafts'){
     if(p.length!==4||p[3]!==completeClassDraftId(d)||(c==='mark_settings'?d.id:d.settingsId)!==p[3])reject();
-   }else if(!['marks','component_marks','subject_assignments','teacher_assignments','cdc_observations'].includes(c)||p.length!==4||Object.hasOwn(d,'entries'))reject();
+   }else if(!['marks','component_marks','subject_assignments','teacher_assignments','cdc_observations','cdc_serofero_indicators'].includes(c)||p.length!==4||Object.hasOwn(d,'entries'))reject();
   }else reject();
   mutations.push({path:row.path,operation:'delete'});
  }
@@ -45,6 +50,8 @@ export function buildMemberCascadeMutations({schoolId,uid,actorUid,records,confi
     if(p.length!==4||d.uid!==uid||p[3]!==[schoolId,uid,d.classId,d.subjectId].join(':'))reject();
    }else if(c==='dashboard_activity'){
     if(p.length!==4||p[3]!==uid||d.uid!==uid)reject();
+   }else if(c==='teacher_assessment_drafts'){
+    if(!isOwnedWorksheet(row.path,d)||d.teacherUid!==uid)reject();
    }else if(c==='teacher_mark_drafts'){
     if(p.length!==6||p[3]!==uid||p[4]!=='class_drafts'||p[5]!==completeClassDraftId(d)||d.updatedBy!==uid||d.settingsId!==p[5])reject();
    }else reject();

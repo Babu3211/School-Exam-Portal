@@ -1,3 +1,4 @@
+import {isOwnedWorksheet} from './worksheet-cascade-identity.mjs';
 // Candidate server-side transformation, not a production execution API.
 // Only recognized schemas are transformed. The caller still needs a
 // complete trusted inventory, transaction, authorization and release approval.
@@ -26,7 +27,8 @@ export function buildStudentCascadeMutations({schoolId,studentId,classId,records
    if(d.studentId!==studentId)reject();
    if(c==='subject_attendance'){
     if(p.length!==10||p[4]!=='subjects'||p[6]!=='days'||p[8]!=='students'||p[9]!==studentId||d.classId!==p[3]||d.subjectId!==p[5]||d.date!==p[7])reject();
-   }else if(p.length!==4)reject();
+   }else if(c==='teacher_assessment_drafts'){if(!isOwnedWorksheet(row.path,d))reject();}
+   else if(p.length!==4)reject();
    // Do not touch a shared row merely because it contains studentId.
    if(['entries','students','studentIds','names','draft','rosterCount'].some(k=>Object.hasOwn(d,k)))reject();
    mutations.push({path:row.path,operation:'delete'});continue;
