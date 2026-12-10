@@ -7,7 +7,7 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
  const w=doc.defaultView,origin='https://emis.cehrd.gov.np';
  let pending=null,confirmed=null,closed=false;
  const flexible=options.formFirst===true;
- let loaded=null,subjectChange=null;
+ let loaded=null,subjectChange=null,nativeLoad=null;
  const fail=code=>{throw Error(code);};
  const visible=e=>!!e?.getBoundingClientRect().height;
  const clear=()=>{pending=confirmed=loaded=subjectChange=null;};
@@ -56,6 +56,9 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   }
   const b=e.target?.closest?.('button');
   if(!b||b.textContent.trim()!=='Load')return;
+  // Only the synchronous, explicitly native-initiated official button click
+  // is permitted here. Arbitrary synthetic clicks still invalidate proof.
+  if(flexible&&nativeLoad===b&&!e.isTrusted)return;
   clear();
   if(!e.isTrusted||!visible(b)||b.disabled)return;
   try{if(loadButton().length===1)pending=current();}catch{clear();}
@@ -86,6 +89,18 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
  w.addEventListener('pagehide',clear);
  w.addEventListener('hashchange',clear);
  w.addEventListener('popstate',clear);
+ // Invoked only by the trusted Android host after explicit Load & Read
+ // consent. Never invokes Save, never navigates, never fabricates Load proof.
+ function beginNativeLoad(){
+  if(!flexible||closed)fail('NATIVE_LOAD_UNAVAILABLE');
+  const buttons=loadButton();
+  if(buttons.length!==1||buttons[0].disabled)fail('LOAD_IN_PROGRESS');
+  const before=current();
+  if(before.mode!=='marks')fail('FORM_SCOPE');
+  clear();pending=before;nativeLoad=buttons[0];
+  try{nativeLoad.click();}catch(e){clear();throw e;}finally{nativeLoad=null;}
+  return true;
+ }
  function confirm(){
   try{
    const now=current(),buttons=loadButton();
@@ -118,5 +133,5 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   w.removeEventListener('hashchange',clear);
   w.removeEventListener('popstate',clear);
  }
- return Object.freeze({confirm,observation,dispose});
+ return Object.freeze({confirm,observation,dispose,beginNativeLoad});
 }
