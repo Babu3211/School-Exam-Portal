@@ -766,6 +766,7 @@ try{
    await page.locator('#teacherSubject').selectOption('math');
    await page.locator('#teacherEntryMode').selectOption('single');await page.locator('#teacherOpenWorksheet').click();
    await wait(page,()=>!document.getElementById('teacherSaveDraft').disabled);
+   assert.equal(await page.locator('#teacherSaveDraft').textContent(),'Save');
    assert.equal(await page.locator('#teacherDate').inputValue(),todayAssessmentDate2083(),'Default must use Nepal-local academic year date');
    const theme=v46LowerMathReference('1')[0];
    const ratings=page.locator('#teacherDraftRows select');
@@ -779,6 +780,7 @@ try{
    await page.locator('#teacherDate').fill('2083-08-10');
    await page.locator('#teacherSaveDraft').click();
    await wait(page,()=>document.getElementById('teacherDraftSaveStatus').textContent.includes('Revision 1 सुरक्षित भयो'));
+   assert.equal(await page.locator('#teacherSaveDraft').textContent(),'Update');
    const themeId=sha(JSON.stringify(['ad2e3b96a22601fed9d956397a98c564b3ffb768','1',theme.theme,theme.sourceRows]));
    const draftPath=root+'/teacher_assessment_drafts/'+teacherUid+'/classes/1/subjects/math/students/s1/themes/'+themeId;
    const saved=(await db.doc(draftPath).get()).data();
@@ -793,6 +795,7 @@ try{
    await page.locator('#teacherSubject').selectOption('math');
    await page.locator('#teacherEntryMode').selectOption('single');await page.locator('#teacherOpenWorksheet').click();
    await wait(page,()=>document.getElementById('teacherDraftSaveStatus').textContent.includes('Revision 1 पुनः लोड भयो'));
+   assert.equal(await page.locator('#teacherSaveDraft').textContent(),'Update');
    assert.equal(await ratings.first().inputValue(),'3');
    assert.equal(await page.locator('#teacherDate').inputValue(),'2083-08-10');
    assert.deepEqual((await db.doc(legacy).get()).data(),original);
@@ -1045,6 +1048,7 @@ try{
      assert.equal(await ratings.count(),2);await ratings.first().selectOption('3');await ratings.nth(1).selectOption('4');await page.locator('#teacherDate').fill('2083-08-10');await page.locator('#teacherDraftRows .assessment-row-date').nth(1).fill('2083-08-11');await page.locator('#teacherSaveDraft').click();await wait(page,()=>document.getElementById('teacherDraftSaveStatus').textContent.includes('Revision 1 सुरक्षित भयो'));
      assert.equal((await db.doc(draftPath).get()).data().ratings,'34');
      await page.locator('#teacherEntryMode').selectOption('class');await wait(page,()=>!document.getElementById('teacherMatrixSave').disabled);
+     assert.equal(await page.locator('#teacherMatrixSave').textContent(),'Update');
      assert.equal(await page.locator('#teacherMatrixRows [data-matrix-outcome]').count(),2);
      assert.equal(await page.locator('#teacherMatrixRows [data-matrix-outcome="0"] tbody tr').count(),2);
      const studentMatrix=page.locator('#teacherMatrixRows [data-matrix-outcome="0"] tr[data-student="'+studentId+'"]');
