@@ -68,8 +68,18 @@ public final class IemisBrowserActivity extends Activity {
             return new String(out.toByteArray(),StandardCharsets.UTF_8);
         }
     }
+    private boolean marksGrid(JSONObject grid){return grid!=null&&"marks".equals(grid.optString("mode"));}
+    private void showCapture(JSONObject grid,TextView notice)throws Exception{
+        workspaceGrid=grid;drawWorkspace(grid,false);
+        boolean marks=marksGrid(grid);workspaceFetch.setEnabled(marks);
+        if(subjectPicker!=null){subjectPicker.setEnabled(marks);subjectPicker.setText(marks?"All loaded subjects":"Attendance · read-only");}
+        JSONObject c=grid.getJSONObject("context");
+        if(direct())workspaceScope.setText("IEMIS / SMSS • Class "+c.optString("className")+" • "+c.optString("term")+" • "+c.optString("year"));
+        if(direct())workspaceRecovery.setVisibility(grid.optBoolean("loadVerified",false)?View.GONE:View.VISIBLE);
+        notice.setText(marks?(grid.optBoolean("loadVerified",false)?"IEMIS Read complete. Read SMSS Data for selected subject(s).":"IEMIS table read-only. Load & Read before Fill."):"Attendance read-only: selected year/month and student attendance captured. SMSS comparison and Fill are not enabled in this candidate; official form is unchanged.");
+    }
     private void chooseSubject(TextView notice){
-        if(!direct()||!workspaceAuthorized||workspaceBusy||paused||workspaceGrid==null||filled)return;
+        if(!direct()||!workspaceAuthorized||workspaceBusy||paused||!marksGrid(workspaceGrid)||filled)return;
         final JSONObject captured=workspaceGrid;
         try{
             java.util.LinkedHashSet<String> names=new java.util.LinkedHashSet<>();
@@ -111,7 +121,7 @@ public final class IemisBrowserActivity extends Activity {
         workspaceTable.setText(text.toString());workspacePanel.setVisibility(View.VISIBLE);workspaceHorizontal.scrollTo(0,0);
     }
     private void fetchWorkspace(TextView notice,Button prepare,Button review){
-        if(workspace==null||workspaceGrid==null||workspaceBusy||paused||filled||(direct()&&!workspaceAuthorized))return;
+        if(workspace==null||!marksGrid(workspaceGrid)||workspaceBusy||paused||filled||(direct()&&!workspaceAuthorized))return;
         WebView portal=workspace.portal.get();
         if(portal==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())){clearWorkspaceReview();notice.setText("SMSS Login unavailable");return;}
         final JSONObject grid=workspaceGrid;
@@ -161,7 +171,7 @@ public final class IemisBrowserActivity extends Activity {
         layout.addView(back, new LinearLayout.LayoutParams(-1, -2));
         layout.addView(notice, new LinearLayout.LayoutParams(-1, -2));
         if(pilot){
-            notice.setText(direct()?"IEMIS Login → Class / Term → official Load → choose Subjects → Read IEMIS Data.":request==null?"Login → Marks → choose Class, Term, Subjects → Prepare Read → official Load → Read IEMIS Data.":"Fill: choose the SAME Class, Term and Subjects first, Prepare, then official Load. Save is manual.");
+            notice.setText(direct()?"IEMIS Login → Marks or Attendance → select official scope → Load → Read IEMIS Data.":request==null?"Login → Marks → choose Class, Term, Subjects → Prepare Read → official Load → Read IEMIS Data.":"Fill: choose the SAME Class, Term and Subjects first, Prepare, then official Load. Save is manual.");
             Button prepare=new Button(this), review=new Button(this);
             if(workspace!=null){workspacePrepare=prepare;workspaceRead=review;}
             prepare.setText(direct()?"Reconnect Reader":"Prepare Read");review.setText(request==null?"Read IEMIS Data":"Fill IEMIS");review.setEnabled(direct());
@@ -226,10 +236,7 @@ public final class IemisBrowserActivity extends Activity {
                     if(paused||isFinishing()||isDestroyed())return;
                     if(error!=null){notice.setText(error);prepare.setEnabled(true);if(direct()){review.setEnabled(true);workspaceRecovery.setVisibility(View.VISIBLE);}return;}
                     if(workspace!=null){
-                        try{workspaceGrid=grid;drawWorkspace(grid,false);workspaceFetch.setEnabled(true);if(subjectPicker!=null)subjectPicker.setEnabled(true);if(direct())workspaceRecovery.setVisibility(grid.optBoolean("loadVerified",true)?View.GONE:View.VISIBLE);
-                            JSONObject c=grid.getJSONObject("context");
-                            if(direct())workspaceScope.setText("IEMIS / SMSS Exam • Class "+c.optString("className")+" • "+c.optString("term")+" • "+c.optString("year"));
-                            notice.setText(grid.optBoolean("loadVerified",true)?"IEMIS Read complete. Read SMSS Data to compare all subjects.":"IEMIS table read-only. Read SMSS to compare; Load & Read before Fill.");}
+                        try{showCapture(grid,notice);}
                         catch(Exception e){clearWorkspaceReview();notice.setText("IEMIS review could not be displayed.");}
                         prepare.setEnabled(true);if(direct())review.setEnabled(true);return;
                     }
@@ -246,7 +253,7 @@ public final class IemisBrowserActivity extends Activity {
             if(direct())workspaceRecovery.setOnClickListener(v->{
                 if(paused||workspaceBusy||!workspaceAuthorized)return;
                 new AlertDialog.Builder(this).setTitle("Load & Read IEMIS")
-                    .setMessage("Reload the selected official Class and Term on this same page? Unsaved manual edits may be lost. No Save or Fill will occur.")
+                    .setMessage("Reload the selected official Class, Term or Attendance Month on this same page? Unsaved manual edits may be lost. No Save or Fill will occur.")
                     .setNegativeButton("Cancel",null)
                     .setPositiveButton("Load & Read",(d,w)->{
                         filled=false;clearWorkspaceReview();workspaceBusy=true;review.setEnabled(false);workspaceRecovery.setEnabled(false);
@@ -256,11 +263,7 @@ public final class IemisBrowserActivity extends Activity {
                             workspaceBusy=false;review.setEnabled(true);workspaceRecovery.setEnabled(true);
                             if(error!=null){notice.setText(error);return;}
                             try{
-                                workspaceGrid=grid;drawWorkspace(grid,false);workspaceFetch.setEnabled(true);if(subjectPicker!=null)subjectPicker.setEnabled(true);
-                                JSONObject c=grid.getJSONObject("context");
-                                workspaceScope.setText("IEMIS / SMSS Exam • Class "+c.optString("className")+" • "+c.optString("term")+" • "+c.optString("year"));
-                                workspaceRecovery.setVisibility(View.GONE);
-                                notice.setText("IEMIS Read complete. Read SMSS Data to compare all subjects.");
+                                showCapture(grid,notice);
                             }catch(Exception e){clearWorkspaceReview();notice.setText("IEMIS review could not be displayed (R14).");}
                         });
                     }).show();
