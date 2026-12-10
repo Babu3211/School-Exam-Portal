@@ -2188,6 +2188,7 @@ try{
       await review.getByRole('button',{name:'Check related records',exact:true}).click();
       await review.getByRole('status').filter({hasText:'मेटाउने प्रस्ताव: 3'}).waitFor({state:'visible'});
       assert.equal(reviewCalls,1);
+      assert.match(await review.getByRole('status').textContent(),/वास्तविक स्थायी Delete सक्रिय छैन/);
       await review.getByRole('button',{name:'Cancel',exact:true}).click();
       assert.equal(await review.count(),0);
      }finally{await page.unroute(reviewRoute,mockReview);}

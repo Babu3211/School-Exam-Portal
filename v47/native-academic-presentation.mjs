@@ -44,7 +44,8 @@ export function addRecordFormButton({root,host,formId,focusId,label,id,allowed})
 // An explicit review shows the selected identity and next action, without
 // pretending a delete succeeded, changing the record, or issuing extra reads.
 export const PERMANENT_DELETE_WARNING='चेतावनी: चयन गरिएको अभिलेख र त्यससँग सम्बन्धित डाटा स्थायी रूपमा मेटिनेछन्। यो कार्य सामान्य रूपमा Undo गर्न मिल्दैन।';
-export function clearProtectedRecordReview(root){root.getElementById('protectedRecordReview')?.remove();}
+const reviewCancellation=new WeakMap();
+export function clearProtectedRecordReview(root){const box=root.getElementById('protectedRecordReview');if(box){reviewCancellation.get(box)?.();box.remove();}}
 export function showProtectedRecordReview({root,anchor,operation,recordLabel,reason,loadImpact=null}){
  clearProtectedRecordReview(root);
  const doc=root.ownerDocument??root,box=doc.createElement('section'),heading=doc.createElement('h3'),body=doc.createElement('p'),close=doc.createElement('button');
@@ -58,12 +59,12 @@ export function showProtectedRecordReview({root,anchor,operation,recordLabel,rea
   if(typeof loadImpact==='function'){
    const impact=doc.createElement('p'),inspect=doc.createElement('button');
    inspect.type='button';inspect.textContent='Check related records';impact.setAttribute('role','status');
-   let controller=null;close.onclick=()=>{controller?.abort();box.remove();};
+   let controller=null;reviewCancellation.set(box,()=>controller?.abort());close.onclick=()=>clearProtectedRecordReview(root);
    inspect.onclick=async()=>{if(controller)return;controller=new AbortController();inspect.disabled=true;impact.textContent='सम्बन्धित अभिलेख जाँच हुँदैछ…';try{
     const result=await loadImpact(controller.signal);
     if(!box.isConnected||controller.signal.aborted)return;
     const count=Object.values(result.counts).reduce((a,b)=>a+b,0);
-    impact.textContent='जाँचमा भेटिएका सम्बन्धित अभिलेख: '+count+(result.candidateCounts?' | मेटाउने प्रस्ताव: '+result.candidateCounts.delete+' | साझा अभिलेख सुधार: '+result.candidateCounts.replace:' | थप जाँच आवश्यक।')+'। यो पूर्ण Delete अनुमति होइन।';
+    impact.textContent='जाँचमा भेटिएका सम्बन्धित अभिलेख: '+count+(result.candidateCounts?' | मेटाउने प्रस्ताव: '+result.candidateCounts.delete+' | साझा अभिलेख सुधार: '+result.candidateCounts.replace:' | थप जाँच आवश्यक।')+'। यो पूर्ण Delete अनुमति होइन। '+(result.blockerMessages??[]).join(' ');
    }catch{if(box.isConnected&&!controller.signal.aborted)impact.textContent='सम्बन्धित अभिलेखको जाँच उपलब्ध भएन। कुनै डाटा मेटाइएको छैन।';}finally{controller=null;if(box.isConnected)inspect.disabled=false;}};
    box.insertBefore(inspect,close);box.insertBefore(impact,close);
   }

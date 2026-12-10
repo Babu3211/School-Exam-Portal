@@ -35,7 +35,7 @@ assert.deepEqual(classifySaveLabel('Update'),{save:true,shorten:false});
 assert.equal(classifySaveLabel('Save draft (not published)').shorten,false);
 console.log('PASS Save/Update persisted revision labels, accessible scope and disabled state');
 
-import {requestPermanentDeleteReview} from './delete-review-client.mjs';
+import {requestPermanentDeleteReview,deleteReviewBlockerMessages} from './delete-review-client.mjs';
 const reviewUser={uid:'admin1',getIdToken:async()=> 'synthetic-token'};
 const reviewResult={format:'smss-v47-delete-review-v1',schoolId:'300160001',kind:'student',targetId:'ram',counts:{student_record:1,individual_record_review:2},candidateCounts:{delete:3,replace:0},blockers:[{type:'production_delete_not_enabled'}],writeAuthorized:false,inventoryComplete:false,permanentDeletion:true};
 const reviewArgs={auth:{currentUser:reviewUser},schoolId:'300160001',kind:'student',targetId:'ram',assertCurrent:()=>{},fetcher:async(url,options)=>{
@@ -43,7 +43,7 @@ const reviewArgs={auth:{currentUser:reviewUser},schoolId:'300160001',kind:'stude
  assert.deepEqual(JSON.parse(options.body),{schoolId:'300160001',kind:'student',targetId:'ram'});
  return {ok:true,headers:{get:()=> 'application/json'},json:async()=>({result:reviewResult})};
 }};
-assert.deepEqual(await requestPermanentDeleteReview(reviewArgs),{counts:reviewResult.counts,candidateCounts:reviewResult.candidateCounts,writeAuthorized:false});
+assert.deepEqual(await requestPermanentDeleteReview(reviewArgs),{counts:reviewResult.counts,candidateCounts:reviewResult.candidateCounts,blockerMessages:['वास्तविक स्थायी Delete सक्रिय छैन।'],writeAuthorized:false});
 for(const bad of [{...reviewResult,targetId:'sita'},{...reviewResult,writeAuthorized:true},{...reviewResult,inventoryComplete:true},{...reviewResult,counts:{student_record:-1}}])await assert.rejects(requestPermanentDeleteReview({...reviewArgs,fetcher:async()=>({ok:true,headers:{get:()=> 'application/json'},json:async()=>({result:bad})})}),/Unverified/);
 await assert.rejects(requestPermanentDeleteReview({...reviewArgs,fetcher:async()=>({ok:true,headers:{get:()=> 'text/html'}})}),/unavailable/);
 await assert.rejects(requestPermanentDeleteReview({...reviewArgs,assertCurrent:()=>{throw Error('School session changed')}}),/session changed/);
@@ -54,3 +54,6 @@ for(const [kind,targetId,key] of [['staff','staff1','staff_record'],['exam','1st
  const reviewed=await requestPermanentDeleteReview({...reviewArgs,kind,targetId,fetcher:async()=>({ok:true,headers:{get:()=> 'application/json'},json:async()=>({result})})});
  assert.equal(reviewed.counts[key],1);assert.equal(reviewed.writeAuthorized,false);
 }
+
+assert.deepEqual(deleteReviewBlockerMessages([{type:'finance_scope_excluded',collection:'private_name'},{type:'finance_scope_excluded'},{type:'unknown_server_reason'}]),['तलब/लेखा अभिलेख यस जाँचमा समावेश छैनन्।','थप सुरक्षा जाँच आवश्यक छ।']);
+assert.throws(()=>deleteReviewBlockerMessages([null]),/Unverified/);
