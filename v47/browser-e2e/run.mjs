@@ -2127,6 +2127,8 @@ try{
      await studentView.locator('#students tr').first().waitFor({state:'visible'});
      assert.equal(await studentView.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await studentView.locator('#createArea').isVisible(),true);
+     assert.ok(await studentView.locator('#recordsArea').evaluate(el=>Boolean(el.compareDocumentPosition(el.getRootNode().getElementById('createArea'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+     assert.equal(await studentView.locator('.record-actions button').count(),5);
      const mobileList=await studentView.locator('#students').evaluate(body=>{
       const table=body.closest('table'),wrapper=table.parentElement;
       wrapper.scrollLeft=0;wrapper.scrollLeft=wrapper.scrollWidth;
@@ -2302,6 +2304,8 @@ try{
      await view.locator('#message').filter({hasText:'कक्षा र मितिअनुसार हाजिरी लोड भयो'}).waitFor({state:'visible'});
      assert.equal(await view.locator('#writeArea').isVisible(),role==='school_admin');
      assert.equal(await view.locator('#bulkArea').isVisible(),role==='school_admin');
+     assert.ok(await view.locator('#rosterCount').evaluate(el=>Boolean(el.compareDocumentPosition(el.getRootNode().getElementById('writeArea'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+     assert.equal(await view.locator('.attendance-bs-controls #attendanceBsApply').isVisible(),true);
      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
      assert.equal(await view.locator('#attendanceModeDaily').getAttribute('aria-pressed'),'true');

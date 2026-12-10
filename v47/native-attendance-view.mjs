@@ -13,7 +13,10 @@ export function mountNativeAttendance({host,connection,member,isCurrent,navigate
  const bs=document.createElement('input');bs.id='attendanceBsDate';bs.type='text';bs.placeholder='2083-MM-DD';bs.maxLength=10;bs.autocomplete='off';bsLabel.append(bs);
  const apply=document.createElement('button');apply.type='button';apply.id='attendanceBsApply';apply.textContent='Apply BS Date';
  const hint=document.createElement('p');hint.id='attendanceBsStatus';hint.setAttribute('role','status');
- filters.after(bsLabel,apply,hint);
+ const bsControls=document.createElement('div');bsControls.className='attendance-bs-controls';
+ bsControls.append(bsLabel,apply);filters.after(bsControls,hint);
+ // Keep daily roster first; the existing single-student form remains accessible below it.
+ root.getElementById('rosterCount').after(root.getElementById('writeArea'));
  const syncBs=()=>{bs.value=assessmentAdToBs2083(date.value);bs.disabled=date.disabled;apply.disabled=date.disabled;hint.textContent=bs.value?'':'२०८३ बाहिरको मिति: AD प्रयोग गर्नुहोस्।';};
  const dateObserver=new MutationObserver(()=>{bs.disabled=date.disabled;apply.disabled=date.disabled;});
  dateObserver.observe(date,{attributes:true,attributeFilter:['disabled']});
@@ -31,7 +34,7 @@ export function mountNativeAttendance({host,connection,member,isCurrent,navigate
  rosterHeader.lastElementChild.textContent='New selection';
  const savedHint=document.createElement('p');savedHint.textContent='Saved status देखिएका अभिलेखमा आधारित छ। नयाँ छनोट Save गरेपछि मात्र परिवर्तन हुन्छ। Not loaded भए Show attendance / Load more बाट जाँच्नुहोस्।';root.getElementById('rosterCount').after(savedHint);
  for(const [id,label] of [['save','Save'],['verifiedSave','Save'],['teacherBulkSave','Save']]){const button=root.getElementById(id);button.title=button.textContent;button.textContent=label;button.setAttribute('aria-label',button.title);}
- style.textContent+=' .attendance-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}.attendance-filters label{min-width:0;margin:0}.attendance-filters select,.attendance-filters input{width:100%;box-sizing:border-box} @media(max-width:360px){.attendance-filters{grid-template-columns:1fr}}';
+ style.textContent+=' .attendance-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}.attendance-filters label{min-width:0;margin:0}.attendance-filters select,.attendance-filters input{width:100%;box-sizing:border-box}.attendance-bs-controls{display:flex;align-items:end;gap:8px;margin:6px 0}.attendance-bs-controls label{flex:1;min-width:0;margin:0}.attendance-bs-controls input{display:block;width:100%;margin-top:4px}.attendance-bs-controls button{flex:none;min-height:44px;margin:0} #attendanceBsStatus:empty{display:none} main>.notice{font-size:13px;line-height:1.5;padding:9px 10px;margin:6px 0} @media(max-width:360px){.attendance-filters{grid-template-columns:1fr}}';
  let disposed=false,dispose=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{
