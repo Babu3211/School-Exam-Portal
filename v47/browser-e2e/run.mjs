@@ -1741,6 +1741,14 @@ try{
      assert.equal(sizes.length,2);assert.ok(sizes.every(n=>n.h>=44));assert.ok(Math.abs(sizes[0].w-sizes[1].w)<2);assert.ok(Math.abs(sizes[0].h-sizes[1].h)<2);
      assert.equal(await page.locator('#roleAcceptanceResult .diagnostic-row').count(),report.rows.length);
      assert.equal(await page.locator('#roleAcceptanceResult [data-status="NOT TESTED"]').count(),1);
+     if(role==='viewer'){
+      const labels=await page.locator('#roleAcceptanceResult .diagnostic-row-head strong').allTextContents();
+      assert.equal(labels.filter(x=>x==='Marks Entry — Read-only').length,1);
+      assert.equal(labels.filter(x=>x==='Teacher Draft Entry — Restricted').length,1);
+      assert.equal(new Set(labels).size,labels.length);
+      assert.equal(report.rows.find(r=>r.label==='teacher-assigned-class menu permission').status,'PASS');
+      assert.equal(report.rows.find(r=>r.label==='marks-entry menu permission').status,'PASS');
+     }
      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'No mobile page-wide overflow');
     }finally{if(oldViewport)await page.setViewportSize(oldViewport)}
     console.log('PASS compact mobile diagnostic rows, paired buttons and role report: '+role);

@@ -19,3 +19,9 @@ assert.equal(recent.exactClassManifests,15);
 assert.equal(report.historicalEvidence.find(e=>e.passedReadOnlyChecks===10).status,'OWNER_SCREENSHOT_VERIFIED');
 assert.match(report.historicalEvidence.find(e=>e.runId===47665666874).limit,/proposals only/);
 assert.equal(report.productionReady,false);
+
+const viewerObservation=report.historicalEvidence.find(e=>e.passedReadOnlyChecks===14);
+assert.equal(viewerObservation.status,'OWNER_SCREENSHOT_VERIFIED');
+assert.equal(viewerObservation.accessibleStudentCount,192);
+assert.match(viewerObservation.limit,/Does not verify actual module loading/);
+assert.equal(report.productionReady,false);

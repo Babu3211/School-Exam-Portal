@@ -51,10 +51,10 @@ const foregroundStatsGate=createForegroundStatsGate();
 let systemTestRequest=0,systemTestReport=null,systemTestRunning=false;
 let roleTestEpoch=0,roleTestReport=null;
 // Presentation only; full JSON report remains unchanged.
-function appendDiagnosticRow(container,row){
+function appendDiagnosticRow(container,row,role){
  const li=document.createElement('li');li.className='diagnostic-row';
  const header=document.createElement('div');header.className='diagnostic-row-head';
- const label=document.createElement('strong');label.textContent=({'teacher-assigned-class menu permission':'Marks Entry','attendance menu permission':'Attendance','primary-assessment menu permission':'Assessment (Class 1–5)','question-paper menu permission':'Question Paper Resources','students menu permission':'Student Records','school-admin menu permission':'School Admin','marks-entry#settingsCreateArea menu permission':'Examination Settings','marks-entry menu permission':'Marks Entry','staff menu permission':'Staff','subjects menu permission':'Subjects','mark-ledger menu permission':'Mark Ledger','grade-ledger menu permission':'Grade Ledger','grade-sheet menu permission':'Grade Sheet'})[row.label]??row.label;
+ const label=document.createElement('strong');label.textContent=({'teacher-assigned-class menu permission':role==='viewer'?'Teacher Draft Entry — Restricted':'Marks Entry','attendance menu permission':'Attendance','primary-assessment menu permission':'Assessment (Class 1–5)','question-paper menu permission':'Question Paper Resources','students menu permission':'Student Records','school-admin menu permission':'School Admin','marks-entry#settingsCreateArea menu permission':'Examination Settings','marks-entry menu permission':role==='viewer'?'Marks Entry — Read-only':'Marks Entry','staff menu permission':'Staff','subjects menu permission':'Subjects','mark-ledger menu permission':'Mark Ledger','grade-ledger menu permission':'Grade Ledger','grade-sheet menu permission':'Grade Sheet'})[row.label]??row.label;
  const status=document.createElement('span');status.className='diagnostic-status';status.dataset.status=row.status;status.textContent=row.status;
  const detail=document.createElement('p');detail.textContent=row.detail;header.append(label,status);li.append(header,detail);container.append(li);
 }
@@ -657,7 +657,7 @@ $('roleAcceptanceRun').onclick=async()=>{
    routeAvailable:name=>{const [page,hash]=name.split('#');const url=new URL('./'+page+'.html',location.href);if(hash)url.hash=hash;url.searchParams.set('schoolId',selected.schoolId);return NATIVE_ROUTES.has(url.pathname)&&!!workspaceLinkForURL(url,selected)}
   });
   check();roleTestReport={report,selected};
-  for(const row of report.rows)appendDiagnosticRow($('roleAcceptanceResult'),row);
+  for(const row of report.rows)appendDiagnosticRow($('roleAcceptanceResult'),row,report.role);
   $('roleAcceptanceStatus').textContent='Read-only परीक्षण सम्पन्न। Production प्रमाणित होइन।';$('roleAcceptanceDownload').disabled=false;
  }catch{if(current())$('roleAcceptanceStatus').textContent='परीक्षण असफल वा सत्र परिवर्तन भयो। पुनः Login जाँच्नुहोस्।';}
  finally{if(epoch===roleTestEpoch)$('roleAcceptanceRun').disabled=false;}
