@@ -1,3 +1,4 @@
+import {setRevisionAction} from './save-control-presentation.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -14,7 +15,7 @@ const memberRef=(id,uid)=>api.doc(db,'schools',id,'members',uid);
 const profileRef=id=>api.doc(db,'schools',id,'school_settings','profile');
 const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null};
 function reset(){
- epoch++;actor=null;loadedProfile=null;$('settings').hidden=true;
+ epoch++;actor=null;loadedProfile=null;setRevisionAction($('saveProfile'),0,'school profile');$('settings').hidden=true;
  $('saveProfile').hidden=true;for(const id of ['iemis','name','active','role'])$(id).textContent='';
  for(const field of SCHOOL_PROFILE_FIELDS)$(field).value='';
 }
@@ -68,7 +69,7 @@ $('login').onclick=async()=>{
    throw new Error('Verified school settings unavailable');
   if(profileSnap.exists()&&profileSnap.data().schoolId!==id)throw new Error('Cross-school profile rejected');
   const profile=schoolProfileView(profileSnap.exists()?profileSnap.data():{},school.name);
-  loadedProfile=profile;actor={uid,schoolId:id,role:session.role};
+  loadedProfile=profile;setRevisionAction($('saveProfile'),profileSnap.exists()?1:0,'school profile');actor={uid,schoolId:id,role:session.role};
   $('iemis').textContent=id;$('name').textContent=String(school.name);
   $('active').textContent='Active';$('role').textContent=session.role;
   for(const field of SCHOOL_PROFILE_FIELDS)$(field).value=profile[field];
@@ -114,7 +115,7 @@ $('saveProfile').onclick=async()=>{
    transaction.set(profileRef(current.schoolId),{...data,updatedBy:current.uid,updatedAt:api.serverTimestamp()},{merge:true});
   });
   if(!active()||request!==epoch||actor!==current||auth.currentUser?.uid!==current.uid)return;
-  loadedProfile=schoolProfileView(data);
+  loadedProfile=schoolProfileView(data);setRevisionAction($('saveProfile'),1,'school profile');
   message('विद्यालयको नाम र ठेगाना सुरक्षित गरियो। IEMIS ID परिवर्तन भएको छैन।');
  }catch(e){if(request===epoch&&actor===current)message('विद्यालय विवरण सुरक्षित भएन: '+neError(e))}
  finally{lock(false)}
