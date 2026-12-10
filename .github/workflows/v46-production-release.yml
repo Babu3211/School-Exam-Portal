@@ -15,7 +15,7 @@ on:
         required: true
         type: string
       scoped_backup_evidence:
-        description: 'For scoped backup only: OWNER-ACCEPTED-SCOPED-BACKUP-1243fc after confirming downloaded backup and available Hosting rollback; never claim full export'
+        description: 'For scoped backup only: OWNER-ACCEPTED-SCOPED-BACKUP-DESKTOP-106 after confirming downloaded backup and available Hosting rollback; never claim full export'
         required: false
         type: string
       roles_confirmation:
@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify-and-deploy:
-    if: ${{ github.ref == 'refs/heads/main' && ((github.event.inputs.confirmation == 'DEPLOY-V46' && (github.event.inputs.backup_confirmation == 'BACKUP-VERIFIED' || (github.event.inputs.backup_confirmation == 'SCOPED-BACKUP-ACCEPTED' && github.event.inputs.scoped_backup_evidence == 'OWNER-ACCEPTED-SCOPED-BACKUP-1243fc')) && github.event.inputs.roles_confirmation == 'ROLES-VERIFIED') || (github.event.inputs.confirmation == 'STAGE-V46-HOSTING' && github.event.inputs.backup_confirmation == 'SCOPED-BACKUP-ACCEPTED' && github.event.inputs.scoped_backup_evidence == 'OWNER-ACCEPTED-SCOPED-BACKUP-1243fc' && github.event.inputs.roles_confirmation == 'OWNER-ACCEPTS-PENDING-ROLES-ROLLBACK-IF-FAIL')) }}
+    if: ${{ github.ref == 'refs/heads/main' && ((github.event.inputs.confirmation == 'DEPLOY-V46' && (github.event.inputs.backup_confirmation == 'BACKUP-VERIFIED' || (github.event.inputs.backup_confirmation == 'SCOPED-BACKUP-ACCEPTED' && github.event.inputs.scoped_backup_evidence == 'OWNER-ACCEPTED-SCOPED-BACKUP-DESKTOP-106')) && github.event.inputs.roles_confirmation == 'ROLES-VERIFIED') || (github.event.inputs.confirmation == 'STAGE-V46-HOSTING' && github.event.inputs.backup_confirmation == 'SCOPED-BACKUP-ACCEPTED' && github.event.inputs.scoped_backup_evidence == 'OWNER-ACCEPTED-SCOPED-BACKUP-DESKTOP-106' && github.event.inputs.roles_confirmation == 'OWNER-ACCEPTS-PENDING-ROLES-ROLLBACK-IF-FAIL')) }}
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 30
@@ -44,14 +44,20 @@ jobs:
           test "${#APPROVED_SHA}" -eq 40
           test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
           if [ "$BACKUP_MODE" = SCOPED-BACKUP-ACCEPTED ]; then
-            git fetch --no-tags --depth=1 origin 100f3440f63861f7b0a784dddf74a7d3bdaaf2b3
-            git diff --exit-code 100f3440f63861f7b0a784dddf74a7d3bdaaf2b3 HEAD -- . ':!.github/workflows/v46-production-release.yml' ':!.github/workflows/v45-final-integration-check.yml' ':!.github/workflows/v46-public-android-10107.yml'
+            git fetch --no-tags --depth=1 origin 97af1c674760fbfe3117d5d0ec12f0c9f1575a23
+            git diff --exit-code 97af1c674760fbfe3117d5d0ec12f0c9f1575a23 HEAD -- . ':!.github/workflows/v46-production-release.yml' ':!.github/workflows/v45-final-integration-check.yml'
             node -e 'const m=require("./android-update.json");if(m.enabled!==false||m.required!==false)process.exit(1)'
-            echo 'Owner accepted application-level scoped backup, not a full Firestore export. Hosting-only release pinned to approved PR #306 merge source. Current rollback 67ce71f419c5b736 must be accessible. Production environment approval remains mandatory.' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Owner accepted application-level scoped backup, not a full Firestore export. Hosting-only release pinned to owner-approved PR #312 merge source. Current rollback c24c0179a56e336c must be accessible. Production environment approval remains mandatory.' >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ "$RELEASE_MODE" = STAGE-V46-HOSTING ]; then
             echo 'STAGED HOSTING ONLY: real Teacher/Viewer smoke tests PENDING. Not a fully verified release. Keep APK update disabled. Owner must test roles immediately after deployment and roll back to the recorded version if any regression appears.' >> "$GITHUB_STEP_SUMMARY"
           fi
+          # Pin all application sources to the approved desktop merge, even on full-backup releases.
+          git fetch --no-tags --depth=1 origin 97af1c674760fbfe3117d5d0ec12f0c9f1575a23
+          git diff --exit-code 97af1c674760fbfe3117d5d0ec12f0c9f1575a23 HEAD -- . ':!.github/workflows/v46-production-release.yml' ':!.github/workflows/v45-final-integration-check.yml'
+          git fetch --no-tags --depth=1 origin 0d380f62ddd208fb0cbafc78674917c5534e328f
+          git diff --exit-code 0d380f62ddd208fb0cbafc78674917c5534e328f HEAD -- sw.js android-update.json android-update-notice.mjs firestore.rules android-app android iemis-importer downloads .github/workflows/v46-public-android-10107.yml
+          node -e 'const m=require("./android-update.json");if(m.enabled!==false||m.required!==false)process.exit(1)'
           test -f scripts/test-v46-preservation.mjs
           test -f scripts/test-v46-viewer-class-exam-readonly.mjs
         env:
@@ -78,8 +84,11 @@ jobs:
           node scripts/test-v46-idle-logout-behavior.mjs
           node scripts/test-v45-final-integration.mjs
           node scripts/test-v46-native-marks-workspace.mjs
-      - name: Confirm exact current Hosting rollback version (staged release)
-        if: ${{ inputs.confirmation == 'STAGE-V46-HOSTING' }}
+          node desktop-app/test-selected-year.mjs
+          node desktop-app/test-attendance-workspace.mjs
+          node desktop-app/test-subject-scope.mjs
+          node desktop-app/test-read-display.mjs
+      - name: Confirm exact current Hosting rollback version before release
         env:
           HOSTING_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
         run: |
@@ -98,13 +107,22 @@ jobs:
           response=session.get(root+"sites/exam-portal-smss-95016/channels/live",timeout=30)
           response.raise_for_status()
           version=response.json()["release"]["version"]["name"]
-          assert version == "sites/exam-portal-smss-95016/versions/67ce71f419c5b736", "Current Hosting version changed; stop and re-review rollback"
+          assert version == "sites/exam-portal-smss-95016/versions/c24c0179a56e336c", "Current Hosting version changed; stop and re-review rollback"
           response=session.get(root+version,timeout=30)
           response.raise_for_status()
           assert response.json()["status"]=="FINALIZED", "Rollback version is not finalized"
           with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as out:
               out.write("\nVerified prior live Hosting rollback: `"+version+"`\n")
           PY
+      - name: Confirm public baseline and protected assets before deploy
+        run: |
+          set -euo pipefail
+          url=https://exam-portal-smss-95016.web.app
+          for file in index.html iemis-direct-saved-marks.js iemis-direct-attendance.js mobile-iemis-connector/portal-session.mjs sw.js android-update.json; do
+            git show 0d380f62ddd208fb0cbafc78674917c5534e328f:"$file" > "$RUNNER_TEMP/expected-live"
+            curl -fsSL --max-redirs 5 --retry 3 -H 'Cache-Control: no-cache' "$url/$file?preflight=$GITHUB_SHA" -o "$RUNNER_TEMP/actual-live"
+            cmp "$RUNNER_TEMP/expected-live" "$RUNNER_TEMP/actual-live"
+          done
       - name: Deploy Firebase Hosting only (never Firestore rules or school records)
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
@@ -124,10 +142,12 @@ jobs:
           grep -Fq 'SMSS Exam Portal' /tmp/smss-v46-index.html
           grep -Fq 'initIdleLogout' /tmp/smss-v46-index.html
           grep -Fq 'subjectCatalogList' /tmp/smss-v46-index.html
+          grep -Fq '__SMSS_IEMIS_DESKTOP_READ_V2__' /tmp/smss-v46-index.html
+          grep -Fq '__SMSS_IEMIS_DESKTOP_SESSION_V2__' /tmp/smss-v46-index.html
           # Verify the native importer release itself as well as legacy features.
-          if [ "$BACKUP_MODE" = SCOPED-BACKUP-ACCEPTED ]; then
+          if [ "$BACKUP_MODE" = SCOPED-BACKUP-ACCEPTED ] || [ "$BACKUP_MODE" = BACKUP-VERIFIED ]; then
             grep -Fq 'iemisImporterMenu' /tmp/smss-v46-index.html
-            for file in sw.js android-update.json android-update-notice.mjs iemis-inline-importer.js iemis-direct-saved-marks.js iemis-direct-attendance.js mobile-iemis-connector/portal-entry.mjs mobile-iemis-connector/preview.mjs mobile-iemis-connector/capture-review.mjs; do
+            for file in sw.js android-update.json android-update-notice.mjs iemis-inline-importer.js iemis-direct-saved-marks.js iemis-direct-attendance.js mobile-iemis-connector/portal-entry.mjs mobile-iemis-connector/portal-session.mjs mobile-iemis-connector/preview.mjs mobile-iemis-connector/capture-review.mjs; do
               tmp=$(mktemp)
               ok=false
               for attempt in 1 2 3 4 5; do
