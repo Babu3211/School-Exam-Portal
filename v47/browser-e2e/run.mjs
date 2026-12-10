@@ -1948,7 +1948,7 @@ try{
     await page.locator('#moduleWorkspaceHome').click();
     assert.equal(await marks.count(),1,'Cancelled Home must retain the unsaved marks workspace');
     assert.equal(await gridScore.inputValue(),edited);
-     assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
+    assert.equal(await marks.locator('#v46GridSave').textContent(),gridBefore?.revision>0?'Update':'Save');
     page.once('dialog',d=>d.dismiss());
     await page.locator('#verifiedSidebar a[href="./school-settings.html"]:not([data-required-role])').click();
     assert.equal(await marks.count(),1,'Cancelled menu switch must retain unsaved marks');
@@ -2031,6 +2031,7 @@ try{
      await marks.locator('#v46GridStatus').filter({hasText:'सुरक्षित भयो'}).waitFor({state:'visible'});
      const persisted=(await gridDraftRef.get()).data();
      assert.equal(persisted.revision,(gridBefore?.revision??0)+1);
+     assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
      assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
      assert.equal(persisted.entries[0].values.got,Number(edited));
      assert.equal(await marks.locator('#v46GridReview').isEnabled(),true);
