@@ -42,14 +42,15 @@ const writer=`(async function(observation,packet,isCurrent){
  assert(['first','second','third','final'].includes(h.request.examTerm)&&(!before.data.context.nativeExamTerm||before.data.context.nativeExamTerm===h.request.examTerm),'Attendance term mismatch');
  assert(JSON.stringify(h.request.context)===JSON.stringify(fillTarget(before.data).context)&&JSON.stringify(h.request.columns)===JSON.stringify(before.data.columns),'Attendance scope changed');
  const T=before.transfer,source=structuredClone(packet.source),period=(${attendancePeriods.toString()})(before.data,h.monthSelection);
- assert(JSON.stringify(period.months)===JSON.stringify(h.months)&&/^[a-f0-9]{64}$/.test(h.calendarHash||''),'Attendance month/calendar scope changed');
+ const manual=h.sourceKind==='excel';
+ assert(JSON.stringify(period.months)===JSON.stringify(h.months)&&/^[a-f0-9]{64}$/.test((manual?h.workbookHash:h.calendarHash)||''),'Attendance month/calendar scope changed');
  assert(source.columns.length===period.columns.length&&source.columns.every((c,i)=>c.index===i+4&&T.subjectKey(c.subject)==='attendance')&&before.data.columns.every(c=>T.subjectKey(c.subject)==='attendance'),'Attendance columns only');
  assert(new Set(source.columns.map(c=>T.columnKey(c.subject,c.label))).size===source.columns.length&&source.columns.every(c=>period.columns.some(x=>T.columnKey(x.subject,x.label)===T.columnKey(c.subject,c.label))),'Attendance columns changed');
  const ids=new Set(before.data.rows.map(r=>T.clean(r[2])));
  assert(!ids.has('')&&ids.size===before.data.rows.length,'IEMIS student ID invalid');
  const sourceIds=source.rows.map(r=>T.clean(r[2]));
  assert(sourceIds.length>0&&new Set(sourceIds).size===sourceIds.length&&sourceIds.every(id=>id&&ids.has(id)),'SMSS student ID invalid');
- assert(source.rows.every(row=>row.length===source.columns.length+4&&row.slice(4).every(v=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=366)),'Complete integer saved attendance required');
+ assert(source.rows.every(row=>row.length===source.columns.length+4&&row.slice(4).every(v=>manual&&v===''||typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=366)),'Complete integer saved attendance required');
  assert(await fillDigest(fillSource(source))===h.sourceHash&&await fillDigest(target(before.data))===h.targetHash,'Attendance reviewed data changed');
  const makePlan=(s,g,overwrite)=>T.makePlan(s,g,overwrite,{autoConvert:false,allowUnchanged:true});
  const reviewed=makePlan(source,before.raw,h.overwrite);
