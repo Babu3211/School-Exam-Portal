@@ -6,8 +6,9 @@ export function fitOfficialMarks(doc){
  const visible=e=>e.getBoundingClientRect().height>0;
  if([...doc.querySelectorAll('input[type=password]')].some(visible))return null;
  const tables=[...doc.querySelectorAll('table')].filter(t=>{
-  const headings=[...t.querySelectorAll('thead th,thead td')].map(h=>h.textContent.trim()).join(' ');
-  return visible(t)&&/Student\s*Name/i.test(headings)&&/Regd\.?\s*No\.?/i.test(headings)&&t.tHead?.rows.length>=2;
+  const heads=t.tHead?[...t.tHead.rows]:[...t.rows].slice(0,2);
+  const headings=heads.flatMap(r=>[...r.cells]).map(h=>(h.innerText||h.textContent||'').trim()).join(' ');
+  return visible(t)&&/Student\s*Name/i.test(headings)&&/(?:Regd\.?\s*No\.?|Registration\s*(?:No\.?|Number)|Reg\.\s*No\.?)/i.test(headings);
  });
  if(tables.length!==1)return null;
  const t=tables[0];let p=t.parentElement;
@@ -19,17 +20,23 @@ export function fitOfficialMarks(doc){
  // immediate parent can be a wide inner wrapper with zero scroll range.
  const existing=ancestors.find(e=>e.clientWidth>0&&e.scrollWidth>e.clientWidth+2&&/auto|scroll|hidden|clip/.test(w.getComputedStyle(e).overflowX));
  if(existing)p=existing;
+ const viewport=doc.documentElement.clientWidth||w.innerWidth||320;
+ // Clamp the scroll box to its actually visible width, not the table width.
+ const bounds=ancestors.map(e=>e.getBoundingClientRect()).filter(r=>Number.isFinite(r.width)&&r.width>0).map(r=>Math.min(r.width,Number.isFinite(r.left)?viewport-Math.max(0,r.left):viewport)).filter(n=>n>40);
+ const width=Math.max(120,Math.floor(Math.min(viewport,...bounds)));
  for(const e of ancestors){
   if(e===p)break;
   put(e,'overflow-x','visible');put(e,'max-width','none');put(e,'min-width','0px');
  }
  put(p,'min-width','0px');
  if(/inline|contents/.test(w.getComputedStyle(p).display))put(p,'display','block');
- put(p,'width','100%');put(p,'max-width',Math.max(1,doc.documentElement.clientWidth||w.innerWidth||320)+'px');put(p,'overflow-x','auto');put(p,'touch-action','pan-x pan-y');
+ put(p,'width',width+'px');put(p,'max-width',width+'px');put(p,'box-sizing','border-box');put(p,'overflow-x','auto');put(p,'overflow-y','auto');put(p,'touch-action','pan-x pan-y');put(p,'overscroll-behavior-x','contain');
  put(t,'width','max-content');put(t,'table-layout','auto');
  const row=t.tBodies[0]?.rows[0];
  const count=Math.max(1,row?.cells.length||t.rows[0]?.cells.length||1);
- put(t,'min-width',Math.max(doc.documentElement.clientWidth||320,count*82)+'px');
+ const headerWidth=Math.max(0,...[...t.rows].slice(0,2).map(r=>[...r.cells].reduce((sum,c)=>sum+(c.colSpan||1),0)));
+ const tableWidth=Math.max(width,count*88,headerWidth*88);
+ put(t,'width',tableWidth+'px');put(t,'min-width',tableWidth+'px');put(t,'max-width','none');
  for(const tr of t.tBodies[0]?.rows||[]){
   // IEMIS Mark Entry: selection, S.N., Name, Registration, Symbol, then marks.
   for(const [i,c] of [...tr.cells].entries()){
@@ -43,6 +50,16 @@ export function fitOfficialMarks(doc){
     }
    }
   }
+ }
+ // Expose native horizontal scrolling even when the site's touch handlers
+ // consume the gesture. Never intercept input/checkbox taps.
+ if(!p.__smssTouchScroll){
+  let gesture=null;
+  const interactive=e=>!!e?.closest?.('input,select,textarea,button,a,label,[contenteditable]');
+  p.addEventListener('touchstart',e=>{if(e.touches.length!==1||interactive(e.target)){gesture=null;return;}const q=e.touches[0];gesture={x:q.clientX,y:q.clientY,left:p.scrollLeft,axis:null};},{passive:true});
+  p.addEventListener('touchmove',e=>{if(!gesture||e.touches.length!==1)return;const q=e.touches[0],dx=q.clientX-gesture.x,dy=q.clientY-gesture.y;if(!gesture.axis&&Math.max(Math.abs(dx),Math.abs(dy))>8)gesture.axis=Math.abs(dx)>Math.abs(dy)*1.2?'x':'y';if(gesture.axis==='x'&&p.scrollWidth>p.clientWidth+2){if(e.cancelable)e.preventDefault();p.scrollLeft=gesture.left-dx;}},{passive:false});
+  for(const event of ['touchend','touchcancel'])p.addEventListener(event,()=>{gesture=null;},{passive:true});
+  Object.defineProperty(p,'__smssTouchScroll',{value:true,configurable:true});
  }
  return {table:t,scroller:p,candidates:[p,...ancestors.filter(e=>e!==p)]};
 }
