@@ -104,7 +104,7 @@ jobs:
           assert activity.count("recoverWorkspaceRead(prepare)") >= 7
           assert "workspaceBusy=true;workspaceFill.setEnabled(false)" in activity
           method_start=activity.index("private void recoverWorkspaceRead(")
-          method_end=activity.index("private String display(",method_start)
+          method_end=activity.index("private String readAsset(",method_start)
           recovery=activity[method_start:method_end]
           stub='''public class RecoveryFixture {
             static class Button {boolean enabled,visible;void setEnabled(boolean b){enabled=b;}void setVisibility(int x){visible=true;}}
