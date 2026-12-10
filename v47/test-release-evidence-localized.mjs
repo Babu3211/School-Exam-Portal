@@ -25,3 +25,10 @@ assert.equal(viewerObservation.status,'OWNER_SCREENSHOT_VERIFIED');
 assert.equal(viewerObservation.accessibleStudentCount,192);
 assert.match(viewerObservation.limit,/Does not verify actual module loading/);
 assert.equal(report.productionReady,false);
+
+const android10106Proof=report.historicalEvidence.find(e=>e.runId===48474665184);
+assert.equal(android10106Proof.status,'EMULATOR_INSTALL_VERIFIED');
+assert.equal(android10106Proof.previousVersionCode,10106);
+assert.equal(android10106Proof.candidateVersionCode,470009);
+assert.match(android10106Proof.limit,/neither app launched/);
+assert.equal(report.productionReady,false);
