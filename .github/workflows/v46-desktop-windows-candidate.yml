@@ -50,6 +50,7 @@ jobs:
           node desktop-app/build-attendance-bundles.mjs
           node --check desktop-app/bundles/observer.js
           node --check desktop-app/bundles/attendance-writer.js
+          node --check desktop-app/attendance-period.cjs
           node --check desktop-app/main.cjs
           node --check desktop-app/preload.cjs
           node --check desktop-app/shell.js
@@ -62,14 +63,14 @@ jobs:
           npm install --no-package-lock --no-audit --no-fund
           node build-icon.cjs
           npm run dist
-          test -s dist/SMSS-Exam-Portal-Desktop-1.0.3-x64-TEST.exe
+          test -s dist/SMSS-Exam-Portal-Desktop-1.0.4-x64-TEST.exe
           cd dist
-          sha256sum SMSS-Exam-Portal-Desktop-1.0.3-x64-TEST.exe > SHA256SUMS.txt
+          sha256sum SMSS-Exam-Portal-Desktop-1.0.4-x64-TEST.exe > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: SMSS-WINDOWS-X64-UNSIGNED-TEST-NOT-PUBLIC
           path: |
-            desktop-app/dist/SMSS-Exam-Portal-Desktop-1.0.3-x64-TEST.exe
+            desktop-app/dist/SMSS-Exam-Portal-Desktop-1.0.4-x64-TEST.exe
             desktop-app/dist/SHA256SUMS.txt
           retention-days: 7
           if-no-files-found: error
