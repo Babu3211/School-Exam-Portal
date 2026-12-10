@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs';
+import {mobileAssessmentPlan} from './mobile-assessment-plan.mjs';
 // Class/subject-aware native read with bounded, privacy-safe diagnostics.
 // Read-only comparison is allowed when a valid source cannot produce a safe Fill plan.
 export function mobileReviewError(error){
@@ -7,7 +8,7 @@ export function mobileReviewError(error){
  if(/catalog|विषय.*भेटिएन|Selected subject is not loaded|scope mismatch/i.test(m))return 'M02';
  if(/Admin|Login|session changed|School\/Academic Year/i.test(m))return 'M03';
  if(/विद्यार्थी|student|registration|symbol|roster|identity/i.test(m))return 'M04';
- if(/learning achievement|पूर्णाङ्क|full marks|saved score|assessment संरचना/i.test(m))return 'M05';
+ if(/learning achievement|पूर्णाङ्क|full marks|saved score|assessment संरचना|गणना गरिएको/i.test(m))return 'M05';
  if(/Replace Existing Values|पहिल्यै अंक/i.test(m))return 'M06';
  if(/permission.denied|permission|insufficient permissions/i.test(m))return 'M07';
  if(/page limit|network|unavailable|fetch|module|import/i.test(m))return 'M08';
@@ -15,6 +16,7 @@ export function mobileReviewError(error){
  return 'M10';
 }
 export async function readMobileMarkReview({T,grid,selection,session,readSaved,guard=()=>{},prepareWorkspaceReview,validateTarget,requestFor,registrationIds,sourceGrid,reuseReviewRead=false}){
+ const baseT=T;T={...baseT,makePlan:(source,target,overwrite,options)=>mobileAssessmentPlan(baseT,source,target,overwrite,options)};
  const check=async()=>{guard();const s=await session();guard();if(!s||s.id!==selection.sessionId||s.schoolCode!==selection.schoolCode||s.year!=='2083'||s.admin!==true||s.active!==true)throw Error('Admin session changed');return s;};
  try{
   const owner=await check(),target=validateTarget(T,structuredClone(grid));
@@ -53,6 +55,7 @@ export function buildMobileMarkReviewSource(){
  const capture=clean(before(read('./capture-review.mjs'),'export function mountNativeCaptureReview'));
  return `(async function(options){
   const mobileReviewError=${mobileReviewError.toString()};
+  const mobileAssessmentPlan=${mobileAssessmentPlan.toString()};
   if(typeof globalThis.__SMSS_IEMIS_READ_SAVED_V1__!=='function'||typeof globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__!=='function'||!globalThis.SmssIemisTransfer)return {readError:'M82'};
   const structuredClone=typeof globalThis.structuredClone==='function'?v=>globalThis.structuredClone(v):v=>JSON.parse(JSON.stringify(v));
   try{

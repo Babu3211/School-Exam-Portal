@@ -1,5 +1,5 @@
 // Candidate: only fills reviewed native IEMIS input controls. Never submits a form.
-async function applyReviewedNativeMarks({readForm,fingerprint,makePlan,source,reviewed,stamp,overwrite,setValue,frame,stillCurrent}){
+async function applyReviewedNativeMarks({readForm,fingerprint,makePlan,source,reviewed,stamp,overwrite,setValue,frame,stillCurrent,assessmentComponents,assessmentSubjectKey}){
  const before=readForm();
  const assert=(ok,msg)=>{if(!ok)throw Error(msg);};
  const valueOf=i=>i.type==='checkbox'?i.checked:i.value;
@@ -12,13 +12,21 @@ async function applyReviewedNativeMarks({readForm,fingerprint,makePlan,source,re
  const originalScope=scope(before),priority={absent:0,count:1};
  const changes=[...next.changes].sort((a,b)=>(priority[a.kind]??2)-(priority[b.kind]??2));
  const controls=new Set(),writes=[],touched=[];
- const check=(g,c)=>{const x=g.cells[c.row]?.[c.column],i=x?.input;
+ const assessmentField=(g,c,kind)=>typeof assessmentComponents==='function'&&typeof assessmentSubjectKey==='function'?g.columns.findIndex(col=>assessmentSubjectKey(col.subject)===assessmentSubjectKey(c.subject)&&assessmentComponents(col.label)===kind)+4:3;
+ const check=(g,c,preflight=false)=>{const x=g.cells[c.row]?.[c.column],i=x?.input;
   assert(c.column>=4&&c.kind!=='full'&&i?.isConnected&&!x.readonly&&!x.disabled&&!x.unavailable&&!i.readOnly&&!i.disabled&&['text','number','tel','checkbox'].includes(i.type),'IEMIS input सुरक्षित रूपमा परिवर्तन गर्न मिलेन।');
   assert((c.kind==='absent')===(i.type==='checkbox'),'IEMIS input type मिलेन।');
-  if(c.kind!=='absent')assert(typeof c.value==='number'&&Number.isFinite(c.value)&&c.value>=0&&(x.max==null||c.value<=x.max),'अङ्क सीमा मिलेन।');
+  let max=x.max;
+  if(preflight&&c.kind==='obtained'&&typeof assessmentComponents==='function'){
+   const count=assessmentField(g,c,'count'),full=assessmentField(g,c,'full');
+   const countChange=changes.find(ch=>ch.row===c.row&&ch.column===count&&ch.kind==='count');
+   const old=Number(g.rows[c.row][count]);
+   if(count>=4&&full>=4&&countChange&&max===old*4&&Number(g.rows[c.row][full])===old*4)max=countChange.value*4;
+  }
+  if(c.kind!=='absent')assert(typeof c.value==='number'&&Number.isFinite(c.value)&&c.value>=0&&(max==null||c.value<=max),'अङ्क सीमा मिलेन।');
   return i;
  };
- for(const c of changes){const i=check(before,c);assert(!controls.has(i)&&equal(valueOf(i),c.before),'IEMIS input दोहोरियो वा बदलियो।');controls.add(i);writes.push({c,i,old:valueOf(i),value:c.value});}
+ for(const c of changes){const i=check(before,c,true);assert(!controls.has(i)&&equal(valueOf(i),c.before),'IEMIS input दोहोरियो वा बदलियो।');controls.add(i);writes.push({c,i,old:valueOf(i),value:c.value});}
  const selections=[],requiredSelections=[];
  for(const row of new Set(changes.map(c=>c.row))){const i=before.cells[row].selection;assert(i?.isConnected&&i.type==='checkbox'&&!i.disabled&&!i.readOnly&&!controls.has(i),'विद्यार्थी Save selection प्रमाणित भएन।');controls.add(i);const selection={i,old:i.checked,value:true,row};requiredSelections.push(selection);if(!i.checked)selections.push(selection);}
  try{
@@ -32,6 +40,10 @@ async function applyReviewedNativeMarks({readForm,fingerprint,makePlan,source,re
   }
   const final=readForm();assert(scope(final)===originalScope&&stillCurrent(),'IEMIS फाराम फेरियो।');
   for(const w of writes)assert(check(final,w.c)===w.i&&equal(valueOf(w.i),w.value),'अन्तिम अङ्क मिलेन।');
+  if(typeof assessmentComponents==='function')for(const c of changes.filter(ch=>ch.kind==='count')){
+   const full=assessmentField(final,c,'full');
+   assert(full>=4&&String(final.rows[c.row][full]).trim()!==''&&Number(final.rows[c.row][full])===c.value*4,'IEMIS calculated Full Marks mismatch');
+  }
   for(const w of requiredSelections)assert(final.cells[w.row]?.selection===w.i&&w.i.isConnected&&!w.i.disabled&&!w.i.readOnly&&w.i.checked,'विद्यार्थी चयन मिलेन।');
   return {students:next.students,changes:writes.length};
  }catch(e){

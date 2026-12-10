@@ -20,9 +20,17 @@ assert.equal(ok.result.matchedStudents,1);assert.ok(ok.handoff);
 assert.deepEqual(ok.result.rows[0].slice(4,8),row.slice(4,8));
 assert.deepEqual(ok.result.rows[0].slice(8),[false,5,20,16]);
 assert.equal(JSON.stringify(grid),before);
-const blocked=await readMobileMarkReview({...options,selection:{...selection,overwrite:false}});
+// Zero-count, zero-full-mark placeholder is empty; a zero score on a
+// positive assessment scale is a real assessment and still needs consent.
+const empty=await readMobileMarkReview({...options,selection:{...selection,overwrite:false}});
+assert.ok(empty.handoff);assert.deepEqual(empty.result.rows[0].slice(8),[false,5,20,16]);
+assert.deepEqual(empty.result.changes.map(c=>c.kind),['count','obtained']);
+const existing=structuredClone(grid);
+existing.rows[0][9]='5';existing.rows[0][10]='20';
+existing.cells[0][9].value='5';existing.cells[0][10].value='20';
+const blocked=await readMobileMarkReview({...options,grid:existing,selection:{...selection,overwrite:false}});
 assert.equal(blocked.reviewError,'M06');assert.equal(blocked.handoff,null);
-assert.deepEqual(blocked.result.rows[0],row);
+assert.deepEqual(blocked.result.rows[0],existing.rows[0]);
 assert.equal(blocked.result.sourceValues[0][7],16);
 const missing=await readMobileMarkReview({...options,readSaved:async()=>{throw Error('Incomplete saved marks: English');}});
 assert.deepEqual(missing,{readError:'M01'});
