@@ -2064,6 +2064,22 @@ try{
      assert.deepEqual(reviewed.draft,persisted);
      assert.deepEqual((await gridDraftRef.get()).data(),persisted);
      console.log('PASS grid saved subject private review, dirty/cancel guards, exact revision and no official write: '+school.sid);
+     // Edit the already saved scope and commit a second revision at the same path.
+     const corrected=edited==='7'?'8':'7';
+     await gridScore.fill(corrected);
+     assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
+     page.once('dialog',d=>d.accept());
+     await marks.locator('#v46GridSave').click();
+     await marks.locator('#v46GridStatus').filter({hasText:'Draft Revision '+(persisted.revision+1)+' सुरक्षित भयो'}).waitFor({state:'visible'});
+     const correctedDraft=(await gridDraftRef.get()).data();
+     assert.equal(correctedDraft.revision,persisted.revision+1);
+     assert.equal(correctedDraft.entries.length,persisted.entries.length);
+     assert.equal(correctedDraft.entries[0].values.got,Number(corrected));
+     assert.deepEqual((await gridReviewRef.get()).data(),reviewed,'Prior review must remain tied to original revision');
+     await marks.locator('#v46GridLoad').click();
+     await gridScore.waitFor({state:'visible'});
+     assert.equal(await gridScore.inputValue(),corrected);
+     console.log('PASS repeated Update writes same subject draft and reloads corrected marks: '+school.sid);
      assert.deepEqual((await officialRef.get()).data(),officialBefore);
      assert.deepEqual((await foreignRef.get()).data(),foreignBefore);
      await marks.locator('#term').selectOption('1st');
