@@ -215,3 +215,20 @@ assert.throws(()=>planUnpublishedStagingStudentRedaction({...stagedArgs,records:
 assert.deepEqual(planUnpublishedStagingStudentRedaction({...stagedArgs,studentId:'missing'}).mutations,[]);
 assert.equal(planUnpublishedStagingStudentRedaction({...stagedArgs,records:[stagedPage]}).mutations.length,1);
 console.log('PASS unpublished staging redaction: selected pupil removed, other marks preserved, old manifest invalidated, committed and incomplete history rejected');
+
+invDocs.set(invRoot+'/staff/staff1',{schoolId,nameEnglish:'Synthetic staff'});
+invDocs.set(invRoot+'/exams/1st',{schoolId,term:'1st'});
+invDocs.set(invRoot+'/exams/2nd',{schoolId,term:'2nd'});
+invDocs.set(invRoot+'/mark_settings/6_math_1st',{schoolId,id:'6_math_1st',classId:'6',subjectId:'math',examId:'1st'});
+const staffPreview=await previewPermanentDelete({...invArgs,kind:'staff',targetId:'staff1'});
+assert.equal(staffPreview.targetLabel,'Synthetic staff');assert.deepEqual(staffPreview.candidateCounts,{delete:1,replace:0});
+assert.ok(staffPreview.blockers.some(b=>b.type==='staff_finance_identity_review_required'));
+const examPreview=await previewPermanentDelete({...invArgs,kind:'exam',targetId:'1st'});
+assert.deepEqual(examPreview.candidateCounts,{delete:2,replace:0});
+assert.equal(examPreview.counts.dependent_record_review,1);
+assert.equal(examPreview.writeAuthorized,false);
+invDocs.set(invRoot+'/staff/staff1',{schoolId,nameEnglish:'Synthetic staff',authUid:'teacher1'});
+const blockedStaff=await previewPermanentDelete({...invArgs,kind:'staff',targetId:'staff1'});
+assert.equal(blockedStaff.candidateCounts,null);
+assert.ok(blockedStaff.blockers.some(b=>b.type==='unreviewed_mutation_dependencies'));
+console.log('PASS staff and exam impact preview: counts, linked identity blocking, no execution permission');

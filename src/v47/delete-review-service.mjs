@@ -1,3 +1,4 @@
+import {buildStaffCascadeMutations,buildExamCascadeMutations} from './staff-exam-cascade-mutations.mjs';
 // Trusted read-only preview: returns identity and impact counts only.
 // No raw school records, mutation payloads or executable deletion tokens.
 import {createHash} from 'node:crypto';
@@ -7,7 +8,7 @@ import {buildStudentCascadeMutations} from './student-cascade-mutations.mjs';
 import {buildSubjectCascadeMutations,buildMemberCascadeMutations} from './subject-member-cascade-mutations.mjs';
 import {validateSchoolId} from '../../v47/school-paths.mjs';
 const safe=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
-const kinds={student:'students',subject:'subjects',role:'members'};
+const kinds={student:'students',subject:'subjects',role:'members',staff:'staff',exam:'exams'};
 export async function previewPermanentDelete({auth,firestore,idToken,schoolId,kind,targetId,maxDocuments=2000}){
  validateSchoolId(schoolId);
  if(!Object.hasOwn(kinds,kind)||!safe(targetId))throw Error('Invalid deletion target');
@@ -16,26 +17,30 @@ export async function previewPermanentDelete({auth,firestore,idToken,schoolId,ki
  const target=inventory.records.find(r=>r.path===targetPath)?.data;
  if(!target)throw Error('Verified target not found');
  const scope={schoolId,records:inventory.records};
- const classId=kind==='role'?null:target.class;
+ const classId=['student','subject'].includes(kind)?target.class:null;
  const args=kind==='student'?{...scope,studentId:targetId,classId}:kind==='subject'?{...scope,subjectId:targetId,classId}:{...scope,uid:targetId,actorUid:inventory.actorUid};
  const planner=kind==='student'?planStudentCascadeReview:kind==='subject'?planSubjectCascadeReview:planMemberCascadeReview;
  const builder=kind==='student'?buildStudentCascadeMutations:kind==='subject'?buildSubjectCascadeMutations:buildMemberCascadeMutations;
- const plan=planner(args);
+ const extended=kind==='staff'||kind==='exam';
+ const plan=extended?null:planner(args);
  const blockers=inventory.blockers.map(b=>({type:b.type,collection:b.collection}));
  // Finance data is never read by this service. Role and account operations
  // cannot bypass finance or multi-school review. Academic operations also
  // remain blocked when unreviewed collections exist.
  let candidateCounts=null;
+ let counts=plan?.counts??{[kind==='staff'?'staff_record':'exam_record']:1};
  try{
   const confirmation=(kind==='student'?'DELETE ':kind==='subject'?'DELETE SUBJECT ':'DELETE ROLE ')+schoolId+'/'+targetId;
-  const candidate=builder({...args,confirmation});
+  const candidate=kind==='staff'?buildStaffCascadeMutations({...scope,staffId:targetId,confirmation:'DELETE STAFF '+schoolId+'/'+targetId}):kind==='exam'?buildExamCascadeMutations({...scope,term:targetId,confirmation:'DELETE EXAM '+schoolId+'/'+targetId}):builder({...args,confirmation});
+  if(extended)counts={...counts,dependent_record_review:candidate.mutations.length-1};
   candidateCounts={delete:candidate.mutations.filter(m=>m.operation==='delete').length,replace:candidate.mutations.filter(m=>m.operation==='replace').length};
  }catch{blockers.push({type:'unreviewed_mutation_dependencies'});}
  blockers.push({type:'trusted_write_freeze_not_verified'},{type:'production_delete_not_enabled'});
  if(kind==='role')blockers.push({type:'cross_school_auth_review_required'});
+ if(kind==='staff')blockers.push({type:'staff_finance_identity_review_required'});
  const fingerprint=createHash('sha256').update(JSON.stringify([inventory.inventoryFingerprint,kind,targetId,classId])).digest('hex');
  return {format:'smss-v47-delete-review-v1',schoolId,kind,targetId,classId,
-  targetLabel:kind==='role'?target.role:typeof target.name==='string'?target.name:targetId,
-  counts:plan.counts,candidateCounts,blockers,reviewFingerprint:fingerprint,
+  targetLabel:kind==='role'?target.role:kind==='staff'&&typeof target.nameEnglish==='string'?target.nameEnglish:typeof target.name==='string'?target.name:targetId,
+  counts,candidateCounts,blockers,reviewFingerprint:fingerprint,
   documentVisits:inventory.documentVisits,inventoryComplete:false,writeAuthorized:false,permanentDeletion:true};
 }

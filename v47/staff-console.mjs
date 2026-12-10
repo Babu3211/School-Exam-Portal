@@ -1,3 +1,4 @@
+import {requestPermanentDeleteReview} from './delete-review-client.mjs';
 import {setRevisionAction} from './save-control-presentation.mjs';
 import {showProtectedRecordReview,clearProtectedRecordReview} from './native-academic-presentation.mjs';
 import {neError} from './nepali-feedback.mjs';
@@ -104,7 +105,7 @@ async function loadPage(resetPage=false){
    for(const value of [fields[0],fields[2],fields[1],fields[4],item.email??item.emailId??'']){
     const td=document.createElement('td');td.textContent=String(value??'');tr.append(td);
    }
-   if(selectedActor.role==='school_admin'){const td=document.createElement('td'),button=document.createElement('button');button.type='button';button.textContent='Edit';button.className='record-edit';button.onclick=()=>openEdit(item.id);td.append(button);const remove=document.createElement('button');remove.type='button';remove.textContent='Delete review';remove.className='record-delete-review';remove.onclick=()=>{if(editing||importing||previewBusy||!active()||actor!==selectedActor||auth?.currentUser?.uid!==uid||actor.role!=='school_admin')return;showProtectedRecordReview({root,anchor:$('staffRows').closest('table').parentElement,operation:'Delete',recordLabel:String(fields[2]??item.id),reason:'कर्मचारीको Login, जिम्मेवारी, हाजिरी र तलबसँगको सम्बन्ध सुरक्षित राख्नुपर्ने भएकाले सीधा Delete बन्द छ।'});};td.append(remove);tr.append(td)}
+   if(selectedActor.role==='school_admin'){const td=document.createElement('td'),button=document.createElement('button');button.type='button';button.textContent='Edit';button.className='record-edit';button.onclick=()=>openEdit(item.id);td.append(button);const remove=document.createElement('button');remove.type='button';remove.textContent='Delete review';remove.className='record-delete-review';remove.onclick=()=>{if(editing||importing||previewBusy||!active()||actor!==selectedActor||auth?.currentUser?.uid!==uid||actor.role!=='school_admin')return;showProtectedRecordReview({root,anchor:$('staffRows').closest('table').parentElement,operation:'Delete',recordLabel:String(fields[2]??item.id),reason:'कर्मचारीको Login, जिम्मेवारी, हाजिरी र तलबसँगको सम्बन्ध सुरक्षित राख्नुपर्ने भएकाले सीधा Delete बन्द छ।',loadImpact:signal=>requestPermanentDeleteReview({auth,schoolId:selectedSchool,kind:'staff',targetId:item.id,signal,assertCurrent:()=>assertCurrent(token,selectedActor,selectedStore,selectedSchool,uid)})});};td.append(remove);tr.append(td)}
    $('staffRows').append(tr);
   }
   cursor=next.cursor;hasMore=next.hasMore;

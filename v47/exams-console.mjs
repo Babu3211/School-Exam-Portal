@@ -1,3 +1,4 @@
+import {requestPermanentDeleteReview} from './delete-review-client.mjs';
 import {showProtectedRecordReview,clearProtectedRecordReview} from './native-academic-presentation.mjs';
 import {redirectBareAcademicPage} from './academic-workspace-route.mjs';
 import {neError} from './nepali-feedback.mjs';
@@ -36,7 +37,7 @@ async function loadTerms(){
  if(current!==epoch||schoolId!==requested||auth?.currentUser?.uid!==uid)return;
  const {configured,history}=partitionSchoolExams(requested,snap.docs);
  for(const row of configured){const li=document.createElement('li');li.textContent=row.label;
-  if(actor.role==='school_admin'){const remove=document.createElement('button');remove.type='button';remove.textContent='Delete review';remove.className='record-delete-review';remove.onclick=()=>{if(!active()||busy||current!==epoch||schoolId!==requested||auth?.currentUser?.uid!==uid||actor?.role!=='school_admin')return;showProtectedRecordReview({root,anchor:$('terms'),operation:'Delete',recordLabel:row.label,reason:'यस Term का Settings, Draft, Ledger र पुराना नतिजाको सम्बन्ध सुरक्षित राख्नुपर्ने भएकाले परीक्षा अवधि सीधा हटाउन मिल्दैन।'});};li.append(remove);}
+  if(actor.role==='school_admin'){const remove=document.createElement('button');remove.type='button';remove.textContent='Delete review';remove.className='record-delete-review';remove.onclick=()=>{if(!active()||busy||current!==epoch||schoolId!==requested||auth?.currentUser?.uid!==uid||actor?.role!=='school_admin')return;showProtectedRecordReview({root,anchor:$('terms'),operation:'Delete',recordLabel:row.label,reason:'यस Term का Settings, Draft, Ledger र पुराना नतिजाको सम्बन्ध सुरक्षित राख्नुपर्ने भएकाले परीक्षा अवधि सीधा हटाउन मिल्दैन।',loadImpact:signal=>requestPermanentDeleteReview({auth,schoolId:requested,kind:'exam',targetId:row.id,signal,assertCurrent:()=>{if(!active()||current!==epoch||schoolId!==requested||auth?.currentUser?.uid!==uid||actor?.role!=='school_admin')throw Error('School session changed')}})});};li.append(remove);}
   $('terms').append(li)}
  if(!configured.length){const li=document.createElement('li');li.textContent='No exam terms created';$('terms').append(li)}
  for(const row of history){const tr=document.createElement('tr');for(const val of [row.year,row.className,row.term,row.name,row.start,row.end]){const td=document.createElement('td');td.textContent=val;tr.append(td)}$('history').append(tr)}

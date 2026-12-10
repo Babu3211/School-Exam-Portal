@@ -48,3 +48,9 @@ for(const bad of [{...reviewResult,targetId:'sita'},{...reviewResult,writeAuthor
 await assert.rejects(requestPermanentDeleteReview({...reviewArgs,fetcher:async()=>({ok:true,headers:{get:()=> 'text/html'}})}),/unavailable/);
 await assert.rejects(requestPermanentDeleteReview({...reviewArgs,assertCurrent:()=>{throw Error('School session changed')}}),/session changed/);
 console.log('PASS same-origin Delete review client: scope, HTML fallback, stale session and false write permission');
+
+for(const [kind,targetId,key] of [['staff','staff1','staff_record'],['exam','1st','exam_record']]){
+ const result={...reviewResult,kind,targetId,counts:{[key]:1,dependent_record_review:0},candidateCounts:{delete:1,replace:0}};
+ const reviewed=await requestPermanentDeleteReview({...reviewArgs,kind,targetId,fetcher:async()=>({ok:true,headers:{get:()=> 'application/json'},json:async()=>({result})})});
+ assert.equal(reviewed.counts[key],1);assert.equal(reviewed.writeAuthorized,false);
+}

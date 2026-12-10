@@ -1,9 +1,9 @@
 // Same-origin read-only review. No execution endpoint, no token persistence.
 const safe=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 const count=v=>Number.isSafeInteger(v)&&v>=0&&v<=10000;
-const counts=new Set(['student_record','subject_record','membership_record','individual_record_review','subject_owned_record_review','member_owned_record_review','shared_record_rebuild','immutable_history_review','ambiguous_reference_review','unclassified_schema_review','staff_identity_link_review','shared_authorship_review']);
+const counts=new Set(['student_record','subject_record','membership_record','individual_record_review','subject_owned_record_review','member_owned_record_review','shared_record_rebuild','immutable_history_review','ambiguous_reference_review','unclassified_schema_review','staff_identity_link_review','shared_authorship_review','staff_record','exam_record','dependent_record_review']);
 export async function requestPermanentDeleteReview({auth,schoolId,kind,targetId,assertCurrent,signal,fetcher=globalThis.fetch}){
- if(typeof schoolId!=='string'||!/^[0-9]{5,20}$/.test(schoolId)||!['student','subject','role'].includes(kind)||!safe(targetId)||typeof assertCurrent!=='function')throw Error('Invalid Delete review');
+ if(typeof schoolId!=='string'||!/^[0-9]{5,20}$/.test(schoolId)||!['student','subject','role','staff','exam'].includes(kind)||!safe(targetId)||typeof assertCurrent!=='function')throw Error('Invalid Delete review');
  const user=auth?.currentUser;
  const check=()=>{assertCurrent();if(signal?.aborted||!user?.uid||auth.currentUser?.uid!==user.uid)throw Error('School session changed')};
  check();
