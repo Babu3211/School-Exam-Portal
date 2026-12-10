@@ -67,7 +67,8 @@ const styleText=`@media screen{
  main button.academic-action-button[aria-expanded=true]{background:#175e9e;color:white;border-color:#175e9e}
  main button.academic-action-button[hidden],main button.record-add-button[hidden]{display:none!important}
  main button.record-add-button{background:#1764b2;color:white;border:1px solid #1764b2;min-height:44px;padding:8px 14px;font-weight:650}
- main button.record-delete-review{background:#fff;color:#a52d32;border:1px solid #d5a5a7;min-height:40px;margin:4px}
+ main button.record-edit{background:#fff;color:#1764b2;border:1px solid #1764b2;min-height:44px;margin:4px;padding:8px 14px;font-weight:650}
+ main button.record-delete-review{background:#fff;color:#c43b3b;border:1px solid #c43b3b;min-height:44px;margin:4px;padding:8px 14px;font-weight:650}
  main #protectedRecordReview{border:1px solid #d5a5a7;border-radius:8px;padding:10px;margin:8px 0}
  main details[data-academic-button-panel]>summary{display:none!important}
  main details[data-academic-button-panel]:not([open]){display:none!important}

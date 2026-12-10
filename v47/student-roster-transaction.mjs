@@ -1,7 +1,9 @@
 // Shared transaction for a pre-audited compact roster. Production callers
 // require a privileged ready registry state; the isolated emulator wrapper
 // explicitly selects its own test collection. No bootstrap or publication.
-import {validateStudent} from './student-validation.mjs';
+import {validateStudent,STUDENT_OPTIONAL_FIELDS} from './student-validation.mjs';
+// Personal profile only; enrollment, external identifiers, class, electives and historical metadata stay pinned.
+export const EDITABLE_STUDENT_PROFILE_FIELDS=Object.freeze(['studentNameNepali','gender','fatherName','motherName','permanentAddress','temporaryAddress','dob','dobAD','motherTongue','disabilityType','guardianName','phone']);
 import {materializeDisplayRoster} from './display-roster-candidate.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
@@ -41,7 +43,7 @@ export async function createStudentWithRosterManifest({db,api,auth,actor,schoolI
 
 // Edit only the two requested fields. Keep the document ID, class, all
 // other profile fields and any historical marks unchanged. No delete.
-export async function renameStudentWithRosterManifest({db,api,auth,actor,schoolId,studentId,name,rollNo,expected=null}){
+export async function renameStudentWithRosterManifest({db,api,auth,actor,schoolId,studentId,name,rollNo,expected=null,profile=null}){
  validateSchoolId(schoolId);
  const uid=auth?.currentUser?.uid;
  const check=()=>{if(!safeId(uid)||!safeId(studentId)||auth?.currentUser?.uid!==uid||actor?.uid!==uid||actor.schoolId!==schoolId||actor.active!==true||actor.role!=='school_admin')throw Error('School Admin permission changed');};
@@ -62,6 +64,14 @@ export async function renameStudentWithRosterManifest({db,api,auth,actor,schoolI
   const patch={};
   if(clean.name!==p.name)patch.name=clean.name;
   if(rollNo!==undefined&&(clean.rollNo??'')!==oldRoll)patch.rollNo=clean.rollNo??'';
+  if(profile!==null){
+   if(!profile||typeof profile!=='object'||Array.isArray(profile)||!expected?.profile||Object.keys(profile).some(k=>!EDITABLE_STUDENT_PROFILE_FIELDS.includes(k)))throw Error('Reviewed student profile required');
+   for(const [key,value] of Object.entries(profile)){
+    const old=p[key]??'';
+    if(typeof old!=='string'||old!==expected.profile[key]||typeof value!=='string'||value.trim().length>STUDENT_OPTIONAL_FIELDS[key])throw Error('Student profile changed or invalid; reload');
+    if(value.trim()!==old)patch[key]=value.trim();
+   }
+  }
   let version=null,manifestUpdated=false;
   if(mode==='ready'){
    const ref=api.doc(db,'schools',schoolId,'class_roster_manifests',cls);

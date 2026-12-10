@@ -82,7 +82,7 @@ async function loadCatalog(){
    if(canEdit()){
     const cell=document.createElement('td'),edit=document.createElement('button'),remove=document.createElement('button');
     const allowed=()=>current()&&canEdit()&&!busy;
-    edit.type='button';edit.textContent=item.creditHour===null?'Edit Credit Hour':'Edit review';
+    edit.type='button';edit.className='record-edit';edit.textContent=item.creditHour===null?'Edit Credit Hour':'Edit review';
     edit.onclick=()=>{if(!allowed())return;if(item.creditHour===null&&item.active===true){const repair=$('repairWork');const disclosure=repair.closest('details');if(disclosure)disclosure.open=true;$('repairSubjectId').value=item.id;invalidateInspection();repair.scrollIntoView({block:'start'});$('repairCreditHour').focus();return;}
      showProtectedRecordReview({root,anchor:$('catalogRows').closest('table').parentElement,operation:'Edit',recordLabel:item.name+' · Class '+klass,reason:'हालको Subject ID, नाम र पूर्णाङ्क पुराना अभिलेखसँग जोडिन सक्छन्। नाम वा पूर्णाङ्क overwrite गर्ने सुरक्षित प्रक्रिया अझै सक्षम छैन। छुटेको Credit Hour मात्र सच्याउन मिल्छ।'});};
     remove.type='button';remove.textContent='Delete review';remove.className='record-delete-review';

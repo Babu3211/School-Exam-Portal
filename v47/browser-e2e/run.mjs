@@ -2247,7 +2247,7 @@ try{
      await page.setViewportSize({width:390,height:844});
      assert.equal(await view.locator('#schoolArea').isVisible(),true);
      assert.equal(await view.locator('#teacherBatchFile').isVisible(),false);
-     await view.locator('#teacherBatch > summary').click();
+     await view.locator('button[aria-controls="teacherBatch"]').click();
      assert.equal(await view.locator('#teacherBatchFile').isVisible(),true);
      await page.setViewportSize({width:1280,height:800});
      await page.locator('#moduleWorkspaceHome').click();
@@ -2590,9 +2590,13 @@ try{
      const repairDetails=view.locator('details').filter({has:page.locator('#repairWork')});
      assert.equal(await repairDetails.count(),1);
      assert.equal(await repair.isVisible(),false,'Advanced repair starts collapsed');
-     await repairDetails.locator('summary').click();
-     assert.equal(await repair.isVisible(),role==='school_admin','Only Admin can access expanded repair controls');
-     await repairDetails.locator('summary').click();
+     const repairButton=view.locator('button.academic-action-button').filter({hasText:'Credit Hour Repair'});
+     assert.equal(await repairButton.isVisible(),role==='school_admin');
+     if(role==='school_admin'){
+      await repairButton.click();
+      assert.equal(await repair.isVisible(),true);
+      await repairButton.click();
+     }
      assert.equal(await repair.isVisible(),false,'Repair collapses again');
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
      if(role==='school_admin'){
@@ -2699,7 +2703,7 @@ try{
          await settings.locator('#subjectId option[value="'+subjectId+'"]').waitFor({state:'attached'});
          await settings.locator('#loadSetupSubjects:enabled').waitFor({state:'visible'});
          await settings.locator('#subjectId').selectOption(subjectId);
-         await settings.locator('#nebAnnualReference summary').click();
+         await settings.locator('button[aria-controls="nebAnnualReference"]').click();
          const codes=await settings.locator('#nebReferenceCode option').evaluateAll(options=>options.map(o=>o.value));
          assert.ok(codes.includes('4281'));assert.ok(!codes.includes('4271'));
          await settings.locator('#nebReferenceCode').selectOption('4281');
