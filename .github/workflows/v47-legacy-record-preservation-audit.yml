@@ -14,7 +14,7 @@ jobs:
   audit:
     if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.run_attempt == 1
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -416,6 +416,35 @@ jobs:
             process.exitCode=1;
           }
           NODE
+
+      # Continue only when the bounded source/target preservation audit succeeds.
+      # Existing school-scoped read-only programs; no apply arguments or new credentials.
+      - name: Verify review classifiers before further live reads
+        run: |
+          node v47/diagnostics/test-first-term-settings-proposal.mjs
+          node v47/diagnostics/three-term-settings-coverage.mjs --self-test
+          node v47/test-staged-school-settings-audit.mjs
+          node v47/diagnostics/test-publication-entry-coverage.mjs
+      - name: Review named missing Settings and three required term coverage
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node v47/diagnostics/live-settings-review-sheet.mjs
+          node v47/diagnostics/three-term-settings-coverage.mjs
+      - name: Reconcile migrated CDC evidence coverage
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: node v47/diagnostics/staged-school-settings-audit.mjs 300160003 --primary-evidence-audit
+      - name: Verify current configured scope and private draft availability
+        env:
+          V47_VERIFY_ORIGINAL_INSTALLATION: 'no'
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: node v47/diagnostics/check-live-publication-entry-coverage.mjs
+      - name: Record scope and limitations
+        run: |
+          echo 'Bounded sequential read-only checks completed. Results describe current school-scoped preservation, Settings, CDC evidence and draft availability. Review individual findings; no data changes, no release approval, no independent physical login or IEMIS acceptance, no actual Spark quota certification.' >> "$GITHUB_STEP_SUMMARY"
 
 # 2026-12-05: fresh read-only academic reconciliation after combined live Rules match and successful preview 47475525699; earlier 2026-12-02 snapshot is not proof of current source parity. No data changes or publication authorization.
 
