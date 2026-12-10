@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 // Class/subject-aware native read with bounded, privacy-safe diagnostics.
 // Read-only comparison is allowed when a valid source cannot produce a safe Fill plan.
 export function mobileReviewError(error){
@@ -40,6 +41,28 @@ export async function readMobileMarkReview({T,grid,selection,session,readSaved,g
   }
  }catch(e){return {readError:mobileReviewError(e)};}
 }
+// Package the exact reviewed pure functions, not browser UI or remote modules.
 export function buildMobileMarkReviewSource(){
- return '(async function(options){const classify='+mobileReviewError.toString()+';let p,m,v;try{p=await import("/mobile-iemis-connector/preview.mjs");m=await import("/mobile-iemis-connector/capture-review.mjs?v=7");v=await import("/iemis-inline-importer.js");}catch(e){return {readError:"M81"};}if(typeof globalThis.__SMSS_IEMIS_READ_SAVED_V1__!=="function"||typeof globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__!=="function"||!globalThis.SmssIemisTransfer)return {readError:"M82"};try{const mobileReviewError=classify;const result=await ('+readMobileMarkReview.toString()+')({...options,T:globalThis.SmssIemisTransfer,prepareWorkspaceReview:m.prepareWorkspaceReview,validateTarget:v.validateTarget,requestFor:p.requestFor,registrationIds:p.registrationIds,sourceGrid:p.sourceGrid,reuseReviewRead:true});if(result.readError==="M08")result.readError="M86";return result;}catch(e){return {readError:classify(e)};}})';
+ const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+ const before=(s,marker)=>{const i=s.indexOf(marker);if(i<0)throw Error('Pinned review boundary changed');return s.slice(0,i);};
+ const clean=s=>s.replace(/^import .*;\s*$/gm,'').replace(/^export /gm,'');
+ const validate=clean(before(read('../iemis-inline-importer.js'),'// The context and both header rows'));
+ const preview=clean(before(read('./preview.mjs'),'/**\n * Trusted native host'));
+ const hash=clean(read('./fill-handoff.mjs'));
+ const fill=clean(read('./mobile-fill-handoff.mjs'));
+ const capture=clean(before(read('./capture-review.mjs'),'export function mountNativeCaptureReview'));
+ return `(async function(options){
+  const mobileReviewError=${mobileReviewError.toString()};
+  if(typeof globalThis.__SMSS_IEMIS_READ_SAVED_V1__!=='function'||typeof globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__!=='function'||!globalThis.SmssIemisTransfer)return {readError:'M82'};
+  const structuredClone=typeof globalThis.structuredClone==='function'?v=>globalThis.structuredClone(v):v=>JSON.parse(JSON.stringify(v));
+  try{
+   const validateTarget=(()=>{${validate};return validateTarget;})();
+   const {registrationIds,requestFor,sourceGrid}=(()=>{${preview};return {registrationIds,requestFor,sourceGrid};})();
+   const {fillDigest,fillSource,fillTarget,fillChanges,validateHandoff}=(()=>{${hash};return {fillDigest,fillSource,fillTarget,fillChanges,validateHandoff};})();
+   const prepareMobileFill=(()=>{${fill};return prepareMobileFill;})();
+   const prepareWorkspaceReview=(()=>{${capture};return prepareWorkspaceReview;})();
+   const result=await (${readMobileMarkReview.toString()})({...options,T:globalThis.SmssIemisTransfer,prepareWorkspaceReview,validateTarget,requestFor,registrationIds,sourceGrid,reuseReviewRead:true});
+   if(result.readError==='M08')result.readError='M86';return result;
+  }catch(e){return {readError:mobileReviewError(e)};}
+ })`;
 }

@@ -151,7 +151,7 @@ public final class IemisBrowserActivity extends Activity {
         gridPages=markGrid.render(renderedGrid,renderedCompared,selectedSubject,gridPage,drafts,manualMode&&!workspaceBusy?this::editManualCell:null);
         gridSummary.setText((renderedCompared?"SMSS / IEMIS तुलना":"IEMIS Mark Entry")+
             "  •  "+renderedGrid.getJSONArray("rows").length()+" students  •  "+(gridPage+1)+"/"+gridPages+
-            (manualMode?"\nTap marks or absence to edit · Apply to form":renderedCompared?"\nPurple cells = proposed changes · Save manual":"\nSwipe table left/right · Read SMSS next"));
+            (manualMode?"\nType marks or tick absent · Apply Edits":renderedCompared?"\nPurple cells = proposed changes · Save manual":"\nSwipe table left/right · Read SMSS next"));
         previousPage.setEnabled(gridPage>0);nextPage.setEnabled(gridPage+1<gridPages);
         ((View)previousPage.getParent()).setVisibility(gridPages>1?View.VISIBLE:View.GONE);
         reviewVertical.scrollTo(0,0);workspaceHorizontal.scrollTo(0,0);
@@ -292,7 +292,7 @@ public final class IemisBrowserActivity extends Activity {
         notice.setText("Official IEMIS • Login manually • Automatic Fetch / Fill unavailable");
         screenNotice=notice;
         if(direct()){
-            brandHeader=new TextView(this);brandHeader.setText("SMSS Exam Portal   •   V1.0.115\nIEMIS Importer – Mark Entry");brandHeader.setTextSize(14);brandHeader.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brandHeader.setTextColor(0xffffffff);brandHeader.setPadding(dp(9),dp(5),dp(9),dp(5));brandHeader.setBackground(themeShape(0xff45288e,0xff8137d8,12));layout.addView(brandHeader,new LinearLayout.LayoutParams(-1,-2));getWindow().setStatusBarColor(0xff39247e);
+            brandHeader=new TextView(this);brandHeader.setText("SMSS Exam Portal   •   V1.0.116\nIEMIS Importer – Mark Entry");brandHeader.setTextSize(14);brandHeader.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brandHeader.setTextColor(0xffffffff);brandHeader.setPadding(dp(9),dp(5),dp(9),dp(5));brandHeader.setBackground(themeShape(0xff45288e,0xff8137d8,12));layout.addView(brandHeader,new LinearLayout.LayoutParams(-1,-2));getWindow().setStatusBarColor(0xff39247e);
         }
         LinearLayout topBar=new LinearLayout(this);
         if(direct()){
@@ -484,49 +484,49 @@ public final class IemisBrowserActivity extends Activity {
         if(workspaceBusy||paused||!workspaceAuthorized||workspaceGrid==null)return;
         drafts.clear();manualMode=enabled;workspaceFillRequest=null;reviewedSubject="";workspaceFill.setEnabled(false);workspaceFetch.setEnabled(!enabled);
         updateManualControls();
-        try{drawWorkspace(workspaceGrid,false);screenNotice.setText(enabled?"Manual draft · tap a mark or absence cell. Apply Edits sends only entered changes to IEMIS; Save stays manual.":"Manual draft cleared. Read SMSS Data or Edit Marks.");}catch(Exception e){clearWorkspaceReview();}
+        try{drawWorkspace(workspaceGrid,false);screenNotice.setText(enabled?"Manual draft · type marks or tick absence directly. Apply Edits sends only entered changes to IEMIS; Save stays manual.":"Manual draft cleared. Read SMSS Data or Edit Marks.");}catch(Exception e){clearWorkspaceReview();}
     }
-    private void editManualCell(int row,int column,Object old,boolean absent){
+    private void editManualCell(int row,int column,Object value,boolean absent){
         if(!manualMode||workspaceBusy||paused||!workspaceAuthorized||workspaceGrid==null)return;
-        final JSONObject captured=workspaceGrid;
         try{
-            JSONObject col=captured.getJSONArray("columns").getJSONObject(column-4),cell=captured.getJSONArray("cells").getJSONArray(row).getJSONObject(column);
+            JSONObject cell=workspaceGrid.getJSONArray("cells").getJSONArray(row).getJSONObject(column);
             if(cell.optBoolean("readonly",true)||cell.optBoolean("disabled",true)||cell.optBoolean("unavailable",true))return;
-            String title=col.getString("subject")+" · "+MobileMarkGrid.label(col.getString("label"));
-            String who=MobileMarkGrid.value(captured.getJSONArray("rows").getJSONArray(row).opt(1));
-            if(absent){
-                android.widget.CheckBox tick=new android.widget.CheckBox(this);tick.setText("Absent");tick.setButtonTintList(android.content.res.ColorStateList.valueOf(0xff7833c5));tick.setChecked(Boolean.TRUE.equals(old)||"true".equalsIgnoreCase(String.valueOf(old)));
-                new AlertDialog.Builder(this).setTitle(title).setMessage(who).setView(tick).setNegativeButton("Cancel",null).setPositiveButton("OK",(d,w)->putManualDraft(captured,row,column,tick.isChecked())).show();return;
-            }
-            android.widget.EditText input=new android.widget.EditText(this);input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);input.setSingleLine(true);input.setText(old==null||old==JSONObject.NULL?"":String.valueOf(old));input.selectAll();
-            AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title).setMessage(who).setView(input).setNegativeButton("Cancel",null).setPositiveButton("OK",null).create();
-            dialog.setOnShowListener(d->{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-                try{double n=Double.parseDouble(input.getText().toString().trim());double max=cell.optDouble("max",Double.NaN);
-                    if(!Double.isFinite(n)||n<0||Double.isFinite(max)&&n>max)throw new IllegalArgumentException();
-                    String h=col.optString("label").toLowerCase(java.util.Locale.ROOT);if(h.contains("learning")&&n!=Math.floor(n)||h.startsWith("no.")&&n>5000)throw new IllegalArgumentException();
-                    putManualDraft(captured,row,column,n);dialog.dismiss();
-                }catch(Exception e){input.setError("Enter a valid mark within the allowed limit");}
-            });input.requestFocus();dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);});
-            dialog.show();
+            Object original=workspaceGrid.getJSONArray("rows").getJSONArray(row).opt(column);
+            String key=row+":"+column;
+            boolean same=String.valueOf(original).equalsIgnoreCase(String.valueOf(value));
+            if(!absent&&!same)try{same=Double.parseDouble(String.valueOf(original))==Double.parseDouble(String.valueOf(value));}catch(NumberFormatException ignored){}
+            if(same)drafts.remove(key);else drafts.put(key,value);
+            // Do not rebuild the grid or change the focused input while typing.
+            updateManualControls();screenNotice.setText(drafts.size()+" manual changes · not sent or saved");
         }catch(Exception e){screenNotice.setText("This field is not editable.");}
     }
-    private void putManualDraft(JSONObject captured,int row,int column,Object value){
-        if(!manualMode||workspaceBusy||paused||!workspaceAuthorized||workspaceGrid!=captured)return;
-        Object original=captured.optJSONArray("rows").optJSONArray(row).opt(column);String key=row+":"+column;
-        boolean same=value instanceof Number&&original!=null&&!String.valueOf(original).trim().isEmpty()?String.valueOf(original).matches("[0-9]+(?:[.][0-9]+)?")&&Double.parseDouble(String.valueOf(original))==((Number)value).doubleValue():String.valueOf(original).equalsIgnoreCase(String.valueOf(value));
-        if(same)drafts.remove(key);else if(drafts.size()<1500||drafts.containsKey(key))drafts.put(key,value);
-        updateManualControls();try{renderPage();screenNotice.setText(drafts.size()+" manual changes · not sent or saved");}catch(Exception e){clearWorkspaceReview();}
+    private Object validatedManualValue(int row,int column,Object raw)throws Exception{
+        JSONObject col=workspaceGrid.getJSONArray("columns").getJSONObject(column-4),cell=workspaceGrid.getJSONArray("cells").getJSONArray(row).getJSONObject(column);
+        if(cell.optBoolean("readonly",true)||cell.optBoolean("disabled",true)||cell.optBoolean("unavailable",true))throw new IllegalArgumentException("Read-only cell");
+        if(MobileMarkGrid.absent(col.getString("label"))){if(!(raw instanceof Boolean))throw new IllegalArgumentException("Invalid checkbox");return raw;}
+        String v=String.valueOf(raw).trim();
+        if(!v.matches("[0-9]+(?:[.][0-9]+)?"))throw new IllegalArgumentException("Enter a number in every changed mark cell.");
+        double n=Double.parseDouble(v),max=cell.optDouble("max",Double.NaN);
+        if(!Double.isFinite(n)||n<0||Double.isFinite(max)&&n>max)throw new IllegalArgumentException("Marks exceed allowed limit.");
+        String h=col.optString("label").toLowerCase(java.util.Locale.ROOT);
+        if(h.startsWith("no.")&&(n!=Math.floor(n)||n>5000))throw new IllegalArgumentException("Invalid learning achievement count.");
+        return n;
+    }
+    private boolean validManualDraft(){
+        if(drafts.isEmpty()||drafts.size()>1500)return false;
+        try{for(java.util.Map.Entry<String,Object> e:drafts.entrySet()){String[] k=e.getKey().split(":");validatedManualValue(Integer.parseInt(k[0]),Integer.parseInt(k[1]),e.getValue());}return true;}
+        catch(Exception e){if(screenNotice!=null)screenNotice.setText("Check changed mark cells: "+e.getMessage());return false;}
     }
     private void confirmManualApply(){
-        if(!manualMode||drafts.isEmpty()||workspaceBusy||paused||!workspaceAuthorized||workspaceGrid==null)return;
+        if(!manualMode||drafts.isEmpty()||workspaceBusy||paused||!workspaceAuthorized||workspaceGrid==null||!validManualDraft())return;
         new AlertDialog.Builder(this).setTitle("Apply manual edits to IEMIS?").setMessage(drafts.size()+" edited fields only. Fresh form and Admin session are verified. Official Save remains manual.").setNegativeButton("Cancel",null).setPositiveButton("Apply",(d,w)->applyManualDrafts()).show();
     }
     private void applyManualDrafts(){
-        if(!manualMode||drafts.isEmpty()||workspaceBusy||paused||!workspaceAuthorized||workspaceGrid==null)return;
+        if(!manualMode||drafts.isEmpty()||workspaceBusy||paused||!workspaceAuthorized||workspaceGrid==null||!validManualDraft())return;
         final JSONObject grid=workspaceGrid;WebView portal=workspace.portal.get();
         if(portal==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())){recoverWorkspaceRead(workspacePrepare);screenNotice.setText("SMSS Login unavailable");return;}
         try{
-            JSONArray edits=new JSONArray();for(java.util.Map.Entry<String,Object> e:drafts.entrySet()){String[] k=e.getKey().split(":");edits.put(new JSONObject().put("row",Integer.parseInt(k[0])).put("column",Integer.parseInt(k[1])).put("value",e.getValue()));}
+            JSONArray edits=new JSONArray();for(java.util.Map.Entry<String,Object> e:drafts.entrySet()){String[] k=e.getKey().split(":");edits.put(new JSONObject().put("row",Integer.parseInt(k[0])).put("column",Integer.parseInt(k[1])).put("value",validatedManualValue(Integer.parseInt(k[0]),Integer.parseInt(k[1]),e.getValue())));}
             workspaceBusy=true;workspaceFetch.setEnabled(false);workspaceFill.setEnabled(false);workspaceRead.setEnabled(false);subjectPicker.setEnabled(false);updateManualControls();
             String body="if(location.origin!=='https://exam-portal-smss-95016.web.app'||window.top!==window)return {allowed:false};const s=await globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__();return {allowed:current()&&s?.admin===true&&s?.active===true&&s?.year==='2083'&&s?.id==="+JSONObject.quote(workspace.sessionId)+"&&s?.schoolCode==="+JSONObject.quote(workspace.school)+"};";
             refreshCall=new AsyncPageCall(portal);refreshCall.start(body,(packet,error)->{

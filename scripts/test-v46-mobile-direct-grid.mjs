@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import '../iemis-importer/transfer.js';
+import {readMobileMarkReview,mobileReviewError,buildMobileMarkReviewSource} from '../mobile-iemis-connector/mobile-mark-review.mjs';
+import {prepareWorkspaceReview} from '../mobile-iemis-connector/capture-review.mjs';
+import {validateTarget} from '../iemis-inline-importer.js';
+import {requestFor,registrationIds,sourceGrid} from '../mobile-iemis-connector/preview.mjs';
+import {scopedSavedRead} from '../mobile-iemis-connector/mobile-subject-scope.mjs';
+const T=globalThis.SmssIemisTransfer,owner={id:'fictional',schoolCode:'999990001',year:'2083',admin:true,active:true};
+const context={schoolCode:owner.schoolCode,year:'2083',className:'3',term:'First Term',section:'All'};
+const components=['IsAbsent','No. Of Learning Achievement','Full Marks','Obtained Learning Achievement'];
+const columns=['Nepali','English'].flatMap(subject=>components.map(label=>({subject,label})));
+const row=['1','Fictional Learner','12345','',false,'0','0','0',false,'0','0','0'];
+const grid={mode:'marks',context,columns,rows:[row],loadVerified:true,cells:[row.map((value,i)=>({value,readonly:i<4||i===6||i===10,disabled:false,unavailable:false,max:null}))]};
+const selection={sessionId:owner.id,schoolCode:owner.schoolCode,formFirst:true,overwrite:true};
+const provider=async req=>({format:'SMSS-IEMIS-DIRECT-1',savedOnly:true,mode:'marks',examTerm:req.examTerm,grid:{context:req.context,columns:req.columns.map((c,i)=>({...c,index:i+4})),rows:[['1','Fictional Learner','12345','',...req.columns.map(c=>({'IsAbsent':'FALSE','No. Of Learning Achievement':5,'Full Marks':20,'Obtained Learning Achievement':16})[c.label])]]}});
+const options={T,grid,selection,session:async()=>owner,readSaved:r=>scopedSavedRead(r,'English',provider,T),prepareWorkspaceReview,validateTarget,requestFor,registrationIds,sourceGrid};
+
+import {JSDOM} from 'jsdom';
+import {fitOfficialMarks,scrollOfficialMarks} from '../mobile-iemis-connector/mobile-official-layout.mjs';
+const saved=globalThis.__SMSS_IEMIS_READ_SAVED_V1__,session=globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__;
+try{
+ globalThis.__SMSS_IEMIS_READ_SAVED_V1__=provider;
+ globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__=async()=>owner;
+ let reads=0;
+ const bundled=Function('return '+buildMobileMarkReviewSource())();
+ assert.ok(!/\bimport\s*\(/.test(buildMobileMarkReviewSource()),'Native bundle must not depend on HTTP modules');
+ const result=await bundled({grid,selection,session:async()=>owner,readSaved:r=>{reads++;return options.readSaved(r);}});
+ assert.equal(reads,1);assert.equal(result.result.matchedStudents,1);assert.ok(result.handoff);
+ assert.deepEqual(result.result.rows[0].slice(8),[false,5,20,16]);
+ const snapshot=await bundled({grid:{...grid,loadVerified:false},selection,session:async()=>owner,readSaved:options.readSaved});
+ assert.equal(snapshot.handoff,null);
+ delete globalThis.__SMSS_IEMIS_READ_SAVED_V1__;
+ assert.deepEqual(await bundled(options),{readError:'M82'});
+}finally{if(saved===undefined)delete globalThis.__SMSS_IEMIS_READ_SAVED_V1__;else globalThis.__SMSS_IEMIS_READ_SAVED_V1__=saved;if(session===undefined)delete globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__;else globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__=session;}
+const dom=new JSDOM('<main id="outer" style="overflow-x:hidden"><div id="inner"><table><thead><tr><th>S.N.</th><th>Student Name</th><th>Regd. No.</th><th>English</th><th>Mathematics</th></tr></thead><tbody><tr><td>1</td><td>Fictional</td><td>123</td><td><input value="10"></td><td><input value="12"></td></tr></tbody></table></div></main>',{url:'https://emis.cehrd.gov.np/result-processing/result-entry'});
+const w=dom.window,d=w.document,outer=d.querySelector('#outer'),inner=d.querySelector('#inner');
+w.HTMLElement.prototype.getBoundingClientRect=()=>({height:30,width:1100,left:0});
+outer.getBoundingClientRect=()=>({height:300,width:270,left:25});
+Object.defineProperties(outer,{clientWidth:{value:270},scrollWidth:{value:1100}});
+Object.defineProperties(inner,{clientWidth:{value:1100},scrollWidth:{value:1100}});
+Object.defineProperty(d.documentElement,'clientWidth',{value:320});
+const layout=fitOfficialMarks(d);
+assert.equal(layout.scroller,outer);assert.equal(outer.style.width,'270px');
+assert.equal(outer.style.overflowX,'auto');assert.ok(parseInt(layout.table.style.width)>270);
+assert.ok(scrollOfficialMarks(d,1));assert.ok(outer.scrollLeft>0);assert.ok(scrollOfficialMarks(d,-1));assert.equal(outer.scrollLeft,0);
+assert.deepEqual([...d.querySelectorAll('input')].map(x=>x.value),['10','12']);
+dom.window.close();
+console.log('PASS packaged SMSS Read without remote imports, Class 3 single provider read, snapshot Fill blocked, missing provider diagnostic, clipped one-header official scroll and unchanged marks (fictional)');

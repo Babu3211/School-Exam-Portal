@@ -147,7 +147,7 @@ public final class ConnectorBrowser {
     private void installMarksScrolling() {
         if(site!=Site.IEMIS||!ready||failed||!allowed(site,web.getUrl()))return;
         try{
-            String script="(function(){if(location.origin!=='https://emis.cehrd.gov.np'||window.top!==window)return;if(window.__smssMarksScroll)return;const fit=()=>("+asset("smss-iemis-official-layout.js")+")(document);let pending=false;const update=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;fit();});};const o=new MutationObserver(update);o.observe(document.documentElement,{childList:true,subtree:true});Object.defineProperty(window,'__smssMarksScroll',{value:o,configurable:true});fit();})()";
+            String script="(function(){if(location.origin!=='https://emis.cehrd.gov.np'||window.top!==window)return;if(window.__smssMarksScroll)return;const fit=()=>("+asset("smss-iemis-official-layout.js")+")(document);let pending=false;const update=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;fit();});};const o=new MutationObserver(update);o.observe(document.documentElement,{childList:true,subtree:true});Object.defineProperty(window,'__smssMarksScroll',{value:o,configurable:true});document.addEventListener('change',e=>{if(e.target?.matches?.('input[type=checkbox],select')){update();setTimeout(update,250);setTimeout(update,800);}},true);window.addEventListener('resize',update,{passive:true});fit();})()";
             web.evaluateJavascript(script,null);
         }catch(Exception ignored){}
         observeOfficialForm();
@@ -281,7 +281,7 @@ public final class ConnectorBrowser {
                             case "LOAD_GRID_UNCHANGED": callback.complete(null,"Official Load did not produce a verifiable updated table. Change the class or subjects and Load again.");return;
                             case "LOAD_NOT_OBSERVED": callback.complete(null,"Official Load not recorded (R03). Use Load & Read IEMIS.");return;
                             case "SCHOOL_YEAR_MISMATCH": callback.complete(null,"School or year differs from verified SMSS Admin scope.");return;
-                            case "READER_STRUCTURE": callback.complete(null,"IEMIS table loaded, but its headings/components do not match the supported reader.");return;
+                            case "READER_STRUCTURE": callback.complete(null,"IEMIS marks headings/columns are incomplete (R17). Wait for selected subjects, then Load & Read. No values changed.");return;
                             default: callback.complete(null,"IEMIS selection changed or scope is not verified. Load again.");return;
                         }
                     }
