@@ -44,12 +44,12 @@ export function buildReaderSource(archive=readFileSync(archivePath)){
  // Isolate shared transfer functions without assigning to window/globalThis.
  if(!shared.includes('})(globalThis);'))throw Error('Shared transfer wrapper changed');
  const scoped=shared.replace('})(globalThis);','})(scope);');
- return `(function(observation){
+ return `(function(observation,allowSnapshot=false){
  'use strict';
  if(location.origin!=='https://emis.cehrd.gov.np'||window.top!==window)throw Error('Official top-level IEMIS page required');
  // The native host MUST independently observe a completed Load and the
  // exact selected context; a page-ready flag or manual checkbox is not proof.
- if(!observation||observation.loadConfirmed!==true||observation.route!==location.pathname+location.search+location.hash||!observation.context)throw Error('Verified loaded form required');
+ if(!observation||(observation.loadConfirmed!==true&&!(allowSnapshot===true&&observation.snapshotOnly===true))||observation.route!==location.pathname+location.search+location.hash||!observation.context)throw Error('Verified loaded form required');
  if([...document.querySelectorAll('input[type=password]')].some(e=>e.getBoundingClientRect().height))throw Error('Login page cannot be read');
  const scope={};
  ${scoped}
