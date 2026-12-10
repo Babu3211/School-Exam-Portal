@@ -163,7 +163,7 @@ public final class IemisBrowserActivity extends Activity {
         Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextSize(13);b.setMinHeight(dp(0));b.setMinimumHeight(dp(0));b.setMinWidth(dp(0));b.setMinimumWidth(dp(0));b.setMaxLines(2);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         b.setElevation(dp(1));b.setGravity(android.view.Gravity.CENTER);
         int start=0xff8545ce,end=0xff53239d;
-        boolean nav=text.contains("Left")||text.contains("Right")||text.startsWith("Zoom")||text.equals("Previous")||text.equals("Next")||text.startsWith("Mark Entry");
+        boolean nav=text.contains("Left")||text.contains("Right")||text.startsWith("Zoom")||text.equals("Previous")||text.equals("Next")||text.startsWith("Mark Entry")||text.startsWith("Wide table");
         if(text.equals("Read IEMIS Data")||text.equals("Load & Read IEMIS")){start=0xff198744;end=0xff09652b;}
         if(text.equals("Read SMSS Data")||text.equals("Read IEMIS Data")&&direct()){start=0xff196ed9;end=0xff0945a9;}
         if(text.equals("Fill IEMIS")){start=0xffce5900;end=0xffa43b00;}
@@ -292,7 +292,7 @@ public final class IemisBrowserActivity extends Activity {
         notice.setText("Official IEMIS • Login manually • Automatic Fetch / Fill unavailable");
         screenNotice=notice;
         if(direct()){
-            brandHeader=new TextView(this);brandHeader.setText("SMSS Exam Portal   •   V1.0.116\nIEMIS Importer – Mark Entry");brandHeader.setTextSize(14);brandHeader.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brandHeader.setTextColor(0xffffffff);brandHeader.setPadding(dp(9),dp(5),dp(9),dp(5));brandHeader.setBackground(themeShape(0xff45288e,0xff8137d8,12));layout.addView(brandHeader,new LinearLayout.LayoutParams(-1,-2));getWindow().setStatusBarColor(0xff39247e);
+            brandHeader=new TextView(this);brandHeader.setText("SMSS Exam Portal   •   V1.0.117\nIEMIS Importer – Mark Entry");brandHeader.setTextSize(14);brandHeader.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brandHeader.setTextColor(0xffffffff);brandHeader.setPadding(dp(9),dp(5),dp(9),dp(5));brandHeader.setBackground(themeShape(0xff45288e,0xff8137d8,12));layout.addView(brandHeader,new LinearLayout.LayoutParams(-1,-2));getWindow().setStatusBarColor(0xff39247e);
         }
         LinearLayout topBar=new LinearLayout(this);
         if(direct()){
@@ -443,8 +443,8 @@ public final class IemisBrowserActivity extends Activity {
             layout.addView(scroll,new LinearLayout.LayoutParams(-1,-2));
         }
         if(direct()){
-            officialTools=new LinearLayout(this);Button jump=blueButton("Mark Entry ↓"),minus=blueButton("Zoom −"),plus=blueButton("Zoom +");
-            jump.setOnClickListener(v->{if(!workspaceBusy&&workspaceAuthorized)browser.jumpToMarks();});
+            officialTools=new LinearLayout(this);Button jump=blueButton("Wide table ↔"),minus=blueButton("Zoom −"),plus=blueButton("Zoom +");
+            jump.setOnClickListener(v->{if(!workspaceBusy&&workspaceAuthorized)browser.enableWideMarks();});
             minus.setOnClickListener(v->{if(!workspaceBusy&&workspaceAuthorized)browser.zoomMarks(false);});
             plus.setOnClickListener(v->{if(!workspaceBusy&&workspaceAuthorized)browser.zoomMarks(true);});
             officialTools.addView(jump,new LinearLayout.LayoutParams(0,-2,1.5f));officialTools.addView(minus,new LinearLayout.LayoutParams(0,-2,1));officialTools.addView(plus,new LinearLayout.LayoutParams(0,-2,1));
@@ -551,9 +551,9 @@ public final class IemisBrowserActivity extends Activity {
             }
             notice.setText("Rechecking saved SMSS marks and Admin session…");
             String body="return await ("+source+")(JSON.parse("+JSONObject.quote(request.handoff.toString())+"),"+JSONObject.quote(request.sessionId)+",current,"+JSONObject.quote(subject)+");";
-            refreshCall=new AsyncPageCall(portal);refreshCall.start(body,(packet,error)->{
+            refreshCall=new AsyncPageCall(portal,90000);refreshCall.start(body,(packet,error)->{
                 refreshCall=null;if(paused||isFinishing()||isDestroyed())return;
-                if(error!=null||packet==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())){notice.setText("Saved marks or Login could not be verified. Read IEMIS again, or return to SMSS if login expired.");recoverWorkspaceRead(prepare);return;}
+                if(error!=null||packet==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())){notice.setText(error!=null&&error.contains("expired")?"F01: Fresh SMSS Read timed out. Read again.":"F02: Saved marks or Admin session could not be verified. Read again.");recoverWorkspaceRead(prepare);return;}
                 fullView=false;showOfficialPane();
                 browser.fillObservedMarks(request.school,packet,(result,fillError)->{
                     if(paused||isFinishing()||isDestroyed())return;

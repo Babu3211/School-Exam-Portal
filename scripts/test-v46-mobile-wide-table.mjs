@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+import {ownOfficialTableScroll,scrollOfficialMarks,buildOwnOfficialScrollSource} from '../mobile-iemis-connector/mobile-official-layout.mjs';
+const dom=new JSDOM('<main><div id="clip"><table><thead><tr><th>S.N.</th><th>Student Name</th><th>Regd. No.</th><th>English</th></tr></thead><tbody><tr><td>1</td><td>Fictional</td><td>12345</td><td><input value="12"></td></tr></tbody></table></div><button>Save</button></main>',{url:'https://emis.cehrd.gov.np/result-processing/result-entry',runScripts:'outside-only'});
+const w=dom.window,d=w.document;
+w.HTMLElement.prototype.getBoundingClientRect=()=>({height:30,width:300,left:0});
+Object.defineProperty(d.documentElement,'clientWidth',{value:320});
+const t=d.querySelector('table'),input=t.querySelector('input'),parent=t.parentElement;
+Object.defineProperties(t,{clientWidth:{value:300},scrollWidth:{value:1200}});
+let saves=0;d.querySelector('button').onclick=()=>saves++;
+const r=ownOfficialTableScroll(d);
+assert.equal(r.scroller,t);assert.equal(t.style.display,'block');assert.equal(t.style.overflowX,'scroll');assert.equal(t.parentElement,parent);assert.equal(t.querySelector('input'),input);assert.equal(input.value,'12');
+assert.ok(scrollOfficialMarks(d,1));assert.ok(t.scrollLeft>0);assert.ok(scrollOfficialMarks(d,-1));assert.equal(t.scrollLeft,0);
+assert.equal(w.eval(buildOwnOfficialScrollSource())(d).table,t);assert.equal(saves,0);
+w.close();console.log('PASS independent official table viewport, original DOM and marks preserved, horizontal movement, zero Save (synthetic)');

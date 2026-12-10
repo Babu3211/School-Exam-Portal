@@ -12,6 +12,7 @@ export function fitOfficialMarks(doc){
  });
  if(tables.length!==1)return null;
  const t=tables[0];let p=t.parentElement;
+ if(t.__smssOwnScroller)return {table:t,scroller:t,candidates:[t]};
  if(!p||p===doc.body||p===doc.documentElement)return null;
  const put=(e,k,v)=>{if(e.style.getPropertyValue(k)!==v||e.style.getPropertyPriority(k)!=='important')e.style.setProperty(k,v,'important');};
  const ancestors=[];
@@ -71,3 +72,31 @@ export function scrollOfficialMarks(doc,direction){
  return false;
 }
 export function buildOfficialMarksScrollSource(){return '(function(doc,direction){const fitOfficialMarks='+fitOfficialMarks.toString()+';return ('+scrollOfficialMarks.toString()+')(doc,direction);})';}
+
+ // Independent scroll box: the table itself becomes a block containing its
+ // original row groups (CSS anonymous table layout). No reparenting, cloning,
+ // synthetic Load, or input changes. Opt in when the site's wrapper clips.
+export function ownOfficialTableScroll(doc){
+ const r=fitOfficialMarks(doc);if(!r)return null;
+ const t=r.table,w=doc.defaultView,viewport=doc.documentElement.clientWidth||w.innerWidth||320;
+ if(!t.__smssOwnScroller)Object.defineProperty(t,'__smssOwnScroller',{value:true,configurable:true});
+ const rect=t.parentElement.getBoundingClientRect();
+ const width=Math.max(100,Math.floor(Math.min(viewport,rect.width||viewport,viewport-Math.max(0,rect.left||0))));
+ const put=(e,k,v)=>{if(e.style.getPropertyValue(k)!==v||e.style.getPropertyPriority(k)!=='important')e.style.setProperty(k,v,'important');};
+ for(const [k,v] of Object.entries({display:'block',width:width+'px','min-width':'0px','max-width':width+'px','box-sizing':'border-box','overflow-x':'scroll','overflow-y':'hidden','touch-action':'pan-x pan-y','overscroll-behavior-x':'contain','scrollbar-width':'auto'}))put(t,k,v);
+ // The anonymous inner table must be wider than the viewport. Keep all original
+ // row/colspans and control identities. Remove site sticky offsets in this mode.
+ for(const tr of t.rows)for(const [i,c] of [...tr.cells].entries()){
+  if(c.colSpan===1){put(c,'min-width',i===2?'136px':i===3?'144px':'76px');put(c,'white-space',i===2?'normal':'nowrap');}
+  if(/sticky|fixed/.test(w.getComputedStyle(c).position)){put(c,'position','static');put(c,'left','auto');put(c,'right','auto');}
+ }
+ if(!t.__smssOwnTouch){
+  let gesture=null;
+  t.addEventListener('touchstart',e=>{if(e.touches.length!==1||e.target?.closest?.('input,select,textarea,button,a,label,[contenteditable]')){gesture=null;return;}const q=e.touches[0];gesture={x:q.clientX,y:q.clientY,left:t.scrollLeft,axis:null};},{passive:true});
+  t.addEventListener('touchmove',e=>{if(!gesture||e.touches.length!==1)return;const q=e.touches[0],dx=q.clientX-gesture.x,dy=q.clientY-gesture.y;if(!gesture.axis&&Math.max(Math.abs(dx),Math.abs(dy))>8)gesture.axis=Math.abs(dx)>Math.abs(dy)*1.2?'x':'y';if(gesture.axis==='x'&&t.scrollWidth>t.clientWidth+2){if(e.cancelable)e.preventDefault();t.scrollLeft=gesture.left-dx;}},{passive:false});
+  for(const ev of ['touchend','touchcancel'])t.addEventListener(ev,()=>{gesture=null;},{passive:true});
+  Object.defineProperty(t,'__smssOwnTouch',{value:true,configurable:true});
+ }
+ return {table:t,scroller:t,candidates:[t]};
+}
+export function buildOwnOfficialScrollSource(){return '(function(doc){const fitOfficialMarks='+fitOfficialMarks.toString()+';return ('+ownOfficialTableScroll.toString()+')(doc);})';}
