@@ -1,3 +1,4 @@
+import {buildStudentCascadeMutations} from '../src/v47/student-cascade-mutations.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createSchoolStudent} from './student-service.mjs';
@@ -803,6 +804,97 @@ try{
   console.log('PASS actual Student edit: optional roll, atomic name and roll, stale editor refusal, legacy route and class identity retained.');
 
 
+ }
+
+ // Synthetic permanent-delete rehearsal ONLY. The fixture is exclusively
+ // created here; security-disabled access is never part of the browser app.
+ {
+  const sid='33445566',otherSid='66554433',uid='delete_fixture_admin',studentId='ram',classId='6';
+  const root='schools/'+sid+'/',otherRoot='schools/'+otherSid+'/';
+  const ref=(f,path)=>doc(f,path);
+  const record=(path,data)=>({path:root+path,data:{schoolId:sid,...data}});
+  const a={studentId:'ram',isAbsent:false,values:{theory:10},totalObtained:10};
+  const b={studentId:'sita',isAbsent:false,values:{theory:20},totalObtained:20};
+  const settings={id:'6_math_1st',classId,subjectId:'math',examId:'1st',active:true,components:[{key:'theory',name:'Theory',fullMarks:50}]};
+  const baseDraft={classId,subjectId:'math',examId:'1st',settingsId:settings.id,state:'draft',entries:[a,b],rosterCount:2,revision:1,updatedAt:serverTimestamp()};
+  const fixtures=[
+   record('students/ram',{class:classId,name:'Ram',active:true}),
+   record('students/sita',{class:classId,name:'Sita',active:true}),
+   record('marks/1st:ram:math',{studentId,class:classId,subjectId:'math',term:'1st',theory:10,practical:0}),
+   record('marks/1st:sita:math',{studentId:'sita',class:classId,subjectId:'math',term:'1st',theory:20,practical:0}),
+   record('attendance/2026-12-10_ram',{studentId,class:classId,date:'2026-12-10',present:true}),
+   record('attendance/2026-12-10_sita',{studentId:'sita',class:classId,date:'2026-12-10',present:true}),
+   record('cdc_observations/ram_fixture',{studentId,level:'Achieved'}),
+   record('certificates/ram_fixture',{studentId}),
+   record('subject_assignments/ram:math',{studentId,class:classId,subjectId:'math'}),
+   record('subject_attendance/5/subjects/oldmath/days/2026-11-18/students/ram',{studentId,classId:'5',subjectId:'oldmath',date:'2026-11-18',status:'present',revision:1}),
+   record('mark_settings/'+settings.id,settings),
+   record('class_roster_manifests/6',{classId,version:1,ids:['ram','sita'],names:{ram:'Ram',sita:'Sita'},lastAdded:'ram'}),
+   record('class_mark_drafts/'+settings.id,{...baseDraft,format:'smss-v47-complete-class-draft-v1',updatedBy:uid}),
+   record('teacher_mark_drafts/teacher_fixture/class_drafts/'+settings.id,{...baseDraft,format:'smss-v47-teacher-class-draft-v1',updatedBy:'teacher_fixture'})
+  ];
+  const foreignPath=otherRoot+'students/ram',foreignData={schoolId:otherSid,class:classId,name:'Ram',active:true};
+  const schoolData={id:sid,iemisCode:sid,name:'Synthetic delete fixture',active:true,rosterManifestMode:'ready'};
+  const memberData={uid,schoolId:sid,role:'school_admin',active:true};
+  await env.withSecurityRulesDisabled(async ctx=>{
+   const f=ctx.firestore();
+   await setDoc(ref(f,'schools/'+sid),schoolData);
+   await setDoc(ref(f,root+'members/'+uid),memberData);
+   await setDoc(ref(f,foreignPath),foreignData);
+   for(const r of fixtures)await setDoc(ref(f,r.path),r.data);
+  });
+  // The unreviewed client path remains denied for every role.
+  await assertFails(deleteDoc(ref(db(uid),root+'students/ram')));
+  await env.withSecurityRulesDisabled(async ctx=>{
+   const f=ctx.firestore();
+   const read=async()=>Promise.all(fixtures.map(async r=>({path:r.path,data:(await getDoc(ref(f,r.path))).data()})));
+   const reviewed=await read(),confirmation='DELETE '+sid+'/'+studentId;
+   const args={schoolId:sid,studentId,classId,records:reviewed,confirmation};
+   assert.throws(()=>buildStudentCascadeMutations({...args,confirmation:'Cancel'}),/confirmation/);
+   assert.deepEqual(await read(),reviewed);
+   const immutable={path:root+'class_mark_draft_reviews/6_math_1st/revisions/r1',data:{schoolId:sid,draft:{entries:[a,b]}}};
+   assert.throws(()=>buildStudentCascadeMutations({...args,records:[...reviewed,immutable]}),/Unreviewed/);
+   assert.throws(()=>buildStudentCascadeMutations({...args,records:[...reviewed,{path:foreignPath,data:foreignData}]}),/Foreign/);
+   const prepared=buildStudentCascadeMutations(args);
+   assert.equal(prepared.writeAuthorized,false);assert.equal(prepared.inventoryComplete,false);
+   assert.equal(prepared.mutations.filter(m=>m.operation==='delete').length,7);
+   assert.equal(prepared.mutations.filter(m=>m.operation==='replace').length,3);
+   assert.deepEqual(await read(),reviewed);
+   // Test harness only: transaction reads the entire known synthetic
+   // fixture set, rechecks exact prior data, then applies prepared actions.
+   const execute=expected=>runTransaction(f,async tx=>{
+    const [school,member,...snapshots]=await Promise.all([tx.get(ref(f,'schools/'+sid)),tx.get(ref(f,root+'members/'+uid)),...fixtures.map(r=>tx.get(ref(f,r.path)))]);
+    assert.deepEqual(school.data(),schoolData);assert.deepEqual(member.data(),memberData);
+    const current=snapshots.map((snap,i)=>({path:fixtures[i].path,data:snap.data()}));
+    assert.deepEqual(current,expected,'Stale deletion inventory');
+    const batch=buildStudentCascadeMutations({...args,records:current});
+    for(const mutation of batch.mutations){
+     if(mutation.operation==='delete')tx.delete(ref(f,mutation.path));
+     else tx.set(ref(f,mutation.path),mutation.data);
+    }
+   });
+   const day=ref(f,root+'attendance/2026-12-10_ram');
+   await updateDoc(day,{present:false});
+   await assert.rejects(execute(reviewed),/Stale deletion inventory/);
+   assert.equal((await getDoc(ref(f,root+'students/ram'))).exists(),true);
+   assert.equal((await getDoc(day)).data().present,false);
+   await updateDoc(day,{present:true});
+   await execute(reviewed);
+   for(const m of prepared.mutations){
+    const snap=await getDoc(ref(f,m.path));
+    if(m.operation==='delete')assert.equal(snap.exists(),false,m.path);
+    else assert.deepEqual(snap.data(),m.data);
+   }
+   for(const r of reviewed.filter(r=>!prepared.mutations.some(m=>m.path===r.path)))assert.deepEqual((await getDoc(ref(f,r.path))).data(),r.data);
+   assert.deepEqual((await getDoc(ref(f,foreignPath))).data(),foreignData);
+   const manifest=(await getDoc(ref(f,root+'class_roster_manifests/6'))).data();
+   assert.deepEqual(manifest.ids,['sita']);assert.deepEqual(manifest.names,{sita:'Sita'});assert.equal(manifest.version,2);
+   for(const path of ['class_mark_drafts/'+settings.id,'teacher_mark_drafts/teacher_fixture/class_drafts/'+settings.id]){
+    const stored=(await getDoc(ref(f,root+path))).data();
+    assert.deepEqual(stored.entries,[b]);assert.equal(stored.revision,2);assert.equal(stored.rosterCount,1);
+   }
+   console.log('PASS synthetic permanent student cascade: seven records physically deleted, three shared records rebuilt, Cancel and stale refused, Sita and other school unchanged. Not production authorization.');
+  });
  }
  console.log('V47 Firestore emulator: staging plus official publication pointer/header/audit are server-only for all browser roles');
 }finally{await env.cleanup();}
