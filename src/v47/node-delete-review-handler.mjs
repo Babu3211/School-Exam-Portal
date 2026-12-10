@@ -1,6 +1,7 @@
 // Read-only local/staging review. No destructive route or write capability.
 import {previewPermanentDelete} from './delete-review-service.mjs';
 export function createV47NodeDeleteReviewHandler({auth,firestore,deleteReviewEnabled=false}){
+ let running=false;const starts=[];
  return async function handle(req,res){
   const respond=(status,body)=>{
    res.statusCode=status;
@@ -25,9 +26,12 @@ export function createV47NodeDeleteReviewHandler({auth,firestore,deleteReviewEna
    body=JSON.parse(Buffer.concat(chunks).toString('utf8'));
    if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).sort().join(',')!=='kind,schoolId,targetId')throw Error('Invalid fields');
   }catch{return respond(400,{error:'Invalid review request'});}
+  const now=Date.now();while(starts.length&&now-starts[0]>=60000)starts.shift();
+  if(running||starts.length>=3){res.setHeader('Retry-After','60');return respond(429,{error:'Review rate limit; try again later'});}
+  starts.push(now);running=true;
   try{
    const result=await previewPermanentDelete({auth,firestore,idToken:match[1],schoolId:body.schoolId,kind:body.kind,targetId:body.targetId});
    return respond(200,{result});
-  }catch{return respond(403,{error:'Review unavailable or access denied'});}
+  }catch{return respond(403,{error:'Review unavailable or access denied'});}finally{running=false;}
  };
 }

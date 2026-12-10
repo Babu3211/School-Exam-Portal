@@ -21,3 +21,7 @@ The response must be JSON with format `smss-v47-runtime-status-v1`, version `V47
 The marks staging, final publication and atomic attendance write routes remain disabled in this runtime until audited release approval. Existing development endpoints retain their respective authorization gates. No billing, production deployment or data migration occurs here. Firestore read/write/storage quotas still apply across all schools in the project.
 
 References: https://firebase.google.com/docs/hosting/serverless-overview and https://firebase.google.com/docs/firestore/quotas
+
+## Optional read-only Delete impact review
+
+Set `V47_DELETE_REVIEW_ENABLED=true` in the local runtime environment before starting it to allow an authenticated School Admin to request the impact review. The handler permits one review at a time and at most three starts in a rolling minute per process, with a 2,000-document inventory ceiling. These limits are not a shared daily project quota monitor. Keep this flag off unless actively testing; use the V47-only project guard and do not start a production or public service. This does not enable any destructive API, authorize complete inventory, or permit publication. Firebase Hosting alone cannot run the endpoint. No runtime was started or configured on a school computer by this code change.

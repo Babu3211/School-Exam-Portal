@@ -935,18 +935,17 @@ try{
    const f=ctx.firestore(),at=path=>doc(f,path);
    for(const r of fixtures)await setDoc(at(r.path),r.data);
    await setDoc(at(foreignPath),foreignData);
-   const subjectInventory=fixtures.filter(r=>!r.path.includes('/members/')&&!r.path.includes('/dashboard_activity/'));
+   await setDoc(at('schools/'+sid),{id:sid,active:true});
+   await setDoc(at(root+'members/'+adminUid),{uid:adminUid,schoolId:sid,role:'school_admin',active:true});
+   const subjectInventory=fixtures;
    const subjectArgs={schoolId:sid,classId,subjectId,records:subjectInventory,confirmation:'DELETE SUBJECT '+sid+'/'+subjectId};
    assert.throws(()=>buildSubjectCascadeMutations({...subjectArgs,confirmation:'Cancel'}),/confirmation/);
    assert.throws(()=>buildSubjectCascadeMutations({...subjectArgs,records:[...subjectInventory,record('class_mark_draft_reviews/6_math_1st/revisions/r1',{draft:{classId,subjectId,examId:'1st'}})]}),/Unreviewed/);
    const subjectBatch=buildSubjectCascadeMutations(subjectArgs);
    assert.equal(subjectBatch.mutations.length,8);assert.equal(subjectBatch.writeAuthorized,false);
-   const apply=async(batch,inventory)=>runTransaction(f,async tx=>{
-    const current=await Promise.all(inventory.map(r=>tx.get(at(r.path))));
-    for(let i=0;i<inventory.length;i++)assert.deepEqual(current[i].data(),inventory[i].data);
-    for(const m of batch.mutations)tx.delete(at(m.path));
-   });
-   await apply(subjectBatch,subjectInventory);
+   const apply=(kind,targetId,expected,confirmation)=>executeReviewedSyntheticDelete({db:f,api:{doc,getDoc,runTransaction},schoolId:sid,actorUid:adminUid,kind,targetId,classId,expected,confirmation});
+   const subjectExecution=await apply('subject',subjectId,subjectInventory,subjectArgs.confirmation);
+   assert.equal(subjectExecution.verified,true);assert.equal(subjectExecution.deleted,8);
    for(const m of subjectBatch.mutations)assert.equal((await getDoc(at(m.path))).exists(),false);
    const remaining=fixtures.filter(r=>!subjectBatch.mutations.some(m=>m.path===r.path));
    for(const r of remaining)assert.deepEqual((await getDoc(at(r.path))).data(),r.data);
@@ -956,7 +955,8 @@ try{
    assert.throws(()=>buildMemberCascadeMutations({...memberArgs,records:[...remaining,{path:foreignPath,data:foreignData}]}),/Foreign/);
    const memberBatch=buildMemberCascadeMutations(memberArgs);
    assert.equal(memberBatch.mutations.length,5);assert.equal(memberBatch.globalAuthDeletionAuthorized,false);
-   await apply(memberBatch,remaining);
+   const memberExecution=await apply('role',uid,remaining,memberArgs.confirmation);
+   assert.equal(memberExecution.verified,true);assert.equal(memberExecution.deleted,5);
    for(const m of memberBatch.mutations)assert.equal((await getDoc(at(m.path))).exists(),false);
    for(const r of remaining.filter(r=>!memberBatch.mutations.some(m=>m.path===r.path)))assert.deepEqual((await getDoc(at(r.path))).data(),r.data);
    assert.deepEqual((await getDoc(at(foreignPath))).data(),foreignData);
@@ -1057,6 +1057,9 @@ try{
   await env.withSecurityRulesDisabled(async ctx=>{
    const f=ctx.firestore(),at=p=>doc(f,p);
    for(const r of fixtures)await setDoc(at(r.path),r.data);
+   const adminUid='admin_staff_exam';
+   await setDoc(at('schools/'+sid),{id:sid,active:true});
+   await setDoc(at(root+'members/'+adminUid),{uid:adminUid,schoolId:sid,role:'school_admin',active:true});
    const staffArgs={schoolId:sid,staffId:'staff1',records:fixtures,confirmation:'DELETE STAFF '+sid+'/staff1'};
    assert.throws(()=>buildStaffCascadeMutations({...staffArgs,confirmation:'Cancel'}),/confirmation/);
    assert.throws(()=>buildStaffCascadeMutations({...staffArgs,records:fixtures.map(r=>r.path===root+'staff/staff1'?{...r,data:{...r.data,authUid:'teacher1'}}:r)}),/Linked account/);
@@ -1070,11 +1073,11 @@ try{
    assert.equal(staffBatch.mutations.length,1);assert.equal(examBatch.mutations.length,3);
    assert.equal(staffBatch.writeAuthorized,false);assert.equal(examBatch.writeAuthorized,false);
    const mutations=[...staffBatch.mutations,...examBatch.mutations];
-   await runTransaction(f,async tx=>{
-    const current=await Promise.all(fixtures.map(r=>tx.get(at(r.path))));
-    assert.deepEqual(current.map((snap,i)=>({path:fixtures[i].path,data:snap.data()})),fixtures);
-    for(const m of mutations)tx.delete(at(m.path));
-   });
+   const apply=(kind,targetId,expected,confirmation)=>executeReviewedSyntheticDelete({db:f,api:{doc,getDoc,runTransaction},schoolId:sid,actorUid:adminUid,kind,targetId,classId,expected,confirmation});
+   const staffExecution=await apply('staff','staff1',fixtures,staffArgs.confirmation);
+   assert.equal(staffExecution.verified,true);assert.equal(staffExecution.deleted,1);
+   const examExecution=await apply('exam','1st',fixtures.filter(r=>!staffBatch.mutations.some(m=>m.path===r.path)),examArgs.confirmation);
+   assert.equal(examExecution.verified,true);assert.equal(examExecution.deleted,3);
    for(const r of fixtures){const snap=await getDoc(at(r.path));if(mutations.some(m=>m.path===r.path))assert.equal(snap.exists(),false);else assert.deepEqual(snap.data(),r.data);}
    console.log('PASS synthetic staff and exam permanent delete: other staff, second term marks and attendance preserved; linked account, finance and published history blocked');
   });
