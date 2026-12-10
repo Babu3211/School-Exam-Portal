@@ -226,7 +226,7 @@ public final class ConnectorBrowser {
         observerKey=null;
         try {
             String script="(function(){try{var old=window["+JSONObject.quote(previous==null?"":previous)+"];if(old)old.dispose();"
-                +"if(Array.from(document.querySelectorAll('input[type=password]')).some(e=>e.getBoundingClientRect().height))return false;"
+                +(formFirst?"":"if(Array.from(document.querySelectorAll('input[type=password]')).some(e=>e.getBoundingClientRect().height))return false;")
                 +"Object.defineProperty(window,"+JSONObject.quote(key)+",{value:("+asset("smss-iemis-observer.js")+")("+(formFirst?"true":"false")+"),configurable:true});return true;}catch(e){return false;}})()";
             web.evaluateJavascript(script, raw->{
                 if(!unchanged(before)||!"true".equals(raw)){callback.complete(null,"Open the correct form and prepare again");return;}
