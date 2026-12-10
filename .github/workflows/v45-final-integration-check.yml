@@ -371,6 +371,14 @@ jobs:
             for path, blob in reviewed:
               assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Single-screen source drift: '+path
             allowed=expected
+          # Approved 10105 Hosting pin and optional public test APK publication only.
+          if os.environ.get('GITHUB_HEAD_REF')=='ops/v46-release-10105':
+            expected={'.github/workflows/v45-final-integration-check.yml','.github/workflows/v46-production-release.yml','.github/workflows/v46-public-android-10105.yml'}
+            assert changed==expected, 'Unexpected 10105 release operations scope'
+            assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='609ddfa286350bd8ef232f21b62b4b35fea46e55', 'Release source drift'
+            for path,blob in [[".github/workflows/v46-production-release.yml","e2c5533c555d9e3238f8e3fa97538cc2c3bfb022"],[".github/workflows/v46-public-android-10105.yml","d08dca8090b9d0b468c3f00af886d01c0b39fa90"]]:
+              assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Reviewed release workflow drift'
+            allowed=expected
           unexpected=changed-allowed
           assert not unexpected, f'Unexpected changes to protected V44/IEMIS files: {sorted(unexpected)}'
           print('Approved dashboard and IEMIS source files remain protected.')
