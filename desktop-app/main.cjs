@@ -40,7 +40,7 @@ async function capture(school,requireLoad=false){
  await arm();
  return iemisEval('const o=globalThis['+q(observerKey)+'];let proof;try{proof=o.confirm();}catch(e){if('+q(requireLoad)+')throw e;proof=o.visibleSnapshot('+q(school)+');}if(proof.context.schoolCode!=='+q(school)+')throw Error("School mismatch");const g=('+scripts.reader+')(proof,!proof.loadConfirmed);return {...g,loadVerified:proof.loadConfirmed===true};');
 }
-function state(){return {view,busy,message,scope:grid?[grid.context.schoolCode,grid.context.year,'Class '+grid.context.className,grid.context.term,grid.context.section].join(' · '):'',mode:grid?.mode||'',nativeExamTerm:grid?.context?.nativeExamTerm||'',months:grid?.mode==='attendance'?attendancePeriods(grid).options:[],subjects:grid?.mode==='marks'?[...new Set(grid.columns.map(c=>c.subject))]:[],reviewedSubject,reviewedTerm,year:grid?.context.year||'',portalYear:owner?.year||'',canFetch:!!grid&&!!owner&&(owner.selectedYear===true||grid.context.year===owner.year),hasGrid:!!grid,canUpload:!!grid?.loadVerified,hasReview:!!review,canFill:!!handoff&&grid?.loadVerified===true,snapshot:view==='review'&&grid?{mode:grid.mode,context:grid.context,columns:grid.columns,rows:grid.rows,loadVerified:grid.loadVerified===true}:null,review:view==='review'?review:null};}
+function state(){return {view,busy,message,scope:grid?[grid.context.schoolCode,grid.context.year,'Class '+grid.context.className,grid.context.term,grid.context.section].join(' · '):'',mode:grid?.mode||'',nativeExamTerm:grid?.context?.nativeExamTerm||'',months:grid?.mode==='attendance'?attendancePeriods(grid).options:[],subjects:grid?.mode==='marks'?[...new Set(grid.columns.map(c=>c.subject))]:[],reviewedSubject,reviewedTerm,year:grid?.context.year||'',portalYear:owner?.year||'',canFetch:!!grid&&!!owner&&(owner.selectedYear===true||grid.context.year===owner.year),canEditDates:!!grid?.loadVerified&&grid.mode==='attendance'&&owner?.selectedYear===true,hasGrid:!!grid,canUpload:!!grid?.loadVerified,hasReview:!!review,canFill:!!handoff&&grid?.loadVerified===true,snapshot:view==='review'&&grid?{mode:grid.mode,context:grid.context,columns:grid.columns,rows:grid.rows,loadVerified:grid.loadVerified===true}:null,review:view==='review'?review:null};}
 function publish(){if(win&&!win.isDestroyed())win.webContents.send('smss:desktop:status',state());}
 function layout(){
  if(!win||win.isDestroyed())return;
@@ -86,9 +86,20 @@ async function read(reload){
 async function savedReview(g,s,term,overwrite,subject){
  const {reviewSelectedForm,prepareSelectedMarks}=await import('./selected-review.mjs');
  const {prepareAttendanceReview}=await import('./attendance-review.mjs');
- const common='const p=await import("/mobile-iemis-connector/preview.mjs"),h=await import("/mobile-iemis-connector/fill-handoff.mjs");const T=globalThis.SmssIemisTransfer,grid='+q(g)+',owner='+q(s)+',selectedYear='+q(s.selectedYear===true)+';const session=async()=>({...await (selectedYear?globalThis.__SMSS_IEMIS_DESKTOP_SESSION_V2__:globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__)(),selectedYear});const readSaved=r=>(selectedYear?globalThis.__SMSS_IEMIS_DESKTOP_READ_V2__({...r,desktopRoster:grid.rows.map(row=>row.slice(0,4))}):globalThis.__SMSS_IEMIS_READ_SAVED_V1__(r));const reviewCapturedForm=opts=>('+reviewSelectedForm.toString()+')({...opts,requestFor:p.requestFor,sourceGrid:p.sourceGrid,registrationIds:p.registrationIds});';
+ const common='const p=await import("/mobile-iemis-connector/preview.mjs"),h=await import("/mobile-iemis-connector/fill-handoff.mjs");const T=globalThis.SmssIemisTransfer,grid='+q(g)+',owner='+q(s)+',selectedYear='+q(s.selectedYear===true)+';const session=async()=>({...await (selectedYear?globalThis.__SMSS_IEMIS_DESKTOP_SESSION_V2__:globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__)(),selectedYear});const readSaved=r=>(selectedYear?globalThis.__SMSS_IEMIS_DESKTOP_READ_V2__({...r,desktopRoster:grid.rows.map(row=>row.slice(0,4)),desktopMonths:'+q(g.mode==='attendance'?attendancePeriods(g,subject).months:[])+'}):globalThis.__SMSS_IEMIS_READ_SAVED_V1__(r));const reviewCapturedForm=opts=>('+reviewSelectedForm.toString()+')({...opts,requestFor:p.requestFor,sourceGrid:p.sourceGrid,registrationIds:p.registrationIds});';
  if(g.mode==='attendance')return portalEval(common+'return await ('+prepareAttendanceReview.toString()+')({T,grid,owner,examTerm:'+q(term)+',overwrite:'+q(overwrite)+',session,readSaved,reviewCapturedForm,requestFor:p.requestFor,fillDigest:h.fillDigest,fillSource:h.fillSource,fillTarget:h.fillTarget,fillChanges:h.fillChanges,monthSelection:'+q(subject)+',attendancePeriods:('+attendancePeriods.toString()+'),verifyCalendar:(request,months,allowMissing)=>('+verifyAttendanceCalendar.toString()+')({T,request,months,allowMissing,storage:localStorage,convert:date=>new DateConverter(date).toBs(),digest:h.fillDigest})});');
  return portalEval(common+'return await ('+prepareSelectedMarks.toString()+')({T,grid,owner,overwrite:'+q(overwrite)+',session,readSaved:r=>('+readSelectedSubject.toString()+')(r,'+q(subject)+',readSaved),requestFor:p.requestFor,sourceGrid:p.sourceGrid,registrationIds:p.registrationIds,reviewSelectedForm:reviewCapturedForm,fillDigest:h.fillDigest,fillSource:h.fillSource,fillTarget:h.fillTarget,fillChanges:h.fillChanges});');
+}
+async function editDates(subject,attendanceTerm){
+ if(!grid?.loadVerified||grid.mode!=='attendance'||owner?.selectedYear!==true)throw Error('Verified attendance and selected-year portal required');
+ discardReview();const g=grid,s=owner,start=epoch,period=attendancePeriods(g,subject),term=g.context.nativeExamTerm||attendanceTerm;
+ if(!['first','second','third','final'].includes(term))throw Error('Attendance Term छान्नुहोस्।');
+ await assertExcelScope(g,s,start,true);
+ const context=Object.fromEntries(['schoolCode','year','className','term','section'].map(k=>[k,g.context[k]]));
+ const request={mode:'attendance',examTerm:term,context,columns:period.columns,desktopRoster:g.rows.map(r=>r.slice(0,4)),desktopMonths:period.months,editCalendar:true};
+ try{await portalEval('return await globalThis.__SMSS_IEMIS_DESKTOP_READ_V2__('+q(request)+');');throw Error('Calendar dialog did not open');}
+ catch(e){if(!String(e.message||e).includes('Attendance Sync Calendar'))throw e;}
+ show('portal');message='छानिएको वर्ष/महिनाको विद्यालय खुलेका मिति छान्नुहोस्। Save Calendar पछि Read SMSS थिच्नुहोस्।';
 }
 async function fetch(overwrite,subject,attendanceTerm){
  if(!grid||!owner)throw Error('Read IEMIS first');
@@ -162,7 +173,7 @@ ipcMain.handle('smss:desktop:command',async(event,action,overwrite=false,subject
  if(!win||event.sender!==win.webContents||event.senderFrame?.url!==SHELL)throw Error('Untrusted command');
  if(action==='status')return state();
  if(busy)return state();
- if(!['portal','iemis','read','load','fetch','review','fill','clear','invalidate','sample','blankSample','upload'].includes(action)||typeof overwrite!=='boolean'||typeof subject!=='string'||subject.length>200||!['','first','second','third','final'].includes(attendanceTerm))throw Error('Invalid command');
+ if(!['portal','iemis','read','load','fetch','review','fill','clear','invalidate','sample','blankSample','upload','dates'].includes(action)||typeof overwrite!=='boolean'||typeof subject!=='string'||subject.length>200||!['','first','second','third','final'].includes(attendanceTerm))throw Error('Invalid command');
  busy=true;publish();
  try{
   switch(action){
@@ -171,6 +182,7 @@ ipcMain.handle('smss:desktop:command',async(event,action,overwrite=false,subject
    case 'read':await read(false);break;
    case 'load':await read(true);break;
    case 'fetch':await fetch(overwrite,subject,attendanceTerm);break;
+   case 'dates':await editDates(subject,attendanceTerm);break;
    case 'sample':await downloadExcel(subject,false);break;
    case 'blankSample':await downloadExcel(subject,true);break;
    case 'upload':await uploadExcel(overwrite,subject,attendanceTerm);break;
