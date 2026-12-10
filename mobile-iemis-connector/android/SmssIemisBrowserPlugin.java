@@ -27,11 +27,11 @@ public final class SmssIemisBrowserPlugin extends Plugin {
     }
     static final class WorkspaceRequest {
         final String token=UUID.randomUUID().toString(),sessionId,school,className,term;
-        final boolean overwrite;
+        final boolean overwrite,formFirst;
         final WeakReference<WebView> portal;
-        WorkspaceRequest(WebView view,String id,String schoolCode,String klass,String exam,boolean replace){
-            if(id==null||id.isEmpty()||id.length()>200||schoolCode==null||!schoolCode.matches("[0-9]{5,20}")||klass==null||!klass.matches("([1-9]|10)")||exam==null||!exam.matches("first|second|third|final"))throw new IllegalArgumentException();
-            portal=new WeakReference<>(view);sessionId=id;school=schoolCode;className=klass;term=exam;overwrite=replace;
+        WorkspaceRequest(WebView view,String id,String schoolCode,String klass,String exam,boolean replace,boolean direct){
+            if(id==null||id.isEmpty()||id.length()>200||schoolCode==null||!schoolCode.matches("[0-9]{5,20}")||(!direct&&(klass==null||!klass.matches("([1-9]|10)")||exam==null||!exam.matches("first|second|third|final"))))throw new IllegalArgumentException();
+            portal=new WeakReference<>(view);sessionId=id;school=schoolCode;className=klass;term=exam;overwrite=replace;formFirst=direct;
         }
     }
     private static WorkspaceRequest pendingWorkspace;
@@ -39,14 +39,14 @@ public final class SmssIemisBrowserPlugin extends Plugin {
         WorkspaceRequest r=pendingWorkspace;pendingWorkspace=null;return r!=null&&r.token.equals(token)?r:null;
     }
     @PluginMethod public void getWorkspaceCapability(PluginCall call){
-        JSObject r=new JSObject();r.put("enabled",true);r.put("qaOnly",true);call.resolve(r);
+        JSObject r=new JSObject();r.put("enabled",true);r.put("qaOnly",true);r.put("formFirst",true);call.resolve(r);
     }
     @PluginMethod public void openMarksWorkspace(PluginCall call){
         getActivity().runOnUiThread(()->{
             WebView portal=getBridge().getWebView();
             if(portal==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())||pendingWorkspace!=null||pending!=null||!"2083".equals(call.getString("year"))){call.reject("Verified portal and school required");return;}
             try{
-                pendingWorkspace=new WorkspaceRequest(portal,call.getString("sessionId"),call.getString("schoolCode"),call.getString("className"),call.getString("term"),Boolean.TRUE.equals(call.getBoolean("overwrite",false)));
+                pendingWorkspace=new WorkspaceRequest(portal,call.getString("sessionId"),call.getString("schoolCode"),call.getString("className"),call.getString("term"),Boolean.TRUE.equals(call.getBoolean("overwrite",false)),Boolean.TRUE.equals(call.getBoolean("formFirst",false)));
                 Intent intent=new Intent(getActivity(),IemisBrowserActivity.class);intent.putExtra("workspaceToken",pendingWorkspace.token);
                 startActivityForResult(call,intent,"workspaceResult");
             }catch(Exception e){pendingWorkspace=null;call.reject("Cannot start marks workspace");}
