@@ -83,7 +83,7 @@ export function buildMarkObserverSource(archive=readFileSync(archivePath),{speci
  const context=between(original,'  function currentContext()','  function visibleControl(');
  const special=between(original,'  function specialContext(','  function readSpecialForm(');
  const mode=between(original,'  function pageMode()','  function syncModeUI()');
- return `(function(){
+ return `(function(formFirst=false){
  'use strict';
  if(location.origin!=='https://emis.cehrd.gov.np'||window.top!==window)throw Error('Official top-level IEMIS page required');
  const scope={};
@@ -95,6 +95,6 @@ export function buildMarkObserverSource(archive=readFileSync(archivePath),{speci
  ${special}
  const allowSpecial=${specialForms===true};
  const checkedContext=()=>{const mode=pageMode();if(mode==='marks')return currentContext();if(!allowSpecial)throw Error('Marks observation only');return specialContext(mode);};
- return observe(document,checkedContext,()=>location.pathname+location.search+location.hash,pageMode);
+ return observe(document,checkedContext,()=>location.pathname+location.search+location.hash,pageMode,{formFirst});
  })`;
 }

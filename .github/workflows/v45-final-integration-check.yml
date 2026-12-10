@@ -379,6 +379,15 @@ jobs:
             for path,blob in [[".github/workflows/v46-production-release.yml","e2c5533c555d9e3238f8e3fa97538cc2c3bfb022"],[".github/workflows/v46-public-android-10105.yml","d08dca8090b9d0b468c3f00af886d01c0b39fa90"]]:
               assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Reviewed release workflow drift'
             allowed=expected
+          # Native 10106 form-first fix: exact scope and reviewed source only.
+          if os.environ.get('GITHUB_HEAD_REF')=='fix/v46-iemis-native-form-first-10106':
+            reviewed=[[".github/workflows/v46-native-form-first-candidate.yml","cf243ca4ab74de1de8b71b81974999102507cce1"],["mobile-iemis-connector/android/SmssIemisBrowserPlugin.java","5946a5fac49e7c376388921ced3ee87e5ba567f6"],["mobile-iemis-connector/android/IemisBrowserActivity.java","99d015b0798f1638a2f463955aac2e6830f96b4e"],["mobile-iemis-connector/android/ConnectorBrowser.java","ac6fda4a81946983f51fa5f67e141af31833d32a"],["mobile-iemis-connector/dom-load-observer.mjs","a9fdaeea5edf7f2362868d4b8a33606a72abda09"],["mobile-iemis-connector/build-reader.mjs","af9129a4a421b1080ca0aeeadefa8bddadd51f58"],["mobile-iemis-connector/capture-review.mjs","99ebc288c6ee327b736c72f09988e3d04b394875"],["mobile-iemis-connector/portal-entry.mjs","3f9318264eca260d94636ee6095abb7953ceea9e"],["index.html","7eeb5f35adb2ead3f555aefbd516b27f79e248b5"],["sw.js","1d735433f1a543ae7da8a44296031f578c75ffc1"],["scripts/test-v46-native-marks-workspace.mjs","e53406fe615b7e5c80924e943bc5ce04a4ba52a9"]]
+            expected={p[0] for p in reviewed}|{'.github/workflows/v45-final-integration-check.yml'}
+            assert changed==expected, 'Unexpected form-first candidate scope'
+            assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='653cbf22b4214b99f09512a88bd090684a754ebd', 'Source drift; re-review required'
+            for path, blob in reviewed:
+              assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Form-first source drift: '+path
+            allowed=expected
           unexpected=changed-allowed
           assert not unexpected, f'Unexpected changes to protected V44/IEMIS files: {sorted(unexpected)}'
           print('Approved dashboard and IEMIS source files remain protected.')
