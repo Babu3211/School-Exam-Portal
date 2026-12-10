@@ -10,10 +10,11 @@ export function mountNativeSubjectWorkspace({host,connection,member,isCurrent,na
  if(name==='subjects'){
   const repair=root.getElementById('repairWork');
   const details=document.createElement('details'),summary=document.createElement('summary');
-  summary.textContent='Advanced: Credit Hour Repair';details.append(summary);repair.before(details);details.append(repair);
+  summary.textContent='Credit Hour Repair';details.append(summary);repair.before(details);details.append(repair);
   main.querySelector('p.warn').textContent='कक्षाअनुसार विषय हेर्नुहोस् वा थप्नुहोस्। विषय सम्पादन र हटाउने सुविधा हाल उपलब्ध छैन।';
   main.querySelector(':scope > p:first-child').hidden=true;
  }
+ style.textContent+=' @media screen{main #work label{display:block;margin:8px 0}main #work label>input,main #work label>select{display:block;width:100%;margin-top:4px;box-sizing:border-box}main #work #save{min-height:44px;padding:8px 20px}}';
  let disposed=false,dispose=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{

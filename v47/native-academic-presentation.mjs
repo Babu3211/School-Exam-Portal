@@ -1,6 +1,36 @@
 // Presentation only for authenticated native academic workspaces. No finance frames or data services.
 import {classifySaveLabel} from './save-control-presentation.mjs';
 export const NATIVE_ACADEMIC_ROUTES=Object.freeze(['school-admin','school-archive','marks-preview','ledger-exceptions','computer-marks','primary-assessment','records','question-paper','teacher-draft-review','staff','subjects','assignments','mark-ledger','mark-entry-ledger','grade-ledger','grade-sheet','attendance','exams','report-preview','school-settings','students','marks-entry','teacher-assigned-class']);
+// Keep the original details node and controls intact; replace its visible
+// disclosure affordance with an accessible V46-style real button.
+export function installAcademicActionButtons(root){
+ const doc=root.ownerDocument,buttons=new Map();let serial=0;
+ const sync=()=>{
+  for(const [details,button] of buttons)if(!root.contains(details)){button.remove();buttons.delete(details);}
+  for(const details of root.querySelectorAll('main details')){
+   if(details.closest('#financeRolePanel')||details.hasAttribute('data-keep-native-details'))continue;
+   const summary=details.querySelector(':scope > summary');if(!summary)continue;
+   let button=buttons.get(details);
+   if(!button){
+    button=doc.createElement('button');button.type='button';button.className='academic-action-button';
+    if(!details.id){do{details.id='academicActionPanel'+(++serial)}while(root.querySelectorAll('[id="'+details.id+'"]').length>1)}
+    button.setAttribute('aria-controls',details.id);details.before(button);
+    details.setAttribute('data-academic-button-panel','');
+    button.addEventListener('click',()=>{details.open=!details.open;button.setAttribute('aria-expanded',String(details.open));});
+    buttons.set(details,button);
+   }
+   const title=summary.textContent.trim();
+   if(button.textContent!==title)button.textContent=title;
+   button.setAttribute('aria-expanded',String(details.open));
+   const children=[...details.children].filter(n=>n!==summary);
+   button.hidden=details.hidden||(children.length>0&&children.every(n=>n.hidden));
+  }
+ };
+ sync();
+ const observer=new MutationObserver(sync);
+ observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','open']});
+ return ()=>{observer.disconnect();for(const [details,button] of buttons){button.remove();details.removeAttribute('data-academic-button-panel')}buttons.clear();};
+}
 const styleText=`@media screen{
  :host{display:block;min-width:0;max-width:100%}
  main{min-width:0;box-sizing:border-box;max-width:100%}
@@ -12,6 +42,12 @@ const styleText=`@media screen{
  button[data-native-save]{background:#2563eb!important;color:white!important;border-color:#1d4ed8!important}
  button[data-native-save]:disabled{background:#dbeafe!important;color:#365b8c!important;border-color:#bfdbfe!important}
  button:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+ main button.academic-action-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:5px 6px 5px 0;padding:8px 14px;background:#fff;color:#175e9e;border:1px solid #9dbbda;border-radius:7px;font-weight:650;text-align:center;white-space:normal;max-width:100%}
+ main button.academic-action-button[aria-expanded=true]{background:#175e9e;color:white;border-color:#175e9e}
+ main button.academic-action-button[hidden]{display:none!important}
+ main details[data-academic-button-panel]>summary{display:none!important}
+ main details[data-academic-button-panel]:not([open]){display:none!important}
+ @media(max-width:560px){main button.academic-action-button{width:100%}}
  @media(max-width:560px){main :is(input:not([type=checkbox]):not([type=radio]),select,textarea){font-size:16px;min-width:0} main button{min-height:40px;white-space:normal}}
 }`;
 // V46's verified list pattern: a readable 680px table within its own scroll region.
@@ -57,6 +93,7 @@ export function installNativeAcademicPresentation({host,pathname}){
  if(!root)return ()=>{};
  const doc=host.ownerDocument,style=doc.createElement('style');
  style.id='nativeAcademicPresentation';style.textContent=styleText+dailyPresentationStyle(nativeAcademicRoute(pathname));root.append(style);
+ const stopActions=nativeAcademicRoute(pathname)==='question-paper'?()=>{}:installAcademicActionButtons(root);
  const original=new WeakMap();
  function decorate(){
   for(const button of root.querySelectorAll('button')){
@@ -75,5 +112,5 @@ export function installNativeAcademicPresentation({host,pathname}){
  decorate();
  const observer=new MutationObserver(decorate);
  observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['disabled']});
- return ()=>{observer.disconnect();style.remove()};
+ return ()=>{observer.disconnect();stopActions();style.remove()};
 }

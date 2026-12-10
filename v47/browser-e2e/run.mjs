@@ -1886,8 +1886,11 @@ try{
     assert.equal(await marks.locator('#classSaveArea').isVisible(),false);
     assert.equal(await marks.locator('#v46GridLoad').isVisible(),true);
     assert.equal(await marks.locator('#v46GridSave').textContent(),'Save');
-    assert.equal(await marks.locator('#v46GridSample').isVisible(),false);
-    assert.equal(await marks.locator('.marks-excel summary').textContent(),'Excel Import / Export');
+    assert.equal(await marks.locator('#v46GridSample').isVisible(),true);
+    assert.equal(await marks.locator('#v46GridSample').isDisabled(),true);
+    assert.equal(await marks.locator('#v46GridSample').textContent(),'Sample Download');
+    assert.equal(await marks.locator('#v46GridExport').isVisible(),true);
+    assert.equal(await marks.locator('#v46GridFile').isVisible(),true);
     assert.equal(await marks.locator('.marks-filters label:visible').count(),2);
     assert.equal(await marks.locator('#saveClassDraft').textContent(),'Save');
     await marks.locator('#v46EntryMode').uncheck();
@@ -1994,7 +1997,7 @@ try{
      await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
      const count=grid.locator('input[data-grid-key="count"]').first();
      // Exercise the original grid's real Excel and clipboard actions with synthetic data only.
-     await marks.locator('.marks-excel summary').click();
+     assert.equal(await marks.locator('#v46GridSample').isVisible(),true);
      const [sampleDownload]=await Promise.all([page.waitForEvent('download'),marks.locator('#v46GridSample').click()]);
      assert.match(sampleDownload.suggestedFilename(),/Sample\.xlsx$/);
      await count.fill('5');
@@ -2501,7 +2504,7 @@ try{
       if(route==='mark-entry-ledger'){
        await view.locator('#schoolClass').selectOption('1');
        await view.locator('#term').selectOption('1st');
-       await view.locator('summary').filter({hasText:'Original exam / additional report options'}).click();
+       await view.locator('button.academic-action-button').filter({hasText:'Original exam / additional report options'}).click();
        assert.equal(await view.locator('#historicalReference').isVisible(),true);
        await view.locator('#reportSource').selectOption('legacy');
        assert.equal(await view.locator('#partialHistorical').isEnabled(),true);
@@ -2619,9 +2622,9 @@ try{
        assert.equal(await settings.locator('#settingsCreateArea').isVisible(),true);
        assert.equal(await settings.locator('#readSavedSettings').isVisible(),false);
        assert.equal(await settings.locator('#additionalSettingsTerms').isVisible(),false);
-       await settings.locator('summary').filter({hasText:'Saved / Previous Term Settings'}).click();
+       await settings.locator('button.academic-action-button').filter({hasText:'Saved / Previous Term Settings'}).click();
        assert.equal(await settings.locator('#readSavedSettings').isVisible(),true);
-       await settings.locator('summary').filter({hasText:'Saved / Previous Term Settings'}).click();
+       await settings.locator('button.academic-action-button').filter({hasText:'Saved / Previous Term Settings'}).click();
        assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
        await settings.locator('#subjectId option').filter({hasText:'Classwise Robotics'}).waitFor({state:'attached'});
        const options=await settings.locator('#subjectId option').allTextContents();
@@ -3015,7 +3018,7 @@ try{
     assert.equal((await ask(session.page,request)).ok,false,'No transfer before an explicit saved-report load');
     await native.locator('#schoolClass').selectOption('1');
     await native.locator('#term').selectOption('final');
-    await native.locator('summary').filter({hasText:'Original exam / additional report options'}).click();
+    await native.locator('button.academic-action-button').filter({hasText:'Original exam / additional report options'}).click();
     await native.locator('#reportSource').selectOption('configuredCommitted');
     await native.locator('#load').click();
     await native.locator('#ledgerArea').waitFor({state:'visible'});
