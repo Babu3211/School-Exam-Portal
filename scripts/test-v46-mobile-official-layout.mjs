@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+import {fitOfficialMarks,buildOfficialMarksLayoutSource} from '../mobile-iemis-connector/mobile-official-layout.mjs';
+const html='<main><section><div id="wrap"><table><thead><tr><th></th><th>S.N.</th><th>Student Name</th><th>Regd. No.</th><th>Symbol No.</th><th>English</th></tr><tr><th>Obtained Learning Achievement</th></tr></thead><tbody><tr><td><input type="checkbox" checked></td><td>1</td><td>Fictional Student</td><td>12345</td><td></td><td><input type="number" value="12"></td></tr></tbody></table></div><button id="load">Load</button><button id="save">Save</button></section></main>';
+const fixture=(url='https://emis.cehrd.gov.np/student-records/marks')=>{
+ const dom=new JSDOM(html,{url,runScripts:'outside-only'});
+ dom.window.HTMLElement.prototype.getBoundingClientRect=()=>({height:20,width:320});
+ return dom;
+};
+const dom=fixture(),doc=dom.window.document,mark=doc.querySelector('input[type=number]');
+let writes=0;doc.addEventListener('change',()=>writes++);doc.addEventListener('input',()=>writes++);doc.querySelector('#save').onclick=()=>writes++;doc.querySelector('#load').onclick=()=>writes++;
+const r=fitOfficialMarks(doc);
+assert.equal(r.scroller.id,'wrap');assert.equal(r.scroller.style.overflowX,'auto');assert.equal(r.table.style.tableLayout,'auto');
+assert.equal(mark.style.fontSize,'16px');assert.equal(mark.value,'12');assert.equal(doc.querySelector('input[type=checkbox]').checked,true);
+assert.equal(writes,0);
+const bundled=dom.window.eval(buildOfficialMarksLayoutSource());
+assert.equal(bundled(doc).table,r.table);
+const duplicate=r.table.cloneNode(true);r.scroller.append(duplicate);assert.equal(fitOfficialMarks(doc),null);duplicate.remove();
+const password=doc.createElement('input');password.type='password';doc.body.append(password);assert.equal(fitOfficialMarks(doc),null);
+const foreign=fixture('https://other.invalid/');assert.equal(fitOfficialMarks(foreign.window.document),null);foreign.window.close();dom.window.close();
+console.log('PASS official mobile layout: exact origin, unique Mark Entry table, zoom-sized marks, preserved values and checkbox, zero input/Load/Save events; login and ambiguous table rejected');
