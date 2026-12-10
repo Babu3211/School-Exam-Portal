@@ -56,6 +56,7 @@ public final class ConnectorBrowser {
     private boolean ready = false, failed = false;
     private String url = "";
     private String observerKey = null;
+    private final String persistentObserverKey="__smss_"+UUID.randomUUID().toString().replace("-","");
     private AsyncPageCall fillCall;
     private boolean formFirst=false,autoArming=false;
     public void enableFormFirst(){formFirst=true;}
@@ -230,7 +231,7 @@ public final class ConnectorBrowser {
     void armMarkObserver(ReadResult callback) {
         Snapshot before=snapshot();
         if(site!=Site.IEMIS||!before.ready){callback.complete(null,"Open the IEMIS Marks form first");return;}
-        String previous=observerKey, key="__smss_"+UUID.randomUUID().toString().replace("-","");
+        String previous=formFirst?persistentObserverKey:observerKey, key=formFirst?persistentObserverKey:"__smss_"+UUID.randomUUID().toString().replace("-","");
         observerKey=null;
         try {
             String script="(function(){try{var old=window["+JSONObject.quote(previous==null?"":previous)+"];if(old)old.dispose();"
@@ -281,7 +282,47 @@ public final class ConnectorBrowser {
     }
     // Explicit operator-authorized official Load and read, in the SAME WebView.
     // Do not reuse a stale observer or navigate to another page. No Save action.
+    // A missed WebView commit callback on a same-origin SPA must not strand
+    // the read-only reader. Check the exact current document and generation.
+    void ensureOfficialPage(ReadResult callback){
+        Snapshot before=snapshot();
+        if(before.ready){callback.complete(new JSONObject(),null);return;}
+        if(site!=Site.IEMIS||failed||!allowed(site,before.url)){callback.complete(null,"Official IEMIS page not ready (R01).");return;}
+        web.evaluateJavascript("(function(){return window.top===window&&location.origin==='https://emis.cehrd.gov.np'&&document.readyState!=='loading'?location.href:null;})()",raw->{
+            try{
+                if(failed||generation!=before.generation||!before.url.equals(web.getUrl())||!JSONObject.quote(before.url).equals(raw))throw new IllegalStateException();
+                url=before.url;ready=true;
+                callback.complete(new JSONObject(),null);
+            }catch(Exception e){callback.complete(null,"Official document not ready (R01).");}
+        });
+    }
+    void readVisibleMarks(String school,ReadResult callback){
+        if(!formFirst||school==null||!school.matches("[0-9]{5,20}")){callback.complete(null,"Verified school required");return;}
+        ensureOfficialPage((ignored,error)->{
+            if(error!=null){callback.complete(null,error);return;}
+            Snapshot before=snapshot();
+            try{
+                String q=JSONObject.quote(school);
+                String script="(function(){let o;try{o=("+asset("smss-iemis-observer.js")+")(true);const v=o.visibleSnapshot("+q+");return {grid:("+asset("smss-iemis-reader.js")+")(v,true)};}catch(e){return {error:'R15'};}finally{if(o)o.dispose();}})()";
+                web.evaluateJavascript(script,raw->{
+                    try{
+                        if(!unchanged(before)||raw==null||raw.getBytes(StandardCharsets.UTF_8).length>240000)throw new IllegalStateException();
+                        JSONObject envelope=new JSONObject(raw),g=envelope.getJSONObject("grid"),c=g.getJSONObject("context");
+                        if(!school.equals(c.optString("schoolCode"))||!"2083".equals(c.optString("year"))||!"marks".equals(g.optString("mode")))throw new IllegalStateException();
+                        g.put("loadVerified",false);
+                        callback.complete(g,null);
+                    }catch(Exception e){callback.complete(null,"Visible table not readable (R15). Check school, class, term and subjects.");}
+                });
+            }catch(Exception e){callback.complete(null,"Bundled reader unavailable (R16).");}
+        });
+    }
     void loadAndCaptureMarks(String school, ReadResult callback) {
+        ensureOfficialPage((ignored,error)->{
+            if(error!=null){callback.complete(null,error);return;}
+            loadVerifiedPage(school,callback);
+        });
+    }
+    private void loadVerifiedPage(String school, ReadResult callback) {
         Snapshot before=snapshot();
         if(!formFirst||site!=Site.IEMIS||!before.ready||school==null||!school.matches("[0-9]{5,20}")||fillCall!=null){
             callback.complete(null,"Open the official Result Entry page first (R04).");return;
@@ -294,7 +335,7 @@ public final class ConnectorBrowser {
                 callback.complete(null,"Reader attachment failed (R06). Stay on Result Entry and retry.");return;
             }
             String quoted=JSONObject.quote(observerKey);
-            String body="const o=window["+quoted+"];if(!o||!current())return {error:'R07'};try{o.beginNativeLoad();}catch(e){return {error:'R08'};}const deadline=Date.now()+18000;while(current()&&Date.now()<deadline){try{const v=o.confirm();if(v.context.schoolCode!=="+JSONObject.quote(school)+"||v.context.year!=='2083')return {error:'R09'};return {ready:true};}catch(e){if(!['GRID_NOT_READY','LOAD_IN_PROGRESS','LOAD_GRID_UNCHANGED','SUBJECT_GRID_NOT_READY'].includes(e.message))return {error:'R10'};}await new Promise(r=>setTimeout(r,200));}return {error:'R11'};";
+            String body="const o=window["+quoted+"];if(!o||!current())return {error:'R07'};try{o.beginNativeLoad("+JSONObject.quote(school)+");}catch(e){return {error:'R08'};}const deadline=Date.now()+18000;while(current()&&Date.now()<deadline){try{const v=o.confirm();if(v.context.schoolCode!=="+JSONObject.quote(school)+"||v.context.year!=='2083')return {error:'R09'};return {ready:true};}catch(e){if(!['GRID_NOT_READY','LOAD_IN_PROGRESS','LOAD_GRID_UNCHANGED','SUBJECT_GRID_NOT_READY'].includes(e.message))return {error:'R10'};}await new Promise(r=>setTimeout(r,200));}return {error:'R11'};";
             fillCall=new AsyncPageCall(web);
             fillCall.start(body,(result,loadError)->{
                 fillCall=null;
