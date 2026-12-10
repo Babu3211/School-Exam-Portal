@@ -1,3 +1,4 @@
+import {setRevisionAction} from './save-control-presentation.mjs';
 // Candidate subject attendance workspace. Separate from daily and V46 history.
 import {SCHOOL_CLASSES} from './class-catalog.mjs';
 import {nepalGregorianDate} from './nepal-date.mjs';
@@ -37,11 +38,14 @@ export function mountSubjectAttendancePanel({host,getSession,isCurrent}){
   $('saMore').disabled=busy||!hasMore;
   $('saLoadRecord').disabled=busy||!stu.value;
   status.disabled=remark.disabled=busy||!loaded||!editable;
+  setRevisionAction(save,loaded?.revision,'subject attendance');
   save.hidden=!editable;save.disabled=busy||!loaded||!dirty||!status.value||!editable;
   $('saPageLoad').disabled=busy||!scopeMatches()||!sub.value;
   $('saPageNext').disabled=busy||!pageMore||pagePending||dirty;
   $('saAllPresent').hidden=$('saPageSave').hidden=!editable;
   $('saAllPresent').disabled=busy||!pageRows.length||dirty||!editable;
+  const selectedRows=pageRows.filter(row=>row.status);
+  setRevisionAction($('saPageSave'),selectedRows.some(row=>row.revision>0)?1:0,'selected subject attendance records');
   $('saPageSave').disabled=busy||!pagePending||dirty||!editable;
   $('saLoadRecord').disabled=busy||!stu.value||pagePending;
   $('saLoadStudents').disabled=busy||!scope||!sub.value||pagePending;
