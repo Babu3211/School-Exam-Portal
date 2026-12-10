@@ -136,6 +136,7 @@ public final class IemisBrowserActivity extends Activity {
         if(portal==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())){recoverWorkspaceRead(prepare);notice.setText("SMSS Login unavailable");return;}
         workspaceBusy=true;workspaceFillRequest=null;workspaceFill.setEnabled(false);workspaceFetch.setEnabled(false);subjectPicker.setEnabled(false);review.setEnabled(false);
         try{
+            drawWorkspace(grid,false);
             JSONObject options=new JSONObject().put("grid",grid).put("sessionId",workspace.sessionId).put("schoolCode",workspace.school).put("term",attendanceTerm).put("monthLabel",selectedSubject);
             String body="if(location.origin!=='https://exam-portal-smss-95016.web.app'||window.top!==window)throw Error('Portal changed');const guard=()=>{if(!current()||location.origin!=='https://exam-portal-smss-95016.web.app'||window.top!==window)throw Error('Portal changed');};return await ("+readAsset("smss-iemis-attendance-compare.js")+ ")({...JSON.parse("+JSONObject.quote(options.toString())+"),guard,session:()=>globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__(),readSaved:r=>globalThis.__SMSS_IEMIS_READ_SAVED_V1__(r)});";
             notice.setText("Comparing saved SMSS attendance…");
