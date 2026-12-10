@@ -5,11 +5,11 @@ assert.match(js,/savingAttendance=true/);assert.match(js,/if\(!active\(\)\|\|sav
 const sharedFirebase=readFileSync('v47/school-firebase-client.mjs','utf8');assert.match(sharedFirebase,/browserSessionPersistence/);assert.match(js,/function reset\(\)\{attendanceReviewInProgress=false;epoch\+\+;busy=false;cursor=null/);
 assert.match(js,/function resetRoster\(\)\{if\(!active\(\)\|\|savingAttendance\)return;rosterEpoch\+\+;rosterBusy=false/);
 assert.match(js,/rosterEpoch\+\+;rosterBusy=false;rosterCursor=null;rosterStudents=\[\]/);
-assert.match(js,/\$\('save'\)\.onclick=async\(\)=>\{if\(!active\(\)\|\|!dailyAllowed\|\|savingAttendance\)return;const button=\$\('save'\);savingAttendance=true/);
+assert.match(js,/\$\('save'\)\.onclick=async\(\)=>\{if\(!active\(\)\|\|!dailyAllowed\|\|savingAttendance\)return;const button=\$\('save'\);let committed=false;savingAttendance=true/);
 assert.match(js,/dailyArea\.hidden=!dailyAllowed/);
 assert.match(js,/if\(dailyAllowed\)await load\(true\)/);
 assert.match(js,/async function showRoster\(reset=false\)\{if\(!dailyAllowed\|\|savingAttendance/);
-assert.match(js,/savingAttendance=false;button\.disabled=!/);assert.match(js,/attendanceReviewRequired/,'Partial attendance must demand reread before retry');assert.match(js,/\$\('logout'\)\.disabled=false/);
+assert.match(js,/savingAttendance=false;if\(committed&&active\(\)\)reset\(\);button\.disabled=!/);assert.match(js,/attendanceReviewRequired/,'Partial attendance must demand reread before retry');assert.match(js,/\$\('logout'\)\.disabled=false/);
 console.log('V47 attendance UI static tests passed');
 
 assert.match(js,/!freshSignIn&&!await enforceSchoolIdle\(auth,authSdk\)/);
@@ -17,3 +17,6 @@ assert.match(js,/connection\?\?await connectSchoolFirebase\(\)/);
 assert.match(js,/expectedRole&&session.role!==expectedRole/);
 assert.match(js,/disposed=true;epoch\+\+;rosterEpoch\+\+;legacyEpoch\+\+/);
 assert.match(js,/unsubscribe\?\.\(\)/);
+
+assert.match(js,/setRevisionAction\(\$\('save'\),\['Present','Absent'\]\.includes\(state\)\?1:0/);
+assert.match(js,/committed=true;status/);
