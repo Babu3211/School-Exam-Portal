@@ -188,7 +188,7 @@ public final class IemisBrowserActivity extends Activity {
         workspaceFillRequest=null;reviewedSubject="";workspaceBusy=false;
         workspaceFill.setEnabled(false);prepare.setEnabled(true);review.setEnabled(true);
         if(subjectPicker!=null)subjectPicker.setEnabled(true);
-        workspaceFetch.setEnabled(true);
+        workspaceFetch.setEnabled(true);updateManualControls();
         try{drawWorkspace(grid,false);}catch(Exception e){recoverWorkspaceRead(prepare);}
         notice.setText(readErrorMessage(code)+" ("+code+")");
     }
@@ -231,7 +231,7 @@ public final class IemisBrowserActivity extends Activity {
         final JSONObject grid=workspaceGrid;
         final String subject=direct()?selectedSubject:"";
         if(subjectPicker!=null)subjectPicker.setEnabled(false);
-        workspaceBusy=true;workspaceFillRequest=null;workspaceFetch.setEnabled(false);workspaceFill.setEnabled(false);prepare.setEnabled(false);review.setEnabled(false);
+        workspaceBusy=true;workspaceFillRequest=null;workspaceFetch.setEnabled(false);workspaceFill.setEnabled(false);prepare.setEnabled(false);review.setEnabled(false);updateManualControls();
         try{
             drawWorkspace(grid,false);
             JSONObject selection=new JSONObject().put("sessionId",workspace.sessionId).put("schoolCode",workspace.school).put("className",workspace.className).put("term",workspace.term).put("overwrite",direct()?replaceExisting:workspace.overwrite);
@@ -240,7 +240,7 @@ public final class IemisBrowserActivity extends Activity {
             notice.setText("Reading saved SMSS marks and comparing with IEMIS…");
             refreshCall=new AsyncPageCall(portal,90000);refreshCall.start(body,(packet,error)->{
                 refreshCall=null;if(paused||isFinishing()||isDestroyed()||workspaceGrid!=grid)return;
-                workspaceBusy=false;prepare.setEnabled(true);
+                workspaceBusy=false;prepare.setEnabled(true);updateManualControls();
                 if(error!=null||packet==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())){retryMarks(grid,notice,prepare,review,!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())?"M85":error!=null&&error.contains("expired")?"M83":"M84");return;}
                 if(packet.has("readError")){retryMarks(grid,notice,prepare,review,packet.optString("readError","M10"));return;}
                 try{
@@ -492,7 +492,7 @@ public final class IemisBrowserActivity extends Activity {
     private void putManualDraft(JSONObject captured,int row,int column,Object value){
         if(!manualMode||workspaceBusy||paused||!workspaceAuthorized||workspaceGrid!=captured)return;
         Object original=captured.optJSONArray("rows").optJSONArray(row).opt(column);String key=row+":"+column;
-        boolean same=value instanceof Number&&original!=null&&!String.valueOf(original).trim().isEmpty()?String.valueOf(original).matches("[0-9]+(?:\\\\.[0-9]+)?")&&Double.parseDouble(String.valueOf(original))==((Number)value).doubleValue():String.valueOf(original).equalsIgnoreCase(String.valueOf(value));
+        boolean same=value instanceof Number&&original!=null&&!String.valueOf(original).trim().isEmpty()?String.valueOf(original).matches("[0-9]+(?:[.][0-9]+)?")&&Double.parseDouble(String.valueOf(original))==((Number)value).doubleValue():String.valueOf(original).equalsIgnoreCase(String.valueOf(value));
         if(same)drafts.remove(key);else if(drafts.size()<1500||drafts.containsKey(key))drafts.put(key,value);
         updateManualControls();try{renderPage();screenNotice.setText(drafts.size()+" manual changes · not sent or saved");}catch(Exception e){clearWorkspaceReview();}
     }
