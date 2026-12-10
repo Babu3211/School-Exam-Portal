@@ -1,3 +1,4 @@
+import {executeReviewedSyntheticDelete} from '../src/v47/synthetic-delete-executor.mjs';
 import {buildStaffCascadeMutations,buildExamCascadeMutations} from '../src/v47/staff-exam-cascade-mutations.mjs';
 import {buildSubjectSettingsRevisionMutations} from '../src/v47/subject-settings-revision-mutations.mjs';
 import {buildAssessmentSettingsRevisionMutations} from '../src/v47/assessment-settings-revision-mutations.mjs';
@@ -872,26 +873,17 @@ try{
    assert.equal(prepared.mutations.filter(m=>m.operation==='delete').length,9);
    assert.equal(prepared.mutations.filter(m=>m.operation==='replace').length,5);
    assert.deepEqual(await read(),reviewed);
-   // Test harness only: transaction reads the entire known synthetic
-   // fixture set, rechecks exact prior data, then applies prepared actions.
-   const execute=expected=>runTransaction(f,async tx=>{
-    const [school,member,...snapshots]=await Promise.all([tx.get(ref(f,'schools/'+sid)),tx.get(ref(f,root+'members/'+uid)),...fixtures.map(r=>tx.get(ref(f,r.path)))]);
-    assert.deepEqual(school.data(),schoolData);assert.deepEqual(member.data(),memberData);
-    const current=snapshots.map((snap,i)=>({path:fixtures[i].path,data:snap.data()}));
-    assert.deepEqual(current,expected,'Stale deletion inventory');
-    const batch=buildStudentCascadeMutations({...args,records:current});
-    for(const mutation of batch.mutations){
-     if(mutation.operation==='delete')tx.delete(ref(f,mutation.path));
-     else tx.set(ref(f,mutation.path),mutation.data);
-    }
-   });
+   const execute=expected=>executeReviewedSyntheticDelete({db:f,api:{doc,getDoc,runTransaction},schoolId:sid,actorUid:uid,kind:'student',targetId:studentId,classId,expected,confirmation});
+   await assert.rejects(executeReviewedSyntheticDelete({db:{app:{options:{projectId:'exam-portal-smss-95016'}}},schoolId:sid}),/Synthetic emulator fixture project only/);
+   await assert.rejects(executeReviewedSyntheticDelete({db:f,api:{doc,getDoc,runTransaction},schoolId:sid,actorUid:uid,kind:'student',targetId:studentId,classId,expected:reviewed,confirmation:'Cancel'}),/confirmation/);
    const day=ref(f,root+'attendance/2026-12-10_ram');
    await updateDoc(day,{present:false});
    await assert.rejects(execute(reviewed),/Stale deletion inventory/);
    assert.equal((await getDoc(ref(f,root+'students/ram'))).exists(),true);
    assert.equal((await getDoc(day)).data().present,false);
    await updateDoc(day,{present:true});
-   await execute(reviewed);
+   const execution=await execute(reviewed);
+   assert.deepEqual(execution,{fixtureOnly:true,committed:true,verified:true,deleted:9,replaced:5,inventoryComplete:false,productionAuthorized:false});
    for(const m of prepared.mutations){
     const snap=await getDoc(ref(f,m.path));
     if(m.operation==='delete')assert.equal(snap.exists(),false,m.path);
