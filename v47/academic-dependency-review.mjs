@@ -44,7 +44,7 @@ export function planStudentCascadeReview({schoolId,studentId,classId,records}){
   if(references){
    if(immutable.has(c))rows.push({path,action:'immutable_history_review'});
    else if((embedded||roster)&&shared.has(c))rows.push({path,action:'shared_record_rebuild'});
-   else if(directStudent&&direct.has(c)&&!embedded&&(!nested||d.classId===classId))rows.push({path,action:'individual_record_review'});
+   else if(directStudent&&direct.has(c)&&!embedded&&(!nested||d.classId===p[3]&&d.subjectId===p[5]&&d.date===p[7]))rows.push({path,action:'individual_record_review'});
    else rows.push({path,action:'ambiguous_reference_review'});
   }else if(settingsDependencies.has(c)&&c!=='mark_settings'&&c!=='teacher_assignments'&&c!=='cdc_serofero_indicators'&&c!=='primary_local_curricula'){
    // A name-only or undocumented legacy record cannot be safely identified.
