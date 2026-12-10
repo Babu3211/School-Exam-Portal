@@ -38,7 +38,7 @@ async function capture(school,requireLoad=false){
  await arm();
  return iemisEval('const o=globalThis['+q(observerKey)+'];let proof;try{proof=o.confirm();}catch(e){if('+q(requireLoad)+')throw e;proof=o.visibleSnapshot('+q(school)+');}if(proof.context.schoolCode!=='+q(school)+')throw Error("School mismatch");const g=('+scripts.reader+')(proof,!proof.loadConfirmed);return {...g,loadVerified:proof.loadConfirmed===true};');
 }
-function state(){return {view,busy,message,scope:grid?[grid.context.schoolCode,grid.context.year,'Class '+grid.context.className,grid.context.term,grid.context.section].join(' · '):'',subjects:grid?[...new Set(grid.columns.map(c=>c.subject))]:[],reviewedSubject,hasGrid:!!grid,hasReview:!!review,canFill:!!handoff&&grid?.loadVerified===true,snapshot:view==='review'&&grid?{context:grid.context,columns:grid.columns,rows:grid.rows,loadVerified:grid.loadVerified===true}:null,review:view==='review'?review:null};}
+function state(){return {view,busy,message,scope:grid?[grid.context.schoolCode,grid.context.year,'Class '+grid.context.className,grid.context.term,grid.context.section].join(' · '):'',mode:grid?.mode||'',nativeExamTerm:grid?.context?.nativeExamTerm||'',subjects:grid?.mode==='marks'?[...new Set(grid.columns.map(c=>c.subject))]:[],reviewedSubject,hasGrid:!!grid,hasReview:!!review,canFill:!!handoff&&grid?.loadVerified===true,snapshot:view==='review'&&grid?{mode:grid.mode,context:grid.context,columns:grid.columns,rows:grid.rows,loadVerified:grid.loadVerified===true}:null,review:view==='review'?review:null};}
 function publish(){if(win&&!win.isDestroyed())win.webContents.send('smss:desktop:status',state());}
 function layout(){
  if(!win||win.isDestroyed())return;
@@ -79,19 +79,19 @@ async function read(reload){
   if(!g)throw Error('Official Load पुष्टि भएन। IEMIS Load र subject छनोट जाँच्नुहोस्।');
  }else g=await capture(s.schoolCode);
  if(start!==epoch||!same(s,await portalSession())||g.context.schoolCode!==s.schoolCode||g.context.year!=='2083')throw Error('Session changed');
- owner=s;grid=g;message=g.rows.length+' विद्यार्थी · '+(g.loadVerified?'Official IEMIS data read':'Read-only snapshot; Fill अघि official Load आवश्यक।');show('review');
+ if(!['marks','attendance'].includes(g.mode))throw Error('Marks वा Attendance फाराम खोल्नुहोस्।');if(g.mode==='attendance'&&!g.loadVerified)throw Error('Official Attendance Load पुष्टि आवश्यक छ।');owner=s;grid=g;message=g.rows.length+' विद्यार्थी · '+(g.loadVerified?'Official IEMIS data read':'Read-only snapshot; Fill अघि official Load आवश्यक।');show('review');
 }
-async function fetch(overwrite,subject){
+async function fetch(overwrite,subject,attendanceTerm){
  if(!grid||!owner)throw Error('Read IEMIS first');
  discardReview();const start=epoch,s=owner,g=grid;
  if(!same(s,await portalSession()))throw Error('Admin session changed');
  const live=await capture(s.schoolCode,g.loadVerified===true);
  if(q(live)!==q(g))throw Error('IEMIS form changed; Read again.');
  const selection={sessionId:s.id,schoolCode:s.schoolCode,formFirst:true,overwrite};
- const data=await portalEval('const m=await import("/mobile-iemis-connector/capture-review.mjs?v=7");return await m.prepareWorkspaceReview({T:globalThis.SmssIemisTransfer,grid:'+q(g)+',selection:'+q(selection)+',session:()=>globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__(),readSaved:r=>('+readSelectedSubject.toString()+')(r,'+q(subject)+',x=>globalThis.__SMSS_IEMIS_READ_SAVED_V1__(x))});');
+ const data= g.mode==='attendance'?await portalEval('const m=await import("/mobile-iemis-connector/capture-review.mjs?v=7");const result=await m.reviewCapturedForm({T:globalThis.SmssIemisTransfer,grid:'+q(g)+',owner:'+q(s)+',examTerm:'+q(g.context.nativeExamTerm||attendanceTerm)+',replaceExisting:'+q(overwrite)+',session:()=>globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__(),readSaved:r=>globalThis.__SMSS_IEMIS_READ_SAVED_V1__(r)});return {result:{...result,loadVerified:true},handoff:null};'):await portalEval('const m=await import("/mobile-iemis-connector/capture-review.mjs?v=7");return await m.prepareWorkspaceReview({T:globalThis.SmssIemisTransfer,grid:'+q(g)+',selection:'+q(selection)+',session:()=>globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__(),readSaved:r=>('+readSelectedSubject.toString()+')(r,'+q(subject)+',x=>globalThis.__SMSS_IEMIS_READ_SAVED_V1__(x))});');
  if(start!==epoch||!same(s,await portalSession())||q(await capture(s.schoolCode,g.loadVerified===true))!==q(g))throw Error('Review scope changed');
- review=data.result;handoff=g.loadVerified===true?data.handoff:null;reviewedSubject=subject;
- message=(subject||'All selected subjects')+' · SMSS saved marks comparison तयार भयो। परिवर्तन जाँच्नुहोस्।';show('review');
+ review=data.result;handoff=g.mode==='marks'&&g.loadVerified===true?data.handoff:null;reviewedSubject=subject;
+ message=g.mode==='attendance'?'Attendance comparison तयार भयो। Native attendance Fill अझै परीक्षणका लागि बन्द छ।':(subject||'All selected subjects')+' · SMSS saved marks comparison तयार भयो। परिवर्तन जाँच्नुहोस्।';show('review');
 }
 async function fill(overwrite,subject){
  if(!handoff||!review||!owner||!grid||!grid.loadVerified||view!=='review'||handoff.overwrite!==overwrite||reviewedSubject!==subject)throw Error('Verified review required');
@@ -109,11 +109,11 @@ async function fill(overwrite,subject){
   message='Fill complete. आधिकारिक IEMIS मा अङ्क समीक्षा गर्नुहोस्। Save स्वतः भएको छैन।';
  }finally{clear();}
 }
-ipcMain.handle('smss:desktop:command',async(event,action,overwrite=false,subject='')=>{
+ipcMain.handle('smss:desktop:command',async(event,action,overwrite=false,subject='',attendanceTerm='first')=>{
  if(!win||event.sender!==win.webContents||event.senderFrame?.url!==SHELL)throw Error('Untrusted command');
  if(action==='status')return state();
  if(busy)return state();
- if(!['portal','iemis','read','load','fetch','review','fill','clear','invalidate'].includes(action)||typeof overwrite!=='boolean'||typeof subject!=='string'||subject.length>200)throw Error('Invalid command');
+ if(!['portal','iemis','read','load','fetch','review','fill','clear','invalidate'].includes(action)||typeof overwrite!=='boolean'||typeof subject!=='string'||subject.length>200||!['first','second','third','final'].includes(attendanceTerm))throw Error('Invalid command');
  busy=true;publish();
  try{
   switch(action){
@@ -121,13 +121,13 @@ ipcMain.handle('smss:desktop:command',async(event,action,overwrite=false,subject
    case 'iemis':clear();show('iemis');if(!iemisOpened){iemisOpened=true;try{await sites.iemis.w.loadURL(IEMIS+'/');}catch(e){iemisOpened=false;throw e;}}await arm();message='IEMIS मा Login गरी Class/Term/Subject Load गर्नुहोस्।';break;
    case 'read':await read(false);break;
    case 'load':await read(true);break;
-   case 'fetch':await fetch(overwrite,subject);break;
+   case 'fetch':await fetch(overwrite,subject,attendanceTerm);break;
    case 'review':if(grid)show('review');break;
    case 'fill':await fill(overwrite,subject);break;
    case 'clear':clear();message='Importer Data खाली भयो। IEMIS/SMSS का वास्तविक अङ्क र Login यथावत् छन्। पुनः Read IEMIS गर्नुहोस्।';show('review');break;
    case 'invalidate':discardReview();if(grid)show('review');message='IEMIS अङ्क यथावत्। छानिएको विषयको Read SMSS गर्नुहोस्।';break;
   }
- }catch(e){clear();if(view==='review')show(iemisOpened?'iemis':'portal');message='काम रोकियो: '+String(e.message||e).slice(0,180);}
+ }catch(e){const error=String(e.message||e);if(action==='fetch'&&grid?.mode==='attendance'&&error.includes('Attendance Sync Calendar')){discardReview();show('portal');message='Attendance Sync Calendar मा वास्तविक विद्यालय-दिन सुरक्षित गर्नुहोस्। त्यसपछि IEMIS Workspace मा फर्केर पुनः Read गर्नुहोस्।';}else{clear();if(view==='review')show(iemisOpened?'iemis':'portal');message='काम रोकियो: '+error.slice(0,180);}}
  finally{busy=false;publish();}
  return state();
 });
