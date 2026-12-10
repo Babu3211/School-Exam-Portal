@@ -30,6 +30,13 @@ public final class IemisBrowserActivity extends Activity {
     private Button workspaceFetch,workspaceFill,workspacePrepare,workspaceRecovery;
     private TextView workspaceTable,workspaceScope;
     private boolean direct(){return workspace!=null&&workspace.formFirst;}
+    boolean matchesWorkspace(SmssIemisBrowserPlugin.WorkspaceRequest next){return direct()&&next.formFirst&&workspace.portal.get()!=null&&workspace.portal.get()==next.portal.get()&&workspace.sessionId.equals(next.sessionId)&&workspace.school.equals(next.school)&&workspace.overwrite==next.overwrite;}
+    private void returnToPortal(){
+        if(!direct()){if(filled)setResult(RESULT_OK);finish();return;}
+        clearWorkspaceReview();
+        Intent intent=new Intent(this,com.smss.examportal.MainActivity.class);intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);startActivity(intent);
+    }
+    @Override public void onBackPressed(){returnToPortal();}
     private LinearLayout workspacePanel;
     private HorizontalScrollView workspaceHorizontal;
     private boolean workspaceBusy=false;
@@ -105,7 +112,7 @@ public final class IemisBrowserActivity extends Activity {
         layout.setOrientation(LinearLayout.VERTICAL);
         Button back = new Button(this);
         back.setText("Return to SMSS Exam Portal");
-        back.setOnClickListener(v -> {if(filled)setResult(RESULT_OK);finish();});
+        back.setOnClickListener(v -> returnToPortal());
         TextView notice = new TextView(this);
         notice.setText("Official IEMIS • Login manually • Automatic Fetch / Fill unavailable");
         layout.addView(back, new LinearLayout.LayoutParams(-1, -2));
@@ -199,7 +206,7 @@ public final class IemisBrowserActivity extends Activity {
             });
         }
         browser = new ConnectorBrowser(this, ConnectorBrowser.Site.IEMIS);
-        if(direct())browser.enableFormFirst();
+        if(direct()){browser.enableFormFirst();SmssIemisBrowserPlugin.rememberWorkspace(this);}
         layout.addView(browser.view(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         if(workspace!=null){
             workspaceTable=new TextView(this);workspaceTable.setTextSize(13);workspaceTable.setTypeface(Typeface.MONOSPACE);workspaceTable.setHorizontallyScrolling(true);workspaceTable.setPadding(8,8,8,8);
@@ -255,13 +262,28 @@ public final class IemisBrowserActivity extends Activity {
             });
         }catch(Exception e){notice.setText("Native refresh unavailable");prepare.setEnabled(true);}
     }
-    @Override protected void onResume(){super.onResume();paused=false;if(workspacePrepare!=null&&!filled)workspacePrepare.setEnabled(true);if(direct()&&browser!=null)browser.observeOfficialForm();}
+    @Override protected void onResume(){
+        super.onResume();paused=false;
+        if(workspacePrepare!=null&&!filled)workspacePrepare.setEnabled(true);
+        if(!direct()||browser==null)return;
+        WebView portal=workspace.portal.get();
+        browser.view().setVisibility(View.INVISIBLE);
+        if(portal==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())){finish();return;}
+        String body="if(location.origin!=='https://exam-portal-smss-95016.web.app'||window.top!==window)return {allowed:false};const s=await globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__();return {allowed:current()&&s?.admin===true&&s?.active===true&&s?.year==='2083'&&s?.id==="+JSONObject.quote(workspace.sessionId)+"&&s?.schoolCode==="+JSONObject.quote(workspace.school)+"};";
+        refreshCall=new AsyncPageCall(portal);refreshCall.start(body,(value,error)->{
+            refreshCall=null;
+            if(paused||isFinishing()||isDestroyed())return;
+            if(error!=null||value==null||!value.optBoolean("allowed")){finish();return;}
+            browser.view().setVisibility(View.VISIBLE);browser.observeOfficialForm();
+        });
+    }
     @Override protected void onPause() {
         paused=true;clearWorkspaceReview();if(refreshCall!=null){refreshCall.cancel();refreshCall=null;}
-        if (browser != null) browser.suspend();
+        if (browser != null) {if(direct())browser.view().setVisibility(View.INVISIBLE);browser.suspend();}
         super.onPause();
     }
     @Override protected void onDestroy() {
+        SmssIemisBrowserPlugin.forgetWorkspace(this);
         if (browser != null) { browser.destroy(); browser = null; }
         super.onDestroy();
     }
