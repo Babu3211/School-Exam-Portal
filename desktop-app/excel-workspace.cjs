@@ -60,7 +60,7 @@ async function prepareExcel({T,ExcelJS,grid,selection='',examTerm,overwrite=fals
   const values=raw.columns.map((c,j)=>{
    const v=T.clean(row[j+4]),i=grid.columns.findIndex(x=>x.subject===c.subject&&x.label===c.label)+4;
    const cell=grid.cells[target.i][i],kind=T.componentKey(c.label);
-   if(v===''||v==='N/A')return v;
+   if(v===''||v==='N/A')return '';
    if(cell.unavailable||cell.disabled||cell.readonly&&kind!=='full'){
     const old=T.clean(target.r[i]);
     if(v!==old)fail('Read-only or unavailable IEMIS cell edited');
