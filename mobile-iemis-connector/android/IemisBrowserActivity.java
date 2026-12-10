@@ -27,9 +27,9 @@ public final class IemisBrowserActivity extends Activity {
     private SmssIemisBrowserPlugin.WorkspaceRequest workspace;
     private SmssIemisBrowserPlugin.FillRequest workspaceFillRequest;
     private JSONObject workspaceGrid;
-    private Button workspaceFetch,workspaceFill;
+    private Button workspaceFetch,workspaceFill,workspacePrepare;
     private TextView workspaceTable;
-    private ScrollView workspacePanel;
+    private LinearLayout workspacePanel;
     private HorizontalScrollView workspaceHorizontal;
     private boolean workspaceBusy=false;
     private void clearWorkspaceReview(){
@@ -45,6 +45,7 @@ public final class IemisBrowserActivity extends Activity {
         JSONArray originals=compared?grid.getJSONArray("originalRows"):rows;
         JSONArray source=compared?grid.getJSONArray("sourceValues"):null;
         StringBuilder text=new StringBuilder();
+        text.append(compared?"Proposed [SMSS saved / IEMIS current] • "+rows.length()+" students\n":"Current IEMIS • "+rows.length()+" students\n");
         text.append("S.N  | Student name / registration");
         for(int c=0;c<cols.length();c++){JSONObject col=cols.getJSONObject(c);text.append(" | ").append(display(col.opt("subject"))).append(" / ").append(display(col.opt("label")));}
         text.append("\n");
@@ -109,6 +110,7 @@ public final class IemisBrowserActivity extends Activity {
         if(pilot){
             notice.setText(request==null?"Login → Marks → choose Class, Term, Subjects → Prepare Read → official Load → Read IEMIS Data.":"Fill: choose the SAME Class, Term and Subjects first, Prepare, then official Load. Save is manual.");
             Button prepare=new Button(this), review=new Button(this);
+            if(workspace!=null)workspacePrepare=prepare;
             prepare.setText("Prepare Read");review.setText(request==null?"Read IEMIS Data":"Fill IEMIS");review.setEnabled(false);
             layout.addView(prepare,new LinearLayout.LayoutParams(-1,-2));
             layout.addView(review,new LinearLayout.LayoutParams(-1,-2));
@@ -138,10 +140,10 @@ public final class IemisBrowserActivity extends Activity {
                 prepare.setEnabled(false);review.setEnabled(false);
                 if(workspaceFill!=null)workspaceFill.setEnabled(false);
                 browser.armMarkObserver((grid,error)->{
-                    if(isFinishing()||isDestroyed())return;
+                    if(paused||isFinishing()||isDestroyed())return;
                     prepare.setEnabled(true);review.setEnabled(error==null);
                     if(workspaceFill!=null)workspaceFill.setEnabled(error==null&&workspaceFillRequest!=null&&!filled);
-                    notice.setText(error==null?(request==null?"Press official Load now. Wait until marks appear, then Read IEMIS Data. If selections change, Prepare and Load again.":"Press official Load on the same form. Do not change subjects after Load; then Fill IEMIS."):error);
+                    notice.setText(error==null?(request==null&&workspaceFillRequest==null?"Press official Load now. Wait until marks appear, then Read IEMIS Data. If selections change, Prepare and Load again.":"Press official Load on the same form. Do not change subjects after Load; then Fill IEMIS."):error);
                 });
             });
             review.setOnClickListener(v->{
@@ -151,7 +153,7 @@ public final class IemisBrowserActivity extends Activity {
                 }
                 if(workspace!=null)clearWorkspaceReview();
                 browser.captureObservedMarks(school,(grid,error)->{
-                    if(isFinishing()||isDestroyed())return;
+                    if(paused||isFinishing()||isDestroyed())return;
                     if(error!=null){notice.setText(error);prepare.setEnabled(true);return;}
                     if(workspace!=null){
                         try{workspaceGrid=grid;drawWorkspace(grid,false);workspaceFetch.setEnabled(true);notice.setText("IEMIS Read complete. Read SMSS Data to compare all subjects.");}
@@ -169,7 +171,17 @@ public final class IemisBrowserActivity extends Activity {
             workspaceTable=new TextView(this);workspaceTable.setTextSize(13);workspaceTable.setTypeface(Typeface.MONOSPACE);workspaceTable.setHorizontallyScrolling(true);workspaceTable.setPadding(8,8,8,8);
             workspaceHorizontal=new HorizontalScrollView(this);workspaceHorizontal.setFillViewport(false);
             workspaceHorizontal.addView(workspaceTable,new ViewGroup.LayoutParams(-2,-2));
-            workspacePanel=new ScrollView(this);workspacePanel.addView(workspaceHorizontal,new ScrollView.LayoutParams(-1,-2));
+            workspacePanel=new LinearLayout(this);workspacePanel.setOrientation(LinearLayout.VERTICAL);
+            TextView reviewTitle=new TextView(this);reviewTitle.setText("IEMIS / SMSS Review Grid • swipe to see all subjects");workspacePanel.addView(reviewTitle,new LinearLayout.LayoutParams(-1,-2));
+            LinearLayout reviewScroll=new LinearLayout(this);
+            Button reviewLeft=new Button(this),reviewRight=new Button(this);
+            reviewLeft.setText("Review ←");reviewRight.setText("Review →");
+            reviewLeft.setOnClickListener(v->workspaceHorizontal.smoothScrollBy(-Math.max(100,workspaceHorizontal.getWidth()*3/4),0));
+            reviewRight.setOnClickListener(v->workspaceHorizontal.smoothScrollBy(Math.max(100,workspaceHorizontal.getWidth()*3/4),0));
+            reviewScroll.addView(reviewLeft,new LinearLayout.LayoutParams(0,-2,1));reviewScroll.addView(reviewRight,new LinearLayout.LayoutParams(0,-2,1));
+            workspacePanel.addView(reviewScroll,new LinearLayout.LayoutParams(-1,-2));
+            ScrollView vertical=new ScrollView(this);vertical.addView(workspaceHorizontal,new ScrollView.LayoutParams(-1,-2));
+            workspacePanel.addView(vertical,new LinearLayout.LayoutParams(-1,0,1));
             workspacePanel.setVisibility(View.GONE);layout.addView(workspacePanel,new LinearLayout.LayoutParams(-1,0,1));
         }
         if(pilot){
@@ -191,7 +203,7 @@ public final class IemisBrowserActivity extends Activity {
     private void refreshAndFill(SmssIemisBrowserPlugin.FillRequest request,TextView notice,Button prepare){
         if(paused||filled)return;
         WebView portal=request.portal.get();
-        if(portal==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())){notice.setText("SMSS Login unavailable");return;}
+        if(portal==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())){notice.setText("SMSS Login unavailable");prepare.setEnabled(true);return;}
         try{
             String source;try(InputStream in=getAssets().open("smss-iemis-refresh.js");ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>1024*1024)throw new IllegalStateException();}source=new String(out.toByteArray(),StandardCharsets.UTF_8);
@@ -209,7 +221,7 @@ public final class IemisBrowserActivity extends Activity {
             });
         }catch(Exception e){notice.setText("Native refresh unavailable");prepare.setEnabled(true);}
     }
-    @Override protected void onResume(){super.onResume();paused=false;}
+    @Override protected void onResume(){super.onResume();paused=false;if(workspacePrepare!=null&&!filled)workspacePrepare.setEnabled(true);}
     @Override protected void onPause() {
         paused=true;clearWorkspaceReview();if(refreshCall!=null){refreshCall.cancel();refreshCall=null;}
         if (browser != null) browser.suspend();
