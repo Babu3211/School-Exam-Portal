@@ -1,3 +1,4 @@
+import {buildSubjectCascadeMutations,buildMemberCascadeMutations} from '../src/v47/subject-member-cascade-mutations.mjs';
 import {buildStudentCascadeMutations} from '../src/v47/student-cascade-mutations.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -894,6 +895,61 @@ try{
     assert.deepEqual(stored.entries,[b]);assert.equal(stored.revision,2);assert.equal(stored.rosterCount,1);
    }
    console.log('PASS synthetic permanent student cascade: seven records physically deleted, three shared records rebuilt, Cancel and stale refused, Sita and other school unchanged. Not production authorization.');
+  });
+ }
+
+ // Test-only physical deletion of a subject and a different teacher role.
+ {
+  const sid='55443322',foreign='22334455',classId='6',uid='teacher_delete',adminUid='admin_delete',subjectId='math',root='schools/'+sid+'/';
+  const record=(path,data)=>({path:root+path,data:{schoolId:sid,...data}});
+  const fixtures=[
+   record('subjects/math',{class:classId,name:'Math',active:true}),
+   record('subjects/science',{class:classId,name:'Science',active:true}),
+   record('mark_settings/6_math_1st',{id:'6_math_1st',classId,subjectId,examId:'1st'}),
+   record('marks/math_ram',{class:classId,studentId:'ram',subjectId}),
+   record('marks/science_ram',{class:classId,studentId:'ram',subjectId:'science'}),
+   record('subject_assignments/ram:math',{class:classId,studentId:'ram',subjectId}),
+   record('subject_attendance/6/subjects/math/days/2026-12-10/students/ram',{classId,studentId:'ram',subjectId,date:'2026-12-10'}),
+   record('teacher_assignments/'+[sid,'teacher_math',classId,subjectId].join(':'),{uid:'teacher_math',classId,subjectId}),
+   record('class_mark_drafts/6_math_1st',{classId,subjectId,examId:'1st',settingsId:'6_math_1st',entries:[{studentId:'ram'},{studentId:'sita'}]}),
+   record('teacher_mark_drafts/teacher_math/class_drafts/6_math_1st',{classId,subjectId,examId:'1st',settingsId:'6_math_1st',updatedBy:'teacher_math',entries:[{studentId:'ram'}]}),
+   record('members/'+uid,{uid,role:'teacher',active:true}),
+   record('members/teacher_math',{uid:'teacher_math',role:'teacher',active:true}),
+   record('teacher_assignments/'+[sid,uid,classId,'science'].join(':'),{uid,classId,subjectId:'science'}),
+   record('teacher_mark_drafts/'+uid+'/class_drafts/6_science_1st',{classId,subjectId:'science',examId:'1st',settingsId:'6_science_1st',updatedBy:uid,entries:[{studentId:'ram'}]}),
+   record('dashboard_activity/'+uid,{uid})
+  ];
+  const foreignPath='schools/'+foreign+'/members/'+uid,foreignData={schoolId:foreign,uid,role:'teacher',active:true};
+  await env.withSecurityRulesDisabled(async ctx=>{
+   const f=ctx.firestore(),at=path=>doc(f,path);
+   for(const r of fixtures)await setDoc(at(r.path),r.data);
+   await setDoc(at(foreignPath),foreignData);
+   const subjectInventory=fixtures.filter(r=>!r.path.includes('/members/')&&!r.path.includes('/dashboard_activity/'));
+   const subjectArgs={schoolId:sid,classId,subjectId,records:subjectInventory,confirmation:'DELETE SUBJECT '+sid+'/'+subjectId};
+   assert.throws(()=>buildSubjectCascadeMutations({...subjectArgs,confirmation:'Cancel'}),/confirmation/);
+   assert.throws(()=>buildSubjectCascadeMutations({...subjectArgs,records:[...subjectInventory,record('class_mark_draft_reviews/6_math_1st/revisions/r1',{draft:{classId,subjectId,examId:'1st'}})]}),/Unreviewed/);
+   const subjectBatch=buildSubjectCascadeMutations(subjectArgs);
+   assert.equal(subjectBatch.mutations.length,8);assert.equal(subjectBatch.writeAuthorized,false);
+   const apply=async(batch,inventory)=>runTransaction(f,async tx=>{
+    const current=await Promise.all(inventory.map(r=>tx.get(at(r.path))));
+    for(let i=0;i<inventory.length;i++)assert.deepEqual(current[i].data(),inventory[i].data);
+    for(const m of batch.mutations)tx.delete(at(m.path));
+   });
+   await apply(subjectBatch,subjectInventory);
+   for(const m of subjectBatch.mutations)assert.equal((await getDoc(at(m.path))).exists(),false);
+   const remaining=fixtures.filter(r=>!subjectBatch.mutations.some(m=>m.path===r.path));
+   for(const r of remaining)assert.deepEqual((await getDoc(at(r.path))).data(),r.data);
+   const memberArgs={schoolId:sid,uid,actorUid:adminUid,records:remaining,confirmation:'DELETE ROLE '+sid+'/'+uid};
+   assert.throws(()=>buildMemberCascadeMutations({...memberArgs,actorUid:uid}),/own membership/);
+   assert.throws(()=>buildMemberCascadeMutations({...memberArgs,records:[...remaining,record('staff/linked',{authUid:uid})]}),/Unreviewed/);
+   assert.throws(()=>buildMemberCascadeMutations({...memberArgs,records:[...remaining,{path:foreignPath,data:foreignData}]}),/Foreign/);
+   const memberBatch=buildMemberCascadeMutations(memberArgs);
+   assert.equal(memberBatch.mutations.length,4);assert.equal(memberBatch.globalAuthDeletionAuthorized,false);
+   await apply(memberBatch,remaining);
+   for(const m of memberBatch.mutations)assert.equal((await getDoc(at(m.path))).exists(),false);
+   for(const r of remaining.filter(r=>!memberBatch.mutations.some(m=>m.path===r.path)))assert.deepEqual((await getDoc(at(r.path))).data(),r.data);
+   assert.deepEqual((await getDoc(at(foreignPath))).data(),foreignData);
+   console.log('PASS synthetic permanent subject and role deletion: unrelated science marks and foreign membership unchanged; no global Auth deletion.');
   });
  }
  console.log('V47 Firestore emulator: staging plus official publication pointer/header/audit are server-only for all browser roles');
