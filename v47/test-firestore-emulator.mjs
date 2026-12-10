@@ -1,3 +1,4 @@
+import {buildStaffCascadeMutations,buildExamCascadeMutations} from '../src/v47/staff-exam-cascade-mutations.mjs';
 import {buildSubjectSettingsRevisionMutations} from '../src/v47/subject-settings-revision-mutations.mjs';
 import {buildAssessmentSettingsRevisionMutations} from '../src/v47/assessment-settings-revision-mutations.mjs';
 import {buildSubjectCascadeMutations,buildMemberCascadeMutations} from '../src/v47/subject-member-cascade-mutations.mjs';
@@ -1043,6 +1044,47 @@ try{
    assert.deepEqual((await getDoc(at(fixtures[1].path))).data(),settings);
    assert.deepEqual((await getDoc(at(fixtures[2].path))).data(),draft);
    console.log('PASS synthetic subject defaults Update: Credit Hour and FM corrected; term settings and saved marks unchanged; legacy and official history blocked');
+  });
+ }
+
+ // Synthetic staff and canonical exam term permanent-delete candidates.
+ {
+  const sid='99112233',root='schools/'+sid+'/',classId='6',subjectId='math';
+  const record=(p,data)=>({path:root+p,data:{schoolId:sid,...data}});
+  const fixtures=[
+   record('staff/staff1',{nameEnglish:'Synthetic staff'}),
+   record('staff/staff2',{nameEnglish:'Other staff'}),
+   record('exams/1st',{term:'1st'}),
+   record('exams/2nd',{term:'2nd'}),
+   record('mark_settings/6_math_1st',{id:'6_math_1st',classId,subjectId,examId:'1st'}),
+   record('mark_settings/6_math_2nd',{id:'6_math_2nd',classId,subjectId,examId:'2nd'}),
+   record('marks/ram_math_1st',{studentId:'ram',subjectId,class:classId,term:'1st'}),
+   record('marks/ram_math_2nd',{studentId:'ram',subjectId,class:classId,term:'2nd'}),
+   record('attendance/2026-12-10_ram',{studentId:'ram',class:classId,date:'2026-12-10',present:true})
+  ];
+  await env.withSecurityRulesDisabled(async ctx=>{
+   const f=ctx.firestore(),at=p=>doc(f,p);
+   for(const r of fixtures)await setDoc(at(r.path),r.data);
+   const staffArgs={schoolId:sid,staffId:'staff1',records:fixtures,confirmation:'DELETE STAFF '+sid+'/staff1'};
+   assert.throws(()=>buildStaffCascadeMutations({...staffArgs,confirmation:'Cancel'}),/confirmation/);
+   assert.throws(()=>buildStaffCascadeMutations({...staffArgs,records:fixtures.map(r=>r.path===root+'staff/staff1'?{...r,data:{...r.data,authUid:'teacher1'}}:r)}),/Linked account/);
+   assert.throws(()=>buildStaffCascadeMutations({...staffArgs,records:[...fixtures,record('accounting_members/staff1',{uid:'staff1'})]}),/Finance/);
+   assert.throws(()=>buildStaffCascadeMutations({...staffArgs,records:[...fixtures,record('teacher_assignments/linked',{staffId:'staff1'})]}),/Unreviewed/);
+   const examArgs={schoolId:sid,term:'1st',records:fixtures,confirmation:'DELETE EXAM '+sid+'/1st'};
+   assert.throws(()=>buildExamCascadeMutations({...examArgs,confirmation:'Cancel'}),/confirmation/);
+   assert.throws(()=>buildExamCascadeMutations({...examArgs,records:[...fixtures,record('official_read_views/fixture',{examId:'1st'})]}),/Unreviewed/);
+   assert.throws(()=>buildExamCascadeMutations({...examArgs,records:[...fixtures,record('exams/historical',{termKey:'first',academicYear:2082})]}),/Unreviewed/);
+   const staffBatch=buildStaffCascadeMutations(staffArgs),examBatch=buildExamCascadeMutations(examArgs);
+   assert.equal(staffBatch.mutations.length,1);assert.equal(examBatch.mutations.length,3);
+   assert.equal(staffBatch.writeAuthorized,false);assert.equal(examBatch.writeAuthorized,false);
+   const mutations=[...staffBatch.mutations,...examBatch.mutations];
+   await runTransaction(f,async tx=>{
+    const current=await Promise.all(fixtures.map(r=>tx.get(at(r.path))));
+    assert.deepEqual(current.map((snap,i)=>({path:fixtures[i].path,data:snap.data()})),fixtures);
+    for(const m of mutations)tx.delete(at(m.path));
+   });
+   for(const r of fixtures){const snap=await getDoc(at(r.path));if(mutations.some(m=>m.path===r.path))assert.equal(snap.exists(),false);else assert.deepEqual(snap.data(),r.data);}
+   console.log('PASS synthetic staff and exam permanent delete: other staff, second term marks and attendance preserved; linked account, finance and published history blocked');
   });
  }
  console.log('V47 Firestore emulator: staging plus official publication pointer/header/audit are server-only for all browser roles');
