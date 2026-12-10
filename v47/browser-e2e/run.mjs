@@ -2504,7 +2504,19 @@ try{
        await savedCell.filter({hasText:'Present'}).waitFor({state:'visible'});
        assert.equal((await fixture.get()).data().present,true);
        assert.equal(await view.locator('#save').textContent(),'Update');
-       console.log('PASS existing daily attendance Edit and Update at same document');
+       await savedRow.getByRole('button',{name:'Edit',exact:true}).click();
+       await fixture.update({present:false}); // another synthetic session changes the row
+       await view.locator('#present').selectOption('true');
+       await view.locator('#save').click();
+       await view.locator('#message').filter({hasText:'हाजिरी अर्को अनुरोधबाट परिवर्तन भएको छ'}).waitFor({state:'visible'});
+       assert.equal((await fixture.get()).data().present,false,'Stale daily Edit must not overwrite concurrent attendance');
+       await view.locator('#load').click();
+       await savedCell.filter({hasText:'Absent'}).waitFor({state:'visible'});
+       await savedRow.getByRole('button',{name:'Edit',exact:true}).click();
+       await view.locator('#present').selectOption('true');await view.locator('#save').click();
+       await savedCell.filter({hasText:'Present'}).waitFor({state:'visible'});
+       assert.equal((await fixture.get()).data().present,true);
+       console.log('PASS existing daily attendance Edit, stale rejection, reload and Update at same document');
       }finally{if(previous)await fixture.set(previous);else await fixture.delete();}
       await selection.selectOption('true');
       await view.locator('#attendanceBsDate').fill('2083-08-24');
