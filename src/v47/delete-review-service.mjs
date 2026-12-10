@@ -1,0 +1,41 @@
+// Trusted read-only preview: returns identity and impact counts only.
+// No raw school records, mutation payloads or executable deletion tokens.
+import {createHash} from 'node:crypto';
+import {readDeleteInventory} from './delete-inventory-reader.mjs';
+import {planStudentCascadeReview,planSubjectCascadeReview,planMemberCascadeReview} from '../../v47/academic-dependency-review.mjs';
+import {buildStudentCascadeMutations} from './student-cascade-mutations.mjs';
+import {buildSubjectCascadeMutations,buildMemberCascadeMutations} from './subject-member-cascade-mutations.mjs';
+import {validateSchoolId} from '../../v47/school-paths.mjs';
+const safe=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
+const kinds={student:'students',subject:'subjects',role:'members'};
+export async function previewPermanentDelete({auth,firestore,idToken,schoolId,kind,targetId,maxDocuments=2000}){
+ validateSchoolId(schoolId);
+ if(!Object.hasOwn(kinds,kind)||!safe(targetId))throw Error('Invalid deletion target');
+ const inventory=await readDeleteInventory({auth,firestore,idToken,schoolId,maxDocuments});
+ const targetPath='schools/'+schoolId+'/'+kinds[kind]+'/'+targetId;
+ const target=inventory.records.find(r=>r.path===targetPath)?.data;
+ if(!target)throw Error('Verified target not found');
+ const scope={schoolId,records:inventory.records};
+ const classId=kind==='role'?null:target.class;
+ const args=kind==='student'?{...scope,studentId:targetId,classId}:kind==='subject'?{...scope,subjectId:targetId,classId}:{...scope,uid:targetId,actorUid:inventory.actorUid};
+ const planner=kind==='student'?planStudentCascadeReview:kind==='subject'?planSubjectCascadeReview:planMemberCascadeReview;
+ const builder=kind==='student'?buildStudentCascadeMutations:kind==='subject'?buildSubjectCascadeMutations:buildMemberCascadeMutations;
+ const plan=planner(args);
+ const blockers=inventory.blockers.map(b=>({type:b.type,collection:b.collection}));
+ // Finance data is never read by this service. Role and account operations
+ // cannot bypass finance or multi-school review. Academic operations also
+ // remain blocked when unreviewed collections exist.
+ let candidateCounts=null;
+ try{
+  const confirmation=(kind==='student'?'DELETE ':kind==='subject'?'DELETE SUBJECT ':'DELETE ROLE ')+schoolId+'/'+targetId;
+  const candidate=builder({...args,confirmation});
+  candidateCounts={delete:candidate.mutations.filter(m=>m.operation==='delete').length,replace:candidate.mutations.filter(m=>m.operation==='replace').length};
+ }catch{blockers.push({type:'unreviewed_mutation_dependencies'});}
+ blockers.push({type:'trusted_write_freeze_not_verified'},{type:'production_delete_not_enabled'});
+ if(kind==='role')blockers.push({type:'cross_school_auth_review_required'});
+ const fingerprint=createHash('sha256').update(JSON.stringify([inventory.inventoryFingerprint,kind,targetId,classId])).digest('hex');
+ return {format:'smss-v47-delete-review-v1',schoolId,kind,targetId,classId,
+  targetLabel:kind==='role'?target.role:typeof target.name==='string'?target.name:targetId,
+  counts:plan.counts,candidateCounts,blockers,reviewFingerprint:fingerprint,
+  documentVisits:inventory.documentVisits,inventoryComplete:false,writeAuthorized:false,permanentDeletion:true};
+}
