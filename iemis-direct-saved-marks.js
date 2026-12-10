@@ -1,17 +1,17 @@
-import {attendanceModule} from './iemis-direct-attendance.js?v=20261208-mobile-calendar';
+import {attendanceModule} from './iemis-direct-attendance.js?v=20261210-selected-year';
 // V46 single-school saved marks, no writes or draft/UI state reads.
-export function createV46DirectReader({getWorkspace,T,examTermKey,subjectLabel,optionalSlot,studentOptional}){
+export function createV46DirectReader({getWorkspace,T,examTermKey,subjectLabel,optionalSlot,studentOptional,selectedYear=false}){
  const termKeys={first:'first',second:'second',third:'third',final:'annual'};
  const names={first:'First Term',second:'Second Term',third:'Third Term',final:'Final Term'};
  const kinds=new Set(['absent','participation','practical','term','theory']);
  const fail=m=>{throw Error(m)};
- const attendance=attendanceModule({version:'v46',getWorkspace,T});
+ const attendance=attendanceModule({version:'v46',getWorkspace,T,selectedYear});
  return async request=>{
   if(request?.mode==='attendance')return attendance(request);
   const class5=request?.mode==='class5';
   if(!class5&&request?.mode!=='marks')fail('असमर्थित Direct Sync फाराम।');
   const c=request.context,term=request.examTerm;
-  if(!c||!Object.hasOwn(termKeys,term)||(class5?(term!=='final'||T.classKey(c.className)!=='5'||!/^Class 5 Final(?:\s*\/\s*(?:Final(?: Term)?|Annual|वार्षिक))?$/i.test(T.clean(c.term))):T.termKey(c.term)!==term)||T.clean(c.year)!=='2083'||!/^[0-9]{5,20}$/.test(c.schoolCode)||!['1','2','3','4','5','6','7','8','9','10'].includes(T.classKey(c.className))||!Array.isArray(request.columns)||!request.columns.length||request.columns.length>150)fail('सही विद्यालय, वर्ष 2083, कक्षा 1–10 र Term आवश्यक छ।');
+  if(!c||!Object.hasOwn(termKeys,term)||(class5?(term!=='final'||T.classKey(c.className)!=='5'||!/^Class 5 Final(?:\s*\/\s*(?:Final(?: Term)?|Annual|वार्षिक))?$/i.test(T.clean(c.term))):T.termKey(c.term)!==term)||(selectedYear?!/^(?:20|21)\d{2}$/.test(T.clean(c.year)):T.clean(c.year)!=='2083')||!/^[0-9]{5,20}$/.test(c.schoolCode)||!['1','2','3','4','5','6','7','8','9','10'].includes(T.classKey(c.className))||!Array.isArray(request.columns)||!request.columns.length||request.columns.length>150)fail('सही विद्यालय, शैक्षिक वर्ष, कक्षा 1–10 र Term आवश्यक छ।');
   const klass=T.classKey(c.className), year=T.clean(c.year);
   const primary=Number(klass)<=5,primaryKinds=new Set(['absent','count','full','obtained']);
   const w=getWorkspace(),{auth,db,api,role,isAdmin}=w,user=auth?.currentUser;
@@ -37,8 +37,10 @@ export function createV46DirectReader({getWorkspace,T,examTermKey,subjectLabel,o
    }while(true);
    return result;
   };
-  const school=async()=>{check();const s=await api.getDocFromServer(api.doc(db,'school_settings','main'));check();const d=s.exists()?s.data():null;if(!d||T.clean(d.iemisCode)!==c.schoolCode||T.clean(d.academicYear)!==year)fail('SMSS School/Academic Year मिलेन।');return d;};
-  await school();
+  const school=async()=>{check();const s=await api.getDocFromServer(api.doc(db,'school_settings','main'));check();const d=s.exists()?s.data():null;if(!d||T.clean(d.iemisCode)!==c.schoolCode||(!selectedYear&&T.clean(d.academicYear)!==year))fail('SMSS School/Academic Year मिलेन।');return d;};
+  const profileAtStart=await school();
+  const historical=T.clean(profileAtStart.academicYear)!==year;
+  if(historical&&(!selectedYear||!Array.isArray(request.desktopRoster)||!request.desktopRoster.length||request.desktopRoster.length>5000))fail('Historical year requires verified IEMIS roster');
   const wanted=new Map();
   for(const col of request.columns){
    if(typeof col?.subject!=='string'||typeof col?.label!=='string')fail('अमान्य विषय request');
@@ -59,13 +61,15 @@ export function createV46DirectReader({getWorkspace,T,examTermKey,subjectLabel,o
    if(subjects.has(key)&&subjects.get(key)!==r.subject)fail('Duplicate subject in class catalog');
    subjects.set(key,r.subject);
   }
-  if(subjects.size!==wanted.size)fail('IEMIS को कुनै विषय SMSS class catalog मा भेटिएन।');
+  if(!historical&&subjects.size!==wanted.size)fail('IEMIS को कुनै विषय SMSS class catalog मा भेटिएन।');
   const selected=exams.filter(e=>e.active!==false&&T.classKey(e.className)===klass&&T.clean(e.academicYear)===year&&examTermKey(e)===termKeys[term]);
   if(selected.length!==1)fail('यो कक्षा, वर्ष र Term मा एउटा मात्र सुरक्षित परीक्षा चाहिन्छ।');
   const exam=selected[0], sectionKey=T.key(c.section),allSections=sectionKey==='all';
-  const classStudents=allStudents.filter(s=>T.classKey(s.class??s.className)===klass);
+  const classStudents=historical?allStudents:allStudents.filter(s=>T.classKey(s.class??s.className)===klass);
   const byId=new Map(classStudents.map(s=>[s.id,s]));
-  const roster=classStudents.filter(s=>s.active!==false&&(allSections||T.key(s.section)===sectionKey));
+  const stableIds=s=>[s.studentIemisId,s.studentIemisNo,s.iemisStudentNo,s.iemisNumber,s.iemisNo,s.registrationNo,s.regdNo,s.regNo,s.studentIemisNumber].map(T.clean).filter(Boolean);
+  const historicalRoster=()=>{const ids=new Set();return request.desktopRoster.map(r=>{const id=T.clean(r?.[2]),name=T.key(r?.[1]);if(!id||!name||ids.has(id))fail('Historical roster identity invalid');ids.add(id);const matches=allStudents.filter(s=>stableIds(s).includes(id));if(matches.length!==1||new Set(stableIds(matches[0])).size!==1||T.key(matches[0].studentNameEnglish||matches[0].nameEnglish||matches[0].studentName||matches[0].name)!==name)fail('Historical student identity unavailable: '+id);return matches[0];});};
+  const roster=historical?historicalRoster():classStudents.filter(s=>s.active!==false&&(allSections||T.key(s.section)===sectionKey));
   if(!roster.length)fail('सही कक्षा/Section का विद्यार्थी भेटिएनन्।');
   const identities=new Map(),registrations=new Set(),symbols=new Set();
   for(const [i,s] of roster.entries()){
@@ -79,12 +83,13 @@ export function createV46DirectReader({getWorkspace,T,examTermKey,subjectLabel,o
    identities.set(s.id,[s.rollNo??i+1,name,reg,symbol]);
   }
   const records=await read('marks',[['examId',exam.id]],30000);
+  if(historical){subjects.clear();for(const r of records){const k=subjectKey(r.subject);if(!wanted.has(k))continue;if(subjects.has(k)&&subjects.get(k)!==r.subject)fail('Ambiguous historical subject');subjects.set(k,r.subject);}if(subjects.size!==wanted.size)fail('Historical subject records unavailable');}
   const columns=[],byStudent=new Map(roster.map(s=>[s.id,new Map()]));
   for(const [key,subject] of subjects){
    const requested=wanted.get(key),slot=optionalSlot(subject);
    const applies=new Set();
    for(const student of roster){
-    if(!slot){applies.add(student.id);continue;}
+    if(historical||!slot){applies.add(student.id);continue;}
     const selected=studentOptional(student,slot);
     if(!T.clean(selected))fail('Optional subject assignment पूरा छैन।');
     if(subjectKey(selected)===key)applies.add(student.id);
@@ -98,7 +103,7 @@ export function createV46DirectReader({getWorkspace,T,examTermKey,subjectLabel,o
     seen.add(r.studentId);
     if(!byStudent.has(r.studentId))continue;
     if(!applies.has(r.studentId))fail('Optional subject को सुरक्षित record assignment सँग मिलेन।');
-    if(r.section&&T.key(r.section)!==T.key(student.section))fail('Saved section mismatch');
+    if(historical?(!allSections&&T.key(r.section)!==sectionKey):(r.section&&T.key(r.section)!==T.key(student.section)))fail('Saved section mismatch');
     if(typeof r.isAbsent!=='boolean'||!Array.isArray(r.scores))fail('Saved assessment संरचना मिलेन।');
     const scores=new Map();
     for(const s of r.scores){
@@ -139,7 +144,7 @@ export function createV46DirectReader({getWorkspace,T,examTermKey,subjectLabel,o
    for(const s of roster)if(!applies.has(s.id))for(const kind of requested)byStudent.get(s.id).set(key+'::'+kind,'N/A');
   }
   const profile=await school();
-  const context={schoolCode:T.clean(profile.iemisCode),year:T.clean(exam.academicYear),className:exam.className,term:class5?c.term:names[term],section:allSections?'All':T.clean(roster[0].section)};
+  const context={schoolCode:T.clean(profile.iemisCode),year:T.clean(exam.academicYear),className:exam.className,term:class5?c.term:names[term],section:allSections?'All':historical?c.section:T.clean(roster[0].section)};
   if(JSON.stringify(T.normalizeContext(context))!==JSON.stringify(T.normalizeContext(c)))fail('Source context mismatch');
   check();
   return {format:'SMSS-IEMIS-DIRECT-1',savedOnly:true,mode:class5?'class5':'marks',examTerm:term,grid:{context,columns:columns.map(({subject,label},i)=>({subject,label,index:i+4})),rows:[...identities].map(([id,row])=>[...row,...columns.map(col=>byStudent.get(id).get(col.key)??'')])}};
