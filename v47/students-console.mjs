@@ -1,3 +1,4 @@
+import {setRevisionAction} from './save-control-presentation.mjs';
 import {showProtectedRecordReview,clearProtectedRecordReview} from './native-academic-presentation.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -26,6 +27,7 @@ const profileInputs=new Map(),profilePanel=document.createElement('div');
  profilePanel.className='student-edit-profile';
  for(const key of EDITABLE_STUDENT_PROFILE_FIELDS){const label=document.createElement('label'),input=document.createElement('input');label.textContent=key.replace(/([A-Z])/g,' $1').replace(/^./,x=>x.toUpperCase());input.maxLength=STUDENT_OPTIONAL_FIELDS[key];input.dataset.editStudentProfile=key;label.append(input);profilePanel.append(label);profileInputs.set(key,input);}
  root.getElementById('editRoll').closest('label').after(profilePanel);
+ setRevisionAction($('saveStudentEdit'),1,'student details');
  let editStudent=null,connecting=false;
 function cancelStudentEdit(){editStudent=null;$('editArea').hidden=true;$('editName').value='';$('editRoll').value='';$('editIdentity').textContent='';for(const input of profileInputs.values())input.value='';}
 function clear(){clearProtectedRecordReview(root);cancelStudentEdit();previewRequest++;$('previewImport').disabled=false;loadEpoch++;hasMore=false;$('exportExcel').disabled=true;$('exportAllExcel').disabled=true;loading=false;actor=null;$('createArea').hidden=true;$('importArea').hidden=true;$('iemisPreviewLink').href='./student-import-preview.html';$('importResults').replaceChildren();$('importSummary').textContent='';store=null;cursor=null;records=[];schoolId=null;$('students').replaceChildren();$('recordsArea').hidden=true;$('next').disabled=true;$('count').textContent='';}
