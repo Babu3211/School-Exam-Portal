@@ -15,7 +15,7 @@ import java.util.Locale;
 
 /** Local native read-only table. No HTML, network, clipboard or editable marks. */
 final class MobileMarkGrid {
-    static final int BLUE=0xff1769d2, NAVY=0xff153b67, PALE=0xffe9f3ff, LINE=0xffd6e1ed, WHITE=Color.WHITE;
+    static final int BLUE=0xff662cb5, NAVY=0xff241744, PALE=0xff6846a6, LINE=0xffd8cfea, WHITE=Color.WHITE;
     static final int PAGE_SIZE=15;
     interface CellEditor {void edit(int row,int column,Object value,boolean absent);}
     private final Context context;
@@ -46,7 +46,7 @@ final class MobileMarkGrid {
         v.setGravity(left?Gravity.CENTER_VERTICAL|Gravity.START:Gravity.CENTER);
         v.setPadding(dp(7),dp(4),dp(7),dp(4));
         if(bold)v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        GradientDrawable border=new GradientDrawable();border.setColor(bg);border.setStroke(dp(1),LINE);v.setBackground(border);
+        GradientDrawable border=bg==BLUE?new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff8044c1,0xff51228d}):new GradientDrawable();if(bg!=BLUE)border.setColor(bg);border.setStroke(dp(1),LINE);v.setBackground(border);
         v.setLayoutParams(new LinearLayout.LayoutParams(dp(width),dp(height)));
         return v;
     }
@@ -77,12 +77,12 @@ final class MobileMarkGrid {
             groups.addView(cell(subject,width,32,BLUE,WHITE,true,false));p=q;
         }
         LinearLayout header=row();
-        for(int i=0;i<4;i++)header.addView(cell(identities[i],widths[i],60,PALE,NAVY,true,i==1));
-        for(int i:visible){String h=columns.getJSONObject(i).getString("label");header.addView(cell(label(h),componentWidth(h),60,PALE,NAVY,true,false));}
+        for(int i=0;i<4;i++)header.addView(cell(identities[i],widths[i],60,PALE,WHITE,true,i==1));
+        for(int i:visible){String h=columns.getJSONObject(i).getString("label");header.addView(cell(label(h),componentWidth(h),60,PALE,WHITE,true,false));}
         for(int r=page*PAGE_SIZE;r<Math.min(rows.length(),(page+1)*PAGE_SIZE);r++){
             JSONArray values=rows.getJSONArray(r),before=original.getJSONArray(r);
             JSONArray saved=compared?source.getJSONArray(r):null;
-            LinearLayout line=row();int bg=r%2==0?WHITE:0xfff5f9ff, height=compared?76:48;
+            LinearLayout line=row();int bg=r%2==0?WHITE:0xfff8f5ff, height=compared?76:48;
             for(int i=0;i<4;i++)line.addView(cell(value(values.opt(i)),widths[i],height,bg,NAVY,i==1,i==1));
             for(int i:visible){
                 String h=columns.getJSONObject(i).getString("label");
@@ -94,8 +94,8 @@ final class MobileMarkGrid {
                 if(compared&&smss!=null&&smss!=JSONObject.NULL)text+="\nSMSS: "+shown(smss,h)+"\nIEMIS: "+shown(old,h);
                 JSONObject descriptor=grid.optJSONArray("cells")==null?null:grid.getJSONArray("cells").getJSONArray(r).optJSONObject(i+4);
                 boolean editable=editor!=null&&descriptor!=null&&!descriptor.optBoolean("readonly",true)&&!descriptor.optBoolean("disabled",true)&&!descriptor.optBoolean("unavailable",true)&&!h.trim().equalsIgnoreCase("Full Marks");
-                TextView field=cell(text,componentWidth(h),height,changed?0xffdceeff:editable?0xffeff7ff:bg,changed||editable?BLUE:NAVY,changed,false);
-                if(editable){final int rr=r,cc=i+4;final Object vv=v;field.setOnClickListener(view->editor.edit(rr,cc,vv,absent(h)));field.setContentDescription(label(h)+" "+text+"; tap to edit");}
+                TextView field=cell(text,componentWidth(h),height,changed?0xffe7d9ff:editable?0xfff2eaff:bg,changed||editable?BLUE:NAVY,changed,false);
+                if(editable){field.setTypeface(Typeface.DEFAULT,Typeface.BOLD);final int rr=r,cc=i+4;final Object vv=v;field.setOnClickListener(view->editor.edit(rr,cc,vv,absent(h)));field.setContentDescription(label(h)+" "+text+"; tap to edit");}
                 line.addView(field);
             }
         }
