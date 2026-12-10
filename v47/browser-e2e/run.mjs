@@ -3753,10 +3753,19 @@ try{
     page.once('dialog',dialog=>dialog.accept());
     assert.equal(await page.locator('#saveStudentEdit').textContent(),'Update');
     await page.locator('#saveStudentEdit').click();
-    await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('नाम र रोल नम्बर सुरक्षित भयो'));
+    await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('विद्यार्थीको विवरण सुरक्षित भयो'));
     assert.deepEqual((await pupil.get()).data(),{...initial,name:'Browser Corrected Synthetic',rollNo:''});
     assert.equal((await manifest.get()).data().names.browser_edit_fixture,'Browser Corrected Synthetic');
     assert.equal((await manifest.get()).data().version,2);
+    await row.getByRole('button',{name:'Edit',exact:true}).click();
+    const guardian=page.locator('[data-edit-student-profile="guardianName"]');
+    await guardian.fill('Synthetic Guardian');
+    assert.equal(await page.locator('#saveStudentEdit').textContent(),'Update');
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('#saveStudentEdit').click();
+    await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('विद्यार्थीको विवरण सुरक्षित भयो'));
+    assert.equal((await pupil.get()).data().guardianName,'Synthetic Guardian');
+    assert.equal((await manifest.get()).data().version,2,'Profile-only update must not change roster version');
     await row.getByRole('button',{name:'Edit',exact:true}).click();
     await pupil.update({rollNo:'9'}); // concurrent synthetic profile change
     await page.locator('#editRoll').fill('10');
