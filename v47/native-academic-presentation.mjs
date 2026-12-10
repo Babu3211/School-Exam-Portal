@@ -20,11 +20,17 @@ export const V46_DAILY_ROUTES=Object.freeze(['students','staff','subjects','assi
 export const V46_LIST_ROUTES=Object.freeze(['students','staff','subjects','assignments','exams','attendance','school-admin','school-archive','marks-preview','ledger-exceptions','records','teacher-draft-review']);
 const dailyStyle=`@media screen{
  main :is(.tablewrap,.table-wrap,.table-scroll,.mobile-table-scroll,.teacher-table-scroll,.wrap,.scroll,div[style*="overflow:auto"]){min-width:0;max-width:100%;overscroll-behavior-x:contain}
- main>section{border-color:#e4ebf4;border-radius:13px}
+ main>section{border-color:#dce7f3;border-radius:10px;box-shadow:none}
+ main>p.warn{font-size:13px;line-height:1.5;padding:8px 10px;margin:6px 0}
+ main>section>h2:first-child{margin:0 0 10px}
+ main :is(button,input,select,textarea){border-radius:7px}
+ main details>summary{min-height:32px;cursor:pointer;color:#175e9e;font-weight:650}
+ main :is(p[role=status],p[aria-live]){font-size:13px;line-height:1.5}
+ main :is(p[role=status],p[aria-live]):empty{display:none}
  main :is(h2,h3,h4){font-weight:700}
  @media(max-width:700px){
   main{padding:8px}
-  main>section{padding:12px;margin:10px 0}
+  main>section{padding:10px;margin:8px 0}
   main :is(h2,h3){font-size:17px;line-height:1.4}
   main label:not(#financeRolePanel *){font-weight:600;line-height:1.5;min-width:0;max-width:100%}
   main label:not(#financeRolePanel *)>:is(input:not([type=checkbox]):not([type=radio]),select,textarea){min-height:44px;font-size:16px;min-width:0;max-width:100%}

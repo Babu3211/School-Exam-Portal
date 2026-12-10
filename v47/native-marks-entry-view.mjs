@@ -25,7 +25,7 @@ export function arrangeNativeMarksWorkspace(root,{settingsMode=false,admin=false
  $('readOnlyNav').after(toolbar,actions);
  actions.append($('loadSubjects'),$('loadSetupSubjects'),$('loadClassMarks'));
  const hint=doc.createElement('p');hint.className='marks-hint';
- hint.textContent=settingsMode?'कक्षा, Term र विषय छान्नुहोस्। Settings जाँच वा सिर्जना गर्नुहोस्।':'कक्षा, Term र विषय छान्नुहोस्। Show Students थिच्नुहोस्।';
+ hint.textContent=settingsMode?'कक्षा, Term र विषय छान्नुहोस्। Settings जाँच वा सिर्जना गर्नुहोस्।':'कक्षा र Term छान्नुहोस्। Show Students थिच्नुहोस्।';
  $('loadSubjects').textContent='Load Subjects';
  $('loadSetupSubjects').textContent='Load Subjects';
  $('createExamSettings').title='Create new subject exam settings (cannot overwrite)';
@@ -41,6 +41,13 @@ export function arrangeNativeMarksWorkspace(root,{settingsMode=false,admin=false
  const extras=group('Excel / Saved Marks',[$('prefillAdminLegacy'),$('adminLegacyStatus'),$('downloadClassTemplateExcel'),$('importClassExcelFile').closest('label'),$('importClassExcel'),$('downloadClassReviewExcel')]);
  entry.append(extras);
  if(settingsMode){
+  const tools=group('Saved / Previous Term Settings',[]);
+  const startTools=$('readSavedSettings'),endTools=$('laterTermSettingsNotice');
+  startTools.before(tools);
+  for(let node=startTools;node;){const next=node.nextSibling;tools.append(node);if(node===endTools)break;node=next;}
+  // Keep optional bulk creation reachable without crowding the daily form.
+  const additional=$('additionalSettingsTerms');
+  const bulk=group('Apply to additional terms (optional)',[]);additional.before(bulk);bulk.append(additional);
   const advanced=group('Review / Audit',[]);
   const headings=[...settings.querySelectorAll('h3')];
   const start=headings.find(h=>h.textContent==='Review Class Term Settings');
@@ -70,7 +77,7 @@ function arrangeNativeEntryMode(root){
  const grid=$('v46GridLoad').closest('section'),entry=$('classSaveArea');
  const label=doc.createElement('label'),toggle=doc.createElement('input');
  toggle.type='checkbox';toggle.id='v46EntryMode';toggle.checked=true;
- label.append(toggle,doc.createTextNode(' IEMIS Mark Entry (All Subjects in One Ledger)'));
+ label.append(toggle,doc.createTextNode(' All Subjects (IEMIS Grid)'));label.className='marks-entry-mode';
  label.style.display='flex';label.style.alignItems='center';label.style.gap='6px';
  const single=doc.createElement('div');single.id='nativeSubjectEntryMode';
  entry.before(single);single.append(entry);
@@ -87,6 +94,10 @@ function arrangeNativeEntryMode(root){
  for(const id of ['schoolClass','term'])$(id).addEventListener('change',change);
  const title=grid.querySelector('h3');if(title)title.textContent='Student Marks — Marks Entry';
  $('v46GridLoad').textContent='Show Students';
+ const excel=$('v46GridSample').parentElement;
+ const excelDetails=doc.createElement('details'),excelSummary=doc.createElement('summary');
+ excelDetails.className='marks-secondary marks-excel';excelSummary.textContent='Excel Import / Export';
+ excel.before(excelDetails);excelDetails.append(excelSummary,excel);
  $('v46GridSave').textContent='Save';$('v46GridSave').title='Save one complete subject draft (not published)';
  show();
  return ()=>{toggle.removeEventListener('change',change);for(const id of ['schoolClass','term'])$(id).removeEventListener('change',change)};
@@ -99,7 +110,7 @@ export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate
  const main=document.createElement('main');main.innerHTML=VIEW_MARKUP;root.append(style,main);host.replaceChildren(element);
  const settingsMode=destination?.hash==='#settingsCreateArea';
  arrangeNativeMarksWorkspace(root,{settingsMode,admin:member.role==='school_admin'});
- style.textContent+=' #v46GridBody .tablewrap{overflow:auto;max-width:100%;max-height:560px} #v46GridBody table{border-collapse:collapse;min-width:max-content} #v46GridBody th,#v46GridBody td{padding:7px;border:1px solid #dbe5f0;white-space:nowrap} #v46GridBody th{background:#edf4ff} #v46GridBody .iemis-subject-picker label{display:inline-flex;align-items:center} button#saveClassDraft:enabled,button#v46GridSave:enabled{background:#1764b2;color:#fff;border-color:#1764b2} .marks-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.marks-filters label{min-width:0;margin:0}.marks-filters select{display:block;width:100%;margin-top:4px}.marks-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.marks-secondary{margin:12px 0;border:1px solid #dbe5f0;padding:12px;border-radius:9px}.marks-secondary summary{color:#175eb5;font-weight:650;cursor:pointer}.marks-hint{font-size:14px;color:#244c72} @media(max-width:560px){.marks-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.marks-filters label:last-child{grid-column:1/-1}}';
+ style.textContent+=' #v46GridBody .tablewrap{overflow:auto;max-width:100%;max-height:560px} #v46GridBody table{border-collapse:collapse;min-width:max-content} #v46GridBody th,#v46GridBody td{padding:7px;border:1px solid #dbe5f0;white-space:nowrap} #v46GridBody th{background:#edf4ff} #v46GridBody .iemis-subject-picker label{display:inline-flex;align-items:center} button#saveClassDraft:enabled,button#v46GridSave:enabled{background:#1764b2;color:#fff;border-color:#1764b2} .marks-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.marks-filters label{min-width:0;margin:0}.marks-filters select{display:block;width:100%;margin-top:4px}.marks-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.marks-secondary{margin:12px 0;border:1px solid #dbe5f0;padding:12px;border-radius:9px}.marks-secondary summary{color:#175eb5;font-weight:650;cursor:pointer}.marks-hint{font-size:13px;color:#244c72;margin:6px 0}.marks-entry-mode{padding:8px 10px;background:#eff6ff;border:1px solid #d7e7fa;border-radius:8px;font-weight:650}.marks-filters:has(label[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}.marks-filters label[hidden]{display:none!important}.marks-secondary{padding:9px 10px;margin:8px 0}.marks-excel .marks-actions{margin-bottom:0}.marks-secondary summary{padding:5px 0}.marks-actions button,#v46GridLoad,#v46GridSave{min-height:42px} @media(max-width:560px){.marks-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.marks-filters label:last-child{grid-column:1/-1}#v46GridLoad{width:100%}.marks-entry-mode{margin:8px 0}}';
  let disposed=false,dispose=null,entryController=null,gridController=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{
