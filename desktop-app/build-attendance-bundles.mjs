@@ -13,6 +13,9 @@ observed=exact(observed,"return mode==='marks'||mode==='attendance'&&/attendance
 // The native Load button may also explicitly request the verified Attendance
 // form, but the read-only snapshot fallback remains marks-only.
 observed=exact(observed,"before.mode!=='marks'||JSON.parse(before.scope).schoolCode!==school","!['marks','attendance'].includes(before.mode)||JSON.parse(before.scope).schoolCode!==school");
+// Attendance identity headings must be separated per cell; concatenated
+// textContent can merge Student Name and ID into one word in some DOMs.
+observed=exact(observed,"const id=/Regd\\\\.?\\\\s*No\\\\.?/i.test(h)||mode==='attendance'&&/\\\\bID\\\\b/.test(h)&&w.location.pathname==='/student-records/student-attendance';","const id=/Regd\\\\.?\\\\s*No\\\\.?/i.test(h)||mode==='attendance'&&w.location.pathname==='/student-records/student-attendance'&&[...(t.tHead?.querySelectorAll('th,td')||first?.cells||[])].some(c=>/^(?:ID|Regd\\\\.?\\\\s*No\\\\.?|Student ID|IEMIS ID)$/i.test(c.textContent.trim()));");
 writeFileSync(new URL('observer.js',dir),observed+'\n');
 const original=buildReaderSource(),ending=' return data;\n })';
 if(!original.endsWith(ending))throw Error('Reader boundary changed');
