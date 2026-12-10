@@ -1,6 +1,6 @@
 {
   "name": "smss-exam-portal-desktop",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "SMSS V46 Windows IEMIS workspace test candidate",
   "main": "main.cjs",
