@@ -100,3 +100,20 @@ export function ownOfficialTableScroll(doc){
  return {table:t,scroller:t,candidates:[t]};
 }
 export function buildOwnOfficialScrollSource(){return '(function(doc){const fitOfficialMarks='+fitOfficialMarks.toString()+';return ('+ownOfficialTableScroll.toString()+')(doc);})';}
+
+ // Auto-enable exactly the layout that worked on the owner's 10117 device.
+ // Idempotent and observer-driven: new tables, subjects, and orientation.
+export function installAutoOfficialScroll(doc){
+  const w=doc.defaultView;if(!w||w.top!==w||w.location.origin!=='https://emis.cehrd.gov.np')return false;
+  const old=w.__smssAutoOfficialScroll;if(old){old.update();return true;}
+  let scheduled=false;
+  const fit=()=>ownOfficialTableScroll(doc);
+  const update=()=>{if(scheduled)return;scheduled=true;w.requestAnimationFrame(()=>{scheduled=false;fit();});};
+  const observer=new w.MutationObserver(update);
+  observer.observe(doc.documentElement,{childList:true,subtree:true});
+  doc.addEventListener('change',e=>{if(e.target?.matches?.('input[type=checkbox],select')){update();w.setTimeout(update,250);w.setTimeout(update,800);}},true);
+  w.addEventListener('resize',update,{passive:true});
+  Object.defineProperty(w,'__smssAutoOfficialScroll',{value:{update,observer},configurable:true});
+  fit();return true;
+ }
+export function buildAutoOfficialScrollSource(){return '(function(doc){const fitOfficialMarks='+fitOfficialMarks.toString()+';const ownOfficialTableScroll='+ownOfficialTableScroll.toString()+';return ('+installAutoOfficialScroll.toString()+')(doc);})';}

@@ -30,7 +30,14 @@ export function buildMobileWriterSource(){
  const stamp=fingerprint(before.raw);
  const readForm=()=>read().raw;
  const setValue=(el,v)=>{
-  const proto=Object.getPrototypeOf(el),key=el.type==='checkbox'?'checked':'value';
+  // Checkbox activation must produce the site's normal click/input/change
+  // sequence, including controlled-framework handlers. Never click Save.
+  if(el.type==='checkbox'){
+   if(typeof v!=='boolean')throw Error('Native checkbox input type mismatch');
+   if(el.checked!==v)el.click();
+   return;
+  }
+  const proto=Object.getPrototypeOf(el),key='value';
   const setter=Object.getOwnPropertyDescriptor(proto,key)?.set;
   if(!setter)throw Error('Native input setter missing');
   setter.call(el,el.type==='checkbox'?v:String(v));
