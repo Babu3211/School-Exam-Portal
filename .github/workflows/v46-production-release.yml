@@ -44,10 +44,10 @@ jobs:
           test "${#APPROVED_SHA}" -eq 40
           test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
           if [ "$BACKUP_MODE" = SCOPED-BACKUP-ACCEPTED ]; then
-            git fetch --no-tags --depth=1 origin f199a90b8d861174af4797273c380c8217f0ddb2
-            git diff --exit-code f199a90b8d861174af4797273c380c8217f0ddb2 HEAD -- . ':!.github/workflows/v46-production-release.yml' ':!.github/workflows/v45-final-integration-check.yml'
+            git fetch --no-tags --depth=1 origin 609ddfa286350bd8ef232f21b62b4b35fea46e55
+            git diff --exit-code 609ddfa286350bd8ef232f21b62b4b35fea46e55 HEAD -- . ':!.github/workflows/v46-production-release.yml' ':!.github/workflows/v45-final-integration-check.yml' ':!.github/workflows/v46-public-android-10105.yml'
             node -e 'const m=require("./android-update.json");if(m.enabled!==false||m.required!==false)process.exit(1)'
-            echo 'Owner accepted application-level scoped backup, not a full Firestore export. Hosting-only release pinned to approved PR #297 merge source. Current rollback e35da81ff2fec38a must be accessible. Production environment approval remains mandatory.' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Owner accepted application-level scoped backup, not a full Firestore export. Hosting-only release pinned to approved PR #299 merge source. Current rollback eb7889da0ebb5de6 must be accessible. Production environment approval remains mandatory.' >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ "$RELEASE_MODE" = STAGE-V46-HOSTING ]; then
             echo 'STAGED HOSTING ONLY: real Teacher/Viewer smoke tests PENDING. Not a fully verified release. Keep APK update disabled. Owner must test roles immediately after deployment and roll back to the recorded version if any regression appears.' >> "$GITHUB_STEP_SUMMARY"
@@ -98,7 +98,7 @@ jobs:
           response=session.get(root+"sites/exam-portal-smss-95016/channels/live",timeout=30)
           response.raise_for_status()
           version=response.json()["release"]["version"]["name"]
-          assert version == "sites/exam-portal-smss-95016/versions/e35da81ff2fec38a", "Current Hosting version changed; stop and re-review rollback"
+          assert version == "sites/exam-portal-smss-95016/versions/eb7889da0ebb5de6", "Current Hosting version changed; stop and re-review rollback"
           response=session.get(root+version,timeout=30)
           response.raise_for_status()
           assert response.json()["status"]=="FINALIZED", "Rollback version is not finalized"
