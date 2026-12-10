@@ -232,3 +232,20 @@ const blockedStaff=await previewPermanentDelete({...invArgs,kind:'staff',targetI
 assert.equal(blockedStaff.candidateCounts,null);
 assert.ok(blockedStaff.blockers.some(b=>b.type==='unreviewed_mutation_dependencies'));
 console.log('PASS staff and exam impact preview: counts, linked identity blocking, no execution permission');
+
+import {requiresElectiveNameMigration} from './subject-elective-dependency.mjs';
+import {buildElectiveNameRevision} from '../src/v47/elective-name-revision-mutations.mjs';
+assert.equal(requiresElectiveNameMigration('9','Optional I Math','Optional I Mathematics'),true);
+assert.equal(requiresElectiveNameMigration('9','Optional I Math','OPTIONAL I  MATH'),false);
+assert.equal(requiresElectiveNameMigration('6','Math','Mathematics'),false);
+const electiveRecords=[record('subjects/optmath',{class:'9',name:'Optional I Math',active:true,creditHour:4}),record('students/ram9',{class:'9',name:'Ram',optionalSubject1:'OPTIONAL I MATH',optionalSubject2:'Optional II Account'}),record('students/sita9',{class:'9',name:'Sita',optionalSubject1:'Optional I Computer'}),record('students/ram10',{class:'10',name:'Ram',optionalSubject1:'Optional I Math'})];
+const electiveArgs={schoolId,classId:'9',subjectId:'optmath',expectedName:'Optional I Math',name:'Optional I Mathematics',records:electiveRecords,confirmation:'UPDATE SUBJECT NAME '+schoolId+'/optmath'};
+const electiveUpdate=buildElectiveNameRevision(electiveArgs);
+assert.equal(electiveUpdate.mutations.length,2);assert.equal(electiveUpdate.writeAuthorized,false);
+assert.deepEqual(electiveUpdate.mutations[0].data,{...electiveRecords[0].data,name:electiveArgs.name});
+assert.deepEqual(electiveUpdate.mutations[1].data,{...electiveRecords[1].data,optionalSubject1:electiveArgs.name});
+assert.throws(()=>buildElectiveNameRevision({...electiveArgs,name:'Optional II Mathematics'}),/slot/);
+assert.throws(()=>buildElectiveNameRevision({...electiveArgs,expectedName:'Old'}),/changed/);
+assert.throws(()=>buildElectiveNameRevision({...electiveArgs,records:[...electiveRecords,record('subjects/duplicate',{class:'9',name:electiveArgs.name})]}),/Duplicate/);
+assert.throws(()=>buildElectiveNameRevision({...electiveArgs,records:[...electiveRecords,record('official_read_views/test',{classId:'9'})]}),/Historical/);
+console.log('PASS elective name correction candidate preserves other choices, marks identity and class scope; direct unsafe rename blocked');

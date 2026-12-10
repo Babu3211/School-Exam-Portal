@@ -25,3 +25,10 @@ export function reviewSubjectElectiveLinks({schoolId,classId,subjectId,records})
  }
  return links;
 }
+
+// The direct browser name-only transaction cannot atomically update name-based
+// student selections. Only a normalization-equivalent name or non-elective
+// name correction may use it.
+export function requiresElectiveNameMigration(classId,oldName,newName){
+ return ['9','10'].includes(classId)&&norm(oldName)!==norm(newName)&&!!(electiveSlotForSubject(oldName)||electiveSlotForSubject(newName));
+}
