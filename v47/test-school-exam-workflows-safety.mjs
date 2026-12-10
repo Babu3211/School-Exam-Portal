@@ -112,3 +112,42 @@ assert.ok(memberPlan.rows.some(r=>r.path===authored.path&&r.action==='shared_aut
 assert.ok(!memberPlan.rows.some(r=>r.path===otherMember.path||r.path===mark.path));
 assert.throws(()=>planMemberCascadeReview({schoolId,uid:'teacher1',actorUid:'teacher1',records:[member]}),/own membership/);
 console.log('PASS permanent subject and member deletion planning; unrelated student results and cross-school identity remain protected');
+
+import {readDeleteInventory} from '../src/v47/delete-inventory-reader.mjs';
+const invRoot='schools/300160001',invUid='admin1',invDocs=new Map([
+ [invRoot,{id:'300160001',active:true}],
+ [invRoot+'/members/'+invUid,{schoolId,uid:invUid,role:'school_admin',active:true}],
+ [invRoot+'/students/s1',{schoolId,class:'6',name:'Synthetic student'}],
+ [invRoot+'/subject_attendance/6/subjects/math/days/2026-12-10/students/s1',{schoolId,studentId:'s1'}],
+ [invRoot+'/teacher_assessment_drafts/teacher1/classes/5/subjects/oldmath/students/s1/themes/'+'a'.repeat(64),{schoolId,studentId:'s1'}],
+ [invRoot+'/accounting_members/'+invUid,{schoolId,uid:invUid}],
+ ['schools/300160002/students/s1',{schoolId:'300160002',name:'Other school'}]
+]);
+const reads=[],invVersions=new Map();
+const segments=path=>path.split('/');
+const descendants=path=>[...invDocs.keys()].filter(k=>k.startsWith(path+'/'));
+const children=path=>[...new Set(descendants(path).map(k=>segments(k)[segments(path).length]))];
+const document=path=>({path,id:segments(path).at(-1),get:async()=>{reads.push(path);return {ref:{path},exists:invDocs.has(path),data:()=>invDocs.get(path),updateTime:{seconds:invVersions.get(path)??1,nanoseconds:0}}},listCollections:async()=>children(path).map(name=>collection(path+'/'+name))});
+const collection=path=>({path,id:segments(path).at(-1),listDocuments:async()=>children(path).map(name=>document(path+'/'+name))});
+const invAuth={verifyIdToken:async(token,revocation)=>{assert.equal(token,'synthetic-token');assert.equal(revocation,true);return {uid:invUid}}};
+const invArgs={schoolId,idToken:'synthetic-token',auth:invAuth,firestore:{doc:document}};
+const firstInventory=await readDeleteInventory(invArgs);
+assert.ok(firstInventory.records.some(r=>r.path.includes('/subject_attendance/')));
+assert.ok(firstInventory.records.some(r=>r.path.includes('/teacher_assessment_drafts/')));
+assert.ok(reads.includes(invRoot+'/subject_attendance/6'),'Missing ancestor must be traversed');
+assert.ok(!reads.some(p=>p.includes('/accounting_')||p.startsWith('schools/300160002/')));
+assert.deepEqual(firstInventory.blockers,[{type:'finance_scope_excluded',collection:'accounting_members'}]);
+assert.equal(firstInventory.writeAuthorized,false);assert.equal(firstInventory.inventoryComplete,false);
+assert.equal(firstInventory.inventoryFingerprint,(await readDeleteInventory(invArgs)).inventoryFingerprint);
+invVersions.set(invRoot+'/students/s1',2);
+assert.notEqual(firstInventory.inventoryFingerprint,(await readDeleteInventory(invArgs)).inventoryFingerprint);
+await assert.rejects(readDeleteInventory({...invArgs,maxDocuments:1}),/read budget/);
+const adminPath=invRoot+'/members/'+invUid;
+invDocs.set(adminPath,{...invDocs.get(adminPath),role:'viewer'});
+await assert.rejects(readDeleteInventory(invArgs),/Active School Admin/);
+invDocs.set(adminPath,{schoolId,uid:invUid,role:'school_admin',active:true});
+invDocs.set(invRoot+'/mystery_records/unknown',{schoolId});
+const withUnknown=await readDeleteInventory(invArgs);
+assert.ok(withUnknown.blockers.some(b=>b.type==='unreviewed_collection'));
+assert.ok(!reads.includes(invRoot+'/mystery_records/unknown'));
+console.log('PASS nested Admin-only deletion inventory: missing ancestors, version fingerprints, unknown collections, finance exclusion, quotas and foreign tenant guard');
