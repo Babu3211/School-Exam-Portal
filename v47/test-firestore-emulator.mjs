@@ -1,3 +1,4 @@
+import {buildAssessmentSettingsRevisionMutations} from '../src/v47/assessment-settings-revision-mutations.mjs';
 import {buildSubjectCascadeMutations,buildMemberCascadeMutations} from '../src/v47/subject-member-cascade-mutations.mjs';
 import {buildStudentCascadeMutations} from '../src/v47/student-cascade-mutations.mjs';
 import assert from 'node:assert/strict';
@@ -953,6 +954,48 @@ try{
    for(const r of remaining.filter(r=>!memberBatch.mutations.some(m=>m.path===r.path)))assert.deepEqual((await getDoc(at(r.path))).data(),r.data);
    assert.deepEqual((await getDoc(at(foreignPath))).data(),foreignData);
    console.log('PASS synthetic permanent subject and role deletion: unrelated science marks and foreign membership unchanged; no global Auth deletion.');
+  });
+ }
+
+ // Isolated settings correction: stored marks must remain identical.
+ {
+  const sid='77889911',classId='6',subjectId='math',examId='1st',settingsId='6_math_1st',root='schools/'+sid+'/';
+  const record=(path,data)=>({path:root+path,data:{schoolId:sid,...data}});
+  const components=[{key:'theory',name:'Theory',fullMarks:50}];
+  const settings={id:settingsId,schoolId:sid,classId,subjectId,examId,active:true,components};
+  const entries=[{studentId:'ram',isAbsent:false,values:{theory:35},totalObtained:35},{studentId:'sita',isAbsent:true,values:null,totalObtained:0}];
+  const common={schoolId:sid,classId,subjectId,examId,settingsId,state:'draft',entries,rosterCount:2,revision:1,updatedAt:serverTimestamp()};
+  const fixtures=[
+   record('subjects/math',{class:classId,active:true}),
+   record('mark_settings/'+settingsId,settings),
+   record('class_mark_drafts/'+settingsId,{...common,format:'smss-v47-complete-class-draft-v1',updatedBy:'admin'}),
+   record('teacher_mark_drafts/teacher/class_drafts/'+settingsId,{...common,format:'smss-v47-teacher-class-draft-v1',updatedBy:'teacher'})
+  ];
+  await env.withSecurityRulesDisabled(async ctx=>{
+   const f=ctx.firestore(),at=path=>doc(f,path);
+   for(const fixture of fixtures)await setDoc(at(fixture.path),fixture.data);
+   const read=()=>Promise.all(fixtures.map(async fixture=>({path:fixture.path,data:(await getDoc(at(fixture.path))).data()})));
+   const reviewed=await read(),args={schoolId:sid,classId,subjectId,examId,expected:settings,components:[{...components[0],fullMarks:60}],records:reviewed,confirmation:'UPDATE SETTINGS '+sid+'/'+settingsId};
+   assert.throws(()=>buildAssessmentSettingsRevisionMutations({...args,confirmation:'Cancel'}),/confirmation/);
+   assert.throws(()=>buildAssessmentSettingsRevisionMutations({...args,components:[{...components[0],fullMarks:30}]}),/incomplete|exceeds/);
+   assert.throws(()=>buildAssessmentSettingsRevisionMutations({...args,components:[{...components[0],name:'Different component'}]}),/component identity/);
+   assert.throws(()=>buildAssessmentSettingsRevisionMutations({...args,records:[...reviewed,record('official_read_views/fixture',{classId,subjectId,examId,entries})]}),/Published/);
+   assert.throws(()=>buildAssessmentSettingsRevisionMutations({...args,expected:{...settings,components:[{...components[0],fullMarks:40}]}}),/Settings changed/);
+   const prepared=buildAssessmentSettingsRevisionMutations(args);
+   assert.equal(prepared.mutations.length,3);assert.equal(prepared.writeAuthorized,false);
+   assert.deepEqual(await read(),reviewed);
+   await runTransaction(f,async tx=>{
+    const current=await Promise.all(fixtures.map(r=>tx.get(at(r.path))));
+    const records=current.map((snap,i)=>({path:fixtures[i].path,data:snap.data()}));
+    assert.deepEqual(records,reviewed);
+    const batch=buildAssessmentSettingsRevisionMutations({...args,records});
+    for(const m of batch.mutations)tx.set(at(m.path),m.data);
+   });
+   const after=await read();
+   assert.equal(after[1].data.components[0].fullMarks,60);
+   for(const row of after.slice(2)){assert.deepEqual(row.data.entries,entries);assert.equal(row.data.revision,2);}
+   assert.deepEqual(after[0],reviewed[0]);
+   console.log('PASS synthetic Settings Update: full marks corrected; existing obtained marks unchanged, new draft revisions, lower invalid limit and publication blocked');
   });
  }
  console.log('V47 Firestore emulator: staging plus official publication pointer/header/audit are server-only for all browser roles');
