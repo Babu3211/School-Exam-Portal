@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smss-pwa-v46-iemis-form-first-10106';
+const CACHE_NAME = 'smss-pwa-v46-iemis-retained-session-10107';
 const APP_SHELL = [
   './iemis-direct-attendance.js?v=20261208-mobile-calendar',
   './iemis-direct-saved-marks.js?v=20261208-mobile-calendar',
@@ -7,7 +7,7 @@ const APP_SHELL = [
   './iemis-inline-importer.js',
   './mobile-iemis-connector/preview.mjs',
   './mobile-iemis-connector/mobile-fill-handoff.mjs',
-  './mobile-iemis-connector/capture-review.mjs?v=6',
+  './mobile-iemis-connector/capture-review.mjs?v=7',
   './mobile-iemis-connector/manual-workbook.mjs?v=12',
   './mobile-iemis-connector/portal-session.mjs?v=1',
   './mobile-iemis-connector/portal-entry.mjs?v=18',

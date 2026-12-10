@@ -37,7 +37,7 @@ if(phase==='configure'){
  let xml=readFileSync(manifest,'utf8');
  if(!xml.includes('np.smss.iemis.mobile.IemisBrowserActivity')){
   if(!xml.includes('</application>'))throw Error('Invalid generated manifest');
-  xml=xml.replace('</application>','<activity android:name="np.smss.iemis.mobile.IemisBrowserActivity" android:exported="false" />\n    </application>');
+  xml=xml.replace('</application>','<activity android:name="np.smss.iemis.mobile.IemisBrowserActivity" android:exported="false" android:taskAffinity="com.smss.examportal.iemis" android:excludeFromRecents="true" />\n    </application>');
   writeFileSync(manifest,xml);
  }
  const gradle=resolve(here,'android/app/build.gradle');
