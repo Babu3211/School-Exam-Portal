@@ -10,8 +10,8 @@ const require=createRequire(import.meta.url),ExcelJS=require('exceljs'),T=global
 const tools={T,ExcelJS,fillTarget,fillSource,fillChanges};
 const bundle=n=>readFileSync(new URL('./bundles/'+n+'.js',import.meta.url),'utf8');
 const header=`<input disabled value="999990001 | Fictional School"><select id="ddlYear"><option>2083</option></select><select id="ddlClass"><option>3</option></select><select id="ddlTerm"><option>First Term</option></select><select id="ddlSections"><option>All</option></select><button id="load">Load</button><button id="save">Save</button>`;
-function setup(mode,body){
- const dom=new JSDOM('<!doctype html><body>'+header+body+'</body>',{url:'https://emis.cehrd.gov.np/'+(mode==='attendance'?'student-records/student-attendance':'result-processing/result-entry'),runScripts:'outside-only',pretendToBeVisual:true});
+function setup(mode,body,year='2083'){
+ const dom=new JSDOM('<!doctype html><body>' +header.replace('<option>2083</option>','<option>'+year+'</option>')+body+'</body>',{url:'https://emis.cehrd.gov.np/'+(mode==='attendance'?'student-records/student-attendance':'result-processing/result-entry'),runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,d=w.document;
  Object.defineProperty(w.HTMLElement.prototype,'innerText',{get(){return this.textContent;}});
  w.HTMLElement.prototype.getBoundingClientRect=()=>({height:20});
@@ -57,9 +57,17 @@ await assert.rejects(()=>prepareExcel({...opts,grid:{...marks.grid,loadVerified:
 assert.notEqual(workbookDigest(markBytes),workbookDigest(changed));
 const filled=await marks.writer(marks.proof,{handoff:prepared.handoff,source:prepared.source,confirmed:true},()=>true);
 assert.equal(filled.filled,true);assert.equal(filled.saved,false);assert.equal(marks.d.querySelector('#nepali').value,'0');assert.equal(marks.d.querySelector('#english').value,'17');assert.equal(marks.saves(),0);
-marks.close();
-const att=setup('attendance',`<select id="ddlMonth"><option>All</option></select><table><thead><tr><th>S.N</th><th>Student Name</th><th>ID</th><th>Baisakh Attendance</th><th>Jestha Attendance</th><th>Day Meal Attendance</th></tr></thead><tbody><tr><td>1</td><td>Fictional One</td><td>111</td><td><input id="first" type="number" max="31" value="12"></td><td><input id="second" type="number" max="31" value="15"></td><td><input id="meal" type="number" max="31" value="8"></td></tr><tr><td>2</td><td>Fictional Two</td><td>222</td><td><input id="first2" type="number" max="31" value="4"></td><td><input id="second2" type="number" max="31" value="6"></td><td><input id="meal2" type="number" max="31" value="5"></td></tr></tbody></table>`);
-assert.equal(att.grid.columns.length,2);
+const historical=setup('marks',marks.d.querySelector('table').outerHTML,'2082');
+assert.equal(historical.grid.context.year,'2082');
+const historicalExcel=await exportSample({...tools,grid:historical.grid,selection:nepali});
+assert.equal((await T.workbookData(ExcelJS,historicalExcel)).context.year,'2082');
+const historicalEdited=await edit(historicalExcel,(_b,s)=>{s.getCell('H3').value=11;});
+const historicalReview=await prepareExcel({...opts,grid:historical.grid,bytes:historicalEdited});
+await assert.rejects(()=>prepareExcel({...opts,grid:historical.grid,bytes:changed}),/Academic Year/);
+const historicalFill=await historical.writer(historical.proof,{handoff:historicalReview.handoff,source:historicalReview.source,confirmed:true},()=>true);
+assert.equal(historicalFill.filled,true);assert.equal(historical.d.querySelector('#nepali').value,'11');assert.equal(historical.saves(),0);historical.close();marks.close();
+const att=setup('attendance',`<select id="ddlMonth"><option>All</option></select><table><thead><tr><th>S.N</th><th>Student Name</th><th>ID</th><th>Baisakh Attendance</th><th>Jestha Attendance</th><th>Day Meal Attendance</th></tr></thead><tbody><tr><td>1</td><td>Fictional One</td><td>111</td><td><input id="first" type="number" max="31" value="12"></td><td><input id="second" type="number" max="31" value="15"></td><td><input id="meal" type="number" max="31" value="8"></td></tr><tr><td>2</td><td>Fictional Two</td><td>222</td><td><input id="first2" type="number" max="31" value="4"></td><td><input id="second2" type="number" max="31" value="6"></td><td><input id="meal2" type="number" max="31" value="5"></td></tr></tbody></table>`,'2084');
+assert.equal(att.grid.context.year,'2084');assert.equal(att.grid.columns.length,2);
 const all=await exportSample({...tools,grid:att.grid,selection:''});assert.equal((await T.workbookData(ExcelJS,all)).columns.length,2);
 const month=await exportSample({...tools,grid:att.grid,selection:'2'});assert.equal((await T.workbookData(ExcelJS,month)).columns.length,1);
 const revised=await edit(month,(_b,s)=>{s.getCell('E3').value=0;s.getCell('E4').value='';});
