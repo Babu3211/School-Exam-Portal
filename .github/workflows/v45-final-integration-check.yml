@@ -396,6 +396,15 @@ jobs:
             for path,blob in [[".github/workflows/v46-production-release.yml","d77706581ed651a3e44160d2b6c8ea41c245a349"],[".github/workflows/v46-public-android-10106.yml","0e809f7b97ba4b105b60d23c468ef4fcae16dfe6"]]:
               assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Reviewed release workflow drift'
             allowed=expected
+          # Native 10107 retained session and Load recovery: reviewed files only.
+          if os.environ.get('GITHUB_HEAD_REF')=='fix/v46-native-load-recovery-10107':
+            reviewed=[[".github/workflows/v46-native-load-recovery-candidate.yml","e96669e91fde4ee5e98f59986b74fbf34c9753b3"],["mobile-iemis-connector/android/SmssIemisBrowserPlugin.java","e451a1dbe095b76e5b97b8a66fc6b375c3770701"],["mobile-iemis-connector/android/IemisBrowserActivity.java","11b38e4d399d9aca9832b8ddd82de95a1908c2b1"],["mobile-iemis-connector/android/ConnectorBrowser.java","1f6235945f190eb3ed6ac6444f1c0664bbbc3e8f"],["mobile-iemis-connector/android/patch-preview.mjs","d082801233f78abede98a44023c12934ba0a9820"],["mobile-iemis-connector/dom-load-observer.mjs","4c0cc3ff85936bdf9c4aeec206f64c99d4a59d1b"],["mobile-iemis-connector/build-reader.mjs","d19ee6fccae0ee53ef817afcd364a551d34e319e"],["mobile-iemis-connector/capture-review.mjs","3b301e2be3ed5bbfa90967a88453eae9ba37f60d"],["index.html","0ee9cc62724e6f8b488f66bf3bc4b5569825d975"],["sw.js","ae61859794c639b0288f3b588aca34b9a911cee8"],["scripts/test-v46-native-marks-workspace.mjs","526a5c39926ec30bb2e53b7188846ab229e66e5a"]]
+            expected={p[0] for p in reviewed}|{'.github/workflows/v45-final-integration-check.yml'}
+            assert changed==expected, 'Unexpected retained-session candidate scope'
+            assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='c03f926ecfe6860eff264bf19abda42a0bcc425b', 'Source drift; re-review required'
+            for path, blob in reviewed:
+              assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Retained-session source drift: '+path
+            allowed=expected
           unexpected=changed-allowed
           assert not unexpected, f'Unexpected changes to protected V44/IEMIS files: {sorted(unexpected)}'
           print('Approved dashboard and IEMIS source files remain protected.')
