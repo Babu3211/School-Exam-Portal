@@ -146,7 +146,18 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          cat > "$RUNNER_TEMP/central-mirror.gradle" <<'GRADLE'
+          gradle.beforeProject { project ->
+              [project.buildscript.repositories, project.repositories].each { repositories ->
+                  repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).all { repository ->
+                      if (repository.url?.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
+                          repository.url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+                      }
+                  }
+              }
+          }
+          GRADLE
+          ./gradlew assembleRelease --no-daemon --init-script "$RUNNER_TEMP/central-mirror.gradle"
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk"
           for name in reader observer writer refresh subject-scope attendance-observer attendance-compare mark-review official-layout official-scroll manual-edit own-scroll auto-scroll; do
             unzip -p "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk" "assets/smss-iemis-$name.js" | cmp - "app/src/main/assets/smss-iemis-$name.js"
