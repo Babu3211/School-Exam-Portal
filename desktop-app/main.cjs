@@ -6,19 +6,20 @@ const {pathToFileURL}=require('node:url');
 const {randomUUID}=require('node:crypto');
 const {readSelectedSubject}=require('./subject-scope.cjs');
 const {attendancePeriods,verifyAttendanceCalendar}=require('./attendance-period.cjs');
+const {exportSample,prepareExcel,workbookDigest}=require('./excel-workspace.cjs');
 const PORTAL='https://exam-portal-smss-95016.web.app',IEMIS='https://emis.cehrd.gov.np';
 const SHELL=pathToFileURL(join(__dirname,'shell.html')).href;
 const MAX=240000,WORLD=1707;
 const bundle=name=>readFileSync(join(__dirname,'bundles',name+'.js'),'utf8').trim();
 const scripts={reader:bundle('reader'),observer:bundle('observer'),writer:bundle('writer'),refresh:bundle('refresh'),attendanceWriter:bundle('attendance-writer')};
-let win,sites={},view='portal',busy=false,grid=null,review=null,handoff=null,owner=null,iemisOpened=false,reviewedSubject='',reviewedTerm='',message='SMSS Admin Login गर्नुहोस्।',epoch=0;
+let win,sites={},view='portal',busy=false,grid=null,review=null,handoff=null,owner=null,iemisOpened=false,reviewedSubject='',reviewedTerm='',excelReview=null,message='SMSS Admin Login गर्नुहोस्।',epoch=0;
 const observerKey='__smssDesktopObserver_'+randomUUID().replaceAll('-','');
 const q=JSON.stringify;
 const same=(a,b)=>!!a?.id&&a.id===b?.id&&a.schoolCode===b.schoolCode&&a.year==='2083'&&b.year==='2083'&&a.admin===true&&b.admin===true&&a.active===true&&b.active===true;
 function allowed(site,url){try{const u=new URL(url);return u.origin===site.origin&&u.protocol==='https:'&&!u.username&&!u.password;}catch{return false;}}
 function bounded(v){const s=q(v);if(typeof s!=='string'||Buffer.byteLength(s)>MAX)throw Error('Response too large');return JSON.parse(s);}
-function clear(){grid=review=handoff=owner=null;reviewedSubject=reviewedTerm='';epoch++;}
-function discardReview(){review=handoff=null;reviewedSubject=reviewedTerm='';epoch++;}
+function clear(){grid=review=handoff=owner=null;reviewedSubject=reviewedTerm='';excelReview=null;epoch++;}
+function discardReview(){review=handoff=null;reviewedSubject=reviewedTerm='';excelReview=null;epoch++;}
 function snapshot(site){const w=site.w;const url=w.getURL();if(!site.ready||w.isDestroyed()||!allowed(site,url))throw Error('सही वेबसाइट तयार छैन।');return {generation:site.generation,url};}
 function check(site,before){const now=snapshot(site);if(now.generation!==before.generation||now.url!==before.url)throw Error('Page changed; read again.');}
 async function evaluate(site,code,isolated=false){
@@ -39,7 +40,7 @@ async function capture(school,requireLoad=false){
  await arm();
  return iemisEval('const o=globalThis['+q(observerKey)+'];let proof;try{proof=o.confirm();}catch(e){if('+q(requireLoad)+')throw e;proof=o.visibleSnapshot('+q(school)+');}if(proof.context.schoolCode!=='+q(school)+')throw Error("School mismatch");const g=('+scripts.reader+')(proof,!proof.loadConfirmed);return {...g,loadVerified:proof.loadConfirmed===true};');
 }
-function state(){return {view,busy,message,scope:grid?[grid.context.schoolCode,grid.context.year,'Class '+grid.context.className,grid.context.term,grid.context.section].join(' · '):'',mode:grid?.mode||'',nativeExamTerm:grid?.context?.nativeExamTerm||'',months:grid?.mode==='attendance'?attendancePeriods(grid).options:[],subjects:grid?.mode==='marks'?[...new Set(grid.columns.map(c=>c.subject))]:[],reviewedSubject,reviewedTerm,hasGrid:!!grid,hasReview:!!review,canFill:!!handoff&&grid?.loadVerified===true,snapshot:view==='review'&&grid?{mode:grid.mode,context:grid.context,columns:grid.columns,rows:grid.rows,loadVerified:grid.loadVerified===true}:null,review:view==='review'?review:null};}
+function state(){return {view,busy,message,scope:grid?[grid.context.schoolCode,grid.context.year,'Class '+grid.context.className,grid.context.term,grid.context.section].join(' · '):'',mode:grid?.mode||'',nativeExamTerm:grid?.context?.nativeExamTerm||'',months:grid?.mode==='attendance'?attendancePeriods(grid).options:[],subjects:grid?.mode==='marks'?[...new Set(grid.columns.map(c=>c.subject))]:[],reviewedSubject,reviewedTerm,hasGrid:!!grid,canUpload:!!grid?.loadVerified,hasReview:!!review,canFill:!!handoff&&grid?.loadVerified===true,snapshot:view==='review'&&grid?{mode:grid.mode,context:grid.context,columns:grid.columns,rows:grid.rows,loadVerified:grid.loadVerified===true}:null,review:view==='review'?review:null};}
 function publish(){if(win&&!win.isDestroyed())win.webContents.send('smss:desktop:status',state());}
 function layout(){
  if(!win||win.isDestroyed())return;
@@ -99,14 +100,53 @@ async function fetch(overwrite,subject,attendanceTerm){
  review=data.result;handoff=g.loadVerified===true?data.handoff:null;reviewedSubject=subject;reviewedTerm=g.mode==='attendance'?(g.context.nativeExamTerm||attendanceTerm):'';
  message=g.mode==='attendance'?'Attendance comparison तयार भयो। उपस्थित दिन जाँचेर Fill गर्नुहोस्।':(subject||'All selected subjects')+' · SMSS saved marks comparison तयार भयो। परिवर्तन जाँच्नुहोस्।';show('review');
 }
+async function excelTools(){
+ require('./bundles/transfer.cjs');
+ const h=await import('./bundles/fill-handoff.mjs');
+ return {T:globalThis.SmssIemisTransfer,ExcelJS:require('exceljs'),fillTarget:h.fillTarget,fillSource:h.fillSource,fillChanges:h.fillChanges};
+}
+async function readExcelFile(path){
+ const {open}=require('node:fs/promises'),handle=await open(path,'r');
+ try{const stat=await handle.stat();if(!stat.isFile()||stat.size<=0||stat.size>5*1024*1024)throw Error('XLSX file must be under 5 MB');const data=Buffer.alloc(stat.size+1);const {bytesRead}=await handle.read(data,0,data.length,0);if(bytesRead!==stat.size)throw Error('Excel file changed; reopen');return data.subarray(0,bytesRead);}finally{await handle.close();}
+}
+async function assertExcelScope(g,s,start,write=false){
+ if(start!==epoch||!same(s,await portalSession())||q(await capture(s.schoolCode,write||g.loadVerified===true))!==q(g))throw Error('IEMIS form or login changed; Read again');
+}
+async function downloadExcel(subject,blank){
+ if(!grid||!owner)throw Error('Read IEMIS first');
+ const g=grid,s=owner,start=epoch;
+ await assertExcelScope(g,s,start);
+ const bytes=await exportSample({...await excelTools(),grid:g,selection:subject,blank});
+ const clean=v=>String(v).replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,50);
+ const path=await dialog.showSaveDialog(win,{title:'Save IEMIS Excel sample',defaultPath:['IEMIS',g.mode,g.context.year,'Class-'+clean(g.context.className),clean(subject||'All'),blank?'Blank':'Data'].join('-')+'.xlsx',filters:[{name:'Excel Workbook',extensions:['xlsx']}]});
+ if(path.canceled||!path.filePath)return;
+ if(!/\.xlsx$/i.test(path.filePath))throw Error('Use .xlsx file');
+ await assertExcelScope(g,s,start);
+ await require('node:fs/promises').writeFile(path.filePath,bytes);
+ message='Excel sample डाउनलोड भयो। Context, headings र Student ID नबदल्नुहोस्।';
+}
+async function uploadExcel(overwrite,subject,attendanceTerm){
+ if(!grid?.loadVerified||!owner)throw Error('Verified IEMIS Load required');
+ discardReview();const g=grid,s=owner,start=epoch;
+ await assertExcelScope(g,s,start,true);
+ const path=await dialog.showOpenDialog(win,{title:'Upload edited IEMIS Excel',properties:['openFile'],filters:[{name:'Excel Workbook',extensions:['xlsx']}]});
+ if(path.canceled||!path.filePaths?.length){message='Excel upload रद्द भयो।';return;}
+ const file=path.filePaths[0];if(!/\.xlsx$/i.test(file))throw Error('Only .xlsx supported');
+ const bytes=await readExcelFile(file);
+ const data=await prepareExcel({...await excelTools(),grid:g,selection:subject,examTerm:attendanceTerm,overwrite,bytes});
+ await assertExcelScope(g,s,start,true);
+ review=data.result;handoff=data.handoff;reviewedSubject=subject;reviewedTerm=g.mode==='attendance'?(g.context.nativeExamTerm||attendanceTerm):'';
+ excelReview={file,hash:workbookDigest(bytes),source:data.source};
+ message='Excel preview तयार भयो। '+review.changes.length+' परिवर्तन जाँच्नुहोस्। Save स्वतः हुँदैन।';show('review');
+}
 async function fill(overwrite,subject,attendanceTerm){
  if(!handoff||!review||!owner||!grid||!grid.loadVerified||view!=='review'||handoff.overwrite!==overwrite||reviewedSubject!==subject||grid.mode==='attendance'&&reviewedTerm!==(grid.context.nativeExamTerm||attendanceTerm))throw Error('Verified review required');
- const s=owner,h=handoff,g=grid,start=epoch;
- const d=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Fill form only'],defaultId:0,cancelId:0,message:review.changes.length+' field IEMIS form मा भर्ने?',detail:'विद्यालय, कक्षा, Term र समीक्षा गरिएको अङ्क मिलेको हुनुपर्छ। IEMIS Save स्वतः हुँदैन।'});
+ const s=owner,h=handoff,g=grid,start=epoch,manual=excelReview;
+ const d=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Fill form only'],defaultId:0,cancelId:0,message:review.changes.length+' field IEMIS form मा भर्ने?',detail:(manual?'Source: manually edited Excel (not SMSS saved data). ':'Source: saved SMSS data. ')+'विद्यालय, कक्षा, Term र समीक्षा गरिएको मान मिलेको हुनुपर्छ। IEMIS Save स्वतः हुँदैन।'});
  if(d.response!==1)return;
  try{
   if(start!==epoch||!same(s,await portalSession())||q(await capture(s.schoolCode,true))!==q(g))throw Error('Review changed');
-  const packet=g.mode==='attendance'?await (async()=>{const fresh=await attendanceReview(g,s,reviewedTerm,overwrite,subject);if(q(fresh.handoff)!==q(h))throw Error('Attendance source or calendar changed');return {handoff:h,source:fresh.source,confirmed:true};})():await portalEval('const h='+q(h)+',s='+q(s)+',subject='+q(subject)+';const verify=async()=>{const now=await globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__();if(!now||now.id!==s.id||now.schoolCode!==s.schoolCode||now.year!=="2083"||now.admin!==true||now.active!==true)throw Error("Admin session changed");};await verify();const r=await ('+readSelectedSubject.toString()+')(h.request,subject,x=>globalThis.__SMSS_IEMIS_READ_SAVED_V1__(x));await verify();return {handoff:h,source:r.grid,confirmed:true};');
+  const packet=manual?await (async()=>{const bytes=await readExcelFile(manual.file);if(workbookDigest(bytes)!==manual.hash||manual.hash!==h.workbookHash)throw Error('Excel file changed; upload again');const fresh=await prepareExcel({...await excelTools(),grid:g,selection:subject,examTerm:attendanceTerm,overwrite,bytes});if(q(fresh.handoff)!==q(h)||q(fresh.source)!==q(manual.source))throw Error('Excel review changed');return {handoff:h,source:fresh.source,confirmed:true};})():g.mode==='attendance'?await (async()=>{const fresh=await attendanceReview(g,s,reviewedTerm,overwrite,subject);if(q(fresh.handoff)!==q(h))throw Error('Attendance source or calendar changed');return {handoff:h,source:fresh.source,confirmed:true};})():await portalEval('const h='+q(h)+',s='+q(s)+',subject='+q(subject)+';const verify=async()=>{const now=await globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__();if(!now||now.id!==s.id||now.schoolCode!==s.schoolCode||now.year!=="2083"||now.admin!==true||now.active!==true)throw Error("Admin session changed");};await verify();const r=await ('+readSelectedSubject.toString()+')(h.request,subject,x=>globalThis.__SMSS_IEMIS_READ_SAVED_V1__(x));await verify();return {handoff:h,source:r.grid,confirmed:true};');
   if(start!==epoch||!same(s,await portalSession())||q(await capture(s.schoolCode,true))!==q(g))throw Error('Review changed');
   // The writer verifies all three hashes again and never invokes Save.
   show('iemis');
@@ -119,7 +159,7 @@ ipcMain.handle('smss:desktop:command',async(event,action,overwrite=false,subject
  if(!win||event.sender!==win.webContents||event.senderFrame?.url!==SHELL)throw Error('Untrusted command');
  if(action==='status')return state();
  if(busy)return state();
- if(!['portal','iemis','read','load','fetch','review','fill','clear','invalidate'].includes(action)||typeof overwrite!=='boolean'||typeof subject!=='string'||subject.length>200||!['','first','second','third','final'].includes(attendanceTerm))throw Error('Invalid command');
+ if(!['portal','iemis','read','load','fetch','review','fill','clear','invalidate','sample','blankSample','upload'].includes(action)||typeof overwrite!=='boolean'||typeof subject!=='string'||subject.length>200||!['','first','second','third','final'].includes(attendanceTerm))throw Error('Invalid command');
  busy=true;publish();
  try{
   switch(action){
@@ -128,6 +168,9 @@ ipcMain.handle('smss:desktop:command',async(event,action,overwrite=false,subject
    case 'read':await read(false);break;
    case 'load':await read(true);break;
    case 'fetch':await fetch(overwrite,subject,attendanceTerm);break;
+   case 'sample':await downloadExcel(subject,false);break;
+   case 'blankSample':await downloadExcel(subject,true);break;
+   case 'upload':await uploadExcel(overwrite,subject,attendanceTerm);break;
    case 'review':if(grid)show('review');break;
    case 'fill':await fill(overwrite,subject,attendanceTerm);break;
    case 'clear':clear();message='Importer Data खाली भयो। IEMIS/SMSS का वास्तविक अङ्क र Login यथावत् छन्। पुनः Read IEMIS गर्नुहोस्।';show('review');break;
