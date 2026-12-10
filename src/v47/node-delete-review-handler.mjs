@@ -29,9 +29,10 @@ export function createV47NodeDeleteReviewHandler({auth,firestore,deleteReviewEna
   const now=Date.now();while(starts.length&&now-starts[0]>=60000)starts.shift();
   if(running||starts.length>=3){res.setHeader('Retry-After','60');return respond(429,{error:'Review rate limit; try again later'});}
   starts.push(now);running=true;
+  const assertCurrent=()=>{if(req.aborted||res.destroyed)throw Error('Review request cancelled')};
   try{
-   const result=await previewPermanentDelete({auth,firestore,idToken:match[1],schoolId:body.schoolId,kind:body.kind,targetId:body.targetId});
+   const result=await previewPermanentDelete({auth,firestore,idToken:match[1],schoolId:body.schoolId,kind:body.kind,targetId:body.targetId,assertCurrent});
    return respond(200,{result});
-  }catch{return respond(403,{error:'Review unavailable or access denied'});}finally{running=false;}
+  }catch{if(!res.destroyed)return respond(403,{error:'Review unavailable or access denied'});}finally{running=false;}
  };
 }

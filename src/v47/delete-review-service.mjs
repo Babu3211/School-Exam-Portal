@@ -9,10 +9,11 @@ import {buildSubjectCascadeMutations,buildMemberCascadeMutations} from './subjec
 import {validateSchoolId} from '../../v47/school-paths.mjs';
 const safe=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 const kinds={student:'students',subject:'subjects',role:'members',staff:'staff',exam:'exams'};
-export async function previewPermanentDelete({auth,firestore,idToken,schoolId,kind,targetId,maxDocuments=2000}){
+export async function previewPermanentDelete({auth,firestore,idToken,schoolId,kind,targetId,maxDocuments=2000,assertCurrent=()=>{}}){
  validateSchoolId(schoolId);
  if(!Object.hasOwn(kinds,kind)||!safe(targetId))throw Error('Invalid deletion target');
- const inventory=await readDeleteInventory({auth,firestore,idToken,schoolId,maxDocuments});
+ const inventory=await readDeleteInventory({auth,firestore,idToken,schoolId,maxDocuments,assertCurrent});
+ assertCurrent();
  const targetPath='schools/'+schoolId+'/'+kinds[kind]+'/'+targetId;
  const target=inventory.records.find(r=>r.path===targetPath)?.data;
  if(!target)throw Error('Verified target not found');
@@ -39,6 +40,7 @@ export async function previewPermanentDelete({auth,firestore,idToken,schoolId,ki
  if(kind==='role')blockers.push({type:'cross_school_auth_review_required'});
  if(kind==='staff')blockers.push({type:'staff_finance_identity_review_required'});
  const fingerprint=createHash('sha256').update(JSON.stringify([inventory.inventoryFingerprint,kind,targetId,classId])).digest('hex');
+ assertCurrent();
  return {format:'smss-v47-delete-review-v1',schoolId,kind,targetId,classId,
   targetLabel:kind==='role'?target.role:kind==='staff'&&typeof target.nameEnglish==='string'?target.nameEnglish:typeof target.name==='string'?target.name:targetId,
   counts,candidateCounts,blockers,reviewFingerprint:fingerprint,

@@ -28,13 +28,14 @@ const freshAdmin=async({auth,firestore,schoolId,idToken,uid})=>{
  if(!school.exists||!member.exists||s?.id!==schoolId||s.active!==true||m?.schoolId!==schoolId||m.uid!==decoded.uid||m.role!=='school_admin'||m.active!==true)throw Error('Active School Admin required');
  return {uid:decoded.uid,schoolVersion:stamp(school),memberVersion:stamp(member)};
 };
-export async function readDeleteInventory({auth,firestore,schoolId,idToken,maxDocuments=2000}){
+export async function readDeleteInventory({auth,firestore,schoolId,idToken,maxDocuments=2000,assertCurrent=()=>{}}){
  validateSchoolId(schoolId);
  if(typeof auth?.verifyIdToken!=='function'||typeof firestore?.doc!=='function'||typeof idToken!=='string'||!idToken||!Number.isSafeInteger(maxDocuments)||maxDocuments<1||maxDocuments>10000)throw Error('Invalid trusted inventory request');
- const initial=await freshAdmin({auth,firestore,schoolId,idToken});
+ if(typeof assertCurrent!=='function')throw Error('Invalid inventory cancellation guard');
+ assertCurrent();const initial=await freshAdmin({auth,firestore,schoolId,idToken});assertCurrent();
  const root='schools/'+schoolId,records=[],versions=[],blockers=[],visited=new Set(),collections=new Set();
  let documentVisits=0,collectionVisits=0;
- const check=()=>{if(documentVisits>maxDocuments||collectionVisits>maxDocuments*3)throw Error('Inventory exceeds read budget; nothing may be deleted')};
+ const check=()=>{assertCurrent();if(documentVisits>maxDocuments||collectionVisits>maxDocuments*3)throw Error('Inventory exceeds read budget; nothing may be deleted')};
  const collectionAllowed=(path,parent)=>{
   const name=path.split('/').at(-1);
   if(parent===root)return flat.has(name)||nested.has(name);
@@ -43,7 +44,7 @@ export async function readDeleteInventory({auth,firestore,schoolId,idToken,maxDo
  };
  const walk=async(ref)=>{
   if(!ref||typeof ref.listCollections!=='function')throw Error('Trusted nested collection reader required');
-  const children=await ref.listCollections();
+  check();const children=await ref.listCollections();check();
   if(!Array.isArray(children))throw Error('Invalid collection inventory');
   for(const c of children){
    collectionVisits++;check();
@@ -59,14 +60,14 @@ export async function readDeleteInventory({auth,firestore,schoolId,idToken,maxDo
     blockers.push({type:'unreviewed_collection',collection:name});continue;
    }
    if(typeof c.listDocuments!=='function')throw Error('Missing ancestor-safe document listing');
-   const refs=await c.listDocuments();
+   const refs=await c.listDocuments();check();
    if(!Array.isArray(refs)||refs.length>maxDocuments-documentVisits)throw Error('Inventory exceeds read budget; nothing may be deleted');
    for(const d of refs){
     documentVisits++;check();
     const expected=path+'/'+d.id;
     if(!isSegment(d.id)||!samePath(d,expected)||visited.has(expected))throw Error('Invalid or duplicate document scope');
     visited.add(expected);
-    const snap=await d.get();
+    const snap=await d.get();check();
     if(snap.ref?.path!==expected)throw Error('Document scope changed');
     if(snap.exists){
      const data=snap.data();
@@ -81,7 +82,7 @@ export async function readDeleteInventory({auth,firestore,schoolId,idToken,maxDo
  const rootRef=firestore.doc(root);
  if(!samePath(rootRef,root))throw Error('School scope mismatch');
  await walk(rootRef);
- const current=await freshAdmin({auth,firestore,schoolId,idToken,uid:initial.uid});
+ assertCurrent();const current=await freshAdmin({auth,firestore,schoolId,idToken,uid:initial.uid});assertCurrent();
  if(initial.schoolVersion!==current.schoolVersion||initial.memberVersion!==current.memberVersion)throw Error('School or Admin changed during inventory');
  const canonical=JSON.stringify([schoolId,current.uid,current.schoolVersion,current.memberVersion,[...collections].sort(),versions.sort((a,b)=>a[0].localeCompare(b[0]))]);
  return {schoolId,actorUid:current.uid,records,blockers,documentVisits,collectionVisits,

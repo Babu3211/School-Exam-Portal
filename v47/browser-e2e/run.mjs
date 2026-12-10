@@ -3838,12 +3838,14 @@ try{
     assert.equal((await manifest.get()).data().version,2);
     await row.getByRole('button',{name:'Edit',exact:true}).click();
     const guardian=page.locator('[data-edit-student-profile="guardianName"]');
+    await page.locator('[data-edit-student-profile="section"]').fill('B');
     await guardian.fill('Synthetic Guardian');
     assert.equal(await page.locator('#saveStudentEdit').textContent(),'Update');
     page.once('dialog',dialog=>dialog.accept());
     await page.locator('#saveStudentEdit').click();
     await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('विद्यार्थीको विवरण सुरक्षित भयो'));
     assert.equal((await pupil.get()).data().guardianName,'Synthetic Guardian');
+    assert.equal((await pupil.get()).data().section,'B');
     assert.equal((await manifest.get()).data().version,2,'Profile-only update must not change roster version');
     await row.getByRole('button',{name:'Edit',exact:true}).click();
     await pupil.update({rollNo:'9'}); // concurrent synthetic profile change

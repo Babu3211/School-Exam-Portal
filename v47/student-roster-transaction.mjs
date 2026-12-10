@@ -3,7 +3,7 @@
 // explicitly selects its own test collection. No bootstrap or publication.
 import {validateStudent,STUDENT_OPTIONAL_FIELDS} from './student-validation.mjs';
 // Personal profile only; enrollment, external identifiers, class, electives and historical metadata stay pinned.
-export const EDITABLE_STUDENT_PROFILE_FIELDS=Object.freeze(['studentNameNepali','gender','fatherName','motherName','permanentAddress','temporaryAddress','dob','dobAD','motherTongue','disabilityType','guardianName','phone']);
+export const EDITABLE_STUDENT_PROFILE_FIELDS=Object.freeze(['studentNameNepali','gender','fatherName','motherName','section','permanentAddress','temporaryAddress','dob','dobAD','motherTongue','disabilityType','guardianName','phone']);
 import {materializeDisplayRoster} from './display-roster-candidate.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';

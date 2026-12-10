@@ -1,3 +1,4 @@
+import {buildElectiveNameRevision} from '../src/v47/elective-name-revision-mutations.mjs';
 import {executeReviewedSyntheticDelete} from '../src/v47/synthetic-delete-executor.mjs';
 import {buildStaffCascadeMutations,buildExamCascadeMutations} from '../src/v47/staff-exam-cascade-mutations.mjs';
 import {buildSubjectSettingsRevisionMutations} from '../src/v47/subject-settings-revision-mutations.mjs';
@@ -1117,6 +1118,26 @@ try{
    for(const r of fixtures.filter(r=>!batch.mutations.some(m=>m.path===r.path)))assert.deepEqual((await getDoc(at(r.path))).data(),r.data);
   });
   console.log('PASS optional subject permanent-delete rehearsal: selected name link removed, alternate subject and other class preserved, ambiguous names blocked');
+ }
+ // Atomic elective name correction rehearsal with exact preservation checks.
+ {
+  const sid='99223344',root='schools/'+sid+'/';
+  const record=(p,data)=>({path:root+p,data:{schoolId:sid,...data}});
+  const fixtures=[record('subjects/renameopt',{class:'9',name:'Optional I Math',active:true,creditHour:4}),record('students/renameram',{class:'9',name:'Ram',optionalSubject1:'Optional I Math',optionalSubject2:'Optional II Account'}),record('students/renamesita',{class:'9',name:'Sita',optionalSubject1:'Optional I Computer'}),record('marks/renamefixture',{studentId:'renameram',subjectId:'renameopt',class:'9',term:'1st',theory:32,practical:8})];
+  await env.withSecurityRulesDisabled(async ctx=>{
+   const f=ctx.firestore(),at=p=>doc(f,p);
+   for(const r of fixtures)await setDoc(at(r.path),r.data);
+   const args={schoolId:sid,classId:'9',subjectId:'renameopt',expectedName:'Optional I Math',name:'Optional I Mathematics',confirmation:'UPDATE SUBJECT NAME '+sid+'/renameopt'};
+   const batch=buildElectiveNameRevision({...args,records:fixtures});assert.equal(batch.mutations.length,2);
+   await runTransaction(f,async tx=>{
+    const snapshots=await Promise.all(fixtures.map(r=>tx.get(at(r.path))));
+    const records=snapshots.map((s,i)=>({path:fixtures[i].path,data:s.data()}));
+    assert.deepEqual(records,fixtures);
+    for(const m of buildElectiveNameRevision({...args,records}).mutations)tx.set(at(m.path),m.data);
+   });
+   for(const r of fixtures){const changed=batch.mutations.find(m=>m.path===r.path);assert.deepEqual((await getDoc(at(r.path))).data(),changed?.data??r.data);}
+   console.log('PASS atomic elective rename rehearsal: linked student selection updated, other choices and marks unchanged');
+  });
  }
  console.log('V47 Firestore emulator: staging plus official publication pointer/header/audit are server-only for all browser roles');
 }finally{await env.cleanup();}

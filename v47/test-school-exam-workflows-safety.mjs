@@ -142,6 +142,7 @@ assert.equal(firstInventory.inventoryFingerprint,(await readDeleteInventory(invA
 invVersions.set(invRoot+'/students/s1',2);
 assert.notEqual(firstInventory.inventoryFingerprint,(await readDeleteInventory(invArgs)).inventoryFingerprint);
 await assert.rejects(readDeleteInventory({...invArgs,maxDocuments:1}),/read budget/);
+let cancelChecks=0;await assert.rejects(readDeleteInventory({...invArgs,assertCurrent:()=>{if(++cancelChecks>8)throw Error('Review cancelled')}}),/Review cancelled/);
 const adminPath=invRoot+'/members/'+invUid;
 invDocs.set(adminPath,{...invDocs.get(adminPath),role:'viewer'});
 await assert.rejects(readDeleteInventory(invArgs),/Active School Admin/);
@@ -172,11 +173,11 @@ console.log('PASS Admin-only permanent-delete preview: impact counts, no raw rec
 
 import {createV47NodeDeleteReviewHandler} from '../src/v47/node-delete-review-handler.mjs';
 import {Readable} from 'node:stream';
-const requestReview=async({enabled=true,method='POST',token='synthetic-token',body={schoolId,kind:'student',targetId:'s1'},type='application/json',url='/api/v47/delete/review'}={})=>{
+const requestReview=async({enabled=true,method='POST',token='synthetic-token',body={schoolId,kind:'student',targetId:'s1'},type='application/json',url='/api/v47/delete/review',handler=null}={})=>{
  const req=Readable.from([Buffer.from(JSON.stringify(body))]);Object.assign(req,{method,url,headers:{authorization:token?'Bearer '+token:'','content-type':type}});
  const headers={};let payload;
  const res={statusCode:0,setHeader:(k,v)=>headers[k]=v,end:body=>{payload=JSON.parse(body)}};
- await createV47NodeDeleteReviewHandler({auth:invAuth,firestore:invArgs.firestore,deleteReviewEnabled:enabled})(req,res);
+ await (handler??createV47NodeDeleteReviewHandler({auth:invAuth,firestore:invArgs.firestore,deleteReviewEnabled:enabled}))(req,res);
  return {status:res.statusCode,headers,payload};
 };
 const beforeReviewReads=reads.length;
@@ -193,7 +194,10 @@ assert.equal(responseReview.payload.result.writeAuthorized,false);
 assert.equal(responseReview.payload.result.targetLabel,'Synthetic student');
 assert.ok(!Object.hasOwn(responseReview.payload.result,'records'));
 assert.equal((await requestReview({url:'/api/v47/delete/execute'})).status,404);
-console.log('PASS isolated read-only Delete review HTTP adapter: default disabled, bounded request, auth, no-store, no destructive route');
+const limitedHandler=createV47NodeDeleteReviewHandler({auth:invAuth,firestore:invArgs.firestore,deleteReviewEnabled:true});
+for(let i=0;i<3;i++)assert.equal((await requestReview({handler:limitedHandler})).status,200);
+const beforeLimited=reads.length;const limited=await requestReview({handler:limitedHandler});assert.equal(limited.status,429);assert.equal(limited.headers['Retry-After'],'60');assert.equal(reads.length,beforeLimited);
+console.log('PASS isolated read-only Delete review HTTP adapter: default disabled, bounded request, auth, no-store, rate limit, no destructive route');
 
 import {planUnpublishedStagingStudentRedaction} from '../src/v47/unpublished-staging-redaction.mjs';
 const stagingId='pub_synthetic_redaction',stagingScope={schoolId,publicationId:stagingId,classId,subjectId,examId,digest:'a'.repeat(64)};
