@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import '../iemis-importer/transfer.js';
-import {mountNativeCaptureReview} from '../mobile-iemis-connector/capture-review.mjs';
+import {mountNativeCaptureReview,prepareWorkspaceReview} from '../mobile-iemis-connector/capture-review.mjs';
 const T=globalThis.SmssIemisTransfer;
 const dom=new JSDOM('<main id="root"></main>',{url:'https://exam-portal-smss-95016.web.app/',pretendToBeVisual:true});
 const env=dom.window,root=env.document.querySelector('#root');
@@ -31,3 +31,25 @@ cls.value='7';cls.onchange();assert.equal(root.querySelector('table'),null);asse
 await btn('Read IEMIS Data').onclick();assert.match(root.textContent,/मिलेन/);assert.equal(root.querySelector('table'),null);assert.equal(fetches,1);
 stop();assert.equal(root.children.length,0);
 console.log('PASS independent IEMIS capture and saved SMSS comparison, class mismatch block, both scroll controls, stale scope reset and unavailable native fill disabled');
+
+const selection={sessionId:owner.id,schoolCode:owner.schoolCode,className:'6',term:'first',overwrite:false};
+let reads=0;
+const readSaved=async req=>{reads++;return {format:'SMSS-IEMIS-DIRECT-1',savedOnly:true,mode:req.mode,examTerm:req.examTerm,grid:{context:req.context,columns,rows:[['1','Fictional Student','12345','S1','7','8']]}};};
+const options={T,grid,selection,session:async()=>owner,readSaved};
+const packet=await prepareWorkspaceReview(options);
+assert.equal(packet.result.changes.length,2);
+assert.equal(packet.result.canWrite,false);
+assert.equal(reads,2);
+assert.match(packet.handoff.targetHash,/^[a-f0-9]{64}$/);
+assert.equal(packet.handoff.request.examTerm,'first');
+await assert.rejects(()=>prepareWorkspaceReview({...options,selection:{...selection,className:'7'}}),/Class mismatch/);
+await assert.rejects(()=>prepareWorkspaceReview({...options,selection:{...selection,term:'second'}}),/मिलेन/);
+await assert.rejects(()=>prepareWorkspaceReview({...options,session:async()=>({...owner,active:false})}),/Admin session changed/);
+assert.equal(reads,2);
+let revision=0;
+await assert.rejects(()=>prepareWorkspaceReview({...options,readSaved:async req=>{
+ const reply=await readSaved(req);
+ if(++revision===2)reply.grid.rows[0][4]='6';
+ return reply;
+}}),/Review changed/);
+console.log('PASS same-activity saved-only review, exact hashed handoff, wrong class/term/session and stale marks rejection');

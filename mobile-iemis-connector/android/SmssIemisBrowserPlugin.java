@@ -25,6 +25,37 @@ public final class SmssIemisBrowserPlugin extends Plugin {
             if(!school.matches("[0-9]{5,20}")||!"2083".equals(context.getString("year"))||!"marks".equals(h.getJSONObject("request").getString("mode"))||id.length()>200||id.isEmpty()||h.toString().length()>48000)throw new IllegalArgumentException();
         }
     }
+    static final class WorkspaceRequest {
+        final String token=UUID.randomUUID().toString(),sessionId,school,className,term;
+        final boolean overwrite;
+        final WeakReference<WebView> portal;
+        WorkspaceRequest(WebView view,String id,String schoolCode,String klass,String exam,boolean replace){
+            if(id==null||id.isEmpty()||id.length()>200||schoolCode==null||!schoolCode.matches("[0-9]{5,20}")||klass==null||!klass.matches("([1-9]|10)")||exam==null||!exam.matches("first|second|third|final"))throw new IllegalArgumentException();
+            portal=new WeakReference<>(view);sessionId=id;school=schoolCode;className=klass;term=exam;overwrite=replace;
+        }
+    }
+    private static WorkspaceRequest pendingWorkspace;
+    static WorkspaceRequest takeWorkspace(String token){
+        WorkspaceRequest r=pendingWorkspace;pendingWorkspace=null;return r!=null&&r.token.equals(token)?r:null;
+    }
+    @PluginMethod public void getWorkspaceCapability(PluginCall call){
+        JSObject r=new JSObject();r.put("enabled",true);r.put("qaOnly",true);call.resolve(r);
+    }
+    @PluginMethod public void openMarksWorkspace(PluginCall call){
+        getActivity().runOnUiThread(()->{
+            WebView portal=getBridge().getWebView();
+            if(portal==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())||pendingWorkspace!=null||pending!=null||!"2083".equals(call.getString("year"))){call.reject("Verified portal and school required");return;}
+            try{
+                pendingWorkspace=new WorkspaceRequest(portal,call.getString("sessionId"),call.getString("schoolCode"),call.getString("className"),call.getString("term"),Boolean.TRUE.equals(call.getBoolean("overwrite",false)));
+                Intent intent=new Intent(getActivity(),IemisBrowserActivity.class);intent.putExtra("workspaceToken",pendingWorkspace.token);
+                startActivityForResult(call,intent,"workspaceResult");
+            }catch(Exception e){pendingWorkspace=null;call.reject("Cannot start marks workspace");}
+        });
+    }
+    @ActivityCallback private void workspaceResult(PluginCall call,ActivityResult result){
+        pendingWorkspace=null;if(call==null)return;
+        JSObject reply=new JSObject();reply.put("closed",true);reply.put("saved",false);call.resolve(reply);
+    }
     private static FillRequest pending;
     static FillRequest takeFill(String token){FillRequest r=pending;pending=null;return r!=null&&r.token.equals(token)?r:null;}
     @PluginMethod public void getFillCapability(PluginCall call){JSObject r=new JSObject();r.put("enabled",true);r.put("qaOnly",true);call.resolve(r);}
