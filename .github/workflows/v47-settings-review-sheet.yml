@@ -13,7 +13,7 @@ jobs:
   review:
     if: github.ref == 'refs/heads/smss-v47-multischool-work'
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,7 +21,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node v47/diagnostics/test-first-term-settings-proposal.mjs
+      - name: Test target-only review classifiers
+        run: |
+          node v47/diagnostics/test-first-term-settings-proposal.mjs
+          node v47/test-staged-school-settings-audit.mjs
+          node v47/diagnostics/test-publication-entry-coverage.mjs
+      - name: Confirm current combined branch
+        run: test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
       - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
       # Re-evaluate the nine observed bilingual labels without changing stored subject names or full marks.
       - name: Produce full class-wise Settings review and unresolved subject details from the same read-only snapshot
@@ -45,5 +51,18 @@ jobs:
         run: |
           node v47/diagnostics/later-term-history-evidence.mjs --self-test
           node v47/diagnostics/later-term-history-evidence.mjs
+
+      - name: Review migrated CDC evidence in V47 only
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: node v47/diagnostics/staged-school-settings-audit.mjs 300160003 --primary-evidence-audit
+      - name: Review configured scope and private draft availability in V47 only
+        env:
+          V47_VERIFY_ORIGINAL_INSTALLATION: 'no'
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: node v47/diagnostics/check-live-publication-entry-coverage.mjs
+      - name: Record independent scope
+        run: |
+          echo 'Target-only evidence, not source parity. Prior V46 preservation run 48496798793 stopped at source school identity with HTTP 429. Do not retry source automatically, infer quota recovery, create Settings, publish marks or clear release gates.' >> "$GITHUB_STEP_SUMMARY"
 
 # Dec 6: produce exact candidate metadata for school review from verified First Term, never auto-create Settings.
