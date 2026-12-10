@@ -820,6 +820,7 @@ try{
   const b={studentId:'sita',isAbsent:false,values:{theory:20},totalObtained:20};
   const settings={id:'6_math_1st',classId,subjectId:'math',examId:'1st',active:true,components:[{key:'theory',name:'Theory',fullMarks:50}]};
   const baseDraft={classId,subjectId:'math',examId:'1st',settingsId:settings.id,state:'draft',entries:[a,b],rosterCount:2,revision:1,updatedAt:serverTimestamp()};
+  const stagingId='pub_delete_fixture',stagingScope={publicationId:stagingId,classId,subjectId:'math',examId:'1st',digest:'a'.repeat(64)};
   const fixtures=[
    record('students/ram',{class:classId,name:'Ram',active:true}),
    record('students/sita',{class:classId,name:'Sita',active:true}),
@@ -833,6 +834,8 @@ try{
    record('certificates/ram_fixture',{studentId}),
    record('subject_assignments/ram:math',{studentId,class:classId,subjectId:'math'}),
    record('subject_attendance/5/subjects/oldmath/days/2026-11-18/students/ram',{studentId,classId:'5',subjectId:'oldmath',date:'2026-11-18',status:'present',revision:1}),
+   record('marks_staging/'+stagingId,{...stagingScope,format:'smss-v47-verified-staging-manifest-v1',state:'staged_verified_not_published',rosterCount:2,batchCount:1,settingsRevision:'synthetic-settings',rosterRevision:'synthetic-roster',verifiedBy:uid,writeAuthorized:false,publicationAllowed:false}),
+   record('marks_staging/'+stagingId+'/batches/b0000',{...stagingScope,format:'smss-v47-staged-page-v1',index:0,count:2,firstStudentId:'ram',lastStudentId:'sita',entries:[a,b]}),
    record('mark_settings/'+settings.id,settings),
    record('class_roster_manifests/6',{classId,version:1,ids:['ram','sita'],names:{ram:'Ram',sita:'Sita'},lastAdded:'ram'}),
    record('class_mark_drafts/'+settings.id,{...baseDraft,format:'smss-v47-complete-class-draft-v1',updatedBy:uid}),
@@ -861,10 +864,12 @@ try{
    const immutable={path:root+'class_mark_draft_reviews/6_math_1st/revisions/r99',data:{schoolId:sid,draft:{entries:[a,b]}}};
    assert.throws(()=>buildStudentCascadeMutations({...args,records:[...reviewed,immutable]}),/Unreviewed/);
    assert.throws(()=>buildStudentCascadeMutations({...args,records:[...reviewed,{path:foreignPath,data:foreignData}]}),/Foreign/);
+   assert.throws(()=>buildStudentCascadeMutations({...args,records:[...reviewed,record('official_marks_publications/'+stagingId,{...stagingScope,state:'committed'})]}),/committed publication/);
+   assert.throws(()=>buildStudentCascadeMutations({...args,records:reviewed.filter(r=>!r.path.endsWith('/batches/b0000'))}),/Unreviewed staging/);
    const prepared=buildStudentCascadeMutations(args);
    assert.equal(prepared.writeAuthorized,false);assert.equal(prepared.inventoryComplete,false);
-   assert.equal(prepared.mutations.filter(m=>m.operation==='delete').length,8);
-   assert.equal(prepared.mutations.filter(m=>m.operation==='replace').length,4);
+   assert.equal(prepared.mutations.filter(m=>m.operation==='delete').length,9);
+   assert.equal(prepared.mutations.filter(m=>m.operation==='replace').length,5);
    assert.deepEqual(await read(),reviewed);
    // Test harness only: transaction reads the entire known synthetic
    // fixture set, rechecks exact prior data, then applies prepared actions.
@@ -903,7 +908,10 @@ try{
    assert.equal(historical.format,'smss-v47-redacted-private-class-review-v1');
    assert.deepEqual(historical.draft.entries,[b]);assert.equal(historical.draft.rosterCount,1);assert.equal(historical.draft.revision,1);
    assert.ok(!JSON.stringify(historical).includes('"ram"'));
-   console.log('PASS synthetic permanent student cascade: eight records physically deleted, four shared records rebuilt including redacted private review, Cancel and stale refused, Sita and other school unchanged. Not production authorization.');
+   assert.equal((await getDoc(ref(f,root+'marks_staging/'+stagingId))).exists(),false);
+   const staged=(await getDoc(ref(f,root+'marks_staging/'+stagingId+'/batches/b0000'))).data();
+   assert.equal(staged.format,'smss-v47-redacted-staged-page-v1');assert.deepEqual(staged.entries,[b]);assert.equal(staged.count,1);
+   console.log('PASS synthetic permanent student cascade: nine records physically deleted, five shared records rebuilt including private review and unpublished staging, Cancel and stale refused, Sita and other school unchanged. Not production authorization.');
   });
  }
 

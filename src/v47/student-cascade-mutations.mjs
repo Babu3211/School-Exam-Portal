@@ -1,3 +1,4 @@
+import {planUnpublishedStagingStudentRedaction} from './unpublished-staging-redaction.mjs';
 import {redactStudentFromHistoricalPrivateReview} from './private-review-redaction.mjs';
 import {isOwnedWorksheet} from './worksheet-cascade-identity.mjs';
 // Candidate server-side transformation, not a production execution API.
@@ -17,8 +18,11 @@ export function buildStudentCascadeMutations({schoolId,studentId,classId,records
  if(confirmation!=='DELETE '+schoolId+'/'+studentId)throw Error('Explicit permanent deletion confirmation required');
  const plan=planStudentCascadeReview({schoolId,studentId,classId,records});
  const byPath=new Map(records.map(r=>[r.path,r.data])),prefix='schools/'+schoolId+'/';
- const mutations=[];
+ const staging=planUnpublishedStagingStudentRedaction({schoolId,studentId,records});
+ const handledStaging=new Set(staging.handledPaths);
+ const mutations=[...staging.mutations];
  for(const row of plan.rows){
+  if(handledStaging.has(row.path))continue;
   const d=byPath.get(row.path),p=row.path.split('/'),c=p[2];
   if(row.action==='student_record'){
    if(p.length!==4||p[3]!==studentId)reject();
