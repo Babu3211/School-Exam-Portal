@@ -35,6 +35,9 @@ public final class SmssIemisBrowserPlugin extends Plugin {
         }
     }
     private static WorkspaceRequest pendingWorkspace;
+    private static WeakReference<IemisBrowserActivity> activeWorkspace=new WeakReference<>(null);
+    static void rememberWorkspace(IemisBrowserActivity a){activeWorkspace=new WeakReference<>(a);}
+    static void forgetWorkspace(IemisBrowserActivity a){if(activeWorkspace.get()==a)activeWorkspace.clear();}
     static WorkspaceRequest takeWorkspace(String token){
         WorkspaceRequest r=pendingWorkspace;pendingWorkspace=null;return r!=null&&r.token.equals(token)?r:null;
     }
@@ -47,8 +50,21 @@ public final class SmssIemisBrowserPlugin extends Plugin {
             if(portal==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())||pendingWorkspace!=null||pending!=null||!"2083".equals(call.getString("year"))){call.reject("Verified portal and school required");return;}
             try{
                 pendingWorkspace=new WorkspaceRequest(portal,call.getString("sessionId"),call.getString("schoolCode"),call.getString("className"),call.getString("term"),Boolean.TRUE.equals(call.getBoolean("overwrite",false)),Boolean.TRUE.equals(call.getBoolean("formFirst",false)));
-                Intent intent=new Intent(getActivity(),IemisBrowserActivity.class);intent.putExtra("workspaceToken",pendingWorkspace.token);
-                startActivityForResult(call,intent,"workspaceResult");
+                Intent intent=new Intent(getActivity(),IemisBrowserActivity.class);
+                if(pendingWorkspace.formFirst){
+                    IemisBrowserActivity old=activeWorkspace.get();
+                    if(old!=null&&!old.isFinishing()&&!old.isDestroyed()){
+                        if(old.matchesWorkspace(pendingWorkspace)){
+                            pendingWorkspace=null;intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+                        }else{old.finish();activeWorkspace.clear();}
+                    }
+                    if(pendingWorkspace!=null)intent.putExtra("workspaceToken",pendingWorkspace.token);
+                    getActivity().startActivity(intent);
+                    JSObject reply=new JSObject();reply.put("closed",false);reply.put("saved",false);call.resolve(reply);
+                }else{
+                    intent.putExtra("workspaceToken",pendingWorkspace.token);
+                    startActivityForResult(call,intent,"workspaceResult");
+                }
             }catch(Exception e){pendingWorkspace=null;call.reject("Cannot start marks workspace");}
         });
     }
