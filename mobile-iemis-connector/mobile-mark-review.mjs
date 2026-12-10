@@ -19,21 +19,21 @@ export async function readMobileMarkReview({T,grid,selection,session,readSaved,g
   const owner=await check(),target=validateTarget(T,structuredClone(grid));
   if(target.mode!=='marks'||target.context.schoolCode!==owner.schoolCode||target.context.year!==owner.year||selection.formFirst!==true&&T.classKey(target.context.className)!==selection.className)throw Error('Form scope changed');
   const request=requestFor(target,selection.formFirst===true?undefined:selection.term),ids=registrationIds(target.rows,'IEMIS');
-  let saved=null;
-  const read=async r=>{if(JSON.stringify(r)!==JSON.stringify(request))throw Error('Source scope changed');const reply=await readSaved(r);await check();const g=sourceGrid(reply,request,ids);
+  let saved=null,sourcePending=false;
+  const read=async r=>{sourcePending=true;if(JSON.stringify(r)!==JSON.stringify(request))throw Error('Source scope changed');const reply=await readSaved(r);await check();const g=sourceGrid(reply,request,ids);
    const names=new Map(target.rows.map(row=>[T.clean(row[2]),T.key(row[1])]));
    if(g.rows.some(row=>names.get(T.clean(row[2]))!==T.key(row[1])))throw Error('Student identity mismatch');
    const targetKeys=new Set(target.columns.map(c=>T.columnKey(c.subject,c.label)));
    if(new Set(g.columns.map(c=>T.columnKey(c.subject,c.label))).size!==g.columns.length||g.columns.some(c=>!targetKeys.has(T.columnKey(c.subject,c.label))))throw Error('Source scope mismatch');
    if(saved&&JSON.stringify(saved)!==JSON.stringify(g))throw Error('Saved marks changed');
-   saved=g;return reply;
+   saved=g;sourcePending=false;return reply;
   };
   try{const packet=await prepareWorkspaceReview({T,grid,selection,session,readSaved:read,guard});await check();return packet;}
   catch(e){
    await check();
    // Never use a snapshot if a later provider/session/identity check failed.
    const code=mobileReviewError(e);
-   if(!saved||!['M05','M06','M09','M10'].includes(code))return {readError:code};
+   if(sourcePending||!saved||!['M05','M06','M09','M10'].includes(code))return {readError:code};
    const byId=new Map(saved.rows.map(r=>[T.clean(r[2]),r])),byColumn=new Map(saved.columns.map(c=>[T.columnKey(c.subject,c.label),c.index]));
    const sourceValues=target.rows.map(row=>target.columns.map(c=>{const r=byId.get(T.clean(row[2])),i=byColumn.get(T.columnKey(c.subject,c.label));return r&&i!==undefined?r[i]??null:null;}));
    return {result:{mode:'marks',context:target.context,columns:target.columns,rows:target.rows,originalRows:target.rows,sourceValues,changes:[],conversions:[],matchedStudents:saved.rows.length,loadVerified:grid.loadVerified===true,canWrite:false},handoff:null,reviewError:code};
