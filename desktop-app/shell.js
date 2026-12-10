@@ -28,7 +28,22 @@ function draw(data){
  }
  container.append(table);
 }
-function update(data){const select=$('subject'),previous=select.value;const subjects=data.subjects||[];if(JSON.stringify(state.subjects||[])!==JSON.stringify(subjects)){select.replaceChildren(new Option('All loaded subjects',''),...subjects.map(s=>new Option(s,s)));select.value=subjects.includes(previous)?previous:'';}select.disabled=data.busy||!data.hasGrid;if(!data.hasGrid){select.value='';$('overwrite').checked=false;}const attendance=data.mode==='attendance',term=$('attendanceTerm');$('subjectLabel').hidden=attendance;$('attendanceTermLabel').hidden=!attendance;if(!attendance)term.value='';else if(data.nativeExamTerm)term.value=data.nativeExamTerm;term.disabled=data.busy||!data.hasGrid||!!data.nativeExamTerm;state=data;for(const a of actions)$(a).disabled=data.busy||(a==='fetch'&&(!data.hasGrid||attendance&&!term.value))||(a==='review'&&!data.hasGrid)||(a==='fill'&&!data.canFill);$('overwrite').disabled=data.busy||!data.hasGrid;draw(data);}
+function update(data){
+ const select=$('subject'),previous=select.value,attendance=data.mode==='attendance',term=$('attendanceTerm');
+ const options=attendance?(data.months||[]):(data.subjects||[]).map(s=>({value:s,label:s}));
+ const oldOptions=state.mode==='attendance'?(state.months||[]):(state.subjects||[]).map(s=>({value:s,label:s}));
+ if(data.mode!==state.mode||JSON.stringify(oldOptions)!==JSON.stringify(options)){
+  select.replaceChildren(new Option(attendance?'All loaded months':'All loaded subjects',''),...options.map(s=>new Option(s.label,s.value)));
+  select.value=data.mode===state.mode&&options.some(s=>s.value===previous)?previous:'';
+ }
+ $('scopeLabel').textContent=attendance?'Month':'Subject';
+ $('subjectLabel').hidden=false;select.disabled=data.busy||!data.hasGrid;
+ if(!data.hasGrid){select.value='';$('overwrite').checked=false;}
+ $('attendanceTermLabel').hidden=!attendance;if(!attendance)term.value='';else if(data.nativeExamTerm)term.value=data.nativeExamTerm;
+ term.disabled=data.busy||!data.hasGrid||!!data.nativeExamTerm;
+ state=data;for(const a of actions)$(a).disabled=data.busy||(a==='fetch'&&(!data.hasGrid||attendance&&!term.value))||(a==='review'&&!data.hasGrid)||(a==='fill'&&!data.canFill);
+ $('overwrite').disabled=data.busy||!data.hasGrid;draw(data);
+}
 for(const a of actions)$(a).onclick=async()=>{try{update(await window.smssDesktop.command(a,$('overwrite').checked,$('subject').value,$('attendanceTerm').value));}catch{$('status').textContent='कार्य पूरा भएन। पुनः जाँच गर्नुहोस्।';}};
 $('attendanceTerm').onchange=$('subject').onchange=$('overwrite').onchange=async()=>{try{update(await window.smssDesktop.command('invalidate'));}catch{}};
 window.smssDesktop.status(update);
