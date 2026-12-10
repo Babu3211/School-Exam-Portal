@@ -1,3 +1,4 @@
+import {setRevisionAction} from './save-control-presentation.mjs';
 import {marksInputSnapshot,guardMarksFilterChange} from './marks-workspace-leave-guard.mjs';
 import {orderV46SubjectRows} from './v46-subject-order.mjs';
 import {readElectiveSubjectRoster,electiveReviewNotice,selectSubjectDraftRoster,subjectDraftLoadedContext,refreshSubjectDraftRoster} from './elective-roster-display.mjs';
@@ -185,13 +186,14 @@ $('loadAttendance').onclick=async()=>{
 
 function clearTeacherDraft(){
  resetLegacyMarks();
- draftEpoch++;draftContext=null;draftInspected=false;draftRecoveryRequired=false;savedFormSnapshot=null;
+ draftEpoch++;draftContext=null;setRevisionAction($('saveTeacherDraft'),null,'assigned subject draft (not published)');draftInspected=false;draftRecoveryRequired=false;savedFormSnapshot=null;
  $('teacherDraftRows').replaceChildren();$('teacherDraftHeader').replaceChildren();
  $('teacherDraftStatus').textContent='';
  $('inspectTeacherDraft').disabled=true;$('saveTeacherDraft').disabled=true;
  $('teacherExcelFile').value='';$('teacherExcelFile').disabled=true;$('teacherExcelImport').disabled=true;$('teacherExcelSample').disabled=true;
 }
 function lockTeacherDraft(value){
+ setRevisionAction($('saveTeacherDraft'),draftContext?.revision,'assigned subject draft (not published)');
  $('teacherDraftArea').hidden=!actor;
  $('draftTerm').disabled=value||!actor;
  $('loadLegacyMarks').disabled=value||!actor||!$('subjectId').value||!['1st','2nd','3rd','final'].includes($('draftTerm').value);
@@ -437,7 +439,7 @@ $('saveTeacherDraft').onclick=async()=>{
   if(epoch!==request||draftEpoch!==current||actor!==selectedActor||
    auth?.currentUser?.uid!==selectedActor.uid)return;
   if(saved.rosterReverified!==true)throw Error('Teacher Draft verification incomplete');
-  c.revision=saved.revision;savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));draftInspected=false;
+  c.revision=saved.revision;setRevisionAction($('saveTeacherDraft'),c.revision,'assigned subject draft (not published)');savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));draftInspected=false;
   $('teacherDraftStatus').textContent=saved.rosterCount+' विद्यार्थीको Teacher Draft Revision '+
    saved.revision+' सुरक्षित र पुनः जाँच भयो। आधिकारिक Marks/Grade अपरिवर्तित छन्।';
   message('Teacher Draft सुरक्षित भयो। फेरि Save गर्नुअघि अंक पुनः Validate गर्नुहोस्।');
