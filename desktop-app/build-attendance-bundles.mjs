@@ -1,4 +1,5 @@
 import {buildReaderSource,buildMarkObserverSource} from '../mobile-iemis-connector/build-reader.mjs';
+import {buildMobileWriterSource} from '../mobile-iemis-connector/build-mobile-writer.mjs';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {attendancePeriods} from './attendance-period.cjs';
 const dir=new URL('./bundles/',import.meta.url);
@@ -16,8 +17,18 @@ observed=exact(observed,"before.mode!=='marks'||JSON.parse(before.scope).schoolC
 // Attendance identity headings must be separated per cell; concatenated
 // textContent can merge Student Name and ID into one word in some DOMs.
 observed=exact(observed,String.raw`/\bID\b/.test(h)`,String.raw`[...(t.tHead?.querySelectorAll('th,td')||first?.cells||[])].some(c=>/^(?:ID|Regd\.?\s*No\.?|Student ID|IEMIS ID)$/i.test(c.textContent.trim()))`);
+// Desktop only: the verified official selection supplies the academic year.
+const validYear=String.raw`!/^(?:20|21)\d{2}$/.test(c.year)`;
+observed=exact(observed,"c.year!=='2083'",validYear);
 writeFileSync(new URL('observer.js',dir),observed+'\n');
-const original=buildReaderSource(),ending=' return data;\n })';
+const original=exact(buildReaderSource(),"c.year!=='2083'",validYear);
+writeFileSync(new URL('reader.js',dir),original+'\n');
+let marksWriter=exact(buildMobileWriterSource(),"c.year!=='2083'",validYear);
+marksWriter=exact(marksWriter,"q.context.year!=='2083'",String.raw`!/^(?:20|21)\d{2}$/.test(q.context.year)`);
+marksWriter=exact(marksWriter,"const h=validateHandoff(packet?.handoff);",`const h=validateHandoff(packet?.handoff);
+ if(h.request.context.year!=='2083'&&(packet?.handoff?.sourceKind!=='excel'||!/^[a-f0-9]{64}$/.test(packet.handoff.workbookHash||'')))throw Error('This year requires reviewed Excel source');`);
+writeFileSync(new URL('writer.js',dir),marksWriter+'\n');
+const ending=' return data;\n })';
 if(!original.endsWith(ending))throw Error('Reader boundary changed');
 const parser=original.slice(0,-ending.length)+' return {data,raw:g,transfer};\n })';
 const helpers=readFileSync(new URL('../mobile-iemis-connector/fill-handoff.mjs',import.meta.url),'utf8').replace(/export /g,'');
@@ -38,11 +49,12 @@ const writer=`(async function(observation,packet,isCurrent){
  const read=()=>parse(observation);
  const before=read(),h=packet?.handoff;
  assert(packet?.confirmed===true&&h?.request?.mode==='attendance'&&typeof h.overwrite==='boolean'&&typeof isCurrent==='function'&&isCurrent(),'Explicit attendance review required');
- assert(observation?.loadConfirmed===true&&before.data.mode==='attendance'&&before.data.context.year==='2083'&&/^Attendance(?:\\s*\\/|$)/i.test(before.data.context.term),'Verified attendance Load required');
+ assert(observation?.loadConfirmed===true&&before.data.mode==='attendance'&&/^(?:20|21)\\d{2}$/.test(before.data.context.year)&&/^Attendance(?:\\s*\\/|$)/i.test(before.data.context.term),'Verified attendance Load required');
  assert(['first','second','third','final'].includes(h.request.examTerm)&&(!before.data.context.nativeExamTerm||before.data.context.nativeExamTerm===h.request.examTerm),'Attendance term mismatch');
  assert(JSON.stringify(h.request.context)===JSON.stringify(fillTarget(before.data).context)&&JSON.stringify(h.request.columns)===JSON.stringify(before.data.columns),'Attendance scope changed');
  const T=before.transfer,source=structuredClone(packet.source),period=(${attendancePeriods.toString()})(before.data,h.monthSelection);
  const manual=h.sourceKind==='excel';
+ assert(manual||before.data.context.year==='2083','This year requires reviewed Excel source');
  assert(JSON.stringify(period.months)===JSON.stringify(h.months)&&/^[a-f0-9]{64}$/.test((manual?h.workbookHash:h.calendarHash)||''),'Attendance month/calendar scope changed');
  assert(source.columns.length===period.columns.length&&source.columns.every((c,i)=>c.index===i+4&&T.subjectKey(c.subject)==='attendance')&&before.data.columns.every(c=>T.subjectKey(c.subject)==='attendance'),'Attendance columns only');
  assert(new Set(source.columns.map(c=>T.columnKey(c.subject,c.label))).size===source.columns.length&&source.columns.every(c=>period.columns.some(x=>T.columnKey(x.subject,x.label)===T.columnKey(c.subject,c.label))),'Attendance columns changed');
