@@ -79,6 +79,7 @@ public final class ConnectorBrowser {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        if(site==Site.IEMIS){s.setSupportZoom(true);s.setBuiltInZoomControls(true);s.setDisplayZoomControls(false);s.setUseWideViewPort(true);}
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
@@ -133,19 +134,30 @@ public final class ConnectorBrowser {
     }
     // Local presentation only: never alter the official inputs, selections,
     // Load, Save, form values, or authenticated session. No remote code.
-    private static final String MARKS_LAYOUT = "function target(){const matches=Array.from(document.querySelectorAll('table')).filter(t=>{const h=t.tHead?.textContent||Array.from(t.querySelectorAll('th')).map(x=>x.textContent).join(' ');return t.getBoundingClientRect().height>0&&/Student Name/i.test(h)&&/Regd\\.?\\s*No\\.?/i.test(h)});return matches.length===1?matches[0]:null;}function fit(){if(Array.from(document.querySelectorAll('input[type=password]')).some(e=>e.getBoundingClientRect().height))return null;const t=target(),p=t?.parentElement;if(!p||p===document.body||p===document.documentElement)return null;const width=Math.max(1,document.documentElement.clientWidth);const count=Math.max(1,t.tBodies[0]?.rows[0]?.cells.length||t.rows[0]?.cells.length||1);for(let e=p;e&&e!==document.body&&e!==document.documentElement;e=e.parentElement){e.style.setProperty('min-width','0','important');e.style.setProperty('max-width','100%','important');}p.style.setProperty('width','100%','important');p.style.setProperty('max-width',width+'px','important');p.style.setProperty('overflow-x','auto','important');p.style.setProperty('touch-action','pan-x pan-y');t.style.setProperty('width','max-content','important');t.style.setProperty('min-width',Math.max(width,count*88)+'px','important');return p;}";
+    public void jumpToMarks(){
+        if(site!=Site.IEMIS||!snapshot().ready||fillCall!=null)return;
+        try{
+            web.evaluateJavascript("(function(){const r=("+asset("smss-iemis-official-layout.js")+")(document);if(r){r.table.scrollIntoView({block:'start',inline:'nearest',behavior:'auto'});}else window.scrollTo(0,0);})()",null);
+        }catch(Exception ignored){}
+    }
+    public void zoomMarks(boolean in){
+        if(site!=Site.IEMIS||!snapshot().ready||fillCall!=null)return;
+        if(in)web.zoomIn();else web.zoomOut();
+    }
     private void installMarksScrolling() {
         if(site!=Site.IEMIS||!ready||failed||!allowed(site,web.getUrl()))return;
-        String script="(function(){"+"if(location.origin!=='https://emis.cehrd.gov.np'||window.top!==window)return;"+"if(window.__smssMarksScroll)return;"+MARKS_LAYOUT
-            +"const o=new MutationObserver(fit);o.observe(document.documentElement,{childList:true,subtree:true});Object.defineProperty(window,'__smssMarksScroll',{value:o,configurable:true});fit();})()";
-        web.evaluateJavascript(script,null);
+        try{
+            String script="(function(){if(location.origin!=='https://emis.cehrd.gov.np'||window.top!==window)return;if(window.__smssMarksScroll)return;const fit=()=>("+asset("smss-iemis-official-layout.js")+")(document);let pending=false;const update=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;fit();});};const o=new MutationObserver(update);o.observe(document.documentElement,{childList:true,subtree:true});Object.defineProperty(window,'__smssMarksScroll',{value:o,configurable:true});fit();})()";
+            web.evaluateJavascript(script,null);
+        }catch(Exception ignored){}
         observeOfficialForm();
     }
     public void scrollMarks(int direction) {
         if(site!=Site.IEMIS||!snapshot().ready||direction==0)return;
-        String script="(function(){"+"if(location.origin!=='https://emis.cehrd.gov.np'||window.top!==window)return;"+" "+MARKS_LAYOUT
-            +"const p=fit();if(p)p.scrollLeft+=( "+(direction<0?"-":"+")+"Math.max(120,p.clientWidth*0.65));})()";
-        web.evaluateJavascript(script,null);
+        try{
+            String script="(function(){const r=("+asset("smss-iemis-official-layout.js")+")(document);if(r)r.scroller.scrollLeft+=("+(direction<0?"-":"+")+"Math.max(120,r.scroller.clientWidth*0.65));})()";
+            web.evaluateJavascript(script,null);
+        }catch(Exception ignored){}
     }
     public WebView view() { return web; }
     public void open() { invalidate(); web.loadUrl(site.home()); }
