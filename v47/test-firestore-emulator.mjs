@@ -1087,5 +1087,41 @@ try{
    console.log('PASS synthetic staff and exam permanent delete: other staff, second term marks and attendance preserved; linked account, finance and published history blocked');
   });
  }
+ // Class 9 optional subject links are name-based; remove only the selected
+ // field, leaving the other elective, student identity and other class intact.
+ {
+  const sid='99223344',root='schools/'+sid+'/',classId='9',subjectId='optmath';
+  const record=(p,data)=>({path:root+p,data:{schoolId:sid,...data}});
+  const fixtures=[
+   record('subjects/optmath',{class:classId,name:'Optional I Math',active:true}),
+   record('subjects/optcomputer',{class:classId,name:'Optional I Computer',active:true}),
+   record('subjects/optaccount',{class:classId,name:'Optional II Account',active:true}),
+   record('students/ram',{class:classId,name:'Ram',optionalSubject1:' OPTIONAL I  MATH ',optionalSubject2:'Optional II Account'}),
+   record('students/sita',{class:classId,name:'Sita',optionalSubject1:'Optional I Computer',optionalSubject2:'Optional II Account'}),
+   record('students/otherclass',{class:'10',name:'Other class',optionalSubject1:'Optional I Math'})
+  ];
+  const args={schoolId:sid,classId,subjectId,records:fixtures,confirmation:'DELETE SUBJECT '+sid+'/'+subjectId};
+  assert.throws(()=>buildSubjectCascadeMutations({...args,records:[...fixtures,record('subjects/duplicate',{class:classId,name:'Optional I Math',active:true})]}),/Ambiguous elective/);
+  assert.throws(()=>buildSubjectCascadeMutations({...args,records:fixtures.map(r=>r.path===root+'students/ram'?{...r,data:{...r.data,optionalSubject1:subjectId}}:r)}),/Ambiguous elective/);
+  const batch=buildSubjectCascadeMutations(args);
+  assert.equal(batch.mutations.length,2);assert.equal(batch.writeAuthorized,false);
+  await env.withSecurityRulesDisabled(async ctx=>{
+   const db=ctx.firestore(),at=p=>doc(db,p);
+   for(const r of fixtures)await setDoc(at(r.path),r.data);
+   await runTransaction(db,async tx=>{
+    const snapshots=await Promise.all(fixtures.map(r=>tx.get(at(r.path))));
+    const current=snapshots.map((s,i)=>({path:fixtures[i].path,data:s.data()}));
+    assert.deepEqual(current,fixtures);
+    for(const m of buildSubjectCascadeMutations({...args,records:current}).mutations){
+     if(m.operation==='delete')tx.delete(at(m.path));else tx.set(at(m.path),m.data);
+    }
+   });
+   assert.equal((await getDoc(at(root+'subjects/optmath'))).exists(),false);
+   const ram=(await getDoc(at(root+'students/ram'))).data();assert.equal(Object.hasOwn(ram,'optionalSubject1'),false);
+   assert.equal(ram.optionalSubject2,'Optional II Account');assert.equal(ram.name,'Ram');
+   for(const r of fixtures.filter(r=>!batch.mutations.some(m=>m.path===r.path)))assert.deepEqual((await getDoc(at(r.path))).data(),r.data);
+  });
+  console.log('PASS optional subject permanent-delete rehearsal: selected name link removed, alternate subject and other class preserved, ambiguous names blocked');
+ }
  console.log('V47 Firestore emulator: staging plus official publication pointer/header/audit are server-only for all browser roles');
 }finally{await env.cleanup();}

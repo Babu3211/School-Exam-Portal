@@ -1,3 +1,4 @@
+import {reviewSubjectElectiveLinks} from './subject-elective-dependency.mjs';
 // Read-only planning for later trusted, audited mutations. Never deletes,
 // writes, publishes, claims completeness, or grants authorization.
 import {validateSchoolId} from './school-paths.mjs';
@@ -82,7 +83,7 @@ export function planSubjectCascadeReview({schoolId,subjectId,classId,records}){
  const all=inventory(schoolId,records),target='schools/'+schoolId+'/subjects/'+subjectId;
  const source=all.find(r=>r.path===target);
  if(!source||source.data.class!==classId)throw Error('Verified subject record required');
- const rows=[{path:target,action:'subject_record'}];
+ const rows=[{path:target,action:'subject_record'},...reviewSubjectElectiveLinks({schoolId,classId,subjectId,records}).map(link=>({path:link.path,action:'shared_record_rebuild'}))];
  for(const r of all){
   if(r.path===target||r.collection==='subjects')continue;
   const {data:d,collection:c,parts:p,path}=r,n=d.draft??d;

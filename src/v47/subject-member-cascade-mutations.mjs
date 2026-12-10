@@ -1,3 +1,4 @@
+import {reviewSubjectElectiveLinks} from '../../v47/subject-elective-dependency.mjs';
 import {validateHistoricalPrivateReview} from './private-review-redaction.mjs';
 import {isOwnedWorksheet} from './worksheet-cascade-identity.mjs';
 // Server-side candidate only; incomplete inventory never authorizes writes.
@@ -14,9 +15,16 @@ export function buildSubjectCascadeMutations({schoolId,subjectId,classId,records
  if(confirmation!=='DELETE SUBJECT '+schoolId+'/'+subjectId)throw Error('Explicit permanent deletion confirmation required');
  const plan=planSubjectCascadeReview({schoolId,subjectId,classId,records});
  const byPath=new Map(records.map(r=>[r.path,r.data]));
+ const electiveLinks=new Map(reviewSubjectElectiveLinks({schoolId,classId,subjectId,records}).map(r=>[r.path,r.field]));
  const mutations=[];
  for(const row of plan.rows){
   const d=byPath.get(row.path),p=row.path.split('/'),c=p[2];
+  if(row.action==='shared_record_rebuild'&&c==='students'){
+   const field=electiveLinks.get(row.path);
+   if(!field||p.length!==4||d.schoolId!==schoolId||d.class!==classId)reject();
+   const next={...d};delete next[field];
+   mutations.push({path:row.path,operation:'replace',data:next});continue;
+  }
   if(row.action==='subject_record'){
    if(p.length!==4||p[3]!==subjectId)reject();
   }else if(row.action==='subject_owned_record_review'){
