@@ -8,10 +8,13 @@ function draw(data){
  panel.hidden=data.view!=='review';
  $('status').textContent=data.message||'';
  $('scope').textContent=data.scope||'';
+ $('academicYear').textContent=data.year||g?.context?.year||'Select in IEMIS';
+ $('yearNotice').hidden=!data.hasGrid||data.canFetch!==false;
+ $('yearNotice').textContent='Selected year: '+(data.year||g?.context?.year||'—')+' · Saved SMSS sync is unavailable for this year. Excel Download / Upload remains available.';
  $('reviewTitle').textContent=r?.sourceKind==='excel'?'IEMIS / Edited Excel comparison':g?.mode==='attendance'?(r?'IEMIS / Saved SMSS attendance comparison':'Read IEMIS Attendance'):r?'IEMIS / Saved SMSS comparison':'Read IEMIS Data';
  const proof=g?.loadVerified?'Verified Load':'Read-only snapshot; Load required before Fill';
- $('summary').textContent=r?r.matchedStudents+' matched students · '+r.changes.length+' changes · '+proof:g?g.rows.length+' students · '+new Set(g.columns.map(c=>c.subject)).size+' subjects · '+proof+' · IEMIS existing values (— = blank). Read SMSS to compare.':'Read IEMIS first.';
- const container=$('grid');container.replaceChildren();
+ $('summary').textContent=r?r.matchedStudents+' matched students · '+r.changes.length+' changes · '+proof:g?g.rows.length+' students · '+(g.mode==='attendance'?(data.months||[]).length+' months':new Set(g.columns.map(c=>c.subject)).size+' subjects')+' · '+proof+' · IEMIS existing values (— = blank). Read SMSS to compare.':'Read IEMIS first.';
+ const container=$('grid');const scrollLeft=container.scrollLeft,scrollTop=container.scrollTop;container.replaceChildren();
  if(!g||panel.hidden)return;
  const source=r||g;
  const table=document.createElement('table'),head=table.createTHead().insertRow();
@@ -26,7 +29,7 @@ function draw(data){
    if(changes.has(i+':'+j))td.className='changed';
   }
  }
- container.append(table);
+ container.append(table);container.scrollLeft=scrollLeft;container.scrollTop=scrollTop;
 }
 function update(data){
  const select=$('subject'),previous=select.value,attendance=data.mode==='attendance',term=$('attendanceTerm');
@@ -41,10 +44,12 @@ function update(data){
  if(!data.hasGrid){select.value='';$('overwrite').checked=false;}
  $('attendanceTermLabel').hidden=!attendance;if(!attendance)term.value='';else if(data.nativeExamTerm)term.value=data.nativeExamTerm;
  term.disabled=data.busy||!data.hasGrid||!!data.nativeExamTerm;
- state=data;for(const a of actions)$(a).disabled=data.busy||(a==='fetch'&&(!data.hasGrid||attendance&&!term.value))||(['review','sample','blankSample'].includes(a)&&!data.hasGrid)||(a==='upload'&&(!data.canUpload||attendance&&!term.value))||(a==='fill'&&!data.canFill);
+ state=data;for(const a of actions)$(a).disabled=data.busy||(a==='fetch'&&(!data.hasGrid||data.canFetch===false||attendance&&!term.value))||(['review','sample','blankSample'].includes(a)&&!data.hasGrid)||(a==='upload'&&(!data.canUpload||attendance&&!term.value))||(a==='fill'&&!data.canFill);
  $('overwrite').disabled=data.busy||!data.hasGrid;draw(data);
 }
 for(const a of actions)$(a).onclick=async()=>{try{update(await window.smssDesktop.command(a,$('overwrite').checked,$('subject').value,$('attendanceTerm').value));}catch{$('status').textContent='कार्य पूरा भएन। पुनः जाँच गर्नुहोस्।';}};
 $('attendanceTerm').onchange=$('subject').onchange=$('overwrite').onchange=async()=>{try{update(await window.smssDesktop.command('invalidate'));}catch{}};
+$('left').onclick=()=>{$('grid').scrollBy({left:-460,behavior:'smooth'});};
+$('right').onclick=()=>{$('grid').scrollBy({left:460,behavior:'smooth'});};
 window.smssDesktop.status(update);
 window.smssDesktop.command('status').then(update);
