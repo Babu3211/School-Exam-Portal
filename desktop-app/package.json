@@ -1,0 +1,42 @@
+{
+  "name": "smss-exam-portal-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SMSS V46 Windows IEMIS workspace test candidate",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.6.0",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "com.smss.examportal.desktop",
+    "productName": "SMSS Exam Portal",
+    "asar": true,
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "shell.html",
+      "shell.js",
+      "shell.css",
+      "bundles/*.js",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "SMSS-Exam-Portal-Desktop-${version}-x64-TEST.${ext}",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}
