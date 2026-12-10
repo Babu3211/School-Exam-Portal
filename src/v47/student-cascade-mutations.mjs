@@ -1,3 +1,4 @@
+import {redactStudentFromHistoricalPrivateReview} from './private-review-redaction.mjs';
 import {isOwnedWorksheet} from './worksheet-cascade-identity.mjs';
 // Candidate server-side transformation, not a production execution API.
 // Only recognized schemas are transformed. The caller still needs a
@@ -32,6 +33,9 @@ export function buildStudentCascadeMutations({schoolId,studentId,classId,records
    // Do not touch a shared row merely because it contains studentId.
    if(['entries','students','studentIds','names','draft','rosterCount'].some(k=>Object.hasOwn(d,k)))reject();
    mutations.push({path:row.path,operation:'delete'});continue;
+  }
+  if(row.action==='immutable_history_review'&&c==='class_mark_draft_reviews'){
+   mutations.push(redactStudentFromHistoricalPrivateReview({path:row.path,review:d,schoolId,studentId}));continue;
   }
   if(row.action!=='shared_record_rebuild')reject();
   if(c==='class_roster_manifests'){

@@ -1,3 +1,4 @@
+import {validateHistoricalPrivateReview} from './private-review-redaction.mjs';
 import {isOwnedWorksheet} from './worksheet-cascade-identity.mjs';
 // Server-side candidate only; incomplete inventory never authorizes writes.
 // No client API, Firebase Auth removal, or live execution.
@@ -31,6 +32,9 @@ export function buildSubjectCascadeMutations({schoolId,subjectId,classId,records
    }else if(c==='mark_settings'||c==='class_mark_drafts'){
     if(p.length!==4||p[3]!==completeClassDraftId(d)||(c==='mark_settings'?d.id:d.settingsId)!==p[3])reject();
    }else if(!['marks','component_marks','subject_assignments','teacher_assignments','cdc_observations','cdc_serofero_indicators'].includes(c)||p.length!==4||Object.hasOwn(d,'entries'))reject();
+  }else if(row.action==='immutable_history_review'&&c==='class_mark_draft_reviews'){
+   const draft=validateHistoricalPrivateReview(row.path,d,schoolId);
+   if(draft.subjectId!==subjectId||draft.classId!==classId)reject();
   }else reject();
   mutations.push({path:row.path,operation:'delete'});
  }

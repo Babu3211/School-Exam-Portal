@@ -836,6 +836,7 @@ try{
    record('mark_settings/'+settings.id,settings),
    record('class_roster_manifests/6',{classId,version:1,ids:['ram','sita'],names:{ram:'Ram',sita:'Sita'},lastAdded:'ram'}),
    record('class_mark_drafts/'+settings.id,{...baseDraft,format:'smss-v47-complete-class-draft-v1',updatedBy:uid}),
+   record('class_mark_draft_reviews/'+settings.id+'/revisions/r1',{format:'smss-v47-private-class-review-v1',draftId:settings.id,draft:{...baseDraft,schoolId:sid,format:'smss-v47-complete-class-draft-v1',updatedBy:uid},components:settings.components,reviewedBy:uid,reviewedAt:serverTimestamp()}),
    record('teacher_mark_drafts/teacher_fixture/class_drafts/'+settings.id,{...baseDraft,format:'smss-v47-teacher-class-draft-v1',updatedBy:'teacher_fixture'})
   ];
   const foreignPath=otherRoot+'students/ram',foreignData={schoolId:otherSid,class:classId,name:'Ram',active:true};
@@ -857,13 +858,13 @@ try{
    const args={schoolId:sid,studentId,classId,records:reviewed,confirmation};
    assert.throws(()=>buildStudentCascadeMutations({...args,confirmation:'Cancel'}),/confirmation/);
    assert.deepEqual(await read(),reviewed);
-   const immutable={path:root+'class_mark_draft_reviews/6_math_1st/revisions/r1',data:{schoolId:sid,draft:{entries:[a,b]}}};
+   const immutable={path:root+'class_mark_draft_reviews/6_math_1st/revisions/r99',data:{schoolId:sid,draft:{entries:[a,b]}}};
    assert.throws(()=>buildStudentCascadeMutations({...args,records:[...reviewed,immutable]}),/Unreviewed/);
    assert.throws(()=>buildStudentCascadeMutations({...args,records:[...reviewed,{path:foreignPath,data:foreignData}]}),/Foreign/);
    const prepared=buildStudentCascadeMutations(args);
    assert.equal(prepared.writeAuthorized,false);assert.equal(prepared.inventoryComplete,false);
    assert.equal(prepared.mutations.filter(m=>m.operation==='delete').length,8);
-   assert.equal(prepared.mutations.filter(m=>m.operation==='replace').length,3);
+   assert.equal(prepared.mutations.filter(m=>m.operation==='replace').length,4);
    assert.deepEqual(await read(),reviewed);
    // Test harness only: transaction reads the entire known synthetic
    // fixture set, rechecks exact prior data, then applies prepared actions.
@@ -898,7 +899,11 @@ try{
     const stored=(await getDoc(ref(f,root+path))).data();
     assert.deepEqual(stored.entries,[b]);assert.equal(stored.revision,2);assert.equal(stored.rosterCount,1);
    }
-   console.log('PASS synthetic permanent student cascade: eight records physically deleted, three shared records rebuilt, Cancel and stale refused, Sita and other school unchanged. Not production authorization.');
+   const historical=(await getDoc(ref(f,root+'class_mark_draft_reviews/'+settings.id+'/revisions/r1'))).data();
+   assert.equal(historical.format,'smss-v47-redacted-private-class-review-v1');
+   assert.deepEqual(historical.draft.entries,[b]);assert.equal(historical.draft.rosterCount,1);assert.equal(historical.draft.revision,1);
+   assert.ok(!JSON.stringify(historical).includes('"ram"'));
+   console.log('PASS synthetic permanent student cascade: eight records physically deleted, four shared records rebuilt including redacted private review, Cancel and stale refused, Sita and other school unchanged. Not production authorization.');
   });
  }
 
