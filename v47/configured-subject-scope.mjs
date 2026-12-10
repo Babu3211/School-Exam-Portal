@@ -1,4 +1,5 @@
-// The examination Settings inventory is authoritative for current report/entry subject scope.
+// The registered active class Subject Settings catalogue is the source of subject identity.
+// Term Assessment Settings independently authorize calculation/entry for those exact IDs.
 // Stable registered subject IDs join bilingual labels without guessing a translation.
 // Historical V46 review remains a separate explicitly selected source.
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
@@ -22,7 +23,9 @@ export function selectConfiguredSubjects({schoolId,classId,examId,subjects,setti
   seen.add(subject.id);selected.push(subject);
  }
  selected.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
- return {subjects:selected,settings:selected.map(s=>verifiedSettings.get(s.id)),unconfiguredCount:[...catalogue.values()].filter(s=>s.active===true&&!seen.has(s.id)).length};
+ const registeredSubjects=[...catalogue.values()].filter(s=>s.active===true).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+ const unconfiguredSubjects=registeredSubjects.filter(s=>!seen.has(s.id));
+ return {subjects:selected,registeredSubjects,unconfiguredSubjects,settings:selected.map(s=>verifiedSettings.get(s.id)),unconfiguredCount:unconfiguredSubjects.length};
 }
 export async function readConfiguredSubjectScope({db,api,schoolId,classId,examId,assertCurrent,subjects}){
  assertCurrent();

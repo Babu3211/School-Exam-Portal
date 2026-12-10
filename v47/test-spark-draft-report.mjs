@@ -223,6 +223,10 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  const settings=['math','local'].map(subjectId=>({id:'7_'+subjectId+'_1st',schoolId,classId:'7',subjectId,examId:'1st',active:true,components:[{key:'one',name:'Project',fullMarks:125}]}));
  const input={schoolId,classId:'7',examId:'1st',subjects,settings};
  const result=selectConfiguredSubjects(input);assert.deepEqual(result.subjects.map(s=>s.id),['local','math']);assert.equal(result.unconfiguredCount,1);
+ assert.deepEqual(result.registeredSubjects.map(s=>s.id),['extra','local','math']);
+ assert.deepEqual(result.unconfiguredSubjects.map(s=>s.name),['Extra registered subject']);
+ const empty=selectConfiguredSubjects({...input,settings:[]});assert.equal(empty.subjects.length,0);assert.equal(empty.registeredSubjects.length,3);assert.equal(empty.unconfiguredCount,3);
+ const custom=selectConfiguredSubjects({...input,subjects:[...subjects,{id:'science',schoolId,class:'7',name:'Science',active:true},{id:'retired',schoolId,class:'7',name:'Environment Science',active:false}]});assert.ok(custom.registeredSubjects.some(s=>s.name==='Science'));assert.ok(!custom.registeredSubjects.some(s=>s.name==='Environment Science'));assert.equal(custom.subjects.some(s=>s.id==='science'),false);
  assert.deepEqual(selectConfiguredSubjects({...input,subjects:subjects.map(s=>s.id==='math'?{...s,name:'Mathematics'}:s)}).subjects.map(s=>s.id),['local','math']);
  assert.throws(()=>selectConfiguredSubjects({...input,settings:[...settings,settings[0]]}),/duplicate/);
  assert.throws(()=>selectConfiguredSubjects({...input,settings:[{...settings[0],schoolId:'99999999'}]}),/Foreign/);

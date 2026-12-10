@@ -1591,6 +1591,16 @@ try{
      console.log('PASS real browser horizontal configured Mark Ledger and Entry Ledger: bilingual grouped headers, one student row, original maxima, 200/200, Excel, no grade sheet, role gate and stale selection reset');
     }finally{await Promise.all([db.doc(extraSubjectPath).delete(),db.doc(mathSubjectPath).set(mathBefore)]);await review.context.close();await viewer.context.close()}
    }finally{await Promise.all([customDraftPath,customSettingsPath,...extraPaths].map(path=>db.doc(path).delete()))}
+   // The Admin catalogue retains exact active subject IDs even without term maxima.
+   const catalogueFixture=root+'/subjects/browser_catalogue_science';
+   await db.doc(catalogueFixture).set({schoolId:sid,class:'1',name:'School-selected Science',active:true,creditHour:4});
+   try{
+    await page.locator('#loadSubjects').click();
+    await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='browser_catalogue_science'));
+    assert.equal(await page.locator('#subjectId option[value="browser_catalogue_science"]').textContent(),'School-selected Science');
+    assert.match(await page.locator('#subjectScopeNotice').textContent(),/School-selected Science/);
+    assert.equal((await db.doc(root+'/mark_settings/1_browser_catalogue_science_final').get()).exists,false);
+   }finally{await db.doc(catalogueFixture).delete()}
    await page.locator('#term').selectOption('final');assert.deepEqual((await db.doc(settingPath).get()).data(),settingBefore);
    await page.locator('#loadSubjects').click();
    await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math'));

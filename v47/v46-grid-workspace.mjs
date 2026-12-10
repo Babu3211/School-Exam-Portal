@@ -41,8 +41,9 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  const actor={uid:member.uid,schoolId,role:'school_admin',active:true};
  const $=id=>root.getElementById(id),doc=$('work').ownerDocument;
  const panel=doc.createElement('section');
- panel.innerHTML='<h3>IEMIS Mark Entry (All Subjects in One Ledger)</h3><p>कक्षा र Term छान्नुहोस्। सबै विषयको एउटै तालिका; एक पटकमा एउटा पूरा विषयको Draft Save गर्न मिल्छ। आधिकारिक प्रकाशन बन्द छ।</p><button type="button" id="v46GridLoad">Show Students — IEMIS Grid</button><label>Search Students <input type="search" id="v46GridSearch" placeholder="Name, roll or registration number (if available)"></label><div class="marks-actions"><button type="button" id="v46GridSample" disabled>Download Sample Excel</button><button type="button" id="v46GridExport" disabled>Export Excel</button><label>Import Excel <input id="v46GridFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled></label></div><p id="v46GridStatus" role="status" aria-live="polite"></p><div id="v46GridBody"></div><button type="button" id="v46GridSave" disabled>Save Subject Draft (Not Published)</button> <button type="button" id="v46GridReview" disabled>Review Saved Subject (Private)</button><p id="v46GridReviewStatus" role="status" aria-live="polite"></p>';
+ panel.innerHTML='<h3>IEMIS Mark Entry (All Subjects in One Ledger)</h3><p>कक्षा र Term छान्नुहोस्। सबै विषयको एउटै तालिका; एक पटकमा एउटा पूरा विषयको Draft Save गर्न मिल्छ। आधिकारिक प्रकाशन बन्द छ।</p><button type="button" id="v46GridLoad">Show Students — IEMIS Grid</button><label>Search Students <input type="search" id="v46GridSearch" placeholder="Name, roll or registration number (if available)"></label><div class="marks-actions"><button type="button" id="v46GridSample" disabled>Download Sample Excel</button><button type="button" id="v46GridExport" disabled>Export Excel</button><label>Import Excel <input id="v46GridFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled></label></div><p id="v46GridStatus" role="status" aria-live="polite"></p><p id="v46GridMissingSettings" role="status" hidden></p><div id="v46GridBody"></div><button type="button" id="v46GridSave" disabled>Save Subject Draft (Not Published)</button> <button type="button" id="v46GridReview" disabled>Review Saved Subject (Private)</button><p id="v46GridReviewStatus" role="status" aria-live="polite"></p>';
  $('classSaveArea').before(panel);
+ const missing=$('v46GridMissingSettings');
  const body=$('v46GridBody'),load=$('v46GridLoad'),save=$('v46GridSave'),search=$('v46GridSearch'),status=$('v46GridStatus');
  let grid=null,seq=0,busy=false,disposed=false;
  const sample=$('v46GridSample'),exportExcel=$('v46GridExport'),file=$('v46GridFile'),review=$('v46GridReview'),reviewStatus=$('v46GridReviewStatus');
@@ -53,7 +54,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   return {j,scope};
  };
  const syncExcel=()=>{const disabled=busy||!grid||grid.selectedSubjects.size!==1;sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;review.disabled=busy||!selectedCleanScope();};
- const clear=()=>{seq++;body.removeEventListener('input',onGridChange);body.removeEventListener('change',onGridChange);grid?.destroy();grid=null;save.disabled=true;search.value='';file.value='';reviewStatus.textContent='';syncExcel();};
+ const clear=()=>{seq++;missing.hidden=true;missing.textContent='';body.removeEventListener('input',onGridChange);body.removeEventListener('change',onGridChange);grid?.destroy();grid=null;save.disabled=true;search.value='';file.value='';reviewStatus.textContent='';syncExcel();};
  const filters=[$('schoolClass'),$('term')];
  let previous=filters.map(f=>f.value);
  const changed=event=>{
@@ -107,7 +108,8 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     if(item.skipped!==undefined){skipped.push(item.skipped);continue}
     scopes.push(item.scope);historicalCount+=item.loadedCount;if(item.needsReview)historyReview++;
    }
-   if(!scopes.length)throw Error('No compatible configured subjects; use subject-specific entry');
+   if(inventory.unconfiguredCount){missing.textContent='Subject Settings मा दर्ता भएका तर '+examId+' को पूर्णाङ्क Settings बाँकी: '+orderV46SubjectRows(inventory.unconfiguredSubjects,classId).map(s=>s.name).join(', ')+'.';missing.hidden=false;}
+   if(!scopes.length){status.textContent='दर्ता भएका विषय: '+inventory.registeredSubjects.length+'। पूर्णाङ्क Settings तयार भएपछि IEMIS Grid मा अङ्क राख्न मिल्छ। '+(skipped.length?'छुट्टै विषय फाराम: '+skipped.join(', '):'');return;}
    assertDistinctGridSubjects(scopes);await verify(check);check();
    if(roster.count*scopes.length>12000)throw Error('Class grid too large; use subject-specific entry');
    const students=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{numeric:true,sensitivity:'base'})||a.id.localeCompare(b.id)).map(s=>({...s,studentNameEnglish:studentDisplayName(s)}));
