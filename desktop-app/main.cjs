@@ -124,7 +124,7 @@ ipcMain.handle('smss:desktop:command',async(event,action,overwrite=false,subject
    case 'fetch':await fetch(overwrite,subject);break;
    case 'review':if(grid)show('review');break;
    case 'fill':await fill(overwrite,subject);break;
-   case 'clear':clear();show(iemisOpened?'iemis':'portal');message='Local review मात्र हटाइयो।';break;
+   case 'clear':clear();message='Importer Data खाली भयो। IEMIS/SMSS का वास्तविक अङ्क र Login यथावत् छन्। पुनः Read IEMIS गर्नुहोस्।';show('review');break;
    case 'invalidate':discardReview();if(grid)show('review');message='IEMIS अङ्क यथावत्। छानिएको विषयको Read SMSS गर्नुहोस्।';break;
   }
  }catch(e){clear();if(view==='review')show(iemisOpened?'iemis':'portal');message='काम रोकियो: '+String(e.message||e).slice(0,180);}
