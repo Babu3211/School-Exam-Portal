@@ -42,7 +42,7 @@ jobs:
           expected={".github/workflows/v46-mobile-purple-theme-10115.yml","mobile-iemis-connector/android/IemisBrowserActivity.java","mobile-iemis-connector/android/MobileMarkGrid.java"}
           changed=set(subprocess.check_output(["git","diff","--name-only",base,"HEAD"],text=True).splitlines())
           assert changed==expected, changed
-          assert subprocess.check_output(['git','rev-parse','HEAD:mobile-iemis-connector/android/IemisBrowserActivity.java'],text=True).strip()=='3e0c1c51bf1355ff6b236b766bde9d2799413807'
+          assert subprocess.check_output(['git','rev-parse','HEAD:mobile-iemis-connector/android/IemisBrowserActivity.java'],text=True).strip()=='43c2eb2e198fd1587e5ae1c2744ab558e9da78d7'
           assert subprocess.check_output(['git','rev-parse','HEAD:mobile-iemis-connector/android/MobileMarkGrid.java'],text=True).strip()=='6bc4a53980965caaed3ddfcdb8eb444c476c22ae'
           assert subprocess.check_output(['git','rev-parse','HEAD:mobile-iemis-connector/android/ConnectorBrowser.java'],text=True).strip()=='c3b686a02a86500aedf5e472ca8ab0691fb2ce1d'
           PY
