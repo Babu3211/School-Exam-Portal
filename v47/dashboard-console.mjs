@@ -50,6 +50,14 @@ let auth,authSdk,db,api,verified=null,busy=false,navigationRequest=0,lastActivit
 const foregroundStatsGate=createForegroundStatsGate();
 let systemTestRequest=0,systemTestReport=null,systemTestRunning=false;
 let roleTestEpoch=0,roleTestReport=null;
+// Presentation only; full JSON report remains unchanged.
+function appendDiagnosticRow(container,row){
+ const li=document.createElement('li');li.className='diagnostic-row';
+ const header=document.createElement('div');header.className='diagnostic-row-head';
+ const label=document.createElement('strong');label.textContent=({'teacher-assigned-class menu permission':'Marks Entry','attendance menu permission':'Attendance','primary-assessment menu permission':'Assessment (Class 1–5)','question-paper menu permission':'Question Paper Resources','students menu permission':'Student Records','school-admin menu permission':'School Admin','marks-entry#settingsCreateArea menu permission':'Examination Settings','marks-entry menu permission':'Marks Entry','staff menu permission':'Staff','subjects menu permission':'Subjects','mark-ledger menu permission':'Mark Ledger','grade-ledger menu permission':'Grade Ledger','grade-sheet menu permission':'Grade Sheet'})[row.label]??row.label;
+ const status=document.createElement('span');status.className='diagnostic-status';status.dataset.status=row.status;status.textContent=row.status;
+ const detail=document.createElement('p');detail.textContent=row.detail;header.append(label,status);li.append(header,detail);container.append(li);
+}
 function resetRoleTest(){roleTestEpoch++;roleTestReport=null;$('roleAcceptanceRun').disabled=false;$('roleAcceptanceDownload').disabled=true;$('roleAcceptanceResult').replaceChildren();$('roleAcceptanceStatus').textContent='';}
 function resetSystemTest(){resetRoleTest();systemTestRequest++;systemTestReport=null;systemTestRunning=false;$('systemTestRun').disabled=false;$('systemTestDownload').disabled=true;$('systemTestResult').replaceChildren();$('systemTestStatus').textContent='';}
 
@@ -444,6 +452,7 @@ function lock(){
  for(const id of ['verifiedSidebar','verifiedOverview','verifiedDashboard','dashboardLogout'])$(id).hidden=!signedIn;
  $('dashboardLoginFields').hidden=signedIn;
  document.body.classList.toggle('verified-school',signedIn);
+ if(signedIn)document.body.dataset.schoolRole=verified.role;else delete document.body.dataset.schoolRole;
  const roleLabel=verified?.role==='school_admin'?'School Admin':verified?.role==='teacher'?'Teacher':'Viewer';
  $('dashboardSchoolNepali').textContent=verified?.profile?.nameNepali??'';
  $('dashboardSchoolEnglish').textContent=verified?.profile?.nameEnglish??'';
@@ -621,7 +630,7 @@ $('systemTestRun').onclick=async()=>{
    routeAvailable:name=>{const url=new URL('./'+name+'.html',location.href);url.searchParams.set('schoolId',selected.schoolId);return NATIVE_ROUTES.has(url.pathname)&&!!workspaceLinkForURL(url,selected)}
   });
   check();systemTestReport=result;
-  for(const row of result.rows){const li=document.createElement('li');li.textContent=row.status+' · '+row.label+' — '+row.detail;$('systemTestResult').append(li)}
+  for(const row of result.rows)appendDiagnosticRow($('systemTestResult'),row);
   $('systemTestStatus').textContent=(result.finalAdminVerified?'Read-only परीक्षण सम्पन्न।':'परीक्षण रोकियो।')+' Server requests: '+result.serverRequests+'। Production प्रमाणित होइन।';
   $('systemTestDownload').disabled=false;
  }catch{$('systemTestStatus').textContent=current()?'परीक्षण असफल वा सत्र उपलब्ध छैन। पुनः Login जाँच्नुहोस्।':'';}
@@ -648,7 +657,7 @@ $('roleAcceptanceRun').onclick=async()=>{
    routeAvailable:name=>{const [page,hash]=name.split('#');const url=new URL('./'+page+'.html',location.href);if(hash)url.hash=hash;url.searchParams.set('schoolId',selected.schoolId);return NATIVE_ROUTES.has(url.pathname)&&!!workspaceLinkForURL(url,selected)}
   });
   check();roleTestReport={report,selected};
-  for(const row of report.rows){const li=document.createElement('li');li.textContent=row.status+' · '+row.label+' — '+row.detail;$('roleAcceptanceResult').append(li)}
+  for(const row of report.rows)appendDiagnosticRow($('roleAcceptanceResult'),row);
   $('roleAcceptanceStatus').textContent='Read-only परीक्षण सम्पन्न। Production प्रमाणित होइन।';$('roleAcceptanceDownload').disabled=false;
  }catch{if(current())$('roleAcceptanceStatus').textContent='परीक्षण असफल वा सत्र परिवर्तन भयो। पुनः Login जाँच्नुहोस्।';}
  finally{if(epoch===roleTestEpoch)$('roleAcceptanceRun').disabled=false;}
