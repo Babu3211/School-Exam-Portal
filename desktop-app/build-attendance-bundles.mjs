@@ -1,6 +1,6 @@
 import {buildReaderSource,buildMarkObserverSource} from '../mobile-iemis-connector/build-reader.mjs';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
-import {join} from 'node:path';
+import {attendancePeriods} from './attendance-period.cjs';
 const dir=new URL('./bundles/',import.meta.url);
 mkdirSync(dir,{recursive:true});
 const observer=buildMarkObserverSource(undefined,{specialForms:true});
@@ -41,9 +41,10 @@ const writer=`(async function(observation,packet,isCurrent){
  assert(observation?.loadConfirmed===true&&before.data.mode==='attendance'&&before.data.context.year==='2083'&&/^Attendance(?:\\s*\\/|$)/i.test(before.data.context.term),'Verified attendance Load required');
  assert(['first','second','third','final'].includes(h.request.examTerm)&&(!before.data.context.nativeExamTerm||before.data.context.nativeExamTerm===h.request.examTerm),'Attendance term mismatch');
  assert(JSON.stringify(h.request.context)===JSON.stringify(fillTarget(before.data).context)&&JSON.stringify(h.request.columns)===JSON.stringify(before.data.columns),'Attendance scope changed');
- const T=before.transfer,source=structuredClone(packet.source);
- assert(source.columns.length===before.data.columns.length&&source.columns.every((c,i)=>c.index===i+4&&T.subjectKey(c.subject)==='attendance')&&before.data.columns.every(c=>T.subjectKey(c.subject)==='attendance'),'Attendance columns only');
- assert(new Set(source.columns.map(c=>T.columnKey(c.subject,c.label))).size===source.columns.length&&source.columns.every(c=>before.data.columns.some(x=>T.columnKey(x.subject,x.label)===T.columnKey(c.subject,c.label))),'Attendance columns changed');
+ const T=before.transfer,source=structuredClone(packet.source),period=(${attendancePeriods.toString()})(before.data,h.monthSelection);
+ assert(JSON.stringify(period.months)===JSON.stringify(h.months)&&/^[a-f0-9]{64}$/.test(h.calendarHash||''),'Attendance month/calendar scope changed');
+ assert(source.columns.length===period.columns.length&&source.columns.every((c,i)=>c.index===i+4&&T.subjectKey(c.subject)==='attendance')&&before.data.columns.every(c=>T.subjectKey(c.subject)==='attendance'),'Attendance columns only');
+ assert(new Set(source.columns.map(c=>T.columnKey(c.subject,c.label))).size===source.columns.length&&source.columns.every(c=>period.columns.some(x=>T.columnKey(x.subject,x.label)===T.columnKey(c.subject,c.label))),'Attendance columns changed');
  const ids=new Set(before.data.rows.map(r=>T.clean(r[2])));
  assert(!ids.has('')&&ids.size===before.data.rows.length,'IEMIS student ID invalid');
  const sourceIds=source.rows.map(r=>T.clean(r[2]));
