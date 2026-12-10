@@ -11,14 +11,27 @@ const pageFormat='smss-v47-staged-page-v1',redactedFormat='smss-v47-redacted-sta
 const exact=(o,keys)=>Object.keys(o).sort().join(',')===[...keys].sort().join(',');
 const fail=()=>{throw Error('Unreviewed staging or committed publication; no deletion candidate')};
 export function planUnpublishedStagingStudentRedaction({schoolId,studentId,records}){
+ if(!id(studentId))fail();
+ return planStaging({schoolId,records,studentId,kind:'student'});
+}
+export function planUnpublishedStagingSubjectDeletion({schoolId,classId,subjectId,records}){
+ if(!validSchoolClass(classId)||!id(subjectId))fail();
+ return planStaging({schoolId,records,classId,subjectId,kind:'subject'});
+}
+export function planUnpublishedStagingExamDeletion({schoolId,examId,records}){
+ if(!terms.has(examId))fail();
+ return planStaging({schoolId,records,examId,kind:'exam'});
+}
+function planStaging({schoolId,studentId,classId,subjectId,examId,records,kind}){
  validateSchoolId(schoolId);
- if(!id(studentId)||!Array.isArray(records)||records.length>10000)fail();
+ if(!Array.isArray(records)||records.length>10000)fail();
  const root='schools/'+schoolId+'/',groups=new Map(),committed=new Set(),seen=new Set();
+ const hasStaging=records.some(r=>typeof r?.path==='string'&&r.path.startsWith(root+'marks_staging/'));
  for(const r of records){
   if(typeof r?.path!=='string'||!r.path.startsWith(root)||r.data?.schoolId!==schoolId||seen.has(r.path))fail();
   seen.add(r.path);
   const p=r.path.split('/'),d=r.data,c=p[2];
-  if(['official_marks_pointers','official_marks_publications','official_marks_audit','official_read_views'].includes(c)){
+  if(hasStaging&&['official_marks_pointers','official_marks_publications','official_marks_audit','official_read_views'].includes(c)){
    if(!id(d.publicationId))fail();committed.add(d.publicationId);
    if(d.previousPublicationId!==undefined&&d.previousPublicationId!==null){if(!id(d.previousPublicationId))fail();committed.add(d.previousPublicationId);}
   }
@@ -45,7 +58,8 @@ export function planUnpublishedStagingStudentRedaction({schoolId,studentId,recor
   if(new Set(ids).size!==ids.length||ids.some((v,i)=>i>0&&ids[i-1]>=v))fail();
   const manifest=g.manifest?.data;
   if(manifest&&(g.pages.length!==manifest.batchCount||ids.length!==manifest.rosterCount||g.pages.some((r,i)=>r.data.index!==i||r.data.format!==pageFormat)))fail();
-  const affected=ids.includes(studentId);
+  if(kind==='subject'&&g.scope.subjectId===subjectId&&g.scope.classId!==classId)fail();
+  const affected=kind==='student'?ids.includes(studentId):kind==='subject'?g.scope.subjectId===subjectId&&g.scope.classId===classId:g.scope.examId===examId;
   // All committed records remain outside this candidate, even if only the
   // historical staging pages contain the selected pupil.
   if(affected&&committed.has(publicationId))fail();
@@ -53,6 +67,7 @@ export function planUnpublishedStagingStudentRedaction({schoolId,studentId,recor
   handledPaths.push(...g.pages.map(r=>r.path),...(g.manifest?[g.manifest.path]:[]));
   if(!affected)continue;
   if(g.manifest)mutations.push({path:g.manifest.path,operation:'delete'});
+  if(kind!=='student'){for(const r of g.pages)mutations.push({path:r.path,operation:'delete'});continue;}
   for(const r of g.pages){
    const d=r.data,entries=d.entries.filter(e=>e.studentId!==studentId);
    if(!entries.length)mutations.push({path:r.path,operation:'delete'});

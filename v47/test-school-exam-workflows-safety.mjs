@@ -270,3 +270,18 @@ assert.deepEqual(planAssessmentSettingsRevision({...settingArgs,records:[setting
 const unknownAttendance={...independent[0],data:{...independent[0].data,term:'1st'}};
 assert.ok(planAssessmentSettingsRevision({...settingArgs,records:[settingsRecord,unknownAttendance]}).rows.some(r=>r.action==='unclassified_schema_review'));
 console.log('PASS exact term-independent attendance, assignments and roster classification; malformed credit hour and unknown dependencies rejected');
+
+import {planUnpublishedStagingSubjectDeletion,planUnpublishedStagingExamDeletion} from '../src/v47/unpublished-staging-redaction.mjs';
+const secondScope={...stagingScope,publicationId:'pub_second_science',subjectId:'science',examId:'2nd'};
+const otherStage=[record('marks_staging/'+secondScope.publicationId,{...stagedManifest.data,...secondScope}),record('marks_staging/'+secondScope.publicationId+'/batches/b0000',{...stagedPage.data,...secondScope})];
+const stagingInventory=[stagedManifest,stagedPage,...otherStage];
+for(const [planner,scope] of [[planUnpublishedStagingSubjectDeletion,{classId,subjectId}],[planUnpublishedStagingExamDeletion,{examId}]]){
+ const args={schoolId,...scope,records:stagingInventory};
+ const result=planner(args);
+ assert.deepEqual(result.mutations.map(m=>m.path),[stagedManifest.path,stagedPage.path]);
+ assert.ok(result.mutations.every(m=>m.operation==='delete'));assert.equal(result.writeAuthorized,false);
+ assert.throws(()=>planner({...args,records:[stagedManifest]}),/Unreviewed staging/);
+ assert.throws(()=>planner({...args,records:[...stagingInventory,record('official_marks_audit/other_pub',{publicationId:'other_pub',previousPublicationId:stagingId})]}),/committed publication/);
+}
+assert.throws(()=>planUnpublishedStagingSubjectDeletion({schoolId,classId:'7',subjectId,records:stagingInventory}),/Unreviewed staging/);
+console.log('PASS unpublished subject and term staging deletion candidates preserve unrelated staging, reject incomplete and committed groups');

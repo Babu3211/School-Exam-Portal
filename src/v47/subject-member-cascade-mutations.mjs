@@ -1,3 +1,4 @@
+import {planUnpublishedStagingSubjectDeletion} from './unpublished-staging-redaction.mjs';
 import {reviewSubjectElectiveLinks} from '../../v47/subject-elective-dependency.mjs';
 import {validateHistoricalPrivateReview} from './private-review-redaction.mjs';
 import {isOwnedWorksheet} from './worksheet-cascade-identity.mjs';
@@ -16,8 +17,10 @@ export function buildSubjectCascadeMutations({schoolId,subjectId,classId,records
  const plan=planSubjectCascadeReview({schoolId,subjectId,classId,records});
  const byPath=new Map(records.map(r=>[r.path,r.data]));
  const electiveLinks=new Map(reviewSubjectElectiveLinks({schoolId,classId,subjectId,records}).map(r=>[r.path,r.field]));
- const mutations=[];
+ const staging=planUnpublishedStagingSubjectDeletion({schoolId,classId,subjectId,records}),handled=new Set(staging.handledPaths);
+ const mutations=[...staging.mutations];
  for(const row of plan.rows){
+  if(handled.has(row.path))continue;
   const d=byPath.get(row.path),p=row.path.split('/'),c=p[2];
   if(row.action==='shared_record_rebuild'&&c==='students'){
    const field=electiveLinks.get(row.path);

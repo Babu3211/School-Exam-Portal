@@ -1159,5 +1159,27 @@ try{
   assert.equal((await getDoc(target)).data().present,true);
   console.log('PASS reviewed daily attendance create, correct, stale edit rejection and unchanged document identity');
  }
+ // All unpublished staging of a selected subject or term is deleted
+ // atomically in a synthetic fixture; other subject/term remains identical.
+ {
+  const sid='99112233',root='schools/'+sid+'/',actorUid='stage_admin';
+  const record=(p,data)=>({path:root+p,data:{schoolId:sid,...data}});
+  const group=(publicationId,subjectId,examId)=>{
+   const scope={publicationId,classId:'6',subjectId,examId,digest:'a'.repeat(64)};
+   return [record('marks_staging/'+publicationId,{...scope,format:'smss-v47-verified-staging-manifest-v1',state:'staged_verified_not_published',rosterCount:1,batchCount:1,writeAuthorized:false,publicationAllowed:false}),record('marks_staging/'+publicationId+'/batches/b0000',{...scope,format:'smss-v47-staged-page-v1',index:0,count:1,firstStudentId:'ram',lastStudentId:'ram',entries:[{studentId:'ram',isAbsent:false,values:{theory:30},totalObtained:30}]})];
+  };
+  const fixtures=[record('subjects/stagemath',{class:'6',name:'Math',active:true}),record('subjects/stagescience',{class:'6',name:'Science',active:true}),record('exams/1st',{term:'1st'}),record('exams/2nd',{term:'2nd'}),...group('pub_stage_math','stagemath','1st'),...group('pub_stage_science','stagescience','1st'),...group('pub_stage_other','stagescience','2nd')];
+  await env.withSecurityRulesDisabled(async ctx=>{
+   const db=ctx.firestore(),at=p=>doc(db,p);
+   await setDoc(at('schools/'+sid),{id:sid,active:true});await setDoc(at(root+'members/'+actorUid),{schoolId:sid,uid:actorUid,role:'school_admin',active:true});
+   for(const r of fixtures)await setDoc(at(r.path),r.data);
+   const apply=(kind,targetId,expected,confirmation)=>executeReviewedSyntheticDelete({db,api:{doc,getDoc,runTransaction},schoolId:sid,actorUid,kind,targetId,classId:'6',expected,confirmation});
+   const subject=await apply('subject','stagemath',fixtures,'DELETE SUBJECT '+sid+'/stagemath');assert.equal(subject.deleted,3);assert.equal(subject.verified,true);
+   const remaining=fixtures.filter(r=>!r.path.includes('stagemath')&&!r.path.includes('pub_stage_math'));
+   const exam=await apply('exam','1st',remaining,'DELETE EXAM '+sid+'/1st');assert.equal(exam.deleted,3);assert.equal(exam.verified,true);
+   for(const r of fixtures.filter(r=>r.path.includes('pub_stage_other')||r.path.endsWith('/2nd')||r.path.endsWith('/stagescience')))assert.deepEqual((await getDoc(at(r.path))).data(),r.data);
+   console.log('PASS synthetic subject and term staging deletion through common executor; unrelated second term and subject preserved');
+  });
+ }
  console.log('V47 Firestore emulator: staging plus official publication pointer/header/audit are server-only for all browser roles');
 }finally{await env.cleanup();}

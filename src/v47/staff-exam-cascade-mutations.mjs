@@ -1,3 +1,4 @@
+import {planUnpublishedStagingExamDeletion} from './unpublished-staging-redaction.mjs';
 // Trusted maintenance candidates only. Never read or change finance records,
 // never delete a Firebase Auth identity, never activate a production endpoint.
 import {validateSchoolId} from '../../v47/school-paths.mjs';
@@ -50,9 +51,10 @@ export function buildExamCascadeMutations({schoolId,term,records,confirmation}){
  const all=inventory(schoolId,records),target='schools/'+schoolId+'/exams/'+term;
  const exam=all.find(r=>r.path===target)?.data;
  if(!exam||exam.term!==term||!exact(exam,['schoolId','term']))throw Error('Verified canonical exam term required');
- const mutations=[{path:target,operation:'delete'}];
+ const staging=planUnpublishedStagingExamDeletion({schoolId,examId:term,records}),handled=new Set(staging.handledPaths);
+ const mutations=[{path:target,operation:'delete'},...staging.mutations];
  for(const r of all){
-  if(r.path===target)continue;
+  if(r.path===target||handled.has(r.path))continue;
   const {data:d,c,p,path}=r,n=d.draft??d;
   // Migrated exam history may use a specific historical exam ID. Never
   // conflate a canonical term with all archived years of that term.
