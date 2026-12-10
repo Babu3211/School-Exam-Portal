@@ -37,10 +37,10 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   const t=table();
   const rows=t?[...t.tBodies].flatMap(b=>[...b.rows]):[];
   const signature=flexible&&t?JSON.stringify([t.tHead?.textContent,rows.map(r=>[r.textContent,[...r.querySelectorAll('input')].map(i=>[i.type,i.type==='checkbox'?i.checked:i.value,i.disabled,i.readOnly])])]):'';
-  return {table:t,bodies:t?[...t.tBodies]:[],rows,signature};
+  return {table:t,bodies:t?[...t.tBodies]:[],rows,signature,controls:flexible&&t?[...t.querySelectorAll('input')]:[]};
  };
  const different=(a,b)=>a.table!==b.table||a.bodies.length!==b.bodies.length||a.bodies.some((x,i)=>x!==b.bodies[i])||a.rows.length!==b.rows.length||a.rows.some((x,i)=>x!==b.rows[i]);
- const changed=(a,b)=>different(a,b)||flexible&&a.signature!==b.signature;
+ const changed=(a,b)=>different(a,b)||flexible&&(a.signature!==b.signature||a.controls.length!==b.controls.length||a.controls.some((x,i)=>x!==b.controls[i]));
  const same=(a,b)=>a&&b&&a.route===b.route&&a.scope===b.scope&&a.mode===b.mode;
  const current=()=>({route:route(),mode:readMode(),scope:context(),grid:snapshot()});
  const loadButton=()=>[...doc.querySelectorAll('button')].filter(b=>visible(b)&&b.textContent.trim()==='Load');
@@ -68,6 +68,7 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
  };
  const onChange=e=>{
   if(flexible&&e.isTrusted&&subjectChange?.control===e.target)return;
+  if(flexible&&!e.isTrusted&&pending&&!confirmed){try{if(same(current(),pending))return;}catch{}}
   clear();
  };
  const onMutations=()=>{
