@@ -42,3 +42,6 @@ for(const code of ['smss/report-settings-missing','smss/report-draft-missing','s
 assert.match(neError({code:'smss/elective-roster-required',electiveCounts:{students:25,missingSelections:2,unresolvedSelections:0,expected:173,records:57}}),/छुटेका ऐच्छिक छनोट: 2/);
 assert.match(neError({code:'smss/elective-roster-required',electiveCounts:{students:25,missingSelections:2,unresolvedSelections:0,expected:173,records:57}}),/173; उपलब्ध: 57/);
 assert.doesNotMatch(neError({code:'smss/elective-roster-required',electiveCounts:{students:'private',missingSelections:2,unresolvedSelections:0,expected:173,records:57}}),/private/);
+
+assert.match(neError(Error('Attendance changed; reload before updating')),/Load थिचेर हालको विवरण जाँच्नुहोस्/);
+assert.match(neError(Error('Existing attendance identity or format mismatch')),/पुरानो अभिलेख सुरक्षित छ/);

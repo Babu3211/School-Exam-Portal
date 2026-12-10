@@ -1,6 +1,7 @@
 import {validateSchoolId} from './school-paths.mjs';
 import {canAccessSchool} from './permissions.mjs';
 import {validSchoolClass} from './class-catalog.mjs';
+import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 export function validateAttendance(input){
  if(!input||typeof input!=='object')throw new TypeError('Attendance required');
  const date=input.date,studentId=input.studentId,schoolClass=input.class;
@@ -41,6 +42,7 @@ export function verifyPriorDailyAttendance(previous,entry,schoolId,expectedPrese
 }
 export async function saveReviewedSchoolAttendance({db,api,actor,schoolId,input,expectedPresent,assertSession}){
  validateSchoolId(schoolId);
+ if(expectedPresent!==null&&typeof expectedPresent!=='boolean')throw Error('Invalid reviewed attendance status');
  if(typeof assertSession!=='function'||actor?.role!=='school_admin'||!canAccessSchool(actor,schoolId,'write')||!actor.uid)throw Error('School Admin permission required');
  const uid=actor.uid,check=()=>{assertSession();if(actor.uid!==uid||actor.role!=='school_admin'||!canAccessSchool(actor,schoolId,'write'))throw Error('School Admin identity changed')};
  const entry=validateAttendance(input),id=entry.date+'_'+entry.studentId;
@@ -51,7 +53,7 @@ export async function saveReviewedSchoolAttendance({db,api,actor,schoolId,input,
   check();
   const [school,member,student,prior]=await Promise.all([tx.get(doc()),tx.get(doc('members',uid)),tx.get(doc('students',entry.studentId)),tx.get(target)]);
   const s=school.data(),m=member.data(),p=student.data();
-  if(!school.exists()||s?.id!==schoolId||s.active!==true||!member.exists()||m?.uid!==uid||m.schoolId!==schoolId||m.role!=='school_admin'||m.active!==true||!student.exists()||p?.schoolId!==schoolId||p.class!==entry.class||('active' in p&&p.active!==true))throw Error('Verified school, Admin and student required');
+  if(!school.exists()||s?.id!==schoolId||s.active!==true||!member.exists()||m?.uid!==uid||m.schoolId!==schoolId||m.role!=='school_admin'||m.active!==true||!student.exists()||p?.schoolId!==schoolId||p.class!==entry.class||!isActiveEnrolledStudent(p))throw Error('Verified school, Admin and student required');
   const old=verifyPriorDailyAttendance(prior,entry,schoolId,expectedPresent);
   check();
   if(old){if(old.present!==entry.present)tx.update(target,{present:entry.present});}
