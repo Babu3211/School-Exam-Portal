@@ -90,6 +90,13 @@ export function ownOfficialTableScroll(doc){
   if(c.colSpan===1){put(c,'min-width',i===2?'136px':i===3?'144px':'76px');put(c,'white-space',i===2?'normal':'nowrap');}
   if(/sticky|fixed/.test(w.getComputedStyle(c).position)){put(c,'position','static');put(c,'left','auto');put(c,'right','auto');}
  }
+ if(!t.__smssOwnTouch){
+  let gesture=null;
+  t.addEventListener('touchstart',e=>{if(e.touches.length!==1||e.target?.closest?.('input,select,textarea,button,a,label,[contenteditable]')){gesture=null;return;}const q=e.touches[0];gesture={x:q.clientX,y:q.clientY,left:t.scrollLeft,axis:null};},{passive:true});
+  t.addEventListener('touchmove',e=>{if(!gesture||e.touches.length!==1)return;const q=e.touches[0],dx=q.clientX-gesture.x,dy=q.clientY-gesture.y;if(!gesture.axis&&Math.max(Math.abs(dx),Math.abs(dy))>8)gesture.axis=Math.abs(dx)>Math.abs(dy)*1.2?'x':'y';if(gesture.axis==='x'&&t.scrollWidth>t.clientWidth+2){if(e.cancelable)e.preventDefault();t.scrollLeft=gesture.left-dx;}},{passive:false});
+  for(const ev of ['touchend','touchcancel'])t.addEventListener(ev,()=>{gesture=null;},{passive:true});
+  Object.defineProperty(t,'__smssOwnTouch',{value:true,configurable:true});
+ }
  return {table:t,scroller:t,candidates:[t]};
 }
 export function buildOwnOfficialScrollSource(){return '(function(doc){const fitOfficialMarks='+fitOfficialMarks.toString()+';return ('+ownOfficialTableScroll.toString()+')(doc);})';}
