@@ -30,8 +30,9 @@ async function edit(bytes,fn){
  fn(book,book.getWorksheet('Marks'),book.getWorksheet('Context'));
  return Buffer.from(await book.xlsx.writeBuffer());
 }
-const marks=setup('marks',`<label><input type="checkbox" checked>All</label><label><input type="checkbox" checked>Nepali</label><label><input type="checkbox" checked>English</label>
-<table><thead><tr><th rowspan="2"></th><th rowspan="2">S.N</th><th rowspan="2">Student Name</th><th rowspan="2">Regd. No.</th><th rowspan="2">Symbol No.</th><th colspan="4">Nepali</th><th colspan="4">English</th></tr><tr><th>IsAbsent</th><th>No. Of Learning Achievement</th><th>Full Marks</th><th>Obtained Learning Achievement</th><th>IsAbsent</th><th>No. Of Learning Achievement</th><th>Full Marks</th><th>Obtained Learning Achievement</th></tr></thead><tbody><tr><td><input type="checkbox" checked></td><td>1</td><td>Fictional Student</td><td>000123</td><td>S1</td><td><input type="checkbox"></td><td><input type="number" value="5"></td><td><input type="number" readonly value="20"></td><td><input id="nepali" type="number" max="20" value="16"></td><td><input type="checkbox"></td><td><input type="number" value="5"></td><td><input type="number" readonly value="20"></td><td><input id="english" type="number" max="20" value="17"></td></tr></tbody></table>`);
+const marksFixture=`<label><input type="checkbox" checked>All</label><label><input type="checkbox" checked>Nepali</label><label><input type="checkbox" checked>English</label>
+<table><thead><tr><th rowspan="2"></th><th rowspan="2">S.N</th><th rowspan="2">Student Name</th><th rowspan="2">Regd. No.</th><th rowspan="2">Symbol No.</th><th colspan="4">Nepali</th><th colspan="4">English</th></tr><tr><th>IsAbsent</th><th>No. Of Learning Achievement</th><th>Full Marks</th><th>Obtained Learning Achievement</th><th>IsAbsent</th><th>No. Of Learning Achievement</th><th>Full Marks</th><th>Obtained Learning Achievement</th></tr></thead><tbody><tr><td><input type="checkbox" checked></td><td>1</td><td>Fictional Student</td><td>000123</td><td>S1</td><td><input type="checkbox"></td><td><input type="number" value="5"></td><td><input type="number" readonly value="20"></td><td><input id="nepali" type="number" max="20" value="16"></td><td><input type="checkbox"></td><td><input type="number" value="5"></td><td><input type="number" readonly value="20"></td><td><input id="english" type="number" max="20" value="17"></td></tr></tbody></table>`;
+const marks=setup('marks',marksFixture);
 const nepali=marks.grid.columns.find(c=>T.subjectKey(c.subject)==='nepali').subject;
 const markBytes=await exportSample({...tools,grid:marks.grid,selection:nepali});
 const parsed=await T.workbookData(ExcelJS,markBytes);
@@ -57,7 +58,7 @@ await assert.rejects(()=>prepareExcel({...opts,grid:{...marks.grid,loadVerified:
 assert.notEqual(workbookDigest(markBytes),workbookDigest(changed));
 const filled=await marks.writer(marks.proof,{handoff:prepared.handoff,source:prepared.source,confirmed:true},()=>true);
 assert.equal(filled.filled,true);assert.equal(filled.saved,false);assert.equal(marks.d.querySelector('#nepali').value,'0');assert.equal(marks.d.querySelector('#english').value,'17');assert.equal(marks.saves(),0);
-const historical=setup('marks',marks.d.querySelector('table').outerHTML,'2082');
+const historical=setup('marks',marksFixture,'2082');
 assert.equal(historical.grid.context.year,'2082');
 const historicalExcel=await exportSample({...tools,grid:historical.grid,selection:nepali});
 assert.equal((await T.workbookData(ExcelJS,historicalExcel)).context.year,'2082');
