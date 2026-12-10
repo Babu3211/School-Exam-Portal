@@ -25,8 +25,7 @@ const original=exact(buildReaderSource(),"c.year!=='2083'",validYear);
 writeFileSync(new URL('reader.js',dir),original+'\n');
 let marksWriter=exact(buildMobileWriterSource(),"c.year!=='2083'",validYear);
 marksWriter=exact(marksWriter,"q.context.year!=='2083'",String.raw`!/^(?:20|21)\d{2}$/.test(q.context.year)`);
-marksWriter=exact(marksWriter,"const h=validateHandoff(packet?.handoff);",`const h=validateHandoff(packet?.handoff);
- if(h.request.context.year!=='2083'&&(packet?.handoff?.sourceKind!=='excel'||!/^[a-f0-9]{64}$/.test(packet.handoff.workbookHash||'')))throw Error('This year requires reviewed Excel source');`);
+marksWriter=exact(marksWriter,"before.context.year==='2083'",String.raw`/^(?:20|21)\d{2}$/.test(before.context.year)`);
 writeFileSync(new URL('writer.js',dir),marksWriter+'\n');
 const ending=' return data;\n })';
 if(!original.endsWith(ending))throw Error('Reader boundary changed');
@@ -37,6 +36,7 @@ let core=readFileSync(new URL('../mobile-iemis-connector/native-fill-candidate.j
 // A genuine optional row selector may be absent in an attendance grid.
 // Never select any unidentified or partially recognized row control.
 core=exact(core,"before.mode==='marks'","before.mode==='attendance'");
+core=exact(core,"before.context.year==='2083'",String.raw`/^(?:20|21)\d{2}$/.test(before.context.year)`);
 core=exact(core,"for(const row of new Set(changes.map(c=>c.row))){const i=before.cells[row].selection;assert(i?.isConnected","const hasSelection=before.cells.some(row=>row.selection);if(hasSelection)for(const row of new Set(changes.map(c=>c.row))){const i=before.cells[row].selection;assert(i?.isConnected");
 core=exact(core,"typeof c.value==='number'&&Number.isFinite(c.value)&&c.value>=0","typeof c.value==='number'&&Number.isInteger(c.value)&&c.value>=0&&c.value<=366");
 const writer=`(async function(observation,packet,isCurrent){
@@ -54,7 +54,6 @@ const writer=`(async function(observation,packet,isCurrent){
  assert(JSON.stringify(h.request.context)===JSON.stringify(fillTarget(before.data).context)&&JSON.stringify(h.request.columns)===JSON.stringify(before.data.columns),'Attendance scope changed');
  const T=before.transfer,source=structuredClone(packet.source),period=(${attendancePeriods.toString()})(before.data,h.monthSelection);
  const manual=h.sourceKind==='excel';
- assert(manual||before.data.context.year==='2083','This year requires reviewed Excel source');
  assert(JSON.stringify(period.months)===JSON.stringify(h.months)&&/^[a-f0-9]{64}$/.test((manual?h.workbookHash:h.calendarHash)||''),'Attendance month/calendar scope changed');
  assert(source.columns.length===period.columns.length&&source.columns.every((c,i)=>c.index===i+4&&T.subjectKey(c.subject)==='attendance')&&before.data.columns.every(c=>T.subjectKey(c.subject)==='attendance'),'Attendance columns only');
  assert(new Set(source.columns.map(c=>T.columnKey(c.subject,c.label))).size===source.columns.length&&source.columns.every(c=>period.columns.some(x=>T.columnKey(x.subject,x.label)===T.columnKey(c.subject,c.label))),'Attendance columns changed');
