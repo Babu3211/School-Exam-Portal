@@ -31,10 +31,10 @@
  .verified-school #verifiedOverview .dashboard-heading{row-gap:8px}
  .verified-school #dashboardClassBars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:10px 5px;min-height:0;padding:10px 2px 6px;overflow:visible}
  .verified-school #dashboardClassBars .analytics-bar-item{min-width:0;min-height:0;gap:4px}
- .verified-school #dashboardClassBars .analytics-bar-track{height:78px}
+ .verified-school #dashboardClassBars .analytics-bar-track{height:120px}
  .verified-school #dashboardClassBars .analytics-bar-item small{font-size:10px;white-space:normal;text-align:center;overflow-wrap:anywhere}
  .verified-school #dashboardAnalytics .analytics-bars{min-height:0;gap:8px;padding-top:8px}
  .verified-school #dashboardAnalytics .analytics-bar-item{min-height:0}
- .verified-school #dashboardAnalytics .analytics-bar-track{height:110px}
+ .verified-school #dashboardAnalytics .analytics-bar-track{height:120px}
 }
 @media(max-width:340px){.verified-school #verifiedOverview .diagnostic-actions{grid-template-columns:minmax(0,1fr)}.verified-school #dashboardClassBars{grid-template-columns:repeat(4,minmax(0,1fr))}}
