@@ -1,4 +1,5 @@
 import {runAdminSystemTest,systemTestReportText} from './admin-system-test.mjs';
+import {runRoleAcceptance} from './role-acceptance-test.mjs';
 import {readAcademicWorkspaceHint} from './academic-workspace-route.mjs';
 import {loadDashboardWork} from './dashboard-work-progress.mjs';
 import {nepalGregorianDate} from './nepal-date.mjs';
@@ -48,7 +49,9 @@ document.addEventListener('pointerdown',event=>{if($('verifiedSidebar').classLis
 let auth,authSdk,db,api,verified=null,busy=false,navigationRequest=0,lastActivity=Date.now(),pendingSessionRecovery=null;
 const foregroundStatsGate=createForegroundStatsGate();
 let systemTestRequest=0,systemTestReport=null,systemTestRunning=false;
-function resetSystemTest(){systemTestRequest++;systemTestReport=null;systemTestRunning=false;$('systemTestRun').disabled=false;$('systemTestDownload').disabled=true;$('systemTestResult').replaceChildren();$('systemTestStatus').textContent='';}
+let roleTestEpoch=0,roleTestReport=null;
+function resetRoleTest(){roleTestEpoch++;roleTestReport=null;$('roleAcceptanceRun').disabled=false;$('roleAcceptanceDownload').disabled=true;$('roleAcceptanceResult').replaceChildren();$('roleAcceptanceStatus').textContent='';}
+function resetSystemTest(){resetRoleTest();systemTestRequest++;systemTestReport=null;systemTestRunning=false;$('systemTestRun').disabled=false;$('systemTestDownload').disabled=true;$('systemTestResult').replaceChildren();$('systemTestStatus').textContent='';}
 
 /* Same-origin trusted school modules inside the persistent dashboard shell.
    Child modules keep their own Firebase session, authorization, and write gates.
@@ -459,6 +462,7 @@ function lock(){
  $('currentSessionActivity').textContent=signedIn?roleLabel+' (You) — Login':'—';
  $('currentSessionTime').textContent=signedIn?new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kathmandu',hour:'2-digit',minute:'2-digit'}).format(sessionStartedAt):'';
  $('adminSystemTest').hidden=verified?.role!=='school_admin';
+ $('roleAcceptanceTest').hidden=!['teacher','viewer'].includes(verified?.role);
  $('schoolWorkProgress').hidden=verified?.role!=='school_admin';
  $('dashboardCurrentAttendance').hidden=verified?.role!=='school_admin';
  $('dashboardResultPanel').hidden=verified?.role!=='school_admin';
@@ -629,6 +633,31 @@ $('systemTestDownload').onclick=()=>{
  const a=document.createElement('a');a.href=url;a.download='V47-System-Test.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 
+$('roleAcceptanceRun').onclick=async()=>{
+ const selected=verified;
+ if(!['teacher','viewer'].includes(selected?.role)||!auth||!api||!db||$('roleAcceptanceRun').disabled)return;
+ resetRoleTest();const epoch=roleTestEpoch;$('roleAcceptanceRun').disabled=true;
+ const current=()=>epoch===roleTestEpoch&&verified===selected&&auth.currentUser?.uid===selected.uid;
+ const check=()=>{if(!current()||Date.now()-lastActivity>=MAX_IDLE_MS)throw Error('Diagnostic session changed')};
+ $('roleAcceptanceStatus').textContent='Read-only भूमिका परीक्षण हुँदैछ…';
+ try{
+  const report=await runRoleAcceptance({schoolId:selected.schoolId,uid:selected.uid,role:selected.role,build:$('portalBuild').textContent.replace(/^Build\s*/,''),assertSession:check,
+   readDocument:async path=>{check();if(path!=='schools/'+selected.schoolId&&path!=='schools/'+selected.schoolId+'/members/'+selected.uid)throw Error('School scope');const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null},
+   readDuties:()=>readTeacherDashboardDuties({db,api,schoolId:selected.schoolId,uid:selected.uid,assertSession:check}),
+   readStudentCount:async()=>{check();return (await api.getCountFromServer(api.query(api.collection(db,'schools',selected.schoolId,'students'),api.limit(1001)))).data().count},
+   routeAvailable:name=>{const [page,hash]=name.split('#');const url=new URL('./'+page+'.html',location.href);if(hash)url.hash=hash;url.searchParams.set('schoolId',selected.schoolId);return NATIVE_ROUTES.has(url.pathname)&&!!workspaceLinkForURL(url,selected)}
+  });
+  check();roleTestReport={report,selected};
+  for(const row of report.rows){const li=document.createElement('li');li.textContent=row.status+' · '+row.label+' — '+row.detail;$('roleAcceptanceResult').append(li)}
+  $('roleAcceptanceStatus').textContent='Read-only परीक्षण सम्पन्न। Production प्रमाणित होइन।';$('roleAcceptanceDownload').disabled=false;
+ }catch{if(current())$('roleAcceptanceStatus').textContent='परीक्षण असफल वा सत्र परिवर्तन भयो। पुनः Login जाँच्नुहोस्।';}
+ finally{if(epoch===roleTestEpoch)$('roleAcceptanceRun').disabled=false;}
+};
+$('roleAcceptanceDownload').onclick=()=>{
+ if(!roleTestReport||verified!==roleTestReport.selected||auth?.currentUser?.uid!==verified.uid||Date.now()-lastActivity>=MAX_IDLE_MS)return;
+ const url=URL.createObjectURL(new Blob([JSON.stringify(roleTestReport.report,null,2)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='V47-Role-Test.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 $('assessmentClassLoad').onclick=async()=>{
  const selected=verified,request=++assessmentClassRequest;
  if(selected?.role!=='school_admin'||!auth?.currentUser)return;
@@ -835,7 +864,7 @@ for(const eventName of ['pointerdown','keydown'])document.addEventListener(event
  if(!verified)return;
  if(Date.now()-lastActivity>=MAX_IDLE_MS){void expireIdle();return}
  if(!touchSchoolActivity()){void expireIdle();return}
- lastActivity=Date.now();if(!event.target?.closest?.('#adminSystemTest'))void noteDashboardActivity();
+ lastActivity=Date.now();if(!event.target?.closest?.('#adminSystemTest,#roleAcceptanceTest'))void noteDashboardActivity();
 },{passive:true,capture:true});
 $('dashboardConnect').onclick=async()=>{if(busy||auth)return;busy=true;$('dashboardConnect').disabled=true;$('dashboardConnect').hidden=true;message('V47 मा सुरक्षित रूपमा जडान हुँदैछ…');try{
  ({auth,authSdk,db,api}=await connectSchoolFirebase());
