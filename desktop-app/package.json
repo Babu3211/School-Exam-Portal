@@ -1,8 +1,8 @@
 {
   "name": "smss-exam-portal-desktop",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
-  "description": "SMSS V46 Windows IEMIS workspace test candidate",
+  "description": "SMSS Exam Portal Desktop — IEMIS Marks and Attendance",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
@@ -37,7 +37,7 @@
       "target": [
         "nsis"
       ],
-      "artifactName": "SMSS-Exam-Portal-Desktop-${version}-x64-TEST.${ext}",
+      "artifactName": "SMSS-Exam-Portal-Desktop-${version}-x64.${ext}",
       "signAndEditExecutable": true,
       "icon": "build/icon.ico"
     },
@@ -57,5 +57,6 @@
   "dependencies": {
     "exceljs": "4.4.0",
     "yauzl": "3.2.0"
-  }
+  },
+  "author": "Babukrishna Khanal"
 }
