@@ -37,9 +37,9 @@ public final class IemisBrowserActivity extends Activity {
         layout.addView(back, new LinearLayout.LayoutParams(-1, -2));
         layout.addView(notice, new LinearLayout.LayoutParams(-1, -2));
         if(pilot){
-            notice.setText(request==null?"Read-only review pilot: Login manually, open Marks, Prepare, then press IEMIS Load.":"QA Fill: Login, open the SAME Marks form, Prepare, and press official Load. Save is manual.");
+            notice.setText(request==null?"Login → Marks → choose Class, Term, Subjects → Prepare Read → official Load → Read IEMIS Data.":"Fill: choose the SAME Class, Term and Subjects first, Prepare, then official Load. Save is manual.");
             Button prepare=new Button(this), review=new Button(this);
-            prepare.setText("Prepare Read");review.setText(request==null?"Read Form & Fetch SMSS Marks":"Fill IEMIS");review.setEnabled(false);
+            prepare.setText("Prepare Read");review.setText(request==null?"Read IEMIS Data":"Fill IEMIS");review.setEnabled(false);
             layout.addView(prepare,new LinearLayout.LayoutParams(-1,-2));
             layout.addView(review,new LinearLayout.LayoutParams(-1,-2));
             prepare.setOnClickListener(v->{
@@ -47,7 +47,7 @@ public final class IemisBrowserActivity extends Activity {
                 browser.armMarkObserver((grid,error)->{
                     if(isFinishing()||isDestroyed())return;
                     prepare.setEnabled(true);review.setEnabled(error==null);
-                    notice.setText(error==null?(request==null?"Press official Load, select all required subjects, then Read Form & Fetch SMSS Marks.":"Press official Load on the same form, then Fill IEMIS."):error);
+                    notice.setText(error==null?(request==null?"Press official Load now. Wait until marks appear, then Read IEMIS Data. If selections change, Prepare and Load again.":"Press official Load on the same form. Do not change subjects after Load; then Fill IEMIS."):error);
                 });
             });
             review.setOnClickListener(v->{
