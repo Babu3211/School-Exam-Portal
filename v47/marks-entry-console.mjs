@@ -204,7 +204,7 @@ async function loadOptions(collection,element,label,setup=false){if(busy||!actor
   setupSubjectMode=setup;
   const examId=$('term').value;
   const check=()=>{if(request!==optionRequest||attempt!==epoch||schoolClass!==$('schoolClass').value||examId!==$('term').value||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==selectedSchoolId)throw Error('Subject selection changed')};
-  if(!setup){const scope=await readConfiguredSubjectScope({db,api,schoolId:selectedSchoolId,classId:schoolClass,examId,assertCurrent:check,subjects:rows});check();filtered=scope.subjects;$('subjectScopeNotice').textContent=filtered.length+' विषय Assessment Settings बाट पढियो। '+(scope.unconfiguredCount?scope.unconfiguredCount+' विषयको Settings बाँकी छ।':'');}
+  if(!setup){const scope=await readConfiguredSubjectScope({db,api,schoolId:selectedSchoolId,classId:schoolClass,examId,assertCurrent:check,subjects:rows});check();filtered=scope.registeredSubjects;$('subjectScopeNotice').textContent=filtered.length+' विषय Subject Settings बाट पढियो। '+(scope.unconfiguredCount?'पूर्णाङ्क Settings बाँकी: '+scope.unconfiguredSubjects.map(s=>s.name).join(', ')+'. सम्बन्धित विषयको Settings तयार गरेपछि मात्र अङ्क राख्न मिल्छ।':'');}
   else $('subjectScopeNotice').textContent='Settings तयार गर्न दर्ता भएका विषय। अङ्क प्रविष्टिमा सुरक्षित Settings अनिवार्य छ।';
  }
  if(collection==='subjects')filtered=orderV46SubjectRows(filtered,schoolClass);

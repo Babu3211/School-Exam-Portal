@@ -41,7 +41,7 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
  const enrollment=configuredReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects,registeredSubjects});
  // Marks-only reviews intentionally use the configured subset. A full GPA
  // or Grade Sheet must never silently omit an active subject with no Settings.
- if(configuredMarks!==true&&subjectScope.unconfiguredCount>0)throw Object.assign(Error('Incomplete active subject settings for grade report'),{code:'smss/report-settings-missing',missingSubjectCount:subjectScope.unconfiguredCount});
+ if(configuredMarks!==true&&subjectScope.unconfiguredCount>0)throw Object.assign(Error('Incomplete active subject settings for grade report'),{code:'smss/report-settings-missing',missingSubjectCount:subjectScope.unconfiguredCount,missingSubjectNames:subjectScope.unconfiguredSubjects.map(s=>s.name)});
  if(subjects.length>30)throw Error('Configured report exceeds 30 subjects');
  if(!subjects.length)throw Object.assign(Error('No active examination settings for selected class and term'),{code:'smss/report-settings-missing'});
  onProgress('Checking '+subjects.length+' published subjects for '+roster.count+' students');
@@ -89,7 +89,7 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
  await verify();
  const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,registeredSubjects,bySubject:snapshot.bySubject};
  const result=configuredMarks===true?prepareConfiguredMarksReview({...input,committed:true}):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();
- return Object.freeze({...result,unconfiguredSubjectCount:subjectScope.unconfiguredCount,settingsSubjectScope:true,committedViewPreview:true,publicationAllowed:false});
+ return Object.freeze({...result,unconfiguredSubjectCount:subjectScope.unconfiguredCount,unconfiguredSubjectNames:subjectScope.unconfiguredSubjects.map(s=>s.name),settingsSubjectScope:true,committedViewPreview:true,publicationAllowed:false});
 }
 function canonical(v){
  if(Array.isArray(v))return v.map(canonical);
