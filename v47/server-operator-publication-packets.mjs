@@ -24,7 +24,7 @@ export async function prepareOperatorPublicationPackets({firestore,schoolId,maxD
   if(nextDraftId!==null&&!/^[A-Za-z0-9_-]{1,128}$/.test(nextDraftId))throw Error('Invalid stored draft cursor');
   return {more,nextDraftId,docs:selected.map(d=>({...d.data(),id:d.id}))};
  },{readOnly:true});
- const packets=[],blocked=[];
+ const packets=[],blocked=[],pendingReviews=[];
  for(const d of inventory.docs){
   const scope={schoolId,classId:d.classId,subjectId:d.subjectId,examId:d.examId};
   if(d.schoolId!==schoolId||typeof d.classId!=='string'||!/^(?:[1-9]|10)$/.test(d.classId)||!['1st','2nd','3rd','final'].includes(d.examId)||!Number.isSafeInteger(d.revision)||d.revision<1){blocked.push('invalid_or_outside_term_scope');continue}
@@ -33,7 +33,8 @@ export async function prepareOperatorPublicationPackets({firestore,schoolId,maxD
    const packet=await firestore.runTransaction(async tx=>{
     const review=await tx.get(school.collection('class_mark_draft_reviews').doc(d.id).collection('revisions').doc('r'+d.revision));
     const uid=review.exists?review.data()?.reviewedBy:null;
-    if(typeof uid!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(uid))throw Error('Private review missing');
+    if(!review.exists)return {pendingPrivateReview:true};
+    if(typeof uid!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(uid))throw Error('Private review invalid');
     const reader=createAdminClassPublicationReaders({firestore,...scope,actorUid:uid,requirePrivateReview:true});
     const input=await reader.loadTransactionalAuthoritative({...scope,uid,transaction:tx});
     const confirmation=fingerprintConfiguredClassReview(input);
@@ -46,9 +47,10 @@ export async function prepareOperatorPublicationPackets({firestore,schoolId,maxD
     // No pupil identities, marks, or reviewer UID leave this transaction.
     return {confirmation:Object.fromEntries(fields.map(k=>[k,confirmation[k]])),expectedPreviousId:previous?.publicationId??null,rosterCount:confirmation.rosterCount};
    },{readOnly:true});
-   if(packet===null)blocked.push('matching_current_pointer_no_new_request');else packets.push(packet);
+   if(packet?.pendingPrivateReview===true){blocked.push('authoritative_review_not_ready');pendingReviews.push({classId:scope.classId,subjectId:scope.subjectId,examId:scope.examId,revision:d.revision,nextAction:'school_admin_private_review'});}
+   else if(packet===null)blocked.push('matching_current_pointer_no_new_request');else packets.push(packet);
   }catch(e){if(e?.code!==undefined)throw e;blocked.push('authoritative_review_not_ready')}
  }
  const queue=planTrustedPublicationQueue({jobs:packets.map(p=>({...p.confirmation,rosterCount:p.rosterCount}))});
- return {schoolId,inspected:inventory.docs.length,more:inventory.more,nextDraftId:inventory.nextDraftId,ready:packets.length,blocked,packets,queue,readOnly:true,publicationAuthorized:false,writeAuthorized:false};
+ return {schoolId,inspected:inventory.docs.length,more:inventory.more,nextDraftId:inventory.nextDraftId,ready:packets.length,blocked,pendingReviews,packets,queue,readOnly:true,publicationAuthorized:false,writeAuthorized:false};
 }

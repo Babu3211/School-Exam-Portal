@@ -34,7 +34,7 @@ jobs:
           node v47/test-production-marks-guard.mjs
       - name: Install isolated Admin SDK
         run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
-      - name: Inspect existing reviewed drafts only
+      - name: Inspect bounded saved draft review readiness
         env:
           V47_AFTER_DRAFT_ID: ${{ inputs.after_draft_id }}
           V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
@@ -48,4 +48,5 @@ jobs:
 
 # 2026-12-03 final cutover: refresh existing read-only configuration/entry evidence and tested preview; no Settings activation, real marks publication, production release or new billing.
 
+## 2026-12-10: target audit 48499503913 found a new saved complete Draft with no private review; inspect exact pending academic scope once, read-only, no V46 request.
 # 2026-12-05 final operational checkpoint: verified publication/elective/operation-budget tests run 47478874759; V47 Console observed about 11K reads, 20 writes. Inspect existing Admin-reviewed Drafts only, max five; no source reads, writes, actual publication, or inferred quota/owner consent. Do not refresh if no new reviewed Drafts.

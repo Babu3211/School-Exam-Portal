@@ -16,6 +16,7 @@ try{
  const issuedAt=new Date().toISOString();
  const approvalRequests=result.packets.map(packet=>buildGithubPublicationApprovalRequest({packet,projectId,reviewedCommit:process.env.GITHUB_SHA,issuedAt}));
  console.log('V47 OWNER APPROVAL REQUESTS (UNAPPROVED): '+JSON.stringify(approvalRequests));
+ console.log('PENDING PRIVATE REVIEW SCOPES (academic metadata only): '+JSON.stringify(result.pendingReviews));
  console.log('OPERATOR REQUEST SUMMARY: '+JSON.stringify({inspected:result.inspected,ready:result.ready,blocked:result.blocked,more:result.more,nextDraftId:result.nextDraftId,unapprovedRequests:approvalRequests.length,writeAuthorized:false}));
  console.log('READ ONLY; ZERO WRITES; NO PUPIL MARKS OR IDENTITIES; NO PUBLICATION AUTHORITY');
 }catch(e){console.error('Operator review stopped: '+String(e?.code??'guard').replace(/[^A-Za-z0-9_-]/g,'').slice(0,60));process.exitCode=1}
