@@ -28,7 +28,7 @@ function draw(data){
  }
  container.append(table);
 }
-function update(data){const select=$('subject'),previous=select.value;const subjects=data.subjects||[];if(JSON.stringify(state.subjects||[])!==JSON.stringify(subjects)){select.replaceChildren(new Option('All loaded subjects',''),...subjects.map(s=>new Option(s,s)));select.value=subjects.includes(previous)?previous:'';}select.disabled=data.busy||!data.hasGrid;state=data;for(const a of actions)$(a).disabled=data.busy||(a==='fetch'&&!data.hasGrid)||(a==='review'&&!data.hasGrid)||(a==='fill'&&!data.canFill);$('overwrite').disabled=data.busy;draw(data);}
+function update(data){const select=$('subject'),previous=select.value;const subjects=data.subjects||[];if(JSON.stringify(state.subjects||[])!==JSON.stringify(subjects)){select.replaceChildren(new Option('All loaded subjects',''),...subjects.map(s=>new Option(s,s)));select.value=subjects.includes(previous)?previous:'';}select.disabled=data.busy||!data.hasGrid;if(!data.hasGrid){select.value='';$('overwrite').checked=false;}state=data;for(const a of actions)$(a).disabled=data.busy||(a==='fetch'&&!data.hasGrid)||(a==='review'&&!data.hasGrid)||(a==='fill'&&!data.canFill);$('overwrite').disabled=data.busy||!data.hasGrid;draw(data);}
 for(const a of actions)$(a).onclick=async()=>{try{update(await window.smssDesktop.command(a,$('overwrite').checked,$('subject').value));}catch{$('status').textContent='कार्य पूरा भएन। पुनः जाँच गर्नुहोस्।';}};
 $('subject').onchange=$('overwrite').onchange=async()=>{try{update(await window.smssDesktop.command('invalidate'));}catch{}};
 window.smssDesktop.status(update);
