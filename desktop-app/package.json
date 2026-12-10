@@ -31,7 +31,8 @@
       "attendance-period.cjs",
       "excel-workspace.cjs",
       "bundles/*.cjs",
-      "bundles/*.mjs"
+      "bundles/*.mjs",
+      "selected-review.mjs"
     ],
     "win": {
       "target": [
