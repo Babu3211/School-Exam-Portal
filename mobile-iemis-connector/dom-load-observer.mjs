@@ -91,15 +91,23 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
  w.addEventListener('popstate',clear);
  // Invoked only by the trusted Android host after explicit Load & Read
  // consent. Never invokes Save, never navigates, never fabricates Load proof.
- function beginNativeLoad(){
+ function beginNativeLoad(school){
   if(!flexible||closed)fail('NATIVE_LOAD_UNAVAILABLE');
   const buttons=loadButton();
   if(buttons.length!==1||buttons[0].disabled)fail('LOAD_IN_PROGRESS');
   const before=current();
-  if(before.mode!=='marks')fail('FORM_SCOPE');
+  if(before.mode!=='marks'||JSON.parse(before.scope).schoolCode!==school)fail('FORM_SCOPE');
   clear();pending=before;nativeLoad=buttons[0];
   try{nativeLoad.click();}catch(e){clear();throw e;}finally{nativeLoad=null;}
   return true;
+ }
+ // A late-attached reader may inspect a visible table, but this is NOT
+ // evidence of a fresh Load and must never authorize a writer or a handoff.
+ function visibleSnapshot(school){
+  if(!flexible)fail('SNAPSHOT_UNAVAILABLE');
+  const now=current(),buttons=loadButton(),c=JSON.parse(now.scope);
+  if(now.mode!=='marks'||c.schoolCode!==school||!now.grid.rows.length||buttons.length!==1||buttons[0].disabled)fail('SNAPSHOT_SCOPE');
+  return {snapshotOnly:true,route:now.route,context:c};
  }
  function confirm(){
   try{
@@ -133,5 +141,5 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   w.removeEventListener('hashchange',clear);
   w.removeEventListener('popstate',clear);
  }
- return Object.freeze({confirm,observation,dispose,beginNativeLoad});
+ return Object.freeze({confirm,observation,dispose,beginNativeLoad,visibleSnapshot});
 }
