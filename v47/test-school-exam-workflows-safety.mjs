@@ -169,3 +169,28 @@ await assert.rejects(previewPermanentDelete({...previewArgs,targetId:'missing'})
 await assert.rejects(previewPermanentDelete({...previewArgs,kind:'role',targetId:invUid}),/own membership/);
 await assert.rejects(previewPermanentDelete({...previewArgs,kind:'invalid'}),/Invalid deletion target/);
 console.log('PASS Admin-only permanent-delete preview: impact counts, no raw records or write payload, target-bound freshness, production gate');
+
+import {createV47NodeDeleteReviewHandler} from '../src/v47/node-delete-review-handler.mjs';
+import {Readable} from 'node:stream';
+const requestReview=async({enabled=true,method='POST',token='synthetic-token',body={schoolId,kind:'student',targetId:'s1'},type='application/json',url='/api/v47/delete/review'}={})=>{
+ const req=Readable.from([Buffer.from(JSON.stringify(body))]);Object.assign(req,{method,url,headers:{authorization:token?'Bearer '+token:'','content-type':type}});
+ const headers={};let payload;
+ const res={statusCode:0,setHeader:(k,v)=>headers[k]=v,end:body=>{payload=JSON.parse(body)}};
+ await createV47NodeDeleteReviewHandler({auth:invAuth,firestore:invArgs.firestore,deleteReviewEnabled:enabled})(req,res);
+ return {status:res.statusCode,headers,payload};
+};
+const beforeReviewReads=reads.length;
+assert.equal((await requestReview({enabled:false})).status,503);
+assert.equal((await requestReview({method:'GET'})).status,405);
+assert.equal((await requestReview({token:''})).status,401);
+assert.equal((await requestReview({type:'text/plain'})).status,415);
+assert.equal((await requestReview({body:{schoolId,kind:'student',targetId:'s1',confirmation:true}})).status,400);
+assert.equal((await requestReview({body:{schoolId,kind:'student',targetId:'x'.repeat(5000)}})).status,413);
+assert.equal(reads.length,beforeReviewReads);
+const responseReview=await requestReview();
+assert.equal(responseReview.status,200);assert.equal(responseReview.headers['Cache-Control'],'no-store');
+assert.equal(responseReview.payload.result.writeAuthorized,false);
+assert.equal(responseReview.payload.result.targetLabel,'Synthetic student');
+assert.ok(!Object.hasOwn(responseReview.payload.result,'records'));
+assert.equal((await requestReview({url:'/api/v47/delete/execute'})).status,404);
+console.log('PASS isolated read-only Delete review HTTP adapter: default disabled, bounded request, auth, no-store, no destructive route');
