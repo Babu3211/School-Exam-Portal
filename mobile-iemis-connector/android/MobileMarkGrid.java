@@ -17,6 +17,7 @@ import java.util.Locale;
 final class MobileMarkGrid {
     static final int BLUE=0xff1769d2, NAVY=0xff153b67, PALE=0xffe9f3ff, LINE=0xffd6e1ed, WHITE=Color.WHITE;
     static final int PAGE_SIZE=15;
+    interface CellEditor {void edit(int row,int column,Object value,boolean absent);}
     private final Context context;
     private final LinearLayout table;
     MobileMarkGrid(Context c,LinearLayout t){context=c;table=t;}
@@ -51,7 +52,7 @@ final class MobileMarkGrid {
     }
     private LinearLayout row(){LinearLayout r=new LinearLayout(context);r.setOrientation(LinearLayout.HORIZONTAL);table.addView(r,new LinearLayout.LayoutParams(-2,-2));return r;}
     static int componentWidth(String s){if(absent(s))return 78;return s.toLowerCase(Locale.ROOT).contains("learning")?138:108;}
-    int render(JSONObject grid,boolean compared,String selected,int page)throws Exception{
+    int render(JSONObject grid,boolean compared,String selected,int page,java.util.Map<String,Object> drafts,CellEditor editor)throws Exception{
         JSONArray columns=grid.getJSONArray("columns"),rows=grid.getJSONArray("rows");
         JSONArray original=compared?grid.getJSONArray("originalRows"):rows,source=compared?grid.getJSONArray("sourceValues"):null;
         ArrayList<Integer> visible=new ArrayList<>();
@@ -86,10 +87,16 @@ final class MobileMarkGrid {
             for(int i:visible){
                 String h=columns.getJSONObject(i).getString("label");
                 Object v=values.opt(i+4),old=before.opt(i+4),smss=compared?saved.opt(i):null;
-                boolean changed=compared&&!shown(v,h).equals(shown(old,h));
+                String key=r+":"+(i+4);boolean drafted=drafts.containsKey(key);
+                if(drafted)v=drafts.get(key);
+                boolean changed=drafted||compared&&!shown(v,h).equals(shown(old,h));
                 String text=shown(v,h);
-                if(compared&&smss!=null&&smss!=JSONObject.NULL)text+="\\nSMSS: "+shown(smss,h)+"\\nIEMIS: "+shown(old,h);
-                line.addView(cell(text,componentWidth(h),height,changed?0xffdceeff:bg,changed?BLUE:NAVY,changed,false));
+                if(compared&&smss!=null&&smss!=JSONObject.NULL)text+="\nSMSS: "+shown(smss,h)+"\nIEMIS: "+shown(old,h);
+                JSONObject descriptor=grid.optJSONArray("cells")==null?null:grid.getJSONArray("cells").getJSONArray(r).optJSONObject(i+4);
+                boolean editable=editor!=null&&descriptor!=null&&!descriptor.optBoolean("readonly",true)&&!descriptor.optBoolean("disabled",true)&&!descriptor.optBoolean("unavailable",true)&&!h.trim().equalsIgnoreCase("Full Marks");
+                TextView field=cell(text,componentWidth(h),height,changed?0xffdceeff:editable?0xffeff7ff:bg,changed||editable?BLUE:NAVY,changed,false);
+                if(editable){final int rr=r,cc=i+4;final Object vv=v;field.setOnClickListener(view->editor.edit(rr,cc,vv,absent(h)));field.setContentDescription(label(h)+" "+text+"; tap to edit");}
+                line.addView(field);
             }
         }
         return pages;

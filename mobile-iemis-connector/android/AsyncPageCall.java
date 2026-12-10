@@ -14,10 +14,12 @@ final class AsyncPageCall {
     private final String quoted=JSONObject.quote(key);
     private boolean ended=false;
     private long deadline;
-    AsyncPageCall(WebView web){this.web=web;}
+    private final long timeoutMs;
+    AsyncPageCall(WebView web){this(web,25000);}
+    AsyncPageCall(WebView web,long timeoutMs){this.web=web;this.timeoutMs=Math.max(25000,Math.min(120000,timeoutMs));}
     void start(String body,Result result){
-        deadline=SystemClock.elapsedRealtime()+25000;
-        handler.postDelayed(()->finish(result,null,"Native operation expired; reload IEMIS before Save"),25000);
+        deadline=SystemClock.elapsedRealtime()+timeoutMs;
+        handler.postDelayed(()->finish(result,null,"Native operation expired; reload IEMIS before Save"),timeoutMs);
         String script="(function(){try{const state={done:false};Object.defineProperty(window,"+quoted+",{value:state,configurable:true});const current=()=>window["+quoted+"]===state;Promise.resolve().then(async()=>{"+body+"}).then(v=>{if(current()){state.result={ok:true,value:v};state.done=true;}},()=>{if(current()){state.result={ok:false};state.done=true;}});return true;}catch(e){return false;}})()";
         web.evaluateJavascript(script,raw->{if(ended)return;if(!"true".equals(raw)){finish(result,null,"Native operation could not start");return;}poll(result);});
     }

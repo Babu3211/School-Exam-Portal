@@ -9,7 +9,8 @@ import {buildMobileSubjectScopeSource} from '../mobile-subject-scope.mjs';
 import {buildMobileAttendanceObserverSource} from '../build-mobile-attendance-observer.mjs';
 import {buildMobileAttendanceCompareSource} from '../mobile-attendance-compare.mjs';
 import {buildMobileMarkReviewSource} from '../mobile-mark-review.mjs';
-import {buildOfficialMarksLayoutSource} from '../mobile-official-layout.mjs';
+import {buildOfficialMarksLayoutSource,buildOfficialMarksScrollSource} from '../mobile-official-layout.mjs';
+import {buildMobileManualEditSource} from '../build-mobile-manual-edit.mjs';
 const phase=process.argv[2];
 const here=process.cwd();
 const configPath=resolve(here,'capacitor.config.json');
@@ -32,6 +33,8 @@ if(phase==='configure'){
  writeFileSync(resolve(assets,'smss-iemis-attendance-compare.js'),buildMobileAttendanceCompareSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-mark-review.js'),buildMobileMarkReviewSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-official-layout.js'),buildOfficialMarksLayoutSource()+'\n');
+ writeFileSync(resolve(assets,'smss-iemis-official-scroll.js'),buildOfficialMarksScrollSource()+'\n');
+ writeFileSync(resolve(assets,'smss-iemis-manual-edit.js'),buildMobileManualEditSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-writer.js'),buildMobileWriterSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-refresh.js'),buildMobileRefreshSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-subject-scope.js'),buildMobileSubjectScopeSource()+'\n');

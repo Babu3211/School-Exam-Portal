@@ -13,20 +13,20 @@ export function mobileReviewError(error){
  if(/form|scope|context|Term|वर्ष|कक्षा|heading|component/i.test(m))return 'M09';
  return 'M10';
 }
-export async function readMobileMarkReview({T,grid,selection,session,readSaved,guard=()=>{},prepareWorkspaceReview,validateTarget,requestFor,registrationIds,sourceGrid}){
+export async function readMobileMarkReview({T,grid,selection,session,readSaved,guard=()=>{},prepareWorkspaceReview,validateTarget,requestFor,registrationIds,sourceGrid,reuseReviewRead=false}){
  const check=async()=>{guard();const s=await session();guard();if(!s||s.id!==selection.sessionId||s.schoolCode!==selection.schoolCode||s.year!=='2083'||s.admin!==true||s.active!==true)throw Error('Admin session changed');return s;};
  try{
   const owner=await check(),target=validateTarget(T,structuredClone(grid));
   if(target.mode!=='marks'||target.context.schoolCode!==owner.schoolCode||target.context.year!==owner.year||selection.formFirst!==true&&T.classKey(target.context.className)!==selection.className)throw Error('Form scope changed');
   const request=requestFor(target,selection.formFirst===true?undefined:selection.term),ids=registrationIds(target.rows,'IEMIS');
-  let saved=null,sourcePending=false;
-  const read=async r=>{sourcePending=true;if(JSON.stringify(r)!==JSON.stringify(request))throw Error('Source scope changed');const reply=await readSaved(r);await check();const g=sourceGrid(reply,request,ids);
+  let saved=null,sourcePending=false,cachedReply=null;
+  const read=async r=>{sourcePending=true;if(JSON.stringify(r)!==JSON.stringify(request))throw Error('Source scope changed');const reply=reuseReviewRead&&cachedReply?structuredClone(cachedReply):await readSaved(r);await check();const g=sourceGrid(reply,request,ids);
    const names=new Map(target.rows.map(row=>[T.clean(row[2]),T.key(row[1])]));
    if(g.rows.some(row=>names.get(T.clean(row[2]))!==T.key(row[1])))throw Error('Student identity mismatch');
    const targetKeys=new Set(target.columns.map(c=>T.columnKey(c.subject,c.label)));
    if(new Set(g.columns.map(c=>T.columnKey(c.subject,c.label))).size!==g.columns.length||g.columns.some(c=>!targetKeys.has(T.columnKey(c.subject,c.label))))throw Error('Source scope mismatch');
    if(saved&&JSON.stringify(saved)!==JSON.stringify(g))throw Error('Saved marks changed');
-   saved=g;sourcePending=false;return reply;
+   saved=g;cachedReply=structuredClone(reply);sourcePending=false;return reply;
   };
   try{const packet=await prepareWorkspaceReview({T,grid,selection,session,readSaved:read,guard});await check();return packet;}
   catch(e){
@@ -41,5 +41,5 @@ export async function readMobileMarkReview({T,grid,selection,session,readSaved,g
  }catch(e){return {readError:mobileReviewError(e)};}
 }
 export function buildMobileMarkReviewSource(){
- return '(async function(options){const classify='+mobileReviewError.toString()+';try{const p=await import("/mobile-iemis-connector/preview.mjs"),m=await import("/mobile-iemis-connector/capture-review.mjs?v=7"),v=await import("/iemis-inline-importer.js");const mobileReviewError=classify;return await ('+readMobileMarkReview.toString()+')({...options,T:globalThis.SmssIemisTransfer,prepareWorkspaceReview:m.prepareWorkspaceReview,validateTarget:v.validateTarget,requestFor:p.requestFor,registrationIds:p.registrationIds,sourceGrid:p.sourceGrid});}catch(e){return {readError:classify(e)};}})';
+ return '(async function(options){const classify='+mobileReviewError.toString()+';let p,m,v;try{p=await import("/mobile-iemis-connector/preview.mjs");m=await import("/mobile-iemis-connector/capture-review.mjs?v=7");v=await import("/iemis-inline-importer.js");}catch(e){return {readError:"M81"};}if(typeof globalThis.__SMSS_IEMIS_READ_SAVED_V1__!=="function"||typeof globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__!=="function"||!globalThis.SmssIemisTransfer)return {readError:"M82"};try{const mobileReviewError=classify;const result=await ('+readMobileMarkReview.toString()+')({...options,T:globalThis.SmssIemisTransfer,prepareWorkspaceReview:m.prepareWorkspaceReview,validateTarget:v.validateTarget,requestFor:p.requestFor,registrationIds:p.registrationIds,sourceGrid:p.sourceGrid,reuseReviewRead:true});if(result.readError==="M08")result.readError="M86";return result;}catch(e){return {readError:classify(e)};}})';
 }
