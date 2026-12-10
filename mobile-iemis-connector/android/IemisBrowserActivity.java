@@ -27,7 +27,7 @@ public final class IemisBrowserActivity extends Activity {
     private SmssIemisBrowserPlugin.WorkspaceRequest workspace;
     private SmssIemisBrowserPlugin.FillRequest workspaceFillRequest;
     private JSONObject workspaceGrid;
-    private Button workspaceFetch,workspaceFill,workspacePrepare,workspaceRecovery;
+    private Button workspaceFetch,workspaceFill,workspacePrepare,workspaceRecovery,workspaceRead;
     private TextView workspaceTable,workspaceScope;
     private boolean direct(){return workspace!=null&&workspace.formFirst;}
     boolean matchesWorkspace(SmssIemisBrowserPlugin.WorkspaceRequest next){return direct()&&next.formFirst&&workspace.portal.get()!=null&&workspace.portal.get()==next.portal.get()&&workspace.sessionId.equals(next.sessionId)&&workspace.school.equals(next.school);}
@@ -121,7 +121,7 @@ public final class IemisBrowserActivity extends Activity {
         if(pilot){
             notice.setText(direct()?"IEMIS Login → Class / Term → official Load → choose Subjects → Read IEMIS Data.":request==null?"Login → Marks → choose Class, Term, Subjects → Prepare Read → official Load → Read IEMIS Data.":"Fill: choose the SAME Class, Term and Subjects first, Prepare, then official Load. Save is manual.");
             Button prepare=new Button(this), review=new Button(this);
-            if(workspace!=null)workspacePrepare=prepare;
+            if(workspace!=null){workspacePrepare=prepare;workspaceRead=review;}
             prepare.setText(direct()?"Reconnect Reader":"Prepare Read");review.setText(request==null?"Read IEMIS Data":"Fill IEMIS");review.setEnabled(direct());
             if(direct())prepare.setVisibility(View.GONE);
             layout.addView(prepare,new LinearLayout.LayoutParams(-1,-2));
@@ -169,7 +169,8 @@ public final class IemisBrowserActivity extends Activity {
                 });
             });
             review.setOnClickListener(v->{
-                if(direct()&&(!workspaceAuthorized||workspaceBusy||filled))return;
+                if(direct()&&(!workspaceAuthorized||workspaceBusy))return;
+                if(direct())filled=false;
                 prepare.setEnabled(false);review.setEnabled(false);
                 if(request!=null){
                     new AlertDialog.Builder(this).setTitle("Fill reviewed marks?").setMessage("Confirm the school, class, term and subject. This fills form inputs only; Save is not automatic.").setNegativeButton("Cancel",(d,w)->prepare.setEnabled(true)).setOnCancelListener(d->prepare.setEnabled(true)).setPositiveButton("Fill",(d,w)->refreshAndFill(request,notice,prepare)).show();return;
@@ -197,12 +198,12 @@ public final class IemisBrowserActivity extends Activity {
                 });else browser.captureObservedMarks(school,receive);
             });
             if(direct())workspaceRecovery.setOnClickListener(v->{
-                if(paused||workspaceBusy||filled||!workspaceAuthorized)return;
+                if(paused||workspaceBusy||!workspaceAuthorized)return;
                 new AlertDialog.Builder(this).setTitle("Load & Read IEMIS")
                     .setMessage("Reload the selected official Class and Term on this same page? Unsaved manual edits may be lost. No Save or Fill will occur.")
                     .setNegativeButton("Cancel",null)
                     .setPositiveButton("Load & Read",(d,w)->{
-                        clearWorkspaceReview();workspaceBusy=true;review.setEnabled(false);workspaceRecovery.setEnabled(false);
+                        filled=false;clearWorkspaceReview();workspaceBusy=true;review.setEnabled(false);workspaceRecovery.setEnabled(false);
                         notice.setText("Connecting reader and loading the selected IEMIS form…");
                         browser.loadAndCaptureMarks(school,(grid,error)->{
                             if(paused||isFinishing()||isDestroyed())return;
@@ -270,8 +271,8 @@ public final class IemisBrowserActivity extends Activity {
                 if(error!=null||packet==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())){notice.setText("Saved marks or Login could not be verified. Return to SMSS.");prepare.setEnabled(true);return;}
                 browser.fillObservedMarks(request.school,packet,(result,fillError)->{
                     if(paused||isFinishing()||isDestroyed())return;
-                    if(fillError!=null){notice.setText(fillError);prepare.setEnabled(true);return;}
-                    filled=true;notice.setText("Fill complete. Review all marks on this official form. Save only using IEMIS itself if authorized.");
+                    if(fillError!=null){notice.setText(fillError);prepare.setEnabled(true);if(direct()&&workspaceRead!=null)workspaceRead.setEnabled(true);return;}
+                    filled=true;if(direct()&&workspaceRead!=null)workspaceRead.setEnabled(true);notice.setText("Fill complete. Review all marks on this official form. Save only using IEMIS itself if authorized.");
                 });
             });
         }catch(Exception e){notice.setText("Native refresh unavailable");prepare.setEnabled(true);}
@@ -288,7 +289,10 @@ public final class IemisBrowserActivity extends Activity {
             refreshCall=null;
             if(paused||isFinishing()||isDestroyed())return;
             if(error!=null||value==null||!value.optBoolean("allowed")){finish();return;}
-            workspaceAuthorized=true;browser.view().setVisibility(View.VISIBLE);browser.observeOfficialForm();
+            workspaceAuthorized=true;browser.view().setVisibility(View.VISIBLE);
+            if(workspaceRead!=null)workspaceRead.setEnabled(true);
+            if(workspaceRecovery!=null)workspaceRecovery.setEnabled(true);
+            browser.observeOfficialForm();
         });
     }
     @Override protected void onPause() {
