@@ -1,3 +1,5 @@
+import {validateAttendance} from './attendance-service.mjs';
+import {validateSubjectAttendance} from './subject-attendance-service.mjs';
 import {reviewSubjectElectiveLinks} from './subject-elective-dependency.mjs';
 // Read-only planning for later trusted, audited mutations. Never deletes,
 // writes, publishes, claims completeness, or grants authorization.
@@ -55,6 +57,32 @@ export function planStudentCascadeReview({schoolId,studentId,classId,records}){
  }
  return {...summary(rows),kind:'student_cascade_review',schoolId,studentId,classId};
 }
+// Only recognized term-independent records can be ignored. In particular,
+ // a record with an unexpected term, settingsId or extra fields is not assumed
+ // to be unrelated to historical marks.
+function termIndependent(r){
+ const {collection:c,parts:p,data:d}=r;
+ const exactKeys=keys=>Object.keys(d).every(k=>keys.includes(k));
+ try{
+  if(c==='attendance'&&p.length===4&&exactKeys(['schoolId','date','studentId','class','present'])){
+   const a=validateAttendance(d);return p[3]===a.date+'_'+a.studentId;
+  }
+  if(c==='subject_attendance'&&p.length===10&&exactKeys(['schoolId','date','studentId','classId','subjectId','status','remark','revision','updatedBy'])){
+   const a=validateSubjectAttendance({...d,expectedRevision:d.revision});
+   return d.revision>=1&&safeId(d.updatedBy)&&p[3]===a.classId&&p[4]==='subjects'&&p[5]===a.subjectId&&p[6]==='days'&&p[7]===a.date&&p[8]==='students'&&p[9]===a.studentId;
+  }
+  if(c==='teacher_assignments'&&p.length===4&&exactKeys(['schoolId','uid','classId','subjectId','active'])){
+   return safeId(d.uid)&&safeId(d.subjectId)&&validSchoolClass(d.classId)&&typeof d.active==='boolean'&&p[3]===[d.schoolId,d.uid,d.classId,d.subjectId].join(':');
+  }
+  if(c==='subject_assignments'&&p.length===4&&exactKeys(['schoolId','studentId','subjectId','class','active'])){
+   return safeId(d.studentId)&&safeId(d.subjectId)&&validSchoolClass(d.class)&&(d.active===undefined||typeof d.active==='boolean')&&p[3]===d.studentId+':'+d.subjectId;
+  }
+  if(c==='class_roster_manifests'&&p.length===4&&exactKeys(['schoolId','classId','version','ids','names','lastAdded','lastRenamed'])){
+   return p[3]===d.classId&&validSchoolClass(d.classId)&&Number.isSafeInteger(d.version)&&d.version>=1&&Array.isArray(d.ids)&&d.ids.length<=1500&&d.ids.every(safeId)&&new Set(d.ids).size===d.ids.length;
+  }
+ }catch{return false}
+ return false;
+}
 export function planAssessmentSettingsRevision({schoolId,classId,subjectId,examId,expected,components,records}){
  const next=prepareNewSubjectExamSettings({schoolId,classId,subjectId,examId,components});
  const all=inventory(schoolId,records),target='schools/'+schoolId+'/mark_settings/'+next.id;
@@ -65,12 +93,12 @@ export function planAssessmentSettingsRevision({schoolId,classId,subjectId,examI
  if(!sameMarkJson(old,source.data))throw Error('Legacy settings require separate review');
  const rows=[];
  for(const r of all){
-  if(r.path===target||!settingsDependencies.has(r.collection))continue;
+  if(r.path===target||!settingsDependencies.has(r.collection)||termIndependent(r))continue;
   const d=r.data,n=d.draft??d,term=n.examId??n.term,klass=n.classId??n.class;
   const exact=n.settingsId===next.id||n.subjectId===subjectId&&term===examId&&klass===classId;
   if(exact)rows.push({path:r.path,action:immutable.has(r.collection)?'immutable_history_review':'dependent_record_review'});
   else if(n.subjectId===subjectId&&(term===undefined||klass===undefined))rows.push({path:r.path,action:'ambiguous_reference_review'});
-  else if(!n.subjectId&&!n.settingsId&&r.collection!=='subject_assignments'&&r.collection!=='teacher_assignments'&&r.collection!=='class_roster_manifests')rows.push({path:r.path,action:'unclassified_schema_review'});
+  else if(!n.subjectId&&!n.settingsId)rows.push({path:r.path,action:'unclassified_schema_review'});
  }
  return {...summary(rows),kind:'settings_revision_review',schoolId,settingsId:next.id,changed:!sameMarkJson(old,next),next};
 }

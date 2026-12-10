@@ -977,7 +977,10 @@ try{
    record('subjects/math',{class:classId,active:true}),
    record('mark_settings/'+settingsId,settings),
    record('class_mark_drafts/'+settingsId,{...common,format:'smss-v47-complete-class-draft-v1',updatedBy:'admin'}),
-   record('teacher_mark_drafts/teacher/class_drafts/'+settingsId,{...common,format:'smss-v47-teacher-class-draft-v1',updatedBy:'teacher'})
+   record('teacher_mark_drafts/teacher/class_drafts/'+settingsId,{...common,format:'smss-v47-teacher-class-draft-v1',updatedBy:'teacher'}),
+   record('attendance/2026-12-10_ram',{date:'2026-12-10',studentId:'ram',class:classId,present:true}),
+   record('subject_assignments/ram:math',{studentId:'ram',subjectId,class:classId,active:true}),
+   record('teacher_assignments/'+sid+':teacher:6:math',{uid:'teacher',classId,subjectId,active:true})
   ];
   await env.withSecurityRulesDisabled(async ctx=>{
    const f=ctx.firestore(),at=path=>doc(f,path);
@@ -1001,7 +1004,8 @@ try{
    });
    const after=await read();
    assert.equal(after[1].data.components[0].fullMarks,60);
-   for(const row of after.slice(2)){assert.deepEqual(row.data.entries,entries);assert.equal(row.data.revision,2);}
+   for(const row of after.slice(2,4)){assert.deepEqual(row.data.entries,entries);assert.equal(row.data.revision,2);}
+   assert.deepEqual(after.slice(4),reviewed.slice(4));
    assert.deepEqual(after[0],reviewed[0]);
    console.log('PASS synthetic Settings Update: full marks corrected; existing obtained marks unchanged, new draft revisions, lower invalid limit and publication blocked');
   });

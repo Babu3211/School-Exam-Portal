@@ -253,3 +253,20 @@ assert.throws(()=>buildElectiveNameRevision({...electiveArgs,expectedName:'Old'}
 assert.throws(()=>buildElectiveNameRevision({...electiveArgs,records:[...electiveRecords,record('subjects/duplicate',{class:'9',name:electiveArgs.name})]}),/Duplicate/);
 assert.throws(()=>buildElectiveNameRevision({...electiveArgs,records:[...electiveRecords,record('official_read_views/test',{classId:'9'})]}),/Historical/);
 console.log('PASS elective name correction candidate preserves other choices, marks identity and class scope; direct unsafe rename blocked');
+
+import {validateSchoolSubject} from './subject-validation.mjs';
+const validDefaults={id:'math',name:'Math',class:'6',theoryFullMarks:50,practicalFullMarks:0,creditHour:4};
+for(const invalid of [true,[],{},'0x4','4e0',' '])assert.throws(()=>validateSchoolSubject({...validDefaults,creditHour:invalid}),/credit hours/);
+assert.equal(validateSchoolSubject({...validDefaults,creditHour:'4.5'}).creditHour,4.5);
+const independent=[
+ record('attendance/2026-12-10_s1',{date:'2026-12-10',studentId:'s1',class:'6',present:true}),
+ record('subject_attendance/6/subjects/math/days/2026-12-10/students/s1',{date:'2026-12-10',studentId:'s1',classId:'6',subjectId:'math',status:'present',remark:'',revision:1,updatedBy:'admin1'}),
+ record('teacher_assignments/'+schoolId+':teacher1:6:math',{uid:'teacher1',classId:'6',subjectId:'math',active:true}),
+ record('subject_assignments/s1:math',{studentId:'s1',subjectId:'math',class:'6',active:true}),
+ record('class_roster_manifests/6',{classId:'6',version:1,ids:['s1','s2']})
+];
+const settingArgs={schoolId,classId,subjectId,examId,expected:config,components:[{key:'theory',name:'Theory',fullMarks:60}]};
+assert.deepEqual(planAssessmentSettingsRevision({...settingArgs,records:[settingsRecord,...independent]}).rows,[]);
+const unknownAttendance={...independent[0],data:{...independent[0].data,term:'1st'}};
+assert.ok(planAssessmentSettingsRevision({...settingArgs,records:[settingsRecord,unknownAttendance]}).rows.some(r=>r.action==='unclassified_schema_review'));
+console.log('PASS exact term-independent attendance, assignments and roster classification; malformed credit hour and unknown dependencies rejected');
