@@ -2,12 +2,15 @@
 // reads. Must run in a trusted native-controlled document context. The caller
 // must additionally verify the authorized IEMIS session and native navigation.
 // No live UI invokes this prototype.
-export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks'){
+export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', options={}){
  if(!doc||typeof readContext!=='function'||typeof route!=='function')throw Error('Native observation unavailable');
  const w=doc.defaultView,origin='https://emis.cehrd.gov.np';
  let pending=null,confirmed=null,closed=false;
+ const flexible=options.formFirst===true;
+ let loaded=null,subjectChange=null;
+ const fail=code=>{throw Error(code);};
  const visible=e=>!!e?.getBoundingClientRect().height;
- const clear=()=>{pending=confirmed=null;};
+ const clear=()=>{pending=confirmed=loaded=subjectChange=null;};
  const context=()=>{
   if(closed||w.location.origin!==origin||w.top!==w||[...doc.querySelectorAll('input[type=password]')].some(visible))throw Error('Official authenticated form required');
   const mode=readMode();
@@ -21,9 +24,9 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks'){
  const table=()=>{
   const mode=readMode();
   const list=[...doc.querySelectorAll('table')].filter(t=>{
-   const h=t.tHead?.innerText||'';
+   const h=t.tHead?.innerText||t.tHead?.textContent||'';
    if(!visible(t)||!/Student Name/i.test(h))return false;
-   const id=/Regd\. No\./i.test(h)||mode==='attendance'&&/\bID\b/.test(h)&&w.location.pathname==='/student-records/student-attendance';
+   const id=/Regd\.?\s*No\.?/i.test(h)||mode==='attendance'&&/\bID\b/.test(h)&&w.location.pathname==='/student-records/student-attendance';
    if(!id)return false;
    return mode==='marks'||mode==='attendance'&&/attendance/i.test(h)||mode==='class5'&&/Learning Achievement/i.test(h);
   });
@@ -32,9 +35,12 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks'){
  };
  const snapshot=()=>{
   const t=table();
-  return {table:t,bodies:t?[...t.tBodies]:[],rows:t?[...t.tBodies].flatMap(b=>[...b.rows]):[]};
+  const rows=t?[...t.tBodies].flatMap(b=>[...b.rows]):[];
+  const signature=flexible&&t?JSON.stringify([t.tHead?.textContent,rows.map(r=>[r.textContent,[...r.querySelectorAll('input')].map(i=>[i.type,i.type==='checkbox'?i.checked:i.value,i.disabled,i.readOnly])])]):'';
+  return {table:t,bodies:t?[...t.tBodies]:[],rows,signature};
  };
  const different=(a,b)=>a.table!==b.table||a.bodies.length!==b.bodies.length||a.bodies.some((x,i)=>x!==b.bodies[i])||a.rows.length!==b.rows.length||a.rows.some((x,i)=>x!==b.rows[i]);
+ const changed=(a,b)=>different(a,b)||flexible&&a.signature!==b.signature;
  const same=(a,b)=>a&&b&&a.route===b.route&&a.scope===b.scope&&a.mode===b.mode;
  const current=()=>({route:route(),mode:readMode(),scope:context(),grid:snapshot()});
  const loadButton=()=>[...doc.querySelectorAll('button')].filter(b=>visible(b)&&b.textContent.trim()==='Load');
@@ -47,12 +53,29 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks'){
  };
  // Any user edit, navigation, selection change, or new grid after confirmation
  // invalidates the observation. A synthetic click never establishes a Load.
- const onChange=()=>clear();
+ const onChange=e=>{
+  if(!flexible){clear();return;}
+  // Only a genuine post-Load subject choice outside the table can retain the
+  // same verified school/class/term. All other edits invalidate immediately.
+  const el=e.target,t=table();
+  const label=el?.labels?.[0]?.textContent||el?.closest?.('label')?.textContent||el?.parentElement?.textContent||'';
+  const subject=el?.matches?.('input[type=checkbox]')&&e.isTrusted&&t&&!t.contains(el)&&!!(el.compareDocumentPosition(t)&w.Node.DOCUMENT_POSITION_FOLLOWING)&&label.trim()&&!/religious|school|section|year|term|class/i.test(label);
+  if(subject){
+   try{
+    const now=current();
+    const base=loaded||pending;
+    if(base&&same(now,base)&&(loaded||changed(now.grid,pending.grid))){
+     loaded=now;confirmed=null;subjectChange=now;return;
+    }
+   }catch{}
+  }
+  clear();
+ };
  const onMutations=()=>{
   try{
    const now=current();
-   if(confirmed&&(!same(now,confirmed)||different(now.grid,confirmed.grid)))clear();
-   if(pending&&!same(now,pending))clear();
+   if(confirmed&&(!same(now,confirmed)||changed(now.grid,confirmed.grid)))clear();
+   if(pending&&!same(now,pending)||loaded&&!same(now,loaded))clear();
   }catch{clear();}
  };
  const observer=new w.MutationObserver(onMutations);
@@ -66,15 +89,22 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks'){
  function confirm(){
   try{
    const now=current(),buttons=loadButton();
-   if(!pending||!same(now,pending)||!different(now.grid,pending.grid)||!now.grid.rows.length||buttons.length!==1||buttons[0].disabled)throw Error('Fresh native Load not observed');
-   pending=null;confirmed=now;
+   if(!now.grid.table||!now.grid.rows.length)fail('GRID_NOT_READY');
+   if(buttons.length!==1||buttons[0].disabled)fail('LOAD_IN_PROGRESS');
+   if(flexible&&confirmed&&same(now,confirmed)&&!changed(now.grid,confirmed.grid))return {loadConfirmed:true,route:now.route,context:JSON.parse(now.scope)};
+   if(!pending&&!loaded)fail('LOAD_NOT_OBSERVED');
+   const base=loaded||pending;
+   if(!same(now,base))fail('SCOPE_CHANGED');
+   if(subjectChange&&!changed(now.grid,subjectChange.grid))fail('SUBJECT_GRID_NOT_READY');
+   if(!loaded&&!changed(now.grid,pending.grid))fail('LOAD_GRID_UNCHANGED');
+   pending=null;subjectChange=null;loaded=now;confirmed=now;
    return {loadConfirmed:true,route:now.route,context:JSON.parse(now.scope)};
-  }catch(e){clear();throw e;}
+  }catch(e){if(!flexible||!['GRID_NOT_READY','LOAD_IN_PROGRESS','SUBJECT_GRID_NOT_READY','LOAD_GRID_UNCHANGED'].includes(e.message))clear();throw e;}
  }
  function observation(){
   try{
    const now=current();
-   if(!confirmed||!same(now,confirmed)||different(now.grid,confirmed.grid))throw Error('Fresh native Load not observed');
+   if(!confirmed||!same(now,confirmed)||changed(now.grid,confirmed.grid))throw Error('Fresh native Load not observed');
    return {loadConfirmed:true,route:now.route,context:JSON.parse(now.scope)};
   }catch(e){clear();throw e;}
  }
