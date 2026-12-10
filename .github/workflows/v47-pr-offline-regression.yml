@@ -1,0 +1,28 @@
+name: V47 PR offline regression (no deployment)
+on:
+  pull_request:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/**'
+      - 'src/v47/**'
+      - 'scripts/test-v47-*.mjs'
+      - '.github/workflows/v47-pr-offline-regression.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run all discovered V47 offline suites
+        run: node v47/run-unit-checks.mjs
+      - name: Verify attendance shared session and canonical pagination
+        run: |
+          node v47/test-attendance-pagination-session.mjs
+          node v47/test-attendance-shared-session.mjs
