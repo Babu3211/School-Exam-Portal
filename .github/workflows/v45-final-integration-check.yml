@@ -353,6 +353,15 @@ jobs:
             for path, blob in reviewed:
               assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Workspace source drift: '+path
             allowed=expected
+          # Single-screen native candidate: exact scope and reviewed blobs only.
+          if os.environ.get('GITHUB_HEAD_REF')=='feat/v46-native-single-screen-workspace-10105':
+            reviewed=[[".github/workflows/v46-native-single-screen-candidate.yml","d4dce78d3d2c5bb6b4b3d5ca09baa80760799c89"],["mobile-iemis-connector/android/SmssIemisBrowserPlugin.java","43c9cd040417b0aa0e2fd13f8e1b16611b0f459b"],["mobile-iemis-connector/android/IemisBrowserActivity.java","df0283e2516ee8a3abe157632fa48ade0ebab62c"],["mobile-iemis-connector/capture-review.mjs","d8623070a12c166aa202e416379cb42a1c00117b"],["index.html","73055fefaf0257cbde6a71efeefdadbc4d3a74e7"],["sw.js","0386ce459d235a5c4ec89c08cc5cf04e1ac73677"],["scripts/test-v46-native-marks-workspace.mjs","929c05e4847cde70a686671f4f52229948c3e465"]]
+            expected={p[0] for p in reviewed}|{'.github/workflows/v45-final-integration-check.yml'}
+            assert changed==expected, 'Unexpected single-screen candidate scope'
+            assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='f199a90b8d861174af4797273c380c8217f0ddb2', 'Source drift; re-review required'
+            for path, blob in reviewed:
+              assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Single-screen source drift: '+path
+            allowed=expected
           unexpected=changed-allowed
           assert not unexpected, f'Unexpected changes to protected V44/IEMIS files: {sorted(unexpected)}'
           print('Approved dashboard and IEMIS source files remain protected.')
