@@ -11,3 +11,11 @@ console.log('PASS localized release evidence, scoped attendance and fail-closed 
 
 assert.match(report.checks.find(c=>c.name==='Trusted Spark publication runtime').reason,/GitHub-reviewed Spark architecture/);
 assert.match(report.checks.find(c=>c.name==='Live publication operational evidence').reason,/exact owner consent/);
+
+const recent=report.historicalEvidence.find(e=>e.runId===48455213749);
+assert.equal(recent.sourceCommit,'8357fce9ad4d99fc761b10d97fd05aeb209f66c5');
+assert.deepEqual(recent.firstTermSettings,{valid:73,configuredSubjectRecords:74});
+assert.equal(recent.exactClassManifests,15);
+assert.equal(report.historicalEvidence.find(e=>e.passedReadOnlyChecks===10).status,'OWNER_SCREENSHOT_VERIFIED');
+assert.match(report.historicalEvidence.find(e=>e.runId===47665666874).limit,/proposals only/);
+assert.equal(report.productionReady,false);
