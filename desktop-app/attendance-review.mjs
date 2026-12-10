@@ -1,10 +1,10 @@
 // Portal-side attendance handoff. This source is bundled in the desktop app
 // and serialized as a fixed function by the trusted host; never exposed as IPC.
 export async function prepareAttendanceReview({T,grid,owner,examTerm,overwrite,session,readSaved,reviewCapturedForm,requestFor,fillDigest,fillSource,fillTarget,fillChanges,attendancePeriods,verifyCalendar,monthSelection=''}){
- const same=(a,b)=>a?.id&&a.id===b?.id&&a.schoolCode===b.schoolCode&&a.year==='2083'&&b.year==='2083'&&a.admin===true&&b.admin===true&&a.active===true&&b.active===true;
+ const same=(a,b)=>a?.id&&a.id===b?.id&&a.schoolCode===b.schoolCode&&a.year===b.year&&/^(?:20|21)\d{2}$/.test(a.year)&&a.admin===true&&b.admin===true&&a.active===true&&b.active===true;
  const check=async()=>{if(!same(owner,await session()))throw Error('Admin Login changed');};
  await check();
- if(grid?.mode!=='attendance'||grid.loadVerified!==true||!['first','second','third','final'].includes(examTerm)||grid.context.nativeExamTerm&&grid.context.nativeExamTerm!==examTerm||grid.context.schoolCode!==owner.schoolCode||grid.context.year!==owner.year)throw Error('Verified attendance scope and term required');
+ if(grid?.mode!=='attendance'||grid.loadVerified!==true||!['first','second','third','final'].includes(examTerm)||grid.context.nativeExamTerm&&grid.context.nativeExamTerm!==examTerm||grid.context.schoolCode!==owner.schoolCode||(!/^(?:20|21)\d{2}$/.test(grid.context.year)||grid.context.year!==owner.year&&owner.selectedYear!==true))throw Error('Verified attendance scope and term required');
  const request=requestFor(grid,examTerm),period=attendancePeriods(grid,monthSelection),selected={...request,columns:period.columns};
  let source=null,calendarHash=null;
  const result=await reviewCapturedForm({T,grid,owner,examTerm,replaceExisting:overwrite,session,readSaved:async r=>{
