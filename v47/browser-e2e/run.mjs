@@ -750,6 +750,7 @@ try{
    page.once('dialog',d=>d.accept());await page.locator('#saveTeacherDraft').click();
    await wait(page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Revision 1 सुरक्षित'));
    assert.equal((await db.doc(teacherDraft).get()).data().revision,1);
+   assert.equal(await page.locator('#saveTeacherDraft').textContent(),'Update');
    await page.locator('#loadTeacherDraft').click();
    await wait(page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Draft Revision 1 सुरक्षित'));
    assert.equal(await page.locator('#teacherDraftRows input[data-component="got"]').inputValue(),'18');
@@ -2032,7 +2033,6 @@ try{
      const persisted=(await gridDraftRef.get()).data();
      assert.equal(persisted.revision,(gridBefore?.revision??0)+1);
      assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
-     assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
      assert.equal(persisted.entries[0].values.got,Number(edited));
      assert.equal(await marks.locator('#v46GridReview').isEnabled(),true);
      page.once('dialog',d=>d.dismiss());
@@ -2043,6 +2043,7 @@ try{
      await marks.locator('#v46GridLoad').click();
      await gridScore.waitFor({state:'visible'});
      assert.equal(await gridScore.inputValue(),edited);
+     assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
      const reviewButton=marks.locator('#v46GridReview');
      assert.equal(await reviewButton.isEnabled(),true);
      await gridScore.fill(edited==='7'?'8':'7');
@@ -2384,10 +2385,12 @@ try{
       await sa.locator('#saSaved').filter({hasText:role==='viewer'?'Saved: leave':'Not marked'}).waitFor({state:'visible'});
       if(role==='school_admin'){
        await sa.locator('#saStatus').selectOption('leave');await sa.locator('#saRemark').fill('Synthetic leave');
+       assert.equal(await sa.locator('#saSave').textContent(),'Save');
        page.once('dialog',d=>d.accept());await sa.locator('#saSave').click();
        await sa.locator('#saSaved').filter({hasText:'Saved: leave'}).waitFor({state:'visible'});
        assert.equal((await subjectDoc.get()).data().remark,'Synthetic leave');
        await sa.locator('#saStatus').selectOption('present');
+       assert.equal(await sa.locator('#saSave').textContent(),'Update');
        page.once('dialog',d=>d.accept());await sa.locator('#saSave').click();
        await sa.locator('#saSaved').filter({hasText:'Saved: present'}).waitFor({state:'visible'});
        assert.equal((await subjectDoc.get()).data().revision,2);
@@ -2397,6 +2400,7 @@ try{
        assert.match(await row.textContent(),/present/);
        await row.locator('select').selectOption('absent');
        await row.locator('input').fill('Class page correction');
+       assert.equal(await sa.locator('#saPageSave').textContent(),'Update');
        page.once('dialog',d=>d.accept());await sa.locator('#saPageSave').click();
        await sa.locator('#saPageMessage').filter({hasText:'1 विद्यार्थी सुरक्षित भए'}).waitFor({state:'visible'});
        assert.equal((await subjectDoc.get()).data().revision,3);
