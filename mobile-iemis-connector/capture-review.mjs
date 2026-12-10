@@ -53,9 +53,9 @@ export async function prepareWorkspaceReview({T,grid,selection,session,readSaved
  const scope=requestFor(target,selection.formFirst===true?undefined:selection.term);
  const result=await reviewCapturedMarks({T,grid,owner,session,readSaved,examTerm:scope.examTerm,replaceExisting:selection.overwrite===true,guard});
  guard();
- const packet=result.changes.length?await prepareMobileFill({T,grid,owner,session,readSaved,review:result,overwrite:selection.overwrite===true,guard}):null;
+ const packet=grid.loadVerified!==false&&result.changes.length?await prepareMobileFill({T,grid,owner,session,readSaved,review:result,overwrite:selection.overwrite===true,guard}):null;
  guard();
- return {result,handoff:packet?.handoff??null};
+ return {result:{...result,loadVerified:grid.loadVerified!==false},handoff:packet?.handoff??null};
 }
 export function mountNativeCaptureReview(root,{T,authorized,user,session,readSaved,env=root?.ownerDocument?.defaultView}){
  const native=env?.Capacitor?.Plugins?.SmssIemisBrowser;
