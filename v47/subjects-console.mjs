@@ -1,3 +1,4 @@
+import {showProtectedRecordReview,clearProtectedRecordReview} from './native-academic-presentation.mjs';
 import {redirectBareAcademicPage} from './academic-workspace-route.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,bindVerifiedModuleActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
@@ -12,7 +13,7 @@ const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id),status=msg=>{if(active())$('message').textContent=msg};
 let auth,authSdk,api,db,actor,schoolId,busy=false,epoch=0,inspected=null,catalogRequest=0;
 const canEdit=()=>active()&&actor?.role==='school_admin'&&actor.active===true;
-function clear(){$('subjectAssessmentSettingsLink').hidden=true;$('subjectAssessmentSettingsLink').removeAttribute('href');epoch++;catalogRequest++;$('catalogWork').hidden=true;$('catalogRows').replaceChildren();$('catalogStatus').textContent='';$('catalogMode').textContent='';$('refreshCatalog').disabled=true;actor=null;schoolId=null;inspected=null;$('repairWork').hidden=true;$('applyRepair').disabled=true;$('repairDetails').textContent='';$('work').hidden=true;$('logout').disabled=true;$('save').disabled=true}
+function clear(){clearProtectedRecordReview(root);$('subjectAssessmentSettingsLink').hidden=true;$('subjectAssessmentSettingsLink').removeAttribute('href');epoch++;catalogRequest++;$('catalogWork').hidden=true;$('catalogRows').replaceChildren();$('catalogStatus').textContent='';$('catalogMode').textContent='';$('refreshCatalog').disabled=true;actor=null;schoolId=null;inspected=null;$('repairWork').hidden=true;$('applyRepair').disabled=true;$('repairDetails').textContent='';$('work').hidden=true;$('logout').disabled=true;$('save').disabled=true}
 function lock(value){busy=value;$('catalogClass').disabled=value;$('schoolClass').disabled=true;$('login').disabled=value||!auth;$('logout').disabled=value||!actor;$('save').disabled=value||!canEdit();$('inspectRepair').disabled=value||!canEdit();$('applyRepair').disabled=value||!canEdit()||!inspected}
 $('connect').onclick=async()=>{if(!active()||connecting||auth)return;connecting=true;try{const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){clear();status('प्रयोगकर्ता सत्र परिवर्तन भयो। पुनः लगइन गर्नुहोस्।')}else if(!busy)lock(false)});$('connect').disabled=true;lock(false);if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()})}status('V47 मा जडान भयो।')}catch(e){status('जडान असफल: '+neError(e))}finally{connecting=false}};
 $('login').onclick=async()=>{if(!active()||busy||!auth)return;clear();const attempt=epoch;lock(true);try{const id=validateSchoolId($('schoolId').value.trim());if(connection&&id!==requestedSchool)throw Error('Dashboard school changed');const freshSignIn=!auth.currentUser;if(connection&&freshSignIn)throw Error('Dashboard login required');const credential=freshSignIn?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};$('password').value='';if(!freshSignIn&&!await enforceSchoolIdle(auth,authSdk))throw Error('School session expired');if(!active()||attempt!==epoch)return;if(attempt!==epoch)return;const uid=credential.user.uid;const session=await verifySchoolSession({schoolId:id,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});if(attempt!==epoch||auth.currentUser?.uid!==uid||!['school_admin','teacher','viewer'].includes(session.role)||(expectedRole&&session.role!==expectedRole))throw new Error('School membership required');const school=await api.getDocFromServer(api.doc(db,'schools',id));if(attempt!==epoch||auth.currentUser?.uid!==uid||!school.exists()||school.data().active!==true)throw new Error('School inactive');schoolId=id;actor={uid,role:session.role,active:true,schoolId};if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>active()&&actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}$('heading').textContent='New subject — '+String(school.data().name??id);$('work').hidden=!canEdit();$('repairWork').hidden=!canEdit();$('catalogWork').hidden=false;const settingsLink=$('subjectAssessmentSettingsLink');settingsLink.hidden=actor.role!=='school_admin';if(actor.role==='school_admin'){const settingsUrl=new URL('./marks-entry.html#settingsCreateArea',location.href);settingsUrl.searchParams.set('schoolId',schoolId);settingsLink.href=settingsUrl.href;}$('catalogMode').textContent=canEdit()?'विषय हेर्न र नयाँ विषय थप्न मिल्छ।':'विषय सूची हेर्न मात्र मिल्छ। Add, Edit वा Save अनुमति छैन।';status('विद्यालय प्रमाणित भयो।');void loadCatalog()}catch(e){if(active()&&attempt===epoch){clear();try{if(!connection)await authSdk.signOut(auth)}catch{}status('लगइन असफल: '+neError(e))}}finally{lock(false)}};
@@ -67,7 +68,9 @@ async function loadCatalog(){
  if(canEdit()){const link=$('subjectAssessmentSettingsLink'),url=new URL('./marks-entry.html#settingsCreateArea',location.href);url.searchParams.set('schoolId',member.schoolId);url.searchParams.set('classId',klass);link.href=url.href;link.textContent='Subject / Assessment Settings — Class '+klass;}
  $('heading').textContent='New subject — Class '+klass;
  const current=()=>active()&&request===catalogRequest&&actor===member&&auth?.currentUser?.uid===member.uid&&$('catalogClass').value===klass;
- $('catalogRows').replaceChildren();$('refreshCatalog').disabled=true;$('catalogStatus').textContent='विषय सूची लोड हुँदैछ…';
+ clearProtectedRecordReview(root);$('catalogRows').replaceChildren();$('refreshCatalog').disabled=true;$('catalogStatus').textContent='विषय सूची लोड हुँदैछ…';
+ const head=$('catalogRows').closest('table').tHead.rows[0];let actionHead=head.querySelector('[data-subject-action]');
+ if(!actionHead){actionHead=document.createElement('th');actionHead.dataset.subjectAction='';actionHead.textContent='Action';head.append(actionHead)}actionHead.hidden=!canEdit();
  try{
   const rows=await readSchoolSubjectCatalog({db,api,actor:member,schoolId:member.schoolId,schoolClass:klass,assertCurrent:()=>{if(!current())throw Error('School or class changed')}});
   if(!current())return;
@@ -75,6 +78,16 @@ async function loadCatalog(){
    const row=document.createElement('tr');
    for(const val of [i+1,item.id,item.name,item.creditHour,item.theoryFullMarks,item.practicalFullMarks,item.active===true?'Active':item.active===false?'Inactive':'—']){
     const td=document.createElement('td');td.textContent=String(val??'—');row.append(td);
+   }
+   if(canEdit()){
+    const cell=document.createElement('td'),edit=document.createElement('button'),remove=document.createElement('button');
+    const allowed=()=>current()&&canEdit()&&!busy;
+    edit.type='button';edit.textContent=item.creditHour===null?'Edit Credit Hour':'Edit review';
+    edit.onclick=()=>{if(!allowed())return;if(item.creditHour===null&&item.active===true){const repair=$('repairWork');const disclosure=repair.closest('details');if(disclosure)disclosure.open=true;$('repairSubjectId').value=item.id;invalidateInspection();repair.scrollIntoView({block:'start'});$('repairCreditHour').focus();return;}
+     showProtectedRecordReview({root,anchor:$('catalogRows').closest('table').parentElement,operation:'Edit',recordLabel:item.name+' · Class '+klass,reason:'हालको Subject ID, नाम र पूर्णाङ्क पुराना अभिलेखसँग जोडिन सक्छन्। नाम वा पूर्णाङ्क overwrite गर्ने सुरक्षित प्रक्रिया अझै सक्षम छैन। छुटेको Credit Hour मात्र सच्याउन मिल्छ।'});};
+    remove.type='button';remove.textContent='Delete review';remove.className='record-delete-review';
+    remove.onclick=()=>{if(!allowed())return;showProtectedRecordReview({root,anchor:$('catalogRows').closest('table').parentElement,operation:'Delete',recordLabel:item.name+' · Class '+klass,reason:'Subject Settings, विद्यार्थी/शिक्षक जिम्मेवारी, पुराना अङ्क र CDC अभिलेख नबिग्रने गरी हटाउने प्रक्रिया आवश्यक छ। सीधा Delete बन्द छ।'});};
+    cell.append(edit,remove);row.append(cell);
    }
    $('catalogRows').append(row);
   });

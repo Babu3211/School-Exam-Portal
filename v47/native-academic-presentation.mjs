@@ -23,13 +23,34 @@ export function installAcademicActionButtons(root){
    if(button.textContent!==title)button.textContent=title;
    button.setAttribute('aria-expanded',String(details.open));
    const children=[...details.children].filter(n=>n!==summary);
-   button.hidden=details.hidden||(children.length>0&&children.every(n=>n.hidden));
+   const hide=details.hidden||(children.length>0&&children.every(n=>n.hidden));
+   // Setting the same hidden attribute retriggers the observer in Chromium.
+   if(button.hidden!==hide)button.hidden=hide;
   }
  };
  sync();
  const observer=new MutationObserver(sync);
  observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','open']});
  return ()=>{observer.disconnect();for(const [details,button] of buttons){button.remove();details.removeAttribute('data-academic-button-panel')}buttons.clear();};
+}
+// Navigation to a real existing form, never an extra save or a new page.
+export function addRecordFormButton({root,host,formId,focusId,label,id,allowed}){
+ const doc=root.ownerDocument,button=doc.createElement('button');
+ button.type='button';button.id=id;button.textContent=label;button.className='record-add-button';button.hidden=!allowed;
+ button.onclick=()=>{const form=root.getElementById(formId);if(!allowed||!form||form.hidden||host.closest('[hidden]'))return;form.scrollIntoView({block:'start'});root.getElementById(focusId)?.focus({preventScroll:true});};
+ host.prepend(button);return button;
+}
+// Existing production Rules deliberately prohibit direct record deletion.
+// An explicit review shows the selected identity and next action, without
+// pretending a delete succeeded, changing the record, or issuing extra reads.
+export function clearProtectedRecordReview(root){root.getElementById('protectedRecordReview')?.remove();}
+export function showProtectedRecordReview({root,anchor,operation,recordLabel,reason}){
+ clearProtectedRecordReview(root);
+ const doc=root.ownerDocument??root,box=doc.createElement('section'),heading=doc.createElement('h3'),body=doc.createElement('p'),close=doc.createElement('button');
+ box.id='protectedRecordReview';box.setAttribute('role','region');box.setAttribute('aria-label',operation+' review');
+ heading.textContent=operation+' review — '+recordLabel;body.textContent=reason+' कुनै अभिलेख परिवर्तन वा मेटाइएको छैन।';
+ close.type='button';close.textContent='Close';close.onclick=()=>box.remove();
+ box.append(heading,body,close);anchor.before(box);box.scrollIntoView({block:'nearest'});close.focus({preventScroll:true});
 }
 const styleText=`@media screen{
  :host{display:block;min-width:0;max-width:100%}
@@ -44,7 +65,10 @@ const styleText=`@media screen{
  button:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
  main button.academic-action-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:5px 6px 5px 0;padding:8px 14px;background:#fff;color:#175e9e;border:1px solid #9dbbda;border-radius:7px;font-weight:650;text-align:center;white-space:normal;max-width:100%}
  main button.academic-action-button[aria-expanded=true]{background:#175e9e;color:white;border-color:#175e9e}
- main button.academic-action-button[hidden]{display:none!important}
+ main button.academic-action-button[hidden],main button.record-add-button[hidden]{display:none!important}
+ main button.record-add-button{background:#1764b2;color:white;border:1px solid #1764b2;min-height:44px;padding:8px 14px;font-weight:650}
+ main button.record-delete-review{background:#fff;color:#a52d32;border:1px solid #d5a5a7;min-height:40px;margin:4px}
+ main #protectedRecordReview{border:1px solid #d5a5a7;border-radius:8px;padding:10px;margin:8px 0}
  main details[data-academic-button-panel]>summary{display:none!important}
  main details[data-academic-button-panel]:not([open]){display:none!important}
  @media(max-width:560px){main button.academic-action-button{width:100%}}

@@ -1,3 +1,4 @@
+import {showProtectedRecordReview,clearProtectedRecordReview} from './native-academic-presentation.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -29,7 +30,7 @@ function reset(){
  epoch++;previewToken++;clearImport();clearEdit();actor=null;$('staffActionHeader').hidden=true;
  $('staffImportArea').hidden=true;$('staffImportFile').value='';$('staffAddArea').hidden=true;$('manualStaffForm').reset();$('manualStaffStatus').textContent='';
  $('staffImportRows').replaceChildren();$('staffImportSummary').textContent='No Excel file reviewed';store=null;schoolId=null;cursor=null;seen=new Set();hasMore=false;loading=false;
- $('records').hidden=true;$('staffRows').replaceChildren();$('count').textContent='';
+ clearProtectedRecordReview(root);$('records').hidden=true;$('staffRows').replaceChildren();$('count').textContent='';
  $('next').disabled=true;$('exportAll').disabled=true;$('logout').disabled=true;
 }
 const assertCurrent=(token,selectedActor,selectedStore,selectedSchool,uid)=>{
@@ -93,7 +94,7 @@ async function loadPage(resetPage=false){
  try{
   const next=await selectedStore.listPage('staff',{pageSize:50,cursor:resetPage?null:cursor});
   assertCurrent(token,selectedActor,selectedStore,selectedSchool,uid);
-  if(resetPage){$('staffRows').replaceChildren();seen=new Set();}
+  if(resetPage){clearProtectedRecordReview(root);$('staffRows').replaceChildren();seen=new Set();}
   for(const item of next.records){
    if(seen.has(item.id))throw new Error('Duplicate staff page: refresh required');
    seen.add(item.id);
@@ -101,7 +102,7 @@ async function loadPage(resetPage=false){
    for(const value of [fields[0],fields[2],fields[1],fields[4],item.email??item.emailId??'']){
     const td=document.createElement('td');td.textContent=String(value??'');tr.append(td);
    }
-   if(selectedActor.role==='school_admin'){const td=document.createElement('td'),button=document.createElement('button');button.type='button';button.textContent='Edit';button.onclick=()=>openEdit(item.id);td.append(button);tr.append(td)}
+   if(selectedActor.role==='school_admin'){const td=document.createElement('td'),button=document.createElement('button');button.type='button';button.textContent='Edit';button.onclick=()=>openEdit(item.id);td.append(button);const remove=document.createElement('button');remove.type='button';remove.textContent='Delete review';remove.className='record-delete-review';remove.onclick=()=>{if(editing||importing||previewBusy||!active()||actor!==selectedActor||auth?.currentUser?.uid!==uid||actor.role!=='school_admin')return;showProtectedRecordReview({root,anchor:$('staffRows').closest('table').parentElement,operation:'Delete',recordLabel:String(fields[2]??item.id),reason:'कर्मचारीको Login, जिम्मेवारी, हाजिरी र तलबसँगको सम्बन्ध सुरक्षित राख्नुपर्ने भएकाले सीधा Delete बन्द छ।'});};td.append(remove);tr.append(td)}
    $('staffRows').append(tr);
   }
   cursor=next.cursor;hasMore=next.hasMore;

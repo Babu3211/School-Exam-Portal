@@ -2141,7 +2141,12 @@ try{
      assert.equal(await studentView.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await studentView.locator('#createArea').isVisible(),true);
      assert.ok(await studentView.locator('#recordsArea').evaluate(el=>Boolean(el.compareDocumentPosition(el.getRootNode().getElementById('createArea'))&Node.DOCUMENT_POSITION_FOLLOWING)));
-     assert.equal(await studentView.locator('.record-actions button').count(),5);
+     assert.equal(await studentView.locator('.record-actions button').count(),6);
+     assert.equal(await studentView.locator('#addStudentAction').isVisible(),true);
+     await studentView.locator('#students tr').first().getByRole('button',{name:'Delete review',exact:true}).click();
+     assert.match(await studentView.locator('#protectedRecordReview').textContent(),/कुनै अभिलेख परिवर्तन वा मेटाइएको छैन/);
+     await studentView.locator('#protectedRecordReview button').click();
+     assert.equal(await studentView.locator('#protectedRecordReview').count(),0);
      const mobileList=await studentView.locator('#students').evaluate(body=>{
       const table=body.closest('table'),wrapper=table.parentElement;
       wrapper.scrollLeft=0;wrapper.scrollLeft=wrapper.scrollWidth;

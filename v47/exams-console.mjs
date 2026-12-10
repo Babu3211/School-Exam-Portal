@@ -1,3 +1,4 @@
+import {showProtectedRecordReview,clearProtectedRecordReview} from './native-academic-presentation.mjs';
 import {redirectBareAcademicPage} from './academic-workspace-route.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,bindVerifiedModuleActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
@@ -11,7 +12,7 @@ const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id),status=message=>{if(active())$('message').textContent=message};
 let auth,authSdk,api,db,actor,schoolId,busy=false,epoch=0;
 const readableRoles=['school_admin','teacher','viewer'];
-function clear(){epoch++;actor=null;schoolId=null;$('work').hidden=true;$('terms').replaceChildren();$('history').replaceChildren();$('logout').disabled=true;$('create').disabled=true;$('term').disabled=true;$('examMarksLink').href='./marks-entry.html';$('examRoleNotice').textContent='';}
+function clear(){clearProtectedRecordReview(root);epoch++;actor=null;schoolId=null;$('work').hidden=true;$('terms').replaceChildren();$('history').replaceChildren();$('logout').disabled=true;$('create').disabled=true;$('term').disabled=true;$('examMarksLink').href='./marks-entry.html';$('examRoleNotice').textContent='';}
 function lock(value){busy=value;$('login').disabled=value||!auth;$('logout').disabled=value||!actor;$('create').disabled=value||actor?.role!=='school_admin';$('term').disabled=value||actor?.role!=='school_admin';$('refresh').disabled=value||!actor;}
 $('connect').onclick=async()=>{if(!active()||connecting||auth)return;connecting=true;try{const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){clear();lock(false);status('सत्र परिवर्तन भयो। पुनः लगइन गर्नुहोस्।')}});$('connect').disabled=true;lock(false);if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()})}status('V47 मा जडान भयो।')}catch(e){status('जडान असफल: '+neError(e))}finally{connecting=false}};
 async function reverifyRole(adminOnly=false){
@@ -26,7 +27,7 @@ async function loadTerms(){
  if(!actor)return;
  const requested=schoolId,current=epoch,uid=auth?.currentUser?.uid;
  if(!uid)throw new Error('Sign-in required');
- $('terms').replaceChildren();$('history').replaceChildren();
+ clearProtectedRecordReview(root);$('terms').replaceChildren();$('history').replaceChildren();
  await reverifyRole();
  const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',requested,'exams'),api.limit(5001)));
  if(snap.docs.length>5000)throw Error('Exam inventory exceeds reviewed limit');
@@ -34,7 +35,9 @@ async function loadTerms(){
  await reverifyRole();
  if(current!==epoch||schoolId!==requested||auth?.currentUser?.uid!==uid)return;
  const {configured,history}=partitionSchoolExams(requested,snap.docs);
- for(const row of configured){const li=document.createElement('li');li.textContent=row.label;$('terms').append(li)}
+ for(const row of configured){const li=document.createElement('li');li.textContent=row.label;
+  if(actor.role==='school_admin'){const remove=document.createElement('button');remove.type='button';remove.textContent='Delete review';remove.className='record-delete-review';remove.onclick=()=>{if(!active()||busy||current!==epoch||schoolId!==requested||auth?.currentUser?.uid!==uid||actor?.role!=='school_admin')return;showProtectedRecordReview({root,anchor:$('terms'),operation:'Delete',recordLabel:row.label,reason:'यस Term का Settings, Draft, Ledger र पुराना नतिजाको सम्बन्ध सुरक्षित राख्नुपर्ने भएकाले परीक्षा अवधि सीधा हटाउन मिल्दैन।'});};li.append(remove);}
+  $('terms').append(li)}
  if(!configured.length){const li=document.createElement('li');li.textContent='No exam terms created';$('terms').append(li)}
  for(const row of history){const tr=document.createElement('tr');for(const val of [row.year,row.className,row.term,row.name,row.start,row.end]){const td=document.createElement('td');td.textContent=val;tr.append(td)}$('history').append(tr)}
  if(!history.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.textContent='No historical exams';tr.append(td);$('history').append(tr)}
