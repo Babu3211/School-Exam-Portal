@@ -2468,6 +2468,17 @@ try{
        assert.equal(await savedCell.textContent(),'Absent');
        assert.deepEqual((await fixture.get()).data(),stored,'Selecting a new status does not overwrite the saved attendance');
        await selection.selectOption('');
+       const savedRow=view.locator('#rows tr').filter({hasText:'s1'});
+       await savedRow.getByRole('button',{name:'Edit',exact:true}).click();
+       assert.equal(await view.locator('#studentId').inputValue(),'s1');
+       assert.equal(await view.locator('#present').inputValue(),'false');
+       assert.equal(await view.locator('#save').textContent(),'Update');
+       await view.locator('#present').selectOption('true');
+       await view.locator('#save').click();
+       await savedCell.filter({hasText:'Present'}).waitFor({state:'visible'});
+       assert.equal((await fixture.get()).data().present,true);
+       assert.equal(await view.locator('#save').textContent(),'Update');
+       console.log('PASS existing daily attendance Edit and Update at same document');
       }finally{if(previous)await fixture.set(previous);else await fixture.delete();}
       await selection.selectOption('true');
       await view.locator('#attendanceBsDate').fill('2083-08-24');
