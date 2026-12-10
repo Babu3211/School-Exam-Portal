@@ -5,6 +5,10 @@ export function mountNativeStaff({host,connection,member,isCurrent,navigate,auth
  const root=element.attachShadow({mode:'open'});
  const style=document.createElement('style');style.textContent=STYLE;
  const main=document.createElement('main');main.innerHTML=VIEW_MARKUP;root.append(style,main);host.replaceChildren(element);
+ const $=id=>root.getElementById(id);
+ const actions=document.createElement('div');actions.className='record-actions';
+ $('refresh').before(actions);actions.append($('refresh'),$('next'),$('exportAll'));
+ style.textContent+=' .record-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:8px 0} .record-actions button{margin:0} #manualStaffForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px} #manualStaffForm label{margin:0;min-width:0} #manualStaffForm :is(input,select){display:block;width:100%;margin-top:4px} #manualStaffSave{justify-self:start} @media(max-width:560px){#manualStaffForm{grid-template-columns:minmax(0,1fr)}.record-actions button{flex:1 1 42%;font-size:13px}}';
  let disposed=false,dispose=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{

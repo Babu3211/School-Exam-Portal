@@ -6,6 +6,12 @@ export function mountNativeStudents({host,connection,member,isCurrent,navigate,a
  const root=element.attachShadow({mode:'open'});
  const style=document.createElement('style');style.textContent=STYLE;
  const main=document.createElement('main');main.innerHTML=STUDENT_VIEW_MARKUP;root.append(style,main);host.replaceChildren(element);
+ // List first, with unchanged Admin form visibility and controller IDs.
+ const $=id=>root.getElementById(id);
+ $('createArea').before($('recordsArea'));
+ const actions=document.createElement('div');actions.className='record-actions';
+ $('refresh').before(actions);actions.append($('refresh'),$('next'),$('sampleExcel'),$('exportExcel'),$('exportAllExcel'));
+ style.textContent+=' .record-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:8px 0} .record-actions button{margin:0} #recordsArea #count{font-size:13px;color:#345674} @media(max-width:700px){.record-actions button{flex:1 1 42%;font-size:13px}}';
  let disposed=false,dispose=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{
