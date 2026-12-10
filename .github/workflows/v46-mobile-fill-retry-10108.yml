@@ -129,7 +129,7 @@ jobs:
               System.out.println("PASS same-session recovery, stale review clear, paused/unauthorized/destroyed guards");
             }
           '''
-          Path("/tmp/RecoveryFixture.java").write_text(stub+recovery+"\\n}")
+          Path("/tmp/RecoveryFixture.java").write_text(stub+recovery+"\n}")
           PY
           java /tmp/NavigationFixture.java
           java /tmp/RecoveryFixture.java
