@@ -1,0 +1,40 @@
+/* Dashboard presentation only, no permission or data changes. */
+.verified-school[data-school-role="teacher"] a[data-school-module][href="./teacher-assigned-class.html"]{display:none!important}
+.verified-school[data-school-role="teacher"] #verifiedDashboard .extra-modules:not(:has(a[data-school-module]:not([hidden]):not([href="./teacher-assigned-class.html"]))){display:none}
+.verified-school #verifiedOverview .diagnostic-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;margin:12px 0}
+.verified-school #verifiedOverview .diagnostic-actions button{margin:0;min-width:0;width:100%;min-height:44px;padding:9px 12px;border-radius:9px;font:600 14px/1.35 system-ui,sans-serif;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
+.verified-school #verifiedOverview :is(#roleAcceptanceRun,#systemTestRun,#progressLoad,#schoolMapLoad,#assessmentClassLoad):not(:disabled){background:#1769d2;color:#fff;border:1px solid #1769d2}
+.verified-school #verifiedOverview :is(#roleAcceptanceDownload,#systemTestDownload){background:#fff;color:#1755a0;border:1px solid #9cbce3}
+.verified-school #verifiedOverview .diagnostic-actions button:disabled{background:#edf2f8;color:#65768a;border:1px solid #d5deea;opacity:1;cursor:not-allowed}
+.verified-school #verifiedOverview :is(#progressLoad,#schoolMapLoad,#assessmentClassLoad,#dashboardRefreshStats){min-height:44px;border-radius:9px;padding:9px 12px;line-height:1.35;font-weight:600}
+.verified-school #verifiedOverview :is(#roleAcceptanceResult,#systemTestResult){list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
+.verified-school #verifiedOverview :is(#roleAcceptanceResult,#systemTestResult):empty{display:none}
+.verified-school #verifiedOverview .diagnostic-row{min-width:0;margin:0;padding:9px 10px;border:1px solid #dce5ef;border-radius:8px;background:#f8fbff;overflow-wrap:anywhere}
+.verified-school #verifiedOverview .diagnostic-row-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;line-height:1.35}
+.verified-school #verifiedOverview .diagnostic-row-head strong{font-size:13px;color:#21466e;min-width:0}
+.verified-school #verifiedOverview .diagnostic-row p{margin:4px 0 0;font-size:12px;line-height:1.5;color:#50657c}
+.verified-school #verifiedOverview .diagnostic-status{flex:none;font-size:10px;line-height:1.4;font-weight:750;padding:3px 6px;border-radius:5px;background:#e9eef4;color:#42566c}
+.verified-school #verifiedOverview .diagnostic-status[data-status="PASS"]{background:#e6f4eb;color:#19643c}
+.verified-school #verifiedOverview .diagnostic-status[data-status="FAIL"]{background:#fce9e9;color:#9d2525}
+.verified-school #verifiedOverview .diagnostic-status[data-status="REVIEW"]{background:#fff1d5;color:#80540d}
+.verified-school #verifiedOverview .quick-links .quick-action{min-width:0;line-height:1.35;overflow-wrap:anywhere}
+.verified-school #verifiedOverview .quick-links .quick-action .tile-state{font-size:11px;line-height:1.35}
+.verified-school #verifiedDashboard .extra-modules>summary{line-height:1.4;padding:12px 5px;min-height:44px}
+.verified-school #dashboardAnalytics .analytics-bar-item{min-width:0;flex:1 1 0}
+.verified-school #dashboardAnalytics .analytics-bar-item span{white-space:normal;text-align:center;overflow-wrap:anywhere}
+@media(max-width:700px){
+ .verified-school .portal-shell main{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+ .verified-school #verifiedOverview>.quick-panel[aria-label="Quick Menu"] .quick-action{min-height:92px;padding:9px 6px;gap:5px}
+ .verified-school #verifiedOverview .dashboard-welcome h2{font-size:18px;line-height:1.35}
+ .verified-school #verifiedOverview .dashboard-welcome .dashboard-school-info{min-width:0;overflow-wrap:anywhere}
+ .verified-school #verifiedOverview .warning{line-height:1.55;padding:10px}
+ .verified-school #verifiedOverview .dashboard-heading{row-gap:8px}
+ .verified-school #dashboardClassBars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:10px 5px;min-height:0;padding:10px 2px 6px;overflow:visible}
+ .verified-school #dashboardClassBars .analytics-bar-item{min-width:0;min-height:0;gap:4px}
+ .verified-school #dashboardClassBars .analytics-bar-track{height:78px}
+ .verified-school #dashboardClassBars .analytics-bar-item small{font-size:10px;white-space:normal;text-align:center;overflow-wrap:anywhere}
+ .verified-school #dashboardAnalytics .analytics-bars{min-height:0;gap:8px;padding-top:8px}
+ .verified-school #dashboardAnalytics .analytics-bar-item{min-height:0}
+ .verified-school #dashboardAnalytics .analytics-bar-track{height:110px}
+}
+@media(max-width:340px){.verified-school #verifiedOverview .diagnostic-actions{grid-template-columns:minmax(0,1fr)}.verified-school #dashboardClassBars{grid-template-columns:repeat(4,minmax(0,1fr))}}

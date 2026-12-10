@@ -1723,6 +1723,10 @@ try{
    if(role==='teacher')await db.doc('schools/'+school.sid+'/teacher_assignments/'+[school.sid,uid,'1','math'].join(':')).set({schoolId:school.sid,uid,classId:'1',subjectId:'math',active:true});
    await login(page,school.sid,uid);
    assert.equal(await page.locator('#roleAcceptanceTest').isVisible(),role!=='school_admin');
+   if(role==='teacher'){
+    assert.equal(await page.locator('[data-school-module][href="./teacher-assigned-class.html"]:visible').count(),0,'Duplicate Teacher route hidden only in presentation');
+    assert.equal(await page.locator('.quick-action[href="./marks-entry.html"]').isVisible(),true);
+   }
    if(role!=='school_admin'){
     await page.locator('#roleAcceptanceRun').click();
     await page.locator('#roleAcceptanceDownload:enabled').waitFor({state:'visible',timeout:45000});
@@ -1731,7 +1735,15 @@ try{
     const report=JSON.parse(await readFile(await file.path(),'utf8'));
     assert.equal(report.role,role);assert.equal(report.finalRoleVerified,true);assert.equal(report.releaseCertified,false);assert.equal(report.readOnly,true);assert.equal(report.publicationAllowed,false);
     assert.ok(report.rows.every(r=>r.status!=='FAIL'),JSON.stringify(report.rows));assert.ok(report.rows.some(r=>r.status==='NOT TESTED'));assert.ok(!JSON.stringify(report).includes(school.sid));assert.ok(!JSON.stringify(report).includes(uid));
-    console.log('PASS bounded read-only role report and JSON download: '+role);
+    const oldViewport=page.viewportSize();await page.setViewportSize({width:375,height:812});
+    try{
+     const sizes=await page.locator('.diagnostic-actions button:visible').evaluateAll(nodes=>nodes.map(n=>({w:n.getBoundingClientRect().width,h:n.getBoundingClientRect().height})));
+     assert.equal(sizes.length,2);assert.ok(sizes.every(n=>n.h>=44));assert.ok(Math.abs(sizes[0].w-sizes[1].w)<2);assert.ok(Math.abs(sizes[0].h-sizes[1].h)<2);
+     assert.equal(await page.locator('#roleAcceptanceResult .diagnostic-row').count(),report.rows.length);
+     assert.equal(await page.locator('#roleAcceptanceResult [data-status="NOT TESTED"]').count(),1);
+     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'No mobile page-wide overflow');
+    }finally{if(oldViewport)await page.setViewportSize(oldViewport)}
+    console.log('PASS compact mobile diagnostic rows, paired buttons and role report: '+role);
    }
    if(role==='school_admin'&&school.sid===schools[0].sid){
     // Direct menu href without a schoolId query, reproduced during live acceptance.
