@@ -153,7 +153,7 @@ public final class ConnectorBrowser {
     private void installMarksScrolling() {
         if(site!=Site.IEMIS||!ready||failed||!allowed(site,web.getUrl()))return;
         try{
-            String script="(function(){if(location.origin!=='https://emis.cehrd.gov.np'||window.top!==window)return;if(window.__smssMarksScroll)return;const fit=()=>("+asset("smss-iemis-official-layout.js")+")(document);let pending=false;const update=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;fit();});};const o=new MutationObserver(update);o.observe(document.documentElement,{childList:true,subtree:true});Object.defineProperty(window,'__smssMarksScroll',{value:o,configurable:true});document.addEventListener('change',e=>{if(e.target?.matches?.('input[type=checkbox],select')){update();setTimeout(update,250);setTimeout(update,800);}},true);window.addEventListener('resize',update,{passive:true});fit();})()";
+            String script="(function(){if(location.origin!=='https://emis.cehrd.gov.np'||window.top!==window)return;const install=("+asset("smss-iemis-auto-scroll.js")+");install(document);})()";
             web.evaluateJavascript(script,null);
         }catch(Exception ignored){}
         observeOfficialForm();
@@ -382,8 +382,23 @@ public final class ConnectorBrowser {
         if(site!=Site.IEMIS||!before.ready||key==null||packet==null||fillCall!=null||packet.optJSONObject("handoff")==null||packet.optJSONObject("handoff").optJSONObject("request")==null||!"marks".equals(packet.optJSONObject("handoff").optJSONObject("request").optString("mode"))){callback.complete(null,"Prepare and Load the matching Marks form again");return;}
         try {
             String k=JSONObject.quote(key),p=JSONObject.quote(packet.toString());
-            String body="const o=window["+k+"];if(!o)throw Error('Fresh Load required');let v;try{v=o."+(formFirst?"observation":"confirm")+"();}finally{o.dispose();delete window["+k+"]; }if(v.context.schoolCode!=="+JSONObject.quote(school)+"||v.context.year!=='2083')throw Error('School changed');return await ("+asset("smss-iemis-writer.js")+")(v,JSON.parse("+p+"),current);";
-            fillCall=new AsyncPageCall(web);fillCall.start(body,(value,error)->{fillCall=null;if(!unchanged(before)||error!=null||value==null||!value.optBoolean("filled")||value.optBoolean("saved",true)){callback.complete(null,"Fill not verified. Reload IEMIS; do not Save.");return;}callback.complete(value,null);});
+            String body="const o=window["+k+"];if(!o)return {fillError:'F03'};let v;try{v=o."+(formFirst?"observation":"confirm")+"();}catch(e){return {fillError:'F03'};}finally{o.dispose();delete window["+k+"]; }if(v.context.schoolCode!=="+JSONObject.quote(school)+"||v.context.year!=='2083')return {fillError:'F04'};try{return await ("+asset("smss-iemis-writer.js")+")(v,JSON.parse("+p+"),current);}catch(e){const m=String(e?.message||'');return {fillError:/source or target changed|scope changed|plan changed|Preview फेरियो/.test(m)?'F05':/input|मान स्वीकार|अन्तिम अङ्क|विद्यार्थी चयन/.test(m)?'F06':'F07'};}";
+            fillCall=new AsyncPageCall(web,120000);fillCall.start(body,(value,error)->{
+                fillCall=null;
+                if(!unchanged(before)||error!=null||value==null){callback.complete(null,"F08: Fill interrupted or timed out. Reload IEMIS; do not Save.");return;}
+                if(!value.optBoolean("filled")||value.optBoolean("saved",true)){
+                    String code=value.optString("fillError","F07");
+                    switch(code){
+                        case "F03":callback.complete(null,"F03: Official Load proof expired. Load & Read IEMIS, then Read SMSS again.");break;
+                        case "F04":callback.complete(null,"F04: School or year changed. No Fill.");break;
+                        case "F05":callback.complete(null,"F05: Reviewed source, form or plan changed. Read both again.");break;
+                        case "F06":callback.complete(null,"F06: IEMIS rejected or replaced an input. Reload; do not Save.");break;
+                        default:callback.complete(null,"F07: Fill verification failed. Reload; do not Save.");
+                    }
+                    return;
+                }
+                callback.complete(value,null);
+            });
         }catch(Exception error){callback.complete(null,"Bundled writer unavailable");}
     }
     void applyManualMarks(String school,JSONObject grid,org.json.JSONArray edits,ReadResult callback){
