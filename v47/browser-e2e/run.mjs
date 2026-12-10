@@ -1876,6 +1876,9 @@ try{
     assert.equal(await marks.locator('#classSaveArea').isVisible(),false);
     assert.equal(await marks.locator('#v46GridLoad').isVisible(),true);
     assert.equal(await marks.locator('#v46GridSave').textContent(),'Save');
+    assert.equal(await marks.locator('#v46GridSample').isVisible(),false);
+    assert.equal(await marks.locator('.marks-excel summary').textContent(),'Excel Import / Export');
+    assert.equal(await marks.locator('.marks-filters label:visible').count(),2);
     assert.equal(await marks.locator('#saveClassDraft').textContent(),'Save');
     await marks.locator('#v46EntryMode').uncheck();
     assert.equal(await marks.locator('#classSaveArea').isVisible(),true);
@@ -1981,6 +1984,7 @@ try{
      await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
      const count=grid.locator('input[data-grid-key="count"]').first();
      // Exercise the original grid's real Excel and clipboard actions with synthetic data only.
+     await marks.locator('.marks-excel summary').click();
      const [sampleDownload]=await Promise.all([page.waitForEvent('download'),marks.locator('#v46GridSample').click()]);
      assert.match(sampleDownload.suggestedFilename(),/Sample\.xlsx$/);
      await count.fill('5');
@@ -2465,6 +2469,7 @@ try{
       assert.equal(await view.locator('#load').isVisible(),true);
       assert.equal(await view.locator('#historicalReference').isVisible(),false);
       assert.equal(await view.locator('#reportSource').isVisible(),true);
+      assert.equal(await view.locator('.report-filters select:visible').count(),3);
       assert.equal(await view.locator('.report-compact-notice').isVisible(),true);
       assert.equal(await view.locator('.report-tabs a[aria-current="page"]').getAttribute('href'),'./'+route+'.html');
       assert.equal(await view.locator('#schoolClass').isVisible(),true);
@@ -2598,6 +2603,11 @@ try{
        assert.equal(await settings.locator('#classSaveArea').isVisible(),false);
        assert.equal(await settings.locator('#loadClassMarks').isVisible(),false);
        assert.equal(await settings.locator('#settingsCreateArea').isVisible(),true);
+       assert.equal(await settings.locator('#readSavedSettings').isVisible(),false);
+       assert.equal(await settings.locator('#additionalSettingsTerms').isVisible(),false);
+       await settings.locator('summary').filter({hasText:'Saved / Previous Term Settings'}).click();
+       assert.equal(await settings.locator('#readSavedSettings').isVisible(),true);
+       await settings.locator('summary').filter({hasText:'Saved / Previous Term Settings'}).click();
        assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
        await settings.locator('#subjectId option').filter({hasText:'Classwise Robotics'}).waitFor({state:'attached'});
        const options=await settings.locator('#subjectId option').allTextContents();

@@ -12,7 +12,7 @@ export function arrangeNativeReportWorkspace(root,name){
  $('load').title='Read-only review; official publication is disabled';
  $('historicalReference').textContent='View Saved V46 Marks';
  const select=$('reportSource'),sourceLabel=select.closest('label');
- sourceLabel.classList.add('report-source-field');filters.after(sourceLabel);
+ sourceLabel.classList.add('report-source-field');filters.append(sourceLabel);
  const labels={legacy:'Saved V46 Marks',draft:'V47 Draft — IEMIS reference',configuredDraft:'V47 Saved Draft (Admin)',configuredGradeDraft:'V47 Saved Draft (Admin)',reviewedDraft:'Reviewed Draft (Admin)',configuredCommitted:'V47 Committed Marks',configuredGradeCommitted:'V47 Committed Grades',sparkCommitted:'V47 Committed — Free Plan',committed:'V47 Committed — Server API'};
  for(const option of select.options)if(labels[option.value])option.textContent=labels[option.value];
  const details=doc.createElement('details'),summary=doc.createElement('summary');
@@ -26,7 +26,7 @@ export function arrangeNativeReportWorkspace(root,name){
  if(warning&&short){const full=doc.createElement('p');full.textContent=[...warning.childNodes].filter(node=>node!==short).map(node=>node.textContent).join('').trim();warning.replaceChildren(short);warning.classList.add('report-compact-notice');details.append(full)}
  details.append($('historicalReference'),...extra,originals,...[partial,individual].filter(Boolean));
  for(const id of ['partialHistoryTable','gradeOutput']){const container=$(id);if(!container)continue;const hint=doc.createElement('p');hint.className='report-scroll-hint';hint.textContent='पूरै तालिका हेर्न बायाँ–दायाँ सार्नुहोस्।';container.before(hint);container.tabIndex=0;container.setAttribute('role','region');container.setAttribute('aria-label','Scrollable ledger table')}
- sourceLabel.after(buttons);buttons.after($('progress'),details);
+ filters.after(buttons);buttons.after($('progress'),details);
  const sample=$('layoutSampleArea');
  if(sample){const design=doc.createElement('details'),title=doc.createElement('summary');title.textContent='Blank Grade Sheet Design';design.append(title,sample);area.after(design)}
 }
@@ -39,7 +39,7 @@ export function mountNativeGradeReport({host,connection,member,isCurrent,navigat
  const style=document.createElement('style');style.textContent=view.style+' :host{display:block;min-width:0} main{max-width:100%;margin:0;padding:0;min-width:0} [hidden]{display:none!important} section{max-width:100%;overflow-x:auto} p{overflow-wrap:anywhere}';
  const main=document.createElement('main');main.innerHTML=view.markup;root.append(style,main);host.replaceChildren(element);
  arrangeNativeReportWorkspace(root,name);
- style.textContent+=' .report-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.report-tabs a{display:inline-block;color:#175fa9;text-decoration:none;padding:9px 12px;border:1px solid #bdd4eb;border-radius:7px;background:#fff;font-weight:650}.report-tabs a[aria-current=page]{background:#175fa9;color:white;border-color:#175fa9}.report-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.report-filters label{min-width:0;margin:0}.report-filters select{width:100%;box-sizing:border-box}.report-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}details{padding:10px;margin:10px 0;border:1px solid #dbe5f0;border-radius:8px}summary{color:#175eb5;cursor:pointer;font-weight:650} @media(max-width:560px){.report-filters{grid-template-columns:repeat(2,minmax(0,1fr))} .report-tabs a{flex:1 1 40%;text-align:center}}';
+ style.textContent+=' .report-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px} .report-tabs a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;color:#175fa9;text-decoration:none;padding:9px 12px;border:1px solid #bdd4eb;border-radius:7px;background:#fff;font-weight:650}.report-tabs a[aria-current=page]{background:#175fa9;color:white;border-color:#175fa9} .report-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end}.report-filters label{min-width:0;margin:0}.report-filters select{width:100%;box-sizing:border-box}.report-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}details{padding:10px;margin:10px 0;border:1px solid #dbe5f0;border-radius:8px}summary{color:#175eb5;cursor:pointer;font-weight:650} @media(max-width:560px){.report-filters{grid-template-columns:repeat(2,minmax(0,1fr))}  .report-source-field{grid-column:1/-1}.report-actions #load{flex:1}.report-tabs a{flex:1 1 40%;text-align:center;font-size:13px;padding:7px 8px}}';
  let disposed=false,dispose=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{
