@@ -869,14 +869,19 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         }
         allow get, list: if canRead(sid);
         allow create: if canAdmin(sid) && validSubject();
-        // Existing subjects may be missing creditHour. School Admin may add only
-        // this missing field; no other subject or marks configuration may change.
+        // A verified School Admin may correct the display name without changing the
+        // stable subject ID, class, marks, credit hours or enrollment. Missing
+        // legacy creditHour repair remains separately restricted.
         allow update: if canAdmin(sid)
           && resource.data.get('schoolId','') == sid
-          && !resource.data.keys().hasAny(['creditHour'])
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['creditHour'])
-          && request.resource.data.creditHour is number
-          && request.resource.data.creditHour > 0 && request.resource.data.creditHour <= 100;
+          && ((resource.data.active == true
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+              && request.resource.data.name is string
+              && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 160)
+            || (!resource.data.keys().hasAny(['creditHour'])
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['creditHour'])
+              && request.resource.data.creditHour is number
+              && request.resource.data.creditHour > 0 && request.resource.data.creditHour <= 100));
         allow delete: if false;
       }
       match /subject_assignments/{id} {

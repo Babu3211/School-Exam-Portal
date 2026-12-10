@@ -129,6 +129,12 @@ try{
  await assertFails(admin.doc('schools/300160001/subject_assignments/s1:inactive').set({studentId:'s1',subjectId:'inactive',class:'1'}));
  await assertFails(admin.doc('schools/300160001/subject_assignments/s1:wrongclass').set({studentId:'s1',subjectId:'wrongclass',class:'1'}));
  await assertFails(admin.doc('schools/300160002/subject_assignments/s1:other_school').set({studentId:'s1',subjectId:'other_school',class:'1'}));
+ await assertSucceeds(admin.doc('schools/300160001/subjects/new_math').update({name:'Corrected Mathematics'}));
+ await assertFails(admin.doc('schools/300160001/subjects/new_math').update({name:'Changed',theoryFullMarks:10}));
+ await assertFails(admin.doc('schools/300160001/subjects/new_math').update({creditHour:2}));
+ await assertFails(admin.doc('schools/300160001/subjects/new_math').update({name:'X'}));
+ await assertFails(viewer.doc('schools/300160001/subjects/new_math').update({name:'Viewer Change'}));
+ await assertFails(admin.doc('schools/300160002/subjects/other_school').update({name:'Foreign Change'}));
  await assertFails(admin.doc('schools/300160001/subjects/new_math').update({active:false}));
  await assertFails(admin.doc('schools/300160001/subjects/new_math').delete());
  await assertFails(admin.doc('schools/300160001/subjects/invalid').set({name:'X',class:'1',active:true}));

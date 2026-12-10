@@ -750,6 +750,7 @@ try{
    page.once('dialog',d=>d.accept());await page.locator('#saveTeacherDraft').click();
    await wait(page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Revision 1 सुरक्षित'));
    assert.equal((await db.doc(teacherDraft).get()).data().revision,1);
+   assert.equal(await page.locator('#saveTeacherDraft').textContent(),'Update');
    await page.locator('#loadTeacherDraft').click();
    await wait(page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Draft Revision 1 सुरक्षित'));
    assert.equal(await page.locator('#teacherDraftRows input[data-component="got"]').inputValue(),'18');
@@ -765,6 +766,7 @@ try{
    await page.locator('#teacherSubject').selectOption('math');
    await page.locator('#teacherEntryMode').selectOption('single');await page.locator('#teacherOpenWorksheet').click();
    await wait(page,()=>!document.getElementById('teacherSaveDraft').disabled);
+   assert.equal(await page.locator('#teacherSaveDraft').textContent(),'Save');
    assert.equal(await page.locator('#teacherDate').inputValue(),todayAssessmentDate2083(),'Default must use Nepal-local academic year date');
    const theme=v46LowerMathReference('1')[0];
    const ratings=page.locator('#teacherDraftRows select');
@@ -778,6 +780,7 @@ try{
    await page.locator('#teacherDate').fill('2083-08-10');
    await page.locator('#teacherSaveDraft').click();
    await wait(page,()=>document.getElementById('teacherDraftSaveStatus').textContent.includes('Revision 1 सुरक्षित भयो'));
+   assert.equal(await page.locator('#teacherSaveDraft').textContent(),'Update');
    const themeId=sha(JSON.stringify(['ad2e3b96a22601fed9d956397a98c564b3ffb768','1',theme.theme,theme.sourceRows]));
    const draftPath=root+'/teacher_assessment_drafts/'+teacherUid+'/classes/1/subjects/math/students/s1/themes/'+themeId;
    const saved=(await db.doc(draftPath).get()).data();
@@ -792,6 +795,7 @@ try{
    await page.locator('#teacherSubject').selectOption('math');
    await page.locator('#teacherEntryMode').selectOption('single');await page.locator('#teacherOpenWorksheet').click();
    await wait(page,()=>document.getElementById('teacherDraftSaveStatus').textContent.includes('Revision 1 पुनः लोड भयो'));
+   assert.equal(await page.locator('#teacherSaveDraft').textContent(),'Update');
    assert.equal(await ratings.first().inputValue(),'3');
    assert.equal(await page.locator('#teacherDate').inputValue(),'2083-08-10');
    assert.deepEqual((await db.doc(legacy).get()).data(),original);
@@ -1044,6 +1048,7 @@ try{
      assert.equal(await ratings.count(),2);await ratings.first().selectOption('3');await ratings.nth(1).selectOption('4');await page.locator('#teacherDate').fill('2083-08-10');await page.locator('#teacherDraftRows .assessment-row-date').nth(1).fill('2083-08-11');await page.locator('#teacherSaveDraft').click();await wait(page,()=>document.getElementById('teacherDraftSaveStatus').textContent.includes('Revision 1 सुरक्षित भयो'));
      assert.equal((await db.doc(draftPath).get()).data().ratings,'34');
      await page.locator('#teacherEntryMode').selectOption('class');await wait(page,()=>!document.getElementById('teacherMatrixSave').disabled);
+     assert.equal(await page.locator('#teacherMatrixSave').textContent(),'Update');
      assert.equal(await page.locator('#teacherMatrixRows [data-matrix-outcome]').count(),2);
      assert.equal(await page.locator('#teacherMatrixRows [data-matrix-outcome="0"] tbody tr').count(),2);
      const studentMatrix=page.locator('#teacherMatrixRows [data-matrix-outcome="0"] tr[data-student="'+studentId+'"]');
@@ -1886,8 +1891,11 @@ try{
     assert.equal(await marks.locator('#classSaveArea').isVisible(),false);
     assert.equal(await marks.locator('#v46GridLoad').isVisible(),true);
     assert.equal(await marks.locator('#v46GridSave').textContent(),'Save');
-    assert.equal(await marks.locator('#v46GridSample').isVisible(),false);
-    assert.equal(await marks.locator('.marks-excel summary').textContent(),'Excel Import / Export');
+    assert.equal(await marks.locator('#v46GridSample').isVisible(),true);
+    assert.equal(await marks.locator('#v46GridSample').isDisabled(),true);
+    assert.equal(await marks.locator('#v46GridSample').textContent(),'Sample Download');
+    assert.equal(await marks.locator('#v46GridExport').isVisible(),true);
+    assert.equal(await marks.locator('#v46GridFile').isVisible(),true);
     assert.equal(await marks.locator('.marks-filters label:visible').count(),2);
     assert.equal(await marks.locator('#saveClassDraft').textContent(),'Save');
     await marks.locator('#v46EntryMode').uncheck();
@@ -1945,6 +1953,7 @@ try{
     await page.locator('#moduleWorkspaceHome').click();
     assert.equal(await marks.count(),1,'Cancelled Home must retain the unsaved marks workspace');
     assert.equal(await gridScore.inputValue(),edited);
+    assert.equal(await marks.locator('#v46GridSave').textContent(),gridBefore?.revision>0?'Update':'Save');
     page.once('dialog',d=>d.dismiss());
     await page.locator('#verifiedSidebar a[href="./school-settings.html"]:not([data-required-role])').click();
     assert.equal(await marks.count(),1,'Cancelled menu switch must retain unsaved marks');
@@ -1994,7 +2003,7 @@ try{
      await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
      const count=grid.locator('input[data-grid-key="count"]').first();
      // Exercise the original grid's real Excel and clipboard actions with synthetic data only.
-     await marks.locator('.marks-excel summary').click();
+     assert.equal(await marks.locator('#v46GridSample').isVisible(),true);
      const [sampleDownload]=await Promise.all([page.waitForEvent('download'),marks.locator('#v46GridSample').click()]);
      assert.match(sampleDownload.suggestedFilename(),/Sample\.xlsx$/);
      await count.fill('5');
@@ -2027,6 +2036,7 @@ try{
      await marks.locator('#v46GridStatus').filter({hasText:'सुरक्षित भयो'}).waitFor({state:'visible'});
      const persisted=(await gridDraftRef.get()).data();
      assert.equal(persisted.revision,(gridBefore?.revision??0)+1);
+     assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
      assert.equal(persisted.entries[0].values.got,Number(edited));
      assert.equal(await marks.locator('#v46GridReview').isEnabled(),true);
      page.once('dialog',d=>d.dismiss());
@@ -2037,6 +2047,7 @@ try{
      await marks.locator('#v46GridLoad').click();
      await gridScore.waitFor({state:'visible'});
      assert.equal(await gridScore.inputValue(),edited);
+     assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
      const reviewButton=marks.locator('#v46GridReview');
      assert.equal(await reviewButton.isEnabled(),true);
      await gridScore.fill(edited==='7'?'8':'7');
@@ -2057,6 +2068,22 @@ try{
      assert.deepEqual(reviewed.draft,persisted);
      assert.deepEqual((await gridDraftRef.get()).data(),persisted);
      console.log('PASS grid saved subject private review, dirty/cancel guards, exact revision and no official write: '+school.sid);
+     // Edit the already saved scope and commit a second revision at the same path.
+     const corrected=edited==='7'?'8':'7';
+     await gridScore.fill(corrected);
+     assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
+     page.once('dialog',d=>d.accept());
+     await marks.locator('#v46GridSave').click();
+     await marks.locator('#v46GridStatus').filter({hasText:'Draft Revision '+(persisted.revision+1)+' सुरक्षित भयो'}).waitFor({state:'visible'});
+     const correctedDraft=(await gridDraftRef.get()).data();
+     assert.equal(correctedDraft.revision,persisted.revision+1);
+     assert.equal(correctedDraft.entries.length,persisted.entries.length);
+     assert.equal(correctedDraft.entries[0].values.got,Number(corrected));
+     assert.deepEqual((await gridReviewRef.get()).data(),reviewed,'Prior review must remain tied to original revision');
+     await marks.locator('#v46GridLoad').click();
+     await gridScore.waitFor({state:'visible'});
+     assert.equal(await gridScore.inputValue(),corrected);
+     console.log('PASS repeated Update writes same subject draft and reloads corrected marks: '+school.sid);
      assert.deepEqual((await officialRef.get()).data(),officialBefore);
      assert.deepEqual((await foreignRef.get()).data(),foreignBefore);
      await marks.locator('#term').selectOption('1st');
@@ -2138,7 +2165,34 @@ try{
      assert.equal(await studentView.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await studentView.locator('#createArea').isVisible(),true);
      assert.ok(await studentView.locator('#recordsArea').evaluate(el=>Boolean(el.compareDocumentPosition(el.getRootNode().getElementById('createArea'))&Node.DOCUMENT_POSITION_FOLLOWING)));
-     assert.equal(await studentView.locator('.record-actions button').count(),5);
+     assert.equal(await studentView.locator('.record-actions button').count(),6);
+     assert.equal(await studentView.locator('#addStudentAction').isVisible(),true);
+     await studentView.locator('#students tr').first().getByRole('button',{name:'Delete review',exact:true}).click();
+     assert.match(await studentView.locator('#protectedRecordReview').textContent(),/कुनै अभिलेख परिवर्तन वा मेटाइएको छैन/);
+     assert.match(await studentView.locator('#protectedRecordReview').textContent(),/स्थायी रूपमा मेटिनेछन्/);
+     assert.match(await studentView.locator('#protectedRecordReview').textContent(),/स्थायी Delete अहिले सक्रिय छैन/);
+     const review=studentView.locator('#protectedRecordReview');
+     assert.equal(await review.getByRole('button',{name:'Cancel',exact:true}).count(),1);
+     let reviewCalls=0;
+     const reviewRoute='**/api/v47/delete/review';
+     const mockReview=async route=>{
+      reviewCalls++;const req=route.request(),body=req.postDataJSON();
+      assert.equal(req.method(),'POST');assert.equal(body.schoolId,school.sid);assert.equal(body.kind,'student');
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({result:{format:'smss-v47-delete-review-v1',schoolId:body.schoolId,kind:body.kind,targetId:body.targetId,counts:{student_record:1,individual_record_review:2},candidateCounts:{delete:3,replace:0},blockers:[{type:'production_delete_not_enabled'}],inventoryComplete:false,writeAuthorized:false,permanentDeletion:true}})});
+     };
+     await page.route(reviewRoute,mockReview);
+     try{
+      await review.getByRole('button',{name:'Cancel',exact:true}).click();
+      assert.equal(await review.count(),0);assert.equal(reviewCalls,0);
+      await studentView.locator('#students tr').first().getByRole('button',{name:'Delete review',exact:true}).click();
+      await review.getByRole('button',{name:'Check related records',exact:true}).click();
+      await review.getByRole('status').filter({hasText:'मेटाउने प्रस्ताव: 3'}).waitFor({state:'visible'});
+      assert.equal(reviewCalls,1);
+      assert.match(await review.getByRole('status').textContent(),/वास्तविक स्थायी Delete सक्रिय छैन/);
+      await review.getByRole('button',{name:'Cancel',exact:true}).click();
+      assert.equal(await review.count(),0);
+     }finally{await page.unroute(reviewRoute,mockReview);}
+
      const mobileList=await studentView.locator('#students').evaluate(body=>{
       const table=body.closest('table'),wrapper=table.parentElement;
       wrapper.scrollLeft=0;wrapper.scrollLeft=wrapper.scrollWidth;
@@ -2239,7 +2293,7 @@ try{
      await page.setViewportSize({width:390,height:844});
      assert.equal(await view.locator('#schoolArea').isVisible(),true);
      assert.equal(await view.locator('#teacherBatchFile').isVisible(),false);
-     await view.locator('#teacherBatch > summary').click();
+     await view.locator('button[aria-controls="teacherBatch"]').click();
      assert.equal(await view.locator('#teacherBatchFile').isVisible(),true);
      await page.setViewportSize({width:1280,height:800});
      await page.locator('#moduleWorkspaceHome').click();
@@ -2373,10 +2427,12 @@ try{
       await sa.locator('#saSaved').filter({hasText:role==='viewer'?'Saved: leave':'Not marked'}).waitFor({state:'visible'});
       if(role==='school_admin'){
        await sa.locator('#saStatus').selectOption('leave');await sa.locator('#saRemark').fill('Synthetic leave');
+       assert.equal(await sa.locator('#saSave').textContent(),'Save');
        page.once('dialog',d=>d.accept());await sa.locator('#saSave').click();
        await sa.locator('#saSaved').filter({hasText:'Saved: leave'}).waitFor({state:'visible'});
        assert.equal((await subjectDoc.get()).data().remark,'Synthetic leave');
        await sa.locator('#saStatus').selectOption('present');
+       assert.equal(await sa.locator('#saSave').textContent(),'Update');
        page.once('dialog',d=>d.accept());await sa.locator('#saSave').click();
        await sa.locator('#saSaved').filter({hasText:'Saved: present'}).waitFor({state:'visible'});
        assert.equal((await subjectDoc.get()).data().revision,2);
@@ -2386,6 +2442,7 @@ try{
        assert.match(await row.textContent(),/present/);
        await row.locator('select').selectOption('absent');
        await row.locator('input').fill('Class page correction');
+       assert.equal(await sa.locator('#saPageSave').textContent(),'Update');
        page.once('dialog',d=>d.accept());await sa.locator('#saPageSave').click();
        await sa.locator('#saPageMessage').filter({hasText:'1 विद्यार्थी सुरक्षित भए'}).waitFor({state:'visible'});
        assert.equal((await subjectDoc.get()).data().revision,3);
@@ -2437,6 +2494,29 @@ try{
        assert.equal(await savedCell.textContent(),'Absent');
        assert.deepEqual((await fixture.get()).data(),stored,'Selecting a new status does not overwrite the saved attendance');
        await selection.selectOption('');
+       const savedRow=view.locator('#rows tr').filter({hasText:'s1'});
+       await savedRow.getByRole('button',{name:'Edit',exact:true}).click();
+       assert.equal(await view.locator('#studentId').inputValue(),'s1');
+       assert.equal(await view.locator('#present').inputValue(),'false');
+       assert.equal(await view.locator('#save').textContent(),'Update');
+       await view.locator('#present').selectOption('true');
+       await view.locator('#save').click();
+       await savedCell.filter({hasText:'Present'}).waitFor({state:'visible'});
+       assert.equal((await fixture.get()).data().present,true);
+       assert.equal(await view.locator('#save').textContent(),'Update');
+       await savedRow.getByRole('button',{name:'Edit',exact:true}).click();
+       await fixture.update({present:false}); // another synthetic session changes the row
+       await view.locator('#present').selectOption('true');
+       await view.locator('#save').click();
+       await view.locator('#message').filter({hasText:'हाजिरी अर्को अनुरोधबाट परिवर्तन भएको छ'}).waitFor({state:'visible'});
+       assert.equal((await fixture.get()).data().present,false,'Stale daily Edit must not overwrite concurrent attendance');
+       await view.locator('#load').click();
+       await savedCell.filter({hasText:'Absent'}).waitFor({state:'visible'});
+       await savedRow.getByRole('button',{name:'Edit',exact:true}).click();
+       await view.locator('#present').selectOption('true');await view.locator('#save').click();
+       await savedCell.filter({hasText:'Present'}).waitFor({state:'visible'});
+       assert.equal((await fixture.get()).data().present,true);
+       console.log('PASS existing daily attendance Edit, stale rejection, reload and Update at same document');
       }finally{if(previous)await fixture.set(previous);else await fixture.delete();}
       await selection.selectOption('true');
       await view.locator('#attendanceBsDate').fill('2083-08-24');
@@ -2501,7 +2581,7 @@ try{
       if(route==='mark-entry-ledger'){
        await view.locator('#schoolClass').selectOption('1');
        await view.locator('#term').selectOption('1st');
-       await view.locator('summary').filter({hasText:'Original exam / additional report options'}).click();
+       await view.locator('button.academic-action-button').filter({hasText:'Original exam / additional report options'}).click();
        assert.equal(await view.locator('#historicalReference').isVisible(),true);
        await view.locator('#reportSource').selectOption('legacy');
        assert.equal(await view.locator('#partialHistorical').isEnabled(),true);
@@ -2582,9 +2662,13 @@ try{
      const repairDetails=view.locator('details').filter({has:page.locator('#repairWork')});
      assert.equal(await repairDetails.count(),1);
      assert.equal(await repair.isVisible(),false,'Advanced repair starts collapsed');
-     await repairDetails.locator('summary').click();
-     assert.equal(await repair.isVisible(),role==='school_admin','Only Admin can access expanded repair controls');
-     await repairDetails.locator('summary').click();
+     const repairButton=view.locator('button.academic-action-button').filter({hasText:'Credit Hour Repair'});
+     assert.equal(await repairButton.isVisible(),role==='school_admin');
+     if(role==='school_admin'){
+      await repairButton.click();
+      assert.equal(await repair.isVisible(),true);
+      await repairButton.click();
+     }
      assert.equal(await repair.isVisible(),false,'Repair collapses again');
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
      if(role==='school_admin'){
@@ -2619,9 +2703,9 @@ try{
        assert.equal(await settings.locator('#settingsCreateArea').isVisible(),true);
        assert.equal(await settings.locator('#readSavedSettings').isVisible(),false);
        assert.equal(await settings.locator('#additionalSettingsTerms').isVisible(),false);
-       await settings.locator('summary').filter({hasText:'Saved / Previous Term Settings'}).click();
+       await settings.locator('button.academic-action-button').filter({hasText:'Saved / Previous Term Settings'}).click();
        assert.equal(await settings.locator('#readSavedSettings').isVisible(),true);
-       await settings.locator('summary').filter({hasText:'Saved / Previous Term Settings'}).click();
+       await settings.locator('button.academic-action-button').filter({hasText:'Saved / Previous Term Settings'}).click();
        assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
        await settings.locator('#subjectId option').filter({hasText:'Classwise Robotics'}).waitFor({state:'attached'});
        const options=await settings.locator('#subjectId option').allTextContents();
@@ -2665,6 +2749,32 @@ try{
         await view.locator('#catalogRows tr').filter({hasText:subjectName}).waitFor({state:'visible'});
         const subject=(await subjectRef.get()).data();
         assert.equal(subject.schoolId,school.sid);assert.equal(subject.class,klass);assert.equal(subject.theoryFullMarks,full);
+        const subjectRow=view.locator('#catalogRows tr').filter({hasText:subjectId});
+        await subjectRow.getByRole('button',{name:'Edit',exact:true}).click();
+        assert.equal(await view.locator('#save').textContent(),'Update');
+        assert.equal(await view.locator('#subjectId').getAttribute('readonly'),'');
+        assert.equal(await view.locator('#creditHour').getAttribute('readonly'),'');
+        assert.equal(await view.locator('#theoryFullMarks').getAttribute('readonly'),'');
+        await view.locator('#subjectName').fill(subjectName+' Corrected');
+        page.once('dialog',dialog=>dialog.accept());await view.locator('#save').click();
+        await subjectRow.filter({hasText:subjectName+' Corrected'}).waitFor({state:'visible'});
+        assert.deepEqual((await subjectRef.get()).data(),{...subject,name:subjectName+' Corrected'});
+        assert.equal(await view.locator('#save').textContent(),'Save');
+        await subjectRow.getByRole('button',{name:'Edit',exact:true}).click();
+        await view.locator('#subjectName').fill(subjectName);
+        page.once('dialog',dialog=>dialog.accept());await view.locator('#save').click();
+        await subjectRow.getByRole('cell',{name:subjectName,exact:true}).waitFor({state:'visible'});
+        assert.deepEqual((await subjectRef.get()).data(),subject);
+        await subjectRow.getByRole('button',{name:'Edit',exact:true}).click();
+        await subjectRef.update({name:subjectName+' Concurrent'});
+        await view.locator('#subjectName').fill(subjectName+' Stale');
+        page.once('dialog',dialog=>dialog.accept());await view.locator('#save').click();
+        await view.locator('#message').filter({hasText:'Update असफल'}).waitFor({state:'visible'});
+        assert.deepEqual((await subjectRef.get()).data(),{...subject,name:subjectName+' Concurrent'});
+        await view.locator('#cancelSubjectEdit').click();
+        await subjectRef.set(subject);
+        await view.locator('#refreshCatalog').click();
+        await subjectRow.getByRole('cell',{name:subjectName,exact:true}).waitFor({state:'visible'});
         await view.locator('#subjectAssessmentSettingsLink').click();
         const settings=page.locator('#nativeMarksEntry');
         await settings.locator('#work').waitFor({state:'visible'});
@@ -2691,7 +2801,7 @@ try{
          await settings.locator('#subjectId option[value="'+subjectId+'"]').waitFor({state:'attached'});
          await settings.locator('#loadSetupSubjects:enabled').waitFor({state:'visible'});
          await settings.locator('#subjectId').selectOption(subjectId);
-         await settings.locator('#nebAnnualReference summary').click();
+         await settings.locator('button[aria-controls="nebAnnualReference"]').click();
          const codes=await settings.locator('#nebReferenceCode option').evaluateAll(options=>options.map(o=>o.value));
          assert.ok(codes.includes('4281'));assert.ok(!codes.includes('4271'));
          await settings.locator('#nebReferenceCode').selectOption('4281');
@@ -3015,7 +3125,7 @@ try{
     assert.equal((await ask(session.page,request)).ok,false,'No transfer before an explicit saved-report load');
     await native.locator('#schoolClass').selectOption('1');
     await native.locator('#term').selectOption('final');
-    await native.locator('summary').filter({hasText:'Original exam / additional report options'}).click();
+    await native.locator('button.academic-action-button').filter({hasText:'Original exam / additional report options'}).click();
     await native.locator('#reportSource').selectOption('configuredCommitted');
     await native.locator('#load').click();
     await native.locator('#ledgerArea').waitFor({state:'visible'});
@@ -3488,6 +3598,7 @@ try{
    assert.equal(await page.locator('#editStaffId').inputValue(),'000071');
    await page.locator('#editStaff-email').fill('staff-profile@example.invalid');
    await page.locator('#editStaff-phone').fill('00009876');
+   assert.equal(await page.locator('#saveStaffEdit').textContent(),'Update');
    page.once('dialog',d=>d.accept());await page.locator('#saveStaffEdit').click();
    await wait(page,()=>document.getElementById('message').textContent.includes('कर्मचारी विवरण सुरक्षित भयो'));
    const edit=(await db.collection(base+'/staff').get()).docs.find(d=>d.data().staffId==='000071').data();
@@ -3652,6 +3763,7 @@ try{
    await ad.page.locator('#inspectClassMarks').click();await wait(ad.page,()=>!document.getElementById('saveClassDraft').disabled);
    ad.page.once('dialog',d=>d.accept());await ad.page.locator('#saveClassDraft').click();
    await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 सुरक्षित भयो'));
+   assert.equal(await ad.page.locator('#saveClassDraft').textContent(),'Update');
    const savedAdmin=(await db.doc(adminPath).get()).data();
    assert.equal(savedAdmin.rosterCount,1);assert.deepEqual(savedAdmin.entries,savedTeacher.entries);
    ad.page.once('dialog',d=>d.accept());await ad.page.locator('#privateClassReview').click();
@@ -3730,11 +3842,23 @@ try{
     await page.locator('#editName').fill('Browser Corrected Synthetic');
     await page.locator('#editRoll').fill('');
     page.once('dialog',dialog=>dialog.accept());
+    assert.equal(await page.locator('#saveStudentEdit').textContent(),'Update');
     await page.locator('#saveStudentEdit').click();
-    await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('नाम र रोल नम्बर सुरक्षित भयो'));
+    await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('विद्यार्थीको विवरण सुरक्षित भयो'));
     assert.deepEqual((await pupil.get()).data(),{...initial,name:'Browser Corrected Synthetic',rollNo:''});
     assert.equal((await manifest.get()).data().names.browser_edit_fixture,'Browser Corrected Synthetic');
     assert.equal((await manifest.get()).data().version,2);
+    await row.getByRole('button',{name:'Edit',exact:true}).click();
+    const guardian=page.locator('[data-edit-student-profile="guardianName"]');
+    await page.locator('[data-edit-student-profile="section"]').fill('B');
+    await guardian.fill('Synthetic Guardian');
+    assert.equal(await page.locator('#saveStudentEdit').textContent(),'Update');
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('#saveStudentEdit').click();
+    await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('विद्यार्थीको विवरण सुरक्षित भयो'));
+    assert.equal((await pupil.get()).data().guardianName,'Synthetic Guardian');
+    assert.equal((await pupil.get()).data().section,'B');
+    assert.equal((await manifest.get()).data().version,2,'Profile-only update must not change roster version');
     await row.getByRole('button',{name:'Edit',exact:true}).click();
     await pupil.update({rollNo:'9'}); // concurrent synthetic profile change
     await page.locator('#editRoll').fill('10');

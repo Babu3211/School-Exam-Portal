@@ -1,5 +1,6 @@
 import {validateSchoolId} from './school-paths.mjs';
-import {validateAttendance} from './attendance-service.mjs';
+import {validateAttendance,verifyPriorDailyAttendance} from './attendance-service.mjs';
+import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 
 const UID=/^[A-Za-z0-9_-]{1,128}$/;
 export function teacherAttendanceAssignmentId({schoolId,uid,classId}){
@@ -8,7 +9,7 @@ export function teacherAttendanceAssignmentId({schoolId,uid,classId}){
  const sample=validateAttendance({studentId:'sample',class:classId,date:'2026-01-01',present:true});
  return schoolId+':'+uid+':'+sample.class+':attendance';
 }
-export async function saveAssignedTeacherAttendance({db,api,actor,schoolId,input,assertSession=()=>{}}){
+export async function saveAssignedTeacherAttendance({db,api,actor,schoolId,input,expectedPresent,assertSession=()=>{}}){
  validateSchoolId(schoolId);
  if(actor?.role!=='teacher'||actor.active!==true||actor.schoolId!==schoolId||typeof actor.uid!=='string'||!UID.test(actor.uid))throw new Error('Active assigned teacher required');
  if(typeof assertSession!=='function')throw new TypeError('Live teacher session verifier required');
@@ -29,19 +30,14 @@ export async function saveAssignedTeacherAttendance({db,api,actor,schoolId,input
   const [assignment,student,previous]=await Promise.all([tx.get(assignmentRef),tx.get(studentRef),tx.get(attendanceRef)]);
   check();
   if(!assignment.exists()||assignment.data().schoolId!==schoolId||assignment.data().uid!==actor.uid||assignment.data().classId!==entry.class||assignment.data().subjectId!=='attendance'||assignment.data().active!==true)throw new Error('Active teacher attendance assignment required');
-  if(!student.exists()||student.data().schoolId!==schoolId||student.data().class!==entry.class||student.data().active===false)throw new Error('Student missing, inactive or belongs to another school/class');
+  if(!student.exists()||student.data().schoolId!==schoolId||student.data().class!==entry.class||!isActiveEnrolledStudent(student.data()))throw new Error('Student missing, inactive or belongs to another school/class');
   check();
+  const data=verifyPriorDailyAttendance(previous,entry,schoolId,expectedPresent);
   let corrected=false;
-  if(previous.exists()){
-   const data=previous.data();
-   if(!data||typeof data!=='object'||Array.isArray(data)||
-      Object.keys(data).sort().join(',')!==['schoolId','studentId','class','date','present'].sort().join(',')||
-      data.schoolId!==schoolId||data.studentId!==entry.studentId||
-      data.class!==entry.class||data.date!==entry.date||typeof data.present!=='boolean')
-    throw new Error('Existing attendance identity or format mismatch; cannot correct');
+  if(data){
    if(typeof tx.update!=='function')throw new TypeError('Firestore update transaction required for corrections');
    check();
-   tx.update(attendanceRef,{present:entry.present});
+   if(data.present!==entry.present)tx.update(attendanceRef,{present:entry.present});
    corrected=true;
   }else{
    check();

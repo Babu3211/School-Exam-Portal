@@ -15,7 +15,9 @@ const foreign=root+'/rulesets/concurrent-test';
 const oldHash='69f20aff0abae49a3aee137bd9b758122733c3d8';
 const newHash='4f68d55de3f1b0b0310169a725fdca2473b4ef02';
 const old=execFileSync('git',['cat-file','blob',oldHash],{encoding:'utf8'});
-const next=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
+// Rehearse the exact previously approved source, not a new candidate.
+const next=execFileSync('git',['cat-file','blob',newHash],{encoding:'utf8'});
+const workingRules=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
 const indexes=readFileSync(new URL('../firestore.indexes.json',import.meta.url),'utf8');
 const hash=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
 assert.equal(hash(old),oldHash);
@@ -78,7 +80,7 @@ async function scenario(mode){
    readFileSync:(path)=>{
      if(path==='fake-credential')return JSON.stringify({type:'service_account',project_id:'smss-exam-portal-v47'});
      const filename=fileURLToPath(path);
-     if(filename.endsWith('/firestore.rules'))return next;
+     if(filename.endsWith('/firestore.rules'))return mode==='unreviewed-source'?workingRules:next;
      if(filename.endsWith('/firestore.indexes.json'))return indexes;
      throw Error('Unexpected fixture path');
    },fetch:mockFetch,process:proc,console:{log(){},error(msg){errors.push(msg)}}};
@@ -96,6 +98,14 @@ async function scenario(mode){
      const after=await mockFetch('https://firebaserules.googleapis.com/v1/'+release,{method:'GET'});
      assert.equal((await after.json()).rulesetName,prior);
    }};
+}
+if(hash(workingRules)!==newHash){
+ const rejected=await scenario('unreviewed-source');
+ assert.equal(rejected.exitCode,1);
+ assert.deepEqual(rejected.mutations,[]);
+ assert.equal(rejected.active,prior);
+ assert.ok(rejected.errors.some(e=>e.includes('Target rules differ from reviewed source')));
+ console.log('PASS new candidate cannot use prior activation approval');
 }
 const ok=await scenario('normal');
 assert.equal(ok.exitCode,0);assert.equal(ok.active,candidate);assert.deepEqual(ok.mutations,['create','patch']);

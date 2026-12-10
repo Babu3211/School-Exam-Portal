@@ -3,6 +3,7 @@
  * Factory only; importing never starts a listener or touches V46 production.
  */
 import {createServer} from "node:http";
+import {createV47NodeDeleteReviewHandler} from "./node-delete-review-handler.mjs";
 import {createV47NodeReadHandler} from "./read-api-router.mjs";
 import {createV47NodeStudentWriteHandler} from "./node-student-write-handler.mjs";
 import {createV47NodeOnboardingHandler} from "./node-onboarding-handler.mjs";
@@ -10,7 +11,8 @@ import {createV47NodeTeacherAssignmentHandler} from "./node-teacher-assignment-h
 import {createV47NodePublicationStageHandler} from "./node-publication-stage-handler.mjs";
 import {createV47NodePublicationCommitHandler} from "./node-publication-commit-handler.mjs";
 import {createV47NodeAtomicAttendanceHandler} from "./node-atomic-attendance-handler.mjs";
-export function createV47ApiServer({auth,firestore,publicationEnabled=false,atomicAttendanceEnabled=false,staticHandler=null}) {
+export function createV47ApiServer({auth,firestore,publicationEnabled=false,atomicAttendanceEnabled=false,deleteReviewEnabled=false,staticHandler=null}) {
+ const deleteReview=createV47NodeDeleteReviewHandler({auth,firestore,deleteReviewEnabled});
  const atomicAttendance=createV47NodeAtomicAttendanceHandler({auth,firestore,atomicAttendanceEnabled});
  const read=createV47NodeReadHandler({auth,firestore});
  const write=createV47NodeStudentWriteHandler({auth,firestore});
@@ -53,6 +55,8 @@ export function createV47ApiServer({auth,firestore,publicationEnabled=false,atom
   const task=typeof staticHandler==='function'&&typeof request.url==='string'&&
     !request.url.startsWith('/api/')&&request.url!=='/api'
    ? staticHandler(request,response)
+   : request.url==="/api/v47/delete/review"
+   ? deleteReview(request,response)
    : request.url==="/api/v47/attendance/atomic"
    ? atomicAttendance(request,response)
    : request.url==="/api/v47/publication/commit"

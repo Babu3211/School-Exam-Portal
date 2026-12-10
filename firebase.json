@@ -18,6 +18,7 @@
       "**/.*",
       "**/node_modules/**",
       "scripts/**",
+      "desktop-app/**",
       "docs/**",
       "package.json",
       "package-lock.json",

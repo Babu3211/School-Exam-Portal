@@ -1,0 +1,63 @@
+{
+  "name": "smss-exam-portal-desktop",
+  "version": "1.0.6",
+  "private": true,
+  "description": "SMSS Exam Portal Desktop — IEMIS Marks and Attendance",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.6.0",
+    "electron-builder": "26.0.12",
+    "@resvg/resvg-js": "2.6.2"
+  },
+  "build": {
+    "appId": "com.smss.examportal.desktop",
+    "productName": "SMSS Exam Portal",
+    "asar": true,
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "shell.html",
+      "shell.js",
+      "shell.css",
+      "bundles/*.js",
+      "package.json",
+      "subject-scope.cjs",
+      "build/icon.ico",
+      "attendance-review.mjs",
+      "attendance-period.cjs",
+      "excel-workspace.cjs",
+      "bundles/*.cjs",
+      "bundles/*.mjs",
+      "selected-review.mjs"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "SMSS-Exam-Portal-Desktop-${version}-x64.${ext}",
+      "signAndEditExecutable": true,
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "SMSS Exam Portal"
+    }
+  },
+  "dependencies": {
+    "exceljs": "4.4.0",
+    "yauzl": "3.2.0"
+  },
+  "author": "Babukrishna Khanal"
+}

@@ -38,7 +38,8 @@ export function arrangeNativeMarksWorkspace(root,{settingsMode=false,admin=false
  const saveRow=doc.createElement('div');saveRow.className='marks-actions';
  $('draftCheckResult').before(saveRow);saveRow.append($('inspectClassMarks'),$('saveClassDraft'));
  saveRow.after($('draftCheckResult'),$('classDraftStatus'));
- const extras=group('Excel / Saved Marks',[$('prefillAdminLegacy'),$('adminLegacyStatus'),$('downloadClassTemplateExcel'),$('importClassExcelFile').closest('label'),$('importClassExcel'),$('downloadClassReviewExcel')]);
+ const extras=doc.createElement('div');extras.className='marks-actions marks-excel';
+ extras.append($('prefillAdminLegacy'),$('adminLegacyStatus'),$('downloadClassTemplateExcel'),$('importClassExcelFile').closest('label'),$('importClassExcel'),$('downloadClassReviewExcel'));
  entry.append(extras);
  if(settingsMode){
   const tools=group('Saved / Previous Term Settings',[]);
@@ -95,9 +96,9 @@ function arrangeNativeEntryMode(root){
  const title=grid.querySelector('h3');if(title)title.textContent='Student Marks — Marks Entry';
  $('v46GridLoad').textContent='Show Students';
  const excel=$('v46GridSample').parentElement;
- const excelDetails=doc.createElement('details'),excelSummary=doc.createElement('summary');
- excelDetails.className='marks-secondary marks-excel';excelSummary.textContent='Excel Import / Export';
- excel.before(excelDetails);excelDetails.append(excelSummary,excel);
+ excel.classList.add('marks-excel');
+ $('v46GridSample').textContent='Sample Download';
+ $('v46GridExport').textContent='Export Excel';
  $('v46GridSave').textContent='Save';$('v46GridSave').title='Save one complete subject draft (not published)';
  show();
  return ()=>{toggle.removeEventListener('change',change);for(const id of ['schoolClass','term'])$(id).removeEventListener('change',change)};
@@ -110,7 +111,7 @@ export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate
  const main=document.createElement('main');main.innerHTML=VIEW_MARKUP;root.append(style,main);host.replaceChildren(element);
  const settingsMode=destination?.hash==='#settingsCreateArea';
  arrangeNativeMarksWorkspace(root,{settingsMode,admin:member.role==='school_admin'});
- style.textContent+=' #v46GridBody .tablewrap{overflow:auto;max-width:100%;max-height:560px} #v46GridBody table{border-collapse:collapse;min-width:max-content} #v46GridBody th,#v46GridBody td{padding:7px;border:1px solid #dbe5f0;white-space:nowrap} #v46GridBody th{background:#edf4ff} #v46GridBody .iemis-subject-picker label{display:inline-flex;align-items:center} button#saveClassDraft:enabled,button#v46GridSave:enabled{background:#1764b2;color:#fff;border-color:#1764b2} .marks-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.marks-filters label{min-width:0;margin:0}.marks-filters select{display:block;width:100%;margin-top:4px}.marks-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.marks-secondary{margin:12px 0;border:1px solid #dbe5f0;padding:12px;border-radius:9px}.marks-secondary summary{color:#175eb5;font-weight:650;cursor:pointer}.marks-hint{font-size:13px;color:#244c72;margin:6px 0}.marks-entry-mode{padding:8px 10px;background:#eff6ff;border:1px solid #d7e7fa;border-radius:8px;font-weight:650}.marks-filters:has(label[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}.marks-filters label[hidden]{display:none!important}.marks-secondary{padding:9px 10px;margin:8px 0}.marks-excel .marks-actions{margin-bottom:0}.marks-secondary summary{padding:5px 0}.marks-actions button,#v46GridLoad,#v46GridSave{min-height:42px} @media(max-width:560px){.marks-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.marks-filters label:last-child{grid-column:1/-1}#v46GridLoad{width:100%}.marks-entry-mode{margin:8px 0}}';
+ style.textContent+=' #v46GridBody .tablewrap{overflow:auto;max-width:100%;max-height:560px} #v46GridBody table{border-collapse:collapse;min-width:max-content} #v46GridBody th,#v46GridBody td{padding:7px;border:1px solid #dbe5f0;white-space:nowrap} #v46GridBody th{background:#edf4ff} #v46GridBody .iemis-subject-picker label{display:inline-flex;align-items:center} button#saveClassDraft:enabled,button#v46GridSave:enabled{background:#1764b2;color:#fff;border-color:#1764b2} .marks-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.marks-filters label{min-width:0;margin:0}.marks-filters select{display:block;width:100%;margin-top:4px}.marks-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.marks-secondary{margin:12px 0;border:1px solid #dbe5f0;padding:12px;border-radius:9px}.marks-secondary summary{color:#175eb5;font-weight:650;cursor:pointer}.marks-hint{font-size:13px;color:#244c72;margin:6px 0}.marks-entry-mode{padding:8px 10px;background:#eff6ff;border:1px solid #d7e7fa;border-radius:8px;font-weight:650}.marks-filters:has(label[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}.marks-filters label[hidden]{display:none!important}.marks-secondary{padding:9px 10px;margin:8px 0}.marks-excel{margin:8px 0;align-items:center}.marks-excel>label{flex:1 1 100%;margin:0}.marks-excel input[type=file]{display:block;max-width:100%}.marks-excel>button{flex:1 1 125px}.marks-secondary summary{padding:5px 0}.marks-actions button,#v46GridLoad,#v46GridSave{min-height:42px} @media(max-width:560px){.marks-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.marks-filters label:last-child{grid-column:1/-1}#v46GridLoad{width:100%}.marks-entry-mode{margin:8px 0}}';
  let disposed=false,dispose=null,entryController=null,gridController=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{

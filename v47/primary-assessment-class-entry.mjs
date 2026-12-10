@@ -1,3 +1,4 @@
+import {setRevisionAction} from './save-control-presentation.mjs';
 // One selected theme/outcome, all active students, existing source-bound draft service.
 // No new grading formula, collection, permissions, or official publication.
 import {draftThemeSlots} from './primary-assessment-teacher-worksheet.mjs';
@@ -36,7 +37,7 @@ export function createClassAssessmentEntry({document,verify,selection,freshModel
  const el=id=>document.getElementById(id);
  let session=null,serial=0;
  const status=message=>{el('teacherMatrixStatus').textContent=message};
- function reset(){serial++;session=null;el('teacherMatrixArea').hidden=true;el('teacherMatrixRows').replaceChildren();el('teacherMatrixSave').disabled=true;status('');}
+ function reset(){serial++;session=null;el('teacherMatrixArea').hidden=true;el('teacherMatrixRows').replaceChildren();setRevisionAction(el('teacherMatrixSave'),0,'Class Assessment Draft');el('teacherMatrixSave').disabled=true;status('');}
  function check(s){if(session!==s||s.serial!==serial)throw Error('Class selection changed');s.args.assertCurrent()}
  function lock(s,busy){s.busy=busy;el('teacherMatrixSave').disabled=busy;for(const input of el('teacherMatrixRows').querySelectorAll('input,select'))input.disabled=busy;el('teacherMatrixDefaultDate').disabled=busy;}
  const td=(tr,value)=>{const cell=document.createElement('td');cell.textContent=value;tr.append(cell);return cell};
@@ -69,6 +70,7 @@ export function createClassAssessmentEntry({document,verify,selection,freshModel
    }
    table.append(rows);wrap.append(table);block.append(wrap);body.append(block);
   }
+  setRevisionAction(el('teacherMatrixSave'),[...s.saved.values()].some(d=>d?.revision>0)?1:0,'Class Assessment Draft');
   lock(s,false);
  }
  function changes(s){const defaultDate=el('teacherMatrixDefaultDate').value.trim();return [...s.controls.values()].map(c=>({studentId:c.studentId,stage:c.stage,patch:classThemePatch({saved:s.saved.get(key(c.studentId,c.stage)),slotCount:s.slots.length,binary:s.binary,defaultDate,entries:c.entries.map(e=>({index:e.index,date:e.date.value.trim(),values:e.ratings.map(r=>r.value||'_').join('')}))})})).filter(c=>c.patch)}

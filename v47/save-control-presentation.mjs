@@ -6,9 +6,19 @@ const styleText='[data-v47-save-control]{background:#2563eb!important;color:#fff
 export function classifySaveLabel(value){
  const label=String(value??'').replace(/\s+/g,' ').trim();
  const save=/^save\b|^(?:individual|draft|bulk|class) save\b|^review\s*(?:&|and|&amp;)\s*save\b|सुरक्षित\s*(?:गर्नुहोस्|गर्नुस्|गर)|बचत\s*(?:गर्नुहोस्|गर्नुस्|गर)|सेभ\s*(?:गर्नुहोस्|गर्नुस्|गर)/iu.test(label);
+ if(/^update\b/iu.test(label))return {save:true,shorten:false};
  if(!save)return {save:false,shorten:false};
  const qualified=/draft|publish|unavailable|disabled|sample|preview|review|complete|selected|atomic|server|source|verify|नमुना|मस्यौदा|प्रकाशन|परीक्षण|छानिएका|प्रमाणित|स्रोत/iu.test(label);
  return {save:true,shorten:!qualified};
+}
+// The controller supplies the persisted revision, never merely dirty form state.
+export function setRevisionAction(button,revision,scope){
+ const label=Number.isSafeInteger(revision)&&revision>0?'Update':'Save';
+ const detail=label+' '+scope;
+ if(button.textContent!==label)button.textContent=label;
+ if(button.title!==detail)button.title=detail;
+ if(button.getAttribute('aria-label')!==detail)button.setAttribute('aria-label',detail);
+ return label;
 }
 export function installSavePresentation(doc){
  if(doc.getElementById('v47-save-control-style'))return;

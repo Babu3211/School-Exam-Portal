@@ -23,3 +23,37 @@ assert.deepEqual(NATIVE_ACADEMIC_ROUTES.filter(route=>!V46_DAILY_ROUTES.includes
 assert.match(dailyPresentationStyle('teacher-draft-review'),/\.scroll,div/);
 assert.match(dailyPresentationStyle('school-admin'),/label:not\(#financeRolePanel \*\)/);
 console.log('PASS all 18 non-ledger academic workspaces; Question Paper, finance, teacher numeric grid sizing and print preserved');
+
+import {classifySaveLabel,setRevisionAction} from './save-control-presentation.mjs';
+const attrs=new Map();const action={textContent:'',title:'',disabled:true,getAttribute:key=>attrs.get(key)??null,setAttribute:(key,value)=>attrs.set(key,value)};
+for(const [revision,label] of [[null,'Save'],[0,'Save'],[1,'Update'],[2,'Update'],[null,'Save']]){
+ assert.equal(setRevisionAction(action,revision,'subject draft (not published)'),label);
+ assert.equal(action.textContent,label);assert.equal(action.title,label+' subject draft (not published)');assert.equal(attrs.get('aria-label'),action.title);assert.equal(action.disabled,true);
+ assert.equal(classifySaveLabel(label).save,true);
+}
+assert.deepEqual(classifySaveLabel('Update'),{save:true,shorten:false});
+assert.equal(classifySaveLabel('Save draft (not published)').shorten,false);
+console.log('PASS Save/Update persisted revision labels, accessible scope and disabled state');
+
+import {requestPermanentDeleteReview,deleteReviewBlockerMessages} from './delete-review-client.mjs';
+const reviewUser={uid:'admin1',getIdToken:async()=> 'synthetic-token'};
+const reviewResult={format:'smss-v47-delete-review-v1',schoolId:'300160001',kind:'student',targetId:'ram',counts:{student_record:1,individual_record_review:2},candidateCounts:{delete:3,replace:0},blockers:[{type:'production_delete_not_enabled'}],writeAuthorized:false,inventoryComplete:false,permanentDeletion:true};
+const reviewArgs={auth:{currentUser:reviewUser},schoolId:'300160001',kind:'student',targetId:'ram',assertCurrent:()=>{},fetcher:async(url,options)=>{
+ assert.equal(url,'/api/v47/delete/review');assert.equal(options.redirect,'error');assert.equal(options.headers.Authorization,'Bearer synthetic-token');
+ assert.deepEqual(JSON.parse(options.body),{schoolId:'300160001',kind:'student',targetId:'ram'});
+ return {ok:true,headers:{get:()=> 'application/json'},json:async()=>({result:reviewResult})};
+}};
+assert.deepEqual(await requestPermanentDeleteReview(reviewArgs),{counts:reviewResult.counts,candidateCounts:reviewResult.candidateCounts,blockerMessages:['वास्तविक स्थायी Delete सक्रिय छैन।'],writeAuthorized:false});
+for(const bad of [{...reviewResult,targetId:'sita'},{...reviewResult,writeAuthorized:true},{...reviewResult,inventoryComplete:true},{...reviewResult,counts:{student_record:-1}}])await assert.rejects(requestPermanentDeleteReview({...reviewArgs,fetcher:async()=>({ok:true,headers:{get:()=> 'application/json'},json:async()=>({result:bad})})}),/Unverified/);
+await assert.rejects(requestPermanentDeleteReview({...reviewArgs,fetcher:async()=>({ok:true,headers:{get:()=> 'text/html'}})}),/unavailable/);
+await assert.rejects(requestPermanentDeleteReview({...reviewArgs,assertCurrent:()=>{throw Error('School session changed')}}),/session changed/);
+console.log('PASS same-origin Delete review client: scope, HTML fallback, stale session and false write permission');
+
+for(const [kind,targetId,key] of [['staff','staff1','staff_record'],['exam','1st','exam_record']]){
+ const result={...reviewResult,kind,targetId,counts:{[key]:1,dependent_record_review:0},candidateCounts:{delete:1,replace:0}};
+ const reviewed=await requestPermanentDeleteReview({...reviewArgs,kind,targetId,fetcher:async()=>({ok:true,headers:{get:()=> 'application/json'},json:async()=>({result})})});
+ assert.equal(reviewed.counts[key],1);assert.equal(reviewed.writeAuthorized,false);
+}
+
+assert.deepEqual(deleteReviewBlockerMessages([{type:'finance_scope_excluded',collection:'private_name'},{type:'finance_scope_excluded'},{type:'unknown_server_reason'}]),['तलब/लेखा अभिलेख यस जाँचमा समावेश छैनन्।','थप सुरक्षा जाँच आवश्यक छ।']);
+assert.throws(()=>deleteReviewBlockerMessages([null]),/Unverified/);

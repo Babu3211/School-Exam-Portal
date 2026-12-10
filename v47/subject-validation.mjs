@@ -17,7 +17,9 @@ export function validateSchoolSubject(input){
   if(!Number.isFinite(number)||number<0)throw new Error('Invalid Examination Settings full marks: '+key);
   marks[key]=number;
  }
- const credit=Number(input.creditHour);
+ const rawCredit=input.creditHour;
+ if(typeof rawCredit!=='number'&&typeof rawCredit!=='string'||typeof rawCredit==='string'&&!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(rawCredit.trim()))throw Error('Valid subject credit hours required for V46 GPA');
+ const credit=Number(rawCredit);
  if(input.creditHour===undefined||input.creditHour===null||input.creditHour===''||!Number.isFinite(credit)||credit<=0||credit>100)throw new Error('Valid subject credit hours required for V46 GPA');
  return {id,name:name.trim(),class:input.class,active:input.active??true,creditHour:credit,...marks};
 }
