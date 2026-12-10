@@ -38,7 +38,7 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import subprocess
-          base="f199a90b8d861174af4797273c380c8217f0ddb2"
+          base="6383cc5aba6985d8e65c501aee6d7da67278cd3f"
           expected={".github/workflows/v46-native-single-screen-candidate.yml",".github/workflows/v45-final-integration-check.yml","mobile-iemis-connector/android/SmssIemisBrowserPlugin.java","mobile-iemis-connector/android/IemisBrowserActivity.java","mobile-iemis-connector/capture-review.mjs","index.html","sw.js","scripts/test-v46-native-marks-workspace.mjs"}
           changed=set(subprocess.check_output(["git","diff","--name-only",base,"HEAD"],text=True).splitlines())
           assert changed==expected, changed
