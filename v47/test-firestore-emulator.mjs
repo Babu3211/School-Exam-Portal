@@ -1,3 +1,4 @@
+import {buildSubjectSettingsRevisionMutations} from '../src/v47/subject-settings-revision-mutations.mjs';
 import {buildAssessmentSettingsRevisionMutations} from '../src/v47/assessment-settings-revision-mutations.mjs';
 import {buildSubjectCascadeMutations,buildMemberCascadeMutations} from '../src/v47/subject-member-cascade-mutations.mjs';
 import {buildStudentCascadeMutations} from '../src/v47/student-cascade-mutations.mjs';
@@ -996,6 +997,39 @@ try{
    for(const row of after.slice(2)){assert.deepEqual(row.data.entries,entries);assert.equal(row.data.revision,2);}
    assert.deepEqual(after[0],reviewed[0]);
    console.log('PASS synthetic Settings Update: full marks corrected; existing obtained marks unchanged, new draft revisions, lower invalid limit and publication blocked');
+  });
+ }
+
+ // Catalogue defaults and term settings are independent. Test correction
+ // with a real stored private draft and unchanged term component maxima.
+ {
+  const sid='88776655',classId='6',subjectId='math',root='schools/'+sid+'/';
+  const subject={schoolId:sid,class:classId,name:'Math',active:true,creditHour:4,theoryFullMarks:50,practicalFullMarks:0};
+  const settings={schoolId:sid,id:'6_math_1st',classId,subjectId,examId:'1st',active:true,components:[{key:'theory',name:'Theory',fullMarks:50}]};
+  const draft={schoolId:sid,classId,subjectId,examId:'1st',settingsId:settings.id,state:'draft',format:'smss-v47-complete-class-draft-v1',revision:1,rosterCount:1,entries:[{studentId:'ram',isAbsent:false,values:{theory:35},totalObtained:35}],updatedBy:'admin'};
+  const fixtures=[{path:root+'subjects/math',data:subject},{path:root+'mark_settings/'+settings.id,data:settings},{path:root+'class_mark_drafts/'+settings.id,data:draft}];
+  await env.withSecurityRulesDisabled(async ctx=>{
+   const f=ctx.firestore(),at=p=>doc(f,p);
+   for(const r of fixtures)await setDoc(at(r.path),r.data);
+   const args={schoolId:sid,classId,subjectId,expected:subject,values:{creditHour:5,theoryFullMarks:60,practicalFullMarks:10},records:fixtures,confirmation:'UPDATE SUBJECT '+sid+'/'+subjectId};
+   assert.throws(()=>buildSubjectSettingsRevisionMutations({...args,confirmation:'Cancel'}),/confirmation/);
+   assert.throws(()=>buildSubjectSettingsRevisionMutations({...args,values:{...args.values,creditHour:0}}),/credit hours/);
+   assert.throws(()=>buildSubjectSettingsRevisionMutations({...args,expected:{...subject,creditHour:3}}),/changed/);
+   assert.throws(()=>buildSubjectSettingsRevisionMutations({...args,records:[...fixtures,{path:root+'marks/ram_math',data:{schoolId:sid,class:classId,subjectId,studentId:'ram'}}]}),/Legacy marks/);
+   assert.throws(()=>buildSubjectSettingsRevisionMutations({...args,records:[...fixtures,{path:root+'official_read_views/test',data:{schoolId:sid,classId,subjectId,examId:'1st'}}]}),/Historical/);
+   const batch=buildSubjectSettingsRevisionMutations(args);
+   assert.equal(batch.mutations.length,1);assert.equal(batch.writeAuthorized,false);
+   await runTransaction(f,async tx=>{
+    const snaps=await Promise.all(fixtures.map(r=>tx.get(at(r.path))));
+    const records=snaps.map((snap,i)=>({path:fixtures[i].path,data:snap.data()}));
+    assert.deepEqual(records,fixtures);
+    const next=buildSubjectSettingsRevisionMutations({...args,records});
+    for(const m of next.mutations)tx.set(at(m.path),m.data);
+   });
+   assert.deepEqual((await getDoc(at(fixtures[0].path))).data(),{...subject,...args.values});
+   assert.deepEqual((await getDoc(at(fixtures[1].path))).data(),settings);
+   assert.deepEqual((await getDoc(at(fixtures[2].path))).data(),draft);
+   console.log('PASS synthetic subject defaults Update: Credit Hour and FM corrected; term settings and saved marks unchanged; legacy and official history blocked');
   });
  }
  console.log('V47 Firestore emulator: staging plus official publication pointer/header/audit are server-only for all browser roles');
