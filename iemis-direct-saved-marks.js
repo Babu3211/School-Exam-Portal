@@ -54,7 +54,7 @@ export function createV46DirectReader({getWorkspace,T,examTermKey,subjectLabel,o
   const subjectKey=s=>T.subjectKey(subjectLabel(s));
   const [catalog,allStudents,exams]=await Promise.all([read('classes',[],3000),read('students',[],5000),read('exams',[],1000)]);
   const subjects=new Map();
-  for(const r of catalog){
+  for(const r of historical?[]:catalog){
    if(r.active===false||T.classKey(r.className)!==klass||typeof r.subject!=='string')continue;
    const key=subjectKey(r.subject);
    if(!wanted.has(key))continue;
@@ -76,7 +76,7 @@ export function createV46DirectReader({getWorkspace,T,examTermKey,subjectLabel,o
    const ids=[s.studentIemisId,s.studentIemisNo,s.iemisStudentNo,s.iemisNumber,s.iemisNo,s.registrationNo,s.regdNo,s.regNo,s.studentIemisNumber].map(v=>T.clean(v)).filter(Boolean);
    if(new Set(ids).size>1)fail('Conflicting IEMIS student identifiers');
    const reg=ids[0]||'';
-   const symbol=T.clean(s.symbolNo||s.symbolNumber||s.examSymbolNo||'');
+   const symbol=historical?T.clean(request.desktopRoster.find(r=>T.clean(r[2])===reg)?.[3]):T.clean(s.symbolNo||s.symbolNumber||s.examSymbolNo||'');
    const name=T.clean(s.studentNameEnglish||s.nameEnglish||s.studentName||s.name);
    if(!name||(!reg&&!symbol)||reg&&registrations.has(reg)||!reg&&symbols.has(symbol))fail('विद्यार्थी ID खाली वा दोहोरिएको छ।');
    if(reg)registrations.add(reg);else symbols.add(symbol);
@@ -143,7 +143,7 @@ export function createV46DirectReader({getWorkspace,T,examTermKey,subjectLabel,o
    }
    for(const s of roster)if(!applies.has(s.id))for(const kind of requested)byStudent.get(s.id).set(key+'::'+kind,'N/A');
   }
-  const profile=await school();
+  const profile=await school();if(T.clean(profile.academicYear)!==T.clean(profileAtStart.academicYear))fail('School year changed during read');
   const context={schoolCode:T.clean(profile.iemisCode),year:T.clean(exam.academicYear),className:exam.className,term:class5?c.term:names[term],section:allSections?'All':historical?c.section:T.clean(roster[0].section)};
   if(JSON.stringify(T.normalizeContext(context))!==JSON.stringify(T.normalizeContext(c)))fail('Source context mismatch');
   check();
