@@ -43,14 +43,19 @@ export function addRecordFormButton({root,host,formId,focusId,label,id,allowed})
 // Existing production Rules deliberately prohibit direct record deletion.
 // An explicit review shows the selected identity and next action, without
 // pretending a delete succeeded, changing the record, or issuing extra reads.
+export const PERMANENT_DELETE_WARNING='चेतावनी: चयन गरिएको अभिलेख र त्यससँग सम्बन्धित डाटा स्थायी रूपमा मेटिनेछन्। यो कार्य सामान्य रूपमा Undo गर्न मिल्दैन।';
 export function clearProtectedRecordReview(root){root.getElementById('protectedRecordReview')?.remove();}
 export function showProtectedRecordReview({root,anchor,operation,recordLabel,reason}){
  clearProtectedRecordReview(root);
  const doc=root.ownerDocument??root,box=doc.createElement('section'),heading=doc.createElement('h3'),body=doc.createElement('p'),close=doc.createElement('button');
  box.id='protectedRecordReview';box.setAttribute('role','region');box.setAttribute('aria-label',operation+' review');
  heading.textContent=operation+' review — '+recordLabel;body.textContent=reason+' कुनै अभिलेख परिवर्तन वा मेटाइएको छैन।';
- close.type='button';close.textContent='Close';close.onclick=()=>box.remove();
- box.append(heading,body,close);anchor.before(box);box.scrollIntoView({block:'nearest'});close.focus({preventScroll:true});
+ close.type='button';close.textContent=operation==='Delete'?'Cancel':'Close';close.onclick=()=>box.remove();
+ if(operation==='Delete'){
+  const warning=doc.createElement('p');warning.className='permanent-delete-warning';warning.textContent=PERMANENT_DELETE_WARNING;
+  const unavailable=doc.createElement('p');unavailable.textContent='स्थायी Delete अहिले सक्रिय छैन। सम्बन्धित अभिलेखको पूर्ण जाँच र सुरक्षित कार्यान्वयन प्रमाणित भएपछि मात्र Delete गर्न मिल्नेछ।';
+  box.append(heading,warning,body,unavailable,close);
+ }else box.append(heading,body,close);anchor.before(box);box.scrollIntoView({block:'nearest'});close.focus({preventScroll:true});
 }
 const styleText=`@media screen{
  :host{display:block;min-width:0;max-width:100%}
@@ -70,6 +75,7 @@ const styleText=`@media screen{
  main button.record-edit{background:#fff;color:#1764b2;border:1px solid #1764b2;min-height:44px;margin:4px;padding:8px 14px;font-weight:650}
  main button.record-delete-review{background:#fff;color:#c43b3b;border:1px solid #c43b3b;min-height:44px;margin:4px;padding:8px 14px;font-weight:650}
  main #protectedRecordReview{border:1px solid #d5a5a7;border-radius:8px;padding:10px;margin:8px 0}
+ main .permanent-delete-warning{color:#a52929;font-weight:700;line-height:1.5}
  main details[data-academic-button-panel]>summary{display:none!important}
  main details[data-academic-button-panel]:not([open]){display:none!important}
  @media(max-width:560px){main button.academic-action-button{width:100%}}

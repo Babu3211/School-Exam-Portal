@@ -2165,6 +2165,9 @@ try{
      assert.equal(await studentView.locator('#addStudentAction').isVisible(),true);
      await studentView.locator('#students tr').first().getByRole('button',{name:'Delete review',exact:true}).click();
      assert.match(await studentView.locator('#protectedRecordReview').textContent(),/कुनै अभिलेख परिवर्तन वा मेटाइएको छैन/);
+     assert.match(await studentView.locator('#protectedRecordReview').textContent(),/स्थायी रूपमा मेटिनेछन्/);
+     assert.match(await studentView.locator('#protectedRecordReview').textContent(),/स्थायी Delete अहिले सक्रिय छैन/);
+     assert.equal(await studentView.locator('#protectedRecordReview button').textContent(),'Cancel');
      await studentView.locator('#protectedRecordReview button').click();
      assert.equal(await studentView.locator('#protectedRecordReview').count(),0);
      const mobileList=await studentView.locator('#students').evaluate(body=>{
