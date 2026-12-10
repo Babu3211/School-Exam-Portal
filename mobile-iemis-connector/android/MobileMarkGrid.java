@@ -51,7 +51,7 @@ final class MobileMarkGrid {
         return v;
     }
     private LinearLayout row(){LinearLayout r=new LinearLayout(context);r.setOrientation(LinearLayout.HORIZONTAL);table.addView(r,new LinearLayout.LayoutParams(-2,-2));return r;}
-    static int componentWidth(String s){if(absent(s))return 78;return s.toLowerCase(Locale.ROOT).contains("learning")?138:108;}
+    static int componentWidth(String s){if(absent(s))return 72;return s.toLowerCase(Locale.ROOT).contains("learning")?116:88;}
     int render(JSONObject grid,boolean compared,String selected,int page,java.util.Map<String,Object> drafts,CellEditor editor)throws Exception{
         JSONArray columns=grid.getJSONArray("columns"),rows=grid.getJSONArray("rows");
         JSONArray original=compared?grid.getJSONArray("originalRows"):rows,source=compared?grid.getJSONArray("sourceValues"):null;
@@ -65,7 +65,7 @@ final class MobileMarkGrid {
         int pages=Math.max(1,(rows.length()+PAGE_SIZE-1)/PAGE_SIZE);
         if(page<0||page>=pages)throw new IllegalArgumentException("Page");
         table.removeAllViews();
-        int[] widths={48,176,150,105};String[] identities={"S.N","Student Name","Regd. No.","Symbol No."};
+        int[] widths={40,138,144,94};String[] identities={"S.N","Student Name","Regd. No.","Symbol No."};
         LinearLayout groups=row();
         groups.addView(cell("Student details",widths[0]+widths[1]+widths[2]+widths[3],32,BLUE,WHITE,true,false));
         for(int p=0;p<visible.size();){
@@ -77,12 +77,12 @@ final class MobileMarkGrid {
             groups.addView(cell(subject,width,32,BLUE,WHITE,true,false));p=q;
         }
         LinearLayout header=row();
-        for(int i=0;i<4;i++)header.addView(cell(identities[i],widths[i],60,PALE,WHITE,true,i==1));
+        for(int i=0;i<4;i++)header.addView(cell(identities[i],widths[i],54,PALE,WHITE,true,i==1));
         for(int i:visible){String h=columns.getJSONObject(i).getString("label");header.addView(cell(label(h),componentWidth(h),60,PALE,WHITE,true,false));}
         for(int r=page*PAGE_SIZE;r<Math.min(rows.length(),(page+1)*PAGE_SIZE);r++){
             JSONArray values=rows.getJSONArray(r),before=original.getJSONArray(r);
             JSONArray saved=compared?source.getJSONArray(r):null;
-            LinearLayout line=row();int bg=r%2==0?WHITE:0xfff8f5ff, height=compared?76:48;
+            LinearLayout line=row();int bg=r%2==0?WHITE:0xfff8f5ff, height=compared?76:44;
             for(int i=0;i<4;i++)line.addView(cell(value(values.opt(i)),widths[i],height,bg,NAVY,i==1,i==1));
             for(int i:visible){
                 String h=columns.getJSONObject(i).getString("label");
@@ -95,8 +95,26 @@ final class MobileMarkGrid {
                 JSONObject descriptor=grid.optJSONArray("cells")==null?null:grid.getJSONArray("cells").getJSONArray(r).optJSONObject(i+4);
                 boolean editable=editor!=null&&descriptor!=null&&!descriptor.optBoolean("readonly",true)&&!descriptor.optBoolean("disabled",true)&&!descriptor.optBoolean("unavailable",true)&&!h.trim().equalsIgnoreCase("Full Marks");
                 TextView field=cell(text,componentWidth(h),height,changed?0xffe7d9ff:editable?0xfff2eaff:bg,changed||editable?BLUE:NAVY,changed,false);
-                if(editable){field.setTypeface(Typeface.DEFAULT,Typeface.BOLD);final int rr=r,cc=i+4;final Object vv=v;field.setOnClickListener(view->editor.edit(rr,cc,vv,absent(h)));field.setContentDescription(label(h)+" "+text+"; tap to edit");}
-                line.addView(field);
+                if(editable){
+                    final int rr=r,cc=i+4;
+                    if(absent(h)){
+                        android.widget.CheckBox tick=new android.widget.CheckBox(context);tick.setButtonTintList(android.content.res.ColorStateList.valueOf(BLUE));tick.setGravity(Gravity.CENTER);tick.setPadding(dp(18),0,0,0);tick.setBackground(field.getBackground());tick.setLayoutParams(field.getLayoutParams());
+                        tick.setChecked("☑".equals(shown(v,h)));tick.setContentDescription(label(h)+" "+value(values.opt(1)));
+                        tick.setOnCheckedChangeListener((button,on)->editor.edit(rr,cc,on,true));line.addView(tick);
+                    }else{
+                        android.widget.EditText input=new android.widget.EditText(context);
+                        input.setSingleLine(true);input.setTextSize(14);input.setTextColor(NAVY);input.setGravity(Gravity.CENTER);input.setSelectAllOnFocus(true);
+                        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+                        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);input.setPadding(dp(4),0,dp(4),0);
+                        input.setBackground(field.getBackground());input.setLayoutParams(field.getLayoutParams());input.setText(v==null||v==JSONObject.NULL?"":String.valueOf(v));
+                        input.setContentDescription(label(h)+" "+value(values.opt(1)));
+                        input.addTextChangedListener(new android.text.TextWatcher(){
+                            public void beforeTextChanged(CharSequence text,int start,int count,int after){}
+                            public void onTextChanged(CharSequence text,int start,int before,int count){editor.edit(rr,cc,text.toString(),false);}
+                            public void afterTextChanged(android.text.Editable text){}
+                        });line.addView(input);
+                    }
+                }else line.addView(field);
             }
         }
         return pages;
