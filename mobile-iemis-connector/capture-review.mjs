@@ -28,7 +28,14 @@ export async function reviewCapturedForm({T,grid,session,owner,readSaved,examTer
    if(full&&!target.cells[change.row][full.index].unavailable)rows[change.row][full.index]=change.value*4;
   }
  }
- return {mode:target.mode,examTerm:request.examTerm,context:target.context,columns:target.columns,rows,changes:plan.changes,conversions:plan.conversions,matchedStudents:plan.students,snapshotOnly:true,canWrite:false};
+ const byId=new Map(source.rows.map(row=>[T.clean(row[2]),row]));
+ const columnKey=c=>T.subjectKey(c.subject)+'|'+T.componentKey(c.label);
+ const byColumn=new Map(source.columns.map(c=>[columnKey(c),c.index]));
+ const sourceValues=target.rows.map(row=>target.columns.map(c=>{
+  const saved=byId.get(T.clean(row[2])),index=byColumn.get(columnKey(c));
+  return saved&&index!==undefined?saved[index]??null:null;
+ }));
+ return {mode:target.mode,examTerm:request.examTerm,context:target.context,columns:target.columns,rows,originalRows:target.rows,sourceValues,changes:plan.changes,conversions:plan.conversions,matchedStudents:plan.students,snapshotOnly:true,canWrite:false};
 }
 // Keep the live pilot marks-only until special-form Load controls have
 // been verified on an authorized device. The shared review is testable now.
@@ -47,21 +54,53 @@ export function mountNativeCaptureReview(root,{T,authorized,user,session,readSav
  const consentLabel=create('label',' I am authorized to review and, on a supported test app, fill this school’s IEMIS marks.');consentLabel.prepend(consent);
  const replace=create('input');replace.type='checkbox';const replaceLabel=create('label',' Allow replacing existing marks in the reviewed Fill');replaceLabel.prepend(replace);
  const btn=t=>{const b=create('button',t);b.type='button';b.className='btn';b.style.minHeight='44px';return b;};
- const capture=btn('Read IEMIS Marks & Fetch SMSS'),test=btn('Test Fill (Snapshot Only)'),clear=btn('Clear Review'),send=btn('Send to IEMIS');
+ const capture=btn('Read IEMIS Data'),fetch=btn('Read SMSS Data'),test=btn('Test Fill (Snapshot Only)'),clear=btn('Clear Review'),send=btn('Fill IEMIS');
+ const cls=create('select'),term=create('select');
+ const option=(select,value,label)=>{const o=create('option',label);o.value=value;select.append(o);};
+ option(cls,'','Select Class');for(let n=1;n<=10;n++)option(cls,String(n),'Class '+n);
+ option(term,'','Select Term');for(const [v,l] of [['first','First Term'],['second','Second Term'],['third','Third Term'],['final','Final Term']])option(term,v,l);
+ const fields=create('div');fields.className='mobile-two';
+ const field=(label,control)=>{const e=create('label',label);e.className='mobile-field';e.append(control);return e;};
+ fields.append(field('Class',cls),field('Term',term));
+ const actions=create('div');actions.className='mobile-two';actions.append(capture,fetch,test,send,clear);
+ const left=btn('← Left'),right=btn('Right →'),scroll=create('div');scroll.className='mobile-two';scroll.append(left,right);
+ left.onclick=()=>output.scrollBy({left:-Math.max(120,output.clientWidth*.65),behavior:'smooth'});
+ right.onclick=()=>output.scrollBy({left:Math.max(120,output.clientWidth*.65),behavior:'smooth'});
  send.disabled=true;send.title='Native QA Fill requires a supported app and explicit confirmation; Save is manual.';
- const status=create('p','Login manually in IEMIS, open Marks, Prepare Read, press the official Load and review.');status.setAttribute('role','status');
- const output=create('div');output.style.cssText='overflow:auto;max-height:50vh';
- section.append(create('h3','Native Marks Review — Pilot'),create('p','Class 1–10 Marks review. Native QA app may offer Send after review; official Login and fresh Load required. Attendance and separate Class 5 Final native Fill remain disabled. Save is manual.'),consentLabel,replaceLabel,capture,test,clear,send,status,output);root.append(section);
- let disposed=false,busy=false,generation=0,review=null,nativeCapturePending=false,fillEnabled=false;
+ const status=create('p','कक्षा र Term छान्नुहोस्। IEMIS मा सोही कक्षा र Term छानी, विषय छानेपछि Prepare Read र आधिकारिक Load गर्नुहोस्।');status.setAttribute('role','status');
+ const output=create('div');output.style.cssText='overflow:auto;max-height:50vh;max-width:100%;min-width:0;touch-action:pan-x pan-y;overscroll-behavior-x:contain;';
+ output.className='mobile-results';output.tabIndex=0;output.setAttribute('aria-label','IEMIS and SMSS marks grid');
+ section.append(create('h3','IEMIS Marks Workspace'),create('p','Class 1–10 · 2083. Read IEMIS → Read SMSS → Compare → Fill IEMIS. Official Save is manual. Native Fill is still a device-test feature.'),fields,consentLabel,replaceLabel,actions,status,scroll,output);root.append(section);
+ let disposed=false,busy=false,generation=0,review=null,captured=null,nativeCapturePending=false,fillEnabled=false;
  const alive=()=>!disposed&&section.isConnected&&authorized()&&user()===ownerUser;
- const controls=()=>{capture.disabled=busy||!consent.checked;test.disabled=busy||!review;clear.disabled=busy;consent.disabled=busy;replace.disabled=busy;send.disabled=busy||!fillEnabled||!review?.result.changes.length||!consent.checked;};
- const reset=()=>{generation++;review=null;output.replaceChildren();controls();};
+ const controls=()=>{cls.disabled=term.disabled=busy;capture.disabled=busy||!consent.checked||!cls.value||!term.value;fetch.disabled=busy||!captured||!consent.checked;test.disabled=busy||!review;clear.disabled=busy;consent.disabled=busy;replace.disabled=busy;send.disabled=busy||!fillEnabled||!review?.result.changes.length||!consent.checked;left.disabled=right.disabled=!captured;};
+ const reset=()=>{generation++;review=null;captured=null;output.replaceChildren();controls();};
  const say=t=>{if(alive())status.textContent=String(t).slice(0,300);};
  const run=fn=>async()=>{if(!alive()||busy)return;busy=true;controls();try{await fn();}catch(e){reset();say(e.message||e);}finally{busy=false;if(alive())controls();}};
- const draw=result=>{
-  const table=create('table'),head=table.createTHead().insertRow();for(const t of [...T.identity,...result.columns.map(c=>c.subject+' / '+c.label)])head.append(create('th',t));
-  const body=table.createTBody();for(const row of result.rows){const tr=body.insertRow();for(const v of row)tr.append(create('td',String(v??'')));}
-  output.replaceChildren(create('p',result.matchedStudents+' matched • '+result.changes.length+' proposed cells'),table);
+ const draw=(result,compared=true)=>{
+  const table=create('table');table.style.cssText='width:max-content;min-width:100%;border-collapse:collapse;white-space:nowrap;';
+  const head=table.createTHead().insertRow();for(const [i,t] of [...T.identity,...result.columns.map(c=>c.subject+' / '+c.label)].entries()){const th=create('th',t);th.style.cssText='white-space:nowrap;padding:8px;position:sticky;top:0;z-index:2;background:#e5f2ff;border:1px solid #cbd9e8;';if(i===0)th.style.cssText+='left:0;z-index:4;min-width:42px;';if(i===1)th.style.cssText+='left:42px;z-index:3;min-width:105px;max-width:105px;white-space:normal;';head.append(th);}
+  const changed=new Set(result.changes.map(c=>c.row+':'+c.column));
+  const columnsByIndex=new Map(result.columns.map((c,i)=>[c.index,i]));
+  const body=table.createTBody();for(const [ri,row] of result.rows.entries()){
+   const tr=body.insertRow();for(const [ci,v] of row.entries()){
+    const cell=create('td');cell.style.cssText='padding:6px 8px;white-space:nowrap;border:1px solid #cbd9e8;';if(ci===0)cell.style.cssText+='position:sticky;left:0;z-index:1;background:#fff;min-width:42px;';if(ci===1)cell.style.cssText+='position:sticky;left:42px;z-index:1;background:#fff;min-width:105px;max-width:105px;white-space:normal;overflow-wrap:anywhere;';
+    if(ci<4){cell.textContent=String(v??'');}
+    else {
+     const col=columnsByIndex.get(ci),saved=result.sourceValues[ri]?.[col],original=result.originalRows[ri]?.[ci];
+     const proposed=changed.has(ri+':'+ci)||String(v??'')!==String(original??'');
+     const value=create('strong',String(v??'—'));cell.append(value);
+     if(proposed){cell.style.backgroundColor='#e5f2ff';value.style.color='#174d85';}
+     const small=create('small',compared?'SMSS: '+String(saved??'—')+' · IEMIS: '+String(original??'—'):'IEMIS current');
+     small.style.cssText='display:block;font-size:11px;color:#536c82;';cell.append(small);
+    }
+    tr.append(cell);
+   }
+  }
+  const summary=create('p',(compared?result.matchedStudents+' matched • '+result.changes.length+' proposed cells':result.rows.length+' IEMIS students • '+result.columns.length+' columns')+' • Class '+result.context.className+' / '+result.context.term);
+  const hint=create('p',compared?'Swipe left/right to see all subjects. Bold = proposed value; SMSS = saved source; IEMIS = current value. Blue cells will change; no automatic Save.':'IEMIS snapshot only. अब Read SMSS Data थिच्नुहोस्। Swipe वा Left/Right बाट सबै विषय हेर्नुहोस्।');
+  hint.className='hint';
+  output.replaceChildren(summary,hint,table);
   if(result.conversions.length){const audit=create('ul');for(const c of result.conversions)audit.append(create('li',result.rows[c.row][1]+' — '+c.subject+' '+c.component+': '+c.before+'/'+c.from+' → '+c.after+'/'+c.to));output.append(audit);}
  };
  capture.onclick=run(async()=>{
@@ -77,9 +116,20 @@ export function mountNativeCaptureReview(root,{T,authorized,user,session,readSav
   guard();
   if(reply?.snapshotOnly!==true)throw Error('Native snapshot required');
   const grid=structuredClone(reply.grid),replaceExisting=replace.checked;
-  const result=await reviewCapturedMarks({T,grid,session,owner,readSaved,replaceExisting,guard});guard();
-  review={grid,owner,replaceExisting,result};draw(result);
-  say('Reviewed snapshot ready. IEMIS मा Save भएको छैन।');
+  if(!same(owner,await session()))throw Error('Admin Login वा विद्यालय परिवर्तन भयो।');guard();
+  const target=validateTarget(T,structuredClone(grid));
+  if(target.context.schoolCode!==owner.schoolCode||target.context.year!==owner.year||T.classKey(target.context.className)!==cls.value)throw Error('छानिएको कक्षा वा विद्यालय IEMIS सँग मिलेन।');
+  requestFor(target,term.value);registrationIds(target.rows,'IEMIS');
+  captured={grid,owner,replaceExisting,examTerm:term.value};
+  draw({context:target.context,columns:target.columns,rows:target.rows,originalRows:target.rows,sourceValues:[],changes:[],conversions:[]},false);
+  say('IEMIS Read सफल। अब Read SMSS Data थिच्नुहोस्।');
+ });
+ fetch.onclick=run(async()=>{
+  const previous=captured,version=generation;if(!previous)throw Error('पहिले Read IEMIS Data गर्नुहोस्।');
+  const guard=()=>{if(!alive()||version!==generation||captured!==previous||!consent.checked)throw Error('Review परिवर्तन भयो।');};
+  const result=await reviewCapturedMarks({T,...previous,session,readSaved,guard});guard();
+  review={...previous,result};draw(result);
+  say('SMSS Saved Marks Read र तुलना पूरा। सबै विषय जाँचेर Fill IEMIS थिच्नुहोस्। Save भएको छैन।');
  });
  test.onclick=run(async()=>{
   const previous=review,version=generation;if(!previous)throw Error('पहिले Preview गर्नुहोस्।');
@@ -99,7 +149,7 @@ export function mountNativeCaptureReview(root,{T,authorized,user,session,readSav
  });
  const onHide=()=>{if(d.hidden&&!nativeCapturePending){reset();say('Preview हटाइयो। पुनः Capture गर्नुहोस्।');}};
  d.addEventListener('visibilitychange',onHide);env.addEventListener?.('pagehide',reset);
- consent.onchange=replace.onchange=()=>{reset();say('पुनः Capture गर्नुहोस्।');};
+ consent.onchange=replace.onchange=cls.onchange=term.onchange=()=>{reset();say('कक्षा, Term र अनुमति मिलाई पुनः Read IEMIS Data गर्नुहोस्।');};
  clear.onclick=()=>{reset();consent.checked=false;replace.checked=false;controls();say('स्थानीय Review हटाइयो।');};
  controls();
  if(canFill)Promise.resolve().then(()=>native.getFillCapability()).then(r=>{if(alive()){fillEnabled=r?.enabled===true&&r?.qaOnly===true;controls();}}).catch(()=>{});

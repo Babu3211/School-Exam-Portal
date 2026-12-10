@@ -37,9 +37,9 @@ public final class IemisBrowserActivity extends Activity {
         layout.addView(back, new LinearLayout.LayoutParams(-1, -2));
         layout.addView(notice, new LinearLayout.LayoutParams(-1, -2));
         if(pilot){
-            notice.setText(request==null?"Read-only review pilot: Login manually, open Marks, Prepare, then press IEMIS Load.":"QA Fill: Login, open the SAME Marks form, Prepare, and press official Load. Save is manual.");
+            notice.setText(request==null?"Login → Marks → choose Class, Term, Subjects → Prepare Read → official Load → Read IEMIS Data.":"Fill: choose the SAME Class, Term and Subjects first, Prepare, then official Load. Save is manual.");
             Button prepare=new Button(this), review=new Button(this);
-            prepare.setText("Prepare Read");review.setText(request==null?"Review Loaded Marks":"Fill Reviewed Marks");review.setEnabled(false);
+            prepare.setText("Prepare Read");review.setText(request==null?"Read IEMIS Data":"Fill IEMIS");review.setEnabled(false);
             layout.addView(prepare,new LinearLayout.LayoutParams(-1,-2));
             layout.addView(review,new LinearLayout.LayoutParams(-1,-2));
             prepare.setOnClickListener(v->{
@@ -47,7 +47,7 @@ public final class IemisBrowserActivity extends Activity {
                 browser.armMarkObserver((grid,error)->{
                     if(isFinishing()||isDestroyed())return;
                     prepare.setEnabled(true);review.setEnabled(error==null);
-                    notice.setText(error==null?"Now press Load on the official form, then Review Loaded Marks.":error);
+                    notice.setText(error==null?(request==null?"Press official Load now. Wait until marks appear, then Read IEMIS Data. If selections change, Prepare and Load again.":"Press official Load on the same form. Do not change subjects after Load; then Fill IEMIS."):error);
                 });
             });
             review.setOnClickListener(v->{
@@ -65,6 +65,19 @@ public final class IemisBrowserActivity extends Activity {
         }
         browser = new ConnectorBrowser(this, ConnectorBrowser.Site.IEMIS);
         layout.addView(browser.view(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        if(pilot){
+            LinearLayout scroll=new LinearLayout(this);
+            scroll.setOrientation(LinearLayout.HORIZONTAL);
+            Button left=new Button(this),right=new Button(this);
+            left.setText("← Left");right.setText("Right →");
+            left.setContentDescription("Scroll IEMIS marks table left");
+            right.setContentDescription("Scroll IEMIS marks table right");
+            left.setOnClickListener(v->browser.scrollMarks(-1));
+            right.setOnClickListener(v->browser.scrollMarks(1));
+            scroll.addView(left,new LinearLayout.LayoutParams(0,-2,1));
+            scroll.addView(right,new LinearLayout.LayoutParams(0,-2,1));
+            layout.addView(scroll,new LinearLayout.LayoutParams(-1,-2));
+        }
         setContentView(layout);
         browser.open();
     }
@@ -92,7 +105,7 @@ public final class IemisBrowserActivity extends Activity {
     @Override protected void onResume(){super.onResume();paused=false;}
     @Override protected void onPause() {
         paused=true;if(refreshCall!=null){refreshCall.cancel();refreshCall=null;}
-        if (browser != null) browser.invalidate();
+        if (browser != null) browser.suspend();
         super.onPause();
     }
     @Override protected void onDestroy() {

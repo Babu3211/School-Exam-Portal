@@ -62,6 +62,8 @@ public final class ConnectorBrowser {
         this.site = site;
         this.context = context.getApplicationContext();
         web = new WebView(context);
+        web.setHorizontalScrollBarEnabled(true);
+        web.setScrollbarFadingEnabled(false);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -84,8 +86,27 @@ public final class ConnectorBrowser {
                 if (!allowed(site,next)) { failed=true; view.stopLoading(); return; }
                 url = next;
             }
+            @Override public void onPageCommitVisible(WebView view, String next) {
+                // A committed main-frame document is trusted only on the exact official origin.
+                // SPA history changes after commit do not fire another onPageFinished.
+                if (!failed && allowed(site,next) && next.equals(view.getUrl())) {
+                    url=next; ready=true;
+                    installMarksScrolling();
+                }
+            }
             @Override public void onPageFinished(WebView view, String next) {
-                if (!failed && allowed(site,next) && next.equals(url) && next.equals(view.getUrl())) ready = true;
+                if (!failed && allowed(site,next) && next.equals(view.getUrl())) {
+                    url=next; ready=true;
+                    installMarksScrolling();
+                }
+            }
+            @Override public void doUpdateVisitedHistory(WebView view, String next, boolean isReload) {
+                // A route change invalidates all prior Load/Fill observations, not the
+                // committed document. Never treat a history event as a new document commit.
+                if (isReload) { clearObservation(); return; }
+                if (ready && !failed && allowed(site,next) && next.equals(view.getUrl()) && !next.equals(url)) {
+                    clearObservation(); url=next;
+                }
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) { failed=true; invalidate(); }
@@ -98,12 +119,40 @@ public final class ConnectorBrowser {
             }
         });
     }
+    // Local presentation only: never alter the official inputs, selections,
+    // Load, Save, form values, or authenticated session. No remote code.
+    private static final String MARKS_LAYOUT = "function target(){const matches=Array.from(document.querySelectorAll('table')).filter(t=>{const h=t.tHead?.textContent||Array.from(t.querySelectorAll('th')).map(x=>x.textContent).join(' ');return t.getBoundingClientRect().height>0&&/Student Name/i.test(h)&&/Regd\\.?\\s*No\\.?/i.test(h)});return matches.length===1?matches[0]:null;}function fit(){if(Array.from(document.querySelectorAll('input[type=password]')).some(e=>e.getBoundingClientRect().height))return null;const t=target(),p=t?.parentElement;if(!p||p===document.body||p===document.documentElement)return null;const width=Math.max(1,document.documentElement.clientWidth);const count=Math.max(1,t.tBodies[0]?.rows[0]?.cells.length||t.rows[0]?.cells.length||1);for(let e=p;e&&e!==document.body&&e!==document.documentElement;e=e.parentElement){e.style.setProperty('min-width','0','important');e.style.setProperty('max-width','100%','important');}p.style.setProperty('width','100%','important');p.style.setProperty('max-width',width+'px','important');p.style.setProperty('overflow-x','auto','important');p.style.setProperty('touch-action','pan-x pan-y');t.style.setProperty('width','max-content','important');t.style.setProperty('min-width',Math.max(width,count*88)+'px','important');return p;}";
+    private void installMarksScrolling() {
+        if(site!=Site.IEMIS||!ready||failed||!allowed(site,web.getUrl()))return;
+        String script="(function(){"+"if(location.origin!=='https://emis.cehrd.gov.np'||window.top!==window)return;"+"if(window.__smssMarksScroll)return;"+MARKS_LAYOUT
+            +"const o=new MutationObserver(fit);o.observe(document.documentElement,{childList:true,subtree:true});Object.defineProperty(window,'__smssMarksScroll',{value:o,configurable:true});fit();})()";
+        web.evaluateJavascript(script,null);
+    }
+    public void scrollMarks(int direction) {
+        if(site!=Site.IEMIS||!snapshot().ready||direction==0)return;
+        String script="(function(){"+"if(location.origin!=='https://emis.cehrd.gov.np'||window.top!==window)return;"+" "+MARKS_LAYOUT
+            +"const p=fit();if(p)p.scrollLeft+=( "+(direction<0?"-":"+")+"Math.max(120,p.clientWidth*0.65));})()";
+        web.evaluateJavascript(script,null);
+    }
     public WebView view() { return web; }
     public void open() { invalidate(); web.loadUrl(site.home()); }
-    public void invalidate() { generation++; ready=false; url=""; observerKey=null; if(fillCall!=null){fillCall.cancel();fillCall=null;} }
+    private void clearObservation() {
+        generation++; observerKey=null;
+        if(fillCall!=null){AsyncPageCall pending=fillCall;fillCall=null;pending.cancel();}
+    }
+    // Pause always discards armed observations and pending native operations.
+    // It must not permanently disable a committed document on resume.
+    public void suspend() { clearObservation(); }
+    public void invalidate() { clearObservation(); ready=false; url=""; }
     public Snapshot snapshot() {
         String actual=web.getUrl();
-        return new Snapshot(actual==null?"":actual,generation,ready && allowed(site,actual) && actual.equals(url));
+        if(ready && !failed && allowed(site,actual) && !actual.equals(url)){
+            // Some WebView versions report pushState/replaceState history changes
+            // late or omit the callback. Fail closed for stale observations while
+            // allowing a fresh user-initiated Prepare on the committed document.
+            clearObservation(); url=actual;
+        }
+        return new Snapshot(actual==null?"":actual,generation,ready && !failed && allowed(site,actual) && actual.equals(url));
     }
     // Internal native API only. There is no JavascriptInterface, remote
     // plugin method or enabled UI caller. The caller must independently
@@ -196,11 +245,12 @@ public final class ConnectorBrowser {
             web.evaluateJavascript(script,raw->{
                 if(!unchanged(before)){callback.complete(null,"IEMIS navigation changed");return;}
                 try {
-                    if(raw==null||raw.getBytes(StandardCharsets.UTF_8).length>240000)throw new IllegalStateException();
+                    if(raw==null||"null".equals(raw)){callback.complete(null,"Fresh Load or scope verification failed. Select subjects first, Prepare, then official Load.");return;}
+                    if(raw.getBytes(StandardCharsets.UTF_8).length>240000){callback.complete(null,"Form exceeds safe native transfer size. Read fewer subjects per batch.");return;}
                     JSONObject grid=new JSONObject(raw),scope=grid.getJSONObject("context");
                     if(!school.equals(scope.optString("schoolCode"))||!"2083".equals(scope.optString("year"))||!"marks".equals(grid.optString("mode")))throw new IllegalStateException();
                     callback.complete(grid,null);
-                }catch(Exception error){callback.complete(null,"Fresh matching Marks form required (or form too large)");}
+                }catch(Exception error){callback.complete(null,"IEMIS form verification failed. Check the class, term, school and selected subjects.");}
             });
         }catch(Exception error){callback.complete(null,"Reader unavailable");}
     }

@@ -1,0 +1,262 @@
+name: V46 native marks workspace 10104 signed candidate (not public)
+on:
+  push:
+    branches: [fix/v46-native-marks-workspace-10104]
+    paths:
+      - '.github/workflows/v45-final-integration-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: v46-native-marks-workspace-candidate
+  cancel-in-progress: false
+jobs:
+  verify-signed-candidate:
+    if: github.ref == 'refs/heads/fix/v46-native-marks-workspace-10104'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SMSS_MOBILE_PREVIEW_BUILD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify official wrapper target
+        run: |
+          node -e "const c=require('./android-app/capacitor.config.json');if(c.appId!=='com.smss.examportal'||c.server.url!=='https://exam-portal-smss-95016.web.app/'||c.server.cleartext!==false)process.exit(1)"
+      - name: Pin current live source and limit changes to native form navigation
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import subprocess
+          base="81e2595dcaa2b929c5950774dad515939639d749"
+          expected={".github/workflows/v46-native-marks-workspace-candidate.yml",".github/workflows/v45-final-integration-check.yml","mobile-iemis-connector/android/ConnectorBrowser.java","mobile-iemis-connector/android/IemisBrowserActivity.java","mobile-iemis-connector/capture-review.mjs","index.html","sw.js","scripts/test-v46-native-marks-workspace.mjs"}
+          changed=set(subprocess.check_output(["git","diff","--name-only",base,"HEAD"],text=True).splitlines())
+          assert changed==expected, changed
+          PY
+          node -e 'const m=require("./android-update.json");if(m.enabled!==false||m.required!==false)process.exit(1)'
+          npm install --no-package-lock --no-audit --no-fund
+          node scripts/check-inline-js.mjs
+          npm run test:v46-preservation
+          npm run test:viewer
+          npm run test:pwa
+          npm run test:rules
+      - name: Exercise actual Java route and pause logic with isolated stub WebView
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          src=Path("mobile-iemis-connector/android/ConnectorBrowser.java").read_text()
+          def method(signature):
+              i=src.index(signature)
+              begin=src.index("{",i)
+              level=1
+              j=begin+1
+              while level:
+                  level+=(src[j]=="{")-(src[j]=="}")
+                  j+=1
+              return src[i:j]
+          parts=[method(s) for s in ["private void clearObservation()", "public void suspend()", "public void invalidate()", "public Snapshot snapshot()", "public void onPageFinished(", "public void onPageCommitVisible(", "public void doUpdateVisitedHistory("]]
+          body="\n".join(parts)
+          test='''public class NavigationFixture {
+            enum Site { IEMIS }
+            Site site=Site.IEMIS;
+            static boolean allowed(Site site,String u){return u!=null&&u.startsWith("https://emis.cehrd.gov.np/");}
+            static class WebView {String actual="";String getUrl(){return actual;}}
+            static class AsyncPageCall {boolean cancelled;void cancel(){cancelled=true;}}
+            static class Snapshot {final String url;final long generation;final boolean ready;Snapshot(String u,long g,boolean r){url=u;generation=g;ready=r;}}
+            WebView web=new WebView();long generation=0;boolean ready=false,failed=false;String url="",observerKey=null;AsyncPageCall fillCall;
+            void installMarksScrolling(){} // layout injection is tested separately
+            static void check(boolean b){if(!b)throw new AssertionError();}
+            public static void main(String[] args){
+              NavigationFixture n=new NavigationFixture();
+              String home="https://emis.cehrd.gov.np/", marks=home+"student-records/marks";
+              n.web.actual=home;check(!n.snapshot().ready);
+              n.onPageCommitVisible(n.web,home);check(n.snapshot().ready);
+              n.observerKey="old";long g=n.generation;n.web.actual=marks;
+              n.doUpdateVisitedHistory(n.web,marks,false);check(n.snapshot().ready&&n.generation>g&&n.observerKey==null);
+              n.observerKey="old";g=n.generation;n.web.actual=marks+"?term=1";
+              check(n.snapshot().ready&&n.generation>g&&n.observerKey==null);
+              n.observerKey="old";n.fillCall=new AsyncPageCall();AsyncPageCall pending=n.fillCall;g=n.generation;n.suspend();
+              check(n.snapshot().ready&&n.generation>g&&n.observerKey==null&&pending.cancelled);
+              n.invalidate();check(!n.snapshot().ready);
+              n.doUpdateVisitedHistory(n.web,n.web.actual,false);check(!n.snapshot().ready);
+              n.onPageFinished(n.web,n.web.actual);check(n.snapshot().ready);
+              n.web.actual="https://other.invalid/";check(!n.snapshot().ready);
+              n.invalidate();n.failed=true;n.web.actual=marks;n.onPageCommitVisible(n.web,marks);check(!n.snapshot().ready);
+              System.out.println("PASS official navigation, SPA route changes, stale observation invalidation, pause, pending operation cancellation and failed-origin guards (synthetic Java fixture)");
+            }
+          '''
+          Path("/tmp/NavigationFixture.java").write_text(test+body+"\n}")
+          activity=Path("mobile-iemis-connector/android/IemisBrowserActivity.java").read_text()
+          assert "browser.suspend()" in activity
+          PY
+          java /tmp/NavigationFixture.java
+          node --check mobile-iemis-connector/capture-review.mjs
+          node scripts/test-v46-native-marks-workspace.mjs
+      - name: Verify saved source comparison and horizontal review using fictional data
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {reviewCapturedMarks} from './mobile-iemis-connector/capture-review.mjs';
+          import './iemis-importer/transfer.js';
+          const T=globalThis.SmssIemisTransfer;
+          const context={schoolCode:'999990001',year:'2083',className:'6',term:'First Term',section:'All'};
+          const owner={id:'fictional',schoolCode:context.schoolCode,year:'2083',active:true,admin:true};
+          const columns=[{subject:'English',label:'Participation(10)',index:4},{subject:'Mathematics',label:'Participation(10)',index:5}];
+          const values=['1','Synthetic Student','12345','S1','',''];
+          const grid={mode:'marks',context,columns,rows:[values],cells:[values.map((value,i)=>({value,readonly:i<4,disabled:false,unavailable:false,max:i<4?null:10}))]};
+          const result=await reviewCapturedMarks({T,grid,owner,session:async()=>owner,readSaved:async req=>({format:'SMSS-IEMIS-DIRECT-1',savedOnly:true,mode:req.mode,examTerm:req.examTerm,grid:{context:req.context,columns,rows:[['1','Synthetic Student','12345','S1','7','8']]}})});
+          assert.equal(result.matchedStudents,1);
+          assert.deepEqual(result.sourceValues,[['7','8']]);
+          assert.deepEqual(result.originalRows,[values]);
+          assert.deepEqual(result.rows[0].slice(4).map(String),['7','8']);
+          assert.equal(result.changes.length,2);
+          assert.equal(result.canWrite,false);
+          console.log('PASS two-subject read-only current IEMIS / saved SMSS / proposed marks review');
+          JS
+      - name: Check release signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.SMSS_ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SMSS_ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SMSS_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SMSS_ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_B64" && test -n "$STORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD" || {
+            echo "::error::Configure all four SMSS_ANDROID signing secrets before publishing a public APK."
+            exit 1
+          }
+      - name: Install SDK platform
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+      - name: Generate Android project
+        working-directory: android-app
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+          node scripts/patch-relaunch-recovery.mjs
+          node ../mobile-iemis-connector/android/patch-preview.mjs patch
+      - name: Apply SMSS branded Android icon
+        working-directory: android-app/android
+        run: |
+          python3 -m pip install --user --quiet cairosvg pillow
+          python3 - <<'PY'
+          import io
+          from pathlib import Path
+          import cairosvg
+          from PIL import Image
+          source = Path("../../icon-book.svg")
+          assert source.is_file(), "SMSS icon source missing"
+          png = cairosvg.svg2png(url=str(source), output_width=1024, output_height=1024)
+          original = Image.open(io.BytesIO(png)).convert("RGBA")
+          res = Path("app/src/main/res")
+          for folder, size in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]:
+              target = res / folder
+              target.mkdir(parents=True, exist_ok=True)
+              icon = original.resize((size,size),Image.Resampling.LANCZOS)
+              for name in ("ic_launcher.png","ic_launcher_round.png","ic_launcher_foreground.png"):
+                  icon.save(target / name)
+          for path in (res / "mipmap-anydpi-v26").glob("ic_launcher*.xml"):
+              path.unlink()
+          print("SMSS branded icon applied to Android mipmap resources")
+          PY
+      - name: Prepare signing
+        env:
+          KEYSTORE_B64: ${{ secrets.SMSS_ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SMSS_ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SMSS_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SMSS_ANDROID_KEY_PASSWORD }}
+        working-directory: android-app/android
+        run: |
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > release.keystore
+          cat >> app/build.gradle <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  smssRelease {
+                      storeFile file("../release.keystore")
+                      storePassword System.getenv("SMSS_ANDROID_STORE_PASSWORD")
+                      keyAlias System.getenv("SMSS_ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("SMSS_ANDROID_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.smssRelease
+                  }
+              }
+          }
+          GRADLE
+          echo "SMSS_ANDROID_STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "SMSS_ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "SMSS_ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+      - name: Download pinned previous official APK and verify its digest
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 'https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.7/SMSS-Exam-Portal.apk' -o "$RUNNER_TEMP/old-smss.apk"
+          echo "6ee77917f1a821680ceb685cff61c2773f1c738b2277c7e0e35bf2a4752f7131  $RUNNER_TEMP/old-smss.apk" | sha256sum -c -
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+      - name: Set version above previous official APK
+        working-directory: android-app/android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re, subprocess
+          badging = subprocess.check_output(['aapt','dump','badging',os.environ['RUNNER_TEMP']+'/old-smss.apk'],text=True)
+          assert "package: name='com.smss.examportal'" in badging
+          previous=int(re.search(r"versionCode='(\d+)'",badging).group(1))
+          path=Path('app/build.gradle')
+          candidate=max(previous+1,10104)
+          source,count=re.subn(r'versionCode\s+\d+',f'versionCode {candidate}',path.read_text(),count=1)
+          assert count==1
+          source, count_name=re.subn(r'versionName\s+"[^"]+"','versionName "1.0.104"',source,count=1)
+          assert count_name==1
+          path.write_text(source)
+          print('Previous official versionCode:',previous,'candidate:',candidate)
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: SMSS-V46-NATIVE-NAVIGATION-10102-NOT-PUBLISHED
+          run-id: 48337222282
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/previous-candidate
+      - name: Build and verify signed candidate
+        working-directory: android-app/android
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk"
+          for name in reader observer writer refresh; do
+            unzip -p "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk" "assets/smss-iemis-$name.js" | cmp - "app/src/main/assets/smss-iemis-$name.js"
+          done
+          unzip -p "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk" assets/capacitor.config.json | node -e "const c=JSON.parse(require('fs').readFileSync(0,'utf8'));if(c.appId!=='com.smss.examportal'||c.server.url!=='https://exam-portal-smss-95016.web.app/'||(c.server.allowNavigation||[]).length!==0)process.exit(1)"
+          unzip -p "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk" assets/capacitor.plugins.json | node -e "const p=JSON.parse(require('fs').readFileSync(0,'utf8'));if(!p.some(x=>x.classpath==='com.capacitorjs.plugins.app.AppPlugin'))process.exit(1)"
+          cd "$GITHUB_WORKSPACE"
+          node mobile-iemis-connector/android/verify-apk-upgrade.mjs "$RUNNER_TEMP/old-smss.apk" "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk"
+          node mobile-iemis-connector/android/verify-apk-upgrade.mjs "$RUNNER_TEMP/previous-candidate/SMSS-Exam-Portal-CANDIDATE.apk" "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk"
+          echo 'Native 10104 candidate, identical package and signer to both previous official APK and 10103 candidate. No deployment or official publication. Physical Android IEMIS read/fill still required.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain signed candidate for controlled device verification only
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMSS-V46-NATIVE-MARKS-WORKSPACE-10104-NOT-PUBLISHED
+          path: ${{ runner.temp }}/SMSS-Exam-Portal-CANDIDATE.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Remove local signing material
+        if: always()
+        run: rm -f android-app/android/release.keystore
