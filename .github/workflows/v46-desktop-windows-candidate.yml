@@ -22,14 +22,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify desktop-only candidate scope
+      - name: Verify reviewed desktop and selected-year read-only provider scope
         shell: bash
         run: |
           git fetch --no-tags origin main
           test "$(git rev-parse origin/main)" = 0d380f62ddd208fb0cbafc78674917c5534e328f
           git diff --name-only origin/main HEAD | tee changed.txt
-          if grep -Ev '^(desktop-app/|\.github/workflows/v46-desktop-windows-candidate\.yml$|\.github/workflows/v45-final-integration-check\.yml$|firebase\.json$)' changed.txt; then exit 1; fi
-          git diff --exit-code origin/main HEAD -- index.html sw.js android-update.json firestore.rules mobile-iemis-connector android-app
+          if grep -Ev '^(desktop-app/|\.github/workflows/v46-desktop-windows-candidate\.yml$|\.github/workflows/v45-final-integration-check\.yml$|firebase\.json$|index\.html$|iemis-direct-saved-marks\.js$|iemis-direct-attendance\.js$|mobile-iemis-connector/portal-session\.mjs$)' changed.txt; then exit 1; fi
+          git diff --exit-code origin/main HEAD -- sw.js android-update.json firestore.rules android-app iemis-importer downloads ':!desktop-app'
+          git diff --exit-code origin/main HEAD -- mobile-iemis-connector ':!mobile-iemis-connector/portal-session.mjs'
       - name: Existing fictional IEMIS reader and reviewed marks tests
         shell: bash
         run: |
@@ -38,6 +39,7 @@ jobs:
           node desktop-app/test-subject-scope.mjs
           node desktop-app/test-read-display.mjs
           node desktop-app/test-attendance-workspace.mjs
+          node desktop-app/test-selected-year.mjs
           npm run test:iemis-transfer
           npm run test:v46-preservation
       - name: Bundle exact reviewed native sources and check syntax
@@ -48,6 +50,8 @@ jobs:
             node --check "desktop-app/bundles/$part.js"
           done
           node desktop-app/build-attendance-bundles.mjs
+          node --check desktop-app/bundles/reader.js
+          node --check desktop-app/bundles/writer.js
           node --check desktop-app/bundles/observer.js
           node --check desktop-app/bundles/attendance-writer.js
           node --check desktop-app/attendance-period.cjs
@@ -67,16 +71,16 @@ jobs:
           node test-excel-workspace.mjs
           node build-icon.cjs
           npm run dist
-          test -s dist/SMSS-Exam-Portal-Desktop-1.0.5-x64-TEST.exe
+          test -s dist/SMSS-Exam-Portal-Desktop-1.0.6-x64.exe
           cd dist
-          sha256sum SMSS-Exam-Portal-Desktop-1.0.5-x64-TEST.exe > SHA256SUMS.txt
+          sha256sum SMSS-Exam-Portal-Desktop-1.0.6-x64.exe > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: SMSS-WINDOWS-X64-UNSIGNED-TEST-NOT-PUBLIC
+          name: SMSS-Exam-Portal-Desktop-1.0.6-Windows-x64-Unsigned
           path: |
-            desktop-app/dist/SMSS-Exam-Portal-Desktop-1.0.5-x64-TEST.exe
+            desktop-app/dist/SMSS-Exam-Portal-Desktop-1.0.6-x64.exe
             desktop-app/dist/SHA256SUMS.txt
           retention-days: 7
           if-no-files-found: error
       - shell: bash
-        run: echo 'Unsigned test installer only. No deployment, new Firebase project, extension, forced update or school-data write. Physical Windows and authenticated IEMIS acceptance pending.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'Version 1.0.6 final-named unsigned installer. No deployment or school-data write. Selected-year portal provider deployment and authenticated device acceptance are separate release gates.' >> "$GITHUB_STEP_SUMMARY"
