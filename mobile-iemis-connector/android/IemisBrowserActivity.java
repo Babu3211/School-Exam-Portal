@@ -118,7 +118,7 @@ public final class IemisBrowserActivity extends Activity {
         // Keep the official WebView and observer alive, with the same size.
         browser.view().setVisibility(View.INVISIBLE);
         workspacePanel.setVisibility(View.VISIBLE);
-        if(officialScroll!=null)officialScroll.setVisibility(View.GONE);
+        if(officialScroll!=null)officialScroll.setVisibility(View.VISIBLE);
     }
     private void drawWorkspace(JSONObject grid,boolean compared)throws Exception{
         renderedGrid=grid;renderedCompared=compared;gridPage=0;renderPage();
@@ -131,7 +131,7 @@ public final class IemisBrowserActivity extends Activity {
             "  •  "+renderedGrid.getJSONArray("rows").length()+" students  •  "+(gridPage+1)+"/"+gridPages+
             (renderedCompared?"\\nBlue cells = proposed changes · Save manual":"\\nSwipe table left/right · Read SMSS next"));
         previousPage.setEnabled(gridPage>0);nextPage.setEnabled(gridPage+1<gridPages);
-        reviewVertical.scrollTo(0,0);
+        reviewVertical.scrollTo(0,0);workspaceHorizontal.scrollTo(0,0);
     }
     private Button blueButton(String text){
         Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextSize(14);b.setMinHeight(dp(44));
@@ -360,12 +360,6 @@ public final class IemisBrowserActivity extends Activity {
             Button official=blueButton("Back to official IEMIS form");
             official.setOnClickListener(v->{if(workspaceBusy)return;clearWorkspaceReview();if(workspaceRead!=null)workspaceRead.setEnabled(true);notice.setText("Official IEMIS form · select and Load, then Read IEMIS.");});
             workspacePanel.addView(official,new LinearLayout.LayoutParams(-1,-2));
-            LinearLayout reviewScroll=new LinearLayout(this);
-            Button reviewLeft=blueButton("← Left"),reviewRight=blueButton("Right →");
-            reviewLeft.setOnClickListener(v->workspaceHorizontal.smoothScrollBy(-Math.max(100,workspaceHorizontal.getWidth()*3/4),0));
-            reviewRight.setOnClickListener(v->workspaceHorizontal.smoothScrollBy(Math.max(100,workspaceHorizontal.getWidth()*3/4),0));
-            reviewScroll.addView(reviewLeft,new LinearLayout.LayoutParams(0,-2,1));reviewScroll.addView(reviewRight,new LinearLayout.LayoutParams(0,-2,1));
-            workspacePanel.addView(reviewScroll,new LinearLayout.LayoutParams(-1,-2));
             reviewVertical=new ScrollView(this);reviewVertical.addView(workspaceHorizontal,new ScrollView.LayoutParams(-1,-2));
             workspacePanel.addView(reviewVertical,new LinearLayout.LayoutParams(-1,0,1));
             LinearLayout paging=new LinearLayout(this);previousPage=blueButton("Previous");nextPage=blueButton("Next");
@@ -381,8 +375,8 @@ public final class IemisBrowserActivity extends Activity {
             left.setText("← Left");right.setText("Right →");
             left.setContentDescription("Scroll IEMIS marks table left");
             right.setContentDescription("Scroll IEMIS marks table right");
-            left.setOnClickListener(v->browser.scrollMarks(-1));
-            right.setOnClickListener(v->browser.scrollMarks(1));
+            left.setOnClickListener(v->{if(workspacePanel!=null&&workspacePanel.getVisibility()==View.VISIBLE)workspaceHorizontal.smoothScrollBy(-Math.max(100,workspaceHorizontal.getWidth()*3/4),0);else browser.scrollMarks(-1);});
+            right.setOnClickListener(v->{if(workspacePanel!=null&&workspacePanel.getVisibility()==View.VISIBLE)workspaceHorizontal.smoothScrollBy(Math.max(100,workspaceHorizontal.getWidth()*3/4),0);else browser.scrollMarks(1);});
             scroll.addView(left,new LinearLayout.LayoutParams(0,-2,1));
             scroll.addView(right,new LinearLayout.LayoutParams(0,-2,1));
             layout.addView(scroll,new LinearLayout.LayoutParams(-1,-2));
