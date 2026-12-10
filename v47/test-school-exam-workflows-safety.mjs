@@ -89,3 +89,26 @@ assert.ok(correction.rows.some(r=>r.path===immutable.path&&r.action==='immutable
 assert.throws(()=>planAssessmentSettingsRevision({schoolId,classId,subjectId,examId,expected:{...config,active:false},components:config.components,records:[settingsRecord]}),/Settings changed/);
 assert.throws(()=>planAssessmentSettingsRevision({schoolId,classId,subjectId,examId,expected:config,components:[{key:'theory',name:'Theory',fullMarks:-1}],records:[settingsRecord]}));
 console.log('PASS read-only academic dependency planning: shared rows preserved, foreign and stale scope rejected, no write authorization');
+
+import {planSubjectCascadeReview,planMemberCascadeReview} from './academic-dependency-review.mjs';
+const subjectRecord=record('subjects/math',{class:'6',name:'Math'});
+const foreignSubject=record('subjects/science',{class:'6',name:'Science'});
+const scienceMark=record('marks/s1_science',{studentId,subjectId:'science',class:'6',term:'1st'});
+const subjectPlan=planSubjectCascadeReview({schoolId,subjectId,classId,records:[subjectRecord,foreignSubject,settingsRecord,mark,unrelated,scienceMark,draft,immutable,individual]});
+assert.equal(subjectPlan.permanentDeletion,true);assert.equal(subjectPlan.writeAuthorized,false);
+assert.ok(subjectPlan.rows.some(r=>r.path===unrelated.path&&r.action==='subject_owned_record_review'));
+assert.ok(!subjectPlan.rows.some(r=>r.path===scienceMark.path||r.path===foreignSubject.path));
+assert.ok(subjectPlan.rows.some(r=>r.path===immutable.path&&r.action==='immutable_history_review'));
+const member=record('members/teacher1',{uid:'teacher1',role:'teacher',active:true});
+const otherMember=record('members/viewer1',{uid:'viewer1',role:'viewer',active:true});
+const assignment=record('teacher_assignments/teacher1_math',{uid:'teacher1',classId,subjectId});
+const teacherDraft=record('teacher_mark_drafts/teacher1/class_drafts/6_math_1st',{classId,subjectId,examId,updatedBy:'teacher1',entries:[{studentId}]});
+const staff=record('staff/staff1',{authUid:'teacher1'});
+const authored=record('class_mark_drafts/6_math_2nd',{updatedBy:'teacher1',entries:[{studentId}]});
+const memberPlan=planMemberCascadeReview({schoolId,uid:'teacher1',actorUid:'admin1',records:[member,otherMember,assignment,teacherDraft,staff,authored,mark]});
+assert.equal(memberPlan.permanentDeletion,true);assert.equal(memberPlan.globalAuthDeletionAuthorized,false);
+assert.ok(memberPlan.rows.some(r=>r.path===teacherDraft.path&&r.action==='member_owned_record_review'));
+assert.ok(memberPlan.rows.some(r=>r.path===authored.path&&r.action==='shared_authorship_review'));
+assert.ok(!memberPlan.rows.some(r=>r.path===otherMember.path||r.path===mark.path));
+assert.throws(()=>planMemberCascadeReview({schoolId,uid:'teacher1',actorUid:'teacher1',records:[member]}),/own membership/);
+console.log('PASS permanent subject and member deletion planning; unrelated student results and cross-school identity remain protected');

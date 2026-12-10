@@ -1,0 +1,21 @@
+# V47 permanent deletion acceptance contract — 2026-12-10
+
+Owner clarification: Delete means permanent removal, not a flag or an inactive replacement. A warning and explicit confirmation are required. This is a development requirement, NOT authorization to delete any existing school record now.
+
+## Required outcomes
+
+- Student: remove selected student by stable school ID and student ID, not by name. Remove all of that student's marks, daily and subject attendance, CDC assessment, assignments, certificates, roster links, private drafts, and every related historical/public result reference. Shared class records must be rebuilt with only the selected student's contribution removed, preserving other students and valid totals/digests. No inactive student placeholder.
+- Subject: remove selected subject ID from its verified class and school, all term settings, marks, attendance, assignments, and related report entries. Preserve unrelated subjects and their marks. No inactive subject placeholder.
+- User Role: permanently remove selected school's membership/role and exclusively owned assignments and account-specific records; do not merely deactivate it. If deleting the entire global Auth account, verify absence of membership in every other school and separately protect shared student/school records. Removing one teacher cannot erase other students' valid marks simply because the teacher entered them. Shared Auth account deletion must be blocked until cross-school ownership is established. School Admin cannot delete own or protected administrator membership.
+- Staff: remove selected staff record and dependent school links after review; linked account and finance dependencies need independently approved handling. Do not silently erase shared salary/payment records or change Accounting/Salary.
+- Exams and settings: remove the selected term/scope and related records without deleting other terms or classes. Rebuild shared reports correctly.
+
+## Required warning
+
+"चेतावनी: यो अभिलेख र यससँग सम्बन्धित डाटा स्थायी रूपमा मेटिनेछन्। यो कार्य सामान्य रूपमा Undo गर्न मिल्दैन। साँच्चै Delete गर्ने हो?"
+
+Display verified identity and impact counts before final confirmation. Cancel means zero writes. A stale or incomplete inventory means stop, not partial deletion. Successful completion requires verifying absence of all in-scope references, not merely setting active=false. Historic immutable publication snapshots, public lookup data, audit, and backups require a controlled rebuild/retention policy; no claim of complete removal while those remain unresolved. Keep only a non-personal operation receipt where allowed. A rollback backup is not an operational inactive record; backup retention/purge must be explicitly addressed.
+
+## Current status
+
+The dependency review functions are read-only; no actual deletion, Rules activation, production deployment, or real data access is authorized by this contract. Implement trusted execution, comprehensive paginated/nested inventory, shared document rebuilding, identity safeguards, backup/restore, stale-inventory checks and synthetic multi-school tests before release. Free Plan only; do not enable billing. V46, accounting/salary and Question Paper remain unchanged.

@@ -72,3 +72,47 @@ export function planAssessmentSettingsRevision({schoolId,classId,subjectId,examI
  }
  return {...summary(rows),kind:'settings_revision_review',schoolId,settingsId:next.id,changed:!sameMarkJson(old,next),next};
 }
+
+ // Permanent deletion policy: no inactive replacement. These are proposed
+ // operations, never execution permission. Unknown references must block.
+const subjectOwned=new Set(['mark_settings','marks','component_marks','class_mark_drafts','teacher_mark_drafts','subject_assignments','teacher_assignments','subject_attendance','cdc_observations','cdc_serofero_indicators','primary_local_curricula']);
+export function planSubjectCascadeReview({schoolId,subjectId,classId,records}){
+ if(!safeId(subjectId)||!validSchoolClass(classId))throw Error('Invalid subject scope');
+ const all=inventory(schoolId,records),target='schools/'+schoolId+'/subjects/'+subjectId;
+ const source=all.find(r=>r.path===target);
+ if(!source||source.data.class!==classId)throw Error('Verified subject record required');
+ const rows=[{path:target,action:'subject_record'}];
+ for(const r of all){
+  if(r.path===target||r.collection==='subjects')continue;
+  const {data:d,collection:c,parts:p,path}=r,n=d.draft??d;
+  const nested=c==='subject_attendance'&&p[4]==='subjects'&&p[5]===subjectId;
+  const exact=n.subjectId===subjectId;
+  const embedded=[d.entries,d.students,d.subjects,d.components,d.draft?.entries].filter(Array.isArray).some(items=>items.some(x=>x?.subjectId===subjectId));
+  if(exact||nested||embedded){
+   if(immutable.has(c))rows.push({path,action:'immutable_history_review'});
+   else if(embedded&&!exact&&!nested)rows.push({path,action:'shared_record_rebuild'});
+   else if(subjectOwned.has(c)&&(n.classId??n.class)===classId&&(!nested||p[3]===classId))rows.push({path,action:'subject_owned_record_review'});
+   else rows.push({path,action:'ambiguous_reference_review'});
+  }else if((subjectOwned.has(c)||immutable.has(c))&&!n.subjectId&&!Array.isArray(d.subjects)&&!Array.isArray(d.entries))rows.push({path,action:'unclassified_schema_review'});
+ }
+ return {...summary(rows),kind:'subject_cascade_review',schoolId,subjectId,classId,permanentDeletion:true};
+}
+export function planMemberCascadeReview({schoolId,uid,actorUid,records}){
+ if(!safeId(uid)||!safeId(actorUid)||uid===actorUid)throw Error('Cannot delete own membership or invalid member');
+ const all=inventory(schoolId,records),target='schools/'+schoolId+'/members/'+uid;
+ const source=all.find(r=>r.path===target);
+ if(!source||source.data.uid!==uid||!['teacher','viewer'].includes(source.data.role))throw Error('Verified Teacher or Viewer required; administrator deletion needs separate authority');
+ const rows=[{path:target,action:'membership_record'}];
+ for(const r of all){
+  if(r.path===target||r.collection==='members')continue;
+  const {data:d,collection:c,parts:p,path}=r;
+  const owned=c==='teacher_mark_drafts'&&p[3]===uid||c==='dashboard_activity'&&p[3]===uid||c==='teacher_assignments'&&d.uid===uid;
+  const linked=c==='staff'&&[d.authUid,d.firebaseUid,d.userUid,d.uid].includes(uid);
+  const authored=[d.updatedBy,d.createdBy,d.reviewedBy,d.actorUid,d.draft?.updatedBy].includes(uid);
+  if(owned)rows.push({path,action:'member_owned_record_review'});
+  else if(linked)rows.push({path,action:'staff_identity_link_review'});
+  else if(authored)rows.push({path,action:'shared_authorship_review'});
+  else if(d.uid===uid||d.teacherUid===uid||d.userUid===uid)rows.push({path,action:'ambiguous_reference_review'});
+ }
+ return {...summary(rows),kind:'member_cascade_review',schoolId,uid,permanentDeletion:true,globalAuthDeletionAuthorized:false,requiresCrossSchoolAuthInventory:true};
+}
