@@ -1,5 +1,5 @@
 // Attendance direct sync: authorized fresh reads, confirmed school-day calendar, no Firestore writes.
-export function attendanceModule({version,getWorkspace,T,verifySchoolSession,enforceSchoolIdle,storage=globalThis.localStorage,showCalendar=displayCalendar,selectedYear=false}){
+export function attendanceModule({version,getWorkspace,T,verifySchoolSession,enforceSchoolIdle,storage=globalThis.localStorage,showCalendar=displayCalendar,selectedYear=false,convertToBs=date=>new globalThis.DateConverter(date).toBs()}){
  const fail=m=>{throw Error(m)};
  const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T00:00:00Z'))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
  const statuses=new Set(['present','absent','leave']);
@@ -47,11 +47,14 @@ export function attendanceModule({version,getWorkspace,T,verifySchoolSession,enf
   await verify();
   const historical=selectedYear&&!v47&&schoolYear!==T.clean(c.year);
   if(historical&&(!Array.isArray(request.desktopRoster)||!request.desktopRoster.length||request.desktopRoster.length>5000))fail('Historical year requires verified IEMIS roster');
+  const months=request.desktopMonths;
+  if(selectedYear&&(!Array.isArray(months)||months.length!==columns.length||new Set(months).size!==months.length||months.some(m=>!Number.isInteger(m)||m<0||m>12)))fail('Selected attendance months missing');
+  const checkedCalendar=value=>{const valid=validateCalendar(value,columns);if(selectedYear)valid.forEach((list,i)=>list.forEach(date=>{const bs=convertToBs(date);if(String(bs?.year)!==c.year||months[i]&&Number(bs.month)!==months[i])fail('Date is outside selected BS year/month');}));return valid;};
   const key='smss-iemis-attendance-calendar-v1:'+JSON.stringify([version,uid,T.normalizeContext(c),term,columns.map(x=>x.label)]);
   let calendar;
-  try{const saved=storage?.getItem(key);if(saved)calendar=validateCalendar(JSON.parse(saved),columns);}catch{}
-  if(!calendar){
-   showCalendar({context:{...c},term,columns,onSave:async value=>{await verify();const valid=validateCalendar(value,columns);if(!storage)fail('Browser storage unavailable');storage.setItem(key,JSON.stringify(valid));}});
+  try{const saved=storage?.getItem(key);if(saved)calendar=checkedCalendar(JSON.parse(saved));}catch{}
+  if(!calendar||selectedYear&&request.editCalendar===true){
+   showCalendar({context:{...c},term,columns,initial:calendar,onSave:async value=>{await verify();const valid=checkedCalendar(value);if(!storage)fail('Browser storage unavailable');storage.setItem(key,JSON.stringify(valid));}});
    fail('SMSS Portal को Attendance Sync Calendar खोल्नुहोस्। यस अवधि/कक्षाको वास्तविक विद्यालय-दिन एकपटक राखेर Save गर्नुहोस्; त्यसपछि आफूले प्रयोग गरेको Importer बाट फेरि Fetch गर्नुहोस्।');
   }
   const dates=new Set(calendar.flat()),section=T.key(c.section),allSections=section==='all';
@@ -76,7 +79,7 @@ export function attendanceModule({version,getWorkspace,T,verifySchoolSession,enf
   for(const [i,s] of roster.entries()){
    const regs=[s.studentIemisId,s.studentIemisNo,s.iemisStudentNo,s.iemisNumber,s.iemisNo,s.registrationNo,s.regdNo,s.regNo,s.studentIemisNumber].map(x=>T.clean(x)).filter(Boolean);
    if(new Set(regs).size>1)fail('Conflicting IEMIS student identifiers');
-   const reg=regs[0]||'',symbol=T.clean(s.symbolNo||s.symbolNumber||s.examSymbolNo),name=T.clean(s.studentNameEnglish||s.nameEnglish||s.nameEn||s.studentName||s.name);
+   const reg=regs[0]||'',symbol=historical?T.clean(request.desktopRoster.find(r=>T.clean(r[2])===reg)?.[3]):T.clean(s.symbolNo||s.symbolNumber||s.examSymbolNo),name=T.clean(s.studentNameEnglish||s.nameEnglish||s.nameEn||s.studentName||s.name);
    if(!name||!reg&&!symbol||reg&&seenReg.has(reg)||symbol&&seenSymbol.has(symbol))fail('विद्यार्थी पहिचान खाली वा दोहोरिएको छ।');
    if(reg)seenReg.add(reg);if(symbol)seenSymbol.add(symbol);
    identities.set(s.id,[s.rollNo??i+1,name,reg,symbol]);counts.set(s.id,new Map());
@@ -115,14 +118,14 @@ export function attendanceModule({version,getWorkspace,T,verifySchoolSession,enf
   return {format:'SMSS-IEMIS-DIRECT-1',savedOnly:true,mode:'attendance',examTerm:term,grid:{context:{schoolCode:sid,year:c.year,className:klass,term:c.term,section:allSections?'All':historical?c.section:T.clean(roster[0].section)},columns:columns.map((col,i)=>({...col,index:i+4})),rows:result}};
  };
 }
-function displayCalendar({context,term,columns,onSave}){
+function displayCalendar({context,term,columns,initial,onSave}){
  if(typeof document==='undefined')return;
  document.getElementById('smss-iemis-calendar-panel')?.remove();
  const panel=document.createElement('section');panel.id='smss-iemis-calendar-panel';panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Attendance Sync Calendar');
  Object.assign(panel.style,{position:'fixed',right:'12px',top:'12px',zIndex:'2147483647',background:'#fff',color:'#153457',border:'1px solid #c3d1e0',borderRadius:'10px',padding:'16px',maxWidth:'min(520px,90vw)',maxHeight:'85vh',overflow:'auto',boxShadow:'0 8px 35px #0004',font:'15px system-ui'});
  const make=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
  panel.append(make('h2','Attendance Sync Calendar'),make('p',`${context.year} · Class ${context.className} · ${context.section} · ${term}`),make('p','विद्यालय खुलेका वास्तविक AD मिति YYYY-MM-DD (प्रति लाइन एक) प्रत्येक IEMIS column का लागि राख्नुहोस्। बिदाका दिन नराख्नुहोस्। यो सूची यही Browser मा मात्र सुरक्षित हुन्छ।'));
- const inputs=columns.map(col=>{const label=make('label',col.label);label.style.display='block';const field=make('textarea');field.rows=4;field.placeholder='YYYY-MM-DD';field.style.cssText='width:100%;box-sizing:border-box;font-size:16px;min-height:88px;';const picker=make('input');picker.type='date';picker.setAttribute('aria-label',col.label+' school day (AD)');const add=make('button','Add Date');add.type='button';add.onclick=()=>{if(!picker.value)return;const dates=new Set(field.value.trim().split(/[\s,;]+/).filter(Boolean));dates.add(picker.value);field.value=[...dates].sort().join('\n');picker.value='';};label.append(field,picker,add);panel.append(label);return field});
+ const inputs=columns.map((col,i)=>{const label=make('label',col.label);label.style.display='block';const field=make('textarea');field.rows=4;field.placeholder='YYYY-MM-DD';field.value=initial?.[i]?.join('\n')||'';field.style.cssText='width:100%;box-sizing:border-box;font-size:16px;min-height:88px;';const picker=make('input');picker.type='date';picker.setAttribute('aria-label',col.label+' school day (AD)');const add=make('button','Add Date');add.type='button';add.onclick=()=>{if(!picker.value)return;const dates=new Set(field.value.trim().split(/[\s,;]+/).filter(Boolean));dates.add(picker.value);field.value=[...dates].sort().join('\n');picker.value='';};label.append(field,picker,add);panel.append(label);return field});
  const confirmation=make('label');const box=make('input');box.type='checkbox';confirmation.append(box,document.createTextNode(' यी विद्यालयका प्रमाणित वास्तविक खुला दिन हुन्।'));panel.append(confirmation);
  const status=make('p'),save=make('button','Save Calendar'),close=make('button','Close');save.type=close.type='button';for(const b of [save,close])b.style.minHeight='44px';panel.append(status,save,close);
  close.onclick=()=>panel.remove();
