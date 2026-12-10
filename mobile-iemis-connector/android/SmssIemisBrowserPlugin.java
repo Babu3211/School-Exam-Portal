@@ -52,6 +52,7 @@ public final class SmssIemisBrowserPlugin extends Plugin {
                 pendingWorkspace=new WorkspaceRequest(portal,call.getString("sessionId"),call.getString("schoolCode"),call.getString("className"),call.getString("term"),Boolean.TRUE.equals(call.getBoolean("overwrite",false)),Boolean.TRUE.equals(call.getBoolean("formFirst",false)));
                 Intent intent=new Intent(getActivity(),IemisBrowserActivity.class);
                 if(pendingWorkspace.formFirst){
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     IemisBrowserActivity old=activeWorkspace.get();
                     if(old!=null&&!old.isFinishing()&&!old.isDestroyed()){
                         if(old.matchesWorkspace(pendingWorkspace)){
