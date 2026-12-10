@@ -24,3 +24,39 @@ export async function saveSchoolAttendance({db,api,actor,schoolId,input}){
  await api.setDoc(attendanceRef,{...attendance,schoolId});
  return {id,...attendance,schoolId};
 }
+
+ // A loaded Present/Absent row must not overwrite a concurrent change.
+ // The caller supplies the reviewed boolean or null for a verified new row.
+ // Undefined preserves the legacy service contract for other callers only.
+export function verifyPriorDailyAttendance(previous,entry,schoolId,expectedPresent){
+ if(expectedPresent!==undefined&&expectedPresent!==null&&typeof expectedPresent!=='boolean')throw Error('Invalid reviewed attendance status');
+ if(!previous.exists()){
+  if(typeof expectedPresent==='boolean')throw Error('Attendance changed; reload before updating');
+  return null;
+ }
+ const d=previous.data();
+ if(!d||Object.keys(d).sort().join(',')!=='class,date,present,schoolId,studentId'||d.schoolId!==schoolId||d.class!==entry.class||d.date!==entry.date||d.studentId!==entry.studentId||typeof d.present!=='boolean')throw Error('Existing attendance identity or format mismatch');
+ if(expectedPresent!==undefined&&d.present!==expectedPresent)throw Error('Attendance changed; reload before updating');
+ return d;
+}
+export async function saveReviewedSchoolAttendance({db,api,actor,schoolId,input,expectedPresent,assertSession}){
+ validateSchoolId(schoolId);
+ if(typeof assertSession!=='function'||actor?.role!=='school_admin'||!canAccessSchool(actor,schoolId,'write')||!actor.uid)throw Error('School Admin permission required');
+ const uid=actor.uid,check=()=>{assertSession();if(actor.uid!==uid||actor.role!=='school_admin'||!canAccessSchool(actor,schoolId,'write'))throw Error('School Admin identity changed')};
+ const entry=validateAttendance(input),id=entry.date+'_'+entry.studentId;
+ const doc=(...parts)=>api.doc(db,'schools',schoolId,...parts);
+ const target=doc('attendance',id);
+ check();
+ const corrected=await api.runTransaction(db,async tx=>{
+  check();
+  const [school,member,student,prior]=await Promise.all([tx.get(doc()),tx.get(doc('members',uid)),tx.get(doc('students',entry.studentId)),tx.get(target)]);
+  const s=school.data(),m=member.data(),p=student.data();
+  if(!school.exists()||s?.id!==schoolId||s.active!==true||!member.exists()||m?.uid!==uid||m.schoolId!==schoolId||m.role!=='school_admin'||m.active!==true||!student.exists()||p?.schoolId!==schoolId||p.class!==entry.class||('active' in p&&p.active!==true))throw Error('Verified school, Admin and student required');
+  const old=verifyPriorDailyAttendance(prior,entry,schoolId,expectedPresent);
+  check();
+  if(old){if(old.present!==entry.present)tx.update(target,{present:entry.present});}
+  else tx.set(target,{...entry,schoolId});
+  return !!old;
+ });
+ return {id,...entry,schoolId,corrected};
+}

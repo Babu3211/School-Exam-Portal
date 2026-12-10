@@ -1,3 +1,4 @@
+import {saveReviewedSchoolAttendance} from './attendance-service.mjs';
 import {buildElectiveNameRevision} from '../src/v47/elective-name-revision-mutations.mjs';
 import {executeReviewedSyntheticDelete} from '../src/v47/synthetic-delete-executor.mjs';
 import {buildStaffCascadeMutations,buildExamCascadeMutations} from '../src/v47/staff-exam-cascade-mutations.mjs';
@@ -1142,6 +1143,21 @@ try{
    for(const r of fixtures){const changed=batch.mutations.find(m=>m.path===r.path);assert.deepEqual((await getDoc(at(r.path))).data(),changed?.data??r.data);}
    console.log('PASS atomic elective rename rehearsal: linked student selection updated, other choices and marks unchanged');
   });
+ }
+ // Actual browser SDK Admin transaction with stale attendance protection.
+ {
+  const sid='12345678',uid='admin_'+sid,entry={date:'2026-12-10',studentId:'student_1',class:'10',present:true};
+  const target=doc(admin,'schools',sid,'attendance',entry.date+'_'+entry.studentId);
+  const args={db:admin,api:{doc,runTransaction},actor:{uid,schoolId:sid,role:'school_admin',active:true},schoolId:sid,input:entry,assertSession:()=>{}};
+  assert.equal((await saveReviewedSchoolAttendance({...args,expectedPresent:null})).corrected,false);
+  await assert.rejects(saveReviewedSchoolAttendance({...args,input:{...entry,present:false},expectedPresent:null}),/Attendance changed/);
+  assert.equal((await getDoc(target)).data().present,true);
+  assert.equal((await saveReviewedSchoolAttendance({...args,input:{...entry,present:false},expectedPresent:true})).corrected,true);
+  await assert.rejects(saveReviewedSchoolAttendance({...args,expectedPresent:true}),/Attendance changed/);
+  assert.equal((await getDoc(target)).data().present,false);
+  assert.equal((await saveReviewedSchoolAttendance({...args,expectedPresent:false})).corrected,true);
+  assert.equal((await getDoc(target)).data().present,true);
+  console.log('PASS reviewed daily attendance create, correct, stale edit rejection and unchanged document identity');
  }
  console.log('V47 Firestore emulator: staging plus official publication pointer/header/audit are server-only for all browser roles');
 }finally{await env.cleanup();}
