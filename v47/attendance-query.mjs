@@ -11,9 +11,10 @@ export async function loadAttendanceByClassDate({db,api,actor,schoolId,schoolCla
  validateAttendance({date,studentId:'probe',class:schoolClass,present:true});
  if(!Number.isInteger(pageSize)||pageSize<1||pageSize>100)throw new RangeError('Page size must be 1–100');
  for(const method of ['collection','query','where','orderBy','limit','getDocs','startAfter'])if(typeof api?.[method]!=='function')throw new TypeError('Missing Firebase SDK method: '+method);
+ const validId=id=>typeof id==='string'&&id.startsWith(date+'_')&&/^[A-Za-z0-9_-]{1,128}$/.test(id.slice(date.length+1));
  const constraints=[api.where('date','==',date),api.where('class','==',schoolClass),api.orderBy('__name__'),api.limit(pageSize+1)];
  if(cursor!==null){
-  if(typeof cursor?.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(cursor.id)||
+  if(!validId(cursor?.id)||
     cursor.ref?.path!==undefined&&cursor.ref.path!=='schools/'+schoolId+'/attendance/'+cursor.id||
     cursor.schoolId!==undefined&&cursor.schoolId!==schoolId||
     cursor.date!==undefined&&cursor.date!==date||cursor.class!==undefined&&cursor.class!==schoolClass)
@@ -28,12 +29,14 @@ export async function loadAttendanceByClassDate({db,api,actor,schoolId,schoolCla
  const records=[];
  for(const d of docs){
   if(!d||d.ref?.path!==undefined&&d.ref.path!=='schools/'+schoolId+'/attendance/'+d.id||
-    typeof d.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(d.id)||
+    !validId(d.id)||
    (previous!==null&&d.id<=previous)||typeof d.data!=='function')throw new Error('Malformed or out-of-order attendance result');
   previous=d.id;
   const data=d.data();
   if(!data||typeof data!=='object'||Array.isArray(data)||data.schoolId!==schoolId||
    data.class!==schoolClass||data.date!==date)throw new Error('Cross-school or wrong-class attendance record');
+  const entry=validateAttendance(data);
+  if(d.id!==entry.date+'_'+entry.studentId||Object.keys(data).sort().join(',')!=='class,date,present,schoolId,studentId')throw Error('Existing attendance identity or format mismatch');
   if(records.length<pageSize)records.push({...data,id:d.id});
  }
  recheck();
