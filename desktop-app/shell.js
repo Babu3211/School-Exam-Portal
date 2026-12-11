@@ -4,6 +4,22 @@ const actions=['portal','iemis','read','load','fetch','review','fill','clear','s
 let state={canFill:false,hasGrid:false,hasReview:false,busy:false},pending='';
 const workspaceButtons=['portal','iemis','review'];
 const display=v=>v===null||v===undefined||v===''?'—':typeof v==='boolean'?(v?'TRUE':'FALSE'):String(v);
+const absentLabel=label=>String(label).toLowerCase().replace(/[^a-z]/g,'')==='isabsent';
+function columnLabel(label){
+ const key=String(label).toLowerCase().replace(/[^a-z]/g,'');
+ if(key==='isabsent')return 'Is Absent';
+ if(key.startsWith('nooflearning'))return 'No. of Learning Achievement';
+ if(key.startsWith('obtainedlearning'))return 'Obtained Learning Achievement';
+ return label;
+}
+function shown(value,label){
+ if(absentLabel(label)){
+  const s=display(value).toLowerCase();
+  if(['true','yes','1'].includes(s))return '☑';
+  if(['false','no','0'].includes(s))return '☐';
+ }
+ return display(value);
+}
 function draw(data){
  const r=data.review,g=data.snapshot,panel=$('reviewPanel'),sourceLabel=r?.sourceKind==='excel'?'Excel':'SMSS';
  panel.hidden=data.view!=='review';
@@ -18,16 +34,35 @@ function draw(data){
  const container=$('grid');const scrollLeft=container.scrollLeft,scrollTop=container.scrollTop;container.replaceChildren();
  if(!g||panel.hidden)return;
  const source=r||g;
- const table=document.createElement('table'),head=table.createTHead().insertRow();
- for(const name of ['S.N','Student','Regd. No.','Symbol No.',...source.columns.map(c=>c.subject+' / '+c.label)]){const th=document.createElement('th');th.textContent=name;head.append(th);}
+ const table=document.createElement('table');table.className='mark-grid';
+ const colgroup=document.createElement('colgroup');
+ const addCol=kind=>{const col=document.createElement('col');col.className=kind;colgroup.append(col);};
+ for(const kind of ['serial-col','student-col','registration-col','symbol-col'])addCol(kind);
+ for(const col of source.columns)addCol(absentLabel(col.label)?'absent-col':/learning/i.test(col.label)?'learning-col':'mark-col');
+ table.append(colgroup);
+ const thead=table.createTHead(),groups=thead.insertRow(),head=thead.insertRow();
+ groups.className='group-header';head.className='component-header';
+ const addHead=(row,label,span,kind,scope)=>{const th=document.createElement('th');th.textContent=label;th.colSpan=span;th.className=kind;th.scope=scope;row.append(th);};
+ addHead(groups,'Student details',4,'identity-group','colgroup');
+ for(let i=0;i<source.columns.length;){
+  const subject=source.columns[i].subject;let end=i+1;
+  while(end<source.columns.length&&source.columns[end].subject===subject)end++;
+  addHead(groups,subject,end-i,'subject-group','colgroup');i=end;
+ }
+ for(const [i,name] of ['S.N','Student Name','Regd. No.','Symbol No.'].entries())addHead(head,name,1,i===0?'serial-cell':i===1?'student-cell':'identity-cell','col');
+ for(const col of source.columns)addHead(head,columnLabel(col.label),1,'component-cell','col');
  const tbody=table.createTBody();
  const changes=new Set((r?.changes||[]).map(c=>c.row+':'+c.column));
  for(let i=0;i<source.rows.length;i++){
   const row=tbody.insertRow();
   for(let j=0;j<source.rows[i].length;j++){
-   const td=row.insertCell();td.textContent=display(source.rows[i][j]);
-   if(j>=4&&r){const small=document.createElement('small');small.textContent='IEMIS: '+display(r.originalRows[i][j])+' | '+sourceLabel+': '+display(r.sourceValues[i][j-4]);td.append(small);}
-   if(changes.has(i+':'+j))td.className='changed';
+   const td=row.insertCell(),label=j>=4?source.columns[j-4]?.label:'';
+   td.className=j===0?'serial-cell':j===1?'student-cell':j<4?'identity-cell':'mark-cell';
+   const value=document.createElement('span');value.className='cell-value';value.textContent=shown(source.rows[i][j],label);
+   if(absentLabel(label)){value.classList.add('absence-value');value.setAttribute('aria-label',display(source.rows[i][j])==='—'?'Blank':value.textContent==='☑'?'Absent':value.textContent==='☐'?'Not absent':display(source.rows[i][j]));}
+   td.append(value);
+   if(j>=4&&r){const detail=document.createElement('small');const old=document.createElement('span'),saved=document.createElement('span');old.textContent='IEMIS: '+shown(r.originalRows[i][j],label);saved.textContent=sourceLabel+': '+shown(r.sourceValues[i][j-4],label);detail.append(saved,old);td.append(detail);}
+   if(changes.has(i+':'+j))td.classList.add('changed');
   }
  }
  container.append(table);container.scrollLeft=scrollLeft;container.scrollTop=scrollTop;
