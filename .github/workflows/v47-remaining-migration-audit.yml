@@ -14,7 +14,7 @@ concurrency:
   group: v47-remaining-migration-read-only
   cancel-in-progress: false
 jobs:
-  audit:
+  record-coverage:
     if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
@@ -33,8 +33,41 @@ jobs:
           TARGET_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
         run: node v47/diagnostics/check-remaining-migration.mjs
 
-# 2026-12-04: independent post-repair read-only comparison. No apply flag or migration write.
+# Independent evidence: count differences are not record parity. Auth denial remains a failed job, not a successful migration. No apply flag, writes, credential escalation or production release.
 
+  academic-counts:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node v47/diagnostics/test-v46-migration-preflight.mjs
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Compare academic counts without Auth or writes
+        env:
+          V46_READ_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          V47_READ_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_POST_MIGRATION_COUNTS: '1'
+          V47_MIGRATION_IEMIS: '300160003'
+        run: node v47/diagnostics/v46-migration-preflight.mjs
+
+  auth-coverage:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
       - name: Review role-to-Auth identity coverage without activating access
         env:
           SOURCE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
