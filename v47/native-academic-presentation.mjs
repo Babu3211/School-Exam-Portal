@@ -148,8 +148,8 @@ export function phoneAcademicPresentationStyle(route){
  if(!NATIVE_ACADEMIC_ROUTES.includes(route)||route==='question-paper')return '';
  const report=['mark-ledger','mark-entry-ledger','grade-ledger','grade-sheet'].includes(route);
  const shared=String.raw`@media screen and (max-width:700px){
- main :is(.student-list-actions,.subject-list-actions,.module-actions,.diagnostic-actions,.form-actions,.workspace-actions):not(#financeRolePanel *){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:8px;min-width:0}
- main :is(.student-list-actions,.subject-list-actions,.module-actions,.diagnostic-actions,.form-actions,.workspace-actions):not(#financeRolePanel *)>button:not([hidden]){width:100%!important;min-width:0;min-height:44px;justify-self:stretch;margin:0;padding:7px 6px;font-size:13px;line-height:1.35;overflow-wrap:normal}
+ main :is(.student-list-actions,.subject-list-actions,.module-actions,.diagnostic-actions,.form-actions,.workspace-actions):not(#financeRolePanel *){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch!important;gap:8px;min-width:0}
+ main :is(.student-list-actions,.subject-list-actions,.module-actions,.diagnostic-actions,.form-actions,.workspace-actions):not(#financeRolePanel *)>button:not([hidden]){width:100%!important;min-width:0;min-height:44px;justify-self:stretch!important;align-self:stretch!important;margin:0;padding:7px 6px;font-size:13px;line-height:1.35;overflow-wrap:normal}
  main :is(.student-list-actions,.subject-list-actions,.module-actions,.diagnostic-actions,.form-actions,.workspace-actions):not(#financeRolePanel *)>:not(button){grid-column:1/-1;min-width:0;max-width:100%}
  main :is(.student-list-actions,.subject-list-actions)>button:only-of-type:not([hidden]),main :is(.student-list-actions,.subject-list-actions)>button:not([hidden]):not(:has(~button:not([hidden]))):not(button:not([hidden])~button){grid-column:1/-1}
  main :is(.student-list-actions,.subject-list-actions) label{min-width:0;margin:0}
@@ -167,8 +167,8 @@ export function phoneAcademicPresentationStyle(route){
  main .report-source-field{grid-column:1/-1}
  main .report-filters label{font-size:12px;min-width:0}
  main .report-filters select{min-height:44px;font-size:16px;padding:6px 8px}
- main .report-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
- main .report-actions>button:not([hidden]){width:100%!important;min-width:0;min-height:44px;justify-self:stretch;margin:0;padding:7px 6px;font-size:13px;line-height:1.35;overflow-wrap:normal}
+ main .report-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch!important;margin:8px 0}
+ main .report-actions>button:not([hidden]){width:100%!important;min-width:0;min-height:44px;justify-self:stretch!important;align-self:stretch!important;margin:0;padding:7px 6px;font-size:13px;line-height:1.35;overflow-wrap:normal}
  main :is(#gradeOutput,#partialHistoryTable){min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
  main :is(#gradeOutput,#partialHistoryTable) table{width:max-content;min-width:100%}
  main :is(#gradeOutput,#partialHistoryTable) :is(th,td){overflow-wrap:normal;word-break:normal}
