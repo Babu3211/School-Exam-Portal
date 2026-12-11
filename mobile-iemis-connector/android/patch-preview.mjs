@@ -7,7 +7,8 @@ import {buildMobileWriterSource} from '../build-mobile-writer.mjs';
 import {buildMobileRefreshSource} from '../build-mobile-refresh.mjs';
 import {buildMobileSubjectScopeSource} from '../mobile-subject-scope.mjs';
 import {buildMobileAttendanceObserverSource} from '../build-mobile-attendance-observer.mjs';
-import {buildMobileAttendanceCompareSource} from '../mobile-attendance-compare.mjs';
+import {buildMobileAttendanceWriterSource} from '../build-mobile-attendance-writer.mjs';
+import {buildMobileAttendanceCompareSource,buildMobileAttendanceFillSource} from '../mobile-attendance-compare.mjs';
 import {buildMobileMarkReviewSource} from '../mobile-mark-review.mjs';
 import {buildOfficialMarksLayoutSource,buildOfficialMarksScrollSource,buildOwnOfficialScrollSource,buildAutoOfficialScrollSource} from '../mobile-official-layout.mjs';
 import {buildMobileManualEditSource} from '../build-mobile-manual-edit.mjs';
@@ -31,6 +32,8 @@ if(phase==='configure'){
  writeFileSync(resolve(assets,'smss-iemis-observer.js'),buildMarkObserverSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-attendance-observer.js'),buildMobileAttendanceObserverSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-attendance-compare.js'),buildMobileAttendanceCompareSource()+'\n');
+ writeFileSync(resolve(assets,'smss-iemis-attendance-fill.js'),buildMobileAttendanceFillSource()+'\n');
+ writeFileSync(resolve(assets,'smss-iemis-attendance-writer.js'),buildMobileAttendanceWriterSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-mark-review.js'),buildMobileMarkReviewSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-official-layout.js'),buildOfficialMarksLayoutSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-official-scroll.js'),buildOfficialMarksScrollSource()+'\n');
