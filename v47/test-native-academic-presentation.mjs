@@ -114,9 +114,13 @@ console.log('PASS phone academic action pairs, ledger-only controls, local scrol
 const compactReportView=readFileSync(new URL('./native-grade-report-view.mjs',import.meta.url),'utf8');
 const compactReportController=readFileSync(new URL('./grade-report-console.mjs',import.meta.url),'utf8');
 assert.match(compactReportView,/details\.id='reportAdvanced';details\.append\(summary,sourceLabel\)/);
-assert.match(compactReportView,/\['reportCurrentSource','Current Marks'\],\['reportSavedSource','Saved V46 Marks'\]/);
 assert.match(compactReportView,/#cancel:disabled\{display:none!important\}/);
 assert.match(compactReportController,/if\(compact\)\{\$\('progress'\)\.textContent='';return;\}/);
-assert.match(compactReportController,/if\(!actor\|\|busy\|\|loading\|\|isUpperSecondary\(\)\)return;selectSettingsReportSource\(\)/);
 assert.match(compactReportController,/reportErrorDetail'\)\.textContent=detail/);
 console.log('PASS compact report choices use existing source guard, advanced options retained, native error details preserved');
+
+assert.doesNotMatch(compactReportView,/reportCurrentSource|reportSavedSource|Saved V46 Marks/);
+assert.match(compactReportController,/compact&&automaticSource&&actor\.role==='school_admin'/);
+assert.match(compactReportController,/api\.where\('classId','==',klass\),api\.where\('examId','==',term\),api\.limit\(1\)/);
+assert.match(compactReportController,/if\(!saved\)\{\$\('reportSource'\)\.value='legacy'/);
+assert.match(compactReportController,/automaticPrevious&&await hasSavedClassDraft/);
