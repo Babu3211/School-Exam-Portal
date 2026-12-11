@@ -66,3 +66,25 @@ export function createExactPublicationBudget({firestore,schoolId,remainingReadBu
  };
  return Object.freeze({firestore:Object.freeze({projectId:firestore.projectId,doc,collection,runTransaction}),assertRemaining,usage:()=>Object.freeze({reads,writes,stopped,billableQuotaVerified:false})});
 }
+
+ // Bound the whole operation, including independent readback. Full class
+ // and elective catalogue query caps apply even to small subject rosters.
+ export function exactPublicationStageReservation(rosterCount){
+  if(!Number.isSafeInteger(rosterCount)||rosterCount<1||rosterCount>1500)throw Error('Invalid approved publication roster');
+  const pages=Math.ceil(rosterCount/100);
+  const commit=Object.freeze({read:4*(1501+101)+120+4*pages,write:4});
+  const stage=Object.freeze({read:2*(1501+101)+32+4*pages,write:pages+1});
+  return Object.freeze({stage,commit,total:Object.freeze({read:stage.read+commit.read,write:stage.write+commit.write})});
+ }
+ export function exactPublicationInvocationReservation(rosterCount){
+  const reservation=exactPublicationStageReservation(rosterCount),pages=Math.ceil(rosterCount/100);
+  // Preflight: authoritative roster and subject catalogue plus school, draft,
+  // membership, review, pointer, and prior-attempt checks.
+  const preflight=Object.freeze({read:1501+101+32,write:0});
+  // Postflight: committed reader's full roster/catalogue, batch pages,
+  // header/audit/view/manifest and independent reviewer verification.
+  const postflight=Object.freeze({read:1501+101+32+pages,write:0});
+  const beforeStage=Object.freeze({read:reservation.total.read+postflight.read,write:reservation.total.write});
+  const beforeCommit=Object.freeze({read:reservation.commit.read+postflight.read,write:reservation.commit.write});
+  return Object.freeze({preflight,postflight,beforeStage,beforeCommit,total:Object.freeze({read:preflight.read+beforeStage.read,write:beforeStage.write})});
+ }
