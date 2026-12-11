@@ -16,3 +16,5 @@ assert.equal((rules.match(/match \/\{document=\*\*\}/g)||[]).length,1);
 assert.equal((rules.match(/\{/g)||[]).length,(rules.match(/\}/g)||[]).length,'Balanced Firestore braces');
 assert.ok(rules.trim().endsWith('}'),'Rules must close');
 console.log('V47 subject rules integrity tests passed');
+
+assert.ok(dedicated.includes("resource.data.class in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','11','12']"),'Direct class 9/10 name edits must fail closed');

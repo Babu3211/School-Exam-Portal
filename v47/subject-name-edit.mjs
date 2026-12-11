@@ -19,7 +19,7 @@ export async function updateSchoolSubjectName({db,api,auth,actor,schoolId,subjec
   if(!ss.exists()||s?.id!==schoolId||s.active!==true||!ms.exists()||m?.uid!==uid||m.schoolId!==schoolId||m.role!=='school_admin'||m.active!==true)throw Error('School Admin permission changed');
   if(!ps.exists()||p?.schoolId!==schoolId||p.class!==classId||p.active!==true||p.name!==expectedName)throw Error('Subject changed; reload before editing');
   check();
-  if(requiresElectiveNameMigration(classId,p.name,clean))throw Error('ऐच्छिक विषयको नाम परिवर्तन गर्दा सम्बन्धित विद्यार्थीको छनोट पनि अद्यावधिक गर्नुपर्छ। सुरक्षित संयुक्त Update आवश्यक छ।');
+  if(clean!==p.name&&(['9','10'].includes(classId)||requiresElectiveNameMigration(classId,p.name,clean)))throw Error('कक्षा ९–१० मा विषयको नाम परिवर्तन गर्न विद्यार्थीको ऐच्छिक विषय छनोटको सुरक्षित संयुक्त समीक्षा तथा Update आवश्यक छ।');
   if(clean!==p.name)tx.update(ref,{name:clean});
  });
  return {id:subjectId,name:clean,updated:true};
