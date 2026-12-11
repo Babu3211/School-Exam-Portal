@@ -104,6 +104,7 @@ function arrangeNativeEntryMode(root){
  const title=grid.querySelector('h3');if(title){title.textContent='Student Marks — Marks Entry';title.classList.add('marks-panel-title');}
  grid.classList.add('compact-marks-grid');
  const intro=title?.nextElementSibling;if(intro?.tagName==='P'){intro.textContent='एक पटकमा एउटा पूरा विषयको Draft सुरक्षित गर्नुहोस्।';intro.classList.add('marks-visually-hidden');}
+ if(title)mode.before(title);
  const excelRow=$('v46GridSample').parentElement;
  excelRow.classList.add('marks-grid-tools');
  const load=$('v46GridLoad'),search=$('v46GridSearch').closest('label');
@@ -139,7 +140,8 @@ export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate
  .compact-marks-workspace .marks-hint{display:none}
  .compact-marks-workspace .marks-entry-mode{margin:8px 0 10px}
  .compact-marks-grid{padding:0;margin:8px 0;border:0;overflow:visible}
- .compact-marks-grid .marks-panel-title{font-size:16px;margin:0 0 6px}
+ .compact-marks-workspace .marks-panel-title{font-size:16px;margin:0 0 6px}
+ .compact-marks-workspace #classSaveArea>h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .compact-marks-workspace .marks-entry-mode{gap:8px}
  .compact-marks-workspace .marks-filters label{font-size:13px;font-weight:600}
  .compact-marks-workspace .marks-filters select{min-height:44px}
