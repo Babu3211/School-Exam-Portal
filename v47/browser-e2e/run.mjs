@@ -2670,6 +2670,22 @@ try{
       assert.equal(await view.locator('#schoolClass').isVisible(),true);
       assert.equal(await view.locator('#term').isVisible(),true);
       if(route==='grade-sheet')assert.equal(await view.locator('#layoutSampleArea').isVisible(),false);
+      // Rendered geometry on the owner-reported phone sizes; no data writes.
+      const reportViewport=page.viewportSize();
+      try{
+       for(const width of [320,375,390,430]){
+        await page.setViewportSize({width,height:812});
+        const layout=await view.evaluate(el=>{
+         const r=el.shadowRoot,rect=e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,right:b.right}},$=id=>r.getElementById(id);
+         return {tabs:[...r.querySelectorAll('.report-tabs a')].map(rect),actions:[$('load'),$('cancel')].map(rect),filters:[$('schoolClass'),$('term')].map(rect),source:rect($('reportSource')),scope:rect($('reportArea')),pageFits:document.documentElement.scrollWidth<=innerWidth+2};
+        });
+        const pair=(a,b)=>Math.abs(a.y-b.y)<2&&Math.abs(a.w-b.w)<2&&Math.abs(a.h-b.h)<2&&b.x-a.right>=6;
+        assert.ok(pair(...layout.tabs.slice(0,2))&&pair(...layout.tabs.slice(2))&&pair(...layout.actions),route+' '+width+' '+JSON.stringify(layout));
+        assert.ok(layout.tabs.concat(layout.actions).every(b=>b.h>=44&&b.right<=width+1),route+' touch targets '+width);
+        assert.ok(pair(...layout.filters)&&layout.source.right<=layout.scope.right+1&&layout.pageFits,route+' filters '+width+' '+JSON.stringify(layout));
+       }
+      }finally{if(reportViewport)await page.setViewportSize(reportViewport)}
+      console.log('PASS aligned phone report tabs/actions and class/term/source filters 320/375/390/430: '+route+' '+role);
 
       assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
       assert.match(await view.locator('#verifiedLabel').textContent(),new RegExp(' · '+role+'$'));
@@ -2760,6 +2776,20 @@ try{
      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await view.locator('#work').isVisible(),false);
      assert.equal(await view.locator('#addSubjectAction').isVisible(),role==='school_admin');
+     const subjectViewport=page.viewportSize();
+     try{
+      for(const width of [320,375,390,430]){
+       await page.setViewportSize({width,height:812});
+       const layout=await view.evaluate(el=>{
+        const r=el.shadowRoot,rect=e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,right:b.right}},$=id=>r.getElementById(id);
+        return {add:rect($('addSubjectAction')),refresh:rect($('refreshCatalog')),select:rect($('catalogClass')),toolbar:rect(r.querySelector('.subject-list-actions')),pageFits:document.documentElement.scrollWidth<=innerWidth+2,scroll:getComputedStyle(r.querySelector('.table-scroll')).overflowX};
+       });
+       assert.ok(layout.refresh.h>=44&&layout.refresh.right<=layout.toolbar.right+1&&layout.select.h>=44&&layout.pageFits&&['auto','scroll'].includes(layout.scroll),'subject layout '+width+' '+JSON.stringify(layout));
+       if(role==='school_admin')assert.ok(Math.abs(layout.add.y-layout.refresh.y)<2&&Math.abs(layout.add.w-layout.refresh.w)<2&&layout.add.h>=44,'subject admin pair '+width);
+       else assert.equal(layout.add.w,0,'viewer must not see Add Subject');
+      }
+     }finally{if(subjectViewport)await page.setViewportSize(subjectViewport)}
+     console.log('PASS class-wise Subject Management phone geometry 320/375/390/430: '+role);
      if(role==='school_admin'){
       await view.locator('#addSubjectAction').click();
       assert.equal(await view.locator('#work').isVisible(),true);
