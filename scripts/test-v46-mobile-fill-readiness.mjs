@@ -27,7 +27,7 @@ assert.ok(source.includes('verifyCurrentForFill(notice,prepare,review,school)'))
 assert.ok(!source.includes('workspaceRecovery.performClick()'));
 assert.ok(!source.includes('browser.loadAndCaptureMarks('));
 const verify=source.slice(source.indexOf('private void verifyCurrentForFill('),source.indexOf('private void refreshAndFill('));
-assert.ok(verify.includes('browser.captureObservedMarks(school,'));
+assert.ok(verify.includes('browser.verifyCurrentForm(school,'));
 assert.match(verify,/offerFillAfterRead=true;fillStage\("[^"\n]+"\);fetchWorkspace\(notice,prepare,review\);/);
 assert.ok(verify.includes('fillResult(false,'));
 assert.ok(source.includes('if(continueFill){closeFillProgress();if(workspaceFillRequest!=null&&workspaceFill.isEnabled())workspaceFill.performClick();'));
@@ -36,3 +36,6 @@ assert.ok(verify.includes('No automatic refresh or Fill.'));
 assert.ok(!verify.includes('beginNativeLoad')&&!verify.includes('loadAndCaptureMarks'));
 assert.ok(source.includes('refreshAndFill(approved,notice,prepare,approvedSubject)'));
 console.log('PASS native Fill and recovery use existing verified form; no automatic official Load or refresh');
+
+assert.ok(!source.includes('Select SMSS attendance term')&&!source.includes('Select attendance term'));
+assert.ok(source.includes('Verify loaded IEMIS form')&&source.includes('already pressed official Load'));
