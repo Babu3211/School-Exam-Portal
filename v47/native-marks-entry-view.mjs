@@ -76,22 +76,26 @@ export function arrangeNativeMarksWorkspace(root,{settingsMode=false,admin=false
 function arrangeNativeEntryMode(root){
  const $=id=>root.getElementById(id),doc=$('work').ownerDocument;
  const grid=$('v46GridLoad').closest('section'),entry=$('classSaveArea');
- const label=doc.createElement('label'),toggle=doc.createElement('input');
- toggle.type='checkbox';toggle.id='v46EntryMode';toggle.checked=true;
- label.append(toggle,doc.createTextNode(' All Subjects (IEMIS Grid)'));label.className='marks-entry-mode';
- label.style.display='flex';label.style.alignItems='center';label.style.gap='6px';
+ const mode=doc.createElement('div');mode.className='marks-entry-mode';mode.setAttribute('role','group');mode.setAttribute('aria-label','Marks entry mode');
+ const all=doc.createElement('button'),one=doc.createElement('button');
+ all.type=one.type='button';all.id='v46AllSubjectsMode';one.id='v46SingleSubjectMode';
+ all.textContent='All Subjects (IEMIS Grid)';one.textContent='Single Subject';
+ mode.append(all,one);let gridPreferred=true;
  const single=doc.createElement('div');single.id='nativeSubjectEntryMode';
  entry.before(single);single.append(entry);
- grid.before(label);
+ grid.before(mode);
  const subject=$('subjectId').closest('label'),actions=$('loadClassMarks').parentElement;
  const show=()=>{
   const eligible=/^(?:[1-9]|10)$/.test($('schoolClass').value)&&['1st','2nd','3rd','final'].includes($('term').value);
-  toggle.disabled=!eligible;
-  const useGrid=eligible&&toggle.checked;
+  all.disabled=!eligible;
+  const useGrid=eligible&&gridPreferred;
+  all.setAttribute('aria-pressed',String(useGrid));one.setAttribute('aria-pressed',String(!useGrid));
   grid.hidden=!useGrid;single.hidden=useGrid;subject.hidden=useGrid;actions.hidden=useGrid;
  };
  const change=()=>show();
- toggle.addEventListener('change',change);
+ const selectAll=()=>{if(!all.disabled){gridPreferred=true;show();}};
+ const selectOne=()=>{gridPreferred=false;show();};
+ all.addEventListener('click',selectAll);one.addEventListener('click',selectOne);
  for(const id of ['schoolClass','term'])$(id).addEventListener('change',change);
  const title=grid.querySelector('h3');if(title)title.textContent='Student Marks — Marks Entry';
  $('v46GridLoad').textContent='Show Students';
@@ -101,7 +105,7 @@ function arrangeNativeEntryMode(root){
  $('v46GridExport').textContent='Export Excel';
  $('v46GridSave').textContent='Save';$('v46GridSave').title='Save one complete subject draft (not published)';
  show();
- return ()=>{toggle.removeEventListener('change',change);for(const id of ['schoolClass','term'])$(id).removeEventListener('change',change)};
+ return ()=>{all.removeEventListener('click',selectAll);one.removeEventListener('click',selectOne);for(const id of ['schoolClass','term'])$(id).removeEventListener('change',change)};
 }
 
 export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate,authorization=Promise.resolve(true),destination}){
@@ -111,7 +115,7 @@ export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate
  const main=document.createElement('main');main.innerHTML=VIEW_MARKUP;root.append(style,main);host.replaceChildren(element);
  const settingsMode=destination?.hash==='#settingsCreateArea';
  arrangeNativeMarksWorkspace(root,{settingsMode,admin:member.role==='school_admin'});
- style.textContent+=' #v46GridBody .tablewrap{overflow:auto;max-width:100%;max-height:560px} #v46GridBody table{border-collapse:collapse;min-width:max-content} #v46GridBody th,#v46GridBody td{padding:7px;border:1px solid #dbe5f0;white-space:nowrap} #v46GridBody th{background:#edf4ff} #v46GridBody .iemis-subject-picker label{display:inline-flex;align-items:center} button#saveClassDraft:enabled,button#v46GridSave:enabled{background:#1764b2;color:#fff;border-color:#1764b2} .marks-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.marks-filters label{min-width:0;margin:0}.marks-filters select{display:block;width:100%;margin-top:4px}.marks-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.marks-secondary{margin:12px 0;border:1px solid #dbe5f0;padding:12px;border-radius:9px}.marks-secondary summary{color:#175eb5;font-weight:650;cursor:pointer}.marks-hint{font-size:13px;color:#244c72;margin:6px 0}.marks-entry-mode{padding:8px 10px;background:#eff6ff;border:1px solid #d7e7fa;border-radius:8px;font-weight:650}.marks-filters:has(label[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}.marks-filters label[hidden]{display:none!important}.marks-secondary{padding:9px 10px;margin:8px 0}.marks-excel{margin:8px 0;align-items:center}.marks-excel>label{flex:1 1 100%;margin:0}.marks-excel input[type=file]{display:block;max-width:100%}.marks-excel>button{flex:1 1 125px}.marks-secondary summary{padding:5px 0}.marks-actions button,#v46GridLoad,#v46GridSave{min-height:42px} @media(max-width:560px){.marks-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.marks-filters label:last-child{grid-column:1/-1}#v46GridLoad{width:100%}.marks-entry-mode{margin:8px 0}}';
+ style.textContent+=' #v46GridBody .tablewrap{overflow:auto;max-width:100%;max-height:560px} #v46GridBody table{border-collapse:collapse;min-width:max-content} #v46GridBody th,#v46GridBody td{padding:7px;border:1px solid #dbe5f0;white-space:nowrap} #v46GridBody th{background:#edf4ff} #v46GridBody .iemis-subject-picker label{display:inline-flex;align-items:center} button#saveClassDraft:enabled,button#v46GridSave:enabled{background:#1764b2;color:#fff;border-color:#1764b2} .marks-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.marks-filters label{min-width:0;margin:0}.marks-filters select{display:block;width:100%;margin-top:4px}.marks-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.marks-secondary{margin:12px 0;border:1px solid #dbe5f0;padding:12px;border-radius:9px}.marks-secondary summary{color:#175eb5;font-weight:650;cursor:pointer}.marks-hint{font-size:13px;color:#244c72;margin:6px 0}.marks-entry-mode{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.marks-entry-mode button{flex:1 1 150px;min-height:44px;font-weight:650;background:#fff;color:#175e9e;border-color:#a7bed6}.marks-entry-mode button[aria-pressed=true]{background:#175e9e;color:white}.marks-entry-mode button:disabled{opacity:.5}.marks-filters:has(label[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}.marks-filters label[hidden]{display:none!important}.marks-secondary{padding:9px 10px;margin:8px 0}.marks-excel{margin:8px 0;align-items:center}.marks-excel>label{flex:1 1 100%;margin:0}.marks-excel input[type=file]{display:block;max-width:100%}.marks-excel>button{flex:1 1 125px}.marks-secondary summary{padding:5px 0}.marks-actions button,#v46GridLoad,#v46GridSave{min-height:42px} @media(max-width:560px){.marks-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.marks-filters label:last-child{grid-column:1/-1}#v46GridLoad{width:100%}.marks-entry-mode{margin:8px 0}}';
  let disposed=false,dispose=null,entryController=null,gridController=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{
