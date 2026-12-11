@@ -124,3 +124,18 @@ assert.match(compactReportController,/compact&&automaticSource&&actor\.role==='s
 assert.match(compactReportController,/api\.where\('classId','==',klass\),api\.where\('examId','==',term\),api\.limit\(1\)/);
 assert.match(compactReportController,/if\(!saved\)\{\$\('reportSource'\)\.value='legacy'/);
 assert.match(compactReportController,/automaticPrevious&&await hasSavedClassDraft/);
+
+// Numeric grid and plain text table updates must not trigger complete action scans.
+import {academicControlMutation} from './native-academic-presentation.mjs';
+const element=(tag,ancestor=null,descendants=[])=>({nodeType:1,matches:selector=>tag===selector,closest:selector=>tag===selector?true:ancestor?.closest(selector),querySelector:selector=>descendants.some(n=>n.matches(selector)||n.querySelector(selector))});
+const button=element('button'),details=element('details'),row=element('tr'),cell=element('td',row),plainText={nodeType:3,parentElement:cell},buttonText={nodeType:3,parentElement:button};
+const mutation=(target,addedNodes=[],removedNodes=[])=>({type:'childList',target,addedNodes,removedNodes});
+assert.equal(academicControlMutation([mutation(row,[cell]),{type:'characterData',target:plainText}],'button'),false);
+assert.equal(academicControlMutation([mutation(row,[cell])],'details'),false);
+assert.equal(academicControlMutation([mutation(row,[element('td',row,[button])])],'button'),true);
+assert.equal(academicControlMutation([mutation(row,[],[button])],'button'),true);
+assert.equal(academicControlMutation([{type:'characterData',target:buttonText}],'button'),true);
+assert.equal(academicControlMutation([{type:'attributes',target:button}],'button'),true);
+assert.equal(academicControlMutation([mutation(row,[details])],'details'),true);
+assert.equal(academicControlMutation([{type:'attributes',target:element('section',details)}],'details'),true);
+console.log('PASS plain table mutations skip full control scans; inserted, removed, relabelled and hidden controls remain reactive');

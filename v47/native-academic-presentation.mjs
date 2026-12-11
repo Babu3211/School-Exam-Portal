@@ -1,6 +1,12 @@
 // Presentation only for authenticated native academic workspaces. No finance frames or data services.
 import {classifySaveLabel} from './save-control-presentation.mjs';
 export const NATIVE_ACADEMIC_ROUTES=Object.freeze(['school-admin','school-archive','marks-preview','ledger-exceptions','computer-marks','primary-assessment','records','question-paper','teacher-draft-review','staff','subjects','assignments','mark-ledger','mark-entry-ledger','grade-ledger','grade-sheet','attendance','exams','report-preview','school-settings','students','marks-entry','teacher-assigned-class']);
+// Ignore data-only table updates unless a control actually changed.
+export function academicControlMutation(records,selector){
+ const inside=node=>(node?.nodeType===1?node:node?.parentElement)?.closest?.(selector);
+ const contains=node=>node?.nodeType===1&&(node.matches(selector)||node.querySelector(selector));
+ return records.some(record=>inside(record.target)||(record.type==='childList'&&[...record.addedNodes,...record.removedNodes].some(contains)));
+}
 // Keep the original details node and controls intact; replace its visible
 // disclosure affordance with an accessible V46-style real button.
 export function installAcademicActionButtons(root){
@@ -21,7 +27,7 @@ export function installAcademicActionButtons(root){
    }
    const title=summary.textContent.trim();
    if(button.textContent!==title)button.textContent=title;
-   button.setAttribute('aria-expanded',String(details.open));
+   if(button.getAttribute('aria-expanded')!==String(details.open))button.setAttribute('aria-expanded',String(details.open));
    const children=[...details.children].filter(n=>n!==summary);
    const hide=details.hidden||(children.length>0&&children.every(n=>n.hidden));
    // Setting the same hidden attribute retriggers the observer in Chromium.
@@ -29,7 +35,7 @@ export function installAcademicActionButtons(root){
   }
  };
  sync();
- const observer=new MutationObserver(sync);
+ const observer=new MutationObserver(records=>{if(academicControlMutation(records,'details'))sync()});
  observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','open']});
  return ()=>{observer.disconnect();for(const [details,button] of buttons){button.remove();details.removeAttribute('data-academic-button-panel')}buttons.clear();};
 }
@@ -214,7 +220,7 @@ export function installNativeAcademicPresentation({host,pathname}){
   }
  }
  decorate();
- const observer=new MutationObserver(decorate);
+ const observer=new MutationObserver(records=>{if(academicControlMutation(records,'button'))decorate()});
  observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['disabled']});
  return ()=>{observer.disconnect();stopActions();style.remove()};
 }
