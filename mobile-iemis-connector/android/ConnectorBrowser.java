@@ -174,6 +174,7 @@ public final class ConnectorBrowser {
     }
     public WebView view() { return web; }
     public void open() { invalidate(); web.loadUrl(site.home()); }
+    public void openAttendance(){if(site==Site.IEMIS&&formFirst&&fillCall==null){invalidate();web.loadUrl("https://emis.cehrd.gov.np/student-records/student-attendance");}}
     private void clearObservation() {
         generation++; observerKey=null;
         if(fillCall!=null){AsyncPageCall pending=fillCall;fillCall=null;pending.cancel();}
@@ -391,6 +392,30 @@ public final class ConnectorBrowser {
         try {
             String k=JSONObject.quote(key),p=JSONObject.quote(packet.toString());
             String body="const o=window["+k+"];if(!o)return {fillError:'F03'};let v;try{v=o."+(formFirst?"observation":"confirm")+"();const g=("+asset("smss-iemis-reader.js")+")(v);if(g.mode!=='marks'||g.context.schoolCode!=="+JSONObject.quote(school)+")return {fillError:'F04'};}catch(e){return {fillError:'F03'};}finally{o.dispose();delete window["+k+"]; }if(v.context.schoolCode!=="+JSONObject.quote(school)+"||v.context.year!=='2083')return {fillError:'F04'};try{return await ("+asset("smss-iemis-writer.js")+")(v,JSON.parse("+p+"),current);}catch(e){const m=String(e?.message||'');return {fillError:/source or target changed|scope changed|plan changed|Preview फेरियो/.test(m)?'F05':/input|मान स्वीकार|अन्तिम अङ्क|विद्यार्थी चयन/.test(m)?'F06':'F07'};}";
+            fillCall=new AsyncPageCall(web,120000);fillCall.start(body,(value,error)->{
+                fillCall=null;
+                if(!unchanged(before)||error!=null||value==null){callback.complete(null,"F08: Fill interrupted or timed out. Reload IEMIS; do not Save.");return;}
+                if(!value.optBoolean("filled")||value.optBoolean("saved",true)){
+                    String code=value.optString("fillError","F07");
+                    switch(code){
+                        case "F03":callback.complete(null,"F03: Official form verification expired. Press official Load once if needed, choose subjects, then Read IEMIS. No Fill occurred.");break;
+                        case "F04":callback.complete(null,"F04: School or year changed. No Fill.");break;
+                        case "F05":callback.complete(null,"F05: Reviewed source, form or plan changed. Read both again.");break;
+                        case "F06":callback.complete(null,"F06: IEMIS rejected or replaced an input. Reload; do not Save.");break;
+                        default:callback.complete(null,"F07: Fill verification failed. Reload; do not Save.");
+                    }
+                    return;
+                }
+                callback.complete(value,null);
+            });
+        }catch(Exception error){callback.complete(null,"Bundled writer unavailable");}
+    }
+    void fillObservedAttendance(String school, JSONObject packet, ReadResult callback) {
+        Snapshot before=snapshot();String key=observerKey;observerKey=null;
+        if(!formFirst||site!=Site.IEMIS||!before.ready||key==null||packet==null||fillCall!=null||packet.optJSONObject("handoff")==null||packet.optJSONObject("handoff").optJSONObject("request")==null||!"attendance".equals(packet.optJSONObject("handoff").optJSONObject("request").optString("mode"))){callback.complete(null,"Prepare and Load the matching Attendance form again");return;}
+        try {
+            String k=JSONObject.quote(key),p=JSONObject.quote(packet.toString());
+            String body="const o=window["+k+"];if(!o)return {fillError:'F03'};let v;try{v=o."+(formFirst?"observation":"confirm")+"();const g=("+asset("smss-iemis-reader.js")+")(v);if(g.mode!=='attendance'||g.context.schoolCode!=="+JSONObject.quote(school)+")return {fillError:'F04'};}catch(e){return {fillError:'F03'};}finally{o.dispose();delete window["+k+"]; }if(v.context.schoolCode!=="+JSONObject.quote(school)+"||v.context.year!=='2083')return {fillError:'F04'};try{return await ("+asset("smss-iemis-attendance-writer.js")+")(v,JSON.parse("+p+"),current);}catch(e){const m=String(e?.message||'');return {fillError:/source or target changed|scope changed|plan changed|Preview फेरियो/.test(m)?'F05':/input|मान स्वीकार|अन्तिम अङ्क|विद्यार्थी चयन/.test(m)?'F06':'F07'};}";
             fillCall=new AsyncPageCall(web,120000);fillCall.start(body,(value,error)->{
                 fillCall=null;
                 if(!unchanged(before)||error!=null||value==null){callback.complete(null,"F08: Fill interrupted or timed out. Reload IEMIS; do not Save.");return;}
