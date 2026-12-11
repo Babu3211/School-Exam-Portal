@@ -221,7 +221,7 @@ public final class IemisBrowserActivity extends Activity {
         android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{start,end});g.setCornerRadius(dp(radius));return g;
     }
     private Button blueButton(String text){
-        Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextSize(direct()?11:13);b.setMinHeight(dp(0));b.setMinimumHeight(dp(0));b.setMinWidth(dp(0));b.setMinimumWidth(dp(0));b.setMaxLines(direct()?1:2);if(direct()){b.setSingleLine(true);b.setEllipsize(android.text.TextUtils.TruncateAt.END);if(android.os.Build.VERSION.SDK_INT>=26)b.setAutoSizeTextTypeUniformWithConfiguration(8,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);}b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextSize(direct()?11:13);b.setMinHeight(dp(0));b.setMinimumHeight(dp(0));b.setMinWidth(dp(0));b.setMinimumWidth(dp(0));b.setMaxLines(direct()?1:2);if(direct()){b.setSingleLine(true);b.setHorizontallyScrolling(false);b.setEllipsize(android.text.TextUtils.TruncateAt.END);if(android.os.Build.VERSION.SDK_INT>=26)b.setAutoSizeTextTypeUniformWithConfiguration(8,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);}b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         b.setElevation(dp(1));b.setGravity(android.view.Gravity.CENTER);
         int start=0xff196ed9,end=0xff0945a9;
         boolean nav=text.contains("Left")||text.contains("Right")||text.startsWith("Zoom")||text.equals("Previous")||text.equals("Next")||text.startsWith("Mark Entry")||text.startsWith("Wide table");
