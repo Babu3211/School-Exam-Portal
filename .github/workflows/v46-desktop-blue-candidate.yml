@@ -1,0 +1,85 @@
+name: V46 Windows blue workspace 1.0.7 (unsigned, no deployment)
+on:
+  push:
+    branches: [feat/v46-windows-blue-workspace]
+    paths: ['desktop-app/shell.css','desktop-app/shell.html','desktop-app/package.json','.github/workflows/v46-desktop-blue-candidate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-candidate:
+    if: github.ref == 'refs/heads/feat/v46-windows-blue-workspace'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Preserve exact Git LF source on Windows
+        shell: bash
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact approved desktop baseline and UI-only changes
+        shell: bash
+        run: |
+          base=97af1c674760fbfe3117d5d0ec12f0c9f1575a23
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --name-only "$base" HEAD | tee changed.txt
+          if grep -Ev '^(desktop-app/(shell\.css|shell\.html|package\.json)$|\.github/workflows/v46-desktop-blue-candidate\.yml$)' changed.txt; then exit 1; fi
+          node -e "const fs=require('fs'); const p=require('./desktop-app/package.json'); if(p.version!=='1.0.7'||!fs.readFileSync('desktop-app/shell.html','utf8').includes('v1.0.7')) process.exit(1)"
+      - name: Existing fictional IEMIS reader and reviewed marks tests
+        shell: bash
+        run: |
+          npm install --no-package-lock --no-audit --no-fund
+          node scripts/test-v46-native-marks-workspace.mjs
+          node desktop-app/test-subject-scope.mjs
+          node desktop-app/test-read-display.mjs
+          node desktop-app/test-attendance-workspace.mjs
+          node desktop-app/test-selected-year.mjs
+          npm run test:iemis-transfer
+          npm run test:v46-preservation
+      - name: Bundle exact reviewed native sources and check syntax
+        shell: bash
+        run: |
+          for part in reader observer writer refresh; do
+            node mobile-iemis-connector/emit-reader.mjs "desktop-app/bundles/$part.js" "$part"
+            node --check "desktop-app/bundles/$part.js"
+          done
+          node desktop-app/build-attendance-bundles.mjs
+          node --check desktop-app/bundles/reader.js
+          node --check desktop-app/bundles/writer.js
+          node --check desktop-app/bundles/observer.js
+          node --check desktop-app/bundles/attendance-writer.js
+          node --check desktop-app/attendance-period.cjs
+          cp iemis-importer/transfer.js desktop-app/bundles/transfer.cjs
+          cp mobile-iemis-connector/fill-handoff.mjs desktop-app/bundles/fill-handoff.mjs
+          node --check desktop-app/excel-workspace.cjs
+          node --check desktop-app/main.cjs
+          node --check desktop-app/preload.cjs
+          node --check desktop-app/shell.js
+      - name: Build unsigned Windows x64 installer
+        working-directory: desktop-app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        shell: bash
+        run: |
+          npm install --no-package-lock --no-audit --no-fund
+          node test-excel-workspace.mjs
+          node build-icon.cjs
+          npm run dist
+          test -s dist/SMSS-Exam-Portal-Desktop-1.0.7-x64.exe
+          cd dist
+          sha256sum SMSS-Exam-Portal-Desktop-1.0.7-x64.exe > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SMSS-Exam-Portal-Desktop-1.0.7-Windows-x64-Unsigned
+          path: |
+            desktop-app/dist/SMSS-Exam-Portal-Desktop-1.0.7-x64.exe
+            desktop-app/dist/SHA256SUMS.txt
+          retention-days: 7
+          if-no-files-found: error
+      - shell: bash
+        run: echo 'Version 1.0.7 unsigned UI-only candidate. No deployment or school-data write. Physical Windows visual and upgrade acceptance remain separate gates.' >> "$GITHUB_STEP_SUMMARY"
