@@ -6,7 +6,8 @@ const dom=new JSDOM(html,{url:'https://exam-portal-smss-95016.web.app/',runScrip
 let clicks=0;b.addEventListener('click',()=>clicks++);
 assert.equal(dom.window.eval(buildPortalMobileLayoutSource()),true);
 assert.equal(root.firstElementChild,card);assert.equal(card.querySelector('button'),b);assert.equal(card.querySelector('input'),consent);assert.equal(b.disabled,true);assert.equal(consent.checked,false);assert.equal(clicks,0);
-assert.equal(prioritizeMobileWorkspace(d),true);assert.equal(root.querySelectorAll('#smss-native-workspace-priority-style').length,1);
+assert.equal(prioritizeMobileWorkspace(d),true);
+const later=d.createElement('section');later.textContent='Other importer';root.prepend(later);await Promise.resolve();assert.equal(root.firstElementChild,card);assert.equal(card.querySelector('h3').textContent,'IEMIS Marks Workspace');assert.equal(root.querySelectorAll('#smss-native-workspace-priority-style').length,1);
 b.disabled=false;b.click();assert.equal(clicks,1);
 const desktop=d.createElement('div');desktop.id='inlineIemisRoot';d.body.append(desktop);assert.equal(prioritizeMobileWorkspace(d),false);
 const other=new JSDOM(html,{url:'https://example.org/'});assert.equal(prioritizeMobileWorkspace(other.window.document),false);assert.equal(other.window.document.querySelector('main').firstElementChild.id,'intro');
