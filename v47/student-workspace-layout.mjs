@@ -16,7 +16,7 @@ export function installStudentWorkspace(root){
  const heads=list.querySelectorAll('thead th');['Roll','Student Name','Class','IEMIS No.','Action'].forEach((v,i)=>{if(heads[i])heads[i].textContent=v});
  const table=$('students').closest('table');table.classList.add('student-list-table');list.append($('count'),$('next'));
  const note=[...list.children].find(e=>e.tagName==='P'&&e.id!=='count');if(note)note.hidden=true;
- const excelButtons=make('div');excelButtons.className='student-list-actions';excelButtons.append($('sampleExcel'),$('exportExcel'),$('exportAllExcel'));$('sampleExcel').textContent='Sample Excel';$('exportExcel').textContent='Export Selected Class (.xlsx)';$('exportAllExcel').textContent='Export Entire School (.xlsx)';
+ const excelButtons=make('div');excelButtons.className='student-list-actions';const sample=$('sampleExcel'),exportClass=$('exportExcel'),exportSchool=$('exportAllExcel');sample.textContent='Sample Excel';exportClass.textContent='Export Selected Class (.xlsx)';exportSchool.textContent='Export Entire School (.xlsx)';excelButtons.append(sample,exportClass,exportSchool);
  const excelHeader=excelArea.querySelector('h2');excelHeader.textContent='Student Excel Tools';
  const upload=make('div');upload.id='studentExcelImportPanel';for(const node of [...excelArea.children])if(node!==excelHeader)upload.append(node);
  excelArea.append(excelButtons,upload);$('iemisPreviewLink').textContent='IEMIS Excel Preview';$('previewImport').textContent='Validate Excel';$('importPaste').rows=4;
