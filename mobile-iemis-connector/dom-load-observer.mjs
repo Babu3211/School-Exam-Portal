@@ -46,7 +46,7 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
  const loadButton=()=>[...doc.querySelectorAll('button')].filter(b=>visible(b)&&b.textContent.trim()==='Load');
  // A real click plus a completed official disabled/enabled Load lifecycle
  // can establish proof even when the framework reuses identical DOM rows.
- const loadFinished=now=>!!pending&&same(now,pending)&&(changed(now.grid,pending.grid)||pending.busySeen===true&&loadButton().length===1&&!loadButton()[0].disabled);
+ const loadFinished=now=>!!pending&&same(now,pending)&&(changed(now.grid,pending.grid)||flexible&&pending.busySeen===true&&loadButton().length===1&&!loadButton()[0].disabled);
  const rememberSubject=el=>{
   const now=current(),base=loaded||pending;
   if(base&&same(now,base)&&(loaded||loadFinished(now))){
@@ -143,6 +143,9 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   if(now.mode!=='marks'||c.schoolCode!==school||!now.grid.rows.length||buttons.length!==1||buttons[0].disabled)fail('SNAPSHOT_SCOPE');
   return {snapshotOnly:true,route:now.route,context:c};
  }
+ // Do not confirm an identity-only or half-rendered Marks table before
+ // the native reader has checked its complete subject headings.
+ function marksPreflight(school){return readMode()==='marks'?visibleSnapshot(school):null;}
  function confirm(){
   try{
    const now=current(),buttons=loadButton();
@@ -175,5 +178,5 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   w.removeEventListener('hashchange',clear);
   w.removeEventListener('popstate',clear);
  }
- return Object.freeze({confirm,observation,dispose,beginNativeLoad,visibleSnapshot,restoreNativeSubjects});
+ return Object.freeze({confirm,observation,dispose,beginNativeLoad,visibleSnapshot,restoreNativeSubjects,marksPreflight});
 }
