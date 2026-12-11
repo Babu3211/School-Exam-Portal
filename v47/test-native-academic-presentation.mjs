@@ -110,3 +110,13 @@ for(const route of ['students','subjects','assignments','attendance','marks-entr
 }
 for(const route of ['question-paper','accounting','salary-setup-preview','admin'])assert.equal(phoneAcademicPresentationStyle(route),'');
 console.log('PASS phone academic action pairs, ledger-only controls, local scroll and screen-only safety');
+
+const compactReportView=readFileSync(new URL('./native-grade-report-view.mjs',import.meta.url),'utf8');
+const compactReportController=readFileSync(new URL('./grade-report-console.mjs',import.meta.url),'utf8');
+assert.match(compactReportView,/details\.id='reportAdvanced';details\.append\(summary,sourceLabel\)/);
+assert.match(compactReportView,/\['reportCurrentSource','Current Marks'\],\['reportSavedSource','Saved V46 Marks'\]/);
+assert.match(compactReportView,/#cancel:disabled\{display:none!important\}/);
+assert.match(compactReportController,/if\(compact\)\{\$\('progress'\)\.textContent='';return;\}/);
+assert.match(compactReportController,/if\(!actor\|\|busy\|\|loading\|\|isUpperSecondary\(\)\)return;selectSettingsReportSource\(\)/);
+assert.match(compactReportController,/reportErrorDetail'\)\.textContent=detail/);
+console.log('PASS compact report choices use existing source guard, advanced options retained, native error details preserved');
