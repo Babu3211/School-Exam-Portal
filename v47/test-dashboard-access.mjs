@@ -264,6 +264,11 @@ assert.ok(loginHandler.indexOf("loginProgress('Please wait…'")<loginHandler.in
 assert.ok(loginHandler.indexOf('await verifySchoolSession')<loginHandler.indexOf('verified={'));
 assert.match(loginHandler,/finally\{busy=false;for\(const id of fields\)\$\(id\)\.disabled=false;\$\('changeSchool'\)\.disabled=false;finishLoginProgress\(\)\}/);
 assert.match(sharedStyle,/#dashboardLoginForm \.login-trusted-device input\[type=checkbox\]/);
+assert.ok(html.indexOf('id="dashboardLogin"')<html.indexOf('id="installBanner"'),'Installation must not push the login form down');
+assert.doesNotMatch(html,/class="login-module-scope"/);
+assert.match(html,/class="preview-label">Test Preview/);
+assert.match(html,/id="loginSchoolNameNe"/);
+assert.match(html,/id="changeSchool"/);
 const adminSource=readFileSync(new URL('./school-admin-console.mjs',import.meta.url),'utf8');
 assert.match(adminSource,/const requestedSchool=schoolRouteHint\(location.search\)/);
 assert.match(adminSource,/verifySchoolSession\(/);
