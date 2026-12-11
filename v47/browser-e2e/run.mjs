@@ -1921,6 +1921,16 @@ try{
     assert.equal(await marks.locator('#v46GridSample').textContent(),'Sample Download');
     assert.equal(await marks.locator('#v46GridExport').isVisible(),true);
     assert.equal(await marks.locator('#v46GridFile').isVisible(),true);
+    const compact=await marks.evaluate(el=>{
+     const root=el.shadowRoot,ids=['v46GridLoad','v46GridSample','v46GridExport','v46AllSubjectsMode','v46SingleSubjectMode'];
+     const tools=root.getElementById('v46GridLoad').parentElement,mode=root.getElementById('v46AllSubjectsMode').parentElement;
+     return {sameToolbar:root.getElementById('v46GridSample').parentElement===tools&&root.getElementById('v46GridExport').parentElement===tools&&root.getElementById('v46GridFile').closest('.marks-grid-tools')===tools,footer:root.getElementById('v46GridSave').parentElement===root.getElementById('v46GridReview').parentElement,buttons:ids.map(id=>{const b=root.getElementById(id),rect=b.getBoundingClientRect();return {id,width:rect.width,height:rect.height,grow:getComputedStyle(b).flexGrow,parentWidth:b.parentElement.clientWidth}}),gap:getComputedStyle(tools).columnGap,modeGap:getComputedStyle(mode).columnGap};
+    });
+    assert.equal(compact.sameToolbar,true);assert.equal(compact.footer,true);
+    assert.equal(compact.gap,'8px');assert.equal(compact.modeGap,'8px');
+    for(const b of compact.buttons){assert.equal(b.grow,'0',b.id);assert.ok(b.height>=44,b.id);assert.ok(b.width<b.parentWidth||b.parentWidth<240,b.id);}
+    console.log('PASS compact V46 Marks Entry: intrinsic-width mode/Excel actions, shared toolbar/footer, touch heights');
+
     assert.equal(await marks.locator('.marks-filters label:visible').count(),2);
     assert.equal(await marks.locator('#saveClassDraft').textContent(),'Save');
     await marks.locator('#v46SingleSubjectMode').click();

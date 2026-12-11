@@ -84,6 +84,8 @@ function arrangeNativeEntryMode(root){
  const single=doc.createElement('div');single.id='nativeSubjectEntryMode';
  entry.before(single);single.append(entry);
  grid.before(mode);
+ // V46 screenshot: choose entry mode above the two-column class/term filters.
+ root.querySelector('.marks-filters').before(mode);
  const subject=$('subjectId').closest('label'),actions=$('loadClassMarks').parentElement;
  const show=()=>{
   const eligible=/^(?:[1-9]|10)$/.test($('schoolClass').value)&&['1st','2nd','3rd','final'].includes($('term').value);
@@ -97,7 +99,21 @@ function arrangeNativeEntryMode(root){
  const selectOne=()=>{gridPreferred=false;show();};
  all.addEventListener('click',selectAll);one.addEventListener('click',selectOne);
  for(const id of ['schoolClass','term'])$(id).addEventListener('change',change);
- const title=grid.querySelector('h3');if(title)title.textContent='Student Marks — Marks Entry';
+ // The dashboard already supplies the page title; retain the inner headings for assistive technology.
+ $('work').classList.add('compact-marks-workspace');
+ const title=grid.querySelector('h3');if(title){title.textContent='Student Marks — Marks Entry';title.classList.add('marks-panel-title');}
+ grid.classList.add('compact-marks-grid');
+ const intro=title?.nextElementSibling;if(intro?.tagName==='P'){intro.textContent='एक पटकमा एउटा पूरा विषयको Draft सुरक्षित गर्नुहोस्।';intro.classList.add('marks-visually-hidden');}
+ if(title)mode.before(title);
+ const excelRow=$('v46GridSample').parentElement;
+ excelRow.classList.add('marks-grid-tools');
+ const load=$('v46GridLoad'),search=$('v46GridSearch').closest('label');
+ excelRow.prepend(load);excelRow.after(search);search.classList.add('marks-student-search');
+ $('v46GridSearch').placeholder='Name or roll number';
+ const footer=doc.createElement('div');footer.className='marks-actions marks-grid-footer';
+ $('v46GridSave').before(footer);footer.append($('v46GridSave'),$('v46GridReview'));
+ const saved=$('v46GridSavedSubjects');saved.classList.add('compact-saved-drafts');
+ saved.querySelector('p').textContent='सुरक्षित विषय छान्नुहोस्। आधिकारिक नतिजा होइन।';
  $('v46GridLoad').textContent='Show Students';
  const excel=$('v46GridSample').parentElement;
  excel.classList.add('marks-excel');
@@ -115,7 +131,36 @@ export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate
  const main=document.createElement('main');main.innerHTML=VIEW_MARKUP;root.append(style,main);host.replaceChildren(element);
  const settingsMode=destination?.hash==='#settingsCreateArea';
  arrangeNativeMarksWorkspace(root,{settingsMode,admin:member.role==='school_admin'});
- style.textContent+=' #v46GridBody .tablewrap{overflow:auto;max-width:100%;max-height:560px} #v46GridBody table{border-collapse:collapse;min-width:max-content} #v46GridBody th,#v46GridBody td{padding:7px;border:1px solid #dbe5f0;white-space:nowrap} #v46GridBody th{background:#edf4ff} #v46GridBody .iemis-subject-picker label{display:inline-flex;align-items:center} button#saveClassDraft:enabled,button#v46GridSave:enabled{background:#1764b2;color:#fff;border-color:#1764b2} .marks-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.marks-filters label{min-width:0;margin:0}.marks-filters select{display:block;width:100%;margin-top:4px}.marks-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.marks-secondary{margin:12px 0;border:1px solid #dbe5f0;padding:12px;border-radius:9px}.marks-secondary summary{color:#175eb5;font-weight:650;cursor:pointer}.marks-hint{font-size:13px;color:#244c72;margin:6px 0}.marks-entry-mode{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.marks-entry-mode button{flex:1 1 150px;min-height:44px;font-weight:650;background:#fff;color:#175e9e;border-color:#a7bed6}.marks-entry-mode button[aria-pressed=true]{background:#175e9e;color:white}.marks-entry-mode button:disabled{opacity:.5}.marks-filters:has(label[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}.marks-filters label[hidden]{display:none!important}.marks-secondary{padding:9px 10px;margin:8px 0}.marks-excel{margin:8px 0;align-items:center}.marks-excel>label{flex:1 1 100%;margin:0}.marks-excel input[type=file]{display:block;max-width:100%}.marks-excel>button{flex:1 1 125px}.marks-secondary summary{padding:5px 0}.marks-actions button,#v46GridLoad,#v46GridSave{min-height:42px} @media(max-width:560px){.marks-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.marks-filters label:last-child{grid-column:1/-1}#v46GridLoad{width:100%}.marks-entry-mode{margin:8px 0}}';
+ style.textContent+=' #v46GridBody .tablewrap{overflow:auto;max-width:100%;max-height:560px} #v46GridBody table{border-collapse:collapse;min-width:max-content} #v46GridBody th,#v46GridBody td{padding:7px;border:1px solid #dbe5f0;white-space:nowrap} #v46GridBody th{background:#edf4ff} #v46GridBody .iemis-subject-picker label{display:inline-flex;align-items:center} button#saveClassDraft:enabled,button#v46GridSave:enabled{background:#1764b2;color:#fff;border-color:#1764b2} .marks-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.marks-filters label{min-width:0;margin:0}.marks-filters select{display:block;width:100%;margin-top:4px}.marks-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.marks-secondary{margin:12px 0;border:1px solid #dbe5f0;padding:12px;border-radius:9px}.marks-secondary summary{color:#175eb5;font-weight:650;cursor:pointer}.marks-hint{font-size:13px;color:#244c72;margin:6px 0}.marks-entry-mode{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.marks-entry-mode button{flex:0 1 auto;min-height:44px;font-weight:650;background:#fff;color:#175e9e;border-color:#a7bed6}.marks-entry-mode button[aria-pressed=true]{background:#175e9e;color:white}.marks-entry-mode button:disabled{opacity:.5}.marks-filters:has(label[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}.marks-filters label[hidden]{display:none!important}.marks-secondary{padding:9px 10px;margin:8px 0}.marks-excel{margin:8px 0;align-items:center}.marks-excel>label{flex:0 1 auto;margin:0;min-width:0}.marks-excel input[type=file]{display:block;max-width:100%}.marks-excel>button{flex:0 1 auto;width:auto}.marks-secondary summary{padding:5px 0}.marks-actions button,#v46GridLoad,#v46GridSave{min-height:42px} @media(max-width:560px){.marks-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.marks-filters label:last-child{grid-column:1/-1}#v46GridLoad{width:auto}.marks-entry-mode{margin:8px 0}}';
+ style.textContent+=`@media screen{
+ .compact-marks-workspace{padding:12px;margin:8px 0}
+ .compact-marks-workspace #academicWorkspaceTitle,.marks-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap!important;border:0!important}
+ .compact-marks-workspace .marks-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;justify-content:start}
+ .compact-marks-workspace .marks-filters:has(label[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .compact-marks-workspace .marks-hint{display:none}
+ .compact-marks-workspace .marks-entry-mode{margin:8px 0 10px}
+ .compact-marks-grid{padding:0;margin:8px 0;border:0;overflow:visible}
+ .compact-marks-workspace .marks-panel-title{font-size:16px;margin:0 0 6px}
+ .compact-marks-workspace #classSaveArea>h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .compact-marks-workspace .marks-entry-mode{gap:8px}
+ .compact-marks-workspace .marks-filters label{font-size:13px;font-weight:600}
+ .compact-marks-workspace .marks-filters select{min-height:44px}
+ .compact-marks-grid>p{font-size:13px;margin:6px 0;line-height:1.45}
+ .marks-grid-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0}
+ .marks-grid-tools>label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;font-weight:600}
+ .marks-grid-tools>button,.marks-entry-mode>button,.marks-grid-footer>button{font-weight:650}
+ .marks-grid-tools input[type=file]{width:230px;max-width:100%;padding:4px;font-size:13px;min-height:44px}
+ .marks-grid-tools input[type=file]::file-selector-button{font:inherit;background:#edf3fb;color:#175e9e;border:1px solid #b8cde1;border-radius:6px;padding:8px;cursor:pointer}
+ .marks-student-search{display:block;font-size:13px;font-weight:600;margin:8px 0}
+ .marks-student-search input{display:block;width:100%;min-width:0;max-width:100%;margin-top:4px;min-height:44px;font-size:16px}
+ .compact-saved-drafts{padding:8px 10px;margin:8px 0;background:#f6faff;border:1px solid #dbe5f0}
+ .compact-saved-drafts h4,.compact-saved-drafts p{margin:3px 0;font-size:13px}
+ .compact-saved-drafts .marks-actions{margin:6px 0}
+ .marks-grid-footer{margin:10px 0 4px}
+ .marks-grid-tools button:not(#v46GridLoad){background:#edf3fb;color:#175e9e;border-color:#b8cde1}
+ #v46GridBody .iemis-subject-picker label{margin:4px 10px 4px 0}
+ @media(max-width:560px){.compact-marks-workspace{padding:8px}.compact-marks-grid{padding:0}.compact-marks-workspace .marks-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.compact-marks-workspace .marks-filters:has(label[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}.marks-student-search input{width:100%}.marks-grid-tools>label{max-width:100%}}
+ }`;
  let disposed=false,dispose=null,entryController=null,gridController=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{
