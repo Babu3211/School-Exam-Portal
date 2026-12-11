@@ -28,13 +28,13 @@ export function installStudentWorkspace(root){
   const labels=[...panel.querySelectorAll('label')],used=new Set();
   const field=(label)=>label.querySelector('input')?.dataset[attribute];
   for(const [name,keys] of GROUPS){
-   const group=make('details');group.className='student-profile-group';group.setAttribute('data-keep-native-details','');const summary=make('summary',name);group.append(summary);const grid=make('div');grid.className='student-form-grid';
+   const group=make('div');group.className='student-profile-group';const summary=button(name);summary.className='student-group-button';summary.setAttribute('aria-expanded','false');group.append(summary);const grid=make('div');grid.className='student-form-grid';grid.hidden=true;summary.onclick=()=>{grid.hidden=!grid.hidden;summary.setAttribute('aria-expanded',String(!grid.hidden));};
    for(const key of keys){const label=labels.find(l=>field(l)===key);if(label){used.add(label);if(LABELS[key])label.firstChild.textContent=LABELS[key];grid.append(label);}}
    if(grid.children.length){group.append(grid);panel.append(group);}
   }
-  const other=labels.filter(l=>!used.has(l));if(other.length){const group=make('details');group.className='student-profile-group';group.setAttribute('data-keep-native-details','');group.append(make('summary','Additional Details'));const grid=make('div');grid.className='student-form-grid';grid.append(...other);group.append(grid);panel.append(group);}
+  const other=labels.filter(l=>!used.has(l));if(other.length){const group=make('div');group.className='student-profile-group';const toggle=button('Additional Details');toggle.className='student-group-button';toggle.setAttribute('aria-expanded','false');const grid=make('div');grid.className='student-form-grid';grid.hidden=true;toggle.onclick=()=>{grid.hidden=!grid.hidden;toggle.setAttribute('aria-expanded',String(!grid.hidden));};grid.append(...other);group.append(toggle,grid);panel.append(group);}
  }
- const show=(mode,role)=>{const admin=role==='school_admin';list.hidden=mode!=='list';addArea.hidden=mode!=='add'||!admin;editArea.hidden=mode!=='edit'||!admin;excelArea.hidden=mode!=='excel';upload.hidden=!admin;add.hidden=!admin;for(const area of [addArea,editArea])for(const detail of area.querySelectorAll('details'))detail.open=false;};
+ const show=(mode,role)=>{const admin=role==='school_admin';list.hidden=mode!=='list';addArea.hidden=mode!=='add'||!admin;editArea.hidden=mode!=='edit'||!admin;excelArea.hidden=mode!=='excel';upload.hidden=!admin;add.hidden=!admin;for(const area of [addArea,editArea])for(const toggle of area.querySelectorAll('.student-group-button')){const grid=toggle.nextElementSibling;grid.hidden=true;toggle.setAttribute('aria-expanded','false');}};
  const reset=()=>{for(const area of [list,addArea,editArea,excelArea])area.hidden=true;classFilter.value='1';};
  const style=make('style');style.textContent=`
  [hidden]{display:none!important} .student-list-actions{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:8px 0} .student-list-actions label{margin:0;min-width:130px}
@@ -43,11 +43,11 @@ export function installStudentWorkspace(root){
  #createArea label,#editArea label,#importArea label{display:block;min-width:0;font-weight:600}
  #createArea label>input,#editArea label>input,#createArea label>select,#editArea label>select,#importArea label>input{display:block;width:100%;margin-top:4px;min-height:44px;font-size:16px}
  .student-profile-group{border:1px solid #dbe5ef;border-radius:8px;padding:10px;margin:8px 0}
- .student-profile-group summary{font-weight:700;color:#175e9e;cursor:pointer;padding:4px}
+ .student-group-button{font-weight:700;color:#175e9e;background:#eef5fc;border-color:#b8cde1;cursor:pointer;padding:8px 12px;width:100%;text-align:left;min-height:44px}.student-group-button[aria-expanded=true]{background:#175e9e;color:white}
  .student-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
  .student-elective-summary{padding:8px 12px;border:1px solid #dbe5ef;border-radius:8px;margin:10px 0}.student-elective-summary p{margin:4px 0}.student-elective-summary small{color:#526b83}
- #recordsArea .student-list-table{min-width:480px!important} #recordsArea .student-list-table :is(td,th){min-width:0!important}
+ #recordsArea .student-list-table{min-width:680px!important} #recordsArea .student-list-table :is(td,th){min-width:0!important}
  @media(max-width:700px){.student-form-grid{grid-template-columns:1fr}.student-list-actions{gap:6px}.student-list-actions label{flex:1 1 100%}.student-list-actions button{flex:1 1 auto;font-size:13px}}
- `;root.append(style);
- reset();return {classFilter,add,excel,backButtons,show,reset,groupEditProfile:panel=>group(panel,'editStudentProfile'),groupAddProfile:()=>group($('additionalStudentFields'),'studentField')};
+ `;(root.nodeType===9?root.head:root).append(style);
+ reset();return {classFilter,add,excel,backButtons,show,reset,groupEditProfile:panel=>group(panel,'editStudentProfile'),groupAddProfile:()=>{const panel=$('additionalStudentFields'),details=panel.closest('details');if(details){details.before(panel);details.remove();}group(panel,'studentField');}};
 }
