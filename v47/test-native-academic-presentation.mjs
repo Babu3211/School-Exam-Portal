@@ -139,3 +139,12 @@ assert.equal(academicControlMutation([{type:'attributes',target:button}],'button
 assert.equal(academicControlMutation([mutation(row,[details])],'details'),true);
 assert.equal(academicControlMutation([{type:'attributes',target:element('section',details)}],'details'),true);
 console.log('PASS plain table mutations skip full control scans; inserted, removed, relabelled and hidden controls remain reactive');
+
+for(const route of NATIVE_ACADEMIC_ROUTES.filter(r=>r!=='question-paper')){
+ const css=phoneAcademicPresentationStyle(route);
+ assert.match(css,/\.module-actions,\.diagnostic-actions,\.form-actions,\.workspace-actions\):not\(#financeRolePanel \*\)>button:not\(\[hidden\]\):not\(:has\(~button:not\(\[hidden\]\)\)\):not\(button:not\(\[hidden\]\)~button\)\{grid-column:1\/-1\}/);
+ assert.match(css,/text-align:center;overflow-wrap:anywhere;word-break:normal/);
+ assert.match(css,/@media\(max-width:430px\)/);
+}
+for(const route of V46_LIST_ROUTES){const css=dailyPresentationStyle(route);assert.match(css,/padding:8px;line-height:1\.45/);assert.match(css,/min-height:44px;padding:7px 10px/);assert.match(css,/min-width:680px/);}
+console.log('PASS narrow-phone action wrapping, single visible control span, compact readable list tables and finance exclusions');
