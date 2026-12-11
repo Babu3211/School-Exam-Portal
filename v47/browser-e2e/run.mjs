@@ -2703,6 +2703,15 @@ try{
       if(route==='mark-entry-ledger'){
        await view.locator('#schoolClass').selectOption('1');
        await view.locator('#term').selectOption('1st');
+       if(role==='school_admin'){
+        const saved=await db.collection('schools/'+school.sid+'/class_mark_drafts').where('classId','==','1').where('examId','==','1st').limit(1).get();
+        await view.locator('#load').click();
+        await view.locator('#load:enabled').waitFor({state:'visible'});
+        assert.equal(await view.locator('#reportSource').inputValue(),saved.empty?'legacy':'configuredDraft');
+        if(saved.empty)assert.ok(await view.locator('#partialHistoryArea').isVisible()||await view.locator('#ledgerArea').isVisible(),'Previously migrated records should open without source selection');
+        assert.equal(await view.locator('#reportSource').isVisible(),false);
+        console.log('PASS one-click daily report selects current draft or already migrated marks without source buttons: '+school.sid);
+       }
        await view.locator('button.academic-action-button').filter({hasText:'More Options'}).click();
        assert.equal(await view.locator('#historicalReference').isVisible(),true);
        assert.equal(await view.locator('#reportSource').isVisible(),true);
