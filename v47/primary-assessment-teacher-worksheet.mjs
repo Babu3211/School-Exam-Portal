@@ -51,29 +51,30 @@ export async function loadAssignedPrimarySubjects(args){
   check();
   if(s.active!==true)continue;
   const key=primarySubjectKey(s.name);
-  if(!key)continue;
-  let ref;try{ref=assessmentThemeReference({catalogue,grade,subject:key})}catch{continue}
-  if(key!=='hamrodhunibeshi'&&!ref.rows.length)continue;
-  eligible.push({s,key});
+  let sourceReady=false;
+  if(key){try{const ref=assessmentThemeReference({catalogue,grade,subject:key});sourceReady=key==='hamrodhunibeshi'||ref.rows.length>0}catch{}}
+  if(!sourceReady&&!args.includeUnavailable)continue;
+  eligible.push({s,key,sourceReady});
  }
  // Fresh assignment lookups are independent. Bound simultaneous requests
  // and retain catalogue order, local curriculum checks and final verification.
  for(let offset=0;offset<eligible.length;offset+=4){
   check();
-  const batch=await Promise.all(eligible.slice(offset,offset+4).map(async ({s,key})=>{
+  const batch=await Promise.all(eligible.slice(offset,offset+4).map(async ({s,key,sourceReady})=>{
    check();
    const id=schoolId+':'+actor.uid+':'+grade+':'+s.id;
    const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'teacher_assignments',id));check();
    if(!snap.exists())return null;
    const a=snap.data();
    if(a?.schoolId!==schoolId||a.uid!==actor.uid||a.classId!==grade||a.subjectId!==s.id)throw Error('Assignment identity mismatch');
-   return a.active===true?{s,key}:null;
+   return a.active===true?{s,key,sourceReady}:null;
   }));check();
   for(const item of batch){
    if(!item)continue;
-   const {s,key}=item;
-   if(key==='hamrodhunibeshi'&&!(await readLocalAssessmentSource({...args,subjectId:s.id})))continue;
-   check();out.push(Object.freeze({id:s.id,name:s.name,key}));
+   const {s,key}=item;let ready=item.sourceReady;
+   if(ready&&key==='hamrodhunibeshi')ready=!!(await readLocalAssessmentSource({...args,subjectId:s.id}));
+   check();if(!ready&&!args.includeUnavailable)continue;
+   out.push(Object.freeze({id:s.id,name:s.name,key,...(args.includeUnavailable?{sourceReady:ready}:{})}));
   }
  }
  await verify();check();return Object.freeze(out);
