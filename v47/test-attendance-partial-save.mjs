@@ -193,7 +193,7 @@ for(const mutate of [
  assert.match(ui,/पुनः प्रयास गर्नुअघि Attendance सूची Reload गरी जाँच्नुहोस्/);
  assert.match(ui,/if\(attendanceReviewRequired\)/);
  assert.match(ui,/if\(attendanceReviewRequired\)throw new Error\('अघिल्लो Bulk Save/);
- assert.match(ui,/\$\('bulkSave'\)\.onclick=async\(\)=>\{if\(!active\(\)\|\|savingAttendance\)return;savingAttendance=true/);
+ assert.match(ui,/\$\('bulkSave'\)\.onclick=async\(\)=>\{if\(!active\(\)\|\|savingAttendance\|\|rosterBusy\)return;const morePages=!\$\('rosterNext'\)\.disabled;let succeeded=false;savingAttendance=true/);
  assert.match(ui,/const button=\$\('bulkSave'\);button\.disabled=true;\$\('logout'\)\.disabled=true;\$\('login'\)\.disabled=true;\$\('save'\)\.disabled=true/);
  assert.match(ui,/if\(review\)\{attendanceReviewInProgress=true;if\(result\.hasMore\)/);
  assert.match(ui,/attendanceReviewRequired=false/);
@@ -205,7 +205,13 @@ for(const mutate of [
  assert.match(ui,/const button=\$\('save'\),reviewed=rosterStatus\(\$\('studentId'\)\.value\.trim\(\)\);let committed=false;savingAttendance=true;const nextWasDisabled=\$\('next'\)\.disabled;epoch\+\+;busy=false;\$\('next'\)\.disabled=true/);
  assert.match(ui,/savingAttendance=false;if\(committed&&active\(\)\)reset\(\);else if\(active\(\)\)\{\$\('next'\)\.disabled=nextWasDisabled;refreshSavedRosterStatus\(\);\}/);
  assert.match(ui,/expectedPresent=reviewed==='Present'\?true:reviewed==='Absent'\?false:null/);
- assert.match(ui,/\$\('bulkSave'\)\.onclick=async\(\)=>\{if\(!active\(\)\|\|savingAttendance\)return;savingAttendance=true;savedRosterScope=null;refreshSavedRosterStatus\(\);epoch\+\+;busy=false;\$\('next'\)\.disabled=true/);
+ assert.match(ui,/\$\('bulkSave'\)\.onclick=async\(\)=>\{if\(!active\(\)\|\|savingAttendance\|\|rosterBusy\)return;const morePages=!\$\('rosterNext'\)\.disabled;let succeeded=false;savingAttendance=true;savedRosterScope=null;refreshSavedRosterStatus\(\);epoch\+\+;busy=false;\$\('next'\)\.disabled=true/);
+ const selectedSave=ui.slice(ui.indexOf("$('bulkSave').onclick=async()=>{"),ui.indexOf('/** Save an explicitly completed class'));
+ assert.match(selectedSave,/attendanceReviewRequired=false;succeeded=true;renderRoster\(\);status\(/);
+ assert.doesNotMatch(selectedSave,/renderRoster\(\);reset\(\);status\(/);
+ assert.match(selectedSave,/finally\{savingAttendance=false;renderRoster\(\);/);
+ assert.match(selectedSave,/\$\('rosterNext'\)\.disabled=!actor\|\|!morePages/);
+ assert.match(selectedSave,/if\(succeeded&&active\(\)\)\{const message=\$\('message'\)\.textContent;reset\(\);status\(message\)\}/);
  assert.match(ui,/if\(!attendanceReviewRequired&&!savingAttendance\)/);
  assert.match(ui,/load\(true,true\)/);
  assert.match(ui,/\$\('schoolClass'\)\.disabled=attendanceReviewRequired/);
