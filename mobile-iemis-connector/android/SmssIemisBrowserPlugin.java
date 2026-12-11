@@ -44,6 +44,17 @@ public final class SmssIemisBrowserPlugin extends Plugin {
     }
     @PluginMethod public void getWorkspaceCapability(PluginCall call){
         JSObject r=new JSObject();r.put("enabled",true);r.put("qaOnly",true);r.put("formFirst",true);call.resolve(r);
+        // Only reorder existing presentation in the authorized portal's
+        // mobile importer; no clicks, data access, or new bridge permissions.
+        getActivity().runOnUiThread(()->{
+            WebView portal=getBridge().getWebView();
+            if(portal==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl()))return;
+            try(java.io.InputStream in=getActivity().getAssets().open("smss-portal-mobile-layout.js");java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+                byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>32768)return;}
+                final String script=out.toString("UTF-8");
+                portal.evaluateJavascript(script,null);
+            }catch(Exception ignored){}
+        });
     }
     @PluginMethod public void openMarksWorkspace(PluginCall call){
         getActivity().runOnUiThread(()->{
