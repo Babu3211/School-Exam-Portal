@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {nativeAcademicRoute,NATIVE_ACADEMIC_ROUTES,dailyPresentationStyle,V46_DAILY_ROUTES,V46_LIST_ROUTES} from './native-academic-presentation.mjs';
+import {nativeAcademicRoute,NATIVE_ACADEMIC_ROUTES,dailyPresentationStyle,academicButtonAlignmentStyle,V46_DAILY_ROUTES,V46_LIST_ROUTES} from './native-academic-presentation.mjs';
 const source=readFileSync(new URL('./dashboard-console.mjs',import.meta.url),'utf8');
 const routeLine=source.split('\n').find(l=>l.startsWith('const NATIVE_ROUTES='));
 const routes=[...routeLine.matchAll(/\['\.\/([^']+)\.html',mount/g)].map(m=>m[1]);
@@ -57,3 +57,11 @@ for(const [kind,targetId,key] of [['staff','staff1','staff_record'],['exam','1st
 
 assert.deepEqual(deleteReviewBlockerMessages([{type:'finance_scope_excluded',collection:'private_name'},{type:'finance_scope_excluded'},{type:'unknown_server_reason'}]),['तलब/लेखा अभिलेख यस जाँचमा समावेश छैनन्।','थप सुरक्षा जाँच आवश्यक छ।']);
 assert.throws(()=>deleteReviewBlockerMessages([null]),/Unverified/);
+
+// Shared action geometry covers academic workspaces including screen report controls only.
+for(const route of NATIVE_ACADEMIC_ROUTES.filter(r=>r!=='question-paper')){
+ const css=academicButtonAlignmentStyle(route);
+ assert.match(css,/@media screen/);assert.match(css,/--academic-action-gap:8px/);assert.match(css,/--academic-action-height:44px/);assert.match(css,/button\[hidden\]/);assert.match(css,/financeRolePanel/);
+}
+for(const route of ['question-paper','accounting','salary-setup-preview','admin'])assert.equal(academicButtonAlignmentStyle(route),'');
+console.log('PASS 22 native academic button-alignment scopes, screen-only, finance and question papers excluded');
