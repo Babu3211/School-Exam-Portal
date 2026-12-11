@@ -12,11 +12,17 @@ export function arrangeNativeReportWorkspace(root,name){
  $('load').title='Read-only review; official publication is disabled';
  $('historicalReference').textContent='View Saved V46 Marks';
  const select=$('reportSource'),sourceLabel=select.closest('label');
- sourceLabel.classList.add('report-source-field');filters.append(sourceLabel);
+ sourceLabel.classList.add('report-source-field');
+ const choices=doc.createElement('div');choices.className='report-simple-source';choices.setAttribute('role','group');choices.setAttribute('aria-label','Marks source');
+ for(const [id,label] of [['reportCurrentSource','Current Marks'],['reportSavedSource','Saved V46 Marks']]){
+  const button=doc.createElement('button');button.id=id;button.type='button';button.textContent=label;button.setAttribute('aria-pressed','false');button.disabled=true;choices.append(button);
+ }
+ const selected=doc.createElement('p');selected.id='reportSourceDetail';selected.hidden=true;selected.setAttribute('role','status');
+ $('verifiedLabel').classList.add('report-school-context');
  const labels={legacy:'Saved V46 Marks',draft:'V47 Draft — IEMIS reference',configuredDraft:'V47 Saved Draft (Admin)',configuredGradeDraft:'V47 Saved Draft (Admin)',reviewedDraft:'Reviewed Draft (Admin)',configuredCommitted:'V47 Committed Marks',configuredGradeCommitted:'V47 Committed Grades',sparkCommitted:'V47 Committed — Free Plan',committed:'V47 Committed — Server API'};
  for(const option of select.options)if(labels[option.value])option.textContent=labels[option.value];
  const details=doc.createElement('details'),summary=doc.createElement('summary');
- summary.textContent='Original exam / additional report options';details.append(summary);
+ summary.textContent='More Options';details.id='reportAdvanced';details.append(summary,sourceLabel);
  const originals=$('legacyExamArea');
  const partial=$('partialHistorical')?.closest('label'),individual=$('individualReviewArea');
  // Keep explanatory copy and original selection controls, including hidden states.
@@ -24,9 +30,10 @@ export function arrangeNativeReportWorkspace(root,name){
  // The active source stays visible beside class/term; technical details are optional.
  const warning=root.querySelector('main > .warn'),short=warning?.querySelector('strong');
  if(warning&&short){const full=doc.createElement('p');full.textContent=[...warning.childNodes].filter(node=>node!==short).map(node=>node.textContent).join('').trim();warning.replaceChildren(short);warning.classList.add('report-compact-notice');details.append(full)}
- details.append($('historicalReference'),...extra,originals,...[partial,individual].filter(Boolean));
+ const errorDetail=doc.createElement('p');errorDetail.id='reportErrorDetail';errorDetail.hidden=true;
+ details.append($('historicalReference'),...extra,originals,...[partial,individual].filter(Boolean),errorDetail);
  for(const id of ['partialHistoryTable','gradeOutput']){const container=$(id);if(!container)continue;const hint=doc.createElement('p');hint.className='report-scroll-hint';hint.textContent='पूरै तालिका हेर्न बायाँ–दायाँ सार्नुहोस्।';container.before(hint);container.tabIndex=0;container.setAttribute('role','region');container.setAttribute('aria-label','Scrollable ledger table')}
- filters.after(buttons);buttons.after($('progress'),details);
+ filters.after(choices,selected,buttons);buttons.after($('progress'),details);
  const sample=$('layoutSampleArea');
  if(sample){const design=doc.createElement('details'),title=doc.createElement('summary');title.textContent='Blank Grade Sheet Design';design.append(title,sample);area.after(design)}
 }
@@ -40,6 +47,21 @@ export function mountNativeGradeReport({host,connection,member,isCurrent,navigat
  const main=document.createElement('main');main.innerHTML=view.markup;root.append(style,main);host.replaceChildren(element);
  arrangeNativeReportWorkspace(root,name);
  style.textContent+=' .report-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px} .report-tabs a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;color:#175fa9;text-decoration:none;padding:9px 12px;border:1px solid #bdd4eb;border-radius:7px;background:#fff;font-weight:650}.report-tabs a[aria-current=page]{background:#175fa9;color:white;border-color:#175fa9} .report-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end}.report-filters label{min-width:0;margin:0}.report-filters select{width:100%;box-sizing:border-box}.report-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}details{padding:10px;margin:10px 0;border:1px solid #dbe5f0;border-radius:8px}summary{color:#175eb5;cursor:pointer;font-weight:650} @media(max-width:560px){.report-filters{grid-template-columns:repeat(2,minmax(0,1fr))}  .report-source-field{grid-column:1/-1}.report-actions #load{flex:1}.report-tabs a{flex:1 1 40%;text-align:center;font-size:13px;padding:7px 8px}}';
+ style.textContent+=`@media screen{
+ main .report-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ main .report-school-context{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ main .report-simple-source{display:flex;gap:8px;margin:8px 0;align-items:stretch}
+ main .report-simple-source button{flex:1 1 0;min-width:0;margin:0;padding:7px 8px;min-height:44px;background:#fff;color:#175fa9;border-color:#bdd4eb;font-size:13px;font-weight:650}
+ main .report-simple-source button[aria-pressed=true]{background:#e6f0fc;border-color:#175fa9;color:#175fa9}
+ main #reportAdvanced .report-source-field{display:flex;max-width:100%;margin:0 0 8px}
+ main #reportAdvanced .report-source-field select{width:100%;min-width:0}
+ main #reportSourceDetail{font-size:12px;margin:5px 0;color:#405c78}
+ main .report-actions #cancel:disabled{display:none!important}
+ main .report-actions:has(#cancel:disabled) #load{grid-column:1/-1;max-width:220px!important;justify-self:start!important}
+ main #reportArea>button.academic-action-button[aria-controls=reportAdvanced]{padding:6px 12px;min-height:44px;margin:4px 0;font-size:13px}
+ main #reportArea #progress:empty,main #message:empty{display:none}
+ main #reportErrorDetail{font-size:13px;line-height:1.5}
+ }`;
  let disposed=false,dispose=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{
