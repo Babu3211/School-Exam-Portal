@@ -107,6 +107,9 @@ const dailyStyle=`@media screen{
  main details>summary{min-height:32px;cursor:pointer;color:#175e9e;font-weight:650}
  main :is(p[role=status],p[aria-live]){font-size:13px;line-height:1.5}
  main :is(p[role=status],p[aria-live]):empty{display:none}
+ main :is(p[role=status],p[aria-live]){overflow-wrap:break-word}
+ main :is(p[role=status],p[aria-live]):not(:empty){margin:6px 0}
+ main :is(.student-list-actions,.subject-list-actions,.module-actions,.diagnostic-actions,.form-actions,.workspace-actions) button{white-space:normal}
  main :is(h2,h3,h4){font-weight:700}
  @media(max-width:700px){
   main{padding:8px}
