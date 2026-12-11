@@ -7,7 +7,7 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
  const w=doc.defaultView,origin='https://emis.cehrd.gov.np';
  let pending=null,confirmed=null,closed=false;
  const flexible=options.formFirst===true;
- let loaded=null,subjectChange=null,nativeLoad=null;
+ let loaded=null,subjectChange=null,nativeLoad=null,nativeSubject=null;
  const fail=code=>{throw Error(code);};
  const visible=e=>!!e?.getBoundingClientRect().height;
  const clear=()=>{pending=confirmed=loaded=subjectChange=null;};
@@ -70,6 +70,9 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   return el?.matches?.('input[type=checkbox]')&&t&&!t.contains(el)&&!!(el.compareDocumentPosition(t)&w.Node.DOCUMENT_POSITION_FOLLOWING)&&label.trim()&&!/religious|school|section|year|term|class/i.test(label);
  };
  const onChange=e=>{
+  // Chromium generates trusted input/change events from checkbox activation.
+  // Allow only the exact synchronously activated subject after genuine Load.
+  if(flexible&&nativeSubject===e.target&&pending&&!confirmed){try{if(same(current(),pending))return;}catch{}clear();return;}
   if(flexible&&e.isTrusted&&subjectChange?.control===e.target)return;
   if(flexible&&!e.isTrusted&&pending&&!confirmed){try{if(same(current(),pending))return;}catch{}}
   clear();
@@ -122,7 +125,7 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   // A server-selected extra subject is not permission to change that subject.
   if(entries.some(x=>x.el.checked&&!expected.has(x.name)))fail('SUBJECT_RESTORE_EXTRA');
   const next=entries.find(x=>expected.has(x.name)&&!x.el.checked);
-  if(next){if(next.el.disabled)return false;next.el.click();return false;}
+  if(next){if(next.el.disabled)return false;nativeSubject=next.el;try{next.el.click();}finally{nativeSubject=null;}return false;}
   return true;
  }
  function visibleSnapshot(school){
