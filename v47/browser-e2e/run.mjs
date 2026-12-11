@@ -2665,15 +2665,10 @@ try{
       assert.equal(await view.locator('#historicalReference').isVisible(),false);
       assert.equal(await view.locator('#reportSource').isVisible(),false);
       assert.equal(await view.locator('.report-filters select:visible').count(),2);
-      assert.equal(await view.locator('#reportCurrentSource').getAttribute('aria-pressed'),'true');
+      assert.equal(await view.locator('#reportCurrentSource,#reportSavedSource').count(),0);
       assert.equal(await view.locator('#cancel').isVisible(),false);
       assert.equal(await view.locator('#progress').textContent(),'');
       assert.equal(await view.locator('#message').textContent(),'');
-      await view.locator('#reportSavedSource').click();
-      assert.equal(await view.locator('#reportSource').inputValue(),'legacy');
-      assert.equal(await view.locator('#reportSavedSource').getAttribute('aria-pressed'),'true');
-      await view.locator('#reportCurrentSource').click();
-      assert.equal(await view.locator('#reportCurrentSource').getAttribute('aria-pressed'),'true');
       assert.equal(await view.locator('#ledgerArea').isVisible(),false);
       assert.equal(await view.locator('.report-compact-notice').isVisible(),true);
       assert.equal(await view.locator('.report-tabs a[aria-current="page"]').getAttribute('href'),'./'+route+'.html');
@@ -2687,11 +2682,11 @@ try{
         await page.setViewportSize({width,height:812});
         const layout=await view.evaluate(el=>{
          const r=el.shadowRoot,rect=e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,right:b.right}},$=id=>r.getElementById(id);
-         return {tabs:[...r.querySelectorAll('.report-tabs a')].map(rect),actions:[$('reportCurrentSource'),$('reportSavedSource')].map(rect),filters:[$('schoolClass'),$('term')].map(rect),source:rect($('reportSource')),load:rect($('load')),cancel:rect($('cancel')),scope:rect($('reportArea')),pageFits:document.documentElement.scrollWidth<=innerWidth+2};
+         return {tabs:[...r.querySelectorAll('.report-tabs a')].map(rect),filters:[$('schoolClass'),$('term')].map(rect),source:rect($('reportSource')),load:rect($('load')),cancel:rect($('cancel')),scope:rect($('reportArea')),pageFits:document.documentElement.scrollWidth<=innerWidth+2};
         });
         const pair=(a,b)=>Math.abs(a.y-b.y)<2&&Math.abs(a.w-b.w)<2&&Math.abs(a.h-b.h)<2&&b.x-a.right>=6;
-        assert.ok(pair(...layout.tabs.slice(0,2))&&pair(...layout.tabs.slice(2))&&pair(...layout.actions),route+' '+width+' '+JSON.stringify(layout));
-        assert.ok(layout.tabs.concat(layout.actions).every(b=>b.h>=44&&b.right<=width+1),route+' touch targets '+width);
+        assert.ok(pair(...layout.tabs.slice(0,2))&&pair(...layout.tabs.slice(2)),route+' '+width+' '+JSON.stringify(layout));
+        assert.ok(layout.tabs.every(b=>b.h>=44&&b.right<=width+1),route+' touch targets '+width);
         assert.ok(pair(...layout.filters)&&layout.source.w===0&&layout.cancel.w===0&&layout.load.h>=44&&layout.load.right<=layout.scope.right+1&&layout.pageFits,route+' filters '+width+' '+JSON.stringify(layout));
        }
       }finally{if(reportViewport)await page.setViewportSize(reportViewport)}
@@ -2711,7 +2706,7 @@ try{
        await view.locator('button.academic-action-button').filter({hasText:'More Options'}).click();
        assert.equal(await view.locator('#historicalReference').isVisible(),true);
        assert.equal(await view.locator('#reportSource').isVisible(),true);
-       await view.locator('#reportSavedSource').click();
+       await view.locator('#reportSource').selectOption('legacy');
        assert.equal(await view.locator('#partialHistorical').isEnabled(),true);
        await view.locator('#partialHistorical').check();
        await view.locator('#load').click();
