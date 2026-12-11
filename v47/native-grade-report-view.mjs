@@ -10,16 +10,11 @@ export function arrangeNativeReportWorkspace(root,name){
  buttons.append($('load'),$('cancel'));
  $('load').textContent=name==='grade-sheet'?'View Grade Sheet':'View Ledger';
  $('load').title='Read-only review; official publication is disabled';
- $('historicalReference').textContent='View Saved V46 Marks';
+ $('historicalReference').textContent='View Previous Marks';
  const select=$('reportSource'),sourceLabel=select.closest('label');
  sourceLabel.classList.add('report-source-field');
- const choices=doc.createElement('div');choices.className='report-simple-source';choices.setAttribute('role','group');choices.setAttribute('aria-label','Marks source');
- for(const [id,label] of [['reportCurrentSource','Current Marks'],['reportSavedSource','Saved V46 Marks']]){
-  const button=doc.createElement('button');button.id=id;button.type='button';button.textContent=label;button.setAttribute('aria-pressed','false');button.disabled=true;choices.append(button);
- }
- const selected=doc.createElement('p');selected.id='reportSourceDetail';selected.hidden=true;selected.setAttribute('role','status');
  $('verifiedLabel').classList.add('report-school-context');
- const labels={legacy:'Saved V46 Marks',draft:'V47 Draft — IEMIS reference',configuredDraft:'V47 Saved Draft (Admin)',configuredGradeDraft:'V47 Saved Draft (Admin)',reviewedDraft:'Reviewed Draft (Admin)',configuredCommitted:'V47 Committed Marks',configuredGradeCommitted:'V47 Committed Grades',sparkCommitted:'V47 Committed — Free Plan',committed:'V47 Committed — Server API'};
+ const labels={legacy:'Previous saved marks',draft:'IEMIS reference draft',configuredDraft:'Saved marks (private)',configuredGradeDraft:'Saved marks (private)',reviewedDraft:'Reviewed marks (private)',configuredCommitted:'Published marks',configuredGradeCommitted:'Published grades',sparkCommitted:'Published reference',committed:'Published server reference'};
  for(const option of select.options)if(labels[option.value])option.textContent=labels[option.value];
  const details=doc.createElement('details'),summary=doc.createElement('summary');
  summary.textContent='More Options';details.id='reportAdvanced';details.append(summary,sourceLabel);
@@ -33,7 +28,7 @@ export function arrangeNativeReportWorkspace(root,name){
  const errorDetail=doc.createElement('p');errorDetail.id='reportErrorDetail';errorDetail.hidden=true;
  details.append($('historicalReference'),...extra,originals,...[partial,individual].filter(Boolean),errorDetail);
  for(const id of ['partialHistoryTable','gradeOutput']){const container=$(id);if(!container)continue;const hint=doc.createElement('p');hint.className='report-scroll-hint';hint.textContent='पूरै तालिका हेर्न बायाँ–दायाँ सार्नुहोस्।';container.before(hint);container.tabIndex=0;container.setAttribute('role','region');container.setAttribute('aria-label','Scrollable ledger table')}
- filters.after(choices,selected,buttons);buttons.after($('progress'),details);
+ filters.after(buttons);buttons.after($('progress'),details);
  const sample=$('layoutSampleArea');
  if(sample){const design=doc.createElement('details'),title=doc.createElement('summary');title.textContent='Blank Grade Sheet Design';design.append(title,sample);area.after(design)}
 }
@@ -50,12 +45,8 @@ export function mountNativeGradeReport({host,connection,member,isCurrent,navigat
  style.textContent+=`@media screen{
  main .report-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  main .report-school-context{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
- main .report-simple-source{display:flex;gap:8px;margin:8px 0;align-items:stretch}
- main .report-simple-source button{flex:1 1 0;min-width:0;margin:0;padding:7px 8px;min-height:44px;background:#fff;color:#175fa9;border-color:#bdd4eb;font-size:13px;font-weight:650}
- main .report-simple-source button[aria-pressed=true]{background:#e6f0fc;border-color:#175fa9;color:#175fa9}
  main #reportAdvanced .report-source-field{display:flex;max-width:100%;margin:0 0 8px}
  main #reportAdvanced .report-source-field select{width:100%;min-width:0}
- main #reportSourceDetail{font-size:12px;margin:5px 0;color:#405c78}
  main .report-actions #cancel:disabled{display:none!important}
  main .report-actions:has(#cancel:disabled) #load{grid-column:1/-1;max-width:220px!important;justify-self:start!important}
  main #reportArea>button.academic-action-button[aria-controls=reportAdvanced]{padding:6px 12px;min-height:44px;margin:4px 0;font-size:13px}
