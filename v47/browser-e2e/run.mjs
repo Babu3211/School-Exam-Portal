@@ -127,6 +127,16 @@ try{
    assert.equal(await page.locator('#dashboardPassword').isVisible(),true);
    assert.equal(await page.locator('#dashboardLogin').isDisabled(),true);
    assert.equal(await page.locator('#dashboardLogin').textContent(),'Connecting…');
+   assert.equal(await page.locator('.login-module-scope').count(),0);
+   assert.equal(await page.locator('#dashboardLogin').evaluate(el=>Boolean(el.compareDocumentPosition(document.getElementById('installBanner'))&Node.DOCUMENT_POSITION_FOLLOWING)),true);
+   for(const width of [320,375,390,430]){
+    await page.setViewportSize({width,height:740});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    assert.ok((await page.locator('#dashboardEmail').boundingBox()).height>=44);
+    assert.ok((await page.locator('#dashboardLogin').boundingBox()).height>=44);
+    assert.equal(await page.locator('#dashboardEmail').evaluate(el=>getComputedStyle(el).fontSize),'16px');
+   }
+   await page.setViewportSize({width:390,height:740});
    assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
    await page.locator('#dashboardSchool').fill(schools[0].sid);
    await page.locator('#dashboardEmail').fill(email('alpha-admin'));
