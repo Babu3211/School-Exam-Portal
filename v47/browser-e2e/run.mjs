@@ -116,7 +116,7 @@ try{
  // prove that the static form is already usable, without allowing submit.
  {
   const {context,page,errors}=await newSession();
-  const optionalModules=new Set(['admin-system-test.mjs','role-acceptance-test.mjs','dashboard-work-progress.mjs']);
+  const optionalModules=new Set(['admin-system-test.mjs','role-acceptance-test.mjs','dashboard-work-progress.mjs','native-raw-diagnostics-view.mjs','native-school-archive-view.mjs']);
   const optionalRequests=[];page.on('request',request=>{const url=new URL(request.url());const name=url.pathname.split('/').pop();if(url.origin===origin&&optionalModules.has(name))optionalRequests.push(name);});
   let releaseModule,releaseAuth;
   const moduleGate=new Promise(resolve=>{releaseModule=resolve});
