@@ -33,7 +33,12 @@ for(const [cls,count] of [['3',1],['3',3],['6',9],['6',14]]){
   const table=marks.ledgerTableFor(mode);
   assert.deepEqual(new Set(table.groups.slice(1).map(g=>g.label)),new Set(subjects.map(s=>s.name)));
   assert.equal(table.groups.length,count+1);assert.equal(table.rows[0].length,table.headers.length);
-  assert.ok(marks.ledgerExcelFor(mode).length>0);
+  const workbook=marks.ledgerExcelFor(mode);
+  assert.ok(workbook instanceof Blob&&workbook.size>0);
+  const bytes=new Uint8Array(await workbook.arrayBuffer());
+  assert.deepEqual(Array.from(bytes.slice(0,4)),[80,75,3,4],'Excel must be a ZIP workbook');
+  const xml=new TextDecoder().decode(bytes);
+  for(const sub of subjects)assert.ok(xml.includes(sub.name+' — '),'Excel must include '+sub.name);
  }
  const grade=prepareConfiguredGradeReview(input);
  assert.equal(grade.subjectCount,count);
