@@ -19,10 +19,11 @@ public final class SmssIemisBrowserPlugin extends Plugin {
         final String token=UUID.randomUUID().toString(),sessionId,school;
         final JSONObject handoff;
         final WeakReference<WebView> portal;
-        FillRequest(WebView view,JSONObject h,String id)throws Exception {
+        FillRequest(WebView view,JSONObject h,String id)throws Exception {this(view,h,id,false);}
+        FillRequest(WebView view,JSONObject h,String id,boolean selectedYear)throws Exception {
             portal=new WeakReference<>(view);handoff=h;sessionId=id;
             JSONObject context=h.getJSONObject("request").getJSONObject("context");school=context.getString("schoolCode");
-            if(!school.matches("[0-9]{5,20}")||!"2083".equals(context.getString("year"))||!"marks".equals(h.getJSONObject("request").getString("mode"))||id.length()>200||id.isEmpty()||h.toString().length()>48000)throw new IllegalArgumentException();
+            if(!school.matches("[0-9]{5,20}")||!(selectedYear?context.getString("year").matches("(?:20|21)[0-9]{2}"):"2083".equals(context.getString("year")))||!"marks".equals(h.getJSONObject("request").getString("mode"))||id.length()>200||id.isEmpty()||h.toString().length()>48000)throw new IllegalArgumentException();
         }
     }
     static final class WorkspaceRequest {
@@ -47,7 +48,7 @@ public final class SmssIemisBrowserPlugin extends Plugin {
     @PluginMethod public void openMarksWorkspace(PluginCall call){
         getActivity().runOnUiThread(()->{
             WebView portal=getBridge().getWebView();
-            if(portal==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())||pendingWorkspace!=null||pending!=null||!"2083".equals(call.getString("year"))){call.reject("Verified portal and school required");return;}
+            if(portal==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())||pendingWorkspace!=null||pending!=null||!(Boolean.TRUE.equals(call.getBoolean("formFirst",false))?String.valueOf(call.getString("year")).matches("(?:20|21)[0-9]{2}"):"2083".equals(call.getString("year")))){call.reject("Verified portal and school required");return;}
             try{
                 pendingWorkspace=new WorkspaceRequest(portal,call.getString("sessionId"),call.getString("schoolCode"),call.getString("className"),call.getString("term"),Boolean.TRUE.equals(call.getBoolean("overwrite",false)),Boolean.TRUE.equals(call.getBoolean("formFirst",false)));
                 Intent intent=new Intent(getActivity(),IemisBrowserActivity.class);
