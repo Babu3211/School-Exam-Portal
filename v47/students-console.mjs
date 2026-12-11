@@ -100,15 +100,46 @@ $('saveStudentEdit').onclick=async()=>{
 };
 
 
-$('createStudent').onclick=async()=>{if(savingStudent)return;try{if(actor?.role!=='school_admin'||auth?.currentUser?.uid!==actor.uid||actor.schoolId!==schoolId)throw new Error('School Admin sign-in required');const button=$('createStudent');savingStudent=true;button.disabled=true;workspace.classFilter.disabled=true;$('logout').disabled=true;$('login').disabled=true;try{const selectedActor=actor,selectedSchool=schoolId,uid=auth.currentUser.uid;const freshSession=await verifySchoolSession({schoolId:selectedSchool,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});if(!active()||freshSession.role!=='school_admin'||actor!==selectedActor||schoolId!==selectedSchool||auth.currentUser?.uid!==uid)throw new Error('School Admin permission changed before save');const klass=$('newClass').value,selected=Object.fromEntries([...electiveInputs].map(([key,input])=>[key,input.value]));let electives={};
-if(['9','10'].includes(klass)){
- if(!electiveScope||electiveScope.klass!==klass||electiveScope.member!==selectedActor||electiveScope.sid!==selectedSchool)throw Error('पहिले Subject Settings बाट ऐच्छिक विषय सूची लोड गर्नुहोस्।');
- const assertCurrent=()=>{if(!active()||actor!==selectedActor||schoolId!==selectedSchool||auth.currentUser?.uid!==uid||$('newClass').value!==klass)throw Error('School or class changed')};
- const currentRows=await readSchoolSubjectCatalog({db,api,actor:selectedActor,schoolId:selectedSchool,schoolClass:klass,assertCurrent});assertCurrent();
- electives=validateElectiveChoices(klass,electiveOptionsForClass(klass,currentRows),selected);
-}
-const result=await createSchoolStudent({db,api,auth,actor,schoolId,input:{name:$('newName').value,class:klass,rollNo:$('newRoll').value,...Object.fromEntries([...root.querySelectorAll('[data-student-field]')].map(input=>[input.dataset.studentField,input.value])),...electives}});for(const select of electiveInputs.values())select.value='';$('newName').value='';$('newRoll').value='';for(const input of root.querySelectorAll('[data-student-field]'))input.value='';workspace.classFilter.value=klass;workspace.show('list',actor.role);loadEpoch++;loading=false;cursor=null;records=[];await load(true);status('विद्यार्थी विवरण सुरक्षित भयो: '+result.id)}finally{savingStudent=false;button.disabled=false;workspace.classFilter.disabled=false;$('logout').disabled=false;$('login').disabled=false}}catch(e){status('विद्यार्थी विवरण सुरक्षित भएन: '+neError(e))}};
-
+$('createStudent').onclick=async()=>{
+ if(!active()||savingStudent||actor?.role!=='school_admin'||auth?.currentUser?.uid!==actor.uid||actor.schoolId!==schoolId)return;
+ const member=actor,sid=schoolId,uid=member.uid,epoch=loadEpoch,klass=$('newClass').value;
+ const input={name:$('newName').value,class:klass,rollNo:$('newRoll').value,...Object.fromEntries([...root.querySelectorAll('[data-student-field]')].map(field=>[field.dataset.studentField,field.value]))};
+ const selected=Object.fromEntries([...electiveInputs].map(([key,field])=>[key,field.value]));
+ const assertCurrent=()=>{if(!active()||actor!==member||schoolId!==sid||auth.currentUser?.uid!==uid||loadEpoch!==epoch||$('newClass').value!==klass)throw Error('School or class changed')};
+ const locks=[...$('createArea').querySelectorAll('input,select,button'),workspace.classFilter,$('logout'),$('login'),$('refresh'),$('next')];
+ const previous=new Map(locks.map(field=>[field,field.disabled]));
+ let reopenList=false,created=false;
+ savingStudent=true;for(const field of locks)field.disabled=true;
+ status('विद्यार्थी विवरण सुरक्षित हुँदैछ…');
+ try{
+  const session=await verifySchoolSession({schoolId:sid,uid,readDocument:async path=>{assertCurrent();const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));assertCurrent();return snap.exists()?snap.data():null;}});
+  assertCurrent();if(session.role!=='school_admin')throw Error('School Admin permission changed before save');
+  let electives={};
+  if(['9','10'].includes(klass)){
+   if(!electiveScope||electiveScope.klass!==klass||electiveScope.member!==member||electiveScope.sid!==sid)throw Error('पहिले Subject Settings बाट ऐच्छिक विषय सूची लोड गर्नुहोस्।');
+   const currentRows=await readSchoolSubjectCatalog({db,api,actor:member,schoolId:sid,schoolClass:klass,assertCurrent});assertCurrent();
+   electives=validateElectiveChoices(klass,electiveOptionsForClass(klass,currentRows),selected);
+  }
+  assertCurrent();
+  const result=await createSchoolStudent({db,api,auth,actor:member,schoolId:sid,input:{...input,...electives}});
+  created=true;assertCurrent();
+  for(const select of electiveInputs.values())select.value='';
+  $('newName').value='';$('newRoll').value='';for(const field of root.querySelectorAll('[data-student-field]'))field.value='';
+  workspace.classFilter.value=klass;workspace.show('loading',member.role);reopenList=true;
+  $('students').replaceChildren();$('count').textContent='विद्यार्थी लोड हुँदैछन्…';
+  loadEpoch++;loading=false;cursor=null;records=[];const refreshed=await load(true);
+  if(!active()||actor!==member||schoolId!==sid||auth.currentUser?.uid!==uid||loadEpoch!==epoch+1)return;
+  status(refreshed===true?'विद्यार्थी विवरण सुरक्षित भयो।':'विद्यार्थी विवरण सुरक्षित भयो, तर सूची पुनः लोड भएन। Refresh गर्नुहोस्।');
+ }catch(e){if(active()&&actor===member&&schoolId===sid)status(created?'विद्यार्थी सुरक्षित भएको छ। सूची Refresh गरी जाँच्नुहोस्।':'विद्यार्थी विवरण सुरक्षित भएन: '+neError(e))}
+ finally{
+  savingStudent=false;
+  if(active()&&actor===member&&schoolId===sid&&auth.currentUser?.uid===uid){
+   for(const [field,disabled] of previous)field.disabled=disabled;
+   $('next').disabled=!hasMore;
+   if(reopenList&&loadEpoch===epoch+1)workspace.show('list',member.role);
+  }
+ }
+};
 
 $('previewImport').onclick=async()=>{
  const request=++previewRequest;
@@ -214,6 +245,8 @@ $('exportAllExcel').onclick=async()=>{
 
 // Automatically resume a dashboard-selected school; authorization is rechecked on this page.
 if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
-return ()=>{if(disposed)return;resetElectives();disposed=true;loadEpoch++;previewRequest++;actor=null;store=null;records=[];schoolId=null;editStudent=null;unsubscribe?.();};
+const dispose=()=>{if(disposed)return;resetElectives();disposed=true;loadEpoch++;previewRequest++;actor=null;store=null;records=[];schoolId=null;editStudent=null;unsubscribe?.();};
+dispose.mayLeave=()=>{if(!active()||!savingStudent)return true;status('विद्यार्थी विवरण सुरक्षित गर्ने प्रक्रिया पूरा भएपछि अर्को Menu खोल्नुहोस्।');return false;};
+return dispose;
 }
 if(location.pathname.endsWith('/students.html'))mountStudents();
