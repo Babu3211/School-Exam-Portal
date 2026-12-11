@@ -6,9 +6,9 @@ nav{padding:8px 16px 6px}.tool-row{display:flex;align-items:flex-end;gap:12px;fl
 button,select,output{font:600 12px "Segoe UI",system-ui,sans-serif;min-height:32px;border-radius:6px;white-space:nowrap}button{background:linear-gradient(180deg,#1675e5 0%,#0756b8 53%,#06469d 100%);border:1px solid #064b9e;color:#fff;padding:6px 10px;cursor:pointer;font-weight:750;box-shadow:inset 0 1px 0 #ffffff36,0 2px 4px #073a7a25;transition:background .12s,box-shadow .12s,transform .12s}
 button.secondary,#sample,#blankSample,#upload,#clear{background:linear-gradient(180deg,#2477db,#0c4da3);border-color:#104c99;color:#fff}
 #fill{background:linear-gradient(180deg,#0969e2,#003b91);border-color:#003b91;color:#fff;font-weight:800;padding-left:17px;padding-right:17px}
-button:hover:not(:disabled){background:linear-gradient(180deg,#135fca,#033980);box-shadow:inset 0 1px 0 #ffffff30,0 3px 7px #063a8040}
+button:hover:not(:disabled),button.secondary:hover:not(:disabled),#sample:hover:not(:disabled),#blankSample:hover:not(:disabled),#upload:hover:not(:disabled),#clear:hover:not(:disabled),#fill:hover:not(:disabled){background:linear-gradient(180deg,#135fca,#033980);box-shadow:inset 0 1px 0 #ffffff30,0 3px 7px #063a8040}
 button:active:not(:disabled){transform:translateY(1px);box-shadow:inset 0 2px 4px #002d7550}
-button:disabled{background:#6486b1;color:#fff;border-color:#6486b1;box-shadow:none;opacity:.72;cursor:default}
+button:disabled,button.secondary:disabled,#sample:disabled,#blankSample:disabled,#upload:disabled,#clear:disabled,#fill:disabled{background:#6486b1;color:#fff;border-color:#6486b1;box-shadow:none;opacity:.72;cursor:default}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #91c9ff;outline-offset:2px}
 #clear{border-style:dashed}#clear:disabled{border-style:solid}
 
@@ -24,4 +24,4 @@ main{height:calc(100vh - var(--chrome-height));padding:14px 18px 8px;display:fle
 .grid tbody tr:nth-child(even) td:nth-child(-n+2){background:#f7faff}
 .grid tbody tr:hover td:nth-child(-n+2){background:#eaf3ff}
 .grid th:nth-child(-n+2){z-index:3;background:#cde3ff}
-@media(max-width:650px){.grid th:nth-child(2),.grid td:nth-child(2){position:static;box-shadow:none}}
+@media(max-width:650px){.grid th:nth-child(2){left:auto;z-index:2;box-shadow:none}.grid td:nth-child(2){position:static;box-shadow:none}}
