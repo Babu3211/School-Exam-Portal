@@ -54,40 +54,7 @@ public final class IemisBrowserActivity extends Activity {
     private Button previousPage,nextPage;
     private boolean direct(){return workspace!=null&&workspace.formFirst;}
     boolean matchesWorkspace(SmssIemisBrowserPlugin.WorkspaceRequest next){return direct()&&next.formFirst&&workspace.portal.get()!=null&&workspace.portal.get()==next.portal.get()&&workspace.sessionId.equals(next.sessionId)&&workspace.school.equals(next.school);}
-    private boolean trainingRecording=false;
-    private static final String IMPORTER_TITLE="SMSS • IEMIS Importer   |   V1.0.132";
-    private void stopTrainingRecording(){
-        trainingRecording=false;
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        if(brandHeader!=null)brandHeader.setText(IMPORTER_TITLE+" · Record");
-    }
-    private boolean trainingRoute(ConnectorBrowser.Snapshot snap){
-        if(snap==null||!snap.ready||!ConnectorBrowser.allowed(ConnectorBrowser.Site.IEMIS,snap.url))return false;
-        String path=android.net.Uri.parse(snap.url).getPath();
-        return "/result-processing/result-entry".equals(path)||"/student-records/student-attendance".equals(path);
-    }
-    private void toggleTrainingRecording(){
-        if(trainingRecording){stopTrainingRecording();return;}
-        if(!direct()||paused||!workspaceAuthorized||workspaceBusy||browser==null||workspaceGrid==null||!workspaceGrid.optBoolean("loadVerified",false)||!trainingRoute(browser.snapshot())){
-            if(screenNotice!=null)screenNotice.setText("For training recording, log in and Read a verified IEMIS form first.");
-            return;
-        }
-        new AlertDialog.Builder(this).setTitle("Training screen recording")
-            .setMessage("Use demonstration data only. Recording can expose visible student names, identifiers and marks. Do not record passwords or publish real student data. Recording permission ends on navigation or leaving this app. Start your phone recorder before enabling this mode.")
-            .setNegativeButton("Cancel",null).setPositiveButton("Enable recording",(d,w)->{
-                if(paused||!workspaceAuthorized||workspaceBusy||browser==null||workspaceGrid==null||!workspaceGrid.optBoolean("loadVerified",false))return;
-                ConnectorBrowser.Snapshot before=browser.snapshot();
-                if(!trainingRoute(before))return;
-                browser.view().evaluateJavascript("(function(){return location.origin==='https://emis.cehrd.gov.np'&&window.top===window&&!Array.from(document.querySelectorAll('input[type=password]')).some(e=>e.getBoundingClientRect().height>0)})()",raw->{
-                    if(paused||!workspaceAuthorized||workspaceBusy||browser==null||!"true".equals(raw)||workspaceGrid==null||!workspaceGrid.optBoolean("loadVerified",false))return;
-                    ConnectorBrowser.Snapshot after=browser.snapshot();
-                    if(!trainingRoute(after)||before.generation!=after.generation||!before.url.equals(after.url))return;
-                    trainingRecording=true;
-                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
-                    brandHeader.setText(IMPORTER_TITLE+" · REC ON");
-                });
-            }).show();
-    }
+    private static final String IMPORTER_TITLE="SMSS • IEMIS Importer   |   V1.0.133";
     private void returnToPortal(){
         if(!direct()){if(filled)setResult(RESULT_OK);finish();return;}
         if(manualMode&&!drafts.isEmpty()){if(screenNotice!=null)screenNotice.setText("Apply or Cancel Edit before leaving.");return;}
@@ -567,7 +534,7 @@ public final class IemisBrowserActivity extends Activity {
         notice.setText("Official IEMIS • Login manually • Automatic Fetch / Fill unavailable");
         screenNotice=notice;
         if(direct()){
-            brandHeader=new TextView(this);brandHeader.setText(IMPORTER_TITLE+" · Record");brandHeader.setContentDescription("Toggle training recording");brandHeader.setOnClickListener(v->toggleTrainingRecording());brandHeader.setTextSize(10);brandHeader.setSingleLine(true);brandHeader.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brandHeader.setTextColor(0xffffffff);brandHeader.setPadding(dp(5),dp(1),dp(5),dp(1));brandHeader.setBackground(themeShape(0xff124f94,0xff2275c6,7));layout.addView(brandHeader,new LinearLayout.LayoutParams(-1,-2));getWindow().setStatusBarColor(0xff124f94);
+            brandHeader=new TextView(this);brandHeader.setText(IMPORTER_TITLE);brandHeader.setTextSize(10);brandHeader.setSingleLine(true);brandHeader.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brandHeader.setTextColor(0xffffffff);brandHeader.setPadding(dp(5),dp(1),dp(5),dp(1));brandHeader.setBackground(themeShape(0xff124f94,0xff2275c6,7));layout.addView(brandHeader,new LinearLayout.LayoutParams(-1,-2));getWindow().setStatusBarColor(0xff124f94);
         }
         LinearLayout topBar=new LinearLayout(this);
         if(direct()){
@@ -702,7 +669,7 @@ public final class IemisBrowserActivity extends Activity {
             });
         }
         browser = new ConnectorBrowser(this, ConnectorBrowser.Site.IEMIS);
-        if(direct()){browser.enableFormFirst();browser.setRecordingNavigationGuard(this::stopTrainingRecording);SmssIemisBrowserPlugin.rememberWorkspace(this);}
+        if(direct()){browser.enableFormFirst();SmssIemisBrowserPlugin.rememberWorkspace(this);}
         android.widget.FrameLayout stage=new android.widget.FrameLayout(this);
         stage.addView(browser.view(),new android.widget.FrameLayout.LayoutParams(-1,-1));
         layout.addView(stage,new LinearLayout.LayoutParams(-1,0,1));
@@ -893,19 +860,22 @@ public final class IemisBrowserActivity extends Activity {
             refreshCall=null;
             if(paused||isFinishing()||isDestroyed())return;
             if(error!=null||value==null||!value.optBoolean("allowed")){finish();return;}
-            workspaceAuthorized=true;browser.view().setVisibility(View.VISIBLE);
+            workspaceAuthorized=true;
+            // Allow ordinary Android screen recording in the owner-authorized foreground workspace.
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            browser.view().setVisibility(View.VISIBLE);
             if(workspaceRead!=null)workspaceRead.setEnabled(true);
             if(workspaceRecovery!=null)workspaceRecovery.setEnabled(true);
             browser.observeOfficialForm();
         });
     }
     @Override protected void onPause() {
-        stopTrainingRecording();paused=true;closeFillProgress();closeExcelCodec();if(!excelPickerActive){pendingExcelBytes=null;exportExcelBytes=null;}workspaceAuthorized=false;clearWorkspaceReview();if(refreshCall!=null){refreshCall.cancel();refreshCall=null;}
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);paused=true;closeFillProgress();closeExcelCodec();if(!excelPickerActive){pendingExcelBytes=null;exportExcelBytes=null;}workspaceAuthorized=false;clearWorkspaceReview();if(refreshCall!=null){refreshCall.cancel();refreshCall=null;}
         if (browser != null) {if(direct())browser.view().setVisibility(View.INVISIBLE);browser.suspend();}
         super.onPause();
     }
     @Override protected void onDestroy() {
-        stopTrainingRecording();closeFillProgress();closeExcelCodec();pendingExcelBytes=null;exportExcelBytes=null;SmssIemisBrowserPlugin.forgetWorkspace(this);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);closeFillProgress();closeExcelCodec();pendingExcelBytes=null;exportExcelBytes=null;SmssIemisBrowserPlugin.forgetWorkspace(this);
         if (browser != null) { browser.destroy(); browser = null; }
         super.onDestroy();
     }
