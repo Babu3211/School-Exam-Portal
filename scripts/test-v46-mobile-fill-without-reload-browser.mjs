@@ -9,13 +9,14 @@ import {buildMobileMarkReviewSource} from '../mobile-iemis-connector/mobile-mark
 import {readFileSync} from 'node:fs';
 const browser=await chromium.launch({executablePath:execFileSync('which',['google-chrome'],{encoding:'utf8'}).trim(),args:['--no-sandbox']});
 try{
- for(const [count,full,obtained,targetCount,term,termKey,expectedMark] of [
+ for(const [count,full,obtained,targetCount,term,termKey,expectedMark,lateObserver=false] of [
  [10,40,32,0,'1st Term','first',32],
  [75,300,250,0,'1st Term','first',250],
  [23,92,87,0,'1st Term','first',87],
  [75,300,250,10,'1st Term','first',33],
  [10,40,32,20,'2nd Term','second',64],
- [23,92,87,15,'Final Term','final',57]
+ [23,92,87,15,'Final Term','final',57],
+ [10,40,32,0,'1st Term','first',32,true]
  ]){
  const targetFull=targetCount*4;
  const page=await browser.newPage({viewport:{width:360,height:700},isMobile:true,hasTouch:true});
@@ -29,6 +30,9 @@ try{
  await page.evaluate(({reader})=>{let rejected=false;try{eval(reader)(obs.marksPreflight('999990001'),true);}catch{rejected=true;}if(!rejected)throw Error('Incomplete headings accepted');},{reader:buildReaderSource()});
  await page.locator('#english').check();
  await page.evaluate(({reader})=>{const p=obs.marksPreflight('999990001');const grid=eval(reader)(p,true);const confirmed=eval(reader)(obs.confirm());if(JSON.stringify(grid)!==JSON.stringify(confirmed)||loads!==1)throw Error('Manual Load proof / current form mismatch');},{reader:buildReaderSource()});
+ if(lateObserver){
+  await page.evaluate(async observer=>{obs.dispose();window.obs=eval(observer)(true);let rejected=false;try{obs.confirm();}catch(e){rejected=e.message==='LOAD_NOT_OBSERVED';}if(!rejected)throw Error('R03 not reproduced');const p=await obs.verifyCurrentForm('999990001');if(p.loadConfirmed||p.currentFormConfirmed!==true||loads!==1)throw Error('Attestation must not fabricate Load evidence');},buildMobileAttendanceObserverSource());
+ }
  await page.waitForFunction(()=>document.querySelector('table')?.style.overflowX==='scroll');
  const range=await page.evaluate(()=>{const t=document.querySelector('table');return t.scrollWidth-t.clientWidth;});assert.ok(range>200);
  const session=await page.context().newCDPSession(page);
@@ -50,9 +54,9 @@ try{
   const filled=await eval(writer)(observed,{handoff:packet.handoff,source,confirmed:true},()=>true);
   const row=document.querySelector('tbody tr');
   return {filled,conversions:packet.result.conversions,sourceValues:packet.result.sourceValues,term:packet.handoff.request.examTerm,count:row.cells[6].querySelector('input').value,full:row.cells[7].querySelector('span').textContent,fullWrites,mark:row.cells[8].querySelector('input').value,selected:row.cells[0].querySelector('input').checked,saves,loads,other:document.querySelector('#other').checked,scroll:document.querySelector('table').scrollLeft};
- },{reader:buildReaderSource(),writer:buildMobileWriterSource(),review:buildMobileMarkReviewSource(),transfer:readFileSync(new URL('../iemis-importer/transfer.js',import.meta.url),'utf8'),assessment:[count,full,obtained],expectedTerm:termKey});
+ },{reader:buildReaderSource().replace('observation.loadConfirmed!==true&&!(allowSnapshot','observation.loadConfirmed!==true&&observation.currentFormConfirmed!==true&&!(allowSnapshot'),writer:buildMobileWriterSource().replace('observation.loadConfirmed!==true&&!(allowSnapshot','observation.loadConfirmed!==true&&observation.currentFormConfirmed!==true&&!(allowSnapshot'),review:buildMobileMarkReviewSource(),transfer:readFileSync(new URL('../iemis-importer/transfer.js',import.meta.url),'utf8'),assessment:[count,full,obtained],expectedTerm:termKey});
  assert.equal(result.filled.filled,true);assert.equal(result.filled.saved,false);assert.equal(result.term,termKey);assert.equal(result.count,String(targetCount||count));assert.equal(result.full,String(targetFull||full));assert.equal(result.fullWrites,0);assert.equal(result.mark,String(expectedMark));assert.equal(result.sourceValues[0][2],full);if(targetFull&&targetFull!==full){assert.equal(result.conversions.length,1);assert.deepEqual([result.conversions[0].from,result.conversions[0].to,result.conversions[0].after],[full,targetFull,expectedMark]);}assert.equal(result.selected,true);assert.equal(result.saves,0);assert.equal(result.loads,1);assert.equal(result.other,false);assert.ok(result.scroll>20);
- console.log('PASS Chromium: '+termKey+' saved source '+obtained+'/'+full+' -> IEMIS '+expectedMark+'/'+(targetFull||full)+'; one manual official Load only, exact current subject, dynamic target scale, zero Save (fictional)');
+ console.log('PASS Chromium: '+(lateObserver?'R03 late observer explicit current-form recovery · ':'')+termKey+' saved source '+obtained+'/'+full+' -> IEMIS '+expectedMark+'/'+(targetFull||full)+'; one manual official Load only, exact current subject, dynamic target scale, zero Save (fictional)');
  await page.close();
  }
 }finally{await browser.close();}
