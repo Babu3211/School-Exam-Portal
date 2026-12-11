@@ -65,3 +65,16 @@ for(const route of NATIVE_ACADEMIC_ROUTES.filter(r=>r!=='question-paper')){
 }
 for(const route of ['question-paper','accounting','salary-setup-preview','admin'])assert.equal(academicButtonAlignmentStyle(route),'');
 console.log('PASS 22 native academic button-alignment scopes, screen-only, finance and question papers excluded');
+
+for(const route of NATIVE_ACADEMIC_ROUTES.filter(r=>r!=='question-paper')){
+ const css=academicButtonAlignmentStyle(route);
+ assert.match(css,/flex:0 1 auto!important;width:auto!important/);
+ assert.match(css,/\.marks-grid-tools/);
+ assert.match(css,/justify-content:flex-start/);
+}
+const marksView=readFileSync(new URL('./native-marks-entry-view.mjs',import.meta.url),'utf8');
+assert.match(marksView,/excelRow\.prepend\(load\);excelRow\.after\(search\)/);
+assert.match(marksView,/footer\.append\(\$\('v46GridSave'\),\$\('v46GridReview'\)\)/);
+assert.doesNotMatch(marksView,/\.marks-excel>button\{flex:1/);
+assert.doesNotMatch(marksView,/\.marks-entry-mode button\{flex:1/);
+console.log('PASS compact academic action styles and original Marks Entry control grouping');
