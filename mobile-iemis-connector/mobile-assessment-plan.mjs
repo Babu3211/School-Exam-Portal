@@ -12,7 +12,8 @@ export function mobileAssessmentPlan(T,source,target,overwrite,options){
  const falseFlag=v=>v===false||/^(false|no|0)$/i.test(String(v));
  const empty=v=>v===null||v===undefined||String(v).trim()==='';
  const cells=target.cells.map(row=>row.map(c=>({...c})));
- const defaultCells=new Set();
+ const defaultCells=new Set(),converted=[],adjusted=source.rows.map(r=>[...r]);
+ const adjustedById=new Map(adjusted.map(r=>[T.clean(r[2]),r]));
  for(let r=0;r<target.rows.length;r++){
   const row=target.rows[r],saved=sourceRows.get(T.clean(row[2]));if(!saved)continue;
   for(const group of bySubject.values()){
@@ -23,6 +24,23 @@ export function mobileAssessmentPlan(T,source,target,overwrite,options){
    if(n===null||fm===null)continue;
    if(!Number.isInteger(n)||n<0||fm!==n*4||score!==null&&(score<0||score>fm))throw Error('Full Marks and Learning Achievement count × 4 mismatch');
    const oldCount=numeric(row[count]),oldFull=numeric(row[full]);
+   // Preserve the verified positive IEMIS assessment scale. Only a truly
+   // unconfigured (zero/blank) scale may use the saved SMSS count as a proposal.
+   // A conflicting nonzero count/full pair is never guessed or overwritten.
+   if((oldCount>0||oldFull>0)&&(!Number.isInteger(oldCount)||oldCount<=0||oldFull!==oldCount*4))throw Error('IEMIS Full Marks and Learning Achievement count mismatch');
+   if(oldCount>0&&oldFull>0){
+    if(cells[r][om].max!=null&&cells[r][om].max!==oldFull)throw Error('IEMIS Full Marks and input maximum mismatch');
+    const dest=adjustedById.get(T.clean(row[2]));
+    const set=(i,v)=>{const c=columns[i-4],j=sourceColumns.get(T.columnKey(c.subject,c.label));if(j!==undefined)dest[j]=v;};
+    set(count,oldCount);set(full,oldFull);
+    if(score!==null){
+     if(!(fm>0))throw Error('SMSS Full Marks unavailable for conversion');
+     const raw=score/fm*oldFull,mark=Math.round(raw);
+     set(om,mark);
+     if(fm!==oldFull)converted.push({row:r,column:om,subject:columns[om-4].subject,component:columns[om-4].label,before:score,from:fm,to:oldFull,after:mark,rounded:Math.abs(mark-raw)>1e-9});
+    }
+    continue;
+   }
    // A zero/blank assessment tuple has no previously assessed achievements.
    // Do not treat a valid zero score on a positive scale as empty.
    if(n>0&&(oldCount===0||empty(row[count]))&&(oldFull===0||empty(row[full]))&&(numeric(row[om])===0||empty(row[om]))&&abs!==undefined&&falseFlag(row[abs])){
@@ -33,7 +51,8 @@ export function mobileAssessmentPlan(T,source,target,overwrite,options){
    if(cells[r][om].max===oldCount*4&&oldCount!==null&&oldFull===oldCount*4)cells[r][om].max=fm;
   }
  }
- const plan=T.makePlan(source,{...target,cells},true,options);
+ const plan=T.makePlan({...source,rows:adjusted},{...target,cells},true,options);
+ plan.conversions.push(...converted);
  if(!overwrite)for(const change of plan.changes){
   const current=change.before;
   if(!defaultCells.has(change.row+':'+change.column)&&(change.kind==='absent'?current===true:!empty(current)))throw Error('Replace Existing Values required');
