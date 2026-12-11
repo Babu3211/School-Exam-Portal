@@ -124,6 +124,21 @@ const api={doc:(_,...p)=>p.join('/'),collection:(_,...p)=>p.join('/'),query:(pat
  getDocsFromServer:async q=>{if(q.path===school+'/subjects')return {docs:[doc('nep',subject)]};if(q.path===school+'/students')return {docs:[doc('s1',{schoolId:studentForeign?'99999':sid,class:grade,name:'Student',active:true})]};throw Error('Unexpected collection')}}
 const args={db:{},api,actor,schoolId:sid,grade,catalogue,subjectId:'nep',assertCurrent:()=>{if(revoked)throw Error('Stale')}};
 assert.equal((await loadAssignedPrimarySubjects(args)).length,1);
+const extraSubjects=['art','robotics','unassigned','z-inactive'].map(id=>doc(id,{schoolId:sid,class:grade,name:'Custom '+id,active:id!=='z-inactive'}));
+const dynamicApi={...api,getDocsFromServer:async q=>q.path===school+'/subjects'?{docs:[extraSubjects[0],doc('nep',subject),...extraSubjects.slice(1)]}:api.getDocsFromServer(q),
+ getDocFromServer:async p=>{
+  for(const id of ['art','robotics','unassigned','z-inactive']){
+   if(p===school+'/teacher_assignments/'+sid+':teacher1:4:'+id)return id==='unassigned'?{exists:()=>false}:doc(id,{...assignment,subjectId:id,active:true});
+   if(p===school+'/subjects/'+id)return extraSubjects.find(d=>d.id===id);
+  }
+  return api.getDocFromServer(p);
+ }};
+const dynamicArgs={...args,api:dynamicApi};
+assert.deepEqual((await loadAssignedPrimarySubjects(dynamicArgs)).map(s=>s.id),['nep']);
+assert.deepEqual((await loadAssignedPrimarySubjects({...dynamicArgs,includeUnavailable:true})).map(s=>[s.id,s.sourceReady]),[['art',false],['nep',true],['robotics',false]]);
+await assert.rejects(loadPrimaryTeacherWorksheet({...dynamicArgs,subjectId:'art'}),/Subject reference not verified/);
+console.log('PASS custom assigned subjects remain visible with explicit source status; unassigned/inactive subjects excluded; unverified worksheet blocked');
+
 const model=await loadPrimaryTeacherWorksheet(args);assert.equal(model.students.length,1);assert.equal(model.writeAuthorized,false);assert.equal(model.officialAssessmentApproved,false);
 assert.equal(draftThemeSlots(model,0).length,6);assert.equal(draftThemeSlots(model,0)[0].min,1);
 assert.equal(draftThemeSlots({writeAuthorized:false,officialAssessmentApproved:false,key:'serophero',themes:[{scoreBlocks:2,fullMarks:8}]},0)[0].min,0);
