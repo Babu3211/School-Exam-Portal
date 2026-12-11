@@ -392,7 +392,9 @@ $('changeSchool').onclick=()=>{
  $('dashboardEmail').value='';$('dashboardPassword').value='';
  $('dashboardSchool').focus();message('अर्को विद्यालयको IEMIS ID राख्नुहोस्।');
 };
-showRememberedSchool(readRememberedSchool());
+// Preserve a school ID typed while the initial module graph was still loading.
+const earlySchool=$('dashboardSchool').value.trim();
+if(earlySchool){showRememberedSchool(null);$('dashboardSchool').value=earlySchool;}else showRememberedSchool(readRememberedSchool());
 const moduleAccess=link=>link.dataset.requiredRole==='school_admin'?'school-admin':link.dataset.requiredRole==='teacher'?'teacher':link.dataset.requiredRole===undefined?'module':'unsupported';
 const readDocument=async path=>{
  const uid=auth?.currentUser?.uid;
@@ -891,7 +893,7 @@ $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||
  const credential=await authSdk.signInWithEmailAndPassword(auth,entered.email,entered.password);
  $('dashboardPassword').value='';
  const uid=credential.user.uid;
- loginProgress('Please wait…','Login सफल भयो। विद्यालयको अनुमति जाँच हुँदैछ…');
+ loginProgress('Please wait…','खाता प्रमाणित भयो। विद्यालयको अनुमति जाँच हुँदैछ…');
  const session=await verifySchoolSession({schoolId,uid,readDocument});
  const school=await readDocument('schools/'+schoolId);
  if(auth.currentUser?.uid!==uid||school?.active!==true)throw Error('School session changed');
