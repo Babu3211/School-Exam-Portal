@@ -19,7 +19,10 @@ await assert.rejects(readSchoolSubjectCatalog({...args,assertCurrent:()=>{throw 
 docs=[];assert.deepEqual(await readSchoolSubjectCatalog(args),[]);
 docs=[{id:'bad',data:()=>({schoolId:'87654321',class:'9'})}];await assert.rejects(readSchoolSubjectCatalog(args),/Foreign/);
 const html=readFileSync(new URL('./subjects.html',import.meta.url),'utf8'),js=readFileSync(new URL('./subjects-console.mjs',import.meta.url),'utf8');
-assert.match(html,/id="catalogWork" hidden/);assert.match(js,/\$\('work'\)\.hidden=!canEdit\(\)/);
+assert.match(html,/id="catalogWork" hidden/);assert.match(js,/const canEdit=\(\)=>active\(\)&&actor\?\.role==='school_admin'&&actor\.active===true/);
+assert.match(js,/function showSubjectList\(\)\{\s*\$\('catalogWork'\)\.hidden=!actor;\$\('work'\)\.hidden=true/);
+assert.match(js,/function showSubjectForm\(\)\{\s*if\(!canEdit\(\)\|\|busy\)return/);
+assert.match(js,/addSubject\.hidden=!canEdit\(\)/);
 assert.match(js,/\$\('repairWork'\)\.hidden=!canEdit\(\)/);
 assert.match(js,/if\(busy\|\|!canEdit\(\)\)return/);
 console.log('PASS all school roles can view subject catalogue; foreign, stale and inactive sessions denied; editor remains Admin only');

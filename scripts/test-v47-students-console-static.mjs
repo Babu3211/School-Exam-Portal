@@ -1,7 +1,15 @@
-import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';const html=readFileSync('v47/students.html','utf8'),js=readFileSync('v47/students-console.mjs','utf8');assert.match(html,/students-console\.mjs/);assert.match(html,/School Admin ले विद्यार्थी थप्न मिल्छ/);assert.match(js,/createSchoolStore/);assert.match(js,/createSchoolStudent/);assert.match(js,/member.role!=='school_admin'/);assert.match(js,/schoolId/);assert.match(js,/verifySchoolSession/);assert.match(js,/nextPageState/);const firebaseClient=readFileSync('v47/school-firebase-client.mjs','utf8');assert.match(js,/connectSchoolFirebase/);assert.match(firebaseClient,/browserSessionPersistence/);assert.match(firebaseClient,/enforceSchoolIdle/);assert.doesNotMatch(js,/setDoc|deleteDoc|updateDoc|localStorage/);assert.match(js,/auth.currentUser\?\.uid!==uid/);assert.match(js,/schoolId!==selectedSchool/);assert.match(js,/if\(!store\|\|loading\)return/);assert.match(js,/finally\{if\(epoch===loadEpoch\)loading=false\}/);
+import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';const html=readFileSync('v47/students.html','utf8'),js=readFileSync('v47/students-console.mjs','utf8');assert.match(html,/students-console\.mjs/);assert.match(html,/School Admin ले विद्यार्थी थप्न मिल्छ/);assert.match(js,/createSchoolStore/);assert.match(js,/createSchoolStudent/);assert.match(js,/actor\?\.role!=='school_admin'/);assert.match(js,/freshSession\.role!=='school_admin'/);assert.match(js,/schoolId/);assert.match(js,/verifySchoolSession/);assert.match(js,/nextPageState/);const firebaseClient=readFileSync('v47/school-firebase-client.mjs','utf8');assert.match(js,/connectSchoolFirebase/);assert.match(firebaseClient,/browserSessionPersistence/);assert.match(firebaseClient,/enforceSchoolIdle/);assert.doesNotMatch(js,/setDoc|deleteDoc|updateDoc|localStorage/);assert.match(js,/auth.currentUser\?\.uid!==uid/);assert.match(js,/schoolId!==selectedSchool/);assert.match(js,/if\(!store\|\|loading\)return/);assert.match(js,/finally\{if\(epoch===loadEpoch\)loading=false\}/);
 assert.match(js,/loadEpoch\+\+;loading=false;cursor=null;records=\[\];await load\(true\)/);
 assert.match(js,/if\(savingStudent\)return;try\{if\(actor\?\.role/);
-assert.match(js,/savingStudent=true;button\.disabled=true;\$\('logout'\)\.disabled=true/);
+assert.match(js,/savingStudent=true;button\.disabled=true;workspace\.classFilter\.disabled=true;\$\('logout'\)\.disabled=true/);
 assert.match(js,/finally\{savingStudent=false;button\.disabled=false/);
 assert.match(js,/if\(savingStudent\)\{status\('विद्यार्थी विवरण सुरक्षित गर्ने प्रक्रिया पूरा भएपछि लगआउट गर्नुहोस्/);
-console.log('V47 read-only students UI static checks passed');
+const layout=readFileSync('v47/student-workspace-layout.mjs','utf8');
+assert.match(layout,/classFilter\.value='1'/);
+assert.match(layout,/mode!=='add'\|\|!admin/);
+assert.match(layout,/mode!=='edit'\|\|!admin/);
+assert.match(layout,/upload\.hidden=!admin/);
+assert.match(js,/schoolClass:klass,pageSize:50,cursor:pageCursor/);
+assert.match(js,/workspace\.classFilter\.onchange=refreshList/);
+assert.match(js,/function refreshList\(\)\{if\(savingStudent\|\|!actor\)return;cancelStudentEdit\(\);loadEpoch\+\+;loading=false;cursor=null;records=\[\]/);
+console.log('V47 class-wise students UI and role safety static checks passed');

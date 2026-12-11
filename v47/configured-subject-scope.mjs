@@ -34,3 +34,22 @@ export async function readConfiguredSubjectScope({db,api,schoolId,classId,examId
  const settings=snap.docs.map(d=>{const data=d.data();if(data.id!==d.id||d.ref?.path!==undefined&&d.ref.path!=='schools/'+schoolId+'/mark_settings/'+d.id)throw Error('Settings document identity mismatch');return data});
  return selectConfiguredSubjects({schoolId,classId,examId,subjects,settings});
 }
+
+// Full raw subject records are retained for report snapshot comparison; unlike
+// the UI projection, no fields may be dropped before the transaction check.
+export async function readRegisteredReportSubjects({db,api,schoolId,classId,assertCurrent}){
+ if(!/^\d{5,20}$/.test(schoolId)||!validSchoolClass(classId)||typeof assertCurrent!=='function')throw Error('Invalid class subject scope');
+ assertCurrent();
+ const path='schools/'+schoolId+'/subjects';
+ const q=api.query(api.collection(db,'schools',schoolId,'subjects'),api.where('class','==',classId),api.orderBy('__name__'),api.limit(101));
+ const snap=await api.getDocsFromServer(q);assertCurrent();
+ if(!Array.isArray(snap?.docs)||!snap.docs.length||snap.docs.length>100)throw Error('Complete class subject catalog required');
+ const seen=new Set();
+ return snap.docs.map(d=>{
+  if(typeof d?.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(d.id)||seen.has(d.id)||d.ref?.path!==undefined&&d.ref.path!==path+'/'+d.id)throw Error('Invalid class subject catalog');
+  seen.add(d.id);
+  const data=d.data();
+  if(!data||data.schoolId!==schoolId||data.class!==classId||typeof data.active!=='boolean')throw Error('Invalid class subject catalog');
+  return {...data,id:d.id};
+ });
+}

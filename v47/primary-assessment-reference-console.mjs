@@ -24,8 +24,9 @@ let disposed=false,unsubscribe=null;
 const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id);
 let actor=null,catalogue=null,auth,authSdk,db,api,epoch=0,portfolioEpoch=0;
+let referenceSubjects=[];
 const cell=(row,value)=>{const td=document.createElement('td');td.textContent=value??'—';row.append(td);return td};
-function clear(){$('localSourceArea').hidden=true;resetLocalSource();resetTeacherWorksheet();$('teacherWorksheet').hidden=true;resetPortfolio();$('portfolioArea').hidden=true;epoch++;actor=null;catalogue=null;$('referenceArea').hidden=true;$('rows').replaceChildren();$('totals').replaceChildren();$('identity').textContent='Academic Year 2083 · V47'}
+function clear(){referenceSubjects=[];$('subject').replaceChildren();$('localSourceArea').hidden=true;resetLocalSource();resetTeacherWorksheet();$('teacherWorksheet').hidden=true;resetPortfolio();$('portfolioArea').hidden=true;epoch++;actor=null;catalogue=null;$('referenceArea').hidden=true;$('rows').replaceChildren();$('totals').replaceChildren();$('identity').textContent='Academic Year 2083 · V47'}
 async function verify(){
  const selected=actor,request=epoch;
  if(!active()||!selected||!await enforceSchoolIdle(auth,authSdk))throw Error('Login required');
@@ -37,7 +38,14 @@ async function render(){
  $('rows').replaceChildren();$('totals').replaceChildren();$('summary').textContent='स्रोत जाँच हुँदैछ…';
  try{
   await verify();if(request!==epoch||actor!==selected)return;
-  const ref=assessmentThemeReference({catalogue,grade:$('grade').value,subject:$('subject').value});
+  const grade=$('grade').value,selectedSubject=referenceSubjects.find(s=>s.id===$('subject').value);
+  const key=selectedSubject&&primarySubjectKey(selectedSubject.name);
+  if(!key||!subjectsForGrade(grade).some(([k])=>k===key)){
+   $('guideLink').removeAttribute('href');$('officialLink').removeAttribute('href');$('alternateGuideArea').hidden=true;$('alternateGuideLink').removeAttribute('href');
+   $('summary').textContent=selectedSubject?selectedSubject.name+' — यस कक्षाको प्रमाणित CDC स्रोत उपलब्ध छैन। उपलब्धि वा पूर्णाङ्क अनुमान गरिँदैन।':'यस कक्षामा सक्रिय विषय दर्ता छैन। Subject Settings जाँच्नुहोस्।';
+   return;
+  }
+  const ref=assessmentThemeReference({catalogue,grade,subject:key});
   $('guideLink').href=ref.guide.url;$('officialLink').href=ref.guide.officialPage;
   const alt=ref.guide.alternatePdf;$('alternateGuideArea').hidden=!alt;if(alt)$('alternateGuideLink').href=alt;else $('alternateGuideLink').removeAttribute('href');
   $('summary').textContent=ref.themeCount?(ref.rows.some(r=>r.status==='v46WorkingReference')?'V46 मा '+ref.themeCount+' थिमका कार्यगत स्रोत उपलब्ध छन्। शब्दशः प्रमाणीकरण बाँकी छ।':'स्रोतमा '+ref.themeCount+' थिमको गणना उपलब्ध छ। शब्दशः फाराम र आधिकारिक मूल्याङ्कन प्रमाणीकरण बाँकी छ।'):'यस विषयको थिमगत गणना अझै सुरक्षित रूपमा सारिएको छैन। मूल मार्गदर्शन हेर्नुहोस्।';
@@ -50,7 +58,22 @@ async function render(){
   if(ref.themeCount){const tr=document.createElement('tr');for(const x of ['Total',ref.learningAchievements,ref.indicators,ref.scoreBlocks,ref.rawFullMarks,'—','सन्दर्भ मात्र'])cell(tr,x);$('totals').append(tr)}
  }catch(e){if(request===epoch){clear();$('status').textContent='स्रोत खोल्न सकिएन: '+neError(e)}}
 }
-function fill(){const previous=$('subject').value;$('subject').replaceChildren(...subjectsForGrade($('grade').value).map(([key,name])=>new Option(name,key)));if([...$('subject').options].some(o=>o.value===previous))$('subject').value=previous;return render()}
+async function fill(){
+ const request=++epoch,member=actor,grade=$('grade').value,previous=$('subject').value;
+ referenceSubjects=[];$('subject').replaceChildren();$('subject').disabled=true;$('rows').replaceChildren();$('totals').replaceChildren();
+ $('guideLink').removeAttribute('href');$('officialLink').removeAttribute('href');$('alternateGuideArea').hidden=true;$('alternateGuideLink').removeAttribute('href');
+ $('summary').textContent='Subject Settings बाट विषय पढिँदैछन्…';
+ const check=()=>{if(!active()||!member||request!==epoch||actor!==member||auth.currentUser?.uid!==member.uid||$('grade').value!==grade)throw Error('Reference subject scope changed')};
+ try{
+  await verify();check();
+  const list=await readSchoolSubjectCatalog({db,api,actor:member,schoolId:member.schoolId,schoolClass:grade,assertCurrent:check});check();
+  referenceSubjects=list.filter(s=>s.active===true);
+  $('subject').replaceChildren(...referenceSubjects.map(s=>new Option(s.name,s.id)));
+  if(referenceSubjects.some(s=>s.id===previous))$('subject').value=previous;
+  $('subject').disabled=!referenceSubjects.length;
+  await render();
+ }catch(e){if(request===epoch&&actor===member)$('summary').textContent='विषय सूची उपलब्ध भएन: '+neError(e)}
+}
 $('grade').onchange=()=>void fill();$('subject').onchange=()=>void render();
 let teacherEpoch=0,worksheet=null,worksheetRequest=0,worksheetRevision=null;
 const usesLanguageStages=hasAssessmentStages;
