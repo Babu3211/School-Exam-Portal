@@ -39,7 +39,7 @@ def inventory(name):
         token=resp.get("nextPageToken")
         if not token: return result
 def public(path):
-    r=requests.get(origin+path,params={"updatecheck":os.environ["GITHUB_RUN_ID"]+"-"+str(time.time_ns())},headers={"Cache-Control":"no-cache"},timeout=40)
+    r=requests.get(origin+("/" if path=="/index.html" else path),params={"updatecheck":os.environ["GITHUB_RUN_ID"]+"-"+str(time.time_ns())},headers={"Cache-Control":"no-cache"},timeout=40)
     r.raise_for_status()
     assert r.url.startswith(origin+"/")
     return r.content
