@@ -1930,6 +1930,27 @@ try{
     assert.equal(compact.gap,'8px');assert.equal(compact.modeGap,'8px');
     for(const b of compact.buttons){assert.equal(b.grow,'0',b.id);assert.ok(b.height>=44,b.id);assert.ok(b.width<b.parentWidth||b.parentWidth<240,b.id);}
     console.log('PASS compact V46 Marks Entry: intrinsic-width mode/Excel actions, shared toolbar/footer, touch heights');
+    // Actual phone screenshots showed staggered buttons, a wide file input and
+    // unnecessary pre-load footer. Measure the rendered layout, not just CSS.
+    const phonePrior=page.viewportSize();
+    try{
+     for(const width of [320,375,390,430]){
+      await page.setViewportSize({width,height:812});
+      const phone=await marks.evaluate(el=>{
+       const r=el.shadowRoot,$=id=>r.getElementById(id),rect=e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,right:b.right,bottom:b.bottom}};
+       return {mode:['v46AllSubjectsMode','v46SingleSubjectMode'].map(id=>rect($(id))),tools:[$('v46GridLoad'),$('v46GridSample'),$('v46GridExport'),$('v46GridFile').closest('label')].map(rect),file:rect($('v46GridFile')),disabled:$('v46GridFile').disabled,searchHidden:getComputedStyle($('v46GridSearch').closest('label')).display==='none',footerHidden:getComputedStyle($('v46GridSave').parentElement).display==='none',warning:rect(r.querySelector('.marks-publication-notice')),scope:rect($('work')),overflow:document.documentElement.scrollWidth>innerWidth+2};
+      });
+      const pair=(a,b)=>Math.abs(a.y-b.y)<2&&Math.abs(a.w-b.w)<2&&Math.abs(a.h-b.h)<2&&b.x-a.right>=6;
+      assert.ok(pair(...phone.mode),'mode pair '+width+' '+JSON.stringify(phone));
+      assert.ok(pair(...phone.tools.slice(0,2)),'first tool pair '+width);
+      assert.ok(pair(...phone.tools.slice(2,4)),'second tool pair '+width);
+      assert.ok(phone.tools.every(b=>b.h>=44&&b.right<=phone.scope.right+1),'touch targets fit '+width);
+      assert.ok(phone.file.w>0&&phone.disabled&&phone.searchHidden&&phone.footerHidden&&!phone.overflow,'empty phone view '+width);
+      assert.ok(phone.warning.h<=60,'short warning '+width);
+     }
+    }finally{if(phonePrior)await page.setViewportSize(phonePrior)}
+    console.log('PASS phone Marks Entry 320/375/390/430: two aligned mode buttons, 2x2 action grid, accessible file control, no premature footer or horizontal overflow');
+
 
     assert.equal(await marks.locator('.marks-filters label:visible').count(),2);
     assert.equal(await marks.locator('#saveClassDraft').textContent(),'Save');
@@ -2036,6 +2057,17 @@ try{
      await marks.locator('#v46AllSubjectsMode').click();
      await marks.locator('#v46GridLoad').click();
      await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
+     const loadedPhonePrior=page.viewportSize();
+     try{
+      await page.setViewportSize({width:390,height:844});
+      assert.equal(await marks.locator('#v46GridSearch').isVisible(),true);
+      assert.equal(await marks.locator('#v46GridSave').isVisible(),true);
+      assert.equal(await marks.locator('#v46GridReview').isVisible(),true);
+      assert.equal(await marks.locator('#v46GridFile').isEnabled(),true);
+      const fit=await marks.evaluate(el=>{const r=el.shadowRoot,body=r.getElementById('v46GridBody'),table=body.querySelector('.tablewrap'),a=r.getElementById('v46GridSave').getBoundingClientRect(),b=r.getElementById('v46GridReview').getBoundingClientRect();return {sameRow:Math.abs(a.y-b.y)<2,touch:a.height>=44&&b.height>=44,localScroll:!!table&&['auto','scroll'].includes(getComputedStyle(table).overflowX),pageFits:document.documentElement.scrollWidth<=innerWidth+2}});
+      assert.ok(fit.sameRow&&fit.touch&&fit.localScroll&&fit.pageFits,JSON.stringify(fit));
+      console.log('PASS loaded phone Marks Entry: search, Save/Private Review and local marks-table scroll');
+     }finally{if(loadedPhonePrior)await page.setViewportSize(loadedPhonePrior)}
      const count=grid.locator('input[data-grid-key="count"]').first();
      // Exercise the original grid's real Excel and clipboard actions with synthetic data only.
      assert.equal(await marks.locator('#v46GridSample').isVisible(),true);
@@ -2638,6 +2670,22 @@ try{
       assert.equal(await view.locator('#schoolClass').isVisible(),true);
       assert.equal(await view.locator('#term').isVisible(),true);
       if(route==='grade-sheet')assert.equal(await view.locator('#layoutSampleArea').isVisible(),false);
+      // Rendered geometry on the owner-reported phone sizes; no data writes.
+      const reportViewport=page.viewportSize();
+      try{
+       for(const width of [320,375,390,430]){
+        await page.setViewportSize({width,height:812});
+        const layout=await view.evaluate(el=>{
+         const r=el.shadowRoot,rect=e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,right:b.right}},$=id=>r.getElementById(id);
+         return {tabs:[...r.querySelectorAll('.report-tabs a')].map(rect),actions:[$('load'),$('cancel')].map(rect),filters:[$('schoolClass'),$('term')].map(rect),source:rect($('reportSource')),scope:rect($('reportArea')),pageFits:document.documentElement.scrollWidth<=innerWidth+2};
+        });
+        const pair=(a,b)=>Math.abs(a.y-b.y)<2&&Math.abs(a.w-b.w)<2&&Math.abs(a.h-b.h)<2&&b.x-a.right>=6;
+        assert.ok(pair(...layout.tabs.slice(0,2))&&pair(...layout.tabs.slice(2))&&pair(...layout.actions),route+' '+width+' '+JSON.stringify(layout));
+        assert.ok(layout.tabs.concat(layout.actions).every(b=>b.h>=44&&b.right<=width+1),route+' touch targets '+width);
+        assert.ok(pair(...layout.filters)&&layout.source.right<=layout.scope.right+1&&layout.pageFits,route+' filters '+width+' '+JSON.stringify(layout));
+       }
+      }finally{if(reportViewport)await page.setViewportSize(reportViewport)}
+      console.log('PASS aligned phone report tabs/actions and class/term/source filters 320/375/390/430: '+route+' '+role);
 
       assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
       assert.match(await view.locator('#verifiedLabel').textContent(),new RegExp(' · '+role+'$'));
@@ -2728,6 +2776,20 @@ try{
      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await view.locator('#work').isVisible(),false);
      assert.equal(await view.locator('#addSubjectAction').isVisible(),role==='school_admin');
+     const subjectViewport=page.viewportSize();
+     try{
+      for(const width of [320,375,390,430]){
+       await page.setViewportSize({width,height:812});
+       const layout=await view.evaluate(el=>{
+        const r=el.shadowRoot,rect=e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,right:b.right}},$=id=>r.getElementById(id);
+        return {add:rect($('addSubjectAction')),refresh:rect($('refreshCatalog')),select:rect($('catalogClass')),toolbar:rect(r.querySelector('.subject-list-actions')),pageFits:document.documentElement.scrollWidth<=innerWidth+2,scroll:getComputedStyle(r.querySelector('.table-scroll')).overflowX};
+       });
+       assert.ok(layout.refresh.h>=44&&layout.refresh.right<=layout.toolbar.right+1&&layout.select.h>=44&&layout.pageFits&&['auto','scroll'].includes(layout.scroll),'subject layout '+width+' '+JSON.stringify(layout));
+       if(role==='school_admin')assert.ok(Math.abs(layout.add.y-layout.refresh.y)<2&&Math.abs(layout.add.w-layout.refresh.w)<2&&layout.add.h>=44,'subject admin pair '+width);
+       else assert.equal(layout.add.w,0,'viewer must not see Add Subject');
+      }
+     }finally{if(subjectViewport)await page.setViewportSize(subjectViewport)}
+     console.log('PASS class-wise Subject Management phone geometry 320/375/390/430: '+role);
      if(role==='school_admin'){
       await view.locator('#addSubjectAction').click();
       assert.equal(await view.locator('#work').isVisible(),true);

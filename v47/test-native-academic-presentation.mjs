@@ -78,3 +78,35 @@ assert.match(marksView,/footer\.append\(\$\('v46GridSave'\),\$\('v46GridReview'\
 assert.doesNotMatch(marksView,/\.marks-excel>button\{flex:1/);
 assert.doesNotMatch(marksView,/\.marks-entry-mode button\{flex:1/);
 console.log('PASS compact academic action styles and original Marks Entry control grouping');
+
+assert.match(marksView,/\.marks-grid-import input\[type=file\]\{position:absolute;inset:0/);
+assert.match(marksView,/\.marks-grid-import:has\(input:disabled\)/);
+assert.match(marksView,/\.compact-marks-grid:has\(#v46GridBody:empty\) \.marks-grid-footer\{display:none!important\}/);
+assert.match(marksView,/\.marks-status-panel:has\(#message:empty\)/);
+assert.match(marksView,/rawNotice,\$\('iemisSchemaArea'\)/);
+const marksController=readFileSync(new URL('./marks-entry-console.mjs',import.meta.url),'utf8');
+assert.match(marksController,/if\(collection==='subjects'&&!setup&&\$\('work'\)\.classList\.contains\('compact-marks-workspace'\)\)status\(''\)/);
+console.log('PASS phone Marks Entry keeps one warning, native file picker, accessible status, and context-dependent footer');
+
+import {phoneAcademicPresentationStyle} from './native-academic-presentation.mjs';
+for(const route of NATIVE_ACADEMIC_ROUTES.filter(r=>r!=='question-paper')){
+ const css=phoneAcademicPresentationStyle(route);
+ assert.match(css,/@media screen and \(max-width:700px\)/);
+ assert.match(css,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+ assert.match(css,/min-height:44px/);
+ assert.match(css,/financeRolePanel/);
+ assert.match(css,/button\[hidden\]/);
+ assert.doesNotMatch(css,/\.marks-grid-tools|\.marks-entry-mode|@media print/);
+}
+for(const route of ['mark-ledger','mark-entry-ledger','grade-ledger','grade-sheet']){
+ const css=phoneAcademicPresentationStyle(route);
+ assert.match(css,/\.report-tabs\{display:grid/);
+ assert.match(css,/\.report-actions\{display:grid!important/);
+ assert.match(css,/#gradeOutput,#partialHistoryTable/);
+ assert.match(css,/overflow-x:auto/);
+}
+for(const route of ['students','subjects','assignments','attendance','marks-entry','school-admin']){
+ assert.doesNotMatch(phoneAcademicPresentationStyle(route),/\.report-tabs/);
+}
+for(const route of ['question-paper','accounting','salary-setup-preview','admin'])assert.equal(phoneAcademicPresentationStyle(route),'');
+console.log('PASS phone academic action pairs, ledger-only controls, local scroll and screen-only safety');
