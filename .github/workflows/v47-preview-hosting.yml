@@ -509,3 +509,5 @@ jobs:
 # 2026-12-11: owner-approved PR #342 (b28bf52; 8/8 exact-head checks including Chromium) merged as 7010dbd. Request isolated v47-test preview refresh only; all existing exact-head, Rules, Chromium, security and HTTPS gates unchanged. No V46, billing, data writes or production deployment.
 
 # 2026-12-11: owner-approved PR #344 (cb3cee3; 7/7 exact-head checks including Chromium, 322/322 offline suites) merged as b7b948a. Refresh isolated v47-test preview only; all existing exact-head, Rules, Chromium, security and HTTPS checks unchanged. No V46, data writes, billing, finance or production deployment.
+
+# 2026-12-11: owner-approved PR #346 (85fd5f2, all 7 checks passed including isolated publication emulator and 322 offline suites) merged as b00768b. Refresh isolated v47-test Preview only; no safety gate, production, Rules, billing, live publication, academic data, V46 or finance changes.
