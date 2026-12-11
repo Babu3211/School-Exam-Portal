@@ -316,7 +316,7 @@ public final class IemisBrowserActivity extends Activity {
         notice.setText("Official IEMIS • Login manually • Automatic Fetch / Fill unavailable");
         screenNotice=notice;
         if(direct()){
-            brandHeader=new TextView(this);brandHeader.setText("SMSS Exam Portal   •   V1.0.122\nIEMIS Importer – Mark Entry");brandHeader.setTextSize(14);brandHeader.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brandHeader.setTextColor(0xffffffff);brandHeader.setPadding(dp(9),dp(5),dp(9),dp(5));brandHeader.setBackground(themeShape(0xff45288e,0xff8137d8,12));layout.addView(brandHeader,new LinearLayout.LayoutParams(-1,-2));getWindow().setStatusBarColor(0xff39247e);
+            brandHeader=new TextView(this);brandHeader.setText("SMSS Exam Portal   •   V1.0.123\nIEMIS Importer – Mark Entry");brandHeader.setTextSize(14);brandHeader.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brandHeader.setTextColor(0xffffffff);brandHeader.setPadding(dp(9),dp(5),dp(9),dp(5));brandHeader.setBackground(themeShape(0xff45288e,0xff8137d8,12));layout.addView(brandHeader,new LinearLayout.LayoutParams(-1,-2));getWindow().setStatusBarColor(0xff39247e);
         }
         LinearLayout topBar=new LinearLayout(this);
         if(direct()){
@@ -328,7 +328,7 @@ public final class IemisBrowserActivity extends Activity {
         }else layout.addView(back,new LinearLayout.LayoutParams(-1,-2));
         layout.addView(notice,new LinearLayout.LayoutParams(-1,-2));
         if(pilot){
-            notice.setText(direct()?"IEMIS Login → select class/subjects → Load → Read IEMIS. Swipe table left/right.":request==null?"Login → Marks → choose Class, Term, Subjects → Prepare Read → official Load → Read IEMIS Data.":"Fill: choose the SAME Class, Term and Subjects first, Prepare, then official Load. Save is manual.");
+            notice.setText(direct()?"IEMIS Login → select class/term → official Load once → select subjects → Read IEMIS.":request==null?"Login → Marks → choose Class, Term, Subjects → Prepare Read → official Load → Read IEMIS Data.":"Fill: choose the SAME Class, Term and Subjects first, Prepare, then official Load. Save is manual.");
             Button prepare=blueButton("Prepare Read"), review=blueButton("Read IEMIS Data");
             if(workspace!=null){workspacePrepare=prepare;workspaceRead=review;}
             prepare.setText(direct()?"Reconnect Reader":"Prepare Read");review.setText(request==null?"Read IEMIS Data":"Fill IEMIS");review.setEnabled(direct());
@@ -415,15 +415,24 @@ public final class IemisBrowserActivity extends Activity {
                 if(direct())browser.captureObservedMarks(school,(grid,error)->{
                     if(paused||isFinishing()||isDestroyed())return;
                     if(error==null){receive.complete(grid,null);return;}
+                    final String proofError=error;
                     notice.setText("Reading visible IEMIS table (read-only)…");
-                    browser.readVisibleMarks(school,(visible,readError)->receive.complete(visible,readError));
+                    browser.readVisibleMarks(school,(visible,readError)->{receive.complete(visible,readError);if(readError==null)notice.setText("Read-only: "+proofError);});
                 });else browser.captureObservedMarks(school,receive);
             });
             if(direct())workspaceRecovery.setOnClickListener(v->{
                 if(paused||workspaceBusy||!workspaceAuthorized||manualMode&&!drafts.isEmpty())return;
                 if(marksGrid(workspaceGrid)&&renderedCompared){verifyCurrentForFill(notice,prepare,review,school);return;}
-                clearWorkspaceReview();browser.observeOfficialForm();
-                notice.setText("Reader ready. Use the official Load button once if needed, select subjects, then Read IEMIS. This button never refreshes the page.");
+                clearWorkspaceReview();workspaceRecovery.setEnabled(false);
+                browser.ensureOfficialPage((ready,readyError)->{
+                    if(paused||isFinishing()||isDestroyed())return;
+                    if(readyError!=null){workspaceRecovery.setEnabled(true);notice.setText(readyError);return;}
+                    browser.armMarkObserver((armed,armError)->{
+                        if(paused||isFinishing()||isDestroyed())return;
+                        workspaceRecovery.setEnabled(true);
+                        notice.setText(armError==null?"Reader connected. Select class/term, press official Load once, then select subject(s) and Read IEMIS. No automatic refresh.":armError);
+                    });
+                });
             });
         }
         browser = new ConnectorBrowser(this, ConnectorBrowser.Site.IEMIS);
@@ -556,7 +565,7 @@ public final class IemisBrowserActivity extends Activity {
             if(error!=null||grid==null||!grid.optBoolean("loadVerified",false)){
                 clearWorkspaceReview();browser.observeOfficialForm();
                 workspaceRecovery.setVisibility(View.VISIBLE);
-                notice.setText("IEMIS Load not verified. Press the official Load once, choose subjects, then Read IEMIS and Read SMSS. No automatic refresh or Fill.");
+                notice.setText((error==null?"IEMIS Load not verified.":error)+" Press Verify current IEMIS to reconnect reader if needed. No automatic refresh or Fill.");
                 return;
             }
             try{
