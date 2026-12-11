@@ -51,7 +51,7 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
  const rememberSubject=el=>{
   const now=current(),base=loaded||pending;
   if(base&&same(now,base)&&(loaded||loadFinished(now))){
-   loaded=now;pending=null;confirmed=null;attested=null;subjectChange={...now,control:el,checked:el.checked};return true;
+   loaded=now;pending=null;confirmed=null;attested=null;subjectChange={...now,control:el};return true;
   }
   return false;
  };
@@ -171,7 +171,7 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
    if(!pending&&!loaded)fail('LOAD_NOT_OBSERVED');
    const base=loaded||pending;
    if(!same(now,base))fail('SCOPE_CHANGED');
-   if(subjectChange&&!changed(now.grid,subjectChange.grid)&&subjectChange.control?.checked!==subjectChange.checked)fail('SUBJECT_GRID_NOT_READY');
+   if(subjectChange&&!changed(now.grid,subjectChange.grid))fail('SUBJECT_GRID_NOT_READY');
    if(!loaded&&!loadFinished(now))fail('LOAD_GRID_UNCHANGED');
    pending=null;subjectChange=null;loaded=now;confirmed=now;
    return {loadConfirmed:true,route:now.route,context:JSON.parse(now.scope)};
