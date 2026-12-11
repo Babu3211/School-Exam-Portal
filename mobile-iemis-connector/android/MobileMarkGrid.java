@@ -76,7 +76,27 @@ final class MobileMarkGrid {
         return v;
     }
     private LinearLayout row(){LinearLayout r=new LinearLayout(context);r.setOrientation(LinearLayout.HORIZONTAL);table.addView(r,new LinearLayout.LayoutParams(-2,-2));return r;}
-    static int componentWidth(String s){if(absent(s))return 72;return s.toLowerCase(Locale.ROOT).contains("learning")?116:88;}
+    static int componentWidth(String s){if(absent(s))return 72;return label(s).toLowerCase(Locale.ROOT).contains("learning")?144:104;}
+    // Measure the entire wrapped heading at the actual device font scale,
+    // then share the largest height across every cell of that header row.
+    private TextView fullHeading(String text,int width,int bg,int fg){
+        TextView v=cell(text,width,60,bg,fg,true,false);
+        v.setTextSize(12);v.setPadding(dp(5),dp(5),dp(5),dp(5));
+        v.setSingleLine(false);v.setMaxLines(Integer.MAX_VALUE);v.setEllipsize(null);
+        v.setContentDescription(text);
+        return v;
+    }
+    private void fitHeaderRow(LinearLayout row,int minHeight){
+        int height=dp(minHeight);
+        for(int i=0;i<row.getChildCount();i++){
+            android.view.View v=row.getChildAt(i);
+            v.measure(android.view.View.MeasureSpec.makeMeasureSpec(v.getLayoutParams().width,android.view.View.MeasureSpec.EXACTLY),android.view.View.MeasureSpec.makeMeasureSpec(0,android.view.View.MeasureSpec.UNSPECIFIED));
+            height=Math.max(height,v.getMeasuredHeight());
+        }
+        for(int i=0;i<row.getChildCount();i++){
+            android.view.View v=row.getChildAt(i);ViewGroup.LayoutParams p=v.getLayoutParams();p.height=height;v.setLayoutParams(p);
+        }
+    }
     int render(JSONObject grid,boolean compared,String selected,int page,java.util.Map<String,Object> drafts,CellEditor editor)throws Exception{
         JSONArray columns=grid.getJSONArray("columns"),rows=grid.getJSONArray("rows");
         JSONArray original=compared?grid.getJSONArray("originalRows"):rows,source=compared?grid.getJSONArray("sourceValues"):null;
@@ -94,18 +114,20 @@ final class MobileMarkGrid {
         for(int i=0;i<columns.length();i++){String name=columns.getJSONObject(i).getString("subject");if(!tones.containsKey(name))tones.put(name,tones.size()%6);}
         int[] widths={28,94,100,72};String[] identities={"S.N","Student Name","Regd. No.","Symbol No."};
         LinearLayout groups=row();
-        groups.addView(cell("Student details",widths[0]+widths[1]+widths[2]+widths[3],32,BLUE,WHITE,true,false));
+        groups.addView(fullHeading("Student details",widths[0]+widths[1]+widths[2]+widths[3],BLUE,WHITE));
         for(int p=0;p<visible.size();){
             JSONObject c=columns.getJSONObject(visible.get(p));String subject=c.getString("subject");
             int width=0,q=p;
             while(q<visible.size()&&subject.equals(columns.getJSONObject(visible.get(q)).getString("subject"))){
                 width+=componentWidth(columns.getJSONObject(visible.get(q)).getString("label"));q++;
             }
-            int tone=tones.get(subject);TextView group=cell(subject,width,36,HEAD[tone],NAVY,true,false);edge(group,EDGE[tone],HEAD[tone]);groups.addView(group);p=q;
+            int tone=tones.get(subject);TextView group=fullHeading(subject,width,HEAD[tone],NAVY);edge(group,EDGE[tone],HEAD[tone]);groups.addView(group);p=q;
         }
+        fitHeaderRow(groups,32);
         LinearLayout header=row();
         for(int i=0;i<4;i++){TextView identity=identityCell(identities[i],i,widths[i],60,0xffdbeaff,true);header.addView(identity);if(i<2)pin(identity);}
-        String previous="";for(int i:visible){JSONObject c=columns.getJSONObject(i);String h=c.getString("label"),subject=c.getString("subject");int tone=tones.get(subject);TextView heading=cell(label(h),componentWidth(h),60,HEAD[tone],NAVY,true,false);if(!subject.equals(previous))edge(heading,EDGE[tone],HEAD[tone]);header.addView(heading);previous=subject;}
+        String previous="";for(int i:visible){JSONObject c=columns.getJSONObject(i);String h=c.getString("label"),subject=c.getString("subject");int tone=tones.get(subject);TextView heading=fullHeading(label(h),componentWidth(h),HEAD[tone],NAVY);if(!subject.equals(previous))edge(heading,EDGE[tone],HEAD[tone]);header.addView(heading);previous=subject;}
+        fitHeaderRow(header,60);
         for(int r=page*PAGE_SIZE;r<Math.min(rows.length(),(page+1)*PAGE_SIZE);r++){
             JSONArray values=rows.getJSONArray(r),before=original.getJSONArray(r);
             JSONArray saved=compared?source.getJSONArray(r):null;

@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+const path='mobile-iemis-connector/android/ConnectorBrowser.java';
+const source=readFileSync(path,'utf8');
+const base=execFileSync('git',['show','fe8885d2a68dc8b1680b52a5fcc478d14e8d8b18:'+path],{encoding:'utf8'});
+assert.equal(source.replace('    private Runnable onRecordingNavigation;\n    void setRecordingNavigationGuard(Runnable guard){onRecordingNavigation=guard;}\n','').replace('        if(onRecordingNavigation!=null)onRecordingNavigation.run();\n',''),base,'Reader, writer and observer must remain byte-identical except recording relock hook');
+const a=readFileSync('mobile-iemis-connector/android/IemisBrowserActivity.java','utf8');
+assert.equal((a.match(/clearFlags\(WindowManager.LayoutParams.FLAG_SECURE\)/g)||[]).length,1);
+for(const x of ['getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE)','setPositiveButton("Enable recording"','workspaceGrid.optBoolean("loadVerified",false)','!trainingRoute(after)','before.generation!=after.generation','input[type=password]','Use demonstration data only','browser.setRecordingNavigationGuard(this::stopTrainingRecording)','stopTrainingRecording();paused=true','stopTrainingRecording();closeFillProgress();closeExcelCodec();pendingExcelBytes=null'])assert.ok(a.includes(x),x);
+assert.ok(a.indexOf('getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);',a.indexOf('@Override protected void onCreate'))>0);
+console.log('PASS default screen protection, explicit verified-form opt-in, route/pause relock and byte-identical Fill core (source checks; physical capture not yet verified)');

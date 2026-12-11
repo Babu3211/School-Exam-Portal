@@ -59,6 +59,8 @@ public final class ConnectorBrowser {
     private final String persistentObserverKey="__smss_"+UUID.randomUUID().toString().replace("-","");
     private AsyncPageCall fillCall;
     private boolean formFirst=false,autoArming=false;
+    private Runnable onRecordingNavigation;
+    void setRecordingNavigationGuard(Runnable guard){onRecordingNavigation=guard;}
     public void enableFormFirst(){formFirst=true;}
     public void observeOfficialForm(){
         Snapshot now=snapshot();
@@ -176,6 +178,7 @@ public final class ConnectorBrowser {
     public void open() { invalidate(); web.loadUrl(site.home()); }
     public void openAttendance(){if(site==Site.IEMIS&&formFirst&&fillCall==null){invalidate();web.loadUrl("https://emis.cehrd.gov.np/student-records/student-attendance");}}
     private void clearObservation() {
+        if(onRecordingNavigation!=null)onRecordingNavigation.run();
         generation++; observerKey=null;
         if(fillCall!=null){AsyncPageCall pending=fillCall;fillCall=null;pending.cancel();}
     }

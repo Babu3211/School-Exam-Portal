@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {prioritizeMobileWorkspace,buildPortalMobileLayoutSource} from '../mobile-iemis-connector/portal-mobile-layout.mjs';
-const html='<main id="mobileIemisRoot" data-smss-mobile-workspace><section id="intro">Intro</section><section id="fetch">Saved export</section><section aria-label="Native Marks Review Pilot"><h3>IEMIS Marks Workspace</h3><label><input type="checkbox">Authorized</label><div class="mobile-two"><button disabled>Open IEMIS Marks Workspace</button><button hidden>Read IEMIS</button></div></section></main>';
+const html='<main id="mobileIemisRoot" data-smss-mobile-workspace><section id="intro"><p>Mobile Preview · V1.7.1 QA</p><p>प्रत्यक्ष IEMIS कामका लागि तलको एउटै Marks Workspace खोल्नुहोस्।</p></section><section id="fetch">Saved export</section><section aria-label="Native Marks Review Pilot"><h3>IEMIS Marks Workspace</h3><label><input type="checkbox"> I am authorized to review and, on a supported test app, fill this school’s IEMIS marks.</label><p role="status">Preview हटाइयो। पुनः Capture गर्नुहोस्।</p><div class="mobile-two"><button disabled>Open IEMIS Marks Workspace</button><button hidden>Read IEMIS</button></div></section></main>';
 const dom=new JSDOM(html,{url:'https://exam-portal-smss-95016.web.app/',runScripts:'outside-only'}),d=dom.window.document,root=d.querySelector('main'),card=root.lastElementChild,b=card.querySelector('button'),consent=card.querySelector('input');
 let clicks=0;b.addEventListener('click',()=>clicks++);
 assert.equal(dom.window.eval(buildPortalMobileLayoutSource()),true);
-assert.equal(root.firstElementChild,card);assert.equal(card.querySelector('button'),b);assert.equal(card.querySelector('input'),consent);assert.equal(b.disabled,true);assert.equal(consent.checked,false);assert.equal(clicks,0);
+assert.equal(root.firstElementChild,card);assert.equal(card.querySelector('button'),b);assert.equal(card.querySelector('input'),consent);assert.equal(b.disabled,true);assert.equal(consent.checked,false);assert.equal(clicks,0);assert.ok(card.querySelector('label').textContent.includes('I am authorized to review and fill'));assert.ok(root.querySelector('#intro').textContent.includes('V1.0.132'));assert.equal(card.querySelector('[role=status]').textContent,'Workspace खोल्न माथिको बटन थिच्नुहोस्।');
 assert.equal(prioritizeMobileWorkspace(d),true);
 const later=d.createElement('section');later.textContent='Other importer';root.prepend(later);await Promise.resolve();assert.equal(root.firstElementChild,card);assert.equal(card.querySelector('h3').textContent,'IEMIS Marks Workspace');assert.equal(root.querySelectorAll('#smss-native-workspace-priority-style').length,1);
-b.disabled=false;b.click();assert.equal(clicks,1);
+card.querySelector('[role=status]').textContent='Preview हटाइयो। पुनः Capture गर्नुहोस्।';await Promise.resolve();assert.equal(card.querySelector('[role=status]').textContent,'Workspace खोल्न माथिको बटन थिच्नुहोस्।');b.disabled=false;b.click();assert.equal(clicks,1);
 const desktop=d.createElement('div');desktop.id='inlineIemisRoot';d.body.append(desktop);assert.equal(prioritizeMobileWorkspace(d),false);
 const other=new JSDOM(html,{url:'https://example.org/'});assert.equal(prioritizeMobileWorkspace(other.window.document),false);assert.equal(other.window.document.querySelector('main').firstElementChild.id,'intro');
 dom.window.close();other.window.close();
