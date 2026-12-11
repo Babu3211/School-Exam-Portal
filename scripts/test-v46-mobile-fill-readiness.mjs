@@ -23,6 +23,13 @@ const fixture='public class FillReadinessFixture {\n'+source.slice(start,end)+`
 const dir=mkdtempSync(join(tmpdir(),'smss-fill-readiness-'));
 try{const file=join(dir,'FillReadinessFixture.java');writeFileSync(file,fixture);execFileSync('java',[file],{stdio:'inherit'});}finally{rmSync(dir,{recursive:true,force:true});}
 assert.ok(source.includes('workspaceFill.setEnabled(matched>0&&!workspaceBusy&&!manualMode)'));
-assert.ok(source.includes('workspaceRecovery.performClick()'));
+assert.ok(source.includes('verifyCurrentForFill(notice,prepare,review,school)'));
+assert.ok(!source.includes('workspaceRecovery.performClick()'));
+assert.ok(!source.includes('browser.loadAndCaptureMarks('));
+const verify=source.slice(source.indexOf('private void verifyCurrentForFill('),source.indexOf('private void refreshAndFill('));
+assert.ok(verify.includes('browser.captureObservedMarks(school,'));
+assert.ok(verify.includes('offerFillAfterRead=true;fetchWorkspace'));
+assert.ok(verify.includes('No automatic refresh or Fill.'));
+assert.ok(!verify.includes('beginNativeLoad')&&!verify.includes('loadAndCaptureMarks'));
 assert.ok(source.includes('refreshAndFill(approved,notice,prepare,approvedSubject)'));
-console.log('PASS source wiring for highlighted Fill action, explicit Load and verified Fill route');
+console.log('PASS native Fill and recovery use existing verified form; no automatic official Load or refresh');
