@@ -2799,6 +2799,8 @@ try{
         const subject=(await subjectRef.get()).data();
         assert.equal(subject.schoolId,school.sid);assert.equal(subject.class,klass);assert.equal(subject.theoryFullMarks,full);
         const subjectRow=view.locator('#catalogRows tr').filter({hasText:subjectId});
+        assert.equal(await subjectRow.locator('td').nth(1).textContent(),klass);
+        assert.match(await view.locator('#catalogStatus').textContent(),new RegExp('Class '+klass+' · [0-9]+ subjects'));
         await subjectRow.getByRole('button',{name:'Edit',exact:true}).click();
         assert.equal(await view.locator('#catalogWork').isVisible(),false);
         assert.equal(await view.locator('#work').isVisible(),true);
@@ -3860,6 +3862,38 @@ try{
    assert.deepEqual(t.errors,[]);assert.deepEqual(ad.errors,[]);
    console.log('PASS actual NEB subject-specific Admin and Teacher private Save/reload, immutable review, stale assignment refusal and official data unchanged');
   }finally{await t.context.close();await ad.context.close();await registry.set(original);for(const p of [...extras,...fixture.keys()].reverse())await db.doc(p).delete();}
+ }
+ // Complete selected-class table: >100 students, empty class, fast class
+ // switch and read-only Viewer action controls. Synthetic fixtures only.
+ {
+  const sid=schools[0].sid,base='schools/'+sid;
+  const refs=Array.from({length:105},(_,i)=>db.doc(base+'/students/browser_table_'+String(i).padStart(3,'0')));
+  const session=await newSession();
+  try{
+   const batch=db.batch();
+   for(const [i,ref] of refs.entries())batch.set(ref,{schoolId:sid,class:'UKG',name:'Table Synthetic '+i,active:true,rollNo:String(i+1)});
+   await batch.commit();
+   const {page,errors}=session;
+   await page.goto(origin+'/students.html?schoolId='+sid);
+   await wait(page,()=>!document.getElementById('login').disabled);
+   await page.locator('#email').fill(email('alpha-viewer'));await page.locator('#password').fill(password);await page.locator('#login').click();
+   await wait(page,()=>!document.getElementById('recordsArea').hidden);
+   await page.locator('#studentClassFilter').selectOption('UKG');
+   await wait(page,()=>document.getElementById('count').textContent==='Class UKG · 105 students');
+   assert.equal(await page.locator('#students tr').count(),105);
+   assert.equal(await page.locator('#students tr').last().locator('td').first().textContent(),'105');
+   assert.equal(await page.locator('#next').isVisible(),false);
+   assert.equal(await page.locator('#students button').count(),0);
+   await page.locator('#studentClassFilter').selectOption('LKG');
+   await wait(page,()=>document.getElementById('count').textContent==='Class LKG · 0 students');
+   assert.equal(await page.locator('#students tr').count(),0);
+   await page.locator('#studentClassFilter').selectOption('UKG');
+   await page.locator('#studentClassFilter').selectOption('LKG');
+   await wait(page,()=>document.getElementById('count').textContent==='Class LKG · 0 students');
+   assert.equal(await page.locator('#students tr').count(),0);
+   assert.deepEqual(errors,[]);
+   console.log('PASS complete selected-class Student table: 105 records across pages, empty and rapid class switching, Viewer read-only');
+  }finally{await session.context.close();const batch=db.batch();for(const ref of refs)batch.delete(ref);await batch.commit();}
  }
  // Actual Student Information browser edit against the named-ready Rules.
  // Temporary synthetic record only. Restore registry and delete only fixtures.
