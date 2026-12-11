@@ -123,6 +123,23 @@ const listStyle=`@media screen{
  main :is(.tablewrap,.table-wrap,.table-scroll,.mobile-table-scroll,.teacher-table-scroll,.scroll,div[style*="overflow:auto"])>table :is(th,td){padding:10px;min-width:80px;overflow-wrap:normal;word-break:normal;font-size:13px}
  main :is(.tablewrap,.table-wrap,.table-scroll,.mobile-table-scroll,.teacher-table-scroll,.scroll,div[style*="overflow:auto"])>table th{background:#f7faff;color:#405c78;font-weight:700}
 }`;
+// Consistent action geometry, only in native academic screens. Do not
+// restyle report output, question papers, finance, or numeric entry fields.
+export function academicButtonAlignmentStyle(route){
+ if(!V46_DAILY_ROUTES.includes(route))return '';
+ return `@media screen{
+ main{--academic-action-gap:8px;--academic-action-height:44px}
+ main button:not(#financeRolePanel *):not([hidden]){box-sizing:border-box;min-height:var(--academic-action-height);max-width:100%;padding:8px 14px;line-height:1.35;font-size:14px;vertical-align:middle;border-radius:8px;white-space:normal;overflow-wrap:anywhere;align-content:center}
+ main :is(.student-list-actions,.diagnostic-actions,.module-actions,.action-row,.form-actions,.toolbar,.actions,.button-row,.action-buttons,.workspace-actions,.mode-buttons,.entry-actions,.grid-actions,.report-actions):not(#financeRolePanel *){column-gap:var(--academic-action-gap);row-gap:var(--academic-action-gap);align-items:center;flex-wrap:wrap}
+ main :is(.student-list-actions,.diagnostic-actions,.module-actions,.action-row,.form-actions,.toolbar,.actions,.button-row,.action-buttons,.workspace-actions,.mode-buttons,.entry-actions,.grid-actions,.report-actions)>button:not([hidden]){margin:0;min-width:0}
+ main button+button:not([hidden]){margin-inline-start:var(--academic-action-gap)}
+ main :is(.student-list-actions,.diagnostic-actions,.module-actions,.action-row,.form-actions,.toolbar,.actions,.button-row,.action-buttons,.workspace-actions,.mode-buttons,.entry-actions,.grid-actions,.report-actions)>button+button{margin-inline-start:0}
+ main td button:not([hidden]){margin:2px 4px 2px 0;min-height:44px;vertical-align:middle}
+ main button:is(.record-add-button,.record-edit,.record-delete-review,.academic-action-button){padding:8px 14px;min-height:44px}
+ main button[hidden]{display:none!important}
+ @media(max-width:700px){main button:not(#financeRolePanel *):not([hidden]){font-size:14px;min-height:44px}main :is(.student-list-actions,.action-row,.form-actions,.toolbar,.actions,.button-row,.action-buttons,.workspace-actions,.mode-buttons,.entry-actions,.grid-actions,.report-actions)>button{flex:0 1 auto}main .student-list-actions label{flex:1 1 100%}}
+ }`;
+}
 export function dailyPresentationStyle(route){
  return (V46_DAILY_ROUTES.includes(route)?dailyStyle:'')+(V46_LIST_ROUTES.includes(route)?listStyle:'');
 }
@@ -136,7 +153,7 @@ export function installNativeAcademicPresentation({host,pathname}){
  const root=host.firstElementChild?.shadowRoot;
  if(!root)return ()=>{};
  const doc=host.ownerDocument,style=doc.createElement('style');
- style.id='nativeAcademicPresentation';style.textContent=styleText+dailyPresentationStyle(nativeAcademicRoute(pathname));root.append(style);
+ style.id='nativeAcademicPresentation';style.textContent=styleText+dailyPresentationStyle(nativeAcademicRoute(pathname))+academicButtonAlignmentStyle(nativeAcademicRoute(pathname));root.append(style);
  const stopActions=nativeAcademicRoute(pathname)==='question-paper'?()=>{}:installAcademicActionButtons(root);
  const original=new WeakMap();
  function decorate(){
