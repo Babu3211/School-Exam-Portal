@@ -2475,6 +2475,35 @@ try{
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
      assert.equal(await view.locator('#attendanceModeDaily').getAttribute('aria-pressed'),'true');
      assert.equal(await view.locator('#subjectAttendancePanel').isVisible(),false);
+     // Selected-row save must refresh the verified saved-status column after unlocking.
+     // Use a dedicated synthetic date, restore exact previous fixture afterward.
+     if(role==='school_admin'){
+      const dateBefore=await view.locator('#date').inputValue(),testDate='2026-12-10';
+      const doc=db.doc('schools/'+school.sid+'/attendance/'+testDate+'_s1');
+      const before=(await doc.get()).data();
+      try{
+       await doc.delete();
+       await view.locator('#schoolClass').selectOption('1');
+       await view.locator('#date').fill(testDate);
+       await view.locator('#message').filter({hasText:'कक्षा र मितिअनुसार हाजिरी लोड भयो'}).waitFor({state:'visible'});
+       await view.locator('#rosterLoad').click();
+       const saved=view.locator('[data-saved-attendance="s1"]');
+       await saved.waitFor({state:'visible'});
+       const row=saved.locator('..');
+       assert.equal(await view.locator('#rosterNext').isDisabled(),true);
+       await row.locator('select').selectOption('true');
+       page.once('dialog',d=>d.accept());
+       await view.locator('#bulkSave').click();
+       await saved.filter({hasText:/^Present$/}).waitFor({state:'visible'});
+       assert.equal((await doc.get()).data()?.present,true);
+       assert.equal(await view.locator('#rosterNext').isDisabled(),true);
+       assert.equal(await row.locator('select').inputValue(),'');
+       console.log('PASS selected attendance save refreshes saved status and preserves completed roster pagination: '+school.sid);
+      }finally{
+       if(before)await doc.set(before);else await doc.delete();
+       await view.locator('#date').fill(dateBefore);
+      }
+     }
      await view.locator('#attendanceModeHistory').click();
      assert.equal(await view.locator('#dailyAttendanceArea').isVisible(),false);
      assert.equal(await view.locator('#legacyAttendance').isVisible(),true);
