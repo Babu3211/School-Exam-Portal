@@ -260,7 +260,7 @@ public final class ConnectorBrowser {
         String previous=formFirst?persistentObserverKey:observerKey, key=formFirst?persistentObserverKey:"__smss_"+UUID.randomUUID().toString().replace("-","");
         observerKey=null;
         try {
-            String script="(function(){try{var old=window["+JSONObject.quote(previous==null?"":previous)+"];if(old)old.dispose();"
+            String script="(function(){try{var old=window["+JSONObject.quote(previous==null?"":previous)+"];"+(formFirst?"if(old)return true;":"if(old)old.dispose();")
                 +(formFirst?"":"if(Array.from(document.querySelectorAll('input[type=password]')).some(e=>e.getBoundingClientRect().height))return false;")
                 +"Object.defineProperty(window,"+JSONObject.quote(key)+",{value:("+asset(formFirst?"smss-iemis-attendance-observer.js":"smss-iemis-observer.js")+")("+(formFirst?"true":"false")+"),configurable:true});return true;}catch(e){return false;}})()";
             web.evaluateJavascript(script, raw->{
@@ -282,7 +282,7 @@ public final class ConnectorBrowser {
                 +(formFirst?"try{const p=o.marksPreflight("+JSONObject.quote(school)+");if(p)("+asset("smss-iemis-reader.js")+")(p,true);}catch(e){return {error:'READER_STRUCTURE'};}":"")
                 +"var v=o.confirm();"
                 +"if(v.context.schoolCode!=="+JSONObject.quote(school)+"||"+(formFirst?"!/^(?:20|21)[0-9]{2}$/.test(v.context.year)":"v.context.year!=='2083'")+")return {error:'SCHOOL_YEAR_MISMATCH'};"
-                +"try{return {grid:("+asset("smss-iemis-reader.js")+")(v)};}catch(e){return {error:'READER_STRUCTURE'};}"
+                +"try{return {grid:("+asset("smss-iemis-reader.js")+")(v),proofKind:v.currentFormConfirmed===true?'current-form':'observed-load'};}catch(e){return {error:'READER_STRUCTURE'};}"
                 +"}catch(e){return {error:['GRID_NOT_READY','LOAD_IN_PROGRESS','SCOPE_CHANGED','SUBJECT_GRID_NOT_READY','LOAD_GRID_UNCHANGED','LOAD_NOT_OBSERVED'].includes(e.message)?e.message:'FORM_SCOPE'};}finally{"+(formFirst?"":"if(o)o.dispose();delete window["+quoted+"];")+"}})()";
             web.evaluateJavascript(script,raw->{
                 if(!unchanged(before)){callback.complete(null,"IEMIS navigation changed");return;}
@@ -304,6 +304,7 @@ public final class ConnectorBrowser {
                     JSONObject grid=envelope.getJSONObject("grid"),scope=grid.getJSONObject("context");
                     if(!school.equals(scope.optString("schoolCode"))||!(formFirst?scope.optString("year").matches("(?:20|21)[0-9]{2}"):"2083".equals(scope.optString("year")))||!("marks".equals(grid.optString("mode"))||(formFirst&&"attendance".equals(grid.optString("mode")))))throw new IllegalStateException();
                     grid.put("loadVerified",true);
+                    grid.put("proofKind",envelope.optString("proofKind","observed-load"));
                     callback.complete(grid,null);
                 }catch(Exception error){callback.complete(null,"IEMIS form verification failed. Check the class, term, school and selected subjects.");}
             });
@@ -325,6 +326,34 @@ public final class ConnectorBrowser {
             }catch(Exception e){callback.complete(null,"Official document not ready (R01).");}
         });
     }
+    // Explicitly operator-authorized verification of the already loaded form.
+    // Does not invoke Load, change subjects, or manufacture Load evidence.
+    void verifyCurrentForm(String school,ReadResult callback){
+        if(!formFirst||school==null||!school.matches("[0-9]{5,20}")||fillCall!=null){callback.complete(null,"Verified school required");return;}
+        ensureOfficialPage((unused,error)->{
+            if(error!=null){callback.complete(null,error);return;}
+            armMarkObserver((armed,armError)->{
+                if(armError!=null){callback.complete(null,armError);return;}
+                Snapshot before=snapshot();
+                String key=observerKey;
+                if(key==null){callback.complete(null,"Reader unavailable");return;}
+                try{
+                    String body="const o=window["+JSONObject.quote(key)+"];if(!o||!current())return {verifyError:'Reader unavailable'};try{const v=await o.verifyCurrentForm("+JSONObject.quote(school)+",current);const g=("+asset("smss-iemis-reader.js")+")(v);return {grid:g,proofKind:'current-form'};}catch(e){return {verifyError:String(e.message||'Current form verification failed').slice(0,100)};}";
+                    fillCall=new AsyncPageCall(web);fillCall.start(body,(packet,err)->{
+                        fillCall=null;
+                        try{
+                            if(err!=null||packet==null||!unchanged(before))throw new IllegalStateException();
+                            if(packet.has("verifyError")){callback.complete(null,"Current form not verified: "+packet.optString("verifyError")+". Check current selection and official Load.");return;}
+                            JSONObject grid=packet.getJSONObject("grid"),scope=grid.getJSONObject("context");
+                            if(!school.equals(scope.optString("schoolCode"))||!scope.optString("year").matches("(?:20|21)[0-9]{2}")||!("marks".equals(grid.optString("mode"))||"attendance".equals(grid.optString("mode"))))throw new IllegalStateException();
+                            grid.put("loadVerified",true);grid.put("proofKind","current-form");
+                            callback.complete(grid,null);
+                        }catch(Exception e){callback.complete(null,"Current official form changed or could not be verified. No values filled.");}
+                    });
+                }catch(Exception e){callback.complete(null,"Current form reader unavailable");}
+            });
+        });
+    }
     void readVisibleMarks(String school,ReadResult callback){
         if(!formFirst||school==null||!school.matches("[0-9]{5,20}")){callback.complete(null,"Verified school required");return;}
         ensureOfficialPage((ignored,error)->{
@@ -337,7 +366,7 @@ public final class ConnectorBrowser {
                     try{
                         if(!unchanged(before)||raw==null||raw.getBytes(StandardCharsets.UTF_8).length>240000)throw new IllegalStateException();
                         JSONObject envelope=new JSONObject(raw),g=envelope.getJSONObject("grid"),c=g.getJSONObject("context");
-                        if(!school.equals(c.optString("schoolCode"))||!c.optString("year").matches("(?:20|21)[0-9]{2}")||!"marks".equals(g.optString("mode")))throw new IllegalStateException();
+                        if(!school.equals(c.optString("schoolCode"))||!c.optString("year").matches("(?:20|21)[0-9]{2}")||!("marks".equals(g.optString("mode"))||"attendance".equals(g.optString("mode"))))throw new IllegalStateException();
                         g.put("loadVerified",false);
                         callback.complete(g,null);
                     }catch(Exception e){callback.complete(null,"Visible table not readable (R15). Check school, class, term and subjects.");}
