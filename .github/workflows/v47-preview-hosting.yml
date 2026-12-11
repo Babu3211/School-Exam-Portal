@@ -515,3 +515,5 @@ jobs:
 # 2026-12-11: owner-approved PR #347 (e2e92db, eight checks passed, 322 offline suites and isolated browser geometry/class tables) merged as d05d187. Refresh isolated v47-test Preview only. No changes to Rules, production, publication, billing, school data, V46 or finance.
 
 # 2026-12-11: owner-approved PR #349 preview-only deployment refresh.
+
+# 2026-12-11: owner-approved PR #350 preview-only deployment refresh.
