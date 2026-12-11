@@ -1,3 +1,5 @@
+import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
+import {orderV46SubjectRows} from './v46-subject-order.mjs';
 import {setRevisionAction} from './save-control-presentation.mjs';
 // Candidate subject attendance workspace. Separate from daily and V46 history.
 import {SCHOOL_CLASSES} from './class-catalog.mjs';
@@ -10,7 +12,10 @@ import {verifySchoolSession} from './verified-school-session.mjs';
 import {saveSubjectAttendance,validateSubjectAttendance} from './subject-attendance-service.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {saveSubjectAttendancePage} from './subject-attendance-page.mjs';
-const ids=/^[A-Za-z0-9_-]{1,128}$/;
+// Only registered active subjects in the chosen class; teacher duties narrow access.
+export function subjectAttendanceOptions(registered,classId,duties=null){
+ return orderV46SubjectRows(registered.filter(s=>s.id!=='attendance'&&s.active===true&&(!duties||duties.some(d=>d.classId===classId&&d.subjectId===s.id))),classId).map(s=>[s.id,s.name]);
+}
 export function mountSubjectAttendancePanel({host,getSession,isCurrent}){
  const section=document.createElement('section');
  section.id='subjectAttendancePanel';
@@ -78,10 +83,8 @@ export function mountSubjectAttendancePanel({host,getSession,isCurrent}){
   validateSubjectAttendance({classId,subjectId:'probe',studentId:'probe',date:day,status:'present',remark:'',expectedRevision:0});
   const {api,db,schoolId,actor,uid,check}=c;
   const duties=actor.role==='teacher'?await readTeacherDashboardDuties({db,api,schoolId,uid,assertSession:check}):null;check();
-  const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',schoolId,'subjects'),api.where('class','==',classId),api.limit(301)));check();
-  if(!Array.isArray(snap.docs)||snap.docs.length>300)throw Error('Subject list limit exceeded');
-  const found=[];
-  for(const doc of snap.docs){const d=doc.data();if(!ids.test(doc.id)||d.schoolId!==schoolId||d.class!==classId)throw Error('Subject scope mismatch');if(doc.id!=='attendance'&&d.active===true&&typeof d.name==='string'&&(!duties||duties.some(x=>x.classId===classId&&x.subjectId===doc.id)))found.push([doc.id,d.name])}
+  const registered=await readSchoolSubjectCatalog({db,api,actor,schoolId,schoolClass:classId,assertCurrent:check});check();
+  const found=subjectAttendanceOptions(registered,classId,duties);
   await c.verify();scope={classId,date:day};for(const [id,name] of found)option(sub,id,name);lastSubject='';msg(found.length+' विषय भेटिए। विषय छान्नुहोस्।');
  })};
  async function rosterPage(c,reset){
