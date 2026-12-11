@@ -1,0 +1,224 @@
+name: V46 Android 10128 signed candidate (not public)
+on:
+  push:
+    branches: [fix/v46-mobile-compact-workspace-10128]
+    paths:
+      - '.github/workflows/v46-signed-apk-10128.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: v46-signed-apk-10128
+  cancel-in-progress: false
+jobs:
+  verify-signed-candidate:
+    if: github.ref == 'refs/heads/fix/v46-mobile-compact-workspace-10128'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SMSS_MOBILE_PREVIEW_BUILD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 95a6c865f041466c146dbc7a151cd64e77a38fd0
+      - name: Verify source commit
+        run: test "$(git rev-parse HEAD)" = "95a6c865f041466c146dbc7a151cd64e77a38fd0"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check desktop parity and no-reload Fill regression
+        run: |
+          npm install --no-package-lock --no-audit --no-fund
+          npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1 exceljs@4.4.0
+          node scripts/test-v46-mobile-fill-readiness.mjs
+          node scripts/test-v46-mobile-fill-without-reload-browser.mjs
+          node scripts/test-v46-mobile-mark-grid-read.mjs
+          node scripts/test-v46-mobile-attendance-fill.mjs
+          node scripts/test-v46-mobile-attendance-scroll-current.mjs
+          node scripts/test-v46-mobile-excel-selected-year.mjs
+          node scripts/test-v46-mobile-calculated-full-browser.mjs
+          node -e "const s=require('fs').readFileSync('mobile-iemis-connector/android/MobileMarkGrid.java','utf8');for(const x of ['0xffedf5ff','0xffeef8ef','0xfffff7e5','0xfff5efff','0xfffff0f2','0xffe8f8f8','pinIdentity','EDGE[tone]'])if(!s.includes(x))throw Error(x)"
+      - name: Check Fill dialog lifecycle
+        run: |
+          node -e "const s=require('fs').readFileSync('mobile-iemis-connector/android/IemisBrowserActivity.java','utf8');for(const x of ['fillConfirmation(approvedSubject)','setIndeterminate(true)','Step 1 of 2','Step 2 of 2','Fill Successful','Fill Not Completed','result.optInt','closeFillProgress();closeExcelCodec();','workspaceAuthorized=false;clearWorkspaceReview()'])if(!s.includes(x))throw Error(x);if(s.includes('browser.loadAndCaptureMarks('))throw Error('automatic Load')"
+      - name: Verify compact UI and importer-only clear
+        run: |
+          node --input-type=module -e "import assert from 'node:assert/strict';import {readFileSync as r} from 'node:fs';const a=r('mobile-iemis-connector/android/IemisBrowserActivity.java','utf8'),g=r('mobile-iemis-connector/android/MobileMarkGrid.java','utf8');const c=a.slice(a.indexOf('private void confirmClearReadData()'),a.indexOf('// Never retain an authorized Fill packet'));assert.ok(c.includes('clearWorkspaceReview();pendingExcelBytes=null;exportExcelBytes=null;filled=false'));assert.ok(!/browser\.|\.loadUrl\(|\.evaluateJavascript\(|\.reload\(/.test(c));assert.ok(c.includes('workspaceBusy'));assert.ok(a.indexOf('layout.addView(reviewControls')<a.indexOf('layout.addView(stage'));assert.ok(a.indexOf('layout.addView(secondaryReviewControls')>a.indexOf('layout.addView(stage'));assert.ok(g.includes('widths={28,94,100,72}')&&g.includes('v.setContentDescription(text)')&&g.includes('void clear(){pinned.clear();table.removeAllViews();}'));console.log('PASS compact columns, workspace action order and local-only Clear Data source checks')"
+          git fetch --no-tags --depth=1 origin fe8885d2a68dc8b1680b52a5fcc478d14e8d8b18
+          git diff --exit-code fe8885d2a68dc8b1680b52a5fcc478d14e8d8b18 HEAD -- mobile-iemis-connector/dom-load-observer.mjs mobile-iemis-connector/android/ConnectorBrowser.java mobile-iemis-connector/build-mobile-writer.mjs mobile-iemis-connector/build-mobile-refresh.mjs mobile-iemis-connector/native-fill-candidate.js mobile-iemis-connector/mobile-assessment-plan.mjs mobile-iemis-connector/mobile-attendance-compare.mjs mobile-iemis-connector/build-mobile-attendance-writer.mjs
+      - name: Verify official wrapper target
+        run: |
+          node -e "const c=require('./android-app/capacitor.config.json');if(c.appId!=='com.smss.examportal'||c.server.url!=='https://exam-portal-smss-95016.web.app/'||c.server.cleartext!==false)process.exit(1)"
+      - name: Check release signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.SMSS_ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SMSS_ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SMSS_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SMSS_ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_B64" && test -n "$STORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD" || {
+            echo "::error::Configure all four SMSS_ANDROID signing secrets before publishing a public APK."
+            exit 1
+          }
+      - name: Install SDK platform
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+      - name: Generate Android project
+        working-directory: android-app
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+          node scripts/patch-relaunch-recovery.mjs
+          node ../mobile-iemis-connector/android/patch-preview.mjs patch
+      - name: Apply SMSS branded Android icon
+        working-directory: android-app/android
+        run: |
+          python3 -m pip install --user --quiet cairosvg pillow
+          python3 - <<'PY'
+          import io
+          from pathlib import Path
+          import cairosvg
+          from PIL import Image
+          source = Path("../../icon-book.svg")
+          assert source.is_file(), "SMSS icon source missing"
+          png = cairosvg.svg2png(url=str(source), output_width=1024, output_height=1024)
+          original = Image.open(io.BytesIO(png)).convert("RGBA")
+          res = Path("app/src/main/res")
+          for folder, size in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]:
+              target = res / folder
+              target.mkdir(parents=True, exist_ok=True)
+              icon = original.resize((size,size),Image.Resampling.LANCZOS)
+              for name in ("ic_launcher.png","ic_launcher_round.png","ic_launcher_foreground.png"):
+                  icon.save(target / name)
+          for path in (res / "mipmap-anydpi-v26").glob("ic_launcher*.xml"):
+              path.unlink()
+          print("SMSS branded icon applied to Android mipmap resources")
+          PY
+      - name: Prepare signing
+        env:
+          KEYSTORE_B64: ${{ secrets.SMSS_ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SMSS_ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SMSS_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SMSS_ANDROID_KEY_PASSWORD }}
+        working-directory: android-app/android
+        run: |
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > release.keystore
+          cat >> app/build.gradle <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  smssRelease {
+                      storeFile file("../release.keystore")
+                      storePassword System.getenv("SMSS_ANDROID_STORE_PASSWORD")
+                      keyAlias System.getenv("SMSS_ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("SMSS_ANDROID_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.smssRelease
+                  }
+              }
+          }
+          GRADLE
+          echo "SMSS_ANDROID_STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "SMSS_ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "SMSS_ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+      - name: Fetch and verify signed V1.0.127 baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16520617766/zip" > "$RUNNER_TEMP/prior.zip"
+          echo "b6614ed99f5dfa2593ee5ffb3c3a7ffa7f432107acda499b1b9d92fa33b920d5  $RUNNER_TEMP/prior.zip" | sha256sum -c -
+          unzip -p "$RUNNER_TEMP/prior.zip" SMSS-Exam-Portal-CANDIDATE.apk > "$RUNNER_TEMP/old-smss.apk"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+      - name: Set version above previous official APK
+        working-directory: android-app/android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re, subprocess
+          badging = subprocess.check_output(['aapt','dump','badging',os.environ['RUNNER_TEMP']+'/old-smss.apk'],text=True)
+          assert "package: name='com.smss.examportal'" in badging
+          previous=int(re.search(r"versionCode='(\d+)'",badging).group(1))
+          path=Path('app/build.gradle')
+          assert previous==10127
+          candidate=10128
+          source,count=re.subn(r'versionCode\s+\d+',f'versionCode {candidate}',path.read_text(),count=1)
+          assert count==1
+          source, count_name=re.subn(r'versionName\s+"[^"]+"','versionName "1.0.128"',source,count=1)
+          assert count_name==1
+          path.write_text(source)
+          print('Previous official versionCode:',previous,'candidate:',candidate)
+          PY
+      - name: Build and verify signed candidate
+        working-directory: android-app/android
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          cat > "$RUNNER_TEMP/central-mirror.gradle" <<'GRADLE'
+          gradle.beforeProject { project ->
+              [project.buildscript.repositories, project.repositories].each { repositories ->
+                  repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).all { repository ->
+                      if (repository.url?.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
+                          repository.url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+                      }
+                  }
+              }
+          }
+          GRADLE
+          ./gradlew assembleRelease --no-daemon --init-script "$RUNNER_TEMP/central-mirror.gradle"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk"
+          for name in reader observer writer refresh subject-scope attendance-observer attendance-compare attendance-fill attendance-writer saved-provider mark-review official-layout official-scroll manual-edit own-scroll auto-scroll; do
+            unzip -p "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk" "assets/smss-iemis-$name.js" | cmp - "app/src/main/assets/smss-iemis-$name.js"
+          done
+          for name in exceljs excel-transfer excel-codec; do
+            unzip -p "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk" "assets/smss-$name.js" | cmp - "app/src/main/assets/smss-$name.js"
+          done
+          unzip -p "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk" assets/capacitor.config.json | node -e "const c=JSON.parse(require('fs').readFileSync(0,'utf8'));if(c.appId!=='com.smss.examportal'||c.server.url!=='https://exam-portal-smss-95016.web.app/'||(c.server.allowNavigation||[]).length!==0)process.exit(1)"
+          unzip -p "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk" assets/capacitor.plugins.json | node -e "const p=JSON.parse(require('fs').readFileSync(0,'utf8'));if(!p.some(x=>x.classpath==='com.capacitorjs.plugins.app.AppPlugin'))process.exit(1)"
+          cd "$GITHUB_WORKSPACE"
+          node mobile-iemis-connector/android/verify-apk-upgrade.mjs "$RUNNER_TEMP/old-smss.apk" "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk"
+          aapt dump badging "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk" | grep -F "versionCode='10128' versionName='1.0.128'"
+      - name: Remove local signing material
+        if: always()
+        run: |
+          rm -f android-app/android/release.keystore
+          for key in SMSS_ANDROID_STORE_PASSWORD SMSS_ANDROID_KEY_ALIAS SMSS_ANDROID_KEY_PASSWORD; do
+            echo "$key=" >> "$GITHUB_ENV"
+          done
+
+      - name: Enable Android emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install V1.0.127 and upgrade in place to V1.0.128
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install "$RUNNER_TEMP/old-smss.apk"
+            adb shell dumpsys package com.smss.examportal | grep 'versionCode=10127 '
+            adb install -r "$RUNNER_TEMP/SMSS-Exam-Portal-CANDIDATE.apk"
+            adb shell dumpsys package com.smss.examportal | grep 'versionCode=10128 '
+            adb shell dumpsys package com.smss.examportal | grep 'versionName=1.0.128'
+      - name: Retain signed candidate for controlled device verification only
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMSS-V46-V1.0.128-SIGNED
+          path: ${{ runner.temp }}/SMSS-Exam-Portal-CANDIDATE.apk
+          if-no-files-found: error
+          retention-days: 7

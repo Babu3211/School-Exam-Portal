@@ -22,6 +22,19 @@ final class MobileMarkGrid {
     private final ArrayList<android.view.View> pinned=new ArrayList<>();
     void pinIdentity(int offset){for(android.view.View v:pinned)v.setTranslationX(offset);}
     private void pin(android.view.View v){v.setElevation(dp(3));pinned.add(v);}
+    void clear(){pinned.clear();table.removeAllViews();}
+    // Compact pinned identity cells keep marks/months visible on small phones.
+    // Retain the exact original text and expose the full name on tap.
+    private TextView identityCell(String text,int index,int width,int height,int bg,boolean heading){
+        TextView v=cell(text,width,height,bg,NAVY,heading||index==1,index==1);
+        v.setPadding(dp(index<2?3:4),dp(2),dp(index<2?3:4),dp(2));
+        v.setTextSize(index<2?12:11);
+        v.setMaxLines(index==1?3:2);
+        v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        v.setContentDescription(text);
+        if(index==1&&!heading)v.setOnClickListener(view->new android.app.AlertDialog.Builder(context).setTitle("Student Name").setMessage(text).setPositiveButton("OK",null).show());
+        return v;
+    }
     private void edge(android.view.View v,int color,int bg){
         android.graphics.drawable.GradientDrawable base=new GradientDrawable();base.setColor(bg);base.setStroke(dp(1),LINE);
         android.graphics.drawable.GradientDrawable stripe=new GradientDrawable();stripe.setColor(color);
@@ -76,10 +89,10 @@ final class MobileMarkGrid {
         if(visible.isEmpty())throw new IllegalStateException("No visible columns");
         int pages=Math.max(1,(rows.length()+PAGE_SIZE-1)/PAGE_SIZE);
         if(page<0||page>=pages)throw new IllegalArgumentException("Page");
-        table.removeAllViews();pinned.clear();
+        clear();
         java.util.LinkedHashMap<String,Integer> tones=new java.util.LinkedHashMap<>();
         for(int i=0;i<columns.length();i++){String name=columns.getJSONObject(i).getString("subject");if(!tones.containsKey(name))tones.put(name,tones.size()%6);}
-        int[] widths={38,124,128,88};String[] identities={"S.N","Student Name","Regd. No.","Symbol No."};
+        int[] widths={28,94,100,72};String[] identities={"S.N","Student Name","Regd. No.","Symbol No."};
         LinearLayout groups=row();
         groups.addView(cell("Student details",widths[0]+widths[1]+widths[2]+widths[3],32,BLUE,WHITE,true,false));
         for(int p=0;p<visible.size();){
@@ -91,13 +104,13 @@ final class MobileMarkGrid {
             int tone=tones.get(subject);TextView group=cell(subject,width,36,HEAD[tone],NAVY,true,false);edge(group,EDGE[tone],HEAD[tone]);groups.addView(group);p=q;
         }
         LinearLayout header=row();
-        for(int i=0;i<4;i++){TextView identity=cell(identities[i],widths[i],60,0xffdbeaff,NAVY,true,i==1);header.addView(identity);if(i<2)pin(identity);}
+        for(int i=0;i<4;i++){TextView identity=identityCell(identities[i],i,widths[i],60,0xffdbeaff,true);header.addView(identity);if(i<2)pin(identity);}
         String previous="";for(int i:visible){JSONObject c=columns.getJSONObject(i);String h=c.getString("label"),subject=c.getString("subject");int tone=tones.get(subject);TextView heading=cell(label(h),componentWidth(h),60,HEAD[tone],NAVY,true,false);if(!subject.equals(previous))edge(heading,EDGE[tone],HEAD[tone]);header.addView(heading);previous=subject;}
         for(int r=page*PAGE_SIZE;r<Math.min(rows.length(),(page+1)*PAGE_SIZE);r++){
             JSONArray values=rows.getJSONArray(r),before=original.getJSONArray(r);
             JSONArray saved=compared?source.getJSONArray(r):null;
             LinearLayout line=row();int bg=r%2==0?WHITE:0xfff7faff, height=compared?76:44;
-            for(int i=0;i<4;i++){TextView identity=cell(value(values.opt(i)),widths[i],height,bg,NAVY,i==1,i==1);line.addView(identity);if(i<2)pin(identity);}
+            for(int i=0;i<4;i++){TextView identity=identityCell(value(values.opt(i)),i,widths[i],height,bg,false);line.addView(identity);if(i<2)pin(identity);}
             String lastSubject="";
             for(int i:visible){
                 JSONObject col=columns.getJSONObject(i);String h=col.getString("label"),subject=col.getString("subject");int tone=tones.get(subject);boolean start=!subject.equals(lastSubject);lastSubject=subject;

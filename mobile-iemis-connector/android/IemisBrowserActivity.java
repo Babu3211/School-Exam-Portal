@@ -38,7 +38,8 @@ public final class IemisBrowserActivity extends Activity {
     private TextView workspaceScope,gridSummary,screenNotice,brandHeader;
     private String fillBlock="";
     private boolean recoveryFromFill=false,offerFillAfterRead=false;
-    private LinearLayout reviewControls,officialTools;
+    private LinearLayout reviewControls,officialTools,secondaryReviewControls,bottomBar;
+    private Button clearReadData;
     private Button focusButton;
     private boolean fullView=false,manualMode=false;
     private final java.util.LinkedHashMap<String,Object> drafts=new java.util.LinkedHashMap<>();
@@ -74,9 +75,26 @@ public final class IemisBrowserActivity extends Activity {
         if(subjectPicker!=null){subjectPicker.setText("All loaded subjects");subjectPicker.setEnabled(false);}
         if(workspaceFetch!=null)workspaceFetch.setEnabled(false);
         if(workspaceFill!=null){workspaceFill.setEnabled(false);workspaceFill.setText("Fill IEMIS");}
-        renderedGrid=null;gridPage=0;
-        if(workspaceTable!=null)workspaceTable.removeAllViews();
+        renderedGrid=null;renderedCompared=false;gridPage=0;gridPages=0;
+        if(markGrid!=null)markGrid.clear();else if(workspaceTable!=null)workspaceTable.removeAllViews();
+        if(workspaceHorizontal!=null)workspaceHorizontal.scrollTo(0,0);
+        if(reviewVertical!=null)reviewVertical.scrollTo(0,0);
         showOfficialPane();
+    }
+    // Clear only app-owned read/preview/draft data; never touch the live form.
+    private void confirmClearReadData(){
+        if(!direct()||paused||!workspaceAuthorized||workspaceBusy||excelPickerActive||fillProgress!=null||(workspaceRead!=null&&!workspaceRead.isEnabled()&&!filled))return;
+        if(workspaceGrid==null&&renderedGrid==null&&pendingExcelBytes==null){screenNotice.setText("No imported data to clear.");return;}
+        new AlertDialog.Builder(this).setTitle("Clear Data?")
+            .setMessage("Clear only data read into this importer, comparisons, selected Excel and local draft edits. IEMIS form, filled values and saved SMSS data remain unchanged. No Reload or Save.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Clear Data",(d,w)->{
+                if(paused||!workspaceAuthorized||workspaceBusy||excelPickerActive||fillProgress!=null)return;
+                clearWorkspaceReview();pendingExcelBytes=null;exportExcelBytes=null;filled=false;
+                if(workspaceRead!=null)workspaceRead.setEnabled(true);
+                if(workspaceRecovery!=null)workspaceRecovery.setVisibility(View.GONE);
+                if(workspaceScope!=null)workspaceScope.setText("IEMIS Marks & Attendance Workspace");
+                screenNotice.setText("Imported data cleared. Official IEMIS values unchanged. Read IEMIS again when needed.");
+            }).show();
     }
     // Never retain an authorized Fill packet after cancel/failure. Keep the
     // same official WebView and restore Read controls only in an active session.
@@ -134,7 +152,7 @@ public final class IemisBrowserActivity extends Activity {
         if(attendance)attendanceTerm=c.optString("nativeExamTerm","first");
         if(attendance&&attendanceTerm.isEmpty())attendanceTerm="first"; // legacy provider calendar key only; attendance is month-based
         if(pendingExcelBytes!=null)notice.setText("Excel ready; select the matching subject/month and review.");
-        if(direct())workspaceScope.setText("IEMIS / SMSS • Class "+c.optString("className")+" • "+c.optString("term")+" • "+c.optString("year"));
+        if(direct())workspaceScope.setText((attendance?"IEMIS Attendance Workspace":"IEMIS Marks Workspace")+"\nClass "+c.optString("className")+" • "+c.optString("term")+" • "+c.optString("year"));
         if(direct())workspaceRecovery.setVisibility(grid.optBoolean("loadVerified",false)?View.GONE:View.VISIBLE);
         updateManualControls();
         notice.setText(marks?(grid.optBoolean("loadVerified",false)?"IEMIS Read complete. Read SMSS Data for selected subject(s).":"IEMIS table read-only until official Load is verified."):"Attendance: select one or all loaded months, then Read SMSS Data.");
@@ -165,6 +183,8 @@ public final class IemisBrowserActivity extends Activity {
         if(!direct())return;
         boolean reviewing=workspacePanel!=null&&workspacePanel.getVisibility()==View.VISIBLE;
         if(reviewControls!=null)reviewControls.setVisibility(reviewing?View.VISIBLE:View.GONE);
+        if(secondaryReviewControls!=null)secondaryReviewControls.setVisibility(reviewing?View.VISIBLE:View.GONE);
+        if(clearReadData!=null)clearReadData.setVisibility(!reviewing&&fullView?View.GONE:View.VISIBLE);
         if(officialTools!=null)officialTools.setVisibility(reviewing?View.GONE:View.VISIBLE);
         if(screenNotice!=null)screenNotice.setVisibility(!reviewing&&fullView?View.GONE:View.VISIBLE);
         if(workspaceScope!=null)workspaceScope.setVisibility(!reviewing&&fullView?View.GONE:View.VISIBLE);
@@ -515,14 +535,16 @@ public final class IemisBrowserActivity extends Activity {
         notice.setText("Official IEMIS • Login manually • Automatic Fetch / Fill unavailable");
         screenNotice=notice;
         if(direct()){
-            brandHeader=new TextView(this);brandHeader.setText("SMSS Exam Portal   •   V1.0.127\nIEMIS Importer – Marks & Attendance");brandHeader.setTextSize(14);brandHeader.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brandHeader.setTextColor(0xffffffff);brandHeader.setPadding(dp(9),dp(5),dp(9),dp(5));brandHeader.setBackground(themeShape(0xff45288e,0xff8137d8,12));layout.addView(brandHeader,new LinearLayout.LayoutParams(-1,-2));getWindow().setStatusBarColor(0xff39247e);
+            brandHeader=new TextView(this);brandHeader.setText("SMSS Exam Portal   •   V1.0.128\nIEMIS Importer – Marks & Attendance");brandHeader.setTextSize(14);brandHeader.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brandHeader.setTextColor(0xffffffff);brandHeader.setPadding(dp(9),dp(5),dp(9),dp(5));brandHeader.setBackground(themeShape(0xff45288e,0xff8137d8,12));layout.addView(brandHeader,new LinearLayout.LayoutParams(-1,-2));getWindow().setStatusBarColor(0xff39247e);
         }
         LinearLayout topBar=new LinearLayout(this);
         if(direct()){
-            back.setText("SMSS");topBar.addView(back,new LinearLayout.LayoutParams(0,-2,1));
+            back.setText("SMSS");
+            bottomBar=new LinearLayout(this);bottomBar.addView(back,new LinearLayout.LayoutParams(0,-2,1));
             focusButton=blueButton("Full view");
             focusButton.setOnClickListener(v->{if(workspaceBusy||paused||!workspaceAuthorized)return;fullView=!fullView;applyViewMode();});
-            topBar.addView(focusButton,new LinearLayout.LayoutParams(0,-2,1));
+            bottomBar.addView(focusButton,new LinearLayout.LayoutParams(0,-2,1));
+            clearReadData=blueButton("Clear Data");clearReadData.setOnClickListener(v->confirmClearReadData());bottomBar.addView(clearReadData,new LinearLayout.LayoutParams(0,-2,1));
             layout.addView(topBar,new LinearLayout.LayoutParams(-1,-2));
             LinearLayout modeBar=new LinearLayout(this);Button marks=blueButton("Marks"),attendance=blueButton("Attendance");
             modeBar.addView(marks,new LinearLayout.LayoutParams(0,-2,1));modeBar.addView(attendance,new LinearLayout.LayoutParams(0,-2,1));layout.addView(modeBar,new LinearLayout.LayoutParams(-1,-2));
@@ -537,7 +559,7 @@ public final class IemisBrowserActivity extends Activity {
             prepare.setText(direct()?"Reconnect Reader":"Prepare Read");review.setText(request==null?"Read IEMIS Data":"Fill IEMIS");review.setEnabled(direct());
             if(direct())prepare.setVisibility(View.GONE);
             layout.addView(prepare,new LinearLayout.LayoutParams(-1,-2));
-            if(direct()){review.setText("Read IEMIS");topBar.addView(review,1,new LinearLayout.LayoutParams(0,-2,1.4f));}
+            if(direct()){review.setText("Read IEMIS");topBar.addView(review,new LinearLayout.LayoutParams(0,-2,1));}
             else layout.addView(review,new LinearLayout.LayoutParams(-1,-2));
             if(direct()){
                 workspaceRecovery=blueButton("Verify current IEMIS");workspaceRecovery.setText("Verify current IEMIS");workspaceRecovery.setVisibility(View.GONE);
@@ -549,10 +571,11 @@ public final class IemisBrowserActivity extends Activity {
                 scope.setBackground(themeShape(0xffe7e4fb,0xffd9def9,9));layout.addView(scope,direct()?1:0,new LinearLayout.LayoutParams(-1,-2));
                 reviewControls=new LinearLayout(this);reviewControls.setOrientation(LinearLayout.VERTICAL);
                 layout.addView(reviewControls,new LinearLayout.LayoutParams(-1,-2));
+                if(direct()){secondaryReviewControls=new LinearLayout(this);secondaryReviewControls.setOrientation(LinearLayout.VERTICAL);}
                 if(direct()){
                     android.widget.CheckBox overwrite=new android.widget.CheckBox(this);overwriteControl=overwrite;overwrite.setText("Replace existing marks (optional)");overwrite.setChecked(replaceExisting);overwrite.setButtonTintList(android.content.res.ColorStateList.valueOf(0xff7833c5));overwrite.setTextColor(MobileMarkGrid.NAVY);
                     overwrite.setOnCheckedChangeListener((b,checked)->{if(workspaceBusy||manualMode){b.setChecked(replaceExisting);return;}replaceExisting=checked;workspaceFillRequest=null;attendanceHandoff=null;excelPacket=null;fillBlock="";reviewedSubject="";workspaceFill.setText("Fill IEMIS");workspaceFill.setEnabled(false);if(workspaceGrid!=null){try{drawWorkspace(workspaceGrid,false);workspaceFetch.setEnabled(true);}catch(Exception e){clearWorkspaceReview();}}review.setEnabled(true);});
-                    overwrite.setTextSize(12);overwrite.setMinHeight(dp(0));overwrite.setMinimumHeight(dp(0));overwrite.setPadding(dp(4),0,dp(4),0);reviewControls.addView(overwrite,new LinearLayout.LayoutParams(-1,dp(44)));
+                    overwrite.setTextSize(12);overwrite.setMinHeight(dp(0));overwrite.setMinimumHeight(dp(0));overwrite.setPadding(dp(4),0,dp(4),0);secondaryReviewControls.addView(overwrite,new LinearLayout.LayoutParams(-1,dp(36)));
                     subjectPicker=blueButton("All loaded subjects");subjectPicker.setText("All loaded subjects");subjectPicker.setEnabled(false);subjectPicker.setOnClickListener(v->chooseSubject(notice));reviewControls.addView(subjectPicker,new LinearLayout.LayoutParams(-1,-2));
                 }
                 LinearLayout actions=new LinearLayout(this);
@@ -562,8 +585,11 @@ public final class IemisBrowserActivity extends Activity {
                 actions.addView(workspaceFetch,new LinearLayout.LayoutParams(0,-2,1));
                 actions.addView(workspaceFill,new LinearLayout.LayoutParams(0,-2,1));
                 reviewControls.addView(actions,new LinearLayout.LayoutParams(-1,-2));
-                if(direct()){excelButton=blueButton("Excel (.xlsx)");reviewControls.addView(excelButton,new LinearLayout.LayoutParams(-1,-2));excelButton.setOnClickListener(v->excelMenu(notice,prepare));}
-                if(direct()){manualControls=new LinearLayout(this);editMode=blueButton("Edit Marks");applyManual=blueButton("Apply Edits");manualControls.addView(editMode,new LinearLayout.LayoutParams(0,-2,1));manualControls.addView(applyManual,new LinearLayout.LayoutParams(0,-2,1));reviewControls.addView(manualControls,new LinearLayout.LayoutParams(-1,-2));editMode.setOnClickListener(v->toggleManualMode());applyManual.setOnClickListener(v->confirmManualApply());updateManualControls();}
+                if(direct()){excelButton=blueButton("Excel (.xlsx)");excelButton.setOnClickListener(v->excelMenu(notice,prepare));}
+                if(direct()){manualControls=new LinearLayout(this);editMode=blueButton("Edit Marks");applyManual=blueButton("Apply Edits");manualControls.addView(editMode,new LinearLayout.LayoutParams(0,-2,1));manualControls.addView(applyManual,new LinearLayout.LayoutParams(0,-2,1));editMode.setOnClickListener(v->toggleManualMode());applyManual.setOnClickListener(v->confirmManualApply());updateManualControls();}
+                if(direct()){
+                    LinearLayout extras=new LinearLayout(this);extras.addView(excelButton,new LinearLayout.LayoutParams(0,-2,1));extras.addView(manualControls,new LinearLayout.LayoutParams(0,-2,2));secondaryReviewControls.addView(extras,new LinearLayout.LayoutParams(-1,-2));
+                }
                 workspaceFetch.setOnClickListener(v->fetchWorkspace(notice,prepare,review));
                 workspaceFill.setOnClickListener(v->{
                     if(workspaceBusy||paused||filled||manualMode||(direct()&&!workspaceAuthorized))return;
@@ -668,7 +694,11 @@ public final class IemisBrowserActivity extends Activity {
             paging.addView(previousPage,new LinearLayout.LayoutParams(0,-2,1));paging.addView(nextPage,new LinearLayout.LayoutParams(0,-2,1));workspacePanel.addView(paging,new LinearLayout.LayoutParams(-1,-2));
             workspacePanel.setVisibility(View.GONE);stage.addView(workspacePanel,new android.widget.FrameLayout.LayoutParams(-1,-1));
         }
-        if(direct())applyViewMode();
+        if(direct()){
+            if(secondaryReviewControls!=null)layout.addView(secondaryReviewControls,new LinearLayout.LayoutParams(-1,-2));
+            if(bottomBar!=null)layout.addView(bottomBar,new LinearLayout.LayoutParams(-1,-2));
+            applyViewMode();
+        }
         spaceButtons(layout);
         setContentView(layout);
         browser.open();
