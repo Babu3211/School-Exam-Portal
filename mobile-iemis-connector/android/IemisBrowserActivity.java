@@ -234,12 +234,14 @@ public final class IemisBrowserActivity extends Activity {
         }
     }
     private void retryMarks(JSONObject grid,TextView notice,Button prepare,Button review,String code){
+        final boolean wasFill=offerFillAfterRead;
         workspaceFillRequest=null;fillBlock="";offerFillAfterRead=false;reviewedSubject="";workspaceBusy=false;workspaceFill.setText("Fill IEMIS");
         workspaceFill.setEnabled(false);prepare.setEnabled(true);review.setEnabled(true);
         if(subjectPicker!=null)subjectPicker.setEnabled(true);
         workspaceFetch.setEnabled(true);updateManualControls();
         try{drawWorkspace(grid,false);}catch(Exception e){recoverWorkspaceRead(prepare);}
         notice.setText(readErrorMessage(code)+" ("+code+")");
+        if(wasFill)fillResult(false,notice.getText().toString()+"\nNo marks filled.");
     }
     private void fetchAttendance(TextView notice,Button prepare,Button review){
         if(!attendanceGrid(workspaceGrid)||workspaceBusy||paused||!workspaceAuthorized)return;
@@ -283,7 +285,7 @@ public final class IemisBrowserActivity extends Activity {
         if(attendanceGrid(workspaceGrid)){fetchAttendance(notice,prepare,review);return;}
         if(workspace==null||!marksGrid(workspaceGrid)||workspaceBusy||paused||filled||(direct()&&!workspaceAuthorized))return;
         WebView portal=workspace.portal.get();
-        if(portal==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())){clearWorkspaceReview();notice.setText("SMSS Login unavailable");return;}
+        if(portal==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())){final boolean wasFill=offerFillAfterRead;clearWorkspaceReview();notice.setText("SMSS Login unavailable");if(wasFill)fillResult(false,"SMSS Login unavailable. No marks filled.");return;}
         final JSONObject grid=workspaceGrid;
         final String subject=direct()?selectedSubject:"";
         if(subjectPicker!=null)subjectPicker.setEnabled(false);
