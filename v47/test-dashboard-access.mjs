@@ -250,13 +250,21 @@ assert.match(sidebar,/<details id="manageExamMenu">[\s\S]*?id="sidebarMarksEntry
 assert.match(sidebar,/href="\.\/school-archive\.html">Certificates &amp; Transcript \(Archive\)/);
 assert.match(sidebar,/href="\.\/school-archive\.html#gallery">School Gallery/);
 
-// Keep credential entry hidden until Firebase and retained school restoration finish.
-assert.match(html,/<form id="dashboardLoginForm" hidden>/);
+// First paint exposes credential fields, but submit stays disabled until live restoration completes.
+assert.match(html,/<form id="dashboardLoginForm" aria-busy="true">/);
+assert.match(html,/<button id="dashboardLogin" type="submit" disabled>Connecting…<\/button>/);
+assert.match(html,/id="loginProgress" role="status" aria-live="polite"/);
 const connectionHandler=js.slice(js.indexOf("$('dashboardConnect').onclick="),js.indexOf("$('dashboardLoginForm').onsubmit="));
 assert.ok(connectionHandler.includes('await restoreVerifiedSchool();'));
-assert.ok(connectionHandler.indexOf('await restoreVerifiedSchool();')<connectionHandler.indexOf("$('dashboardLoginForm').hidden=false"));
-assert.match(connectionHandler,/finally\{\$\('dashboardLoginForm'\)\.hidden=false;\$\('dashboardLogin'\)\.disabled=!auth;busy=false\}/);
+assert.ok(connectionHandler.indexOf('await restoreVerifiedSchool();')<connectionHandler.indexOf('finishLoginProgress()'));
+assert.match(connectionHandler,/finally\{\$\('dashboardLoginForm'\)\.hidden=false;busy=false;finishLoginProgress\(\)\}/);
+const loginHandler=js.slice(js.indexOf("$('dashboardLoginForm').onsubmit="),js.indexOf("$('dashboardLogout').onclick="));
+assert.match(loginHandler,/if\(busy\|\|!auth\)return/);
+assert.ok(loginHandler.indexOf("loginProgress('Please wait…'")<loginHandler.indexOf('await authSdk.signInWithEmailAndPassword'));
+assert.ok(loginHandler.indexOf('await verifySchoolSession')<loginHandler.indexOf('verified={'));
+assert.match(loginHandler,/finally\{busy=false;for\(const id of fields\)\$\(id\)\.disabled=false;\$\('changeSchool'\)\.disabled=false;finishLoginProgress\(\)\}/);
+assert.match(sharedStyle,/#dashboardLoginForm \.login-trusted-device input\[type=checkbox\]/);
 const adminSource=readFileSync(new URL('./school-admin-console.mjs',import.meta.url),'utf8');
 assert.match(adminSource,/const requestedSchool=schoolRouteHint\(location.search\)/);
 assert.match(adminSource,/verifySchoolSession\(/);
-console.log('PASS login form waits for restoration; standalone Users & Roles uses only a validated routing hint, with membership verification retained');
+console.log('PASS login form renders immediately; submission waits for restoration; standalone Users & Roles uses only a validated routing hint, with membership verification retained');
