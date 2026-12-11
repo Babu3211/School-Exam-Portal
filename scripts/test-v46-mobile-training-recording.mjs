@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+const path='mobile-iemis-connector/android/ConnectorBrowser.java';
+const source=readFileSync(path,'utf8');
+assert.equal(source,execFileSync('git',['show','fe8885d2a68dc8b1680b52a5fcc478d14e8d8b18:'+path],{encoding:'utf8'}),'Keep working navigation, reader and writer byte-identical');
+const a=readFileSync('mobile-iemis-connector/android/IemisBrowserActivity.java','utf8');
+assert.equal((a.match(/clearFlags\(WindowManager.LayoutParams.FLAG_SECURE\)/g)||[]).length,1);
+const resume=a.slice(a.indexOf('@Override protected void onResume()'),a.indexOf('@Override protected void onPause()'));
+const unlock=resume.indexOf('getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE)');
+assert.ok(unlock>resume.indexOf('workspaceAuthorized=true;')&&unlock<resume.indexOf('browser.view().setVisibility(View.VISIBLE)'));
+assert.ok(resume.indexOf('!value.optBoolean("allowed")')<unlock&&resume.includes('!direct()||browser==null'));
+assert.ok(a.slice(a.indexOf('@Override protected void onCreate()')>=0?a.indexOf('@Override protected void onCreate()'):a.indexOf('@Override protected void onCreate(')).includes('getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE)'));
+for(const lifecycle of ['onPause','onDestroy'])assert.ok(a.slice(a.indexOf('@Override protected void '+lifecycle+'()')).trimStart().includes('getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE)'));
+for(const forbidden of ['toggleTrainingRecording','Enable recording',' · Record','REC ON','setRecordingNavigationGuard'])assert.ok(!a.includes(forbidden),forbidden);
+console.log('PASS direct recording after existing Admin verification, background protection, no recording controls, unchanged Fill core (source checks)');
