@@ -78,3 +78,12 @@ assert.match(marksView,/footer\.append\(\$\('v46GridSave'\),\$\('v46GridReview'\
 assert.doesNotMatch(marksView,/\.marks-excel>button\{flex:1/);
 assert.doesNotMatch(marksView,/\.marks-entry-mode button\{flex:1/);
 console.log('PASS compact academic action styles and original Marks Entry control grouping');
+
+assert.match(marksView,/\.marks-grid-import input\[type=file\]\{position:absolute;inset:0/);
+assert.match(marksView,/\.marks-grid-import:has\(input:disabled\)/);
+assert.match(marksView,/\.compact-marks-grid:has\(#v46GridBody:empty\) \.marks-grid-footer\{display:none!important\}/);
+assert.match(marksView,/\.marks-status-panel:has\(#message:empty\)/);
+assert.match(marksView,/rawNotice,\$\('iemisSchemaArea'\)/);
+const marksController=readFileSync(new URL('./marks-entry-console.mjs',import.meta.url),'utf8');
+assert.match(marksController,/if\(collection==='subjects'&&!setup&&\$\('work'\)\.classList\.contains\('compact-marks-workspace'\)\)status\(''\)/);
+console.log('PASS phone Marks Entry keeps one warning, native file picker, accessible status, and context-dependent footer');
