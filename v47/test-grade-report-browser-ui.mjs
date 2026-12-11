@@ -51,7 +51,7 @@ console.log('PASS V46-compatible Mark/Entry/Grade Ledger and Grade Sheet read-on
 import {loadCommittedReportPreview} from './committed-report-client.mjs';
 assert.match(ui,/source==='committed'/);
 assert.match(ui,/loadCommittedReportPreview\(/);
-assert.match(ui,/reportSource'\)\.onchange=resetReportFilters/);
+assert.match(ui,/reportSource'\)\.onchange=\(\)=>\{automaticSource=false;resetReportFilters\(\)\}/);
 assert.match(ui,/const resetReportFilters=\(\)=>\{clearReview\(\);refreshNebSource\(\);[^\n]*resetExamSelection\(\);if\(actor\)reportSelectionHelp\(\)\}/);
 assert.match(ui,/source==='nebPrivateDraft'\?await loadSparkDraftReport\(\{nebPrivateGrade:true/);
 assert.match(ui,/if\(data\.nebPrivateGradePreview===true\)\{[\s\S]*?member\.role!=='school_admin'[\s\S]*?status\([^\n]+\);return;/);
@@ -120,7 +120,7 @@ assert.match(ui,/function selectSettingsReportSource\(\)/);
 assert.match(ui,/admin\?'configuredGradeDraft':'configuredGradeCommitted'/);
 assert.match(ui,/admin\?'configuredDraft':'configuredCommitted'/);
 assert.match(ui,/selectSettingsReportSource\(\);resetExamSelection\(\);/);
-assert.match(ui,/schoolClass'\)\.onchange=\(\)=>\{if\(actor&&\(\$\('reportSource'\)\.value!=='legacy'\|\|isUpperSecondary\(\)\)\)selectSettingsReportSource\(\)/);
+assert.match(ui,/schoolClass'\)\.onchange=\(\)=>\{if\(actor&&\(compact&&automaticSource\|\|\$\('reportSource'\)\.value!=='legacy'\|\|isUpperSecondary\(\)\)\)selectSettingsReportSource\(\)/);
 assert.match(ui,/function reportSelectionHelp\(\)/);
 assert.match(ui,/source==='legacy'\?'V46 Historical Reference':'V47 अभिलेख'/);
 console.log('PASS Settings-based report source default; historical reference explicit and role gates retained');

@@ -6,7 +6,7 @@ assert.match(REPORT_SCREEN_STYLE,/@media screen/);
 assert.match(REPORT_SCREEN_STYLE,/width:max-content;min-width:100%;max-width:none;table-layout:auto/);
 assert.match(REPORT_SCREEN_STYLE,/min-width:82px;max-width:220px;overflow-wrap:normal;word-break:normal/);
 assert.match(REPORT_SCREEN_STYLE,/overflow-x:auto/);
-assert.match(native,/filters\.append\(sourceLabel\)/);
+assert.match(native,/details\.append\(summary,sourceLabel\)/);
 assert.match(native,/\.report-filters\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
 assert.match(native,/\.report-source-field\{grid-column:1\/-1\}/);
 assert.match(native,/warning.replaceChildren\(short\)/);
