@@ -202,7 +202,9 @@ for(const mutate of [
  assert.match(ui,/function reset\(\)\{attendanceReviewInProgress=false/);
  assert.match(ui,/async function load\(reset=false,review=false\)\{if\(!dailyAllowed\|\|savingAttendance\|\|!store/);
  assert.match(ui,/savingAttendance=true;savedRosterScope=null;refreshSavedRosterStatus\(\);epoch\+\+;busy=false;\$\('next'\)\.disabled=true;rosterEpoch\+\+;rosterBusy=false;const button=\$\('bulkSave'\)/);
- assert.match(ui,/const button=\$\('save'\);savingAttendance=true;savedRosterScope=null;refreshSavedRosterStatus\(\);epoch\+\+;busy=false;\$\('next'\)\.disabled=true/);
+ assert.match(ui,/const button=\$\('save'\),reviewed=rosterStatus\(\$\('studentId'\)\.value\.trim\(\)\);let committed=false;savingAttendance=true;const nextWasDisabled=\$\('next'\)\.disabled;epoch\+\+;busy=false;\$\('next'\)\.disabled=true/);
+ assert.match(ui,/savingAttendance=false;if\(committed&&active\(\)\)reset\(\);else if\(active\(\)\)\{\$\('next'\)\.disabled=nextWasDisabled;refreshSavedRosterStatus\(\);\}/);
+ assert.match(ui,/expectedPresent=reviewed==='Present'\?true:reviewed==='Absent'\?false:null/);
  assert.match(ui,/\$\('bulkSave'\)\.onclick=async\(\)=>\{if\(!active\(\)\|\|savingAttendance\)return;savingAttendance=true;savedRosterScope=null;refreshSavedRosterStatus\(\);epoch\+\+;busy=false;\$\('next'\)\.disabled=true/);
  assert.match(ui,/if\(!attendanceReviewRequired&&!savingAttendance\)/);
  assert.match(ui,/load\(true,true\)/);

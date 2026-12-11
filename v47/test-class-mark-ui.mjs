@@ -25,7 +25,7 @@ assert.ok(nativeSelect,'Native Exam Management selector must exist');
 assert.deepEqual([...nativeSelect.matchAll(/<option value="([^"]+)"(?: selected)?>[^<]*<\/option>/g)].map(match=>match[1]),newExamTerms,'Native and standalone new exam selectors must match');
 assert.deepEqual([...nativeSelect.matchAll(/<option value="([^"]+)" selected>/g)].map(match=>match[1]),['1st'],'Native default must be First Term');
 const examHistory=readFileSync(new URL('./exam-history.mjs',import.meta.url),'utf8');
-assert.ok(examsJs.includes("import {partitionSchoolExams} from './exam-history.mjs'"),'Exam Management must use scoped term and history partition');
+assert.ok(examsJs.includes("import {partitionSchoolExams,availableSchoolExamTerms} from './exam-history.mjs'"),'Exam Management must use scoped term and history partition');
 assert.ok(examHistory.includes("import {EXAM_TERMS} from './term-catalog.mjs'"),'Exam Management must share term catalog');
 assert.ok(examHistory.includes('EXAM_TERMS.includes(id)'),'Exam Management must list all configured terms');
 assert.ok(examsJs.includes('partitionSchoolExams(requested,snap.docs)'),'Exam Management must partition only the captured school exams');
@@ -126,3 +126,5 @@ assert.match(dashboard,/const link=workspaceLinkForURL\(url,verified\)/);
 assert.match(dashboard,/try\{link\.click\(\);\}finally/);
 assert.match(dashboard,/if\(!hint\|\|!verified\|\|auth\?\.currentUser\?\.uid!==verified\.uid\)return/);
 console.log('PASS academic bookmark routing, legacy explicit links, role-checked workspace and First Term default');
+
+assert.ok(examsJs.includes('availableTerms=availableSchoolExamTerms(configured)'),'Only verified unconfigured terms may be created');

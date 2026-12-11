@@ -3,9 +3,9 @@ import {loadAttendanceByClassDate} from './attendance-query.mjs';
 
 const schoolId='12345',otherSchool='67890',schoolClass='9',date='2026-11-22';
 const actor=()=>({uid:'admin123',active:true,role:'school_admin',schoolId});
-const record=(id,school=schoolId,mutate=()=>{})=>({
- id,ref:{path:'schools/'+school+'/attendance/'+id},
- data:()=>{mutate();return {schoolId:school,studentId:id,class:schoolClass,date,present:true}}
+const record=(studentId,school=schoolId,mutate=()=>{})=>({
+ id:date+'_'+studentId,ref:{path:'schools/'+school+'/attendance/'+date+'_'+studentId},
+ data:()=>{mutate();return {schoolId:school,studentId,class:schoolClass,date,present:true}}
 });
 const docs=Array.from({length:205},(_,i)=>record('student'+String(i).padStart(4,'0')));
 const makeApi=(getDocs)=>({
@@ -33,10 +33,10 @@ const input={db:{},schoolId,schoolClass,date,pageSize:100};
  assert.equal(new Set([...a.records,...b.records,...c.records].map(x=>x.id)).size,205);
 }
 for(const cursor of [
- {id:'student0010',ref:{path:'schools/67890/attendance/student0010'}},
- {id:'student0010',schoolId:otherSchool},
- {id:'student0010',date:'2026-11-21'},
- {id:'student0010',class:'8'},
+ {id:date+'_student0010',ref:{path:'schools/67890/attendance/'+date+'_student0010'}},
+ {id:date+'_student0010',schoolId:otherSchool},
+ {id:date+'_student0010',date:'2026-11-21'},
+ {id:date+'_student0010',class:'8'},
  {id:'../../foreign'},
  {id:11}
 ]){
@@ -69,3 +69,6 @@ await assert.rejects(()=>loadAttendanceByClassDate({
  ...input,actor:actor(),api:makeApi(async()=>({docs:[record('student0001'),record('student0001')]}))
 }),/out-of-order/);
 console.log('V47 attendance pagination: 205 records, cursor isolation, role swaps, malformed data and ordering checks passed');
+
+await assert.rejects(()=>loadAttendanceByClassDate({...input,actor:actor(),api:makeApi(async()=>({docs:[{...record('student0001'),id:'student0001',ref:undefined}]}))}),/Malformed/);
+await assert.rejects(()=>loadAttendanceByClassDate({...input,actor:actor(),api:makeApi(async()=>({docs:[{...record('student0001'),data:()=>({schoolId,studentId:'wrong',class:schoolClass,date,present:true})}]}))}),/identity or format/);
