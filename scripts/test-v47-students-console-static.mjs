@@ -16,3 +16,8 @@ assert.match(js,/session\.role!==member\.role/);
 assert.match(js,/workspace\.classFilter\.onchange=refreshList/);
 assert.match(js,/function refreshList\(\)\{if\(savingStudent\|\|!actor\)return;cancelStudentEdit\(\);loadEpoch\+\+;loading=false;cursor=null;records=\[\]/);
 console.log('V47 class-wise students UI and role safety static checks passed');
+
+assert.match(js,/savingStudent=true;status\('विद्यार्थी विवरण सुरक्षित हुँदैछ…'\)/);
+assert.match(js,/cancelStudentEdit\(\);workspace\.show\('loading',member\.role\);reopenList=true/);
+assert.match(js,/const refreshed=await load\(true\)/);
+assert.match(js,/if\(reopenList&&active\(\)&&auth\?\.currentUser\?\.uid===uid&&loadEpoch===epoch\+1\)workspace\.show\('list',member\.role\)/);

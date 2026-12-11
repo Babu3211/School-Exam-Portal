@@ -3969,9 +3969,21 @@ try{
     await page.locator('#editArea .student-group-button').filter({hasText:'Family & Contact'}).click();
     await guardian.fill('Synthetic Guardian');
     assert.equal(await page.locator('#saveStudentEdit').textContent(),'Update');
+    // A previous success message must not unlock stale rows during the next refresh.
+    await page.evaluate(()=>{
+     const list=document.getElementById('recordsArea'),save=document.getElementById('saveStudentEdit');
+     window.__studentPrematureList=false;
+     window.__studentRefreshObserver=new MutationObserver(()=>{if(!list.hidden&&save.disabled)window.__studentPrematureList=true});
+     window.__studentRefreshObserver.observe(list,{attributes:true,attributeFilter:['hidden']});
+    });
+
     page.once('dialog',dialog=>dialog.accept());
     await page.locator('#saveStudentEdit').click();
     await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('विद्यार्थीको विवरण सुरक्षित भयो'));
+    assert.equal(await page.locator('#recordsArea').isVisible(),true);
+    assert.equal(await page.locator('#saveStudentEdit').isEnabled(),true);
+    assert.equal(await page.evaluate(()=>{window.__studentRefreshObserver.disconnect();return window.__studentPrematureList}),false,'Never expose stale or locked student rows during refresh');
+    console.log('PASS Student Edit refresh does not expose stale list before save unlock');
     assert.equal((await pupil.get()).data().guardianName,'Synthetic Guardian');
     assert.equal((await pupil.get()).data().section,'B');
     assert.equal((await manifest.get()).data().version,2,'Profile-only update must not change roster version');
