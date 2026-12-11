@@ -56,7 +56,7 @@ await assert.rejects(()=>prepareExcel({...opts,overwrite:false,bytes:changed}),/
 for(const [fn,re] of [
  [(_b,s)=>{s.getCell('C3').value='999';},/Student identity/],
  [(_b,s)=>{s.getCell('B3').value='Wrong Name';},/Student identity/],
- [(_b,s)=>{s.getCell('H3').value=21;},/पूर्णाङ्क/],
+ [(_b,s)=>{s.getCell('H3').value=21;},/पूर्णाङ्क|Full Marks and Learning Achievement count/],
  [(_b,s)=>{s.getCell('H3').value={formula:'1+1',result:2};},/Formula/],
  [(_b,_s,c)=>{c.getCell('B3').value='2082';},/Academic Year/],
  [(_b,s)=>{s.getCell('E1').value='English';},/headings changed/]
