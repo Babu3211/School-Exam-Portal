@@ -25,10 +25,32 @@ import {mountNativeSubjectWorkspace} from './native-subject-workspace.mjs';
 import {mountNativeStaff} from './native-staff-view.mjs';
 import {mountNativeReviewWorkspace} from './native-review-workspace.mjs';
 import {mountNativePrimaryAssessment} from './native-primary-assessment-view.mjs';
-import {mountNativeRawDiagnostics} from './native-raw-diagnostics-view.mjs';
-import {mountNativeSchoolArchive} from './native-school-archive-view.mjs';
+
 import {mountNativeSchoolAdmin} from './native-school-admin-view.mjs';
 import {installNativeAcademicPresentation} from './native-academic-presentation.mjs';
+// Read-only archive and diagnostic views are not needed to sign in or open Home.
+function deferredNativeMount(load){
+ return options=>{
+  const {host,isCurrent,authorization=Promise.resolve(true),destination}=options;
+  const pending=host.ownerDocument.createElement('p');
+  pending.setAttribute('role','status');pending.textContent='कार्य क्षेत्र खुल्दैछ…';
+  host.replaceChildren(pending);
+  let disposed=false,closeView=null,closePresentation=null;
+  const active=()=>!disposed&&isCurrent()&&host.contains(pending);
+  void Promise.all([authorization,load()]).then(([allowed,mount])=>{
+   if(allowed!==true||!active())return;
+   closeView=mount(options);
+   closePresentation=installNativeAcademicPresentation({host,pathname:destination.pathname});
+  }).catch(()=>{
+   if(!disposed&&isCurrent()){closePresentation?.();closeView?.();closePresentation=null;closeView=null;pending.textContent='कार्य क्षेत्र खोल्न सकिएन। मेनुबाट फेरि खोल्नुहोस्।';host.replaceChildren(pending);}
+  });
+  const close=()=>{disposed=true;closePresentation?.();closeView?.();pending.remove();};
+  close.mayLeave=()=>closeView?.mayLeave?.()!==false;
+  return close;
+ };
+}
+const mountNativeRawDiagnostics=deferredNativeMount(()=>import('./native-raw-diagnostics-view.mjs').then(m=>m.mountNativeRawDiagnostics));
+const mountNativeSchoolArchive=deferredNativeMount(()=>import('./native-school-archive-view.mjs').then(m=>m.mountNativeSchoolArchive));
 const NATIVE_ROUTES=new Map([['./school-admin.html',mountNativeSchoolAdmin],['./school-archive.html',mountNativeSchoolArchive],['./marks-preview.html',mountNativeRawDiagnostics],['./ledger-exceptions.html',mountNativeRawDiagnostics],['./computer-marks.html',mountNativeRawDiagnostics],['./primary-assessment.html',mountNativePrimaryAssessment],['./records.html',mountNativeReviewWorkspace],['./question-paper.html',mountNativeReviewWorkspace],['./teacher-draft-review.html',mountNativeReviewWorkspace],['./staff.html',mountNativeStaff],['./subjects.html',mountNativeSubjectWorkspace],['./assignments.html',mountNativeSubjectWorkspace],['./mark-ledger.html',mountNativeGradeReport],['./mark-entry-ledger.html',mountNativeGradeReport],['./grade-ledger.html',mountNativeGradeReport],['./grade-sheet.html',mountNativeGradeReport],['./attendance.html',mountNativeAttendance],['./exams.html',mountNativeExams],['./report-preview.html',mountNativeReportView],['./school-settings.html',mountNativeSchoolProfile],['./students.html',mountNativeStudents],['./marks-entry.html',mountNativeMarksEntry],['./teacher-assigned-class.html',mountNativeTeacherAssignedClass]].map(([path,mount])=>[new URL(path,location.href).pathname,mount]));
 const $=id=>document.getElementById(id);
 function setMobileMenu(open){
