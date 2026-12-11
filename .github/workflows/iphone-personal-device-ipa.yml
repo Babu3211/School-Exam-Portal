@@ -1,0 +1,71 @@
+name: iPhone personal device unsigned IPA candidate
+on:
+  push:
+    branches: [feat/v46-iphone-personal-wkwebview]
+    paths:
+      - '.github/workflows/iphone-personal-device-ipa.yml'
+      - 'mobile-iemis-connector/ios/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: iphone-personal-device-ipa
+  cancel-in-progress: true
+jobs:
+  package:
+    if: github.ref == 'refs/heads/feat/v46-iphone-personal-wkwebview'
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify read-only iOS pilot
+        run: |
+          set -euo pipefail
+          grep -Fq 'CAPPluginMethod(name: "capture"' mobile-iemis-connector/ios/SmssIemisBrowserPlugin.swift
+          if grep -Eq 'CAPPluginMethod\(name: "(fillReviewedMarks|getFillCapability)"' mobile-iemis-connector/ios/SmssIemisBrowserPlugin.swift; then exit 1; fi
+      - name: Generate isolated device project
+        working-directory: android-app
+        run: |
+          set -euo pipefail
+          node --input-type=module -e 'import fs from "node:fs"; const p="capacitor.config.json",c=JSON.parse(fs.readFileSync(p)); if(c.appId!=="com.smss.examportal")throw Error("Unexpected app ID");c.appId+=".iemispreview";c.appName="SMSS IEMIS iPhone Test";c.server={url:"https://exam-portal-smss-95016--iemis-direct-v46-kxkg2wbo.web.app/",cleartext:false};fs.writeFileSync(p,JSON.stringify(c));'
+          npm install --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund @capacitor/ios@^7.4.0
+          npx cap add ios
+          npx cap sync ios
+          gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
+          ruby ../mobile-iemis-connector/ios/patch-preview.rb
+      - name: Build unsigned arm64 physical-device app
+        working-directory: android-app
+        run: |
+          set -euo pipefail
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/smss-iphone-device" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          APP="$RUNNER_TEMP/smss-iphone-device/Build/Products/Debug-iphoneos/App.app"
+          test -d "$APP"
+          EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+          /usr/bin/lipo -archs "$APP/$EXE" | grep -w arm64
+          /usr/bin/xcrun vtool -show-build "$APP/$EXE" | grep -E 'platform IOS$'
+          test ! -e "$APP/embedded.mobileprovision"
+          cmp ios/App/App/smss-iemis-reader.js "$APP/smss-iemis-reader.js"
+          cmp ios/App/App/smss-iemis-observer.js "$APP/smss-iemis-observer.js"
+      - name: Package unsigned IPA for local personal signing only
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/smss-iphone-device/Build/Products/Debug-iphoneos/App.app"
+          STAGE="$RUNNER_TEMP/iphone-ipa-stage"
+          OUT="$RUNNER_TEMP/iphone-ipa-output"
+          mkdir -p "$STAGE/Payload" "$OUT"
+          ditto "$APP" "$STAGE/Payload/App.app"
+          (cd "$STAGE" && /usr/bin/zip -qry "$OUT/SMSS-IEMIS-iPhone-READONLY-UNSIGNED.ipa" Payload)
+          unzip -tq "$OUT/SMSS-IEMIS-iPhone-READONLY-UNSIGNED.ipa"
+          (cd "$OUT" && shasum -a 256 *.ipa > SHA256SUMS.txt)
+          printf '%s\n' "Source: $GITHUB_SHA" "Unsigned iPhoneOS arm64 build. Local personal signing and real iPhone install not verified. Read-only pilot; no Fill or Save." > "$OUT/README.txt"
+          cat "$OUT/README.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SMSS-IEMIS-iPhone-READONLY-UNSIGNED
+          path: ${{ runner.temp }}/iphone-ipa-output/
+          if-no-files-found: error
+          retention-days: 7
