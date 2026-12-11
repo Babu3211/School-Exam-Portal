@@ -4,7 +4,8 @@
 // owner decision and live operational evidence before supplying authorize.
 // Never expose this function or authorize to a browser/HTTP request.
 import {createHash} from 'node:crypto';
-import {createExactPublicationBudget} from './server-exact-publication-budget.mjs';
+import {createExactPublicationBudget,exactPublicationInvocationReservation} from './server-exact-publication-budget.mjs';
+export {exactPublicationStageReservation} from './server-exact-publication-budget.mjs';
 import {readFileSync} from 'node:fs';
 import {verifyGithubPublicationApproval} from './server-github-publication-approval-request.mjs';
 import {preflightGithubApprovedPublication} from './server-github-publication-preflight.mjs';
@@ -44,19 +45,6 @@ export function verifyExactOperatorContext({request,context,receipt,approvalDige
     Date.parse(receipt.verifiedAt)>Date.parse(now)||Date.parse(now)-Date.parse(receipt.verifiedAt)>300000)
   throw Error('Independent exact operational authorization required');
  return true;
-}
-// Reserve the entire remaining bounded stage + commit path BEFORE the
-// first staging write. The declared Spark budget is not live telemetry.
-// Each authoritative load must reserve the full class and elective query
-// cap even when an approved subject's enrolled roster is small.
-export function exactPublicationStageReservation(rosterCount){
- if(!Number.isSafeInteger(rosterCount)||rosterCount<1||rosterCount>1500)throw Error('Invalid approved publication roster');
- const pages=Math.ceil(rosterCount/100);
- const commit=Object.freeze({read:4*(1501+101)+120+4*pages,write:4});
- // Stage reads two authoritative snapshots, before/after membership,
- // page-level membership + existing page + persisted page, and manifest.
- const stage=Object.freeze({read:2*(1501+101)+32+4*pages,write:pages+1});
- return Object.freeze({stage,commit,total:Object.freeze({read:stage.read+commit.read,write:stage.write+commit.write})});
 }
 export async function executeExactGithubPublication({firestore,request,ownerApproval,authorize,remainingReadBudget,remainingWriteBudget}){
  const context=process.env,now=()=>new Date().toISOString();
@@ -102,12 +90,12 @@ export async function executeExactGithubPublication({firestore,request,ownerAppr
  const priorPage=await root.collection('marks_staging').doc(publicationId).collection('batches').limit(1).get();
  if(prior.exists||!priorPage.empty)throw Error('Previous attempt exists; inspect before retry');
  await requirePermit();
- const reservation=exactPublicationStageReservation(packet.rosterCount);
- budget.assertRemaining(reservation.total);
+ const reservation=exactPublicationInvocationReservation(packet.rosterCount);
+ budget.assertRemaining(reservation.beforeStage);
  await stageTrustedClassMarks(options);
  await requirePermit();
- // Independently recheck remaining capacity before the atomic pointer change.
- budget.assertRemaining(reservation.commit);
+ // Reserve both the atomic pointer change and mandatory independent readback.
+ budget.assertRemaining(reservation.beforeCommit);
  const result=await commitTrustedOfficialClassPublication(options);
  const postflight=await inspectExactCommittedPublication({firestore,projectId:project,packet,publicationId:result.publicationId});
  return Object.freeze({publicationId:postflight.publicationId,rosterCount:postflight.rosterCount,digest:postflight.digest,committed:true,postflightVerified:true,retryAuthorized:false,operations:budget.usage()});
