@@ -125,7 +125,14 @@ const api={doc:(_,...p)=>p.join('/'),collection:(_,...p)=>p.join('/'),query:(pat
 const args={db:{},api,actor,schoolId:sid,grade,catalogue,subjectId:'nep',assertCurrent:()=>{if(revoked)throw Error('Stale')}};
 assert.equal((await loadAssignedPrimarySubjects(args)).length,1);
 const extraSubjects=['art','robotics','unassigned','z-inactive'].map(id=>doc(id,{schoolId:sid,class:grade,name:'Custom '+id,active:id!=='z-inactive'}));
-const dynamicApi={...api,getDocsFromServer:async q=>q.path===school+'/subjects'?{docs:[extraSubjects[0],doc('nep',subject),...extraSubjects.slice(1)]}:api.getDocsFromServer(q),
+const dynamicApi={...api,getDocsFromServer:async q=>{
+ if(q.path===school+'/subjects')return {docs:[extraSubjects[0],doc('nep',subject),...extraSubjects.slice(1)]};
+ if(q.path===school+'/teacher_assignments'){
+  assert.deepEqual(q.constraints[0],['uid','==',actor.uid]);
+  return {docs:['art','nep','robotics','z-inactive'].map(id=>doc([sid,actor.uid,grade,id].join(':'),{...assignment,subjectId:id,active:true}))};
+ }
+ return api.getDocsFromServer(q);
+ },
  getDocFromServer:async p=>{
   for(const id of ['art','robotics','unassigned','z-inactive']){
    if(p===school+'/teacher_assignments/'+sid+':teacher1:4:'+id)return id==='unassigned'?{exists:()=>false}:doc(id,{...assignment,subjectId:id,active:true});
