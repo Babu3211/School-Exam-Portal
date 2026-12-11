@@ -130,6 +130,9 @@ try{
  await assertFails(admin.doc('schools/300160001/subject_assignments/s1:wrongclass').set({studentId:'s1',subjectId:'wrongclass',class:'1'}));
  await assertFails(admin.doc('schools/300160002/subject_assignments/s1:other_school').set({studentId:'s1',subjectId:'other_school',class:'1'}));
  await assertSucceeds(admin.doc('schools/300160001/subjects/new_math').update({name:'Corrected Mathematics'}));
+ await assertFails(admin.doc('schools/300160001/subjects/computer_9').update({name:'Computer Science'}));
+ await assertSucceeds(admin.doc('schools/300160001/subjects/opt10').set({name:'Optional I Math',class:'10',active:true,schoolId:'300160001',creditHour:4,theoryFullMarks:75,practicalFullMarks:25}));
+ await assertFails(admin.doc('schools/300160001/subjects/opt10').update({name:'Optional I Mathematics'}));
  await assertFails(admin.doc('schools/300160001/subjects/new_math').update({name:'Changed',theoryFullMarks:10}));
  await assertFails(admin.doc('schools/300160001/subjects/new_math').update({creditHour:2}));
  await assertFails(admin.doc('schools/300160001/subjects/new_math').update({name:'X'}));

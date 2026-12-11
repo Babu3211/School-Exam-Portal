@@ -1,3 +1,4 @@
+import {buildStudentElectiveRevision} from '../src/v47/student-elective-revision-mutations.mjs';
 import {saveReviewedSchoolAttendance} from './attendance-service.mjs';
 import {buildElectiveNameRevision} from '../src/v47/elective-name-revision-mutations.mjs';
 import {executeReviewedSyntheticDelete} from '../src/v47/synthetic-delete-executor.mjs';
@@ -1142,6 +1143,27 @@ try{
    });
    for(const r of fixtures){const changed=batch.mutations.find(m=>m.path===r.path);assert.deepEqual((await getDoc(at(r.path))).data(),changed?.data??r.data);}
    console.log('PASS atomic elective rename rehearsal: linked student selection updated, other choices and marks unchanged');
+  });
+ }
+ // Student elective correction rehearsal: only the reviewed student changes.
+ {
+  const sid='99223344',root='schools/'+sid+'/',studentId='elective_edit_ram',classId='9';
+  const record=(p,data)=>({path:root+p,data:{schoolId:sid,...data}});
+  const fixtures=[record('students/'+studentId,{class:classId,name:'Ram',active:true,optionalSubject1:'Optional I Maths',optionalSubject2:'Optional II Account'}),record('students/elective_edit_sita',{class:classId,name:'Sita',active:true,optionalSubject1:'Optional I Maths'}),record('subjects/elective_edit_math',{class:classId,name:'Optional I Maths',active:true}),record('subjects/elective_edit_computer',{class:classId,name:'Optional I Computer',active:true}),record('subjects/elective_edit_account',{class:classId,name:'Optional II Account',active:true}),record('marks/elective_edit_english',{class:classId,studentId,subjectId:'english',theory:33}),record('attendance/2026-12-11_'+studentId,{class:classId,studentId,date:'2026-12-11',present:true})];
+  const expected={optionalSubject1:'Optional I Maths',optionalSubject2:'Optional II Account'},selected={...expected,optionalSubject1:'Optional I Computer'},args={schoolId:sid,classId,studentId,expected,selected,confirmation:'UPDATE ELECTIVES '+sid+'/'+studentId};
+  await env.withSecurityRulesDisabled(async ctx=>{
+   const f=ctx.firestore(),at=p=>doc(f,p);
+   for(const r of fixtures)await setDoc(at(r.path),r.data);
+   const apply=()=>runTransaction(f,async tx=>{
+    const snapshots=await Promise.all(fixtures.map(r=>tx.get(at(r.path))));
+    const records=snapshots.map((s,i)=>({path:fixtures[i].path,data:s.data()}));
+    const batch=buildStudentElectiveRevision({...args,records});assert.equal(batch.mutations.length,1);
+    for(const m of batch.mutations)tx.set(at(m.path),m.data);
+   });
+   await apply();
+   for(const r of fixtures)assert.deepEqual((await getDoc(at(r.path))).data(),r.path===fixtures[0].path?{...r.data,optionalSubject1:selected.optionalSubject1}:r.data);
+   await assert.rejects(apply(),/Student selection changed/);
+   console.log('PASS synthetic student elective Update, unchanged other pupil, marks, attendance and stale selection rejection');
   });
  }
  // Actual browser SDK Admin transaction with stale attendance protection.

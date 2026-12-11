@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {buildStudentElectiveRevision} from '../src/v47/student-elective-revision-mutations.mjs';
+const schoolId='99223344',classId='9',studentId='ram',root='schools/'+schoolId+'/';
+const rec=(path,data)=>({path:root+path,data:{schoolId,...data}});
+const records=[rec('students/ram',{name:'Ram',class:classId,active:true,optionalSubject1:'Optional I Math',optionalSubject2:'Optional II Account'}),rec('students/sita',{name:'Sita',class:classId,active:true,optionalSubject1:'Optional I Math',optionalSubject2:'Optional II Account'}),rec('subjects/math',{class:classId,active:true,name:'Optional I Math'}),rec('subjects/computer',{class:classId,active:true,name:'Optional I Computer'}),rec('subjects/account',{class:classId,active:true,name:'Optional II Account'}),rec('subjects/english',{class:classId,active:true,name:'English'}),rec('marks/english_ram',{class:classId,studentId,subjectId:'english',theory:32}),rec('attendance/2026-12-11_ram',{class:classId,studentId,date:'2026-12-11',present:true})];
+const args={schoolId,classId,studentId,expected:{optionalSubject1:'Optional I Math',optionalSubject2:'Optional II Account'},selected:{optionalSubject1:'Optional I Computer',optionalSubject2:'Optional II Account'},records,confirmation:'UPDATE ELECTIVES '+schoolId+'/'+studentId};
+const result=buildStudentElectiveRevision(args);
+assert.deepEqual(result.mutations,[{path:records[0].path,operation:'replace',data:{...records[0].data,optionalSubject1:'Optional I Computer'}}]);
+assert.deepEqual(result.affectedSubjectIds,['computer','math']);assert.equal(result.writeAuthorized,false);
+assert.deepEqual(buildStudentElectiveRevision({...args,selected:args.expected}).mutations,[]);
+assert.throws(()=>buildStudentElectiveRevision({...args,expected:{...args.expected,optionalSubject1:''}}),/changed/);
+assert.throws(()=>buildStudentElectiveRevision({...args,selected:{...args.selected,optionalSubject1:'Optional II Account'}}),/changed/);
+for(const r of [rec('marks/old',{class:classId,studentId,subjectId:'math'}),rec('class_mark_drafts/9_computer_1st',{classId,subjectId:'computer',entries:[{studentId:'sita'}]}),rec('official_read_views/prior',{classId,subjectId:'math'}),rec('subject_assignments/ram:math',{class:classId,studentId,subjectId:'math'}),rec('unknown/x',{})])assert.throws(()=>buildStudentElectiveRevision({...args,records:[...records,r]}),/review/i);
+assert.throws(()=>buildStudentElectiveRevision({...args,confirmation:'Cancel'}),/confirmation/);
+console.log('PASS elective correction candidate preserves other fields, rejects stale, historical, assigned and shared draft dependencies');
