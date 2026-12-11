@@ -1,7 +1,10 @@
 {
-  "enabled": false,
+  "enabled": true,
   "channel": "official",
   "packageId": "com.smss.examportal",
   "allowVerifiedLegacy": false,
-  "required": false
+  "required": false,
+  "versionCode": 10133,
+  "versionName": "1.0.133",
+  "downloadUrl": "https://github.com/Babu3211/School-Exam-Portal/releases/download/v46-mobile-v1.0.133/SMSS-IEMIS-Importer-V1.0.133.apk"
 }
