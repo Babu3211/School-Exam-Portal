@@ -1070,3 +1070,29 @@ html,body{max-width:100%;margin:0}
 #dashboardLoginForm #loginProgress{min-height:1.35em;margin:7px 0 0;text-align:center;font-size:12px;line-height:1.4;overflow-wrap:anywhere;color:#254f83}
 #dashboardLoginForm[aria-busy=true] #dashboardLogin:disabled{opacity:.8;cursor:progress}
 @media(max-width:700px){body:not(.verified-school) #installBanner{padding:7px 10px;margin-bottom:7px}body:not(.verified-school) #installBanner .install-heading img{width:30px;height:30px;flex-basis:30px}body:not(.verified-school) #installBanner p{font-size:11px;margin:3px 0}#dashboardLoginFields .portal-hero{gap:3px;margin-bottom:5px}#dashboardLoginFields .portal-hero .hero-logo{width:36px;height:36px;flex-basis:36px}#dashboardLoginFields #loginSchoolIdentity h2{font-size:clamp(17px,4.6vw,22px);line-height:1.2;margin:3px 0}#dashboardLoginFields #loginSchoolIdentity small{font-size:10px}#dashboardLoginFields .login-welcome{padding:5px 8px;margin-bottom:5px}#dashboardLoginFields .login-welcome h2{font-size:15px}#dashboardLoginFields .login-welcome p{font-size:11px}#dashboardLoginFields .login-year,#dashboardLoginFields .role-strip{margin-bottom:3px}}
+
+/* Keep the V46-size card; V47's school selector is the only extra primary field. */
+#dashboardLoginFields .portal-hero .login-version-line{margin:3px 0 0;font-size:10px;line-height:1.4}
+#dashboardLoginFields .previous-school-label{font-size:10px;color:#64748b}
+#dashboardLoginFields #installBanner{width:100%;margin:8px 0 0;padding:7px 9px;border-radius:9px;box-shadow:none}
+#dashboardLoginFields #installBanner .install-heading{gap:7px;margin-bottom:2px}
+#dashboardLoginFields #installBanner .install-heading img{width:28px;height:28px;flex-basis:28px}
+#dashboardLoginFields #installBanner .install-heading strong{font-size:12px}
+#dashboardLoginFields #installBanner p{font-size:11px;margin:2px 0;line-height:1.4}
+@media(max-width:700px){
+ .portal-shell:has(#verifiedSidebar[hidden]) .login-card{padding:14px 16px;border-radius:17px}
+ #dashboardLoginFields .portal-hero{margin-bottom:6px;gap:3px}
+ #dashboardLoginFields #loginSchoolIdentity h2{font-size:clamp(18px,5vw,22px);line-height:1.22}
+ #dashboardLoginFields #loginSchoolIdentity h3{font-size:clamp(15px,4vw,18px);line-height:1.25;margin:2px 0}
+ #dashboardLoginFields #rememberedSchool{padding:7px 9px;margin:3px 0;gap:6px}
+ #dashboardLoginFields #rememberedSchoolId{font-size:16px}
+ #dashboardLoginFields #changeSchool{font-size:12px;min-height:44px;padding:7px 9px}
+ #dashboardLoginForm label{margin:5px 0 3px}
+ #dashboardLoginForm input:not([type=checkbox]){min-height:44px;padding:9px 10px;font-size:16px}
+ #dashboardLoginForm #dashboardPassword{padding-right:55px}
+ #dashboardLoginForm #dashboardLogin{min-height:44px;margin-top:7px}
+ #dashboardLoginForm #loginProgress{font-size:11px;margin:5px 0 0}
+ #dashboardLoginFields .login-social{margin-top:5px;padding-top:5px;font-size:11px}
+ #dashboardLoginFields .login-social .social-links{margin:4px 0;gap:6px}
+ #dashboardLoginFields .login-note{font-size:10px;line-height:1.4}
+}
