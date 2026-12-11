@@ -6,7 +6,8 @@ const source=new Map([['a',mark('1')],['b',mark('2')],['c',mark('3')],['d',mark(
 const target=new Map([['a',{...mark('1'),...scope}],['b',{...mark('2',{totalObtained:{integerValue:'9'}}),...scope}],['new-c',{...mark('3'),...scope}],['new-d',{...mark('4',{totalObtained:{integerValue:'8'}}),...scope}],['new-only',{...mark('8'),...scope}]]);
 const r=compare({schoolId:sid,name:'marks',source,target});
 assert.deepEqual([r.sameIdPreserved,r.sameIdChanged,r.missingId,r.alternateIdPreserved,r.alternateIdConflict,r.noMatchingIdentity,r.ambiguousIdentity,r.unverifiedIdentity,r.targetOnlyId],[1,1,6,1,1,1,2,1,3]);
-assert.equal(r.byClassTerm['5/1st'],6);
+assert.equal(r.byClassTerm['5/1st'],5);
+assert.equal(r.byClassTerm.unverified,1);
 assert.equal(r.writeAuthorized,false);
 assert.throws(()=>compare({schoolId:sid,name:'marks',source,target:new Map([['x',mark('8')]])}),/scope/);
 const att={academicYear:s('2083'),className:s('5'),section:s('A'),date:s('2083-08-01'),attendanceType:s('daily'),students:{arrayValue:{values:[]}}};
