@@ -294,9 +294,9 @@ public final class ConnectorBrowser {
                         switch(reason){
                             case "GRID_NOT_READY": case "LOAD_IN_PROGRESS": case "SUBJECT_GRID_NOT_READY": callback.complete(null,"IEMIS table is not ready. Wait for the subjects and students, then Read again.");return;
                             case "LOAD_GRID_UNCHANGED": callback.complete(null,"Official Load did not produce a verifiable updated table. Change the class or subjects and Load again.");return;
-                            case "LOAD_NOT_OBSERVED": callback.complete(null,"Official Load not recorded (R03). Use Load & Read IEMIS.");return;
+                            case "LOAD_NOT_OBSERVED": callback.complete(null,"Official Load not recorded (R03). Press the official Load once, choose subjects, then Read IEMIS.");return;
                             case "SCHOOL_YEAR_MISMATCH": callback.complete(null,"School or year differs from verified SMSS Admin scope.");return;
-                            case "READER_STRUCTURE": callback.complete(null,"IEMIS marks headings/columns are incomplete (R17). Wait for selected subjects, then Load & Read. No values changed.");return;
+                            case "READER_STRUCTURE": callback.complete(null,"IEMIS marks headings/columns are incomplete (R17). Wait for selected subjects, then Read IEMIS. No values changed.");return;
                             default: callback.complete(null,"IEMIS selection changed or scope is not verified. Load again.");return;
                         }
                     }
@@ -369,7 +369,7 @@ public final class ConnectorBrowser {
                 String reader=asset("smss-iemis-reader.js");
                 String prior=expected==null?"null":"JSON.parse("+JSONObject.quote(expected.toString())+")";
                 body="const o=window["+quoted+"];if(!o||!current())return {error:'R07'};const prior="+prior+";const school="+JSONObject.quote(school)+";const read=("+reader+");const cols=g=>JSON.stringify(g.columns);const scope=g=>JSON.stringify(g.context);const ids=g=>JSON.stringify(g.rows.map(r=>r.slice(0,4)));let last='',stable=0;try{if(prior){const live=read(o.visibleSnapshot(school),true);if(scope(live)!==scope(prior)||cols(live)!==cols(prior)||ids(live)!==ids(prior))return {error:'R18'};}o.beginNativeLoad(school);}catch(e){return {error:'R08'};}const names=prior?[...new Set(prior.columns.map(c=>c.subject))]:[];const deadline=Date.now()+35000;while(current()&&Date.now()<deadline){try{if(prior&&!o.restoreNativeSubjects(school,names)){last='';stable=0;await new Promise(r=>setTimeout(r,250));continue;}const preview=read(o.visibleSnapshot(school),true);if(prior&&(scope(preview)!==scope(prior)||cols(preview)!==cols(prior)||ids(preview)!==ids(prior))){last='';stable=0;await new Promise(r=>setTimeout(r,250));continue;}const signature=JSON.stringify(preview);stable=signature===last?stable+1:0;last=signature;if(stable>=2){const v=o.confirm();if(v.context.schoolCode!==school||v.context.year!=='2083')return {error:'R09'};const verified=read(v);if(JSON.stringify(verified)!==signature)return {error:'R18'};return {ready:true};}}catch(e){if(/^SUBJECT_RESTORE_(SCOPE|EXTRA)$/.test(String(e.message)))return {error:'R18'};last='';stable=0;}await new Promise(r=>setTimeout(r,250));}return {error:'R11'};";
-            }catch(Exception error){callback.complete(null,"Bundled Load reader unavailable (R16).");return;}
+            }catch(Exception readerError){callback.complete(null,"Bundled Load reader unavailable (R16).");return;}
             fillCall=new AsyncPageCall(web,45000);
             fillCall.start(body,(result,loadError)->{
                 fillCall=null;
@@ -390,7 +390,7 @@ public final class ConnectorBrowser {
         if(site!=Site.IEMIS||!before.ready||key==null||packet==null||fillCall!=null||packet.optJSONObject("handoff")==null||packet.optJSONObject("handoff").optJSONObject("request")==null||!"marks".equals(packet.optJSONObject("handoff").optJSONObject("request").optString("mode"))){callback.complete(null,"Prepare and Load the matching Marks form again");return;}
         try {
             String k=JSONObject.quote(key),p=JSONObject.quote(packet.toString());
-            String body="const o=window["+k+"];if(!o)return {fillError:'F03'};let v;try{v=o."+(formFirst?"observation":"confirm")+"();}catch(e){return {fillError:'F03'};}finally{o.dispose();delete window["+k+"]; }if(v.context.schoolCode!=="+JSONObject.quote(school)+"||v.context.year!=='2083')return {fillError:'F04'};try{return await ("+asset("smss-iemis-writer.js")+")(v,JSON.parse("+p+"),current);}catch(e){const m=String(e?.message||'');return {fillError:/source or target changed|scope changed|plan changed|Preview फेरियो/.test(m)?'F05':/input|मान स्वीकार|अन्तिम अङ्क|विद्यार्थी चयन/.test(m)?'F06':'F07'};}";
+            String body="const o=window["+k+"];if(!o)return {fillError:'F03'};let v;try{v=o."+(formFirst?"observation":"confirm")+"();const g=("+asset("smss-iemis-reader.js")+")(v);if(g.mode!=='marks'||g.context.schoolCode!=="+JSONObject.quote(school)+")return {fillError:'F04'};}catch(e){return {fillError:'F03'};}finally{o.dispose();delete window["+k+"]; }if(v.context.schoolCode!=="+JSONObject.quote(school)+"||v.context.year!=='2083')return {fillError:'F04'};try{return await ("+asset("smss-iemis-writer.js")+")(v,JSON.parse("+p+"),current);}catch(e){const m=String(e?.message||'');return {fillError:/source or target changed|scope changed|plan changed|Preview फेरियो/.test(m)?'F05':/input|मान स्वीकार|अन्तिम अङ्क|विद्यार्थी चयन/.test(m)?'F06':'F07'};}";
             fillCall=new AsyncPageCall(web,120000);fillCall.start(body,(value,error)->{
                 fillCall=null;
                 if(!unchanged(before)||error!=null||value==null){callback.complete(null,"F08: Fill interrupted or timed out. Reload IEMIS; do not Save.");return;}

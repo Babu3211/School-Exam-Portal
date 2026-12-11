@@ -153,10 +153,10 @@ public final class IemisBrowserActivity extends Activity {
         gridPages=markGrid.render(renderedGrid,renderedCompared,selectedSubject,gridPage,drafts,manualMode&&!workspaceBusy?this::editManualCell:null);
         gridSummary.setText((renderedCompared?"SMSS / IEMIS तुलना":"IEMIS Mark Entry")+
             "  •  "+renderedGrid.getJSONArray("rows").length()+" students  •  "+(gridPage+1)+"/"+gridPages+
-            (manualMode?"\nType marks or tick absent · Apply Edits":renderedCompared?"\nPurple cells = proposed changes · Save manual":"\nSwipe table left/right · Read SMSS next"));
+            (manualMode?"\nType marks or tick absent · Apply Edits":renderedCompared?"\nBlue highlight = proposed changes · Save manual":"\nSwipe table left/right · Read SMSS next"));
         previousPage.setEnabled(gridPage>0);nextPage.setEnabled(gridPage+1<gridPages);
         ((View)previousPage.getParent()).setVisibility(gridPages>1?View.VISIBLE:View.GONE);
-        reviewVertical.scrollTo(0,0);workspaceHorizontal.scrollTo(0,0);
+        reviewVertical.scrollTo(0,0);workspaceHorizontal.scrollTo(0,0);markGrid.pinIdentity(0);
     }
     private android.graphics.drawable.GradientDrawable themeShape(int start,int end,int radius){
         android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{start,end});g.setCornerRadius(dp(radius));return g;
@@ -316,7 +316,7 @@ public final class IemisBrowserActivity extends Activity {
         notice.setText("Official IEMIS • Login manually • Automatic Fetch / Fill unavailable");
         screenNotice=notice;
         if(direct()){
-            brandHeader=new TextView(this);brandHeader.setText("SMSS Exam Portal   •   V1.0.121\nIEMIS Importer – Mark Entry");brandHeader.setTextSize(14);brandHeader.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brandHeader.setTextColor(0xffffffff);brandHeader.setPadding(dp(9),dp(5),dp(9),dp(5));brandHeader.setBackground(themeShape(0xff45288e,0xff8137d8,12));layout.addView(brandHeader,new LinearLayout.LayoutParams(-1,-2));getWindow().setStatusBarColor(0xff39247e);
+            brandHeader=new TextView(this);brandHeader.setText("SMSS Exam Portal   •   V1.0.122\nIEMIS Importer – Mark Entry");brandHeader.setTextSize(14);brandHeader.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brandHeader.setTextColor(0xffffffff);brandHeader.setPadding(dp(9),dp(5),dp(9),dp(5));brandHeader.setBackground(themeShape(0xff45288e,0xff8137d8,12));layout.addView(brandHeader,new LinearLayout.LayoutParams(-1,-2));getWindow().setStatusBarColor(0xff39247e);
         }
         LinearLayout topBar=new LinearLayout(this);
         if(direct()){
@@ -435,6 +435,7 @@ public final class IemisBrowserActivity extends Activity {
             workspaceTable=new LinearLayout(this);workspaceTable.setOrientation(LinearLayout.VERTICAL);markGrid=new MobileMarkGrid(this,workspaceTable);
             workspaceHorizontal=new HorizontalScrollView(this);workspaceHorizontal.setFillViewport(false);workspaceHorizontal.setHorizontalScrollBarEnabled(true);workspaceHorizontal.setScrollbarFadingEnabled(false);
             workspaceHorizontal.addView(workspaceTable,new ViewGroup.LayoutParams(-2,-2));
+            workspaceHorizontal.setOnScrollChangeListener((v,x,y,oldX,oldY)->markGrid.pinIdentity(x));
             workspacePanel=new LinearLayout(this);workspacePanel.setOrientation(LinearLayout.VERTICAL);workspacePanel.setBackgroundColor(0xfff5f2fc);
             gridSummary=new TextView(this);gridSummary.setTextColor(MobileMarkGrid.NAVY);gridSummary.setTextSize(12);gridSummary.setBackground(themeShape(0xffe9e5fa,0xffdfe4fa,9));gridSummary.setPadding(dp(6),dp(2),dp(6),dp(2));workspacePanel.addView(gridSummary,new LinearLayout.LayoutParams(-1,-2));
             Button official=blueButton("Back to official IEMIS form");
