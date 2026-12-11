@@ -342,13 +342,14 @@ public final class ConnectorBrowser {
             }catch(Exception e){callback.complete(null,"Bundled reader unavailable (R16).");}
         });
     }
-    void loadAndCaptureMarks(String school, ReadResult callback) {
+    void loadAndCaptureMarks(String school, ReadResult callback) {loadAndCaptureMarks(school,null,callback);}
+    void loadAndCaptureMarks(String school, JSONObject expected, ReadResult callback) {
         ensureOfficialPage((ignored,error)->{
             if(error!=null){callback.complete(null,error);return;}
-            loadVerifiedPage(school,callback);
+            loadVerifiedPage(school,expected,callback);
         });
     }
-    private void loadVerifiedPage(String school, ReadResult callback) {
+    private void loadVerifiedPage(String school, JSONObject expected, ReadResult callback) {
         Snapshot before=snapshot();
         if(!formFirst||site!=Site.IEMIS||!before.ready||school==null||!school.matches("[0-9]{5,20}")||fillCall!=null){
             callback.complete(null,"Open the official Marks or Attendance form first (R04).");return;
@@ -361,8 +362,13 @@ public final class ConnectorBrowser {
                 callback.complete(null,"Reader attachment failed (R06). Stay on the official form and retry.");return;
             }
             String quoted=JSONObject.quote(observerKey);
-            String body="const o=window["+quoted+"];if(!o||!current())return {error:'R07'};try{o.beginNativeLoad("+JSONObject.quote(school)+");}catch(e){return {error:'R08'};}const deadline=Date.now()+18000;while(current()&&Date.now()<deadline){try{const v=o.confirm();if(v.context.schoolCode!=="+JSONObject.quote(school)+"||v.context.year!=='2083')return {error:'R09'};return {ready:true};}catch(e){if(!['GRID_NOT_READY','LOAD_IN_PROGRESS','LOAD_GRID_UNCHANGED','SUBJECT_GRID_NOT_READY'].includes(e.message))return {error:'R10'};}await new Promise(r=>setTimeout(r,200));}return {error:'R11'};";
-            fillCall=new AsyncPageCall(web);
+            String body;
+            try{
+                String reader=asset("smss-iemis-reader.js");
+                String prior=expected==null?"null":"JSON.parse("+JSONObject.quote(expected.toString())+")";
+                body="const o=window["+quoted+"];if(!o||!current())return {error:'R07'};const prior="+prior+";const school="+JSONObject.quote(school)+";const read=("+reader+");const cols=g=>JSON.stringify(g.columns);const scope=g=>JSON.stringify(g.context);const ids=g=>JSON.stringify(g.rows.map(r=>r.slice(0,4)));let last='',stable=0;try{if(prior){const live=read(o.visibleSnapshot(school),true);if(scope(live)!==scope(prior)||cols(live)!==cols(prior)||ids(live)!==ids(prior))return {error:'R18'};}o.beginNativeLoad(school);}catch(e){return {error:'R08'};}const names=prior?[...new Set(prior.columns.map(c=>c.subject))]:[];const deadline=Date.now()+35000;while(current()&&Date.now()<deadline){try{if(prior&&!o.restoreNativeSubjects(school,names)){last='';stable=0;await new Promise(r=>setTimeout(r,250));continue;}const preview=read(o.visibleSnapshot(school),true);if(prior&&(scope(preview)!==scope(prior)||cols(preview)!==cols(prior)||ids(preview)!==ids(prior))){last='';stable=0;await new Promise(r=>setTimeout(r,250));continue;}const signature=JSON.stringify(preview);stable=signature===last?stable+1:0;last=signature;if(stable>=2){const v=o.confirm();if(v.context.schoolCode!==school||v.context.year!=='2083')return {error:'R09'};const verified=read(v);if(JSON.stringify(verified)!==signature)return {error:'R18'};return {ready:true};}}catch(e){if(/^SUBJECT_RESTORE_(SCOPE|EXTRA)$/.test(String(e.message)))return {error:'R18'};last='';stable=0;}await new Promise(r=>setTimeout(r,250));}return {error:'R11'};";
+            }catch(Exception error){callback.complete(null,"Bundled Load reader unavailable (R16).");return;}
+            fillCall=new AsyncPageCall(web,45000);
             fillCall.start(body,(result,loadError)->{
                 fillCall=null;
                 if(!unchanged(before)||loadError!=null||result==null){
@@ -371,7 +377,7 @@ public final class ConnectorBrowser {
                 if(!result.optBoolean("ready")){
                     String code=result.optString("error","R13");
                     if(!code.matches("R[0-9]{2}"))code="R13";
-                    callback.complete(null,"Official Load could not be verified ("+code+"). Check selected class, term and subjects/months; no values were filled.");return;
+                    callback.complete(null,"R18".equals(code)?"R18: Reviewed class, subjects or student roster changed. Select the intended subjects and Read IEMIS again. No values filled.":"Official Load could not be verified ("+code+"). Check selected class, term and subjects; no values were filled.");return;
                 }
                 captureObservedMarks(school,callback);
             });
