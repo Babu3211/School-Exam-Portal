@@ -21,9 +21,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: bf6abf1a3410c5ecaa4edb50a5d648310a517a89
+          ref: dd255aaf26798d74cabeed7b0dad39320e88aca8
       - name: Verify source commit
-        run: test "$(git rev-parse HEAD)" = "bf6abf1a3410c5ecaa4edb50a5d648310a517a89"
+        run: test "$(git rev-parse HEAD)" = "dd255aaf26798d74cabeed7b0dad39320e88aca8"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -55,6 +55,7 @@ jobs:
           node --input-type=module -e "import assert from 'node:assert/strict';import {readFileSync as r} from 'node:fs';const a=r('mobile-iemis-connector/android/IemisBrowserActivity.java','utf8'),g=r('mobile-iemis-connector/android/MobileMarkGrid.java','utf8');const c=a.slice(a.indexOf('private void confirmClearReadData()'),a.indexOf('// Never retain an authorized Fill packet'));assert.ok(c.includes('clearWorkspaceReview();pendingExcelBytes=null;exportExcelBytes=null;filled=false'));assert.ok(!/browser\.|\.loadUrl\(|\.evaluateJavascript\(|\.reload\(/.test(c));assert.ok(c.includes('workspaceBusy'));assert.ok(a.indexOf('layout.addView(reviewControls')<a.indexOf('layout.addView(stage'));assert.ok(a.indexOf('layout.addView(secondaryReviewControls')<a.indexOf('layout.addView(stage'));assert.ok(!a.includes('focusButton=')&&!a.includes('bottomBar.addView'));assert.ok(a.indexOf('workspacePanel.addView(paging')<a.indexOf('workspacePanel.addView(reviewVertical'));assert.ok(g.includes('widths={28,94,100,72}')&&g.includes('v.setContentDescription(text)')&&g.includes('void clear(){pinned.clear();table.removeAllViews();}'));console.log('PASS compact columns, workspace action order and local-only Clear Data source checks')"
           git fetch --no-tags --depth=1 origin fe8885d2a68dc8b1680b52a5fcc478d14e8d8b18
           node scripts/test-v46-mobile-training-recording.mjs
+          node -e "const s=require('fs').readFileSync('mobile-iemis-connector/android/MobileMarkGrid.java','utf8');for(const x of ['No. of Learning Achievement','Obtained Learning Achievement','?144:104','v.setMaxLines(Integer.MAX_VALUE)','v.setEllipsize(null)','MeasureSpec.UNSPECIFIED','fitHeaderRow(groups,32)','fitHeaderRow(header,60)','fullHeading(label(h),componentWidth(h)'])if(!s.includes(x))throw Error(x);console.log('PASS full wrapped headings and adaptive row height source checks')"
           git diff --exit-code fe8885d2a68dc8b1680b52a5fcc478d14e8d8b18 HEAD -- mobile-iemis-connector/dom-load-observer.mjs mobile-iemis-connector/build-mobile-writer.mjs mobile-iemis-connector/build-mobile-refresh.mjs mobile-iemis-connector/native-fill-candidate.js mobile-iemis-connector/mobile-assessment-plan.mjs mobile-iemis-connector/mobile-attendance-compare.mjs mobile-iemis-connector/build-mobile-attendance-writer.mjs
       - name: Verify official wrapper target
         run: |
