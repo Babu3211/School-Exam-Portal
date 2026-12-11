@@ -1,6 +1,7 @@
 // Pure GitHub approval request and validator. No database, credential, staging or publication calls.
 import {createHash} from 'node:crypto';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
+import {exactPublicationInvocationReservation} from './server-exact-publication-budget.mjs';
 const repo='Babu3211/School-Exam-Portal',branch='smss-v47-multischool-work';
 const live='smss-exam-portal-v47',local='smss-v47-marks-local-ci';
 const keys=(obj,expected)=>obj&&typeof obj==='object'&&!Array.isArray(obj)&&Object.keys(obj).sort().join(',')===[...expected].sort().join(',');
@@ -25,14 +26,14 @@ function validatePacket(packet){
  completeClassDraftId(c);
  return {confirmation:Object.fromEntries(fields.map(k=>[k,c[k]])),expectedPreviousId:packet.expectedPreviousId,rosterCount:packet.rosterCount};
 }
-// Budget planning only, never a claim of observed quota availability. Add
-// one full roster read for independent postflight to the existing 7-read model.
+// Budget planning only, never a claim of observed quota availability.
+// Use the same full-operation reservation as the exact live executor.
 export function buildGithubPublicationApprovalRequest({packet,projectId,reviewedCommit,issuedAt}){
  const p=validatePacket(packet);
  if(![live,local].includes(projectId)||typeof reviewedCommit!=='string'||!/^[a-f0-9]{40}$/.test(reviewedCommit))throw Error('Exact project and reviewed commit required');
- const issued=exactDate(issuedAt),pages=Math.ceil(p.rosterCount/100);
+ const issued=exactDate(issuedAt),reservation=exactPublicationInvocationReservation(p.rosterCount);
  const request={format:'smss-v47-github-publication-approval-v1',repository:repo,branch,projectId,reviewedCommit,issuedAt,expiresAt:new Date(issued+maxAge).toISOString(),packet:p,
-  estimatedReads:8*p.rosterCount+120+12*pages,estimatedWrites:pages+5};
+  estimatedReads:reservation.total.read,estimatedWrites:reservation.total.write};
  return {request,approvalDigest:sha(request),ownerApproved:false,publicationAuthorized:false,liveQuotaVerified:false};
 }
 export function verifyGithubPublicationApproval({request,ownerApproval,expectedCommit,now,remainingReadBudget,remainingWriteBudget}){

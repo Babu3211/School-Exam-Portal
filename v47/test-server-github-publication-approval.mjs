@@ -88,6 +88,32 @@ console.log('PASS exact GitHub owner approval contract: scope, commit, digest, e
  }
  for(const n of [0,-1,1.5,1501,NaN,'20'])assert.throws(()=>exactPublicationStageReservation(n),/Invalid approved/);
  const source=readFileSync(new URL('./server-exact-github-publication-executor.mjs',import.meta.url),'utf8');
- assert.match(source,/budget\.assertRemaining\(reservation\.total\);\s*await stageTrustedClassMarks\(options\);\s*await requirePermit\(\);\s*\/\/[^\n]*\n\s*budget\.assertRemaining\(reservation\.commit\);/);
+ assert.match(source,/budget\.assertRemaining\(reservation\.beforeStage\);\s*await stageTrustedClassMarks\(options\);\s*await requirePermit\(\);\s*\/\/[^\n]*\n\s*budget\.assertRemaining\(reservation\.beforeCommit\);/);
  console.log('PASS whole remaining publication stage/commit reservation before first write; no live quota claim');
 }
+
+ // Approval and executor must agree at every roster size. Even a one-student
+ // elective can trigger bounded whole-class/catalogue reads and postflight.
+ {
+  const {exactPublicationInvocationReservation,exactPublicationStageReservation,createExactPublicationBudget}=await import('./server-exact-publication-budget.mjs');
+  for(const count of [1,19,20,100,101,1500]){
+   const p={...packet,rosterCount:count};
+   const plan=exactPublicationInvocationReservation(count),stage=exactPublicationStageReservation(count);
+   const proposed=buildGithubPublicationApprovalRequest({packet:p,projectId:'smss-exam-portal-v47',reviewedCommit,issuedAt});
+   assert.equal(proposed.request.estimatedReads,plan.total.read);
+   assert.equal(proposed.request.estimatedWrites,plan.total.write);
+   assert.ok(plan.total.read<=35000&&plan.total.read>stage.total.read);
+   assert.equal(plan.beforeStage.read,stage.total.read+plan.postflight.read);
+   assert.equal(plan.beforeCommit.read,stage.commit.read+plan.postflight.read);
+   const a={...args,request:proposed.request,ownerApproval:{...args.ownerApproval,approvalDigest:proposed.approvalDigest},remainingReadBudget:plan.total.read,remainingWriteBudget:plan.total.write};
+   assert.doesNotThrow(()=>verifyGithubPublicationApproval(a));
+   assert.throws(()=>verifyGithubPublicationApproval({...a,remainingReadBudget:plan.total.read-1}),/budget/);
+   assert.throws(()=>verifyGithubPublicationApproval({...a,remainingWriteBudget:plan.total.write-1}),/budget/);
+   const firestore={projectId:'smss-exam-portal-v47',doc(){throw Error('unexpected read')},runTransaction(){throw Error('unexpected write')}};
+   const b=createExactPublicationBudget({firestore,schoolId:'12345',remainingReadBudget:plan.beforeCommit.read-1,remainingWriteBudget:plan.beforeCommit.write});
+   assert.doesNotThrow(()=>b.assertRemaining(stage.commit));
+   assert.throws(()=>b.assertRemaining(plan.beforeCommit),/budget exhausted/);
+   assert.equal(b.usage().writes,0);
+  }
+  console.log('PASS exact approval budgets cover bounded preflight, staging, commit and mandatory postflight at 1–1500 students; no writes on short budget');
+ }
