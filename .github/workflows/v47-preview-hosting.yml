@@ -507,3 +507,5 @@ jobs:
 # Owner-approved PR #289: exact-head Preview after protected workflow baseline alignment; no runtime changes.
 
 # 2026-12-11: owner-approved PR #342 (b28bf52; 8/8 exact-head checks including Chromium) merged as 7010dbd. Request isolated v47-test preview refresh only; all existing exact-head, Rules, Chromium, security and HTTPS gates unchanged. No V46, billing, data writes or production deployment.
+
+# 2026-12-11: owner-approved PR #344 (cb3cee3; 7/7 exact-head checks including Chromium, 322/322 offline suites) merged as b7b948a. Refresh isolated v47-test preview only; all existing exact-head, Rules, Chromium, security and HTTPS checks unchanged. No V46, data writes, billing, finance or production deployment.
