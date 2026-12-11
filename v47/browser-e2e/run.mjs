@@ -2063,6 +2063,2060 @@ try{
      assert.equal(persisted.revision,(gridBefore?.revision??0)+1);
      assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
      assert.equal(persisted.entries[0].values.got,Number(edited));
+     const savedShortcut=marks.locator('#v46GridSavedActions button[aria-pressed="true"]');
+     await savedShortcut.waitFor({state:'visible'});
+     assert.match(await savedShortcut.textContent(),new RegExp('Revision '+persisted.revision+'
+     assert.equal(await marks.locator('#v46GridReview').isEnabled(),true);
+     page.once('dialog',d=>d.dismiss());
+     await marks.locator('#v46GridReview').click();
+     await marks.locator('#v46GridReviewStatus').filter({hasText:'निजी समीक्षा रद्द भयो'}).waitFor({state:'visible'});
+     assert.deepEqual((await gridReviewRef.get()).data(),gridReviewBefore,'Normalized review cancel must not write');
+     console.log('PASS immediate saved decimal spelling review without reload: '+school.sid);
+     await marks.locator('#v46GridLoad').click();
+     await gridScore.waitFor({state:'visible'});
+     assert.equal(await gridScore.inputValue(),edited);
+     assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
+     const reviewButton=marks.locator('#v46GridReview');
+     assert.equal(await reviewButton.isEnabled(),true);
+     await gridScore.fill(edited==='7'?'8':'7');
+     assert.equal(await reviewButton.isDisabled(),true);
+     page.once('dialog',d=>d.accept());
+     await marks.locator('#v46GridLoad').click();
+     await gridScore.waitFor({state:'visible'});
+     assert.equal(await gridScore.inputValue(),edited);
+     page.once('dialog',d=>d.dismiss());
+     await reviewButton.click();
+     await marks.locator('#v46GridReviewStatus').filter({hasText:'निजी समीक्षा रद्द भयो'}).waitFor({state:'visible'});
+     assert.deepEqual((await gridReviewRef.get()).data(),gridReviewBefore);
+     page.once('dialog',d=>d.accept());
+     await reviewButton.click();
+     await marks.locator('#v46GridReviewStatus').filter({hasText:'निजी समीक्षा पुष्टि भयो'}).waitFor({state:'visible'});
+     const reviewed=(await gridReviewRef.get()).data();
+     assert.equal(reviewed.draft.revision,persisted.revision);
+     assert.deepEqual(reviewed.draft,persisted);
+     assert.deepEqual((await gridDraftRef.get()).data(),persisted);
+     console.log('PASS grid saved subject private review, dirty/cancel guards, exact revision and no official write: '+school.sid);
+     // Edit the already saved scope and commit a second revision at the same path.
+     const corrected=edited==='7'?'8':'7';
+     await gridScore.fill(corrected);
+     assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
+     page.once('dialog',d=>d.accept());
+     await marks.locator('#v46GridSave').click();
+     await marks.locator('#v46GridStatus').filter({hasText:'Draft Revision '+(persisted.revision+1)+' सुरक्षित भयो'}).waitFor({state:'visible'});
+     const correctedDraft=(await gridDraftRef.get()).data();
+     assert.equal(correctedDraft.revision,persisted.revision+1);
+     assert.equal(correctedDraft.entries.length,persisted.entries.length);
+     assert.equal(correctedDraft.entries[0].values.got,Number(corrected));
+     assert.deepEqual((await gridReviewRef.get()).data(),reviewed,'Prior review must remain tied to original revision');
+     await marks.locator('#v46GridLoad').click();
+     await gridScore.waitFor({state:'visible'});
+     assert.equal(await gridScore.inputValue(),corrected);
+     console.log('PASS repeated Update writes same subject draft and reloads corrected marks: '+school.sid);
+     assert.deepEqual((await officialRef.get()).data(),officialBefore);
+     assert.deepEqual((await foreignRef.get()).data(),foreignBefore);
+     await marks.locator('#term').selectOption('1st');
+     console.log('PASS original grid complete-subject Draft save, reload, revision and no official or foreign change: '+school.sid);
+    }finally{
+     // Restore synthetic fixture so the independent report tests see their original state.
+     if(gridBefore)await gridDraftRef.set(gridBefore);else await gridDraftRef.delete();
+     if(gridReviewBefore)await gridReviewRef.set(gridReviewBefore);else await gridReviewRef.delete();
+    }
+    const tabsBefore=page.context().pages().length;
+    const nestedExam=marks.locator('main > p > a[href="./exams.html"]');
+    await nestedExam.evaluate(a=>a.target='_blank');
+    const examPattern='**/exams.html?schoolId=*',rejectExam=route=>route.abort();
+    await page.route(examPattern,rejectExam);
+    try{
+     const immediately=await nestedExam.evaluate(link=>{
+      link.click();const root=document.getElementById('nativeExams')?.shadowRoot;
+      return {mounted:!!root,hidden:root?.getElementById('work').hidden,disabled:root?.getElementById('create').disabled,terms:root?.getElementById('terms').children.length};
+     });
+     assert.deepEqual(immediately,{mounted:true,hidden:true,disabled:true,terms:0});
+     const exams=page.locator('#nativeExams');
+     await exams.locator('#work').waitFor({state:'visible'});
+     await exams.locator('#message').filter({hasText:'परीक्षा अवधि:'}).waitFor({state:'visible'});
+     assert.equal(await exams.locator('#create').isDisabled(),false);
+     assert.equal(await exams.locator('#schoolId').inputValue(),school.sid);
+     assert.equal(await page.locator('#nativeMarksEntry').count(),0);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     assert.equal(await page.locator('#manageExamMenu a[href="./exams.html"]').getAttribute('aria-current'),'page');
+     assert.equal(page.context().pages().length,tabsBefore,'Internal school topic must never open another tab');
+     assert.equal(new URL(page.url()).pathname,'/');
+     console.log('PASS native Examination Management with fresh verified terms and Admin control');
+    }finally{await page.unroute(examPattern,rejectExam)}
+    await page.locator('#moduleWorkspaceHome').click();
+    assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+    assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
+    // School Profile now renders directly in the dashboard, even if its
+    // standalone HTML is unavailable. No unauthorized profile data is painted.
+    const profilePattern='**/school-settings.html?schoolId=*';
+    const rejectProfile=route=>route.abort();
+    await page.route(profilePattern,rejectProfile);
+    try{
+     const immediately=await page.locator('#verifiedSidebar').getByRole('link',{name:'School Profile',exact:true}).evaluate(link=>{
+      link.click();const root=document.getElementById('nativeSchoolProfile')?.shadowRoot;
+      return {mounted:!!root,hidden:root?.getElementById('settings').hidden,disabled:root?.getElementById('saveProfile').disabled,name:root?.getElementById('name').textContent};
+     });
+     assert.deepEqual(immediately,{mounted:true,hidden:true,disabled:true,name:''});
+     const profile=page.locator('#nativeSchoolProfile');
+     await profile.locator('#settings').waitFor({state:'visible'});
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await profile.locator('#password').waitFor({state:'hidden'});
+     assert.equal(await profile.locator('#saveProfile').isVisible(),true);
+     assert.equal(await profile.locator('#iemis').textContent(),school.sid);
+     assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
+     console.log('PASS native School Profile immediately mounted with verified school data and admin controls');
+    }finally{await page.unroute(profilePattern,rejectProfile)}
+    await page.setViewportSize({width:390,height:844});
+    assert.equal(await page.locator('#moduleWorkspaceMenu').isVisible(),true);
+    assert.equal(new URL(page.url()).pathname,'/');
+    assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
+    await page.locator('#moduleWorkspaceMenu').click();
+    assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
+    assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),true);
+    assert.equal(await page.locator('#mobileMenuToggle').getAttribute('aria-expanded'),'true');
+    if(!await page.locator('#studentRecordMenu').evaluate(el=>el.open))await page.locator('#studentRecordMenu > summary').click();
+    const studentPattern='**/students.html?schoolId=*',rejectStudent=route=>route.abort();
+    await page.route(studentPattern,rejectStudent);
+    try{
+     const immediately=await page.locator('#studentRecordMenu a[href="./students.html"]').evaluate(link=>{
+      link.click();const root=document.getElementById('nativeStudents')?.shadowRoot;
+      return {mounted:!!root,hidden:root?.getElementById('recordsArea').hidden,createHidden:root?.getElementById('createArea').hidden,rows:root?.getElementById('students').children.length};
+     });
+     assert.deepEqual(immediately,{mounted:true,hidden:true,createHidden:true,rows:0});
+     const studentView=page.locator('#nativeStudents');
+     assert.equal(await page.locator('#nativeSchoolProfile').count(),0);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await studentView.locator('#recordsArea').waitFor({state:'visible'});
+     await studentView.locator('#password').waitFor({state:'hidden'});
+     await studentView.locator('#studentClassFilter').selectOption('all');
+     await studentView.locator('#students tr').first().waitFor({state:'visible'});
+     assert.equal(await studentView.locator('#schoolId').inputValue(),school.sid);
+     assert.equal(await studentView.locator('#createArea').isVisible(),false);
+     assert.equal(await studentView.locator('#editArea').isVisible(),false);
+     assert.equal(await studentView.locator('#importArea').isVisible(),false);
+     await studentView.locator('#addStudentAction').click();
+     assert.equal(await studentView.locator('#createArea').isVisible(),true);
+     assert.equal(await studentView.locator('#recordsArea').isVisible(),false);
+     assert.equal(await studentView.locator('#importArea').isVisible(),false);
+     await studentView.locator('#createArea .student-back').click();
+     await studentView.locator('#studentExcelAction').click();
+     assert.equal(await studentView.locator('#importArea').isVisible(),true);
+     assert.equal(await studentView.locator('#createArea').isVisible(),false);
+     assert.equal(await studentView.locator('#recordsArea').isVisible(),false);
+     await studentView.locator('#importArea .student-back').click();
+     assert.ok(await studentView.locator('#recordsArea').evaluate(el=>Boolean(el.compareDocumentPosition(el.getRootNode().getElementById('createArea'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+     assert.equal(await studentView.locator('#recordsArea .student-list-actions button').count(),3);
+     const actionGeometry=await studentView.locator('#recordsArea .student-list-actions').evaluate(el=>{
+      const style=getComputedStyle(el),buttons=[...el.querySelectorAll('button')].filter(b=>!b.hidden),rects=buttons.map(b=>{const r=b.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,h:r.height}});
+      return {gap:style.columnGap,rowGap:style.rowGap,rects};
+     });
+     assert.equal(actionGeometry.gap,'8px');assert.equal(actionGeometry.rowGap,'8px');
+     assert.ok(actionGeometry.rects.every(r=>r.h>=44),JSON.stringify(actionGeometry));
+     for(let i=1;i<actionGeometry.rects.length;i++){
+      const a=actionGeometry.rects[i-1],b=actionGeometry.rects[i];
+      if(Math.abs(a.y-b.y)<2)assert.ok(b.x-a.right>=7,JSON.stringify(actionGeometry));
+      else assert.ok(b.y-a.bottom>=7,JSON.stringify(actionGeometry));
+     }
+     console.log('PASS academic action spacing: mobile student toolbar 8px gaps and minimum 44px controls');
+
+     assert.equal(await studentView.locator('#addStudentAction').isVisible(),true);
+     await studentView.locator('#students tr').first().getByRole('button',{name:'Delete review',exact:true}).click();
+     assert.match(await studentView.locator('#protectedRecordReview').textContent(),/कुनै अभिलेख परिवर्तन वा मेटाइएको छैन/);
+     assert.match(await studentView.locator('#protectedRecordReview').textContent(),/स्थायी रूपमा मेटिनेछन्/);
+     assert.match(await studentView.locator('#protectedRecordReview').textContent(),/स्थायी Delete अहिले सक्रिय छैन/);
+     const review=studentView.locator('#protectedRecordReview');
+     assert.equal(await review.getByRole('button',{name:'Cancel',exact:true}).count(),1);
+     let reviewCalls=0;
+     const reviewRoute='**/api/v47/delete/review';
+     const mockReview=async route=>{
+      reviewCalls++;const req=route.request(),body=req.postDataJSON();
+      assert.equal(req.method(),'POST');assert.equal(body.schoolId,school.sid);assert.equal(body.kind,'student');
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({result:{format:'smss-v47-delete-review-v1',schoolId:body.schoolId,kind:body.kind,targetId:body.targetId,counts:{student_record:1,individual_record_review:2},candidateCounts:{delete:3,replace:0},blockers:[{type:'production_delete_not_enabled'}],inventoryComplete:false,writeAuthorized:false,permanentDeletion:true}})});
+     };
+     await page.route(reviewRoute,mockReview);
+     try{
+      await review.getByRole('button',{name:'Cancel',exact:true}).click();
+      assert.equal(await review.count(),0);assert.equal(reviewCalls,0);
+      await studentView.locator('#students tr').first().getByRole('button',{name:'Delete review',exact:true}).click();
+      await review.getByRole('button',{name:'Check related records',exact:true}).click();
+      await review.getByRole('status').filter({hasText:'मेटाउने प्रस्ताव: 3'}).waitFor({state:'visible'});
+      assert.equal(reviewCalls,1);
+      assert.match(await review.getByRole('status').textContent(),/वास्तविक स्थायी Delete सक्रिय छैन/);
+      await review.getByRole('button',{name:'Cancel',exact:true}).click();
+      assert.equal(await review.count(),0);
+     }finally{await page.unroute(reviewRoute,mockReview);}
+
+     const mobileList=await studentView.locator('#students').evaluate(body=>{
+      const table=body.closest('table'),wrapper=table.parentElement;
+      wrapper.scrollLeft=0;wrapper.scrollLeft=wrapper.scrollWidth;
+      return {tableWidth:table.getBoundingClientRect().width,wrapperWidth:wrapper.clientWidth,scrollWidth:wrapper.scrollWidth,scrollLeft:wrapper.scrollLeft,pageWidth:document.documentElement.scrollWidth,viewport:innerWidth};
+     });
+     assert.ok(mobileList.tableWidth>=680,JSON.stringify(mobileList));assert.ok(mobileList.scrollWidth>mobileList.wrapperWidth,JSON.stringify(mobileList));assert.ok(mobileList.scrollLeft>0,JSON.stringify(mobileList));assert.ok(mobileList.pageWidth<=mobileList.viewport+2,JSON.stringify(mobileList));
+     console.log('PASS V46-style student table mobile local scrolling');
+     console.log('PASS native Student Information on mobile, no standalone page request, records and Admin controls gated');
+    }finally{await page.unroute(studentPattern,rejectStudent)}
+    assert.equal(new URL(page.url()).pathname,'/');
+    assert.equal(page.context().pages().length,tabsBefore);
+    assert.equal(await page.locator('#mobileMenuToggle').getAttribute('aria-expanded'),'false');
+    assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),false);
+    assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
+    assert.match(await page.locator('#moduleWorkspaceTitle').textContent(),/Student Information/);
+    await page.setViewportSize({width:1280,height:800});
+    assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),true);
+    console.log('PASS verified school workspace grows and shrinks in the same dashboard, mobile menu reachable');
+    console.log('PASS nested Exam link stays in same tab, duplicate standalone heading hidden and mobile menu switches directly to Student Information');
+    // Reports previously had no auto-connect on a dashboard-selected school.
+    await page.locator('#reportsMenu > summary').click();
+    // Block the standalone Reports page: native rendering must not request it.
+    const blockedReportPage=origin+'/report-preview.html*';
+    const rejectReportPage=route=>route.abort();
+    await page.route(blockedReportPage,rejectReportPage);
+    try{
+     const immediately=await page.locator('#reportsMenu a[href="./report-preview.html"]').evaluate(link=>{
+      link.click();
+      const root=document.getElementById('nativeReportView')?.shadowRoot;
+      return {rendered:!!root,reportHidden:root?.getElementById('report').hidden,actionDisabled:root?.getElementById('summaryRun').disabled,counts:root?.getElementById('counts').children.length};
+     });
+     assert.deepEqual(immediately,{rendered:true,reportHidden:true,actionDisabled:true,counts:0},'Native screen renders synchronously but does not expose unverified data');
+     const native=page.locator('#nativeReportView');
+     await native.waitFor({state:'visible'});
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0,'Reports must render in the dashboard document');
+     await native.locator('#report').waitFor({state:'visible'});
+     await native.locator('#password').waitFor({state:'hidden'});
+     assert.equal(new URL(page.url()).pathname,'/');
+     assert.match(await native.locator('#school').textContent(),new RegExp(school.sid));
+     await wait(page,()=>{const d=document.getElementById('nativeReportView')?.shadowRoot;return d&&!d.getElementById('summaryRun').disabled});
+     assert.equal(await native.locator('#counts tr').count(),5);
+     console.log('PASS Reports native V46-style main-document rendering, no iframe or report page request, verified school controls ready');
+    }finally{await page.unroute(blockedReportPage,rejectReportPage)}
+
+    await page.locator('#moduleWorkspaceHome').click();
+    assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+    assert.equal(await page.locator('#nativeReportView').count(),0,'Native report removed on Home');
+    assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
+    const questionLink=page.locator('#manageExamMenu a[href="./question-paper.html"]');
+    if(!await questionLink.evaluate(el=>el.closest('details').open))await page.locator('#manageExamMenu > summary').click();
+    const routePattern='**/question-paper.html?schoolId=*',denyQuestion=route=>route.abort();
+    await page.route(routePattern,denyQuestion);
+    try{
+     const paint=await questionLink.evaluate(link=>{
+      link.click();const root=document.getElementById('nativeQuestionPaper')?.shadowRoot;
+      return {mounted:!!root,hidden:root?.getElementById('resourceArea').hidden,printDisabled:root?.getElementById('printPractice').disabled};
+     });
+     assert.deepEqual(paint,{mounted:true,hidden:true,printDisabled:true});
+     const question=page.locator('#nativeQuestionPaper');
+     await question.locator('#resourceArea').waitFor({state:'visible'});
+     await question.locator('#grade9GridLibrary details').first().waitFor({state:'visible'});
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     assert.equal(await question.locator('#password').isVisible(),false);
+     assert.equal(await question.locator('#schoolId').inputValue(),school.sid);
+     assert.match(await question.locator('main > .warn').textContent(),/NOT OFFICIAL QUESTION PAPER GENERATION/);
+     await page.setViewportSize({width:390,height:844});
+     assert.equal(await question.locator('#resourceArea').isVisible(),true);
+     await page.setViewportSize({width:1280,height:800});
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await question.count(),0);
+     console.log('PASS native Question Paper immediate shell, verified resources and mobile');
+    }finally{await page.unroute(routePattern,denyQuestion)}
+    // Users & Roles mounts immediately, but no privileged fields before live verification.
+    const adminPattern='**/school-admin.html?schoolId=*',denyAdmin=route=>route.abort();
+    await page.route(adminPattern,denyAdmin);
+    try{
+     const link=page.locator('#verifiedSidebar a[href="./school-admin.html"]').first();
+     const paint=await link.evaluate(el=>{el.click();const root=document.getElementById('nativeSchoolAdmin')?.shadowRoot;return {mounted:!!root,hidden:root?.getElementById('schoolArea').hidden,loginHidden:root?.getElementById('connect').closest('section').hidden}});
+     assert.deepEqual(paint,{mounted:true,hidden:true,loginHidden:true});
+     const view=page.locator('#nativeSchoolAdmin');
+     await view.locator('#schoolArea').waitFor({state:'visible'});
+     await view.locator('#members tr').first().waitFor({state:'visible'});
+     const adminOldViewport=page.viewportSize();
+     await page.setViewportSize({width:375,height:812});
+     try{
+      const memberLayout=await view.locator('#members').evaluate(body=>{
+       const table=body.closest('table'),wrap=table.parentElement;wrap.scrollLeft=0;wrap.scrollLeft=wrap.scrollWidth;
+       return {tableWidth:table.getBoundingClientRect().width,width:wrap.clientWidth,scrollWidth:wrap.scrollWidth,scrollLeft:wrap.scrollLeft,pageWidth:document.documentElement.scrollWidth,viewport:innerWidth};
+      });
+      assert.ok(memberLayout.tableWidth>=680,JSON.stringify(memberLayout));assert.ok(memberLayout.scrollWidth>memberLayout.width,JSON.stringify(memberLayout));assert.ok(memberLayout.scrollLeft>0,JSON.stringify(memberLayout));assert.ok(memberLayout.pageWidth<=memberLayout.viewport+2,JSON.stringify(memberLayout));
+      console.log('PASS V46-style school member list local mobile scrolling');
+     }finally{if(adminOldViewport)await page.setViewportSize(adminOldViewport)}
+     assert.match(await view.locator('#schoolTitle').textContent(),new RegExp(school.sid));
+     assert.match(await view.locator('#members').textContent(),new RegExp(school.accounts[0][0]));
+     assert.doesNotMatch(await view.locator('#members').textContent(),new RegExp(schools.find(other=>other.sid!==school.sid).accounts[0][0]));
+     assert.equal(await view.locator('#connect').isVisible(),false);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await page.setViewportSize({width:390,height:844});
+     assert.equal(await view.locator('#schoolArea').isVisible(),true);
+     assert.equal(await view.locator('#teacherBatchFile').isVisible(),false);
+     await view.locator('button[aria-controls="teacherBatch"]').click();
+     assert.equal(await view.locator('#teacherBatchFile').isVisible(),true);
+     await page.setViewportSize({width:1280,height:800});
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await view.count(),0);
+     console.log('PASS native Users & Roles school scope, verified member list, no duplicate login and mobile');
+    }finally{await page.unroute(adminPattern,denyAdmin)}
+    console.log('PASS Admin Marks Entry, School Profile and read-only Question Paper Resources in persistent dashboard, duplicate login hidden and Home clears child');
+   }
+   if(role==='school_admin'||role==='viewer'){
+    const pattern='**/school-archive.html?schoolId=*',deny=route=>route.abort();
+    await page.route(pattern,deny);
+    try{
+     const link=page.locator('#verifiedSidebar a[href="./school-archive.html"]').first();
+     const paint=await link.evaluate(el=>{el.click();const root=document.getElementById('nativeSchoolArchive')?.shadowRoot;return {mounted:!!root,certHidden:root?.getElementById('certificates').hidden,galleryHidden:root?.getElementById('gallery').hidden,refreshDisabled:root?.getElementById('refresh').disabled}});
+     assert.deepEqual(paint,{mounted:true,certHidden:true,galleryHidden:true,refreshDisabled:true});
+     const view=page.locator('#nativeSchoolArchive');
+     await view.locator('#certificates').waitFor({state:'visible'});
+     assert.equal(await view.locator('#gallery').isVisible(),false);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     assert.equal(await view.locator('#rows tr').count(),1);
+     assert.match(await view.locator('#rows').textContent(),new RegExp('TEST/'+school.sid));
+     assert.equal(await view.locator('#photos img').count(),0);
+     await view.locator('#rows button').click();
+     await view.locator('#printArea').waitFor({state:'visible'});
+     assert.match(await view.locator('#certificatePrint').textContent(),/ARCHIVED RECORD COPY/);
+     assert.equal(await view.locator('.archive-watermarks span').count(),36);
+     assert.equal(await view.locator('.archive-logo').count(),1);
+     assert.equal(await view.locator('.archive-logo-watermark').count(),1);
+     assert.equal(await view.locator('.archive-logo').getAttribute('src'),await view.locator('.archive-logo-watermark').getAttribute('src'));
+     assert.equal(await view.locator('.archive-ornament').count(),1);
+     assert.equal(await view.locator('.archive-watermarks span').first().textContent(),school.name);
+     assert.equal(await view.locator('.archive-watermarks span').first().evaluate(el=>getComputedStyle(el).transform),'none');
+     assert.equal(await view.locator('#certificatePrint').evaluate(el=>el.classList.contains('archive-landscape')),true);
+     await page.evaluate(()=>{window.__archivePrint=null;window.print=()=>{window.__archivePrint={text:document.getElementById('nativeArchivePrint')?.textContent,isolated:document.body.classList.contains('native-archive-printing')}}});
+     await view.locator('#print').click();await wait(page,()=>!!window.__archivePrint);
+     const archivePrint=await page.evaluate(()=>window.__archivePrint);
+     assert.equal(archivePrint.isolated,true);
+     assert.match(archivePrint.text,new RegExp('TEST/'+school.sid));
+     assert.match(archivePrint.text,/ARCHIVED RECORD COPY/);
+     assert.equal(await page.locator('#nativeArchivePrint').count(),0);
+     assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('native-archive-printing')),false);
+     await view.locator('#closePrint').click();
+     assert.equal(await view.locator('#printArea').isVisible(),false);
+     await page.setViewportSize({width:390,height:844});
+     assert.equal(await view.locator('#certificates').isVisible(),true);
+     assert.equal(await view.locator('#gallery').isVisible(),false);
+     await page.setViewportSize({width:1280,height:800});
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await view.count(),0);
+     await page.locator('#verifiedSidebar a[href="./school-archive.html#gallery"]').first().evaluate(el=>el.click());
+     await view.locator('#gallery').waitFor({state:'visible'});
+     assert.equal(await view.locator('#certificates').isVisible(),false);
+     assert.equal(await view.locator('#photos img').count(),1);
+     assert.equal(await view.locator('#rows button').count(),0);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await view.count(),0);
+     console.log('PASS native Certificates and Gallery verified role, mobile and cleanup: '+role);
+    }finally{await page.unroute(pattern,deny)}
+   }
+   if(role==='school_admin'||role==='viewer'){
+    const pattern='**/attendance.html?schoolId=*',deny=route=>route.abort();
+    await page.route(pattern,deny);
+    try{
+     const paint=await page.locator('.quick-action[href="./attendance.html"]').evaluate(link=>{
+      link.click();const root=document.getElementById('nativeAttendance')?.shadowRoot;
+      return {mounted:!!root,hidden:root?.getElementById('work').hidden,writeHidden:root?.getElementById('writeArea').hidden,rows:root?.getElementById('rows').children.length};
+     });
+     assert.deepEqual(paint,{mounted:true,hidden:true,writeHidden:true,rows:0});
+     const view=page.locator('#nativeAttendance');
+     await view.locator('#work').waitFor({state:'visible'});
+     await view.locator('#message').filter({hasText:'कक्षा र मितिअनुसार हाजिरी लोड भयो'}).waitFor({state:'visible'});
+     assert.equal(await view.locator('#writeArea').isVisible(),role==='school_admin');
+     assert.equal(await view.locator('#bulkArea').isVisible(),role==='school_admin');
+     assert.ok(await view.locator('#rosterCount').evaluate(el=>Boolean(el.compareDocumentPosition(el.getRootNode().getElementById('writeArea'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+     assert.equal(await view.locator('.attendance-bs-controls #attendanceBsApply').isVisible(),true);
+     assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     assert.equal(await view.locator('#attendanceModeDaily').getAttribute('aria-pressed'),'true');
+     assert.equal(await view.locator('#subjectAttendancePanel').isVisible(),false);
+     await view.locator('#attendanceModeHistory').click();
+     assert.equal(await view.locator('#dailyAttendanceArea').isVisible(),false);
+     assert.equal(await view.locator('#legacyAttendance').isVisible(),true);
+     // Synthetic V46 batch only; verify read filters without changing any saved status.
+     const historyDate=await view.locator('#legacyDate').inputValue();
+     const historyDoc=db.doc('schools/'+school.sid+'/attendance/history_filter_fixture');
+     const historyBefore=(await historyDoc.get()).data();
+     const historyBatch={schoolId:school.sid,date:historyDate,className:'Class 1',section:'A',attendanceType:'subject',subject:'Filter test subject',academicYear:'2083',students:[{studentId:'s1',studentName:'Filter Leave',status:'leave',remark:'Leave note'},{studentId:'s2',studentName:'Filter Present',status:'present',remark:''}],totalStudents:2,presentCount:1,absentCount:0,leaveCount:1};
+     try{
+      await historyDoc.set(historyBatch);
+      await view.locator('#legacyTypeFilter').selectOption('subject');
+      await view.locator('#legacySubjectFilter').fill('Filter test subject');
+      await view.locator('#legacyStatusFilter').selectOption('leave');
+      await view.locator('#legacyLoad').click();
+      await view.locator('#legacyRows tr').filter({hasText:'Filter Leave'}).waitFor({state:'visible'});
+      assert.equal(await view.locator('#legacyRows tr').count(),1);
+      assert.equal(await view.locator('#legacyRows tr').filter({hasText:'Filter Present'}).count(),0);
+      await view.locator('#legacyStatusFilter').selectOption('present');
+      assert.equal(await view.locator('#legacyRows tr').count(),0);
+      await view.locator('#legacyLoad').click();
+      await view.locator('#legacyRows tr').filter({hasText:'Filter Present'}).waitFor({state:'visible'});
+      assert.deepEqual((await historyDoc.get()).data(),historyBatch);
+     }finally{if(historyBefore)await historyDoc.set(historyBefore);else await historyDoc.delete();}
+     await view.locator('#attendanceModeSubject').click();
+     assert.equal(await view.locator('#legacyAttendance').isVisible(),false);
+     const sa=view.locator('#subjectAttendancePanel');
+     assert.equal(await sa.locator('#saSave').isVisible(),role==='school_admin');
+     await sa.locator('#saClass').selectOption('1');
+     await sa.locator('#saDate').fill('2026-12-08');
+     await sa.locator('#saBsDate').fill('2083-08-30');
+     await sa.locator('#saBsApply').click();
+     assert.equal(await sa.locator('#saDate').inputValue(),'2026-12-08');
+     await sa.locator('#saBsDate').fill('2083-08-23');
+     await sa.locator('#saBsApply').click();
+     assert.equal(await sa.locator('#saDate').inputValue(),'2026-12-09');
+     await sa.locator('#saDate').fill('2026-12-08');
+     assert.equal(await sa.locator('#saBsDate').inputValue(),'2083-08-22');
+     const subjectDoc=db.doc('schools/'+school.sid+'/subject_attendance/1/subjects/math/days/2026-12-08/students/s1');
+     const previousSubject=(await subjectDoc.get()).data();
+     const dailyDoc=db.doc('schools/'+school.sid+'/attendance/2026-12-08_s1');
+     const previousDaily=(await dailyDoc.get()).data();
+     try{
+      if(role==='viewer')await subjectDoc.set({schoolId:school.sid,classId:'1',subjectId:'math',date:'2026-12-08',studentId:'s1',status:'leave',remark:'Viewer fixture',revision:1,updatedBy:'fixture'});
+      await sa.locator('#saLoadSubjects').click();
+      await sa.locator('#saSubject option[value="math"]').waitFor({state:'attached'});
+      await sa.locator('#saSubject').selectOption('math');
+      await sa.locator('#saLoadStudents').click();
+      await sa.locator('#saStudent option[value="s1"]').waitFor({state:'attached'});
+      await sa.locator('#saStudent').selectOption('s1');
+      await sa.locator('#saLoadRecord').click();
+      await sa.locator('#saSaved').filter({hasText:role==='viewer'?'Saved: leave':'Not marked'}).waitFor({state:'visible'});
+      if(role==='school_admin'){
+       await sa.locator('#saStatus').selectOption('leave');await sa.locator('#saRemark').fill('Synthetic leave');
+       assert.equal(await sa.locator('#saSave').textContent(),'Save');
+       page.once('dialog',d=>d.accept());await sa.locator('#saSave').click();
+       await sa.locator('#saSaved').filter({hasText:'Saved: leave'}).waitFor({state:'visible'});
+       assert.equal((await subjectDoc.get()).data().remark,'Synthetic leave');
+       await sa.locator('#saStatus').selectOption('present');
+       assert.equal(await sa.locator('#saSave').textContent(),'Update');
+       page.once('dialog',d=>d.accept());await sa.locator('#saSave').click();
+       await sa.locator('#saSaved').filter({hasText:'Saved: present'}).waitFor({state:'visible'});
+       assert.equal((await subjectDoc.get()).data().revision,2);
+       await sa.locator('#saPageLoad').click();
+       const row=sa.locator('#saPageRows tr[data-student-id="s1"]');
+       await row.waitFor({state:'visible'});
+       assert.match(await row.textContent(),/present/);
+       await row.locator('select').selectOption('absent');
+       await row.locator('input').fill('Class page correction');
+       assert.equal(await sa.locator('#saPageSave').textContent(),'Update');
+       page.once('dialog',d=>d.accept());await sa.locator('#saPageSave').click();
+       await sa.locator('#saPageMessage').filter({hasText:'1 विद्यार्थी सुरक्षित भए'}).waitFor({state:'visible'});
+       assert.equal((await subjectDoc.get()).data().revision,3);
+       assert.equal((await subjectDoc.get()).data().remark,'Class page correction');
+       await row.locator('select').selectOption('leave');
+       await sa.locator('#saBsDate').fill('2083-08-23');
+       page.once('dialog',d=>d.dismiss());
+       await sa.locator('#saBsApply').click();
+       assert.equal(await sa.locator('#saDate').inputValue(),'2026-12-08');
+       assert.equal(await row.locator('select').inputValue(),'leave');
+       await row.locator('select').selectOption('');
+      }else{
+       assert.equal(await sa.locator('#saStatus').isDisabled(),true);
+       await sa.locator('#saPageLoad').click();
+       const row=sa.locator('#saPageRows tr[data-student-id="s1"]');
+       await row.waitFor({state:'visible'});
+       assert.match(await row.textContent(),/leave/);
+       assert.equal(await row.locator('select').isDisabled(),true);
+       assert.equal(await sa.locator('#saPageSave').isVisible(),false);
+      }
+      assert.deepEqual((await dailyDoc.get()).data(),previousDaily);
+     }finally{if(previousSubject)await subjectDoc.set(previousSubject);else await subjectDoc.delete();}
+     await view.locator('#attendanceModeDaily').click();
+     assert.equal(await sa.isVisible(),false);
+     const originalAd=await view.locator('#date').inputValue();
+     await view.locator('#attendanceBsDate').fill('2083-08-30');
+     await view.locator('#attendanceBsApply').click();
+     assert.equal(await view.locator('#date').inputValue(),originalAd);
+     await view.locator('#attendanceBsDate').fill('2083-08-23');
+     await view.locator('#attendanceBsApply').click();
+     assert.equal(await view.locator('#date').inputValue(),'2026-12-09');
+     await view.locator('#message').filter({hasText:'कक्षा र मितिअनुसार हाजिरी लोड भयो'}).waitFor({state:'visible'});
+     assert.equal(await view.locator('#attendanceBsDate').inputValue(),'2083-08-23');
+     if(role==='school_admin'){
+      await view.locator('#schoolClass').selectOption('1');
+      await view.locator('#rosterLoad').click();
+      const selection=view.locator('#rosterRows select').first();
+      await selection.waitFor({state:'visible'});
+      const date=await view.locator('#date').inputValue();
+      const fixture=db.doc('schools/'+school.sid+'/attendance/'+date+'_s1'),previous=(await fixture.get()).data();
+      const stored={schoolId:school.sid,class:'1',date,studentId:'s1',present:false};
+      try{
+       await fixture.set(stored);
+       await view.locator('#load').click();
+       const savedCell=view.locator('[data-saved-attendance="s1"]');
+       await savedCell.filter({hasText:'Absent'}).waitFor({state:'visible'});
+       assert.equal(await selection.inputValue(),'');
+       await selection.selectOption('true');
+       assert.equal(await savedCell.textContent(),'Absent');
+       assert.deepEqual((await fixture.get()).data(),stored,'Selecting a new status does not overwrite the saved attendance');
+       await selection.selectOption('');
+       const savedRow=view.locator('#rows tr').filter({hasText:'s1'});
+       await savedRow.getByRole('button',{name:'Edit',exact:true}).click();
+       assert.equal(await view.locator('#studentId').inputValue(),'s1');
+       assert.equal(await view.locator('#present').inputValue(),'false');
+       assert.equal(await view.locator('#save').textContent(),'Update');
+       await view.locator('#present').selectOption('true');
+       await view.locator('#save').click();
+       await savedCell.filter({hasText:'Present'}).waitFor({state:'visible'});
+       assert.equal((await fixture.get()).data().present,true);
+       assert.equal(await view.locator('#save').textContent(),'Update');
+       await savedRow.getByRole('button',{name:'Edit',exact:true}).click();
+       await fixture.update({present:false}); // another synthetic session changes the row
+       await view.locator('#present').selectOption('true');
+       await view.locator('#save').click();
+       await view.locator('#message').filter({hasText:'हाजिरी अर्को अनुरोधबाट परिवर्तन भएको छ'}).waitFor({state:'visible'});
+       assert.equal((await fixture.get()).data().present,false,'Stale daily Edit must not overwrite concurrent attendance');
+       await view.locator('#load').click();
+       await savedCell.filter({hasText:'Absent'}).waitFor({state:'visible'});
+       await savedRow.getByRole('button',{name:'Edit',exact:true}).click();
+       await view.locator('#present').selectOption('true');await view.locator('#save').click();
+       await savedCell.filter({hasText:'Present'}).waitFor({state:'visible'});
+       assert.equal((await fixture.get()).data().present,true);
+       console.log('PASS existing daily attendance Edit, stale rejection, reload and Update at same document');
+      }finally{if(previous)await fixture.set(previous);else await fixture.delete();}
+      await selection.selectOption('true');
+      await view.locator('#attendanceBsDate').fill('2083-08-24');
+      page.once('dialog',d=>d.dismiss());
+      await view.locator('#attendanceBsApply').click();
+      assert.equal(await view.locator('#date').inputValue(),date);
+      assert.equal(await view.locator('#attendanceBsDate').inputValue(),'2083-08-23');
+      assert.equal(await selection.inputValue(),'true');
+      page.once('dialog',d=>d.dismiss());
+      await view.locator('#date').fill(date==='2080-01-01'?'2080-01-02':'2080-01-01');
+      assert.equal(await view.locator('#date').inputValue(),date);
+      assert.equal(await selection.inputValue(),'true');
+      page.once('dialog',d=>d.dismiss());
+      await view.locator('#schoolClass').selectOption('2');
+      assert.equal(await view.locator('#schoolClass').inputValue(),'1');
+      assert.equal(await selection.inputValue(),'true');
+      page.once('dialog',d=>d.dismiss());
+      await view.locator('#rosterLoad').click();
+      assert.equal(await selection.inputValue(),'true');
+      page.once('dialog',d=>d.dismiss());
+      await page.locator('#moduleWorkspaceHome').click();
+      assert.equal(await view.count(),1);
+      assert.equal(await selection.inputValue(),'true');
+      page.once('dialog',d=>d.accept());
+     }
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await view.count(),0);
+     console.log('PASS native Attendance immediate shell and verified controls: '+role);
+    }finally{await page.unroute(pattern,deny)}
+   }
+   if(role==='school_admin'||role==='viewer'){
+    for(const route of ['mark-entry-ledger','mark-ledger','grade-ledger','grade-sheet']){
+     const pattern='**/'+route+'.html?schoolId=*',deny=route=>route.abort();
+     await page.route(pattern,deny);
+     try{
+      const paint=await page.locator('.quick-action[href="./'+route+'.html"]').first().evaluate(link=>{
+       link.click();const element=document.getElementById('nativeGradeReport'),root=element?.shadowRoot;
+       return {route:element?.dataset.route,hidden:root?.getElementById('reportArea').hidden,printDisabled:root?.getElementById('printSheet').disabled,exportDisabled:root?.getElementById('exportExcel').disabled};
+      });
+      assert.deepEqual(paint,{route,hidden:true,printDisabled:true,exportDisabled:true});
+      const view=page.locator('#nativeGradeReport');
+      await view.locator('#reportArea').waitFor({state:'visible'});
+      assert.equal(await view.locator('#nativeAcademicPresentation').count(),1);
+      assert.equal(await view.locator('#load').isVisible(),true);
+      assert.equal(await view.locator('#historicalReference').isVisible(),false);
+      assert.equal(await view.locator('#reportSource').isVisible(),true);
+      assert.equal(await view.locator('.report-filters select:visible').count(),3);
+      assert.equal(await view.locator('.report-compact-notice').isVisible(),true);
+      assert.equal(await view.locator('.report-tabs a[aria-current="page"]').getAttribute('href'),'./'+route+'.html');
+      assert.equal(await view.locator('#schoolClass').isVisible(),true);
+      assert.equal(await view.locator('#term').isVisible(),true);
+      if(route==='grade-sheet')assert.equal(await view.locator('#layoutSampleArea').isVisible(),false);
+
+      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
+      assert.match(await view.locator('#verifiedLabel').textContent(),new RegExp(' · '+role+'$'));
+      for(const source of ['draft','reviewedDraft','configuredDraft','configuredGradeDraft']){
+       const option=view.locator('#reportSource option[value="'+source+'"]');
+       if(await option.count())assert.equal(await option.evaluate(el=>el.disabled),role!=='school_admin','Native '+route+' '+source+' role restriction');
+      }
+      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+      assert.equal(await view.locator('#password').isVisible(),false);
+      if(route==='mark-entry-ledger'){
+       await view.locator('#schoolClass').selectOption('1');
+       await view.locator('#term').selectOption('1st');
+       await view.locator('button.academic-action-button').filter({hasText:'Original exam / additional report options'}).click();
+       assert.equal(await view.locator('#historicalReference').isVisible(),true);
+       await view.locator('#reportSource').selectOption('legacy');
+       assert.equal(await view.locator('#partialHistorical').isEnabled(),true);
+       await view.locator('#partialHistorical').check();
+       await view.locator('#load').click();
+       await view.locator('#partialHistoryArea').waitFor({state:'visible'});
+       assert.ok((await view.locator('#partialHistoryTable').textContent()).includes(school.student));
+       // Physical mobile screenshot regression: readable cells and local horizontal overflow, not page overflow.
+       const oldViewport=page.viewportSize();await page.setViewportSize({width:375,height:812});
+       try{
+        const layout=await view.locator('#partialHistoryTable').evaluate(el=>{const t=el.querySelector('table'),cells=[...t.querySelectorAll('th,td')],before=el.scrollLeft;el.scrollLeft=1000;return {width:el.clientWidth,scrollWidth:el.scrollWidth,scrollLeft:el.scrollLeft,before,minCell:Math.min(...cells.map(c=>c.getBoundingClientRect().width)),wrap:getComputedStyle(cells[0]).overflowWrap,wordBreak:getComputedStyle(cells[0]).wordBreak,pageWidth:document.documentElement.scrollWidth,viewport:innerWidth}});
+        // The narrow emulator fixture may fit without scrolling. Verify its readability first.
+        assert.ok(layout.minCell>=80);assert.equal(layout.wrap,'normal');assert.equal(layout.wordBreak,'normal');assert.ok(layout.pageWidth<=layout.viewport+2,JSON.stringify(layout));
+        if(layout.scrollWidth>layout.width)assert.ok(layout.scrollLeft>layout.before,JSON.stringify(layout));
+        // Exercise a genuinely wide ledger in the SAME rendered container using transient synthetic columns.
+        // Never write these cells to Auth/Firestore or modify the saved report.
+        const wide=await view.locator('#partialHistoryTable').evaluate(el=>{
+         const table=el.querySelector('table'),added=[],savedScroll=el.scrollLeft;
+         try{
+          for(const row of table.rows)for(let i=0;i<8;i++){
+           const cell=document.createElement(row.cells[0]?.tagName==='TH'?'th':'td');
+           cell.textContent=row.cells[0]?.tagName==='TH'?'Synthetic subject '+(i+1):'25';
+           row.append(cell);added.push(cell);
+          }
+          el.scrollLeft=0;const before=el.scrollLeft;el.scrollLeft=el.scrollWidth;
+          return {width:el.clientWidth,scrollWidth:el.scrollWidth,before,scrollLeft:el.scrollLeft,minCell:Math.min(...added.map(c=>c.getBoundingClientRect().width)),pageWidth:document.documentElement.scrollWidth,viewport:innerWidth,wrap:getComputedStyle(added[0]).overflowWrap,wordBreak:getComputedStyle(added[0]).wordBreak};
+         }finally{for(const cell of added)cell.remove();el.scrollLeft=savedScroll}
+        });
+        assert.ok(wide.scrollWidth>wide.width,JSON.stringify(wide));assert.ok(wide.scrollLeft>wide.before,JSON.stringify(wide));assert.ok(wide.minCell>=80,JSON.stringify(wide));assert.equal(wide.wrap,'normal');assert.equal(wide.wordBreak,'normal');assert.ok(wide.pageWidth<=wide.viewport+2,JSON.stringify(wide));
+        const filter=await view.locator('#reportSource').evaluate(el=>({right:el.getBoundingClientRect().right,viewport:innerWidth}));assert.ok(filter.right<=filter.viewport+1,JSON.stringify(filter));
+       }finally{if(oldViewport)await page.setViewportSize(oldViewport)}
+       console.log('PASS 375px native historical ledger readable columns and contained horizontal scrolling: '+role);
+       assert.equal(await view.locator('#ledgerArea').isVisible(),false);
+       assert.equal(await view.locator('#sheetArea').isVisible(),false);
+       assert.equal(await view.locator('#exportExcel').isDisabled(),true);
+       assert.equal(await view.locator('#exportIemisTransfer').isDisabled(),true);
+       assert.equal(await view.locator('#printSheet').isDisabled(),true);
+       await view.locator('#reportSource').selectOption('configuredCommitted');
+       assert.equal(await view.locator('#partialHistoryArea').isVisible(),false);
+       assert.equal(await view.locator('#partialHistoryTable').textContent(),'');
+       console.log('PASS native dashboard historical entry inventory and source reset: '+role);
+       // The V46-style report tabs keep only common class/term preferences.
+       await view.locator('#schoolClass').selectOption('2');
+       await view.locator('#term').selectOption('2nd');
+       await view.locator('.report-tabs a[href="./grade-ledger.html"]').click();
+       const next=page.locator('#nativeGradeReport[data-route="grade-ledger"]');
+       await next.locator('#reportArea').waitFor({state:'visible'});
+       assert.equal(await next.locator('#schoolClass').inputValue(),'2');
+       assert.equal(await next.locator('#term').inputValue(),'2nd');
+       assert.equal(await next.locator('#reportSource').inputValue(),role==='school_admin'?'configuredGradeDraft':'configuredGradeCommitted');
+       assert.equal(await next.locator('#ledgerArea').isVisible(),false);
+       assert.equal(await next.locator('#exportExcel').isDisabled(),true);
+       assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+       console.log('PASS native ledger tabs keep class/term, reset source/result and preserve same dashboard: '+role);
+      }
+      await page.locator('#moduleWorkspaceHome').click();
+      assert.equal(await view.count(),0);
+      console.log('PASS native '+route+' verified scoped controls: '+role);
+     }finally{await page.unroute(pattern,deny)}
+    }
+   }
+   if(role==='school_admin'||role==='viewer'){
+    const pattern='**/subjects.html?schoolId=*',deny=route=>route.abort();
+    await page.route(pattern,deny);
+    try{
+     const link=page.locator('#verifiedSidebar a[href="./subjects.html"]');
+     const paint=await link.evaluate(link=>{
+      link.click();const el=document.getElementById('nativeSubjectWorkspace'),root=el?.shadowRoot;
+      return {route:el?.dataset.route,catalogHidden:root?.getElementById('catalogWork').hidden,writeHidden:root?.getElementById('work').hidden};
+     });
+     assert.deepEqual(paint,{route:'subjects',catalogHidden:true,writeHidden:true});
+     const view=page.locator('#nativeSubjectWorkspace');
+     await view.locator('#catalogWork').waitFor({state:'visible'});
+     await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
+     assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
+     assert.equal(await view.locator('#work').isVisible(),false);
+     assert.equal(await view.locator('#addSubjectAction').isVisible(),role==='school_admin');
+     if(role==='school_admin'){
+      await view.locator('#addSubjectAction').click();
+      assert.equal(await view.locator('#work').isVisible(),true);
+      assert.equal(await view.locator('#catalogWork').isVisible(),false);
+      await view.locator('#cancelSubjectEdit').click();
+      assert.equal(await view.locator('#work').isVisible(),false);
+      assert.equal(await view.locator('#catalogWork').isVisible(),true);
+     }
+     const repair=view.locator('#repairWork');
+     const repairDetails=view.locator('details').filter({has:page.locator('#repairWork')});
+     assert.equal(await repairDetails.count(),1);
+     assert.equal(await repair.isVisible(),false,'Advanced repair starts collapsed');
+     const repairButton=view.locator('button.academic-action-button').filter({hasText:'Credit Hour Repair'});
+     assert.equal(await repairButton.isVisible(),role==='school_admin');
+     if(role==='school_admin'){
+      await repairButton.click();
+      assert.equal(await repair.isVisible(),true);
+      await repairButton.click();
+     }
+     assert.equal(await repair.isVisible(),false,'Repair collapses again');
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     if(role==='school_admin'){
+      // Distinct class catalogues accept arbitrary school-defined names, not
+      // a prescribed IEMIS subject count or fixed list. Synthetic fixtures only.
+      const custom=[['browser_classwise_a','Classwise Robotics'],['browser_classwise_b','Classwise Music']];
+      const customRefs=custom.map(([id])=>db.doc('schools/'+school.sid+'/subjects/'+id));
+      for(const ref of customRefs)assert.equal((await ref.get()).exists,false);
+      try{
+       for(let i=0;i<custom.length;i++)await customRefs[i].set({schoolId:school.sid,class:'2',name:custom[i][1],active:true,creditHour:1,theoryFullMarks:20,practicalFullMarks:30});
+       await view.locator('#catalogClass').selectOption('2');
+       await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
+       assert.equal(await view.locator('#schoolClass').inputValue(),'2');
+       assert.equal(await view.locator('#schoolClass').isDisabled(),true);
+       for(const [,name] of custom)assert.match(await view.locator('#catalogRows').textContent(),new RegExp(name));
+       assert.ok(!(await view.locator('#catalogRows').textContent()).includes(school.student));
+       await view.locator('#catalogClass').selectOption('1');
+       await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
+       assert.equal(await view.locator('#schoolClass').inputValue(),'1');
+       for(const [,name] of custom)assert.ok(!(await view.locator('#catalogRows').textContent()).includes(name));
+       await view.locator('#catalogClass').selectOption('2');
+       await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
+       await view.locator('#subjectAssessmentSettingsLink').click();
+       const settings=page.locator('#nativeMarksEntry');
+       await settings.locator('#work').waitFor({state:'visible'});
+       assert.equal(await settings.locator('#schoolClass').inputValue(),'2');
+       assert.equal(await settings.locator('#academicWorkspaceTitle').textContent(),'Assessment Settings');
+       assert.equal(await settings.locator('#createExamSettings').textContent(),'Save');
+       assert.equal(await settings.locator('#nativeAcademicPresentation').count(),1);
+       assert.equal(await settings.locator('#classSaveArea').isVisible(),false);
+       assert.equal(await settings.locator('#loadClassMarks').isVisible(),false);
+       assert.equal(await settings.locator('#settingsCreateArea').isVisible(),true);
+       assert.equal(await settings.locator('#readSavedSettings').isVisible(),false);
+       assert.equal(await settings.locator('#additionalSettingsTerms').isVisible(),false);
+       await settings.locator('button.academic-action-button').filter({hasText:'Saved / Previous Term Settings'}).click();
+       assert.equal(await settings.locator('#readSavedSettings').isVisible(),true);
+       await settings.locator('button.academic-action-button').filter({hasText:'Saved / Previous Term Settings'}).click();
+       assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+       await settings.locator('#subjectId option').filter({hasText:'Classwise Robotics'}).waitFor({state:'attached'});
+       const options=await settings.locator('#subjectId option').allTextContents();
+       for(const [,name] of custom)assert.ok(options.includes(name));
+       await settings.locator('#loadSetupSubjects:enabled').waitFor({state:'visible'});
+       await settings.locator('#schoolClass').selectOption('1');
+       await settings.locator('#loadSetupSubjects:enabled').waitFor({state:'visible'});
+       for(const [,name] of custom)assert.ok(!(await settings.locator('#subjectId option').allTextContents()).includes(name),'Previous class subjects must clear');
+       await settings.locator('#schoolClass').selectOption('2');
+       await settings.locator('#subjectId option').filter({hasText:'Classwise Robotics'}).waitFor({state:'attached'});
+       await settings.locator('#loadSetupSubjects:enabled').waitFor({state:'visible'});
+       const beforeTerm=await settings.locator('#subjectId option').allTextContents();
+       await settings.locator('#term').selectOption('2nd');
+       assert.deepEqual(await settings.locator('#subjectId option').allTextContents(),beforeTerm,'Term changes must retain registered class catalogue');
+       console.log('PASS Assessment Settings automatic scoped subject load, class switch, and retained catalogue across terms');
+       console.log('PASS class-specific subject catalogue, custom subject names and exact class handoff to Assessment Settings: '+school.sid);
+      }finally{for(const ref of customRefs)await ref.delete();}
+      await page.locator('#moduleWorkspaceHome').click();
+      await page.locator('#verifiedSidebar a[href="./subjects.html"]').click();
+      await view.locator('#catalogWork').waitFor({state:'visible'});
+      await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
+      // The shared class catalogue must span ECD through 12, including
+      // independent non-IEMIS class settings. Exercise real create-only UI
+      // transactions with temporary emulator fixtures, not live school data.
+      assert.deepEqual(await view.locator('#catalogClass option').allTextContents(),['ECD','LKG','UKG',...Array.from({length:12},(_,i)=>String(i+1))]);
+      for(const [klass,subjectId,subjectName,full] of [['ECD','browser_ecd_scope','Play and Exploration',17],['12','browser_grade12_scope','Advanced Robotics',83]]){
+       const subjectRef=db.doc('schools/'+school.sid+'/subjects/'+subjectId);
+       const settingsRef=db.doc('schools/'+school.sid+'/mark_settings/'+klass+'_'+subjectId+'_1st');
+       assert.equal((await subjectRef.get()).exists,false);
+       assert.equal((await settingsRef.get()).exists,false);
+       try{
+        await view.locator('#catalogClass').selectOption(klass);
+        await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
+        assert.equal(await view.locator('#schoolClass').inputValue(),klass);
+        const toolbar=await view.locator('.subject-list-actions').evaluate(el=>({gap:getComputedStyle(el).columnGap,heights:[...el.querySelectorAll('button')].filter(b=>!b.hidden).map(b=>b.getBoundingClientRect().height)}));
+        assert.equal(toolbar.gap,'8px');assert.ok(toolbar.heights.every(h=>h>=44),JSON.stringify(toolbar));
+
+        await view.locator('#addSubjectAction').click();
+        assert.equal(await view.locator('#catalogWork').isVisible(),false);
+        await view.locator('#subjectId').fill(subjectId);
+        await view.locator('#subjectName').fill(subjectName);
+        await view.locator('#creditHour').fill('1');
+        await view.locator('#theoryFullMarks').fill(String(full));
+        await view.locator('#practicalFullMarks').fill('0');
+        await view.locator('#save').click();
+        await view.locator('#catalogRows tr').filter({hasText:subjectName}).waitFor({state:'visible'});
+        const subject=(await subjectRef.get()).data();
+        assert.equal(subject.schoolId,school.sid);assert.equal(subject.class,klass);assert.equal(subject.theoryFullMarks,full);
+        const subjectRow=view.locator('#catalogRows tr').filter({hasText:subjectId});
+        assert.equal(await subjectRow.locator('td').nth(1).textContent(),klass);
+        assert.match(await view.locator('#catalogStatus').textContent(),new RegExp('Class '+klass+' · [0-9]+ subjects'));
+        await subjectRow.getByRole('button',{name:'Edit',exact:true}).click();
+        assert.equal(await view.locator('#catalogWork').isVisible(),false);
+        assert.equal(await view.locator('#work').isVisible(),true);
+        assert.equal(await view.locator('#save').textContent(),'Update');
+        assert.equal(await view.locator('#subjectId').getAttribute('readonly'),'');
+        assert.equal(await view.locator('#creditHour').getAttribute('readonly'),'');
+        assert.equal(await view.locator('#theoryFullMarks').getAttribute('readonly'),'');
+        await view.locator('#subjectName').fill(subjectName+' Corrected');
+        page.once('dialog',dialog=>dialog.accept());await view.locator('#save').click();
+        await subjectRow.filter({hasText:subjectName+' Corrected'}).waitFor({state:'visible'});
+        assert.deepEqual((await subjectRef.get()).data(),{...subject,name:subjectName+' Corrected'});
+        assert.equal(await view.locator('#save').textContent(),'Save');
+        await subjectRow.getByRole('button',{name:'Edit',exact:true}).click();
+        await view.locator('#subjectName').fill(subjectName);
+        page.once('dialog',dialog=>dialog.accept());await view.locator('#save').click();
+        await subjectRow.getByRole('cell',{name:subjectName,exact:true}).waitFor({state:'visible'});
+        assert.deepEqual((await subjectRef.get()).data(),subject);
+        await subjectRow.getByRole('button',{name:'Edit',exact:true}).click();
+        await subjectRef.update({name:subjectName+' Concurrent'});
+        await view.locator('#subjectName').fill(subjectName+' Stale');
+        page.once('dialog',dialog=>dialog.accept());await view.locator('#save').click();
+        await view.locator('#message').filter({hasText:'Update असफल'}).waitFor({state:'visible'});
+        assert.deepEqual((await subjectRef.get()).data(),{...subject,name:subjectName+' Concurrent'});
+        await view.locator('#cancelSubjectEdit').click();
+        await subjectRef.set(subject);
+        await view.locator('#refreshCatalog').click();
+        await subjectRow.getByRole('cell',{name:subjectName,exact:true}).waitFor({state:'visible'});
+        await view.locator('#subjectAssessmentSettingsLink').click();
+        const settings=page.locator('#nativeMarksEntry');
+        await settings.locator('#work').waitFor({state:'visible'});
+        assert.equal(await settings.locator('#schoolClass').inputValue(),klass);
+        await settings.locator('#term').selectOption('1st');
+        await settings.locator('#subjectId option[value="'+subjectId+'"]').waitFor({state:'attached'});
+        await settings.locator('#loadSetupSubjects:enabled').waitFor({state:'visible'});
+        await settings.locator('#subjectId').selectOption(subjectId);
+        await settings.locator('#settingsComponentRows input[data-settings-name]').first().fill('Assessment');
+        await settings.locator('#settingsComponentRows input[data-settings-max]').first().fill(String(full));
+        assert.equal(await settings.locator('#newSettingsComponents').inputValue(),'assessment,Assessment,'+full);
+        page.once('dialog',dialog=>dialog.accept());
+        await settings.locator('#createExamSettings').click();
+        await settings.locator('#settingsCreateResult').filter({hasText:'Settings created.'}).waitFor({state:'visible'});
+        const saved=(await settingsRef.get()).data();
+        assert.equal(saved.schoolId,school.sid);assert.equal(saved.classId,klass);assert.equal(saved.subjectId,subjectId);assert.equal(saved.examId,'1st');
+        assert.deepEqual(saved.components,[{key:'assessment',name:'Assessment',fullMarks:full}]);
+        console.log('PASS ECD–12 independent custom subject and Assessment Settings UI create: '+klass+' / '+school.sid);
+        if(klass==='12'){
+         const annualRef=db.doc('schools/'+school.sid+'/mark_settings/'+klass+'_'+subjectId+'_final');
+         assert.equal((await annualRef.get()).exists,false);
+         assert.equal(await settings.locator('#nebAnnualReference').isVisible(),false);
+         await settings.locator('#term').selectOption('final');
+         await settings.locator('#subjectId option[value="'+subjectId+'"]').waitFor({state:'attached'});
+         await settings.locator('#loadSetupSubjects:enabled').waitFor({state:'visible'});
+         await settings.locator('#subjectId').selectOption(subjectId);
+         await settings.locator('button[aria-controls="nebAnnualReference"]').click();
+         const codes=await settings.locator('#nebReferenceCode option').evaluateAll(options=>options.map(o=>o.value));
+         assert.ok(codes.includes('4281'));assert.ok(!codes.includes('4271'));
+         await settings.locator('#nebReferenceCode').selectOption('4281');
+         assert.match(await settings.locator('#nebReferenceSummary').textContent(),/TH 50 \/ IN 50; Credit Hours: 2.5 \+ 2.5 = 5/);
+         const before=await settings.locator('#newSettingsComponents').inputValue();
+         page.once('dialog',d=>d.dismiss());await settings.locator('#nebReferenceFill').click();
+         assert.equal(await settings.locator('#newSettingsComponents').inputValue(),before);
+         page.once('dialog',d=>d.accept());await settings.locator('#nebReferenceFill').click();
+         assert.equal(await settings.locator('#newSettingsComponents').inputValue(),'theory,Theory,50\ninternal,Internal,50');
+         assert.equal((await annualRef.get()).exists,false);
+         assert.deepEqual((await settingsRef.get()).data(),saved);
+         assert.deepEqual((await subjectRef.get()).data(),subject);
+         await settings.locator('#schoolClass').selectOption('11');
+         const c11=await settings.locator('#nebReferenceCode option').evaluateAll(options=>options.map(o=>o.value));
+         assert.ok(c11.includes('4271'));assert.ok(!c11.includes('4281'));
+         assert.equal(await settings.locator('#nebReferenceFill').isDisabled(),true);
+         assert.equal(await settings.locator('#newSettingsComponents').inputValue(),'');
+         await settings.locator('#schoolClass').selectOption('10');
+         assert.equal(await settings.locator('#nebAnnualReference').isVisible(),false);
+         console.log('PASS NEB Final reference in actual Settings UI: class codes, consent, no save, scope reset: '+school.sid);
+        }
+       }finally{await settingsRef.delete();await subjectRef.delete();}
+       await page.locator('#moduleWorkspaceHome').click();
+       await page.locator('#verifiedSidebar a[href="./subjects.html"]').click();
+       await view.locator('#catalogWork').waitFor({state:'visible'});
+       await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
+      }
+      const assignmentPattern='**/assignments.html?schoolId=*';
+      await page.route(assignmentPattern,deny);
+      try{
+       const immediately=await view.locator('a[href="./assignments.html"]').evaluate(link=>{
+        link.click();const el=document.getElementById('nativeSubjectWorkspace'),root=el?.shadowRoot;
+        return {route:el?.dataset.route,hidden:root?.getElementById('work').hidden,saveDisabled:root?.getElementById('save').disabled};
+       });
+       assert.deepEqual(immediately,{route:'assignments',hidden:true,saveDisabled:true});
+       await view.locator('#work').waitFor({state:'visible'});
+       assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
+       assert.equal(await view.locator('#save').isDisabled(),true);
+       assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+       assert.equal(await view.locator('#nebEnrollmentArea').isVisible(),false);
+       const fixtureStudents=['neb_inventory_s1','neb_inventory_s2'];
+       const fixtureSubjects=['neb_inventory_math','neb_inventory_social'];
+       const refs=[];
+       try{
+        for(const id of fixtureStudents){const ref=db.doc('schools/'+school.sid+'/students/'+id);refs.push(ref);await ref.set({schoolId:school.sid,class:'11',active:true,name:id});}
+        for(const id of fixtureSubjects){const ref=db.doc('schools/'+school.sid+'/subjects/'+id);refs.push(ref);await ref.set({schoolId:school.sid,class:'11',active:true,name:id,creditHour:5,theoryFullMarks:75,practicalFullMarks:25});}
+        const assignment=db.doc('schools/'+school.sid+'/subject_assignments/'+fixtureStudents[0]+':'+fixtureSubjects[0]);refs.push(assignment);
+        await assignment.set({schoolId:school.sid,class:'11',studentId:fixtureStudents[0],subjectId:fixtureSubjects[0]});
+        await view.locator('#schoolClass').selectOption('11');
+        await view.locator('#loadNebEnrollment').click();
+        await view.locator('#nebEnrollmentStatus').filter({hasText:'Registration NOT certified.'}).waitFor({state:'visible'});
+        const table=view.locator('#nebEnrollmentRows');
+        assert.match(await table.locator('tr').filter({hasText:fixtureStudents[0]}).textContent(),/neb_inventory_math/);
+        assert.match(await table.locator('tr').filter({hasText:fixtureStudents[1]}).textContent(),/Missing assignments/);
+        assert.equal(await view.locator('#save').isDisabled(),true);
+        assert.equal((await assignment.get()).exists,true);
+        await view.locator('#schoolClass').selectOption('10');
+        assert.equal(await view.locator('#nebEnrollmentArea').isVisible(),false);
+        assert.equal(await table.locator('tr').count(),0);
+        console.log('PASS native NEB enrollment inventory, explicit assignment and missing student, no save, scope reset: '+school.sid);
+       }finally{for(const ref of refs.reverse())await ref.delete();}
+       console.log('PASS native Student Subject Assignment with guarded save and verified Admin scope');
+      }finally{await page.unroute(assignmentPattern,deny)}
+     }
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await view.count(),0);
+     console.log('PASS native Subject Management with verified role: '+role);
+    }finally{await page.unroute(pattern,deny)}
+   }
+   if(role==='school_admin'||role==='viewer'){
+    const pattern='**/staff.html?schoolId=*',deny=route=>route.abort();
+    await page.route(pattern,deny);
+    try{
+     const paint=await page.locator('.quick-action[href="./staff.html"]').evaluate(link=>{
+      link.click();const root=document.getElementById('nativeStaff')?.shadowRoot;
+      return {mounted:!!root,recordsHidden:root?.getElementById('records').hidden,addHidden:root?.getElementById('staffAddArea').hidden,exportDisabled:root?.getElementById('exportAll').disabled,rows:root?.getElementById('staffRows').children.length};
+     });
+     assert.deepEqual(paint,{mounted:true,recordsHidden:true,addHidden:true,exportDisabled:true,rows:0});
+     const view=page.locator('#nativeStaff');
+     await view.locator('#records').waitFor({state:'visible'});
+     await view.locator('#refresh:enabled').waitFor({state:'visible'});
+     assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
+     assert.equal(await view.locator('#staffAddArea').isVisible(),role==='school_admin');
+     assert.equal(await view.locator('#staffImportArea').isVisible(),role==='school_admin');
+     assert.equal(await view.locator('#staffActionHeader').isVisible(),role==='school_admin');
+     assert.equal(await view.locator('#password').isVisible(),false);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await view.count(),0);
+     console.log('PASS native Staff management and scoped controls: '+role);
+    }finally{await page.unroute(pattern,deny)}
+   }
+   if(role==='school_admin'){
+    const pattern='**/teacher-draft-review.html?schoolId=*',deny=route=>route.abort();
+    await page.route(pattern,deny);
+    try{
+     const paint=await page.locator('#verifiedSidebar a[href="./teacher-draft-review.html"]').first().evaluate(link=>{
+      link.click();const root=document.getElementById('nativeTeacherDraftReview')?.shadowRoot;
+      return {mounted:!!root,hidden:root?.getElementById('reviewArea').hidden,copyDisabled:root?.getElementById('copyDraft').disabled};
+     });
+     assert.deepEqual(paint,{mounted:true,hidden:true,copyDisabled:true});
+     const review=page.locator('#nativeTeacherDraftReview');
+     await review.locator('#reviewArea').waitFor({state:'visible'});
+     assert.equal(await review.locator('#schoolId').inputValue(),school.sid);
+     assert.equal(await review.locator('#copyDraft').isDisabled(),true);
+     assert.equal(await review.locator('#approveMatchingDraft').isDisabled(),true);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await review.count(),0);
+     console.log('PASS native Teacher Draft Review verified Admin scope and guarded transfer');
+    }finally{await page.unroute(pattern,deny)}
+   }
+   if(role==='school_admin'||role==='viewer'){
+    const pattern='**/records.html?schoolId=*',deny=route=>route.abort();
+    await page.route(pattern,deny);
+    try{
+     const paint=await page.locator('a[data-school-module][href="./records.html"]').first().evaluate(link=>{
+      link.click();const root=document.getElementById('nativeSchoolRecords')?.shadowRoot;
+      return {mounted:!!root,hidden:root?.getElementById('recordsArea').hidden,rows:root?.getElementById('records').children.length};
+     });
+     assert.deepEqual(paint,{mounted:true,hidden:true,rows:0});
+     const records=page.locator('#nativeSchoolRecords');
+     await records.locator('#recordsArea').waitFor({state:'visible'});
+     await records.locator('#message').filter({hasText:'हेर्न मात्र मिल्ने अभिलेख लोड भए'}).waitFor({state:'visible'});
+     assert.equal(await records.locator('#schoolId').inputValue(),school.sid);
+     assert.equal(await records.locator('#password').isVisible(),false);
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await records.count(),0);
+     console.log('PASS native read-only School Records: '+role);
+    }finally{await page.unroute(pattern,deny)}
+   }
+   if(role==='school_admin'||role==='viewer'){
+    for(const route of role==='school_admin'?['marks-preview','ledger-exceptions','computer-marks']:['marks-preview','ledger-exceptions']){
+     const pattern='**/'+route+'.html?schoolId=*',deny=route=>route.abort();
+     await page.route(pattern,deny);
+     try{
+      const paint=await page.locator('a[data-school-module][href="./'+route+'.html"]').first().evaluate(link=>{
+       link.click();const element=document.getElementById('nativeRawDiagnostics'),root=element?.shadowRoot;
+       return {route:element?.dataset.route,hidden:root?.getElementById('work').hidden,blocked:(root?.getElementById('save')??root?.getElementById('export'))?.disabled};
+      });
+      assert.deepEqual(paint,{route,hidden:true,blocked:true});
+      const view=page.locator('#nativeRawDiagnostics');
+      await view.locator('#work').waitFor({state:'visible'});
+      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
+      assert.equal(await view.locator('#password').isVisible(),false);
+      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+      if(route==='computer-marks')assert.equal(await view.locator('#save').isDisabled(),true);
+      if(route==='ledger-exceptions')assert.equal(await view.locator('#export').isDisabled(),true);
+      await page.locator('#moduleWorkspaceHome').click();
+      assert.equal(await view.count(),0);
+      console.log('PASS native '+route+' read-only scoped diagnostic: '+role);
+     }finally{await page.unroute(pattern,deny)}
+    }
+   }
+   {
+    const pattern='**/primary-assessment.html?schoolId=*',deny=route=>route.abort();
+    await page.route(pattern,deny);
+    try{
+     const paint=await page.locator('.quick-action[href="./primary-assessment.html"]').evaluate(link=>{
+      link.click();const root=document.getElementById('nativePrimaryAssessment')?.shadowRoot;
+      return {mounted:!!root,hidden:root?.getElementById('referenceArea').hidden,teacherHidden:root?.getElementById('teacherWorksheet').hidden,adminHidden:root?.getElementById('adminDraftArea').hidden};
+     });
+     assert.deepEqual(paint,{mounted:true,hidden:true,teacherHidden:true,adminHidden:true});
+     const view=page.locator('#nativePrimaryAssessment');
+     await view.locator('#referenceArea').waitFor({state:'visible'});
+     assert.match(await view.locator('#identity').textContent(),new RegExp(school.sid));
+     assert.equal(await view.locator('#teacherWorksheet').isVisible(),role==='teacher');
+     assert.equal(await view.locator('#portfolioArea').isVisible(),role!=='teacher');
+     assert.equal(await view.locator('#adminDraftArea').isVisible(),role==='school_admin');
+     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     if(role==='teacher'){
+      await view.locator('#teacherGrade').selectOption('1');
+      await view.locator('#teacherLoadSubjects').click();
+      await view.locator('#teacherSubject option[value="math"]').waitFor({state:'attached'});
+      await view.locator('#teacherSubject').selectOption('math');
+      await view.locator('#teacherEntryMode').selectOption('class');
+      await view.locator('#teacherOpenWorksheet').click();
+      await view.locator('#teacherMatrixSave:enabled').waitFor({state:'visible'});
+      const rating=view.locator('#teacherMatrixRows select').first();
+      const changed=(await rating.inputValue())==='3'?'2':'3';
+      await rating.selectOption(changed);
+      page.once('dialog',dialog=>dialog.dismiss());
+      await page.locator('#moduleWorkspaceHome').click();
+      assert.equal(await view.isVisible(),true,'Unsaved assessment must remain after declining navigation');
+      assert.equal(await rating.inputValue(),changed);
+      page.once('dialog',dialog=>dialog.accept());
+     }
+     if(role==='school_admin'&&school.sid===schools[0].sid){
+      await view.locator('#portfolioGrade').selectOption('1');
+      await view.locator('#portfolioRoster').click();
+      await view.locator('#portfolioStudent option[value="s1"]').waitFor({state:'attached'});
+      await view.locator('#portfolioStudent').selectOption('s1');
+      await view.locator('#annualReviewRead').click();
+      await view.locator('#annualReviewRows tr').first().waitFor({state:'visible'});
+      await page.evaluate(()=>{window.__nativeAssessmentPrint=null;window.print=()=>{const article=document.querySelector('body>#portfolioPrint');window.__nativeAssessmentPrint={text:article?.textContent,isolated:document.body.classList.contains('native-assessment-printing')}}});
+      await view.locator('#annualReviewPrint').click();
+      await wait(page,()=>!!window.__nativeAssessmentPrint);
+      const printed=await page.evaluate(()=>window.__nativeAssessmentPrint);
+      assert.equal(printed.isolated,true);
+      assert.match(printed.text,/NOT official annual report/);
+      assert.equal(await page.locator('body > #portfolioPrint').count(),0);
+      assert.equal(await page.locator('body').evaluate(b=>b.classList.contains('native-assessment-printing')),false);
+     }
+     await page.locator('#moduleWorkspaceHome').click();
+     assert.equal(await view.count(),0);
+     console.log('PASS native CDC Assessment verified role, print isolation and unsaved class navigation: '+role);
+    }finally{await page.unroute(pattern,deny)}
+   }
+   // All verified school roles may read Manage Exam; only Admin may create.
+   // No exam mutation: exercise the actual shared-session module.
+   await page.goto(origin+'/exams.html?schoolId='+school.sid);
+   await wait(page,()=>!document.getElementById('work').hidden&&document.getElementById('message').textContent.startsWith('परीक्षा अवधि:'));
+   assert.equal(await page.locator('#create').isDisabled(),role!=='school_admin');
+   assert.equal(await page.locator('#term').isDisabled(),role!=='school_admin');
+   assert.equal(await page.locator('#term').inputValue(),'1st');
+   assert.match(await page.locator('#examRoleNotice').textContent(),role==='school_admin'?/School Admin/:/Read-only/);
+   const marksLink=new URL(await page.locator('#examMarksLink').getAttribute('href'));
+   assert.equal(marksLink.searchParams.get('schoolId'),school.sid);
+   assert.ok(marksLink.pathname.endsWith(role==='teacher'?'/teacher-assigned-class.html':'/marks-entry.html'));
+   await page.locator('#refresh').click();
+   await wait(page,()=>!document.getElementById('refresh').disabled&&document.getElementById('message').textContent.startsWith('परीक्षा अवधि:'));
+   console.log('PASS Manage Exam shared session, scoped records and role-limited controls: '+role);
+   await report(page,school,role);assert.deepEqual(errors,[]);
+   if(role==='school_admin'){
+    await page.goto(origin+'/grade-sheet.html?schoolId='+school.sid);
+    await page.locator('#sampleTerminal').click();
+    const sample=page.frameLocator('#sampleFrame').locator('body');
+    await sample.getByText('GRADE SHEET — SAMPLE DESIGN ONLY',{exact:true}).waitFor();
+    assert.match(await sample.textContent(),/GPA: —/);
+    assert.ok((await page.locator('#sampleFrame').getAttribute('srcdoc')).includes('@page{size:A5 portrait'));
+    await page.locator('#sampleFinal').click();
+    await wait(page,()=>document.getElementById('sampleFrame').srcdoc.includes('@page{size:A4 portrait'));
+    assert.equal(await page.locator('#printSheet').isDisabled(),true);
+    // Same-origin avoids Chromium's sandboxed Service Worker accessor error
+    // in the Playwright serviceWorkers:block harness. Scripts and modals stay forbidden.
+    assert.equal(await page.locator('#sampleFrame').getAttribute('sandbox'),'allow-same-origin');
+    assert.equal(await page.locator('#sampleFrame').evaluate(frame=>frame.sandbox.contains('allow-scripts')||frame.sandbox.contains('allow-modals')),false);
+    await page.locator('#sampleClose').click();
+    assert.equal(await page.locator('#sampleFrame').getAttribute('srcdoc'),null);
+    assert.equal(await page.locator('#sampleFrame').isVisible(),false);
+    assert.deepEqual(errors,[]);
+   }
+   // After report logout, returning to the dashboard must not restore any menu.
+   await page.goto(origin+'/');
+   await wait(page,()=>!document.getElementById('dashboardLogin').disabled);
+   assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+   assert.equal(await page.locator('#verifiedSidebar').isVisible(),false);
+   console.log('PASS browser school/report/logout for '+uid+' ('+role+')');
+  }finally{await context.close()}
+ }
+
+
+ // Reuse the real native Attendance workspace with a confirmed calendar.
+ // Only synthetic emulator records, no IEMIS website or production access.
+ {
+  const sid=schools[0].sid,base='schools/'+sid,student=db.doc(base+'/students/s1'),before=await student.get();
+  const days=['2026-04-20','2026-04-21'];
+  const rows=days.map(date=>db.doc(base+'/attendance/'+date+'_s1'));
+  const previous=await Promise.all(rows.map(ref=>ref.get()));
+  const a=await newSession(),v=await newSession();
+  const request={mode:'attendance',examTerm:'first',context:{schoolCode:sid,year:'2083',className:'Class 1',term:'Attendance / Term',section:'All'},columns:[{subject:'Attendance',label:'Present Days(20)'}]};
+  const ask=(page,req)=>page.evaluate(async req=>{try{return {ok:true,data:await window.__SMSS_IEMIS_READ_SAVED_V1__(req)}}catch(e){return {ok:false,error:String(e.message)}}},req);
+  try{
+   await student.update({studentIemisId:'000123'});
+   for(let i=0;i<rows.length;i++)await rows[i].set({schoolId:sid,class:'1',date:days[i],studentId:'s1',present:i===0});
+   for(const [session,user] of [[a,'alpha-admin'],[v,'alpha-viewer']]){
+    await login(session.page,sid,user);
+    await session.page.locator('.quick-action[href="./attendance.html"]').first().click();
+    const view=session.page.locator('#nativeAttendance');
+    await view.locator('#work').waitFor({state:'visible'});
+    if(user==='alpha-viewer'){
+     assert.equal((await ask(session.page,request)).ok,false);
+    }else{
+     assert.equal((await ask(session.page,{...request,context:{...request.context,schoolCode:schools[1].sid}})).ok,false);
+     const pending=await ask(session.page,request);assert.equal(pending.ok,false);assert.match(pending.error,/Attendance Sync Calendar/);
+     const panel=session.page.locator('#smss-iemis-calendar-panel');
+     await panel.locator('textarea').fill(days.join('\n'));await panel.locator('input[type="checkbox"]').check();
+     await panel.getByRole('button',{name:'Save Calendar'}).click();
+     await panel.getByText('Calendar सुरक्षित भयो। IEMIS मा फर्केर Fetch SMSS Attendance थिच्नुहोस्।',{exact:true}).waitFor();
+     session.page.once('dialog',d=>d.dismiss());assert.match((await ask(session.page,request)).error,/cancelled/);
+     session.page.once('dialog',d=>d.accept());const result=await ask(session.page,request);
+     assert.equal(result.ok,true,JSON.stringify(result));assert.equal(result.data.savedOnly,true);
+     assert.deepEqual(result.data.grid.rows.map(r=>[r[2],r[4]]),[['000123',1]]);
+     assert.equal(result.data.mode,'attendance');
+    }
+    await session.page.locator('#moduleWorkspaceHome').click();
+    assert.equal(await session.page.evaluate(()=>typeof window.__SMSS_IEMIS_READ_SAVED_V1__),'undefined');
+    assert.equal(await session.page.locator('#smss-iemis-calendar-panel').count(),0);
+   }
+   for(let i=0;i<rows.length;i++)assert.deepEqual((await rows[i].get()).data(),{schoolId:sid,class:'1',date:days[i],studentId:'s1',present:i===0});
+   assert.deepEqual(a.errors,[]);assert.deepEqual(v.errors,[]);
+   console.log('PASS real Chromium attendance Direct Sync: verified calendar, Admin consent, Viewer and foreign-school denial, saved records unchanged, disposal');
+  }finally{
+   await Promise.all([a.context.close(),v.context.close()]);
+   await student.set(before.data());
+   await Promise.all(rows.map((ref,i)=>previous[i].exists?ref.set(previous[i].data()):ref.delete()));
+  }
+ }
+ // Direct Sync must use the exact verified saved report, including on the
+ // dashboard's native Mark Entry Ledger, never unsaved inputs or foreign data.
+ // All records here are synthetic, and the production network is blocked.
+ {
+  const sid=schools[0].sid,base='schools/'+sid,studentRef=db.doc(base+'/students/s1');
+  const pointerRef=db.doc(base+'/official_marks_pointers/'+sha(JSON.stringify(['1','math','final'])));
+  const viewRef=db.doc(base+'/official_read_views/'+sha(JSON.stringify(['1','math','final'])));
+  const before=await studentRef.get(),pointerBefore=(await pointerRef.get()).data(),viewBefore=(await viewRef.get()).data();
+  const adminSession=await newSession(),viewerSession=await newSession();
+  const request={mode:'marks',examTerm:'final',context:{schoolCode:sid,year:'2083',className:'Class 1',term:'Final Term',section:'All'},columns:[{subject:'Mathematics',label:'IsAbsent'},{subject:'Mathematics',label:'No. of Learning Achievement'},{subject:'Mathematics',label:'Full Marks'},{subject:'Mathematics',label:'Obtained Learning Achievement'}]};
+  const ask=(page,req)=>page.evaluate(async req=>{
+   try{return {ok:true,data:await window.__SMSS_IEMIS_READ_SAVED_V1__(req)}}
+   catch(error){return {ok:false,error:String(error.message)}}
+  },req);
+  try{
+   await studentRef.update({studentIemisId:'000123'});
+   for(const [session,uid] of [[adminSession,'alpha-admin'],[viewerSession,'alpha-viewer']]){
+    await login(session.page,sid,uid);
+    await session.page.locator('.quick-action[href="./mark-entry-ledger.html"]').first().click();
+    const native=session.page.locator('#nativeGradeReport');
+    await native.locator('#reportArea').waitFor({state:'visible'});
+    assert.equal((await ask(session.page,request)).ok,false,'No transfer before an explicit saved-report load');
+    await native.locator('#schoolClass').selectOption('1');
+    await native.locator('#term').selectOption('final');
+    await native.locator('button.academic-action-button').filter({hasText:'Original exam / additional report options'}).click();
+    await native.locator('#reportSource').selectOption('configuredCommitted');
+    await native.locator('#load').click();
+    await native.locator('#ledgerArea').waitFor({state:'visible'});
+    if(uid==='alpha-viewer'){
+     assert.equal((await ask(session.page,request)).ok,false,'Viewer cannot send saved marks');
+    }else{
+     assert.equal((await ask(session.page,{...request,context:{...request.context,schoolCode:schools[1].sid}})).ok,false,'Foreign school refused before confirmation');
+     session.page.once('dialog',dialog=>dialog.dismiss());
+     assert.match((await ask(session.page,request)).error,/cancelled/);
+     session.page.once('dialog',dialog=>dialog.accept());
+     const result=await ask(session.page,request);
+     assert.equal(result.ok,true,JSON.stringify(result));
+     assert.equal(result.data.format,'SMSS-IEMIS-DIRECT-1');
+     assert.deepEqual(result.data.grid.rows,[['1','Alpha Student','000123','','FALSE','5','20','18']]);
+     assert.equal(result.data.savedOnly,true);
+     await native.locator('#term').selectOption('1st');
+     assert.equal((await ask(session.page,request)).ok,false,'Changed term clears the report');
+    }
+    await session.page.locator('#moduleWorkspaceHome').click();
+    assert.equal(await session.page.evaluate(()=>typeof window.__SMSS_IEMIS_READ_SAVED_V1__),'undefined','Closed workspace removes the provider');
+   }
+   assert.deepEqual((await pointerRef.get()).data(),pointerBefore);
+   assert.deepEqual((await viewRef.get()).data(),viewBefore);
+   assert.deepEqual(adminSession.errors,[]);assert.deepEqual(viewerSession.errors,[]);
+   console.log('PASS real Chromium Direct Sync: native verified report, explicit consent, Admin/Viewer, foreign scope, unchanged official marks and disposal');
+  }finally{
+   await Promise.all([adminSession.context.close(),viewerSession.context.close()]);
+   await studentRef.set(before.data());
+  }
+ }
+ // Reuse the existing IEMIS primary fixture, across ALL four report pages.
+ // These are synthetic data only; a missing or stale review must fail closed.
+ {
+  const sid=schools[0].sid,base='schools/'+sid,id='1_math_final';
+  const draftRef=db.doc(base+'/class_mark_drafts/'+id),reviewRef=db.doc(base+'/class_mark_draft_reviews/'+id+'/revisions/r1');
+  const [previousDraft,previousReview,setting]=await Promise.all([draftRef.get(),reviewRef.get(),db.doc(base+'/mark_settings/'+id).get()]);
+  const draft={format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId:sid,classId:'1',subjectId:'math',examId:'final',settingsId:id,rosterCount:1,revision:1,updatedBy:'alpha-admin',updatedAt:new Date(),entries:[{studentId:'s1',isAbsent:false,values:{count:5,got:20},totalObtained:25}]};
+  const {context,page,errors}=await newSession();
+  try{
+   await draftRef.set(draft);await reviewRef.delete();
+   await login(page,sid,'alpha-admin');
+   const open=async route=>{
+    await page.goto(origin+'/'+route+'.html?schoolId='+sid);
+    await wait(page,()=>!document.getElementById('login').disabled);
+    await page.locator('#login').click();await wait(page,()=>!document.getElementById('reportArea').hidden);
+    await page.locator('#schoolClass').selectOption('1');await page.locator('#term').selectOption('final');
+    await page.locator('#reportSource').selectOption('reviewedDraft');
+   };
+   await open('grade-ledger');await page.locator('#load').click();
+   await wait(page,()=>document.getElementById('message').textContent.includes('पूर्ण Grade Preview उपलब्ध छैन'));
+   assert.equal(await page.locator('#exportExcel').isDisabled(),true);assert.equal(await page.locator('#printSheet').isDisabled(),true);
+   const stored=(await draftRef.get()).data();
+   await reviewRef.set({format:'smss-v47-private-class-review-v1',schoolId:sid,draftId:id,draft:stored,components:setting.data().components,reviewedBy:'alpha-admin',reviewedAt:new Date()});
+   for(const route of ['grade-ledger','mark-ledger','mark-entry-ledger','grade-sheet']){
+    await open(route);await page.locator('#load').click();
+    await wait(page,()=>document.getElementById('message').textContent.includes('पुनः प्रमाणित निजी समीक्षा अभिलेख'));
+    assert.match(await page.locator('#gradeOutput').textContent(),/Alpha Student/);
+    assert.doesNotMatch(await page.locator('#gradeOutput').textContent(),/Beta Student/);
+    await wait(page,()=>!document.getElementById('printSheet').disabled);
+    assert.match(await page.frameLocator('#sheetFrame').locator('body').textContent(),/NOT VALID FOR OFFICIAL USE/);
+    assert.match(await page.frameLocator('#sheetFrame').locator('body').textContent(),/GPA: 4\.00/);
+   }
+   await draftRef.update({revision:2});
+   await page.locator('#load').click();
+   await wait(page,()=>document.getElementById('message').textContent.includes('पूर्ण Grade Preview उपलब्ध छैन'));
+   assert.equal(await page.locator('#gradeOutput').textContent(),'');
+   assert.equal(await page.locator('#sheetFrame').getAttribute('srcdoc'),null);
+   assert.equal(await page.locator('#exportExcel').isDisabled(),true);assert.equal(await page.locator('#printSheet').isDisabled(),true);
+   assert.deepEqual(errors,[]);
+   console.log('PASS browser reviewed Draft across all four IEMIS reports: current revision only, watermark, no cross-school student, missing/stale review denied');
+  }finally{
+   await context.close();
+   await Promise.all([previousDraft.exists?draftRef.set(previousDraft.data()):draftRef.delete(),previousReview.exists?reviewRef.set(previousReview.data()):reviewRef.delete()]);
+  }
+ }
+ for(const [sid,uid] of [[schools[1].sid,'alpha-viewer'],[schools[0].sid,'beta-admin']]){
+  const {context,page,errors}=await newSession();try{await login(page,sid,uid,false);assert.deepEqual(errors,[])}finally{await context.close()}
+ }
+ // Remember only the last verified school on this browser. A remembered ID
+ // is not authorization, and a failed foreign login cannot replace it.
+ {
+  const {context,page,errors}=await newSession();
+  try{
+   await page.setViewportSize({width:375,height:812});
+   const alpha=schools[0].sid,beta=schools[1].sid,key='smss-v47-remembered-school-id';
+   assert.equal(await page.goto(origin+'/')!==null,true);
+   assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
+   await login(page,alpha,'alpha-teacher');
+   assert.equal(await page.locator('#adminSystemTest').isVisible(),false);
+   assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),alpha);
+   await page.locator('#dashboardLogout').click();
+   await wait(page,()=>document.getElementById('dashboardStatus').textContent.includes('Logout सफल'));
+   await page.reload();await wait(page,()=>!document.getElementById('dashboardLogin').disabled);
+   assert.equal(await page.locator('#dashboardSchoolField').isVisible(),false);
+   assert.equal(await page.locator('#rememberedSchoolId').textContent(),alpha);
+   assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+   await page.locator('#dashboardEmail').fill(email('beta-admin'));
+   await page.locator('#dashboardPassword').fill(password);
+   await page.locator('#dashboardLogin').click();
+   await wait(page,()=>document.getElementById('dashboardStatus').textContent.includes('Login असफल'));
+   assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),alpha);
+   assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+   await page.locator('#dashboardEmail').fill(email('alpha-teacher'));
+   await page.locator('#dashboardPassword').fill(password);
+   await page.locator('#dashboardLogin').click();
+   await wait(page,()=>!document.getElementById('verifiedDashboard').hidden);
+   assert.match(await page.locator('#schoolIdentity').textContent(),/teacher/);
+   await page.locator('#dashboardLogout').click();
+   await wait(page,()=>document.getElementById('dashboardStatus').textContent.includes('Logout सफल'));
+   await page.locator('#changeSchool').click();
+   assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
+   assert.equal(await page.locator('#dashboardSchool').inputValue(),'');
+   await login(page,beta,'beta-admin');
+   assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),beta);
+   assert.deepEqual(errors,[]);
+  }finally{await context.close()}
+  console.log('PASS remembered school across logout/reload, foreign account denied, teacher email/password login, Change School verified');
+ }
+ // A fresh browser context restores only the explicitly trusted device.
+ // Exported emulator state here is synthetic; no live tokens are retained.
+ {
+  const key='smss-v47-trusted-school-session',alpha=schools[0].sid;
+  async function signInTrusted(enabled){
+   const {context,page}=await newSession();
+   try{
+    await page.goto(origin+'/');await wait(page,()=>!document.getElementById('dashboardLogin').disabled);
+    assert.equal(await page.locator('#dashboardTrustedDevice').isChecked(),false);
+    if(enabled)await page.locator('#dashboardTrustedDevice').check();
+    await page.locator('#dashboardSchool').fill(alpha);
+    await page.locator('#dashboardEmail').fill(email('alpha-admin'));
+    await page.locator('#dashboardPassword').fill(password);
+    await page.locator('#dashboardLogin').click();
+    await wait(page,()=>!document.getElementById('verifiedDashboard').hidden);
+    assert.equal(await page.evaluate(k=>!!localStorage.getItem(k),key),enabled);
+    return await context.storageState();
+   }finally{await context.close()}
+  }
+  const trusted=await signInTrusted(true);
+  // Fault injection only in the emulator SDK wrapper. Reopen a real saved
+  // browser profile with a resource-exhausted verification read. The portal
+  // must deny module access until the same authenticated scope rechecks.
+  const recoverable=await newSession(trusted);
+  try{
+   await recoverable.page.addInitScript(()=>{globalThis.__v47TestQuotaReadOnce=true});
+   await recoverable.page.goto(origin+'/');
+   await recoverable.page.locator('#dashboardRetrySession').waitFor({state:'visible'});
+   assert.equal(await recoverable.page.locator('#verifiedDashboard').isVisible(),false);
+   assert.equal(await recoverable.page.locator('#verifiedSidebar').isVisible(),false);
+   assert.equal(await recoverable.page.locator('#dashboardPassword').inputValue(),'');
+   assert.equal(await recoverable.page.evaluate(k=>!!localStorage.getItem(k),key),true);
+   await recoverable.page.locator('#dashboardRetrySession').click();
+   await wait(recoverable.page,()=>!document.getElementById('verifiedDashboard').hidden);
+   assert.match(await recoverable.page.locator('#schoolIdentity').textContent(),/school_admin/);
+   assert.equal(await recoverable.page.locator('#dashboardRetrySession').isVisible(),false);
+   // Real Admin UI, server-only synthetic-project reads and local JSON export.
+   assert.equal(await recoverable.page.locator('#adminSystemTest').isVisible(),true);
+   await recoverable.page.locator('#systemTestRun').click();
+   await recoverable.page.locator('#systemTestDownload:enabled').waitFor({state:'visible',timeout:45000});
+   const diagnosticDownload=recoverable.page.waitForEvent('download');
+   await recoverable.page.locator('#systemTestDownload').click();
+   const diagnosticFile=await diagnosticDownload;
+   assert.equal(diagnosticFile.suggestedFilename(),'V47-System-Test.json');
+   const diagnostic=JSON.parse(await readFile(await diagnosticFile.path(),'utf8'));
+   assert.equal(diagnostic.finalAdminVerified,true,JSON.stringify(diagnostic.rows));
+   assert.equal(diagnostic.readOnly,true);assert.equal(diagnostic.publicationAllowed,false);assert.equal(diagnostic.releaseCertified,false);
+   assert.ok(diagnostic.serverRequests<=20);
+   assert.equal(diagnostic.rows.filter(r=>r.kind==='synthetic'&&r.status==='PASS').length,4);
+   assert.equal(diagnostic.rows.filter(r=>r.label.endsWith(' roster')&&r.status==='REVIEW'&&r.detail.includes('read skipped')).length,2);
+   assert.ok(diagnostic.rows.some(r=>r.kind==='manual'&&r.status==='NOT TESTED'));
+   assert.ok(!JSON.stringify(diagnostic).includes(alpha));assert.ok(!JSON.stringify(diagnostic).includes('Alpha Student'));assert.ok(!JSON.stringify(diagnostic).includes('alpha-admin'));
+   console.log('PASS real Chromium Admin System Test, bounded synthetic-project server reads, local JSON export and explicit non-certification');
+   assert.deepEqual(recoverable.errors,[]);
+   console.log('PASS emulator quota read failure retains trusted session, denies modules until explicit verified recheck without password');
+  }finally{await recoverable.context.close()}
+  const restored=await newSession(trusted);
+  let loggedOut;
+  try{
+   await restored.page.goto(origin+'/');
+   await wait(restored.page,()=>!document.getElementById('verifiedDashboard').hidden);
+   assert.match(await restored.page.locator('#schoolIdentity').textContent(),/school_admin/);
+   await restored.page.locator('#dashboardLogout').click();
+   await wait(restored.page,()=>document.getElementById('dashboardStatus').textContent.includes('Logout सफल'));
+   assert.equal(await restored.page.evaluate(k=>localStorage.getItem(k),key),null);
+   loggedOut=await restored.context.storageState();
+   assert.deepEqual(restored.errors,[]);
+  }finally{await restored.context.close()}
+  async function assertSignedOut(state){
+   const {context,page}=await newSession(state);
+   try{
+    await page.goto(origin+'/');await wait(page,()=>!document.getElementById('dashboardLogin').disabled);
+    assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+    assert.equal(await page.locator('#dashboardLoginFields').isVisible(),true);
+    assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||'null'),key),null);
+   }finally{await context.close()}
+  }
+  await assertSignedOut(loggedOut);
+  await assertSignedOut(await signInTrusted(false));
+  const expired=JSON.parse(JSON.stringify(trusted));
+  const item=expired.origins.find(o=>o.origin===origin).localStorage.find(x=>x.name===key);
+  const record=JSON.parse(item.value);record.lastActivity=Date.now()-3600001;item.value=JSON.stringify(record);
+  await assertSignedOut(expired);
+  console.log('PASS private-device opt-in survives fresh browser context; logout, default session and one-hour expiry deny restore');
+ }
+ // Same-tab bare module URLs must reuse only the verified dashboard school
+ // hint and authenticated session; neither ID nor the hint grants authority.
+ for(const [school,uid,role] of [[schools[0],'alpha-admin','school_admin'],[schools[0],'alpha-viewer','viewer']]){
+  const {context,page,errors}=await newSession();
+  try{
+   await login(page,school.sid,uid);
+   assert.equal(await page.locator('#adminSystemTest').isVisible(),role==='school_admin');
+   await page.goto(origin+'/school-settings.html');
+   await wait(page,()=>!document.getElementById('settings').hidden);
+   assert.equal(await page.locator('#iemis').textContent(),school.sid);
+   assert.equal(await page.locator('#role').textContent(),role);
+   assert.equal(await page.locator('#saveProfile').isVisible(),role==='school_admin');
+   assert.equal(await page.locator('#password').inputValue(),'');
+   // The same verified school session must survive ordinary direct links.
+   for(const [route,area] of [['staff','records'],['records','recordsArea']]){
+    await page.goto(origin+'/'+route+'.html');
+    await wait(page,id=>!document.getElementById(id).hidden,area);
+    assert.equal(await page.locator('#schoolId').inputValue(),school.sid);
+    assert.equal(await page.locator('#password').inputValue(),'');
+   }
+   for(const [route,host,area] of [['subjects','#nativeSubjectWorkspace','catalogWork'],['exams','#nativeExams','work']]){
+    await page.goto(origin+'/'+route+'.html');
+    const view=page.locator(host);
+    await view.locator('#'+area).waitFor({state:'visible'});
+    assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
+    assert.equal(await view.locator('#password').isVisible(),false);
+   }
+   if(role==='viewer'){
+    await page.goto(origin+'/marks-entry.html#settingsCreateArea');
+    await wait(page,()=>!document.getElementById('verifiedDashboard').hidden);
+    assert.equal(await page.locator('#nativeMarksEntry').count(),0,'Viewer bookmark cannot open Admin settings');
+   }
+   await page.goto(origin+'/question-paper.html');
+   await wait(page,()=>document.querySelectorAll('#grade9GridLibrary details').length===11);
+   if(role==='viewer')assert.equal(await page.locator('#downloadPracticeDocx').isDisabled(),true);
+   await page.goto(origin+'/school-archive.html');
+   await wait(page,()=>!document.getElementById('certificates').hidden);
+   if(role==='school_admin'){
+    await page.goto(origin+'/assignments.html');
+    await wait(page,()=>!document.getElementById('work').hidden);
+    assert.equal(await page.locator('#schoolId').inputValue(),school.sid);
+   }
+   await page.goto(origin+'/students.html');
+   await wait(page,()=>!document.getElementById('recordsArea').hidden);
+   assert.equal(await page.locator('#schoolId').inputValue(),school.sid);
+   assert.equal(await page.locator('#createArea').isVisible(),false);
+   assert.equal(await page.locator('#addStudentAction').isVisible(),role==='school_admin');
+   assert.equal(await page.locator('#password').inputValue(),'');
+   await page.goto(origin+'/');
+   await wait(page,()=>!document.getElementById('verifiedDashboard').hidden);
+   assert.match(await page.locator('#schoolIdentity').textContent(),new RegExp(school.sid));
+   await page.locator('#dashboardLogout').click();
+   await wait(page,()=>document.getElementById('dashboardStatus').textContent.includes('Logout सफल'));
+   await page.goto(origin+'/subjects.html');
+   await page.locator('#dashboardLoginForm').waitFor({state:'visible'});
+   assert.equal(await page.locator('#nativeSubjectWorkspace').count(),0);
+   await page.goto(origin+'/school-settings.html');
+   assert.equal(await page.locator('#settings').isVisible(),false);
+   assert.equal(await page.locator('#saveProfile').isDisabled(),true);
+   assert.deepEqual(errors,[]);
+  }finally{await context.close()}
+ }
+ console.log('PASS same-tab bare School Profile and Student Record routes: verified Admin/Viewer, no duplicate login, dashboard return and signed-out protection');
+ // Verify actual Attendance page, default Nepal date, roster name and Viewer read-only controls.
+ for(const [school,uid,role] of [[schools[0],'alpha-admin','school_admin'],[schools[0],'alpha-viewer','viewer'],[schools[1],'beta-admin','school_admin']]){
+  const {context,page,errors}=await newSession();
+  try{
+   await login(page,school.sid,uid);
+   await page.goto(origin+'/attendance.html?schoolId='+school.sid);
+   await wait(page,()=>!document.getElementById('work').hidden);
+   const expectedDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kathmandu',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+   assert.equal(await page.locator('#date').inputValue(),expectedDate);
+   await page.locator('#schoolClass').selectOption('1');
+   await page.locator('#rosterLoad').click();
+   await wait(page,()=>document.querySelectorAll('#rosterRows tr').length===1);
+   const roster=await page.locator('#rosterRows').textContent();
+   assert.ok(roster.includes(school.student));assert.ok(!roster.includes(school.sid===schools[0].sid?schools[1].student:schools[0].student));
+   assert.equal(await page.locator('#writeArea').isVisible(),role==='school_admin');
+   assert.equal(await page.locator('#bulkArea').isVisible(),role==='school_admin');
+   assert.equal(await page.locator('#teacherBulkArea').isVisible(),false);
+   assert.equal(await page.locator('#rosterRows select').count(),role==='school_admin'?1:0);
+   if(role==='viewer')assert.match(roster,/Read only/);
+   assert.deepEqual(errors,[]);
+  }finally{await context.close()}
+ }
+ console.log('PASS Attendance school-scoped roster, English student name, Nepal date and Viewer read-only browser controls');
+ // School Admin provisions an isolated Auth account, then grants membership
+ // via the existing inactive transaction. No platform role or foreign school.
+ {
+  const {context,page,errors}=await newSession();
+  try{
+   await login(page,schools[0].sid,'alpha-admin');
+   await page.goto(origin+'/school-admin.html?schoolId='+schools[0].sid);
+   await wait(page,()=>!document.getElementById('schoolArea').hidden);
+   await page.locator('#newMemberAccount summary').click();
+   const newEmail=email('alpha-new-viewer');
+   await page.locator('#role').selectOption('viewer');
+   await page.locator('#newMemberEmail').fill(newEmail);
+   await page.locator('#newMemberPassword').fill(password);
+   page.once('dialog',dialog=>dialog.accept());await page.locator('#createMemberAccount').click();
+   await wait(page,()=>document.getElementById('memberUid').value.length>=6&&!document.getElementById('add').disabled);
+   const newUid=await page.locator('#memberUid').inputValue();
+   assert.equal((await admin.getUserByEmail(newEmail)).uid,newUid);
+   assert.equal(await page.locator('#newMemberPassword').inputValue(),'');
+   const membership=db.doc('schools/'+schools[0].sid+'/members/'+newUid);
+   assert.equal((await membership.get()).exists,false);
+   page.once('dialog',dialog=>dialog.accept());await page.locator('#add').click();
+   const row=page.locator('#members tr').filter({hasText:newUid});await row.waitFor({state:'visible'});
+   assert.deepEqual((await membership.get()).data(),{uid:newUid,schoolId:schools[0].sid,role:'viewer',active:false});
+   const before=await newSession();try{await login(before.page,schools[0].sid,newUid,false,'1',newEmail)}finally{await before.context.close()}
+   page.once('dialog',dialog=>dialog.accept());await row.getByRole('button',{name:'Activate',exact:true}).click();
+   await wait(page,uid=>Array.from(document.querySelectorAll('#members tr')).some(r=>r.textContent.includes(uid)&&r.textContent.includes('Deactivate')),newUid);
+   const after=await newSession();try{await login(after.page,schools[0].sid,newUid,true,'1',newEmail)}finally{await after.context.close()}
+   const foreign=await newSession();try{await login(foreign.page,schools[1].sid,newUid,false,'1',newEmail)}finally{await foreign.context.close()}
+   assert.equal((await db.doc('v47_super_admins/'+newUid).get()).exists,false);
+   assert.equal((await db.doc('schools/'+schools[1].sid+'/members/'+newUid).get()).exists,false);
+   assert.deepEqual(errors,[]);
+   console.log('PASS School Admin isolated Viewer account, inactive membership, activation, tenant denial');
+  }finally{await context.close()}
+ }
+ // Real question-paper generator and actual DOCX download, no Firestore saves.
+ {
+  const {context,page,errors}=await newSession();
+  try{
+   await login(page,schools[0].sid,'alpha-admin');
+   await page.goto(origin+'/question-paper.html?schoolId='+schools[0].sid);
+   await wait(page,()=>document.querySelectorAll('#grade9GridLibrary details').length===11);
+   await page.locator('#generateComputer').click();
+   await wait(page,()=>!document.getElementById('downloadPracticeDocx').disabled);
+   const frame=page.frameLocator('#paperFrame');
+   assert.match(await frame.locator('body').textContent(),/NOT AN OFFICIAL CDC QUESTION PAPER/);
+   assert.equal(await frame.locator('main.sheet > ol > li').count(),25);
+   const d1=page.waitForEvent('download',{timeout:30000});await page.locator('#downloadPracticeDocx').click();const file1=await d1;
+   assert.match(file1.suggestedFilename(),/^UNREVIEWED-Class-9-Practice\.docx$/);
+   const bytes1=await readFile(await file1.path());assert.equal(bytes1.subarray(0,2).toString(),'PK');
+   assert.ok(bytes1.includes(Buffer.from('NOT AN OFFICIAL CDC QUESTION PAPER')));
+   assert.ok(bytes1.includes(Buffer.from('w:orient="landscape"')));
+   assert.ok(bytes1.includes(Buffer.from('w:num="2"')));
+   await page.locator('#generateMathPractice').click();
+   await wait(page,()=>!document.getElementById('downloadPracticeDocx').disabled);
+   assert.match(await frame.locator('body').textContent(),/NOT AN OFFICIAL CDC QUESTION PAPER/);
+   assert.match(await frame.locator('body').textContent(),/75/);
+   const d2=page.waitForEvent('download',{timeout:30000});await page.locator('#downloadPracticeDocx').click();const file2=await d2;
+   const bytes2=await readFile(await file2.path());assert.equal(bytes2.subarray(0,2).toString(),'PK');
+   assert.ok(bytes2.includes(Buffer.from('NOT AN OFFICIAL CDC QUESTION PAPER')));
+   assert.ok(bytes2.includes(Buffer.from('w:num="2"')));
+   // Actual per-subject language controls and original curriculum generation.
+   for(const [key,lang,subject] of [['science','both','Science and Technology'],['social','ne','Social Studies'],['math','both','Compulsory Mathematics'],['environment','both','Environmental Science'],['nepali','ne','Nepali'],['english','en','English'],['economics','both','Economics'],['accounting','both','Office Operation and Accounting'],['health','both','Health and Physical Education']]){
+    await page.locator('#grade9CurriculumSubject').selectOption(key);
+    await page.locator('#grade9CurriculumLanguage').selectOption(lang);
+    const topics=page.locator('#grade9CurriculumTopics input:not([disabled])');
+    assert.ok(await topics.count()>0);
+    await topics.first().check();
+    await page.locator('#grade9CurriculumMarks').fill('1');
+    assert.equal(await page.locator('#generateGrade9Curriculum').isDisabled(),false,'Attainable one-mark selection: '+key+' '+await page.locator('#grade9CurriculumCapacity').textContent());
+    await page.locator('#grade9CurriculumMarks').fill('75');
+    assert.equal(await page.locator('#generateGrade9Curriculum').isDisabled(),true,'Impossible marks must remain blocked: '+key);
+    await page.locator('#grade9CurriculumMarks').fill('1');
+    await page.locator('#generateGrade9Curriculum').click();
+    await wait(page,()=>!document.getElementById('downloadPracticeDocx').disabled);
+    assert.equal(await frame.locator('main.sheet > ol > li').count(),1);
+    const displaySubject=lang==='ne'?({social:'सामाजिक अध्ययन',nepali:'नेपाली'}[key]||subject):subject;
+    assert.ok((await frame.locator('h2').textContent()).includes(displaySubject));
+    assert.match(await frame.locator('body').textContent(),/NOT AN OFFICIAL CDC QUESTION PAPER/);
+    if(['social','nepali','english'].includes(key))assert.equal(await page.locator('#grade9CurriculumLanguage option:not([disabled])').count(),1);
+   }
+   await page.locator('#grade9CurriculumSubject').selectOption('science');
+   await page.locator('#grade9CurriculumLanguage').selectOption('both');
+   await page.locator('#grade9CurriculumCoverage').selectOption('unit');
+   await page.locator('#grade9SelectAll').click();
+   assert.equal(await page.locator('#grade9CurriculumTopics input:checked').count(),19);
+   await page.locator('#grade9CurriculumMarks').fill('75');
+   assert.equal(await page.locator('#generateGrade9Curriculum').isDisabled(),false);
+   await page.locator('#generateGrade9Curriculum').click();
+   await wait(page,()=>!document.getElementById('downloadPracticeDocx').disabled);
+   assert.match(await frame.locator('body').textContent(),/Total marks: 75/);
+   await page.locator('#grade9ClearAll').click();
+   assert.equal(await page.locator('#grade9CurriculumTopics input:checked').count(),0);
+   assert.equal(await page.locator('#generateGrade9Curriculum').isDisabled(),true);
+   console.log('PASS real browser unit selection, select all 19 science units, 75 marks and clear selection');
+   console.log('PASS nine Grade 9 original curriculum subject generators and language policy');
+   assert.deepEqual(errors,[]);
+  }finally{await context.close()}
+  const viewer=await newSession();try{
+   await login(viewer.page,schools[0].sid,'alpha-viewer');
+   await viewer.page.goto(origin+'/question-paper.html?schoolId='+schools[0].sid);
+   await wait(viewer.page,()=>document.querySelectorAll('#grade9GridLibrary details').length===11);
+   assert.equal(await viewer.page.locator('#preview8').isDisabled(),true);
+   assert.equal(await viewer.page.locator('#preview10').isDisabled(),true);
+   assert.equal(await viewer.page.locator('#mathPracticeArea').isVisible(),false);
+   assert.equal(await viewer.page.locator('#computerGenerateArea').isVisible(),false);
+   assert.equal(await viewer.page.locator('#downloadPracticeDocx').isDisabled(),true);
+   assert.deepEqual(viewer.errors,[]);
+  }finally{await viewer.context.close()}
+  const teacher=await newSession(),sid=schools[0].sid,uid='alpha-teacher',subjectId='question-duty-science9',base='schools/'+sid;
+  const subjectRef=db.doc(base+'/subjects/'+subjectId),dutyRef=db.doc(base+'/teacher_assignments/'+[sid,uid,'9',subjectId].join(':'));
+  try{
+   await subjectRef.set({schoolId:sid,class:'9',name:'विज्ञान तथा प्रविधि',active:true,creditHour:4,theoryFullMarks:50,practicalFullMarks:50});
+   await dutyRef.set({schoolId:sid,uid,classId:'9',subjectId,active:true});
+   await login(teacher.page,sid,uid);
+   const link=teacher.page.locator('#manageExamMenu a[href="./question-paper.html"]');
+   if(!await link.evaluate(el=>el.closest('details').open))await teacher.page.locator('#manageExamMenu > summary').click();
+   await link.click();
+   const q=teacher.page.locator('#nativeQuestionPaper');
+   await q.locator('#resourceArea').waitFor({state:'visible'});
+   assert.deepEqual(await q.locator('#grade9CurriculumSubject option:not([disabled])').evaluateAll(a=>a.map(o=>o.value)),['science']);
+   assert.equal(await q.locator('#mathPracticeArea').isVisible(),false);
+   assert.equal(await q.locator('#computerGenerateArea').isVisible(),false);
+   assert.equal(await q.locator('#preview8').isDisabled(),true);
+   assert.equal(await q.locator('#preview10').isDisabled(),true);
+   await q.locator('#grade9CurriculumTopics input:not([disabled])').first().check();
+   await q.locator('#grade9CurriculumMarks').fill('1');
+   await q.locator('#generateGrade9Curriculum').click();
+   await q.locator('#downloadPracticeDocx:enabled').waitFor({state:'visible'});
+   const download=teacher.page.waitForEvent('download',{timeout:30000});await q.locator('#downloadPracticeDocx').click();
+   assert.match((await download).suggestedFilename(),/^UNREVIEWED-Class-9-Practice\.docx$/);
+   await q.locator('#downloadPracticeDocx:enabled').waitFor({state:'visible'});
+   await dutyRef.update({active:false});
+   await q.locator('#downloadPracticeDocx').click();
+   await q.locator('#downloadPracticeDocx:disabled').waitFor({state:'visible'});
+   await q.locator('#message').filter({hasText:'Word निर्यात रोकियो'}).waitFor({state:'visible'});
+   assert.equal(await q.locator('#grade9CurriculumArea').isVisible(),false);
+   assert.equal(await q.locator('#paperFrame').getAttribute('srcdoc'),null);
+   assert.deepEqual(teacher.errors,[]);
+  }finally{await teacher.context.close();await dutyRef.delete();await subjectRef.delete()}
+  console.log('PASS assigned Class 9 Science teacher practice and DOCX; unrelated subjects and revoked export denied');
+  console.log('PASS real Question Paper browser: 11-subject library, Computer and Math generation, actual unreviewed landscape DOCX, Viewer generation denied');
+ }
+ // Real Staff XLSX import: same Employee ID in different schools is allowed,
+ // but same-school duplicates and revoked accounts must not write anything.
+ {
+  const school=schools[0],foreign=schools[1],base='schools/'+school.sid,foreignBase='schools/'+foreign.sid;
+  const original={schoolId:school.sid,staffId:'EXISTING-01',nameEnglish:'Existing Staff',name:'Existing Staff',position:'Teacher'};
+  const foreignRecord={...original,schoolId:foreign.sid,staffId:'000071',name:'Foreign Staff',nameEnglish:'Foreign Staff'};
+  await db.doc(base+'/staff/existing').set(original);
+  await db.doc(foreignBase+'/staff/existing').set(foreignRecord);
+  const staffRow=['000071','शिक्षक','Imported Staff','Kathmandu','Secondary','2081-01-01','Permanent','MA','Science','00123456','कार्यरत'];
+  const second=['EMP-072','','Second Staff','','Primary','','','','','','कार्यरत'];
+  const {context,page,errors}=await newSession();
+  const upload=async rows=>{
+   const blob=excelWorkbook(V46_STAFF_EXCEL_HEADERS,rows,{sheetName:'Staff'});
+   await page.locator('#staffImportFile').setInputFiles({name:'staff.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(await blob.arrayBuffer())});
+   await page.locator('#previewStaffImport').click();
+   await wait(page,()=>!document.getElementById('previewStaffImport').disabled);
+  };
+  try{
+   await login(page,school.sid,'alpha-admin');
+   await page.goto(origin+'/staff.html?schoolId='+school.sid);
+   await wait(page,()=>!document.getElementById('staffImportArea').hidden&&!document.getElementById('refresh').disabled);
+   await upload([staffRow,second]);
+   assert.equal(await page.locator('#saveStaffImport').isDisabled(),false,await page.locator('#staffImportSummary').textContent());
+   assert.equal((await db.collection(base+'/staff').get()).size,1);
+   // A cancelled confirmation never writes or invalidates the review.
+   page.once('dialog',d=>d.dismiss());await page.locator('#saveStaffImport').click();
+   assert.equal((await db.collection(base+'/staff').get()).size,1);
+   page.once('dialog',d=>d.accept());await page.locator('#saveStaffImport').click();
+   await wait(page,()=>document.getElementById('staffImportSummary').textContent.includes('2 नयाँ कर्मचारी विवरण सुरक्षित भए'));
+   const records=(await db.collection(base+'/staff').get()).docs;
+   assert.equal(records.length,3);
+   const imported=records.find(d=>d.data().staffId==='000071').data();
+   assert.deepEqual(imported,{schoolId:school.sid,staffId:'000071',name:'Imported Staff',nameEnglish:'Imported Staff',nameNepali:'शिक्षक',position:'Secondary',levelCategory:'Secondary',permanentAddress:'Kathmandu',appointmentDateBs:'2081-01-01',appointmentType:'Permanent',qualification:'MA',subject:'Science',phone:'00123456',status:'कार्यरत'});
+   assert.deepEqual((await db.doc(base+'/staff/existing').get()).data(),original);
+   assert.deepEqual((await db.doc(foreignBase+'/staff/existing').get()).data(),foreignRecord);
+   await wait(page,()=>!document.getElementById('previewStaffImport').disabled);
+   await wait(page,()=>document.getElementById('staffRows').textContent.includes('Imported Staff'));
+   await page.locator('#staffRows tr').filter({hasText:'Imported Staff'}).getByRole('button',{name:'Edit',exact:true}).click();
+   await wait(page,()=>!document.getElementById('staffEditArea').hidden);
+   assert.equal(await page.locator('#editStaffId').inputValue(),'000071');
+   await page.locator('#editStaff-email').fill('staff-profile@example.invalid');
+   await page.locator('#editStaff-phone').fill('00009876');
+   assert.equal(await page.locator('#saveStaffEdit').textContent(),'Update');
+   page.once('dialog',d=>d.accept());await page.locator('#saveStaffEdit').click();
+   await wait(page,()=>document.getElementById('message').textContent.includes('कर्मचारी विवरण सुरक्षित भयो'));
+   const edit=(await db.collection(base+'/staff').get()).docs.find(d=>d.data().staffId==='000071').data();
+   assert.equal(edit.email,'staff-profile@example.invalid');assert.equal(edit.phone,'00009876');assert.equal(edit.authUid,undefined);
+   assert.deepEqual((await db.doc(foreignBase+'/staff/existing').get()).data(),foreignRecord);
+   await upload([['emp-072',...second.slice(1)]]);
+   assert.equal(await page.locator('#saveStaffImport').isDisabled(),true);
+   await upload([['EMP-073',...second.slice(1)]]);
+   assert.equal(await page.locator('#saveStaffImport').isDisabled(),false);
+   await db.doc(base+'/members/alpha-admin').update({active:false});
+   page.once('dialog',d=>d.accept());await page.locator('#saveStaffImport').click();
+   await wait(page,()=>document.getElementById('staffImportSummary').textContent.includes('Import पुष्टि भएन'));
+   assert.equal((await db.collection(base+'/staff').get()).size,3);
+   await db.doc(base+'/members/alpha-admin').update({active:true});
+   assert.deepEqual(errors,[]);
+  }finally{await db.doc(base+'/members/alpha-admin').update({active:true});await context.close()}
+  const viewer=await newSession();
+  try{
+   await login(viewer.page,school.sid,'alpha-viewer');
+   await viewer.page.goto(origin+'/staff.html?schoolId='+school.sid);
+   await wait(viewer.page,()=>!document.getElementById('records').hidden);
+   assert.equal(await viewer.page.locator('#staffImportArea').isVisible(),false);
+   assert.equal(await viewer.page.locator('#saveStaffImport').isDisabled(),true);
+   await wait(viewer.page,()=>document.getElementById('staffRows').textContent.includes('Imported Staff'));
+   assert.ok(!(await viewer.page.locator('#staffRows').textContent()).includes('Foreign Staff'));
+   assert.deepEqual(viewer.errors,[]);
+  }finally{await viewer.context.close()}
+  console.log('PASS Staff XLSX import: all 11 fields, leading zeros, no overwrite, same-school duplicate, cross-school isolation, cancelled confirmation, revoked admin and Viewer read-only');
+ }
+ // Real XLSX upload, isolated Auth, atomic Staff link and teacher assignment.
+ {
+  const school=schools[0],foreign=schools[1],base='schools/'+school.sid;
+  const staffRef=db.doc(base+'/staff/batch-teacher'),foreignStaff=db.doc('schools/'+foreign.sid+'/staff/batch-teacher');
+  const staff={schoolId:school.sid,name:'Batch Teacher',position:'Teacher',staffId:'EMP-BATCH'};
+  await staffRef.set(staff);await foreignStaff.set({...staff,schoolId:foreign.sid});
+  const batchEmail=email('alpha-batch-teacher'),unmatchedEmail=email('alpha-batch-unmatched');
+  const {context,page,errors}=await newSession();
+  const upload=async rows=>{
+   const blob=excelWorkbook(['Name','Email','Password'],rows,{sheetName:'Teacher_Accounts'});
+   await page.locator('#teacherBatchFile').setInputFiles({name:'teacher-accounts.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(await blob.arrayBuffer())});
+   await page.locator('#teacherBatchPreview').click();
+   await wait(page,()=>!document.getElementById('teacherBatchPreview').disabled);
+  };
+  try{
+   await login(page,school.sid,'alpha-admin');
+   await page.goto(origin+'/school-admin.html?schoolId='+school.sid);
+   await wait(page,()=>!document.getElementById('schoolArea').hidden);
+   await page.locator('#teacherBatch summary').click();
+   await upload([['Batch Teacher',batchEmail,password],['Batch Teacher',batchEmail.toUpperCase(),password]]);
+   assert.equal(await page.locator('#teacherBatchCreate').isDisabled(),true);
+   assert.match(await page.locator('#teacherBatchStatus').textContent(),/दोहोरिएको/);
+   await assert.rejects(admin.getUserByEmail(batchEmail),e=>e.code==='auth/user-not-found');
+   await upload([['Batch Teacher',batchEmail,password],['Unmatched Teacher',unmatchedEmail,password]]);
+   assert.equal(await page.locator('#teacherBatchCreate').isDisabled(),false,await page.locator('#teacherBatchStatus').textContent());
+   assert.match(await page.locator('#teacherBatchRows').textContent(),/Staff matched/);
+   assert.match(await page.locator('#teacherBatchRows').textContent(),/No Staff match/);
+   assert.ok(!(await page.locator('#teacherBatchRows').textContent()).includes(password));
+   assert.equal((await staffRef.get()).data().authUid,undefined);
+   await assert.rejects(admin.getUserByEmail(batchEmail),e=>e.code==='auth/user-not-found');
+   page.once('dialog',dialog=>dialog.accept());await page.locator('#teacherBatchCreate').click();
+   await wait(page,()=>document.getElementById('teacherBatchStatus').textContent.includes('2 निष्क्रिय सदस्यता बन्यो'));
+   const linkedUid=(await admin.getUserByEmail(batchEmail)).uid,unmatchedUid=(await admin.getUserByEmail(unmatchedEmail)).uid;
+   for(const uid of [linkedUid,unmatchedUid]){
+    assert.deepEqual((await db.doc(base+'/members/'+uid).get()).data(),{uid,schoolId:school.sid,role:'teacher',active:false});
+    assert.equal((await db.doc('schools/'+foreign.sid+'/members/'+uid).get()).exists,false);
+    assert.equal((await db.doc('v47_super_admins/'+uid).get()).exists,false);
+   }
+   assert.deepEqual((await staffRef.get()).data(),{...staff,email:batchEmail,authUid:linkedUid});
+   assert.deepEqual((await foreignStaff.get()).data(),{...staff,schoolId:foreign.sid});
+   const before=await newSession();try{await login(before.page,school.sid,linkedUid,false,'1',batchEmail)}finally{await before.context.close()}
+   const row=page.locator('#members tr').filter({hasText:linkedUid});await row.waitFor({state:'visible'});
+   page.once('dialog',dialog=>dialog.accept());await row.getByRole('button',{name:'Activate',exact:true}).click();
+   await wait(page,uid=>Array.from(document.querySelectorAll('#members tr')).some(r=>r.textContent.includes(uid)&&r.textContent.includes('Deactivate')),linkedUid);
+   const after=await newSession();try{await login(after.page,school.sid,linkedUid,true,'1',batchEmail);await after.page.goto(origin+'/primary-assessment.html?schoolId='+school.sid);await wait(after.page,()=>document.getElementById('status').textContent.includes('मूल्याङ्कन जिम्मेवारी तोकिएको छैन'));assert.equal(await after.page.locator('#teacherWorksheet').isVisible(),false)}finally{await after.context.close()}
+   const wrong=await newSession();try{await login(wrong.page,foreign.sid,linkedUid,false,'1',batchEmail)}finally{await wrong.context.close()}
+   await page.locator('#assignmentUid').fill(linkedUid);await page.locator('#assignmentClass').selectOption('1');await page.locator('#assignmentSubject').fill('math');
+   page.once('dialog',dialog=>dialog.accept());await page.locator('#assignTeacher').click();
+   await wait(page,()=>!document.getElementById('assignTeacher').disabled);
+   const assignment=db.doc(base+'/teacher_assignments/'+[school.sid,linkedUid,'1','math'].join(':'));
+   assert.deepEqual((await assignment.get()).data(),{schoolId:school.sid,uid:linkedUid,classId:'1',subjectId:'math',active:false});
+   page.once('dialog',dialog=>dialog.accept());await page.locator('#activateAssignment').click();
+   await wait(page,()=>!document.getElementById('activateAssignment').disabled);
+   assert.equal((await assignment.get()).data().active,true);
+   const assigned=await newSession();
+   try{
+    await login(assigned.page,school.sid,linkedUid,true,'1',batchEmail);
+    assert.equal(await assigned.page.locator('#teacherNoDutyNotice').isVisible(),false);
+    assert.equal(await assigned.page.locator('.quick-action[href="./marks-entry.html"]').isVisible(),true);
+    assert.equal(await assigned.page.locator('.quick-action[href="./attendance.html"]').isVisible(),true);
+    await assigned.page.locator('.quick-action[href="./attendance.html"]').click();
+    const av=assigned.page.locator('#nativeAttendance');
+    await av.locator('#subjectAttendancePanel').waitFor({state:'visible'});
+    assert.equal(await av.locator('#dailyAttendanceArea').isVisible(),false);
+    assert.equal(await av.locator('#attendanceModeDaily').isVisible(),false);
+    assert.equal(await av.locator('#attendanceModeSubject').getAttribute('aria-pressed'),'true');
+    await av.locator('#saClass').selectOption('1');
+    await av.locator('#saLoadSubjects').click();
+    await av.locator('#saSubject option[value="math"]').waitFor({state:'attached'});
+    await av.locator('#saSubject').selectOption('math');
+    await av.locator('#saLoadStudents').click();
+    await av.locator('#saStudent option[value="s1"]').waitFor({state:'attached'});
+    await av.locator('#saStudent').selectOption('s1');
+    await av.locator('#saLoadRecord').click();
+    await av.locator('#saSaved').filter({hasText:/Not marked|Saved:/}).waitFor({state:'visible'});
+    assert.equal(await av.locator('#saStatus').isEnabled(),true);
+   }finally{await assigned.context.close()}
+   assert.deepEqual(errors,[]);
+   console.log('PASS real XLSX Teacher accounts, duplicate rejection, Staff transaction, inactive login, activation, tenant isolation and class/subject assignment');
+  }finally{await context.close()}
+ }
+ // Real Grade 12 subject-specific private Draft entry, save and review.
+ // Use temporary named-ready fixture, independent exact assignment records.
+ {
+  const sid=schools[0].sid,base='schools/'+sid,registry=db.doc(base),klass='12',sub='neb_sparse_browser',a='neb_sparse_a',b='neb_sparse_b',teacherUid='alpha-teacher';
+  const original=(await registry.get()).data(),id=klass+'_'+sub+'_final',scope={schoolId:sid,classId:klass,subjectId:sub,examId:'final'};
+  const components=[{key:'theory',name:'Theory',fullMarks:75},{key:'internal',name:'Internal',fullMarks:25}];
+  const aPath=base+'/subject_assignments/'+a+':'+sub,bPath=base+'/subject_assignments/'+b+':'+sub;
+  const teacherPath=base+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+id,adminPath=base+'/class_mark_drafts/'+id,reviewPath=base+'/class_mark_draft_reviews/'+id+'/revisions/r1';
+  const manifest=base+'/class_roster_manifests/'+klass;
+  const fixture=new Map([
+   [base+'/students/'+a,{schoolId:sid,class:klass,active:true,name:'NEB Sparse A'}],
+   [base+'/students/'+b,{schoolId:sid,class:klass,active:true,name:'NEB Sparse B'}],
+   [manifest,{schoolId:sid,classId:klass,version:1,ids:[a,b],names:{[a]:'NEB Sparse A',[b]:'NEB Sparse B'}}],
+   [base+'/subjects/'+sub,{schoolId:sid,class:klass,active:true,name:'Custom Upper Secondary Subject',creditHour:5,theoryFullMarks:75,practicalFullMarks:25}],
+   [base+'/mark_settings/'+id,{...scope,id,active:true,components}],
+   [aPath,{schoolId:sid,class:klass,studentId:a,subjectId:sub}],
+   [base+'/teacher_assignments/'+[sid,teacherUid,klass,sub].join(':'),{schoolId:sid,uid:teacherUid,classId:klass,subjectId:sub,active:true}]
+  ]);
+  const extras=[bPath,teacherPath,adminPath,reviewPath];
+  const t=await newSession(),ad=await newSession();
+  const login=async(page,route,uid)=>{
+   await page.goto(origin+'/'+route+'.html?schoolId='+sid);await wait(page,()=>!document.getElementById('login').disabled);
+   await page.locator('#email').fill(email(uid));await page.locator('#password').fill(password);await page.locator('#login').click();await wait(page,()=>!document.getElementById('work').hidden);
+  };
+  try{
+   for(const p of [...fixture.keys(),...extras])assert.equal((await db.doc(p).get()).exists,false,p+' collision');
+   const batch=db.batch();for(const [p,v] of fixture)batch.set(db.doc(p),v);await batch.commit();await registry.update({rosterManifestMode:'ready'});
+   const oldMarks=(await db.collection(base+'/marks').get()).size,oldOfficial=(await db.collection(base+'/official_marks_pointers').get()).size;
+   await login(t.page,'teacher-assigned-class',teacherUid);
+   await t.page.locator('#classId').selectOption(klass);await t.page.locator('#draftTerm').selectOption('final');
+   await wait(t.page,subject=>Array.from(document.getElementById('subjectId').options).some(o=>o.value===subject),sub);
+   await t.page.locator('#subjectId').selectOption(sub);await t.page.locator('#loadTeacherDraft').click();
+   await wait(t.page,()=>document.querySelectorAll('#teacherDraftRows tr').length===1);
+   assert.equal(await t.page.locator('#teacherDraftRows tr').getAttribute('data-student-id'),a);
+   await t.page.locator('#teacherDraftRows input[data-component="theory"]').fill('60');
+   await t.page.locator('#teacherDraftRows input[data-component="internal"]').fill('20');
+   await t.page.locator('#inspectTeacherDraft').click();await wait(t.page,()=>!document.getElementById('saveTeacherDraft').disabled);
+   t.page.once('dialog',d=>d.accept());await t.page.locator('#saveTeacherDraft').click();
+   await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Revision 1 सुरक्षित'));
+   const savedTeacher=(await db.doc(teacherPath).get()).data();
+   assert.equal(savedTeacher.rosterCount,1);assert.deepEqual(savedTeacher.entries,[{studentId:a,isAbsent:false,values:{theory:60,internal:20},totalObtained:80}]);
+   await t.page.locator('#loadTeacherDraft').click();await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Draft Revision 1 सुरक्षित'));
+   assert.equal(await t.page.locator('#teacherDraftRows input[data-component="theory"]').inputValue(),'60');
+   await login(ad.page,'marks-entry','alpha-admin');
+   await ad.page.locator('#schoolClass').selectOption(klass);await ad.page.locator('#term').selectOption('final');
+   await ad.page.locator('#loadSubjects').click();await wait(ad.page,subject=>Array.from(document.getElementById('subjectId').options).some(o=>o.value===subject),sub);
+   await ad.page.locator('#subjectId').selectOption(sub);await ad.page.locator('#loadClassMarks').click();
+   await wait(ad.page,()=>!document.getElementById('inspectClassMarks').disabled);
+   assert.equal(await ad.page.locator('#classMarkRows tr').count(),1);assert.equal(await ad.page.locator('#classMarkRows tr').getAttribute('data-student-id'),a);
+   await ad.page.locator('#classMarkRows input[data-field="theory"]').fill('60');
+   await ad.page.locator('#classMarkRows input[data-field="internal"]').fill('20');
+   await ad.page.locator('#inspectClassMarks').click();await wait(ad.page,()=>!document.getElementById('saveClassDraft').disabled);
+   ad.page.once('dialog',d=>d.accept());await ad.page.locator('#saveClassDraft').click();
+   await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 सुरक्षित भयो'));
+   assert.equal(await ad.page.locator('#saveClassDraft').textContent(),'Update');
+   const savedAdmin=(await db.doc(adminPath).get()).data();
+   assert.equal(savedAdmin.rosterCount,1);assert.deepEqual(savedAdmin.entries,savedTeacher.entries);
+   ad.page.once('dialog',d=>d.accept());await ad.page.locator('#privateClassReview').click();
+   await wait(ad.page,()=>document.getElementById('privateClassReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
+   assert.deepEqual((await db.doc(reviewPath).get()).data().draft,savedAdmin);
+   // New assignment after the form was loaded invalidates the pinned roster.
+   await ad.page.locator('#classMarkRows input[data-field="theory"]').fill('61');
+   await ad.page.locator('#inspectClassMarks').click();await wait(ad.page,()=>!document.getElementById('saveClassDraft').disabled);
+   await db.doc(bPath).set({schoolId:sid,class:klass,studentId:b,subjectId:sub});
+   ad.page.once('dialog',d=>d.accept());await ad.page.locator('#saveClassDraft').click();
+   await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Draft Save को स्थिति पुष्टि भएन'));
+   assert.deepEqual((await db.doc(adminPath).get()).data(),savedAdmin);
+   await db.doc(bPath).delete();
+   assert.deepEqual((await db.doc(teacherPath).get()).data(),savedTeacher);
+   // This is an isolated synthetic fixture. Retire only its temporary direct
+   // Admin Draft/review to independently exercise the create-only Teacher handoff.
+   await db.doc(reviewPath).delete();await db.doc(adminPath).delete();
+   const rev=await newSession();
+   try{
+    const page=rev.page;await page.goto(origin+'/teacher-draft-review.html?schoolId='+sid);
+    await wait(page,()=>!document.getElementById('login').disabled);
+    await page.locator('#email').fill(email('alpha-admin'));await page.locator('#password').fill(password);await page.locator('#login').click();await wait(page,()=>!document.getElementById('reviewArea').hidden);
+    await page.locator('#classId').selectOption(klass);await page.locator('#loadReviewAssignments').click();await wait(page,()=>!document.getElementById('reviewAssignment').disabled);
+    const choice=await page.locator('#reviewAssignment option').evaluateAll((opts,uid)=>opts.find(o=>o.textContent.includes(uid)&&o.textContent.includes('Custom Upper Secondary Subject'))?.value,teacherUid);
+    assert.ok(choice);await page.locator('#reviewAssignment').selectOption(choice);await page.locator('#examId').selectOption('final');
+    await page.locator('#review').click();await wait(page,()=>!document.getElementById('copyDraft').disabled);
+    assert.equal(await page.locator('#reviewRows tr').count(),1);
+    assert.deepEqual((await page.locator('#reviewRows tr td').allTextContents()).slice(-3),['60','20','80']);
+    const dl=page.waitForEvent('download',{timeout:30000});await page.locator('#exportDraft').click();const file=await dl;assert.match((await readFile(await file.path())).toString(),/DRAFT ONLY/);
+    await wait(page,()=>!document.getElementById('exportDraft').disabled);
+    page.once('dialog',d=>d.accept());await page.locator('#copyDraft').click();await wait(page,()=>document.getElementById('reviewStatus').textContent.includes('नयाँ Admin Draft सुरक्षित भयो'));
+    const copied=(await db.doc(adminPath).get()).data();assert.deepEqual(copied.entries,savedTeacher.entries);
+    await page.locator('#review').click();await wait(page,()=>!document.getElementById('approveMatchingDraft').disabled);
+    assert.equal(await page.locator('#copyDraft').isDisabled(),true);
+    page.once('dialog',d=>d.accept());await page.locator('#approveMatchingDraft').click();await wait(page,()=>document.getElementById('privateReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
+    assert.deepEqual((await db.doc(reviewPath).get()).data().draft,copied);
+    assert.deepEqual((await db.doc(teacherPath).get()).data(),savedTeacher);
+    assert.deepEqual(rev.errors,[]);
+    console.log('PASS actual NEB Teacher to Admin private handoff, Excel review, create-only copy and immutable matching review');
+   }finally{await rev.context.close();}
+   assert.equal((await db.collection(base+'/marks').get()).size,oldMarks);assert.equal((await db.collection(base+'/official_marks_pointers').get()).size,oldOfficial);
+   assert.deepEqual(t.errors,[]);assert.deepEqual(ad.errors,[]);
+   console.log('PASS actual NEB subject-specific Admin and Teacher private Save/reload, immutable review, stale assignment refusal and official data unchanged');
+  }finally{await t.context.close();await ad.context.close();await registry.set(original);for(const p of [...extras,...fixture.keys()].reverse())await db.doc(p).delete();}
+ }
+ // Complete selected-class table: >100 students, empty class, fast class
+ // switch and read-only Viewer action controls. Synthetic fixtures only.
+ {
+  const sid=schools[0].sid,base='schools/'+sid;
+  const refs=Array.from({length:105},(_,i)=>db.doc(base+'/students/browser_table_'+String(i).padStart(3,'0')));
+  const session=await newSession();
+  try{
+   const batch=db.batch();
+   for(const [i,ref] of refs.entries())batch.set(ref,{schoolId:sid,class:'UKG',name:'Table Synthetic '+i,active:true,rollNo:String(i+1)});
+   await batch.commit();
+   const {page,errors}=session;
+   await page.goto(origin+'/students.html?schoolId='+sid);
+   await wait(page,()=>!document.getElementById('login').disabled);
+   await page.locator('#email').fill(email('alpha-viewer'));await page.locator('#password').fill(password);await page.locator('#login').click();
+   await wait(page,()=>!document.getElementById('recordsArea').hidden);
+   await page.locator('#studentClassFilter').selectOption('UKG');
+   await wait(page,()=>document.getElementById('count').textContent==='Class UKG · 105 students');
+   assert.equal(await page.locator('#students tr').count(),105);
+   assert.equal(await page.locator('#students tr').last().locator('td').first().textContent(),'105');
+   assert.equal(await page.locator('#next').isVisible(),false);
+   assert.equal(await page.locator('#students button').count(),0);
+   await page.locator('#studentClassFilter').selectOption('LKG');
+   await wait(page,()=>document.getElementById('count').textContent==='Class LKG · 0 students');
+   assert.equal(await page.locator('#students tr').count(),0);
+   await page.locator('#studentClassFilter').selectOption('UKG');
+   await page.locator('#studentClassFilter').selectOption('LKG');
+   await wait(page,()=>document.getElementById('count').textContent==='Class LKG · 0 students');
+   assert.equal(await page.locator('#students tr').count(),0);
+   assert.deepEqual(errors,[]);
+   console.log('PASS complete selected-class Student table: 105 records across pages, empty and rapid class switching, Viewer read-only');
+  }finally{await session.context.close();const batch=db.batch();for(const ref of refs)batch.delete(ref);await batch.commit();}
+ }
+ // Actual Student Information browser edit against the named-ready Rules.
+ // Temporary synthetic record only. Restore registry and delete only fixtures.
+ {
+  const sid=schools[0].sid,base='schools/'+sid,registry=db.doc(base);
+  const original=(await registry.get()).data(),pupil=db.doc(base+'/students/browser_edit_fixture');
+  const manifest=db.doc(base+'/class_roster_manifests/12');
+  assert.equal((await pupil.get()).exists,false);
+  assert.equal((await manifest.get()).exists,false);
+  const initial={schoolId:sid,class:'12',name:'Browser Edit Synthetic',active:true,rollNo:'4',studentNameNepali:'परीक्षण विद्यार्थी'};
+  const betaRef=db.doc('schools/'+schools[1].sid+'/students/s1'),betaBefore=(await betaRef.get()).data();
+  const marksBefore=(await db.collection(base+'/marks').get()).size;
+  const loginStudents=async(page,uid)=>{
+   await page.goto(origin+'/students.html?schoolId='+sid);
+   await wait(page,()=>!document.getElementById('login').disabled);
+   await page.locator('#email').fill(email(uid));await page.locator('#password').fill(password);
+   await page.locator('#login').click();
+   await wait(page,()=>!document.getElementById('recordsArea').hidden);
+   await page.locator('#studentClassFilter').selectOption('12');
+   await page.locator('#students tr[data-student-id="browser_edit_fixture"]').waitFor({state:'visible'});
+   assert.equal(await page.locator('#students tr').count(),1);
+   assert.equal(await page.locator('#count').textContent(),'Class 12 · 1 students');
+  };
+  try{
+   await pupil.set(initial);
+   await manifest.set({schoolId:sid,classId:'12',version:1,ids:['browser_edit_fixture'],names:{browser_edit_fixture:initial.name}});
+   await registry.update({rosterManifestMode:'ready'});
+   const session=await newSession();
+   try{
+    const {page,errors}=session;
+    await loginStudents(page,'alpha-admin');
+    const row=page.locator('#students tr[data-student-id="browser_edit_fixture"]');
+    await row.getByRole('button',{name:'Edit',exact:true}).click();
+    assert.equal(await page.locator('#editArea').isVisible(),true);
+    assert.equal(await page.locator('#editName').inputValue(),initial.name);
+    await page.locator('#editName').fill('Browser Corrected Synthetic');
+    await page.locator('#editRoll').fill('');
+    page.once('dialog',dialog=>dialog.accept());
+    assert.equal(await page.locator('#saveStudentEdit').textContent(),'Update');
+    await page.locator('#saveStudentEdit').click();
+    await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('विद्यार्थीको विवरण सुरक्षित भयो'));
+    assert.deepEqual((await pupil.get()).data(),{...initial,name:'Browser Corrected Synthetic',rollNo:''});
+    assert.equal((await manifest.get()).data().names.browser_edit_fixture,'Browser Corrected Synthetic');
+    assert.equal((await manifest.get()).data().version,2);
+    await row.getByRole('button',{name:'Edit',exact:true}).click();
+    const guardian=page.locator('[data-edit-student-profile="guardianName"]');
+    await page.locator('#editArea .student-group-button').filter({hasText:'Basic Information'}).click();
+    await page.locator('[data-edit-student-profile="section"]').fill('B');
+    await page.locator('#editArea .student-group-button').filter({hasText:'Family & Contact'}).click();
+    await guardian.fill('Synthetic Guardian');
+    assert.equal(await page.locator('#saveStudentEdit').textContent(),'Update');
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('#saveStudentEdit').click();
+    await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('विद्यार्थीको विवरण सुरक्षित भयो'));
+    assert.equal((await pupil.get()).data().guardianName,'Synthetic Guardian');
+    assert.equal((await pupil.get()).data().section,'B');
+    assert.equal((await manifest.get()).data().version,2,'Profile-only update must not change roster version');
+    await row.getByRole('button',{name:'Edit',exact:true}).click();
+    await pupil.update({rollNo:'9'}); // concurrent synthetic profile change
+    await page.locator('#editRoll').fill('10');
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('#saveStudentEdit').click();
+    await wait(page,()=>document.getElementById('message').textContent.includes('सच्याउन सकिएन'));
+    assert.equal((await pupil.get()).data().rollNo,'9');
+    assert.equal((await manifest.get()).data().version,2);
+    await page.locator('#cancelStudentEdit').click();
+    assert.equal(await page.locator('#editArea').isVisible(),false);
+    assert.deepEqual(errors,[]);
+   }finally{await session.context.close()}
+   const viewer=await newSession();
+   try{
+    await loginStudents(viewer.page,'alpha-viewer');
+    assert.equal(await viewer.page.locator('#students button').count(),0);
+    assert.equal(await viewer.page.locator('#createArea').isVisible(),false);
+    assert.equal(await viewer.page.locator('#editArea').isVisible(),false);
+    assert.deepEqual(viewer.errors,[]);
+   }finally{await viewer.context.close()}
+   assert.deepEqual((await betaRef.get()).data(),betaBefore);
+   assert.equal((await db.collection(base+'/marks').get()).size,marksBefore);
+   console.log('PASS Chromium Student Information: Admin name/optional roll edit, named manifest version, stale editor denial, Viewer read-only and foreign school/marks unchanged');
+  }finally{
+   await registry.set(original);
+   await manifest.delete();await pupil.delete();
+  }
+ }
+ // Trusted bootstrap proof in the actual isolated Firebase emulator.
+ {
+  const sid='44444004',reg=db.doc('schools/'+sid),pupil=reg.collection('students').doc('s1');
+  await reg.set({id:sid,name:'Roster Bootstrap Synthetic',iemisCode:sid,active:true,rosterManifestMode:'bootstrap'});
+  const args={firestore:db,schoolId:sid,projectId,emulatorHost:'127.0.0.1:8081'};
+  const pupilData={schoolId:sid,class:'9',active:true,name:'Bootstrap Student',rollNo:''};
+  await pupil.set({...pupilData,nameEnglish:'Conflicting alternate field'});
+  try{
+   await assert.rejects(bootstrapNamedRostersInEmulator(args),/reconciliation/);
+   assert.equal((await reg.collection('class_roster_manifests').get()).size,0);
+   assert.equal((await reg.get()).data().rosterManifestMode,'bootstrap');
+   await pupil.set(pupilData);
+   const collision=reg.collection('class_roster_manifests').doc('9');
+   await collision.set({schoolId:sid,classId:'9',version:1,ids:[],names:{}});
+   await assert.rejects(bootstrapNamedRostersInEmulator(args),/Existing roster manifest retained/);
+   assert.deepEqual((await collision.get()).data().ids,[]);
+   await collision.delete();
+   const result=await bootstrapNamedRostersInEmulator(args);
+   assert.equal(result.classes,15);assert.equal(result.students,1);
+   assert.equal((await reg.get()).data().rosterManifestMode,'ready');
+   assert.deepEqual((await collision.get()).data().names,{s1:pupilData.name});
+   assert.deepEqual((await reg.collection('class_roster_manifests').doc('12').get()).data().ids,[]);
+   assert.deepEqual((await pupil.get()).data(),pupilData);
+   await assert.rejects(bootstrapNamedRostersInEmulator(args),/bootstrap lock/);
+   console.log('PASS actual emulator atomic named bootstrap: all 15 classes, empty class, collision and incompatible schema refusal, existing student preserved');
+   // Fresh synthetic legacy state: prove review-bound transition in one transaction.
+   for(const snap of (await reg.collection('class_roster_manifests').get()).docs)await snap.ref.delete();
+   await reg.update({rosterManifestMode:'legacy'});
+   const plan=await previewLegacyRosterPlan({firestore:db,schoolId:sid});
+   assert.equal(plan.students,1);assert.equal(plan.classes,15);assert.equal(plan.writeAuthorized,false);
+   assert.equal((await reg.get()).data().rosterManifestMode,'legacy');
+   assert.equal((await reg.collection('class_roster_manifests').get()).size,0);
+   const reviewed={...args,confirmation:plan.confirmation,approval:'ACTIVATE SYNTHETIC ROSTERS'};
+   await assert.rejects(activateReviewedLegacyRosterInEmulator({...reviewed,approval:''}),/approval/);
+   await pupil.update({name:'Changed Synthetic Student'});
+   await assert.rejects(activateReviewedLegacyRosterInEmulator(reviewed),/Reviewed roster changed/);
+   assert.equal((await reg.collection('class_roster_manifests').get()).size,0);
+   const changed=await previewLegacyRosterPlan({firestore:db,schoolId:sid});
+   const activated=await activateReviewedLegacyRosterInEmulator({...reviewed,confirmation:changed.confirmation});
+   assert.equal(activated.classes,15);assert.equal(activated.students,1);
+   assert.equal((await reg.get()).data().rosterManifestMode,'ready');
+   assert.deepEqual((await collision.get()).data().names,{s1:'Changed Synthetic Student'});
+   assert.deepEqual((await pupil.get()).data(),{...pupilData,name:'Changed Synthetic Student'});
+   await assert.rejects(activateReviewedLegacyRosterInEmulator({...reviewed,confirmation:changed.confirmation}),/Active legacy school required/);
+   console.log('PASS exact reviewed legacy roster transition in emulator: read-only preview, no consent refusal, changed roster refusal, atomic 15 manifests and registry only, repeat refusal');
+
+  }finally{
+   const batch=db.batch();
+   for(const snap of (await reg.collection('class_roster_manifests').get()).docs)batch.delete(snap.ref);
+   batch.delete(pupil);batch.delete(reg);await batch.commit();
+  }
+ }
+ // Register a third synthetic school using the actual Super Admin UI.
+ const newSchoolId='33333003',newEmail=email('new-school-admin');
+ {
+  const {context,page,errors}=await newSession();
+  try{
+   await page.setViewportSize({width:375,height:812});
+   await page.goto(origin+'/admin.html');
+   await wait(page,()=>!document.getElementById('login').disabled);
+   assert.equal(await page.locator('#adminArea').isVisible(),false);
+   assert.equal(await page.locator('#connect').isVisible(),false);
+   await page.locator('#email').fill(email('platform-admin'));await page.locator('#password').fill(password);
+   await page.locator('#login').click();await wait(page,()=>!document.getElementById('adminArea').hidden);
+   await page.locator('#newAdminAccount summary').click();await page.locator('#newAdminEmail').fill(newEmail);await page.locator('#newAdminPassword').fill(password);
+   page.once('dialog',dialog=>dialog.accept());await page.locator('#createAdminAccount').click();
+   try{await wait(page,()=>document.getElementById('adminUid').value.length>=6&&!document.getElementById('register').disabled)}catch(error){throw Error('Synthetic account creation failed: '+await page.locator('#accountStatus').textContent(),{cause:error})}
+   assert.equal(await page.locator('#superLoginFields').isVisible(),false);
+   const newUid=await page.locator('#adminUid').inputValue();
+   assert.equal((await admin.getUserByEmail(newEmail)).uid,newUid);
+   assert.equal(await page.locator('#newAdminPassword').inputValue(),'');
+   assert.match(await page.locator('#identity').textContent(),/platform-admin/);
+   assert.equal((await db.doc('schools/'+newSchoolId).get()).exists,false);
+   await page.locator('#schoolId').fill(newSchoolId);assert.equal(await page.locator('#iemis').inputValue(),newSchoolId);assert.equal(await page.locator('#iemis').isVisible(),false);await page.locator('#schoolName').fill('Gamma Synthetic School');
+   page.once('dialog',dialog=>dialog.accept());await page.locator('#register').click();
+   const row=page.locator('#schools tr').filter({hasText:newSchoolId});
+   await wait(page,id=>Array.from(document.querySelectorAll('#schools tr')).some(tr=>tr.textContent.includes(id)&&tr.textContent.includes('Inactive')),newSchoolId);
+   assert.equal((await db.doc('schools/'+newSchoolId).get()).data().active,false);
+   assert.equal((await db.doc('schools/'+newSchoolId+'/members/'+newUid).get()).data().role,'school_admin');
+   const candidate=await newSession();try{await login(candidate.page,newSchoolId,newUid,false,'0',newEmail)}finally{await candidate.context.close()}
+   page.once('dialog',dialog=>dialog.accept());await row.getByRole('button',{name:'Activate',exact:true}).click();
+   await wait(page,id=>Array.from(document.querySelectorAll('#schools tr')).some(tr=>tr.textContent.includes(id)&&tr.textContent.includes('Deactivate')),newSchoolId);
+   const candidate2=await newSession();try{await login(candidate2.page,newSchoolId,newUid,true,'0',newEmail)}finally{await candidate2.context.close()}
+   assert.deepEqual(errors,[]);
+   await db.doc('schools/legacy-browser-fixture').set({name:'Legacy synthetic school',active:true});
+   await page.locator('#refresh').click();
+   const legacy=page.locator('#schools tr').filter({hasText:'legacy-browser-fixture'});
+   await legacy.waitFor({state:'visible'});
+   assert.match(await legacy.textContent(),/Needs review/);
+   assert.equal(await legacy.getByRole('button').count(),0);
+   assert.equal(await page.locator('#capacityPanel').evaluate(el=>el.open),false);
+   assert.equal(await legacy.locator('td').first().getAttribute('data-label'),'School ID');
+   assert.equal(await legacy.evaluate(el=>getComputedStyle(el).display),'block');
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'Super Admin page must fit 375px viewport');
+   assert.equal(await page.locator('.school-table-wrap').evaluate(el=>el.scrollWidth<=el.clientWidth),true,'School cards must fit mobile viewport');
+   assert.equal(await page.locator('#schools tr').filter({hasText:newSchoolId}).getByRole('button',{name:'Deactivate'}).count(),1);
+   assert.equal((await db.doc('schools/legacy-browser-fixture').get()).data().active,true);
+   // Simulate returning after a suspended one-hour browser tab.
+   await page.evaluate(()=>{const original=Date.now.bind(Date);Date.now=()=>original()+3600001;document.dispatchEvent(new Event('visibilitychange'));});
+   await wait(page,()=>document.getElementById('adminArea').hidden);
+   assert.equal(await page.locator('#schools tr').count(),0);
+   assert.equal(await page.locator('#superLoginFields').isVisible(),true);
+   await wait(page,()=>!document.getElementById('login').disabled);
+   assert.match(await page.locator('#message').textContent(),/१ घण्टा निष्क्रिय/);
+   console.log('PASS Super Admin account creation, inactive registration, blocked inactive login, activation and new-school login; malformed legacy registry shown read-only; idle session locked');
+  }finally{await context.close()}
+ }
+ console.log('PASS real Chromium: 2 schools, 4 accounts, wrong-school login denied, shared session, Spark Grade Ledger, watermarked Grade Sheet, XLSX, logout; third school onboarding');
+}finally{
+ if(browser)await browser.close();
+ if(server){server.closeAllConnections?.();await new Promise(r=>server.close(r))}
+ await deleteApp(app);await rm(temp,{recursive:true,force:true});
+}
+));
+     await savedShortcut.click();
+     assert.deepEqual((await gridDraftRef.get()).data(),persisted,'Selecting a saved revision must not mutate it');
+     assert.deepEqual((await gridReviewRef.get()).data(),gridReviewBefore,'Selecting saved subject must not confirm review');
+     console.log('PASS saved subject shortcut displays exact revision and selects without writes: '+school.sid);
+
      assert.equal(await marks.locator('#v46GridReview').isEnabled(),true);
      page.once('dialog',d=>d.dismiss());
      await marks.locator('#v46GridReview').click();
