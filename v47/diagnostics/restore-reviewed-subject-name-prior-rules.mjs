@@ -7,8 +7,9 @@ import assert from 'node:assert/strict';
 const project='smss-exam-portal-v47', root='projects/'+project;
 const release=root+'/releases/cloud.firestore';
 const old=root+'/rulesets/92f9d141-ed5b-4cb2-886a-da655721bff3';
-const oldHash='a4a081c0449f79f1304f91777fb532d18dab3e23';
+const oldHash='4f68d55de3f1b0b0310169a725fdca2473b4ef02';
 const newHash='a4a081c0449f79f1304f91777fb532d18dab3e23';
+if(oldHash===newHash)throw Error('Prior and target Rules must differ');
 const valid=n=>typeof n==='string'&&n.startsWith(root+'/rulesets/')&&/^[A-Za-z0-9_-]+$/.test(n.slice((root+'/rulesets/').length));
 const blob=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
 export async function rollback(call,expected,expectedOld=oldHash,expectedNew=newHash){

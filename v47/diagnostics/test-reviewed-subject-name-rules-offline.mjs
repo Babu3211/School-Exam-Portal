@@ -12,7 +12,7 @@ const release=root+'/releases/cloud.firestore';
 const prior=root+'/rulesets/92f9d141-ed5b-4cb2-886a-da655721bff3';
 const candidate=root+'/rulesets/candidate-test';
 const foreign=root+'/rulesets/concurrent-test';
-const oldHash='a4a081c0449f79f1304f91777fb532d18dab3e23';
+const oldHash='4f68d55de3f1b0b0310169a725fdca2473b4ef02';
 const newHash='a4a081c0449f79f1304f91777fb532d18dab3e23';
 const old=execFileSync('git',['cat-file','blob',oldHash],{encoding:'utf8'});
 // Rehearse the exact previously approved source, not a new candidate.
@@ -20,6 +20,7 @@ const next=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
 const workingRules=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
 const indexes=readFileSync(new URL('../firestore.indexes.json',import.meta.url),'utf8');
 const hash=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
+assert.notEqual(oldHash,newHash,'Live prior and candidate must be distinct');
 assert.equal(hash(old),oldHash);
 assert.equal(hash(next),newHash);
 assert.equal(hash(indexes),'1215325722c720586d685b6f1b3197e2d7159a4d');
@@ -40,7 +41,7 @@ const env={
 };
 async function scenario(mode){
  let active=mode==='already'?candidate:mode==='unknown'?foreign:prior;
- const rules=new Map([[prior,old],[candidate,next],[foreign,'unreviewed source']]);
+ const rules=new Map([[prior,mode==='wrong-prior-hash'?'unreviewed prior source':old],[candidate,next],[foreign,'unreviewed source']]);
  const mutations=[];const errors=[];let gets=0;
  const response=(data,status=200)=>({ok:status===200,status,json:async()=>data});
  const mockFetch=async(url,opts)=>{
@@ -105,13 +106,13 @@ async function scenario(mode){
  assert.deepEqual(rejected.mutations,[]);
  assert.equal(rejected.active,prior);
  assert.ok(rejected.errors.some(e=>e.includes('Target rules differ from reviewed source')));
- console.log('PASS new candidate cannot use prior activation approval');
+ console.log('PASS changed source cannot use exact candidate approval');
 }
 const ok=await scenario('normal');
 assert.equal(ok.exitCode,0);assert.equal(ok.active,candidate);assert.deepEqual(ok.mutations,['create','patch']);
 await ok.rollback();assert.equal(ok.active,prior);
 for(const [mode,expected,writes] of [
- ['already',candidate,[]],['missing-approval',prior,[]],['unknown',foreign,[]],
+ ['already',candidate,[]],['missing-approval',prior,[]],['unknown',foreign,[]],['wrong-prior-hash',prior,[]],
  ['race',foreign,['create']],['create-denied',prior,['create']],
  ['bad-created',prior,['create']],['patch-denied',prior,['create','patch']],
  ['readback-failure',candidate,['create','patch']]

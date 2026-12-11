@@ -7,8 +7,9 @@ const project='smss-exam-portal-v47',root='projects/'+project;
 const releaseName=root+'/releases/cloud.firestore';
 // Dec 11 live fingerprint: run 48680683655. Exact name-only change; grades 9/10 excluded.
 // Existing academic, finance, delete and publication rules preserved.
-const expectedPreviousBlob='a4a081c0449f79f1304f91777fb532d18dab3e23';
+const expectedPreviousBlob='4f68d55de3f1b0b0310169a725fdca2473b4ef02';
 const reviewedTargetBlob='a4a081c0449f79f1304f91777fb532d18dab3e23';
+if(expectedPreviousBlob===reviewedTargetBlob)throw Error('Prior and target Rules must differ');
 const commit=process.env.GITHUB_SHA??'';
 const workflow='Babu3211/School-Exam-Portal/.github/workflows/v47-reviewed-subject-name-rules.yml@refs/heads/smss-v47-multischool-work';
 if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_WORKFLOW_REF!==workflow||process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'||process.env.GITHUB_RUN_ATTEMPT!=='1'||!/^[a-f0-9]{40}$/.test(commit)||process.env.V47_REVIEWED_COMMIT!==commit||process.env.V47_RULES_APPROVAL!=='ACTIVATE REVIEWED V47 SUBJECT NAME RULES '+commit||process.env.V47_OWNER_EVIDENCE!=='BACKUP QUOTA AND ROLLBACK VERIFIED'||process.env.V47_EXPECTED_RULES_BLOB!==reviewedTargetBlob)throw Error('Explicit owner-approved exact V47 subject name Rules workflow required');
