@@ -187,7 +187,16 @@ $('login').onclick=async()=>{if(!active()||busy||!auth)return;reset();const atte
 $('logout').onclick=async()=>{if(!active()||busy||connection)return;lock(true);reset();try{await authSdk.signOut(auth);status('सफलतापूर्वक लगआउट भयो।')}catch(e){status('लगआउट असफल: '+neError(e))}finally{lock(false)}};
 let setupSubjectMode=false;
 async function loadOptions(collection,element,label,setup=false){if(busy||!actor)return;if(collection==='subjects'){if(connection&&!canDiscardLocalMarks())return;invalidateClassMarks();clearSubjectSettingsEditor()}const request=++optionRequest,attempt=epoch,schoolClass=$('schoolClass').value,uid=actor.uid,selectedSchoolId=schoolId;if(!auth?.currentUser?.uid||auth.currentUser.uid!==uid){status('प्रमाणीकरण परिवर्तन भयो। फेरि लगइन गर्नुहोस्।');return}lock(true);try{
- let cursor=null,rows=[];do{
+ let rows=[];
+ if(collection==='subjects'){
+  // Use the same fresh, school/class-scoped catalogue as Subject Management.
+  // Assessment Settings, single-subject entry and the IEMIS grid share these IDs.
+  const member=actor,examId=$('term').value;
+  const assertCurrent=()=>{if(!active()||request!==optionRequest||attempt!==epoch||schoolClass!==$('schoolClass').value||(!setup&&examId!==$('term').value)||auth?.currentUser?.uid!==uid||actor!==member||schoolId!==selectedSchoolId)throw Error('Subject selection changed')};
+  rows=(await readSchoolSubjectCatalog({db,api,actor:member,schoolId:selectedSchoolId,schoolClass,assertCurrent})).map(row=>({...row,schoolId:selectedSchoolId,class:schoolClass}));
+  assertCurrent();
+ }else{
+ let cursor=null;do{
   const constraints=[api.where('class','==',schoolClass),api.orderBy('__name__'),api.limit(100)];
   if(cursor)constraints.push(api.startAfter(cursor));
   const snap=await api.getDocs(api.query(api.collection(db,'schools',selectedSchoolId,collection),...constraints));
@@ -199,6 +208,7 @@ async function loadOptions(collection,element,label,setup=false){if(busy||!actor
   if(rows.length>5000)throw new Error('Class has over 5000 records; use searchable roster');
   cursor=snap.docs.length===100?snap.docs.at(-1):null;
  }while(cursor);
+ }
  if(request!==optionRequest||attempt!==epoch||schoolClass!==$('schoolClass').value||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==selectedSchoolId)throw new Error('Options selection changed during load');
  let filtered=collection==='students'?rows:rows.filter(row=>row.active===true);
  if(collection==='subjects'){
@@ -206,7 +216,7 @@ async function loadOptions(collection,element,label,setup=false){if(busy||!actor
   const examId=$('term').value;
   const check=()=>{if(request!==optionRequest||attempt!==epoch||schoolClass!==$('schoolClass').value||examId!==$('term').value||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==selectedSchoolId)throw Error('Subject selection changed')};
   if(!setup){const scope=await readConfiguredSubjectScope({db,api,schoolId:selectedSchoolId,classId:schoolClass,examId,assertCurrent:check,subjects:rows});check();filtered=scope.registeredSubjects;$('subjectScopeNotice').textContent=filtered.length+' विषय Subject Settings बाट पढियो। '+(scope.unconfiguredCount?'पूर्णाङ्क Settings बाँकी: '+scope.unconfiguredSubjects.map(s=>s.name).join(', ')+'. सम्बन्धित विषयको Settings तयार गरेपछि मात्र अङ्क राख्न मिल्छ।':'');}
-  else $('subjectScopeNotice').textContent='Settings तयार गर्न दर्ता भएका विषय। अङ्क प्रविष्टिमा सुरक्षित Settings अनिवार्य छ।';
+  else $('subjectScopeNotice').textContent=filtered.length+' विषय Subject Settings बाट पढियो। छानिएको विषयको Assessment Settings तयार गर्नुहोस्।';
  }
  if(collection==='subjects')filtered=orderV46SubjectRows(filtered,schoolClass);
  element.replaceChildren();if(collection==='students'){studentsLoaded=true;loadedStudentClass=schoolClass}else{subjectsLoaded=true;loadedSubjectClass=schoolClass}

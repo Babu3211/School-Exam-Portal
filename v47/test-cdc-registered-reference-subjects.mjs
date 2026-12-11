@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {primarySubjectKey} from './primary-assessment-teacher-worksheet.mjs';
+import {subjectsForGrade} from './primary-assessment-reference.mjs';
+const source=readFileSync(new URL('./primary-assessment-reference-console.mjs',import.meta.url),'utf8');
+const fill=source.slice(source.indexOf('async function fill()'),source.indexOf("$('grade').onchange"));
+assert.match(fill,/await readSchoolSubjectCatalog\(\{db,api,actor:member,schoolId:member.schoolId,schoolClass:grade,assertCurrent:check\}\)/);
+assert.match(fill,/referenceSubjects=list\.filter\(s=>s.active===true\)/);
+assert.match(fill,/referenceSubjects\.map\(s=>new Option\(s.name,s.id\)\)/);
+assert.match(fill,/request!==epoch/);
+assert.doesNotMatch(fill,/subjectsForGrade\(grade\)\.map/);
+assert.equal(primarySubjectKey('Local Art'),null);
+assert.equal(primarySubjectKey('Mathematics'),'mathematics');
+assert.ok(!subjectsForGrade('3').some(([k])=>k===primarySubjectKey('Science')));
+assert.match(source,/!key\|\|!subjectsForGrade\(grade\)\.some/);
+console.log('PASS CDC class reference uses actual active registered subject IDs and retains source eligibility');

@@ -1887,7 +1887,7 @@ try{
     assert.equal(await marks.locator('#term').inputValue(),'1st');
     assert.equal(await marks.locator('#schoolClass').inputValue(),'1');
     assert.equal(await marks.locator('#loadClassMarks').textContent(),'Show Students');
-    assert.equal(await marks.locator('#v46EntryMode').isChecked(),true);
+    assert.equal(await marks.locator('#v46AllSubjectsMode').getAttribute('aria-pressed'),'true');
     assert.equal(await marks.locator('#classSaveArea').isVisible(),false);
     assert.equal(await marks.locator('#v46GridLoad').isVisible(),true);
     assert.equal(await marks.locator('#v46GridSave').textContent(),'Save');
@@ -1898,18 +1898,18 @@ try{
     assert.equal(await marks.locator('#v46GridFile').isVisible(),true);
     assert.equal(await marks.locator('.marks-filters label:visible').count(),2);
     assert.equal(await marks.locator('#saveClassDraft').textContent(),'Save');
-    await marks.locator('#v46EntryMode').uncheck();
+    await marks.locator('#v46SingleSubjectMode').click();
     assert.equal(await marks.locator('#classSaveArea').isVisible(),true);
     assert.equal(await marks.locator('#loadClassMarks').isVisible(),true);
     assert.equal(await marks.locator('#v46GridLoad').isVisible(),false);
-    await marks.locator('#v46EntryMode').check();
+    await marks.locator('#v46AllSubjectsMode').click();
     assert.equal(await marks.locator('#classSaveArea').isVisible(),false);
     await marks.locator('#schoolClass').selectOption('11');
-    assert.equal(await marks.locator('#v46EntryMode').isDisabled(),true);
+    assert.equal(await marks.locator('#v46AllSubjectsMode').isDisabled(),true);
     assert.equal(await marks.locator('#classSaveArea').isVisible(),true);
     assert.equal(await marks.locator('#v46GridLoad').isVisible(),false);
     await marks.locator('#schoolClass').selectOption('1');
-    assert.equal(await marks.locator('#v46EntryMode').isDisabled(),false);
+    assert.equal(await marks.locator('#v46AllSubjectsMode').isDisabled(),false);
     assert.equal(await marks.locator('#v46GridLoad').isVisible(),true);
     assert.equal(await marks.locator('#settingsCreateArea').isVisible(),false);
     assert.equal(await marks.locator('#academicWorkspaceTitle').textContent(),'Marks Entry');
@@ -1980,7 +1980,7 @@ try{
     const gridReviewBefore=(await gridReviewRef.get()).data();
     try{
      await marks.locator('#term').selectOption('final');
-     await marks.locator('#v46EntryMode').uncheck();
+     await marks.locator('#v46SingleSubjectMode').click();
      await marks.locator('#subjectId option[value="math"]').waitFor({state:'attached'});
      await marks.locator('#subjectId').selectOption('math');
      await marks.locator('#loadClassMarks').click();
@@ -1998,7 +1998,7 @@ try{
      page.once('dialog',d=>d.accept());
      await marks.locator('#loadClassMarks').click();
      await singleMark.waitFor({state:'visible'});
-     await marks.locator('#v46EntryMode').check();
+     await marks.locator('#v46AllSubjectsMode').click();
      await marks.locator('#v46GridLoad').click();
      await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
      const count=grid.locator('input[data-grid-key="count"]').first();
@@ -2161,11 +2161,24 @@ try{
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
      await studentView.locator('#recordsArea').waitFor({state:'visible'});
      await studentView.locator('#password').waitFor({state:'hidden'});
+     await studentView.locator('#studentClassFilter').selectOption('all');
      await studentView.locator('#students tr').first().waitFor({state:'visible'});
      assert.equal(await studentView.locator('#schoolId').inputValue(),school.sid);
+     assert.equal(await studentView.locator('#createArea').isVisible(),false);
+     assert.equal(await studentView.locator('#editArea').isVisible(),false);
+     assert.equal(await studentView.locator('#importArea').isVisible(),false);
+     await studentView.locator('#addStudentAction').click();
      assert.equal(await studentView.locator('#createArea').isVisible(),true);
+     assert.equal(await studentView.locator('#recordsArea').isVisible(),false);
+     assert.equal(await studentView.locator('#importArea').isVisible(),false);
+     await studentView.locator('#createArea .student-back').click();
+     await studentView.locator('#studentExcelAction').click();
+     assert.equal(await studentView.locator('#importArea').isVisible(),true);
+     assert.equal(await studentView.locator('#createArea').isVisible(),false);
+     assert.equal(await studentView.locator('#recordsArea').isVisible(),false);
+     await studentView.locator('#importArea .student-back').click();
      assert.ok(await studentView.locator('#recordsArea').evaluate(el=>Boolean(el.compareDocumentPosition(el.getRootNode().getElementById('createArea'))&Node.DOCUMENT_POSITION_FOLLOWING)));
-     assert.equal(await studentView.locator('.record-actions button').count(),6);
+     assert.equal(await studentView.locator('#recordsArea .student-list-actions button').count(),3);
      assert.equal(await studentView.locator('#addStudentAction').isVisible(),true);
      await studentView.locator('#students tr').first().getByRole('button',{name:'Delete review',exact:true}).click();
      assert.match(await studentView.locator('#protectedRecordReview').textContent(),/कुनै अभिलेख परिवर्तन वा मेटाइएको छैन/);
@@ -2657,7 +2670,16 @@ try{
      await view.locator('#catalogWork').waitFor({state:'visible'});
      await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
-     assert.equal(await view.locator('#work').isVisible(),role==='school_admin');
+     assert.equal(await view.locator('#work').isVisible(),false);
+     assert.equal(await view.locator('#addSubjectAction').isVisible(),role==='school_admin');
+     if(role==='school_admin'){
+      await view.locator('#addSubjectAction').click();
+      assert.equal(await view.locator('#work').isVisible(),true);
+      assert.equal(await view.locator('#catalogWork').isVisible(),false);
+      await view.locator('#cancelSubjectEdit').click();
+      assert.equal(await view.locator('#work').isVisible(),false);
+      assert.equal(await view.locator('#catalogWork').isVisible(),true);
+     }
      const repair=view.locator('#repairWork');
      const repairDetails=view.locator('details').filter({has:page.locator('#repairWork')});
      assert.equal(await repairDetails.count(),1);
@@ -2740,6 +2762,8 @@ try{
         await view.locator('#catalogClass').selectOption(klass);
         await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
         assert.equal(await view.locator('#schoolClass').inputValue(),klass);
+        await view.locator('#addSubjectAction').click();
+        assert.equal(await view.locator('#catalogWork').isVisible(),false);
         await view.locator('#subjectId').fill(subjectId);
         await view.locator('#subjectName').fill(subjectName);
         await view.locator('#creditHour').fill('1');
@@ -2751,6 +2775,8 @@ try{
         assert.equal(subject.schoolId,school.sid);assert.equal(subject.class,klass);assert.equal(subject.theoryFullMarks,full);
         const subjectRow=view.locator('#catalogRows tr').filter({hasText:subjectId});
         await subjectRow.getByRole('button',{name:'Edit',exact:true}).click();
+        assert.equal(await view.locator('#catalogWork').isVisible(),false);
+        assert.equal(await view.locator('#work').isVisible(),true);
         assert.equal(await view.locator('#save').textContent(),'Update');
         assert.equal(await view.locator('#subjectId').getAttribute('readonly'),'');
         assert.equal(await view.locator('#creditHour').getAttribute('readonly'),'');
@@ -3374,7 +3400,8 @@ try{
    await page.goto(origin+'/students.html');
    await wait(page,()=>!document.getElementById('recordsArea').hidden);
    assert.equal(await page.locator('#schoolId').inputValue(),school.sid);
-   assert.equal(await page.locator('#createArea').isVisible(),role==='school_admin');
+   assert.equal(await page.locator('#createArea').isVisible(),false);
+   assert.equal(await page.locator('#addStudentAction').isVisible(),role==='school_admin');
    assert.equal(await page.locator('#password').inputValue(),'');
    await page.goto(origin+'/');
    await wait(page,()=>!document.getElementById('verifiedDashboard').hidden);
@@ -3825,7 +3852,11 @@ try{
    await wait(page,()=>!document.getElementById('login').disabled);
    await page.locator('#email').fill(email(uid));await page.locator('#password').fill(password);
    await page.locator('#login').click();
-   await wait(page,()=>!document.getElementById('recordsArea').hidden&&Array.from(document.querySelectorAll('#students tr')).some(tr=>tr.textContent.includes('browser_edit_fixture')));
+   await wait(page,()=>!document.getElementById('recordsArea').hidden);
+   await page.locator('#studentClassFilter').selectOption('12');
+   await page.locator('#students tr[data-student-id="browser_edit_fixture"]').waitFor({state:'visible'});
+   assert.equal(await page.locator('#students tr').count(),1);
+   assert.equal(await page.locator('#count').textContent(),'Class 12 · 1 students');
   };
   try{
    await pupil.set(initial);
@@ -3835,7 +3866,7 @@ try{
    try{
     const {page,errors}=session;
     await loginStudents(page,'alpha-admin');
-    const row=page.locator('#students tr').filter({hasText:'browser_edit_fixture'});
+    const row=page.locator('#students tr[data-student-id="browser_edit_fixture"]');
     await row.getByRole('button',{name:'Edit',exact:true}).click();
     assert.equal(await page.locator('#editArea').isVisible(),true);
     assert.equal(await page.locator('#editName').inputValue(),initial.name);
@@ -3850,7 +3881,9 @@ try{
     assert.equal((await manifest.get()).data().version,2);
     await row.getByRole('button',{name:'Edit',exact:true}).click();
     const guardian=page.locator('[data-edit-student-profile="guardianName"]');
+    await page.locator('#editArea .student-group-button').filter({hasText:'Basic Information'}).click();
     await page.locator('[data-edit-student-profile="section"]').fill('B');
+    await page.locator('#editArea .student-group-button').filter({hasText:'Family & Contact'}).click();
     await guardian.fill('Synthetic Guardian');
     assert.equal(await page.locator('#saveStudentEdit').textContent(),'Update');
     page.once('dialog',dialog=>dialog.accept());

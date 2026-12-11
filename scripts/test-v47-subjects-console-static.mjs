@@ -7,4 +7,10 @@ assert.match(shared,/browserSessionPersistence/,'Auth should use shared browser 
 assert.match(js,/auth.currentUser\?\.uid!==currentActor.uid/,'Confirm same Admin before write');
 assert.match(js,/actor!==currentActor\|\|schoolId!==currentSchool/,'Reject school or Admin switch during Save');
 assert.doesNotMatch(js,/localStorage|sessionStorage|innerHTML|eval\(/);
-console.log('V47 subject creation UI requires configured marks and current school Admin');
+assert.match(js,/function showSubjectList\(\)\{\s*\$\('catalogWork'\)\.hidden=!actor;\$\('work'\)\.hidden=true/);
+assert.match(js,/function showSubjectForm\(\)\{\s*if\(!canEdit\(\)\|\|busy\)return/);
+assert.match(js,/\$\('catalogWork'\)\.hidden=true;\$\('work'\)\.hidden=false/);
+assert.match(js,/addSubject\.hidden=!canEdit\(\)/);
+assert.match(js,/resetEdit\(\);showSubjectList\(\)/);
+assert.match(js,/repairDisclosure\.hidden=!canEdit\(\)/);
+console.log('V47 class-wise subject list, isolated Add/Edit forms and current Admin guards');
