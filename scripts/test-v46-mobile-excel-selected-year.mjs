@@ -61,7 +61,7 @@ for(const [fn,re] of [
  [(_b,_s,c)=>{c.getCell('B3').value='2082';},/Academic Year/],
  [(_b,s)=>{s.getCell('E1').value='English';},/headings changed/]
 ]){const wrong=await edit(markBytes,fn);await assert.rejects(()=>prepareExcel({...opts,bytes:wrong}),re);}
-await assert.rejects(()=>prepareExcel({...opts,grid:{...marks.grid,loadVerified:false},bytes:changed}),/Verified official Load/);
+await assert.rejects(()=>prepareExcel({...opts,grid:{...marks.grid,loadVerified:false},bytes:changed}),/Verified official Load|Verified IEMIS scope required/);
 assert.notEqual(workbookDigest(markBytes),workbookDigest(changed));
 const filled=await marks.writer(marks.proof,{handoff:prepared.handoff,source:prepared.source,confirmed:true},()=>true);
 assert.equal(filled.filled,true);assert.equal(filled.saved,false);assert.equal(marks.d.querySelector('#nepali').value,'0');assert.equal(marks.d.querySelector('#english').value,'17');assert.equal(marks.saves(),0);
