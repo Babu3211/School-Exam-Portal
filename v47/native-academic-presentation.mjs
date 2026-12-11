@@ -130,14 +130,14 @@ export function academicButtonAlignmentStyle(route){
  return `@media screen{
  main{--academic-action-gap:8px;--academic-action-height:44px}
  main button:not(#financeRolePanel *):not([hidden]){box-sizing:border-box;min-height:var(--academic-action-height);max-width:100%;padding:8px 14px;line-height:1.35;font-size:14px;vertical-align:middle;border-radius:8px;white-space:normal;overflow-wrap:anywhere;align-content:center}
- main :is(.student-list-actions,.diagnostic-actions,.module-actions,.action-row,.form-actions,.toolbar,.actions,.button-row,.action-buttons,.workspace-actions,.mode-buttons,.entry-actions,.grid-actions,.report-actions):not(#financeRolePanel *){column-gap:var(--academic-action-gap);row-gap:var(--academic-action-gap);align-items:center;flex-wrap:wrap}
- main :is(.student-list-actions,.diagnostic-actions,.module-actions,.action-row,.form-actions,.toolbar,.actions,.button-row,.action-buttons,.workspace-actions,.mode-buttons,.entry-actions,.grid-actions,.report-actions)>button:not([hidden]){margin:0;min-width:0}
+ main :is(.student-list-actions,.subject-list-actions,.diagnostic-actions,.module-actions,.action-row,.form-actions,.toolbar,.actions,.button-row,.action-buttons,.workspace-actions,.mode-buttons,.entry-actions,.grid-actions,.report-actions):not(#financeRolePanel *){column-gap:var(--academic-action-gap);row-gap:var(--academic-action-gap);align-items:center;flex-wrap:wrap}
+ main :is(.student-list-actions,.subject-list-actions,.diagnostic-actions,.module-actions,.action-row,.form-actions,.toolbar,.actions,.button-row,.action-buttons,.workspace-actions,.mode-buttons,.entry-actions,.grid-actions,.report-actions)>button:not([hidden]){margin:0;min-width:0}
  main button+button:not([hidden]){margin-inline-start:var(--academic-action-gap)}
- main :is(.student-list-actions,.diagnostic-actions,.module-actions,.action-row,.form-actions,.toolbar,.actions,.button-row,.action-buttons,.workspace-actions,.mode-buttons,.entry-actions,.grid-actions,.report-actions)>button+button{margin-inline-start:0}
+ main :is(.student-list-actions,.subject-list-actions,.diagnostic-actions,.module-actions,.action-row,.form-actions,.toolbar,.actions,.button-row,.action-buttons,.workspace-actions,.mode-buttons,.entry-actions,.grid-actions,.report-actions)>button+button{margin-inline-start:0}
  main td button:not([hidden]){margin:2px 4px 2px 0;min-height:44px;vertical-align:middle}
  main button:is(.record-add-button,.record-edit,.record-delete-review,.academic-action-button){padding:8px 14px;min-height:44px}
  main button[hidden]{display:none!important}
- @media(max-width:700px){main button:not(#financeRolePanel *):not([hidden]){font-size:14px;min-height:44px}main :is(.student-list-actions,.action-row,.form-actions,.toolbar,.actions,.button-row,.action-buttons,.workspace-actions,.mode-buttons,.entry-actions,.grid-actions,.report-actions)>button{flex:0 1 auto}main .student-list-actions label{flex:1 1 100%}}
+ @media(max-width:700px){main button:not(#financeRolePanel *):not([hidden]){font-size:14px;min-height:44px}main :is(.student-list-actions,.subject-list-actions,.action-row,.form-actions,.toolbar,.actions,.button-row,.action-buttons,.workspace-actions,.mode-buttons,.entry-actions,.grid-actions,.report-actions)>button{flex:0 1 auto}main :is(.student-list-actions,.subject-list-actions) label{flex:1 1 100%}}
  }`;
 }
 export function dailyPresentationStyle(route){
