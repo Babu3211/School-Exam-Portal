@@ -116,6 +116,8 @@ try{
  // prove that the static form is already usable, without allowing submit.
  {
   const {context,page,errors}=await newSession();
+  const optionalModules=new Set(['admin-system-test.mjs','role-acceptance-test.mjs','dashboard-work-progress.mjs']);
+  const optionalRequests=[];page.on('request',request=>{const url=new URL(request.url());const name=url.pathname.split('/').pop();if(url.origin===origin&&optionalModules.has(name))optionalRequests.push(name);});
   let releaseModule,releaseAuth;
   const moduleGate=new Promise(resolve=>{releaseModule=resolve});
   const authGate=new Promise(resolve=>{releaseAuth=resolve});
@@ -146,6 +148,8 @@ try{
    assert.equal(await page.locator('#dashboardSchool').inputValue(),schools[0].sid);
    assert.equal(await page.locator('#dashboardEmail').inputValue(),email('alpha-admin'));
    assert.equal(await page.locator('#dashboardPassword').inputValue(),password);
+   assert.deepEqual(optionalRequests,[],'Optional dashboard code must not load before verified login');
+   console.log('PASS optional dashboard diagnostics and work modules excluded from cold login requests');
    const checkbox=await page.locator('#dashboardTrustedDevice').boundingBox();
    assert.ok(checkbox.width<=24&&checkbox.height<=24);
    await page.route(/accounts:signInWithPassword(?:\?|$)/,async route=>{await authGate;await route.fallback()});

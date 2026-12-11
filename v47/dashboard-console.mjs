@@ -1,7 +1,4 @@
-import {runAdminSystemTest,systemTestReportText} from './admin-system-test.mjs';
-import {runRoleAcceptance} from './role-acceptance-test.mjs';
 import {readAcademicWorkspaceHint} from './academic-workspace-route.mjs';
-import {loadDashboardWork} from './dashboard-work-progress.mjs';
 import {nepalGregorianDate} from './nepal-date.mjs';
 import {todayAssessmentDate2083} from './assessment-date-2083.mjs';
 import {loadPrimaryAssessmentCounts,loadPrimaryAssessmentClassCounts,assessmentClassChart} from './dashboard-assessment-counts.mjs';
@@ -626,6 +623,7 @@ $('systemTestRun').onclick=async()=>{
  $('systemTestStatus').textContent='सीमित Read-only परीक्षण हुँदैछ…';
  try{
   check();
+  const {runAdminSystemTest,systemTestReportText}=await import('./admin-system-test.mjs');check();
   const scopedQuery=(name,filters,cap)=>api.query(api.collection(db,'schools',selected.schoolId,name),...filters.map(([key,value])=>api.where(key,'==',value)),api.limit(cap));
   const result=await runAdminSystemTest({schoolId:selected.schoolId,uid:selected.uid,role:selected.role,build:$('portalBuild').textContent.replace(/^Build\s*/,''),assertSession:check,
    readDocument:async path=>{check();if(!path.startsWith('schools/'+selected.schoolId+'/')&&path!=='schools/'+selected.schoolId)throw Error('School scope');const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null},
@@ -633,16 +631,16 @@ $('systemTestRun').onclick=async()=>{
    readCount:async(name,filters,cap)=>{check();const query=scopedQuery(name,filters,cap);return (await api.getCountFromServer(query)).data().count},
    routeAvailable:name=>{const url=new URL('./'+name+'.html',location.href);url.searchParams.set('schoolId',selected.schoolId);return NATIVE_ROUTES.has(url.pathname)&&!!workspaceLinkForURL(url,selected)}
   });
-  check();systemTestReport=result;
+  check();systemTestReport=systemTestReportText(result);
   for(const row of result.rows)appendDiagnosticRow($('systemTestResult'),row);
   $('systemTestStatus').textContent=(result.finalAdminVerified?'Read-only परीक्षण सम्पन्न।':'परीक्षण रोकियो।')+' Server requests: '+result.serverRequests+'। Production प्रमाणित होइन।';
   $('systemTestDownload').disabled=false;
- }catch{$('systemTestStatus').textContent=current()?'परीक्षण असफल वा सत्र उपलब्ध छैन। पुनः Login जाँच्नुहोस्।':'';}
+ }catch{if(current())$('systemTestStatus').textContent='परीक्षण असफल वा सत्र उपलब्ध छैन। पुनः Login जाँच्नुहोस्।';}
  finally{if(request===systemTestRequest){systemTestRunning=false;$('systemTestRun').disabled=false}}
 };
 $('systemTestDownload').onclick=()=>{
  if(!systemTestReport||verified?.role!=='school_admin'||auth?.currentUser?.uid!==verified.uid)return;
- const url=URL.createObjectURL(new Blob([systemTestReportText(systemTestReport)],{type:'application/json'}));
+ const url=URL.createObjectURL(new Blob([systemTestReport],{type:'application/json'}));
  const a=document.createElement('a');a.href=url;a.download='V47-System-Test.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 
@@ -654,6 +652,7 @@ $('roleAcceptanceRun').onclick=async()=>{
  const check=()=>{if(!current()||Date.now()-lastActivity>=MAX_IDLE_MS)throw Error('Diagnostic session changed')};
  $('roleAcceptanceStatus').textContent='Read-only भूमिका परीक्षण हुँदैछ…';
  try{
+  check();const {runRoleAcceptance}=await import('./role-acceptance-test.mjs');check();
   const report=await runRoleAcceptance({schoolId:selected.schoolId,uid:selected.uid,role:selected.role,build:$('portalBuild').textContent.replace(/^Build\s*/,''),assertSession:check,
    readDocument:async path=>{check();if(path!=='schools/'+selected.schoolId&&path!=='schools/'+selected.schoolId+'/members/'+selected.uid)throw Error('School scope');const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null},
    readDuties:()=>readTeacherDashboardDuties({db,api,schoolId:selected.schoolId,uid:selected.uid,assertSession:check}),
@@ -959,6 +958,7 @@ $('progressLoad').onclick=async()=>{
  $('progressLoad').disabled=true;clearAttendanceSummary();$('markProgressRows').replaceChildren();$('attendanceProgressRows').replaceChildren();$('progressStatus').textContent='अभिलेख जाँच हुँदैछ…';
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');check();
+  const {loadDashboardWork}=await import('./dashboard-work-progress.mjs');check();
   const result=await loadDashboardWork({schoolId:selected.schoolId,uid:selected.uid,role:selected.role,classId,term,date,assertSession:check,readDocument,
    list:async(name,filters,cap)=>{check();const q=api.query(api.collection(db,'schools',selected.schoolId,name),...filters.map(([k,v])=>api.where(k,'==',v)),api.limit(cap+1));const snap=await api.getDocsFromServer(q);check();if(snap.size>cap)throw Error('Inventory cap');return snap.docs.map(d=>({...d.data(),id:d.id}));}});
   check();
