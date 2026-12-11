@@ -12,6 +12,7 @@ import {buildMobileAttendanceCompareSource,buildMobileAttendanceFillSource} from
 import {buildMobileMarkReviewSource} from '../mobile-mark-review.mjs';
 import {buildOfficialMarksLayoutSource,buildOfficialMarksScrollSource,buildOwnOfficialScrollSource,buildAutoOfficialScrollSource} from '../mobile-official-layout.mjs';
 import {buildMobileManualEditSource} from '../build-mobile-manual-edit.mjs';
+import {buildPortalMobileLayoutSource} from '../portal-mobile-layout.mjs';
 import {buildMobileExcelSource} from '../build-mobile-excel.mjs';
 import {allowSelectedYear,buildMobileSavedProviderSource} from '../build-mobile-selected-year.mjs';
 const nativeCurrentForm=s=>allowSelectedYear(s).replace('observation.loadConfirmed!==true&&!(allowSnapshot','observation.loadConfirmed!==true&&observation.currentFormConfirmed!==true&&!(allowSnapshot');
@@ -31,6 +32,7 @@ if(phase==='configure'){
  for(const name of ['ConnectorBrowser.java','SmssIemisBrowserPlugin.java','IemisBrowserActivity.java','AsyncPageCall.java','MobileMarkGrid.java','MobileExcelFiles.java'])copyFileSync(resolve(here,'../mobile-iemis-connector/android',name),resolve(dir,name));
  const assets=resolve(base,'assets');
  mkdirSync(assets,{recursive:true});
+ writeFileSync(resolve(assets,'smss-portal-mobile-layout.js'),buildPortalMobileLayoutSource()+'\n');
  copyFileSync(resolve(here,'../node_modules/exceljs/dist/exceljs.min.js'),resolve(assets,'smss-exceljs.js'));
  copyFileSync(resolve(here,'../iemis-importer/transfer.js'),resolve(assets,'smss-excel-transfer.js'));
  writeFileSync(resolve(assets,'smss-excel-codec.js'),'globalThis.SMSSExcel='+buildMobileExcelSource()+';\n');
