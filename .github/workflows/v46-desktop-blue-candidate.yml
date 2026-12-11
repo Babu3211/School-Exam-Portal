@@ -1,8 +1,8 @@
-name: V46 Windows blue workspace 1.0.8 (unsigned, no deployment)
+name: V46 Windows manual marks and blue workspace 1.0.9 (unsigned, no deployment)
 on:
   push:
     branches: [feat/v46-windows-blue-workspace]
-    paths: ['desktop-app/shell.css','desktop-app/shell.html','desktop-app/shell.js','desktop-app/test-read-display.mjs','desktop-app/package.json','.github/workflows/v46-desktop-blue-candidate.yml']
+    paths: ['desktop-app/shell.css','desktop-app/shell.html','desktop-app/shell.js','desktop-app/main.cjs','desktop-app/preload.cjs','desktop-app/excel-workspace.cjs','desktop-app/test-excel-workspace.mjs','desktop-app/test-read-display.mjs','desktop-app/package.json','.github/workflows/v46-desktop-blue-candidate.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,14 +22,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify exact approved desktop baseline and UI-only changes
+      - name: Verify exact approved desktop baseline and desktop-only changes
         shell: bash
         run: |
           base=97af1c674760fbfe3117d5d0ec12f0c9f1575a23
           git merge-base --is-ancestor "$base" HEAD
           git diff --name-only "$base" HEAD | tee changed.txt
-          if grep -Ev '^(desktop-app/(shell\.css|shell\.html|shell\.js|test-read-display\.mjs|package\.json)$|\.github/workflows/v46-desktop-blue-candidate\.yml$)' changed.txt; then exit 1; fi
-          node -e "const fs=require('fs'); const p=require('./desktop-app/package.json'); if(p.version!=='1.0.8'||!fs.readFileSync('desktop-app/shell.html','utf8').includes('v1.0.8')) process.exit(1)"
+          if grep -Ev '^(desktop-app/(shell\.css|shell\.html|shell\.js|main\.cjs|preload\.cjs|excel-workspace\.cjs|test-excel-workspace\.mjs|test-read-display\.mjs|package\.json)$|\.github/workflows/v46-desktop-blue-candidate\.yml$)' changed.txt; then exit 1; fi
+          node -e "const fs=require('fs'); const p=require('./desktop-app/package.json'); if(p.version!=='1.0.9'||!fs.readFileSync('desktop-app/shell.html','utf8').includes('v1.0.9')) process.exit(1)"
       - name: Existing fictional IEMIS reader and reviewed marks tests
         shell: bash
         run: |
@@ -70,16 +70,16 @@ jobs:
           node test-excel-workspace.mjs
           node build-icon.cjs
           npm run dist
-          test -s dist/SMSS-Exam-Portal-Desktop-1.0.8-x64.exe
+          test -s dist/SMSS-Exam-Portal-Desktop-1.0.9-x64.exe
           cd dist
-          sha256sum SMSS-Exam-Portal-Desktop-1.0.8-x64.exe > SHA256SUMS.txt
+          sha256sum SMSS-Exam-Portal-Desktop-1.0.9-x64.exe > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: SMSS-Exam-Portal-Desktop-1.0.8-Windows-x64-Unsigned
+          name: SMSS-Exam-Portal-Desktop-1.0.9-Windows-x64-Unsigned
           path: |
-            desktop-app/dist/SMSS-Exam-Portal-Desktop-1.0.8-x64.exe
+            desktop-app/dist/SMSS-Exam-Portal-Desktop-1.0.9-x64.exe
             desktop-app/dist/SHA256SUMS.txt
           retention-days: 7
           if-no-files-found: error
       - shell: bash
-        run: echo 'Version 1.0.8 unsigned UI-only candidate. No deployment or school-data write. Physical Windows visual and upgrade acceptance remain separate gates.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'Version 1.0.9 unsigned desktop manual entry candidate. No deployment or school-data write. Physical Windows visual and upgrade acceptance remain separate gates.' >> "$GITHUB_STEP_SUMMARY"
