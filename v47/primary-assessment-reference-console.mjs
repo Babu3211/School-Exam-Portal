@@ -95,16 +95,22 @@ function clearTeacherModel(){
  $('teacherDate').disabled=true;
 }
 $('teacherGrade').onchange=()=>{if(allowClassEntryChange())resetTeacherWorksheet()};
-$('teacherSubject').onchange=()=>{if(!allowClassEntryChange())return;clearTeacherModel();$('teacherOpenWorksheet').disabled=!$('teacherSubject').value};
+function updateTeacherSubjectAvailability(){
+ const selected=$('teacherSubject').selectedOptions[0],ready=selected?.dataset.sourceReady==='true';
+ $('teacherOpenWorksheet').disabled=!ready;
+ $('teacherWorksheetStatus').textContent=selected&&!ready?'यस विषयको प्रमाणित मूल्याङ्कन स्रोत उपलब्ध छैन। Subject Settings मा विषय सुरक्षित छ।':selected?'विषय छानेर Open Worksheet थिच्नुहोस्।':'यस कक्षामा तोकिएका सक्रिय विषय छैनन्।';
+}
+$('teacherSubject').onchange=()=>{if(!allowClassEntryChange())return;clearTeacherModel();updateTeacherSubjectAvailability()};
 $('teacherLoadSubjects').onclick=async()=>{
  if(!allowClassEntryChange())return;
  resetTeacherWorksheet();const request=teacherEpoch,member=actor,grade=$('teacherGrade').value;
  const check=()=>{if(request!==teacherEpoch||actor!==member||!member||auth.currentUser?.uid!==member.uid||$('teacherGrade').value!==grade)throw Error('Worksheet selection changed')};
  try{await verify();check();
- const list=await loadAssignedPrimarySubjects({db,api,actor:member,schoolId:member.schoolId,grade,catalogue,assertCurrent:check});
- check();$('teacherSubject').replaceChildren(...list.map(s=>new Option(s.name,s.id)));
- $('teacherSubject').disabled=!list.length;$('teacherOpenWorksheet').disabled=!list.length;
- $('teacherWorksheetStatus').textContent=list.length+' प्रमाणित विषय उपलब्ध छन्।';
+ const list=await loadAssignedPrimarySubjects({db,api,actor:member,schoolId:member.schoolId,grade,catalogue,assertCurrent:check,includeUnavailable:true});
+ check();$('teacherSubject').replaceChildren(...list.map(s=>{const o=new Option(s.name+(s.sourceReady?'':' — स्रोत बाँकी'),s.id);o.dataset.sourceReady=String(s.sourceReady);return o}));
+ $('teacherSubject').disabled=!list.length;
+ const firstReady=list.find(s=>s.sourceReady);if(firstReady)$('teacherSubject').value=firstReady.id;
+ updateTeacherSubjectAvailability();
  }catch(e){if(request===teacherEpoch)$('teacherWorksheetStatus').textContent='विषय खोल्न सकिएन: '+neError(e)}
 };
 async function renderTeacherDraft(){
@@ -236,7 +242,7 @@ $('teacherStudent').onchange=changeWorksheet;$('teacherTheme').onchange=changeWo
 const beforeUnload=event=>{if(active()&&classEntry.hasUnsaved()){event.preventDefault();event.returnValue='';}};
 window.addEventListener('beforeunload',beforeUnload);
 $('teacherOpenWorksheet').onclick=async()=>{
- if(!allowClassEntryChange())return;
+ if(!allowClassEntryChange()||$('teacherSubject').selectedOptions[0]?.dataset.sourceReady!=='true')return;
  clearTeacherModel();const request=teacherEpoch,member=actor,grade=$('teacherGrade').value,subjectId=$('teacherSubject').value;
  const check=()=>{if(request!==teacherEpoch||actor!==member||!member||auth.currentUser?.uid!==member.uid||$('teacherGrade').value!==grade||$('teacherSubject').value!==subjectId)throw Error('Worksheet selection changed')};
  try{await verify();check();const result=await loadPrimaryTeacherWorksheet({db,api,actor:member,schoolId:member.schoolId,grade,subjectId,catalogue,assertCurrent:check});check();worksheet=result;
@@ -308,7 +314,7 @@ $('adminDraftLoad').onclick=async()=>{
  try{await verify();check();const [subjects,teachers]=await Promise.all([readSchoolSubjectCatalog({db,api,actor:member,schoolId:member.schoolId,schoolClass:grade,assertCurrent:check}),api.getDocsFromServer(api.query(api.collection(db,'schools',member.schoolId,'members'),api.where('role','==','teacher'),api.where('active','==',true),api.limit(101)))]);check();
  if(teachers.docs.length>100||teachers.docs.some(d=>d.data().schoolId!==member.schoolId||d.data().uid!==d.id||d.data().role!=='teacher'||d.data().active!==true))throw Error('Teacher list invalid');
  $('adminDraftTeacher').replaceChildren(...teachers.docs.map(d=>new Option(d.id,d.id)));
- $('adminDraftSubject').replaceChildren(...subjects.filter(s=>s.active===true&&primarySubjectKey(s.name)).map(s=>new Option(s.name,s.id)));
+ $('adminDraftSubject').replaceChildren(...subjects.filter(s=>s.active===true).map(s=>new Option(s.name,s.id)));
  $('adminDraftStatus').textContent='शिक्षक र विषय छानेर Open Review थिच्नुहोस्।';
  }catch(e){if(request===adminReviewEpoch)$('adminDraftStatus').textContent=neError(e)}
 };

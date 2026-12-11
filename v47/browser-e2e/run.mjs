@@ -755,6 +755,31 @@ try{
    await wait(page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Draft Revision 1 सुरक्षित'));
    assert.equal(await page.locator('#teacherDraftRows input[data-component="got"]').inputValue(),'18');
    assert.deepEqual(errors,[]);
+   // Registered custom subjects are visible without pretending an assessment source exists.
+   const dynamicSubjects=['cdc_custom_assigned','cdc_custom_unassigned','cdc_custom_inactive'];
+   const dynamicDuty=root+'/teacher_assignments/'+[sid,teacherUid,'1',dynamicSubjects[0]].join(':');
+   try{
+    for(const id of dynamicSubjects)await db.doc(root+'/subjects/'+id).set({schoolId:sid,class:'1',name:'School Custom '+id,active:id!==dynamicSubjects[2]});
+    await db.doc(dynamicDuty).set({uid:teacherUid,schoolId:sid,classId:'1',subjectId:dynamicSubjects[0],active:true});
+    await page.goto(origin+'/primary-assessment.html?schoolId='+sid);
+    await wait(page,()=>!document.getElementById('teacherWorksheet').hidden);
+    await page.locator('#teacherGrade').selectOption('1');
+    await page.locator('#teacherLoadSubjects').click();
+    await page.locator('#teacherSubject option[value="cdc_custom_assigned"]').waitFor({state:'attached'});
+    assert.equal(await page.locator('#teacherSubject option[value="cdc_custom_unassigned"]').count(),0);
+    assert.equal(await page.locator('#teacherSubject option[value="cdc_custom_inactive"]').count(),0);
+    await page.locator('#teacherSubject').selectOption(dynamicSubjects[0]);
+    assert.match(await page.locator('#teacherWorksheetStatus').textContent(),/प्रमाणित मूल्याङ्कन स्रोत उपलब्ध छैन/);
+    assert.equal(await page.locator('#teacherOpenWorksheet').isDisabled(),true);
+    assert.equal(await page.locator('#teacherSaveDraft').isDisabled(),true);
+    await page.locator('#teacherSubject').selectOption('math');
+    assert.equal(await page.locator('#teacherOpenWorksheet').isEnabled(),true);
+    assert.deepEqual(errors,[]);
+    console.log('PASS CDC browser registered custom subject visibility, missing-source guard and teacher assignment scope');
+   }finally{
+    await db.doc(dynamicDuty).delete();
+    for(const id of dynamicSubjects)await db.doc(root+'/subjects/'+id).delete();
+   }
    // Real assessment UI served from the actual V47 Hosting output.
    await page.goto(origin+'/primary-assessment.html?schoolId='+sid);
    await wait(page,()=>!document.getElementById('teacherWorksheet').hidden||document.getElementById('status').textContent.includes('पुनः खोल्नुहोस्'));

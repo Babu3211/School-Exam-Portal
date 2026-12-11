@@ -15,6 +15,7 @@ import {v46SocialThemeRows} from './primary-assessment-v46-social-text.mjs';
 import {v46ScienceThemeRows} from './primary-assessment-v46-science-text.mjs';
 import {v46MathThemeRows} from './primary-assessment-v46-math-text.mjs';
 import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
+import {readTeacherDashboardDuties} from './teacher-dashboard-duties.mjs';
 import {verifyTeacherSubjectAssignment} from './verified-teacher-subject-assignment.mjs';
 import {assessmentThemeReference} from './primary-assessment-reference.mjs';
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
@@ -46,34 +47,38 @@ export async function loadAssignedPrimarySubjects(args){
  const {check,verify}=scope(args);
  await verify();
  const subjects=await readSchoolSubjectCatalog({db,api,actor,schoolId,schoolClass:grade,assertCurrent:check});
+ const duties=args.includeUnavailable?await readTeacherDashboardDuties({db,api,schoolId,uid:actor.uid,assertSession:check}):null;
+ check();const assignedIds=duties?new Set(duties.filter(d=>d.classId===grade).map(d=>d.subjectId)):null;
  const out=[],eligible=[];
  for(const s of subjects){
   check();
-  if(s.active!==true)continue;
+  if(s.active!==true||assignedIds&&!assignedIds.has(s.id))continue;
   const key=primarySubjectKey(s.name);
-  if(!key)continue;
-  let ref;try{ref=assessmentThemeReference({catalogue,grade,subject:key})}catch{continue}
-  if(key!=='hamrodhunibeshi'&&!ref.rows.length)continue;
-  eligible.push({s,key});
+  let sourceReady=false;
+  if(key){try{const ref=assessmentThemeReference({catalogue,grade,subject:key});sourceReady=key==='hamrodhunibeshi'||ref.rows.length>0}catch{}}
+  if(!sourceReady&&!args.includeUnavailable)continue;
+  eligible.push({s,key,sourceReady});
  }
  // Fresh assignment lookups are independent. Bound simultaneous requests
  // and retain catalogue order, local curriculum checks and final verification.
  for(let offset=0;offset<eligible.length;offset+=4){
   check();
-  const batch=await Promise.all(eligible.slice(offset,offset+4).map(async ({s,key})=>{
+  const batch=await Promise.all(eligible.slice(offset,offset+4).map(async ({s,key,sourceReady})=>{
    check();
+   if(assignedIds)return {s,key,sourceReady};
    const id=schoolId+':'+actor.uid+':'+grade+':'+s.id;
    const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'teacher_assignments',id));check();
    if(!snap.exists())return null;
    const a=snap.data();
    if(a?.schoolId!==schoolId||a.uid!==actor.uid||a.classId!==grade||a.subjectId!==s.id)throw Error('Assignment identity mismatch');
-   return a.active===true?{s,key}:null;
+   return a.active===true?{s,key,sourceReady}:null;
   }));check();
   for(const item of batch){
    if(!item)continue;
-   const {s,key}=item;
-   if(key==='hamrodhunibeshi'&&!(await readLocalAssessmentSource({...args,subjectId:s.id})))continue;
-   check();out.push(Object.freeze({id:s.id,name:s.name,key}));
+   const {s,key}=item;let ready=item.sourceReady;
+   if(ready&&key==='hamrodhunibeshi')ready=!!(await readLocalAssessmentSource({...args,subjectId:s.id}));
+   check();if(!ready&&!args.includeUnavailable)continue;
+   out.push(Object.freeze({id:s.id,name:s.name,key,...(args.includeUnavailable?{sourceReady:ready}:{})}));
   }
  }
  await verify();check();return Object.freeze(out);
