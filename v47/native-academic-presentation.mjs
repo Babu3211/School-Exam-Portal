@@ -123,10 +123,10 @@ const listStyle=`@media screen{
  main :is(.tablewrap,.table-wrap,.table-scroll,.mobile-table-scroll,.teacher-table-scroll,.scroll,div[style*="overflow:auto"])>table :is(th,td){padding:10px;min-width:80px;overflow-wrap:normal;word-break:normal;font-size:13px}
  main :is(.tablewrap,.table-wrap,.table-scroll,.mobile-table-scroll,.teacher-table-scroll,.scroll,div[style*="overflow:auto"])>table th{background:#f7faff;color:#405c78;font-weight:700}
 }`;
-// Consistent action geometry, only in native academic screens. Do not
-// restyle report output, question papers, finance, or numeric entry fields.
+// Consistent action geometry, only in native academic screens. Screen-only button rules do not restyle printed reports, question papers,
+// finance, or numeric entry fields.
 export function academicButtonAlignmentStyle(route){
- if(!V46_DAILY_ROUTES.includes(route))return '';
+ if(!NATIVE_ACADEMIC_ROUTES.includes(route)||route==='question-paper')return '';
  return `@media screen{
  main{--academic-action-gap:8px;--academic-action-height:44px}
  main button:not(#financeRolePanel *):not([hidden]){box-sizing:border-box;min-height:var(--academic-action-height);max-width:100%;padding:8px 14px;line-height:1.35;font-size:14px;vertical-align:middle;border-radius:8px;white-space:normal;overflow-wrap:anywhere;align-content:center}
