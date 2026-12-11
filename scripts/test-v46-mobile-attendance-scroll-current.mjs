@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {execFileSync} from 'node:child_process';
+import {buildAutoOfficialScrollSource} from '../mobile-iemis-connector/mobile-official-layout.mjs';
+import {buildMobileAttendanceObserverSource} from '../mobile-iemis-connector/build-mobile-attendance-observer.mjs';
+import {buildReaderSource} from '../mobile-iemis-connector/build-reader.mjs';
+const browser=await chromium.launch({executablePath:execFileSync('which',['google-chrome'],{encoding:'utf8'}).trim(),args:['--no-sandbox']});
+try{
+ const page=await browser.newPage({viewport:{width:360,height:700},isMobile:true,hasTouch:true});
+ const html='<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}main{width:320px;overflow:hidden}td,th{min-width:100px}td{height:38px}</style><input disabled value="999990001 | Fictional School"><select id="ddlYear"><option>2083</option></select><select id="ddlClass"><option>6</option><option>7</option></select><select id="ddlSections"><option>All</option></select><select id="ddlMonth"><option>All</option></select><button id="load">Load</button><button id="save">Save</button><main><table><thead><tr><th>S.N</th><th>Student Name</th><th>ID</th><th>Baisakh Attendance</th><th>Jestha Attendance</th><th>Day Meal Attendance</th></tr></thead><tbody>'+Array.from({length:24},(_,i)=>'<tr><td>'+(i+1)+'</td><td>Fictional Student '+(i+1)+'</td><td>'+(10000+i)+'</td><td><input type="number" max="31" value="12"></td><td><input type="number" max="31" value="15"></td><td><input type="number" max="31" value="8"></td></tr>').join('')+'</tbody></table></main><script>window.loads=0;window.saves=0;document.querySelector("#load").onclick=()=>loads++;document.querySelector("#save").onclick=()=>saves++;</script>';
+ await page.route('https://emis.cehrd.gov.np/**',r=>r.fulfill({contentType:'text/html',body:html}));
+ await page.goto('https://emis.cehrd.gov.np/student-records/student-attendance');
+ await page.locator('#load').click();
+ await page.evaluate(({layout,observer})=>{window.original=document.querySelector('tbody input');eval(layout)(document);window.obs=eval(observer)(true);},{layout:buildAutoOfficialScrollSource(),observer:buildMobileAttendanceObserverSource()});
+ await page.waitForFunction(()=>document.querySelector('table').style.overflowX==='scroll');
+ const reader=buildReaderSource().replace('observation.loadConfirmed!==true&&!(allowSnapshot','observation.loadConfirmed!==true&&observation.currentFormConfirmed!==true&&!(allowSnapshot');
+ const g=await page.evaluate(async reader=>{const p=await obs.verifyCurrentForm('999990001');if(p.loadConfirmed||!p.currentFormConfirmed)throw Error('False Load evidence');return eval(reader)(p);},reader);
+ assert.equal(g.mode,'attendance');assert.equal(g.context.nativeExamTerm,undefined);assert.equal(g.columns.length,2);
+ assert.ok(await page.evaluate(()=>document.querySelector('table').scrollWidth-document.querySelector('table').clientWidth>100));
+ const session=await page.context().newCDPSession(page),box=await page.locator('table').boundingBox(),y=Math.round(box.y+12);
+ await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:260,y}]});
+ for(const x of [220,180,140,100,60])await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y}]});
+ await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ await page.waitForFunction(()=>document.querySelector('table').scrollLeft>20);
+ assert.equal(await page.evaluate(()=>document.querySelector('tbody input')===original&&original.value==='12'&&loads===1&&saves===0),true);
+ await page.locator('#ddlClass').selectOption('7');
+ assert.equal(await page.evaluate(async()=>{try{await obs.verifyCurrentForm('999990001');return false;}catch(e){return e.message==='CURRENT_FORM_SCOPE';}}),true);
+ assert.equal(await page.evaluate(()=>{try{obs.observation();return false;}catch{return true;}}),true);
+ console.log('PASS month-only attendance table: current-form proof distinct from Load, horizontal touch swipe, no replaced inputs, no Save, changed class rejected (fictional)');
+}finally{await browser.close();}

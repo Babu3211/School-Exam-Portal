@@ -8,10 +8,11 @@ export function fitOfficialMarks(doc){
  const tables=[...doc.querySelectorAll('table')].filter(t=>{
   const heads=t.tHead?[...t.tHead.rows]:[...t.rows].slice(0,2);
   const headings=heads.flatMap(r=>[...r.cells]).map(h=>(h.innerText||h.textContent||'').trim()).join(' ');
-  return visible(t)&&/Student\s*Name/i.test(headings)&&/(?:Regd\.?\s*No\.?|Registration\s*(?:No\.?|Number)|Reg\.\s*No\.?)/i.test(headings);
+  const attendance=w.location.pathname.replace(/\/$/,'')==='/student-records/student-attendance';
+  return visible(t)&&/Student\s*Name/i.test(headings)&&(attendance?/\bID\b|Regd\.?\s*No\.?|Registration\s*(?:No\.?|Number)/i.test(headings)&&/attendance|present|हाजिरी|उपस्थित/i.test(headings):/(?:Regd\.?\s*No\.?|Registration\s*(?:No\.?|Number)|Reg\.\s*No\.?)/i.test(headings));
  });
  if(tables.length!==1)return null;
- const t=tables[0];let p=t.parentElement;
+ const t=tables[0],attendance=w.location.pathname.replace(/\/$/,'')==='/student-records/student-attendance',nameIndex=attendance?1:2;let p=t.parentElement;
  if(t.__smssOwnScroller)return {table:t,scroller:t,candidates:[t]};
  if(!p||p===doc.body||p===doc.documentElement)return null;
  const put=(e,k,v)=>{if(e.style.getPropertyValue(k)!==v||e.style.getPropertyPriority(k)!=='important')e.style.setProperty(k,v,'important');};
@@ -42,9 +43,9 @@ export function fitOfficialMarks(doc){
   // IEMIS Mark Entry: selection, S.N., Name, Registration, Symbol, then marks.
   for(const [i,c] of [...tr.cells].entries()){
    if(c.colSpan!==1)continue;
-   put(c,'white-space',i===2?'normal':'nowrap');
-   if(i===2){put(c,'min-width','136px');put(c,'max-width','180px');}
-   if(i>=5){
+   put(c,'white-space',i===nameIndex?'normal':'nowrap');
+   if(i===nameIndex){put(c,'min-width','136px');put(c,'max-width','180px');}
+   if(i>=(attendance?3:5)){
     put(c,'min-width','76px');
     for(const input of c.querySelectorAll('input:not([type=checkbox]):not([type=hidden]):not([type=password])')){
      put(input,'min-width','64px');put(input,'font-size','16px');put(input,'min-height','32px');
@@ -78,7 +79,7 @@ export function buildOfficialMarksScrollSource(){return '(function(doc,direction
  // synthetic Load, or input changes. Opt in when the site's wrapper clips.
 export function ownOfficialTableScroll(doc){
  const r=fitOfficialMarks(doc);if(!r)return null;
- const t=r.table,w=doc.defaultView,viewport=doc.documentElement.clientWidth||w.innerWidth||320;
+ const t=r.table,w=doc.defaultView,nameIndex=w.location.pathname.replace(/\/$/,'')==='/student-records/student-attendance'?1:2,viewport=doc.documentElement.clientWidth||w.innerWidth||320;
  if(!t.__smssOwnScroller)Object.defineProperty(t,'__smssOwnScroller',{value:true,configurable:true});
  const rect=t.parentElement.getBoundingClientRect();
  const width=Math.max(100,Math.floor(Math.min(viewport,rect.width||viewport,viewport-Math.max(0,rect.left||0))));
@@ -87,7 +88,7 @@ export function ownOfficialTableScroll(doc){
  // The anonymous inner table must be wider than the viewport. Keep all original
  // row/colspans and control identities. Remove site sticky offsets in this mode.
  for(const tr of t.rows)for(const [i,c] of [...tr.cells].entries()){
-  if(c.colSpan===1){put(c,'min-width',i===2?'136px':i===3?'144px':'76px');put(c,'white-space',i===2?'normal':'nowrap');}
+  if(c.colSpan===1){put(c,'min-width',i===nameIndex?'136px':i===nameIndex+1?'144px':'76px');put(c,'white-space',i===nameIndex?'normal':'nowrap');}
   if(/sticky|fixed/.test(w.getComputedStyle(c).position)){put(c,'position','static');put(c,'left','auto');put(c,'right','auto');}
  }
  if(!t.__smssOwnTouch){

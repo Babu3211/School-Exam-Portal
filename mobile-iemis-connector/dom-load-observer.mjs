@@ -7,10 +7,10 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
  const w=doc.defaultView,origin='https://emis.cehrd.gov.np';
  let pending=null,confirmed=null,closed=false;
  const flexible=options.formFirst===true;
- let loaded=null,subjectChange=null,nativeLoad=null,nativeSubject=null;
+ let loaded=null,subjectChange=null,nativeLoad=null,nativeSubject=null,attested=null,scopeDirty=false;
  const fail=code=>{throw Error(code);};
  const visible=e=>!!e?.getBoundingClientRect().height;
- const clear=()=>{pending=confirmed=loaded=subjectChange=null;};
+ const clear=()=>{pending=confirmed=loaded=subjectChange=attested=null;};
  const context=()=>{
   if(closed||w.location.origin!==origin||w.top!==w||[...doc.querySelectorAll('input[type=password]')].some(visible))throw Error('Official authenticated form required');
   const mode=readMode();
@@ -51,7 +51,7 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
  const rememberSubject=el=>{
   const now=current(),base=loaded||pending;
   if(base&&same(now,base)&&(loaded||loadFinished(now))){
-   loaded=now;confirmed=null;subjectChange={...now,control:el};return true;
+   loaded=now;pending=null;confirmed=null;attested=null;subjectChange={...now,control:el};return true;
   }
   return false;
  };
@@ -69,6 +69,7 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   if(flexible&&nativeLoad===b&&!e.isTrusted)return;
   clear();
   if(!e.isTrusted||!visible(b)||b.disabled)return;
+  scopeDirty=false;
   try{if(loadButton().length===1)pending={...current(),button:b,busySeen:false,started:Date.now()};}catch{clear();}
  };
  // Any user edit, navigation, selection change, or new grid after confirmation
@@ -83,7 +84,14 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   if(flexible&&nativeSubject===e.target&&pending&&!confirmed){try{if(same(current(),pending))return;}catch{}clear();return;}
   if(flexible&&e.isTrusted&&subjectChange?.control===e.target)return;
   if(flexible&&e.isTrusted&&isSubject(e.target)){try{if(rememberSubject(e.target))return;}catch{}clear();return;}
-  if(flexible&&!e.isTrusted&&pending&&!confirmed){try{if(same(current(),pending))return;}catch{}}
+  // Scope selection must invalidate proof even when a framework dispatches
+  // input/change synthetically (including accessibility and automated UI).
+  if(flexible&&e.target?.matches?.('select')){
+   const base=attested||confirmed||loaded||pending;
+   try{if(base&&same(current(),base)&&!e.isTrusted)return;}catch{}
+   scopeDirty=true;clear();return;
+  }
+  if(flexible&&!e.isTrusted&&!confirmed){try{if(same(current(),loaded||pending))return;}catch{}}
   clear();
  };
  // A mobile framework can temporarily unmount the selectors while an
@@ -100,7 +108,10 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   try{
    const now=current();
    if(confirmed&&(!same(now,confirmed)||changed(now.grid,confirmed.grid)))clear();
-   if(pending&&!same(now,pending)||loaded&&!same(now,loaded))clear();
+   if(pending&&!same(now,pending)||loaded&&!same(now,loaded)){scopeDirty=true;clear();return;}
+   if(flexible&&pending&&pending.busySeen&&loadFinished(now)&&now.grid.table&&now.grid.rows.length&&loadButton().length===1&&!loadButton()[0].disabled){loaded=now;pending=null;}
+   if(attested&&!same(now,attested)){scopeDirty=true;clear();return;}
+   if(attested&&changed(now.grid,attested.grid))clear();
   }catch{if(!transientLoad())clear();}
  };
  const observer=new w.MutationObserver(onMutations);
@@ -119,7 +130,7 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   if(buttons.length!==1||buttons[0].disabled)fail('LOAD_IN_PROGRESS');
   const before=current();
   if(before.mode!=='marks'||JSON.parse(before.scope).schoolCode!==school)fail('FORM_SCOPE');
-  clear();pending={...before,button:buttons[0],busySeen:false,started:Date.now()};nativeLoad=buttons[0];
+  clear();scopeDirty=false;pending={...before,button:buttons[0],busySeen:false,started:Date.now()};nativeLoad=buttons[0];
   try{nativeLoad.click();}catch(e){clear();throw e;}finally{nativeLoad=null;}
   return true;
  }
@@ -150,7 +161,7 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
  function visibleSnapshot(school){
   if(!flexible)fail('SNAPSHOT_UNAVAILABLE');
   const now=current(),buttons=loadButton(),c=JSON.parse(now.scope);
-  if(now.mode!=='marks'||c.schoolCode!==school||!now.grid.rows.length||buttons.length!==1||buttons[0].disabled)fail('SNAPSHOT_SCOPE');
+  if(!['marks','attendance'].includes(now.mode)||c.schoolCode!==school||!now.grid.rows.length||buttons.length!==1||buttons[0].disabled)fail('SNAPSHOT_SCOPE');
   return {snapshotOnly:true,route:now.route,context:c};
  }
  // Do not confirm an identity-only or half-rendered Marks table before
@@ -162,6 +173,7 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
    if(!now.grid.table||!now.grid.rows.length)fail('GRID_NOT_READY');
    if(buttons.length!==1||buttons[0].disabled)fail('LOAD_IN_PROGRESS');
    if(flexible&&confirmed&&same(now,confirmed)&&!changed(now.grid,confirmed.grid))return {loadConfirmed:true,route:now.route,context:JSON.parse(now.scope)};
+   if(flexible&&attested&&same(now,attested)&&!changed(now.grid,attested.grid))return {currentFormConfirmed:true,route:now.route,context:JSON.parse(now.scope)};
    if(pending&&!pendingFresh())clear();
    if(!pending&&!loaded)fail('LOAD_NOT_OBSERVED');
    const base=loaded||pending;
@@ -172,9 +184,23 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
    return {loadConfirmed:true,route:now.route,context:JSON.parse(now.scope)};
   }catch(e){if(!flexible||!['GRID_NOT_READY','LOAD_IN_PROGRESS','SUBJECT_GRID_NOT_READY','LOAD_GRID_UNCHANGED'].includes(e.message))clear();throw e;}
  }
+ // Explicit native operator attestation, distinct from observed Load. A
+ // snapshot never becomes loadConfirmed. Compare the exact document/grid
+ // twice, with no observed scope changes or pending Load, before attesting.
+ async function verifyCurrentForm(school,isCurrent=()=>true){
+  if(pending&&!pendingFresh())clear();
+  if(!flexible||closed||scopeDirty||pending||!isCurrent())fail('CURRENT_FORM_SCOPE');
+  const first=visibleSnapshot(school),a=current();
+  if(doc.readyState==='loading')fail('GRID_NOT_READY');
+  await new Promise(r=>w.setTimeout(r,350));
+  const second=visibleSnapshot(school),b=current();
+  if(closed||scopeDirty||pending||!isCurrent()||!same(a,b)||changed(a.grid,b.grid)||JSON.stringify(first)!==JSON.stringify(second))fail('CURRENT_FORM_CHANGED');
+  confirmed=null;attested=b;return {currentFormConfirmed:true,route:b.route,context:JSON.parse(b.scope)};
+ }
  function observation(){
   try{
    const now=current();
+   if(attested&&same(now,attested)&&!changed(now.grid,attested.grid)&&!scopeDirty)return {currentFormConfirmed:true,route:now.route,context:JSON.parse(now.scope)};
    if(!confirmed||!same(now,confirmed)||changed(now.grid,confirmed.grid))throw Error('Fresh native Load not observed');
    return {loadConfirmed:true,route:now.route,context:JSON.parse(now.scope)};
   }catch(e){clear();throw e;}
@@ -189,5 +215,5 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   w.removeEventListener('hashchange',clear);
   w.removeEventListener('popstate',clear);
  }
- return Object.freeze({confirm,observation,dispose,beginNativeLoad,visibleSnapshot,restoreNativeSubjects,marksPreflight});
+ return Object.freeze({confirm,observation,dispose,beginNativeLoad,visibleSnapshot,restoreNativeSubjects,marksPreflight,verifyCurrentForm});
 }

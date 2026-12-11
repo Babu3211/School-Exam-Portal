@@ -14,6 +14,7 @@ import {buildOfficialMarksLayoutSource,buildOfficialMarksScrollSource,buildOwnOf
 import {buildMobileManualEditSource} from '../build-mobile-manual-edit.mjs';
 import {buildMobileExcelSource} from '../build-mobile-excel.mjs';
 import {allowSelectedYear,buildMobileSavedProviderSource} from '../build-mobile-selected-year.mjs';
+const nativeCurrentForm=s=>allowSelectedYear(s).replace('observation.loadConfirmed!==true&&!(allowSnapshot','observation.loadConfirmed!==true&&observation.currentFormConfirmed!==true&&!(allowSnapshot');
 const phase=process.argv[2];
 const here=process.cwd();
 const configPath=resolve(here,'capacitor.config.json');
@@ -34,19 +35,19 @@ if(phase==='configure'){
  copyFileSync(resolve(here,'../iemis-importer/transfer.js'),resolve(assets,'smss-excel-transfer.js'));
  writeFileSync(resolve(assets,'smss-excel-codec.js'),'globalThis.SMSSExcel='+buildMobileExcelSource()+';\n');
 
- writeFileSync(resolve(assets,'smss-iemis-reader.js'),allowSelectedYear(buildReaderSource())+'\n');
+ writeFileSync(resolve(assets,'smss-iemis-reader.js'),nativeCurrentForm(buildReaderSource())+'\n');
  writeFileSync(resolve(assets,'smss-iemis-observer.js'),buildMarkObserverSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-attendance-observer.js'),allowSelectedYear(buildMobileAttendanceObserverSource())+'\n');
  writeFileSync(resolve(assets,'smss-iemis-attendance-compare.js'),buildMobileAttendanceCompareSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-attendance-fill.js'),allowSelectedYear(buildMobileAttendanceFillSource())+'\n');
- writeFileSync(resolve(assets,'smss-iemis-attendance-writer.js'),allowSelectedYear(buildMobileAttendanceWriterSource().replace('const manual=false;',"const manual=h.sourceKind==='excel';"))+'\n');
+ writeFileSync(resolve(assets,'smss-iemis-attendance-writer.js'),nativeCurrentForm(buildMobileAttendanceWriterSource().replace('const manual=false;',"const manual=h.sourceKind==='excel';"))+'\n');
  writeFileSync(resolve(assets,'smss-iemis-mark-review.js'),allowSelectedYear(buildMobileMarkReviewSource())+'\n');
  writeFileSync(resolve(assets,'smss-iemis-official-layout.js'),buildOfficialMarksLayoutSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-official-scroll.js'),buildOfficialMarksScrollSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-own-scroll.js'),buildOwnOfficialScrollSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-auto-scroll.js'),buildAutoOfficialScrollSource()+'\n');
- writeFileSync(resolve(assets,'smss-iemis-manual-edit.js'),allowSelectedYear(buildMobileManualEditSource())+'\n');
- writeFileSync(resolve(assets,'smss-iemis-writer.js'),allowSelectedYear(buildMobileWriterSource())+'\n');
+ writeFileSync(resolve(assets,'smss-iemis-manual-edit.js'),nativeCurrentForm(buildMobileManualEditSource())+'\n');
+ writeFileSync(resolve(assets,'smss-iemis-writer.js'),nativeCurrentForm(buildMobileWriterSource())+'\n');
  writeFileSync(resolve(assets,'smss-iemis-saved-provider.js'),buildMobileSavedProviderSource()+'\n');
  let refresh=buildMobileRefreshSource().replace("subject=''){","subject='',grid=null){").replace('const check=async()=>{','const provider=('+buildMobileSavedProviderSource()+')(grid,handoff.request.context.year);const check=async()=>{').replace('await globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__()','await provider.session()').replace("s.year!=='2083'","s.year!==handoff.request.context.year").replace('r=>globalThis.__SMSS_IEMIS_READ_SAVED_V1__(r)','r=>provider.readSaved(r)');
  writeFileSync(resolve(assets,'smss-iemis-refresh.js'),refresh+'\n');
