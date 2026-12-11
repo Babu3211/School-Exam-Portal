@@ -2663,8 +2663,18 @@ try{
       assert.equal(await view.locator('#nativeAcademicPresentation').count(),1);
       assert.equal(await view.locator('#load').isVisible(),true);
       assert.equal(await view.locator('#historicalReference').isVisible(),false);
-      assert.equal(await view.locator('#reportSource').isVisible(),true);
-      assert.equal(await view.locator('.report-filters select:visible').count(),3);
+      assert.equal(await view.locator('#reportSource').isVisible(),false);
+      assert.equal(await view.locator('.report-filters select:visible').count(),2);
+      assert.equal(await view.locator('#reportCurrentSource').getAttribute('aria-pressed'),'true');
+      assert.equal(await view.locator('#cancel').isVisible(),false);
+      assert.equal(await view.locator('#progress').textContent(),'');
+      assert.equal(await view.locator('#message').textContent(),'');
+      await view.locator('#reportSavedSource').click();
+      assert.equal(await view.locator('#reportSource').inputValue(),'legacy');
+      assert.equal(await view.locator('#reportSavedSource').getAttribute('aria-pressed'),'true');
+      await view.locator('#reportCurrentSource').click();
+      assert.equal(await view.locator('#reportCurrentSource').getAttribute('aria-pressed'),'true');
+      assert.equal(await view.locator('#ledgerArea').isVisible(),false);
       assert.equal(await view.locator('.report-compact-notice').isVisible(),true);
       assert.equal(await view.locator('.report-tabs a[aria-current="page"]').getAttribute('href'),'./'+route+'.html');
       assert.equal(await view.locator('#schoolClass').isVisible(),true);
@@ -2677,12 +2687,12 @@ try{
         await page.setViewportSize({width,height:812});
         const layout=await view.evaluate(el=>{
          const r=el.shadowRoot,rect=e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,right:b.right}},$=id=>r.getElementById(id);
-         return {tabs:[...r.querySelectorAll('.report-tabs a')].map(rect),actions:[$('load'),$('cancel')].map(rect),filters:[$('schoolClass'),$('term')].map(rect),source:rect($('reportSource')),scope:rect($('reportArea')),pageFits:document.documentElement.scrollWidth<=innerWidth+2};
+         return {tabs:[...r.querySelectorAll('.report-tabs a')].map(rect),actions:[$('reportCurrentSource'),$('reportSavedSource')].map(rect),filters:[$('schoolClass'),$('term')].map(rect),source:rect($('reportSource')),load:rect($('load')),cancel:rect($('cancel')),scope:rect($('reportArea')),pageFits:document.documentElement.scrollWidth<=innerWidth+2};
         });
         const pair=(a,b)=>Math.abs(a.y-b.y)<2&&Math.abs(a.w-b.w)<2&&Math.abs(a.h-b.h)<2&&b.x-a.right>=6;
         assert.ok(pair(...layout.tabs.slice(0,2))&&pair(...layout.tabs.slice(2))&&pair(...layout.actions),route+' '+width+' '+JSON.stringify(layout));
         assert.ok(layout.tabs.concat(layout.actions).every(b=>b.h>=44&&b.right<=width+1),route+' touch targets '+width);
-        assert.ok(pair(...layout.filters)&&layout.source.right<=layout.scope.right+1&&layout.pageFits,route+' filters '+width+' '+JSON.stringify(layout));
+        assert.ok(pair(...layout.filters)&&layout.source.w===0&&layout.cancel.w===0&&layout.load.h>=44&&layout.load.right<=layout.scope.right+1&&layout.pageFits,route+' filters '+width+' '+JSON.stringify(layout));
        }
       }finally{if(reportViewport)await page.setViewportSize(reportViewport)}
       console.log('PASS aligned phone report tabs/actions and class/term/source filters 320/375/390/430: '+route+' '+role);
@@ -2698,9 +2708,10 @@ try{
       if(route==='mark-entry-ledger'){
        await view.locator('#schoolClass').selectOption('1');
        await view.locator('#term').selectOption('1st');
-       await view.locator('button.academic-action-button').filter({hasText:'Original exam / additional report options'}).click();
+       await view.locator('button.academic-action-button').filter({hasText:'More Options'}).click();
        assert.equal(await view.locator('#historicalReference').isVisible(),true);
-       await view.locator('#reportSource').selectOption('legacy');
+       assert.equal(await view.locator('#reportSource').isVisible(),true);
+       await view.locator('#reportSavedSource').click();
        assert.equal(await view.locator('#partialHistorical').isEnabled(),true);
        await view.locator('#partialHistorical').check();
        await view.locator('#load').click();
@@ -3274,7 +3285,7 @@ try{
     assert.equal((await ask(session.page,request)).ok,false,'No transfer before an explicit saved-report load');
     await native.locator('#schoolClass').selectOption('1');
     await native.locator('#term').selectOption('final');
-    await native.locator('button.academic-action-button').filter({hasText:'Original exam / additional report options'}).click();
+    await native.locator('button.academic-action-button').filter({hasText:'More Options'}).click();
     await native.locator('#reportSource').selectOption('configuredCommitted');
     await native.locator('#load').click();
     await native.locator('#ledgerArea').waitFor({state:'visible'});
