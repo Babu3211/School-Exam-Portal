@@ -12,8 +12,16 @@ export function prioritizeMobileWorkspace(doc){
  if(root.firstElementChild!==card)root.prepend(card);
  card.setAttribute('data-smss-priority-workspace','');
  const title=card.querySelector('h3');
- if(title)title.textContent='IEMIS Marks & Attendance Workspace';
+ if(title)title.textContent='IEMIS Marks Workspace';
  button.textContent='Open IEMIS Workspace';
+ // Make it first even if the portal subsequently inserts another panel.
+ if(!root.__smssPriorityObserver&&typeof w.MutationObserver==='function'){
+  const observer=new w.MutationObserver(()=>{
+   if(!root.isConnected||!card.isConnected||!root.hasAttribute('data-smss-mobile-workspace')){observer.disconnect();delete root.__smssPriorityObserver;return;}
+   if(root.firstElementChild!==card&&card.parentElement===root)root.prepend(card);
+  });
+  observer.observe(root,{childList:true});root.__smssPriorityObserver=observer;
+ }
  // The second capability query may run after this enhancement; tolerate the
  // new label on subsequent calls without creating or invoking new controls.
  const styleId='smss-native-workspace-priority-style';
