@@ -8,6 +8,7 @@ import {buildMobileMarkReviewSource} from '../mobile-iemis-connector/mobile-mark
 import {readFileSync} from 'node:fs';
 const browser=await chromium.launch({executablePath:execFileSync('which',['google-chrome'],{encoding:'utf8'}).trim(),args:['--no-sandbox']});
 try{
+ for(const [count,full,obtained] of [[10,40,32],[75,300,250],[23,92,87]]){
  const page=await browser.newPage({viewport:{width:360,height:700},isMobile:true,hasTouch:true});
  const html=`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}main{width:320px;overflow:hidden}table{width:1200px}td,th{min-width:90px;white-space:nowrap}</style><body><input disabled value="999990001 | Fictional School"><select id="ddlYear"><option>2083</option></select><select id="ddlClass"><option>3</option></select><select id="ddlTerm"><option>1st Term</option></select><select id="ddlSections"><option>All</option></select><button id="load">Load</button><button id="save">Save</button><label><input id="english" type="checkbox" checked>English</label><label><input id="other" type="checkbox">Nepali</label><main></main><template><table><thead><tr><th rowspan="2"></th><th rowspan="2">S.N</th><th rowspan="2">Student Name</th><th rowspan="2">Regd. No.</th><th rowspan="2">Symbol No.</th><th colspan="4">English</th></tr><tr><th>IsAbsent</th><th>No. Of Learning Achievement</th><th>Full Marks</th><th>Obtained Learning Achievement</th></tr></thead><tbody><tr><td><input type="checkbox"></td><td>1</td><td>Fictional Student</td><td>12345</td><td>S1</td><td><input type="checkbox"></td><td><input type="number" value="0"></td><td><span>0</span></td><td><input type="number" max="0" value="0"></td></tr></tbody></table></template><script>window.saves=0;document.querySelector('#save').onclick=()=>saves++;const render=()=>{document.querySelector('main').replaceChildren(document.querySelector('template').content.cloneNode(true));const row=document.querySelector('tbody tr');const count=row.cells[6].querySelector('input'),full=row.cells[7].querySelector('span'),om=row.cells[8].querySelector('input');window.fullWrites=0;full.addEventListener('input',()=>fullWrites++);full.addEventListener('change',()=>fullWrites++);count.addEventListener('input',()=>{full.textContent=String(Number(count.value)*4);om.max=full.textContent;});};const hide=()=>{render();const t=document.querySelector('table');while(t.tHead.rows[0].cells.length>5)t.tHead.rows[0].deleteCell(5);t.tHead.rows[1].replaceChildren();for(const row of t.tBodies[0].rows)while(row.cells.length>5)row.deleteCell(5);};document.querySelector('#load').onclick=()=>{document.querySelector('#english').checked=false;hide();};document.querySelector('#english').onchange=()=>{if(document.querySelector('#english').checked)render();else hide();};render();</script></body>`;
  await page.route('https://emis.cehrd.gov.np/**',r=>r.fulfill({contentType:'text/html',body:html}));
@@ -22,11 +23,11 @@ try{
  for(const x of [220,190,160,130,100,70])await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y}]});
  await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  await page.waitForFunction(()=>document.querySelector('table').scrollLeft>20);
- const result=await page.evaluate(async({reader,writer,review,transfer})=>{
+ const result=await page.evaluate(async({reader,writer,review,transfer,assessment})=>{
   eval(transfer);
   const proof=obs.confirm(),grid={...eval(reader)(proof),loadVerified:true};
   const owner={id:'fictional',schoolCode:'999990001',year:'2083',admin:true,active:true};
-  const provider=async r=>({format:'SMSS-IEMIS-DIRECT-1',savedOnly:true,mode:'marks',examTerm:r.examTerm,grid:{context:r.context,columns:r.columns.map((c,i)=>({...c,index:i+4})),rows:[['1','Fictional Student','12345','S1','FALSE',75,300,250]]}});
+  const provider=async r=>({format:'SMSS-IEMIS-DIRECT-1',savedOnly:true,mode:'marks',examTerm:r.examTerm,grid:{context:r.context,columns:r.columns.map((c,i)=>({...c,index:i+4})),rows:[['1','Fictional Student','12345','S1','FALSE',...assessment]]}});
   globalThis.__SMSS_IEMIS_READ_SAVED_V1__=provider;globalThis.__SMSS_IEMIS_MOBILE_SESSION_V1__=async()=>owner;
   const packet=await eval(review)({grid,selection:{sessionId:owner.id,schoolCode:owner.schoolCode,formFirst:true,overwrite:false},session:async()=>owner,readSaved:provider});
   if(!packet.handoff)throw Error('Expected verified handoff '+JSON.stringify(packet));
@@ -35,7 +36,9 @@ try{
   const filled=await eval(writer)(observed,{handoff:packet.handoff,source,confirmed:true},()=>true);
   const row=document.querySelector('tbody tr');
   return {filled,count:row.cells[6].querySelector('input').value,full:row.cells[7].querySelector('span').textContent,fullWrites,mark:row.cells[8].querySelector('input').value,selected:row.cells[0].querySelector('input').checked,saves,scroll:document.querySelector('table').scrollLeft};
- },{reader:buildReaderSource(),writer:buildMobileWriterSource(),review:buildMobileMarkReviewSource(),transfer:readFileSync(new URL('../iemis-importer/transfer.js',import.meta.url),'utf8')});
- assert.equal(result.filled.filled,true);assert.equal(result.filled.saved,false);assert.equal(result.count,'75');assert.equal(result.full,'300');assert.equal(result.fullWrites,0);assert.equal(result.mark,'250');assert.equal(result.selected,true);assert.equal(result.saves,0);assert.ok(result.scroll>20);
- console.log('PASS Chromium: Load clears English; restore exact selected subject, full headings, verified Load, LA 75, text-only FM 300, OM 250, other subject unchanged, zero Save (fictional)');
+ },{reader:buildReaderSource(),writer:buildMobileWriterSource(),review:buildMobileMarkReviewSource(),transfer:readFileSync(new URL('../iemis-importer/transfer.js',import.meta.url),'utf8'),assessment:[count,full,obtained]});
+ assert.equal(result.filled.filled,true);assert.equal(result.filled.saved,false);assert.equal(result.count,String(count));assert.equal(result.full,String(full));assert.equal(result.fullWrites,0);assert.equal(result.mark,String(obtained));assert.equal(result.selected,true);assert.equal(result.saves,0);assert.ok(result.scroll>20);
+ console.log('PASS Chromium: Load clears subject; restore exact subject and verified headings, dynamic LA '+count+'/FM '+full+'/OM '+obtained+', text-only calculated FM, other subject unchanged, zero Save (fictional)');
+ await page.close();
+ }
 }finally{await browser.close();}
