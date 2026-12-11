@@ -112,6 +112,57 @@ try{
   return {context,page,errors};
  }
  const wait=async(page,fn,arg)=>page.waitForFunction(fn,arg,{timeout:30000});
+ // Cold-start login on a narrow phone: block the dashboard module and
+ // prove that the static form is already usable, without allowing submit.
+ {
+  const {context,page,errors}=await newSession();
+  let releaseModule,releaseAuth;
+  const moduleGate=new Promise(resolve=>{releaseModule=resolve});
+  const authGate=new Promise(resolve=>{releaseAuth=resolve});
+  try{
+   await page.setViewportSize({width:390,height:740});
+   await page.route(origin+'/dashboard-console.mjs',async route=>{await moduleGate;await route.fallback()});
+   await page.goto(origin+'/',{waitUntil:'commit'});
+   await page.locator('#dashboardEmail').waitFor({state:'visible'});
+   assert.equal(await page.locator('#dashboardPassword').isVisible(),true);
+   assert.equal(await page.locator('#dashboardLogin').isDisabled(),true);
+   assert.equal(await page.locator('#dashboardLogin').textContent(),'Connecting…');
+   assert.equal(await page.locator('.login-module-scope').count(),0);
+   assert.equal(await page.locator('#dashboardLogin').evaluate(el=>Boolean(el.compareDocumentPosition(document.getElementById('installBanner'))&Node.DOCUMENT_POSITION_FOLLOWING)),true);
+   for(const width of [320,375,390,430]){
+    await page.setViewportSize({width,height:740});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    assert.ok((await page.locator('#dashboardEmail').boundingBox()).height>=44);
+    assert.ok((await page.locator('#dashboardLogin').boundingBox()).height>=44);
+    assert.equal(await page.locator('#dashboardEmail').evaluate(el=>getComputedStyle(el).fontSize),'16px');
+   }
+   await page.setViewportSize({width:390,height:740});
+   assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+   await page.locator('#dashboardSchool').fill(schools[0].sid);
+   await page.locator('#dashboardEmail').fill(email('alpha-admin'));
+   await page.locator('#dashboardPassword').fill(password);
+   releaseModule();
+   await wait(page,()=>!document.getElementById('dashboardLogin').disabled);
+   assert.equal(await page.locator('#dashboardSchool').inputValue(),schools[0].sid);
+   assert.equal(await page.locator('#dashboardEmail').inputValue(),email('alpha-admin'));
+   assert.equal(await page.locator('#dashboardPassword').inputValue(),password);
+   const checkbox=await page.locator('#dashboardTrustedDevice').boundingBox();
+   assert.ok(checkbox.width<=24&&checkbox.height<=24);
+   await page.route(/accounts:signInWithPassword(?:\?|$)/,async route=>{await authGate;await route.fallback()});
+   await page.locator('#dashboardLogin').click();
+   assert.equal(await page.locator('#dashboardLogin').textContent(),'Please wait…');
+   assert.equal(await page.locator('#dashboardLogin').isDisabled(),true);
+   assert.equal(await page.locator('#dashboardPassword').isDisabled(),true);
+   assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+   releaseAuth();
+   await wait(page,()=>!document.getElementById('verifiedDashboard').hidden);
+   assert.equal(await page.locator('#dashboardPassword').inputValue(),'');
+   assert.equal(await page.locator('#dashboardLoginFields').isVisible(),false);
+   assert.deepEqual(errors,[]);
+   console.log('PASS mobile cold-start login form visible before JS, early input retained, Please wait during authentication, verified dashboard only');
+  }finally{releaseModule();releaseAuth();await context.close()}
+ }
+
  // Capture the actual rendered print DOM from the verified emulator screen.
  // Render a detached offline copy, so no print-dialog or live data is needed.
  async function verifyAnnualPrint(page,columns,rows,artifact){
@@ -4113,6 +4164,37 @@ try{
     assert.equal((await manifest.get()).data().version,2);
     await page.locator('#cancelStudentEdit').click();
     assert.equal(await page.locator('#editArea').isVisible(),false);
+    // Create against the actual ready roster, not a fake UI save.
+    const beforeCreate=(await manifest.get()).data();
+    const createdRefs=[];
+    try{
+     await page.locator('#addStudentAction').click();
+     await page.locator('#newName').fill('Browser New Synthetic');
+     await page.locator('#newRoll').fill('');
+     await page.evaluate(()=>{
+      const list=document.getElementById('recordsArea'),save=document.getElementById('createStudent');
+      window.__studentCreatePremature=false;
+      window.__studentCreateObserver=new MutationObserver(()=>{if(!list.hidden&&save.disabled)window.__studentCreatePremature=true});
+      window.__studentCreateObserver.observe(list,{attributes:true,attributeFilter:['hidden']});
+     });
+     await page.locator('#createStudent').click();
+     await page.locator('#students tr').filter({hasText:'Browser New Synthetic'}).waitFor({state:'visible'});
+     const afterCreate=(await manifest.get()).data();
+     const added=afterCreate.ids.filter(id=>!beforeCreate.ids.includes(id));
+     assert.equal(added.length,1);
+     createdRefs.push(db.doc(base+'/students/'+added[0]));
+     assert.equal((await createdRefs[0].get()).data().name,'Browser New Synthetic');
+     assert.equal(afterCreate.version,beforeCreate.version+1);
+     assert.equal(afterCreate.names[added[0]],'Browser New Synthetic');
+     assert.equal(await page.locator('#createStudent').isEnabled(),true);
+     assert.equal(await page.locator('#count').textContent(),'Class 12 · 2 students');
+     assert.equal(await page.evaluate(()=>{window.__studentCreateObserver.disconnect();return window.__studentCreatePremature}),false);
+     console.log('PASS Student Add saves named manifest and displays fresh class list after save unlock');
+    }finally{
+     const current=(await manifest.get()).data();
+     for(const id of current.ids.filter(id=>!beforeCreate.ids.includes(id)))await db.doc(base+'/students/'+id).delete();
+     await manifest.set(beforeCreate);
+    }
     assert.deepEqual(errors,[]);
    }finally{await session.context.close()}
    const viewer=await newSession();

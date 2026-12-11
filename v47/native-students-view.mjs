@@ -25,5 +25,7 @@ export function mountNativeStudents({host,connection,member,isCurrent,navigate,a
   if(disposed||!isCurrent()||allowed!==true)return;
   dispose=mountStudents({root,connection,requestedSchool:member.schoolId,expectedRole:member.role,isCurrent});
  });
- return ()=>{disposed=true;dispose?.();element.remove();};
+ const close=()=>{disposed=true;dispose?.();element.remove();};
+ close.mayLeave=()=>!isCurrent()||dispose?.mayLeave?.()!==false;
+ return close;
 }

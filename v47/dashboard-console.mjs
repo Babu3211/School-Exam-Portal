@@ -392,7 +392,9 @@ $('changeSchool').onclick=()=>{
  $('dashboardEmail').value='';$('dashboardPassword').value='';
  $('dashboardSchool').focus();message('अर्को विद्यालयको IEMIS ID राख्नुहोस्।');
 };
-showRememberedSchool(readRememberedSchool());
+// Preserve a school ID typed while the initial module graph was still loading.
+const earlySchool=$('dashboardSchool').value.trim();
+if(earlySchool){showRememberedSchool(null);$('dashboardSchool').value=earlySchool;}else showRememberedSchool(readRememberedSchool());
 const moduleAccess=link=>link.dataset.requiredRole==='school_admin'?'school-admin':link.dataset.requiredRole==='teacher'?'teacher':link.dataset.requiredRole===undefined?'module':'unsupported';
 const readDocument=async path=>{
  const uid=auth?.currentUser?.uid;
@@ -407,7 +409,9 @@ async function verifiedSchoolLabel(schoolId,registryName){
  const profile=schoolProfileView(settings,registryName);
  return {profile,label:[profile.nameEnglish,profile.nameNepali,profile.addressEnglish,profile.addressNepali].filter(Boolean).join(' · '),map:schoolSatelliteMapLinks({schoolId,profile})};
 }
-function message(value){$('dashboardStatus').textContent=value}
+function message(value){$('dashboardStatus').textContent=value;if(!verified)$('loginProgress').textContent=value;}
+function loginProgress(label,description){$('dashboardLogin').textContent=label;$('dashboardLoginForm').setAttribute('aria-busy','true');message(description);}
+function finishLoginProgress(){const button=$('dashboardLogin');button.disabled=!auth;button.textContent=auth?'Login':'Connection unavailable';$('dashboardLoginForm').setAttribute('aria-busy','false');}
 let bannerSession=null;
 function resetBanner(){const img=$('dashboardWelcomePhoto');img.hidden=true;img.removeAttribute('src');bannerSession=null;}
 async function loadSchoolBanner(selected){
@@ -875,16 +879,21 @@ for(const eventName of ['pointerdown','keydown'])document.addEventListener(event
  if(!touchSchoolActivity()){void expireIdle();return}
  lastActivity=Date.now();if(!event.target?.closest?.('#adminSystemTest,#roleAcceptanceTest'))void noteDashboardActivity();
 },{passive:true,capture:true});
-$('dashboardConnect').onclick=async()=>{if(busy||auth)return;busy=true;$('dashboardConnect').disabled=true;$('dashboardConnect').hidden=true;message('V47 मा सुरक्षित रूपमा जडान हुँदैछ…');try{
+$('dashboardConnect').onclick=async()=>{if(busy||auth)return;busy=true;$('dashboardConnect').disabled=true;$('dashboardConnect').hidden=true;loginProgress('Connecting…','सुरक्षित जडान हुँदैछ। यसैबीच विवरण राख्न सक्नुहुन्छ।');try{
  ({auth,authSdk,db,api}=await connectSchoolFirebase());
  authSdk.onAuthStateChanged(auth,user=>{if(verified&&user?.uid!==verified.uid){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('Login सत्र परिवर्तन भयो। फेरि प्रमाणित गर्नुहोस्।')}else if(pendingSessionRecovery&&user?.uid!==pendingSessionRecovery.uid){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('Login सत्र उपलब्ध छैन। फेरि Login गर्नुहोस्।')}});
  message($('rememberedSchool').hidden?'विद्यालयको IEMIS ID, इमेल र पासवर्ड राख्नुहोस्।':'इमेल र पासवर्ड राख्नुहोस्। विद्यालय परिवर्तन गर्न Change School थिच्नुहोस्।');await restoreVerifiedSchool();
- }catch(e){message('जडान असफल: '+neError(e));$('dashboardConnect').disabled=false;$('dashboardConnect').hidden=false}finally{$('dashboardLoginForm').hidden=false;$('dashboardLogin').disabled=!auth;busy=false}};
-$('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||!auth)return;busy=true;$('dashboardLogin').disabled=true;$('changeSchool').disabled=true;clear();try{
- const schoolId=validateSchoolId($('dashboardSchool').value.trim());
- const credential=await authSdk.signInWithEmailAndPassword(auth,$('dashboardEmail').value,$('dashboardPassword').value);
+ }catch(e){message('जडान असफल: '+neError(e));$('dashboardConnect').disabled=false;$('dashboardConnect').hidden=false}finally{$('dashboardLoginForm').hidden=false;busy=false;finishLoginProgress()}};
+$('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||!auth)return;busy=true;$('dashboardLogin').disabled=true;$('changeSchool').disabled=true;
+ const fields=['dashboardSchool','dashboardEmail','dashboardPassword','dashboardTrustedDevice','dashboardPasswordToggle'];
+ const entered={school:$('dashboardSchool').value.trim(),email:$('dashboardEmail').value,password:$('dashboardPassword').value,trusted:$('dashboardTrustedDevice').checked};
+ for(const id of fields)$(id).disabled=true;
+ clear();loginProgress('Please wait…','Login जाँच हुँदैछ। कृपया पर्खनुहोस्।');try{
+ const schoolId=validateSchoolId(entered.school);
+ const credential=await authSdk.signInWithEmailAndPassword(auth,entered.email,entered.password);
  $('dashboardPassword').value='';
  const uid=credential.user.uid;
+ loginProgress('Please wait…','खाता प्रमाणित भयो। विद्यालयको अनुमति जाँच हुँदैछ…');
  const session=await verifySchoolSession({schoolId,uid,readDocument});
  const school=await readDocument('schools/'+schoolId);
  if(auth.currentUser?.uid!==uid||school?.active!==true)throw Error('School session changed');
@@ -894,11 +903,11 @@ $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||
  if(auth?.currentUser?.uid!==uid)throw Error('Login changed during assignment load');
  const salaryDraftAssigned=await currentSalaryDraftAssignment({uid,schoolId,role:session.role});
  if(auth?.currentUser?.uid!==uid)throw Error('Login changed during finance assignment check');
- await useTrustedSchoolDevice(auth,authSdk,schoolId,$('dashboardTrustedDevice').checked);
+ await useTrustedSchoolDevice(auth,authSdk,schoolId,entered.trusted);
  if(auth.currentUser?.uid!==uid)throw Error('Login changed during persistence setup');
  verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map,duties,salaryDraftAssigned};foregroundStatsGate.seed({schoolId,uid,now:Date.now()});sessionStorage.setItem(SCHOOL_SELECTION_KEY,schoolId);rememberVerifiedSchool(schoolId);startVerifiedSchoolActivity();lastActivity=Date.now();lock();
  message('विद्यालय प्रमाणित भयो। साझा Session समर्थित Module मा पुनः Password आवश्यक पर्दैन।');openRequestedAcademicWorkspace();void refreshStats();
- }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();clear();try{await authSdk.signOut(auth)}catch{}message('Login असफल: '+neError(e))}finally{busy=false;$('dashboardLogin').disabled=!auth;$('changeSchool').disabled=false}};
+ }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();clear();try{await authSdk.signOut(auth)}catch{}message('Login असफल: '+neError(e))}finally{busy=false;for(const id of fields)$(id).disabled=false;$('changeSchool').disabled=false;finishLoginProgress()}};
 $('dashboardLogout').onclick=async()=>{if(busy)return;clear();sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();$('dashboardTrustedDevice').checked=false;try{if(auth)await authSdk.signOut(auth);message('Logout सफल भयो।')}catch(e){message('Logout असफल: '+neError(e))}};
 $('dashboardPasswordToggle').onclick=()=>{
  const field=$('dashboardPassword'),show=field.type==='password';
