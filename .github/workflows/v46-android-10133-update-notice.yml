@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: fc0863df8ac3d9c99e16928afb064491ca8dda44
+          ref: 1867b7505d8d0e001c78eb7a4075626fd30f9bf8
           persist-credentials: false
       - name: Verify exact published signed APK
         env:
@@ -46,10 +46,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: fc0863df8ac3d9c99e16928afb064491ca8dda44
+          ref: 1867b7505d8d0e001c78eb7a4075626fd30f9bf8
           persist-credentials: false
       - name: Confirm pinned source
-        run: test "$(git rev-parse HEAD)" = fc0863df8ac3d9c99e16928afb064491ca8dda44
+        run: test "$(git rev-parse HEAD)" = 1867b7505d8d0e001c78eb7a4075626fd30f9bf8
       - name: Hosting only, retain every other live file and previous finalized rollback
         env:
           HOSTING_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
