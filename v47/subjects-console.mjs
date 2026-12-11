@@ -22,6 +22,7 @@ const subjectTable=$('catalogRows').closest('table');subjectTable.setAttribute('
 const addSubject=$('addSubjectAction')??doc.createElement('button');
 addSubject.id='addSubjectAction';addSubject.type='button';addSubject.textContent='Add Subject';addSubject.hidden=true;
 if(!addSubject.parentElement)$('refreshCatalog').after(addSubject);
+const subjectActions=doc.createElement('div');subjectActions.className='subject-list-actions';const classLabel=$('catalogClass').closest('label');classLabel.before(subjectActions);subjectActions.append(classLabel,addSubject,$('refreshCatalog'));const actionStyle=doc.createElement('style');actionStyle.textContent='.subject-list-actions{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:8px 0}.subject-list-actions label{margin:0;min-width:130px}.subject-list-actions select{display:block;width:100%;min-height:44px;margin-top:4px}.subject-list-actions button{margin:0;min-height:44px;box-sizing:border-box;padding:8px 14px;font-size:14px;line-height:1.35;border-radius:8px}.subject-list-actions button[hidden]{display:none!important}@media(max-width:700px){.subject-list-actions label{flex:1 1 100%}}';(root.nodeType===9?root.head:root).append(actionStyle);
 const repairDisclosure=$('repairWork').closest('details');
 function showSubjectList(){
  $('catalogWork').hidden=!actor;$('work').hidden=true;$('repairWork').hidden=!canEdit();
