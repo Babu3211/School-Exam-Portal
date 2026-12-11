@@ -181,7 +181,10 @@ public final class ConnectorBrowser {
     }
     // Pause always discards armed observations and pending native operations.
     // It must not permanently disable a committed document on resume.
-    public void suspend() { clearObservation(); }
+    public void suspend() {
+        if(formFirst){String k=JSONObject.quote(persistentObserverKey);try{web.evaluateJavascript("(function(){const o=window["+k+"];if(o)o.dispose();delete window["+k+"];})()",null);}catch(Exception ignored){}}
+        clearObservation();
+    }
     public void invalidate() { clearObservation(); ready=false; url=""; }
     public Snapshot snapshot() {
         String actual=web.getUrl();
