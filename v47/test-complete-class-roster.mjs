@@ -153,3 +153,11 @@ const attendanceUI=readFileSync(new URL('./attendance-console.mjs',import.meta.u
 assert.match(attendanceUI,/result\.students\.filter\(isActiveEnrolledStudent\)/,
  'Attendance selection table excludes deactivated students before Save');
 console.log('V47 complete class roster pagination and inactive student exclusion tests passed');
+
+// Complete display can represent empty classes; write-oriented roster callers remain fail closed.
+const empty=await loadCompleteClassRoster({...base,api:mock([]),allowEmpty:true});
+assert.deepEqual(empty.studentIds,[]);assert.equal(empty.count,0);
+await assert.rejects(loadCompleteClassRoster({...base,api:mock([]),allowEmpty:'yes'}),/Allow-empty/);
+const archived=[['s1',{schoolId,class:'9',active:false}]];
+assert.equal((await loadCompleteClassRoster({...base,api:mock(archived),activeOnly:true,allowEmpty:true})).count,0);
+console.log('PASS complete class display allows empty classes explicitly without changing default roster guards');
