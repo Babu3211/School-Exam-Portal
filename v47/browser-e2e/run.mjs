@@ -2463,8 +2463,14 @@ try{
     await page.route(pattern,deny);
     try{
      const link=page.locator('#verifiedSidebar a[href="./school-archive.html"]').first();
-     const paint=await link.evaluate(el=>{el.click();const root=document.getElementById('nativeSchoolArchive')?.shadowRoot;return {mounted:!!root,certHidden:root?.getElementById('certificates').hidden,galleryHidden:root?.getElementById('gallery').hidden,refreshDisabled:root?.getElementById('refresh').disabled}});
-     assert.deepEqual(paint,{mounted:true,certHidden:true,galleryHidden:true,refreshDisabled:true});
+     const paint=await link.evaluate(el=>{
+      el.click();const pending=document.querySelector('#moduleWorkspaceFrameHost > [role="status"]');
+      const result={pending:!!pending,mounted:!!document.getElementById('nativeSchoolArchive'),workspaceVisible:!document.getElementById('moduleWorkspace').hidden};
+      document.getElementById('moduleWorkspaceHome').click();
+      return {...result,closed:document.getElementById('moduleWorkspace').hidden};
+     });
+     assert.deepEqual(paint,{pending:true,mounted:false,workspaceVisible:true,closed:true});
+     await link.evaluate(el=>el.click());
      const view=page.locator('#nativeSchoolArchive');
      await view.locator('#certificates').waitFor({state:'visible'});
      assert.equal(await view.locator('#gallery').isVisible(),false);
@@ -3188,10 +3194,10 @@ try{
      await page.route(pattern,deny);
      try{
       const paint=await page.locator('a[data-school-module][href="./'+route+'.html"]').first().evaluate(link=>{
-       link.click();const element=document.getElementById('nativeRawDiagnostics'),root=element?.shadowRoot;
-       return {route:element?.dataset.route,hidden:root?.getElementById('work').hidden,blocked:(root?.getElementById('save')??root?.getElementById('export'))?.disabled};
+       link.click();const pending=document.querySelector('#moduleWorkspaceFrameHost > [role="status"]');
+       return {pending:!!pending,mounted:!!document.getElementById('nativeRawDiagnostics'),workspaceVisible:!document.getElementById('moduleWorkspace').hidden};
       });
-      assert.deepEqual(paint,{route,hidden:true,blocked:true});
+      assert.deepEqual(paint,{pending:true,mounted:false,workspaceVisible:true});
       const view=page.locator('#nativeRawDiagnostics');
       await view.locator('#work').waitFor({state:'visible'});
       assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
