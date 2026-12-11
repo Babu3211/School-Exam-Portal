@@ -2063,6 +2063,14 @@ try{
      assert.equal(persisted.revision,(gridBefore?.revision??0)+1);
      assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
      assert.equal(persisted.entries[0].values.got,Number(edited));
+     const savedShortcut=marks.locator('#v46GridSavedActions button[aria-pressed="true"]');
+     await savedShortcut.waitFor({state:'visible'});
+     assert.ok((await savedShortcut.textContent()).endsWith('Revision '+persisted.revision));
+     await savedShortcut.click();
+     assert.deepEqual((await gridDraftRef.get()).data(),persisted,'Selecting a saved revision must not mutate it');
+     assert.deepEqual((await gridReviewRef.get()).data(),gridReviewBefore,'Selecting saved subject must not confirm review');
+     console.log('PASS saved subject shortcut displays exact revision and selects without writes: '+school.sid);
+
      assert.equal(await marks.locator('#v46GridReview').isEnabled(),true);
      page.once('dialog',d=>d.dismiss());
      await marks.locator('#v46GridReview').click();
