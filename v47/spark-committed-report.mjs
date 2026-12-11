@@ -1,6 +1,6 @@
 import {sameFirestoreRecord as same} from './firestore-record-equality.mjs';
 import {assertFullClassReportEnrollment,configuredReportEnrollment} from './elective-roster-display.mjs';
-import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
+import {readConfiguredSubjectScope,readRegisteredReportSubjects} from './configured-subject-scope.mjs';
 import {prepareConfiguredGradeReview} from './configured-grade-review.mjs';
 // Spark read-only current committed result view. Never reads raw staging or private drafts.
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -21,14 +21,7 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
  const check=()=>{assertCurrent();if(auth.currentUser?.uid!==uid||actor.role!==role||actor.active!==true||actor.schoolId!==schoolId)throw Error('School session changed')};
  const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null};
  const verify=async()=>{check();const session=await verifySchoolSession({schoolId,uid,readDocument});check();if(session.role!==role)throw Error('School membership changed')};
- const subjectsQuery=async()=>{
-  const q=api.query(api.collection(db,'schools',schoolId,'subjects'),api.where('class','==',classNo),api.orderBy('__name__'),api.limit(101));
-  const snap=await api.getDocsFromServer(q);check();
-  if(!snap.docs.length||snap.docs.length>100)throw Error('Complete class subject catalog required');
-  const list=snap.docs.map(d=>({...d.data(),id:d.id}));
-  if(list.some(s=>s.schoolId!==schoolId||s.class!==classNo||typeof s.active!=='boolean')||new Set(list.map(s=>s.id)).size!==list.length)throw Error('Invalid class subject catalog');
-  return list;
- };
+ const subjectsQuery=()=>readRegisteredReportSubjects({db,api,schoolId,classId:classNo,assertCurrent:check});
  // Server-only query reads to avoid stale browser cache being treated as verified.
  const serverApi={...api,getDocs:api.getDocsFromServer,getDoc:api.getDocFromServer};
  await verify();
