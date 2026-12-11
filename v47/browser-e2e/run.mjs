@@ -4164,6 +4164,37 @@ try{
     assert.equal((await manifest.get()).data().version,2);
     await page.locator('#cancelStudentEdit').click();
     assert.equal(await page.locator('#editArea').isVisible(),false);
+    // Create against the actual ready roster, not a fake UI save.
+    const beforeCreate=(await manifest.get()).data();
+    const createdRefs=[];
+    try{
+     await page.locator('#addStudentAction').click();
+     await page.locator('#newName').fill('Browser New Synthetic');
+     await page.locator('#newRoll').fill('');
+     await page.evaluate(()=>{
+      const list=document.getElementById('recordsArea'),save=document.getElementById('createStudent');
+      window.__studentCreatePremature=false;
+      window.__studentCreateObserver=new MutationObserver(()=>{if(!list.hidden&&save.disabled)window.__studentCreatePremature=true});
+      window.__studentCreateObserver.observe(list,{attributes:true,attributeFilter:['hidden']});
+     });
+     await page.locator('#createStudent').click();
+     await page.locator('#students tr').filter({hasText:'Browser New Synthetic'}).waitFor({state:'visible'});
+     const afterCreate=(await manifest.get()).data();
+     const added=afterCreate.ids.filter(id=>!beforeCreate.ids.includes(id));
+     assert.equal(added.length,1);
+     createdRefs.push(db.doc(base+'/students/'+added[0]));
+     assert.equal((await createdRefs[0].get()).data().name,'Browser New Synthetic');
+     assert.equal(afterCreate.version,beforeCreate.version+1);
+     assert.equal(afterCreate.names[added[0]],'Browser New Synthetic');
+     assert.equal(await page.locator('#createStudent').isEnabled(),true);
+     assert.equal(await page.locator('#count').textContent(),'Class 12 · 2 students');
+     assert.equal(await page.evaluate(()=>{window.__studentCreateObserver.disconnect();return window.__studentCreatePremature}),false);
+     console.log('PASS Student Add saves named manifest and displays fresh class list after save unlock');
+    }finally{
+     const current=(await manifest.get()).data();
+     for(const id of current.ids.filter(id=>!beforeCreate.ids.includes(id)))await db.doc(base+'/students/'+id).delete();
+     await manifest.set(beforeCreate);
+    }
     assert.deepEqual(errors,[]);
    }finally{await session.context.close()}
    const viewer=await newSession();
