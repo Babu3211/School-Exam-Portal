@@ -18,6 +18,7 @@ let auth,authSdk,api,db,actor,schoolId,busy=false,epoch=0,inspected=null,catalog
 const canEdit=()=>active()&&actor?.role==='school_admin'&&actor.active===true;
 let editSubject=null;
 const doc=root.ownerDocument??root;
+const subjectTable=$('catalogRows').closest('table');subjectTable.setAttribute('aria-label','Class-wise subject records');subjectTable.classList.add('class-subject-table');const tableScroll=subjectTable.parentElement;tableScroll.classList.add('class-subject-scroll');const classHead=doc.createElement('th');classHead.textContent='Class';classHead.scope='col';subjectTable.tHead.rows[0].cells[0].after(classHead);for(const th of subjectTable.tHead.rows[0].cells)th.scope='col';const tableStyle=doc.createElement('style');tableStyle.textContent='.class-subject-scroll{overflow:auto;max-width:100%;max-height:65vh;border:1px solid #dbe5ef;border-radius:8px}.class-subject-table{border-collapse:separate;border-spacing:0;min-width:650px}.class-subject-table th{position:sticky;top:0;z-index:1;background:#e8f2fc;color:#194b78}.class-subject-table tbody tr:nth-child(even){background:#f6faff}.class-subject-table td:nth-child(4){min-width:140px;white-space:normal;overflow-wrap:anywhere}.class-subject-table td button{margin:2px}#catalogStatus{font-weight:700;color:#175e9e}';(root.nodeType===9?root.head:root).append(tableStyle);
 const addSubject=$('addSubjectAction')??doc.createElement('button');
 addSubject.id='addSubjectAction';addSubject.type='button';addSubject.textContent='Add Subject';addSubject.hidden=true;
 if(!addSubject.parentElement)$('refreshCatalog').after(addSubject);
@@ -111,7 +112,7 @@ async function loadCatalog(){
   if(!current())return;
   rows.forEach((item,i)=>{
    const row=document.createElement('tr');
-   for(const val of [i+1,item.id,item.name,item.creditHour,item.theoryFullMarks,item.practicalFullMarks,item.active===true?'Active':item.active===false?'Inactive':'—']){
+   for(const val of [i+1,klass,item.id,item.name,item.creditHour,item.theoryFullMarks,item.practicalFullMarks,item.active===true?'Active':item.active===false?'Inactive':'—']){
     const td=document.createElement('td');td.textContent=String(val??'—');row.append(td);
    }
    if(canEdit()){
@@ -127,7 +128,7 @@ async function loadCatalog(){
    }
    $('catalogRows').append(row);
   });
-  $('catalogStatus').textContent=rows.length?rows.length+' वटा विषय लोड भए।':'यस कक्षामा विषय भेटिएन।';
+  $('catalogStatus').textContent='Class '+klass+' · '+rows.length+' subjects · '+rows.filter(s=>s.active===true).length+' active'+(rows.length?'':' — यस कक्षामा विषय भेटिएन।');
  }catch(e){if(current()){$('catalogRows').replaceChildren();$('catalogStatus').textContent='विषय सूची उपलब्ध भएन: '+neError(e)}}
  finally{if(current())$('refreshCatalog').disabled=false}
 }
