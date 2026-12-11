@@ -4,7 +4,7 @@ assert.match(neError(Error('School ID must be an IEMIS number string (5–20 dig
 assert.match(neError(Error('Membership unavailable')), /सक्रिय सदस्यता/);
 assert.match(neError(Error('School unavailable')), /विद्यालय उपलब्ध छैन/);
 assert.match(neError(Error('Authentication changed during verification')), /फेरि लगइन/);
-for(const page of ['admin.html','admin-console.html','index.html']){const html=readFileSync(new URL('./'+page,import.meta.url),'utf8');assert.match(html,/Login<\/button>/);assert.match(html,/विद्यालय/)}
+for(const page of ['admin.html','admin-console.html','index.html']){const html=readFileSync(new URL('./'+page,import.meta.url),'utf8');if(page==='index.html'){assert.match(html,/<button id="dashboardLogin" type="submit" disabled>Connecting…<\/button>/);const js=readFileSync(new URL('./dashboard-console.mjs',import.meta.url),'utf8');assert.match(js,/button\.textContent=auth\?'Login':'Connection unavailable'/);assert.match(js,/loginProgress\('Please wait…'/);}else assert.match(html,/Login<\/button>/);assert.match(html,/विद्यालय/)}
 for(const page of ['marks-preview.html','ledger-exceptions.html','teacher-assigned-class.html','report-preview.html']){
  const html=readFileSync(new URL('./'+page,import.meta.url),'utf8');
  assert.match(html,/परीक्षण/);
