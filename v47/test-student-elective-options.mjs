@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {electiveOptionsForClass,validateElectiveChoices} from './student-elective-options.mjs';
+const rows=[{id:'math',name:'Optional I Math',active:true},{id:'comp',name:'Optional I Computer',active:true},{id:'account',name:'Optional II Account',active:true},{id:'inactive',name:'Optional I Old',active:false},{id:'english',name:'English',active:true}];
+const opts=electiveOptionsForClass('9',rows);
+assert.deepEqual(opts.optionalSubject1.map(x=>x.id),['comp','math']);
+assert.deepEqual(opts.optionalSubject2.map(x=>x.id),['account']);
+assert.deepEqual(validateElectiveChoices('9',opts,{optionalSubject1:'Optional I Computer',optionalSubject2:'Optional II Account'}),{optionalSubject1:'Optional I Computer',optionalSubject2:'Optional II Account'});
+assert.throws(()=>validateElectiveChoices('9',opts,{optionalSubject1:'Optional II Account'}),/changed/);
+assert.throws(()=>validateElectiveChoices('8',opts,{optionalSubject1:'Optional I Math'}),/changed/);
+assert.throws(()=>electiveOptionsForClass('10',[...rows,{id:'duplicate',name:'optional i math',active:true}]),/Duplicate/);
+assert.deepEqual(electiveOptionsForClass('8',rows),{optionalSubject1:[],optionalSubject2:[]});
+assert.deepEqual(validateElectiveChoices('9',opts,{}),{});
+console.log('PASS elective subject choices by class, active catalogue, slot and exact saved name; duplicates rejected');
