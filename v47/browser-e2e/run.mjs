@@ -1930,6 +1930,27 @@ try{
     assert.equal(compact.gap,'8px');assert.equal(compact.modeGap,'8px');
     for(const b of compact.buttons){assert.equal(b.grow,'0',b.id);assert.ok(b.height>=44,b.id);assert.ok(b.width<b.parentWidth||b.parentWidth<240,b.id);}
     console.log('PASS compact V46 Marks Entry: intrinsic-width mode/Excel actions, shared toolbar/footer, touch heights');
+    // Actual phone screenshots showed staggered buttons, a wide file input and
+    // unnecessary pre-load footer. Measure the rendered layout, not just CSS.
+    const phonePrior=page.viewportSize();
+    try{
+     for(const width of [320,375,390,430]){
+      await page.setViewportSize({width,height:812});
+      const phone=await marks.evaluate(el=>{
+       const r=el.shadowRoot,$=id=>r.getElementById(id),rect=e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,right:b.right,bottom:b.bottom}};
+       return {mode:['v46AllSubjectsMode','v46SingleSubjectMode'].map(id=>rect($(id))),tools:[$('v46GridLoad'),$('v46GridSample'),$('v46GridExport'),$('v46GridFile').closest('label')].map(rect),file:rect($('v46GridFile')),disabled:$('v46GridFile').disabled,searchHidden:getComputedStyle($('v46GridSearch').closest('label')).display==='none',footerHidden:getComputedStyle($('v46GridSave').parentElement).display==='none',warning:rect(r.querySelector('.marks-publication-notice')),scope:rect($('work')),overflow:document.documentElement.scrollWidth>innerWidth+2};
+      });
+      const pair=(a,b)=>Math.abs(a.y-b.y)<2&&Math.abs(a.w-b.w)<2&&Math.abs(a.h-b.h)<2&&b.x-a.right>=6;
+      assert.ok(pair(...phone.mode),'mode pair '+width+' '+JSON.stringify(phone));
+      assert.ok(pair(...phone.tools.slice(0,2)),'first tool pair '+width);
+      assert.ok(pair(...phone.tools.slice(2,4)),'second tool pair '+width);
+      assert.ok(phone.tools.every(b=>b.h>=44&&b.right<=phone.scope.right+1),'touch targets fit '+width);
+      assert.ok(phone.file.w>0&&phone.disabled&&phone.searchHidden&&phone.footerHidden&&!phone.overflow,'empty phone view '+width);
+      assert.ok(phone.warning.h<=60,'short warning '+width);
+     }
+    }finally{if(phonePrior)await page.setViewportSize(phonePrior)}
+    console.log('PASS phone Marks Entry 320/375/390/430: two aligned mode buttons, 2x2 action grid, accessible file control, no premature footer or horizontal overflow');
+
 
     assert.equal(await marks.locator('.marks-filters label:visible').count(),2);
     assert.equal(await marks.locator('#saveClassDraft').textContent(),'Save');
@@ -2036,6 +2057,17 @@ try{
      await marks.locator('#v46AllSubjectsMode').click();
      await marks.locator('#v46GridLoad').click();
      await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
+     const loadedPhonePrior=page.viewportSize();
+     try{
+      await page.setViewportSize({width:390,height:844});
+      assert.equal(await marks.locator('#v46GridSearch').isVisible(),true);
+      assert.equal(await marks.locator('#v46GridSave').isVisible(),true);
+      assert.equal(await marks.locator('#v46GridReview').isVisible(),true);
+      assert.equal(await marks.locator('#v46GridFile').isEnabled(),true);
+      const fit=await marks.evaluate(el=>{const r=el.shadowRoot,body=r.getElementById('v46GridBody'),table=body.querySelector('.tablewrap'),a=r.getElementById('v46GridSave').getBoundingClientRect(),b=r.getElementById('v46GridReview').getBoundingClientRect();return {sameRow:Math.abs(a.y-b.y)<2,touch:a.height>=44&&b.height>=44,localScroll:!!table&&['auto','scroll'].includes(getComputedStyle(table).overflowX),pageFits:document.documentElement.scrollWidth<=innerWidth+2}});
+      assert.ok(fit.sameRow&&fit.touch&&fit.localScroll&&fit.pageFits,JSON.stringify(fit));
+      console.log('PASS loaded phone Marks Entry: search, Save/Private Review and local marks-table scroll');
+     }finally{if(loadedPhonePrior)await page.setViewportSize(loadedPhonePrior)}
      const count=grid.locator('input[data-grid-key="count"]').first();
      // Exercise the original grid's real Excel and clipboard actions with synthetic data only.
      assert.equal(await marks.locator('#v46GridSample').isVisible(),true);
