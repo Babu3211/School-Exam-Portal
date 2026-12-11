@@ -5,6 +5,7 @@ const text=v=>v?.stringValue??v?.integerValue??null;
 const norm=v=>String(v??'').normalize('NFC').trim().toLowerCase().replace(/\s+/g,' ');
 const grade=v=>norm(v).replace(/[०-९]/g,d=>String('०१२३४५६७८९'.indexOf(d))).replace(/^(class|कक्षा)\s*/,'');
 const terms={first:'1st',second:'2nd',third:'3rd',annual:'final','1st':'1st','2nd':'2nd','3rd':'3rd',final:'final'};
+const termOf=v=>Object.hasOwn(terms,v)?terms[v]:null;
 const allowedClass=c=>/^(?:[1-9]|1[012]|ecd|lkg|ukg)$/.test(c);
 const originalFields=(s,t)=>Object.keys(s).every(k=>Object.hasOwn(t,k)&&isDeepStrictEqual(s[k],t[k]));
 function subject(v){const n=norm(v);return ['स्थानीय','स्थानीय विषय','local','local subject','हाम्रो धुनिबेँशी','hamro dhunibeshi','hamro dhunibesi'].includes(n)?'हाम्रो धुनिबेँशी':n}
@@ -12,7 +13,7 @@ function identity(name,f){
  const year=text(f.academicYear),c=grade(text(f.className)),section=norm(text(f.section));
  if(year!=='2083'||!allowedClass(c))return null;
  if(name==='marks'){
-  const exam=text(f.examId),term=terms[text(f.termKey)],student=text(f.studentId),sub=subject(text(f.subject)),kind=text(f.assessmentType);
+  const exam=text(f.examId),term=termOf(text(f.termKey)),student=text(f.studentId),sub=subject(text(f.subject)),kind=text(f.assessmentType);
   if(!exam||!term||!student||!sub||!kind)return null;
   return JSON.stringify([year,c,section,exam,term,student,sub,kind]);
  }
@@ -29,7 +30,7 @@ function index(name,map){
  return out;
 }
 export function compareExactAcademicGap({schoolId,name,source,target}){
- if(schoolId!==SCHOOL||!['marks','attendance','classes','school_public_branding'].includes(name)||!(source instanceof Map)||!(target instanceof Map)||source.size>1000||target.size>1000)throw Error('Bounded school inventory required');
+ if(schoolId!==SCHOOL||!['marks','attendance','classes','school_public_branding','cdc_observations'].includes(name)||!(source instanceof Map)||!(target instanceof Map)||source.size>1000||target.size>1000)throw Error('Bounded school inventory required');
  for(const [map,destination] of [[source,false],[target,true]])for(const [id,f] of map){
   if(typeof id!=='string'||!id||id.includes('/')||!f||typeof f!=='object'||Array.isArray(f)||((destination||Object.hasOwn(f,'schoolId'))&&f.schoolId?.stringValue!==schoolId))throw Error('Inventory scope mismatch');
  }
@@ -38,7 +39,7 @@ export function compareExactAcademicGap({schoolId,name,source,target}){
  for(const [id,f] of source){
   if(target.has(id)){summary[originalFields(f,target.get(id))?'sameIdPreserved':'sameIdChanged']++;continue}
   summary.missingId++;
-  if(name==='marks'){const c=grade(text(f.className)),term=terms[text(f.termKey)];const label=allowedClass(c)&&term?c+'/'+term:'unverified';summary.byClassTerm[label]=(summary.byClassTerm[label]??0)+1;}
+  if(name==='marks'){const c=grade(text(f.className)),term=termOf(text(f.termKey));const label=text(f.academicYear)==='2083'&&allowedClass(c)&&term?c+'/'+term:'unverified';summary.byClassTerm[label]=(summary.byClassTerm[label]??0)+1;}
   if(!checkIdentity){summary.notComparedByIdentity++;continue}
   const key=identity(name,f);
   if(key===null){summary.unverifiedIdentity++;continue}
