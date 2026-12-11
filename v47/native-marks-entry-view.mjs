@@ -84,6 +84,8 @@ function arrangeNativeEntryMode(root){
  const single=doc.createElement('div');single.id='nativeSubjectEntryMode';
  entry.before(single);single.append(entry);
  grid.before(mode);
+ // V46 screenshot: choose entry mode above the two-column class/term filters.
+ root.querySelector('.marks-filters').before(mode);
  const subject=$('subjectId').closest('label'),actions=$('loadClassMarks').parentElement;
  const show=()=>{
   const eligible=/^(?:[1-9]|10)$/.test($('schoolClass').value)&&['1st','2nd','3rd','final'].includes($('term').value);
@@ -99,9 +101,9 @@ function arrangeNativeEntryMode(root){
  for(const id of ['schoolClass','term'])$(id).addEventListener('change',change);
  // The dashboard already supplies the page title; retain the inner headings for assistive technology.
  $('work').classList.add('compact-marks-workspace');
- const title=grid.querySelector('h3');if(title){title.textContent='Student Marks — Marks Entry';title.classList.add('marks-visually-hidden');}
+ const title=grid.querySelector('h3');if(title){title.textContent='Student Marks — Marks Entry';title.classList.add('marks-panel-title');}
  grid.classList.add('compact-marks-grid');
- const intro=title?.nextElementSibling;if(intro?.tagName==='P')intro.textContent='एक पटकमा एउटा पूरा विषयको Draft सुरक्षित गर्नुहोस्।';
+ const intro=title?.nextElementSibling;if(intro?.tagName==='P'){intro.textContent='एक पटकमा एउटा पूरा विषयको Draft सुरक्षित गर्नुहोस्।';intro.classList.add('marks-visually-hidden');}
  const excelRow=$('v46GridSample').parentElement;
  excelRow.classList.add('marks-grid-tools');
  const load=$('v46GridLoad'),search=$('v46GridSearch').closest('label');
@@ -132,18 +134,23 @@ export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate
  style.textContent+=`@media screen{
  .compact-marks-workspace{padding:12px;margin:8px 0}
  .compact-marks-workspace #academicWorkspaceTitle,.marks-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap!important;border:0!important}
- .compact-marks-workspace .marks-filters{grid-template-columns:repeat(3,minmax(0,220px));justify-content:start}
- .compact-marks-workspace .marks-filters:has(label[hidden]){grid-template-columns:repeat(2,minmax(0,220px))}
+ .compact-marks-workspace .marks-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;justify-content:start}
+ .compact-marks-workspace .marks-filters:has(label[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
  .compact-marks-workspace .marks-hint{display:none}
  .compact-marks-workspace .marks-entry-mode{margin:8px 0 10px}
- .compact-marks-grid{padding:10px;margin:8px 0;border:0;overflow:visible}
+ .compact-marks-grid{padding:0;margin:8px 0;border:0;overflow:visible}
+ .compact-marks-grid .marks-panel-title{font-size:16px;margin:0 0 6px}
+ .compact-marks-workspace .marks-entry-mode{gap:8px}
+ .compact-marks-workspace .marks-filters label{font-size:13px;font-weight:600}
+ .compact-marks-workspace .marks-filters select{min-height:44px}
  .compact-marks-grid>p{font-size:13px;margin:6px 0;line-height:1.45}
  .marks-grid-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0}
  .marks-grid-tools>label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;font-weight:600}
+ .marks-grid-tools>button,.marks-entry-mode>button,.marks-grid-footer>button{font-weight:650}
  .marks-grid-tools input[type=file]{width:230px;max-width:100%;padding:4px;font-size:13px;min-height:44px}
  .marks-grid-tools input[type=file]::file-selector-button{font:inherit;background:#edf3fb;color:#175e9e;border:1px solid #b8cde1;border-radius:6px;padding:8px;cursor:pointer}
- .marks-student-search{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin:8px 0}
- .marks-student-search input{width:260px;min-width:0;max-width:100%;min-height:44px;font-size:16px}
+ .marks-student-search{display:block;font-size:13px;font-weight:600;margin:8px 0}
+ .marks-student-search input{display:block;width:100%;min-width:0;max-width:100%;margin-top:4px;min-height:44px;font-size:16px}
  .compact-saved-drafts{padding:8px 10px;margin:8px 0;background:#f6faff;border:1px solid #dbe5f0}
  .compact-saved-drafts h4,.compact-saved-drafts p{margin:3px 0;font-size:13px}
  .compact-saved-drafts .marks-actions{margin:6px 0}
