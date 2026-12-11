@@ -273,11 +273,13 @@ public final class ConnectorBrowser {
         String key=observerKey;if(!formFirst)observerKey=null;
         if(site!=Site.IEMIS||!before.ready||key==null||school==null||!school.matches("[0-9]{5,20}")){
             if(formFirst)observeOfficialForm();
-            callback.complete(null,formFirst?(!before.ready?"IEMIS page is not ready (R01).":"Reader not attached to this page (R02). Use Load & Read IEMIS."):"Prepare and manually Load the form first");return;
+            callback.complete(null,formFirst?(!before.ready?"IEMIS page is not ready (R01).":"Reader not attached to this page (R02). Press official Load once, choose subjects, then Read IEMIS."):"Prepare and manually Load the form first");return;
         }
         try {
             String quoted=JSONObject.quote(key);
-            String script="(function(){var o=window["+quoted+"];try{if(!o)return {error:'LOAD_NOT_OBSERVED'};var v=o.confirm();"
+            String script="(function(){var o=window["+quoted+"];try{if(!o)return {error:'LOAD_NOT_OBSERVED'};"
+                +(formFirst?"try{const p=o.marksPreflight("+JSONObject.quote(school)+");if(p)("+asset("smss-iemis-reader.js")+")(p,true);}catch(e){return {error:'READER_STRUCTURE'};}":"")
+                +"var v=o.confirm();"
                 +"if(v.context.schoolCode!=="+JSONObject.quote(school)+"||v.context.year!=='2083')return {error:'SCHOOL_YEAR_MISMATCH'};"
                 +"try{return {grid:("+asset("smss-iemis-reader.js")+")(v)};}catch(e){return {error:'READER_STRUCTURE'};}"
                 +"}catch(e){return {error:['GRID_NOT_READY','LOAD_IN_PROGRESS','SCOPE_CHANGED','SUBJECT_GRID_NOT_READY','LOAD_GRID_UNCHANGED','LOAD_NOT_OBSERVED'].includes(e.message)?e.message:'FORM_SCOPE'};}finally{"+(formFirst?"":"if(o)o.dispose();delete window["+quoted+"];")+"}})()";
@@ -395,7 +397,7 @@ public final class ConnectorBrowser {
                 if(!value.optBoolean("filled")||value.optBoolean("saved",true)){
                     String code=value.optString("fillError","F07");
                     switch(code){
-                        case "F03":callback.complete(null,"F03: Official Load proof expired. Load & Read IEMIS, then Read SMSS again.");break;
+                        case "F03":callback.complete(null,"F03: Official form verification expired. Press official Load once if needed, choose subjects, then Read IEMIS. No Fill occurred.");break;
                         case "F04":callback.complete(null,"F04: School or year changed. No Fill.");break;
                         case "F05":callback.complete(null,"F05: Reviewed source, form or plan changed. Read both again.");break;
                         case "F06":callback.complete(null,"F06: IEMIS rejected or replaced an input. Reload; do not Save.");break;
