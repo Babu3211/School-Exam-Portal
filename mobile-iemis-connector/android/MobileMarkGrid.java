@@ -15,7 +15,19 @@ import java.util.Locale;
 
 /** Local native read-only table. No HTML, network, clipboard or editable marks. */
 final class MobileMarkGrid {
-    static final int BLUE=0xff662cb5, NAVY=0xff241744, PALE=0xff6846a6, LINE=0xffd8cfea, WHITE=Color.WHITE;
+    static final int BLUE=0xff125ba6, NAVY=0xff17395d, PALE=0xff194f85, LINE=0xffdce7f3, WHITE=Color.WHITE;
+    private static final int[] TINT={0xffedf5ff,0xffeef8ef,0xfffff7e5,0xfff5efff,0xfffff0f2,0xffe8f8f8};
+    private static final int[] HEAD={0xffd5e8ff,0xffd9efdc,0xfff8eac6,0xffe8ddf9,0xfff6dce2,0xffcceeee};
+    private static final int[] EDGE={0xff87b6e8,0xff91be99,0xffd4b36b,0xffb39ad7,0xffd8a0ad,0xff83bdbf};
+    private final ArrayList<android.view.View> pinned=new ArrayList<>();
+    void pinIdentity(int offset){for(android.view.View v:pinned)v.setTranslationX(offset);}
+    private void pin(android.view.View v){v.setElevation(dp(3));pinned.add(v);}
+    private void edge(android.view.View v,int color,int bg){
+        android.graphics.drawable.GradientDrawable base=new GradientDrawable();base.setColor(bg);base.setStroke(dp(1),LINE);
+        android.graphics.drawable.GradientDrawable stripe=new GradientDrawable();stripe.setColor(color);
+        android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{base,stripe});
+        layers.setLayerWidth(1,dp(3));layers.setLayerGravity(1,Gravity.LEFT|Gravity.FILL_VERTICAL);v.setBackground(layers);
+    }
     static final int PAGE_SIZE=15;
     interface CellEditor {void edit(int row,int column,Object value,boolean absent);}
     private final Context context;
@@ -46,7 +58,7 @@ final class MobileMarkGrid {
         v.setGravity(left?Gravity.CENTER_VERTICAL|Gravity.START:Gravity.CENTER);
         v.setPadding(dp(7),dp(4),dp(7),dp(4));
         if(bold)v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        GradientDrawable border=bg==BLUE?new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff8044c1,0xff51228d}):new GradientDrawable();if(bg!=BLUE)border.setColor(bg);border.setStroke(dp(1),LINE);v.setBackground(border);
+        GradientDrawable border=bg==BLUE?new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff2879cb,0xff125ba6}):new GradientDrawable();if(bg!=BLUE)border.setColor(bg);border.setStroke(dp(1),LINE);v.setBackground(border);
         v.setLayoutParams(new LinearLayout.LayoutParams(dp(width),dp(height)));
         return v;
     }
@@ -64,8 +76,10 @@ final class MobileMarkGrid {
         if(visible.isEmpty())throw new IllegalStateException("No visible columns");
         int pages=Math.max(1,(rows.length()+PAGE_SIZE-1)/PAGE_SIZE);
         if(page<0||page>=pages)throw new IllegalArgumentException("Page");
-        table.removeAllViews();
-        int[] widths={40,138,144,94};String[] identities={"S.N","Student Name","Regd. No.","Symbol No."};
+        table.removeAllViews();pinned.clear();
+        java.util.LinkedHashMap<String,Integer> tones=new java.util.LinkedHashMap<>();
+        for(int i=0;i<columns.length();i++){String name=columns.getJSONObject(i).getString("subject");if(!tones.containsKey(name))tones.put(name,tones.size()%6);}
+        int[] widths={38,124,128,88};String[] identities={"S.N","Student Name","Regd. No.","Symbol No."};
         LinearLayout groups=row();
         groups.addView(cell("Student details",widths[0]+widths[1]+widths[2]+widths[3],32,BLUE,WHITE,true,false));
         for(int p=0;p<visible.size();){
@@ -74,27 +88,29 @@ final class MobileMarkGrid {
             while(q<visible.size()&&subject.equals(columns.getJSONObject(visible.get(q)).getString("subject"))){
                 width+=componentWidth(columns.getJSONObject(visible.get(q)).getString("label"));q++;
             }
-            groups.addView(cell(subject,width,32,BLUE,WHITE,true,false));p=q;
+            int tone=tones.get(subject);TextView group=cell(subject,width,36,HEAD[tone],NAVY,true,false);edge(group,EDGE[tone],HEAD[tone]);groups.addView(group);p=q;
         }
         LinearLayout header=row();
-        for(int i=0;i<4;i++)header.addView(cell(identities[i],widths[i],54,PALE,WHITE,true,i==1));
-        for(int i:visible){String h=columns.getJSONObject(i).getString("label");header.addView(cell(label(h),componentWidth(h),60,PALE,WHITE,true,false));}
+        for(int i=0;i<4;i++){TextView identity=cell(identities[i],widths[i],60,0xffdbeaff,NAVY,true,i==1);header.addView(identity);if(i<2)pin(identity);}
+        String previous="";for(int i:visible){JSONObject c=columns.getJSONObject(i);String h=c.getString("label"),subject=c.getString("subject");int tone=tones.get(subject);TextView heading=cell(label(h),componentWidth(h),60,HEAD[tone],NAVY,true,false);if(!subject.equals(previous))edge(heading,EDGE[tone],HEAD[tone]);header.addView(heading);previous=subject;}
         for(int r=page*PAGE_SIZE;r<Math.min(rows.length(),(page+1)*PAGE_SIZE);r++){
             JSONArray values=rows.getJSONArray(r),before=original.getJSONArray(r);
             JSONArray saved=compared?source.getJSONArray(r):null;
-            LinearLayout line=row();int bg=r%2==0?WHITE:0xfff8f5ff, height=compared?76:44;
-            for(int i=0;i<4;i++)line.addView(cell(value(values.opt(i)),widths[i],height,bg,NAVY,i==1,i==1));
+            LinearLayout line=row();int bg=r%2==0?WHITE:0xfff7faff, height=compared?76:44;
+            for(int i=0;i<4;i++){TextView identity=cell(value(values.opt(i)),widths[i],height,bg,NAVY,i==1,i==1);line.addView(identity);if(i<2)pin(identity);}
+            String lastSubject="";
             for(int i:visible){
-                String h=columns.getJSONObject(i).getString("label");
+                JSONObject col=columns.getJSONObject(i);String h=col.getString("label"),subject=col.getString("subject");int tone=tones.get(subject);boolean start=!subject.equals(lastSubject);lastSubject=subject;
                 Object v=values.opt(i+4),old=before.opt(i+4),smss=compared?saved.opt(i):null;
                 String key=r+":"+(i+4);boolean drafted=drafts.containsKey(key);
                 if(drafted)v=drafts.get(key);
                 boolean changed=drafted||compared&&!shown(v,h).equals(shown(old,h));
                 String text=shown(v,h);
-                if(compared&&smss!=null&&smss!=JSONObject.NULL)text+="\nSMSS: "+shown(smss,h)+"\nIEMIS: "+shown(old,h);
+                if(compared)text+="\nSMSS: "+shown(smss,h)+"\nIEMIS: "+shown(old,h);
                 JSONObject descriptor=grid.optJSONArray("cells")==null?null:grid.getJSONArray("cells").getJSONArray(r).optJSONObject(i+4);
                 boolean editable=editor!=null&&descriptor!=null&&!descriptor.optBoolean("readonly",true)&&!descriptor.optBoolean("disabled",true)&&!descriptor.optBoolean("unavailable",true)&&!h.trim().equalsIgnoreCase("Full Marks");
-                TextView field=cell(text,componentWidth(h),height,changed?0xffe7d9ff:editable?0xfff2eaff:bg,changed||editable?BLUE:NAVY,changed,false);
+                int tint=changed?0xffd6eaff:TINT[tone];TextView field=cell(text,componentWidth(h),height,tint,changed||editable?BLUE:NAVY,changed,false);
+                if(start||changed)edge(field,changed?0xff2677d5:EDGE[tone],tint);
                 if(editable){
                     final int rr=r,cc=i+4;
                     if(absent(h)){
