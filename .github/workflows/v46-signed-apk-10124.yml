@@ -21,9 +21,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: c46eb248cf33a18c67945fb15855b7d19c6d5b07
+          ref: 9671a17da371c48f564617bcc53ce76bcaaa7455
       - name: Verify source commit
-        run: test "$(git rev-parse HEAD)" = "c46eb248cf33a18c67945fb15855b7d19c6d5b07"
+        run: test "$(git rev-parse HEAD)" = "9671a17da371c48f564617bcc53ce76bcaaa7455"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
