@@ -181,13 +181,14 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
  // snapshot never becomes loadConfirmed. Compare the exact document/grid
  // twice, with no observed scope changes or pending Load, before attesting.
  async function verifyCurrentForm(school,isCurrent=()=>true){
+  if(pending&&!pendingFresh())clear();
   if(!flexible||closed||scopeDirty||pending||!isCurrent())fail('CURRENT_FORM_SCOPE');
   const first=visibleSnapshot(school),a=current();
   if(doc.readyState==='loading')fail('GRID_NOT_READY');
   await new Promise(r=>w.setTimeout(r,350));
   const second=visibleSnapshot(school),b=current();
   if(closed||scopeDirty||pending||!isCurrent()||!same(a,b)||changed(a.grid,b.grid)||JSON.stringify(first)!==JSON.stringify(second))fail('CURRENT_FORM_CHANGED');
-  attested=b;return {currentFormConfirmed:true,route:b.route,context:JSON.parse(b.scope)};
+  confirmed=null;attested=b;return {currentFormConfirmed:true,route:b.route,context:JSON.parse(b.scope)};
  }
  function observation(){
   try{
