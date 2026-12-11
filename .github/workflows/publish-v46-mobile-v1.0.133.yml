@@ -1,0 +1,66 @@
+name: Publish approved V46 IEMIS Android 1.0.133
+on:
+  push:
+    branches: [release/publish-v46-mobile-v1.0.133]
+    paths: ['.github/workflows/publish-v46-mobile-v1.0.133.yml']
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: publish-v46-mobile-v1.0.133
+  cancel-in-progress: false
+jobs:
+  publish-exact-signed-apk:
+    if: github.ref == 'refs/heads/release/publish-v46-mobile-v1.0.133'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v46-mobile-v1.0.133
+      FINAL_SHA: ba4a38c674b00e092229376726bca464a6a773c1
+    steps:
+      - name: Verify successful signed candidate and frozen source
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48795220277" | jq -e --arg sha "$FINAL_SHA" '.status=="completed" and .conclusion=="success" and .head_sha==$sha'
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/release/v46-mobile-v1.0.133-final" | jq -e --arg sha "$FINAL_SHA" '.object.sha==$sha'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16527980649" | jq -e '.expired==false and .name=="SMSS-V46-V1.0.133-SIGNED" and .workflow_run.id==48795220277'
+      - name: Retrieve exact approved APK, verify archive digest and signature
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16527980649/zip" > approved.zip
+          echo "4d1b9b1338c8bc944f35ab1d9b591015a9e01b62862536834ae1d1bdf9d58d46  approved.zip" | sha256sum -c -
+          unzip -p approved.zip SMSS-Exam-Portal-CANDIDATE.apk > SMSS-IEMIS-Importer-V1.0.133.apk
+          tools="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          test -n "$tools"
+          "$tools" verify --verbose --print-certs SMSS-IEMIS-Importer-V1.0.133.apk
+          "$(dirname "$tools")/aapt" dump badging SMSS-IEMIS-Importer-V1.0.133.apk | grep -F "package: name='com.smss.examportal' versionCode='10133' versionName='1.0.133'"
+          sha256sum SMSS-IEMIS-Importer-V1.0.133.apk > SHA256SUMS.txt
+      - name: Publish approved version without changing repository-wide latest release
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release already exists. Refusing to overwrite it."
+            exit 1
+          fi
+          cat > notes.md <<'EOF'
+          SMSS IEMIS Importer — V46 Android V1.0.133 FINAL (versionCode 10133).
+          Owner-approved public release of the exact signed candidate from successful run 48795220277.
+          Install over the existing SMSS APK; do not uninstall. In-place emulator upgrade from V1.0.131 passed.
+          Marks and Attendance, Excel, manual entry, compact controls, full headings, direct screen recording in authorized foreground workspace.
+          Do not record passwords or publicly disclose real student records. Review all values; IEMIS Save remains manual.
+          Physical-device V1.0.133 recording and visual verification not yet confirmed. No hosting, Firestore, school records, billing, V47, Windows, or main changes.
+          EOF
+          gh release create "$TAG" SMSS-IEMIS-Importer-V1.0.133.apk SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$FINAL_SHA" --title "SMSS IEMIS Importer V46 V1.0.133 FINAL" --notes-file notes.md --latest=false
+      - name: Verify published asset byte-for-byte
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,tagName,url,assets | tee release.json
+          jq -e --arg tag "$TAG" '.isDraft==false and .isPrerelease==false and .tagName==$tag and ([.assets[].name]|index("SMSS-IEMIS-Importer-V1.0.133.apk")!=null)' release.json
+          mkdir verify-release
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SMSS-IEMIS-Importer-V1.0.133.apk --dir verify-release
+          cmp SMSS-IEMIS-Importer-V1.0.133.apk verify-release/SMSS-IEMIS-Importer-V1.0.133.apk
+          echo "PASS published APK byte-identical to signed candidate"
