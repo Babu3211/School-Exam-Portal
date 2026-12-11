@@ -2657,7 +2657,16 @@ try{
      await view.locator('#catalogWork').waitFor({state:'visible'});
      await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
-     assert.equal(await view.locator('#work').isVisible(),role==='school_admin');
+     assert.equal(await view.locator('#work').isVisible(),false);
+     assert.equal(await view.locator('#addSubjectAction').isVisible(),role==='school_admin');
+     if(role==='school_admin'){
+      await view.locator('#addSubjectAction').click();
+      assert.equal(await view.locator('#work').isVisible(),true);
+      assert.equal(await view.locator('#catalogWork').isVisible(),false);
+      await view.locator('#cancelSubjectEdit').click();
+      assert.equal(await view.locator('#work').isVisible(),false);
+      assert.equal(await view.locator('#catalogWork').isVisible(),true);
+     }
      const repair=view.locator('#repairWork');
      const repairDetails=view.locator('details').filter({has:page.locator('#repairWork')});
      assert.equal(await repairDetails.count(),1);
@@ -2740,6 +2749,8 @@ try{
         await view.locator('#catalogClass').selectOption(klass);
         await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
         assert.equal(await view.locator('#schoolClass').inputValue(),klass);
+        await view.locator('#addSubjectAction').click();
+        assert.equal(await view.locator('#catalogWork').isVisible(),false);
         await view.locator('#subjectId').fill(subjectId);
         await view.locator('#subjectName').fill(subjectName);
         await view.locator('#creditHour').fill('1');
@@ -2751,6 +2762,8 @@ try{
         assert.equal(subject.schoolId,school.sid);assert.equal(subject.class,klass);assert.equal(subject.theoryFullMarks,full);
         const subjectRow=view.locator('#catalogRows tr').filter({hasText:subjectId});
         await subjectRow.getByRole('button',{name:'Edit',exact:true}).click();
+        assert.equal(await view.locator('#catalogWork').isVisible(),false);
+        assert.equal(await view.locator('#work').isVisible(),true);
         assert.equal(await view.locator('#save').textContent(),'Update');
         assert.equal(await view.locator('#subjectId').getAttribute('readonly'),'');
         assert.equal(await view.locator('#creditHour').getAttribute('readonly'),'');
