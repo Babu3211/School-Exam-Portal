@@ -502,13 +502,22 @@ function lock(){
  if(!signedIn){resetWorkProgress();$('progressDate').value='';}
  if(signedIn&&!$('progressDate').value)$('progressDate').value=nepalGregorianDate();
  if(signedIn){$('dashboardPassword').value='';$('dashboardPassword').type='password';$('dashboardPasswordToggle').textContent='Show';$('dashboardPasswordToggle').setAttribute('aria-pressed','false');}
- for(const link of document.querySelectorAll('[data-school-module]')){const allowed=!!verified&&modulePermitted(verified,link)&&!link.hasAttribute('data-post-release');link.hidden=link.hasAttribute('data-post-release')||(verified?.role==='teacher'&&!allowed);link.setAttribute('aria-disabled',String(!allowed));link.tabIndex=allowed?0:-1;link.classList.toggle('locked',!allowed) }
+ // Re-evaluate permissions on every refresh, but only mutate changed menu states.
+ // This avoids unnecessary layout/accessibility updates during teacher navigation.
+ for(const link of document.querySelectorAll('[data-school-module]')){
+  const allowed=!!verified&&modulePermitted(verified,link)&&!link.hasAttribute('data-post-release');
+  const hidden=link.hasAttribute('data-post-release')||(verified?.role==='teacher'&&!allowed);
+  if(link.hidden!==hidden)link.hidden=hidden;
+  if(link.getAttribute('aria-disabled')!==String(!allowed))link.setAttribute('aria-disabled',String(!allowed));
+  if(link.tabIndex!==(allowed?0:-1))link.tabIndex=allowed?0:-1;
+  if(link.classList.contains('locked')===allowed)link.classList.toggle('locked',!allowed);
+ }
  const restricted=verified?.role==='teacher';
  $('teacherNoDutyNotice').hidden=!(restricted&&!(verified.duties?.length));
  for(const link of document.querySelectorAll('#verifiedSidebar a[href="./admin.html"],#verifiedDashboard a[href="./admin.html"],.quick-action:not(a)'))link.hidden=restricted;
  for(const group of document.querySelectorAll('#verifiedSidebar details,.extra-modules,.dashboard-report-panel')){
   const links=[...group.querySelectorAll('[data-school-module]')];
-  if(links.length)group.hidden=restricted&&!links.some(link=>!link.hidden);
+  if(links.length){const hidden=restricted&&!links.some(link=>!link.hidden);if(group.hidden!==hidden)group.hidden=hidden;}
  }
  $('schoolIdentity').textContent=verified?verified.name+' · '+verified.schoolId+' · '+verified.role:'विद्यालय प्रमाणित भएको छैन।';$('schoolAccessMode').textContent=!verified?'विद्यालयका सुविधा हेर्न पहिले लगइन गर्नुहोस्।':verified.role==='viewer'?'Viewer — पढ्न र रिपोर्ट हेर्न मात्र मिल्छ। Add, Edit, Delete वा Save अनुमति छैन।':verified.role==='teacher'?'Teacher — तोकिएको कक्षा र विषयमा मात्र अनुमति अनुसार काम गर्न मिल्छ।':'School Admin — विद्यालयको व्यवस्थापन गर्न मिल्छ; प्रत्येक Module ले अनुमति पुनः जाँच्छ।';$('dashboardLogout').disabled=!verified;$('dashboardRefreshStats').disabled=!verified;$('schoolMapSection').hidden=!verified;$('schoolMapLoad').disabled=!verified?.map;$('schoolMapMessage').textContent=!verified?'विद्यालय प्रमाणित गरेपछि नक्सा हेर्नुहोस्।':verified.map?'नक्सा खोल्न बटन थिच्नुहोस्। देखाइएको स्थान खोज परिणाम हो, प्रमाणित GPS होइन।':'School Settings मा विद्यालयको ठेगाना राखेपछि Satellite Map उपलब्ध हुन्छ।'}
 const DASHBOARD_METRICS=Object.freeze(['students','staff','subjects','exams','members','activeMembers']);
