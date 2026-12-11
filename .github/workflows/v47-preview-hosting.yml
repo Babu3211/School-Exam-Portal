@@ -505,3 +505,5 @@ jobs:
 # Owner-approved PR #287: exact-head isolated preview validation for the Admin-only read-only System Test.
 
 # Owner-approved PR #289: exact-head Preview after protected workflow baseline alignment; no runtime changes.
+
+# 2026-12-11: owner-approved PR #342 (b28bf52; 8/8 exact-head checks including Chromium) merged as 7010dbd. Request isolated v47-test preview refresh only; all existing exact-head, Rules, Chromium, security and HTTPS gates unchanged. No V46, billing, data writes or production deployment.
