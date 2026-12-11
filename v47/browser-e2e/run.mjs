@@ -2204,6 +2204,19 @@ try{
      await studentView.locator('#importArea .student-back').click();
      assert.ok(await studentView.locator('#recordsArea').evaluate(el=>Boolean(el.compareDocumentPosition(el.getRootNode().getElementById('createArea'))&Node.DOCUMENT_POSITION_FOLLOWING)));
      assert.equal(await studentView.locator('#recordsArea .student-list-actions button').count(),3);
+     const actionGeometry=await studentView.locator('#recordsArea .student-list-actions').evaluate(el=>{
+      const style=getComputedStyle(el),buttons=[...el.querySelectorAll('button')].filter(b=>!b.hidden),rects=buttons.map(b=>{const r=b.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,h:r.height}});
+      return {gap:style.columnGap,rowGap:style.rowGap,rects};
+     });
+     assert.equal(actionGeometry.gap,'8px');assert.equal(actionGeometry.rowGap,'8px');
+     assert.ok(actionGeometry.rects.every(r=>r.h>=44),JSON.stringify(actionGeometry));
+     for(let i=1;i<actionGeometry.rects.length;i++){
+      const a=actionGeometry.rects[i-1],b=actionGeometry.rects[i];
+      if(Math.abs(a.y-b.y)<2)assert.ok(b.x-a.right>=7,JSON.stringify(actionGeometry));
+      else assert.ok(b.y-a.bottom>=7,JSON.stringify(actionGeometry));
+     }
+     console.log('PASS academic action spacing: mobile student toolbar 8px gaps and minimum 44px controls');
+
      assert.equal(await studentView.locator('#addStudentAction').isVisible(),true);
      await studentView.locator('#students tr').first().getByRole('button',{name:'Delete review',exact:true}).click();
      assert.match(await studentView.locator('#protectedRecordReview').textContent(),/कुनै अभिलेख परिवर्तन वा मेटाइएको छैन/);
@@ -2787,6 +2800,9 @@ try{
         await view.locator('#catalogClass').selectOption(klass);
         await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
         assert.equal(await view.locator('#schoolClass').inputValue(),klass);
+        const toolbar=await view.locator('.subject-list-actions').evaluate(el=>({gap:getComputedStyle(el).columnGap,heights:[...el.querySelectorAll('button')].filter(b=>!b.hidden).map(b=>b.getBoundingClientRect().height)}));
+        assert.equal(toolbar.gap,'8px');assert.ok(toolbar.heights.every(h=>h>=44),JSON.stringify(toolbar));
+
         await view.locator('#addSubjectAction').click();
         assert.equal(await view.locator('#catalogWork').isVisible(),false);
         await view.locator('#subjectId').fill(subjectId);
