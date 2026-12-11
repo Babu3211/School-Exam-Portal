@@ -98,7 +98,7 @@ public final class IemisBrowserActivity extends Activity {
         if(direct())workspaceScope.setText("IEMIS / SMSS • Class "+c.optString("className")+" • "+c.optString("term")+" • "+c.optString("year"));
         if(direct())workspaceRecovery.setVisibility(grid.optBoolean("loadVerified",false)?View.GONE:View.VISIBLE);
         updateManualControls();
-        notice.setText(marks?(grid.optBoolean("loadVerified",false)?"IEMIS Read complete. Read SMSS Data for selected subject(s).":"IEMIS table read-only. Load & Read before Fill."):"Attendance read-only: select one or all loaded months, then Read SMSS Data. No Fill or Save.");
+        notice.setText(marks?(grid.optBoolean("loadVerified",false)?"IEMIS Read complete. Read SMSS Data for selected subject(s).":"IEMIS table read-only until official Load is verified."):"Attendance read-only: select one or all loaded months, then Read SMSS Data. No Fill or Save.");
     }
     private void chooseSubject(TextView notice){
         if(!direct()||!workspaceAuthorized||workspaceBusy||paused||(!marksGrid(workspaceGrid)&&!attendanceGrid(workspaceGrid))||filled)return;
@@ -284,7 +284,7 @@ public final class IemisBrowserActivity extends Activity {
                         workspaceFill.setEnabled(matched>0&&!workspaceBusy&&!manualMode);
                         review.setEnabled(true);
                         if("F03".equals(fillBlock))workspaceRecovery.setVisibility(View.VISIBLE);
-                        String message=fillBlock.isEmpty()?"Ready to Fill IEMIS. Tap the orange button.": "F03".equals(fillBlock)?"Tap Fill IEMIS to verify official Load and refresh SMSS marks.": "M06".equals(fillBlock)?"Tap Fill IEMIS to review existing marks before replacing them.": "MATCHED".equals(fillBlock)?"All reviewed marks already match IEMIS.":readErrorMessage(fillBlock)+" ("+fillBlock+")";
+                        String message=fillBlock.isEmpty()?"Ready to Fill IEMIS. Tap the orange button.": "F03".equals(fillBlock)?"Tap Fill IEMIS to verify the current form without reloading.": "M06".equals(fillBlock)?"Tap Fill IEMIS to review existing marks before replacing them.": "MATCHED".equals(fillBlock)?"All reviewed marks already match IEMIS.":readErrorMessage(fillBlock)+" ("+fillBlock+")";
                         notice.setText((subject.isEmpty()?"All loaded subjects":subject)+" • "+grid.getJSONObject("context").optString("term")+" • "+matched+" matched / "+changes+" changes"+(converted>0?" / "+converted+" marks converted to IEMIS scale":"")+". "+message);
                     }else{
                         notice.setText(handoff==null?"No verified marks to fill.":"Review marks; Prepare Read and press official Load before Fill.");
@@ -316,7 +316,7 @@ public final class IemisBrowserActivity extends Activity {
         notice.setText("Official IEMIS • Login manually • Automatic Fetch / Fill unavailable");
         screenNotice=notice;
         if(direct()){
-            brandHeader=new TextView(this);brandHeader.setText("SMSS Exam Portal   •   V1.0.120\nIEMIS Importer – Mark Entry");brandHeader.setTextSize(14);brandHeader.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brandHeader.setTextColor(0xffffffff);brandHeader.setPadding(dp(9),dp(5),dp(9),dp(5));brandHeader.setBackground(themeShape(0xff45288e,0xff8137d8,12));layout.addView(brandHeader,new LinearLayout.LayoutParams(-1,-2));getWindow().setStatusBarColor(0xff39247e);
+            brandHeader=new TextView(this);brandHeader.setText("SMSS Exam Portal   •   V1.0.121\nIEMIS Importer – Mark Entry");brandHeader.setTextSize(14);brandHeader.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brandHeader.setTextColor(0xffffffff);brandHeader.setPadding(dp(9),dp(5),dp(9),dp(5));brandHeader.setBackground(themeShape(0xff45288e,0xff8137d8,12));layout.addView(brandHeader,new LinearLayout.LayoutParams(-1,-2));getWindow().setStatusBarColor(0xff39247e);
         }
         LinearLayout topBar=new LinearLayout(this);
         if(direct()){
@@ -337,7 +337,7 @@ public final class IemisBrowserActivity extends Activity {
             if(direct()){review.setText("Read IEMIS");topBar.addView(review,1,new LinearLayout.LayoutParams(0,-2,1.4f));}
             else layout.addView(review,new LinearLayout.LayoutParams(-1,-2));
             if(direct()){
-                workspaceRecovery=blueButton("Load & Read IEMIS");workspaceRecovery.setText("Load & Read IEMIS");workspaceRecovery.setVisibility(View.GONE);
+                workspaceRecovery=blueButton("Verify current IEMIS");workspaceRecovery.setText("Verify current IEMIS");workspaceRecovery.setVisibility(View.GONE);
                 layout.addView(workspaceRecovery,new LinearLayout.LayoutParams(-1,-2));
             }
             if(workspace!=null){
@@ -364,7 +364,7 @@ public final class IemisBrowserActivity extends Activity {
                 workspaceFill.setOnClickListener(v->{
                     if(workspaceBusy||paused||filled||manualMode||(direct()&&!workspaceAuthorized))return;
                     if(workspaceFillRequest==null){
-                        if("F03".equals(fillBlock)&&workspaceRecovery!=null){recoveryFromFill=true;workspaceRecovery.performClick();recoveryFromFill=false;return;}
+                        if("F03".equals(fillBlock)){verifyCurrentForFill(notice,prepare,review,school);return;}
                         if("M06".equals(fillBlock)&&overwriteControl!=null&&!replaceExisting){new AlertDialog.Builder(this).setTitle("Review existing IEMIS marks?").setMessage("Allow comparison of saved SMSS marks against existing IEMIS marks for the selected subject(s). No changes are sent until you explicitly confirm Fill.").setNegativeButton("Cancel",null).setPositiveButton("Review",(d,w)->{overwriteControl.setChecked(true);fetchWorkspace(notice,prepare,review);}).show();return;}
                         if("MATCHED".equals(fillBlock)){new AlertDialog.Builder(this).setTitle("Marks already match").setMessage("The reviewed SMSS and IEMIS values are identical. No marks need changing.").setPositiveButton("OK",null).show();return;}
                         if(!fillBlock.isEmpty())new AlertDialog.Builder(this).setTitle("Fill verification • "+fillBlock).setMessage(readErrorMessage(fillBlock)+" No values have been sent to IEMIS.").setPositiveButton("OK",null).show();
@@ -421,29 +421,9 @@ public final class IemisBrowserActivity extends Activity {
             });
             if(direct())workspaceRecovery.setOnClickListener(v->{
                 if(paused||workspaceBusy||!workspaceAuthorized||manualMode&&!drafts.isEmpty())return;
-                final boolean fromFill=recoveryFromFill;
-                new AlertDialog.Builder(this).setTitle(fromFill?"Verify IEMIS and continue Fill":"Load & Read IEMIS")
-                    .setMessage(fromFill?"Verify the same official class and subjects, restore the selected subjects after Load, and refresh the marks comparison. You will confirm Fill before any marks are entered. No Save.":"Reload the selected official form? The previously read subjects will be restored when available. Unsaved edits may be lost. No Save or Fill will occur.")
-                    .setNegativeButton("Cancel",null)
-                    .setPositiveButton("Load & Read",(d,w)->{
-                        final String retainedSubject=selectedSubject;final boolean compareAgain=renderedCompared&&marksGrid(workspaceGrid);
-                        final JSONObject expected=marksGrid(workspaceGrid)?workspaceGrid:null;
-                        filled=false;clearWorkspaceReview();workspaceBusy=true;review.setEnabled(false);workspaceRecovery.setEnabled(false);
-                        notice.setText("Connecting reader and loading the selected IEMIS form…");
-                        browser.loadAndCaptureMarks(school,expected,(grid,error)->{
-                            if(paused||isFinishing()||isDestroyed())return;
-                            workspaceBusy=false;review.setEnabled(true);workspaceRecovery.setEnabled(true);
-                            if(error!=null){notice.setText(error);return;}
-                            try{
-                                showCapture(grid,notice);
-                                if(compareAgain&&marksGrid(grid)&&grid.optBoolean("loadVerified",false)){
-                                    boolean retained=retainedSubject.isEmpty();
-                                    JSONArray cols=grid.getJSONArray("columns");for(int i=0;i<cols.length();i++)if(retainedSubject.equals(cols.getJSONObject(i).optString("subject")))retained=true;
-                                    if(retained){selectedSubject=retainedSubject;subjectPicker.setText(retainedSubject.isEmpty()?"All loaded subjects":retainedSubject);offerFillAfterRead=fromFill;fetchWorkspace(notice,prepare,review);}else notice.setText("R18: Previously selected subject missing. Read IEMIS again; no values filled.");
-                                }
-                            }catch(Exception e){clearWorkspaceReview();notice.setText("IEMIS review could not be displayed (R14).");}
-                        });
-                    }).show();
+                if(marksGrid(workspaceGrid)&&renderedCompared){verifyCurrentForFill(notice,prepare,review,school);return;}
+                clearWorkspaceReview();browser.observeOfficialForm();
+                notice.setText("Reader ready. Use the official Load button once if needed, select subjects, then Read IEMIS. This button never refreshes the page.");
             });
         }
         browser = new ConnectorBrowser(this, ConnectorBrowser.Site.IEMIS);
@@ -558,6 +538,40 @@ public final class IemisBrowserActivity extends Activity {
                 });
             });
         }catch(Exception e){recoverWorkspaceRead(workspacePrepare);screenNotice.setText("Manual Apply unavailable.");}
+    }
+    // Preserve the already open form. Never call official Load during Fill.
+    // If genuine Load evidence is missing, ask the operator to Load once.
+    private void verifyCurrentForFill(TextView notice,Button prepare,Button review,String school){
+        if(!direct()||!workspaceAuthorized||workspaceBusy||paused||!marksGrid(workspaceGrid))return;
+        final JSONObject prior=workspaceGrid;
+        final String subject=selectedSubject;
+        workspaceBusy=true;workspaceFill.setEnabled(false);workspaceFetch.setEnabled(false);review.setEnabled(false);
+        if(subjectPicker!=null)subjectPicker.setEnabled(false);
+        fullView=false;showOfficialPane();
+        notice.setText("Checking current IEMIS form without Load or refresh…");
+        browser.captureObservedMarks(school,(grid,error)->{
+            if(paused||isFinishing()||isDestroyed()||workspaceGrid!=prior)return;
+            workspaceBusy=false;review.setEnabled(true);
+            if(error!=null||grid==null||!grid.optBoolean("loadVerified",false)){
+                clearWorkspaceReview();browser.observeOfficialForm();
+                workspaceRecovery.setVisibility(View.VISIBLE);
+                notice.setText("IEMIS Load not verified. Press the official Load once, choose subjects, then Read IEMIS and Read SMSS. No automatic refresh or Fill.");
+                return;
+            }
+            try{
+                JSONObject a=prior.getJSONObject("context"),b=grid.getJSONObject("context");
+                boolean same=marksGrid(grid);
+                for(String k:new String[]{"schoolCode","year","className","term","section"})same=same&&a.optString(k).equals(b.optString(k));
+                JSONArray ac=prior.getJSONArray("columns"),bc=grid.getJSONArray("columns"),ar=prior.getJSONArray("rows"),br=grid.getJSONArray("rows");
+                same=same&&ac.length()==bc.length()&&ar.length()==br.length();
+                for(int c=0;same&&c<ac.length();c++){JSONObject x=ac.getJSONObject(c),y=bc.getJSONObject(c);same=x.optString("subject").equals(y.optString("subject"))&&x.optString("label").equals(y.optString("label"));}
+                for(int r=0;same&&r<ar.length();r++)for(int c=0;same&&c<4;c++)same=ar.getJSONArray(r).optString(c).equals(br.getJSONArray(r).optString(c));
+                clearWorkspaceReview();showCapture(grid,notice);
+                if(!same){notice.setText("IEMIS scope changed. Review the current form and Read SMSS again. No values filled.");return;}
+                selectedSubject=subject;subjectPicker.setText(subject.isEmpty()?"All loaded subjects":subject);
+                offerFillAfterRead=true;fetchWorkspace(notice,prepare,review);
+            }catch(Exception e){recoverWorkspaceRead(prepare);notice.setText("Current IEMIS form could not be verified. Read again; no values filled.");}
+        });
     }
     private void refreshAndFill(SmssIemisBrowserPlugin.FillRequest request,TextView notice,Button prepare,String subject){
         if(paused||filled||(direct()&&!workspaceAuthorized)){recoverWorkspaceRead(prepare);return;}
