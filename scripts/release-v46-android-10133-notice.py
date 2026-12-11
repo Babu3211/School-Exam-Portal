@@ -78,7 +78,11 @@ for i in range(0,len(entries),1000):
             r.raise_for_status()
 final=api("PATCH",new,params={"updateMask":"status"},json={"status":"FINALIZED"})
 assert final["status"]=="FINALIZED" and final["config"]==old["config"]
-assert int(final["fileCount"])==len(before) and inventory(new)==after
+final=version(new)
+assert final["status"]=="FINALIZED" and final["config"]==old["config"]
+actual=inventory(new)
+assert len(actual)==len(before) and actual==after
+if "fileCount" in final: assert int(final["fileCount"])==len(before)
 assert live()==prior,"Concurrent hosting change; no release"
 assert version(prior)["status"]=="FINALIZED"
 print("Verified candidate",new,"exactly two changed file hashes, identical serving config",flush=True)
