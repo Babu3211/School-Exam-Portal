@@ -131,6 +131,10 @@ const listStyle=`@media screen{
  main :is(.tablewrap,.table-wrap,.table-scroll,.mobile-table-scroll,.teacher-table-scroll,.scroll,div[style*="overflow:auto"])>table{min-width:680px;width:100%;border-collapse:collapse}
  main :is(.tablewrap,.table-wrap,.table-scroll,.mobile-table-scroll,.teacher-table-scroll,.scroll,div[style*="overflow:auto"])>table :is(th,td){padding:10px;min-width:80px;overflow-wrap:normal;word-break:normal;font-size:13px}
  main :is(.tablewrap,.table-wrap,.table-scroll,.mobile-table-scroll,.teacher-table-scroll,.scroll,div[style*="overflow:auto"])>table th{background:#f7faff;color:#405c78;font-weight:700}
+ @media(max-width:430px){
+  main :is(.tablewrap,.table-wrap,.table-scroll,.mobile-table-scroll,.teacher-table-scroll,.scroll,div[style*="overflow:auto"]):not(#financeRolePanel *)>table :is(th,td){padding:8px;line-height:1.45}
+  main :is(.tablewrap,.table-wrap,.table-scroll,.mobile-table-scroll,.teacher-table-scroll,.scroll,div[style*="overflow:auto"]):not(#financeRolePanel *)>table td button:not([hidden]){min-height:44px;padding:7px 10px;margin:2px 4px 2px 0}
+ }
 }`;
 // Consistent action geometry, only in native academic screens. Screen-only button rules do not restyle printed reports, question papers,
 // finance, or numeric entry fields.
@@ -160,7 +164,12 @@ export function phoneAcademicPresentationStyle(route){
  main :is(.student-list-actions,.subject-list-actions,.module-actions,.diagnostic-actions,.form-actions,.workspace-actions):not(#financeRolePanel *){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch!important;gap:8px;min-width:0}
  main :is(.student-list-actions,.subject-list-actions,.module-actions,.diagnostic-actions,.form-actions,.workspace-actions):not(#financeRolePanel *)>button:not([hidden]){width:100%!important;min-width:0;min-height:44px;justify-self:stretch!important;align-self:stretch!important;margin:0;padding:7px 6px;font-size:13px;line-height:1.35;overflow-wrap:normal}
  main :is(.student-list-actions,.subject-list-actions,.module-actions,.diagnostic-actions,.form-actions,.workspace-actions):not(#financeRolePanel *)>:not(button){grid-column:1/-1;min-width:0;max-width:100%}
- main :is(.student-list-actions,.subject-list-actions)>button:only-of-type:not([hidden]),main :is(.student-list-actions,.subject-list-actions)>button:not([hidden]):not(:has(~button:not([hidden]))):not(button:not([hidden])~button){grid-column:1/-1}
+ main :is(.student-list-actions,.subject-list-actions,.module-actions,.diagnostic-actions,.form-actions,.workspace-actions):not(#financeRolePanel *)>button:not([hidden]):not(:has(~button:not([hidden]))):not(button:not([hidden])~button){grid-column:1/-1}
+ main :is(.student-list-actions,.subject-list-actions,.module-actions,.diagnostic-actions,.form-actions,.workspace-actions):not(#financeRolePanel *)>button:not([hidden]){text-align:center;overflow-wrap:anywhere;word-break:normal}
+ @media(max-width:430px){
+  main :is(.student-list-actions,.subject-list-actions,.module-actions,.diagnostic-actions,.form-actions,.workspace-actions):not(#financeRolePanel *){gap:8px}
+  main :is(.student-list-actions,.subject-list-actions,.module-actions,.diagnostic-actions,.form-actions,.workspace-actions):not(#financeRolePanel *)>button:not([hidden]){padding:7px 6px;line-height:1.4}
+ }
  main :is(.student-list-actions,.subject-list-actions) label{min-width:0;margin:0}
  main :is(.student-list-actions,.subject-list-actions) select{width:100%;min-height:44px;font-size:16px}
  main #catalogWork #subjectAssessmentSettingsLink:not([hidden]){display:inline-flex;align-items:center;min-height:44px;max-width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #bdd4eb;border-radius:8px;color:#175e9e;text-decoration:none;font-size:13px;font-weight:650}
