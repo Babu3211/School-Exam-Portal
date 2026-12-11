@@ -176,8 +176,8 @@ export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate
   .compact-marks-workspace .marks-filters label{font-size:12px}
   .compact-marks-workspace .marks-filters select{padding:6px 8px;min-height:44px}
   .compact-marks-workspace #subjectScopeNotice{font-size:12px;margin:6px 0}
-  main .compact-marks-workspace :is(.marks-entry-mode,.marks-grid-tools,.marks-grid-footer){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;margin:8px 0}
-  main .compact-marks-workspace :is(.marks-entry-mode,.marks-grid-tools,.marks-grid-footer)>button:not([hidden]){width:100%!important;justify-self:stretch;min-width:0;min-height:44px;padding:7px 6px;font-size:13px;line-height:1.3;overflow-wrap:normal;text-align:center}
+  main .compact-marks-workspace :is(.marks-entry-mode,.marks-grid-tools,.marks-grid-footer){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch!important;margin:8px 0}
+  main .compact-marks-workspace :is(.marks-entry-mode,.marks-grid-tools,.marks-grid-footer)>button:not([hidden]){width:100%!important;justify-self:stretch!important;align-self:stretch!important;min-width:0;min-height:44px;padding:7px 6px;font-size:13px;line-height:1.3;overflow-wrap:normal;text-align:center}
   main .compact-marks-workspace .marks-grid-import{position:relative;display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:0;width:100%;min-height:44px;margin:0;padding:7px 6px;border:1px solid #b8cde1;border-radius:8px;background:#edf3fb;color:#175e9e;font-size:13px;line-height:1.3;font-weight:650;text-align:center;cursor:pointer;overflow:hidden}
   main .compact-marks-workspace .marks-grid-import:has(input:disabled){opacity:.5;cursor:not-allowed}
   main .compact-marks-workspace .marks-grid-import input[type=file]{position:absolute;inset:0;width:100%;height:100%;min-height:44px;margin:0;padding:0;opacity:0;cursor:pointer}
