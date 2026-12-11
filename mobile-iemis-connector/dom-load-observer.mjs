@@ -46,7 +46,8 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
  const loadButton=()=>[...doc.querySelectorAll('button')].filter(b=>visible(b)&&b.textContent.trim()==='Load');
  // A real click plus a completed official disabled/enabled Load lifecycle
  // can establish proof even when the framework reuses identical DOM rows.
- const loadFinished=now=>!!pending&&same(now,pending)&&(changed(now.grid,pending.grid)||flexible&&pending.busySeen===true&&loadButton().length===1&&!loadButton()[0].disabled);
+ const pendingFresh=()=>!!pending&&Date.now()-pending.started<=45000;
+ const loadFinished=now=>pendingFresh()&&same(now,pending)&&(changed(now.grid,pending.grid)||flexible&&pending.busySeen===true&&loadButton().length===1&&!loadButton()[0].disabled);
  const rememberSubject=el=>{
   const now=current(),base=loaded||pending;
   if(base&&same(now,base)&&(loaded||loadFinished(now))){
@@ -68,7 +69,7 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   if(flexible&&nativeLoad===b&&!e.isTrusted)return;
   clear();
   if(!e.isTrusted||!visible(b)||b.disabled)return;
-  try{if(loadButton().length===1)pending={...current(),button:b,busySeen:false};}catch{clear();}
+  try{if(loadButton().length===1)pending={...current(),button:b,busySeen:false,started:Date.now()};}catch{clear();}
  };
  // Any user edit, navigation, selection change, or new grid after confirmation
  // invalidates the observation. A synthetic click never establishes a Load.
@@ -85,13 +86,22 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   if(flexible&&!e.isTrusted&&pending&&!confirmed){try{if(same(current(),pending))return;}catch{}}
   clear();
  };
+ // A mobile framework can temporarily unmount the selectors while an
+ // observed official Load is in progress. Do not erase a real click just
+ // because the scope is temporarily unreadable. Never carry proof across
+ // navigation, a login screen, a valid different scope, or a timeout.
+ const transientLoad=()=>{
+  if(!flexible||!pendingFresh()||confirmed||!pending.busySeen||route()!==pending.route||w.location.origin!==origin||w.top!==w||[...doc.querySelectorAll('input[type=password]')].some(visible))return false;
+  try{return readMode()===pending.mode&&(!table()||loadButton().some(b=>b.disabled));}catch{return false;}
+ };
  const onMutations=records=>{
+  if(pending&&!pendingFresh()){clear();return;}
+  if(pending&&records.some(m=>m.type==='attributes'&&m.target===pending.button&&m.attributeName==='disabled'&&(m.oldValue!==null||pending.button.disabled)))pending.busySeen=true;
   try{
    const now=current();
-   if(pending&&same(now,pending)&&records.some(m=>m.type==='attributes'&&m.target===pending.button&&m.attributeName==='disabled'&&(m.oldValue!==null||pending.button.disabled)))pending.busySeen=true;
    if(confirmed&&(!same(now,confirmed)||changed(now.grid,confirmed.grid)))clear();
    if(pending&&!same(now,pending)||loaded&&!same(now,loaded))clear();
-  }catch{clear();}
+  }catch{if(!transientLoad())clear();}
  };
  const observer=new w.MutationObserver(onMutations);
  observer.observe(doc.documentElement,{childList:true,subtree:true,attributes:true,attributeOldValue:true,characterData:true});
@@ -109,7 +119,7 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   if(buttons.length!==1||buttons[0].disabled)fail('LOAD_IN_PROGRESS');
   const before=current();
   if(before.mode!=='marks'||JSON.parse(before.scope).schoolCode!==school)fail('FORM_SCOPE');
-  clear();pending={...before,button:buttons[0],busySeen:false};nativeLoad=buttons[0];
+  clear();pending={...before,button:buttons[0],busySeen:false,started:Date.now()};nativeLoad=buttons[0];
   try{nativeLoad.click();}catch(e){clear();throw e;}finally{nativeLoad=null;}
   return true;
  }
@@ -152,6 +162,7 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
    if(!now.grid.table||!now.grid.rows.length)fail('GRID_NOT_READY');
    if(buttons.length!==1||buttons[0].disabled)fail('LOAD_IN_PROGRESS');
    if(flexible&&confirmed&&same(now,confirmed)&&!changed(now.grid,confirmed.grid))return {loadConfirmed:true,route:now.route,context:JSON.parse(now.scope)};
+   if(pending&&!pendingFresh())clear();
    if(!pending&&!loaded)fail('LOAD_NOT_OBSERVED');
    const base=loaded||pending;
    if(!same(now,base))fail('SCOPE_CHANGED');
