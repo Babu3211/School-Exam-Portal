@@ -1887,7 +1887,7 @@ try{
     assert.equal(await marks.locator('#term').inputValue(),'1st');
     assert.equal(await marks.locator('#schoolClass').inputValue(),'1');
     assert.equal(await marks.locator('#loadClassMarks').textContent(),'Show Students');
-    assert.equal(await marks.locator('#v46EntryMode').isChecked(),true);
+    assert.equal(await marks.locator('#v46AllSubjectsMode').getAttribute('aria-pressed'),'true');
     assert.equal(await marks.locator('#classSaveArea').isVisible(),false);
     assert.equal(await marks.locator('#v46GridLoad').isVisible(),true);
     assert.equal(await marks.locator('#v46GridSave').textContent(),'Save');
@@ -1898,18 +1898,18 @@ try{
     assert.equal(await marks.locator('#v46GridFile').isVisible(),true);
     assert.equal(await marks.locator('.marks-filters label:visible').count(),2);
     assert.equal(await marks.locator('#saveClassDraft').textContent(),'Save');
-    await marks.locator('#v46EntryMode').uncheck();
+    await marks.locator('#v46SingleSubjectMode').click();
     assert.equal(await marks.locator('#classSaveArea').isVisible(),true);
     assert.equal(await marks.locator('#loadClassMarks').isVisible(),true);
     assert.equal(await marks.locator('#v46GridLoad').isVisible(),false);
-    await marks.locator('#v46EntryMode').check();
+    await marks.locator('#v46AllSubjectsMode').click();
     assert.equal(await marks.locator('#classSaveArea').isVisible(),false);
     await marks.locator('#schoolClass').selectOption('11');
-    assert.equal(await marks.locator('#v46EntryMode').isDisabled(),true);
+    assert.equal(await marks.locator('#v46AllSubjectsMode').isDisabled(),true);
     assert.equal(await marks.locator('#classSaveArea').isVisible(),true);
     assert.equal(await marks.locator('#v46GridLoad').isVisible(),false);
     await marks.locator('#schoolClass').selectOption('1');
-    assert.equal(await marks.locator('#v46EntryMode').isDisabled(),false);
+    assert.equal(await marks.locator('#v46AllSubjectsMode').isDisabled(),false);
     assert.equal(await marks.locator('#v46GridLoad').isVisible(),true);
     assert.equal(await marks.locator('#settingsCreateArea').isVisible(),false);
     assert.equal(await marks.locator('#academicWorkspaceTitle').textContent(),'Marks Entry');
@@ -1980,7 +1980,7 @@ try{
     const gridReviewBefore=(await gridReviewRef.get()).data();
     try{
      await marks.locator('#term').selectOption('final');
-     await marks.locator('#v46EntryMode').uncheck();
+     await marks.locator('#v46SingleSubjectMode').click();
      await marks.locator('#subjectId option[value="math"]').waitFor({state:'attached'});
      await marks.locator('#subjectId').selectOption('math');
      await marks.locator('#loadClassMarks').click();
@@ -1998,7 +1998,7 @@ try{
      page.once('dialog',d=>d.accept());
      await marks.locator('#loadClassMarks').click();
      await singleMark.waitFor({state:'visible'});
-     await marks.locator('#v46EntryMode').check();
+     await marks.locator('#v46AllSubjectsMode').click();
      await marks.locator('#v46GridLoad').click();
      await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
      const count=grid.locator('input[data-grid-key="count"]').first();
