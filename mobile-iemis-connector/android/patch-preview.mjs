@@ -12,6 +12,7 @@ import {buildMobileAttendanceCompareSource,buildMobileAttendanceFillSource} from
 import {buildMobileMarkReviewSource} from '../mobile-mark-review.mjs';
 import {buildOfficialMarksLayoutSource,buildOfficialMarksScrollSource,buildOwnOfficialScrollSource,buildAutoOfficialScrollSource} from '../mobile-official-layout.mjs';
 import {buildMobileManualEditSource} from '../build-mobile-manual-edit.mjs';
+import {buildMobileExcelSource} from '../build-mobile-excel.mjs';
 const phase=process.argv[2];
 const here=process.cwd();
 const configPath=resolve(here,'capacitor.config.json');
@@ -25,9 +26,13 @@ if(phase==='configure'){
  const base=resolve(here,'android/app/src/main');
  const dir=resolve(base,'java/np/smss/iemis/mobile');
  mkdirSync(dir,{recursive:true});
- for(const name of ['ConnectorBrowser.java','SmssIemisBrowserPlugin.java','IemisBrowserActivity.java','AsyncPageCall.java','MobileMarkGrid.java'])copyFileSync(resolve(here,'../mobile-iemis-connector/android',name),resolve(dir,name));
+ for(const name of ['ConnectorBrowser.java','SmssIemisBrowserPlugin.java','IemisBrowserActivity.java','AsyncPageCall.java','MobileMarkGrid.java','MobileExcelFiles.java'])copyFileSync(resolve(here,'../mobile-iemis-connector/android',name),resolve(dir,name));
  const assets=resolve(base,'assets');
  mkdirSync(assets,{recursive:true});
+ copyFileSync(resolve(here,'../node_modules/exceljs/dist/exceljs.min.js'),resolve(assets,'smss-exceljs.js'));
+ copyFileSync(resolve(here,'../iemis-importer/transfer.js'),resolve(assets,'smss-excel-transfer.js'));
+ writeFileSync(resolve(assets,'smss-excel-codec.js'),'globalThis.SMSSExcel='+buildMobileExcelSource()+';\n');
+
  writeFileSync(resolve(assets,'smss-iemis-reader.js'),buildReaderSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-observer.js'),buildMarkObserverSource()+'\n');
  writeFileSync(resolve(assets,'smss-iemis-attendance-observer.js'),buildMobileAttendanceObserverSource()+'\n');
