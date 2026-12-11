@@ -274,6 +274,7 @@ public final class IemisBrowserActivity extends Activity {
                     if(subjectPicker!=null)subjectPicker.setEnabled(true);
                     if(!packet.has("reviewError")&&handoff!=null&&grid.optBoolean("loadVerified",false))workspaceFillRequest=new SmssIemisBrowserPlugin.FillRequest(portal,handoff,workspace.sessionId);
                     int matched=result.optInt("matchedStudents"),changes=result.getJSONArray("changes").length();
+                    int converted=result.optJSONArray("conversions")==null?0:result.optJSONArray("conversions").length();
                     String reviewError=packet.optString("reviewError","");
                     if(direct()){
                         fillBlock=fillAction(workspaceFillRequest!=null,grid.optBoolean("loadVerified",false),reviewError,matched,changes);
@@ -284,7 +285,7 @@ public final class IemisBrowserActivity extends Activity {
                         review.setEnabled(true);
                         if("F03".equals(fillBlock))workspaceRecovery.setVisibility(View.VISIBLE);
                         String message=fillBlock.isEmpty()?"Ready to Fill IEMIS. Tap the orange button.": "F03".equals(fillBlock)?"Tap Fill IEMIS to verify official Load and refresh SMSS marks.": "M06".equals(fillBlock)?"Tap Fill IEMIS to review existing marks before replacing them.": "MATCHED".equals(fillBlock)?"All reviewed marks already match IEMIS.":readErrorMessage(fillBlock)+" ("+fillBlock+")";
-                        notice.setText((subject.isEmpty()?"All loaded subjects":subject)+" • "+matched+" matched / "+changes+" changes. "+message);
+                        notice.setText((subject.isEmpty()?"All loaded subjects":subject)+" • "+grid.getJSONObject("context").optString("term")+" • "+matched+" matched / "+changes+" changes"+(converted>0?" / "+converted+" marks converted to IEMIS scale":"")+". "+message);
                     }else{
                         notice.setText(handoff==null?"No verified marks to fill.":"Review marks; Prepare Read and press official Load before Fill.");
                     }
