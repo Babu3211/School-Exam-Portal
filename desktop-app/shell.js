@@ -1,7 +1,8 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const actions=['portal','iemis','read','load','fetch','review','fill','clear','sample','blankSample','upload','dates'];
-let state={canFill:false,hasGrid:false,hasReview:false,busy:false};
+let state={canFill:false,hasGrid:false,hasReview:false,busy:false},pending='';
+const workspaceButtons=['portal','iemis','review'];
 const display=v=>v===null||v===undefined||v===''?'—':typeof v==='boolean'?(v?'TRUE':'FALSE'):String(v);
 function draw(data){
  const r=data.review,g=data.snapshot,panel=$('reviewPanel'),sourceLabel=r?.sourceKind==='excel'?'Excel':'SMSS';
@@ -31,6 +32,23 @@ function draw(data){
  }
  container.append(table);container.scrollLeft=scrollLeft;container.scrollTop=scrollTop;
 }
+function syncButtons(data){
+ const attendance=data.mode==='attendance',term=$('attendanceTerm'),locked=!!pending||data.busy;
+ for(const a of actions){
+  const button=$(a);
+  button.disabled=locked||(a==='fetch'&&(!data.hasGrid||data.canFetch===false||attendance&&!term.value))||(['review','sample','blankSample'].includes(a)&&!data.hasGrid)||(a==='upload'&&(!data.canUpload||attendance&&!term.value))||(a==='fill'&&(!data.canFill||data.view!=='review'))||(a==='dates'&&(!data.canEditDates||!term.value));
+  button.classList.toggle('working',pending===a);
+  button.setAttribute('aria-busy',String(pending===a));
+ }
+ for(const a of workspaceButtons){
+  const active=data.view===a;
+  $(a).classList.toggle('current',active);
+  $(a).setAttribute('aria-pressed',String(active));
+ }
+ $('subject').disabled=locked||!data.hasGrid;
+ term.disabled=locked||!data.hasGrid||!!data.nativeExamTerm;
+ $('overwrite').disabled=locked||!data.hasGrid;
+}
 function update(data){
  const select=$('subject'),previous=select.value,attendance=data.mode==='attendance',term=$('attendanceTerm');
  const options=attendance?(data.months||[]):(data.subjects||[]).map(s=>({value:s,label:s}));
@@ -44,11 +62,19 @@ function update(data){
  if(!data.hasGrid){select.value='';$('overwrite').checked=false;}
  $('dates').hidden=!attendance;$('attendanceTermLabel').hidden=!attendance;if(!attendance)term.value='';else if(data.nativeExamTerm)term.value=data.nativeExamTerm;
  term.disabled=data.busy||!data.hasGrid||!!data.nativeExamTerm;
- state=data;for(const a of actions)$(a).disabled=data.busy||(a==='fetch'&&(!data.hasGrid||data.canFetch===false||attendance&&!term.value))||(['review','sample','blankSample'].includes(a)&&!data.hasGrid)||(a==='upload'&&(!data.canUpload||attendance&&!term.value))||(a==='fill'&&!data.canFill)||(a==='dates'&&(!data.canEditDates||!term.value));
- $('overwrite').disabled=data.busy||!data.hasGrid;draw(data);
+ state=data;syncButtons(data);draw(data);
 }
-for(const a of actions)$(a).onclick=async()=>{try{update(await window.smssDesktop.command(a,$('overwrite').checked,$('subject').value,$('attendanceTerm').value));}catch{$('status').textContent='कार्य पूरा भएन। पुनः जाँच गर्नुहोस्।';}};
-$('attendanceTerm').onchange=$('subject').onchange=$('overwrite').onchange=async()=>{try{update(await window.smssDesktop.command('invalidate'));}catch{}};
+async function perform(action){
+ if(pending||state.busy)return;
+ pending=action;syncButtons(state);
+ try{
+  const next=action==='invalidate'?await window.smssDesktop.command(action):await window.smssDesktop.command(action,$('overwrite').checked,$('subject').value,$('attendanceTerm').value);
+  update(next);
+ }catch{$('status').textContent='कार्य पूरा भएन। पुनः जाँच गर्नुहोस्।';}
+ finally{pending='';syncButtons(state);}
+}
+for(const a of actions)$(a).onclick=()=>{if(!$(a).disabled)return perform(a);};
+$('attendanceTerm').onchange=$('subject').onchange=$('overwrite').onchange=()=>perform('invalidate');
 $('left').onclick=()=>{$('grid').scrollBy({left:-460,behavior:'smooth'});};
 $('right').onclick=()=>{$('grid').scrollBy({left:460,behavior:'smooth'});};
 window.smssDesktop.status(update);
