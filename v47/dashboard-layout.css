@@ -1062,3 +1062,11 @@ html,body{max-width:100%;margin:0}
  .verified-school.module-workspace-open .module-workspace-heading h2{font-size:17px}
  .verified-school.module-workspace-open .portal-shell main{padding:7px 9px;min-width:0}
 }
+
+/* Login first paint: compact mobile form, stable input layout and local status. */
+#dashboardLoginForm .login-trusted-device{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:9px;text-align:left;line-height:1.35;margin:9px 0 3px}
+#dashboardLoginForm .login-trusted-device input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;width:20px;height:20px;min-height:20px;flex:0 0 20px;margin:0;padding:0;accent-color:#1769d2;box-shadow:none}
+#dashboardLoginForm .login-trusted-note{display:block;margin:0 0 8px 29px;font-size:11px;line-height:1.4;color:#526b80}
+#dashboardLoginForm #loginProgress{min-height:1.35em;margin:7px 0 0;text-align:center;font-size:12px;line-height:1.4;overflow-wrap:anywhere;color:#254f83}
+#dashboardLoginForm[aria-busy=true] #dashboardLogin:disabled{opacity:.8;cursor:progress}
+@media(max-width:700px){body:not(.verified-school) #installBanner{padding:7px 10px;margin-bottom:7px}body:not(.verified-school) #installBanner .install-heading img{width:30px;height:30px;flex-basis:30px}body:not(.verified-school) #installBanner p{font-size:11px;margin:3px 0}#dashboardLoginFields .portal-hero{gap:3px;margin-bottom:5px}#dashboardLoginFields .portal-hero .hero-logo{width:36px;height:36px;flex-basis:36px}#dashboardLoginFields #loginSchoolIdentity h2{font-size:clamp(17px,4.6vw,22px);line-height:1.2;margin:3px 0}#dashboardLoginFields #loginSchoolIdentity small{font-size:10px}#dashboardLoginFields .login-welcome{padding:5px 8px;margin-bottom:5px}#dashboardLoginFields .login-welcome h2{font-size:15px}#dashboardLoginFields .login-welcome p{font-size:11px}#dashboardLoginFields .login-year,#dashboardLoginFields .role-strip{margin-bottom:3px}}
