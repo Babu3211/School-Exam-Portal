@@ -2,7 +2,7 @@ name: V46 Windows blue workspace 1.0.7 (unsigned, no deployment)
 on:
   push:
     branches: [feat/v46-windows-blue-workspace]
-    paths: ['desktop-app/shell.css','desktop-app/shell.html','desktop-app/package.json','.github/workflows/v46-desktop-blue-candidate.yml']
+    paths: ['desktop-app/shell.css','desktop-app/shell.html','desktop-app/shell.js','desktop-app/test-read-display.mjs','desktop-app/package.json','.github/workflows/v46-desktop-blue-candidate.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,7 +28,7 @@ jobs:
           base=97af1c674760fbfe3117d5d0ec12f0c9f1575a23
           git merge-base --is-ancestor "$base" HEAD
           git diff --name-only "$base" HEAD | tee changed.txt
-          if grep -Ev '^(desktop-app/(shell\.css|shell\.html|package\.json)$|\.github/workflows/v46-desktop-blue-candidate\.yml$)' changed.txt; then exit 1; fi
+          if grep -Ev '^(desktop-app/(shell\.css|shell\.html|shell\.js|test-read-display\.mjs|package\.json)$|\.github/workflows/v46-desktop-blue-candidate\.yml$)' changed.txt; then exit 1; fi
           node -e "const fs=require('fs'); const p=require('./desktop-app/package.json'); if(p.version!=='1.0.7'||!fs.readFileSync('desktop-app/shell.html','utf8').includes('v1.0.7')) process.exit(1)"
       - name: Existing fictional IEMIS reader and reviewed marks tests
         shell: bash
