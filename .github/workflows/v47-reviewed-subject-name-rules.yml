@@ -1,0 +1,131 @@
+name: V47 reviewed subject name Rules activation and rollback (manual only)
+on:
+  pull_request:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/firestore.rules'
+      - 'v47/diagnostics/*subject-name*'
+      - '.github/workflows/v47-reviewed-subject-name-rules.yml'
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Activate or restore exact prior Rules
+        type: choice
+        options: [activate, restore]
+        required: true
+      reviewed_commit:
+        description: Exact integrated V47 commit
+        required: true
+        type: string
+      approval:
+        description: Exact owner-approved activation or rollback phrase
+        required: true
+        type: string
+      evidence:
+        description: BACKUP QUOTA AND ROLLBACK VERIFIED (activation only)
+        required: false
+        type: string
+      expected_active_ruleset:
+        description: Exact activated ruleset resource (rollback only)
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && 'v47-rules-only-activation' || format('v47-name-rules-test-{0}', github.ref) }}
+  cancel-in-progress: false
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          test "$(git hash-object v47/firestore.rules)" = 'a4a081c0449f79f1304f91777fb532d18dab3e23'
+          node scripts/test-v47-rules-structure.mjs
+          node scripts/test-v47-subject-rules-static.mjs
+          node v47/diagnostics/test-reviewed-subject-name-rules-offline.mjs
+          node v47/diagnostics/restore-reviewed-subject-name-prior-rules.mjs --self-test
+  live:
+    needs: offline
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.run_attempt == 1
+    environment: v47-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify exact separate owner authorization and integrated source
+        env:
+          OP: ${{ inputs.operation }}
+          COMMIT: ${{ inputs.reviewed_commit }}
+          APPROVAL: ${{ inputs.approval }}
+          EVIDENCE: ${{ inputs.evidence }}
+          EXPECTED: ${{ inputs.expected_active_ruleset }}
+        run: |
+          set -euo pipefail
+          test "$COMMIT" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          test "$(git hash-object v47/firestore.rules)" = 'a4a081c0449f79f1304f91777fb532d18dab3e23'
+          test "$(git hash-object v47/firestore.indexes.json)" = '1215325722c720586d685b6f1b3197e2d7159a4d'
+          if [ "$OP" = activate ]; then
+            test "$APPROVAL" = "ACTIVATE REVIEWED V47 SUBJECT NAME RULES $GITHUB_SHA"
+            test "$EVIDENCE" = "BACKUP QUOTA AND ROLLBACK VERIFIED"
+          elif [ "$OP" = restore ]; then
+            test -n "$EXPECTED"
+            test "$APPROVAL" = "RESTORE V47 SUBJECT NAME PRIOR RULES $GITHUB_SHA $EXPECTED"
+          else exit 1; fi
+      - run: |
+          npm install --no-package-lock --no-audit --no-fund --ignore-scripts
+          npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Verify tenant and academic permissions with emulator before activation
+        if: inputs.operation == 'activate'
+        run: |
+          node scripts/test-v47-school-isolation-gate.mjs
+          node scripts/test-v47-production-boundary.mjs
+          node v47/test-production-marks-guard.mjs
+          npm run test:v47:rules-iemis-syntax
+          npm run test:v47:emulator
+          npx firebase emulators:exec --project v47-isolation-test --config v47/firebase.v47.json --only firestore "node scripts/test-v47-rules-emulator.mjs"
+          npx firebase emulators:exec --project smss-v47-emulator-tests --only firestore --config v47/firebase.emulator.json "node v47/test-firestore-emulator.mjs && node v47/test-class-draft-service-emulator.mjs"
+      - name: Execute exact reviewed Rules pointer operation only
+        env:
+          OP: ${{ inputs.operation }}
+          V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+          V47_RULES_APPROVAL: ${{ inputs.approval }}
+          V47_ROLLBACK_APPROVAL: ${{ inputs.approval }}
+          V47_OWNER_EVIDENCE: ${{ inputs.evidence }}
+          V47_EXPECTED_ACTIVE_RULESET: ${{ inputs.expected_active_ruleset }}
+          V47_EXPECTED_RULES_BLOB: 'a4a081c0449f79f1304f91777fb532d18dab3e23'
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          test -n "$V47_SERVICE_ACCOUNT"
+          umask 077
+          credential_file="$(mktemp "$RUNNER_TEMP/v47-subject-name.XXXXXX")"
+          trap 'rm -f "$credential_file"' EXIT
+          printf '%s' "$V47_SERVICE_ACCOUNT" > "$credential_file"
+          export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
+          unset V47_SERVICE_ACCOUNT
+          if [ "$OP" = activate ]; then
+            node v47/diagnostics/activate-reviewed-subject-name-rules.mjs
+            node v47/diagnostics/check-live-access.mjs --rules-only
+          elif [ "$OP" = restore ]; then
+            node v47/diagnostics/restore-reviewed-subject-name-prior-rules.mjs
+          else exit 1; fi
+          echo 'V47 Rules pointer only; no Hosting, documents, Auth, indexes, IAM or billing changes.' >> "$GITHUB_STEP_SUMMARY"
