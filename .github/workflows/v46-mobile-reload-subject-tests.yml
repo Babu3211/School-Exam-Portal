@@ -1,0 +1,37 @@
+name: V46 mobile preserve subject after official Load tests
+on:
+  push:
+    branches: [fix/v46-mobile-preserve-loaded-subject-10120]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install test dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Test Fill action and regression suite
+        run: |
+          node scripts/test-v46-mobile-fill-readiness.mjs
+          node scripts/test-v46-mobile-mark-grid-read.mjs
+          node scripts/test-v46-mobile-scroll-edit-fetch.mjs
+          node scripts/test-v46-mobile-selected-subject.mjs
+          node scripts/test-v46-mobile-direct-grid.mjs
+      - name: Test mobile browser calculated Full Marks and Fill
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1
+          node scripts/test-v46-mobile-auto-scroll-fill-browser.mjs
+          node scripts/test-v46-mobile-calculated-full-browser.mjs
+          node scripts/test-v46-native-marks-workspace.mjs
+          node scripts/test-v46-mobile-reload-subject-browser.mjs
