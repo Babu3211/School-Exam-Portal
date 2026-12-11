@@ -22,6 +22,8 @@ import android.widget.TextView;
 public final class IemisBrowserActivity extends Activity {
     private ConnectorBrowser browser;
     private AsyncPageCall refreshCall;
+    private AlertDialog fillProgress;
+    private TextView fillProgressText;
     private boolean filled=false;
     private boolean paused=false;
     private SmssIemisBrowserPlugin.WorkspaceRequest workspace;
@@ -80,6 +82,36 @@ public final class IemisBrowserActivity extends Activity {
             if(workspaceRead!=null)workspaceRead.setEnabled(true);
             if(workspaceRecovery!=null){workspaceRecovery.setVisibility(View.VISIBLE);workspaceRecovery.setEnabled(true);}
         }
+    }
+    private void closeFillProgress(){
+        if(fillProgress!=null){fillProgress.dismiss();fillProgress=null;}
+        fillProgressText=null;
+    }
+    private void fillStage(String message){
+        if(paused||isFinishing()||isDestroyed())return;
+        if(fillProgressText!=null){fillProgressText.setText(message);return;}
+        LinearLayout pane=new LinearLayout(this);pane.setOrientation(LinearLayout.HORIZONTAL);
+        pane.setGravity(android.view.Gravity.CENTER_VERTICAL);pane.setPadding(dp(22),dp(18),dp(22),dp(18));
+        android.widget.ProgressBar spinner=new android.widget.ProgressBar(this);
+        spinner.setIndeterminate(true);spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(MobileMarkGrid.BLUE));
+        pane.addView(spinner,new LinearLayout.LayoutParams(dp(36),dp(36)));
+        fillProgressText=new TextView(this);fillProgressText.setTextColor(MobileMarkGrid.NAVY);fillProgressText.setTextSize(15);fillProgressText.setPadding(dp(16),0,0,0);fillProgressText.setText(message);
+        pane.addView(fillProgressText,new LinearLayout.LayoutParams(0,-2,1));
+        fillProgress=new AlertDialog.Builder(this).setTitle("Fill IEMIS Marks").setView(pane).setCancelable(false).create();
+        fillProgress.setCanceledOnTouchOutside(false);fillProgress.show();
+    }
+    private void fillResult(boolean success,String detail){
+        closeFillProgress();
+        if(paused||isFinishing()||isDestroyed())return;
+        new AlertDialog.Builder(this).setTitle(success?"Fill Successful":"Fill Not Completed")
+            .setMessage(detail).setPositiveButton("OK",null).show();
+    }
+    private String fillConfirmation(String subject){
+        JSONObject c=workspaceGrid==null?null:workspaceGrid.optJSONObject("context");
+        String scope=c==null?"":"Class "+c.optString("className")+" • "+c.optString("term")+" • "+c.optString("year")+"\n";
+        int matched=renderedGrid==null?0:renderedGrid.optInt("matchedStudents");
+        JSONArray changes=renderedGrid==null?null:renderedGrid.optJSONArray("changes");
+        return scope+"Subject: "+(subject.isEmpty()?"All loaded subjects":subject)+"\n"+matched+" matched students • "+(changes==null?0:changes.length())+" proposed changes\n\nFill the current official form without Load or Refresh. Official Save remains manual.";
     }
     private String readAsset(String name)throws Exception{
         try(InputStream in=getAssets().open(name);ByteArrayOutputStream out=new ByteArrayOutputStream()){
@@ -202,12 +234,14 @@ public final class IemisBrowserActivity extends Activity {
         }
     }
     private void retryMarks(JSONObject grid,TextView notice,Button prepare,Button review,String code){
+        final boolean wasFill=offerFillAfterRead;
         workspaceFillRequest=null;fillBlock="";offerFillAfterRead=false;reviewedSubject="";workspaceBusy=false;workspaceFill.setText("Fill IEMIS");
         workspaceFill.setEnabled(false);prepare.setEnabled(true);review.setEnabled(true);
         if(subjectPicker!=null)subjectPicker.setEnabled(true);
         workspaceFetch.setEnabled(true);updateManualControls();
         try{drawWorkspace(grid,false);}catch(Exception e){recoverWorkspaceRead(prepare);}
         notice.setText(readErrorMessage(code)+" ("+code+")");
+        if(wasFill)fillResult(false,notice.getText().toString()+"\nNo marks filled.");
     }
     private void fetchAttendance(TextView notice,Button prepare,Button review){
         if(!attendanceGrid(workspaceGrid)||workspaceBusy||paused||!workspaceAuthorized)return;
@@ -251,7 +285,7 @@ public final class IemisBrowserActivity extends Activity {
         if(attendanceGrid(workspaceGrid)){fetchAttendance(notice,prepare,review);return;}
         if(workspace==null||!marksGrid(workspaceGrid)||workspaceBusy||paused||filled||(direct()&&!workspaceAuthorized))return;
         WebView portal=workspace.portal.get();
-        if(portal==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())){clearWorkspaceReview();notice.setText("SMSS Login unavailable");return;}
+        if(portal==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())){final boolean wasFill=offerFillAfterRead;clearWorkspaceReview();notice.setText("SMSS Login unavailable");if(wasFill)fillResult(false,"SMSS Login unavailable. No marks filled.");return;}
         final JSONObject grid=workspaceGrid;
         final String subject=direct()?selectedSubject:"";
         if(subjectPicker!=null)subjectPicker.setEnabled(false);
@@ -291,7 +325,7 @@ public final class IemisBrowserActivity extends Activity {
                     }
                     workspaceFetch.setEnabled(true);
                     boolean continueFill=offerFillAfterRead;offerFillAfterRead=false;
-                    if(continueFill&&workspaceFillRequest!=null&&workspaceFill.isEnabled())workspaceFill.performClick();
+                    if(continueFill){closeFillProgress();if(workspaceFillRequest!=null&&workspaceFill.isEnabled())workspaceFill.performClick();else fillResult(false,notice.getText().toString()+"\nNo marks filled.");}
                 }catch(Exception e){retryMarks(grid,notice,prepare,review,"M10");}
             });
         }catch(Exception e){retryMarks(grid,notice,prepare,review,"M08");}
@@ -316,7 +350,7 @@ public final class IemisBrowserActivity extends Activity {
         notice.setText("Official IEMIS • Login manually • Automatic Fetch / Fill unavailable");
         screenNotice=notice;
         if(direct()){
-            brandHeader=new TextView(this);brandHeader.setText("SMSS Exam Portal   •   V1.0.123\nIEMIS Importer – Mark Entry");brandHeader.setTextSize(14);brandHeader.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brandHeader.setTextColor(0xffffffff);brandHeader.setPadding(dp(9),dp(5),dp(9),dp(5));brandHeader.setBackground(themeShape(0xff45288e,0xff8137d8,12));layout.addView(brandHeader,new LinearLayout.LayoutParams(-1,-2));getWindow().setStatusBarColor(0xff39247e);
+            brandHeader=new TextView(this);brandHeader.setText("SMSS Exam Portal   •   V1.0.124\nIEMIS Importer – Mark Entry");brandHeader.setTextSize(14);brandHeader.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brandHeader.setTextColor(0xffffffff);brandHeader.setPadding(dp(9),dp(5),dp(9),dp(5));brandHeader.setBackground(themeShape(0xff45288e,0xff8137d8,12));layout.addView(brandHeader,new LinearLayout.LayoutParams(-1,-2));getWindow().setStatusBarColor(0xff39247e);
         }
         LinearLayout topBar=new LinearLayout(this);
         if(direct()){
@@ -364,7 +398,7 @@ public final class IemisBrowserActivity extends Activity {
                 workspaceFill.setOnClickListener(v->{
                     if(workspaceBusy||paused||filled||manualMode||(direct()&&!workspaceAuthorized))return;
                     if(workspaceFillRequest==null){
-                        if("F03".equals(fillBlock)){verifyCurrentForFill(notice,prepare,review,school);return;}
+                        if("F03".equals(fillBlock)){new AlertDialog.Builder(this).setTitle("Verify and continue Fill").setMessage("Check the currently loaded IEMIS form without Load or Refresh. No marks will be entered until you confirm the reviewed Fill.").setNegativeButton("Cancel",null).setPositiveButton("Verify",(d,w)->verifyCurrentForFill(notice,prepare,review,school)).show();return;}
                         if("M06".equals(fillBlock)&&overwriteControl!=null&&!replaceExisting){new AlertDialog.Builder(this).setTitle("Review existing IEMIS marks?").setMessage("Allow comparison of saved SMSS marks against existing IEMIS marks for the selected subject(s). No changes are sent until you explicitly confirm Fill.").setNegativeButton("Cancel",null).setPositiveButton("Review",(d,w)->{overwriteControl.setChecked(true);fetchWorkspace(notice,prepare,review);}).show();return;}
                         if("MATCHED".equals(fillBlock)){new AlertDialog.Builder(this).setTitle("Marks already match").setMessage("The reviewed SMSS and IEMIS values are identical. No marks need changing.").setPositiveButton("OK",null).show();return;}
                         if(!fillBlock.isEmpty())new AlertDialog.Builder(this).setTitle("Fill verification • "+fillBlock).setMessage(readErrorMessage(fillBlock)+" No values have been sent to IEMIS.").setPositiveButton("OK",null).show();
@@ -376,7 +410,7 @@ public final class IemisBrowserActivity extends Activity {
                     if(subjectPicker!=null)subjectPicker.setEnabled(false);
                     workspaceBusy=true;workspaceFill.setEnabled(false);workspaceFetch.setEnabled(false);prepare.setEnabled(false);review.setEnabled(false);
                     new AlertDialog.Builder(this).setTitle("Fill reviewed IEMIS marks?")
-                        .setMessage("Only reviewed values for "+(approvedSubject.isEmpty()?"all loaded subjects":approvedSubject)+" will be filled. Other subjects are unchanged. Official Save remains manual.")
+                        .setMessage(fillConfirmation(approvedSubject))
                         .setNegativeButton("Cancel",(d,w)->{recoverWorkspaceRead(prepare);notice.setText("Fill cancelled. Read IEMIS again to review fresh marks.");})
                         .setOnCancelListener(d->{recoverWorkspaceRead(prepare);notice.setText("Fill cancelled. Read IEMIS again to review fresh marks.");})
                         .setPositiveButton("Fill",(d,w)->{workspaceFillRequest=null;refreshAndFill(approved,notice,prepare,approvedSubject);}).show();
@@ -559,6 +593,7 @@ public final class IemisBrowserActivity extends Activity {
         if(subjectPicker!=null)subjectPicker.setEnabled(false);
         fullView=false;showOfficialPane();
         notice.setText("Checking current IEMIS form without Load or refresh…");
+        fillStage("Verifying current IEMIS form and selected subjects…\nNo Load or Refresh.");
         browser.captureObservedMarks(school,(grid,error)->{
             if(paused||isFinishing()||isDestroyed()||workspaceGrid!=prior)return;
             workspaceBusy=false;review.setEnabled(true);
@@ -566,6 +601,7 @@ public final class IemisBrowserActivity extends Activity {
                 clearWorkspaceReview();browser.observeOfficialForm();
                 workspaceRecovery.setVisibility(View.VISIBLE);
                 notice.setText((error==null?"IEMIS Load not verified.":error)+" Press Verify current IEMIS to reconnect reader if needed. No automatic refresh or Fill.");
+                fillResult(false,notice.getText().toString()+"\nNo marks filled.");
                 return;
             }
             try{
@@ -577,33 +613,36 @@ public final class IemisBrowserActivity extends Activity {
                 for(int c=0;same&&c<ac.length();c++){JSONObject x=ac.getJSONObject(c),y=bc.getJSONObject(c);same=x.optString("subject").equals(y.optString("subject"))&&x.optString("label").equals(y.optString("label"));}
                 for(int r=0;same&&r<ar.length();r++)for(int c=0;same&&c<4;c++)same=ar.getJSONArray(r).optString(c).equals(br.getJSONArray(r).optString(c));
                 clearWorkspaceReview();showCapture(grid,notice);
-                if(!same){notice.setText("IEMIS scope changed. Review the current form and Read SMSS again. No values filled.");return;}
+                if(!same){notice.setText("IEMIS scope changed. Review the current form and Read SMSS again. No values filled.");fillResult(false,notice.getText().toString());return;}
                 selectedSubject=subject;subjectPicker.setText(subject.isEmpty()?"All loaded subjects":subject);
-                offerFillAfterRead=true;fetchWorkspace(notice,prepare,review);
-            }catch(Exception e){recoverWorkspaceRead(prepare);notice.setText("Current IEMIS form could not be verified. Read again; no values filled.");}
+                offerFillAfterRead=true;fillStage("Reading saved SMSS marks and preparing comparison…");fetchWorkspace(notice,prepare,review);
+            }catch(Exception e){recoverWorkspaceRead(prepare);notice.setText("Current IEMIS form could not be verified. Read again; no values filled.");fillResult(false,notice.getText().toString());}
         });
     }
     private void refreshAndFill(SmssIemisBrowserPlugin.FillRequest request,TextView notice,Button prepare,String subject){
-        if(paused||filled||(direct()&&!workspaceAuthorized)){recoverWorkspaceRead(prepare);return;}
+        if(paused||filled||(direct()&&!workspaceAuthorized)){recoverWorkspaceRead(prepare);closeFillProgress();return;}
         WebView portal=request.portal.get();
-        if(portal==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())){notice.setText("SMSS Login unavailable");recoverWorkspaceRead(prepare);return;}
+        if(portal==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())){notice.setText("SMSS Login unavailable");recoverWorkspaceRead(prepare);fillResult(false,"SMSS Login unavailable. No marks filled.");return;}
         try{
             String source;try(InputStream in=getAssets().open("smss-iemis-refresh.js");ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>1024*1024)throw new IllegalStateException();}source=new String(out.toByteArray(),StandardCharsets.UTF_8);
             }
             notice.setText("Rechecking saved SMSS marks and Admin session…");
+            fillStage("Step 1 of 2 · Checking saved SMSS marks and Admin session…");
             String body="return await ("+source+")(JSON.parse("+JSONObject.quote(request.handoff.toString())+"),"+JSONObject.quote(request.sessionId)+",current,"+JSONObject.quote(subject)+");";
             refreshCall=new AsyncPageCall(portal,90000);refreshCall.start(body,(packet,error)->{
                 refreshCall=null;if(paused||isFinishing()||isDestroyed())return;
-                if(error!=null||packet==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())){notice.setText(error!=null&&error.contains("expired")?"F01: Fresh SMSS Read timed out. Read again.":"F02: Saved marks or Admin session could not be verified. Read again.");recoverWorkspaceRead(prepare);return;}
+                if(error!=null||packet==null||!ConnectorBrowser.allowed(ConnectorBrowser.Site.PORTAL,portal.getUrl())){notice.setText(error!=null&&error.contains("expired")?"F01: Fresh SMSS Read timed out. Read again.":"F02: Saved marks or Admin session could not be verified. Read again.");recoverWorkspaceRead(prepare);fillResult(false,notice.getText().toString()+"\nNo marks filled.");return;}
                 fullView=false;showOfficialPane();
+                fillStage("Step 2 of 2 · Filling and checking IEMIS marks…\nDo not close the app. No automatic Save.");
                 browser.fillObservedMarks(request.school,packet,(result,fillError)->{
                     if(paused||isFinishing()||isDestroyed())return;
-                    if(fillError!=null){notice.setText(fillError);recoverWorkspaceRead(prepare);return;}
+                    if(fillError!=null){notice.setText(fillError);recoverWorkspaceRead(prepare);fillResult(false,fillError+"\nDo not Save until the official form is checked.");return;}
                     filled=true;workspaceBusy=false;if(direct()&&workspaceRead!=null)workspaceRead.setEnabled(true);notice.setText("Fill complete. Review all marks on this official form. Save only using IEMIS itself if authorized.");
+                    fillResult(true,result.optInt("students")+" students • "+result.optInt("changes")+" fields filled and verified.\n\nMarks are filled in the official form only. Save has NOT been pressed. Review before saving.");
                 });
             });
-        }catch(Exception e){notice.setText("Native refresh unavailable. Read IEMIS again.");recoverWorkspaceRead(prepare);}
+        }catch(Exception e){notice.setText("Native refresh unavailable. Read IEMIS again.");recoverWorkspaceRead(prepare);fillResult(false,notice.getText().toString());}
     }
     @Override protected void onResume(){
         super.onResume();paused=false;
@@ -624,12 +663,12 @@ public final class IemisBrowserActivity extends Activity {
         });
     }
     @Override protected void onPause() {
-        paused=true;workspaceAuthorized=false;clearWorkspaceReview();if(refreshCall!=null){refreshCall.cancel();refreshCall=null;}
+        paused=true;closeFillProgress();workspaceAuthorized=false;clearWorkspaceReview();if(refreshCall!=null){refreshCall.cancel();refreshCall=null;}
         if (browser != null) {if(direct())browser.view().setVisibility(View.INVISIBLE);browser.suspend();}
         super.onPause();
     }
     @Override protected void onDestroy() {
-        SmssIemisBrowserPlugin.forgetWorkspace(this);
+        closeFillProgress();SmssIemisBrowserPlugin.forgetWorkspace(this);
         if (browser != null) { browser.destroy(); browser = null; }
         super.onDestroy();
     }
