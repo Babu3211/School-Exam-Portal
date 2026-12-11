@@ -84,8 +84,14 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   if(flexible&&nativeSubject===e.target&&pending&&!confirmed){try{if(same(current(),pending))return;}catch{}clear();return;}
   if(flexible&&e.isTrusted&&subjectChange?.control===e.target)return;
   if(flexible&&e.isTrusted&&isSubject(e.target)){try{if(rememberSubject(e.target))return;}catch{}clear();return;}
+  // Scope selection must invalidate proof even when a framework dispatches
+  // input/change synthetically (including accessibility and automated UI).
+  if(flexible&&e.target?.matches?.('select')){
+   const base=attested||confirmed||loaded||pending;
+   try{if(base&&same(current(),base)&&!e.isTrusted)return;}catch{}
+   scopeDirty=true;clear();return;
+  }
   if(flexible&&!e.isTrusted&&!confirmed){try{if(same(current(),loaded||pending))return;}catch{}}
-  if(e.isTrusted&&e.target?.matches?.('select'))scopeDirty=true;
   clear();
  };
  // A mobile framework can temporarily unmount the selectors while an
@@ -104,7 +110,8 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
    if(confirmed&&(!same(now,confirmed)||changed(now.grid,confirmed.grid)))clear();
    if(pending&&!same(now,pending)||loaded&&!same(now,loaded)){scopeDirty=true;clear();return;}
    if(flexible&&pending&&pending.busySeen&&loadFinished(now)&&now.grid.table&&now.grid.rows.length&&loadButton().length===1&&!loadButton()[0].disabled){loaded=now;pending=null;}
-   if(attested&&(!same(now,attested)||changed(now.grid,attested.grid)))clear();
+   if(attested&&!same(now,attested)){scopeDirty=true;clear();return;}
+   if(attested&&changed(now.grid,attested.grid))clear();
   }catch{if(!transientLoad())clear();}
  };
  const observer=new w.MutationObserver(onMutations);
