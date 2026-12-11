@@ -85,7 +85,7 @@ jobs:
           node v47/diagnostics/drill-identical-live-rules-rollback.mjs
           echo 'Identical old Rules pointer restored and verified; no candidate activation, documents, Auth, indexes or Hosting changes. Separate approval and all activation evidence remain required.' >> "$GITHUB_STEP_SUMMARY"
   verified-rules:
-    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && inputs.evidence != 'PRIOR RULES FINGERPRINT VERIFIED; IDENTICAL SOURCE DRILL ONLY'
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && inputs.evidence != 'PRIOR RULES FINGERPRINT VERIFIED; IDENTICAL SOURCE DRILL ONLY' && !startsWith(inputs.approval, 'ACTIVATE REVIEWED V47 SUBJECT NAME RULES ')
     environment: v47-production
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -150,3 +150,70 @@ jobs:
           node v47/diagnostics/activate-reviewed-subject-attendance-rules.mjs
           node v47/diagnostics/check-live-access.mjs --rules-only
           echo 'Rules only; no documents, Auth, IAM, indexes, Hosting, V46, finance or billing changes. Preview and production approval remain separate.' >> "$GITHUB_STEP_SUMMARY"
+
+  subject-name-rules:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && startsWith(inputs.approval, 'ACTIVATE REVIEWED V47 SUBJECT NAME RULES ')
+    environment: v47-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify exact subject-name authorization and source
+        env:
+          COMMIT: ${{ inputs.reviewed_commit }}
+          APPROVAL: ${{ inputs.approval }}
+          EVIDENCE: ${{ inputs.evidence }}
+        run: |
+          set -euo pipefail
+          test "$COMMIT" = "$GITHUB_SHA"
+          test "$APPROVAL" = "ACTIVATE REVIEWED V47 SUBJECT NAME RULES $GITHUB_SHA"
+          test "$EVIDENCE" = "BACKUP QUOTA AND ROLLBACK VERIFIED"
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          test "$(git hash-object v47/firestore.rules)" = 'a4a081c0449f79f1304f91777fb532d18dab3e23'
+          test "$(git hash-object v47/firestore.indexes.json)" = '1215325722c720586d685b6f1b3197e2d7159a4d'
+          node scripts/test-v47-rules-structure.mjs
+          node scripts/test-v47-subject-rules-static.mjs
+          node v47/diagnostics/test-reviewed-subject-name-rules-offline.mjs
+          node v47/diagnostics/restore-reviewed-subject-name-prior-rules.mjs --self-test
+      - run: |
+          npm install --no-package-lock --no-audit --no-fund --ignore-scripts
+          npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Require academic and tenant emulator checks
+        run: |
+          node scripts/test-v47-school-isolation-gate.mjs
+          node scripts/test-v47-production-boundary.mjs
+          node v47/test-production-marks-guard.mjs
+          npm run test:v47:rules-iemis-syntax
+          npm run test:v47:emulator
+          npx firebase emulators:exec --project v47-isolation-test --config v47/firebase.v47.json --only firestore "node scripts/test-v47-rules-emulator.mjs"
+          npx firebase emulators:exec --project smss-v47-emulator-tests --only firestore --config v47/firebase.emulator.json "node v47/test-firestore-emulator.mjs && node v47/test-class-draft-service-emulator.mjs"
+      - name: Activate exact subject-name Rules in V47 only
+        env:
+          V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+          V47_RULES_APPROVAL: ${{ inputs.approval }}
+          V47_OWNER_EVIDENCE: ${{ inputs.evidence }}
+          V47_EXPECTED_RULES_BLOB: 'a4a081c0449f79f1304f91777fb532d18dab3e23'
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          test -n "$V47_SERVICE_ACCOUNT"
+          umask 077
+          credential_file="$(mktemp "$RUNNER_TEMP/v47-subject-name.XXXXXX")"
+          trap 'rm -f "$credential_file"' EXIT
+          printf '%s' "$V47_SERVICE_ACCOUNT" > "$credential_file"
+          export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
+          unset V47_SERVICE_ACCOUNT
+          node v47/diagnostics/activate-reviewed-subject-name-rules.mjs
+          node v47/diagnostics/check-live-access.mjs --rules-only
+          echo 'Exact V47 Rules only; no school documents, Auth, finance, indexes, IAM, Hosting or billing changes.' >> "$GITHUB_STEP_SUMMARY"

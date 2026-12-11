@@ -32,7 +32,7 @@ export async function rollback(call,expected,expectedOld=oldHash,expectedNew=new
 }
 function authorize(env){
  const sha=env.GITHUB_SHA??'', expected=env.V47_EXPECTED_ACTIVE_RULESET;
- if(env.GITHUB_ACTIONS!=='true'||env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||env.GITHUB_WORKFLOW_REF!=='Babu3211/School-Exam-Portal/.github/workflows/v47-reviewed-subject-name-rules.yml@refs/heads/smss-v47-multischool-work'||env.GITHUB_EVENT_NAME!=='workflow_dispatch'||env.GITHUB_RUN_ATTEMPT!=='1'||env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||!/^[a-f0-9]{40}$/.test(sha)||env.V47_REVIEWED_COMMIT!==sha||!valid(expected)||expected===old||env.V47_ROLLBACK_APPROVAL!=='RESTORE V47 SUBJECT NAME PRIOR RULES '+sha+' '+expected||env.FIRESTORE_EMULATOR_HOST||env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('Separate exact rollback authorization required');
+ if(env.GITHUB_ACTIONS!=='true'||env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||!['Babu3211/School-Exam-Portal/.github/workflows/v47-reviewed-subject-name-rules.yml@refs/heads/smss-v47-multischool-work','Babu3211/School-Exam-Portal/.github/workflows/v47-exact-rules-rollback.yml@refs/heads/smss-v47-multischool-work'].includes(env.GITHUB_WORKFLOW_REF)||env.GITHUB_EVENT_NAME!=='workflow_dispatch'||env.GITHUB_RUN_ATTEMPT!=='1'||env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||!/^[a-f0-9]{40}$/.test(sha)||env.V47_REVIEWED_COMMIT!==sha||!valid(expected)||expected===old||env.V47_ROLLBACK_APPROVAL!=='RESTORE V47 SUBJECT NAME PRIOR RULES '+sha+' '+expected||env.FIRESTORE_EMULATOR_HOST||env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('Separate exact rollback authorization required');
  return expected;
 }
 async function selfTest(){

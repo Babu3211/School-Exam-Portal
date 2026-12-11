@@ -39,7 +39,7 @@ jobs:
       - run: node v47/diagnostics/restore-reviewed-prior-rules.mjs --self-test
   restore:
     needs: isolated-test
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.run_attempt == 1
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.run_attempt == 1 && !startsWith(inputs.approval, 'RESTORE V47 SUBJECT NAME PRIOR RULES ')
     environment: v47-production
     runs-on: ubuntu-24.04
     timeout-minutes: 8
@@ -80,3 +80,48 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
           unset V47_SERVICE_ACCOUNT
           node v47/diagnostics/restore-reviewed-prior-rules.mjs
+
+  restore-subject-name:
+    needs: isolated-test
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.run_attempt == 1 && startsWith(inputs.approval, 'RESTORE V47 SUBJECT NAME PRIOR RULES ')
+    environment: v47-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm exact subject-name restore authorization
+        env:
+          REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+          EXPECTED_ACTIVE: ${{ inputs.expected_active_ruleset }}
+          APPROVAL: ${{ inputs.approval }}
+        run: |
+          set -euo pipefail
+          test "$REVIEWED_COMMIT" = "$GITHUB_SHA"
+          test "$APPROVAL" = "RESTORE V47 SUBJECT NAME PRIOR RULES $GITHUB_SHA $EXPECTED_ACTIVE"
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          test "$(git hash-object v47/firestore.rules)" = 'a4a081c0449f79f1304f91777fb532d18dab3e23'
+          test "$(git hash-object v47/firestore.indexes.json)" = '1215325722c720586d685b6f1b3197e2d7159a4d'
+          node v47/diagnostics/restore-reviewed-subject-name-prior-rules.mjs --self-test
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Restore exact prior V47 Rules pointer only
+        env:
+          V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+          V47_EXPECTED_ACTIVE_RULESET: ${{ inputs.expected_active_ruleset }}
+          V47_ROLLBACK_APPROVAL: ${{ inputs.approval }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          test -n "$V47_SERVICE_ACCOUNT"
+          umask 077
+          credential_file="$(mktemp "$RUNNER_TEMP/v47-name-restore.XXXXXX")"
+          trap 'rm -f "$credential_file"' EXIT
+          printf '%s' "$V47_SERVICE_ACCOUNT" > "$credential_file"
+          export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
+          unset V47_SERVICE_ACCOUNT
+          node v47/diagnostics/restore-reviewed-subject-name-prior-rules.mjs

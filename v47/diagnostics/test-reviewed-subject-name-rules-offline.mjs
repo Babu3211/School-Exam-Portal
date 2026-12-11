@@ -75,7 +75,7 @@ async function scenario(mode){
    }
    throw Error('Unexpected simulated API operation: '+method+' '+path);
  };
- const proc={env:{...env,...(mode==='missing-approval'?{V47_RULES_APPROVAL:''}:{})},exitCode:0};
+ const proc={env:{...env,...(mode==='missing-approval'?{V47_RULES_APPROVAL:''}:{}),...(mode==='registered-workflow'?{GITHUB_WORKFLOW_REF:'Babu3211/School-Exam-Portal/.github/workflows/v47-reviewed-subject-attendance-rules.yml@refs/heads/smss-v47-multischool-work'}:{}),...(mode==='wrong-workflow'?{GITHUB_WORKFLOW_REF:'Babu3211/School-Exam-Portal/.github/workflows/other.yml@refs/heads/smss-v47-multischool-work'}:{})},exitCode:0};
  const context={activationURL:activationURL.href,URL,Buffer,AbortSignal,createHash,
    createRequire:()=>name=>{assert.equal(name,'firebase-admin/app');return {cert:()=>({getAccessToken:async()=>({access_token:'fake-token'})})}},
    readFileSync:(path)=>{
@@ -108,11 +108,12 @@ async function scenario(mode){
  assert.ok(rejected.errors.some(e=>e.includes('Target rules differ from reviewed source')));
  console.log('PASS changed source cannot use exact candidate approval');
 }
+const registered=await scenario('registered-workflow');assert.equal(registered.exitCode,0);assert.equal(registered.active,candidate);assert.deepEqual(registered.mutations,['create','patch']);
 const ok=await scenario('normal');
 assert.equal(ok.exitCode,0);assert.equal(ok.active,candidate);assert.deepEqual(ok.mutations,['create','patch']);
 await ok.rollback();assert.equal(ok.active,prior);
 for(const [mode,expected,writes] of [
- ['already',candidate,[]],['missing-approval',prior,[]],['unknown',foreign,[]],['wrong-prior-hash',prior,[]],
+ ['already',candidate,[]],['wrong-workflow',prior,[]],['missing-approval',prior,[]],['unknown',foreign,[]],['wrong-prior-hash',prior,[]],
  ['race',foreign,['create']],['create-denied',prior,['create']],
  ['bad-created',prior,['create']],['patch-denied',prior,['create','patch']],
  ['readback-failure',candidate,['create','patch']]
