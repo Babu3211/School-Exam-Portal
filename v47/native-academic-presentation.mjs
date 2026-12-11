@@ -142,6 +142,44 @@ export function academicButtonAlignmentStyle(route){
  @media(max-width:700px){main button:not(#financeRolePanel *):not([hidden]){font-size:14px;min-height:44px}main :is(.student-list-actions,.subject-list-actions,.action-row,.form-actions,.toolbar,.actions,.button-row,.action-buttons,.workspace-actions,.mode-buttons,.entry-actions,.grid-actions,.report-actions)>button{flex:0 1 auto}main :is(.student-list-actions,.subject-list-actions) label{flex:1 1 100%}}
  }`;
 }
+// Screen-only phone geometry. Never rearrange official report content, entry cells,
+// finance controls, or the dedicated Marks Entry toolbars.
+export function phoneAcademicPresentationStyle(route){
+ if(!NATIVE_ACADEMIC_ROUTES.includes(route)||route==='question-paper')return '';
+ const report=['mark-ledger','mark-entry-ledger','grade-ledger','grade-sheet'].includes(route);
+ const shared=String.raw`@media screen and (max-width:700px){
+ main :is(.student-list-actions,.subject-list-actions,.module-actions,.diagnostic-actions,.form-actions,.workspace-actions):not(#financeRolePanel *){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:8px;min-width:0}
+ main :is(.student-list-actions,.subject-list-actions,.module-actions,.diagnostic-actions,.form-actions,.workspace-actions):not(#financeRolePanel *)>button:not([hidden]){width:100%!important;min-width:0;min-height:44px;justify-self:stretch;margin:0;padding:7px 6px;font-size:13px;line-height:1.35;overflow-wrap:normal}
+ main :is(.student-list-actions,.subject-list-actions,.module-actions,.diagnostic-actions,.form-actions,.workspace-actions):not(#financeRolePanel *)>:not(button){grid-column:1/-1;min-width:0;max-width:100%}
+ main :is(.student-list-actions,.subject-list-actions)>button:only-of-type:not([hidden]),main :is(.student-list-actions,.subject-list-actions)>button:not([hidden]):not(:has(~button:not([hidden]))):not(button:not([hidden])~button){grid-column:1/-1}
+ main :is(.student-list-actions,.subject-list-actions) label{min-width:0;margin:0}
+ main :is(.student-list-actions,.subject-list-actions) select{width:100%;min-height:44px;font-size:16px}
+ main #catalogWork #subjectAssessmentSettingsLink:not([hidden]){display:inline-flex;align-items:center;min-height:44px;max-width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #bdd4eb;border-radius:8px;color:#175e9e;text-decoration:none;font-size:13px;font-weight:650}
+ main #catalogWork :is(#catalogMode,#catalogStatus){font-size:12px;line-height:1.45;margin:6px 0}
+ main :is(.student-list-actions,.subject-list-actions)>button[hidden]{display:none!important}
+}`;
+ const reports=String.raw`@media screen and (max-width:700px){
+ main>section{padding:9px;margin:6px 0}
+ main>p.report-compact-notice{font-size:12px;line-height:1.45;padding:6px 9px;margin:4px 0 6px}
+ main .report-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 8px}
+ main .report-tabs a{min-width:0;min-height:44px;box-sizing:border-box;font-size:13px;line-height:1.3;padding:7px 6px;text-align:center}
+ main .report-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ main .report-source-field{grid-column:1/-1}
+ main .report-filters label{font-size:12px;min-width:0}
+ main .report-filters select{min-height:44px;font-size:16px;padding:6px 8px}
+ main .report-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+ main .report-actions>button:not([hidden]){width:100%!important;min-width:0;min-height:44px;justify-self:stretch;margin:0;padding:7px 6px;font-size:13px;line-height:1.35;overflow-wrap:normal}
+ main :is(#gradeOutput,#partialHistoryTable){min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+ main :is(#gradeOutput,#partialHistoryTable) table{width:max-content;min-width:100%}
+ main :is(#gradeOutput,#partialHistoryTable) :is(th,td){overflow-wrap:normal;word-break:normal}
+ main #sheetArea iframe{max-width:100%;box-sizing:border-box}
+ main :is(#verifiedLabel,#progress,#message,#sheetStatus,.report-scroll-hint){font-size:12px;line-height:1.45;margin:6px 0}
+ main :is(#progress,#message,#sheetStatus):empty{display:none}
+ main #reportArea>details{padding:8px;margin:8px 0}
+}`;
+ return shared+(report?reports:'');
+}
+
 export function dailyPresentationStyle(route){
  return (V46_DAILY_ROUTES.includes(route)?dailyStyle:'')+(V46_LIST_ROUTES.includes(route)?listStyle:'');
 }
@@ -155,7 +193,7 @@ export function installNativeAcademicPresentation({host,pathname}){
  const root=host.firstElementChild?.shadowRoot;
  if(!root)return ()=>{};
  const doc=host.ownerDocument,style=doc.createElement('style');
- style.id='nativeAcademicPresentation';style.textContent=styleText+dailyPresentationStyle(nativeAcademicRoute(pathname))+academicButtonAlignmentStyle(nativeAcademicRoute(pathname));root.append(style);
+ style.id='nativeAcademicPresentation';style.textContent=styleText+dailyPresentationStyle(nativeAcademicRoute(pathname))+academicButtonAlignmentStyle(nativeAcademicRoute(pathname))+phoneAcademicPresentationStyle(nativeAcademicRoute(pathname));root.append(style);
  const stopActions=nativeAcademicRoute(pathname)==='question-paper'?()=>{}:installAcademicActionButtons(root);
  const original=new WeakMap();
  function decorate(){
