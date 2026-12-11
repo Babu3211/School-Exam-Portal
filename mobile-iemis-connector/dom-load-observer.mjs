@@ -44,13 +44,20 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
  const same=(a,b)=>a&&b&&a.route===b.route&&a.scope===b.scope&&a.mode===b.mode;
  const current=()=>({route:route(),mode:readMode(),scope:context(),grid:snapshot()});
  const loadButton=()=>[...doc.querySelectorAll('button')].filter(b=>visible(b)&&b.textContent.trim()==='Load');
+ // A real click plus a completed official disabled/enabled Load lifecycle
+ // can establish proof even when the framework reuses identical DOM rows.
+ const loadFinished=now=>!!pending&&same(now,pending)&&(changed(now.grid,pending.grid)||pending.busySeen===true&&loadButton().length===1&&!loadButton()[0].disabled);
+ const rememberSubject=el=>{
+  const now=current(),base=loaded||pending;
+  if(base&&same(now,base)&&(loaded||loadFinished(now))){
+   loaded=now;confirmed=null;subjectChange={...now,control:el};return true;
+  }
+  return false;
+ };
  const onClick=e=>{
   if(flexible&&e.isTrusted&&isSubject(e.target)){
    try{
-    const now=current(),base=loaded||pending;
-    if(base&&same(now,base)&&(loaded||changed(now.grid,pending.grid))){
-     loaded=now;confirmed=null;subjectChange={...now,control:e.target};return;
-    }
+    if(rememberSubject(e.target))return;
    }catch{}
    clear();return;
   }
@@ -61,7 +68,7 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   if(flexible&&nativeLoad===b&&!e.isTrusted)return;
   clear();
   if(!e.isTrusted||!visible(b)||b.disabled)return;
-  try{if(loadButton().length===1)pending=current();}catch{clear();}
+  try{if(loadButton().length===1)pending={...current(),button:b,busySeen:false};}catch{clear();}
  };
  // Any user edit, navigation, selection change, or new grid after confirmation
  // invalidates the observation. A synthetic click never establishes a Load.
@@ -74,18 +81,20 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   // Allow only the exact synchronously activated subject after genuine Load.
   if(flexible&&nativeSubject===e.target&&pending&&!confirmed){try{if(same(current(),pending))return;}catch{}clear();return;}
   if(flexible&&e.isTrusted&&subjectChange?.control===e.target)return;
+  if(flexible&&e.isTrusted&&isSubject(e.target)){try{if(rememberSubject(e.target))return;}catch{}clear();return;}
   if(flexible&&!e.isTrusted&&pending&&!confirmed){try{if(same(current(),pending))return;}catch{}}
   clear();
  };
- const onMutations=()=>{
+ const onMutations=records=>{
   try{
    const now=current();
+   if(pending&&same(now,pending)&&records.some(m=>m.type==='attributes'&&m.target===pending.button&&m.attributeName==='disabled'&&(m.oldValue!==null||pending.button.disabled)))pending.busySeen=true;
    if(confirmed&&(!same(now,confirmed)||changed(now.grid,confirmed.grid)))clear();
    if(pending&&!same(now,pending)||loaded&&!same(now,loaded))clear();
   }catch{clear();}
  };
  const observer=new w.MutationObserver(onMutations);
- observer.observe(doc.documentElement,{childList:true,subtree:true,attributes:true,characterData:true});
+ observer.observe(doc.documentElement,{childList:true,subtree:true,attributes:true,attributeOldValue:true,characterData:true});
  doc.addEventListener('click',onClick,true);
  doc.addEventListener('input',onChange,true);
  doc.addEventListener('change',onChange,true);
@@ -100,7 +109,7 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
   if(buttons.length!==1||buttons[0].disabled)fail('LOAD_IN_PROGRESS');
   const before=current();
   if(before.mode!=='marks'||JSON.parse(before.scope).schoolCode!==school)fail('FORM_SCOPE');
-  clear();pending=before;nativeLoad=buttons[0];
+  clear();pending={...before,button:buttons[0],busySeen:false};nativeLoad=buttons[0];
   try{nativeLoad.click();}catch(e){clear();throw e;}finally{nativeLoad=null;}
   return true;
  }
@@ -144,7 +153,7 @@ export function observeMarkLoad(doc, readContext, route, readMode=()=> 'marks', 
    const base=loaded||pending;
    if(!same(now,base))fail('SCOPE_CHANGED');
    if(subjectChange&&!changed(now.grid,subjectChange.grid))fail('SUBJECT_GRID_NOT_READY');
-   if(!loaded&&!changed(now.grid,pending.grid))fail('LOAD_GRID_UNCHANGED');
+   if(!loaded&&!loadFinished(now))fail('LOAD_GRID_UNCHANGED');
    pending=null;subjectChange=null;loaded=now;confirmed=now;
    return {loadConfirmed:true,route:now.route,context:JSON.parse(now.scope)};
   }catch(e){if(!flexible||!['GRID_NOT_READY','LOAD_IN_PROGRESS','SUBJECT_GRID_NOT_READY','LOAD_GRID_UNCHANGED'].includes(e.message))clear();throw e;}
