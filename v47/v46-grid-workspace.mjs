@@ -1,3 +1,4 @@
+import {arrangeRegisteredPicker} from './registered-subject-picker.mjs';
 import {setRevisionAction} from './save-control-presentation.mjs';
 import {selectedGridSubject,gridExcelSample,gridExcelCurrent,applyGridExcel,pasteGridSubject} from './v46-grid-excel.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
@@ -36,6 +37,12 @@ export async function loadOrderedGridSubjects(subjects,load,check){
  return results;
 }
 
+class RegisteredSubjectGrid extends ConfiguredV46Grid{
+ render(){
+  super.render();
+  arrangeRegisteredPicker(this.root.querySelector('.iemis-subject-picker'),this.options.registered,this.options.scopes,this.options.missing);
+ }
+}
 export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  if(member.role!=='school_admin')return ()=>{};
  const {db,api,auth,authSdk}=connection,schoolId=member.schoolId;
@@ -123,7 +130,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    if(roster.count*scopes.length>12000)throw Error('Class grid too large; use subject-specific entry');
    const students=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{numeric:true,sensitivity:'base'})||a.id.localeCompare(b.id)).map(s=>({...s,studentNameEnglish:studentDisplayName(s)}));
    const applicable=(student,name)=>scopes.find(s=>s.name===name)?.studentIds.includes(student.id)===true;
-   grid=new ConfiguredV46Grid(body,{classNo:classId,term:gridTerms[examId],examId,students,subjects:scopes.map(s=>s.name),scopes,records:[],canView:applicable,canEdit:(student,name)=>!disposed&&isCurrent()&&auth.currentUser?.uid===actor.uid&&applicable(student,name),message:s=>{status.textContent=s}});
+   grid=new RegisteredSubjectGrid(body,{registered:orderV46SubjectRows(inventory.registeredSubjects,classId),missing:inventory.unconfiguredSubjects,classNo:classId,term:gridTerms[examId],examId,students,subjects:scopes.map(s=>s.name),scopes,records:[],canView:applicable,canEdit:(student,name)=>!disposed&&isCurrent()&&auth.currentUser?.uid===actor.uid&&applicable(student,name),message:s=>{status.textContent=s}});
    grid.selectedSubjects.add(0);grid.render();
    // Register AFTER the renderer's own synchronous input/change listeners.
    // The current edit is now in the draft before checking review eligibility.

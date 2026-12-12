@@ -40,6 +40,7 @@ export const examScreen=`@media screen {
  main.v46-exam :is(#gradeOutput,#v46GridBody .tablewrap){max-width:100%;overflow:auto;max-height:65vh}
  main.v46-exam :is(#gradeOutput,#v46GridBody) thead{position:sticky;top:0;z-index:2;background:#edf3fb}
  main.v46-exam :is(#gradeOutput,#v46GridBody) tbody tr:nth-child(even){background:#f7faff}
+ main.v46-exam .grid-subject-unavailable{display:inline-block;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;margin:4px 6px;padding:5px 8px;border:1px solid #e9cc85;border-radius:7px;color:#71490b;background:#fff8e8;font-size:13px}
  main.v46-exam #sheetArea label:not([hidden]){margin:8px 0}
  @media(max-width:700px){
   main.v46-exam :is(#work,#reportArea,#ledgerArea,#sheetArea){padding:10px!important}

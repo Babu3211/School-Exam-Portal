@@ -41,7 +41,7 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
  // or Grade Sheet must never silently omit an active subject with no Settings.
  if(configuredMarks!==true&&nebPrivateGrade!==true&&scope.unconfiguredCount>0)throw Object.assign(Error('Incomplete active subject settings for grade report'),{code:'smss/report-settings-missing',missingSubjectCount:scope.unconfiguredCount,missingSubjectNames:scope.unconfiguredSubjects.map(s=>s.name)});
  if(subjects.length>30)throw Error('Configured report exceeds 30 subjects');
- if(!subjects.length&&nebPrivateGrade!==true)throw Object.assign(Error('No active examination settings for selected class and term'),{code:'smss/report-settings-missing'});
+ if(!subjects.length&&nebPrivateGrade!==true)throw Object.assign(Error('No active examination settings for selected class and term'),{code:'smss/report-settings-missing',missingSubjectCount:scope.unconfiguredCount,missingSubjectNames:scope.unconfiguredSubjects.map(s=>s.name)});
  onProgress('Checking '+subjects.length+' subject Drafts for '+roster.count+' students');
  const path=(...parts)=>api.doc(db,'schools',schoolId,...parts);
  const snapshot=await api.runTransaction(db,async tx=>{

@@ -101,8 +101,10 @@ if(assets.has('v46-exam-screen.mjs')){
  for(const [file,refs] of [
   ['dashboard-console.mjs',['online-result.mjs','native-primary-assessment-view.mjs','native-marks-entry-view.mjs','native-grade-report-view.mjs']],
   ['native-primary-assessment-view.mjs',['v46-primary-layout.mjs']],
-  ['native-marks-entry-view.mjs',['v46-exam-screen.mjs']],
-  ['native-grade-report-view.mjs',['v46-exam-screen.mjs']]
+  ['native-marks-entry-view.mjs',['v46-exam-screen.mjs','v46-grid-workspace.mjs']],
+  ['v46-grid-workspace.mjs',['registered-subject-picker.mjs']],
+  ['grade-report-console.mjs',['registered-subject-picker.mjs','spark-draft-report.mjs','spark-committed-report.mjs']],
+  ['native-grade-report-view.mjs',['v46-exam-screen.mjs','grade-report-console.mjs']]
  ]){
   const url=new URL(file,dist);
   await writeFile(url,revisionLinks(await readFile(url,'utf8'),refs));
