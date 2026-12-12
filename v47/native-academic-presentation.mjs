@@ -12,19 +12,27 @@ export function academicControlMutation(records,selector){
 export function installAcademicActionButtons(root){
  const doc=root.ownerDocument,buttons=new Map();let serial=0;
  const sync=()=>{
-  for(const [details,button] of buttons)if(!root.contains(details)){button.remove();buttons.delete(details);}
+  for(const [details,button] of buttons){
+   if(!root.contains(details)||!details.matches('main details')||details.closest('#financeRolePanel')||details.hasAttribute('data-keep-native-details')||!details.querySelector(':scope > summary')){
+    button.remove();details.removeAttribute('data-academic-button-panel');buttons.delete(details);
+   }
+  }
   for(const details of root.querySelectorAll('main details')){
    if(details.closest('#financeRolePanel')||details.hasAttribute('data-keep-native-details'))continue;
    const summary=details.querySelector(':scope > summary');if(!summary)continue;
+   if(!details.id){do{details.id='academicActionPanel'+(++serial)}while(root.querySelectorAll('[id="'+details.id+'"]').length>1)}
    let button=buttons.get(details);
    if(!button){
     button=doc.createElement('button');button.type='button';button.className='academic-action-button';
-    if(!details.id){do{details.id='academicActionPanel'+(++serial)}while(root.querySelectorAll('[id="'+details.id+'"]').length>1)}
     button.setAttribute('aria-controls',details.id);details.before(button);
     details.setAttribute('data-academic-button-panel','');
     button.addEventListener('click',()=>{details.open=!details.open;button.setAttribute('aria-expanded',String(details.open));});
     buttons.set(details,button);
    }
+   // A view may move a panel or rebuild its sibling controls without
+   // replacing the panel itself. Restore the existing action in place.
+   if(details.previousElementSibling!==button)details.before(button);
+   if(button.getAttribute('aria-controls')!==details.id)button.setAttribute('aria-controls',details.id);
    const title=summary.textContent.trim();
    if(button.textContent!==title)button.textContent=title;
    if(button.getAttribute('aria-expanded')!==String(details.open))button.setAttribute('aria-expanded',String(details.open));
@@ -35,8 +43,8 @@ export function installAcademicActionButtons(root){
   }
  };
  sync();
- const observer=new MutationObserver(records=>{if(academicControlMutation(records,'details'))sync()});
- observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','open']});
+ const observer=new MutationObserver(records=>{if(academicControlMutation(records,'details')||academicControlMutation(records,'.academic-action-button'))sync()});
+ observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','open','data-keep-native-details','id']});
  return ()=>{observer.disconnect();for(const [details,button] of buttons){button.remove();details.removeAttribute('data-academic-button-panel')}buttons.clear();};
 }
 // Navigation to a real existing form, never an extra save or a new page.
