@@ -17,7 +17,7 @@ export const examScreen=`@media screen {
   border:1px solid #dce5f0;border-radius:8px;color:#193550;background:#fff;font-size:14px
  }
  main.v46-exam :is(#work,#reportArea) :is(.marks-entry-mode,.marks-grid-tools,.report-actions,.report-tabs){
-  display:flex!important;align-items:center;flex-wrap:wrap;gap:9px;margin:13px 0
+  display:flex!important;align-items:center;flex-wrap:wrap;gap:8px;margin:13px 0
  }
  main.v46-exam #reportArea .report-tabs a,
  main.v46-exam :is(#work,#reportArea,#sheetArea,#ledgerArea) :is(.marks-grid-tools,.marks-entry-mode,.report-actions,.marks-grid-footer) button:not([hidden]),
@@ -42,13 +42,14 @@ export const examScreen=`@media screen {
  main.v46-exam :is(#gradeOutput,#v46GridBody) tbody tr:nth-child(even){background:#f7faff}
  main.v46-exam #sheetArea label:not([hidden]){margin:8px 0}
  @media(max-width:700px){
-  main.v46-exam :is(#work,#reportArea,#ledgerArea,#sheetArea){padding:14px!important}
-  main.v46-exam :is(#work,#reportArea) :is(.marks-filters,.report-filters){grid-template-columns:minmax(0,1fr)!important;gap:10px}
-  main.v46-exam :is(.marks-filters,.report-filters,#sheetArea) select{font-size:16px;min-height:46px}
+  main.v46-exam :is(#work,#reportArea,#ledgerArea,#sheetArea){padding:10px!important}
+  main.v46-exam :is(#work,#reportArea) :is(.marks-filters,.report-filters){grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+  main.v46-exam :is(.marks-filters,.report-filters,#sheetArea) select{font-size:16px;min-height:46px;padding:7px 5px}
   main.v46-exam :is(#work,#reportArea) :is(.marks-entry-mode,.marks-grid-tools,.report-tabs){
-   display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px
+   display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch
   }
   main.v46-exam #reportArea .report-actions #load{flex:1}
+  main.v46-exam #reportArea .report-tabs a{width:100%!important;align-self:stretch;padding:7px 4px;overflow-wrap:anywhere}
   main.v46-exam #work :is(.marks-grid-tools,.marks-entry-mode)>button:not([hidden]){width:100%!important;padding:8px 4px}
  }
 }`;
