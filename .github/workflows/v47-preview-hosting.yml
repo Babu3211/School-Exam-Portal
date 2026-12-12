@@ -525,3 +525,4 @@ jobs:
 # 2026-12-12: owner-approved PR #387 (fe2c280; 6/6 exact-head CI workflows and 324/324 offline suites passed) merged as 4aafe48. Refresh isolated v47-test Preview only for English/Roman subject-name input validation. Preserve all exact-head, live Rules, browser, security and HTTPS gates; no Production, V46, billing, migration, live marks, school data or Accounting/Salary changes.
 
 # V47 isolated preview for merged #388–390. Preserve all release gates and existing live Rules.
+# Preview only after #392 paired fields fix. Preserve all browser and live Rules checks.
