@@ -3394,8 +3394,16 @@ try{
       await view.locator('#portfolioRoster').click();
       await view.locator('#portfolioStudent option[value="s1"]').waitFor({state:'attached'});
       await view.locator('#portfolioStudent').selectOption('s1');
+      assert.equal(await view.locator('#cdcAnnualPanel').getAttribute('open'),null);
+      assert.equal(await view.locator('#annualReviewRead').isVisible(),false);
+      assert.equal(await view.locator('#portfolioRows').isVisible(),false,'Empty table hidden on mobile/desktop');
+      assert.equal(await view.locator('#cdcTeacherReview').getAttribute('open'),null);
+      await view.locator('#cdcAnnualPanel > summary').click();
       await view.locator('#annualReviewRead').click();
       await view.locator('#annualReviewRows tr').first().waitFor({state:'visible'});
+      const geometry=await view.locator('#annualReviewHead th').evaluateAll(th=>th.map(x=>({whiteSpace:getComputedStyle(x).whiteSpace,wordBreak:getComputedStyle(x).wordBreak})));
+      assert.ok(geometry.every(x=>x.whiteSpace==='nowrap'&&x.wordBreak==='normal'),'Report headings must never break letter by letter');
+      await view.locator('#cdcAnnualExports > summary').click();
       await page.evaluate(()=>{window.__nativeAssessmentPrint=null;window.print=()=>{const article=document.querySelector('body>#portfolioPrint');window.__nativeAssessmentPrint={text:article?.textContent,isolated:document.body.classList.contains('native-assessment-printing')}}});
       await view.locator('#annualReviewPrint').click();
       await wait(page,()=>!!window.__nativeAssessmentPrint);
