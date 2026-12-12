@@ -61,6 +61,8 @@ function setMobileMenu(open){
  if(toggle.textContent!==label)toggle.textContent=label;
 }
 $('mobileMenuToggle').onclick=()=>setMobileMenu($('mobileMenuToggle').getAttribute('aria-expanded')!=='true');
+// Do not carry an open phone overlay through desktop/tablet rotation.
+matchMedia('(max-width:700px)').addEventListener('change',event=>{if(!event.matches)setMobileMenu(false)});
 $('verifiedSidebar').addEventListener('keydown',event=>{
  if(event.key==='Escape'&&$('mobileMenuToggle').getAttribute('aria-expanded')==='true'){
   setMobileMenu(false);$('mobileMenuToggle').focus();
