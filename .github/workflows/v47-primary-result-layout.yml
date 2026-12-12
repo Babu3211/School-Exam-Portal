@@ -1,0 +1,16 @@
+name: V47 primary assessment and online result (synthetic only)
+on:
+  push:
+    branches: ['test/v47-primary-result-2083-*']
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --prefix "$RUNNER_TEMP/test" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: NODE_PATH="$RUNNER_TEMP/test/node_modules" node v47/test-primary-result.cjs
