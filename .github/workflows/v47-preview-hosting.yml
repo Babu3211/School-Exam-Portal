@@ -521,3 +521,5 @@ jobs:
 # 2026-12-11: owner-approved PR #351 compact V46-style academic presentation; isolated preview refresh only.
 
 # 2026-12-12: owner-approved PR #386 (bd85efa; 8/8 exact-head CI workflows passed) merged as b7e0f92. Refresh isolated v47-test Preview only; retain all existing exact-head, live Rules, browser, security and HTTPS checks. No Production, V46, billing, migration, live marks, school data or Accounting/Salary changes.
+
+# 2026-12-12: owner-approved PR #387 (fe2c280; 6/6 exact-head CI workflows and 324/324 offline suites passed) merged as 4aafe48. Refresh isolated v47-test Preview only for English/Roman subject-name input validation. Preserve all exact-head, live Rules, browser, security and HTTPS gates; no Production, V46, billing, migration, live marks, school data or Accounting/Salary changes.
