@@ -503,4 +503,8 @@ if(reportMode==='entry'&&!Object.hasOwn(globalThis,directKey))
 if(initialSchool)queueMicrotask(()=>{if(active())$('connect').click()});
 return ()=>{if(disposed)return;disposed=true;removeReportScreenStyle();if(globalThis[directKey]===directReader)delete globalThis[directKey];sessionSeq++;reviewSeq++;sheetSeq++;actor=null;schoolId=null;report=null;configuredTable=null;unsubscribe?.();const frame=$('sheetFrame');if(frame){frame.onload=null;frame.removeAttribute('srcdoc')}};
 }
-if(/\/(mark-ledger|mark-entry-ledger|grade-ledger|grade-sheet)\.html$/.test(location.pathname)&&!redirectBareAcademicPage())mountGradeReport();
+if(/\/(mark-ledger|mark-entry-ledger|grade-ledger|grade-sheet)\.html$/.test(location.pathname)&&!redirectBareAcademicPage()){
+ const params=new URL(location.href).searchParams;
+ const classId=params.get('classId'),term=params.get('term');
+ mountGradeReport({initialFilters:['11','12'].includes(classId)&&['1st','2nd','3rd','final'].includes(term)?{classId,term}:null});
+}

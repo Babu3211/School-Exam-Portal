@@ -15,11 +15,11 @@ export function savedReportSchoolHint(storage){
 // Standalone and dashboard render paths use the SAME report controller.
 export function mountReportPreview({root=document,connection=null,schoolHint=new URL(location.href).searchParams.get('schoolId'),isCurrent=()=>true,expectedRole=null,navigate=url=>location.assign(url.href)}={}){
 const $=id=>root.getElementById(id);
-let disposed=false,unsubscribe=null;
+let disposed=false,unsubscribe=null,reportRole=null;
 const active=()=>!disposed&&isCurrent();
 let auth,authSdk,db,firestoreApi,epoch=0,busy=false,connecting=false,loginTask=null,loggingOut=false,reportRows=null,verifyingReport=false,verifiedReportUid=null;
 const status=message=>{if(active())$('message').textContent=message};
-function clear(){reportRows=null;verifiedReportUid=null;$('primaryAnnualReportArea').hidden=true;$('primaryAnnualReportOpen').disabled=true;$('summaryRows').replaceChildren();for(const id of ['summaryExam','summaryClass','summaryAnnual','summaryRun','coverageSubject','coverageSection','coverageRun'])$(id).disabled=true;$('summaryResult').textContent='Choose an exam and class after loading records.';$('coverageResult').textContent='Class-wide coverage not checked.';epoch++;$('report').hidden=true;$('counts').replaceChildren();$('school').textContent='';$('password').value=''}
+function clear(){reportRole=null;reportRows=null;verifiedReportUid=null;$('primaryAnnualReportArea').hidden=true;$('primaryAnnualReportOpen').disabled=true;$('summaryRows').replaceChildren();for(const id of ['summaryExam','summaryClass','summaryAnnual','summaryRun','coverageSubject','coverageSection','coverageRun'])$(id).disabled=true;$('summaryResult').textContent='Choose an exam and class after loading records.';$('coverageResult').textContent='Class-wide coverage not checked.';epoch++;$('report').hidden=true;$('counts').replaceChildren();$('school').textContent='';$('password').value=''}
 function currentSession(requestEpoch,uid){return active()&&requestEpoch===epoch&&auth?.currentUser?.uid===uid}
 $('connect').onclick=async()=>{
  if(!active()||connecting||auth)return;
@@ -83,6 +83,7 @@ $('login').onclick=()=>{
   }
   const audit=auditV46ReportReferences(rows);
   $('audit').textContent=audit.valid?'Mark references: no missing, unchecked or duplicate entries ('+audit.checkedMarks+' marks inspected).':'Mark references: '+audit.missing.length+' unresolved, '+audit.unchecked.length+' unchecked fields, '+audit.duplicates.length+' duplicate entries across '+audit.checkedMarks+' marks. Review V46 data before enabling results.';
+  reportRole=bridge.role;
   reportRows={...rows,verifiedUid:credential.user.uid};
   const examSelect=$('summaryExam');examSelect.replaceChildren(new Option('Select class first',''));
   const classSelect=$('summaryClass');classSelect.replaceChildren(new Option('Select class',''));
@@ -140,16 +141,40 @@ async function withVerifiedReportSnapshot(render){
 const onVisibility=()=>{if(active()&&!document.hidden&&reportRows)void withVerifiedReportSnapshot(()=>{});};
 document.addEventListener('visibilitychange',onVisibility);
 
+// Term choices are filters for V47 NEB Drafts, never invented exam documents.
+const nebTerms=new Map([['1st','First Term'],['2nd','Second Term'],['3rd','Third Term'],['final','Final Term']]);
+const upperClass=()=>['11','12'].includes($('summaryClass').value);
 function resetReportSelection(){
  $('summaryRows').replaceChildren();
  $('coverageResult').textContent='Class-wide coverage not checked.';
+ const upper=upperClass();
+ for(const id of ['summaryAnnual','coverageSection','coverageSubject']){
+  $(id).disabled=upper;
+  $(id).closest('label').hidden=upper;
+ }
+ $('coverageRun').hidden=$('coverageResult').hidden=upper;
+ $('summaryRun').textContent=upper?'Open NEB Grade Ledger':'Inspect mark grades';
+ if(upper){
+  $('summaryAnnual').checked=false;
+  $('coverageRun').disabled=true;
+  $('summaryRun').disabled=!reportRows||reportRole!=='school_admin'||!nebTerms.has($('summaryExam').value);
+  $('summaryResult').textContent=reportRole==='school_admin'?'NEB समीक्षा गर्न Term छान्नुहोस्। विषय र विद्यार्थीको विषय दर्ता अनुसार विवरण खुल्छ।':'NEB समीक्षा School Admin का लागि मात्र उपलब्ध छ।';
+  return;
+ }
  const valid=!!reportRows&&!!$('summaryExam').value&&classReportExamOptions(reportRows,Number($('summaryClass').value)).some(item=>item.id===$('summaryExam').value);
  $('summaryRun').disabled=$('coverageRun').disabled=!valid;
  $('summaryResult').textContent=valid?'Choose Inspect mark grades or Check class-wide marks.':'कक्षा र त्यस कक्षाको मूल परीक्षा छान्नुहोस्।';
 }
 function updateReportExamOptions(){
  const classNo=Number($('summaryClass').value);
- const options=classReportExamOptions(reportRows,classNo),select=$('summaryExam');
+ const select=$('summaryExam');
+ if(upperClass()){
+  select.replaceChildren(new Option('Select NEB Term',''),...[...nebTerms].map(([id,label])=>new Option(label,id)));
+  select.disabled=reportRole!=='school_admin';
+  resetReportSelection();
+  return;
+ }
+ const options=classReportExamOptions(reportRows,classNo);
  select.replaceChildren(new Option('Select exam',''),...options.map(item=>new Option(item.label,item.id)));
  select.disabled=!options.length;
  resetReportSelection();
@@ -161,10 +186,19 @@ $('summaryAnnual').onchange=resetReportSelection;
 
 
 
-$('summaryRun').onclick=()=>withVerifiedReportSnapshot(rows=>{
+$('summaryRun').onclick=()=>withVerifiedReportSnapshot((rows,session)=>{
  try{
   $('summaryRows').replaceChildren();
   const classNo=Number($('summaryClass').value),examId=$('summaryExam').value;
+  if(upperClass()){
+   if(session.role!=='school_admin'||reportRole!=='school_admin'||!nebTerms.has(examId))throw Error('Verified NEB selection required');
+   const destination=new URL('./grade-ledger.html',location.href);
+   destination.searchParams.set('schoolId',rows.schoolId);
+   destination.searchParams.set('classId',String(classNo));
+   destination.searchParams.set('term',examId);
+   navigate(destination);
+   return;
+  }
   if(!classReportExamOptions(rows,classNo).some(item=>item.id===examId))throw Error('Choose an exact class exam');
   const preview=previewV46MarkSummaries(rows,{classNo,examId,annual:$('summaryAnnual').checked});
   const body=$('summaryRows');body.replaceChildren();
@@ -181,7 +215,7 @@ $('summaryRun').onclick=()=>withVerifiedReportSnapshot(rows=>{
 
 $('coverageRun').onclick=()=>withVerifiedReportSnapshot(rows=>{
  try{
-  if(!classReportExamOptions(rows,Number($('summaryClass').value)).some(item=>item.id===$('summaryExam').value))throw Error('Choose an exact class exam');
+  if(upperClass()||!classReportExamOptions(rows,Number($('summaryClass').value)).some(item=>item.id===$('summaryExam').value))throw Error('Choose an exact class exam');
   const result=inspectClassMarkCoverage(rows,{examId:$('summaryExam').value,classNo:Number($('summaryClass').value),subject:$('coverageSubject').value,section:$('coverageSection').value.trim()||null});
   $('coverageResult').textContent='Read-only class check: '+result.rosterCount+' students, '+result.markCount+' marks; missing '+result.missing.length+', duplicate '+result.duplicates.length+', outsider '+result.outsiders.length+'. '+(result.complete?'Roster covered.':'Not complete.')+' Save and publication disabled.';
  }catch(error){$('coverageResult').textContent='कक्षाका अभिलेखको पूर्णता जाँच उपलब्ध भएन: '+neError(error)}

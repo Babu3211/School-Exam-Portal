@@ -269,7 +269,8 @@ function showWorkspace(destination,link,member,{authorization}={}){
    if(member.role==='school_admin'&&destination.pathname.endsWith('/subjects.html')&&next.pathname.endsWith('/marks-entry.html')&&next.hash==='#settingsCreateArea'&&/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test(klass??'')){
     classNavigationHints.set(selected,klass);
    }
-   if(reportRoute(destination.pathname)&&reportRoute(next.pathname)){
+   const fromNebReport=member.role==='school_admin'&&destination.pathname.endsWith('/report-preview.html')&&next.pathname.endsWith('/grade-ledger.html')&&['11','12'].includes(klass);
+   if((reportRoute(destination.pathname)||fromNebReport)&&reportRoute(next.pathname)){
     const term=next.searchParams.get('term');
     if(/^(?:[1-9]|1[012])$/.test(klass??'')&&['1st','2nd','3rd','final'].includes(term))reportNavigationHints.set(selected,{classId:klass,term});
    }

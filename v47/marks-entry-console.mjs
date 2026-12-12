@@ -218,6 +218,9 @@ async function loadOptions(collection,element,label,setup=false){if(busy||!actor
   if(!setup){const scope=await readConfiguredSubjectScope({db,api,schoolId:selectedSchoolId,classId:schoolClass,examId,assertCurrent:check,subjects:rows});check();filtered=scope.registeredSubjects;$('subjectScopeNotice').textContent=filtered.length+' विषय Subject Settings बाट पढियो। '+(scope.unconfiguredCount?'पूर्णाङ्क Settings बाँकी: '+scope.unconfiguredSubjects.map(s=>s.name).join(', ')+'. सम्बन्धित विषयको Settings तयार गरेपछि मात्र अङ्क राख्न मिल्छ।':'');}
   else $('subjectScopeNotice').textContent=filtered.length+' विषय Subject Settings बाट पढियो। छानिएको विषयको Assessment Settings तयार गर्नुहोस्।';
  }
+ if(collection==='subjects'&&['11','12'].includes(schoolClass)&&!filtered.length){
+  $('subjectScopeNotice').textContent='NEB कक्षा '+schoolClass+' मा सक्रिय विषय छैन। '+(actor?.role==='school_admin'?'Class-wise Subject Management मा विषय दर्ता गरी Assessment Settings मा Term र पूर्णाङ्क राख्नुहोस्।':'विद्यालय प्रशासकसँग सम्पर्क गर्नुहोस्।');
+ }
  if(collection==='subjects')filtered=orderV46SubjectRows(filtered,schoolClass);
  element.replaceChildren();if(collection==='students'){studentsLoaded=true;loadedStudentClass=schoolClass}else{subjectsLoaded=true;loadedSubjectClass=schoolClass}
  for(const row of filtered){const option=document.createElement('option');option.value=row.id;const title=collection==='students'?studentDisplayName(row):String(row.name??row.id);option.textContent=collection==='subjects'&&filtered.filter(s=>String(s.name??s.id)===title).length===1?title:title+' ('+row.id+')';element.append(option)}
