@@ -24,7 +24,7 @@ const getValue=s=>s?.exists===true?s.data():null;
 
 export async function reviewOrImportStudents({firestore,schoolId,actorUid,cells,reviewDigest=null}){
  validateSchoolId(schoolId);
- if(!segment.test(actorUid??''))throw Error('Verified actor required');
+ if(typeof actorUid!=='string'||!segment.test(actorUid))throw Error('Verified actor required');
  if(reviewDigest!==null&&(typeof reviewDigest!=='string'||!/^[a-f0-9]{64}$/.test(reviewDigest)))throw Error('Invalid review digest');
  if(!Array.isArray(cells)||cells.length<2||cells.length>MAX_ATOMIC_STUDENT_IMPORT+1)throw Error('Review 1–100 Excel rows at a time');
  if(typeof firestore?.runTransaction!=='function'||typeof firestore?.collection!=='function'||typeof firestore?.doc!=='function')throw Error('Trusted Firestore required');
@@ -49,7 +49,7 @@ export async function reviewOrImportStudents({firestore,schoolId,actorUid,cells,
   const usedIds=new Set(),usedAdmissions=new Set(),existing=new Map(),identityState=[];
   for(const doc of snapshot.docs){
    const data=doc.data();
-   if(!segment.test(doc.id)||doc.ref?.path!==ref('students',doc.id).path||data?.schoolId!==schoolId||!validSchoolClass(data.class)||existing.has(doc.id))throw Error('Foreign or invalid student roster');
+   if(typeof doc.id!=='string'||!segment.test(doc.id)||doc.ref?.path!==ref('students',doc.id).path||data?.schoolId!==schoolId||!validSchoolClass(data.class)||existing.has(doc.id))throw Error('Foreign or invalid student roster');
    const ids=identities(data,idKeys),admissions=identities(data,admissionKeys);
    ids.forEach(id=>usedIds.add(id));admissions.forEach(id=>usedAdmissions.add(id));
    existing.set(doc.id,{...data,id:doc.id});
@@ -74,7 +74,7 @@ export async function reviewOrImportStudents({firestore,schoolId,actorUid,cells,
      if(active.length){
       materializeDisplayRoster({schoolId,classId:cls,manifest:current,expectedIds:active.map(s=>s.id),expectedVersion:current.version});
       if(active.some(s=>current.names[s.id]!==studentDisplayName(s)))throw Error('Verified roster names changed');
-     }else if(!current.names||Object.keys(current.names).length)throw Error('Invalid empty roster names');
+     }else if(!current.names||typeof current.names!=='object'||Array.isArray(current.names)||Object.keys(current.names).length)throw Error('Invalid empty roster names');
     }
     const next=named?buildDisplayRosterCandidate({schoolId,classId:cls,students:[...active,...added],version:current.version+1}):{schoolId,classId:cls,version:current.version+1,ids:[...active,...added].map(s=>s.id).sort()};
     manifests.push({target,current,next});
