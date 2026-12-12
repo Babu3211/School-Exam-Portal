@@ -529,3 +529,5 @@ jobs:
 # Preview refresh after #393. Check the build-bound UI using existing verification gates.
 
 # 2026-12-12: owner-approved PR #394 (f1dd62e; six exact-head CI checks passed) merged as 617d9f7. Refresh isolated Preview with registered-subject picker and missing settings labels, plus merged read-only Online Result preparation. Preserve all existing safeguards; no production, V46, migration, billing, real marks, or Accounting/Salary changes.
+
+# Owner-approved PR 395: run existing gated V47 preview-only deployment for verified report session repair; no production release.
