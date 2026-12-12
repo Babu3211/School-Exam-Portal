@@ -11,9 +11,11 @@ import {createV47NodeTeacherAssignmentHandler} from "./node-teacher-assignment-h
 import {createV47NodePublicationStageHandler} from "./node-publication-stage-handler.mjs";
 import {createV47NodePublicationCommitHandler} from "./node-publication-commit-handler.mjs";
 import {createV47NodeAtomicAttendanceHandler} from "./node-atomic-attendance-handler.mjs";
-export function createV47ApiServer({auth,firestore,publicationEnabled=false,atomicAttendanceEnabled=false,deleteReviewEnabled=false,staticHandler=null}) {
+import {createV47NodeStudentImportHandler} from "./node-student-import-handler.mjs";
+export function createV47ApiServer({auth,firestore,publicationEnabled=false,atomicAttendanceEnabled=false,deleteReviewEnabled=false,studentImportEnabled=false,staticHandler=null}) {
  const deleteReview=createV47NodeDeleteReviewHandler({auth,firestore,deleteReviewEnabled});
  const atomicAttendance=createV47NodeAtomicAttendanceHandler({auth,firestore,atomicAttendanceEnabled});
+ const studentImport=createV47NodeStudentImportHandler({auth,firestore,studentImportEnabled});
  const read=createV47NodeReadHandler({auth,firestore});
  const write=createV47NodeStudentWriteHandler({auth,firestore});
  const onboard=createV47NodeOnboardingHandler({auth,firestore});
@@ -48,7 +50,7 @@ export function createV47ApiServer({auth,firestore,publicationEnabled=false,atom
   if(req.method!=="GET"){res.setHeader("Allow","GET");res.end(JSON.stringify({error:"Method not allowed"}));return;}
   res.end(JSON.stringify({format:"smss-v47-runtime-status-v1",version:"V47",
    publicationEnabled:publicationEnabled===true,atomicAttendanceEnabled:atomicAttendanceEnabled===true,
-   productionReady:false,cdcGradeApproved:false}));
+   studentImportEnabled:studentImportEnabled===true,productionReady:false,cdcGradeApproved:false}));
  };
  return createServer((request,response)=>{
   if(request.url==="/api/v47/runtime-status")return status(request,response);
@@ -65,6 +67,8 @@ export function createV47ApiServer({auth,firestore,publicationEnabled=false,atom
    ? stage(request,response)
    : request.url==="/api/v47/teachers/assign"
    ? assignTeacher(request,response)
+   : request.url==="/api/v47/students/import"
+   ? studentImport(request,response)
    : request.url==="/api/v47/students/write"
    ? write(request,response)
    : request.url?.startsWith("/api/v47/platform/schools/")
