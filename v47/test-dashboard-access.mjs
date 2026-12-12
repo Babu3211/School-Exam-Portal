@@ -291,3 +291,17 @@ const before=links.map(l=>l.state());applyMenu(dom,{role:'teacher'},check);asser
 permitted=false;applyMenu(dom,{role:'teacher'},check);assert.equal(allowedLink.state().hidden,true);assert.equal(allowedLink.state().aria,'true');assert.equal(allowedLink.state().tabIndex,-1);assert.equal(allowedLink.state().locked,true);
 applyMenu(dom,null,check);assert.equal(allowedLink.state().hidden,false);assert.equal(allowedLink.state().locked,true);assert.equal(postReleaseLink.state().hidden,true);
 console.log('PASS repeated menu state refresh makes zero redundant writes; permission revocation and logout remain immediate');
+
+// Re-selecting an active workspace must not repeatedly toggle its menu or rewrite its label.
+const mobileMenuSource=js.slice(js.indexOf('function setMobileMenu(open)'),js.indexOf("$('mobileMenuToggle').onclick"));
+const activeLinkSource=js.slice(js.indexOf('function workspaceActiveLink(link)'),js.indexOf('function showWorkspace(destination'));
+assert.match(mobileMenuSource,/if\(sidebar\.classList\.contains\('mobile-menu-open'\)!==open\)/);
+assert.match(mobileMenuSource,/if\(toggle\.getAttribute\('aria-expanded'\)!==expanded\)/);
+assert.match(activeLinkSource,/if\(item!==link&&item!==sidebarLink\)item\.removeAttribute\('aria-current'\)/);
+assert.match(activeLinkSource,/if\(group\.open!==open\)group\.open=open/);
+assert.match(activeLinkSource,/el\.tagName==='DETAILS'&&!el\.open/);
+let menuOpen=false,expanded='false',label='☰ Menu',menuWrites=0;
+const menuNodes={verifiedSidebar:{classList:{contains:()=>menuOpen,toggle:(_name,value)=>{menuOpen=value;menuWrites++}}},mobileMenuToggle:{getAttribute:()=>expanded,setAttribute:(_name,value)=>{expanded=value;menuWrites++},get textContent(){return label},set textContent(value){label=value;menuWrites++}}};
+const setTestMenu=new Function('$',mobileMenuSource+';return setMobileMenu')(id=>menuNodes[id]);
+setTestMenu(false);assert.equal(menuWrites,0);setTestMenu(true);assert.equal(menuWrites,3);setTestMenu(true);assert.equal(menuWrites,3);setTestMenu(false);assert.equal(menuWrites,6);assert.equal(label,'☰ Menu');assert.equal(expanded,'false');
+console.log('PASS idempotent mobile disclosure and active workspace menu updates; correct open/close labels');

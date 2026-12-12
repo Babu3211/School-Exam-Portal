@@ -54,9 +54,10 @@ const mountNativeSchoolArchive=deferredNativeMount(()=>import('./native-school-a
 const NATIVE_ROUTES=new Map([['./school-admin.html',mountNativeSchoolAdmin],['./school-archive.html',mountNativeSchoolArchive],['./marks-preview.html',mountNativeRawDiagnostics],['./ledger-exceptions.html',mountNativeRawDiagnostics],['./computer-marks.html',mountNativeRawDiagnostics],['./primary-assessment.html',mountNativePrimaryAssessment],['./records.html',mountNativeReviewWorkspace],['./question-paper.html',mountNativeReviewWorkspace],['./teacher-draft-review.html',mountNativeReviewWorkspace],['./staff.html',mountNativeStaff],['./subjects.html',mountNativeSubjectWorkspace],['./assignments.html',mountNativeSubjectWorkspace],['./mark-ledger.html',mountNativeGradeReport],['./mark-entry-ledger.html',mountNativeGradeReport],['./grade-ledger.html',mountNativeGradeReport],['./grade-sheet.html',mountNativeGradeReport],['./attendance.html',mountNativeAttendance],['./exams.html',mountNativeExams],['./report-preview.html',mountNativeReportView],['./school-settings.html',mountNativeSchoolProfile],['./students.html',mountNativeStudents],['./marks-entry.html',mountNativeMarksEntry],['./teacher-assigned-class.html',mountNativeTeacherAssignedClass]].map(([path,mount])=>[new URL(path,location.href).pathname,mount]));
 const $=id=>document.getElementById(id);
 function setMobileMenu(open){
- $('verifiedSidebar').classList.toggle('mobile-menu-open',open);
- $('mobileMenuToggle').setAttribute('aria-expanded',String(open));
- $('mobileMenuToggle').textContent=open?'× Close':'☰ Menu';
+ const sidebar=$('verifiedSidebar'),toggle=$('mobileMenuToggle'),expanded=String(open),label=open?'× Close':'☰ Menu';
+ if(sidebar.classList.contains('mobile-menu-open')!==open)sidebar.classList.toggle('mobile-menu-open',open);
+ if(toggle.getAttribute('aria-expanded')!==expanded)toggle.setAttribute('aria-expanded',expanded);
+ if(toggle.textContent!==label)toggle.textContent=label;
 }
 $('mobileMenuToggle').onclick=()=>setMobileMenu($('mobileMenuToggle').getAttribute('aria-expanded')!=='true');
 $('verifiedSidebar').addEventListener('keydown',event=>{
@@ -224,18 +225,19 @@ function refineEmbeddedModule(child,url,frame,member){
  frame.contentWindow.addEventListener('pagehide',()=>observer.disconnect(),{once:true});
 }
 function workspaceActiveLink(link){
- for(const item of document.querySelectorAll('[data-school-module][aria-current]'))item.removeAttribute('aria-current');
- link.setAttribute('aria-current','page');
  const sidebarLink=[...$('schoolModuleNavigation').querySelectorAll('[data-school-module]')].find(a=>a.getAttribute('href')===link.getAttribute('href'));
+ for(const item of document.querySelectorAll('[data-school-module][aria-current]'))if(item!==link&&item!==sidebarLink)item.removeAttribute('aria-current');
+ if(link.getAttribute('aria-current')!=='page')link.setAttribute('aria-current','page');
  if(sidebarLink){
-  sidebarLink.setAttribute('aria-current','page');
+  if(sidebarLink.getAttribute('aria-current')!=='page')sidebarLink.setAttribute('aria-current','page');
   // Match the V46 accordion: the selected topic stays expanded.
   const nav=$('schoolModuleNavigation');
-  for(const group of nav.querySelectorAll(':scope > details'))group.open=group.contains(sidebarLink);
-  for(let el=sidebarLink.parentElement;el&&el!==nav;el=el.parentElement)if(el.tagName==='DETAILS')el.open=true;
+  for(const group of nav.querySelectorAll(':scope > details')){const open=group.contains(sidebarLink);if(group.open!==open)group.open=open}
+  for(let el=sidebarLink.parentElement;el&&el!==nav;el=el.parentElement)if(el.tagName==='DETAILS'&&!el.open)el.open=true;
  }
  const label=sidebarLink||link;
- $('moduleWorkspaceTitle').textContent=(label.querySelector('strong')?.textContent||label.textContent).trim().replace(/\s+/g,' ').slice(0,120);
+ const title=(label.querySelector('strong')?.textContent||label.textContent).trim().replace(/\s+/g,' ').slice(0,120);
+ if($('moduleWorkspaceTitle').textContent!==title)$('moduleWorkspaceTitle').textContent=title;
 }
 function showWorkspace(destination,link,member,{authorization}={}){
  if(verified!==member||!workspaceRouteAllowed(destination,member))throw Error('Invalid school workspace route');
