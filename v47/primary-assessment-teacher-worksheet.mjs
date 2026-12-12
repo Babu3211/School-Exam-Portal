@@ -96,6 +96,42 @@ export async function loadPrimaryTeacherWorksheet(args){
  await verifyAssignment();check();
  return buildAssessmentWorksheet({schoolId,grade,subjectId,subjectName:assigned.subjectName,key,roster,ref});
 }
+// Admin entry uses its own private draft namespace, never a teacher identity.
+function adminEntryScope(args){
+ const {actor,schoolId,grade,db,api,assertCurrent}=args,uid=actor?.uid;
+ if(actor?.role!=='school_admin'||actor.active!==true||actor.schoolId!==schoolId||!['1','2','3','4','5'].includes(grade)||typeof assertCurrent!=='function')throw Error('Verified School Admin required');
+ const check=()=>{assertCurrent();if(actor.uid!==uid||actor.role!=='school_admin'||actor.active!==true||actor.schoolId!==schoolId)throw Error('Admin worksheet scope changed')};
+ const read=async path=>{check();const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null};
+ const verify=async()=>{const member=await verifySchoolSession({schoolId,uid,readDocument:read});check();if(member.role!=='school_admin')throw Error('School Admin required')};
+ return {check,read,verify};
+}
+export async function loadPrimaryEntrySubjects(args){
+ if(args.actor?.role!=='school_admin')return loadAssignedPrimarySubjects(args);
+ const {actor,schoolId,grade,db,api,catalogue}=args,{check,verify}=adminEntryScope(args);
+ await verify();const subjects=await readSchoolSubjectCatalog({db,api,actor,schoolId,schoolClass:grade,assertCurrent:check});check();
+ const out=[];
+ for(const s of subjects){
+  if(s.active!==true)continue;
+  const key=primarySubjectKey(s.name);let sourceReady=false;
+  if(key==='hamrodhunibeshi')sourceReady=!!(await readLocalAssessmentSource({...args,subjectId:s.id,assertCurrent:check}));
+  else if(key){try{sourceReady=assessmentThemeReference({catalogue,grade,subject:key}).rows.length>0}catch{}}
+  check();if(sourceReady||args.includeUnavailable)out.push(Object.freeze({id:s.id,name:s.name,key,sourceReady}));
+ }
+ await verify();return Object.freeze(out);
+}
+export async function loadPrimaryEntryWorksheet(args){
+ if(args.actor?.role!=='school_admin')return loadPrimaryTeacherWorksheet(args);
+ const {actor,schoolId,grade,subjectId,db,api,catalogue}=args,{check,read,verify}=adminEntryScope(args);
+ if(!/^[A-Za-z0-9_-]{1,128}$/.test(subjectId??''))throw Error('Invalid subject');
+ await verify();const subject=await read('schools/'+schoolId+'/subjects/'+subjectId);
+ if(subject?.schoolId!==schoolId||subject.class!==grade||subject.active!==true)throw Error('Active school subject required');
+ const key=primarySubjectKey(subject.name);if(!key)throw Error('Subject reference not verified');
+ const ref=key==='hamrodhunibeshi'?await readLocalAssessmentSource({...args,assertCurrent:check}):assessmentThemeReference({catalogue,grade,subject:key});
+ if(!ref?.rows.length)throw Error('Theme reference unavailable');
+ const roster=await loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId:grade,activeOnly:true,assertCurrent:check});check();
+ await verify();
+ return Object.freeze({...buildAssessmentWorksheet({schoolId,grade,subjectId,subjectName:subject.name,key,roster,ref}),entryOwnerRole:'school_admin'});
+}
 function buildAssessmentWorksheet({schoolId,grade,subjectId,subjectName,key,roster,ref}){
  return Object.freeze({schoolId,grade,subjectId,subjectName,key,students:Object.freeze(roster.students.map(s=>Object.freeze({id:s.id,name:String(s.nameEnglish??s.name??s.id),section:String(s.section??'')}))),themes:Object.freeze(ref.rows.map(r=>Object.freeze({theme:r.theme,en:r.en,count:r.count,fullMarks:r.fullMarks,scoreBlocks:r.scoreBlocks,sourceUrl:r.sourceUrl,alternateSourceUrl:r.alternateSourceUrl,alternateSourcePage:r.alternateSourcePage,alternateSourceEndPage:r.alternateSourceEndPage,sourceCountNote:r.sourceCountNote,status:r.status,sourceRows:key==='mathematics'&&['4','5'].includes(grade)?v46MathThemeRows(grade,r.theme,r.count):key==='science'&&['4','5'].includes(grade)?v46ScienceThemeRows(grade,r.theme,r.count):key==='socialstudies'&&['4','5'].includes(grade)?v46SocialThemeRows(grade,r.theme,r.count):['nepali','english','healthphysicalcreativeart'].includes(key)&&['4','5'].includes(grade)?v46LanguageHealthThemeRows(grade,key,r.theme,r.count):key==='serophero'?v46SeroferoThemeRows(grade,r.theme,r.scoreBlocks):r.sourceRows??null}))),writeAuthorized:false,officialAssessmentApproved:false});
 }

@@ -18,7 +18,9 @@ export function validateMathDraftValues({ratings,date,count,binary=false,rowDate
 }
 async function context({db,api,auth,actor,model,studentId,themeIndex,stage,assertCurrent,reviewTeacherUid},readOnly=false){
  const schoolId=validateSchoolId(model?.schoolId);
- const reviewer=readOnly&&reviewTeacherUid!==undefined,uid=reviewer?reviewTeacherUid:actor?.uid,actorUid=actor?.uid,role=reviewer?'school_admin':'teacher';
+ if(!readOnly&&reviewTeacherUid!==undefined)throw Error('Verified assigned worksheet: teacher review is read-only');
+ const reviewer=readOnly&&reviewTeacherUid!==undefined,adminEntry=!reviewer&&actor?.role==='school_admin'&&model?.entryOwnerRole==='school_admin';
+ const uid=reviewer?reviewTeacherUid:actor?.uid,actorUid=actor?.uid,role=reviewer||adminEntry?'school_admin':'teacher';
  const binary=model?.key==='serophero',local=model?.key==='hamrodhunibeshi',sourceRevision=local?LOCAL_SOURCE_REVISION:nationalSourceRevision;
  const lowerLanguage=['1','2','3'].includes(model?.grade)&&['nepali','english','serophero'].includes(model?.key);
  if(binary&&!lowerLanguage)throw Error('Invalid indicator grade');
@@ -33,7 +35,7 @@ async function context({db,api,auth,actor,model,studentId,themeIndex,stage,asser
  const themeId=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
  check();
  const identity={format:lowerLanguage?'smss-v47-primary-lower-'+model.key+'-'+stage+'-draft-v1':upperSupport?formats[model.key].replace('-draft-v1','-support-draft-v1'):formats[model.key],schoolId,teacherUid:uid,classId:model.grade,subjectId:model.subjectId,studentId,themeId,sourceRevision,themeName:theme.theme};
- const ref=api.doc(db,'schools',schoolId,'teacher_assessment_drafts',uid,'classes',model.grade,'subjects',model.subjectId,'students',studentId,'themes',themeId);
+ const ref=api.doc(db,'schools',schoolId,adminEntry?'admin_assessment_drafts':'teacher_assessment_drafts',uid,'classes',model.grade,'subjects',model.subjectId,'students',studentId,'themes',themeId);
  const read=snap=>{
   if(!snap.exists())return null;
   const d=snap.data();
