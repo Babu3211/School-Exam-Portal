@@ -25,3 +25,12 @@ assert.match(js,/if\(connection&&schoolId!==schoolHint\)throw/,'Native school sc
 assert.match(js,/if\(expectedRole&&bridge\.role!==expectedRole\)throw/,'Native role pinned');
 assert.match(js,/unsubscribe\?\.\(\)/,'Auth listener removed when view is disposed');
 console.log('PASS same-document controller shared session and disposal contract');
+
+// Regression: a direct report URL can recover the prior dashboard selection,
+// but it cannot replace the native parent scope or bypass server membership.
+assert.match(js,/const requestedSchool=schoolHint\?\?\(!connection&&auth\.currentUser\?\(savedReportSchoolHint\(sessionStorage\)\?\?trustedSchoolHint\(\)\):null\)/);
+assert.match(js,/if\(schoolHint\|\|\(!connection&&savedReportSchoolHint\(sessionStorage\)\)\)queueMicrotask/);
+assert.match(js,/const email=\$\('email'\)\.value,password=\$\('password'\)\.value;\s*clear\(\)/);
+assert.match(js,/signInWithEmailAndPassword\(auth,email,password\)/);
+assert.match(js,/\$\('password'\)\.value=''/);
+console.log('PASS standalone report session recovery and password-clear ordering');
