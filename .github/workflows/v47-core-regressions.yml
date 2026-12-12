@@ -69,3 +69,4 @@ jobs:
           npm run test:v47:v46-excel-parity
           npm run test:v47:student-import-duplicates
           npm run test:v47:student-xlsx-reader
+          node v47/test-server-atomic-student-import.mjs
