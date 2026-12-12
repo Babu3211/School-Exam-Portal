@@ -2296,6 +2296,16 @@ try{
     await page.locator('#moduleWorkspaceMenu').click();
     assert.equal(await page.locator('#mobileMenuToggle').getAttribute('aria-expanded'),'true');
     console.log('PASS mobile workspace menu re-toggle, synchronized ARIA, and narrow header geometry');
+    await page.setViewportSize({width:844,height:390});
+    await page.waitForFunction(()=>document.getElementById('mobileMenuToggle').getAttribute('aria-expanded')==='false');
+    assert.equal(await page.locator('#moduleWorkspaceMenu').getAttribute('aria-expanded'),'false');
+    assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),true);
+    await page.setViewportSize({width:390,height:844});
+    assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),false);
+    await page.locator('#moduleWorkspaceMenu').click();
+    assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),true);
+    console.log('PASS portrait/landscape menu reset and reopen');
+
     const lifecycle=await page.evaluate(async()=>{
      const {installAcademicActionButtons}=await import(new URL('./native-academic-presentation.mjs',location.href).href);
      const root=document.createElement('div').attachShadow({mode:'open'});
@@ -2319,6 +2329,29 @@ try{
     });
     assert.ok(Object.values(lifecycle).every(Boolean),JSON.stringify(lifecycle));
     console.log('PASS academic action lifecycle: move, rebuild, ID change, opt-out and summary replacement');
+    const tableUpdates=await page.evaluate(async()=>{
+     const {installAcademicActionButtons}=await import(new URL('./native-academic-presentation.mjs',location.href).href);
+     const root=document.createElement('div').attachShadow({mode:'open'});
+     root.innerHTML='<main><details open><summary>Table options</summary><section><table><tbody><tr><td>1</td></tr></tbody></table></section></details></main>';
+     let scans=0;const query=root.querySelectorAll.bind(root);
+     root.querySelectorAll=selector=>{if(selector==='main details')scans++;return query(selector)};
+     const panel=root.querySelector('details'),section=panel.querySelector('section'),body=panel.querySelector('tbody');
+     const flush=()=>new Promise(resolve=>setTimeout(resolve,0));
+     const stop=installAcademicActionButtons(root);
+     try{
+      await flush();const before=scans;
+      for(let i=0;i<100;i++){const row=body.insertRow();row.insertCell().textContent=String(i);}
+      body.rows[0].cells[0].textContent='Updated';body.rows[0].hidden=true;await flush();
+      const noScan=scans===before;
+      section.hidden=true;await flush();const hidden=panel.previousElementSibling.hidden&&scans>before;
+      section.hidden=false;await flush();const visible=!panel.previousElementSibling.hidden;
+      panel.querySelector('summary').textContent='New options';await flush();const renamed=panel.previousElementSibling.textContent==='New options';
+      return {noScan,hidden,visible,renamed};
+     }finally{stop()}
+    });
+    assert.ok(Object.values(tableUpdates).every(Boolean),JSON.stringify(tableUpdates));
+    console.log('PASS 100 table-row updates avoid full disclosure scans; title and visibility remain reactive');
+
     const saveLifecycle=await page.evaluate(async()=>{
      const {installNativeAcademicPresentation}=await import(new URL('./native-academic-presentation.mjs',location.href).href);
      const host=document.createElement('div'),view=document.createElement('div');host.append(view);const root=view.attachShadow({mode:'open'});
