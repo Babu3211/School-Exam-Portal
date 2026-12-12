@@ -2471,8 +2471,18 @@ try{
     // Block the standalone Reports page: native rendering must not request it.
     const blockedReportPage=origin+'/report-preview.html*';
     const rejectReportPage=route=>route.abort();
+    // Isolated emulator fixtures: two original Class 5 exams with identical
+    // term/year/name, and one Class 6 exam. Never touch a real school.
+    const reportFixtures=new Map();
+    for(const [examId,klass] of [['browser_report_class5_a','5'],['browser_report_class5_b','5'],['browser_report_class6','6']]){
+     const exam={schoolId:school.sid,class:klass,className:'Class '+klass,term:'1st',termKey:'first',academicYear:'2083',examName:'Synthetic First Term',active:true};
+     const mark={schoolId:school.sid,class:klass,className:'Class '+klass,term:'1st',termKey:'first',academicYear:'2083',examId,studentId:'s1',subjectId:'math',subject:'Mathematics',scores:[{name:'No. of Learning Achievement',obtained:5},{name:'Obtained Learning Achievement',obtained:18}]};
+     reportFixtures.set('schools/'+school.sid+'/exams/'+examId,exam);
+     reportFixtures.set('schools/'+school.sid+'/marks/'+examId,mark);
+    }
     await page.route(blockedReportPage,rejectReportPage);
     try{
+     for(const [path,data] of reportFixtures){assert.equal((await db.doc(path).get()).exists,false,'Unique synthetic report fixture');await db.doc(path).set(data)}
      const immediately=await page.locator('#reportsMenu a[href="./report-preview.html"]').evaluate(link=>{
       link.click();
       const root=document.getElementById('nativeReportView')?.shadowRoot;
@@ -2486,10 +2496,31 @@ try{
      await native.locator('#password').waitFor({state:'hidden'});
      assert.equal(new URL(page.url()).pathname,'/');
      assert.match(await native.locator('#school').textContent(),new RegExp(school.sid));
-     await wait(page,()=>{const d=document.getElementById('nativeReportView')?.shadowRoot;return d&&!d.getElementById('summaryRun').disabled});
+     await wait(page,()=>{const d=document.getElementById('nativeReportView')?.shadowRoot;return d&&!d.getElementById('summaryClass').disabled});
      assert.equal(await native.locator('#counts tr').count(),5);
-     console.log('PASS Reports native V46-style main-document rendering, no iframe or report page request, verified school controls ready');
-    }finally{await page.unroute(blockedReportPage,rejectReportPage)}
+     assert.equal(await native.locator('#summaryRun').isDisabled(),true,'No report without explicit class and exam');
+     assert.equal(await native.locator('#summaryExam').isDisabled(),true);
+     await native.locator('#summaryClass').selectOption('5');
+     assert.equal(await native.locator('#summaryRun').isDisabled(),true,'Selecting class does not silently choose an exam');
+     assert.equal(await native.locator('#summaryExam option[value="browser_report_class6"]').count(),0);
+     for(const id of ['browser_report_class5_a','browser_report_class5_b']){
+      const label=await native.locator('#summaryExam option[value="'+id+'"]').textContent();
+      assert.ok(label.includes('2083')&&label.includes('1 records')&&label.includes(id),label);
+     }
+     await native.locator('#summaryExam').selectOption('browser_report_class5_a');
+     assert.equal(await native.locator('#summaryRun').isEnabled(),true);
+     await native.locator('#summaryRun').click();
+     await wait(page,()=>document.getElementById('nativeReportView')?.shadowRoot?.querySelectorAll('#summaryRows tr').length===1);
+     assert.match(await native.locator('#summaryResult').textContent(),/Diagnostic only: .*1 mark records/);
+     await native.locator('#summaryClass').selectOption('6');
+     assert.equal(await native.locator('#summaryRows tr').count(),0,'Class change clears old rows');
+     assert.equal(await native.locator('#summaryRun').isDisabled(),true);
+     assert.equal(await native.locator('#summaryExam option[value="browser_report_class5_a"]').count(),0);
+     await native.locator('#summaryExam').selectOption('browser_report_class6');
+     assert.equal(await native.locator('#summaryRun').isEnabled(),true);
+     for(const [path,data] of reportFixtures)assert.deepEqual((await db.doc(path).get()).data(),data,'Report reads must not modify fixtures');
+     console.log('PASS Reports native V46-style main-document rendering, explicit class/exam selection, historical identities kept separate, no writes');
+    }finally{await page.unroute(blockedReportPage,rejectReportPage);for(const path of reportFixtures.keys())await db.doc(path).delete()}
 
     await page.locator('#moduleWorkspaceHome').click();
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
