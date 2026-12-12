@@ -442,3 +442,11 @@ console.log('PASS upper-primary health and arts 174 source comparison rows; unch
  assert.match(markup,/id="teacherAlternateSource" hidden/);assert.match(markup,/id="teacherSourceNote" class="note" role="status" hidden/);
  console.log('PASS verified teacher worksheet carries CDC source page and discrepancy notes without modifying existing draft rows');
 }
+
+// V46 actual registered English subject labels (ops/v46-mobile-10133-update-notice,
+// 214f24423d93ef2c70612aa9dffb9b41323d1151 index.html ledgerSubjectOrder and local alias).
+// Preserve exact registered names and IDs: only select the known assessment form.
+for(const [name,key] of [['Serophero','serophero'],['Hamro Serofero','serophero'],['Hamro Dhunibeshi','hamrodhunibeshi'],['Hamro Dhunibesi','hamrodhunibeshi'],['Science & Technology','science'],['Social Studies & Human Value Education','socialstudies'],['Health Physical & Creative Art','healthphysicalcreativeart']])assert.equal(primarySubjectKey(name),key,name);
+assert.equal(primarySubjectKey('Computer Science'),null,'Never substitute a different CDC subject');
+assert.equal(primarySubjectKey('Environment Science'),null,'Never invent an assessment source');
+console.log('PASS V46 registered subject spelling parity, no guessed curriculum');
