@@ -2,11 +2,12 @@ import {requiresElectiveNameMigration} from './subject-elective-dependency.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {canAccessSchool} from './permissions.mjs';
 import {validSchoolClass} from './class-catalog.mjs';
+import {validateEnglishSubjectName} from './subject-validation.mjs';
 // Name correction only. Stable subject identity and every numeric setting remain intact.
 export async function updateSchoolSubjectName({db,api,auth,actor,schoolId,subjectId,classId,expectedName,name,assertCurrent}){
  validateSchoolId(schoolId);
  if(!/^[A-Za-z0-9_-]{1,128}$/.test(subjectId)||!validSchoolClass(classId)||typeof expectedName!=='string'||typeof name!=='string'||typeof assertCurrent!=='function')throw Error('Invalid subject edit');
- const clean=name.trim();
+ const clean=validateEnglishSubjectName(name);
  if(clean.length<2||clean.length>160||/[\u0000-\u001f\u007f]/.test(clean))throw Error('Invalid subject name');
  const uid=auth?.currentUser?.uid;
  const check=()=>{assertCurrent();if(!uid||auth?.currentUser?.uid!==uid||actor?.uid!==uid||actor?.role!=='school_admin'||!canAccessSchool(actor,schoolId,'write'))throw Error('School Admin permission changed')};
