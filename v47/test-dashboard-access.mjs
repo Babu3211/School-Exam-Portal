@@ -273,3 +273,21 @@ const adminSource=readFileSync(new URL('./school-admin-console.mjs',import.meta.
 assert.match(adminSource,/const requestedSchool=schoolRouteHint\(location.search\)/);
 assert.match(adminSource,/verifySchoolSession\(/);
 console.log('PASS login form renders immediately; submission waits for restoration; standalone Users & Roles uses only a validated routing hint, with membership verification retained');
+
+// Menu paint must remain idempotent without caching role decisions.
+const menuLoop=js.slice(js.indexOf('// Re-evaluate permissions on every refresh'),js.indexOf('const restricted=verified?.role'));
+assert.match(menuLoop,/modulePermitted\(verified,link\)/);
+const applyMenu=new Function('document','verified','modulePermitted',menuLoop);
+function mockLink(postRelease=false){
+ let writes=0,hidden=false,tabIndex=-1,locked=true,aria='true';
+ return {hasAttribute:name=>name==='data-post-release'&&postRelease,get hidden(){return hidden},set hidden(v){writes++;hidden=v},get tabIndex(){return tabIndex},set tabIndex(v){writes++;tabIndex=v},getAttribute:()=>aria,setAttribute:(_n,v)=>{writes++;aria=v},classList:{contains:()=>locked,toggle:(_n,v)=>{writes++;locked=v}},state:()=>({hidden,tabIndex,locked,aria,writes})};
+}
+const allowedLink=mockLink(),restrictedLink=mockLink(),postReleaseLink=mockLink(true),links=[allowedLink,restrictedLink,postReleaseLink];
+let permitted=true,checks=0;const dom={querySelectorAll:()=>links},check=(_v,l)=>{checks++;return permitted&&l===allowedLink};
+applyMenu(dom,{role:'teacher'},check);
+assert.deepEqual(allowedLink.state(),{hidden:false,tabIndex:0,locked:false,aria:'false',writes:3});
+assert.equal(restrictedLink.state().hidden,true);assert.equal(postReleaseLink.state().hidden,true);
+const before=links.map(l=>l.state());applyMenu(dom,{role:'teacher'},check);assert.deepEqual(links.map(l=>l.state()),before);assert.equal(checks,6);
+permitted=false;applyMenu(dom,{role:'teacher'},check);assert.equal(allowedLink.state().hidden,true);assert.equal(allowedLink.state().aria,'true');assert.equal(allowedLink.state().tabIndex,-1);assert.equal(allowedLink.state().locked,true);
+applyMenu(dom,null,check);assert.equal(allowedLink.state().hidden,false);assert.equal(allowedLink.state().locked,true);assert.equal(postReleaseLink.state().hidden,true);
+console.log('PASS repeated menu state refresh makes zero redundant writes; permission revocation and logout remain immediate');
