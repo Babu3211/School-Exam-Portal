@@ -58,3 +58,33 @@ for(const bad of [[headers,row('0001','new')],[headers,row('new','A1')],[headers
  const f=fixture('locked');await assert.rejects(run(f),/locked/);assert.equal(f.writes,0);
 }
 console.log('PASS atomic student import: reviewed create-only legacy and ready rosters, repeat/duplicate/foreign/revoked/stale rejection, rollback, 100-row limit');
+
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {createV47NodeStudentImportHandler} from '../src/v47/node-student-import-handler.mjs';
+import {requestStudentImport,studentImportAvailable} from './student-import-client.mjs';
+{
+ const f=fixture(),auth={verifyIdToken:async(token,revoked)=>{assert.equal(revoked,true);return {uid:token}}};
+ const server=createServer(createV47NodeStudentImportHandler({auth,firestore:f.firestore,studentImportEnabled:true}));
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ try{
+  const url='http://127.0.0.1:'+server.address().port;
+  const fetchImpl=(path,options)=>fetch(url+path,options);
+  const req={schoolId,cells,reviewDigest:null};
+  const post=(body=req,token=actorUid)=>fetchImpl('/api/v47/students/import',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
+  assert.equal((await post(req,null)).status,401);
+  assert.equal((await post({...req,actorUid})).status,400);
+  assert.equal((await post(req,'viewer')).status,403);
+  const args={schoolId,cells,getIdToken:async()=>actorUid,fetchImpl,assertCurrent:()=>{}};
+  const review=await requestStudentImport(args);assert.equal(f.writes,0);
+  const result=await requestStudentImport({...args,reviewDigest:review.reviewDigest});assert.equal(result.committed,true);assert.equal(f.commits,1);
+  await assert.rejects(requestStudentImport({...args,reviewDigest:review.reviewDigest}));
+ }finally{await new Promise(resolve=>server.close(resolve))}
+ const disabled=createServer(createV47NodeStudentImportHandler({auth,firestore:f.firestore}));
+ disabled.listen(0,'127.0.0.1');await once(disabled,'listening');
+ try{assert.equal((await fetch('http://127.0.0.1:'+disabled.address().port+'/api/v47/students/import',{method:'POST'})).status,503)}finally{await new Promise(resolve=>disabled.close(resolve))}
+ assert.equal(await studentImportAvailable(async()=>({ok:true,json:async()=>({format:'smss-v47-runtime-status-v1',version:'V47',studentImportEnabled:true})})),true);
+ assert.equal(await studentImportAvailable(async()=>({ok:true,json:async()=>({studentImportEnabled:true})})),false);
+ assert.equal(await studentImportAvailable(async()=>{throw Error('offline')}),false);
+}
+console.log('PASS authenticated student import HTTP review and commit, default disabled, same-origin client verification');
