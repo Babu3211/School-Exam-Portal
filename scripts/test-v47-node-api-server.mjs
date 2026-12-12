@@ -34,7 +34,7 @@ try{
  const beforeProbe=JSON.stringify([...docs]);
  const probe=await fetch(base+"/api/v47/runtime-status");
  assert.equal(probe.status,200);assert.equal(probe.headers.get("cache-control"),"no-store");
- assert.deepEqual(await probe.json(),{format:"smss-v47-runtime-status-v1",version:"V47",publicationEnabled:false,atomicAttendanceEnabled:false,productionReady:false,cdcGradeApproved:false});
+ assert.deepEqual(await probe.json(),{format:"smss-v47-runtime-status-v1",version:"V47",publicationEnabled:false,atomicAttendanceEnabled:false,studentImportEnabled:false,productionReady:false,cdcGradeApproved:false});
  const probePost=await fetch(base+"/api/v47/runtime-status",{method:"POST",headers,body:"{}"});
  assert.equal(probePost.status,405);assert.equal(probePost.headers.get("allow"),"GET");
  assert.equal(JSON.stringify([...docs]),beforeProbe);
@@ -42,6 +42,8 @@ try{
  assert.equal(commitDisabled.status,503);
  const attendanceDisabled=await fetch(base+"/api/v47/attendance/atomic",{method:"POST",headers,body:"{}"});
  assert.equal(attendanceDisabled.status,503);
+ const importDisabled=await fetch(base+"/api/v47/students/import",{method:"POST",headers,body:"{}"});
+ assert.equal(importDisabled.status,503,"Student import must fail closed without explicit runtime activation");
  assert.equal(JSON.stringify([...docs]),beforeProbe);
  const staging=await fetch(base+"/api/v47/publication/stage",{method:"POST",headers,body:"{}"});
  assert.equal(staging.status,503,"Disabled publication must reject staging before writes");
