@@ -36,7 +36,7 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
  // or Grade Sheet must never silently omit an active subject with no Settings.
  if(configuredMarks!==true&&subjectScope.unconfiguredCount>0)throw Object.assign(Error('Incomplete active subject settings for grade report'),{code:'smss/report-settings-missing',missingSubjectCount:subjectScope.unconfiguredCount,missingSubjectNames:subjectScope.unconfiguredSubjects.map(s=>s.name)});
  if(subjects.length>30)throw Error('Configured report exceeds 30 subjects');
- if(!subjects.length)throw Object.assign(Error('No active examination settings for selected class and term'),{code:'smss/report-settings-missing'});
+ if(!subjects.length)throw Object.assign(Error('No active examination settings for selected class and term'),{code:'smss/report-settings-missing',missingSubjectCount:subjectScope.unconfiguredCount,missingSubjectNames:subjectScope.unconfiguredSubjects.map(s=>s.name)});
  onProgress('Checking '+subjects.length+' published subjects for '+roster.count+' students');
  const path=(...parts)=>api.doc(db,'schools',schoolId,...parts);
  const keys=new Map();for(const sub of subjects)keys.set(sub.id,await hash(JSON.stringify([classNo,sub.id,term])));
