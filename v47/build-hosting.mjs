@@ -101,6 +101,7 @@ if(assets.has('v46-exam-screen.mjs')){
  for(const [file,refs] of [
   ['dashboard-console.mjs',['online-result.mjs','native-primary-assessment-view.mjs','native-marks-entry-view.mjs','native-grade-report-view.mjs','native-report-view.mjs']],
   ['native-report-view.mjs',['report-preview-console.mjs']],
+  ['report-preview-console.mjs',['mark-summary-preview.mjs']],
   ['report-preview.html',['report-preview-console.mjs']],
   ['native-primary-assessment-view.mjs',['v46-primary-layout.mjs']],
   ['native-marks-entry-view.mjs',['v46-exam-screen.mjs','v46-grid-workspace.mjs']],

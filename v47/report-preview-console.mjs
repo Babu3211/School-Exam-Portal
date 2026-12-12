@@ -4,7 +4,7 @@ import {createV46ReadOnlyBridge} from './v46-readonly-bridge.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {assertIemisSchoolId} from './iemis-school-identity.mjs';
 import {auditV46ReportReferences} from './report-reference-audit.mjs';
-import {previewV46MarkSummaries} from './mark-summary-preview.mjs';
+import {previewV46MarkSummaries,classReportExamOptions} from './mark-summary-preview.mjs';
 import {inspectClassMarkCoverage} from './class-mark-coverage-preview.mjs';
 // A school selection is only a navigation hint, never permission. The shared
 // Auth session, idle timeout, and fresh server membership checks remain required.
@@ -84,11 +84,11 @@ $('login').onclick=()=>{
   const audit=auditV46ReportReferences(rows);
   $('audit').textContent=audit.valid?'Mark references: no missing, unchecked or duplicate entries ('+audit.checkedMarks+' marks inspected).':'Mark references: '+audit.missing.length+' unresolved, '+audit.unchecked.length+' unchecked fields, '+audit.duplicates.length+' duplicate entries across '+audit.checkedMarks+' marks. Review V46 data before enabling results.';
   reportRows={...rows,verifiedUid:credential.user.uid};
-  const examSelect=$('summaryExam');examSelect.replaceChildren(new Option('Select exam',''));
-  for(const exam of rows.exams)examSelect.add(new Option(String(exam.examName||exam.termName||exam.name||exam.id),exam.id));
+  const examSelect=$('summaryExam');examSelect.replaceChildren(new Option('Select class first',''));
   const classSelect=$('summaryClass');classSelect.replaceChildren(new Option('Select class',''));
   for(let n=1;n<=12;n++)classSelect.add(new Option('Class '+n,String(n)));
-  for(const id of ['summaryExam','summaryClass','summaryAnnual','summaryRun','coverageSection','coverageSubject','coverageRun'])$(id).disabled=false;
+  for(const id of ['summaryClass','summaryAnnual','coverageSection','coverageSubject'])$(id).disabled=false;
+  updateReportExamOptions();
   $('primaryAnnualReportArea').hidden=bridge.role!=='school_admin';$('primaryAnnualReportOpen').disabled=bridge.role!=='school_admin';
   $('report').hidden=false;status('हेर्न मात्र मिल्ने प्रतिवेदनका विवरण लोड भए। कुनै नतिजा प्रकाशित गरिएको छैन।');
  }catch(error){if(active()&&current===epoch){clear();try{if(freshSignIn&&signedUid&&auth?.currentUser?.uid===signedUid)await authSdk.signOut(auth)}catch{}status('प्रतिवेदन उपलब्ध भएन: '+neError(error))}}
@@ -140,10 +140,31 @@ async function withVerifiedReportSnapshot(render){
 const onVisibility=()=>{if(active()&&!document.hidden&&reportRows)void withVerifiedReportSnapshot(()=>{});};
 document.addEventListener('visibilitychange',onVisibility);
 
+function resetReportSelection(){
+ $('summaryRows').replaceChildren();
+ $('coverageResult').textContent='Class-wide coverage not checked.';
+ const valid=!!reportRows&&!!$('summaryExam').value&&classReportExamOptions(reportRows,Number($('summaryClass').value)).some(item=>item.id===$('summaryExam').value);
+ $('summaryRun').disabled=$('coverageRun').disabled=!valid;
+ $('summaryResult').textContent=valid?'Choose Inspect mark grades or Check class-wide marks.':'कक्षा र त्यस कक्षाको मूल परीक्षा छान्नुहोस्।';
+}
+function updateReportExamOptions(){
+ const classNo=Number($('summaryClass').value);
+ const options=classReportExamOptions(reportRows,classNo),select=$('summaryExam');
+ select.replaceChildren(new Option('Select exam',''),...options.map(item=>new Option(item.label,item.id)));
+ select.disabled=!options.length;
+ resetReportSelection();
+ if(classNo&&!options.length)$('summaryResult').textContent='यस कक्षाका लागि मिलेको परीक्षा अभिलेख भेटिएन।';
+}
+$('summaryClass').onchange=()=>{if(reportRows)updateReportExamOptions()};
+$('summaryExam').onchange=resetReportSelection;
+
+
+
 $('summaryRun').onclick=()=>withVerifiedReportSnapshot(rows=>{
  try{
   $('summaryRows').replaceChildren();
   const classNo=Number($('summaryClass').value),examId=$('summaryExam').value;
+  if(!classReportExamOptions(rows,classNo).some(item=>item.id===examId))throw Error('Choose an exact class exam');
   const preview=previewV46MarkSummaries(rows,{classNo,examId,annual:$('summaryAnnual').checked});
   const body=$('summaryRows');body.replaceChildren();
   for(const item of preview.records){
@@ -159,6 +180,7 @@ $('summaryRun').onclick=()=>withVerifiedReportSnapshot(rows=>{
 
 $('coverageRun').onclick=()=>withVerifiedReportSnapshot(rows=>{
  try{
+  if(!classReportExamOptions(rows,Number($('summaryClass').value)).some(item=>item.id===$('summaryExam').value))throw Error('Choose an exact class exam');
   const result=inspectClassMarkCoverage(rows,{examId:$('summaryExam').value,classNo:Number($('summaryClass').value),subject:$('coverageSubject').value,section:$('coverageSection').value.trim()||null});
   $('coverageResult').textContent='Read-only class check: '+result.rosterCount+' students, '+result.markCount+' marks; missing '+result.missing.length+', duplicate '+result.duplicates.length+', outsider '+result.outsiders.length+'. '+(result.complete?'Roster covered.':'Not complete.')+' Save and publication disabled.';
  }catch(error){$('coverageResult').textContent='कक्षाका अभिलेखको पूर्णता जाँच उपलब्ध भएन: '+neError(error)}
