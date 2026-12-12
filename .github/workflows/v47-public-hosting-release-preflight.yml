@@ -1,0 +1,52 @@
+name: V47 public Hosting build comparison (GET only)
+on:
+  push:
+    branches: [test/v47-public-hosting-release-preflight-20261212]
+    paths:
+      - '.github/workflows/v47-public-hosting-release-preflight.yml'
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/test/v47-public-hosting-release-preflight-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Compare public preview and production HTTPS assets without credentials
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,re,urllib.request,urllib.error
+          expected='eb81544'
+          origins={'preview':'https://smss-exam-portal-v47--v47-test-mkxgy83q.web.app/','production':'https://smss-exam-portal-v47.web.app/'}
+          assets=['','subject-validation.mjs','subject-create-service.mjs','subject-name-edit.mjs','subjects-console.mjs','dashboard-console.mjs']
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=urllib.request.build_opener(NoRedirect)
+          result={}
+          for name,origin in origins.items():
+              rows={}
+              for asset in assets:
+                  try:
+                      req=urllib.request.Request(origin+asset+'?v47-release-probe='+expected,headers={'Cache-Control':'no-cache','User-Agent':'SMSS-V47-read-only-preflight'})
+                      with opener.open(req,timeout=10) as res:
+                          data=res.read(2000001)
+                          if len(data)>2000000: raise ValueError('response cap exceeded')
+                          body=data.decode('utf-8')
+                          if asset:
+                              valid=res.headers.get('Content-Type','').split(';')[0] in ('application/javascript','text/javascript','application/x-javascript')
+                              rows[asset]={'http':res.status,'javascript':valid,'sha256':hashlib.sha256(data).hexdigest(),'romanValidationPresent': 'validateEnglishSubjectName' in body if asset!='dashboard-console.mjs' else None}
+                          else:
+                              build=re.search(r'>Build ([a-f0-9]{7})</small>',body)
+                              rows['login']={'http':res.status,'build':build.group(1) if build else None,'loginMarkers':all(x in body for x in ['SMSS Exam Portal','School IEMIS ID','id="dashboardLoginForm"'])}
+                  except Exception as e:
+                      rows[asset or 'login']={'http':getattr(e,'code',None),'errorType':type(e).__name__}
+              result[name]=rows
+          print(json.dumps(result,indent=2))
+          p,q=result['preview'],result['production']
+          preview_ok=p.get('login',{}).get('build')==expected and p['login'].get('loginMarkers') is True and all(p.get(a,{}).get('javascript') is True for a in assets[1:]) and all(p.get(a,{}).get('romanValidationPresent') is True for a in assets[1:5])
+          production_same=q.get('login',{}).get('build')==expected and q['login'].get('loginMarkers') is True and all(q.get(a,{}).get('javascript') is True and q[a].get('sha256')==p[a].get('sha256') for a in assets[1:])
+          print('PREVIEW EXACT BUILD AND ROMAN VALIDATION:',preview_ok)
+          print('PRODUCTION MATCHES REVIEWED PREVIEW:',production_same)
+          print('GET ONLY. No login, student data, deployment, rules, billing, publication, or APK update. Asset comparison does not approve release.')
+          if not preview_ok or not production_same: raise SystemExit(1)
+          PY
