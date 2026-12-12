@@ -20,10 +20,10 @@ export function installAcademicActionButtons(root){
   for(const details of root.querySelectorAll('main details')){
    if(details.closest('#financeRolePanel')||details.hasAttribute('data-keep-native-details'))continue;
    const summary=details.querySelector(':scope > summary');if(!summary)continue;
+   if(!details.id){do{details.id='academicActionPanel'+(++serial)}while(root.querySelectorAll('[id="'+details.id+'"]').length>1)}
    let button=buttons.get(details);
    if(!button){
     button=doc.createElement('button');button.type='button';button.className='academic-action-button';
-    if(!details.id){do{details.id='academicActionPanel'+(++serial)}while(root.querySelectorAll('[id="'+details.id+'"]').length>1)}
     button.setAttribute('aria-controls',details.id);details.before(button);
     details.setAttribute('data-academic-button-panel','');
     button.addEventListener('click',()=>{details.open=!details.open;button.setAttribute('aria-expanded',String(details.open));});
