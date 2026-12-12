@@ -40,3 +40,16 @@ assert.deepEqual(classReportExamOptions(historical,7),[]);
 const canonical={...historical,marks:[...historical.marks,{id:'d',examId:'1st',class:'5',studentId:'s1',scores:[]}]};
 assert.equal(classReportExamOptions(canonical,5).find(x=>x.id==='1st').count,1,'Actual canonical marks remain selectable');
 console.log('PASS exact class exam choices, no invented term alias or merged historical marks');
+
+// A recorded absence is not a zero or an inferred grade. Leave invalid input incomplete.
+const mixed=previewV46MarkSummaries({...rows,marks:[...rows.marks,
+ {...rows.marks[1],id:'m5',studentId:'s5',isAbsent:true},
+ {...rows.marks[1],id:'m6',studentId:'s6',isAbsent:'true'},
+ {...rows.marks[2],id:'m7',studentId:'s7',isAbsent:true}
+]},{classNo:1,examId:'e1'});
+assert.deepEqual(mixed.records.map(x=>[x.complete,x.absent]),[[true,false],[false,false],[false,true],[false,false]]);
+assert.equal(mixed.absentCount,1);
+assert.equal(mixed.completeCount,1);
+assert.equal(mixed.records[2].grade,null);
+assert.equal(mixed.records[2].obtained,null);
+assert.equal(mixed.publicationAllowed,false);

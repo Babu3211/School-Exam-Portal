@@ -36,7 +36,7 @@ export function previewV46MarkSummaries(rows,{classNo,annual=false,examId}={}){
  const selected=rows.marks.filter(mark=>mark.examId===examId&&classOf(mark.className??mark.class)===classNo);
  const summaries=selected.map(mark=>{
   const summary=iemisSummary(mark,{annual,primary:classNo<=5});
-  return Object.freeze({markId:mark.id,studentId:mark.studentId,subject:mark.subject,complete:summary.complete===true,grade:summary.totalGrade?.grade??null,obtained:summary.obtained??null,full:summary.full});
+  return Object.freeze({markId:mark.id,studentId:mark.studentId,subject:mark.subject,complete:summary.complete===true,absent:summary.absent===true,grade:summary.totalGrade?.grade??null,obtained:summary.obtained??null,full:summary.full});
  });
- return Object.freeze({classNo,examId,annual,records:Object.freeze(summaries),completeCount:summaries.filter(x=>x.complete).length,publicationAllowed:false,official:false});
+ return Object.freeze({classNo,examId,annual,records:Object.freeze(summaries),absentCount:summaries.filter(x=>x.absent).length,completeCount:summaries.filter(x=>x.complete).length,publicationAllowed:false,official:false});
 }
