@@ -2296,6 +2296,30 @@ try{
     await page.locator('#moduleWorkspaceMenu').click();
     assert.equal(await page.locator('#mobileMenuToggle').getAttribute('aria-expanded'),'true');
     console.log('PASS mobile workspace menu re-toggle, synchronized ARIA, and narrow header geometry');
+    const lifecycle=await page.evaluate(async()=>{
+     const {installAcademicActionButtons}=await import(new URL('./native-academic-presentation.mjs',location.href).href);
+     const root=document.createElement('div').attachShadow({mode:'open'});
+     root.innerHTML='<main><section id="a"><details id="panel"><summary>Details</summary><div>Content</div></details></section><section id="b"></section></main>';
+     const panel=root.getElementById('panel'),a=root.getElementById('a'),b=root.getElementById('b');
+     const flush=()=>new Promise(resolve=>setTimeout(resolve,0));
+     const stop=installAcademicActionButtons(root),first=panel.previousElementSibling;
+     try{
+      first.click();await flush();const open=panel.open&&first.getAttribute('aria-expanded')==='true';
+      b.append(panel);await flush();const moved=panel.previousElementSibling===first&&first.parentElement===b&&a.children.length===0;
+      first.remove();await flush();const restored=panel.previousElementSibling===first;
+      panel.id='updated';await flush();const relinked=first.getAttribute('aria-controls')==='updated';
+      panel.removeAttribute('id');await flush();const generated=!!panel.id&&first.getAttribute('aria-controls')===panel.id;
+      panel.setAttribute('data-keep-native-details','');await flush();const optedOut=!root.querySelector('.academic-action-button')&&!panel.hasAttribute('data-academic-button-panel');
+      panel.removeAttribute('data-keep-native-details');await flush();const optedIn=panel.previousElementSibling?.classList.contains('academic-action-button')===true;
+      panel.querySelector('summary').remove();await flush();const noSummary=!root.querySelector('.academic-action-button')&&!panel.hasAttribute('data-academic-button-panel');
+      const summary=document.createElement('summary');summary.textContent='Updated title';panel.prepend(summary);await flush();
+      const newSummary=panel.previousElementSibling?.textContent==='Updated title';
+      return {open,moved,restored,relinked,generated,optedOut,optedIn,noSummary,newSummary};
+     }finally{stop()}
+    });
+    assert.ok(Object.values(lifecycle).every(Boolean),JSON.stringify(lifecycle));
+    console.log('PASS academic action lifecycle: move, rebuild, ID change, opt-out and summary replacement');
+
     if(!await page.locator('#studentRecordMenu').evaluate(el=>el.open))await page.locator('#studentRecordMenu > summary').click();
     const studentPattern='**/students.html?schoolId=*',rejectStudent=route=>route.abort();
     await page.route(studentPattern,rejectStudent);
