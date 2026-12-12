@@ -13,7 +13,7 @@ const api={collection:(_db,...p)=>p.join('/'),where:(...v)=>v,orderBy:(...v)=>v,
 const read=()=>readRegisteredReportSubjects({db:{},api,schoolId,classId,assertCurrent:()=>{}});
 for(const [cls,count] of [['3',1],['3',3],['6',9],['6',14]]){
  classId=cls;
- const subjects=Array.from({length:count},(_,i)=>({id:'sub_'+String(i).padStart(2,'0'),schoolId,class:cls,name:'Custom Topic '+(i+1),active:true,creditHour:2,customTag:'keep raw data'}));
+ const subjects=Array.from({length:count},(_,i)=>({id:'sub_'+String(i).padStart(2,'0'),schoolId,class:cls,name:['Math','Hamro Serofero','Nepali'][i]??('Custom Topic '+(i+1)),active:true,creditHour:2,customTag:'keep raw data'}));
  docs=subjects.map(({id,...data})=>({id,ref:{path:'schools/'+schoolId+'/subjects/'+id},data:()=>data}));
  assert.deepEqual(await read(),subjects);
  const components=cls==='3'?[{key:'count',name:'No. of Learning Achievement',fullMarks:10},{key:'score',name:'Obtained Learning Achievement',fullMarks:40}]:[{key:'participation',name:'Participation',fullMarks:10},{key:'practical',name:'Practical',fullMarks:10},{key:'term',name:'Term Examination',fullMarks:30}];

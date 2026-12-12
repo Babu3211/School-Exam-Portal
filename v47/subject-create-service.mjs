@@ -1,11 +1,11 @@
 import {validateSchoolId} from './school-paths.mjs';
 import {canAccessSchool} from './permissions.mjs';
-import {validateSchoolSubject} from './subject-validation.mjs';
+import {validateSchoolSubject,validateEnglishSubjectName} from './subject-validation.mjs';
 // Create-only; never silently replace a subject's definition.
 export async function createSchoolSubject({db,api,actor,schoolId,input}){
  validateSchoolId(schoolId);
  if(!canAccessSchool(actor,schoolId,'write'))throw new Error('School Admin permission required');
- const subject=validateSchoolSubject(input);
+ const subject=validateSchoolSubject({...input,name:validateEnglishSubjectName(input?.name)});
  if(typeof api?.doc!=='function'||typeof api?.runTransaction!=='function')throw new TypeError('Missing transaction SDK');
  const identity={uid:actor?.uid,role:actor?.role,schoolId:actor?.schoolId,active:actor?.active};
  const ref=api.doc(db,'schools',schoolId,'subjects',subject.id);

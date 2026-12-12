@@ -1,5 +1,14 @@
 import {validSchoolClass} from './class-catalog.mjs';
 const ID=/^[A-Za-z0-9_-]{1,128}$/;
+// Only new subject names/corrections; historical records remain unchanged.
+export function isEnglishSubjectName(value){
+ const name=typeof value==='string'?value.trim():'';
+ return name.length>=2&&name.length<=160&&/\p{Script=Latin}/u.test(name)&&/^[\p{Script=Latin}\p{Mark}0-9 &'’().,/:+_-]+$/u.test(name)&&!/[\u0900-\u097f\ua8e0-\ua8ff]/u.test(name);
+}
+export function validateEnglishSubjectName(value){
+ if(!isEnglishSubjectName(value))throw Error('Subject name must be in English or Roman letters. विषयको नाम English वा Roman अक्षरमा राख्नुहोस्।');
+ return value.trim();
+}
 export function validateSchoolSubject(input){
  if(!input||typeof input!=='object'||Array.isArray(input))throw new TypeError('Subject required');
  const {id,name}=input;
