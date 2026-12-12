@@ -194,7 +194,7 @@ export function phoneAcademicPresentationStyle(route){
  main .report-filters label{font-size:12px;min-width:0}
  main .report-filters select{min-height:44px;font-size:16px;padding:6px 8px}
  main .report-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch!important;margin:8px 0}
- main .report-actions>button:not([hidden]){width:100%!important;min-width:0;min-height:44px;justify-self:stretch!important;align-self:stretch!important;margin:0;padding:7px 6px;font-size:13px;line-height:1.35;overflow-wrap:normal}
+ main .report-actions>button:not([hidden]){width:100%!important;min-width:0;min-height:44px;justify-self:stretch!important;align-self:stretch!important;margin:0;padding:7px 6px;font-size:13px;line-height:1.35;overflow-wrap:anywhere;word-break:normal;text-align:center}
  main :is(#gradeOutput,#partialHistoryTable){min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
  main :is(#gradeOutput,#partialHistoryTable) table{width:max-content;min-width:100%}
  main :is(#gradeOutput,#partialHistoryTable) :is(th,td){overflow-wrap:normal;word-break:normal}
@@ -222,22 +222,40 @@ export function installNativeAcademicPresentation({host,pathname}){
  style.id='nativeAcademicPresentation';style.textContent=styleText+dailyPresentationStyle(nativeAcademicRoute(pathname))+academicButtonAlignmentStyle(nativeAcademicRoute(pathname))+phoneAcademicPresentationStyle(nativeAcademicRoute(pathname));root.append(style);
  const stopActions=nativeAcademicRoute(pathname)==='question-paper'?()=>{}:installAcademicActionButtons(root);
  const original=new WeakMap();
- function decorate(){
-  for(const button of root.querySelectorAll('button')){
-   const label=button.textContent.replace(/\s+/g,' ').trim(),prior=original.get(button);
-   if(prior&&label==='Save')continue;
-   const decision=classifySaveLabel(label);
-   if(!decision.save){button.removeAttribute('data-native-save');original.delete(button);continue}
-   button.setAttribute('data-native-save','');
-   // Preserve explicit draft/publication/verification/review distinctions and disabled actions.
-   if(!decision.shorten||button.disabled||button.children.length||label==='Save')continue;
-   if(!button.hasAttribute('title'))button.title=label;
-   if(!button.hasAttribute('aria-label'))button.setAttribute('aria-label',label);
-   original.set(button,label);button.textContent='Save';
+ function decorate(button){
+  if(!root.contains(button)||button.classList.contains('academic-action-button'))return;
+  const label=button.textContent.replace(/\s+/g,' ').trim(),prior=original.get(button);
+  if(prior&&label==='Save')return;
+  const decision=classifySaveLabel(label);
+  if(prior){
+   if(prior.title&&button.getAttribute('title')===prior.label)button.removeAttribute('title');
+   if(prior.aria&&button.getAttribute('aria-label')===prior.label)button.removeAttribute('aria-label');
+   original.delete(button);
   }
+  if(!decision.save){button.removeAttribute('data-native-save');return}
+  if(!button.hasAttribute('data-native-save'))button.setAttribute('data-native-save','');
+  // Preserve explicit draft/publication/verification/review distinctions and disabled actions.
+  if(!decision.shorten||button.disabled||button.children.length||label==='Save')return;
+  const title=!button.hasAttribute('title'),aria=!button.hasAttribute('aria-label');
+  if(title)button.title=label;
+  if(aria)button.setAttribute('aria-label',label);
+  original.set(button,{label,title,aria});button.textContent='Save';
  }
- decorate();
- const observer=new MutationObserver(records=>{if(academicControlMutation(records,'button'))decorate()});
+ for(const button of root.querySelectorAll('button'))decorate(button);
+ // Recheck only changed controls, not every button in a large student table.
+ const observer=new MutationObserver(records=>{
+  const changed=new Set();
+  for(const record of records){
+   const target=record.target.nodeType===1?record.target:record.target.parentElement;
+   const button=target?.closest('button');if(button)changed.add(button);
+   if(record.type==='childList')for(const node of record.addedNodes){
+    if(node.nodeType!==1)continue;
+    if(node.matches('button'))changed.add(node);
+    for(const child of node.querySelectorAll('button'))changed.add(child);
+   }
+  }
+  for(const button of changed)decorate(button);
+ });
  observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['disabled']});
  return ()=>{observer.disconnect();stopActions();style.remove()};
 }
