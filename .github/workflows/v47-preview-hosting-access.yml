@@ -48,3 +48,5 @@ jobs:
           node v47/diagnostics/check-production-hosting-rollback.mjs > "$RUNNER_TEMP/v47-live-hosting-state.json"
           cat "$RUNNER_TEMP/v47-live-hosting-state.json"
           echo 'Read-only metadata verification; not deployment or release approval.' >> "$GITHUB_STEP_SUMMARY"
+
+# 2026-12-12: owner-authorized read-only recheck of exact V47 default site and live channel after authenticated Console showed Get started while Preview deployment passed. Reuse existing GET-only diagnostics, no deploy, billing, Rules, data, migration, or APK changes.
