@@ -533,3 +533,5 @@ jobs:
 # Owner-approved PR 395: run existing gated V47 preview-only deployment for verified report session repair; no production release.
 
 # Owner-approved PR 396: run existing gated V47 preview-only deployment for class-scoped report exam selection; no production release.
+
+# Refresh isolated preview after #397 with explicit class and exam acceptance.
