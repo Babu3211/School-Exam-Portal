@@ -526,3 +526,4 @@ jobs:
 
 # V47 isolated preview for merged #388–390. Preserve all release gates and existing live Rules.
 # Preview only after #392 paired fields fix. Preserve all browser and live Rules checks.
+# Preview refresh after #393. Check the build-bound UI using existing verification gates.
