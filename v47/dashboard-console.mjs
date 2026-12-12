@@ -607,14 +607,16 @@ async function refreshStats(){
     else{
      const rows=data.rows.filter(r=>r.students>0),max=Math.max(1,...rows.map(r=>r.students));
      $('dashboardActiveClassCount').textContent=String(rows.length);
+     const classBars=document.createDocumentFragment();
      for(const r of rows){
       const item=document.createElement('div');item.className='analytics-bar-item';
       const count=document.createElement('b');count.textContent=String(r.students);
       const track=document.createElement('div');track.className='analytics-bar-track';
       const bar=document.createElement('div');bar.className='analytics-bar-fill';bar.style.height=(r.students?Math.max(3,r.students/max*100):0)+'%';if(!r.students)bar.style.minHeight='0';track.append(bar);
       const label=document.createElement('small');label.textContent=/^\d+$/.test(r.classId)?'Class '+r.classId:r.classId;
-      item.append(count,track,label);$('dashboardClassBars').append(item);
+      item.append(count,track,label);classBars.append(item);
      }
+     assertSession();$('dashboardClassBars').replaceChildren(classBars);
      $('dashboardClassStatus').textContent=(data.explicitActiveRecords?'सक्रिय भनी चिनाइएका विद्यार्थी अभिलेख: ':'प्रमाणित सक्रिय विद्यार्थी सूची: ')+data.total+'। विद्यार्थी विवरणको कुल अभिलेख सङ्ख्याभन्दा फरक हुन सक्छ।';
     }
    }catch(e){if(request===statsRequest&&verified===selected){$('dashboardClassBars').replaceChildren();$('dashboardClassStatus').textContent='कक्षागत सूची पुष्टि भएन: '+neError(e)}}
@@ -712,17 +714,21 @@ $('assessmentClassLoad').onclick=async()=>{
    readDocument:async path=>{const s=await api.getDocFromServer(api.doc(db,...path.split('/')));return s.exists()?s.data():null},
    readCount:async(name,f)=>{const q=api.query(api.collection(db,'schools',selected.schoolId,name),api.where('schoolId','==',f.schoolId),api.where('academicYear','==',f.academicYear),api.where('className','in',f.classNames));return (await api.getCountFromServer(q)).data().count}});
   check();const chart=assessmentClassChart(data);
+  const assessmentFragments={assessmentChartRows:document.createDocumentFragment(),assessmentIndicatorChartRows:document.createDocumentFragment()};
+  const assessmentRows=document.createDocumentFragment();
   for(const r of chart){
    for(const [count,pct,target] of [[r.observations,r.observationPercent,'assessmentChartRows'],[r.indicatorBlocks,r.indicatorPercent,'assessmentIndicatorChartRows']]){
     const item=document.createElement('div');item.className='analytics-bar-item';
     const value=document.createElement('b');value.textContent=String(count);
     const track=document.createElement('div');track.className='analytics-bar-track';
     const bar=document.createElement('div');bar.className='analytics-bar-fill';bar.style.height=(count?Math.max(3,pct):0)+'%';if(!count)bar.style.minHeight='0';track.append(bar);
-    const label=document.createElement('small');label.textContent='Class '+r.grade;item.append(value,track,label);$(target).append(item);
+    const label=document.createElement('small');label.textContent='Class '+r.grade;item.append(value,track,label);assessmentFragments[target].append(item);
    }
   }
+  for(const r of data.rows){const tr=document.createElement('tr');for(const v of [r.grade,r.observations,r.indicatorBlocks]){const td=document.createElement('td');td.textContent=String(v);tr.append(td)}assessmentRows.append(tr)}
+  check();for(const [target,fragment] of Object.entries(assessmentFragments))$(target).replaceChildren(fragment);
+  $('assessmentClassRows').replaceChildren(assessmentRows);
   $('assessmentClassChart').hidden=false;
-  for(const r of data.rows){const tr=document.createElement('tr');for(const v of [r.grade,r.observations,r.indicatorBlocks]){const td=document.createElement('td');td.textContent=String(v);tr.append(td)}$('assessmentClassRows').append(tr)}
   $('assessmentClassStatus').textContent='पहिचान भएका कक्षाका पुराना अभिलेखको सङ्ख्या मात्र हो। नयाँ Draft, विद्यार्थी सङ्ख्या वा अन्तिम ग्रेड होइन। नमिलेका कक्षा नाम समावेश छैनन्।';
  }catch(e){try{check();$('assessmentClassStatus').textContent='कक्षागत अभिलेख उपलब्ध भएन: '+neError(e)}catch{}}
  finally{try{check();$('assessmentClassLoad').disabled=false}catch{}}
@@ -994,13 +1000,17 @@ $('progressLoad').onclick=async()=>{
    list:async(name,filters,cap)=>{check();const q=api.query(api.collection(db,'schools',selected.schoolId,name),...filters.map(([k,v])=>api.where(k,'==',v)),api.limit(cap+1));const snap=await api.getDocsFromServer(q);check();if(snap.size>cap)throw Error('Inventory cap');return snap.docs.map(d=>({...d.data(),id:d.id}));}});
   check();
   for(const [target,rows] of [['markProgressRows',result.markRows],['attendanceProgressRows',result.attendanceRows]]){
-   for(const row of rows){const li=document.createElement('li');li.dataset.state=row.state;li.textContent=(row.state==='complete'?'✓ ':row.state==='pending'?'◷ ':'? ')+row.label+' — '+row.message;$(target).append(li)}
+   const fragment=document.createDocumentFragment();
+   for(const row of rows){const li=document.createElement('li');li.dataset.state=row.state;li.textContent=(row.state==='complete'?'✓ ':row.state==='pending'?'◷ ':'? ')+row.label+' — '+row.message;fragment.append(li)}
+   check();$(target).replaceChildren(fragment);
   }
   if(result.resultSummary){
    const s=result.resultSummary;
    for(const node of document.querySelectorAll('[data-result-total]')){const k=node.dataset.resultTotal,v=s[k];node.textContent=k==='records'?String(v):s.included===0||v===null?'—':v.toFixed(1)+(k==='percent'?'%':'')}
    const max=Math.max(1,...s.subjects.map(r=>r.percent));
-   for(const r of s.subjects){const item=document.createElement('div');item.className='analytics-bar-item';const value=document.createElement('b');value.textContent=r.percent.toFixed(1)+'%';const track=document.createElement('div');track.className='analytics-bar-track';const bar=document.createElement('div');bar.className='analytics-bar-fill';bar.style.height=(r.percent?Math.max(3,r.percent/max*100):0)+'%';if(!r.percent)bar.style.minHeight='0';track.append(bar);const label=document.createElement('small');label.textContent=r.label;item.append(value,track,label);$('dashboardResultBars').append(item)}
+   const resultBars=document.createDocumentFragment();
+   for(const r of s.subjects){const item=document.createElement('div');item.className='analytics-bar-item';const value=document.createElement('b');value.textContent=r.percent.toFixed(1)+'%';const track=document.createElement('div');track.className='analytics-bar-track';const bar=document.createElement('div');bar.className='analytics-bar-fill';bar.style.height=(r.percent?Math.max(3,r.percent/max*100):0)+'%';if(!r.percent)bar.style.minHeight='0';track.append(bar);const label=document.createElement('small');label.textContent=r.label;item.append(value,track,label);resultBars.append(item)}
+   check();$('dashboardResultBars').replaceChildren(resultBars);
    $('dashboardResultSummary').hidden=false;
    $('dashboardResultStatus').textContent=s.included===0?'छानिएको कक्षा र Term का '+s.records+' पुराना अभिलेख भेटिए। साधारण अङ्कको गणनाका लागि कुनै प्रमाणित अभिलेख समावेश भएन; यो शून्य प्राप्ताङ्क होइन। सिकाइ उपलब्धिका लागि Assessment (1–5) हेर्नुहोस्।': 'छानिएको कक्षा र Term का पुराना अङ्क अभिलेख: '+s.included+' समावेश, '+s.excluded+' समावेश नभएका। आधिकारिक ग्रेड वा GPA होइन।';
   }else $('dashboardResultStatus').textContent='छानिएको कक्षा र Term का पुराना अङ्क अभिलेखबाट पुष्टि भएको सारांश उपलब्ध छैन।';
