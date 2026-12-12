@@ -2518,6 +2518,22 @@ try{
      assert.equal(await native.locator('#summaryExam option[value="browser_report_class5_a"]').count(),0);
      await native.locator('#summaryExam').selectOption('browser_report_class6');
      assert.equal(await native.locator('#summaryRun').isEnabled(),true);
+     for(const grade of ['11','12']){
+      await native.locator('#summaryClass').selectOption(grade);
+      assert.equal(await native.locator('#summaryRun').isDisabled(),true);
+      assert.equal(await native.locator('#coverageRun').isVisible(),false);
+      assert.equal(await native.locator('#summaryAnnual').isDisabled(),true);
+      assert.equal(await native.locator('#summaryExam option[value="browser_report_class6"]').count(),0);
+      await native.locator('#summaryExam').selectOption('2nd');
+      assert.equal(await native.locator('#summaryRun').textContent(),'Open NEB Grade Ledger');
+     }
+     await native.locator('#summaryRun').click();
+     const upperLedger=page.locator('#nativeGradeReport[data-route="grade-ledger"]');
+     await upperLedger.locator('#reportArea').waitFor({state:'visible'});
+     assert.equal(await upperLedger.locator('#schoolClass').inputValue(),'12');
+     assert.equal(await upperLedger.locator('#term').inputValue(),'2nd');
+     assert.equal(await upperLedger.locator('#reportSource').inputValue(),'nebPrivateDraft');
+     assert.equal(new URL(page.url()).pathname,'/');
      for(const [path,data] of reportFixtures)assert.deepEqual((await db.doc(path).get()).data(),data,'Report reads must not modify fixtures');
      console.log('PASS Reports native V46-style main-document rendering, explicit class/exam selection, historical identities kept separate, no writes');
     }finally{await page.unroute(blockedReportPage,rejectReportPage);for(const path of reportFixtures.keys())await db.doc(path).delete()}
