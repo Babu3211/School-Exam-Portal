@@ -2277,6 +2277,25 @@ try{
     assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
     assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),true);
     assert.equal(await page.locator('#mobileMenuToggle').getAttribute('aria-expanded'),'true');
+    assert.equal(await page.locator('#moduleWorkspaceMenu').getAttribute('aria-expanded'),'true');
+    // Simulate pointerdown and click on the same logical disclosure control;
+    // a dropdown overlay can cover the secondary toggle on short screens.
+    await page.locator('#moduleWorkspaceMenu').evaluate(el=>{el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));el.click()});
+    assert.equal(await page.locator('#mobileMenuToggle').getAttribute('aria-expanded'),'false');
+    assert.equal(await page.locator('#moduleWorkspaceMenu').getAttribute('aria-expanded'),'false');
+    assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),false);
+    for(const width of [320,375,390,430]){
+     await page.setViewportSize({width,height:844});
+     const geometry=await page.locator('.module-workspace-heading').evaluate(el=>{
+      const h=el.getBoundingClientRect(),title=el.querySelector('h2').getBoundingClientRect(),buttons=[...el.querySelectorAll('button')].map(b=>b.getBoundingClientRect());
+      return {left:h.left,right:h.right,titleRight:title.right,buttons:buttons.map(b=>({left:b.left,right:b.right,height:b.height})),viewport:innerWidth};
+     });
+     assert.ok(geometry.right<=width+2&&geometry.titleRight<=geometry.right+2&&geometry.buttons.every(b=>b.left>=geometry.left-2&&b.right<=geometry.right+2&&b.height>=44),JSON.stringify(geometry));
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.locator('#moduleWorkspaceMenu').click();
+    assert.equal(await page.locator('#mobileMenuToggle').getAttribute('aria-expanded'),'true');
+    console.log('PASS mobile workspace menu re-toggle, synchronized ARIA, and narrow header geometry');
     if(!await page.locator('#studentRecordMenu').evaluate(el=>el.open))await page.locator('#studentRecordMenu > summary').click();
     const studentPattern='**/students.html?schoolId=*',rejectStudent=route=>route.abort();
     await page.route(studentPattern,rejectStudent);

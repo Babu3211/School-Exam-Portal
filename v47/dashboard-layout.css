@@ -1096,3 +1096,17 @@ html,body{max-width:100%;margin:0}
  #dashboardLoginFields .login-social .social-links{margin:4px 0;gap:6px}
  #dashboardLoginFields .login-note{font-size:10px;line-height:1.4}
 }
+
+/* Keep native workspace headings and the two navigation actions within a
+   narrow phone viewport. Preserve the persistent sidebar and finance forms. */
+@media(max-width:700px){
+ .verified-school.module-workspace-open .module-workspace-heading>div:first-child{flex:1 1 0;min-width:0}
+ .verified-school.module-workspace-open .module-workspace-heading h2{line-height:1.35;overflow-wrap:anywhere}
+ .verified-school.module-workspace-open .module-workspace-actions{gap:6px;max-width:100%}
+ .verified-school.module-workspace-open .module-workspace-actions>button{min-height:44px;white-space:nowrap;box-sizing:border-box}
+ .verified-school.module-workspace-open #verifiedSidebar.mobile-menu-open>.portal-menu{padding-bottom:max(16px,env(safe-area-inset-bottom));box-sizing:border-box}
+}
+@media(max-width:360px){
+ .verified-school.module-workspace-open .module-workspace-heading{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+ .verified-school.module-workspace-open .module-workspace-actions{justify-content:flex-end}
+}
