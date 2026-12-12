@@ -4,10 +4,15 @@ import {dirname,join} from 'node:path';
 const root=dirname(fileURLToPath(import.meta.url));
 const read=(name)=>readFileSync(join(root,name),'utf8');
 const hub=read('index.html'),marks=read('marks-entry.html'),rules=read('firestore.rules'),hosting=JSON.parse(read('firebase.json'));
+import {compareAcademicSources} from './v46-academic-evidence.mjs';
+let academicSources=null;
+try { academicSources=compareAcademicSources(); }
+catch(error){ console.error('V46 academic comparison failed',error.message.slice(0,180)); }
 const checks=[
+ ['V46 IEMIS entry, ledger and CDC source comparison',Boolean(academicSources),'Review source differences against pinned V46 before release'],
  ['V46 dashboard parity',!/development workspace|independent prototypes|Development Hub|data-release-status="Development only|परीक्षणका लागि मात्र — विद्यालयको अन्तिम सञ्चालनका लागि स्वीकृत छैन/i.test(hub),'Development/acceptance notice remains; independent live V46 dashboard parity is not certified by static source'],
  ['Official marks save',!/Save\/Publish unavailable|Save\/Publish is disabled|Individual Save disabled/i.test(marks),'Marks page disables official Save/Publish'],
- ['CDC/IEMIS official grading',!/NOT verified CDC\/IEMIS|NOT a CDC\/IEMIS result|CDC\/IEMIS नतिजा[^।]*होइन|CDC\/IEMIS नतिजा[^।]*स्वीकृत छैन/i.test(marks),'Marks page disclaims CDC/IEMIS verification'],
+ ['CDC/IEMIS official grading',!/NOT verified CDC\/IEMIS|NOT a CDC\/IEMIS result|CDC\/IEMIS नतिजा[^।]*होइन|CDC\/IEMIS नतिजा[^।]*स्वीकृत छैन/i.test(marks),'School-scoped official output still requires acceptance independently of the V46 source comparison'],
  ['Hosting target',hosting.hosting?.public==='dist','V47 Hosting must point at dist'],
  ['School-scoped security rules',/function activeMember\(sid\)/.test(rules)&&/function canRead\(sid\)/.test(rules),'School membership and scoped read helpers must exist']
 ];
@@ -76,7 +81,7 @@ const historicalEvidence=[
  {scope:'Assigned teacher First Term settings',status:'READ_ONLY_AUDIT',runId:47109337206,configuredScopes:51,activeSubjectDuties:57,limit:'No actual teacher Save verified; other terms not configured'},
  {scope:'Manual workflow registration',status:'MERGED_AND_TESTED',pullRequest:131,limit:'Not deployment or operator approval'}
 ];
-const report={project:'SMSS V47',branch:'smss-v47-multischool-work',productionReady:false,historicalEvidence,checks:checks.map(([name,pass,reason])=>({name,status:pass?'STATIC_CHECK_OK':'BLOCKED',reason:pass?'Static evidence only; not a runtime test':reason})),blockingCount:blocked.length};
+const report={project:'SMSS V47',branch:'smss-v47-multischool-work',productionReady:false,academicSources,historicalEvidence,checks:checks.map(([name,pass,reason])=>({name,status:pass?'STATIC_CHECK_OK':'BLOCKED',reason:pass?'Static evidence only; not a runtime test':reason})),blockingCount:blocked.length};
 console.log(JSON.stringify(report,null,2));
 // A zero-blocker static scan cannot certify the live portal, Firestore
 // publication, emulator behavior, or V46 feature parity. Fail closed until
