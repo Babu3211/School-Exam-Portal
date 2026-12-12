@@ -527,3 +527,5 @@ jobs:
 # V47 isolated preview for merged #388–390. Preserve all release gates and existing live Rules.
 # Preview only after #392 paired fields fix. Preserve all browser and live Rules checks.
 # Preview refresh after #393. Check the build-bound UI using existing verification gates.
+
+# 2026-12-12: owner-approved PR #394 (f1dd62e; six exact-head CI checks passed) merged as 617d9f7. Refresh isolated Preview with registered-subject picker and missing settings labels, plus merged read-only Online Result preparation. Preserve all existing safeguards; no production, V46, migration, billing, real marks, or Accounting/Salary changes.
