@@ -148,15 +148,16 @@ $('createStudent').onclick=async()=>{
 };
 
 $('previewImport').onclick=async()=>{
+ if(savingStudent||!active()||actor?.role!=='school_admin'||auth?.currentUser?.uid!==actor.uid||actor.schoolId!==schoolId)return;
  const request=++previewRequest;resetImportReview();
- $('importResults').replaceChildren();$('importSummary').textContent='';
+ const epoch=loadEpoch,selectedActor=actor,selectedSchool=schoolId,uid=auth.currentUser.uid;
+ const check=()=>{if(!active()||request!==previewRequest||epoch!==loadEpoch||actor!==selectedActor||schoolId!==selectedSchool||auth?.currentUser?.uid!==uid)throw Error('School or Excel changed')};
+ $('previewImport').disabled=true;$('importResults').replaceChildren();$('importSummary').textContent='';
  try{
-  if(actor?.role!=='school_admin'||auth?.currentUser?.uid!==actor.uid||actor.schoolId!==schoolId)throw new Error('School Admin sign-in required');
   const file=$('importXlsx').files?.[0];
   const cells=file?await readV47StudentXlsx(file):parsePastedStudentTable($('importPaste').value);
-  const report=mapV46StudentExcelRows({headers:cells[0],rows:cells.slice(1),schoolId});
-  const epoch=loadEpoch,selectedActor=actor,selectedSchool=schoolId,uid=auth.currentUser.uid;
-  $('previewImport').disabled=true;
+  check();
+  const report=mapV46StudentExcelRows({headers:cells[0],rows:cells.slice(1),schoolId:selectedSchool});
   let existing={duplicates:[],scanned:0};
   try{
    const freshSession=await verifySchoolSession({schoolId:selectedSchool,uid,readDocument:async path=>{
@@ -178,7 +179,6 @@ $('previewImport').onclick=async()=>{
   if(report.errors.length>100)status('पहिला १०० वटा त्रुटि मात्र देखाइएका छन्।');
   else status(report.ready?'पूर्वावलोकन मान्य छ। आयात गरी सुरक्षित गर्ने सुविधा अझै बन्द छ।':'आयात गर्नुअघि Excel का त्रुटि सच्याउनुहोस्।');
   if(report.ready&&report.accepted.length&&cells.length<=101&&await studentImportAvailable(fetch)){
-   const check=()=>{if(!active()||request!==previewRequest||epoch!==loadEpoch||actor!==selectedActor||schoolId!==selectedSchool||auth?.currentUser?.uid!==uid)throw Error('School or Excel changed')};
    check();
    const review=await requestStudentImport({schoolId:selectedSchool,cells,getIdToken:()=>auth.currentUser.getIdToken(),fetchImpl:fetch,assertCurrent:check});
    check();if(review.count!==report.accepted.length)throw Error('Import row count changed');
@@ -186,7 +186,8 @@ $('previewImport').onclick=async()=>{
    $('importSummary').textContent=review.count+' new students reviewed; no records saved.';
    status('नयाँ विद्यार्थी आयात गर्न तयार छ। सुरक्षित गर्नुअघि पुष्टि गर्नुहोस्।');
   }
- }catch(e){if(request===previewRequest){$('importSummary').textContent='पूर्वावलोकन अस्वीकृत: '+neError(e);status('पूर्वावलोकन असफल: '+neError(e))}}
+ }catch(e){if(request===previewRequest&&active()){$('importSummary').textContent='पूर्वावलोकन अस्वीकृत: '+neError(e);status('पूर्वावलोकन असफल: '+neError(e))}}
+ finally{if(request===previewRequest&&active())$('previewImport').disabled=false}
 };
 
 importSave.onclick=async()=>{
