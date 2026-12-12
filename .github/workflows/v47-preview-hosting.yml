@@ -537,3 +537,5 @@ jobs:
 # Refresh isolated preview after #397 with explicit class and exam acceptance.
 
 # Refresh isolated preview after #398 with read-only absence status.
+
+# Refresh isolated preview after #399 with explicit NEB term navigation.
