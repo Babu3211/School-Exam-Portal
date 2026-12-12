@@ -539,3 +539,5 @@ jobs:
 # Refresh isolated preview after #398 with read-only absence status.
 
 # Refresh isolated preview after #399 with explicit NEB term navigation.
+
+# Owner-approved PR 400: refresh isolated preview for V46 primary subject recognition; no production release.
