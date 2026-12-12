@@ -43,8 +43,20 @@ export function installAcademicActionButtons(root){
   }
  };
  sync();
- const observer=new MutationObserver(records=>{if(academicControlMutation(records,'details')||academicControlMutation(records,'.academic-action-button'))sync()});
- observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','open','data-keep-native-details','id']});
+ // Numeric cells and rows inside an existing disclosure do not change its
+ // title, visibility or placement. Keep full reconciliation for structure changes.
+ const observer=new MutationObserver(records=>{
+  const affectsPanel=records.some(record=>{
+   const el=record.target.nodeType===1?record.target:record.target.parentElement;
+   if(!el)return false;
+   if(el.closest('details > summary')||el.matches('details,.academic-action-button'))return true;
+   if(record.type==='attributes')return (record.attributeName==='hidden'&&el.parentElement?.matches('details'))||(record.attributeName==='id'&&el.id==='financeRolePanel')||(record.attributeName==='id'&&record.oldValue==='financeRolePanel');
+   if(record.type!=='childList')return false;
+   return [...record.addedNodes,...record.removedNodes].some(node=>node.nodeType===1&&(node.matches('details,.academic-action-button')||node.querySelector('details,.academic-action-button')));
+  });
+  if(affectsPanel)sync();
+ });
+ observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true,attributeFilter:['hidden','open','data-keep-native-details','id']});
  return ()=>{observer.disconnect();for(const [details,button] of buttons){button.remove();details.removeAttribute('data-academic-button-panel')}buttons.clear();};
 }
 // Navigation to a real existing form, never an extra save or a new page.
