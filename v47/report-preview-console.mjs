@@ -1,11 +1,17 @@
 import {neError} from './nepali-feedback.mjs';
-import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
+import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,trustedSchoolHint} from './school-firebase-client.mjs';
 import {createV46ReadOnlyBridge} from './v46-readonly-bridge.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {assertIemisSchoolId} from './iemis-school-identity.mjs';
 import {auditV46ReportReferences} from './report-reference-audit.mjs';
 import {previewV46MarkSummaries} from './mark-summary-preview.mjs';
 import {inspectClassMarkCoverage} from './class-mark-coverage-preview.mjs';
+// A school selection is only a navigation hint, never permission. The shared
+// Auth session, idle timeout, and fresh server membership checks remain required.
+export function savedReportSchoolHint(storage){
+ try {const value=storage.getItem('smss-v47-dashboard-school');return value?assertIemisSchoolId(value):null;}
+ catch{return null;}
+}
 // Standalone and dashboard render paths use the SAME report controller.
 export function mountReportPreview({root=document,connection=null,schoolHint=new URL(location.href).searchParams.get('schoolId'),isCurrent=()=>true,expectedRole=null,navigate=url=>location.assign(url.href)}={}){
 const $=id=>root.getElementById(id);
@@ -27,7 +33,7 @@ $('connect').onclick=async()=>{
    if(verifiedReportUid&&(!user||user.uid!==verifiedReportUid)){clear();status('विद्यालयको Login फेरिएको छ। पुनः प्रमाणित गर्नुहोस्।')}
   });
   $('login').disabled=false;
-  const requestedSchool=schoolHint;
+  const requestedSchool=schoolHint??(!connection&&auth.currentUser?(savedReportSchoolHint(sessionStorage)??trustedSchoolHint()):null);
   if(requestedSchool)$('schoolId').value=assertIemisSchoolId(requestedSchool);
   status(auth.currentUser?'V47 session भेटियो। विद्यालय पुनः प्रमाणित गर्दै…':'V47 connected. Sign in to inspect your school.');
   // Dashboard already passes the selected IEMIS school in its verified link.
@@ -39,14 +45,18 @@ $('connect').onclick=async()=>{
 $('login').onclick=()=>{
  if(!active()||busy||loggingOut)return;
  loginTask=(async()=>{
- busy=true;clear();const current=epoch;let freshSignIn=false,signedUid=null;
+ busy=true;
+ // clear() deliberately blanks password fields. Capture the submitted value
+ // first so a deliberate standalone sign-in does not submit an empty password.
+ const email=$('email').value,password=$('password').value;
+ clear();const current=epoch;let freshSignIn=false,signedUid=null;
  $('login').disabled=true;$('logout').disabled=false;
  try{
   const schoolId=assertIemisSchoolId($('schoolId').value.trim());
   if(connection&&schoolId!==schoolHint)throw Error('Dashboard school scope changed');
   freshSignIn=!auth.currentUser;
   if(connection&&freshSignIn)throw Error('Verified dashboard login required');
-  const credential=freshSignIn?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};
+  const credential=freshSignIn?await authSdk.signInWithEmailAndPassword(auth,email,password):{user:auth.currentUser};
   signedUid=credential.user.uid;
   if(freshSignIn)startVerifiedSchoolActivity();
   if(!await enforceSchoolIdle(auth,authSdk))throw new Error('Login expired due to inactivity');
@@ -163,7 +173,7 @@ $('primaryAnnualReportOpen').onclick=()=>withVerifiedReportSnapshot((rows,sessio
 
 // Dashboard passes the verified school scope; the child still verifies Auth,
 // school and membership itself before revealing report data.
-if(schoolHint)queueMicrotask(()=>{if(active())$('connect').click()});
+if(schoolHint||(!connection&&savedReportSchoolHint(sessionStorage)))queueMicrotask(()=>{if(active())$('connect').click()});
 return ()=>{if(disposed)return;disposed=true;epoch++;reportRows=null;verifiedReportUid=null;unsubscribe?.();document.removeEventListener('visibilitychange',onVisibility);};
 }
 if(location.pathname.endsWith('/report-preview.html'))mountReportPreview();
