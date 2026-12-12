@@ -56,6 +56,7 @@ const $=id=>document.getElementById(id);
 function setMobileMenu(open){
  $('verifiedSidebar').classList.toggle('mobile-menu-open',open);
  $('mobileMenuToggle').setAttribute('aria-expanded',String(open));
+ $('moduleWorkspaceMenu').setAttribute('aria-expanded',String(open));
  $('mobileMenuToggle').textContent=open?'× Close':'☰ Menu';
 }
 $('mobileMenuToggle').onclick=()=>setMobileMenu($('mobileMenuToggle').getAttribute('aria-expanded')!=='true');
@@ -64,7 +65,10 @@ $('verifiedSidebar').addEventListener('keydown',event=>{
   setMobileMenu(false);$('mobileMenuToggle').focus();
  }
 });
-document.addEventListener('pointerdown',event=>{if($('verifiedSidebar').classList.contains('mobile-menu-open')&&!$('verifiedSidebar').contains(event.target))setMobileMenu(false)});
+// Both menu toggles are inside the logical disclosure. Do not close on
+// pointerdown before the workspace toggle's click gets a chance to close it.
+document.addEventListener('pointerdown',event=>{if($('verifiedSidebar').classList.contains('mobile-menu-open')&&!$('verifiedSidebar').contains(event.target)&&!$('moduleWorkspaceMenu').contains(event.target))setMobileMenu(false)});
+$('moduleWorkspaceMenu').addEventListener('keydown',event=>{if(event.key==='Escape'&&$('mobileMenuToggle').getAttribute('aria-expanded')==='true')setMobileMenu(false)});
 let auth,authSdk,db,api,verified=null,busy=false,navigationRequest=0,lastActivity=Date.now(),pendingSessionRecovery=null;
 const foregroundStatsGate=createForegroundStatsGate();
 let systemTestRequest=0,systemTestReport=null,systemTestRunning=false;
