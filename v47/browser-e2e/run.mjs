@@ -123,7 +123,7 @@ try{
   const authGate=new Promise(resolve=>{releaseAuth=resolve});
   try{
    await page.setViewportSize({width:390,height:740});
-   await page.route(origin+'/dashboard-console.mjs',async route=>{await moduleGate;await route.fallback()});
+   await page.route(url=>url.origin===origin&&url.pathname==='/dashboard-console.mjs',async route=>{await moduleGate;await route.fallback()});
    await page.goto(origin+'/',{waitUntil:'commit'});
    await page.locator('#dashboardEmail').waitFor({state:'visible'});
    assert.equal(await page.locator('#dashboardPassword').isVisible(),true);
