@@ -2319,6 +2319,28 @@ try{
     });
     assert.ok(Object.values(lifecycle).every(Boolean),JSON.stringify(lifecycle));
     console.log('PASS academic action lifecycle: move, rebuild, ID change, opt-out and summary replacement');
+    const saveLifecycle=await page.evaluate(async()=>{
+     const {installNativeAcademicPresentation}=await import(new URL('./native-academic-presentation.mjs',location.href).href);
+     const host=document.createElement('div'),view=document.createElement('div');host.append(view);const root=view.attachShadow({mode:'open'});
+     root.innerHTML='<main><button id="save">Save student</button><button id="owned" aria-label="Controller label">Save staff</button><button id="disabled" disabled>Save subject</button><details><summary>Save options</summary><div>Options</div></details><table><tbody><tr><td>Text</td></tr></tbody></table></main>';
+     const stop=installNativeAcademicPresentation({host,pathname:'/students.html'}),save=root.getElementById('save'),owned=root.getElementById('owned'),disabled=root.getElementById('disabled');
+     const flush=()=>new Promise(resolve=>setTimeout(resolve,0));
+     try{
+      await flush();
+      const initial=save.textContent==='Save'&&save.getAttribute('title')==='Save student'&&save.getAttribute('aria-label')==='Save student'&&save.hasAttribute('data-native-save');
+      save.textContent='Update';await flush();const updated=save.textContent==='Update'&&!save.hasAttribute('title')&&!save.hasAttribute('aria-label')&&save.hasAttribute('data-native-save');
+      save.textContent='Save draft (not published)';await flush();const draft=save.textContent==='Save draft (not published)'&&save.hasAttribute('data-native-save');
+      save.textContent='Cancel';await flush();const cancel=!save.hasAttribute('data-native-save');
+      owned.textContent='Update';await flush();const preserved=owned.getAttribute('aria-label')==='Controller label'&&!owned.hasAttribute('title');
+      const keptDisabled=disabled.textContent==='Save subject';disabled.disabled=false;await flush();const enabled=disabled.textContent==='Save'&&disabled.getAttribute('aria-label')==='Save subject';
+      const row=root.querySelector('tr');row.innerHTML='<td><button>Save new record</button></td>';await flush();const inserted=row.querySelector('button').textContent==='Save';
+      const disclosure=root.querySelector('.academic-action-button').textContent==='Save options';
+      return {initial,updated,draft,cancel,preserved,keptDisabled,enabled,inserted,disclosure};
+     }finally{stop()}
+    });
+    assert.ok(Object.values(saveLifecycle).every(Boolean),JSON.stringify(saveLifecycle));
+    console.log('PASS incremental Save controls: new table buttons, revision labels, draft distinction, disabled state and disclosure label');
+
 
     if(!await page.locator('#studentRecordMenu').evaluate(el=>el.open))await page.locator('#studentRecordMenu > summary').click();
     const studentPattern='**/students.html?schoolId=*',rejectStudent=route=>route.abort();
