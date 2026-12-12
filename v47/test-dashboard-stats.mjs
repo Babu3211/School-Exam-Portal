@@ -189,3 +189,13 @@ console.log('PASS Spark dashboard request controls: immediate manual refresh, fi
  await assert.rejects(loadVerifiedSchoolStats({...context,readCount:async(name,{activeOnly=false}={})=>{changed=true;return counts[activeOnly?'activeMembers':name]},readDocument:async path=>{const row=await context.readDocument(path);return changed&&path.includes('/members/')?{...row,role:'viewer'}:row}}),/membership changed/);
  console.log('PASS dashboard parallel count batch: six concurrent aggregates, two fresh session verifications, role change rejected');
 }
+
+// Verified dashboard results are prepared off-DOM, then committed once per list.
+assert.match(src,/const classBars=document\.createDocumentFragment\(\)/);
+assert.match(src,/classBars\.append\(item\);\s*\}\s*assertSession\(\);\$\('dashboardClassBars'\)\.replaceChildren\(classBars\)/);
+assert.match(src,/check\(\);for\(const \[target,fragment\] of Object\.entries\(assessmentFragments\)\)\$\(target\)\.replaceChildren\(fragment\)/);
+assert.match(src,/\$\('assessmentClassRows'\)\.replaceChildren\(assessmentRows\);\s*\$\('assessmentClassChart'\)\.hidden=false/);
+assert.match(src,/fragment\.append\(li\)\}\s*check\(\);\$\(target\)\.replaceChildren\(fragment\)/);
+assert.match(src,/check\(\);\$\('dashboardResultBars'\)\.replaceChildren\(resultBars\)/);
+for(const target of ['dashboardClassBars','assessmentClassRows','dashboardResultBars'])assert.ok(!src.includes("$('"+target+"').append("));
+console.log('PASS batched dashboard charts and work lists: session guard before commit, no per-row live insertion');
