@@ -137,6 +137,9 @@ async function withVerifiedReportSnapshot(render){
  }finally{verifyingReport=false}
 }
 
+const onVisibility=()=>{if(active()&&!document.hidden&&reportRows)void withVerifiedReportSnapshot(()=>{});};
+document.addEventListener('visibilitychange',onVisibility);
+
 function resetReportSelection(){
  $('summaryRows').replaceChildren();
  $('coverageResult').textContent='Class-wide coverage not checked.';
@@ -155,8 +158,7 @@ function updateReportExamOptions(){
 $('summaryClass').onchange=()=>{if(reportRows)updateReportExamOptions()};
 $('summaryExam').onchange=resetReportSelection;
 
-const onVisibility=()=>{if(active()&&!document.hidden&&reportRows)void withVerifiedReportSnapshot(()=>{});};
-document.addEventListener('visibilitychange',onVisibility);
+
 
 $('summaryRun').onclick=()=>withVerifiedReportSnapshot(rows=>{
  try{
