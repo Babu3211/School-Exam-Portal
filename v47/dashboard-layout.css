@@ -1110,3 +1110,7 @@ html,body{max-width:100%;margin:0}
  .verified-school.module-workspace-open .module-workspace-heading{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
  .verified-school.module-workspace-open .module-workspace-actions{justify-content:flex-end}
 }
+#dashboardLoginFields #onlineResultPanel :is(input,select,button){display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;min-height:46px;padding:11px;border:1px solid #dce5f0;border-radius:9px;background:white;color:#193550;font-size:16px}
+#dashboardLoginFields #onlineResultPanel button{background:#1769d2;color:white;margin-top:12px;font-weight:bold}
+#onlineResultPanel :disabled{opacity:.65}
+#onlineResultOutput a{display:block;margin-top:12px;text-align:center;color:#17466e;font-weight:700}
