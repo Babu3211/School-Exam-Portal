@@ -87,5 +87,27 @@ try {const value=execFileSync('git',['rev-parse','HEAD'],{cwd:source,encoding:'u
 if(process.env.GITHUB_ACTIONS==='true'&&(!/^[a-f0-9]{40}$/.test(revision)||revision!==process.env.GITHUB_SHA))throw Error('Hosting revision mismatch');
 const homepage=new URL('index.html',dist),html=await readFile(homepage,'utf8'),marker='>Build local</small>';
 if(html.split(marker).length!==2)throw Error('Visible build label missing');
-await writeFile(homepage,html.replace(marker,'>Build '+revision.slice(0,7)+'</small>'));
+// Bind the dashboard and its changed academic dependencies to the visible revision.
+// Preserve shared Firebase/session singleton imports and all finance assets.
+const revisionLinks=(text,names)=>{
+ for(const name of names){
+  const ref='./'+name;
+  if(!assets.has(name)||!text.includes(ref))throw Error('Missing academic build dependency '+name);
+  text=text.replaceAll(ref,ref+'?build='+revision);
+ }
+ return text;
+};
+if(assets.has('v46-exam-screen.mjs')){
+ for(const [file,refs] of [
+  ['dashboard-console.mjs',['online-result.mjs','native-primary-assessment-view.mjs','native-marks-entry-view.mjs','native-grade-report-view.mjs']],
+  ['native-primary-assessment-view.mjs',['v46-primary-layout.mjs']],
+  ['native-marks-entry-view.mjs',['v46-exam-screen.mjs']],
+  ['native-grade-report-view.mjs',['v46-exam-screen.mjs']]
+ ]){
+  const url=new URL(file,dist);
+  await writeFile(url,revisionLinks(await readFile(url,'utf8'),refs));
+ }
+}
+const entry=assets.has('v46-exam-screen.mjs')?revisionLinks(html,['dashboard-console.mjs','dashboard-layout.css']):html;
+await writeFile(homepage,entry.replace(marker,'>Build '+revision.slice(0,7)+'</small>'));
 console.log('V47 browser-reachable hosting bundle:',assets.size,'files; build',revision);
