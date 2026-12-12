@@ -18,3 +18,14 @@ record.ciphertext[0]^=1;
 await assert.rejects(openPublishedPdf(e,code,read));
 assert.throws(()=>prepareSheet(e,pdf,new Date(0)));
 console.log('PASS encrypted synthetic sheet round trip and tamper rejection');
+import {prepareCatalog} from './catalog.mjs';
+const item={...e,status:'published',active:true,term:'first',name:'private',code:'private'};
+const active={...item,term:'1st'};
+const catalog=prepareCatalog(e.schoolId,[active],expiry);
+assert.equal(catalog.exams[0].name,'First Term');
+assert.equal(catalog.versions['2083_5_1st'],'v1');
+assert(!JSON.stringify(catalog).includes('private'));
+for(const invalid of [item,{...active,status:'draft'},{...active,schoolId:'000000000'},{...active,active:false},{...active,version:'invalid'}])
+ assert.throws(()=>prepareCatalog(e.schoolId,[invalid],expiry));
+assert.throws(()=>prepareCatalog(e.schoolId,[active,active],expiry));
+console.log('PASS metadata allowlist, draft, duplicate and foreign school rejection');
