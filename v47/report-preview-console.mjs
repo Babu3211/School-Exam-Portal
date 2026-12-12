@@ -157,6 +157,7 @@ function updateReportExamOptions(){
 }
 $('summaryClass').onchange=()=>{if(reportRows)updateReportExamOptions()};
 $('summaryExam').onchange=resetReportSelection;
+$('summaryAnnual').onchange=resetReportSelection;
 
 
 
@@ -169,12 +170,12 @@ $('summaryRun').onclick=()=>withVerifiedReportSnapshot(rows=>{
   const body=$('summaryRows');body.replaceChildren();
   for(const item of preview.records){
    const tr=document.createElement('tr');
-   for(const value of [item.studentId,item.subject,item.obtained,item.full,item.grade,item.complete?'Complete':'Incomplete']){
+   for(const value of [item.studentId,item.subject,item.obtained,item.full,item.grade,item.absent?'Absent (flagged)':item.complete?'Complete':'Incomplete']){
     const td=document.createElement('td');td.textContent=value==null?'—':String(value);tr.append(td);
    }
    body.append(tr);
   }
-  $('summaryResult').textContent='Diagnostic only: '+preview.completeCount+'/'+preview.records.length+' mark records have complete grade inputs. Official GPA and publication disabled.';
+  $('summaryResult').textContent='Diagnostic only: '+preview.completeCount+'/'+preview.records.length+' mark records have complete grade inputs. Absent (flagged): '+preview.absentCount+'. Incomplete: '+(preview.records.length-preview.completeCount-preview.absentCount)+'. Official GPA and publication disabled.';
  }catch(error){$('summaryRows').replaceChildren();$('summaryResult').textContent='जाँच गर्न सकिएन: '+neError(error)}
 });
 
