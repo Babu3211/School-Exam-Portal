@@ -54,10 +54,11 @@ const mountNativeSchoolArchive=deferredNativeMount(()=>import('./native-school-a
 const NATIVE_ROUTES=new Map([['./school-admin.html',mountNativeSchoolAdmin],['./school-archive.html',mountNativeSchoolArchive],['./marks-preview.html',mountNativeRawDiagnostics],['./ledger-exceptions.html',mountNativeRawDiagnostics],['./computer-marks.html',mountNativeRawDiagnostics],['./primary-assessment.html',mountNativePrimaryAssessment],['./records.html',mountNativeReviewWorkspace],['./question-paper.html',mountNativeReviewWorkspace],['./teacher-draft-review.html',mountNativeReviewWorkspace],['./staff.html',mountNativeStaff],['./subjects.html',mountNativeSubjectWorkspace],['./assignments.html',mountNativeSubjectWorkspace],['./mark-ledger.html',mountNativeGradeReport],['./mark-entry-ledger.html',mountNativeGradeReport],['./grade-ledger.html',mountNativeGradeReport],['./grade-sheet.html',mountNativeGradeReport],['./attendance.html',mountNativeAttendance],['./exams.html',mountNativeExams],['./report-preview.html',mountNativeReportView],['./school-settings.html',mountNativeSchoolProfile],['./students.html',mountNativeStudents],['./marks-entry.html',mountNativeMarksEntry],['./teacher-assigned-class.html',mountNativeTeacherAssignedClass]].map(([path,mount])=>[new URL(path,location.href).pathname,mount]));
 const $=id=>document.getElementById(id);
 function setMobileMenu(open){
- $('verifiedSidebar').classList.toggle('mobile-menu-open',open);
- $('mobileMenuToggle').setAttribute('aria-expanded',String(open));
- $('moduleWorkspaceMenu').setAttribute('aria-expanded',String(open));
- $('mobileMenuToggle').textContent=open?'× Close':'☰ Menu';
+ const sidebar=$('verifiedSidebar'),toggle=$('mobileMenuToggle'),workspaceToggle=$('moduleWorkspaceMenu'),expanded=String(open),label=open?'× Close':'☰ Menu';
+ if(sidebar.classList.contains('mobile-menu-open')!==open)sidebar.classList.toggle('mobile-menu-open',open);
+ if(toggle.getAttribute('aria-expanded')!==expanded)toggle.setAttribute('aria-expanded',expanded);
+ if(workspaceToggle.getAttribute('aria-expanded')!==expanded)workspaceToggle.setAttribute('aria-expanded',expanded);
+ if(toggle.textContent!==label)toggle.textContent=label;
 }
 $('mobileMenuToggle').onclick=()=>setMobileMenu($('mobileMenuToggle').getAttribute('aria-expanded')!=='true');
 $('verifiedSidebar').addEventListener('keydown',event=>{
@@ -669,7 +670,8 @@ $('systemTestRun').onclick=async()=>{
    routeAvailable:name=>{const url=new URL('./'+name+'.html',location.href);url.searchParams.set('schoolId',selected.schoolId);return NATIVE_ROUTES.has(url.pathname)&&!!workspaceLinkForURL(url,selected)}
   });
   check();systemTestReport=systemTestReportText(result);
-  for(const row of result.rows)appendDiagnosticRow($('systemTestResult'),row);
+  const rows=document.createDocumentFragment();for(const row of result.rows)appendDiagnosticRow(rows,row);
+  check();$('systemTestResult').replaceChildren(rows);
   $('systemTestStatus').textContent=(result.finalAdminVerified?'Read-only परीक्षण सम्पन्न।':'परीक्षण रोकियो।')+' Server requests: '+result.serverRequests+'। Production प्रमाणित होइन।';
   $('systemTestDownload').disabled=false;
  }catch{if(current())$('systemTestStatus').textContent='परीक्षण असफल वा सत्र उपलब्ध छैन। पुनः Login जाँच्नुहोस्।';}
@@ -697,7 +699,8 @@ $('roleAcceptanceRun').onclick=async()=>{
    routeAvailable:name=>{const [page,hash]=name.split('#');const url=new URL('./'+page+'.html',location.href);if(hash)url.hash=hash;url.searchParams.set('schoolId',selected.schoolId);return NATIVE_ROUTES.has(url.pathname)&&!!workspaceLinkForURL(url,selected)}
   });
   check();roleTestReport={report,selected};
-  for(const row of report.rows)appendDiagnosticRow($('roleAcceptanceResult'),row,report.role);
+  const rows=document.createDocumentFragment();for(const row of report.rows)appendDiagnosticRow(rows,row,report.role);
+  check();$('roleAcceptanceResult').replaceChildren(rows);
   $('roleAcceptanceStatus').textContent='Read-only परीक्षण सम्पन्न। Production प्रमाणित होइन।';$('roleAcceptanceDownload').disabled=false;
  }catch{if(current())$('roleAcceptanceStatus').textContent='परीक्षण असफल वा सत्र परिवर्तन भयो। पुनः Login जाँच्नुहोस्।';}
  finally{if(epoch===roleTestEpoch)$('roleAcceptanceRun').disabled=false;}
