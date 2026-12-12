@@ -1,3 +1,5 @@
+import {installResult} from './online-result.mjs';
+let publicResult;
 import {readAcademicWorkspaceHint} from './academic-workspace-route.mjs';
 import {nepalGregorianDate} from './nepal-date.mjs';
 import {todayAssessmentDate2083} from './assessment-date-2083.mjs';
@@ -392,6 +394,7 @@ function displayRememberedSchoolLabel(sid){
  $('loginSchoolIdentity').hidden=!data||!Object.values(loginProfileFields).some(key=>typeof data[key]==='string'&&data[key].trim());
 }
 function showRememberedSchool(sid){
+ publicResult?.reset();
  displayRememberedSchoolLabel(sid);
  $('dashboardSchool').value=sid??'';
  $('dashboardSchoolField').hidden=!!sid;
@@ -481,6 +484,7 @@ function lock(){
  if(!signedIn){setMobileMenu(false);resetBanner()}else void loadSchoolBanner(verified);
  for(const id of ['verifiedSidebar','verifiedOverview','verifiedDashboard','dashboardLogout'])$(id).hidden=!signedIn;
  $('dashboardLoginFields').hidden=signedIn;
+ if(signedIn){publicResult?.reset();$('onlineResultPanel').hidden=true;$('onlineResultToggle').setAttribute('aria-expanded','false');}
  document.body.classList.toggle('verified-school',signedIn);
  if(signedIn)document.body.dataset.schoolRole=verified.role;else delete document.body.dataset.schoolRole;
  const roleLabel=verified?.role==='school_admin'?'School Admin':verified?.role==='teacher'?'Teacher':'Viewer';
@@ -959,12 +963,19 @@ $('dashboardPasswordToggle').onclick=()=>{
  field.type=show?'text':'password';$('dashboardPasswordToggle').textContent=show?'Hide':'Show';$('dashboardPasswordToggle').setAttribute('aria-pressed',String(show));$('dashboardPasswordToggle').setAttribute('aria-label',show?'Hide password':'Show password');
 };
 lock();
+publicResult=installResult(document,async(sid,collection,id)=>{
+ validateSchoolId(sid);
+ if(verified||!api||!db||auth?.currentUser)throw Error('Public lookup unavailable');
+ const snapshot=await api.getDocFromServer(api.doc(db,'schools',sid,collection,id));
+ return snapshot.exists()?snapshot.data():null;
+});
 // V46 login conveniences. Recovery is limited to the V47 Auth project,
  // uses explicit user submission, and never confirms account existence.
 for(const [buttonId,panelId] of [['forgotPasswordToggle','forgotPasswordPanel'],['onlineResultToggle','onlineResultPanel']]){
  $(buttonId).onclick=()=>{
   const panel=$(panelId),open=panel.hidden;
   panel.hidden=!open;$(buttonId).setAttribute('aria-expanded',String(open));
+  if(buttonId==='onlineResultToggle'){if(open)void publicResult.load();else publicResult.reset();}
   if(open&&buttonId==='forgotPasswordToggle'){
    $('forgotPasswordEmail').value=$('dashboardEmail').value.trim();
    $('forgotPasswordEmail').focus();
