@@ -89,7 +89,7 @@ export function createClassAssessmentEntry({document,verify,selection,freshModel
  };
  async function open(){
   reset();const args=selection(),slots=draftThemeSlots(args.model,args.themeIndex);
-  if(args.actor?.role!=='teacher'||!slots.every(s=>s.sourceText)||!args.model.students.length||args.model.students.length>1500)throw Error('Verified class worksheet required');
+  if(!(args.actor?.role==='teacher'||args.actor?.role==='school_admin'&&args.model.entryOwnerRole==='school_admin')||!slots.every(s=>s.sourceText)||!args.model.students.length||args.model.students.length>1500)throw Error('Verified class worksheet required');
   const stages=hasAssessmentStages(args.model)?['regular','support']:[undefined],binary=args.model.key==='serophero';
   const s={serial,args,slots,binary,stages,saved:new Map(),busy:true};session=s;
   el('teacherMatrixArea').hidden=false;el('teacherMatrixDefaultDate').value=todayAssessmentDate2083();

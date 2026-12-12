@@ -969,6 +969,48 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && request.resource.data.revision == resource.data.revision + 1;
         allow list, delete: if false;
       }
+      // Private Admin direct assessment. Separate namespace prevents overwriting
+      // a teacher's records even when an account changes role. No official writes.
+      match /admin_assessment_drafts/{teacherUid}/classes/{classId}/subjects/{subjectId}/students/{studentId}/themes/{themeId} {
+        function worksheetScope() {
+          return loggedIn() && request.auth.uid == teacherUid && memberRole(sid,'school_admin')
+            && classId in ['1','2','3','4','5'] && themeId.matches('^[a-f0-9]{64}$')
+            && worksheetDependencies(
+              get(/databases/$(database)/documents/schools/$(sid)/subjects/$(subjectId)).data,
+              get(/databases/$(database)/documents/schools/$(sid)/students/$(studentId)).data);
+        }
+        function worksheetDependencies(s,p) {
+          return s.get('schoolId','') == sid && s.get('class','') == classId
+            && s.get('active',false) == true
+            && p.get('schoolId','') == sid && p.get('class','') == classId
+            && p.get('active',true) == true;
+        }
+        function validWorksheet() {
+          let d=request.resource.data;
+          return d.keys().hasOnly(['format','schoolId','teacherUid','classId','subjectId','studentId','themeId','sourceRevision','themeName','ratings','date','rowDates','remarks','revision','updatedAt'])
+            && d.keys().hasAll(['format','schoolId','teacherUid','classId','subjectId','studentId','themeId','sourceRevision','themeName','ratings','date','revision','updatedAt'])
+            && (d.format == 'smss-v47-primary-math-draft-v1' || (d.format == 'smss-v47-primary-science-draft-v1' && classId in ['4','5']) || (d.format == 'smss-v47-primary-social-draft-v1' && classId in ['4','5']) || (d.format == 'smss-v47-primary-nepali-draft-v1' && classId in ['4','5']) || (d.format == 'smss-v47-primary-english-draft-v1' && classId in ['4','5']) || (d.format == 'smss-v47-primary-health-draft-v1' && classId in ['4','5']) || (d.format == 'smss-v47-primary-lower-nepali-regular-draft-v1' && classId in ['1','2','3']) || (d.format == 'smss-v47-primary-lower-nepali-support-draft-v1' && classId in ['1','2','3']) || (d.format == 'smss-v47-primary-lower-english-regular-draft-v1' && classId in ['1','2','3']) || (d.format == 'smss-v47-primary-lower-english-support-draft-v1' && classId in ['1','2','3']) || (d.format == 'smss-v47-primary-lower-serophero-regular-draft-v1' && classId in ['1','2','3']) || (d.format == 'smss-v47-primary-lower-serophero-support-draft-v1' && classId in ['1','2','3']) || (d.format in ['smss-v47-primary-math-support-draft-v1','smss-v47-primary-science-support-draft-v1','smss-v47-primary-social-support-draft-v1','smss-v47-primary-nepali-support-draft-v1','smss-v47-primary-english-support-draft-v1','smss-v47-primary-health-support-draft-v1'] && classId in ['4','5']) || (d.format == 'smss-v47-primary-local-draft-v1' && exists(/databases/$(database)/documents/schools/$(sid)/primary_local_curricula/$(classId + '_' + subjectId)))) && d.schoolId == sid
+            && d.teacherUid == teacherUid && d.classId == classId && d.subjectId == subjectId
+            && d.studentId == studentId && d.themeId == themeId
+            && (d.format == 'smss-v47-primary-local-draft-v1' ? d.sourceRevision == 'school-local-curriculum-v1' : d.sourceRevision == 'ad2e3b96a22601fed9d956397a98c564b3ffb768')
+            && d.themeName is string && d.themeName.size() > 0 && d.themeName.size() <= 200
+            && d.ratings is string && ((d.format in ['smss-v47-primary-lower-serophero-regular-draft-v1','smss-v47-primary-lower-serophero-support-draft-v1'] && d.ratings.matches('^[01_]{4,500}$') && d.ratings.size() % 4 == 0 && d.ratings.matches('.*[01].*')) || (!(d.format in ['smss-v47-primary-lower-serophero-regular-draft-v1','smss-v47-primary-lower-serophero-support-draft-v1']) && d.ratings.matches('^[1-4_]{1,500}$') && d.ratings.matches('.*[1-4].*')))
+            && d.date is string && d.date.matches('^2083-((01|02|04|05|06)-(0[1-9]|[12][0-9]|3[01])|03-(0[1-9]|[12][0-9]|3[0-2])|(07|09|11|12)-(0[1-9]|[12][0-9]|30)|(08|10)-(0[1-9]|[12][0-9]))$')
+            && (!('rowDates' in d) || (d.rowDates is string && d.rowDates.matches('^(2083-((01|02|04|05|06)-(0[1-9]|[12][0-9]|3[01])|03-(0[1-9]|[12][0-9]|3[0-2])|(07|09|11|12)-(0[1-9]|[12][0-9]|30)|(08|10)-(0[1-9]|[12][0-9]))){1,500}$') && (d.format in ['smss-v47-primary-lower-serophero-regular-draft-v1','smss-v47-primary-lower-serophero-support-draft-v1'] ? d.rowDates.size()*4 == d.ratings.size()*10 : d.rowDates.size() == d.ratings.size()*10)))
+            && (!('remarks' in d) || (d.remarks is string && d.remarks.size() <= d.ratings.size()*201 && (d.format in ['smss-v47-primary-lower-nepali-regular-draft-v1','smss-v47-primary-lower-english-regular-draft-v1'] || (classId in ['4','5'] && d.format in ['smss-v47-primary-math-draft-v1','smss-v47-primary-science-draft-v1','smss-v47-primary-social-draft-v1','smss-v47-primary-nepali-draft-v1','smss-v47-primary-english-draft-v1','smss-v47-primary-health-draft-v1']))))
+            && d.revision is int && d.revision > 0 && d.revision <= 1000000000
+            && d.updatedAt == request.time;
+        }
+        allow get: if worksheetScope();
+        allow create: if worksheetScope() && validWorksheet() && request.resource.data.revision == 1;
+        allow update: if worksheetScope() && validWorksheet()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ratings','date','rowDates','remarks','revision','updatedAt'])
+          && (!('rowDates' in resource.data) || 'rowDates' in request.resource.data)
+          && (!('remarks' in resource.data) || 'remarks' in request.resource.data)
+          && request.resource.data.ratings.size() == resource.data.ratings.size()
+          && request.resource.data.revision == resource.data.revision + 1;
+        allow list, delete: if false;
+      }
       // School-specific, immutable 2083 local curriculum source; never a national catalogue.
       match /primary_local_curricula/{id} {
         allow get: if memberRole(sid,'school_admin') || (memberRole(sid,'teacher')

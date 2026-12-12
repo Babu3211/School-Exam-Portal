@@ -3368,7 +3368,7 @@ try{
      const view=page.locator('#nativePrimaryAssessment');
      await view.locator('#referenceArea').waitFor({state:'visible'});
      assert.match(await view.locator('#identity').textContent(),new RegExp(school.sid));
-     assert.equal(await view.locator('#teacherWorksheet').isVisible(),role==='teacher');
+     assert.equal(await view.locator('#teacherWorksheet').isVisible(),['teacher','school_admin'].includes(role));
      assert.equal(await view.locator('#portfolioArea').isVisible(),role!=='teacher');
      assert.equal(await view.locator('#adminDraftArea').isVisible(),role==='school_admin');
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
@@ -3390,6 +3390,24 @@ try{
       page.once('dialog',dialog=>dialog.accept());
      }
      if(role==='school_admin'&&school.sid===schools[0].sid){
+      await view.locator('#teacherGrade').selectOption('1');
+      await view.locator('#teacherLoadSubjects').click();
+      await view.locator('#teacherSubject option[value="math"]').waitFor({state:'attached'});
+      await view.locator('#teacherSubject').selectOption('math');
+      await view.locator('#teacherEntryMode').selectOption('single');
+      await view.locator('#teacherOpenWorksheet').click();
+      await view.locator('#teacherSaveDraft:enabled').waitFor({state:'visible'});
+      const rating=view.locator('#teacherDraftRows select').first();await rating.selectOption('3');
+      await view.locator('#teacherSaveDraft').click();
+      await wait(page,()=>document.getElementById('nativePrimaryAssessment')?.shadowRoot?.getElementById('teacherDraftSaveStatus').textContent.includes('Revision 1'));
+      await view.locator('#teacherOpenWorksheet').click();
+      await view.locator('#teacherSaveDraft:enabled').waitFor({state:'visible'});
+      assert.equal(await view.locator('#teacherDraftRows select').first().inputValue(),'3');
+      const adminDrafts=await db.collectionGroup('themes').get();
+      const own=adminDrafts.docs.filter(d=>d.ref.path.startsWith('schools/'+school.sid+'/admin_assessment_drafts/alpha-admin/'));
+      assert.equal(own.length,1);assert.equal(own[0].data().ratings[0],'3');
+      await own[0].ref.delete();
+      console.log('PASS native Admin direct assessment own draft save/reload');
       await view.locator('#portfolioGrade').selectOption('1');
       await view.locator('#portfolioRoster').click();
       await view.locator('#portfolioStudent option[value="s1"]').waitFor({state:'attached'});
