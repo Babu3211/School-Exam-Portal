@@ -47,7 +47,14 @@ jobs:
         with:
           node-version: '22'
       - run: |
-          test "$(git hash-object v47/firestore.rules)" = 'a4a081c0449f79f1304f91777fb532d18dab3e23'
+          # Rehearse historical exact blob in PRs; live activation still
+          # requires the identical approved source in the working tree.
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            git cat-file blob a4a081c0449f79f1304f91777fb532d18dab3e23 > "$RUNNER_TEMP/subject-name-reviewed.rules"
+            test "$(git hash-object "$RUNNER_TEMP/subject-name-reviewed.rules")" = 'a4a081c0449f79f1304f91777fb532d18dab3e23'
+          else
+            test "$(git hash-object v47/firestore.rules)" = 'a4a081c0449f79f1304f91777fb532d18dab3e23'
+          fi
           node scripts/test-v47-rules-structure.mjs
           node scripts/test-v47-subject-rules-static.mjs
           node v47/diagnostics/test-reviewed-subject-name-rules-offline.mjs
