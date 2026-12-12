@@ -32,9 +32,16 @@ export function arrangePrimary(root){
  group(['grade','subject']);
  // Keep the original controls and their IDs; only arrange their presentation.
  const details=(id,title,nodes)=>{
-  const d=doc.createElement('details'),summary=doc.createElement('summary');
-  d.id=id;d.className='cdc-panel';summary.textContent=title;
-  const first=nodes[0];first.before(d);d.append(summary,...nodes);return d;
+  // Explicit disclosure button and hidden content work inside the native
+  // shadow-root workspace without depending on nested details rendering.
+  const panel=doc.createElement('div'),toggle=doc.createElement('button'),content=doc.createElement('div');
+  panel.id=id;panel.className='cdc-panel';
+  toggle.type='button';toggle.className='cdc-panel-toggle';toggle.textContent=title;
+  content.id=id+'Content';content.className='cdc-panel-content';content.hidden=true;
+  toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls',content.id);
+  toggle.onclick=()=>{const open=content.hidden;content.hidden=!open;toggle.setAttribute('aria-expanded',String(open));};
+  const first=nodes[0];first.before(panel);panel.append(toggle,content);content.append(...nodes);
+  return panel;
  };
  const range=(first,last)=>{
   const nodes=[];for(let n=first;n;n=n.nextElementSibling){nodes.push(n);if(n===last)return nodes;}
@@ -122,8 +129,12 @@ export function arrangePrimary(root){
  main .wrap table:not(.assessment-sheet):not(.class-matrix-table) td{min-width:75px;max-width:320px;white-space:normal;overflow-wrap:break-word;word-break:normal}
  main .cdc-result:has(tbody:empty){display:none}
  main .cdc-panel{border:1px solid #dce5f0;border-radius:9px;padding:0 10px;margin:10px 0;background:#fff}
- main .cdc-panel>summary{padding:12px 2px;font-size:14px;line-height:1.4}
- main .cdc-panel[open]>summary{border-bottom:1px solid #e4ebf4;margin-bottom:10px}
+ main .cdc-panel>button.cdc-panel-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;text-align:left;padding:12px 2px;margin:0;border:0;border-radius:0;background:transparent;color:#17466e;font-size:14px;font-weight:650;line-height:1.4;cursor:pointer}
+ main .cdc-panel>button.cdc-panel-toggle::after{content:'▸';flex-shrink:0}
+ main .cdc-panel>button.cdc-panel-toggle[aria-expanded="true"]{border-bottom:1px solid #e4ebf4;margin-bottom:10px}
+ main .cdc-panel>button.cdc-panel-toggle[aria-expanded="true"]::after{content:'▾'}
+ main .cdc-panel-content{min-width:0;max-width:100%}
+ main .cdc-panel-content[hidden]{display:none!important}
  main .cdc-panel p.note{font-size:13px;line-height:1.5;margin:8px 0;padding:8px}
  main :is(#portfolioArea,#teacherWorksheet,#localSourceArea) :is(button,select,input,textarea){box-sizing:border-box;max-width:100%;min-width:0}
  main :is(#portfolioArea,#teacherWorksheet,#localSourceArea) button{margin:4px 0;min-height:40px;white-space:normal;overflow-wrap:normal;border-radius:8px;padding:8px 12px;font-size:13px}
