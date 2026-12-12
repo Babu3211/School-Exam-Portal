@@ -535,3 +535,5 @@ jobs:
 # Owner-approved PR 396: run existing gated V47 preview-only deployment for class-scoped report exam selection; no production release.
 
 # Refresh isolated preview after #397 with explicit class and exam acceptance.
+
+# Refresh isolated preview after #398 with read-only absence status.
