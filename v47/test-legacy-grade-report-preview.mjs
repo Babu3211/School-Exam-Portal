@@ -397,3 +397,20 @@ console.log('PASS independent student sheet review preserves full subject valida
  assert.equal(r.available,2);assert.equal(r.reviewRequired,0);assert.equal(r.rows[0][1],'32 / 40');assert.equal(r.rows[1][1],'Abs');assert.equal(r.writeAuthorized,false);assert.deepEqual(input,before);
  console.log('PASS exact reviewed Class 5 historical rename and absence in read-only ledger; no broad alias or source mutation');
 }
+
+
+{
+ const {matchesReviewedClass5HistoricalLabel}=await import('./reviewed-class5-historical-label.mjs');
+ const {prepareHistoricalMarksInventory}=await import('./legacy-grade-report-preview.mjs');
+ const sid='300160003',klass='5',exam='1st',sub={id:'synthetic_subject',schoolId:sid,class:klass,active:true,name:'Health & Physical',creditHour:4};
+ const roster=['s1','s2'].map(id=>({id,schoolId:sid,class:klass,active:true,nameEnglish:id}));
+ const original=roster.map((st,i)=>({...iemisEntryValues(iemisEntrySchema(5,'first',sub.name),{values:i?{count:'',obtained:''}:{count:'25',obtained:'80'},isAbsent:!!i,incompatible:false}),schoolId:sid,class:klass,term:exam,termKey:'first',academicYear:'2083',examId:'synthetic_exam',studentId:st.id,subjectId:sub.id,subject:'Health, Physical and Creative Arts'}));
+ const opts={schoolId:sid,classId:klass,term:exam,subjectId:sub.id,subjectName:sub.name};
+ assert.ok(matchesReviewedClass5HistoricalLabel(original[0],opts));
+ for(const change of [{schoolId:'300160004'},{class:'4'},{term:'2nd'},{academicYear:'2082'},{subjectId:'other'},{subject:'Social'},{termKey:'second'}])assert.equal(matchesReviewedClass5HistoricalLabel({...original[0],...change},opts),false);
+ assert.equal(matchesReviewedClass5HistoricalLabel(original[0],{...opts,subjectName:'English'}),false);
+ const input={schoolId:sid,classNo:klass,term:exam,examId:'synthetic_exam',students:roster,subjects:[sub],records:original};
+ const before=structuredClone(input),r=prepareHistoricalMarksInventory(input);
+ assert.equal(r.available,2);assert.equal(r.reviewRequired,0);assert.equal(r.rows[0][1],'80 / 100');assert.equal(r.rows[1][1],'Abs');assert.equal(r.writeAuthorized,false);assert.deepEqual(input,before);
+ console.log('PASS owner-approved Class 5 Health historical label and absence in read-only ledger; no broad alias or source mutation');
+}
