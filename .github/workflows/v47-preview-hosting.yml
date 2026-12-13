@@ -559,3 +559,5 @@ jobs:
 # Include PRs 441-443 marks replacement and bounded/unchanged Draft Save.
 # Keep all current head, live Rules, Chromium and hosted byte checks intact.
 # No Production, APK, Rules writes, school opt-in, migration or publication.
+
+# Refresh isolated Preview after PR 446 Staff/Profile no-change Save regression 49098476120 passed; previous preview 49099179700 passed exact HTTPS verification. No gate changes.
