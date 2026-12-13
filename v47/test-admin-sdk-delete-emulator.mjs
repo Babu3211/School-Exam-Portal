@@ -83,6 +83,43 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
   for(const p of ['staff/staff1','members/'+teacherUid,duty])assert.equal((await r(p).get()).exists,false);
   for(const [p,d] of preserve)assert.deepEqual((await r(p).get()).data(),d);
   assert.equal((await db.doc(other+'/students/ram').get()).exists,true);
+  // Match the owner's current case: Class 3 Science has no academic
+  // dependencies; Computer Science and Science in other classes must remain.
+  const science={schoolId,class:'3',name:'Science',active:true,creditHour:4,theoryFullMarks:50,practicalFullMarks:0};
+  const computer={...science,name:'Computer Science'},upper={...science,class:'4'};
+  const otherScience={...science,schoolId:foreign};
+  await r('subjects/science3').create(science);
+  await r('subjects/computer3').create(computer);
+  await r('subjects/science4').create(upper);
+  await db.doc(other+'/subjects/science3').create(otherScience);
+  const sub={...args,kind:'subject',targetId:'science3'},subConfirmation='DELETE SUBJECT '+schoolId+'/science3';
+  const subReview=await reviewAdminSdkDeleteRehearsal(sub);
+  assert.equal(subReview.deleteCount,1);assert.equal(subReview.replaceCount,0);
+  // Detect an actual dependency created after review; never commit a stale plan.
+  await r('marks/science3_mark').create({schoolId,class:'3',subjectId:'science3',studentId:'synthetic3',theory:25});
+  await assert.rejects(executeAdminSdkDeleteRehearsal({...sub,reviewDigest:subReview.digest,confirmation:subConfirmation,backup:backup('stale-science.enc')}),/Stale/);
+  assert.equal((await r('subjects/science3').get()).exists,true);
+  assert.equal((await r('marks/science3_mark').get()).exists,true);
+  // Exercise a subject cascade with a real dependent row, then restore both.
+  const linked=await reviewAdminSdkDeleteRehearsal(sub),subBackup=backup('science-linked.enc');
+  assert.equal(linked.deleteCount,2);
+  assert.equal((await executeAdminSdkDeleteRehearsal({...sub,reviewDigest:linked.digest,confirmation:subConfirmation,backup:subBackup})).verified,true);
+  assert.equal((await r('subjects/science3').get()).exists,false);
+  assert.equal((await r('marks/science3_mark').get()).exists,false);
+  const restoredScience=await restoreAdminSdkDeleteRehearsal({...sub,reviewDigest:linked.digest,confirmation:'RESTORE '+schoolId+'/subject/science3',backup:subBackup});
+  assert.equal(restoredScience.verified,true);assert.equal(restoredScience.restoredCount,2);
+  assert.deepEqual((await r('subjects/science3').get()).data(),science);
+  assert.equal((await r('marks/science3_mark').get()).data().theory,25);
+  await r('marks/science3_mark').delete();
+  const exact=await reviewAdminSdkDeleteRehearsal(sub);
+  const finalScience=await executeAdminSdkDeleteRehearsal({...sub,reviewDigest:exact.digest,confirmation:subConfirmation,backup:backup('science-only.enc')});
+  assert.equal(finalScience.verified,true);assert.equal(finalScience.deleteCount,1);
+  assert.equal((await r('subjects/science3').get()).exists,false);
+  assert.deepEqual((await r('subjects/computer3').get()).data(),computer);
+  assert.deepEqual((await r('subjects/science4').get()).data(),upper);
+  assert.deepEqual((await db.doc(other+'/subjects/science3').get()).data(),otherScience);
+  for(const [p,d] of preserve)assert.deepEqual((await r(p).get()).data(),d);
+  console.log('PASS actual Admin SDK Class 3 Science exact subject deletion, stale review rejection, dependent marks backup and restore, and same-name other school/class protection');
   console.log('PASS real Admin SDK nested inventory, stale/cancel/unknown/freeze rejection, permanent Ram removal, linked teacher departure and preserved student evidence; local only');
  }finally{await deleteApp(app);await rm(privateDir,{recursive:true,force:true})}
 }
