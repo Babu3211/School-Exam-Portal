@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createV47ApiServer} from '../src/v47/node-api-server.mjs';
 import {requestDepartedTeacherWork} from './departed-teacher-work-client.mjs';
+import {historicalEvidenceTable} from './departed-teacher-work-panel.mjs';
 const schoolId='33445566',root='schools/'+schoolId,uid='admin',teacherUid='former',classId='5',subjectId='math',examId='1st';
 const scope={schoolId,teacherUid,classId,subjectId,examId,kind:'marks'};
 const mark={format:'smss-v47-teacher-class-draft-v1',state:'draft',schoolId,classId,subjectId,examId,settingsId:'5_math_1st',rosterCount:1,revision:1,updatedBy:teacherUid,updatedAt:'synthetic-time',entries:[{studentId:'ram',isAbsent:false,values:{theory:40},totalObtained:40}]};
@@ -13,14 +14,16 @@ const auth={verifyIdToken:async(token,revoked)=>{assert.equal(revoked,true);if(t
 async function run(enabled,fn){const server=createV47ApiServer({auth,firestore,departedWorkEnabled:enabled});server.listen(0,'127.0.0.1');await once(server,'listening');try{await fn('http://127.0.0.1:'+server.address().port)}finally{server.close();await once(server,'close')}}
 const path='/api/v47/teachers/departed-work',headers={authorization:'Bearer valid','content-type':'application/json'};
 const post=(base,body=scope,h=headers)=>fetch(base+path,{method:'POST',headers:h,body:JSON.stringify(body)});
-await run(false,async base=>{assert.equal((await post(base)).status,503);assert.equal(readCount,0)});
+await run(false,async base=>{assert.equal((await post(base)).status,503);assert.deepEqual(await (await fetch(base+path+'/status')).json(),{format:'smss-v47-departed-work-status-v1',enabled:false});assert.equal(readCount,0)});
 await run(true,async base=>{
+ assert.deepEqual(await (await fetch(base+path+'/status')).json(),{format:'smss-v47-departed-work-status-v1',enabled:true});assert.equal(readCount,0);
  assert.equal((await fetch(base+path)).status,405);
  assert.equal((await post(base,scope,{'content-type':'application/json'})).status,401);
  const r=await post(base);assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-store');assert.deepEqual((await r.json()).result.record,mark);
  const clientAuth={currentUser:{uid,getIdToken:async()=> 'valid'}};
  const args={auth:clientAuth,scope,assertCurrent:()=>{},fetcher:(p,o)=>fetch(base+p,o)};
- assert.deepEqual((await requestDepartedTeacherWork(args)).record,mark);
+ const historical=await requestDepartedTeacherWork(args);assert.deepEqual(historical.record,mark);
+ assert.deepEqual(historicalEvidenceTable(historical),{head:['Student ID','Absent','theory','Total'],rows:[['ram','No',40,40]]});
  docs.set(root+'/members/'+uid,{...member,role:'viewer'});assert.equal((await post(base)).status,403);
  docs.set(root+'/members/'+uid,member);
  assert.equal((await post(base,{...scope,schoolId:'66554433'})).status,403);

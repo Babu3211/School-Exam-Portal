@@ -61,7 +61,7 @@ export function createV47ApiServer({auth,firestore,publicationEnabled=false,atom
    ? staticHandler(request,response)
    : request.url==="/api/v47/delete/review"
    ? deleteReview(request,response)
-   : request.url==="/api/v47/teachers/departed-work"
+   : ["/api/v47/teachers/departed-work","/api/v47/teachers/departed-work/status"].includes(request.url)
    ? departedWork(request,response)
    : request.url==="/api/v47/attendance/atomic"
    ? atomicAttendance(request,response)

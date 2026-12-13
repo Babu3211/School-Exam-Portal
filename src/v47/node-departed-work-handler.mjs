@@ -4,6 +4,10 @@ export function createV47NodeDepartedWorkHandler({auth,firestore,departedWorkEna
  let running=false;const starts=[];
  return async(req,res)=>{
   const respond=(status,body)=>{if(res.destroyed)return;res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.end(JSON.stringify(body))};
+  if(req.url==='/api/v47/teachers/departed-work/status'){
+   if(req.method!=='GET'){res.setHeader('Allow','GET');return respond(405,{error:'Method not allowed'})}
+   return respond(200,{format:'smss-v47-departed-work-status-v1',enabled:departedWorkEnabled===true});
+  }
   if(req.url!=='/api/v47/teachers/departed-work')return respond(404,{error:'Not found'});
   if(req.method!=='POST'){res.setHeader('Allow','POST');return respond(405,{error:'Method not allowed'})}
   if(departedWorkEnabled!==true)return respond(503,{error:'Historical evidence reader disabled'});
