@@ -1,3 +1,4 @@
+import {assertAcademicWritesOpen} from './server-academic-write-fence.mjs';
 // Trusted Admin SDK only. All class attendance writes use one transaction,
 // preserving the existing attendance collection and its individual correction API.
 // For larger classes refuse rather than claim that multiple commits are atomic.
@@ -26,6 +27,7 @@ export async function reviewOrSaveAtomicClassAttendance({firestore,schoolId,clas
   const school=value(await tx.get(ref())),member=value(await tx.get(ref('members',actorUid)));
   if(school?.id!==schoolId||school.active!==true||member?.schoolId!==schoolId||member.uid!==actorUid||member.active!==true||!['school_admin','teacher'].includes(member.role))
    throw Error('Active School Admin or assigned Teacher required');
+  assertAcademicWritesOpen(school);
   if(member.role==='teacher'){
    const id=teacherAttendanceAssignmentId({schoolId,uid:actorUid,classId});
    const a=value(await tx.get(ref('teacher_assignments',id)));

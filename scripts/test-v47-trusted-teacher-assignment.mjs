@@ -48,3 +48,14 @@ for(const [badPath,badRecord] of [
  await assert.rejects(assignTeacherOnTrustedServer({adminSession,input,firestore:corrupt}),/membership.*required/);
 }
 console.log("V47 trusted teacher assignment contract tests passed");
+
+{
+ let writes=0;
+ const schoolId="12345",canonicalInput={...input,schoolId};
+ const frozen={doc:path=>({path}),runTransaction:async fn=>fn({
+  get:async ref=>({exists:true,data:()=>({id:schoolId,active:true,academicWriteFrozen:true})}),
+  set:()=>{writes++}
+ })};
+ await assert.rejects(assignTeacherOnTrustedServer({adminSession:{...adminSession,schoolId},input:canonicalInput,firestore:frozen}),/maintenance/);
+ assert.equal(writes,0);
+}

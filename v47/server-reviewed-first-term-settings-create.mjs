@@ -1,3 +1,4 @@
+import {assertAcademicWritesOpen} from './server-academic-write-fence.mjs';
 // Trusted operator only; never imported by browser or automatic deployment.
 // All inventory reads and create-only writes share a single transaction.
 // The caller must separately authorize exact school, reviewed digest and scope.
@@ -11,6 +12,7 @@ export async function createReviewedFirstTermSettings({firestore,projectId,schoo
  return firestore.runTransaction(async tx=>{
   const school=await tx.get(root);
   if(!school.exists||school.data()?.id!==schoolId||school.data()?.active!==true||school.data()?.rosterManifestMode!=='ready')throw Error('Active ready school required');
+  assertAcademicWritesOpen(school.data());
   const list=async(name,cap,fields,term=false)=>{
    let q=root.collection(name);
    if(term)q=q.where('term','==','1st');

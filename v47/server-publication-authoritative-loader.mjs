@@ -1,3 +1,4 @@
+import {assertAcademicWritesOpen} from './server-academic-write-fence.mjs';
 import {sameFirestoreRecord} from './firestore-record-equality.mjs';
 import {electiveSlotForSubject,verifiedSubjectRosterCandidate} from './elective-roster-review.mjs';
 // Standalone Firebase Admin SDK reader for the REAL V47 school collections.
@@ -185,7 +186,12 @@ export function createAdminClassPublicationReaders({
  const api=Object.freeze({
   doc:(_db,...parts)=>firestore.doc(parts.join('/')),
   getDoc:ref=>ref.get(),
-  runTransaction:(_db,handler)=>firestore.runTransaction(handler)
+  runTransaction:(_db,handler)=>firestore.runTransaction(async tx=>{
+   const school=data(await tx.get(refs.school));
+   if(school?.id!==schoolId||school.active!==true)throw Error('Active verified school required');
+   assertAcademicWritesOpen(school);
+   return handler(tx);
+  })
  });
  return Object.freeze({
   db:firestore,api,verifyAdmin,loadAuthoritative,loadTransactionalAuthoritative,

@@ -1,3 +1,4 @@
+import {assertAcademicWritesOpen} from './server-academic-write-fence.mjs';
 // Trusted Admin SDK only. No migration, update or overwrite. Review and
 // commit use the same authoritative transaction; caller verifies the ID token.
 import {createHash} from 'node:crypto';
@@ -41,6 +42,7 @@ export async function reviewOrImportStudents({firestore,schoolId,actorUid,cells,
  return firestore.runTransaction(async tx=>{
   const school=getValue(await tx.get(ref())),member=getValue(await tx.get(ref('members',actorUid)));
   if(school?.id!==schoolId||school.active!==true||member?.uid!==actorUid||member.schoolId!==schoolId||member.active!==true||member.role!=='school_admin')throw Error('Active School Admin required');
+  assertAcademicWritesOpen(school);
   const mode=school.rosterManifestMode??'legacy';
   if(!['legacy','ready'].includes(mode))throw Error('Roster setup is locked');
   const query=firestore.collection('schools/'+schoolId+'/students').orderBy('__name__').limit(MAX_EXISTING+1);
