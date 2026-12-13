@@ -1,11 +1,21 @@
 // Display-only projection of the existing primary validation contract.
 // No stored component, Firestore request or Save payload is added.
 import {primaryAchievementPair} from './configured-mark-preflight.mjs';
+// Keep the IEMIS primary labels free of attached maxima on entry screens.
+export function achievementLabel(name){
+ const text=String(name??'').trim();
+ if(/^no\.?\s*of\s*learning achievement$/i.test(text))return 'No. of Learning Achievement';
+ if(/^obtained learning achievement$/i.test(text))return 'Obtained Learning Achievement';
+ return null;
+}
+export function entryComponentLabel(component){
+ return achievementLabel(component.name)??(component.name+' / '+component.fullMarks);
+}
 export function teacherDisplayColumns(components,classId){
  const pair=primaryAchievementPair(components,classId);
- if(!pair)return components.map(c=>({component:c,label:c.name+' / '+c.fullMarks}));
+ if(!pair)return components.map(c=>({component:c,label:entryComponentLabel(c)}));
  const count=components.find(c=>c.key===pair.countKey),score=components.find(c=>c.key===pair.scoreKey);
- return [{component:count,label:'LA / '+count.fullMarks},{derived:true,label:'Full Marks'},{component:score,label:'Obtained / '+score.fullMarks}];
+ return [{component:count,label:'LA'},{derived:true,label:'Full Marks'},{component:score,label:'Obtained LA'}];
 }
 export function displayedPrimaryFullMarks(raw,max,absent){
  if(absent===true)return '—';

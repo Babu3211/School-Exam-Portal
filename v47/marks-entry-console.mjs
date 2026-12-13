@@ -34,6 +34,7 @@ import {iemisEntrySchema} from './iemis-entry.js';
 import {readEntrySettingsCoverage,entrySettingsAuditWorkbook,readAllTermSettingsCoverage,allTermSettingsAuditWorkbook} from './entry-settings-coverage.mjs';
 import {discoverVerifiedSubjectExamSettings} from './discover-subject-exam-settings.mjs';
 import {inspectConfiguredClassMarks,primaryAchievementPair} from './configured-mark-preflight.mjs';
+import {entryComponentLabel} from './teacher-mark-display.mjs';
 import {prepareConfiguredClassPublication} from './configured-class-publication-preview.mjs';
 import {prepareNewSubjectExamSettings,createNewSubjectExamSettings} from './create-subject-exam-settings.mjs';
 import {buildClassMarksReviewPackage} from './class-marks-review-package.mjs';
@@ -484,7 +485,7 @@ $('loadClassMarks').onclick=async()=>{
   classDraftRevision=restoredDraft?.revision??0;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject draft (not published)');
   $('classDraftStatus').textContent=restoredDraft?'Previously saved full-class Draft Revision '+classDraftRevision+' restored. Check all marks before updating.':'No prior Draft. Inspect all marks before saving.';
   classMarkSettings=settings;
-  const header=$('classMarkHeader');header.replaceChildren();for(const label of ['Student','Absent',...settings.components.map(c=>c.name+' / '+c.fullMarks)]){const th=document.createElement('th');th.textContent=label;header.append(th)}
+  const header=$('classMarkHeader');header.replaceChildren();for(const label of ['Student','Absent',...settings.components.map(entryComponentLabel)]){const th=document.createElement('th');th.textContent=label;header.append(th)}
   classMarkRoster=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id));
   const restoredById=new Map(restoredDraft?.entries.map(entry=>[entry.studentId,entry])??[]);
   classMarkContext={classId,term,subjectId,loadedContext:subjectDraftLoadedContext(roster,settings)};
