@@ -1,5 +1,5 @@
 // Reviewed Save Rules pointer operations, exact V47 only. All schools remain disabled.
-// Baseline stays canonical. No document writes, freeze, Delete, indexes,
+// Prior baseline is archived; canonical is the activated exact candidate. No document writes, freeze, Delete, indexes,
 // IAM, billing, Auth or Hosting changes. Never auto-restore while frozen.
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
@@ -15,7 +15,7 @@ const indexesBlob='1215325722c720586d685b6f1b3197e2d7159a4d';
 export const blob=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
 const valid=n=>typeof n==='string'&&n.startsWith(root+'/rulesets/')&&/^[A-Za-z0-9_-]+$/.test(n.slice((root+'/rulesets/').length));
 export function reviewedSources(){
- const baseline=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8'),candidate=integratedCandidateRules();
+ const baseline=readFileSync(new URL('./reviewed-save-prior-firestore.rules',import.meta.url),'utf8'),candidate=integratedCandidateRules();
  if(blob(baseline)!==baselineBlob||blob(candidate)!==candidateBlob||blob(readFileSync(new URL('../firestore.indexes.json',import.meta.url),'utf8'))!==indexesBlob)throw Error('Exact reviewed source or indexes changed');
  return candidate;
 }
@@ -43,7 +43,8 @@ export async function operate({call,allSchoolsOpen,op,candidate,expectedActive=n
  const before=(await call('GET',release)).rulesetName;
  const beforeHash=await hash(before);
  if(op==='inspect'){
-  if(before!==prior||beforeHash!==oldHash)throw Error('Unexpected active baseline');
+  const activated=root+'/rulesets/f695f077-62e7-4daa-8905-c450e03c3dc6';
+  if(!((before===prior&&beforeHash===oldHash)||(before===activated&&beforeHash===newHash)))throw Error('Unexpected active Rules pointer/source');
   const registry=await allSchoolsOpen();
   return {operation:op,active:before,activeBlob:beforeHash,candidateBlob:newHash,rollbackVerified:true,registry,changed:false};
  }
@@ -90,7 +91,7 @@ async function main(){
    return response.json();
   }
   console.log('V47 SAVE RULES: '+JSON.stringify(await operate({call,allSchoolsOpen,op,candidate,expectedActive:process.env.V47_EXPECTED_ACTIVE_RULESET})));
-  console.log('Rules-only operation; no school frozen, deletion, publication, indexes, IAM, billing or Hosting change. Canonical baseline remains unchanged; no Preview or Production cutover until separately reviewed canonical promotion and verification.');
+  console.log('Rules-only operation; no school frozen, deletion, publication, indexes, IAM, billing or Hosting change. Canonical source promotion does not authorize Production cutover; require exact live-source verification.');
  }finally{await deleteApp(app)}
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)await main().catch(e=>{console.error(String(e.message).slice(0,160));process.exitCode=1});

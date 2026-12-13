@@ -1,8 +1,28 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {readAcademicRulesBase} from '../v47/accounting/read-academic-rules-base.mjs';
+import {integratedCandidateRules} from '../v47/experiments/spark-reviewed-class-save/integrated-candidate-rules.mjs';
+import {readAcademicRulesBase,extractAcademicRulesBase} from '../v47/accounting/read-academic-rules-base.mjs';
 // The exact reviewed finance fragment has its own bounded structural and emulator tests.
-const {baseRules:rules}=readAcademicRulesBase();
+const {baseRules:canonical}=readAcademicRulesBase();
+// The only new allowances are the exact activated reviewed Save block and
+// opted-in Viewer roster get. Check the full canonical bytes before removing
+// those two separately bounded additions for the unchanged legacy assertions.
+assert.equal(integratedCandidateRules(),readFileSync(new URL('../v47/firestore.rules',import.meta.url),'utf8'));
+const archived=readFileSync(new URL('../v47/diagnostics/reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
+const indexes=JSON.parse(readFileSync(new URL('../v47/firestore.indexes.json',import.meta.url),'utf8'));
+const {baseRules:rules}=extractAcademicRulesBase(archived,indexes);
+const startSave=canonical.indexOf('   match /spark_reviewed_class_saves/{id}{');
+const endSave=canonical.indexOf('      // Fail closed: individual mark writes bypass complete-class validation.',startSave);
+assert.ok(startSave>=0&&endSave>startSave);
+const saved=canonical.slice(startSave,endSave);
+assert.ok(saved.length<4500);
+assert.equal((saved.match(/allow\s+/g)||[]).length,4);
+assert.doesNotMatch(saved,/allow\s+(?:read|write)\s*:/);
+for(const guard of ["sparkReviewedClassSavesEnabled',false)==true","academicWriteFrozen',false)==false","allow list,delete: if false;","d.draft==source","review.draft==source","request.resource.data.saveRevision==resource.data.saveRevision+1","request.resource.data.draft.revision>resource.data.draft.revision"])assert.ok(saved.includes(guard),'Missing reviewed Save guard '+guard);
+const viewer="\n        // Candidate read-only viewer roster, only in an explicitly enabled school.\n        allow get: if memberRole(sid,'viewer') && rosterMode()=='ready' && get(schoolPath(sid)).data.get('sparkReviewedClassSavesEnabled',false)==true;";
+assert.equal(canonical.split(viewer).length,2);
+assert.equal(canonical.replace(saved,'').replace(viewer,''),rules,'No other academic permissions may change');
+console.log('PASS exact activated Save Rules, opt-in Viewer get and preserved prior academic rules');
 assert.match(rules,/^rules_version = '2';/);
 assert.equal(rules.split("rules_version = '2';").length-1,1);
 assert.match(rules,/match \/schools\/\{sid\}/);

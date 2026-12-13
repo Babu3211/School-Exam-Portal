@@ -16,7 +16,7 @@ const oldHash='a4a081c0449f79f1304f91777fb532d18dab3e23';
 const newHash='f0b324aedbdd72a1217d55dad3ff1802ed0e1d32';
 const old=execFileSync('git',['cat-file','blob',oldHash],{encoding:'utf8'});
 // Rehearse the exact previously approved source, not a new candidate.
-const next=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
+const next=readFileSync(new URL('./reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
 const workingRules=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
 const indexes=readFileSync(new URL('../firestore.indexes.json',import.meta.url),'utf8');
 const hash=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};

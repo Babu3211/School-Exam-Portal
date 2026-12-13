@@ -33,16 +33,18 @@ if(process.argv.includes('--offline')){
   const active=(await getRules(release)).rulesetName;
   if(!rulesetName(active))throw Error('Unexpected active Rules resource');
   const files=(await getRules(active)).source?.files;
-  if(!Array.isArray(files)||files.length!==1||typeof files[0].content!=='string'||blob(files[0].content)!==baseline)throw Error('Live Rules baseline mismatch');
+  if(active!==root+'/rulesets/f695f077-62e7-4daa-8905-c450e03c3dc6'||!Array.isArray(files)||files.length!==1||typeof files[0].content!=='string'||blob(files[0].content)!==candidateBlob)throw Error('Live activated Rules mismatch');
+  const priorFiles=(await getRules(root+'/rulesets/db1e01ee-c65a-4a91-9157-5e98e10e98c2')).source?.files;
+  if(!Array.isArray(priorFiles)||priorFiles.length!==1||typeof priorFiles[0].content!=='string'||blob(priorFiles[0].content)!==baseline)throw Error('Prior rollback source mismatch');
   const db=getFirestore(app),schools=db.collection('schools');
   // Only one school document and two bounded count-only queries; no marks, students or Auth reads.
   const [school,enabled,frozen]=await Promise.all([schools.doc(schoolId).get(),schools.where('sparkReviewedClassSavesEnabled','==',true).limit(1).count().get(),schools.where('academicWriteFrozen','==',true).limit(1).count().get()]);
   const data=school.data();
   if(!school.exists||data.id!==schoolId||data.active!==true)throw Error('Target school unavailable or inactive');
   if((await getRules(release)).rulesetName!==active)throw Error('Rules changed during inspection');
-  const report={project,activeRuleset:active,baselineBlob:baseline,candidateBlob,baselineSourceVerified:true,rollbackSourceAvailable:true,targetRosterReady:data.rosterManifestMode==='ready',targetOptIn:data.sparkReviewedClassSavesEnabled===true,targetFreezeClear:data.academicWriteFrozen===undefined||data.academicWriteFrozen===false,anyEnabledSchool:enabled.data().count>0,anyFrozenSchool:frozen.data().count>0,quotaVerified:false,activationAuthorized:false,changed:false};
+  const report={project,activeRuleset:active,baselineBlob:baseline,candidateBlob,baselineSourceVerified:true,activeCandidateVerified:true,rollbackSourceAvailable:true,targetRosterReady:data.rosterManifestMode==='ready',targetOptIn:data.sparkReviewedClassSavesEnabled===true,targetFreezeClear:data.academicWriteFrozen===undefined||data.academicWriteFrozen===false,anyEnabledSchool:enabled.data().count>0,anyFrozenSchool:frozen.data().count>0,quotaVerified:false,activationAuthorized:false,changed:false};
   console.log('V47 REVIEWED SAVE READINESS: '+JSON.stringify(report));
   if(report.targetOptIn||report.anyEnabledSchool||report.anyFrozenSchool||!report.targetFreezeClear||!report.targetRosterReady)throw Error('Activation preconditions need review; no changes made');
-  console.log('PASS read-only baseline and readiness inspection; current Spark quota, backup, full registry validation and separate owner activation consent still required.');
+  console.log('PASS read-only activated candidate and prior rollback source inspection; no school opt-in or production release authorized.');
  }finally{await deleteApp(app)}
 }

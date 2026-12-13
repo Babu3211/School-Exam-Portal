@@ -52,7 +52,7 @@ jobs:
         with:
           node-version: '22'
       - run: |
-          test "$(git hash-object v47/firestore.rules)" = 'f0b324aedbdd72a1217d55dad3ff1802ed0e1d32'
+          test "$(git hash-object v47/diagnostics/reviewed-save-prior-firestore.rules)" = 'f0b324aedbdd72a1217d55dad3ff1802ed0e1d32'
           node scripts/test-v47-rules-structure.mjs
           node scripts/test-v47-subject-rules-static.mjs
           node v47/diagnostics/test-reviewed-primary-admin-rules-offline.mjs

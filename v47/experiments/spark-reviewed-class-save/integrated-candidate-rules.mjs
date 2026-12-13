@@ -1,8 +1,8 @@
-// Build only an isolated candidate from exact reviewed canonical source.
-// Do not write to v47/firestore.rules or deploy this experimental policy.
+// Reconstruct the reviewed candidate from the preserved exact prior Rules.
+// The current canonical source must be byte-identical to the activated candidate.
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-const baseline=readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8');
+const baseline=readFileSync(new URL('../../diagnostics/reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
 const blob=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
 export function integratedCandidateRules(){
  if(blob(baseline)!=='f0b324aedbdd72a1217d55dad3ff1802ed0e1d32')throw Error('Canonical Rules changed; candidate needs exact re-review');
@@ -16,5 +16,6 @@ export function integratedCandidateRules(){
  if(candidate.length!==baseline.length+block.length+1+viewer.length||
     candidate.replace(block+'\n',()=> '').replace(viewer,()=> '')!==baseline)
   throw Error('Candidate must contain only the two exact additions');
+ if(blob(candidate)!=='7233b17c6848e1623597db554a811f472835df99'||readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8')!==candidate)throw Error('Canonical source must match exact activated Rules');
  return candidate;
 }

@@ -14,7 +14,7 @@ const indexesBlob='1215325722c720586d685b6f1b3197e2d7159a4d';
 export const blob=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
 const valid=n=>typeof n==='string'&&n.startsWith(root+'/rulesets/')&&/^[A-Za-z0-9_-]+$/.test(n.slice((root+'/rulesets/').length));
 export function reviewedSources(){
- const baseline=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8'),candidate=readFileSync(new URL('./academic-delete-firestore.rules',import.meta.url),'utf8');
+ const baseline=readFileSync(new URL('./reviewed-save-prior-firestore.rules',import.meta.url),'utf8'),candidate=readFileSync(new URL('./academic-delete-firestore.rules',import.meta.url),'utf8');
  if(blob(baseline)!==baselineBlob||blob(candidate)!==candidateBlob||blob(readFileSync(new URL('../firestore.indexes.json',import.meta.url),'utf8'))!==indexesBlob)throw Error('Exact reviewed source or indexes changed');
  return candidate;
 }
@@ -68,6 +68,7 @@ export async function operate({call,allSchoolsOpen,op,candidate,expectedActive=n
 async function main(){
  const op=process.env.V47_RULES_OPERATION??'inspect';
  authorize(process.env,op);
+ if(blob(readFileSync(new URL('../firestore.rules',import.meta.url),'utf8'))!==baselineBlob)throw Error('Historical academic freeze candidate retired for new canonical Rules; separately review a new candidate');
  const candidate=reviewedSources();
  const raw=process.env.V47_TARGET_AUDIT_CREDENTIAL;delete process.env.V47_TARGET_AUDIT_CREDENTIAL;
  const key=JSON.parse(raw??'null');if(key?.type!=='service_account'||key.project_id!==project)throw Error('Dedicated V47 credential required');
