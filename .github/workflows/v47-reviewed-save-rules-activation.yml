@@ -1,0 +1,37 @@
+name: V47 reviewed Save Rules activation and rollback (manual only)
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [inspect, activate, restore]
+        required: true
+      reviewed_commit:
+        description: Exact integrated source commit (manual activation/restore)
+        required: false
+        type: string
+      approval:
+        description: Exact separate owner approval phrase
+        required: false
+        type: string
+      evidence:
+        description: BACKUP QUOTA AND ROLLBACK VERIFIED (activation only)
+        required: false
+        type: string
+      browser_run_id:
+        description: Exact successful integrated browser E2E run (activation only)
+        required: false
+        type: string
+      expected_active_ruleset:
+        description: Exact activated ruleset resource (restore only)
+        required: false
+        type: string
+permissions: {}
+jobs:
+  select-v47-branch:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require the V47 branch
+        run: |
+          echo '::error::Select smss-v47-multischool-work in the Run workflow branch menu.'
+          exit 1
