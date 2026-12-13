@@ -3406,7 +3406,7 @@ try{
       const adminDrafts=await db.collectionGroup('themes').get();
       const own=adminDrafts.docs.filter(d=>d.ref.path.startsWith('schools/'+school.sid+'/admin_assessment_drafts/alpha-admin/'));
       assert.equal(own.length,1);assert.equal(own[0].data().ratings[0],'3');
-      await own[0].ref.delete();
+      const ownStudentId=own[0].data().studentId;
       console.log('PASS native Admin direct assessment own draft save/reload');
       await view.locator('#portfolioGrade').selectOption('1');
       await view.locator('#portfolioRoster').click();
@@ -3424,6 +3424,18 @@ try{
       assert.equal(await annualToggle.getAttribute('aria-expanded'),'true');
       assert.equal(await view.locator('#annualReviewRead').isVisible(),true);
       assert.equal(await view.locator('#adminDraftRead').isVisible(),false);
+      assert.equal(await view.locator('#annualDraftSource').inputValue(),'teacher');
+      await view.locator('#portfolioStudent').selectOption(ownStudentId);
+      await view.locator('#annualDraftSource').selectOption('admin-own');
+      await view.locator('#annualReviewRead').click();
+      await view.locator('#annualReviewRows tr').first().waitFor({state:'visible'});
+      assert.match(await view.locator('#annualReviewStatus').textContent(),/^My Admin Draft/);
+      const ownMathRow=view.locator('#annualReviewRows tr').filter({hasText:'Mathematics'});
+      assert.match(await ownMathRow.locator('td').nth(4).textContent(),/Regular: 1\s*\//,'Own saved rating is counted in own annual progress');
+      await view.locator('#annualDraftSource').selectOption('teacher');
+      assert.equal(await view.locator('#annualReviewRows tr').count(),0,'Changing source clears previous report');
+      await own[0].ref.delete();
+      await view.locator('#portfolioStudent').selectOption('s1');
       await view.locator('#annualReviewRead').click();
       await view.locator('#annualReviewRows tr').first().waitFor({state:'visible'});
       const geometry=await view.locator('#annualReviewHead th').evaluateAll(th=>th.map(x=>({whiteSpace:getComputedStyle(x).whiteSpace,wordBreak:getComputedStyle(x).wordBreak})));

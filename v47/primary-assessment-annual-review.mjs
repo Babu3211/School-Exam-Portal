@@ -1,6 +1,6 @@
 // CDC 2083 Annex 4 (PDF p.149), seven subject rows and weekly periods.
 // Saved private drafts only; never combine ambiguous teacher assignments.
-import {primarySubjectKey,loadAdminAssessmentWorksheet} from './primary-assessment-teacher-worksheet.mjs';
+import {primarySubjectKey,loadAdminAssessmentWorksheet,loadPrimaryEntryWorksheet} from './primary-assessment-teacher-worksheet.mjs';
 import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
 import {readAssessmentDraftProgress} from './primary-assessment-draft-progress.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -42,6 +42,7 @@ export function annualAnnexPrintModel(report){
  const profile=report.schoolProfile??{},school=profile.nameNepali||profile.nameEnglish||'—',address=profile.addressNepali||profile.addressEnglish||'—';
  const attendance=report.attendance,operating=report.operating;
  const metadataLines=[
+  'Draft source: '+(report.draftSource==='admin-own'?'Own Admin Draft':'Teacher Draft'),
   'विद्यालयको नाम: '+school+(profile.nameNepali&&profile.nameEnglish?' / '+profile.nameEnglish:''),
   ...(lower?['ठेगाना: '+address]:[]),
   'सङ्केत नं.: '+report.schoolId+'    शैक्षिक सत्र: '+neDigits(report.year),
@@ -49,7 +50,7 @@ export function annualAnnexPrintModel(report){
   'विद्यालय सञ्चालन भएको दिन: '+(operating?neDigits(operating.operatingDays):'—')+'    उपस्थित भएको दिन: '+(attendance.recorded?neDigits(attendance.present):'—')+'    उपस्थिति प्रतिशत: '+(operating?.percentage!=null?neDigits(operating.percentage.toFixed(2))+'%':'—')
  ];
  const footerLines=['कक्षा शिक्षक: __________________    प्रधानाध्यापक: __________________    मिति: __________________',...(lower?['उपलब्धि स्तरको व्याख्या: A* उत्कृष्ट; A उच्च; B राम्रो; C सामान्य; D कमजोर; E ज्यादै कमजोर। ठीक ९०% को सीमा समीक्षा बाँकी।']:[]),'समीक्षा मात्र — आधिकारिक प्रकाशन होइन। '+annualAttendanceText(attendance)+' '+annualOperatingDaysText(operating),migratedAssessmentEvidenceText(report.migratedEvidence)];
- return Object.freeze({...report,title:lower?'अनुसूची २ — विद्यार्थीको प्रगति प्रतिवेदन':'अनुसूची ४ — प्रगति प्रतिवेदन',headers,rows,metadataLines,footerLines,stageSummary:'',notice:'DRAFT / समीक्षा मात्र — NOT official annual report. Migrated assessment observations are not included.'});
+ return Object.freeze({...report,title:lower?'अनुसूची २ — विद्यार्थीको प्रगति प्रतिवेदन':'अनुसूची ४ — प्रगति प्रतिवेदन',headers,rows,metadataLines,footerLines,stageSummary:'',notice:'DRAFT / समीक्षा मात्र — '+(report.draftSource==='admin-own'?'Own Admin Draft':'Teacher Draft')+' — NOT official annual report. Migrated assessment observations are not included.'});
 }
 // School-supplied local curriculum, single saved stage. This is a review under
 // the class-level CDC scale, not approval of the school's local rubric or publication.
@@ -132,11 +133,14 @@ export async function readUpperAnnualReview(args){if(!['4','5'].includes(args.gr
 export async function readAnnualReview(args){
  const {actor,schoolId,grade,studentId,db,api,assertCurrent}=args,uid=actor?.uid;
  if(actor?.role!=='school_admin'||actor.active!==true||actor.schoolId!==schoolId||!['1','2','3','4','5'].includes(grade)||args.auth?.currentUser?.uid!==uid||!/^[A-Za-z0-9_-]{1,128}$/.test(studentId??''))throw Error('Verified primary School Admin required');
+ const draftSource=args.draftSource??'teacher';
+ if(!['teacher','admin-own'].includes(draftSource))throw Error('Invalid annual draft source');
+ const own=draftSource==='admin-own';
  const check=()=>{assertCurrent();if(actor.uid!==uid||actor.schoolId!==schoolId||actor.role!=='school_admin'||actor.active!==true||args.auth?.currentUser?.uid!==uid)throw Error('Annual review scope changed')};
  const read=async path=>{check();const s=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return s.exists()?s.data():null};
  const verify=async()=>{const member=await verifySchoolSession({schoolId,uid,readDocument:read});check();if(member.role!=='school_admin')throw Error('School Admin required')};
  await verify();const root='schools/'+schoolId;
- const [student,subjects,assignments,registry,profile]=await Promise.all([read(root+'/students/'+studentId),readSchoolSubjectCatalog({db,api,actor,schoolId,schoolClass:grade,assertCurrent:check}),api.getDocsFromServer(api.query(api.collection(db,'schools',schoolId,'teacher_assignments'),api.where('classId','==',grade),api.limit(501))),read(root),read(root+'/school_settings/profile')]);check();
+ const [student,subjects,assignments,registry,profile]=await Promise.all([read(root+'/students/'+studentId),readSchoolSubjectCatalog({db,api,actor,schoolId,schoolClass:grade,assertCurrent:check}),own?Promise.resolve({docs:[]}):api.getDocsFromServer(api.query(api.collection(db,'schools',schoolId,'teacher_assignments'),api.where('classId','==',grade),api.limit(501))),read(root),read(root+'/school_settings/profile')]);check();
  if(registry?.id!==schoolId||registry.active!==true||profile&&profile.schoolId!==schoolId)throw Error('School profile identity mismatch');
  const schoolProfile=schoolProfileView(profile??{},registry.name);
  if(student?.schoolId!==schoolId||student.class!==grade||student.active===false)throw Error('Active student required');
@@ -148,12 +152,12 @@ export async function readAnnualReview(args){
   const blank=note=>[index+1,label,hours,'','','',note];
   if(matches.length!==1){rows.push(blank(matches.length?'Ambiguous subject registration':'Subject not registered'));continue}
   const subject=matches[0],assigned=duties.filter(a=>a.subjectId===subject.id);
-  if(assigned.length!==1){rows.push(blank(assigned.length?'Multiple assigned teachers — review required':'No assigned teacher'));continue}
-  const teacherUid=assigned[0].uid;
+  if(!own&&assigned.length!==1){rows.push(blank(assigned.length?'Multiple assigned teachers — review required':'No assigned teacher'));continue}
+  const teacherUid=own?undefined:assigned[0].uid;
   // A missing local source is not an error for the other subjects.
   const local=key==='hamrodhunibeshi';
   if(local&&!(await readLocalAssessmentSource({...args,subjectId:subject.id,assertCurrent:check}))){rows.push(blank('School local curriculum not registered'));continue}
-  const model=await loadAdminAssessmentWorksheet({...args,subjectId:subject.id,teacherUid,assertCurrent:check});
+  const model=own?await loadPrimaryEntryWorksheet({...args,subjectId:subject.id,assertCurrent:check}):await loadAdminAssessmentWorksheet({...args,subjectId:subject.id,teacherUid,assertCurrent:check});
   const progress=await readAssessmentDraftProgress({...args,model,reviewTeacherUid:teacherUid,assertCurrent:check});check();
   if(local){
    const expected=model.themes.reduce((n,t)=>n+t.count,0),total=progress.totals[0];
@@ -183,7 +187,7 @@ export async function readAnnualReview(args){
  const attendance=summarizeAnnualAttendance({schoolId,grade,studentId,docs:attendanceSnap.docs,legacyDocs:legacySnap.docs,section:String(student.section??''),asOf});
  const operating=reviewOperatingDays(attendance,args.operatingDays,args.registerSource,asOf);
  await verify();check();
- return Object.freeze({attendance,operating,migratedEvidence,schoolProfile,rollNo:String(student.rollNo??''),title:lower?'Annual Student Progress — Annex 2 Review':'Annual Student Progress — Annex 4 Review',schoolId,studentId,studentName:String(student.nameEnglish??student.name??studentId),grade,section:String(student.section??''),year:'2083',historical:0,headers:annualReviewHeaders(grade),rows:Object.freeze(rows.map(Object.freeze)),notice:'Saved teacher drafts only — NOT official annual report. Migrated assessment observations are not included. Daily attendance is a review, not verified school operating days.',stageSummary:(lower?'CDC 2076 A*–E scale; draft levels only. ':'') +annualAttendanceText(attendance)+' '+annualOperatingDaysText(operating)+' Signatures pending official verification. Class teacher __________ · Headteacher __________ · Date __________',officialAssessmentApproved:false});
+ return Object.freeze({draftSource,attendance,operating,migratedEvidence,schoolProfile,rollNo:String(student.rollNo??''),title:lower?'Annual Student Progress — Annex 2 Review':'Annual Student Progress — Annex 4 Review',schoolId,studentId,studentName:String(student.nameEnglish??student.name??studentId),grade,section:String(student.section??''),year:'2083',historical:0,headers:annualReviewHeaders(grade),rows:Object.freeze(rows.map(Object.freeze)),notice:(own?'Saved own Admin drafts only':'Saved teacher drafts only')+' — NOT official annual report. Migrated assessment observations are not included. Daily attendance is a review, not verified school operating days.',stageSummary:(lower?'CDC 2076 A*–E scale; draft levels only. ':'') +annualAttendanceText(attendance)+' '+annualOperatingDaysText(operating)+' Signatures pending official verification. Class teacher __________ · Headteacher __________ · Date __________',officialAssessmentApproved:false});
 }
 export function exportUpperAnnualReview(report,kind){
  if(!['word','excel'].includes(kind))throw Error('Invalid annual export');

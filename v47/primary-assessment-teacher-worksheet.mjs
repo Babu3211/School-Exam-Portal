@@ -128,8 +128,15 @@ export async function loadPrimaryEntryWorksheet(args){
  const key=primarySubjectKey(subject.name);if(!key)throw Error('Subject reference not verified');
  const ref=key==='hamrodhunibeshi'?await readLocalAssessmentSource({...args,assertCurrent:check}):assessmentThemeReference({catalogue,grade,subject:key});
  if(!ref?.rows.length)throw Error('Theme reference unavailable');
- const roster=await loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId:grade,activeOnly:true,assertCurrent:check});check();
- await verify();
+ // A report for one selected student should not fetch the entire class roster.
+ let roster;
+ if(args.studentId!==undefined){
+  if(!/^[A-Za-z0-9_-]{1,128}$/.test(args.studentId??''))throw Error('Invalid student');
+  const student=await read('schools/'+schoolId+'/students/'+args.studentId);
+  if(student?.schoolId!==schoolId||student.class!==grade||student.active===false)throw Error('Active school student required');
+  roster={students:[{...student,id:args.studentId}]};
+ }else roster=await loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId:grade,activeOnly:true,assertCurrent:check});
+ check();await verify();
  return Object.freeze({...buildAssessmentWorksheet({schoolId,grade,subjectId,subjectName:subject.name,key,roster,ref}),entryOwnerRole:'school_admin'});
 }
 function buildAssessmentWorksheet({schoolId,grade,subjectId,subjectName,key,roster,ref}){
