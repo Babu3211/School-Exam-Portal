@@ -13,7 +13,8 @@ import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
-import {saveReviewedClass} from './spark-reviewed-class-save.mjs';
+import {saveReviewedClass,readReviewedClass} from './spark-reviewed-class-save.mjs';
+import {sameFirestoreRecord} from './firestore-record-equality.mjs';
 import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {enforceSchoolIdle} from './school-firebase-client.mjs';
@@ -223,6 +224,20 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     return !stored||stored.isAbsent!==local.isAbsent||(!local.isAbsent&&normalized.components.some(c=>stored.values[c.key]!==local.values[c.key]));
    }))throw Error('Displayed marks differ from saved revision; reload');
    check();
+   // Already-saved revision: avoid a repeat private review and its roster reads.
+   // Verify the current server snapshot, permissions, roster and settings first.
+   // Never claim success for stale or malformed saved data.
+   let prior=null;
+   if(internal){
+    const priorSnap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',completeClassDraftId(scope.context)));check();
+    prior=priorSnap.exists()?priorSnap.data():null;
+    if(prior?.draft?.revision===revision){
+     if(!sameFirestoreRecord(prior.draft,snapshot))throw Error('Saved revision differs; reload');
+     const existing=await readReviewedClass({db,api,auth,actor,...scope.context});check();
+     if(existing.revision!==revision||existing.saveRevision!==prior.saveRevision)throw Error('Saved revision changed; reload');
+     reviewStatus.textContent='यो Revision पहिले नै Save गरिएको छ। नयाँ परिवर्तन गरेर मात्र Update गर्नुहोस्।';return;
+    }
+   }
    if(!window.confirm(scope.name+' — Revision '+revision+', '+verified.rosterCount+' विद्यार्थीको सुरक्षित निजी समीक्षा पुष्टि गर्ने? आधिकारिक अङ्क प्रकाशन हुँदैन।')){reviewStatus.textContent='निजी समीक्षा रद्द भयो।';return}
    check();const args={db,api,auth,actor,...scope.context,expectedRevision:revision,assertCurrent:check};
    const saved=await savePrivateClassReview({...args,confirmed:true,expectedDraftSnapshot:snapshot});check();
@@ -233,9 +248,6 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    if(internal){
     const schoolSnap=await api.getDocFromServer(api.doc(db,'schools',schoolId));check();
     if(!schoolSnap.exists()||!reviewedSaveReportAvailable({school:schoolSnap.data(),actor,classId:scope.context.classId,term:scope.context.examId}))throw Error('Reviewed Save not enabled for this school');
-    const priorSnap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',completeClassDraftId(scope.context)));check();
-    const prior=priorSnap.exists()?priorSnap.data():null;
-    if(prior?.draft?.revision===revision){reviewStatus.textContent='यो Revision पहिले नै Save गरिएको छ।';return;}
     if(!window.confirm(scope.name+' — '+confirmed.rosterCount+' विद्यार्थीको समीक्षा गरिएको अङ्क विद्यालयभित्र Admin, Teacher र Viewer लाई हेर्न मिल्ने गरी Save गर्ने? आधिकारिक नतिजा प्रकाशित हुँदैन।')){reviewStatus.textContent='विद्यालयभित्र Save रद्द भयो। निजी समीक्षा सुरक्षित छ।';return;}
     check();const result=await saveReviewedClass({...args,expectedDraftRevision:revision,expectedSaveRevision:prior?.saveRevision??0,expectedDraftSnapshot:snapshot,assertCurrent:check});check();
     reviewStatus.textContent=scope.name+' — '+result.saved+' विद्यार्थीको समीक्षा गरिएको अङ्क Save भयो। Ledger मा हेर्न मिल्छ। आधिकारिक प्रकाशन भएको छैन।';

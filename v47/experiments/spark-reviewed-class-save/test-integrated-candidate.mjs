@@ -16,7 +16,7 @@ const argsFor=(uid,role)=>({...scope,api,db:env.authenticatedContext(uid).firest
 const admin=argsFor('admin','school_admin'),teacher=argsFor('teacher','teacher'),viewer=argsFor('viewer','viewer');
 const save=rev=>saveReviewedClass({...admin,expectedDraftRevision:rev,expectedSaveRevision:rev-1});
 const newDraft=async(rev)=>{
- const next=prepareCompleteClassDraft({...scope,actor,settings:{...settings,settingsId:id},expectedStudentIds:ids,drafts,expectedRevision:rev-1}).data;
+ const next=prepareCompleteClassDraft({...scope,actor,settings:{...settings,settingsId:id},expectedStudentIds:ids,drafts:rev===1?drafts:drafts.map((d,i)=>i===0?{studentId:d.studentId,values:{th:42,pr:19}}:i===2?{studentId:d.studentId,values:{th:10,pr:5}}:d),expectedRevision:rev-1}).data;
  await api.setDoc(path(admin.db,'class_mark_drafts',id),{...next,updatedAt:api.serverTimestamp()});
  const stored=(await api.getDocFromServer(path(admin.db,'class_mark_drafts',id))).data();
  await api.setDoc(path(admin.db,'class_mark_draft_reviews',id,'revisions','r'+rev),{format:'smss-v47-private-class-review-v1',schoolId,draftId:id,draft:stored,components,reviewedBy:'admin',reviewedAt:api.serverTimestamp()});
@@ -67,8 +67,21 @@ try{
  await assert.rejects(loadSparkReviewedSaveReport(reportArgs));
  // Admin can obtain stale prior revision and atomically refresh it against
  // the new roster/current private review. No per-student writes.
- assert.equal((await save(2)).saveRevision,2);
- assert.equal((await readReviewedClass(viewer)).entries.length,150);
+ let clientReads=0,clientWrites=0,attempts=0;
+ const countedApi={...api,runTransaction:(db,fn,opts)=>api.runTransaction(db,tx=>{attempts++;return fn({get:r=>{clientReads++;return tx.get(r)},set:(r,v)=>{clientWrites++;return tx.set(r,v)}})},opts)};
+ const updated=await saveReviewedClass({...admin,api:countedApi,expectedDraftRevision:2,expectedSaveRevision:1});
+ assert.equal(updated.saveRevision,2);
+ assert.equal(attempts,1);assert.equal(clientReads,7);assert.equal(clientWrites,1);
+ const afterEdit=await readReviewedClass(viewer);
+ assert.equal(afterEdit.entries.length,150);
+ assert.deepEqual(afterEdit.entries[0].values,{th:42,pr:19});
+ assert.equal(afterEdit.entries[2].isAbsent,false);
+ assert.deepEqual(afterEdit.entries[2].values,{th:10,pr:5});
+ const storedAfter=(await api.getDoc(path(admin.db,'spark_reviewed_class_saves',id))).data();
+ assert.equal(storedAfter.saveRevision,2);assert.equal(storedAfter.draft.entries.length,150);
+ await assert.rejects(saveReviewedClass({...admin,expectedDraftRevision:2,expectedSaveRevision:1}));
+ assert.equal((await api.getDoc(path(admin.db,'spark_reviewed_class_saves',id))).data().saveRevision,2);
+ console.log('PASS edited marks replace same class document; absent correction; stale save rejected; 7 SDK reads and 1 SDK write, excluding Rules dependent reads');
  assert.equal((await loadSparkReviewedSaveReport(reportArgs)).rosterCount,150);
  await env.withSecurityRulesDisabled(c=>api.updateDoc(path(c.firestore(),'subjects',subjectId),{name:'Optional II Mathematics'}));
  await assert.rejects(readReviewedClass(viewer));
