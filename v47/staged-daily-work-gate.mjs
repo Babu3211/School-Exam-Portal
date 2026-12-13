@@ -26,6 +26,15 @@ export function requireJobs(full,browser){
 export function firstRelease(r){
  assert.deepEqual(r,{project:'smss-exam-portal-v47',channel:'live',prior:null,previousHttpStatus:404,firstRelease:true},'Staged path only allows first live release with no prior version');
 }
+export function updateRelease(r){
+ assert.deepEqual(Object.keys(r).sort(),['channel','firstRelease','previousHttpStatus','prior','project'].sort());
+ assert.equal(r.project,'smss-exam-portal-v47');assert.equal(r.channel,'live');
+ assert.equal(r.previousHttpStatus,200);assert.equal(r.firstRelease,false);
+ assert.ok(r.prior&&typeof r.prior==='object','Verified previous version required');
+ assert.deepEqual(Object.keys(r.prior).sort(),['release','version']);
+ assert.match(r.prior.release,/^sites\/smss-exam-portal-v47\/(?:channels\/live\/)?releases\/[A-Za-z0-9_-]+$/);
+ assert.match(r.prior.version,/^sites\/smss-exam-portal-v47\/versions\/[A-Za-z0-9_-]+$/);
+}
 export function schoolEvidence(log){
  const get=prefix=>{const lines=log.split('\n').filter(l=>l.startsWith(prefix));assert.equal(lines.length,1,'Missing or ambiguous '+prefix);return JSON.parse(lines[0].slice(prefix.length))};
  const auth=get('MEMBER AUTH COVERAGE: ');
@@ -47,6 +56,7 @@ const args=process.argv.slice(2);
 if(args[0]==='--select')console.log(selectRuns(read(args[1]),args[2]).join(' '));
 else if(args[0]==='--jobs')requireJobs(read(args[1]),read(args[2]));
 else if(args[0]==='--first-release')firstRelease(read(args[1]));
+else if(args[0]==='--update-release')updateRelease(read(args[1]));
 else if(args[0]==='--school')schoolEvidence(readFileSync(args[1],'utf8'));
 else if(args[0]==='--self-test'){
  const sha='a'.repeat(40),common={head_sha:sha,head_branch:'smss-v47-multischool-work',event:'push',status:'completed',run_attempt:1,path:'.github/workflows/test.yml'};
@@ -59,6 +69,9 @@ else if(args[0]==='--self-test'){
  assert.throws(()=>requireJobs({jobs:[job('full-v47')]},{jobs:[]}));
  const first={project:'smss-exam-portal-v47',channel:'live',prior:null,previousHttpStatus:404,firstRelease:true};
  firstRelease(first);assert.throws(()=>firstRelease({...first,prior:{version:'old'},firstRelease:false}));assert.throws(()=>firstRelease({...first,project:'exam-portal-smss-95016'}));
+ const update={...first,prior:{release:'sites/smss-exam-portal-v47/channels/live/releases/example',version:'sites/smss-exam-portal-v47/versions/example'},previousHttpStatus:200,firstRelease:false};
+ updateRelease(update);assert.throws(()=>firstRelease(update));assert.throws(()=>updateRelease(first));
+ for(const bad of [{...update,previousHttpStatus:404},{...update,project:'exam-portal-smss-95016'},{...update,prior:{...update.prior,version:'sites/other/versions/example'}},{...update,firstRelease:true},{...update,prior:null}])assert.throws(()=>updateRelease(bad));
  const roles={school_admin:1,teacher:1,viewer:1};
  const auth={active:roles,enabledAuthByRole:roles,invalid:0,activeMissingAuth:0,activeDisabledAuth:0,authUnaccounted:0};
  const terms={'1st':{valid:1,missing:0,duplicate:0,invalid:0},'2nd':{valid:0,missing:1,duplicate:0,invalid:0},final:{valid:0,missing:1,duplicate:0,invalid:0}};
