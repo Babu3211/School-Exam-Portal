@@ -37,7 +37,10 @@ export async function previewPermanentDelete({auth,firestore,idToken,schoolId,ki
   candidateCounts={delete:candidate.mutations.filter(m=>m.operation==='delete').length,replace:candidate.mutations.filter(m=>m.operation==='replace').length};
  }catch{blockers.push({type:'unreviewed_mutation_dependencies'});}
  blockers.push({type:'trusted_write_freeze_not_verified'},{type:'production_delete_not_enabled'});
- if(kind==='role')blockers.push({type:'cross_school_auth_review_required'});
+ if(kind==='role'){
+  blockers.push({type:'cross_school_auth_review_required'});
+  if(plan.rows.some(r=>r.action==='preserve_student_work'))blockers.push({type:'teacher_student_work_handover_required'});
+ }
  if(kind==='staff')blockers.push({type:'staff_finance_identity_review_required'});
  const fingerprint=createHash('sha256').update(JSON.stringify([inventory.inventoryFingerprint,kind,targetId,classId])).digest('hex');
  assertCurrent();

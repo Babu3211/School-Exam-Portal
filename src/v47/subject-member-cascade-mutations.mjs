@@ -62,18 +62,25 @@ export function buildMemberCascadeMutations({schoolId,uid,actorUid,records,confi
   const d=byPath.get(row.path),p=row.path.split('/'),c=p[2];
   if(row.action==='membership_record'){
    if(p.length!==4||p[3]!==uid||d.uid!==uid)reject();
+  }else if(row.action==='preserve_student_work'){
+   // Preserve exact source. Verified handover/read path is required before live membership removal.
+   if(c==='teacher_assessment_drafts'||c==='admin_assessment_drafts'){
+    if(!isOwnedWorksheet(row.path,d)||d.teacherUid!==uid)reject();
+   }else if(c==='teacher_mark_drafts'){
+    if(p.length!==6||p[3]!==uid||p[4]!=='class_drafts'||p[5]!==completeClassDraftId(d)||d.updatedBy!==uid||d.settingsId!==p[5])reject();
+   }else reject();
+   continue;
+  }else if(row.action==='shared_authorship_review'&&['marks','component_marks','attendance','subject_attendance','cdc_observations','cdc_serofero_indicators','class_mark_drafts','class_mark_draft_reviews','official_marks_publications','official_marks_audit','official_read_views','official_marks_pointers','marks_staging','public_results','public_result_lookup','public_result_exams','audit_logs','certificates'].includes(c)){
+   // Historical authorship is not account ownership. Leave record unchanged.
+   continue;
   }else if(row.action==='member_owned_record_review'){
    if(c==='teacher_assignments'){
     if(p.length!==4||d.uid!==uid||p[3]!==[schoolId,uid,d.classId,d.subjectId].join(':'))reject();
    }else if(c==='dashboard_activity'){
     if(p.length!==4||p[3]!==uid||d.uid!==uid)reject();
-   }else if(c==='teacher_assessment_drafts'){
-    if(!isOwnedWorksheet(row.path,d)||d.teacherUid!==uid)reject();
-   }else if(c==='teacher_mark_drafts'){
-    if(p.length!==6||p[3]!==uid||p[4]!=='class_drafts'||p[5]!==completeClassDraftId(d)||d.updatedBy!==uid||d.settingsId!==p[5])reject();
    }else reject();
   }else reject();
   mutations.push({path:row.path,operation:'delete'});
  }
- return done({schoolId,uid,globalAuthDeletionAuthorized:false},mutations);
+ return done({schoolId,uid,globalAuthDeletionAuthorized:false,requiresStudentWorkHandover:plan.rows.some(r=>r.action==='preserve_student_work')},mutations);
 }
