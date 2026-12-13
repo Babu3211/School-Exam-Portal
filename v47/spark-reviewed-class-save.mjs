@@ -5,6 +5,7 @@ import {sameFirestoreRecord as same} from './firestore-record-equality.mjs';
 const uidOk=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 function scope({schoolId,classId,subjectId,examId}){
  if(typeof schoolId!=='string'||!/^[0-9]{5,20}$/.test(schoolId))throw Error('Invalid school');
+ if(!/^(?:[1-9]|10)$/.test(classId)||!['1st','2nd','final'].includes(examId))throw Error('Reviewed class Save supports Classes 1–10 and three terms only');
  return {schoolId,classId,subjectId,examId,id:completeClassDraftId({classId,subjectId,examId})};
 }
 function eligibleRoster(manifest,s){
@@ -30,6 +31,10 @@ function identity(s,actor,auth,write){
 function member(s,i,school,mem){
  if(school?.id!==s.schoolId||school.active!==true||mem?.uid!==i.uid||mem.schoolId!==s.schoolId||mem.role!==i.role||mem.active!==true)throw Error('Current membership required');
 }
+function requireEnabled(school,write=false){
+ if(school.rosterManifestMode!=='ready'||school.sparkReviewedClassSavesEnabled!==true)throw Error('Reviewed class Saves not enabled');
+ if(write&&school.academicWriteFrozen!==undefined&&school.academicWriteFrozen!==false)throw Error('Academic writes frozen');
+}
 const get=async(tx,ref)=>{const r=await tx.get(ref);return r.exists()?r.data():null};
 export async function saveReviewedClass({db,api,auth,actor,expectedDraftRevision,expectedSaveRevision=0,expectedDraftSnapshot=null,assertCurrent=()=>{},...input}){
  const s=scope(input),i=identity(s,actor,auth,true),r=refs(db,api,s,i.uid);
@@ -38,7 +43,7 @@ export async function saveReviewedClass({db,api,auth,actor,expectedDraftRevision
  const result=await api.runTransaction(db,async tx=>{
   assertCurrent();
   const [school,mem,manifest,settings,stored,prior,review]=await Promise.all([r.school,r.member,r.manifest,r.settings,r.source,r.saved,r.review(expectedDraftRevision)].map(x=>get(tx,x)));
-  assertCurrent();i.check();member(s,i,school,mem);
+  assertCurrent();i.check();member(s,i,school,mem);requireEnabled(school,true);
   if(expectedDraftSnapshot!==null&&!same(expectedDraftSnapshot,stored))throw Error('Reviewed Draft changed; reload');
   const verified=validateData({s,manifest,settings,stored});
   if(verified.revision!==expectedDraftRevision||(prior?.saveRevision??0)!==expectedSaveRevision)throw Error('Saved marks or Draft changed; reload');
@@ -54,7 +59,7 @@ export async function readReviewedClass({db,api,auth,actor,...input}){
  const s=scope(input),i=identity(s,actor,auth,false),r=refs(db,api,s,i.uid);
  const result=await api.runTransaction(db,async tx=>{
   const [school,mem,manifest,settings,saved]=await Promise.all([r.school,r.member,r.manifest,r.settings,r.saved].map(x=>get(tx,x)));
-  i.check();member(s,i,school,mem);
+  i.check();member(s,i,school,mem);requireEnabled(school);
   return verifyReviewedClassSnapshot({...s,manifest,settings,saved});
  });
  i.check();return Object.freeze(result);
