@@ -171,3 +171,13 @@ const identity={schoolId:'11111001',classId:'3',subjectId:'math',examId:'1st'};
 const schema=configuredGridSchema({...identity,settings:{...identity,active:true,components:primary}});
 assert.deepEqual(schema.map(c=>c.label),['No. of Learning Achievement','Full Marks','Obtained Learning Achievement']);
 assert.equal(schema[0].max,37);assert.equal(schema[2].max,148);
+
+const teacherGrid=readFileSync(new URL('./teacher-v46-grid-workspace.mjs',import.meta.url),'utf8');
+assert.match(teacherGrid,/new ConfiguredV46Grid\(/);
+assert.match(teacherGrid,/verifyTeacherSubjectAssignment/);
+assert.match(teacherGrid,/saveVerifiedTeacherClassDraft/);
+assert.doesNotMatch(teacherGrid,/saveVerifiedCompleteClassDraft|saveReviewedClass|savePrivateClassReview|['"]class_mark_drafts['"]/);
+assert.match(teacherGrid,/'teacher_mark_drafts',uid,'class_drafts'/);
+assert.match(teacherGrid,/grid\.prepareSubject|current\.prepareSubject/);
+assert.ok(native.includes('mountTeacherV46Grid'));
+console.log('PASS teacher uses the same configured IEMIS renderer with teacher-only data and save service');
