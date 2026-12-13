@@ -349,7 +349,7 @@ jobs:
             grep -Fq 'save-control-presentation.mjs"></script>' "$RUNNER_TEMP/save-page.html"
           done
           # Verify the actual hosted historical reader, not just the login build label.
-          for asset in reviewed-class5-historical-label.mjs legacy-grade-report-preview.mjs assigned-legacy-marks.mjs iemis-record-compatibility.mjs save-control-presentation.mjs native-marks-entry-view.mjs v46-grid-workspace.mjs configured-v46-entry-grid.mjs iemis-entry.js; do
+          for asset in reviewed-class5-historical-label.mjs legacy-grade-report-preview.mjs assigned-legacy-marks.mjs iemis-record-compatibility.mjs save-control-presentation.mjs native-marks-entry-view.mjs v46-grid-workspace.mjs configured-v46-entry-grid.mjs iemis-entry.js spark-reviewed-class-save.mjs spark-reviewed-save-report.mjs spark-reviewed-save-source.mjs; do
             test -f "v47/dist/$asset"
             matched=false
             for attempt in $(seq 1 4); do
