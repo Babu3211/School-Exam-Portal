@@ -106,7 +106,8 @@ if(assets.has('v46-exam-screen.mjs')){
   ['native-primary-assessment-view.mjs',['v46-primary-layout.mjs']],
   ['native-marks-entry-view.mjs',['v46-exam-screen.mjs','v46-grid-workspace.mjs']],
   ['v46-grid-workspace.mjs',['registered-subject-picker.mjs']],
-  ['grade-report-console.mjs',['registered-subject-picker.mjs','spark-draft-report.mjs','spark-committed-report.mjs']],
+  ['grade-report-console.mjs',['registered-subject-picker.mjs','spark-draft-report.mjs','spark-committed-report.mjs','spark-reviewed-save-report.mjs','spark-reviewed-save-source.mjs']],
+  ['spark-reviewed-save-report.mjs',['spark-reviewed-class-save.mjs']],
   ['native-grade-report-view.mjs',['v46-exam-screen.mjs','grade-report-console.mjs']]
  ]){
   const url=new URL(file,dist);
