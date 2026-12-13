@@ -138,3 +138,5 @@ jobs:
           JS
 
 # 2026-12-09 release preflight: refresh existing GET-only billing and measured Firestore operation evidence for current V47 candidate. No quota authorization inferred; no API enablement, IAM, billing, document or Hosting change by this diagnostic.
+
+# Dec 13: current academic-delete maintenance preflight requests fresh read-only billing and measured usage; do not infer authorization from observed metrics, change IAM or enable APIs.
