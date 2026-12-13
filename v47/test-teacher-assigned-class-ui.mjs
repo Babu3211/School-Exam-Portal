@@ -139,9 +139,9 @@ assert.match(list,/\}while\(cursor\);\s*await verifyLive\(\)/);
 console.log('PASS teacher subject-list Spark read consolidation: server reads retained, four live membership boundaries, local scope checks throughout, no Save changes');
 
 // Primary derived FM is a read-only display column, never a third stored input.
-const {teacherDisplayColumns,displayedPrimaryFullMarks,refreshTeacherRowFullMarks}=await import('./teacher-mark-display.mjs');
+const {teacherDisplayColumns,displayedPrimaryFullMarks,refreshTeacherRowFullMarks,entryComponentLabel}=await import('./teacher-mark-display.mjs');
 const primary=[{key:'count',name:'No. of Learning Achievement',fullMarks:37},{key:'obtained',name:'Obtained Learning Achievement',fullMarks:148}];
-for(const c of ['1','2','3','4','5'])assert.deepEqual(teacherDisplayColumns(primary,c).map(x=>x.label),['LA / 37','Full Marks','Obtained / 148']);
+for(const c of ['1','2','3','4','5'])assert.deepEqual(teacherDisplayColumns(primary,c).map(x=>x.label),['LA','Full Marks','Obtained LA']);
 assert.equal(displayedPrimaryFullMarks('12',37,false),'48');
 assert.equal(displayedPrimaryFullMarks('37',37,false),'148');
 for(const value of ['',0,38,1.5,-1,'NaN'])assert.equal(displayedPrimaryFullMarks(value,37,false),'—');
@@ -158,3 +158,12 @@ assert.ok(native.includes('position:sticky;left:0'));
 assert.ok(native.includes("details('More options'"));
 assert.ok(native.includes("details('Excel Import / Export'"));
 console.log('PASS compact teacher presentation; primary derived FM, blank/absent, Excel refresh and unchanged component count');
+
+assert.equal(entryComponentLabel(primary[0]),'No. of Learning Achievement');
+assert.equal(entryComponentLabel(primary[1]),'Obtained Learning Achievement');
+assert.equal(entryComponentLabel({name:'Theory',fullMarks:75}),'Theory / 75');
+const {configuredGridSchema}=await import('./configured-v46-entry-grid.mjs');
+const identity={schoolId:'11111001',classId:'3',subjectId:'math',examId:'1st'};
+const schema=configuredGridSchema({...identity,settings:{...identity,active:true,components:primary}});
+assert.deepEqual(schema.map(c=>c.label),['No. of Learning Achievement','Full Marks','Obtained Learning Achievement']);
+assert.equal(schema[0].max,37);assert.equal(schema[2].max,148);
