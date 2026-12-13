@@ -2,14 +2,20 @@
 // only. No production data or credentials. Ordinary offline runner skips.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {reviewAdminSdkDeleteRehearsal,executeAdminSdkDeleteRehearsal} from '../src/v47/admin-sdk-delete-rehearsal.mjs';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {randomBytes} from 'node:crypto';
+import {reviewAdminSdkDeleteRehearsal,executeAdminSdkDeleteRehearsal,restoreAdminSdkDeleteRehearsal} from '../src/v47/admin-sdk-delete-rehearsal.mjs';
 const projectId='smss-v47-emulator-tests',schoolId='44331122',foreign='44331123',actorUid='delete_admin',teacherUid='teacher_leave';
 if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
  console.log('SKIP local Admin SDK deletion execution in ordinary unit runner');
 }else{
  if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8187')throw Error('Exact local emulator required');
  const require=createRequire(new URL('../v47-runtime/package.json',import.meta.url));
- const {initializeApp,deleteApp}=require('firebase-admin/app'),{getFirestore}=require('firebase-admin/firestore');
+ const {initializeApp,deleteApp}=require('firebase-admin/app'),{getFirestore,Timestamp}=require('firebase-admin/firestore');
+ const privateDir=await mkdtemp(join(tmpdir(),'v47-delete-')),key=randomBytes(32);
+ const backup=name=>({file:join(privateDir,name),key,makeTimestamp:(s,n)=>new Timestamp(s,n)});
  const app=initializeApp({projectId},'delete-rehearsal'),db=getFirestore(app),root='schools/'+schoolId,other='schools/'+foreign;
  const r=p=>db.doc(root+'/'+p),record=(p,data)=>[r(p),{schoolId,...data}];
  const auth={verifyIdToken:async(token,revoked)=>{assert.equal(revoked,true);if(token!=='fixture-token')throw Error('Invalid synthetic token');return {uid:actorUid}}};
@@ -23,7 +29,7 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
   record('members/'+teacherUid,{uid:teacherUid,role:'teacher',active:true}),
   record('staff/staff1',{nameEnglish:'Former Teacher',authUid:teacherUid}),
   record(duty,{uid:teacherUid,classId:'5',subjectId:'math',active:true}),
-  record('students/ram',{name:'Ram',class:'5',active:true}),
+  record('students/ram',{name:'Ram',class:'5',active:true,updatedAt:new Timestamp(1700000000,123456000)}),
   record('students/sita',{name:'Sita',class:'5',active:true}),
   record('marks/ram_math',{studentId:'ram',class:'5',subjectId:'math',theory:30}),
   record('marks/sita_math',{studentId:'sita',class:'5',subjectId:'math',theory:40,createdBy:teacherUid}),
@@ -52,18 +58,31 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
   await assert.rejects(reviewAdminSdkDeleteRehearsal(args),/Frozen/);
   await db.doc(root).update({academicWriteFrozen:true});
   const review=await reviewAdminSdkDeleteRehearsal(args);
-  const result=await executeAdminSdkDeleteRehearsal({...args,reviewDigest:review.digest,confirmation});
+  await assert.rejects(executeAdminSdkDeleteRehearsal({...args,reviewDigest:review.digest,confirmation}),/backup/);
+  const ramBackup=backup('ram.enc');
+  const result=await executeAdminSdkDeleteRehearsal({...args,reviewDigest:review.digest,confirmation,backup:ramBackup});
   assert.deepEqual(result,{fixtureOnly:true,committed:true,verified:true,deleteCount:4,replaceCount:1,productionAuthorized:false});
   for(const p of ['students/ram','marks/ram_math','attendance/2026-12-01_ram',ramDraft])assert.equal((await r(p).get()).exists,false);
   assert.deepEqual((await r('class_roster_manifests/5').get()).data().ids,['sita']);
   assert.equal((await db.doc(other+'/students/ram').get()).exists,true);
+  const restoreArgs={...args,reviewDigest:review.digest,confirmation:'RESTORE '+schoolId+'/student/ram',backup:ramBackup};
+  await r('class_roster_manifests/5').update({version:99});
+  await assert.rejects(restoreAdminSdkDeleteRehearsal(restoreArgs),/post-image changed/);
+  assert.equal((await r('students/ram').get()).exists,false);
+  await r('class_roster_manifests/5').update({version:2});
+  const restored=await restoreAdminSdkDeleteRehearsal(restoreArgs);
+  assert.deepEqual(restored,{fixtureOnly:true,committed:true,verified:true,restoredCount:5,productionAuthorized:false});
+  assert.equal((await r('students/ram').get()).data().updatedAt.nanoseconds,123456000);
+  assert.deepEqual((await r('class_roster_manifests/5').get()).data().ids,['ram','sita']);
+  const again=await reviewAdminSdkDeleteRehearsal(args);
+  assert.equal((await executeAdminSdkDeleteRehearsal({...args,reviewDigest:again.digest,confirmation,backup:backup('ram-again.enc')})).verified,true);
   const preserve=await Promise.all(['marks/sita_math','attendance/2026-12-01_sita',sitaDraft].map(async p=>[p,(await r(p).get()).data()]));
   const staff={...args,kind:'staff',targetId:'staff1'},staffReview=await reviewAdminSdkDeleteRehearsal(staff);
-  const departed=await executeAdminSdkDeleteRehearsal({...staff,reviewDigest:staffReview.digest,confirmation:'DELETE STAFF '+schoolId+'/staff1'});
+  const departed=await executeAdminSdkDeleteRehearsal({...staff,reviewDigest:staffReview.digest,confirmation:'DELETE STAFF '+schoolId+'/staff1',backup:backup('staff.enc')});
   assert.equal(departed.verified,true);assert.equal(departed.deleteCount,3);
   for(const p of ['staff/staff1','members/'+teacherUid,duty])assert.equal((await r(p).get()).exists,false);
   for(const [p,d] of preserve)assert.deepEqual((await r(p).get()).data(),d);
   assert.equal((await db.doc(other+'/students/ram').get()).exists,true);
   console.log('PASS real Admin SDK nested inventory, stale/cancel/unknown/freeze rejection, permanent Ram removal, linked teacher departure and preserved student evidence; local only');
- }finally{await deleteApp(app)}
+ }finally{await deleteApp(app);await rm(privateDir,{recursive:true,force:true})}
 }
