@@ -24,8 +24,15 @@ def main():
     print("VERIFIED CLASS4 SUBSET: 19 original rows; 16 present, 3 absent; one FM240 held; class5 19 held. No settings or official pointer changes.")
     print("REVIEW DIGEST:",plan["summary"]["digest"])
     if sys.argv[1:]==["--review"]:print("ZERO LIVE WRITES");return
-    pw=getpass.getpass("Private backup passphrase (16+ characters): ")
-    req(len(pw)>=16 and pw==getpass.getpass("Repeat private passphrase: "),"Passphrase mismatch")
+    for attempt in range(3):
+        pw=getpass.getpass("Private backup passphrase (16+ characters): ")
+        if len(pw)<16:
+            print("Passphrase too short; use at least 16 characters. Try again.");continue
+        if pw!=getpass.getpass("Repeat private passphrase: "):
+            print("Passphrases differ. Try again; no Firebase writes.");continue
+        break
+    else:
+        raise ValueError("Passphrase mismatch")
     folder=Path.home()/"smss-migration";folder.mkdir(mode=0o700,exist_ok=True)
     p,h=c.backup(folder,stamp,live,{"count":19,"digest":plan["summary"]["digest"]},pw);del pw
     print("PRIVATE BACKUP VERIFIED:",h)
