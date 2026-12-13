@@ -75,3 +75,5 @@ jobs:
         run: |
           node v47/diagnostics/reconcile-role-auth-readonly.mjs --self-test
           node v47/diagnostics/reconcile-role-auth-readonly.mjs
+
+# 2026-12-13 owner requested post-live migration inventory. Read-only audit refresh only; no deploy or apply.
