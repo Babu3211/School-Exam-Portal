@@ -30,12 +30,14 @@ export async function saveStaffProfile({db,api,actor,schoolId,id,expected,values
   const current=staffEditSnapshot(r);
   if(!equal(current,expected))throw Error('Staff details changed; reload before editing');
   if(current.linked&&v.email!==current.values.email)throw Error('Linked account email cannot be changed');
+  check();
+  if(equal(v,current.values))return {schoolId,id,unchanged:true};
   const {email,...profile}=v;
   // Preserve legacy name storage, role, identifiers, Auth link and unknown fields.
   const patch={...profile,nameEn:v.nameEnglish,position:v.levelCategory};
   if(!Object.hasOwn(r,'name')||Object.hasOwn(r,'position')||Object.hasOwn(r,'nameEnglish'))patch.name=v.nameEnglish;
   if(!current.linked&&email!==current.values.email){patch.email=email;if(Object.hasOwn(r,'emailId'))patch.emailId=email;}
   check();tx.update(ref,patch);
-  return {schoolId,id};
- });
+  return {schoolId,id,unchanged:false};
+ },{maxAttempts:2});
 }
