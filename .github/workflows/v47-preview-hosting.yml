@@ -35,6 +35,14 @@ jobs:
           test -f v47/dist/school-login.html
           test -f v47/dist/mobile-module.css
           test ! -f v47/dist/firestore.rules
+          # Reviewed Save UI is delivered inactive unless the verified school is explicitly enabled.
+          test -f v47/dist/spark-reviewed-class-save.mjs
+          test -f v47/dist/spark-reviewed-save-report.mjs
+          test -f v47/dist/spark-reviewed-save-source.mjs
+          test ! -d v47/dist/experiments
+          node --check v47/dist/spark-reviewed-class-save.mjs
+          node --check v47/dist/spark-reviewed-save-report.mjs
+          node v47/test-spark-reviewed-save-source.mjs
           node --check v47/school-login.mjs
           node --check v47/dist/dashboard-console.mjs
           grep -q 'id="rememberedSchoolId"' v47/dist/index.html
@@ -98,6 +106,7 @@ jobs:
           test -f v47/dist/primary-assessment-class-entry.mjs
           grep -q 'id="teacherMatrixArea"' v47/dist/primary-assessment.html
           node v47/test-grade-report-browser-ui.mjs
+          node v47/experiments/spark-reviewed-class-save/test-reviewed-save-report.mjs
           # Browser acceptance below also exercises configured Grade Ledger and Grade Sheet.
           node v47/test-nepali-feedback.mjs
           node v47/test-legacy-grade-report-preview.mjs
