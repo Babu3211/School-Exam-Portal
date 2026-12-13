@@ -541,3 +541,5 @@ jobs:
 # Refresh isolated preview after #399 with explicit NEB term navigation.
 
 # Owner-approved PR 400: refresh isolated preview for V46 primary subject recognition; no production release.
+
+# 2026-12-13: owner-approved PR #408; integrated browser 49059371688 and Rules-only activation 49061586044 passed. Refresh isolated v47-test Preview with existing gates; no production release, migration, Rules, billing, academic or V46 changes.
