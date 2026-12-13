@@ -12,6 +12,7 @@ import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bind
 import {discoverVerifiedSubjectExamSettings} from './discover-subject-exam-settings.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
+import {teacherDisplayColumns,refreshTeacherRowFullMarks} from './teacher-mark-display.mjs';
 import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 import {saveVerifiedTeacherClassDraft} from './save-verified-teacher-class-draft.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
@@ -133,7 +134,7 @@ async function loadAssignedSubjects(chooseInitialClass){
   }
   if(verified.length===1)$('subjectId').value=verified[0].id;
   $('load').disabled=true;
-  message(verified.length+' तोकिएका विषय छानिएको Term का Assessment Settings बाट पढियो। '+(missingSettings?missingSettings+' तोकिएका विषयको Settings बाँकी छ। ':'')+'विषय छानेर Show Students थिच्नुहोस्।');
+  message(verified.length+' विषय उपलब्ध। '+(missingSettings?missingSettings+' विषयको Settings बाँकी। ': '')+'विषय छानेर Show Students थिच्नुहोस्।');
  }catch(e){if(request===epoch&&selection===selectionEpoch){$('subjectId').replaceChildren();message('तोकिएको विषय लोड भएन: '+neError(e))}}
  finally{if(request===epoch)lock(false)}
 }
@@ -234,8 +235,9 @@ $('teacherDraftRows').addEventListener('input',event=>{
    input.value='';input.disabled=event.target.checked;
   }
  }
+ if(draftContext)refreshTeacherRowFullMarks(event.target.closest('tr'),draftContext.settings.components,draftContext.classId);
  draftInspected=false;$('saveTeacherDraft').disabled=true;
- $('teacherDraftStatus').textContent='Draft changed. Validate all students again.';
+ $('teacherDraftStatus').textContent='अङ्क परिवर्तन भयो। Check All Marks थिच्नुहोस्।';
 });
 function collectTeacherDraft(){
  if(!draftContext||!actor||actor.role!=='teacher'||auth?.currentUser?.uid!==actor.uid)
@@ -321,8 +323,12 @@ $('loadTeacherDraft').onclick=async()=>{
   }
   const previous=new Map((restored?.entries??prefill?.entries??[]).map(row=>[row.studentId,row]));
   const header=$('teacherDraftHeader');header.replaceChildren();
-  for(const text of ['Student','Absent',...settings.components.map(c=>c.name+' / '+c.fullMarks)]){
-   const th=document.createElement('th');th.textContent=text;header.append(th);
+  const columns=teacherDisplayColumns(settings.components,classId);
+  for(const column of [{label:'Student'},{label:'Absent'},...columns]){
+   const th=document.createElement('th');th.scope='col';th.textContent=column.label;
+   if(column.component)th.title=column.component.name+' / '+column.component.fullMarks;
+   if(column.derived)th.title='No. of Learning Achievement × 4';
+   header.append(th);
   }
   const fragment=document.createDocumentFragment();
   for(const student of students){
@@ -332,21 +338,25 @@ $('loadTeacherDraft').onclick=async()=>{
    const absenceCell=document.createElement('td'),absent=document.createElement('input');
    absent.type='checkbox';absent.dataset.absent='1';absent.checked=prior?.isAbsent===true;
    absent.setAttribute('aria-label','Absent '+student.id);absenceCell.append(absent);tr.append(absenceCell);
-   for(const component of settings.components){
-    const td=document.createElement('td'),input=document.createElement('input');
+   for(const column of columns){
+    const td=document.createElement('td');
+    if(column.derived){const value=document.createElement('output');value.dataset.derivedFullMarks='1';value.setAttribute('aria-label','Full Marks');td.append(value);tr.append(td);continue;}
+    const component=column.component,input=document.createElement('input');
     input.type='number';input.step='any';input.min='0';input.max=String(component.fullMarks);
     input.dataset.component=component.key;input.setAttribute('aria-label',component.name+' '+student.id);
     if(prior&&!prior.isAbsent&&Object.hasOwn(prior.values,component.key))input.value=String(prior.values[component.key]);
     input.disabled=prior?.isAbsent===true;td.append(input);tr.append(td);
    }
+   refreshTeacherRowFullMarks(tr,settings.components,classId);
    fragment.append(tr);
   }
   $('teacherDraftRows').append(fragment);
   savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));
-  $('teacherDraftStatus').textContent=roster.count+' विद्यार्थी, '+settings.components.length+
-    ' Examination Settings Components। '+(restored?'Draft Revision '+restored.revision+' सुरक्षित छ।':'नयाँ Draft।')+
-    (prefill?' '+legacyDraftPrefillStatus(prefill,roster.studentIds.length):'')+
-    ' सबै अंक भरेपछि Validate गर्नुहोस्। यो आधिकारिक नतिजा होइन।';
+  const status=$('teacherDraftStatus');
+  if(prefill){
+   const full=legacyDraftPrefillStatus(prefill,roster.studentIds.length);
+   status.textContent=roster.count+' विद्यार्थी · '+prefill.loaded+' पुराना अङ्क भरिए · '+(roster.count-prefill.loaded)+' बाँकी। '+(prefill.skipped?prefill.skipped+' पुराना अभिलेख जाँच आवश्यक। ':'')+(prefill.reason==='No original marks'?'पुराना अङ्क भेटिएनन्। ':prefill.reason?full.split('। ').slice(4,5).join('')+'। ':'')+(roster.count>prefill.loaded?'प्रमाणित अङ्क मात्र भर्नुहोस्।':'');
+  }else status.textContent=roster.count+' विद्यार्थी · '+(restored?'Draft सुरक्षित छ (Revision '+restored.revision+')।':'नयाँ Draft।');
  }catch(e){if(current===draftEpoch&&request===epoch){clearTeacherDraft();$('teacherDraftStatus').textContent='Teacher Draft खोल्न सकिएन ('+stage+'): '+neError(e)}}
  finally{if(request===epoch)lock(false)}
 };
@@ -398,7 +408,7 @@ $('teacherExcelImport').onclick=()=>{
    if(!draft||!absent||inputs.length!==settings.components.length||new Set(inputs.map(i=>i.dataset.component)).size!==inputs.length||inputs.some(i=>!settings.components.some(s=>s.key===i.dataset.component)))throw Error('Invalid marks destination');
    return {draft,absent,inputs};
   });
-  for(const {draft,absent,inputs} of targets){absent.checked=draft.isAbsent;for(const input of inputs){input.value=draft.isAbsent?'':String(draft.values[input.dataset.component]);input.disabled=draft.isAbsent}}
+  for(const {draft,absent,inputs} of targets){absent.checked=draft.isAbsent;for(const input of inputs){input.value=draft.isAbsent?'':String(draft.values[input.dataset.component]);input.disabled=draft.isAbsent}refreshTeacherRowFullMarks(absent.closest('tr'),settings.components,c.classId)}
   draftInspected=false;
   $('teacherDraftStatus').textContent='Excel बाट '+drafts.length+' विद्यार्थीका अङ्क भरिए। पुनः Validate गर्नुहोस्। Save गरिएको छैन।';
  });
