@@ -59,7 +59,7 @@ if(process.env.GITHUB_HEAD_REF==="integration/v47-main-preflight-20261213" && ch
   const newLine="            assert delta=={scheduler,scope_check,'scripts/test-v47-production-boundary.mjs'}, 'Integration tree differs from reviewed V47 snapshot'";
   const pinLine="            assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=="+"'"+selfBlob+"', 'Boundary test drift'";
   const oldReviewed="            reviewed='59aa56725f1985aaa61fd57d184e2cf01b88df4d'";
-  const newReviewed="            reviewed='d6ff0a49d454517b820318b82272a515f56f0053'";
+  const newReviewed="            reviewed='0b7e8ea724cf60f180241e07c277c5728da84130'";
   const expected=reference.replace(oldReviewed,newReviewed).replace(oldLine,newLine+"\n"+pinLine);
   finalIntegrationScopeSafe=reference.includes(oldLine) && reference.includes(oldReviewed) && expected===readFileSync(scopeWorkflow,"utf8");
  }
