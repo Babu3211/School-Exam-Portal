@@ -3,7 +3,7 @@ import {neError} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
-import {schoolProfileView,validateSchoolProfile,canEditSchoolProfile,profileSignature,SCHOOL_PROFILE_FIELDS} from './school-settings-profile.mjs';
+import {schoolProfileView,validateSchoolProfile,canEditSchoolProfile,profileSignature,schoolProfileAlreadyStored,SCHOOL_PROFILE_FIELDS} from './school-settings-profile.mjs';
 export function mountSchoolProfile({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true}={}){
 const $=id=>root.getElementById(id);
 let disposed=false,unsubscribe=null;
@@ -95,7 +95,7 @@ $('saveProfile').onclick=async()=>{
   if(!active()||currentSession.role!=='school_admin'||request!==epoch||actor!==current||auth.currentUser?.uid!==current.uid)
    throw new Error('School Admin permission changed');
   const baseline=profileSignature(loadedProfile);
-  await api.runTransaction(db,async transaction=>{
+  const unchanged=await api.runTransaction(db,async transaction=>{
    const [schoolSnap,memberSnap,settingsSnap]=await Promise.all([
     transaction.get(registryRef(current.schoolId)),
     transaction.get(memberRef(current.schoolId,current.uid)),
@@ -112,11 +112,13 @@ $('saveProfile').onclick=async()=>{
     throw new Error('Settings changed in another session. Sign in again to reload.');
    if(!active()||request!==epoch||actor!==current||auth.currentUser?.uid!==current.uid)
     throw new Error('Session changed before settings save');
+   if(settingsSnap.exists()&&schoolProfileAlreadyStored(settings,data))return true;
    transaction.set(profileRef(current.schoolId),{...data,updatedBy:current.uid,updatedAt:api.serverTimestamp()},{merge:true});
-  });
+   return false;
+  },{maxAttempts:2});
   if(!active()||request!==epoch||actor!==current||auth.currentUser?.uid!==current.uid)return;
   loadedProfile=schoolProfileView(data);setRevisionAction($('saveProfile'),1,'school profile');
-  message('विद्यालयको नाम र ठेगाना सुरक्षित गरियो। IEMIS ID परिवर्तन भएको छैन।');
+  message(unchanged?'विद्यालय विवरणमा परिवर्तन छैन। पुनः Write गरिएको छैन।':'विद्यालयको नाम र ठेगाना सुरक्षित गरियो। IEMIS ID परिवर्तन भएको छैन।');
  }catch(e){if(request===epoch&&actor===current)message('विद्यालय विवरण सुरक्षित भएन: '+neError(e))}
  finally{lock(false)}
 };
