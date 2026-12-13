@@ -770,7 +770,9 @@ try{
    assert.equal(await page.locator('#teacherDraftRows tr').count(),1,'Teacher draft load: '+await page.locator('#teacherDraftStatus').textContent()+'; browser errors: '+errors.join('; '));
    assert.equal(await page.locator('#teacherDraftRows input[data-component="count"]').inputValue(),'5');
    assert.equal(await page.locator('#teacherDraftRows input[data-component="got"]').inputValue(),'18');
-   assert.match(await page.locator('#teacherDraftStatus').textContent(),/कक्षामा कुल 1 विद्यार्थी। 0 विद्यार्थीको अङ्क भर्न बाँकी/);
+   assert.match(await page.locator('#teacherDraftStatus').textContent(),/1 विद्यार्थी · 1 पुराना अङ्क भरिए · 0 बाँकी/);
+   assert.deepEqual(await page.locator('#teacherDraftHeader th').allTextContents(),['Student','Absent','LA','Full Marks','Obtained LA']);
+   assert.equal(await page.locator('#teacherDraftRows [data-derived-full-marks]').textContent(),'20');
    const sampleDownload=page.waitForEvent('download',{timeout:30000});
    await page.locator('#teacherExcelSample').click();const sample=await sampleDownload;
    assert.match(sample.suggestedFilename(),/teacher-marks-sample.*\.xlsx$/);
