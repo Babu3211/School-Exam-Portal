@@ -4,6 +4,7 @@ import * as api from 'firebase/firestore';
 import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';
 import {integratedCandidateRules} from './integrated-candidate-rules.mjs';
 import {saveReviewedClass,readReviewedClass} from './class-save.mjs';
+import {loadSparkReviewedSaveReport} from './reviewed-save-report.mjs';
 const projectId='demo-v47-spark-reviewed-class-save',schoolId='44331122',foreign='44331123',classId='9',subjectId='math',examId='1st',id='9_math_1st';
 const env=await initializeTestEnvironment({projectId,firestore:{rules:integratedCandidateRules(),host:'127.0.0.1',port:8189}});
 const path=(db,...p)=>api.doc(db,'schools',schoolId,...p);
@@ -33,7 +34,8 @@ try{
   await api.setDoc(api.doc(db,'schools',foreign),{id:foreign,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true});
   await api.setDoc(api.doc(db,'schools',foreign,'members','otheradmin'),{uid:'otheradmin',schoolId:foreign,role:'school_admin',active:true});
   await set(['class_roster_manifests',classId],{schoolId,classId,version:1,ids});
-  await set(['subjects',subjectId],{schoolId,class:classId,name:'Mathematics',active:true});
+  for(const id of ids)await set(['students',id],{schoolId,class:classId,name:'Synthetic '+id,active:true});
+  await set(['subjects',subjectId],{schoolId,class:classId,name:'Mathematics',active:true,creditHour:4});
   await set(['mark_settings',id],settings);
  });
  // Use actual canonical Admin draft and immutable private review write rules.
@@ -45,6 +47,8 @@ try{
  for(const role of [admin,teacher,viewer]){
   const read=await readReviewedClass(role);assert.equal(read.entries.length,150);assert.equal(read.entries[2].isAbsent,true);assert.equal(read.official,false);
  }
+ const reportArgs={...viewer,classNo:classId,term:examId,assertCurrent:()=>{},configuredMarks:true};
+ const report=await loadSparkReviewedSaveReport(reportArgs);assert.equal(report.reviewedSavePreview,true);assert.equal(report.official,false);assert.equal(report.rosterCount,150);assert.equal(report.ledgerTableFor('number').rows.length,150);assert.equal(report.ledgerTableFor('number').rows[2][3],'Abs');
  await assert.rejects(saveReviewedClass({...teacher,expectedDraftRevision:1}));
  await assert.rejects(saveReviewedClass({...viewer,expectedDraftRevision:1}));
  await assertFails(api.getDoc(path(env.authenticatedContext('otheradmin').firestore(),'spark_reviewed_class_saves',id)));
@@ -60,10 +64,12 @@ try{
  await env.withSecurityRulesDisabled(c=>api.updateDoc(path(c.firestore(),'class_roster_manifests',classId),{version:2}));
  await assert.rejects(readReviewedClass(admin));
  await assert.rejects(readReviewedClass(viewer));
+ await assert.rejects(loadSparkReviewedSaveReport(reportArgs));
  // Admin can obtain stale prior revision and atomically refresh it against
  // the new roster/current private review. No per-student writes.
  assert.equal((await save(2)).saveRevision,2);
  assert.equal((await readReviewedClass(viewer)).entries.length,150);
+ assert.equal((await loadSparkReviewedSaveReport(reportArgs)).rosterCount,150);
  await env.withSecurityRulesDisabled(c=>api.updateDoc(path(c.firestore(),'subjects',subjectId),{name:'Optional II Mathematics'}));
  await assert.rejects(readReviewedClass(viewer));
  await newDraft(3);
