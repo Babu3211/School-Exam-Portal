@@ -27,3 +27,7 @@ The existing school registry field `academicWriteFrozen: true` is a candidate tr
 The fence candidate is isolated at `v47/diagnostics/academic-delete-firestore.rules` and loaded only by emulator tests. The existing `v47/firestore.rules` and its exact-source release approval are unchanged. A separate reviewed promotion and activation are required.
 
 The trusted academic write fence is also checked inside transactions for canonical teacher assignment, the legacy verified student writer, atomic student import, atomic attendance, reviewed first-term settings creation and the Admin publication adapter (each staging/commit transaction). This does not attest that all external privileged scripts, migration jobs or older running processes honor the fence; those still require independent shutdown/verification before a deletion is authorized. No live activation or deletion is included.
+
+## Admin SDK execution rehearsal
+
+The local-only Admin SDK rehearsal reads the actual nested school inventory, requires a frozen synthetic school and exact review fingerprint/confirmation, applies a bounded transaction, and separately verifies deleted and preserved records. It is hard-gated to the emulator project, port and fixture school; synthetic Auth is not live authentication. It does not certify complete inventory under concurrent external writers or authorize real deletion. No live route or release gate is modified.
