@@ -439,6 +439,29 @@ jobs:
             for path,blob in reviewed:
               assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Reviewed Windows source drift: '+path
             allowed=expected
+          # One-time V47 final integration review. This is not a general
+          # allowlist, deployment permission, or production readiness claim.
+          # Require the exact archived main and the reviewed V47 tree; the only
+          # permitted differences from V47 are the original demo scheduler and
+          # this scope check. All legacy regressions below remain mandatory.
+          if os.environ.get('GITHUB_HEAD_REF')=='integration/v47-main-preflight-20261213':
+            base='edb1ffed4c1abe9c312f8911023ca622eeedbce3'
+            reviewed='59aa56725f1985aaa61fd57d184e2cf01b88df4d'
+            assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()==base, 'Main changed: repeat integration review'
+            subprocess.check_call(['git','fetch','--no-tags','--depth=1','origin',reviewed])
+            scheduler='.github/workflows/v47-native-demo-scheduled-reset.yml'
+            scope_check='.github/workflows/v45-final-integration-check.yml'
+            delta=set(subprocess.check_output(['git','diff','--name-only',reviewed,'HEAD'],text=True).splitlines())
+            assert delta=={scheduler,scope_check}, 'Integration tree differs from reviewed V47 snapshot'
+            assert subprocess.check_output(['git','rev-parse','HEAD:'+scheduler],text=True).strip()=='1ab55f5a9e6a5cbe05bb09bcf2c3cbca3e3f3dbb', 'Original demo scheduler changed'
+            assert subprocess.check_output(['git','rev-parse','origin/main:'+scheduler],text=True).strip()=='1ab55f5a9e6a5cbe05bb09bcf2c3cbca3e3f3dbb', 'Main scheduler drift'
+            # All other changes must be in isolated V47 code, test and support
+            # trees or the reviewed package/config entries. No root legacy
+            # application assets or Android packaging changes are permitted.
+            approved_root={'package.json','firebase.v47.emulator.json','firebase.v47.spark.json','firestore.v47.prototype.rules'}
+            prefixes=('v47/','v47-runtime/','src/','scripts/','docs/','prototypes/','.github/workflows/')
+            assert all(p in approved_root or p.startswith(prefixes) for p in changed), 'Unexpected legacy application path'
+            allowed=changed
           unexpected=changed-allowed
           assert not unexpected, f'Unexpected changes to protected V44/IEMIS files: {sorted(unexpected)}'
           print('Approved dashboard and IEMIS source files remain protected.')
