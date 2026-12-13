@@ -57,7 +57,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
  const switchMode=wantAll=>{
   if(busy||entryController.hasPendingOperation?.()||wantAll&&!teacherGridEligible(filters[0].value,filters[1].value)||wantAll===checkMode())return;
   if((dirty()||entryController.hasPendingChanges?.())&&!window.confirm('असुरक्षित अङ्क हटाउने?'))return;
-  if(wantAll)entryController.discardLocalDraft?.();
+  if(wantAll&&entryController.discardLocalDraft?.()!==true)return;
   clear();preferAll=wantAll;sync();
  };
  all.onclick=()=>switchMode(true);one.onclick=()=>switchMode(false);
@@ -116,7 +116,8 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
   }catch(e){if(n===seq&&!disposed){clear();status.textContent='अङ्क खोल्न सकिएन: '+neError(e)}}
   finally{setBusy(false)}
  };
- body.addEventListener('input',sync);body.addEventListener('change',sync);search.oninput=()=>grid?.filter(search.value);
+ const syncAfterEdit=()=>queueMicrotask(()=>{if(!disposed)sync()});
+ body.addEventListener('input',syncAfterEdit);body.addEventListener('change',syncAfterEdit);search.oninput=()=>grid?.filter(search.value);
  const download=(blob,name)=>{const url=URL.createObjectURL(blob),a=doc.createElement('a');a.href=url;a.download=name;doc.body.append(a);try{a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}};
  const withScope=async action=>{
   if(busy||recovery||!grid)return;const current=grid,n=seq,classId=filters[0].value,examId=filters[1].value,check=scopeCheck(n,classId,examId);
