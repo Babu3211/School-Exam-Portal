@@ -2,6 +2,7 @@ import {buildStudentElectiveRevision} from '../src/v47/student-elective-revision
 import {saveReviewedSchoolAttendance} from './attendance-service.mjs';
 import {buildElectiveNameRevision} from '../src/v47/elective-name-revision-mutations.mjs';
 import {executeReviewedSyntheticDelete} from '../src/v47/synthetic-delete-executor.mjs';
+import {loadCompleteClassRoster} from './complete-class-roster.mjs';
 import {buildStaffCascadeMutations,buildExamCascadeMutations} from '../src/v47/staff-exam-cascade-mutations.mjs';
 import {buildSubjectSettingsRevisionMutations} from '../src/v47/subject-settings-revision-mutations.mjs';
 import {buildAssessmentSettingsRevisionMutations} from '../src/v47/assessment-settings-revision-mutations.mjs';
@@ -855,6 +856,8 @@ try{
    record('cdc_observations/ram_fixture',{studentId,level:'Achieved'}),
    record('teacher_assessment_drafts/teacher_fixture/classes/5/subjects/oldmath/students/ram/themes/'+'a'.repeat(64),{studentId,teacherUid:'teacher_fixture',classId:'5',subjectId:'oldmath',themeId:'a'.repeat(64),format:'smss-v47-primary-math-draft-v1'}),
    record('teacher_assessment_drafts/teacher_fixture/classes/5/subjects/oldmath/students/sita/themes/'+'a'.repeat(64),{studentId:'sita',teacherUid:'teacher_fixture',classId:'5',subjectId:'oldmath',themeId:'a'.repeat(64),format:'smss-v47-primary-math-draft-v1'}),
+   record('admin_assessment_drafts/'+uid+'/classes/5/subjects/oldmath/students/ram/themes/'+'b'.repeat(64),{studentId,teacherUid:uid,classId:'5',subjectId:'oldmath',themeId:'b'.repeat(64),format:'smss-v47-primary-math-draft-v1'}),
+   record('admin_assessment_drafts/'+uid+'/classes/5/subjects/oldmath/students/sita/themes/'+'b'.repeat(64),{studentId:'sita',teacherUid:uid,classId:'5',subjectId:'oldmath',themeId:'b'.repeat(64),format:'smss-v47-primary-math-draft-v1'}),
    record('certificates/ram_fixture',{studentId}),
    record('subject_assignments/ram:math',{studentId,class:classId,subjectId:'math'}),
    record('subject_attendance/5/subjects/oldmath/days/2026-11-18/students/ram',{studentId,classId:'5',subjectId:'oldmath',date:'2026-11-18',status:'present',revision:1}),
@@ -876,6 +879,16 @@ try{
    await setDoc(ref(f,foreignPath),foreignData);
    for(const r of fixtures)await setDoc(ref(f,r.path),r.data);
   });
+  // Use the actual class roster loader, with a fresh server read just like
+  // Student Details; also check the active-only attendance view.
+  const loadFreshRoster=activeOnly=>loadCompleteClassRoster({
+   db:db(uid),api:{collection,query,where,orderBy,limit,startAfter,getDocs:getDocsFromServer},
+   actor:memberData,schoolId:sid,classId,pageSize:1,activeOnly,allowEmpty:true
+  });
+  for(const activeOnly of [false,true]){
+   const before=await loadFreshRoster(activeOnly);
+   assert.deepEqual(before.studentIds,['ram','sita']);
+  }
   // The unreviewed client path remains denied for every role.
   await assertFails(deleteDoc(ref(db(uid),root+'students/ram')));
   await env.withSecurityRulesDisabled(async ctx=>{
@@ -892,7 +905,7 @@ try{
    assert.throws(()=>buildStudentCascadeMutations({...args,records:reviewed.filter(r=>!r.path.endsWith('/batches/b0000'))}),/Unreviewed staging/);
    const prepared=buildStudentCascadeMutations(args);
    assert.equal(prepared.writeAuthorized,false);assert.equal(prepared.inventoryComplete,false);
-   assert.equal(prepared.mutations.filter(m=>m.operation==='delete').length,9);
+   assert.equal(prepared.mutations.filter(m=>m.operation==='delete').length,10);
    assert.equal(prepared.mutations.filter(m=>m.operation==='replace').length,5);
    assert.deepEqual(await read(),reviewed);
    const execute=expected=>executeReviewedSyntheticDelete({db:f,api:{doc,getDoc,runTransaction},schoolId:sid,actorUid:uid,kind:'student',targetId:studentId,classId,expected,confirmation});
@@ -905,7 +918,7 @@ try{
    assert.equal((await getDoc(day)).data().present,false);
    await updateDoc(day,{present:true});
    const execution=await execute(reviewed);
-   assert.deepEqual(execution,{fixtureOnly:true,committed:true,verified:true,deleted:9,replaced:5,inventoryComplete:false,productionAuthorized:false});
+   assert.deepEqual(execution,{fixtureOnly:true,committed:true,verified:true,deleted:10,replaced:5,inventoryComplete:false,productionAuthorized:false});
    for(const m of prepared.mutations){
     const snap=await getDoc(ref(f,m.path));
     if(m.operation==='delete')assert.equal(snap.exists(),false,m.path);
@@ -926,8 +939,19 @@ try{
    assert.equal((await getDoc(ref(f,root+'marks_staging/'+stagingId))).exists(),false);
    const staged=(await getDoc(ref(f,root+'marks_staging/'+stagingId+'/batches/b0000'))).data();
    assert.equal(staged.format,'smss-v47-redacted-staged-page-v1');assert.deepEqual(staged.entries,[b]);assert.equal(staged.count,1);
-   console.log('PASS synthetic permanent student cascade: nine records physically deleted, five shared records rebuilt including private review and unpublished staging, Cancel and stale refused, Sita and other school unchanged. Not production authorization.');
+   console.log('PASS synthetic permanent student cascade: ten records physically deleted including private Admin and Teacher assessments, five shared records rebuilt, Cancel and stale refused, Sita and other school unchanged. Not production authorization.');
   });
+  // Authenticated UI-equivalent refresh after the privileged synthetic
+  // transaction must not need an inactive flag or a name filter.
+  for(const activeOnly of [false,true]){
+   const after=await loadFreshRoster(activeOnly);
+   assert.deepEqual(after.studentIds,['sita']);
+   assert.deepEqual(after.students.map(s=>s.name),['Sita']);
+   assert.equal(after.count,1);
+   assert.equal(after.excludedInactive,0);
+  }
+  assert.equal((await getDocFromServer(ref(db(uid),root+'students/ram'))).exists(),false);
+  console.log('PASS deleted Ram absent from fresh Student Details and active attendance roster; Sita remains');
  }
 
  // Test-only physical deletion of a subject and a different teacher role.
