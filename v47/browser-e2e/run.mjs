@@ -2986,7 +2986,7 @@ try{
         assert.equal(await view.locator('#reportSource').isVisible(),false);
         console.log('PASS one-click daily report selects current draft or already migrated marks without source buttons: '+school.sid);
        }
-       await view.locator('button.academic-action-button').filter({hasText:'More Options'}).click();
+       await view.locator('button.academic-action-button').filter({hasText:'Options'}).click();
        assert.equal(await view.locator('#historicalReference').isVisible(),true);
        assert.equal(await view.locator('#reportSource').isVisible(),true);
        await view.locator('#reportSource').selectOption('legacy');
@@ -3635,7 +3635,7 @@ try{
     assert.equal((await ask(session.page,request)).ok,false,'No transfer before an explicit saved-report load');
     await native.locator('#schoolClass').selectOption('1');
     await native.locator('#term').selectOption('final');
-    await native.locator('button.academic-action-button').filter({hasText:'More Options'}).click();
+    await native.locator('button.academic-action-button').filter({hasText:'Options'}).click();
     await native.locator('#reportSource').selectOption('configuredCommitted');
     await native.locator('#load').click();
     await native.locator('#ledgerArea').waitFor({state:'visible'});
