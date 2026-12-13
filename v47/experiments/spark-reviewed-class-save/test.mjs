@@ -15,7 +15,7 @@ let stored;
 try{
  await env.withSecurityRulesDisabled(async c=>{
   const db=c.firestore(),set=(p,d)=>api.setDoc(path(db,...p),d);
-  await set([],{id:schoolId,active:true});
+  await set([],{id:schoolId,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true});
   for(const [uid,role] of [['admin','school_admin'],['teacher','teacher'],['viewer','viewer']])await set(['members',uid],{uid,role,active:true,schoolId});
   await set(['class_roster_manifests',classId],{schoolId,classId,version:1,ids});
   await set(['mark_settings',id],settings);
@@ -24,6 +24,16 @@ try{
   await set(['class_mark_draft_reviews',id,'revisions','r1'],{format:'smss-v47-private-class-review-v1',schoolId,draftId:id,draft:stored,components:settings.components,reviewedBy:'admin',reviewedAt:api.Timestamp.fromMillis(2000)});
  });
  const args={...scope,api,db:env.authenticatedContext('admin').firestore(),actor,auth:{currentUser:{uid:'admin'}}};
+ const patchSchool=async data=>env.withSecurityRulesDisabled(c=>api.updateDoc(path(c.firestore()),data));
+ for(const invalid of [{classId:'11'},{examId:'3rd'}]){
+  await assert.rejects(saveReviewedClass({...args,...invalid,expectedDraftRevision:1}),/three terms only/);
+  await assert.rejects(readReviewedClass({...args,...invalid}),/three terms only/);
+ }
+ await patchSchool({sparkReviewedClassSavesEnabled:false});
+ await assert.rejects(saveReviewedClass({...args,expectedDraftRevision:1}),/not enabled/);
+ await patchSchool({sparkReviewedClassSavesEnabled:true,academicWriteFrozen:true});
+ await assert.rejects(saveReviewedClass({...args,expectedDraftRevision:1}),/writes frozen/);
+ await patchSchool({academicWriteFrozen:false});
  const saved=await saveReviewedClass({...args,expectedDraftRevision:1});assert.equal(saved.saved,150);assert.equal(saved.official,false);
  for(const role of ['school_admin','teacher','viewer']){
   const uid=role==='school_admin'?'admin':role;
@@ -31,6 +41,11 @@ try{
   const read=await readReviewedClass(a);assert.equal(read.entries.length,150);assert.equal(read.entries[0].totalObtained,0);assert.equal(read.entries[2].isAbsent,true);assert.equal(read.publicationAllowed,false);
   if(role!=='school_admin')await assert.rejects(saveReviewedClass({...a,expectedDraftRevision:1,expectedSaveRevision:1}));
  }
+ await patchSchool({sparkReviewedClassSavesEnabled:false});
+ await assert.rejects(readReviewedClass(args),/not enabled/);
+ await patchSchool({sparkReviewedClassSavesEnabled:true,rosterManifestMode:'legacy'});
+ await assert.rejects(readReviewedClass(args),/not enabled/);
+ await patchSchool({rosterManifestMode:'ready'});
  await assert.rejects(saveReviewedClass({...args,expectedDraftRevision:1}),/changed/);
  const raw=(await api.getDoc(path(args.db,'spark_reviewed_class_saves',id))).data();
  await assertFails(api.setDoc(path(args.db,'spark_reviewed_class_saves',id),{...raw,saveRevision:2,savedAt:api.serverTimestamp(),draft:{...stored,entries:stored.entries.slice(1)}}));
