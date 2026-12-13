@@ -137,3 +137,24 @@ assert.match(list,/discoverVerifiedSubjectExamSettings\(\{db,api:serverApi,schoo
 assert.match(list,/await verifyLive\(\);\s*if\(classId!==\$\('classId'\)\.value\)/);
 assert.match(list,/\}while\(cursor\);\s*await verifyLive\(\)/);
 console.log('PASS teacher subject-list Spark read consolidation: server reads retained, four live membership boundaries, local scope checks throughout, no Save changes');
+
+// Primary derived FM is a read-only display column, never a third stored input.
+const {teacherDisplayColumns,displayedPrimaryFullMarks,refreshTeacherRowFullMarks}=await import('./teacher-mark-display.mjs');
+const primary=[{key:'count',name:'No. of Learning Achievement',fullMarks:37},{key:'obtained',name:'Obtained Learning Achievement',fullMarks:148}];
+for(const c of ['1','2','3','4','5'])assert.deepEqual(teacherDisplayColumns(primary,c).map(x=>x.label),['LA / 37','Full Marks','Obtained / 148']);
+assert.equal(displayedPrimaryFullMarks('12',37,false),'48');
+assert.equal(displayedPrimaryFullMarks('37',37,false),'148');
+for(const value of ['',0,38,1.5,-1,'NaN'])assert.equal(displayedPrimaryFullMarks(value,37,false),'—');
+assert.equal(displayedPrimaryFullMarks('12',37,true),'—');
+assert.equal(teacherDisplayColumns([{key:'theory',name:'Theory',fullMarks:75}],'6').length,1);
+const output={textContent:''},count={dataset:{component:'count'},value:'25'},absent={checked:false};
+const fakeRow={querySelector:s=>s==='[data-derived-full-marks]'?output:absent,querySelectorAll:()=>[count]};
+refreshTeacherRowFullMarks(fakeRow,primary,'3');assert.equal(output.textContent,'100');
+absent.checked=true;refreshTeacherRowFullMarks(fakeRow,primary,'3');assert.equal(output.textContent,'—');
+assert.ok(ui.includes("value.dataset.derivedFullMarks='1'"));
+assert.ok(ui.includes('refreshTeacherRowFullMarks(absent.closest'));
+const native=readFileSync(new URL('./native-teacher-assigned-class-view.mjs',import.meta.url),'utf8');
+assert.ok(native.includes('position:sticky;left:0'));
+assert.ok(native.includes("details('More options'"));
+assert.ok(native.includes("details('Excel Import / Export'"));
+console.log('PASS compact teacher presentation; primary derived FM, blank/absent, Excel refresh and unchanged component count');
