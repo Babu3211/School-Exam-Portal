@@ -1,0 +1,43 @@
+name: V47 Class 3 Science dependency counts (read only)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-class3-science-dependency-audit.yml'
+      - 'v47/diagnostics/class3-science-dependency-counts.mjs'
+  pull_request:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-class3-science-dependency-audit.yml'
+      - 'v47/diagnostics/class3-science-dependency-counts.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  self-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node v47/diagnostics/class3-science-dependency-counts.mjs --self-test
+  target-counts:
+    needs: self-test
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Confirm current branch
+        run: test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+      - name: Count only selected subject dependencies
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: node v47/diagnostics/class3-science-dependency-counts.mjs
