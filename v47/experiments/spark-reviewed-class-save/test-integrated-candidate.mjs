@@ -58,6 +58,16 @@ try{
  const teacherStored=(await api.getDocFromServer(path(teacher.db,'teacher_mark_drafts','teacher','class_drafts',id))).data();
  assert.equal(teacherStored.revision,2);assert.equal(teacherStored.entries.length,150);assert.deepEqual(teacherStored.entries[0].values,{th:55,pr:20});
  await assert.rejects(teacherSave(1,drafts));
+ teacherReads=teacherWrites=teacherAttempts=0;
+ const unchangedDraft=await teacherSave(2,edited);
+ assert.equal(unchangedDraft.revision,2);assert.equal(unchangedDraft.unchanged,true);
+ assert.equal(teacherReads,14);assert.equal(teacherWrites,0);assert.equal(teacherAttempts,1);
+ const afterNoop=(await api.getDocFromServer(path(teacher.db,'teacher_mark_drafts','teacher','class_drafts',id))).data();
+ assert.equal(afterNoop.revision,2);assert.ok(afterNoop.updatedAt.isEqual(teacherStored.updatedAt));
+ await schoolPatch({academicWriteFrozen:true});
+ await assert.rejects(teacherSave(2,edited));
+ await schoolPatch({academicWriteFrozen:false});
+ console.log('PASS identical Teacher Draft repeat Save: unchanged revision and timestamp, 14 SDK reads, zero SDK writes; frozen school denied');
  console.log('PASS assigned Teacher 150-student initial and edited Draft: 14 SDK reads, 1 write per save, same document, stale revision denied; Rules reads excluded');
  await newDraft(1);
  await assert.rejects(save(1));
