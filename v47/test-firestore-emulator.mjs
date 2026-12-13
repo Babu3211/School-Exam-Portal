@@ -1000,13 +1000,13 @@ try{
    assert.throws(()=>buildMemberCascadeMutations({...memberArgs,records:[...remaining,record('staff/linked',{authUid:uid})]}),/Unreviewed/);
    assert.throws(()=>buildMemberCascadeMutations({...memberArgs,records:[...remaining,{path:foreignPath,data:foreignData}]}),/Foreign/);
    const memberBatch=buildMemberCascadeMutations(memberArgs);
-   assert.equal(memberBatch.mutations.length,5);assert.equal(memberBatch.globalAuthDeletionAuthorized,false);
+   assert.equal(memberBatch.mutations.length,3);assert.equal(memberBatch.globalAuthDeletionAuthorized,false);assert.equal(memberBatch.requiresStudentWorkHandover,true);
    const memberExecution=await apply('role',uid,remaining,memberArgs.confirmation);
-   assert.equal(memberExecution.verified,true);assert.equal(memberExecution.deleted,5);
+   assert.equal(memberExecution.verified,true);assert.equal(memberExecution.deleted,3);
    for(const m of memberBatch.mutations)assert.equal((await getDoc(at(m.path))).exists(),false);
    for(const r of remaining.filter(r=>!memberBatch.mutations.some(m=>m.path===r.path)))assert.deepEqual((await getDoc(at(r.path))).data(),r.data);
    assert.deepEqual((await getDoc(at(foreignPath))).data(),foreignData);
-   console.log('PASS synthetic permanent subject and role deletion: unrelated science marks and foreign membership unchanged; no global Auth deletion.');
+   console.log('PASS synthetic permanent subject and role deletion: science marks, teacher student-work drafts and foreign membership unchanged; no global Auth deletion.');
   });
  }
 

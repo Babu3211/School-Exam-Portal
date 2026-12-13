@@ -136,10 +136,12 @@ export function planMemberCascadeReview({schoolId,uid,actorUid,records}){
  for(const r of all){
   if(r.path===target||r.collection==='members')continue;
   const {data:d,collection:c,parts:p,path}=r;
-  const owned=(['teacher_mark_drafts','teacher_assessment_drafts','admin_assessment_drafts'].includes(c))&&p[3]===uid||c==='dashboard_activity'&&p[3]===uid||c==='teacher_assignments'&&d.uid===uid;
+  const studentWork=['teacher_mark_drafts','teacher_assessment_drafts','admin_assessment_drafts'].includes(c)&&p[3]===uid;
+  const owned=c==='dashboard_activity'&&p[3]===uid||c==='teacher_assignments'&&d.uid===uid;
   const linked=c==='staff'&&[d.authUid,d.firebaseUid,d.userUid,d.uid].includes(uid);
   const authored=[d.updatedBy,d.createdBy,d.reviewedBy,d.actorUid,d.draft?.updatedBy].includes(uid);
-  if(owned)rows.push({path,action:'member_owned_record_review'});
+  if(studentWork)rows.push({path,action:'preserve_student_work'});
+  else if(owned)rows.push({path,action:'member_owned_record_review'});
   else if(linked)rows.push({path,action:'staff_identity_link_review'});
   else if(authored)rows.push({path,action:'shared_authorship_review'});
   else if(d.uid===uid||d.teacherUid===uid||d.userUid===uid||c==='user_roles'&&p[3]===uid)rows.push({path,action:'ambiguous_reference_review'});
