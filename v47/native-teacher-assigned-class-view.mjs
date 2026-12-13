@@ -8,20 +8,22 @@ export function arrangeTeacherMarksWorkspace(root){
  const filters=doc.createElement('div');filters.className='teacher-filters';work.prepend(filters);
  for(const id of ['classId','draftTerm','subjectId'])filters.append($(id).closest('label'));
  const roster=$('students').closest('.mobile-table-scroll');
- work.append(details('Class roster / attendance duty',[$('load'),$('loadAttendance'),$('count'),roster]));
+ work.append(details('More options',[$('loadAssignments'),$('load'),$('loadAttendance'),$('count'),roster]));
  const historical=$('loadLegacyMarks').closest('section');
  const history=details('Saved V46 Marks (Read-only)',[historical]);area.append(history);
- const tools=details('Excel Import / Export',[$('teacherExcelSample'),$('teacherExcelFile').closest('label'),$('teacherExcelImport')]);area.append(tools);
+ const excelHelp=$('teacherExcelSample').previousElementSibling;
+ const tools=details('Excel Import / Export',[...(excelHelp?.tagName==='P'?[excelHelp]:[]),$('teacherExcelSample'),$('teacherExcelFile').closest('label'),$('teacherExcelImport')]);area.append(tools);
  const grid=$('teacherDraftRows').closest('.teacher-table-scroll');
  const actions=doc.createElement('div');actions.className='teacher-actions';grid.after(actions);actions.append($('inspectTeacherDraft'),$('saveTeacherDraft'));actions.after($('teacherDraftStatus'));
  $('loadTeacherDraft').textContent='Show Students';
  $('loadAssignments').textContent='Refresh Subjects';
  $('inspectTeacherDraft').textContent='Check All Marks';
  $('saveTeacherDraft').textContent='Save';$('saveTeacherDraft').title='Save complete assigned subject draft (not published)';
- area.querySelector('h2').textContent='Student Marks — Marks Entry';
- area.querySelector('p.warning').textContent='सबै विद्यार्थीको अङ्क भरेर जाँच्नुहोस्। Draft सुरक्षित हुन्छ; आधिकारिक नतिजा प्रकाशित हुँदैन।';
+ area.querySelector('h2').textContent='Student Marks';
+ area.querySelector('p.warning').textContent='सबै अङ्क भरेर जाँच्नुहोस्। Draft मात्र सुरक्षित हुन्छ।';
  const warning=work.parentElement.querySelector(':scope > p.warning');
- if(warning)warning.textContent='तोकिएको कक्षा र विषयमा मात्र अङ्क भर्न मिल्छ। आधिकारिक प्रकाशन बन्द छ।';
+ if(warning)warning.remove();
+ grid.classList.add('teacher-entry-grid');grid.tabIndex=0;grid.setAttribute('role','region');grid.setAttribute('aria-label','Student marks entry');
  work.before($('message'));
 }
 
@@ -31,7 +33,7 @@ export function mountNativeTeacherAssignedClass({host,connection,member,isCurren
  const style=document.createElement('style');style.textContent=STYLE;
  const main=document.createElement('main');main.innerHTML=VIEW_MARKUP;root.append(style,main);host.replaceChildren(element);
  arrangeTeacherMarksWorkspace(root);
- style.textContent+=' button#saveTeacherDraft:enabled{background:#1764b2;color:#fff;border-color:#1764b2} .teacher-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.teacher-filters label{min-width:0;margin:0}.teacher-filters select{display:block;width:100%;margin-top:4px}.teacher-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.teacher-secondary{margin:10px 0;border:1px solid #dbe5f0;padding:12px;border-radius:9px}.teacher-secondary summary{font-weight:650;color:#175eb5;cursor:pointer} @media(max-width:560px){.teacher-filters{grid-template-columns:1fr}.teacher-actions button{width:100%}}';
+ style.textContent+=' button#saveTeacherDraft:enabled{background:#1764b2;color:#fff;border-color:#1764b2} .teacher-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.teacher-filters label{min-width:0;margin:0}.teacher-filters select{display:block;width:100%;margin-top:4px}.teacher-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.teacher-secondary{margin:10px 0;border:1px solid #dbe5f0;padding:12px;border-radius:9px}.teacher-secondary summary{font-weight:650;color:#175eb5;cursor:pointer} main{font-size:14px} section{padding:10px;margin:8px 0;overflow:visible} h2{font-size:17px;margin:0 0 8px} p{margin:6px 0;line-height:1.45} .warning{padding:7px 9px;font-size:13px} #message,#teacherDraftStatus{font-size:13px} .teacher-secondary{padding:8px;margin:6px 0} .teacher-secondary>section{padding:5px;margin:5px 0} .teacher-secondary button{margin:4px 4px 4px 0} .teacher-actions button{flex:1;min-height:40px} .teacher-entry-grid{max-width:100%;overflow:auto;max-height:65vh;isolation:isolate;overscroll-behavior:contain} .teacher-entry-grid table{width:100%;border-collapse:separate;border-spacing:0} .teacher-entry-grid th,.teacher-entry-grid td{padding:6px 5px;min-width:60px;white-space:normal;overflow-wrap:normal;text-align:center;font-size:13px} .teacher-entry-grid th{z-index:2;background:#eaf2fc} .teacher-entry-grid th:first-child,.teacher-entry-grid td:first-child{position:sticky;left:0;min-width:112px;width:112px;max-width:145px;text-align:left;overflow-wrap:anywhere;background:#fff;z-index:1;box-shadow:1px 0 #dbe5f0} .teacher-entry-grid th:first-child{z-index:3;background:#eaf2fc} .teacher-entry-grid th:nth-child(2),.teacher-entry-grid td:nth-child(2){min-width:45px} .teacher-entry-grid input[type=number]{width:68px;max-width:100%;font-size:16px;padding:6px 4px;min-height:36px} .teacher-entry-grid input[type=checkbox]{width:19px;height:19px} .teacher-entry-grid output{display:block;font-weight:700;color:#195d96;background:#edf4fc;border-radius:5px;padding:8px 2px;min-width:46px} .teacher-entry-grid:has(tbody:empty){display:none} .teacher-entry-grid:has(tbody:empty)+.teacher-actions{display:none} @media(max-width:560px){.teacher-filters{grid-template-columns:1fr 1fr;gap:6px}.teacher-filters label:last-child{grid-column:1/-1}.teacher-filters select{font-size:16px;padding:7px}.teacher-actions button{width:auto}}';
  let disposed=false,dispose=null,entryController=null,gridController=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{
