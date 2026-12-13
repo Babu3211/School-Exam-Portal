@@ -79,4 +79,34 @@ try{
  await assert.rejects(readReviewedClass(admin));
  await assert.rejects(readReviewedClass(viewer));
  console.log('PASS actual V47 Rules candidate: real Admin draft/review writes, atomic 150-student Save, gated rollout, stale refresh, freeze and tenant/role guards');
+ // Capacity boundary: one complete 1,500-student class with realistic long
+ // document IDs. Seed only in the exact local demo emulator.
+ const largeIds=Array.from({length:1500},(_,i)=>'student_'+String(i).padStart(4,'0')+'_'+('x'.repeat(80)));
+ const largeDrafts=largeIds.map((studentId,i)=>i%17===0?{studentId,isAbsent:true}:{studentId,values:{th:i%76,pr:i%26}});
+ await env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore();
+  await api.updateDoc(path(db),{sparkReviewedClassSavesEnabled:true});
+  await api.setDoc(path(db,'class_roster_manifests',classId),{schoolId,classId,version:3,ids:largeIds});
+  for(let start=0;start<largeIds.length;start+=250){
+   const batch=api.writeBatch(db);
+   for(const studentId of largeIds.slice(start,start+250))batch.set(path(db,'students',studentId),{schoolId,class:classId,name:'Synthetic',active:true});
+   await batch.commit();
+  }
+ });
+ const large=prepareCompleteClassDraft({...scope,actor,settings:{...settings,settingsId:id},expectedStudentIds:largeIds,drafts:largeDrafts,expectedRevision:3});
+ assert.equal(large.rosterCount,1500);
+ await api.setDoc(path(admin.db,'class_mark_drafts',id),{...large.data,updatedAt:api.serverTimestamp()});
+ const largeStored=(await api.getDocFromServer(path(admin.db,'class_mark_drafts',id))).data();
+ await api.setDoc(path(admin.db,'class_mark_draft_reviews',id,'revisions','r4'),{format:'smss-v47-private-class-review-v1',schoolId,draftId:id,draft:largeStored,components,reviewedBy:'admin',reviewedAt:api.serverTimestamp()});
+ const largeSaved=await saveReviewedClass({...admin,expectedDraftRevision:4,expectedSaveRevision:2,expectedDraftSnapshot:largeStored});
+ assert.equal(largeSaved.saved,1500);
+ assert.equal(largeSaved.saveRevision,3);
+ assert.equal(largeSaved.publicationAllowed,false);
+ const largeRead=await readReviewedClass(viewer);
+ assert.equal(largeRead.entries.length,1500);
+ assert.equal(largeRead.entries[0].isAbsent,true);
+ assert.equal(largeRead.official,false);
+ await assertFails(api.setDoc(path(viewer.db,'spark_reviewed_class_saves',id),{schoolId}));
+ console.log('PASS 1500-student reviewed class capacity: real candidate Rules, one class Save, Viewer read and write denial; draft bytes='+large.bytes);
+
 }finally{await env.cleanup()}
