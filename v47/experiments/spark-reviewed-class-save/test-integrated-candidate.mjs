@@ -22,6 +22,10 @@ const newDraft=async(rev)=>{
 };
 const schoolPatch=async data=>env.withSecurityRulesDisabled(c=>api.updateDoc(path(c.firestore()),data));
 try{
+ // Both emulator suites use the same demo project in a single emulators:exec.
+ // cleanup() closes clients; it does not erase the previous suite's revision 1.
+ if(projectId!=='demo-v47-spark-reviewed-class-save'||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8189')throw Error('Exact local demo emulator required');
+ await env.clearFirestore();
  await env.withSecurityRulesDisabled(async c=>{
   const db=c.firestore(),set=(p,d)=>api.setDoc(path(db,...p),d);
   await set([],{id:schoolId,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:false});
