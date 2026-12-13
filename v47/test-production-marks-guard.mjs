@@ -86,3 +86,9 @@ assert.ok(hostingWorkflow.includes('--school "$RUNNER_TEMP/v47-stage-school-evid
 assert.ok(hostingWorkflow.includes('--jobs "$RUNNER_TEMP/v47-stage-full-jobs.json" "$RUNNER_TEMP/v47-stage-browser-jobs.json"'));
 const {execFileSync}=await import('node:child_process');
 execFileSync(process.execPath,[new URL('./staged-daily-work-gate.mjs',import.meta.url).pathname,'--self-test'],{stdio:'inherit'});
+
+assert.ok(hostingWorkflow.includes('STAGE V47 DAILY WORK UPDATE $GITHUB_SHA DRAFT ONLY PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED'));
+assert.ok(hostingWorkflow.includes('--update-release "$RUNNER_TEMP/v47-prior-hosting.json"'));
+assert.ok(hostingWorkflow.includes('--update-release "$RUNNER_TEMP/v47-current-hosting.json"'));
+assert.ok(hostingWorkflow.includes('reviewed-class5-historical-label.mjs; do'));
+console.log('PASS separate staged update requires exact prior V47 live version and unchanged daily-work gates');
