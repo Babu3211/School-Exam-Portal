@@ -6,7 +6,8 @@ import {draftThemeSlots} from './primary-assessment-teacher-worksheet.mjs';
 import {scoreSeroferoDraft} from './primary-assessment-v46-serofero-text.mjs';
 export async function readAssessmentDraftProgress(args){
  const {actor,model,assertCurrent,reviewTeacherUid}=args;
- if(actor?.role!=='school_admin'||!reviewTeacherUid||!Array.isArray(model?.themes)||model.themes.length<1||model.themes.length>100)throw Error('Verified Admin review required');
+ const own=reviewTeacherUid===undefined&&model?.entryOwnerRole==='school_admin';
+ if(actor?.role!=='school_admin'||(!own&&!reviewTeacherUid)||!Array.isArray(model?.themes)||model.themes.length<1||model.themes.length>100)throw Error('Verified Admin review required');
  const binary=model.key==='serophero',staged=hasAssessmentStages(model),stages=staged?['regular','support']:[undefined];
  const rows=[],combinedThemes=[],annualThemes=[],themeReviews=[],lowerThemes=[],lower=['1','2','3'].includes(model.grade)&&model.key!=='hamrodhunibeshi';
  for(const [themeIndex,theme] of model.themes.entries()){
