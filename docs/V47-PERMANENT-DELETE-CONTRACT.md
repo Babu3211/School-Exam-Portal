@@ -19,3 +19,9 @@ Display verified identity and impact counts before final confirmation. Cancel me
 ## Current status
 
 The dependency review functions are read-only; no actual deletion, Rules activation, production deployment, or real data access is authorized by this contract. Implement trusted execution, comprehensive paginated/nested inventory, shared document rebuilding, identity safeguards, backup/restore, stale-inventory checks and synthetic multi-school tests before release. Free Plan only; do not enable billing. V46, accounting/salary and Question Paper remain unchanged.
+
+## Candidate academic write fence
+
+The existing school registry field `academicWriteFrozen: true` is a candidate trusted-only maintenance fence for academic browser writes, including Super Admin. Reads and other schools remain available; missing/false preserves ordinary behavior. This PR does not activate Rules or set the field. Admin SDK and privileged workflows bypass Rules; independently fence every such writer before treating inventory as stable. Finance rules remain unchanged. Tested rollback, fresh inventory, transaction verification, Spark quota and release approval remain required.
+
+The fence candidate is isolated at `v47/diagnostics/academic-delete-firestore.rules` and loaded only by emulator tests. The existing `v47/firestore.rules` and its exact-source release approval are unchanged. A separate reviewed promotion and activation are required.
