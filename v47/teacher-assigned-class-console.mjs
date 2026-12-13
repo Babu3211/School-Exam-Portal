@@ -12,7 +12,7 @@ import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bind
 import {discoverVerifiedSubjectExamSettings} from './discover-subject-exam-settings.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
-import {teacherDisplayColumns,refreshTeacherRowFullMarks} from './teacher-mark-display.mjs';
+import {teacherDisplayColumns,refreshTeacherRowFullMarks,achievementLabel} from './teacher-mark-display.mjs';
 import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 import {saveVerifiedTeacherClassDraft} from './save-verified-teacher-class-draft.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
@@ -134,7 +134,7 @@ async function loadAssignedSubjects(chooseInitialClass){
   }
   if(verified.length===1)$('subjectId').value=verified[0].id;
   $('load').disabled=true;
-  message(verified.length+' विषय उपलब्ध। '+(missingSettings?missingSettings+' विषयको Settings बाँकी। ': '')+'विषय छानेर Show Students थिच्नुहोस्।');
+  message(verified.length+' विषय उपलब्ध। '+(missingSettings?missingSettings+' विषयको Settings बाँकी छ। ': '')+'विषय छानेर Show Students थिच्नुहोस्।');
  }catch(e){if(request===epoch&&selection===selectionEpoch){$('subjectId').replaceChildren();message('तोकिएको विषय लोड भएन: '+neError(e))}}
  finally{if(request===epoch)lock(false)}
 }
@@ -326,7 +326,7 @@ $('loadTeacherDraft').onclick=async()=>{
   const columns=teacherDisplayColumns(settings.components,classId);
   for(const column of [{label:'Student'},{label:'Absent'},...columns]){
    const th=document.createElement('th');th.scope='col';th.textContent=column.label;
-   if(column.component)th.title=column.component.name+' / '+column.component.fullMarks;
+   if(column.component)th.title=achievementLabel(column.component.name)??(column.component.name+' / '+column.component.fullMarks);
    if(column.derived)th.title='No. of Learning Achievement × 4';
    header.append(th);
   }
@@ -358,7 +358,7 @@ $('loadTeacherDraft').onclick=async()=>{
    const reason=({'No original marks':'पुराना अङ्क भेटिएनन्।','Multiple original exams; no automatic copy':'एकभन्दा बढी मूल परीक्षा भेटिए।','Original academic year not verified':'मूल शैक्षिक वर्ष प्रमाणित भएन।','Saved Draft retained':'पुरानो Draft सुरक्षित छ।'})[prefill.reason]??(prefill.reason?'पुराना अभिलेख जाँच आवश्यक छ।':'');
    status.title=full;
    status.textContent=roster.count+' विद्यार्थी · '+prefill.loaded+' पुराना अङ्क भरिए · '+(roster.count-prefill.loaded)+' बाँकी। '+(prefill.skipped?prefill.skipped+' पुराना अभिलेख जाँच आवश्यक। ':'')+(reason?reason+' ':'')+(roster.count>prefill.loaded?'प्रमाणित अङ्क मात्र भर्नुहोस्।':'');
-  }else status.textContent=roster.count+' विद्यार्थी · '+(restored?'Draft सुरक्षित छ (Revision '+restored.revision+')।':'नयाँ Draft।');
+  }else status.textContent=roster.count+' विद्यार्थी · '+(restored?'Draft Revision '+restored.revision+' सुरक्षित छ।':'नयाँ Draft।');
  }catch(e){if(current===draftEpoch&&request===epoch){clearTeacherDraft();$('teacherDraftStatus').textContent='Teacher Draft खोल्न सकिएन ('+stage+'): '+neError(e)}}
  finally{if(request===epoch)lock(false)}
 };
