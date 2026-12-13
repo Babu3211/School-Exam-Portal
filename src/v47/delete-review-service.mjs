@@ -1,4 +1,5 @@
-import {buildStaffCascadeMutations,buildExamCascadeMutations} from './staff-exam-cascade-mutations.mjs';
+import {buildExamCascadeMutations} from './staff-exam-cascade-mutations.mjs';
+import {buildStaffDepartureMutations} from './staff-departure-mutations.mjs';
 // Trusted read-only preview: returns identity and impact counts only.
 // No raw school records, mutation payloads or executable deletion tokens.
 import {createHash} from 'node:crypto';
@@ -28,12 +29,13 @@ export async function previewPermanentDelete({auth,firestore,idToken,schoolId,ki
  // Finance data is never read by this service. Role and account operations
  // cannot bypass finance or multi-school review. Academic operations also
  // remain blocked when unreviewed collections exist.
- let candidateCounts=null;
+ let candidateCounts=null,requiresStaffHandover=false;
  let counts=plan?.counts??{[kind==='staff'?'staff_record':'exam_record']:1};
  try{
   const confirmation=(kind==='student'?'DELETE ':kind==='subject'?'DELETE SUBJECT ':'DELETE ROLE ')+schoolId+'/'+targetId;
-  const candidate=kind==='staff'?buildStaffCascadeMutations({...scope,staffId:targetId,confirmation:'DELETE STAFF '+schoolId+'/'+targetId}):kind==='exam'?buildExamCascadeMutations({...scope,term:targetId,confirmation:'DELETE EXAM '+schoolId+'/'+targetId}):builder({...args,confirmation});
+  const candidate=kind==='staff'?buildStaffDepartureMutations({...scope,actorUid:inventory.actorUid,staffId:targetId,confirmation:'DELETE STAFF '+schoolId+'/'+targetId}):kind==='exam'?buildExamCascadeMutations({...scope,term:targetId,confirmation:'DELETE EXAM '+schoolId+'/'+targetId}):builder({...args,confirmation});
   if(extended)counts={...counts,dependent_record_review:candidate.mutations.length-1};
+  if(kind==='staff')requiresStaffHandover=candidate.requiresStudentWorkHandover===true;
   candidateCounts={delete:candidate.mutations.filter(m=>m.operation==='delete').length,replace:candidate.mutations.filter(m=>m.operation==='replace').length};
  }catch{blockers.push({type:'unreviewed_mutation_dependencies'});}
  blockers.push({type:'trusted_write_freeze_not_verified'},{type:'production_delete_not_enabled'});
@@ -41,7 +43,10 @@ export async function previewPermanentDelete({auth,firestore,idToken,schoolId,ki
   blockers.push({type:'cross_school_auth_review_required'});
   if(plan.rows.some(r=>r.action==='preserve_student_work'))blockers.push({type:'teacher_student_work_handover_required'});
  }
- if(kind==='staff')blockers.push({type:'staff_finance_identity_review_required'});
+ if(kind==='staff'){
+  blockers.push({type:'staff_finance_identity_review_required'});
+  if(requiresStaffHandover)blockers.push({type:'teacher_student_work_handover_required'});
+ }
  const fingerprint=createHash('sha256').update(JSON.stringify([inventory.inventoryFingerprint,kind,targetId,classId])).digest('hex');
  assertCurrent();
  return {format:'smss-v47-delete-review-v1',schoolId,kind,targetId,classId,

@@ -6,7 +6,8 @@ import {sameFirestoreRecord} from '../../v47/firestore-record-equality.mjs';
 import {validateSchoolId} from '../../v47/school-paths.mjs';
 import {buildStudentCascadeMutations} from './student-cascade-mutations.mjs';
 import {buildSubjectCascadeMutations,buildMemberCascadeMutations} from './subject-member-cascade-mutations.mjs';
-import {buildStaffCascadeMutations,buildExamCascadeMutations} from './staff-exam-cascade-mutations.mjs';
+import {buildExamCascadeMutations} from './staff-exam-cascade-mutations.mjs';
+import {buildStaffDepartureMutations} from './staff-departure-mutations.mjs';
 const fixtureProject='smss-v47-emulator-tests';
 const fixtureSchools=new Set(['33445566','55443322','99112233','99223344']);
 const safe=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
@@ -28,7 +29,7 @@ export async function executeReviewedSyntheticDelete({db,api,schoolId,actorUid,k
   if(kind==='student')return buildStudentCascadeMutations({...a,studentId:targetId});
   if(kind==='subject')return buildSubjectCascadeMutations({...a,subjectId:targetId});
   if(kind==='role')return buildMemberCascadeMutations({...a,uid:targetId,actorUid});
-  if(kind==='staff')return buildStaffCascadeMutations({...a,staffId:targetId});
+  if(kind==='staff')return buildStaffDepartureMutations({...a,staffId:targetId,actorUid});
   return buildExamCascadeMutations({...a,term:targetId});
  };
  // Reject cancellation or unsupported dependencies before any transaction.
