@@ -1937,6 +1937,26 @@ try{
     assert.ok((await module.locator('#v46GridBody thead').textContent()).includes('No. of Learning Achievement'));
     assert.equal(await module.locator('#v46GridBody input[data-grid-subject]').count(),1,'Only assigned Math appears');
     assert.equal(await module.locator('#v46GridReview').count(),0,'No Admin review action');
+    // Actual emulator save through the shared form, preserving all prior fixture state.
+    const teacherGridRef=db.doc('schools/'+school.sid+'/teacher_mark_drafts/'+uid+'/class_drafts/1_math_final');
+    const adminGridRef=db.doc('schools/'+school.sid+'/class_mark_drafts/1_math_final');
+    const teacherBefore=await teacherGridRef.get(),adminBefore=await adminGridRef.get();
+    try{
+     const rows=module.locator('#v46GridBody tbody tr');
+     for(let i=0;i<await rows.count();i++){
+      const row=rows.nth(i),absent=row.locator('input[data-grid-absent]');
+      if(await absent.isChecked())await absent.uncheck();
+      await row.locator('input[data-grid-key="count"]').fill('5');
+      await row.locator('input[data-grid-key="obtained"]').fill('17');
+     }
+     page.once('dialog',d=>d.accept());
+     await module.locator('#v46GridSave').click();
+     await module.locator('#v46GridStatus').filter({hasText:'Draft सुरक्षित भयो'}).waitFor({state:'visible'});
+     const saved=(await teacherGridRef.get()).data();
+     assert.equal(saved.revision,(teacherBefore.exists?teacherBefore.data().revision:0)+1);
+     assert.ok(saved.entries.every(row=>row.values.got===17));
+     assert.deepEqual((await adminGridRef.get()).data(),adminBefore.data(),'Teacher Grid cannot modify Admin Draft');
+    }finally{if(teacherBefore.exists)await teacherGridRef.set(teacherBefore.data());else await teacherGridRef.delete()}
     await module.locator('#teacherSingleSubject').click();
     await module.locator('#subjectId').selectOption('math');
     await module.locator('#loadTeacherDraft').click();
