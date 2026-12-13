@@ -30,9 +30,15 @@ try{
   return {marks,subjects,settings};
  },{readOnly:true});
  const ids=new Set(dst.marks.map(x=>x.id)),missing=src.marks.filter(x=>!ids.has(x.id)),groups=new Map();
- for(const m of missing){
-  const grade=legacySettingsClassValue(m.className);
-  if(grade!=='5'||m.academicYear!=='2083')throw Error('Missing scope changed; review needed');
+ // The owner-local 229-record catch-up left two explicitly known scopes.
+ // Keep Class 4 out of the Class 5 alias proposal; never silently omit it.
+ const class4=missing.filter(m=>legacySettingsClassValue(m.className)==='4');
+ const class5=missing.filter(m=>legacySettingsClassValue(m.className)==='5');
+ if(missing.length!==39||class4.length!==20||class5.length!==19||missing.some(m=>m.academicYear!=='2083'||m.termKey!=='first'))throw Error('Expected final 39-record scope changed; review needed');
+ const class4Labels=new Map();
+ for(const m of class4)class4Labels.set(clean(m.subject),(class4Labels.get(clean(m.subject))??0)+1);
+ console.log('CLASS4 HELD METADATA: '+JSON.stringify({records:20,subjects:[...class4Labels].map(([label,count])=>({label,count})),term:'1st',writeAuthorized:false}));
+ for(const m of class5){
   const k=JSON.stringify([m.subject,m.termKey]);groups.set(k,(groups.get(k)??0)+1);
  }
  const report=[...groups].map(([k,count])=>{
@@ -41,6 +47,6 @@ try{
   const sourceSettings=src.settings.filter(s=>s.classGroup==='4-5'&&key&&legacySettingsSubjectKey(s.subject,'5')===key&&(!s.className||legacySettingsClassValue(s.className)==='5'));
   return {sourceLabel:clean(subject),term,records:count,aliasKey:key?clean(key):null,activeCandidates:candidates.filter(s=>s.active===true).map(s=>({label:clean(s.name),settings:dst.settings.filter(c=>c.subjectId===s.id&&c.examId===term&&c.active===true).length})),inactiveCandidates:candidates.filter(s=>s.active!==true).map(s=>clean(s.name)),sourceSettings:sourceSettings.map(s=>({label:clean(s.subject),classSpecific:!!s.className}))};
  });
- console.log('CLASS5 MISSING SUBJECT METADATA: '+JSON.stringify({sourceMarks:src.marks.length,targetMarks:dst.marks.length,missing:missing.length,groups:report,registeredSubjects:dst.subjects.map(s=>({label:clean(s.name),active:s.active===true})),readOnly:true,writeAuthorized:false}));
+ console.log('CLASS5 MISSING SUBJECT METADATA: '+JSON.stringify({sourceMarks:src.marks.length,targetMarks:dst.marks.length,missing:missing.length,class5Missing:class5.length,class4Held:class4.length,groups:report,registeredSubjects:dst.subjects.map(s=>({label:clean(s.name),active:s.active===true})),readOnly:true,writeAuthorized:false}));
  console.log('ZERO WRITES; NO STUDENT IDENTITIES, SCORES OR MARK VALUES READ OR LOGGED; SUBJECT LABEL REVIEW ONLY');
 }catch(e){console.error('Subject diagnosis stopped: '+String(e?.code??'guard').replace(/[^A-Za-z0-9_-]/g,'').slice(0,60));process.exitCode=1}finally{for(const app of apps)await deleteApp(app)}
