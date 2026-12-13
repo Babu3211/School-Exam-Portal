@@ -37,6 +37,12 @@ export function profileSignature(profile){
  return JSON.stringify(SCHOOL_PROFILE_FIELDS.map(key=>String(profile?.[key]??'')));
 }
 
+// A missing or partially populated profile still needs a first explicit Save.
+// Compare actual persisted fields, not fallback registry display values.
+export function schoolProfileAlreadyStored(record,data){
+ return !!record&&record.schoolId===data.schoolId&&SCHOOL_PROFILE_FIELDS.every(k=>Object.hasOwn(record,k)&&record[k]===data[k]);
+}
+
 // Optional migrated school banner. Only bounded raster data URLs from the
 // verified tenant are allowed; never fetch a remote URL or reuse another school.
 export function schoolBannerPhoto(schoolId,records){
