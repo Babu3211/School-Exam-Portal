@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {authorize,operate,reviewedSources,blob,root,prior,release} from './diagnostics/reviewed-academic-freeze-rules.mjs';
 assert.ok(reviewedSources().includes('academicWriteFrozen'));
@@ -25,3 +26,9 @@ for(const mode of ['frozen','freeze-race','unknown','race','bad-source','denied'
 for(const mode of ['frozen','unknown','race','bad-source','denied'])await scenario('restore',mode);
 assert.throws(()=>authorize({},'activate'));
 console.log('PASS exact academic maintenance Rules activation/rollback, frozen school, race, wrong pointer and denial guards; no live API');
+
+const workflow=readFileSync(new URL('../.github/workflows/v47-reviewed-academic-freeze-rules.yml',import.meta.url),'utf8');
+assert.ok(!/npm ci\b/.test(workflow),'No committed root lockfile: use the reviewed repository install command');
+assert.ok(workflow.includes('npm install --no-package-lock --no-audit --no-fund --ignore-scripts'));
+assert.ok(workflow.includes('npm run test:v47:emulator'));
+assert.ok(workflow.includes('npx --no-install firebase emulators:exec --project smss-v47-emulator-tests'));

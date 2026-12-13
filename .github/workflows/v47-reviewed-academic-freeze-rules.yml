@@ -120,9 +120,9 @@ jobs:
       - name: Rehearse candidate Rules in emulator before activation
         if: inputs.operation == 'activate'
         run: |
-          npm ci --ignore-scripts
+          npm install --no-package-lock --no-audit --no-fund --ignore-scripts
           npm run test:v47:emulator
-          npx firebase-tools emulators:exec --project smss-v47-emulator-tests --config v47/firebase.emulator.json --only firestore "node v47/test-firestore-emulator.mjs"
+          npx --no-install firebase emulators:exec --project smss-v47-emulator-tests --config v47/firebase.emulator.json --only firestore "node v47/test-firestore-emulator.mjs"
       - name: Execute exact maintenance Rules pointer operation only
         env:
           V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
