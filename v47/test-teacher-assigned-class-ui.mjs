@@ -155,7 +155,11 @@ assert.ok(ui.includes("value.dataset.derivedFullMarks='1'"));
 assert.ok(ui.includes('refreshTeacherRowFullMarks(absent.closest'));
 const native=readFileSync(new URL('./native-teacher-assigned-class-view.mjs',import.meta.url),'utf8');
 assert.ok(native.includes('position:sticky;left:0'));
-assert.ok(native.includes("details('More options'"));
+assert.ok(native.includes("work.append($('loadAssignments'))"));
+assert.ok(native.includes("compatibility.hidden=true;compatibility.inert=true"));
+assert.ok(native.includes("$('loadAssignments').textContent='Refresh'"));
+assert.ok(!native.includes("details('More options'"));
+assert.ok(!native.includes("details('Saved V46 Marks (Read-only)'"));
 assert.ok(native.includes("details('Excel Import / Export'"));
 console.log('PASS compact teacher presentation; primary derived FM, blank/absent, Excel refresh and unchanged component count');
 
