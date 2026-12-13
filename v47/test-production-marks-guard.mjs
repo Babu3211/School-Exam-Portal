@@ -76,3 +76,13 @@ assert.match(hostingWorkflow,/firebase-tools@14\.21\.0 deploy --only hosting --p
 assert.doesNotMatch(hostingWorkflow,/continue-on-error|if: always\(\)|--only firestore|--only functions/);
 assert.match(hostingWorkflow,/cmp "\$RUNNER_TEMP\/v47-prior-hosting\.json" "\$RUNNER_TEMP\/v47-current-hosting\.json"/);
 console.log('PASS manual exact-source production Hosting candidate remains behind both independent release gates');
+
+// The staged path is explicitly separate; never treat a draft-only release as full publication approval.
+assert.match(hostingWorkflow,/stage-preflight:/);
+assert.match(hostingWorkflow,/needs\.stage-preflight\.result == 'success'/);
+assert.ok(hostingWorkflow.includes('STAGE V47 DAILY WORK $GITHUB_SHA DRAFT ONLY NO PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED'));
+assert.ok(hostingWorkflow.includes('--first-release "$RUNNER_TEMP/v47-current-hosting.json"'));
+assert.ok(hostingWorkflow.includes('--school "$RUNNER_TEMP/v47-stage-school-evidence.txt"'));
+assert.ok(hostingWorkflow.includes('--jobs "$RUNNER_TEMP/v47-stage-full-jobs.json" "$RUNNER_TEMP/v47-stage-browser-jobs.json"'));
+const {execFileSync}=await import('node:child_process');
+execFileSync(process.execPath,[new URL('./staged-daily-work-gate.mjs',import.meta.url).pathname,'--self-test'],{stdio:'inherit'});
