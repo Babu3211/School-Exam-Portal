@@ -1906,6 +1906,10 @@ try{
     assert.equal(await module.locator('#loadTeacherDraft').textContent(),'Show Students');
     assert.equal(await module.locator('.teacher-secondary[open]').count(),0);
     assert.equal(await module.locator('#loadLegacyMarks').isVisible(),false);
+    assert.equal(await module.locator('#loadAssignments').isVisible(),true);
+    assert.equal(await module.locator('#loadAssignments').textContent(),'Refresh');
+    assert.equal(await module.locator('#loadAttendance').isVisible(),false);
+    assert.deepEqual(await module.locator('.teacher-secondary summary').allTextContents(),['Excel Import / Export']);
     assert.equal(await module.locator('#saveTeacherDraft').isDisabled(),true);
     assert.equal(await module.locator('#saveTeacherDraft').textContent(),'Save');
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
