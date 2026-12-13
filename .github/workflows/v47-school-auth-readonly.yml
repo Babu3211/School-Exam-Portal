@@ -1,0 +1,93 @@
+name: V47 school account and sign-in metadata acceptance (read only)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-school-auth-readonly.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v47-school-auth-readonly
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Verify existing school memberships against Auth without sign-in attempts or data changes
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {createRequire} from 'node:module';
+          const projectId='smss-exam-portal-v47',schoolId='300160003';
+          const roles=['school_admin','teacher','viewer'];
+          const cutoff=Date.parse('2026-12-02T00:00:00+05:45');
+          function summarize(members,users,now){
+            const report={checked:members.length,invalid:0,inactive:0,roles:Object.fromEntries(roles.map(r=>[r,{active:0,matchedEnabled:0,missing:0,disabled:0,passwordProvider:0,signInTimestampSinceDec2:0,earlierOrUnknownTimestamp:0}])),readOnly:true,credentialsTested:false,identitiesLogged:false};
+            if(members.length>100||new Set(members.map(m=>m.id)).size!==members.length||new Set(users.map(u=>u.uid)).size!==users.length)throw Error('Bounded unique account inventory required');
+            const byUid=new Map(users.map(u=>[u.uid,u]));
+            for(const {id,data:m} of members){
+              if(!m||m.uid!==id||m.schoolId!==schoolId||!roles.includes(m.role)||typeof m.active!=='boolean'){report.invalid++;continue;}
+              if(!m.active){report.inactive++;continue;}
+              const r=report.roles[m.role];r.active++;
+              const u=byUid.get(id);
+              if(!u){r.missing++;continue;}
+              if(u.disabled!==false){r.disabled++;continue;}
+              r.matchedEnabled++;
+              if(u.providerData?.some(p=>p.providerId==='password'))r.passwordProvider++;
+              const t=Date.parse(u.metadata?.lastSignInTime??'');
+              if(Number.isFinite(t)&&t>=cutoff&&t<=now)r.signInTimestampSinceDec2++;
+              else r.earlierOrUnknownTimestamp++;
+            }
+            return report;
+          }
+          const member=(id,role,active=true)=>({id,data:{uid:id,schoolId,role,active}});
+          const user=(uid,disabled=false)=>({uid,disabled,providerData:[{providerId:'password'}],metadata:{lastSignInTime:'2026-12-04T00:00:00Z'}});
+          const sample=summarize([member('synthetic-a','teacher'),member('synthetic-b','viewer'),member('synthetic-c','school_admin'),member('synthetic-d','teacher',false),{id:'bad',data:{}}],[user('synthetic-a'),user('synthetic-b',true)],Date.parse('2026-12-05T00:00:00Z'));
+          assert.equal(sample.roles.teacher.matchedEnabled,1);
+          assert.equal(sample.roles.teacher.signInTimestampSinceDec2,1);
+          assert.equal(sample.roles.viewer.disabled,1);
+          assert.equal(sample.roles.school_admin.missing,1);
+          assert.equal(sample.inactive,1);assert.equal(sample.invalid,1);
+          assert.ok(!JSON.stringify(sample).includes('synthetic'));
+          console.log('PASS aggregate-only account validation and missing/disabled/wrong-scope handling');
+          if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||process.env.GITHUB_WORKFLOW_REF!=='Babu3211/School-Exam-Portal/.github/workflows/v47-school-auth-readonly.yml@refs/heads/smss-v47-multischool-work'||process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('Exact V47 audit context required');
+          const raw=process.env.V47_TARGET_AUDIT_CREDENTIAL;delete process.env.V47_TARGET_AUDIT_CREDENTIAL;
+          const key=JSON.parse(raw??'null');if(key?.type!=='service_account'||key.project_id!==projectId)throw Error('Dedicated V47 credential required');
+          const requireAdmin=createRequire(new URL('./v47-runtime/package.json',import.meta.url));
+          const {initializeApp,cert,deleteApp}=requireAdmin('firebase-admin/app');
+          const {getFirestore}=requireAdmin('firebase-admin/firestore');
+          const {getAuth}=requireAdmin('firebase-admin/auth');
+          const app=initializeApp({projectId,credential:cert(key)},'v47-school-auth-readonly');
+          try{
+            const db=getFirestore(app);if(db.projectId!==projectId)throw Error('Wrong project');
+            const root=db.doc('schools/'+schoolId);
+            const members=await db.runTransaction(async tx=>{
+              const school=await tx.get(root);
+              if(!school.exists||school.data()?.id!==schoolId||school.data()?.active!==true)throw Error('Active target school required');
+              const snap=await tx.get(root.collection('members').select('uid','schoolId','role','active').limit(101));
+              if(snap.size>100)throw Error('Account inventory exceeds reviewed bound');
+              return snap.docs.map(d=>({id:d.id,data:d.data()}));
+            },{readOnly:true});
+            const ids=members.filter(m=>m.data?.active===true&&m.data?.uid===m.id&&m.data?.schoolId===schoolId&&roles.includes(m.data?.role)).map(m=>({uid:m.id}));
+            const users=ids.length?(await getAuth(app).getUsers(ids)).users:[];
+            const report=summarize(members,users,Date.now());
+            console.log('V47 SCHOOL AUTH METADATA: '+JSON.stringify(report));
+            console.log('READ ONLY: no passwords tested, no account changes, no user identifiers, no marks read or written. Imported sign-in metadata may predate migration; this is not proof of successful current password login or actual role acceptance.');
+            if(report.invalid||!report.roles.school_admin.active||Object.values(report.roles).some(r=>r.missing||r.disabled))process.exitCode=1;
+          }catch(e){console.error('V47 account audit stopped: '+String(e?.code??'guard').replace(/[^A-Za-z0-9_-]/g,'').slice(0,60));process.exitCode=1}
+          finally{await deleteApp(app)}
+          JS

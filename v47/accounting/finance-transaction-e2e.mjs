@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {commitFinanceEmulator,FINANCE_DEMO_PROJECT} from './finance-transaction-emulator.mjs';
+import {financeStoragePaths} from './finance-storage-plan.mjs';
+import {makeFinanceBackup,previewFinanceRestore} from './finance-backup-preview.mjs';
+if(process.env.GCLOUD_PROJECT!==FINANCE_DEMO_PROJECT||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081')throw Error('Local accounting emulator required');
+const requireV47=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
+const {initializeApp,deleteApp}=requireV47('firebase-admin/app');
+const {getFirestore}=requireV47('firebase-admin/firestore');
+const app=initializeApp({projectId:FINANCE_DEMO_PROJECT},'finance-emulator-test'),db=getFirestore(app);
+const schoolId='000000011',fiscalYear='2083/84',scope={schoolId,fiscalYear},p=financeStoragePaths(schoolId,fiscalYear),other=financeStoragePaths('000000012',fiscalYear);
+const accounts=[['bank','bank'],['grant','income'],['expense','expense']].map(([id,type])=>({schoolId,id,name:id,type,active:true}));
+const year={...scope,status:'open',mode:'sandbox',revision:0,recordCount:0,asOf:'2083-04-30',accounts,parties:[],budgets:[],opening:[]};
+const grant=(uid,role,active=true)=>({schoolId,uid,role,active});
+const get=async path=>(await db.doc(path).get()).data(),put=(path,data)=>db.doc(path).set(data);
+const run=(actorUid,command)=>commitFinanceEmulator({db,...scope,actorUid,command});
+const source=(id,ref)=>({type:'transaction',data:{...scope,id,date:'2083-04-01',kind:'income',reference:ref,description:'नमुना अनुदान',amount:'5000',cashAccountId:'bank',otherAccountId:'grant'}});
+const create=(id,ref,expectedYearRevision)=>({action:'create',recordId:id,expectedRevision:0,expectedYearRevision,source:source(id,ref)});
+const action=(kind,id,expectedRevision,expectedYearRevision,extra={})=>({action:kind,recordId:id,expectedRevision,expectedYearRevision,...extra});
+let n=0;const ok=x=>{assert.ok(x);n++},reject=async f=>{await assert.rejects(f);n++};
+try{
+ await Promise.all([put(p.school,{id:schoolId,active:true}),put(p.year,year),put(p.grants+'/maker-1',grant('maker-1','accountant')),put(p.grants+'/head-1',grant('head-1','approver')),put(p.grants+'/audit-1',grant('audit-1','auditor')),put(other.year,{marker:'untouched'})]);
+ await reject(()=>commitFinanceEmulator({db:{projectId:'real-project'},...scope,actorUid:'maker-1',command:create('v1','r1',0)}));
+ await reject(()=>run('audit-1',create('v1','r1',0)));
+ await reject(()=>run('missing-user',create('v1','r1',0)));
+ const a=await run('maker-1',create('v1','r1',0));
+ ok(a.record.status==='draft');ok(a.approvedProjection.summary.incomePaisa===0);ok((await get(p.year)).revision===1);ok((await get(p.references+'/ref-r1')).recordId==='v1');ok((await get(p.audit+'/v1-r1')).actorUid==='maker-1');ok(a.postingAuthorized===false);
+ await reject(()=>run('maker-1',create('v2','r1',1)));
+ await reject(()=>run('maker-1',create('v2','r2',0)));
+ const s=await run('maker-1',action('submit','v1',1,1));ok(s.record.status==='submitted');ok(s.approvedProjection.summary.incomePaisa===0);
+ await reject(()=>run('maker-1',action('approve','v1',2,2)));
+ const returned=await run('head-1',action('return','v1',2,2,{reason:'  विवरण सच्याउनुहोस्  '}));ok(returned.record.status==='returned');ok((await get(p.audit+'/v1-r3')).reason==='विवरण सच्याउनुहोस्');
+ await run('maker-1',action('edit','v1',3,3,{source:source('v1','r2')}));ok(!(await db.doc(p.references+'/ref-r1').get()).exists);ok((await get(p.references+'/ref-r2')).recordId==='v1');
+ await run('maker-1',action('submit','v1',4,4));
+ // Deliberate existing audit collision must abort all changes.
+ await put(p.audit+'/v1-r6',{collision:true});
+ await reject(()=>run('head-1',action('approve','v1',5,5)));
+ ok((await get(p.year)).revision===5);ok((await get(p.records+'/v1')).status==='submitted');
+ await db.doc(p.audit+'/v1-r6').delete();
+ const approved=await run('head-1',action('approve','v1',5,5));ok(approved.record.status==='approved');ok(approved.approvedProjection.summary.incomePaisa===500000);
+ await reject(()=>run('maker-1',action('edit','v1',6,6,{source:source('v1','r3')})));
+ // Competing creates using the same year revision: exactly one may commit.
+ const race=await Promise.allSettled([run('maker-1',create('v2','r3',6)),run('maker-1',create('v3','r3',6))]);
+ ok(race.filter(x=>x.status==='fulfilled').length===1);ok((await get(p.year)).revision===7);ok((await get(p.year)).recordCount===2);ok((await db.collection(p.records).get()).size===2);ok((await db.collection(p.references).get()).size===2);
+ await put(p.grants+'/maker-1',grant('maker-1','accountant',false));
+ await reject(()=>run('maker-1',create('v4','r4',7)));
+ ok((await get(p.year)).revision===7);ok((await get(other.year)).marker==='untouched');
+ const docs=new Map([[p.year,await get(p.year)]]);
+ for(const collection of [p.records,p.references,p.audit])for(const d of (await db.collection(collection).get()).docs)docs.set(d.ref.path,d.data());
+ const backup=makeFinanceBackup({...scope,documents:docs}),restore=previewFinanceRestore({...scope,backupText:backup,targetDocuments:new Map()});
+ ok(restore.recordCount===2);ok(restore.summary.incomePaisa===500000);ok(restore.trialBalance.balanced);ok(!restore.executionAllowed);
+ console.log('PASS '+n+' real Firestore emulator atomic finance transaction assertions');
+}finally{await db.terminate();await deleteApp(app);}

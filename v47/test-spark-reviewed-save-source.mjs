@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs';
+const school={id:'12345678',active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true};
+const actor={schoolId:school.id,active:true,role:'school_admin'};
+const args={school,actor,classId:'9',term:'1st'};
+for(const role of ['school_admin','teacher','viewer'])assert.equal(reviewedSaveReportAvailable({...args,actor:{...actor,role}}),true);
+for(const change of [{school:null},{school:{...school,sparkReviewedClassSavesEnabled:false}},{school:{...school,rosterManifestMode:'legacy'}},{school:{...school,active:false}},{actor:{...actor,schoolId:'99999'}},{actor:{...actor,active:false}},{actor:{...actor,role:'super_admin'}},{classId:'11'},{classId:'ECD'},{term:'monthly'},{term:'3rd'}])assert.equal(reviewedSaveReportAvailable({...args,...change}),false);
+const ui=readFileSync(new URL('./grade-report-console.mjs',import.meta.url),'utf8');
+assert.ok(ui.includes('reviewedOption.disabled=!reviewedAvailable()'));
+assert.ok(ui.includes("if(reviewedAvailable())return 'sparkReviewedSave'"));
+assert.ok(ui.includes('clearSession(){automaticSource=true;reviewedSchool=null'));
+assert.ok(ui.includes("automaticSource&&!reviewedAvailable()&&actor.role==='school_admin'"));
+assert.ok(ui.includes("source==='sparkReviewedSave'?await loadSparkReviewedSaveReport"));
+assert.ok(ui.includes("configuredMarks:reportMode!=='grade',configuredGrade"));
+const reader=readFileSync(new URL('./spark-reviewed-save-report.mjs',import.meta.url),'utf8');
+assert.ok(reader.includes('sc.sparkReviewedClassSavesEnabled!==true'));
+assert.doesNotMatch(reader,/official_read_views|class_mark_drafts|\.setDoc\(|tx\.set\(/);
+console.log('PASS opt-in school reviewed Save source, disabled unsupported scope, no automatic historical fallback');
+
+const grid=readFileSync(new URL('./v46-grid-workspace.mjs',import.meta.url),'utf8');
+assert.ok(grid.includes('internalSave.hidden=!internalAvailable()'));
+assert.ok(grid.includes('internalSave.onclick=()=>reviewSelected(true)'));
+assert.ok(grid.includes('expectedDraftSnapshot:snapshot,assertCurrent:check'));
+assert.ok(grid.includes('आधिकारिक नतिजा प्रकाशित हुँदैन।'));
+assert.ok(grid.includes('विद्यालयभित्र Admin, Teacher र Viewer'));
+console.log('PASS reviewed Save UI gated and separately confirmed, current exact reviewed snapshot pinned');

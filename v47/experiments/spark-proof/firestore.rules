@@ -1,0 +1,309 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  // Isolated emulator experiment. NEVER deploy as the school's rules.
+  // The roster and configuration are trusted, immutable test fixtures.
+  function school(sid) {
+   return get(/databases/$(database)/documents/schools/$(sid)).data;
+  }
+  function admin(sid) {
+   let m = get(/databases/$(database)/documents/schools/$(sid)/members/$(request.auth.uid)).data;
+   return school(sid).id == sid && school(sid).active == true
+    && m.uid == request.auth.uid && m.schoolId == sid && m.active == true && m.role == 'school_admin';
+  }
+  function teacher(sid) {
+   let m=get(/databases/$(database)/documents/schools/$(sid)/members/$(request.auth.uid)).data;
+   return school(sid).id==sid && school(sid).active==true
+    && m.uid==request.auth.uid && m.schoolId==sid && m.active==true && m.role=='teacher';
+  }
+  function assigned(sid,cls,sub) {
+   let key=sid+':'+request.auth.uid+':'+cls+':'+sub;
+   let a=get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(key)).data;
+   return a.schoolId==sid && a.uid==request.auth.uid && a.classId==cls && a.subjectId==sub && a.active==true;
+  }
+  // Transaction must read the exact school and its own admin membership.
+  // No listing, other member access or registry write is granted here.
+  match /schools/{sid} {
+   allow get: if request.auth != null && (admin(sid)||teacher(sid));
+   allow list,create,update,delete: if false;
+  }
+  match /schools/{sid}/members/{uid} {
+   allow get: if request.auth != null && request.auth.uid == uid && (admin(sid)||teacher(sid));
+   allow list,create,update,delete: if false;
+  }
+  function roster(sid, p) {
+   return get(/databases/$(database)/documents/schools/$(sid)/proof_rosters/$(p.classId)).data;
+  }
+  function config(sid, p) {
+   return get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(p.draftId)).data;
+  }
+  function source(sid, p) {
+   return get(/databases/$(database)/documents/schools/$(sid)/class_mark_drafts/$(p.draftId)).data;
+  }
+  function review(sid, p) {
+   return get(/databases/$(database)/documents/schools/$(sid)/class_mark_draft_reviews/$(p.draftId)/revisions/$(p.revisionId)).data;
+  }
+  function scope(sid, id, p) {
+   let r = roster(sid, p);
+   let c = config(sid, p);
+   let d = source(sid, p);
+   let a = review(sid, p);
+   return p.keys().hasOnly(['schoolId','classId','subjectId','examId','draftId','revisionId','rosterVersion','reviewedBy','cursor'])
+    && p.keys().hasAll(['schoolId','classId','subjectId','examId','draftId','revisionId','rosterVersion','reviewedBy','cursor'])
+    && p.schoolId == sid && p.reviewedBy == request.auth.uid
+    && p.classId in ['6','7','8','9','10'] // primary semantics deliberately excluded
+    && p.subjectId is string && p.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+    && p.examId in ['1st','2nd','3rd','final']
+    && p.draftId == p.classId + '_' + p.subjectId + '_' + p.examId
+    && p.revisionId == 'r' + string(d.revision)
+    && id == p.draftId + '_' + p.revisionId
+    && r.schoolId == sid && r.classId == p.classId
+    && r.version is int && r.version == p.rosterVersion
+    && r.ids is list && r.ids.size() >= 1 && r.ids.size() <= 1500
+    && d.format == 'smss-v47-complete-class-draft-v1' && d.state == 'draft'
+    && d.schoolId == sid && d.classId == p.classId && d.subjectId == p.subjectId && d.examId == p.examId
+    && d.settingsId == p.draftId && d.entries is list && d.entries.size() == r.ids.size()
+    && d.rosterCount == r.ids.size()
+    && c.schoolId == sid && c.classId == p.classId && c.subjectId == p.subjectId && c.examId == p.examId
+    && c.id == p.draftId && c.active == true && c.components is list
+    && c.components.size() >= 1 && c.components.size() <= 6
+    && a.format == 'smss-v47-private-class-review-v1' && a.schoolId == sid
+    && a.draftId == p.draftId && a.reviewedBy == p.reviewedBy
+    && a.draft == d && a.components == c.components
+    && p.cursor is int && p.cursor >= 0 && p.cursor <= r.ids.size();
+  }
+  function part(v,c) {
+   let k=c.key;
+   let n=v[k];
+   return n is number && n >= 0 && n <= c.fullMarks;
+  }
+  function value(v,c,i) {
+   return c.size() > i ? v[c[i].key] : 0;
+  }
+  function present(row,c) {
+   let v = row.values;
+   let n = c.size();
+   let sum = value(v,c,0)+value(v,c,1)+value(v,c,2)+value(v,c,3)+value(v,c,4)+value(v,c,5);
+   let total = row.totalObtained;
+   // Missing keys fail closed on lookup. Exact map cardinality plus all
+   // distinct configured keys excludes unknown values. Settings are immutable
+   // and validated before a proof is created.
+   return v is map && v.keys().size() == n
+    && part(v,c[0]) && (n<2 || part(v,c[1]))
+    && (n<3 || part(v,c[2])) && (n<4 || part(v,c[3]))
+    && (n<5 || part(v,c[4])) && (n<6 || part(v,c[5]))
+    && total is number && total >= 0 && total >= sum - 0.0000001 && total <= sum + 0.0000001;
+  }
+  function rowAt(i, entries, ids, components) {
+   let row = entries[i];
+   return row is map && row.keys().hasOnly(['studentId','isAbsent','values','totalObtained'])
+    && row.keys().hasAll(['studentId','isAbsent','values','totalObtained'])
+    && row.studentId == ids[i] && row.isAbsent is bool
+    && (row.isAbsent ? row.values == null && row.totalObtained == 0 : present(row,components));
+  }
+  // Creation and candidate creation require the complete current source,
+  // settings and immutable review equality. Intermediate steps use ONLY
+  // the immutable review plus the current roster and active membership.
+  // Neither review nor settings can be modified by any client in this ruleset.
+  function advance(sid,p,prev) {
+   let r=roster(sid,p);
+   let a=review(sid,p);
+   let ids=r.ids;
+   let entries=a.draft.entries;
+   let components=a.components;
+   return r.schoolId==sid && r.classId==p.classId && r.version==p.rosterVersion
+    && a.schoolId==sid && a.draftId==p.draftId && a.reviewedBy==p.reviewedBy
+    && p.revisionId=='r'+string(a.draft.revision)
+    && entries.size()==ids.size() && components.size()>=1 && components.size()<=6
+    && p.cursor is int && prev < ids.size() && p.cursor <= ids.size()
+    && p.cursor == prev+1
+    && rowAt(prev,entries,ids,components);
+  }
+  // Experiment: a pre-verified roster may grow only in the SAME atomic
+  // write as a new active student. Existing student IDs cannot be removed.
+  // Real migration and existing student operations are not integrated.
+  function manifestPath(sid,cls) {
+   return /databases/$(database)/documents/schools/$(sid)/proof_rosters/$(cls);
+  }
+  function studentPath(sid,id) {
+   return /databases/$(database)/documents/schools/$(sid)/students/$(id);
+  }
+        function validNewStudent(sid,cls,id,d) {
+          return id.matches('^[A-Za-z0-9_-]{1,128}$')
+            && d.keys().hasOnly(['name','class','rollNo','schoolId','studentIemisId','admissionNo','studentNameNepali','gender','fatherName','motherName','section','permanentAddress','temporaryAddress','dob','dobAD','motherTongue','disabilityType','guardianName','phone','symbolNo','birthRegistrationNo','nebRegNo','sourceYear','active'])
+            && d.keys().hasAll(['name','class','schoolId'])
+            && d.name is string
+            && d.name.size() >= 2
+            && d.name.size() <= 160
+            && d.class is string
+            && d.class in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+            && d.get('active',true) == true
+            && d.get('rollNo','') is string
+            && d.get('rollNo','').size() <= 30
+            && d.get('studentIemisId','') is string
+            && d.get('studentIemisId','').size() <= 128
+            && d.get('admissionNo','') is string
+            && d.get('admissionNo','').size() <= 128
+            && d.get('studentNameNepali','') is string
+            && d.get('studentNameNepali','').size() <= 500
+            && d.get('gender','') is string
+            && d.get('gender','').size() <= 500
+            && d.get('fatherName','') is string
+            && d.get('fatherName','').size() <= 500
+            && d.get('motherName','') is string
+            && d.get('motherName','').size() <= 500
+            && d.get('section','') is string
+            && d.get('section','').size() <= 500
+            && d.get('permanentAddress','') is string
+            && d.get('permanentAddress','').size() <= 500
+            && d.get('temporaryAddress','') is string
+            && d.get('temporaryAddress','').size() <= 500
+            && d.get('dob','') is string
+            && d.get('dob','').size() <= 500
+            && d.get('dobAD','') is string
+            && d.get('dobAD','').size() <= 500
+            && d.get('motherTongue','') is string
+            && d.get('motherTongue','').size() <= 500
+            && d.get('disabilityType','') is string
+            && d.get('disabilityType','').size() <= 500
+            && d.get('guardianName','') is string
+            && d.get('guardianName','').size() <= 500
+            && d.get('phone','') is string
+            && d.get('phone','').size() <= 500
+            && d.get('symbolNo','') is string
+            && d.get('symbolNo','').size() <= 500
+            && d.get('birthRegistrationNo','') is string
+            && d.get('birthRegistrationNo','').size() <= 500
+            && d.get('nebRegNo','') is string
+            && d.get('nebRegNo','').size() <= 500
+            && d.get('sourceYear','') is string
+            && d.get('sourceYear','').size() <= 500
+            && d.schoolId == sid && d.class == cls && d.active == true;
+        }
+  function appendOnly(sid,cls,before,after,id) {
+   return after.keys().hasOnly(['schoolId','classId','version','ids','lastAdded'])
+    && after.keys().hasAll(['schoolId','classId','version','ids','lastAdded'])
+    && before.schoolId == sid && before.classId == cls
+    && after.schoolId == sid && after.classId == cls
+    && before.version is int && after.version == before.version+1
+    && id is string && id.matches('^[A-Za-z0-9_-]{1,128}$') && after.lastAdded == id
+    && before.ids is list && after.ids is list
+    && before.ids.toSet().size() == before.ids.size()
+    && after.ids.toSet().size() == after.ids.size()
+    && after.ids.size() == before.ids.size()+1 && after.ids.size() <= 1500
+    && !before.ids.hasAny([id])
+    && after.ids.toSet().difference(before.ids.toSet()) == [id].toSet()
+    && before.ids.toSet().difference(after.ids.toSet()).size() == 0;
+  }
+  match /schools/{sid}/proof_rosters/{cls} {
+   allow get: if request.auth != null && (admin(sid)||teacher(sid));
+   allow update: if request.auth != null && admin(sid)
+    && appendOnly(sid,cls,resource.data,request.resource.data,request.resource.data.lastAdded)
+    && !exists(studentPath(sid,request.resource.data.lastAdded))
+    && existsAfter(studentPath(sid,request.resource.data.lastAdded))
+    && validNewStudent(sid,cls,request.resource.data.lastAdded,getAfter(studentPath(sid,request.resource.data.lastAdded)).data);
+   allow create,list,delete: if false;
+  }
+  match /schools/{sid}/students/{id} {
+   allow create: if request.auth != null && admin(sid)
+    && validNewStudent(sid,request.resource.data.class,id,request.resource.data)
+    && appendOnly(sid,request.resource.data.class,
+       get(manifestPath(sid,request.resource.data.class)).data,
+       getAfter(manifestPath(sid,request.resource.data.class)).data,id);
+   allow get: if request.auth != null && admin(sid);
+   allow update,list,delete: if false;
+  }
+  match /schools/{sid}/publication_proofs/{id} {
+   allow get: if request.auth != null && admin(sid);
+   allow create: if request.auth != null && admin(sid) && request.resource.data.cursor == 0 && scope(sid,id,request.resource.data);
+   allow update: if request.auth != null && admin(sid)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cursor'])
+    && resource.data.schoolId==sid && resource.data.reviewedBy==request.auth.uid
+    && advance(sid,request.resource.data,resource.data.cursor);
+   allow list,delete: if false;
+  }
+  // Isolated candidate marker: NOT an official pointer or a grade.
+  // Only a fully completed proof for the current source/roster can create it.
+  function proofFor(sid,id) {
+   return get(/databases/$(database)/documents/schools/$(sid)/publication_proofs/$(id)).data;
+  }
+  function validCandidate(sid,id,d) {
+   let p=proofFor(sid,id);
+   let r=roster(sid,p);
+   return d.keys().hasOnly(['schoolId','proofId','rosterVersion','revisionId','createdBy','createdAt'])
+    && d.keys().hasAll(['schoolId','proofId','rosterVersion','revisionId','createdBy','createdAt'])
+    && d.schoolId==sid && d.proofId==id && d.createdBy==request.auth.uid
+    && d.createdAt==request.time && d.rosterVersion==p.rosterVersion
+    && d.revisionId==p.revisionId && p.cursor==r.ids.size()
+    && scope(sid,id,p);
+  }
+  function currentCandidate(sid,id,d) {
+   let p=proofFor(sid,id);
+   return d.schoolId==sid && d.proofId==id && d.createdBy==request.auth.uid
+    && d.rosterVersion==p.rosterVersion && d.revisionId==p.revisionId
+    && p.cursor==roster(sid,p).ids.size() && scope(sid,id,p);
+  }
+  match /schools/{sid}/proof_candidates/{id} {
+   allow create: if request.auth != null && admin(sid) && validCandidate(sid,id,request.resource.data);
+   allow get: if request.auth != null && admin(sid) && currentCandidate(sid,id,resource.data);
+   allow list,update,delete: if false;
+  }
+  // Separate experimental Draft envelope, never an official result.
+  // Compact manifest validates current roster version/count, not each arbitrary
+  // entry in the list. Existing client preflight checks all IDs and scores.
+  match /schools/{sid}/mark_settings/{id} {
+   allow get: if request.auth != null && (admin(sid)||(teacher(sid)&&assigned(sid,resource.data.classId,resource.data.subjectId)));
+   allow list,create,update,delete: if false;
+  }
+  function manifestDraftEnvelope(sid,id,e,format) {
+   let d=e.draft;
+   let r=get(manifestPath(sid,d.classId)).data;
+   let after=getAfter(manifestPath(sid,d.classId)).data;
+   let c=get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(id)).data;
+   return e.keys().hasOnly(['rosterVersion','draft']) && e.keys().hasAll(['rosterVersion','draft'])
+    && d.keys().hasOnly(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
+    && d.format==format && d.state=='draft'
+    && d.schoolId==sid && d.updatedBy==request.auth.uid && d.updatedAt==request.time
+    && d.classId in ['1','2','3','4','5','6','7','8','9','10'] && d.examId in ['1st','2nd','3rd','final']
+    && d.settingsId==id && id==d.classId+'_'+d.subjectId+'_'+d.examId
+    && d.revision is int && d.revision>=1
+    && r.schoolId==sid && r.classId==d.classId && r.version==e.rosterVersion
+    && after==r && r.ids is list && r.ids.size()>=1 && r.ids.size()<=1500
+    && d.entries is list && d.entries.size()==r.ids.size() && d.rosterCount==r.ids.size()
+    && c.id==id && c.schoolId==sid && c.classId==d.classId && c.subjectId==d.subjectId
+    && c.examId==d.examId && c.active==true;
+  }
+  match /schools/{sid}/manifest_draft_experiment/{id} {
+   allow get: if request.auth != null && admin(sid);
+   allow create: if request.auth != null && admin(sid)
+    && manifestDraftEnvelope(sid,id,request.resource.data,'smss-v47-complete-class-draft-v1') && request.resource.data.draft.revision==1;
+   allow update: if request.auth != null && admin(sid)
+    && manifestDraftEnvelope(sid,id,request.resource.data,'smss-v47-complete-class-draft-v1')
+    && request.resource.data.draft.revision==resource.data.draft.revision+1
+    && request.resource.data.draft.classId==resource.data.draft.classId
+    && request.resource.data.draft.subjectId==resource.data.draft.subjectId
+    && request.resource.data.draft.examId==resource.data.draft.examId;
+   allow list,delete: if false;
+  }
+  match /schools/{sid}/teacher_assignments/{id} {
+   allow get: if request.auth!=null && teacher(sid) && resource.data.uid==request.auth.uid && resource.data.schoolId==sid;
+   allow list,create,update,delete: if false;
+  }
+  match /schools/{sid}/teacher_manifest_drafts/{uid}/class_drafts/{id} {
+   allow get: if request.auth!=null && request.auth.uid==uid && teacher(sid);
+   allow create: if request.auth!=null && request.auth.uid==uid && teacher(sid)
+    && assigned(sid,request.resource.data.draft.classId,request.resource.data.draft.subjectId)
+    && manifestDraftEnvelope(sid,id,request.resource.data,'smss-v47-teacher-class-draft-v1')
+    && request.resource.data.draft.revision==1;
+   allow update: if request.auth!=null && request.auth.uid==uid && teacher(sid)
+    && assigned(sid,request.resource.data.draft.classId,request.resource.data.draft.subjectId)
+    && manifestDraftEnvelope(sid,id,request.resource.data,'smss-v47-teacher-class-draft-v1')
+    && request.resource.data.draft.revision==resource.data.draft.revision+1
+    && request.resource.data.draft.classId==resource.data.draft.classId
+    && request.resource.data.draft.subjectId==resource.data.draft.subjectId
+    && request.resource.data.draft.examId==resource.data.draft.examId;
+   allow list,delete: if false;
+  }
+  // No client may create trusted fixtures, official pointers, marks or read views.
+ }
+}

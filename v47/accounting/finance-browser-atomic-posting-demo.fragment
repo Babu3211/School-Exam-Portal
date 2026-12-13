@@ -1,0 +1,77 @@
+// Emulator-only atomic single-expense salary posting proof.
+// Do not include in production rule assembler. Existing ledger remains locked.
+function bpaStatePath() {
+ return /databases/$(database)/documents/schools/$(sid)/accounting_salary_atomic_demo_state/2083-84;
+}
+function bpaVoucherPath(vid) {
+ return /databases/$(database)/documents/schools/$(sid)/accounting_salary_atomic_demo_vouchers/$(vid);
+}
+function bpaScope(s,d) {
+ return s.schema == 'atomic-single-expense-demo-state-v1' && s.syntheticOnly == true
+   && s.schoolId == sid && s.fiscalYear == '2083/84' && s.status == 'open'
+   && s.makerUid == d.makerUid && s.approverUid == d.approverUid
+   && d.schoolId == sid && d.fiscalYear == s.fiscalYear;
+}
+function bpaEvidence(d,m,b,r,vid) {
+ return m.schema == 'browser-salary-month-proposal-v1' && m.schoolId == sid
+   && m.fiscalYear == d.fiscalYear && m.monthId == d.monthId && m.staffId == d.staffId
+   && m.period == d.period && bsmVersionKey(m,m.monthId)
+   && vid == bsmMonthKey(m.staffId,m.period)
+   && m.makerUid == d.makerUid && m.approverUid == d.approverUid
+   && m.earningPaisa == 0 && m.deductionPaisa == 0 && m.employerPaisa == 0
+   && m.basePlusGradePaisa == m.grossPaisa && m.grossPaisa == m.netPaisa && m.netPaisa == m.totalCostPaisa
+   && d.amountPaisa is int && d.amountPaisa > 0 && d.amountPaisa == m.netPaisa
+   && b.schema == 'browser-salary-bank-evidence-v1' && b.schoolId == sid && b.fiscalYear == d.fiscalYear
+   && b.evidenceId == vid && b.monthId == m.monthId && b.staffId == m.staffId && b.period == m.period
+   && b.makerUid == d.makerUid && b.approverUid == d.approverUid
+   && b.amountPaisa == d.amountPaisa && b.depositDate == d.date
+   && r.schema == 'browser-salary-bank-evidence-review-v1' && r.schoolId == sid
+   && r.fiscalYear == d.fiscalYear && r.evidenceId == vid && r.monthId == m.monthId
+   && r.makerUid == d.makerUid && r.approverUid == d.approverUid && r.decision == 'approve';
+}
+match /accounting_salary_atomic_demo_vouchers/{vid} {
+ function validVoucher() {
+   let d = request.resource.data;
+   let m = get(bsmPath(d.monthId)).data;
+   let b = get(bsePath(vid)).data;
+   let r = get(/databases/$(database)/documents/schools/$(sid)/accounting_salary_browser_bank_evidence_reviews/$(vid)).data;
+   let s = get(bpaStatePath()).data;
+   let n = getAfter(bpaStatePath()).data;
+   return d.keys().hasOnly(['schoolId','fiscalYear','voucherId','monthId','staffId','period','makerUid','approverUid','amountPaisa','date','expenseAccountId','bankAccountId','economicCode','fundingSourceId','stateRevision','schema','syntheticOnly','createdAt'])
+     && d.schema == 'atomic-single-expense-demo-voucher-v1' && d.syntheticOnly == true
+     && d.createdAt == request.time && d.voucherId == vid && d.approverUid == request.auth.uid
+     && bpaScope(s,d) && bpaScope(n,d)
+     && d.expenseAccountId == s.expenseAccountId && d.bankAccountId == s.bankAccountId
+     && d.economicCode == s.economicCode && d.fundingSourceId == s.fundingSourceId
+     && s.expenseAccountId != s.bankAccountId
+     && d.stateRevision == s.revision+1 && n.revision == d.stateRevision && n.lastVoucherId == vid
+     && bpaEvidence(d,m,b,r,vid) && bspPair(d);
+ }
+ allow create: if loggedIn() && validVoucher();
+ allow get: if bspReader(resource.data);
+ allow list, update, delete: if false;
+}
+match /accounting_salary_atomic_demo_state/2083-84 {
+ function validStateUpdate() {
+   let s = resource.data;
+   let n = request.resource.data;
+   let vid = n.lastVoucherId;
+   let v = getAfter(bpaVoucherPath(vid)).data;
+   return bpaScope(s,v) && bpaScope(n,v) && n.diff(s).affectedKeys().hasOnly(['revision','lastVoucherId','lastDate','budgetRemainingPaisa','bankBalancePaisa','expensePaisa'])
+     && v.schema == 'atomic-single-expense-demo-voucher-v1' && v.syntheticOnly == true
+     && v.voucherId == vid && v.createdAt == request.time && !exists(bpaVoucherPath(vid))
+     && v.approverUid == request.auth.uid && v.stateRevision == s.revision+1 && n.revision == v.stateRevision
+     && v.amountPaisa is int && v.amountPaisa > 0
+     && s.revision is int && s.revision >= 0 && s.revision < 10000000
+     && s.budgetRemainingPaisa is int && s.bankBalancePaisa is int && s.expensePaisa is int
+     && n.budgetRemainingPaisa is int && n.bankBalancePaisa is int && n.expensePaisa is int
+     && n.budgetRemainingPaisa == s.budgetRemainingPaisa-v.amountPaisa && n.budgetRemainingPaisa >= 0
+     && n.bankBalancePaisa == s.bankBalancePaisa-v.amountPaisa && n.bankBalancePaisa >= 0
+     && n.expensePaisa == s.expensePaisa+v.amountPaisa && n.expensePaisa <= 100000000000000
+     && v.date == n.lastDate && (s.lastDate == '' || n.lastDate >= s.lastDate)
+     && bspOpen() && bspStaff(v.staffId);
+ }
+ allow get: if bspReader(resource.data);
+ allow update: if loggedIn() && validStateUpdate();
+ allow create, delete, list: if false;
+}

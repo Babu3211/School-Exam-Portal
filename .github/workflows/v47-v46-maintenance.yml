@@ -1,0 +1,53 @@
+name: V46 temporary maintenance for V47 cutover (owner approved)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-v46-maintenance.yml'
+permissions:
+  contents: read
+concurrency:
+  group: smss-production-hosting
+  cancel-in-progress: false
+jobs:
+  maintenance:
+    if: >-
+      github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event.head_commit.message == 'cutover(v47): owner approved temporary V46 maintenance 2026-12-02'
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node v47/cutover/test-maintenance.mjs
+          node --check v47/cutover/maintenance.js
+          node --check v47/cutover/maintenance-sw.js
+          node --check v47/cutover/activate-v46-maintenance.mjs
+          npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Activate temporary notice and freeze only after production environment approval
+        env:
+          V46_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          V46_MAINTENANCE_APPROVAL: OWNER-APPROVED-2026-12-02
+        run: |
+          set -eu
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          umask 077
+          f="$(mktemp "$RUNNER_TEMP/v46-maintenance.XXXXXX")"
+          trap 'rm -f "$f"' EXIT
+          test -n "$V46_SERVICE_ACCOUNT"
+          printf '%s' "$V46_SERVICE_ACCOUNT" > "$f"
+          export GOOGLE_APPLICATION_CREDENTIALS="$f"
+          unset V46_SERVICE_ACCOUNT
+          node v47/cutover/activate-v46-maintenance.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: V46-maintenance-rollback-references
+          path: ${{ runner.temp }}/v46-maintenance-rollback.json
+          if-no-files-found: ignore
+          retention-days: 30

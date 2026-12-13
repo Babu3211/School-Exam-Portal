@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {projectRegisteredSalaryStaff} from './salary-registered-staff.mjs';
+import {createSalarySetupSample,SAMPLE_SALARY_SCOPE as scope} from './salary-setup-sample.mjs';
+const schoolId='000000031',doc=(id,data={})=>({id,data:{schoolId,staffId:id,nameEnglish:'Synthetic '+id,status:'कार्यरत',appointmentType:'बालविकास',email:'PRIVATE',...data}});
+const roster=projectRegisteredSalaryStaff({schoolId,staffDocuments:[doc('registered'),doc('unknown',{appointmentType:'unknown'}),doc('inactive',{status:'retired'})]});
+assert.deepEqual(roster.staff,[{id:'registered',name:'Synthetic registered',appointment:'ecd',active:true}]);assert.equal(roster.excludedCount,2);assert.ok(!JSON.stringify(roster).includes('PRIVATE'));
+const demo=createSalarySetupSample({registeredStaff:roster.staff});
+const read=()=>demo.request('payroll/profile/read',{...scope,view:'own',pageSize:25,cursor:null});
+assert.equal(read().staff.length,1);assert.equal(read().staff[0].id,'registered');
+const p={...scope,id:'salary-1',staffId:'registered',appointment:'ecd',version:1,fromMonth:'2083-04',toMonth:'2084-03',appointmentReference:'SAMPLE',payDecisionReference:'SAMPLE',payBasis:'fixed',fixedPaisa:1500000,earnedGrades:0,incentiveEligible:false,rules:[]};
+const cmd={...scope,recordId:p.id,action:'create',expectedRevision:0,profile:p};
+assert.throws(()=>demo.request('payroll/profile/transaction',{...cmd,profile:{...p,staffId:'unregistered'}}));assert.throws(()=>demo.request('payroll/profile/transaction',{...cmd,profile:{...p,appointment:'permanent'}}));
+assert.equal(demo.request('payroll/profile/transaction',cmd).record.sampleTotals.netPaisa,1500000);
+assert.equal(createSalarySetupSample({registeredStaff:[]}).staffCount,0);
+assert.throws(()=>projectRegisteredSalaryStaff({schoolId,staffDocuments:[doc('other',{schoolId:'000000032'})]}));
+assert.throws(()=>projectRegisteredSalaryStaff({schoolId,staffDocuments:Array.from({length:201},(_,i)=>doc('id'+i))}));
+console.log('PASS registered-only salary selection, no ghost staff, wrong appointment denial, school isolation, empty roster and cap');

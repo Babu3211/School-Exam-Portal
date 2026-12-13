@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+const rules=readFileSync('v47/firestore.rules','utf8');
+assert.equal((rules.match(/match \/subjects\/\{id\}/g)||[]).length,1);
+assert.equal((rules.match(/function validSubject\(\)/g)||[]).length,1);
+assert.match(rules,/allow create: if canAdmin\(sid\) && validSubject\(\)/);
+const dedicated=rules.slice(rules.indexOf('match /subjects/{id}'),rules.indexOf('match /subject_assignments/{id}'));
+assert.match(dedicated,/allow delete: if false/);
+assert.match(dedicated,/affectedKeys\(\)\.hasOnly\(\['name'\]\)/);
+assert.match(dedicated,/affectedKeys\(\)\.hasOnly\(\['creditHour'\]\)/);
+assert.match(dedicated,/!resource\.data\.keys\(\)\.hasAny\(\['creditHour'\]\)/);
+assert.doesNotMatch(dedicated,/affectedKeys\(\)\.hasOnly\(\[[^\]]*(?:theoryFullMarks|practicalFullMarks|class|active)/);
+const generic=rules.slice(rules.indexOf('match /{collection}/{id}'));
+assert.doesNotMatch(generic,/['"]subjects['"]/,'Generic rule must not bypass subject create-only policy');
+assert.equal((rules.match(/rules_version = '2';/g)||[]).length,1);
+assert.equal((rules.match(/match \/\{document=\*\*\}/g)||[]).length,1);
+assert.equal((rules.match(/\{/g)||[]).length,(rules.match(/\}/g)||[]).length,'Balanced Firestore braces');
+assert.ok(rules.trim().endsWith('}'),'Rules must close');
+console.log('V47 subject rules integrity tests passed');
+
+assert.ok(dedicated.includes("resource.data.class in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','11','12']"),'Direct class 9/10 name edits must fail closed');

@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {validatePolicy,PORTAL} from './cutover/update-policy.mjs';
+const good={schema:1,active:true,productionVerified:true,deviceUpgradeVerified:true,portal:PORTAL,versionCode:470002,apk:'https://github.com/Babu3211/School-Exam-Portal/releases/download/v47-android-470002/SMSS-Exam-Portal-V47.apk',sha256:'a'.repeat(64)};
+assert.equal(validatePolicy(good).versionCode,470002);
+for(const bad of [{...good,active:false},{...good,productionVerified:false},{...good,deviceUpgradeVerified:false},{...good,portal:'https://exam-portal-smss-95016.web.app/'},{...good,apk:good.apk+'?x=1'},{...good,apk:good.apk.replace('github.com','evil.example')},{...good,versionCode:470003},{...good,sha256:''},null])assert.equal(validatePolicy(bad),null);
+const defaultPolicy=JSON.parse(readFileSync(new URL('./cutover/update-policy.json',import.meta.url),'utf8'));
+assert.equal(validatePolicy(defaultPolicy),null);
+const html=readFileSync(new URL('./cutover/required-update.html',import.meta.url),'utf8');
+assert.match(html,/Update Required/);assert.match(html,/id="apk" hidden/);assert.match(html,/id="web" hidden/);assert.doesNotMatch(html,/firebase|marks-entry/i);
+console.log('PASS mandatory update staged gate: inactive default, verified release only, pinned APK and production origin');

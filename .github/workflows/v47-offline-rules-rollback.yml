@@ -1,0 +1,27 @@
+name: V47 offline reviewed Rules rollback rehearsal
+on:
+  pull_request:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/diagnostics/test-reviewed-rules-rollback-offline.mjs'
+      - 'v47/diagnostics/activate-reviewed-subject-attendance-rules.mjs'
+      - 'v47/firestore.rules'
+      - '.github/workflows/v47-offline-rules-rollback.yml'
+  push:
+    branches: [test/v47-rules-offline-rollback-rehearsal]
+permissions:
+  contents: read
+jobs:
+  offline-rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check v47/diagnostics/test-reviewed-rules-rollback-offline.mjs
+      - run: node v47/diagnostics/test-reviewed-rules-rollback-offline.mjs

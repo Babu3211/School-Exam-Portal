@@ -1,0 +1,39 @@
+name: V47 reviewed elective field repair (manual only)
+on:
+  workflow_dispatch:
+    inputs:
+      approval:
+        description: 'Separate owner approval: REPAIR REVIEWED V47 ELECTIVES 300160003'
+        required: true
+        type: string
+      confirmation:
+        description: 'Exact reviewed read-only plan digest'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: v47-elective-repair-300160003
+  cancel-in-progress: false
+jobs:
+  repair:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && inputs.approval == 'REPAIR REVIEWED V47 ELECTIVES 300160003'
+    environment: v47-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node v47/diagnostics/check-remaining-migration.mjs --self-test
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Apply exact approved missing elective fields only
+        env:
+          SOURCE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          TARGET_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          ELECTIVE_APPROVAL: ${{ inputs.approval }}
+          ELECTIVE_CONFIRMATION: ${{ inputs.confirmation }}
+        run: node v47/diagnostics/check-remaining-migration.mjs --apply-electives

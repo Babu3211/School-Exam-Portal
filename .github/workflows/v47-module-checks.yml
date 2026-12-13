@@ -1,0 +1,226 @@
+name: V47 isolated module checks (non-deploy)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+  pull_request:
+    branches: [smss-v47-multischool-work]
+  workflow_dispatch:
+jobs:
+  module-tests:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check all localized UI contracts together
+        run: |
+          failures=0
+          for test in scripts/test-v47-*-console-static.mjs scripts/test-v47-development-hub.mjs v47/test-nepali-feedback.mjs; do
+            if ! node "$test"; then
+              echo "::error file=$test::UI contract failed"
+              failures=$((failures+1))
+            fi
+          done
+          test "$failures" -eq 0
+      - name: Prevent regressions to legacy school IDs and CSV checks
+        run: node scripts/test-v47-regression-baseline.mjs
+      - name: V47 multi-school development navigation
+        run: node scripts/test-v47-development-hub.mjs
+      - name: V46 source-locked IEMIS Grade Ledger and Entry parity (90 class-term-mode cases)
+        run: node v47/test-v46-iemis-rendered-source-parity.mjs
+      - name: V47 IEMIS workbook and real-observed component mismatch regression
+        run: node v47/test-iemis-transfer-workbook.mjs
+      - name: V46-V47 IEMIS Grid exact source and role parity
+        run: node v47/test-v46-iemis-grid-role-parity.mjs
+      - name: V47 read-only IEMIS component schema
+        run: node v47/test-iemis-component-preview.mjs
+      - name: V47 read-only CDC Question Paper source and practice print previews
+        run: node v47/test-question-paper-cdc-preview.mjs && node v47/test-question-paper-browser-ui.mjs && node v47/test-practice-question-selection.mjs
+      - name: V47 school exam workflow safety
+        run: node v47/test-school-exam-workflows-safety.mjs
+      - name: School-scoped path validation
+        run: node scripts/test-v47-school-paths.mjs
+      - name: Role boundaries
+        run: node scripts/test-v47-permissions.mjs
+      - name: Record limits and stale cache
+        run: node scripts/test-v47-record-limits.mjs
+      - name: School registration validation
+        run: node scripts/test-v47-school-registry.mjs
+      - name: School membership validation
+        run: node scripts/test-v47-school-membership.mjs
+      - name: Pagination and deduplication
+        run: node scripts/test-v47-pagination.mjs
+      - name: School context isolation
+        run: node scripts/test-v47-school-context.mjs
+      - name: Audit event validation
+        run: node scripts/test-v47-audit-events.mjs
+      - name: Super Admin registration authorization
+        run: node scripts/test-v47-registration-policy.mjs
+      - name: Scoped Firestore adapter
+        run: node scripts/test-v47-firestore-adapter.mjs
+      - name: School registration transaction
+        run: node scripts/test-v47-registration-service.mjs
+      - name: School activation authorization
+        run: node scripts/test-v47-school-status.mjs
+      - name: School readiness gate
+        run: node scripts/test-v47-school-readiness.mjs
+      - name: V47 class-catalog
+        run: node scripts/test-v47-class-catalog.mjs
+      - name: V47 term-catalog
+        run: node scripts/test-v47-term-catalog.mjs
+      - name: V47 tenant-query
+        run: node scripts/test-v47-tenant-query.mjs
+      - name: V47 safe-export
+        run: node scripts/test-v47-safe-export.mjs
+      - name: V47 version-info
+        run: node scripts/test-v47-version-info.mjs
+      - name: Atomic school onboarding
+        run: node scripts/test-v47-school-onboarding.mjs
+      - name: School login IEMIS identity and bilingual details
+        run: node v47/test-school-login-smoke.mjs
+      - name: Verified school dashboard access and bilingual identity
+        run: node v47/test-dashboard-access.mjs
+      - name: Verified bilingual school settings (admin-only)
+        run: node v47/test-school-settings-profile.mjs
+      - name: School member management
+        run: node scripts/test-v47-member-management.mjs
+      - name: Super Admin school list
+        run: node scripts/test-v47-school-list-service.mjs
+      - name: School detail access
+        run: node scripts/test-v47-school-detail-service.mjs
+      - name: School member list
+        run: node scripts/test-v47-member-list-service.mjs
+      - name: V47 admin console static integration
+        run: node scripts/test-v47-admin-console-static.mjs
+      - name: V47 school admin console static integration
+        run: node scripts/test-v47-school-admin-console-static.mjs
+      - name: Browser verified Grade Ledger and Grade Sheet read-only routes
+        run: node v47/test-grade-report-browser-ui.mjs
+      - name: V46 exam report integration, absence and real XLSX
+        run: node v47/test-legacy-grade-report-preview.mjs && node v47/test-spark-draft-report.mjs
+      - name: School module activity verified session and throttle
+        run: node v47/test-module-activity-tracker.mjs
+      - name: School Records audit XLSX export and safeguards
+        run: node v47/test-school-records-audit-excel.mjs
+      - name: Existing-school Staff Employee ID duplicate preflight
+        run: node v47/test-staff-import-duplicate-preflight.mjs
+      - name: V46 Staff Excel preview and no-write contract
+        run: node v47/test-staff-excel-preview.mjs
+      - name: Complete-school staff Excel and school-scope checks
+        run: node v47/test-complete-school-staff-excel.mjs
+      - name: V47 school student browser static integration
+        run: node scripts/test-v47-students-console-static.mjs
+      - name: Verified school dashboard aggregate counts
+        run: node v47/test-dashboard-stats.mjs
+      - name: V47 school isolation gate
+        run: node scripts/test-v47-school-isolation-gate.mjs
+      - name: V47 school academic records read-only UI
+        run: node scripts/test-v47-records-console-static.mjs
+      - name: V47 student input validation
+        run: node scripts/test-v47-student-validation.mjs
+      - name: V47 school-scoped student create service
+        run: node scripts/test-v47-student-service.mjs
+      - name: V47 attendance service and date validation
+        run: node scripts/test-v47-attendance-service.mjs
+      - name: Nepal local Gregorian date boundaries
+        run: node scripts/test-v47-nepal-date.mjs
+      - name: V47 school-scoped attendance UI
+        run: node scripts/test-v47-attendance-console-static.mjs
+      - name: V47 paginated class roster
+        run: node scripts/test-v47-attendance-roster.mjs
+      - name: V47 attendance class and date query
+        run: node scripts/test-v47-attendance-query.mjs
+      - name: V47 atomic class attendance batch
+        run: node scripts/test-v47-attendance-bulk.mjs
+      - name: V47 chunked class attendance and partial failure tests
+        run: node scripts/test-v47-attendance-class-save.mjs
+      - name: V47 school-scoped marks foundation
+        run: node scripts/test-v47-marks-service.mjs
+      - name: V47 Firestore rules structural integrity
+        run: node scripts/test-v47-rules-structure.mjs
+      - name: V47 marks rules structural safety
+        run: node scripts/test-v47-marks-rules-static.mjs
+      - name: V47 class-term mark query
+        run: node scripts/test-v47-marks-query.mjs
+      - name: V47 marks preview static checks
+        run: node scripts/test-v47-marks-preview-static.mjs
+      - name: V47 raw marks CSV safety tests
+        run: node scripts/test-v47-marks-preview-export.mjs
+      - name: V47 raw marks audit tests
+        run: node scripts/test-v47-marks-audit.mjs
+      - name: V47 result readiness fail-closed gate
+        run: node scripts/test-v47-result-readiness.mjs
+      - name: V47 read-only combined raw ledger preview
+        run: node scripts/test-v47-raw-ledger-preview.mjs
+      - name: V47 per-student mark matrix diagnostics
+        run: node scripts/test-v47-student-mark-matrix.mjs
+      - name: V47 Computer component coverage diagnostic
+        run: node scripts/test-v47-component-mark-coverage.mjs
+      - name: V47 Computer component browser static checks
+        run: node scripts/test-v47-computer-marks-console-static.mjs
+      - name: V47 Class 9-10 Computer component create-only service
+        run: node scripts/test-v47-computer-component.mjs
+      - name: V47 Computer component Firestore rules static guard
+        run: node scripts/test-v47-computer-rules-static.mjs
+      - name: V47 subject full-marks configuration audit
+        run: node scripts/test-v47-full-marks-audit.mjs
+      - name: V47 variable-component mark validation
+        run: node scripts/test-v47-component-marks-audit.mjs
+      - name: V47 student subject assignment audit
+        run: node scripts/test-v47-subject-assignment-audit.mjs
+      - name: V47 school subject catalog audit
+        run: node scripts/test-v47-subject-catalog-audit.mjs
+      - name: V47 explicit mark coverage audit
+        run: node scripts/test-v47-mark-coverage-audit.mjs
+      - name: V47 non-publishable result diagnostic report
+        run: node scripts/test-v47-result-diagnostic-report.mjs
+      - name: V47 safe diagnostic CSV export
+        run: node scripts/test-v47-diagnostic-report-export.mjs
+      - name: V47 result diagnostic report
+        run: node scripts/test-v47-result-diagnostic-report.mjs
+      - name: V47 diagnostic CSV export
+        run: node scripts/test-v47-diagnostic-report-export.mjs
+      - name: V47 school admin raw marks entry page
+        run: node scripts/test-v47-marks-entry-console-static.mjs
+      - name: V47 mark save preflight
+        run: node scripts/test-v47-mark-save-preflight.mjs
+      - name: V47 create-only raw marks transaction
+        run: node scripts/test-v47-mark-create-service.mjs
+      - name: V47 subject validation
+        run: node scripts/test-v47-subject-validation.mjs
+      - name: V47 create-only school subject service
+        run: node scripts/test-v47-subject-create-service.mjs
+      - name: V47 subject creation UI static checks
+        run: node scripts/test-v47-subjects-console-static.mjs
+      - name: V47 subject rules integrity and no bypass
+        run: node scripts/test-v47-subject-rules-static.mjs
+      - name: V47 subject assignment validation
+        run: node scripts/test-v47-subject-assignment-validation.mjs
+      - name: V47 subject assignment create-only service
+        run: node scripts/test-v47-subject-assignment-create-service.mjs
+      - name: V47 subject assignment transaction and isolation
+        run: node scripts/test-v47-assignment-create-service.mjs
+      - name: V47 school subject assignment browser static checks
+        run: node scripts/test-v47-assignments-console-static.mjs
+      - name: V47 shared diagnostic ledger integrity gate
+        run: node scripts/test-v47-ledger-review-gate.mjs
+      - name: V47 diagnostic exceptions CSV safety
+        run: node scripts/test-v47-ledger-exceptions-export.mjs
+      - name: V47 read-only missing marks review UI
+        run: node scripts/test-v47-ledger-exceptions-console-static.mjs
+      - name: V47 missing marks paginated tenant integrity guard
+        run: node scripts/test-v47-ledger-review-page-guard.mjs
+      - name: V47 missing marks Firestore index coverage
+        run: node scripts/test-v47-ledger-query-indexes.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test offline marks delta using synthetic data only
+        run: |
+          python -m pip install cryptography
+          python v47/diagnostics/cloud-shell-migration-dry-run.py --self-test-marks-delta
+      - name: Existing V46 preservation gate
+        run: node scripts/test-v46-preservation.mjs

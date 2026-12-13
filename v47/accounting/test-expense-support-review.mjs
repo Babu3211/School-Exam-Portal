@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {travelOrderReview,travelBillReview,pettyCashReview,travelOrderWorkbook,travelBillWorkbook,pettyCashWorkbook} from './expense-support-review.mjs';
+const scope={schoolId:'000000000',fiscalYear:'2083/84'},order={number:'T1',date:'2083-04-01',start:'2083-04-02',end:'2083-04-03',staffCode:'S1',staffName:'Synthetic',position:'Teacher',destination:'Office',purpose:'Official visit',mode:'public',advancePaisa:10000,notes:''};
+const leg={fromPlace:'School',fromDate:order.start,toPlace:'Office',toDate:order.end,mode:'Bus',travelPaisa:2500,days:2,ratePaisa:1000,miscDescription:'Fee',miscPaisa:500,notes:''};
+const bill={submittedDate:'2083-04-04',approvalReference:'A',reportReference:'R',expenseEvidence:'B',perDiemRateReference:'Rate',advanceReceivedPaisa:10000,approvedLimitPaisa:10000,budgetAvailablePaisa:10000,legs:[leg]},input={...scope,order,bill};
+const r=travelBillReview(input);assert.equal(r.grossPaisa,5000);assert.equal(r.refundPaisa,5000);assert.equal(r.payablePaisa,0);assert.equal(r.withinSuppliedLimits,true);assert.equal(r.postingAuthorized,false);assert.equal(r.rateVerified,false);
+assert.equal(travelBillReview({...input,bill:{...bill,approvedLimitPaisa:1}}).withinSuppliedLimits,false);
+assert.throws(()=>travelBillReview({...input,bill:{...bill,legs:[{...leg,toDate:'2083-04-04'}]}}));assert.throws(()=>travelOrderReview({...scope,order:{...order,date:'2083-04-03'}}));
+const event=(kind,amountPaisa,reference)=>({kind,amountPaisa,reference,date:'2083-04-01',subject:'Office',description:'Synthetic',purpose:'Sample'});
+const petty={...scope,limitPaisa:10000,events:[event('opening',10000,'1'),event('expense',3000,'2'),event('replenish',2000,'3')]};const p=pettyCashReview(petty);assert.equal(p.balancePaisa,9000);assert.equal(p.requestPaisa,1000);assert.equal(p.spentPaisa,3000);
+assert.throws(()=>pettyCashReview({...petty,events:[...petty.events,event('replenish',1001,'4')]}));assert.throws(()=>pettyCashReview({...petty,events:[...petty.events,event('expense',9001,'4')]}));assert.throws(()=>pettyCashReview({...petty,events:[...petty.events,event('expense',1,'2')]}));
+for(const x of [travelOrderWorkbook({...scope,order}),travelBillWorkbook(input),pettyCashWorkbook(petty)])assert.deepEqual([...new Uint8Array(await x.blob.arrayBuffer()).slice(0,4)],[80,75,3,4]);
+console.log('PASS expense support forms 22–24, travel order/bill limits and return, petty cash replenishment and overspend, numeric XLSX; no posting');

@@ -1,0 +1,70 @@
+name: V47 Salary role screen regression (no deployment)
+on:
+  push:
+    branches: [test/v47-salary-role-screen-20261204, smss-v47-multischool-work]
+    paths:
+      - 'v47/accounting/**'
+      - '.github/workflows/v47-salary-role-screen-checks.yml'
+  pull_request:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/accounting/**'
+      - '.github/workflows/v47-salary-role-screen-checks.yml'
+permissions:
+  contents: read
+jobs:
+  screens:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - run: node --check v47/accounting/dashboard-gate.mjs
+      - run: node v47/accounting/test-salary-role-screen.mjs
+      - name: Run accounting contracts including monthly reconciliation
+        run: node v47/accounting/run-accounting-checks.mjs
+      - name: Test real chart and budget XLSX review with DOM
+        run: node v47/accounting/finance-common-chart-xlsx-check.mjs
+      - name: Receipt control DOM and export lifecycle regression
+        run: node v47/accounting/receipt-control-ui-check.mjs
+      - name: Grouped expense and deposit form DOM regression
+        run: node v47/accounting/expense-support-ui-check.mjs
+      - name: Grouped procurement and inspection DOM regression
+        run: node v47/accounting/procurement-ui-check.mjs
+      - name: Budget release and property transfer DOM/Excel regression
+        run: node v47/accounting/budget-asset-ui-check.mjs
+      - name: Annual budget and inventory register DOM/Excel regression
+        run: node v47/accounting/annual-budget-stock-check.mjs
+      - name: Fee register and expenditure statement DOM/Excel regression
+        run: node v47/accounting/fee-expenditure-check.mjs
+      - name: Linked receipt Form 3 DOM and Excel regression
+        run: node v47/accounting/receipt-form3-check.mjs
+      - name: Sourcewise ledger reconciliation DOM and Excel regression
+        run: node v47/accounting/source-report-check.mjs
+      - run: node v47/test-hosting-bundle.mjs
+
+  receipt-persistence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - run: npm install --prefix v47-runtime --no-package-lock --ignore-scripts --no-audit --no-fund
+      - name: Synthetic receipt persistence (local emulators only)
+        env:
+          GCLOUD_PROJECT: demo-smss-v47-accounting
+        run: npx firebase emulators:exec --project demo-smss-v47-accounting --config v47/firebase.browser-test.json --only auth,firestore "node v47/accounting/receipt-control-persistence-check.mjs"

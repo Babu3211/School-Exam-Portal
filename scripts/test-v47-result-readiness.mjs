@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';import {assessResultReadiness} from '../v47/result-readiness.mjs';
+const base={schoolClass:'6',term:'1st',students:[{id:'s1',class:'6'}],subjects:[{id:'math',name:'Mathematics'}],marks:[{studentId:'s1',subjectId:'math',class:'6',term:'1st',theory:35,practical:8}],allPagesLoaded:true,gradingPolicyVerified:true,requiredSubjectsByStudent:{s1:['math']},subjectLimits:{math:{theoryMax:40,practicalMax:10}}};
+const full=assessResultReadiness(base);assert.equal(full.ready,false);assert.deepEqual(full.blockers,['grade_engine_not_integrated']);
+const incomplete=assessResultReadiness({...base,subjects:[{id:'math',name:'Mathematics'},{id:'english',name:'English'}],requiredSubjectsByStudent:{s1:['math','english']},allPagesLoaded:false,gradingPolicyVerified:false});assert.ok(incomplete.blockers.includes('pagination_incomplete'));assert.ok(incomplete.blockers.includes('cdc_iemis_policy_unverified'));assert.ok(incomplete.blockers.includes('incomplete_student_subject_matrix'));
+const multiComponent=assessResultReadiness({...base,componentEntries:[{studentId:'s1',subjectId:'computer',class:'6',term:'1st',scores:{a:4,b:36,c:10}}],componentsBySubject:{computer:[{key:'a',max:4},{key:'b',max:36},{key:'c',max:10}]}});assert.ok(multiComponent.blockers.includes('component_marks_grading_not_integrated'));assert.equal(multiComponent.ready,false);
+const computerOnly=assessResultReadiness({...base,schoolClass:'9',students:[{id:'s1',class:'9'}],subjects:[{id:'computer',name:'Computer',class:'9',active:true}],marks:[],requiredSubjectsByStudent:{s1:['computer']},componentEntries:[{studentId:'s1',subjectId:'computer',class:'9',term:'1st',scores:{component_a:4,component_b:36,component_c:10}}],componentsBySubject:{computer:[{key:'component_a',max:4},{key:'component_b',max:36},{key:'component_c',max:10}]}});
+assert.equal(computerOnly.ready,false);
+assert.ok(computerOnly.blockers.includes('component_marks_grading_not_integrated'));
+assert.ok(!computerOnly.blockers.includes('incomplete_student_subject_matrix'));
+assert.ok(!computerOnly.blockers.includes('mark_coverage_incomplete_or_inconsistent'));
+assert.equal(computerOnly.checkedPairs,1);
+assert.ok(computerOnly.blockers.includes('grade_engine_not_integrated'));
+
+
+const overlap=assessResultReadiness({...base,componentEntries:[{studentId:'s1',subjectId:'math',class:'6',term:'1st',scores:{a:1}}],componentsBySubject:{math:[{key:'a',max:2}]}});assert.ok(overlap.blockers.includes('ambiguous_duplicate_mark_format'));
+const unknownComponent=assessResultReadiness({...base,componentEntries:[{studentId:'outside',subjectId:'math',class:'6',term:'1st',scores:{a:1}}],componentsBySubject:{math:[{key:'a',max:2}]}});assert.ok(unknownComponent.blockers.includes('unknown_component_student_or_subject'));
+const inactive=assessResultReadiness({...base,subjects:[{id:'math',name:'Mathematics',active:false}]});assert.ok(inactive.blockers.includes('inactive_subject_in_catalog'));assert.ok(inactive.blockers.includes('invalid_subject_assignments'));
+const missingMaxima=assessResultReadiness({...base,subjectLimits:null});assert.ok(missingMaxima.blockers.includes('subject_full_marks_unverified'));
+const overMaxima=assessResultReadiness({...base,marks:[{...base.marks[0],theory:41}]});assert.ok(overMaxima.blockers.includes('invalid_or_exceeded_subject_full_marks'));
+const inactiveSubject=assessResultReadiness({...base,subjects:[{id:'math',name:'Mathematics',active:false}]});assert.ok(inactiveSubject.blockers.includes('inactive_subject_in_catalog'));assert.ok(inactiveSubject.blockers.includes('invalid_subject_assignments'));
+const badCatalog=assessResultReadiness({...base,subjects:[{id:'math',name:'M'}]});assert.ok(badCatalog.blockers.includes('invalid_subject_catalog'));
+const unknownAssignments=assessResultReadiness({...base,requiredSubjectsByStudent:null});assert.ok(unknownAssignments.blockers.includes('student_subject_assignments_unverified'));
+const optional=assessResultReadiness({...base,subjects:[{id:'math',name:'Mathematics'},{id:'optional',name:'Optional Subject'}],requiredSubjectsByStudent:{s1:['math']}});assert.deepEqual(optional.blockers,['grade_engine_not_integrated']);
+const invalidAssignments=assessResultReadiness({...base,requiredSubjectsByStudent:{s1:['not_subject']}});assert.ok(invalidAssignments.blockers.includes('invalid_subject_assignments'));
+const unexpected=assessResultReadiness({...base,requiredSubjectsByStudent:{s1:['math','optional']}});assert.ok(unexpected.blockers.includes('invalid_subject_assignments'));
+const unknown=assessResultReadiness({...base,marks:[{...base.marks[0],studentId:'outside'}]});assert.ok(unknown.blockers.includes('unknown_student_or_subject'));
+const duplicate=assessResultReadiness({...base,marks:[...base.marks,...base.marks]});assert.ok(duplicate.blockers.includes('invalid_mark_records'));
+const emptyMarks=assessResultReadiness({...base,marks:[]});assert.ok(emptyMarks.blockers.includes('incomplete_student_subject_matrix'));assert.equal(emptyMarks.ready,false);
+const empty=assessResultReadiness({...base,students:[],subjects:[],marks:[]});assert.ok(empty.blockers.includes('no_students'));assert.ok(empty.blockers.includes('no_subjects'));
+const duplicateRoster=assessResultReadiness({...base,students:[...base.students,...base.students]});assert.ok(duplicateRoster.blockers.includes('invalid_student_roster'));
+assert.throws(()=>assessResultReadiness({...base,schoolClass:'13'}));assert.throws(()=>assessResultReadiness({...base,students:null}));
+console.log('V47 fail-closed result readiness tests passed');

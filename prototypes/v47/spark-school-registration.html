@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SMSS V47 — Free Plan School Registration</title>
+<style>body{font:16px system-ui,sans-serif;background:#eef5fa;color:#17384e;margin:0}main{max-width:560px;margin:24px auto;padding:20px;background:white;border-radius:14px}label{display:block;margin-top:12px}input{display:block;width:100%;box-sizing:border-box;padding:10px;margin-top:4px}button{padding:12px;margin-top:14px;background:#17527b;color:white;border:0;border-radius:8px}button:disabled{opacity:.5}#message{white-space:pre-wrap}</style></head><body>
+<main><h1>SMSS V47 School Registration</h1><p>Isolated Spark-plan staging only. This page never connects to V46.</p>
+<form id="login-form"><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Password<input id="password" type="password" autocomplete="current-password" required></label><button id="login" type="submit">Sign in</button></form>
+<p id="identity">Not signed in</p>
+<form id="school-form" hidden><label>School ID (8–64 letters, digits, _ or -)<input name="schoolId" required minlength="8" maxlength="64" pattern="[A-Za-z0-9_-]+"></label><label>School Name<input name="name" required maxlength="200"></label><label>IEMIS Code<input name="iemisCode" required pattern="[A-Za-z0-9_-]{3,32}"></label><p>The signed-in Platform Admin becomes the initial School Admin. Additional school admins require a separately reviewed invitation workflow.</p><button id="register" type="submit">Register Pending School</button></form>
+<form id="activation-form" hidden><h2>Activate Pending School</h2><label>School ID<input name="schoolId" required minlength="8" maxlength="64" pattern="[A-Za-z0-9_-]+"></label><button id="activate" type="submit">Activate School</button></form>
+<form id="accept-invitation-form" hidden><h2>Accept School Invitation</h2><p>Sign in with the invited Firebase Auth account before accepting.</p><label>School ID<input name="schoolId" required minlength="8" maxlength="64" pattern="[A-Za-z0-9_-]+"></label><button type="submit">Accept Invitation</button></form>
+<form id="school-admin-check" hidden><h2>School Admin Access</h2><label>School ID<input name="schoolId" required minlength="8" maxlength="64" pattern="[A-Za-z0-9_-]+"></label><button type="submit">Verify School Admin</button></form>
+<section id="members-panel" hidden><h2>School Members</h2><button id="refresh-members" type="button">Refresh Members</button><ul id="members-list"></ul></section>
+<form id="member-form" hidden><h2>Invite Teacher or Viewer</h2><p>School Admin creates an invitation for an existing Auth UID. The user must sign in and accept before gaining membership.</p><label>School ID<input name="schoolId" required minlength="8" maxlength="64" pattern="[A-Za-z0-9_-]+"></label><label>Existing User UID<input name="uid" required></label><label>Role<select name="role" required><option value="viewer">Viewer</option><option value="subject_teacher">Subject Teacher</option><option value="class_teacher">Class Teacher</option></select></label><button id="enroll" type="submit">Send Invitation</button></form>
+<form id="assignment-form" hidden><h2>Assign Teacher</h2><p>Only the selected school's Admin can assign an existing active Teacher.</p><label>School ID<input name="schoolId" required minlength="8" maxlength="64" pattern="[A-Za-z0-9_-]+"></label><label>Teacher UID<input name="uid" required></label><label>Subject ID (required for Subject Teacher; blank for Class Teacher)<input name="subjectId" maxlength="64" pattern="[A-Za-z0-9_-]+"></label><label>Class<select name="classId" required><option value="ECD">ECD</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select></label><label>Teacher Type<select name="kind"><option value="subject_teacher">Subject Teacher</option><option value="class_teacher">Class Teacher</option></select></label><fieldset><legend>Terms</legend><label><input type="checkbox" name="terms" value="first"> First</label><label><input type="checkbox" name="terms" value="second"> Second</label><label><input type="checkbox" name="terms" value="final"> Final</label></fieldset><button id="assign" type="submit">Create Assignment</button></form>
+<section id="assignments-panel" hidden><h2>Teacher Assignments</h2><button id="refresh-assignments" type="button">Refresh Assignments</button><ul id="assignments-list"></ul></section>
+<form id="assignment-status-form" hidden><h2>Assignment Access</h2><label>School ID<input name="schoolId" required pattern="[A-Za-z0-9_-]{8,64}"></label><label>Assignment ID<input name="assignmentId" required></label><label>Status<select name="active"><option value="false">Disable assignment</option><option value="true">Enable assignment</option></select></label><button type="submit">Update Assignment</button></form>
+<form id="member-status-form" hidden><h2>Teacher / Viewer Access</h2><p>School Admin only. Change access for an existing Teacher or Viewer; School Admin accounts cannot be changed here.</p><label>School ID<input name="schoolId" required minlength="8" maxlength="64" pattern="[A-Za-z0-9_-]+"></label><label>Member UID<input name="uid" required></label><label>Access<select name="active"><option value="false">Disable access</option><option value="true">Enable access</option></select></label><button id="member-status-save" type="submit">Update Access</button></form>
+<button id="logout" type="button" hidden>Sign out</button><p id="message" role="status"></p></main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import {getFirestore,doc,getDoc,collection,getDocs,writeBatch,updateDoc,setDoc} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import {checkSparkPlatformAdmin} from "../../src/v47/spark-platform-admin.mjs";
+import {bootstrapSparkSchool} from "../../src/v47/spark-school-bootstrap.mjs";
+import {activateSparkSchool} from "../../src/v47/spark-school-activation.mjs";
+import {enrollSparkSchoolMember} from "../../src/v47/spark-school-member-enrollment.mjs";
+import {acceptSparkSchoolInvitation} from "../../src/v47/spark-school-invitation-acceptance.mjs";
+import {createSparkTeacherAssignment} from "../../src/v47/spark-teacher-assignment.mjs";
+import {setSparkSchoolMemberActive} from "../../src/v47/spark-school-member-status.mjs";
+import {setSparkTeacherAssignmentActive} from "../../src/v47/spark-teacher-assignment-status.mjs";
+const config=window.__SMSS_V47_SPARK_CONFIG__;
+const message=document.querySelector("#message"),identity=document.querySelector("#identity"),form=document.querySelector("#school-form"),activationForm=document.querySelector("#activation-form"),memberForm=document.querySelector("#member-form"),assignmentForm=document.querySelector("#assignment-form"),memberStatusForm=document.querySelector("#member-status-form"),schoolAdminCheck=document.querySelector("#school-admin-check"),membersPanel=document.querySelector("#members-panel"),membersList=document.querySelector("#members-list"),assignmentsPanel=document.querySelector("#assignments-panel"),assignmentsList=document.querySelector("#assignments-list"),assignmentStatusForm=document.querySelector("#assignment-status-form");
+const say=x=>message.textContent=x;
+if(!config || config.projectId!=="smss-exam-portal-v47" || config.authDomain!=="smss-exam-portal-v47.firebaseapp.com"){
+ say("Missing isolated V47 configuration. No Firebase connection started.");
+ document.querySelector("#login").disabled=true;
+}else{
+ const app=initializeApp(config,"v47-spark-school-registration"),auth=getAuth(app),firestore=getFirestore(app);
+ let authorized=false,verifiedSchoolId=null,verificationEpoch=0,authEpoch=0;
+ const managementForms=[memberForm,assignmentForm,memberStatusForm,assignmentStatusForm];
+ const clearAssignments=()=>{assignmentsPanel.hidden=true;assignmentsList.replaceChildren();};
+ const refreshAssignments=async()=>{
+  const user=auth.currentUser,schoolId=verifiedSchoolId,epoch=verificationEpoch;
+  if(!user || !schoolId){clearAssignments();return;}
+  await recheckManagement({schoolId});
+  const result=await getDocs(collection(firestore,"schools",schoolId,"assignments"));
+  if(auth.currentUser?.uid!==user.uid || verifiedSchoolId!==schoolId || epoch!==verificationEpoch)return;
+  assignmentsList.replaceChildren();
+  for(const record of result.docs){
+   const data=record.data(),item=document.createElement("li");
+   item.textContent=record.id+" — "+data.kind+" — "+(data.active===true?"Active":"Inactive");
+   const button=document.createElement("button");button.type="button";button.textContent="Manage assignment";
+   button.addEventListener("click",()=>{
+    if(verifiedSchoolId!==schoolId || auth.currentUser?.uid!==user.uid || epoch!==verificationEpoch)return;
+    assignmentStatusForm.elements.namedItem("schoolId").value=schoolId;
+    assignmentStatusForm.elements.namedItem("assignmentId").value=record.id;
+    assignmentStatusForm.elements.namedItem("active").value=data.active===true?"false":"true";
+    assignmentStatusForm.scrollIntoView({behavior:"smooth",block:"start"});
+   });item.append(" ",button);assignmentsList.append(item);
+  }
+  assignmentsPanel.hidden=false;
+ };
+ const clearMembers=()=>{membersPanel.hidden=true;membersList.replaceChildren();};
+ const refreshMembers=async()=>{
+  const user=auth.currentUser,schoolId=verifiedSchoolId,epoch=verificationEpoch;
+  if(!user || !schoolId){clearMembers();return;}
+  await recheckManagement({schoolId});
+  const result=await getDocs(collection(firestore,"schools",schoolId,"members"));
+  if(auth.currentUser?.uid!==user.uid || verifiedSchoolId!==schoolId || epoch!==verificationEpoch)return;
+  membersList.replaceChildren();
+  for(const memberDoc of result.docs){
+   const item=document.createElement("li"),data=memberDoc.data();
+   item.textContent=memberDoc.id+" — "+(Array.isArray(data.roles)?data.roles.join(", "):"Unknown role")+" — "+(data.active===true?"Active":"Inactive");
+   if(Array.isArray(data.roles) && data.roles.length===1 && ["viewer","subject_teacher","class_teacher"].includes(data.roles[0])){
+    const select=document.createElement("button");select.type="button";
+    select.textContent="Manage access";
+    select.addEventListener("click",()=>{
+     if(!verifiedSchoolId || auth.currentUser?.uid!==user.uid || epoch!==verificationEpoch)return;
+     memberStatusForm.elements.namedItem("schoolId").value=schoolId;
+     memberStatusForm.elements.namedItem("uid").value=memberDoc.id;
+     memberStatusForm.elements.namedItem("active").value=data.active===true?"false":"true";
+     memberStatusForm.scrollIntoView({behavior:"smooth",block:"start"});
+    });
+    item.append(" ",select);
+   }
+   if(data.active===true && Array.isArray(data.roles) && data.roles.length===1 && ["subject_teacher","class_teacher"].includes(data.roles[0])){
+    const assign=document.createElement("button");assign.type="button";assign.textContent="Assign class";
+    assign.addEventListener("click",()=>{
+     if(!verifiedSchoolId || auth.currentUser?.uid!==user.uid || epoch!==verificationEpoch)return;
+     assignmentForm.elements.namedItem("schoolId").value=schoolId;
+     assignmentForm.elements.namedItem("uid").value=memberDoc.id;
+     assignmentForm.elements.namedItem("kind").value=data.roles[0];
+     assignmentForm.elements.namedItem("subjectId").required=data.roles[0]==="subject_teacher";
+     if(data.roles[0]==="class_teacher")assignmentForm.elements.namedItem("subjectId").value="";
+     assignmentForm.scrollIntoView({behavior:"smooth",block:"start"});
+    });
+    item.append(" ",assign);
+   }
+   membersList.append(item);
+  }
+  membersPanel.hidden=false;
+ };
+ const hideManagement=()=>{verificationEpoch++;verifiedSchoolId=null;clearMembers();clearAssignments();for(const item of managementForms)item.hidden=true;};
+ const managementAllowed=input=>verifiedSchoolId && auth.currentUser && input.schoolId===verifiedSchoolId && schoolAdminCheck.elements.namedItem("schoolId").value===verifiedSchoolId;
+ const recheckManagement=async input=>{
+  if(!managementAllowed(input))throw new Error("Verify School Admin access first");
+  const user=auth.currentUser,schoolId=verifiedSchoolId,epoch=verificationEpoch;
+  const [membership,school]=await Promise.all([
+   getDoc(doc(firestore,"schools",schoolId,"members",user.uid)),
+   getDoc(doc(firestore,"schools",schoolId))
+  ]);
+  if(auth.currentUser?.uid!==user.uid || epoch!==verificationEpoch || verifiedSchoolId!==schoolId ||
+     !membership.exists() || membership.data()?.active!==true ||
+     !membership.data()?.roles?.includes("school_admin") ||
+     membership.data()?.roles?.includes("viewer") ||
+     !school.exists() || school.data()?.status!=="active"){
+   hideManagement();
+   throw new Error("School Admin access is no longer active");
+  }
+ };
+ schoolAdminCheck.elements.namedItem("schoolId").addEventListener("input",hideManagement);
+ onAuthStateChanged(auth,async user=>{
+  const epoch=++authEpoch;
+  authorized=false;form.hidden=true;activationForm.hidden=true;hideManagement();document.querySelector("#login-form").hidden=!!user;document.querySelector("#password").value="";document.querySelector("#accept-invitation-form").hidden=!user;schoolAdminCheck.hidden=!user;document.querySelector("#logout").hidden=!user;
+  identity.textContent=user?"Signed in: "+user.email:"Not signed in";
+  if(!user)return;
+  try{
+   const status=await checkSparkPlatformAdmin({auth,firestore,doc,getDoc});
+   if(auth.currentUser?.uid!==user.uid || epoch!==authEpoch)return;
+   authorized=status.isPlatformAdmin;
+   form.hidden=!authorized;activationForm.hidden=!authorized;
+   say(authorized?"Platform Admin verified. Only pending schools may be created.":"Platform Admin access denied.");
+  }catch{if(epoch===authEpoch)say("Unable to verify Platform Admin. Check deployed rules and connection.");}
+ });
+ document.querySelector("#accept-invitation-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const schoolId=new FormData(event.currentTarget).get("schoolId");
+  try{
+   const result=await acceptSparkSchoolInvitation({auth,firestore,doc,getDoc,setDoc,projectId:app.options.projectId,schoolId});
+   say("Invitation accepted for "+result.schoolId+" as "+result.role+".");
+  }catch{say("Invitation acceptance failed or denied.");}
+ });
+ schoolAdminCheck.addEventListener("submit",async event=>{
+  event.preventDefault();hideManagement();
+  const user=auth.currentUser;if(!user){say("Sign in required.");return;}
+  const schoolId=new FormData(schoolAdminCheck).get("schoolId"),epoch=verificationEpoch;
+  if(!/^[A-Za-z0-9_-]{8,64}$/.test(schoolId)){say("Invalid school ID.");return;}
+  try{
+   const snapshot=await getDoc(doc(firestore,"schools",schoolId,"members",user.uid));
+   if(auth.currentUser?.uid!==user.uid || epoch!==verificationEpoch || schoolAdminCheck.elements.namedItem("schoolId").value!==schoolId)return;
+   const data=snapshot.data();
+   if(!snapshot.exists() || data?.active!==true || !Array.isArray(data.roles) || !data.roles.includes("school_admin") || data.roles.includes("viewer"))throw new Error("Not school admin");
+   const schoolSnapshot=await getDoc(doc(firestore,"schools",schoolId));
+   if(auth.currentUser?.uid!==user.uid || epoch!==verificationEpoch || schoolAdminCheck.elements.namedItem("schoolId").value!==schoolId)return;
+   if(!schoolSnapshot.exists() || schoolSnapshot.data()?.status!=="active")throw new Error("School not active");
+   verifiedSchoolId=schoolId;
+   for(const item of managementForms){item.hidden=false;item.elements.namedItem("schoolId").value=schoolId;}
+   say("School Admin verified for "+schoolId+". Management forms unlocked.");
+   try{await refreshMembers();await refreshAssignments();}catch{say("Admin verified, but management lists could not be loaded.");}
+  }catch{say("School Admin verification denied or failed.");}
+ });
+ document.querySelector("#refresh-assignments").addEventListener("click",async()=>{
+  try{await refreshAssignments();}catch{say("Unable to refresh assignments.");}
+ });
+ assignmentStatusForm.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const input=Object.fromEntries(new FormData(assignmentStatusForm).entries());
+  try{await recheckManagement(input);}catch{say("School Admin access verification failed.");return;}
+  const button=assignmentStatusForm.querySelector('button[type="submit"]');button.disabled=true;
+  try{
+   await setSparkTeacherAssignmentActive({auth,firestore,doc,updateDoc,projectId:app.options.projectId,...input,active:input.active==="true"});
+   say("Assignment access updated: "+input.assignmentId);
+   await refreshAssignments();
+  }catch{say("Assignment access update denied or failed.");}
+  finally{button.disabled=false;}
+ });
+ document.querySelector("#refresh-members").addEventListener("click",async()=>{
+  try{await refreshMembers();}catch{say("Unable to refresh members. Verify school access.");}
+ });
+ document.querySelector("#login-form").addEventListener("submit",async event=>{
+  event.preventDefault();say("Signing in...");
+  try{await signInWithEmailAndPassword(auth,document.querySelector("#email").value,document.querySelector("#password").value);document.querySelector("#password").value="";}
+  catch{document.querySelector("#password").value="";say("Sign in failed. Check your credentials.");}
+ });
+ document.querySelector("#logout").addEventListener("click",async()=>{try{await signOut(auth);say("Signed out.");}catch{say("Sign out failed. Please retry.");}});
+ memberStatusForm.addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(!auth.currentUser){say("Sign in required.");return;}
+  const button=document.querySelector("#member-status-save");button.disabled=true;
+  try{
+   const input=Object.fromEntries(new FormData(memberStatusForm).entries());
+   await recheckManagement(input);
+   const result=await setSparkSchoolMemberActive({auth,firestore,doc,updateDoc,projectId:app.options.projectId,...input,active:input.active==="true"});
+   say("Member access "+(result.active?"enabled":"disabled")+" for "+result.uid);
+   memberStatusForm.reset();memberStatusForm.elements.namedItem("schoolId").value=verifiedSchoolId;
+   try{await refreshMembers();}catch{say("Access updated, but member list refresh failed.");}
+  }catch{say("Access update denied or failed. Verify school admin authority and existing teacher/viewer membership.");}
+  finally{button.disabled=false;}
+ });
+ assignmentForm.addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(!auth.currentUser){say("Sign in required.");return;}
+  const button=document.querySelector("#assign");button.disabled=true;
+  try{
+   const data=new FormData(assignmentForm),input=Object.fromEntries(data.entries());
+   input.terms=data.getAll("terms");
+   if(input.kind==="subject_teacher" && !input.subjectId){say("Subject ID is required for Subject Teacher.");return;}
+   if(input.kind==="class_teacher")input.subjectId="";
+   await recheckManagement(input);
+   const result=await createSparkTeacherAssignment({auth,firestore,doc,setDoc,projectId:app.options.projectId,...input});
+   say("Assignment created: "+result.assignmentId+" for class "+result.classId);
+   assignmentForm.reset();assignmentForm.elements.namedItem("schoolId").value=verifiedSchoolId;
+   try{await refreshAssignments();}catch{say("Assignment created, but assignment list refresh failed.");}
+  }catch{say("Assignment denied or failed. Check school admin role, teacher membership, class and terms.");}
+  finally{button.disabled=false;}
+ });
+ memberForm.addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(!auth.currentUser){say("Sign in required.");return;}
+  const button=document.querySelector("#enroll");button.disabled=true;
+  try{
+   const input=Object.fromEntries(new FormData(memberForm).entries());
+   await recheckManagement(input);
+   const result=await enrollSparkSchoolMember({auth,firestore,doc,setDoc,projectId:app.options.projectId,...input});
+   say("Invitation sent to UID "+result.uid+" ("+result.role+") for "+result.schoolId+". Membership starts only after that user signs in and accepts.");
+   memberForm.reset();memberForm.elements.namedItem("schoolId").value=verifiedSchoolId;
+   try{await refreshMembers();}catch{say("Member added, but member list refresh failed.");}
+  }catch{say("Enrollment denied. Sign in as the selected school's Admin and check the existing UID.");}
+  finally{button.disabled=false;}
+ });
+ activationForm.addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(!authorized || !auth.currentUser){say("Platform Admin verification required.");return;}
+  const button=document.querySelector("#activate");button.disabled=true;
+  try{
+   const schoolId=new FormData(activationForm).get("schoolId");
+   const result=await activateSparkSchool({auth,firestore,doc,updateDoc,projectId:app.options.projectId,schoolId});
+   say("School activated: "+result.schoolId);
+   activationForm.reset();
+  }catch{say("Activation denied or failed. Confirm school is pending and security rules are deployed.");}
+  finally{button.disabled=false;}
+ });
+ form.addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(!authorized || !auth.currentUser){say("Platform Admin verification required.");return;}
+  const button=document.querySelector("#register");button.disabled=true;
+  try{
+   const input={...Object.fromEntries(new FormData(form).entries()),schoolAdminUid:auth.currentUser.uid};
+   const result=await bootstrapSparkSchool({auth,firestore,doc,writeBatch,projectId:app.options.projectId,input});
+   say("School registered as pending: "+result.schoolId);
+   form.reset();
+  }catch{say("Registration denied or failed. Check school ID, admin UID and security rules. No partial registration is expected.");}
+  finally{button.disabled=false;}
+ });
+}
+</script></body></html>

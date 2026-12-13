@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {reviewClass2EquivalentSettings} from './diagnostics/review-class2-equivalent-settings.mjs';
+const schoolId='300160003';
+const fields={classGroup:'1-3',className:'2',components:[{name:'No. of Learning Achievement',fullMarks:33},{name:'Full Marks',fullMarks:132},{name:'Obtained Learning Achievement',fullMarks:132}],totalFullMarks:297};
+const sourceSettings=[{id:'en',fields:{...fields,subject:'Hamro Serofero'}},{id:'np',fields:{...fields,subject:'सेरोफेरो'}}];
+const settings=sourceSettings.map(x=>({id:x.id,fields:{...x.fields,schoolId}}));
+const subjects=[{id:'sub',fields:{schoolId,class:'2',name:'Hamro Serofero',active:true}}];
+const input={subjects,settings,sourceSettings};
+const a=reviewClass2EquivalentSettings(input);
+assert.equal(a.summary.fullMarks,132);assert.equal(a.summary.writeAuthorized,false);assert.equal(a.summary.sourceCount,2);
+assert.throws(()=>reviewClass2EquivalentSettings({...input,sourceSettings:sourceSettings.slice(0,1)}));
+assert.throws(()=>reviewClass2EquivalentSettings({...input,settings:[...settings,{id:a.prepared.id,fields:a.prepared}]}));
+assert.throws(()=>reviewClass2EquivalentSettings({...input,sourceSettings:[...sourceSettings.slice(0,1),{...sourceSettings[1],fields:{...fields,subject:'सेरोफेरो',components:[{name:'No. of Learning Achievement',fullMarks:30},{name:'Full Marks',fullMarks:120},{name:'Obtained Learning Achievement',fullMarks:120}]}}]}));
+console.log('PASS exact class 2 bilingual equivalent Settings, both projects, no overwrite and no publication');

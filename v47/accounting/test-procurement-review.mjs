@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {procurementReview as review,procurementWorkbook,stockInspectionReview,stockInspectionWorkbook} from './procurement-review.mjs';
+const scope={schoolId:'000000000',fiscalYear:'2083/84'},date='2083-04-01',r={id:'R',date,item:'Desk',unit:'Each',quantity:5,requester:'Synthetic',use:'Class'};
+const o={id:'O',date,requestId:'R',supplier:'Synthetic',quantity:4,unitPricePaisa:10001,approvalReference:'A',budgetReference:'B'};
+const d={id:'D',date,orderId:'O',quantity:3,condition:'Good',billReference:'Bill',receiver:'Synthetic'};
+const input={...scope,requests:[r],orders:[o],receipts:[d]},p=review(input);
+assert.equal(p.orderPaisa,40004);assert.equal(p.receiptPaisa,30003);assert.equal(p.requests[0].ordered,4);assert.equal(p.requests[0].received,3);assert.equal(p.stockUpdated,false);
+assert.throws(()=>review({...input,orders:[{...o,quantity:6}]}));assert.throws(()=>review({...input,receipts:[{...d,quantity:5}]}));assert.throws(()=>review({...input,receipts:[d,{...d}]}));assert.throws(()=>review({...input,orders:[o,{...o,id:'O2'}]}));
+const projection={...scope,asOf:date,previewOnly:true,postingAuthorized:false,register:[{itemId:'desk',name:'Desk',unit:'Each',type:'durable',totalOnHandQty:5}]};
+const inspection={...scope,projection,inspectionDate:date,inspector:'Synthetic',assignmentReference:'A',counts:[{itemId:'desk',physicalQty:4,condition:'Good',remarks:'One missing'}]};
+const i=stockInspectionReview(inspection);assert.equal(i.complete,true);assert.equal(i.rows[0].difference,-1);assert.equal(i.physicalVerified,false);assert.throws(()=>stockInspectionReview({...inspection,counts:[{...inspection.counts[0],remarks:''}]}));assert.equal(stockInspectionReview({...inspection,counts:[]}).complete,false);assert.throws(()=>stockInspectionWorkbook({...inspection,counts:[]}));
+for(const x of [29,30,31].map(n=>procurementWorkbook(input,n)).concat(stockInspectionWorkbook(inspection)))assert.deepEqual([...new Uint8Array(await x.blob.arrayBuffer()).slice(0,4)],[80,75,3,4]);
+console.log('PASS procurement linked quantities and receipts, stock inspection discrepancies, numeric Excel; no live stock or posting');

@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {depositFinancialReview as report,depositFinancialWorkbook as workbook} from './deposit-financial-review.mjs';
+const schoolId='000000001',fiscalYear='2083/84',scope={schoolId,fiscalYear},asOf='2083-05-20';
+const accounts=[['cash','cash'],['bank','bank'],['deposit','deposit']].map(([id,type])=>({id,type,name:id,schoolId,active:true})),parties=[{id:'p',name:'Synthetic party',type:'person',schoolId,active:true}];
+const event=(id,date,kind,cashAccountId,amountPaisa,depositId)=>({...scope,id,date,kind,cashAccountId,amountPaisa,depositId,partyId:'p',depositAccountId:'deposit',reference:id,description:'Synthetic'});
+const events=[event('d1','2083-04-01','receive','bank',100001),event('d2','2083-05-01','receive','cash',20000),event('r1','2083-05-02','refund','bank',30001,'d1')];
+const statement={...scope,asOf,bankDepositPaisa:70000,reference:'Synthetic deposit-only statement',differenceReason:'Cash on hand'};
+const input={...scope,asOf,accounts,parties,events,period:'2083-05',statement,unsupportedOpeningAndForfeitureExcluded:true};
+const r=report(input);assert.equal(r.openingPaisa,100001);assert.equal(r.receivedPaisa,20000);assert.equal(r.refundedPaisa,30001);assert.equal(r.remainingPaisa,90000);assert.equal(r.cashPaisa,20000);assert.equal(r.bankPaisa,70000);assert.equal(r.differencePaisa,20000);assert.equal(r.bankOnlyDifferencePaisa,0);assert.equal(r.statementVerified,false);assert.equal(r.officialReport,false);
+const y=report({...input,period:'year'});assert.equal(y.openingPaisa,0);assert.equal(y.receivedPaisa,120001);assert.equal(y.remainingPaisa,90000);
+for(const bad of [{...input,period:'2083-04'},{...input,unsupportedOpeningAndForfeitureExcluded:false},{...input,statement:{...statement,schoolId:'000000002'}},{...input,statement:{...statement,asOf:'2083-05-19'}},{...input,statement:{...statement,differenceReason:''}},{...input,events:[...events,event('r2','2083-05-03','refund','cash',25000,'d1')]},{...input,events:[...events,event('x','2083-05-04','forfeit','bank',1,'d1')]}])assert.throws(()=>report(bad));
+const out=workbook(input),bytes=new Uint8Array(await out.blob.arrayBuffer());assert.deepEqual([...bytes.slice(0,4)],[80,75,3,4]);const xml=new TextDecoder().decode(bytes);assert.ok(xml.includes('1000.01'));assert.ok(xml.includes('आधिकारिक प्रमाणित फाराम होइन'));assert.equal(out.postingAuthorized,false);
+console.log('PASS Form 21 monthly/annual-to-date deposit reconciliation, explicit bank evidence, cash-bank difference, invalid scope and unsupported movement refusal, XLSX');

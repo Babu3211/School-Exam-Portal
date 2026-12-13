@@ -1,0 +1,14 @@
+# Consumed one-time authorization; live run 47503441071 verified 19 exact creates.
+# The old workflow is preserved in Git history, not executable here.
+name: V47 Class 5 historical catch-up receipt (retired)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths: ['.github/workflows/v47-approved-class5-catchup-20261205.yml']
+permissions:
+  contents: read
+jobs:
+  receipt:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo 'Authorization consumed in verified run 47503441071; no credentials or database operations.'

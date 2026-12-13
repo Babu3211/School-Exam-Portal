@@ -1,0 +1,66 @@
+# Refresh existing read-only Rules fingerprint and rollback reference after merged academic candidate.
+name: V47 live access and legacy school migration preflight (read only)
+on:
+  workflow_dispatch:
+    inputs:
+      review_iemis:
+        description: 'Optional verified IEMIS code for read-only legacy candidate comparison'
+        required: false
+        type: string
+      review_name:
+        description: 'Optional confirmed English school name for comparison'
+        required: false
+        type: string
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-live-access-diagnostic.yml'
+      - 'v47/diagnostics/check-live-school-release-evidence.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: v47-live-read-only-diagnostic
+  cancel-in-progress: false
+jobs:
+  read-only-diagnostic:
+    if: github.ref == 'refs/heads/smss-v47-multischool-work'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated Admin SDK
+        run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      # Independent post-activation verification: no repeat activation or write.
+      - name: Inspect deployed rules fingerprint only (read only; no registry or Auth reads)
+        env:
+          V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_LEGACY_REVIEW_IEMIS: ${{ inputs.review_iemis || vars.V47_LEGACY_REVIEW_IEMIS }}
+          V47_LEGACY_REVIEW_NAME: ${{ inputs.review_name || vars.V47_LEGACY_REVIEW_NAME }}
+        run: |
+          test -n "$V47_SERVICE_ACCOUNT"
+          umask 077
+          credential_file="$(mktemp "$RUNNER_TEMP/v47-diag.XXXXXX")"
+          trap 'rm -f "$credential_file"' EXIT
+          printf '%s' "$V47_SERVICE_ACCOUNT" > "$credential_file"
+          export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
+          unset V47_SERVICE_ACCOUNT
+          node --check v47/diagnostics/check-live-access.mjs
+          node v47/diagnostics/check-live-access.mjs --rules-only
+          node v47/diagnostics/check-live-school-release-evidence.mjs --self-test
+          node v47/diagnostics/check-live-school-release-evidence.mjs
+          if [ "$GITHUB_EVENT_NAME" = 'workflow_dispatch' ]; then
+            node v47/diagnostics/check-live-access.mjs
+          fi
+
+# 2026-12-02 cutover preflight: refresh independent evidence after verified academic catch-up (426 marks, 19 attendance, 600 source CDC). No production deployment or data writes.
+
+# 2026-12-04 final acceptance checkpoint: verify exact deployed Rules and bounded role/roster coverage after current preview changes; no writes or account restoration.
+
+# 2026-12-04 post-activation read-only confirmation: two exact approved Viewer memberships created in 47367983419. Do not run or recreate consumed activation; verify aggregate active membership and Auth coverage only.
+
+# Dec 6: independent read-only school/Rules evidence refresh after academic grid merge. No data writes or Rules activation.
+
+# Capture current aggregate school coverage after 92f903a. Existing read-only verification only.

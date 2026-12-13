@@ -1,5 +1,16 @@
 name: V47 reviewed Save Rules activation and rollback (manual only)
 on:
+  pull_request:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-reviewed-save-rules-activation.yml'
+      - 'v47/diagnostics/reviewed-save-rules-activation.mjs'
+      - 'v47/test-reviewed-save-rules-activation.mjs'
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-reviewed-save-rules-activation.yml'
+      - 'v47/diagnostics/reviewed-save-rules-activation.mjs'
   workflow_dispatch:
     inputs:
       operation:
@@ -26,12 +37,99 @@ on:
         description: Exact activated ruleset resource (restore only)
         required: false
         type: string
-permissions: {}
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('v47-reviewed-save-activation-test-{0}', github.ref) || 'v47-rules-only-activation' }}
+  cancel-in-progress: false
 jobs:
-  select-v47-branch:
+  offline:
     runs-on: ubuntu-24.04
     steps:
-      - name: Require the V47 branch
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node v47/test-reviewed-save-rules-activation.mjs
+  inspect:
+    needs: offline
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.operation == 'inspect'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Verify baseline, rollback and complete disabled registry (read only)
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_RULES_OPERATION: inspect
         run: |
-          echo '::error::Select smss-v47-multischool-work in the Run workflow branch menu.'
-          exit 1
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node v47/diagnostics/reviewed-save-rules-activation.mjs
+  maintenance:
+    needs: offline
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && (inputs.operation == 'activate' || inputs.operation == 'restore')
+    environment: v47-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Require exact reviewed head, separate owner approval and evidence
+        env:
+          OP: ${{ inputs.operation }}
+          COMMIT: ${{ inputs.reviewed_commit }}
+          APPROVAL: ${{ inputs.approval }}
+          EVIDENCE: ${{ inputs.evidence }}
+          EXPECTED: ${{ inputs.expected_active_ruleset }}
+          BROWSER_RUN_ID: ${{ inputs.browser_run_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$COMMIT" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          if [ "$OP" = activate ]; then
+            test "$APPROVAL" = "ACTIVATE REVIEWED V47 SAVE RULES $GITHUB_SHA"
+            test "$EVIDENCE" = "BACKUP QUOTA AND ROLLBACK VERIFIED"
+            [[ "$BROWSER_RUN_ID" =~ ^[0-9]+$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BROWSER_RUN_ID" > "$RUNNER_TEMP/browser-evidence.json"
+            node -e 'const r=require(process.argv[1]);if(r.head_sha!==process.env.GITHUB_SHA||r.conclusion!=="success"||r.status!=="completed"||r.event!=="push"||r.path!==".github/workflows/v47-browser-emulator-e2e.yml"||r.head_branch!=="smss-v47-multischool-work")throw Error("Exact successful browser run required")' "$RUNNER_TEMP/browser-evidence.json"
+          else
+            test -n "$EXPECTED"
+            test "$APPROVAL" = "RESTORE V47 SAVE PRIOR RULES $GITHUB_SHA $EXPECTED"
+          fi
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Rehearse candidate Rules in emulator before activation
+        if: inputs.operation == 'activate'
+        run: |
+          npm install --no-package-lock --no-audit --no-fund --ignore-scripts
+          npx --no-install firebase emulators:exec --project demo-v47-spark-reviewed-class-save --config v47/experiments/spark-reviewed-class-save/firebase.json --only firestore "node v47/experiments/spark-reviewed-class-save/test-integrated-candidate.mjs"
+      - name: Execute exact reviewed Save Rules pointer operation only
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_RULES_OPERATION: ${{ inputs.operation }}
+          V47_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+          V47_RULES_APPROVAL: ${{ inputs.approval }}
+          V47_OWNER_EVIDENCE: ${{ inputs.evidence }}
+          V47_EXPECTED_ACTIVE_RULESET: ${{ inputs.expected_active_ruleset }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node v47/diagnostics/reviewed-save-rules-activation.mjs

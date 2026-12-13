@@ -1,12 +1,565 @@
 name: V47 isolated preview hosting (never production)
 on:
   workflow_dispatch:
-permissions: {}
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-preview-hosting.yml'
+permissions:
+  contents: read
+concurrency:
+  group: v47-isolated-preview-only
+  cancel-in-progress: false
 jobs:
-  select-v47-branch:
+  deploy-v47-preview:
+    if: github.ref == 'refs/heads/smss-v47-multischool-work'
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
-      - name: Require the V47 deployment branch
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reject superseded source before expensive browser tests
         run: |
-          echo '::error::Select smss-v47-multischool-work in the Run workflow branch menu.'
-          exit 1
+          set -euo pipefail
+          current="$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)"
+          if [ "$current" != "$GITHUB_SHA" ]; then
+            echo '::error::A newer V47 commit exists. Preview not deployed; select the current combined branch head.'
+            exit 1
+          fi
+      - name: Build and validate isolated V47 assets
+        run: |
+          node v47/build-hosting.mjs
+          test -f v47/dist/index.html
+          test -f v47/dist/admin.html
+          test -f v47/dist/school-login.html
+          test -f v47/dist/mobile-module.css
+          test ! -f v47/dist/firestore.rules
+          # Reviewed Save UI is delivered inactive unless the verified school is explicitly enabled.
+          test -f v47/dist/spark-reviewed-class-save.mjs
+          test -f v47/dist/spark-reviewed-save-report.mjs
+          test -f v47/dist/spark-reviewed-save-source.mjs
+          test ! -d v47/dist/experiments
+          node --check v47/dist/spark-reviewed-class-save.mjs
+          node --check v47/dist/spark-reviewed-save-report.mjs
+          node v47/test-spark-reviewed-save-source.mjs
+          node --check v47/school-login.mjs
+          node --check v47/dist/dashboard-console.mjs
+          grep -q 'id="rememberedSchoolId"' v47/dist/index.html
+          grep -q 'id="changeSchool"' v47/dist/index.html
+          grep -q 'smss-v47-remembered-school-id' v47/dist/dashboard-console.mjs
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; const c=JSON.parse(readFileSync("v47/firebase.json","utf8")); if(Object.keys(c).join(",")!=="hosting"||c.hosting.public!=="dist") throw Error("Preview must contain isolated Hosting only");'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install isolated read-only Rules diagnostic dependencies
+        run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Require current deployed V47 Rules before expensive acceptance
+        env:
+          V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          umask 077
+          credential_file="$(mktemp "$RUNNER_TEMP/v47-rules-read.XXXXXX")"
+          trap 'rm -f "$credential_file"' EXIT
+          printf '%s' "$V47_SERVICE_ACCOUNT" > "$credential_file"
+          unset V47_SERVICE_ACCOUNT
+          export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
+          node v47/diagnostics/check-live-access.mjs --rules-only
+          # Reuse the existing scoped diagnostic without a separate dispatch.
+          # No school document, Auth, billing, or publication writes.
+          node v47/diagnostics/check-live-school-release-evidence.mjs --self-test
+          if node v47/diagnostics/check-live-school-release-evidence.mjs; then
+            echo 'Bounded V47 school member/Auth, ECD–12 roster and configured term coverage evidence collected (read only; real sign-in not certified).' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '::warning::School release evidence unavailable; live acceptance remains unverified. Preview validation is separate.'
+            echo 'Bounded school release evidence: BLOCKED. Do not infer production readiness.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Install V47 test dependencies
+        run: npm install --no-package-lock --ignore-scripts
+      - name: Require V47 security checks before preview
+        run: |
+          node v47/test-hosting-bundle.mjs
+          npm run test:v47:syntax
+          npm run test:v47:emulator
+          npm run test:v47:rules-iemis-syntax
+          npm run test:v47:verified-import
+      - name: Test V47 school onboarding and pagination
+        run: node v47/test-school-admin-services.mjs
+      - name: Verify all school roles can view class-wise subjects
+        run: node v47/test-subject-catalog-view.mjs
+      - name: Verify first-release navigation scope and read-only report routes
+        run: |
+          node v47/test-dashboard-access.mjs
+          node v47/test-class-mark-ui.mjs
+          node v47/test-teacher-assigned-class-ui.mjs
+          node v47/test-exam-history.mjs
+          node v47/test-exam-term-service.mjs
+          node v47/test-console-integration.mjs
+          node v47/test-exam-screen-contract.mjs
+          node v47/test-primary-assessment-class-entry.mjs
+          test -f v47/dist/primary-assessment-class-entry.mjs
+          grep -q 'id="teacherMatrixArea"' v47/dist/primary-assessment.html
+          node v47/test-grade-report-browser-ui.mjs
+          node v47/experiments/spark-reviewed-class-save/test-reviewed-save-report.mjs
+          # Browser acceptance below also exercises configured Grade Ledger and Grade Sheet.
+          node v47/test-nepali-feedback.mjs
+          node v47/test-legacy-grade-report-preview.mjs
+          node v47/test-spark-draft-report.mjs
+          node v47/test-school-read-retry.mjs
+          # Same-tab School Profile / Student Record deep-link regression is also covered by Chromium below.
+          # Includes exact Grade IX 2083 configured credit display and nanosecond snapshot checks.
+          node v47/test-iemis-grade-sheet-print-preview.mjs
+          grep -q 'id="sampleTerminal"' v47/dist/grade-sheet.html
+          grep -q 'id="sampleFinal"' v47/dist/grade-sheet.html
+          grep -q 'id="sampleFrame" sandbox="allow-same-origin"' v47/dist/grade-sheet.html
+          grep -q 'SAMPLE DESIGN ONLY' v47/dist/iemis-grade-sheet-print-preview.mjs
+          node v47/test-v46-iemis-rendered-source-parity.mjs
+          node v47/test-iemis-transfer-workbook.mjs
+          grep -q 'smss/incomplete-legacy-grid' v47/dist/verified-legacy-grade-report.mjs
+          grep -q 'smss/incomplete-legacy-grid' v47/dist/nepali-feedback.mjs
+      # Includes configurable component totals and committed marks-only review; IEMIS grading unchanged.
+      - name: Verify school-configured assessment maxima
+        run: |
+          node v47/test-discover-subject-exam-settings.mjs
+          node v47/test-create-settings-ui-wiring.mjs
+          node v47/test-preview-v46-mark-settings-migration.mjs
+          node v47/test-school-member-account-ui.mjs
+          node v47/test-create-subject-exam-settings.mjs
+          node v47/test-school-archive.mjs
+          node v47/test-school-admin-teacher-draft-review.mjs
+          node v47/test-elective-draft-transaction.mjs
+          node v47/test-assigned-legacy-marks.mjs
+          node v47/test-parallel-workspace-loads.mjs
+          node v47/test-attendance-roster-scope.mjs
+          node v47/test-legacy-draft-prefill.mjs
+      - name: Verify approved dashboard analytics and attendance summaries
+        run: |
+          node v47/test-dashboard-stats.mjs
+          node v47/test-dashboard-work-progress.mjs
+      - name: Verify teacher account Excel validation and school isolation
+        run: |
+          node v47/test-teacher-account-excel.mjs
+          node v47/test-teacher-staff-link.mjs
+      - name: Verify teacher question practice duties and export guards
+        run: |
+          node v47/test-question-paper-browser-ui.mjs
+          node v47/test-practice-question-selection.mjs
+          node v47/test-preview-build.mjs
+      - name: Verify V47 Super Admin session security
+        run: node v47/test-super-admin-session-guard.mjs
+      - name: Enforce V47 marks publication safety
+        run: |
+          node v47/test-production-marks-guard.mjs
+          node v47/test-server-github-publication-approval.mjs
+      # Gate subordinate account creation, stale UID clearing and tenant isolation on real browser testing.
+      - name: Install Chromium E2E dependencies
+        run: |
+          npm install --no-package-lock --no-audit --no-fund --no-save firebase@11.10.0 esbuild@0.25.5 playwright@1.52.0
+          npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Check blue Save presentation on every hosted HTML page in isolated Chromium
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readdir,readFile} from 'node:fs/promises';
+          import {chromium} from 'playwright';
+          import {classifySaveLabel} from './v47/save-control-presentation.mjs';
+          const root='v47/dist/';
+          const origin='https://v47-save-test.invalid/';
+          const names=(await readdir(root)).filter(n=>n.endsWith('.html'));
+          names.push(...(await readdir(root+'accounting')).filter(n=>n.endsWith('.html')).map(n=>'accounting/'+n));
+          const module=await readFile(root+'save-control-presentation.mjs','utf8');
+          const browser=await chromium.launch({headless:true});
+          const context=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});
+          let controls=0;
+          try {
+            // Offline, presentation-only check of actual bundled HTML.
+            // No school accounts, Firebase network or application scripts.
+            await context.route('**/*',async route=>{
+              const url=route.request().url();
+              if(url===origin+'save-control-presentation.mjs')return route.fulfill({contentType:'application/javascript',body:module});
+              if(!url.startsWith(origin))return route.abort();
+              const name=url.slice(origin.length);
+              if(!names.includes(name))return route.abort();
+              const html=await readFile(root+name,'utf8');
+              const stripped=html.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi,tag=>/src=["'](?:\.\.\/|\.\/)save-control-presentation\.mjs["']/i.test(tag)?tag:'');
+              return route.fulfill({contentType:'text/html; charset=utf-8',body:stripped});
+            });
+            const page=await context.newPage();
+            for(const name of names){
+              await page.goto(origin+name);
+              await page.locator('#v47-save-control-style').waitFor({state:'attached'});
+              const observed=await page.locator('button,input[type="submit"],input[type="button"],[role="button"]').evaluateAll(els=>els.map(el=>({
+                label:el.getAttribute('aria-label')||((el.tagName==='INPUT'?el.value:el.textContent)||'').trim(),
+                text:(el.tagName==='INPUT'?el.value:el.textContent).trim(),
+                marked:el.hasAttribute('data-v47-save-control'),
+                disabled:el.matches(':disabled')||el.getAttribute('aria-disabled')==='true',
+                background:getComputedStyle(el).backgroundColor
+              })));
+              for(const c of observed){
+                if(classifySaveLabel(c.label).save||classifySaveLabel(c.text).save)assert.ok(c.marked,name+': missed '+c.label);
+                if(c.marked){
+                  controls++;
+                  assert.equal(c.background,c.disabled?'rgb(219, 234, 254)':'rgb(37, 99, 235)',name+': incorrect Save colour '+c.label);
+                }
+              }
+            }
+            for(const width of [320,390,1280]){
+              await page.setViewportSize({width,height:844});
+              await page.evaluate(()=>{
+                const fixture=document.createElement('form');fixture.id='saveFixture';
+                fixture.innerHTML='<button id="testSave">Save Student</button><button id="testDraft" type="button">Save Complete Class Draft (Not Published)</button><button id="testLocked" type="button" disabled>Save/Publish unavailable</button><button id="testDelete" type="button">Delete</button>';
+                document.body.replaceChildren(fixture);
+                fixture.addEventListener('submit',e=>{e.preventDefault();fixture.dataset.saved='yes';});
+              });
+              await page.waitForFunction(()=>document.querySelector('#testSave').textContent==='Save');
+              const save=page.locator('#testSave');
+              assert.equal(await save.getAttribute('aria-label'),'Save Student');
+              assert.equal(await save.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(37, 99, 235)');
+              assert.equal(await page.locator('#testDraft').textContent(),'Save Complete Class Draft (Not Published)');
+              assert.ok(await page.locator('#testLocked').isDisabled());
+              assert.equal(await page.locator('#testDelete').getAttribute('data-v47-save-control'),null);
+              await page.evaluate(()=>document.querySelector('#testSave').click());
+              assert.equal(await page.locator('#saveFixture').getAttribute('data-saved'),'yes');
+            }
+            assert.ok(controls>0,'No actual Save controls tested');
+            console.log('PASS isolated Chromium Save presentation: '+names.length+' hosted pages, '+controls+' static Save controls, dynamic form and 3 viewport sizes');
+          } finally {await context.close();await browser.close();}
+          JS
+      - name: Browser login and eight-viewport compact dashboard acceptance
+        env:
+          GCLOUD_PROJECT: demo-smss-v47-browser
+        run: npx firebase emulators:exec --project demo-smss-v47-browser --config v47/firebase.browser-test.json --only auth,firestore "node v47/browser-e2e/run.mjs"
+      - name: Check V47 deployment credentials
+        env:
+          V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          if [ -z "$V47_SERVICE_ACCOUNT" ]; then
+            echo "::error::Missing FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 repository secret; no deployment attempted."
+            exit 1
+          fi
+          node -e 'let c; try {c=JSON.parse(process.env.V47_SERVICE_ACCOUNT)} catch {throw Error("Invalid V47 credential format")} if(c.type!=="service_account"||c.project_id!=="smss-exam-portal-v47")throw Error("Wrong Firebase credential project; preview refused")'
+      - name: Deploy to V47 preview channel only
+        env:
+          V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          # Preserve exact-current-source deployment guard after browser acceptance.
+          current="$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)"
+          if [ "$current" != "$GITHUB_SHA" ]; then
+            echo '::error::V47 branch advanced during acceptance. No superseded preview deployment attempted.'
+            exit 1
+          fi
+          umask 077
+          credential_file="$(mktemp "$RUNNER_TEMP/v47-credentials.XXXXXX")"
+          trap 'rm -f "$credential_file"' EXIT
+          printf '%s' "$V47_SERVICE_ACCOUNT" > "$credential_file"
+          export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
+          unset V47_SERVICE_ACCOUNT
+          # Fresh read-only deployed fingerprint: do not refresh the preview
+          # if current project Rules differ from the tested repository Rules.
+          node v47/diagnostics/check-live-access.mjs --rules-only
+          npx --yes firebase-tools@14.21.0 hosting:channel:deploy v47-test --project smss-exam-portal-v47 --config v47/firebase.json --expires 7d --non-interactive
+          echo "Reviewed preview source: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo 'Dashboard acceptance: actual iPhone feedback, Verified active students by class chart; V46 screenshot-matched always-open full-width phone menu, two-column illustrated tiles and left desktop/tablet menu; owner-approved light sky-blue sidebar with Royal Blue lettering and section headers with school silhouette, five metric cards including verified Active Classes and retained V47 Subjects, original V46 Quick Menu before metrics and grouped reports, Admin progress notices, daily attendance totals and on-demand assessment record analytics with original V46 vertical blue-gradient charts and scoped historical result summary, desktop/laptop/mobile screenshots. Dashboard aggregates and history-specific tests are mandatory before deployment. Owner iPhone screenshot RGB(97,90,196) Namaste strip and RGB(236,236,248) page background matched; school-specific identity retained; optional migrated raster photo is scoped to the verified school and cleared with mobile navigation on logout. Main menu reuses matching Quick Access SVG artwork. Existing school-session and authorization boundaries retained.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Settings-based report default and variable maxima regression: parent 063e67d, real Chromium run 46337650003 passed; 100 marks and 75 GPA/sheet synthetic combinations passed in 46337649948. This preview reruns the required security, regression and browser checks against its own source. No new school settings or student marks are created.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Owner-approved two First Term Computer Science Settings created in 46340425728 and read-only historical match 46342989750 verified 22 and 28 pupils. Parent 14203b0 browser 46357323402 passed strict historical absence and migrated draft behavior; preview does not create Drafts or publish marks.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Compact V46-style geometry verified at all eight viewports in Chromium run 46367891107 (parent f8490be): desktop 1792x854 and 1170x1280, laptop 1280x800 and 1024x600, tablet 768x1024, phone 390x844 and 320x640, landscape 667x375. No horizontal page overflow; equal card heights and full menu preserved. This deployment requires all browser checks to pass again.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'V46 source dashboard order restored: original 13 Quick Menu topics plus V47 Teacher Draft, original four statistics plus Subjects, paired class and attendance panels, full-width activity/map/result, assessment and retained V47 work panels. Question Paper Builder visibly deferred. Viewer chart uses active-record count-only queries; roster access unchanged. Browser run 46372804549 on parent 8559999 passed all eight viewports and Admin/Teacher/Viewer across two emulator schools. Physical device and full production parity not yet certified.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'V47 preview only; no production Hosting channel, rules, database migration, billing change or V46 deployment.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Acceptance checkpoint: owner-authorized Rules rollout 46263554443 and independent live match 46263861078 verified blob 089874e0e441a5555de2d1142e7a180841faf6d7 at that checkpoint; roster audit 46270841456 verified 192 students and 15 manifests. Preview does not re-activate Rules or roster and is not publication or production release approval.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Configured horizontal Mark Entry and Mark Ledger: parent 152ab5a passed isolated module checks 46384196379 (both language directions, all ledgers, primary derived full marks, 30 subjects x six components, XLSX); this preview reruns security and browser checks. Production publication remains disabled.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Browser assertions now verify horizontal student rows and grouped bilingual headers, exact dynamic values and matching XLSX columns rather than the superseded vertical review layout. Preview remains conditional on all existing acceptance checks.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Parent b402ff6 passed 12 of 13 workflows including browser 46396813135 and Settings explanation tests. This preview additionally requires actual browser assertions for missing and duplicate source Settings with no automatic selection or writes. Production release is still blocked.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Parent 3c21c98 passed real browser 46398516405: successive class Settings batches retain review, protect saved subjects, require explicit selection and revalidation before each create. All existing security and browser gates remain required; preview only.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Parent 73e73fc passed primary Classes 1–5 review Excel tests in 46403646976 and browser 46403646862. This preview requires explicit real browser review table and both XLSX downloads to show the obtained score without adding achievement count, while preserving the stored integrity sum. Existing release gates remain unchanged.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Parent af8cc71 passed actual browser 46410034043 and expanded settings-driven report matrix: 220 class/term/scale combinations, 165 GPA/Sheet combinations and 30 primary bilingual cases. This preview repeats report and security tests; no fixed exam maxima or production release authorization. Owner-approved 68 Settings already created and independently checked in 46409385300; one-time workflow retired.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Primary Settings calculator: explicit bilingual count input, count × 4, no save on calculate, term reset, and existing browser and security acceptance required.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Same-page Teacher Draft -> Admin Draft -> explicit private review: current saved matching revision, no official publication, existing synthetic browser and security gates required.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Parent 6b18b27 actual Chromium 46555648052 passed incomplete active Settings refusal for both Draft and committed Grade Ledger/Sheet, cleared stale GPA, and disabled Excel/Print; marks-only configured subset remains supported. This preview reruns all existing security and browser gates. No production publication.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Read-only Hosting metadata diagnostic 46559943204 verified project, site and existing preview channel HTTP 200. One fresh preview deployment attempt after the earlier CLI failure; metadata access is not proof of write permission. Do not retry repeatedly or change IAM/billing if this fails.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Parent 827aa40 Browser 46563066879 passed simultaneous Teacher Draft revision and exact Admin Draft snapshot change refusal within the private review transaction, including cancel, confirm, repeat, unchanged official pointer and incomplete Settings grade refusal. Refresh isolated preview after passing current-head security and browser gates; no official publication.' >> "$GITHUB_STEP_SUMMARY"
+
+          echo 'Parent 211c11d: Chromium run 47542259139 passed nested Exam same-tab transitions, hidden duplicate standalone heading and direct mobile Student Information switching in both emulator schools. Refresh only the isolated preview after current-source tests pass.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Parent 2b5e391: browser run 47596541716 verified Reports auto-connect and same-dashboard navigation in both emulator schools; concurrent authorization reads retain both checks. Actual mobile network latency remains unverified.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Parent 2f3999e: two-school Chromium run 47608456681 proved synchronous native Reports rendering, no iframe or standalone page request, fresh scoped controls and Home disposal; report integration and security suites passed. Production remains gated; other menu routes are not yet native.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Parent fdcb328: Chromium run 47611883669 passed native School Profile and Student Information in two schools, mobile navigation, fresh standalone login and Student edit, stale editor denial, Viewer read-only and foreign school isolation. Production remains gated.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Parent cd3e888: Chromium run 47614525456 passed native Admin and Teacher Marks Entry with raw save disabled and verified duty scope. Prior native Reports, School Profile, Students and standalone regression coverage passed. Production remains gated.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Parent c45f1f5: Chromium 47618024235 passed native Staff management, four ledgers and Grade Sheet, Subject Management and Student Subject Assignment, Attendance, Exams, Marks Entry and Reports with synthetic school/role boundaries. Production remains gated.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Current-source preview refresh additionally requires the live Rules fingerprint match. Production release gate remains blocked; preview is not an operational cutover or official publication.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify exact deployed preview login over HTTPS
+        run: |
+          set -euo pipefail
+          # Verified existing preview channel URL; never deploy to or mutate live.
+          URL='https://smss-exam-portal-v47--v47-test-mkxgy83q.web.app/'
+          # A successful release may take a short time to reach all Hosting edges.
+          # Retry only the anonymous HTTPS read, never the deployment or data writes.
+          ready=false
+          for attempt in $(seq 1 8); do
+            if curl -fsSL --proto '=https' --max-time 20 -H 'Cache-Control: no-cache' "${URL}?build=${GITHUB_SHA}&probe=${attempt}" -o "$RUNNER_TEMP/v47-preview-login.html" &&
+              grep -Fq ">Build ${GITHUB_SHA:0:7}</small>" "$RUNNER_TEMP/v47-preview-login.html"; then
+              ready=true
+              break
+            fi
+            if [ "$attempt" -lt 8 ]; then sleep 5; fi
+          done
+          test "$ready" = true || { echo '::error::Exact deployed build did not become visible within bounded HTTPS verification'; exit 1; }
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          html=(Path(os.environ['RUNNER_TEMP'])/'v47-preview-login.html').read_text()
+          revision=os.environ['GITHUB_SHA'][:7]
+          for marker in ('SMSS Exam Portal','School IEMIS ID','Email Address','id="dashboardLoginForm"','>Build '+revision+'</small>'):
+              assert marker in html, 'Deployed preview missing expected login/build marker: '+marker
+          for menu in ('id="salaryMenu"','id="accountingMenu"','id="sidebarMarksEntry"','href="./school-archive.html"'):
+              assert menu in html, 'Deployed unified preview missing menu: '+menu
+          assert html.count('href="./accounting/') == 44, 'Expected 44 approved finance menu routes'
+          assert html.count('href="./accounting/salary-setup-preview.html#') == 13, 'Expected 13 direct Salary routes'
+          assert html.count('href="./accounting/dashboard-preview.html#') == 31, 'Expected 31 Accounting routes'
+          assert 'href="./accounting/salary-setup-preview.html#reference-dashboard"' not in html
+          assert 'href="./accounting/salary-setup-preview.html#reference-school"' not in html
+          salary_menu=html.split('id="salaryMenu"',1)[1].split('id="accountingMenu"',1)[0]
+          assert '<details class="salary-subgroup"' not in salary_menu, 'Salary menu must be flat'
+          print('PASS actual preview HTTPS login and exact build '+revision)
+          PY
+          # Verify the same-page workspace HTML and exact deployed presentation source.
+          grep -Fq 'id="moduleWorkspaceMenu"' "$RUNNER_TEMP/v47-preview-login.html"
+          for asset in dashboard-console.mjs dashboard-layout.css school-paths.mjs school-settings-console.mjs students-console.mjs staff-console.mjs subjects-console.mjs exams-console.mjs assignments-console.mjs records-console.mjs teacher-assigned-class-console.mjs question-paper-console.mjs school-archive-console.mjs; do
+            matched=false
+            for attempt in $(seq 1 4); do
+              if curl -fsSL --proto '=https' --max-time 20 -H 'Cache-Control: no-cache' "${URL}${asset}?build=${GITHUB_SHA}&probe=${attempt}" -o "$RUNNER_TEMP/$asset" &&
+                cmp -s "v47/dist/$asset" "$RUNNER_TEMP/$asset"; then
+                matched=true
+                break
+              fi
+              if [ "$attempt" -lt 4 ]; then sleep 3; fi
+            done
+            test "$matched" = true || { echo "::error::Exact hosted asset mismatch: $asset"; exit 1; }
+          done
+          echo 'Exact same-page workspace assets verified over HTTPS.' >> "$GITHUB_STEP_SUMMARY"
+          # Verify the shared Save module is referenced by the deployed pages.
+          for page in index.html students.html attendance.html marks-entry.html primary-assessment.html accounting/salary-setup-preview.html accounting/dashboard-preview.html; do
+            curl -fsSL --proto '=https' --max-time 20 "$URL$page" -o "$RUNNER_TEMP/save-page.html"
+            grep -Fq 'save-control-presentation.mjs"></script>' "$RUNNER_TEMP/save-page.html"
+          done
+          # Verify the actual hosted historical reader, not just the login build label.
+          for asset in reviewed-class5-historical-label.mjs legacy-grade-report-preview.mjs assigned-legacy-marks.mjs iemis-record-compatibility.mjs save-control-presentation.mjs native-marks-entry-view.mjs v46-grid-workspace.mjs configured-v46-entry-grid.mjs iemis-entry.js spark-reviewed-class-save.mjs spark-reviewed-save-report.mjs spark-reviewed-save-source.mjs; do
+            test -f "v47/dist/$asset"
+            matched=false
+            for attempt in $(seq 1 4); do
+              if curl -fsSL --proto '=https' --max-time 20 -H 'Cache-Control: no-cache' "${URL}${asset}?build=${GITHUB_SHA}&probe=${attempt}" -o "$RUNNER_TEMP/$asset" &&
+                cmp -s "v47/dist/$asset" "$RUNNER_TEMP/$asset"; then
+                matched=true
+                break
+              fi
+              if [ "$attempt" -lt 4 ]; then sleep 3; fi
+            done
+            test "$matched" = true || { echo "::error::Exact hosted asset mismatch: $asset"; exit 1; }
+          done
+          echo 'Exact historical marks readers and shared Save presentation asset verified over HTTPS; source catch-up 47503441071 confirmed 445/445 marks. No official publication authorized.' >> "$GITHUB_STEP_SUMMARY"
+          echo "Verified actual preview login and exact build: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "Acceptance preview: $URL" >> "$GITHUB_STEP_SUMMARY"
+          status="$(curl -sSL --proto '=https' --max-time 20 -o /dev/null -w '%{http_code}' https://smss-exam-portal-v47.web.app/ || true)"
+          echo "Production URL HTTP status (read only; not release approval): $status" >> "$GITHUB_STEP_SUMMARY"
+          echo "Production URL HTTP status: $status"
+
+# 2026-12-02 cutover preflight: refresh independent evidence after verified academic catch-up (426 marks, 19 attendance, 600 source CDC). No production deployment or data writes.
+
+# Temporary V46 maintenance authorized 2026-12-02; refresh preview at this exact branch head. No production V47 release.
+
+# 2026-12-02: refresh after source freeze and show checked-out build revision on the actual preview UI. Existing rules, emulator and stale-head checks remain mandatory.
+
+# 2026-12-02 actual owner iPhone Admin login succeeded; 192 students, 25 staff, 74 subjects, 10 active classes and 603 saved CDC observations shown. Refresh only after current-source mixed daily attendance, separate leave, empty historical result and icon browser checks pass. No production or official result authorization.
+
+# Owner phone feedback: primary Teacher Marks Entry shortcut opens assigned-class Draft workspace after verified role check; First Term is the default. Refresh current head only, with all prior gates intact.
+
+# Current source: automatically choose first active assigned class and read verified term subjects after teacher sign-in; single configured subject preselected; no automatic marks save. All preview gates remain mandatory.
+
+# 2026-12-03: prior preview 46926981660 passed at 5f72419; separate security run 46949084828 passed after First Term selector assertion correction. Refresh with shared-session Manage Exam read access and Admin-only create; require all existing gates plus explicit exam/teacher UI and term tests. Preview only, no production or database changes.
+
+# 2026-12-03: 72faf01382feac9d006ca8df8efc503076793621 passed all 12 non-release workflows, including browser run 46952626078 (School Admin, Teacher, Viewer Manage Exam read scope and Admin-only create across two synthetic schools), isolated unit/security 46952626003 and full-v47 job 143717951436. Feature-parity and release-readiness remain blocked. Refresh isolated preview only after exact-current-source checks; no production cutover or database writes.
+
+# 2026-12-03 owner requests V46 login size and dashboard layout parity. Source-derived compact one-card login and quick-menu geometry; retain IEMIS school selection, preview notices, all security and browser checks. Preview only; no production or data mutation.
+
+# Owner requested integrated bilingual login branding covering school administration, exams, accounting and salary. Accounting and salary remain separately developed; existing access and preview safeguards unchanged.
+
+# V46 login parity follow-up: restored exact developer/social footer, V47-only explicit password reset, protected online result notice and previous verified school label. Require existing full browser and security checks; preview only.
+
+# Mobile comfort follow-up: 44px touch targets, 16px input text, restored login panels, and independently scrollable tables in daily work modules. Verify all existing browser/security gates before preview refresh.
+
+# Teacher workflow: automatically revalidate configured assigned subjects on class/term change, preserve explicit draft validation and saving. Existing isolated browser and security checks must pass before preview refresh.
+
+# Teacher duty-only menus and class selectors: fail closed without verified current assignments; retain existing write-denial and assignment security rules. Browser acceptance required before preview refresh.
+
+# Empty-duty account acceptance: show an explanatory notice without granting any module; verify new subject-only assignment after activation.
+
+# Verify direct Attendance URL duty requirement, assigned class filtering and server-side duty recheck after revocation before preview refresh.
+
+# Retest direct attendance denial with exact Nepali feedback mapping; retain duty checks and all existing security gates.
+
+# Primary assessment teacher grade filter: direct no-duty rejection and refreshed synthetic class assignments; retain all existing release safeguards.
+
+# Grade report shared-session fix: require dashboard-authenticated direct and linked Grade Ledger routes to restore only the reverified school; no repeated password. Retain all existing preview, role, export and report completeness gates.
+
+# IEMIS 2083 real screen inspection: Grade Sheet design unchanged. Verify actual existing importer parser/planner with V47 dedicated two-sheet Excel and retain all prior gates. No IEMIS or Firebase marks writes.
+
+# Owner priority: V47 portal release first. Recheck isolated portal preview after restoring shared V46 importer paths.
+
+# Validate current dashboard release notice and configured Mark Entry Ledger identity alignment, V47 preview only.
+
+# Preserve the existing shared-session help contract while clarifying ledger navigation.
+
+# Validate explicit historical report selection and authenticated dashboard build display; preview only.
+
+# Preserve compact header at 1024px while displaying the deployed build in the authenticated version chip.
+
+# 2026-12-03 final cutover: refresh existing read-only configuration/entry evidence and tested preview; no Settings activation, real marks publication, production release or new billing.
+
+# Retest exact source after adding the gated manual Hosting candidate; preview only.
+
+# 2026-12-03: refresh exact branch preview for final real-school role acceptance after owner-local verified 5050-document recovery, rekey and 40-account Auth recovery-material audit. Existing security, live Rules and exact HTTPS checks unchanged. No production or publication activation.
+
+# 2026-12-04: promote unified source 6d26e5d56471fa290e73070d6b6f5068837b5260 after exact-commit successful test 47307771397, including accounting, salary, isolated finance transactions and full academic Chromium eight-viewport acceptance. Preview Hosting only; no production finance activation or official marks publication. Require existing live Rules fingerprint and HTTPS exact build checks; verify both finance menus and all 46 routes in deployed HTML.
+
+# 2026-12-04: exact isolated candidate 65f2ff1 passed full combined run 47309716922, including V46 preservation, salary proposal and backup, 474 finance Chromium assertions and eight viewport academic tests. Refresh only the isolated V47 preview with all existing release and Rules protections. No real finance posting, production cutover or marks publication.
+# Refresh isolated preview after verified persistent workspace acceptance 47320965391; no production deployment.
+# Refresh isolated preview after quiet module login acceptance 47323388741; no production deployment.
+# Refresh isolated preview after verified integrated flat Salary navigation 47329739614; no production deployment.
+# Refresh preview after question-resource workspace browser proof 47336447715; preserve concurrent finance development and official builder lock.
+ 
+# 2026-12-05: refresh isolated preview for term scope reset and shared Admin UI integration.
+# Prior exact source c888e81011de4535aeff9336e424aa346fcba93b: browser 47373185101 PASS, 12/13 workflows PASS; Full Verification blocked.
+# Latest live read-only 47370249394 verified all 16 active school members including two restored Viewers; do not reapply activation.
+# Require fresh current-head browser and Rules verification before preview, not production.
+
+# 2026-12-05: closed pilot 47468266660 and separate approved Rules activation 47468694174 / 145511736154 completed. Exact live and candidate Rules blob 69f20aff0abae49a3aee137bd9b758122733c3d8 matched. Refresh isolated preview for latest combined source only; repeat exact live Rules check before deploying. No production, Rules or marks activation by this workflow.
+
+# 2026-12-05: exact main CI registration file 73d6c8480d510871fcecf845d4e91c8d62a845fe synchronized to V47 to resolve preservation comparison failure in 47469051660. Main and V46 app source are untouched; all current-source preview gates remain required.
+
+# 2026-12-05: refresh candidate after direct academic navigation regression 47474372050 passed. School selection hint is read only via a shared helper; existing static storage restrictions and membership checks retained. Isolated preview only.
+
+# 2026-12-05: refresh isolated preview for explicit historical report source persistence and visible read-only load guidance. No data source merging or publication permissions changed.
+
+# Dec 5: partial historical Mark Ledger review module test passed in 47483653768; require real browser tenant/role and clear-on-filter assertions before refreshed isolated preview. No production deployment.
+
+# Dec 5 owner confirms parallel Accounting changes paused. Combined parent 6e75d1ee5a5b1dd09225cdb39c3da6376fe5338f: 13/14 workflows pass; browser 47484805242 confirms two-school role isolation, session reuse and historical marks-only review. Refresh isolated preview with existing exact-head and live Rules gates; no production or data change.
+
+# 2026-12-05: combined dd32bdf Chromium 47530289518 passed same-dashboard automatic sizing, mobile Menu and tenant/session isolation for two synthetic schools. Refresh isolated preview with current-head, live Rules and full browser checks unchanged. Production release remains blocked.
+
+# Dec 5: 47531816945 passed Chromium and deployed preview, but immediate edge read returned a stale build. Independent anonymous HTTPS read later verified ac1f8ac and Menu. Bound read retries and retain exact build/byte checks; no weakening of release gates.
+
+# Dec 6: refresh after merged original IEMIS grid PR #199; verify all four grid assets byte-for-byte after existing browser and live Rules gates. Isolated preview only.
+
+# Dec 6: refresh exact isolated preview after direct Mark Entry grid acceptance 47663786148. Existing Rules/browser/HTTPS gates retained; no production.
+
+# Dec 6: deploy the consolidated V46 calculation imports to isolated preview; existing browser, exact-byte HTTPS and Rules checks retained.
+
+# Dec 7: refresh isolated V47 preview after verified PRs 207–209. Require the new performance and attendance scope regression tests plus all existing preview gates; no production or real-data changes.
+
+# 2026-12-07: owner-requested isolated preview refresh after verified attendance Direct Sync PR #212.
+# Exact reviewed candidate fb9def4 passed 6/6 CI, including Chromium 47768747560.
+# Keep all preview guards; no production deployment, real data writes or marks publication.
+
+# 2026-12-07: isolated preview refresh after verified Class 5 Final Direct Sync PR #213.
+# All five exact-head checks passed; unchanged preview safeguards, no production release or live marks publication.
+
+# 2026-12-07: owner-requested isolated preview refresh after verified publication budget and protected baseline PRs #215–216.
+# Preview only; existing deployment and acceptance guards unchanged.
+
+# 2026-12-07: refresh isolated preview for verified historical entry-ledger inventory PR #217.
+# Preview only; no production or data changes.
+
+# 2026-12-07: refresh isolated preview for verified native dashboard ledger parity PR #218.
+# Preview only; no production release or data changes.
+
+# 2026-12-07: refresh isolated preview for verified saved-subject private review PR #219.
+# Preview only; no production release, live review invocation or data changes.
+
+# Preview refresh: verified class-wise subject settings and numeric draft review, 2026-12-07 (b63397b).
+
+# Preview refresh: NEB Grade 11/12 optional annual Settings reference, verified PR #222 (59058a9), 2026-12-07.
+
+# Preview refresh: verified NEB Admin student assignment inventory (#224), 2026-12-07 (2ff8a18).
+
+# Preview refresh: verified NEB Final private ledger and student review (#225), 2026-12-07 (0b6f34e).
+
+# Preview refresh: verified NEB 1st–3rd term review (#226), 2026-12-07 (1a38645).
+
+# Preview refresh: verified NEB incomplete Draft inventory and independent credit review (#227), 2026-12-07 (7299da0).
+
+# Preview refresh: verified NEB subject-specific private Admin/Teacher drafts (#228), 2026-12-07 (d3b1392).
+
+# 2026-12-09: owner-approved PR #273 (44c9c6f; eight exact-head CI checks passed) merged as 6451e67. Refresh isolated v47-test preview only; all existing Rules, browser, stale-head, and HTTPS checks remain unchanged. No production deployment, billing, data writes, or release authorization.
+
+# 2026-12-09: owner-approved PR #275 (6a4a87c, six exact-head CI checks passed) merged as bf27be6. Refresh isolated preview only for verified academic bookmark and term-default improvements; existing security, browser, exact-hosted-build and live Rules checks remain unchanged. No production deployment, data writes, billing changes or official marks publication.
+
+# 2026-12-09: owner-approved PR #277 (a0e3447, six exact-head checks passed) merged as 1390990. Refresh isolated preview only; keep all existing Rules, security, browser and exact-hosted-build checks. No production or school data changes.
+
+# 2026-12-09: owner-approved PR #278 (ad9f73f, six exact-head checks passed) merged as 4d122b9. Refresh isolated preview only for verified partial historical Mark Ledger display. Preserve all existing Rules, security, browser and exact-hosted-build checks; no production deployment, data writes, billing changes or official marks publication.
+
+# 2026-12-09: owner-approved PR #281 (4a5773d; five exact-head CI checks passed) merged as 4ba6560. Refresh isolated V47 test preview only. Keep exact-head, live Rules, browser and HTTPS gates. No billing, data, production or V46 change.
+
+# 2026-12-09: owner-approved PR #282 (f084cd4; five exact-head CI checks passed) merged as 5ef8c4e. Refresh isolated V47 test preview only after all existing exact-head, live Rules, browser and HTTPS gates pass. No data writes, billing, production or V46 change.
+
+# 2026-12-09: owner-approved PR #283 (71e2c19; six exact-head CI checks passed, including Chromium session recovery) merged as 7b41d55. Refresh isolated V47 test preview only after existing exact-head, live Rules, browser and HTTPS checks. No data writes, billing, production or V46 change.
+
+# 2026-12-09: exact protected main baseline PR #284 (9b79732) merged 3841044; all six merge checks passed. Required exact-head preview for production preflight only, preserving every existing check. No V46 deployment, data writes, billing, APK distribution or production release.
+
+# Owner-approved PR #287: exact-head isolated preview validation for the Admin-only read-only System Test.
+
+# Owner-approved PR #289: exact-head Preview after protected workflow baseline alignment; no runtime changes.
+
+# 2026-12-11: owner-approved PR #342 (b28bf52; 8/8 exact-head checks including Chromium) merged as 7010dbd. Request isolated v47-test preview refresh only; all existing exact-head, Rules, Chromium, security and HTTPS gates unchanged. No V46, billing, data writes or production deployment.
+
+# 2026-12-11: owner-approved PR #344 (cb3cee3; 7/7 exact-head checks including Chromium, 322/322 offline suites) merged as b7b948a. Refresh isolated v47-test preview only; all existing exact-head, Rules, Chromium, security and HTTPS checks unchanged. No V46, data writes, billing, finance or production deployment.
+
+# 2026-12-11: owner-approved PR #346 (85fd5f2, all 7 checks passed including isolated publication emulator and 322 offline suites) merged as b00768b. Refresh isolated v47-test Preview only; no safety gate, production, Rules, billing, live publication, academic data, V46 or finance changes.
+
+# 2026-12-11: owner-approved PR #347 (e2e92db, eight checks passed, 322 offline suites and isolated browser geometry/class tables) merged as d05d187. Refresh isolated v47-test Preview only. No changes to Rules, production, publication, billing, school data, V46 or finance.
+
+# 2026-12-11: owner-approved PR #349 preview-only deployment refresh.
+
+# 2026-12-11: owner-approved PR #350 preview-only deployment refresh.
+
+# 2026-12-11: owner-approved PR #351 compact V46-style academic presentation; isolated preview refresh only.
+
+# 2026-12-12: owner-approved PR #386 (bd85efa; 8/8 exact-head CI workflows passed) merged as b7e0f92. Refresh isolated v47-test Preview only; retain all existing exact-head, live Rules, browser, security and HTTPS checks. No Production, V46, billing, migration, live marks, school data or Accounting/Salary changes.
+
+# 2026-12-12: owner-approved PR #387 (fe2c280; 6/6 exact-head CI workflows and 324/324 offline suites passed) merged as 4aafe48. Refresh isolated v47-test Preview only for English/Roman subject-name input validation. Preserve all exact-head, live Rules, browser, security and HTTPS gates; no Production, V46, billing, migration, live marks, school data or Accounting/Salary changes.
+
+# V47 isolated preview for merged #388–390. Preserve all release gates and existing live Rules.
+# Preview only after #392 paired fields fix. Preserve all browser and live Rules checks.
+# Preview refresh after #393. Check the build-bound UI using existing verification gates.
+
+# 2026-12-12: owner-approved PR #394 (f1dd62e; six exact-head CI checks passed) merged as 617d9f7. Refresh isolated Preview with registered-subject picker and missing settings labels, plus merged read-only Online Result preparation. Preserve all existing safeguards; no production, V46, migration, billing, real marks, or Accounting/Salary changes.
+
+# Owner-approved PR 395: run existing gated V47 preview-only deployment for verified report session repair; no production release.
+
+# Owner-approved PR 396: run existing gated V47 preview-only deployment for class-scoped report exam selection; no production release.
+
+# Refresh isolated preview after #397 with explicit class and exam acceptance.
+
+# Refresh isolated preview after #398 with read-only absence status.
+
+# Refresh isolated preview after #399 with explicit NEB term navigation.
+
+# Owner-approved PR 400: refresh isolated preview for V46 primary subject recognition; no production release.
+
+# 2026-12-13: owner-approved PR #408; integrated browser 49059371688 and Rules-only activation 49061586044 passed. Refresh isolated v47-test Preview with existing gates; no production release, migration, Rules, billing, academic or V46 changes.
+
+# 2026-12-13: Refresh isolated Preview for merged aeaa6402 (PR 444, 14/14 PR checks).
+# Read-only live verification 49098119601 confirms exact canonical Rules blob
+# 7233b17c6848e1623597db554a811f472835df99 and both schools opted out.
+# Include PRs 441-443 marks replacement and bounded/unchanged Draft Save.
+# Keep all current head, live Rules, Chromium and hosted byte checks intact.
+# No Production, APK, Rules writes, school opt-in, migration or publication.
+
+# Refresh isolated Preview after PR 446 Staff/Profile no-change Save regression 49098476120 passed; previous preview 49099179700 passed exact HTTPS verification. No gate changes.
+
+# Exact same-head Preview for first-stage daily-work Hosting evidence.

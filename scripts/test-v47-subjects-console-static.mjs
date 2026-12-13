@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+const html=readFileSync('v47/subjects.html','utf8'),js=readFileSync('v47/subjects-console.mjs','utf8'),shared=readFileSync('v47/school-firebase-client.mjs','utf8');
+for(const id of ['connect','schoolId','email','password','login','logout','work','heading','subjectId','subjectName','schoolClass','creditHour','theoryFullMarks','practicalFullMarks','save','message'])assert.ok(html.includes('id="'+id+'"'),'Missing '+id);
+for(const term of ['connectSchoolFirebase','createSchoolSubject','verifySchoolSession','school.data().active','school_admin','attempt!==epoch','authSdk.onAuthStateChanged','currentActor','currentSchool','session.role','textContent'])assert.ok(js.includes(term),'Missing '+term);
+assert.match(shared,/smss-exam-portal-v47/,'Shared Firebase must point to isolated V47 project');
+assert.match(shared,/browserSessionPersistence/,'Auth should use shared browser session persistence');
+assert.match(js,/auth.currentUser\?\.uid!==currentActor.uid/,'Confirm same Admin before write');
+assert.match(js,/actor!==currentActor\|\|schoolId!==currentSchool/,'Reject school or Admin switch during Save');
+assert.doesNotMatch(js,/localStorage|sessionStorage|innerHTML|eval\(/);
+assert.match(js,/function showSubjectList\(\)\{\s*\$\('catalogWork'\)\.hidden=!actor;\$\('work'\)\.hidden=true/);
+assert.match(js,/function showSubjectForm\(\)\{\s*if\(!canEdit\(\)\|\|busy\)return/);
+assert.match(js,/\$\('catalogWork'\)\.hidden=true;\$\('work'\)\.hidden=false/);
+assert.match(js,/addSubject\.hidden=!canEdit\(\)/);
+assert.match(js,/resetEdit\(\);showSubjectList\(\)/);
+assert.match(js,/repairDisclosure\.hidden=!canEdit\(\)/);
+console.log('V47 class-wise subject list, isolated Add/Edit forms and current Admin guards');

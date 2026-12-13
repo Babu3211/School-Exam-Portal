@@ -1,0 +1,77 @@
+name: V47 Android candidate (no release)
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/v47-android-build-candidate]
+    paths:
+      - '.github/workflows/v47-android-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/fix/v47-android-build-candidate' || github.ref == 'refs/heads/smss-v47-multischool-work'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare candidate in temporary wrapper only
+        run: |
+          cp -a android-app "$RUNNER_TEMP/v47-android"
+          cd "$RUNNER_TEMP/v47-android"
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import assert from 'node:assert/strict';
+          const file='capacitor.config.json';
+          const config=JSON.parse(readFileSync(file,'utf8'));
+          assert.equal(config.appId,'com.smss.examportal');
+          assert.equal(config.appName,'SMSS Exam Portal');
+          const url='https://smss-exam-portal-v47.web.app/';
+          config.server={...config.server,url,cleartext:false};
+          writeFileSync(file,JSON.stringify(config,null,2));
+          const fallback='www/index.html';
+          const old=readFileSync(fallback,'utf8');
+          assert.ok(old.includes('https://exam-portal-smss-95016.web.app/'));
+          writeFileSync(fallback,old.replaceAll('https://exam-portal-smss-95016.web.app/',url));
+          JS
+      - name: Install SDK platform
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build debug candidate only
+        run: |
+          cd "$RUNNER_TEMP/v47-android"
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+          node scripts/patch-relaunch-recovery.mjs
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/SMSS-V47-TEST-ONLY.apk"
+      - name: Verify APK destination and unchanged tracked files
+        run: |
+          unzip -p "$RUNNER_TEMP/SMSS-V47-TEST-ONLY.apk" assets/capacitor.config.json > "$RUNNER_TEMP/v47-apk-config.json"
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import assert from 'node:assert/strict';
+          const c=JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/v47-apk-config.json','utf8'));
+          assert.equal(c.appId,'com.smss.examportal');
+          assert.equal(c.server.url,'https://smss-exam-portal-v47.web.app/');
+          assert.equal(c.server.cleartext,false);
+          JS
+          git diff --exit-code
+      - name: Upload private workflow test artifact (not a signed upgrade)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMSS-V47-TEST-ONLY
+          path: ${{ runner.temp }}/SMSS-V47-TEST-ONLY.apk
+          retention-days: 7
+          if-no-files-found: error
