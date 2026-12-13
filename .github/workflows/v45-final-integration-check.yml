@@ -81,6 +81,14 @@ jobs:
             assert subprocess.run(['git','cat-file','-e','origin/main:'+stub],capture_output=True).returncode!=0, 'Registration must add a new workflow'
             assert subprocess.check_output(['git','rev-parse','HEAD:'+stub],text=True).strip()=='3b70ef4dbcbbdd8438584f574b97a81b7d1f7ecc', 'Reviewed inert academic maintenance stub changed'
             allowed=expected
+          # Exact V47 reviewed Save workflow registration; no runtime on main.
+          if os.environ.get('GITHUB_HEAD_REF')=='chore/register-v47-reviewed-save-workflow':
+            stub='.github/workflows/v47-reviewed-save-rules-activation.yml'
+            expected={stub,'.github/workflows/v45-final-integration-check.yml'}
+            assert changed==expected, 'Reviewed Save registration must change only the exact inert stub and this scope check'
+            assert subprocess.run(['git','cat-file','-e','origin/main:'+stub],capture_output=True).returncode!=0, 'Registration must add a new workflow'
+            assert subprocess.check_output(['git','rev-parse','HEAD:'+stub],text=True).strip()=='b4d865d4a98ae383750a826aad3167d6b7e57b6a', 'Reviewed inert Save stub changed'
+            allowed=expected
           # Excel transfer introduces an isolated IEMIS extension and its regressions.
           if os.environ.get('GITHUB_HEAD_REF')=='feat/iemis-exam-importer':
             allowed.update({'iemis-transfer-export.js', 'package.json', 'sw.js',
