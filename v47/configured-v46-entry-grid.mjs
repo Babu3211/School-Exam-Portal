@@ -1,6 +1,7 @@
 // Original V46 IEMIS grid with V47 school-configured maxima and full-subject
 // private Draft transactions. Never writes official marks or changes V46.
 import {IemisEntryGrid,iemisEntryValues} from './iemis-entry.js';
+import {achievementLabel} from './teacher-mark-display.mjs';
 import {iemisComponentKey,iemisSubjectKey} from './iemis-ledger.js';
 import {validateConfiguredMarkComponents,inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 export const gridTerms=Object.freeze({'1st':'first','2nd':'second','3rd':'third',final:'annual'});
@@ -12,7 +13,7 @@ export function configuredGridSchema({schoolId,classId,examId,subjectId,settings
  for(const c of components){const key=iemisComponentKey(c.name);if(!keys.includes(key)||map.has(key))throw Error('Use subject-specific entry for custom assessment');map.set(key,c);}
  if(map.size!==keys.length)throw Error('Use subject-specific entry for custom assessment');
  if(primary&&(!Number.isSafeInteger(map.get('count').fullMarks)||map.get('obtained').fullMarks!==map.get('count').fullMarks*4))throw Error('Invalid primary Settings');
- const schema=keys.map(key=>{const c=map.get(key);return {key,name:c.name,max:c.fullMarks,label:c.name+' ('+c.fullMarks+')',storageKey:c.key}});
+ const schema=keys.map(key=>{const c=map.get(key);return {key,name:c.name,max:c.fullMarks,label:achievementLabel(c.name)??(c.name+' ('+c.fullMarks+')'),storageKey:c.key}});
  if(primary)schema.splice(1,0,{key:'full',name:'Full Marks',label:'Full Marks',readonly:true});
  return schema;
 }
