@@ -8,7 +8,7 @@ const mark={format:'smss-v47-teacher-class-draft-v1',state:'draft',schoolId,clas
 const member={schoolId,uid,role:'school_admin',active:true};
 const docs=new Map([[root,{id:schoolId,active:true}],[root+'/members/'+uid,member],[root+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/5_math_1st',mark]]);
 let readCount=0;
-const firestore={doc:path=>({path}),runTransaction:async(fn,options)=>{assert.equal(options.readOnly,true);return fn({get:async ref=>{readCount++;return {ref,exists:docs.has(ref.path),data:()=>docs.get(ref.path)}}})}};
+const firestore={doc:path=>({path}),collection:()=>{throw Error('Unexpected collection read in historical endpoint')},runTransaction:async(fn,options)=>{assert.equal(options.readOnly,true);return fn({get:async ref=>{readCount++;return {ref,exists:docs.has(ref.path),data:()=>docs.get(ref.path)}}})}};
 const auth={verifyIdToken:async(token,revoked)=>{assert.equal(revoked,true);if(token!=='valid')throw Error('Invalid token');return {uid}}};
 async function run(enabled,fn){const server=createV47ApiServer({auth,firestore,departedWorkEnabled:enabled});server.listen(0,'127.0.0.1');await once(server,'listening');try{await fn('http://127.0.0.1:'+server.address().port)}finally{server.close();await once(server,'close')}}
 const path='/api/v47/teachers/departed-work',headers={authorization:'Bearer valid','content-type':'application/json'};
