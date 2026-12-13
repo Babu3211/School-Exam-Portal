@@ -8,15 +8,18 @@ export function arrangeTeacherMarksWorkspace(root){
  const filters=doc.createElement('div');filters.className='teacher-filters';work.prepend(filters);
  for(const id of ['classId','draftTerm','subjectId'])filters.append($(id).closest('label'));
  const roster=$('students').closest('.mobile-table-scroll');
- work.append(details('More options',[$('loadAssignments'),$('load'),$('loadAttendance'),$('count'),roster]));
- const historical=$('loadLegacyMarks').closest('section');
- const history=details('Saved V46 Marks (Read-only)',[historical]);area.append(history);
+ // Keep controller compatibility nodes inert; Attendance has its own workspace.
+ // Existing migrated-mark prefill remains active in the controller.
+ work.append($('loadAssignments'));
+ const compatibility=doc.createElement('div');compatibility.hidden=true;compatibility.inert=true;compatibility.setAttribute('aria-hidden','true');
+ compatibility.append($('load'),$('loadAttendance'),$('count'),roster,$('loadLegacyMarks').closest('section'));
+ work.append(compatibility);
  const excelHelp=$('teacherExcelSample').previousElementSibling;
  const tools=details('Excel Import / Export',[...(excelHelp?.tagName==='P'?[excelHelp]:[]),$('teacherExcelSample'),$('teacherExcelFile').closest('label'),$('teacherExcelImport')]);area.append(tools);
  const grid=$('teacherDraftRows').closest('.teacher-table-scroll');
  const actions=doc.createElement('div');actions.className='teacher-actions';grid.after(actions);actions.append($('inspectTeacherDraft'),$('saveTeacherDraft'));actions.after($('teacherDraftStatus'));
  $('loadTeacherDraft').textContent='Show Students';
- $('loadAssignments').textContent='Refresh Subjects';
+ $('loadAssignments').textContent='Refresh';$('loadAssignments').title='Refresh assigned subjects';
  $('inspectTeacherDraft').textContent='Check All Marks';
  $('saveTeacherDraft').textContent='Save';$('saveTeacherDraft').title='Save complete assigned subject draft (not published)';
  area.querySelector('h2').textContent='Student Marks';
