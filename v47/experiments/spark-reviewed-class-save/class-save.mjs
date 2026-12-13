@@ -52,9 +52,15 @@ export async function readReviewedClass({db,api,auth,actor,...input}){
  const result=await api.runTransaction(db,async tx=>{
   const [school,mem,manifest,settings,saved]=await Promise.all([r.school,r.member,r.manifest,r.settings,r.saved].map(x=>get(tx,x)));
   i.check();member(s,i,school,mem);
-  if(saved?.format!=='smss-v47-spark-reviewed-class-save-v1'||Object.keys(saved).sort().join(',')!=='classId,components,draft,examId,format,rosterVersion,saveRevision,savedAt,savedBy,schoolId,subjectId'||['schoolId','classId','subjectId','examId'].some(k=>saved[k]!==s[k])||saved.rosterVersion!==manifest?.version||!Number.isSafeInteger(saved.saveRevision)||saved.saveRevision<1||!uidOk(saved.savedBy)||!same(saved.components,settings?.components))throw Error('Saved class is missing or stale');
-  const verified=validateData({s,manifest,settings,stored:saved.draft});
-  return {...verified,saveRevision:saved.saveRevision,schoolInternal:true,official:false,publicationAllowed:false};
+  return verifyReviewedClassSnapshot({...s,manifest,settings,saved});
  });
  i.check();return Object.freeze(result);
+}
+
+// Used by the multi-subject report inside its single read transaction.
+export function verifyReviewedClassSnapshot({manifest,settings,saved,...input}){
+ const s=scope(input);
+ if(saved?.format!=='smss-v47-spark-reviewed-class-save-v1'||Object.keys(saved).sort().join(',')!=='classId,components,draft,examId,format,rosterVersion,saveRevision,savedAt,savedBy,schoolId,subjectId'||['schoolId','classId','subjectId','examId'].some(k=>saved[k]!==s[k])||saved.rosterVersion!==manifest?.version||!Number.isSafeInteger(saved.saveRevision)||saved.saveRevision<1||!uidOk(saved.savedBy)||!same(saved.components,settings?.components))throw Error('Saved class is missing or stale');
+ const verified=validateData({s,manifest,settings,stored:saved.draft});
+ return {...verified,saveRevision:saved.saveRevision,schoolInternal:true,official:false,publicationAllowed:false};
 }
