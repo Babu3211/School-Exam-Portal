@@ -167,7 +167,11 @@ jobs:
           test "$REVIEWED_COMMIT" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
-          test "$RELEASE_APPROVAL" = "STAGE V47 DAILY WORK $GITHUB_SHA DRAFT ONLY NO PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED"
+          case "$RELEASE_APPROVAL" in
+            "STAGE V47 DAILY WORK $GITHUB_SHA DRAFT ONLY NO PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED") ;;
+            "STAGE V47 DAILY WORK UPDATE $GITHUB_SHA DRAFT ONLY PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED") ;;
+            *) echo "::error::Exact staged owner approval required"; exit 1 ;;
+          esac
           [[ "$PREVIEW_RUN_ID" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREVIEW_RUN_ID" > "$RUNNER_TEMP/v47-preview-run.json"
           node --input-type=module -e 'import fs from "node:fs"; const r=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/v47-preview-run.json")); if(r.head_sha!==process.env.GITHUB_SHA||r.head_branch!=="smss-v47-multischool-work"||r.path!==".github/workflows/v47-preview-hosting.yml"||r.status!=="completed"||r.conclusion!=="success")throw Error("Exact successful preview run required");'
@@ -215,6 +219,7 @@ jobs:
       - name: Verify live Rules and capture prior Hosting release before deploying
         env:
           V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          RELEASE_APPROVAL: ${{ inputs.approval }}
         run: |
           set -euo pipefail
           umask 077
@@ -225,18 +230,23 @@ jobs:
           unset V47_SERVICE_ACCOUNT
           node v47/diagnostics/check-live-access.mjs --rules-only
           node v47/diagnostics/check-production-hosting-rollback.mjs > "$RUNNER_TEMP/v47-prior-hosting.json"
-          node v47/staged-daily-work-gate.mjs --first-release "$RUNNER_TEMP/v47-prior-hosting.json"
+          if [ "$RELEASE_APPROVAL" = "STAGE V47 DAILY WORK UPDATE $GITHUB_SHA DRAFT ONLY PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED" ]; then
+            node v47/staged-daily-work-gate.mjs --update-release "$RUNNER_TEMP/v47-prior-hosting.json"
+          else
+            node v47/staged-daily-work-gate.mjs --first-release "$RUNNER_TEMP/v47-prior-hosting.json"
+          fi
           node v47/diagnostics/check-live-school-release-evidence.mjs > "$RUNNER_TEMP/v47-stage-school-evidence.txt"
           node v47/staged-daily-work-gate.mjs --school "$RUNNER_TEMP/v47-stage-school-evidence.txt"
           cat "$RUNNER_TEMP/v47-prior-hosting.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: v47-stage-first-release-evidence
+          name: v47-stage-hosting-rollback-evidence
           path: ${{ runner.temp }}/v47-prior-hosting.json
           if-no-files-found: error
       - name: Deploy only the reviewed V47 Hosting bundle
         env:
           V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          RELEASE_APPROVAL: ${{ inputs.approval }}
         run: |
           set -euo pipefail
           test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
@@ -250,9 +260,15 @@ jobs:
           node v47/diagnostics/check-live-access.mjs --rules-only
           node v47/diagnostics/check-production-hosting-rollback.mjs > "$RUNNER_TEMP/v47-current-hosting.json"
           cmp "$RUNNER_TEMP/v47-prior-hosting.json" "$RUNNER_TEMP/v47-current-hosting.json"
-          node v47/staged-daily-work-gate.mjs --first-release "$RUNNER_TEMP/v47-current-hosting.json"
+          if [ "$RELEASE_APPROVAL" = "STAGE V47 DAILY WORK UPDATE $GITHUB_SHA DRAFT ONLY PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED" ]; then
+            node v47/staged-daily-work-gate.mjs --update-release "$RUNNER_TEMP/v47-current-hosting.json"
+          else
+            node v47/staged-daily-work-gate.mjs --first-release "$RUNNER_TEMP/v47-current-hosting.json"
+          fi
           npx --yes firebase-tools@14.21.0 deploy --only hosting --project smss-exam-portal-v47 --config v47/firebase.json --non-interactive
       - name: Verify exact production HTTPS build
+        env:
+          RELEASE_APPROVAL: ${{ inputs.approval }}
         run: |
           set -euo pipefail
           # The Dec 5 preview exposed transient stale edge responses after deploy.
@@ -268,7 +284,7 @@ jobs:
             if [ "$attempt" -lt 8 ]; then sleep 5; fi
           done
           test "$ready" = true || { echo '::error::Production exact HTML did not become visible within bounded HTTPS verification'; exit 1; }
-          for asset in dashboard-console.mjs dashboard-layout.css save-control-presentation.mjs; do
+          for asset in dashboard-console.mjs dashboard-layout.css save-control-presentation.mjs reviewed-class5-historical-label.mjs; do
             matched=false
             for attempt in $(seq 1 4); do
               if curl -fsSL --proto '=https' --max-time 20 -H 'Cache-Control: no-cache' "${URL}${asset}?build=${GITHUB_SHA}&probe=${attempt}" -o "$RUNNER_TEMP/$asset" &&
@@ -281,4 +297,8 @@ jobs:
             test "$matched" = true || { echo "::error::Production exact asset mismatch: $asset"; exit 1; }
           done
           node --input-type=module -e 'import fs from "node:fs";const h=fs.readFileSync(process.env.RUNNER_TEMP+"/v47-production-login.html","utf8");for(const m of ["SMSS Exam Portal","School IEMIS ID","Email Address","id=\"dashboardLoginForm\"",">Build "+process.env.GITHUB_SHA.slice(0,7)+"</small>"])if(!h.includes(m))throw Error("Production build verification failed");'
-          echo 'FIRST STAGED HOSTING verified; official publication and APK distribution remain blocked. No prior live version exists. If daily-work acceptance fails, stop school use and request protected Hosting disable; do not retry deploy automatically.' >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$RELEASE_APPROVAL" == "STAGE V47 DAILY WORK UPDATE $GITHUB_SHA DRAFT ONLY PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED" ]]; then
+            echo 'STAGED HOSTING UPDATE verified; prior release metadata retained for reviewed rollback. Official publication and APK distribution remain blocked. Do not retry deploy automatically.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'FIRST STAGED HOSTING verified; official publication and APK distribution remain blocked. No prior live version exists. If daily-work acceptance fails, stop school use and request protected Hosting disable; do not retry deploy automatically.' >> "$GITHUB_STEP_SUMMARY"
+          fi
