@@ -26,3 +26,39 @@ jobs:
       - run: npm install --no-package-lock --no-audit --no-fund --ignore-scripts
       - run: node v47/experiments/spark-reviewed-class-save/test-reviewed-save-report.mjs
       - run: npx --no-install firebase emulators:exec --project demo-v47-spark-reviewed-class-save --config v47/experiments/spark-reviewed-class-save/firebase.json --only firestore "node v47/experiments/spark-reviewed-class-save/test.mjs && node v47/experiments/spark-reviewed-class-save/test-integrated-candidate.mjs"
+
+  rules-rollout-preflight:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/smss-v47-multischool-work'
+    needs: emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fingerprint exact tested candidate without writing Rules
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node --input-type=module -e 'import {createHash} from "node:crypto"; import {integratedCandidateRules} from "./v47/experiments/spark-reviewed-class-save/integrated-candidate-rules.mjs"; const b=Buffer.from(integratedCandidateRules(),"utf8"); console.log("Reviewed Save candidate Rules blob: "+createHash("sha1").update("blob "+b.length+"\0").update(b).digest("hex"));'
+          echo "Exact tested candidate commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Verify live baseline and rollback pointer (Rules metadata GET only)
+        env:
+          V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          umask 077
+          credential_file="$(mktemp "$RUNNER_TEMP/v47-rules-read.XXXXXX")"
+          trap 'rm -f "$credential_file"' EXIT
+          printf '%s' "$V47_SERVICE_ACCOUNT" > "$credential_file"
+          unset V47_SERVICE_ACCOUNT
+          export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
+          node v47/diagnostics/check-live-access.mjs --rules-only | tee "$RUNNER_TEMP/reviewed-save-baseline.log"
+          grep -Fxq 'Currently deployed rules blob: f0b324aedbdd72a1217d55dad3ff1802ed0e1d32' "$RUNNER_TEMP/reviewed-save-baseline.log"
+          grep -Fxq 'Previous V47 ruleset for rollback: projects/smss-exam-portal-v47/rulesets/db1e01ee-c65a-4a91-9157-5e98e10e98c2' "$RUNNER_TEMP/reviewed-save-baseline.log"
+          echo 'Live baseline and prior Rules pointer matched. No activation or school opt-in. Separate current quota/backup evidence, exact approval and activation workflow required.' >> "$GITHUB_STEP_SUMMARY"
