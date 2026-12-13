@@ -31,3 +31,5 @@ jobs:
           set -euo pipefail
           test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
           node v47/diagnostics/check-class5-unmatched-subject.mjs
+
+# Dec 13: after owner-local 229-record catch-up, read only exact remaining 20 Class 4 and 19 Class 5 metadata. No marks values or writes.
