@@ -3431,13 +3431,22 @@ try{
       await view.locator('#annualReviewRows tr').first().waitFor({state:'visible'});
       assert.match(await view.locator('#annualReviewStatus').textContent(),/^My Admin Draft/);
       const ownMathRow=view.locator('#annualReviewRows tr').filter({hasText:'Mathematics'});
-      assert.match(await ownMathRow.locator('td').nth(4).textContent(),/Regular: 1\s*\//,'Own saved rating is counted in own annual progress');
+      // Class 1 Mathematics has a single Assessment stage, not Regular/Support.
+      assert.equal(await ownMathRow.locator('td').nth(3).textContent(),'23','Verified Class 1 Mathematics source denominator');
+      assert.equal(await ownMathRow.locator('td').nth(4).textContent(),'Assessment: 1 / 23','Own saved rating is counted in own annual progress');
+      assert.equal((await ownMathRow.locator('td').nth(5).textContent()).trim(),'','Partial own draft cannot produce an annual grade');
       await view.locator('#annualDraftSource').selectOption('teacher');
       assert.equal(await view.locator('#annualReviewRows tr').count(),0,'Changing source clears previous report');
-      await own[0].ref.delete();
-      await view.locator('#portfolioStudent').selectOption('s1');
+      // Read the teacher report while the separate Admin draft still exists.
       await view.locator('#annualReviewRead').click();
       await view.locator('#annualReviewRows tr').first().waitFor({state:'visible'});
+      assert.match(await view.locator('#annualReviewStatus').textContent(),/^Teacher Draft/);
+      const teacherRowsBefore=await view.locator('#annualReviewRows tr').allTextContents();
+      await own[0].ref.delete();
+      await view.locator('#annualReviewRead').click();
+      await view.locator('#annualReviewRows tr').first().waitFor({state:'visible'});
+      assert.deepEqual(await view.locator('#annualReviewRows tr').allTextContents(),teacherRowsBefore,'Teacher annual progress is independent of own Admin draft');
+      console.log('PASS Class 1 Mathematics own Admin annual progress and independent teacher source');
       const geometry=await view.locator('#annualReviewHead th').evaluateAll(th=>th.map(x=>({whiteSpace:getComputedStyle(x).whiteSpace,wordBreak:getComputedStyle(x).wordBreak})));
       assert.ok(geometry.every(x=>x.whiteSpace==='nowrap'&&x.wordBreak==='normal'),'Report headings must never break letter by letter');
       const annualExportToggle=view.locator('#cdcAnnualExports > button.cdc-panel-toggle');
@@ -3451,6 +3460,7 @@ try{
       const printed=await page.evaluate(()=>window.__nativeAssessmentPrint);
       assert.equal(printed.isolated,true);
       assert.match(printed.text,/NOT official annual report/);
+      assert.match(printed.text,/Draft source: Teacher Draft/);
       assert.equal(await page.locator('body > #portfolioPrint').count(),0);
       assert.equal(await page.locator('body').evaluate(b=>b.classList.contains('native-assessment-printing')),false);
       await annualToggle.click();
