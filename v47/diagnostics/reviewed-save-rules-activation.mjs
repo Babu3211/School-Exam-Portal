@@ -31,7 +31,14 @@ export function authorize(env,op){
   if(env.V47_RULES_APPROVAL!=='ACTIVATE REVIEWED V47 SAVE RULES '+sha||env.V47_OWNER_EVIDENCE!=='BACKUP QUOTA AND ROLLBACK VERIFIED')throw Error('Separate exact owner activation approval and evidence required');
  }else if(!valid(env.V47_EXPECTED_ACTIVE_RULESET)||env.V47_EXPECTED_ACTIVE_RULESET===prior||env.V47_RULES_APPROVAL!=='RESTORE V47 SAVE PRIOR RULES '+sha+' '+env.V47_EXPECTED_ACTIVE_RULESET)throw Error('Separate exact owner rollback approval required');
 }
-export async function operate({call,allSchoolsOpen,op,candidate,expectedActive=null,oldHash=baselineBlob,newHash=candidateBlob}){
+// Historical maintenance must not desynchronize the promoted canonical source.
+export function assertCanonicalSaveOperation(op,canonicalHash){
+ if(canonicalHash===candidateBlob){
+  if(op!=='inspect')throw Error('Historical Save Rules mutation retired after canonical promotion; separately review a new rollback or activation');
+ }else if(canonicalHash!==baselineBlob)throw Error('Unknown canonical Rules source');
+}
+export async function operate({call,allSchoolsOpen,op,candidate,expectedActive=null,oldHash=baselineBlob,newHash=candidateBlob,canonicalHash=null}){
+ if(canonicalHash!==null)assertCanonicalSaveOperation(op,canonicalHash);
  if(!['inspect','activate','restore'].includes(op)||blob(candidate)!==newHash||oldHash===newHash)throw Error('Exact operation/source required');
  async function hash(name){
   if(!valid(name))throw Error('Invalid ruleset scope');
@@ -44,7 +51,7 @@ export async function operate({call,allSchoolsOpen,op,candidate,expectedActive=n
  const beforeHash=await hash(before);
  if(op==='inspect'){
   const activated=root+'/rulesets/f695f077-62e7-4daa-8905-c450e03c3dc6';
-  if(!((before===prior&&beforeHash===oldHash)||(before===activated&&beforeHash===newHash)))throw Error('Unexpected active Rules pointer/source');
+  if(canonicalHash===candidateBlob?(before!==activated||beforeHash!==newHash):!((before===prior&&beforeHash===oldHash)||(before===activated&&beforeHash===newHash)))throw Error('Unexpected active Rules pointer/source');
   const registry=await allSchoolsOpen();
   return {operation:op,active:before,activeBlob:beforeHash,candidateBlob:newHash,rollbackVerified:true,registry,changed:false};
  }
@@ -70,6 +77,8 @@ export async function operate({call,allSchoolsOpen,op,candidate,expectedActive=n
 async function main(){
  const op=process.env.V47_RULES_OPERATION??'inspect';
  authorize(process.env,op);
+ const canonicalHash=blob(readFileSync(new URL('../firestore.rules',import.meta.url),'utf8'));
+ assertCanonicalSaveOperation(op,canonicalHash);
  const candidate=reviewedSources();
  const raw=process.env.V47_TARGET_AUDIT_CREDENTIAL;delete process.env.V47_TARGET_AUDIT_CREDENTIAL;
  const key=JSON.parse(raw??'null');if(key?.type!=='service_account'||key.project_id!==project)throw Error('Dedicated V47 credential required');
@@ -90,7 +99,7 @@ async function main(){
    if(!response.ok)throw Error(method+' Rules API HTTP '+response.status+'; inspect before retry');
    return response.json();
   }
-  console.log('V47 SAVE RULES: '+JSON.stringify(await operate({call,allSchoolsOpen,op,candidate,expectedActive:process.env.V47_EXPECTED_ACTIVE_RULESET})));
+  console.log('V47 SAVE RULES: '+JSON.stringify(await operate({call,allSchoolsOpen,op,candidate,canonicalHash,expectedActive:process.env.V47_EXPECTED_ACTIVE_RULESET})));
   console.log('Rules-only operation; no school frozen, deletion, publication, indexes, IAM, billing or Hosting change. Canonical source promotion does not authorize Production cutover; require exact live-source verification.');
  }finally{await deleteApp(app)}
 }
