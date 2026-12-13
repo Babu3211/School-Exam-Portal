@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const baseline=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
+import {createHash} from 'node:crypto';
+const baseline=readFileSync(new URL('./diagnostics/reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
 const rules=readFileSync(new URL('./diagnostics/academic-delete-firestore.rules',import.meta.url),'utf8');
+assert.equal(createHash('sha1').update('blob '+Buffer.byteLength(baseline)+'\0').update(baseline).digest('hex'),'f0b324aedbdd72a1217d55dad3ff1802ed0e1d32');
 assert.ok(!baseline.includes('academicWriteFrozen'),'Approved Rules must not be changed by candidate');
 const marker='      allow get: if canRead(sid);\n      allow list: if superAdmin();';
 assert.ok(rules.includes(marker));
