@@ -10,6 +10,27 @@ export const release=root+'/releases/cloud.firestore';
 export const prior=root+'/rulesets/db1e01ee-c65a-4a91-9157-5e98e10e98c2';
 export const baselineBlob='f0b324aedbdd72a1217d55dad3ff1802ed0e1d32';
 export const candidateBlob='8e0fc03ba967ac5e9c5adf8bddde78b3dc860d09';
+// Academic freeze candidate was reviewed against an archived, superseded baseline.
+export const promotedBlob='7233b17c6848e1623597db554a811f472835df99';
+export const promotedPointer=root+'/rulesets/f695f077-62e7-4daa-8905-c450e03c3dc6';
+export function academicFreezeCanonicalMode(op,canonicalHash){
+ if(canonicalHash===baselineBlob)return 'historical';
+ if(canonicalHash===promotedBlob&&op==='inspect')return 'retired-read-only';
+ throw Error('Historical academic freeze candidate retired for new canonical Rules; separately review a new candidate');
+}
+export async function inspectRetiredAcademicFreeze({call,allSchoolsOpen}){
+ const hash=async name=>{
+  const files=(await call('GET',name)).source?.files;
+  if(!Array.isArray(files)||files.length!==1||typeof files[0].content!=='string')throw Error('Invalid rules source');
+  return blob(files[0].content);
+ };
+ if(await hash(prior)!==baselineBlob)throw Error('Historical rollback source mismatch');
+ const active=(await call('GET',release)).rulesetName;
+ if(active!==promotedPointer||await hash(active)!==promotedBlob)throw Error('Unexpected promoted canonical pointer/source');
+ const registry=await allSchoolsOpen();
+ if((await call('GET',release)).rulesetName!==active)throw Error('Concurrent Rules change');
+ return {operation:'inspect',candidateRetired:true,active,activeBlob:promotedBlob,historicalCandidateBlob:candidateBlob,rollbackVerified:true,registry,changed:false};
+}
 const indexesBlob='1215325722c720586d685b6f1b3197e2d7159a4d';
 export const blob=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
 const valid=n=>typeof n==='string'&&n.startsWith(root+'/rulesets/')&&/^[A-Za-z0-9_-]+$/.test(n.slice((root+'/rulesets/').length));
@@ -68,7 +89,7 @@ export async function operate({call,allSchoolsOpen,op,candidate,expectedActive=n
 async function main(){
  const op=process.env.V47_RULES_OPERATION??'inspect';
  authorize(process.env,op);
- if(blob(readFileSync(new URL('../firestore.rules',import.meta.url),'utf8'))!==baselineBlob)throw Error('Historical academic freeze candidate retired for new canonical Rules; separately review a new candidate');
+ const mode=academicFreezeCanonicalMode(op,blob(readFileSync(new URL('../firestore.rules',import.meta.url),'utf8')));
  const candidate=reviewedSources();
  const raw=process.env.V47_TARGET_AUDIT_CREDENTIAL;delete process.env.V47_TARGET_AUDIT_CREDENTIAL;
  const key=JSON.parse(raw??'null');if(key?.type!=='service_account'||key.project_id!==project)throw Error('Dedicated V47 credential required');
@@ -89,8 +110,9 @@ async function main(){
    if(!response.ok)throw Error(method+' Rules API HTTP '+response.status+'; inspect before retry');
    return response.json();
   }
-  console.log('V47 ACADEMIC FREEZE RULES: '+JSON.stringify(await operate({call,allSchoolsOpen,op,candidate,expectedActive:process.env.V47_EXPECTED_ACTIVE_RULESET})));
-  console.log('Rules-only operation; no school frozen, deletion, publication, indexes, IAM, billing or Hosting change. Canonical baseline remains unchanged; restore before ordinary Preview or Production checks.');
+  const result=mode==='retired-read-only'?await inspectRetiredAcademicFreeze({call,allSchoolsOpen}):await operate({call,allSchoolsOpen,op,candidate,expectedActive:process.env.V47_EXPECTED_ACTIVE_RULESET});
+  console.log('V47 ACADEMIC FREEZE RULES: '+JSON.stringify(result));
+  console.log('Rules-only operation; no school frozen, deletion, publication, indexes, IAM, billing or Hosting change. Historical candidate retired after canonical promotion; never restore it through this workflow.');
  }finally{await deleteApp(app)}
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)await main().catch(e=>{console.error(String(e.message).slice(0,160));process.exitCode=1});
