@@ -1904,7 +1904,11 @@ try{
     assert.equal(await module.locator('#draftTerm').inputValue(),'1st');
     assert.deepEqual(await module.locator('.teacher-filters select').evaluateAll(nodes=>nodes.map(x=>x.id)),['classId','draftTerm','subjectId']);
     assert.equal(await module.locator('#loadTeacherDraft').textContent(),'Show Students');
-    await module.locator('#teacherAllSubjects').waitFor({state:'visible'});
+    // Work is revealed after authentication, before the asynchronous duty
+    // lookup replaces the initial ECD placeholder with the assigned class.
+    await module.locator('#loadAssignments:enabled').waitFor({state:'visible'});
+    await module.locator('#teacherAllSubjects[aria-pressed="true"]:enabled').waitFor({state:'visible'});
+    assert.equal(await module.locator('#classId').inputValue(),'1');
     assert.equal(await module.locator('#teacherAllSubjects').getAttribute('aria-pressed'),'true');
     assert.equal(await module.locator('#v46GridLoad').isVisible(),true);
     assert.equal(await module.locator('#teacherSingleSubject').isVisible(),true);
