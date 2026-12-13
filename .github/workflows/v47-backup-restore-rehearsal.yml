@@ -1,5 +1,11 @@
 name: V47 encrypted migration backup restore rehearsal (synthetic only)
 on:
+  pull_request:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/diagnostics/cloud-shell-reviewed-student-additive-repair.py'
+      - 'v47/diagnostics/student-legacy-field-repair-plan.mjs'
+      - '.github/workflows/v47-backup-restore-rehearsal.yml'
   push:
     branches: [smss-v47-multischool-work]
     paths:
@@ -24,12 +30,14 @@ on:
       - 'v47/diagnostics/private-reviewed-marks-catchup.mjs'
       - 'v47/diagnostics/cloud-shell-reviewed-marks-catchup.py'
       - 'v47/diagnostics/cloud-shell-reviewed-nonmark-catchup.py'
+      - 'v47/diagnostics/cloud-shell-reviewed-student-additive-repair.py'
       - 'v47/historical-marks-review-plan.mjs'
       - '.github/workflows/v47-backup-restore-rehearsal.yml'
 permissions:
   contents: read
 jobs:
   synthetic:
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -93,3 +101,19 @@ jobs:
       - run: python v47/diagnostics/cloud-shell-reviewed-nonmark-catchup.py --self-test
       - name: Document evidence boundary
         run: echo 'Synthetic Firestore restore only. No actual school snapshot, Auth hashes, Storage, real disaster recovery or release approval. Production credentials are not provided.' >> "$GITHUB_STEP_SUMMARY"
+  student-additive-synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install cryptography requests
+      - run: python v47/diagnostics/cloud-shell-reviewed-student-additive-repair.py --self-test
+      - name: Reject actual execution in CI
+        run: |
+          if python v47/diagnostics/cloud-shell-reviewed-student-additive-repair.py --review; then exit 1; fi
+          if python v47/diagnostics/cloud-shell-reviewed-student-additive-repair.py --apply 0000000000000000000000000000000000000000000000000000000000000000; then exit 1; fi
