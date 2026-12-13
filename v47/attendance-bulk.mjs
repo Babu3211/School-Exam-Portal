@@ -49,7 +49,7 @@ export async function saveClassAttendance({db,api,actor,schoolId,entries}){
    check();
    for(const [r,data] of writes)tx.set(r,data);
    return writes.length;
-  });
+  },{maxAttempts:2});
   return {saved:validated.length,changed,unchanged:validated.length-changed,date,class:schoolClass};
  }
  const snapshots=await Promise.all(validated.map(e=>api.getDoc(api.doc(db,'schools',schoolId,'students',e.studentId))));
