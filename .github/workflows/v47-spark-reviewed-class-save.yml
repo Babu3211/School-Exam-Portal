@@ -2,10 +2,10 @@ name: V47 Spark reviewed class Save (emulator only)
 on:
   pull_request:
     branches: [smss-v47-multischool-work]
-    paths: ['v47/experiments/spark-reviewed-class-save/**', '.github/workflows/v47-spark-reviewed-class-save.yml']
+    paths: ['v47/experiments/spark-reviewed-class-save/**', 'v47/spark-reviewed-class-save.mjs', 'v47/spark-reviewed-save-report.mjs', 'v47/spark-reviewed-save-source.mjs', 'v47/v46-grid-workspace.mjs', 'v47/grade-report-console.mjs', '.github/workflows/v47-spark-reviewed-class-save.yml']
   push:
     branches: [smss-v47-multischool-work]
-    paths: ['v47/experiments/spark-reviewed-class-save/**', '.github/workflows/v47-spark-reviewed-class-save.yml']
+    paths: ['v47/experiments/spark-reviewed-class-save/**', 'v47/spark-reviewed-class-save.mjs', 'v47/spark-reviewed-save-report.mjs', 'v47/spark-reviewed-save-source.mjs', 'v47/v46-grid-workspace.mjs', 'v47/grade-report-console.mjs', '.github/workflows/v47-spark-reviewed-class-save.yml']
 permissions:
   contents: read
 jobs:
