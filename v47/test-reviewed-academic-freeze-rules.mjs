@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {authorize,operate,reviewedSources,blob,root,prior,release} from './diagnostics/reviewed-academic-freeze-rules.mjs';
+import {authorize,operate,reviewedSources,blob,root,prior,release,baselineBlob,promotedBlob,promotedPointer,academicFreezeCanonicalMode,inspectRetiredAcademicFreeze} from './diagnostics/reviewed-academic-freeze-rules.mjs';
 assert.ok(reviewedSources().includes('academicWriteFrozen'));
 const candidate='next fixture',old='old fixture',active=root+'/rulesets/next',unknown=root+'/rulesets/unknown';
 async function scenario(op,mode='ok'){
@@ -25,6 +25,17 @@ for(const op of ['inspect','activate','restore'])await scenario(op);
 for(const mode of ['frozen','freeze-race','unknown','race','bad-source','denied'])await scenario('activate',mode);
 for(const mode of ['frozen','unknown','race','bad-source','denied'])await scenario('restore',mode);
 assert.throws(()=>authorize({},'activate'));
+assert.equal(academicFreezeCanonicalMode('activate',baselineBlob),'historical');
+assert.equal(academicFreezeCanonicalMode('inspect',promotedBlob),'retired-read-only');
+for(const op of ['activate','restore'])assert.throws(()=>academicFreezeCanonicalMode(op,promotedBlob),/retired/);
+assert.throws(()=>academicFreezeCanonicalMode('inspect','unknown'),/retired/);
+const archivedSource=readFileSync(new URL('./diagnostics/reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
+const currentSource=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
+const inspect=pointer=>inspectRetiredAcademicFreeze({allSchoolsOpen:async()=>({allOpen:true}),call:async(method,name)=>{assert.equal(method,'GET');return name===release?{rulesetName:pointer}:{source:{files:[{content:name===prior?archivedSource:currentSource}]}}}});
+const retired=await inspect(promotedPointer);
+assert.equal(retired.candidateRetired,true);assert.equal(retired.changed,false);assert.equal(retired.activeBlob,promotedBlob);
+await assert.rejects(inspect(prior),/Unexpected promoted/);
+console.log('PASS retired Academic Freeze diagnostic verifies exact promoted Rules read-only and refuses obsolete mutations');
 console.log('PASS exact academic maintenance Rules activation/rollback, frozen school, race, wrong pointer and denial guards; no live API');
 
 const workflow=readFileSync(new URL('../.github/workflows/v47-reviewed-academic-freeze-rules.yml',import.meta.url),'utf8');
