@@ -68,3 +68,5 @@ jobs:
         if: always()
         run: |
           echo 'Real Chromium with synthetic Auth/Firestore emulator accounts; all production network requests denied. No live Firebase credentials, hosting deployment or production data. This is not CDC/IEMIS approval or live production acceptance.' >> "$GITHUB_STEP_SUMMARY"
+
+# 2026-12-13: owner-approved PR #408 fixes activation checkout only; refresh exact integrated push Browser evidence before manual Rules activation. No test, runtime or deployment changes.
