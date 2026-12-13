@@ -47,7 +47,7 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   check();
   const [school,member,subject,setting,manifest,prior,assignment]=snaps;
   const s=school.data(),m=member.data(),sub=subject.data(),c=setting.data(),d=assignment?.data();
-  if(!school.exists()||s?.id!==schoolId||s.active!==true||s.rosterManifestMode!=='ready'||!member.exists()||m?.uid!==uid||m.schoolId!==schoolId||m.role!==role||m.active!==true)throw Error('School membership or roster mode changed');
+  if(!school.exists()||s?.id!==schoolId||s.active!==true||s.rosterManifestMode!=='ready'||(s.academicWriteFrozen!==undefined&&s.academicWriteFrozen!==false)||!member.exists()||m?.uid!==uid||m.schoolId!==schoolId||m.role!==role||m.active!==true)throw Error('School membership or roster mode changed');
   if(!subject.exists()||sub?.schoolId!==schoolId||sub.class!==classId||sub.active!==true||teacher&&(typeof sub.name!=='string'||!sub.name.trim()))throw Error('Active class subject missing or changed');
   if(teacher&&(!assignment.exists()||d?.schoolId!==schoolId||d.uid!==uid||d.classId!==classId||d.subjectId!==subjectId||d.active!==true))throw Error('Teacher subject assignment revoked or mismatched');
   if(!setting.exists()||c?.id!==id)throw Error('Verified Examination Settings missing');
@@ -61,7 +61,7 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
  const before=pinned?null:validate([registry,...await Promise.all(refs.slice(1).map(r=>api.getDocFromServer(r)))]);
  const input=structuredClone(drafts);
  const prepare=current=>(teacher?prepareTeacherClassDraft:prepareCompleteClassDraft)({actor,schoolId,classId,subjectId,examId,settings:current.settings,expectedStudentIds:current.elective?.studentIds??current.roster.studentIds,drafts:input,expectedRevision});
- let planned=before?prepare(before):null,committedContext=null;
+ let planned=before?prepare(before):null,committedContext=null,unchanged=false;
  const checkPinned=current=>{
   if(pinned&&(pinned.rosterVersion!==current.roster.version||!sameMarkJson(pinned.components,current.settings.components)))throw Error('Loaded class roster or settings changed; reload class');
  };
@@ -95,7 +95,18 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
    if(current.prior.exists()||!sameMarkJson(ordered,planned.data.entries))throw Error('Existing Admin Draft retained or reviewed Teacher marks changed');
   }
   checkPrior(current.prior);check();
-  tx.set(target,{...planned.data,updatedAt:api.serverTimestamp()});
+  // Only skip a write for the exact current, unchanged revision. Compare
+  // every persisted field (except its timestamp) against the normalized plan.
+  // Keep the authoritative post-transaction roster/settings/readback check.
+  unchanged=false;
+  if(current.prior.exists()&&reviewedTeacher===null){
+   const {updatedAt,...previous}=current.prior.data();
+   const sameRevision={...planned.data,revision:expectedRevision};
+   if(sameMarkJson(previous,sameRevision)){
+    planned={...planned,data:sameRevision};unchanged=true;
+   }
+  }
+  if(!unchanged)tx.set(target,{...planned.data,updatedAt:api.serverTimestamp()});
   committedContext=current;
  },{maxAttempts:2});
  try{
@@ -112,5 +123,5 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   if(!sameMarkJson(persisted,planned.data))throw Error('Committed Draft revision or contents changed');
   check();
  }catch(cause){throw postCommitError(planned,cause);}
- return Object.freeze({schoolId,classId,subjectId,examId,rosterCount:planned.rosterCount,savedDraft:true,rosterReverified:true,revision:planned.data.revision,updatedBy:uid,officialMarksWritten:false,publicationAllowed:false});
+ return Object.freeze({schoolId,classId,subjectId,examId,rosterCount:planned.rosterCount,savedDraft:true,unchanged,rosterReverified:true,revision:planned.data.revision,updatedBy:uid,officialMarksWritten:false,publicationAllowed:false});
 }
