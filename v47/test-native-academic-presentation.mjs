@@ -148,3 +148,13 @@ for(const route of NATIVE_ACADEMIC_ROUTES.filter(r=>r!=='question-paper')){
 }
 for(const route of V46_LIST_ROUTES){const css=dailyPresentationStyle(route);assert.match(css,/padding:8px;line-height:1\.45/);assert.match(css,/min-height:44px;padding:7px 10px/);assert.match(css,/min-width:680px/);}
 console.log('PASS narrow-phone action wrapping, single visible control span, compact readable list tables and finance exclusions');
+
+const compactAttendanceView=readFileSync(new URL('./native-attendance-view.mjs',import.meta.url),'utf8');
+assert.match(compactAttendanceView,/समूहगत Save आंशिक हुन सक्छ/);
+assert.match(compactAttendanceView,/\['legacyExport','Export Excel'\]/);
+assert.match(compactAttendanceView,/\['allPresent','All Present'\]/);
+assert.match(compactReportView,/summary\.textContent='Options'/);
+assert.match(compactReportView,/short\.textContent='पूर्वावलोकन — आधिकारिक होइन।'/);
+assert.match(compactReportView,/\['printSheet','Print \/ PDF'\]/);
+assert.doesNotMatch(compactReportView.slice(compactReportView.indexOf('export function arrangeNativeReportWorkspace')),/report-scroll-hint/);
+console.log('PASS compact attendance and report wording; required warnings and controls retained');
