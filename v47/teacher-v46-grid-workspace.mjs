@@ -39,7 +39,8 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
  const dirty=()=>!!grid&&(recovery||[...grid.drafts.values()].some(d=>d.dirty));
  const checkMode=()=>preferAll&&teacherGridEligible(filters[0].value,filters[1].value);
  const sync=()=>{
-  const useGrid=checkMode();all.disabled=busy||!teacherGridEligible(filters[0].value,filters[1].value);one.disabled=busy;
+  const useGrid=checkMode();const waiting=refresh.disabled;all.disabled=busy||waiting||!teacherGridEligible(filters[0].value,filters[1].value);one.disabled=busy||waiting;
+  mode.hidden=waiting&&!grid;
   all.setAttribute('aria-pressed',String(useGrid));one.setAttribute('aria-pressed',String(!useGrid));
   panel.hidden=!useGrid;single.hidden=useGrid;subjectLabel.hidden=useGrid;
   load.disabled=busy||refresh.disabled||!selected().length;
@@ -55,7 +56,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
  };
  // Mode changes cannot hide or discard an unsaved draft without confirmation.
  const switchMode=wantAll=>{
-  if(busy||entryController.hasPendingOperation?.()||wantAll&&!teacherGridEligible(filters[0].value,filters[1].value)||wantAll===checkMode())return;
+  if(busy||refresh.disabled||entryController.hasPendingOperation?.()||wantAll&&!teacherGridEligible(filters[0].value,filters[1].value)||wantAll===checkMode())return;
   if((dirty()||entryController.hasPendingChanges?.())&&!window.confirm('असुरक्षित अङ्क हटाउने?'))return;
   if(wantAll&&entryController.discardLocalDraft?.()!==true)return;
   clear();preferAll=wantAll;sync();
@@ -68,6 +69,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
  observer.observe(work,{attributes:true,attributeFilter:['hidden']});
  observer.observe(refresh,{attributes:true,attributeFilter:['disabled']});
  observer.observe(subject,{childList:true});
+ observer.observe(filters[0],{childList:true});
  const scopeCheck=(n,classId,examId)=>()=>{if(disposed||!isCurrent()||seq!==n||auth.currentUser?.uid!==uid||work.hidden||filters[0].value!==classId||filters[1].value!==examId||!checkMode())throw Error('Teacher scope changed; Reload')};
  const verify=async check=>{check();if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');const m=await verifySchoolSession({schoolId,uid,readDocument:async path=>{const snap=await serverApi.getDoc(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null}});check();if(m.role!=='teacher')throw Error('Teacher membership revoked')};
  const duty=(subjectId,classId,check)=>verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId,classId,subjectId,revalidate:check});
