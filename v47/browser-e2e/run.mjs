@@ -1904,6 +1904,11 @@ try{
     assert.equal(await module.locator('#draftTerm').inputValue(),'1st');
     assert.deepEqual(await module.locator('.teacher-filters select').evaluateAll(nodes=>nodes.map(x=>x.id)),['classId','draftTerm','subjectId']);
     assert.equal(await module.locator('#loadTeacherDraft').textContent(),'Show Students');
+    await module.locator('#teacherAllSubjects').waitFor({state:'visible'});
+    assert.equal(await module.locator('#teacherAllSubjects').getAttribute('aria-pressed'),'true');
+    assert.equal(await module.locator('#v46GridLoad').isVisible(),true);
+    assert.equal(await module.locator('#teacherSingleSubject').isVisible(),true);
+    await module.locator('#teacherSingleSubject').click();
     assert.equal(await module.locator('.teacher-secondary[open]').count(),0);
     assert.equal(await module.locator('#loadLegacyMarks').isVisible(),false);
     assert.equal(await module.locator('#loadAssignments').isVisible(),true);
@@ -1925,6 +1930,14 @@ try{
     await module.locator('#classId').selectOption('1');
     await module.locator('#draftTerm').selectOption('final');
     await module.locator('#subjectId option[value="math"]').waitFor({state:'attached'});
+    await module.locator('#teacherAllSubjects').click();
+    await module.locator('#v46GridLoad:enabled').click();
+    await module.locator('#v46GridBody input[data-grid-key="count"]').first().waitFor({state:'visible'});
+    assert.ok((await module.locator('#v46GridBody thead').textContent()).includes('Full Marks'));
+    assert.ok((await module.locator('#v46GridBody thead').textContent()).includes('No. of Learning Achievement'));
+    assert.equal(await module.locator('#v46GridBody input[data-grid-subject]').count(),1,'Only assigned Math appears');
+    assert.equal(await module.locator('#v46GridReview').count(),0,'No Admin review action');
+    await module.locator('#teacherSingleSubject').click();
     await module.locator('#subjectId').selectOption('math');
     await module.locator('#loadTeacherDraft').click();
     const teacherMark=module.locator('#teacherDraftRows input[data-component]').first();
