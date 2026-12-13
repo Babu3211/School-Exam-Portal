@@ -20,7 +20,7 @@ import {neError} from './nepali-feedback.mjs';
 
 export const teacherGridEligible=(classId,examId)=>/^(?:[1-9]|10)$/.test(classId)&&Object.hasOwn(gridTerms,examId);
 export function mountTeacherV46Grid({root,connection,member,isCurrent,entryController}){
- if(member?.role!=='teacher'||member.active!==true)throw Error('Active Teacher required');
+ if(member?.role!=='teacher'||!member.uid||!member.schoolId)throw Error('Verified Teacher required'); // verified session projection omits active; every operation rechecks live membership
  const {db,api,auth,authSdk}=connection,schoolId=member.schoolId,uid=member.uid;
  const actor=Object.freeze({uid,schoolId,role:'teacher',active:true});
  const serverApi={...api,getDoc:api.getDocFromServer,getDocs:api.getDocsFromServer};
