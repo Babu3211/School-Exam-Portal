@@ -1,0 +1,38 @@
+name: V47 reviewed primary Admin Rules activation and rollback (manual only)
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Activate or restore exact prior Rules
+        type: choice
+        options: [activate, restore]
+        required: true
+      browser_run_id:
+        description: Exact current-commit successful V47 real browser emulator E2E run (activation only)
+        required: false
+        type: string
+      reviewed_commit:
+        description: Exact integrated V47 commit
+        required: true
+        type: string
+      approval:
+        description: Exact owner-approved activation or rollback phrase
+        required: true
+        type: string
+      evidence:
+        description: BACKUP QUOTA AND ROLLBACK VERIFIED (activation only)
+        required: false
+        type: string
+      expected_active_ruleset:
+        description: Exact activated ruleset resource (rollback only)
+        required: false
+        type: string
+permissions: {}
+jobs:
+  select-v47-branch:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require the V47 branch
+        run: |
+          echo '::error::Select smss-v47-multischool-work in the Run workflow branch menu.'
+          exit 1
