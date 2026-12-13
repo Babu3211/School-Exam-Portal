@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   preflight:
-    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && !startsWith(inputs.approval, 'STAGE V47 DAILY WORK ')
+    if: github.repository == 'Babu3211/School-Exam-Portal' && (github.ref == 'refs/heads/smss-v47-multischool-work' || github.ref == 'refs/heads/main') && github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && !startsWith(inputs.approval, 'STAGE V47 DAILY WORK ')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -42,11 +42,11 @@ jobs:
           set -euo pipefail
           test "$REVIEWED_COMMIT" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
           test "$RELEASE_APPROVAL" = "RELEASE REVIEWED V47 $GITHUB_SHA"
           [[ "$PREVIEW_RUN_ID" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREVIEW_RUN_ID" > "$RUNNER_TEMP/v47-preview-run.json"
-          node --input-type=module -e 'import fs from "node:fs"; const r=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/v47-preview-run.json")); if(r.head_sha!==process.env.GITHUB_SHA||r.head_branch!=="smss-v47-multischool-work"||r.path!==".github/workflows/v47-preview-hosting.yml"||r.status!=="completed"||r.conclusion!=="success")throw Error("Exact successful preview run required");'
+          node --input-type=module -e 'import fs from "node:fs"; const r=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/v47-preview-run.json")); if(r.head_sha!==process.env.GITHUB_SHA||r.head_branch!==process.env.GITHUB_REF_NAME||r.path!==".github/workflows/v47-preview-hosting.yml"||r.status!=="completed"||r.conclusion!=="success")throw Error("Exact successful preview run required");'
       - name: Require existing production gates without overrides
         run: |
           set -euo pipefail
@@ -71,7 +71,7 @@ jobs:
       - name: Recheck exact reviewed build and all release gates
         run: |
           set -euo pipefail
-          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
           node v47/test-hosting-bundle.mjs
           node v47/test-production-marks-guard.mjs
           node v47/release-evidence-report.mjs
@@ -101,7 +101,7 @@ jobs:
           V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
         run: |
           set -euo pipefail
-          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
           test -s "$RUNNER_TEMP/v47-prior-hosting.json"
           umask 077
           credential_file="$(mktemp "$RUNNER_TEMP/v47-production-credentials.XXXXXX")"

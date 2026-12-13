@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy-v47-preview:
-    if: github.ref == 'refs/heads/smss-v47-multischool-work'
+    if: github.ref == 'refs/heads/smss-v47-multischool-work' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -22,7 +22,7 @@ jobs:
       - name: Reject superseded source before expensive browser tests
         run: |
           set -euo pipefail
-          current="$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)"
+          current="$(git ls-remote origin "$GITHUB_REF" | cut -f1)"
           if [ "$current" != "$GITHUB_SHA" ]; then
             echo '::error::A newer V47 commit exists. Preview not deployed; select the current combined branch head.'
             exit 1
@@ -63,7 +63,7 @@ jobs:
           V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
         run: |
           set -euo pipefail
-          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
           umask 077
           credential_file="$(mktemp "$RUNNER_TEMP/v47-rules-read.XXXXXX")"
           trap 'rm -f "$credential_file"' EXIT
@@ -250,7 +250,7 @@ jobs:
           V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
         run: |
           # Preserve exact-current-source deployment guard after browser acceptance.
-          current="$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)"
+          current="$(git ls-remote origin "$GITHUB_REF" | cut -f1)"
           if [ "$current" != "$GITHUB_SHA" ]; then
             echo '::error::V47 branch advanced during acceptance. No superseded preview deployment attempted.'
             exit 1
