@@ -16,7 +16,8 @@ const staticHandler=process.env.V47_SERVE_BUILT_UI==="true"?await createV47Stati
 // Both privileged final-write routes remain disabled; no env flag bypasses release approval.
 // Explicit local opt-in for bounded READ-ONLY impact review; no deletion route.
 const deleteReviewEnabled=process.env.V47_DELETE_REVIEW_ENABLED==='true';
-const server=createV47ApiServer({auth:getAuth(app),firestore:getFirestore(app),staticHandler,deleteReviewEnabled});
+const departedWorkEnabled=process.env.V47_DEPARTED_WORK_READ_ENABLED==='true';
+const server=createV47ApiServer({auth:getAuth(app),firestore:getFirestore(app),staticHandler,deleteReviewEnabled,departedWorkEnabled});
 const host=process.env.HOST ?? "127.0.0.1";
 if(!["127.0.0.1","::1","localhost"].includes(host))throw Error("V47 runtime must bind to loopback; an independently secured HTTPS reverse proxy is required for remote access");
 server.listen(port,host,()=>{
