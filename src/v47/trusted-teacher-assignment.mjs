@@ -1,3 +1,4 @@
+import {assertAcademicWritesOpen} from '../../v47/server-academic-write-fence.mjs';
 /**
  * Trusted-server-only teacher assignment transaction.
  * Requires a verified school admin session and a pre-existing active teacher
@@ -50,6 +51,7 @@ export async function assignTeacherOnTrustedServer({adminSession,input,firestore
      const school=schoolSnapshot.exists?schoolSnapshot.data():null;
      if(!school || school.active!==true || school.id!==assignment.schoolId)
       throw new Error("Active canonical school required for teacher assignment");
+     assertAcademicWritesOpen(school);
    }
    const adminMembership=await tx.get(adminRef);
    const adminRecord=adminMembership.exists?adminMembership.data():null;

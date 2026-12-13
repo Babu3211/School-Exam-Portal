@@ -261,3 +261,15 @@ console.log('V47 Firebase Admin authoritative loader: real V47 school/member/sub
  assert.equal(h.writes-writes,4);
  console.log('PASS trusted elective subset: exact enrollment, full-class stale selection guards and synthetic atomic commit only');
 }
+
+{
+ const h=makeDatabase(2),ref=h.db.doc(base+'/marks_staging/test_freeze');
+ h.put(base,{id:scope.schoolId,active:true,academicWriteFrozen:true});
+ const before=h.writes;
+ await assert.rejects(h.readers.api.runTransaction(h.db,async tx=>{tx.set(ref,{schoolId:scope.schoolId})}),/maintenance/);
+ assert.equal(h.writes,before);
+ assert.equal(h.docs.has(ref.path),false);
+ h.put(base,{id:scope.schoolId,active:true,academicWriteFrozen:false});
+ await h.readers.api.runTransaction(h.db,async tx=>{tx.set(ref,{schoolId:scope.schoolId})});
+ assert.equal(h.writes,before+1);
+}

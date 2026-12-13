@@ -88,3 +88,12 @@ import {requestStudentImport,studentImportAvailable} from './student-import-clie
  assert.equal(await studentImportAvailable(async()=>{throw Error('offline')}),false);
 }
 console.log('PASS authenticated student import HTTP review and commit, default disabled, same-origin client verification');
+
+{
+ const f=fixture('ready'),review=await run(f);
+ f.docs.get(root).academicWriteFrozen=true;
+ await assert.rejects(run(f,{reviewDigest:review.reviewDigest}),/maintenance/);
+ assert.equal(f.writes,0);
+ f.docs.get(root).academicWriteFrozen=false;
+ assert.equal((await run(f,{reviewDigest:review.reviewDigest})).committed,true);
+}

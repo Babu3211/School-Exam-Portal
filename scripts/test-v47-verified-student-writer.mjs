@@ -128,3 +128,10 @@ assert.equal(wrongTenant.docs.get("schools/school_A001/students/s001").name,"Pro
 assert.equal([...wrongTenant.docs.keys()].filter(key=>key.startsWith("schools/school_A001/audit_logs/")).length,0);
 assert.ok([...a.docs.keys()].some(key=>key.startsWith("schools/school_A001/audit_logs/")));
 console.log("V47 verified student writer tenant, viewer, revoked membership, suspended school, role downgrade and audit tests passed");
+
+{
+ const f=setup();f.docs.get("schools/school_A001").academicWriteFrozen=true;
+ await assert.rejects(writeVerifiedStudent({...base,auth:f.auth,firestore:f.firestore,mode:"create",values:{name:"Blocked",className:"9"}}),/maintenance/);
+ assert.equal(f.docs.has("schools/school_A001/students/s001"),false);
+ assert.equal([...f.docs.keys()].filter(k=>k.startsWith("schools/school_A001/audit_logs/")).length,0);
+}

@@ -98,3 +98,15 @@ import {requestAtomicAttendance} from './atomic-attendance-client.mjs';
  await assert.rejects(requestAtomicAttendance({...args,fetchImpl:async()=>({ok:true,json:async()=>({result:{...review,schoolId:'99999'}})})}),/Unexpected/);
  await assert.rejects(requestAtomicAttendance({...args,reviewDigest:review.reviewDigest}),/Unexpected/);
 }
+
+// A review obtained before freeze cannot commit during the freeze.
+{
+ const f=fixture(11),review=await run(f);
+ for(const flag of [true,null,'false']){
+  f.docs.get(root).academicWriteFrozen=flag;
+  await assert.rejects(run(f,{reviewDigest:review.reviewDigest}),/maintenance/);
+  assert.equal(f.writes,0);
+ }
+ f.docs.get(root).academicWriteFrozen=false;
+ assert.equal((await run(f,{reviewDigest:review.reviewDigest})).committed,true);
+}

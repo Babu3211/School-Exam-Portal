@@ -1,3 +1,4 @@
+import {assertAcademicWritesOpen} from '../../v47/server-academic-write-fence.mjs';
 /**
  * Server-only V47 student create/update. No browser direct writes.
  * Requires verified Firebase ID token, active school and school_admin membership.
@@ -35,6 +36,7 @@ export async function writeVerifiedStudent({idToken,schoolId,studentId,values,mo
   const memberData=member.exists?member.data():null;
   if(!school.exists || school.data()?.status!=="active" || !memberData || memberData.active!==true || memberData.uid!==session.uid || memberData.schoolId!==session.schoolId || !Array.isArray(memberData.roles) || !memberData.roles.includes("school_admin") || memberData.roles.includes("viewer"))
    throw new Error("School admin authorization changed");
+  assertAcademicWritesOpen(school.data());
   const current=await tx.get(ref);
   if(mode==="create" && current.exists)throw new Error("Student already exists");
   if(mode==="update" && !current.exists)throw new Error("Student does not exist");
