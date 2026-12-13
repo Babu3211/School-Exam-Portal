@@ -97,7 +97,7 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   checkPrior(current.prior);check();
   tx.set(target,{...planned.data,updatedAt:api.serverTimestamp()});
   committedContext=current;
- });
+ },{maxAttempts:2});
  try{
   // Independent server verification retains the existing post-commit error
   // contract. No blind retry if the acknowledged write cannot be verified.

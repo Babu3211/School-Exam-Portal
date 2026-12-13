@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testing';
 import * as api from 'firebase/firestore';
+import {tryReadyClassDraftSave} from '../../save-ready-class-draft.mjs';
 import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';
 import {integratedCandidateRules} from './integrated-candidate-rules.mjs';
 import {saveReviewedClass,readReviewedClass} from './class-save.mjs';
@@ -39,6 +40,25 @@ try{
   await set(['mark_settings',id],settings);
  });
  // Use actual canonical Admin draft and immutable private review write rules.
+ // Actual assigned Teacher ready-mode edit path: 150 rows, a single
+ // deterministic draft document, 7 precommit + 7 postcommit SDK reads.
+ await env.withSecurityRulesDisabled(c=>api.setDoc(path(c.firestore(),'teacher_assignments',schoolId+':teacher:'+classId+':'+subjectId),{schoolId,uid:'teacher',classId,subjectId,active:true}));
+ let teacherReads=0,teacherWrites=0,teacherAttempts=0;
+ const teacherApi={...api,getDocFromServer:r=>{teacherReads++;return api.getDocFromServer(r)},runTransaction:(db,fn,options)=>{
+  assert.equal(options?.maxAttempts,2);
+  return api.runTransaction(db,tx=>{teacherAttempts++;return fn({get:r=>{teacherReads++;return tx.get(r)},set:(r,d)=>{teacherWrites++;return tx.set(r,d)}})},options);
+ }};
+ const teacherSave=(rev,rows)=>tryReadyClassDraftSave({...teacher,api:teacherApi,drafts:rows,expectedRevision:rev,loadedContext:{rosterVersion:1,components},check:()=>{},postCommitError:(_p,e)=>e});
+ assert.equal((await teacherSave(0,drafts)).revision,1);
+ assert.equal(teacherReads,14);assert.equal(teacherWrites,1);assert.equal(teacherAttempts,1);
+ teacherReads=teacherWrites=teacherAttempts=0;
+ const edited=drafts.map((d,i)=>i===0?{studentId:d.studentId,values:{th:55,pr:20}}:d);
+ assert.equal((await teacherSave(1,edited)).revision,2);
+ assert.equal(teacherReads,14);assert.equal(teacherWrites,1);assert.equal(teacherAttempts,1);
+ const teacherStored=(await api.getDocFromServer(path(teacher.db,'teacher_mark_drafts','teacher','class_drafts',id))).data();
+ assert.equal(teacherStored.revision,2);assert.equal(teacherStored.entries.length,150);assert.deepEqual(teacherStored.entries[0].values,{th:55,pr:20});
+ await assert.rejects(teacherSave(1,drafts));
+ console.log('PASS assigned Teacher 150-student initial and edited Draft: 14 SDK reads, 1 write per save, same document, stale revision denied; Rules reads excluded');
  await newDraft(1);
  await assert.rejects(save(1));
  await assertFails(api.updateDoc(path(admin.db),{sparkReviewedClassSavesEnabled:true}));
