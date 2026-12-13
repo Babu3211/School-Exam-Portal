@@ -148,3 +148,6 @@ jobs:
           echo 'INSTALL ONLY: Android emulator verified 10107 → 470009 using install -r with unchanged UID/install time/data directory. Neither app is launched. Production HTTPS, physical device, forced update and distribution remain unapproved.' >> "$GITHUB_STEP_SUMMARY"
       - name: Evidence boundary
         run: echo 'Install-only isolated emulator; exact public optional V46 beta and preserved V47 signed candidate. No credentials, app launch, data access, release, hosting, forced update or publication. Existing production APK proof and all release gates remain unchanged.' >> "$GITHUB_STEP_SUMMARY"
+
+# 2026-12-13: run preserved exact signed candidate against public 10107 beta.
+# Install-only isolated emulator; no public release, app launch, data or force update.
