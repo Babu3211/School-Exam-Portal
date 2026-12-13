@@ -41,7 +41,7 @@ export async function saveTeacherClassAttendance({db,api,actor,schoolId,entries,
      }else writes.push(()=>tx.set(refs[i],{...e,schoolId}));
     }
     check();for(const write of writes)write();return writes.length;
-   });
+   },{maxAttempts:2});
   }catch(cause){throw new PartialAttendanceSaveError(saved,rows.length,cause,rows.slice(start).map(e=>e.studentId))}
   saved+=chunk.length;
   try{onProgress({saved,total:rows.length,savedIds:chunk.map(e=>e.studentId)})}catch{}
