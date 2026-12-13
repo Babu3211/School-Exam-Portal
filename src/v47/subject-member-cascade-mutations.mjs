@@ -34,7 +34,7 @@ export function buildSubjectCascadeMutations({schoolId,subjectId,classId,records
    if(d.subjectId!==subjectId||(d.classId??d.class??d.grade)!==classId||sharedKeys.some(k=>Object.hasOwn(d,k)))reject();
    if(c==='subject_attendance'){
     if(p.length!==10||p[3]!==classId||p[4]!=='subjects'||p[5]!==subjectId||p[6]!=='days'||p[7]!==d.date||p[8]!=='students'||p[9]!==d.studentId)reject();
-   }else if(c==='teacher_assessment_drafts'){
+   }else if(['teacher_assessment_drafts','admin_assessment_drafts'].includes(c)){
     if(!isOwnedWorksheet(row.path,d))reject();
    }else if(c==='primary_local_curricula'){
     if(p.length!==4||p[3]!==classId+'_'+subjectId||d.format!=='school-local-curriculum-v1')reject();

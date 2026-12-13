@@ -10,6 +10,7 @@ const nested=new Map([
  ['class_mark_draft_reviews',['revisions']],
  ['subject_attendance',['subjects','days','students']],
  ['teacher_assessment_drafts',['classes','subjects','students','themes']],
+ ['admin_assessment_drafts',['classes','subjects','students','themes']],
  ['marks_staging',['batches']]
 ]);
 const stamp=s=>{
