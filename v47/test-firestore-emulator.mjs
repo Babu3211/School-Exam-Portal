@@ -1246,5 +1246,46 @@ try{
    console.log('PASS synthetic subject and term staging deletion through common executor; unrelated second term and subject preserved');
   });
  }
+ // Academic freeze fixture: school-scoped, read-preserving, trusted-only.
+ {
+  const sid='77331155',other='77331166',adminUid='freeze_admin',teacherUid='freeze_teacher',viewerUid='freeze_viewer';
+  const at=(f,id,...parts)=>doc(f,'schools',id,...parts);
+  await env.withSecurityRulesDisabled(async ctx=>{
+   const f=ctx.firestore();
+   for(const id of [sid,other]){
+    await setDoc(at(f,id),{id,iemisCode:id,name:'Freeze fixture',active:true});
+    for(const [uid,role] of [[adminUid,'school_admin'],[teacherUid,'teacher'],[viewerUid,'viewer']])await setDoc(at(f,id,'members',uid),{uid,schoolId:id,role,active:true});
+    await setDoc(at(f,id,'students','ram'),{schoolId:id,name:'Ram',class:'5',active:true});
+    await setDoc(at(f,id,'teacher_assignments',[id,teacherUid,'5','attendance'].join(':')),{schoolId:id,uid:teacherUid,classId:'5',subjectId:'attendance',active:true});
+    await setDoc(at(f,id,'staff','staff1'),{schoolId:id,nameEnglish:'Original'});
+   }
+  });
+  const adm=db(adminUid),teach=db(teacherUid),view=db(viewerUid),rootAdmin=db('root_super');
+  const student=(id,name)=>({schoolId:id,name,class:'5',active:true});
+  const attendance=(id,date)=>({schoolId:id,studentId:'ram',class:'5',date,present:true});
+  await assertSucceeds(setDoc(at(adm,sid,'students','sita'),student(sid,'Sita')));
+  await assertSucceeds(setDoc(at(teach,sid,'attendance','2026-12-01_ram'),attendance(sid,'2026-12-01')));
+  await assertFails(updateDoc(at(rootAdmin,sid),{academicWriteFrozen:true}));
+  await env.withSecurityRulesDisabled(async ctx=>updateDoc(at(ctx.firestore(),sid),{academicWriteFrozen:true}));
+  for(const actor of [adm,teach,view,rootAdmin])await assertSucceeds(getDoc(at(actor,sid,'students','ram')));
+  await assertFails(setDoc(at(adm,sid,'students','new_student'),student(sid,'New Student')));
+  await assertFails(updateDoc(at(rootAdmin,sid,'students','ram'),{name:'Renamed'}));
+  await assertFails(updateDoc(at(adm,sid,'staff','staff1'),{nameEnglish:'Changed'}));
+  await assertFails(setDoc(at(teach,sid,'attendance','2026-12-02_ram'),attendance(sid,'2026-12-02')));
+  await assertFails(updateDoc(at(teach,sid,'attendance','2026-12-01_ram'),{present:false}));
+  await assertFails(setDoc(at(adm,sid,'attendance','2026-12-03_ram'),attendance(sid,'2026-12-03')));
+  await assertFails(setDoc(at(adm,sid,'classes','5'),{schoolId:sid,name:'Class 5'}));
+  await assertFails(setDoc(at(adm,sid,'exams','1st'),{schoolId:sid,term:'1st'}));
+  await assertFails(updateDoc(at(rootAdmin,sid,'members',teacherUid),{active:false}));
+  await assertFails(deleteDoc(at(rootAdmin,sid,'members',teacherUid)));
+  await assertFails(updateDoc(at(rootAdmin,sid),{active:false}));
+  await assertFails(updateDoc(at(rootAdmin,sid),{academicWriteFrozen:false}));
+  await assertSucceeds(setDoc(at(adm,other,'students','new_student'),student(other,'Other Student')));
+  await assertSucceeds(setDoc(at(teach,other,'attendance','2026-12-02_ram'),attendance(other,'2026-12-02')));
+  await env.withSecurityRulesDisabled(async ctx=>updateDoc(at(ctx.firestore(),sid),{academicWriteFrozen:false}));
+  await assertSucceeds(setDoc(at(adm,sid,'students','new_student'),student(sid,'New Student')));
+  await assertSucceeds(setDoc(at(teach,sid,'attendance','2026-12-02_ram'),attendance(sid,'2026-12-02')));
+  console.log('PASS school freeze blocks academic client writes, preserves reads and other school, restores after trusted unlock');
+ }
  console.log('V47 Firestore emulator: staging plus official publication pointer/header/audit are server-only for all browser roles');
 }finally{await env.cleanup();}

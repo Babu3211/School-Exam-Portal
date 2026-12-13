@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const rules=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
+const marker='      allow get: if canRead(sid);\n      allow list: if superAdmin();';
+assert.ok(rules.includes(marker));
+const tail=rules.slice(rules.indexOf(marker)),head=rules.slice(0,rules.indexOf(marker));
+const clauses=[...tail.matchAll(/allow\s+(?:create|update|delete|write)(?:\s*,\s*(?:create|update|delete|write))*\s*:\s*if\s+([\s\S]*?);/g)].map(m=>m[1].trim()).filter(s=>s!=='false'&&s!=='superAdmin() && validSchool(sid)');
+assert.equal(clauses.length,34);
+assert.ok(clauses.every(s=>s.endsWith('&& academicWritesOpen(sid)')));
+assert.ok(head.includes("get(schoolPath(sid)).data.get('academicWriteFrozen', false) == false"));
+const finance=head.slice(head.indexOf('match /schools/{sid}'));
+assert.equal((finance.match(/academicWritesOpen\(sid\)/g)||[]).length,1,'Freeze function only, not finance clauses');
+assert.match(tail,/allow create: if \(\(superAdmin\(\) && validMember\(\)\) \|\| adminCanCreate\(\)\) && academicWritesOpen\(sid\)/);
+assert.match(tail,/allow create: if \(\(memberRole\(sid, 'school_admin'\) && validAdminAttendance\(\)\) \|\| teacherAttendanceAllowed\(sid, id\)\) && academicWritesOpen\(sid\)/);
+console.log('PASS all 34 allowed academic write clauses gated; finance rules excluded');
