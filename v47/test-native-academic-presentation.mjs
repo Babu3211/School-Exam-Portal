@@ -120,7 +120,7 @@ assert.match(compactReportController,/reportErrorDetail'\)\.textContent=detail/)
 console.log('PASS compact report choices use existing source guard, advanced options retained, native error details preserved');
 
 assert.doesNotMatch(compactReportView.slice(compactReportView.indexOf('export function arrangeNativeReportWorkspace')),/reportCurrentSource|reportSavedSource|Saved V46 Marks/);
-assert.match(compactReportController,/compact&&automaticSource&&actor\.role==='school_admin'/);
+assert.match(compactReportController,/compact&&automaticSource&&!reviewedAvailable\(\)&&actor\.role==='school_admin'/);
 assert.match(compactReportController,/api\.where\('classId','==',klass\),api\.where\('examId','==',term\),api\.limit\(1\)/);
 assert.match(compactReportController,/if\(!saved\)\{\$\('reportSource'\)\.value='legacy'/);
 assert.match(compactReportController,/automaticPrevious&&await hasSavedClassDraft/);

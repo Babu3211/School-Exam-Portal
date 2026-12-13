@@ -31,21 +31,24 @@ function member(s,i,school,mem){
  if(school?.id!==s.schoolId||school.active!==true||mem?.uid!==i.uid||mem.schoolId!==s.schoolId||mem.role!==i.role||mem.active!==true)throw Error('Current membership required');
 }
 const get=async(tx,ref)=>{const r=await tx.get(ref);return r.exists()?r.data():null};
-export async function saveReviewedClass({db,api,auth,actor,expectedDraftRevision,expectedSaveRevision=0,...input}){
+export async function saveReviewedClass({db,api,auth,actor,expectedDraftRevision,expectedSaveRevision=0,expectedDraftSnapshot=null,assertCurrent=()=>{},...input}){
  const s=scope(input),i=identity(s,actor,auth,true),r=refs(db,api,s,i.uid);
  if(!Number.isSafeInteger(expectedDraftRevision)||expectedDraftRevision<1||!Number.isSafeInteger(expectedSaveRevision)||expectedSaveRevision<0||expectedSaveRevision>=1000000000)throw Error('Exact revision required');
+ assertCurrent();
  const result=await api.runTransaction(db,async tx=>{
+  assertCurrent();
   const [school,mem,manifest,settings,stored,prior,review]=await Promise.all([r.school,r.member,r.manifest,r.settings,r.source,r.saved,r.review(expectedDraftRevision)].map(x=>get(tx,x)));
-  i.check();member(s,i,school,mem);
+  assertCurrent();i.check();member(s,i,school,mem);
+  if(expectedDraftSnapshot!==null&&!same(expectedDraftSnapshot,stored))throw Error('Reviewed Draft changed; reload');
   const verified=validateData({s,manifest,settings,stored});
   if(verified.revision!==expectedDraftRevision||(prior?.saveRevision??0)!==expectedSaveRevision)throw Error('Saved marks or Draft changed; reload');
   if(review?.format!=='smss-v47-private-class-review-v1'||review.schoolId!==s.schoolId||review.draftId!==s.id||review.reviewedBy!==i.uid||!same(review.draft,stored)||!same(review.components,settings.components))throw Error('Exact current Admin review required');
   const data={format:'smss-v47-spark-reviewed-class-save-v1',schoolId:s.schoolId,classId:s.classId,subjectId:s.subjectId,examId:s.examId,rosterVersion:manifest.version,saveRevision:expectedSaveRevision+1,savedBy:i.uid,savedAt:api.serverTimestamp(),draft:stored,components:settings.components};
   if(new TextEncoder().encode(JSON.stringify(data)).length>800000)throw Error('Saved class exceeds safe document size');
-  tx.set(r.saved,data);
+  assertCurrent();i.check();tx.set(r.saved,data);
   return {saved:verified.rosterCount,saveRevision:data.saveRevision,official:false,publicationAllowed:false};
  });
- i.check();return Object.freeze(result);
+ assertCurrent();i.check();return Object.freeze(result);
 }
 export async function readReviewedClass({db,api,auth,actor,...input}){
  const s=scope(input),i=identity(s,actor,auth,false),r=refs(db,api,s,i.uid);

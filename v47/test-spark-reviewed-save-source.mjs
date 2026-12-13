@@ -17,3 +17,11 @@ const reader=readFileSync(new URL('./spark-reviewed-save-report.mjs',import.meta
 assert.ok(reader.includes('sc.sparkReviewedClassSavesEnabled!==true'));
 assert.doesNotMatch(reader,/official_read_views|class_mark_drafts|\.setDoc\(|tx\.set\(/);
 console.log('PASS opt-in school reviewed Save source, disabled unsupported scope, no automatic historical fallback');
+
+const grid=readFileSync(new URL('./v46-grid-workspace.mjs',import.meta.url),'utf8');
+assert.ok(grid.includes('internalSave.hidden=!internalAvailable()'));
+assert.ok(grid.includes('internalSave.onclick=()=>reviewSelected(true)'));
+assert.ok(grid.includes('expectedDraftSnapshot:snapshot,assertCurrent:check'));
+assert.ok(grid.includes('आधिकारिक नतिजा प्रकाशित हुँदैन।'));
+assert.ok(grid.includes('विद्यालयभित्र Admin, Teacher र Viewer'));
+console.log('PASS reviewed Save UI gated and separately confirmed, current exact reviewed snapshot pinned');

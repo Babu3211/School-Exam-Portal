@@ -13,6 +13,8 @@ import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
+import {saveReviewedClass} from './spark-reviewed-class-save.mjs';
+import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {enforceSchoolIdle} from './school-firebase-client.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
@@ -53,8 +55,9 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  $('classSaveArea').before(panel);
  const missing=$('v46GridMissingSettings');
  const body=$('v46GridBody'),load=$('v46GridLoad'),save=$('v46GridSave'),search=$('v46GridSearch'),status=$('v46GridStatus');
- let grid=null,seq=0,busy=false,disposed=false;
+ let grid=null,seq=0,busy=false,disposed=false,reviewedSchool=null;
  const sample=$('v46GridSample'),exportExcel=$('v46GridExport'),file=$('v46GridFile'),review=$('v46GridReview'),reviewStatus=$('v46GridReviewStatus');
+ const internalSave=doc.createElement('button');internalSave.type='button';internalSave.id='v46GridReviewedSave';internalSave.textContent='Save Reviewed Marks';internalSave.hidden=true;internalSave.disabled=true;review.after(internalSave);
  const selectedCleanScope=()=>{
   if(!grid||grid.selectedSubjects.size!==1)return null;
   const j=[...grid.selectedSubjects][0],scope=grid.options.scopes[j];
@@ -69,8 +72,9 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   if(savedActions.dataset.scopeKey!==key){savedActions.dataset.scopeKey=key;savedActions.replaceChildren();for(const {scope,j} of entries){const button=doc.createElement('button');button.type='button';button.dataset.savedSubject=String(j);button.textContent=scope.name+' · Revision '+scope.revision;button.onclick=()=>{if(disposed||busy||!grid||!isCurrent()||auth.currentUser?.uid!==actor.uid||grid.options.scopes[j]!==scope)return;grid.selectedSubjects.clear();grid.selectedSubjects.add(j);grid.render();grid.filter(search.value);onGridChange();};savedActions.append(button)}}
   for(const button of savedActions.querySelectorAll('button')){button.disabled=busy;button.setAttribute('aria-pressed',String(grid?.selectedSubjects.size===1&&grid.selectedSubjects.has(Number(button.dataset.savedSubject))));}
  };
- const syncExcel=()=>{const selected=grid?.selectedSubjects;const scope=selected?.size===1?grid.options.scopes[[...selected][0]]:null;setRevisionAction(save,scope?.revision,'one complete subject draft (not published)');const disabled=busy||!grid||grid.selectedSubjects.size!==1;sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;review.disabled=busy||!selectedCleanScope();syncSavedSubjects();};
- const clear=()=>{seq++;missing.hidden=true;missing.textContent='';body.removeEventListener('input',onGridChange);body.removeEventListener('change',onGridChange);grid?.destroy();grid=null;delete savedActions.dataset.scopeKey;save.disabled=true;search.value='';file.value='';reviewStatus.textContent='';syncExcel();};
+ const internalAvailable=()=>reviewedSaveReportAvailable({school:reviewedSchool,actor,classId:$('schoolClass').value,term:$('term').value});
+ const syncExcel=()=>{const selected=grid?.selectedSubjects;const scope=selected?.size===1?grid.options.scopes[[...selected][0]]:null;setRevisionAction(save,scope?.revision,'one complete subject draft (not published)');const disabled=busy||!grid||grid.selectedSubjects.size!==1;sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;review.disabled=busy||!selectedCleanScope();internalSave.hidden=!internalAvailable();internalSave.disabled=busy||!internalAvailable()||!selectedCleanScope();syncSavedSubjects();};
+ const clear=()=>{seq++;reviewedSchool=null;missing.hidden=true;missing.textContent='';body.removeEventListener('input',onGridChange);body.removeEventListener('change',onGridChange);grid?.destroy();grid=null;delete savedActions.dataset.scopeKey;save.disabled=true;search.value='';file.value='';reviewStatus.textContent='';syncExcel();};
  const filters=[$('schoolClass'),$('term')];
  let previous=filters.map(f=>f.value);
  const changed=event=>{
@@ -92,6 +96,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   try{
    if(!/^(?:[1-9]|10)$/.test(classId)||!Object.hasOwn(gridTerms,examId))throw Error('IEMIS grid supports Classes 1–10 and four terms; use subject entry otherwise');
    status.textContent='विद्यार्थी, विषय र Settings लोड हुँदैछन्…';await verify(check);
+   const schoolSnapshot=await api.getDocFromServer(api.doc(db,'schools',schoolId));check();reviewedSchool=schoolSnapshot.exists()?schoolSnapshot.data():null;
    // Independent, school-scoped reads; retain the same validation and final role check.
    const [inventory,roster]=await Promise.all([
     (async()=>{const subjects=(await readSchoolSubjectCatalog({db,api,actor,schoolId,schoolClass:classId,assertCurrent:check})).map(s=>({...s,schoolId,class:classId}));check();return readConfiguredSubjectScope({db,api,schoolId,classId,examId,assertCurrent:check,subjects})})(),
@@ -188,8 +193,8 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   }catch(e){if(n===seq&&!disposed){clear();status.textContent='Save स्थिति पुष्टि गर्न कक्षा पुनः लोड गर्नुहोस्। '+neError(e)}}
   finally{current.busy=false;setBusy(false)}
  };
- review.onclick=async()=>{
-  if(busy||disposed)return;
+ const reviewSelected=async(internal=false)=>{
+  if(busy||disposed||internal&&!internalAvailable())return;
   const selected=selectedCleanScope();if(!selected)return;
   const {j,scope}=selected,current=grid,n=seq,revision=scope.revision;
   const baseCheck=scopeCheck(n,$('schoolClass').value,$('term').value);
@@ -225,9 +230,20 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    const confirmed=await loadCurrentPrivateClassReview(args);check();
    if(confirmed.privateReviewVerified!==true||confirmed.publicationAllowed!==false)throw Error('Private review verification failed');
    reviewStatus.textContent='Revision '+confirmed.revision+' — '+confirmed.rosterCount+' विद्यार्थीको निजी समीक्षा पुष्टि भयो। आधिकारिक प्रकाशनका लागि छुट्टै स्वीकृति आवश्यक छ।';
-  }catch(e){if(n===seq&&!disposed)reviewStatus.textContent='निजी समीक्षा पुष्टि भएन; सुरक्षित Draft पुनः लोड गरी जाँच गर्नुहोस्। '+neError(e)}
+   if(internal){
+    const schoolSnap=await api.getDocFromServer(api.doc(db,'schools',schoolId));check();
+    if(!schoolSnap.exists()||!reviewedSaveReportAvailable({school:schoolSnap.data(),actor,classId:scope.context.classId,term:scope.context.examId}))throw Error('Reviewed Save not enabled for this school');
+    const priorSnap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',completeClassDraftId(scope.context)));check();
+    const prior=priorSnap.exists()?priorSnap.data():null;
+    if(prior?.draft?.revision===revision){reviewStatus.textContent='यो Revision पहिले नै Save गरिएको छ।';return;}
+    if(!window.confirm(scope.name+' — '+confirmed.rosterCount+' विद्यार्थीको समीक्षा गरिएको अङ्क विद्यालयभित्र Admin, Teacher र Viewer लाई हेर्न मिल्ने गरी Save गर्ने? आधिकारिक नतिजा प्रकाशित हुँदैन।')){reviewStatus.textContent='विद्यालयभित्र Save रद्द भयो। निजी समीक्षा सुरक्षित छ।';return;}
+    check();const result=await saveReviewedClass({...args,expectedDraftRevision:revision,expectedSaveRevision:prior?.saveRevision??0,expectedDraftSnapshot:snapshot,assertCurrent:check});check();
+    reviewStatus.textContent=scope.name+' — '+result.saved+' विद्यार्थीको समीक्षा गरिएको अङ्क Save भयो। Ledger मा हेर्न मिल्छ। आधिकारिक प्रकाशन भएको छैन।';
+   }
+  }catch(e){if(n===seq&&!disposed)reviewStatus.textContent=(internal?'समीक्षा वा Save स्थिति पुनः लोड गरी जाँच गर्नुहोस्। ':'निजी समीक्षा पुष्टि भएन; सुरक्षित Draft पुनः लोड गरी जाँच गर्नुहोस्। ')+neError(e)}
   finally{setBusy(false)}
  };
+ review.onclick=()=>reviewSelected(false);internalSave.onclick=()=>reviewSelected(true);
  const dispose=()=>{disposed=true;clear();for(const f of filters)f.removeEventListener('change',changed,true);panel.remove()};
  dispose.hasPendingChanges=()=>!!grid&&[...grid.drafts.values()].some(d=>d.dirty);
  dispose.hasPendingOperation=()=>!!grid&&busy;
