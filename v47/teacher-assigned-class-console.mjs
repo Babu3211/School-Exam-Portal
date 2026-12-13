@@ -189,7 +189,7 @@ function clearTeacherDraft(){
  resetLegacyMarks();
  draftEpoch++;draftContext=null;setRevisionAction($('saveTeacherDraft'),null,'assigned subject draft (not published)');draftInspected=false;draftRecoveryRequired=false;savedFormSnapshot=null;
  $('teacherDraftRows').replaceChildren();$('teacherDraftHeader').replaceChildren();
- $('teacherDraftStatus').textContent='';
+ $('teacherDraftStatus').textContent='';$('teacherDraftStatus').removeAttribute('title');
  $('inspectTeacherDraft').disabled=true;$('saveTeacherDraft').disabled=true;
  $('teacherExcelFile').value='';$('teacherExcelFile').disabled=true;$('teacherExcelImport').disabled=true;$('teacherExcelSample').disabled=true;
 }
@@ -352,10 +352,12 @@ $('loadTeacherDraft').onclick=async()=>{
   }
   $('teacherDraftRows').append(fragment);
   savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));
-  const status=$('teacherDraftStatus');
+  const status=$('teacherDraftStatus');status.removeAttribute('title');
   if(prefill){
    const full=legacyDraftPrefillStatus(prefill,roster.studentIds.length);
-   status.textContent=roster.count+' विद्यार्थी · '+prefill.loaded+' पुराना अङ्क भरिए · '+(roster.count-prefill.loaded)+' बाँकी। '+(prefill.skipped?prefill.skipped+' पुराना अभिलेख जाँच आवश्यक। ':'')+(prefill.reason==='No original marks'?'पुराना अङ्क भेटिएनन्। ':prefill.reason?full.split('। ').slice(4,5).join('')+'। ':'')+(roster.count>prefill.loaded?'प्रमाणित अङ्क मात्र भर्नुहोस्।':'');
+   const reason=({'No original marks':'पुराना अङ्क भेटिएनन्।','Multiple original exams; no automatic copy':'एकभन्दा बढी मूल परीक्षा भेटिए।','Original academic year not verified':'मूल शैक्षिक वर्ष प्रमाणित भएन।','Saved Draft retained':'पुरानो Draft सुरक्षित छ।'})[prefill.reason]??(prefill.reason?'पुराना अभिलेख जाँच आवश्यक छ।':'');
+   status.title=full;
+   status.textContent=roster.count+' विद्यार्थी · '+prefill.loaded+' पुराना अङ्क भरिए · '+(roster.count-prefill.loaded)+' बाँकी। '+(prefill.skipped?prefill.skipped+' पुराना अभिलेख जाँच आवश्यक। ':'')+(reason?reason+' ':'')+(roster.count>prefill.loaded?'प्रमाणित अङ्क मात्र भर्नुहोस्।':'');
   }else status.textContent=roster.count+' विद्यार्थी · '+(restored?'Draft सुरक्षित छ (Revision '+restored.revision+')।':'नयाँ Draft।');
  }catch(e){if(current===draftEpoch&&request===epoch){clearTeacherDraft();$('teacherDraftStatus').textContent='Teacher Draft खोल्न सकिएन ('+stage+'): '+neError(e)}}
  finally{if(request===epoch)lock(false)}
