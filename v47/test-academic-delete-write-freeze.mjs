@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const rules=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
+const baseline=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
+const rules=readFileSync(new URL('./diagnostics/academic-delete-firestore.rules',import.meta.url),'utf8');
+assert.ok(!baseline.includes('academicWriteFrozen'),'Approved Rules must not be changed by candidate');
 const marker='      allow get: if canRead(sid);\n      allow list: if superAdmin();';
 assert.ok(rules.includes(marker));
 const tail=rules.slice(rules.indexOf(marker)),head=rules.slice(0,rules.indexOf(marker));
@@ -13,3 +15,12 @@ assert.equal((finance.match(/academicWritesOpen\(sid\)/g)||[]).length,1,'Freeze 
 assert.match(tail,/allow create: if \(\(superAdmin\(\) && validMember\(\)\) \|\| adminCanCreate\(\)\) && academicWritesOpen\(sid\)/);
 assert.match(tail,/allow create: if \(\(memberRole\(sid, 'school_admin'\) && validAdminAttendance\(\)\) \|\| teacherAttendanceAllowed\(sid, id\)\) && academicWritesOpen\(sid\)/);
 console.log('PASS all 34 allowed academic write clauses gated; finance rules excluded');
+
+// Ensure every byte of the candidate is explained by the intended freeze transform.
+const start=baseline.indexOf(marker);assert.ok(start>=0);
+const expectedTail=baseline.slice(start).replace(/(allow\s+(?:create|update|delete|write)(?:\s*,\s*(?:create|update|delete|write))*\s*:\s*if\s+)([\s\S]*?);/g,(whole,lead,expr)=>{
+ if(expr.trim()==='false'||expr.trim()==='superAdmin() && validSchool(sid)')return whole;
+ const wrap=expr.includes('|| adminCanCreate()')||expr.includes('|| adminCanUpdate()')||expr.trim()==="(memberRole(sid, 'school_admin') && validAdminAttendance()) || teacherAttendanceAllowed(sid, id)";
+ return lead+(wrap?'('+expr+')':expr)+' && academicWritesOpen(sid);';
+});
+assert.equal(rules,baseline.slice(0,start)+"      // Trusted maintenance field; reads and finance rules remain unchanged.\n      function academicWritesOpen(sid) {\n        return get(schoolPath(sid)).data.get('academicWriteFrozen', false) == false;\n      }\n"+expectedTail,'Candidate must preserve all other Rules bytes');

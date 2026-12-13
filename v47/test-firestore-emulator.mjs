@@ -1246,12 +1246,23 @@ try{
    console.log('PASS synthetic subject and term staging deletion through common executor; unrelated second term and subject preserved');
   });
  }
+ console.log('V47 Firestore emulator: staging plus official publication pointer/header/audit are server-only for all browser roles');
+}finally{await env.cleanup();}
+
+// The candidate is loaded only in the isolated emulator, after the normal
+// suite. The approved deployed source and its historical hashes stay intact.
+{
+ const candidateRules=readFileSync(new URL('./diagnostics/academic-delete-firestore.rules',import.meta.url),'utf8');
+ const env=await initializeTestEnvironment({projectId:'smss-v47-emulator-tests',firestore:{rules:candidateRules,host:'127.0.0.1',port:8187}});
+ const db=uid=>env.authenticatedContext(uid).firestore();
+ try{
  // Academic freeze fixture: school-scoped, read-preserving, trusted-only.
  {
   const sid='77331155',other='77331166',adminUid='freeze_admin',teacherUid='freeze_teacher',viewerUid='freeze_viewer';
   const at=(f,id,...parts)=>doc(f,'schools',id,...parts);
   await env.withSecurityRulesDisabled(async ctx=>{
    const f=ctx.firestore();
+   await setDoc(doc(f,'v47_super_admins','root_super'),{active:true});
    for(const id of [sid,other]){
     await setDoc(at(f,id),{id,iemisCode:id,name:'Freeze fixture',active:true});
     for(const [uid,role] of [[adminUid,'school_admin'],[teacherUid,'teacher'],[viewerUid,'viewer']])await setDoc(at(f,id,'members',uid),{uid,schoolId:id,role,active:true});
@@ -1287,5 +1298,10 @@ try{
   await assertSucceeds(setDoc(at(teach,sid,'attendance','2026-12-02_ram'),attendance(sid,'2026-12-02')));
   console.log('PASS school freeze blocks academic client writes, preserves reads and other school, restores after trusted unlock');
  }
- console.log('V47 Firestore emulator: staging plus official publication pointer/header/audit are server-only for all browser roles');
-}finally{await env.cleanup();}
+
+ }finally{
+  await env.cleanup();
+  const restored=await initializeTestEnvironment({projectId:'smss-v47-emulator-tests',firestore:{rules,host:'127.0.0.1',port:8187}});
+  await restored.cleanup();
+ }
+}
