@@ -6,12 +6,27 @@ export function mountNativeAttendance({host,connection,member,isCurrent,navigate
  const root=element.attachShadow({mode:'open'});
  const style=document.createElement('style');style.textContent=STYLE;
  const main=document.createElement('main');main.innerHTML=VIEW_MARKUP;root.append(style,main);host.replaceChildren(element);
- const date=root.getElementById('date'),klass=root.getElementById('schoolClass');
+ const $=id=>root.getElementById(id);
+ const date=$('date'),klass=$('schoolClass');
+ const notice=main.querySelector(':scope > .notice');
+ if(notice)notice.textContent=member.role==='viewer'?'हेर्न मात्र मिल्छ।':'समूहगत Save आंशिक हुन सक्छ।';
+ $('heading').classList.add('attendance-duplicate-title');
+ const rename=(id,label)=>{const control=$(id);control.title=control.textContent;control.textContent=label;};
+ for(const [id,label] of [['allPresent','All Present'],['allAbsent','All Absent'],['teacherAllPresent','All Present'],['teacherAllAbsent','All Absent'],['bulkSave','Save Selected'],['atomicSave','Atomic Save'],['rosterNext','More Students'],['load','View Attendance'],['next','Load More'],['legacyLoad','View History'],['legacyExport','Export Excel']])rename(id,label);
+ const shortParagraph=(container,oldPrefix,copy)=>{for(const p of container.querySelectorAll('p:not([id])'))if(p.textContent.trim().startsWith(oldPrefix))p.textContent=copy;};
+ shortParagraph($('writeArea'),'Teachers require','तोकिएको विद्यार्थीको हाजिरी मात्र सच्याउनुहोस्।');
+ shortParagraph($('work'),'Atomic Save','Atomic Save: API आवश्यक; बढीमा ५०० विद्यार्थी।');
+ shortParagraph($('work'),'सुरक्षित गर्दा','पूरा कक्षा Save गर्न सबै विद्यार्थी लोड गरी हाजिरी जनाउनुहोस्। समूहगत Save आंशिक हुन सक्छ।');
+ shortParagraph($('work'),'शिक्षकले प्रमाणित','त्रुटि भए पुनः Save अघि सबै अभिलेख जाँच्नुहोस्।');
+ shortParagraph($('legacyAttendance'),'पहिले सुरक्षित','पुरानो हाजिरी हेर्न मात्र मिल्छ।');
+ $('legacyAttendance').querySelector('h3').textContent='Attendance History';
+ $('writeArea').querySelector('h3').textContent='Individual Attendance';
+ const dateLabel=date.closest('label');for(const n of dateLabel.childNodes)if(n.nodeType===3)n.textContent='Date (AD) ';
  const filters=document.createElement('div');filters.className='attendance-filters';
  date.closest('label').before(filters);filters.append(klass.closest('label'),date.closest('label'));
- const bsLabel=document.createElement('label');bsLabel.textContent='Nepali date (BS 2083) ';
+ const bsLabel=document.createElement('label');bsLabel.textContent='Date (BS 2083) ';
  const bs=document.createElement('input');bs.id='attendanceBsDate';bs.type='text';bs.placeholder='2083-MM-DD';bs.maxLength=10;bs.autocomplete='off';bsLabel.append(bs);
- const apply=document.createElement('button');apply.type='button';apply.id='attendanceBsApply';apply.textContent='Apply BS Date';
+ const apply=document.createElement('button');apply.type='button';apply.id='attendanceBsApply';apply.textContent='Apply';
  const hint=document.createElement('p');hint.id='attendanceBsStatus';hint.setAttribute('role','status');
  const bsControls=document.createElement('div');bsControls.className='attendance-bs-controls';
  bsControls.append(bsLabel,apply);filters.after(bsControls,hint);
@@ -32,9 +47,10 @@ export function mountNativeAttendance({host,connection,member,isCurrent,navigate
  const rosterHeader=root.getElementById('rosterRows').closest('table').querySelector('thead tr');
  const savedHeader=document.createElement('th');savedHeader.textContent='Saved status';savedHeader.scope='col';rosterHeader.insertBefore(savedHeader,rosterHeader.lastElementChild);
  rosterHeader.lastElementChild.textContent='New selection';
- const savedHint=document.createElement('p');savedHint.textContent='Saved status देखिएका अभिलेखमा आधारित छ। नयाँ छनोट Save गरेपछि मात्र परिवर्तन हुन्छ। Not loaded भए Show attendance / Load more बाट जाँच्नुहोस्।';root.getElementById('rosterCount').after(savedHint);
+ const savedHint=document.createElement('p');savedHint.textContent='Not loaded भए View Attendance थिच्नुहोस्।';root.getElementById('rosterCount').after(savedHint);
  for(const [id,label] of [['save','Save'],['verifiedSave','Save'],['teacherBulkSave','Save']]){const button=root.getElementById(id);button.title=button.textContent;button.textContent=label;button.setAttribute('aria-label',button.title);}
  style.textContent+=' #attendanceModeNav button{background:#fff;color:#175e9e;border:1px solid #a7bed6;font-weight:650;min-height:44px!important} #attendanceModeNav button[aria-pressed=true]{background:#175e9e;color:white;border-color:#175e9e} .attendance-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}.attendance-filters label{min-width:0;margin:0}.attendance-filters select,.attendance-filters input{width:100%;box-sizing:border-box}.attendance-bs-controls{display:flex;align-items:end;gap:8px;margin:6px 0}.attendance-bs-controls label{flex:1;min-width:0;margin:0}.attendance-bs-controls input{display:block;width:100%;margin-top:4px}.attendance-bs-controls button{flex:none;min-height:44px;margin:0} #attendanceBsStatus:empty{display:none} main>.notice{font-size:13px;line-height:1.5;padding:9px 10px;margin:6px 0} @media(max-width:360px){.attendance-filters{grid-template-columns:1fr}}';
+ style.textContent+=' main{font-size:14px} section{padding:10px;margin:8px 0} .attendance-duplicate-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)} #work p{font-size:13px;line-height:1.45;margin:6px 0} #work p:empty,#message:empty{display:none} #work button{min-height:44px} #work h3{font-size:16px;margin:8px 0} .attendance-filters input,.attendance-filters select,.attendance-bs-controls input{font-size:16px;min-height:44px} #attendanceModeNav{gap:6px!important} #attendanceModeNav button{flex:1 1 100px!important;font-size:13px;padding:7px 5px} @media(max-width:560px){#work{padding:8px} #work button{font-size:13px;padding:7px 8px}}';
  let disposed=false,dispose=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{

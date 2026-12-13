@@ -56,7 +56,7 @@ const subjectPanel=mountSubjectAttendancePanel({host:work,getSession:()=>active(
   historyWorkspace=document.createElement('div');historyWorkspace.id='attendanceHistoryWorkspace';historyWorkspace.hidden=true;
   $('heading').after(attendanceNav);work.append(subjectWorkspace,historyWorkspace);
   subjectWorkspace.append($('subjectAttendancePanel'));historyWorkspace.append($('legacyAttendance'));
-  for(const [mode,label] of [['daily','Daily Attendance'],['subject','Subject Attendance'],['history','Attendance History']]){
+  for(const [mode,label] of [['daily','Daily'],['subject','Subject'],['history','History']]){
    const button=document.createElement('button');button.type='button';button.id='attendanceMode'+mode[0].toUpperCase()+mode.slice(1);button.textContent=label;button.style.cssText='min-height:40px;flex:1 1 140px';
    button.onclick=()=>{
     if(!active()||!actor||button.hidden||mode===attendanceMode)return;
@@ -65,7 +65,7 @@ const subjectPanel=mountSubjectAttendancePanel({host:work,getSession:()=>active(
    };
    attendanceModes.set(mode,button);attendanceNav.append(button);
   }
-  const hint=document.createElement('p');hint.textContent='हाजिरीको प्रकार छान्नुहोस्। विकल्प बदल्दा Save नगरेका प्रविष्टि यथावत् रहन्छन्।';attendanceNav.after(hint);
+  // No repeated mode instructions; pending local selections remain protected.
  }
 let savedRosterScope=null;
 const rosterStatus=studentId=>savedAttendanceStatus({records,scope:savedRosterScope,schoolId,classId:$('schoolClass').value,date:$('date').value,studentId});

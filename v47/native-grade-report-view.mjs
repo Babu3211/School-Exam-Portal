@@ -18,25 +18,34 @@ export function arrangeNativeReportWorkspace(root,name){
  const labels={legacy:'Previous saved marks',draft:'IEMIS reference draft',configuredDraft:'Saved marks (private)',configuredGradeDraft:'Saved marks (private)',reviewedDraft:'Reviewed marks (private)',configuredCommitted:'Published marks',configuredGradeCommitted:'Published grades',sparkCommitted:'Published reference',committed:'Published server reference'};
  for(const option of select.options)if(labels[option.value])option.textContent=labels[option.value];
  const details=doc.createElement('details'),summary=doc.createElement('summary');
- summary.textContent='More Options';details.id='reportAdvanced';details.append(summary,sourceLabel);
+ summary.textContent='Options';details.id='reportAdvanced';details.append(summary,sourceLabel);
  const originals=$('legacyExamArea');
  const partial=$('partialHistorical')?.closest('label'),individual=$('individualReviewArea');
  // Keep explanatory copy and original selection controls, including hidden states.
  const extra=[...area.children].filter(node=>node.tagName==='P'&&!node.id);
+ // Keep useful controls, not duplicate paragraphs. Source and incomplete-report guards stay unchanged.
+ for(const p of extra){if(p.contains($('historicalReference')))continue;p.textContent=p.textContent.includes('सबै विद्यार्थीको अङ्क')?'एक विद्यार्थीको समीक्षा मात्र; Excel र Print उपलब्ध छैन।':'';}
  // The active source stays visible beside class/term; technical details are optional.
  const warning=root.querySelector('main > .warn'),short=warning?.querySelector('strong');
- if(warning&&short){const full=doc.createElement('p');full.textContent=[...warning.childNodes].filter(node=>node!==short).map(node=>node.textContent).join('').trim();warning.replaceChildren(short);warning.classList.add('report-compact-notice');details.append(full)}
+ if(warning&&short){short.textContent='पूर्वावलोकन — आधिकारिक होइन।';warning.replaceChildren(short);warning.classList.add('report-compact-notice')}
  const errorDetail=doc.createElement('p');errorDetail.id='reportErrorDetail';errorDetail.hidden=true;
- details.append($('historicalReference'),...extra,originals,...[partial,individual].filter(Boolean),errorDetail);
- for(const id of ['partialHistoryTable','gradeOutput']){const container=$(id);if(!container)continue;const hint=doc.createElement('p');hint.className='report-scroll-hint';hint.textContent='पूरै तालिका हेर्न बायाँ–दायाँ सार्नुहोस्।';container.before(hint);container.tabIndex=0;container.setAttribute('role','region');container.setAttribute('aria-label','Scrollable ledger table')}
+ details.append($('historicalReference'),...extra.filter(p=>p.textContent&&!p.textContent.includes('पुराना सुरक्षित अङ्क हेर्न')),originals,...[partial,individual].filter(Boolean),errorDetail);
+ for(const p of extra)if(p.parentElement===area)p.remove();
+ for(const p of originals.querySelectorAll('p:not([id])'))p.textContent='एकभन्दा बढी परीक्षा भए मात्र छान्नुहोस्।';
+ for(const id of ['partialHistoryTable','gradeOutput']){const container=$(id);if(!container)continue;container.tabIndex=0;container.setAttribute('role','region');container.setAttribute('aria-label','Scrollable ledger table')}
  filters.after(buttons);buttons.after($('progress'),details);
  if(tabs&&name!=='mark-entry-ledger'){
   buttons.after(tabs);
   const ledger=$('ledgerArea');
   if(ledger.contains($('exportExcel')))ledger.prepend($('exportExcel'));
  }
+ const ledger=$('ledgerArea'),sheet=$('sheetArea');
+ const ledgerTitle=ledger.querySelector('h2');if(ledgerTitle)ledgerTitle.textContent=name==='mark-entry-ledger'?'Mark Entry Ledger':name==='mark-ledger'?'Mark Ledger':'Grade Ledger';
+ const sheetTitle=sheet.querySelector('h2');if(sheetTitle)sheetTitle.textContent='Grade Sheet';
+ for(const p of ledger.querySelectorAll(':scope > p:not([id]):not(.warn)'))if(/PRIVATE DRAFT|Excel मा सम्पूर्ण समीक्षा/.test(p.textContent))p.remove();
+ for(const [id,label] of [['exportExcel','Export Excel'],['previewSheet','Preview'],['printSheet','Print / PDF'],['cancel','Cancel']]){const button=$(id);button.title=button.textContent;button.textContent=label;}
  const sample=$('layoutSampleArea');
- if(sample){const design=doc.createElement('details'),title=doc.createElement('summary');title.textContent='Blank Grade Sheet Design';design.append(title,sample);area.after(design)}
+ if(sample){const design=doc.createElement('details'),title=doc.createElement('summary');title.textContent='Sample Design';design.append(title,sample);area.after(design)}
 }
 
 export function mountNativeGradeReport({host,connection,member,isCurrent,navigate,authorization=Promise.resolve(true),destination}){
@@ -58,6 +67,7 @@ export function mountNativeGradeReport({host,connection,member,isCurrent,navigat
  main #reportArea>button.academic-action-button[aria-controls=reportAdvanced]{padding:6px 12px;min-height:44px;margin:4px 0;font-size:13px}
  main #reportArea #progress:empty,main #message:empty{display:none}
  main #reportErrorDetail{font-size:13px;line-height:1.5}
+ main #reportArea{padding:10px;margin:6px 0} main #reportArea p{font-size:13px;line-height:1.45;margin:6px 0} main #reportArea p:empty{display:none} main #reportArea h2{font-size:16px;margin:6px 0} main .report-compact-notice{font-size:12px;padding:6px 9px;margin:4px 0}
  }`;
  if(name!=='mark-entry-ledger'){main.classList.add('v46-exam');style.textContent+=examScreen;}
  let disposed=false,dispose=null;

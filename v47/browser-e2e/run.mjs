@@ -1904,8 +1904,17 @@ try{
     assert.equal(await module.locator('#draftTerm').inputValue(),'1st');
     assert.deepEqual(await module.locator('.teacher-filters select').evaluateAll(nodes=>nodes.map(x=>x.id)),['classId','draftTerm','subjectId']);
     assert.equal(await module.locator('#loadTeacherDraft').textContent(),'Show Students');
+    await module.locator('#teacherAllSubjects').waitFor({state:'visible'});
+    assert.equal(await module.locator('#teacherAllSubjects').getAttribute('aria-pressed'),'true');
+    assert.equal(await module.locator('#v46GridLoad').isVisible(),true);
+    assert.equal(await module.locator('#teacherSingleSubject').isVisible(),true);
+    await module.locator('#teacherSingleSubject').click();
     assert.equal(await module.locator('.teacher-secondary[open]').count(),0);
     assert.equal(await module.locator('#loadLegacyMarks').isVisible(),false);
+    assert.equal(await module.locator('#loadAssignments').isVisible(),true);
+    assert.equal(await module.locator('#loadAssignments').textContent(),'Refresh');
+    assert.equal(await module.locator('#loadAttendance').isVisible(),false);
+    assert.deepEqual(await module.locator('.teacher-secondary summary').allTextContents(),['Excel Import / Export']);
     assert.equal(await module.locator('#saveTeacherDraft').isDisabled(),true);
     assert.equal(await module.locator('#saveTeacherDraft').textContent(),'Save');
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
@@ -1921,6 +1930,34 @@ try{
     await module.locator('#classId').selectOption('1');
     await module.locator('#draftTerm').selectOption('final');
     await module.locator('#subjectId option[value="math"]').waitFor({state:'attached'});
+    await module.locator('#teacherAllSubjects').click();
+    await module.locator('#v46GridLoad:enabled').click();
+    await module.locator('#v46GridBody input[data-grid-key="count"]').first().waitFor({state:'visible'});
+    assert.ok((await module.locator('#v46GridBody thead').textContent()).includes('Full Marks'));
+    assert.ok((await module.locator('#v46GridBody thead').textContent()).includes('No. of Learning Achievement'));
+    assert.equal(await module.locator('#v46GridBody input[data-grid-subject]').count(),1,'Only assigned Math appears');
+    assert.equal(await module.locator('#v46GridReview').count(),0,'No Admin review action');
+    // Actual emulator save through the shared form, preserving all prior fixture state.
+    const teacherGridRef=db.doc('schools/'+school.sid+'/teacher_mark_drafts/'+uid+'/class_drafts/1_math_final');
+    const adminGridRef=db.doc('schools/'+school.sid+'/class_mark_drafts/1_math_final');
+    const teacherBefore=await teacherGridRef.get(),adminBefore=await adminGridRef.get();
+    try{
+     const rows=module.locator('#v46GridBody tbody tr');
+     for(let i=0;i<await rows.count();i++){
+      const row=rows.nth(i),absent=row.locator('input[data-grid-absent]');
+      if(await absent.isChecked())await absent.uncheck();
+      await row.locator('input[data-grid-key="count"]').fill('5');
+      await row.locator('input[data-grid-key="obtained"]').fill('17');
+     }
+     page.once('dialog',d=>d.accept());
+     await module.locator('#v46GridSave').click();
+     await module.locator('#v46GridStatus').filter({hasText:'Draft सुरक्षित भयो'}).waitFor({state:'visible'});
+     const saved=(await teacherGridRef.get()).data();
+     assert.equal(saved.revision,(teacherBefore.exists?teacherBefore.data().revision:0)+1);
+     assert.ok(saved.entries.every(row=>row.values.got===17));
+     assert.deepEqual((await adminGridRef.get()).data(),adminBefore.data(),'Teacher Grid cannot modify Admin Draft');
+    }finally{if(teacherBefore.exists)await teacherGridRef.set(teacherBefore.data());else await teacherGridRef.delete()}
+    await module.locator('#teacherSingleSubject').click();
     await module.locator('#subjectId').selectOption('math');
     await module.locator('#loadTeacherDraft').click();
     const teacherMark=module.locator('#teacherDraftRows input[data-component]').first();
@@ -2949,7 +2986,7 @@ try{
         assert.equal(await view.locator('#reportSource').isVisible(),false);
         console.log('PASS one-click daily report selects current draft or already migrated marks without source buttons: '+school.sid);
        }
-       await view.locator('button.academic-action-button').filter({hasText:'More Options'}).click();
+       await view.locator('button.academic-action-button').filter({hasText:'Options'}).click();
        assert.equal(await view.locator('#historicalReference').isVisible(),true);
        assert.equal(await view.locator('#reportSource').isVisible(),true);
        await view.locator('#reportSource').selectOption('legacy');
@@ -3598,7 +3635,7 @@ try{
     assert.equal((await ask(session.page,request)).ok,false,'No transfer before an explicit saved-report load');
     await native.locator('#schoolClass').selectOption('1');
     await native.locator('#term').selectOption('final');
-    await native.locator('button.academic-action-button').filter({hasText:'More Options'}).click();
+    await native.locator('button.academic-action-button').filter({hasText:'Options'}).click();
     await native.locator('#reportSource').selectOption('configuredCommitted');
     await native.locator('#load').click();
     await native.locator('#ledgerArea').waitFor({state:'visible'});

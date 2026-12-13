@@ -134,7 +134,7 @@ async function loadAssignedSubjects(chooseInitialClass){
   }
   if(verified.length===1)$('subjectId').value=verified[0].id;
   $('load').disabled=true;
-  message(verified.length+' विषय उपलब्ध। '+(missingSettings?missingSettings+' विषयको Settings बाँकी छ। ': '')+'विषय छानेर Show Students थिच्नुहोस्।');
+  message(verified.length+' विषय उपलब्ध। '+(missingSettings?missingSettings+' विषयको Settings बाँकी छ। ': '')+'');
  }catch(e){if(request===epoch&&selection===selectionEpoch){$('subjectId').replaceChildren();message('तोकिएको विषय लोड भएन: '+neError(e))}}
  finally{if(request===epoch)lock(false)}
 }
@@ -476,6 +476,7 @@ $('saveTeacherDraft').onclick=async()=>{
 
 if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
 const dispose=()=>{if(disposed)return;disposed=true;epoch++;selectionEpoch++;draftEpoch++;actor=null;schoolId=null;draftContext=null;attendanceClasses.clear();unsubscribe?.();};
+dispose.discardLocalDraft=()=>{if(busy)return false;clearTeacherDraft();lock(false);return true};
 dispose.hasPendingChanges=hasLocalMarkEdits;
 dispose.hasPendingOperation=()=>!!draftContext&&busy;
 return dispose;

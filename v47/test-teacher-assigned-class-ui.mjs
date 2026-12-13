@@ -155,7 +155,11 @@ assert.ok(ui.includes("value.dataset.derivedFullMarks='1'"));
 assert.ok(ui.includes('refreshTeacherRowFullMarks(absent.closest'));
 const native=readFileSync(new URL('./native-teacher-assigned-class-view.mjs',import.meta.url),'utf8');
 assert.ok(native.includes('position:sticky;left:0'));
-assert.ok(native.includes("details('More options'"));
+assert.ok(native.includes("work.append($('loadAssignments'))"));
+assert.ok(native.includes("compatibility.hidden=true;compatibility.inert=true"));
+assert.ok(native.includes("$('loadAssignments').textContent='Refresh'"));
+assert.ok(!native.includes("details('More options'"));
+assert.ok(!native.includes("details('Saved V46 Marks (Read-only)'"));
 assert.ok(native.includes("details('Excel Import / Export'"));
 console.log('PASS compact teacher presentation; primary derived FM, blank/absent, Excel refresh and unchanged component count');
 
@@ -167,3 +171,13 @@ const identity={schoolId:'11111001',classId:'3',subjectId:'math',examId:'1st'};
 const schema=configuredGridSchema({...identity,settings:{...identity,active:true,components:primary}});
 assert.deepEqual(schema.map(c=>c.label),['No. of Learning Achievement','Full Marks','Obtained Learning Achievement']);
 assert.equal(schema[0].max,37);assert.equal(schema[2].max,148);
+
+const teacherGrid=readFileSync(new URL('./teacher-v46-grid-workspace.mjs',import.meta.url),'utf8');
+assert.match(teacherGrid,/new ConfiguredV46Grid\(/);
+assert.match(teacherGrid,/verifyTeacherSubjectAssignment/);
+assert.match(teacherGrid,/saveVerifiedTeacherClassDraft/);
+assert.doesNotMatch(teacherGrid,/saveVerifiedCompleteClassDraft|saveReviewedClass|savePrivateClassReview|['"]class_mark_drafts['"]/);
+assert.match(teacherGrid,/'teacher_mark_drafts',uid,'class_drafts'/);
+assert.match(teacherGrid,/grid\.prepareSubject|current\.prepareSubject/);
+assert.ok(native.includes('mountTeacherV46Grid'));
+console.log('PASS teacher uses the same configured IEMIS renderer with teacher-only data and save service');
