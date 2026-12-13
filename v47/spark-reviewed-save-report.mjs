@@ -17,7 +17,7 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
  const uid=auth?.currentUser?.uid;
  if(!uid||actor?.uid!==uid||actor?.schoolId!==schoolId||actor?.active!==true||!['school_admin','teacher','viewer'].includes(actor?.role)||typeof assertCurrent!=='function')
   throw Error('Verified active school membership required');
- if(!/^(?:[1-9]|10)$/.test(classNo)||!['1st','2nd','3rd','final'].includes(term))throw Error('IEMIS Classes 1–10 and exam terms only');
+ if(!/^(?:[1-9]|10)$/.test(classNo)||!['1st','2nd','final'].includes(term))throw Error('IEMIS Classes 1–10 and exam terms only');
  const role=actor.role;
  const check=()=>{assertCurrent();if(auth.currentUser?.uid!==uid||actor.role!==role||actor.active!==true||actor.schoolId!==schoolId)throw Error('School session changed')};
  const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null};
