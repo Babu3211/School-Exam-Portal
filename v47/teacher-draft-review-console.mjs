@@ -12,6 +12,7 @@ import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {teacherDraftReviewExcel} from './teacher-draft-review-excel.mjs';
 import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
+import {mountDepartedTeacherWorkPanel} from './departed-teacher-work-panel.mjs';
 export function mountTeacherDraftReview({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,isCurrent=()=>true}={}){
 let disposed=false,unsubscribe=null,connecting=false;
 const active=()=>!disposed&&isCurrent();
@@ -19,6 +20,8 @@ const $=id=>root.getElementById(id);
 let auth,authSdk,db,api,actor=null,schoolId=null,epoch=0,busy=false,requestId=0,verifiedSelection=null,verifiedRevision=null,verifiedReview=null;
 const status=msg=>{if(active())$('loginStatus').textContent=msg};
 let assignmentRequest=0,reviewAssignments=[],matchingAdminRevision=null;
+const historicalContext=()=>({actor,auth,schoolId,epoch});
+const historical=mountDepartedTeacherWorkPanel({root,context:historicalContext,assertCurrent:ctx=>{if(!active()||actor!==ctx.actor||epoch!==ctx.epoch||schoolId!==ctx.schoolId||auth?.currentUser?.uid!==ctx.actor?.uid)throw Error('School session changed')},verifyAdmin:async ctx=>{if(!await enforceSchoolIdle(auth,authSdk))throw Error('School session expired');await reverifyAdmin(ctx.actor.uid,ctx.schoolId)}});
 function clearAssignmentIdentity(){$('teacherUid').value='';$('subjectId').value='';}
 function clearAssignmentChoices(){assignmentRequest++;reviewAssignments=[];clearAssignmentIdentity();$('reviewAssignment').replaceChildren(new Option('Select an assignment',''));$('reviewAssignment').disabled=true;$('assignmentStatus').textContent='';}
 $('classId').addEventListener('change',clearAssignmentChoices);
@@ -28,6 +31,7 @@ function clearReview(msg=''){
  $('reviewStatus').textContent=msg;
 }
 function clearSession(){
+ historical.clear();
  epoch++;actor=null;schoolId=null;clearAssignmentChoices();clearReview('विद्यालय प्रशासकको सत्र प्रमाणित गर्न आवश्यक छ।');
  $('reviewArea').hidden=true;$('logout').disabled=true;$('schoolId').disabled=false;
 }
@@ -77,7 +81,7 @@ $('login').onclick=async()=>{
   if(!active()||current!==epoch||id!==$('schoolId').value.trim())throw Error('School selection changed');
   actor={uid:user.uid,role:'school_admin',active:true,schoolId:id};
   schoolId=id;$('schoolId').disabled=true;if(!existing)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>active()&&actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
-  $('reviewArea').hidden=false;$('logout').disabled=false;
+  $('reviewArea').hidden=false;$('logout').disabled=false;void historical.connect(historicalContext());
   $('adminBack').href='./school-admin.html?schoolId='+encodeURIComponent(id);
   status('विद्यालयको School Admin प्रमाणित भयो: '+id+'. Reviews are read-only.');
  }catch(e){
@@ -276,6 +280,6 @@ $('approveMatchingDraft').onclick=async()=>{
  finally{busy=false;$('review').disabled=!actor;$('exportDraft').disabled=!verifiedReview;$('approveMatchingDraft').disabled=!actor||matchingAdminRevision===null;}
 };
 if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
-return ()=>{if(disposed)return;disposed=true;epoch++;requestId++;assignmentRequest++;actor=null;schoolId=null;verifiedSelection=null;verifiedRevision=null;verifiedReview=null;reviewAssignments=[];matchingAdminRevision=null;unsubscribe?.();};
+return ()=>{if(disposed)return;historical.dispose();disposed=true;epoch++;requestId++;assignmentRequest++;actor=null;schoolId=null;verifiedSelection=null;verifiedRevision=null;verifiedReview=null;reviewAssignments=[];matchingAdminRevision=null;unsubscribe?.();};
 }
 if(location.pathname.endsWith('/teacher-draft-review.html'))mountTeacherDraftReview();
