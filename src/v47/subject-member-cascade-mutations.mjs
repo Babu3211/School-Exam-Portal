@@ -1,3 +1,4 @@
+import {assertNoResidualDeleteReference} from './delete-residual-reference-guard.mjs';
 import {planUnpublishedStagingSubjectDeletion} from './unpublished-staging-redaction.mjs';
 import {reviewSubjectElectiveLinks} from '../../v47/subject-elective-dependency.mjs';
 import {validateHistoricalPrivateReview} from './private-review-redaction.mjs';
@@ -49,6 +50,7 @@ export function buildSubjectCascadeMutations({schoolId,subjectId,classId,records
   }else reject();
   mutations.push({path:row.path,operation:'delete'});
  }
+ assertNoResidualDeleteReference({schoolId,targetId:subjectId,records,mutations});
  return done({schoolId,subjectId,classId},mutations);
 }
 export function buildMemberCascadeMutations({schoolId,uid,actorUid,records,confirmation}){

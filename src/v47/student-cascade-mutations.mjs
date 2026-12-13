@@ -1,3 +1,4 @@
+import {assertNoResidualDeleteReference} from './delete-residual-reference-guard.mjs';
 import {planUnpublishedStagingStudentRedaction} from './unpublished-staging-redaction.mjs';
 import {redactStudentFromHistoricalPrivateReview} from './private-review-redaction.mjs';
 import {isOwnedWorksheet} from './worksheet-cascade-identity.mjs';
@@ -76,5 +77,6 @@ export function buildStudentCascadeMutations({schoolId,studentId,classId,records
   reject();
  }
  if(mutations.length>400)throw Error('Atomic mutation batch exceeds safe bound');
+ assertNoResidualDeleteReference({schoolId,targetId:studentId,records,mutations});
  return {schoolId,studentId,mutations,inventoryComplete:false,writeAuthorized:false,permanentDeletion:true};
 }
