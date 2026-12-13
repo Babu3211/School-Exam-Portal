@@ -52,7 +52,7 @@ export async function saveReviewedClass({db,api,auth,actor,expectedDraftRevision
   if(new TextEncoder().encode(JSON.stringify(data)).length>800000)throw Error('Saved class exceeds safe document size');
   assertCurrent();i.check();tx.set(r.saved,data);
   return {saved:verified.rosterCount,saveRevision:data.saveRevision,official:false,publicationAllowed:false};
- });
+ },{maxAttempts:2});
  assertCurrent();i.check();return Object.freeze(result);
 }
 export async function readReviewedClass({db,api,auth,actor,...input}){
