@@ -34,7 +34,7 @@ assert.ok(html.includes('data-required-role="school_admin"'),'Admin-only module 
 // Concise navigation does not imply official publication: the actual warning and report gate remain.
 assert.match(html,/id="dashboardReleaseNotice"[^>]*role="note"/);
 const reportView=readFileSync(new URL('./native-grade-report-view.mjs',import.meta.url),'utf8');
-assert.match(reportView,/आन्तरिक अभिलेख — आधिकारिक नतिजा होइन/);
+assert.match(reportView,/आन्तरिक समीक्षा — प्रकाशन बाँकी/);
 assert.match(reportView,/official publication is disabled/);
 console.log('V47 School Admin navigation is role-gated and reverified; other modules remain visible');
 
