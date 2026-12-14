@@ -8,14 +8,14 @@ export function selectConfiguredLegacyReportSubjects({schoolId,classNo,term,regi
     !/^(?:[1-9]|10)$/.test(String(classNo))||!['1st','2nd','3rd','final'].includes(term)||
     !Array.isArray(registeredSubjects)||registeredSubjects.length<1||registeredSubjects.length>30||
     !Array.isArray(settingsDocs)||settingsDocs.length>120)throw Error('Verified report subject settings inventory required');
- const byId=new Map(),byName=new Map();
+ const byId=new Map();
  for(const subject of registeredSubjects){
   if(!subject||typeof subject.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(subject.id)||
      subject.schoolId!==schoolId||String(subject.class)!==String(classNo))throw Error('Registered subject scope mismatch');
   if(subject.active!==true)continue;
   const key=iemisSubjectKey(subject.name);
-  if(!key||byId.has(subject.id)||byName.has(key)||typeof subject.name!=='string'||!subject.name.trim())throw Error('Duplicate or invalid active subject');
-  byId.set(subject.id,subject);byName.set(key,subject);
+  if(!key||byId.has(subject.id)||typeof subject.name!=='string'||!subject.name.trim())throw Error('Duplicate or invalid active subject');
+  byId.set(subject.id,subject);
  }
  const selectedIds=new Set(),selectedKeys=new Set();
  for(const doc of settingsDocs){
