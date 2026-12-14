@@ -57,7 +57,7 @@ export async function loadVerifiedLegacyGradeReport({db,api,auth,actor,schoolId,
  const subjects=selectConfiguredLegacyReportSubjects({schoolId,classNo:String(classNo),term,registeredSubjects,settingsDocs});
  onProgress('Class subjects: '+subjects.length);
  const marks=await loadAllClassMarks({db,api,actor,schoolId,schoolClass:String(classNo),term,examId:selectedExamId,maxRecords:30000});check();
- const scoped=filterLegacyReportMarksToConfiguredSubjects({subjects,records}),records=scoped.records;
+ const scoped=filterLegacyReportMarksToConfiguredSubjects({subjects,records:marks.records}),records=scoped.records;
  onProgress('Read-only V46-compatible marks: '+records.length+' configured records; '+scoped.excludedCount+' unconfigured records excluded');
  if(selectedExamId!==null&&records.some(r=>r.examId!==selectedExamId))throw Error('No matching records for selected exam');
  const examId=await resolveScopedReportExam({schoolId,classNo:String(classNo),term,records,readDocument,assertCurrent:check});check();
