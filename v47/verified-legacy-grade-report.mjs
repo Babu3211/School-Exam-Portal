@@ -37,18 +37,23 @@ export async function loadVerifiedLegacyGradeReport({db,api,auth,actor,schoolId,
  const branding={nameEnglish:profile?.nameEnglish||school.name,nameNepali:profile?.nameNepali||'',addressEnglish:profile?.addressEnglish||'',addressNepali:profile?.addressNepali||''};
  // The roster and catalogue do not depend on each other. Complete and
  // validate both before reading marks; do not change report or grade logic.
- const [roster,response,settingsSnapshot]=await Promise.all([
+ const [roster,response]=await Promise.all([
   loadCompleteClassRoster({db,api,actor,schoolId,classId:String(classNo)}),
   api.getDocs(api.query(api.collection(db,'schools',schoolId,'subjects'),
-   api.where('class','==',String(classNo)),api.orderBy('__name__'),api.limit(31))),
-  api.getDocs(api.query(api.collection(db,'schools',schoolId,'mark_settings'),api.where('classId','==',String(classNo)),api.limit(121)))
+   api.where('class','==',String(classNo)),api.orderBy('__name__'),api.limit(31)))
  ]);check();
  onProgress('Full class roster: '+roster.count+' students');
  if(!Array.isArray(response?.docs)||response.docs.length<1||response.docs.length>30)throw Error('Complete class subject catalog unavailable or over 30 subjects');
  const registeredSubjects=response.docs.map(doc=>({...doc.data(),id:doc.id}));
  if(registeredSubjects.some(s=>s.schoolId!==schoolId||s.class!==String(classNo)))throw Error('Foreign or wrong-class subject');
- if(!Array.isArray(settingsSnapshot?.docs)||settingsSnapshot.docs.length>120)throw Error('Assessment Settings inventory unavailable or over 120 records');
- const subjects=selectConfiguredLegacyReportSubjects({schoolId,classNo:String(classNo),term,registeredSubjects,settingsDocs:settingsSnapshot.docs});
+ // Settings IDs are canonical: class_subjectId_term. Read only this
+ // class/term's exact candidates; no broad settings scan or query index.
+ const settingsDocs=(await Promise.all(registeredSubjects.filter(s=>s.active===true).map(async subject=>{
+  const settingsId=String(classNo)+'_'+subject.id+'_'+term;
+  const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'mark_settings',settingsId));check();
+  return snap.exists()?{id:snap.id,data:snap.data()}:null;
+ }))).filter(Boolean);
+ const subjects=selectConfiguredLegacyReportSubjects({schoolId,classNo:String(classNo),term,registeredSubjects,settingsDocs});
  onProgress('Class subjects: '+subjects.length);
  const marks=await loadAllClassMarks({db,api,actor,schoolId,schoolClass:String(classNo),term,examId:selectedExamId,maxRecords:30000});check();
  onProgress('Read-only V46-compatible marks: '+marks.count+' records');
