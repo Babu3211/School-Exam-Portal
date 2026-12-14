@@ -119,7 +119,12 @@ assert.match(compactReportController,/if\(compact\)\{\$\('progress'\)\.textConte
 assert.match(compactReportController,/reportErrorDetail'\)\.textContent=detail/);
 console.log('PASS compact report choices use existing source guard, advanced options retained, native error details preserved');
 
-assert.doesNotMatch(compactReportView.slice(compactReportView.indexOf('export function arrangeNativeReportWorkspace')),/reportCurrentSource|reportSavedSource|Saved V46 Marks/);
+// Daily Grade Sheet is the only route with simplified current/previous controls.
+const arrangedReports=compactReportView.slice(compactReportView.indexOf('export function arrangeNativeReportWorkspace'));
+assert.doesNotMatch(arrangedReports,/reportSavedSource|Saved V46 Marks/);
+assert.match(arrangedReports,/if\(name==='grade-sheet'\)\{[\s\S]*?current\.id='reportCurrentSource';current\.textContent='Saved Marks'/);
+assert.match(compactReportController,/if\(jpegButton\)jpegButton\.onclick=async\(\)=>\{/);
+assert.match(compactReportController,/check\(\);await verifyAgain\(member,seq,review,klass,term\);check\(\);[\s\S]*?renderGradeSheetJpeg\(frame\.contentDocument,term,paired\);check\(\)/);
 assert.match(compactReportController,/compact&&automaticSource&&!reviewedAvailable\(\)&&actor\.role==='school_admin'/);
 assert.match(compactReportController,/api\.where\('classId','==',klass\),api\.where\('examId','==',term\),api\.limit\(1\)/);
 assert.match(compactReportController,/if\(!saved\)\{\$\('reportSource'\)\.value='legacy'/);

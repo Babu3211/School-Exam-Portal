@@ -3,6 +3,7 @@ import {installReportScreenStyle} from './report-screen-presentation.mjs';
 import {redirectBareAcademicPage} from './academic-workspace-route.mjs';
 import {assertSameIemisTransferSnapshot,savedReportDirectIemisGrid} from './iemis-transfer-workbook.mjs';
 import {combineTerminalGradeSheets,renderGradeSheetLayoutSample} from './iemis-grade-sheet-print-preview.mjs';
+import {gradeSheetJpegSupported,renderGradeSheetJpeg} from './grade-sheet-jpeg.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {renderNebBlankGrade11Design} from './neb-grade-sheet-review.mjs';
 import {NEB_REGISTRATION_HEADER,NEB_CREDIT_HEADER} from './neb-credit-registration-review.mjs';
@@ -24,6 +25,7 @@ const removeReportScreenStyle=installReportScreenStyle(root);
 const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id),compact=!!$('reportAdvanced'),status=s=>{if(active())$('message').textContent=compact&&s==='विद्यालय प्रमाणित भयो।'?'':s};
 const reportMode=['number','entry'].includes(mode)?mode:'grade';
+const simpleSheet=compact&&mode==='sheet'&&!!$('reportCurrentSource');
 const SCHOOL_SELECTION_KEY='smss-v47-dashboard-school';
 // A same-tab school hint only; it never grants permission without fresh verification.
 function dashboardSchoolHint(){try{const id=sessionStorage.getItem(SCHOOL_SELECTION_KEY);return id?validateSchoolId(id):null}catch{return null}}
@@ -32,13 +34,16 @@ let automaticSource=true,reviewedSchool=null;
 let auth,authSdk,api,db,actor=null,schoolId=null,sessionSeq=0,reviewSeq=0,sheetSeq=0,loading=false,busy=false,report=null,configuredTable=null,configuredPage=0;
 const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null};
 const pairSelect=$('terminalSecondStudent');
+const jpegButton=mode==='sheet'?$('printSheet').ownerDocument.createElement('button'):null;
+if(jpegButton){jpegButton.id='saveSheetJpeg';jpegButton.type='button';jpegButton.textContent='Save JPG (HD)';jpegButton.disabled=true;$('printSheet').after(jpegButton);}
+if(simpleSheet){$('previewSheet').textContent='View Grade Sheet';const pairLabel=pairSelect?.closest('label');if(pairLabel?.firstChild?.nodeType===3)pairLabel.firstChild.textContent='Print Layout — second student (optional)';}
 // Every ledger uses the separate upper-secondary private NEB source.
 for(const klass of ['11','12'])if(!Array.from($('schoolClass').options).some(o=>o.value===klass))$('schoolClass').append(new Option('Class '+klass,klass));
 // A report-tab filter is only a display preference; never inherit a source, result or authorization.
 if(/^(?:[1-9]|1[012])$/.test(initialFilters?.classId??'')&&Array.from($('schoolClass').options).some(o=>o.value===initialFilters.classId))$('schoolClass').value=initialFilters.classId;
 if(['1st','2nd','3rd','final'].includes(initialFilters?.term)&&Array.from($('term').options).some(o=>o.value===initialFilters.term))$('term').value=initialFilters.term;
 const nebOption=new Option('NEB Term — Private Component Review (Admin)','nebPrivateDraft');nebOption.disabled=true;$('reportSource').append(nebOption);
- const reviewedOption=new Option('Saved Marks — Free Plan (Internal Preview)','sparkReviewedSave');reviewedOption.disabled=true;reviewedOption.hidden=true;$('reportSource').append(reviewedOption);
+ const reviewedOption=new Option(simpleSheet?'Saved Marks':'Saved Marks — Free Plan (Internal Preview)','sparkReviewedSave');reviewedOption.disabled=true;reviewedOption.hidden=true;$('reportSource').append(reviewedOption);
  const reviewedAvailable=()=>reviewedSaveReportAvailable({school:reviewedSchool,actor,classId:$('schoolClass').value,term:$('term').value});
 const isUpperSecondary=()=>['11','12'].includes($('schoolClass').value);
 function refreshNebSource(){const select=$('reportSource'),o=select.querySelector('option[value="nebPrivateDraft"]');if(o)o.disabled=actor?.role!=='school_admin'||!isUpperSecondary()||!['1st','2nd','3rd','final'].includes($('term').value);
@@ -66,7 +71,7 @@ function clearReview(){
  resetPair();configuredTable=null;configuredPage=0;if($('configuredPaging'))$('configuredPaging').hidden=true;
  reviewSeq++;sheetSeq++;report=null;$('cancel').disabled=true;$('ledgerArea').hidden=true;$('sheetArea').hidden=true;
  $('student').replaceChildren();$('student').disabled=true;$('gradeOutput').replaceChildren();
- $('previewSheet').disabled=true;$('printSheet').disabled=true;$('exportExcel').disabled=true;
+ $('previewSheet').disabled=true;$('printSheet').disabled=true;$('exportExcel').disabled=true;if(jpegButton)jpegButton.disabled=true;
  $('sheetFrame').onload=null;delete $('sheetFrame').dataset.loadedStudent;delete $('sheetFrame').dataset.loadedSelection;$('sheetFrame').removeAttribute('srcdoc');$('sheetStatus').textContent='';
  $('progress').textContent=compact?'':'सम्पूर्ण कक्षाको पूर्वावलोकन लोड भएको छैन।';
  if(compact){$('message').textContent='';$('reportErrorDetail').textContent='';$('reportErrorDetail').hidden=true;}
@@ -145,6 +150,13 @@ $('login').onclick=()=>verifyReportLogin();
 $('logout').onclick=async()=>{if(!active()||connection)return;clearSession();try{if(auth)await authSdk.signOut(auth);status('Logout सफल भयो।')}catch(e){status('Logout असफल: '+neError(e))}};
 function reportSelectionHelp(){
  const source=$('reportSource').value;
+ if(simpleSheet){
+  const previous=source==='legacy'&&!automaticSource;
+  $('reportCurrentSource').setAttribute('aria-pressed',String(!previous));$('historicalReference').setAttribute('aria-pressed',String(previous));
+  $('sheetPreviousOptions').hidden=!previous||isUpperSecondary();
+  if(!previous)$('sheetPreviousOptions').open=false;
+  $('sheetSourceNotice').textContent=source==='legacy'?'पुराना सुरक्षित अङ्क':isUpperSecondary()?'NEB Term अभिलेख':'सम्बन्धित Class र Term का सुरक्षित अङ्क';
+ }
  if(isUpperSecondary()&&!nebSourceAllowed(source)){$('progress').textContent='कक्षा ११/१२ का लागि NEB समीक्षा मात्र। हाल समर्थित Term र School Admin आवश्यक छन्; IEMIS वा V46 Historical स्रोत प्रयोग हुँदैन।';return;}
  if(compact){$('progress').textContent='';return;}
  const hint=source==='sparkReviewedSave'?'विद्यालयभित्र समीक्षा गरी सुरक्षित अङ्क मात्र। आधिकारिक प्रकाशन होइन।':source==='nebPrivateDraft'?'NEB निजी Term समीक्षा मात्र। दर्ता प्रमाणित वा GPA होइन।':source==='legacy'?'पुराना सुरक्षित V46 अङ्क मात्र।':source==='draft'||source==='reviewedDraft'||source==='configuredDraft'||source==='configuredGradeDraft'?'नयाँ V47 निजी Draft मात्र। पुराना अङ्कका लागि Historical Reference (V46) छान्नुहोस्।':'छानिएको V47 प्रकाशन अभिलेख मात्र। पुराना अङ्कका लागि Historical Reference (V46) छान्नुहोस्।';
@@ -156,6 +168,11 @@ if($('partialHistorical')){$('partialHistorical').onchange=clearReview;$('report
 $('schoolClass').onchange=()=>{if(actor&&(compact&&automaticSource||$('reportSource').value!=='legacy'||isUpperSecondary()))selectSettingsReportSource();resetReportFilters()};$('term').onchange=()=>{refreshNebSource();if(actor&&(compact&&automaticSource||isUpperSecondary()))selectSettingsReportSource();resetReportFilters()};$('reportSource').onchange=()=>{automaticSource=false;resetReportFilters()};
 if($('individualReview'))$('reportSource').addEventListener('change',()=>{$('individualReview').checked=false;$('individualReview').disabled=$('reportSource').value!=='legacy';});
 $('legacyExam').onchange=clearReview;
+if(simpleSheet)$('reportCurrentSource').onclick=()=>{
+ if(!actor||busy||loading)return;
+ automaticSource=true;if($('individualReview'))$('individualReview').checked=false;
+ selectSettingsReportSource();resetReportFilters();void $('load').onclick();
+};
 
 $('historicalReference').onclick=()=>{
  if(!actor||busy||loading)return;
@@ -183,7 +200,8 @@ $('loadLegacyExams').onclick=async()=>{
 $('cancel').onclick=()=>{clearReview();status('हेर्न मात्र मिल्ने समीक्षा रद्द भयो। कुनै अङ्क परिवर्तन गरिएको छैन।')};
 function showSheet(){
  const seq=++sheetSeq,frame=$('sheetFrame'),studentId=$('student').value,selection=sheetKey();
- frame.onload=null;delete frame.dataset.loadedStudent;delete frame.dataset.loadedSelection;$('printSheet').disabled=true;if($('nebPrivatePrint'))$('nebPrivatePrint').disabled=true;
+ if(simpleSheet){const scroll=$('gradeSheetPaperScroll');scroll.dataset.paper=selectedPair()?'pair':$('term').value==='final'?'final':'terminal';scroll.scrollLeft=0;frame.style.height='';}
+ frame.onload=null;delete frame.dataset.loadedStudent;delete frame.dataset.loadedSelection;$('printSheet').disabled=true;if(jpegButton)jpegButton.disabled=true;if($('nebPrivatePrint'))$('nebPrivatePrint').disabled=true;
  if(!report){frame.removeAttribute('srcdoc');return}
  try{
   const doc=selectedSheet();
@@ -192,9 +210,11 @@ function showSheet(){
   frame.onload=()=>{
    if(sheetSeq!==seq||!report||sheetKey()!==selection)return;
    frame.dataset.loadedStudent=studentId;frame.dataset.loadedSelection=selection;
+   if(simpleSheet){const paper=frame.contentDocument?.querySelector('.terminal-pair,.sheet');if(paper)frame.style.height=Math.max(300,Math.min(2200,Math.ceil(paper.getBoundingClientRect().height)+16))+'px';}
    $('printSheet').disabled=report.individualOnly===true||report.nebPrivateGradePreview===true;
+   if(jpegButton)jpegButton.disabled=$('printSheet').disabled||!gradeSheetJpegSupported(frame.contentDocument,!!selectedPair());
    if($('nebPrivatePrint'))$('nebPrivatePrint').disabled=!(report.nebPrivateGradePreview===true&&doc.privatePrintAllowed===true&&!selectedPair());
-   $('sheetStatus').textContent='पूर्वावलोकन मात्र — आधिकारिक प्रयोगका लागि मान्य छैन।';
+   $('sheetStatus').textContent=simpleSheet?'':'पूर्वावलोकन मात्र — आधिकारिक प्रयोगका लागि मान्य छैन।';
   };
   frame.srcdoc=doc.html;
  }catch(e){frame.removeAttribute('srcdoc');$('sheetStatus').textContent=neError(e)}
@@ -236,7 +256,7 @@ $('load').onclick=async()=>{
   clearReview();const member=actor,klass=$('schoolClass').value,term=$('term').value,seq=sessionSeq,review=reviewSeq;
   const check=()=>{assertCurrent(seq,review,member,klass,term);if(!automaticSource)throw Error('Report source changed')};
   loading=true;$('load').disabled=true;$('cancel').disabled=false;
-  try{await verifyAgain(member,seq,review,klass,term);check();const saved=await hasSavedClassDraft({member,klass,term,check});await verifyAgain(member,seq,review,klass,term);check();selectSettingsReportSource();if(!saved){$('reportSource').value='legacy';resetExamSelection();}}
+  try{await verifyAgain(member,seq,review,klass,term);check();const saved=await hasSavedClassDraft({member,klass,term,check});await verifyAgain(member,seq,review,klass,term);check();selectSettingsReportSource();if(!saved){$('reportSource').value='legacy';resetExamSelection();if(simpleSheet)reportSelectionHelp();}}
   catch(e){if(seq===sessionSeq&&review===reviewSeq)status('रिपोर्ट खुलेन: '+neError(e));return;}
   finally{loading=false;$('load').disabled=!actor;$('cancel').disabled=true;}
  }
@@ -410,12 +430,28 @@ $('load').onclick=async()=>{
   const selectedLedger=data.ledgers?.[reportMode];
   if(!selectedLedger)throw Error('Verified V46 ledger mode missing');
   thead.innerHTML=selectedLedger.head;tbody.innerHTML=selectedLedger.body;table.append(thead,tbody);
-  $('gradeOutput').replaceChildren(table);$('ledgerArea').hidden=false;$('exportExcel').disabled=false;
+  $('gradeOutput').replaceChildren(table);$('ledgerArea').hidden=simpleSheet;$('exportExcel').disabled=simpleSheet;
   for(const st of data.students){const option=document.createElement('option');option.value=st.id;option.textContent=String(st.nameEnglish??st.name??st.id);$('student').append(option)}
   $('student').disabled=false;$('previewSheet').disabled=false;$('sheetArea').hidden=false;refreshPairOptions();showSheet();
-  status(compact?(source==='legacy'?'पहिले सुरक्षित अङ्कको पूर्वावलोकन। आधिकारिक प्रकाशन होइन।':'अङ्कको पूर्वावलोकन तयार भयो। आधिकारिक प्रकाशन होइन।'):(configuredGrade?'विद्यालयको Assessment Settings अनुसार V47 अङ्क':source==='sparkCommitted'?'V47 को प्रमाणित प्रकाशन अभिलेख':source==='reviewedDraft'?'V47 का पुनः प्रमाणित निजी समीक्षा अभिलेख':source==='draft'?'V47 का निजी सुरक्षित मस्यौदा':source==='committed'?'V47 का प्रकाशित अङ्क':'V46 IEMIS का शीर्षकगत अङ्क')+' बाट read-only पूर्वावलोकन तयार भयो। यो आधिकारिक नतिजा होइन।');
+  status(simpleSheet?'':compact?(source==='legacy'?'पहिले सुरक्षित अङ्कको पूर्वावलोकन। आधिकारिक प्रकाशन होइन।':'अङ्कको पूर्वावलोकन तयार भयो। आधिकारिक प्रकाशन होइन।'):(configuredGrade?'विद्यालयको Assessment Settings अनुसार V47 अङ्क':source==='sparkCommitted'?'V47 को प्रमाणित प्रकाशन अभिलेख':source==='reviewedDraft'?'V47 का पुनः प्रमाणित निजी समीक्षा अभिलेख':source==='draft'?'V47 का निजी सुरक्षित मस्यौदा':source==='committed'?'V47 का प्रकाशित अङ्क':'V46 IEMIS का शीर्षकगत अङ्क')+' बाट read-only पूर्वावलोकन तयार भयो। यो आधिकारिक नतिजा होइन।');
  }catch(e){if(seq===sessionSeq&&review===reviewSeq){clearReview();const detail=neError(e)+(e?.code==='smss/report-settings-missing'?reportSubjectNames(e.missingSubjectNames,e.missingSubjectCount):'');if(compact){const subject=detail.match(/पहिलो भेटिएको अपूर्ण विषय:\s*([^।\n]+)/)?.[1]?.trim();$('reportErrorDetail').textContent=detail;$('reportErrorDetail').hidden=false;$('progress').textContent=subject?'अपूर्ण विषय: '+subject+'। सबै विषयका अङ्क उपलब्ध भएपछि मात्र पूर्ण रिपोर्ट खुल्छ।':'रिपोर्ट खुलेन: '+detail;status('');}else{$('progress').textContent='पूर्वावलोकन रोकियो: '+detail;status('पूर्ण Grade Preview उपलब्ध छैन: '+detail+(source==='legacy'?'':'। पुराना सुरक्षित अङ्क हेर्न Historical Reference (V46) छान्नुहोस् र Load Complete Class Preview थिच्नुहोस्।'))}}}
  finally{loading=false;$('load').disabled=!actor;$('cancel').disabled=true}
+};
+if(jpegButton)jpegButton.onclick=async()=>{
+ if(!active()||jpegButton.disabled||!report||report.individualOnly||report.nebPrivateGradePreview===true)return;
+ const snapshot=report,member=actor,seq=sessionSeq,review=reviewSeq,renderSeq=sheetSeq,klass=$('schoolClass').value,term=$('term').value,selection=sheetKey(),paired=!!selectedPair(),frame=$('sheetFrame');
+ const check=()=>{assertCurrent(seq,review,member,klass,term);if(report!==snapshot||renderSeq!==sheetSeq||selection!==sheetKey()||frame.dataset.loadedSelection!==selection||$('printSheet').disabled)throw Error('Grade Sheet selection changed');};
+ jpegButton.disabled=true;
+ try{
+  check();await verifyAgain(member,seq,review,klass,term);check();
+  if(!selectedSheet().ready)throw Error('Grade Sheet unavailable');
+  const blob=await renderGradeSheetJpeg(frame.contentDocument,term,paired);check();
+  const url=URL.createObjectURL(blob),link=jpegButton.ownerDocument.createElement('a');
+  try{link.href=url;link.download='SMSS-Grade-Sheet-Class-'+klass+'-'+term+(paired?'-Two-Students':'')+'-HD.jpg';link.ownerDocument.body.append(link);link.click();}
+  finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+  $('sheetStatus').textContent='Grade Sheet JPG saved for download.';
+ }catch(e){if(active()&&report===snapshot&&renderSeq===sheetSeq)$('sheetStatus').textContent='JPG export रोकियो: '+neError(e)}
+ finally{if(active()&&report===snapshot&&renderSeq===sheetSeq)jpegButton.disabled=$('printSheet').disabled||!gradeSheetJpegSupported(frame.contentDocument,paired)}
 };
 function refreshPairOptions(){
  if(!pairSelect)return;
