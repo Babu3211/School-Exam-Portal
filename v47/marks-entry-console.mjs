@@ -22,6 +22,7 @@ import {buildClassReviewExcel} from './class-review-excel.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
+import {canFinalizeAdminSubject,verifyAdminInternalSaveEnabled,finalizeVerifiedAdminSubject} from './admin-internal-subject-save.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -488,7 +489,11 @@ $('loadClassMarks').onclick=async()=>{
   const header=$('classMarkHeader');header.replaceChildren();for(const label of ['Student','Absent',...settings.components.map(entryComponentLabel)]){const th=document.createElement('th');th.textContent=label;header.append(th)}
   classMarkRoster=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id));
   const restoredById=new Map(restoredDraft?.entries.map(entry=>[entry.studentId,entry])??[]);
-  classMarkContext={classId,term,subjectId,loadedContext:subjectDraftLoadedContext(roster,settings)};
+  const schoolSnapshot=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId));await checkSelection();
+  const loadedContext=subjectDraftLoadedContext(roster,settings);
+  const internalSaveEnabled=schoolSnapshot.exists()&&canFinalizeAdminSubject({school:schoolSnapshot.data(),actor,classId,examId:term,loadedContext});
+  classMarkContext={classId,term,subjectId,loadedContext,internalSaveEnabled};
+  if(internalSaveEnabled)setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject (school internal)');
   const body=$('classMarkRows'),fragment=document.createDocumentFragment();
   for(const student of classMarkRoster){
    const row=document.createElement('tr');row.dataset.studentId=student.id;
@@ -505,8 +510,8 @@ $('loadClassMarks').onclick=async()=>{
   body.append(fragment);
   savedFormSnapshot=marksInputSnapshot(body);
   $('downloadClassTemplateExcel').disabled=false;$('importClassExcelFile').disabled=false;
-  $('classMarkCount').textContent=roster.count+(roster.elective?' enrolled elective students. ':' students in full roster. ')+(restoredDraft?'Saved Draft restored. ':'')+'Draft Save available after inspection; official Save/Publish remains disabled.';
-  status('कक्षाका विद्यार्थी लोड भए। सबै विद्यार्थीको अङ्क भरेर Inspect गर्नुहोस्, त्यसपछि पूरा कक्षाको Draft Save गर्न मिल्छ। आधिकारिक प्रकाशन बन्द छ।');
+  $('classMarkCount').textContent=roster.count+(roster.elective?' enrolled elective students. ':' students in full roster. ')+(restoredDraft?'Saved Draft restored. ':'')+(internalSaveEnabled?'Save available after inspection.':'Private draft only; school-internal ledger Save not enabled.');
+  status(internalSaveEnabled?'कक्षाका विद्यार्थी लोड भए। पूरा विषयको अङ्क जाँच गरी Save गर्नुहोस्।':'कक्षाका विद्यार्थी लोड भए। निजी Draft मात्र सुरक्षित गर्न मिल्छ।');
  }catch(e){if(request===rosterRequest&&attempt===epoch){invalidateClassMarks();lock(false);status('सम्पूर्ण कक्षाको विद्यार्थी सूची लोड भएन: '+neError(e))}}
  finally{if(request===rosterRequest&&attempt===epoch)lock(false)}
 };
@@ -759,23 +764,30 @@ $('saveClassDraft').onclick=async()=>{
  
  let entries;
  try{entries=collectClassMarkEntries()}catch(e){$('classDraftStatus').textContent='Draft Save रोकियो: '+neError(e);return}
- if(!confirmSaveReview('Class: '+selectedClass+' | Term: '+selectedTerm+' | Subject: '+($('subjectId').selectedOptions[0]?.textContent??selectedSubject)+'\nStudents: '+entries.length+'\nDraft only. Marks are not published.',expectedRevision>0?'Update':'Save'))return;
+ const finalize=classMarkContext.internalSaveEnabled===true,loadedContext=classMarkContext.loadedContext,settings=classMarkSettings,studentIds=classMarkRoster.map(student=>student.id);
+ const scope={schoolId:selectedSchoolId,classId:selectedClass,subjectId:selectedSubject,examId:selectedTerm};
+ const check=()=>{if(!active()||attempt!==epoch||request!==rosterRequest||actor!==selectedActor||schoolId!==selectedSchoolId||auth?.currentUser?.uid!==selectedActor.uid||$('schoolClass').value!==selectedClass||$('subjectId').value!==selectedSubject||$('term').value!==selectedTerm)throw Error('School session or selection changed')};
+ if(!confirmSaveReview('Class: '+selectedClass+' | Term: '+selectedTerm+' | Subject: '+($('subjectId').selectedOptions[0]?.textContent??selectedSubject)+'\nStudents: '+entries.length+'\n'+(finalize?'Save verified marks for school-internal ledgers. No public result publication.':'Private draft only. School-internal ledger Save is not enabled for this scope.'),expectedRevision>0?'Update':'Save'))return;
  lock(true);$('classDraftStatus').textContent='पूरा कक्षाको Draft सुरक्षित गर्न पुनः जाँच भइरहेको छ…';
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login निष्क्रियताका कारण समाप्त भयो');
   if(attempt!==epoch||request!==rosterRequest||actor!==selectedActor||schoolId!==selectedSchoolId||
      auth?.currentUser?.uid!==selectedActor.uid)throw Error('School session or selection changed');
+  check();
+  if(finalize)await verifyAdminInternalSaveEnabled({db,api,actor:selectedActor,context:scope,loadedContext,check});
   const saved=await saveVerifiedCompleteClassDraft({
    db,api,auth,actor:selectedActor,schoolId:selectedSchoolId,classId:selectedClass,
-   subjectId:selectedSubject,examId:selectedTerm,drafts:entries,expectedRevision,loadedContext:classMarkContext.loadedContext
+   subjectId:selectedSubject,examId:selectedTerm,drafts:entries,expectedRevision,loadedContext,assertCurrent:check
   });
   if(attempt!==epoch||request!==rosterRequest||actor!==selectedActor||schoolId!==selectedSchoolId||
      auth?.currentUser?.uid!==selectedActor.uid)return;
   if(saved.rosterReverified!==true)throw Error('Saved Draft requires final verification');
-  classDraftRevision=saved.revision;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject draft (not published)');savedFormSnapshot=marksInputSnapshot($('classMarkRows'));reviewPackage=null;$('privateClassReviewStatus').textContent='नयाँ Revision सुरक्षित भएको छ। आवश्यक भए नयाँ समीक्षा गर्नुहोस्।';
+  if(finalize)await finalizeVerifiedAdminSubject({db,api,auth,actor:selectedActor,context:scope,settings,studentIds,drafts:entries,revision:saved.revision,check});
+  check();
+  classDraftRevision=saved.revision;setRevisionAction($('saveClassDraft'),classDraftRevision,finalize?'complete subject (school internal)':'complete subject draft (not published)');savedFormSnapshot=marksInputSnapshot($('classMarkRows'));reviewPackage=null;$('privateClassReviewStatus').textContent='नयाँ Revision सुरक्षित भएको छ। आवश्यक भए नयाँ समीक्षा गर्नुहोस्।';
   $('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;
   $('saveClassDraft').disabled=true;
-  $('classDraftStatus').textContent=saved.rosterCount+' विद्यार्थी · Save सफल। प्रकाशन भएको छैन।';window.alert(saved.revision>1?'Updated successfully.\nMarks are not published.':'Saved successfully.\nMarks are not published.');
+  $('classDraftStatus').textContent=saved.rosterCount+' विद्यार्थी · Save सफल। '+(finalize?'Ledger मा हेर्न मिल्छ।':'निजी Draft मात्र।');window.alert((saved.revision>1?'Updated successfully.':'Saved successfully.')+(finalize?'':'\nPrivate draft only. School-internal ledger Save is not enabled for this scope.'));
   if(classMarkContext?.loadedContext?.electiveStudentIds)$('privateClassReviewStatus').textContent='ऐच्छिक विषयको निजी Draft सुरक्षित छ। निजी समीक्षा गर्न मिल्छ; आधिकारिक प्रकाशन बन्द छ।';
   status('');
  }catch(error){
@@ -785,7 +797,7 @@ $('saveClassDraft').onclick=async()=>{
    $('classDraftStatus').textContent=error.name==='ClassDraftPostSaveReviewError'
      ? 'Draft Revision '+error.revision+' को Commit पुष्टि भएको छ, तर अन्तिम विद्यार्थी सूची/Revision जाँच असफल भयो। फेरि Save नगरी पहिले कक्षा Reload गरेर सुरक्षित Draft र Revision जाँच्नुहोस्। कारण: '+(error.cause?.message??error.message)
      : 'Draft Save को स्थिति पुष्टि भएन: '+neError(error)+'। Network समस्या भए Save भइसकेको हुन सक्छ। फेरि Save गर्नु अघि कक्षा Reload गरी Revision जाँच्नुहोस्।';
-   status('आधिकारिक Marks/Grade मा परिवर्तन भएको छैन। Draft Save को अवस्था जाँच्नुपर्छ; तुरुन्त दोहोर्‍याएर Save नगर्नुहोस्।');
+   status(finalize?'Ledger Save पुष्टि भएको छैन। निजी Draft सुरक्षित भएको हुन सक्छ। Reload गरेर जाँच्नुहोस्; तुरुन्त पुनः Save नगर्नुहोस्।':'आधिकारिक Marks/Grade मा परिवर्तन भएको छैन। Draft Save को अवस्था जाँच्नुपर्छ; तुरुन्त दोहोर्‍याएर Save नगर्नुहोस्।');
   }
  }finally{if(attempt===epoch)lock(false)}
 };
