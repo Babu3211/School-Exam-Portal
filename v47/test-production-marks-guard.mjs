@@ -92,3 +92,11 @@ assert.ok(hostingWorkflow.includes('--update-release "$RUNNER_TEMP/v47-prior-hos
 assert.ok(hostingWorkflow.includes('--update-release "$RUNNER_TEMP/v47-current-hosting.json"'));
 assert.ok(hostingWorkflow.includes('reviewed-class5-historical-label.mjs; do'));
 console.log('PASS separate staged update requires exact prior V47 live version and unchanged daily-work gates');
+
+// Internal Admin Save is a separate, scoped Hosting update. Do not accept
+// a draft-only attestation for this new operation or certify full release.
+assert.ok(hostingWorkflow.includes('STAGE V47 DAILY WORK ADMIN INTERNAL UPDATE $GITHUB_SHA NO OFFICIAL PUBLICATION PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED'));
+assert.ok(hostingWorkflow.includes('--admin-internal-school "$RUNNER_TEMP/v47-stage-school-evidence.txt"'));
+assert.ok(hostingWorkflow.includes('for asset in admin-internal-subject-save.mjs spark-reviewed-class-save.mjs v46-grid-workspace.mjs marks-entry-console.mjs; do'));
+assert.ok(hostingWorkflow.includes('ADMIN INTERNAL HOSTING UPDATE verified for explicitly enabled school 300160003; real school Save acceptance, Teacher direct Save and official publication are not certified.'));
+console.log('PASS limited Admin internal Hosting update retains prior rollback, exact school evidence and asset verification; full release gates remain intact');
