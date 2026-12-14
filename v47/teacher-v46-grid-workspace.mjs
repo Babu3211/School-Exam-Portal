@@ -88,11 +88,10 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
    const assigned=await boundedReadBatch(ids,2,subjectId=>duty(subjectId,classId,check),check);
    const roster=await loadDisplayClassRoster({db,api:serverApi,actor,schoolId,classId});check();
    if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive roster');
-   const studentReader=createLegacyGridStudentReader({db,api:serverApi,actor,schoolId,classId,term:examId,assertCurrent:check});
+   const studentReader=createLegacyGridStudentReader({db,api:serverApi,actor,schoolId,classId,term:examId,assertCurrent:check,roster});
    const scopes=[],skipped=[];let reviewCount=0;
-   let completed=0;status.textContent='विषय: 0 / '+assigned.length;
+   status.textContent='Mark Entry लोड हुँदैछ…';
    const loaded=await boundedReadBatch(assigned,2,async assignedSubject=>{
-    try{
     const subjectId=assignedSubject.subjectId,context={schoolId,classId,subjectId,examId};
     const settings=await discoverVerifiedSubjectExamSettings({db,api:serverApi,...context,revalidate:check});check();
     let schema;try{schema=configuredGridSchema({...context,settings})}catch{return {skipped:assignedSubject.subjectName}}
@@ -109,7 +108,6 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
     }
     await duty(subjectId,classId,check);
     return {scope:{name:assignedSubject.subjectName,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map(entries.map(row=>[row.studentId,row])),revision:restored?.revision??0},needsReview};
-    }finally{check();status.textContent='विषय: '+(++completed)+' / '+assigned.length;}
    },check);
    for(const item of loaded){if(item.skipped!==undefined)skipped.push(item.skipped);else{scopes.push(item.scope);if(item.needsReview)reviewCount++;}}
    await verify(check);if(!scopes.length){status.textContent='Single Subject प्रयोग गर्नुहोस्।';return;}
