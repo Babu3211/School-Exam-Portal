@@ -1,0 +1,84 @@
+name: V47 school-internal ledger Save opt-in (manual)
+on:
+  pull_request:
+    branches: [main, smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-school-internal-save-opt-in.yml'
+      - 'v47/diagnostics/*school-internal-save*.mjs'
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [inspect, activate]
+        default: inspect
+      approval:
+        description: Exact owner approval for the one school and current commit
+        type: string
+        required: false
+      evidence:
+        description: Verified Spark quota, backup, roster and roles
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: v47-school-internal-save-opt-in
+  cancel-in-progress: false
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node v47/diagnostics/test-school-internal-save-opt-in.mjs
+  inspect:
+    needs: offline
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.event_name == 'workflow_dispatch' && inputs.operation == 'inspect' && github.run_attempt == 1 && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/smss-v47-multischool-work')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - run: node v47/diagnostics/activate-school-internal-save.mjs inspect
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+  activate:
+    needs: offline
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.event_name == 'workflow_dispatch' && inputs.operation == 'activate' && github.run_attempt == 1 && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/smss-v47-multischool-work')
+    environment: v47-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Verify current head and enable only exact school setting
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_APPROVAL: ${{ inputs.approval }}
+          V47_EVIDENCE: ${{ inputs.evidence }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
+          node v47/diagnostics/activate-school-internal-save.mjs activate
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v47-save-opt-in-receipt
+          path: ${{ runner.temp }}/v47-save-opt-in-receipt.json
+          if-no-files-found: ignore
+          retention-days: 30
