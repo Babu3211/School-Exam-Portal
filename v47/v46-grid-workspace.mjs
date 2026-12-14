@@ -175,8 +175,10 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    status.textContent='Mark Entry लोड हुँदैछ…';
    const {inventory,roster,scopes,skipped,historicalCount,historyReview,school}=await ready.take(gridKey(classId,examId),()=>prepareGrid(classId,examId,check));check();
    await verify(check);reviewedSchool=school;
-   if(inventory.unconfiguredCount){missing.textContent='Subject Settings मा दर्ता भएका तर '+examId+' को पूर्णाङ्क Settings बाँकी: '+orderV46SubjectRows(inventory.unconfiguredSubjects,classId).map(s=>s.name).join(', ')+'.';missing.hidden=false;}
-   if(!scopes.length){status.textContent='दर्ता भएका विषय: '+inventory.registeredSubjects.length+'। पूर्णाङ्क Settings तयार भएपछि IEMIS Grid मा अङ्क राख्न मिल्छ। '+(skipped.length?'छुट्टै विषय फाराम: '+skipped.join(', '):'');return;}
+   // Unavailable subjects remain visible, disabled and explained by their picker labels.
+   // Do not repeat the same Settings notice above the grid.
+   missing.hidden=true;
+   if(!scopes.length){status.textContent='अङ्क राख्न Assessment Settings जाँच्नुहोस्।';return;}
    const students=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{numeric:true,sensitivity:'base'})||a.id.localeCompare(b.id)).map(s=>({...s,studentNameEnglish:studentDisplayName(s)}));
    const applicable=(student,name)=>scopes.find(s=>s.name===name)?.studentIds.includes(student.id)===true;
    grid=new RegisteredSubjectGrid(body,{registered:orderV46SubjectRows(inventory.registeredSubjects,classId),missing:inventory.unconfiguredSubjects,classNo:classId,term:gridTerms[examId],examId,students,subjects:scopes.map(s=>s.name),scopes,records:[],canView:applicable,canEdit:(student,name)=>!disposed&&isCurrent()&&auth.currentUser?.uid===actor.uid&&applicable(student,name),message:s=>{status.textContent=s}});
@@ -185,7 +187,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    // The current edit is now in the draft before checking review eligibility.
    body.addEventListener('input',onGridChange);
    body.addEventListener('change',onGridChange);
-   status.textContent=roster.count+' विद्यार्थी / '+scopes.length+' विषय। All वा विषयको checkbox छान्नुहोस्। '+(inventory.unconfiguredCount?'Settings नभएका '+inventory.unconfiguredCount+' विषय। ':'')+(skipped.length?'छुट्टै विषय फाराम चाहिने: '+skipped.join(', ')+'. ':'')+'मिलेका '+historicalCount+' पुराना अङ्क देखाइयो। '+(historyReview?historyReview+' विषयका पुराना अभिलेख समीक्षा आवश्यक। ':'')+'खाली अङ्क अनुमान गरिएको छैन; लोड गर्दा कुनै अङ्क Save हुँदैन। '+(roster.compactDisplay?'दर्ता, सिम्बोल र रोल नम्बर यस नामावलीमा उपलब्ध छैनन्।':'');
+   status.textContent=roster.count+' विद्यार्थी · '+scopes.length+' विषय'+(historyReview?' · पुराना अङ्क जाँच्नुहोस्।':'');
   }catch(e){if(n===seq&&!disposed){clear();status.textContent='IEMIS Grid खोल्न सकिएन: '+neError(e)}}
   finally{setBusy(false)}
  };
@@ -233,7 +235,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    if(result.rosterReverified!==true)throw Error('Saved revision verification incomplete; reload first');
    s.revision=result.revision;reviewStatus.textContent='';
    for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
-   status.textContent=s.name+' — '+result.rosterCount+' विद्यार्थीको Draft Revision '+result.revision+' सुरक्षित भयो। आधिकारिक प्रकाशन गरिएको छैन।';
+   status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। प्रकाशन भएको छैन।';
   }catch(e){if(n===seq&&!disposed){clear();status.textContent='Save स्थिति पुष्टि गर्न कक्षा पुनः लोड गर्नुहोस्। '+neError(e)}}
   finally{current.busy=false;setBusy(false)}
  };

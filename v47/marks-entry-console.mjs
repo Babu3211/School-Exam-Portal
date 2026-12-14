@@ -774,10 +774,9 @@ $('saveClassDraft').onclick=async()=>{
   classDraftRevision=saved.revision;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject draft (not published)');savedFormSnapshot=marksInputSnapshot($('classMarkRows'));reviewPackage=null;$('privateClassReviewStatus').textContent='नयाँ Revision सुरक्षित भएको छ। आवश्यक भए नयाँ समीक्षा गर्नुहोस्।';
   $('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;
   $('saveClassDraft').disabled=true;
-  $('classDraftStatus').textContent=saved.rosterCount+' विद्यार्थीको पूरा-कक्षा Draft Revision '+saved.revision+
-    ' सुरक्षित भयो। आधिकारिक Marks/Grade मा केही Save वा Publish गरिएको छैन।';
+  $('classDraftStatus').textContent=saved.rosterCount+' विद्यार्थी · Save सफल। प्रकाशन भएको छैन।';
   if(classMarkContext?.loadedContext?.electiveStudentIds)$('privateClassReviewStatus').textContent='ऐच्छिक विषयको निजी Draft सुरक्षित छ। निजी समीक्षा गर्न मिल्छ; आधिकारिक प्रकाशन बन्द छ।';
-  status('Draft Save सफल। यो आधिकारिक नतिजा होइन; फेरि सम्पादन गर्न सबै अंक पुनः जाँच्नुहोस्।');
+  status('');
  }catch(error){
   if(attempt===epoch&&request===rosterRequest&&actor===selectedActor){
    reviewPackage=null;$('saveClassDraft').disabled=true;
