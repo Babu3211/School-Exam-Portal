@@ -28,6 +28,8 @@ assert.throws(()=>assertLegacyReportGridCount(10,6,50,coverage),e=>{
  assert.equal(e.reportCounts.subjectCoverage.find(s=>s.subject==='Mathematics').missing,10);
  return true;
 });
+assert.throws(()=>assertLegacyReportGridCount(10,6,60,coverage),e=>e.code==='smss/incomplete-legacy-grid','Duplicate records must not hide a subject-level gap');
+
 const message=neError({code:'smss/incomplete-legacy-grid',reportCounts:{students:10,subjects:6,records:50,expected:60,subjectCoverage:coverage}});
 assert.match(message,/Mathematics: 0\/10/);
 assert.match(message,/10 अङ्क अभिलेख बाँकी/);
