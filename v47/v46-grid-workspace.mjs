@@ -13,6 +13,7 @@ import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
+import {canFinalizeAdminSubject,verifyAdminInternalSaveEnabled,finalizeVerifiedAdminSubject} from './admin-internal-subject-save.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
 import {saveReviewedClass,readReviewedClass} from './spark-reviewed-class-save.mjs';
 import {sameFirestoreRecord} from './firestore-record-equality.mjs';
@@ -94,7 +95,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  const internalAvailable=()=>reviewedSaveReportAvailable({school:reviewedSchool,actor,classId:$('schoolClass').value,term:$('term').value});
  // The existing reviewed-save service accepts complete ready-roster subjects
  // only. Keep private drafts explicit for unsupported/uncommissioned scopes.
- const canFinalize=scope=>!!scope?.loadedContext&&!scope.loadedContext.electiveStudentIds&&internalAvailable();
+ const canFinalize=scope=>!!scope&&canFinalizeAdminSubject({school:reviewedSchool,actor,...scope.context,loadedContext:scope.loadedContext});
  const syncExcel=()=>{const selected=grid?.selectedSubjects;const scope=selected?.size===1?grid.options.scopes[[...selected][0]]:null;setRevisionAction(save,scope?.revision,canFinalize(scope)?'one complete subject (school internal)':'one complete subject draft (not published)');const disabled=busy||!grid||grid.selectedSubjects.size!==1;sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;review.disabled=busy||!selectedCleanScope();internalSave.hidden=!internalAvailable();internalSave.disabled=busy||!internalAvailable()||!selectedCleanScope();syncSavedSubjects();};
  const clear=()=>{clearTimeout(prepareTimer);ready.invalidate();seq++;reviewedSchool=null;missing.hidden=true;missing.textContent='';body.removeEventListener('input',onGridChange);body.removeEventListener('change',onGridChange);grid?.destroy();grid=null;delete savedActions.dataset.scopeKey;save.disabled=true;search.value='';file.value='';reviewStatus.textContent='';syncExcel();};
  const filters=[$('schoolClass'),$('term')];
@@ -236,36 +237,13 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+plan.scope.name+'\nStudents: '+plan.scope.studentIds.length+'\n'+(finalize?'Save verified marks for school-internal ledgers. No public result publication.':'Private draft only. School-internal ledger Save is not enabled for this scope.'),plan.scope.revision>0?'Update':'Save'))return;
   setBusy(true);current.busy=true;
   try{await verify(check);const s=plan.scope;
-   if(finalize){
-    const school=await api.getDocFromServer(api.doc(db,'schools',schoolId));check();
-    if(!school.exists()||!reviewedSaveReportAvailable({school:school.data(),actor,classId,term:examId})||school.data().academicWriteFrozen===true)throw Error('School-internal Save eligibility changed; reload');
-   }
+   if(finalize)await verifyAdminInternalSaveEnabled({db,api,actor,context:s.context,loadedContext:s.loadedContext,check});
    const result=await saveVerifiedCompleteClassDraft({db,api,auth,actor,...s.context,drafts:plan.drafts,expectedRevision:s.revision,loadedContext:s.loadedContext,assertCurrent:check});check();
    if(result.rosterReverified!==true)throw Error('Saved revision verification incomplete; reload first');
    s.revision=result.revision;reviewStatus.textContent='';
    for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
    if(finalize){
-    // Keep the independent, existing Admin review and reviewed-save
-    // transactions. Never widen permissions or write an official pointer.
-    const id=completeClassDraftId(s.context),args={db,api,auth,actor,...s.context,assertCurrent:check};
-    const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'class_mark_drafts',id));check();
-    if(!snap.exists())throw Error('Saved draft unavailable; reload');
-    const snapshot=snap.data(),verified=verifyStoredCompleteClassDraft({...s.context,settings:s.settings,expectedStudentIds:s.studentIds,stored:snapshot});
-    const normalized=inspectConfiguredClassMarks({...s.context,settings:s.settings,expectedStudentIds:s.studentIds,drafts:plan.drafts});
-    const byId=new Map(verified.entries.map(row=>[row.studentId,row]));
-    if(verified.revision!==result.revision||snapshot.updatedBy!==actor.uid||!normalized.complete||normalized.ready.length!==verified.rosterCount||normalized.ready.some(row=>{
-     const actual=byId.get(row.studentId);
-     return !actual||actual.isAbsent!==row.isAbsent||(!row.isAbsent&&normalized.components.some(component=>actual.values[component.key]!==row.values[component.key]));
-    }))throw Error('Saved marks changed; reload');
-    const priorSnap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',id));check();
-    const prior=priorSnap.exists()?priorSnap.data():null;
-    const reviewed=await savePrivateClassReview({...args,expectedRevision:result.revision,confirmed:true,expectedDraftSnapshot:snapshot});check();
-    if(reviewed.reviewReverified!==true)throw Error('Review status uncertain; reload');
-    const confirmed=await loadCurrentPrivateClassReview({...args,expectedRevision:result.revision});check();
-    if(confirmed.privateReviewVerified!==true||confirmed.publicationAllowed!==false)throw Error('Review verification failed');
-    const saved=await saveReviewedClass({...args,expectedDraftRevision:result.revision,expectedSaveRevision:prior?.saveRevision??0,expectedDraftSnapshot:snapshot});check();
-    const ledger=await readReviewedClass(args);check();
-    if(ledger.revision!==result.revision||ledger.saveRevision!==saved.saveRevision||ledger.rosterCount!==result.rosterCount||ledger.publicationAllowed!==false)throw Error('Ledger Save verification incomplete; reload');
+    await finalizeVerifiedAdminSubject({db,api,auth,actor,context:s.context,settings:s.settings,studentIds:s.studentIds,drafts:plan.drafts,revision:result.revision,check});
     status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। Ledger मा हेर्न मिल्छ।';
     window.alert(result.revision>1?'Updated successfully.':'Saved successfully.');
    }else{
