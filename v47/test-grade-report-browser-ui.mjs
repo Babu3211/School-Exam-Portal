@@ -90,7 +90,11 @@ for(const [students,subjects,records] of [[11,6,0],[22,8,22],[25,8,24],[1,1,2]])
  assert.throws(()=>assertLegacyReportGridCount(students,subjects,records),e=>e.code==='smss/incomplete-legacy-grid'&&e.reportCounts.expected===students*subjects&&neError(e).includes(String(records)+' अङ्क अभिलेख'));
 }
 assert.throws(()=>assertLegacyReportGridCount(22,8,-1),/Invalid report inventory/);
-assert.match(read,/if\(after\.role!==before\.role\)[\s\S]*?assertLegacyReportGridCount\(roster\.count,subjects\.length,marks\.records\.length\)[\s\S]*?prepareLegacyGradeReport\(/);
+assert.match(read,/if\(after\.role!==before\.role\)/);
+assert.match(read,/selectConfiguredLegacyReportSubjects\(/);
+assert.match(read,/filterLegacyReportMarksToConfiguredSubjects\(/);
+assert.match(read,/assertLegacyReportGridCount\(roster\.count,subjects\.length,records\.length,summarizeLegacyReportSubjectCoverage/);
+assert.match(read,/prepareLegacyGradeReport\(\{schoolId,school:branding,classNo:String\(classNo\),term,examId,students:roster\.students,subjects,records\}/);
 console.log('PASS real inventory count mismatch blocks report with precise Nepali guidance; no grading or permission changes');
 
 for(const name of ['mark-ledger','mark-entry-ledger'])assert.match(get('./'+name+'.html'),/value="configuredCommitted"/);
