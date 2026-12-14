@@ -14,7 +14,7 @@ import {prepareLegacyDraftPrefill,legacyDraftPrefillStatus} from './legacy-draft
 import {sameMarkJson} from './mark-json-equality.mjs';
 import {prepareLegacySettingsEditor,prepareReviewableLegacySettingsEditor,explainLegacySettingsReview} from './preview-v46-mark-settings-migration.mjs';
 import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
-import {neError} from './nepali-feedback.mjs';
+import {neError,confirmSaveReview} from './nepali-feedback.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
 import {planClassMarksGridPaste} from './class-marks-grid-paste.mjs';
 import {buildClassMarksExcelSample} from './class-marks-excel-sample.mjs';
@@ -323,7 +323,7 @@ $('createExamSettings').onclick=async()=>{
   for(const term of additionalTerms)prepareNewSubjectExamSettings({...settings,examId:term});
   const summary=settings.components.map(c=>c.name+' / '+c.fullMarks).join('\n');
   const subjectLabel=$('subjectId').selectedOptions[0]?.textContent||subjectId;
-  if(!window.confirm('विद्यालय '+selectedSchoolId+' / कक्षा '+classId+' / विषय '+subjectLabel+' / Term '+[examId,...additionalTerms].join(', ')+' मा एउटै Settings सिर्जना गर्ने?\n'+summary+'\nपहिल्यै कुनै Settings छ भने सबै काम रोकिन्छ।'))return;
+  if(!confirmSaveReview('विद्यालय '+selectedSchoolId+' / कक्षा '+classId+' / विषय '+subjectLabel+' / Term '+[examId,...additionalTerms].join(', ')+' मा एउटै Settings सिर्जना गर्ने?\n'+summary+'\nपहिल्यै कुनै Settings छ भने सबै काम रोकिन्छ।'))return;
  }catch(error){output.textContent='सेटिङ अमान्य: '+neError(error);return}
  lock(true);
  try{
@@ -419,7 +419,7 @@ $('createLegacyClass').onclick=async()=>{
  const rows=selectedLegacyRows();if(rows.length<1||rows.length>5)return;
  const attempt=epoch,member=actor;
  const description=rows.map(r=>r.subject+' — '+r.settings.components.map(c=>c.name+' / '+c.fullMarks).join(' | ')).join('\n');
- if(!window.confirm('विद्यालय '+schoolId+' / कक्षा '+$('schoolClass').value+' / Term '+$('term').value+' का छानिएका विषय सिर्जना गर्ने?\n'+description+'\nपुरानो Settings परिवर्तन हुँदैन।'))return;
+ if(!confirmSaveReview('विद्यालय '+schoolId+' / कक्षा '+$('schoolClass').value+' / Term '+$('term').value+' का छानिएका विषय सिर्जना गर्ने?\n'+description+'\nपुरानो Settings परिवर्तन हुँदैन।'))return;
  lock(true);
  try{
   const fresh=await readLegacyClassPreview();
@@ -433,7 +433,7 @@ $('createLegacyClass').onclick=async()=>{
    const remaining=fresh.map(row=>created.has(row.subjectId)?{...row,status:'Existing — protected',settings:null,source:'Settings created'}:row);
    clearSettingsAudit();invalidateClassMarks();clearLegacySettingsEditor();
    renderLegacyClassRows(remaining);
-   $('legacyClassStatus').textContent=result.createdCount+' विषयका Settings सिर्जना भए। '+remaining.filter(r=>r.status==='Ready').length+' विषय समीक्षा र सिर्जनाका लागि बाँकी छन्। अर्को Save अघि पुनः जाँच हुनेछ।';
+   $('legacyClassStatus').textContent=result.createdCount+' विषयका Settings सिर्जना भए। '+remaining.filter(r=>r.status==='Ready').length+' विषय समीक्षा र सिर्जनाका लागि बाँकी छन्। अर्को Save अघि पुनः जाँच हुनेछ।';window.alert('Saved successfully.');
   }
  }catch(e){if(attempt===epoch){clearLegacyClass();$('legacyClassStatus').textContent='सेटिङ सिर्जना भएन। पुनः समीक्षा गर्नुहोस्: '+neError(e)}}
  finally{if(attempt===epoch)lock(false)}
@@ -756,9 +756,10 @@ $('saveClassDraft').onclick=async()=>{
        selectedTerm=classMarkContext.term,expectedRevision=classDraftRevision;
  if($('schoolClass').value!==selectedClass||$('subjectId').value!==selectedSubject||
     $('term').value!==selectedTerm)return;
- if(!window.confirm('यो कक्षाका सबै विद्यार्थीको अंक DRAFT मा मात्र सुरक्षित गर्ने हो। आधिकारिक नतिजा प्रकाशन हुँदैन। अगाडि बढ्ने?'))return;
+ 
  let entries;
  try{entries=collectClassMarkEntries()}catch(e){$('classDraftStatus').textContent='Draft Save रोकियो: '+neError(e);return}
+ if(!confirmSaveReview('Class: '+selectedClass+' | Term: '+selectedTerm+' | Subject: '+($('subjectId').selectedOptions[0]?.textContent??selectedSubject)+'\nStudents: '+entries.length+'\nDraft only. Marks are not published.',expectedRevision>0?'Update':'Save'))return;
  lock(true);$('classDraftStatus').textContent='पूरा कक्षाको Draft सुरक्षित गर्न पुनः जाँच भइरहेको छ…';
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login निष्क्रियताका कारण समाप्त भयो');
