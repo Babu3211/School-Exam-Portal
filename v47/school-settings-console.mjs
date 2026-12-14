@@ -94,7 +94,7 @@ $('saveProfile').onclick=async()=>{
   const currentSession=await verifySchoolSession({schoolId:current.schoolId,uid:current.uid,readDocument});
   if(!active()||currentSession.role!=='school_admin'||request!==epoch||actor!==current||auth.currentUser?.uid!==current.uid)
    throw new Error('School Admin permission changed');
-  if(!confirmSaveReview('School ID: '+current.schoolId+'\nविद्यालयको नाम र ठेगाना पुनः जाँच गर्नुहोस्।','Update'))return;
+  if(!confirmSaveReview('School ID: '+current.schoolId+'\nविद्यालयको नाम र ठेगाना पुनः जाँच गर्नुहोस्।','Update')){message('Update cancelled.');return;}
   const baseline=profileSignature(loadedProfile);
   const unchanged=await api.runTransaction(db,async transaction=>{
    const [schoolSnap,memberSnap,settingsSnap]=await Promise.all([
