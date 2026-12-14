@@ -127,7 +127,7 @@ $('createStudent').onclick=async()=>{
    electives=validateElectiveChoices(klass,electiveOptionsForClass(klass,currentRows),selected);
   }
   assertCurrent();
-  if(!confirmSaveReview('Student: '+input.name+' | Class: '+klass+' | Roll: '+(input.rollNo||'—')))return;
+  if(!confirmSaveReview('Student: '+input.name+' | Class: '+klass+' | Roll: '+(input.rollNo||'—'))){status('Save cancelled.');return;}
   const result=await createSchoolStudent({db,api,auth,actor:member,schoolId:sid,input:{...input,...electives}});
   created=true;assertCurrent();
   for(const select of electiveInputs.values())select.value='';
