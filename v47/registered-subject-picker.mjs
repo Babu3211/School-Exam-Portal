@@ -17,7 +17,12 @@ export function arrangeRegisteredPicker(picker,registered,scopes,missing){
   }else{
    const item=picker.ownerDocument.createElement('span');
    item.className='grid-subject-unavailable';
-   item.textContent=subject.name+' · '+(pending.has(subject.id)?'पूर्णाङ्क सेटिङ बाँकी':'छुट्टै विषय फाराम जाँच्नुहोस्');
+   const reason=pending.has(subject.id)?'Assessment Settings आवश्यक':'Single Subject प्रयोग गर्नुहोस्';
+   item.textContent=subject.name;
+   item.title=reason;
+   item.setAttribute('role','note');
+   item.setAttribute('aria-label',subject.name+' — '+reason);
+   item.tabIndex=0;
    items.push(item);
   }
  }
