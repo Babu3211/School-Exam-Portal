@@ -22,6 +22,20 @@ import {v46ScienceThemeRows} from '../primary-assessment-v46-science-text.mjs';
 import {V46_STAFF_EXCEL_HEADERS} from '../v46-staff-excel-schema.mjs';
 import {createV47StaticHandler} from '../../v47-runtime/static-handler.mjs';
 import {bootstrapNamedRostersInEmulator,previewLegacyRosterPlan,activateReviewedLegacyRosterInEmulator} from '../named-roster-bootstrap.mjs';
+// Native dialogs must be acknowledged twice for an intentional save. Existing
+// cancellation tests still dismiss the first prompt; the grid test also cancels step 2.
+function approveSaveReview(page,onFirst,final=true,onSuccess){
+ page.once('dialog',async first=>{
+  assert.equal(first.type(),'confirm');assert.match(first.message(),/^Review details \(1\/2\)/);onFirst?.(first);
+  page.once('dialog',async second=>{
+   assert.equal(second.type(),'confirm');assert.match(second.message(),/^Final confirmation \(2\/2\)/);
+   if(final&&onSuccess)page.once('dialog',async success=>{assert.equal(success.type(),'alert');const message=success.message();await success.accept();onSuccess(message)});
+   if(final)await second.accept();else await second.dismiss();
+  });
+  await first.accept();
+ });
+}
+
 
 const projectId='demo-smss-v47-browser';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')
@@ -804,7 +818,7 @@ try{
    assert.equal((await db.doc(teacherDraft).get()).exists,false);
    await gotInput.fill('18');await page.locator('#inspectTeacherDraft').click();
    await wait(page,()=>!document.getElementById('saveTeacherDraft').disabled);
-   page.once('dialog',d=>d.accept());await page.locator('#saveTeacherDraft').click();
+   approveSaveReview(page);await page.locator('#saveTeacherDraft').click();
    await wait(page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Revision 1 सुरक्षित'));
    assert.equal((await db.doc(teacherDraft).get()).data().revision,1);
    assert.equal(await page.locator('#saveTeacherDraft').textContent(),'Update');
@@ -1433,7 +1447,7 @@ try{
       assert.equal(await page.locator('#legacyClassRows input:checked').count(),0);
       assert.equal((await db.doc(englishWeekly).get()).exists,false);
       await page.locator('#legacyClassRows input[value="math"]').check();
-      page.once('dialog',d=>d.accept());await page.locator('#createLegacyClass').click();
+      approveSaveReview(page);await page.locator('#createLegacyClass').click();
       await wait(page,()=>document.getElementById('legacyClassStatus').textContent.includes('1 विषयका Settings सिर्जना भए'));
       assert.match(await page.locator('#legacyClassRows tr').filter({hasText:'Mathematics'}).textContent(),/Existing — protected/);
       assert.equal(await page.locator('#legacyClassRows input[value="math"]').count(),0);
@@ -1442,7 +1456,7 @@ try{
       assert.equal((await db.doc(englishWeekly).get()).exists,false);
       assert.equal((await db.doc(root+'/mark_settings/1_math_weekly').get()).data().components[0].fullMarks,50);
       await page.locator('#legacyClassRows input[value="browser_settings_english"]').check();
-      page.once('dialog',d=>d.accept());await page.locator('#createLegacyClass').click();
+      approveSaveReview(page);await page.locator('#createLegacyClass').click();
       await wait(page,()=>document.getElementById('legacyClassStatus').textContent.includes('0 विषय समीक्षा'));
       assert.equal(await page.locator('#legacyClassRows input').count(),0);
       assert.equal(await page.locator('#legacyClassRows tr').filter({hasText:'Existing — protected'}).count(),2);
@@ -1463,7 +1477,7 @@ try{
     await page.locator('#settingsComponentRows input[data-settings-max]').nth(1).fill('62.5');
     assert.equal(await page.locator('#settingsTotal').textContent(),'Total Full Marks: 200');
     assert.equal(await page.locator('#newSettingsComponents').inputValue(),'assessment,Assessment,137.5\nproject,Project,62.5');
-    let settingsConfirmation='';page.once('dialog',d=>{settingsConfirmation=d.message();return d.accept()});
+    let settingsConfirmation='';approveSaveReview(page,d=>{settingsConfirmation=d.message()});
     await page.locator('#createExamSettings').click();
     await wait(page,()=>document.getElementById('settingsCreateResult').textContent.includes('Settings created.'));
     assert.match(settingsConfirmation,/Mathematics/);assert.match(settingsConfirmation,/Assessment \/ 137\.5/);assert.match(settingsConfirmation,/Project \/ 62\.5/);
@@ -1486,7 +1500,7 @@ try{
     // Real multi-term UI: an existing Final setting must abort ALL new terms.
     await page.locator('#additionalSettingsTerms input[value="final"]').check();
     await page.locator('#additionalSettingsTerms input[value="weekly"]').check();
-    page.once('dialog',d=>d.accept());await page.locator('#createExamSettings').click();
+    approveSaveReview(page);await page.locator('#createExamSettings').click();
     await wait(page,()=>document.getElementById('settingsCreateResult').textContent.includes('सेटिङ सिर्जना भएन'));
     for(const path of extraPaths)assert.equal((await db.doc(path).get()).exists,false);
     assert.deepEqual((await db.doc(settingPath).get()).data(),settingBefore);
@@ -1495,7 +1509,7 @@ try{
     await page.locator('#additionalSettingsTerms input[value="weekly"]').uncheck();
     await page.locator('#additionalSettingsTerms input[value="3rd"]').check();
     await page.locator('#additionalSettingsTerms input[value="monthly"]').check();
-    page.once('dialog',d=>d.accept());await page.locator('#createExamSettings').click();
+    approveSaveReview(page);await page.locator('#createExamSettings').click();
     await wait(page,()=>/Settings created|सेटिङ सिर्जना भएन/.test(document.getElementById('settingsCreateResult').textContent));
     assert.match(await page.locator('#settingsCreateResult').textContent(),/Settings created\. 3 Term/);
     for(const term of ['2nd','3rd','monthly']){
@@ -1574,7 +1588,7 @@ try{
     await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
     const reviewDownload=page.waitForEvent('download',{timeout:30000});await page.locator('#downloadClassReviewExcel').click();const reviewFile=await reviewDownload;
     const reviewBytes=(await readFile(await reviewFile.path())).toString();assert.match(reviewBytes,/137.5/);assert.match(reviewBytes,/62.5/);
-    page.once('dialog',d=>d.accept());await page.locator('#saveClassDraft').click();
+    approveSaveReview(page);await page.locator('#saveClassDraft').click();
     await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Save सफल।'));
     const draft=(await db.doc(customDraftPath).get()).data();
     assert.equal(draft.revision,1);assert.deepEqual(draft.entries[0].values,{assessment:137.5,project:62.5});assert.equal(draft.entries[0].totalObtained,200);
@@ -1953,7 +1967,7 @@ try{
       await row.locator('input[data-grid-key="count"]').fill('5');
       await row.locator('input[data-grid-key="obtained"]').fill('17');
      }
-     page.once('dialog',d=>d.accept());
+     approveSaveReview(page);
      await module.locator('#v46GridSave').click();
      await module.locator('#v46GridStatus').filter({hasText:'Save सफल।'}).waitFor({state:'visible'});
      const saved=(await teacherGridRef.get()).data();
@@ -2196,8 +2210,12 @@ try{
      // after Save; Review must not require a reload just for normalization.
      await gridScore.fill(edited+'.0');
      assert.equal(await gridScore.inputValue(),edited+'.0');
-     page.once('dialog',d=>d.accept());
+     approveSaveReview(page,undefined,false);
      await marks.locator('#v46GridSave').click();
+     assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Cancel final confirmation must not write');
+     const successDialog=new Promise(resolve=>approveSaveReview(page,undefined,true,resolve));
+     await marks.locator('#v46GridSave').click();
+     assert.match(await successDialog,/^(Saved|Updated) successfully\./);
      await marks.locator('#v46GridStatus').filter({hasText:'Save सफल।'}).waitFor({state:'visible'});
      const persisted=(await gridDraftRef.get()).data();
      assert.equal(persisted.revision,(gridBefore?.revision??0)+1);
@@ -2245,7 +2263,7 @@ try{
      const corrected=edited==='7'?'8':'7';
      await gridScore.fill(corrected);
      assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
-     page.once('dialog',d=>d.accept());
+     approveSaveReview(page);
      await marks.locator('#v46GridSave').click();
      await marks.locator('#v46GridStatus').filter({hasText:'Save सफल।'}).waitFor({state:'visible'});
      const correctedDraft=(await gridDraftRef.get()).data();
@@ -2741,7 +2759,7 @@ try{
        const row=saved.locator('..');
        assert.equal(await view.locator('#rosterNext').isDisabled(),true);
        await row.locator('select').selectOption('true');
-       page.once('dialog',d=>d.accept());
+       approveSaveReview(page);
        await view.locator('#bulkSave').click();
        await saved.filter({hasText:/^Present$/}).waitFor({state:'visible'});
        assert.equal((await doc.get()).data()?.present,true);
@@ -2879,20 +2897,20 @@ try{
        assert.equal(await view.locator('#present').inputValue(),'false');
        assert.equal(await view.locator('#save').textContent(),'Update');
        await view.locator('#present').selectOption('true');
-       await view.locator('#save').click();
+       approveSaveReview(page);await view.locator('#save').click();
        await savedCell.filter({hasText:'Present'}).waitFor({state:'visible'});
        assert.equal((await fixture.get()).data().present,true);
        assert.equal(await view.locator('#save').textContent(),'Update');
        await savedRow.getByRole('button',{name:'Edit',exact:true}).click();
        await fixture.update({present:false}); // another synthetic session changes the row
        await view.locator('#present').selectOption('true');
-       await view.locator('#save').click();
+       approveSaveReview(page);await view.locator('#save').click();
        await view.locator('#message').filter({hasText:'हाजिरी अर्को अनुरोधबाट परिवर्तन भएको छ'}).waitFor({state:'visible'});
        assert.equal((await fixture.get()).data().present,false,'Stale daily Edit must not overwrite concurrent attendance');
        await view.locator('#load').click();
        await savedCell.filter({hasText:'Absent'}).waitFor({state:'visible'});
        await savedRow.getByRole('button',{name:'Edit',exact:true}).click();
-       await view.locator('#present').selectOption('true');await view.locator('#save').click();
+       await view.locator('#present').selectOption('true');approveSaveReview(page);await view.locator('#save').click();
        await savedCell.filter({hasText:'Present'}).waitFor({state:'visible'});
        assert.equal((await fixture.get()).data().present,true);
        console.log('PASS existing daily attendance Edit, stale rejection, reload and Update at same document');
@@ -3183,7 +3201,7 @@ try{
         await view.locator('#creditHour').fill('1');
         await view.locator('#theoryFullMarks').fill(String(full));
         await view.locator('#practicalFullMarks').fill('0');
-        await view.locator('#save').click();
+        approveSaveReview(page);await view.locator('#save').click();
         await view.locator('#catalogRows tr').filter({hasText:subjectName}).waitFor({state:'visible'});
         const subject=(await subjectRef.get()).data();
         assert.equal(subject.schoolId,school.sid);assert.equal(subject.class,klass);assert.equal(subject.theoryFullMarks,full);
@@ -3198,19 +3216,19 @@ try{
         assert.equal(await view.locator('#creditHour').getAttribute('readonly'),'');
         assert.equal(await view.locator('#theoryFullMarks').getAttribute('readonly'),'');
         await view.locator('#subjectName').fill(subjectName+' Corrected');
-        page.once('dialog',dialog=>dialog.accept());await view.locator('#save').click();
+        approveSaveReview(page);await view.locator('#save').click();
         await subjectRow.filter({hasText:subjectName+' Corrected'}).waitFor({state:'visible'});
         assert.deepEqual((await subjectRef.get()).data(),{...subject,name:subjectName+' Corrected'});
         assert.equal(await view.locator('#save').textContent(),'Save');
         await subjectRow.getByRole('button',{name:'Edit',exact:true}).click();
         await view.locator('#subjectName').fill(subjectName);
-        page.once('dialog',dialog=>dialog.accept());await view.locator('#save').click();
+        approveSaveReview(page);await view.locator('#save').click();
         await subjectRow.getByRole('cell',{name:subjectName,exact:true}).waitFor({state:'visible'});
         assert.deepEqual((await subjectRef.get()).data(),subject);
         await subjectRow.getByRole('button',{name:'Edit',exact:true}).click();
         await subjectRef.update({name:subjectName+' Concurrent'});
         await view.locator('#subjectName').fill(subjectName+' Stale');
-        page.once('dialog',dialog=>dialog.accept());await view.locator('#save').click();
+        approveSaveReview(page);await view.locator('#save').click();
         await view.locator('#message').filter({hasText:'Update असफल'}).waitFor({state:'visible'});
         assert.deepEqual((await subjectRef.get()).data(),{...subject,name:subjectName+' Concurrent'});
         await view.locator('#cancelSubjectEdit').click();
@@ -3228,7 +3246,7 @@ try{
         await settings.locator('#settingsComponentRows input[data-settings-name]').first().fill('Assessment');
         await settings.locator('#settingsComponentRows input[data-settings-max]').first().fill(String(full));
         assert.equal(await settings.locator('#newSettingsComponents').inputValue(),'assessment,Assessment,'+full);
-        page.once('dialog',dialog=>dialog.accept());
+        approveSaveReview(page);
         await settings.locator('#createExamSettings').click();
         await settings.locator('#settingsCreateResult').filter({hasText:'Settings created.'}).waitFor({state:'visible'});
         const saved=(await settingsRef.get()).data();
@@ -4098,7 +4116,7 @@ try{
    // A cancelled confirmation never writes or invalidates the review.
    page.once('dialog',d=>d.dismiss());await page.locator('#saveStaffImport').click();
    assert.equal((await db.collection(base+'/staff').get()).size,1);
-   page.once('dialog',d=>d.accept());await page.locator('#saveStaffImport').click();
+   approveSaveReview(page);await page.locator('#saveStaffImport').click();
    await wait(page,()=>document.getElementById('staffImportSummary').textContent.includes('2 नयाँ कर्मचारी विवरण सुरक्षित भए'));
    const records=(await db.collection(base+'/staff').get()).docs;
    assert.equal(records.length,3);
@@ -4114,7 +4132,7 @@ try{
    await page.locator('#editStaff-email').fill('staff-profile@example.invalid');
    await page.locator('#editStaff-phone').fill('00009876');
    assert.equal(await page.locator('#saveStaffEdit').textContent(),'Update');
-   page.once('dialog',d=>d.accept());await page.locator('#saveStaffEdit').click();
+   approveSaveReview(page);await page.locator('#saveStaffEdit').click();
    await wait(page,()=>document.getElementById('message').textContent.includes('कर्मचारी विवरण सुरक्षित भयो'));
    const edit=(await db.collection(base+'/staff').get()).docs.find(d=>d.data().staffId==='000071').data();
    assert.equal(edit.email,'staff-profile@example.invalid');assert.equal(edit.phone,'00009876');assert.equal(edit.authUid,undefined);
@@ -4124,7 +4142,7 @@ try{
    await upload([['EMP-073',...second.slice(1)]]);
    assert.equal(await page.locator('#saveStaffImport').isDisabled(),false);
    await db.doc(base+'/members/alpha-admin').update({active:false});
-   page.once('dialog',d=>d.accept());await page.locator('#saveStaffImport').click();
+   approveSaveReview(page);await page.locator('#saveStaffImport').click();
    await wait(page,()=>document.getElementById('staffImportSummary').textContent.includes('Import पुष्टि भएन'));
    assert.equal((await db.collection(base+'/staff').get()).size,3);
    await db.doc(base+'/members/alpha-admin').update({active:true});
@@ -4261,7 +4279,7 @@ try{
    await t.page.locator('#teacherDraftRows input[data-component="theory"]').fill('60');
    await t.page.locator('#teacherDraftRows input[data-component="internal"]').fill('20');
    await t.page.locator('#inspectTeacherDraft').click();await wait(t.page,()=>!document.getElementById('saveTeacherDraft').disabled);
-   t.page.once('dialog',d=>d.accept());await t.page.locator('#saveTeacherDraft').click();
+   approveSaveReview(t.page);await t.page.locator('#saveTeacherDraft').click();
    await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Revision 1 सुरक्षित'));
    const savedTeacher=(await db.doc(teacherPath).get()).data();
    assert.equal(savedTeacher.rosterCount,1);assert.deepEqual(savedTeacher.entries,[{studentId:a,isAbsent:false,values:{theory:60,internal:20},totalObtained:80}]);
@@ -4276,7 +4294,7 @@ try{
    await ad.page.locator('#classMarkRows input[data-field="theory"]').fill('60');
    await ad.page.locator('#classMarkRows input[data-field="internal"]').fill('20');
    await ad.page.locator('#inspectClassMarks').click();await wait(ad.page,()=>!document.getElementById('saveClassDraft').disabled);
-   ad.page.once('dialog',d=>d.accept());await ad.page.locator('#saveClassDraft').click();
+   approveSaveReview(ad.page);await ad.page.locator('#saveClassDraft').click();
    await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Save सफल।'));
    assert.equal(await ad.page.locator('#saveClassDraft').textContent(),'Update');
    const savedAdmin=(await db.doc(adminPath).get()).data();
@@ -4288,7 +4306,7 @@ try{
    await ad.page.locator('#classMarkRows input[data-field="theory"]').fill('61');
    await ad.page.locator('#inspectClassMarks').click();await wait(ad.page,()=>!document.getElementById('saveClassDraft').disabled);
    await db.doc(bPath).set({schoolId:sid,class:klass,studentId:b,subjectId:sub});
-   ad.page.once('dialog',d=>d.accept());await ad.page.locator('#saveClassDraft').click();
+   approveSaveReview(ad.page);await ad.page.locator('#saveClassDraft').click();
    await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Draft Save को स्थिति पुष्टि भएन'));
    assert.deepEqual((await db.doc(adminPath).get()).data(),savedAdmin);
    await db.doc(bPath).delete();
@@ -4392,7 +4410,7 @@ try{
     assert.equal(await page.locator('#editName').inputValue(),initial.name);
     await page.locator('#editName').fill('Browser Corrected Synthetic');
     await page.locator('#editRoll').fill('');
-    page.once('dialog',dialog=>dialog.accept());
+    approveSaveReview(page);
     assert.equal(await page.locator('#saveStudentEdit').textContent(),'Update');
     await page.locator('#saveStudentEdit').click();
     await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('विद्यार्थीको विवरण सुरक्षित भयो'));
@@ -4414,7 +4432,7 @@ try{
      window.__studentRefreshObserver.observe(list,{attributes:true,attributeFilter:['hidden']});
     });
 
-    page.once('dialog',dialog=>dialog.accept());
+    approveSaveReview(page);
     await page.locator('#saveStudentEdit').click();
     await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('विद्यार्थीको विवरण सुरक्षित भयो'));
     assert.equal(await page.locator('#recordsArea').isVisible(),true);
@@ -4427,7 +4445,7 @@ try{
     await row.getByRole('button',{name:'Edit',exact:true}).click();
     await pupil.update({rollNo:'9'}); // concurrent synthetic profile change
     await page.locator('#editRoll').fill('10');
-    page.once('dialog',dialog=>dialog.accept());
+    approveSaveReview(page);
     await page.locator('#saveStudentEdit').click();
     await wait(page,()=>document.getElementById('message').textContent.includes('सच्याउन सकिएन'));
     assert.equal((await pupil.get()).data().rollNo,'9');
@@ -4447,7 +4465,7 @@ try{
       window.__studentCreateObserver=new MutationObserver(()=>{if(!list.hidden&&save.disabled)window.__studentCreatePremature=true});
       window.__studentCreateObserver.observe(list,{attributes:true,attributeFilter:['hidden']});
      });
-     await page.locator('#createStudent').click();
+     approveSaveReview(page);await page.locator('#createStudent').click();
      await page.locator('#students tr').filter({hasText:'Browser New Synthetic'}).waitFor({state:'visible'});
      const afterCreate=(await manifest.get()).data();
      const added=afterCreate.ids.filter(id=>!beforeCreate.ids.includes(id));
