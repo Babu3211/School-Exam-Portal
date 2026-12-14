@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {JSDOM} from 'jsdom';
+import {openSalarySetup} from './salary-setup-preview.mjs';
+import {mountSalaryDraftLookup} from './finance-hosted-salary-draft-lookup-ui.mjs';
+const html=readFileSync(new URL('./salary-setup-preview.html',import.meta.url),'utf8');
+function page(){const dom=new JSDOM(html,{url:'https://example.invalid/v47/accounting/salary-setup-preview.html?schoolId=000000001#staff'});globalThis.document=dom.window.document;globalThis.location=dom.window.location;return dom;}
+let dom=page();
+const bad=async()=>{throw Error('Synthetic roster failure');};
+await assert.rejects(()=>openSalarySetup({schoolId:'000000001',readStaff:bad,restrictedMaker:true,draftAccess:{},draftLookup:{session:{role:'accountant'}}}));
+assert.equal(document.getElementById('accountingWorkspace').hidden,true);
+dom.window.close();dom=page();
+let reads=0;
+const lookup={session:{role:'approver'},read:async()=>{reads++;throw Error('Synthetic');},review:async()=>{}};
+await openSalarySetup({schoolId:'000000001',readStaff:bad,draftLookup:lookup});
+assert.equal(reads,0);assert.equal(document.getElementById('salarySubmenu'),null);assert.equal(document.getElementById('payrollSettings'),null);assert.equal(document.getElementById('salaryStaffLink'),null);
+assert.equal(document.querySelector('#salaryStaffOverview details').open,true);
+dom.window.close();dom=page();
+await openSalarySetup({schoolId:'000000001',readStaff:bad});
+assert.equal(document.getElementById('salarySubmenu'),null);assert.equal(document.getElementById('payrollSettings'),null);
+dom.window.close();
+dom=new JSDOM('<main></main>',{url:'https://example.invalid/'});
+const d=dom.window.document,root=d.querySelector('main'),pid='a'.repeat(32),row={month:'2083-04',basicPaisa:1700000,grossPaisa:1700000,deductionPaisa:100000,netPaisa:1600000,employerContributionPaisa:0,totalEmployerCostPaisa:1700000};
+const r={proposalId:pid,draftStored:true,serverFinancialValidation:false,profileActivated:false,postingAuthorized:false,paymentAuthorized:false,staffName:'Synthetic',profile:{fromMonth:'2083-04',toMonth:'2083-04',appointment:'contract',payBasis:'fixed',fixedPaisa:1700000,rules:[]},monthly:[row],reviewNote:null};
+let badAmount=true,calls=0;dom.window.confirm=()=>{throw Error('Native confirm must not run');};
+mountSalaryDraftLookup({root,lookup:{read:async()=>({...r,monthly:[badAmount?{...row,netPaisa:undefined}:row]}),review:async input=>{calls++;assert.equal(input.reason,'Synthetic reason');return {...r,reviewNote:{decision:input.decision,reason:input.reason}};}}});
+const panel=root.querySelector('details'),input=panel.querySelector('input'),form=panel.querySelector('form');
+panel.open=true;const settle=()=>new Promise(resolve=>setTimeout(resolve,30));
+async function submit(){input.value=pid;form.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));await settle();}
+await submit();assert.equal(panel.querySelectorAll('table').length,0);assert.ok(!panel.textContent.includes('NaN'));badAmount=false;await submit();
+assert.equal(panel.querySelectorAll('tbody tr').length,1);const checked=panel.querySelector('input[type=checkbox]'),note=panel.querySelector('textarea');checked.checked=true;note.value='Synthetic reason';panel.querySelector('section button').click();await settle();assert.equal(calls,1);assert.ok(panel.textContent.includes('समीक्षा अभिलेख सुरक्षित भयो'));
+dom.window.close();
+console.log('PASS restricted roster failure, dedicated reviewer page, invalid amount denial and explicit review confirmation');

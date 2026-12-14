@@ -1,0 +1,136 @@
+name: V47 fifteen-school capacity and isolation (emulator only)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-fifteen-school-capacity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v47-fifteen-school-capacity
+  cancel-in-progress: false
+jobs:
+  capacity:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm install --no-package-lock --no-audit --no-fund
+      - name: Run actual Firestore emulator against fifteen synthetic schools
+        run: |
+          set -euo pipefail
+          test -z "${GOOGLE_APPLICATION_CREDENTIALS:-}"
+          cat > .v47-capacity-ci.mjs <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFile} from 'node:fs/promises';
+          import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testing';
+          import {doc,collection,query,where,getDocFromServer,getCountFromServer,writeBatch,setDoc} from 'firebase/firestore';
+          import {loadVerifiedSchoolStats,loadDashboardClassCounts,loadViewerDashboardClassCounts} from './v47/dashboard-stats.mjs';
+          import {SCHOOL_CLASSES} from './v47/class-catalog.mjs';
+          const projectId='demo-smss-v47-capacity';
+          assert.equal(process.env.FIRESTORE_EMULATOR_HOST,'127.0.0.1:8080','Loopback emulator required');
+          assert.ok(!process.env.GOOGLE_APPLICATION_CREDENTIALS,'No cloud credential allowed');
+          const env=await initializeTestEnvironment({projectId,firestore:{host:'127.0.0.1',port:8080,rules:await readFile('v47/firestore.rules','utf8')}});
+          const schools=Array.from({length:15},(_,i)=>({id:String(990000001+i),count:i===14?1500:i===13?1000:i===12?500:300}));
+          const uid=(s,role)=>'synthetic-'+s.id+'-'+role;
+          const clock=()=>Date.now();
+          try{
+            const seedStart=clock();
+            await env.withSecurityRulesDisabled(async ctx=>{
+              const db=ctx.firestore();
+              for(const s of schools){
+                const root='schools/'+s.id;
+                const manifests=SCHOOL_CLASSES.map(classId=>({schoolId:s.id,classId,version:1,ids:[]}));
+                let batch=writeBatch(db),size=0;
+                async function put(path,data){
+                  batch.set(doc(db,path),data);size++;
+                  if(size===300){await batch.commit();batch=writeBatch(db);size=0;}
+                }
+                await put(root,{id:s.id,name:'Synthetic School',active:true,rosterManifestMode:'ready'});
+                for(const role of ['school_admin','teacher','viewer'])await put(root+'/members/'+uid(s,role),{uid:uid(s,role),schoolId:s.id,role,active:true});
+                for(let i=0;i<s.count;i++){
+                  const studentId='synthetic-'+String(i+1).padStart(4,'0'),m=manifests[i%manifests.length];
+                  m.ids.push(studentId);
+                  await put(root+'/students/'+studentId,{schoolId:s.id,name:'Synthetic Learner',class:m.classId,active:true});
+                }
+                for(const m of manifests)await put(root+'/class_roster_manifests/'+m.classId,m);
+                if(size)await batch.commit();
+              }
+            });
+            const total=schools.reduce((n,s)=>n+s.count,0);
+            assert.equal(total,6600);
+            console.log('Synthetic seed: 15 schools, '+total+' students, '+(schools.length*SCHOOL_CLASSES.length)+' manifests; milliseconds '+(clock()-seedStart));
+            function context(s,role){
+              const id=uid(s,role),db=env.authenticatedContext(id).firestore();
+              return {db,schoolId:s.id,uid:id,role,assertSession:()=>{},
+                readDocument:async path=>{const d=await getDocFromServer(doc(db,path));return d.exists()?d.data():null;},
+                readCount:async(name,opts={})=>{
+                  const col=collection(db,'schools',s.id,name);
+                  const target=opts.activeOnly?query(col,where('active','==',true)):col;
+                  return (await getCountFromServer(target)).data().count;
+                },
+                readClassCount:async({schoolId,classId,active})=>{
+                  assert.equal(schoolId,s.id);assert.equal(active,true);
+                  return (await getCountFromServer(query(collection(db,'schools',s.id,'students'),where('class','==',classId),where('active','==',true)))).data().count;
+                }
+              };
+            }
+            const start=clock();
+            const adminTotals=await Promise.all(schools.map(async s=>{
+              const c=context(s,'school_admin');
+              const [stats,chart]=await Promise.all([loadVerifiedSchoolStats(c),loadDashboardClassCounts(c)]);
+              assert.equal(stats.students,s.count);assert.equal(chart.total,s.count);
+              assert.equal(stats.members,3);assert.equal(stats.activeMembers,3);
+              assert.equal(chart.rows.length,SCHOOL_CLASSES.length);
+              assert.ok(!JSON.stringify(chart).includes('synthetic-'));
+              return stats.students;
+            }));
+            assert.equal(adminTotals.reduce((n,v)=>n+v,0),total);
+            console.log('PASS 15 simultaneous Admin dashboard loads: exact counts and compact roster charts; milliseconds '+(clock()-start));
+            const viewerStart=clock();
+            // Five-school waves avoid excessive SDK connections on a single CI runner.
+            let viewerTotal=0;
+            for(let offset=0;offset<schools.length;offset+=5){
+              const results=await Promise.all(schools.slice(offset,offset+5).map(async s=>{
+                const c=context(s,'viewer');
+                const chart=await loadViewerDashboardClassCounts(c);
+                assert.equal(chart.total,s.count);
+                await assertFails(getDocFromServer(doc(c.db,'schools',s.id,'class_roster_manifests',SCHOOL_CLASSES[0])));
+                await assertFails(setDoc(doc(c.db,'schools',s.id,'students','forbidden'),{name:'Forbidden',class:'9',schoolId:s.id}));
+                return chart.total;
+              }));
+              viewerTotal+=results.reduce((n,v)=>n+v,0);
+            }
+            assert.equal(viewerTotal,total);
+            console.log('PASS 15 Viewer count-only charts; roster-ID and student-write denial; milliseconds '+(clock()-viewerStart));
+            let denied=0;
+            for(let i=0;i<schools.length;i++){
+              const own=schools[i],foreign=schools[(i+1)%schools.length];
+              for(const role of ['school_admin','teacher','viewer']){
+                const c=context(own,role);
+                const ownStudent=await getDocFromServer(doc(c.db,'schools',own.id,'students','synthetic-0001'));
+                assert.equal(ownStudent.data().schoolId,own.id);
+                await assertFails(getDocFromServer(doc(c.db,'schools',foreign.id,'students','synthetic-0001')));
+                await assertFails(getCountFromServer(collection(c.db,'schools',foreign.id,'students')));
+                await assertFails(setDoc(doc(c.db,'schools',foreign.id,'students','forbidden'),{name:'Forbidden',class:'9',schoolId:foreign.id}));
+                denied+=3;
+              }
+            }
+            assert.equal(denied,135);
+            console.log('PASS 135 cross-tenant read, count and write denials across 45 role contexts');
+            console.log('EMULATOR ONLY: synthetic scale and security evidence, not real Spark quota, production latency, official publication or live school acceptance. No cloud access or writes.');
+          }finally{await env.cleanup();}
+          JS
+          trap 'rm -f .v47-capacity-ci.mjs' EXIT
+          npx firebase emulators:exec --project demo-smss-v47-capacity --config v47/firebase.test.json --only firestore "node .v47-capacity-ci.mjs"

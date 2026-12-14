@@ -1,0 +1,45 @@
+name: V47 live publication entry coverage (read only)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-publication-entry-coverage.yml'
+  workflow_dispatch:
+    inputs:
+      verify_original_installation:
+        description: 'Optional: recheck the original two-settings installation evidence against its exact historical digest'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/smss-v47-multischool-work'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test aggregate classifier with synthetic records
+        run: |
+          node v47/diagnostics/test-publication-entry-coverage.mjs
+          node v47/diagnostics/test-first-term-settings-proposal.mjs
+          node v47/diagnostics/test-first-term-history-evidence.mjs
+      - name: Install isolated Admin SDK
+        run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      # Refresh aggregate coverage after aligning historical bilingual aliases; original approval remains consumed.
+      - name: Check current Settings and Draft coverage (read only)
+        env:
+          V47_VERIFY_ORIGINAL_INSTALLATION: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_original_installation && 'yes' || 'no' }}
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: node v47/diagnostics/check-live-publication-entry-coverage.mjs
+
+# 2026-12-02 cutover preflight: refresh independent evidence after verified academic catch-up (426 marks, 19 attendance, 600 source CDC). No production deployment or data writes.
+
+# 2026-12-03 final cutover: refresh existing read-only configuration/entry evidence and tested preview; no Settings activation, real marks publication, production release or new billing.
+
+# Dec 6: refresh current configured scope and private Draft coverage after grid integration; read only, no original approval replay.

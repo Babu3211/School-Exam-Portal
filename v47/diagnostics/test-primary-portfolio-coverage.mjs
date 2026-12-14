@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {summarizePrimaryPortfolio} from './primary-portfolio-coverage.mjs';
+const schoolId='300160003',students=[{id:'s1',schoolId,class:'4',active:true},{id:'s2',schoolId,class:'4',active:true},{id:'s3',schoolId,class:'5',active:false},{id:'s4',schoolId,class:'1',active:true}];
+const subjects=[{schoolId,class:'4',active:true,name:'Mathematics'}];
+const obs={schoolId,studentId:'s1',academicYear:'2083',className:'4',subject:'Mathematics',unit:'Unit',topic:'Topic',date:'2083-01-01',level:3};
+const doc=(id,f)=>({id,data:()=>f});
+const ordinary=[doc('a',obs),doc('b',{...obs,className:'3'}),doc('c',{...obs,studentId:'missing'}),doc('d',{...obs,studentId:'s3'}),doc('e',{...obs,studentId:'s2',level:5}),doc('f',{...obs,subject:'Different label'})];
+const result=summarizePrimaryPortfolio({schoolId,students,subjects,ordinary,indicators:[]});
+assert.deepEqual(result.observation,{records:6,validCurrent:2,excludedHistorical:1,unmatchedStudent:1,inactiveOrOutsidePrimary:1,invalidPortfolioRecords:1,subjectLabelReview:1});
+assert.equal(result.byClass['4'].studentsWithValidEvidence,1);assert.equal(result.byClass['4'].studentsWithNoEvidence,1);assert.equal(result.byClass['4'].studentsWithReviewRequired,2);assert.equal(result.officialAssessmentApproved,false);
+assert.throws(()=>summarizePrimaryPortfolio({schoolId,students,subjects,ordinary:[doc('foreign',{...obs,schoolId:'99999'})],indicators:[]}));
+const serialized=JSON.stringify(result);assert.ok(!serialized.includes('s1')&&!serialized.includes('Different label')&&!serialized.includes('Topic'));
+console.log('PASS aggregate primary portfolio coverage: historical exclusions, missing/inactive pupils, invalid portfolio, label review, tenant refusal, no identities/marks');

@@ -1,0 +1,15 @@
+# Private production-format monthly salary calculation candidate
+
+A read-only transaction uses the proposed production year and configuration at an exact revision, the accountant's independent grant, matching immutable salary draft, approval and receipt, and current academic staff record. Eight document reads; no writes. Rejects inactive staff, changed appointment, wrong school, missing receipt, out-of-period adjustment, direct basic-pay overrides and funding input. Uses existing FY 2083/84 arithmetic without changing the 11 teacher scales. Partial attendance and one-time deductions require supplied references; these references are not independently authenticated and calculation is only a preview. No official tax/fund certification, budget reservation, payment, posting or production write. Not exposed through a browser route. Tests use synthetic records; no real school accessed.
+
+## Multiple-month / selected-staff batch preview
+
+Up to 100 distinct staff-month rows for at most 25 distinct staff across at most four months in one read-only snapshot, with four base reads plus one read per unique draft, review, receipt and current staff path (maximum 329 reads if every month has a distinct approved profile; 25 staff with one unchanged profile each across four months use 104 reads; two months of one unchanged profile use eight reads). All entries must pass the same validation, otherwise no batch is returned. Per-month and per-staff integer-paisa totals are for selected rows only; no whole-school completeness, funding, official remittance, bank instruction or payment authorization. Larger selections require separate requests; this does not yet connect the UI or support live posting.
+
+## Independent batch reconciliation
+
+Maker receives a SHA-256 digest bound to the exact ordered input, complete result and maker identity. The distinct current approver can recompute the entire batch in one read-only snapshot with both current role grants (one additional read) and compare the digest. Mismatch, revoked roles, missing evidence and self-review fail closed. No amounts are returned by the reconciliation response. This is an exact calculation comparison, not a recorded approval, proof of actual attendance/adjustment references, signature, payment or posting. The production write gate remains closed. Do not transmit private input/digests through public GitHub.
+
+## Local batch review receipt rehearsal
+
+The explicit demo-only adapter recomputes under current maker/checker grants and exact configuration revision in the same transaction as a create-only digest receipt at the private payroll-year subtree. Identical replay returns the existing receipt; mismatched inputs or reviewer identity are refused. No amounts or input payload in the receipt. At most one extra read and one create, five transaction attempts. The live read-only API cannot enable these internal switches. This is not a stored production salary approval, full backup or posting; actual receipt recovery and production release remain separate gates.

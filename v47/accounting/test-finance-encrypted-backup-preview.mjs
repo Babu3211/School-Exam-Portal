@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {sealFinanceSandboxBackup,previewEncryptedFinanceSandboxRestore} from './finance-encrypted-backup-preview.mjs';
+import {financeStoragePaths} from './finance-storage-plan.mjs';
+import {simulateFinanceCommit} from './finance-storage-simulation.mjs';
+const schoolId='000000091',fiscalYear='2083/84',scope={schoolId,fiscalYear},p=financeStoragePaths(schoolId,fiscalYear);
+const accounts=[['bank','bank'],['grant','income']].map(([id,type])=>({schoolId,id,name:id,type,active:true}));
+const year={...scope,status:'open',mode:'sandbox',revision:0,recordCount:0,asOf:'2083-04-30',accounts,parties:[],budgets:[],opening:[]};
+const other='schools/111111111/accounting_years/2083-84';
+const docs=new Map([[p.school,{id:schoolId,active:true}],[p.year,year],[p.grants+'/maker-1',{schoolId,uid:'maker-1',role:'accountant',active:true}],[p.grants+'/head-1',{schoolId,uid:'head-1',role:'approver',active:true}],[other,{marker:'untouched'}]]);
+const source={type:'transaction',data:{...scope,id:'v1',date:'2083-04-01',kind:'income',reference:'r1',description:'Synthetic private विवरण',amount:'5000',cashAccountId:'bank',otherAccountId:'grant'}};
+const base={...scope,actorUid:'maker-1',documents:docs,serverTime:'2026-07-20T00:00:00.000Z',command:{action:'create',recordId:'v1',expectedRevision:0,expectedYearRevision:0,source}};
+const a=simulateFinanceCommit(base),b=simulateFinanceCommit({...base,documents:a.documents,command:{action:'submit',recordId:'v1',expectedRevision:1,expectedYearRevision:1}}),c=simulateFinanceCommit({...base,documents:b.documents,actorUid:'head-1',command:{action:'approve',recordId:'v1',expectedRevision:2,expectedYearRevision:2}});
+const privateKey=randomBytes(32).toString('hex'),input={...scope,documents:c.documents,privateKey};
+const envelope=sealFinanceSandboxBackup(input),second=sealFinanceSandboxBackup(input);
+const targetDocuments=new Map([[other,{marker:'untouched'}]]),args={...scope,envelope,privateKey,targetDocuments};
+let n=0;const eq=(x,y)=>{assert.deepEqual(x,y);n++},no=f=>{assert.throws(f);n++};
+const r=previewEncryptedFinanceSandboxRestore(args);
+eq(r.recordCount,1);eq(r.documentCount,6);eq(r.summary.incomePaisa,500000);eq(r.trialBalance.balanced,true);eq(r.encryptedEnvelopeVerified,true);eq(r.fullProductionBackupVerified,false);eq(r.actualRestoreVerified,false);eq(r.executionAllowed,false);eq(r.postingAuthorized,false);eq(targetDocuments,new Map([[other,{marker:'untouched'}]]));eq(envelope.includes(schoolId),false);eq(envelope.includes('Synthetic private'),false);eq(envelope.includes(privateKey),false);eq(JSON.parse(envelope).iv===JSON.parse(second).iv,false);eq(previewEncryptedFinanceSandboxRestore({...args,envelope:second}),r);
+no(()=>previewEncryptedFinanceSandboxRestore({...args,privateKey:randomBytes(32).toString('hex')}));no(()=>previewEncryptedFinanceSandboxRestore({...args,schoolId:'111111111'}));no(()=>previewEncryptedFinanceSandboxRestore({...args,fiscalYear:'2084/85'}));no(()=>previewEncryptedFinanceSandboxRestore({...args,targetDocuments:c.documents}));
+const alter=(key,value)=>JSON.stringify({...JSON.parse(envelope),[key]:value});
+for(const field of ['iv','tag','ciphertext']){const b=Buffer.from(JSON.parse(envelope)[field],'base64');b[0]^=1;no(()=>previewEncryptedFinanceSandboxRestore({...args,envelope:alter(field,b.toString('base64'))}));}
+no(()=>previewEncryptedFinanceSandboxRestore({...args,envelope:alter('algorithm','AES-256-CBC')}));no(()=>previewEncryptedFinanceSandboxRestore({...args,envelope:alter('syntheticOnly',false)}));no(()=>previewEncryptedFinanceSandboxRestore({...args,envelope:alter('unexpected','x')}));no(()=>previewEncryptedFinanceSandboxRestore({...args,envelope:'broken'}));no(()=>sealFinanceSandboxBackup({...input,privateKey:'0'.repeat(64)}));no(()=>sealFinanceSandboxBackup({...input,documents:new Map([[p.year,{...year,mode:'bounded-ordinary-sandbox-v1'}]])}));eq(c.documents.get(p.records+'/v1').status,'approved');
+console.log('PASS '+n+' encrypted synthetic backup, school/year authentication, tamper detection, no-overwrite and preview-only assertions');

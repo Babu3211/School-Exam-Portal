@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {receiptForm4Review as project,receiptForm4Workbook as workbook,FORM4_COLUMNS} from './receipt-control-review.mjs';
+const scope={schoolId:'000000000',fiscalYear:'2083/84'};
+const event=(kind,bookId,from,to,date='2083-04-01')=>({kind,bookId,from,to,date,person:'Synthetic',reference:'Synthetic evidence'});
+const events=[event('receive','A',1,5),event('receive','B',11,15),event('handover','A',1,5),event('used','A',1,1),event('spoiled','A',2,2),event('yearEndCancel','A',3,5,'2084-03-32'),event('yearEndCancel','B',11,15,'2084-03-32')];
+const input={...scope,events},r=project(input);
+assert.equal(FORM4_COLUMNS.length,19);assert.equal(r.rows.length,5);assert.ok(r.rows.every(row=>row.length===19));
+assert.equal(r.received,10);assert.equal(r.issued,5);assert.equal(r.unissuedCancelled,5);assert.equal(r.unallocated,0);
+assert.deepEqual(r.rows[0].slice(4,7),[1,5,5]);assert.deepEqual(r.rows[1].slice(14,17),[11,15,5]);
+assert.deepEqual(r.rows[2].slice(7,11),[1,5,5,'Synthetic']);
+assert.ok(r.rows.every(row=>[11,12,13,17].every(i=>row[i]==='')));
+assert.equal(project({...scope,events:events.slice(0,5)}).unallocated,5);
+assert.equal(r.exactLayoutVerified,false);assert.equal(r.postingAuthorized,false);
+const x=workbook(input),bytes=new Uint8Array(await x.blob.arrayBuffer());assert.deepEqual([...bytes.slice(0,4)],[80,75,3,4]);const xml=new TextDecoder().decode(bytes);
+assert.ok(xml.includes('r="S3"'));assert.ok(xml.includes('r="G4"><v>5</v>'));assert.ok(xml.includes('आधिकारिक प्रमाणित फाराम होइन'));assert.equal(x.exactLayoutVerified,false);
+assert.throws(()=>project({...scope,events:[events[0],event('receive','B',5,10)]}));
+console.log('PASS Form 4 text-grounded 19 columns, separate pad distribution and consumption, disjoint ranges, unissued balance, blank signatures and XLSX');

@@ -1,0 +1,54 @@
+name: V47 Hosting access diagnosis (read only)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-preview-hosting-access.yml'
+      - 'v47/diagnostics/check-preview-hosting-access.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v47-preview-hosting-access
+  cancel-in-progress: false
+jobs:
+  diagnose:
+    if: github.ref == 'refs/heads/smss-v47-multischool-work'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check v47/diagnostics/check-preview-hosting-access.mjs
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Inspect exact V47 project, site and preview metadata only
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node v47/diagnostics/check-preview-hosting-access.mjs
+
+      - name: Verify actual V47 live Hosting rollback metadata (read only)
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          umask 077
+          credential_file="$(mktemp "$RUNNER_TEMP/v47-hosting-audit.XXXXXX")"
+          trap 'rm -f "$credential_file"' EXIT
+          printf '%s' "$V47_TARGET_AUDIT_CREDENTIAL" > "$credential_file"
+          export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
+          unset V47_TARGET_AUDIT_CREDENTIAL
+          node --check v47/diagnostics/check-production-hosting-rollback.mjs
+          node v47/diagnostics/check-production-hosting-rollback.mjs > "$RUNNER_TEMP/v47-live-hosting-state.json"
+          cat "$RUNNER_TEMP/v47-live-hosting-state.json"
+          echo 'Read-only metadata verification; not deployment or release approval.' >> "$GITHUB_STEP_SUMMARY"
+
+# 2026-12-12: owner-authorized read-only recheck of exact V47 default site and live channel after authenticated Console showed Get started while Preview deployment passed. Reuse existing GET-only diagnostics, no deploy, billing, Rules, data, migration, or APK changes.
+
+# Recheck GET-only default live channel/rollback metadata after verified 2026-12-13 Preview run 49099179700. No production release or provisioning.

@@ -1,0 +1,46 @@
+name: V47 Science operator inventory preflight (read only)
+on:
+  pull_request:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/diagnostics/class3-science-operator-inventory.mjs'
+      - '.github/workflows/v47-science-operator-inventory.yml'
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/diagnostics/class3-science-operator-inventory.mjs'
+      - '.github/workflows/v47-science-operator-inventory.yml'
+permissions:
+  contents: read
+concurrency:
+  group: v47-science-operator-inventory-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node v47/diagnostics/class3-science-operator-inventory.mjs --self-test
+  inspect:
+    needs: test
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node v47/diagnostics/class3-science-operator-inventory.mjs

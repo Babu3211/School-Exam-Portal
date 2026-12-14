@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const js=readFileSync(new URL('./marks-entry-console.mjs',import.meta.url),'utf8');
+const start=js.indexOf("$('inspectClassMarks').onclick=async()=>"),end=js.indexOf("$('saveClassMarks').onclick",start);
+assert.ok(start>=0&&end>start);
+const h=js.slice(start,end);
+const settings=h.indexOf('const currentSettings=await discoverVerifiedSubjectExamSettings(');
+const roster=h.indexOf('const latestRoster=await refreshSubjectDraftRoster(');
+const authoritative=h.indexOf('roster:await loadDraftRoster(',roster);
+assert.ok(authoritative>roster&&authoritative< h.indexOf('latestRoster.studentIds.some(id=>!loadedStudentIds.has(id))'));
+const comparison=h.indexOf('latestRoster.studentIds.some(id=>!loadedStudentIds.has(id))');
+const session=h.indexOf('const finalSession=await verifySchoolSession(');
+const guard=h.indexOf('if(busy||!classMarkContext||attempt!==epoch||request!==rosterRequest');
+const inspect=h.indexOf('inspectConfiguredClassMarks(');
+assert.ok(settings>=0&&roster>settings&&comparison>roster&&session>comparison&&guard>session&&inspect>guard);
+assert.match(h,/finalSession\.role!=='school_admin'/);
+assert.match(h,/Class roster changed or contains inactive student; reload marks entry/);
+assert.match(h,/new Set\(classMarkRoster\.map\(student=>student\.id\)\)/);
+console.log('V47 marks inspection full-class roster refresh and session checks wired');
+
+assert.match(js,/import \{loadDraftRoster,loadDisplayClassRoster\} from '\.\/draft-roster-source\.mjs'/);
+assert.match(js,/let roster=await loadDisplayClassRoster\(\{db,api,actor,schoolId:selectedSchoolId,classId\}\)/,'Initial display uses exact verified names or legacy profile scan');
+assert.match(js,/students:roster\.students/,'Excel identity validation retains student profiles');

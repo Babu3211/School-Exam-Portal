@@ -1,0 +1,72 @@
+name: V47 real browser emulator E2E (No Deployment)
+on:
+  workflow_dispatch:
+  push:
+    branches: [smss-v47-multischool-work, feat/v47-atomic-student-import-20261212, fix/v47-integrated-ui-acceptance-20261212, fix/v47-integrated-academic-controls-20261212, fix/v47-academic-action-lifecycle-20261212, fix/v47-mobile-menu-toggle-20261212, fix/v47-dashboard-batched-render-20261212, fix/v47-menu-state-render-20261211, fix/v47-narrow-phone-actions-20261211, fix/v47-academic-render-efficiency-20261211, fix/v47-defer-archive-diagnostics-20261211, fix/v47-defer-dashboard-diagnostics-20261211, fix/v47-combined-login-students-20261211, fix/v47-student-create-refresh-20261211, fix/v47-fast-mobile-login-20261211, fix/v47-attendance-save-refresh-20261211, fix/v47-simple-ledger-workspaces-20261211, fix/v47-phone-academic-workspaces-20261211, fix/v47-phone-marks-compact-grid-20261211, fix/v47-compact-v46-action-toolbars-20261211, fix/v47-student-edit-refresh-race-20261211, fix/v47-saved-subject-review-shortcuts-20261211, fix/v47-complete-class-tables-20261211, fix/v47-cdc-all-registered-subjects-20261211, fix/v47-unified-classwise-workspaces-20261211, fix/v47-visible-v46-style-action-buttons-20261210, fix/v47-authoritative-class-subject-catalogue-20261210, fix/v47-student-staff-attendance-compact-20261210, fix/v47-compact-daily-academic-workspaces-20261210, fix/v47-viewer-diagnostic-labels-20261210, fix/v47-mobile-role-dashboard-polish-20261210, feat/v47-role-acceptance-read-only-20261210, fix/v47-v46-remaining-workspaces-20261209, fix/v47-v46-mobile-workspaces-20261209, fix/v47-compact-ledger-mobile-20261209, feat/v47-admin-system-test-20261209, fix/v47-verified-session-read-recovery-20261209, fix/v47-historical-mark-ledger-20261209, fix/v47-auto-class-settings-20261209, fix/v47-live-academic-route-20261209, fix/v47-preview-boundary-integration-20261209, test/v47-question-teacher-duty-20261204, feat/v47-original-iemis-grid-drafts, fix/v47-original-grid-excel, fix/v47-v46-entry-mode, fix/v47-trusted-device-session, fix/v47-iemis-transfer-snapshot-20261207, fix/v47-existing-attendance-sync-20261207, fix/v47-historical-entry-inventory-20261207, fix/v47-native-historical-entry-inventory-20261207, fix/v47-grid-private-review-20261207, fix/v47-grid-normalized-review-20261207, fix/v47-class-wise-subject-settings-20261207, feat/v47-neb-2083-upper-secondary-review, feat/v47-neb-assignment-inventory-ui-20261207, feat/v47-neb-private-grade-ledger-20261207, feat/v47-neb-terminal-review-20261207, feat/v47-neb-incomplete-and-credit-review-20261207, feat/v47-neb-subject-specific-drafts-20261207, fix/v47-neb-report-source-separation-20261207, feat/v47-neb-gpa-audit-20261208, feat/v47-neb-teacher-admin-transfer-20261207, test/v47-neb-consolidated-release-20261208, fix/v47-v46-functional-parity-first-20261208, fix/v47-attendance-native-safety-20261208, test/v47-mark-attendance-parity-20261208, test/v47-iemis-fill-browser-20261208, test/v47-iemis-release-integration-20261208, test/v47-attendance-saved-status-current-20261208, fix/v47-attendance-bs-2083-20261208, fix/v47-attendance-history-filters-20261208, test/v47-attendance-consolidated-20261208, feat/v47-subject-attendance-service-20261208, test/v47-attendance-release-candidate-20261208, fix/v47-clear-academic-workspaces-20261208, feat/v47-class-subject-attendance-parity-20261208, test/v47-academic-attendance-integrated-20261208, fix/v47-attendance-clear-workspaces-20261208, fix/v47-archive-separate-workspaces-20261208]
+    paths:
+      - 'v47/**'
+      - '.github/workflows/v47-browser-emulator-e2e.yml'
+      - 'v47-runtime/static-handler.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: v47-browser-e2e-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  chromium-two-schools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install test-only dependencies
+        run: |
+          npm install --no-package-lock --no-audit --no-fund --no-save firebase@11.10.0 esbuild@0.25.5 playwright@1.52.0
+          npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund
+          npx playwright install --with-deps chromium || { sudo apt-get -o Acquire::Retries=3 update && npx playwright install --with-deps chromium; }
+      - name: Build the isolated browser UI
+        run: node v47/build-hosting.mjs
+      - name: Verify exact question duty and dashboard contracts
+        run: |
+          node v47/test-question-paper-browser-ui.mjs
+          node v47/test-dashboard-access.mjs
+          node v47/test-assessment-date-2083.mjs
+          node v47/test-legacy-attendance-history.mjs
+          node v47/test-native-academic-presentation.mjs
+          node v47/test-role-acceptance-test.mjs
+          node v47/test-subject-attendance-page.mjs
+      - name: Verify physical grade-sheet print layout using synthetic records
+        run: node v47/browser-e2e/grade-sheet-print.mjs
+      - name: Verify isolated V47 workbook to native IEMIS form fill
+        run: node v47/browser-e2e/iemis-fill.mjs
+      - name: Run Chromium with real local Auth and Firestore
+        env:
+          GCLOUD_PROJECT: demo-smss-v47-browser
+        run: |
+          npx firebase emulators:exec --project demo-smss-v47-browser --config v47/firebase.browser-test.json --only auth,firestore "node v47/browser-e2e/run.mjs && node v47/test-server-atomic-student-import-emulator.mjs"
+      - name: Retain synthetic annual review PDFs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v47-synthetic-annual-review-pdfs
+          path: v47-annual-print-artifacts/*.pdf
+          if-no-files-found: ignore
+      - name: Retain synthetic dashboard screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v47-synthetic-dashboard-screenshots
+          path: v47-dashboard-visual-artifacts/*.png
+          if-no-files-found: ignore
+      - name: Explain verification boundary
+        if: always()
+        run: |
+          echo 'Real Chromium with synthetic Auth/Firestore emulator accounts; all production network requests denied. No live Firebase credentials, hosting deployment or production data. This is not CDC/IEMIS approval or live production acceptance.' >> "$GITHUB_STEP_SUMMARY"
+
+# 2026-12-13: owner-approved PR #408 fixes activation checkout only; refresh exact integrated push Browser evidence before manual Rules activation. No test, runtime or deployment changes.

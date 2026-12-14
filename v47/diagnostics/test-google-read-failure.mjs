@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {safeGoogleReadFailure as classify} from './google-read-failure.mjs';
+const detail=(reason,domain='googleapis.com')=>({'@type':'type.googleapis.com/google.rpc.ErrorInfo',domain,reason,metadata:{credential:'DO_NOT_LOG'}});
+const body=(reason)=>({error:{status:'PERMISSION_DENIED',message:'DO_NOT_LOG',details:[detail(reason)]}});
+assert.equal(classify(403,body('SERVICE_DISABLED')).category,'API_DISABLED');
+assert.equal(classify(403,body('IAM_PERMISSION_DENIED')).category,'IAM_PERMISSION_DENIED');
+assert.equal(classify(403,body('ACCESS_TOKEN_SCOPE_INSUFFICIENT')).category,'TOKEN_SCOPE_INSUFFICIENT');
+assert.equal(classify(403,body('UNKNOWN_PRIVATE_VALUE')).category,'FORBIDDEN_UNCLASSIFIED');
+assert.deepEqual(classify(403,body('UNKNOWN_PRIVATE_VALUE')).reasons,[]);
+assert.equal(classify(403,{error:{details:[detail('SERVICE_DISABLED','untrusted.example')]}}).category,'FORBIDDEN_UNCLASSIFIED');
+assert.equal(classify(403,null).category,'FORBIDDEN_UNCLASSIFIED');
+assert.equal(classify(429,null).category,'RATE_OR_QUOTA_LIMIT');
+assert.equal(classify(401,null).category,'AUTHENTICATION_REQUIRED');
+assert.equal(classify(503,null).category,'SERVICE_UNAVAILABLE');
+assert.ok(!JSON.stringify(classify(403,body('SERVICE_DISABLED'))).includes('DO_NOT_LOG'));
+assert.ok(!JSON.stringify(classify(403,body('UNKNOWN_PRIVATE_VALUE'))).includes('UNKNOWN_PRIVATE_VALUE'));
+console.log('PASS sanitized read-only API failure classification; no raw errors or metadata');
+
+assert.deepEqual(classify(403,{error:{message:'Permission monitoring.timeSeries.list denied: PRIVATE_VALUE'}}).hints,['TIME_SERIES_PERMISSION_HINT']);
+assert.deepEqual(classify(403,{error:{message:'Billing is disabled on PRIVATE_PROJECT'}}).hints,['BILLING_REQUIRED_HINT']);
+assert.deepEqual(classify(403,{error:{message:'serviceusage.services.use denied'}}).hints,['SERVICE_USAGE_PERMISSION_HINT']);
+assert.deepEqual(classify(403,{error:{message:'Request had insufficient authentication scopes.'}}).hints,['TOKEN_SCOPE_HINT']);
+assert.ok(!JSON.stringify(classify(403,{error:{message:'Permission monitoring.timeSeries.list denied: PRIVATE_VALUE'}})).includes('PRIVATE_VALUE'));
+console.log('PASS fixed error-message hints without raw message output');

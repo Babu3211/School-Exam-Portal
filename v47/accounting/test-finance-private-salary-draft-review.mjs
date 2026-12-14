@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {planPrivateSalaryDraft} from './finance-private-salary-draft-candidate.mjs';
+import {planSalaryDraftReview,salaryDraftDigest} from './finance-private-salary-draft-review.mjs';
+const schoolId='000000073',fiscalYear='2083/84',scope={schoolId,fiscalYear},now='2026-12-03T12:00:00.000Z';
+const grant=(uid,role)=>({schoolId,uid,role,active:true});
+const common={school:{id:schoolId,active:true},control:{...scope,status:'open',schema:'salary-draft-intake-v1'},staff:{schoolId,staffId:'E01',nameEnglish:'Synthetic Teacher',appointmentType:'permanent',status:'active'},now};
+const profile={...scope,id:'draft1',version:1,staffId:'staff1',appointment:'permanent',appointmentReference:'Synthetic appointment',payDecisionReference:'Synthetic decision',fromMonth:'2083-04',toMonth:'2084-03',payBasis:'fixed',fixedPaisa:3000000,earnedGrades:0,incentiveEligible:false,rules:[]};
+const makerGrant=grant('maker1','accountant');
+const draft=planPrivateSalaryDraft({...common,request:{...scope,draftId:profile.id,profile},actorUid:'maker1',grant:makerGrant}).record;
+const request={...scope,draftId:profile.id,expectedDigest:salaryDraftDigest(draft),decision:'approve',reason:''};
+const args={...common,request,actorUid:'checker1',approverGrant:grant('checker1','approver'),makerGrant,draft};
+const r=planSalaryDraftReview(args);assert.equal(r.create,true);assert.equal(r.record.profileActivated,false);assert.equal(r.record.paymentAuthorized,false);assert.equal(r.record.postingAuthorized,false);
+assert.equal(planSalaryDraftReview({...args,existing:r.record}).create,false);
+assert.equal(salaryDraftDigest(Object.fromEntries(Object.entries(draft).reverse())),request.expectedDigest);
+assert.equal(planSalaryDraftReview({...args,request:{...request,decision:'return',reason:'Needs review'}}).record.decision,'return');
+for(const a of [{...args,actorUid:'maker1',approverGrant:grant('maker1','approver')},{...args,makerGrant:{...makerGrant,active:false}},{...args,approverGrant:{...args.approverGrant,active:false}},{...args,staff:{...common.staff,status:'inactive'}},{...args,control:{...common.control,status:'closed'}},{...args,draft:{...draft,profile:{...profile,fixedPaisa:1}}},{...args,request:{...request,schoolId:'000000074'}},{...args,request:{...request,decision:'return'}},{...args,existing:r.record,request:{...request,decision:'return',reason:'Different'}},{...args,existing:{...r.record,profileActivated:true}}])assert.throws(()=>planSalaryDraftReview(a));
+console.log('PASS immutable salary draft independent review, content binding, retry, changed grants and no activation');

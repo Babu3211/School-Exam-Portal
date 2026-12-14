@@ -1,0 +1,48 @@
+name: V47 isolated unit and security contract checks (no deployment)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/**'
+      - '.github/workflows/v47-isolated-checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  v47-isolated-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check syntax of every V47 JavaScript module
+        run: |
+          set -euo pipefail
+          find v47 -type f -name '*.mjs' -print0 | xargs -0 -n 1 node --check
+      - name: V47 isolated unit tests
+        run: node v47/run-unit-checks.mjs
+      - name: V47 school admin login smoke checks
+        run: node v47/test-school-login-smoke.mjs
+      - name: Confirm no V46 production resources are deployed
+        run: echo 'This workflow only runs V47 tests; it does not deploy.'
+
+  v47-firestore-emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Firebase test dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: V46-V47 viewer and teacher Marks Entry DOM integration
+        run: node v47/test-v46-iemis-grid-dom.mjs
+      - name: V47 school-isolation + 1500-student real class Draft Firestore emulator tests
+        run: npx firebase emulators:exec --project smss-v47-emulator-tests --only firestore --config v47/firebase.emulator.json "node v47/test-firestore-emulator.mjs && node v47/test-class-draft-service-emulator.mjs"

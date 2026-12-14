@@ -1,0 +1,44 @@
+name: V47 Firestore tenant isolation emulator (non-deploy)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/firestore.rules'
+      - 'v47/firebase.v47.json'
+      - 'scripts/test-v47-rules-emulator.mjs'
+      - 'v47/test-firestore-emulator.mjs'
+      - 'v47/firebase.emulator.json'
+      - '.github/workflows/v47-firestore-emulator.yml'
+  pull_request:
+    branches: [smss-v47-multischool-work]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  firestore-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install locked dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Run V47 tenant isolation Firestore emulator suite
+        run: npx firebase-tools emulators:exec --config v47/firebase.v47.json --project v47-isolation-test --only firestore "node scripts/test-v47-rules-emulator.mjs"
+
+      - name: Run school student metadata and role boundary tests
+        run: npx firebase-tools emulators:exec --project smss-v47-emulator-tests --config v47/firebase.emulator.json --only firestore "node v47/test-firestore-emulator.mjs"
+
+      - name: Install Admin SDK for isolated deletion rehearsal
+        run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Verify actual Admin SDK permanent deletion in local emulator only
+        env:
+          GCLOUD_PROJECT: smss-v47-emulator-tests
+          V47_REQUIRE_DELETE_EMULATOR: 'true'
+        run: npx firebase-tools emulators:exec --project smss-v47-emulator-tests --config v47/firebase.emulator.json --only firestore "node v47/test-admin-sdk-delete-emulator.mjs"

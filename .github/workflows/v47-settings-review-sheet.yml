@@ -1,0 +1,68 @@
+name: V47 first-term subject settings review (read only)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-settings-review-sheet.yml'
+      - 'v47/diagnostics/three-term-settings-coverage.mjs'
+      - 'v47/diagnostics/later-term-history-evidence.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    if: github.ref == 'refs/heads/smss-v47-multischool-work'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test target-only review classifiers
+        run: |
+          node v47/diagnostics/test-first-term-settings-proposal.mjs
+          node v47/test-staged-school-settings-audit.mjs
+          node v47/diagnostics/test-publication-entry-coverage.mjs
+      - name: Confirm current combined branch
+        run: test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      # Re-evaluate the nine observed bilingual labels without changing stored subject names or full marks.
+      - name: Produce full class-wise Settings review and unresolved subject details from the same read-only snapshot
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: node v47/diagnostics/live-settings-review-sheet.mjs
+      # Cutover 2026-12-02: identify the single unresolved Class 3 First Term subject from current metadata; never infer maxima or write records.
+      # Independent verification of the 68 owner-approved Settings against the original reviewed maxima; no marks or student reads.
+      # Equivalent preferred bilingual records are reported separately; strict creation digest is unchanged.
+
+      - name: Compare all four terms and prepare editable later-term review candidates
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          node v47/diagnostics/three-term-settings-coverage.mjs --self-test
+          node v47/diagnostics/three-term-settings-coverage.mjs
+
+      - name: Review later term historical component evidence without creating Settings
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          node v47/diagnostics/later-term-history-evidence.mjs --self-test
+          node v47/diagnostics/later-term-history-evidence.mjs
+
+      - name: Review migrated CDC evidence in V47 only
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: node v47/diagnostics/staged-school-settings-audit.mjs 300160003 --primary-evidence-audit
+      - name: Review configured scope and private draft availability in V47 only
+        env:
+          V47_VERIFY_ORIGINAL_INSTALLATION: 'no'
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: node v47/diagnostics/check-live-publication-entry-coverage.mjs
+      - name: Record independent scope
+        run: |
+          echo 'Target-only evidence, not source parity. Prior V46 preservation run 48496798793 stopped at source school identity with HTTP 429. Do not retry source automatically, infer quota recovery, create Settings, publish marks or clear release gates.' >> "$GITHUB_STEP_SUMMARY"
+
+# Dec 6: produce exact candidate metadata for school review from verified First Term, never auto-create Settings.

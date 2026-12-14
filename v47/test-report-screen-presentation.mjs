@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {REPORT_SCREEN_STYLE} from './report-screen-presentation.mjs';
+const native=readFileSync(new URL('./native-grade-report-view.mjs',import.meta.url),'utf8');
+assert.match(REPORT_SCREEN_STYLE,/@media screen/);
+assert.match(REPORT_SCREEN_STYLE,/width:max-content;min-width:100%;max-width:none;table-layout:auto/);
+assert.match(REPORT_SCREEN_STYLE,/min-width:82px;max-width:220px;overflow-wrap:normal;word-break:normal/);
+assert.match(REPORT_SCREEN_STYLE,/overflow-x:auto/);
+assert.match(native,/details\.append\(summary,sourceLabel\)/);
+assert.match(native,/\.report-filters\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+assert.match(native,/\.report-source-field\{grid-column:1\/-1\}/);
+assert.match(native,/warning.replaceChildren\(short\)/);
+assert.match(native,/short\.textContent='पूर्वावलोकन — आधिकारिक होइन।'/);
+assert.match(native,/details\.append\(\$\('historicalReference'\)/);
+assert.match(native,/errorDetail\.id='reportErrorDetail'/);
+assert.match(native,/\['printSheet','Print \/ PDF'\]/);
+assert.match(native,/filters\.after\(buttons\);buttons\.after\(\$\('progress'\),details\)/);
+console.log('PASS compact report presentation and screen-only horizontal scroll; warning retained');

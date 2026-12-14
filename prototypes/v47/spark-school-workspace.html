@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SMSS V47 School Workspace (Preview)</title>
+<style>body{font:16px system-ui,sans-serif;max-width:1100px;margin:2rem auto;padding:0 1rem;color:#17324d}input,button{padding:.65rem;margin:.3rem 0}section{border:1px solid #cbd5e1;border-radius:12px;padding:1rem;margin:1rem 0}table{border-collapse:collapse;width:100%}td,th{padding:.6rem;border-bottom:1px solid #ddd;text-align:left}#status{white-space:pre-wrap}small{color:#526477}nav[aria-label="School modules"] a{display:flex;align-items:center;min-height:52px;padding:.75rem 1rem;border:1px solid #cbd5e1;border-radius:12px;background:#f1f7ff;color:#164b77;text-decoration:none;font-weight:600}nav[aria-label="School modules"] a:hover,nav[aria-label="School modules"] a:focus-visible{background:#dbeafe;outline:2px solid #2563eb;outline-offset:2px}button{cursor:pointer;border:1px solid #94a3b8;border-radius:8px;background:#eaf2ff;color:#17324d}.dashboard-header{background:#e9f3ff;border-radius:16px;padding:1.1rem 1.4rem}.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.8rem;margin:1rem 0}.summary-card{border:1px solid #cbd5e1;border-radius:12px;padding:1rem;background:#f8fbff}.summary-card strong{display:block;font-size:1.65rem;color:#135c9e}.summary-card span{font-size:.85rem;color:#475569}.summary-card small{display:block;margin-top:.3rem}@media(max-width:600px){body{margin:.7rem auto;padding:0 .7rem;font-size:15px}section{padding:.75rem}nav[aria-label="School modules"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}nav[aria-label="School modules"] a{font-size:.85rem;padding:.6rem;min-height:44px}.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}</style></head>
+<body><h1>SMSS V47 School Workspace</h1><p>Isolated Spark staging preview — read-only school data inspection. No marks, students or attendance are changed here.</p>
+<nav aria-label="School modules" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.6rem;margin:1rem 0">
+<a href="./spark-school-registration.html">School Administration</a>
+<a href="./spark-school-students.html">Student Details</a>
+<a href="./spark-school-staff.html">Staff Details</a>
+<a href="./spark-school-marks.html">Marks Entry / Ledger Preview</a>
+<a href="./spark-school-attendance.html">Attendance</a>
+<a href="./spark-school-workspace.html">School Dashboard</a>
+<a href="./v46-grade-calculator.html">IEMIS Grade Calculator</a>
+<a href="./spark-school-ledger-audit.html">IEMIS Ledger Readiness</a>
+</nav>
+<p><small>These V47 school-scoped modules are in staging; full V46 screens are not yet migrated.</small></p>
+<section><form id="login-form"><label>Email <input name="email" type="email" required autocomplete="username"></label> <label>Password <input name="password" type="password" required autocomplete="current-password"></label><button>Sign in</button></form><button id="logout" hidden>Sign out</button><p id="identity"></p></section>
+<section><form id="school-form" hidden><label>School ID <input name="schoolId" required pattern="[a-zA-Z0-9_-]{8,64}" autocomplete="off"></label><button>Open school</button></form><p id="status" role="status" aria-live="polite">Awaiting isolated V47 configuration.</p></section>
+<section id="workspace" hidden><div class="dashboard-header"><small>SMSS Exam Portal · V47 Multi-School</small><h2 id="school-title"></h2><p id="role"></p><button id="refresh-school" type="button">Refresh school data</button></div><div id="summary" class="summary-grid" aria-label="School record previews"></div><p><small>Numbers below are first-page samples, not school-wide totals. Each section initially loads at most 20 records.</small></p><p><small>Read-only preview: Viewer and Teacher cannot change records here. Firestore rules must also enforce access.</small></p><div id="tables"></div></section>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import {getFirestore,doc,getDoc,collection,getDocs,query,limit,startAfter,orderBy} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import {assertSchoolId} from "../../src/v47/tenant-domain.mjs";
+import {verifyV47BrowserMembership} from "../../src/v47/browser-membership-guard.mjs";
+import {createV46VerifiedReadSession} from "../../src/v47/v46-verified-read-session.mjs";
+const config=window.__SMSS_V47_SPARK_CONFIG__,login=document.querySelector("#login-form"),logout=document.querySelector("#logout"),schoolForm=document.querySelector("#school-form"),status=document.querySelector("#status"),workspace=document.querySelector("#workspace"),tables=document.querySelector("#tables");
+let epoch=0,auth,db;
+const PAGE_SIZE=20;
+const requestedSchoolId=new URLSearchParams(location.search).get("schoolId");
+const schoolIdInput=schoolForm.elements.namedItem("schoolId");
+if(requestedSchoolId && /^[a-zA-Z0-9_-]{8,64}$/.test(requestedSchoolId))
+ schoolIdInput.value=requestedSchoolId;
+
+const PREVIEW_KINDS=["students","staff","classes","subjects","exams","marks","attendance","certificates","mark_settings","school_settings"];
+
+const say=value=>status.textContent=value;
+const clear=()=>{epoch++;workspace.hidden=true;tables.replaceChildren();document.querySelector("#summary").replaceChildren();document.querySelector("#school-title").textContent="";document.querySelector("#role").textContent="";for(const link of document.querySelectorAll('nav[aria-label="School modules"] a')){const url=new URL(link.href);url.searchParams.delete("schoolId");link.href=url.href;}};
+if(!config || config.projectId!=="smss-exam-portal-v47" || config.authDomain!=="smss-exam-portal-v47.firebaseapp.com"){login.hidden=true;say("V47 isolated Firebase configuration is missing. No connection started.");}
+else{
+ const app=initializeApp(config,"v47-school-workspace");auth=getAuth(app);db=getFirestore(app);
+ onAuthStateChanged(auth,user=>{clear();login.hidden=!!user;logout.hidden=!user;schoolForm.hidden=!user;document.querySelector("#identity").textContent=user?"Signed in: "+user.email:"Not signed in";if(!user)say("Sign in to inspect a school.");else if(schoolIdInput.value && !schoolForm.hidden)schoolForm.requestSubmit();});
+ login.addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(login);try{await signInWithEmailAndPassword(auth,String(f.get("email")),String(f.get("password")));say("Signed in. Enter your school ID.");}catch{say("Sign in failed.");}login.elements.namedItem("password").value="";});
+ logout.addEventListener("click",async()=>{clear();try{await signOut(auth);}catch{say("Sign out failed.");}});
+ schoolForm.elements.namedItem("schoolId").addEventListener("input",clear);
+ document.querySelector("#refresh-school").addEventListener("click",()=>{if(auth.currentUser && !schoolForm.hidden)schoolForm.requestSubmit();});
+ schoolForm.addEventListener("submit",async e=>{
+  e.preventDefault();clear();const token=epoch,user=auth.currentUser;
+  if(!user){say("Sign in required.");return;}
+  try{
+   const schoolId=assertSchoolId(schoolForm.elements.namedItem("schoolId").value);
+   say("Verifying school access...");
+   const [school,member]=await Promise.all([getDoc(doc(db,"schools",schoolId)),getDoc(doc(db,"schools",schoolId,"members",user.uid))]);
+   if(token!==epoch || auth.currentUser?.uid!==user.uid)return;
+   if(!school.exists() || !member.exists())throw new Error("School inactive or membership unavailable");
+   const verified=verifyV47BrowserMembership({schoolId,uid:user.uid,school:school.data(),member:member.data()});
+   const roles=verified.roles;
+   // Use the same membership-verified, opaque-cursor adapter as the V46 port.
+   const schoolReads=createV46VerifiedReadSession({
+    db,auth,schoolId:verified.schoolId,collectionFn:collection,docFn:doc,
+    getDocsFn:getDocs,getDocFn:getDoc,queryFn:query,limitFn:limit,
+    startAfterFn:startAfter,orderByFn:orderBy
+   });
+   const staged=[];
+   const sectionCounts={};
+   const failedSections=[];
+   // Fetch independent tenant-scoped previews concurrently to reduce wait time.
+   // Each query remains bounded regardless of total school enrollment.
+   const kinds=PREVIEW_KINDS;
+   const results=[];
+   let completed=0;
+   // Read each school-scoped collection only in bounded pages; no full-school scan.
+   // Fetch up to three independent sections at a time to balance latency and Spark usage.
+   for(let offset=0;offset<kinds.length;offset+=3){
+    if(token!==epoch || auth.currentUser?.uid!==user.uid)return;
+    const batch=await Promise.allSettled(kinds.slice(offset,offset+3).map(kind=>schoolReads.listPage(kind,{pageSize:PAGE_SIZE})));
+    results.push(...batch);
+    completed+=batch.length;
+    if(token===epoch && auth.currentUser?.uid===user.uid)say("Loading school records: "+completed+"/"+kinds.length+" sections checked...");
+   }
+   if(token!==epoch || auth.currentUser?.uid!==user.uid)return;
+   for(let index=0;index<kinds.length;index++){
+    const kind=kinds[index],outcome=results[index];
+    if(outcome.status!=="fulfilled"){
+     failedSections.push(kind);
+     const section=document.createElement("section"),heading=document.createElement("h3"),notice=document.createElement("p");
+     heading.textContent=kind;notice.textContent="This section could not be loaded. Check school permissions and retry.";
+     section.append(heading,notice);staged.push(section);continue;
+    }
+    const result=outcome.value;
+    sectionCounts[kind]=result.records.length;
+    const section=document.createElement("section"),heading=document.createElement("h3"),list=document.createElement("ul");
+    heading.textContent=kind+" ("+result.records.length+" shown; maximum 20)";section.append(heading);
+    const renderRecord=record=>{
+     const data=record,li=document.createElement("li");
+     const label=kind==="students" ? (data.nameEnglish||data.englishName||data.name||data.studentName) :
+       kind==="classes" ? (data.name||data.className||data.label) :
+       kind==="subjects" ? (data.name||data.subjectName||data.label) :
+       kind==="exams" ? (data.name||data.examName||data.title) :
+       kind==="staff" ? (data.nameEnglish||data.englishName||data.name||data.staffName) :
+       kind==="certificates" ? (data.studentName||data.certificateName||data.title) :
+       kind==="mark_settings" ? (data.name||data.examName||data.title) :
+       kind==="school_settings" ? (data.schoolNameEnglish||data.schoolName||data.name) :
+       kind==="marks" ? (data.studentName||data.studentId||data.student_id) :
+       (data.studentName||data.studentId||data.student_id);
+     const safeLabel=typeof label==="string" && label.trim()?label.trim().slice(0,120):record.id;
+     const secondary=["students","marks","attendance"].includes(kind) && (data.className||data.classId||data.grade);
+     const classText=typeof secondary==="string" || typeof secondary==="number" ? String(secondary).slice(0,40) : "";
+     li.textContent=(safeLabel===record.id?record.id:safeLabel+" ("+record.id+")")+(classText?" — Class "+classText:"");
+     list.append(li);
+    };
+    result.records.forEach(renderRecord);
+    if(!result.records.length){const li=document.createElement("li");li.textContent="No records";list.append(li);}
+    section.append(list);
+    if(result.nextCursor){
+     const more=document.createElement("button");
+     more.type="button";more.textContent="Load next 20 "+kind;
+     let cursor=result.nextCursor,loading=false;
+     more.addEventListener("click",async()=>{
+      if(loading || token!==epoch || auth.currentUser?.uid!==user.uid)return;
+      loading=true;more.disabled=true;more.textContent="Loading...";
+      try{
+       const [schoolCheck,memberCheck]=await Promise.all([
+        getDoc(doc(db,"schools",schoolId)),getDoc(doc(db,"schools",schoolId,"members",user.uid))
+       ]);
+       if(token!==epoch || auth.currentUser?.uid!==user.uid)return;
+       if(!schoolCheck.exists() || !memberCheck.exists())throw new Error("School access changed");
+       const beforePage=verifyV47BrowserMembership({schoolId,uid:user.uid,school:schoolCheck.data(),member:memberCheck.data()});
+       if(beforePage.roles.join(",")!==verified.roles.join(","))throw new Error("School role changed");
+       const next=await schoolReads.listPage(kind,{pageSize:PAGE_SIZE,cursor});
+       if(token!==epoch || auth.currentUser?.uid!==user.uid)return;
+       // Do not render a fetched page if membership was revoked during the request.
+       const [currentSchool,currentMember]=await Promise.all([
+        getDoc(doc(db,"schools",schoolId)),getDoc(doc(db,"schools",schoolId,"members",user.uid))
+       ]);
+       if(token!==epoch || auth.currentUser?.uid!==user.uid)return;
+       if(!currentSchool.exists() || !currentMember.exists())throw new Error("School access changed");
+       const afterPage=verifyV47BrowserMembership({schoolId,uid:user.uid,school:currentSchool.data(),member:currentMember.data()});
+       if(afterPage.roles.join(",")!==verified.roles.join(","))throw new Error("School role changed");
+       next.records.forEach(renderRecord);
+       if(next.nextCursor)cursor=next.nextCursor;
+       heading.textContent=kind+" ("+list.children.length+" shown; paginated)";
+       if(!next.nextCursor)more.remove();
+       else{more.disabled=false;more.textContent="Load next 20 "+kind;}
+      }catch{
+       if(token===epoch){clear();say("Unable to load more records. Reopen the school to verify access.");}
+      }finally{loading=false;}
+     });
+     section.append(more);
+    }
+    staged.push(section);
+   }
+   const [latestSchool,latestMember]=await Promise.all([
+    getDoc(doc(db,"schools",schoolId)),
+    getDoc(doc(db,"schools",schoolId,"members",user.uid))
+   ]);
+   if(token!==epoch || auth.currentUser?.uid!==user.uid)return;
+   if(!latestSchool.exists() || !latestMember.exists())throw new Error("School access changed during loading");
+   const latestVerified=verifyV47BrowserMembership({schoolId,uid:user.uid,school:latestSchool.data(),member:latestMember.data()});
+   if(latestVerified.roles.join(",")!==verified.roles.join(","))throw new Error("School role changed during loading");
+   document.querySelector("#school-title").textContent=String(latestSchool.data().name||schoolId);
+   document.querySelector("#role").textContent="Access: "+latestMember.data().roles.join(", ")+" (read-only preview)";
+   if(token!==epoch || auth.currentUser?.uid!==user.uid)return;
+   tables.replaceChildren(...staged);
+   const summary=document.querySelector("#summary");summary.replaceChildren();
+   for(const kind of ["students","staff","classes","subjects","exams","marks","attendance"]){
+    const tile=document.createElement("div"),number=document.createElement("strong"),label=document.createElement("span"),note=document.createElement("small");
+    tile.className="summary-card";number.textContent=Object.hasOwn(sectionCounts,kind)?String(sectionCounts[kind]):"—";
+    label.textContent=kind.replaceAll("_"," ").replace(/^./,letter=>letter.toUpperCase());
+    note.textContent=Object.hasOwn(sectionCounts,kind)?"Preview records (up to 20)":"Unavailable";
+    tile.append(number,label,note);summary.append(tile);
+   }
+   for(const link of document.querySelectorAll('nav[aria-label="School modules"] a')){const url=new URL(link.href);if(!/^spark-school-(students|staff|marks|attendance|workspace|ledger-audit)\.html$/.test(url.pathname.split("/").at(-1)))continue;url.searchParams.set("schoolId",verified.schoolId);link.href=url.href;}
+   workspace.hidden=false;say("School data loaded (read-only). "+Object.values(sectionCounts).reduce((a,b)=>a+b,0)+" records displayed across available sections; initially capped at 20, with on-demand pagination. "+(failedSections.length?"Unavailable sections: "+failedSections.join(", ")+". ":"")+"No changes saved.");
+  }catch(error){if(token===epoch){clear();say("Unable to load school: "+error.message);}}
+ });
+}
+</script></body></html>

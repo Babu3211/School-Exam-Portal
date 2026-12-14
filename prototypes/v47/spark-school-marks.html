@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SMSS V47 — Marks</title>
+<style>body{font:16px system-ui,sans-serif;max-width:850px;margin:2rem auto;padding:0 1rem;color:#17324d}section{border:1px solid #cbd5e1;border-radius:12px;padding:1rem;margin:1rem 0}label{display:inline-block;margin:.5rem}input,button,select{padding:.6rem}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;text-align:left;padding:.5rem}#status{white-space:pre-wrap}</style></head>
+<body><h1>SMSS V47 Marks</h1><p><a id="workspace-back" href="./spark-school-workspace.html">School workspace</a></p><p>School-scoped marks records. Authorized school admins and assigned teachers can add V47-format entries; V46 historical schema integration is still pending.</p>
+<section><form id="login"><label>Email <input name="email" type="email" required autocomplete="username"></label><label>Password <input name="password" type="password" required autocomplete="current-password"></label><button>Sign in</button></form><button id="logout" hidden>Sign out</button></section>
+<section><form id="school" hidden><label>School ID <input name="schoolId" pattern="[a-zA-Z0-9_-]{8,64}" required autocomplete="off"></label><button>Open marks</button></form><p id="status" role="status" aria-live="polite">Awaiting V47 configuration.</p></section>
+<section id="entry-panel" hidden><h3>New V47 mark entry</h3><form id="entry"><label>Student <select name="studentId" id="student-choice" required><option value="">Select student</option></select></label><button type="button" id="reload-students">Load students</button><label>Class ID <input name="classId" required maxlength="80"></label><label>Subject <select name="subjectId" id="subject-choice" required><option value="">Select subject</option></select></label><button type="button" id="reload-subjects">Load subjects</button><label>Term <select name="term"><option value="first">1st term</option><option value="second">2nd term</option><option value="final">Final</option></select></label><label>Score (0–100) <input name="score" type="number" min="0" max="100" step="any" required></label><button type="submit">Save mark</button></form><p>Use exact existing student, class and subject IDs. Teacher assignments and scores are checked by Firestore security rules.</p></section>
+<section id="content" hidden><h2 id="school-name"></h2><h3>Marks</h3><label>Filter loaded marks by term <select id="marks-term-filter"><option value="">All terms</option><option value="first">1st term</option><option value="second">2nd term</option><option value="final">Final</option></select></label><label>Find student ID <input id="marks-student-filter" type="search" maxlength="80" placeholder="Student ID"></label><p><small>Filters apply only to records already loaded for this school; use Load more for additional records.</small></p><p id="marks-filter-count" role="status" aria-live="polite">No marks loaded.</p><p><small>Grade preview uses unchanged V46 grading helpers for valid percentage scores or compatible component records. Incomplete records show —. This is not an official Grade Ledger or GPA result.</small></p><table><thead><tr><th>Student</th><th>Subject</th><th>Term</th><th>Score</th><th>Grade (preview)</th><th>Record ID</th></tr></thead><tbody id="rows"></tbody></table><button id="more" hidden>Load more</button></section>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import {getFirestore,doc,getDoc,collection,getDocs,addDoc,query,orderBy,limit,startAfter} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import {assertSchoolId,schoolCollectionPath} from "../../src/v47/tenant-domain.mjs";
+import {verifyV47BrowserMembership} from "../../src/v47/browser-membership-guard.mjs";
+import {createV46VerifiedReadSession} from "../../src/v47/v46-verified-read-session.mjs";
+import {v47MarkGradePreview} from "../../src/v47/v46-mark-grade-preview.mjs";
+const config=window.__SMSS_V47_SPARK_CONFIG__,login=document.querySelector("#login"),schoolForm=document.querySelector("#school"),content=document.querySelector("#content"),status=document.querySelector("#status"),rows=document.querySelector("#rows"),more=document.querySelector("#more");
+let tenantRecords=null;
+const entryPanel=document.querySelector("#entry-panel"),entryForm=document.querySelector("#entry");
+let canEnter=false,saving=false,studentCursor=null,studentGateway=null,studentLoading=false;
+const studentChoice=document.querySelector("#student-choice"),reloadStudents=document.querySelector("#reload-students");
+const subjectChoice=document.querySelector("#subject-choice"),reloadSubjects=document.querySelector("#reload-subjects");
+let subjectGateway=null,subjectCursor=null,subjectLoading=false;
+let auth,db,schoolId=null,schoolName="",cursor=null,epoch=0,loading=false;
+const say=s=>status.textContent=s;
+const marksTermFilter=document.querySelector("#marks-term-filter"),marksStudentFilter=document.querySelector("#marks-student-filter");
+const filterLoadedMarks=()=>{const term=marksTermFilter.value,student=marksStudentFilter.value.trim().toLowerCase();let shown=0;for(const tr of rows.children){tr.hidden=!!((term&&tr.dataset.term!==term)||(student&&!tr.dataset.studentId.toLowerCase().includes(student)));if(!tr.hidden)shown++;}document.querySelector("#marks-filter-count").textContent=shown+" matching marks among "+rows.children.length+" loaded records (not a school-wide total).";};
+marksTermFilter.addEventListener("change",filterLoadedMarks);marksStudentFilter.addEventListener("input",filterLoadedMarks);
+// School ID is a navigation hint only; verify() checks current membership before access.
+const selectedSchool=new URLSearchParams(location.search).get("schoolId");
+const backLink=document.querySelector("#workspace-back");
+const updateBackLink=schoolId=>{const url=new URL("./spark-school-workspace.html",location.href);if(schoolId)url.searchParams.set("schoolId",schoolId);backLink.href=url.href;};
+if(selectedSchool){try{schoolForm.elements.namedItem("schoolId").value=assertSchoolId(selectedSchool);}catch{ /* Ignore invalid navigation hints. */ }}
+function reset(){subjectGateway=null;subjectCursor=null;subjectLoading=false;subjectChoice.replaceChildren(new Option("Select subject",""));reloadSubjects.hidden=false;reloadSubjects.disabled=false;studentGateway=null;studentCursor=null;reloadStudents.hidden=false;reloadStudents.disabled=false;studentLoading=false;studentChoice.replaceChildren(new Option("Select student",""));entryPanel.hidden=true;canEnter=false;epoch++;schoolId=null;updateBackLink(null);tenantRecords=null;cursor=null;loading=false;content.hidden=true;more.hidden=true;rows.replaceChildren();filterLoadedMarks();}
+async function verify(id,user){const [s,m]=await Promise.all([getDoc(doc(db,"schools",id)),getDoc(doc(db,"schools",id,"members",user.uid))]);if(!s.exists()||!m.exists())throw Error("Active school membership required");const access=verifyV47BrowserMembership({schoolId:id,uid:user.uid,school:s.data(),member:m.data()});return {school:s.data(),roles:access.roles};}
+async function loadMore(){if(!schoolId||loading||!auth.currentUser)return;const id=schoolId,user=auth.currentUser,token=epoch;loading=true;more.disabled=true;try{const before=await verify(id,user);if(token!==epoch||auth.currentUser?.uid!==user.uid)return;const page=await tenantRecords.listPage("marks",{pageSize:20,cursor});const after=await verify(id,user);if(after.roles.join(",")!==before.roles.join(","))throw Error("School permissions changed during loading");if(token!==epoch||auth.currentUser?.uid!==user.uid)return;for(const record of page.records){const data=record,tr=document.createElement("tr");tr.dataset.term=String(data.term||"");tr.dataset.studentId=String(data.studentId||"");for(const value of [data.studentId||"—",data.subjectId||"—",data.term||"—",data.score??"—",v47MarkGradePreview(data)??"—",record.id]){const td=document.createElement("td");td.textContent=String(value);tr.append(td);}rows.append(tr);}filterLoadedMarks();cursor=page.nextCursor;more.hidden=!page.nextCursor;say("Loaded "+rows.children.length+" marks.");}catch(e){if(token===epoch)say("Unable to load marks: "+e.message);}finally{if(token===epoch){loading=false;more.disabled=false;}}}
+if(!config||config.projectId!=="smss-exam-portal-v47"||config.authDomain!=="smss-exam-portal-v47.firebaseapp.com"){login.hidden=true;say("V47 isolated Firebase configuration required. No connection started.");}else{
+ const app=initializeApp(config,"v47-marks");auth=getAuth(app);db=getFirestore(app);
+ onAuthStateChanged(auth,user=>{reset();login.hidden=!!user;document.querySelector("#logout").hidden=!user;schoolForm.hidden=!user;say(user?"Enter school ID to continue.":"Sign in first.");if(user && selectedSchool && schoolForm.elements.namedItem("schoolId").value===selectedSchool)schoolForm.requestSubmit();});
+ login.addEventListener("submit",async event=>{event.preventDefault();const f=new FormData(login);try{await signInWithEmailAndPassword(auth,String(f.get("email")),String(f.get("password")));}catch{say("Sign in failed.");}login.elements.namedItem("password").value="";});
+ document.querySelector("#logout").addEventListener("click",async()=>{reset();try{await signOut(auth);}catch{say("Sign out failed.");}});
+ schoolForm.elements.namedItem("schoolId").addEventListener("input",reset);
+ schoolForm.addEventListener("submit",async event=>{event.preventDefault();reset();const token=epoch,user=auth.currentUser;if(!user)return;try{const id=assertSchoolId(String(new FormData(schoolForm).get("schoolId")));const access=await verify(id,user);if(token!==epoch||auth.currentUser?.uid!==user.uid)return;schoolId=id;updateBackLink(id);tenantRecords=createV46VerifiedReadSession({db,auth,schoolId:id,collectionFn:collection,docFn:doc,getDocsFn:getDocs,getDocFn:getDoc,queryFn:query,limitFn:limit,startAfterFn:startAfter,orderByFn:orderBy});schoolName=String(access.school.name||id);canEnter=!access.roles.includes("viewer")&&(access.roles.includes("school_admin")||(access.roles.includes("subject_teacher")));entryPanel.hidden=!canEnter;if(canEnter){void loadStudentsForEntry();void loadSubjectsForEntry();}document.querySelector("#school-name").textContent=schoolName;content.hidden=false;await loadMore();}catch(e){say("Cannot open school: "+e.message);}});
+ async function loadStudentsForEntry(){
+  if(!schoolId||!auth.currentUser||!canEnter||studentLoading)return;
+  const id=schoolId,user=auth.currentUser,token=epoch;
+  studentLoading=true;reloadStudents.disabled=true;
+  try{
+   const before=await verify(id,user);
+   if(!before.roles.some(role=>["school_admin","subject_teacher"].includes(role))||before.roles.includes("viewer"))throw Error("No entry permission");
+   if(!studentGateway)studentGateway=createV46VerifiedReadSession({db,auth,schoolId:id,collectionFn:collection,docFn:doc,getDocsFn:getDocs,getDocFn:getDoc,queryFn:query,limitFn:limit,startAfterFn:startAfter,orderByFn:orderBy});
+   const nextOptions=studentCursor?[]:[new Option("Select student","")];
+   if(token!==epoch||auth.currentUser?.uid!==user.uid)return;
+   const page=await studentGateway.listPage("students",{pageSize:50,cursor:studentCursor});
+    for(const student of page.records){
+     const name=String(student.nameEnglish||student.englishName||student.name||student.id).slice(0,100);
+     const option=new Option(name+" — "+String(student.classId||student.class||""),student.id);
+     option.dataset.classId=String(student.classId||student.class||"");
+     nextOptions.push(option);
+    }
+   const after=await verify(id,user);
+   if(after.roles.join(",")!==before.roles.join(","))throw Error("School access changed");
+   if(token!==epoch||auth.currentUser?.uid!==user.uid)return;
+   studentCursor=page.nextCursor;
+   if(nextOptions[0]?.value==="")studentChoice.replaceChildren(...nextOptions);
+   else studentChoice.append(...nextOptions);
+   reloadStudents.textContent=studentCursor?"Load next 50 students":"All students loaded";
+   reloadStudents.hidden=!studentCursor;
+   say("Student selection loaded; additional pages available on demand.");
+  }catch(error){if(token===epoch)say("Students could not be loaded: "+error.message);}
+  finally{if(token===epoch){studentLoading=false;reloadStudents.disabled=false;}}
+ }
+ reloadStudents.addEventListener("click",loadStudentsForEntry);
+ async function loadSubjectsForEntry(){
+  if(!schoolId||!auth.currentUser||!canEnter||subjectLoading)return;
+  const id=schoolId,user=auth.currentUser,token=epoch;
+  subjectLoading=true;reloadSubjects.disabled=true;
+  try{
+   const before=await verify(id,user);
+   if(!before.roles.some(role=>["school_admin","subject_teacher"].includes(role))||before.roles.includes("viewer"))throw Error("No entry permission");
+   if(!subjectGateway)subjectGateway=createV46VerifiedReadSession({db,auth,schoolId:id,collectionFn:collection,docFn:doc,getDocsFn:getDocs,getDocFn:getDoc,queryFn:query,limitFn:limit,startAfterFn:startAfter,orderByFn:orderBy});
+   const page=await subjectGateway.listPage("subjects",{pageSize:50,cursor:subjectCursor});
+   const options=subjectCursor?[]:[new Option("Select subject","")];
+   for(const subject of page.records){
+    const name=String(subject.nameEnglish||subject.subjectName||subject.name||subject.id).slice(0,100);
+    options.push(new Option(name,subject.id));
+   }
+   const after=await verify(id,user);
+   if(after.roles.join(",")!==before.roles.join(","))throw Error("School access changed");
+   if(token!==epoch||auth.currentUser?.uid!==user.uid)return;
+   if(subjectCursor)subjectChoice.append(...options);else subjectChoice.replaceChildren(...options);
+   subjectCursor=page.nextCursor;
+   reloadSubjects.hidden=!subjectCursor;
+   reloadSubjects.textContent=subjectCursor?"Load next 50 subjects":"All subjects loaded";
+  }catch(error){if(token===epoch)say("Subjects could not be loaded: "+error.message);}
+  finally{if(token===epoch){subjectLoading=false;reloadSubjects.disabled=false;}}
+ }
+ reloadSubjects.addEventListener("click",loadSubjectsForEntry);
+
+ studentChoice.addEventListener("change",()=>{const selected=studentChoice.selectedOptions[0];if(selected?.dataset.classId)entryForm.elements.namedItem("classId").value=selected.dataset.classId;});
+ entryForm.addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(saving||!schoolId||!auth.currentUser||!canEnter)return;
+  const id=schoolId,user=auth.currentUser,token=epoch;
+  const fields=new FormData(entryForm);
+  const studentId=String(fields.get("studentId")||"").trim(),classId=String(fields.get("classId")||"").trim(),term=String(fields.get("term")||"");
+  if(!studentId||studentId.includes("/")||!classId||!["first","second","final"].includes(term)){say("Invalid entry fields.");return;}
+  const selected=studentChoice.selectedOptions[0];
+  if(!selected||!selected.value||selected.value!==studentId){say("Select a verified student.");return;}
+  const selectedClass=selected.dataset.classId;
+  if(selectedClass&&selectedClass!==classId){say("Student class does not match.");return;}
+  const payload={schoolId:id,studentId,classId,term,subjectId:String(fields.get("subjectId")||"").trim(),score:Number(fields.get("score"))};
+  if(!payload.subjectId||subjectChoice.value!==payload.subjectId||!Number.isFinite(payload.score)||payload.score<0||payload.score>100){say("Invalid entry value.");return;}
+  saving=true;const button=entryForm.querySelector('button[type="submit"]');button.disabled=true;
+  try{
+   const before=await verify(id,user);
+   const selectedStudent=await getDoc(doc(db,"schools",id,"students",studentId));
+   if(!selectedStudent.exists()||selectedStudent.data().classId!==classId)throw Error("Student is no longer in the selected class");
+   const selectedSubject=await getDoc(doc(db,"schools",id,"subjects",payload.subjectId));
+   if(!selectedSubject.exists())throw Error("Selected subject no longer exists in this school");
+   if(token!==epoch||auth.currentUser?.uid!==user.uid)throw Error("School selection changed");
+   if(!before.roles.some(role=>["school_admin","subject_teacher"].includes(role))||before.roles.includes("viewer"))throw Error("No entry permission");
+   const latest=await verify(id,user);
+   if(latest.roles.join(",")!==before.roles.join(","))throw Error("School permissions changed before save");
+   if(token!==epoch||auth.currentUser?.uid!==user.uid)throw Error("School selection changed");
+   await addDoc(collection(db,schoolCollectionPath(id,"marks")),payload);
+   if(token!==epoch||auth.currentUser?.uid!==user.uid)return;
+   entryForm.reset();rows.replaceChildren();cursor=null;await loadMore();
+   say("Entry saved for verified school.");
+  }catch(error){if(token===epoch)say("Entry not saved: "+error.message);}
+  finally{saving=false;button.disabled=false;}
+ });
+ more.addEventListener("click",loadMore);
+}
+</script></body></html>

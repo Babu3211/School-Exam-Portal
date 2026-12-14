@@ -1,0 +1,24 @@
+name: V47 CI evidence inventory test (no deployment)
+on:
+  push:
+    branches: [fix/v47-release-evidence-inventory]
+  pull_request:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/audit-release-ci-evidence.mjs'
+      - 'v47/test-release-ci-evidence.mjs'
+      - '.github/workflows/v47-ci-evidence-inventory.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node v47/test-release-ci-evidence.mjs
+      - name: Collect existing exact-commit evidence without repeating academic tests
+        run: node v47/audit-release-ci-evidence.mjs --commit 461663b412d464388878e06030a451ee7a2184d4

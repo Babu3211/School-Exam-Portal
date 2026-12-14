@@ -1,0 +1,57 @@
+name: V47 preserve verified signed APK (no publication)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths: ['.github/workflows/v47-preserve-verified-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preserve:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Preserve exact already-tested signed bytes, not rebuild
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir candidate
+          curl -fLsS --proto '=https' --max-time 45 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' https://api.github.com/repos/Babu3211/School-Exam-Portal/actions/artifacts/15689563700/zip -o "$RUNNER_TEMP/candidate.zip"
+          echo "89c8d9b63fe25b9604483c1fd64a168d5a0d398c748c358967af173363aa5976  $RUNNER_TEMP/candidate.zip" | sha256sum -c -
+          python3 - <<'PY'
+          import hashlib,json,os,zipfile
+          from pathlib import Path
+          name='SMSS-Exam-Portal-V47-CANDIDATE.apk'
+          with zipfile.ZipFile(Path(os.environ['RUNNER_TEMP'])/'candidate.zip') as z:
+              assert z.namelist()==[name]
+              assert 0<z.getinfo(name).file_size<30_000_000
+              apk=z.read(name)
+          import io
+          with zipfile.ZipFile(io.BytesIO(apk)) as z:
+              c=json.loads(z.read('assets/capacitor.config.json'))
+              assert c['appId']=='com.smss.examportal'
+              assert c['server']['url']=='https://smss-exam-portal-v47.web.app/' and c['server']['cleartext'] is False
+          out=Path('candidate')
+          (out/name).write_bytes(apk)
+          manifest={'candidateOnly':True,'distributionApproved':False,'sourceArtifactId':15689563700,'sourceCommit':'50256f99c4cf9289d452d57d96c3471a08f0b0fe','installProofRun':47283448292,'versionCode':470009,'package':'com.smss.examportal','apkSha256':hashlib.sha256(apk).hexdigest(),'target':c['server']['url'],'publicReleaseCreated':False,'forcedUpdateActivated':False}
+          (out/'CANDIDATE-NOT-FOR-DISTRIBUTION.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          print('PASS exact preserved signed candidate SHA256:',manifest['apkSha256'])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: V47-VERIFIED-APK-PRESERVED-NOT-FOR-DISTRIBUTION
+          path: candidate/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Check public destination only, no Firestore access
+        run: |
+          set -euo pipefail
+          if curl -fsSL --proto '=https' --max-time 20 https://smss-exam-portal-v47.web.app/ -o "$RUNNER_TEMP/v47-login.html" && grep -q 'School IEMIS ID' "$RUNNER_TEMP/v47-login.html" && grep -q 'dashboardLoginForm' "$RUNNER_TEMP/v47-login.html"; then
+            echo 'Public login markers visible; full release and physical-device acceptance still required.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'BLOCKED: public V47 login not verified. Do not install/distribute candidate or activate mandatory upgrade.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo 'Exact previously signed artifact preserved only. No new build, signing, public release, hosting, Firebase changes or repeated emulator install.' >> "$GITHUB_STEP_SUMMARY"

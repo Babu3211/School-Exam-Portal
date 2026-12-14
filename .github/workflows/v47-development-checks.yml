@@ -1,0 +1,460 @@
+name: V47 Multi-School Development Checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [smss-v47-multischool-work]
+  pull_request:
+    paths:
+      # Protected baseline updates must run the same unchanged boundary gate before merge.
+      - 'index.html'
+      - 'scripts/test-firestore-rules.mjs'
+      - 'scripts/test-iemis-entry.mjs'
+      - '.github/workflows/v45-final-integration-check.yml'
+      - 'src/v47/**'
+      - 'prototypes/v47/**'
+      - 'scripts/build-v47-spark-staging.mjs'
+      - 'firebase.v47.spark.json'
+      - 'scripts/test-v47-*.mjs'
+      - 'scripts/prepare-v47-v46-ui-port.mjs'
+      - 'scripts/audit-v46-tenant-migration.mjs'
+      - 'firestore.v47.prototype.rules'
+      - 'firebase.v47.emulator.json'
+      - '.github/workflows/v47-development-checks.yml'
+permissions:
+  contents: read
+concurrency:
+  group: v47-development-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  v47-isolated-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install development test dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Ensure V46 production files remain unchanged
+        run: node scripts/test-v47-production-boundary.mjs
+      - name: Build isolated V47 Spark static staging preview (no deploy)
+        if: success() || failure()
+        run: |
+          node scripts/build-v47-spark-staging.mjs
+          if V47_SPARK_RELEASE_BUILD=true node scripts/build-v47-spark-staging.mjs; then
+            echo "ERROR: release build accepted missing Firebase configuration"
+            exit 1
+          fi
+          V47_SPARK_RELEASE_BUILD=true V47_SPARK_WEB_CONFIG='{"projectId":"smss-exam-portal-v47","authDomain":"smss-exam-portal-v47.firebaseapp.com","apiKey":"synthetic-ci-key","appId":"synthetic-ci-app"}' node scripts/build-v47-spark-staging.mjs
+          node --input-type=module -e 'import fs from "node:fs"; const c=JSON.parse(fs.readFileSync("firebase.v47.spark.json","utf8")); if(Object.keys(c).join(",")!=="hosting" || c.hosting.public!=="dist/v47-spark") process.exit(1);'
+          V47_SPARK_WEB_CONFIG='{"projectId":"smss-exam-portal-v47","authDomain":"smss-exam-portal-v47.firebaseapp.com","apiKey":"synthetic-ci-key","appId":"synthetic-ci-app"}' node scripts/build-v47-spark-staging.mjs
+          test -f dist/v47-spark/prototypes/v47/spark-config.js
+          grep -q 'window.__SMSS_V47_SPARK_CONFIG__' dist/v47-spark/prototypes/v47/spark-config.js
+          grep -q 'spark-config.js' dist/v47-spark/prototypes/v47/spark-school-registration.html
+          if V47_SPARK_WEB_CONFIG='not-json' node scripts/build-v47-spark-staging.mjs; then
+            echo "ERROR: invalid JSON was accepted in V47 build"
+            exit 1
+          fi
+          if V47_SPARK_WEB_CONFIG='{"projectId":"exam-portal-smss-95016","authDomain":"exam-portal-smss-95016.firebaseapp.com","apiKey":"wrong","appId":"wrong"}' node scripts/build-v47-spark-staging.mjs; then
+            echo "ERROR: V46 Firebase project was accepted in V47 build"
+            exit 1
+          fi
+          if V47_SPARK_WEB_CONFIG='{"projectId":"smss-exam-portal-v47","authDomain":"smss-exam-portal-v47.firebaseapp.com","apiKey":"synthetic","appId":"synthetic","storageBucket":"exam-portal-smss-95016.appspot.com"}' node scripts/build-v47-spark-staging.mjs; then
+            echo "ERROR: V46 storage bucket was accepted"
+            exit 1
+          fi
+          node scripts/build-v47-spark-staging.mjs
+          if grep -R -l -E 'exam-portal-smss-95016|K6uSLmqg0vWCtCuzwtxKzFpQMu62' dist/v47-spark; then
+            echo "ERROR: V46 production identity leaked into isolated V47 staging"
+            exit 1
+          fi
+          test ! -e dist/v47-spark/prototypes/v47/spark-config.js
+          test ! -e dist/v47-spark/index.html.bak
+          test ! -e dist/v47-spark/firebase.json
+          test ! -e dist/v47-spark/firestore.rules
+          test ! -e dist/v47-spark/scripts
+          test ! -e dist/v47-spark/docs
+          test ! -e dist/v47-spark/sw.js
+          test -f dist/v47-spark/prototypes/v47/spark-school-registration.html
+          grep -q 'schoolSnapshot.data()?.status!=="active"' dist/v47-spark/prototypes/v47/spark-school-registration.html
+          grep -q 'Membership starts only after that user signs in and accepts' dist/v47-spark/prototypes/v47/spark-school-registration.html
+          grep -q 'Sign out failed. Please retry.' dist/v47-spark/prototypes/v47/spark-school-registration.html
+          grep -q 'document.querySelector("#login-form").hidden=!!user' dist/v47-spark/prototypes/v47/spark-school-registration.html
+          grep -q 'document.querySelector("#password").value=""' dist/v47-spark/prototypes/v47/spark-school-registration.html
+          grep -q 'epoch!==authEpoch' dist/v47-spark/prototypes/v47/spark-school-registration.html
+          test "$(grep -Fc 'verifiedSchoolId!==schoolId || epoch!==verificationEpoch' dist/v47-spark/prototypes/v47/spark-school-registration.html)" -eq 2
+          test "$(grep -Fc 'recheckManagement(input)' dist/v47-spark/prototypes/v47/spark-school-registration.html)" -eq 4
+          test "$(grep -Fc 'await recheckManagement({schoolId});' dist/v47-spark/prototypes/v47/spark-school-registration.html)" -eq 2
+          test "$(grep -Fc 'epoch!==verificationEpoch)return;' dist/v47-spark/prototypes/v47/spark-school-registration.html)" -ge 5
+          test -f dist/v47-spark/prototypes/v47/spark-school-marks.html
+          test -f dist/v47-spark/prototypes/v47/spark-school-attendance.html
+          test -f dist/v47-spark/prototypes/v47/spark-school-students.html
+          test -f dist/v47-spark/iemis-ledger.js
+          test -f dist/v47-spark/prototypes/v47/v46-grade-calculator.html
+          grep -q '../../iemis-ledger.js' dist/v47-spark/prototypes/v47/v46-grade-calculator.html
+          if grep -q 'exam-portal-smss-95016' dist/v47-spark/prototypes/v47/v46-grade-calculator.html; then exit 1; fi
+          test -f dist/v47-spark/prototypes/v47/spark-school-workspace.html
+          grep -q 'createV46VerifiedReadSession' dist/v47-spark/prototypes/v47/spark-school-workspace.html
+          grep -q 'schoolReads.listPage(kind,{pageSize:PAGE_SIZE})' dist/v47-spark/prototypes/v47/spark-school-workspace.html
+          grep -q 'schoolReads.listPage(kind,{pageSize:PAGE_SIZE,cursor})' dist/v47-spark/prototypes/v47/spark-school-workspace.html
+          grep -q 'tables.replaceChildren(...staged)' dist/v47-spark/prototypes/v47/spark-school-workspace.html
+          grep -q 'School access changed during loading' dist/v47-spark/prototypes/v47/spark-school-workspace.html
+          test "$(grep -Fc 'latestMember.data().roles' dist/v47-spark/prototypes/v47/spark-school-workspace.html)" -ge 1
+      - name: Publish isolated V47 Spark preview artifact (no deployment)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v47-spark-preview
+          path: dist/v47-spark/
+          if-no-files-found: error
+          retention-days: 7
+      - name: V46 existing exam portal regression suite (read-only)
+        if: success() || failure()
+        run: |
+          node scripts/check-inline-js.mjs
+          node scripts/check-v44-requirements.mjs
+          npm run test:iemis
+          npm run test:pwa
+          npm run test:v45
+          npm run test:v46-preservation
+          npm run test:v46-class-normalization
+          npm run test:v46-english-exam
+          npm run test:v46-attendance-english
+          npm run test:v46-attendance-class
+          npm run test:v46-english-dropdown-status
+          npm run test:v46-attendance-status
+          npm run test:v46-attendance-messages
+          npm run test:v46-teacher-marks-concurrency
+          npm run test:v46-teacher-attendance-concurrency
+          npm run test:v46-attendance-class-preserve
+          npm run test:v46-attendance-empty-classes
+          npm run test:v46-marks-class-preserve
+          npm run test:v46-attendance-stale-rows
+          npm run test:v46-marks-class-alias-queries
+          npm run test:v46-attendance-load-failure
+          npm run test:v46-marks-load-failure
+      - name: V47 Spark platform-admin Firestore emulator authorization
+        if: success() || failure()
+        run: npx firebase emulators:exec --project v47-spark-platform-rules-test --only firestore --config firebase.v47.emulator.json "node scripts/test-v47-spark-platform-rules.mjs"
+      - name: Verify school module return navigation
+        if: success() || failure()
+        run: node scripts/test-v47-module-return-navigation.mjs
+      - name: Verify V47 school workspace deep links
+        if: success() || failure()
+        run: node scripts/test-v47-workspace-school-deeplink.mjs
+      - name: Verify V47 workspace membership boundary
+        if: success() || failure()
+        run: node scripts/test-v47-workspace-membership.mjs
+      - name: Verify V46 tenant membership on every read
+        if: success() || failure()
+        run: node scripts/test-v47-v46-verified-read-session.mjs
+      - name: Verify V46 tenant read adapter isolation
+        if: success() || failure()
+        run: node scripts/test-v47-v46-tenant-read-adapter.mjs
+      - name: Verify V46 tenant path resolver
+        if: success() || failure()
+        run: node scripts/test-v47-v46-tenant-path-resolver.mjs
+      - name: Verify quarantined V46 UI migration port
+        if: success() || failure()
+        run: node scripts/test-v47-v46-port-quarantine.mjs
+      - name: Prepare quarantined V46 UI tenant port (never deploy)
+        if: success() || failure()
+        run: node scripts/prepare-v47-v46-ui-port.mjs
+      - name: Validate V46 UI migration audit and quarantine
+        if: success() || failure()
+        run: node scripts/test-v47-v46-port-audit.mjs
+      - name: Audit real V46 Firebase dependencies before tenant migration
+        if: success() || failure()
+        run: node scripts/audit-v46-tenant-migration.mjs
+      - name: V47 student class identity compatibility checks
+        if: success() || failure()
+        run: node scripts/test-v47-student-class-compat.mjs
+      - name: V47 four school pages security regression checks
+        if: success() || failure()
+        run: node scripts/test-v47-school-pages-security.mjs
+      - name: V47 ledger readiness audit
+        if: success() || failure()
+        run: node scripts/test-v47-ledger-readiness.mjs
+      - name: V47 verified ledger read workflow
+        if: success() || failure()
+        run: node scripts/test-v47-ledger-read-workflow.mjs
+      - name: V47 complete ledger data pagination
+        if: success() || failure()
+        run: node scripts/test-v47-ledger-data-loader.mjs
+      - name: V47 school-scoped IEMIS ledger compatibility
+        if: success() || failure()
+        run: node scripts/test-v47-v46-school-ledger-adapter.mjs
+      - name: V47 V46 marks grade preview compatibility
+        if: success() || failure()
+        run: node scripts/test-v47-v46-mark-grade-preview.mjs
+      - name: V47 to V46 IEMIS term compatibility checks
+        if: success() || failure()
+        run: node scripts/test-v47-v46-exam-term-adapter.mjs
+      - name: V47 IEMIS class boundary checks
+        if: success() || failure()
+        run: node scripts/test-v47-grade-calculator-class-boundary.mjs
+      - name: V47 attendance date and rules compatibility checks
+        if: success() || failure()
+        run: node scripts/test-v47-attendance-date-contract.mjs
+      - name: V47 marks and attendance isolation checks
+        if: success() || failure()
+        run: node scripts/test-v47-marks-attendance-pages.mjs
+      - name: V47 school student management isolation checks
+        if: success() || failure()
+        run: node scripts/test-v47-school-students-page.mjs
+      - name: V47 unchanged V46 grade module integration
+        if: success() || failure()
+        run: node scripts/test-v47-v46-grade-reuse.mjs
+      - name: V47 scalable school pagination and access checks
+        if: success() || failure()
+        run: node scripts/test-v47-spark-workspace-pagination.mjs
+      - name: V47 Spark school member access toggle test
+        if: success() || failure()
+        run: node scripts/test-v47-spark-member-status.mjs
+      - name: V47 Spark teacher assignment adapter test
+        if: success() || failure()
+        run: node scripts/test-v47-spark-teacher-assignment.mjs
+      - name: V47 Spark limited school member enrollment test
+        if: success() || failure()
+        run: node scripts/test-v47-spark-member-enrollment.mjs
+      - name: V47 Spark school activation adapter test
+        if: success() || failure()
+        run: node scripts/test-v47-spark-school-activation.mjs
+      - name: V47 Spark browser registration static safety test
+        if: success() || failure()
+        run: node scripts/test-v47-spark-registration-page.mjs
+      - name: V47 Spark atomic school bootstrap unit test
+        if: success() || failure()
+        run: node scripts/test-v47-spark-school-bootstrap.mjs
+      - name: V47 Spark platform-admin read-only identity test
+        if: success() || failure()
+        run: node scripts/test-v47-spark-platform-admin.mjs
+      - name: test-v47-tenant-domain
+        if: success() || failure()
+        run: node scripts/test-v47-tenant-domain.mjs
+      - name: test-v47-tenant-access
+        if: success() || failure()
+        run: node scripts/test-v47-tenant-access.mjs
+      - name: test-v47-school-registration
+        if: success() || failure()
+        run: node scripts/test-v47-school-registration.mjs
+      - name: test-v47-server-onboarding
+        if: success() || failure()
+        run: node scripts/test-v47-server-onboarding.mjs
+      - name: test-v47-school-session
+        if: success() || failure()
+        run: node scripts/test-v47-school-session.mjs
+      - name: V47 canonical numeric school and single-role server parity
+        if: success() || failure()
+        run: node scripts/test-v47-canonical-school-session.mjs
+      - name: test-v47-firestore-onboarding-adapter
+        if: success() || failure()
+        run: node scripts/test-v47-firestore-onboarding-adapter.mjs
+      - name: test-v47-school-admin-invitation
+        if: success() || failure()
+        run: node scripts/test-v47-school-admin-invitation.mjs
+      - name: test-v47-school-dashboard
+        if: success() || failure()
+        run: node scripts/test-v47-school-dashboard.mjs
+      - name: test-v47-school-dashboard-preview
+        if: success() || failure()
+        run: node scripts/test-v47-school-dashboard-preview.mjs
+      - name: test-v47-verified-platform-admin
+        if: success() || failure()
+        run: node scripts/test-v47-verified-platform-admin.mjs
+      - name: test-v47-trusted-onboarding-service
+        if: success() || failure()
+        run: node scripts/test-v47-trusted-onboarding-service.mjs
+      - name: test-v47-verified-school-session
+        if: success() || failure()
+        run: node scripts/test-v47-verified-school-session.mjs
+      - name: test-v47-school-data-paths
+        if: success() || failure()
+        run: node scripts/test-v47-school-data-paths.mjs
+      - name: test-v47-exam-write-policy
+        if: success() || failure()
+        run: node scripts/test-v47-exam-write-policy.mjs
+      - name: test-v47-trusted-teacher-assignment
+        if: success() || failure()
+        run: node scripts/test-v47-trusted-teacher-assignment.mjs
+      - name: test-v47-v46-feature-bridge
+        if: success() || failure()
+        run: node scripts/test-v47-v46-feature-bridge.mjs
+      - name: test-v47-v46-firestore-inventory
+        if: success() || failure()
+        run: node scripts/test-v47-v46-firestore-inventory.mjs
+      - name: test-v47-v46-collection-map
+        if: success() || failure()
+        run: node scripts/test-v47-v46-collection-map.mjs
+      - name: test-v47-school-migration-planner
+        run: node scripts/test-v47-school-migration-planner.mjs
+      - name: test-v47-student-rules-contract
+        run: node scripts/test-v47-student-rules-contract.mjs
+      - name: test-v47-school-modules-membership
+        run: node scripts/test-v47-school-modules-membership.mjs
+      - name: test-v47-browser-gateway-sensitive-collections
+        run: node scripts/test-v47-browser-gateway-sensitive-collections.mjs
+      - name: test-v47-school-backup-plan
+        run: node scripts/test-v47-school-backup-plan.mjs
+      - name: test-v47-v46-migration-dry-run
+        if: success() || failure()
+        run: node scripts/test-v47-v46-migration-dry-run.mjs
+      - name: test-v47-subscription-policy
+        if: success() || failure()
+        run: node scripts/test-v47-subscription-policy.mjs
+      - name: test-v47-apk-pwa-compat
+        if: success() || failure()
+        run: node scripts/test-v47-apk-pwa-compat.mjs
+      - name: V47 Firebase login logout workspace lifecycle
+        if: success() || failure()
+        run: node scripts/test-v47-mount-firebase-workspace.mjs
+      - name: V47 Firebase workspace auth adapter
+        if: success() || failure()
+        run: node scripts/test-v47-firebase-workspace-auth.mjs
+      - name: V47 isolated authenticated staging browser entry
+        if: success() || failure()
+        run: node scripts/test-v47-staging-browser-entry.mjs
+      - name: V47 isolated browser workspace view
+        if: success() || failure()
+        run: node scripts/test-v47-school-workspace-view.mjs
+      - name: V47 viewer mixed-role browser and controller write isolation
+        if: success() || failure()
+        run: node scripts/test-v47-viewer-mixed-role-workspace.mjs
+      - name: V47 workspace selection and stale data isolation
+        if: success() || failure()
+        run: node scripts/test-v47-school-workspace-controller.mjs
+      - name: Browser marks attendance read client
+        if: success() || failure()
+        run: node scripts/test-v47-marks-attendance-client.mjs
+      - name: Browser dashboard client contract
+        if: success() || failure()
+        run: node scripts/test-v47-dashboard-client.mjs
+      - name: Verified school dashboard HTTP handler
+        if: success() || failure()
+        run: node scripts/test-v47-dashboard-http-handler.mjs
+      - name: Strict read query validation
+        if: success() || failure()
+        run: node scripts/test-v47-read-query-validation.mjs
+      - name: Marks and attendance combined integration
+        if: success() || failure()
+        run: node scripts/test-v47-marks-attendance-e2e.mjs
+      - name: Authenticated attendance HTTP handler
+        if: success() || failure()
+        run: node scripts/test-v47-attendance-http-handler.mjs
+      - name: Verified V46 batch attendance reader
+        if: success() || failure()
+        run: node scripts/test-v47-verified-v46-attendance-reader.mjs
+      - name: Authenticated marks HTTP handler
+        if: success() || failure()
+        run: node scripts/test-v47-marks-http-handler.mjs
+      - name: Admin SDK marks read gateway
+        if: success() || failure()
+        run: node scripts/test-v47-admin-firestore-read-gateway.mjs
+      - name: Verified V46 school marks reader
+        if: success() || failure()
+        run: node scripts/test-v47-verified-v46-marks-reader.mjs
+      - name: V46 marks tenant query adapter
+        if: success() || failure()
+        run: node scripts/test-v47-v46-marks-query-adapter.mjs
+      - name: V46 marks schema compatibility audit
+        if: success() || failure()
+        run: node scripts/test-v47-v46-marks-schema-compat.mjs
+      - name: V47 isolated runtime entrypoint and production guard
+        if: success() || failure()
+        run: |
+          node scripts/test-v47-isolated-runtime-contract.mjs
+          node scripts/test-v47-isolated-project-guard.mjs
+      - name: V47 complete school registration and invitation transaction flow
+        if: success() || failure()
+        run: node scripts/test-v47-onboarding-full-flow.mjs
+      - name: V47 trusted platform onboarding HTTP boundary
+        if: success() || failure()
+        run: node scripts/test-v47-node-onboarding-handler.mjs
+      - name: V47 unified real HTTP API
+        if: success() || failure()
+        run: node scripts/test-v47-node-api-server.mjs
+      - name: V47 student write HTTP boundary
+        if: success() || failure()
+        run: node scripts/test-v47-student-write-http.mjs
+      - name: V47 verified student write isolation
+        if: success() || failure()
+        run: node scripts/test-v47-verified-student-writer.mjs
+      - name: V47 verified private school records
+        if: success() || failure()
+        run: node scripts/test-v47-verified-v46-records-reader.mjs
+      - name: V47 secure school activation
+        if: success() || failure()
+        run: node scripts/test-v47-school-activation.mjs
+      - name: V47 full V46 source scope audit
+        if: success() || failure()
+        run: node scripts/test-v47-v46-source-scope-audit.mjs
+      - name: V47 verified school workspace integration
+        if: success() || failure()
+        run: node scripts/test-v47-verified-school-workspace.mjs
+      - name: V47 authenticated school chooser browser client
+        if: success() || failure()
+        run: node scripts/test-v47-schools-client.mjs
+      - name: V47 school chooser member identity isolation
+        if: success() || failure()
+        run: node scripts/test-v47-school-chooser-member-identity.mjs
+      - name: V47 verified school chooser
+        if: success() || failure()
+        run: node scripts/test-v47-school-list.mjs
+      - name: V47 local HTTP server integration
+        if: success() || failure()
+        run: node scripts/test-v47-node-read-server.mjs
+      - name: V47 V46 school-scoped Firestore reference mapping
+        if: success() || failure()
+        run: node scripts/test-v47-v46-tenant-firestore-paths.mjs
+      - name: V47 complete V46 feature collection inventory
+        if: success() || failure()
+        run: node scripts/test-v47-v46-full-feature-inventory.mjs
+      - name: V47 isolated read API Node routing
+        if: success() || failure()
+        run: node scripts/test-v47-read-api-router.mjs
+      - name: V47 attendance BS to AD date adapter
+        if: success() || failure()
+        run: node scripts/test-v47-attendance-date-adapter.mjs
+      - name: V46 attendance source schema and date audit
+        if: success() || failure()
+        run: node scripts/test-v47-v46-attendance-source-contract.mjs
+      - name: V46 batch attendance adapter contract
+        if: success() || failure()
+        run: node scripts/test-v47-v46-attendance-adapter.mjs
+      - name: V46 attendance schema compatibility guard
+        if: success() || failure()
+        run: node scripts/test-v47-v46-schema-compat.mjs
+      - name: V47 Spark invitation acceptance adapter checks
+        if: success() || failure()
+        run: node scripts/test-v47-spark-invitation-acceptance.mjs
+      - name: V47 Spark assignment access adapter checks
+        if: success() || failure()
+        run: node scripts/test-v47-spark-teacher-assignment-status.mjs
+      - name: V47 Firestore rule coverage
+        if: success() || failure()
+        run: node scripts/test-v47-rule-coverage.mjs
+      - name: Two-school Firestore security emulator tests
+        if: success() || failure()
+        run: npx firebase emulators:exec --project smss-v47-tenant-rules-test --config firebase.v47.emulator.json --only firestore "node scripts/test-v47-firestore-isolation.mjs"
+      - name: Verify V46 preservation baseline
+        if: success() || failure()
+        run: |
+          npm run test:v46-preservation
+          npm run test:v46-class-normalization
+          npm run test:v46-english-exam
+          npm run test:v46-attendance-english
+          npm run test:v46-attendance-class
+          npm run test:v46-teacher-marks-concurrency
+          npm run test:v46-teacher-attendance-concurrency
+          npm run test:v46-marks-class-preserve
+          npm run test:v46-attendance-class-preserve
+          npm run test:v46-marks-load-failure
+          npm run test:v46-attendance-load-failure
+# Development-only checks. No Firebase Hosting deploy, no rules deploy, no credentials.

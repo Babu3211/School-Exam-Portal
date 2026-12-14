@@ -1,0 +1,69 @@
+name: V47 preview build
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/**'
+      - '.github/workflows/v47-preview-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax check preview build and dashboard
+        run: |
+          node --check v47/build-preview.mjs
+          node --check v47/dashboard-console.mjs
+      - name: Verify shared school session wiring
+        run: node v47/test-shared-session-wiring.mjs
+      - name: Test configurable Examination Settings marks validation
+        run: node v47/test-configurable-class-marks.mjs
+      - name: Test subject assignment tenant safety
+        run: node v47/test-assignment-tenant-safety.mjs
+      - name: Test preview build with isolated fixtures
+        run: node v47/test-preview-build.mjs
+      - name: Build V47 preview only
+        run: node v47/build-preview.mjs
+      - name: Syntax check all bundled browser modules
+        run: |
+          find v47/dist -maxdepth 1 -type f -name '*.mjs' -print0 | xargs -0 -r -n 1 node --check
+      - name: Verify V47 project and development warning
+        run: |
+          test -s v47/dist/index.html
+          test -s v47/dist/dashboard-console.mjs
+          test -s v47/dist/v47-firebase-config.mjs
+          test -s v47/dist/manifest.webmanifest
+          test -s v47/dist/icon-192.png
+          test -s v47/dist/icon-512.png
+          test -s v47/dist/apple-touch-icon.png
+          node --input-type=module -e "import {readFileSync} from 'node:fs'; const app=JSON.parse(readFileSync('v47/dist/manifest.webmanifest','utf8')); if(app.name!=='SMSS Exam Portal'||app.short_name!=='SMSS Exam Portal')process.exit(1);"
+          grep -q 'Development only' v47/dist/index.html
+          grep -q "projectId:'smss-exam-portal-v47'" v47/dist/v47-firebase-config.mjs
+          test ! -e v47/dist/firestore.rules
+          test ! -e v47/dist/.firebaserc
+          test ! -e v47/dist/release-readiness-gate.mjs
+          test ! -e v47/dist/test-school-store-isolation.mjs
+          test ! -e v47/dist/build-preview.mjs
+      - name: Upload isolated preview for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: v47-development-preview
+          path: v47/dist/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Build verified V47 Hosting review artifact (no deployment)
+        run: node v47/test-hosting-bundle.mjs
+      - name: Upload V47 Hosting review files (no live channel)
+        uses: actions/upload-artifact@v4
+        with:
+          name: v47-hosting-review
+          path: v47/dist/
+          if-no-files-found: error
+          retention-days: 3

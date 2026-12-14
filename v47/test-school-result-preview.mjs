@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {previewSchoolRawMarksWithV46} from './school-result-preview.mjs';
+const schoolId='12345678',actor={uid:'admin-a',schoolId,role:'school_admin',active:true};
+let paths=[];
+const api={doc:(_db,...parts)=>parts.join('/'),getDoc:async path=>{paths.push(path);return {exists:()=>true,data:()=>({schoolId,class:'9',active:true,theoryFullMarks:60,practicalFullMarks:40})}}};
+const base={db:{},api,actor,schoolId,schoolClass:'9',term:'final'};
+const records=[{schoolId,studentId:'s1',subjectId:'math',class:'9',term:'final',theory:48,practical:32},{schoolId,studentId:'s2',subjectId:'math',class:'9',term:'final',theory:60,practical:40}];
+const result=await previewSchoolRawMarksWithV46({...base,records});
+assert.equal(result.length,2);
+assert.equal(result[0].summary.obtained,80);
+assert.equal(result[0].summary.full,100);
+assert.deepEqual(paths,['schools/12345678/subjects/math']);
+await assert.rejects(()=>previewSchoolRawMarksWithV46({...base,term:'1st',records:[]}));
+await assert.rejects(()=>previewSchoolRawMarksWithV46({...base,records:[]}),/Nonempty/);
+await assert.rejects(()=>previewSchoolRawMarksWithV46({...base,schoolClass:'1',records:[]}));
+await assert.rejects(()=>previewSchoolRawMarksWithV46({...base,schoolId:'87654321',records:[]}));
+await assert.rejects(()=>previewSchoolRawMarksWithV46({...base,records:[{...records[0],theory:61}]}));
+await assert.rejects(()=>previewSchoolRawMarksWithV46({...base,records:[{...records[0],class:'10'}]}));
+await assert.rejects(()=>previewSchoolRawMarksWithV46({...base,records:[{...records[0],schoolId:'99999999'}]}),/outside selected/);
+for(const mutate of [a=>{a.active=false},a=>{a.schoolId='99999999'},a=>{a.role='revoked'}]){
+ const changingActor={...actor};
+ const revokedApi={...api,getDoc:async path=>{mutate(changingActor);return api.getDoc(path)}};
+ await assert.rejects(()=>previewSchoolRawMarksWithV46({...base,actor:changingActor,api:revokedApi,records:[records[0]]}),/membership changed/);
+}
+const missing={...api,getDoc:async()=>({exists:()=>false})};
+await assert.rejects(()=>previewSchoolRawMarksWithV46({...base,api:missing,records:[records[0]]}));
+await assert.rejects(()=>previewSchoolRawMarksWithV46({...base,records:[records[0],records[0]]}),/Duplicate/);
+await assert.rejects(()=>previewSchoolRawMarksWithV46({...base,records:[{...records[0],isAbsent:true}]}),/Absent/);
+await assert.rejects(()=>previewSchoolRawMarksWithV46({...base,records:[{...records[0],studentId:'../other'}]}),/Invalid student/);
+const zeroInternal={...api,getDoc:async()=>({exists:()=>true,data:()=>({schoolId,class:'9',active:true,theoryFullMarks:100,practicalFullMarks:0})})};
+await assert.rejects(()=>previewSchoolRawMarksWithV46({...base,api:zeroInternal,records:[records[0]]}),/positive numeric/);
+const foreign={...api,getDoc:async()=>({exists:()=>true,data:()=>({schoolId:'99999999',class:'9',active:true,theoryFullMarks:60,practicalFullMarks:40})})};
+await assert.rejects(()=>previewSchoolRawMarksWithV46({...base,api:foreign,records:[records[0]]}),/not active/);
+console.log('School-scoped V46 diagnostic result preview checks passed');

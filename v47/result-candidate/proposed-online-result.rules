@@ -1,0 +1,22 @@
+// Candidate inside schools/{sid} only. No access to original records or lookup documents.
+match /released_exam_catalog/current {
+ allow get: if activeSchool(sid) && resource.data.keys().hasOnly(['schoolId','active','expiresAt','exams','versions'])
+   && resource.data.schoolId == sid && resource.data.active == true
+   && resource.data.expiresAt > request.time && resource.data.exams is list
+   && resource.data.versions is map;
+ allow list,write: if false;
+}
+match /released_sheets/{key} {
+ function currentSheet(data) {
+  let catalog = get(/databases/$(database)/documents/schools/$(sid)/released_exam_catalog/current).data;
+  return catalog.schoolId == sid && catalog.active == true && catalog.expiresAt > request.time
+    && catalog.versions[data.examId] == data.version;
+ }
+ allow get: if key.matches('^[a-f0-9]{64}$') && activeSchool(sid)
+   && resource.data.keys().hasOnly(['schoolId','examId','version','active','expiresAt','iv','ciphertext'])
+   && resource.data.schoolId == sid && resource.data.active == true
+   && resource.data.expiresAt > request.time && resource.data.iv is bytes && resource.data.iv.size() == 12
+   && resource.data.ciphertext is bytes && resource.data.ciphertext.size() > 16
+   && resource.data.ciphertext.size() <= 950016 && currentSheet(resource.data);
+ allow list,write: if false;
+}

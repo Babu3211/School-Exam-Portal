@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+const html=readFileSync('v47/marks-preview.html','utf8'),js=readFileSync('v47/marks-preview-console.mjs','utf8'),shared=readFileSync('v47/school-firebase-client.mjs','utf8');
+for(const id of ['connect','schoolId','email','password','login','logout','work','schoolClass','term','load','next','rows','count','export','audit','message'])assert.ok(html.includes('id="'+id+'"'),'Missing element '+id);
+assert.doesNotMatch(html,/id="config"/,'Do not ask teachers for manual Firebase config');
+for(const term of ['connectSchoolFirebase','startVerifiedSchoolActivity','loadMarksByClassTerm','verifySchoolSession','auth.currentUser?.uid!==uid','pageSize:50','textContent','epoch','excelWorkbook','URL.createObjectURL','.xlsx','auditLoadedMarks','loadingEpoch===current','attempt!==epoch','hasMore','busy||records.length===0'])assert.ok(js.includes(term),'Missing safety feature '+term);
+assert.match(shared,/smss-exam-portal-v47/);assert.match(shared,/browserSessionPersistence/);assert.match(shared,/enforceSchoolIdle/);
+assert.match(js,/authSdk\.onAuthStateChanged/,'Auth switch must hide previous-school marks');
+assert.match(js,/actor!==expectedActor\|\|auth\.currentUser\?\.uid!==expectedUid/);
+assert.match(js,/merged\.length>1500/,'Large pages must fail closed');
+assert.match(js,/session\.role!==expectedRole/,'Excel export must revalidate membership role');
+assert.match(js,/actor!==selectedActor\|\|actor\.uid!==uid/);
+assert.match(html,/यो CDC\/IEMIS २०८३ को आधिकारिक अङ्क तालिका, ग्रेड तालिका, GPA वा ग्रेड सिट होइन/);
+assert.doesNotMatch(js,/setDoc|addDoc|updateDoc|deleteDoc|writeBatch|localStorage|inMemoryPersistence/,'Preview remains read-only under shared session');
+console.log('V47 read-only raw marks Excel preview uses shared V47 login and stale-session guards');

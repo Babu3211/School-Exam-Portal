@@ -1,0 +1,150 @@
+name: V47 Android 10106 signed install compatibility (no launch or release)
+on:
+  push:
+    branches: [test/v47-android-10106-upgrade-compatibility, smss-v47-multischool-work]
+    paths:
+      - '.github/workflows/v47-android-10106-install-compatibility.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: v47-android-10106-compatibility-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && (github.ref == 'refs/heads/test/v47-android-10106-upgrade-compatibility' || github.ref == 'refs/heads/smss-v47-multischool-work')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Retrieve exact existing verified candidate without signing credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Use the independently preserved archive. The old build archive
+          # may expire; the exact signed APK digest must never change.
+          curl -fLsS --proto '=https' --max-time 45 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' https://api.github.com/repos/Babu3211/School-Exam-Portal/actions/artifacts/15915429629/zip -o "$RUNNER_TEMP/candidate.zip"
+          echo "b899093e311bbe6b2b3694cd680e2929358b74d6761118f2f4104a2d368e7ed5  $RUNNER_TEMP/candidate.zip" | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          import os,zipfile,json,hashlib
+          name='SMSS-Exam-Portal-V47-CANDIDATE.apk'
+          manifest='CANDIDATE-NOT-FOR-DISTRIBUTION.json'
+          with zipfile.ZipFile(Path(os.environ['RUNNER_TEMP'])/'candidate.zip') as z:
+              assert sorted(z.namelist())==sorted([name,manifest]), 'Unexpected preserved artifact contents'
+              assert 0<z.getinfo(name).file_size<30_000_000
+              assert 0<z.getinfo(manifest).file_size<10000
+              apk=z.read(name)
+              m=json.loads(z.read(manifest))
+              expected={'candidateOnly':True,'distributionApproved':False,'sourceArtifactId':15689563700,'sourceCommit':'50256f99c4cf9289d452d57d96c3471a08f0b0fe','installProofRun':47283448292,'versionCode':470009,'package':'com.smss.examportal','apkSha256':'3d5eddee9f843294b618cc0931f3691d2a4697780d34546c5896f7e129a8296f','target':'https://smss-exam-portal-v47.web.app/','publicReleaseCreated':False,'forcedUpdateActivated':False}
+              assert m==expected, 'Preserved candidate manifest mismatch'
+              assert hashlib.sha256(apk).hexdigest()==expected['apkSha256'], 'Signed APK changed'
+              Path(name).write_bytes(apk)
+          print('PASS exact preserved signed APK bytes and manifest; no rebuild')
+          PY
+          curl -fLsS --proto '=https' https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.106-beta/SMSS-Exam-Portal.apk -o "$RUNNER_TEMP/previous.apk"
+          echo "fe3c3ed882ac3bbc5f3a664357c022c372b80c2184a6e55e969070f6f43513c8  $RUNNER_TEMP/previous.apk" | sha256sum -c -
+      - name: Verify exact candidate signing, package, version and target again
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          "$SDKMANAGER" "build-tools;35.0.0"
+          python3 - <<'PY'
+          import json,os,re,subprocess,zipfile
+          from pathlib import Path
+          sdk=Path(os.environ['ANDROID_HOME'])/'build-tools/35.0.0'
+          old=Path(os.environ['RUNNER_TEMP'])/'previous.apk'
+          new=Path('SMSS-Exam-Portal-V47-CANDIDATE.apk')
+          def cert(p):
+              out=subprocess.check_output([str(sdk/'apksigner'),'verify','--print-certs',str(p)],text=True)
+              vals=re.findall(r'Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]+)',out)
+              assert vals and all(len(x)==64 for x in vals)
+              return sorted(x.lower() for x in vals)
+          def pkg(p):
+              out=subprocess.check_output([str(sdk/'aapt'),'dump','badging',str(p)],text=True)
+              m=re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'",out)
+              assert m
+              return m[1],int(m[2]),m[3]
+          a,b=pkg(old),pkg(new)
+          assert a[0]==b[0]=='com.smss.examportal'
+          assert a[1]==10106 and b[1]==470009 and b[2]=='47.0'
+          assert cert(old)==cert(new)
+          with zipfile.ZipFile(new) as z:
+              c=json.loads(z.read('assets/capacitor.config.json'))
+              assert c['appId']==b[0]
+              assert c['server']['url']=='https://smss-exam-portal-v47.web.app/' and c['server']['cleartext'] is False
+          print('PASS existing exact signed candidate versionCode',a[1],'->',b[1])
+          PY
+      - name: Verify actual in-place upgrade on isolated Android emulator
+        timeout-minutes: 17
+        run: |
+          set -euo pipefail
+          test -f "$RUNNER_TEMP/previous.apk"
+          test -f SMSS-Exam-Portal-V47-CANDIDATE.apk
+          test -e /dev/kvm || { echo "::error::Android virtualization unavailable; in-place installation not verified"; exit 1; }
+          sudo chmod a+rw /dev/kvm
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          AVDMANAGER="$(dirname "$SDKMANAGER")/avdmanager"
+          "$SDKMANAGER" "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64"
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          adb version
+          adb start-server
+          # Let avdmanager select its native home, including XDG_CONFIG_HOME.
+          unset ANDROID_USER_HOME ANDROID_EMULATOR_HOME ANDROID_AVD_HOME ANDROID_SDK_HOME
+          printf 'no\n' | "$AVDMANAGER" create avd --force --name smss-v47-upgrade-test --package "system-images;android-35;google_apis;x86_64"
+          "$AVDMANAGER" list avd | tee "$RUNNER_TEMP/avd-list.txt"
+          AVD_PATH="$(sed -n 's/^[[:space:]]*Path: //p' "$RUNNER_TEMP/avd-list.txt" | grep '/smss-v47-upgrade-test\.avd$')"
+          test -n "$AVD_PATH"
+          test -f "$AVD_PATH/config.ini"
+          export ANDROID_AVD_HOME="$(dirname "$AVD_PATH")"
+          test -f "$ANDROID_AVD_HOME/smss-v47-upgrade-test.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx smss-v47-upgrade-test
+          df -h "$HOME" "$ANDROID_HOME" "$RUNNER_TEMP"
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          "$ANDROID_HOME/emulator/emulator" -avd smss-v47-upgrade-test -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader -memory 2048 -camera-back none -camera-front none -verbose >"$RUNNER_TEMP/smss-emulator.log" 2>&1 &
+          EMU_PID=$!
+          cleanup() {
+            rc=$?
+            if [ "$rc" -ne 0 ]; then
+              echo 'Android emulator startup/acceptance diagnostics:'
+              tail -n 180 "$RUNNER_TEMP/smss-emulator.log" || true
+              adb devices -l || true
+              df -h "$HOME" "$ANDROID_HOME" "$RUNNER_TEMP" || true
+            fi
+            adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
+            kill "$EMU_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          for i in $(seq 1 150); do
+            kill -0 "$EMU_PID" 2>/dev/null || { echo "::error::Emulator process exited before boot"; exit 1; }
+            if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then break; fi
+            sleep 2
+          done
+          test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
+          # Install without launching the legacy APK; no account or school data.
+          adb -s emulator-5554 install "$RUNNER_TEMP/previous.apk"
+          adb -s emulator-5554 shell dumpsys package com.smss.examportal > "$RUNNER_TEMP/old-package.txt"
+          adb -s emulator-5554 install -r SMSS-Exam-Portal-V47-CANDIDATE.apk
+          adb -s emulator-5554 shell dumpsys package com.smss.examportal > "$RUNNER_TEMP/new-package.txt"
+          python3 - <<'PY'
+          import os,re
+          from pathlib import Path
+          base=Path(os.environ['RUNNER_TEMP'])
+          def snapshot(name):
+              s=(base/name).read_text()
+              result={}
+              for key,pattern in [('version',r'versionCode=(\d+)'),('uid',r'(?:userId|appId)=(\d+)'),('firstInstall',r'firstInstallTime=([^\r\n]+)'),('dataDir',r'dataDir=([^\r\n]+)')]:
+                  m=re.search(pattern,s)
+                  assert m, 'Missing installed package field: '+key
+                  result[key]=m.group(1).strip()
+              return result
+          old,new=snapshot('old-package.txt'),snapshot('new-package.txt')
+          assert old['version']=='10106' and new['version']=='470009'
+          assert all(new[key]==old[key] for key in ('uid','firstInstall','dataDir')), 'In-place upgrade identity changed'
+          print('PASS actual Android in-place install, versionCode',old['version'],'->',new['version'],'; same app UID, first install time and data directory')
+          PY
+          echo 'INSTALL ONLY: Android emulator verified 10106 → 470009 using install -r with unchanged UID/install time/data directory. Neither app is launched. Production HTTPS, physical device, forced update and distribution remain unapproved.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Evidence boundary
+        run: echo 'Install-only isolated emulator; exact public optional V46 beta and preserved V47 signed candidate. No credentials, app launch, data access, release, hosting, forced update or publication. Existing production APK proof and all release gates remain unchanged.' >> "$GITHUB_STEP_SUMMARY"

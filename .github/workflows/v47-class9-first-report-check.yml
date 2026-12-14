@@ -1,0 +1,32 @@
+name: V47 Class 9 First Term report diagnosis (read only)
+on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths: ['.github/workflows/v47-class9-first-report-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v47-class9-first-report-diagnostic
+  cancel-in-progress: false
+jobs:
+  diagnose:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check v47/diagnostics/check-class9-first-report.mjs
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Inspect exact V47 class report enrollment and historical mark identities
+        env:
+          V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node v47/diagnostics/check-class9-first-report.mjs

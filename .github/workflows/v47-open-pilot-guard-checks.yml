@@ -1,0 +1,22 @@
+name: V47 first salary draft opening guards (no deploy)
+on:
+  push:
+    branches: [test/v47-admin-finance-canonical-20261204]
+    paths:
+      - 'v47/diagnostics/*open*salary*pilot*.mjs'
+      - '.github/workflows/v47-open-reviewed-salary-pilot.yml'
+      - '.github/workflows/v47-open-pilot-guard-checks.yml'
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check v47/diagnostics/open-reviewed-salary-pilot.mjs
+      - run: node v47/diagnostics/test-open-salary-pilot-guards.mjs

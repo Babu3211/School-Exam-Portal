@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('./school-admin.html',import.meta.url),'utf8');
+const js=readFileSync(new URL('./school-admin-console.mjs',import.meta.url),'utf8');
+assert.match(html,/id="toggleFoundMember" disabled/);
+assert.match(js,/foundMember=null,lookupRequest=0/);
+assert.match(js,/foundMember=null;\$\('toggleFoundMember'\)\.disabled=true/);
+assert.match(js,/if\(request!==lookupRequest\|\|session\.epoch!==sessionEpoch/);
+assert.match(js,/\$\('toggleFoundMember'\)\.disabled=!member\|\|!\['teacher','viewer'\]\.includes\(member\.role\)/);
+assert.match(js,/if\(!\['teacher','viewer'\]\.includes\(member\.role\)\|\|\$\('findMemberUid'\)\.value\.trim\(\)!==member\.uid\)return/,'Wrong role or changed member selection must not be modified');
+assert.match(js,/setSchoolMemberActive\(\{db,api,actor:session\.actor,schoolId:session\.schoolId,uid:member\.uid,active:!member\.active,expectedActive:member\.active\}\)/,'Status updates must verify the expected prior value');
+assert.match(js,/assertSameAdmin\(session\);\n  foundMember=null;lookupRequest\+\+/);
+assert.match(js,/const latest=await findSchoolMember\(\{db,api,actor:session\.actor,schoolId:session\.schoolId,uid:member\.uid\}\)/);
+assert.match(js,/latest\.role!==member\.role\|\|latest\.active!==member\.active/);
+assert.match(js,/request!==lookupRequest\|\|foundMember!==member/);
+assert.match(js,/\$\('findMemberUid'\)\.value\.trim\(\)!==member\.uid/);
+console.log('V47 lookup member status controls require confirmation, scoped role, and fresh session');

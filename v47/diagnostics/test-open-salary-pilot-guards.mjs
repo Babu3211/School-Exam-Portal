@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {assertPilotOpening as verify,assertOpenContext} from './open-salary-pilot-guards.mjs';
+import {schoolId,year,controlPath,control} from './prepare-salary-pilot-guards.mjs';
+const row=(collection,id,data)=>({id,path:'schools/'+schoolId+'/'+collection+'/'+id,data});
+const member=(uid,role)=>({schoolId,uid,role,active:true}),mk='test-maker',hd='test-head';
+const input={school:{id:schoolId,active:true},controls:[{path:controlPath,data:control}],grants:[row('accounting_members',mk,member(mk,'accountant')),row('accounting_members',hd,member(hd,'approver'))],members:[row('members',mk,member(mk,'teacher')),row('members',hd,member(hd,'school_admin'))],authUsers:[{uid:mk,disabled:false},{uid:hd,disabled:false}],assignments:[row('accounting_salary_draft_access',mk,{schoolId,fiscalYear:year,makerUid:mk,approverUid:hd,active:true,schema:'salary-draft-access-v1'})],drafts:[]};
+assert.deepEqual(verify(input),{status:'open',validPairs:1,officialApproval:false,postingAuthorized:false,paymentAuthorized:false});
+for(const patch of [{controls:[]},{controls:[{path:controlPath,data:{...control,status:'open'}}]},{grants:[]},{assignments:[]},{drafts:[{}]},{authUsers:[{uid:mk,disabled:true},{uid:hd,disabled:false}]},{members:[row('members',mk,member(mk,'viewer')),input.members[1]]},{assignments:[{...input.assignments[0],path:'schools/000000001/accounting_salary_draft_access/'+mk}]},{grants:[...input.grants,row('accounting_members','another-teacher',member('another-teacher','accountant'))]}])assert.throws(()=>verify({...input,...patch}));
+const sha='a'.repeat(40),branch='refs/heads/smss-v47-multischool-work';
+const e={GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'Babu3211/School-Exam-Portal',GITHUB_REF:branch,GITHUB_WORKFLOW_REF:'Babu3211/School-Exam-Portal/.github/workflows/v47-open-reviewed-salary-pilot.yml@'+branch,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_RUN_ATTEMPT:'1',GITHUB_SHA:sha,V47_OPEN_APPROVAL:'OPEN SALARY DRAFT PILOT 300160003 '+sha,V47_EVIDENCE:'BACKUP QUOTA HOSTED ROLE ACCEPTANCE VERIFIED'};
+assertOpenContext(e);for(const k of Object.keys(e))assert.throws(()=>assertOpenContext({...e,[k]:'wrong'}));
+console.log('PASS initial one-school draft opening, exact pair and Auth guards, no financial authorization or live writes');
