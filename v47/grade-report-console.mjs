@@ -447,7 +447,7 @@ $('load').onclick=async()=>{
   if(seq===sessionSeq&&review===reviewSeq){clearReview();const detail=neError(e)+(e?.code==='smss/report-settings-missing'?reportSubjectNames(e.missingSubjectNames,e.missingSubjectCount):'');
    if(retryPrevious){automaticSource=true;$('reportSource').value='legacy';resetExamSelection();if($('individualReview'))$('individualReview').checked=false;reportSelectionHelp();}
    else if(compact){const subject=detail.match(/पहिलो भेटिएको अपूर्ण विषय:\s*([^।\n]+)/)?.[1]?.trim(),incomplete=e?.code==='smss/incomplete-legacy-grid';$('reportErrorDetail').textContent=detail;$('reportErrorDetail').hidden=!(subject||incomplete);$('progress').textContent=subject?'अपूर्ण विषय: '+subject+'। सबै विषयका अङ्क उपलब्ध भएपछि मात्र पूर्ण रिपोर्ट खुल्छ।':incomplete?'पूर्ण Grade Sheet रोकिएको छ।':'रिपोर्ट खुलेन: '+detail;status('');}
-   else{$('progress').textContent='पूर्वावलोकन रोकियो: '+detail;status('पूर्ण Grade Preview उपलब्ध छैन: '+detail+(source==='legacy'?'':'। पुराना सुरक्षित अङ्क हेर्न Historical Reference (V46) छान्नुहोस् र Load Complete Class Preview थिच्नुहोस्।'))}
+   else{$('progress').textContent='पूर्वावलोकन रोकियो: '+detail;status('')}
   }else retryPrevious=false;
  }
  finally{loading=false;$('load').disabled=!actor;$('cancel').disabled=true}
