@@ -21,8 +21,10 @@ export function selectConfiguredLegacyReportSubjects({schoolId,classNo,term,regi
  for(const doc of settingsDocs){
   const data=typeof doc?.data==='function'?doc.data():doc?.data??doc;
   const id=doc?.id??data?.id;
-  if(!data||data.classId!==String(classNo)||data.examId!==term||data.active!==true)continue;
-  if(data.schoolId!==schoolId||typeof id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(id)||data.id!==id||
+  if(!data)throw Error('Malformed Assessment Setting document');
+  if(data.active!==true)continue;
+  if(data.classId!==String(classNo)||data.examId!==term||data.schoolId!==schoolId||
+     typeof id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(id)||data.id!==id||
      typeof data.subjectId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(data.subjectId))throw Error('Active Assessment Setting identity mismatch');
   const subject=byId.get(data.subjectId);
   if(!subject)throw Error('Assessment Setting refers to an inactive or missing subject');
