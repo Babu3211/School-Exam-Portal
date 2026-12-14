@@ -47,3 +47,15 @@ docs.delete(key);await assert.rejects(loadSparkReviewedSaveReport(last),{code:'s
 const bad=structuredClone(original);bad.draft.entries[0].totalObtained=999;docs.set(key,bad);await assert.rejects(loadSparkReviewedSaveReport(last));docs.set(key,original);
 await assert.rejects(loadSparkReviewedSaveReport({...last,assertCurrent:()=>{throw Error('session changed')}}));
 console.log('PASS missing, altered and cancelled reviewed Save report rejection');
+
+ // Only an Admin can positively establish that every current configured Save
+ // is absent. Partial, corrupted and foreign state must never select history.
+ const admin={...actor,role:'school_admin'};docs.set(base+'/members/'+uid,admin);
+ const adminArgs={...last,actor:admin};
+ const second=base+'/spark_reviewed_class_saves/10_computer_final',secondOriginal=docs.get(second);
+ docs.delete(key);
+ await assert.rejects(loadSparkReviewedSaveReport(adminArgs),e=>e.code==='smss/report-reviewed-save-missing'&&e.allReviewedSavesMissing===false&&e.missingSubjectCount===1);
+ docs.delete(second);
+ await assert.rejects(loadSparkReviewedSaveReport(adminArgs),e=>e.code==='smss/report-reviewed-save-missing'&&e.allReviewedSavesMissing===true&&e.missingSubjectCount===2);
+ docs.set(key,original);docs.set(second,secondOriginal);docs.set(base+'/members/'+uid,actor);
+ console.log('PASS Admin all-missing versus partial Saved Marks distinction; no writes or grades when records missing');

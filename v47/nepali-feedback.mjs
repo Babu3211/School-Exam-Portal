@@ -5,6 +5,7 @@ const errors={
  'smss/no-exam-settings':'छानिएको कक्षा, विषय र Term को Assessment Settings तयार छैन। School Admin ले Marks Entry मा सही पूर्णाङ्कसहित Settings सिर्जना गर्नुहोस्। त्यसपछि कक्षा पुनः लोड गर्नुहोस्।',
  'smss/duplicate-exam-settings':'छानिएको कक्षा, विषय र Term का एकभन्दा बढी सक्रिय Assessment Settings भेटिए। School Admin ले अभिलेख जाँच्नुहोस्। सही सेटिङ प्रमाणित नभएसम्म अङ्क प्रविष्टि रोकिएको छ।',
  'smss/report-settings-missing':'छानिएको कक्षा र Term का सबै सक्रिय विषयको Assessment Settings तयार छैन। School Admin ले Settings जाँचेर पूरा गर्नुहोस्। पुराना अङ्क हेर्न Historical Reference छुट्टै छान्नुहोस्।',
+ 'smss/report-reviewed-save-missing':'यस Term का सबै छानिएका विषयको नयाँ Saved Marks उपलब्ध छैन। पुराना सुरक्षित अङ्कका लागि Previous Marks छान्नुहोस्। नयाँ अङ्कका लागि Mark Entry मा सम्बन्धित विषय पूरा गरी Save गर्नुहोस्।',
  'smss/report-draft-missing':'सबै विषयको सुरक्षित Draft उपलब्ध छैन। School Admin ले Marks Entry मा पूरा कक्षाको अङ्क जाँचेर Draft Save गर्नुहोस्। पुराना अङ्क हेर्न Historical Reference छुट्टै छान्नुहोस्।',
  'smss/report-publication-missing':'सबै विषयका प्रमाणित प्रकाशित अङ्क उपलब्ध छैनन्। School Admin लाई सम्पर्क गर्नुहोस्। पुराना अङ्क हेर्न Historical Reference छुट्टै छान्नुहोस्।',
  'auth/invalid-credential':'इमेल वा पासवर्ड मिलेन।','auth/wrong-password':'इमेल वा पासवर्ड मिलेन।','auth/user-not-found':'यो खाता दर्ता भएको छैन।','auth/invalid-email':'मान्य इमेल ठेगाना राख्नुहोस्।','auth/user-disabled':'यो खाता निष्क्रिय छ।','auth/email-already-in-use':'यो इमेल पहिल्यै दर्ता छ।','auth/too-many-requests':'धेरै प्रयास भएका छन्। केही समयपछि पुनः प्रयास गर्नुहोस्।','auth/network-request-failed':'इन्टरनेट जडान जाँचेर पुनः प्रयास गर्नुहोस्।','auth/operation-not-allowed':'यो लगइन विधि सक्षम गरिएको छैन। व्यवस्थापकलाई सम्पर्क गर्नुहोस्।','permission-denied':'यो काम गर्ने अनुमति छैन। आफ्नो विद्यालयको सदस्यता र भूमिका जाँच्नुहोस्।','unavailable':'सेवा हाल उपलब्ध छैन। पुनः प्रयास गर्नुहोस्।','resource-exhausted':'सेवाको प्रयोग सीमा पुगेको छ। व्यवस्थापकलाई सम्पर्क गर्नुहोस्।','failed-precondition':'आवश्यक पूर्वसर्त पूरा भएको छैन। व्यवस्थापकलाई सम्पर्क गर्नुहोस्।','deadline-exceeded':'अनुरोधको समयसीमा सकियो। फेरि प्रयास गर्नुहोस्।','not-found':'खोजिएको विवरण भेटिएन।','already-exists':'यो विवरण पहिल्यै दर्ता छ।','unauthenticated':'पहिले लगइन गर्नुहोस्।'
@@ -56,7 +57,7 @@ export function neError(error){
  }
  if(code==='smss/report-settings-missing'&&Number.isSafeInteger(error?.missingSubjectCount)&&error.missingSubjectCount>0&&error.missingSubjectCount<=100)
   return error.missingSubjectCount+' सक्रिय विषयको Assessment Settings तयार छैन। पूर्ण Grade Ledger, GPA र Grade Sheet रोकिएको छ। School Admin ले Settings पूरा गर्नुहोस्। Historical Reference वा Settings भएका विषयको Mark Ledger छुट्टै हेर्न सकिन्छ।';
- if(['smss/report-settings-missing','smss/report-draft-missing','smss/report-publication-missing'].includes(code)&&typeof error?.missingSubjectName==='string'){
+ if(['smss/report-settings-missing','smss/report-draft-missing','smss/report-publication-missing','smss/report-reviewed-save-missing'].includes(code)&&typeof error?.missingSubjectName==='string'){
   const name=error.missingSubjectName.trim();
   if(name.length>0&&name.length<=160&&!/[\u0000-\u001f\u007f]/.test(name))
    return 'पहिलो भेटिएको अपूर्ण विषय: '+name+'। '+errors[code];

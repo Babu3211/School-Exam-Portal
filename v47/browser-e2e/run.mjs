@@ -4471,6 +4471,27 @@ try{
     assert.equal(await sheet.locator('#saveSheetJpeg').isDisabled(),true);
     assert.equal(await sheet.locator('#sheetFrame').getAttribute('srcdoc'),null);
     assert.deepEqual((await saved.get()).data(),ledger2);
+    // Synthetic live-source regression: a pending current draft must block
+    // automatic historical selection; zero current saves AND drafts may select
+    // the clearly labeled historical source, never fabricate a Grade Sheet.
+    try{
+     await sheet.locator('#term').selectOption('final');
+     await saved.delete();
+     await sheet.locator('#reportCurrentSource').click();
+     await sheet.locator('#reportErrorDetail').waitFor({state:'visible'});
+     await sheet.locator('#load:enabled').waitFor({state:'visible'});
+     assert.equal(await sheet.locator('#reportSource').inputValue(),'sparkReviewedSave');
+     assert.match(await sheet.locator('#reportErrorDetail').textContent(),/Previous Marks/);
+     assert.equal(await sheet.locator('#printSheet').isDisabled(),true);
+     await draft.delete();
+     await sheet.locator('#reportCurrentSource').click();
+     await sheet.locator('#historicalReference[aria-pressed=true]').waitFor({state:'visible'});
+     await sheet.locator('#load:enabled').waitFor({state:'visible'});
+     assert.equal(await sheet.locator('#reportSource').inputValue(),'legacy');
+     assert.equal(await sheet.locator('#printSheet').isDisabled(),true);
+     assert.equal(await sheet.locator('#sheetFrame').getAttribute('srcdoc'),null);
+     assert.equal((await db.collection(base+'/marks').get()).size,0);
+    }finally{await draft.set(stored2);await saved.set(ledger2)}
     assert.deepEqual(sheetSession.errors,[]);
     console.log('PASS native Grade Sheet: actual saved marks, student selection, Print/PDF, no technical dropdown or sample, phone paper scroll, stale selection cleared');
    }finally{await sheetSession.context.close()}
