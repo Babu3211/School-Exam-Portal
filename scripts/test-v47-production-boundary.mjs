@@ -86,6 +86,17 @@ if(process.env.GITHUB_HEAD_REF==="fix/v47-save-opt-in-main-registration-20261214
   finalIntegrationScopeSafe=reference.split(marker).length===2 && reference.replace(marker,block+marker)===readFileSync(scopeWorkflow,"utf8");
  }
 }
+// Exact #478 integration; canonical Rules remain unchanged.
+if(process.env.GITHUB_HEAD_REF==="fix/v47-teacher-save-main-integration-20261214" && changed.includes(scopeWorkflow)){
+ const git=args=>execFileSync("git",args,{encoding:"utf8"}).trimEnd();
+ const exactBase="c7249080f0fc4fe4d99992308ea71cd717bbbc8f";
+ if(git(["rev-parse",base])===exactBase){
+  const reference=execFileSync("git",["show",exactBase+":"+scopeWorkflow],{encoding:"utf8"});
+  const marker="          unexpected=changed-allowed";
+  const block="          # Exact #478 integration, no permission to activate candidate Rules.\n          if os.environ.get('GITHUB_HEAD_REF')=='fix/v47-teacher-save-main-integration-20261214':\n            reviewed=[[\".github/workflows/v47-assigned-teacher-internal-save.yml\",\"36f25efb003246d8295b014be069e0fc3ed48333\"],[\"v47/browser-e2e/run.mjs\",\"ef2088669b14a7d7ba56d1241a83a47f9833b8fa\"],[\"v47/diagnostics/activate-school-internal-save.mjs\",\"0c9d95f17f577f5b2e03520e801d4870b0e6a433\"],[\"v47/diagnostics/teacher-internal-candidate-rules.mjs\",\"3215470f79790852b7c3f9c40aba632c7f3aaa33\"],[\"v47/diagnostics/test-school-internal-save-opt-in.mjs\",\"fd7a828a0b24b9409494d115ab0a80bc5497e340\"],[\"v47/experiments/spark-reviewed-class-save/test-assigned-teacher-candidate.mjs\",\"53f8e2b11404a0c5256512c9ee651e733f488309\"],[\"v47/spark-reviewed-class-save.mjs\",\"3d4a81dfb49f5c7e637303f26d2df94d72da6e02\"],[\"v47/teacher-assigned-class-console.mjs\",\"238ee1cfcc8830cb9ddc7eeb26817552a8042870\"],[\"v47/teacher-internal-ledger-plan.mjs\",\"3c2819f645d3d276fd7c986ebe137f800359f0c7\"],[\"v47/teacher-internal-ledger-save.mjs\",\"eff23411b5120223350dd366092c503651fad713\"],[\"v47/teacher-v46-grid-workspace.mjs\",\"cedee0123de736b2c99b4ce57e497efcaddd6701\"],[\"v47/test-teacher-internal-ledger-plan.mjs\",\"41aa88b375256bda809d5964db1a703393f71417\"]]\n            expected={p[0] for p in reviewed}|{'.github/workflows/v45-final-integration-check.yml','scripts/test-v47-production-boundary.mjs'}\n            assert changed==expected, 'Unexpected Teacher Save integration scope'\n            assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='c7249080f0fc4fe4d99992308ea71cd717bbbc8f', 'Main changed: repeat review'\n            for path,blob in reviewed:\n              assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Reviewed Teacher Save file drift: '+path\n            assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=='__BOUNDARY_BLOB__', 'Teacher Save boundary drift'\n            allowed=expected\n".replace("__BOUNDARY_BLOB__",git(["rev-parse","HEAD:scripts/test-v47-production-boundary.mjs"]));
+  finalIntegrationScopeSafe=reference.split(marker).length===2 && reference.replace(marker,block+marker)===readFileSync(scopeWorkflow,"utf8");
+ }
+}
 const unexpected=changed.filter(path=>!allowed(path) && !(path==="package.json" && packageScriptsSafe) && !(path===scopeWorkflow && finalIntegrationScopeSafe));
 if(unexpected.length) {
  console.error("V47 branch modified V46 production files:",unexpected);

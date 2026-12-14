@@ -819,7 +819,7 @@ try{
    await gotInput.fill('18');await page.locator('#inspectTeacherDraft').click();
    await wait(page,()=>!document.getElementById('saveTeacherDraft').disabled);
    approveSaveReview(page);await page.locator('#saveTeacherDraft').click();
-   await wait(page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Revision 1 सुरक्षित'));
+   await wait(page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Admin review का लागि सुरक्षित भयो।'));
    assert.equal((await db.doc(teacherDraft).get()).data().revision,1);
    assert.equal(await page.locator('#saveTeacherDraft').textContent(),'Update');
    await page.locator('#loadTeacherDraft').click();
@@ -1969,7 +1969,7 @@ try{
      }
      approveSaveReview(page);
      await module.locator('#v46GridSave').click();
-     await module.locator('#v46GridStatus').filter({hasText:'Save सफल।'}).waitFor({state:'visible'});
+     await module.locator('#v46GridStatus').filter({hasText:'Admin review का लागि सुरक्षित।'}).waitFor({state:'visible'});
      const saved=(await teacherGridRef.get()).data();
      assert.equal(saved.revision,(teacherBefore.exists?teacherBefore.data().revision:0)+1);
      assert.ok(saved.entries.every(row=>row.values.got===17));
@@ -4280,7 +4280,7 @@ try{
    await t.page.locator('#teacherDraftRows input[data-component="internal"]').fill('20');
    await t.page.locator('#inspectTeacherDraft').click();await wait(t.page,()=>!document.getElementById('saveTeacherDraft').disabled);
    approveSaveReview(t.page);await t.page.locator('#saveTeacherDraft').click();
-   await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Revision 1 सुरक्षित'));
+   await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Admin review का लागि सुरक्षित भयो।'));
    const savedTeacher=(await db.doc(teacherPath).get()).data();
    assert.equal(savedTeacher.rosterCount,1);assert.deepEqual(savedTeacher.entries,[{studentId:a,isAbsent:false,values:{theory:60,internal:20},totalObtained:80}]);
    await t.page.locator('#loadTeacherDraft').click();await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Draft Revision 1 सुरक्षित'));
@@ -4426,7 +4426,7 @@ try{
     await t.page.locator('#teacherDraftRows input[data-component="got"]').fill('16');
     await t.page.locator('#inspectTeacherDraft').click();await wait(t.page,()=>!document.getElementById('saveTeacherDraft').disabled);
     approveSaveReview(t.page);await t.page.locator('#saveTeacherDraft').click();
-    await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Revision 1 सुरक्षित'));
+    await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Admin review का लागि सुरक्षित भयो।'));
     const originalTeacher=(await teacherDraft.get()).data();
     assert.equal(originalTeacher.entries[0].values.got,16);assert.equal((await teacherLedger.get()).exists,false);
     await ad.page.goto(origin+'/teacher-draft-review.html?schoolId='+sid);
