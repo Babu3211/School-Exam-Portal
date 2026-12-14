@@ -582,6 +582,26 @@ try{
    assert.equal(await review.page.locator('#reportSource').inputValue(),'configuredGradeDraft');
    await verify(review.page,'configuredGradeDraft');
    await open(review,'grade-sheet','alpha-admin',false);await verify(review.page,'configuredGradeCommitted');
+   // JPEG tests use only the emulator fixture and local generated HTML.
+   const jpgPage=review.page;
+   await jpgPage.locator('#saveSheetJpeg:enabled').waitFor({state:'visible'});
+   const singleDownload=jpgPage.waitForEvent('download',{timeout:30000});await jpgPage.locator('#saveSheetJpeg').click();const singleJpg=await singleDownload;
+   assert.match(singleJpg.suggestedFilename(),/HD\.jpg$/);const singleBytes=await readFile(await singleJpg.path());assert.equal(singleBytes.subarray(0,2).toString('hex'),'ffd8');
+   const rasterSizes=await jpgPage.evaluate(async()=>{
+    const {combineTerminalGradeSheets}=await import('/iemis-grade-sheet-print-preview.mjs');
+    const {renderGradeSheetJpeg}=await import('/grade-sheet-jpeg.mjs');
+    const html=document.getElementById('sheetFrame').srcdoc;
+    const pair=combineTerminalGradeSheets(id=>({ready:true,html:id==='first'?html:html.replace('Configured Student','Synthetic Second Student')}),['first','second'],'1st');
+    const f=document.createElement('iframe');f.style.cssText='position:absolute;left:-3000px;width:1200px;height:900px';document.body.append(f);
+    try{
+     const loaded=new Promise(resolve=>f.onload=resolve);f.srcdoc=pair.html;await loaded;
+     const cards=[...f.contentDocument.querySelectorAll('.terminal-pair>.sheet')];if(cards.length!==2||Math.abs(cards[0].getBoundingClientRect().width-cards[1].getBoundingClientRect().width)>1)throw Error('Pair not equal');
+     const result=[];for(const [doc,paired] of [[document.getElementById('sheetFrame').contentDocument,false],[f.contentDocument,true]]){const blob=await renderGradeSheetJpeg(doc,'1st',paired);const img=await createImageBitmap(blob);result.push([img.width,img.height,blob.type]);img.close()}
+     return result;
+    }finally{f.remove()}
+   });
+   assert.deepEqual(rasterSizes,[[1748,2480,'image/jpeg'],[3508,2480,'image/jpeg']]);
+   console.log('PASS A5 terminal HD JPEG and equal two-card A4 landscape JPEG dimensions; local synthetic data only');
    await open(viewer,'grade-ledger','alpha-viewer',true);
    assert.equal(await viewer.page.locator('#reportSource option[value="configuredGradeDraft"]').evaluate(o=>o.disabled),true);
    assert.equal(await viewer.page.locator('#reportSource').inputValue(),'configuredGradeCommitted');
@@ -4434,6 +4454,9 @@ try{
     assert.match(await content.textContent(),/13 \/ 20/);
     assert.match(await content.textContent(),/GPA: 2\.80/);
     assert.match(await content.textContent(),/NOT VALID FOR OFFICIAL USE/);
+    await sheet.locator('#saveSheetJpeg:enabled').waitFor({state:'visible'});
+    const jpegDownload=p.waitForEvent('download',{timeout:30000});await sheet.locator('#saveSheetJpeg').click();const jpeg=await jpegDownload;
+    assert.match(jpeg.suggestedFilename(),/HD\.jpg$/);assert.equal((await readFile(await jpeg.path())).subarray(0,2).toString('hex'),'ffd8');
     const viewport=p.viewportSize();
     try{
      for(const width of [320,375,390,430]){
@@ -4445,6 +4468,7 @@ try{
     await sheet.locator('#term').selectOption('1st');
     assert.equal(await sheet.locator('#sheetArea').isVisible(),false);
     assert.equal(await sheet.locator('#printSheet').isDisabled(),true);
+    assert.equal(await sheet.locator('#saveSheetJpeg').isDisabled(),true);
     assert.equal(await sheet.locator('#sheetFrame').getAttribute('srcdoc'),null);
     assert.deepEqual((await saved.get()).data(),ledger2);
     assert.deepEqual(sheetSession.errors,[]);
