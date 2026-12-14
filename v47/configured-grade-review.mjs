@@ -102,7 +102,7 @@ function customGpa(subjects,{annual,primary}){
  }
  return credits>0?sum/credits:null;
 }
-function customLedger(subjects,students,rows){
+function customLedger(subjects,rows){
  const e=iemisEscape;
  const head='<tr>'+['S.No.','Student Name',...subjects.map(s=>s.name),'Final GPA'].map(x=>'<th>'+e(x)+'</th>').join('')+'</tr>';
  const body=rows.map((r,i)=>'<tr><td>'+String(i+1)+'</td><td>'+e(r.studentName)+'</td>'+subjects.map(sub=>{
