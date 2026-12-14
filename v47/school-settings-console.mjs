@@ -1,5 +1,5 @@
 import {setRevisionAction} from './save-control-presentation.mjs';
-import {neError} from './nepali-feedback.mjs';
+import {neError,confirmSaveReview} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
@@ -94,6 +94,7 @@ $('saveProfile').onclick=async()=>{
   const currentSession=await verifySchoolSession({schoolId:current.schoolId,uid:current.uid,readDocument});
   if(!active()||currentSession.role!=='school_admin'||request!==epoch||actor!==current||auth.currentUser?.uid!==current.uid)
    throw new Error('School Admin permission changed');
+  if(!confirmSaveReview('School ID: '+current.schoolId+'\nविद्यालयको नाम र ठेगाना पुनः जाँच गर्नुहोस्।','Update'))return;
   const baseline=profileSignature(loadedProfile);
   const unchanged=await api.runTransaction(db,async transaction=>{
    const [schoolSnap,memberSnap,settingsSnap]=await Promise.all([
