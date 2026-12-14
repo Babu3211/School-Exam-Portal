@@ -1,5 +1,5 @@
 import {createReadyGridData} from './ready-grid-data.mjs';
-import {arrangeRegisteredPicker} from './registered-subject-picker.mjs';
+import {arrangeRegisteredPicker,reportSubjectNames} from './registered-subject-picker.mjs';
 import {setRevisionAction} from './save-control-presentation.mjs';
 import {selectedGridSubject,gridExcelSample,gridExcelCurrent,applyGridExcel,pasteGridSubject} from './v46-grid-excel.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
@@ -21,7 +21,7 @@ import {verifySchoolSession} from './verified-school-session.mjs';
 import {enforceSchoolIdle} from './school-firebase-client.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
-import {neError} from './nepali-feedback.mjs';
+import {neError,confirmSaveReview} from './nepali-feedback.mjs';
 import {loadAdminLegacyMarks,createLegacyGridStudentReader} from './assigned-legacy-marks.mjs';
 import {prepareLegacyDraftPrefill} from './legacy-draft-prefill.mjs';
 
@@ -175,10 +175,11 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    status.textContent='Mark Entry लोड हुँदैछ…';
    const {inventory,roster,scopes,skipped,historicalCount,historyReview,school}=await ready.take(gridKey(classId,examId),()=>prepareGrid(classId,examId,check));check();
    await verify(check);reviewedSchool=school;
-   // Unavailable subjects remain visible, disabled and explained by their picker labels.
-   // Do not repeat the same Settings notice above the grid.
-   missing.hidden=true;
-   if(!scopes.length){status.textContent='अङ्क राख्न Assessment Settings जाँच्नुहोस्।';return;}
+   // Only configured subjects are selectable. Keep an actionable Settings notice separate from the picker.
+   const names=inventory.unconfiguredSubjects.map(s=>s.name);
+   missing.textContent=[reportSubjectNames(names,names.length).trim(),skipped.length?'Single Subject मा खोल्नुहोस्: '+skipped.join(', ')+'।':''].filter(Boolean).join(' ');
+   missing.hidden=!missing.textContent;
+   if(!scopes.length){status.textContent='अङ्क राख्न मिल्ने विषय भेटिएन।';return;}
    const students=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{numeric:true,sensitivity:'base'})||a.id.localeCompare(b.id)).map(s=>({...s,studentNameEnglish:studentDisplayName(s)}));
    const applicable=(student,name)=>scopes.find(s=>s.name===name)?.studentIds.includes(student.id)===true;
    grid=new RegisteredSubjectGrid(body,{registered:orderV46SubjectRows(inventory.registeredSubjects,classId),missing:inventory.unconfiguredSubjects,classNo:classId,term:gridTerms[examId],examId,students,subjects:scopes.map(s=>s.name),scopes,records:[],canView:applicable,canEdit:(student,name)=>!disposed&&isCurrent()&&auth.currentUser?.uid===actor.uid&&applicable(student,name),message:s=>{status.textContent=s}});
@@ -228,14 +229,14 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  save.onclick=async()=>{
   if(busy||!grid||disposed)return;const current=grid,n=seq,classId=$('schoolClass').value,examId=$('term').value,check=scopeCheck(n,classId,examId);
   let plan;try{check();plan=grid.prepareSubject()}catch(e){status.textContent=neError(e);return}
-  if(!window.confirm(plan.scope.name+' को पूरा विषय Draft मात्र सुरक्षित गर्ने? नतिजा प्रकाशित हुँदैन।'))return;
+  if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+plan.scope.name+'\nStudents: '+plan.scope.studentIds.length+'\nDraft only. Marks are not published.',plan.scope.revision>0?'Update':'Save'))return;
   setBusy(true);current.busy=true;
   try{await verify(check);const s=plan.scope;
    const result=await saveVerifiedCompleteClassDraft({db,api,auth,actor,...s.context,drafts:plan.drafts,expectedRevision:s.revision,loadedContext:s.loadedContext,assertCurrent:check});check();
    if(result.rosterReverified!==true)throw Error('Saved revision verification incomplete; reload first');
    s.revision=result.revision;reviewStatus.textContent='';
    for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
-   status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। प्रकाशन भएको छैन।';
+   status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। प्रकाशन भएको छैन।';window.alert(result.revision>1?'Updated successfully.\nMarks are not published.':'Saved successfully.\nMarks are not published.');
   }catch(e){if(n===seq&&!disposed){clear();status.textContent='Save स्थिति पुष्टि गर्न कक्षा पुनः लोड गर्नुहोस्। '+neError(e)}}
   finally{current.busy=false;setBusy(false)}
  };
@@ -295,7 +296,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     if(!schoolSnap.exists()||!reviewedSaveReportAvailable({school:schoolSnap.data(),actor,classId:scope.context.classId,term:scope.context.examId}))throw Error('Reviewed Save not enabled for this school');
     if(!window.confirm(scope.name+' — '+confirmed.rosterCount+' विद्यार्थीको समीक्षा गरिएको अङ्क विद्यालयभित्र Admin, Teacher र Viewer लाई हेर्न मिल्ने गरी Save गर्ने? आधिकारिक नतिजा प्रकाशित हुँदैन।')){reviewStatus.textContent='विद्यालयभित्र Save रद्द भयो। निजी समीक्षा सुरक्षित छ।';return;}
     check();const result=await saveReviewedClass({...args,expectedDraftRevision:revision,expectedSaveRevision:prior?.saveRevision??0,expectedDraftSnapshot:snapshot,assertCurrent:check});check();
-    reviewStatus.textContent=scope.name+' — '+result.saved+' विद्यार्थीको समीक्षा गरिएको अङ्क Save भयो। Ledger मा हेर्न मिल्छ। आधिकारिक प्रकाशन भएको छैन।';
+    reviewStatus.textContent=scope.name+' — '+result.saved+' विद्यार्थीको समीक्षा गरिएको अङ्क Save भयो। Ledger मा हेर्न मिल्छ। आधिकारिक प्रकाशन भएको छैन।';window.alert('Saved successfully.\nMarks are not published.');
    }
   }catch(e){if(n===seq&&!disposed)reviewStatus.textContent=(internal?'समीक्षा वा Save स्थिति पुनः लोड गरी जाँच गर्नुहोस्। ':'निजी समीक्षा पुष्टि भएन; सुरक्षित Draft पुनः लोड गरी जाँच गर्नुहोस्। ')+neError(e)}
   finally{setBusy(false)}

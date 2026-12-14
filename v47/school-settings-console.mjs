@@ -1,5 +1,5 @@
 import {setRevisionAction} from './save-control-presentation.mjs';
-import {neError} from './nepali-feedback.mjs';
+import {neError,confirmSaveReview} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
@@ -94,6 +94,7 @@ $('saveProfile').onclick=async()=>{
   const currentSession=await verifySchoolSession({schoolId:current.schoolId,uid:current.uid,readDocument});
   if(!active()||currentSession.role!=='school_admin'||request!==epoch||actor!==current||auth.currentUser?.uid!==current.uid)
    throw new Error('School Admin permission changed');
+  if(!confirmSaveReview('School ID: '+current.schoolId+'\nविद्यालयको नाम र ठेगाना पुनः जाँच गर्नुहोस्।','Update')){message('Update cancelled.');return;}
   const baseline=profileSignature(loadedProfile);
   const unchanged=await api.runTransaction(db,async transaction=>{
    const [schoolSnap,memberSnap,settingsSnap]=await Promise.all([
@@ -118,7 +119,7 @@ $('saveProfile').onclick=async()=>{
   },{maxAttempts:2});
   if(!active()||request!==epoch||actor!==current||auth.currentUser?.uid!==current.uid)return;
   loadedProfile=schoolProfileView(data);setRevisionAction($('saveProfile'),1,'school profile');
-  message(unchanged?'विद्यालय विवरणमा परिवर्तन छैन। पुनः Write गरिएको छैन।':'विद्यालयको नाम र ठेगाना सुरक्षित गरियो। IEMIS ID परिवर्तन भएको छैन।');
+  message(unchanged?'विद्यालय विवरणमा परिवर्तन छैन। पुनः Write गरिएको छैन।':'विद्यालयको नाम र ठेगाना सुरक्षित गरियो। IEMIS ID परिवर्तन भएको छैन।');if(!unchanged)window.alert('Updated successfully.');
  }catch(e){if(request===epoch&&actor===current)message('विद्यालय विवरण सुरक्षित भएन: '+neError(e))}
  finally{lock(false)}
 };

@@ -68,3 +68,10 @@ export function neError(error){
 }
 const registry={'Document ID is not a valid IEMIS number':'विद्यालयको ID मान्य IEMIS नम्बर होइन','School ID does not match document ID':'विद्यालयको ID अभिलेखसँग मिलेन','IEMIS code does not match document ID':'IEMIS नम्बर अभिलेखको ID सँग मिलेन','Missing or invalid school name':'विद्यालयको नाम छुटेको वा अमान्य छ','Invalid active status':'सक्रिय अवस्था अमान्य छ','Invalid registry record':'विद्यालयको दर्ता अभिलेख अमान्य छ'};
 export const neRegistryIssue=issue=>Object.hasOwn(registry,issue)?registry[issue]:'विद्यालयको विवरण जाँच आवश्यक छ';
+
+// Explicit user review; either cancellation prevents the caller from writing.
+export function confirmSaveReview(details,action='Save',ask=message=>window.confirm(message)){
+ const verb=action==='Update'?'Update':'Save';
+ return ask('Review details (1/2)\n'+details+'\nकुनै विवरण छुटेको छ भने Cancel गर्नुहोस्।')===true &&
+  ask('Final confirmation (2/2)\n'+details+'\nAre you sure you want to '+verb.toLowerCase()+'?')===true;
+}

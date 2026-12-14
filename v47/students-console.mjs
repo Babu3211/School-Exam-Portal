@@ -5,7 +5,7 @@ import {electiveOptionsForClass,validateElectiveChoices} from './student-electiv
 import {requestPermanentDeleteReview} from './delete-review-client.mjs';
 import {setRevisionAction} from './save-control-presentation.mjs';
 import {showProtectedRecordReview,clearProtectedRecordReview} from './native-academic-presentation.mjs';
-import {neError} from './nepali-feedback.mjs';
+import {neError,confirmSaveReview} from './nepali-feedback.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,bindVerifiedModuleActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {createSchoolStore} from './firestore-adapter.mjs';
@@ -81,7 +81,7 @@ $('saveStudentEdit').onclick=async()=>{
  if(savingStudent||!editStudent||actor?.role!=='school_admin'||auth?.currentUser?.uid!==actor.uid)return;
  const original=editStudent,member=actor,sid=schoolId,epoch=loadEpoch,uid=actor.uid;
  const name=$('editName').value,rollNo=$('editRoll').value,profile=Object.fromEntries([...profileInputs].filter(([,input])=>!input.disabled).map(([key,input])=>[key,input.value]));
- if(!confirm('विद्यार्थीको छानिएको व्यक्तिगत विवरण सच्याउने हो। पुराना अङ्क, कक्षा र पहिचान परिवर्तन हुँदैनन्। अगाडि बढ्ने?'))return;
+ if(!confirmSaveReview('Student: '+name+' | Class: '+original.classId+' | Roll: '+(rollNo||'—')+'\nपुराना अङ्क, कक्षा र पहिचान परिवर्तन हुँदैनन्।','Update'))return;
  let reopenList=false;
  savingStudent=true;status('विद्यार्थी विवरण सुरक्षित हुँदैछ…');
  for(const id of ['saveStudentEdit','cancelStudentEdit','createStudent','login','logout','refresh','next','studentClassFilter'])$(id).disabled=true;
@@ -93,7 +93,7 @@ $('saveStudentEdit').onclick=async()=>{
   $('students').replaceChildren();$('count').textContent='विद्यार्थी लोड हुँदैछन्…';
   loadEpoch++;loading=false;cursor=null;records=[];const refreshed=await load(true);
   if(!active()||actor!==member||schoolId!==sid||auth?.currentUser?.uid!==uid||loadEpoch!==epoch+1)return;
-  status(refreshed===true?'विद्यार्थीको विवरण सुरक्षित भयो।':'विद्यार्थीको विवरण सुरक्षित भयो, तर सूची पुनः लोड भएन। Refresh गर्नुहोस्।');
+  status(refreshed===true?'विद्यार्थीको विवरण सुरक्षित भयो।':'विद्यार्थीको विवरण सुरक्षित भयो, तर सूची पुनः लोड भएन। Refresh गर्नुहोस्।');window.alert(refreshed===true?'Updated successfully.':'Updated successfully.\nPlease refresh the list.');
  }catch(e){if(actor===member&&schoolId===sid)status('विद्यार्थी विवरण सच्याउन सकिएन: '+neError(e))}
  finally{
   savingStudent=false;
@@ -127,6 +127,7 @@ $('createStudent').onclick=async()=>{
    electives=validateElectiveChoices(klass,electiveOptionsForClass(klass,currentRows),selected);
   }
   assertCurrent();
+  if(!confirmSaveReview('Student: '+input.name+' | Class: '+klass+' | Roll: '+(input.rollNo||'—'))){status('Save cancelled.');return;}
   const result=await createSchoolStudent({db,api,auth,actor:member,schoolId:sid,input:{...input,...electives}});
   created=true;assertCurrent();
   for(const select of electiveInputs.values())select.value='';
@@ -135,7 +136,7 @@ $('createStudent').onclick=async()=>{
   $('students').replaceChildren();$('count').textContent='विद्यार्थी लोड हुँदैछन्…';
   loadEpoch++;loading=false;cursor=null;records=[];const refreshed=await load(true);
   if(!active()||actor!==member||schoolId!==sid||auth.currentUser?.uid!==uid||loadEpoch!==epoch+1)return;
-  status(refreshed===true?'विद्यार्थी विवरण सुरक्षित भयो।':'विद्यार्थी विवरण सुरक्षित भयो, तर सूची पुनः लोड भएन। Refresh गर्नुहोस्।');
+  status(refreshed===true?'विद्यार्थी विवरण सुरक्षित भयो।':'विद्यार्थी विवरण सुरक्षित भयो, तर सूची पुनः लोड भएन। Refresh गर्नुहोस्।');window.alert(refreshed===true?'Saved successfully.':'Saved successfully.\nPlease refresh the list.');
  }catch(e){if(active()&&actor===member&&schoolId===sid)status(created?'विद्यार्थी सुरक्षित भएको छ। सूची Refresh गरी जाँच्नुहोस्।':'विद्यार्थी विवरण सुरक्षित भएन: '+neError(e))}
  finally{
   savingStudent=false;
@@ -193,12 +194,12 @@ $('previewImport').onclick=async()=>{
 importSave.onclick=async()=>{
  const plan=reviewedImport;if(!plan||savingStudent||actor?.role!=='school_admin')return;
  try{plan.check()}catch{resetImportReview();return}
- if(!confirm(plan.review.count+' नयाँ विद्यार्थी चयन गरिएको विद्यालयमा थप्ने? पुराना अभिलेख परिवर्तन हुँदैनन्।'))return;
+ if(!confirmSaveReview(plan.review.count+' नयाँ विद्यार्थी चयन गरिएको विद्यालयमा थप्ने? पुराना अभिलेख परिवर्तन हुँदैनन्।'))return;
  savingStudent=true;resetImportReview();const locked=[$('importXlsx'),$('importPaste'),$('previewImport'),...workspace.backButtons,workspace.classFilter,$('refresh'),$('next'),$('logout')],states=locked.map(el=>[el,el.disabled]);
  for(const field of locked)field.disabled=true;
  try{
   const result=await requestStudentImport({schoolId:plan.schoolId,cells:plan.cells,reviewDigest:plan.review.reviewDigest,getIdToken:()=>auth.currentUser.getIdToken(),fetchImpl:fetch,assertCurrent:plan.check});
-  plan.check();$('importSummary').textContent=result.count+' new students saved.';status('विद्यार्थी आयात सफल भयो। सूची Refresh गर्नुहोस्।');$('importPaste').value='';$('importXlsx').value='';
+  plan.check();$('importSummary').textContent=result.count+' new students saved.';status('विद्यार्थी आयात सफल भयो। सूची Refresh गर्नुहोस्।');window.alert('Saved successfully.');$('importPaste').value='';$('importXlsx').value='';
  }catch(e){if(active()&&actor===plan.member&&schoolId===plan.schoolId)status('आयातको परिणाम पुष्टि भएन। पुनः Validate गरी सूची जाँच्नुहोस्। '+neError(e))}
  finally{savingStudent=false;if(active()&&actor===plan.member&&schoolId===plan.schoolId)for(const [el,disabled] of states)el.disabled=disabled}
 };

@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';import {neError,neRegistryIssue} from './nepali-feedback.mjs';import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';import {neError,neRegistryIssue,confirmSaveReview} from './nepali-feedback.mjs';import {readFileSync} from 'node:fs';
 assert.match(neError({code:'auth/invalid-credential'}),/इमेल वा पासवर्ड/);assert.match(neError({code:'permission-denied'}),/अनुमति/);assert.doesNotMatch(neError({message:'secret technical detail'}),/secret/);assert.match(neRegistryIssue('Document ID is not a valid IEMIS number'),/मान्य IEMIS/);
 assert.match(neError(Error('School ID must be an IEMIS number string (5–20 digits)')), /५–२० अङ्क/);
 assert.match(neError(Error('Membership unavailable')), /सक्रिय सदस्यता/);
@@ -45,3 +45,10 @@ assert.doesNotMatch(neError({code:'smss/elective-roster-required',electiveCounts
 
 assert.match(neError(Error('Attendance changed; reload before updating')),/Load थिचेर हालको विवरण जाँच्नुहोस्/);
 assert.match(neError(Error('Existing attendance identity or format mismatch')),/पुरानो अभिलेख सुरक्षित छ/);
+
+// A rejected review or rejected final confirmation cannot authorize a write.
+for(const [answers,expected,calls] of [[[false],false,1],[[true,false],false,2],[[true,true],true,2]]){
+ const prompts=[];let i=0;assert.equal(confirmSaveReview('Class 3 / Nepali','Update',message=>{prompts.push(message);return answers[i++]}),expected);
+ assert.equal(prompts.length,calls);assert.match(prompts[0],/^Review details \(1\/2\)/);if(calls===2){assert.match(prompts[1],/^Final confirmation \(2\/2\)/);assert.match(prompts[1],/Class 3 \/ Nepali/);assert.match(prompts[1],/update\?/)}
+}
+console.log('PASS review and final confirmation cancellation, repeated scope and English action');
