@@ -9,8 +9,21 @@ export const loadAssignedLegacyMarks=args=>loadScopedLegacyMarks(args,'teacher')
 export const loadAdminLegacyMarks=args=>loadScopedLegacyMarks(args,'school_admin');
 // One Show Students operation only. No persistent cache, no membership,
 // assignment, exam, Settings or marks caching. A new load gets a fresh reader.
-export function createLegacyGridStudentReader({db,api,actor,schoolId,classId,term,assertCurrent}){
+export function createLegacyGridStudentReader({db,api,actor,schoolId,classId,term,assertCurrent,roster}){
  const pending=new Map();
+ // V46-style in-memory join against the fresh class roster already loaded
+ // by this operation. The roster is not persisted or reused across loads.
+ // Historical students outside the current roster still need fresh lookup.
+ if(roster!==undefined){
+  assertCurrent();
+  if(!Array.isArray(roster.students)||!Array.isArray(roster.studentIds)||roster.count!==roster.students.length||roster.count!==roster.studentIds.length||roster.count>1500||new Set(roster.studentIds).size!==roster.count)throw Error('Invalid historical grid roster');
+  const ids=new Set(roster.studentIds);
+  for(const student of roster.students){
+   if(!ids.delete(student.id)||student.schoolId!==schoolId||student.class!==classId||!/^([A-Za-z0-9_-]{1,128})$/.test(student.id))throw Error('Historical grid roster scope mismatch');
+   pending.set(student.id,Promise.resolve(Object.freeze({schoolId,studentName:String(student.nameEnglish??student.name??student.id)})));
+  }
+  if(ids.size)throw Error('Incomplete historical grid roster');
+ }
  return async ({db:currentDb,api:currentApi,actor:currentActor,schoolId:currentSchool,classId:currentClass,term:currentTerm,assertCurrent:currentCheck,studentId})=>{
   assertCurrent();
   if(currentDb!==db||currentApi!==api||currentActor!==actor||currentSchool!==schoolId||currentClass!==classId||currentTerm!==term||currentCheck!==assertCurrent||!/^([A-Za-z0-9_-]{1,128})$/.test(studentId))throw Error('Historical student reader scope changed');
