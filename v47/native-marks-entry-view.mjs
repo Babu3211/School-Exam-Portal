@@ -64,7 +64,7 @@ export function arrangeNativeMarksWorkspace(root,{settingsMode=false,admin=false
  if(settingsMode)entry.prepend($('loadClassMarks'));
  const message=$('message');message.parentElement.classList.add('marks-status-panel');work.before(message.parentElement);
  const topWarning=work.parentElement.querySelector(':scope > p.warn');
- if(topWarning){topWarning.classList.add('marks-publication-notice');topWarning.textContent=admin&&!settingsMode?'Draft Save मात्र। आधिकारिक प्रकाशन बन्द छ।':admin?'अङ्क पूर्ण विषयगत Draft मा सुरक्षित गर्न मिल्छ। आधिकारिक नतिजा प्रकाशन बन्द छ।':'हेर्न मात्र मिल्ने खाता। अङ्क परिवर्तन वा प्रकाशन गर्न मिल्दैन।';}
+ if(topWarning){topWarning.classList.add('marks-publication-notice');topWarning.textContent=admin&&!settingsMode?'नतिजा प्रकाशन बन्द छ।':admin?'अङ्क पूर्ण विषयगत Draft मा सुरक्षित गर्न मिल्छ। आधिकारिक नतिजा प्रकाशन बन्द छ।':'हेर्न मात्र मिल्ने खाता। अङ्क परिवर्तन वा प्रकाशन गर्न मिल्दैन।';}
  const intro=entry.querySelector('h3 + p');if(intro)intro.textContent='Examination Settings अनुसार सबै विद्यार्थीको अङ्क राख्नुहोस्। अपूर्ण विषय सुरक्षित हुँदैन।';
  if(admin){
   if(settingsMode){hint.after(settings);inactive.append(entry,raw,$('loadSubjects'));}
