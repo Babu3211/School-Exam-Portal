@@ -75,6 +75,17 @@ if(process.env.GITHUB_HEAD_REF==="fix/v47-login-quota-safe-20261214" && changed.
   finalIntegrationScopeSafe=reference.split(marker).length===2 && reference.replace(marker,block+marker)===readFileSync(scopeWorkflow,"utf8");
  }
 }
+// Exact one-time registration of previously reviewed opt-in tooling, not live activation.
+if(process.env.GITHUB_HEAD_REF==="fix/v47-save-opt-in-main-registration-20261214" && changed.includes(scopeWorkflow)){
+ const git=args=>execFileSync("git",args,{encoding:"utf8"}).trimEnd();
+ const exactBase="e1e60535d36e3d8b0c0e578d229235dc82fb66fd";
+ if(git(["rev-parse",base])===exactBase){
+  const reference=execFileSync("git",["show",exactBase+":"+scopeWorkflow],{encoding:"utf8"});
+  const marker="          unexpected=changed-allowed";
+  const block="          # Exact one-time registration of tested school Save opt-in; not activation permission.\n          if os.environ.get('GITHUB_HEAD_REF')=='fix/v47-save-opt-in-main-registration-20261214':\n            reviewed=[[\".github/workflows/v47-school-internal-save-opt-in.yml\",\"64e7a3a3e95a45f7d11df4f3a1886b7d051b8b1d\"],[\"v47/diagnostics/activate-school-internal-save.mjs\",\"fde0119167ac2707ecc975c64c7b1ad0e694c082\"],[\"v47/diagnostics/test-school-internal-save-opt-in.mjs\",\"92fd02460180a49988bab087c7e6e9bab1bbdccd\"]]\n            expected={p[0] for p in reviewed}|{'.github/workflows/v45-final-integration-check.yml','scripts/test-v47-production-boundary.mjs'}\n            assert changed==expected, 'Unexpected school Save registration scope'\n            assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='e1e60535d36e3d8b0c0e578d229235dc82fb66fd', 'Main changed: repeat review'\n            for path,blob in reviewed:\n              assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Reviewed school Save file drift: '+path\n            assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=='__BOUNDARY_BLOB__', 'Save registration boundary drift'\n            allowed=expected\n".replace("__BOUNDARY_BLOB__",git(["rev-parse","HEAD:scripts/test-v47-production-boundary.mjs"]));
+  finalIntegrationScopeSafe=reference.split(marker).length===2 && reference.replace(marker,block+marker)===readFileSync(scopeWorkflow,"utf8");
+ }
+}
 const unexpected=changed.filter(path=>!allowed(path) && !(path==="package.json" && packageScriptsSafe) && !(path===scopeWorkflow && finalIntegrationScopeSafe));
 if(unexpected.length) {
  console.error("V47 branch modified V46 production files:",unexpected);
