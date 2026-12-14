@@ -135,3 +135,17 @@ console.log('PASS Admin and Teacher original marks reject ambiguous absence indi
  rows=[mark];
  console.log('PASS V46-style fresh roster join: 30 students, six history loads, zero redundant individual profile reads');
 }
+
+{
+ const {readAdminGridDraftInventory}=await import('./v46-grid-workspace.mjs');
+ const {completeClassDraftId}=await import('./complete-class-draft-document.mjs');
+ let reads=0;const payload={schoolId,classId,examId:term,subjectId};const id=completeClassDraftId(payload);
+ let docs=[doc(id,payload)];
+ const fake={...api,getDocsFromServer:async q=>{reads++;assert.equal(q.path,root+'/class_mark_drafts');assert.deepEqual(q.filters,[['classId','==',classId],['examId','==',term],101]);return {docs}}};
+ const args={db:{},api:fake,schoolId,classId,examId:term,check:()=>{}};
+ assert.equal((await readAdminGridDraftInventory(args)).get(id),payload);assert.equal(reads,1);
+ docs=[doc(id,{...payload,schoolId:'99999'})];await assert.rejects(readAdminGridDraftInventory(args),/scope mismatch/);
+ docs=[doc(id,payload),doc(id,payload)];await assert.rejects(readAdminGridDraftInventory(args),/scope mismatch/);
+ docs=[];assert.equal((await readAdminGridDraftInventory(args)).size,0);
+ console.log('PASS one scoped Admin Draft inventory read; no individual Draft read during Show Students');
+}
