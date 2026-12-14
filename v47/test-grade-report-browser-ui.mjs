@@ -4,7 +4,7 @@ const get=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 const ui=get('./grade-report-console.mjs'),read=get('./verified-legacy-grade-report.mjs'),hub=get('./index.html');
 for(const name of ['grade-ledger','grade-sheet','mark-ledger','mark-entry-ledger']){
  const html=get('./'+name+'.html');
- assert.match(html,/DEVELOPMENT PREVIEW — NOT VALID FOR OFFICIAL USE/);
+ assert.match(html,/INTERNAL COPY — NOT VALID FOR OFFICIAL USE/);
  assert.match(html,/grade-report-console\.mjs/);
  for(const id of ['schoolId','email','password','login','logout','schoolClass','term','reportSource','load','cancel','gradeOutput','exportExcel','student','previewSheet','printSheet','sheetFrame'])
   assert.match(html,new RegExp('id="'+id+'"'));
@@ -41,7 +41,7 @@ assert.match(ui,/legacyGradePreviewExcel\(report,reportMode\)/);
 for(const [name,type] of [['mark-ledger','number'],['mark-entry-ledger','entry']]){
  const html=get('./'+name+'.html');
  assert.match(html,new RegExp('data-report="'+type+'"'));
- assert.match(html,/PREVIEW ONLY — NOT VALID FOR OFFICIAL USE/);
+ assert.match(html,/INTERNAL COPY — NOT VALID FOR OFFICIAL USE/);
  const links=[...hub.matchAll(new RegExp('<a[^>]+href="\\./'+name+'\\.html"','g'))];
  assert.ok(links.length>=2,'Sidebar and Quick Menu route missing: '+name);
  assert.ok(links.every(m=>m[0].includes('data-school-module')),'School authorization gate missing: '+name);
@@ -154,7 +154,7 @@ assert.match(ui,/\$\('historicalReference'\)\.onclick=\(\)=>\{[\s\S]*?if\(!actor
 for(const page of ['mark-entry-ledger.html','mark-ledger.html','grade-ledger.html','grade-sheet.html','native-grade-report-view.mjs'])assert.match(get('./'+page),/>Load Saved V46 Marks<\/button>/);
 const marks=get('./marks-entry-console.mjs');
 assert.doesNotMatch(marks,/Development preview only; mark saving is disabled/);
-assert.match(marks,/पूर्ण कक्षा जाँचपछि निजी Draft Save गर्न मिल्छ; आधिकारिक प्रकाशन बन्द छ/);
+assert.match(marks,/पूर्ण विषयका अङ्क जाँचेर Save गर्नुहोस्। आधिकारिक प्रकाशन बन्द छ/);
 
 
  // Standalone and dashboard-native review controls must stay in parity.
