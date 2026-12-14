@@ -1969,7 +1969,7 @@ try{
      }
      approveSaveReview(page);
      await module.locator('#v46GridSave').click();
-     await module.locator('#v46GridStatus').filter({hasText:'Save सफल।'}).waitFor({state:'visible'});
+     await module.locator('#v46GridStatus').filter({hasText:'Admin review का लागि सुरक्षित।'}).waitFor({state:'visible'});
      const saved=(await teacherGridRef.get()).data();
      assert.equal(saved.revision,(teacherBefore.exists?teacherBefore.data().revision:0)+1);
      assert.ok(saved.entries.every(row=>row.values.got===17));
