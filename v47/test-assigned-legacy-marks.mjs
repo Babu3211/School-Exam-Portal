@@ -149,3 +149,18 @@ console.log('PASS Admin and Teacher original marks reject ambiguous absence indi
  docs=[];assert.equal((await readAdminGridDraftInventory(args)).size,0);
  console.log('PASS one scoped Admin Draft inventory read; no individual Draft read during Show Students');
 }
+
+{
+ const {createReadyGridData}=await import('./ready-grid-data.mjs');
+ let reads=0,time=0,finish;const ready=createReadyGridData({now:()=>time,maxAge:100});
+ const pending=ready.start('school/class/term',()=>{reads++;return new Promise(resolve=>{finish=resolve})});
+ const click=ready.take('school/class/term',()=>{throw Error('Duplicate load')});
+ await Promise.resolve();finish({rows:30});assert.deepEqual(await pending,{rows:30});assert.deepEqual(await click,{rows:30});assert.equal(reads,1);
+ const prepare=()=>{reads++;return {rows:30}};
+ await ready.start('A',prepare);assert.deepEqual(await ready.take('A',prepare),{rows:30});assert.equal(reads,2);
+ await ready.take('A',prepare);assert.equal(reads,3);
+ await ready.start('A',prepare);time=101;await ready.take('A',prepare);assert.equal(reads,5);
+ await ready.start('A',prepare);ready.invalidate();await ready.take('B',prepare);assert.equal(reads,7);
+ const stale=ready.take('A',()=>new Promise(resolve=>{finish=resolve}));await Promise.resolve();ready.invalidate();finish({rows:30});await assert.rejects(stale,/scope changed/);
+ console.log('PASS V46 ready data: pending reuse, immediate prepared result, scope cancellation, expiry and fresh manual reload');
+}
