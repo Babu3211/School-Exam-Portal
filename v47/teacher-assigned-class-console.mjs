@@ -15,6 +15,7 @@ import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {teacherDisplayColumns,refreshTeacherRowFullMarks,achievementLabel} from './teacher-mark-display.mjs';
 import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 import {saveVerifiedTeacherClassDraft} from './save-verified-teacher-class-draft.mjs';
+import {prepareTeacherInternalSave,finalizeTeacherInternalSave} from './teacher-internal-ledger-save.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {verifyTeacherSubjectAssignment} from './verified-teacher-subject-assignment.mjs';
@@ -428,7 +429,7 @@ $('inspectTeacherDraft').onclick=()=>{
    expectedStudentIds:c.students.map(s=>s.id),drafts:collectTeacherDraft()});
   draftInspected=result.complete;
   $('teacherDraftStatus').textContent=result.complete?
-   'सबै '+result.rosterCount+' विद्यार्थीका अंक मिलेको छ। Teacher Draft मात्र Save गर्न मिल्छ।':
+   'सबै '+result.rosterCount+' विद्यार्थीका अंक मिलेको छ। Save गर्न तयार छ।':
    'Draft अपूर्ण छ: '+result.missing.length+' छुटेका र '+result.invalid.length+' अमान्य अंक।';
  }catch(e){draftInspected=false;$('teacherDraftStatus').textContent='Draft जाँच असफल: '+neError(e)}
  lockTeacherDraft(false);
@@ -439,23 +440,28 @@ $('saveTeacherDraft').onclick=async()=>{
  
  let drafts;
  try{drafts=collectTeacherDraft()}catch(e){$('teacherDraftStatus').textContent=neError(e);return}
- if(!confirmSaveReview('Class: '+c.classId+' | Term: '+c.examId+' | Subject: '+c.subjectId+'\nStudents: '+drafts.length+'\nDraft only. Marks are not published.',c.revision>0?'Update':'Save'))return;
  lock(true);
- $('teacherDraftStatus').textContent='सम्पूर्ण कक्षाको Teacher Draft सुरक्षित गर्न पुनः प्रमाणित हुँदैछ…';
+ $('teacherDraftStatus').textContent='सम्पूर्ण कक्षाको अङ्क पुनः प्रमाणित हुँदैछ…';
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Teacher session expired');
-  if(epoch!==request||draftEpoch!==current||actor!==selectedActor||
-   auth?.currentUser?.uid!==selectedActor.uid)throw Error('Teacher Login changed');
+  const check=()=>{if(epoch!==request||draftEpoch!==current||actor!==selectedActor||auth?.currentUser?.uid!==selectedActor.uid)throw Error('Teacher Login changed')};
+  check();
+  const scope={schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,examId:c.examId};
+  const subjectName=$('subjectId').selectedOptions[0]?.textContent??c.subjectId;
+  const internalArgs={db,api,auth,actor:selectedActor,scope,loadedContext:c.loadedContext,subjectName,check};
+  const internal=await prepareTeacherInternalSave(internalArgs);
+  if(!confirmSaveReview('Class: '+c.classId+' | Term: '+c.examId+' | Subject: '+c.subjectId+'\nStudents: '+drafts.length+'\n'+(internal?'Save marks in school-internal ledger.':'Save for Admin review only; internal Ledger Save is not enabled.'),c.revision>0?'Update':'Save'))return;
   const saved=await saveVerifiedTeacherClassDraft({db,api,auth,actor:selectedActor,
    schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,
    examId:c.examId,drafts,expectedRevision:c.revision,loadedContext:c.loadedContext});
   if(epoch!==request||draftEpoch!==current||actor!==selectedActor||
    auth?.currentUser?.uid!==selectedActor.uid)return;
   if(saved.rosterReverified!==true)throw Error('Teacher Draft verification incomplete');
-  c.revision=saved.revision;setRevisionAction($('saveTeacherDraft'),c.revision,'assigned subject draft (not published)');savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));draftInspected=false;
-  $('teacherDraftStatus').textContent=saved.rosterCount+' विद्यार्थीको Teacher Draft Revision '+
-   saved.revision+' सुरक्षित र पुनः जाँच भयो। आधिकारिक Marks/Grade अपरिवर्तित छन्।';
-  message('Save सफल।');window.alert(saved.revision>1?'Updated successfully.\nMarks are not published.':'Saved successfully.\nMarks are not published.');
+  if(internal){const ledger=await finalizeTeacherInternalSave({...internalArgs,...internal,expectedDraftRevision:saved.revision});if(ledger.schoolInternalSaved!==true)throw Error('Ledger Save not verified');}
+  check();
+  c.revision=saved.revision;setRevisionAction($('saveTeacherDraft'),c.revision,internal?'assigned subject (school internal)':'assigned subject for Admin review');savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));draftInspected=false;
+  $('teacherDraftStatus').textContent=saved.rosterCount+' विद्यार्थीको अङ्क '+(internal?'Ledger मा सुरक्षित र पुनः जाँच भयो।':'Admin review का लागि सुरक्षित भयो।');
+  message(internal?'Save सफल।':'Admin review का लागि सुरक्षित।');window.alert(internal?(saved.revision>1?'Updated successfully.':'Saved successfully.'):'Saved for Admin review. Ledger Save is not enabled for this scope.');
  }catch(e){
   if(epoch===request&&draftEpoch===current){
    const cause=e.cause??e;
