@@ -158,17 +158,17 @@ console.log('PASS V46 dashboard source order and retained V47 scope gates');
 }
 
 // Spark read reduction: initial/manual refresh remains immediate, foreground bursts are deduplicated.
-assert.equal(DASHBOARD_FOREGROUND_INTERVAL_MS,300_000);
+assert.equal(DASHBOARD_FOREGROUND_INTERVAL_MS,1_800_000);
 const sparkGate=createForegroundStatsGate();sparkGate.seed(a0);
-for(let ms=1;ms<300_000;ms+=1000)assert.equal(sparkGate.shouldRefresh({...a0,now:a0.now+ms}),false);
-assert.equal(sparkGate.shouldRefresh({...a0,now:a0.now+300_000}),true);
-assert.equal(sparkGate.shouldRefresh({...a0,now:a0.now+300_001}),false);
+for(let ms=1;ms<1_800_000;ms+=1000)assert.equal(sparkGate.shouldRefresh({...a0,now:a0.now+ms}),false);
+assert.equal(sparkGate.shouldRefresh({...a0,now:a0.now+1_800_000}),true);
+assert.equal(sparkGate.shouldRefresh({...a0,now:a0.now+1_800_001}),false);
 assert.match(src,/dashboardRefreshStats'\)\.onclick=\(\)=>\{void refreshStats\(\)\}/);
 assert.match(src,/if\(document\.hidden\|\|workspaceFrame\|\|workspaceNativeDispose\|\|!verified\|\|!auth\?\.currentUser\|\|\$\('dashboardRefreshStats'\)\.disabled\)return/);
 assert.equal((src.match(/void showRecentActivity\(\)/g)??[]).length,1);
 assert.match(src,/new IntersectionObserver/);assert.match(src,/workObserver\.observe\(\$\('schoolWorkProgress'\)\)/);
 assert.match(src,/workSession=selected;stopWorkObserver\(\)/);assert.match(src,/sessionStartedAt=null;workSession=null;stopWorkObserver\(\)/);
-console.log('PASS Spark dashboard request controls: immediate manual refresh, five-minute foreground dedupe, one activity read, near-viewport progress and observer cleanup');
+console.log('PASS Spark dashboard request controls: immediate manual refresh, thirty-minute foreground dedupe, one activity read, near-viewport progress and observer cleanup');
 
 {
  const {context}=make('school_admin');

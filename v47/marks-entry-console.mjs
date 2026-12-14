@@ -14,7 +14,7 @@ import {prepareLegacyDraftPrefill,legacyDraftPrefillStatus} from './legacy-draft
 import {sameMarkJson} from './mark-json-equality.mjs';
 import {prepareLegacySettingsEditor,prepareReviewableLegacySettingsEditor,explainLegacySettingsReview} from './preview-v46-mark-settings-migration.mjs';
 import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
-import {neError} from './nepali-feedback.mjs';
+import {neError,confirmSaveReview} from './nepali-feedback.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
 import {planClassMarksGridPaste} from './class-marks-grid-paste.mjs';
 import {buildClassMarksExcelSample} from './class-marks-excel-sample.mjs';
@@ -323,7 +323,7 @@ $('createExamSettings').onclick=async()=>{
   for(const term of additionalTerms)prepareNewSubjectExamSettings({...settings,examId:term});
   const summary=settings.components.map(c=>c.name+' / '+c.fullMarks).join('\n');
   const subjectLabel=$('subjectId').selectedOptions[0]?.textContent||subjectId;
-  if(!window.confirm('विद्यालय '+selectedSchoolId+' / कक्षा '+classId+' / विषय '+subjectLabel+' / Term '+[examId,...additionalTerms].join(', ')+' मा एउटै Settings सिर्जना गर्ने?\n'+summary+'\nपहिल्यै कुनै Settings छ भने सबै काम रोकिन्छ।'))return;
+  if(!confirmSaveReview('विद्यालय '+selectedSchoolId+' / कक्षा '+classId+' / विषय '+subjectLabel+' / Term '+[examId,...additionalTerms].join(', ')+' मा एउटै Settings सिर्जना गर्ने?\n'+summary+'\nपहिल्यै कुनै Settings छ भने सबै काम रोकिन्छ।'))return;
  }catch(error){output.textContent='सेटिङ अमान्य: '+neError(error);return}
  lock(true);
  try{
@@ -336,7 +336,7 @@ $('createExamSettings').onclick=async()=>{
   await revalidate();
   if(!selectedSubject.exists()||selectedSubject.data().schoolId!==selectedSchoolId||selectedSubject.data().class!==classId||selectedSubject.data().active!==true)throw new Error('Selected subject is no longer active in this class');
   const result=additionalTerms.length?await createNewSubjectExamSettings({db,api,actor,settings,additionalTerms}):await createNewSubjectExamSettings({db,api,actor,settings});
-  if(attempt===epoch){clearSettingsAudit();invalidateClassMarks();clearLegacyClass();$('legacyTermCoverage').textContent='';for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;output.textContent='Settings created. '+result.createdCount+' Term का सेटिङ सिर्जना भए। कक्षाको अङ्क पुनः लोड गर्नुहोस्।'}
+  if(attempt===epoch){clearSettingsAudit();invalidateClassMarks();clearLegacyClass();$('legacyTermCoverage').textContent='';for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;output.textContent='Settings created. '+result.createdCount+' Term का सेटिङ सिर्जना भए। कक्षाको अङ्क पुनः लोड गर्नुहोस्।';window.alert('Saved successfully.');}
  }catch(error){if(attempt===epoch)output.textContent='सेटिङ सिर्जना भएन: '+neError(error)}
  finally{if(attempt===epoch)lock(false)}
 };
@@ -419,7 +419,7 @@ $('createLegacyClass').onclick=async()=>{
  const rows=selectedLegacyRows();if(rows.length<1||rows.length>5)return;
  const attempt=epoch,member=actor;
  const description=rows.map(r=>r.subject+' — '+r.settings.components.map(c=>c.name+' / '+c.fullMarks).join(' | ')).join('\n');
- if(!window.confirm('विद्यालय '+schoolId+' / कक्षा '+$('schoolClass').value+' / Term '+$('term').value+' का छानिएका विषय सिर्जना गर्ने?\n'+description+'\nपुरानो Settings परिवर्तन हुँदैन।'))return;
+ if(!confirmSaveReview('विद्यालय '+schoolId+' / कक्षा '+$('schoolClass').value+' / Term '+$('term').value+' का छानिएका विषय सिर्जना गर्ने?\n'+description+'\nपुरानो Settings परिवर्तन हुँदैन।'))return;
  lock(true);
  try{
   const fresh=await readLegacyClassPreview();
@@ -433,7 +433,7 @@ $('createLegacyClass').onclick=async()=>{
    const remaining=fresh.map(row=>created.has(row.subjectId)?{...row,status:'Existing — protected',settings:null,source:'Settings created'}:row);
    clearSettingsAudit();invalidateClassMarks();clearLegacySettingsEditor();
    renderLegacyClassRows(remaining);
-   $('legacyClassStatus').textContent=result.createdCount+' विषयका Settings सिर्जना भए। '+remaining.filter(r=>r.status==='Ready').length+' विषय समीक्षा र सिर्जनाका लागि बाँकी छन्। अर्को Save अघि पुनः जाँच हुनेछ।';
+   $('legacyClassStatus').textContent=result.createdCount+' विषयका Settings सिर्जना भए। '+remaining.filter(r=>r.status==='Ready').length+' विषय समीक्षा र सिर्जनाका लागि बाँकी छन्। अर्को Save अघि पुनः जाँच हुनेछ।';window.alert('Saved successfully.');
   }
  }catch(e){if(attempt===epoch){clearLegacyClass();$('legacyClassStatus').textContent='सेटिङ सिर्जना भएन। पुनः समीक्षा गर्नुहोस्: '+neError(e)}}
  finally{if(attempt===epoch)lock(false)}
@@ -756,9 +756,10 @@ $('saveClassDraft').onclick=async()=>{
        selectedTerm=classMarkContext.term,expectedRevision=classDraftRevision;
  if($('schoolClass').value!==selectedClass||$('subjectId').value!==selectedSubject||
     $('term').value!==selectedTerm)return;
- if(!window.confirm('यो कक्षाका सबै विद्यार्थीको अंक DRAFT मा मात्र सुरक्षित गर्ने हो। आधिकारिक नतिजा प्रकाशन हुँदैन। अगाडि बढ्ने?'))return;
+ 
  let entries;
  try{entries=collectClassMarkEntries()}catch(e){$('classDraftStatus').textContent='Draft Save रोकियो: '+neError(e);return}
+ if(!confirmSaveReview('Class: '+selectedClass+' | Term: '+selectedTerm+' | Subject: '+($('subjectId').selectedOptions[0]?.textContent??selectedSubject)+'\nStudents: '+entries.length+'\nDraft only. Marks are not published.',expectedRevision>0?'Update':'Save'))return;
  lock(true);$('classDraftStatus').textContent='पूरा कक्षाको Draft सुरक्षित गर्न पुनः जाँच भइरहेको छ…';
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login निष्क्रियताका कारण समाप्त भयो');
@@ -774,10 +775,9 @@ $('saveClassDraft').onclick=async()=>{
   classDraftRevision=saved.revision;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject draft (not published)');savedFormSnapshot=marksInputSnapshot($('classMarkRows'));reviewPackage=null;$('privateClassReviewStatus').textContent='नयाँ Revision सुरक्षित भएको छ। आवश्यक भए नयाँ समीक्षा गर्नुहोस्।';
   $('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;
   $('saveClassDraft').disabled=true;
-  $('classDraftStatus').textContent=saved.rosterCount+' विद्यार्थीको पूरा-कक्षा Draft Revision '+saved.revision+
-    ' सुरक्षित भयो। आधिकारिक Marks/Grade मा केही Save वा Publish गरिएको छैन।';
+  $('classDraftStatus').textContent=saved.rosterCount+' विद्यार्थी · Save सफल। प्रकाशन भएको छैन।';window.alert(saved.revision>1?'Updated successfully.\nMarks are not published.':'Saved successfully.\nMarks are not published.');
   if(classMarkContext?.loadedContext?.electiveStudentIds)$('privateClassReviewStatus').textContent='ऐच्छिक विषयको निजी Draft सुरक्षित छ। निजी समीक्षा गर्न मिल्छ; आधिकारिक प्रकाशन बन्द छ।';
-  status('Draft Save सफल। यो आधिकारिक नतिजा होइन; फेरि सम्पादन गर्न सबै अंक पुनः जाँच्नुहोस्।');
+  status('');
  }catch(error){
   if(attempt===epoch&&request===rosterRequest&&actor===selectedActor){
    reviewPackage=null;$('saveClassDraft').disabled=true;

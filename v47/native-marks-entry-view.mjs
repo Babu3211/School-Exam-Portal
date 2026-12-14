@@ -1,3 +1,4 @@
+import {compactMarkGridStyle} from './compact-mark-grid-style.mjs';
 import {examScreen} from './v46-exam-screen.mjs';
 import {mayLeaveMarksWorkspace} from './marks-workspace-leave-guard.mjs';
 import {mountV46GridWorkspace} from './v46-grid-workspace.mjs';
@@ -63,7 +64,7 @@ export function arrangeNativeMarksWorkspace(root,{settingsMode=false,admin=false
  if(settingsMode)entry.prepend($('loadClassMarks'));
  const message=$('message');message.parentElement.classList.add('marks-status-panel');work.before(message.parentElement);
  const topWarning=work.parentElement.querySelector(':scope > p.warn');
- if(topWarning){topWarning.classList.add('marks-publication-notice');topWarning.textContent=admin&&!settingsMode?'Draft Save मात्र। आधिकारिक प्रकाशन बन्द छ।':admin?'अङ्क पूर्ण विषयगत Draft मा सुरक्षित गर्न मिल्छ। आधिकारिक नतिजा प्रकाशन बन्द छ।':'हेर्न मात्र मिल्ने खाता। अङ्क परिवर्तन वा प्रकाशन गर्न मिल्दैन।';}
+ if(topWarning){topWarning.classList.add('marks-publication-notice');topWarning.textContent=admin&&!settingsMode?'नतिजा प्रकाशन बन्द छ।':admin?'अङ्क पूर्ण विषयगत Draft मा सुरक्षित गर्न मिल्छ। आधिकारिक नतिजा प्रकाशन बन्द छ।':'हेर्न मात्र मिल्ने खाता। अङ्क परिवर्तन वा प्रकाशन गर्न मिल्दैन।';}
  const intro=entry.querySelector('h3 + p');if(intro)intro.textContent='Examination Settings अनुसार सबै विद्यार्थीको अङ्क राख्नुहोस्। अपूर्ण विषय सुरक्षित हुँदैन।';
  if(admin){
   if(settingsMode){hint.after(settings);inactive.append(entry,raw,$('loadSubjects'));}
@@ -94,7 +95,7 @@ function arrangeNativeEntryMode(root){
   all.disabled=!eligible;
   const useGrid=eligible&&gridPreferred;
   all.setAttribute('aria-pressed',String(useGrid));one.setAttribute('aria-pressed',String(!useGrid));
-  grid.hidden=!useGrid;single.hidden=useGrid;subject.hidden=useGrid;actions.hidden=useGrid;
+  grid.hidden=!useGrid;single.hidden=useGrid;subject.hidden=useGrid;actions.hidden=useGrid;$('subjectScopeNotice').hidden=useGrid;
  };
  const change=()=>show();
  const selectAll=()=>{if(!all.disabled){gridPreferred=true;show();}};
@@ -103,7 +104,7 @@ function arrangeNativeEntryMode(root){
  for(const id of ['schoolClass','term'])$(id).addEventListener('change',change);
  // The dashboard already supplies the page title; retain the inner headings for assistive technology.
  $('work').classList.add('compact-marks-workspace');
- const title=grid.querySelector('h3');if(title){title.textContent='Student Marks — Marks Entry';title.classList.add('marks-panel-title');}
+ const title=grid.querySelector('h3');if(title){title.textContent='Mark Entry';title.classList.add('marks-panel-title','marks-visually-hidden');}
  grid.classList.add('compact-marks-grid');
  const intro=title?.nextElementSibling;if(intro?.tagName==='P'){intro.textContent='एक पटकमा एउटा पूरा विषयको Draft सुरक्षित गर्नुहोस्।';intro.classList.add('marks-visually-hidden');}
  if(title)mode.before(title);
@@ -112,7 +113,7 @@ function arrangeNativeEntryMode(root){
  const excelRow=$('v46GridSample').parentElement;
  excelRow.classList.add('marks-grid-tools');
  const importInput=$('v46GridFile'),importLabel=importInput.closest('label');importLabel.classList.add('marks-grid-import');importInput.setAttribute('aria-label','Import Excel');
- const load=$('v46GridLoad'),search=$('v46GridSearch').closest('label');
+ const load=$('v46GridLoad'),search=$('v46GridSearch').closest('label');search.firstChild.textContent='Search ';
  excelRow.prepend(load);excelRow.after(search);search.classList.add('marks-student-search');
  $('v46GridSearch').placeholder='Name or roll number';
  const footer=doc.createElement('div');footer.className='marks-actions marks-grid-footer';
@@ -122,7 +123,7 @@ function arrangeNativeEntryMode(root){
  $('v46GridLoad').textContent='Show Students';
  const excel=$('v46GridSample').parentElement;
  excel.classList.add('marks-excel');
- $('v46GridSample').textContent='Sample Download';
+ $('v46GridSample').textContent='Sample Excel';
  $('v46GridExport').textContent='Export Excel';
  $('v46GridSave').textContent='Save';$('v46GridSave').title='Save one complete subject draft (not published)';
  show();
@@ -194,7 +195,7 @@ export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate
   .compact-saved-drafts{padding:7px 8px!important}
  }
  }`;
- if(!settingsMode&&member.role==='school_admin'){main.classList.add('v46-exam');style.textContent+=examScreen;}
+ if(!settingsMode&&member.role==='school_admin'){main.classList.add('v46-exam');style.textContent+=examScreen+compactMarkGridStyle;}
  let disposed=false,dispose=null,entryController=null,gridController=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{

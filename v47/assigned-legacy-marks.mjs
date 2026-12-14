@@ -7,7 +7,35 @@ import {resolveScopedReportExam} from './scoped-legacy-report-exam.mjs';
 import {legacySettingsSubjectKey} from './preview-v46-mark-settings-migration.mjs';
 export const loadAssignedLegacyMarks=args=>loadScopedLegacyMarks(args,'teacher');
 export const loadAdminLegacyMarks=args=>loadScopedLegacyMarks(args,'school_admin');
-async function loadScopedLegacyMarks({db,api,actor,schoolId,classId,subjectId,term,assertCurrent},requiredRole){
+// One Show Students operation only. No persistent cache, no membership,
+// assignment, exam, Settings or marks caching. A new load gets a fresh reader.
+export function createLegacyGridStudentReader({db,api,actor,schoolId,classId,term,assertCurrent,roster}){
+ const pending=new Map();
+ // V46-style in-memory join against the fresh class roster already loaded
+ // by this operation. The roster is not persisted or reused across loads.
+ // Historical students outside the current roster still need fresh lookup.
+ if(roster!==undefined){
+  assertCurrent();
+  if(!Array.isArray(roster.students)||!Array.isArray(roster.studentIds)||roster.count!==roster.students.length||roster.count!==roster.studentIds.length||roster.count>1500||new Set(roster.studentIds).size!==roster.count)throw Error('Invalid historical grid roster');
+  const ids=new Set(roster.studentIds);
+  for(const student of roster.students){
+   if(!ids.delete(student.id)||student.schoolId!==schoolId||student.class!==classId||!/^([A-Za-z0-9_-]{1,128})$/.test(student.id))throw Error('Historical grid roster scope mismatch');
+   pending.set(student.id,Promise.resolve(Object.freeze({schoolId,studentName:String(student.nameEnglish??student.name??student.id)})));
+  }
+  if(ids.size)throw Error('Incomplete historical grid roster');
+ }
+ return async ({db:currentDb,api:currentApi,actor:currentActor,schoolId:currentSchool,classId:currentClass,term:currentTerm,assertCurrent:currentCheck,studentId})=>{
+  assertCurrent();
+  if(currentDb!==db||currentApi!==api||currentActor!==actor||currentSchool!==schoolId||currentClass!==classId||currentTerm!==term||currentCheck!==assertCurrent||!/^([A-Za-z0-9_-]{1,128})$/.test(studentId))throw Error('Historical student reader scope changed');
+  if(!pending.has(studentId)){
+   if(pending.size>=3000)throw Error('Historical student reader limit exceeded');
+   const promise=(async()=>{assertCurrent();const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'students',studentId));assertCurrent();const student=snap.exists()?snap.data():null;if(!student||student.schoolId!==schoolId)throw Error('Original student identity unavailable');return Object.freeze({schoolId,studentName:String(student.nameEnglish??student.name??studentId)})})();
+   pending.set(studentId,promise);
+  }
+  const result=await pending.get(studentId);assertCurrent();return result;
+ };
+}
+async function loadScopedLegacyMarks({db,api,actor,schoolId,classId,subjectId,term,assertCurrent,studentReader},requiredRole){
  if(!['1st','2nd','3rd','final'].includes(term)||!/^(?:[1-9]|10)$/.test(classId)||typeof assertCurrent!=='function')throw Error('Verified class and term required');
  const uid=actor?.uid;
  const check=()=>{assertCurrent();if(actor?.uid!==uid||actor?.role!==requiredRole||actor?.schoolId!==schoolId||actor?.active!==true)throw Error('Teacher session changed')};
@@ -43,7 +71,7 @@ async function loadScopedLegacyMarks({db,api,actor,schoolId,classId,subjectId,te
   const ids=new Set();
   // Preserve all fresh reads and exact row order. Bound independent Admin
   // student lookups to eight at a time; keep teacher duty path unchanged.
-  const width=requiredRole==='school_admin'?8:1;
+  const width=requiredRole==='school_admin'||studentReader?8:1;
   for(let offset=0;offset<list.length;offset+=width){
    check();
    const batch=await Promise.all(list.slice(offset,offset+width).map(async r=>{
@@ -53,9 +81,10 @@ async function loadScopedLegacyMarks({db,api,actor,schoolId,classId,subjectId,te
     if(typeof s?.name!=='string'||!s.name.trim()||typeof s.fullMarks!=='number'||!Number.isFinite(s.fullMarks)||s.fullMarks<0||s.obtained!==null&&(typeof s.obtained!=='number'||!Number.isFinite(s.obtained)||s.obtained<0||s.obtained>s.fullMarks))throw Error('Invalid original score component');
     return Object.freeze({name:s.name,fullMarks:s.fullMarks,obtained:s.obtained});
    });
-   const student=await readDocument('schools/'+schoolId+'/students/'+r.studentId);
+   const student=studentReader?await studentReader({db,api,actor,schoolId,classId,term,assertCurrent,studentId:r.studentId}):await readDocument('schools/'+schoolId+'/students/'+r.studentId);
+   check();
    if(!student||student.schoolId!==schoolId)throw Error('Original student identity unavailable');
-   return Object.freeze({id:r.id,examId,academicYear:r.academicYear??null,studentId:r.studentId,studentName:String(student.nameEnglish??student.name??r.studentId),isAbsent:r.isAbsent,scores:Object.freeze(scores),totalObtained:r.totalObtained??null,totalFullMarks:r.totalFullMarks??null});
+   return Object.freeze({id:r.id,examId,academicYear:r.academicYear??null,studentId:r.studentId,studentName:String(student.studentName??student.nameEnglish??student.name??r.studentId),isAbsent:r.isAbsent,scores:Object.freeze(scores),totalObtained:r.totalObtained??null,totalFullMarks:r.totalFullMarks??null});
    }));
    check();rows.push(...batch);
   }

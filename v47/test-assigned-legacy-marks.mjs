@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {loadAssignedLegacyMarks,loadAdminLegacyMarks} from './assigned-legacy-marks.mjs';
+import {loadAssignedLegacyMarks,loadAdminLegacyMarks,createLegacyGridStudentReader} from './assigned-legacy-marks.mjs';
 const schoolId='300160003',uid='teacher1',classId='9',subjectId='math',term='1st',root='schools/'+schoolId,actor={schoolId,uid,role:'teacher',active:true};
 const mark={schoolId,class:'9',term,termKey:'first',academicYear:'2083',subjectId,subject:'Mathematics',examId:'exam1',studentId:'s1',isAbsent:false,scores:[{name:'Participation',fullMarks:3,obtained:0},{name:'Practical/Project',fullMarks:16,obtained:15}],totalObtained:15,totalFullMarks:19};
 let active=true,role='teacher',rows=[mark],stale=false;
@@ -97,4 +97,70 @@ console.log('PASS Admin and Teacher original marks reject ambiguous absence indi
  while(inFlight)await new Promise(resolve=>setTimeout(resolve,1));
  stale=false;rows=[mark];
  console.log('PASS bounded Admin history reads: 17 fresh reads, max 8 concurrent, exact order and values, Teacher sequential, foreign and stale scope denied');
+}
+
+// Six synthetic subjects' equivalent repeated history reads: each student is
+// fetched once per Show Students operation; role checks and marks queries remain.
+{
+ role='school_admin';active=true;stale=false;rows=[mark];
+ let studentReads=0,markReads=0,memberReads=0;
+ const countedApi={...api,getDocFromServer:async p=>{if(p===root+'/students/s1')studentReads++;if(p===root+'/members/'+uid)memberReads++;return api.getDocFromServer(p)},getDocsFromServer:async q=>{markReads++;return api.getDocsFromServer(q)}};
+ const scope={...adminArgs,api:countedApi};
+ const studentReader=createLegacyGridStudentReader(scope);
+ const results=await Promise.all(Array.from({length:6},()=>loadAdminLegacyMarks({...scope,studentReader})));
+ assert.equal(studentReads,1);assert.equal(markReads,6);assert.ok(memberReads>=12);
+ assert.ok(results.every(x=>x.rows[0].studentName==='Synthetic Student'&&x.rows[0].totalObtained===15));
+ await loadAdminLegacyMarks({...scope,studentReader:createLegacyGridStudentReader(scope)});assert.equal(studentReads,2);
+ await assert.rejects(studentReader({...scope,schoolId:'99999',studentId:'s1'}),/scope changed/);
+ role='viewer';await assert.rejects(loadAdminLegacyMarks({...scope,studentReader}),/role changed/);
+ role='school_admin';stale=true;await assert.rejects(studentReader({...scope,studentId:'s1'}),/Stale/);stale=false;
+ console.log('PASS one-operation student identity reuse: six repeated history loads one student read, fresh role/marks reads, new load fresh, stale and foreign scopes blocked');
+}
+
+// V46-style join: 30 already loaded roster students need zero individual
+// profile reads for six historical subjects, including a new operation.
+{
+ role='school_admin';active=true;stale=false;
+ const students=Array.from({length:30},(_,i)=>({id:'s'+(i+1),schoolId,class:classId,name:'Verified '+(i+1)}));
+ rows=students.map(s=>({...mark,studentId:s.id}));
+ const roster={students,studentIds:students.map(s=>s.id),count:students.length};
+ let profileReads=0;
+ const countedApi={...api,getDocFromServer:async p=>{if(p.startsWith(root+'/students/')){profileReads++;throw Error('Unexpected redundant student read');}return api.getDocFromServer(p)}};
+ const scope={...adminArgs,api:countedApi};
+ const studentReader=createLegacyGridStudentReader({...scope,roster});
+ const results=await Promise.all(Array.from({length:6},()=>loadAdminLegacyMarks({...scope,studentReader})));
+ assert.equal(profileReads,0);assert.ok(results.every(r=>r.rows.length===30&&r.rows[29].studentName==='Verified 30'));
+ assert.throws(()=>createLegacyGridStudentReader({...scope,roster:{...roster,students:[{...students[0],schoolId:'99999'},...students.slice(1)]}}),/scope mismatch/);
+ assert.throws(()=>createLegacyGridStudentReader({...scope,roster:{...roster,studentIds:roster.studentIds.slice(1)}}),/Invalid/);
+ rows=[mark];
+ console.log('PASS V46-style fresh roster join: 30 students, six history loads, zero redundant individual profile reads');
+}
+
+{
+ const {readAdminGridDraftInventory}=await import('./v46-grid-workspace.mjs');
+ const {completeClassDraftId}=await import('./complete-class-draft-document.mjs');
+ let reads=0;const payload={schoolId,classId,examId:term,subjectId};const id=completeClassDraftId(payload);
+ let docs=[doc(id,payload)];
+ const fake={...api,getDocsFromServer:async q=>{reads++;assert.equal(q.path,root+'/class_mark_drafts');assert.deepEqual(q.filters,[['classId','==',classId],['examId','==',term],101]);return {docs}}};
+ const args={db:{},api:fake,schoolId,classId,examId:term,check:()=>{}};
+ assert.equal((await readAdminGridDraftInventory(args)).get(id),payload);assert.equal(reads,1);
+ docs=[doc(id,{...payload,schoolId:'99999'})];await assert.rejects(readAdminGridDraftInventory(args),/scope mismatch/);
+ docs=[doc(id,payload),doc(id,payload)];await assert.rejects(readAdminGridDraftInventory(args),/scope mismatch/);
+ docs=[];assert.equal((await readAdminGridDraftInventory(args)).size,0);
+ console.log('PASS one scoped Admin Draft inventory read; no individual Draft read during Show Students');
+}
+
+{
+ const {createReadyGridData}=await import('./ready-grid-data.mjs');
+ let reads=0,time=0,finish;const ready=createReadyGridData({now:()=>time,maxAge:100});
+ const pending=ready.start('school/class/term',()=>{reads++;return new Promise(resolve=>{finish=resolve})});
+ const click=ready.take('school/class/term',()=>{throw Error('Duplicate load')});
+ await Promise.resolve();finish({rows:30});assert.deepEqual(await pending,{rows:30});assert.deepEqual(await click,{rows:30});assert.equal(reads,1);
+ const prepare=()=>{reads++;return {rows:30}};
+ await ready.start('A',prepare);assert.deepEqual(await ready.take('A',prepare),{rows:30});assert.equal(reads,2);
+ await ready.take('A',prepare);assert.equal(reads,3);
+ await ready.start('A',prepare);time=101;await ready.take('A',prepare);assert.equal(reads,5);
+ await ready.start('A',prepare);ready.invalidate();await ready.take('B',prepare);assert.equal(reads,7);
+ const stale=ready.take('A',()=>new Promise(resolve=>{finish=resolve}));await Promise.resolve();ready.invalidate();finish({rows:30});await assert.rejects(stale,/scope changed/);
+ console.log('PASS V46 ready data: pending reuse, immediate prepared result, scope cancellation, expiry and fresh manual reload');
 }

@@ -14,11 +14,6 @@ export function arrangeRegisteredPicker(picker,registered,scopes,missing){
    const control=controls[index];
    if(control.dataset.gridSubject!==String(index)||subject.name!==scopes[index].name||pending.has(subject.id))throw Error('Subject picker identity mismatch');
    items.push(control.closest('label'));
-  }else{
-   const item=picker.ownerDocument.createElement('span');
-   item.className='grid-subject-unavailable';
-   item.textContent=subject.name+' · '+(pending.has(subject.id)?'पूर्णाङ्क सेटिङ बाँकी':'छुट्टै विषय फाराम जाँच्नुहोस्');
-   items.push(item);
   }
  }
  if([...active.keys(),...pending].some(id=>!seen.has(id)))throw Error('Unregistered subject');

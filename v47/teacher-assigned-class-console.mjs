@@ -7,7 +7,7 @@ import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
 import {buildClassMarksExcelSample} from './class-marks-excel-sample.mjs';
 import {prepareLegacyDraftPrefill,legacyDraftPrefillStatus} from './legacy-draft-prefill.mjs';
 import {loadAssignedLegacyMarks} from './assigned-legacy-marks.mjs';
-import {neError} from './nepali-feedback.mjs';
+import {neError,confirmSaveReview} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
 import {discoverVerifiedSubjectExamSettings} from './discover-subject-exam-settings.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
@@ -436,9 +436,10 @@ $('inspectTeacherDraft').onclick=()=>{
 $('saveTeacherDraft').onclick=async()=>{
  if(busy||!draftContext||!draftInspected||draftRecoveryRequired||actor?.role!=='teacher')return;
  const c=draftContext,request=epoch,current=draftEpoch,selectedActor=actor;
- if(!confirm('यो कक्षाका सबै विद्यार्थीको अंक Teacher DRAFT मा मात्र Save गर्ने हो। आधिकारिक नतिजा प्रकाशित हुँदैन। अगाडि बढ्ने?'))return;
+ 
  let drafts;
  try{drafts=collectTeacherDraft()}catch(e){$('teacherDraftStatus').textContent=neError(e);return}
+ if(!confirmSaveReview('Class: '+c.classId+' | Term: '+c.examId+' | Subject: '+c.subjectId+'\nStudents: '+drafts.length+'\nDraft only. Marks are not published.',c.revision>0?'Update':'Save'))return;
  lock(true);
  $('teacherDraftStatus').textContent='सम्पूर्ण कक्षाको Teacher Draft सुरक्षित गर्न पुनः प्रमाणित हुँदैछ…';
  try{
@@ -454,7 +455,7 @@ $('saveTeacherDraft').onclick=async()=>{
   c.revision=saved.revision;setRevisionAction($('saveTeacherDraft'),c.revision,'assigned subject draft (not published)');savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));draftInspected=false;
   $('teacherDraftStatus').textContent=saved.rosterCount+' विद्यार्थीको Teacher Draft Revision '+
    saved.revision+' सुरक्षित र पुनः जाँच भयो। आधिकारिक Marks/Grade अपरिवर्तित छन्।';
-  message('Teacher Draft सुरक्षित भयो। फेरि Save गर्नुअघि अंक पुनः Validate गर्नुहोस्।');
+  message('Save सफल।');window.alert(saved.revision>1?'Updated successfully.\nMarks are not published.':'Saved successfully.\nMarks are not published.');
  }catch(e){
   if(epoch===request&&draftEpoch===current){
    const cause=e.cause??e;

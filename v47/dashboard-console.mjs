@@ -496,7 +496,8 @@ function lock(){
  $('dashboardRole').textContent=signedIn?roleLabel:'';
  $('dashboardBuild').textContent=signedIn?$('portalBuild').textContent.replace(/^Build\s*/i,'· '):'';
  for(const tile of document.querySelectorAll('.quick-action[href="./marks-entry.html"]')){const state=tile.querySelector('.tile-state');if(state)state.textContent=verified?.role==='teacher'?'Assigned Class / Draft':verified?.role==='viewer'?'Read-only':'Class Draft / Review';tile.setAttribute('aria-label',verified?.role==='teacher'?'Marks Entry (Assigned Class Draft)':verified?.role==='viewer'?'Marks Entry (Read-only)':'Marks Entry (Class Draft / Review)');}
- $('sidebarMarksEntry').textContent=verified?.role==='teacher'?'Marks Entry — Assigned Class':verified?.role==='viewer'?'Marks Entry — Read-only':'Marks Entry';
+ $('sidebarMarksEntry').textContent='Marks Entry';
+ $('sidebarMarksEntry').title=verified?.role==='teacher'?'Assigned classes and subjects':verified?.role==='viewer'?'Read-only':'School marks';
  const displayName=auth?.currentUser?.uid===verified?.uid&&typeof auth?.currentUser?.displayName==='string'?auth.currentUser.displayName.trim().slice(0,100):'';
  $('dashboardGreeting').textContent=signedIn?'नमस्ते '+(displayName||roleLabel)+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।':'';
  $('dashboardWelcome').textContent='Welcome to Exam Management Portal';
@@ -518,7 +519,11 @@ function lock(){
  // This avoids unnecessary layout/accessibility updates during teacher navigation.
  for(const link of document.querySelectorAll('[data-school-module]')){
   const allowed=!!verified&&modulePermitted(verified,link)&&!link.hasAttribute('data-post-release');
-  const hidden=link.hasAttribute('data-post-release')||(verified?.role==='teacher'&&!allowed);
+  const sidebar=link.closest('#schoolModuleNavigation');
+  // Hide role-inapplicable sidebar links, not permitted routes. Teacher has one
+  // Marks Entry menu; the existing general link routes to assigned-class entry.
+  const duplicateTeacher=!!sidebar&&link.getAttribute('href')==='./teacher-assigned-class.html'&&verified?.role==='teacher'&&modulePermitted(verified,$('sidebarMarksEntry'));
+  const hidden=link.hasAttribute('data-post-release')||(!!verified&&!!sidebar&&!allowed&&!link.closest('#salaryMenu,#accountingMenu'))||(verified?.role==='teacher'&&!allowed)||duplicateTeacher;
   if(link.hidden!==hidden)link.hidden=hidden;
   if(link.getAttribute('aria-disabled')!==String(!allowed))link.setAttribute('aria-disabled',String(!allowed));
   if(link.tabIndex!==(allowed?0:-1))link.tabIndex=allowed?0:-1;
@@ -529,7 +534,7 @@ function lock(){
  for(const link of document.querySelectorAll('#verifiedSidebar a[href="./admin.html"],#verifiedDashboard a[href="./admin.html"],.quick-action:not(a)'))link.hidden=restricted;
  for(const group of document.querySelectorAll('#verifiedSidebar details,.extra-modules,.dashboard-report-panel')){
   const links=[...group.querySelectorAll('[data-school-module]')];
-  if(links.length){const hidden=restricted&&!links.some(link=>!link.hidden);if(group.hidden!==hidden)group.hidden=hidden;}
+  if(links.length){const hidden=(restricted||!!verified&&group.matches('#verifiedSidebar details')&&!group.closest('#salaryMenu,#accountingMenu'))&&!links.some(link=>!link.hidden)&&!group.querySelector('a:not([data-school-module]):not([hidden])');if(group.hidden!==hidden)group.hidden=hidden;}
  }
  $('schoolIdentity').textContent=verified?verified.name+' · '+verified.schoolId+' · '+verified.role:'विद्यालय प्रमाणित भएको छैन।';$('schoolAccessMode').textContent=!verified?'विद्यालयका सुविधा हेर्न पहिले लगइन गर्नुहोस्।':verified.role==='viewer'?'Viewer — पढ्न र रिपोर्ट हेर्न मात्र मिल्छ। Add, Edit, Delete वा Save अनुमति छैन।':verified.role==='teacher'?'Teacher — तोकिएको कक्षा र विषयमा मात्र अनुमति अनुसार काम गर्न मिल्छ।':'School Admin — विद्यालयको व्यवस्थापन गर्न मिल्छ; प्रत्येक Module ले अनुमति पुनः जाँच्छ।';$('dashboardLogout').disabled=!verified;$('dashboardRefreshStats').disabled=!verified;$('schoolMapSection').hidden=!verified;$('schoolMapLoad').disabled=!verified?.map;$('schoolMapMessage').textContent=!verified?'विद्यालय प्रमाणित गरेपछि नक्सा हेर्नुहोस्।':verified.map?'नक्सा खोल्न बटन थिच्नुहोस्। देखाइएको स्थान खोज परिणाम हो, प्रमाणित GPS होइन।':'School Settings मा विद्यालयको ठेगाना राखेपछि Satellite Map उपलब्ध हुन्छ।'}
 const DASHBOARD_METRICS=Object.freeze(['students','staff','subjects','exams','members','activeMembers']);
@@ -839,7 +844,7 @@ async function expireIdle(){
 setInterval(()=>{void expireIdle()},30*1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void expireIdle()});
 // No recurring aggregate polling: a verified tab rechecks after returning from
-// another tab/window, at most once per five minutes, preserving Firebase Spark quota.
+// another tab/window, at most once per thirty minutes, preserving Firebase Spark quota.
 async function refreshOnForeground(){
  if(document.hidden||workspaceFrame||workspaceNativeDispose||!verified||!auth?.currentUser||$('dashboardRefreshStats').disabled)return;
  const selected=verified;
