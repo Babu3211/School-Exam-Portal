@@ -1,0 +1,103 @@
+name: V47 missing term Settings review and exact create-only batch
+on:
+  pull_request:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/diagnostics/*missing-term-settings-batch.mjs'
+      - '.github/workflows/v47-bulk-missing-term-settings.yml'
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/diagnostics/*missing-term-settings-batch.mjs'
+      - '.github/workflows/v47-bulk-missing-term-settings.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [review, create]
+        default: review
+        required: true
+      term:
+        type: choice
+        options: ['2nd', final]
+        default: '2nd'
+        required: true
+      digest:
+        description: Exact reviewed digest; blank for review
+        required: false
+        type: string
+      count:
+        description: Exact reviewed count; blank for review
+        required: false
+        type: string
+      approval:
+        description: Exact owner approval after checking all component maxima, Spark quota and backup
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: v47-missing-term-settings-300160003
+  cancel-in-progress: false
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check v47/diagnostics/run-missing-term-settings-batch.mjs
+          node v47/diagnostics/test-missing-term-settings-batch.mjs
+  review:
+    needs: offline
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.run_attempt == 1 && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'review'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Read-only school subject and term metadata review
+        env:
+          V47_TARGET_SETTINGS_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_SETTINGS_MODE: review
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          for term in 2nd final; do
+            V47_SETTINGS_TERM="$term" node v47/diagnostics/run-missing-term-settings-batch.mjs
+          done
+  create:
+    needs: offline
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.run_attempt == 1 && github.event_name == 'workflow_dispatch' && inputs.mode == 'create'
+    runs-on: ubuntu-24.04
+    environment: v47-production
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Create exact reviewed Settings only; no overwrite
+        env:
+          V47_TARGET_SETTINGS_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+          V47_SETTINGS_MODE: create
+          V47_SETTINGS_TERM: ${{ inputs.term }}
+          V47_SETTINGS_DIGEST: ${{ inputs.digest }}
+          V47_SETTINGS_COUNT: ${{ inputs.count }}
+          V47_SETTINGS_APPROVAL: ${{ inputs.approval }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
+          node v47/diagnostics/run-missing-term-settings-batch.mjs
