@@ -14,16 +14,6 @@ export function arrangeRegisteredPicker(picker,registered,scopes,missing){
    const control=controls[index];
    if(control.dataset.gridSubject!==String(index)||subject.name!==scopes[index].name||pending.has(subject.id))throw Error('Subject picker identity mismatch');
    items.push(control.closest('label'));
-  }else{
-   const item=picker.ownerDocument.createElement('span');
-   item.className='grid-subject-unavailable';
-   const reason=pending.has(subject.id)?'Assessment Settings आवश्यक':'Single Subject प्रयोग गर्नुहोस्';
-   item.textContent=subject.name;
-   item.title=reason;
-   item.setAttribute('role','note');
-   item.setAttribute('aria-label',subject.name+' — '+reason);
-   item.tabIndex=0;
-   items.push(item);
   }
  }
  if([...active.keys(),...pending].some(id=>!seen.has(id)))throw Error('Unregistered subject');
