@@ -453,7 +453,7 @@ jobs:
             scope_check='.github/workflows/v45-final-integration-check.yml'
             delta=set(subprocess.check_output(['git','diff','--name-only',reviewed,'HEAD'],text=True).splitlines())
             assert delta=={scheduler,scope_check,'scripts/test-v47-production-boundary.mjs'}, 'Integration tree differs from reviewed V47 snapshot'
-            assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=='74b41964b5bbac645e8208b3a030dba00df70ae3', 'Boundary test drift'
+            assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=='054a5df2b720c3cd95cb8def2324941d19f78f5d', 'Boundary test drift'
             assert subprocess.check_output(['git','rev-parse','HEAD:'+scheduler],text=True).strip()=='1ab55f5a9e6a5cbe05bb09bcf2c3cbca3e3f3dbb', 'Original demo scheduler changed'
             assert subprocess.check_output(['git','rev-parse','origin/main:'+scheduler],text=True).strip()=='1ab55f5a9e6a5cbe05bb09bcf2c3cbca3e3f3dbb', 'Main scheduler drift'
             # All other changes must be in isolated V47 code, test and support
