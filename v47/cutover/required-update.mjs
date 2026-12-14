@@ -11,12 +11,16 @@ async function check(){
   apk.href=p.apk;apk.hidden=false;
   // The legacy Capacitor APK exposes its Android bridge on this origin.
   // A regular Android browser or installed PWA can open the new web portal.
-  const nativeAndroid=typeof window.androidBridge?.postMessage==='function'||window.Capacitor?.getPlatform?.()==='android';
+  const nativeAndroid=typeof window.androidBridge?.postMessage==='function'||window.Capacitor?.getPlatform?.()==='android'||/Android[^)]*;\s*wv\b/i.test(navigator.userAgent);
   if(nativeAndroid){
    status.textContent='V47 प्रयोग गर्न Android APK डाउनलोड गरी Install गर्नुहोस्।';
   }else{
    web.href=p.portal;web.hidden=false;
-   status.textContent='V47 उपलब्ध छ। नयाँ पोर्टल खोल्नुहोस्।';
+   status.textContent='V47 खोल्दैछ…';
+   // Only a verified, exact-origin release policy can redirect browsers.
+   // Replace history to avoid returning to the obsolete portal on Back.
+   // The visible link is a fallback if navigation is blocked.
+   window.location.replace(p.portal);
   }
  }catch{status.textContent='प्रमाणित Update अहिले उपलब्ध छैन। पुनः जाँच गर्नुहोस्।';}
  finally{retry.disabled=false;}
