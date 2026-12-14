@@ -1575,7 +1575,7 @@ try{
     const reviewDownload=page.waitForEvent('download',{timeout:30000});await page.locator('#downloadClassReviewExcel').click();const reviewFile=await reviewDownload;
     const reviewBytes=(await readFile(await reviewFile.path())).toString();assert.match(reviewBytes,/137.5/);assert.match(reviewBytes,/62.5/);
     page.once('dialog',d=>d.accept());await page.locator('#saveClassDraft').click();
-    await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 सुरक्षित भयो'));
+    await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Save सफल।'));
     const draft=(await db.doc(customDraftPath).get()).data();
     assert.equal(draft.revision,1);assert.deepEqual(draft.entries[0].values,{assessment:137.5,project:62.5});assert.equal(draft.entries[0].totalObtained,200);
     await page.locator('#loadClassMarks').click();await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 restored'));
@@ -1955,7 +1955,7 @@ try{
      }
      page.once('dialog',d=>d.accept());
      await module.locator('#v46GridSave').click();
-     await module.locator('#v46GridStatus').filter({hasText:'Draft सुरक्षित भयो'}).waitFor({state:'visible'});
+     await module.locator('#v46GridStatus').filter({hasText:'Save सफल।'}).waitFor({state:'visible'});
      const saved=(await teacherGridRef.get()).data();
      assert.equal(saved.revision,(teacherBefore.exists?teacherBefore.data().revision:0)+1);
      assert.ok(saved.entries.every(row=>row.values.got===17));
@@ -2247,7 +2247,7 @@ try{
      assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
      page.once('dialog',d=>d.accept());
      await marks.locator('#v46GridSave').click();
-     await marks.locator('#v46GridStatus').filter({hasText:'Draft Revision '+(persisted.revision+1)+' सुरक्षित भयो'}).waitFor({state:'visible'});
+     await marks.locator('#v46GridStatus').filter({hasText:'Save सफल।'}).waitFor({state:'visible'});
      const correctedDraft=(await gridDraftRef.get()).data();
      assert.equal(correctedDraft.revision,persisted.revision+1);
      assert.equal(correctedDraft.entries.length,persisted.entries.length);
@@ -4277,7 +4277,7 @@ try{
    await ad.page.locator('#classMarkRows input[data-field="internal"]').fill('20');
    await ad.page.locator('#inspectClassMarks').click();await wait(ad.page,()=>!document.getElementById('saveClassDraft').disabled);
    ad.page.once('dialog',d=>d.accept());await ad.page.locator('#saveClassDraft').click();
-   await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 सुरक्षित भयो'));
+   await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Save सफल।'));
    assert.equal(await ad.page.locator('#saveClassDraft').textContent(),'Update');
    const savedAdmin=(await db.doc(adminPath).get()).data();
    assert.equal(savedAdmin.rosterCount,1);assert.deepEqual(savedAdmin.entries,savedTeacher.entries);
