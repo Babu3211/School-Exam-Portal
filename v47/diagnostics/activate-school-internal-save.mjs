@@ -3,10 +3,18 @@ import {createRequire} from 'node:module';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
+import {safeGoogleReadFailure} from './google-read-failure.mjs';
 const project='smss-exam-portal-v47',sid='300160003';
 const path='projects/'+project+'/databases/(default)/documents/schools/'+sid;
 const ruleBlob='7233b17c6848e1623597db554a811f472835df99';
 const hash=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
+// Fixed diagnostic labels only; never log API error text, document names or credentials.
+const apiPhases=['Rules release','Rules source','Firestore school read','Rules recheck','Firestore setting write','Firestore readback'];
+export function schoolSaveApiFailure(callNumber,http,body){
+ const phase=apiPhases[callNumber-1]??'Unknown phase';
+ const safe=safeGoogleReadFailure(http,body);
+ return phase+' HTTP '+(safe.http??'unknown')+' '+safe.category+(safe.status?' '+safe.status:'')+'; stop without retry';
+}
 export function activationPlan(doc){
  if(doc?.name!==path||typeof doc.updateTime!=='string'||!Number.isFinite(Date.parse(doc.updateTime)))throw Error('Invalid registry snapshot');
  const f=doc.fields??{};
@@ -53,9 +61,9 @@ if(process.argv[2]==='inspect'||process.argv[2]==='activate'){
   if(++calls>6||!['GET','PATCH'].includes(method)||method==='PATCH'&&(!apply||service!=='db'||!p.startsWith(path+'?')))throw Error('Request scope');
   const url=(service==='rules'?'https://firebaserules.googleapis.com/v1/':'https://firestore.googleapis.com/v1/')+p;
   const r=await fetch(url,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(20000),...(body?{body:JSON.stringify(body)}:{})});
-  if(!r.ok)throw Error('API '+r.status+'; stop without retry');
+  if(!r.ok){let detail=null;try{detail=await r.json()}catch{}throw Error(schoolSaveApiFailure(calls,r.status,detail));}
   return r.json();
  };
  try{const result=await activateSchool({call,apply,receipt:meta=>writeFileSync(resolve(process.env.RUNNER_TEMP,'v47-save-opt-in-receipt.json'),JSON.stringify(meta,null,2),{mode:0o600})});console.log('V47 SCHOOL INTERNAL SAVE: '+JSON.stringify(result));}
- catch(e){console.error('School Save activation stopped: '+String(e.message).replace(/[^A-Za-z0-9 ;:-]/g,'').slice(0,150));process.exitCode=1;}
+ catch(e){console.error('School Save activation stopped: '+String(e.message).replace(/[^A-Za-z0-9_ ;:-]/g,'').slice(0,150));process.exitCode=1;}
 }
