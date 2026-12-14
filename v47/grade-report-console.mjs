@@ -151,7 +151,7 @@ $('logout').onclick=async()=>{if(!active()||connection)return;clearSession();try
 function reportSelectionHelp(){
  const source=$('reportSource').value;
  if(simpleSheet){
-  const previous=source==='legacy'&&!automaticSource;
+  const previous=source==='legacy';
   $('reportCurrentSource').setAttribute('aria-pressed',String(!previous));$('historicalReference').setAttribute('aria-pressed',String(previous));
   $('sheetPreviousOptions').hidden=!previous||isUpperSecondary();
   if(!previous)$('sheetPreviousOptions').open=false;
@@ -445,7 +445,7 @@ $('load').onclick=async()=>{
    catch(probeError){e=probeError;}
   }
   if(seq===sessionSeq&&review===reviewSeq){clearReview();const detail=neError(e)+(e?.code==='smss/report-settings-missing'?reportSubjectNames(e.missingSubjectNames,e.missingSubjectCount):'');
-   if(retryPrevious){automaticSource=false;$('reportSource').value='legacy';resetExamSelection();if($('individualReview'))$('individualReview').checked=false;reportSelectionHelp();}
+   if(retryPrevious){automaticSource=true;$('reportSource').value='legacy';resetExamSelection();if($('individualReview'))$('individualReview').checked=false;reportSelectionHelp();}
    else if(compact){const subject=detail.match(/पहिलो भेटिएको अपूर्ण विषय:\s*([^।\n]+)/)?.[1]?.trim();$('reportErrorDetail').textContent=detail;$('reportErrorDetail').hidden=!subject;$('progress').textContent=subject?'अपूर्ण विषय: '+subject+'। सबै विषयका अङ्क उपलब्ध भएपछि मात्र पूर्ण रिपोर्ट खुल्छ।':'रिपोर्ट खुलेन: '+detail;status('');}
    else{$('progress').textContent='पूर्वावलोकन रोकियो: '+detail;status('पूर्ण Grade Preview उपलब्ध छैन: '+detail+(source==='legacy'?'':'। पुराना सुरक्षित अङ्क हेर्न Historical Reference (V46) छान्नुहोस् र Load Complete Class Preview थिच्नुहोस्।'))}
   }else retryPrevious=false;
