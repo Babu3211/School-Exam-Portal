@@ -64,6 +64,17 @@ if(process.env.GITHUB_HEAD_REF==="integration/v47-main-preflight-20261213" && ch
   finalIntegrationScopeSafe=reference.includes(oldLine) && reference.includes(oldReviewed) && expected===readFileSync(scopeWorkflow,"utf8");
  }
 }
+// Exact one-time login audit review against the already integrated V47 main.
+if(process.env.GITHUB_HEAD_REF==="fix/v47-login-quota-safe-20261214" && changed.includes(scopeWorkflow)){
+ const git=args=>execFileSync("git",args,{encoding:"utf8"}).trimEnd();
+ const exactBase="edf80f6efd26dce1d35c52f17f24616f51326f3d";
+ if(git(["rev-parse",base])===exactBase){
+  const reference=execFileSync("git",["show",exactBase+":"+scopeWorkflow],{encoding:"utf8"});
+  const marker="          unexpected=changed-allowed";
+  const block="          # Exact one-time V47 read-only quota diagnostic review, not runtime or deployment permission.\n          if os.environ.get('GITHUB_HEAD_REF')=='fix/v47-login-quota-safe-20261214':\n            reviewed=[[\".github/workflows/v47-live-login-diagnosis.yml\",\"3ff9b89ea3d276af14d5cf120a7df6ffac77ce2b\"],[\"v47/diagnostics/check-live-school-login.mjs\",\"6aeca76f2687ce58af1e28c3e4b832d259323270\"],[\"v47/diagnostics/login-inventory-readonly.mjs\",\"518ed602d6e004b56ee4b0aacfae251bf5e2a4ee\"],[\"v47/diagnostics/test-login-inventory-readonly.mjs\",\"bfd7f4d1379f7e6fa35c3a4cfcc7705b040c4249\"]]\n            expected={p[0] for p in reviewed}|{'.github/workflows/v45-final-integration-check.yml','scripts/test-v47-production-boundary.mjs'}\n            assert changed==expected, 'Unexpected login diagnostic scope'\n            assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='edf80f6efd26dce1d35c52f17f24616f51326f3d', 'Main changed: repeat review'\n            for path,blob in reviewed:\n              assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Reviewed login diagnostic drift: '+path\n            assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=='__BOUNDARY_BLOB__', 'Login boundary test drift'\n            allowed=expected\n".replace("__BOUNDARY_BLOB__",git(["rev-parse","HEAD:scripts/test-v47-production-boundary.mjs"]));
+  finalIntegrationScopeSafe=reference.split(marker).length===2 && reference.replace(marker,block+marker)===readFileSync(scopeWorkflow,"utf8");
+ }
+}
 const unexpected=changed.filter(path=>!allowed(path) && !(path==="package.json" && packageScriptsSafe) && !(path===scopeWorkflow && finalIntegrationScopeSafe));
 if(unexpected.length) {
  console.error("V47 branch modified V46 production files:",unexpected);
