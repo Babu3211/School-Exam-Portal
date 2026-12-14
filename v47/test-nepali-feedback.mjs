@@ -52,3 +52,7 @@ for(const [answers,expected,calls] of [[[false],false,1],[[true,false],false,2],
  assert.equal(prompts.length,calls);assert.match(prompts[0],/^Review details \(1\/2\)/);if(calls===2){assert.match(prompts[1],/^Final confirmation \(2\/2\)/);assert.match(prompts[1],/Class 3 \/ Nepali/);assert.match(prompts[1],/update\?/)}
 }
 console.log('PASS review and final confirmation cancellation, repeated scope and English action');
+
+assert.match(neError({code:'smss/report-reviewed-save-missing',missingSubjectName:'Mathematics'}),/पहिलो भेटिएको अपूर्ण विषय: Mathematics/);
+assert.match(neError({code:'smss/report-reviewed-save-missing'}),/Previous Marks/);
+assert.doesNotMatch(neError({code:'smss/report-reviewed-save-missing',missingSubjectName:'private\nrecord'}),/private/);
