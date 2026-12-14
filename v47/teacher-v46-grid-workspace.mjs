@@ -1,3 +1,4 @@
+import {boundedReadBatch} from './bounded-read-batch.mjs';
 // Same V46 configured entry renderer and Excel tools as Admin, but a separate
 // least-privilege teacher adapter. Never read Admin drafts or publish results.
 import {ConfiguredV46Grid,configuredGridSchema,assertDistinctGridSubjects,gridTerms,guardGridScopeChange} from './configured-v46-entry-grid.mjs';
@@ -84,30 +85,33 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
    if(!ids.length||new Set(ids).size!==ids.length||ids.length>100)throw Error('Verified assigned subjects required');
    // These options were enumerated by the existing duty controller; never
    // trust DOM alone. Verify every selected ID against the current server duty.
-   const assigned=[];
-   for(const subjectId of ids){const a=await duty(subjectId,classId,check);assigned.push(a)}
+   const assigned=await boundedReadBatch(ids,2,subjectId=>duty(subjectId,classId,check),check);
    const roster=await loadDisplayClassRoster({db,api:serverApi,actor,schoolId,classId});check();
    if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive roster');
    const studentReader=createLegacyGridStudentReader({db,api:serverApi,actor,schoolId,classId,term:examId,assertCurrent:check});
    const scopes=[],skipped=[];let reviewCount=0;
-   for(const assignedSubject of assigned){
+   let completed=0;status.textContent='विषय: 0 / '+assigned.length;
+   const loaded=await boundedReadBatch(assigned,2,async assignedSubject=>{
+    try{
     const subjectId=assignedSubject.subjectId,context={schoolId,classId,subjectId,examId};
     const settings=await discoverVerifiedSubjectExamSettings({db,api:serverApi,...context,revalidate:check});check();
-    let schema;try{schema=configuredGridSchema({...context,settings})}catch{skipped.push(assignedSubject.subjectName);continue}
+    let schema;try{schema=configuredGridSchema({...context,settings})}catch{return {skipped:assignedSubject.subjectName}}
     const elective=await readElectiveSubjectRoster({db,api:serverApi,actor,schoolId,classId,subjectId,expectedStudentIds:roster.studentIds,assertCurrent:check});check();
-    if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready')){skipped.push(assignedSubject.subjectName);continue;}
+    if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready')){return {skipped:assignedSubject.subjectName};}
     const scoped=selectSubjectDraftRoster(roster,elective);
     const snap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'teacher_mark_drafts',uid,'class_drafts',settings.settingsId));check();
     const restored=snap.exists()?verifyStoredTeacherClassDraft({actor,...context,settings,expectedStudentIds:scoped.studentIds,stored:snap.data()}):null;
-    let entries=restored?.entries??[];
+    let entries=restored?.entries??[],needsReview=false;
     if(!restored){
      const history=await loadAssignedLegacyMarks({db,api:serverApi,actor,schoolId,classId,subjectId,term:examId,assertCurrent:check,studentReader});check();
      const prefill=prepareLegacyDraftPrefill({history,settings,studentIds:scoped.studentIds});entries=prefill.entries;
-     if(prefill.reason||prefill.skipped)reviewCount++;
+     needsReview=!!(prefill.reason||prefill.skipped);
     }
     await duty(subjectId,classId,check);
-    scopes.push({name:assignedSubject.subjectName,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map(entries.map(row=>[row.studentId,row])),revision:restored?.revision??0});
-   }
+    return {scope:{name:assignedSubject.subjectName,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map(entries.map(row=>[row.studentId,row])),revision:restored?.revision??0},needsReview};
+    }finally{check();status.textContent='विषय: '+(++completed)+' / '+assigned.length;}
+   },check);
+   for(const item of loaded){if(item.skipped!==undefined)skipped.push(item.skipped);else{scopes.push(item.scope);if(item.needsReview)reviewCount++;}}
    await verify(check);if(!scopes.length){status.textContent='Single Subject प्रयोग गर्नुहोस्।';return;}
    assertDistinctGridSubjects(scopes);
    if(roster.count*scopes.length>12000)throw Error('Grid too large; use Single Subject');
