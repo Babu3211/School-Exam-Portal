@@ -177,9 +177,9 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    await verify(check);reviewedSchool=school;
    // Only configured subjects are selectable. Keep an actionable Settings notice separate from the picker.
    const names=inventory.unconfiguredSubjects.map(s=>s.name);
-   missing.textContent=reportSubjectNames(names,names.length).trim();
+   missing.textContent=[reportSubjectNames(names,names.length).trim(),skipped.length?'Single Subject मा खोल्नुहोस्: '+skipped.join(', ')+'।':''].filter(Boolean).join(' ');
    missing.hidden=!missing.textContent;
-   if(!scopes.length){status.textContent='अङ्क राख्न Assessment Settings जाँच्नुहोस्।';return;}
+   if(!scopes.length){status.textContent='अङ्क राख्न मिल्ने विषय भेटिएन।';return;}
    const students=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{numeric:true,sensitivity:'base'})||a.id.localeCompare(b.id)).map(s=>({...s,studentNameEnglish:studentDisplayName(s)}));
    const applicable=(student,name)=>scopes.find(s=>s.name===name)?.studentIds.includes(student.id)===true;
    grid=new RegisteredSubjectGrid(body,{registered:orderV46SubjectRows(inventory.registeredSubjects,classId),missing:inventory.unconfiguredSubjects,classNo:classId,term:gridTerms[examId],examId,students,subjects:scopes.map(s=>s.name),scopes,records:[],canView:applicable,canEdit:(student,name)=>!disposed&&isCurrent()&&auth.currentUser?.uid===actor.uid&&applicable(student,name),message:s=>{status.textContent=s}});
