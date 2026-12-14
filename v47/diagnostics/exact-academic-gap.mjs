@@ -52,3 +52,32 @@ export function compareExactAcademicGap({schoolId,name,source,target}){
  if(summary.sameIdPreserved+summary.sameIdChanged+summary.missingId!==source.size||summary.sameIdPreserved+summary.sameIdChanged+summary.targetOnlyId!==target.size||summary.alternateIdPreserved+summary.alternateIdConflict+summary.ambiguousIdentity+summary.unverifiedIdentity+summary.noMatchingIdentity+summary.notComparedByIdentity!==summary.missingId)throw Error('Count invariant');
  return summary;
 }
+
+// Exact Class 3 First Term slice of the same common-time inventory.
+// Only bounded subject labels and counts are exposed. The full comparison
+// remains authoritative for record identity; no values or student IDs leave CI.
+export function compareClass3FirstTermSubjects({schoolId,source,target}){
+ if(schoolId!==SCHOOL||!(source instanceof Map)||!(target instanceof Map)||source.size>1000||target.size>1000)throw Error('Bounded school inventory required');
+ const select=(map,destination)=>{
+  const result=new Map();let unclassified=0;
+  for(const [id,f] of map){
+   if(!f||typeof f!=='object'||((destination||Object.hasOwn(f,'schoolId'))&&f.schoolId?.stringValue!==schoolId))throw Error('Inventory scope mismatch');
+   const c=grade(text(f.className)??text(f.class)),term=termOf(text(f.termKey)??text(f.term)),year=text(f.academicYear);
+   if(c!=='3'||term!=='1st')continue;
+   if(year!=='2083'){unclassified++;continue;}
+   const label=subject(text(f.subject));
+   if(!label||label.length>100||/[\u0000-\u001f\u007f]/.test(label)){unclassified++;continue;}
+   if(!result.has(label))result.set(label,new Map());
+   result.get(label).set(id,f);
+  }
+  return {result,unclassified};
+ };
+ const a=select(source,false),b=select(target,true);
+ const names=[...new Set([...a.result.keys(),...b.result.keys()])].sort();
+ if(names.length>30)throw Error('Class 3 subject inventory cap');
+ const subjects=names.map(name=>{
+  const report=compareExactAcademicGap({schoolId,name:'marks',source:a.result.get(name)??new Map(),target:b.result.get(name)??new Map()});
+  return {subject:name,sourceRecords:report.source,targetRecords:report.target,sameIdPreserved:report.sameIdPreserved,sameIdChanged:report.sameIdChanged,alternateIdPreserved:report.alternateIdPreserved,alternateIdConflict:report.alternateIdConflict,sourceMissingIdentity:report.noMatchingIdentity,ambiguousIdentity:report.ambiguousIdentity,unverifiedIdentity:report.unverifiedIdentity,targetOnlyId:report.targetOnlyId};
+ });
+ return {classId:'3',term:'1st',academicYear:'2083',subjects,sourceUnclassified:a.unclassified,targetUnclassified:b.unclassified,writeAuthorized:false,publicationAuthorized:false};
+}

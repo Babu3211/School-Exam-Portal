@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {compareExactAcademicGap as compare} from './diagnostics/exact-academic-gap.mjs';
+import {compareExactAcademicGap as compare,compareClass3FirstTermSubjects} from './diagnostics/exact-academic-gap.mjs';
 const sid='300160003',s=stringValue=>({stringValue}),scope={schoolId:s(sid)};
 const mark=(student,extra={})=>({academicYear:s('2083'),className:s('Class 5'),section:s('A'),examId:s('exam'),termKey:s('first'),studentId:s(student),subject:s('Mathematics'),assessmentType:s('learning-achievement'),totalObtained:{integerValue:'10'},...extra});
 const source=new Map([['a',mark('1')],['b',mark('2')],['c',mark('3')],['d',mark('4')],['e',mark('5')],['f',mark('6')],['g',mark('6')],['h',mark('7',{academicYear:s('2082')})]]);
@@ -18,3 +18,13 @@ const c=compare({schoolId:sid,name:'classes',source:new Map([['x',{className:s('
 assert.equal(c.notComparedByIdentity,1);
 assert.equal(c.noMatchingIdentity,0);
 console.log('PASS exact academic gap: typed preservation, alternate IDs, conflicts, duplicate identities, unknown year, target-only rows, no write authorization');
+
+const grade3=(student,subject)=>mark(student,{className:s('Class 3'),subject:s(subject)});
+const a3=new Map([['a',grade3('1','Math')],['b',grade3('2','Math')],['c',grade3('1','Nepali')],['other',mark('3')]]);
+const b3=new Map([['a',{...grade3('1','Math'),...scope}],['new-c',{...grade3('1','Nepali'),...scope}]]);
+const slice=compareClass3FirstTermSubjects({schoolId:sid,source:a3,target:b3});
+assert.deepEqual(slice.subjects.map(r=>[r.subject,r.sourceRecords,r.targetRecords,r.sourceMissingIdentity,r.alternateIdPreserved]),[['math',2,1,1,0],['nepali',1,1,0,1]]);
+assert.equal(slice.writeAuthorized,false);assert.equal(slice.publicationAuthorized,false);
+assert.ok(!JSON.stringify(slice).includes('studentId'));
+assert.throws(()=>compareClass3FirstTermSubjects({schoolId:sid,source:a3,target:new Map([['foreign',grade3('1','Math')]])}));
+console.log('PASS Class 3 subject-only source comparison and no-write guards');

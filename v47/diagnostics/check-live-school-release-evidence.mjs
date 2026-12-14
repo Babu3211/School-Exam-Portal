@@ -73,7 +73,8 @@ function gradeSourceCounts({students,subjects,settings,reviewed,drafts,marks}){
   pairs.set(key,m.subjectId);
  }
  const history=[...exams.values()].map(pairs=>({registeredPairs:pairs.size,configuredPairs:[...pairs.values()].filter(s=>configured.has(s)).length}));
- return {classId:cls,term,students:ids.size,activeSubjects:active.size,configuredSubjects:configured.size,expectedConfiguredPairs:ids.size*configured.size,expectedRegisteredPairs:ids.size*active.size,currentReviewedSaves:count(reviewed),currentDrafts:count(drafts),historicalRecords:marks.length,historicalExamGroups:history,outsidePairs:outside,duplicatePairs:duplicates,publicationAuthorized:false};
+ const bySubject=subjects.filter(s=>active.has(s.id)).map(s=>({subject:typeof s.data.name==='string'&&s.data.name.length<=100&&!/[\u0000-\u001f\u007f]/.test(s.data.name)?s.data.name:'[unverified label]',configured:configured.has(s.id),expected:ids.size,historicalPairsByExam:[...exams.values()].map(pairs=>[...pairs.values()].filter(id=>id===s.id).length)}));
+ return {classId:cls,term,students:ids.size,activeSubjects:active.size,configuredSubjects:configured.size,expectedConfiguredPairs:ids.size*configured.size,expectedRegisteredPairs:ids.size*active.size,currentReviewedSaves:count(reviewed),currentDrafts:count(drafts),historicalRecords:marks.length,historicalExamGroups:history,bySubject,outsidePairs:outside,duplicatePairs:duplicates,publicationAuthorized:false};
 }
 if(process.argv[2]==='--self-test'){
  const m=[{id:'a',data:{uid:'a',schoolId,role:'viewer',active:true}},{id:'b',data:{uid:'b',schoolId,role:'teacher',active:true}},{id:'c',data:{uid:'c',schoolId,role:'school_admin',active:true}}];
@@ -122,7 +123,7 @@ if(process.argv[2]==='--self-test'){
    const manifest=await school.collection('class_roster_manifests').doc(cls).get();
    console.log('COMPACT ROSTER CLASS '+cls+': '+JSON.stringify(rosterReport(students.filter(s=>s.data.class===cls),manifest.data(),cls)));
   }
-  const subjects=rows(await school.collection('subjects').where('active','==',true).select('schoolId','class','active').limit(501).get());
+  const subjects=rows(await school.collection('subjects').where('active','==',true).select('schoolId','class','active','name').limit(501).get());
   const settings=rows(await school.collection('mark_settings').where('active','==',true).select('id','schoolId','classId','subjectId','examId','active','components').limit(3001).get());
   if(subjects.length>500||settings.length>3000)throw Error('Settings audit read cap');
   const evidence=settingsReport(subjects,settings);
