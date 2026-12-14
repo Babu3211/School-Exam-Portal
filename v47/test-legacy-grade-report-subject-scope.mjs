@@ -29,6 +29,7 @@ assert.throws(()=>assertLegacyReportGridCount(10,6,50,coverage),e=>{
  return true;
 });
 assert.throws(()=>assertLegacyReportGridCount(10,6,60,coverage),e=>e.code==='smss/incomplete-legacy-grid','Duplicate records must not hide a subject-level gap');
+assert.throws(()=>assertLegacyReportGridCount(10,6,60,[{subject:'Mathematics',expected:10,recorded:0,missing:10}]),e=>e.code==='smss/incomplete-legacy-grid','Incomplete coverage inventory must not bypass the completeness guard');
 
 const message=neError({code:'smss/incomplete-legacy-grid',reportCounts:{students:10,subjects:6,records:50,expected:60,subjectCoverage:coverage}});
 assert.match(message,/Mathematics: 0\/10/);
