@@ -16,6 +16,7 @@ import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 import {saveVerifiedTeacherClassDraft} from './save-verified-teacher-class-draft.mjs';
+import {prepareTeacherInternalSave,finalizeTeacherInternalSave} from './teacher-internal-ledger-save.mjs';
 import {loadAssignedLegacyMarks,createLegacyGridStudentReader} from './assigned-legacy-marks.mjs';
 import {prepareLegacyDraftPrefill} from './legacy-draft-prefill.mjs';
 import {neError,confirmSaveReview} from './nepali-feedback.mjs';
@@ -157,12 +158,17 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
  save.onclick=async()=>{
   if(busy||recovery||!grid)return;const current=grid,n=seq,classId=filters[0].value,examId=filters[1].value,check=scopeCheck(n,classId,examId);let plan;
   try{check();plan=current.prepareSubject()}catch(e){status.textContent=neError(e);return}
-  if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+plan.scope.name+'\nStudents: '+plan.scope.studentIds.length+'\nDraft only. Marks are not published.',plan.scope.revision>0?'Update':'Save'))return;
   setBusy(true);current.busy=true;
-  try{await verify(check);const s=plan.scope;await duty(s.context.subjectId,classId,check);check();const result=await saveVerifiedTeacherClassDraft({db,api,auth,actor,...s.context,drafts:plan.drafts,expectedRevision:s.revision,loadedContext:s.loadedContext});check();
+  try{await verify(check);const s=plan.scope;await duty(s.context.subjectId,classId,check);check();
+   const internalArgs={db,api,auth,actor,scope:s.context,loadedContext:s.loadedContext,subjectName:s.name,check};
+   const internal=await prepareTeacherInternalSave(internalArgs);
+   if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+s.name+'\nStudents: '+s.studentIds.length+'\n'+(internal?'Save marks in school-internal ledger.':'Save for Admin review only; internal Ledger Save is not enabled.'),s.revision>0?'Update':'Save'))return;
+   const result=await saveVerifiedTeacherClassDraft({db,api,auth,actor,...s.context,drafts:plan.drafts,expectedRevision:s.revision,loadedContext:s.loadedContext});check();
    if(result.rosterReverified!==true)throw Error('Saved revision verification incomplete');
+   if(internal){const ledger=await finalizeTeacherInternalSave({...internalArgs,...internal,expectedDraftRevision:result.revision});if(ledger.schoolInternalSaved!==true)throw Error('Ledger Save not verified');}
    s.revision=result.revision;for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
-   status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल।';window.alert(result.revision>1?'Updated successfully.\nMarks are not published.':'Saved successfully.\nMarks are not published.');
+   status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · '+(internal?'Ledger Save सफल।':'Admin review का लागि सुरक्षित।');
+   window.alert(internal?(result.revision>1?'Updated successfully.':'Saved successfully.'):'Saved for Admin review. Ledger Save is not enabled for this scope.');
   }catch(e){if(n===seq&&!disposed){recovery=true;status.textContent='Save पुष्टि भएन। अङ्क यहीँ सुरक्षित राखिएको छ; फेरि Save नगर्नुहोस्। '+neError(e.cause??e)}}
   finally{current.busy=false;setBusy(false)}
  };
