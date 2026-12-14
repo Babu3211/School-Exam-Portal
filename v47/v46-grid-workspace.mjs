@@ -236,7 +236,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    if(result.rosterReverified!==true)throw Error('Saved revision verification incomplete; reload first');
    s.revision=result.revision;reviewStatus.textContent='';
    for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
-   status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। प्रकाशन भएको छैन।';
+   status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। प्रकाशन भएको छैन।';window.alert(result.revision>1?'Updated successfully.\nMarks are not published.':'Saved successfully.\nMarks are not published.');
   }catch(e){if(n===seq&&!disposed){clear();status.textContent='Save स्थिति पुष्टि गर्न कक्षा पुनः लोड गर्नुहोस्। '+neError(e)}}
   finally{current.busy=false;setBusy(false)}
  };
@@ -296,7 +296,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     if(!schoolSnap.exists()||!reviewedSaveReportAvailable({school:schoolSnap.data(),actor,classId:scope.context.classId,term:scope.context.examId}))throw Error('Reviewed Save not enabled for this school');
     if(!window.confirm(scope.name+' — '+confirmed.rosterCount+' विद्यार्थीको समीक्षा गरिएको अङ्क विद्यालयभित्र Admin, Teacher र Viewer लाई हेर्न मिल्ने गरी Save गर्ने? आधिकारिक नतिजा प्रकाशित हुँदैन।')){reviewStatus.textContent='विद्यालयभित्र Save रद्द भयो। निजी समीक्षा सुरक्षित छ।';return;}
     check();const result=await saveReviewedClass({...args,expectedDraftRevision:revision,expectedSaveRevision:prior?.saveRevision??0,expectedDraftSnapshot:snapshot,assertCurrent:check});check();
-    reviewStatus.textContent=scope.name+' — '+result.saved+' विद्यार्थीको समीक्षा गरिएको अङ्क Save भयो। Ledger मा हेर्न मिल्छ। आधिकारिक प्रकाशन भएको छैन।';
+    reviewStatus.textContent=scope.name+' — '+result.saved+' विद्यार्थीको समीक्षा गरिएको अङ्क Save भयो। Ledger मा हेर्न मिल्छ। आधिकारिक प्रकाशन भएको छैन।';window.alert('Saved successfully.\nMarks are not published.');
    }
   }catch(e){if(n===seq&&!disposed)reviewStatus.textContent=(internal?'समीक्षा वा Save स्थिति पुनः लोड गरी जाँच गर्नुहोस्। ':'निजी समीक्षा पुष्टि भएन; सुरक्षित Draft पुनः लोड गरी जाँच गर्नुहोस्। ')+neError(e)}
   finally{setBusy(false)}
