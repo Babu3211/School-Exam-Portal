@@ -1,3 +1,4 @@
+import {createReadyGridData} from './ready-grid-data.mjs';
 import {boundedReadBatch} from './bounded-read-batch.mjs';
 // Same V46 configured entry renderer and Excel tools as Admin, but a separate
 // least-privilege teacher adapter. Never read Admin drafts or publish results.
@@ -36,6 +37,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
  work.append(panel);
  const all=$('teacherAllSubjects'),one=$('teacherSingleSubject'),body=$('v46GridBody'),load=$('v46GridLoad'),save=$('v46GridSave'),sample=$('v46GridSample'),exportExcel=$('v46GridExport'),file=$('v46GridFile'),search=$('v46GridSearch'),status=$('v46GridStatus');
  let grid=null,seq=0,busy=false,recovery=false,disposed=false,preferAll=true,previous=filters.map(f=>f.value);
+ const ready=createReadyGridData();let prepareTimer;
  const selected=()=>[...subject.options].filter(o=>o.value).map(o=>o.value);
  const dirty=()=>!!grid&&(recovery||[...grid.drafts.values()].some(d=>d.dirty));
  const checkMode=()=>preferAll&&teacherGridEligible(filters[0].value,filters[1].value);
@@ -50,23 +52,23 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
   search.closest('label').hidden=!grid;save.parentElement.hidden=!grid;body.inert=busy||recovery;
   setRevisionAction(save,scope?.revision,'assigned subject draft (not published)');
  };
- const clear=()=>{seq++;grid?.destroy();grid=null;recovery=false;search.value='';file.value='';status.textContent='';sync()};
+ const clear=()=>{clearTimeout(prepareTimer);ready.invalidate();seq++;grid?.destroy();grid=null;recovery=false;search.value='';file.value='';status.textContent='';sync()};
  const changed=event=>{
   if(!guardGridScopeChange({event,filters,previous,busy,dirty:dirty(),confirmDiscard:()=>window.confirm('असुरक्षित अङ्क हटाउने?')}))return;
-  clear();previous=filters.map(f=>f.value);sync();
+  clear();previous=filters.map(f=>f.value);sync();schedulePreparation();
  };
  // Mode changes cannot hide or discard an unsaved draft without confirmation.
  const switchMode=wantAll=>{
   if(busy||refresh.disabled||entryController.hasPendingOperation?.()||wantAll&&!teacherGridEligible(filters[0].value,filters[1].value)||wantAll===checkMode())return;
   if((dirty()||entryController.hasPendingChanges?.())&&!window.confirm('असुरक्षित अङ्क हटाउने?'))return;
   if(wantAll&&entryController.discardLocalDraft?.()!==true)return;
-  clear();preferAll=wantAll;sync();
+  clear();preferAll=wantAll;sync();schedulePreparation();
  };
  all.onclick=()=>switchMode(true);one.onclick=()=>switchMode(false);
  const onRefresh=event=>{if(busy||dirty()&&!window.confirm('असुरक्षित अङ्क हटाएर Refresh गर्ने?')){event.preventDefault();event.stopImmediatePropagation();return;}clear()};
  refresh.addEventListener('click',onRefresh,true);
  for(const filter of filters)filter.addEventListener('change',changed,true);
- const observer=new MutationObserver(()=>{if(work.hidden){clear();return}if(!grid&&!busy)previous=filters.map(f=>f.value);sync()});
+ const observer=new MutationObserver(()=>{if(work.hidden){clear();return}if(!grid&&!busy)previous=filters.map(f=>f.value);sync();schedulePreparation()});
  observer.observe(work,{attributes:true,attributeFilter:['hidden']});
  observer.observe(refresh,{attributes:true,attributeFilter:['disabled']});
  observer.observe(subject,{childList:true});
@@ -75,12 +77,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
  const verify=async check=>{check();if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');const m=await verifySchoolSession({schoolId,uid,readDocument:async path=>{const snap=await serverApi.getDoc(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null}});check();if(m.role!=='teacher')throw Error('Teacher membership revoked')};
  const duty=(subjectId,classId,check)=>verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId,classId,subjectId,revalidate:check});
  const setBusy=value=>{busy=value;sync()};
- load.onclick=async()=>{
-  if(busy||!checkMode()||refresh.disabled)return;
-  if(dirty()&&!window.confirm('असुरक्षित अङ्क हटाउने?'))return;
-  clear();previous=filters.map(f=>f.value);const n=seq,classId=filters[0].value,examId=filters[1].value,check=scopeCheck(n,classId,examId),ids=selected();
-  setBusy(true);status.textContent='विद्यार्थी लोड हुँदैछन्…';
-  try{
+ async function prepareGrid(classId,examId,ids,check){
    await verify(check);
    if(!ids.length||new Set(ids).size!==ids.length||ids.length>100)throw Error('Verified assigned subjects required');
    // These options were enumerated by the existing duty controller; never
@@ -90,7 +87,6 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
    if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive roster');
    const studentReader=createLegacyGridStudentReader({db,api:serverApi,actor,schoolId,classId,term:examId,assertCurrent:check,roster});
    const scopes=[],skipped=[];let reviewCount=0;
-   status.textContent='Mark Entry लोड हुँदैछ…';
    const loaded=await boundedReadBatch(assigned,2,async assignedSubject=>{
     const subjectId=assignedSubject.subjectId,context={schoolId,classId,subjectId,examId};
     const settings=await discoverVerifiedSubjectExamSettings({db,api:serverApi,...context,revalidate:check});check();
@@ -110,9 +106,33 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
     return {scope:{name:assignedSubject.subjectName,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map(entries.map(row=>[row.studentId,row])),revision:restored?.revision??0},needsReview};
    },check);
    for(const item of loaded){if(item.skipped!==undefined)skipped.push(item.skipped);else{scopes.push(item.scope);if(item.needsReview)reviewCount++;}}
-   await verify(check);if(!scopes.length){status.textContent='Single Subject प्रयोग गर्नुहोस्।';return;}
-   assertDistinctGridSubjects(scopes);
-   if(roster.count*scopes.length>12000)throw Error('Grid too large; use Single Subject');
+   await verify(check);if(scopes.length){assertDistinctGridSubjects(scopes);if(roster.count*scopes.length>12000)throw Error('Grid too large; use Single Subject');}
+   return {roster,scopes,skipped,reviewCount};
+ }
+ const gridKey=(classId,examId,ids)=>JSON.stringify([seq,uid,schoolId,classId,examId,ids]);
+ function schedulePreparation(){
+  clearTimeout(prepareTimer);
+  if(disposed||busy||grid||!isCurrent()||work.hidden||!checkMode()||refresh.disabled||!selected().length||auth.currentUser?.uid!==uid)return;
+  prepareTimer=setTimeout(()=>{
+   if(disposed||busy||grid||!isCurrent()||work.hidden||!checkMode()||refresh.disabled||auth.currentUser?.uid!==uid)return;
+   const classId=filters[0].value,examId=filters[1].value,ids=selected(),check=scopeCheck(seq,classId,examId);
+   if(!ids.length)return;
+   void ready.start(gridKey(classId,examId,ids),()=>prepareGrid(classId,examId,ids,check)).catch(()=>{});
+  },350);
+ }
+ schedulePreparation();
+ load.onclick=async()=>{
+  if(busy||!checkMode()||refresh.disabled)return;
+  if(dirty()&&!window.confirm('असुरक्षित अङ्क हटाउने?'))return;
+  clearTimeout(prepareTimer);if(grid)clear();
+  previous=filters.map(f=>f.value);const n=seq,classId=filters[0].value,examId=filters[1].value,check=scopeCheck(n,classId,examId),ids=selected();
+  setBusy(true);status.textContent='Mark Entry लोड हुँदैछ…';
+  try{
+   const {roster,scopes,skipped,reviewCount}=await ready.take(gridKey(classId,examId,ids),()=>prepareGrid(classId,examId,ids,check));check();
+   await verify(check);
+   await boundedReadBatch(ids,8,subjectId=>duty(subjectId,classId,check),check);
+   await verify(check);
+   if(!scopes.length){status.textContent='Single Subject प्रयोग गर्नुहोस्।';return;}
    const students=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{numeric:true,sensitivity:'base'})||a.id.localeCompare(b.id)).map(s=>({...s,studentNameEnglish:studentDisplayName(s)}));
    const applicable=(student,name)=>scopes.find(s=>s.name===name)?.studentIds.includes(student.id)===true;
    grid=new ConfiguredV46Grid(body,{classNo:classId,term:gridTerms[examId],examId,students,subjects:scopes.map(s=>s.name),scopes,records:[],canView:applicable,canEdit:(student,name)=>!disposed&&isCurrent()&&auth.currentUser?.uid===uid&&applicable(student,name),message:s=>{status.textContent=s}});
