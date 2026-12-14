@@ -44,8 +44,36 @@ export function arrangeNativeReportWorkspace(root,name){
  const sheetTitle=sheet.querySelector('h2');if(sheetTitle)sheetTitle.textContent='Grade Sheet';
  for(const p of ledger.querySelectorAll(':scope > p:not([id]):not(.warn)'))if(/PRIVATE DRAFT|Excel मा सम्पूर्ण समीक्षा/.test(p.textContent))p.remove();
  for(const [id,label] of [['exportExcel','Export Excel'],['previewSheet','View'],['printSheet','Print / PDF'],['cancel','Cancel']]){const button=$(id);button.title=button.textContent;button.textContent=label;}
+ // Daily Grade Sheet: keep the verified source selector for the controller,
+ // but never expose the technical source inventory to routine users.
+ if(name==='grade-sheet'){
+  area.classList.add('simple-grade-sheet');
+  sourceLabel.hidden=true;
+  details.hidden=true;
+  details.dataset.keepNativeDetails='';
+  const sourceActions=doc.createElement('div');sourceActions.className='sheet-source-actions';
+  const current=doc.createElement('button');current.type='button';current.id='reportCurrentSource';current.textContent='Saved Marks';
+  current.setAttribute('aria-pressed','true');
+  const previous=$('historicalReference');previous.textContent='Previous Marks';previous.setAttribute('aria-pressed','false');
+  sourceActions.append(current,previous);
+  const legacyOptions=doc.createElement('details');legacyOptions.id='sheetPreviousOptions';legacyOptions.dataset.keepNativeDetails='';legacyOptions.hidden=true;
+  const legacyTitle=doc.createElement('summary');legacyTitle.textContent='Previous exam (if needed)';
+  legacyOptions.append(legacyTitle,originals,...[individual].filter(Boolean),...extra.filter(p=>p.textContent.includes('एक विद्यार्थीको समीक्षा')));
+  const note=doc.createElement('p');note.id='sheetSourceNotice';note.className='sheet-source-note';
+  buttons.after(sourceActions,note,legacyOptions);
+  $('progress').after(errorDetail);
+  // The existing Grade Ledger remains available from its tab. Do not put
+  // the entire class ledger ahead of the student's actual Grade Sheet.
+  ledger.before(sheet);sheet.classList.add('simple-sheet-output');
+  const frame=$('sheetFrame'),scroll=doc.createElement('div'),hint=doc.createElement('p');
+  scroll.id='gradeSheetPaperScroll';scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Grade sheet paper');
+  hint.className='sheet-paper-hint';hint.textContent='मोबाइलमा पूरा Grade Sheet हेर्न दायाँ–बायाँ सार्नुहोस्।';
+  frame.before(hint,scroll);scroll.append(frame);
+  const controls=doc.createElement('div');controls.className='sheet-print-actions';
+  $('previewSheet').before(controls);controls.append($('previewSheet'),$('printSheet'));
+ }
  const sample=$('layoutSampleArea');
- if(sample){const design=doc.createElement('details'),title=doc.createElement('summary');title.textContent='Sample Design';design.append(title,sample);area.after(design)}
+ if(sample){const design=doc.createElement('details'),title=doc.createElement('summary');title.textContent='Sample Design';design.append(title,sample);if(name==='grade-sheet'){design.hidden=true;design.dataset.keepNativeDetails='';}area.after(design)}
 }
 
 export function mountNativeGradeReport({host,connection,member,isCurrent,navigate,authorization=Promise.resolve(true),destination}){
@@ -70,6 +98,26 @@ export function mountNativeGradeReport({host,connection,member,isCurrent,navigat
  main #reportArea{padding:10px;margin:6px 0} main #reportArea p{font-size:13px;line-height:1.45;margin:6px 0} main #reportArea p:empty{display:none} main #reportArea h2{font-size:16px;margin:6px 0} main .report-compact-notice{font-size:12px;padding:6px 9px;margin:4px 0}
  }`;
  if(name!=='mark-entry-ledger'){main.classList.add('v46-exam');style.textContent+=examScreen;}
+ if(name==='grade-sheet')style.textContent+=`@media screen{
+  main .simple-grade-sheet .report-source-field[hidden],main .simple-grade-sheet #reportAdvanced[hidden]{display:none!important}
+  main .simple-grade-sheet .sheet-source-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+  main .simple-grade-sheet .sheet-source-actions button{background:#edf3fb;color:#31516f;border:1px solid #d5e2f1;min-height:44px;font-weight:650;margin:0;padding:8px 12px}
+  main .simple-grade-sheet .sheet-source-actions button[aria-pressed=true]{background:#1769d2;color:white;border-color:#1769d2}
+  main .simple-grade-sheet .sheet-source-note{font-size:12px;color:#465e78}
+  main .simple-grade-sheet #sheetPreviousOptions:not([hidden]){padding:8px;margin:8px 0}
+  main .simple-grade-sheet #sheetPreviousOptions label{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+  main .simple-grade-sheet #sheetPreviousOptions #individualReviewArea{flex-direction:row;align-items:center}
+  main .simple-grade-sheet #sheetPreviousOptions #individualReview{width:auto}
+  main .simple-sheet-output{overflow:visible!important}
+  main .simple-sheet-output .sheet-print-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+  main .simple-sheet-output .sheet-print-actions #printSheet:not(:disabled){background:#1769d2;color:white}
+  main #gradeSheetPaperScroll{width:100%;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;border:1px solid #dce5f0;border-radius:6px;box-sizing:border-box}
+  main #gradeSheetPaperScroll #sheetFrame{display:block;max-width:none!important;width:max(100%,530px);height:800px;border:0;box-sizing:border-box}
+  main #gradeSheetPaperScroll[data-paper=final] #sheetFrame{width:max(100%,740px)}
+  main #gradeSheetPaperScroll[data-paper=pair] #sheetFrame{width:max(100%,1080px)}
+  main .sheet-paper-hint{font-size:12px;color:#465e78;margin:6px 0}
+  @media(min-width:800px){main .sheet-paper-hint{display:none}}
+  }`;
  let disposed=false,dispose=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{
