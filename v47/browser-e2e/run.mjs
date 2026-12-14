@@ -592,18 +592,11 @@ try{
     await db.doc(missingSubject).set({schoolId:sid,class:'9',active:true,name:'Synthetic missing Settings',creditHour:4});
     for(const [session,source] of [[review,'configuredGradeDraft'],[viewer,'configuredGradeCommitted']]){
      const p=session.page;
-     await p.locator('#reportSource').selectOption(source);
-     await p.locator('#load').click();
-     await wait(p,()=>document.getElementById('message').textContent.includes('1 सक्रिय विषयको Assessment Settings तयार छैन'));
-     assert.match(await p.locator('#message').textContent(),/पूर्ण Grade Ledger, GPA र Grade Sheet रोकिएको छ/);
-     assert.equal(await p.locator('#ledgerArea').isVisible(),false);
-     assert.equal(await p.locator('#sheetArea').isVisible(),false);
-     assert.equal(await p.locator('#gradeOutput').textContent(),'');
-     assert.equal(await p.locator('#sheetFrame').getAttribute('srcdoc'),null);
-     assert.equal(await p.locator('#exportExcel').isDisabled(),true);
-     assert.equal(await p.locator('#printSheet').isDisabled(),true);
+     await verify(p,source);
+     assert.doesNotMatch(await p.locator('#gradeOutput').textContent(),/Synthetic missing Settings/);
+     assert.doesNotMatch(await p.frameLocator('#sheetFrame').locator('body').textContent(),/Synthetic missing Settings/);
     }
-    console.log('PASS incomplete active Settings blocks both Draft and committed grade previews, clears GPA/Sheet and disables Excel/Print');
+    console.log('PASS unselected subjects do not block configured Draft and committed grade reports; same GPA, print and Excel');
    }finally{await db.doc(missingSubject).delete()}
    await verify(viewer.page,'configuredGradeCommitted');
    await viewer.page.locator('#term').selectOption('2nd');
