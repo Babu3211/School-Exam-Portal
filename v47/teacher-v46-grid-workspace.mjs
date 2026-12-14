@@ -33,7 +33,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
  mode.innerHTML='<button type="button" id="teacherAllSubjects">All Subjects</button><button type="button" id="teacherSingleSubject">Single Subject</button>';
  work.prepend(mode);
  const panel=doc.createElement('section');panel.className='compact-marks-grid';panel.id='teacherAllMode';
- panel.innerHTML='<div class="marks-grid-tools"><button type="button" id="v46GridLoad" disabled>Show Students</button><button type="button" id="v46GridSample" disabled>Sample Download</button><button type="button" id="v46GridExport" disabled>Export Excel</button><label class="marks-grid-import">Import Excel <input id="v46GridFile" aria-label="Import Excel" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled></label></div><label class="marks-student-search" hidden>Search Students <input type="search" id="v46GridSearch" placeholder="Name or roll number"></label><p id="v46GridStatus" role="status" aria-live="polite"></p><div id="v46GridBody"></div><div class="marks-actions marks-grid-footer"><button type="button" id="v46GridSave" disabled>Save</button></div>';
+ panel.innerHTML='<div class="marks-grid-tools"><button type="button" id="v46GridLoad" disabled>Show Students</button><button type="button" id="v46GridSample" disabled>Sample Excel</button><button type="button" id="v46GridExport" disabled>Export Excel</button><label class="marks-grid-import">Import Excel <input id="v46GridFile" aria-label="Import Excel" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled></label></div><label class="marks-student-search" hidden>Search <input type="search" id="v46GridSearch" placeholder="Name or roll number"></label><p id="v46GridStatus" role="status" aria-live="polite"></p><div id="v46GridBody"></div><div class="marks-actions marks-grid-footer"><button type="button" id="v46GridSave" disabled>Save</button></div>';
  work.append(panel);
  const all=$('teacherAllSubjects'),one=$('teacherSingleSubject'),body=$('v46GridBody'),load=$('v46GridLoad'),save=$('v46GridSave'),sample=$('v46GridSample'),exportExcel=$('v46GridExport'),file=$('v46GridFile'),search=$('v46GridSearch'),status=$('v46GridStatus');
  let grid=null,seq=0,busy=false,recovery=false,disposed=false,preferAll=true,previous=filters.map(f=>f.value);
@@ -138,7 +138,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
    const applicable=(student,name)=>scopes.find(s=>s.name===name)?.studentIds.includes(student.id)===true;
    grid=new ConfiguredV46Grid(body,{classNo:classId,term:gridTerms[examId],examId,students,subjects:scopes.map(s=>s.name),scopes,records:[],canView:applicable,canEdit:(student,name)=>!disposed&&isCurrent()&&auth.currentUser?.uid===uid&&applicable(student,name),message:s=>{status.textContent=s}});
    grid.selectedSubjects.add(0);grid.render();
-   status.textContent=roster.count+' विद्यार्थी · '+scopes.length+' विषय। '+(skipped.length?'Single Subject: '+skipped.join(', ')+'। ':'')+(reviewCount?'खाली अङ्क प्रमाणित गरेर मात्र भर्नुहोस्।':'');
+   status.textContent=roster.count+' विद्यार्थी · '+scopes.length+' विषय'+(skipped.length?' · Single Subject: '+skipped.join(', '):'')+(reviewCount?' · पुराना अङ्क जाँच्नुहोस्।':'');
   }catch(e){if(n===seq&&!disposed){clear();status.textContent='अङ्क खोल्न सकिएन: '+neError(e)}}
   finally{setBusy(false)}
  };
