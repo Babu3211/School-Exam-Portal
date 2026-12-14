@@ -162,7 +162,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
   try{await verify(check);const s=plan.scope;await duty(s.context.subjectId,classId,check);check();const result=await saveVerifiedTeacherClassDraft({db,api,auth,actor,...s.context,drafts:plan.drafts,expectedRevision:s.revision,loadedContext:s.loadedContext});check();
    if(result.rosterReverified!==true)throw Error('Saved revision verification incomplete');
    s.revision=result.revision;for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
-   status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल।';
+   status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल।';window.alert(result.revision>1?'Updated successfully.\nMarks are not published.':'Saved successfully.\nMarks are not published.');
   }catch(e){if(n===seq&&!disposed){recovery=true;status.textContent='Save पुष्टि भएन। अङ्क यहीँ सुरक्षित राखिएको छ; फेरि Save नगर्नुहोस्। '+neError(e.cause??e)}}
   finally{current.busy=false;setBusy(false)}
  };
