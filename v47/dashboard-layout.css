@@ -1114,3 +1114,9 @@ html,body{max-width:100%;margin:0}
 #dashboardLoginFields #onlineResultPanel button{background:#1769d2;color:white;margin-top:12px;font-weight:bold}
 #onlineResultPanel :disabled{opacity:.65}
 #onlineResultOutput a{display:block;margin-top:12px;text-align:center;color:#17466e;font-weight:700}
+
+/* Compact V46-style academic menu; keep finance typography and permissions. */
+.verified-school #schoolModuleNavigation>details:not(#salaryMenu):not(#accountingMenu)>.portal-submenu>a{font-family:Poppins,Arial,sans-serif;font-weight:400;color:#3e465b;line-height:1.4;min-height:36px;padding-top:8px;padding-bottom:8px}
+.verified-school #schoolModuleNavigation>details:not(#salaryMenu):not(#accountingMenu)>.portal-submenu>a[aria-current=page]{background:#ebecf7;color:#24568e}
+.verified-school #schoolModuleNavigation [hidden]{display:none!important}
+@media(max-width:700px){.verified-school #schoolModuleNavigation>details:not(#salaryMenu):not(#accountingMenu)>.portal-submenu>a{min-height:44px;font-size:14px;padding:9px 8px 9px 32px}.verified-school #schoolModuleNavigation>details:not(#salaryMenu):not(#accountingMenu)>.portal-submenu>a:before{left:15px}}
