@@ -118,7 +118,7 @@ $('saveProfile').onclick=async()=>{
   },{maxAttempts:2});
   if(!active()||request!==epoch||actor!==current||auth.currentUser?.uid!==current.uid)return;
   loadedProfile=schoolProfileView(data);setRevisionAction($('saveProfile'),1,'school profile');
-  message(unchanged?'विद्यालय विवरणमा परिवर्तन छैन। पुनः Write गरिएको छैन।':'विद्यालयको नाम र ठेगाना सुरक्षित गरियो। IEMIS ID परिवर्तन भएको छैन।');
+  message(unchanged?'विद्यालय विवरणमा परिवर्तन छैन। पुनः Write गरिएको छैन।':'विद्यालयको नाम र ठेगाना सुरक्षित गरियो। IEMIS ID परिवर्तन भएको छैन।');if(!unchanged)window.alert('Updated successfully.');
  }catch(e){if(request===epoch&&actor===current)message('विद्यालय विवरण सुरक्षित भएन: '+neError(e))}
  finally{lock(false)}
 };
