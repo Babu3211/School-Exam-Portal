@@ -466,11 +466,12 @@ jobs:
           # Exact one-time V47 read-only quota diagnostic review, not runtime or deployment permission.
           if os.environ.get('GITHUB_HEAD_REF')=='fix/v47-login-quota-safe-20261214':
             reviewed=[[".github/workflows/v47-live-login-diagnosis.yml","3ff9b89ea3d276af14d5cf120a7df6ffac77ce2b"],["v47/diagnostics/check-live-school-login.mjs","6aeca76f2687ce58af1e28c3e4b832d259323270"],["v47/diagnostics/login-inventory-readonly.mjs","518ed602d6e004b56ee4b0aacfae251bf5e2a4ee"],["v47/diagnostics/test-login-inventory-readonly.mjs","bfd7f4d1379f7e6fa35c3a4cfcc7705b040c4249"]]
-            expected={p[0] for p in reviewed}|{'.github/workflows/v45-final-integration-check.yml'}
+            expected={p[0] for p in reviewed}|{'.github/workflows/v45-final-integration-check.yml','scripts/test-v47-production-boundary.mjs'}
             assert changed==expected, 'Unexpected login diagnostic scope'
             assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='edf80f6efd26dce1d35c52f17f24616f51326f3d', 'Main changed: repeat review'
             for path,blob in reviewed:
               assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Reviewed login diagnostic drift: '+path
+            assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=='60ab99cbe6f619e904c0a286eef732cf0385f280', 'Login boundary test drift'
             allowed=expected
           unexpected=changed-allowed
           assert not unexpected, f'Unexpected changes to protected V44/IEMIS files: {sorted(unexpected)}'
