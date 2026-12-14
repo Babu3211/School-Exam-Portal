@@ -7,7 +7,7 @@ import {loadAllClassMarks} from './complete-class-marks-query.mjs';
 import {prepareLegacyGradeReport,prepareIndividualLegacySheetReview,prepareHistoricalMarksInventory} from './legacy-grade-report-preview.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {resolveScopedReportExam} from './scoped-legacy-report-exam.mjs';
-import {selectConfiguredLegacyReportSubjects,summarizeLegacyReportSubjectCoverage} from './legacy-grade-report-subject-scope.mjs';
+import {selectConfiguredLegacyReportSubjects,summarizeLegacyReportSubjectCoverage,filterLegacyReportMarksToConfiguredSubjects} from './legacy-grade-report-subject-scope.mjs';
 // The existing preview requires a complete class × subject grid. A count
 // mismatch explains the block, not which marks are absent or optional.
 export function assertLegacyReportGridCount(students,subjects,records,subjectCoverage=[]){
@@ -56,38 +56,39 @@ export async function loadVerifiedLegacyGradeReport({db,api,auth,actor,schoolId,
  const subjects=selectConfiguredLegacyReportSubjects({schoolId,classNo:String(classNo),term,registeredSubjects,settingsDocs});
  onProgress('Class subjects: '+subjects.length);
  const marks=await loadAllClassMarks({db,api,actor,schoolId,schoolClass:String(classNo),term,examId:selectedExamId,maxRecords:30000});check();
- onProgress('Read-only V46-compatible marks: '+marks.count+' records');
- if(selectedExamId!==null&&marks.records.some(r=>r.examId!==selectedExamId))throw Error('No matching records for selected exam');
- const examId=await resolveScopedReportExam({schoolId,classNo:String(classNo),term,records:marks.records,readDocument,assertCurrent:check});check();
+ const scoped=filterLegacyReportMarksToConfiguredSubjects({subjects,records}),records=scoped.records;
+ onProgress('Read-only V46-compatible marks: '+records.length+' configured records; '+scoped.excludedCount+' unconfigured records excluded');
+ if(selectedExamId!==null&&records.some(r=>r.examId!==selectedExamId))throw Error('No matching records for selected exam');
+ const examId=await resolveScopedReportExam({schoolId,classNo:String(classNo),term,records,readDocument,assertCurrent:check});check();
  const after=await verifySchoolSession({schoolId,uid,readDocument});check();
  if(after.role!==before.role)throw Error('School membership changed during report load');
  // Empty selections have no records whose exam identity could be resolved.
  // Report zero records without substituting another exam or producing a sheet.
  if(partialMarksOnly===true){
   if(individualOnly===true)throw Error('Conflicting historical review modes');
-  if(selectedExamId!==null&&marks.records.length&&examId!==selectedExamId)throw Error('No matching records for selected exam');
-  const result=prepareHistoricalMarksInventory({schoolId,classNo:String(classNo),term,examId:selectedExamId??examId,students:roster.students,subjects,records:marks.records});check();return result;
+  if(selectedExamId!==null&&records.length&&examId!==selectedExamId)throw Error('No matching records for selected exam');
+  const result=prepareHistoricalMarksInventory({schoolId,classNo:String(classNo),term,examId:selectedExamId??examId,students:roster.students,subjects,records});check();return result;
  }
  if(individualOnly===true){
-  if(selectedExamId!==null&&marks.records.length&&examId!==selectedExamId)throw Error('No matching records for selected exam');
-  const result=prepareIndividualLegacySheetReview({schoolId,school:branding,classNo:String(classNo),term,examId:selectedExamId??examId,students:roster.students,subjects,records:marks.records});
+  if(selectedExamId!==null&&records.length&&examId!==selectedExamId)throw Error('No matching records for selected exam');
+  const result=prepareIndividualLegacySheetReview({schoolId,school:branding,classNo:String(classNo),term,examId:selectedExamId??examId,students:roster.students,subjects,records});
   check();return result;
  }
  // The elective adapter independently requires the exact enrolled pairs,
  // not an unverified lower record count. Other classes keep the old gate.
  const elective=['9','10'].includes(String(classNo))&&subjects.some(s=>electiveSlotForSubject(s.name));
- if(selectedExamId!==null&&marks.records.length&&examId!==selectedExamId)throw Error('No matching records for selected exam');
+ if(selectedExamId!==null&&records.length&&examId!==selectedExamId)throw Error('No matching records for selected exam');
  // Only an explicitly enabled marks-only screen may show the verified
  // inventory on the exact incomplete-grid error, without rereading Firestore.
  if(!elective){
-  try{assertLegacyReportGridCount(roster.count,subjects.length,marks.records.length,summarizeLegacyReportSubjectCoverage({students:roster.students,subjects,records:marks.records}))}
+  try{assertLegacyReportGridCount(roster.count,subjects.length,records.length,summarizeLegacyReportSubjectCoverage({students:roster.students,subjects,records}))}
   catch(error){
    if(partialOnIncomplete!==true||error.code!=='smss/incomplete-legacy-grid')throw error;
-   const result=prepareHistoricalMarksInventory({schoolId,classNo:String(classNo),term,examId:selectedExamId??examId,students:roster.students,subjects,records:marks.records});check();return result;
+   const result=prepareHistoricalMarksInventory({schoolId,classNo:String(classNo),term,examId:selectedExamId??examId,students:roster.students,subjects,records});check();return result;
   }
  }
  if(selectedExamId!==null&&examId!==selectedExamId)throw Error('No matching records for selected exam');
- const result=prepareLegacyGradeReport({schoolId,school:branding,classNo:String(classNo),term,examId,students:roster.students,subjects,records:marks.records});
+ const result=prepareLegacyGradeReport({schoolId,school:branding,classNo:String(classNo),term,examId,students:roster.students,subjects,records});
  check();
  return result;
 }
