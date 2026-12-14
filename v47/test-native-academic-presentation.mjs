@@ -154,7 +154,7 @@ assert.match(compactAttendanceView,/समूहगत Save आंशिक ह�
 assert.match(compactAttendanceView,/\['legacyExport','Export Excel'\]/);
 assert.match(compactAttendanceView,/\['allPresent','All Present'\]/);
 assert.match(compactReportView,/summary\.textContent='Options'/);
-assert.match(compactReportView,/short\.textContent='पूर्वावलोकन — आधिकारिक होइन।'/);
+assert.match(compactReportView,/short\.textContent='आन्तरिक अभिलेख — आधिकारिक नतिजा होइन।'/);
 assert.match(compactReportView,/\['printSheet','Print \/ PDF'\]/);
 assert.doesNotMatch(compactReportView.slice(compactReportView.indexOf('export function arrangeNativeReportWorkspace')),/report-scroll-hint/);
 console.log('PASS compact attendance and report wording; required warnings and controls retained');

@@ -7,7 +7,7 @@ assert.match(js,/\$\('saveClassMarks'\)\.onclick=\(\)=>status\('अङ्क स
 assert.match(js,/actor\.role!=='school_admin'/);
 assert.doesNotMatch(js,/\bcreateSchoolMarkOnly\b|\bsaveVerifiedSmallClassMarks\b/,'Preview must not expose unauthorized mark writes');
 
-assert.match(html,/यी प्रमाणित CDC\/IEMIS नतिजा होइनन्/);assert.match(html,/accept="\.xlsx,application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet"/,'Student marks import must be Excel XLSX only');
+assert.match(html,/आधिकारिक नतिजा प्रकाशन बन्द छ/);assert.match(html,/accept="\.xlsx,application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet"/,'Student marks import must be Excel XLSX only');
 assert.doesNotMatch(js,/localStorage|sessionStorage|eval\(|innerHTML|createSchoolStore|listPage\(/);
 assert.match(js,/finally\{if\(attempt===epoch\)lock\(false\)\}/,'Stale roster request must not unlock controls');
 assert.match(js,/schoolClass!==\$\('schoolClass'\)\.value/,'Roster query must check class before rendering');

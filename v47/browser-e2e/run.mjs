@@ -2215,7 +2215,7 @@ try{
      assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Cancel final confirmation must not write');
      const successDialog=new Promise(resolve=>approveSaveReview(page,undefined,true,resolve));
      await marks.locator('#v46GridSave').click();
-     assert.match(await successDialog,/^(Saved|Updated) successfully\./);
+     assert.equal(await successDialog,'Saved for review. Ledger Save is unavailable for this subject.');
      await marks.locator('#v46GridStatus').filter({hasText:'Save सफल।'}).waitFor({state:'visible'});
      const persisted=(await gridDraftRef.get()).data();
      assert.equal(persisted.revision,(gridBefore?.revision??0)+1);
