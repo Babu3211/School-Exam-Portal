@@ -52,6 +52,29 @@ function settingsReport(subjects,settings){
  }
  return report;
 }
+// Exact Class 3 First Term source inventory, aggregate only; no pupil
+// names, IDs, grades or marks values leave the existing trusted runner.
+function gradeSourceCounts({students,subjects,settings,reviewed,drafts,marks}){
+ const cls='3',term='1st';
+ const ids=new Set(students.filter(s=>isActiveEnrolledStudent(s.data)).map(s=>s.id));
+ const active=new Set(subjects.filter(s=>s.data.active===true).map(s=>s.id));
+ if(!ids.size||ids.size>100||!active.size||active.size>30)throw Error('Class 3 report audit bounds');
+ const configured=new Set(settings.filter(s=>s.data.classId===cls&&s.data.examId===term&&s.data.active===true&&active.has(s.data.subjectId)).map(s=>s.data.subjectId));
+ const keys=new Set([...configured].map(id=>cls+'_'+id+'_'+term));
+ const count=rows=>rows.filter(s=>keys.has(s.id)&&s.data.schoolId===schoolId&&s.data.classId===cls&&s.data.examId===term&&configured.has(s.data.subjectId)).length;
+ const exams=new Map();let outside=0,duplicates=0;
+ for(const {data:m} of marks){
+  if(m.schoolId!==schoolId||m.class!==cls||m.term!==term)throw Error('Class 3 marks scope');
+  if(!ids.has(m.studentId)||!active.has(m.subjectId)){outside++;continue;}
+  const exam=typeof m.examId==='string'?m.examId:'';
+  if(!exams.has(exam))exams.set(exam,new Map());
+  const pairs=exams.get(exam),key=JSON.stringify([m.studentId,m.subjectId]);
+  if(pairs.has(key))duplicates++;
+  pairs.set(key,m.subjectId);
+ }
+ const history=[...exams.values()].map(pairs=>({registeredPairs:pairs.size,configuredPairs:[...pairs.values()].filter(s=>configured.has(s)).length}));
+ return {classId:cls,term,students:ids.size,activeSubjects:active.size,configuredSubjects:configured.size,expectedConfiguredPairs:ids.size*configured.size,expectedRegisteredPairs:ids.size*active.size,currentReviewedSaves:count(reviewed),currentDrafts:count(drafts),historicalRecords:marks.length,historicalExamGroups:history,outsidePairs:outside,duplicatePairs:duplicates,publicationAuthorized:false};
+}
 if(process.argv[2]==='--self-test'){
  const m=[{id:'a',data:{uid:'a',schoolId,role:'viewer',active:true}},{id:'b',data:{uid:'b',schoolId,role:'teacher',active:true}},{id:'c',data:{uid:'c',schoolId,role:'school_admin',active:true}}];
  const r=summarize(m,[{uid:'a',disabled:false},{uid:'b',disabled:true}],[{uid:'c'}]);
@@ -70,6 +93,8 @@ if(process.argv[2]==='--self-test'){
  assert.equal(settings.coverage['10'].activeSubjects,0);
  assert.equal(rosterReport([{id:'a',data:{schoolId,class:'12'}}],{schoolId,classId:'12',version:1,ids:['a']},'12').exactManifest,true);
  assert.throws(()=>rosterReport([{id:'a',data:{schoolId:'999999999',class:'9'}}],null,'9'),/Student scope/);
+ const inv=gradeSourceCounts({students:[{id:'s',data:{schoolId,class:'3',active:true}}],subjects:[{id:'math',data:{active:true}},{id:'science',data:{active:true}}],settings:[setting('3_math_1st','math','3','1st')],reviewed:[],drafts:[],marks:[{data:{schoolId,class:'3',term:'1st',examId:'first',studentId:'s',subjectId:'math'}}]});
+ assert.equal(inv.expectedConfiguredPairs,1);assert.equal(inv.expectedRegisteredPairs,2);assert.equal(inv.currentReviewedSaves,0);assert.deepEqual(inv.historicalExamGroups,[{registeredPairs:1,configuredPairs:1}]);
  console.log('PASS read-only member/Auth, all supported class roster and configured subject/term coverage guards');
 }else{
  if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('Execution scope');
@@ -102,6 +127,16 @@ if(process.argv[2]==='--self-test'){
   if(subjects.length>500||settings.length>3000)throw Error('Settings audit read cap');
   const evidence=settingsReport(subjects,settings);
   console.log('SETTINGS COVERAGE (configured scopes only, not required curriculum): '+JSON.stringify(evidence));
+  // Separate non-authorizing diagnosis. Failure must never be mistaken for
+  // missing marks, nor interfere with the existing release evidence contract.
+  try{
+   const classSubjects=subjects.filter(s=>s.data.class==='3');
+   const currentSettings=settings.filter(s=>s.data.classId==='3'&&s.data.examId==='1st');
+   const read=async collection=>rows(await school.collection(collection).where('classId','==','3').where('examId','==','1st').select('schoolId','classId','subjectId','examId').limit(31).get());
+   const [reviewed,drafts,marks]=await Promise.all([read('spark_reviewed_class_saves'),read('class_mark_drafts'),school.collection('marks').where('class','==','3').where('term','==','1st').select('schoolId','class','term','examId','studentId','subjectId').limit(301).get().then(rows)]);
+   if(reviewed.length>30||drafts.length>30||marks.length>300)throw Error('Class 3 audit read cap');
+   console.log('CLASS3 FIRST TERM GRADE SOURCE COUNTS: '+JSON.stringify(gradeSourceCounts({students:students.filter(s=>s.data.class==='3'),subjects:classSubjects,settings:currentSettings,reviewed,drafts,marks})));
+  }catch(e){console.log('CLASS3 FIRST TERM GRADE SOURCE COUNTS: unavailable ('+String(e?.code??'guard').replace(/[^A-Za-z0-9_-]/g,'').slice(0,40)+')');}
   console.log('AUDIT COMPLETE: target school only; no writes; quota, source account restoration and real sign-in not certified');
  }catch(e){console.error('Read-only release evidence blocked: '+String(e?.code??'guard').replace(/[^A-Za-z0-9_-]/g,'').slice(0,60));process.exitCode=1}
  finally{await deleteApp(app)}
