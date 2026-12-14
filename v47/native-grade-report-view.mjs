@@ -61,6 +61,9 @@ export function arrangeNativeReportWorkspace(root,name){
   legacyOptions.append(legacyTitle,originals,...[individual].filter(Boolean),...extra.filter(p=>p.textContent.includes('एक विद्यार्थीको समीक्षा')));
   const note=doc.createElement('p');note.id='sheetSourceNotice';note.className='sheet-source-note';
   buttons.after(sourceActions,note,legacyOptions);
+  // Keep publication status visible, but not as a top-of-page error banner.
+  // The actual grade sheet and exports retain their original safety warnings.
+  if(warning&&short){short.textContent='प्रकाशन बाँकी — विद्यालयको आन्तरिक अभिलेख';warning.classList.remove('warn');warning.classList.add('sheet-publication-status');note.after(warning);}
   $('progress').after(errorDetail);
   // The existing Grade Ledger remains available from its tab. Do not put
   // the entire class ledger ahead of the student's actual Grade Sheet.
@@ -104,6 +107,7 @@ export function mountNativeGradeReport({host,connection,member,isCurrent,navigat
   main .simple-grade-sheet .sheet-source-actions button{background:#edf3fb;color:#31516f;border:1px solid #d5e2f1;min-height:44px;font-weight:650;margin:0;padding:8px 12px}
   main .simple-grade-sheet .sheet-source-actions button[aria-pressed=true]{background:#1769d2;color:white;border-color:#1769d2}
   main .simple-grade-sheet .sheet-source-note{font-size:12px;color:#465e78}
+  main .simple-grade-sheet .sheet-publication-status{font-size:12px;color:#465e78;background:transparent;border:0;padding:0;margin:4px 0 8px}
   main .simple-grade-sheet #sheetPreviousOptions:not([hidden]){padding:8px;margin:8px 0}
   main .simple-grade-sheet #sheetPreviousOptions label{display:flex;flex-direction:column;gap:6px;margin:6px 0}
   main .simple-grade-sheet #sheetPreviousOptions #individualReviewArea{flex-direction:row;align-items:center}
