@@ -11,8 +11,8 @@ catch(error){ console.error('V46 academic comparison failed',error.message.slice
 const checks=[
  ['V46 IEMIS entry, ledger and CDC source comparison',Boolean(academicSources),'Review source differences against pinned V46 before release'],
  ['V46 dashboard parity',!/development workspace|independent prototypes|Development Hub|data-release-status="Development only|परीक्षणका लागि मात्र — विद्यालयको अन्तिम सञ्चालनका लागि स्वीकृत छैन/i.test(hub),'Development/acceptance notice remains; independent live V46 dashboard parity is not certified by static source'],
- ['Official marks save',!/Save\/Publish unavailable|Save\/Publish is disabled|Individual Save disabled/i.test(marks),'Marks page disables official Save/Publish'],
- ['CDC/IEMIS official grading',!/NOT verified CDC\/IEMIS|NOT a CDC\/IEMIS result|CDC\/IEMIS नतिजा[^।]*होइन|CDC\/IEMIS नतिजा[^।]*स्वीकृत छैन/i.test(marks),'School-scoped official output still requires acceptance independently of the V46 source comparison'],
+ ['Official marks save',!/Official publication unavailable|Save\/Publish unavailable|Save\/Publish is disabled|Individual Save disabled/i.test(marks),'Marks page disables official Save/Publish'],
+ ['CDC/IEMIS official grading',!/आधिकारिक नतिजा प्रकाशन बन्द छ|NOT verified CDC\/IEMIS|NOT a CDC\/IEMIS result|CDC\/IEMIS नतिजा[^।]*होइन|CDC\/IEMIS नतिजा[^।]*स्वीकृत छैन/i.test(marks),'School-scoped official output still requires acceptance independently of the V46 source comparison'],
  ['Hosting target',hosting.hosting?.public==='dist','V47 Hosting must point at dist'],
  ['School-scoped security rules',/function activeMember\(sid\)/.test(rules)&&/function canRead\(sid\)/.test(rules),'School membership and scoped read helpers must exist']
 ];

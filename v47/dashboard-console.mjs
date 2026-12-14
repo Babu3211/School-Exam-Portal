@@ -670,7 +670,7 @@ $('systemTestRun').onclick=async()=>{
  resetSystemTest();const request=systemTestRequest;systemTestRunning=true;$('systemTestRun').disabled=true;
  const current=()=>request===systemTestRequest&&verified===selected&&auth.currentUser?.uid===selected.uid&&selected.role==='school_admin';
  const check=()=>{if(!current()||Date.now()-lastActivity>=MAX_IDLE_MS)throw Error('Diagnostic session changed')};
- $('systemTestStatus').textContent='सीमित Read-only परीक्षण हुँदैछ…';
+ $('systemTestStatus').textContent='अभिलेख जाँच हुँदैछ…';
  try{
   check();
   const {runAdminSystemTest,systemTestReportText}=await import('./admin-system-test.mjs');check();
@@ -684,9 +684,9 @@ $('systemTestRun').onclick=async()=>{
   check();systemTestReport=systemTestReportText(result);
   const rows=document.createDocumentFragment();for(const row of result.rows)appendDiagnosticRow(rows,row);
   check();$('systemTestResult').replaceChildren(rows);
-  $('systemTestStatus').textContent=(result.finalAdminVerified?'Read-only परीक्षण सम्पन्न।':'परीक्षण रोकियो।')+' Server requests: '+result.serverRequests+'। Production प्रमाणित होइन।';
+  $('systemTestStatus').textContent=(result.finalAdminVerified?'अभिलेख जाँच सम्पन्न।':'जाँच रोकियो।')+' Server requests: '+result.serverRequests+'। यो Read-only जाँच हो।';
   $('systemTestDownload').disabled=false;
- }catch{if(current())$('systemTestStatus').textContent='परीक्षण असफल वा सत्र उपलब्ध छैन। पुनः Login जाँच्नुहोस्।';}
+ }catch{if(current())$('systemTestStatus').textContent='जाँच असफल वा सत्र उपलब्ध छैन। पुनः Login जाँच्नुहोस्।';}
  finally{if(request===systemTestRequest){systemTestRunning=false;$('systemTestRun').disabled=false}}
 };
 $('systemTestDownload').onclick=()=>{
@@ -701,7 +701,7 @@ $('roleAcceptanceRun').onclick=async()=>{
  resetRoleTest();const epoch=roleTestEpoch;$('roleAcceptanceRun').disabled=true;
  const current=()=>epoch===roleTestEpoch&&verified===selected&&auth.currentUser?.uid===selected.uid;
  const check=()=>{if(!current()||Date.now()-lastActivity>=MAX_IDLE_MS)throw Error('Diagnostic session changed')};
- $('roleAcceptanceStatus').textContent='Read-only भूमिका परीक्षण हुँदैछ…';
+ $('roleAcceptanceStatus').textContent='भूमिका जाँच हुँदैछ…';
  try{
   check();const {runRoleAcceptance}=await import('./role-acceptance-test.mjs');check();
   const report=await runRoleAcceptance({schoolId:selected.schoolId,uid:selected.uid,role:selected.role,build:$('portalBuild').textContent.replace(/^Build\s*/,''),assertSession:check,
@@ -713,8 +713,8 @@ $('roleAcceptanceRun').onclick=async()=>{
   check();roleTestReport={report,selected};
   const rows=document.createDocumentFragment();for(const row of report.rows)appendDiagnosticRow(rows,row,report.role);
   check();$('roleAcceptanceResult').replaceChildren(rows);
-  $('roleAcceptanceStatus').textContent='Read-only परीक्षण सम्पन्न। Production प्रमाणित होइन।';$('roleAcceptanceDownload').disabled=false;
- }catch{if(current())$('roleAcceptanceStatus').textContent='परीक्षण असफल वा सत्र परिवर्तन भयो। पुनः Login जाँच्नुहोस्।';}
+  $('roleAcceptanceStatus').textContent='अभिलेख जाँच सम्पन्न। यो Read-only जाँच हो।';$('roleAcceptanceDownload').disabled=false;
+ }catch{if(current())$('roleAcceptanceStatus').textContent='जाँच असफल वा सत्र परिवर्तन भयो। पुनः Login जाँच्नुहोस्।';}
  finally{if(epoch===roleTestEpoch)$('roleAcceptanceRun').disabled=false;}
 };
 $('roleAcceptanceDownload').onclick=()=>{

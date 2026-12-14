@@ -10,7 +10,7 @@ assert.match(native,/details\.append\(summary,sourceLabel\)/);
 assert.match(native,/\.report-filters\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
 assert.match(native,/\.report-source-field\{grid-column:1\/-1\}/);
 assert.match(native,/warning.replaceChildren\(short\)/);
-assert.match(native,/short\.textContent='पूर्वावलोकन — आधिकारिक होइन।'/);
+assert.match(native,/short\.textContent='आन्तरिक अभिलेख — आधिकारिक नतिजा होइन।'/);
 assert.match(native,/details\.append\(\$\('historicalReference'\)/);
 assert.match(native,/errorDetail\.id='reportErrorDetail'/);
 assert.match(native,/\['printSheet','Print \/ PDF'\]/);

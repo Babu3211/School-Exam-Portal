@@ -34,7 +34,7 @@ assert.ok(html.includes('data-required-role="school_admin"'),'Admin-only module 
 // Concise navigation does not imply official publication: the actual warning and report gate remain.
 assert.match(html,/id="dashboardReleaseNotice"[^>]*role="note"/);
 const reportView=readFileSync(new URL('./native-grade-report-view.mjs',import.meta.url),'utf8');
-assert.match(reportView,/पूर्वावलोकन — आधिकारिक होइन/);
+assert.match(reportView,/आन्तरिक अभिलेख — आधिकारिक नतिजा होइन/);
 assert.match(reportView,/official publication is disabled/);
 console.log('V47 School Admin navigation is role-gated and reverified; other modules remain visible');
 
@@ -270,7 +270,7 @@ assert.match(loginHandler,/finally\{busy=false;for\(const id of fields\)\$\(id\)
 assert.match(sharedStyle,/#dashboardLoginForm \.login-trusted-device input\[type=checkbox\]/);
 assert.ok(html.indexOf('id="dashboardLogin"')<html.indexOf('id="installBanner"'),'Installation must not push the login form down');
 assert.doesNotMatch(html,/class="login-module-scope"/);
-assert.match(html,/class="preview-label">Test Preview/);
+assert.doesNotMatch(html,/>Test Preview</);assert.match(html,/SMSS Exam Portal — V47<\/title>/);
 assert.match(html,/id="loginSchoolNameNe"/);
 assert.match(html,/id="changeSchool"/);
 const adminSource=readFileSync(new URL('./school-admin-console.mjs',import.meta.url),'utf8');

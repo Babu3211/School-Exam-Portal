@@ -2215,7 +2215,7 @@ try{
      assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Cancel final confirmation must not write');
      const successDialog=new Promise(resolve=>approveSaveReview(page,undefined,true,resolve));
      await marks.locator('#v46GridSave').click();
-     assert.match(await successDialog,/^(Saved|Updated) successfully\./);
+     assert.equal(await successDialog,'Saved for review. Ledger Save is unavailable for this subject.');
      await marks.locator('#v46GridStatus').filter({hasText:'Save सफल।'}).waitFor({state:'visible'});
      const persisted=(await gridDraftRef.get()).data();
      assert.equal(persisted.revision,(gridBefore?.revision??0)+1);
@@ -4307,7 +4307,7 @@ try{
    await ad.page.locator('#inspectClassMarks').click();await wait(ad.page,()=>!document.getElementById('saveClassDraft').disabled);
    await db.doc(bPath).set({schoolId:sid,class:klass,studentId:b,subjectId:sub});
    approveSaveReview(ad.page);await ad.page.locator('#saveClassDraft').click();
-   await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Draft Save को स्थिति पुष्टि भएन'));
+   await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Save को स्थिति पुष्टि भएन'));
    assert.deepEqual((await db.doc(adminPath).get()).data(),savedAdmin);
    await db.doc(bPath).delete();
    assert.deepEqual((await db.doc(teacherPath).get()).data(),savedTeacher);
