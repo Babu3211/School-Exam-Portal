@@ -1,5 +1,5 @@
 import {createReadyGridData} from './ready-grid-data.mjs';
-import {arrangeRegisteredPicker} from './registered-subject-picker.mjs';
+import {arrangeRegisteredPicker,reportSubjectNames} from './registered-subject-picker.mjs';
 import {setRevisionAction} from './save-control-presentation.mjs';
 import {selectedGridSubject,gridExcelSample,gridExcelCurrent,applyGridExcel,pasteGridSubject} from './v46-grid-excel.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
@@ -175,9 +175,10 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    status.textContent='Mark Entry लोड हुँदैछ…';
    const {inventory,roster,scopes,skipped,historicalCount,historyReview,school}=await ready.take(gridKey(classId,examId),()=>prepareGrid(classId,examId,check));check();
    await verify(check);reviewedSchool=school;
-   // Unavailable subjects remain visible, disabled and explained by their picker labels.
-   // Do not repeat the same Settings notice above the grid.
-   missing.hidden=true;
+   // Only configured subjects are selectable. Keep an actionable Settings notice separate from the picker.
+   const names=inventory.unconfiguredSubjects.map(s=>s.name);
+   missing.textContent=reportSubjectNames(names,names.length).trim();
+   missing.hidden=!missing.textContent;
    if(!scopes.length){status.textContent='अङ्क राख्न Assessment Settings जाँच्नुहोस्।';return;}
    const students=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{numeric:true,sensitivity:'base'})||a.id.localeCompare(b.id)).map(s=>({...s,studentNameEnglish:studentDisplayName(s)}));
    const applicable=(student,name)=>scopes.find(s=>s.name===name)?.studentIds.includes(student.id)===true;
