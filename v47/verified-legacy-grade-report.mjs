@@ -13,7 +13,8 @@ import {selectConfiguredLegacyReportSubjects,summarizeLegacyReportSubjectCoverag
 export function assertLegacyReportGridCount(students,subjects,records,subjectCoverage=[]){
  if(!Number.isSafeInteger(students)||students<1||students>1500||!Number.isSafeInteger(subjects)||subjects<1||subjects>30||!Number.isSafeInteger(records)||records<0||records>30000)throw Error('Invalid report inventory counts');
  const expected=students*subjects;
- if(records!==expected){
+ const hasSubjectGaps=Array.isArray(subjectCoverage)&&subjectCoverage.some(row=>Number.isSafeInteger(row?.missing)&&row.missing>0);
+ if(records!==expected||hasSubjectGaps){
   const error=Error('Complete class and subject marks required');
   error.code='smss/incomplete-legacy-grid';
   error.reportCounts=Object.freeze({students,subjects,records,expected,subjectCoverage:Object.freeze(subjectCoverage)});
