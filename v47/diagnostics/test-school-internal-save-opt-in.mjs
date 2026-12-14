@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {activationPlan,activateSchool} from './activate-school-internal-save.mjs';
+import {activationPlan,activateSchool,schoolSaveApiFailure} from './activate-school-internal-save.mjs';
 const project='smss-exam-portal-v47',sid='300160003',path='projects/'+project+'/databases/(default)/documents/schools/'+sid;
 const base={name:path,updateTime:'2026-12-14T00:00:00.000000Z',fields:{id:{stringValue:sid},active:{booleanValue:true},rosterManifestMode:{stringValue:'ready'}}};
 const enabled={...base,fields:{...base.fields,sparkReviewedClassSavesEnabled:{booleanValue:true}}};
@@ -27,3 +27,9 @@ const repeat=await run([rule,source,enabled],true);assert.equal(repeat.calls.len
 await assert.rejects(run([rule,{source:{files:[{content:'other'}]}}],true),/fingerprint/);
 await assert.rejects(run([rule,source,base,{rulesetName:rule.rulesetName+'changed'}],true),/Rules changed/);
 console.log('PASS exact school opt-in, inspect-only, CAS, single-field write, readback, already enabled no-op, frozen school and Rules drift rejection');
+
+const sensitive={error:{status:'RESOURCE_EXHAUSTED',message:'arbitrary private identifier',details:[{metadata:{private:'secret'}}]}};
+assert.equal(schoolSaveApiFailure(3,429,sensitive),'Firestore school read HTTP 429 RATE_OR_QUOTA_LIMIT RESOURCE_EXHAUSTED; stop without retry');
+assert.equal(schoolSaveApiFailure(1,429,null),'Rules release HTTP 429 RATE_OR_QUOTA_LIMIT; stop without retry');
+assert.doesNotMatch(schoolSaveApiFailure(3,429,sensitive),/private|secret/);
+console.log('PASS safe exact API phase and quota classification without raw error details');
