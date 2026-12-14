@@ -4346,7 +4346,7 @@ try{
  // a private draft. Exercise the enabled gate with a disposable synthetic school.
  {
   const sid='88888777',base='schools/'+sid,id='1_math_final',uid='alpha-admin';
-  const school=db.doc(base),scope={schoolId:sid,classId:'1',subjectId:'math',examId:'final'};
+  const scope={schoolId:sid,classId:'1',subjectId:'math',examId:'final'};
   const components=[{key:'count',name:'No. of Learning Achievement',fullMarks:5},{key:'got',name:'Obtained Learning Achievement',fullMarks:20}];
   const draft=db.doc(base+'/class_mark_drafts/'+id),saved=db.doc(base+'/spark_reviewed_class_saves/'+id);
   const reviews=[1,2].map(n=>db.doc(base+'/class_mark_draft_reviews/'+id+'/revisions/r'+n));
@@ -4359,9 +4359,21 @@ try{
    [base+'/subjects/math',{schoolId:sid,class:'1',active:true,name:'Mathematics',creditHour:4}],
    [base+'/mark_settings/'+id,{...scope,id,active:true,components}]
   ]);
+  const teacherUid='alpha-teacher',teacherId='1_english_final',teacherScope={...scope,subjectId:'english'};
+  const teacherDraft=db.doc(base+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+teacherId);
+  const teacherAdmin=db.doc(base+'/class_mark_drafts/'+teacherId);
+  const teacherReview=db.doc(base+'/class_mark_draft_reviews/'+teacherId+'/revisions/r1');
+  const teacherLedger=db.doc(base+'/spark_reviewed_class_saves/'+teacherId);
+  const teacherOfficial=db.doc(base+'/official_marks_pointers/'+sha(JSON.stringify(['1','english','final'])));
+  const teacherFixture=new Map([
+   [base+'/members/'+teacherUid,{schoolId:sid,uid:teacherUid,role:'teacher',active:true}],
+   [base+'/subjects/english',{schoolId:sid,class:'1',active:true,name:'English',creditHour:4}],
+   [base+'/mark_settings/'+teacherId,{...teacherScope,id:teacherId,active:true,components}],
+   [base+'/teacher_assignments/'+[sid,teacherUid,'1','english'].join(':'),{schoolId:sid,uid:teacherUid,classId:'1',subjectId:'english',active:true}]
+  ]);
   const {page,context,errors}=await newSession();
   try{
-   for(const p of fixture.keys())assert.equal((await db.doc(p).get()).exists,false,p+' collision');
+   for(const p of [...fixture.keys(),...teacherFixture.keys()])assert.equal((await db.doc(p).get()).exists,false,p+' collision');
    assert.equal((await draft.get()).exists,false);assert.equal((await saved.get()).exists,false);
    const batch=db.batch();for(const [p,v] of fixture)batch.set(db.doc(p),v);await batch.commit();
    await page.goto(origin+'/marks-entry.html?schoolId='+sid);
@@ -4399,10 +4411,56 @@ try{
    assert.equal((await official.get()).exists,false);assert.equal((await db.collection(base+'/marks').get()).size,0);
    assert.deepEqual(errors,[]);
    console.log('PASS direct Admin Grid Save and Single Subject Update create exact internal ledger, retain review history and never publish');
+   const teacherBatch=db.batch();for(const [p,v] of teacherFixture)teacherBatch.set(db.doc(p),v);await teacherBatch.commit();
+   const t=await newSession(),ad=await newSession();
+   try{
+    await t.page.goto(origin+'/teacher-assigned-class.html?schoolId='+sid);
+    await wait(t.page,()=>!document.getElementById('login').disabled);
+    await t.page.locator('#email').fill(email(teacherUid));await t.page.locator('#password').fill(password);
+    await t.page.locator('#login').click();await wait(t.page,()=>!document.getElementById('work').hidden);
+    await t.page.locator('#classId').selectOption('1');await t.page.locator('#draftTerm').selectOption('final');
+    await wait(t.page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='english'));
+    await t.page.locator('#subjectId').selectOption('english');await t.page.locator('#loadTeacherDraft').click();
+    await wait(t.page,()=>document.querySelectorAll('#teacherDraftRows tr').length===1);
+    await t.page.locator('#teacherDraftRows input[data-component="count"]').fill('5');
+    await t.page.locator('#teacherDraftRows input[data-component="got"]').fill('16');
+    await t.page.locator('#inspectTeacherDraft').click();await wait(t.page,()=>!document.getElementById('saveTeacherDraft').disabled);
+    approveSaveReview(t.page);await t.page.locator('#saveTeacherDraft').click();
+    await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Revision 1 सुरक्षित'));
+    const originalTeacher=(await teacherDraft.get()).data();
+    assert.equal(originalTeacher.entries[0].values.got,16);assert.equal((await teacherLedger.get()).exists,false);
+    await ad.page.goto(origin+'/teacher-draft-review.html?schoolId='+sid);
+    await wait(ad.page,()=>!document.getElementById('login').disabled);
+    await ad.page.locator('#email').fill(email(uid));await ad.page.locator('#password').fill(password);
+    await ad.page.locator('#login').click();await wait(ad.page,()=>!document.getElementById('reviewArea').hidden);
+    await ad.page.locator('#classId').selectOption('1');await ad.page.locator('#loadReviewAssignments').click();
+    await wait(ad.page,()=>!document.getElementById('reviewAssignment').disabled);
+    const option=await ad.page.locator('#reviewAssignment option').evaluateAll((opts,teacher)=>opts.find(o=>o.textContent.includes(teacher)&&o.textContent.includes('English'))?.value,teacherUid);
+    assert.ok(option);await ad.page.locator('#reviewAssignment').selectOption(option);await ad.page.locator('#examId').selectOption('final');
+    await ad.page.locator('#review').click();await wait(ad.page,()=>!document.getElementById('copyDraft').disabled);
+    ad.page.once('dialog',d=>d.accept());await ad.page.locator('#copyDraft').click();
+    await wait(ad.page,()=>document.getElementById('reviewStatus').textContent.includes('नयाँ Admin Draft सुरक्षित भयो'));
+    await ad.page.locator('#review').click();await wait(ad.page,()=>!document.getElementById('approveMatchingDraft').disabled);
+    assert.equal(await ad.page.locator('#approveMatchingDraft').textContent(),'Save to Ledger');
+    approveSaveReview(ad.page,undefined,false);await ad.page.locator('#approveMatchingDraft').click();
+    await wait(ad.page,()=>document.getElementById('privateReviewStatus').textContent.includes('समीक्षा रद्द'));
+    assert.equal((await teacherReview.get()).exists,false);assert.equal((await teacherLedger.get()).exists,false);
+    const approved=new Promise(resolve=>approveSaveReview(ad.page,d=>assert.match(d.message(),/school-internal ledger/),true,resolve));
+    await ad.page.locator('#approveMatchingDraft').click();assert.equal(await approved,'Saved successfully.');
+    const ledger=(await teacherLedger.get()).data(),stored=(await teacherAdmin.get()).data();
+    assert.equal(ledger.saveRevision,1);assert.deepEqual(ledger.draft,stored);assert.deepEqual(ledger.draft.entries,originalTeacher.entries);
+    assert.deepEqual((await teacherReview.get()).data().draft,stored);
+    const repeated=new Promise(resolve=>approveSaveReview(ad.page,undefined,true,resolve));
+    await ad.page.locator('#approveMatchingDraft').click();assert.equal(await repeated,'Already saved.');
+    assert.deepEqual((await teacherLedger.get()).data(),ledger);assert.deepEqual((await teacherDraft.get()).data(),originalTeacher);
+    assert.equal((await teacherOfficial.get()).exists,false);assert.equal((await db.collection(base+'/marks').get()).size,0);
+    assert.deepEqual(t.errors,[]);assert.deepEqual(ad.errors,[]);
+    console.log('PASS Teacher Save, explicit matching Admin approval, internal ledger and read-only repeated approval');
+   }finally{await t.context.close();await ad.context.close();}
   }finally{
    await context.close();
-   for(const ref of [...reviews,saved,draft,official])await ref.delete();
-   for(const p of [...fixture.keys()].reverse())await db.doc(p).delete();
+   for(const ref of [...reviews,saved,draft,official,teacherDraft,teacherAdmin,teacherReview,teacherLedger,teacherOfficial])await ref.delete();
+   for(const p of [...teacherFixture.keys(),...fixture.keys()].reverse())await db.doc(p).delete();
   }
  }
  // Complete selected-class table: >100 students, empty class, fast class
