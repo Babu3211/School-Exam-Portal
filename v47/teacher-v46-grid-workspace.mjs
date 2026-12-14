@@ -110,12 +110,13 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
    return {roster,scopes,skipped,reviewCount};
  }
  const gridKey=(classId,examId,ids)=>JSON.stringify([seq,uid,schoolId,classId,examId,ids]);
+ const preparationCheck=(n,classId,examId,ids)=>{const check=scopeCheck(n,classId,examId),key=JSON.stringify(ids);return ()=>{check();if(refresh.disabled||JSON.stringify(selected())!==key)throw Error('Teacher assignment selection changed; Refresh');}};
  function schedulePreparation(){
   clearTimeout(prepareTimer);
   if(disposed||busy||grid||!isCurrent()||work.hidden||!checkMode()||refresh.disabled||!selected().length||auth.currentUser?.uid!==uid)return;
   prepareTimer=setTimeout(()=>{
    if(disposed||busy||grid||!isCurrent()||work.hidden||!checkMode()||refresh.disabled||auth.currentUser?.uid!==uid)return;
-   const classId=filters[0].value,examId=filters[1].value,ids=selected(),check=scopeCheck(seq,classId,examId);
+   const classId=filters[0].value,examId=filters[1].value,ids=selected(),check=preparationCheck(seq,classId,examId,ids);
    if(!ids.length)return;
    void ready.start(gridKey(classId,examId,ids),()=>prepareGrid(classId,examId,ids,check)).catch(()=>{});
   },350);
@@ -125,7 +126,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
   if(busy||!checkMode()||refresh.disabled)return;
   if(dirty()&&!window.confirm('असुरक्षित अङ्क हटाउने?'))return;
   clearTimeout(prepareTimer);if(grid)clear();
-  previous=filters.map(f=>f.value);const n=seq,classId=filters[0].value,examId=filters[1].value,check=scopeCheck(n,classId,examId),ids=selected();
+  previous=filters.map(f=>f.value);const n=seq,classId=filters[0].value,examId=filters[1].value,ids=selected(),check=preparationCheck(n,classId,examId,ids);
   setBusy(true);status.textContent='Mark Entry लोड हुँदैछ…';
   try{
    const {roster,scopes,skipped,reviewCount}=await ready.take(gridKey(classId,examId,ids),()=>prepareGrid(classId,examId,ids,check));check();
