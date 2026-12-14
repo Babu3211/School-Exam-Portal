@@ -104,11 +104,10 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     loadDisplayClassRoster({db,api,actor,schoolId,classId})
    ]);check();
    if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in roster');
-   const studentReader=createLegacyGridStudentReader({db,api,actor,schoolId,classId,term:examId,assertCurrent:check});
+   const studentReader=createLegacyGridStudentReader({db,api,actor,schoolId,classId,term:examId,assertCurrent:check,roster});
    const scopes=[],skipped=[];let historicalCount=0,historyReview=0;
-   const ordered=orderV46SubjectRows(inventory.subjects,classId);let completed=0;status.textContent='विषय: 0 / '+ordered.length;
+   const ordered=orderV46SubjectRows(inventory.subjects,classId);status.textContent='Mark Entry लोड हुँदैछ…';
    const loaded=await loadOrderedGridSubjects(ordered,async sub=>{
-    try{
     const context={schoolId,classId,subjectId:sub.id,examId},settingsId=completeClassDraftId(context);
     const settings={...inventory.settings.find(x=>x.subjectId===sub.id),settingsId};
     let schema;try{schema=configuredGridSchema({...context,settings})}catch{return {skipped:sub.name}}
@@ -128,7 +127,6 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
      needsReview=!!(prefill.reason||prefill.skipped);
     }
     return {scope:{name:sub.name,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map(entries.map(row=>[row.studentId,row])),revision:restored?.revision??0},loadedCount,needsReview};
-    }finally{check();status.textContent='विषय: '+(++completed)+' / '+ordered.length;}
    },check);
    for(const item of loaded){
     if(item.skipped!==undefined){skipped.push(item.skipped);continue}
