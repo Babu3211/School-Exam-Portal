@@ -4307,7 +4307,7 @@ try{
    await ad.page.locator('#inspectClassMarks').click();await wait(ad.page,()=>!document.getElementById('saveClassDraft').disabled);
    await db.doc(bPath).set({schoolId:sid,class:klass,studentId:b,subjectId:sub});
    approveSaveReview(ad.page);await ad.page.locator('#saveClassDraft').click();
-   await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Draft Save को स्थिति पुष्टि भएन'));
+   await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Save को स्थिति पुष्टि भएन'));
    assert.deepEqual((await db.doc(adminPath).get()).data(),savedAdmin);
    await db.doc(bPath).delete();
    assert.deepEqual((await db.doc(teacherPath).get()).data(),savedTeacher);
