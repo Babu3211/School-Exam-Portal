@@ -1,6 +1,6 @@
 // GET-only common-time inventory. Never log private rows, IDs or credentials.
 import {createRequire} from 'node:module';
-import {compareExactAcademicGap} from './exact-academic-gap.mjs';
+import {compareExactAcademicGap,compareClass3FirstTermSubjects} from './exact-academic-gap.mjs';
 const sid='300160003',sp='exam-portal-smss-95016',tp='smss-exam-portal-v47';
 const root=p=>'projects/'+p+'/databases/(default)/documents',base=root(tp)+'/schools/'+sid;
 const readTime=new Date(Date.now()-15000).toISOString();
@@ -49,7 +49,9 @@ async function main(){
   try{
    const source=await list(root(sp)+'/'+name,st,cap),target=await list(base+'/'+name,tt,cap);
    const summary=compareExactAcademicGap({schoolId:sid,name,source,target});
-   console.log('EXACT GAP '+name+': '+JSON.stringify(summary));completed.push(name);
+   console.log('EXACT GAP '+name+': '+JSON.stringify(summary));
+   if(name==='marks')console.log('CLASS3 V46 V47 FIRST TERM SUBJECT EVIDENCE: '+JSON.stringify(compareClass3FirstTermSubjects({schoolId:sid,source,target})));
+   completed.push(name);
   }catch(e){
    blocked.push(name);console.log('GAP BLOCKED '+name+': '+(/^HTTP [0-9]{3}$/.test(e.message)?e.message:'scope or inventory guard'));
    if(/^(HTTP (?:401|403|429)|request cap)$/.test(e.message))break;
