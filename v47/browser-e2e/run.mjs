@@ -2016,7 +2016,7 @@ try{
     assert.equal(await marks.locator('#v46GridSave').textContent(),'Save');
     assert.equal(await marks.locator('#v46GridSample').isVisible(),true);
     assert.equal(await marks.locator('#v46GridSample').isDisabled(),true);
-    assert.equal(await marks.locator('#v46GridSample').textContent(),'Sample Download');
+    assert.equal(await marks.locator('#v46GridSample').textContent(),'Sample Excel');
     assert.equal(await marks.locator('#v46GridExport').isVisible(),true);
     assert.equal(await marks.locator('#v46GridFile').isVisible(),true);
     const compact=await marks.evaluate(el=>{
@@ -2198,7 +2198,7 @@ try{
      assert.equal(await gridScore.inputValue(),edited+'.0');
      page.once('dialog',d=>d.accept());
      await marks.locator('#v46GridSave').click();
-     await marks.locator('#v46GridStatus').filter({hasText:'सुरक्षित भयो'}).waitFor({state:'visible'});
+     await marks.locator('#v46GridStatus').filter({hasText:'Save सफल।'}).waitFor({state:'visible'});
      const persisted=(await gridDraftRef.get()).data();
      assert.equal(persisted.revision,(gridBefore?.revision??0)+1);
      assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
