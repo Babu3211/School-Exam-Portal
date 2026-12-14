@@ -446,7 +446,7 @@ jobs:
           # this scope check. All legacy regressions below remain mandatory.
           if os.environ.get('GITHUB_HEAD_REF')=='integration/v47-main-preflight-20261213':
             base='edb1ffed4c1abe9c312f8911023ca622eeedbce3'
-            reviewed='d17fe9e5473c899d20c7e9908c7ea5e292340137'
+            reviewed='25294b01455af5528d8989acd072301ba590a2d7'
             assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()==base, 'Main changed: repeat integration review'
             subprocess.check_call(['git','fetch','--no-tags','--depth=1','origin',reviewed])
             scheduler='.github/workflows/v47-native-demo-scheduled-reset.yml'
