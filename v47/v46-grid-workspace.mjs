@@ -40,6 +40,22 @@ export async function loadOrderedGridSubjects(subjects,load,check){
  return results;
 }
 
+// V46-style bulk prefetch, scoped to the selected school, class and term.
+// Admin rules allow list; teacher drafts remain individual authorized reads.
+export async function readAdminGridDraftInventory({db,api,schoolId,classId,examId,check}){
+ check();
+ const q=api.query(api.collection(db,'schools',schoolId,'class_mark_drafts'),api.where('classId','==',classId),api.where('examId','==',examId),api.limit(101));
+ const snap=await api.getDocsFromServer(q);check();
+ if(!Array.isArray(snap?.docs)||snap.docs.length>100)throw Error('Class Draft inventory exceeds limit');
+ const drafts=new Map();
+ for(const doc of snap.docs){
+  const row=doc.data();
+  if(!row||row.schoolId!==schoolId||row.classId!==classId||row.examId!==examId||!/^([A-Za-z0-9_-]{1,128})$/.test(row.subjectId)||doc.id!==completeClassDraftId({classId,examId,subjectId:row.subjectId})||drafts.has(doc.id)||doc.ref?.path!==undefined&&doc.ref.path!=='schools/'+schoolId+'/class_mark_drafts/'+doc.id)throw Error('Class Draft inventory scope mismatch');
+  drafts.set(doc.id,row);
+ }
+ return drafts;
+}
+
 class RegisteredSubjectGrid extends ConfiguredV46Grid{
  render(){
   super.render();
@@ -99,9 +115,10 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    status.textContent='विद्यार्थी, विषय र Settings लोड हुँदैछन्…';await verify(check);
    const schoolSnapshot=await api.getDocFromServer(api.doc(db,'schools',schoolId));check();reviewedSchool=schoolSnapshot.exists()?schoolSnapshot.data():null;
    // Independent, school-scoped reads; retain the same validation and final role check.
-   const [inventory,roster]=await Promise.all([
+   const [inventory,roster,draftInventory]=await Promise.all([
     (async()=>{const subjects=(await readSchoolSubjectCatalog({db,api,actor,schoolId,schoolClass:classId,assertCurrent:check})).map(s=>({...s,schoolId,class:classId}));check();return readConfiguredSubjectScope({db,api,schoolId,classId,examId,assertCurrent:check,subjects})})(),
-    loadDisplayClassRoster({db,api,actor,schoolId,classId})
+    loadDisplayClassRoster({db,api,actor,schoolId,classId}),
+    readAdminGridDraftInventory({db,api,schoolId,classId,examId,check})
    ]);check();
    if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in roster');
    const studentReader=createLegacyGridStudentReader({db,api,actor,schoolId,classId,term:examId,assertCurrent:check,roster});
@@ -114,8 +131,8 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     const elective=await readElectiveSubjectRoster({db,api,actor,schoolId,classId,subjectId:sub.id,expectedStudentIds:roster.studentIds,assertCurrent:check});check();
     if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready')){return {skipped:sub.name}}
     const scoped=selectSubjectDraftRoster(roster,elective);
-    const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'class_mark_drafts',settingsId));check();
-    const restored=snap.exists()?verifyStoredCompleteClassDraft({...context,settings,expectedStudentIds:scoped.studentIds,stored:snap.data()}):null;
+    const stored=draftInventory.get(settingsId);
+    const restored=stored?verifyStoredCompleteClassDraft({...context,settings,expectedStudentIds:scoped.studentIds,stored}):null;
     // A current saved Draft always takes precedence. Otherwise display only
     // historical entries whose original year, components and roster are verified.
     // Never synthesize missing values or save during load.
