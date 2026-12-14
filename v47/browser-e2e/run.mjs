@@ -2958,6 +2958,13 @@ try{
     }finally{await page.unroute(pattern,deny)}
    }
    if(role==='school_admin'||role==='viewer'){
+    // The historical report now follows exact class/term Assessment Settings.
+    // Seed a synthetic 1st Term setting so the incomplete review can be shown.
+    const reportSettingRef=db.doc('schools/'+school.sid+'/mark_settings/1_math_1st');
+    if(!(await reportSettingRef.get()).exists)await reportSettingRef.set({id:'1_math_1st',schoolId:school.sid,classId:'1',subjectId:'math',examId:'1st',active:true,components:[
+     {key:'count',name:'No. of Learning Achievement',fullMarks:5},
+     {key:'got',name:'Obtained Learning Achievement',fullMarks:20}
+    ]});
     for(const route of ['mark-entry-ledger','mark-ledger','grade-ledger','grade-sheet']){
      const pattern='**/'+route+'.html?schoolId=*',deny=route=>route.abort();
      await page.route(pattern,deny);
