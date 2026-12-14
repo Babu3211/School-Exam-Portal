@@ -52,12 +52,21 @@ export function schoolEvidence(log){
  assert.ok(log.includes('AUDIT COMPLETE: target school only; no writes;'));
  console.log('STAGED school evidence: active Auth matches, exact ready rosters, '+configured+' configured and '+missing+' missing subject-term settings. Only configured scopes can save; Admin must confirm and add missing settings. No live role sign-in, quota capacity or publication certified.');
 }
+// A distinct limited Hosting update for the explicitly activated school.
+export function adminInternalSchoolEvidence(log){
+ schoolEvidence(log);
+ const prefix='INTERNAL SAVE STATUS: ',rows=log.split('\n').filter(l=>l.startsWith(prefix));
+ assert.equal(rows.length,1,'Exact internal Save status required');
+ assert.deepEqual(JSON.parse(rows[0].slice(prefix.length)),{schoolId:'300160003',active:true,ready:true,freezeClear:true,adminEnabled:true,teacherDisabled:true},'School Admin Save must be active and direct Teacher Save must remain disabled');
+ console.log('Verified limited Admin internal ledger scope; no official publication or Teacher direct Save approval.');
+}
 const args=process.argv.slice(2);
 if(args[0]==='--select')console.log(selectRuns(read(args[1]),args[2]).join(' '));
 else if(args[0]==='--jobs')requireJobs(read(args[1]),read(args[2]));
 else if(args[0]==='--first-release')firstRelease(read(args[1]));
 else if(args[0]==='--update-release')updateRelease(read(args[1]));
 else if(args[0]==='--school')schoolEvidence(readFileSync(args[1],'utf8'));
+else if(args[0]==='--admin-internal-school')adminInternalSchoolEvidence(readFileSync(args[1],'utf8'));
 else if(args[0]==='--self-test'){
  const sha='a'.repeat(40),common={head_sha:sha,head_branch:'smss-v47-multischool-work',event:'push',status:'completed',run_attempt:1,path:'.github/workflows/test.yml'};
  const f={...common,id:1,name:'V47 Full Verification (No Deployment)',conclusion:'failure'},b={...common,id:2,name:'V47 real browser emulator E2E (No Deployment)',conclusion:'success'};
@@ -78,5 +87,11 @@ else if(args[0]==='--self-test'){
  const settings={invalidSubjectRecords:0,unscopedSettings:0,orphanSettings:0,coverage:{'1':{terms}}};
  const log=(a=auth,s=settings)=>['MEMBER AUTH COVERAGE: '+JSON.stringify(a),'ROSTER MODE: ready',...['ECD','LKG','UKG',...Array.from({length:12},(_,i)=>String(i+1))].map(cls=>'COMPACT ROSTER CLASS '+cls+': {"exactManifest":true}'),'SETTINGS COVERAGE (configured scopes only, not required curriculum): '+JSON.stringify(s),'AUDIT COMPLETE: target school only; no writes;'].join('\n');
  schoolEvidence(log());assert.throws(()=>schoolEvidence(log({...auth,activeMissingAuth:1})));assert.throws(()=>schoolEvidence(log().replace('ROSTER MODE: ready','ROSTER MODE: locked')));assert.throws(()=>schoolEvidence(log(auth,{...settings,orphanSettings:1})));
+ const internal={schoolId:'300160003',active:true,ready:true,freezeClear:true,adminEnabled:true,teacherDisabled:true};
+ const withInternal=(status=internal)=>log()+'\nINTERNAL SAVE STATUS: '+JSON.stringify(status);
+ adminInternalSchoolEvidence(withInternal());
+ assert.throws(()=>adminInternalSchoolEvidence(log()));
+ for(const key of ['active','ready','freezeClear','adminEnabled','teacherDisabled'])assert.throws(()=>adminInternalSchoolEvidence(withInternal({...internal,[key]:false})));
+ assert.throws(()=>adminInternalSchoolEvidence(withInternal({...internal,schoolId:'other'})));
  console.log('PASS exact staged daily-work evidence, no prior-release overwrite, Auth/roster/Settings fail-closed guards');
 }else throw Error('Explicit staged evidence operation required');
