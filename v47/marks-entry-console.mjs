@@ -336,7 +336,7 @@ $('createExamSettings').onclick=async()=>{
   await revalidate();
   if(!selectedSubject.exists()||selectedSubject.data().schoolId!==selectedSchoolId||selectedSubject.data().class!==classId||selectedSubject.data().active!==true)throw new Error('Selected subject is no longer active in this class');
   const result=additionalTerms.length?await createNewSubjectExamSettings({db,api,actor,settings,additionalTerms}):await createNewSubjectExamSettings({db,api,actor,settings});
-  if(attempt===epoch){clearSettingsAudit();invalidateClassMarks();clearLegacyClass();$('legacyTermCoverage').textContent='';for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;output.textContent='Settings created. '+result.createdCount+' Term का सेटिङ सिर्जना भए। कक्षाको अङ्क पुनः लोड गर्नुहोस्।'}
+  if(attempt===epoch){clearSettingsAudit();invalidateClassMarks();clearLegacyClass();$('legacyTermCoverage').textContent='';for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;output.textContent='Settings created. '+result.createdCount+' Term का सेटिङ सिर्जना भए। कक्षाको अङ्क पुनः लोड गर्नुहोस्।';window.alert('Saved successfully.');}
  }catch(error){if(attempt===epoch)output.textContent='सेटिङ सिर्जना भएन: '+neError(error)}
  finally{if(attempt===epoch)lock(false)}
 };
@@ -774,7 +774,7 @@ $('saveClassDraft').onclick=async()=>{
   classDraftRevision=saved.revision;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject draft (not published)');savedFormSnapshot=marksInputSnapshot($('classMarkRows'));reviewPackage=null;$('privateClassReviewStatus').textContent='नयाँ Revision सुरक्षित भएको छ। आवश्यक भए नयाँ समीक्षा गर्नुहोस्।';
   $('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;
   $('saveClassDraft').disabled=true;
-  $('classDraftStatus').textContent=saved.rosterCount+' विद्यार्थी · Save सफल। प्रकाशन भएको छैन।';
+  $('classDraftStatus').textContent=saved.rosterCount+' विद्यार्थी · Save सफल। प्रकाशन भएको छैन।';window.alert(saved.revision>1?'Updated successfully.\nMarks are not published.':'Saved successfully.\nMarks are not published.');
   if(classMarkContext?.loadedContext?.electiveStudentIds)$('privateClassReviewStatus').textContent='ऐच्छिक विषयको निजी Draft सुरक्षित छ। निजी समीक्षा गर्न मिल्छ; आधिकारिक प्रकाशन बन्द छ।';
   status('');
  }catch(error){
