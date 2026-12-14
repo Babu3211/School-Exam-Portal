@@ -4441,7 +4441,7 @@ try{
     ad.page.once('dialog',d=>d.accept());await ad.page.locator('#copyDraft').click();
     await wait(ad.page,()=>document.getElementById('reviewStatus').textContent.includes('नयाँ Admin Draft सुरक्षित भयो'));
     await ad.page.locator('#review').click();await wait(ad.page,()=>!document.getElementById('approveMatchingDraft').disabled);
-    assert.equal(await ad.page.locator('#approveMatchingDraft').textContent(),'Save to Ledger');
+    assert.equal(await ad.page.locator('#approveMatchingDraft').textContent(),'Save');
     approveSaveReview(ad.page,undefined,false);await ad.page.locator('#approveMatchingDraft').click();
     await wait(ad.page,()=>document.getElementById('privateReviewStatus').textContent.includes('समीक्षा रद्द'));
     assert.equal((await teacherReview.get()).exists,false);assert.equal((await teacherLedger.get()).exists,false);
