@@ -46,22 +46,24 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
   if(sc.rosterManifestMode!=='ready'||sc.sparkReviewedClassSavesEnabled!==true)throw Error('Reviewed class Saves not enabled');
   const manifest=manifestSnap.exists()?manifestSnap.data():null;
   if(!manifest||manifest.schoolId!==schoolId||manifest.classId!==classNo||!Array.isArray(manifest.ids)||!same([...manifest.ids].sort(),[...roster.studentIds].sort()))throw Error('Current roster manifest mismatch');
-  const bySubject=new Map();
+  const bySubject=new Map(),missing=[];
   for(const subject of subjects){
    const expectedIds=enrollment.get(subject.id);
    if(expectedIds.length!==roster.count||(['9','10'].includes(classNo)&&electiveSlotForSubject(subject.name)))throw Error('Elective saved-class report not enabled');
    const id=completeClassDraftId({classId:classNo,subjectId:subject.id,examId:term});
    const [current,settings,stored]=await Promise.all([tx.get(path('subjects',subject.id)),tx.get(path('mark_settings',id)),tx.get(path('spark_reviewed_class_saves',id))]);check();
    if(!current.exists()||!same({...current.data(),id:subject.id},subject))throw Error('Subject changed during report');
-   if(!settings.exists()||!stored.exists())throw Object.assign(Error('Missing settings or reviewed class Save for '+subject.name),{code:!settings.exists()?'smss/report-settings-missing':'smss/report-reviewed-save-missing',missingSubjectName:subject.name});
+   if(!settings.exists())throw Object.assign(Error('Missing settings for '+subject.name),{code:'smss/report-settings-missing',missingSubjectName:subject.name});
    const config=settings.data();
    if(config.id!==id||config.active!==true)throw Error('Inactive or mismatched settings');
    const initial=subjectScope.settings.find(s=>s.subjectId===subject.id);
    const currentConfig={id:config.id,schoolId:config.schoolId,classId:config.classId,subjectId:config.subjectId,examId:config.examId,active:config.active,components:config.components};
    if(!same(initial,currentConfig))throw Error('Settings changed during report; reload');
+   if(!stored.exists()){missing.push(subject.name);continue;}
    const verified=verifyReviewedClassSnapshot({schoolId,classId:classNo,subjectId:subject.id,examId:term,manifest,settings:config,saved:stored.data()});
    bySubject.set(subject.id,{components:config.components,entries:verified.entries});
   }
+  if(missing.length)throw Object.assign(Error('Reviewed class Save missing'),{code:'smss/report-reviewed-save-missing',missingSubjectName:missing[0],missingSubjectNames:missing,missingSubjectCount:missing.length,allReviewedSavesMissing:role==='school_admin'&&bySubject.size===0&&missing.length===subjects.length});
   return {school:{nameEnglish:pr?.nameEnglish||sc.name,nameNepali:pr?.nameNepali||'',addressEnglish:pr?.addressEnglish||'',addressNepali:pr?.addressNepali||''},bySubject};
  });
  const [after,afterRegistered]=await boundedReadBatch([()=>loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo}),subjectsQuery],2,read=>read(),check);
