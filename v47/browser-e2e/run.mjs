@@ -2951,10 +2951,10 @@ try{
       await view.locator('#reportArea').waitFor({state:'visible'});
       assert.equal(await view.locator('#nativeAcademicPresentation').count(),1);
       assert.equal(await view.locator('#load').isVisible(),true);
-      assert.equal(await view.locator('#historicalReference').isVisible(),false);
+      assert.equal(await view.locator('#historicalReference').isVisible(),route==='grade-sheet');
       assert.equal(await view.locator('#reportSource').isVisible(),false);
       assert.equal(await view.locator('.report-filters select:visible').count(),2);
-      assert.equal(await view.locator('#reportCurrentSource,#reportSavedSource').count(),0);
+      assert.equal(await view.locator('#reportCurrentSource,#reportSavedSource').count(),route==='grade-sheet'?1:0);
       assert.equal(await view.locator('#cancel').isVisible(),false);
       assert.equal(await view.locator('#progress').textContent(),'');
       assert.equal(await view.locator('#message').textContent(),'');
@@ -2963,7 +2963,14 @@ try{
       assert.equal(await view.locator('.report-tabs a[aria-current="page"]').getAttribute('href'),'./'+route+'.html');
       assert.equal(await view.locator('#schoolClass').isVisible(),true);
       assert.equal(await view.locator('#term').isVisible(),true);
-      if(route==='grade-sheet')assert.equal(await view.locator('#layoutSampleArea').isVisible(),false);
+      if(route==='grade-sheet'){
+        assert.equal(await view.locator('#layoutSampleArea').isVisible(),false);
+        assert.equal(await view.locator('#reportAdvanced').isVisible(),false);
+        assert.equal(await view.locator('#sheetPreviousOptions').isVisible(),false);
+        assert.equal(await view.locator('#reportCurrentSource').getAttribute('aria-pressed'),'true');
+        assert.equal(await view.locator('#reportCurrentSource').textContent(),'Saved Marks');
+        assert.equal(await view.locator('#historicalReference').textContent(),'Previous Marks');
+       }
       // Rendered geometry on the owner-reported phone sizes; no data writes.
       const reportViewport=page.viewportSize();
       try{
@@ -4404,6 +4411,46 @@ try{
    assert.equal((await official.get()).exists,false);assert.equal((await db.collection(base+'/marks').get()).size,0);
    assert.deepEqual(errors,[]);
    console.log('PASS direct Admin Grid Save and Single Subject Update create exact internal ledger, retain review history and never publish');
+   // Real native Grade Sheet: use the verified saved internal ledger, not a
+   // technical source picker or the blank sample; no extra Firebase writes.
+   const sheetSession=await newSession();
+   try{
+    await login(sheetSession.page,sid,uid);
+    const p=sheetSession.page;
+    await p.locator('.quick-action[href="./grade-sheet.html"]').first().click();
+    const sheet=p.locator('#nativeGradeReport[data-route="grade-sheet"]');
+    await sheet.locator('#reportArea').waitFor({state:'visible'});
+    await sheet.locator('#schoolClass').selectOption('1');await sheet.locator('#term').selectOption('final');
+    assert.equal(await sheet.locator('#reportSource').inputValue(),'sparkReviewedSave');
+    assert.equal(await sheet.locator('#reportSource').isVisible(),false);
+    await sheet.locator('#load').click();
+    await sheet.locator('#sheetArea').waitFor({state:'visible'});
+    await sheet.locator('#printSheet:enabled').waitFor({state:'visible'});
+    assert.equal(await sheet.locator('#ledgerArea').isVisible(),false);
+    assert.equal(await sheet.locator('#layoutSampleArea').isVisible(),false);
+    assert.equal(await sheet.locator('#student').inputValue(),'s1');
+    const content=sheet.frameLocator('#sheetFrame').locator('body');
+    assert.match(await content.textContent(),/Synthetic Direct Save/);
+    assert.match(await content.textContent(),/13 \/ 20/);
+    assert.match(await content.textContent(),/GPA: 2\.80/);
+    assert.match(await content.textContent(),/NOT VALID FOR OFFICIAL USE/);
+    const viewport=p.viewportSize();
+    try{
+     for(const width of [320,375,390,430]){
+      await p.setViewportSize({width,height:812});
+      const geometry=await sheet.locator('#gradeSheetPaperScroll').evaluate(el=>{el.scrollLeft=1000;const frame=el.querySelector('iframe'),paper=frame.contentDocument.querySelector('.sheet');return {width:el.clientWidth,scrollWidth:el.scrollWidth,scrollLeft:el.scrollLeft,paperWidth:paper.getBoundingClientRect().width,frameWidth:frame.getBoundingClientRect().width,docFits:document.documentElement.scrollWidth<=innerWidth+2};});
+      assert.ok(geometry.docFits&&geometry.scrollWidth>geometry.width&&geometry.scrollLeft>0&&geometry.frameWidth>=739&&geometry.paperWidth>=717,JSON.stringify(geometry));
+     }
+    }finally{if(viewport)await p.setViewportSize(viewport)}
+    await sheet.locator('#term').selectOption('1st');
+    assert.equal(await sheet.locator('#sheetArea').isVisible(),false);
+    assert.equal(await sheet.locator('#printSheet').isDisabled(),true);
+    assert.equal(await sheet.locator('#sheetFrame').getAttribute('srcdoc'),null);
+    assert.deepEqual((await saved.get()).data(),ledger2);
+    assert.deepEqual(sheetSession.errors,[]);
+    console.log('PASS native Grade Sheet: actual saved marks, student selection, Print/PDF, no technical dropdown or sample, phone paper scroll, stale selection cleared');
+   }finally{await sheetSession.context.close()}
+
    const teacherBatch=db.batch();for(const [p,v] of teacherFixture)teacherBatch.set(db.doc(p),v);await teacherBatch.commit();
    const t=await newSession(),ad=await newSession();
    try{

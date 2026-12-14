@@ -16,3 +16,11 @@ assert.match(native,/errorDetail\.id='reportErrorDetail'/);
 assert.match(native,/\['printSheet','Print \/ PDF'\]/);
 assert.match(native,/filters\.after\(buttons\);buttons\.after\(\$\('progress'\),details\)/);
 console.log('PASS compact report presentation and screen-only horizontal scroll; warning retained');
+
+assert.match(native,/if\(name==='grade-sheet'\)\{[\s\S]*?sourceLabel\.hidden=true;[\s\S]*?details\.hidden=true;/);
+assert.match(native,/current\.id='reportCurrentSource';current\.textContent='Saved Marks'/);
+assert.match(native,/previous\.textContent='Previous Marks'/);
+assert.match(native,/design\.hidden=true;design\.dataset\.keepNativeDetails/);
+assert.match(native,/#gradeSheetPaperScroll\{[^}]*overflow-x:auto/);
+assert.match(native,/width:max\(100%,740px\)/);
+console.log('PASS native Grade Sheet daily controls, hidden technical source and design sample, physical paper scroll');

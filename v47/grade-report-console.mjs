@@ -151,7 +151,7 @@ function reportSelectionHelp(){
   $('reportCurrentSource').setAttribute('aria-pressed',String(!previous));$('historicalReference').setAttribute('aria-pressed',String(previous));
   $('sheetPreviousOptions').hidden=!previous||isUpperSecondary();
   if(!previous)$('sheetPreviousOptions').open=false;
-  $('sheetSourceNotice').textContent=previous?'पुराना सुरक्षित अङ्क':isUpperSecondary()?'NEB Term अभिलेख':'सम्बन्धित Class र Term का सुरक्षित अङ्क';
+  $('sheetSourceNotice').textContent=source==='legacy'?'पुराना सुरक्षित अङ्क':isUpperSecondary()?'NEB Term अभिलेख':'सम्बन्धित Class र Term का सुरक्षित अङ्क';
  }
  if(isUpperSecondary()&&!nebSourceAllowed(source)){$('progress').textContent='कक्षा ११/१२ का लागि NEB समीक्षा मात्र। हाल समर्थित Term र School Admin आवश्यक छन्; IEMIS वा V46 Historical स्रोत प्रयोग हुँदैन।';return;}
  if(compact){$('progress').textContent='';return;}
@@ -251,7 +251,7 @@ $('load').onclick=async()=>{
   clearReview();const member=actor,klass=$('schoolClass').value,term=$('term').value,seq=sessionSeq,review=reviewSeq;
   const check=()=>{assertCurrent(seq,review,member,klass,term);if(!automaticSource)throw Error('Report source changed')};
   loading=true;$('load').disabled=true;$('cancel').disabled=false;
-  try{await verifyAgain(member,seq,review,klass,term);check();const saved=await hasSavedClassDraft({member,klass,term,check});await verifyAgain(member,seq,review,klass,term);check();selectSettingsReportSource();if(!saved){$('reportSource').value='legacy';resetExamSelection();}}
+  try{await verifyAgain(member,seq,review,klass,term);check();const saved=await hasSavedClassDraft({member,klass,term,check});await verifyAgain(member,seq,review,klass,term);check();selectSettingsReportSource();if(!saved){$('reportSource').value='legacy';resetExamSelection();if(simpleSheet)reportSelectionHelp();}}
   catch(e){if(seq===sessionSeq&&review===reviewSeq)status('रिपोर्ट खुलेन: '+neError(e));return;}
   finally{loading=false;$('load').disabled=!actor;$('cancel').disabled=true;}
  }
