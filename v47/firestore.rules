@@ -777,6 +777,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       && request.resource.data.draft.revision>resource.data.draft.revision;
     // Assigned teacher may commit only their exact current stored subject record.
     // Keep the existing Admin-reviewed writer and official publication rules intact.
+    function teacherInternalEnabled(){return enabled() && get(schoolPath(sid)).data.get('sparkAssignedTeacherInternalSaveEnabled',false)==true;}
     function teacherDuty(d){
      let a=get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid+':'+request.auth.uid+':'+d.classId+':'+d.subjectId)).data;
      return a.schoolId==sid && a.uid==request.auth.uid && a.classId==d.classId && a.subjectId==d.subjectId && a.active==true;
@@ -790,11 +791,11 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       && d.draft.format=='smss-v47-teacher-class-draft-v1' && d.draft.state=='draft'
       && d.draft.schoolId==sid && d.draft.classId==d.classId && d.draft.subjectId==d.subjectId && d.draft.examId==d.examId && d.draft.settingsId==id
       && d.draft.updatedBy==request.auth.uid && d.draft.revision is int && d.draft.revision>0
-      && d.draft==source && teacherDuty(d) && current(d);
+      && d.draft==source && teacherInternalEnabled() && teacherDuty(d) && current(d);
     }
     function assignedLedgerLookup(){
      let c=get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(id)).data;
-     return enabled() && c.schoolId==sid && c.id==id && c.active==true
+     return teacherInternalEnabled() && c.schoolId==sid && c.id==id && c.active==true
        && c.classId in ['1','2','3','4','5','6','7','8','9','10']
        && c.examId in ['1st','2nd','final'] && teacherDuty(c);
     }
