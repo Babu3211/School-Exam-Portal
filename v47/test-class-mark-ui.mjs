@@ -42,8 +42,8 @@ assert.ok(js.includes("classMarkRoster=[...roster.students].sort("),'Class mark 
 assert.ok(js.includes('for(const student of classMarkRoster)'),'Rendered rows must use sorted roster');
 assert.ok(js.includes('document.createDocumentFragment()'),'Large class roster must use batched DOM rendering');
 assert.ok(js.includes('fragment.append(row)')&&js.includes('body.append(fragment)'),'Class rows must be appended in one batch');
-assert.ok(html.includes('अपूर्ण कक्षाको मस्यौदा सुरक्षित गर्न मिल्दैन।'),'Incomplete-class warning missing');
-assert.ok(html.includes('Save/Publish unavailable — development'),'Save button must disclose unavailability');
+assert.ok(html.includes('अपूर्ण विषय सुरक्षित गर्न मिल्दैन।'),'Incomplete-class warning missing');
+assert.ok(html.includes('Official publication unavailable'),'Save button must disclose unavailability');
 assert.ok(js.includes("$('saveClassMarks').disabled=true"),'Save button must always remain disabled');
 assert.ok(!js.includes('saveVerifiedSmallClassMarks'),'Marks editor must not invoke blocked Firestore writes');
 assert.ok(html.includes('Individual Save disabled'),'Legacy individual mark button must be disabled');
@@ -66,7 +66,7 @@ assert.ok(js.includes("const request=++optionRequest,attempt=epoch,schoolClass=$
 assert.ok(js.includes("if(auth?.currentUser?.uid!==uid||actor.uid!==uid||schoolId!==selectedSchoolId)throw new Error('Authentication changed during options load')"),'Paginated options must recheck session after each fetch');
 assert.ok(js.includes("if(request!==optionRequest||attempt!==epoch||schoolClass!==$('schoolClass').value||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==selectedSchoolId)throw new Error('Options selection changed during load')"),'Options must recheck session before populating selectors');
 assert.ok(js.includes("$('classMarkRows').addEventListener('input',event=>"),'Draft inspection must be invalidated on edited marks');
-assert.ok(js.includes("Draft changed. Inspect again before saving."),'Old draft inspection must not appear current after edits');
+assert.ok(js.includes("Marks changed. Inspect again before saving."),'Old draft inspection must not appear current after edits');
 assert.ok(js.includes('rosterRequest++;classMarkRoster=[]'),'Session reset and draft invalidation must revoke stale roster requests');
 assert.ok(js.includes('invalidateClassMarks();const request=rosterRequest;lock(true)'),'Roster load must capture its invalidation token');
 assert.ok(js.includes('if(request!==rosterRequest||attempt!==epoch||classId!=='),'Stale roster responses must not render after selection changes');

@@ -158,7 +158,7 @@ $('load').onclick=async()=>{
    for(const value of [studentDisplayName(student),student.class,student.id]){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}
    fragment.append(tr);
   }
-  $('students').append(fragment);$('count').textContent=elective?electiveReviewNotice(elective):roster.count+' assigned-class students (read-only)';message(elective?electiveReviewNotice(elective):'विद्यार्थी सूची लोड भयो। Load Complete Class Draft बाट निजी मस्यौदा भर्न मिल्छ। आधिकारिक अङ्क प्रकाशन हुँदैन।');
+  $('students').append(fragment);$('count').textContent=elective?electiveReviewNotice(elective):roster.count+' assigned-class students (read-only)';message(elective?electiveReviewNotice(elective):'विद्यार्थी सूची लोड भयो। Show Students बाट अङ्क भर्नुहोस्।');
  }catch(e){if(request===epoch&&selection===selectionEpoch){$('students').replaceChildren();$('count').textContent='';message('अनुमति छैन वा विद्यार्थी सूची उपलब्ध भएन: '+neError(e))}}
  finally{if(request===epoch)lock(false)}
 };
@@ -430,8 +430,8 @@ $('inspectTeacherDraft').onclick=()=>{
   draftInspected=result.complete;
   $('teacherDraftStatus').textContent=result.complete?
    'सबै '+result.rosterCount+' विद्यार्थीका अंक मिलेको छ। Save गर्न तयार छ।':
-   'Draft अपूर्ण छ: '+result.missing.length+' छुटेका र '+result.invalid.length+' अमान्य अंक।';
- }catch(e){draftInspected=false;$('teacherDraftStatus').textContent='Draft जाँच असफल: '+neError(e)}
+   'अङ्क अपूर्ण छन्: '+result.missing.length+' छुटेका र '+result.invalid.length+' अमान्य अंक।';
+ }catch(e){draftInspected=false;$('teacherDraftStatus').textContent='अङ्क जाँच असफल: '+neError(e)}
  lockTeacherDraft(false);
 };
 $('saveTeacherDraft').onclick=async()=>{
@@ -468,14 +468,14 @@ $('saveTeacherDraft').onclick=async()=>{
    const quota=typeof cause?.code==='string'&&cause.code.replace(/^firestore\//,'')==='resource-exhausted';
    if(quota&&active()&&actor===selectedActor&&auth?.currentUser?.uid===selectedActor.uid){
     draftRecoveryRequired=true;draftInspected=false;
-    $('teacherDraftStatus').textContent=(e.name==='TeacherDraftPostSaveReviewError'?'Draft Revision '+e.revision+' Commit भएको छ, तर अन्तिम जाँच असफल भयो। ':'Draft Save को स्थिति पुष्टि भएन। ')+'Firebase RESOURCE_EXHAUSTED: दैनिक Quota सकिएको हो भन्ने निश्चित छैन। भरेका अङ्क यसै स्क्रिनमा राखिएका छन्। आवश्यक परे सुरक्षित रूपमा टिप्नुहोस्। पुनः Save नगर्नुहोस्; कक्षा Reload गर्नुअघि अङ्क जोगाउनुहोस् र सुरक्षित Revision जाँच्नुहोस्।';
+    $('teacherDraftStatus').textContent=(e.name==='TeacherDraftPostSaveReviewError'?'Saved Revision '+e.revision+' Commit भएको छ, तर अन्तिम जाँच असफल भयो। ':'Save को स्थिति पुष्टि भएन। ')+'Firebase RESOURCE_EXHAUSTED: दैनिक Quota सकिएको हो भन्ने निश्चित छैन। भरेका अङ्क यसै स्क्रिनमा राखिएका छन्। आवश्यक परे सुरक्षित रूपमा टिप्नुहोस्। पुनः Save नगर्नुहोस्; कक्षा Reload गर्नुअघि अङ्क जोगाउनुहोस् र सुरक्षित Revision जाँच्नुहोस्।';
     return;
    }
    clearTeacherDraft();
    $('teacherDraftStatus').textContent=
     (e.name==='TeacherDraftPostSaveReviewError'
-     ? 'Draft Revision '+e.revision+' Commit भएको छ, तर अन्तिम जाँच असफल भयो। '
-     : 'Draft Save को स्थिति पुष्टि भएन। ')+
+     ? 'Saved Revision '+e.revision+' Commit भएको छ, तर अन्तिम जाँच असफल भयो। '
+     : 'Save को स्थिति पुष्टि भएन। ')+
     'पुनः Save नगर्नुहोस्; पहिले कक्षा र सुरक्षित Revision Reload गरी जाँच्नुहोस्। कारण: '+neError(e.cause??e);
   }
  }finally{if(epoch===request)lock(false)}

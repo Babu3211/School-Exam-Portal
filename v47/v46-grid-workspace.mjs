@@ -70,7 +70,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  const actor={uid:member.uid,schoolId,role:'school_admin',active:true};
  const $=id=>root.getElementById(id),doc=$('work').ownerDocument;
  const panel=doc.createElement('section');
- panel.innerHTML='<h3>IEMIS Mark Entry (All Subjects in One Ledger)</h3><p>कक्षा र Term छान्नुहोस्। सबै विषयको एउटै तालिका; एक पटकमा एउटा पूरा विषयको Draft Save गर्न मिल्छ। आधिकारिक प्रकाशन बन्द छ।</p><button type="button" id="v46GridLoad">Show Students — IEMIS Grid</button><label>Search Students <input type="search" id="v46GridSearch" placeholder="Name, roll or registration number (if available)"></label><div class="marks-actions"><button type="button" id="v46GridSample" disabled>Download Sample Excel</button><button type="button" id="v46GridExport" disabled>Export Excel</button><label>Import Excel <input id="v46GridFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled></label></div><p id="v46GridStatus" role="status" aria-live="polite"></p><p id="v46GridMissingSettings" role="status" hidden></p><section id="v46GridSavedSubjects" hidden aria-label="Saved subject drafts"><h4>Saved Subject Drafts</h4><p>समीक्षा गर्न सुरक्षित विषय छान्नुहोस्। यस सूचीले आधिकारिक प्रकाशन पुष्टि गर्दैन।</p><div id="v46GridSavedActions" class="marks-actions"></div></section><div id="v46GridBody"></div><button type="button" id="v46GridSave" disabled>Save Subject Draft (Not Published)</button> <button type="button" id="v46GridReview" disabled>Review Saved Subject (Private)</button><p id="v46GridReviewStatus" role="status" aria-live="polite"></p>';
+ panel.innerHTML='<h3>IEMIS Mark Entry (All Subjects in One Ledger)</h3><p>कक्षा र Term छान्नुहोस्। एक पटकमा एउटा पूरा विषयका अङ्क सुरक्षित गर्नुहोस्।</p><button type="button" id="v46GridLoad">Show Students — IEMIS Grid</button><label>Search Students <input type="search" id="v46GridSearch" placeholder="Name, roll or registration number (if available)"></label><div class="marks-actions"><button type="button" id="v46GridSample" disabled>Download Sample Excel</button><button type="button" id="v46GridExport" disabled>Export Excel</button><label>Import Excel <input id="v46GridFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled></label></div><p id="v46GridStatus" role="status" aria-live="polite"></p><p id="v46GridMissingSettings" role="status" hidden></p><section id="v46GridSavedSubjects" hidden aria-label="Saved subject drafts"><h4>Saved Subject Drafts</h4><p>समीक्षा गर्न सुरक्षित विषय छान्नुहोस्। यस सूचीले आधिकारिक प्रकाशन पुष्टि गर्दैन।</p><div id="v46GridSavedActions" class="marks-actions"></div></section><div id="v46GridBody"></div><button type="button" id="v46GridSave" disabled>Save Subject Draft (Not Published)</button> <button type="button" id="v46GridReview" disabled>Review Saved Subject (Private)</button><p id="v46GridReviewStatus" role="status" aria-live="polite"></p>';
  $('classSaveArea').before(panel);
  const missing=$('v46GridMissingSettings');
  const body=$('v46GridBody'),load=$('v46GridLoad'),save=$('v46GridSave'),search=$('v46GridSearch'),status=$('v46GridStatus');
@@ -234,7 +234,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   if(busy||!grid||disposed)return;const current=grid,n=seq,classId=$('schoolClass').value,examId=$('term').value,check=scopeCheck(n,classId,examId);
   let plan;try{check();plan=grid.prepareSubject()}catch(e){status.textContent=neError(e);return}
   const finalize=canFinalize(plan.scope);
-  if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+plan.scope.name+'\nStudents: '+plan.scope.studentIds.length+'\n'+(finalize?'Save verified marks for school-internal ledgers. No public result publication.':'Private draft only. School-internal ledger Save is not enabled for this scope.'),plan.scope.revision>0?'Update':'Save'))return;
+  if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+plan.scope.name+'\nStudents: '+plan.scope.studentIds.length+'\n'+(finalize?'Save verified marks for school-internal ledgers. No public result publication.':'Marks will be saved for review. Ledger Save is unavailable for this subject.'),plan.scope.revision>0?'Update':'Save'))return;
   setBusy(true);current.busy=true;
   try{await verify(check);const s=plan.scope;
    if(finalize)await verifyAdminInternalSaveEnabled({db,api,actor,context:s.context,loadedContext:s.loadedContext,check});
@@ -247,10 +247,10 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। Ledger मा हेर्न मिल्छ।';
     window.alert(result.revision>1?'Updated successfully.':'Saved successfully.');
    }else{
-    status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। निजी Draft मात्र।';
-    window.alert((result.revision>1?'Updated successfully.':'Saved successfully.')+'\nPrivate draft only. School-internal ledger Save is not enabled for this scope.');
+    status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। समीक्षाका लागि सुरक्षित; Ledger मा राखिएको छैन।';
+    window.alert('Saved for review. Ledger Save is unavailable for this subject.');
    }
-  }catch(e){if(n===seq&&!disposed){clear();status.textContent='Save स्थिति पुष्टि गर्न कक्षा पुनः लोड गर्नुहोस्। '+(finalize?'निजी Draft सुरक्षित भएको हुन सक्छ; Ledger Save पुष्टि भएको छैन। ':'')+neError(e)}}
+  }catch(e){if(n===seq&&!disposed){clear();status.textContent='Save स्थिति पुष्टि गर्न कक्षा पुनः लोड गर्नुहोस्। '+(finalize?'अङ्क सुरक्षित भएको हुन सक्छ; Ledger Save पुष्टि भएको छैन। ':'')+neError(e)}}
   finally{current.busy=false;setBusy(false)}
  };
  const reviewSelected=async(internal=false)=>{
