@@ -93,7 +93,7 @@ $('saveStudentEdit').onclick=async()=>{
   $('students').replaceChildren();$('count').textContent='विद्यार्थी लोड हुँदैछन्…';
   loadEpoch++;loading=false;cursor=null;records=[];const refreshed=await load(true);
   if(!active()||actor!==member||schoolId!==sid||auth?.currentUser?.uid!==uid||loadEpoch!==epoch+1)return;
-  status(refreshed===true?'विद्यार्थीको विवरण सुरक्षित भयो।':'विद्यार्थीको विवरण सुरक्षित भयो, तर सूची पुनः लोड भएन। Refresh गर्नुहोस्।');
+  status(refreshed===true?'विद्यार्थीको विवरण सुरक्षित भयो।':'विद्यार्थीको विवरण सुरक्षित भयो, तर सूची पुनः लोड भएन। Refresh गर्नुहोस्।');window.alert(refreshed===true?'Updated successfully.':'Updated successfully.\nPlease refresh the list.');
  }catch(e){if(actor===member&&schoolId===sid)status('विद्यार्थी विवरण सच्याउन सकिएन: '+neError(e))}
  finally{
   savingStudent=false;
@@ -135,7 +135,7 @@ $('createStudent').onclick=async()=>{
   $('students').replaceChildren();$('count').textContent='विद्यार्थी लोड हुँदैछन्…';
   loadEpoch++;loading=false;cursor=null;records=[];const refreshed=await load(true);
   if(!active()||actor!==member||schoolId!==sid||auth.currentUser?.uid!==uid||loadEpoch!==epoch+1)return;
-  status(refreshed===true?'विद्यार्थी विवरण सुरक्षित भयो।':'विद्यार्थी विवरण सुरक्षित भयो, तर सूची पुनः लोड भएन। Refresh गर्नुहोस्।');
+  status(refreshed===true?'विद्यार्थी विवरण सुरक्षित भयो।':'विद्यार्थी विवरण सुरक्षित भयो, तर सूची पुनः लोड भएन। Refresh गर्नुहोस्।');window.alert(refreshed===true?'Saved successfully.':'Saved successfully.\nPlease refresh the list.');
  }catch(e){if(active()&&actor===member&&schoolId===sid)status(created?'विद्यार्थी सुरक्षित भएको छ। सूची Refresh गरी जाँच्नुहोस्।':'विद्यार्थी विवरण सुरक्षित भएन: '+neError(e))}
  finally{
   savingStudent=false;
@@ -198,7 +198,7 @@ importSave.onclick=async()=>{
  for(const field of locked)field.disabled=true;
  try{
   const result=await requestStudentImport({schoolId:plan.schoolId,cells:plan.cells,reviewDigest:plan.review.reviewDigest,getIdToken:()=>auth.currentUser.getIdToken(),fetchImpl:fetch,assertCurrent:plan.check});
-  plan.check();$('importSummary').textContent=result.count+' new students saved.';status('विद्यार्थी आयात सफल भयो। सूची Refresh गर्नुहोस्।');$('importPaste').value='';$('importXlsx').value='';
+  plan.check();$('importSummary').textContent=result.count+' new students saved.';status('विद्यार्थी आयात सफल भयो। सूची Refresh गर्नुहोस्।');window.alert('Saved successfully.');$('importPaste').value='';$('importXlsx').value='';
  }catch(e){if(active()&&actor===plan.member&&schoolId===plan.schoolId)status('आयातको परिणाम पुष्टि भएन। पुनः Validate गरी सूची जाँच्नुहोस्। '+neError(e))}
  finally{savingStudent=false;if(active()&&actor===plan.member&&schoolId===plan.schoolId)for(const [el,disabled] of states)el.disabled=disabled}
 };
