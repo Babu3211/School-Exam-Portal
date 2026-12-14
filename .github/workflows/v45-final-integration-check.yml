@@ -446,14 +446,14 @@ jobs:
           # this scope check. All legacy regressions below remain mandatory.
           if os.environ.get('GITHUB_HEAD_REF')=='integration/v47-main-preflight-20261213':
             base='edb1ffed4c1abe9c312f8911023ca622eeedbce3'
-            reviewed='430f68b07bf86d93e7b0aeb164ef26503f70f9a7'
+            reviewed='d17fe9e5473c899d20c7e9908c7ea5e292340137'
             assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()==base, 'Main changed: repeat integration review'
             subprocess.check_call(['git','fetch','--no-tags','--depth=1','origin',reviewed])
             scheduler='.github/workflows/v47-native-demo-scheduled-reset.yml'
             scope_check='.github/workflows/v45-final-integration-check.yml'
             delta=set(subprocess.check_output(['git','diff','--name-only',reviewed,'HEAD'],text=True).splitlines())
             assert delta=={scheduler,scope_check,'scripts/test-v47-production-boundary.mjs'}, 'Integration tree differs from reviewed V47 snapshot'
-            assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=='2cbe92f21b5a881c60c7d0d089f6bcc61b3c7fb4', 'Boundary test drift'
+            assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=='74b41964b5bbac645e8208b3a030dba00df70ae3', 'Boundary test drift'
             assert subprocess.check_output(['git','rev-parse','HEAD:'+scheduler],text=True).strip()=='1ab55f5a9e6a5cbe05bb09bcf2c3cbca3e3f3dbb', 'Original demo scheduler changed'
             assert subprocess.check_output(['git','rev-parse','origin/main:'+scheduler],text=True).strip()=='1ab55f5a9e6a5cbe05bb09bcf2c3cbca3e3f3dbb', 'Main scheduler drift'
             # All other changes must be in isolated V47 code, test and support
