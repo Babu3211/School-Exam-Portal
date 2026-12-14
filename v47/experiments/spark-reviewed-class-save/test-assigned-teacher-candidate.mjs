@@ -4,7 +4,8 @@ import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testin
 import * as api from 'firebase/firestore';
 import {prepareTeacherClassDraft} from '../../teacher-class-draft.mjs';
 import {prepareTeacherInternalSave,finalizeTeacherInternalSave} from '../../teacher-internal-ledger-save.mjs';
-import {readReviewedClass} from '../../spark-reviewed-class-save.mjs';
+import {readReviewedClass,saveReviewedClass} from '../../spark-reviewed-class-save.mjs';
+import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';
 const projectId='demo-v47-teacher-internal',schoolId='300160003',classId='1',subjectId='nepali',examId='1st',id='1_nepali_1st',uid='teacherA';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Local emulator required');
 const env=await initializeTestEnvironment({projectId,firestore:{rules:teacherInternalCandidateRules()}});
@@ -49,4 +50,26 @@ try{
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore(),'teacher_assignments',schoolId+':'+uid+':'+classId+':'+subjectId),{active:false}));
  await assert.rejects(finalizeTeacherInternalSave({...args,expectedSaveRevision:2,expectedDraftRevision:2}));
  console.log('PASS real Firestore emulator teacher ledger create/update/no-op, Admin/Viewer reading, official-write denial, revoked duty and stale revision');
+ // Admin and Teacher draft revisions are independent. An exact Admin revision 1
+ // must be able to correct a Teacher revision 2 without counter inflation.
+ const adminActor={uid:'admin',schoolId,role:'school_admin',active:true};
+ const adminArgs={db:adminDb,api,actor:adminActor,auth:{currentUser:{uid:'admin'}},...scope};
+ const corrected=prepareCompleteClassDraft({actor:adminActor,...scope,settings:{...settings,settingsId:id},expectedStudentIds:['a','b'],drafts:[{studentId:'a',values:{th:29}},{studentId:'b',isAbsent:true}],expectedRevision:0}).data;
+ await api.setDoc(p(adminDb,'class_mark_drafts',id),{...corrected,updatedAt:api.serverTimestamp()});
+ const adminStored=(await api.getDocFromServer(p(adminDb,'class_mark_drafts',id))).data();
+ await assert.rejects(saveReviewedClass({...adminArgs,expectedDraftRevision:1,expectedSaveRevision:2}),'No immutable review: deny correction');
+ await api.setDoc(p(adminDb,'class_mark_draft_reviews',id,'revisions','r1'),{format:'smss-v47-private-class-review-v1',schoolId,draftId:id,draft:adminStored,components,reviewedBy:'admin',reviewedAt:api.serverTimestamp()});
+ await assert.rejects(saveReviewedClass({...adminArgs,expectedDraftRevision:1,expectedSaveRevision:1}),'Stale ledger CAS: deny correction');
+ const recovery=await saveReviewedClass({...adminArgs,expectedDraftRevision:1,expectedSaveRevision:2});
+ assert.equal(recovery.saveRevision,3);
+ const adminRead=await readReviewedClass(adminArgs);
+ assert.equal(adminRead.adminReviewed,true);
+ assert.equal(adminRead.entries[0].values.th,29);
+ assert.equal(adminRead.publicationAllowed,false);
+ await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore(),'teacher_assignments',schoolId+':'+uid+':'+classId+':'+subjectId),{active:true}));
+ await assert.rejects(prepareTeacherInternalSave(args),'Teacher cannot overwrite corrected Admin ledger');
+ const priorTeacher=firstRecord.draft;
+ await assertFails(api.setDoc(ledger,{...firstRecord,draft:priorTeacher,saveRevision:4,savedAt:api.serverTimestamp()}));
+ console.log('PASS Admin reviewed correction at independent revision 1, stale CAS and missing review denial, Teacher overwrite denial');
+
 }finally{await env.cleanup()}
