@@ -454,7 +454,7 @@ $('saveTeacherDraft').onclick=async()=>{
   c.revision=saved.revision;setRevisionAction($('saveTeacherDraft'),c.revision,'assigned subject draft (not published)');savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));draftInspected=false;
   $('teacherDraftStatus').textContent=saved.rosterCount+' विद्यार्थीको Teacher Draft Revision '+
    saved.revision+' सुरक्षित र पुनः जाँच भयो। आधिकारिक Marks/Grade अपरिवर्तित छन्।';
-  message('Save सफल।');
+  message('Save सफल।');window.alert(saved.revision>1?'Updated successfully.\nMarks are not published.':'Saved successfully.\nMarks are not published.');
  }catch(e){
   if(epoch===request&&draftEpoch===current){
    const cause=e.cause??e;
