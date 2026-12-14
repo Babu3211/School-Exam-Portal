@@ -52,8 +52,19 @@ export function neError(error){
  }
  if(code==='smss/incomplete-legacy-grid'){
   const c=error.reportCounts;
-  if(c&&Number.isSafeInteger(c.students)&&c.students>=1&&c.students<=1500&&Number.isSafeInteger(c.subjects)&&c.subjects>=1&&c.subjects<=30&&Number.isSafeInteger(c.records)&&c.records>=0&&c.records<=30000&&c.expected===c.students*c.subjects&&c.records!==c.expected)
-   return 'पूर्ण Grade Preview तयार भएन। '+c.students+' विद्यार्थी, '+c.subjects+' विषय, '+c.records+' अङ्क अभिलेख उपलब्ध छन्। पूर्ण कक्षा–विषय तालिकाको आधार '+c.expected+' अभिलेख हो। वैकल्पिक विषय र परीक्षा छनोटसमेत जाँच्नुहोस्।';
+  if(c&&Number.isSafeInteger(c.students)&&c.students>=1&&c.students<=1500&&Number.isSafeInteger(c.subjects)&&c.subjects>=1&&c.subjects<=30&&Number.isSafeInteger(c.records)&&c.records>=0&&c.records<=30000&&c.expected===c.students*c.subjects&&c.records!==c.expected){
+   const coverage=c.subjectCoverage;
+   const valid=Array.isArray(coverage)&&coverage.length===c.subjects&&coverage.every(x=>x&&typeof x.subject==='string'&&x.subject.trim().length>0&&x.subject.length<=160&&!/[\\u0000-\\u001f\\u007f]/.test(x.subject)&&x.expected===c.students&&Number.isSafeInteger(x.recorded)&&x.recorded>=0&&x.recorded<=x.expected&&x.missing===x.expected-x.recorded);
+   if(valid){
+    const gaps=coverage.filter(x=>x.missing>0);
+    if(gaps.length){
+     const detail=gaps.map(x=>x.subject+': '+x.recorded+'/'+x.expected).join(', ');
+     const missing=gaps.reduce((n,x)=>n+x.missing,0);
+     return 'पूर्ण Grade Preview तयार भएन। '+c.students+' विद्यार्थी र Assessment Settings अनुसार '+c.subjects+' विषयका '+c.expected+' अङ्क अभिलेख चाहिन्छन्; उपलब्ध '+c.records+' छन्। अपुग विषय: '+detail+'। '+missing+' अङ्क अभिलेख बाँकी छन्। Mark Entry मा वास्तविक अङ्क पूरा गरी Save गर्नुहोस्। नदर्ता भएको अङ्कलाई शून्य मानिएको छैन।';
+    }
+   }
+   return 'पूर्ण Grade Preview तयार भएन। '+c.students+' विद्यार्थी, '+c.subjects+' विषय, '+c.records+' अङ्क अभिलेख उपलब्ध छन्। पूर्ण कक्षा–विषय तालिकाको आधार '+c.expected+' अभिलेख हो। दोहोरो, नमिलेको वा परीक्षा छनोटको अभिलेख जाँच्नुहोस्।';
+  }
  }
  if(code==='smss/report-settings-missing'&&Number.isSafeInteger(error?.missingSubjectCount)&&error.missingSubjectCount>0&&error.missingSubjectCount<=100)
   return error.missingSubjectCount+' सक्रिय विषयको Assessment Settings तयार छैन। पूर्ण Grade Ledger, GPA र Grade Sheet रोकिएको छ। School Admin ले Settings पूरा गर्नुहोस्। Historical Reference वा Settings भएका विषयको Mark Ledger छुट्टै हेर्न सकिन्छ।';
