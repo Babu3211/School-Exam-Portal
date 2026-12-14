@@ -23,7 +23,7 @@ assert.match(js,/verifySchoolSession\(\{schoolId:current\.schoolId,uid:current\.
 // as the existing dashboard. A decorative href alone is not access control.
 assert.match(html,/class="portal-sidebar"/);
 assert.match(html,/aria-label="Quick Menu"/);
-for(const name of ['Home','School Profile','Student Record','Manage Exam','Teacher | Staff','Reports','Settings','Data Import/Export','Help &amp; Guide','Logout','Grade Ledger (Preview)','Grade Sheet (Preview)'])
+for(const name of ['Home','School Profile','Student Record','Manage Exam','Teacher | Staff','Reports','Settings','Data Import/Export','Help &amp; Guide','Logout','Grade Ledger','Grade Sheet'])
  assert.ok(html.includes(name),'Dashboard navigation missing: '+name);
 for(const route of ['students.html','attendance.html','staff.html','exams.html','marks-entry.html','grade-ledger.html','grade-sheet.html','school-settings.html']){
  const matches=[...html.matchAll(new RegExp('<a([^>]*?)href="\\./'+route.replace('.','\\.')+'"','g'))];
@@ -31,7 +31,11 @@ for(const route of ['students.html','attendance.html','staff.html','exams.html',
  assert.ok(matches.every(m=>m[1].includes('data-school-module')),'School module missing verification gate: '+route);
 }
 assert.ok(html.includes('data-required-role="school_admin"'),'Admin-only module must be explicit');
-assert.ok(html.includes('Marks Entry (Preview)')&&html.includes('Grade Sheet (Preview)'),'Draft results must not appear officially published');
+// Concise navigation does not imply official publication: the actual warning and report gate remain.
+assert.match(html,/id="dashboardReleaseNotice"[^>]*role="note"/);
+const reportView=readFileSync(new URL('./native-grade-report-view.mjs',import.meta.url),'utf8');
+assert.match(reportView,/पूर्वावलोकन — आधिकारिक होइन/);
+assert.match(reportView,/official publication is disabled/);
 console.log('V47 School Admin navigation is role-gated and reverified; other modules remain visible');
 
 // Reuse the already implemented V46-derived assessment module. Its own verified
@@ -61,7 +65,7 @@ console.log('PASS existing assessment draft/review navigation enabled for verifi
 const teacherLinks=[...html.matchAll(/<a\b[^>]*href="\.\/teacher-assigned-class\.html"[^>]*>/g)];
 assert.equal(teacherLinks.length,3);
 assert.ok(teacherLinks.every(([tag])=>tag.includes('data-required-role="teacher"')&&tag.includes('data-school-module')));
-assert.equal((js.match(/modulePermitted\(/g)??[]).length,5,'Same role policy at five navigation checks');
+assert.equal((js.match(/modulePermitted\(/g)??[]).length,6,'Same role policy at navigation checks and duplicate teacher link selection');
 assert.match(js,/const assigned=await currentSalaryDraftAssignment\(current\);\s*if\(superseded\(\)\)return;\s*current\.salaryDraftAssigned=assigned/);
 assert.match(js,/function workspaceRouteAllowed\(url,member\)/);
 assert.match(js,/url\.origin!==location\.origin\|\|url\.searchParams\.get\('schoolId'\)!==member\.schoolId/);
@@ -247,7 +251,7 @@ const sharedStyle=readFileSync(new URL('./dashboard-layout.css',import.meta.url)
 assert.match(sharedStyle,/#schoolModuleNavigation[\s\S]*?color:#2866a6/);
 assert.match(sidebar,/<details id="manageExamMenu">[\s\S]*?id="sidebarMarksEntry"[\s\S]*?href="\.\/grade-sheet\.html"[\s\S]*?<\/details>/);
 
-assert.match(sidebar,/href="\.\/school-archive\.html">Certificates &amp; Transcript \(Archive\)/);
+assert.match(sidebar,/href="\.\/school-archive\.html">Certificates &amp; Transcript<\/a>/);
 assert.match(sidebar,/href="\.\/school-archive\.html#gallery">School Gallery/);
 
 // First paint exposes credential fields, but submit stays disabled until live restoration completes.
@@ -280,7 +284,7 @@ assert.match(menuLoop,/modulePermitted\(verified,link\)/);
 const applyMenu=new Function('document','verified','modulePermitted',menuLoop);
 function mockLink(postRelease=false){
  let writes=0,hidden=false,tabIndex=-1,locked=true,aria='true';
- return {hasAttribute:name=>name==='data-post-release'&&postRelease,get hidden(){return hidden},set hidden(v){writes++;hidden=v},get tabIndex(){return tabIndex},set tabIndex(v){writes++;tabIndex=v},getAttribute:()=>aria,setAttribute:(_n,v)=>{writes++;aria=v},classList:{contains:()=>locked,toggle:(_n,v)=>{writes++;locked=v}},state:()=>({hidden,tabIndex,locked,aria,writes})};
+ return {closest:()=>null,hasAttribute:name=>name==='data-post-release'&&postRelease,get hidden(){return hidden},set hidden(v){writes++;hidden=v},get tabIndex(){return tabIndex},set tabIndex(v){writes++;tabIndex=v},getAttribute:()=>aria,setAttribute:(_n,v)=>{writes++;aria=v},classList:{contains:()=>locked,toggle:(_n,v)=>{writes++;locked=v}},state:()=>({hidden,tabIndex,locked,aria,writes})};
 }
 const allowedLink=mockLink(),restrictedLink=mockLink(),postReleaseLink=mockLink(true),links=[allowedLink,restrictedLink,postReleaseLink];
 let permitted=true,checks=0;const dom={querySelectorAll:()=>links},check=(_v,l)=>{checks++;return permitted&&l===allowedLink};
@@ -291,3 +295,13 @@ const before=links.map(l=>l.state());applyMenu(dom,{role:'teacher'},check);asser
 permitted=false;applyMenu(dom,{role:'teacher'},check);assert.equal(allowedLink.state().hidden,true);assert.equal(allowedLink.state().aria,'true');assert.equal(allowedLink.state().tabIndex,-1);assert.equal(allowedLink.state().locked,true);
 applyMenu(dom,null,check);assert.equal(allowedLink.state().hidden,false);assert.equal(allowedLink.state().locked,true);assert.equal(postReleaseLink.state().hidden,true);
 console.log('PASS repeated menu state refresh makes zero redundant writes; permission revocation and logout remain immediate');
+assert.doesNotMatch(examMenu,/\((?:Preview|Draft|Practice|Archive)\)/);
+assert.match(js,/duplicateTeacher/);
+const sidebarAllowed=mockLink(),sidebarDenied=mockLink(),financeDenied=mockLink();
+sidebarAllowed.closest=sidebarDenied.closest=selector=>selector==='#schoolModuleNavigation'?{}:null;
+financeDenied.closest=selector=>selector==='#schoolModuleNavigation'||selector==='#salaryMenu,#accountingMenu'?{}:null;
+const adminDom={querySelectorAll:()=>[sidebarAllowed,sidebarDenied,financeDenied]};
+applyMenu(adminDom,{role:'school_admin'},(_member,link)=>link===sidebarAllowed);
+assert.equal(sidebarAllowed.hidden,false);assert.equal(sidebarDenied.hidden,true);assert.equal(sidebarDenied.state().aria,'true');
+assert.equal(financeDenied.hidden,false);assert.equal(financeDenied.state().aria,'true');
+console.log('PASS concise academic menu, unauthorized academic entries hidden, finance policy unchanged');
