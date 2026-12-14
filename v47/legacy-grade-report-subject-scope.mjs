@@ -41,6 +41,21 @@ export function selectConfiguredLegacyReportSubjects({schoolId,classNo,term,regi
  return Object.freeze([...byId.values()].filter(subject=>selectedIds.has(subject.id)));
 }
 
+// Keep only records belonging to the selected Assessment Settings. A record
+// from an unconfigured subject or mismatched subject ID must not enter a sheet.
+export function filterLegacyReportMarksToConfiguredSubjects({subjects,records}){
+ if(!Array.isArray(subjects)||subjects.length<1||subjects.length>30||!Array.isArray(records)||records.length>30000)throw Error('Invalid configured report marks inventory');
+ const byKey=new Map(subjects.map(subject=>[iemisSubjectKey(subject.name),subject]));
+ if(byKey.size!==subjects.length||[...byKey.keys()].some(key=>!key))throw Error('Invalid configured report subject identity');
+ const included=[],excluded=[];
+ for(const record of records){
+  const subject=byKey.get(iemisSubjectKey(record?.subject));
+  if(!subject||record.subjectId!==undefined&&record.subjectId!==subject.id){excluded.push(record);continue}
+  included.push(record);
+ }
+ return Object.freeze({records:Object.freeze(included),excludedCount:excluded.length});
+}
+
 // Aggregate coverage only. Never returns pupil identities or mark values.
 export function summarizeLegacyReportSubjectCoverage({students,subjects,records}){
  if(!Array.isArray(students)||students.length<1||students.length>1500||
