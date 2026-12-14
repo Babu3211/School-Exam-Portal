@@ -2,7 +2,12 @@ import {primaryAchievementPair} from './configured-mark-preflight.mjs';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
-import {neError} from './nepali-feedback.mjs';
+import {neError,confirmSaveReview} from './nepali-feedback.mjs';
+import {saveReviewedClass,readReviewedClass} from './spark-reviewed-class-save.mjs';
+import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs';
+import {sameFirestoreRecord} from './firestore-record-equality.mjs';
+// Teacher cannot write school-internal marks; only the Admin approval may.
+const canSaveTeacherReview=({school,actor,review})=>review?.electiveReview!==true&&actor?.role==='school_admin'&&reviewedSaveReportAvailable({school,actor,classId:review.classId,term:review.examId})&&school.academicWriteFrozen!==true;
 // School Admin review and explicit create-only transfer to Admin Draft; never official publication.
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -26,7 +31,7 @@ function clearAssignmentIdentity(){$('teacherUid').value='';$('subjectId').value
 function clearAssignmentChoices(){assignmentRequest++;reviewAssignments=[];clearAssignmentIdentity();$('reviewAssignment').replaceChildren(new Option('Select an assignment',''));$('reviewAssignment').disabled=true;$('assignmentStatus').textContent='';}
 $('classId').addEventListener('change',clearAssignmentChoices);
 function clearReview(msg=''){
- requestId++;verifiedSelection=null;verifiedRevision=null;verifiedReview=null;matchingAdminRevision=null;$('copyDraft').disabled=true;$('exportDraft').disabled=true;$('approveMatchingDraft').disabled=true;$('privateReviewStatus').textContent='';
+ requestId++;verifiedSelection=null;verifiedRevision=null;verifiedReview=null;matchingAdminRevision=null;$('approveMatchingDraft').textContent='Confirm Admin Review (Not Published)';$('copyDraft').disabled=true;$('exportDraft').disabled=true;$('approveMatchingDraft').disabled=true;$('privateReviewStatus').textContent='';
  $('reviewHeader').replaceChildren();$('reviewRows').replaceChildren();$('adminDraftStatus').textContent='';
  $('reviewStatus').textContent=msg;
 }
@@ -191,6 +196,9 @@ $('review').onclick=async()=>{
   check();$('reviewHeader').append(header);$('reviewRows').append(rows);
   verifiedSelection=Object.freeze({...selection});verifiedRevision=result.revision;verifiedReview=result;$('copyDraft').disabled=!comparison.copyAllowed;
   matchingAdminRevision=(result.electiveReview!==true||!!result.electiveCopyContext)&&comparison.exists&&comparison.valid&&comparison.differences===0?comparison.revision:null;
+  const schoolSnapshot=await api.getDocFromServer(api.doc(db,'schools',id));check();
+  const internal=schoolSnapshot.exists()&&canSaveTeacherReview({school:schoolSnapshot.data(),actor:selected,review:result});
+  $('approveMatchingDraft').textContent=internal?'Save to Ledger':'Confirm Admin Review (Not Published)';
   $('approveMatchingDraft').disabled=matchingAdminRevision===null;
   $('exportDraft').disabled=false;
   $('reviewStatus').textContent='प्रमाणित Draft Revision '+result.revision+' · '+result.rosterCount+
@@ -255,7 +263,7 @@ $('approveMatchingDraft').onclick=async()=>{
  if(busy||actor?.role!=='school_admin'||!verifiedSelection||!verifiedReview||!Number.isSafeInteger(matchingAdminRevision)||matchingAdminRevision<1||$('approveMatchingDraft').disabled)return;
  const current=epoch,request=requestId,selected=actor,id=schoolId,selection=verifiedSelection,source=verifiedReview,expectedRevision=matchingAdminRevision;
  const scope={schoolId:id,classId:selection.classId,subjectId:selection.subjectId,examId:selection.examId};
- const check=()=>{if(epoch!==current||requestId!==request||actor!==selected||schoolId!==id||$('schoolId').value.trim()!==id||auth?.currentUser?.uid!==selected.uid||matchingAdminRevision!==expectedRevision||Object.entries(selection).some(([field,value])=>$(field).value.trim()!==value))throw Error('Review selection changed')};
+ const check=()=>{if(!active()||epoch!==current||requestId!==request||actor!==selected||schoolId!==id||$('schoolId').value.trim()!==id||auth?.currentUser?.uid!==selected.uid||matchingAdminRevision!==expectedRevision||Object.entries(selection).some(([field,value])=>$(field).value.trim()!==value))throw Error('Review selection changed')};
  busy=true;$('approveMatchingDraft').disabled=true;$('review').disabled=true;$('exportDraft').disabled=true;$('copyDraft').disabled=true;
  const show=msg=>{$('privateReviewStatus').textContent=msg};
  show('सुरक्षित Admin Draft र Teacher Draft फेरि तुलना हुँदैछन्…');
@@ -269,14 +277,31 @@ $('approveMatchingDraft').onclick=async()=>{
   const comparison=compareAdminDraftToTeacherReview(fresh,expectedDraftSnapshot);
   if(!comparison.exists||!comparison.valid||comparison.revision!==expectedRevision||comparison.differences!==0)throw Error('Matching Admin Draft changed; review again');
   await reverifyAdmin(selected.uid,id);check();
-  if(!window.confirm('कक्षा '+scope.classId+' / '+fresh.subjectName+' / '+scope.examId+' / '+fresh.rosterCount+' विद्यार्थी / Admin Draft Revision '+expectedRevision+' को समीक्षा सुरक्षित गर्ने? यसले आधिकारिक अङ्क प्रकाशन गर्दैन।')){show('समीक्षा रद्द भयो। कुनै अङ्क प्रकाशन भएको छैन।');return}
+  const schoolSnapshot=await api.getDocFromServer(api.doc(db,'schools',id));check();
+  const internal=schoolSnapshot.exists()&&canSaveTeacherReview({school:schoolSnapshot.data(),actor:selected,review:fresh});
+  const details='Class: '+scope.classId+' | Term: '+scope.examId+' | Subject: '+fresh.subjectName+'\nStudents: '+fresh.rosterCount+' | Teacher revision: '+fresh.revision+' | Admin revision: '+expectedRevision;
+  const approved=internal?confirmSaveReview(details+'\nSave verified teacher marks to the school-internal ledger. No public result publication.'):window.confirm('कक्षा '+scope.classId+' / '+fresh.subjectName+' / '+scope.examId+' / '+fresh.rosterCount+' विद्यार्थी / Admin Draft Revision '+expectedRevision+' को समीक्षा सुरक्षित गर्ने? यसले आधिकारिक अङ्क प्रकाशन गर्दैन।');
+  if(!approved){show('समीक्षा रद्द भयो। कुनै अङ्क प्रकाशन भएको छैन।');return}
   check();
   const args={db,api:serverApi,auth,actor:selected,...scope,expectedRevision,assertCurrent:check};
   const saved=await savePrivateClassReview({...args,confirmed:true,expectedDraftSnapshot,expectedTeacherReview:fresh});check();
   if(saved.reviewReverified!==true)throw Error('Saved review requires reload and verification');
   const verified=await loadCurrentPrivateClassReview(args);check();
-  show('Revision '+verified.revision+' — '+verified.rosterCount+' विद्यार्थीको निजी समीक्षा पुष्टि भयो। छुट्टै मालिकको स्वीकृति र GitHub जाँचपछि मात्र प्रकाशन।');
- }catch(e){if(current===epoch&&request===requestId){matchingAdminRevision=null;show('निजी समीक्षा पुष्टि भएन। Draft पुनः जाँच्नुहोस्। '+neError(e));}}
+  if(internal){
+   const priorSnap=await api.getDocFromServer(api.doc(db,'schools',id,'spark_reviewed_class_saves',completeClassDraftId(scope)));check();
+   const prior=priorSnap.exists()?priorSnap.data():null;
+   // A prior exact ledger revision is a read-only retry, not another write.
+   const alreadySaved=prior?.draft?.revision===expectedRevision&&sameFirestoreRecord(prior.draft,expectedDraftSnapshot);
+   const saveRevision=alreadySaved?prior.saveRevision:(await saveReviewedClass({...args,expectedDraftRevision:expectedRevision,expectedSaveRevision:prior?.saveRevision??0,expectedDraftSnapshot})).saveRevision;
+   check();
+   const ledger=await readReviewedClass(args);check();
+   if(ledger.revision!==expectedRevision||ledger.saveRevision!==saveRevision||ledger.rosterCount!==fresh.rosterCount||ledger.publicationAllowed!==false)throw Error('Ledger Save verification incomplete; reload');
+   show(verified.rosterCount+' विद्यार्थी · Save सफल। Ledger मा हेर्न मिल्छ।');
+   window.alert(alreadySaved?'Already saved.':'Saved successfully.');
+  }else{
+   show('Revision '+verified.revision+' — '+verified.rosterCount+' विद्यार्थीको निजी समीक्षा पुष्टि भयो। आधिकारिक प्रकाशन बन्द छ।');
+  }
+ }catch(e){if(current===epoch&&request===requestId){matchingAdminRevision=null;show('निजी समीक्षा पुष्टि भएन वा Ledger Save पुष्टि भएन। सुरक्षित Revision पुनः जाँच्नुहोस्; तुरुन्त पुनः Save नगर्नुहोस्। '+neError(e));}}
  finally{busy=false;$('review').disabled=!actor;$('exportDraft').disabled=!verifiedReview;$('approveMatchingDraft').disabled=!actor||matchingAdminRevision===null;}
 };
 if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
