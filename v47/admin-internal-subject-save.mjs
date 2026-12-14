@@ -1,0 +1,45 @@
+// One authorized Admin Save action, using existing verified transactions.
+// Private draft, review and internal ledger commit remain separate transactions;
+// an interruption must never be described as a successful final Save.
+import {completeClassDraftId} from './complete-class-draft-document.mjs';
+import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
+import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
+import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
+import {saveReviewedClass,readReviewedClass} from './spark-reviewed-class-save.mjs';
+import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs';
+
+export function canFinalizeAdminSubject({school,actor,classId,examId,loadedContext}){
+ return actor?.role==='school_admin'&&!!loadedContext&&Number.isSafeInteger(loadedContext.rosterVersion)&&loadedContext.rosterVersion>0&&!loadedContext.electiveStudentIds&&reviewedSaveReportAvailable({school,actor,classId,term:examId})&&school.academicWriteFrozen!==true;
+}
+
+export async function verifyAdminInternalSaveEnabled({db,api,actor,context,loadedContext,check}){
+ check();
+ const school=await api.getDocFromServer(api.doc(db,'schools',context.schoolId));check();
+ if(!school.exists()||!canFinalizeAdminSubject({school:school.data(),actor,...context,loadedContext}))throw Error('School-internal Save eligibility changed; reload');
+}
+
+export async function finalizeVerifiedAdminSubject({db,api,auth,actor,context,settings,studentIds,drafts,revision,check}){
+ check();
+ // Keep the independent, existing Admin review and reviewed-save
+ // transactions. Never widen permissions or write an official pointer.
+ const id=completeClassDraftId(context),args={db,api,auth,actor,...context,assertCurrent:check};
+ const snap=await api.getDocFromServer(api.doc(db,'schools',context.schoolId,'class_mark_drafts',id));check();
+ if(!snap.exists())throw Error('Saved draft unavailable; reload');
+ const snapshot=snap.data(),verified=verifyStoredCompleteClassDraft({...context,settings:settings,expectedStudentIds:studentIds,stored:snapshot});
+ const normalized=inspectConfiguredClassMarks({...context,settings:settings,expectedStudentIds:studentIds,drafts:drafts});
+ const byId=new Map(verified.entries.map(row=>[row.studentId,row]));
+ if(verified.revision!==revision||snapshot.updatedBy!==actor.uid||!normalized.complete||normalized.ready.length!==verified.rosterCount||normalized.ready.some(row=>{
+  const actual=byId.get(row.studentId);
+  return !actual||actual.isAbsent!==row.isAbsent||(!row.isAbsent&&normalized.components.some(component=>actual.values[component.key]!==row.values[component.key]));
+ }))throw Error('Saved marks changed; reload');
+ const priorSnap=await api.getDocFromServer(api.doc(db,'schools',context.schoolId,'spark_reviewed_class_saves',id));check();
+ const prior=priorSnap.exists()?priorSnap.data():null;
+ const reviewed=await savePrivateClassReview({...args,expectedRevision:revision,confirmed:true,expectedDraftSnapshot:snapshot});check();
+ if(reviewed.reviewReverified!==true)throw Error('Review status uncertain; reload');
+ const confirmed=await loadCurrentPrivateClassReview({...args,expectedRevision:revision});check();
+ if(confirmed.privateReviewVerified!==true||confirmed.publicationAllowed!==false)throw Error('Review verification failed');
+ const saved=await saveReviewedClass({...args,expectedDraftRevision:revision,expectedSaveRevision:prior?.saveRevision??0,expectedDraftSnapshot:snapshot});check();
+ const ledger=await readReviewedClass(args);check();
+ if(ledger.revision!==revision||ledger.saveRevision!==saved.saveRevision||ledger.rosterCount!==studentIds.length||ledger.publicationAllowed!==false)throw Error('Ledger Save verification incomplete; reload');
+ return ledger;
+}
