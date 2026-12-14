@@ -60,7 +60,7 @@ export function neError(error){
     if(gaps.length){
      const detail=gaps.map(x=>x.subject+': '+x.recorded+'/'+x.expected).join(', ');
      const missing=gaps.reduce((n,x)=>n+x.missing,0);
-     return 'पूर्ण Grade Preview तयार भएन। '+c.students+' विद्यार्थी र Assessment Settings अनुसार '+c.subjects+' विषयका '+c.expected+' अङ्क अभिलेख चाहिन्छन्; उपलब्ध '+c.records+' छन्। अपुग विषय: '+detail+'। '+missing+' अङ्क अभिलेख बाँकी छन्। Mark Entry मा वास्तविक अङ्क पूरा गरी Save गर्नुहोस्। नदर्ता भएको अङ्कलाई शून्य मानिएको छैन।';
+     return 'पूर्ण Grade Preview तयार भएन। '+c.students+' विद्यार्थी र Assessment Settings अनुसार '+c.subjects+' विषयका '+c.expected+' अङ्क अभिलेख चाहिन्छन्; उपलब्ध '+c.records+' छन्। अपुग विषय: '+detail+'। '+missing+' अङ्क अभिलेख बाँकी छन्। Previous Marks (V46) मा नयाँ V47 Save मिसिँदैन। पूर्ण V47 Grade Sheet का लागि एउटै V47 Reviewed Save मा सबै छानिएका विषयका वास्तविक अङ्क पूरा गरी Save गर्नुहोस्। नदर्ता भएको अङ्कलाई शून्य मानिएको छैन।';
     }
    }
    return 'पूर्ण Grade Preview तयार भएन। '+c.students+' विद्यार्थी, '+c.subjects+' विषय, '+c.records+' अङ्क अभिलेख उपलब्ध छन्। पूर्ण कक्षा–विषय तालिकाको आधार '+c.expected+' अभिलेख हो। दोहोरो, नमिलेको वा परीक्षा छनोटको अभिलेख जाँच्नुहोस्।';
