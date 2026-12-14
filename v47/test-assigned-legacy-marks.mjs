@@ -116,3 +116,22 @@ console.log('PASS Admin and Teacher original marks reject ambiguous absence indi
  role='school_admin';stale=true;await assert.rejects(studentReader({...scope,studentId:'s1'}),/Stale/);stale=false;
  console.log('PASS one-operation student identity reuse: six repeated history loads one student read, fresh role/marks reads, new load fresh, stale and foreign scopes blocked');
 }
+
+// V46-style join: 30 already loaded roster students need zero individual
+// profile reads for six historical subjects, including a new operation.
+{
+ role='school_admin';active=true;stale=false;
+ const students=Array.from({length:30},(_,i)=>({id:'s'+(i+1),schoolId,class:classId,name:'Verified '+(i+1)}));
+ rows=students.map(s=>({...mark,studentId:s.id}));
+ const roster={students,studentIds:students.map(s=>s.id),count:students.length};
+ let profileReads=0;
+ const countedApi={...api,getDocFromServer:async p=>{if(p.startsWith(root+'/students/')){profileReads++;throw Error('Unexpected redundant student read');}return api.getDocFromServer(p)}};
+ const scope={...adminArgs,api:countedApi};
+ const studentReader=createLegacyGridStudentReader({...scope,roster});
+ const results=await Promise.all(Array.from({length:6},()=>loadAdminLegacyMarks({...scope,studentReader})));
+ assert.equal(profileReads,0);assert.ok(results.every(r=>r.rows.length===30&&r.rows[29].studentName==='Verified 30'));
+ assert.throws(()=>createLegacyGridStudentReader({...scope,roster:{...roster,students:[{...students[0],schoolId:'99999'},...students.slice(1)]}}),/scope mismatch/);
+ assert.throws(()=>createLegacyGridStudentReader({...scope,roster:{...roster,studentIds:roster.studentIds.slice(1)}}),/Invalid/);
+ rows=[mark];
+ console.log('PASS V46-style fresh roster join: 30 students, six history loads, zero redundant individual profile reads');
+}
