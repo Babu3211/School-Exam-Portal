@@ -137,3 +137,47 @@ assert.match(list,/discoverVerifiedSubjectExamSettings\(\{db,api:serverApi,schoo
 assert.match(list,/await verifyLive\(\);\s*if\(classId!==\$\('classId'\)\.value\)/);
 assert.match(list,/\}while\(cursor\);\s*await verifyLive\(\)/);
 console.log('PASS teacher subject-list Spark read consolidation: server reads retained, four live membership boundaries, local scope checks throughout, no Save changes');
+
+// Primary derived FM is a read-only display column, never a third stored input.
+const {teacherDisplayColumns,displayedPrimaryFullMarks,refreshTeacherRowFullMarks,entryComponentLabel}=await import('./teacher-mark-display.mjs');
+const primary=[{key:'count',name:'No. of Learning Achievement',fullMarks:37},{key:'obtained',name:'Obtained Learning Achievement',fullMarks:148}];
+for(const c of ['1','2','3','4','5'])assert.deepEqual(teacherDisplayColumns(primary,c).map(x=>x.label),['LA','Full Marks','Obtained LA']);
+assert.equal(displayedPrimaryFullMarks('12',37,false),'48');
+assert.equal(displayedPrimaryFullMarks('37',37,false),'148');
+for(const value of ['',0,38,1.5,-1,'NaN'])assert.equal(displayedPrimaryFullMarks(value,37,false),'—');
+assert.equal(displayedPrimaryFullMarks('12',37,true),'—');
+assert.equal(teacherDisplayColumns([{key:'theory',name:'Theory',fullMarks:75}],'6').length,1);
+const output={textContent:''},count={dataset:{component:'count'},value:'25'},absent={checked:false};
+const fakeRow={querySelector:s=>s==='[data-derived-full-marks]'?output:absent,querySelectorAll:()=>[count]};
+refreshTeacherRowFullMarks(fakeRow,primary,'3');assert.equal(output.textContent,'100');
+absent.checked=true;refreshTeacherRowFullMarks(fakeRow,primary,'3');assert.equal(output.textContent,'—');
+assert.ok(ui.includes("value.dataset.derivedFullMarks='1'"));
+assert.ok(ui.includes('refreshTeacherRowFullMarks(absent.closest'));
+const native=readFileSync(new URL('./native-teacher-assigned-class-view.mjs',import.meta.url),'utf8');
+assert.ok(native.includes('position:sticky;left:0'));
+assert.ok(native.includes("work.append($('loadAssignments'))"));
+assert.ok(native.includes("compatibility.hidden=true;compatibility.inert=true"));
+assert.ok(native.includes("$('loadAssignments').textContent='Refresh'"));
+assert.ok(!native.includes("details('More options'"));
+assert.ok(!native.includes("details('Saved V46 Marks (Read-only)'"));
+assert.ok(native.includes("details('Excel Import / Export'"));
+console.log('PASS compact teacher presentation; primary derived FM, blank/absent, Excel refresh and unchanged component count');
+
+assert.equal(entryComponentLabel(primary[0]),'No. of Learning Achievement');
+assert.equal(entryComponentLabel(primary[1]),'Obtained Learning Achievement');
+assert.equal(entryComponentLabel({name:'Theory',fullMarks:75}),'Theory / 75');
+const {configuredGridSchema}=await import('./configured-v46-entry-grid.mjs');
+const identity={schoolId:'11111001',classId:'3',subjectId:'math',examId:'1st'};
+const schema=configuredGridSchema({...identity,settings:{...identity,active:true,components:primary}});
+assert.deepEqual(schema.map(c=>c.label),['No. of Learning Achievement','Full Marks','Obtained Learning Achievement']);
+assert.equal(schema[0].max,37);assert.equal(schema[2].max,148);
+
+const teacherGrid=readFileSync(new URL('./teacher-v46-grid-workspace.mjs',import.meta.url),'utf8');
+assert.match(teacherGrid,/new ConfiguredV46Grid\(/);
+assert.match(teacherGrid,/verifyTeacherSubjectAssignment/);
+assert.match(teacherGrid,/saveVerifiedTeacherClassDraft/);
+assert.doesNotMatch(teacherGrid,/saveVerifiedCompleteClassDraft|saveReviewedClass|savePrivateClassReview|['"]class_mark_drafts['"]/);
+assert.match(teacherGrid,/'teacher_mark_drafts',uid,'class_drafts'/);
+assert.match(teacherGrid,/grid\.prepareSubject|current\.prepareSubject/);
+assert.ok(native.includes('mountTeacherV46Grid'));
+console.log('PASS teacher uses the same configured IEMIS renderer with teacher-only data and save service');
