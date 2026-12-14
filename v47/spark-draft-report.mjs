@@ -1,3 +1,4 @@
+import {boundedReadBatch} from './bounded-read-batch.mjs';
 import {sameFirestoreRecord as same} from './firestore-record-equality.mjs';
 import {assertFullClassReportEnrollment,configuredReportEnrollment} from './elective-roster-display.mjs';
 import {readConfiguredSubjectScope,readRegisteredReportSubjects} from './configured-subject-scope.mjs';
@@ -30,9 +31,7 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
  const serverApi={...api,getDocs:api.getDocsFromServer,getDoc:api.getDocFromServer};
  await verify();
  const observed=nebPrivateGrade===true?await readNebAssignmentInventory({db,api,auth,actor,schoolId,classId:classNo,assertCurrent:check}):null;
- const roster=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
- if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in Draft roster');
- const registeredSubjects=await subjectsQuery();
+ const [roster,registeredSubjects]=await boundedReadBatch([async()=>{const roster=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in Draft roster');return roster;},subjectsQuery],2,read=>read(),check);
  const scope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:registeredSubjects});const subjects=scope.subjects;
  const configured=configuredMarks===true||configuredGrade===true||nebPrivateGrade===true;
  if(!configured)assertFullClassReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects:registeredSubjects,configuredSubjects:subjects});
@@ -83,8 +82,7 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
   }
   return {school:{nameEnglish:pr?.nameEnglish||sc.name,nameNepali:pr?.nameNepali||'',addressEnglish:pr?.addressEnglish||'',addressNepali:pr?.addressNepali||''},bySubject};
  });
- const after=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
- const afterRegistered=await subjectsQuery();
+ const [after,afterRegistered]=await boundedReadBatch([()=>loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo}),subjectsQuery],2,read=>read(),check);
  if(!same(registeredSubjects,afterRegistered))throw Error('Registered subject catalogue changed during report; reload');
  const afterScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:afterRegistered});const afterSubjects=afterScope.subjects;
  if(!same(after.students,roster.students)||!same(afterSubjects,subjects)||scope.unconfiguredCount!==afterScope.unconfiguredCount||!same(scope.settings,afterScope.settings))throw Error('Roster or subjects changed during Draft review; reload');
