@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {selectConfiguredLegacyReportSubjects,summarizeLegacyReportSubjectCoverage} from './legacy-grade-report-subject-scope.mjs';
+import {selectConfiguredLegacyReportSubjects,summarizeLegacyReportSubjectCoverage,filterLegacyReportMarksToConfiguredSubjects} from './legacy-grade-report-subject-scope.mjs';
 import {assertLegacyReportGridCount} from './verified-legacy-grade-report.mjs';
 import {neError} from './nepali-feedback.mjs';
 const schoolId='300160003',classNo='3',term='1st';
@@ -16,7 +16,10 @@ assert.throws(()=>selectConfiguredLegacyReportSubjects({schoolId,classNo,term,re
 assert.throws(()=>selectConfiguredLegacyReportSubjects({schoolId,classNo,term,registeredSubjects:registeredSubjects.map((s,i)=>i===6?{...s,schoolId:'999999999'}:s),settingsDocs}),/scope mismatch/);
 const students=Array.from({length:10},(_,i)=>({id:'p'+i}));
 const records=subjects.filter(s=>s.name!=='Mathematics').flatMap(subject=>students.map(student=>({studentId:student.id,subjectId:subject.id,subject:subject.name})));
-const coverage=summarizeLegacyReportSubjectCoverage({students,subjects,records});
+const filtered=filterLegacyReportMarksToConfiguredSubjects({subjects,records:[...records,{studentId:'p0',subjectId:'s6',subject:'Science'}]});
+assert.equal(filtered.records.length,50);
+assert.equal(filtered.excludedCount,1,'Unconfigured Science marks must not enter the report');
+const coverage=summarizeLegacyReportSubjectCoverage({students,subjects,records:filtered.records});
 assert.deepEqual(coverage.find(s=>s.subject==='Mathematics'),{subject:'Mathematics',expected:10,recorded:0,missing:10});
 assert.ok(coverage.filter(s=>s.subject!=='Mathematics').every(s=>s.recorded===10&&s.missing===0));
 assert.throws(()=>assertLegacyReportGridCount(10,6,50,coverage),e=>{
