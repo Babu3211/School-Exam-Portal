@@ -14,7 +14,7 @@ import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 import {saveVerifiedTeacherClassDraft} from './save-verified-teacher-class-draft.mjs';
-import {loadAssignedLegacyMarks} from './assigned-legacy-marks.mjs';
+import {loadAssignedLegacyMarks,createLegacyGridStudentReader} from './assigned-legacy-marks.mjs';
 import {prepareLegacyDraftPrefill} from './legacy-draft-prefill.mjs';
 import {neError} from './nepali-feedback.mjs';
 
@@ -88,6 +88,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
    for(const subjectId of ids){const a=await duty(subjectId,classId,check);assigned.push(a)}
    const roster=await loadDisplayClassRoster({db,api:serverApi,actor,schoolId,classId});check();
    if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive roster');
+   const studentReader=createLegacyGridStudentReader({db,api:serverApi,actor,schoolId,classId,term:examId,assertCurrent:check});
    const scopes=[],skipped=[];let reviewCount=0;
    for(const assignedSubject of assigned){
     const subjectId=assignedSubject.subjectId,context={schoolId,classId,subjectId,examId};
@@ -100,7 +101,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
     const restored=snap.exists()?verifyStoredTeacherClassDraft({actor,...context,settings,expectedStudentIds:scoped.studentIds,stored:snap.data()}):null;
     let entries=restored?.entries??[];
     if(!restored){
-     const history=await loadAssignedLegacyMarks({db,api:serverApi,actor,schoolId,classId,subjectId,term:examId,assertCurrent:check});check();
+     const history=await loadAssignedLegacyMarks({db,api:serverApi,actor,schoolId,classId,subjectId,term:examId,assertCurrent:check,studentReader});check();
      const prefill=prepareLegacyDraftPrefill({history,settings,studentIds:scoped.studentIds});entries=prefill.entries;
      if(prefill.reason||prefill.skipped)reviewCount++;
     }
