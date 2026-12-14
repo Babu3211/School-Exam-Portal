@@ -1,7 +1,7 @@
 import {requestPermanentDeleteReview} from './delete-review-client.mjs';
 import {setRevisionAction} from './save-control-presentation.mjs';
 import {showProtectedRecordReview,clearProtectedRecordReview} from './native-academic-presentation.mjs';
-import {neError} from './nepali-feedback.mjs';
+import {neError,confirmSaveReview} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
@@ -139,7 +139,7 @@ $('saveStaffEdit').onclick=async()=>{
  if(editing||!editState||actor?.role!=='school_admin')return;
  const {id,expected,token,selectedActor,selectedStore,selectedSchool,uid}=editState;
  const check=()=>assertCurrent(token,selectedActor,selectedStore,selectedSchool,uid);
- if(!confirm('कर्मचारी विवरण सुरक्षित गर्ने हो?'))return;
+ if(!confirmSaveReview('Staff ID: '+id+'\nकर्मचारी विवरण पुनः जाँच गर्नुहोस्।','Update'))return;
  const values=Object.fromEntries(STAFF_EDIT_FIELDS.map(k=>[k,$('editStaff-'+k).value]));
  editing=true;$('saveStaffEdit').disabled=true;$('cancelStaffEdit').disabled=true;
  try{
@@ -215,7 +215,7 @@ $('previewStaffImport').onclick=async()=>{
 $('saveStaffImport').onclick=async()=>{
  if(importing||previewBusy||!reviewedCells||actor?.role!=='school_admin')return;
  const cells=reviewedCells,token=epoch,review=previewToken,selectedActor=actor,selectedStore=store,selectedSchool=schoolId,uid=actor.uid;
- if(!confirm('नयाँ कर्मचारी विवरण सुरक्षित गर्ने हो? पुराना विवरण र खाता परिवर्तन हुँदैनन्।'))return;
+ if(!confirmSaveReview('नयाँ कर्मचारी विवरण सुरक्षित गर्ने हो? पुराना विवरण र खाता परिवर्तन हुँदैनन्।'))return;
  importing=true;clearImport();$('staffImportFile').disabled=true;$('previewStaffImport').disabled=true;$('login').disabled=true;$('logout').disabled=true;
  const check=()=>{assertCurrent(token,selectedActor,selectedStore,selectedSchool,uid);if(review!==previewToken)throw Error('Excel selection changed')};
  try{
@@ -236,7 +236,7 @@ $('manualStaffForm').onsubmit=async e=>{
  let cells;
  try{cells=manualStaffImportCells({schoolId:selectedSchool,fields:{employeeId:$('manualStaffId').value,nameEnglish:$('manualStaffName').value,nameNepali:$('manualStaffNepali').value,appointment:$('manualStaffAppointment').value,level:$('manualStaffLevel').value,date:$('manualStaffDate').value,address:$('manualStaffAddress').value,qualification:$('manualStaffQualification').value,subject:$('manualStaffSubject').value,phone:$('manualStaffPhone').value}});}
  catch(e){$('manualStaffStatus').textContent=neError(e);return;}
- if(!confirm('नयाँ शिक्षक/कर्मचारी दर्ता गर्ने हो? पुराना कर्मचारी र Login account परिवर्तन हुँदैनन्।'))return;
+ if(!confirmSaveReview('Staff: '+$('manualStaffName').value+' | ID: '+$('manualStaffId').value+'\nपुराना कर्मचारी र Login account परिवर्तन हुँदैनन्।'))return;
  importing=true;clearImport();$('manualStaffSave').disabled=true;$('previewStaffImport').disabled=true;$('staffImportFile').disabled=true;$('login').disabled=true;$('logout').disabled=true;
  try{
   check();if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login समय समाप्त भयो');
