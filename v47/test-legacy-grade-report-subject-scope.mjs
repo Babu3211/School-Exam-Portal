@@ -34,7 +34,7 @@ assert.throws(()=>assertLegacyReportGridCount(10,6,60,[{subject:'Mathematics',ex
 const message=neError({code:'smss/incomplete-legacy-grid',reportCounts:{students:10,subjects:6,records:50,expected:60,subjectCoverage:coverage}});
 assert.match(message,/Mathematics: 0\/10/);
 assert.match(message,/10 अङ्क अभिलेख बाँकी/);
-assert.match(message,/Previous Marks \\(V46\\) मा नयाँ V47 Save मिसिँदैन/);
+assert.match(message,/Previous Marks \(V46\) मा नयाँ V47 Save मिसिँदैन/);
 assert.match(message,/एउटै V47 Reviewed Save/);
 assert.doesNotMatch(message,/p0|p1|studentId/);
 console.log('PASS historical Grade Sheet uses active Assessment Settings only; exact subject coverage identifies missing Mathematics without student data');
