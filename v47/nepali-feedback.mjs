@@ -54,7 +54,7 @@ export function neError(error){
   const c=error.reportCounts;
   if(c&&Number.isSafeInteger(c.students)&&c.students>=1&&c.students<=1500&&Number.isSafeInteger(c.subjects)&&c.subjects>=1&&c.subjects<=30&&Number.isSafeInteger(c.records)&&c.records>=0&&c.records<=30000&&c.expected===c.students*c.subjects&&c.records!==c.expected){
    const coverage=c.subjectCoverage;
-   const valid=Array.isArray(coverage)&&coverage.length===c.subjects&&coverage.every(x=>x&&typeof x.subject==='string'&&x.subject.trim().length>0&&x.subject.length<=160&&!/[\\u0000-\\u001f\\u007f]/.test(x.subject)&&x.expected===c.students&&Number.isSafeInteger(x.recorded)&&x.recorded>=0&&x.recorded<=x.expected&&x.missing===x.expected-x.recorded);
+   const valid=Array.isArray(coverage)&&coverage.length===c.subjects&&coverage.every(x=>x&&typeof x.subject==='string'&&x.subject.trim().length>0&&x.subject.length<=160&&!Array.from(x.subject).some(ch=>ch.charCodeAt(0)<32||ch.charCodeAt(0)===127)&&x.expected===c.students&&Number.isSafeInteger(x.recorded)&&x.recorded>=0&&x.recorded<=x.expected&&x.missing===x.expected-x.recorded);
    if(valid){
     const gaps=coverage.filter(x=>x.missing>0);
     if(gaps.length){
