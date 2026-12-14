@@ -235,7 +235,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    if(result.rosterReverified!==true)throw Error('Saved revision verification incomplete; reload first');
    s.revision=result.revision;reviewStatus.textContent='';
    for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
-   status.textContent=s.name+' — '+result.rosterCount+' विद्यार्थीको Draft Revision '+result.revision+' सुरक्षित भयो। आधिकारिक प्रकाशन गरिएको छैन।';
+   status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। प्रकाशन भएको छैन।';
   }catch(e){if(n===seq&&!disposed){clear();status.textContent='Save स्थिति पुष्टि गर्न कक्षा पुनः लोड गर्नुहोस्। '+neError(e)}}
   finally{current.busy=false;setBusy(false)}
  };
