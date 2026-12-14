@@ -21,7 +21,7 @@ import {enforceSchoolIdle} from './school-firebase-client.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {neError} from './nepali-feedback.mjs';
-import {loadAdminLegacyMarks} from './assigned-legacy-marks.mjs';
+import {loadAdminLegacyMarks,createLegacyGridStudentReader} from './assigned-legacy-marks.mjs';
 import {prepareLegacyDraftPrefill} from './legacy-draft-prefill.mjs';
 
 // Keep the V46 subject order while overlapping at most two independent reads.
@@ -104,6 +104,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     loadDisplayClassRoster({db,api,actor,schoolId,classId})
    ]);check();
    if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in roster');
+   const studentReader=createLegacyGridStudentReader({db,api,actor,schoolId,classId,term:examId,assertCurrent:check});
    const scopes=[],skipped=[];let historicalCount=0,historyReview=0;
    const loaded=await loadOrderedGridSubjects(orderV46SubjectRows(inventory.subjects,classId),async sub=>{
     const context={schoolId,classId,subjectId:sub.id,examId},settingsId=completeClassDraftId(context);
@@ -119,7 +120,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     // Never synthesize missing values or save during load.
     let entries=restored?.entries??[],loadedCount=0,needsReview=false;
     if(!restored){
-     const history=await loadAdminLegacyMarks({db,api,actor,schoolId,classId,subjectId:sub.id,term:examId,assertCurrent:check});check();
+     const history=await loadAdminLegacyMarks({db,api,actor,schoolId,classId,subjectId:sub.id,term:examId,assertCurrent:check,studentReader});check();
      const prefill=prepareLegacyDraftPrefill({history,settings,studentIds:scoped.studentIds});
      entries=prefill.entries;loadedCount=prefill.loaded;
      needsReview=!!(prefill.reason||prefill.skipped);
