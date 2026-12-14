@@ -45,7 +45,7 @@ export function dashboardStatsText(value){
  * without polling Firestore in the background. Neither a school ID nor
  * activity data is persisted here. This does NOT count online users.
  */
-export const DASHBOARD_FOREGROUND_INTERVAL_MS=5*60_000;
+export const DASHBOARD_FOREGROUND_INTERVAL_MS=30*60_000;
 export function createForegroundStatsGate(minIntervalMs=DASHBOARD_FOREGROUND_INTERVAL_MS){
  if(!Number.isSafeInteger(minIntervalMs)||minIntervalMs<1000)
   throw new TypeError('Valid foreground refresh interval required');

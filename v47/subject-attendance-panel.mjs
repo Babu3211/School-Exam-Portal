@@ -1,3 +1,4 @@
+import {boundedReadBatch} from './bounded-read-batch.mjs';
 import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
 import {orderV46SubjectRows} from './v46-subject-order.mjs';
 import {setRevisionAction} from './save-control-presentation.mjs';
@@ -134,15 +135,15 @@ export function mountSubjectAttendancePanel({host,getSession,isCurrent}){
   if(!scopeMatches()||!sub.value)throw Error('Select subject first');
   const classId=cls.value,subjectId=sub.value,day=date.value;
   const result=await loadClassRoster({db:c.db,api:{...c.api,getDocs:c.api.getDocsFromServer},actor:c.actor,schoolId:c.schoolId,schoolClass:classId,pageSize:25,cursor:reset?null:pageCursor});
-  c.check();const rows=[],{api,db,schoolId}=c;
+  c.check();const {api,db,schoolId}=c;
   const ref=(...p)=>api.doc(db,'schools',schoolId,...p);
-  for(const student of result.students.filter(isActiveEnrolledStudent)){
+  const loadedRows=await boundedReadBatch(result.students.filter(isActiveEnrolledStudent),4,async student=>{
    c.check();
    if(['9','10','11','12'].includes(classId)){
     const enrollment=await api.getDocFromServer(ref('subject_assignments',student.id+':'+subjectId));c.check();
-    if(!enrollment.exists())continue;
+    if(!enrollment.exists())return null;
     const e=enrollment.data();if(e.schoolId!==schoolId||e.class!==classId||e.subjectId!==subjectId||e.studentId!==student.id)throw Error('Enrollment scope mismatch');
-    if(!isActiveEnrolledStudent(e))continue;
+    if(!isActiveEnrolledStudent(e))return null;
    }
    const snap=await api.getDocFromServer(ref('subject_attendance',classId,'subjects',subjectId,'days',day,'students',student.id));c.check();
    const old=snap.exists()?snap.data():null;
@@ -150,8 +151,9 @@ export function mountSubjectAttendancePanel({host,getSession,isCurrent}){
     if(old.schoolId!==schoolId||old.classId!==classId||old.subjectId!==subjectId||old.date!==day||old.studentId!==student.id||!Number.isSafeInteger(old.revision)||old.revision<1)throw Error('Stored attendance scope invalid');
     validateSubjectAttendance({...old,expectedRevision:old.revision});
    }
-   rows.push({classId,subjectId,date:day,studentId:student.id,name:String(student.nameEnglish||student.name||student.studentName||student.id),saved:old?.status??'',status:'',remark:old?.remark??'',revision:old?.revision??0});
-  }
+   return {classId,subjectId,date:day,studentId:student.id,name:String(student.nameEnglish||student.name||student.studentName||student.id),saved:old?.status??'',status:'',remark:old?.remark??'',revision:old?.revision??0};
+  },c.check);
+  const rows=loadedRows.filter(row=>row!==null);
   await c.verify();pageRows=rows;pageCursor=result.cursor;pageMore=result.hasMore;renderPage();$('saPageMessage').textContent=rows.length+' विद्यार्थीको पृष्ठ लोड भयो।';
  }
  $('saPageLoad').onclick=()=>{if(!discard())return;seq++;clearRecord();resetPage();void run(c=>loadPage(c,true))};

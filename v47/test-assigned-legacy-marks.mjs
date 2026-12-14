@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {loadAssignedLegacyMarks,loadAdminLegacyMarks} from './assigned-legacy-marks.mjs';
+import {loadAssignedLegacyMarks,loadAdminLegacyMarks,createLegacyGridStudentReader} from './assigned-legacy-marks.mjs';
 const schoolId='300160003',uid='teacher1',classId='9',subjectId='math',term='1st',root='schools/'+schoolId,actor={schoolId,uid,role:'teacher',active:true};
 const mark={schoolId,class:'9',term,termKey:'first',academicYear:'2083',subjectId,subject:'Mathematics',examId:'exam1',studentId:'s1',isAbsent:false,scores:[{name:'Participation',fullMarks:3,obtained:0},{name:'Practical/Project',fullMarks:16,obtained:15}],totalObtained:15,totalFullMarks:19};
 let active=true,role='teacher',rows=[mark],stale=false;
@@ -97,4 +97,22 @@ console.log('PASS Admin and Teacher original marks reject ambiguous absence indi
  while(inFlight)await new Promise(resolve=>setTimeout(resolve,1));
  stale=false;rows=[mark];
  console.log('PASS bounded Admin history reads: 17 fresh reads, max 8 concurrent, exact order and values, Teacher sequential, foreign and stale scope denied');
+}
+
+// Six synthetic subjects' equivalent repeated history reads: each student is
+// fetched once per Show Students operation; role checks and marks queries remain.
+{
+ role='school_admin';active=true;stale=false;rows=[mark];
+ let studentReads=0,markReads=0,memberReads=0;
+ const countedApi={...api,getDocFromServer:async p=>{if(p===root+'/students/s1')studentReads++;if(p===root+'/members/'+uid)memberReads++;return api.getDocFromServer(p)},getDocsFromServer:async q=>{markReads++;return api.getDocsFromServer(q)}};
+ const scope={...adminArgs,api:countedApi};
+ const studentReader=createLegacyGridStudentReader(scope);
+ const results=await Promise.all(Array.from({length:6},()=>loadAdminLegacyMarks({...scope,studentReader})));
+ assert.equal(studentReads,1);assert.equal(markReads,6);assert.ok(memberReads>=12);
+ assert.ok(results.every(x=>x.rows[0].studentName==='Synthetic Student'&&x.rows[0].totalObtained===15));
+ await loadAdminLegacyMarks({...scope,studentReader:createLegacyGridStudentReader(scope)});assert.equal(studentReads,2);
+ await assert.rejects(studentReader({...scope,schoolId:'99999',studentId:'s1'}),/scope changed/);
+ role='viewer';await assert.rejects(loadAdminLegacyMarks({...scope,studentReader}),/role changed/);
+ role='school_admin';stale=true;await assert.rejects(studentReader({...scope,studentId:'s1'}),/Stale/);stale=false;
+ console.log('PASS one-operation student identity reuse: six repeated history loads one student read, fresh role/marks reads, new load fresh, stale and foreign scopes blocked');
 }
