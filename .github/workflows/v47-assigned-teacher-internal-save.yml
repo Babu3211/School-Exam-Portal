@@ -1,0 +1,23 @@
+name: V47 assigned Teacher internal ledger Save (offline)
+on:
+  pull_request:
+    branches: [smss-v47-multischool-work]
+    paths: ['v47/teacher-internal-ledger-*.mjs','v47/test-teacher-internal-ledger-plan.mjs','v47/firestore.rules','v47/spark-reviewed-class-save.mjs','v47/teacher-v46-grid-workspace.mjs','v47/teacher-assigned-class-console.mjs','.github/workflows/v47-assigned-teacher-internal-save.yml']
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check v47/teacher-v46-grid-workspace.mjs
+          node --check v47/teacher-assigned-class-console.mjs
+          node --check v47/teacher-internal-ledger-save.mjs
+          node v47/test-teacher-internal-ledger-plan.mjs
