@@ -2,6 +2,7 @@
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
 import {sameFirestoreRecord as same} from './firestore-record-equality.mjs';
+import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 const uidOk=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 function scope({schoolId,classId,subjectId,examId}){
  if(typeof schoolId!=='string'||!/^[0-9]{5,20}$/.test(schoolId))throw Error('Invalid school');
@@ -69,6 +70,8 @@ export async function readReviewedClass({db,api,auth,actor,...input}){
 export function verifyReviewedClassSnapshot({manifest,settings,saved,...input}){
  const s=scope(input);
  if(saved?.format!=='smss-v47-spark-reviewed-class-save-v1'||Object.keys(saved).sort().join(',')!=='classId,components,draft,examId,format,rosterVersion,saveRevision,savedAt,savedBy,schoolId,subjectId'||['schoolId','classId','subjectId','examId'].some(k=>saved[k]!==s[k])||saved.rosterVersion!==manifest?.version||!Number.isSafeInteger(saved.saveRevision)||saved.saveRevision<1||!uidOk(saved.savedBy)||!same(saved.components,settings?.components))throw Error('Saved class is missing or stale');
- const verified=validateData({s,manifest,settings,stored:saved.draft});
- return {...verified,saveRevision:saved.saveRevision,schoolInternal:true,official:false,publicationAllowed:false};
+ const teacherSaved=saved.draft?.format==='smss-v47-teacher-class-draft-v1';
+ if(teacherSaved&&saved.draft.updatedBy!==saved.savedBy)throw Error('Teacher saved record identity mismatch');
+ const verified=teacherSaved?verifyStoredTeacherClassDraft({...s,actor:{uid:saved.savedBy,schoolId:s.schoolId,role:'teacher',active:true},settings:{...settings,settingsId:s.id},expectedStudentIds:eligibleRoster(manifest,s),stored:saved.draft}):validateData({s,manifest,settings,stored:saved.draft});
+ return {...verified,saveRevision:saved.saveRevision,adminReviewed:!teacherSaved,schoolInternal:true,official:false,publicationAllowed:false};
 }
