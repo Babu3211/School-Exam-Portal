@@ -16,6 +16,7 @@ const readDocument=async path=>{
  if(path===root+'/school_settings/profile')return {schoolId,nameEnglish:'Test School'};
  throw Error('Unexpected document '+path);
 };
+let settingsReads=0;
 const api={...sdk,getDocs:async ({path})=>{
  if(path===root+'/marks'){assert.ok(rosterDone&&subjectsDone);marksReads++;return {docs:[]}}
  assert.ok([root+'/students',root+'/subjects'].includes(path));active++;peak=Math.max(peak,active);
@@ -23,10 +24,21 @@ const api={...sdk,getDocs:async ({path})=>{
  active--;
  if(path===root+'/students'){rosterDone=true;return {docs:[doc('s1',{...student,schoolId:foreign?'99999':schoolId})]}}
  subjectsDone=true;return {docs:subjects};
+},getDocFromServer:async path=>{
+ const prefix=root+'/mark_settings/';
+ assert.ok(path.startsWith(prefix));
+ settingsReads++;
+ const id=path.slice(prefix.length),subjectId=id.split('_')[1];
+ const subject=subjects.find(row=>row.id===subjectId);
+ if(!subject)return {exists:()=>false};
+ return doc(id,{id,schoolId,classId,subjectId,examId:'1st',active:true,components:[
+  {key:'count',name:'No. of Learning Achievement',fullMarks:10},
+  {key:'score',name:'Obtained Learning Achievement',fullMarks:40}
+ ]});
 }};
 const opts={db:{},api,auth:{currentUser:{uid}},actor:admin,schoolId,classNo:classId,term:'1st',partialMarksOnly:true,readDocument,assertCurrent:check};
 const result=await loadVerifiedLegacyGradeReport(opts);
-assert.equal(peak,2);assert.equal(marksReads,1);assert.equal(roleReads,2);
+assert.equal(peak,2);assert.equal(marksReads,1);assert.equal(settingsReads,5);assert.equal(roleReads,2);
 assert.equal(result.rosterCount,1);assert.equal(result.subjectCount,5);assert.equal(result.missing,5);
 assert.equal(result.publicationAllowed,false);assert.equal(result.writeAuthorized,false);
 foreign=true;await assert.rejects(loadVerifiedLegacyGradeReport(opts),/Cross-school/);assert.equal(marksReads,1);
