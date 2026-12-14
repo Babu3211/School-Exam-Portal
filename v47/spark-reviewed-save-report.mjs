@@ -34,7 +34,7 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
  const enrollment=configuredReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects,registeredSubjects});
  // Marks-only reviews intentionally use the configured subset. A full GPA
  // or Grade Sheet must never silently omit an active subject with no Settings.
- if(configuredMarks!==true&&subjectScope.unconfiguredCount>0)throw Object.assign(Error('Incomplete active subject settings for grade report'),{code:'smss/report-settings-missing',missingSubjectCount:subjectScope.unconfiguredCount,missingSubjectNames:subjectScope.unconfiguredSubjects.map(s=>s.name)});
+ if(!configured&&subjectScope.unconfiguredCount>0)throw Object.assign(Error('Incomplete active subject settings for grade report'),{code:'smss/report-settings-missing',missingSubjectCount:subjectScope.unconfiguredCount,missingSubjectNames:subjectScope.unconfiguredSubjects.map(s=>s.name)});
  if(subjects.length>30)throw Error('Configured report exceeds 30 subjects');
  if(!subjects.length)throw Object.assign(Error('No active examination settings for selected class and term'),{code:'smss/report-settings-missing',missingSubjectCount:subjectScope.unconfiguredCount,missingSubjectNames:subjectScope.unconfiguredSubjects.map(s=>s.name)});
  onProgress('Checking '+subjects.length+' saved subjects for '+roster.count+' students');

@@ -255,7 +255,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
   assert.equal(marks.subjectCount,1);assert.equal(marks.unconfiguredSubjectCount,1);assert.equal(marks.settingsSubjectScope,true);
   assert.deepEqual(marks.tableFor('number').rows[0].slice(2),[name,'Recorded',40,50,80]);
   assert.match(marks.tableFor('entry').rows[0][7],/Participation \/ 8/);
-  await assert.rejects(loadSparkDraftReport({...input,configuredGrade:true}),{code:'smss/report-settings-missing',missingSubjectCount:1});
+  const selectedGrade=await loadSparkDraftReport({...input,configuredGrade:true});assert.equal(selectedGrade.subjectCount,1);assert.equal(selectedGrade.summary.rows[0].gpa,3.6);assert.doesNotMatch(selectedGrade.printFor('s1').html,/Registered but not configured/);
   await assert.rejects(loadSparkDraftReport(input),{code:'smss/report-settings-missing',missingSubjectCount:1});
   const extraPath=base+'/subjects/unconfigured',extra=docs.get(extraPath);
   docs.set(extraPath,{...extra,active:false});
@@ -280,7 +280,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  }};
  await assert.rejects(loadSparkDraftReport({...input,configuredMarks:true,api:racingApi}),/Settings changed during report/);
  docs.set(base+'/mark_settings/'+key,config);
- console.log('PASS actual report loaders: bilingual custom subject, configured marks subset, missing active Settings blocks GPA/Grade Sheet, inactive exclusion, settings mutation blocked');
+ console.log('PASS actual report loaders: bilingual custom subject, configured marks subset, unselected subjects excluded from configured GPA/Grade Sheet, inactive exclusion, settings mutation blocked');
 }
 
  // The main configured ledger uses the V46-like horizontal student layout,
@@ -371,7 +371,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
    assert.equal(grade.publicationAllowed,false);
   }
  }
- console.log('PASS primary custom bilingual subjects, 30 class/term/language cases: configured marks subset, missing active Settings blocks grade, complete grade coverage, achievement maxima and XLSX');
+ console.log('PASS primary custom bilingual subjects, 30 class/term/language cases: configured marks subset, unselected subjects excluded from configured grade, complete grade coverage, achievement maxima and XLSX');
 
 // Primary configured Grade Sheet handles a verified explicit absence without inventing a grade.
 {
@@ -547,4 +547,17 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  assert.ok(other.printFor('synthetic').html.includes('<td>Mathematics</td><td>5</td>'));
  assert.doesNotMatch(other.printFor('synthetic').html,/Total Credit Hours/);
  console.log('PASS exact configured Grade IX IEMIS print wiring, effective credits and custom Settings fallback; no publication');
+}
+
+{
+ const {prepareConfiguredGradeReview}=await import('./configured-grade-review.mjs');
+ const klass='4',term='2nd',students=[{id:'s1',schoolId,class:klass,active:true,nameEnglish:'Student'}],subjects=[{id:'art',name:'Creative Arts',schoolId,class:klass,active:true,creditHour:4}];
+ const components=[{key:'project',name:'Project work',fullMarks:30},{key:'oral',name:'Oral assessment',fullMarks:20}];
+ const bySubject=new Map([['art',{components,entries:[{studentId:'s1',isAbsent:false,values:{project:24,oral:16},totalObtained:40}]}]]);
+ const args={schoolId,school:{nameEnglish:'Synthetic School'},classNo:klass,term,students,subjects,bySubject};
+ const grade=prepareConfiguredGradeReview(args);
+ assert.equal(grade.customAssessment,true);assert.equal(grade.summary.rows[0].gpa,3.6);assert.equal(grade.summary.rows[0].subjects[0].summary.full,50);
+ assert.match(grade.ledger.body,/3\.60/);assert.match(grade.printFor('s1').html,/40 \/ 50/);assert.match(grade.printFor('s1').html,/NOT VALID FOR OFFICIAL USE/);
+ assert.throws(()=>prepareConfiguredGradeReview({...args,bySubject:new Map()}));
+ console.log('PASS custom configured components: same totals, GPA, ledger and internal grade sheet; missing selected marks refused');
 }
