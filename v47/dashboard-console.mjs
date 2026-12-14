@@ -839,7 +839,7 @@ async function expireIdle(){
 setInterval(()=>{void expireIdle()},30*1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void expireIdle()});
 // No recurring aggregate polling: a verified tab rechecks after returning from
-// another tab/window, at most once per five minutes, preserving Firebase Spark quota.
+// another tab/window, at most once per thirty minutes, preserving Firebase Spark quota.
 async function refreshOnForeground(){
  if(document.hidden||workspaceFrame||workspaceNativeDispose||!verified||!auth?.currentUser||$('dashboardRefreshStats').disabled)return;
  const selected=verified;
