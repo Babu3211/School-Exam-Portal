@@ -3031,7 +3031,7 @@ try{
         await view.locator('#load').click();
         await view.locator('#load:enabled').waitFor({state:'visible'});
         assert.equal(await view.locator('#reportSource').inputValue(),saved.empty?'legacy':'configuredDraft');
-        if(saved.empty)assert.ok(await view.locator('#partialHistoryArea').isVisible()||await view.locator('#ledgerArea').isVisible(),'Previously migrated records should open without source selection');
+        if(saved.empty)assert.ok(await view.locator('#partialHistoryArea').isVisible()||await view.locator('#ledgerArea').isVisible(),'Configured subject should open as an incomplete historical review without source selection');
         assert.equal(await view.locator('#reportSource').isVisible(),false);
         console.log('PASS one-click daily report selects current draft or already migrated marks without source buttons: '+school.sid);
        }
