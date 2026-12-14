@@ -557,7 +557,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  const args={schoolId,school:{nameEnglish:'Synthetic School'},classNo:klass,term,students,subjects,bySubject};
  const grade=prepareConfiguredGradeReview(args);
  assert.equal(grade.customAssessment,true);assert.equal(grade.summary.rows[0].gpa,3.6);assert.equal(grade.summary.rows[0].subjects[0].summary.full,50);
- assert.match(grade.ledger.body,/3\\.60/);assert.match(grade.printFor('s1').html,/40 \/ 50/);assert.match(grade.printFor('s1').html,/NOT VALID FOR OFFICIAL USE/);
+ assert.match(grade.ledger.body,/3\.60/);assert.match(grade.printFor('s1').html,/40 \/ 50/);assert.match(grade.printFor('s1').html,/NOT VALID FOR OFFICIAL USE/);
  assert.throws(()=>prepareConfiguredGradeReview({...args,bySubject:new Map()}));
  console.log('PASS custom configured components: same totals, GPA, ledger and internal grade sheet; missing selected marks refused');
 }

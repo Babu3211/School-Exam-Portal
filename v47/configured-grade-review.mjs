@@ -31,8 +31,8 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
   if(!name||names.has(name)||!Number.isFinite(sub.creditHour)||sub.creditHour<=0||sub.creditHour>20)throw Error('Invalid subject identity or credit');
   names.add(name);
   const data=bySubject.get(sub.id);
-  // Require the explicit V46 semantic structure, but do NOT use its maxima.
-  // Unknown/duplicate labels or a missing final theory component must stop.
+  // Canonical component semantics retain V46 grading, independent of maxima.
+  // Other valid configured assessments use the separate internal percentage scale.
   const mapping=new Map();
   for(const c of data.components){
    const key=iemisComponentKey(c.name);
@@ -80,7 +80,7 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
  });
  const byStudent=new Map(rows.map(row=>[row.studentId,row]));
  const credits=new Map(subjects.map(sub=>[iemisSubjectKey(sub.name),sub.creditHour]));
- const ledger=customSubjects.size?customLedger(subjects,students,rows):renderV46TenantLedger({schoolId,schoolName:school.nameEnglish,schoolCode:schoolId,classNo,term,mode:'grade',subjects:subjects.map(s=>s.name),students,records,examId:term,academicYear:'2083',creditFor:name=>credits.get(iemisSubjectKey(name)),componentsFor:name=>schemas.get(iemisSubjectKey(name)),applicable:(st,name)=>{const sub=subjects.find(s=>iemisSubjectKey(s.name)===iemisSubjectKey(name));return !!sub&&enrollment.get(sub.id).includes(st.id)}});
+ const ledger=customSubjects.size?customLedger(subjects,rows):renderV46TenantLedger({schoolId,schoolName:school.nameEnglish,schoolCode:schoolId,classNo,term,mode:'grade',subjects:subjects.map(s=>s.name),students,records,examId:term,academicYear:'2083',creditFor:name=>credits.get(iemisSubjectKey(name)),componentsFor:name=>schemas.get(iemisSubjectKey(name)),applicable:(st,name)=>{const sub=subjects.find(s=>iemisSubjectKey(s.name)===iemisSubjectKey(name));return !!sub&&enrollment.get(sub.id).includes(st.id)}});
  const printFor=id=>{
   const row=byStudent.get(id);
   if(!row)throw Error('Student outside verified class');

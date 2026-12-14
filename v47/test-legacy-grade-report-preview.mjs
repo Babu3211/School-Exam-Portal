@@ -266,14 +266,18 @@ console.log('PASS independent student sheet review preserves full subject valida
  assert.match(cfg.printFor('s1').html,/NOT VALID FOR OFFICIAL USE/);
  assert.match(cfg.printFor('s1').html,/@page\{size:A5 portrait/);
  assert.equal(cfg.publicationAllowed,false);
- assert.throws(()=>prepareConfiguredGradeReview(make([{...components[0],name:'Unknown'},...components.slice(1)])),/component/);
+ const custom=prepareConfiguredGradeReview(make([{...components[0],name:'Oral Assessment'},...components.slice(1)]));
+ assert.equal(custom.customAssessment,true);assert.equal(custom.summary.rows[0].gpa,3.6);assert.match(custom.printFor('s1').html,/40 \/ 50/);
+ assert.throws(()=>prepareConfiguredGradeReview(make(components,{a:6,b:24,c:12})),/Incomplete|invalid/i);
  const annual={...make([...components,{key:'t',name:'TH (Theory)',fullMarks:40}],{a:5,b:30,c:15,t:36}),term:'final'};
  const final=prepareConfiguredGradeReview(annual);
  assert.equal(final.summary.rows[0].subjects[0].summary.full,90);
  assert.equal(final.summary.rows[0].gpa,4);
  assert.match(final.printFor('s1').html,/@page\{size:A4 portrait/);
- assert.throws(()=>prepareConfiguredGradeReview({...make(),term:'final'}),/component/);
- console.log('PASS configurable grade maxima use V46 GPA, same terminal/final layout and strict semantic checks');
+ const customFinal=prepareConfiguredGradeReview({...make(),term:'final'});
+ assert.equal(customFinal.customAssessment,true);assert.equal(customFinal.summary.rows[0].gpa,3.6);assert.equal(customFinal.summary.rows[0].subjects[0].summary.full,50);
+ assert.match(customFinal.printFor('s1').html,/NOT VALID FOR OFFICIAL USE/);
+ console.log('PASS configurable grade maxima use V46 GPA, same terminal/final layout, custom internal grading and invalid mark refusal');
 }
 
 {
