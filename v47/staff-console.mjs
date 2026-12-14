@@ -145,7 +145,7 @@ $('saveStaffEdit').onclick=async()=>{
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');check();
   await saveStaffProfile({db,api,actor:selectedActor,schoolId:selectedSchool,id,expected,values,confirmed:true,assertCurrent:check});
-  check();clearEdit();await loadPage(true);status('कर्मचारी विवरण सुरक्षित भयो।');
+  check();clearEdit();await loadPage(true);status('कर्मचारी विवरण सुरक्षित भयो।');if(active())window.alert('Updated successfully.');
  }catch(e){if(token===epoch){clearEdit();status('सम्पादन पुष्टि भएन: '+neError(e)+'। सूची पुनः लोड गरी जाँच्नुहोस्।')}}
  finally{editing=false;$('cancelStaffEdit').disabled=false}
 };
@@ -223,7 +223,7 @@ $('saveStaffImport').onclick=async()=>{
   const liveStore=createSchoolStore({db,api:{...api,getDocs:api.getDocsFromServer},member:selectedActor,schoolId:selectedSchool,assertSession:check});
   const saved=await importNewStaff({db,api,actor:selectedActor,schoolId:selectedSchool,cells,store:liveStore,confirmed:true,assertCurrent:check});
   check();$('staffImportRows').replaceChildren();$('staffImportFile').value='';
-  $('staffImportSummary').textContent=saved.count+' नयाँ कर्मचारी विवरण सुरक्षित भए। कुनै Teacher Account सिर्जना गरिएको छैन।';
+  $('staffImportSummary').textContent=saved.count+' नयाँ कर्मचारी विवरण सुरक्षित भए। कुनै Teacher Account सिर्जना गरिएको छैन।';window.alert('Saved successfully.');
   await loadPage(true);
  }catch(e){if(token===epoch&&actor===selectedActor)$('staffImportSummary').textContent='Import पुष्टि भएन: '+neError(e)+'। पुनः प्रयास गर्नुअघि Staff सूची र Excel फेरि जाँच्नुहोस्।';}
  finally{importing=false;$('staffImportFile').disabled=false;$('previewStaffImport').disabled=!actor||actor.role!=='school_admin';$('login').disabled=!auth;$('logout').disabled=!actor;}
@@ -244,7 +244,7 @@ $('manualStaffForm').onsubmit=async e=>{
   const liveStore=createSchoolStore({db,api:{...api,getDocs:api.getDocsFromServer},member:selectedActor,schoolId:selectedSchool,assertSession:check});
   const saved=await importNewStaff({db,api,actor:selectedActor,schoolId:selectedSchool,cells,store:liveStore,confirmed:true,assertCurrent:check});
   check();if(saved.count!==1)throw Error('Staff save not verified');
-  $('manualStaffForm').reset();$('manualStaffStatus').textContent='नयाँ कर्मचारी दर्ता भयो। Salary Setup को सूची पुनः खोल्नुहोस्।';
+  $('manualStaffForm').reset();$('manualStaffStatus').textContent='नयाँ कर्मचारी दर्ता भयो। Salary Setup को सूची पुनः खोल्नुहोस्।';window.alert('Saved successfully.');
   await loadPage(true);
  }catch(e){if(token===epoch&&actor===selectedActor)$('manualStaffStatus').textContent='दर्ता पुष्टि भएन: '+neError(e)+'। पुनः प्रयास गर्नुअघि सूची रुजु गर्नुहोस्।';}
  finally{importing=false;$('manualStaffSave').disabled=false;$('staffImportFile').disabled=false;$('previewStaffImport').disabled=actor?.role!=='school_admin';$('login').disabled=!auth;$('logout').disabled=!actor;}
