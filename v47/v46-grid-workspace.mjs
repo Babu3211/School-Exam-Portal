@@ -92,7 +92,10 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   for(const button of savedActions.querySelectorAll('button')){button.disabled=busy;button.setAttribute('aria-pressed',String(grid?.selectedSubjects.size===1&&grid.selectedSubjects.has(Number(button.dataset.savedSubject))));}
  };
  const internalAvailable=()=>reviewedSaveReportAvailable({school:reviewedSchool,actor,classId:$('schoolClass').value,term:$('term').value});
- const syncExcel=()=>{const selected=grid?.selectedSubjects;const scope=selected?.size===1?grid.options.scopes[[...selected][0]]:null;setRevisionAction(save,scope?.revision,'one complete subject draft (not published)');const disabled=busy||!grid||grid.selectedSubjects.size!==1;sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;review.disabled=busy||!selectedCleanScope();internalSave.hidden=!internalAvailable();internalSave.disabled=busy||!internalAvailable()||!selectedCleanScope();syncSavedSubjects();};
+ // The existing reviewed-save service accepts complete ready-roster subjects
+ // only. Keep private drafts explicit for unsupported/uncommissioned scopes.
+ const canFinalize=scope=>!!scope?.loadedContext&&!scope.loadedContext.electiveStudentIds&&internalAvailable();
+ const syncExcel=()=>{const selected=grid?.selectedSubjects;const scope=selected?.size===1?grid.options.scopes[[...selected][0]]:null;setRevisionAction(save,scope?.revision,canFinalize(scope)?'one complete subject (school internal)':'one complete subject draft (not published)');const disabled=busy||!grid||grid.selectedSubjects.size!==1;sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;review.disabled=busy||!selectedCleanScope();internalSave.hidden=!internalAvailable();internalSave.disabled=busy||!internalAvailable()||!selectedCleanScope();syncSavedSubjects();};
  const clear=()=>{clearTimeout(prepareTimer);ready.invalidate();seq++;reviewedSchool=null;missing.hidden=true;missing.textContent='';body.removeEventListener('input',onGridChange);body.removeEventListener('change',onGridChange);grid?.destroy();grid=null;delete savedActions.dataset.scopeKey;save.disabled=true;search.value='';file.value='';reviewStatus.textContent='';syncExcel();};
  const filters=[$('schoolClass'),$('term')];
  let previous=filters.map(f=>f.value);
@@ -229,15 +232,47 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  save.onclick=async()=>{
   if(busy||!grid||disposed)return;const current=grid,n=seq,classId=$('schoolClass').value,examId=$('term').value,check=scopeCheck(n,classId,examId);
   let plan;try{check();plan=grid.prepareSubject()}catch(e){status.textContent=neError(e);return}
-  if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+plan.scope.name+'\nStudents: '+plan.scope.studentIds.length+'\nDraft only. Marks are not published.',plan.scope.revision>0?'Update':'Save'))return;
+  const finalize=canFinalize(plan.scope);
+  if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+plan.scope.name+'\nStudents: '+plan.scope.studentIds.length+'\n'+(finalize?'Save verified marks for school-internal ledgers. No public result publication.':'Private draft only. School-internal ledger Save is not enabled for this scope.'),plan.scope.revision>0?'Update':'Save'))return;
   setBusy(true);current.busy=true;
   try{await verify(check);const s=plan.scope;
+   if(finalize){
+    const school=await api.getDocFromServer(api.doc(db,'schools',schoolId));check();
+    if(!school.exists()||!reviewedSaveReportAvailable({school:school.data(),actor,classId,term:examId})||school.data().academicWriteFrozen===true)throw Error('School-internal Save eligibility changed; reload');
+   }
    const result=await saveVerifiedCompleteClassDraft({db,api,auth,actor,...s.context,drafts:plan.drafts,expectedRevision:s.revision,loadedContext:s.loadedContext,assertCurrent:check});check();
    if(result.rosterReverified!==true)throw Error('Saved revision verification incomplete; reload first');
    s.revision=result.revision;reviewStatus.textContent='';
    for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
-   status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। प्रकाशन भएको छैन।';window.alert(result.revision>1?'Updated successfully.\nMarks are not published.':'Saved successfully.\nMarks are not published.');
-  }catch(e){if(n===seq&&!disposed){clear();status.textContent='Save स्थिति पुष्टि गर्न कक्षा पुनः लोड गर्नुहोस्। '+neError(e)}}
+   if(finalize){
+    // Keep the independent, existing Admin review and reviewed-save
+    // transactions. Never widen permissions or write an official pointer.
+    const id=completeClassDraftId(s.context),args={db,api,auth,actor,...s.context,assertCurrent:check};
+    const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'class_mark_drafts',id));check();
+    if(!snap.exists())throw Error('Saved draft unavailable; reload');
+    const snapshot=snap.data(),verified=verifyStoredCompleteClassDraft({...s.context,settings:s.settings,expectedStudentIds:s.studentIds,stored:snapshot});
+    const normalized=inspectConfiguredClassMarks({...s.context,settings:s.settings,expectedStudentIds:s.studentIds,drafts:plan.drafts});
+    const byId=new Map(verified.entries.map(row=>[row.studentId,row]));
+    if(verified.revision!==result.revision||snapshot.updatedBy!==actor.uid||!normalized.complete||normalized.ready.length!==verified.rosterCount||normalized.ready.some(row=>{
+     const actual=byId.get(row.studentId);
+     return !actual||actual.isAbsent!==row.isAbsent||(!row.isAbsent&&normalized.components.some(component=>actual.values[component.key]!==row.values[component.key]));
+    }))throw Error('Saved marks changed; reload');
+    const priorSnap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',id));check();
+    const prior=priorSnap.exists()?priorSnap.data():null;
+    const reviewed=await savePrivateClassReview({...args,expectedRevision:result.revision,confirmed:true,expectedDraftSnapshot:snapshot});check();
+    if(reviewed.reviewReverified!==true)throw Error('Review status uncertain; reload');
+    const confirmed=await loadCurrentPrivateClassReview({...args,expectedRevision:result.revision});check();
+    if(confirmed.privateReviewVerified!==true||confirmed.publicationAllowed!==false)throw Error('Review verification failed');
+    const saved=await saveReviewedClass({...args,expectedDraftRevision:result.revision,expectedSaveRevision:prior?.saveRevision??0,expectedDraftSnapshot:snapshot});check();
+    const ledger=await readReviewedClass(args);check();
+    if(ledger.revision!==result.revision||ledger.saveRevision!==saved.saveRevision||ledger.rosterCount!==result.rosterCount||ledger.publicationAllowed!==false)throw Error('Ledger Save verification incomplete; reload');
+    status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। Ledger मा हेर्न मिल्छ।';
+    window.alert(result.revision>1?'Updated successfully.':'Saved successfully.');
+   }else{
+    status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। निजी Draft मात्र।';
+    window.alert((result.revision>1?'Updated successfully.':'Saved successfully.')+'\nPrivate draft only. School-internal ledger Save is not enabled for this scope.');
+   }
+  }catch(e){if(n===seq&&!disposed){clear();status.textContent='Save स्थिति पुष्टि गर्न कक्षा पुनः लोड गर्नुहोस्। '+(finalize?'निजी Draft सुरक्षित भएको हुन सक्छ; Ledger Save पुष्टि भएको छैन। ':'')+neError(e)}}
   finally{current.busy=false;setBusy(false)}
  };
  const reviewSelected=async(internal=false)=>{
