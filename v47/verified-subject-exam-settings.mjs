@@ -6,6 +6,7 @@ export async function loadVerifiedSubjectExamSettings({db,api,schoolId,subjectId
   if(typeof value!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(value))throw new Error('Invalid '+name);
  }
  await revalidate();
+ if(settingsId!==classId+'_'+subjectId)throw new Error('Common Subject Settings ID required');
  const ref=api.doc(db,'schools',schoolId,'mark_settings',settingsId);
  const snap=await api.getDoc(ref);
  await revalidate();
@@ -13,5 +14,5 @@ export async function loadVerifiedSubjectExamSettings({db,api,schoolId,subjectId
  const data=snap.data();
  if(!data||data.id!==settingsId)throw new Error('Subject examination settings identity mismatch');
  const components=validateConfiguredMarkComponents(data,{schoolId,subjectId,examId,classId});
- return Object.freeze({settingsId,schoolId,subjectId,examId,classId,active:true,components});
+ return Object.freeze({settingsId,schoolId,subjectId,classId,active:true,components});
 }
