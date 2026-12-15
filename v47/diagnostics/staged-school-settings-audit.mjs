@@ -132,7 +132,7 @@ function termCompatibility(row,schoolId,examId){
   const target=row.candidates[0],classId=target.fields.class,subjectId=target.id;
   const settings=validatedCandidateSettings(row,schoolId,examId);
   const audit=auditEntrySettingsCoverage({schoolId,classId,examId,subjects:[{id:subjectId,name:target.fields.name,active:true}],settings:[settings]});
-  return audit.rows[0].status==='Schema match'?'Schema compatible':audit.rows[0].status==='Configured settings valid'?'Configured settings valid':'Invalid candidate settings';
+  return audit.rows[0].status==='Common settings valid'?'Schema compatible':audit.rows[0].status==='Configured settings valid'?'Configured settings valid':'Invalid candidate settings';
  }catch{return 'Invalid candidate settings'}
 }
 export function summarizeTermCompatibility({schoolId,subjects,settings}){
