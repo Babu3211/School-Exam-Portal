@@ -2,6 +2,14 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const get=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 const ui=get('./grade-report-console.mjs'),read=get('./verified-legacy-grade-report.mjs'),hub=get('./index.html');
+// IEMIS 2083 exposes exactly three report terms; a legacy third-term
+// option must never leak into Grade Ledger or Grade Sheet selectors.
+for(const page of ['grade-ledger','grade-sheet']){
+ const html=get('./'+page+'.html');
+ const term=html.match(/<select id="term">([\\s\\S]*?)<\\/select>/)?.[1]??'';
+ const options=[...term.matchAll(/<option value="([^"]+)">([^<]+)<\\/option>/g)].map(m=>[m[1],m[2]]);
+ assert.deepEqual(options,[['1st','1st'],['2nd','2nd'],['final','Final']],page+' must use First, Second and Final terms only');
+}
 for(const name of ['grade-ledger','grade-sheet','mark-ledger','mark-entry-ledger']){
  const html=get('./'+name+'.html');
  assert.match(html,/INTERNAL COPY — NOT VALID FOR OFFICIAL USE/);
