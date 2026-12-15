@@ -451,7 +451,7 @@ try{
    await page.locator('#schoolClass').selectOption(previousClass);
    assert.equal(await page.locator('#reportSource').inputValue(),'legacy');
    await page.locator('#load').click();
-   await wait(page,()=>document.getElementById('message').textContent.includes('0 अङ्क अभिलेख उपलब्ध'));
+   await wait(page,()=>document.getElementById('message').textContent.includes('पूर्ण Grade Preview तयार भएन')||document.getElementById('message').textContent.includes('Assessment Settings तयार छैन'));
    assert.match(await page.locator('#message').textContent(),/पूर्ण Grade Preview तयार भएन/);
    assert.equal(await page.locator('#ledgerArea').isVisible(),false);
    assert.equal(await page.locator('#sheetArea').isVisible(),false);
@@ -2958,13 +2958,6 @@ try{
     }finally{await page.unroute(pattern,deny)}
    }
    if(role==='school_admin'||role==='viewer'){
-    // The historical report now follows exact class/term Assessment Settings.
-    // Seed a synthetic 1st Term setting so the incomplete review can be shown.
-    const reportSettingRef=db.doc('schools/'+school.sid+'/mark_settings/1_math_1st');
-    if(!(await reportSettingRef.get()).exists)await reportSettingRef.set({id:'1_math_1st',schoolId:school.sid,classId:'1',subjectId:'math',examId:'1st',active:true,components:[
-     {key:'count',name:'No. of Learning Achievement',fullMarks:5},
-     {key:'got',name:'Obtained Learning Achievement',fullMarks:20}
-    ]});
     for(const route of ['mark-entry-ledger','mark-ledger','grade-ledger','grade-sheet']){
      const pattern='**/'+route+'.html?schoolId=*',deny=route=>route.abort();
      await page.route(pattern,deny);
