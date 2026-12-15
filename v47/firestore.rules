@@ -625,28 +625,6 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             return loggedIn() && request.auth.uid == teacherUid
               && memberRole(sid, 'teacher') && !exists(target);
           }
-          function missingDraftMember(s, m) {
-            return s.get('active',false) == true && m.get('active',false) == true
-              && m.get('uid','') == teacherUid && m.get('schoolId','') == sid
-              && m.get('role','') == 'teacher';
-          }
-          function missingDraftDuty(c) {
-            let duty = /databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + teacherUid + ':' + c.classId + ':' + c.subjectId);
-            let subject = /databases/$(database)/documents/schools/$(sid)/subjects/$(c.subjectId);
-            return c.get('id','') == id && c.get('schoolId','') == sid
-              && c.get('active',false) == true
-              && c.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
-              && c.subjectId is string && c.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-              && c.examId in ['weekly','monthly','1st','2nd','3rd','final']
-              && id == c.classId + '_' + c.subjectId + '_' + c.examId
-              && missingDraftDependencies(c,get(subject).data,get(duty).data);
-          }
-          function missingDraftDependencies(c,s,a) {
-            return s.get('schoolId','') == sid && s.get('class','') == c.classId
-              && s.get('active',false) == true && a.get('active',false) == true
-              && a.get('uid','') == teacherUid && a.get('schoolId','') == sid
-              && a.get('classId','') == c.classId && a.get('subjectId','') == c.subjectId;
-          }
           allow get: if teacherMayReadMissingDraft() || canAdmin(sid) || teacherMayReadDraft();
           // Teacher queries other teachers' draft collections are forbidden.
           allow list: if canAdmin(sid);
