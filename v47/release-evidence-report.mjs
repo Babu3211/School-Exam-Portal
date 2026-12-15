@@ -29,7 +29,7 @@ checks.push(
  ['Super Admin school registration',/Register inactive school and Admin/.test(admin),'Super Admin registration form missing'],
  ['IEMIS school identity',/id="schoolId"[^>]*pattern="\[0-9\]\{5,20\}"/.test(admin)&&/type="hidden" id="iemis"/.test(admin)&&/suppliedIemis!==schoolId/.test(adminJs)&&/iemisCode:schoolId/.test(adminJs),'IEMIS school ID validation UI missing'],
  ['Teacher and Viewer roles',/value="teacher"/.test(schoolAdmin)&&/value="viewer"/.test(schoolAdmin),'Teacher/Viewer management missing'],
- ['All required exam terms', JSON.stringify(termOptions)===JSON.stringify([['1st','First Term'],['2nd','Second Term'],['final','Final Term']]),'Exam Term selector must expose exactly First Term, Second Term and Final Term; historical exams remain separate'],
+ ['All required exam terms', JSON.stringify(termOptions)===JSON.stringify([['1st','First Term'],['2nd','Second Term'],['3rd','Third Term'],['final','Final Term']]),'Exam Term selector must expose First Term, Second Term, Third Term and Final Term; historical exams remain separate'],
  ['Official grade sheet',!/Official grade sheets, printing and publication are disabled|आधिकारिक ग्रेड सिट, छपाइ र प्रकाशन बन्द/i.test(reports)&&!/NOT VALID FOR OFFICIAL USE/.test(gradeSheet+gradeLedger),'Grade sheet/ledger and print are still restricted to unofficial preview'],
  ['Production PWA identity',!/Development|Dev/.test(manifest.name+' '+manifest.short_name),'PWA manifest still development-branded']
 );

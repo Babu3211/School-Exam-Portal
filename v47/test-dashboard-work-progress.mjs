@@ -80,13 +80,13 @@ console.log('PASS active assigned Teacher draft progress, private values not ret
  console.log('PASS mixed legacy and V47 daily attendance, subject exclusion, separate leave, overlap and malformed batches rejected');
 }
 
-// IEMIS 2083 dashboard progress uses only First, Second and Final terms.
+// Third Term is an optional school term; First, Second and Final remain available.
 import {readFileSync} from 'node:fs';
 const dashboardHtml=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 const progressTerm=dashboardHtml.split('<select id="progressTerm">')[1]?.split('</select>')[0]??'';
 const progressOptions=[...progressTerm.matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)].map(m=>m[1]);
-assert.deepEqual(progressOptions,['1st','2nd','final']);
-assert.throws(()=>summarizeDashboardWork({...base,term:'3rd'}),/Invalid scope/);
-await assert.rejects(readTeacherDraftProgress({schoolId,classId:'6',term:'3rd',manifests:[],subjects:[],settings:[],readDocument:async()=>null,list:async()=>[],assertSession:()=>{} }),/Invalid scope/);
-for(const term of ['1st','2nd','final']) assert.doesNotThrow(()=>summarizeDashboardWork({...base,term}));
-console.log('PASS dashboard progress exposes only IEMIS 2083 First, Second and Final terms');
+assert.deepEqual(progressOptions,['1st','2nd','3rd','final']);
+for(const term of ['1st','2nd','3rd','final']) assert.doesNotThrow(()=>summarizeDashboardWork({...base,term}));
+assert.throws(()=>summarizeDashboardWork({...base,term:'midterm'}),/Invalid scope/);
+await assert.rejects(readTeacherDraftProgress({schoolId,classId:'6',term:'midterm',manifests:[],subjects:[],settings:[],readDocument:async()=>null,list:async()=>[],assertSession:()=>{} }),/Invalid scope/);
+console.log('PASS dashboard progress supports First, Second, optional Third and Final terms; invalid scopes refused');
