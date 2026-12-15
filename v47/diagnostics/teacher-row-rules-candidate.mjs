@@ -54,6 +54,7 @@ export function teacherRowRulesCandidate(){
    }
    function valid(d,c){
      let r=get(/databases/\$(database)/documents/schools/\$(sid)/class_roster_manifests/\$(d.classId)).data;
+     let student=get(/databases/\$(database)/documents/schools/\$(sid)/students/\$(studentId)).data;
      let sub=get(/databases/\$(database)/documents/schools/\$(sid)/subjects/\$(d.subjectId)).data;
      return d.keys().hasOnly(['schoolId','classId','subjectId','examId','studentId','teacherUid','revision','rosterVersion','components','isAbsent','values','totalObtained','savedAt'])
        && d.keys().size()==13 && d.schoolId==sid && d.teacherUid==teacherUid && d.studentId==studentId
@@ -64,7 +65,8 @@ export function teacherRowRulesCandidate(){
        && c.schoolId==sid && c.id==settingsId && c.classId==d.classId && c.subjectId==d.subjectId && c.examId==d.examId && c.active==true
        && sub.schoolId==sid && sub.class==d.classId && sub.active==true && sub.name is string
        && (!(d.classId in ['9','10'])||!sub.name.matches('.*([Oo][Pp][Tt]|ऐच्छिक).*'))
-       && r.schoolId==sid && r.classId==d.classId && r.version==d.rosterVersion && r.ids is list && studentId in r.ids
+       && r.schoolId==sid && r.classId==d.classId && r.version==d.rosterVersion && r.ids is list
+       && student.schoolId==sid && student.class==d.classId && student.get('active',true)==true
        && d.components==c.components && duty(c) && scores(d,c.components);
    }
    allow get,list: if canAdmin(sid) || (memberRole(sid,'teacher') && request.auth.uid==teacherUid && duty(configuration()));
