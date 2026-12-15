@@ -19,7 +19,7 @@ for(const klass of ['1','2','3','4','5','6','7','8','9','10'])for(const exam of 
    iemisEntrySchema(klass,exam==='final'?'annual':exam==='1st'?'first':'second',name).filter(c=>!c.readonly).map((c,i)=>({key:'f'+i,name:c.name,fullMarks:c.max}));
   docs.set(base+'/mark_settings/'+settingsKey,{id:settingsKey,schoolId,classId:klass,subjectId:sid,active:true,components});
   const values=Object.fromEntries(components.map(c=>[c.key,c.fullMarks]));
-  const draft={format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId,classId:klass,subjectId:sid,examId:exam,settingsId,rosterCount:2,revision:1,updatedBy:'admin',updatedAt:'test',
+  const draft={format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId,classId:klass,subjectId:sid,examId:exam,settingsId:settingsKey,rosterCount:2,revision:1,updatedBy:'admin',updatedAt:'test',
    entries:['s1','s2'].map(studentId=>({studentId,isAbsent:false,values,totalObtained:Object.values(values).reduce((a,b)=>a+b,0)}))};
   docs.set(base+'/spark_reviewed_class_saves/'+key,{format:'smss-v47-spark-reviewed-class-save-v1',schoolId,classId:klass,subjectId:sid,examId:exam,rosterVersion:1,saveRevision:1,savedBy:'admin',savedAt:'test',draft,components});
  }
