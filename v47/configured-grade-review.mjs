@@ -33,7 +33,7 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
   const data=bySubject.get(sub.id);
   if(!data){missingSubjects.add(sub.id);continue;}
   if(data.missing===true)missingSubjects.add(sub.id);
-  const settings={schoolId,classId:classNo,subjectId:sub.id,examId:term,active:true,components:data.components};
+  const settings={schoolId,classId:classNo,subjectId:sub.id,active:true,components:data.components};
   const parts=validateConfiguredMarkComponents(settings,settings),pair=primaryAchievementPair(parts,classNo);
   let verified=new Map();
   if(data.missing!==true){
