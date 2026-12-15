@@ -3,7 +3,7 @@ import {discoverVerifiedSubjectExamSettings} from './discover-subject-exam-setti
 const base={schoolId:'12345',subjectId:'computer',examId:'final',classId:'9'};
 const record={id:'9_computer',...base,active:true,components:[{key:'practical',name:'Practical',fullMarks:67},{key:'theory',name:'Theory',fullMarks:33}]};
 let checks=0;
-const api={collection:(_db,...path)=>path,where:(field,operator,value)=>({field,operator,value}),limit:n=>({limit:n}),query:(path,...constraints)=>({path,constraints}),getDocs:async q=>{assert.deepEqual(q.path,['schools','12345','mark_settings']);assert.deepEqual(q.constraints,[{field:'id',operator:'==',value:'9_computer'},{field:'subjectId',operator:'==',value:'computer'},{field:'classId',operator:'==',value:'9'},{field:'active',operator:'==',value:true},{limit:2}]);return {docs:[{id:'setting1',data:()=>record}]}}};
+const api={collection:(_db,...path)=>path,where:(field,operator,value)=>({field,operator,value}),limit:n=>({limit:n}),query:(path,...constraints)=>({path,constraints}),getDocs:async q=>{assert.deepEqual(q.path,['schools','12345','mark_settings']);assert.deepEqual(q.constraints,[{field:'id',operator:'==',value:'9_computer'},{limit:2}]);return {docs:[{id:'setting1',data:()=>record}]}}};
 const args={db:{},api,...base,revalidate:async()=>{checks++}};
 await assert.rejects(()=>discoverVerifiedSubjectExamSettings({...args,api:{getDocs:api.getDocs}}),/discovery required/);
 await assert.rejects(()=>discoverVerifiedSubjectExamSettings({...args,api:{collection:api.collection}}),/discovery required/);
