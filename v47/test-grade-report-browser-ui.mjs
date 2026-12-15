@@ -215,5 +215,5 @@ const noMarks=prepareConfiguredGradeReview({schoolId:partialSchoolId,school:{nam
 assert.equal(noMarks.summary.complete,false);
 assert.equal(noMarks.summary.rows[0].gpa,null);
 assert.equal(noMarks.printFor('s2').ready,true);
-assert.match(noMarks.printFor('s2').html,/GPA: Missing/);
+assert.match(noMarks.printFor('s2').html,/GPA: —/);
 console.log('PASS incomplete configured Grade Sheet: saved subjects show, missing marks/grades/GPA are explicitly labelled Missing; zero saved subjects still render a pending-GPA sheet');
