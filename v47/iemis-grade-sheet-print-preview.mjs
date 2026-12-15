@@ -58,7 +58,7 @@ function renderResolvedGradeSheet(school,args,result,layoutOnly=false){
  const subjects=ordered.map((item,index)=>{
   const summary=item.summary??{};
   if(observedIX)return '<tr><td>'+esc(sourceName(item))+'</td><td>'+esc(Number.isFinite(credit(item))?credit(item).toFixed(2):'Missing')+'</td><td>'+esc(summary.totalGrade?.grade??'Missing')+'</td><td>'+esc(summary.totalGrade?.point?.toFixed(1)??'Missing')+'</td></tr>';
-  return '<tr><td>'+String(index+1)+'</td><td>'+esc(sourceName(item))+'</td><td>'+esc(Number.isFinite(credit(item))?credit(item):'Missing')+'</td><td>'+esc(summary.obtained??'Missing')+' / '+esc(summary.full??'Missing')+'</td><td>'+esc(summary.inGrade?.grade??'Missing')+'</td><td>'+esc(summary.theoryGrade?.grade??'Missing')+'</td><td>'+esc(summary.totalGrade?.grade??'Missing')+'</td><td>'+esc(summary.totalGrade?.point??'Missing')+'</td></tr>';
+  return '<tr><td>'+String(index+1)+'</td><td>'+esc(sourceName(item))+'</td><td>'+esc(Number.isFinite(credit(item))?credit(item):'Missing')+'</td><td>'+esc(summary.obtained??'Missing')+' / '+esc(summary.full??'Missing')+'</td><td>'+esc(summary.inGrade?.grade??'Missing')+'</td><td>'+esc(summary.theoryFull===0?'—':summary.theoryGrade?.grade??'Missing')+'</td><td>'+esc(summary.totalGrade?.grade??'Missing')+'</td><td>'+esc(summary.totalGrade?.point??'Missing')+'</td></tr>';
  }).join('');
  if(school.nameNepali!==undefined&&(typeof school.nameNepali!=='string'||school.nameNepali.length>160))throw Error('Invalid Nepali school name');
  if(school.addressNepali!==undefined&&(typeof school.addressNepali!=='string'||school.addressNepali.length>250))throw Error('Invalid Nepali school address');
