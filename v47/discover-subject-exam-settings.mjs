@@ -7,7 +7,7 @@ export async function discoverVerifiedSubjectExamSettings({db,api,schoolId,subje
  for(const [key,value] of Object.entries({schoolId,subjectId,examId,classId}))if(typeof value!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(value))throw new Error('Invalid '+key);
  if(!/^\d{5,20}$/.test(schoolId))throw new Error('Invalid IEMIS school ID');
  await revalidate();
- const scoped=api.query(api.collection(db,'schools',schoolId,'mark_settings'),api.where('subjectId','==',subjectId),api.where('classId','==',classId),api.where('active','==',true),api.limit(2));
+ const scoped=api.query(api.collection(db,'schools',schoolId,'mark_settings'),api.where('id','==',classId+'_'+subjectId),api.where('subjectId','==',subjectId),api.where('classId','==',classId),api.where('active','==',true),api.limit(2));
  const snapshot=await api.getDocs(scoped);
  await revalidate();
  if(!Array.isArray(snapshot?.docs)||snapshot.docs.length>2)throw new Error('Examination settings list too large or invalid');
