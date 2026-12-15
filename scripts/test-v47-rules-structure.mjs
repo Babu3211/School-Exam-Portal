@@ -96,7 +96,7 @@ for(const guard of [
  "memberRole(sid, 'teacher')",
  "!exists(target)"
 ])assert.ok(missingBlock.includes(guard),'Missing safe first-draft lookup guard '+guard);
-assert.doesNotMatch(missingBlock,/allow\\s/);
+assert.doesNotMatch(missingBlock,/allow\s/);
 const adminStart=rules.indexOf('      // Private Admin direct assessment.');
 const adminEnd=rules.indexOf('      // Private assessment worksheet drafts;',adminStart);
 assert.ok(adminStart>=0&&adminEnd>adminStart);
@@ -142,7 +142,7 @@ for(const guard of [
  'd.schoolId == sid && d.draftId == draftId',
  'd.reviewedBy == request.auth.uid && d.reviewedAt == request.time',
  'd.draft.schoolId == sid',
- "d.draft.settingsId == draftId && d.draft.state == 'draft'",
+ "d.draft.settingsId == d.draft.classId + '_' + d.draft.subjectId && d.draft.state == 'draft'",
  "revisionId == 'r' + string(d.draft.revision)",
  'exists(source) && d.draft == get(source).data',
  'get(config).data.schoolId == sid',
