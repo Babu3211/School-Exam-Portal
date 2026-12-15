@@ -6,8 +6,8 @@ const ui=get('./grade-report-console.mjs'),read=get('./verified-legacy-grade-rep
 // option must never leak into Grade Ledger or Grade Sheet selectors.
 for(const page of ['grade-ledger','grade-sheet']){
  const html=get('./'+page+'.html');
- const term=html.match(/<select id="term">([\\s\\S]*?)<\\/select>/)?.[1]??'';
- const options=[...term.matchAll(/<option value="([^"]+)">([^<]+)<\\/option>/g)].map(m=>[m[1],m[2]]);
+ const term=html.split('<select id="term">')[1]?.split('</select>')[0]??'';
+ const options=[...term.matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)].map(m=>[m[1],m[2]]);
  assert.deepEqual(options,[['1st','1st'],['2nd','2nd'],['final','Final']],page+' must use First, Second and Final terms only');
 }
 for(const name of ['grade-ledger','grade-sheet','mark-ledger','mark-entry-ledger']){
