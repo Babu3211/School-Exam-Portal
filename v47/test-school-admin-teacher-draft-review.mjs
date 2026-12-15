@@ -4,14 +4,14 @@ import {prepareTeacherClassDraft} from './teacher-class-draft.mjs';
 import {loadSchoolAdminTeacherDraftReview} from './school-admin-teacher-draft-review.mjs';
 
 const schoolId='12345678',teacherUid='teacherA',adminUid='adminA',classId='9',subjectId='computer',examId='final';
-const draftId='9_computer_final',actor={uid:adminUid,role:'school_admin',active:true,schoolId};
-const settings={id:draftId,schoolId,classId,subjectId,examId,active:true,
+const draftId='9_computer_final',settingsId='9_computer',actor={uid:adminUid,role:'school_admin',active:true,schoolId};
+const settings={id:settingsId,schoolId,classId,subjectId,active:true,
  components:[{key:'project',name:'Project',fullMarks:17},{key:'exam',name:'Examination',fullMarks:83}]};
 const teacher={uid:teacherUid,role:'teacher',active:true,schoolId};
 const studentIds=['s1','s2','s3'];
 const marks=studentIds.map(studentId=>({studentId,values:{project:15,exam:80}}));
 const planned=prepareTeacherClassDraft({
- actor:teacher,schoolId,classId,subjectId,examId,settings:{...settings,settingsId:draftId},
+ actor:teacher,schoolId,classId,subjectId,examId,settings:{...settings,settingsId},
  expectedStudentIds:studentIds,drafts:marks
 });
 const draftPath='schools/'+schoolId+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+draftId;
@@ -252,7 +252,7 @@ assert.match(ui,/getDoc:api\.getDocFromServer,getDocs:api\.getDocsFromServer/);
  f.data.set('schools/'+schoolId+'/students/s1',{schoolId,class:classId,nameEnglish:'English Student',nameNepali:'विद्यार्थी',active:true});
  const review=await loadSchoolAdminTeacherDraftReview(f.args);
  assert.equal(review.entries.find(x=>x.studentId==='s1').studentName,'English Student');
- const prior={...prepareCompleteClassDraft({actor,schoolId,classId,subjectId,examId,settings:{...settings,settingsId:draftId},expectedStudentIds:studentIds,drafts:marks}).data,updatedAt:{seconds:1}};
+ const prior={...prepareCompleteClassDraft({actor,schoolId,classId,subjectId,examId,settings:{...settings,settingsId},expectedStudentIds:studentIds,drafts:marks}).data,updatedAt:{seconds:1}};
  assert.deepEqual(compareAdminDraftToTeacherReview(review,null),{exists:false,valid:true,copyAllowed:true});
  assert.deepEqual(compareAdminDraftToTeacherReview(review,prior),{exists:true,valid:true,revision:1,differences:0,copyAllowed:false});
  const changed=structuredClone(prior);changed.entries[0].values.project=14;changed.entries[0].totalObtained=94;
@@ -379,12 +379,12 @@ for(const upperClass of ['11','12']){
  data.get(root).rosterManifestMode='ready';
  data.delete(draftPath);data.delete(assignmentPath);data.delete(root+'/mark_settings/'+draftId);
  data.set(root+'/teacher_assignments/'+[schoolId,teacherUid,upperClass,subjectId].join(':'),{schoolId,uid:teacherUid,classId:upperClass,subjectId,active:true});
- data.set(root+'/mark_settings/'+newId,upperSettings);
+ data.set(root+'/mark_settings/'+upperSettingsId,upperSettings);
  data.set(root+'/class_roster_manifests/'+upperClass,{schoolId,classId:upperClass,version:9,ids:studentIds});
  data.get(root+'/subjects/'+subjectId).class=upperClass;
  for(const id of studentIds)data.get(root+'/students/'+id).class=upperClass;
  for(const id of ['s1','s2'])data.set(root+'/subject_assignments/'+id+':'+subjectId,{schoolId,class:upperClass,studentId:id,subjectId});
- const planned=prepareTeacherClassDraft({actor:teacher,...scope,settings:{...upperSettings,settingsId:newId},expectedStudentIds:['s1','s2'],drafts:marks.slice(0,2)});
+ const planned=prepareTeacherClassDraft({actor:teacher,...scope,settings:{...upperSettings,settingsId:upperSettingsId},expectedStudentIds:['s1','s2'],drafts:marks.slice(0,2)});
  data.set(teacherPath,{...planned.data,updatedAt:{seconds:1,nanoseconds:0}});
  const api=original.args.api;
  api.getDocFromServer=api.getDoc;
