@@ -2,7 +2,7 @@
 // The current canonical source must be byte-identical to the activated candidate.
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-const baseline=readFileSync(new URL('../../diagnostics/reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
+const baseline=readFileSync(new URL('../../diagnostics/reviewed-save-common-settings-baseline.rules',import.meta.url),'utf8');
 const blob=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
 export function integratedCandidateRules(){
  if(blob(baseline)!=='f1fa9676bb846a2c1ed458e0c10851b95681551f')throw Error('Canonical Rules changed; candidate needs exact re-review');
