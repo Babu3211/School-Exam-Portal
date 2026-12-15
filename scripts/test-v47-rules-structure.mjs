@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {integratedCandidateRules} from '../v47/experiments/spark-reviewed-class-save/integrated-candidate-rules.mjs';
-import {readAcademicRulesBase,extractAcademicRulesBase} from '../v47/accounting/read-academic-rules-base.mjs';
+import {extractAcademicRulesBase} from '../v47/accounting/read-academic-rules-base.mjs';
 // The exact reviewed finance fragment has its own bounded structural and emulator tests.
-const {baseRules:canonical}=readAcademicRulesBase();
+const canonical=integratedCandidateRules();
 // The only new allowances are the exact activated reviewed Save block and
 // opted-in Viewer roster get. Check the full canonical bytes before removing
 // those two separately bounded additions for the unchanged legacy assertions.
