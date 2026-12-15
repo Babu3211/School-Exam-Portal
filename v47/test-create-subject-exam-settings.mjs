@@ -109,7 +109,8 @@ console.log('PASS selected class Settings batch: original maxima, one-term scope
  const review=ui.slice(ui.indexOf('async function readLegacyClassPreview'),ui.indexOf('function renderLegacyClassRows'));
  assert.doesNotMatch(review,/firstRecords|First Term Settings|laterTermSettingsForm/);
  assert.match(review,/prepareReviewableLegacySettingsEditor\(input\)/);
- assert.match(ui,/Set Independent Term Components/);
+ const html=readFileSync(new URL('./marks-entry.html',import.meta.url),'utf8');
+ assert.match(html,/Set Independent Term Components/);
  assert.match(ui,/First Term बाट कुनै शीर्षक वा पूर्णाङ्क प्रतिलिपि हुँदैन/);
  const create=ui.slice(ui.indexOf("$('createLegacyClass').onclick"),ui.indexOf('function invalidateClassMarks'));
  assert.match(create,/const fresh=await readLegacyClassPreview\(\)/);
