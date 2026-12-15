@@ -57,10 +57,10 @@ export function buildStudentCascadeMutations({schoolId,studentId,classId,records
    if(!validSchoolClass(d.classId)||!Array.isArray(d.entries)||d.entries.length!==d.rosterCount||new Set(d.entries.map(e=>e.studentId)).size!==d.entries.length)reject();
    const id=completeClassDraftId(d),teacher=c==='teacher_mark_drafts',uid=teacher?p[3]:null;
    if(teacher?(p.length!==6||p[4]!=='class_drafts'||p[5]!==id||d.updatedBy!==uid):(p.length!==4||p[3]!==id))reject();
-   const settings=byPath.get(prefix+'mark_settings/'+id);
-   if(!settings||settings.id!==id)reject();
+   const settingsId=d.classId+'_'+d.subjectId,settings=byPath.get(prefix+'mark_settings/'+settingsId);
+   if(!settings||settings.id!==settingsId)reject();
    const verify=stored=>{
-    const scope={schoolId,classId:d.classId,subjectId:d.subjectId,examId:d.examId,settings:{...settings,settingsId:id},expectedStudentIds:stored.entries.map(e=>e.studentId),stored};
+    const scope={schoolId,classId:d.classId,subjectId:d.subjectId,examId:d.examId,settings:{...settings,settingsId},expectedStudentIds:stored.entries.map(e=>e.studentId),stored};
     return teacher?verifyStoredTeacherClassDraft({...scope,actor:{uid,role:'teacher',schoolId,active:true}}):verifyStoredCompleteClassDraft(scope);
    };
    verify(d);
