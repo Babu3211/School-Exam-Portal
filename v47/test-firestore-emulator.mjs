@@ -1011,17 +1011,17 @@ try{
 
  // Isolated settings correction: stored marks must remain identical.
  {
-  const sid='77889911',classId='6',subjectId='math',examId='1st',settingsId='6_math_1st',root='schools/'+sid+'/';
+  const sid='77889911',classId='6',subjectId='math',examId='1st',settingsId='6_math',draftId='6_math_1st',root='schools/'+sid+'/';
   const record=(path,data)=>({path:root+path,data:{schoolId:sid,...data}});
   const components=[{key:'theory',name:'Theory',fullMarks:50}];
-  const settings={id:settingsId,schoolId:sid,classId,subjectId,examId,active:true,components};
+  const settings={id:settingsId,schoolId:sid,classId,subjectId,active:true,components};
   const entries=[{studentId:'ram',isAbsent:false,values:{theory:35},totalObtained:35},{studentId:'sita',isAbsent:true,values:null,totalObtained:0}];
   const common={schoolId:sid,classId,subjectId,examId,settingsId,state:'draft',entries,rosterCount:2,revision:1,updatedAt:serverTimestamp()};
   const fixtures=[
    record('subjects/math',{class:classId,active:true}),
    record('mark_settings/'+settingsId,settings),
-   record('class_mark_drafts/'+settingsId,{...common,format:'smss-v47-complete-class-draft-v1',updatedBy:'admin'}),
-   record('teacher_mark_drafts/teacher/class_drafts/'+settingsId,{...common,format:'smss-v47-teacher-class-draft-v1',updatedBy:'teacher'}),
+   record('class_mark_drafts/'+draftId,{...common,format:'smss-v47-complete-class-draft-v1',updatedBy:'admin'}),
+   record('teacher_mark_drafts/teacher/class_drafts/'+draftId,{...common,format:'smss-v47-teacher-class-draft-v1',updatedBy:'teacher'}),
    record('attendance/2026-12-10_ram',{date:'2026-12-10',studentId:'ram',class:classId,present:true}),
    record('subject_assignments/ram:math',{studentId:'ram',subjectId,class:classId,active:true}),
    record('teacher_assignments/'+sid+':teacher:6:math',{uid:'teacher',classId,subjectId,active:true})
@@ -1060,9 +1060,9 @@ try{
  {
   const sid='88776655',classId='6',subjectId='math',root='schools/'+sid+'/';
   const subject={schoolId:sid,class:classId,name:'Math',active:true,creditHour:4,theoryFullMarks:50,practicalFullMarks:0};
-  const settings={schoolId:sid,id:'6_math_1st',classId,subjectId,examId:'1st',active:true,components:[{key:'theory',name:'Theory',fullMarks:50}]};
+  const settings={schoolId:sid,id:'6_math',classId,subjectId,active:true,components:[{key:'theory',name:'Theory',fullMarks:50}]};
   const draft={schoolId:sid,classId,subjectId,examId:'1st',settingsId:settings.id,state:'draft',format:'smss-v47-complete-class-draft-v1',revision:1,rosterCount:1,entries:[{studentId:'ram',isAbsent:false,values:{theory:35},totalObtained:35}],updatedBy:'admin'};
-  const fixtures=[{path:root+'subjects/math',data:subject},{path:root+'mark_settings/'+settings.id,data:settings},{path:root+'class_mark_drafts/'+settings.id,data:draft}];
+  const fixtures=[{path:root+'subjects/math',data:subject},{path:root+'mark_settings/'+settings.id,data:settings},{path:root+'class_mark_drafts/6_math_1st',data:draft}];
   await env.withSecurityRulesDisabled(async ctx=>{
    const f=ctx.firestore(),at=p=>doc(f,p);
    for(const r of fixtures)await setDoc(at(r.path),r.data);
@@ -1119,16 +1119,16 @@ try{
    assert.throws(()=>buildExamCascadeMutations({...examArgs,records:[...fixtures,record('official_read_views/fixture',{examId:'1st'})]}),/Unreviewed/);
    assert.throws(()=>buildExamCascadeMutations({...examArgs,records:[...fixtures,record('exams/historical',{termKey:'first',academicYear:2082})]}),/Unreviewed/);
    const staffBatch=buildStaffCascadeMutations(staffArgs),examBatch=buildExamCascadeMutations(examArgs);
-   assert.equal(staffBatch.mutations.length,1);assert.equal(examBatch.mutations.length,3);
+   assert.equal(staffBatch.mutations.length,1);assert.equal(examBatch.mutations.length,2);
    assert.equal(staffBatch.writeAuthorized,false);assert.equal(examBatch.writeAuthorized,false);
    const mutations=[...staffBatch.mutations,...examBatch.mutations];
    const apply=(kind,targetId,expected,confirmation)=>executeReviewedSyntheticDelete({db:f,api:{doc,getDoc,runTransaction},schoolId:sid,actorUid:adminUid,kind,targetId,classId,expected,confirmation});
    const staffExecution=await apply('staff','staff1',fixtures,staffArgs.confirmation);
    assert.equal(staffExecution.verified,true);assert.equal(staffExecution.deleted,1);
    const examExecution=await apply('exam','1st',fixtures.filter(r=>!staffBatch.mutations.some(m=>m.path===r.path)),examArgs.confirmation);
-   assert.equal(examExecution.verified,true);assert.equal(examExecution.deleted,3);
+   assert.equal(examExecution.verified,true);assert.equal(examExecution.deleted,2);
    for(const r of fixtures){const snap=await getDoc(at(r.path));if(mutations.some(m=>m.path===r.path))assert.equal(snap.exists(),false);else assert.deepEqual(snap.data(),r.data);}
-   console.log('PASS synthetic staff and exam permanent delete: other staff, second term marks and attendance preserved; linked account, finance and published history blocked');
+   console.log('PASS synthetic staff and exam permanent delete: other staff, common Settings, second term marks and attendance preserved; linked account, finance and published history blocked');
   });
  }
  // Class 9 optional subject links are name-based; remove only the selected
