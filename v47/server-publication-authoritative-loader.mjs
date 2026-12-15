@@ -38,7 +38,7 @@ const digest=value=>createHash('sha256').update(JSON.stringify(canonical(value))
 /**
  * Actual V47 layout:
  * schools/{schoolId}, members/{uid}, subjects/{subjectId},
- * mark_settings/{classId_subjectId_examId}, class_mark_drafts/{sameId},
+ * mark_settings/{classId_subjectId}, class_mark_drafts/{classId_subjectId_examId},
  * and students queried by class, ordered by document ID.
  *
  * A Firestore transaction re-runs exactly the same reader via tx.get. It
@@ -55,12 +55,12 @@ export function createAdminClassPublicationReaders({
  if(typeof firestore?.doc!=='function'||typeof firestore?.collection!=='function'||
     typeof firestore?.runTransaction!=='function')
   throw TypeError('Isolated Firebase Admin Firestore required');
- const draftId=completeClassDraftId({classId,subjectId,examId});
+ const draftId=completeClassDraftId({classId,subjectId,examId}),settingsId=classId+'_'+subjectId;
  const path=(...parts)=>['schools',schoolId,...parts].join('/');
  const refs={
   school:firestore.doc(path()),member:firestore.doc(path('members',actorUid)),
   subject:firestore.doc(path('subjects',subjectId)),
-  settings:firestore.doc(path('mark_settings',draftId)),
+  settings:firestore.doc(path('mark_settings',settingsId)),
   draft:firestore.doc(path('class_mark_drafts',draftId))
  };
  const schoolCollection=firestore.collection(path('students'));
@@ -86,11 +86,10 @@ export function createAdminClassPublicationReaders({
   if(subject?.schoolId!==schoolId||subject.class!==classId||
      subject.active!==true)throw Error('Verified active subject required');
   const rawSettings=data(await get(refs.settings));
-  if(rawSettings?.schoolId!==schoolId||rawSettings.id!==draftId||
-     rawSettings.classId!==classId||rawSettings.subjectId!==subjectId||
-     rawSettings.examId!==examId)
+  if(rawSettings?.schoolId!==schoolId||rawSettings.id!==settingsId||
+     rawSettings.classId!==classId||rawSettings.subjectId!==subjectId)
    throw Error('Authoritative Examination Settings missing or mismatched');
-  const settings={...rawSettings,settingsId:draftId};
+  const settings={...rawSettings,settingsId};
   validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
   const saved=data(await get(refs.draft));
   const roster=await get(rosterQuery);
