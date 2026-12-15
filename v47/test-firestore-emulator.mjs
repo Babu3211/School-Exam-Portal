@@ -557,8 +557,7 @@ try{
     schoolId:'12345678',name:'Computer',class:'9',active:true
   });
   await setDoc(doc(db,'schools','12345678','mark_settings','9_computer'),{
-    id:'9_computer_final',schoolId:'12345678',classId:'9',subjectId:'computer',
-    examId:'final',active:true,components:[
+    id:'9_computer',schoolId:'12345678',classId:'9',subjectId:'computer',active:true,components:[
       {key:'participation',name:'Participation',fullMarks:7},
       {key:'practical',name:'Practical',fullMarks:63},
       {key:'term',name:'Term',fullMarks:30}
