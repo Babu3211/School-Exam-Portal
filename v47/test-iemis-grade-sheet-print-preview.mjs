@@ -122,7 +122,7 @@ console.log('PASS cached grade-sheet printing: verified roster, immutable snapsh
 import {renderGradeSheetLayoutSample} from './iemis-grade-sheet-print-preview.mjs';
 for(const term of ['1st','final']){
  const sample=renderGradeSheetLayoutSample(term);
- assert.equal(sample.ready,true);assert.match(sample.html,/SAMPLE DESIGN ONLY/);assert.match(sample.html,/NOT VALID FOR OFFICIAL USE/);assert.match(sample.html,/GPA: —/);assert.match(sample.html,/Blank layout only/);assert.match(sample.html,/background-repeat:repeat/);
+ assert.equal(sample.ready,true);assert.match(sample.html,/SAMPLE DESIGN ONLY/);assert.match(sample.html,/NOT VALID FOR OFFICIAL USE/);assert.match(sample.html,/GPA: Missing/);assert.match(sample.html,/Blank layout only/);assert.match(sample.html,/background-repeat:repeat/);
  assert.ok(sample.html.includes(term==='final'?'@page{size:A4 portrait':'@page{size:A5 portrait'));
  assert.doesNotMatch(sample.html,/GPA: [0-9]|<script/);
 }
