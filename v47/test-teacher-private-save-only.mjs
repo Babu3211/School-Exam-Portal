@@ -11,7 +11,7 @@ for(const file of ['teacher-v46-grid-workspace.mjs','teacher-assigned-class-cons
 }
 const privateSave=read('./save-verified-teacher-class-draft.mjs');
 assert.match(privateSave,/teacher_mark_drafts/,'Private teacher draft path must remain the only write destination');
-assert.match(privateSave,/verifyStoredTeacherClassDraft/,'Stored Draft must be re-read and validated');
+assert.match(privateSave,/sameTeacherDraftEntries/,'Stored Draft rows must be compared after commit readback');
 const review=read('./school-admin-teacher-draft-review.mjs');
 assert.match(review,/reviewOnly:true/,'Admin review remains a separate read-only step');
 assert.match(review,/officialMarksWritten:false/);
