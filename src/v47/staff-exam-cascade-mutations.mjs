@@ -44,7 +44,7 @@ export function buildStaffCascadeMutations({schoolId,staffId,records,confirmatio
 }
 const aliases={first:'1st',second:'2nd',third:'3rd',annual:'final',weekly:'weekly',monthly:'monthly','1st':'1st','2nd':'2nd','3rd':'3rd',final:'final'};
 const termOf=v=>typeof v==='string'&&Object.hasOwn(aliases,v)?aliases[v]:null;
-const termCollections=new Set(['mark_settings','marks','component_marks','class_mark_drafts','teacher_mark_drafts','class_mark_draft_reviews','marks_staging','official_marks_pointers','official_marks_publications','official_marks_audit','official_read_views','public_results','public_result_lookup','public_result_exams','audit_logs']);
+const termCollections=new Set(['marks','component_marks','class_mark_drafts','teacher_mark_drafts','class_mark_draft_reviews','marks_staging','official_marks_pointers','official_marks_publications','official_marks_audit','official_read_views','public_results','public_result_lookup','public_result_exams','audit_logs']);
 export function buildExamCascadeMutations({schoolId,term,records,confirmation}){
  validateExamTerm(term);
  if(confirmation!=='DELETE EXAM '+schoolId+'/'+term)throw Error('Explicit exam deletion confirmation required');
@@ -62,6 +62,15 @@ export function buildExamCascadeMutations({schoolId,term,records,confirmation}){
    if(termOf(d.term??d.termKey)===term)blocked();
    continue;
   }
+  if(c==='mark_settings'){
+   const commonId=typeof d.classId==='string'&&typeof d.subjectId==='string'?d.classId+'_'+d.subjectId:null;
+   if(d.schoolId!==schoolId)blocked();
+   if(d.id===commonId&&commonId&&declared.length===0)continue;
+   // Historical per-term or malformed settings are never deleted with an exam.
+   // Require a separate reconciliation; preserve the record untouched.
+   if(matching||declared.length||commonId&&d.id!==commonId)blocked();
+   continue;
+  }
   const declared=[n.examId,n.term,n.termKey].filter(x=>x!==undefined&&x!==null);
   const matching=declared.some(x=>termOf(x)===term);
   if(!matching){
@@ -69,13 +78,13 @@ export function buildExamCascadeMutations({schoolId,term,records,confirmation}){
    continue;
   }
   if(declared.some(x=>termOf(x)!==term))blocked();
-  if(c==='mark_settings'||c==='class_mark_drafts'||c==='teacher_mark_drafts'){
+  if(c==='class_mark_drafts'||c==='teacher_mark_drafts'){
    const scope={classId:n.classId,subjectId:n.subjectId,examId:term};
-   const docId=completeClassDraftId(scope);
-   if(n.examId!==term||n.schoolId!==schoolId)blocked();
+   const docId=completeClassDraftId(scope),settingsId=n.classId+'_'+n.subjectId;
+   if(n.examId!==term||n.schoolId!==schoolId||n.settingsId!==settingsId)blocked();
    if(c==='teacher_mark_drafts'){
-    if(p.length!==6||p[4]!=='class_drafts'||p[5]!==docId||p[3]!==n.updatedBy||n.settingsId!==docId)blocked();
-   }else if(p.length!==4||p[3]!==docId||(c==='mark_settings'?n.id:n.settingsId)!==docId)blocked();
+    if(p.length!==6||p[4]!=='class_drafts'||p[5]!==docId||p[3]!==n.updatedBy)blocked();
+   }else if(p.length!==4||p[3]!==docId)blocked();
   }else if(c==='class_mark_draft_reviews'){
    const draft=validateHistoricalPrivateReview(path,d,schoolId);
    if(draft.examId!==term)blocked();
