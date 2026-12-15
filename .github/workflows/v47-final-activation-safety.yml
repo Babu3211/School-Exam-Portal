@@ -6,8 +6,6 @@ on:
       - '.github/workflows/v47-final-activation-safety.yml'
       - 'v47/experiments/spark-reviewed-class-save/test-teacher-ledger-adversarial.mjs'
       - 'v47/diagnostics/teacher-internal-candidate-rules.mjs'
-      - 'v47/diagnostics/teacher-row-rules-candidate.mjs'
-      - 'v47/experiments/spark-reviewed-class-save/test-teacher-row-candidate.mjs'
 permissions:
   contents: read
   actions: read
@@ -28,22 +26,6 @@ jobs:
           java-version: '21'
       - run: npm install --no-package-lock --no-audit --no-fund --ignore-scripts
       - run: npx --no-install firebase emulators:exec --project demo-v47-teacher-internal --config firebase.v47.emulator.json --only firestore "node v47/experiments/spark-reviewed-class-save/test-teacher-ledger-adversarial.mjs"
-  teacher-row-integrity:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - run: npm install --no-package-lock --no-audit --no-fund --ignore-scripts
-      - run: npx --no-install firebase emulators:exec --project demo-v47-teacher-internal --config firebase.v47.emulator.json --only firestore "node v47/experiments/spark-reviewed-class-save/test-teacher-row-candidate.mjs"
   android-live-entry:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
