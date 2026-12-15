@@ -128,7 +128,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    const ordered=orderV46SubjectRows(inventory.subjects,classId);
    const loaded=await loadOrderedGridSubjects(ordered,async sub=>{
     const context={schoolId,classId,subjectId:sub.id,examId},settingsId=completeClassDraftId(context);
-    const settings={...inventory.settings.find(x=>x.subjectId===sub.id),settingsId};
+    const settings={...inventory.settings.find(x=>x.subjectId===sub.id),settingsId:classId+'_'+sub.id};
     let schema;try{schema=configuredGridSchema({...context,settings})}catch{return {skipped:sub.name}}
     const elective=await readElectiveSubjectRoster({db,api,actor,schoolId,classId,subjectId:sub.id,expectedStudentIds:roster.studentIds,assertCurrent:check});check();
     if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready')){return {skipped:sub.name}}
