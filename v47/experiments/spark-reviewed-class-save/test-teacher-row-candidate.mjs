@@ -19,6 +19,8 @@ try{
   await set(['teacher_assignments',schoolId+':'+uid+':'+classId+':'+subjectId],{schoolId,uid,classId,subjectId,active:true});
   await set(['subjects',subjectId],{schoolId,class:classId,name:'Nepali',active:true});
   await set(['class_roster_manifests',classId],{schoolId,classId,version:1,ids:['a','b']});
+  await set(['students','a'],{schoolId,class:classId,active:true});
+  await set(['students','b'],{schoolId,class:classId,active:true});
   await set(['mark_settings',id],{schoolId,classId,subjectId,examId,id,active:true,components});
  });
  const batch=api.writeBatch(teacher);
