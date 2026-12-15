@@ -10,7 +10,7 @@ const idPattern=/^[A-Za-z0-9_-]{1,128}$/;
 const auditClass=/^(?:ECD|LKG|UKG|[1-9]|1[012])$/;
 const readyStatus=s=>s==='Common settings valid'||s==='Configured settings valid';
 export function auditEntrySettingsCoverage({schoolId,classId,examId,subjects,settings}){
- if(!/^\\d{5,20}$/.test(schoolId)||!auditClass.test(classId)||!Object.hasOwn(terms,examId)||!Array.isArray(subjects)||subjects.length>100||!Array.isArray(settings)||settings.length>200)throw Error('Invalid common Subject Settings audit scope');
+ if(!/^\d{5,20}$/.test(schoolId)||!auditClass.test(classId)||!Object.hasOwn(terms,examId)||!Array.isArray(subjects)||subjects.length>100||!Array.isArray(settings)||settings.length>200)throw Error('Invalid common Subject Settings audit scope');
  const seen=new Set(),groups=new Map(),rows=[];
  for(const s of subjects){if(!idPattern.test(s.id??'')||seen.has(s.id)||typeof s.name!=='string'||!s.name.trim())throw Error('Invalid subject identity');seen.add(s.id)}
  const ids=new Set();
@@ -57,7 +57,7 @@ export async function readEntrySettingsCoverage({db,api,auth,actor,schoolId,clas
  const result=auditEntrySettingsCoverage({schoolId,classId,examId,subjects,settings});await verify();return result;
 }
 export function entrySettingsAuditWorkbook(result){
- if(result?.writeAuthorized!==false||result.iemisVerified!==false||!/^\\d{5,20}$/.test(result.schoolId)||!auditClass.test(result.classId)||!Object.hasOwn(terms,result.examId)||!Array.isArray(result.rows)||result.rows.length>300)throw Error('Invalid read-only audit result');
+ if(result?.writeAuthorized!==false||result.iemisVerified!==false||!/^\d{5,20}$/.test(result.schoolId)||!auditClass.test(result.classId)||!Object.hasOwn(terms,result.examId)||!Array.isArray(result.rows)||result.rows.length>300)throw Error('Invalid read-only audit result');
  const headers=['Notice','School ID','Class','Term','Subject ID','Subject','Status','Optional V46 reference','Common Subject Settings'];
  const rows=result.rows.map(r=>['Shared Subject Settings apply to every term; reference only — NOT verified against live IEMIS',result.schoolId,result.classId,result.examId,r.subjectId,r.subject,r.status,r.expected,r.configured]);
  return {blob:excelWorkbook(headers,rows,{sheetName:'Common settings audit'}),filename:'V47-COMMON-SETTINGS-AUDIT-'+result.schoolId+'-'+result.classId+'-'+result.examId+'.xlsx'};
@@ -82,7 +82,7 @@ export async function readAllTermSettingsCoverage({db,api,auth,actor,schoolId,cl
  const result=auditAllTermSettingsCoverage({schoolId,classId,subjects,settings});await verify();return result;
 }
 export function allTermSettingsAuditWorkbook(result){
- if(result?.writeAuthorized!==false||result.iemisVerified!==false||!/^\\d{5,20}$/.test(result.schoolId)||!auditClass.test(result.classId)||!Array.isArray(result.reports)||result.reports.length!==4||result.reports.some((r,i)=>r.schoolId!==result.schoolId||r.classId!==result.classId||r.examId!==Object.keys(terms)[i]||r.writeAuthorized!==false||r.iemisVerified!==false||!Array.isArray(r.rows)||r.rows.length>300))throw Error('Invalid all-term audit result');
+ if(result?.writeAuthorized!==false||result.iemisVerified!==false||!/^\d{5,20}$/.test(result.schoolId)||!auditClass.test(result.classId)||!Array.isArray(result.reports)||result.reports.length!==4||result.reports.some((r,i)=>r.schoolId!==result.schoolId||r.classId!==result.classId||r.examId!==Object.keys(terms)[i]||r.writeAuthorized!==false||r.iemisVerified!==false||!Array.isArray(r.rows)||r.rows.length>300))throw Error('Invalid all-term audit result');
  const headers=['Notice','School ID','Class','Term','Subject ID','Subject','Status','Optional V46 reference','Common Subject Settings'];
  const rows=result.reports.flatMap(r=>r.rows.map(v=>['Same shared Subject Settings across all terms; reference only — NOT verified against live IEMIS',r.schoolId,r.classId,r.examId,v.subjectId,v.subject,v.status,v.expected,v.configured]));
  return {blob:excelWorkbook(headers,rows,{sheetName:'All term shared settings'}),filename:'V47-COMMON-SETTINGS-AUDIT-'+result.schoolId+'-'+result.classId+'-ALL-TERMS.xlsx'};
