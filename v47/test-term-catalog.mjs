@@ -8,6 +8,11 @@ const markPaths=new Set();
 const custom=prepareCustomExamTerm('Mid Term 1');
 assert.deepEqual(custom,{id:'custom_mid-term-1',label:'Mid Term 1'});
 assert.equal(validateExamTerm(custom.id),custom.id);
+const nepaliCustom=prepareCustomExamTerm('त्रैमासिक परीक्षा');
+assert.equal(nepaliCustom.label,'त्रैमासिक परीक्षा');
+assert.equal(validateExamTerm(nepaliCustom.id),nepaliCustom.id);
+assert.match(nepaliCustom.id,/^custom_[a-z0-9-]+$/);
+
 assert.throws(()=>validateExamTerm('custom_bad/id'),/Unsupported/);
 assert.throws(()=>prepareCustomExamTerm('x'),/2–48/);
 for(const term of [...EXAM_TERMS,custom.id]){
