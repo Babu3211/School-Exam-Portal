@@ -3,7 +3,6 @@
 // Stable registered subject IDs join bilingual labels without guessing a translation.
 // Historical V46 review remains a separate explicitly selected source.
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
-import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {validSchoolClass} from './class-catalog.mjs';
 import {validateExamTerm} from './term-catalog.mjs';
 export function selectConfiguredSubjects({schoolId,classId,examId,subjects,settings}){
