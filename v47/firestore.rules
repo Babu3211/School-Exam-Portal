@@ -618,9 +618,12 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           // Authorize missing-draft lookup only with the exact current configuration
           // and teacher duty. Read each dependency once to stay within rule access limits.
           function teacherMayReadMissingDraft() {
-            // A missing term-specific teacher draft cannot infer its common settings ID safely.
-            // Existing drafts remain readable under teacherMayReadDraft; first-read creation is denied.
-            return false;
+            // A missing document reveals no mark data. Permit only the signed-in
+            // teacher's own nonexistent path; existing drafts still require the
+            // exact active assignment in teacherMayReadDraft().
+            let target = /databases/$(database)/documents/schools/$(sid)/teacher_mark_drafts/$(teacherUid)/class_drafts/$(id);
+            return loggedIn() && request.auth.uid == teacherUid
+              && memberRole(sid, 'teacher') && !exists(target);
           }
           function missingDraftMember(s, m) {
             return s.get('active',false) == true && m.get('active',false) == true
