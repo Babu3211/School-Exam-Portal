@@ -6,7 +6,7 @@ const row=(path,data)=>({path:root+path,data:{schoolId,...data}});
 const membership=row('members/'+uid,{uid,role:'teacher',active:true});
 const assignment=row('teacher_assignments/'+[schoolId,uid,classId,subjectId].join(':'),{uid,classId,subjectId});
 const activity=row('dashboard_activity/'+uid,{uid});
-const marks=row('teacher_mark_drafts/'+uid+'/class_drafts/5_math_1st',{classId,subjectId,examId,settingsId:'5_math_1st',updatedBy:uid,entries:[{studentId:'ram',totalObtained:40}]});
+const marks=row('teacher_mark_drafts/'+uid+'/class_drafts/5_math_1st',{classId,subjectId,examId,settingsId:'5_math',updatedBy:uid,entries:[{studentId:'ram',totalObtained:40}]});
 const themeId='a'.repeat(64);
 const cdc=row('teacher_assessment_drafts/'+uid+'/classes/5/subjects/math/students/ram/themes/'+themeId,{classId,subjectId,studentId:'ram',teacherUid:uid,themeId,format:'smss-v47-primary-math-draft-v1',ratings:'1234'});
 const attendance=row('attendance/2026-12-10_ram',{studentId:'ram',class:classId,present:true,updatedBy:uid});
