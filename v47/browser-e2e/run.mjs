@@ -3763,7 +3763,7 @@ try{
     await page.locator('#reportSource').selectOption('reviewedDraft');
    };
    await open('grade-ledger');await page.locator('#load').click();
-   await wait(page,()=>document.getElementById('message').textContent.includes('रिपोर्ट खुलेन:'));
+   await wait(page,()=>document.getElementById('progress').textContent.includes('पूर्वावलोकन रोकियो:'));
    assert.equal(await page.locator('#exportExcel').isDisabled(),true);assert.equal(await page.locator('#printSheet').isDisabled(),true);
    const stored=(await draftRef.get()).data();
    await reviewRef.set({format:'smss-v47-private-class-review-v1',schoolId:sid,draftId:id,draft:stored,components:setting.data().components,reviewedBy:'alpha-admin',reviewedAt:new Date()});
@@ -3778,7 +3778,7 @@ try{
    }
    await draftRef.update({revision:2});
    await page.locator('#load').click();
-   await wait(page,()=>document.getElementById('message').textContent.includes('रिपोर्ट खुलेन:'));
+   await wait(page,()=>document.getElementById('progress').textContent.includes('रिपोर्ट खुलेन:'));
    assert.equal(await page.locator('#gradeOutput').textContent(),'');
    assert.equal(await page.locator('#sheetFrame').getAttribute('srcdoc'),null);
    assert.equal(await page.locator('#exportExcel').isDisabled(),true);assert.equal(await page.locator('#printSheet').isDisabled(),true);
