@@ -8,7 +8,7 @@ import {completeClassDraftId} from './complete-class-draft-document.mjs';
 const schoolId='12345678',uid='test-admin',actor={schoolId,uid,active:true,role:'school_admin'};
 const classNames={ECD:['Play'],3:['Nepali','Mathematics','Local Art'],5:['English','Robotics','Music','Local Language','Mathematics','Gardening','Health','Drama','Craft'],12:Array.from({length:14},(_,i)=>'School elective '+(i+1))};
 const makeRows=(classId,names)=>names.map((name,i)=>({id:'sub_'+String(i).padStart(2,'0'),schoolId,class:classId,name,active:true,creditHour:1,theoryFullMarks:40,practicalFullMarks:10}));
-const makeSettings=(classId,subjectId,examId)=>({id:completeClassDraftId({classId,subjectId,examId}),schoolId,classId,subjectId,examId,active:true,components:[{key:'project',name:'School project',fullMarks:50}]});
+const makeSettings=(classId,subjectId)=>({id:classId+'_'+subjectId,schoolId,classId,subjectId,active:true,components:[{key:'project',name:'School project',fullMarks:50}]});
 let requestedClass='',inventory=[];
 const api={doc:(_db,...p)=>p.join('/'),collection:(_db,...p)=>p.join('/'),where:(...v)=>v,orderBy:(...v)=>v,limit:n=>n,query:(...v)=>v,
  getDocFromServer:async path=>({exists:()=>true,data:()=>path==='schools/'+schoolId?{id:schoolId,active:true}:actor}),
@@ -22,7 +22,7 @@ for(const [classId,names] of Object.entries(classNames)){
  assert.deepEqual(new Set(orderV46SubjectRows(registered,classId).map(r=>r.name)),new Set(names));
  assert.equal(orderV46SubjectRows(registered,classId).length,names.length);
  for(const examId of ['1st','2nd','final']){
-  const settings=registered.map(s=>makeSettings(classId,s.id,examId));
+  const settings=registered.map(s=>makeSettings(classId,s.id));
   const scope=selectConfiguredSubjects({schoolId,classId,examId,subjects:registered,settings});
   assert.equal(scope.subjects.length,names.length);
   assert.deepEqual(scope.subjects.map(s=>s.id),registered.map(s=>s.id));
