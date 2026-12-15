@@ -41,6 +41,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Build and verify isolated hosting assets
+        env:
+          V47_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: node v47/test-hosting-bundle.mjs
       - name: Install isolated browser dependencies
         run: |
