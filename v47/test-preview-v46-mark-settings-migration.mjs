@@ -41,7 +41,7 @@ import {prepareLegacySettingsEditor} from './preview-v46-mark-settings-migration
  const fields={schoolId:'12345',classGroup:'1-3',className:'1',subject:'गणित',components:[{name:'No. of Learning Achievement',fullMarks:3},{name:'Full Marks',fullMarks:12},{name:'Obtained Learning Achievement',fullMarks:12}]};
  const result=prepareLegacySettingsEditor({...scope,records:[{id:'primary',fields}]});
  assert.deepEqual(result.settings.components.map(c=>[c.key,c.fullMarks]),[['count',3],['obtained',12]]);
- assert.equal(result.settings.examId,'final');
+ assert.equal(Object.hasOwn(result.settings,'examId'),false,'common Settings must not depend on selected term');
 }
 console.log('PASS V46 source precedence editor: saved maxima, scope, duplicates, primary derived field and explicit term');
 
