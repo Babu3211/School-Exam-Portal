@@ -842,7 +842,7 @@ try{
   const record=(path,data)=>({path:root+path,data:{schoolId:sid,...data}});
   const a={studentId:'ram',isAbsent:false,values:{theory:10},totalObtained:10};
   const b={studentId:'sita',isAbsent:false,values:{theory:20},totalObtained:20};
-  const settings={id:'6_math_1st',classId,subjectId:'math',examId:'1st',active:true,components:[{key:'theory',name:'Theory',fullMarks:50}]};
+  const settings={id:'6_math',classId,subjectId:'math',active:true,components:[{key:'theory',name:'Theory',fullMarks:50}]};
   const baseDraft={classId,subjectId:'math',examId:'1st',settingsId:settings.id,state:'draft',entries:[a,b],rosterCount:2,revision:1,updatedAt:serverTimestamp()};
   const stagingId='pub_delete_fixture',stagingScope={publicationId:stagingId,classId,subjectId:'math',examId:'1st',digest:'a'.repeat(64)};
   const fixtures=[
@@ -864,9 +864,9 @@ try{
    record('marks_staging/'+stagingId+'/batches/b0000',{...stagingScope,format:'smss-v47-staged-page-v1',index:0,count:2,firstStudentId:'ram',lastStudentId:'sita',entries:[a,b]}),
    record('mark_settings/'+settings.id,settings),
    record('class_roster_manifests/6',{classId,version:1,ids:['ram','sita'],names:{ram:'Ram',sita:'Sita'},lastAdded:'ram'}),
-   record('class_mark_drafts/'+settings.id,{...baseDraft,format:'smss-v47-complete-class-draft-v1',updatedBy:uid}),
-   record('class_mark_draft_reviews/'+settings.id+'/revisions/r1',{format:'smss-v47-private-class-review-v1',draftId:settings.id,draft:{...baseDraft,schoolId:sid,format:'smss-v47-complete-class-draft-v1',updatedBy:uid},components:settings.components,reviewedBy:uid,reviewedAt:serverTimestamp()}),
-   record('teacher_mark_drafts/teacher_fixture/class_drafts/'+settings.id,{...baseDraft,format:'smss-v47-teacher-class-draft-v1',updatedBy:'teacher_fixture'})
+   record('class_mark_drafts/6_math_1st',{...baseDraft,format:'smss-v47-complete-class-draft-v1',updatedBy:uid}),
+   record('class_mark_draft_reviews/6_math_1st/revisions/r1',{format:'smss-v47-private-class-review-v1',draftId:settings.id,draft:{...baseDraft,schoolId:sid,format:'smss-v47-complete-class-draft-v1',updatedBy:uid},components:settings.components,reviewedBy:uid,reviewedAt:serverTimestamp()}),
+   record('teacher_mark_drafts/teacher_fixture/class_drafts/6_math_1st',{...baseDraft,format:'smss-v47-teacher-class-draft-v1',updatedBy:'teacher_fixture'})
   ];
   const foreignPath=otherRoot+'students/ram',foreignData={schoolId:otherSid,class:classId,name:'Ram',active:true};
   const schoolData={id:sid,iemisCode:sid,name:'Synthetic delete fixture',active:true,rosterManifestMode:'ready'};
@@ -960,18 +960,18 @@ try{
   const fixtures=[
    record('subjects/math',{class:classId,name:'Math',active:true}),
    record('subjects/science',{class:classId,name:'Science',active:true}),
-   record('mark_settings/6_math_1st',{id:'6_math_1st',classId,subjectId,examId:'1st'}),
+   record('mark_settings/6_math',{id:'6_math',classId,subjectId,active:true,components:[{key:'theory',name:'Theory',fullMarks:50}]}),
    record('marks/math_ram',{class:classId,studentId:'ram',subjectId}),
    record('marks/science_ram',{class:classId,studentId:'ram',subjectId:'science'}),
    record('subject_assignments/ram:math',{class:classId,studentId:'ram',subjectId}),
    record('subject_attendance/6/subjects/math/days/2026-12-10/students/ram',{classId,studentId:'ram',subjectId,date:'2026-12-10'}),
    record('teacher_assignments/'+[sid,'teacher_math',classId,subjectId].join(':'),{uid:'teacher_math',classId,subjectId}),
-   record('class_mark_drafts/6_math_1st',{classId,subjectId,examId:'1st',settingsId:'6_math_1st',entries:[{studentId:'ram'},{studentId:'sita'}]}),
-   record('teacher_mark_drafts/teacher_math/class_drafts/6_math_1st',{classId,subjectId,examId:'1st',settingsId:'6_math_1st',updatedBy:'teacher_math',entries:[{studentId:'ram'}]}),
+   record('class_mark_drafts/6_math_1st',{classId,subjectId,examId:'1st',settingsId:'6_math',entries:[{studentId:'ram'},{studentId:'sita'}]}),
+   record('teacher_mark_drafts/teacher_math/class_drafts/6_math_1st',{classId,subjectId,examId:'1st',settingsId:'6_math',updatedBy:'teacher_math',entries:[{studentId:'ram'}]}),
    record('members/'+uid,{uid,role:'teacher',active:true}),
    record('members/teacher_math',{uid:'teacher_math',role:'teacher',active:true}),
    record('teacher_assignments/'+[sid,uid,classId,'science'].join(':'),{uid,classId,subjectId:'science'}),
-   record('teacher_mark_drafts/'+uid+'/class_drafts/6_science_1st',{classId,subjectId:'science',examId:'1st',settingsId:'6_science_1st',updatedBy:uid,entries:[{studentId:'ram'}]}),
+   record('teacher_mark_drafts/'+uid+'/class_drafts/6_science_1st',{classId,subjectId:'science',examId:'1st',settingsId:'6_science',updatedBy:uid,entries:[{studentId:'ram'}]}),
    record('teacher_assessment_drafts/'+uid+'/classes/6/subjects/science/students/ram/themes/'+'b'.repeat(64),{teacherUid:uid,classId,subjectId:'science',studentId:'ram',themeId:'b'.repeat(64),format:'smss-v47-primary-math-draft-v1'}),
    record('dashboard_activity/'+uid,{uid})
   ];
