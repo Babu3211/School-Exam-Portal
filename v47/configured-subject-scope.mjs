@@ -14,7 +14,7 @@ export function selectConfiguredSubjects({schoolId,classId,examId,subjects,setti
   if(!s||s.schoolId!==schoolId||s.class!==classId||typeof s.name!=='string'||!s.name.trim()||!/^[A-Za-z0-9_-]{1,128}$/.test(s.id??'')||catalogue.has(s.id))throw Error('Foreign or duplicate class subject');
   catalogue.set(s.id,s);
  }
- for(const config of settings){
+ for(const config of settings.filter(x=>x?.id===classId+'_'+x?.subjectId)){
   if(!config||config.schoolId!==schoolId||config.classId!==classId||config.active!==true||seen.has(config.subjectId))throw Error('Foreign or duplicate active examination settings');
   const subject=catalogue.get(config.subjectId);
   if(!subject||subject.active!==true||config.id!==classId+'_'+config.subjectId)throw Error('Invalid configured subject identity');
