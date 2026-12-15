@@ -493,14 +493,28 @@ try{
   await page.locator('#historicalReference').click();
   assert.equal(await page.locator('#partialHistorical').isEnabled(),true);
   assert.equal(await page.locator('#partialHistorical').isChecked(),false);
-  await wait(page,()=>!document.getElementById('partialHistoryArea').hidden);
-  assert.match(await page.locator('#partialHistoryTable').textContent(),/Missing/);
-  assert.ok((await page.locator('#partialHistoryTable').textContent()).includes(school.student));
-  assert.ok(!(await page.locator('#partialHistoryTable').textContent()).includes(school.sid===schools[0].sid?schools[1].student:schools[0].student));
-  assert.equal(await page.locator('#ledgerArea').isVisible(),false);
-  assert.equal(await page.locator('#sheetArea').isVisible(),false);
-  assert.equal(await page.locator('#exportExcel').isDisabled(),true);
-  assert.equal(await page.locator('#printSheet').isDisabled(),true);
+  if(role==='viewer'){
+   // This synthetic Viewer school has no First Term Assessment Setting.
+   // Missing settings must fail closed rather than expose historical rows.
+   await page.locator('#load').click();
+   await wait(page,()=>document.getElementById('progress').textContent.includes('Assessment Settings'));
+   assert.equal(await page.locator('#partialHistoryArea').isVisible(),false);
+   assert.equal(await page.locator('#ledgerArea').isVisible(),false);
+   assert.equal(await page.locator('#sheetArea').isVisible(),false);
+   assert.equal(await page.locator('#gradeOutput').textContent(),'');
+   assert.equal(await page.locator('#exportExcel').isDisabled(),true);
+   assert.equal(await page.locator('#printSheet').isDisabled(),true);
+   console.log('PASS Viewer historical review fails closed when exact class/term Assessment Settings are missing');
+  }else{
+   await wait(page,()=>!document.getElementById('partialHistoryArea').hidden);
+   assert.match(await page.locator('#partialHistoryTable').textContent(),/Missing/);
+   assert.ok((await page.locator('#partialHistoryTable').textContent()).includes(school.student));
+   assert.ok(!(await page.locator('#partialHistoryTable').textContent()).includes(school.sid===schools[0].sid?schools[1].student:schools[0].student));
+   assert.equal(await page.locator('#ledgerArea').isVisible(),false);
+   assert.equal(await page.locator('#sheetArea').isVisible(),false);
+   assert.equal(await page.locator('#exportExcel').isDisabled(),true);
+   assert.equal(await page.locator('#printSheet').isDisabled(),true);
+  }
   console.log('PASS Mark Ledger automatic incomplete historical inventory without grade/export: '+role);
   await page.locator('#partialHistorical').check();
   await page.locator('#load').click();
