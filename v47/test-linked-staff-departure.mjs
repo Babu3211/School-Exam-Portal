@@ -7,7 +7,7 @@ const member=rec('members/'+uid,{uid,role:'teacher',active:true});
 const duty=rec('teacher_assignments/'+[schoolId,uid,classId,subjectId].join(':'),{uid,classId,subjectId});
 const activity=rec('dashboard_activity/'+uid,{uid});
 const mark=rec('marks/ram_math',{studentId:'ram',class:classId,subjectId,theory:40,updatedBy:uid});
-const draft=rec('teacher_mark_drafts/'+uid+'/class_drafts/5_math_1st',{classId,subjectId,examId,settingsId:'5_math_1st',updatedBy:uid,entries:[{studentId:'ram',totalObtained:40}]});
+const draft=rec('teacher_mark_drafts/'+uid+'/class_drafts/5_math_1st',{classId,subjectId,examId,settingsId:'5_math',updatedBy:uid,entries:[{studentId:'ram',totalObtained:40}]});
 const themeId='a'.repeat(64),cdc=rec('teacher_assessment_drafts/'+uid+'/classes/5/subjects/math/students/ram/themes/'+themeId,{classId,subjectId,studentId:'ram',teacherUid:uid,themeId,format:'smss-v47-primary-math-draft-v1',ratings:'1234'});
 const other=rec('staff/other',{nameEnglish:'Other Teacher',authUid:'other_uid'});
 const attendance=rec('attendance/ram',{studentId:'ram',class:classId,present:true,createdBy:uid});

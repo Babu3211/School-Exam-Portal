@@ -3,7 +3,7 @@ import {arrangeRegisteredPicker,reportSubjectNames} from './registered-subject-p
 import {selectConfiguredSubjects} from './configured-subject-scope.mjs';
 const schoolId='12345678',classId='3',examId='1st';
 const subjects=['Nepali','Science','Hamro Serofero','Computer Science','Environment Science'].map((name,i)=>({id:'s'+i,schoolId,class:classId,name,active:i!==4}));
-const settings=[0,2,3].map(i=>({id:'3_s'+i+'_1st',classId,schoolId,examId,active:true,subjectId:'s'+i,components:[
+const settings=[0,2,3].map(i=>({id:'3_s'+i,classId,schoolId,active:true,subjectId:'s'+i,components:[
  {key:'count',name:'No. of Learning Achievement',fullMarks:10},
  {key:'got',name:'Obtained Learning Achievement',fullMarks:40}
 ]}));

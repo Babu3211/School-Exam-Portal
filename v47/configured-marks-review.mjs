@@ -21,7 +21,7 @@ export function prepareConfiguredMarksReview({schoolId,classNo,term,students,sub
   if(sub.schoolId!==schoolId||sub.class!==classNo||sub.active!==true||typeof sub.name!=='string'||!sub.name.trim())throw Error('Foreign or inactive subject');
   const p=bySubject.get(sub.id);
   if(!p||!Array.isArray(p.entries))throw Error('Missing subject Draft');
-  const settings={schoolId,classId:classNo,subjectId:sub.id,examId:term,active:true,components:p.components};
+  const settings={schoolId,classId:classNo,subjectId:sub.id,active:true,components:p.components};
   const parts=validateConfiguredMarkComponents(settings,settings),pair=primaryAchievementPair(parts,classNo);
   const checked=inspectConfiguredClassMarks({...settings,settings,expectedStudentIds:enrollment.get(sub.id),drafts:p.entries.map(r=>({studentId:r.studentId,isAbsent:r.isAbsent,values:r.isAbsent?undefined:r.values}))});
   if(!checked.complete)throw Error('Incomplete configured subject Draft');

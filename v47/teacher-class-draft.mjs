@@ -12,15 +12,15 @@ export function prepareTeacherClassDraft({actor,schoolId,classId,subjectId,examI
   throw Error('Active assigned Teacher required for draft');
  if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||expectedRevision>1000000000)
   throw Error('Invalid teacher draft revision');
- const docId=completeClassDraftId({classId,subjectId,examId});
- if(settings?.settingsId!==docId)throw Error('Verified Examination Settings required');
+ const docId=completeClassDraftId({classId,subjectId,examId}),settingsId=classId+'_'+subjectId;
+ if(settings?.settingsId!==settingsId)throw Error('Verified common Subject Settings required');
  const inspected=inspectConfiguredClassMarks({schoolId,classId,subjectId,examId,settings,expectedStudentIds,drafts});
  if(!inspected.complete)throw Error('Complete class marks required: '+inspected.missing.length+' missing, '+inspected.invalid.length+' invalid');
  const entries=inspected.ready.map(row=>({studentId:row.studentId,isAbsent:row.isAbsent,
   values:row.isAbsent?null:{...row.values},totalObtained:row.totalObtained
  })).sort((a,b)=>a.studentId.localeCompare(b.studentId,'en'));
  const data={format:TEACHER_DRAFT_FORMAT,state:'draft',schoolId,classId,subjectId,examId,
-  settingsId:docId,rosterCount:inspected.rosterCount,revision:expectedRevision+1,
+  settingsId,rosterCount:inspected.rosterCount,revision:expectedRevision+1,
   updatedBy:actor.uid,entries};
  if(new TextEncoder().encode(JSON.stringify(data)).length>CLASS_DRAFT_MAX_BYTES)
   throw new RangeError('Teacher class draft exceeds safe Firestore document size');
@@ -36,7 +36,7 @@ export function verifyStoredTeacherClassDraft({actor,schoolId,classId,subjectId,
   throw Error('Unexpected Teacher Draft fields');
  if(stored.format!==TEACHER_DRAFT_FORMAT||stored.state!=='draft'||
   stored.schoolId!==schoolId||stored.classId!==classId||stored.subjectId!==subjectId||
-  stored.examId!==examId||stored.settingsId!==completeClassDraftId({classId,subjectId,examId})||
+  stored.examId!==examId||stored.settingsId!==classId+'_'+subjectId||
   stored.updatedBy!==actor?.uid)
   throw Error('Teacher Draft identity or school mismatch');
  if(!Number.isSafeInteger(stored.revision)||stored.revision<1||

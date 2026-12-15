@@ -132,7 +132,7 @@ function termCompatibility(row,schoolId,examId){
   const target=row.candidates[0],classId=target.fields.class,subjectId=target.id;
   const settings=validatedCandidateSettings(row,schoolId,examId);
   const audit=auditEntrySettingsCoverage({schoolId,classId,examId,subjects:[{id:subjectId,name:target.fields.name,active:true}],settings:[settings]});
-  return audit.rows[0].status==='Schema match'?'Schema compatible':audit.rows[0].status==='Configured settings valid'?'Configured settings valid':'Invalid candidate settings';
+  return audit.rows[0].status==='Common settings valid'?'Schema compatible':audit.rows[0].status==='Configured settings valid'?'Configured settings valid':'Invalid candidate settings';
  }catch{return 'Invalid candidate settings'}
 }
 export function summarizeTermCompatibility({schoolId,subjects,settings}){
@@ -249,8 +249,9 @@ export function summarizeStagedSettings({schoolId,school,subjects,settings,membe
  check(subjects,1000);check(settings,4000);check(members,300);check(assignments,1000);
  const subjectsById=new Map(subjects.map(r=>[r.id,r.fields])),membersById=new Map(members.map(r=>[r.id,r.fields]));
  const activeSubjects=subjects.filter(r=>r.fields.active===true&&classes.includes(r.fields.class));
- const recognized=settings.filter(r=>classes.includes(r.fields.classId)&&terms.includes(r.fields.examId)&&typeof r.fields.subjectId==='string');
- const idMismatch=recognized.filter(r=>r.fields.id!==r.id).length;
+ const scoped=settings.filter(r=>classes.includes(r.fields.classId)&&typeof r.fields.subjectId==='string');
+ const idMismatch=scoped.filter(r=>r.fields.id!==r.id).length;
+ const recognized=scoped.filter(r=>r.fields.id===r.id&&r.id===r.fields.classId+'_'+r.fields.subjectId);
  const reports=classes.map(classId=>auditAllTermSettingsCoverage({schoolId,classId,subjects:activeSubjects.filter(r=>r.fields.class===classId).map(r=>({id:r.id,name:r.fields.name,active:true})),settings:recognized.filter(r=>r.fields.classId===classId&&r.fields.id===r.id).map(r=>r.fields)}));
  const matrix=reports.flatMap(r=>r.reports.map(t=>({classId:r.classId,term:t.examId,matched:t.matched,reviewRequired:t.reviewRequired,statusCounts:Object.fromEntries([...new Set(t.rows.map(x=>x.status))].sort().map(s=>[s,t.rows.filter(x=>x.status===s).length]))})));
  const badMembers=members.filter(r=>r.fields.uid!==r.id||!['school_admin','teacher','viewer'].includes(r.fields.role)||typeof r.fields.active!=='boolean').length;

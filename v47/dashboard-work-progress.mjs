@@ -16,9 +16,9 @@ export function summarizeDashboardWork({schoolId,classId,term,date,manifests,sub
  const selected=roster(classId);
  const markRows=subjects.filter(s=>s.class===classId&&s.active===true).map(s=>{
   if(!idOk(s.id)||typeof s.name!=='string'||!s.name.trim())throw Error('Invalid subject');
-  const id=classId+'_'+s.id+'_'+term;
-  const draft=drafts.find(d=>d.id===id),cfg=settings.find(d=>d.id===id);
-  if(draft&&cfg&&selected?.length){try{const {id:ignored,...stored}=draft;verifyStoredCompleteClassDraft({schoolId,classId,subjectId:s.id,examId:term,settings:{...cfg,settingsId:id},expectedStudentIds:selected,stored});return {label:s.name,state:'complete',message:'Admin Draft पूर्ण (प्रकाशित होइन)'}}catch{return {label:s.name,state:'unknown',message:'Admin Draft पुनः जाँच आवश्यक'}}}
+  const id=classId+'_'+s.id+'_'+term,settingsId=classId+'_'+s.id;
+  const draft=drafts.find(d=>d.id===id),cfg=settings.find(d=>d.id===settingsId);
+  if(draft&&cfg&&selected?.length){try{const {id:ignored,...stored}=draft;verifyStoredCompleteClassDraft({schoolId,classId,subjectId:s.id,examId:term,settings:{...cfg,settingsId},expectedStudentIds:selected,stored});return {label:s.name,state:'complete',message:'Admin Draft पूर्ण (प्रकाशित होइन)'}}catch{return {label:s.name,state:'unknown',message:'Admin Draft पुनः जाँच आवश्यक'}}}
   const history=marks.filter(m=>m.class===classId&&m.subjectId===s.id&&m.term===term&&String(m.academicYear)==='2083');
   if(!selected?.length)return {label:s.name,state:'unknown',message:'प्रमाणित विद्यार्थी सूची छैन'};
   if(draft)return {label:s.name,state:'unknown',message:'Draft Settings पुष्टि बाँकी'};
@@ -85,7 +85,7 @@ export async function loadDashboardWork({schoolId,uid,role,classId,term,date,rea
  const manifests=registry?.rosterManifestMode==='ready'?await Promise.all(SCHOOL_CLASSES.map(async cls=>{const m=await readDocument('schools/'+schoolId+'/class_roster_manifests/'+cls);assertSession();return m})): [];
  const [subjects,marks,drafts,settings,attendance]=await Promise.all([
  list('subjects',[['class',classId]],100),list('marks',[['class',classId],['term',term]],3000),
- list('class_mark_drafts',[['classId',classId],['examId',term]],100),list('mark_settings',[['classId',classId],['examId',term]],100),list('attendance',[['date',date]],3000)]);
+ list('class_mark_drafts',[['classId',classId],['examId',term]],100),list('mark_settings',[['classId',classId]],100),list('attendance',[['date',date]],3000)]);
  await check();
  const teacherEvidence=await readTeacherDraftProgress({schoolId,classId,term,manifests:manifests.filter(Boolean),subjects,settings,readDocument,list,assertSession});
  await check();
@@ -106,10 +106,10 @@ export async function loadDashboardWork({schoolId,uid,role,classId,term,date,rea
 export async function readTeacherDraftProgress({schoolId,classId,term,manifests,subjects,settings,readDocument,list,assertSession}){
  const result=Object.create(null);
  validateSchoolId(schoolId);
- if(!/^(?:[1-9]|10)$/.test(classId)||!['1st','2nd','final'].includes(term))throw Error('Invalid scope');
+ if(!/^(?:[1-9]|10)$/.test(classId)||!['1st','2nd','3rd','final'].includes(term))throw Error('Invalid scope');
  const roster=manifests.find(m=>m.classId===classId);
  if(roster?.schoolId!==schoolId||!Array.isArray(roster.ids)||!roster.ids.length||roster.ids.length>1500||roster.ids.some(id=>!idOk(id))||new Set(roster.ids).size!==roster.ids.length)return result;
- const eligible=subjects.filter(s=>s.schoolId===schoolId&&s.class===classId&&s.active===true&&idOk(s.id)&&settings.some(c=>c.schoolId===schoolId&&c.id===classId+'_'+s.id+'_'+term&&c.classId===classId&&c.subjectId===s.id&&c.examId===term&&c.active===true));
+ const eligible=subjects.filter(s=>s.schoolId===schoolId&&s.class===classId&&s.active===true&&idOk(s.id)&&settings.some(c=>c.schoolId===schoolId&&c.id===classId+'_'+s.id&&c.classId===classId&&c.subjectId===s.id&&c.active===true));
  if(!eligible.length)return result;
  assertSession();
  const duties=await list('teacher_assignments',[['classId',classId],['active',true]],100);
@@ -127,9 +127,9 @@ export async function readTeacherDraftProgress({schoolId,classId,term,manifests,
   if(draftId.length>128){evidence.invalid++;continue}
   const stored=await scopedRead('schools/'+schoolId+'/teacher_mark_drafts/'+duty.uid+'/class_drafts/'+draftId);
   if(!stored)continue;
-  const cfg=settings.find(c=>c.id===draftId);
+  const settingsId=classId+'_'+subject.id,cfg=settings.find(c=>c.id===settingsId);
   try{
-   verifyStoredTeacherClassDraft({actor:member,schoolId,classId,subjectId:subject.id,examId:term,settings:{...cfg,settingsId:draftId},expectedStudentIds:roster.ids,stored});
+   verifyStoredTeacherClassDraft({actor:member,schoolId,classId,subjectId:subject.id,examId:term,settings:{...cfg,settingsId},expectedStudentIds:roster.ids,stored});
    evidence.complete++;
   }catch{evidence.invalid++}
  }

@@ -1,8 +1,8 @@
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
 import {iemisSubjectKey} from './iemis-ledger.js';
 
-// The legacy Grade Sheet uses the same class/term subject scope as Mark Entry:
-// only active subjects with an exact active Assessment Setting are included.
+// All terms share one canonical class/subject Settings document. The selected
+// term affects marks only; it never changes the Settings identity.
 export function selectConfiguredLegacyReportSubjects({schoolId,classNo,term,registeredSubjects,settingsDocs}){
  if(typeof schoolId!=='string'||!/^[0-9]{5,20}$/.test(schoolId)||
     !/^(?:[1-9]|10)$/.test(String(classNo))||!['1st','2nd','3rd','final'].includes(term)||
@@ -23,18 +23,19 @@ export function selectConfiguredLegacyReportSubjects({schoolId,classNo,term,regi
   const id=doc?.id??data?.id;
   if(!data)throw Error('Malformed Assessment Setting document');
   if(data.active!==true)continue;
-  if(data.classId!==String(classNo)||data.examId!==term||data.schoolId!==schoolId||
+  if(data.classId!==String(classNo)||data.schoolId!==schoolId||
      typeof id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(id)||data.id!==id||
      typeof data.subjectId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(data.subjectId))throw Error('Active Assessment Setting identity mismatch');
   const subject=byId.get(data.subjectId);
   if(!subject)throw Error('Assessment Setting refers to an inactive or missing subject');
-  validateConfiguredMarkComponents(data,{schoolId,classId:String(classNo),subjectId:data.subjectId,examId:term});
+  if(id!==String(classNo)+'_'+data.subjectId)throw Error('Noncanonical common Subject Settings ID');
+  validateConfiguredMarkComponents(data,{schoolId,classId:String(classNo),subjectId:data.subjectId});
   const key=iemisSubjectKey(subject.name);
   if(selectedIds.has(subject.id)||selectedKeys.has(key))throw Object.assign(Error('Duplicate active subject Assessment Settings'),{code:'smss/duplicate-exam-settings'});
   selectedIds.add(subject.id);selectedKeys.add(key);
  }
  if(!selectedIds.size){
-  const error=Error('No active Assessment Settings for this class and term');
+  const error=Error('No active common Subject Settings for this class');
   error.code='smss/report-settings-missing';
   error.missingSubjectCount=Math.max(1,byId.size);
   error.missingSubjectNames=[...byId.values()].map(s=>s.name).slice(0,30);

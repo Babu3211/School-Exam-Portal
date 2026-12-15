@@ -21,7 +21,7 @@ export async function loadSchoolAdminTeacherDraftReview({
 }){
  validateSchoolId(schoolId);
  if(!/^[A-Za-z0-9_-]{1,128}$/.test(teacherUid??''))throw Error('Exact Teacher UID required');
- const draftId=completeClassDraftId({classId,subjectId,examId});
+ const draftId=completeClassDraftId({classId,subjectId,examId}),settingsId=classId+'_'+subjectId;
  if(!db||!api||typeof api.doc!=='function'||typeof api.getDoc!=='function')
   throw TypeError('Verified Firestore reader required');
  if(typeof assertSession!=='function')throw TypeError('Session check required');
@@ -58,10 +58,10 @@ export async function loadSchoolAdminTeacherDraftReview({
  });
  await verifyTeacher();
  const duty=await verifyDuty();
- const settingsPath='schools/'+schoolId+'/mark_settings/'+draftId;
+ const settingsPath='schools/'+schoolId+'/mark_settings/'+settingsId;
  const settingsDoc=await readDocument(settingsPath);
- if(settingsDoc?.id!==draftId)throw Error('Examination Settings missing or changed');
- const settings={...settingsDoc,settingsId:draftId};
+ if(settingsDoc?.id!==settingsId)throw Error('Common Subject Settings missing or changed');
+ const settings={...settingsDoc,settingsId};
  const components=validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
  const upper=['11','12'].includes(classId);
  if(upper&&(typeof api.getDocFromServer!=='function'||typeof api.getDocsFromServer!=='function'))throw Error('NEB server-only roster evidence required');
@@ -155,7 +155,7 @@ export function compareAdminDraftToTeacherReview(review,stored){
  const scope={schoolId,classId,subjectId,examId};
  const id=completeClassDraftId(scope);
  try{
-  const restored=verifyStoredCompleteClassDraft({...scope,settings:{...scope,settingsId:id,active:true,components:review.components},expectedStudentIds:review.entries.map(e=>e.studentId),stored});
+  const restored=verifyStoredCompleteClassDraft({...scope,settings:{schoolId,classId,subjectId,id:classId+'_'+subjectId,settingsId:classId+'_'+subjectId,active:true,components:review.components},expectedStudentIds:review.entries.map(e=>e.studentId),stored});
   const byId=new Map(restored.entries.map(e=>[e.studentId,e]));
   const differences=review.entries.filter(row=>{
    const prior=byId.get(row.studentId);

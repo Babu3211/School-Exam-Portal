@@ -23,7 +23,7 @@ export function prepareCompleteClassDraft({actor,schoolId,classId,subjectId,exam
  if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||expectedRevision>1000000000)
   throw Error('Invalid expected draft revision');
  const docId=completeClassDraftId({classId,subjectId,examId});
- if(settings?.settingsId!==docId)throw Error('Verified Examination Settings ID does not match selected class/subject/term');
+ if(settings?.settingsId!==classId+'_'+subjectId)throw Error('Verified common Subject Settings ID does not match class/subject');
  const checked=inspectConfiguredClassMarks({schoolId,classId,subjectId,examId,settings,expectedStudentIds,drafts});
  if(!checked.complete)throw Error('Complete class draft required: '+checked.missing.length+' missing, '+checked.invalid.length+' invalid');
  const entries=checked.ready.map(row=>({
@@ -33,7 +33,7 @@ export function prepareCompleteClassDraft({actor,schoolId,classId,subjectId,exam
  })).sort((a,b)=>a.studentId<b.studentId?-1:a.studentId>b.studentId?1:0);
  const data={
   format:CLASS_DRAFT_FORMAT,state:'draft',
-  schoolId,classId,subjectId,examId,settingsId:docId,
+  schoolId,classId,subjectId,examId,settingsId:settings.settingsId,
   rosterCount:checked.rosterCount,revision:expectedRevision+1,
   updatedBy:actor.uid,entries
  };

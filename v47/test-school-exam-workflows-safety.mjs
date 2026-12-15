@@ -58,13 +58,15 @@ console.log('V47 exam workflow static safety checks passed');
 
 import {planStudentCascadeReview,planAssessmentSettingsRevision} from './academic-dependency-review.mjs';
 import {prepareNewSubjectExamSettings} from './create-subject-exam-settings.mjs';
+import {selectConfiguredSubjects} from './configured-subject-scope.mjs';
+import {completeClassDraftId} from './complete-class-draft-document.mjs';
 const schoolId='300160001',studentId='s1',classId='6',subjectId='math',examId='1st',root='schools/'+schoolId+'/';
 const record=(path,data)=>({path:root+path,data:{schoolId,...data}});
 const student=record('students/s1',{class:'6',name:'Synthetic student'});
 const other=record('students/s2',{class:'6',name:'Other synthetic student'});
 const mark=record('marks/s1_math',{studentId,subjectId,class:'6',term:'1st'});
 const unrelated=record('marks/s2_math',{studentId:'s2',subjectId,class:'6',term:'1st'});
-const draft=record('class_mark_drafts/6_math_1st',{classId,subjectId,examId,settingsId:'6_math_1st',entries:[{studentId},{studentId:'s2'}]});
+const draft=record('class_mark_drafts/6_math_1st',{classId,subjectId,examId,settingsId:'6_math',entries:[{studentId},{studentId:'s2'}]});
 const immutable=record('class_mark_draft_reviews/6_math_1st/revisions/r1',{draft:draft.data});
 const roster=record('class_roster_manifests/6',{classId,ids:['s1','s2'],names:{s1:'Student',s2:'Other'}});
 const attendance=record('attendance/batch',{students:[{studentId},{studentId:'s2'}]});
@@ -88,6 +90,17 @@ assert.ok(correction.rows.some(r=>r.path===draft.path&&r.action==='dependent_rec
 assert.ok(correction.rows.some(r=>r.path===immutable.path&&r.action==='immutable_history_review'));
 assert.throws(()=>planAssessmentSettingsRevision({schoolId,classId,subjectId,examId,expected:{...config,active:false},components:config.components,records:[settingsRecord]}),/Settings changed/);
 assert.throws(()=>planAssessmentSettingsRevision({schoolId,classId,subjectId,examId,expected:config,components:[{key:'theory',name:'Theory',fullMarks:-1}],records:[settingsRecord]}));
+const common=prepareNewSubjectExamSettings({schoolId,classId,subjectId,components:[{key:'theory',name:'Theory',fullMarks:50}]});
+assert.equal(common.id,'6_math');assert.equal(Object.hasOwn(common,'examId'),false);
+const registered=[{id:'math',schoolId,class:classId,name:'Mathematics',active:true}];
+for(const selectedTerm of ['1st','2nd','3rd','final']){
+ const scope=selectConfiguredSubjects({schoolId,classId,examId:selectedTerm,subjects:registered,settings:[common]});
+ assert.deepEqual(scope.subjects.map(s=>s.id),['math']);
+ assert.equal(scope.settings[0].id,'6_math');
+ assert.equal(scope.settings[0].components[0].fullMarks,50);
+}
+assert.notEqual(completeClassDraftId({classId,subjectId,examId:'1st'}),completeClassDraftId({classId,subjectId,examId:'2nd'}));
+assert.notEqual(completeClassDraftId({classId,subjectId,examId:'3rd'}),completeClassDraftId({classId,subjectId,examId:'final'}));
 console.log('PASS read-only academic dependency planning: shared rows preserved, foreign and stale scope rejected, no write authorization');
 
 import {planSubjectCascadeReview,planMemberCascadeReview} from './academic-dependency-review.mjs';
@@ -224,13 +237,13 @@ console.log('PASS unpublished staging redaction: selected pupil removed, other m
 invDocs.set(invRoot+'/staff/staff1',{schoolId,nameEnglish:'Synthetic staff'});
 invDocs.set(invRoot+'/exams/1st',{schoolId,term:'1st'});
 invDocs.set(invRoot+'/exams/2nd',{schoolId,term:'2nd'});
-invDocs.set(invRoot+'/mark_settings/6_math_1st',{schoolId,id:'6_math_1st',classId:'6',subjectId:'math',examId:'1st'});
+invDocs.set(invRoot+'/mark_settings/6_math',{schoolId,id:'6_math',classId:'6',subjectId:'math',active:true,components:[{key:'theory',name:'Theory',fullMarks:50}]});
 const staffPreview=await previewPermanentDelete({...invArgs,kind:'staff',targetId:'staff1'});
 assert.equal(staffPreview.targetLabel,'Synthetic staff');assert.deepEqual(staffPreview.candidateCounts,{delete:1,replace:0});
 assert.ok(staffPreview.blockers.some(b=>b.type==='staff_finance_identity_review_required'));
 const examPreview=await previewPermanentDelete({...invArgs,kind:'exam',targetId:'1st'});
-assert.deepEqual(examPreview.candidateCounts,{delete:2,replace:0});
-assert.equal(examPreview.counts.dependent_record_review,1);
+assert.deepEqual(examPreview.candidateCounts,{delete:1,replace:0});
+assert.equal(examPreview.counts.dependent_record_review,0);
 assert.equal(examPreview.writeAuthorized,false);
 invDocs.set(invRoot+'/staff/staff1',{schoolId,nameEnglish:'Synthetic staff',authUid:'teacher1'});
 const blockedStaff=await previewPermanentDelete({...invArgs,kind:'staff',targetId:'staff1'});

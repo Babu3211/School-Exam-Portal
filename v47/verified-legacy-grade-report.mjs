@@ -47,10 +47,10 @@ export async function loadVerifiedLegacyGradeReport({db,api,auth,actor,schoolId,
  if(!Array.isArray(response?.docs)||response.docs.length<1||response.docs.length>30)throw Error('Complete class subject catalog unavailable or over 30 subjects');
  const registeredSubjects=response.docs.map(doc=>({...doc.data(),id:doc.id}));
  if(registeredSubjects.some(s=>s.schoolId!==schoolId||s.class!==String(classNo)))throw Error('Foreign or wrong-class subject');
- // Settings IDs are canonical: class_subjectId_term. Read only this
- // class/term's exact candidates; no broad settings scan or query index.
+ // One canonical common Settings document per class/subject is used in every
+ // term. Only the marks query below is term-specific.
  const settingsDocs=(await Promise.all(registeredSubjects.filter(s=>s.active===true).map(async subject=>{
-  const settingsId=String(classNo)+'_'+subject.id+'_'+term;
+  const settingsId=String(classNo)+'_'+subject.id;
   const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'mark_settings',settingsId));check();
   return snap.exists()?{id:snap.id,data:snap.data()}:null;
  }))).filter(Boolean);

@@ -5,7 +5,7 @@ import {neError} from './nepali-feedback.mjs';
 const schoolId='300160003',classNo='3',term='1st';
 const names=['Computer Science','English','Hamro Serofero','Nepali','Hamro Dhunibeshi','Mathematics','Science'];
 const registeredSubjects=names.map((name,i)=>({id:'s'+i,schoolId,class:classNo,active:true,name,creditHour:4}));
-const settingFor=subject=>({id:classNo+'_'+subject.id+'_'+term,data:()=>({id:classNo+'_'+subject.id+'_'+term,schoolId,classId:classNo,subjectId:subject.id,examId:term,active:true,components:[{key:'count',name:'No. of Learning Achievement',fullMarks:10},{key:'score',name:'Obtained Learning Achievement',fullMarks:40}]})});
+const settingFor=subject=>({id:classNo+'_'+subject.id,data:()=>({id:classNo+'_'+subject.id,schoolId,classId:classNo,subjectId:subject.id,active:true,components:[{key:'count',name:'No. of Learning Achievement',fullMarks:10},{key:'score',name:'Obtained Learning Achievement',fullMarks:40}]})});
 const settingsDocs=registeredSubjects.slice(0,6).map(settingFor);
 const subjects=selectConfiguredLegacyReportSubjects({schoolId,classNo,term,registeredSubjects,settingsDocs});
 assert.deepEqual(subjects.map(s=>s.name),names.slice(0,6));

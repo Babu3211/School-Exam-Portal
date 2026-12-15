@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {CLASS_DRAFT_MAX_BYTES,CLASS_DRAFT_FORMAT,completeClassDraftId,prepareCompleteClassDraft} from './complete-class-draft-document.mjs';
 const schoolId='300160003',classId='9',subjectId='computer',examId='final';
 const actor={uid:'admin_a',role:'school_admin',active:true,schoolId};
-const settings={settingsId:'9_computer_final',schoolId,classId,subjectId,examId,active:true,components:[
+const settings={settingsId:'9_computer',schoolId,classId,subjectId,examId,active:true,components:[
  {key:'participation',name:'Participation',fullMarks:7},
  {key:'practical',name:'Practical',fullMarks:63},
  {key:'term',name:'Term',fullMarks:30}

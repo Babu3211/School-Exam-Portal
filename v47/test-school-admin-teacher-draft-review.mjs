@@ -4,14 +4,14 @@ import {prepareTeacherClassDraft} from './teacher-class-draft.mjs';
 import {loadSchoolAdminTeacherDraftReview} from './school-admin-teacher-draft-review.mjs';
 
 const schoolId='12345678',teacherUid='teacherA',adminUid='adminA',classId='9',subjectId='computer',examId='final';
-const draftId='9_computer_final',actor={uid:adminUid,role:'school_admin',active:true,schoolId};
-const settings={id:draftId,schoolId,classId,subjectId,examId,active:true,
+const draftId='9_computer_final',settingsId='9_computer',actor={uid:adminUid,role:'school_admin',active:true,schoolId};
+const settings={id:settingsId,schoolId,classId,subjectId,active:true,
  components:[{key:'project',name:'Project',fullMarks:17},{key:'exam',name:'Examination',fullMarks:83}]};
 const teacher={uid:teacherUid,role:'teacher',active:true,schoolId};
 const studentIds=['s1','s2','s3'];
 const marks=studentIds.map(studentId=>({studentId,values:{project:15,exam:80}}));
 const planned=prepareTeacherClassDraft({
- actor:teacher,schoolId,classId,subjectId,examId,settings:{...settings,settingsId:draftId},
+ actor:teacher,schoolId,classId,subjectId,examId,settings:{...settings,settingsId},
  expectedStudentIds:studentIds,drafts:marks
 });
 const draftPath='schools/'+schoolId+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+draftId;
@@ -23,7 +23,7 @@ function fixture({noDraft=false,afterRead}={}){
   ['schools/'+schoolId+'/members/'+teacherUid,{uid:teacherUid,schoolId,role:'teacher',active:true}],
   [assignmentPath,{uid:teacherUid,schoolId,classId,subjectId,active:true}],
   ['schools/'+schoolId+'/subjects/'+subjectId,{schoolId,class:classId,active:true,name:'Computer'}],
-  ['schools/'+schoolId+'/mark_settings/'+draftId,structuredClone(settings)],
+  ['schools/'+schoolId+'/mark_settings/'+settingsId,structuredClone(settings)],
   ...studentIds.map(id=>['schools/'+schoolId+'/students/'+id,{schoolId,class:classId,name:id,active:true}])
  ]);
  if(!noDraft)data.set(draftPath,{...structuredClone(planned.data),updatedAt:{seconds:1}});
@@ -95,7 +95,7 @@ function fixture({noDraft=false,afterRead}={}){
  // Missing-Draft response must not be trusted if Examination Settings change.
  let settingsReads=0;
  const f=fixture({noDraft:true,afterRead:({ref,data})=>{
-  if(ref==='schools/'+schoolId+'/mark_settings/'+draftId&&++settingsReads===2)
+  if(ref==='schools/'+schoolId+'/mark_settings/'+settingsId&&++settingsReads===2)
    data.get(ref).components[0].fullMarks=18;
  }});
  await assert.rejects(loadSchoolAdminTeacherDraftReview(f.args),/Examination Settings changed/);
@@ -116,7 +116,7 @@ for(const mutation of [
  f=>{f.data.get('schools/'+schoolId+'/members/'+adminUid).role='viewer'},
  f=>{f.data.get('schools/'+schoolId+'/members/'+teacherUid).active=false},
  f=>{f.data.get(assignmentPath).active=false},
- f=>{f.data.get('schools/'+schoolId+'/mark_settings/'+draftId).components[0].fullMarks=10},
+ f=>{f.data.get('schools/'+schoolId+'/mark_settings/'+settingsId).components[0].fullMarks=10},
  f=>{f.data.get(draftPath).entries[0].totalObtained=101},
  f=>{f.data.set('schools/'+schoolId+'/students/s4',{schoolId,class:classId,name:'new',active:true})},
  f=>{f.data.get('schools/'+schoolId).active=false}
@@ -252,7 +252,7 @@ assert.match(ui,/getDoc:api\.getDocFromServer,getDocs:api\.getDocsFromServer/);
  f.data.set('schools/'+schoolId+'/students/s1',{schoolId,class:classId,nameEnglish:'English Student',nameNepali:'विद्यार्थी',active:true});
  const review=await loadSchoolAdminTeacherDraftReview(f.args);
  assert.equal(review.entries.find(x=>x.studentId==='s1').studentName,'English Student');
- const prior={...prepareCompleteClassDraft({actor,schoolId,classId,subjectId,examId,settings:{...settings,settingsId:draftId},expectedStudentIds:studentIds,drafts:marks}).data,updatedAt:{seconds:1}};
+ const prior={...prepareCompleteClassDraft({actor,schoolId,classId,subjectId,examId,settings:{...settings,settingsId},expectedStudentIds:studentIds,drafts:marks}).data,updatedAt:{seconds:1}};
  assert.deepEqual(compareAdminDraftToTeacherReview(review,null),{exists:false,valid:true,copyAllowed:true});
  assert.deepEqual(compareAdminDraftToTeacherReview(review,prior),{exists:true,valid:true,revision:1,differences:0,copyAllowed:false});
  const changed=structuredClone(prior);changed.entries[0].values.project=14;changed.entries[0].totalObtained=94;
@@ -373,18 +373,18 @@ assert.ok(assignmentChange.includes('clearReview(')&&assignmentChange.indexOf('c
 console.log('PASS assignment deselection clears stale teacher and subject identities before any subsequent review');
 
 for(const upperClass of ['11','12']){
- const root='schools/'+schoolId,scope={schoolId,classId:upperClass,subjectId,examId},newId=upperClass+'_'+subjectId+'_final';
- const upperSettings={...settings,...scope,id:newId};
- const original=fixture(),data=original.data,teacherPath=root+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+newId;
+ const root='schools/'+schoolId,scope={schoolId,classId:upperClass,subjectId,examId},upperSettingsId=upperClass+'_'+subjectId,draftId=upperClass+'_'+subjectId+'_final';
+ const upperSettings={...settings,schoolId,classId:upperClass,subjectId,id:upperSettingsId};
+ const original=fixture(),data=original.data,teacherPath=root+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+draftId;
  data.get(root).rosterManifestMode='ready';
- data.delete(draftPath);data.delete(assignmentPath);data.delete(root+'/mark_settings/'+draftId);
+ data.delete(draftPath);data.delete(assignmentPath);data.delete(root+'/mark_settings/'+settingsId);
  data.set(root+'/teacher_assignments/'+[schoolId,teacherUid,upperClass,subjectId].join(':'),{schoolId,uid:teacherUid,classId:upperClass,subjectId,active:true});
- data.set(root+'/mark_settings/'+newId,upperSettings);
+ data.set(root+'/mark_settings/'+upperSettingsId,upperSettings);
  data.set(root+'/class_roster_manifests/'+upperClass,{schoolId,classId:upperClass,version:9,ids:studentIds});
  data.get(root+'/subjects/'+subjectId).class=upperClass;
  for(const id of studentIds)data.get(root+'/students/'+id).class=upperClass;
  for(const id of ['s1','s2'])data.set(root+'/subject_assignments/'+id+':'+subjectId,{schoolId,class:upperClass,studentId:id,subjectId});
- const planned=prepareTeacherClassDraft({actor:teacher,...scope,settings:{...upperSettings,settingsId:newId},expectedStudentIds:['s1','s2'],drafts:marks.slice(0,2)});
+ const planned=prepareTeacherClassDraft({actor:teacher,...scope,settings:{...upperSettings,settingsId:upperSettingsId},expectedStudentIds:['s1','s2'],drafts:marks.slice(0,2)});
  data.set(teacherPath,{...planned.data,updatedAt:{seconds:1,nanoseconds:0}});
  const api=original.args.api;
  api.getDocFromServer=api.getDoc;
@@ -411,7 +411,7 @@ for(const upperClass of ['11','12']){
  assert.equal(writes,0);data.delete(added);
  const copied=await saveVerifiedCompleteClassDraft(copyArgs);
  assert.equal(copied.rosterCount,2);assert.equal(copied.officialMarksWritten,false);assert.equal(writes,1);
- const target=root+'/class_mark_drafts/'+newId;
+ const target=root+'/class_mark_drafts/'+draftId;
  assert.deepEqual(data.get(target).entries,source.entries);assert.deepEqual(data.get(teacherPath),source);
  const {savePrivateClassReview,loadCurrentPrivateClassReview}=await import('./private-class-draft-review.mjs');
  const reviewArgs={...args,expectedRevision:1,assertCurrent:()=>{}};

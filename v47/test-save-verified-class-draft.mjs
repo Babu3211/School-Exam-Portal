@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
 const schoolId='12345678',classId='9',subjectId='computer',examId='final',uid='adminA';
 const actor={uid,active:true,role:'school_admin',schoolId};
-const settings={id:'9_computer_final',schoolId,classId,subjectId,examId,active:true,components:[
+const settings={id:'9_computer',schoolId,classId,subjectId,examId,active:true,components:[
  {key:'participation',name:'Participation',fullMarks:7},
  {key:'practical',name:'Practical',fullMarks:63},
  {key:'term',name:'Term',fullMarks:30}
@@ -16,7 +16,7 @@ function fixture(opts={}){
   ['schools/'+schoolId,{id:schoolId,active:true}],
   ['schools/'+schoolId+'/members/'+uid,{uid,schoolId,role:'school_admin',active:true}],
   ['schools/'+schoolId+'/subjects/'+subjectId,otherSubject],
-  ['schools/'+schoolId+'/mark_settings/9_computer_final',settings],
+  ['schools/'+schoolId+'/mark_settings/9_computer',settings],
   ...ids.map(id=>['schools/'+schoolId+'/students/'+id,{schoolId,class:classId,active:true,name:id}])
  ]);
  if(opts.existing)store.set('schools/'+schoolId+'/class_mark_drafts/9_computer_final',opts.existing);
@@ -76,7 +76,7 @@ for(const [override,regex] of [
  assert.equal(f.writes.length,0);
 }
 {
- const f=fixture({existing:{format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId,classId,subjectId,examId,settingsId:'9_computer_final',revision:1}});
+ const f=fixture({existing:{format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId,classId,subjectId,examId,settingsId:'9_computer',revision:1}});
  await assert.rejects(saveVerifiedCompleteClassDraft({...context,api:f.api}),/changed in another session/);
  assert.equal(f.writes.length,0);
  const success=await saveVerifiedCompleteClassDraft({...context,api:f.api,expectedRevision:1});
@@ -147,7 +147,7 @@ for(const state of ['offline','enrollment','auth-switched','tampered-revision'])
 const reverseMaps=v=>Array.isArray(v)?v.map(reverseMaps):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).reverse().map(([k,x])=>[k,reverseMaps(x)])):v;
 {
  const f=fixture({beforeTx:store=>{
-  const key='schools/'+schoolId+'/mark_settings/9_computer_final';
+  const key='schools/'+schoolId+'/mark_settings/9_computer';
   store.set(key,reverseMaps(store.get(key)));
  }});
  const previous=f.api.runTransaction;
@@ -162,7 +162,7 @@ const reverseMaps=v=>Array.isArray(v)?v.map(reverseMaps):v&&typeof v==='object'?
 }
 {
  const f=fixture({beforeTx:store=>{
-  const key='schools/'+schoolId+'/mark_settings/9_computer_final';
+  const key='schools/'+schoolId+'/mark_settings/9_computer';
   const setting=structuredClone(store.get(key));setting.components.reverse();store.set(key,setting);
  }});
  await assert.rejects(saveVerifiedCompleteClassDraft({...context,api:f.api}),/Examination Settings changed/);

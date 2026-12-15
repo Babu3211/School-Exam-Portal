@@ -87,7 +87,7 @@ export function planAssessmentSettingsRevision({schoolId,classId,subjectId,examI
  const next=prepareNewSubjectExamSettings({schoolId,classId,subjectId,examId,components});
  const all=inventory(schoolId,records),target='schools/'+schoolId+'/mark_settings/'+next.id;
  const source=all.find(r=>r.path===target);
- if(!source||!sameMarkJson(source.data,expected)||source.data.id!==next.id||source.data.schoolId!==schoolId||source.data.classId!==classId||source.data.subjectId!==subjectId||source.data.examId!==examId||source.data.active!==true)throw Error('Settings changed; reload before editing');
+ if(!source||!sameMarkJson(source.data,expected)||source.data.id!==next.id||source.data.schoolId!==schoolId||source.data.classId!==classId||source.data.subjectId!==subjectId||source.data.active!==true)throw Error('Settings changed; reload before editing');
  // Validate the current schema as well. Never silently convert legacy records.
  const old=prepareNewSubjectExamSettings({...source.data});
  if(!sameMarkJson(old,source.data))throw Error('Legacy settings require separate review');
@@ -95,7 +95,7 @@ export function planAssessmentSettingsRevision({schoolId,classId,subjectId,examI
  for(const r of all){
   if(r.path===target||!settingsDependencies.has(r.collection)||termIndependent(r))continue;
   const d=r.data,n=d.draft??d,term=n.examId??n.term,klass=n.classId??n.class;
-  const exact=n.settingsId===next.id||n.subjectId===subjectId&&term===examId&&klass===classId;
+  const exact=n.settingsId===next.id||n.subjectId===subjectId&&klass===classId;
   if(exact)rows.push({path:r.path,action:immutable.has(r.collection)?'immutable_history_review':'dependent_record_review'});
   else if(n.subjectId===subjectId&&(term===undefined||klass===undefined))rows.push({path:r.path,action:'ambiguous_reference_review'});
   else if(!n.subjectId&&!n.settingsId)rows.push({path:r.path,action:'unclassified_schema_review'});

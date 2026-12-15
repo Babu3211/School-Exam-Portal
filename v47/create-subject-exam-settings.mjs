@@ -1,33 +1,31 @@
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 
-// Create-once exam settings. Never update an existing settings record.
-export function prepareNewSubjectExamSettings({schoolId,classId,subjectId,examId,components}){
+// Create-once common class/subject Settings. Independent of term; never create per-term copies.
+export function prepareNewSubjectExamSettings({schoolId,classId,subjectId,components}){
  validateSchoolId(schoolId);
  if(!['ECD','LKG','UKG',...Array.from({length:12},(_,i)=>String(i+1))].includes(classId))throw new Error('Invalid class');
  if(typeof subjectId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(subjectId))throw new Error('Invalid subject');
  if(!Array.isArray(components)||components.length<1||components.length>6)throw new Error('Require 1–6 mark components');
- if(!['weekly','monthly','1st','2nd','3rd','final'].includes(examId))throw new Error('Invalid examination term');
- const id=classId+'_'+subjectId+'_'+examId;
+ const id=classId+'_'+subjectId;
  if(id.length>128)throw new Error('Settings document ID exceeds 128 characters');
- const normalized=validateConfiguredMarkComponents({schoolId,classId,subjectId,examId,active:true,components},{schoolId,classId,subjectId,examId});
+ const normalized=validateConfiguredMarkComponents({schoolId,classId,subjectId,active:true,components},{schoolId,classId,subjectId});
  if(normalized.length>6)throw new Error('Maximum six configured components per subject');
  if(new Set(normalized.map(c=>c.key)).size!==normalized.length)throw new Error('Duplicate component keys');
- return Object.freeze({id,schoolId,classId,subjectId,examId,active:true,components:normalized});
+ return Object.freeze({id,schoolId,classId,subjectId,active:true,components:normalized});
 }
 export async function createNewSubjectExamSettings({db,api,actor,settings,additionalTerms=[],additionalSubjects=[]}){
  if(actor?.role!=='school_admin'||actor?.active!==true||actor?.schoolId!==settings?.schoolId||!actor.uid)throw new Error('School Admin required');
  if(typeof api?.doc!=='function'||typeof api?.runTransaction!=='function')throw new Error('Firestore create API required');
  const prepared=prepareNewSubjectExamSettings(settings);
  if(settings.id!==prepared.id)throw new Error('Settings document ID mismatch');
- if(!Array.isArray(additionalTerms)||additionalTerms.length>5||new Set([prepared.examId,...additionalTerms]).size!==additionalTerms.length+1)throw Error('Choose distinct examination terms');
- const additional=additionalTerms.map(examId=>prepareNewSubjectExamSettings({...prepared,examId}));
- // At most five subjects in one class and one term. Never combine a
- // multi-subject batch with automatic term expansion.
- if(!Array.isArray(additionalSubjects)||additionalSubjects.length>4||additionalSubjects.length&&additionalTerms.length)throw Error('Choose at most five subjects in one term');
+ if(!Array.isArray(additionalTerms)||additionalTerms.length)throw Error('Common Subject Settings are created once; per-term copies are not supported');
+ if(!Array.isArray(additionalSubjects)||additionalSubjects.length>4)throw Error('Create at most five common subject settings per batch');
+ const additional=[];
+ // At most five common class/subject Settings records per transaction.
  const subjectBatch=additionalSubjects.map(row=>{
   const data=prepareNewSubjectExamSettings(row);
-  if(row.id!==data.id||data.schoolId!==prepared.schoolId||data.classId!==prepared.classId||data.examId!==prepared.examId)throw Error('Batch settings scope mismatch');
+  if(row.id!==data.id||data.schoolId!==prepared.schoolId||data.classId!==prepared.classId)throw Error('Batch settings scope mismatch');
   return data;
  });
  if(new Set([prepared.subjectId,...subjectBatch.map(x=>x.subjectId)]).size!==subjectBatch.length+1)throw Error('Duplicate batch subject');

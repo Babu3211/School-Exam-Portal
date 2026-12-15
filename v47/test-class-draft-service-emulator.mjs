@@ -17,7 +17,7 @@ const env=await initializeTestEnvironment({
  projectId,firestore:{rules,host:'127.0.0.1',port:8187}
 });
 const schoolId='12345678',otherSchool='87654321',uid='admin_'+schoolId,
-      classId='9',subjectId='computer',examId='final',settingsId='9_computer_final';
+      classId='9',subjectId='computer',examId='final',settingsId='9_computer',draftId='9_computer_final';
 const actor={uid,schoolId,role:'school_admin',active:true};
 const settings={id:settingsId,schoolId,classId,subjectId,examId,active:true,
  components:[{key:'internal',name:'Internal',fullMarks:4},
@@ -25,7 +25,7 @@ const settings={id:settingsId,schoolId,classId,subjectId,examId,active:true,
  {key:'term',name:'Term',fullMarks:10}]};
 const ids=Array.from({length:1500},(_,i)=>'s'+String(i+1).padStart(4,'0'));
 const marks=ids.map(studentId=>({studentId,values:{internal:4,practical:36,term:10}}));
-const target=(db,sid=schoolId)=>api.doc(db,'schools',sid,'class_mark_drafts',settingsId);
+const target=(db,sid=schoolId)=>api.doc(db,'schools',sid,'class_mark_drafts',draftId);
 try{
  await env.withSecurityRulesDisabled(async context=>{
   const seedDb=context.firestore();
@@ -108,8 +108,8 @@ try{
  }
  await assertFails(api.getDoc(target(viewer)));
  // Even an exact, immutable copy of a malformed Draft is not valid evidence.
- const invalidReview=api.doc(db,'schools',schoolId,'class_mark_draft_reviews',settingsId,'revisions','r3');
- await assertSucceeds(api.setDoc(invalidReview,{format:'smss-v47-private-class-review-v1',schoolId,draftId:settingsId,draft:invalid,components:settings.components,reviewedBy:uid,reviewedAt:api.serverTimestamp()}));
+ const invalidReview=api.doc(db,'schools',schoolId,'class_mark_draft_reviews',draftId,'revisions','r3');
+ await assertSucceeds(api.setDoc(invalidReview,{format:'smss-v47-private-class-review-v1',schoolId,draftId,draft:invalid,components:settings.components,reviewedBy:uid,reviewedAt:api.serverTimestamp()}));
  await assert.rejects(loadCurrentPrivateClassReview({...context,expectedRevision:3,assertCurrent:()=>{}}),/duplicate|incomplete|exceeds/i);
  const restored=await saveVerifiedCompleteClassDraft({...context,expectedRevision:3});
  assert.equal(restored.revision,4);
@@ -170,7 +170,7 @@ try{
  const teacherSaved=await saveVerifiedTeacherClassDraft({...teacherArgs,api:countedApi});
  assert.equal(directReads,14);assert.equal(transactionReads,7);
  assert.equal(teacherSaved.revision,1);assert.equal(teacherSaved.rosterCount,1500);
- const teacherTarget=api.doc(teacher,'schools',schoolId,'teacher_mark_drafts',teacherUid,'class_drafts',settingsId);
+ const teacherTarget=api.doc(teacher,'schools',schoolId,'teacher_mark_drafts',teacherUid,'class_drafts',draftId);
  assert.equal((await api.getDoc(teacherTarget)).data().entries.length,1500);
  assert.equal(fullScans,0);
  // Simulate a privileged manifest version change between preflight and commit.

@@ -4,7 +4,6 @@ import {marksInputSnapshot,guardMarksFilterChange} from './marks-workspace-leave
 import {mountV46GridWorkspace} from './v46-grid-workspace.mjs';
 import {listNebSubjectReferences,nebReferenceSettings,NEB_REFERENCE_URL} from './neb-upper-secondary-reference.mjs';
 import {orderV46SubjectRows} from './v46-subject-order.mjs';
-import {laterTermSettingsForm} from './later-term-settings-form.mjs';
 import {readElectiveSubjectRoster,electiveReviewNotice,selectSubjectDraftRoster,subjectDraftLoadedContext,refreshSubjectDraftRoster} from './elective-roster-display.mjs';
 import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
 import {parseSettingsComponents,primarySettingsFromAchievementCount} from './settings-component-parser.mjs';
@@ -47,6 +46,8 @@ const $=id=>root.getElementById(id),status=msg=>{if(active())$('message').textCo
 // Route hints only preselect an existing class option. All reads/writes still
 // verify the authenticated school's class, subject and term independently.
 if(!connection){$('schoolClass').value='1';$('term').value='1st';}
+// Settings are common to every term; hide obsolete per-term-copy controls.
+$('additionalSettingsTerms').hidden=true;$('previewLaterTermSettings').hidden=true;
 if(typeof initialClass==='string'&&[...$('schoolClass').options].some(o=>o.value===initialClass))$('schoolClass').value=initialClass;
 let auth,authSdk,api,db,actor,schoolId,epoch=0,busy=false,studentsLoaded=false,subjectsLoaded=false,loadedStudentClass=null,loadedSubjectClass=null;
 let legacySettingsLoaded=false,primaryShortcutLoaded=false,legacyClassPreview=null;
@@ -151,7 +152,7 @@ $('fillPrimarySettings').onclick=()=>{
   primaryShortcutLoaded=true;
   $('primaryAchievementCount').value='';
   syncSettingsEditor();
-  $('settingsCreateResult').textContent='पूर्णाङ्क गणना भयो। विषय, Term र शीर्षक जाँचेर मात्र Create गर्नुहोस्। अझै सुरक्षित भएको छैन।';
+  $('settingsCreateResult').textContent='पूर्णाङ्क गणना भयो। कक्षा, विषय र साझा शीर्षक जाँचेर मात्र Create गर्नुहोस्। अझै सुरक्षित भएको छैन।';
  }catch(e){$('settingsCreateResult').textContent='सिकाइ उपलब्धिको सही धनात्मक पूर्ण सङ्ख्या राख्नुहोस्। (१–५०००)';}
 };
 
@@ -217,7 +218,7 @@ async function loadOptions(collection,element,label,setup=false){if(busy||!actor
   setupSubjectMode=setup;
   const examId=$('term').value;
   const check=()=>{if(request!==optionRequest||attempt!==epoch||schoolClass!==$('schoolClass').value||examId!==$('term').value||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==selectedSchoolId)throw Error('Subject selection changed')};
-  if(!setup){const scope=await readConfiguredSubjectScope({db,api,schoolId:selectedSchoolId,classId:schoolClass,examId,assertCurrent:check,subjects:rows});check();filtered=scope.registeredSubjects;$('subjectScopeNotice').textContent=filtered.length+' विषय Subject Settings बाट पढियो। '+(scope.unconfiguredCount?'पूर्णाङ्क Settings बाँकी: '+scope.unconfiguredSubjects.map(s=>s.name).join(', ')+'. सम्बन्धित विषयको Settings तयार गरेपछि मात्र अङ्क राख्न मिल्छ।':'');}
+  if(!setup){const scope=await readConfiguredSubjectScope({db,api,schoolId:selectedSchoolId,classId:schoolClass,examId,assertCurrent:check,subjects:rows});check();filtered=scope.subjects;$('subjectScopeNotice').textContent=filtered.length+' विषय Subject Settings बाट पढियो। '+(scope.unconfiguredCount?'पूर्णाङ्क Settings बाँकी: '+scope.unconfiguredSubjects.map(s=>s.name).join(', ')+'. सम्बन्धित विषयको Settings तयार गरेपछि मात्र अङ्क राख्न मिल्छ।':'');}
   else $('subjectScopeNotice').textContent=filtered.length+' विषय Subject Settings बाट पढियो। छानिएको विषयको Assessment Settings तयार गर्नुहोस्।';
  }
  if(collection==='subjects'&&['11','12'].includes(schoolClass)&&!filtered.length){
@@ -268,21 +269,18 @@ $('loadLegacySettings').onclick=async()=>{
   if(!Array.isArray(snap.docs)||snap.docs.length>200)throw Error('Legacy settings exceed class group limit');
   const records=snap.docs.map(d=>{if(d.ref?.path!==undefined&&d.ref.path!=='schools/'+selectedSchoolId+'/mark_settings/'+d.id)throw Error('Foreign legacy settings path');return {id:d.id,fields:d.data()}});
   const result=prepareReviewableLegacySettingsEditor({schoolId:selectedSchoolId,classId,subjectId,examId,subjects,records});
-  // Six bounded, server-only canonical ID checks; advisory only, never select terms or authorize writes.
-  const terms=['weekly','monthly','1st','2nd','3rd','final'];
-  const coverage=await Promise.all(terms.map(async term=>{
-   const target=prepareNewSubjectExamSettings({...result.settings,examId:term});
-   const snapshot=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',target.id));check();
-   return {term,exists:snapshot.exists()};
-  }));
+  // One read of the shared class/subject Settings record; no per-term copies.
+  const commonId=classId+'_'+subjectId;
+  const common=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',commonId));check();
+  const coverage=[{term:'All terms',exists:common.exists()}];
   await verify();check();
   if($('newSettingsComponents').value.trim()&&!window.confirm('हाल फाराममा भएका शीर्षक र पूर्णाङ्कलाई पुरानो Settings ले बदल्ने? कुनै अभिलेख Save हुँदैन।')){ $('legacySettingsStatus').textContent='पुरानो Settings लोड रद्द भयो।';return; }
   if(result.equivalentSources===true&&!window.confirm('मूल विषय '+result.sourceSubject+' का सबै प्राथमिकता प्राप्त Settings को शीर्षक र पूर्णाङ्क समान छन्। साझा सेटिङ फाराममा भर्ने? मूल अभिलेख परिवर्तन वा Save हुँदैन।')){ $('legacySettingsStatus').textContent='समान स्रोतको समीक्षा रद्द भयो।';return; }
   $('newSettingsComponents').value=result.settings.components.map(c=>[c.key,c.name,c.fullMarks].join(',')).join('\n');
   legacySettingsLoaded=true;
-  $('legacyTermCoverage').textContent='Existing: '+(coverage.filter(x=>x.exists).map(x=>x.term).join(', ')||'—')+' | Missing: '+(coverage.filter(x=>!x.exists).map(x=>x.term).join(', ')||'—');
+  $('legacyTermCoverage').textContent='Shared Settings for First, Second, Third and Final: '+(coverage[0].exists?'Already exists':'Not yet created');
   for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;
-  $('legacySettingsStatus').textContent='मूल विषय: '+result.sourceSubject+' ('+result.sourceScope+')। पुराना सुरक्षित शीर्षक र पूर्णाङ्क मात्र भरिए। Term र पूर्णाङ्क जाँचेर Create गर्नुहोस्। Final को छुट्टै Theory पूर्णाङ्क स्वतः थपिएको छैन।';
+  $('legacySettingsStatus').textContent='मूल विषय: '+result.sourceSubject+' ('+result.sourceScope+')। पुराना सुरक्षित शीर्षक र पूर्णाङ्क मात्र फाराममा भरिए। साझा Settings सबै Term मा लागू हुन्छ; सिर्जना गर्नुअघि कक्षा, विषय र पूर्णाङ्क जाँच्नुहोस्।';
  }catch(e){if(epoch===attempt&&optionRequest===request)$('legacySettingsStatus').textContent='पुरानो Settings लोड भएन। विषय, कक्षा र पूर्णाङ्क जाँच्नुहोस्। '+neError(e)}
  finally{if(epoch===attempt)lock(false)}
 };
@@ -295,15 +293,14 @@ $('previewLaterTermSettings').onclick=async()=>{
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');
   await verify();
-  const [sub,first,target]=await Promise.all([
+  const [sub,common]=await Promise.all([
    api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'subjects',subjectId)),
-   api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',classId+'_'+subjectId+'_1st')),
-   api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',classId+'_'+subjectId+'_'+examId))
+   api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',classId+'_'+subjectId))
   ]);check();
-  if(!sub.exists()||!first.exists()||target.exists())throw Error('First Term Settings missing or target already exists');
-  const preview=laterTermSettingsForm({schoolId:selectedSchoolId,classId,subject:{...sub.data(),id:subjectId},first:first.data(),examId});
+  if(!sub.exists()||!common.exists())throw Error('Common Subject Settings not found');
+  const preview={settings:{components:common.data().components},theorySuggested:false};
   await verify();check();
-  if(!window.confirm('पहिलो Term का सुरक्षित शीर्षक र पूर्णाङ्कबाट '+examId+' को सम्पादनयोग्य नमुना बनाउने? कुनै Settings वा अङ्क सुरक्षित हुँदैन।'))return;
+  if(!window.confirm('यही साझा Subject Settings सबै Term मा लागू हुन्छ। फाराममा ल्याउने? कुनै Settings वा अङ्क सुरक्षित हुँदैन।'))return;
   clearLegacySettingsEditor();
   $('newSettingsComponents').value=preview.settings.components.map(c=>[c.key,c.name,c.fullMarks].join(',')).join('\n');
   for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;
@@ -320,11 +317,10 @@ $('createExamSettings').onclick=async()=>{
  try{
   const components=parseSettingsComponents($('newSettingsComponents').value);
   settings=prepareNewSubjectExamSettings({schoolId:selectedSchoolId,classId,subjectId,examId,components});
-  additionalTerms=[...$('additionalSettingsTerms').querySelectorAll('input:checked')].map(option=>option.value).filter(term=>term!==examId);
-  for(const term of additionalTerms)prepareNewSubjectExamSettings({...settings,examId:term});
+  additionalTerms=[];
   const summary=settings.components.map(c=>c.name+' / '+c.fullMarks).join('\n');
   const subjectLabel=$('subjectId').selectedOptions[0]?.textContent||subjectId;
-  if(!confirmSaveReview('विद्यालय '+selectedSchoolId+' / कक्षा '+classId+' / विषय '+subjectLabel+' / Term '+[examId,...additionalTerms].join(', ')+' मा एउटै Settings सिर्जना गर्ने?\n'+summary+'\nपहिल्यै कुनै Settings छ भने सबै काम रोकिन्छ।'))return;
+  if(!confirmSaveReview('विद्यालय '+selectedSchoolId+' / कक्षा '+classId+' / विषय '+subjectLabel+' / First, Second, Third र Final सबैका लागि एउटै साझा Settings सिर्जना गर्ने?\n'+summary+'\nपहिल्यै कुनै Settings छ भने सबै काम रोकिन्छ।'))return;
  }catch(error){output.textContent='सेटिङ अमान्य: '+neError(error);return}
  lock(true);
  try{
@@ -337,7 +333,7 @@ $('createExamSettings').onclick=async()=>{
   await revalidate();
   if(!selectedSubject.exists()||selectedSubject.data().schoolId!==selectedSchoolId||selectedSubject.data().class!==classId||selectedSubject.data().active!==true)throw new Error('Selected subject is no longer active in this class');
   const result=additionalTerms.length?await createNewSubjectExamSettings({db,api,actor,settings,additionalTerms}):await createNewSubjectExamSettings({db,api,actor,settings});
-  if(attempt===epoch){clearSettingsAudit();invalidateClassMarks();clearLegacyClass();$('legacyTermCoverage').textContent='';for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;output.textContent='Settings created. '+result.createdCount+' Term का सेटिङ सिर्जना भए। कक्षाको अङ्क पुनः लोड गर्नुहोस्।';window.alert('Saved successfully.');}
+  if(attempt===epoch){clearSettingsAudit();invalidateClassMarks();clearLegacyClass();$('legacyTermCoverage').textContent='';for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;output.textContent='एउटै साझा Subject Settings सिर्जना भयो। First, Second, Third र Final सबैले यही प्रयोग गर्नेछन्। कक्षाको अङ्क पुनः लोड गर्नुहोस्।';window.alert('Saved successfully.');}
  }catch(error){if(attempt===epoch)output.textContent='सेटिङ सिर्जना भएन: '+neError(error)}
  finally{if(attempt===epoch)lock(false)}
 };
@@ -353,35 +349,33 @@ async function readLegacyClassPreview(){
  const collection=api.collection(db,'schools',selectedSchoolId,'mark_settings');
  const [legacy,canonical]=await Promise.all([
   api.getDocsFromServer(api.query(collection,api.where('classGroup','==',group),api.limit(201))),
-  api.getDocsFromServer(api.query(collection,api.where('classId','==',classId),api.where('examId','==',examId),api.limit(201)))
+  api.getDocsFromServer(api.query(collection,api.where('classId','==',classId),api.limit(201)))
  ]);check();
  const unpack=snap=>{
   if(!Array.isArray(snap.docs)||snap.docs.length>200)throw Error('Incomplete settings inventory');
   return snap.docs.map(d=>{const fields=d.data();if(fields.schoolId!==selectedSchoolId||d.ref?.path!==undefined&&d.ref.path!=='schools/'+selectedSchoolId+'/mark_settings/'+d.id)throw Error('Foreign settings record');return {id:d.id,fields}});
  };
  const records=unpack(legacy),existing=unpack(canonical);
- const later=['2nd','3rd','final'].includes(examId);
- const firstRecords=later?unpack(await api.getDocsFromServer(api.query(collection,api.where('classId','==',classId),api.where('examId','==','1st'),api.limit(201)))):[];
  check();
  const rows=[];
  for(const subject of subjects.filter(x=>x.active===true)){
   check();const row={subjectId:subject.id,subject:subject.name,status:'Review required',source:'',settings:null};
-  if(existing.some(r=>r.fields.subjectId===subject.id||r.id===classId+'_'+subject.id+'_'+examId)){row.status='Existing — protected';rows.push(row);continue}
-  let candidate;
-  if(later){
-   try{
-    const matches=firstRecords.filter(r=>r.fields.subjectId===subject.id||r.id===classId+'_'+subject.id+'_1st');
-    if(matches.length!==1||matches[0].id!==classId+'_'+subject.id+'_1st')throw Error('Missing or ambiguous First Term Settings');
-    const first=matches[0];
-    const preview=laterTermSettingsForm({schoolId:selectedSchoolId,classId,subject:{...subject,schoolId:selectedSchoolId,class:classId},first:first.fields,examId});
-    const target=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',preview.settings.id));check();
-    if(target.exists()){row.status='Existing — protected';rows.push(row);continue}
-    rows.push({...row,status:'Ready',source:'Saved First Term — review '+examId+(preview.theorySuggested?' (Final Theory reference suggestion; confirm full marks)':''),sourceId:first.id,sourceIds:[first.id],settings:preview.settings});
-   }catch(error){
-    check();row.source='पहिलो Term को Settings वा ढाँचा मिलेन। विषयगत फाराममा आफैँ जाँचेर पूर्णाङ्क राख्नुहोस्।';rows.push(row);
+  const canonicalId=classId+'_'+subject.id;
+  const common=existing.find(r=>r.id===canonicalId);
+  if(common){row.status='Existing — protected';row.source='Shared Settings already exists for every term';rows.push(row);continue}
+  const oldTermSettings=existing.filter(r=>r.fields.subjectId===subject.id&&r.fields.active===true&&['weekly','monthly','1st','2nd','3rd','final'].includes(r.fields.examId));
+  if(oldTermSettings.length){
+   const signatures=new Set(oldTermSettings.map(r=>JSON.stringify(r.fields.components??null)));
+   if(signatures.size!==1||!Array.isArray(oldTermSettings[0].fields.components)){
+    row.status='Conflict — manual review';row.source='पुराना Term अनुसारको पूर्णाङ्क फरक छन्। साझा Settings बनाउनुअघि Admin ले एउटै प्रमाणित पूर्णाङ्क तय गर्नुपर्छ।';rows.push(row);continue;
    }
+   try{
+    const settings=prepareNewSubjectExamSettings({schoolId:selectedSchoolId,classId,subjectId:subject.id,components:oldTermSettings[0].fields.components});
+    rows.push({...row,status:'Ready',source:'पुराना Term Settings सबैमा समान — साझा Settings मा एकीकृत गर्न समीक्षा गर्नुहोस्',sourceIds:oldTermSettings.map(r=>r.id),settings});
+   }catch(error){row.status='Conflict — manual review';row.source='पुरानो Settings साझा ढाँचामा मिलेन: '+neError(error);rows.push(row)}
    continue;
   }
+  let candidate;
   const input={schoolId:selectedSchoolId,classId,subjectId:subject.id,examId,subjects,records};
   try{candidate=prepareReviewableLegacySettingsEditor(input)}catch(error){
    const detail=explainLegacySettingsReview(input,error);
@@ -442,7 +436,7 @@ $('createLegacyClass').onclick=async()=>{
 
 
 function invalidateClassMarks(){$('prefillAdminLegacy').disabled=true;$('adminLegacyStatus').textContent='';$('serverReviewMarks').disabled=true;$('serverPublicationStatus').textContent='';$('privateClassReview').disabled=true;$('privateClassReviewStatus').textContent='';$('saveClassDraft').disabled=true;$('classDraftStatus').textContent='';classDraftRevision=null;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject for review');$('importClassExcelFile').value='';$('importClassExcelFile').disabled=true;$('importClassExcel').disabled=true;$('downloadClassTemplateExcel').disabled=true;$('reviewFile').value='';$('reviewFile').disabled=true;$('verifyClassReview').disabled=true;$('reviewVerifyResult').textContent='';reviewPackage=null;$('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;rosterRequest++;classMarkRoster=[];classMarkContext=null;classMarkSettings=null;$('classMarkRows').replaceChildren();$('classMarkHeader').replaceChildren();$('classMarkCount').textContent='';$('draftCheckResult').textContent='';$('inspectClassMarks').disabled=true;$('saveClassMarks').disabled=true}
-$('term').onchange=()=>{clearSettingsAudit();invalidateClassMarks();$('primaryAchievementCount').value='';if(!setupSubjectMode){optionRequest++;subjectsLoaded=false;loadedSubjectClass=null;$('subjectId').replaceChildren();$('subjectScopeNotice').textContent='नयाँ Term का configured subjects लोड गर्नुहोस्।';}clearSubjectSettingsEditor();lock(false)};
+$('term').onchange=()=>{clearSettingsAudit();invalidateClassMarks();if(!setupSubjectMode){optionRequest++;subjectsLoaded=false;loadedSubjectClass=null;$('subjectId').replaceChildren();$('subjectScopeNotice').textContent='नयाँ Term का configured subjects लोड गर्नुहोस्।';}lock(false)};
 $('subjectId').onchange=()=>{optionRequest++;invalidateClassMarks();clearSubjectSettingsEditor();lock(false)};
 $('loadClassMarks').onclick=async()=>{
  if(busy||actor?.role!=='school_admin'||!subjectsLoaded||loadedSubjectClass!==$('schoolClass').value||!$('subjectId').value){status('पहिले सक्रिय कक्षाका विषय लोड गर्नुहोस्।');return}

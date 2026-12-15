@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 const base={schoolId:'12345',subjectId:'computer',examId:'final',classId:'9',expectedStudentIds:['a','b']};
-const settings={schoolId:'12345',subjectId:'computer',examId:'final',classId:'9',active:true,components:[{key:'participation',name:'Participation',fullMarks:7},{key:'practical',name:'Practical',fullMarks:63},{key:'term',name:'Term',fullMarks:30}]};
+const settings={schoolId:'12345',subjectId:'computer',classId:'9',active:true,components:[{key:'participation',name:'Participation',fullMarks:7},{key:'practical',name:'Practical',fullMarks:63},{key:'term',name:'Term',fullMarks:30}]};
 const result=inspectConfiguredClassMarks({...base,settings,drafts:[{studentId:'a',values:{participation:7,practical:63,term:30}},{studentId:'b',values:{participation:0,practical:0,term:0}}]});
 assert.equal(result.complete,true);assert.equal(result.ready[0].totalObtained,100);
 assert.deepEqual(result.ready[0].values,{participation:7,practical:63,term:30});
@@ -40,7 +40,7 @@ for(const values of [[],null,{unexpected:''}]){
 console.log('V47 dynamic subject examination settings marks tests passed');
 
 // Missing or malformed context must never be accepted even when settings share the same missing value.
-for(const key of ['schoolId','subjectId','examId','classId']){
+for(const key of ['schoolId','subjectId','classId']){
  for(const value of [undefined,null,'','../other','bad/id']){
   const badSettings={...settings,[key]:value};
   assert.throws(()=>inspectConfiguredClassMarks({...base,[key]:value,settings:badSettings,drafts:[]}),/Verified subject examination settings required/);

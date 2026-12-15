@@ -9,13 +9,13 @@ import {integratedCandidateRules} from '../experiments/spark-reviewed-class-save
 export const project='smss-exam-portal-v47',root='projects/'+project;
 export const release=root+'/releases/cloud.firestore';
 export const prior=root+'/rulesets/db1e01ee-c65a-4a91-9157-5e98e10e98c2';
-export const baselineBlob='f0b324aedbdd72a1217d55dad3ff1802ed0e1d32';
-export const candidateBlob='7233b17c6848e1623597db554a811f472835df99';
+export const baselineBlob='f1fa9676bb846a2c1ed458e0c10851b95681551f';
+export const candidateBlob='3cdbc58abac19dfd8852a423c4607751c9dc376a';
 const indexesBlob='1215325722c720586d685b6f1b3197e2d7159a4d';
 export const blob=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
 const valid=n=>typeof n==='string'&&n.startsWith(root+'/rulesets/')&&/^[A-Za-z0-9_-]+$/.test(n.slice((root+'/rulesets/').length));
 export function reviewedSources(){
- const baseline=readFileSync(new URL('./reviewed-save-prior-firestore.rules',import.meta.url),'utf8'),candidate=integratedCandidateRules();
+ const baseline=readFileSync(new URL('./reviewed-save-common-settings-baseline.rules',import.meta.url),'utf8'),candidate=integratedCandidateRules();
  if(blob(baseline)!==baselineBlob||blob(candidate)!==candidateBlob||blob(readFileSync(new URL('../firestore.indexes.json',import.meta.url),'utf8'))!==indexesBlob)throw Error('Exact reviewed source or indexes changed');
  return candidate;
 }
