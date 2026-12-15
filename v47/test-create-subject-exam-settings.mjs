@@ -5,6 +5,10 @@ const settings=prepareNewSubjectExamSettings({schoolId:'12345',classId:'9',subje
 assert.equal(settings.id,'9_computer_final');
 for(const term of ['weekly','monthly','1st','2nd','3rd','final'])assert.equal(prepareNewSubjectExamSettings({...settings,examId:term}).examId,term);
 assert.equal(settings.components[0].fullMarks,63);
+const customSettings=prepareNewSubjectExamSettings({...settings,examId:'custom_mid-term'});
+assert.equal(customSettings.id,'9_computer_custom_mid-term');
+assert.equal(customSettings.examId,'custom_mid-term');
+
 assert.throws(()=>prepareNewSubjectExamSettings({...settings,components:[]}),/1–6/);
 assert.throws(()=>prepareNewSubjectExamSettings({...settings,components:Array.from({length:7},(_,i)=>({key:'c'+i,name:'Component '+i,fullMarks:10}))}),/1–6/);
 assert.throws(()=>prepareNewSubjectExamSettings({...settings,subjectId:'a'.repeat(128)}),/128 characters/);
