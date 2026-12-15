@@ -3,7 +3,7 @@ import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs
 import {prepareCompleteClassDraft} from './complete-class-draft-document.mjs';
 const schoolId='300160003',classId='9',subjectId='computer',examId='final';
 const actor={uid:'adminA',schoolId,role:'school_admin',active:true};
-const settings={settingsId:'9_computer_final',schoolId,classId,subjectId,examId,active:true,components:[
+const settings={settingsId:'9_computer',schoolId,classId,subjectId,examId,active:true,components:[
  {key:'internal',name:'Internal',fullMarks:4},
  {key:'practical',name:'Practical',fullMarks:36},
  {key:'term',name:'Term',fullMarks:10}
