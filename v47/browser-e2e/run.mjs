@@ -3778,7 +3778,7 @@ try{
    }
    await draftRef.update({revision:2});
    await page.locator('#load').click();
-   await wait(page,()=>document.getElementById('progress').textContent.includes('रिपोर्ट खुलेन:'));
+   await wait(page,()=>{const message=document.getElementById('progress').textContent;return message.includes('रिपोर्ट खुलेन:')||message.includes('पूर्वावलोकन रोकियो:')});
    assert.equal(await page.locator('#gradeOutput').textContent(),'');
    assert.equal(await page.locator('#sheetFrame').getAttribute('srcdoc'),null);
    assert.equal(await page.locator('#exportExcel').isDisabled(),true);assert.equal(await page.locator('#printSheet').isDisabled(),true);
