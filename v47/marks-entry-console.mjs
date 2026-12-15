@@ -47,6 +47,8 @@ const $=id=>root.getElementById(id),status=msg=>{if(active())$('message').textCo
 // Route hints only preselect an existing class option. All reads/writes still
 // verify the authenticated school's class, subject and term independently.
 if(!connection){$('schoolClass').value='1';$('term').value='1st';}
+// Settings are common to every term; hide obsolete per-term-copy controls.
+$('additionalSettingsTerms').hidden=true;$('previewLaterTermSettings').hidden=true;
 if(typeof initialClass==='string'&&[...$('schoolClass').options].some(o=>o.value===initialClass))$('schoolClass').value=initialClass;
 let auth,authSdk,api,db,actor,schoolId,epoch=0,busy=false,studentsLoaded=false,subjectsLoaded=false,loadedStudentClass=null,loadedSubjectClass=null;
 let legacySettingsLoaded=false,primaryShortcutLoaded=false,legacyClassPreview=null;
@@ -268,19 +270,16 @@ $('loadLegacySettings').onclick=async()=>{
   if(!Array.isArray(snap.docs)||snap.docs.length>200)throw Error('Legacy settings exceed class group limit');
   const records=snap.docs.map(d=>{if(d.ref?.path!==undefined&&d.ref.path!=='schools/'+selectedSchoolId+'/mark_settings/'+d.id)throw Error('Foreign legacy settings path');return {id:d.id,fields:d.data()}});
   const result=prepareReviewableLegacySettingsEditor({schoolId:selectedSchoolId,classId,subjectId,examId,subjects,records});
-  // Six bounded, server-only canonical ID checks; advisory only, never select terms or authorize writes.
-  const terms=['weekly','monthly','1st','2nd','3rd','final'];
-  const coverage=await Promise.all(terms.map(async term=>{
-   const target=prepareNewSubjectExamSettings({...result.settings,examId:term});
-   const snapshot=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',target.id));check();
-   return {term,exists:snapshot.exists()};
-  }));
+  // One read of the shared class/subject Settings record; no per-term copies.
+  const commonId=classId+'_'+subjectId;
+  const common=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',commonId));check();
+  const coverage=[{term:'All terms',exists:common.exists()}];
   await verify();check();
   if($('newSettingsComponents').value.trim()&&!window.confirm('हाल फाराममा भएका शीर्षक र पूर्णाङ्कलाई पुरानो Settings ले बदल्ने? कुनै अभिलेख Save हुँदैन।')){ $('legacySettingsStatus').textContent='पुरानो Settings लोड रद्द भयो।';return; }
   if(result.equivalentSources===true&&!window.confirm('मूल विषय '+result.sourceSubject+' का सबै प्राथमिकता प्राप्त Settings को शीर्षक र पूर्णाङ्क समान छन्। साझा सेटिङ फाराममा भर्ने? मूल अभिलेख परिवर्तन वा Save हुँदैन।')){ $('legacySettingsStatus').textContent='समान स्रोतको समीक्षा रद्द भयो।';return; }
   $('newSettingsComponents').value=result.settings.components.map(c=>[c.key,c.name,c.fullMarks].join(',')).join('\n');
   legacySettingsLoaded=true;
-  $('legacyTermCoverage').textContent='Existing: '+(coverage.filter(x=>x.exists).map(x=>x.term).join(', ')||'—')+' | Missing: '+(coverage.filter(x=>!x.exists).map(x=>x.term).join(', ')||'—');
+  $('legacyTermCoverage').textContent='Shared Settings for First, Second, Third and Final: '+(coverage[0].exists?'Already exists':'Not yet created');
   for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;
   $('legacySettingsStatus').textContent='मूल विषय: '+result.sourceSubject+' ('+result.sourceScope+')। पुराना सुरक्षित शीर्षक र पूर्णाङ्क मात्र भरिए। Term र पूर्णाङ्क जाँचेर Create गर्नुहोस्। Final को छुट्टै Theory पूर्णाङ्क स्वतः थपिएको छैन।';
  }catch(e){if(epoch===attempt&&optionRequest===request)$('legacySettingsStatus').textContent='पुरानो Settings लोड भएन। विषय, कक्षा र पूर्णाङ्क जाँच्नुहोस्। '+neError(e)}
@@ -295,15 +294,14 @@ $('previewLaterTermSettings').onclick=async()=>{
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');
   await verify();
-  const [sub,first,target]=await Promise.all([
+  const [sub,common]=await Promise.all([
    api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'subjects',subjectId)),
-   api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',classId+'_'+subjectId+'_1st')),
-   api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',classId+'_'+subjectId+'_'+examId))
+   api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',classId+'_'+subjectId))
   ]);check();
-  if(!sub.exists()||!first.exists()||target.exists())throw Error('First Term Settings missing or target already exists');
-  const preview=laterTermSettingsForm({schoolId:selectedSchoolId,classId,subject:{...sub.data(),id:subjectId},first:first.data(),examId});
+  if(!sub.exists()||!common.exists())throw Error('Common Subject Settings not found');
+  const preview={settings:{components:common.data().components},theorySuggested:false};
   await verify();check();
-  if(!window.confirm('पहिलो Term का सुरक्षित शीर्षक र पूर्णाङ्कबाट '+examId+' को सम्पादनयोग्य नमुना बनाउने? कुनै Settings वा अङ्क सुरक्षित हुँदैन।'))return;
+  if(!window.confirm('यही साझा Subject Settings सबै Term मा लागू हुन्छ। फाराममा ल्याउने? कुनै Settings वा अङ्क सुरक्षित हुँदैन।'))return;
   clearLegacySettingsEditor();
   $('newSettingsComponents').value=preview.settings.components.map(c=>[c.key,c.name,c.fullMarks].join(',')).join('\n');
   for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;
@@ -320,11 +318,10 @@ $('createExamSettings').onclick=async()=>{
  try{
   const components=parseSettingsComponents($('newSettingsComponents').value);
   settings=prepareNewSubjectExamSettings({schoolId:selectedSchoolId,classId,subjectId,examId,components});
-  additionalTerms=[...$('additionalSettingsTerms').querySelectorAll('input:checked')].map(option=>option.value).filter(term=>term!==examId);
-  for(const term of additionalTerms)prepareNewSubjectExamSettings({...settings,examId:term});
+  additionalTerms=[];
   const summary=settings.components.map(c=>c.name+' / '+c.fullMarks).join('\n');
   const subjectLabel=$('subjectId').selectedOptions[0]?.textContent||subjectId;
-  if(!confirmSaveReview('विद्यालय '+selectedSchoolId+' / कक्षा '+classId+' / विषय '+subjectLabel+' / Term '+[examId,...additionalTerms].join(', ')+' मा एउटै Settings सिर्जना गर्ने?\n'+summary+'\nपहिल्यै कुनै Settings छ भने सबै काम रोकिन्छ।'))return;
+  if(!confirmSaveReview('विद्यालय '+selectedSchoolId+' / कक्षा '+classId+' / विषय '+subjectLabel+' / First, Second, Third र Final सबैका लागि एउटै साझा Settings सिर्जना गर्ने?\n'+summary+'\nपहिल्यै कुनै Settings छ भने सबै काम रोकिन्छ।'))return;
  }catch(error){output.textContent='सेटिङ अमान्य: '+neError(error);return}
  lock(true);
  try{
@@ -337,7 +334,7 @@ $('createExamSettings').onclick=async()=>{
   await revalidate();
   if(!selectedSubject.exists()||selectedSubject.data().schoolId!==selectedSchoolId||selectedSubject.data().class!==classId||selectedSubject.data().active!==true)throw new Error('Selected subject is no longer active in this class');
   const result=additionalTerms.length?await createNewSubjectExamSettings({db,api,actor,settings,additionalTerms}):await createNewSubjectExamSettings({db,api,actor,settings});
-  if(attempt===epoch){clearSettingsAudit();invalidateClassMarks();clearLegacyClass();$('legacyTermCoverage').textContent='';for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;output.textContent='Settings created. '+result.createdCount+' Term का सेटिङ सिर्जना भए। कक्षाको अङ्क पुनः लोड गर्नुहोस्।';window.alert('Saved successfully.');}
+  if(attempt===epoch){clearSettingsAudit();invalidateClassMarks();clearLegacyClass();$('legacyTermCoverage').textContent='';for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;output.textContent='एउटै साझा Subject Settings सिर्जना भयो। First, Second, Third र Final सबैले यही प्रयोग गर्नेछन्। कक्षाको अङ्क पुनः लोड गर्नुहोस्।';window.alert('Saved successfully.');}
  }catch(error){if(attempt===epoch)output.textContent='सेटिङ सिर्जना भएन: '+neError(error)}
  finally{if(attempt===epoch)lock(false)}
 };
@@ -353,20 +350,20 @@ async function readLegacyClassPreview(){
  const collection=api.collection(db,'schools',selectedSchoolId,'mark_settings');
  const [legacy,canonical]=await Promise.all([
   api.getDocsFromServer(api.query(collection,api.where('classGroup','==',group),api.limit(201))),
-  api.getDocsFromServer(api.query(collection,api.where('classId','==',classId),api.where('examId','==',examId),api.limit(201)))
+  api.getDocsFromServer(api.query(collection,api.where('classId','==',classId),api.limit(201)))
  ]);check();
  const unpack=snap=>{
   if(!Array.isArray(snap.docs)||snap.docs.length>200)throw Error('Incomplete settings inventory');
   return snap.docs.map(d=>{const fields=d.data();if(fields.schoolId!==selectedSchoolId||d.ref?.path!==undefined&&d.ref.path!=='schools/'+selectedSchoolId+'/mark_settings/'+d.id)throw Error('Foreign settings record');return {id:d.id,fields}});
  };
  const records=unpack(legacy),existing=unpack(canonical);
- const later=['2nd','3rd','final'].includes(examId);
- const firstRecords=later?unpack(await api.getDocsFromServer(api.query(collection,api.where('classId','==',classId),api.where('examId','==','1st'),api.limit(201)))):[];
+ const later=false;
+ const firstRecords=[];
  check();
  const rows=[];
  for(const subject of subjects.filter(x=>x.active===true)){
   check();const row={subjectId:subject.id,subject:subject.name,status:'Review required',source:'',settings:null};
-  if(existing.some(r=>r.fields.subjectId===subject.id||r.id===classId+'_'+subject.id+'_'+examId)){row.status='Existing — protected';rows.push(row);continue}
+  if(existing.some(r=>r.fields.subjectId===subject.id||r.id===classId+'_'+subject.id)){row.status='Existing — protected';rows.push(row);continue}
   let candidate;
   if(later){
    try{
