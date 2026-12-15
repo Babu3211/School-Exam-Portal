@@ -4,11 +4,11 @@ import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testin
 import * as api from 'firebase/firestore';
 import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';
 import {saveReviewedClass,readReviewedClass} from './class-save.mjs';
-const projectId='demo-v47-spark-reviewed-class-save',schoolId='44331122',classId='9',subjectId='math',examId='1st',id='9_math_1st';
+const projectId='demo-v47-spark-reviewed-class-save',schoolId='44331122',classId='9',subjectId='math',examId='1st',draftId='9_math_1st',settingsId='9_math';
 const env=await initializeTestEnvironment({projectId,firestore:{rules:readFileSync(new URL('./firestore.rules',import.meta.url),'utf8'),host:'127.0.0.1',port:8189}});
 const path=(db,...p)=>api.doc(db,'schools',schoolId,...p);
 const actor={uid:'admin',role:'school_admin',active:true,schoolId};
-const scope={schoolId,classId,subjectId,examId},settings={...scope,id,active:true,components:[{key:'th',name:'Theory',fullMarks:75},{key:'pr',name:'Practical',fullMarks:25}]};
+const scope={schoolId,classId,subjectId,examId},settings={schoolId,classId,subjectId,id:settingsId,active:true,components:[{key:'th',name:'Theory',fullMarks:75},{key:'pr',name:'Practical',fullMarks:25}]};
 const ids=Array.from({length:150},(_,i)=>'student_'+String(i).padStart(3,'0'));
 const drafts=ids.map((studentId,i)=>i===2?{studentId,isAbsent:true}:{studentId,values:{th:i%76,pr:i%26}});
 let stored;
@@ -18,15 +18,15 @@ try{
   await set([],{id:schoolId,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true});
   for(const [uid,role] of [['admin','school_admin'],['teacher','teacher'],['viewer','viewer']])await set(['members',uid],{uid,role,active:true,schoolId});
   await set(['class_roster_manifests',classId],{schoolId,classId,version:1,ids});
-  await set(['mark_settings',id],settings);
-  stored={...prepareCompleteClassDraft({...scope,actor,settings:{...settings,settingsId:id},expectedStudentIds:ids,drafts}).data,updatedAt:api.Timestamp.fromMillis(1000)};
-  await set(['class_mark_drafts',id],stored);
-  await set(['class_mark_draft_reviews',id,'revisions','r1'],{format:'smss-v47-private-class-review-v1',schoolId,draftId:id,draft:stored,components:settings.components,reviewedBy:'admin',reviewedAt:api.Timestamp.fromMillis(2000)});
+  await set(['mark_settings',settingsId],settings);
+  stored={...prepareCompleteClassDraft({...scope,actor,settings:{...settings,settingsId},expectedStudentIds:ids,drafts}).data,updatedAt:api.Timestamp.fromMillis(1000)};
+  await set(['class_mark_drafts',draftId],stored);
+  await set(['class_mark_draft_reviews',draftId,'revisions','r1'],{format:'smss-v47-private-class-review-v1',schoolId,draftId:id,draft:stored,components:settings.components,reviewedBy:'admin',reviewedAt:api.Timestamp.fromMillis(2000)});
  });
  const args={...scope,api,db:env.authenticatedContext('admin').firestore(),actor,auth:{currentUser:{uid:'admin'}}};
  const patchSchool=async data=>env.withSecurityRulesDisabled(c=>api.updateDoc(path(c.firestore()),data));
- for(const invalid of [{classId:'11'},{examId:'3rd'}]){
-  await assert.rejects(saveReviewedClass({...args,...invalid,expectedDraftRevision:1}),/three terms only/);
+ for(const invalid of [{classId:'11'},{examId:'weekly'}]){
+  await assert.rejects(saveReviewedClass({...args,...invalid,expectedDraftRevision:1}),/all four terms/);
   await assert.rejects(readReviewedClass({...args,...invalid}),/three terms only/);
  }
  await patchSchool({sparkReviewedClassSavesEnabled:false});
@@ -47,7 +47,7 @@ try{
  await assert.rejects(readReviewedClass(args),/not enabled/);
  await patchSchool({rosterManifestMode:'ready'});
  await assert.rejects(saveReviewedClass({...args,expectedDraftRevision:1}),/changed/);
- const raw=(await api.getDoc(path(args.db,'spark_reviewed_class_saves',id))).data();
+ const raw=(await api.getDoc(path(args.db,'spark_reviewed_class_saves',draftId))).data();
  await assertFails(api.setDoc(path(args.db,'spark_reviewed_class_saves',id),{...raw,saveRevision:2,savedAt:api.serverTimestamp(),draft:{...stored,entries:stored.entries.slice(1)}}));
  await assertFails(api.setDoc(path(args.db,'marks','forbidden'),{schoolId}));
  await assertFails(api.getDoc(path(env.authenticatedContext('foreign').firestore(),'spark_reviewed_class_saves',id)));
