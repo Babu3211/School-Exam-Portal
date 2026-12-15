@@ -19,7 +19,7 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
  const pinned=loadedContext===null?null:structuredClone(loadedContext);
  if(loadedContext!==null&&(!pinned||typeof pinned!=='object'||!Number.isSafeInteger(pinned.rosterVersion)||pinned.rosterVersion<1||!Array.isArray(pinned.components)))throw Error('Invalid loaded roster or settings context');
  check();
- const ref=(...p)=>api.doc(db,'schools',schoolId,...p),id=completeClassDraftId({classId,subjectId,examId});
+ const ref=(...p)=>api.doc(db,'schools',schoolId,...p),id=completeClassDraftId({classId,subjectId,examId}),settingsId=classId+'_'+subjectId;
  const schoolRef=ref();
  // A pinned caller must NEVER fall back to legacy. The transaction checks
  // the authoritative registry, role and all other dependencies before write.
@@ -41,7 +41,7 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
  const uid=actor.uid,role=actor.role,teacher=role==='teacher';
  const target=teacher?ref('teacher_mark_drafts',uid,'class_drafts',id):ref('class_mark_drafts',id);
  const rosterRef=ref('class_roster_manifests',classId);
- const refs=[schoolRef,ref('members',uid),ref('subjects',subjectId),ref('mark_settings',id),rosterRef,target];
+ const refs=[schoolRef,ref('members',uid),ref('subjects',subjectId),ref('mark_settings',settingsId),rosterRef,target];
  if(teacher)refs.push(ref('teacher_assignments',schoolId+':'+uid+':'+classId+':'+subjectId));
  const validate=snaps=>{
   check();
@@ -50,8 +50,8 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   if(!school.exists()||s?.id!==schoolId||s.active!==true||s.rosterManifestMode!=='ready'||(s.academicWriteFrozen!==undefined&&s.academicWriteFrozen!==false)||!member.exists()||m?.uid!==uid||m.schoolId!==schoolId||m.role!==role||m.active!==true)throw Error('School membership or roster mode changed');
   if(!subject.exists()||sub?.schoolId!==schoolId||sub.class!==classId||sub.active!==true||teacher&&(typeof sub.name!=='string'||!sub.name.trim()))throw Error('Active class subject missing or changed');
   if(teacher&&(!assignment.exists()||d?.schoolId!==schoolId||d.uid!==uid||d.classId!==classId||d.subjectId!==subjectId||d.active!==true))throw Error('Teacher subject assignment revoked or mismatched');
-  if(!setting.exists()||c?.id!==id)throw Error('Verified Examination Settings missing');
-  const settings={...c,settingsId:id};
+  if(!setting.exists()||c?.id!==settingsId)throw Error('Verified common Subject Settings missing');
+  const settings={...c,settingsId};
   validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
   if((['11','12'].includes(classId)||['9','10'].includes(classId)&&electiveSlotForSubject(sub.name))&&!elective)throw Object.assign(Error('Elective Draft requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
   return {roster:compactDraftRoster(manifest,schoolId,classId),settings,prior};
