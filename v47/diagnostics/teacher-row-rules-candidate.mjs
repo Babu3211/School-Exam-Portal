@@ -25,7 +25,7 @@ export function teacherRowRulesCandidate(){
       let s=get(/databases/$(database)/documents/schools/$(sid)).data;
       return s.id==sid && s.active==true && s.rosterManifestMode=='ready'
        && s.sparkReviewedClassSavesEnabled==true && s.sparkAssignedTeacherInternalSaveEnabled==true
-       && s.academicWriteFrozen==false;
+       && s.get('academicWriteFrozen',false)==false;
      }
      function component(v,c){return c.key in v && v[c.key] is number && v[c.key]>=0 && v[c.key]<=c.fullMarks;}
      function val(v,cs,i){return cs.size()>i?v[cs[i].key]:0;}
