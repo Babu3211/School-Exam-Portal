@@ -214,7 +214,7 @@ function showSheet(){
    if(sheetSeq!==seq||!report||sheetKey()!==selection)return;
    frame.dataset.loadedStudent=studentId;frame.dataset.loadedSelection=selection;
    if(simpleSheet){const paper=frame.contentDocument?.querySelector('.terminal-pair,.sheet');if(paper)frame.style.height=Math.max(300,Math.min(2200,Math.ceil(paper.getBoundingClientRect().height)+16))+'px';}
-   $('printSheet').disabled=report.individualOnly===true||report.nebPrivateGradePreview===true;
+   $('printSheet').disabled=(report.individualOnly===true&&!simpleSheet)||report.nebPrivateGradePreview===true;
    if(jpegButton)jpegButton.disabled=$('printSheet').disabled||!gradeSheetJpegSupported(frame.contentDocument,!!selectedPair());
    if($('nebPrivatePrint'))$('nebPrivatePrint').disabled=!(report.nebPrivateGradePreview===true&&doc.privatePrintAllowed===true&&!selectedPair());
    $('sheetStatus').textContent=simpleSheet?'':'पूर्वावलोकन मात्र — आधिकारिक प्रयोगका लागि मान्य छैन।';
@@ -458,7 +458,7 @@ $('load').onclick=async()=>{
  if(retryPrevious&&active()&&actor===member&&$('schoolClass').value===klass&&$('term').value===term&&$('reportSource').value==='legacy')return $('load').onclick();
 };
 if(jpegButton)jpegButton.onclick=async()=>{
- if(!active()||jpegButton.disabled||!report||report.individualOnly||report.nebPrivateGradePreview===true)return;
+ if(!active()||jpegButton.disabled||!report||(report.individualOnly&&!simpleSheet)||report.nebPrivateGradePreview===true)return;
  const snapshot=report,member=actor,seq=sessionSeq,review=reviewSeq,renderSeq=sheetSeq,klass=$('schoolClass').value,term=$('term').value,selection=sheetKey(),paired=!!selectedPair(),frame=$('sheetFrame');
  const check=()=>{assertCurrent(seq,review,member,klass,term);if(report!==snapshot||renderSeq!==sheetSeq||selection!==sheetKey()||frame.dataset.loadedSelection!==selection||$('printSheet').disabled)throw Error('Grade Sheet selection changed');};
  jpegButton.disabled=true;
@@ -485,7 +485,7 @@ function refreshPairOptions(){
 $('student').onchange=()=>{refreshPairOptions();showSheet()};$('previewSheet').onclick=showSheet;
 if(pairSelect)pairSelect.onchange=showSheet;
 $('printSheet').onclick=async()=>{
- if(!report||report.individualOnly||report.nebPrivateGradePreview===true||$('printSheet').disabled)return;
+ if(!report||(report.individualOnly&&!simpleSheet)||report.nebPrivateGradePreview===true||$('printSheet').disabled)return;
  const seq=sessionSeq,review=reviewSeq,member=actor,klass=$('schoolClass').value,term=$('term').value;
  try{
   await verifyAgain(member,seq,review,klass,term);
