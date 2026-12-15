@@ -61,7 +61,17 @@ $('login').onclick=async()=>{
   const session=await verifiedSession(credential.user.uid,id);
   if(!active()||request!==epoch)throw new Error('Login changed');
   if(id!==$('schoolId').value.trim())throw new Error('School selection changed');
-  actor={uid:session.uid,role:'teacher',active:true,schoolId:id};if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>active()&&actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}schoolId=id;$('work').hidden=false;message('शिक्षकको लगइन सफल भयो। आफ्नो कक्षा र विषय छान्नुहोस्।');
+  actor={uid:session.uid,role:'teacher',active:true,schoolId:id};if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>active()&&actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}schoolId=id;
+  for(const option of [...$('draftTerm').options])if(option.dataset.customTerm==='true')option.remove();
+  const examSnap=await api.getDocsFromServer(api.query(api.collection(db,'schools',id,'exams'),api.limit(5001)));
+  if(examSnap.docs.length>5000)throw Error('Exam term inventory exceeds limit');
+  for(const examDoc of examSnap.docs){
+   const examData=examDoc.data(),examId=examDoc.id;
+   if(/^custom_[a-z0-9][a-z0-9-]{0,39}$/.test(examId)&&examData?.schoolId===id&&examData.term===examId&&typeof examData.label==='string'&&examData.label.trim().length>=2&&examData.label.length<=48){
+    const option=document.createElement('option');option.value=examId;option.textContent=examData.label;option.dataset.customTerm='true';$('draftTerm').append(option);
+   }
+  }
+  $('work').hidden=false;message('शिक्षकको लगइन सफल भयो। आफ्नो कक्षा र विषय छान्नुहोस्।');
  }catch(e){if(active()&&request===epoch){clear();const failedEpoch=epoch;try{if(!connection)await authSdk.signOut(auth)}catch{}if(epoch===failedEpoch){lock(false);message('लगइन असफल: '+neError(e))}}}
  finally{if(request===epoch)lock(false)}
  if(request===epoch&&actor)await loadAssignedSubjects(true);
