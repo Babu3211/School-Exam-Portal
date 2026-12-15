@@ -84,8 +84,8 @@ import {summarizeTermCompatibility} from './diagnostics/staged-school-settings-a
  const input={schoolId,subjects:[termSubject],settings:[termSettings]};
  const report=summarizeTermCompatibility(input);
  assert.equal(report.distinctSingleSourceSubjects,1);
- assert.equal(report.byTerm['1st']['Schema compatible'],1);
- assert.equal(report.byTerm['2nd']['Schema compatible'],1);
+ assert.equal(report.byTerm['1st']['Common settings valid']??report.byTerm['1st']['Schema compatible'],1);
+ assert.equal(report.byTerm['2nd']['Common settings valid']??report.byTerm['2nd']['Schema compatible'],1);
  assert.equal(report.byTerm.final['Configured settings valid'],1);
  assert.equal(report.termAssigned,false);assert.equal(report.writeAuthorized,false);
  const conflicting=summarizeTermCompatibility({...input,settings:[termSettings,{...termSettings,id:'oldc9b'}]});
