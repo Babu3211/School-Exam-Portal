@@ -54,7 +54,7 @@ try{
  // must be able to correct a Teacher revision 2 without counter inflation.
  const adminActor={uid:'admin',schoolId,role:'school_admin',active:true};
  const adminArgs={db:adminDb,api,actor:adminActor,auth:{currentUser:{uid:'admin'}},...scope};
- const corrected=prepareCompleteClassDraft({actor:adminActor,...scope,settings:{...settings,settingsId:id},expectedStudentIds:['a','b'],drafts:[{studentId:'a',values:{th:29}},{studentId:'b',isAbsent:true}],expectedRevision:0}).data;
+ const corrected=prepareCompleteClassDraft({actor:adminActor,...scope,settings:{...settings,settingsId},expectedStudentIds:['a','b'],drafts:[{studentId:'a',values:{th:29}},{studentId:'b',isAbsent:true}],expectedRevision:0}).data;
  await api.setDoc(p(adminDb,'class_mark_drafts',id),{...corrected,updatedAt:api.serverTimestamp()});
  const adminStored=(await api.getDocFromServer(p(adminDb,'class_mark_drafts',id))).data();
  await assert.rejects(saveReviewedClass({...adminArgs,expectedDraftRevision:1,expectedSaveRevision:2}),'No immutable review: deny correction');
