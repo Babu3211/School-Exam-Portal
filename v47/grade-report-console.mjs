@@ -263,14 +263,14 @@ $('load').onclick=async()=>{
  if(!nebSourceAllowed($('reportSource').value)){clearReview();status('कक्षा र Term अनुसार उपलब्ध NEB वा V46 रिपोर्ट स्रोत छान्नुहोस्।');return;}
  clearReview();const seq=sessionSeq,review=reviewSeq,member=actor,klass=$('schoolClass').value,term=$('term').value;
  const source=$('reportSource').value,selectedExamId=source==='legacy'?$('legacyExam').value||null:null;
- const individualOnly=source==='legacy'&&$('individualReview')?.checked===true;
+ const individualOnly=source==='legacy'&&(simpleSheet||$('individualReview')?.checked===true);
  const partialScope=source==='legacy'&&['number','entry'].includes(reportMode)&&!!$('partialHistorical');
  const partialMarksOnly=partialScope&&$('partialHistorical').checked===true;
  // Number and entry ledgers may show existing historical marks when a
  // complete report is impossible. Grade Ledger/Sheet remain fail-closed.
  const partialOnIncomplete=partialScope;
  const automaticPrevious=compact&&automaticSource&&source==='legacy'&&member.role==='school_admin';
- const check=()=>{assertCurrent(seq,review,member,klass,term);if($('reportSource').value!==source||source==='legacy'&&(($('legacyExam').value||null)!==selectedExamId||($('individualReview')?.checked===true)!==individualOnly||(partialScope&&$('partialHistorical').checked===true)!==partialMarksOnly))throw Error('Report source changed')};
+ const check=()=>{assertCurrent(seq,review,member,klass,term);if($('reportSource').value!==source||source==='legacy'&&(($('legacyExam').value||null)!==selectedExamId||(simpleSheet||$('individualReview')?.checked===true)!==individualOnly||(partialScope&&$('partialHistorical').checked===true)!==partialMarksOnly))throw Error('Report source changed')};
  let retryPrevious=false;
  loading=true;$('load').disabled=true;$('cancel').disabled=false;
  $('progress').textContent=compact?'अङ्क जाँच हुँदैछ…':'कक्षा '+klass+' / '+term+' — छानिएको '+(source==='legacy'?'V46 Historical Reference':'V47 अभिलेख')+' जाँच हुँदैछ…';
