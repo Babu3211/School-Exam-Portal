@@ -32,12 +32,16 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
   names.add(name);
   const data=bySubject.get(sub.id);
   if(!data){missingSubjects.add(sub.id);continue;}
+  if(data.missing===true)missingSubjects.add(sub.id);
   const settings={schoolId,classId:classNo,subjectId:sub.id,examId:term,active:true,components:data.components};
   const parts=validateConfiguredMarkComponents(settings,settings),pair=primaryAchievementPair(parts,classNo);
-  const checked=inspectConfiguredClassMarks({...settings,settings,expectedStudentIds:enrollment.get(sub.id),drafts:data.entries.map(r=>({studentId:r.studentId,isAbsent:r.isAbsent,values:r.isAbsent?undefined:r.values}))});
-  if(!checked.complete)throw Error('Incomplete configured subject Draft');
-  const verified=new Map(checked.ready.map(r=>[r.studentId,r]));
-  for(const r of data.entries){const v=verified.get(r.studentId);if(!v||typeof r.totalObtained!=='number'||!Number.isFinite(r.totalObtained)||Math.abs(r.totalObtained-v.totalObtained)>1e-7||r.isAbsent===true&&r.values!==null)throw Error('Configured Draft total mismatch');}
+  let verified=new Map();
+  if(data.missing!==true){
+   const checked=inspectConfiguredClassMarks({...settings,settings,expectedStudentIds:enrollment.get(sub.id),drafts:data.entries.map(r=>({studentId:r.studentId,isAbsent:r.isAbsent,values:r.isAbsent?undefined:r.values}))});
+   if(!checked.complete)throw Error('Incomplete configured subject Draft');
+   verified=new Map(checked.ready.map(r=>[r.studentId,r]));
+   for(const r of data.entries){const v=verified.get(r.studentId);if(!v||typeof r.totalObtained!=='number'||!Number.isFinite(r.totalObtained)||Math.abs(r.totalObtained-v.totalObtained)>1e-7||r.isAbsent===true&&r.values!==null)throw Error('Configured Draft total mismatch');}
+  }
   // Canonical component semantics retain V46 grading, independent of maxima.
   // Other valid configured assessments use the separate internal percentage scale.
   const mapping=new Map();
@@ -70,6 +74,11 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
   }
   const schema=primary?[configured[0],{key:'full',name:'Full Marks',label:'Full Marks (derived)',readonly:true},configured[1]]:configured;
   schemas.set(name,schema);
+  if(data.missing===true){
+   const full=primary?configured[0].max*4:configured.reduce((n,c)=>n+c.max,0);
+   for(const studentId of enrollment.get(sub.id))summaries.set(JSON.stringify([studentId,sub.id]),{absent:false,complete:false,full,obtained:null,totalGrade:null,inFull:full,inObtained:null,inGrade:null,theoryFull:configured.find(c=>c.key==='theory')?.max??0,theoryObtained:null,theoryGrade:null,internalFull:configured.filter(c=>c.key!=='theory').reduce((n,c)=>n+c.max,0),internalObtained:null,internalGrade:null,missing:true});
+   continue;
+  }
   for(const row of data.entries){
    const values=row.isAbsent?{}:Object.fromEntries(schema.filter(c=>!c.readonly).map(c=>[c.key,row.values[mapping.get(c.key).key]]));
    const record=iemisEntryValues(schema,{values,isAbsent:row.isAbsent,incompatible:false});
@@ -82,7 +91,7 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
  }
  const rows=students.map(st=>{
   const results=subjects.filter(sub=>enrollment.get(sub.id).includes(st.id)).map(sub=>({subjectId:sub.id,creditHour:sub.creditHour,summary:summaries.get(JSON.stringify([st.id,sub.id]))??null,missing:missingSubjects.has(sub.id)}));
-  const complete=results.every(s=>s.summary!==null);
+  const complete=results.every(s=>s.summary?.complete===true);
   const weighted=termGpa&&Number(classNo)>=9?results.map(s=>({...s,creditHour:s.summary?s.creditHour*s.summary.inFull/100:null})):results;
   const gpa=complete?(customSubjects.size?customGpa(weighted,{annual,primary}):iemisGpa(weighted,{annual,primary:primary||termGpa})):null;
   return {studentId:st.id,studentName:String(st.nameEnglish??st.name??''),subjects:results,gpa};
