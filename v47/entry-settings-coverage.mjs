@@ -49,9 +49,11 @@ export async function readEntrySettingsCoverage({db,api,auth,actor,schoolId,clas
  const verify=async()=>{check();const s=await verifySchoolSession({schoolId,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null}});check();if(s.role!=='school_admin')throw Error('School Admin required')};
  await verify();
  const subjects=await readSchoolSubjectCatalog({db,api,actor,schoolId,schoolClass:classId,assertCurrent:check});
- const q=api.query(api.collection(db,'schools',schoolId,'mark_settings'),api.where('classId','==',classId),api.limit(201));
- const snap=await api.getDocsFromServer(q);check();
- const settings=snap.docs.map(d=>{const v=d.data();if(v.id!==d.id||d.ref?.path!==undefined&&d.ref.path!=='schools/'+schoolId+'/mark_settings/'+d.id)throw Error('Settings document identity mismatch');return v});
+ const ids=subjects.filter(s=>s.active===true).map(s=>classId+'_'+s.id),chunks=[];
+ for(let i=0;i<ids.length;i+=30)chunks.push(ids.slice(i,i+30));
+ const snaps=await Promise.all(chunks.map(chunk=>api.getDocsFromServer(api.query(api.collection(db,'schools',schoolId,'mark_settings'),api.where('id','in',chunk),api.where('classId','==',classId),api.limit(31)))));
+ check();
+ const settings=snaps.flatMap(snap=>snap.docs.map(d=>{const v=d.data();if(v.id!==d.id||d.ref?.path!==undefined&&d.ref.path!=='schools/'+schoolId+'/mark_settings/'+d.id)throw Error('Settings document identity mismatch');return v}));
  const result=auditEntrySettingsCoverage({schoolId,classId,examId,subjects,settings});await verify();return result;
 }
 export function entrySettingsAuditWorkbook(result){
@@ -72,9 +74,11 @@ export async function readAllTermSettingsCoverage({db,api,auth,actor,schoolId,cl
  const verify=async()=>{check();const s=await verifySchoolSession({schoolId,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null}});check();if(s.role!=='school_admin')throw Error('School Admin required')};
  await verify();
  const subjects=await readSchoolSubjectCatalog({db,api,actor,schoolId,schoolClass:classId,assertCurrent:check});
- const q=api.query(api.collection(db,'schools',schoolId,'mark_settings'),api.where('classId','==',classId),api.limit(201));
- const snap=await api.getDocsFromServer(q);check();
- const settings=snap.docs.map(d=>{const v=d.data();if(v.id!==d.id||d.ref?.path!==undefined&&d.ref.path!=='schools/'+schoolId+'/mark_settings/'+d.id)throw Error('Settings document identity mismatch');return v});
+ const ids=subjects.filter(s=>s.active===true).map(s=>classId+'_'+s.id),chunks=[];
+ for(let i=0;i<ids.length;i+=30)chunks.push(ids.slice(i,i+30));
+ const snaps=await Promise.all(chunks.map(chunk=>api.getDocsFromServer(api.query(api.collection(db,'schools',schoolId,'mark_settings'),api.where('id','in',chunk),api.where('classId','==',classId),api.limit(31)))));
+ check();
+ const settings=snaps.flatMap(snap=>snap.docs.map(d=>{const v=d.data();if(v.id!==d.id||d.ref?.path!==undefined&&d.ref.path!=='schools/'+schoolId+'/mark_settings/'+d.id)throw Error('Settings document identity mismatch');return v}));
  const result=auditAllTermSettingsCoverage({schoolId,classId,subjects,settings});await verify();return result;
 }
 export function allTermSettingsAuditWorkbook(result){
