@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const get=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 const ui=get('./grade-report-console.mjs'),read=get('./verified-legacy-grade-report.mjs'),hub=get('./index.html');
-// IEMIS 2083 exposes exactly three report terms; a legacy third-term
-// option must never leak into Grade Ledger or Grade Sheet selectors.
+// Keep the optional school Third Term available alongside the three core
+// IEMIS 2083 report terms in Grade Ledger and Grade Sheet selectors.
 for(const page of ['grade-ledger','grade-sheet']){
  const html=get('./'+page+'.html');
  const term=html.split('<select id="term">')[1]?.split('</select>')[0]??'';
  const options=[...term.matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)].map(m=>[m[1],m[2]]);
- assert.deepEqual(options,[['1st','1st'],['2nd','2nd'],['final','Final']],page+' must use First, Second and Final terms only');
+ assert.deepEqual(options,[['1st','1st'],['2nd','2nd'],['3rd','3rd'],['final','Final']],page+' must retain First, Second, Third and Final terms');
 }
 for(const name of ['grade-ledger','grade-sheet','mark-ledger','mark-entry-ledger']){
  const html=get('./'+name+'.html');
