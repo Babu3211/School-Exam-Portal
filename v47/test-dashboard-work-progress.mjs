@@ -84,7 +84,7 @@ console.log('PASS active assigned Teacher draft progress, private values not ret
 import {readFileSync} from 'node:fs';
 const dashboardHtml=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 const progressTerm=dashboardHtml.split('<select id="progressTerm">')[1]?.split('</select>')[0]??'';
-const progressOptions=[...progressTerm.matchAll(/<option value="([^"]+)">([^<]+)<\\/option>/g)].map(m=>m[1]);
+const progressOptions=[...progressTerm.matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)].map(m=>m[1]);
 assert.deepEqual(progressOptions,['1st','2nd','final']);
 assert.throws(()=>summarizeDashboardWork({...base,term:'3rd'}),/Invalid scope/);
 assert.throws(()=>readTeacherDraftProgress({...args,term:'3rd'}),/Invalid scope/);
