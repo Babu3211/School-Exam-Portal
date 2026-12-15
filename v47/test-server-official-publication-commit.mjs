@@ -28,7 +28,7 @@ function harness(count,reportFixture=false){
  const docs=new Map([
   [prefix.slice(0,-1),{active:true}],
   [prefix+'members/'+actor.uid,{...actor}],
-  [prefix+'mark_settings/class9_computer_final',{revision:'s1',settings}],
+  [prefix+'mark_settings/9_computer',{revision:'s1',settings}],
   [prefix+'roster_snapshots/9',{revision:'r1',ids:studentIds}],
   [prefix+'official_drafts/9_computer_final',{drafts}]
  ]);
@@ -58,7 +58,7 @@ function harness(count,reportFixture=false){
  // A stand-in for the production transactional loader: all three source
  // documents are obtained using transaction.get, not from the browser.
  const loadTransactionalAuthoritative=async({transaction})=>{
-  const settingsDoc=(await transaction.get(prefix+'mark_settings/class9_computer_final')).data();
+  const settingsDoc=(await transaction.get(prefix+'mark_settings/9_computer')).data();
   const rosterDoc=(await transaction.get(prefix+'roster_snapshots/9')).data();
   const draftsDoc=(await transaction.get(prefix+'official_drafts/9_computer_final')).data();
   return {...scope,actor:{...actor},settingsRevision:settingsDoc.revision,
@@ -116,7 +116,7 @@ for(const size of [1,101,500,1500]){
 {
  const h=await staged(101);
  const before=h.writes;
- h.docs.get(prefix+'mark_settings/class9_computer_final').settings.components[0].fullMarks=30;
+ h.docs.get(prefix+'mark_settings/9_computer').settings.components[0].fullMarks=30;
  await assert.rejects(commitTrustedOfficialClassPublication(h.options()),/verified class|review|settings|Complete|stale|altered/i);
  assert.equal(h.writes,before,'Changed Examination Settings must not publish');
 }
@@ -200,7 +200,7 @@ console.log('V47 trusted official publication CAS: 1/101/500/1500 rows; atomic h
  const base='schools/'+schoolId;
  h.docs.set(base,{id:schoolId,active:true,name:'Synthetic School'});
  h.docs.set(base+'/subjects/computer',{schoolId,class:klass,name:'Computer Science',active:true,creditHour:4});
- const settingsId=klass+'_computer_'+term;
+ const settingsId=klass+'_computer';
  h.docs.set(base+'/mark_settings/'+settingsId,clone({...h.input.settings,id:settingsId}));
  for(const id of h.input.expectedStudentIds)h.docs.set(base+'/students/'+id,{schoolId,class:klass,name:'Student '+id,active:true});
  const snapshot=p=>({id:p.split('/').at(-1),ref:{path:p},exists:()=>h.docs.has(p),data:()=>clone(h.docs.get(p))});
