@@ -2,12 +2,11 @@ import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs'
 import {validateSchoolId} from './school-paths.mjs';
 
 // Create-once common class/subject Settings. Independent of term; never create per-term copies.
-export function prepareNewSubjectExamSettings({schoolId,classId,subjectId,examId,components}){
+export function prepareNewSubjectExamSettings({schoolId,classId,subjectId,components}){
  validateSchoolId(schoolId);
  if(!['ECD','LKG','UKG',...Array.from({length:12},(_,i)=>String(i+1))].includes(classId))throw new Error('Invalid class');
  if(typeof subjectId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(subjectId))throw new Error('Invalid subject');
  if(!Array.isArray(components)||components.length<1||components.length>6)throw new Error('Require 1–6 mark components');
- if(!['weekly','monthly','1st','2nd','3rd','final'].includes(examId))throw new Error('Invalid examination term selector');
  const id=classId+'_'+subjectId;
  if(id.length>128)throw new Error('Settings document ID exceeds 128 characters');
  const normalized=validateConfiguredMarkComponents({schoolId,classId,subjectId,active:true,components},{schoolId,classId,subjectId});
