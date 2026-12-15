@@ -98,23 +98,23 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
  }
  const rows=students.map(st=>{
   const results=subjects.filter(sub=>enrollment.get(sub.id).includes(st.id)).map(sub=>({subjectId:sub.id,creditHour:sub.creditHour,summary:summaries.get(JSON.stringify([st.id,sub.id]))??null,missing:missingSubjects.has(sub.id)}));
-  const complete=results.every(s=>s.summary?.complete===true);
+  const complete=results.every(s=>s.summary?.complete===true||s.summary?.absent===true);
   const weighted=termGpa&&Number(classNo)>=9?results.map(s=>({...s,creditHour:s.summary?s.creditHour*s.summary.inFull/100:null})):results;
   const gpa=complete?(customSubjects.size?customGpa(weighted,{annual,primary}):iemisGpa(weighted,{annual,primary:primary||termGpa})):null;
   return {studentId:st.id,studentName:String(st.nameEnglish??st.name??''),subjects:results,gpa};
  });
  const byStudent=new Map(rows.map(row=>[row.studentId,row]));
  const credits=new Map(subjects.map(sub=>[iemisSubjectKey(sub.name),sub.creditHour]));
- const hasMissingStudentMarks=rows.some(row=>row.subjects.some(subject=>subject.summary?.complete!==true));
+ const hasMissingStudentMarks=rows.some(row=>row.subjects.some(subject=>subject.summary?.complete!==true&&subject.summary?.absent!==true));
  const ledger=customSubjects.size||missingSubjects.size||hasMissingStudentMarks?customLedger(subjects,rows,missingSubjects):renderV46TenantLedger({schoolId,schoolName:school.nameEnglish,schoolCode:schoolId,classNo,term,mode:'grade',subjects:subjects.map(s=>s.name),students,records,examId:term,academicYear:'2083',creditFor:name=>credits.get(iemisSubjectKey(name)),componentsFor:name=>schemas.get(iemisSubjectKey(name)),applicable:(st,name)=>{const sub=subjects.find(s=>iemisSubjectKey(s.name)===iemisSubjectKey(name));return !!sub&&enrollment.get(sub.id).includes(st.id)}});
  const printFor=id=>{
   const row=byStudent.get(id);
   if(!row)throw Error('Student outside verified class');
-  const incomplete=row.subjects.some(subject=>subject.summary?.complete!==true);
+  const incomplete=row.subjects.some(subject=>subject.summary?.complete!==true&&subject.summary?.absent!==true);
   if(!Number.isFinite(row.gpa)&&!incomplete)return {ready:false,reason:'GPA cannot be calculated for complete marks',html:null};
   return renderConfiguredGradeSheetPreview({school,students,subjects,student:{...row,classNo,term,incomplete},academicYear:referenceTermCredits?'2083':undefined});
  };
- return Object.freeze({schoolId,school,classNo,term,students,subjects,rosterCount:students.length,subjectCount:subjects.length,ledger,ledgers:Object.freeze({grade:ledger}),electiveRosterPreview:sparse,summary:{complete:rows.every(row=>row.subjects.every(subject=>subject.summary?.complete===true)),total:rows.length,rows},missingSubjectCount:missingSubjects.size,missingSubjectNames:subjects.filter(s=>missingSubjects.has(s.id)).map(s=>s.name),printFor,previewOnly:true,configuredGradePreview:true,customAssessment:customSubjects.size>0,writeAuthorized:false,publicationAllowed:false});
+ return Object.freeze({schoolId,school,classNo,term,students,subjects,rosterCount:students.length,subjectCount:subjects.length,ledger,ledgers:Object.freeze({grade:ledger}),electiveRosterPreview:sparse,summary:{complete:rows.every(row=>row.subjects.every(subject=>subject.summary?.complete===true||subject.summary?.absent===true)),total:rows.length,rows},missingSubjectCount:missingSubjects.size,missingSubjectNames:subjects.filter(s=>missingSubjects.has(s.id)).map(s=>s.name),printFor,previewOnly:true,configuredGradePreview:true,customAssessment:customSubjects.size>0,writeAuthorized:false,publicationAllowed:false});
 }
 
 // Use one computed summary for the ledger, Excel and printed Grade Sheet.
