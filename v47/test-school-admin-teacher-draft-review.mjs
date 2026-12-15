@@ -411,7 +411,7 @@ for(const upperClass of ['11','12']){
  assert.equal(writes,0);data.delete(added);
  const copied=await saveVerifiedCompleteClassDraft(copyArgs);
  assert.equal(copied.rosterCount,2);assert.equal(copied.officialMarksWritten,false);assert.equal(writes,1);
- const target=root+'/class_mark_drafts/'+newId;
+ const target=root+'/class_mark_drafts/'+draftId;
  assert.deepEqual(data.get(target).entries,source.entries);assert.deepEqual(data.get(teacherPath),source);
  const {savePrivateClassReview,loadCurrentPrivateClassReview}=await import('./private-class-draft-review.mjs');
  const reviewArgs={...args,expectedRevision:1,assertCurrent:()=>{}};
