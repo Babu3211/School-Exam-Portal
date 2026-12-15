@@ -539,29 +539,46 @@ try{
    assert.equal(await page.locator('#partialHistoryTable').textContent(),'');
    console.log('PASS Viewer cannot opt into historical inventory without exact class/term Assessment Settings');
   }
-  // The native Mark Entry Ledger must show available historical totals even
-  // when a class is incomplete, without silently treating it as a full report.
-  await page.goto(origin+'/mark-entry-ledger.html?schoolId='+school.sid);
-  await wait(page,()=>!document.getElementById('login').disabled);await page.locator('#login').click();await wait(page,()=>!document.getElementById('reportArea').hidden);
-  await page.locator('#term').selectOption('1st');
-  await page.locator('#reportSource').selectOption('legacy');
-  assert.equal(await page.locator('#partialHistorical').isChecked(),false);
-  await page.locator('#load').click();
-  await wait(page,()=>!document.getElementById('partialHistoryArea').hidden);
-  const partial=await page.locator('#partialHistoryTable').textContent();
-  assert.match(partial,/Missing/);
-  assert.ok(partial.includes(school.student));
-  assert.ok(!partial.includes(school.sid===schools[0].sid?schools[1].student:schools[0].student));
-  assert.equal(await page.locator('#ledgerArea').isVisible(),false);
-  assert.equal(await page.locator('#sheetArea').isVisible(),false);
-  assert.equal(await page.locator('#exportExcel').isDisabled(),true);
-  assert.equal(await page.locator('#exportIemisTransfer').isDisabled(),true);
-  assert.equal(await page.locator('#exportIemisTransfer').isVisible(),false);
-  assert.equal(await page.locator('#printSheet').isDisabled(),true);
-  await page.locator('#reportSource').selectOption('configuredCommitted');
-  assert.equal(await page.locator('#partialHistoryArea').isVisible(),false);
-  assert.equal(await page.locator('#partialHistoryTable').textContent(),'');
-  console.log('PASS actual browser incomplete Mark Entry Ledger shows verified inventory only, no grade/Excel/IEMIS transfer: '+role);
+  if(role==='school_admin'){
+   // when a class is incomplete, without silently treating it as a full report.
+    await page.goto(origin+'/mark-entry-ledger.html?schoolId='+school.sid);
+   await wait(page,()=>!document.getElementById('login').disabled);await page.locator('#login').click();await wait(page,()=>!document.getElementById('reportArea').hidden);
+   await page.locator('#term').selectOption('1st');
+   await page.locator('#reportSource').selectOption('legacy');
+   assert.equal(await page.locator('#partialHistorical').isChecked(),false);
+   await page.locator('#load').click();
+   await wait(page,()=>!document.getElementById('partialHistoryArea').hidden);
+   const partial=await page.locator('#partialHistoryTable').textContent();
+   assert.match(partial,/Missing/);
+   assert.ok(partial.includes(school.student));
+   assert.ok(!partial.includes(school.sid===schools[0].sid?schools[1].student:schools[0].student));
+   assert.equal(await page.locator('#ledgerArea').isVisible(),false);
+   assert.equal(await page.locator('#sheetArea').isVisible(),false);
+   assert.equal(await page.locator('#exportExcel').isDisabled(),true);
+   assert.equal(await page.locator('#exportIemisTransfer').isDisabled(),true);
+   assert.equal(await page.locator('#exportIemisTransfer').isVisible(),false);
+   assert.equal(await page.locator('#printSheet').isDisabled(),true);
+   await page.locator('#reportSource').selectOption('configuredCommitted');
+   assert.equal(await page.locator('#partialHistoryArea').isVisible(),false);
+   assert.equal(await page.locator('#partialHistoryTable').textContent(),'');
+   console.log('PASS actual browser incomplete Mark Entry Ledger shows verified inventory only, no grade/Excel/IEMIS transfer: '+role);
+  }else{
+   // Viewer has no First Term Assessment Setting; legacy inventory must fail closed.
+   await page.goto(origin+'/mark-entry-ledger.html?schoolId='+school.sid);
+   await wait(page,()=>!document.getElementById('login').disabled);await page.locator('#login').click();await wait(page,()=>!document.getElementById('reportArea').hidden);
+   await page.locator('#term').selectOption('1st');
+   await page.locator('#reportSource').selectOption('legacy');
+   await page.locator('#load').click();
+   await wait(page,()=>document.getElementById('progress').textContent.includes('Assessment Settings'));
+   assert.equal(await page.locator('#partialHistoryArea').isVisible(),false);
+   assert.equal(await page.locator('#ledgerArea').isVisible(),false);
+   assert.equal(await page.locator('#sheetArea').isVisible(),false);
+   assert.equal(await page.locator('#gradeOutput').textContent(),'');
+   assert.equal(await page.locator('#exportExcel').isDisabled(),true);
+   assert.equal(await page.locator('#exportIemisTransfer').isDisabled(),true);
+   assert.equal(await page.locator('#printSheet').isDisabled(),true);
+   console.log('PASS Viewer Mark Entry Ledger fails closed without exact class/term Assessment Settings');
+  }
   // The synthetic First Term setting is scoped to this role's historical-inventory
   // acceptance checks. Remove it before the next role rechecks the missing-Settings guard.
   await db.doc('schools/'+school.sid+'/mark_settings/1_math_1st').delete();
