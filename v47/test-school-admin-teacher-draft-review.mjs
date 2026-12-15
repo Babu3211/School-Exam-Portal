@@ -373,9 +373,9 @@ assert.ok(assignmentChange.includes('clearReview(')&&assignmentChange.indexOf('c
 console.log('PASS assignment deselection clears stale teacher and subject identities before any subsequent review');
 
 for(const upperClass of ['11','12']){
- const root='schools/'+schoolId,scope={schoolId,classId:upperClass,subjectId,examId},newId=upperClass+'_'+subjectId+'_final';
- const upperSettings={...settings,...scope,id:newId};
- const original=fixture(),data=original.data,teacherPath=root+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+newId;
+ const root='schools/'+schoolId,scope={schoolId,classId:upperClass,subjectId,examId},upperSettingsId=upperClass+'_'+subjectId,draftId=upperClass+'_'+subjectId+'_final';
+ const upperSettings={...settings,schoolId,classId:upperClass,subjectId,id:upperSettingsId};
+ const original=fixture(),data=original.data,teacherPath=root+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+draftId;
  data.get(root).rosterManifestMode='ready';
  data.delete(draftPath);data.delete(assignmentPath);data.delete(root+'/mark_settings/'+settingsId);
  data.set(root+'/teacher_assignments/'+[schoolId,teacherUid,upperClass,subjectId].join(':'),{schoolId,uid:teacherUid,classId:upperClass,subjectId,active:true});
