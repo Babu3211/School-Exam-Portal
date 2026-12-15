@@ -139,12 +139,6 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
-    // Configurable school examination terms; active users can read, only Admin can manage.
-    match /exam_terms/{documentId} {
-      allow get, list: if hasActiveRole();
-      allow create, update, delete: if isAdmin();
-    }
-
     match /mark_settings/{documentId} {
       allow get, list: if hasActiveRole();
       allow create, update, delete: if isAdmin();
