@@ -1724,7 +1724,19 @@ let cachedExamTerms=[];
 function termDisplayName(key){return cachedExamTerms.find(x=>x.key===key)?.name||SMSS_TERM_OPTIONS.find(x=>x.key===key)?.label||key}
 function termKeyOptions(){const map=new Map(SMSS_TERM_OPTIONS.map(x=>[x.key,x.label]));cachedExamTerms.forEach(x=>map.set(x.key,x.name));return [...map.entries()].map(([key,label])=>({key,label}))}
 function refreshTermSelects(){const opts=termKeyOptions();['examTerm','markTerm'].forEach(id=>{const el=document.getElementById(id);if(!el)return;const old=el.value;el.innerHTML=opts.map(x=>`<option value="${examEsc(x.key)}">${examEsc(x.label)}</option>`).join('');if(opts.some(x=>x.key===old))el.value=old;});}
-async function loadExamTerms(){const body=document.getElementById('examTermsBody');if(!body)return;try{if(!auth.currentUser||!(isAdmin()||roleHas('viewer')))throw new Error('Admin वा Viewer login आवश्यक छ।');const snap=await getDocs(collection(db,'exam_terms'));cachedExamTerms=snap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.active!==false).sort((a,b)=>String(a.name).localeCompare(String(b.name)));refreshTermSelects();body.innerHTML=cachedExamTerms.map(x=>`<tr><td>${examEsc(x.name)}</td><td>${examEsc(x.key)}</td><td>${isAdmin()?`<button class="btn alt" type="button" data-term-edit="${examEsc(x.id)}">Edit</button> <button class="btn" style="background:#b42318" type="button" data-term-delete="${examEsc(x.id)}">Delete</button>`:'View only'}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">थप Term छैन। माथिबाट सिर्जना गर्नुहोस्।</td></tr>';}catch(error){body.innerHTML='<tr><td colspan="3" class="empty">Term सूची लोड भएन।</td></tr>';const msg=document.getElementById('examTermMessage');if(msg)msg.textContent=safeNoticeError(error)}}
+async function loadExamTerms(){
+ const body=document.getElementById('examTermsBody');
+ try{
+  if(!auth.currentUser)throw new Error('Login आवश्यक छ।');
+  const snap=await getDocs(collection(db,'exam_terms'));
+  cachedExamTerms=snap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.active!==false).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  refreshTermSelects();
+  if(body)body.innerHTML=cachedExamTerms.map(x=>'<tr><td>'+examEsc(x.name)+'</td><td>'+examEsc(x.key)+'</td><td>'+(isAdmin()?'<button class="btn alt" type="button" data-term-edit="'+examEsc(x.id)+'">Edit</button> <button class="btn" style="background:#b42318" type="button" data-term-delete="'+examEsc(x.id)+'">Delete</button>':'View only')+'</td></tr>').join('')||'<tr><td colspan="3" class="empty">थप Term छैन। माथिबाट सिर्जना गर्नुहोस्।</td></tr>';
+ }catch(error){
+  if(body)body.innerHTML='<tr><td colspan="3" class="empty">Term सूची लोड भएन।</td></tr>';
+  const msg=document.getElementById('examTermMessage');if(msg)msg.textContent=safeNoticeError(error);
+ }
+}
 
 function smssTermKey(value){
  const v=String(value??'').trim().toLocaleLowerCase();
@@ -1757,7 +1769,7 @@ function smssExamTermKey(exam){
  return 'other';
 }
 function smssTermLabel(key){return termDisplayName(key)||SMSS_TERM_OPTIONS.find(x=>x.key===key)?.label||'अन्य';}
-function smssTermLabelEnglish(key){return ({first:'First Terminal',second:'Second Terminal',third:'Third Terminal',annual:'Annual','half-yearly':'Half-Yearly',internal:'Internal Assessment',other:'Other'})[key]||'Other';}
+function smssTermLabelEnglish(key){return ({first:'First Terminal',second:'Second Terminal',third:'Third Terminal',annual:'Annual','half-yearly':'Half-Yearly',internal:'Internal Assessment',other:'Other'})[key]||termDisplayName(key)||'Other';}
 function smssExamsForClassTerm(className,termKey){
  return (marksExams||[]).filter(x=>x.active!==false&&canonicalStudentClass(x.className)===canonicalStudentClass(className)&&(termKey==='all'||smssExamTermKey(x)===termKey));
 }
@@ -2027,7 +2039,7 @@ function updateMarkSubjectOptions(){
 async function loadMarkSettings(){
  if(typeof loadExamTerms==="function")await loadExamTerms();
  const body=document.getElementById("markSettingsBody");if(!body)return;
- body.innerHTML='<tr><td class="empty" colspan="5">प्रणालीबाट सेटिङ लोड हुँदैछ...</td></tr>';
+ body.innerHTML='<tr><td class="empty" colspan="6">प्रणालीबाट सेटिङ लोड हुँदैछ...</td></tr>';
  try{
   if(!auth.currentUser||auth.currentUser.uid!==ADMIN_UID)throw new Error("Admin login आवश्यक छ।");
   const [snap,classSnap]=await Promise.all([getDocs(collection(db,"mark_settings")),getDocs(collection(db,"classes"))]);
@@ -2037,7 +2049,7 @@ async function loadMarkSettings(){
   markMsg(`कुल ${markSettingsCache.length} मूल्याङ्कन सेटिङ लोड भयो।`);
  }catch(error){
   console.error("Mark settings load failed:",safeNoticeError(error));
-  body.innerHTML='<tr><td class="empty" colspan="5">सेटिङ लोड भएन।</td></tr>';
+  body.innerHTML='<tr><td class="empty" colspan="6">सेटिङ लोड भएन।</td></tr>';
   markMsg(`लोड भएन: ${safeNoticeError(error)||"प्रणाली त्रुटि"}। सुरक्षा नियम जाँच गर्नुहोस्।`,true);
  }
 }
