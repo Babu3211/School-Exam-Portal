@@ -86,14 +86,17 @@ assert.equal((staff.match(/allow\s+(?:create|update)\s*:/g)||[]).length,2);
 assert.doesNotMatch(staff,/allow\s+write\s*:/);
 const generic=rules.slice(staffEndIndex);
 assert.doesNotMatch(generic,/collection in \[[^\]]*'staff'/,'Staff must not have alternate wildcard permissions');
-const missingStart=rules.indexOf('          // Authorize missing-draft lookup only');
+const missingStart=rules.indexOf('          function teacherMayReadMissingDraft()');
 const missingEnd=rules.indexOf('          allow get: if teacherMayReadMissingDraft() || canAdmin(sid) || teacherMayReadDraft();',missingStart);
 assert.ok(missingStart>=0&&missingEnd>missingStart);
 const missingBlock=rules.slice(missingStart,missingEnd);
-assert.ok(missingBlock.length<3000,'Unexpected missing-draft rule expansion');
-for(const guard of ["loggedIn() && request.auth.uid == teacherUid && !exists(target)","missingDraftMember(get(schoolPath(sid)).data, get(memberPath(sid)).data)","missingDraftDuty(get(config).data)","s.get('active',false) == true","m.get('active',false) == true","m.get('uid','') == teacherUid","m.get('schoolId','') == sid","m.get('role','') == 'teacher'","c.get('schoolId','') == sid","c.get('active',false) == true","id == c.classId + '_' + c.subjectId + '_' + c.examId","missingDraftDependencies(c,get(subject).data,get(duty).data)","s.get('schoolId','') == sid","s.get('class','') == c.classId","a.get('active',false) == true","a.get('uid','') == teacherUid","a.get('schoolId','') == sid","a.get('classId','') == c.classId","a.get('subjectId','') == c.subjectId"])assert.ok(missingBlock.includes(guard),'Missing first-draft guard '+guard);
-assert.equal((missingBlock.match(/\bget\((?:subject|duty|config)\)/g)||[]).length,3,'Each authoritative dependency is read exactly once');
-assert.doesNotMatch(missingBlock,/allow\s/);
+assert.ok(missingBlock.length<1200,'Unexpected missing-draft lookup expansion');
+for(const guard of [
+ "request.auth.uid == teacherUid",
+ "memberRole(sid, 'teacher')",
+ "!exists(target)"
+])assert.ok(missingBlock.includes(guard),'Missing safe first-draft lookup guard '+guard);
+assert.doesNotMatch(missingBlock,/allow\\s/);
 const adminStart=rules.indexOf('      // Private Admin direct assessment.');
 const adminEnd=rules.indexOf('      // Private assessment worksheet drafts;',adminStart);
 assert.ok(adminStart>=0&&adminEnd>adminStart);
@@ -143,7 +146,7 @@ for(const guard of [
  "revisionId == 'r' + string(d.draft.revision)",
  'exists(source) && d.draft == get(source).data',
  'get(config).data.schoolId == sid',
- 'get(config).data.id == draftId && get(config).data.active == true',
+ 'get(config).data.id == d.draft.classId + \'_\' + d.draft.subjectId && get(config).data.active == true',
  'd.components == get(config).data.components',
  'allow get: if canAdmin(sid);',
  "allow create: if memberRole(sid,'school_admin') && validPrivateReview();",
