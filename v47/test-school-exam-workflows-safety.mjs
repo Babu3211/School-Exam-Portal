@@ -58,6 +58,8 @@ console.log('V47 exam workflow static safety checks passed');
 
 import {planStudentCascadeReview,planAssessmentSettingsRevision} from './academic-dependency-review.mjs';
 import {prepareNewSubjectExamSettings} from './create-subject-exam-settings.mjs';
+import {selectConfiguredSubjects} from './configured-subject-scope.mjs';
+import {completeClassDraftId} from './complete-class-draft-document.mjs';
 const schoolId='300160001',studentId='s1',classId='6',subjectId='math',examId='1st',root='schools/'+schoolId+'/';
 const record=(path,data)=>({path:root+path,data:{schoolId,...data}});
 const student=record('students/s1',{class:'6',name:'Synthetic student'});
@@ -88,6 +90,17 @@ assert.ok(correction.rows.some(r=>r.path===draft.path&&r.action==='dependent_rec
 assert.ok(correction.rows.some(r=>r.path===immutable.path&&r.action==='immutable_history_review'));
 assert.throws(()=>planAssessmentSettingsRevision({schoolId,classId,subjectId,examId,expected:{...config,active:false},components:config.components,records:[settingsRecord]}),/Settings changed/);
 assert.throws(()=>planAssessmentSettingsRevision({schoolId,classId,subjectId,examId,expected:config,components:[{key:'theory',name:'Theory',fullMarks:-1}],records:[settingsRecord]}));
+const common=prepareNewSubjectExamSettings({schoolId,classId,subjectId,components:[{key:'theory',name:'Theory',fullMarks:50}]});
+assert.equal(common.id,'6_math');assert.equal(Object.hasOwn(common,'examId'),false);
+const registered=[{id:'math',schoolId,class:classId,name:'Mathematics',active:true}];
+for(const selectedTerm of ['1st','2nd','3rd','final']){
+ const scope=selectConfiguredSubjects({schoolId,classId,examId:selectedTerm,subjects:registered,settings:[common]});
+ assert.deepEqual(scope.subjects.map(s=>s.id),['math']);
+ assert.equal(scope.settings[0].id,'6_math');
+ assert.equal(scope.settings[0].components[0].fullMarks,50);
+}
+assert.notEqual(completeClassDraftId({classId,subjectId,examId:'1st'}),completeClassDraftId({classId,subjectId,examId:'2nd'}));
+assert.notEqual(completeClassDraftId({classId,subjectId,examId:'3rd'}),completeClassDraftId({classId,subjectId,examId:'final'}));
 console.log('PASS read-only academic dependency planning: shared rows preserved, foreign and stale scope rejected, no write authorization');
 
 import {planSubjectCascadeReview,planMemberCascadeReview} from './academic-dependency-review.mjs';
