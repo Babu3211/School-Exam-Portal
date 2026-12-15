@@ -24,9 +24,10 @@ export function partitionSchoolExams(schoolId,docs){
  return {configured,history};
 }
 
-// Only the three owner-selected school terms are creatable from this screen.
+// First, Second, Third and Final are the four school-managed examination terms.
+// Weekly/Monthly remain supported historical identifiers but are not created here.
 export function availableSchoolExamTerms(configured){
  if(!Array.isArray(configured)||configured.some(r=>!EXAM_TERMS.includes(r?.id)))throw Error('Verified configured terms required');
  const existing=new Set(configured.map(r=>r.id));
- return ['1st','2nd','final'].filter(term=>!existing.has(term));
+ return ['1st','2nd','3rd','final'].filter(term=>!existing.has(term));
 }
