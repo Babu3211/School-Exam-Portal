@@ -3,9 +3,9 @@ import {teacherInternalScope,planTeacherInternalLedger} from './teacher-internal
 import {sameFirestoreRecord as same} from './firestore-record-equality.mjs';
 import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 function refs(db,api,actor,scope){
- const {schoolId,classId,subjectId}=scope,id=completeClassDraftId(scope),uid=actor.uid;
+ const {schoolId,classId,subjectId}=scope,id=completeClassDraftId(scope),settingsId=classId+'_'+subjectId,uid=actor.uid;
  const p=(...parts)=>api.doc(db,'schools',schoolId,...parts);
- return {school:p(),member:p('members',uid),manifest:p('class_roster_manifests',classId),settings:p('mark_settings',id),subject:p('subjects',subjectId),assignment:p('teacher_assignments',schoolId+':'+uid+':'+classId+':'+subjectId),source:p('teacher_mark_drafts',uid,'class_drafts',id),saved:p('spark_reviewed_class_saves',id)};
+ return {school:p(),member:p('members',uid),manifest:p('class_roster_manifests',classId),settings:p('mark_settings',settingsId),subject:p('subjects',subjectId),assignment:p('teacher_assignments',schoolId+':'+uid+':'+classId+':'+subjectId),source:p('teacher_mark_drafts',uid,'class_drafts',id),saved:p('spark_reviewed_class_saves',id)};
 }
 const read=async(get,r)=>{const snap=await get(r);return snap.exists()?snap.data():null};
 function session(actor,auth,scope,check){
