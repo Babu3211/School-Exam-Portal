@@ -363,7 +363,21 @@ async function readLegacyClassPreview(){
  const rows=[];
  for(const subject of subjects.filter(x=>x.active===true)){
   check();const row={subjectId:subject.id,subject:subject.name,status:'Review required',source:'',settings:null};
-  if(existing.some(r=>r.fields.subjectId===subject.id||r.id===classId+'_'+subject.id)){row.status='Existing — protected';rows.push(row);continue}
+  const canonicalId=classId+'_'+subject.id;
+  const common=existing.find(r=>r.id===canonicalId);
+  if(common){row.status='Existing — protected';row.source='Shared Settings already exists for every term';rows.push(row);continue}
+  const oldTermSettings=existing.filter(r=>r.fields.subjectId===subject.id&&r.fields.active===true&&['weekly','monthly','1st','2nd','3rd','final'].includes(r.fields.examId));
+  if(oldTermSettings.length){
+   const signatures=new Set(oldTermSettings.map(r=>JSON.stringify(r.fields.components??null)));
+   if(signatures.size!==1||!Array.isArray(oldTermSettings[0].fields.components)){
+    row.status='Conflict — manual review';row.source='पुराना Term अनुसारको पूर्णाङ्क फरक छन्। साझा Settings बनाउनुअघि Admin ले एउटै प्रमाणित पूर्णाङ्क तय गर्नुपर्छ।';rows.push(row);continue;
+   }
+   try{
+    const settings=prepareNewSubjectExamSettings({schoolId:selectedSchoolId,classId,subjectId:subject.id,components:oldTermSettings[0].fields.components});
+    rows.push({...row,status:'Ready',source:'पुराना Term Settings सबैमा समान — साझा Settings मा एकीकृत गर्न समीक्षा गर्नुहोस्',sourceIds:oldTermSettings.map(r=>r.id),settings});
+   }catch(error){row.status='Conflict — manual review';row.source='पुरानो Settings साझा ढाँचामा मिलेन: '+neError(error);rows.push(row)}
+   continue;
+  }
   let candidate;
   if(later){
    try{
