@@ -84,7 +84,7 @@ for(const name of assets){
 // Bind the visible build label to the checked-out Git revision, not a mutable UI guess.
 let revision='local';
 try {const value=execFileSync('git',['rev-parse','HEAD'],{cwd:source,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();if(/^[a-f0-9]{40}$/.test(value))revision=value;} catch {}
-if(process.env.GITHUB_ACTIONS==='true'&&(!/^[a-f0-9]{40}$/.test(revision)||revision!==process.env.GITHUB_SHA))throw Error('Hosting revision mismatch');
+if(process.env.GITHUB_ACTIONS==='true'&&(!/^[a-f0-9]{40}$/.test(revision)||revision!==(process.env.V47_EXPECTED_HEAD||process.env.GITHUB_SHA)))throw Error('Hosting revision mismatch');
 const homepage=new URL('index.html',dist),html=await readFile(homepage,'utf8'),marker='>Build local</small>';
 if(html.split(marker).length!==2)throw Error('Visible build label missing');
 // Bind the dashboard and its changed academic dependencies to the visible revision.
