@@ -30,7 +30,7 @@ assert.equal(academicFreezeCanonicalMode('inspect',promotedBlob),'retired-read-o
 for(const op of ['activate','restore'])assert.throws(()=>academicFreezeCanonicalMode(op,promotedBlob),/retired/);
 assert.throws(()=>academicFreezeCanonicalMode('inspect','unknown'),/retired/);
 const archivedSource=readFileSync(new URL('./diagnostics/reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
-const currentSource=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
+const currentSource=readFileSync(new URL('./diagnostics/promoted-save-rules.rules',import.meta.url),'utf8');
 const inspect=pointer=>inspectRetiredAcademicFreeze({allSchoolsOpen:async()=>({allOpen:true}),call:async(method,name)=>{assert.equal(method,'GET');return name===release?{rulesetName:pointer}:{source:{files:[{content:name===prior?archivedSource:currentSource}]}}}});
 const retired=await inspect(promotedPointer);
 assert.equal(retired.candidateRetired,true);assert.equal(retired.changed,false);assert.equal(retired.activeBlob,promotedBlob);
