@@ -204,7 +204,7 @@ assert.match(partial.ledger.body,/Missing/);
 const partialSheet=partial.printFor('s1');
 assert.equal(partialSheet.ready,true);
 assert.match(partialSheet.html,/INCOMPLETE MARKS/);
-assert.match(partialSheet.html,/GPA: Missing/);
+assert.match(partialSheet.html,/GPA: —/);
 assert.match(partialSheet.html,/Missing \/ 100/);
 assert.match(partialSheet.html,/Internal Grade<\/th>/);
 assert.match(partialSheet.html,/Missing<\/td>/);
