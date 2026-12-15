@@ -179,6 +179,9 @@ $('historicalReference').onclick=()=>{
  if(isUpperSecondary()){status('कक्षा ११/१२ मा NEB स्रोत मात्र प्रयोग गर्नुहोस्।');return;}
  $('reportSource').value='legacy';
  $('reportSource').dispatchEvent(new Event('change'));
+ // Grade Sheet historical action is an individual sheet, not a full-class
+ // ledger. Enable the read-only per-student path so partial marks can render.
+ if(simpleSheet&&$('individualReview'))$('individualReview').checked=true;
  status('छानिएको कक्षा र Term का पुराना सुरक्षित V46 अङ्क लोड हुँदैछन्।');
  void $('load').onclick();
 };
