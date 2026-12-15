@@ -73,7 +73,7 @@ function renderResolvedGradeSheet(school,args,result,layoutOnly=false){
   :'@page{size:A5 portrait;margin:6mm}.sheet{width:136mm;min-height:197mm;padding:6mm}.sheet h1{font-size:13pt}.sheet h2{font-size:12pt}.sheet p,.sheet footer{font-size:8pt;margin:3px}.sheet table{margin-top:10px}.sheet td,.sheet th{padding:1mm;font-size:8pt}.sheet .notice{padding:3px}';
  let totalCredit='';
  if(terminalCredits){
-  const total=ordered.reduce((sum,item)=>sum+credit(item),0).toFixed(2);
+  const total=ordered.some(item=>!Number.isFinite(credit(item)))?'—':ordered.reduce((sum,item)=>sum+credit(item),0).toFixed(2);
   totalCredit=observedIX
    ?'<tr><td><b>Total</b></td><td>'+total+'</td><td colspan="2"></td></tr>'
    :'<tr><td colspan="2"><b>Total Credit Hours</b></td><td>'+total+'</td><td colspan="5"></td></tr>';
