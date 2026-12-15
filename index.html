@@ -12331,6 +12331,7 @@ function refreshResultExamOptions(){
  if(rows.some(x=>x.id===previous))sel.value=previous;
 }
 async function loadResultData(){
+ if(typeof loadExamTerms==="function")await loadExamTerms();
  if(!document.getElementById('resultExam'))return;
  try{
   if(!auth.currentUser||(!isAdmin()&&(!currentUserRole||currentUserRole.active!==true)))throw new Error('सक्रिय प्रयोगकर्ता Login आवश्यक छ।');
