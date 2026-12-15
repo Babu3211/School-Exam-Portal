@@ -4526,8 +4526,11 @@ try{
      await sheet.locator('#historicalReference[aria-pressed=true]').waitFor({state:'visible'});
      await sheet.locator('#load:enabled').waitFor({state:'visible'});
      assert.equal(await sheet.locator('#reportSource').inputValue(),'legacy');
-     assert.equal(await sheet.locator('#printSheet').isDisabled(),true);
-     assert.equal(await sheet.locator('#sheetFrame').getAttribute('srcdoc'),null);
+     await sheet.locator('#printSheet:enabled').waitFor({state:'visible'});
+     const historicalHtml=await sheet.locator('#sheetFrame').getAttribute('srcdoc');
+     assert.ok(historicalHtml,'Historical Grade Sheet should render for configured subjects even when no marks exist');
+     assert.match(historicalHtml,/Missing/);
+     assert.match(historicalHtml,/GPA: Missing/);
      assert.equal((await db.collection(base+'/marks').get()).size,0);
     }finally{await draft.set(stored2);await saved.set(ledger2)}
     assert.deepEqual(sheetSession.errors,[]);
