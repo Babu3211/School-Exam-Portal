@@ -141,8 +141,8 @@ export async function loadCurrentPrivateClassReview({db,api,auth,actor,schoolId,
   const components=validateConfiguredMarkComponents(config,scope);
   if(!source.exists()||draft?.revision!==expectedRevision)throw Error('Draft revision changed; reload');
   if(!review.exists()||!stored||Object.keys(stored).sort().join(',')!=='components,draft,draftId,format,reviewedAt,reviewedBy,schoolId'||stored.format!=='smss-v47-private-class-review-v1'||stored.schoolId!==schoolId||stored.draftId!==id||typeof stored.reviewedBy!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(stored.reviewedBy)||stored.draft?.revision!==expectedRevision||!sameMarkJson(stored.components,config.components))throw Error('Missing or changed private review');
-  const current=verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId:id},expectedStudentIds:ids,stored:draft});
-  const snapshot=verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId:id},expectedStudentIds:ids,stored:stored.draft});
+  const current=verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId},expectedStudentIds:ids,stored:draft});
+  const snapshot=verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId},expectedStudentIds:ids,stored:stored.draft});
   if(!sameDraftSnapshot(stored.draft,draft)||!sameMarkJson(snapshot.entries,current.entries))throw Error('Review no longer matches saved Draft');
   await recheckPrivateReviewRoster({tx,api,db,school,schoolId,classId,subjectId,subject:sub,roster:initialRoster,check});
   return {entries:snapshot.entries,components,rosterCount:ids.length,reviewedBy:stored.reviewedBy};
