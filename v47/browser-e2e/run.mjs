@@ -516,22 +516,29 @@ try{
    assert.equal(await page.locator('#printSheet').isDisabled(),true);
   }
   console.log('PASS Mark Ledger automatic incomplete historical inventory without grade/export: '+role);
-  await page.locator('#partialHistorical').check();
-  await page.locator('#load').click();
-  await wait(page,()=>!document.getElementById('partialHistoryArea').hidden);
-  assert.match(await page.locator('#partialHistoryTable').textContent(),/Missing/);
-  assert.ok((await page.locator('#partialHistoryTable').textContent()).includes(school.student));
-  assert.ok(!(await page.locator('#partialHistoryTable').textContent()).includes(school.sid===schools[0].sid?schools[1].student:schools[0].student));
-  assert.equal(await page.locator('#ledgerArea').isVisible(),false);
-  assert.equal(await page.locator('#sheetArea').isVisible(),false);
-  assert.equal(await page.locator('#exportExcel').isDisabled(),true);
-  assert.equal(await page.locator('#printSheet').isDisabled(),true);
-  await page.locator('#reportSource').selectOption('configuredCommitted');
-  assert.equal(await page.locator('#partialHistorical').isChecked(),false);
-  assert.equal(await page.locator('#partialHistorical').isDisabled(),true);
-  assert.equal(await page.locator('#partialHistoryArea').isVisible(),false);
-  assert.equal(await page.locator('#partialHistoryTable').textContent(),'');
-  console.log('PASS actual browser historical marks-only inventory, missing cells, tenant isolation and cleared review with export/print disabled: '+role);
+  if(role==='school_admin'){
+   await page.locator('#partialHistorical').check();
+   await page.locator('#load').click();
+   await wait(page,()=>!document.getElementById('partialHistoryArea').hidden);
+   assert.match(await page.locator('#partialHistoryTable').textContent(),/Missing/);
+   assert.ok((await page.locator('#partialHistoryTable').textContent()).includes(school.student));
+   assert.ok(!(await page.locator('#partialHistoryTable').textContent()).includes(school.sid===schools[0].sid?schools[1].student:schools[0].student));
+   assert.equal(await page.locator('#ledgerArea').isVisible(),false);
+   assert.equal(await page.locator('#sheetArea').isVisible(),false);
+   assert.equal(await page.locator('#exportExcel').isDisabled(),true);
+   assert.equal(await page.locator('#printSheet').isDisabled(),true);
+   await page.locator('#reportSource').selectOption('configuredCommitted');
+   assert.equal(await page.locator('#partialHistorical').isChecked(),false);
+   assert.equal(await page.locator('#partialHistorical').isDisabled(),true);
+   assert.equal(await page.locator('#partialHistoryArea').isVisible(),false);
+   assert.equal(await page.locator('#partialHistoryTable').textContent(),'');
+   console.log('PASS actual browser historical marks-only inventory, missing cells, tenant isolation and cleared review with export/print disabled: '+role);
+  }else{
+   assert.equal(await page.locator('#partialHistorical').isChecked(),false);
+   assert.equal(await page.locator('#partialHistoryArea').isVisible(),false);
+   assert.equal(await page.locator('#partialHistoryTable').textContent(),'');
+   console.log('PASS Viewer cannot opt into historical inventory without exact class/term Assessment Settings');
+  }
   // The native Mark Entry Ledger must show available historical totals even
   // when a class is incomplete, without silently treating it as a full report.
   await page.goto(origin+'/mark-entry-ledger.html?schoolId='+school.sid);
