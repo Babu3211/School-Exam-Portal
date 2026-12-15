@@ -6,7 +6,7 @@ import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 const uidOk=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 function scope({schoolId,classId,subjectId,examId}){
  if(typeof schoolId!=='string'||!/^[0-9]{5,20}$/.test(schoolId))throw Error('Invalid school');
- if(!/^(?:[1-9]|10)$/.test(classId)||!['1st','2nd','3rd','final'].includes(examId))throw Error('Reviewed class Save supports Classes 1–10 and three terms only');
+ if(!/^(?:[1-9]|10)$/.test(classId)||!['1st','2nd','final'].includes(examId))throw Error('Reviewed class Save supports Classes 1–10 and three terms only');
  return {schoolId,classId,subjectId,examId,id:completeClassDraftId({classId,subjectId,examId}),settingsId:classId+'_'+subjectId};
 }
 function eligibleRoster(manifest,s){
