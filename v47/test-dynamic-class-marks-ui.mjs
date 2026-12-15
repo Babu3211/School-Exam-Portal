@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 const html=readFileSync(new URL('./marks-entry.html',import.meta.url),'utf8');
 const js=readFileSync(new URL('./marks-entry-console.mjs',import.meta.url),'utf8');
+const native=readFileSync(new URL('./native-marks-entry-view.mjs',import.meta.url),'utf8');
 assert.doesNotMatch(html,/id="markSettingsId"/);assert.match(html,/Examination Settings स्वतः पहिचान हुन्छन्/);assert.match(html,/id="classMarkHeader"/);
 assert.match(html,/<option value="1st">First Term<\/option><option value="2nd">Second Term<\/option><option value="3rd">Third Term<\/option><option value="final">Final Term<\/option>/,'All four terms are equal first-class choices');
+assert.match(native,/value=\\\\\"3rd\\\\\">Third Term<\\\\\/option><option value=\\\\\"final\\\\\">Final Term/,'Native view also lists Third Term with the other official terms');
+assert.match(native,/साझा पूर्णाङ्क नै First, Second, Third र Final Term/,'Native view uses shared Subject Settings');
 assert.match(js,/discoverVerifiedSubjectExamSettings\(/);
 assert.match(js,/filtered=scope\.subjects/,'Mark Entry must list only subjects with canonical common Settings');
 assert.doesNotMatch(js,/filtered=scope\.registeredSubjects/,'Unconfigured registered subjects must not enter Mark Entry');assert.match(js,/classMarkSettings\.components/);assert.match(js,/inspectConfiguredClassMarks\(/);
