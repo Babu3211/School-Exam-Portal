@@ -40,9 +40,11 @@ export function buildSubjectCascadeMutations({schoolId,subjectId,classId,records
    }else if(c==='primary_local_curricula'){
     if(p.length!==4||p[3]!==classId+'_'+subjectId||d.format!=='school-local-curriculum-v1')reject();
    }else if(c==='teacher_mark_drafts'){
-    if(p.length!==6||p[4]!=='class_drafts'||p[5]!==completeClassDraftId(d)||p[3]!==d.updatedBy||d.settingsId!==p[5])reject();
-   }else if(c==='mark_settings'||c==='class_mark_drafts'){
-    if(p.length!==4||p[3]!==completeClassDraftId(d)||(c==='mark_settings'?d.id:d.settingsId)!==p[3])reject();
+    if(p.length!==6||p[4]!=='class_drafts'||p[5]!==completeClassDraftId(d)||p[3]!==d.updatedBy||d.settingsId!==d.classId+'_'+d.subjectId)reject();
+   }else if(c==='mark_settings'){
+    if(p.length!==4||p[3]!==d.classId+'_'+d.subjectId||d.id!==p[3])reject();
+   }else if(c==='class_mark_drafts'){
+    if(p.length!==4||p[3]!==completeClassDraftId(d)||d.settingsId!==d.classId+'_'+d.subjectId)reject();
    }else if(!['marks','component_marks','subject_assignments','teacher_assignments','cdc_observations','cdc_serofero_indicators'].includes(c)||p.length!==4||Object.hasOwn(d,'entries'))reject();
   }else if(row.action==='immutable_history_review'&&c==='class_mark_draft_reviews'){
    const draft=validateHistoricalPrivateReview(row.path,d,schoolId);
@@ -67,7 +69,7 @@ export function buildMemberCascadeMutations({schoolId,uid,actorUid,records,confi
    if(c==='teacher_assessment_drafts'||c==='admin_assessment_drafts'){
     if(!isOwnedWorksheet(row.path,d)||d.teacherUid!==uid)reject();
    }else if(c==='teacher_mark_drafts'){
-    if(p.length!==6||p[3]!==uid||p[4]!=='class_drafts'||p[5]!==completeClassDraftId(d)||d.updatedBy!==uid||d.settingsId!==p[5])reject();
+    if(p.length!==6||p[3]!==uid||p[4]!=='class_drafts'||p[5]!==completeClassDraftId(d)||d.updatedBy!==uid||d.settingsId!==d.classId+'_'+d.subjectId)reject();
    }else reject();
    continue;
   }else if(row.action==='shared_authorship_review'&&['marks','component_marks','attendance','subject_attendance','cdc_observations','cdc_serofero_indicators','class_mark_drafts','class_mark_draft_reviews','official_marks_publications','official_marks_audit','official_read_views','official_marks_pointers','marks_staging','public_results','public_result_lookup','public_result_exams','audit_logs','certificates'].includes(c)){
