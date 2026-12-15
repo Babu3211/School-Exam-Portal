@@ -62,6 +62,8 @@ export function buildExamCascadeMutations({schoolId,term,records,confirmation}){
    if(termOf(d.term??d.termKey)===term)blocked();
    continue;
   }
+  const declared=[n.examId,n.term,n.termKey].filter(x=>x!==undefined&&x!==null);
+  const matching=declared.some(x=>termOf(x)===term);
   if(c==='mark_settings'){
    const commonId=typeof d.classId==='string'&&typeof d.subjectId==='string'?d.classId+'_'+d.subjectId:null;
    if(d.schoolId!==schoolId)blocked();
@@ -71,8 +73,6 @@ export function buildExamCascadeMutations({schoolId,term,records,confirmation}){
    if(matching||declared.length||commonId&&d.id!==commonId)blocked();
    continue;
   }
-  const declared=[n.examId,n.term,n.termKey].filter(x=>x!==undefined&&x!==null);
-  const matching=declared.some(x=>termOf(x)===term);
   if(!matching){
    if(termCollections.has(c)&&(!declared.length||declared.some(x=>!termOf(x))))blocked();
    continue;
