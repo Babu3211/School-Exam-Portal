@@ -583,11 +583,10 @@ match /accounting_salary_full_profile_review_notes/{pid} {
               && d.updatedBy == teacherUid
               && d.updatedAt == request.time
               && exists(config)
-              && get(config).data.get('id', '') == id
+              && get(config).data.get('id', '') == d.classId + '_' + d.subjectId
               && get(config).data.get('schoolId', '') == sid
               && get(config).data.get('classId', '') == d.classId
               && get(config).data.get('subjectId', '') == d.subjectId
-              && get(config).data.get('examId', '') == d.examId
               && get(config).data.get('active', false) == true
               && exists(subject)
               && get(subject).data.get('schoolId', '') == sid
@@ -670,7 +669,6 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && get(config).data.get('schoolId', '') == sid
             && get(config).data.get('classId', '') == d.classId
             && get(config).data.get('subjectId', '') == d.subjectId
-            && get(config).data.get('examId', '') == d.examId
             && get(config).data.get('active', false) == true;
         }
         // Drafts contain unpublished assessment scores: do not expose them to
