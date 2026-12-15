@@ -345,7 +345,7 @@ console.log('PASS independent student sheet review preserves full subject valida
  const extra=prepareIndividualLegacySheetReview({...input,records:[...marks,mark(roster[0],catalog[2])]});
  assert.equal(extra.completeRecordCount,1);assert.equal(extra.printFor('s1').ready,false);assert.match(extra.printFor('s1').reason,/छनोट नगरेको/);assert.equal(extra.printFor('s2').ready,true);
  const incomplete=prepareIndividualLegacySheetReview({...input,records:marks.filter(r=>!(r.studentId==='s1'&&r.subjectId==='opt_a'))});
- assert.equal(incomplete.printFor('s1').ready,false);assert.match(incomplete.printFor('s1').reason,/Optional I Economics/);
+ assert.equal(incomplete.printFor('s1').ready,true);assert.match(incomplete.printFor('s1').html,/Optional I Economics/);assert.match(incomplete.printFor('s1').html,/Missing/);assert.match(incomplete.printFor('s1').html,/GPA: Missing/);
  assert.throws(()=>prepareLegacyGradeReport({...input,records:roster.flatMap(st=>catalog.map(sub=>mark(st,sub)))}),{code:'smss/elective-roster-required'});
  assert.throws(()=>legacyGradePreviewExcel(review),/read-only/);
 
