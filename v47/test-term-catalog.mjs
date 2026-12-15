@@ -30,6 +30,6 @@ for(const term of [...EXAM_TERMS,custom.id]){
  assert.throws(()=>validateCompleteClassMarks({...full,entries:[entry]}),/Cannot save: 1 students/);
  assert.throws(()=>validateCompleteClassMarks({...full,entries:[entry,{...entry,studentId:'student_2',term:'1st'===term?'2nd':'1st'}]}),/Mixed class, term or subject/);
 }
-assert.equal(markPaths.size,EXAM_TERMS.length);
+assert.equal(markPaths.size,EXAM_TERMS.length+1);
 for(const term of ['',null,'third','3rd term','annual','Weekly','custom_','custom_-bad','custom_a'.repeat(20)])assert.throws(()=>validateExamTerm(term),/Unsupported exam term/);
 console.log('V47 built-in and custom exam term validation checks passed');
