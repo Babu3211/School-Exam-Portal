@@ -4515,10 +4515,10 @@ try{
      await saved.delete();
      await sheet.locator('#reportCurrentSource').click();
      await sheet.locator('#progress').waitFor({state:'visible'});
-     await p.waitForFunction(()=>document.querySelector('#nativeGradeReport #progress')?.textContent?.includes('रिपोर्ट खुलेन:'),{timeout:30000});
-     await sheet.locator('#load:enabled').waitFor({state:'visible'});
+     await sheet.locator('#load:enabled').waitFor({state:'visible',timeout:30000});
+     const blockedProgress=await sheet.locator('#progress').textContent();
+     assert.match(blockedProgress,/रिपोर्ट खुलेन:/,'Pending current draft must block historical fallback; actual Grade Sheet status: '+blockedProgress);
      assert.equal(await sheet.locator('#reportSource').inputValue(),'sparkReviewedSave');
-     assert.match(await sheet.locator('#progress').textContent(),/रिपोर्ट खुलेन:/);
      assert.equal(await sheet.locator('#reportErrorDetail').isVisible(),false,'No first-missing-subject detail is expected when the reviewed-save source is entirely missing');
      assert.equal(await sheet.locator('#printSheet').isDisabled(),true);
      await draft.delete();
