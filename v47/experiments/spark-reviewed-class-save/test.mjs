@@ -27,7 +27,7 @@ try{
  const patchSchool=async data=>env.withSecurityRulesDisabled(c=>api.updateDoc(path(c.firestore()),data));
  for(const invalid of [{classId:'11'},{examId:'weekly'}]){
   await assert.rejects(saveReviewedClass({...args,...invalid,expectedDraftRevision:1}),/all four terms/);
-  await assert.rejects(readReviewedClass({...args,...invalid}),/three terms only/);
+  await assert.rejects(readReviewedClass({...args,...invalid}),/all four terms/);
  }
  await patchSchool({sparkReviewedClassSavesEnabled:false});
  await assert.rejects(saveReviewedClass({...args,expectedDraftRevision:1}),/not enabled/);
