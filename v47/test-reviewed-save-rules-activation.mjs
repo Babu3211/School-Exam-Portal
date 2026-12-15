@@ -34,7 +34,7 @@ const retiredCall=async()=>{apiCalls++;throw Error('Unexpected API')};
 for(const op of ['activate','restore'])await assert.rejects(operate({call:retiredCall,allSchoolsOpen:async()=>{},op,candidate:reviewedSources(),canonicalHash:candidateBlob}),/retired/);
 assert.equal(apiCalls,0);
 const activeCandidate=root+'/rulesets/f695f077-62e7-4daa-8905-c450e03c3dc6';
-const archivedSource=readFileSync(new URL('./diagnostics/reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
+const archivedSource=readFileSync(new URL('./diagnostics/reviewed-save-common-settings-baseline.rules',import.meta.url),'utf8');
 const currentSource=reviewedSources();
 const inspect=pointer=>operate({op:'inspect',candidate:currentSource,canonicalHash:candidateBlob,allSchoolsOpen:async()=>({allOpen:true}),call:async(method,name)=>{assert.equal(method,'GET');return name===release?{rulesetName:pointer}:{source:{files:[{content:name===prior?archivedSource:currentSource}]}}}});
 assert.equal((await inspect(activeCandidate)).changed,false);
