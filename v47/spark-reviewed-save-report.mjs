@@ -59,7 +59,7 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
    const initial=subjectScope.settings.find(s=>s.subjectId===subject.id);
    const currentConfig={id:config.id,schoolId:config.schoolId,classId:config.classId,subjectId:config.subjectId,examId:config.examId,active:config.active,components:config.components};
    if(!same(initial,currentConfig))throw Error('Settings changed during report; reload');
-   if(!stored.exists()){missing.push(subject.name);continue;}
+   if(!stored.exists()){missing.push(subject.name);if(configuredGrade===true)bySubject.set(subject.id,{components:config.components,entries:[],missing:true});continue;}
    const verified=verifyReviewedClassSnapshot({schoolId,classId:classNo,subjectId:subject.id,examId:term,manifest,settings:config,saved:stored.data()});
    bySubject.set(subject.id,{components:config.components,entries:verified.entries});
   }
