@@ -60,7 +60,7 @@ import {auditAllTermSettingsCoverage,allTermSettingsAuditWorkbook} from './entry
  const result=auditAllTermSettingsCoverage({...scope,subjects,settings:[d]});
  assert.equal(result.matched,4);assert.equal(result.reviewRequired,0);assert.deepEqual(result.reports.map(r=>r.examId),['1st','2nd','3rd','final']);
  assert.ok(['Common settings valid','Configured settings valid'].includes(result.reports[3].rows[0].status));assert.equal(result.iemisVerified,false);
- assert.throws(()=>auditAllTermSettingsCoverage({...scope,subjects,settings:[d,{...d,id:'9_computer_2nd'}]}),/identity/);
+ assert.equal(auditAllTermSettingsCoverage({...scope,subjects,settings:[d,{...d,id:'9_computer_2nd'}]}).reviewRequired,4);
  assert.throws(()=>auditAllTermSettingsCoverage({...scope,subjects,settings:[{...d,schoolId:'54321'}]}),/identity/);
  const file=allTermSettingsAuditWorkbook(result);assert.equal(file.filename,'V47-COMMON-SETTINGS-AUDIT-12345-9-ALL-TERMS.xlsx');
  assert.match(new TextDecoder().decode(await file.blob.arrayBuffer()),/Missing active settings/);
