@@ -63,7 +63,7 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
    const verified=verifyReviewedClassSnapshot({schoolId,classId:classNo,subjectId:subject.id,examId:term,manifest,settings:config,saved:stored.data()});
    bySubject.set(subject.id,{components:config.components,entries:verified.entries});
   }
-  if(missing.length&&configuredGrade!==true)throw Object.assign(Error('Reviewed class Save missing'),{code:'smss/report-reviewed-save-missing',missingSubjectName:missing.length===subjects.length?undefined:missing[0],missingSubjectNames:missing,missingSubjectCount:missing.length,allReviewedSavesMissing:role==='school_admin'&&missing.length===subjects.length});
+  if(missing.length&&(configuredGrade!==true||missing.length===subjects.length))throw Object.assign(Error('Reviewed class Save missing'),{code:'smss/report-reviewed-save-missing',missingSubjectName:missing.length===subjects.length?undefined:missing[0],missingSubjectNames:missing,missingSubjectCount:missing.length,allReviewedSavesMissing:role==='school_admin'&&missing.length===subjects.length});
   return {missingSubjects:missing,school:{nameEnglish:pr?.nameEnglish||sc.name,nameNepali:pr?.nameNepali||'',addressEnglish:pr?.addressEnglish||'',addressNepali:pr?.addressNepali||''},bySubject};
  });
  const [after,afterRegistered]=await boundedReadBatch([()=>loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo}),subjectsQuery],2,read=>read(),check);
