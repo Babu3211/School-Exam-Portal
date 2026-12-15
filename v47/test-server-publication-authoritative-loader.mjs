@@ -7,7 +7,7 @@ import {officialClassPointerId} from './server-publication-authoritative-preflig
 const scope={schoolId:'12345',classId:'9',subjectId:'computer',examId:'final'};
 const actorUid='admin_1',publicationId='pub_00000001';
 const base='schools/'+scope.schoolId;
-const classDraftId='9_computer_final';
+const classDraftId='9_computer_final',settingsId='9_computer';
 class MockTimestamp {
  constructor(seconds,nanoseconds){this.seconds=seconds;this.nanoseconds=nanoseconds}
  toMillis(){return this.seconds*1000+this.nanoseconds/1e6}
@@ -29,7 +29,7 @@ function makeDatabase(count){
  put(base,{id:scope.schoolId,active:true});
  put(base+'/members/'+actorUid,{uid:actorUid,role:'school_admin',schoolId:scope.schoolId,active:true});
  put(base+'/subjects/computer',{schoolId:scope.schoolId,class:'9',active:true,name:'Computer'});
- put(base+'/mark_settings/'+classDraftId,{
+ put(base+'/mark_settings/'+settingsId,{
   id:classDraftId,...scope,active:true,components:[
    {key:'written',name:'Written',fullMarks:40},
    {key:'practical',name:'Practical',fullMarks:60}
@@ -45,7 +45,7 @@ function makeDatabase(count){
  }
  put(base+'/class_mark_drafts/'+classDraftId,{
   format:'smss-v47-complete-class-draft-v1',state:'draft',
-  ...scope,settingsId:classDraftId,rosterCount:count,revision:1,
+  ...scope,settingsId,rosterCount:count,revision:1,
   updatedBy:actorUid,updatedAt:'2026-11-23T08:00:00Z',entries
  });
  const snapshot=path=>({
@@ -144,7 +144,7 @@ for(const size of [1,101,500,1500]){
 }
 {
  const h=await createStaged(101),before=h.writes;
- h.docs.get(base+'/mark_settings/'+classDraftId).components[0].fullMarks=35;
+ h.docs.get(base+'/mark_settings/'+settingsId).components[0].fullMarks=35;
  await assert.rejects(commitTrustedOfficialClassPublication(h.options),/Invalid|Examination|review|settings|Out of range|stale|altered/i);
  assert.equal(h.writes,before);
 }
@@ -187,7 +187,7 @@ for(const size of [1,101,500,1500]){
  const reviewPath=base+'/class_mark_draft_reviews/'+classDraftId+'/revisions/r1';
  const saved=h.docs.get(draftPath);
  saved.updatedAt={seconds:1795507200,nanoseconds:123456789};
- const settings=h.docs.get(base+'/mark_settings/'+classDraftId);
+ const settings=h.docs.get(base+'/mark_settings/'+settingsId);
  const review={format:'smss-v47-private-class-review-v1',schoolId:scope.schoolId,draftId:classDraftId,
   draft:clone(saved),components:clone(settings.components),reviewedBy:actorUid,
   reviewedAt:{seconds:1795507201,nanoseconds:0}};
