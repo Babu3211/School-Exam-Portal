@@ -11,6 +11,8 @@ import {join,resolve} from 'node:path';
 import {build} from 'esbuild';
 import {chromium} from 'playwright';
 import {excelWorkbook} from '../excel-workbook.mjs';
+// Run report contract tests in the same isolated browser acceptance job.
+await import('../test-grade-report-browser-ui.mjs');
 import {parseLocalAssessmentSource,LOCAL_SOURCE_REVISION} from '../primary-assessment-local-source.mjs';
 import {todayAssessmentDate2083} from '../assessment-date-2083.mjs';
 import {v46LowerMathReference} from '../primary-assessment-v46-lower-math.mjs';
