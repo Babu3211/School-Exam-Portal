@@ -152,7 +152,7 @@ $('fillPrimarySettings').onclick=()=>{
   primaryShortcutLoaded=true;
   $('primaryAchievementCount').value='';
   syncSettingsEditor();
-  $('settingsCreateResult').textContent='पूर्णाङ्क गणना भयो। विषय, Term र शीर्षक जाँचेर मात्र Create गर्नुहोस्। अझै सुरक्षित भएको छैन।';
+  $('settingsCreateResult').textContent='पूर्णाङ्क गणना भयो। कक्षा, विषय र साझा शीर्षक जाँचेर मात्र Create गर्नुहोस्। अझै सुरक्षित भएको छैन।';
  }catch(e){$('settingsCreateResult').textContent='सिकाइ उपलब्धिको सही धनात्मक पूर्ण सङ्ख्या राख्नुहोस्। (१–५०००)';}
 };
 
@@ -280,7 +280,7 @@ $('loadLegacySettings').onclick=async()=>{
   legacySettingsLoaded=true;
   $('legacyTermCoverage').textContent='Shared Settings for First, Second, Third and Final: '+(coverage[0].exists?'Already exists':'Not yet created');
   for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;
-  $('legacySettingsStatus').textContent='मूल विषय: '+result.sourceSubject+' ('+result.sourceScope+')। पुराना सुरक्षित शीर्षक र पूर्णाङ्क मात्र भरिए। Term र पूर्णाङ्क जाँचेर Create गर्नुहोस्। Final को छुट्टै Theory पूर्णाङ्क स्वतः थपिएको छैन।';
+  $('legacySettingsStatus').textContent='मूल विषय: '+result.sourceSubject+' ('+result.sourceScope+')। पुराना सुरक्षित शीर्षक र पूर्णाङ्क मात्र फाराममा भरिए। साझा Settings सबै Term मा लागू हुन्छ; सिर्जना गर्नुअघि कक्षा, विषय र पूर्णाङ्क जाँच्नुहोस्।';
  }catch(e){if(epoch===attempt&&optionRequest===request)$('legacySettingsStatus').textContent='पुरानो Settings लोड भएन। विषय, कक्षा र पूर्णाङ्क जाँच्नुहोस्। '+neError(e)}
  finally{if(epoch===attempt)lock(false)}
 };
