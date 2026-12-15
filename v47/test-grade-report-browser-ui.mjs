@@ -191,7 +191,7 @@ const partialSubjects=[
 ];
 const partialComponents=[{key:'written',name:'Written',fullMarks:50},{key:'oral',name:'Oral',fullMarks:50}];
 const partialBySubject=new Map([
- ['math',{components:partialComponents,entries:partialStudents.map((st,i)=>({studentId:st.id,isAbsent:false,values:{written:40+i,oral:45},totalObtained:85+i}))}],
+ ['math',{components:partialComponents,entries:[{studentId:'s1',isAbsent:false,values:{written:40,oral:45},totalObtained:85}]}],
  ['science',{components:partialComponents,entries:[],missing:true}]
 ]);
 const partial=prepareConfiguredGradeReview({schoolId:partialSchoolId,school:{nameEnglish:'Synthetic School'},classNo:partialClass,term:partialTerm,students:partialStudents,subjects:partialSubjects,bySubject:partialBySubject});
@@ -200,12 +200,14 @@ assert.equal(partial.summary.complete,false);
 assert.equal(partial.missingSubjectCount,1);
 assert.equal(partial.summary.rows[0].gpa,null);
 assert.equal(partial.summary.rows[1].gpa,null);
+assert.equal(partial.summary.rows[1].subjects[0].summary.missing,true);
 assert.match(partial.ledger.body,/Missing/);
 const partialSheet=partial.printFor('s1');
 assert.equal(partialSheet.ready,true);
 assert.match(partialSheet.html,/INCOMPLETE MARKS/);
 assert.match(partialSheet.html,/GPA: Missing/);
 assert.match(partialSheet.html,/Missing \/ 100/);
+assert.match(partial.printFor('s2').html,/Missing \/ 100/);
 assert.match(partialSheet.html,/Internal Grade<\/th>/);
 assert.match(partialSheet.html,/Missing<\/td>/);
 const emptyBySubject=new Map(partialSubjects.map(s=>[s.id,{components:partialComponents,entries:[],missing:true}]));
