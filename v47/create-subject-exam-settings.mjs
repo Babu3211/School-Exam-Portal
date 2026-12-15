@@ -20,6 +20,7 @@ export async function createNewSubjectExamSettings({db,api,actor,settings,additi
  const prepared=prepareNewSubjectExamSettings(settings);
  if(settings.id!==prepared.id)throw new Error('Settings document ID mismatch');
  if(!Array.isArray(additionalTerms)||additionalTerms.length)throw Error('Common Subject Settings are created once; per-term copies are not supported');
+ if(!Array.isArray(additionalSubjects)||additionalSubjects.length>4)throw Error('Create at most five common subject settings per batch');
  const additional=[];
  // At most five common class/subject Settings records per transaction.
  const subjectBatch=additionalSubjects.map(row=>{
