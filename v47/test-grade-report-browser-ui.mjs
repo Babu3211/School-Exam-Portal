@@ -178,3 +178,40 @@ assert.match(ui,/option\.hidden=isUpperSecondary\(\)\?option!==o:option===o/);
 assert.match(ui,/historicalReference'\)\.hidden=isUpperSecondary\(\)/);
 assert.match(ui,/if\(!nebSourceAllowed\(\$\('reportSource'\)\.value\)\)\{clearReview\(\);status\(/);
 console.log('PASS NEB-only Grade XI/XII report source guard; V46 historical reports remain available for Classes 1–10');
+
+import {prepareConfiguredGradeReview} from './configured-grade-review.mjs';
+const partialSchoolId='12345',partialClass='9',partialTerm='1st';
+const partialStudents=[
+ {id:'s1',schoolId:partialSchoolId,class:partialClass,active:true,nameEnglish:'Alpha Student'},
+ {id:'s2',schoolId:partialSchoolId,class:partialClass,active:true,nameEnglish:'Beta Student'}
+];
+const partialSubjects=[
+ {id:'math',schoolId:partialSchoolId,class:partialClass,active:true,name:'Mathematics',creditHour:4},
+ {id:'science',schoolId:partialSchoolId,class:partialClass,active:true,name:'Science',creditHour:4}
+];
+const partialComponents=[{key:'written',name:'Written',fullMarks:50},{key:'oral',name:'Oral',fullMarks:50}];
+const partialBySubject=new Map([
+ ['math',{components:partialComponents,entries:partialStudents.map((st,i)=>({studentId:st.id,isAbsent:false,values:{written:40+i,oral:45},totalObtained:85+i}))}],
+ ['science',{components:partialComponents,entries:[],missing:true}]
+]);
+const partial=prepareConfiguredGradeReview({schoolId:partialSchoolId,school:{nameEnglish:'Synthetic School'},classNo:partialClass,term:partialTerm,students:partialStudents,subjects:partialSubjects,bySubject:partialBySubject});
+assert.equal(partial.configuredGradePreview,true);
+assert.equal(partial.summary.complete,false);
+assert.equal(partial.missingSubjectCount,1);
+assert.equal(partial.summary.rows[0].gpa,null);
+assert.equal(partial.summary.rows[1].gpa,null);
+assert.match(partial.ledger.body,/Missing/);
+const partialSheet=partial.printFor('s1');
+assert.equal(partialSheet.ready,true);
+assert.match(partialSheet.html,/INCOMPLETE MARKS/);
+assert.match(partialSheet.html,/GPA: Missing/);
+assert.match(partialSheet.html,/Missing \/ 100/);
+assert.match(partialSheet.html,/Internal Grade<\/th>/);
+assert.match(partialSheet.html,/Missing<\/td>/);
+const emptyBySubject=new Map(partialSubjects.map(s=>[s.id,{components:partialComponents,entries:[],missing:true}]));
+const noMarks=prepareConfiguredGradeReview({schoolId:partialSchoolId,school:{nameEnglish:'Synthetic School'},classNo:partialClass,term:partialTerm,students:partialStudents,subjects:partialSubjects,bySubject:emptyBySubject});
+assert.equal(noMarks.summary.complete,false);
+assert.equal(noMarks.summary.rows[0].gpa,null);
+assert.equal(noMarks.printFor('s2').ready,true);
+assert.match(noMarks.printFor('s2').html,/GPA: Missing/);
+console.log('PASS incomplete configured Grade Sheet: saved subjects show, missing marks/grades/GPA are explicitly labelled Missing; zero saved subjects still render a pending-GPA sheet');
