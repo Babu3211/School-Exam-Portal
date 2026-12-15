@@ -4514,10 +4514,12 @@ try{
      await sheet.locator('#term').selectOption('final');
      await saved.delete();
      await sheet.locator('#reportCurrentSource').click();
-     await sheet.locator('#reportErrorDetail').waitFor({state:'visible'});
+     await sheet.locator('#progress').waitFor({state:'visible'});
+     await wait(p,()=>sheet.locator('#progress').textContent().then(value=>value.includes('रिपोर्ट खुलेन:')));
      await sheet.locator('#load:enabled').waitFor({state:'visible'});
      assert.equal(await sheet.locator('#reportSource').inputValue(),'sparkReviewedSave');
-     assert.match(await sheet.locator('#reportErrorDetail').textContent(),/Previous Marks/);
+     assert.match(await sheet.locator('#progress').textContent(),/रिपोर्ट खुलेन:/);
+     assert.equal(await sheet.locator('#reportErrorDetail').isVisible(),false,'No first-missing-subject detail is expected when the reviewed-save source is entirely missing');
      assert.equal(await sheet.locator('#printSheet').isDisabled(),true);
      await draft.delete();
      await sheet.locator('#reportCurrentSource').click();
