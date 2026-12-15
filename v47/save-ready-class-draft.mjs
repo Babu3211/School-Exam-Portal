@@ -71,7 +71,7 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   if(prior.exists()){
    const p=prior.data();
    if(['11','12'].includes(classId)&&(!Array.isArray(p?.entries)||!sameMarkJson(p.entries.map(r=>r.studentId).sort(),planned.data.entries.map(r=>r.studentId).sort())))throw Error('Existing NEB Draft has different enrollment; preserve it and review separately');
-   if(p?.format!==planned.data.format||p.state!=='draft'||p.schoolId!==schoolId||p.classId!==classId||p.subjectId!==subjectId||p.examId!==examId||p.settingsId!==id||teacher&&p.updatedBy!==uid)throw Error('Stored Draft identity mismatch');
+   if(p?.format!==planned.data.format||p.state!=='draft'||p.schoolId!==schoolId||p.classId!==classId||p.subjectId!==subjectId||p.examId!==examId||p.settingsId!==settingsId||teacher&&p.updatedBy!==uid)throw Error('Stored Draft identity mismatch');
   }
  };
  if(before)checkPrior(before.prior);
