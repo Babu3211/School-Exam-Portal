@@ -39,8 +39,12 @@ if(changed.includes("package.json")){
  const current=JSON.parse(readFileSync("package.json","utf8"));
  const originalScripts=baseline.scripts||{};
  const currentScripts=current.scripts||{};
- packageScriptsSafe=Object.entries(originalScripts).every(([key,value])=>currentScripts[key]===value)
-   && Object.keys(currentScripts).filter(key=>!(key in originalScripts)).every(key=>key.startsWith("test:v47"))
+ const privateSaveScript="node v47/test-teacher-private-save-only.mjs";
+ const privateSaveAppend=" && npm run test:v47:teacher-private-save";
+ packageScriptsSafe=Object.entries(originalScripts).every(([key,value])=>
+     key==="test:v47" ? currentScripts[key]===value+privateSaveAppend : currentScripts[key]===value)
+   && currentScripts["test:v47:teacher-private-save"]===privateSaveScript
+   && Object.keys(currentScripts).filter(key=>!(key in originalScripts)).every(key=>key==="test:v47:teacher-private-save")
    && Object.entries(baseline).filter(([key])=>key!=="scripts").every(([key,value])=>JSON.stringify(current[key])===JSON.stringify(value))
    && Object.keys(current).every(key=>key==="scripts" || key in baseline);
 }
