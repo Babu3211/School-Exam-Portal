@@ -50,14 +50,14 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
   for(const subject of subjects){
    const expectedIds=enrollment.get(subject.id);
    if(expectedIds.length!==roster.count||(['9','10'].includes(classNo)&&electiveSlotForSubject(subject.name)))throw Error('Elective saved-class report not enabled');
-   const id=completeClassDraftId({classId:classNo,subjectId:subject.id,examId:term});
-   const [current,settings,stored]=await Promise.all([tx.get(path('subjects',subject.id)),tx.get(path('mark_settings',id)),tx.get(path('spark_reviewed_class_saves',id))]);check();
+   const id=completeClassDraftId({classId:classNo,subjectId:subject.id,examId:term}),settingsId=classNo+'_'+subject.id;
+   const [current,settings,stored]=await Promise.all([tx.get(path('subjects',subject.id)),tx.get(path('mark_settings',settingsId)),tx.get(path('spark_reviewed_class_saves',id))]);check();
    if(!current.exists()||!same({...current.data(),id:subject.id},subject))throw Error('Subject changed during report');
    if(!settings.exists())throw Object.assign(Error('Missing settings for '+subject.name),{code:'smss/report-settings-missing',missingSubjectName:subject.name});
    const config=settings.data();
-   if(config.id!==id||config.active!==true)throw Error('Inactive or mismatched settings');
+   if(config.id!==settingsId||config.active!==true)throw Error('Inactive or mismatched settings');
    const initial=subjectScope.settings.find(s=>s.subjectId===subject.id);
-   const currentConfig={id:config.id,schoolId:config.schoolId,classId:config.classId,subjectId:config.subjectId,examId:config.examId,active:config.active,components:config.components};
+   const currentConfig={id:config.id,schoolId:config.schoolId,classId:config.classId,subjectId:config.subjectId,active:config.active,components:config.components};
    if(!same(initial,currentConfig))throw Error('Settings changed during report; reload');
    if(!stored.exists()){missing.push(subject.name);if(configuredGrade===true)bySubject.set(subject.id,{components:config.components,entries:[],missing:true});continue;}
    const verified=verifyReviewedClassSnapshot({schoolId,classId:classNo,subjectId:subject.id,examId:term,manifest,settings:config,saved:stored.data()});
