@@ -1097,7 +1097,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow get, list: if canRead(sid);
         allow create, update, delete: if false;
       }
-      // One immutable configuration per class/subject/term. No updates or deletes.
+      // One immutable common configuration per class/subject, shared by every term. No updates or deletes.
       match /mark_settings/{id} {
         function validComponent(c) {
           return c is map
