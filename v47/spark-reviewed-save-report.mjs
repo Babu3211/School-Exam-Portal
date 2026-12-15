@@ -59,12 +59,12 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
    const initial=subjectScope.settings.find(s=>s.subjectId===subject.id);
    const currentConfig={id:config.id,schoolId:config.schoolId,classId:config.classId,subjectId:config.subjectId,examId:config.examId,active:config.active,components:config.components};
    if(!same(initial,currentConfig))throw Error('Settings changed during report; reload');
-   if(!stored.exists()){missing.push(subject.name);continue;}
+   if(!stored.exists()){missing.push(subject.name);if(configuredGrade===true)bySubject.set(subject.id,{components:config.components,entries:[],missing:true});continue;}
    const verified=verifyReviewedClassSnapshot({schoolId,classId:classNo,subjectId:subject.id,examId:term,manifest,settings:config,saved:stored.data()});
    bySubject.set(subject.id,{components:config.components,entries:verified.entries});
   }
-  if(missing.length)throw Object.assign(Error('Reviewed class Save missing'),{code:'smss/report-reviewed-save-missing',missingSubjectName:missing[0],missingSubjectNames:missing,missingSubjectCount:missing.length,allReviewedSavesMissing:role==='school_admin'&&bySubject.size===0&&missing.length===subjects.length});
-  return {school:{nameEnglish:pr?.nameEnglish||sc.name,nameNepali:pr?.nameNepali||'',addressEnglish:pr?.addressEnglish||'',addressNepali:pr?.addressNepali||''},bySubject};
+  if(missing.length&&configuredGrade!==true)throw Object.assign(Error('Reviewed class Save missing'),{code:'smss/report-reviewed-save-missing',missingSubjectName:missing[0],missingSubjectNames:missing,missingSubjectCount:missing.length,allReviewedSavesMissing:role==='school_admin'&&bySubject.size===0&&missing.length===subjects.length});
+  return {missingSubjects:missing,school:{nameEnglish:pr?.nameEnglish||sc.name,nameNepali:pr?.nameNepali||'',addressEnglish:pr?.addressEnglish||'',addressNepali:pr?.addressNepali||''},bySubject};
  });
  const [after,afterRegistered]=await boundedReadBatch([()=>loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo}),subjectsQuery],2,read=>read(),check);
  if(!same(registeredSubjects,afterRegistered))throw Error('Registered subject catalogue changed during report; reload');
