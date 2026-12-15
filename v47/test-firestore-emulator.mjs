@@ -128,7 +128,7 @@ try{
  const preview=await loadSparkDraftReport(reportArgs);
  if(preview.summary.rows[0].gpa!==4||preview.publicationAllowed!==false||!preview.draftPreview)throw Error('Private Spark report GPA or preview guard incorrect');
  await assertFails(getDoc(doc(viewer,'schools',reportSid,'class_mark_drafts',reportDraftId)));
- await assertFails(getDoc(doc(db('admin_87654321'),'schools',reportSid,'class_mark_drafts',reportId)));
+ await assertFails(getDoc(doc(db('admin_87654321'),'schools',reportSid,'class_mark_drafts',reportDraftId)));
  console.log('PASS actual Web SDK Spark private draft report and cross-school/Viewer deny');
  const reportScope={schoolId:reportSid,classId:'1',subjectId:'reportmath',examId:'final'};
  const sha=v=>createHash('sha256').update(v).digest('hex');
