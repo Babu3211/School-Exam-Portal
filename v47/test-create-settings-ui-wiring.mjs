@@ -31,7 +31,7 @@ const review=js.slice(js.indexOf('async function readLegacyClassPreview'),js.ind
 assert.match(review,/oldTermSettings=existing\.filter/);
 assert.match(review,/new Set\(oldTermSettings\.map/);
 assert.match(review,/Conflict — manual review/);
-assert.match(review,/पुरानो Term Settings सबैमा समान/);
+assert.match(review,/पुराना Term Settings सबैमा समान/);
 assert.match(review,/prepareReviewableLegacySettingsEditor\(input\)/);
 assert.match(review,/candidate\.settings\.id/);
 assert.match(js,/prepareReviewableLegacySettingsEditor\(\{schoolId:selectedSchoolId,classId,subjectId,examId,subjects,records\}\)/);
