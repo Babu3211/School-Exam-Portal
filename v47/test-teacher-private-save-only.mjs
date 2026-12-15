@@ -7,7 +7,7 @@ for(const file of ['teacher-v46-grid-workspace.mjs','teacher-assigned-class-cons
  assert.doesNotMatch(source,/prepareTeacherInternalSave|finalizeTeacherInternalSave/,'Teacher UI must not write the shared school ledger');
  assert.doesNotMatch(source,/spark_reviewed_class_saves/,'Teacher UI must not write shared reviewed marks');
  assert.match(source,/Admin review/,'Teacher must be told the Draft awaits Admin review');
- assert.match(source,/Saved successfully\\./,'Save confirmation must be shown after verified private Draft save');
+ assert.match(source,/Saved successfully\./,'Save confirmation must be shown after verified private Draft save');
 }
 const privateSave=read('./save-verified-teacher-class-draft.mjs');
 assert.match(privateSave,/teacher_mark_drafts/,'Private teacher draft path must remain the only write destination');
