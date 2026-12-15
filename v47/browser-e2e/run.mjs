@@ -493,8 +493,8 @@ try{
   await page.locator('#historicalReference').click();
   assert.equal(await page.locator('#partialHistorical').isEnabled(),true);
   assert.equal(await page.locator('#partialHistorical').isChecked(),false);
-  if(role==='viewer'){
-   // This synthetic Viewer school has no First Term Assessment Setting.
+  if(role!=='school_admin'){
+   // This synthetic read-only school role has no First Term Assessment Setting.
    // Missing settings must fail closed rather than expose historical rows.
    await page.locator('#load').click();
    await wait(page,()=>document.getElementById('progress').textContent.includes('Assessment Settings'));
@@ -504,7 +504,7 @@ try{
    assert.equal(await page.locator('#gradeOutput').textContent(),'');
    assert.equal(await page.locator('#exportExcel').isDisabled(),true);
    assert.equal(await page.locator('#printSheet').isDisabled(),true);
-   console.log('PASS Viewer historical review fails closed when exact class/term Assessment Settings are missing');
+   console.log('PASS read-only historical review fails closed when exact class/term Assessment Settings are missing');
   }else{
    await wait(page,()=>!document.getElementById('partialHistoryArea').hidden);
    assert.match(await page.locator('#partialHistoryTable').textContent(),/Missing/);
@@ -537,7 +537,7 @@ try{
    assert.equal(await page.locator('#partialHistorical').isChecked(),false);
    assert.equal(await page.locator('#partialHistoryArea').isVisible(),false);
    assert.equal(await page.locator('#partialHistoryTable').textContent(),'');
-   console.log('PASS Viewer cannot opt into historical inventory without exact class/term Assessment Settings');
+   console.log('PASS read-only role cannot opt into historical inventory without exact class/term Assessment Settings');
   }
   if(role==='school_admin'){
    // when a class is incomplete, without silently treating it as a full report.
@@ -563,7 +563,7 @@ try{
    assert.equal(await page.locator('#partialHistoryTable').textContent(),'');
    console.log('PASS actual browser incomplete Mark Entry Ledger shows verified inventory only, no grade/Excel/IEMIS transfer: '+role);
   }else{
-   // Viewer has no First Term Assessment Setting; legacy inventory must fail closed.
+   // Read-only roles have no First Term Assessment Setting; legacy inventory must fail closed.
    await page.goto(origin+'/mark-entry-ledger.html?schoolId='+school.sid);
    await wait(page,()=>!document.getElementById('login').disabled);await page.locator('#login').click();await wait(page,()=>!document.getElementById('reportArea').hidden);
    await page.locator('#term').selectOption('1st');
@@ -577,7 +577,7 @@ try{
    assert.equal(await page.locator('#exportExcel').isDisabled(),true);
    assert.equal(await page.locator('#exportIemisTransfer').isDisabled(),true);
    assert.equal(await page.locator('#printSheet').isDisabled(),true);
-   console.log('PASS Viewer Mark Entry Ledger fails closed without exact class/term Assessment Settings');
+   console.log('PASS read-only Mark Entry Ledger fails closed without exact class/term Assessment Settings: '+role);
   }
   // The synthetic First Term setting is scoped to this role's historical-inventory
   // acceptance checks. Remove it before the next role rechecks the missing-Settings guard.
