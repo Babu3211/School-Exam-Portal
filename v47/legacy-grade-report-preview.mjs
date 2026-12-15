@@ -242,9 +242,9 @@ export function prepareIndividualLegacySheetReview({schoolId,school,classNo,term
   const indexed=new Map(entry.marks.map(mark=>[mark.subjectId,mark]));
   const results=entry.expected.map(sub=>{
    const schema=iemisEntrySchema(classNo,termMap[term],sub.name),mark=indexed.get(sub.id);
-   const inFull=primary?(schema.find(c=>/no\\.?\\s*of learning achievement/i.test(c.name))?.fullMarks??0)*4:
-    schema.filter(c=>!/^TH\\b|THEORY/i.test(c.name)).reduce((n,c)=>n+c.fullMarks,0);
-   const theoryFull=schema.filter(c=>/^TH\\b|THEORY/i.test(c.name)).reduce((n,c)=>n+c.fullMarks,0);
+   const inFull=primary?(schema.find(c=>/no\.?\s*of learning achievement/i.test(c.name))?.fullMarks??0)*4:
+    schema.filter(c=>!/^TH\b|THEORY/i.test(c.name)).reduce((n,c)=>n+c.fullMarks,0);
+   const theoryFull=schema.filter(c=>/^TH\b|THEORY/i.test(c.name)).reduce((n,c)=>n+c.fullMarks,0);
    const summary=mark?iemisSummary(mark,{annual,primary}):{
     absent:false,complete:false,full:inFull+(annual?theoryFull:0),obtained:null,totalGrade:null,
     inFull,inObtained:null,inGrade:null,theoryFull,theoryObtained:null,theoryGrade:null
