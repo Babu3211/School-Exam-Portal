@@ -11,6 +11,13 @@ assert.equal(integratedCandidateRules(),readFileSync(new URL('../v47/firestore.r
 const archived=readFileSync(new URL('../v47/diagnostics/reviewed-save-common-settings-baseline.rules',import.meta.url),'utf8');
 const indexes=JSON.parse(readFileSync(new URL('../v47/firestore.indexes.json',import.meta.url),'utf8'));
 const {baseRules:rules}=extractAcademicRulesBase(archived,indexes);
+const teacherOld="              && get(config).data.get('id', '') == id\n              && get(config).data.get('schoolId', '') == sid\n              && get(config).data.get('classId', '') == d.classId\n              && get(config).data.get('subjectId', '') == d.subjectId\n              && get(config).data.get('examId', '') == d.examId\n              && get(config).data.get('active', false) == true";
+const teacherNew="              && get(config).data.get('id', '') == d.classId + '_' + d.subjectId\n              && get(config).data.get('schoolId', '') == sid\n              && get(config).data.get('classId', '') == d.classId\n              && get(config).data.get('subjectId', '') == d.subjectId\n              && get(config).data.get('active', false) == true";
+const classOld="            && get(config).data.get('id', '') == d.settingsId\n            && get(config).data.get('schoolId', '') == sid\n            && get(config).data.get('classId', '') == d.classId\n            && get(config).data.get('subjectId', '') == d.subjectId\n            && get(config).data.get('examId', '') == d.examId\n            && get(config).data.get('active', false) == true;";
+const classNew="            && get(config).data.get('id', '') == d.settingsId\n            && get(config).data.get('schoolId', '') == sid\n            && get(config).data.get('classId', '') == d.classId\n            && get(config).data.get('subjectId', '') == d.subjectId\n            && get(config).data.get('active', false) == true;";
+const commonSettingsBase=archived.replace(teacherOld,()=>teacherNew).replace(classOld,()=>classNew);
+if(commonSettingsBase===archived)throw Error('Common Settings Rules transformation missing');
+
 const startSave=canonical.indexOf('   match /spark_reviewed_class_saves/{id}{');
 const endSave=canonical.indexOf('      // Fail closed: individual mark writes bypass complete-class validation.',startSave);
 assert.ok(startSave>=0&&endSave>startSave);
@@ -21,7 +28,7 @@ assert.doesNotMatch(saved,/allow\s+(?:read|write)\s*:/);
 for(const guard of ["sparkReviewedClassSavesEnabled',false)==true","academicWriteFrozen',false)==false","allow list,delete: if false;","d.draft==source","review.draft==source","request.resource.data.saveRevision==resource.data.saveRevision+1","request.resource.data.draft.revision>resource.data.draft.revision"])assert.ok(saved.includes(guard),'Missing reviewed Save guard '+guard);
 const viewer="\n        // Candidate read-only viewer roster, only in an explicitly enabled school.\n        allow get: if memberRole(sid,'viewer') && rosterMode()=='ready' && get(schoolPath(sid)).data.get('sparkReviewedClassSavesEnabled',false)==true;";
 assert.equal(canonical.split(viewer).length,2);
-assert.equal(canonical.replace(saved,'').replace(viewer,''),rules,'No other academic permissions may change');
+assert.equal(canonical.replace(saved,'').replace(viewer,''),commonSettingsBase,'Only shared Settings Rules may change outside the reviewed Save additions');
 console.log('PASS exact activated Save Rules, opt-in Viewer get and preserved prior academic rules');
 assert.match(rules,/^rules_version = '2';/);
 assert.equal(rules.split("rules_version = '2';").length-1,1);
