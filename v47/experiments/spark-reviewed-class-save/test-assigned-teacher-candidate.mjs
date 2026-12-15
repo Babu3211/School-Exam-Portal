@@ -6,16 +6,16 @@ import {prepareTeacherClassDraft} from '../../teacher-class-draft.mjs';
 import {prepareTeacherInternalSave,finalizeTeacherInternalSave} from '../../teacher-internal-ledger-save.mjs';
 import {readReviewedClass,saveReviewedClass} from '../../spark-reviewed-class-save.mjs';
 import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';
-const projectId='demo-v47-teacher-internal',schoolId='300160003',classId='1',subjectId='nepali',examId='1st',id='1_nepali_1st',uid='teacherA';
+const projectId='demo-v47-teacher-internal',schoolId='300160003',classId='1',subjectId='nepali',examId='1st',id='1_nepali_1st',settingsId='1_nepali',uid='teacherA';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Local emulator required');
 const env=await initializeTestEnvironment({projectId,firestore:{rules:teacherInternalCandidateRules()}});
 const scope={schoolId,classId,subjectId,examId},actor={uid,schoolId,role:'teacher',active:true};
-const components=[{key:'th',name:'Theory',fullMarks:40}],settings={...scope,id,active:true,components};
+const components=[{key:'th',name:'Theory',fullMarks:40}],settings={...scope,id:settingsId,active:true,components};
 const p=(db,...parts)=>api.doc(db,'schools',schoolId,...parts);
 const teacherDb=env.authenticatedContext(uid).firestore(),viewerDb=env.authenticatedContext('viewer').firestore(),adminDb=env.authenticatedContext('admin').firestore(),otherDb=env.authenticatedContext('other').firestore();
 const args={db:teacherDb,api,actor,auth:{currentUser:{uid}},scope,loadedContext:{rosterVersion:1,components},subjectName:'Nepali'};
 const saveSource=async(rev,mark)=>{
- const data=prepareTeacherClassDraft({actor,...scope,settings:{...settings,settingsId:id},expectedStudentIds:['a','b'],drafts:[{studentId:'a',values:{th:mark}},{studentId:'b',isAbsent:true}],expectedRevision:rev-1}).data;
+ const data=prepareTeacherClassDraft({actor,...scope,settings:{...settings,settingsId},expectedStudentIds:['a','b'],drafts:[{studentId:'a',values:{th:mark}},{studentId:'b',isAbsent:true}],expectedRevision:rev-1}).data;
  await api.setDoc(p(teacherDb,'teacher_mark_drafts',uid,'class_drafts',id),{...data,updatedAt:api.serverTimestamp()});
 };
 try{
@@ -27,7 +27,7 @@ try{
   await set(['teacher_assignments',schoolId+':'+uid+':'+classId+':'+subjectId],{schoolId,uid,classId,subjectId,active:true});
   await set(['subjects',subjectId],{schoolId,class:classId,name:'Nepali',active:true});
   await set(['class_roster_manifests',classId],{schoolId,classId,version:1,ids:['a','b']});
-  await set(['mark_settings',id],settings);
+  await set(['mark_settings',settingsId],settings);
  });
  const first=await prepareTeacherInternalSave(args);assert.equal(first.expectedSaveRevision,0);
  await saveSource(1,30);
