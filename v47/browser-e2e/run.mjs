@@ -541,6 +541,9 @@ try{
   assert.equal(await page.locator('#partialHistoryArea').isVisible(),false);
   assert.equal(await page.locator('#partialHistoryTable').textContent(),'');
   console.log('PASS actual browser incomplete Mark Entry Ledger shows verified inventory only, no grade/Excel/IEMIS transfer: '+role);
+  // The synthetic First Term setting is scoped to this role's historical-inventory
+  // acceptance checks. Remove it before the next role rechecks the missing-Settings guard.
+  await db.doc('schools/'+school.sid+'/mark_settings/1_math_1st').delete();
   await page.locator('#logout').click();await wait(page,()=>document.getElementById('reportArea').hidden);
   assert.equal(await page.locator('#gradeOutput').textContent(),'');
  }
