@@ -58,15 +58,15 @@ export async function saveVerifiedTeacherClassDraft({
  });
  const duty=await verifyAssignment();
  assertLegacyNonElective(classId,duty.subjectName);
- const id=completeClassDraftId({classId,subjectId,examId});
+ const id=completeClassDraftId({classId,subjectId,examId}),settingsId=classId+'_'+subjectId;
  const schoolRef=api.doc(db,'schools',schoolId);
  const memberRef=ref('members',uid),assignmentRef=ref('teacher_assignments',schoolId+':'+uid+':'+classId+':'+subjectId);
- const subjectRef=ref('subjects',subjectId),settingsRef=ref('mark_settings',id);
+ const subjectRef=ref('subjects',subjectId),settingsRef=ref('mark_settings',settingsId);
  const draftRef=ref('teacher_mark_drafts',uid,'class_drafts',id);
  const settingSnap=await api.getDoc(settingsRef);
  check();
- if(!settingSnap?.exists?.()||settingSnap.data()?.id!==id)throw Error('Verified Examination Settings unavailable');
- const settings={...settingSnap.data(),settingsId:id};
+ if(!settingSnap?.exists?.()||settingSnap.data()?.id!==settingsId)throw Error('Verified Examination Settings unavailable');
+ const settings={...settingSnap.data(),settingsId};
  validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
  const originalComponents=structuredClone(settings.components);
  const roster=await loadDraftRoster({db,api,actor,schoolId,classId});
@@ -94,7 +94,7 @@ export async function saveVerifiedTeacherClassDraft({
    subject.data()?.class!==classId||subject.data()?.active!==true)
    throw Error('Assigned subject changed before Draft commit');
   assertLegacyNonElective(classId,subject.data()?.name);
-  if(!setting.exists()||setting.data()?.id!==id||
+  if(!setting.exists()||setting.data()?.id!==settingsId||
    !sameMarkJson(setting.data()?.components,originalComponents))
    throw Error('Examination Settings changed before Draft commit');
   validateConfiguredMarkComponents(setting.data(),{schoolId,classId,subjectId,examId});
@@ -105,7 +105,7 @@ export async function saveVerifiedTeacherClassDraft({
    const p=prior.data();
    if(p?.format!==planned.data.format||p?.state!=='draft'||
     p?.schoolId!==schoolId||p?.classId!==classId||p?.subjectId!==subjectId||
-    p?.examId!==examId||p?.settingsId!==id||p?.updatedBy!==uid)
+    p?.examId!==examId||p?.settingsId!==settingsId||p?.updatedBy!==uid)
     throw Error('Stored Teacher Draft identity mismatch');
   }
   await recheckDraftRosterTransaction({tx,api,db,school,schoolId,classId,roster});
