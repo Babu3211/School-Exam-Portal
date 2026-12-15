@@ -134,7 +134,7 @@ function customLedger(subjects,rows,missingSubjects=new Set()){
  const head='<tr>'+['S.No.','Student Name',...subjects.map(s=>s.name),'Final GPA'].map(x=>'<th>'+e(x)+'</th>').join('')+'</tr>';
  const body=rows.map((r,i)=>'<tr><td>'+String(i+1)+'</td><td>'+e(r.studentName)+'</td>'+subjects.map(sub=>{
   const s=r.subjects.find(x=>x.subjectId===sub.id)?.summary;
-  return '<td>'+e(missingSubjects.has(sub.id)||!s||s.missing?'—':s.absent?'Abs':s.totalGrade?.grade??'—')+'</td>';
- }).join('')+'<td>'+e(r.gpa===null?'—':r.gpa.toFixed(2))+'</td></tr>').join('');
+  return '<td>'+e(missingSubjects.has(sub.id)||!s||s.missing?'Missing':s.absent?'Abs':s.totalGrade?.grade??'Missing')+'</td>';
+ }).join('')+'<td>'+e(r.gpa===null?'Missing':r.gpa.toFixed(2))+'</td></tr>').join('');
  return {head,body,subjects:subjects.map(s=>s.name)};
 }
