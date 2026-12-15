@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import {loadSparkDraftReport} from './spark-draft-report.mjs';
-const schoolId='12345678',uid='admin1',classNo='1',term='final',subjectId='math',id='1_math_final',base='schools/'+schoolId;
+const schoolId='12345678',uid='admin1',classNo='1',term='final',subjectId='math',id='1_math_final',settingsId='1_math',base='schools/'+schoolId;
 const actor={schoolId,uid,role:'school_admin',active:true};
 const docs=new Map([
  [base,{id:schoolId,name:'Synthetic School',active:true}],
  [base+'/members/'+uid,actor],
  [base+'/students/s1',{schoolId,class:'1',name:'Test Student',active:true}],
  [base+'/subjects/math',{schoolId,class:'1',name:'Mathematics',active:true,creditHour:4,theoryFullMarks:0,practicalFullMarks:100}],
- [base+'/mark_settings/'+id,{id,schoolId,classId:classNo,subjectId,examId:term,active:true,components:[{key:'count',name:'No. of Learning Achievement',fullMarks:25},{key:'obtained',name:'Obtained Learning Achievement',fullMarks:100}]}],
- [base+'/class_mark_drafts/'+id,{format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId,classId:classNo,subjectId,examId:term,settingsId:id,rosterCount:1,revision:1,updatedBy:uid,updatedAt:'test',entries:[{studentId:'s1',isAbsent:false,values:{count:25,obtained:80},totalObtained:105}]}]
+ [base+'/mark_settings/'+settingsId,{id:settingsId,schoolId,classId:classNo,subjectId,active:true,components:[{key:'count',name:'No. of Learning Achievement',fullMarks:25},{key:'obtained',name:'Obtained Learning Achievement',fullMarks:100}]}],
+ [base+'/class_mark_drafts/'+id,{format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId,classId:classNo,subjectId,examId:term,settingsId,rosterCount:1,revision:1,updatedBy:uid,updatedAt:'test',entries:[{studentId:'s1',isAbsent:false,values:{count:25,obtained:80},totalObtained:105}]}]
 ]);
 const snap=p=>({id:p.split('/').at(-1),ref:{path:p},exists:()=>docs.has(p),data:()=>structuredClone(docs.get(p))});
 const api={doc:(_db,...p)=>p.join('/'),collection:(_db,...p)=>p.join('/'),where:(...p)=>p,orderBy:(...p)=>p,limit:n=>n,startAfter:v=>v,query:(path,...conditions)=>({path,conditions}),
@@ -18,9 +18,9 @@ const args={db:{},api,auth:{currentUser:{uid}},actor,schoolId,classNo,term,asser
 await assert.rejects(loadSparkDraftReport({...args,actor:{...actor,role:'viewer'}}),/School Admin/);
 const original=docs.get(base+'/class_mark_drafts/'+id);docs.delete(base+'/class_mark_drafts/'+id);
 await assert.rejects(loadSparkDraftReport(args),{code:'smss/report-draft-missing',message:/Missing settings or saved Draft/});
-const configured=docs.get(base+'/mark_settings/'+id);docs.delete(base+'/mark_settings/'+id);
+const configured=docs.get(base+'/mark_settings/'+settingsId);docs.delete(base+'/mark_settings/'+settingsId);
 await assert.rejects(loadSparkDraftReport(args),{code:'smss/report-settings-missing'});
-docs.set(base+'/mark_settings/'+id,configured);
+docs.set(base+'/mark_settings/'+settingsId,configured);
 docs.set(base+'/class_mark_drafts/'+id,{...original,rosterCount:2});
 await assert.rejects(loadSparkDraftReport(args),/full class roster/);
 docs.set(base+'/class_mark_drafts/'+id,original);
@@ -34,7 +34,7 @@ const first=await loadSparkDraftReport(args);
 const reviewPath=base+'/class_mark_draft_reviews/'+id+'/revisions/r1';
 await assert.rejects(loadSparkDraftReport({...args,requireReviewed:true}),/Missing or outdated private review/);
 const sourceDraft=docs.get(base+'/class_mark_drafts/'+id);
-const reviewRecord={format:'smss-v47-private-class-review-v1',schoolId,draftId:id,draft:structuredClone(sourceDraft),components:docs.get(base+'/mark_settings/'+id).components,reviewedBy:uid,reviewedAt:'test'};
+const reviewRecord={format:'smss-v47-private-class-review-v1',schoolId,draftId:id,draft:structuredClone(sourceDraft),components:docs.get(base+'/mark_settings/'+settingsId).components,reviewedBy:uid,reviewedAt:'test'};
 docs.set(reviewPath,reviewRecord);
 const reviewed=await loadSparkDraftReport({...args,requireReviewed:true});
 assert.equal(reviewed.privateReviewedPreview,true);assert.equal(reviewed.publicationAllowed,false);
