@@ -1097,8 +1097,7 @@ try{
    record('staff/staff2',{nameEnglish:'Other staff'}),
    record('exams/1st',{term:'1st'}),
    record('exams/2nd',{term:'2nd'}),
-   record('mark_settings/6_math_1st',{id:'6_math_1st',classId,subjectId,examId:'1st'}),
-   record('mark_settings/6_math_2nd',{id:'6_math_2nd',classId,subjectId,examId:'2nd'}),
+   record('mark_settings/6_math',{id:'6_math',classId,subjectId,active:true,components:[{key:'theory',name:'Theory',fullMarks:50}]}),
    record('marks/ram_math_1st',{studentId:'ram',subjectId,class:classId,term:'1st'}),
    record('marks/ram_math_2nd',{studentId:'ram',subjectId,class:classId,term:'2nd'}),
    record('attendance/2026-12-10_ram',{studentId:'ram',class:classId,date:'2026-12-10',present:true})
