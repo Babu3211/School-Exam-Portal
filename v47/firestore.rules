@@ -675,7 +675,11 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.state == 'draft'
             && d.schoolId == sid
             && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
-            && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128} && d.rosterCount >= 1 && d.rosterCount <= 1500
+            && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && id == d.classId + '_' + d.subjectId + '_' + d.examId
+            && id.size() <= 128 && d.settingsId == d.classId + '_' + d.subjectId
+            && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 1500
             && d.entries is list && d.entries.size() == d.rosterCount
             && d.revision is int && d.revision >= 1 && d.revision <= 1000000001
             && d.updatedBy == request.auth.uid
