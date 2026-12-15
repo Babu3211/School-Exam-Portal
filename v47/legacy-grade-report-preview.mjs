@@ -10,7 +10,7 @@ import {renderV46TenantLedger} from './iemis-v46-ledger-adapter.mjs';
 import {iemisEntrySchema,iemisEntryDraft} from './iemis-entry.js';
 import {iemisSubjectKey,iemisComponentKey,iemisSummary} from './iemis-ledger.js';
 import {previewIemisGradeLedger} from './iemis-grade-ledger-preview.mjs';
-import {createIemisGradeSheetPrinter} from './iemis-grade-sheet-print-preview.mjs';
+import {createIemisGradeSheetPrinter,renderConfiguredGradeSheetPreview} from './iemis-grade-sheet-print-preview.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
 import {legacySettingsSubjectKey} from './preview-v46-mark-settings-migration.mjs';
 const termMap=Object.freeze({'1st':'first','2nd':'second','3rd':'third','final':'annual'});
@@ -229,10 +229,34 @@ export function prepareIndividualLegacySheetReview({schoolId,school,classNo,term
   const enrolled=new Set(entry.expected.map(sub=>sub.id));
   if([...entry.seen].some(subjectId=>!enrolled.has(subjectId)))return {ready:false,html:null,reason:'छनोट नगरेको ऐच्छिक विषयको अङ्क अभिलेख भेटियो। मूल अभिलेख र विषय छनोट जाँच्नुहोस्।'};
   const missing=entry.expected.filter(sub=>!entry.seen.has(sub.id));
-  if(missing.length)return {ready:false,html:null,reason:'सबै विषयका अङ्क पूरा भएका छैनन्। बाँकी विषय: '+missing.map(s=>s.name).join(', ')};
-  // Reuse the same complete-grid calculation for this student's exact
-  // enrollment. This does not certify historical enrollment or publish grades.
-  return prepareLegacyGradeReport({schoolId,school,classNo,term,examId,students:[entry.student],subjects:entry.expected,records:entry.marks}).printFor(id);
+  const absent=entry.marks.some(mark=>mark.isAbsent===true);
+  if(!missing.length&&!absent){
+   // Preserve the original V46-compatible formula and print path for a
+   // complete, present student.
+   return prepareLegacyGradeReport({schoolId,school,classNo,term,examId,students:[entry.student],subjects:entry.expected,records:entry.marks}).printFor(id);
+  }
+  // An incomplete historical student still gets a read-only Grade Sheet.
+  // Only exact, verified historical records contribute marks; absent and
+  // unrecorded subjects remain distinct, and GPA is deliberately null.
+  const primary=Number(classNo)<=5,annual=term==='final';
+  const indexed=new Map(entry.marks.map(mark=>[mark.subjectId,mark]));
+  const results=entry.expected.map(sub=>{
+   const schema=iemisEntrySchema(classNo,termMap[term],sub.name),mark=indexed.get(sub.id);
+   const inFull=primary?(schema.find(c=>/no\\.?\\s*of learning achievement/i.test(c.name))?.fullMarks??0)*4:
+    schema.filter(c=>!/^TH\\b|THEORY/i.test(c.name)).reduce((n,c)=>n+c.fullMarks,0);
+   const theoryFull=schema.filter(c=>/^TH\\b|THEORY/i.test(c.name)).reduce((n,c)=>n+c.fullMarks,0);
+   const summary=mark?iemisSummary(mark,{annual,primary}):{
+    absent:false,complete:false,full:inFull+(annual?theoryFull:0),obtained:null,totalGrade:null,
+    inFull,inObtained:null,inGrade:null,theoryFull,theoryObtained:null,theoryGrade:null
+   };
+   if(mark){
+    const checked=iemisEntryDraft(mark,schema);
+    if(checked.incompatible)throw Error('Incompatible V46 IEMIS assessment components');
+   }
+   return {subjectId:sub.id,creditHour:sub.creditHour,summary};
+  });
+  const student={studentId:id,studentName:String(entry.student.nameEnglish??entry.student.name??''),classNo:String(classNo),term,subjects:results,gpa:null,incomplete:true};
+  return renderConfiguredGradeSheetPreview({school,students:[entry.student],subjects:entry.expected,student,academicYear:'2083'});
  };
  return Object.freeze({individualOnly:true,previewOnly:true,writeAuthorized:false,publicationAllowed:false,students,rosterCount:students.length,subjectCount:subjects.length,completeRecordCount:[...byStudent.values()].filter(x=>!x.hold&&x.expected&&x.seen.size===x.expected.length&&x.expected.every(sub=>x.seen.has(sub.id))).length,printFor});
 }
