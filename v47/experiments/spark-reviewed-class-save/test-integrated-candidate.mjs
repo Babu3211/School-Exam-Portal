@@ -136,7 +136,7 @@ try{
    await batch.commit();
   }
  });
- const large=prepareCompleteClassDraft({...scope,actor,settings:{...settings,settingsId:id},expectedStudentIds:largeIds,drafts:largeDrafts,expectedRevision:3});
+ const large=prepareCompleteClassDraft({...scope,actor,settings:{...settings,settingsId},expectedStudentIds:largeIds,drafts:largeDrafts,expectedRevision:3});
  assert.equal(large.rosterCount,1500);
  await api.setDoc(path(admin.db,'class_mark_drafts',id),{...large.data,updatedAt:api.serverTimestamp()});
  const largeStored=(await api.getDocFromServer(path(admin.db,'class_mark_drafts',id))).data();
