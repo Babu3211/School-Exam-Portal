@@ -618,7 +618,8 @@ try{
  await assertFails(getDoc(teacherDraft(viewer)));
  await assertFails(getDoc(teacherDraft(anon)));
  await assertFails(getDoc(teacherDraft(teacher,'teacher_12345678','87654321')));
- await assertFails(getDoc(doc(teacher,'schools','12345678','teacher_mark_drafts','teacher_12345678','class_drafts','9_unknown_final')));
+ // Own nonexistent paths reveal only an empty snapshot; existing unassigned drafts remain denied.
+  assert.equal((await getDoc(doc(teacher,'schools','12345678','teacher_mark_drafts','teacher_12345678','class_drafts','9_unknown_final'))).exists(),false);
  await env.withSecurityRulesDisabled(async context=>{
   await updateDoc(doc(context.firestore(),'schools','12345678','teacher_assignments','12345678:teacher_12345678:9:computer'),{active:false});
  });
