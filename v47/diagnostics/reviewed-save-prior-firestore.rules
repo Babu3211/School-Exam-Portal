@@ -561,7 +561,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           }
           function validTeacherDraft() {
             let d = request.resource.data;
-            let config = /databases/$(database)/documents/schools/$(sid)/mark_settings/$(d.classId + '_' + d.subjectId);
+            let config = /databases/$(database)/documents/schools/$(sid)/mark_settings/$(id);
             let subject = /databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId);
             return d.keys().hasOnly(['format','state','schoolId','classId','subjectId','examId',
                 'settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
@@ -574,7 +574,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
               && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
               && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
               && id == d.classId + '_' + d.subjectId + '_' + d.examId
-              && id.size() <= 128 && d.settingsId == d.classId + '_' + d.subjectId
+              && id.size() <= 128 && d.settingsId == id
               && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 1500
               && d.entries is list && d.entries.size() == d.rosterCount
               && d.revision is int && d.revision >= 1 && d.revision <= 1000000001
@@ -616,12 +616,33 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           // Authorize missing-draft lookup only with the exact current configuration
           // and teacher duty. Read each dependency once to stay within rule access limits.
           function teacherMayReadMissingDraft() {
-            // A missing document reveals no mark data. Permit only the signed-in
-            // teacher's own nonexistent path; existing drafts still require the
-            // exact active assignment in teacherMayReadDraft().
             let target = /databases/$(database)/documents/schools/$(sid)/teacher_mark_drafts/$(teacherUid)/class_drafts/$(id);
-            return loggedIn() && request.auth.uid == teacherUid
-              && memberRole(sid, 'teacher') && !exists(target);
+            let config = /databases/$(database)/documents/schools/$(sid)/mark_settings/$(id);
+            return loggedIn() && request.auth.uid == teacherUid && !exists(target)
+              && missingDraftMember(get(schoolPath(sid)).data, get(memberPath(sid)).data)
+              && missingDraftDuty(get(config).data);
+          }
+          function missingDraftMember(s, m) {
+            return s.get('active',false) == true && m.get('active',false) == true
+              && m.get('uid','') == teacherUid && m.get('schoolId','') == sid
+              && m.get('role','') == 'teacher';
+          }
+          function missingDraftDuty(c) {
+            let duty = /databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + teacherUid + ':' + c.classId + ':' + c.subjectId);
+            let subject = /databases/$(database)/documents/schools/$(sid)/subjects/$(c.subjectId);
+            return c.get('id','') == id && c.get('schoolId','') == sid
+              && c.get('active',false) == true
+              && c.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+              && c.subjectId is string && c.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+              && c.examId in ['weekly','monthly','1st','2nd','3rd','final']
+              && id == c.classId + '_' + c.subjectId + '_' + c.examId
+              && missingDraftDependencies(c,get(subject).data,get(duty).data);
+          }
+          function missingDraftDependencies(c,s,a) {
+            return s.get('schoolId','') == sid && s.get('class','') == c.classId
+              && s.get('active',false) == true && a.get('active',false) == true
+              && a.get('uid','') == teacherUid && a.get('schoolId','') == sid
+              && a.get('classId','') == c.classId && a.get('subjectId','') == c.subjectId;
           }
           allow get: if teacherMayReadMissingDraft() || canAdmin(sid) || teacherMayReadDraft();
           // Teacher queries other teachers' draft collections are forbidden.
@@ -645,7 +666,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       match /class_mark_drafts/{id} {
         function validClassDraft() {
           let d = request.resource.data;
-          let config = /databases/$(database)/documents/schools/$(sid)/mark_settings/$(d.classId + '_' + d.subjectId);
+          let config = /databases/$(database)/documents/schools/$(sid)/mark_settings/$(id);
           return d.keys().hasOnly(['format','state','schoolId','classId','subjectId','examId',
               'settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
             && d.keys().hasAll(['format','state','schoolId','classId','subjectId','examId',
@@ -657,14 +678,14 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
             && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
             && id == d.classId + '_' + d.subjectId + '_' + d.examId
-            && id.size() <= 128 && d.settingsId == d.classId + '_' + d.subjectId
+            && id.size() <= 128 && d.settingsId == id
             && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 1500
             && d.entries is list && d.entries.size() == d.rosterCount
             && d.revision is int && d.revision >= 1 && d.revision <= 1000000001
             && d.updatedBy == request.auth.uid
             && d.updatedAt == request.time
             && exists(config)
-            && get(config).data.get('id', '') == d.settingsId
+            && get(config).data.get('id', '') == id
             && get(config).data.get('schoolId', '') == sid
             && get(config).data.get('classId', '') == d.classId
             && get(config).data.get('subjectId', '') == d.subjectId
@@ -691,19 +712,19 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         function validPrivateReview() {
           let d=request.resource.data;
           let source=/databases/$(database)/documents/schools/$(sid)/class_mark_drafts/$(draftId);
-          let config=/databases/$(database)/documents/schools/$(sid)/mark_settings/$(d.draft.classId + '_' + d.draft.subjectId);
+          let config=/databases/$(database)/documents/schools/$(sid)/mark_settings/$(draftId);
           return d.keys().hasOnly(['format','schoolId','draftId','draft','components','reviewedBy','reviewedAt'])
             && d.keys().hasAll(['format','schoolId','draftId','draft','components','reviewedBy','reviewedAt'])
             && d.format == 'smss-v47-private-class-review-v1'
             && d.schoolId == sid && d.draftId == draftId
             && d.reviewedBy == request.auth.uid && d.reviewedAt == request.time
             && d.draft is map && d.draft.schoolId == sid
-            && d.draft.settingsId == d.draft.classId + '_' + d.draft.subjectId && d.draft.state == 'draft'
+            && d.draft.settingsId == draftId && d.draft.state == 'draft'
             && d.draft.revision is int && d.draft.revision > 0
             && revisionId == 'r' + string(d.draft.revision)
             && exists(source) && d.draft == get(source).data
             && exists(config) && get(config).data.schoolId == sid
-            && get(config).data.id == d.draft.classId + '_' + d.draft.subjectId && get(config).data.active == true
+            && get(config).data.id == draftId && get(config).data.active == true
             && d.components == get(config).data.components;
         }
         allow get: if canAdmin(sid);
@@ -1090,12 +1111,13 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         function validNewSettings() {
           let d = request.resource.data;
           let subject = /databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId);
-          return d.keys().hasOnly(['id','schoolId','classId','subjectId','active','components'])
-            && d.keys().hasAll(['id','schoolId','classId','subjectId','active','components'])
+          return d.keys().hasOnly(['id','schoolId','classId','subjectId','examId','active','components'])
+            && d.keys().hasAll(['id','schoolId','classId','subjectId','examId','active','components'])
             && d.id == id && d.schoolId == sid
             && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
             && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-            && id == d.classId + '_' + d.subjectId
+            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && id == d.classId + '_' + d.subjectId + '_' + d.examId
             && id.size() <= 128
             && d.active == true && validComponents(d.components)
             && exists(subject)
