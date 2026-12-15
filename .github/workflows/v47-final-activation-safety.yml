@@ -6,6 +6,8 @@ on:
       - '.github/workflows/v47-final-activation-safety.yml'
       - 'v47/experiments/spark-reviewed-class-save/test-teacher-ledger-adversarial.mjs'
       - 'v47/diagnostics/teacher-internal-candidate-rules.mjs'
+      - 'v47/diagnostics/teacher-row-rules-candidate.mjs'
+      - 'v47/experiments/spark-reviewed-class-save/test-teacher-row-candidate.mjs'
 permissions:
   contents: read
   actions: read
