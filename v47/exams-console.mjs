@@ -14,9 +14,9 @@ const $=id=>root.getElementById(id),status=message=>{if(active())$('message').te
 let auth,authSdk,api,db,actor,schoolId,busy=false,epoch=0;
 const readableRoles=['school_admin','teacher','viewer'];
 let availableTerms=null;
-function syncTermAction(){const select=$('term');for(const option of select.options)option.disabled=availableTerms===null||!availableTerms.includes(option.value);if(availableTerms?.length&&!availableTerms.includes(select.value))select.value=availableTerms[0];$('create').disabled=busy||actor?.role!=='school_admin'||!availableTerms?.includes(select.value);$('term').disabled=busy||actor?.role!=='school_admin'||!availableTerms?.length;}
-$('term').onchange=syncTermAction;
-function clear(){availableTerms=null;clearProtectedRecordReview(root);epoch++;actor=null;schoolId=null;$('work').hidden=true;$('terms').replaceChildren();$('history').replaceChildren();$('logout').disabled=true;$('create').disabled=true;$('term').disabled=true;$('examMarksLink').href='./marks-entry.html';$('examRoleNotice').textContent='';}
+function syncTermAction(){const select=$('term');for(const option of select.options)option.disabled=availableTerms===null||!availableTerms.includes(option.value);if(availableTerms?.length&&!availableTerms.includes(select.value))select.value=availableTerms[0];$('create').disabled=busy||actor?.role!=='school_admin'||!availableTerms?.includes(select.value);$('term').disabled=busy||actor?.role!=='school_admin'||!availableTerms?.length;$('createCustom').disabled=busy||actor?.role!=='school_admin'||!$('customTermName').value.trim();$('customTermName').disabled=busy||actor?.role!=='school_admin';}
+$('term').onchange=syncTermAction;$('customTermName').oninput=syncTermAction;
+function clear(){availableTerms=null;clearProtectedRecordReview(root);epoch++;actor=null;schoolId=null;$('work').hidden=true;$('terms').replaceChildren();$('history').replaceChildren();$('logout').disabled=true;$('create').disabled=true;$('createCustom').disabled=true;$('customTermName').disabled=true;$('term').disabled=true;$('examMarksLink').href='./marks-entry.html';$('examRoleNotice').textContent='';}
 function lock(value){busy=value;$('login').disabled=value||!auth;$('logout').disabled=value||!actor;syncTermAction();$('refresh').disabled=value||!actor;}
 $('connect').onclick=async()=>{if(!active()||connecting||auth)return;connecting=true;try{const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){clear();lock(false);status('सत्र परिवर्तन भयो। पुनः लगइन गर्नुहोस्।')}});$('connect').disabled=true;lock(false);if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()})}status('V47 मा जडान भयो।')}catch(e){status('जडान असफल: '+neError(e))}finally{connecting=false}};
 async function reverifyRole(adminOnly=false){
@@ -53,6 +53,19 @@ $('logout').onclick=async()=>{if(!active()||busy||connection)return;lock(true);c
 $('refresh').onclick=async()=>{if(!active()||busy||!actor)return;lock(true);try{await loadTerms()}catch(e){status('विवरण लोड भएन: '+neError(e))}finally{lock(false)}};
 $('create').onclick=async()=>{if(!active()||busy||actor?.role!=='school_admin'||!availableTerms?.includes($('term').value))return;const attempt=epoch;lock(true);try{if(!confirmSaveReview('Term: '+$('term').value))return;await reverifyRole(true);if(!active()||attempt!==epoch)return;const result=await createSchoolExamTerm({db,api,actor,schoolId,term:$('term').value});if(attempt===epoch&&auth?.currentUser?.uid===actor?.uid){await loadTerms();status('परीक्षा अवधि सिर्जना भयो: '+result.term);window.alert('Saved successfully.');}}catch(e){if(attempt===epoch)status('सिर्जना असफल: '+neError(e))}finally{lock(false)}};
 
+$('createCustom').onclick=async()=>{
+ if(!active()||busy||actor?.role!=='school_admin'||!$('customTermName').value.trim())return;
+ const attempt=epoch,label=$('customTermName').value;
+ lock(true);
+ try{
+  if(!confirmSaveReview('Custom Term: '+label))return;
+  await reverifyRole(true);
+  if(!active()||attempt!==epoch)return;
+  const result=await createSchoolExamTerm({db,api,actor,schoolId,label});
+  if(attempt===epoch&&auth?.currentUser?.uid===actor?.uid){$('customTermName').value='';await loadTerms();status('Custom Exam Term सिर्जना भयो: '+result.label);window.alert('Saved successfully.');}
+ }catch(e){if(attempt===epoch)status('Custom Term सिर्जना असफल: '+neError(e))}
+ finally{lock(false)}
+};
 if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
 return ()=>{if(disposed)return;disposed=true;epoch++;actor=null;schoolId=null;unsubscribe?.();};
 }
