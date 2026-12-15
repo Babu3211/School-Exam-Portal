@@ -206,6 +206,8 @@ assert.equal(partialSheet.ready,true);
 assert.match(partialSheet.html,/INCOMPLETE MARKS/);
 assert.match(partialSheet.html,/GPA: Missing/);
 assert.match(partialSheet.html,/Missing \/ 100/);
+assert.match(partialSheet.html,/Internal Grade<\/th>/);
+assert.match(partialSheet.html,/Missing<\/td>/);
 const emptyBySubject=new Map(partialSubjects.map(s=>[s.id,{components:partialComponents,entries:[],missing:true}]));
 const noMarks=prepareConfiguredGradeReview({schoolId:partialSchoolId,school:{nameEnglish:'Synthetic School'},classNo:partialClass,term:partialTerm,students:partialStudents,subjects:partialSubjects,bySubject:emptyBySubject});
 assert.equal(noMarks.summary.complete,false);
