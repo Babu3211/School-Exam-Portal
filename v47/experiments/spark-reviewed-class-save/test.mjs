@@ -21,7 +21,7 @@ try{
   await set(['mark_settings',settingsId],settings);
   stored={...prepareCompleteClassDraft({...scope,actor,settings:{...settings,settingsId},expectedStudentIds:ids,drafts}).data,updatedAt:api.Timestamp.fromMillis(1000)};
   await set(['class_mark_drafts',draftId],stored);
-  await set(['class_mark_draft_reviews',draftId,'revisions','r1'],{format:'smss-v47-private-class-review-v1',schoolId,draftId:id,draft:stored,components:settings.components,reviewedBy:'admin',reviewedAt:api.Timestamp.fromMillis(2000)});
+  await set(['class_mark_draft_reviews',draftId,'revisions','r1'],{format:'smss-v47-private-class-review-v1',schoolId,draftId,draft:stored,components:settings.components,reviewedBy:'admin',reviewedAt:api.Timestamp.fromMillis(2000)});
  });
  const args={...scope,api,db:env.authenticatedContext('admin').firestore(),actor,auth:{currentUser:{uid:'admin'}}};
  const patchSchool=async data=>env.withSecurityRulesDisabled(c=>api.updateDoc(path(c.firestore()),data));
@@ -48,19 +48,19 @@ try{
  await patchSchool({rosterManifestMode:'ready'});
  await assert.rejects(saveReviewedClass({...args,expectedDraftRevision:1}),/changed/);
  const raw=(await api.getDoc(path(args.db,'spark_reviewed_class_saves',draftId))).data();
- await assertFails(api.setDoc(path(args.db,'spark_reviewed_class_saves',id),{...raw,saveRevision:2,savedAt:api.serverTimestamp(),draft:{...stored,entries:stored.entries.slice(1)}}));
+ await assertFails(api.setDoc(path(args.db,'spark_reviewed_class_saves',draftId),{...raw,saveRevision:2,savedAt:api.serverTimestamp(),draft:{...stored,entries:stored.entries.slice(1)}}));
  await assertFails(api.setDoc(path(args.db,'marks','forbidden'),{schoolId}));
- await assertFails(api.getDoc(path(env.authenticatedContext('foreign').firestore(),'spark_reviewed_class_saves',id)));
+ await assertFails(api.getDoc(path(env.authenticatedContext('foreign').firestore(),'spark_reviewed_class_saves',draftId)));
  await env.withSecurityRulesDisabled(async c=>{
   const db=c.firestore();
   // Demonstrate the explicit trust boundary: even a privileged or malformed
   // saved envelope cannot be accepted by the supported reader.
   const bad={...stored,entries:stored.entries.map((r,i)=>i===0?{...r,totalObtained:999}:r)};
-  await api.setDoc(path(db,'spark_reviewed_class_saves',id),{...raw,draft:bad});
+  await api.setDoc(path(db,'spark_reviewed_class_saves',draftId),{...raw,draft:bad});
  });
  await assert.rejects(readReviewedClass(args),/total mismatch/);
  await env.withSecurityRulesDisabled(async c=>{
-  const db=c.firestore();await api.setDoc(path(db,'spark_reviewed_class_saves',id),raw);
+  const db=c.firestore();await api.setDoc(path(db,'spark_reviewed_class_saves',draftId),raw);
   await api.setDoc(path(db,'class_roster_manifests',classId),{schoolId,classId,version:2,ids});
  });
  await assert.rejects(readReviewedClass(args));
