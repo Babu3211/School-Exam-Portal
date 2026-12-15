@@ -3071,7 +3071,7 @@ try{
        assert.equal(await view.locator('#partialHistoryArea').isVisible(),false);
        assert.equal(await view.locator('#ledgerArea').isVisible(),false);
        assert.match(await view.locator('#progress').textContent(),/रिपोर्ट खुलेन:/,'Previous Marks cannot bypass missing Assessment Settings');
-       console.log('PASS 375px native historical ledger readable columns and contained horizontal scrolling: '+role);
+       console.log('PASS native historical ledger rejects Previous Marks when exact class/term Assessment Settings are missing: '+role);
        assert.equal(await view.locator('#ledgerArea').isVisible(),false);
        assert.equal(await view.locator('#sheetArea').isVisible(),false);
        assert.equal(await view.locator('#exportExcel').isDisabled(),true);
