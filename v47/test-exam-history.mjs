@@ -14,5 +14,6 @@ assert.throws(()=>partitionSchoolExams(schoolId,[doc('1st',{term:'1st',className
 console.log('PASS historical exam identity, duplicates, term conflict and cross-school rejection');
 
 assert.deepEqual(availableSchoolExamTerms(result.configured),['2nd','3rd','final']);
-assert.deepEqual(availableSchoolExamTerms(['1st','2nd','final'].map(id=>({id}))),[]);
+assert.deepEqual(availableSchoolExamTerms(['1st','2nd','final'].map(id=>({id}))),['3rd']);
+assert.deepEqual(availableSchoolExamTerms(['1st','2nd','3rd','final'].map(id=>({id}))),[]);
 assert.throws(()=>availableSchoolExamTerms([{id:'wrong'}]),/Verified/);
