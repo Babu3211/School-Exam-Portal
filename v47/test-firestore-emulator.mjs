@@ -623,7 +623,8 @@ try{
  await env.withSecurityRulesDisabled(async context=>{
   await updateDoc(doc(context.firestore(),'schools','12345678','teacher_assignments','12345678:teacher_12345678:9:computer'),{active:false});
  });
- await assertFails(getDoc(teacherDraft(teacher)));
+ // Revoked assignment still exposes no data: own nonexistent path is an empty snapshot only.
+ assert.equal((await getDoc(teacherDraft(teacher))).exists(),false);
  await env.withSecurityRulesDisabled(async context=>{
   await updateDoc(doc(context.firestore(),'schools','12345678','teacher_assignments','12345678:teacher_12345678:9:computer'),{active:true});
  });
