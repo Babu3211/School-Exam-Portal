@@ -560,6 +560,6 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  assert.match(grade.ledger.body,/3\.60/);assert.match(grade.printFor('s1').html,/40 \/ 50/);assert.match(grade.printFor('s1').html,/NOT VALID FOR OFFICIAL USE/);
  const missing=prepareConfiguredGradeReview({...args,bySubject:new Map([['art',{components,entries:[],missing:true}]])});
  assert.equal(missing.summary.complete,false);assert.equal(missing.summary.rows[0].gpa,null);assert.equal(missing.missingSubjectCount,1);
- assert.equal(missing.printFor('s1').ready,true);assert.match(missing.printFor('s1').html,/INCOMPLETE MARKS/);assert.match(missing.printFor('s1').html,/GPA: —/);assert.match(missing.printFor('s1').html,/— \/ 50/);
+ assert.equal(missing.printFor('s1').ready,true);assert.match(missing.printFor('s1').html,/INCOMPLETE MARKS/);assert.match(missing.printFor('s1').html,/GPA: Missing/);assert.match(missing.printFor('s1').html,/Missing \/ 50/);
  console.log('PASS custom configured components: complete GPA when available; missing subject shows blank marks and pending GPA Grade Sheet');
 }
