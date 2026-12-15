@@ -569,7 +569,7 @@ try{
  const entries=[{studentId:'s1',isAbsent:false,values:{participation:7,practical:63,term:30},totalObtained:100}];
  const validDraft={format:'smss-v47-complete-class-draft-v1',state:'draft',
    schoolId:'12345678',classId:'9',subjectId:'computer',examId:'final',
-   settingsId:'9_computer_final',rosterCount:1,revision:1,
+   settingsId:'9_computer',rosterCount:1,revision:1,
    updatedBy:'admin_12345678',updatedAt:serverTimestamp(),entries};
  await assertFails(setDoc(draft(anon),validDraft));
  await assertFails(setDoc(draft(viewer),{...validDraft,updatedBy:'viewer_12345678'}));
