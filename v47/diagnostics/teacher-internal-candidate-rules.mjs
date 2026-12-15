@@ -4,7 +4,7 @@
 // write path is added here.
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-const hash=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\\0').update(b).digest('hex')};
+const hash=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
 export const baselineBlob='7233b17c6848e1623597db554a811f472835df99';
 export const candidateBlob=baselineBlob;
 export function teacherInternalCandidateRules(){
