@@ -110,6 +110,7 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
  const printFor=id=>{
   const row=byStudent.get(id);
   if(!row)throw Error('Student outside verified class');
+  if(row.subjects.some(subject=>subject.summary?.absent===true))return {ready:false,reason:'Absent student result is not eligible for a Grade Sheet',html:null};
   return renderConfiguredGradeSheetPreview({school,students,subjects,student:{...row,classNo,term,incomplete:row.subjects.some(subject=>subject.summary?.complete!==true)},academicYear:referenceTermCredits?'2083':undefined});
  };
  return Object.freeze({schoolId,school,classNo,term,students,subjects,rosterCount:students.length,subjectCount:subjects.length,ledger,ledgers:Object.freeze({grade:ledger}),electiveRosterPreview:sparse,summary:{complete:rows.every(row=>row.subjects.every(subject=>subject.summary?.complete===true)),total:rows.length,rows},missingSubjectCount:missingSubjects.size,missingSubjectNames:subjects.filter(s=>missingSubjects.has(s.id)).map(s=>s.name),printFor,previewOnly:true,configuredGradePreview:true,customAssessment:customSubjects.size>0,writeAuthorized:false,publicationAllowed:false});
