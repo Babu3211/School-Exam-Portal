@@ -58,7 +58,7 @@ export async function savePrivateClassReview({db,api,auth,actor,schoolId,classId
  if(!uid||actor?.uid!==uid||actor.schoolId!==schoolId||actor.role!=='school_admin'||actor.active!==true||typeof assertCurrent!=='function'||confirmed!==true||!Number.isSafeInteger(expectedRevision)||expectedRevision<1||expectedRevision>1000000001)throw Error('Explicit School Admin review of current Draft required');
  for(const method of ['doc','getDocsFromServer','getDocFromServer','runTransaction','serverTimestamp'])if(typeof api?.[method]!=='function')throw Error('Server-only Firebase review methods required');
  const check=()=>{assertCurrent();if(auth.currentUser?.uid!==uid||actor.uid!==uid||actor.schoolId!==schoolId||actor.role!=='school_admin'||actor.active!==true)throw Error('School session changed')};
- const id=completeClassDraftId({classId,subjectId,examId}),revisionId='r'+expectedRevision;
+ const id=completeClassDraftId({classId,subjectId,examId}),settingsId=classId+'_'+subjectId,revisionId='r'+expectedRevision;
  const scope={schoolId,classId,subjectId,examId};
  const ref=(...p)=>api.doc(db,'schools',schoolId,...p);
  const reviewRef=ref('class_mark_draft_reviews',id,'revisions',revisionId);
@@ -67,15 +67,15 @@ export async function savePrivateClassReview({db,api,auth,actor,schoolId,classId
  };
  const initialRoster=await roster(),ids=initialRoster.studentIds;
  const result=await api.runTransaction(db,async tx=>{
-  const [school,member,subject,settings,source,review]=await Promise.all([tx.get(ref()),tx.get(ref('members',uid)),tx.get(ref('subjects',subjectId)),tx.get(ref('mark_settings',id)),tx.get(ref('class_mark_drafts',id)),tx.get(reviewRef)]);
+  const [school,member,subject,settings,source,review]=await Promise.all([tx.get(ref()),tx.get(ref('members',uid)),tx.get(ref('subjects',subjectId)),tx.get(ref('mark_settings',settingsId)),tx.get(ref('class_mark_drafts',id)),tx.get(reviewRef)]);
   check();
   const sc=school.data(),mem=member.data(),sub=subject.data(),config=settings.data(),draft=source.data();
   if(!school.exists()||sc?.id!==schoolId||sc.active!==true||!member.exists()||mem?.uid!==uid||mem.schoolId!==schoolId||mem.active!==true||mem.role!=='school_admin')throw Error('Active School Admin required');
-  if(!subject.exists()||sub?.schoolId!==schoolId||sub.class!==classId||sub.active!==true||!settings.exists()||config?.id!==id)throw Error('Active subject and settings required');
+  if(!subject.exists()||sub?.schoolId!==schoolId||sub.class!==classId||sub.active!==true||!settings.exists()||config?.id!==settingsId)throw Error('Active subject and settings required');
   const components=validateConfiguredMarkComponents(config,scope);
   if(!source.exists()||draft?.revision!==expectedRevision)throw Error('Draft revision changed; reload');
   if(expectedDraftSnapshot!==null&&!sameDraftSnapshot(expectedDraftSnapshot,draft))throw Error('Reviewed Admin Draft snapshot changed; reload');
-  const current=verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId:id},expectedStudentIds:ids,stored:draft});
+  const current=verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId},expectedStudentIds:ids,stored:draft});
   // The same-page Teacher review pins the source at confirmation. Re-read
   // the teacher, assignment and source within the SAME transaction as the
   // private review creation; even an otherwise valid newer revision must stop.
@@ -113,7 +113,7 @@ export async function savePrivateClassReview({db,api,auth,actor,schoolId,classId
   check();
   const data=snap.data();
   if(!snap.exists()||data?.format!=='smss-v47-private-class-review-v1'||data.schoolId!==schoolId||data.draftId!==id||data.draft?.revision!==expectedRevision||!sameReviewRoster(initialRoster,latestRoster))throw Error('Review or roster changed');
-  verifyStoredCompleteClassDraft({...scope,settings:{...scope,active:true,settingsId:id,components:data.components},expectedStudentIds:latestIds,stored:data.draft});
+  verifyStoredCompleteClassDraft({...scope,settings:{schoolId,classId,subjectId,active:true,settingsId,components:data.components},expectedStudentIds:latestIds,stored:data.draft});
  }catch(error){return Object.freeze({...scope,revisionId,revision:expectedRevision,reviewSaved:true,reviewReverified:false,alreadySaved:result.alreadySaved,publicationAllowed:false,warning:'Review may be stored; reload and verify before further use.'})}
  return Object.freeze({...scope,revisionId,revision:expectedRevision,reviewSaved:true,reviewReverified:true,alreadySaved:result.alreadySaved,publicationAllowed:false});
 }
@@ -126,7 +126,7 @@ export async function loadCurrentPrivateClassReview({db,api,auth,actor,schoolId,
  const uid=auth?.currentUser?.uid;
  if(!uid||actor?.uid!==uid||actor.schoolId!==schoolId||actor.role!=='school_admin'||actor.active!==true||typeof assertCurrent!=='function'||!Number.isSafeInteger(expectedRevision)||expectedRevision<1||expectedRevision>1000000001)throw Error('School Admin and current review revision required');
  const check=()=>{assertCurrent();if(auth.currentUser?.uid!==uid||actor.uid!==uid||actor.schoolId!==schoolId||actor.role!=='school_admin'||actor.active!==true)throw Error('School session changed')};
- const id=completeClassDraftId({classId,subjectId,examId}),revisionId='r'+expectedRevision,scope={schoolId,classId,subjectId,examId};
+ const id=completeClassDraftId({classId,subjectId,examId}),settingsId=classId+'_'+subjectId,revisionId='r'+expectedRevision,scope={schoolId,classId,subjectId,examId};
  const ref=(...p)=>api.doc(db,'schools',schoolId,...p);
  const readRoster=async()=>{
   return privateReviewRoster({db,api,actor,schoolId,classId,subjectId,check});
