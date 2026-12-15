@@ -50,14 +50,14 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
   const bySubject=new Map();
   for(const subject of subjects){
    let expectedIds=enrollment.get(subject.id);
-   const id=completeClassDraftId({classId:classNo,subjectId:subject.id,examId:term});
-   const [current,settings,stored]=await Promise.all([tx.get(path('subjects',subject.id)),tx.get(path('mark_settings',id)),tx.get(path('class_mark_drafts',id))]);check();
+   const id=completeClassDraftId({classId:classNo,subjectId:subject.id,examId:term}),settingsId=classNo+'_'+subject.id;
+   const [current,settings,stored]=await Promise.all([tx.get(path('subjects',subject.id)),tx.get(path('mark_settings',settingsId)),tx.get(path('class_mark_drafts',id))]);check();
    if(!current.exists()||!same({...current.data(),id:subject.id},subject))throw Error('Subject changed during report');
    if(!settings.exists()||!stored.exists()&&nebPrivateGrade!==true)throw Object.assign(Error('Missing settings or saved Draft for '+subject.name),{code:!settings.exists()?'smss/report-settings-missing':'smss/report-draft-missing',missingSubjectName:subject.name});
    const config=settings.data();
-   if(config.id!==id||config.active!==true)throw Error('Inactive or mismatched settings');
+   if(config.id!==settingsId||config.active!==true)throw Error('Inactive or mismatched settings');
    const initial=scope.settings.find(s=>s.subjectId===subject.id);
-   const currentConfig={id:config.id,schoolId:config.schoolId,classId:config.classId,subjectId:config.subjectId,examId:config.examId,active:config.active,components:config.components};
+   const currentConfig={id:config.id,schoolId:config.schoolId,classId:config.classId,subjectId:config.subjectId,active:config.active,components:config.components};
    if(!same(initial,currentConfig))throw Error('Settings changed during report; reload');
    // Only an absent saved Draft may be omitted; malformed or stale existing data still fails closed.
    if(!stored.exists()&&nebPrivateGrade===true)continue;
@@ -70,7 +70,7 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
     if(assigned.length&&same(savedIds,[...assigned].sort()))expectedIds=assigned;
     else if(!same(savedIds,[...expectedIds].sort()))throw Error('NEB saved Draft does not match current assigned or historical full class roster');
    }
-   const verified=verifyStoredCompleteClassDraft({schoolId,classId:classNo,subjectId:subject.id,examId:term,settings:{...config,settingsId:id},expectedStudentIds:expectedIds,stored:stored.data()});
+   const verified=verifyStoredCompleteClassDraft({schoolId,classId:classNo,subjectId:subject.id,examId:term,settings:{...config,settingsId},expectedStudentIds:expectedIds,stored:stored.data()});
    if(requireReviewed===true){
     const review=await tx.get(path('class_mark_draft_reviews',id,'revisions','r'+verified.revision));check();
     const d=review.data();
