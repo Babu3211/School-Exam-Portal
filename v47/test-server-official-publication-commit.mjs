@@ -216,7 +216,7 @@ console.log('V47 trusted official publication CAS: 1/101/500/1500 rows; atomic h
    const limit=conditions.find(x=>x.kind==='limit')?.n??101;
    const where=conditions.find(x=>x.kind==='where')?.v;
    return {docs:[...h.docs.keys()].filter(p=>p.startsWith(path+'/')&&!p.slice(path.length+1).includes('/'))
-    .sort().map(snapshot).filter(d=>d.id>after&&(!where||d.data()[where[0]]===where[2])).slice(0,limit)};
+    .sort().map(snapshot).filter(d=>d.id>after&&(!where||(where[1]==='in'?Array.isArray(where[2])&&where[2].includes(d.data()[where[0]]):d.data()[where[0]]===where[2]))).slice(0,limit)};
   },
   runTransaction:async(_db,fn)=>fn({get:async p=>{reads.push(p);return snapshot(p)},set:()=>{throw Error('Report must not write')}})
  };
