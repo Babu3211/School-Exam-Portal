@@ -35,6 +35,9 @@ jobs:
       - name: Run school student metadata and role boundary tests
         run: npx firebase-tools emulators:exec --project smss-v47-emulator-tests --config v47/firebase.emulator.json --only firestore "node v47/test-firestore-emulator.mjs"
 
+      - name: Verify 1,500-student Admin and Teacher private Draft Save in Firestore emulator only
+        run: npx firebase-tools emulators:exec --project smss-v47-class-draft-integration --config v47/firebase.emulator.json --only firestore "node v47/test-class-draft-service-emulator.mjs"
+
       - name: Install Admin SDK for isolated deletion rehearsal
         run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
       - name: Verify actual Admin SDK permanent deletion in local emulator only
