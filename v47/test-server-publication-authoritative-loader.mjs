@@ -30,7 +30,7 @@ function makeDatabase(count){
  put(base+'/members/'+actorUid,{uid:actorUid,role:'school_admin',schoolId:scope.schoolId,active:true});
  put(base+'/subjects/computer',{schoolId:scope.schoolId,class:'9',active:true,name:'Computer'});
  put(base+'/mark_settings/'+settingsId,{
-  id:classDraftId,...scope,active:true,components:[
+  id:settingsId,schoolId:scope.schoolId,classId:scope.classId,subjectId:scope.subjectId,active:true,components:[
    {key:'written',name:'Written',fullMarks:40},
    {key:'practical',name:'Practical',fullMarks:60}
   ]
