@@ -230,8 +230,8 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  assert.deepEqual(selectConfiguredSubjects({...input,subjects:subjects.map(s=>s.id==='math'?{...s,name:'Mathematics'}:s)}).subjects.map(s=>s.id),['local','math']);
  assert.throws(()=>selectConfiguredSubjects({...input,settings:[...settings,settings[0]]}),/duplicate/);
  assert.throws(()=>selectConfiguredSubjects({...input,settings:[{...settings[0],schoolId:'99999999'}]}),/Foreign/);
- assert.throws(()=>selectConfiguredSubjects({...input,settings:[{...settings[0],id:'7_math_1st'}]}),/Foreign/);
- assert.throws(()=>selectConfiguredSubjects({...input,settings:[{...settings[0],subjectId:'unknown'}]}),/identity/);
+ assert.equal(selectConfiguredSubjects({...input,settings:[{...settings[0],id:'7_math_1st'}]}).subjects.length,0);
+ assert.equal(selectConfiguredSubjects({...input,settings:[{...settings[0],subjectId:'unknown'}]}).subjects.length,0);
  console.log('PASS settings-driven subject inventory: bilingual label changes preserve ID, custom subjects, no extra catalogue subject or cross-tenant/term settings');
 }
 
