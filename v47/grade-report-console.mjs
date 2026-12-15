@@ -431,9 +431,10 @@ $('load').onclick=async()=>{
   const selectedLedger=data.ledgers?.[reportMode];
   if(!selectedLedger)throw Error('Verified V46 ledger mode missing');
   thead.innerHTML=selectedLedger.head;tbody.innerHTML=selectedLedger.body;table.append(thead,tbody);
-  $('gradeOutput').replaceChildren(table);$('ledgerArea').hidden=simpleSheet;$('exportExcel').disabled=simpleSheet;
+  $('gradeOutput').replaceChildren(table);$('ledgerArea').hidden=simpleSheet;$('exportExcel').disabled=simpleSheet||data.summary?.complete===false;
   for(const st of data.students){const option=document.createElement('option');option.value=st.id;option.textContent=String(st.nameEnglish??st.name??st.id);$('student').append(option)}
   $('student').disabled=false;$('previewSheet').disabled=false;$('sheetArea').hidden=false;refreshPairOptions();showSheet();
+  if(data.summary?.complete===false)$('progress').textContent+=' — अपूर्ण विषयका Marks, Grade र GPA खाली राखिएका छन्।';
   status(simpleSheet?'':compact?(source==='legacy'?'पहिले सुरक्षित अङ्कको पूर्वावलोकन। आधिकारिक प्रकाशन होइन।':'अङ्कको पूर्वावलोकन तयार भयो। आधिकारिक प्रकाशन होइन।'):(configuredGrade?'विद्यालयको Assessment Settings अनुसार V47 अङ्क':source==='sparkCommitted'?'V47 को प्रमाणित प्रकाशन अभिलेख':source==='reviewedDraft'?'V47 का पुनः प्रमाणित निजी समीक्षा अभिलेख':source==='draft'?'V47 का निजी सुरक्षित मस्यौदा':source==='committed'?'V47 का प्रकाशित अङ्क':'V46 IEMIS का शीर्षकगत अङ्क')+' बाट read-only पूर्वावलोकन तयार भयो। यो आधिकारिक नतिजा होइन।');
  }catch(e){
   // Only an Admin's explicit daily Grade Sheet load may choose Previous Marks
