@@ -4,7 +4,7 @@ import {saveVerifiedTeacherClassDraft} from './save-verified-teacher-class-draft
 
 const schoolId='12345678',classId='9',subjectId='computer',examId='final',uid='teacherA';
 const actor={uid,active:true,role:'teacher',schoolId},ids=['s1','s2','s3'];
-const settings={id:'9_computer_final',schoolId,classId,subjectId,examId,active:true,
+const settings={id:'9_computer',schoolId,classId,subjectId,examId,active:true,
  components:[{key:'participation',name:'Participation',fullMarks:7},
  {key:'practical',name:'Practical',fullMarks:63},{key:'term',name:'Term',fullMarks:30}]};
 const marks=studentId=>({studentId,values:{participation:7,practical:62,term:29}});
@@ -18,7 +18,7 @@ function fixture({beforeTransaction,existing}={}){
   ['schools/'+schoolId+'/members/'+uid,{uid,role:'teacher',schoolId,active:true}],
   [assignPath,{schoolId,uid,classId,subjectId,active:true}],
   ['schools/'+schoolId+'/subjects/'+subjectId,{name:'Computer',schoolId,class:classId,active:true}],
-  ['schools/'+schoolId+'/mark_settings/9_computer_final',settings],
+  ['schools/'+schoolId+'/mark_settings/9_computer',settings],
   ...ids.map(id=>['schools/'+schoolId+'/students/'+id,{schoolId,class:classId,active:true,name:id}])
  ]);
  if(existing)data.set(teacherPath,existing);
@@ -50,7 +50,7 @@ function fixture({beforeTransaction,existing}={}){
  };
  return {api,data,writes};
 }
-const prepared=prepareTeacherClassDraft({...source,settings:{...settings,settingsId:'9_computer_final'},expectedStudentIds:ids});
+const prepared=prepareTeacherClassDraft({...source,settings:{...settings,settingsId:'9_computer'},expectedStudentIds:ids});
 assert.equal(prepared.data.format,TEACHER_DRAFT_FORMAT);
 assert.equal(prepared.data.rosterCount,3);
 assert.equal(prepared.publicationAllowed,false);
@@ -60,16 +60,16 @@ const sortedStored={...prepared.data,updatedAt:{seconds:1},
   values:row.isAbsent?null:Object.fromEntries(Object.entries(row.values).reverse()),
   totalObtained:row.totalObtained,studentId:row.studentId,isAbsent:row.isAbsent
  }))};
-const restored=verifyStoredTeacherClassDraft({...source,settings:{...settings,settingsId:'9_computer_final'},
+const restored=verifyStoredTeacherClassDraft({...source,settings:{...settings,settingsId:'9_computer'},
  expectedStudentIds:ids,stored:sortedStored});
 assert.equal(restored.revision,1);
 assert.ok(sameTeacherDraftEntries(prepared.data.entries,sortedStored.entries));
 assert.equal(sameTeacherDraftEntries(prepared.data.entries,
  sortedStored.entries.map((v,i)=>i?{...v,totalObtained:v.totalObtained+1}:v)),false);
-assert.throws(()=>verifyStoredTeacherClassDraft({...source,settings:{...settings,settingsId:'9_computer_final'},
+assert.throws(()=>verifyStoredTeacherClassDraft({...source,settings:{...settings,settingsId:'9_computer'},
  expectedStudentIds:ids,stored:{...sortedStored,entries:sortedStored.entries.map((v,i)=>i?{...v,totalObtained:v.totalObtained+1}:v)}}),/altered/);
-assert.throws(()=>prepareTeacherClassDraft({...source,actor:{...actor,role:'viewer'},settings:{...settings,settingsId:'9_computer_final'},expectedStudentIds:ids}),/Teacher/);
-assert.throws(()=>prepareTeacherClassDraft({...source,settings:{...settings,settingsId:'9_computer_final'},expectedStudentIds:ids,drafts:drafts.slice(1)}),/Complete/);
+assert.throws(()=>prepareTeacherClassDraft({...source,actor:{...actor,role:'viewer'},settings:{...settings,settingsId:'9_computer'},expectedStudentIds:ids}),/Teacher/);
+assert.throws(()=>prepareTeacherClassDraft({...source,settings:{...settings,settingsId:'9_computer'},expectedStudentIds:ids,drafts:drafts.slice(1)}),/Complete/);
 {
  const f=fixture();
  const saved=await saveVerifiedTeacherClassDraft({...source,api:f.api});
@@ -104,7 +104,7 @@ for(const kind of ['revoked assignment','viewer membership','inactive school','c
  const f=fixture({beforeTransaction:data=>{
   const member='schools/'+schoolId+'/members/'+uid;
   const subject='schools/'+schoolId+'/subjects/'+subjectId;
-  const config='schools/'+schoolId+'/mark_settings/9_computer_final';
+  const config='schools/'+schoolId+'/mark_settings/9_computer';
   if(kind==='revoked assignment')data.get(assignPath).active=false;
   if(kind==='viewer membership')data.get(member).role='viewer';
   if(kind==='inactive school')data.get('schools/'+schoolId).active=false;
