@@ -17,7 +17,7 @@ const clone=v=>structuredClone(v);
 const snap=(docs,ref)=>({exists:()=>docs.has(ref),data:()=>clone(docs.get(ref))});
 function harness(count,reportFixture=false){
  const studentIds=Array.from({length:count},(_,i)=>'s'+String(i).padStart(4,'0'));
- const settings={...scope,active:true,components:[
+ const settings={schoolId:scope.schoolId,classId:scope.classId,subjectId:scope.subjectId,active:true,components:[
   {key:'written',name:'Written',fullMarks:40},
   {key:'practical',name:'Practical',fullMarks:60}
  ]};
