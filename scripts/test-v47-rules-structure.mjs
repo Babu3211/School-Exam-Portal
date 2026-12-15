@@ -8,7 +8,7 @@ const {baseRules:canonical}=readAcademicRulesBase();
 // opted-in Viewer roster get. Check the full canonical bytes before removing
 // those two separately bounded additions for the unchanged legacy assertions.
 assert.equal(integratedCandidateRules(),readFileSync(new URL('../v47/firestore.rules',import.meta.url),'utf8'));
-const archived=readFileSync(new URL('../v47/diagnostics/reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
+const archived=readFileSync(new URL('../v47/diagnostics/reviewed-save-common-settings-baseline.rules',import.meta.url),'utf8');
 const indexes=JSON.parse(readFileSync(new URL('../v47/firestore.indexes.json',import.meta.url),'utf8'));
 const {baseRules:rules}=extractAcademicRulesBase(archived,indexes);
 const startSave=canonical.indexOf('   match /spark_reviewed_class_saves/{id}{');
