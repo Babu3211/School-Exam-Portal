@@ -3619,7 +3619,7 @@ try{
     await page.locator('#sampleTerminal').click();
     const sample=page.frameLocator('#sampleFrame').locator('body');
     await sample.getByText('GRADE SHEET — SAMPLE DESIGN ONLY',{exact:true}).waitFor();
-    assert.match(await sample.textContent(),/GPA: —/);
+    assert.match(await sample.textContent(),/GPA: Missing/);
     assert.ok((await page.locator('#sampleFrame').getAttribute('srcdoc')).includes('@page{size:A5 portrait'));
     await page.locator('#sampleFinal').click();
     await wait(page,()=>document.getElementById('sampleFrame').srcdoc.includes('@page{size:A4 portrait'));
