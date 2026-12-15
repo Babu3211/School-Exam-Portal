@@ -1723,7 +1723,7 @@ const SMSS_TERM_OPTIONS=[
 let cachedExamTerms=[];
 function termDisplayName(key){return cachedExamTerms.find(x=>x.key===key)?.name||SMSS_TERM_OPTIONS.find(x=>x.key===key)?.label||key}
 function termKeyOptions(){const map=new Map(SMSS_TERM_OPTIONS.map(x=>[x.key,x.label]));cachedExamTerms.forEach(x=>map.set(x.key,x.name));return [...map.entries()].map(([key,label])=>({key,label}))}
-function refreshTermSelects(){const opts=termKeyOptions();['examTerm','markTerm'].forEach(id=>{const el=document.getElementById(id);if(!el)return;const old=el.value;el.innerHTML=opts.map(x=>`<option value="${examEsc(x.key)}">${examEsc(x.label)}</option>`).join('');if(opts.some(x=>x.key===old))el.value=old;});}
+function refreshTermSelects(){const opts=termKeyOptions();['examTerm','markTerm','entryTerm','ledgerViewTerm','resultTerm'].forEach(id=>{const el=document.getElementById(id);if(!el)return;const old=el.value;const allOption=['entryTerm','ledgerViewTerm','resultTerm'].includes(id)?'<option value="all">All Terms</option>':'';el.innerHTML=allOption+opts.map(x=>`<option value="${examEsc(x.key)}">${examEsc(x.label)}</option>`).join('');if(old==='all'||opts.some(x=>x.key===old))el.value=old;});}
 async function loadExamTerms(){
  const body=document.getElementById('examTermsBody');
  try{
