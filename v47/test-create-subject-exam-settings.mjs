@@ -115,5 +115,5 @@ console.log('PASS selected class Settings batch: original maxima, one-term scope
  assert.match(create,/const fresh=await readLegacyClassPreview\(\)/);
  assert.match(create,/JSON\.stringify\(now\.settings\)!==JSON\.stringify\(row\.settings\)/);
  assert.match(create,/rows\.length>5/);
- console.log('PASS class later-term review wiring: exact source, explicit Theory suggestion, fresh comparison and bounded create-only batch');
+ console.log('PASS independent later-term review: no First Term dependency, fresh comparison and bounded create-only batch');
 }
