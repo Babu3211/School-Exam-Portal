@@ -6,18 +6,18 @@ import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs
 import {integratedCandidateRules} from './integrated-candidate-rules.mjs';
 import {saveReviewedClass,readReviewedClass} from './class-save.mjs';
 import {loadSparkReviewedSaveReport} from './reviewed-save-report.mjs';
-const projectId='demo-v47-spark-reviewed-class-save',schoolId='44331122',foreign='44331123',classId='9',subjectId='math',examId='1st',id='9_math_1st';
+const projectId='demo-v47-spark-reviewed-class-save',schoolId='44331122',foreign='44331123',classId='9',subjectId='math',examId='1st',id='9_math_1st',settingsId='9_math';
 const env=await initializeTestEnvironment({projectId,firestore:{rules:integratedCandidateRules(),host:'127.0.0.1',port:8189}});
 const path=(db,...p)=>api.doc(db,'schools',schoolId,...p);
 const scope={schoolId,classId,subjectId,examId},actor={uid:'admin',role:'school_admin',active:true,schoolId};
 const ids=Array.from({length:150},(_,i)=>'student_'+String(i).padStart(3,'0'));
 const components=[{key:'th',name:'Theory',fullMarks:75},{key:'pr',name:'Practical',fullMarks:25}];
-const settings={...scope,id,active:true,components},drafts=ids.map((studentId,i)=>i===2?{studentId,isAbsent:true}:{studentId,values:{th:i%76,pr:i%26}});
+const settings={schoolId,classId,subjectId,id:settingsId,active:true,components},drafts=ids.map((studentId,i)=>i===2?{studentId,isAbsent:true}:{studentId,values:{th:i%76,pr:i%26}});
 const argsFor=(uid,role)=>({...scope,api,db:env.authenticatedContext(uid).firestore(),actor:{...actor,uid,role},auth:{currentUser:{uid}}});
 const admin=argsFor('admin','school_admin'),teacher=argsFor('teacher','teacher'),viewer=argsFor('viewer','viewer');
 const save=rev=>saveReviewedClass({...admin,expectedDraftRevision:rev,expectedSaveRevision:rev-1});
 const newDraft=async(rev)=>{
- const next=prepareCompleteClassDraft({...scope,actor,settings:{...settings,settingsId:id},expectedStudentIds:ids,drafts:rev===1?drafts:drafts.map((d,i)=>i===0?{studentId:d.studentId,values:{th:42,pr:19}}:i===2?{studentId:d.studentId,values:{th:10,pr:5}}:d),expectedRevision:rev-1}).data;
+ const next=prepareCompleteClassDraft({...scope,actor,settings:{...settings,settingsId},expectedStudentIds:ids,drafts:rev===1?drafts:drafts.map((d,i)=>i===0?{studentId:d.studentId,values:{th:42,pr:19}}:i===2?{studentId:d.studentId,values:{th:10,pr:5}}:d),expectedRevision:rev-1}).data;
  await api.setDoc(path(admin.db,'class_mark_drafts',id),{...next,updatedAt:api.serverTimestamp()});
  const stored=(await api.getDocFromServer(path(admin.db,'class_mark_drafts',id))).data();
  await api.setDoc(path(admin.db,'class_mark_draft_reviews',id,'revisions','r'+rev),{format:'smss-v47-private-class-review-v1',schoolId,draftId:id,draft:stored,components,reviewedBy:'admin',reviewedAt:api.serverTimestamp()});
@@ -37,7 +37,7 @@ try{
   await set(['class_roster_manifests',classId],{schoolId,classId,version:1,ids});
   for(const id of ids)await set(['students',id],{schoolId,class:classId,name:'Synthetic '+id,active:true});
   await set(['subjects',subjectId],{schoolId,class:classId,name:'Mathematics',active:true,creditHour:4});
-  await set(['mark_settings',id],settings);
+  await set(['mark_settings',settingsId],settings);
  });
  // Use actual canonical Admin draft and immutable private review write rules.
  // Actual assigned Teacher ready-mode edit path: 150 rows, a single
