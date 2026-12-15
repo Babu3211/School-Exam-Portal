@@ -556,7 +556,7 @@ try{
   await setDoc(doc(db,'schools','12345678','subjects','computer'),{
     schoolId:'12345678',name:'Computer',class:'9',active:true
   });
-  await setDoc(doc(db,'schools','12345678','mark_settings','9_computer_final'),{
+  await setDoc(doc(db,'schools','12345678','mark_settings','9_computer'),{
     id:'9_computer_final',schoolId:'12345678',classId:'9',subjectId:'computer',
     examId:'final',active:true,components:[
       {key:'participation',name:'Participation',fullMarks:7},
@@ -631,7 +631,7 @@ try{
   values:{participation:7,practical:63,term:30},totalObtained:100}];
  const teacherPayload={format:'smss-v47-teacher-class-draft-v1',
   state:'draft',schoolId:'12345678',classId:'9',subjectId:'computer',examId:'final',
-  settingsId:'9_computer_final',rosterCount:1,revision:1,
+  settingsId:'9_computer',rosterCount:1,revision:1,
   updatedBy:'teacher_12345678',updatedAt:serverTimestamp(),entries:teacherEntries};
  await assertFails(setDoc(teacherDraft(anon),teacherPayload));
  await assertFails(setDoc(teacherDraft(viewer),teacherPayload));
