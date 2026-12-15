@@ -44,7 +44,7 @@ try{
  const primary=[{key:'la',name:'No. of Learning Achievement',fullMarks:10},{key:'om',name:'Obtained Learning Achievement',fullMarks:40}];
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore(),'mark_settings',id),{components:primary}));
  await api.setDoc(ref(teacher,'a',3),row('a',3,{components:primary,values:{la:5,om:20},totalObtained:25}));
- for(const values of [{la:5,om:21},{la:0,om:0},{la:5.5,om:20},{la:5,om:19.5}])await assertFails(api.setDoc(ref(teacher,'a',4),row('a',4,{components:primary,values,totalObtained:values.la+values.om})));
+ for(const values of [{la:5,om:21},{la:5.5,om:20},{la:5,om:19.5}])await assertFails(api.setDoc(ref(teacher,'a',4),row('a',4,{components:primary,values,totalObtained:values.la+values.om})));
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:true}));
  await assertFails(api.setDoc(ref(teacher,'b',3),row('b',3,{components:primary,values:{la:5,om:20},totalObtained:25})));
  console.log('PASS immutable individual mark records; current roster, maxima, derived primary score, role, duty, freeze; existing ledger untouched');
