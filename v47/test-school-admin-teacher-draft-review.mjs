@@ -23,7 +23,7 @@ function fixture({noDraft=false,afterRead}={}){
   ['schools/'+schoolId+'/members/'+teacherUid,{uid:teacherUid,schoolId,role:'teacher',active:true}],
   [assignmentPath,{uid:teacherUid,schoolId,classId,subjectId,active:true}],
   ['schools/'+schoolId+'/subjects/'+subjectId,{schoolId,class:classId,active:true,name:'Computer'}],
-  ['schools/'+schoolId+'/mark_settings/'+draftId,structuredClone(settings)],
+  ['schools/'+schoolId+'/mark_settings/'+settingsId,structuredClone(settings)],
   ...studentIds.map(id=>['schools/'+schoolId+'/students/'+id,{schoolId,class:classId,name:id,active:true}])
  ]);
  if(!noDraft)data.set(draftPath,{...structuredClone(planned.data),updatedAt:{seconds:1}});
@@ -95,7 +95,7 @@ function fixture({noDraft=false,afterRead}={}){
  // Missing-Draft response must not be trusted if Examination Settings change.
  let settingsReads=0;
  const f=fixture({noDraft:true,afterRead:({ref,data})=>{
-  if(ref==='schools/'+schoolId+'/mark_settings/'+draftId&&++settingsReads===2)
+  if(ref==='schools/'+schoolId+'/mark_settings/'+settingsId&&++settingsReads===2)
    data.get(ref).components[0].fullMarks=18;
  }});
  await assert.rejects(loadSchoolAdminTeacherDraftReview(f.args),/Examination Settings changed/);
@@ -116,7 +116,7 @@ for(const mutation of [
  f=>{f.data.get('schools/'+schoolId+'/members/'+adminUid).role='viewer'},
  f=>{f.data.get('schools/'+schoolId+'/members/'+teacherUid).active=false},
  f=>{f.data.get(assignmentPath).active=false},
- f=>{f.data.get('schools/'+schoolId+'/mark_settings/'+draftId).components[0].fullMarks=10},
+ f=>{f.data.get('schools/'+schoolId+'/mark_settings/'+settingsId).components[0].fullMarks=10},
  f=>{f.data.get(draftPath).entries[0].totalObtained=101},
  f=>{f.data.set('schools/'+schoolId+'/students/s4',{schoolId,class:classId,name:'new',active:true})},
  f=>{f.data.get('schools/'+schoolId).active=false}
@@ -377,7 +377,7 @@ for(const upperClass of ['11','12']){
  const upperSettings={...settings,...scope,id:newId};
  const original=fixture(),data=original.data,teacherPath=root+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+newId;
  data.get(root).rosterManifestMode='ready';
- data.delete(draftPath);data.delete(assignmentPath);data.delete(root+'/mark_settings/'+draftId);
+ data.delete(draftPath);data.delete(assignmentPath);data.delete(root+'/mark_settings/'+settingsId);
  data.set(root+'/teacher_assignments/'+[schoolId,teacherUid,upperClass,subjectId].join(':'),{schoolId,uid:teacherUid,classId:upperClass,subjectId,active:true});
  data.set(root+'/mark_settings/'+upperSettingsId,upperSettings);
  data.set(root+'/class_roster_manifests/'+upperClass,{schoolId,classId:upperClass,version:9,ids:studentIds});
