@@ -533,7 +533,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && data.subjectId is string
           && data.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
           && data.class in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
-          && (data.term in ['weekly','monthly','1st','2nd','3rd','final'] || data.term.matches('^custom_[a-z0-9][a-z0-9-]{0,39}
+          && (data.term in ['weekly','monthly','1st','2nd','3rd','final'] || data.term.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
           && data.theory is number
           && data.practical is number
           && data.theory >= 0
@@ -574,7 +574,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
               && d.schoolId == sid
               && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
               && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-              && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}
+              && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
               && id == d.classId + '_' + d.subjectId + '_' + d.examId
               && id.size() <= 128 && d.settingsId == id
               && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 1500
@@ -636,7 +636,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
               && c.get('active',false) == true
               && c.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
               && c.subjectId is string && c.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-              && c.examId in ['weekly','monthly','1st','2nd','3rd','final']
+              && (c.examId in ['weekly','monthly','1st','2nd','3rd','final'] || c.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
               && id == c.classId + '_' + c.subjectId + '_' + c.examId
               && missingDraftDependencies(c,get(subject).data,get(duty).data);
           }
@@ -678,7 +678,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.schoolId == sid
             && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
             && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
             && id == d.classId + '_' + d.subjectId + '_' + d.examId
             && id.size() <= 128 && d.settingsId == id
             && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 1500
@@ -746,7 +746,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
        && (!(d.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|ऐच्छिक).*'))
        && d.schoolId==sid && d.classId in ['1','2','3','4','5','6','7','8','9','10']
        && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-       && d.examId in ['1st','2nd','final'] && id==d.classId+'_'+d.subjectId+'_'+d.examId
+       && (d.examId in ['1st','2nd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
        && r.schoolId==sid && r.classId==d.classId && r.version==d.rosterVersion
        && r.ids is list && r.ids.size()>0 && r.ids.size()<=1500
        && d.draft.rosterCount==r.ids.size() && d.draft.entries.size()==r.ids.size()
@@ -884,7 +884,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       match /exams/{id} {
         function validExamTerm() {
           return (id in ['weekly', 'monthly', '1st', '2nd', '3rd', 'final']
-              || id.matches('^custom_[a-z0-9][a-z0-9-]{0,39}
+              || id.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
         }
         allow get, list: if canRead(sid);
         allow create: if memberRole(sid, 'school_admin') && validExamTerm();
@@ -1159,7 +1159,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.id == id && d.schoolId == sid
             && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
             && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
             && id == d.classId + '_' + d.subjectId + '_' + d.examId
             && id.size() <= 128
             && d.active == true && validComponents(d.components)
@@ -1296,7 +1296,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
               && d.schoolId == sid
               && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
               && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-              && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
               && id == d.classId + '_' + d.subjectId + '_' + d.examId
               && id.size() <= 128 && d.settingsId == id
               && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 1500
@@ -1358,7 +1358,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
               && c.get('active',false) == true
               && c.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
               && c.subjectId is string && c.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-              && c.examId in ['weekly','monthly','1st','2nd','3rd','final']
+              && (c.examId in ['weekly','monthly','1st','2nd','3rd','final'] || c.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
               && id == c.classId + '_' + c.subjectId + '_' + c.examId
               && missingDraftDependencies(c,get(subject).data,get(duty).data);
           }
@@ -1400,7 +1400,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.schoolId == sid
             && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
             && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
             && id == d.classId + '_' + d.subjectId + '_' + d.examId
             && id.size() <= 128 && d.settingsId == id
             && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 1500
@@ -1468,7 +1468,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
        && (!(d.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|ऐच्छिक).*'))
        && d.schoolId==sid && d.classId in ['1','2','3','4','5','6','7','8','9','10']
        && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-       && d.examId in ['1st','2nd','final'] && id==d.classId+'_'+d.subjectId+'_'+d.examId
+       && (d.examId in ['1st','2nd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
        && r.schoolId==sid && r.classId==d.classId && r.version==d.rosterVersion
        && r.ids is list && r.ids.size()>0 && r.ids.size()<=1500
        && d.draft.rosterCount==r.ids.size() && d.draft.entries.size()==r.ids.size()
@@ -1884,7 +1884,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.id == id && d.schoolId == sid
             && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
             && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
             && id == d.classId + '_' + d.subjectId + '_' + d.examId
             && id.size() <= 128
             && d.active == true && validComponents(d.components)
@@ -2264,7 +2264,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.id == id && d.schoolId == sid
             && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
             && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
             && id == d.classId + '_' + d.subjectId + '_' + d.examId
             && id.size() <= 128
             && d.active == true && validComponents(d.components)
@@ -2401,7 +2401,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
               && d.schoolId == sid
               && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
               && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-              && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
               && id == d.classId + '_' + d.subjectId + '_' + d.examId
               && id.size() <= 128 && d.settingsId == id
               && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 1500
@@ -2463,7 +2463,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
               && c.get('active',false) == true
               && c.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
               && c.subjectId is string && c.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-              && c.examId in ['weekly','monthly','1st','2nd','3rd','final']
+              && (c.examId in ['weekly','monthly','1st','2nd','3rd','final'] || c.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
               && id == c.classId + '_' + c.subjectId + '_' + c.examId
               && missingDraftDependencies(c,get(subject).data,get(duty).data);
           }
@@ -2505,7 +2505,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.schoolId == sid
             && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
             && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
             && id == d.classId + '_' + d.subjectId + '_' + d.examId
             && id.size() <= 128 && d.settingsId == id
             && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 1500
@@ -2573,7 +2573,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
        && (!(d.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|ऐच्छिक).*'))
        && d.schoolId==sid && d.classId in ['1','2','3','4','5','6','7','8','9','10']
        && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-       && d.examId in ['1st','2nd','final'] && id==d.classId+'_'+d.subjectId+'_'+d.examId
+       && (d.examId in ['1st','2nd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
        && r.schoolId==sid && r.classId==d.classId && r.version==d.rosterVersion
        && r.ids is list && r.ids.size()>0 && r.ids.size()<=1500
        && d.draft.rosterCount==r.ids.size() && d.draft.entries.size()==r.ids.size()
@@ -2989,7 +2989,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.id == id && d.schoolId == sid
             && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
             && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
             && id == d.classId + '_' + d.subjectId + '_' + d.examId
             && id.size() <= 128
             && d.active == true && validComponents(d.components)
@@ -3147,7 +3147,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
               && c.get('active',false) == true
               && c.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
               && c.subjectId is string && c.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-              && c.examId in ['weekly','monthly','1st','2nd','3rd','final']
+              && (c.examId in ['weekly','monthly','1st','2nd','3rd','final'] || c.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
               && id == c.classId + '_' + c.subjectId + '_' + c.examId
               && missingDraftDependencies(c,get(subject).data,get(duty).data);
           }
@@ -3189,7 +3189,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.schoolId == sid
             && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
             && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
             && id == d.classId + '_' + d.subjectId + '_' + d.examId
             && id.size() <= 128 && d.settingsId == id
             && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 1500
@@ -3257,7 +3257,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
        && (!(d.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|ऐच्छिक).*'))
        && d.schoolId==sid && d.classId in ['1','2','3','4','5','6','7','8','9','10']
        && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-       && d.examId in ['1st','2nd','final'] && id==d.classId+'_'+d.subjectId+'_'+d.examId
+       && (d.examId in ['1st','2nd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
        && r.schoolId==sid && r.classId==d.classId && r.version==d.rosterVersion
        && r.ids is list && r.ids.size()>0 && r.ids.size()<=1500
        && d.draft.rosterCount==r.ids.size() && d.draft.entries.size()==r.ids.size()
@@ -3395,7 +3395,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       match /exams/{id} {
         function validExamTerm() {
           return (id in ['weekly', 'monthly', '1st', '2nd', '3rd', 'final']
-              || id.matches('^custom_[a-z0-9][a-z0-9-]{0,39}
+              || id.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
         }
         allow get, list: if canRead(sid);
         allow create: if memberRole(sid, 'school_admin') && validExamTerm();
@@ -3670,7 +3670,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.id == id && d.schoolId == sid
             && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
             && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
             && id == d.classId + '_' + d.subjectId + '_' + d.examId
             && id.size() <= 128
             && d.active == true && validComponents(d.components)
@@ -3807,7 +3807,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
               && d.schoolId == sid
               && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
               && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-              && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
               && id == d.classId + '_' + d.subjectId + '_' + d.examId
               && id.size() <= 128 && d.settingsId == id
               && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 1500
@@ -3869,7 +3869,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
               && c.get('active',false) == true
               && c.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
               && c.subjectId is string && c.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-              && c.examId in ['weekly','monthly','1st','2nd','3rd','final']
+              && (c.examId in ['weekly','monthly','1st','2nd','3rd','final'] || c.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
               && id == c.classId + '_' + c.subjectId + '_' + c.examId
               && missingDraftDependencies(c,get(subject).data,get(duty).data);
           }
@@ -3911,7 +3911,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.schoolId == sid
             && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
             && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
             && id == d.classId + '_' + d.subjectId + '_' + d.examId
             && id.size() <= 128 && d.settingsId == id
             && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 1500
@@ -3979,7 +3979,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
        && (!(d.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|ऐच्छिक).*'))
        && d.schoolId==sid && d.classId in ['1','2','3','4','5','6','7','8','9','10']
        && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-       && d.examId in ['1st','2nd','final'] && id==d.classId+'_'+d.subjectId+'_'+d.examId
+       && (d.examId in ['1st','2nd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
        && r.schoolId==sid && r.classId==d.classId && r.version==d.rosterVersion
        && r.ids is list && r.ids.size()>0 && r.ids.size()<=1500
        && d.draft.rosterCount==r.ids.size() && d.draft.entries.size()==r.ids.size()
@@ -4395,7 +4395,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.id == id && d.schoolId == sid
             && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
             && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
             && id == d.classId + '_' + d.subjectId + '_' + d.examId
             && id.size() <= 128
             && d.active == true && validComponents(d.components)
@@ -4775,7 +4775,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.id == id && d.schoolId == sid
             && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
             && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
             && id == d.classId + '_' + d.subjectId + '_' + d.examId
             && id.size() <= 128
             && d.active == true && validComponents(d.components)
@@ -4912,7 +4912,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
               && d.schoolId == sid
               && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
               && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-              && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
               && id == d.classId + '_' + d.subjectId + '_' + d.examId
               && id.size() <= 128 && d.settingsId == id
               && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 1500
@@ -4974,7 +4974,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
               && c.get('active',false) == true
               && c.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
               && c.subjectId is string && c.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-              && c.examId in ['weekly','monthly','1st','2nd','3rd','final']
+              && (c.examId in ['weekly','monthly','1st','2nd','3rd','final'] || c.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
               && id == c.classId + '_' + c.subjectId + '_' + c.examId
               && missingDraftDependencies(c,get(subject).data,get(duty).data);
           }
@@ -5016,7 +5016,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.schoolId == sid
             && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
             && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
             && id == d.classId + '_' + d.subjectId + '_' + d.examId
             && id.size() <= 128 && d.settingsId == id
             && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 1500
@@ -5084,7 +5084,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
        && (!(d.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|ऐच्छिक).*'))
        && d.schoolId==sid && d.classId in ['1','2','3','4','5','6','7','8','9','10']
        && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-       && d.examId in ['1st','2nd','final'] && id==d.classId+'_'+d.subjectId+'_'+d.examId
+       && (d.examId in ['1st','2nd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
        && r.schoolId==sid && r.classId==d.classId && r.version==d.rosterVersion
        && r.ids is list && r.ids.size()>0 && r.ids.size()<=1500
        && d.draft.rosterCount==r.ids.size() && d.draft.entries.size()==r.ids.size()
@@ -5500,7 +5500,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.id == id && d.schoolId == sid
             && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
             && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && (d.examId in ['weekly','monthly','1st','2nd','3rd','final'] || d.examId.matches('^custom_[a-z0-9][a-z0-9-]{0,39}$'))
             && id == d.classId + '_' + d.subjectId + '_' + d.examId
             && id.size() <= 128
             && d.active == true && validComponents(d.components)
