@@ -471,6 +471,14 @@ try{
    assert.equal(await page.locator('#exportExcel').isDisabled(),true);
    assert.equal(await page.locator('#printSheet').isDisabled(),true);
    console.log('PASS missing canonical Settings explains next action in Nepali and keeps report fail-closed');
+   // Add an isolated synthetic First Term Assessment Setting only after the
+   // missing-Settings guard has been verified. It deliberately has no marks,
+   // so the next review exercises the incomplete historical inventory path.
+   // This is emulator-only fixture data; no school or production record changes.
+   await db.doc('schools/'+school.sid+'/mark_settings/1_math_1st').set({
+    id:'1_math_1st',schoolId:school.sid,classId:'1',subjectId:'math',examId:'1st',active:true,
+    components:[{key:'count',name:'No. of Learning Achievement',fullMarks:5},{key:'got',name:'Obtained Learning Achievement',fullMarks:20}]
+   });
   }
   await page.goto(origin+'/mark-ledger.html?schoolId='+school.sid);
   await wait(page,()=>!document.getElementById('login').disabled);await page.locator('#login').click();await wait(page,()=>!document.getElementById('reportArea').hidden);
