@@ -87,6 +87,6 @@ const progressTerm=dashboardHtml.split('<select id="progressTerm">')[1]?.split('
 const progressOptions=[...progressTerm.matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)].map(m=>m[1]);
 assert.deepEqual(progressOptions,['1st','2nd','final']);
 assert.throws(()=>summarizeDashboardWork({...base,term:'3rd'}),/Invalid scope/);
-assert.throws(()=>readTeacherDraftProgress({schoolId,classId:'6',term:'3rd',manifests:[],subjects:[],settings:[],readDocument:async()=>null,list:async()=>[],assertSession:()=>{} }),/Invalid scope/);
+await assert.rejects(readTeacherDraftProgress({schoolId,classId:'6',term:'3rd',manifests:[],subjects:[],settings:[],readDocument:async()=>null,list:async()=>[],assertSession:()=>{} }),/Invalid scope/);
 for(const term of ['1st','2nd','final']) assert.doesNotThrow(()=>summarizeDashboardWork({...base,term}));
 console.log('PASS dashboard progress exposes only IEMIS 2083 First, Second and Final terms');
