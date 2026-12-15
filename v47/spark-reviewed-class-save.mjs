@@ -72,6 +72,6 @@ export function verifyReviewedClassSnapshot({manifest,settings,saved,...input}){
  if(saved?.format!=='smss-v47-spark-reviewed-class-save-v1'||Object.keys(saved).sort().join(',')!=='classId,components,draft,examId,format,rosterVersion,saveRevision,savedAt,savedBy,schoolId,subjectId'||['schoolId','classId','subjectId','examId'].some(k=>saved[k]!==s[k])||saved.rosterVersion!==manifest?.version||!Number.isSafeInteger(saved.saveRevision)||saved.saveRevision<1||!uidOk(saved.savedBy)||!same(saved.components,settings?.components))throw Error('Saved class is missing or stale');
  const teacherSaved=saved.draft?.format==='smss-v47-teacher-class-draft-v1';
  if(teacherSaved&&saved.draft.updatedBy!==saved.savedBy)throw Error('Teacher saved record identity mismatch');
- const verified=teacherSaved?verifyStoredTeacherClassDraft({...s,actor:{uid:saved.savedBy,schoolId:s.schoolId,role:'teacher',active:true},settings:{...settings,settingsId:s.id},expectedStudentIds:eligibleRoster(manifest,s),stored:saved.draft}):validateData({s,manifest,settings,stored:saved.draft});
+ const verified=teacherSaved?verifyStoredTeacherClassDraft({...s,actor:{uid:saved.savedBy,schoolId:s.schoolId,role:'teacher',active:true},settings:{...settings,settingsId:s.settingsId},expectedStudentIds:eligibleRoster(manifest,s),stored:saved.draft}):validateData({s,manifest,settings,stored:saved.draft});
  return {...verified,saveRevision:saved.saveRevision,adminReviewed:!teacherSaved,schoolInternal:true,official:false,publicationAllowed:false};
 }
