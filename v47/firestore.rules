@@ -693,19 +693,19 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         function validPrivateReview() {
           let d=request.resource.data;
           let source=/databases/$(database)/documents/schools/$(sid)/class_mark_drafts/$(draftId);
-          let config=/databases/$(database)/documents/schools/$(sid)/mark_settings/$(draftId);
+          let config=/databases/$(database)/documents/schools/$(sid)/mark_settings/$(d.draft.classId + '_' + d.draft.subjectId);
           return d.keys().hasOnly(['format','schoolId','draftId','draft','components','reviewedBy','reviewedAt'])
             && d.keys().hasAll(['format','schoolId','draftId','draft','components','reviewedBy','reviewedAt'])
             && d.format == 'smss-v47-private-class-review-v1'
             && d.schoolId == sid && d.draftId == draftId
             && d.reviewedBy == request.auth.uid && d.reviewedAt == request.time
             && d.draft is map && d.draft.schoolId == sid
-            && d.draft.settingsId == draftId && d.draft.state == 'draft'
+            && d.draft.settingsId == d.draft.classId + '_' + d.draft.subjectId && d.draft.state == 'draft'
             && d.draft.revision is int && d.draft.revision > 0
             && revisionId == 'r' + string(d.draft.revision)
             && exists(source) && d.draft == get(source).data
             && exists(config) && get(config).data.schoolId == sid
-            && get(config).data.id == draftId && get(config).data.active == true
+            && get(config).data.id == d.draft.classId + '_' + d.draft.subjectId && get(config).data.active == true
             && d.components == get(config).data.components;
         }
         allow get: if canAdmin(sid);
@@ -719,7 +719,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
     }
     function current(d){
      let r=get(/databases/$(database)/documents/schools/$(sid)/class_roster_manifests/$(d.classId)).data;
-     let c=get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(id)).data;
+     let c=get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(d.classId + '_' + d.subjectId)).data;
      let sub=get(/databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId)).data;
      return enabled() && sub.schoolId==sid && sub.class==d.classId && sub.active==true && sub.name is string
        && (!(d.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|ऐच्छिक).*'))
@@ -729,7 +729,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
        && r.schoolId==sid && r.classId==d.classId && r.version==d.rosterVersion
        && r.ids is list && r.ids.size()>0 && r.ids.size()<=1500
        && d.draft.rosterCount==r.ids.size() && d.draft.entries.size()==r.ids.size()
-       && c.schoolId==sid && c.id==id && c.classId==d.classId && c.subjectId==d.subjectId && c.examId==d.examId
+       && c.schoolId==sid && c.id==d.classId+'_'+d.subjectId && c.classId==d.classId && c.subjectId==d.subjectId
        && c.active==true && d.components==c.components;
     }
     function valid(d){
@@ -741,7 +741,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       && d.format=='smss-v47-spark-reviewed-class-save-v1' && d.savedBy==request.auth.uid && d.savedAt==request.time
       && d.saveRevision is int && d.saveRevision>=1 && d.saveRevision<=1000000000
       && d.draft.format=='smss-v47-complete-class-draft-v1' && d.draft.state=='draft'
-      && d.draft.schoolId==sid && d.draft.classId==d.classId && d.draft.subjectId==d.subjectId && d.draft.examId==d.examId && d.draft.settingsId==id
+      && d.draft.schoolId==sid && d.draft.classId==d.classId && d.draft.subjectId==d.subjectId && d.draft.examId==d.examId && d.draft.settingsId==d.classId+'_'+d.subjectId
       && d.draft==source && review.format=='smss-v47-private-class-review-v1' && review.schoolId==sid && review.draftId==id
       && review.reviewedBy==request.auth.uid && review.draft==source && review.components==d.components
       && current(d);
