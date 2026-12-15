@@ -11,6 +11,11 @@ for(const term of EXAM_TERMS){
  assert.equal(writes.at(-1).path,'schools/12345678/exams/'+term);
  assert.deepEqual(writes.at(-1).data,{schoolId:'12345678',term});
 }
+const custom=await createSchoolExamTerm({db:{},api,actor:admin,schoolId:'12345678',label:'Mid Term 1'});
+assert.equal(custom.id,'custom_mid-term-1');
+assert.equal(writes.at(-1).path,'schools/12345678/exams/custom_mid-term-1');
+assert.deepEqual(writes.at(-1).data,{schoolId:'12345678',term:'custom_mid-term-1',label:'Mid Term 1'});
+await assert.rejects(()=>createSchoolExamTerm({db:{},api,actor:admin,schoolId:'12345678',label:'x'}),/2–48/);
 exists=true;
 await assert.rejects(()=>createSchoolExamTerm({db:{},api,actor:admin,schoolId:'12345678',term:'1st'}),/already exists/i);
 exists=false;
@@ -18,7 +23,7 @@ for(const invalid of ['midterm','Final','',null])await assert.rejects(()=>create
 await assert.rejects(()=>createSchoolExamTerm({db:{},api,actor:admin,schoolId:'87654321',term:'1st'}),/permission/i);
 await assert.rejects(()=>createSchoolExamTerm({db:{},api,actor:{role:'viewer',active:true,schoolId:'12345678'},schoolId:'12345678',term:'1st'}),/permission/i);
 await assert.rejects(()=>deleteSchoolExamTerm(),/deletion unavailable/i);
-assert.equal(writes.length,EXAM_TERMS.length,'failed creates must not write');
+assert.equal(writes.length,EXAM_TERMS.length+1,'failed creates must not write');
 await assert.rejects(()=>createSchoolExamTerm({db:{},api:{doc:api.doc},actor:admin,schoolId:'12345678',term:'1st'}),/transaction/i);
 await assert.rejects(()=>createSchoolExamTerm({db:{},api,actor:{role:'teacher',active:true,schoolId:'12345678'},schoolId:'12345678',term:'1st'}),/permission/i);
 await assert.rejects(()=>createSchoolExamTerm({db:{},api,actor:{role:'super_admin',active:true},schoolId:'12345678',term:'1st'}),/permission/i);
