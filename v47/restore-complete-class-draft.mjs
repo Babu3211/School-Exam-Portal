@@ -9,8 +9,8 @@ export function verifyStoredCompleteClassDraft({
  schoolId,classId,subjectId,examId,settings,expectedStudentIds,stored
 }){
  validateSchoolId(schoolId);
- const id=completeClassDraftId({classId,subjectId,examId});
- if(settings?.settingsId!==id)throw Error('Selected Examination Settings do not match stored draft');
+ const id=completeClassDraftId({classId,subjectId,examId}),settingsId=classId+'_'+subjectId;
+ if(settings?.settingsId!==settingsId)throw Error('Common Subject Settings do not match stored draft');
  if(!stored||typeof stored!=='object'||Array.isArray(stored))throw Error('Stored class Draft required');
  const keys=['format','state','schoolId','classId','subjectId','examId','settingsId',
   'rosterCount','revision','updatedBy','updatedAt','entries'];
@@ -18,7 +18,7 @@ export function verifyStoredCompleteClassDraft({
   throw Error('Unexpected stored Draft fields');
  if(stored.format!==CLASS_DRAFT_FORMAT||stored.state!=='draft'||stored.schoolId!==schoolId||
     stored.classId!==classId||stored.subjectId!==subjectId||stored.examId!==examId||
-    stored.settingsId!==id)throw Error('Stored Draft school/class/subject/term mismatch');
+    stored.settingsId!==settingsId)throw Error('Stored Draft school/class/subject/term or common Settings mismatch');
  if(!Number.isSafeInteger(stored.revision)||stored.revision<1||stored.revision>1000000001||
     !isId(stored.updatedBy))throw Error('Invalid stored Draft revision or author');
  if(!Array.isArray(expectedStudentIds)||expectedStudentIds.length<1||expectedStudentIds.length>1500||
