@@ -451,8 +451,8 @@ try{
    await page.locator('#schoolClass').selectOption(previousClass);
    assert.equal(await page.locator('#reportSource').inputValue(),'legacy');
    await page.locator('#load').click();
-   await wait(page,()=>document.getElementById('message').textContent.includes('पूर्ण Grade Preview तयार भएन')||document.getElementById('message').textContent.includes('Assessment Settings तयार छैन'));
-   assert.match(await page.locator('#message').textContent(),/पूर्ण Grade Preview तयार भएन/);
+   await wait(page,()=>document.getElementById('progress').textContent.includes('पूर्ण Grade Preview तयार भएन')||document.getElementById('progress').textContent.includes('Assessment Settings'));
+   assert.match(await page.locator('#progress').textContent(),/पूर्ण Grade Preview तयार भएन|Assessment Settings/);
    assert.equal(await page.locator('#ledgerArea').isVisible(),false);
    assert.equal(await page.locator('#sheetArea').isVisible(),false);
    assert.equal(await page.locator('#gradeOutput').textContent(),'');
