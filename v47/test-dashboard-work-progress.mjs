@@ -11,7 +11,7 @@ assert.throws(()=>summarizeDashboardWork({...base,attendance:[{...attendance[0],
 r=summarizeDashboardWork({...base,marks:[{schoolId,class:'6',subjectId:'math',term:'1st',academicYear:'2083',studentId:'p1',examId:'old'}]});assert.equal(r.markRows[0].state,'unknown');
 console.log('PASS dashboard progress: no marks publication claim, attendance roster completeness, cross-school refusal');
 
-const cfg={id:'6_math_1st',settingsId:'6_math_1st',schoolId,classId:'6',subjectId:'math',examId:'1st',active:true,components:[{key:'th',name:'Theory',fullMarks:50}]};
+const cfg={id:'6_math',settingsId:'6_math',schoolId,classId:'6',subjectId:'math',active:true,components:[{key:'th',name:'Theory',fullMarks:50}]};
 const actor={schoolId,uid:'t1',role:'teacher',active:true};
 const {prepareTeacherClassDraft}=await import('./teacher-class-draft.mjs');
 const stored={...prepareTeacherClassDraft({actor,schoolId,classId:'6',subjectId:'math',examId:'1st',settings:cfg,expectedStudentIds:['p1','p2'],drafts:[{studentId:'p1',isAbsent:false,values:{th:20}},{studentId:'p2',isAbsent:false,values:{th:30}}]}).data,updatedAt:{seconds:1,nanoseconds:0}};
