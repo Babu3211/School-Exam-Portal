@@ -48,7 +48,7 @@ import {entrySettingsAuditWorkbook} from './entry-settings-coverage.mjs';
  const file=entrySettingsAuditWorkbook(result);
  assert.equal(file.filename,'V47-COMMON-SETTINGS-AUDIT-12345-9-final.xlsx');
  const content=new TextDecoder().decode(await file.blob.arrayBuffer());
- assert.match(content,/Missing active settings/);assert.match(content,/NOT verified against live IEMIS/);
+ assert.match(content,/Missing common Subject Settings/);assert.match(content,/NOT verified against live IEMIS/);
  assert.throws(()=>entrySettingsAuditWorkbook({...result,writeAuthorized:true}),/Invalid/);
  const inactive=auditEntrySettingsCoverage({schoolId:'12345',classId:'9',examId:'final',subjects:[{id:'math',name:'Math',active:false}],settings:[{schoolId:'12345',classId:'9',examId:'final',subjectId:'math',id:'9_math_final',active:true,components:[null]}]});
  assert.equal(inactive.rows[0].status,'Inactive or unverified subject');assert.equal(inactive.rows[0].configured,'Invalid component');
@@ -63,7 +63,7 @@ import {auditAllTermSettingsCoverage,allTermSettingsAuditWorkbook} from './entry
  assert.equal(auditAllTermSettingsCoverage({...scope,subjects,settings:[d,{...d,id:'9_computer_2nd'}]}).reviewRequired,4);
  assert.throws(()=>auditAllTermSettingsCoverage({...scope,subjects,settings:[{...d,schoolId:'54321'}]}),/identity/);
  const file=allTermSettingsAuditWorkbook(result);assert.equal(file.filename,'V47-COMMON-SETTINGS-AUDIT-12345-9-ALL-TERMS.xlsx');
- assert.match(new TextDecoder().decode(await file.blob.arrayBuffer()),/Missing active settings/);
+ assert.match(new TextDecoder().decode(await file.blob.arrayBuffer()),/Missing common Subject Settings/);
  assert.throws(()=>allTermSettingsAuditWorkbook({...result,iemisVerified:true}),/Invalid/);
 }
 
