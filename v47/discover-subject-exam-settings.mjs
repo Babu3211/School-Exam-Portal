@@ -14,7 +14,7 @@ export async function discoverVerifiedSubjectExamSettings({db,api,schoolId,subje
  const matches=[];
  for(const doc of snapshot.docs){
   const data=doc.data();
-  if(data?.subjectId!==subjectId||String(data?.classId)!==classId||data?.active!==true)throw new Error('Examination settings query returned an unexpected record');
+  if(data?.id!==classId+'_'+subjectId||data?.subjectId!==subjectId||String(data?.classId)!==classId||data?.active!==true)throw new Error('Examination settings query returned an unexpected record');
   if(data?.schoolId!==schoolId)throw new Error('Examination settings belong to another school');
   if(typeof doc.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(doc.id)||data.id!==doc.id)throw new Error('Invalid examination settings identity');
   const components=validateConfiguredMarkComponents(data,{schoolId,subjectId,classId});
