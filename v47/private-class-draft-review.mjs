@@ -90,7 +90,7 @@ export async function savePrivateClassReview({db,api,auth,actor,schoolId,classId
    if(!teacher.exists()||m?.uid!==teacherUid||m.schoolId!==schoolId||m.role!=='teacher'||m.active!==true||
       !duty.exists()||a?.uid!==teacherUid||a.schoolId!==schoolId||a.classId!==classId||a.subjectId!==subjectId||a.active!==true||
       !teacherDraft.exists()||stored?.revision!==t.revision)throw Error('Teacher Draft or assignment changed; reload');
-   const verified=verifyStoredTeacherClassDraft({...scope,actor:{uid:teacherUid,schoolId,role:'teacher',active:true},settings:{...config,settingsId:id},expectedStudentIds:ids,stored});
+   const verified=verifyStoredTeacherClassDraft({...scope,actor:{uid:teacherUid,schoolId,role:'teacher',active:true},settings:{...config,settingsId},expectedStudentIds:ids,stored});
    const reviewed=t.entries.map(({studentName,...entry})=>entry);
    if(!sameTeacherDraftEntries(verified.entries,reviewed))throw Error('Teacher Draft marks changed; reload');
    const byId=new Map(current.entries.map(entry=>[entry.studentId,entry]));
@@ -133,11 +133,11 @@ export async function loadCurrentPrivateClassReview({db,api,auth,actor,schoolId,
  };
  const initialRoster=await readRoster(),ids=initialRoster.studentIds;
  const verified=await api.runTransaction(db,async tx=>{
-  const [school,member,subject,settings,source,review]=await Promise.all([tx.get(ref()),tx.get(ref('members',uid)),tx.get(ref('subjects',subjectId)),tx.get(ref('mark_settings',id)),tx.get(ref('class_mark_drafts',id)),tx.get(ref('class_mark_draft_reviews',id,'revisions',revisionId))]);
+  const [school,member,subject,settings,source,review]=await Promise.all([tx.get(ref()),tx.get(ref('members',uid)),tx.get(ref('subjects',subjectId)),tx.get(ref('mark_settings',settingsId)),tx.get(ref('class_mark_drafts',id)),tx.get(ref('class_mark_draft_reviews',id,'revisions',revisionId))]);
   check();
   const sc=school.data(),mem=member.data(),sub=subject.data(),config=settings.data(),draft=source.data(),stored=review.data();
   if(!school.exists()||sc?.id!==schoolId||sc.active!==true||!member.exists()||mem?.uid!==uid||mem.schoolId!==schoolId||mem.active!==true||mem.role!=='school_admin')throw Error('Active School Admin required');
-  if(!subject.exists()||sub?.schoolId!==schoolId||sub.class!==classId||sub.active!==true||!settings.exists()||config?.id!==id)throw Error('Active subject and settings required');
+  if(!subject.exists()||sub?.schoolId!==schoolId||sub.class!==classId||sub.active!==true||!settings.exists()||config?.id!==settingsId)throw Error('Active subject and settings required');
   const components=validateConfiguredMarkComponents(config,scope);
   if(!source.exists()||draft?.revision!==expectedRevision)throw Error('Draft revision changed; reload');
   if(!review.exists()||!stored||Object.keys(stored).sort().join(',')!=='components,draft,draftId,format,reviewedAt,reviewedBy,schoolId'||stored.format!=='smss-v47-private-class-review-v1'||stored.schoolId!==schoolId||stored.draftId!==id||typeof stored.reviewedBy!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(stored.reviewedBy)||stored.draft?.revision!==expectedRevision||!sameMarkJson(stored.components,config.components))throw Error('Missing or changed private review');
