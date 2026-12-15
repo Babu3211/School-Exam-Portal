@@ -5,7 +5,7 @@ import {configuredReportEnrollment} from './elective-roster-display.mjs';
 import {iemisSummary,iemisGpa,iemisSubjectKey,iemisGrade,iemisEscape} from './iemis-ledger.js';
 import {renderV46TenantLedger} from './iemis-v46-ledger-adapter.mjs';
 import {renderConfiguredGradeSheetPreview} from './iemis-grade-sheet-print-preview.mjs';
-import {prepareConfiguredMarksReview} from './configured-marks-review.mjs';
+import {validateConfiguredMarkComponents,primaryAchievementPair,inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {iemisEntryValues,iemisEntrySchema} from './iemis-entry.js';
 import {iemisComponentKey} from './iemis-ledger.js';
 const terms={'1st':'first','2nd':'second','3rd':'third',final:'annual'};
@@ -13,7 +13,7 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
  if(!/^(?:[1-9]|10)$/.test(classNo)||!Object.hasOwn(terms,term))throw Error('Configured grade preview requires Classes 1–10 and IEMIS terms');
  const primary=Number(classNo)<=5;
  if(typeof school?.nameEnglish!=='string'||!school.nameEnglish.trim())throw Error('Verified school name required');
- prepareConfiguredMarksReview({schoolId,classNo,term,students,subjects,registeredSubjects,bySubject});
+ const missingSubjects=new Set();
  const enrollment=configuredReportEnrollment({schoolId,classId:classNo,students,subjects,registeredSubjects});
  const sparse=subjects.some(s=>enrollment.get(s.id).length!==students.length);
  const names=new Set(),schemas=new Map(),records=[],summaries=new Map();
@@ -31,6 +31,13 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
   if(!name||names.has(name)||!Number.isFinite(sub.creditHour)||sub.creditHour<=0||sub.creditHour>20)throw Error('Invalid subject identity or credit');
   names.add(name);
   const data=bySubject.get(sub.id);
+  if(!data){missingSubjects.add(sub.id);continue;}
+  const settings={schoolId,classId:classNo,subjectId:sub.id,examId:term,active:true,components:data.components};
+  const parts=validateConfiguredMarkComponents(settings,settings),pair=primaryAchievementPair(parts,classNo);
+  const checked=inspectConfiguredClassMarks({...settings,settings,expectedStudentIds:enrollment.get(sub.id),drafts:data.entries.map(r=>({studentId:r.studentId,isAbsent:r.isAbsent,values:r.isAbsent?undefined:r.values}))});
+  if(!checked.complete)throw Error('Incomplete configured subject Draft');
+  const verified=new Map(checked.ready.map(r=>[r.studentId,r]));
+  for(const r of data.entries){const v=verified.get(r.studentId);if(!v||typeof r.totalObtained!=='number'||!Number.isFinite(r.totalObtained)||Math.abs(r.totalObtained-v.totalObtained)>1e-7||r.isAbsent===true&&r.values!==null)throw Error('Configured Draft total mismatch');}
   // Canonical component semantics retain V46 grading, independent of maxima.
   // Other valid configured assessments use the separate internal percentage scale.
   const mapping=new Map();
@@ -74,20 +81,21 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
   }
  }
  const rows=students.map(st=>{
-  const results=subjects.filter(sub=>enrollment.get(sub.id).includes(st.id)).map(sub=>({subjectId:sub.id,creditHour:sub.creditHour,summary:summaries.get(JSON.stringify([st.id,sub.id]))}));
-  const weighted=termGpa&&Number(classNo)>=9?results.map(s=>({...s,creditHour:s.creditHour*s.summary.inFull/100})):results;
-  return {studentId:st.id,studentName:String(st.nameEnglish??st.name??''),subjects:results,gpa:customSubjects.size?customGpa(weighted,{annual,primary}):iemisGpa(weighted,{annual,primary:primary||termGpa})};
+  const results=subjects.filter(sub=>enrollment.get(sub.id).includes(st.id)).map(sub=>({subjectId:sub.id,creditHour:sub.creditHour,summary:summaries.get(JSON.stringify([st.id,sub.id]))??null,missing:missingSubjects.has(sub.id)}));
+  const complete=results.every(s=>s.summary!==null);
+  const weighted=termGpa&&Number(classNo)>=9?results.map(s=>({...s,creditHour:s.summary?s.creditHour*s.summary.inFull/100:null})):results;
+  const gpa=complete?(customSubjects.size?customGpa(weighted,{annual,primary}):iemisGpa(weighted,{annual,primary:primary||termGpa})):null;
+  return {studentId:st.id,studentName:String(st.nameEnglish??st.name??''),subjects:results,gpa};
  });
  const byStudent=new Map(rows.map(row=>[row.studentId,row]));
  const credits=new Map(subjects.map(sub=>[iemisSubjectKey(sub.name),sub.creditHour]));
- const ledger=customSubjects.size?customLedger(subjects,rows):renderV46TenantLedger({schoolId,schoolName:school.nameEnglish,schoolCode:schoolId,classNo,term,mode:'grade',subjects:subjects.map(s=>s.name),students,records,examId:term,academicYear:'2083',creditFor:name=>credits.get(iemisSubjectKey(name)),componentsFor:name=>schemas.get(iemisSubjectKey(name)),applicable:(st,name)=>{const sub=subjects.find(s=>iemisSubjectKey(s.name)===iemisSubjectKey(name));return !!sub&&enrollment.get(sub.id).includes(st.id)}});
+ const ledger=customSubjects.size||missingSubjects.size?customLedger(subjects,rows,missingSubjects):renderV46TenantLedger({schoolId,schoolName:school.nameEnglish,schoolCode:schoolId,classNo,term,mode:'grade',subjects:subjects.map(s=>s.name),students,records,examId:term,academicYear:'2083',creditFor:name=>credits.get(iemisSubjectKey(name)),componentsFor:name=>schemas.get(iemisSubjectKey(name)),applicable:(st,name)=>{const sub=subjects.find(s=>iemisSubjectKey(s.name)===iemisSubjectKey(name));return !!sub&&enrollment.get(sub.id).includes(st.id)}});
  const printFor=id=>{
   const row=byStudent.get(id);
   if(!row)throw Error('Student outside verified class');
-  if(!Number.isFinite(row.gpa))return {ready:false,reason:'GPA cannot be calculated',html:null};
   return renderConfiguredGradeSheetPreview({school,students,subjects,student:{...row,classNo,term},academicYear:referenceTermCredits?'2083':undefined});
  };
- return Object.freeze({schoolId,school,classNo,term,students,subjects,rosterCount:students.length,subjectCount:subjects.length,ledger,ledgers:Object.freeze({grade:ledger}),electiveRosterPreview:sparse,summary:{complete:true,total:rows.length,rows},printFor,previewOnly:true,configuredGradePreview:true,customAssessment:customSubjects.size>0,writeAuthorized:false,publicationAllowed:false});
+ return Object.freeze({schoolId,school,classNo,term,students,subjects,rosterCount:students.length,subjectCount:subjects.length,ledger,ledgers:Object.freeze({grade:ledger}),electiveRosterPreview:sparse,summary:{complete:missingSubjects.size===0,total:rows.length,rows},missingSubjectCount:missingSubjects.size,missingSubjectNames:subjects.filter(s=>missingSubjects.has(s.id)).map(s=>s.name),printFor,previewOnly:true,configuredGradePreview:true,customAssessment:customSubjects.size>0,writeAuthorized:false,publicationAllowed:false});
 }
 
 // Use one computed summary for the ledger, Excel and printed Grade Sheet.
@@ -102,12 +110,12 @@ function customGpa(subjects,{annual,primary}){
  }
  return credits>0?sum/credits:null;
 }
-function customLedger(subjects,rows){
+function customLedger(subjects,rows,missingSubjects=new Set()){
  const e=iemisEscape;
  const head='<tr>'+['S.No.','Student Name',...subjects.map(s=>s.name),'Final GPA'].map(x=>'<th>'+e(x)+'</th>').join('')+'</tr>';
  const body=rows.map((r,i)=>'<tr><td>'+String(i+1)+'</td><td>'+e(r.studentName)+'</td>'+subjects.map(sub=>{
   const s=r.subjects.find(x=>x.subjectId===sub.id)?.summary;
-  return '<td>'+e(!s?'N/A':s.absent?'Abs':s.totalGrade?.grade??'—')+'</td>';
+  return '<td>'+e(missingSubjects.has(sub.id)?'—':!s?'N/A':s.absent?'Abs':s.totalGrade?.grade??'—')+'</td>';
  }).join('')+'<td>'+e(r.gpa===null?'—':r.gpa.toFixed(2))+'</td></tr>').join('');
  return {head,body,subjects:subjects.map(s=>s.name)};
 }
