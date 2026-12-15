@@ -86,7 +86,7 @@ for(const klass of ['1','2','3','4','5','6','7','8','9','10'])for(const exam of 
  const subjects=Number(klass)<=5?[['math','Mathematics'],['english','English']]:[['math','Mathematics'],['computer','Computer Science']];
  for(const [sid,name] of subjects){
   docs.set(base+'/subjects/'+sid,{schoolId,class:klass,name,active:true,creditHour:4});
-  const key=klass+'_'+sid+'_'+exam;
+  const key=klass+'_'+sid+'_'+exam,settingsKey=klass+'_'+sid;
   const components=Number(klass)<=5?[{key:'count',name:'No. of Learning Achievement',fullMarks:10},{key:'got',name:'Obtained Learning Achievement',fullMarks:40}]:
    iemisEntrySchema(klass,exam==='final'?'annual':exam==='1st'?'first':'second',name).filter(c=>!c.readonly).map((c,i)=>({key:'f'+i,name:c.name,fullMarks:c.max}));
   docs.set(base+'/mark_settings/'+settingsKey,{id:settingsKey,schoolId,classId:klass,subjectId:sid,active:true,components});
@@ -115,7 +115,7 @@ console.log('PASS Spark Draft reports: 30 class/term combinations, two subjects,
 // A verified secondary Draft has an explicit absence row, unlike a missing row.
 // The original V46 renderer must show Abs without awarding GPA to that student.
 {
- const klass='9',exam='final',sid='computer',name='Computer Science',key=klass+'_'+sid+'_'+exam;
+ const klass='9',exam='final',sid='computer',name='Computer Science',key=klass+'_'+sid+'_'+exam,settingsKey=klass+'_'+sid;
  for(const k of [...docs.keys()])if(/\/(students|subjects|mark_settings|class_mark_drafts)\//.test(k))docs.delete(k);
  for(const st of ['s1','s2'])docs.set(base+'/students/'+st,{schoolId,class:klass,name:'Student '+st,active:true});
  docs.set(base+'/subjects/'+sid,{schoolId,class:klass,name,active:true,creditHour:4});
@@ -133,7 +133,7 @@ console.log('PASS Spark Draft reports: 30 class/term combinations, two subjects,
 console.log('PASS saved secondary Draft absence through school-scoped read-only report loader');
 
 {
- const klass='12',exam='monthly',sid='custom',key=klass+'_'+sid+'_'+exam;
+ const klass='12',exam='monthly',sid='custom',key=klass+'_'+sid+'_'+exam,settingsKey=klass+'_'+sid;
  for(const k of [...docs.keys()])if(/\/(students|subjects|mark_settings|class_mark_drafts)\//.test(k))docs.delete(k);
  for(const st of ['s1','s2'])docs.set(base+'/students/'+st,{schoolId,class:klass,name:'Student '+st,active:true});
  docs.set(base+'/subjects/'+sid,{schoolId,class:klass,name:'Custom Assessment',active:true});
@@ -158,7 +158,7 @@ console.log('PASS saved secondary Draft absence through school-scoped read-only 
 console.log('PASS configured class Draft review custom maxima, Class 12 monthly, absence, Excel, invalid marks and role denial');
 
 {
- const klass='9',exam='1st',sid='math',key=klass+'_'+sid+'_'+exam;
+ const klass='9',exam='1st',sid='math',key=klass+'_'+sid+'_'+exam,settingsKey=klass+'_'+sid;
  for(const k of [...docs.keys()])if(/\/(students|subjects|mark_settings|class_mark_drafts)\//.test(k))docs.delete(k);
  docs.set(base+'/students/s1',{schoolId,class:klass,name:'Student s1',active:true});
  docs.set(base+'/subjects/'+sid,{schoolId,class:klass,name:'Mathematics',active:true,creditHour:5});
@@ -187,7 +187,7 @@ for(const klass of ['6','7','8','9','10'])for(const exam of ['1st','2nd','final'
   const subjectSpecs=[['math','Mathematics',full],['computer','Computer Science',full*2]];
   for(const [sid,name,maximum] of subjectSpecs){
    docs.set(base+'/subjects/'+sid,{schoolId,class:klass,name,active:true,creditHour:sid==='math'?4:5});
-   const key=klass+'_'+sid+'_'+exam;
+   const key=klass+'_'+sid+'_'+exam,settingsKey=klass+'_'+sid;
    const weights=exam==='final'?[1,1,1,2]:[1,2,2];
    const components=iemisEntrySchema(klass,examTerm,name).map((c,i)=>({key:'part'+i,name:c.name,fullMarks:maximum*weights[i]/5}));
    const values=Object.fromEntries(components.map(c=>[c.key,c.fullMarks*4/5]));
@@ -237,7 +237,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
 
 {
  // Exercise actual shared report loaders, not only the inventory helper.
- const klass='7',exam='1st',sid='school_specific',key=klass+'_'+sid+'_'+exam;
+ const klass='7',exam='1st',sid='school_specific',key=klass+'_'+sid+'_'+exam,settingsKey=klass+'_'+sid;
  for(const k of [...docs.keys()])if(/\/(students|subjects|mark_settings|class_mark_drafts)\//.test(k))docs.delete(k);
  docs.set(base+'/students/s1',{schoolId,class:klass,name:'Student s1',active:true});
  const subjectPath=base+'/subjects/'+sid;
@@ -337,7 +337,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
   docs.set(base+'/students/s1',{schoolId,class:klass,name:'Student s1',active:true});
   const specs=[['custom_local','स्थानीय विशेष विषय',35],['custom_other','School Specific Subject',125]];
   for(const [sid,name,count] of specs){
-   const key=klass+'_'+sid+'_'+exam;
+   const key=klass+'_'+sid+'_'+exam,settingsKey=klass+'_'+sid;
    docs.set(base+'/subjects/'+sid,{schoolId,class:klass,name,active:true,creditHour:4});
    const components=[{key:'la',name:'No. of Learning Achievement',fullMarks:count},{key:'score',name:'Obtained Learning Achievement',fullMarks:count*4}];
    docs.set(base+'/mark_settings/'+settingsKey,{id:settingsKey,schoolId,classId:klass,subjectId:sid,active:true,components});
@@ -425,7 +425,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  for(const [studentId,choice] of [['s1','Optional I Economics'],['s2','Optional I Mathematics']])docs.set(base+'/students/'+studentId,{schoolId,class:klass,active:true,name:studentId,optionalSubject1:choice});
  const components=[{key:'p',name:'Participation',fullMarks:10},{key:'q',name:'Practical/Project',fullMarks:40},{key:'r',name:'First Term Examination',fullMarks:50}];
  for(const [sid,name,ids] of catalog){
-  const key=klass+'_'+sid+'_'+exam;
+  const key=klass+'_'+sid+'_'+exam,settingsKey=klass+'_'+sid;
   docs.set(base+'/subjects/'+sid,{schoolId,class:klass,name,active:true,creditHour:4});
   docs.set(base+'/mark_settings/'+settingsKey,{id:settingsKey,schoolId,classId:klass,subjectId:sid,active:true,components});
   const stored={format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId,classId:klass,subjectId:sid,examId:exam,settingsId:settingsKey,rosterCount:ids.length,revision:1,updatedBy:uid,updatedAt:'test',entries:ids.map(studentId=>({studentId,isAbsent:false,values:{p:10,q:40,r:50},totalObtained:100}))};
@@ -463,7 +463,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  const viewPath=sid=>base+'/official_read_views/'+createHash('sha256').update(JSON.stringify([klass,sid,exam])).digest('hex');
  const contentDigest=entries=>digest([{index:0,count:entries.length,firstStudentId:entries[0].studentId,lastStudentId:entries.at(-1).studentId,entries}]);
  for(const [sid,name,ids] of catalog){
-  const key=klass+'_'+sid+'_'+exam,scope={schoolId,classId:klass,subjectId:sid,examId:exam};
+  const key=klass+'_'+sid+'_'+exam,settingsKey=klass+'_'+sid,scope={schoolId,classId:klass,subjectId:sid,examId:exam};
   docs.set(base+'/subjects/'+sid,{schoolId,class:klass,name,active:true,creditHour:4});
   docs.set(base+'/mark_settings/'+settingsKey,{id:settingsKey,schoolId,classId:klass,subjectId:sid,active:true,components});
   const entries=ids.map(studentId=>({studentId,isAbsent:false,values:{p:10,q:40,r:50},totalObtained:100}));
