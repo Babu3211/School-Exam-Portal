@@ -27,7 +27,7 @@ export function arrangeNativeReportWorkspace(root,name){
  for(const p of extra){if(p.contains($('historicalReference')))continue;p.textContent=p.textContent.includes('सबै विद्यार्थीको अङ्क')?'एक विद्यार्थीको समीक्षा मात्र; Excel र Print उपलब्ध छैन।':'';}
  // The active source stays visible beside class/term; technical details are optional.
  const warning=root.querySelector('main > .warn'),short=warning?.querySelector('strong');
- if(warning&&short){short.textContent='आन्तरिक अभिलेख — आधिकारिक नतिजा होइन।';warning.replaceChildren(short);warning.classList.add('report-compact-notice')}
+ if(warning&&short){short.textContent='आन्तरिक समीक्षा — प्रकाशन बाँकी।';warning.replaceChildren(short);warning.classList.add('report-compact-notice')}
  const errorDetail=doc.createElement('p');errorDetail.id='reportErrorDetail';errorDetail.hidden=true;
  details.append($('historicalReference'),...extra.filter(p=>p.textContent&&!p.textContent.includes('पुराना सुरक्षित अङ्क हेर्न')),originals,...[partial,individual].filter(Boolean),errorDetail);
  for(const p of extra)if(p.parentElement===area)p.remove();

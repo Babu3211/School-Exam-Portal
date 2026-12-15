@@ -238,7 +238,7 @@ import {prepareIndividualLegacySheetReview} from './legacy-grade-report-preview.
  const partial=records.slice(0,3),review=prepareIndividualLegacySheetReview({...args,records:partial});
  assert.equal(review.individualOnly,true);assert.equal(review.completeRecordCount,1);
  assert.deepEqual(review.printFor('s1'),r.printFor('s1'));
- assert.equal(review.printFor('s2').ready,false);assert.match(review.printFor('s2').reason,/Nepali/);
+ assert.equal(review.printFor('s2').ready,true);assert.match(review.printFor('s2').html,/Nepali/);assert.match(review.printFor('s2').html,/Missing/);assert.match(review.printFor('s2').html,/GPA: Missing/);
  assert.throws(()=>legacyGradePreviewExcel(review),/read-only/);
  assert.throws(()=>prepareLegacyGradeReport({...args,records:partial}),/Complete/);
  assert.throws(()=>prepareIndividualLegacySheetReview({...args,records:[...partial,partial[0]]}),/Duplicate/);
@@ -345,7 +345,7 @@ console.log('PASS independent student sheet review preserves full subject valida
  const extra=prepareIndividualLegacySheetReview({...input,records:[...marks,mark(roster[0],catalog[2])]});
  assert.equal(extra.completeRecordCount,1);assert.equal(extra.printFor('s1').ready,false);assert.match(extra.printFor('s1').reason,/छनोट नगरेको/);assert.equal(extra.printFor('s2').ready,true);
  const incomplete=prepareIndividualLegacySheetReview({...input,records:marks.filter(r=>!(r.studentId==='s1'&&r.subjectId==='opt_a'))});
- assert.equal(incomplete.printFor('s1').ready,false);assert.match(incomplete.printFor('s1').reason,/Optional I Economics/);
+ assert.equal(incomplete.printFor('s1').ready,true);assert.match(incomplete.printFor('s1').html,/Optional I Economics/);assert.match(incomplete.printFor('s1').html,/Missing/);assert.match(incomplete.printFor('s1').html,/GPA: Missing/);
  assert.throws(()=>prepareLegacyGradeReport({...input,records:roster.flatMap(st=>catalog.map(sub=>mark(st,sub)))}),{code:'smss/elective-roster-required'});
  assert.throws(()=>legacyGradePreviewExcel(review),/read-only/);
 

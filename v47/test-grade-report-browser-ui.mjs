@@ -90,7 +90,11 @@ for(const [students,subjects,records] of [[11,6,0],[22,8,22],[25,8,24],[1,1,2]])
  assert.throws(()=>assertLegacyReportGridCount(students,subjects,records),e=>e.code==='smss/incomplete-legacy-grid'&&e.reportCounts.expected===students*subjects&&neError(e).includes(String(records)+' अङ्क अभिलेख'));
 }
 assert.throws(()=>assertLegacyReportGridCount(22,8,-1),/Invalid report inventory/);
-assert.match(read,/if\(after\.role!==before\.role\)[\s\S]*?assertLegacyReportGridCount\(roster\.count,subjects\.length,marks\.records\.length\)[\s\S]*?prepareLegacyGradeReport\(/);
+assert.match(read,/if\(after\.role!==before\.role\)/);
+assert.match(read,/selectConfiguredLegacyReportSubjects\(/);
+assert.match(read,/filterLegacyReportMarksToConfiguredSubjects\(/);
+assert.match(read,/assertLegacyReportGridCount\(roster\.count,subjects\.length,records\.length,summarizeLegacyReportSubjectCoverage/);
+assert.match(read,/prepareLegacyGradeReport\(\{schoolId,school:branding,classNo:String\(classNo\),term,examId,students:roster\.students,subjects,records\}/);
 console.log('PASS real inventory count mismatch blocks report with precise Nepali guidance; no grading or permission changes');
 
 for(const name of ['mark-ledger','mark-entry-ledger'])assert.match(get('./'+name+'.html'),/value="configuredCommitted"/);
@@ -174,3 +178,42 @@ assert.match(ui,/option\.hidden=isUpperSecondary\(\)\?option!==o:option===o/);
 assert.match(ui,/historicalReference'\)\.hidden=isUpperSecondary\(\)/);
 assert.match(ui,/if\(!nebSourceAllowed\(\$\('reportSource'\)\.value\)\)\{clearReview\(\);status\(/);
 console.log('PASS NEB-only Grade XI/XII report source guard; V46 historical reports remain available for Classes 1–10');
+
+import {prepareConfiguredGradeReview} from './configured-grade-review.mjs';
+const partialSchoolId='12345',partialClass='9',partialTerm='1st';
+const partialStudents=[
+ {id:'s1',schoolId:partialSchoolId,class:partialClass,active:true,nameEnglish:'Alpha Student'},
+ {id:'s2',schoolId:partialSchoolId,class:partialClass,active:true,nameEnglish:'Beta Student'}
+];
+const partialSubjects=[
+ {id:'math',schoolId:partialSchoolId,class:partialClass,active:true,name:'Mathematics',creditHour:4},
+ {id:'science',schoolId:partialSchoolId,class:partialClass,active:true,name:'Science',creditHour:4}
+];
+const partialComponents=[{key:'written',name:'Written',fullMarks:50},{key:'oral',name:'Oral',fullMarks:50}];
+const partialBySubject=new Map([
+ ['math',{components:partialComponents,entries:[{studentId:'s1',isAbsent:false,values:{written:40,oral:45},totalObtained:85}]}],
+ ['science',{components:partialComponents,entries:[],missing:true}]
+]);
+const partial=prepareConfiguredGradeReview({schoolId:partialSchoolId,school:{nameEnglish:'Synthetic School'},classNo:partialClass,term:partialTerm,students:partialStudents,subjects:partialSubjects,bySubject:partialBySubject});
+assert.equal(partial.configuredGradePreview,true);
+assert.equal(partial.summary.complete,false);
+assert.equal(partial.missingSubjectCount,1);
+assert.equal(partial.summary.rows[0].gpa,null);
+assert.equal(partial.summary.rows[1].gpa,null);
+assert.equal(partial.summary.rows[1].subjects[0].summary.missing,true);
+assert.match(partial.ledger.body,/Missing/);
+const partialSheet=partial.printFor('s1');
+assert.equal(partialSheet.ready,true);
+assert.match(partialSheet.html,/INCOMPLETE MARKS/);
+assert.match(partialSheet.html,/GPA: Missing/);
+assert.match(partialSheet.html,/Missing \/ 100/);
+assert.match(partial.printFor('s2').html,/Missing \/ 100/);
+assert.match(partialSheet.html,/Internal Grade<\/th>/);
+assert.match(partialSheet.html,/Missing<\/td>/);
+const emptyBySubject=new Map(partialSubjects.map(s=>[s.id,{components:partialComponents,entries:[],missing:true}]));
+const noMarks=prepareConfiguredGradeReview({schoolId:partialSchoolId,school:{nameEnglish:'Synthetic School'},classNo:partialClass,term:partialTerm,students:partialStudents,subjects:partialSubjects,bySubject:emptyBySubject});
+assert.equal(noMarks.summary.complete,false);
+assert.equal(noMarks.summary.rows[0].gpa,null);
+assert.equal(noMarks.printFor('s2').ready,true);
+assert.match(noMarks.printFor('s2').html,/GPA: Missing/);
+console.log('PASS incomplete configured Grade Sheet: saved subjects show, missing marks/grades/GPA are explicitly labelled Missing; zero saved subjects still render a pending-GPA sheet');

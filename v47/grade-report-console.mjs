@@ -179,6 +179,9 @@ $('historicalReference').onclick=()=>{
  if(isUpperSecondary()){status('कक्षा ११/१२ मा NEB स्रोत मात्र प्रयोग गर्नुहोस्।');return;}
  $('reportSource').value='legacy';
  $('reportSource').dispatchEvent(new Event('change'));
+ // Grade Sheet historical action is an individual sheet, not a full-class
+ // ledger. Enable the read-only per-student path so partial marks can render.
+ if(simpleSheet&&$('individualReview'))$('individualReview').checked=true;
  status('छानिएको कक्षा र Term का पुराना सुरक्षित V46 अङ्क लोड हुँदैछन्।');
  void $('load').onclick();
 };
@@ -211,7 +214,7 @@ function showSheet(){
    if(sheetSeq!==seq||!report||sheetKey()!==selection)return;
    frame.dataset.loadedStudent=studentId;frame.dataset.loadedSelection=selection;
    if(simpleSheet){const paper=frame.contentDocument?.querySelector('.terminal-pair,.sheet');if(paper)frame.style.height=Math.max(300,Math.min(2200,Math.ceil(paper.getBoundingClientRect().height)+16))+'px';}
-   $('printSheet').disabled=report.individualOnly===true||report.nebPrivateGradePreview===true;
+   $('printSheet').disabled=(report.individualOnly===true&&!simpleSheet)||report.nebPrivateGradePreview===true;
    if(jpegButton)jpegButton.disabled=$('printSheet').disabled||!gradeSheetJpegSupported(frame.contentDocument,!!selectedPair());
    if($('nebPrivatePrint'))$('nebPrivatePrint').disabled=!(report.nebPrivateGradePreview===true&&doc.privatePrintAllowed===true&&!selectedPair());
    $('sheetStatus').textContent=simpleSheet?'':'पूर्वावलोकन मात्र — आधिकारिक प्रयोगका लागि मान्य छैन।';
@@ -263,14 +266,14 @@ $('load').onclick=async()=>{
  if(!nebSourceAllowed($('reportSource').value)){clearReview();status('कक्षा र Term अनुसार उपलब्ध NEB वा V46 रिपोर्ट स्रोत छान्नुहोस्।');return;}
  clearReview();const seq=sessionSeq,review=reviewSeq,member=actor,klass=$('schoolClass').value,term=$('term').value;
  const source=$('reportSource').value,selectedExamId=source==='legacy'?$('legacyExam').value||null:null;
- const individualOnly=source==='legacy'&&$('individualReview')?.checked===true;
+ const individualOnly=source==='legacy'&&(simpleSheet||$('individualReview')?.checked===true);
  const partialScope=source==='legacy'&&['number','entry'].includes(reportMode)&&!!$('partialHistorical');
  const partialMarksOnly=partialScope&&$('partialHistorical').checked===true;
  // Number and entry ledgers may show existing historical marks when a
  // complete report is impossible. Grade Ledger/Sheet remain fail-closed.
  const partialOnIncomplete=partialScope;
  const automaticPrevious=compact&&automaticSource&&source==='legacy'&&member.role==='school_admin';
- const check=()=>{assertCurrent(seq,review,member,klass,term);if($('reportSource').value!==source||source==='legacy'&&(($('legacyExam').value||null)!==selectedExamId||($('individualReview')?.checked===true)!==individualOnly||(partialScope&&$('partialHistorical').checked===true)!==partialMarksOnly))throw Error('Report source changed')};
+ const check=()=>{assertCurrent(seq,review,member,klass,term);if($('reportSource').value!==source||source==='legacy'&&(($('legacyExam').value||null)!==selectedExamId||(simpleSheet||$('individualReview')?.checked===true)!==individualOnly||(partialScope&&$('partialHistorical').checked===true)!==partialMarksOnly))throw Error('Report source changed')};
  let retryPrevious=false;
  loading=true;$('load').disabled=true;$('cancel').disabled=false;
  $('progress').textContent=compact?'अङ्क जाँच हुँदैछ…':'कक्षा '+klass+' / '+term+' — छानिएको '+(source==='legacy'?'V46 Historical Reference':'V47 अभिलेख')+' जाँच हुँदैछ…';
@@ -431,9 +434,10 @@ $('load').onclick=async()=>{
   const selectedLedger=data.ledgers?.[reportMode];
   if(!selectedLedger)throw Error('Verified V46 ledger mode missing');
   thead.innerHTML=selectedLedger.head;tbody.innerHTML=selectedLedger.body;table.append(thead,tbody);
-  $('gradeOutput').replaceChildren(table);$('ledgerArea').hidden=simpleSheet;$('exportExcel').disabled=simpleSheet;
+  $('gradeOutput').replaceChildren(table);$('ledgerArea').hidden=simpleSheet;$('exportExcel').disabled=simpleSheet||data.summary?.complete===false;
   for(const st of data.students){const option=document.createElement('option');option.value=st.id;option.textContent=String(st.nameEnglish??st.name??st.id);$('student').append(option)}
   $('student').disabled=false;$('previewSheet').disabled=false;$('sheetArea').hidden=false;refreshPairOptions();showSheet();
+  if(data.summary?.complete===false)$('progress').textContent+=' — अपूर्ण विषयका Marks, Grade र GPA खाली राखिएका छन्।';
   status(simpleSheet?'':compact?(source==='legacy'?'पहिले सुरक्षित अङ्कको पूर्वावलोकन। आधिकारिक प्रकाशन होइन।':'अङ्कको पूर्वावलोकन तयार भयो। आधिकारिक प्रकाशन होइन।'):(configuredGrade?'विद्यालयको Assessment Settings अनुसार V47 अङ्क':source==='sparkCommitted'?'V47 को प्रमाणित प्रकाशन अभिलेख':source==='reviewedDraft'?'V47 का पुनः प्रमाणित निजी समीक्षा अभिलेख':source==='draft'?'V47 का निजी सुरक्षित मस्यौदा':source==='committed'?'V47 का प्रकाशित अङ्क':'V46 IEMIS का शीर्षकगत अङ्क')+' बाट read-only पूर्वावलोकन तयार भयो। यो आधिकारिक नतिजा होइन।');
  }catch(e){
   // Only an Admin's explicit daily Grade Sheet load may choose Previous Marks
@@ -446,15 +450,15 @@ $('load').onclick=async()=>{
   }
   if(seq===sessionSeq&&review===reviewSeq){clearReview();const detail=neError(e)+(e?.code==='smss/report-settings-missing'?reportSubjectNames(e.missingSubjectNames,e.missingSubjectCount):'');
    if(retryPrevious){automaticSource=true;$('reportSource').value='legacy';resetExamSelection();if($('individualReview'))$('individualReview').checked=false;reportSelectionHelp();}
-   else if(compact){const subject=detail.match(/पहिलो भेटिएको अपूर्ण विषय:\s*([^।\n]+)/)?.[1]?.trim();$('reportErrorDetail').textContent=detail;$('reportErrorDetail').hidden=!subject;$('progress').textContent=subject?'अपूर्ण विषय: '+subject+'। सबै विषयका अङ्क उपलब्ध भएपछि मात्र पूर्ण रिपोर्ट खुल्छ।':'रिपोर्ट खुलेन: '+detail;status('');}
-   else{$('progress').textContent='पूर्वावलोकन रोकियो: '+detail;status('पूर्ण Grade Preview उपलब्ध छैन: '+detail+(source==='legacy'?'':'। पुराना सुरक्षित अङ्क हेर्न Historical Reference (V46) छान्नुहोस् र Load Complete Class Preview थिच्नुहोस्।'))}
+   else if(compact){const subject=detail.match(/पहिलो भेटिएको अपूर्ण विषय:\s*([^।\n]+)/)?.[1]?.trim(),incomplete=e?.code==='smss/incomplete-legacy-grid';$('reportErrorDetail').textContent=detail;$('reportErrorDetail').hidden=!(subject||incomplete);$('progress').textContent=subject?'अपूर्ण विषय: '+subject+'। सबै विषयका अङ्क उपलब्ध भएपछि मात्र पूर्ण रिपोर्ट खुल्छ।':incomplete?'पूर्ण Grade Sheet रोकिएको छ।':'रिपोर्ट खुलेन: '+detail;status('');}
+   else{$('progress').textContent='पूर्वावलोकन रोकियो: '+detail;status('')}
   }else retryPrevious=false;
  }
  finally{loading=false;$('load').disabled=!actor;$('cancel').disabled=true}
  if(retryPrevious&&active()&&actor===member&&$('schoolClass').value===klass&&$('term').value===term&&$('reportSource').value==='legacy')return $('load').onclick();
 };
 if(jpegButton)jpegButton.onclick=async()=>{
- if(!active()||jpegButton.disabled||!report||report.individualOnly||report.nebPrivateGradePreview===true)return;
+ if(!active()||jpegButton.disabled||!report||(report.individualOnly&&!simpleSheet)||report.nebPrivateGradePreview===true)return;
  const snapshot=report,member=actor,seq=sessionSeq,review=reviewSeq,renderSeq=sheetSeq,klass=$('schoolClass').value,term=$('term').value,selection=sheetKey(),paired=!!selectedPair(),frame=$('sheetFrame');
  const check=()=>{assertCurrent(seq,review,member,klass,term);if(report!==snapshot||renderSeq!==sheetSeq||selection!==sheetKey()||frame.dataset.loadedSelection!==selection||$('printSheet').disabled)throw Error('Grade Sheet selection changed');};
  jpegButton.disabled=true;
@@ -481,7 +485,7 @@ function refreshPairOptions(){
 $('student').onchange=()=>{refreshPairOptions();showSheet()};$('previewSheet').onclick=showSheet;
 if(pairSelect)pairSelect.onchange=showSheet;
 $('printSheet').onclick=async()=>{
- if(!report||report.individualOnly||report.nebPrivateGradePreview===true||$('printSheet').disabled)return;
+ if(!report||(report.individualOnly&&!simpleSheet)||report.nebPrivateGradePreview===true||$('printSheet').disabled)return;
  const seq=sessionSeq,review=reviewSeq,member=actor,klass=$('schoolClass').value,term=$('term').value;
  try{
   await verifyAgain(member,seq,review,klass,term);
