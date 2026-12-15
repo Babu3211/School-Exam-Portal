@@ -23,7 +23,7 @@ const gradeSheet=read('grade-sheet.html'),gradeLedger=read('grade-ledger.html');
 const termOptions=[...(exams.match(/<select\b[^>]*\bid="term"[^>]*>([\s\S]*?)<\/select>/i)?.[1]||'').matchAll(/<option\b[^>]*\bvalue="([^"]+)"[^>]*>([^<]+)<\/option>/gi)].map(m=>[m[1],m[2].trim()]);
 checks.push(
  ['Student entry exists',/Save Student/.test(students),'Student entry form not found'],
- ['Student Excel preview',/Excel Preview/.test(students),'V46-compatible student Excel preview not found'],
+ ['Student Excel preview',/id="iemisPreviewLink"[^>]*href="\.\/student-import-preview\.html"/.test(students)&&/Student Excel Import/.test(students),'V46-compatible student Excel preview route not found'],
  ['Attendance school scope',/verifySchoolSession\(/.test(attendanceJs)&&/api\.collection\(db,'schools',schoolId,'attendance'\)/.test(attendanceQuery)&&/data\.schoolId!==schoolId/.test(attendanceQuery),'Attendance school-scope evidence missing'],
  ['Attendance atomic API option',/id="atomicSave"/.test(attendance)&&/requestAtomicAttendance\(/.test(attendanceJs)&&/छुट्टै V47 API सक्षम हुनुपर्छ/.test(attendance),'Optional atomic attendance API wiring or deployment-limit disclosure missing'],
  ['Super Admin school registration',/Register inactive school and Admin/.test(admin),'Super Admin registration form missing'],
