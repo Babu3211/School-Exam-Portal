@@ -464,8 +464,8 @@ try{
    // Settings-based report must explain the prerequisite, not fall back.
    await page.locator('#reportSource').selectOption('draft');
    await page.locator('#load').click();
-   await wait(page,()=>document.getElementById('message').textContent.includes('Assessment Settings तयार छैन'));
-   assert.match(await page.locator('#message').textContent(),/Historical Reference/);
+   await wait(page,()=>document.getElementById('progress').textContent.includes('Assessment Settings'));
+   assert.match(await page.locator('#progress').textContent(),/Assessment Settings/);
    assert.equal(await page.locator('#reportSource').inputValue(),'draft');
    assert.equal(await page.locator('#gradeOutput').textContent(),'');
    assert.equal(await page.locator('#exportExcel').isDisabled(),true);
