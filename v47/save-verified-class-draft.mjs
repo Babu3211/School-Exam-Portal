@@ -55,10 +55,10 @@ export async function saveVerifiedCompleteClassDraft({
   if(source)throw Error('Verified elective copy requires ready roster');
  }
  const ref=(collection,id)=>api.doc(db,'schools',schoolId,collection,id);
- const id=completeClassDraftId({classId,subjectId,examId});
+ const id=completeClassDraftId({classId,subjectId,examId}),settingsId=classId+'_'+subjectId;
  const schoolRef=api.doc(db,'schools',schoolId);
  const memberRef=ref('members',uid),subjectRef=ref('subjects',subjectId),
-       settingsRef=ref('mark_settings',id),draftRef=ref('class_mark_drafts',id);
+       settingsRef=ref('mark_settings',settingsId),draftRef=ref('class_mark_drafts',id);
  const readDocument=async path=>{
   const snap=await api.getDoc(api.doc(db,...path.split('/')));
   return snap.exists()?snap.data():null;
@@ -77,7 +77,7 @@ export async function saveVerifiedCompleteClassDraft({
   throw Error('Active class subject missing');
  assertLegacyNonElective(classId,subjectSnap.data()?.name);
  if(!settingsSnap?.exists())throw Error('Verified Examination Settings missing');
- const settings={...settingsSnap.data(),settingsId:id};
+ const settings={...settingsSnap.data(),settingsId};
  validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
  const originalComponents=structuredClone(settings.components);
  let roster;
@@ -127,7 +127,7 @@ export async function saveVerifiedCompleteClassDraft({
      subject.data()?.class!==classId||subject.data()?.active!==true)
    throw Error('Subject changed before draft commit');
   assertLegacyNonElective(classId,subject.data()?.name);
-  if(!setting.exists()||setting.data()?.id!==id||
+  if(!setting.exists()||setting.data()?.id!==settingsId||
      !sameMarkJson(setting.data().components,originalComponents))
    throw Error('Examination Settings changed before draft commit');
   validateConfiguredMarkComponents(setting.data(),{schoolId,classId,subjectId,examId});
@@ -138,7 +138,7 @@ export async function saveVerifiedCompleteClassDraft({
    const priorData=prior.data();
    if(priorData?.state!=='draft'||priorData?.schoolId!==schoolId||
       priorData?.classId!==classId||priorData?.subjectId!==subjectId||
-      priorData?.examId!==examId||priorData?.settingsId!==id)
+      priorData?.examId!==examId||priorData?.settingsId!==settingsId)
     throw Error('Stored class draft scope or state invalid');
   }
   await recheckDraftRosterTransaction({tx,api,db,school,schoolId,classId,roster});
@@ -160,7 +160,7 @@ export async function saveVerifiedCompleteClassDraft({
   if(persisted?.format!==planned.data.format||
      persisted?.state!=='draft'||persisted?.schoolId!==schoolId||
      persisted?.classId!==classId||persisted?.subjectId!==subjectId||
-     persisted?.examId!==examId||persisted?.settingsId!==id||
+     persisted?.examId!==examId||persisted?.settingsId!==settingsId||
      persisted?.updatedBy!==uid||persisted?.rosterCount!==planned.rosterCount||
      persisted?.revision!==planned.data.revision||
      !sameMarkJson(persisted.entries,planned.data.entries))
