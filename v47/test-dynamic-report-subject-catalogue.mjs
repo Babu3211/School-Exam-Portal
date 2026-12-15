@@ -19,7 +19,7 @@ for(const [cls,count] of [['3',1],['3',3],['6',9],['6',14]]){
  const components=cls==='3'?[{key:'count',name:'No. of Learning Achievement',fullMarks:10},{key:'score',name:'Obtained Learning Achievement',fullMarks:40}]:[{key:'participation',name:'Participation',fullMarks:10},{key:'practical',name:'Practical',fullMarks:10},{key:'term',name:'Term Examination',fullMarks:30}];
  const values=cls==='3'?{count:10,score:32}:{participation:8,practical:8,term:24};
  const students=[{id:'student_1',schoolId,class:cls,active:true,name:'Test Student'}];
- const settings=subjects.map(s=>({id:completeClassDraftId({classId:cls,subjectId:s.id,examId:term}),schoolId,classId:cls,subjectId:s.id,examId:term,active:true,components}));
+ const settings=subjects.map(s=>({id:cls+'_'+s.id,schoolId,classId:cls,subjectId:s.id,active:true,components}));
  const scope=selectConfiguredSubjects({schoolId,classId:cls,examId:term,subjects,settings});
  const bySubject=new Map(settings.map(s=>{
   const checked=inspectConfiguredClassMarks({...s,settings:s,expectedStudentIds:['student_1'],drafts:[{studentId:'student_1',isAbsent:false,values}]});
