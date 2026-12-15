@@ -6,8 +6,8 @@ import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 const uidOk=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 function scope({schoolId,classId,subjectId,examId}){
  if(typeof schoolId!=='string'||!/^[0-9]{5,20}$/.test(schoolId))throw Error('Invalid school');
- if(!/^(?:[1-9]|10)$/.test(classId)||!['1st','2nd','final'].includes(examId))throw Error('Reviewed class Save supports Classes 1–10 and three terms only');
- return {schoolId,classId,subjectId,examId,id:completeClassDraftId({classId,subjectId,examId})};
+ if(!/^(?:[1-9]|10)$/.test(classId)||!['1st','2nd','3rd','final'].includes(examId))throw Error('Reviewed class Save supports Classes 1–10 and three terms only');
+ return {schoolId,classId,subjectId,examId,id:completeClassDraftId({classId,subjectId,examId}),settingsId:classId+'_'+subjectId};
 }
 function eligibleRoster(manifest,s){
  if(manifest?.schoolId!==s.schoolId||manifest.classId!==s.classId||!Number.isSafeInteger(manifest.version)||manifest.version<1||!Array.isArray(manifest.ids)||!manifest.ids.length||manifest.ids.length>1500||manifest.ids.some(x=>!uidOk(x))||new Set(manifest.ids).size!==manifest.ids.length)throw Error('Verified roster required');
@@ -15,14 +15,14 @@ function eligibleRoster(manifest,s){
 }
 function validateData({s,manifest,settings,stored}){
  const ids=eligibleRoster(manifest,s);
- if(settings?.id!==s.id||settings.active!==true)throw Error('Current settings required');
- const verified=verifyStoredCompleteClassDraft({...s,settings:{...settings,settingsId:s.id},expectedStudentIds:ids,stored});
+ if(settings?.id!==s.settingsId||settings.active!==true)throw Error('Current settings required');
+ const verified=verifyStoredCompleteClassDraft({...s,settings:{...settings,settingsId:s.settingsId},expectedStudentIds:ids,stored});
  if(!same(verified.entries.map(x=>x.studentId),ids))throw Error('Canonical complete roster order required');
  return verified;
 }
 function refs(db,api,s,uid){
  const path=(...p)=>api.doc(db,'schools',s.schoolId,...p);
- return {school:path(),member:path('members',uid),manifest:path('class_roster_manifests',s.classId),settings:path('mark_settings',s.id),source:path('class_mark_drafts',s.id),saved:path('spark_reviewed_class_saves',s.id),review:rev=>path('class_mark_draft_reviews',s.id,'revisions','r'+rev)};
+ return {school:path(),member:path('members',uid),manifest:path('class_roster_manifests',s.classId),settings:path('mark_settings',s.settingsId),source:path('class_mark_drafts',s.id),saved:path('spark_reviewed_class_saves',s.id),review:rev=>path('class_mark_draft_reviews',s.id,'revisions','r'+rev)};
 }
 function identity(s,actor,auth,write){
  const uid=auth?.currentUser?.uid,role=actor?.role;
