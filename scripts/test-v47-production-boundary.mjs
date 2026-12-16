@@ -40,10 +40,8 @@ if(changed.includes("package.json")){
  const originalScripts=baseline.scripts||{};
  const currentScripts=current.scripts||{};
  const privateSaveScript="node v47/test-teacher-private-save-only.mjs";
- const privateSaveAppend=" && npm run test:v47:teacher-private-save";
  const subjectSettingsScript="node v47/test-create-subject-exam-settings.mjs";
  const subjectNameEditScript="node v47/test-subject-name-edit.mjs";
- const subjectAppend=" && npm run test:v47:subject-settings && npm run test:v47:subject-name-edit";
  const customTermRulesScript="node v47/test-custom-exam-term-rules.mjs";
  const customTermServiceScript="node v47/test-custom-exam-term-service.mjs && node v47/test-custom-exam-term-update.mjs && node v47/test-save-verified-class-draft.mjs";
  const examHistoryScript="node v47/test-exam-history.mjs";
