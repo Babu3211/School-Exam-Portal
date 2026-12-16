@@ -51,8 +51,11 @@ if(changed.includes("package.json")){
  const sparkDraftReportScript="node v47/test-spark-draft-report.mjs";
  const customTermGradeUiScript="node v47/test-custom-term-grade-report-ui.mjs";
  const customTermAppend=" && npm run test:v47:custom-term-rules && npm run test:v47:exam-history && npm run test:v47:exam-management-custom-terms-ui && npm run test:v47:spark-draft-report && npm run test:v47:custom-term-grade-report-ui && npm run test:v47:custom-term-service";
+ const expectedTestV47=originalScripts["test:v47"]+
+   (originalScripts["test:v47"].includes("npm run test:v47:teacher-private-save")?"":privateSaveAppend+subjectAppend)+
+   (originalScripts["test:v47"].includes("npm run test:v47:custom-term-rules")?"":customTermAppend);
  packageScriptsSafe=Object.entries(originalScripts).every(([key,value])=>
-     key==="test:v47" ? currentScripts[key]===value+privateSaveAppend+subjectAppend+customTermAppend : currentScripts[key]===value)
+     key==="test:v47" ? currentScripts[key]===expectedTestV47 : currentScripts[key]===value)
    && currentScripts["test:v47:teacher-private-save"]===privateSaveScript
    && currentScripts["test:v47:subject-settings"]===subjectSettingsScript
    && currentScripts["test:v47:subject-name-edit"]===subjectNameEditScript
