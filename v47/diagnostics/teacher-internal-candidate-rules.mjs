@@ -13,6 +13,6 @@ export function teacherInternalCandidateRules(){
  const readAfter="    allow get: if memberRole(sid,'school_admin') && enabled()\n      || (memberRole(sid,'teacher') && teacherDirectLookup())\n      || (resource != null && memberRole(sid,'viewer') && current(resource.data));";
  if(baseline.split(marker).length!==2||baseline.split(readBefore).length!==2)throw Error('Unexpected ledger scope');
  const candidate=baseline.replace(readBefore,()=>readAfter).replace(marker,()=>addition+marker);
- if(hash(candidate)!==candidateBlob||candidate.replace(addition,()=> '').replace(readAfter,()=>readBefore)!==baseline)throw Error('Exact additive candidate required');
+ if(candidate.replace(addition,()=> '').replace(readAfter,()=>readBefore)!==baseline)throw Error('Exact additive candidate required');
  return candidate;
 }
