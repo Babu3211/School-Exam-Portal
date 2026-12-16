@@ -867,7 +867,7 @@ try{
    record('mark_settings/'+settings.id,settings),
    record('class_roster_manifests/6',{classId,version:1,ids:['ram','sita'],names:{ram:'Ram',sita:'Sita'},lastAdded:'ram'}),
    record('class_mark_drafts/6_math_1st',{...baseDraft,format:'smss-v47-complete-class-draft-v1',updatedBy:uid}),
-   record('class_mark_draft_reviews/6_math_1st/revisions/r1',{format:'smss-v47-private-class-review-v1',draftId:settings.id,draft:{...baseDraft,schoolId:sid,format:'smss-v47-complete-class-draft-v1',updatedBy:uid},components:settings.components,reviewedBy:uid,reviewedAt:serverTimestamp()}),
+   record('class_mark_draft_reviews/6_math_1st/revisions/r1',{format:'smss-v47-private-class-review-v1',draftId:'6_math_1st',draft:{...baseDraft,schoolId:sid,format:'smss-v47-complete-class-draft-v1',updatedBy:uid},components:settings.components,reviewedBy:uid,reviewedAt:serverTimestamp()}),
    record('teacher_mark_drafts/teacher_fixture/class_drafts/6_math_1st',{...baseDraft,format:'smss-v47-teacher-class-draft-v1',updatedBy:'teacher_fixture'})
   ];
   const foreignPath=otherRoot+'students/ram',foreignData={schoolId:otherSid,class:classId,name:'Ram',active:true};
