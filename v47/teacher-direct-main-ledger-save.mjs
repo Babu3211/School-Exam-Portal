@@ -1,9 +1,7 @@
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {prepareTeacherClassDraft} from './teacher-class-draft.mjs';
 import {teacherInternalScope,planTeacherInternalLedger} from './teacher-internal-ledger-plan.mjs';
-import {verifySchoolSession} from './verified-school-session.mjs';
-import {verifyTeacherSubjectAssignment} from './verified-teacher-subject-assignment.mjs';
-import {loadDraftRoster,recheckDraftRosterTransaction,sameDraftRoster} from './draft-roster-source.mjs';
+import {loadDraftRoster,recheckDraftRosterTransaction} from './draft-roster-source.mjs';
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {sameFirestoreRecord as same} from './firestore-record-equality.mjs';
