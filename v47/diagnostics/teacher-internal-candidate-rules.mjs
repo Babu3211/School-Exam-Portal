@@ -8,8 +8,10 @@ export function teacherInternalCandidateRules(){
  const baseline=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
  if(hash(baseline)!==baselineBlob)throw Error('Exact currently activated Rules required');
  const marker='    allow list,delete: if false;\n   }\n      // Fail closed: individual mark writes bypass complete-class validation.';
- if(baseline.split(marker).length!==2)throw Error('Unexpected ledger scope');
- const candidate=baseline.replace(marker,()=>addition+marker);
- if(hash(candidate)!==candidateBlob||candidate.replace(addition,()=> '')!==baseline)throw Error('Exact additive candidate required');
+ const readBefore="    allow get: if memberRole(sid,'school_admin') && enabled()\n      || (activeMember(sid) && current(resource.data));";
+ const readAfter="    allow get: if memberRole(sid,'school_admin') && enabled()\n      || (memberRole(sid,'teacher') && current(resource.data) && teacherDirectDuty(resource.data))\n      || (memberRole(sid,'viewer') && current(resource.data));";
+ if(baseline.split(marker).length!==2||baseline.split(readBefore).length!==2)throw Error('Unexpected ledger scope');
+ const candidate=baseline.replace(readBefore,()=>readAfter).replace(marker,()=>addition+marker);
+ if(hash(candidate)!==candidateBlob||candidate.replace(addition,()=> '').replace(readAfter,()=>readBefore)!==baseline)throw Error('Exact additive candidate required');
  return candidate;
 }
