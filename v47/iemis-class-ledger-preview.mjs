@@ -3,10 +3,18 @@ import {inspectIemisClassDraft} from './iemis-class-draft-preview.mjs';
 import {previewIemisEntryResult} from './iemis-entry-result-preview.mjs';
 export function previewIemisClassLedger({classNo,term,subject,students,drafts,allowAbsent=false}){
  const audit=inspectIemisClassDraft({classNo,term,subject,students,drafts,allowAbsent});
- if(!audit.complete)return {complete:false,total:audit.total,missing:audit.missing,invalid:audit.invalid,rows:[]};
+ const invalidById=new Map(audit.invalid.map(item=>[item.studentId,item.reason]));
+ const missingSet=new Set(audit.missing);
  const rows=students.map(student=>{
-  const {record,summary}=previewIemisEntryResult(classNo,term,subject,drafts[student.id]);
-  return {studentId:student.id,studentName:String(student.nameEnglish??student.name??''),record,summary};
+  const id=student.id;
+  if(missingSet.has(id)||invalidById.has(id)){
+   return {studentId:id,studentName:String(student.nameEnglish??student.name??''),record:null,summary:{complete:false,missing:true},status:'Missing',displayValue:'Missing',issue:invalidById.get(id)??'Marks not entered'};
+  }
+  const {record,summary}=previewIemisEntryResult(classNo,term,subject,drafts[id]);
+  if(!record||!summary?.complete)return {studentId:id,studentName:String(student.nameEnglish??student.name??''),record:null,summary:{complete:false,missing:true},status:'Missing',displayValue:'Missing',issue:'Marks not entered'};
+  return {studentId:id,studentName:String(student.nameEnglish??student.name??''),record,summary,status:'Complete',displayValue:null,issue:null};
  });
- return {complete:true,total:rows.length,missing:[],invalid:[],rows};
+ // Incomplete classes remain visible for review; completeness still gates
+ // any separate official publication workflow.
+ return {complete:audit.complete,total:rows.length,missing:audit.missing,invalid:audit.invalid,rows};
 }
