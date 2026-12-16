@@ -49,7 +49,7 @@ console.log('PASS V47 transactional custom exam term creation, school membership
 
 // Term identity must normalize real Unicode whitespace, not literal backslash-s.
 assert.equal(normalizeExamTermLabel('  Midterm   Assessment  '),'midterm assessment');
-assert.equal(normalizeExamTermLabel('Midterm\\tAssessment'),'midterm\\tassessment');
+assert.equal(normalizeExamTermLabel('Midterm\tAssessment'),'midterm assessment');
 assert.equal(normalizeExamTermLabel('Ｍｉｄｔｅｒｍ'),'midterm');
 const customId='custom_123456789abc';
 assert.equal(validateExamTermId(customId),customId);
