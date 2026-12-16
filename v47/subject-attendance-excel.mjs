@@ -63,7 +63,7 @@ export function prepareSubjectAttendanceExcelImport({schoolId,classId,subjectId,
 }
 
 export async function readSubjectAttendanceWorkbook({file,schoolId,classId,subjectId,date,loadedRows}){
- const matrix=await readV47StudentXlsx(file,{columns:9,maxDataRows:1500,textColumns:[1,2,3,4,5,6,7,8,9]});
+ const matrix=await readV47StudentXlsx(file,{columns:9,maxDataRows:1500,textColumns:[1,2,3,4,5,6,7,8]});
  if(!matrix.length||matrix[0].length!==9||matrix[0].some((v,i)=>v!==SUBJECT_ATTENDANCE_EXCEL_HEADERS[i]))throw Error('Use the SMSS Subject Attendance Excel template');
  const rows=matrix.slice(1).filter(row=>row.some(value=>String(value??'').trim()!=='')).map(row=>({
   schoolId:cleanText(row[0]),classId:cleanText(row[1]),subjectId:cleanText(row[2]),date:cleanText(row[3]),
