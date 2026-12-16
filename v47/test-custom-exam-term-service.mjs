@@ -70,7 +70,7 @@ const termApi={doc:(_db,...parts)=>parts.join('/')};
 const termTx={get:async ref=>{txReads++;if(ref==='schools/'+schoolId+'/exams/'+customId)return {exists:()=>termActive,data:()=>customDoc};assert.equal(ref,'schools/'+schoolId+'/exam_term_labels/midterm assessment');return {exists:()=>true,data:()=>({schoolId,labelKey:'midterm assessment',normalizedLabel:'midterm assessment',termId:customId,createdBy:uid})}}};
 assert.equal((await requireActiveSchoolExamTerm({tx:termTx,api:termApi,db:{},schoolId,termId:customId})).id,customId);
 termActive=false;await assert.rejects(()=>requireActiveSchoolExamTerm({tx:termTx,api:termApi,db:{},schoolId,termId:customId}),/missing or inactive/);
-assert.equal(txReads,4);
+assert.equal(txReads,3,'inactive terms must fail before label-index lookup');
 
 // Subject Settings may use a custom term only when the same Firestore transaction verifies its active document.
 const customSettings=prepareNewSubjectExamSettings({schoolId,classId:'9',subjectId:'computer',examId:customId,components:[{key:'written',name:'Written',fullMarks:100}]});
