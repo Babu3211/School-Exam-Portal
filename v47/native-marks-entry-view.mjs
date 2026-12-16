@@ -49,9 +49,6 @@ export function arrangeNativeMarksWorkspace(root,{settingsMode=false,admin=false
   const startTools=$('readSavedSettings'),endTools=$('laterTermSettingsNotice');
   startTools.before(tools);
   for(let node=startTools;node;){const next=node.nextSibling;tools.append(node);if(node===endTools)break;node=next;}
-  // Keep optional bulk creation reachable without crowding the daily form.
-  const additional=$('additionalSettingsTerms');
-  const bulk=group('Apply to additional terms (optional)',[]);additional.before(bulk);bulk.append(additional);
   const advanced=group('Review / Audit',[]);
   const headings=[...settings.querySelectorAll('h3')];
   const start=headings.find(h=>h.textContent==='Review Class Term Settings');
