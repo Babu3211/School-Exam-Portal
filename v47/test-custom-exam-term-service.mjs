@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import {createCustomSchoolExamTerm} from './custom-exam-term-service.mjs';
+import {normalizeExamTermLabel,validateCustomExamTermDocument} from './custom-exam-term-schema.mjs';
+import {requireActiveSchoolExamTerm,validateExamTermId} from './exam-term-identity.mjs';
+import {prepareNewSubjectExamSettings,createNewSubjectExamSettings} from './create-subject-exam-settings.mjs';
 const schoolId='12345678',uid='admin_123';
 const session={schoolId,uid,role:'school_admin',authorization:'firestore-verified-read'};
 const school={id:schoolId,active:true};
@@ -43,3 +46,39 @@ for(const [termId,label,order] of [['1st','Other',1],['custom_short','Other',1],
 await assert.rejects(()=>createCustomSchoolExamTerm({db:{},api,session:{...session,authorization:'unverified'},termId:'custom_abcdefghijkl',label:'Different',order:1}),/permission/i);
 assert.equal(writes.length,0,'Rejected transactions must not write');
 console.log('PASS V47 transactional custom exam term creation, school membership, duplicate label and collision guards');
+
+// Term identity must normalize real Unicode whitespace, not literal backslash-s.
+assert.equal(normalizeExamTermLabel('  Midterm   Assessment  '),'midterm assessment');
+assert.equal(normalizeExamTermLabel('Midterm\\tAssessment'),'midterm\\tassessment');
+assert.equal(normalizeExamTermLabel('Ｍｉｄｔｅｒｍ'),'midterm');
+const customId='custom_123456789abc';
+assert.equal(validateExamTermId(customId),customId);
+assert.throws(()=>validateExamTermId('custom_bad'),/Invalid custom/);
+const customDoc={schoolId,term:customId,label:'Midterm Assessment',order:3,kind:'custom',active:true,schemaVersion:1,createdAt:new Date(1),createdBy:uid,updatedAt:new Date(1),updatedBy:uid};
+assert.equal(validateCustomExamTermDocument({id:customId,data:customDoc,schoolId}).active,true);
+let txReads=0,termActive=true;
+const termApi={doc:(_db,...parts)=>parts.join('/')};
+const termTx={get:async ref=>{txReads++;assert.equal(ref,'schools/'+schoolId+'/exams/'+customId);return {exists:()=>termActive,data:()=>customDoc}}};
+assert.equal((await requireActiveSchoolExamTerm({tx:termTx,api:termApi,db:{},schoolId,termId:customId})).id,customId);
+termActive=false;await assert.rejects(()=>requireActiveSchoolExamTerm({tx:termTx,api:termApi,db:{},schoolId,termId:customId}),/missing or inactive/);
+assert.equal(txReads,2);
+
+// Subject Settings may use a custom term only when the same Firestore transaction verifies its active document.
+const customSettings=prepareNewSubjectExamSettings({schoolId,classId:'9',subjectId:'computer',examId:customId,components:[{key:'written',name:'Written',fullMarks:100}]});
+assert.equal(customSettings.examId,customId);
+let settingsWritten=0,termDocActive=true;
+const settingsApi={doc:(_db,...parts)=>parts.join('/'),runTransaction:async(_db,callback)=>callback({
+ get:async ref=>{
+  if(ref==='schools/'+schoolId+'/subjects/computer')return {exists:()=>true,data:()=>({schoolId,class:'9',active:true})};
+  if(ref==='schools/'+schoolId+'/exams/'+customId)return {exists:()=>termDocActive,data:()=>customDoc};
+  return {exists:()=>false};
+ },
+ set:()=>{settingsWritten++}
+})};
+const customActor={uid,role:'school_admin',active:true,schoolId};
+await createNewSubjectExamSettings({db:{},api:settingsApi,actor:customActor,settings:customSettings});
+assert.equal(settingsWritten,1);
+termDocActive=false;
+await assert.rejects(()=>createNewSubjectExamSettings({db:{},api:settingsApi,actor:customActor,settings:customSettings}),/missing or inactive/);
+assert.equal(settingsWritten,1,'Inactive or missing custom terms must never create Subject Settings');
+console.log('PASS custom term identity normalization and transaction-gated Subject Settings integration');
