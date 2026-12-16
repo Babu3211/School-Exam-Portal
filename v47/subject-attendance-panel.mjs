@@ -13,6 +13,7 @@ import {verifySchoolSession} from './verified-school-session.mjs';
 import {saveSubjectAttendance,validateSubjectAttendance} from './subject-attendance-service.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {saveSubjectAttendancePage} from './subject-attendance-page.mjs';
+import {exportSubjectAttendanceWorkbook,readSubjectAttendanceWorkbook} from './subject-attendance-excel.mjs';
 // Only registered active subjects in the chosen class; teacher duties narrow access.
 export function subjectAttendanceOptions(registered,classId,duties=null){
  return orderV46SubjectRows(registered.filter(s=>s.id!=='attendance'&&s.active===true&&(!duties||duties.some(d=>d.classId===classId&&d.subjectId===s.id))),classId).map(s=>[s.id,s.name]);
@@ -20,20 +21,20 @@ export function subjectAttendanceOptions(registered,classId,duties=null){
 export function mountSubjectAttendancePanel({host,getSession,isCurrent}){
  const section=document.createElement('section');
  section.id='subjectAttendancePanel';
- section.innerHTML='<h3>Subject Attendance</h3><p>कक्षा ९–१२ मा विषय दर्ता आवश्यक छ।</p><label>Class <select id="saClass"></select></label><label>Date (AD) <input id="saDate" type="date"></label><label>Date (BS 2083) <input id="saBsDate" type="text" inputmode="numeric" placeholder="2083-08-23" maxlength="10"></label><button type="button" id="saBsApply">Apply BS</button><p id="saBsMessage" role="status"></p><button type="button" id="saLoadSubjects">Load Subjects</button><label>Subject <select id="saSubject"></select></label><button type="button" id="saLoadStudents">Show Students</button><label>Student <select id="saStudent"></select></label><button type="button" id="saMore">More Students</button><button type="button" id="saLoadRecord">Load Record</button><p id="saSaved" role="status"></p><label>Status <select id="saStatus"><option value="">Select status</option><option value="present">Present</option><option value="absent">Absent</option><option value="leave">Leave</option></select></label><label>Remark <input id="saRemark" maxlength="300"></label><button type="button" id="saSave" style="background:#2563eb;color:white">Save</button><p id="saMessage" role="status" aria-live="polite"></p><h4>Class Subject Attendance</h4><p>एक पृष्ठमा २५ विद्यार्थी। छानिएका अभिलेख मात्र सुरक्षित हुन्छन्। आंशिक Save सम्भव छ। पहिले सफल भएका अभिलेख स्वतः हट्दैनन्।</p><button type="button" id="saPageLoad">Load Class Page</button><button type="button" id="saPageNext">Next Page</button><button type="button" id="saAllPresent">All Present</button><button type="button" id="saPageSave" style="background:#2563eb;color:white">Save</button><div style="overflow:auto"><table><thead><tr><th>Student</th><th>Saved</th><th>New status</th><th>Remark</th></tr></thead><tbody id="saPageRows"></tbody></table></div><p id="saPageMessage" role="status"></p>';
+ section.innerHTML='<h3>Subject Attendance</h3><p>कक्षा ९–१२ मा विषय दर्ता आवश्यक छ।</p><label>Class <select id="saClass"></select></label><label>Date (AD) <input id="saDate" type="date"></label><label>Date (BS 2083) <input id="saBsDate" type="text" inputmode="numeric" placeholder="2083-08-23" maxlength="10"></label><button type="button" id="saBsApply">Apply BS</button><p id="saBsMessage" role="status"></p><button type="button" id="saLoadSubjects">Load Subjects</button><label>Subject <select id="saSubject"></select></label><button type="button" id="saLoadStudents">Show Students</button><label>Student <select id="saStudent"></select></label><button type="button" id="saMore">More Students</button><button type="button" id="saLoadRecord">Load Record</button><p id="saSaved" role="status"></p><label>Status <select id="saStatus"><option value="">Select status</option><option value="present">Present</option><option value="absent">Absent</option><option value="leave">Leave</option></select></label><label>Remark <input id="saRemark" maxlength="300"></label><button type="button" id="saSave" style="background:#2563eb;color:white">Save</button><p id="saMessage" role="status" aria-live="polite"></p><h4>Class Subject Attendance</h4><p>एक पृष्ठमा २५ विद्यार्थी। छानिएका अभिलेख मात्र सुरक्षित हुन्छन्। आंशिक Save सम्भव छ। पहिले सफल भएका अभिलेख स्वतः हट्दैनन्।</p><button type="button" id="saPageLoad">Load Class Page</button><button type="button" id="saExportExcel" disabled>Export Page Excel</button><label>Import Subject Attendance Excel (.xlsx) <input id="saExcelFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled></label><button type="button" id="saPreviewExcel" disabled>Preview Excel</button><button type="button" id="saSaveExcel" disabled>Save Excel Rows</button><p id="saExcelMessage" role="status" aria-live="polite"></p><button type="button" id="saPageNext">Next Page</button><button type="button" id="saAllPresent">All Present</button><button type="button" id="saPageSave" style="background:#2563eb;color:white">Save</button><div style="overflow:auto"><table><thead><tr><th>Student</th><th>Saved</th><th>New status</th><th>Remark</th></tr></thead><tbody id="saPageRows"></tbody></table></div><p id="saPageMessage" role="status"></p>';
  host.append(section);const $=id=>section.querySelector('#'+id);
  const cls=$('saClass'),date=$('saDate'),sub=$('saSubject'),stu=$('saStudent'),status=$('saStatus'),remark=$('saRemark'),save=$('saSave');
  const bs=$('saBsDate');
  const controls=[cls,date,bs,sub,stu,status,remark,...section.querySelectorAll('button')];
  const syncBs=()=>{bs.value=assessmentAdToBs2083(date.value);$('saBsMessage').textContent=bs.value?'':'वि.सं. रूपान्तरण २०८३ का लागि मात्र उपलब्ध छ।'};
  let disposed=false,seq=0,busy=false,dirty=false,loaded=null,cursor=null,hasMore=false,scope=null;
- let pageRows=[],pageCursor=null,pageMore=false,pagePending=false;
+ let pageRows=[],pageCursor=null,pageMore=false,pagePending=false,excelPendingEntries=[];
  const msg=t=>{if(!disposed&&isCurrent())$('saMessage').textContent=t};
  const option=(el,value,label)=>{const o=document.createElement('option');o.value=value;o.textContent=label;el.append(o)};
  const clearSelect=el=>{el.replaceChildren();option(el,'','Select')};
  const clearRecord=()=>{loaded=null;dirty=false;status.value='';remark.value='';$('saSaved').textContent=''};
  const resetStudents=()=>{clearSelect(stu);cursor=null;hasMore=false;clearRecord()};
- const resetPage=()=>{pageRows=[];pageCursor=null;pageMore=false;pagePending=false;$('saPageRows').replaceChildren();$('saPageMessage').textContent=''};
+ const resetPage=()=>{pageRows=[];pageCursor=null;pageMore=false;pagePending=false;excelPendingEntries=[];$('saExcelFile').value='';$('saExcelMessage').textContent='';$('saPageRows').replaceChildren();$('saPageMessage').textContent=''};
  const clearScope=()=>{scope=null;clearSelect(sub);resetStudents();resetPage()};
  for(const c of SCHOOL_CLASSES)option(cls,c,c);cls.value='1';date.value=nepalGregorianDate();syncBs();clearScope();
  function render(){
@@ -47,6 +48,10 @@ export function mountSubjectAttendancePanel({host,getSession,isCurrent}){
   setRevisionAction(save,loaded?.revision,'subject attendance');
   save.hidden=!editable;save.disabled=busy||!loaded||!dirty||!status.value||!editable;
   $('saPageLoad').disabled=busy||!scopeMatches()||!sub.value;
+  $('saExcelFile').disabled=busy||!pageRows.length;
+  $('saExportExcel').disabled=busy||!pageRows.length;
+  $('saPreviewExcel').disabled=busy||!pageRows.length||!$('saExcelFile').files?.length;
+  $('saSaveExcel').disabled=busy||!excelPendingEntries.length;
   $('saPageNext').disabled=busy||!pageMore||pagePending||dirty;
   $('saAllPresent').hidden=$('saPageSave').hidden=!editable;
   $('saAllPresent').disabled=busy||!pageRows.length||dirty||!editable;
@@ -156,6 +161,25 @@ export function mountSubjectAttendancePanel({host,getSession,isCurrent}){
   const rows=loadedRows.filter(row=>row!==null);
   await c.verify();pageRows=rows;pageCursor=result.cursor;pageMore=result.hasMore;renderPage();$('saPageMessage').textContent=rows.length+' विद्यार्थीको पृष्ठ लोड भयो।';
  }
+ $('saExcelFile').onchange=()=>{excelPendingEntries=[];$('saExcelMessage').textContent='';render()};
+ $('saExportExcel').onclick=()=>{if(busy||!pageRows.length||!scopeMatches()||!sub.value)return;void run(async c=>{
+  const result=exportSubjectAttendanceWorkbook({schoolId:c.schoolId,classId:cls.value,subjectId:sub.value,date:date.value,rows:pageRows});
+  c.check();const url=URL.createObjectURL(result.blob),link=document.createElement('a');link.href=url;link.download=result.filename;link.click();URL.revokeObjectURL(url);
+  $('saExcelMessage').textContent=result.count+' विद्यार्थीको Excel तयार भयो.';
+ })};
+ $('saPreviewExcel').onclick=()=>{const file=$('saExcelFile').files?.[0];if(!file||!pageRows.length||!scopeMatches()||!sub.value)return;excelPendingEntries=[];void run(async c=>{
+  const preview=await readSubjectAttendanceWorkbook({file,schoolId:c.schoolId,classId:cls.value,subjectId:sub.value,date:date.value,loadedRows:pageRows});
+  c.check();excelPendingEntries=[...preview.entries];$('saExcelMessage').textContent=excelPendingEntries.length+' विद्यार्थीको Excel जाँच सफल। Save Excel Rows थिचेपछि मात्र सुरक्षित हुन्छ।';render();
+ })};
+ $('saSaveExcel').onclick=()=>{if(busy||!excelPendingEntries.length||!window.confirm('Excel बाट जाँचिएका '+excelPendingEntries.length+' विद्यार्थीको विषयगत हाजिरी सुरक्षित गर्ने? आंशिक Save सम्भव छ।'))return;void run(async c=>{
+  const expected={classId:cls.value,subjectId:sub.value,date:date.value};
+  try{
+   const result=await saveSubjectAttendancePage({...c,entries:excelPendingEntries,expected,assertCurrent:c.check,verify:c.verify,onSaved:next=>{
+    const row=pageRows.find(r=>r.studentId===next.studentId);if(row){row.saved=next.status;row.remark=next.remark;row.revision=next.revision;row.status=''}
+   }});
+   c.check();excelPendingEntries=[];$('saExcelMessage').textContent=result.saved+' विद्यार्थी Excel बाट सुरक्षित भए।';renderPage();
+  }catch(e){resetPage();$('saExcelMessage').textContent='आंशिक Save हुन सक्छ। नयाँ पृष्ठ Load गरी पुनः जाँच्नुहोस्। '+neError(e);throw e}
+ })};
  $('saPageLoad').onclick=()=>{if(!discard())return;seq++;clearRecord();resetPage();void run(c=>loadPage(c,true))};
  $('saPageNext').onclick=()=>{if(pagePending||dirty)return;seq++;clearRecord();pageRows=[];renderPage();void run(c=>loadPage(c,false))};
  $('saAllPresent').onclick=()=>{if(busy||dirty||!['school_admin','teacher'].includes(getSession()?.actor?.role))return;for(const row of pageRows)row.status='present';renderPage()};
