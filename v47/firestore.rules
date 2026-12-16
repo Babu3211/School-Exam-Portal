@@ -746,7 +746,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
        && (!(d.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|ऐच्छिक).*'))
        && d.schoolId==sid && d.classId in ['1','2','3','4','5','6','7','8','9','10']
        && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-       && d.examId in ['1st','2nd','3rd','final'] && id==d.classId+'_'+d.subjectId+'_'+d.examId
+       && d.examId in ['1st','2nd','final'] && id==d.classId+'_'+d.subjectId+'_'+d.examId
        && r.schoolId==sid && r.classId==d.classId && r.version==d.rosterVersion
        && r.ids is list && r.ids.size()>0 && r.ids.size()<=1500
        && d.draft.rosterCount==r.ids.size() && d.draft.entries.size()==r.ids.size()
