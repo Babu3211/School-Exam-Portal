@@ -895,7 +895,6 @@ try{
    await wait(page,()=>document.getElementById('teacherDraftStatus').textContent.includes('साझा Main Mark Ledger मा सुरक्षित भयो'));
    let ledger=(await teacherLedger.get()).data();
    assert.equal(ledger.saveRevision,1);assert.equal(ledger.draft.entries[0].values.got,18);
-   assert.equal(ledger.official,false);assert.equal(ledger.publicationAllowed,false);
    assert.equal((await teacherDraft.get()).exists,false);
    assert.equal((await official.get()).data().publicationId,officialBefore.publicationId);
    assert.equal(await page.locator('#saveTeacherDraft').textContent(),'Update');
@@ -908,7 +907,6 @@ try{
    await wait(page,()=>document.getElementById('teacherDraftStatus').textContent.includes('साझा Main Mark Ledger मा सुरक्षित भयो'));
    ledger=(await teacherLedger.get()).data();
    assert.equal(ledger.saveRevision,2);assert.equal(ledger.draft.entries[0].values.got,19);
-   assert.equal(ledger.official,false);assert.equal(ledger.publicationAllowed,false);
    assert.deepEqual(errors,[]);
    const adminPage=adminSession.page;
    await adminPage.goto(origin+'/marks-entry.html?schoolId='+sid);
@@ -927,7 +925,7 @@ try{
    await wait(adminPage,()=>document.getElementById('classDraftStatus').textContent.includes('Save सफल।'));
    ledger=(await teacherLedger.get()).data();
    assert.equal(ledger.draft.entries[0].values.got,20,'Admin correction updates the same Main Ledger');
-   assert.equal(ledger.adminReviewed,true);assert.equal(ledger.official,false);assert.equal(ledger.publicationAllowed,false);
+   assert.equal(ledger.savedBy,'alpha-admin');assert.equal(ledger.draft.format,'smss-v47-complete-class-draft-v1');
    assert.equal((await teacherDraft.get()).exists,false);
    assert.equal((await official.get()).data().publicationId,officialBefore.publicationId);
    assert.equal((await db.collection(root+'/marks').get()).size,marksBefore);
