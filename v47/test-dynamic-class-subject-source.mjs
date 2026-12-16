@@ -37,7 +37,7 @@ for(const [classId,names] of Object.entries(classNames)){
 const source=readFileSync(new URL('./marks-entry-console.mjs',import.meta.url),'utf8');
 const selector=source.slice(source.indexOf('async function loadOptions'),source.indexOf("$('loadStudents').onclick"));
 assert.match(selector,/if\(collection==='subjects'\)\{[\s\S]*?await readSchoolSubjectCatalog\(/);
-assert.match(selector,/filtered=scope\.registeredSubjects/);
+assert.match(selector,/filtered=scope\.subjects/);
 assert.match(selector,/orderV46SubjectRows\(filtered,schoolClass\)/);
 assert.ok(!classNames[3].includes('Environmental Science'));
 console.log('PASS variable school-defined subject counts, custom names, refresh, class scope, and term-specific settings');
