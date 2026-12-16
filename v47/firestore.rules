@@ -753,7 +753,8 @@ match /accounting_salary_full_profile_review_notes/{pid} {
        && c.schoolId==sid && c.id==id && c.classId==d.classId && c.subjectId==d.subjectId && c.examId==d.examId
        && c.active==true && d.components==c.components;
     }
-    function valid(d){
+    function writesOpen(){return get(schoolPath(sid)).data.get('academicWriteFrozen',false)==false;}
+    function validAdmin(d){
      let source=get(/databases/$(database)/documents/schools/$(sid)/class_mark_drafts/$(id)).data;
      let rev='r'+string(d.draft.revision);
      let review=get(/databases/$(database)/documents/schools/$(sid)/class_mark_draft_reviews/$(id)/revisions/$(rev)).data;
@@ -767,14 +768,40 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       && review.reviewedBy==request.auth.uid && review.draft==source && review.components==d.components
       && current(d);
     }
+    // Assigned Teacher writes one complete class directly to the same internal
+    // ledger. No private Draft or Admin review document is required.
+    function validTeacherDirect(d){
+     let duty=get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid+':'+request.auth.uid+':'+d.classId+':'+d.subjectId)).data;
+     let school=get(schoolPath(sid)).data;
+     return memberRole(sid,'teacher') && writesOpen()
+      && school.get('sparkAssignedTeacherInternalSaveEnabled',false)==true
+      && d.keys().hasAll(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])
+      && d.keys().hasOnly(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])
+      && d.format=='smss-v47-spark-reviewed-class-save-v1' && d.savedBy==request.auth.uid && d.savedAt==request.time
+      && d.saveRevision is int && d.saveRevision>=1 && d.saveRevision<=1000000000
+      && d.draft.keys().hasAll(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
+      && d.draft.keys().hasOnly(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
+      && d.draft.format=='smss-v47-teacher-class-draft-v1' && d.draft.state=='draft'
+      && d.draft.schoolId==sid && d.draft.classId==d.classId && d.draft.subjectId==d.subjectId && d.draft.examId==d.examId
+      && d.draft.settingsId==id && d.draft.updatedBy==request.auth.uid && d.draft.updatedAt==request.time
+      && d.draft.revision is int && d.draft.revision>=1 && d.draft.rosterCount is int
+      && d.draft.entries is list && d.draft.entries.size()==d.draft.rosterCount
+      && duty.uid==request.auth.uid && duty.schoolId==sid && duty.classId==d.classId && duty.subjectId==d.subjectId && duty.active==true
+      && current(d);
+    }
     // Admin may get the prior revision even if roster/settings changed. Supported reader still validates.
     allow get: if memberRole(sid,'school_admin') && enabled()
       || (activeMember(sid) && current(resource.data));
-    function writesOpen(){return get(schoolPath(sid)).data.get('academicWriteFrozen',false)==false;}
-    allow create: if memberRole(sid,'school_admin') && writesOpen() && valid(request.resource.data) && request.resource.data.saveRevision==1;
-    allow update: if memberRole(sid,'school_admin') && writesOpen() && valid(request.resource.data)
+    allow create: if writesOpen() && request.resource.data.saveRevision==1
+      && ((memberRole(sid,'school_admin') && validAdmin(request.resource.data))
+       || (memberRole(sid,'teacher') && validTeacherDirect(request.resource.data)));
+    allow update: if writesOpen()
       && request.resource.data.saveRevision==resource.data.saveRevision+1
-      && request.resource.data.draft.revision>resource.data.draft.revision;
+      && request.resource.data.draft.revision>resource.data.draft.revision
+      && ((memberRole(sid,'school_admin') && validAdmin(request.resource.data))
+       || (memberRole(sid,'teacher') && resource.data.savedBy==request.auth.uid
+        && resource.data.draft.format=='smss-v47-teacher-class-draft-v1'
+        && validTeacherDirect(request.resource.data)));
     allow list,delete: if false;
    }
       // Fail closed: individual mark writes bypass complete-class validation.
