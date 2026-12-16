@@ -7,6 +7,8 @@ import {partitionSchoolExams,availableSchoolExamTerms} from './exam-history.mjs'
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {createSchoolExamTerm} from './exam-term-service.mjs';
+import {createCustomSchoolExamTerm} from './custom-exam-term-service.mjs';
+import {validateCustomExamTermDocument} from './custom-exam-term-schema.mjs';
 export function mountExams({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true}={}){
 let disposed=false,unsubscribe=null,connecting=false;
 const active=()=>!disposed&&isCurrent();
@@ -16,7 +18,7 @@ const readableRoles=['school_admin','teacher','viewer'];
 let availableTerms=null;
 function syncTermAction(){const select=$('term');for(const option of select.options)option.disabled=availableTerms===null||!availableTerms.includes(option.value);if(availableTerms?.length&&!availableTerms.includes(select.value))select.value=availableTerms[0];$('create').disabled=busy||actor?.role!=='school_admin'||!availableTerms?.includes(select.value);$('term').disabled=busy||actor?.role!=='school_admin'||!availableTerms?.length;}
 $('term').onchange=syncTermAction;
-function clear(){availableTerms=null;clearProtectedRecordReview(root);epoch++;actor=null;schoolId=null;$('work').hidden=true;$('terms').replaceChildren();$('history').replaceChildren();$('logout').disabled=true;$('create').disabled=true;$('term').disabled=true;$('examMarksLink').href='./marks-entry.html';$('examRoleNotice').textContent='';}
+function clear(){availableTerms=null;clearProtectedRecordReview(root);epoch++;actor=null;schoolId=null;$('work').hidden=true;$('terms').replaceChildren();$('history').replaceChildren();$('logout').disabled=true;$('create').disabled=true;$('term').disabled=true;$('createCustom').disabled=true;$('customLabel').disabled=true;$('customOrder').disabled=true;$('examMarksLink').href='./marks-entry.html';$('examRoleNotice').textContent='';}
 function lock(value){busy=value;$('login').disabled=value||!auth;$('logout').disabled=value||!actor;syncTermAction();$('refresh').disabled=value||!actor;}
 $('connect').onclick=async()=>{if(!active()||connecting||auth)return;connecting=true;try{const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){clear();lock(false);status('सत्र परिवर्तन भयो। पुनः लगइन गर्नुहोस्।')}});$('connect').disabled=true;lock(false);if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()})}status('V47 मा जडान भयो।')}catch(e){status('जडान असफल: '+neError(e))}finally{connecting=false}};
 async function reverifyRole(adminOnly=false){
@@ -32,15 +34,25 @@ async function loadTerms(){
  const requested=schoolId,current=epoch,uid=auth?.currentUser?.uid;
  if(!uid)throw new Error('Sign-in required');
  availableTerms=null;syncTermAction();clearProtectedRecordReview(root);$('terms').replaceChildren();$('history').replaceChildren();
- await reverifyRole();
+ const verifiedSession=await reverifyRole();
  const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',requested,'exams'),api.limit(5001)));
  if(snap.docs.length>5000)throw Error('Exam inventory exceeds reviewed limit');
  if(current!==epoch||schoolId!==requested||auth?.currentUser?.uid!==uid)return;
  await reverifyRole();
  if(current!==epoch||schoolId!==requested||auth?.currentUser?.uid!==uid)return;
- const {configured,history}=partitionSchoolExams(requested,snap.docs);
+ const verifiedCustomTerms=[];
+ for(const item of snap.docs){
+  if(!item.id.startsWith('custom_'))continue;
+  const data=item.data();
+  const term=validateCustomExamTermDocument({id:item.id,data,schoolId:requested});
+  const labelSnap=await api.getDocFromServer(api.doc(db,'schools',requested,'exam_term_labels',term.labelKey));
+  const index=labelSnap.exists()?labelSnap.data():null;
+  if(!index||index.schoolId!==requested||index.labelKey!==term.labelKey||index.normalizedLabel!==term.normalizedLabel||index.termId!==term.id||index.createdBy!==data.createdBy)throw Error('Custom term label verification failed');
+  verifiedCustomTerms.push({...term,kind:'custom'});
+ }
+ const {configured,history}=partitionSchoolExams(requested,snap.docs,verifiedCustomTerms);
  availableTerms=availableSchoolExamTerms(configured);syncTermAction();
- for(const row of configured){const li=document.createElement('li');li.textContent=row.label;
+ for(const row of configured){const li=document.createElement('li');li.textContent=row.label+(row.kind==='custom'?' · Custom':'');
   if(actor.role==='school_admin'){const remove=document.createElement('button');remove.type='button';remove.textContent='Delete review';remove.className='record-delete-review';remove.onclick=()=>{if(!active()||busy||current!==epoch||schoolId!==requested||auth?.currentUser?.uid!==uid||actor?.role!=='school_admin')return;showProtectedRecordReview({root,anchor:$('terms'),operation:'Delete',recordLabel:row.label,reason:'यस Term का Settings, Draft, Ledger र पुराना नतिजाको सम्बन्ध सुरक्षित राख्नुपर्ने भएकाले परीक्षा अवधि सीधा हटाउन मिल्दैन।',loadImpact:signal=>requestPermanentDeleteReview({auth,schoolId:requested,kind:'exam',targetId:row.id,signal,assertCurrent:()=>{if(!active()||current!==epoch||schoolId!==requested||auth?.currentUser?.uid!==uid||actor?.role!=='school_admin')throw Error('School session changed')}})});};li.append(remove);}
   $('terms').append(li)}
  if(!configured.length){const li=document.createElement('li');li.textContent='No exam terms created';$('terms').append(li)}
