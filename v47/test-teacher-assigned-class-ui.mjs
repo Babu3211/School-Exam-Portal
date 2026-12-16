@@ -63,7 +63,7 @@ for(const id of ['teacherDraftArea','draftTerm','loadTeacherDraft','inspectTeach
  assert.match(html,new RegExp('id="'+id+'"'),'Missing teacher marks Draft element '+id);
 for(const term of ['weekly','monthly','1st','2nd','3rd','final'])
  assert.match(html,new RegExp('<option value="'+term+'"(?: selected)?>'),'Teacher draft missing term '+term);
-for(const name of ['saveVerifiedTeacherClassDraft','verifyStoredTeacherClassDraft',
+for(const name of ['saveTeacherMarksToMainLedger','verifyReviewedClassSnapshot',
  'discoverVerifiedSubjectExamSettings','inspectConfiguredClassMarks',
  'verifyTeacherSubjectAssignment','loadCompleteClassRoster','enforceSchoolIdle'])
  assert.ok(ui.includes(name),'Teacher draft requires '+name);
