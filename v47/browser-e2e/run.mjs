@@ -838,7 +838,6 @@ try{
   const original={schoolId:sid,class:'1',term:'final',termKey:'annual',examId:'final',academicYear:'2083',subjectId:'math',subject:'Mathematics',studentId:'s1',isAbsent:false,scores:[{name:'No. of Learning Achievement',fullMarks:5,obtained:5},{name:'Full Marks',fullMarks:20,obtained:null},{name:'Obtained Learning Achievement',fullMarks:20,obtained:18}],totalFullMarks:20,totalObtained:18};
   await legacy.set(original);
   const teacherSession=await newSession();
-  const adminSession=await newSession();
   try{
    const {page,errors}=teacherSession;
    await page.goto(origin+'/teacher-assigned-class.html?schoolId='+sid);
@@ -908,6 +907,7 @@ try{
    ledger=(await teacherLedger.get()).data();
    assert.equal(ledger.saveRevision,2);assert.equal(ledger.draft.entries[0].values.got,19);
    assert.deepEqual(errors,[]);
+   const adminSession=await newSession();
    try{
    const adminPage=adminSession.page;
    await adminPage.goto(origin+'/marks-entry.html?schoolId='+sid);
