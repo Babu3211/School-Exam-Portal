@@ -896,7 +896,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.keys().hasAll(['schoolId','term','label','order','kind','active','schemaVersion','createdAt','createdBy','updatedAt','updatedBy'])
             && d.schoolId == sid && d.term == id && d.kind == 'custom' && d.schemaVersion == 1
             && d.label is string && d.label.size() >= 1 && d.label.size() <= 60
-            && d.label.matches('.*\\\\S.*')
+            && d.label.matches('.*\\S.*')
             && d.order is int && d.order >= 0 && d.order <= 9999
             && d.active == true
             && d.createdAt == request.time && d.updatedAt == request.time
