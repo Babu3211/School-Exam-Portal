@@ -953,8 +953,9 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.normalizedLabel is string && d.normalizedLabel.size() >= 1 && d.normalizedLabel.size() <= 60
             && !d.normalizedLabel.matches('.*/.*') && d.normalizedLabel != '.' && d.normalizedLabel != '..' && !d.normalizedLabel.matches('^__.*__$')
             && d.termId.matches('^custom_[a-z0-9]{12,32}$')
-            && d.createdAt == request.time && d.createdBy == request.auth.uid
+            && d.createdAt == request.time
             && existsAfter(termPath)
+            && getAfter(termPath).data.createdBy == d.createdBy
             && getAfter(termPath).data.labelKey == labelKey
             && getAfter(termPath).data.normalizedLabel == d.normalizedLabel;
         }
