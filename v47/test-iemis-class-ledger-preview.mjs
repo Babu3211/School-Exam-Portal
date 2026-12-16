@@ -11,7 +11,7 @@ for(const klass of ['1','2','3','4','5','6','7','8','9','10'])for(const [term,v4
  const record=iemisEntryValues(schema,draft),summary=iemisSummary(record,{annual:term==='final',primary:Number(klass)<=5});
  assert.deepEqual(result.rows[0].record,record);assert.deepEqual(result.rows[1].summary,summary);
  const partial=previewIemisClassLedger({classNo:klass,term,subject,students,drafts:{s1:draft}});
- assert.equal(partial.complete,false);assert.equal(partial.rows.length,0);assert.deepEqual(partial.missing,['s2']);
+ assert.equal(partial.complete,false);assert.equal(partial.rows.length,2);assert.deepEqual(partial.missing,['s2']);assert.equal(partial.rows[0].status,'Complete');assert.equal(partial.rows[1].status,'Missing');assert.equal(partial.rows[1].displayValue,'Missing');assert.equal(partial.rows[1].record,null);
 }
 const inputStudents=Object.freeze([{id:'s1',nameEnglish:'Alpha'}]);
 const inputDraft=Object.freeze({values:Object.freeze({count:'10',obtained:'35'}),isAbsent:false,incompatible:false});
