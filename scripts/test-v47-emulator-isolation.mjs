@@ -259,7 +259,7 @@ try {
   await assertSucceeds(getDoc(customTermRef));
   await assertFails(setDoc(schoolDoc('viewer-a','300160001','exams','custom_abcdefghijkl'),{...customTerm,term:'custom_abcdefghijkl'}));
   await assertFails(setDoc(schoolDoc('teacher-a','300160001','exams','custom_abcdefghijkm'),{...customTerm,term:'custom_abcdefghijkm'}));
-  await assertFails(setDoc(schoolDoc('admin-b','300160002','exams','custom_abcdefghijkl'),{...customTerm,schoolId:'300160002',term:'custom_abcdefghijkl'}));
+  await assertFails(setDoc(schoolDoc('admin-b','300160001','exams','custom_abcdefghijkl'),{...customTerm,schoolId:'300160001',term:'custom_abcdefghijkl',createdBy:'admin-b',updatedBy:'admin-b'}));
   await assertFails(setDoc(schoolDoc('admin-a','300160001','exams','custom_SHORT'),{...customTerm,term:'custom_SHORT'}));
   await assertFails(setDoc(schoolDoc('admin-a','300160001','exams','custom_abcdefghijkl'),{...customTerm,term:'custom_abcdefghijkl',createdBy:'forged'}));
   await assertFails(setDoc(schoolDoc('admin-a','300160001','exams','custom_abcdefghijkn'),{...customTerm,term:'custom_abcdefghijkn',extra:'not-allowed'}));
