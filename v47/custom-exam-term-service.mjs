@@ -82,7 +82,7 @@ export async function updateCustomSchoolExamTerm({db,api,session,termId,label,or
    renamed?tx.get(customTerms):Promise.resolve(null)
   ]);
   const oldIndex=oldIndexSnap.exists()?oldIndexSnap.data():null;
-  if(!oldIndex||oldIndex.schoolId!==schoolId||oldIndex.labelKey!==oldTerm.labelKey||oldIndex.normalizedLabel!==oldTerm.normalizedLabel||oldIndex.termId!==termId||oldIndex.createdBy!==current.createdBy)throw new Error('Custom term label verification failed');
+  if(!oldIndex||oldIndex.schoolId!==schoolId||oldIndex.labelKey!==oldTerm.labelKey||oldIndex.normalizedLabel!==oldTerm.normalizedLabel||oldIndex.termId!==termId||typeof oldIndex.createdBy!=='string'||!oldIndex.createdBy.trim())throw new Error('Custom term label verification failed');
   if(renamed){
    if(newIndexSnap.exists())throw new Error('Exam term label already exists');
    const existing=(termsSnap.docs??[]).map(s=>s.data()).filter(d=>d?.schoolId===schoolId&&d?.kind==='custom'&&typeof d.label==='string'&&d.term!==termId).map(d=>d.label);
