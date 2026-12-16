@@ -8,7 +8,7 @@ const head={format:'smss-v47-assessment-settings-head-v1',settingsId:settings.id
 function fixture({headValue=null,versionValue=null,orphan=false}={}){
  const calls=[];const api={
   doc:(_db,...p)=>p,collection:(_db,...p)=>p,limit:n=>({limit:n}),query:(path,...constraints)=>({path,constraints}),
-  getDoc:async path=>{calls.push(['get',path]);if(path[3]==='mark_settings_heads')return {exists:()=>headValue!==null,data:()=>headValue};if(path[5]==='versions')return {exists:()=>versionValue!==null,data:()=>versionValue};throw Error('Unexpected doc '+path.join('/'))},
+  getDoc:async path=>{calls.push(['get',path]);if(path[2]==='mark_settings_heads')return {exists:()=>headValue!==null,data:()=>headValue};if(path[4]==='versions')return {exists:()=>versionValue!==null,data:()=>versionValue};throw Error('Unexpected doc '+path.join('/'))},
   getDocs:async q=>{calls.push(['list',q.path]);return {docs:orphan?[{id:'orphan'}]:[]}}
  };return {api,calls};
 }
