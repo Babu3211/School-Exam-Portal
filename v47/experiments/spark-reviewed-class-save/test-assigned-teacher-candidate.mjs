@@ -4,6 +4,7 @@ import * as api from 'firebase/firestore';
 import {teacherInternalCandidateRules} from '../../diagnostics/teacher-internal-candidate-rules.mjs';
 import {saveTeacherMarksToMainLedger} from '../../teacher-direct-main-ledger-save.mjs';
 import {readReviewedClass} from '../../spark-reviewed-class-save.mjs';
+// A teacher must be allowed to read the assigned ledger document before it exists.
 const projectId='demo-v47-teacher-internal',schoolId='300160003',classId='1',subjectId='nepali',examId='1st',id='1_nepali_1st';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Local emulator required');
 const env=await initializeTestEnvironment({projectId,firestore:{rules:teacherInternalCandidateRules()}});
