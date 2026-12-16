@@ -6,6 +6,15 @@ const base=process.env.V47_BASE_REF || "origin/main";
 // Three-dot history flags safely restored V46 files as changes even when contents match.
 const output=execFileSync("git",["diff","--name-only",base,"HEAD"],{encoding:"utf8"});
 const changed=output.trim().split("\n").filter(Boolean);
+// V47 branches already carry the reviewed V47 package manifest, which differs
+// from V46 main. For V47 PRs, treat it as baseline only when byte-identical to
+// the PR base; all V46 runtime files remain compared against origin/main.
+if(process.env.GITHUB_BASE_REF?.startsWith("smss-v47-")) {
+ const basePackage="origin/"+process.env.GITHUB_BASE_REF;
+ const baseBlob=execFileSync("git",["rev-parse",basePackage+":package.json"],{encoding:"utf8"}).trim();
+ const headBlob=execFileSync("git",["rev-parse","HEAD:package.json"],{encoding:"utf8"}).trim();
+ if(baseBlob===headBlob) changed.splice(changed.indexOf("package.json"),changed.includes("package.json")?1:0);
+}
 assert.ok(changed.length>0,"No V47 changes found");
 const allowed=path=>
  path.startsWith("src/v47/") ||
