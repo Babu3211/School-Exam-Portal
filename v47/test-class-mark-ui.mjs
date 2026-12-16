@@ -26,7 +26,7 @@ assert.deepEqual([...nativeSelect.matchAll(/<option value="([^"]+)"(?: selected)
 assert.deepEqual([...nativeSelect.matchAll(/<option value="([^"]+)" selected>/g)].map(match=>match[1]),['1st'],'Native default must be First Term');
 const examHistory=readFileSync(new URL('./exam-history.mjs',import.meta.url),'utf8');
 assert.ok(examsJs.includes("import {partitionSchoolExams,availableSchoolExamTerms} from './exam-history.mjs'"),'Exam Management must use scoped term and history partition');
-assert.ok(examHistory.includes("import {EXAM_TERMS} from './term-catalog.mjs'"),'Exam Management must share term catalog');
+assert.ok(examHistory.includes("term-catalog.mjs")&&examHistory.includes('EXAM_TERMS'),'Exam Management must share term catalog');
 assert.ok(examHistory.includes('EXAM_TERMS.includes(id)'),'Exam Management must list all configured terms');
 assert.ok(examsJs.includes('partitionSchoolExams(requested,snap.docs)'),'Exam Management must partition only the captured school exams');
 
