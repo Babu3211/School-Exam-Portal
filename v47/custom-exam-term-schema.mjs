@@ -27,7 +27,7 @@ export function validateCustomExamTermDocument({id,data,schoolId}){
  if(keys.length!==expected.length||keys.some((key,index)=>key!==expected[index]))throw new Error('Invalid custom exam term document fields');
  if(data.schoolId!==schoolId||data.term!==id||data.kind!=='custom'||data.schemaVersion!==1)throw new Error('Custom exam term identity mismatch');
  const normalizedLabel=normalizeExamTermLabel(data.label);
- if(data.normalizedLabel!==normalizedLabel||data.labelKey!==encodeURIComponent(normalizedLabel))throw new Error('Invalid custom exam term label index identity');
+ if(normalizedLabel.includes('/')||data.normalizedLabel!==normalizedLabel||data.labelKey!==normalizedLabel)throw new Error('Invalid custom exam term label index identity');
  if(typeof data.label!=='string'||data.label.trim()!==data.label||data.label.length>MAX_LABEL_LENGTH)throw new Error('Invalid custom exam term label');
  if(!Number.isSafeInteger(data.order)||data.order<0||data.order>MAX_ORDER)throw new Error('Invalid custom exam term order');
  if(typeof data.active!=='boolean')throw new Error('Invalid custom exam term active state');
