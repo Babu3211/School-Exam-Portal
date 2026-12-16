@@ -8,7 +8,8 @@ export function previewIemisClassLedger({classNo,term,subject,students,drafts,al
  const rows=students.map(student=>{
   const id=student.id;
   if(missingSet.has(id)||invalidById.has(id)){
-   return {studentId:id,studentName:String(student.nameEnglish??student.name??''),record:null,summary:{complete:false,missing:true},status:'Missing',displayValue:'Missing',issue:invalidById.get(id)??'Marks not entered'};
+   const invalidAbsent=invalidById.has(id)&&drafts[id]?.isAbsent===true;
+   return {studentId:id,studentName:String(student.nameEnglish??student.name??''),record:null,summary:{complete:false,missing:true},status:invalidAbsent?'InvalidAbsent':'Missing',displayValue:'Missing',issue:invalidById.get(id)??'Marks not entered'};
   }
   const {record,summary}=previewIemisEntryResult(classNo,term,subject,drafts[id]);
   if(record?.isAbsent===true)return {studentId:id,studentName:String(student.nameEnglish??student.name??''),record,summary,status:'Absent',displayValue:'Abs',issue:null};
