@@ -21,5 +21,5 @@ assert.throws(()=>validateDailyAttendanceExcelSnapshot({...preview,entries:[prev
 assert.throws(()=>validateDailyAttendanceExcelSnapshot({...preview,entries:[preview.entries[0],preview.entries[0]]},snapshot),/unknown or duplicate/i);
 assert.throws(()=>validateDailyAttendanceExcelSnapshot(preview,{roster:[...roster,{id:'student_3'}],records}),/complete active class roster/i);
 assert.throws(()=>validateDailyAttendanceExcelSnapshot(preview,{roster,records:[records[0],records[0]]}),/exactly match/i);
-assert.throws(()=>validateDailyAttendanceExcelSnapshot(preview,{roster:[roster[0],{id:'student_1'}],records}),/complete active class roster/i);
+assert.throws(()=>validateDailyAttendanceExcelSnapshot(preview,{roster:[roster[0],{id:'student_1'}],records}),/duplicate student IDs/i);
 console.log('PASS daily attendance Excel UI snapshot: complete active roster, unique rows and current expected-status CAS preflight');
