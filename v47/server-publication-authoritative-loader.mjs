@@ -65,8 +65,7 @@ export function createAdminClassPublicationReaders({
   subject:firestore.doc(path('subjects',subjectId)),
   settings:firestore.doc(path('mark_settings',draftId)),
   draft:firestore.doc(path('class_mark_drafts',draftId)),
-  term:isCustomExamTermId(examId)?firestore.doc(path('exams',examId)):null,
-  termLabel:isCustomExamTermId(examId)?firestore.doc(path('exam_term_labels','placeholder')):null
+  term:isCustomExamTermId(examId)?firestore.doc(path('exams',examId)):null
  };
  const schoolCollection=firestore.collection(path('students'));
  if(typeof schoolCollection?.where!=='function')throw TypeError('Admin school student query required');
