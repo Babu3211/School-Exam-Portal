@@ -23,16 +23,17 @@ export function validateCustomExamTermDocument({id,data,schoolId}){
  validateCustomExamTermId(id);
  if(!data||typeof data!=='object'||Array.isArray(data))throw new Error('Invalid custom exam term document');
  const keys=Object.keys(data).sort();
- const expected=['active','createdAt','createdBy','kind','label','order','schemaVersion','schoolId','term','updatedAt','updatedBy'].sort();
+ const expected=['active','createdAt','createdBy','kind','label','labelKey','normalizedLabel','order','schemaVersion','schoolId','term','updatedAt','updatedBy'].sort();
  if(keys.length!==expected.length||keys.some((key,index)=>key!==expected[index]))throw new Error('Invalid custom exam term document fields');
  if(data.schoolId!==schoolId||data.term!==id||data.kind!=='custom'||data.schemaVersion!==1)throw new Error('Custom exam term identity mismatch');
- normalizeExamTermLabel(data.label);
+ const normalizedLabel=normalizeExamTermLabel(data.label);
+ if(data.normalizedLabel!==normalizedLabel||data.labelKey!==encodeURIComponent(normalizedLabel))throw new Error('Invalid custom exam term label index identity');
  if(typeof data.label!=='string'||data.label.trim()!==data.label||data.label.length>MAX_LABEL_LENGTH)throw new Error('Invalid custom exam term label');
  if(!Number.isSafeInteger(data.order)||data.order<0||data.order>MAX_ORDER)throw new Error('Invalid custom exam term order');
  if(typeof data.active!=='boolean')throw new Error('Invalid custom exam term active state');
  for(const field of ['createdAt','updatedAt'])if(data[field]===null||data[field]===undefined)throw new Error('Missing custom exam term timestamp');
  for(const field of ['createdBy','updatedBy'])if(typeof data[field]!=='string'||!data[field].trim()||data[field].length>128)throw new Error('Invalid custom exam term actor');
- return Object.freeze({id,schoolId,label:data.label,normalizedLabel:normalizeExamTermLabel(data.label),order:data.order,active:data.active,kind:'custom'});
+ return Object.freeze({id,schoolId,label:data.label,normalizedLabel,order:data.order,active:data.active,kind:'custom'});
 }
 
 export function assertUniqueExamTermLabel(label,existingLabels){
