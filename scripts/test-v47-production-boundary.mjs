@@ -41,7 +41,7 @@ if(changed.includes("package.json")){
  const currentScripts=current.scripts||{};
  const privateSaveScript="node v47/test-teacher-private-save-only.mjs";
  const privateSaveAppend=" && npm run test:v47:teacher-private-save";
- const subjectSettingsScript="node v47/test-create-subject-exam-settings.mjs";
+ const subjectSettingsScript="node v47/test-create-subject-exam-settings.mjs && node v47/test-create-settings-ui-wiring.mjs";
  const subjectNameEditScript="node v47/test-subject-name-edit.mjs";
  const subjectAttendanceExcelScript="node v47/test-subject-attendance-excel.mjs";
  const incompleteGradePreviewScript="node v47/test-iemis-class-ledger-preview.mjs && node v47/test-iemis-gpa-preview.mjs && node v47/test-iemis-grade-ledger-preview.mjs && node v47/test-iemis-grade-sheet-preview.mjs";

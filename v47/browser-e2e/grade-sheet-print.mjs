@@ -20,12 +20,16 @@ try{
   const printer=createIemisGradeSheetPrinter({school:{nameEnglish:'Synthetic Secondary School',nameNepali:'नमुना माध्यमिक विद्यालय',addressEnglish:'Municipality, Nepal',addressNepali:'नगरपालिका, नेपाल'},classNo,term,academicYear:'2083',students,subjects,draftsBySubject});
   const final=term==='final';
   const result=final?printer('s1'):combineTerminalGradeSheets(printer,['s1','s2'],term);
-  // The existing calculator intentionally has no secondary third-term GPA
-  // projection. Do not fabricate results or change that policy in a CSS test.
+  // Secondary third-term GPA is not calculable from the available internal-only
+  // assessment components. Keep the real marks visible, but never invent a GPA.
   if(Number(classNo)>=6&&term==='3rd'){
-   assert.equal(printer('s1').ready,false,'Existing third-term GPA gate');
-   assert.equal(result.ready,false,'Unverified grade sheet must not print');
-   console.log('PASS preserved existing secondary third-term GPA gate: class '+classNo);
+   const preview=printer('s1');
+   assert.equal(preview.ready,true,'Third-term marks remain visible');
+   assert.equal(preview.student.gpa,null,'Secondary third-term GPA stays explicitly unavailable');
+   assert.match(preview.html,/GPA: Missing/,'Unavailable GPA must be labelled Missing');
+   assert.equal(result.ready,true,'A terminal print may show marks while GPA remains unavailable');
+   assert.match(result.html,/GPA: Missing/,'Combined terminal sheets must preserve the Missing GPA notice');
+   console.log('PASS secondary third-term marks visible with Missing GPA: class '+classNo);
    continue;
   }
   assert.equal(result.ready,true,'Ready '+classNo+' '+term+': '+result.reason);
