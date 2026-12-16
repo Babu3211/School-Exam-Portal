@@ -41,10 +41,16 @@ if(changed.includes("package.json")){
  const currentScripts=current.scripts||{};
  const privateSaveScript="node v47/test-teacher-private-save-only.mjs";
  const privateSaveAppend=" && npm run test:v47:teacher-private-save";
+ const subjectSettingsScript="node v47/test-create-subject-exam-settings.mjs";
+ const subjectNameEditScript="node v47/test-subject-name-edit.mjs";
+ const subjectAppend=" && npm run test:v47:subject-settings && npm run test:v47:subject-name-edit";
  packageScriptsSafe=Object.entries(originalScripts).every(([key,value])=>
-     key==="test:v47" ? currentScripts[key]===value+privateSaveAppend : currentScripts[key]===value)
+     key==="test:v47" ? currentScripts[key]===value+privateSaveAppend+subjectAppend : currentScripts[key]===value)
    && currentScripts["test:v47:teacher-private-save"]===privateSaveScript
-   && Object.keys(currentScripts).filter(key=>!(key in originalScripts)).every(key=>key==="test:v47:teacher-private-save")
+   && currentScripts["test:v47:subject-settings"]===subjectSettingsScript
+   && currentScripts["test:v47:subject-name-edit"]===subjectNameEditScript
+   && Object.keys(currentScripts).filter(key=>!(key in originalScripts)).every(key=>
+     ["test:v47:teacher-private-save","test:v47:subject-settings","test:v47:subject-name-edit"].includes(key))
    && Object.entries(baseline).filter(([key])=>key!=="scripts").every(([key,value])=>JSON.stringify(current[key])===JSON.stringify(value))
    && Object.keys(current).every(key=>key==="scripts" || key in baseline);
 }
