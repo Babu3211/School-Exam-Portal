@@ -449,19 +449,13 @@ $('saveTeacherDraft').onclick=async()=>{
   message('Main Mark Ledger मा Save सफल भयो।');window.alert(saved.saveRevision>1?'Updated successfully.':'Saved successfully.');
  }catch(e){
   if(epoch===request&&draftEpoch===current){
-   const cause=e.cause??e;
-   const quota=typeof cause?.code==='string'&&cause.code.replace(/^firestore\//,'')==='resource-exhausted';
-   if(quota&&active()&&actor===selectedActor&&auth?.currentUser?.uid===selectedActor.uid){
-    draftRecoveryRequired=true;draftInspected=false;
-    $('teacherDraftStatus').textContent=(e.name==='MainLedgerPostSaveVerificationError'?'Saved Revision '+e.revision+' Commit भएको छ, तर अन्तिम जाँच असफल भयो। ':'Save को स्थिति पुष्टि भएन। ')+'Firebase RESOURCE_EXHAUSTED: दैनिक Quota सकिएको हो भन्ने निश्चित छैन। भरेका अङ्क यसै स्क्रिनमा राखिएका छन्। आवश्यक परे सुरक्षित रूपमा टिप्नुहोस्। पुनः Save नगर्नुहोस्; कक्षा Reload गर्नुअघि अङ्क जोगाउनुहोस् र सुरक्षित Revision जाँच्नुहोस्।';
-    return;
-   }
-   clearTeacherDraft();
+   // Never discard teacher-entered marks on permission, network or quota errors.
+   // A transaction may have committed even when the client cannot confirm it.
+   draftRecoveryRequired=true;draftInspected=false;
+   const committed=e.name==='MainLedgerPostSaveVerificationError';
    $('teacherDraftStatus').textContent=
-    (e.name==='MainLedgerPostSaveVerificationError'
-     ? 'Saved Revision '+e.revision+' Commit भएको छ, तर अन्तिम जाँच असफल भयो। '
-     : 'Save को स्थिति पुष्टि भएन। ')+
-    'पुनः Save नगर्नुहोस्; पहिले कक्षा र सुरक्षित Revision Reload गरी जाँच्नुहोस्। कारण: '+neError(e.cause??e);
+    (committed?'Saved Revision '+e.revision+' Commit भएको हुन सक्छ, तर अन्तिम जाँच पूरा भएन। ':'Save को स्थिति पुष्टि भएन। ')+
+    'भरेका अङ्क यहीँ सुरक्षित राखिएका छन्। पुनः Save नगर्नुहोस्; पहिले Admin/Main Mark Ledger मा सुरक्षित Revision जाँच्नुहोस्। कारण: '+neError(e.cause??e);
   }
  }finally{if(epoch===request)lock(false)}
 };
