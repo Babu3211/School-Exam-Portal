@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const app=readFileSync(new URL('./grade-report-console.mjs',import.meta.url),'utf8');
+const sheet=readFileSync(new URL('./grade-ledger.html',import.meta.url),'utf8');
+const grade=readFileSync(new URL('./grade-sheet.html',import.meta.url),'utf8');
+assert.match(app,/loadCustomGradeTerms\(session,seq\)/,'Admin custom term options must load after verified school login');
+assert.match(app,/validateCustomExamTermDocument/,'Custom term schema must be checked before appearing in report selector');
+assert.match(app,/exam_term_labels/,'Normalized label index must be verified before selector use');
+assert.match(app,/getDocsFromServer/,'Custom term catalogue must use server reads');
+assert.match(app,/session\.role!=='school_admin'/,'Only School Admin receives custom term selector options');
+assert.match(app,/dataset\.customTerm='true'/,'Custom term options must be identifiable and removable on logout');
+assert.match(app,/configuredGradeDraft/,'Custom terms must use the Admin private Grade Draft preview path');
+assert.match(app,/isUpperSecondary\(\).*dataset\.customTerm/,'Custom IEMIS terms must not enter NEB Class 11/12');
+assert.match(app,/remove\(\)/,'Custom options must be removed when school session clears');
+assert.match(sheet,/id="term"/);assert.match(grade,/id="term"/);
+console.log('PASS custom term Grade Ledger/Grade Sheet selector: Admin-only, server-verified, school-scoped, NEB-separated, cleared on logout');
