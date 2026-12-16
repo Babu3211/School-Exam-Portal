@@ -40,7 +40,7 @@ const readServer=async path=>termDocuments.get(path)??null;
 assert.equal((await resolveSchoolExamTerm({schoolId:'12345678',termId:'1st',session:verifiedSession,readDocument:readServer})).label,'First Term');
 assert.equal((await resolveSchoolExamTerm({schoolId:'12345678',termId:customId,session:verifiedSession,readDocument:readServer})).normalizedLabel,'unit test');
 await assert.rejects(()=>resolveSchoolExamTerm({schoolId:'12345678',termId:'custom_abcdefghijkl',session:verifiedSession,readDocument:readServer}),/inactive/i);
-await assert.rejects(()=>resolveSchoolExamTerm({schoolId:'12345678',termId:'custom_missing1234',session:verifiedSession,readDocument:readServer}),/not found/i);
+await assert.rejects(()=>resolveSchoolExamTerm({schoolId:'12345678',termId:'custom_missing12345',session:verifiedSession,readDocument:readServer}),/not found/i);
 await assert.rejects(()=>resolveSchoolExamTerm({schoolId:'87654321',termId:customId,session:verifiedSession,readDocument:readServer}),/Verified school session/i);
 await assert.rejects(()=>resolveSchoolExamTerm({schoolId:'12345678',termId:customId,session:{...verifiedSession,authorization:'client-claimed'},readDocument:readServer}),/Verified school session/i);
 await assert.rejects(()=>resolveSchoolExamTerm({schoolId:'12345678',termId:customId,session:verifiedSession,readDocument:async()=>({...customDoc,schoolId:'87654321'})}),/identity mismatch/i);
