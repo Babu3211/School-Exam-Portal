@@ -38,7 +38,7 @@ export async function saveTeacherMarksToMainLedger({db,api,auth,actor,schoolId,c
  const roster=await loadDraftRoster({db,api,actor,schoolId,classId});
  assertSession(auth,actor,schoolId,uid,check);
  if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in class roster');
- if(!sameDraftRoster({studentIds:manifest.ids,version:manifest.version,students:roster.students},roster))throw Error('Roster evidence changed; reload');
+ if(roster.version!==manifest.version||roster.studentIds.length!==manifest.ids.length||roster.studentIds.some((studentId,index)=>studentId!==[...manifest.ids].sort()[index]))throw Error('Roster evidence changed; reload');
  const expectedRevision=prior?.draft?.revision??0;
  const planned=prepareTeacherClassDraft({actor,...scope,settings:{...settings,settingsId:id},expectedStudentIds:roster.studentIds,drafts,expectedRevision});
  const result=await api.runTransaction(db,async tx=>{
