@@ -20,14 +20,9 @@ try{
   const printer=createIemisGradeSheetPrinter({school:{nameEnglish:'Synthetic Secondary School',nameNepali:'नमुना माध्यमिक विद्यालय',addressEnglish:'Municipality, Nepal',addressNepali:'नगरपालिका, नेपाल'},classNo,term,academicYear:'2083',students,subjects,draftsBySubject});
   const final=term==='final';
   const result=final?printer('s1'):combineTerminalGradeSheets(printer,['s1','s2'],term);
-  // The existing calculator intentionally has no secondary third-term GPA
-  // projection. Do not fabricate results or change that policy in a CSS test.
-  if(Number(classNo)>=6&&term==='3rd'){
-   assert.equal(printer('s1').ready,false,'Existing third-term GPA gate');
-   assert.equal(result.ready,false,'Unverified grade sheet must not print');
-   console.log('PASS preserved existing secondary third-term GPA gate: class '+classNo);
-   continue;
-  }
+  // Third Term uses the same verified IEMIS ledger calculator as First and
+  // Second Term. Exercise the real two-student print layout instead of a stale
+  // gate that contradicted the unit-tested calculator and term selector.
   assert.equal(result.ready,true,'Ready '+classNo+' '+term+': '+result.reason);
   await page.setContent(result.html);
   await page.emulateMedia({media:'print'});
