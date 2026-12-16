@@ -33,7 +33,7 @@ export function partitionSchoolExams(schoolId,docs,verifiedCustomTerms=[]){
    const validated=validateCustomExamTermDocument({id,data:d,schoolId});
    if(validated.label!==verified.label||validated.order!==verified.order||validated.active!==verified.active)
     throw Error('Custom exam term does not match verified term');
-   configured.push({...validated});continue;
+   configured.push({id:validated.id,schoolId:validated.schoolId,label:validated.label,normalizedLabel:validated.normalizedLabel,order:validated.order,active:validated.active,kind:validated.kind});continue;
   }
   const rawTerm=typeof d.term==='string'?d.term:null;
   const custom=rawTerm&&customTerms.get(rawTerm);
