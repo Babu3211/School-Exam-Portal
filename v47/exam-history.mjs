@@ -23,10 +23,9 @@ export function partitionSchoolExams(schoolId,docs){
  history.sort((a,b)=>b.year.localeCompare(a.year)||a.className.localeCompare(b.className,'en',{numeric:true})||a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
  return {configured,history};
 }
-
-// Only the three owner-selected school terms are creatable from this screen.
+// Every owner-selected school term is independently creatable once.
 export function availableSchoolExamTerms(configured){
  if(!Array.isArray(configured)||configured.some(r=>!EXAM_TERMS.includes(r?.id)))throw Error('Verified configured terms required');
  const existing=new Set(configured.map(r=>r.id));
- return ['1st','2nd','final'].filter(term=>!existing.has(term));
+ return ['1st','2nd','3rd','final'].filter(term=>!existing.has(term));
 }

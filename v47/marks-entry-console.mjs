@@ -4,7 +4,6 @@ import {marksInputSnapshot,guardMarksFilterChange} from './marks-workspace-leave
 import {mountV46GridWorkspace} from './v46-grid-workspace.mjs';
 import {listNebSubjectReferences,nebReferenceSettings,NEB_REFERENCE_URL} from './neb-upper-secondary-reference.mjs';
 import {orderV46SubjectRows} from './v46-subject-order.mjs';
-import {laterTermSettingsForm} from './later-term-settings-form.mjs';
 import {readElectiveSubjectRoster,electiveReviewNotice,selectSubjectDraftRoster,subjectDraftLoadedContext,refreshSubjectDraftRoster} from './elective-roster-display.mjs';
 import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
 import {parseSettingsComponents,primarySettingsFromAchievementCount} from './settings-component-parser.mjs';
@@ -158,7 +157,7 @@ $('fillPrimarySettings').onclick=()=>{
 function clearLegacyClass(){legacyClassPreview=null;$('legacyClassRows').replaceChildren();$('legacyClassStatus').textContent='';$('createLegacyClass').disabled=true;}
 function selectedLegacyRows(){return [...$('legacyClassRows').querySelectorAll('input:checked')].map(node=>legacyClassPreview?.find(r=>r.subjectId===node.value&&r.status==='Ready')).filter(Boolean)}
 function clearLegacySettingsEditor(){$('savedSettingsSummary').textContent='';if(legacySettingsLoaded||primaryShortcutLoaded)$('newSettingsComponents').value='';legacySettingsLoaded=false;primaryShortcutLoaded=false;$('legacySettingsStatus').textContent='';$('legacyTermCoverage').textContent='';}
-function clearSubjectSettingsEditor(){$('primaryAchievementCount').value='';clearLegacySettingsEditor();$('newSettingsComponents').value='';clearLegacyClass();$('laterTermSettingsNotice').textContent='';for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;$('settingsCreateResult').textContent='';}
+function clearSubjectSettingsEditor(){$('primaryAchievementCount').value='';clearLegacySettingsEditor();$('newSettingsComponents').value='';clearLegacyClass();$('laterTermSettingsNotice').textContent='';$('settingsCreateResult').textContent='';}
 let classMarkRoster=[],classMarkContext=null,classMarkSettings=null,rosterRequest=0,optionRequest=0,reviewPackage=null,classDraftRevision=null;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject for review');
 let savedFormSnapshot=null;
 const hasLocalMarkEdits=()=>!!classMarkContext&&savedFormSnapshot!==null&&marksInputSnapshot($('classMarkRows'))!==savedFormSnapshot;
@@ -168,10 +167,11 @@ const markFilterKeys={schoolClass:'classId',term:'term',subjectId:'subjectId'};
 const guardLocalMarkFilter=event=>{if(connection&&classMarkContext)guardMarksFilterChange({event,previous:classMarkContext[markFilterKeys[event.currentTarget.id]],canDiscard:canDiscardLocalMarks})};
 if(connection)for(const id of Object.keys(markFilterKeys))$(id).addEventListener('change',guardLocalMarkFilter,true);
 function clearSettingsAudit(){$('exportAllTermSettingsAudit').disabled=true;$('exportEntrySettingsAudit').disabled=true;$('auditEntrySettingsRows').replaceChildren();$('auditEntrySettingsStatus').textContent='';$('auditEntrySettings').disabled=true;}
-function reset(){disposeStandaloneGrid?.();disposeStandaloneGrid=null;setupSubjectMode=false;$('subjectScopeNotice').textContent='';$('prefillAdminLegacy').disabled=true;$('adminLegacyStatus').textContent='';clearSettingsAudit();clearSubjectSettingsEditor();$('loadLegacySettings').disabled=true;$('readSavedSettings').disabled=true;$('serverReviewMarks').disabled=true;$('serverPublicationStatus').textContent='';$('privateClassReview').disabled=true;$('privateClassReviewStatus').textContent='';$('saveClassDraft').disabled=true;$('classDraftStatus').textContent='';classDraftRevision=null;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject for review');$('importClassExcelFile').value='';$('importClassExcelFile').disabled=true;$('importClassExcel').disabled=true;$('downloadClassTemplateExcel').disabled=true;$('reviewFile').value='';$('reviewFile').disabled=true;$('verifyClassReview').disabled=true;$('reviewVerifyResult').textContent='';reviewPackage=null;$('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;$('createExamSettings').disabled=true;for(const option of $('additionalSettingsTerms').querySelectorAll('input')){option.checked=false;option.disabled=true;}$('settingsCreateResult').textContent='';$('iemisSchemaRows').replaceChildren();$('iemisSchemaStatus').textContent='';optionRequest++;rosterRequest++;classMarkRoster=[];classMarkContext=null;classMarkSettings=null;$('classMarkRows').replaceChildren();$('classMarkHeader').replaceChildren();$('classMarkCount').textContent='';$('saveClassMarks').disabled=true;$('inspectClassMarks').disabled=true;$('draftCheckResult').textContent='';$('loadClassMarks').disabled=true;epoch++;studentsLoaded=false;subjectsLoaded=false;loadedStudentClass=null;loadedSubjectClass=null;actor=null;schoolId=null;$('work').hidden=true;$('logout').disabled=true;$('save').disabled=true;$('studentId').replaceChildren();$('subjectId').replaceChildren();}
-function lock(value){busy=value;$('loadSetupSubjects').hidden=actor?.role!=='school_admin';$('loadSetupSubjects').disabled=value||actor?.role!=='school_admin';$('prefillAdminLegacy').disabled=value||actor?.role!=='school_admin'||!classMarkContext||classDraftRevision!==0||!/^(?:[1-9]|10)$/.test(classMarkContext.classId)||!['1st','2nd','3rd','final'].includes(classMarkContext.term);const auditDisabled=value||actor?.role!=='school_admin'||!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test($('schoolClass').value)||!['1st','2nd','3rd','final'].includes($('term').value);$('auditEntrySettings').disabled=auditDisabled;$('exportEntrySettingsAudit').disabled=auditDisabled;$('exportAllTermSettingsAudit').disabled=value||actor?.role!=='school_admin'||!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test($('schoolClass').value);$('serverReviewMarks').disabled=value||actor?.role!=='school_admin'||!classMarkContext||!!classMarkContext.loadedContext?.electiveStudentIds||!Number.isSafeInteger(classDraftRevision)||classDraftRevision<1;$('privateClassReview').disabled=value||actor?.role!=='school_admin'||!classMarkContext||!Number.isSafeInteger(classDraftRevision)||classDraftRevision<1;$('newSettingsComponents').disabled=value||actor?.role!=='school_admin';for(const option of $('additionalSettingsTerms').querySelectorAll('input')){option.disabled=value||actor?.role!=='school_admin'||option.value===$('term').value;if(option.value===$('term').value)option.checked=false;}$('saveClassDraft').disabled=value||!reviewPackage||classDraftRevision===null||actor?.role!=='school_admin';$('importClassExcelFile').disabled=value||!classMarkContext;$('importClassExcel').disabled=value||!classMarkContext||!$('importClassExcelFile').files?.length;$('downloadClassTemplateExcel').disabled=value||!classMarkContext||!classMarkRoster.length;$('downloadClassReview').disabled=value||!reviewPackage;$('downloadClassReviewExcel').disabled=value||!reviewPackage;$('reviewFile').disabled=value||!classMarkContext;$('verifyClassReview').disabled=value||!classMarkContext||!$('reviewFile').files?.length;$('createExamSettings').disabled=value||!actor||actor.role!=='school_admin'||!subjectsLoaded||loadedSubjectClass!==$('schoolClass').value||!$('subjectId').value;$('readSavedSettings').disabled=$('createExamSettings').disabled;$('previewLaterTermSettings').disabled=$('createExamSettings').disabled||!/^(?:[1-9]|10)$/.test($('schoolClass').value)||!['2nd','3rd','final'].includes($('term').value);syncSettingsEditor();$('loadLegacySettings').disabled=$('createExamSettings').disabled||!/^(?:[1-9]|10)$/.test($('schoolClass').value);$('previewLegacyClass').disabled=value||actor?.role!=='school_admin'||!/^(?:[1-9]|10)$/.test($('schoolClass').value);for(const input of $('legacyClassRows').querySelectorAll('input'))input.disabled=value;const n=selectedLegacyRows().length;$('createLegacyClass').disabled=value||actor?.role!=='school_admin'||n<1||n>5;for(const input of $('classMarkRows').querySelectorAll('input'))input.disabled=value||(input.matches('input[data-field]')&&input.closest('tr')?.querySelector('input[data-absent]')?.checked===true);$('loadClassMarks').disabled=value||!actor||actor.role!=='school_admin';$('saveClassMarks').disabled=true;$('inspectClassMarks').disabled=value||!actor||!classMarkContext;for(const id of ['login','logout','loadStudents','loadSubjects','save','schoolClass','term','subjectId','studentId','theory','practical'])$(id).disabled=value||(['loadStudents','loadSubjects','save'].includes(id)&&!actor)||(['theory','practical'].includes(id)&&actor?.role!=='school_admin');if(!value){$('login').disabled=!auth;$('logout').disabled=!actor;$('save').disabled=true;}}
+function reset(){disposeStandaloneGrid?.();disposeStandaloneGrid=null;setupSubjectMode=false;$('subjectScopeNotice').textContent='';$('prefillAdminLegacy').disabled=true;$('adminLegacyStatus').textContent='';clearSettingsAudit();clearSubjectSettingsEditor();$('loadLegacySettings').disabled=true;$('readSavedSettings').disabled=true;$('serverReviewMarks').disabled=true;$('serverPublicationStatus').textContent='';$('privateClassReview').disabled=true;$('privateClassReviewStatus').textContent='';$('saveClassDraft').disabled=true;$('classDraftStatus').textContent='';classDraftRevision=null;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject for review');$('importClassExcelFile').value='';$('importClassExcelFile').disabled=true;$('importClassExcel').disabled=true;$('downloadClassTemplateExcel').disabled=true;$('reviewFile').value='';$('reviewFile').disabled=true;$('verifyClassReview').disabled=true;$('reviewVerifyResult').textContent='';reviewPackage=null;$('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;$('createExamSettings').disabled=true;$('settingsCreateResult').textContent='';$('iemisSchemaRows').replaceChildren();$('iemisSchemaStatus').textContent='';optionRequest++;rosterRequest++;classMarkRoster=[];classMarkContext=null;classMarkSettings=null;$('classMarkRows').replaceChildren();$('classMarkHeader').replaceChildren();$('classMarkCount').textContent='';$('saveClassMarks').disabled=true;$('inspectClassMarks').disabled=true;$('draftCheckResult').textContent='';$('loadClassMarks').disabled=true;epoch++;studentsLoaded=false;subjectsLoaded=false;loadedStudentClass=null;loadedSubjectClass=null;actor=null;schoolId=null;$('work').hidden=true;$('logout').disabled=true;$('save').disabled=true;$('studentId').replaceChildren();$('subjectId').replaceChildren();}
+function lock(value){busy=value;$('loadSetupSubjects').hidden=actor?.role!=='school_admin';$('loadSetupSubjects').disabled=value||actor?.role!=='school_admin';$('prefillAdminLegacy').disabled=value||actor?.role!=='school_admin'||!classMarkContext||classDraftRevision!==0||!/^(?:[1-9]|10)$/.test(classMarkContext.classId)||!['1st','2nd','3rd','final'].includes(classMarkContext.term);const auditDisabled=value||actor?.role!=='school_admin'||!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test($('schoolClass').value)||!['1st','2nd','3rd','final'].includes($('term').value);$('auditEntrySettings').disabled=auditDisabled;$('exportEntrySettingsAudit').disabled=auditDisabled;$('exportAllTermSettingsAudit').disabled=value||actor?.role!=='school_admin'||!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test($('schoolClass').value);$('serverReviewMarks').disabled=value||actor?.role!=='school_admin'||!classMarkContext||!!classMarkContext.loadedContext?.electiveStudentIds||!Number.isSafeInteger(classDraftRevision)||classDraftRevision<1;$('privateClassReview').disabled=value||actor?.role!=='school_admin'||!classMarkContext||!Number.isSafeInteger(classDraftRevision)||classDraftRevision<1;$('newSettingsComponents').disabled=value||actor?.role!=='school_admin';$('saveClassDraft').disabled=value||!reviewPackage||classDraftRevision===null||actor?.role!=='school_admin';$('importClassExcelFile').disabled=value||!classMarkContext;$('importClassExcel').disabled=value||!classMarkContext||!$('importClassExcelFile').files?.length;$('downloadClassTemplateExcel').disabled=value||!classMarkContext||!classMarkRoster.length;$('downloadClassReview').disabled=value||!reviewPackage;$('downloadClassReviewExcel').disabled=value||!reviewPackage;$('reviewFile').disabled=value||!classMarkContext;$('verifyClassReview').disabled=value||!classMarkContext||!$('reviewFile').files?.length;$('createExamSettings').disabled=value||!actor||actor.role!=='school_admin'||!subjectsLoaded||loadedSubjectClass!==$('schoolClass').value||!$('subjectId').value;$('readSavedSettings').disabled=$('createExamSettings').disabled;$('previewLaterTermSettings').disabled=$('createExamSettings').disabled||!/^(?:[1-9]|10)$/.test($('schoolClass').value)||!['2nd','3rd','final'].includes($('term').value);syncSettingsEditor();$('loadLegacySettings').disabled=$('createExamSettings').disabled||$('term').value!=='1st'||!/^(?:[1-9]|10)$/.test($('schoolClass').value);$('previewLegacyClass').disabled=value||actor?.role!=='school_admin'||['2nd','3rd','final'].includes($('term').value)||!/^(?:[1-9]|10)$/.test($('schoolClass').value);for(const input of $('legacyClassRows').querySelectorAll('input'))input.disabled=value;const n=selectedLegacyRows().length;$('createLegacyClass').disabled=value||actor?.role!=='school_admin'||n<1||n>5;for(const input of $('classMarkRows').querySelectorAll('input'))input.disabled=value||(input.matches('input[data-field]')&&input.closest('tr')?.querySelector('input[data-absent]')?.checked===true);$('loadClassMarks').disabled=value||!actor||actor.role!=='school_admin';$('saveClassMarks').disabled=true;$('inspectClassMarks').disabled=value||!actor||!classMarkContext;for(const id of ['login','logout','loadStudents','loadSubjects','save','schoolClass','term','subjectId','studentId','theory','practical'])$(id).disabled=value||(['loadStudents','loadSubjects','save'].includes(id)&&!actor)||(['theory','practical'].includes(id)&&actor?.role!=='school_admin');if(!value){$('login').disabled=!auth;$('logout').disabled=!actor;$('save').disabled=true;}}
 $('connect').onclick=async()=>{if(!active()||connecting||auth)return;connecting=true;try{const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){reset();status('प्रयोगकर्ता सत्र परिवर्तन भयो। अंक समीक्षा फेरि सुरु गर्न लगइन गर्नुहोस्।')}});$('connect').disabled=true;$('login').disabled=false;if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()})}status('V47 मा जडान भयो।')}catch(e){status('जडान असफल: '+neError(e))}finally{connecting=false}};
-$('login').onclick=async()=>{if(!active()||busy||!auth)return;reset();const attempt=epoch;const loginAuth=auth;lock(true);try{const id=validateSchoolId($('schoolId').value.trim());if(connection&&id!==requestedSchool)throw Error('Dashboard school changed');const freshSignIn=!auth.currentUser;if(connection&&freshSignIn)throw Error('Dashboard login required');const credential=freshSignIn?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};$('password').value='';if(!freshSignIn&&!await enforceSchoolIdle(auth,authSdk))throw Error('School session expired');if(!active()||attempt!==epoch){if(!connection&&freshSignIn&&loginAuth.currentUser?.uid===credential.user.uid)await authSdk.signOut(loginAuth);return}const uid=credential.user.uid;const session=await verifySchoolSession({schoolId:id,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});if(!active()||attempt!==epoch){if(!connection&&freshSignIn&&loginAuth.currentUser?.uid===uid)await authSdk.signOut(loginAuth);return}if(loginAuth.currentUser?.uid!==uid||(expectedRole&&session.role!==expectedRole))throw new Error('School session changed');const school=await api.getDocFromServer(api.doc(db,'schools',id));if(!active()||attempt!==epoch){if(!connection&&freshSignIn&&loginAuth.currentUser?.uid===uid)await authSdk.signOut(loginAuth);return}if(loginAuth.currentUser?.uid!==uid||!school.exists()||school.data().active!==true)throw new Error('School inactive');actor={role:session.role,active:true,schoolId:id,uid};if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>active()&&actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}schoolId=id;$('heading').textContent='Raw mark — '+String(school.data().name??id);$('work').hidden=false;
+$('login').onclick=async()=>{if(!active()||busy||!auth)return;reset();const attempt=epoch;const loginAuth=auth;lock(true);try{const id=validateSchoolId($('schoolId').value.trim());if(connection&&id!==requestedSchool)throw Error('Dashboard school changed');const freshSignIn=!auth.currentUser;if(connection&&freshSignIn)throw Error('Dashboard login required');const credential=freshSignIn?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};$('password').value='';if(!freshSignIn&&!await enforceSchoolIdle(auth,authSdk))throw Error('School session expired');if(!active()||attempt!==epoch){if(!connection&&freshSignIn&&loginAuth.currentUser?.uid===credential.user.uid)await authSdk.signOut(loginAuth);return}const uid=credential.user.uid;const session=await verifySchoolSession({schoolId:id,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});if(!active()||attempt!==epoch){if(!connection&&freshSignIn&&loginAuth.currentUser?.uid===uid)await authSdk.signOut(loginAuth);return}if(loginAuth.currentUser?.uid!==uid||(expectedRole&&session.role!==expectedRole))throw new Error('School session changed');const school=await api.getDocFromServer(api.doc(db,'schools',id));if(!active()||attempt!==epoch){if(!connection&&freshSignIn&&loginAuth.currentUser?.uid===uid)await authSdk.signOut(loginAuth);return}if(loginAuth.currentUser?.uid!==uid||!school.exists()||school.data().active!==true)throw new Error('School inactive');actor={role:session.role,active:true,schoolId:id,uid};if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>active()&&actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}schoolId=id;
+ $('heading').textContent='Raw mark — '+String(school.data().name??id);$('work').hidden=false;
  const readOnly=session.role!=='school_admin';
  $('readOnlyNotice').hidden=!readOnly;$('readOnlyNav').hidden=!readOnly;
  $('settingsCreateArea').hidden=readOnly;$('classSaveArea').hidden=readOnly;
@@ -252,6 +252,7 @@ $('readSavedSettings').onclick=async()=>{
  finally{if(epoch===attempt&&optionRequest===request)lock(false)}
 };
 $('loadLegacySettings').onclick=async()=>{
+  if($('term').value!=='1st')return;
  if(busy||actor?.role!=='school_admin'||!subjectsLoaded||loadedSubjectClass!==$('schoolClass').value||!$('subjectId').value)return;
  const member=actor,attempt=epoch,request=optionRequest,selectedSchoolId=schoolId,classId=$('schoolClass').value,subjectId=$('subjectId').value,examId=$('term').value;
  const group=Number(classId)<=3?'1-3':Number(classId)<=5?'4-5':Number(classId)<=8?'6-8':'9-10';
@@ -281,50 +282,32 @@ $('loadLegacySettings').onclick=async()=>{
   $('newSettingsComponents').value=result.settings.components.map(c=>[c.key,c.name,c.fullMarks].join(',')).join('\n');
   legacySettingsLoaded=true;
   $('legacyTermCoverage').textContent='Existing: '+(coverage.filter(x=>x.exists).map(x=>x.term).join(', ')||'—')+' | Missing: '+(coverage.filter(x=>!x.exists).map(x=>x.term).join(', ')||'—');
-  for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;
+
   $('legacySettingsStatus').textContent='मूल विषय: '+result.sourceSubject+' ('+result.sourceScope+')। पुराना सुरक्षित शीर्षक र पूर्णाङ्क मात्र भरिए। Term र पूर्णाङ्क जाँचेर Create गर्नुहोस्। Final को छुट्टै Theory पूर्णाङ्क स्वतः थपिएको छैन।';
  }catch(e){if(epoch===attempt&&optionRequest===request)$('legacySettingsStatus').textContent='पुरानो Settings लोड भएन। विषय, कक्षा र पूर्णाङ्क जाँच्नुहोस्। '+neError(e)}
  finally{if(epoch===attempt)lock(false)}
 };
-$('previewLaterTermSettings').onclick=async()=>{
+$('previewLaterTermSettings').onclick=()=>{
  if(busy||actor?.role!=='school_admin'||$('previewLaterTermSettings').disabled)return;
- const member=actor,attempt=epoch,request=optionRequest,selectedSchoolId=schoolId,classId=$('schoolClass').value,subjectId=$('subjectId').value,examId=$('term').value;
- const check=()=>{if(epoch!==attempt||optionRequest!==request||actor!==member||auth?.currentUser?.uid!==member.uid||schoolId!==selectedSchoolId||classId!==$('schoolClass').value||subjectId!==$('subjectId').value||examId!==$('term').value)throw Error('Session or selection changed')};
- const verify=async()=>{check();const session=await verifySchoolSession({schoolId:selectedSchoolId,uid:member.uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null}});check();if(session.role!=='school_admin')throw Error('School Admin required')};
- const notice=$('laterTermSettingsNotice');lock(true);
- try{
-  if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');
-  await verify();
-  const [sub,first,target]=await Promise.all([
-   api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'subjects',subjectId)),
-   api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',classId+'_'+subjectId+'_1st')),
-   api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',classId+'_'+subjectId+'_'+examId))
-  ]);check();
-  if(!sub.exists()||!first.exists()||target.exists())throw Error('First Term Settings missing or target already exists');
-  const preview=laterTermSettingsForm({schoolId:selectedSchoolId,classId,subject:{...sub.data(),id:subjectId},first:first.data(),examId});
-  await verify();check();
-  if(!window.confirm('पहिलो Term का सुरक्षित शीर्षक र पूर्णाङ्कबाट '+examId+' को सम्पादनयोग्य नमुना बनाउने? कुनै Settings वा अङ्क सुरक्षित हुँदैन।'))return;
-  clearLegacySettingsEditor();
-  $('newSettingsComponents').value=preview.settings.components.map(c=>[c.key,c.name,c.fullMarks].join(',')).join('\n');
-  for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;
-  syncSettingsEditor();
-  notice.textContent='नमुना फाराममा भरियो। प्रत्येक पूर्णाङ्क र शीर्षक विद्यालयको वास्तविक Settings अनुसार जाँच वा सम्पादन गर्नुहोस्। '+(preview.theorySuggested?'Final Theory को पूर्णाङ्क V46 सन्दर्भबाट सुझाव मात्र हो। ':'')+'Create नगरेसम्म केही सुरक्षित हुँदैन।';
- }catch(e){if(epoch===attempt&&optionRequest===request)notice.textContent='नमुना तयार भएन। मूल Settings जाँच्नुहोस् वा आफैँ शीर्षक र पूर्णाङ्क राख्नुहोस्। '+neError(e)}
- finally{if(epoch===attempt)lock(false)}
+ const examId=$('term').value;
+ if(!['2nd','3rd','final'].includes(examId))return;
+ clearLegacySettingsEditor();
+ $('newSettingsComponents').value='';
+ syncSettingsEditor();
+ $('laterTermSettingsNotice').textContent=examId+' का आफ्नै स्वतन्त्र Subject Assessment Settings बनाउनुहोस्। First Term बाट कुनै शीर्षक वा पूर्णाङ्क प्रतिलिपि हुँदैन। Add Component प्रयोग गरी आवश्यक शीर्षक र पूर्णाङ्क आफैँ राख्नुहोस्; Create अघि सबै जाँच गर्नुहोस्।';
 };
 $('createExamSettings').onclick=async()=>{
  if(busy||actor?.role!=='school_admin'||!subjectsLoaded||loadedSubjectClass!==$('schoolClass').value||!$('subjectId').value)return;
  const attempt=epoch,uid=actor.uid,selectedSchoolId=schoolId,classId=$('schoolClass').value,subjectId=$('subjectId').value,examId=$('term').value;
  const output=$('settingsCreateResult');output.textContent='';
- let settings,additionalTerms;
+ let settings;
  try{
   const components=parseSettingsComponents($('newSettingsComponents').value);
   settings=prepareNewSubjectExamSettings({schoolId:selectedSchoolId,classId,subjectId,examId,components});
-  additionalTerms=[...$('additionalSettingsTerms').querySelectorAll('input:checked')].map(option=>option.value).filter(term=>term!==examId);
-  for(const term of additionalTerms)prepareNewSubjectExamSettings({...settings,examId:term});
+
   const summary=settings.components.map(c=>c.name+' / '+c.fullMarks).join('\n');
   const subjectLabel=$('subjectId').selectedOptions[0]?.textContent||subjectId;
-  if(!confirmSaveReview('विद्यालय '+selectedSchoolId+' / कक्षा '+classId+' / विषय '+subjectLabel+' / Term '+[examId,...additionalTerms].join(', ')+' मा एउटै Settings सिर्जना गर्ने?\n'+summary+'\nपहिल्यै कुनै Settings छ भने सबै काम रोकिन्छ।'))return;
+  if(!confirmSaveReview('विद्यालय '+selectedSchoolId+' / कक्षा '+classId+' / विषय '+subjectLabel+' / Term '+examId+' का लागि स्वतन्त्र Settings सिर्जना गर्ने?\n'+summary+'\nयो Term को Settings मात्र सिर्जना हुन्छ।'))return;
  }catch(error){output.textContent='सेटिङ अमान्य: '+neError(error);return}
  lock(true);
  try{
@@ -336,13 +319,14 @@ $('createExamSettings').onclick=async()=>{
   const selectedSubject=await api.getDoc(api.doc(db,'schools',selectedSchoolId,'subjects',subjectId));
   await revalidate();
   if(!selectedSubject.exists()||selectedSubject.data().schoolId!==selectedSchoolId||selectedSubject.data().class!==classId||selectedSubject.data().active!==true)throw new Error('Selected subject is no longer active in this class');
-  const result=additionalTerms.length?await createNewSubjectExamSettings({db,api,actor,settings,additionalTerms}):await createNewSubjectExamSettings({db,api,actor,settings});
-  if(attempt===epoch){clearSettingsAudit();invalidateClassMarks();clearLegacyClass();$('legacyTermCoverage').textContent='';for(const option of $('additionalSettingsTerms').querySelectorAll('input'))option.checked=false;output.textContent='Settings created. '+result.createdCount+' Term का सेटिङ सिर्जना भए। कक्षाको अङ्क पुनः लोड गर्नुहोस्।';window.alert('Saved successfully.');}
+  const result=await createNewSubjectExamSettings({db,api,actor,settings});
+  if(attempt===epoch){clearSettingsAudit();invalidateClassMarks();clearLegacyClass();$('legacyTermCoverage').textContent='';output.textContent='Settings created for '+examId+' only. अर्को Term का लागि छुट्टै Settings सिर्जना गर्नुहोस्। कक्षाको अङ्क पुनः लोड गर्नुहोस्।';window.alert('Saved successfully.');}
  }catch(error){if(attempt===epoch)output.textContent='सेटिङ सिर्जना भएन: '+neError(error)}
  finally{if(attempt===epoch)lock(false)}
 };
 
 async function readLegacyClassPreview(){
+  if(['2nd','3rd','final'].includes($('term').value))throw new Error('Second, Third र Final Term का Settings स्वतन्त्र रूपमा राख्नुहोस्। First Term को पुरानो Settings समीक्षा यहाँ प्रयोग हुँदैन।');
  const member=actor,attempt=epoch,request=optionRequest,selectedSchoolId=schoolId,classId=$('schoolClass').value,examId=$('term').value;
  const check=()=>{if(!member||member.role!=='school_admin'||epoch!==attempt||optionRequest!==request||actor!==member||auth?.currentUser?.uid!==member.uid||schoolId!==selectedSchoolId||classId!==$('schoolClass').value||examId!==$('term').value)throw Error('Session or selection changed')};
  const verify=async()=>{check();const session=await verifySchoolSession({schoolId:selectedSchoolId,uid:member.uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null}});check();if(session.role!=='school_admin')throw Error('School Admin required')};
@@ -360,28 +344,12 @@ async function readLegacyClassPreview(){
   return snap.docs.map(d=>{const fields=d.data();if(fields.schoolId!==selectedSchoolId||d.ref?.path!==undefined&&d.ref.path!=='schools/'+selectedSchoolId+'/mark_settings/'+d.id)throw Error('Foreign settings record');return {id:d.id,fields}});
  };
  const records=unpack(legacy),existing=unpack(canonical);
- const later=['2nd','3rd','final'].includes(examId);
- const firstRecords=later?unpack(await api.getDocsFromServer(api.query(collection,api.where('classId','==',classId),api.where('examId','==','1st'),api.limit(201)))):[];
  check();
  const rows=[];
  for(const subject of subjects.filter(x=>x.active===true)){
   check();const row={subjectId:subject.id,subject:subject.name,status:'Review required',source:'',settings:null};
   if(existing.some(r=>r.fields.subjectId===subject.id||r.id===classId+'_'+subject.id+'_'+examId)){row.status='Existing — protected';rows.push(row);continue}
   let candidate;
-  if(later){
-   try{
-    const matches=firstRecords.filter(r=>r.fields.subjectId===subject.id||r.id===classId+'_'+subject.id+'_1st');
-    if(matches.length!==1||matches[0].id!==classId+'_'+subject.id+'_1st')throw Error('Missing or ambiguous First Term Settings');
-    const first=matches[0];
-    const preview=laterTermSettingsForm({schoolId:selectedSchoolId,classId,subject:{...subject,schoolId:selectedSchoolId,class:classId},first:first.fields,examId});
-    const target=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',preview.settings.id));check();
-    if(target.exists()){row.status='Existing — protected';rows.push(row);continue}
-    rows.push({...row,status:'Ready',source:'Saved First Term — review '+examId+(preview.theorySuggested?' (Final Theory reference suggestion; confirm full marks)':''),sourceId:first.id,sourceIds:[first.id],settings:preview.settings});
-   }catch(error){
-    check();row.source='पहिलो Term को Settings वा ढाँचा मिलेन। विषयगत फाराममा आफैँ जाँचेर पूर्णाङ्क राख्नुहोस्।';rows.push(row);
-   }
-   continue;
-  }
   const input={schoolId:selectedSchoolId,classId,subjectId:subject.id,examId,subjects,records};
   try{candidate=prepareReviewableLegacySettingsEditor(input)}catch(error){
    const detail=explainLegacySettingsReview(input,error);
@@ -390,7 +358,7 @@ async function readLegacyClassPreview(){
   }
   const snap=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',candidate.settings.id));check();
   if(snap.exists()){row.status='Existing — protected';rows.push(row);continue}
-  rows.push({...row,status:'Ready',source:candidate.sourceSubject+' ('+candidate.sourceScope+(candidate.equivalentSources?' — समान प्रमाणित स्रोत, Admin समीक्षा आवश्यक':'')+')',sourceId:candidate.sourceId,sourceIds:candidate.sourceIds??[candidate.sourceId],settings:candidate.settings});
+  rows.push({...row,status:'Ready',source:'V46 सामान्य Settings बाट '+examId+' का लागि स्वतन्त्र समीक्षा — '+candidate.sourceSubject+' ('+candidate.sourceScope+(candidate.equivalentSources?' — समान प्रमाणित स्रोत, Admin समीक्षा आवश्यक':'')+')',sourceId:candidate.sourceId,sourceIds:candidate.sourceIds??[candidate.sourceId],settings:candidate.settings});
  }
  await verify();check();return rows;
 }

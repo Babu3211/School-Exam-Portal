@@ -5,6 +5,7 @@ const settings=prepareNewSubjectExamSettings({schoolId:'12345',classId:'9',subje
 assert.equal(settings.id,'9_computer_final');
 for(const term of ['weekly','monthly','1st','2nd','3rd','final'])assert.equal(prepareNewSubjectExamSettings({...settings,examId:term}).examId,term);
 assert.equal(settings.components[0].fullMarks,63);
+
 assert.throws(()=>prepareNewSubjectExamSettings({...settings,components:[]}),/1–6/);
 assert.throws(()=>prepareNewSubjectExamSettings({...settings,components:Array.from({length:7},(_,i)=>({key:'c'+i,name:'Component '+i,fullMarks:10}))}),/1–6/);
 assert.throws(()=>prepareNewSubjectExamSettings({...settings,subjectId:'a'.repeat(128)}),/128 characters/);
@@ -50,25 +51,8 @@ await assert.rejects(()=>createNewSubjectExamSettings({db:{},api,actor:{...actor
 assert.equal(writes,1);
 console.log('V47 create-once subject examination settings contract tests passed (emulator still required)');
 
-// Multi-term creation is atomic: all reads before any set, no overwrites.
-{
- const seen=new Map(),written=[];let reads=0;
- const subject='schools/12345/subjects/computer';
- const multiApi={doc:(_db,...parts)=>parts.join('/'),runTransaction:async(_db,callback)=>{
-  const pending=[];await callback({get:async ref=>{assert.equal(pending.length,0,'All reads must precede writes');reads++;return ref===subject?{exists:()=>true,data:()=>({schoolId:'12345',class:'9',active:true})}:{exists:()=>seen.has(ref)}},set:(ref,data)=>pending.push([ref,data])});
-  for(const [ref,data] of pending){seen.set(ref,data);written.push(ref)}
- }};
- const created=await createNewSubjectExamSettings({db:{},api:multiApi,actor,settings,additionalTerms:['1st','2nd']});
- assert.equal(created.createdCount,3);assert.equal(reads,4);assert.equal(written.length,3);
- assert.deepEqual([...seen.values()].map(x=>x.examId),['final','1st','2nd']);
- assert.ok([...seen.values()].every(x=>JSON.stringify(x.components)===JSON.stringify(settings.components)));
- const third=prepareNewSubjectExamSettings({...settings,examId:'3rd'});
- await assert.rejects(createNewSubjectExamSettings({db:{},api:multiApi,actor,settings:third,additionalTerms:['weekly','1st']}),/already exist/);
- assert.equal(written.length,3);assert.equal(seen.has('schools/12345/mark_settings/9_computer_3rd'),false);
- await assert.rejects(createNewSubjectExamSettings({db:{},api:multiApi,actor,settings:third,additionalTerms:['3rd']}),/distinct/);
- await assert.rejects(createNewSubjectExamSettings({db:{},api:multiApi,actor:{...actor,role:'teacher'},settings:third,additionalTerms:['weekly']}),/School Admin/);
- assert.equal(written.length,3);
-}
+// A caller cannot expand one term's Settings into other terms.
+await assert.rejects(()=>createNewSubjectExamSettings({db:{},api,actor,settings,additionalTerms:['1st','2nd']}),/independently/);
 
 {
  const other=prepareNewSubjectExamSettings({...settings,subjectId:'math',components:[{key:'project',name:'Project',fullMarks:137.5}]});
@@ -89,36 +73,34 @@ console.log('V47 create-once subject examination settings contract tests passed 
 console.log('PASS selected class Settings batch: original maxima, one-term scope and atomic no-overwrite');
 
 {
- const {laterTermSettingsForm}=await import('./later-term-settings-form.mjs');
- const subject={id:'computer',schoolId:'12345',class:'9',active:true,name:'Optional II Computer Science'};
- const first=prepareNewSubjectExamSettings({schoolId:'12345',classId:'9',subjectId:'computer',examId:'1st',components:[{key:'p',name:'Participation',fullMarks:7},{key:'q',name:'Practical/Project',fullMarks:43},{key:'r',name:'First Term Examination',fullMarks:17}]});
- const input={schoolId:'12345',classId:'9',subject,first};
- const second=laterTermSettingsForm({...input,examId:'2nd'});
- assert.deepEqual(second.settings.components.map(c=>c.fullMarks),[7,43,17]);
- assert.equal(second.settings.components[2].name,'Second Term Examination');
- const final=laterTermSettingsForm({...input,examId:'final'});
- assert.deepEqual(final.settings.components.map(c=>c.fullMarks),[7,43,17,50]);
- assert.equal(final.theorySuggested,true);assert.equal(final.writeAuthorized,false);
- assert.equal(first.components[2].name,'First Term Examination');
- assert.throws(()=>laterTermSettingsForm({...input,examId:'final',first:{...first,schoolId:'99999'}}));
- assert.throws(()=>laterTermSettingsForm({...input,examId:'final',first:{...first,components:[{key:'x',name:'Custom',fullMarks:40}]}}),/manual review/);
- const primary=prepareNewSubjectExamSettings({schoolId:'12345',classId:'4',subjectId:'math',examId:'1st',components:[{key:'count',name:'No. of Learning Achievement',fullMarks:37},{key:'obtained',name:'Obtained Learning Achievement',fullMarks:148}]});
- const p=laterTermSettingsForm({schoolId:'12345',classId:'4',subject:{id:'math',schoolId:'12345',class:'4',active:true,name:'Math'},first:primary,examId:'final'});
- assert.deepEqual(p.settings.components,primary.components);assert.equal(p.theorySuggested,false);
- console.log('PASS later-term editable preview, arbitrary saved maxima, explicit annual reference, primary count, foreign/custom rejection; no writes');
+ const independentTerms=['2nd','3rd','final'].map((examId,index)=>prepareNewSubjectExamSettings({
+  schoolId:'12345',classId:'9',subjectId:'computer',examId,
+  components:[
+   {key:'participation',name:'Participation '+examId,fullMarks:5+index},
+   {key:'project',name:'Project '+examId,fullMarks:25+index*10},
+   {key:'exam',name:'Examination '+examId,fullMarks:70-index*10}
+  ]
+ }));
+ assert.deepEqual(independentTerms.map(x=>x.examId),['2nd','3rd','final']);
+ assert.equal(new Set(independentTerms.map(x=>x.id)).size,3);
+ assert.notDeepEqual(independentTerms[0].components,independentTerms[1].components);
+ assert.notDeepEqual(independentTerms[1].components,independentTerms[2].components);
+ console.log('PASS each later term accepts independently defined components and full marks');
 }
 
 {
  const ui=readFileSync(new URL('./marks-entry-console.mjs',import.meta.url),'utf8');
  const review=ui.slice(ui.indexOf('async function readLegacyClassPreview'),ui.indexOf('function renderLegacyClassRows'));
- assert.match(review,/firstRecords=later\?/);
- assert.match(review,/matches\.length!==1/);
- assert.match(review,/laterTermSettingsForm\(/);
- assert.match(review,/Final Theory reference suggestion/);
- assert.match(review,/target\.exists\(\)/);
+ assert.doesNotMatch(review,/firstRecords|First Term Settings|laterTermSettingsForm/);
+ assert.match(review,/prepareReviewableLegacySettingsEditor\(input\)/);
+ const html=readFileSync(new URL('./marks-entry.html',import.meta.url),'utf8');
+ assert.match(html,/Set Independent Term Components/);
+ assert.doesNotMatch(html,/additionalSettingsTerms|Apply identical settings to additional terms/);
+ assert.doesNotMatch(ui,/additionalTerms|additionalSettingsTerms/);
+ assert.match(ui,/First Term बाट कुनै शीर्षक वा पूर्णाङ्क प्रतिलिपि हुँदैन/);
  const create=ui.slice(ui.indexOf("$('createLegacyClass').onclick"),ui.indexOf('function invalidateClassMarks'));
  assert.match(create,/const fresh=await readLegacyClassPreview\(\)/);
  assert.match(create,/JSON\.stringify\(now\.settings\)!==JSON\.stringify\(row\.settings\)/);
  assert.match(create,/rows\.length>5/);
- console.log('PASS class later-term review wiring: exact source, explicit Theory suggestion, fresh comparison and bounded create-only batch');
+ console.log('PASS independent later-term review: no First Term dependency, fresh comparison and bounded create-only batch');
 }

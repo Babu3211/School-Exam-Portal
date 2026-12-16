@@ -34,10 +34,11 @@ assert.match(helper,/transaction\.set\(ref,prepared\)/);
 assert.ok(helper.indexOf('transaction.get(ref)')<helper.indexOf('transaction.set(ref,prepared)'));
 console.log('V47 create-once exam settings UI and transactional no-overwrite guard wired; emulator verification still required');
 
-assert.match(html,/id="additionalSettingsTerms"/);
-assert.match(handler,/createNewSubjectExamSettings\(\{db,api,actor,settings,additionalTerms\}\)/);
-assert.match(helper,/for\(const target of targets\)\{const snapshot=await transaction\.get\(target\.ref\)/);
-assert.ok(helper.indexOf('await transaction.get(target.ref)')<helper.indexOf('transaction.set(ref,prepared)'));
+assert.doesNotMatch(html,/additionalSettingsTerms|Apply identical settings to additional terms/);
+assert.doesNotMatch(handler,/additionalTerms|additionalSettingsTerms/);
+assert.match(handler,/createNewSubjectExamSettings\(\{db,api,actor,settings\}\)/);
+assert.match(helper,/additionalTerms/);
+assert.match(helper,/Each examination term must be configured and saved independently/);
 
 // Assigning onchange twice silently overrides the earlier safety handler.
 assert.equal((js.match(/\$\('subjectId'\)\.onchange=/g)??[]).length,1);
@@ -84,7 +85,7 @@ assert.match(termChange,/clearSubjectSettingsEditor\(\);lock\(false\)/);
 const clearScope=js.slice(js.indexOf('function clearSubjectSettingsEditor()'),js.indexOf('let classMarkRoster='));
 assert.match(clearScope,/\$\('newSettingsComponents'\)\.value=''/);
 assert.match(clearScope,/\$\('laterTermSettingsNotice'\)\.textContent=''/);
-assert.match(clearScope,/option\.checked=false/);
+assert.doesNotMatch(html,/additionalSettingsTerms|additionalTerms/);
 assert.match(clearScope,/clearLegacyClass\(\)/);
 assert.match(clearScope,/\$\('settingsCreateResult'\)\.textContent=''/);
 console.log('PASS changing examination term clears manual and suggested settings, stale batch selections and notices');

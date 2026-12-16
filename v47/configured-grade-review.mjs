@@ -18,7 +18,7 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
  const sparse=subjects.some(s=>enrollment.get(s.id).length!==students.length);
  const names=new Set(),schemas=new Map(),records=[],summaries=new Map();
  const customSubjects=new Set();
- const annual=term==='final',termGpa=['1st','2nd'].includes(term);
+ const annual=term==='final',termGpa=['1st','2nd','3rd'].includes(term);
  // First and Second Term may use the 2083 credit display. Primary credits
  // use the validated achievement count × 4 below. Secondary component maxima
  // must match the reference for every subject before using its term credits.
