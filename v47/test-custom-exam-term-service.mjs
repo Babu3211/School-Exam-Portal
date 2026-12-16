@@ -102,6 +102,15 @@ const resolvedTerm={id:customId,schoolId,label:'Midterm Assessment',order:3,acti
 const gradeReview=prepareConfiguredGradeReview({schoolId,school:{nameEnglish:'Sample School'},classNo:'9',term:customId,resolvedTerm,students:[gradeStudent],subjects:[gradeSubject],bySubject:new Map([['math',{missing:false,components:gradeComponents,entries:gradeEntries}]])});
 assert.equal(gradeReview.customTerm,true);assert.equal(gradeReview.termLabel,'Midterm Assessment');
 assert.equal(gradeReview.summary.complete,true);assert.equal(gradeReview.previewOnly,true);
+assert.equal(gradeReview.summary.rows[0].gpa,3.6,'Custom-term GPA must use the configured percentage grade point and subject credit');
+assert.match(gradeReview.ledger.head,/GPA/);assert.match(gradeReview.ledger.body,/3\\.60/,'Custom-term GPA ledger must display the calculated value');
 const printed=gradeReview.printFor('s1');assert.equal(printed.ready,true);assert.match(printed.html,/Midterm Assessment/);
+const incompleteReview=prepareConfiguredGradeReview({schoolId,school:{nameEnglish:'Sample School'},classNo:'9',term:customId,resolvedTerm,students:[gradeStudent],subjects:[gradeSubject],bySubject:new Map([['math',{missing:true,components:gradeComponents,entries:[]}]])});
+assert.equal(incompleteReview.summary.complete,false);
+assert.equal(incompleteReview.summary.rows[0].gpa,null,'Missing subject marks must not produce a synthetic GPA');
+assert.match(incompleteReview.ledger.body,/Missing/);
+const absentReview=prepareConfiguredGradeReview({schoolId,school:{nameEnglish:'Sample School'},classNo:'9',term:customId,resolvedTerm,students:[gradeStudent],subjects:[gradeSubject],bySubject:new Map([['math',{missing:false,components:gradeComponents,entries:[{studentId:'s1',isAbsent:true,values:null,totalObtained:0}]}]])});
+assert.equal(absentReview.summary.rows[0].gpa,null,'An absent student must not receive a synthetic GPA');
+assert.equal(absentReview.printFor('s1').ready,false);
 assert.throws(()=>prepareConfiguredGradeReview({schoolId,school:{nameEnglish:'Sample School'},classNo:'9',term:customId,students:[gradeStudent],subjects:[gradeSubject],bySubject:new Map()}),/verified exam term/);
-console.log('PASS custom term configured grade ledger and Grade Sheet preview use resolved label without official publication');
+console.log('PASS custom term grade ledger, weighted GPA, Missing/Absent handling and Grade Sheet preview remain read-only');
