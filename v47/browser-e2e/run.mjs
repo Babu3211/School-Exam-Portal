@@ -1425,12 +1425,11 @@ try{
      assert.equal(await page.locator('#legacyTermCoverage').textContent(),'Existing: final | Missing: weekly, monthly, 1st, 2nd, 3rd');
      assert.equal((await db.doc(customSettingsPath).get()).exists,false);
      assert.deepEqual((await db.doc(settingPath).get()).data(),settingBefore);
-     await page.locator('#additionalSettingsTerms input[value="monthly"]').check();
+     assert.equal(await page.locator('#additionalSettingsTerms').count(),0);
      await page.locator('#subjectId').selectOption('browser_settings_english');
      assert.equal(await page.locator('#newSettingsComponents').inputValue(),'');
      assert.equal(await page.locator('#legacySettingsStatus').textContent(),'');
      assert.equal(await page.locator('#legacyTermCoverage').textContent(),'');
-     assert.equal(await page.locator('#additionalSettingsTerms input:checked').count(),0);
      await page.locator('#loadLegacySettings').click();
      await wait(page,()=>document.getElementById('legacySettingsStatus').textContent.includes('पुरानो Settings लोड भएन'));
      assert.equal(await page.locator('#newSettingsComponents').inputValue(),'');
