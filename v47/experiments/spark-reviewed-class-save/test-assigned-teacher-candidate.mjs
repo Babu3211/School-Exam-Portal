@@ -5,7 +5,7 @@ import {teacherInternalCandidateRules} from '../../diagnostics/teacher-internal-
 import {saveTeacherMarksToMainLedger} from '../../teacher-direct-main-ledger-save.mjs';
 import {readReviewedClass,saveReviewedClass} from '../../spark-reviewed-class-save.mjs';
 import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';
-// Verify the first-save transaction rechecks the same server-confirmed school and roster snapshot.
+// Verify the first-save transaction rechecks the same server-confirmed school and roster snapshot before writing.
 // The unassigned Teacher must not read another Teacher's class record.
 const projectId='demo-v47-teacher-internal',schoolId='300160003',classId='1',subjectId='nepali',examId='1st',id='1_nepali_1st';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Local emulator required');
