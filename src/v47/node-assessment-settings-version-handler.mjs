@@ -52,13 +52,17 @@ export function createV47AssessmentSettingsVersionHandler({auth,firestore,editEn
      if(!currentSnap.exists||currentSnap.data()?.versionId!==prior.versionId||currentSnap.data()?.version!==currentVersion||currentSnap.data()?.settingsId!==id)
       throw Error('Current immutable Settings version is missing');
      currentComponents=currentSnap.data().components;
-    }
+    }else{seedLegacyVersion=true;}
     if(body.expectedVersion!==currentVersion)throw Error('Settings changed in another session; reload version history');
     const nextVersion=currentVersion+1,previousVersionId=assessmentSettingsVersionId(id,currentVersion);
+    if(seedLegacyVersion){
+     const first=legacyAssessmentSettingsVersion(legacy);
+     const firstRef=firestore.doc('schools/'+schoolId+'/mark_settings/'+id+'/versions/'+first.versionId);
+     tx.create(firstRef,{...first,createdAt:new Date()});
+    }
     const next=prepareAssessmentSettingsVersion({settings:legacy,components:body.components,version:nextVersion,createdBy:uid,createdAt:new Date(),previousVersionId});
     const versionRef=firestore.doc('schools/'+schoolId+'/mark_settings/'+id+'/versions/'+next.versionId);
-    const versionData=Object.fromEntries(Object.entries(next).filter(([k])=>k!=='createdAt'));
-    versionData.createdAt=firestore.constructor?.FieldValue?.serverTimestamp?.()??new Date();
+    const versionData={...next,createdAt:new Date()};
     const nextHead={format:'smss-v47-assessment-settings-head-v1',settingsId:id,schoolId,classId,subjectId,examId,activeVersion:nextVersion,versionId:next.versionId,updatedBy:uid};
     tx.create(versionRef,versionData);
     tx.set(head,nextHead);
