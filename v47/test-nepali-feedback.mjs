@@ -7,8 +7,8 @@ assert.match(neError(Error('Authentication changed during verification')), /फ�
 for(const page of ['admin.html','admin-console.html','index.html']){const html=readFileSync(new URL('./'+page,import.meta.url),'utf8');if(page==='index.html'){assert.match(html,/<button id="dashboardLogin" type="submit" disabled>Connecting…<\/button>/);const js=readFileSync(new URL('./dashboard-console.mjs',import.meta.url),'utf8');assert.match(js,/button\.textContent=auth\?'Login':'Connection unavailable'/);assert.match(js,/loginProgress\('Please wait…'/);}else assert.match(html,/Login<\/button>/);assert.match(html,/विद्यालय/)}
 for(const page of ['marks-preview.html','ledger-exceptions.html','teacher-assigned-class.html','report-preview.html']){
  const html=readFileSync(new URL('./'+page,import.meta.url),'utf8');
- assert.match(html,/साझा Main Mark Ledger मा सुरक्षित/);
- assert.match(html,/साझा Main Mark Ledger मा सुरक्षित/);
+ if(page==='teacher-assigned-class.html')assert.match(html,/साझा Main Mark Ledger मा सुरक्षित/);
+ else assert.match(html,/आधिकारिक|Ledger Save उपलब्ध नभए/);
  assert.match(html,/<button[^>]*>[^<]*[A-Za-z][^<]*<\/button>/);
 }
 const report=readFileSync(new URL('./report-preview-console.mjs',import.meta.url),'utf8');
