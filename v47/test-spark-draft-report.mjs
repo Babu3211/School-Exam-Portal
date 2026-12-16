@@ -598,5 +598,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  assert.match(customReport.ledger.body,/Unit Test|GPA/);
  assert.match(customReport.printFor('s1').html,/Unit Test/);
  assert.match(customReport.printFor('s1').html,/NOT VALID FOR OFFICIAL USE/);
- console.log('PASS custom term private Grade Ledger and Grade Sheet use verified term ID/label; no writes or publication');
+ const customXlsx=new TextDecoder().decode(await legacyGradePreviewExcel(customReport).arrayBuffer());
+ assert.match(customXlsx,/Term ID/);assert.match(customXlsx,/Term Label/);assert.match(customXlsx,/custom_123456789abc/);assert.match(customXlsx,/Unit Test/);
+ console.log('PASS custom term private Grade Ledger, Grade Sheet and XLSX use verified term ID/label; no writes or publication');
 }
