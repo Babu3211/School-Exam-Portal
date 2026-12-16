@@ -16,6 +16,7 @@ const api={doc:(_db,...p)=>p.join('/'),collection:(_db,...p)=>p.join('/'),where:
  runTransaction:async(_db,fn)=>fn({get:async p=>snap(p),set:()=>{throw Error('No writes')}})};
 const args={db:{},api,auth:{currentUser:{uid}},actor,schoolId,classNo,term,assertCurrent:()=>{}};
 await assert.rejects(loadSparkDraftReport({...args,actor:{...actor,role:'viewer'}}),/School Admin/);
+await assert.rejects(loadSparkDraftReport({...args,term:'weekly',configuredGrade:true}),/IEMIS Grade preview/);
 const original=docs.get(base+'/class_mark_drafts/'+id);docs.delete(base+'/class_mark_drafts/'+id);
 await assert.rejects(loadSparkDraftReport(args),{code:'smss/report-draft-missing',message:/Missing settings or saved Draft/});
 const configured=docs.get(base+'/mark_settings/'+id);docs.delete(base+'/mark_settings/'+id);
