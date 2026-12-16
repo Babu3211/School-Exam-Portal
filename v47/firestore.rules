@@ -1175,6 +1175,22 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow create: if memberRole(sid, 'school_admin') && validNewSettings();
         allow update, delete: if false;
       }
+      // Assessment Settings history is immutable and readable only inside
+      // the owning active school. Browser clients can never create, alter or
+      // delete a pointer or historical version.
+      match /mark_settings_heads/{id} {
+        allow get: if canRead(sid) && resource.data.schoolId == sid;
+        allow list, create, update, delete: if false;
+      }
+      match /mark_settings/{settingsId}/versions/{versionId} {
+        function parentSettings() {
+          return /databases/$(database)/documents/schools/$(sid)/mark_settings/$(settingsId);
+        }
+        allow get: if canRead(sid) && resource.data.schoolId == sid;
+        allow list: if canRead(sid) && exists(parentSettings())
+          && get(parentSettings()).data.schoolId == sid;
+        allow create, update, delete: if false;
+      }
       // Pointer, committed header and immutable audit belong to the trusted
       // server transaction. No browser role may read or manipulate them until
       // a verified tenant-specific Official Results API is released.
