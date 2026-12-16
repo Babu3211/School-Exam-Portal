@@ -28,7 +28,7 @@ export function previewIemisGradeLedger({classNo,term,students,subjects,draftsBy
   const termGpa=academicYear==='2083'&&Number(classNo)>=6&&Number(classNo)<=10&&['1st','2nd'].includes(term);
   const weighted=termGpa&&Number(classNo)>=9?subjectResults.map(s=>({...s,creditHour:s.creditHour*(s.summary?.inFull??0)/100})):subjectResults;
   const gpa=previewIemisGpa(weighted,{annual:term==='final',primary:Number(classNo)<=5||termGpa});
-  return {studentId:student.id,studentName:String(student.nameEnglish??student.name??''),subjects:subjectResults,gpa,gpaLabel:Number.isFinite(gpa)?gpa:'Missing',complete:subjectResults.every(s=>s.status==='Complete'||s.status==='Absent')};
+  return {studentId:student.id,studentName:String(student.nameEnglish??student.name??''),subjects:subjectResults,gpa,gpaLabel:Number.isFinite(gpa)?gpa:'Missing',complete:subjectResults.every(s=>s.status==='Complete'||s.status==='Absent')&&!missing.some(item=>item.studentId===student.id)};
  });
  const complete=missing.length===0&&rows.every(row=>row.complete);
  return {complete,total:rows.length,missing,rows};
