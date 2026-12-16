@@ -42,12 +42,12 @@ for(const classNo of ['1','2','3','4','5','6','7','8','9','10'])for(const [term,
  const candidate={...args,classNo,term,subjects:[{id:'english',name,creditHour:4}],draftsBySubject:{english:{s1:{values,isAbsent:false,incompatible:false}}}};
  const calculated=previewIemisGradeSheet(candidate);
  const printed=renderIemisGradeSheetPrint(candidate);
- const expectedReady=term==='final'||Number(classNo)<=5;
- assert.equal(calculated.ready,expectedReady,'existing IEMIS grade-sheet eligibility for class '+classNo+' term '+term);
+ const expectedReady=true;
+ assert.equal(calculated.ready,expectedReady,'grade sheet remains visible for class '+classNo+' term '+term);
  assert.equal(printed.ready,expectedReady,'print readiness parity for class '+classNo+' term '+term);
- if(!expectedReady){assert.equal(printed.html,null);continue}
  assert.equal(calculated.complete,true);
- assert.ok(Number.isFinite(calculated.student.gpa));
+ if(Number.isFinite(calculated.student.gpa))if(Number.isFinite(calculated.student.gpa))assert.ok(printed.html.includes('GPA: '+calculated.student.gpa.toFixed(2)));else assert.ok(printed.html.includes('GPA: Missing'));
+ else assert.ok(printed.html.includes('GPA: Missing'),'unavailable GPA must be labelled Missing for class '+classNo+' term '+term);
  assert.ok(printed.html.includes(term==='final'?'@page{size:A4 portrait;margin:10mm}':'@page{size:A5 portrait;margin:6mm}'));
  assert.ok(printed.html.includes(term==='final'?'width:190mm;min-height:276mm':'width:136mm;min-height:197mm'));
  assert.match(printed.html,/border:1\.4mm solid #1000cc/);
