@@ -79,7 +79,7 @@ export async function updateCustomSchoolExamTerm({db,api,session,termId,label,or
   const [oldIndexSnap,newIndexSnap,termsSnap]=await Promise.all([
    tx.get(oldIndexRef),
    renamed?tx.get(newIndexRef):Promise.resolve(null),
-   tx.get(customTerms)
+   renamed?tx.get(customTerms):Promise.resolve(null)
   ]);
   const oldIndex=oldIndexSnap.exists()?oldIndexSnap.data():null;
   if(!oldIndex||oldIndex.schoolId!==schoolId||oldIndex.labelKey!==oldTerm.labelKey||oldIndex.normalizedLabel!==oldTerm.normalizedLabel||oldIndex.termId!==termId||oldIndex.createdBy!==current.createdBy)throw new Error('Custom term label verification failed');
