@@ -11,6 +11,7 @@ export function previewIemisClassLedger({classNo,term,subject,students,drafts,al
    return {studentId:id,studentName:String(student.nameEnglish??student.name??''),record:null,summary:{complete:false,missing:true},status:'Missing',displayValue:'Missing',issue:invalidById.get(id)??'Marks not entered'};
   }
   const {record,summary}=previewIemisEntryResult(classNo,term,subject,drafts[id]);
+  if(record?.isAbsent===true)return {studentId:id,studentName:String(student.nameEnglish??student.name??''),record,summary,status:'Absent',displayValue:'Abs',issue:null};
   if(!record||!summary?.complete)return {studentId:id,studentName:String(student.nameEnglish??student.name??''),record:null,summary:{complete:false,missing:true},status:'Missing',displayValue:'Missing',issue:'Marks not entered'};
   return {studentId:id,studentName:String(student.nameEnglish??student.name??''),record,summary,status:'Complete',displayValue:null,issue:null};
  });
