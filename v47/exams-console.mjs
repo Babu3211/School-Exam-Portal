@@ -50,6 +50,8 @@ async function loadTerms(){
   if(!index||index.schoolId!==requested||index.labelKey!==term.labelKey||index.normalizedLabel!==term.normalizedLabel||index.termId!==term.id||index.createdBy!==data.createdBy)throw Error('Custom term label verification failed');
   verifiedCustomTerms.push({...term,kind:'custom'});
  }
+ await reverifyRole();
+ if(current!==epoch||schoolId!==requested||auth?.currentUser?.uid!==uid)return;
  const {configured,history}=partitionSchoolExams(requested,snap.docs,verifiedCustomTerms);
  availableTerms=availableSchoolExamTerms(configured);syncTermAction();
  for(const row of configured){const li=document.createElement('li');li.textContent=row.label+(row.kind==='custom'?' · Custom':'');
