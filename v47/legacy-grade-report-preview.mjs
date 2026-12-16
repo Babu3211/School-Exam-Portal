@@ -264,11 +264,11 @@ export function legacyGradePreviewExcel(result,mode='grade'){
  if(result?.previewOnly!==true||result.publicationAllowed!==false||result.writeAuthorized!==false||result.summary?.complete!==true)throw Error('Complete read-only grade preview required');
  if(!['grade','number','entry'].includes(mode))throw Error('Unapproved ledger mode required');
  if(mode!=='grade'){if(typeof result.excelFor!=='function')throw Error('Complete ledger export unavailable');return result.excelFor(mode)}
- const headers=['PREVIEW ONLY — NOT FOR OFFICIAL USE','Class','Term','Student ID','Student Name',...result.subjects.flatMap(s=>[s.name+' Grade',s.name+' Point']),'GPA (Unapproved)'];
+ const headers=['PREVIEW ONLY — NOT FOR OFFICIAL USE','Class','Term ID','Term Label','Student ID','Student Name',...result.subjects.flatMap(s=>[s.name+' Grade',s.name+' Point']),'GPA (Unapproved)'];
  const gradeCells=x=>[x.summary?.absent?'Abs':x.summary?.totalGrade?.grade??'—',x.summary?.totalGrade?.point??'—'];
  const rows=result.summary.rows.map(st=>{
   const cells=result.electiveRosterPreview===true?result.subjects.flatMap(sub=>{const row=st.subjects.find(x=>x.subjectId===sub.id);return row?gradeCells(row):['N/A','N/A']}):st.subjects.flatMap(gradeCells);
-  return [result.schoolId,result.classNo,result.term,st.studentId,st.studentName,...cells,Number.isFinite(st.gpa)?st.gpa:'—'];
+  return [result.schoolId,result.classNo,result.term,result.termLabel??result.term,st.studentId,st.studentName,...cells,Number.isFinite(st.gpa)?st.gpa:'—'];
  });
  return excelWorkbook(headers,rows,{sheetName:'Unapproved Grade Ledger'});
 }
