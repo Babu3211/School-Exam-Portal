@@ -9,7 +9,7 @@ const session={schoolId,uid,role:'school_admin',authorization:'firestore-verifie
 const school={id:schoolId,active:true};
 const member={uid,schoolId,role:'school_admin',active:true};
 const timestamp={seconds:123};
-let existing=[],termExists=false,schoolState=school,memberState=member,writes=[];
+let existing=[],termExists=false,labelExists=false,schoolState=school,memberState=member,writes=[];
 const api={
  doc:(_db,...parts)=>parts.join('/'),
  collection:(_db,...parts)=>parts.join('/'),
@@ -19,7 +19,7 @@ const api={
  runTransaction:async(_db,fn)=>fn({
   get:async ref=>{
    if(typeof ref==='object'&&ref.collection){return {docs:existing.map((data,i)=>({id:String(i),data:()=>data}))};}
-   const values={['schools/'+schoolId]:schoolState,['schools/'+schoolId+'/members/'+uid]:memberState,['schools/'+schoolId+'/exams/custom_123456789abc']:termExists?{schoolId,term:'custom_123456789abc'}:null};
+   const values={['schools/'+schoolId]:schoolState,['schools/'+schoolId+'/members/'+uid]:memberState,['schools/'+schoolId+'/exams/custom_123456789abc']:termExists?{schoolId,term:'custom_123456789abc'}:null,['schools/'+schoolId+'/exam_term_labels/unit test']:labelExists?{schoolId,labelKey:'unit test',normalizedLabel:'unit test',termId:'custom_123456789abc'}:null};
    const data=values[ref]??null;return {exists:()=>data!==null,data:()=>data};
   },
   set:(ref,data)=>writes.push({ref,data})
@@ -27,14 +27,19 @@ const api={
 };
 const result=await createCustomSchoolExamTerm({db:{},api,session,termId:'custom_123456789abc',label:'Unit Test',order:5});
 assert.deepEqual(result,{id:'custom_123456789abc',schoolId,label:'Unit Test',order:5,active:true,kind:'custom'});
-assert.equal(writes.length,1);
+assert.equal(writes.length,2);
 assert.equal(writes[0].ref,'schools/'+schoolId+'/exams/custom_123456789abc');
-assert.deepEqual(writes[0].data,{schoolId,term:'custom_123456789abc',label:'Unit Test',order:5,kind:'custom',active:true,schemaVersion:1,createdAt:timestamp,createdBy:uid,updatedAt:timestamp,updatedBy:uid});
+assert.deepEqual(writes[0].data,{schoolId,term:'custom_123456789abc',label:'Unit Test',normalizedLabel:'unit test',labelKey:'unit test',order:5,kind:'custom',active:true,schemaVersion:1,createdAt:timestamp,createdBy:uid,updatedAt:timestamp,updatedBy:uid});
+assert.equal(writes[1].ref,'schools/'+schoolId+'/exam_term_labels/unit test');
+assert.deepEqual(writes[1].data,{schoolId,labelKey:'unit test',normalizedLabel:'unit test',termId:'custom_123456789abc',createdAt:timestamp,createdBy:uid});
 writes=[];existing=[{schoolId,kind:'custom',label:'unit   test'}];
 await assert.rejects(()=>createCustomSchoolExamTerm({db:{},api,session,termId:'custom_abcdefghijkl',label:' Unit Test ',order:1}),/Invalid exam term label/);
 await assert.rejects(()=>createCustomSchoolExamTerm({db:{},api,session,termId:'custom_abcdefghijkl',label:'UNIT TEST',order:1}),/already exists/i);
 assert.equal(writes.length,0);
-existing=[];termExists=true;
+existing=[];labelExists=true;
+await assert.rejects(()=>createCustomSchoolExamTerm({db:{},api,session,termId:'custom_abcdefghijkl',label:'Unit Test',order:1}),/already exists/i);
+assert.equal(writes.length,0,'Atomic label index collision must block duplicate term creation');
+labelExists=false;termExists=true;
 await assert.rejects(()=>createCustomSchoolExamTerm({db:{},api,session,termId:'custom_123456789abc',label:'Different',order:1}),/ID already exists/i);
 termExists=false;schoolState={...school,active:false};
 await assert.rejects(()=>createCustomSchoolExamTerm({db:{},api,session,termId:'custom_abcdefghijkl',label:'Different',order:1}),/School unavailable/);
@@ -55,7 +60,7 @@ assert.equal(normalizeExamTermLabel('Ｍｉｄｔｅｒｍ'),'midterm');
 const customId='custom_123456789abc';
 assert.equal(validateExamTermId(customId),customId);
 assert.throws(()=>validateExamTermId('custom_bad'),/Invalid custom/);
-const customDoc={schoolId,term:customId,label:'Midterm Assessment',order:3,kind:'custom',active:true,schemaVersion:1,createdAt:new Date(1),createdBy:uid,updatedAt:new Date(1),updatedBy:uid};
+const customDoc={schoolId,term:customId,label:'Midterm Assessment',normalizedLabel:'midterm assessment',labelKey:'midterm assessment',order:3,kind:'custom',active:true,schemaVersion:1,createdAt:new Date(1),createdBy:uid,updatedAt:new Date(1),updatedBy:uid};
 assert.equal(validateCustomExamTermDocument({id:customId,data:customDoc,schoolId}).active,true);
 let txReads=0,termActive=true;
 const termApi={doc:(_db,...parts)=>parts.join('/')};
