@@ -24,6 +24,9 @@ export function prepareCompleteClassDraft({actor,schoolId,classId,subjectId,exam
   throw Error('Invalid expected draft revision');
  const docId=completeClassDraftId({classId,subjectId,examId});
  if(settings?.settingsId!==docId)throw Error('Verified Examination Settings ID does not match selected class/subject/term');
+ const settingsVersion=settings.settingsVersion??1;
+ const settingsVersionId=settings.settingsVersionId??(docId+'_v'+settingsVersion);
+ if(!Number.isSafeInteger(settingsVersion)||settingsVersion<1||settingsVersion>1000000||settingsVersionId!==docId+'_v'+settingsVersion)throw Error('Invalid verified Examination Settings version');
  const checked=inspectConfiguredClassMarks({schoolId,classId,subjectId,examId,settings,expectedStudentIds,drafts});
  if(!checked.complete)throw Error('Complete class draft required: '+checked.missing.length+' missing, '+checked.invalid.length+' invalid');
  const entries=checked.ready.map(row=>({
@@ -34,6 +37,8 @@ export function prepareCompleteClassDraft({actor,schoolId,classId,subjectId,exam
  const data={
   format:CLASS_DRAFT_FORMAT,state:'draft',
   schoolId,classId,subjectId,examId,settingsId:docId,
+  settingsVersionId,settingsVersion,
+  settingsSnapshot:{format:'smss-v47-assessment-settings-snapshot-v1',versionId:settingsVersionId,version:settingsVersion,components:settings.components.map(c=>({...c}))},
   rosterCount:checked.rosterCount,revision:expectedRevision+1,
   updatedBy:actor.uid,entries
  };
