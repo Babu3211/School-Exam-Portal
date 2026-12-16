@@ -45,7 +45,7 @@ if(changed.includes("package.json")){
  const subjectNameEditScript="node v47/test-subject-name-edit.mjs";
  const subjectAppend=" && npm run test:v47:subject-settings && npm run test:v47:subject-name-edit";
  const customTermRulesScript="node v47/test-custom-exam-term-rules.mjs";
- const customTermServiceScript="node v47/test-custom-exam-term-service.mjs";
+ const customTermServiceScript="node v47/test-custom-exam-term-service.mjs && node v47/test-save-verified-class-draft.mjs";
  const customTermAppend=" && npm run test:v47:custom-term-rules && npm run test:v47:custom-term-service";
  packageScriptsSafe=Object.entries(originalScripts).every(([key,value])=>
      key==="test:v47" ? currentScripts[key]===value+privateSaveAppend+subjectAppend+customTermAppend : currentScripts[key]===value)
