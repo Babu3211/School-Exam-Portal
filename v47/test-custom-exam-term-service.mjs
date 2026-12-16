@@ -7,7 +7,7 @@ import {prepareConfiguredGradeReview} from './configured-grade-review.mjs';
 const schoolId='12345678',uid='admin_123';
 assert.equal(normalizeExamTermLabel('Unit Test'),'unit test');
 assert.equal(normalizeExamTermLabel('Unit\nTest'),'unit test');
-assert.throws(()=>normalizeExamTermLabel('Unit\u0001Test'),/Invalid exam term label/);
+assert.throws(()=>normalizeExamTermLabel('Unit'+String.fromCharCode(1)+'Test'),/Invalid exam term label/);
 const session={schoolId,uid,role:'school_admin',authorization:'firestore-verified-read'};
 const school={id:schoolId,active:true};
 const member={uid,schoolId,role:'school_admin',active:true};
