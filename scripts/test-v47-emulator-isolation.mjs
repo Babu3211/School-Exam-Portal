@@ -1,6 +1,6 @@
 import {readFile} from 'node:fs/promises';
 import {initializeTestEnvironment, assertFails as firebaseAssertFails, assertSucceeds as firebaseAssertSucceeds} from '@firebase/rules-unit-testing';
-import {doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs} from 'firebase/firestore';
+import {doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs, serverTimestamp} from 'firebase/firestore';
 
 // Include the originating test line on failure; Firestore permission-denied logs alone are ambiguous.
 let assertionNumber=0;
@@ -251,6 +251,20 @@ try {
     await assertFails(setDoc(schoolDoc('admin-a','300160002','exams',term),{schoolId:'300160002',term}));
   }
   await assertFails(setDoc(schoolDoc('admin-a','300160001','exams','midterm'),{schoolId:'300160001',term:'midterm'}));
+  // Custom terms require a school-admin-created immutable document with server timestamps and actor identity.
+  const customTermId='custom_123456789abc';
+  const customTerm={schoolId:'300160001',term:customTermId,label:'Unit Test',order:5,kind:'custom',active:true,schemaVersion:1,createdAt:serverTimestamp(),createdBy:'admin-a',updatedAt:serverTimestamp(),updatedBy:'admin-a'};
+  const customTermRef=schoolDoc('admin-a','300160001','exams',customTermId);
+  await assertSucceeds(setDoc(customTermRef,customTerm));
+  await assertSucceeds(getDoc(customTermRef));
+  await assertFails(setDoc(schoolDoc('viewer-a','300160001','exams','custom_abcdefghijkl'),{...customTerm,term:'custom_abcdefghijkl'}));
+  await assertFails(setDoc(schoolDoc('teacher-a','300160001','exams','custom_abcdefghijkm'),{...customTerm,term:'custom_abcdefghijkm'}));
+  await assertFails(setDoc(schoolDoc('admin-b','300160002','exams','custom_abcdefghijkl'),{...customTerm,schoolId:'300160002',term:'custom_abcdefghijkl'}));
+  await assertFails(setDoc(schoolDoc('admin-a','300160001','exams','custom_SHORT'),{...customTerm,term:'custom_SHORT'}));
+  await assertFails(setDoc(schoolDoc('admin-a','300160001','exams','custom_abcdefghijkl'),{...customTerm,term:'custom_abcdefghijkl',createdBy:'forged'}));
+  await assertFails(setDoc(schoolDoc('admin-a','300160001','exams','custom_abcdefghijkn'),{...customTerm,term:'custom_abcdefghijkn',extra:'not-allowed'}));
+  await assertFails(updateDoc(customTermRef,{label:'Changed'}));
+  await assertFails(deleteDoc(customTermRef));
 
   await assertFails(deleteDoc(schoolDoc('admin-a','300160001','exams','1st')));
   await assertSucceeds(getDoc(schoolDoc('super-a','300160002','students','student-1')));
