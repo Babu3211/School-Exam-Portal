@@ -13,8 +13,8 @@ assert.equal(prepareNewSubjectExamSettings({...settings,subjectId:'a'.repeat(119
 assert.throws(()=>prepareNewSubjectExamSettings({...settings,components:[...settings.components,...settings.components,...settings.components,...settings.components]}),/1–6|duplicate|Duplicate|Maximum|Invalid/);
 assert.throws(()=>prepareNewSubjectExamSettings({...settings,schoolId:'abc'}));
 assert.throws(()=>prepareNewSubjectExamSettings({...settings,examId:'unknown'}));
-// Custom terms remain intentionally blocked until the term catalogue, marks validators and Firestore Rules are upgraded together.
-assert.throws(()=>prepareNewSubjectExamSettings({...settings,examId:'custom_mid-term'}),/term/i);
+const customSettings=prepareNewSubjectExamSettings({...settings,examId:'custom_mid-term'});
+assert.equal(customSettings.id,'9_computer_custom_mid-term');
 assert.throws(()=>prepareNewSubjectExamSettings({...settings,components:[{key:'x',name:'X',fullMarks:0}]}));
 const rules=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
 const block=rules.slice(rules.indexOf('match /mark_settings/{id}'),rules.indexOf('match /{collection}/{id}',rules.indexOf('match /mark_settings/{id}')));
@@ -51,6 +51,26 @@ subjectClass='9';
 assert.equal(writes,1);
 await assert.rejects(()=>createNewSubjectExamSettings({db:{},api,actor:{...actor,role:'viewer'},settings}),/School Admin/);
 assert.equal(writes,1);
+// A custom term must exist in the same school's exam catalogue before Settings can be created.
+{
+ const custom=prepareNewSubjectExamSettings({...settings,examId:'custom_mid-term'});
+ let registered=false,written=0;
+ const customApi={doc:(_db,...parts)=>parts.join('/'),runTransaction:async(_db,callback)=>{
+  const pending=[];await callback({get:async ref=>{
+   if(ref==='schools/12345/mark_settings/9_computer_custom_mid-term')return {exists:()=>false};
+   if(ref==='schools/12345/subjects/computer')return {exists:()=>true,data:()=>({schoolId:'12345',class:'9',active:true})};
+   if(ref==='schools/12345/exams/custom_mid-term')return {exists:()=>registered,data:()=>({schoolId:'12345',term:'custom_mid-term',label:'Mid Term'})};
+   throw new Error('Unexpected transaction read: '+ref);
+  },set:(ref,data)=>{written++;assert.equal(ref,'schools/12345/mark_settings/9_computer_custom_mid-term');assert.equal(data.examId,'custom_mid-term');pending.push([ref,data])}});
+ }};
+ await assert.rejects(createNewSubjectExamSettings({db:{},api:customApi,actor,settings:custom}),/not registered in this school/);
+ assert.equal(written,0);
+ registered=true;
+ const result=await createNewSubjectExamSettings({db:{},api:customApi,actor,settings:custom});
+ assert.equal(result.created,true);
+ assert.equal(written,1);
+}
+
 console.log('V47 create-once subject examination settings contract tests passed (emulator still required)');
 
 // Multi-term creation is atomic: all reads before any set, no overwrites.
