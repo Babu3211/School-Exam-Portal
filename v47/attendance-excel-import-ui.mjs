@@ -2,9 +2,6 @@ import {readV47StudentXlsx} from './read-v47-student-xlsx.mjs';
 import {previewDailyAttendanceExcel,saveDailyAttendanceExcelImport} from './daily-attendance-excel-import.mjs';
 import {buildDailyAttendanceExcelImportTemplate} from './daily-attendance-excel-import-template.mjs';
 
-const STATUS_HEADER='Expected Attendance Status';
-const TARGET_HEADER='Attendance Status';
-
 export function mountDailyAttendanceExcelImport({host,getSession,prepareSnapshot,onComplete=()=>{}}){
  const doc=host.ownerDocument??document;
  const section=doc.createElement('section');
@@ -74,6 +71,12 @@ export function mountDailyAttendanceExcelImport({host,getSession,prepareSnapshot
    const rows=await readV47StudentXlsx(selectedFile,{columns:6,maxDataRows:1500,textColumns:[1,2,3,4,5,6]});
    snapshot.assertSession();
    const preview=previewDailyAttendanceExcel({schoolId:snapshot.schoolId,classId:snapshot.classId,date:snapshot.date,rows,roster:snapshot.roster});
+   if(preview.count!==snapshot.roster.length)throw Error('Workbook must include every active student in the selected class; partial-class imports are not allowed.');
+   const currentByStudent=new Map(snapshot.records.map(record=>[record.studentId,record]));
+   for(const entry of preview.entries){
+    const current=currentByStudent.get(entry.studentId);
+    if(!current||current.present!==entry.expectedPresent)throw Error('Attendance changed since the template was downloaded. Download a fresh template and review again.');
+   }
    const session=getSession();
    if(request!==revision||!sameScope(snapshot,session)||!session||session.actor?.role!=='school_admin')throw Error('School, class, date or session changed during Excel validation');
    currentPreview=preview;currentRosterIds=snapshot.roster.map(s=>s.id).sort();currentScope={schoolId:snapshot.schoolId,classId:snapshot.classId,date:snapshot.date};
