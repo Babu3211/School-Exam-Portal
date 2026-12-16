@@ -161,9 +161,6 @@ export async function saveVerifiedCompleteClassDraft({
      persisted?.state!=='draft'||persisted?.schoolId!==schoolId||
      persisted?.classId!==classId||persisted?.subjectId!==subjectId||
      persisted?.examId!==examId||persisted?.settingsId!==id||
-     persisted?.settingsVersionId!==planned.data.settingsVersionId||
-     persisted?.settingsVersion!==planned.data.settingsVersion||
-     !sameMarkJson(persisted?.settingsSnapshot,planned.data.settingsSnapshot)||
      persisted?.updatedBy!==uid||persisted?.rosterCount!==planned.rosterCount||
      persisted?.revision!==planned.data.revision||
      !sameMarkJson(persisted.entries,planned.data.entries))
