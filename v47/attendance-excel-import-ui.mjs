@@ -6,8 +6,9 @@ export function validateDailyAttendanceExcelSnapshot(preview,snapshot){
  if(!preview||!Array.isArray(preview.entries)||!snapshot||!Array.isArray(snapshot.roster)||!Array.isArray(snapshot.records)||
   preview.count!==preview.entries.length||preview.count!==snapshot.roster.length)
   throw new Error('Workbook must include the complete active class roster and current attendance snapshot');
- const rosterIds=new Set(snapshot.roster.map(student=>student?.id));
- if(rosterIds.size!==snapshot.roster.length||rosterIds.has(undefined))throw new Error('Active roster contains missing or duplicate student IDs');
+ if(snapshot.roster.some(student=>typeof student?.id!=='string'||!student.id))throw new Error('Active roster contains a missing student ID');
+ const rosterIds=new Set(snapshot.roster.map(student=>student.id));
+ if(rosterIds.size!==snapshot.roster.length)throw new Error('Active roster contains duplicate student IDs');
  const current=new Map(snapshot.records.map(record=>[record?.studentId,record]));
  if(current.size!==snapshot.records.length||current.size!==snapshot.roster.length)throw new Error('Current attendance does not exactly match the active roster');
  const seen=new Set();
