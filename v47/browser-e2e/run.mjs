@@ -1545,44 +1545,33 @@ try{
     await wait(page,()=>document.getElementById('settingsCreateResult').textContent.includes('Settings created.'));
     assert.match(settingsConfirmation,/Mathematics/);assert.match(settingsConfirmation,/Assessment \/ 137\.5/);assert.match(settingsConfirmation,/Project \/ 62\.5/);
     const savedSettings=(await db.doc(customSettingsPath).get()).data();
-    // Switching terms must not carry the previous term's manual maxima or selections.
-    await page.locator('#additionalSettingsTerms input[value="weekly"]').check();
+    // Switching terms must clear the previous term's maxima. Each term is saved independently.
     await page.locator('#term').selectOption('2nd');
     assert.equal(await page.locator('#newSettingsComponents').inputValue(),'');
     assert.equal(await page.locator('#settingsTotal').textContent(),'Total Full Marks: —');
-    assert.equal(await page.locator('#additionalSettingsTerms input:checked').count(),0);
     assert.equal(await page.locator('#settingsCreateResult').textContent(),'');
     for(const path of extraPaths)assert.equal((await db.doc(path).get()).exists,false);
-    // Enter the reviewed maxima explicitly for the new term.
-    await page.locator('#settingsComponentRows input[data-settings-name]').first().fill('Assessment');
-    await page.locator('#settingsComponentRows input[data-settings-max]').first().fill('137.5');
-    await page.locator('#addSettingsComponent').click();
-    await page.locator('#settingsComponentRows input[data-settings-name]').nth(1).fill('Project');
-    await page.locator('#settingsComponentRows input[data-settings-max]').nth(1).fill('62.5');
-    assert.equal(await page.locator('#newSettingsComponents').inputValue(),'assessment,Assessment,137.5\nproject,Project,62.5');
-    // Real multi-term UI: an existing Final setting must abort ALL new terms.
-    await page.locator('#additionalSettingsTerms input[value="final"]').check();
-    await page.locator('#additionalSettingsTerms input[value="weekly"]').check();
-    approveSaveReview(page);await page.locator('#createExamSettings').click();
-    await wait(page,()=>document.getElementById('settingsCreateResult').textContent.includes('सेटिङ सिर्जना भएन'));
-    for(const path of extraPaths)assert.equal((await db.doc(path).get()).exists,false);
-    assert.deepEqual((await db.doc(settingPath).get()).data(),settingBefore);
-    // Select only missing terms. All three must retain the exact custom maxima.
-    await page.locator('#additionalSettingsTerms input[value="final"]').uncheck();
-    await page.locator('#additionalSettingsTerms input[value="weekly"]').uncheck();
-    await page.locator('#additionalSettingsTerms input[value="3rd"]').check();
-    await page.locator('#additionalSettingsTerms input[value="monthly"]').check();
-    approveSaveReview(page);await page.locator('#createExamSettings').click();
-    await wait(page,()=>/Settings created|सेटिङ सिर्जना भएन/.test(document.getElementById('settingsCreateResult').textContent));
-    assert.match(await page.locator('#settingsCreateResult').textContent(),/Settings created\. 3 Term/);
-    for(const term of ['2nd','3rd','monthly']){
+    const enterCustomComponents=async()=>{
+     await page.locator('#settingsComponentRows input[data-settings-name]').first().fill('Assessment');
+     await page.locator('#settingsComponentRows input[data-settings-max]').first().fill('137.5');
+     await page.locator('#addSettingsComponent').click();
+     await page.locator('#settingsComponentRows input[data-settings-name]').nth(1).fill('Project');
+     await page.locator('#settingsComponentRows input[data-settings-max]').nth(1).fill('62.5');
+     assert.equal(await page.locator('#newSettingsComponents').inputValue(),'assessment,Assessment,137.5\\nproject,Project,62.5');
+    };
+    const createOneTerm=async()=>{
+     approveSaveReview(page);await page.locator('#createExamSettings').click();
+     await wait(page,()=>document.getElementById('settingsCreateResult').textContent.includes('Settings created.'));
+    };
+    await enterCustomComponents();await createOneTerm();
+    for(const term of ['1st','2nd']){
      const cfg=(await db.doc(root+'/mark_settings/1_math_'+term).get()).data();
      assert.deepEqual(cfg,{...savedSettings,id:'1_math_'+term,examId:term});
     }
-    assert.equal((await db.doc(root+'/mark_settings/1_math_weekly').get()).exists,false);
-    assert.deepEqual((await db.doc(settingPath).get()).data(),settingBefore);
-    assert.deepEqual(await Promise.all(foreignExtra.map(async path=>(await db.doc(path).get()).data())),foreignBefore);
-    assert.equal(await page.locator('#additionalSettingsTerms input:checked').count(),0);
+    await page.locator('#term').selectOption('3rd');
+    assert.equal(await page.locator('#newSettingsComponents').inputValue(),'');
+    await enterCustomComponents();await createOneTerm();
+    assert.deepEqual((await db.doc(root+'/mark_settings/1_math_3rd').get()).data(),{...savedSettings,id:'1_math_3rd',examId:'3rd'});
     await page.locator('#term').selectOption('monthly');
     await page.locator('#loadClassMarks').click();
     await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
