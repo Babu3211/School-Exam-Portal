@@ -3,7 +3,8 @@ import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testin
 import * as api from 'firebase/firestore';
 import {teacherInternalCandidateRules} from '../../diagnostics/teacher-internal-candidate-rules.mjs';
 import {saveTeacherMarksToMainLedger} from '../../teacher-direct-main-ledger-save.mjs';
-import {readReviewedClass} from '../../spark-reviewed-class-save.mjs';
+import {readReviewedClass,saveReviewedClass} from '../../spark-reviewed-class-save.mjs';
+import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';
 // Verify the first-save transaction rechecks the same server-confirmed school and roster snapshot.
 const projectId='demo-v47-teacher-internal',schoolId='300160003',classId='1',subjectId='nepali',examId='1st',id='1_nepali_1st';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Local emulator required');
@@ -48,7 +49,16 @@ try{
  assert.equal((await api.getDocFromServer(ledger)).data().draft.entries[0].values.th,31);
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore(),'teacher_assignments',schoolId+':teacherA:'+classId+':'+subjectId),{active:false}));
  await assert.rejects(save(2,32));
+ const adminActor={uid:'admin',schoolId,role:'school_admin',active:true};
+ const adminDraft=prepareCompleteClassDraft({actor:adminActor,...scope,settings:{...settings,settingsId:id},expectedStudentIds:['a','b'],drafts:[{studentId:'a',values:{th:29}},{studentId:'b',isAbsent:true}],expectedRevision:1}).data;
+ await api.setDoc(p(adminDb,'class_mark_drafts',id),{...adminDraft,updatedAt:api.serverTimestamp()});
+ const reviewDraft=(await api.getDocFromServer(p(adminDb,'class_mark_drafts',id))).data();
+ await api.setDoc(p(adminDb,'class_mark_draft_reviews',id,'revisions','r2'),{format:'smss-v47-private-class-review-v1',schoolId,draftId:id,draft:reviewDraft,components,reviewedBy:'admin',reviewedAt:api.serverTimestamp()});
+ const corrected=await saveReviewedClass({db:adminDb,api,auth:{currentUser:{uid:'admin'}},actor:adminActor,...scope,expectedDraftRevision:2,expectedSaveRevision:2});
+ assert.equal(corrected.saveRevision,3);assert.equal(corrected.publicationAllowed,false);
+ const afterAdmin=await readReviewedClass({db:adminDb,api,auth:{currentUser:{uid:'admin'}},actor:adminActor,...scope});
+ assert.equal(afterAdmin.entries[0].values.th,29);assert.equal(afterAdmin.adminReviewed,true);assert.equal(afterAdmin.official,false);
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:true}));
- await assert.rejects(save(2,32));
- console.log('PASS direct Teacher Save/Edit to shared Main Mark Ledger; Admin/Viewer read same record; no private Draft write; stale CAS, wrong teacher, revoked duty, freeze and public-result denial');
+ await assert.rejects(save(3,32));
+ console.log('PASS Teacher direct Save/Edit, Admin correction of same ledger record, Admin/Viewer shared read, no private Teacher Draft, stale CAS, assignment revocation, freeze and no public-result write');
 }finally{await env.cleanup()}
