@@ -109,7 +109,7 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,resol
  const byStudent=new Map(rows.map(row=>[row.studentId,row]));
  const credits=new Map(subjects.map(sub=>[iemisSubjectKey(sub.name),sub.creditHour]));
  const hasMissingStudentMarks=rows.some(row=>row.subjects.some(subject=>subject.summary?.complete!==true));
- const ledger=customSubjects.size||missingSubjects.size||hasMissingStudentMarks?customLedger(subjects,rows,missingSubjects):renderV46TenantLedger({schoolId,schoolName:school.nameEnglish,schoolCode:schoolId,classNo,term,mode:'grade',subjects:subjects.map(s=>s.name),students,records,examId:term,academicYear:'2083',creditFor:name=>credits.get(iemisSubjectKey(name)),componentsFor:name=>schemas.get(iemisSubjectKey(name)),applicable:(st,name)=>{const sub=subjects.find(s=>iemisSubjectKey(s.name)===iemisSubjectKey(name));return !!sub&&enrollment.get(sub.id).includes(st.id)}});
+ const ledger=customSubjects.size||missingSubjects.size||hasMissingStudentMarks?customLedger(subjects,rows,missingSubjects,customTerm?'GPA':'Final GPA'):renderV46TenantLedger({schoolId,schoolName:school.nameEnglish,schoolCode:schoolId,classNo,term,mode:'grade',subjects:subjects.map(s=>s.name),students,records,examId:term,academicYear:'2083',creditFor:name=>credits.get(iemisSubjectKey(name)),componentsFor:name=>schemas.get(iemisSubjectKey(name)),applicable:(st,name)=>{const sub=subjects.find(s=>iemisSubjectKey(s.name)===iemisSubjectKey(name));return !!sub&&enrollment.get(sub.id).includes(st.id)}});
  const printFor=id=>{
   const row=byStudent.get(id);
   if(!row)throw Error('Student outside verified class');
@@ -131,9 +131,9 @@ function customGpa(subjects,{annual,primary}){
  }
  return credits>0?sum/credits:null;
 }
-function customLedger(subjects,rows,missingSubjects=new Set()){
+function customLedger(subjects,rows,missingSubjects=new Set(),gpaLabel='Final GPA'){
  const e=iemisEscape;
- const head='<tr>'+['S.No.','Student Name',...subjects.map(s=>s.name),'Final GPA'].map(x=>'<th>'+e(x)+'</th>').join('')+'</tr>';
+ const head='<tr>'+['S.No.','Student Name',...subjects.map(s=>s.name),gpaLabel].map(x=>'<th>'+e(x)+'</th>').join('')+'</tr>';
  const body=rows.map((r,i)=>'<tr><td>'+String(i+1)+'</td><td>'+e(r.studentName)+'</td>'+subjects.map(sub=>{
   const s=r.subjects.find(x=>x.subjectId===sub.id)?.summary;
   return '<td>'+e(missingSubjects.has(sub.id)||!s||s.missing?'Missing':s.absent?'Abs':s.totalGrade?.grade??'Missing')+'</td>';
