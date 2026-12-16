@@ -596,7 +596,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  assert.equal(customReport.summary.complete,true);
  assert.equal(customReport.summary.rows[0].gpa,3.6);
  assert.equal(customReport.publicationAllowed,false);
- assert.match(customReport.ledger.body,/Unit Test|GPA/);
+ assert.match(customReport.ledger.head,/Final GPA/);
  assert.match(customReport.printFor('s1').html,/Unit Test/);
  assert.match(customReport.printFor('s1').html,/NOT VALID FOR OFFICIAL USE/);
  const customXlsx=new TextDecoder().decode(await legacyGradePreviewExcel(customReport).arrayBuffer());
