@@ -23,7 +23,7 @@ function verifyTermGuards(source){
     );
   }
 
-  const examGuard=source.match(/function\s+validExamTerm\(\)\s*\{([\s\S]*?)\n\s*\}/);
+  const examGuard=source.match(/function\s+validBuiltinExamTerm\(\)\s*\{([\s\S]*?)\n\s*\}/);
   assert.ok(examGuard,'Missing Firestore exam-definition guard');
   const examList=examGuard[1].match(/\bid\s+in\s+(\[[^\]]+\])/);
   assert.ok(examList,'Missing exam-definition allowlist');
@@ -53,6 +53,6 @@ assert.throws(
   ()=>verifyTermGuards(rules.replace("d.examId in ['weekly','monthly','1st','2nd','3rd','final']","d.examId in ['weekly','monthly','1st','2nd','3rd','final','custom']")),
   /Unexpected term allowlist/
 );
-assert.throws(()=>verifyTermGuards(rules.replace(/function validExamTerm\(\)/,'function removedExamTerm()')),/Missing Firestore exam-definition guard/);
+assert.throws(()=>verifyTermGuards(rules.replace(/function validBuiltinExamTerm\(\)/,'function removedExamTerm()')),/Missing Firestore exam-definition guard/);
 
-console.log('PASS V47 exhaustive Firestore term allowlist parity; custom terms remain disabled until full CRUD/rules support exists');
+console.log('PASS V47 exhaustive Firestore term allowlist parity; custom term create-only Firestore guard is separately verified');
