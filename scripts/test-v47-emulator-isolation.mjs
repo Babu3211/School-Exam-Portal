@@ -279,10 +279,23 @@ try {
   foreignBatch.set(schoolDoc('admin-b','300160001','exam_term_labels','foreign label'),{...customIndex,labelKey:'foreign label',normalizedLabel:'foreign label',termId:'custom_abcdefghijkl',createdBy:'admin-b'});
   await assertFails(foreignBatch.commit());
   await assertFails(setDoc(schoolDoc('admin-a','300160001','exams','custom_SHORT'),{...customTerm,term:'custom_SHORT'}));
+  // Rename moves the normalized label index and updates the stable term in one atomic batch.
+  const newLabelRef=schoolDoc('admin-a','300160001','exam_term_labels','midterm assessment');
+  const renameBatch=writeBatch(db('admin-a'));
+  renameBatch.set(newLabelRef,{schoolId:'300160001',labelKey:'midterm assessment',normalizedLabel:'midterm assessment',termId:customTermId,createdAt:serverTimestamp(),createdBy:'admin-a'});
+  renameBatch.delete(customIndexRef);
+  renameBatch.update(customTermRef,{label:'Midterm Assessment',normalizedLabel:'midterm assessment',labelKey:'midterm assessment',order:2,updatedAt:serverTimestamp(),updatedBy:'admin-a'});
+  await assertSucceeds(renameBatch.commit());
+  const renamedTerm=(await getDoc(customTermRef)).data();
+  if(renamedTerm.label!=='Midterm Assessment'||renamedTerm.term!==customTermId||renamedTerm.order!==2)throw Error('Atomic custom term rename did not preserve stable ID');
   await assertFails(updateDoc(customTermRef,{label:'Changed'}));
+  await assertSucceeds(updateDoc(customTermRef,{order:1,updatedAt:serverTimestamp(),updatedBy:'admin-a'}));
+  await assertFails(updateDoc(customTermRef,{active:false,updatedAt:serverTimestamp(),updatedBy:'admin-a'}));
+  await assertFails(updateDoc(customTermRef,{order:3,updatedAt:serverTimestamp(),updatedBy:'teacher-a'}));
+  await assertFails(updateDoc(customTermRef,{order:3,updatedAt:serverTimestamp(),updatedBy:'viewer-a'}));
   await assertFails(deleteDoc(customTermRef));
-  await assertFails(updateDoc(customIndexRef,{termId:'custom_abcdefghijkl'}));
-  await assertFails(deleteDoc(customIndexRef));
+  await assertFails(updateDoc(newLabelRef,{termId:'custom_abcdefghijkl'}));
+  await assertFails(deleteDoc(newLabelRef));
 
   await assertFails(deleteDoc(schoolDoc('admin-a','300160001','exams','1st')));
   await assertSucceeds(getDoc(schoolDoc('super-a','300160002','students','student-1')));
