@@ -134,7 +134,7 @@
     "test:v47:class-marks-grid-paste": "node v47/test-class-marks-grid-paste.mjs",
     "test:v47:subject-name-edit": "node v47/test-subject-name-edit.mjs",
     "test:v47:custom-term-rules": "node v47/test-custom-exam-term-rules.mjs",
-    "test:v47:custom-term-service": "node v47/test-custom-exam-term-service.mjs"
+    "test:v47:custom-term-service": "node v47/test-custom-exam-term-service.mjs && node v47/test-save-verified-class-draft.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",
