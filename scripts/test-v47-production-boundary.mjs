@@ -44,13 +44,18 @@ if(changed.includes("package.json")){
  const subjectSettingsScript="node v47/test-create-subject-exam-settings.mjs";
  const subjectNameEditScript="node v47/test-subject-name-edit.mjs";
  const subjectAppend=" && npm run test:v47:subject-settings && npm run test:v47:subject-name-edit";
+ const customTermRulesScript="node v47/test-custom-exam-term-rules.mjs";
+ const customTermServiceScript="node v47/test-custom-exam-term-service.mjs";
+ const customTermAppend=" && npm run test:v47:custom-term-rules && npm run test:v47:custom-term-service";
  packageScriptsSafe=Object.entries(originalScripts).every(([key,value])=>
-     key==="test:v47" ? currentScripts[key]===value+privateSaveAppend+subjectAppend : currentScripts[key]===value)
+     key==="test:v47" ? currentScripts[key]===value+privateSaveAppend+subjectAppend+customTermAppend : currentScripts[key]===value)
    && currentScripts["test:v47:teacher-private-save"]===privateSaveScript
    && currentScripts["test:v47:subject-settings"]===subjectSettingsScript
    && currentScripts["test:v47:subject-name-edit"]===subjectNameEditScript
+   && currentScripts["test:v47:custom-term-rules"]===customTermRulesScript
+   && currentScripts["test:v47:custom-term-service"]===customTermServiceScript
    && Object.keys(currentScripts).filter(key=>!(key in originalScripts)).every(key=>
-     ["test:v47:teacher-private-save","test:v47:subject-settings","test:v47:subject-name-edit"].includes(key))
+     ["test:v47:teacher-private-save","test:v47:subject-settings","test:v47:subject-name-edit","test:v47:custom-term-rules","test:v47:custom-term-service"].includes(key))
    && Object.entries(baseline).filter(([key])=>key!=="scripts").every(([key,value])=>JSON.stringify(current[key])===JSON.stringify(value))
    && Object.keys(current).every(key=>key==="scripts" || key in baseline);
 }
