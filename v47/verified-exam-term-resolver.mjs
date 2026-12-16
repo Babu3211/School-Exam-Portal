@@ -22,5 +22,9 @@ export async function resolveSchoolExamTerm({schoolId,termId,session,readDocumen
  }
  const term=validateCustomExamTermDocument({id:termId,data,schoolId});
  if(!term.active)throw new Error('Exam term is inactive');
+ const index=await readDocument(schoolDocumentPath(schoolId,'exam_term_labels',term.labelKey));
+ if(!index||index.schoolId!==schoolId||index.labelKey!==term.labelKey||
+    index.normalizedLabel!==term.normalizedLabel||index.termId!==termId||index.createdBy!==data.createdBy)
+  throw new Error('Exam term label index missing or mismatched');
  return term;
 }
