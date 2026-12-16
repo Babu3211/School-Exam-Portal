@@ -891,7 +891,22 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         }
         function validCustomExamTerm() {
           let d = request.resource.data;
-          return id.matches('^custom_[a-z0-9]{12,32}
+          return id.matches('^custom_[a-z0-9]{12,32}$')
+            && d.keys().hasOnly(['schoolId','term','label','order','kind','active','schemaVersion','createdAt','createdBy','updatedAt','updatedBy'])
+            && d.keys().hasAll(['schoolId','term','label','order','kind','active','schemaVersion','createdAt','createdBy','updatedAt','updatedBy'])
+            && d.schoolId == sid && d.term == id && d.kind == 'custom' && d.schemaVersion == 1
+            && d.label is string && d.label.size() >= 1 && d.label.size() <= 60
+            && d.label.matches('.*\\\\S.*')
+            && d.order is int && d.order >= 0 && d.order <= 9999
+            && d.active == true
+            && d.createdAt == request.time && d.updatedAt == request.time
+            && d.createdBy == request.auth.uid && d.updatedBy == request.auth.uid;
+        }
+        allow get, list: if canRead(sid);
+        allow create: if memberRole(sid, 'school_admin') && (validBuiltinExamTerm() || validCustomExamTerm());
+        // Exam terms are create-only until audited dependent-record deletion is implemented.
+        allow update, delete: if false;
+      }
       // Dynamic components are defined by each school's verified subject/exam settings.
       // No fixed Computer maxima or alternate per-student write path is permitted.
       // A complete-class audited server publication gate is still required.
