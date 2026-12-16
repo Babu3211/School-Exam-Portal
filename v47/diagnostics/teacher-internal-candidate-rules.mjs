@@ -9,7 +9,7 @@ export function teacherInternalCandidateRules(){
  if(hash(baseline)!==baselineBlob)throw Error('Exact currently activated Rules required');
  const marker='    allow list,delete: if false;\n   }\n      // Fail closed: individual mark writes bypass complete-class validation.';
  const readBefore="    allow get: if memberRole(sid,'school_admin') && enabled()\n      || (activeMember(sid) && current(resource.data));";
- const readAfter="    allow get: if memberRole(sid,'school_admin') && enabled()\n      || (memberRole(sid,'teacher') && assignedLedgerLookup())\n      || (memberRole(sid,'viewer') && current(resource.data));";";
+ const readAfter="    allow get: if memberRole(sid,'school_admin') && enabled()\n      || (memberRole(sid,'teacher') && assignedLedgerLookup())\n      || (memberRole(sid,'viewer') && current(resource.data));";
  if(baseline.split(marker).length!==2||baseline.split(readBefore).length!==2)throw Error('Unexpected ledger scope');
  const candidate=baseline.replace(readBefore,()=>readAfter).replace(marker,()=>addition+marker);
  if(hash(candidate)!==candidateBlob||candidate.replace(addition,()=> '').replace(readAfter,()=>readBefore)!==baseline)throw Error('Exact additive candidate required');
