@@ -7,7 +7,7 @@ const docs=new Map([[base,{id:schoolId,name:'Synthetic School',active:true,roste
 const snap=p=>({id:p.split('/').at(-1),ref:{path:p},exists:()=>docs.has(p),data:()=>structuredClone(docs.get(p))});
 const api={doc:(_db,...p)=>p.join('/'),collection:(_db,...p)=>p.join('/'),where:(...p)=>p,orderBy:(...p)=>p,limit:n=>n,startAfter:v=>v,query:(path,...conditions)=>({path,conditions}),getDocFromServer:async p=>snap(p),getDocsFromServer:async({path})=>({docs:[...docs.keys()].filter(p=>p.startsWith(path+'/')&&!p.slice(path.length+1).includes('/')).sort().map(snap)}),runTransaction:async(_db,fn)=>fn({get:async p=>snap(p),set:()=>{throw Error('No writes')}})};
 const args={db:{},api,auth:{currentUser:{uid}},actor,schoolId,assertCurrent:()=>{}};
-for(const klass of ['1','2','3','4','5','6','7','8','9','10'])for(const exam of ['1st','2nd','3rd','final']){
+for(const klass of ['1','2','3','4','5','6','7','8','9','10'])for(const exam of ['1st','2nd','final']){
  for(const k of [...docs.keys()])if(/\/(students|subjects|mark_settings|class_mark_drafts|class_roster_manifests|spark_reviewed_class_saves)\//.test(k))docs.delete(k);
  docs.set(base+'/class_roster_manifests/'+klass,{schoolId,classId:klass,version:1,ids:['s1','s2']});
  for(const st of ['s1','s2'])docs.set(base+'/students/'+st,{schoolId,class:klass,name:'Student '+st,active:true});
@@ -16,7 +16,7 @@ for(const klass of ['1','2','3','4','5','6','7','8','9','10'])for(const exam of 
   docs.set(base+'/subjects/'+sid,{schoolId,class:klass,name,active:true,creditHour:4});
   const key=klass+'_'+sid+'_'+exam;
   const components=Number(klass)<=5?[{key:'count',name:'No. of Learning Achievement',fullMarks:10},{key:'got',name:'Obtained Learning Achievement',fullMarks:40}]:
-   iemisEntrySchema(klass,exam==='final'?'annual':exam==='1st'?'first':exam==='2nd'?'second':'third',name).filter(c=>!c.readonly).map((c,i)=>({key:'f'+i,name:c.name,fullMarks:c.max}));
+   iemisEntrySchema(klass,exam==='final'?'annual':exam==='1st'?'first':'second',name).filter(c=>!c.readonly).map((c,i)=>({key:'f'+i,name:c.name,fullMarks:c.max}));
   docs.set(base+'/mark_settings/'+key,{id:key,schoolId,classId:klass,subjectId:sid,examId:exam,active:true,components});
   const values=Object.fromEntries(components.map(c=>[c.key,c.fullMarks]));
   const draft={format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId,classId:klass,subjectId:sid,examId:exam,settingsId:key,rosterCount:2,revision:1,updatedBy:'admin',updatedAt:'test',
