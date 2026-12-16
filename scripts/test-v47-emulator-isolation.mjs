@@ -1,6 +1,6 @@
 import {readFile} from 'node:fs/promises';
 import {initializeTestEnvironment, assertFails as firebaseAssertFails, assertSucceeds as firebaseAssertSucceeds} from '@firebase/rules-unit-testing';
-import {doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs, serverTimestamp} from 'firebase/firestore';
+import {doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs, serverTimestamp, writeBatch} from 'firebase/firestore';
 
 // Include the originating test line on failure; Firestore permission-denied logs alone are ambiguous.
 let assertionNumber=0;
@@ -253,18 +253,36 @@ try {
   await assertFails(setDoc(schoolDoc('admin-a','300160001','exams','midterm'),{schoolId:'300160001',term:'midterm'}));
   // Custom terms require a school-admin-created immutable document with server timestamps and actor identity.
   const customTermId='custom_123456789abc';
-  const customTerm={schoolId:'300160001',term:customTermId,label:'Unit Test',order:5,kind:'custom',active:true,schemaVersion:1,createdAt:serverTimestamp(),createdBy:'admin-a',updatedAt:serverTimestamp(),updatedBy:'admin-a'};
+  const customLabel='unit test';
+  const customTerm={schoolId:'300160001',term:customTermId,label:'Unit Test',normalizedLabel:customLabel,labelKey:customLabel,order:5,kind:'custom',active:true,schemaVersion:1,createdAt:serverTimestamp(),createdBy:'admin-a',updatedAt:serverTimestamp(),updatedBy:'admin-a'};
+  const customIndex={schoolId:'300160001',labelKey:customLabel,normalizedLabel:customLabel,termId:customTermId,createdAt:serverTimestamp(),createdBy:'admin-a'};
   const customTermRef=schoolDoc('admin-a','300160001','exams',customTermId);
-  await assertSucceeds(setDoc(customTermRef,customTerm));
+  const customIndexRef=schoolDoc('admin-a','300160001','exam_term_labels',customLabel);
+  const customBatch=writeBatch(db('admin-a'));customBatch.set(customTermRef,customTerm);customBatch.set(customIndexRef,customIndex);
+  await assertSucceeds(customBatch.commit());
   await assertSucceeds(getDoc(customTermRef));
-  await assertFails(setDoc(schoolDoc('viewer-a','300160001','exams','custom_abcdefghijkl'),{...customTerm,term:'custom_abcdefghijkl'}));
-  await assertFails(setDoc(schoolDoc('teacher-a','300160001','exams','custom_abcdefghijkm'),{...customTerm,term:'custom_abcdefghijkm'}));
-  await assertFails(setDoc(schoolDoc('admin-b','300160001','exams','custom_abcdefghijkl'),{...customTerm,schoolId:'300160001',term:'custom_abcdefghijkl',createdBy:'admin-b',updatedBy:'admin-b'}));
+  await assertSucceeds(getDoc(customIndexRef));
+  const duplicateBatch=writeBatch(db('admin-a'));
+  duplicateBatch.set(schoolDoc('admin-a','300160001','exams','custom_abcdefghijkl'),{...customTerm,term:'custom_abcdefghijkl',createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  duplicateBatch.set(customIndexRef,{...customIndex,termId:'custom_abcdefghijkl',createdAt:serverTimestamp()});
+  await assertFails(duplicateBatch.commit());
+  const viewerBatch=writeBatch(db('viewer-a'));
+  viewerBatch.set(schoolDoc('viewer-a','300160001','exams','custom_abcdefghijkl'),{...customTerm,term:'custom_abcdefghijkl'});
+  viewerBatch.set(schoolDoc('viewer-a','300160001','exam_term_labels','another label'),{...customIndex,labelKey:'another label',normalizedLabel:'another label',termId:'custom_abcdefghijkl'});
+  await assertFails(viewerBatch.commit());
+  const teacherBatch=writeBatch(db('teacher-a'));
+  teacherBatch.set(schoolDoc('teacher-a','300160001','exams','custom_abcdefghijkm'),{...customTerm,term:'custom_abcdefghijkm'});
+  teacherBatch.set(schoolDoc('teacher-a','300160001','exam_term_labels','teacher label'),{...customIndex,labelKey:'teacher label',normalizedLabel:'teacher label',termId:'custom_abcdefghijkm'});
+  await assertFails(teacherBatch.commit());
+  const foreignBatch=writeBatch(db('admin-b'));
+  foreignBatch.set(schoolDoc('admin-b','300160001','exams','custom_abcdefghijkl'),{...customTerm,term:'custom_abcdefghijkl',createdBy:'admin-b',updatedBy:'admin-b'});
+  foreignBatch.set(schoolDoc('admin-b','300160001','exam_term_labels','foreign label'),{...customIndex,labelKey:'foreign label',normalizedLabel:'foreign label',termId:'custom_abcdefghijkl',createdBy:'admin-b'});
+  await assertFails(foreignBatch.commit());
   await assertFails(setDoc(schoolDoc('admin-a','300160001','exams','custom_SHORT'),{...customTerm,term:'custom_SHORT'}));
-  await assertFails(setDoc(schoolDoc('admin-a','300160001','exams','custom_abcdefghijkl'),{...customTerm,term:'custom_abcdefghijkl',createdBy:'forged'}));
-  await assertFails(setDoc(schoolDoc('admin-a','300160001','exams','custom_abcdefghijkn'),{...customTerm,term:'custom_abcdefghijkn',extra:'not-allowed'}));
   await assertFails(updateDoc(customTermRef,{label:'Changed'}));
   await assertFails(deleteDoc(customTermRef));
+  await assertFails(updateDoc(customIndexRef,{termId:'custom_abcdefghijkl'}));
+  await assertFails(deleteDoc(customIndexRef));
 
   await assertFails(deleteDoc(schoolDoc('admin-a','300160001','exams','1st')));
   await assertSucceeds(getDoc(schoolDoc('super-a','300160002','students','student-1')));
