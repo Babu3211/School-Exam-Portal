@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {excelWorkbook} from './excel-workbook.mjs';
 import {JSDOM} from 'jsdom';
 import {exportSubjectAttendanceWorkbook,prepareSubjectAttendanceExcelImport,readSubjectAttendanceWorkbook,SUBJECT_ATTENDANCE_EXCEL_HEADERS} from './subject-attendance-excel.mjs';
@@ -37,4 +38,11 @@ assert.throws(()=>prepareSubjectAttendanceExcelImport({...scope,loadedRows,rows:
 assert.throws(()=>prepareSubjectAttendanceExcelImport({...scope,loadedRows,rows:[row('s2','','0')]}),/Save गर्नुपर्ने Status/);
 assert.throws(()=>exportSubjectAttendanceWorkbook({...scope,rows:[...loadedRows,{...loadedRows[0]}]}),/duplicate/);
 assert.deepEqual(SUBJECT_ATTENDANCE_EXCEL_HEADERS,['School ID','Class','Subject ID','Date (AD)','Student ID','Student Name','Status','Remark','Expected Revision']);
-console.log('PASS subject attendance XLSX export, strict scope, roster membership, status and stale-revision preview guards');
+
+const panel=readFileSync(new URL('./subject-attendance-panel.mjs',import.meta.url),'utf8');
+for(const id of ['saExcelFile','saExportExcel','saPreviewExcel','saSaveExcel','saExcelMessage'])assert.match(panel,new RegExp('id="'+id+'"'));
+assert.match(panel,/readSubjectAttendanceWorkbook/);
+assert.match(panel,/Save Excel Rows थिचेपछि मात्र सुरक्षित हुन्छ/);
+assert.match(panel,/exportSubjectAttendanceWorkbook/);
+
+console.log('PASS subject attendance XLSX import/export round-trip, UI wiring, strict scope, roster membership, status and stale-revision preview guards');
