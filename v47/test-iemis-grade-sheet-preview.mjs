@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {previewIemisGradeSheet} from './iemis-grade-sheet-preview.mjs';
+import {renderIemisGradeSheetPrint} from './iemis-grade-sheet-print-preview.mjs';
 import {iemisEntrySchema} from '../iemis-entry.js';
 import {iemisGpa} from '../iemis-ledger.js';
 const students=[{id:'s1',nameEnglish:'Alpha'},{id:'s2',nameEnglish:'Beta'}],subjects=[{id:'eng',name:'English',creditHour:4},{id:'math',name:'Mathematics',creditHour:5}];
@@ -30,4 +31,14 @@ const frozenValues=Object.freeze(Object.fromEntries(frozenSchema.filter(x=>!x.re
 const frozenDraft=Object.freeze({values:frozenValues,isAbsent:false,incompatible:false});
 const frozenResult=previewIemisGradeSheet({classNo:'1',term:'1st',students:frozenStudents,subjects:Object.freeze([{id:'eng',name:'English',creditHour:4}]),draftsBySubject:Object.freeze({eng:Object.freeze({s1:frozenDraft})}),studentId:'s1'});
 assert.equal(frozenResult.ready,true);
+const incompletePrint=renderIemisGradeSheetPrint({
+ school:{nameEnglish:'SMSS Test School'},
+ classNo:'1',term:'1st',students,subjects,academicYear:'2083',allowAbsent:true,studentId:'s2',
+ draftsBySubject:{eng:{s1:frozenDraft},math:{s1:frozenDraft,s2:frozenDraft}}
+});
+assert.equal(incompletePrint.ready,true);
+assert.match(incompletePrint.html,/INCOMPLETE MARKS/);
+assert.match(incompletePrint.html,/Missing/);
+assert.match(incompletePrint.html,/GPA: Missing/);
+
 console.log('V47 read-only grade sheet preview and class-completeness tests passed');
