@@ -19,7 +19,7 @@ export function createV47ApiServer({auth,firestore,publicationEnabled=false,atom
  const departedWork=createV47NodeDepartedWorkHandler({auth,firestore,departedWorkEnabled});
  const atomicAttendance=createV47NodeAtomicAttendanceHandler({auth,firestore,atomicAttendanceEnabled});
  const studentImport=createV47NodeStudentImportHandler({auth,firestore,studentImportEnabled});
- const assessmentSettingsVersion=createV47AssessmentSettingsVersionHandler({auth,firestore,editEnabled:assessmentSettingsEditEnabled});
+ const assessmentSettingsVersion=(req,res)=>createV47AssessmentSettingsVersionHandler({auth,firestore,editEnabled:assessmentSettingsEditEnabled})(req,res);
  const read=createV47NodeReadHandler({auth,firestore});
  const write=createV47NodeStudentWriteHandler({auth,firestore});
  const onboard=createV47NodeOnboardingHandler({auth,firestore});
