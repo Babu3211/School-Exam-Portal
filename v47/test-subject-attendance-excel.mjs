@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import {excelWorkbook} from './excel-workbook.mjs';
-import {exportSubjectAttendanceWorkbook,prepareSubjectAttendanceExcelImport,SUBJECT_ATTENDANCE_EXCEL_HEADERS} from './subject-attendance-excel.mjs';
+import {JSDOM} from 'jsdom';
+import {exportSubjectAttendanceWorkbook,prepareSubjectAttendanceExcelImport,readSubjectAttendanceWorkbook,SUBJECT_ATTENDANCE_EXCEL_HEADERS} from './subject-attendance-excel.mjs';
 
+const {window}=new JSDOM('');
+globalThis.DOMParser=window.DOMParser;
 const scope={schoolId:'300160003',classId:'5',subjectId:'math',date:'2026-12-16'};
 const loadedRows=[
  { ...scope,studentId:'s1',name:'Student One',saved:'present',remark:'',revision:2 },
@@ -21,6 +24,9 @@ const row=(studentId,status,expectedRevision,extra={})=>({
  ...scope,studentId,status,expectedRevision,remark:'checked',...extra
 });
 const preview=prepareSubjectAttendanceExcelImport({...scope,loadedRows,rows:[row('s1','absent','2'),row('s2','leave','0')]});
+const editedWorkbook=excelWorkbook(SUBJECT_ATTENDANCE_EXCEL_HEADERS,[[scope.schoolId,scope.classId,scope.subjectId,scope.date,'s1','Student One','absent','checked',2],[scope.schoolId,scope.classId,scope.subjectId,scope.date,'s2','Student Two','leave','checked',0]],{sheetName:'Subject Attendance'});
+const filePreview=await readSubjectAttendanceWorkbook({file:editedWorkbook,...scope,loadedRows});
+assert.deepEqual(filePreview.entries.map(x=>[x.studentId,x.status,x.expectedRevision]),[['s1','absent',2],['s2','leave',0]]);
 assert.equal(preview.readOnlyPreview,true);
 assert.deepEqual(preview.entries.map(x=>[x.studentId,x.status,x.expectedRevision]),[['s1','absent',2],['s2','leave',0]]);
 assert.throws(()=>prepareSubjectAttendanceExcelImport({...scope,loadedRows,rows:[row('s1','invalid','2')]}),/Status/);
