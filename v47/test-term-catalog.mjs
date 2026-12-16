@@ -1,4 +1,34 @@
 import assert from 'node:assert/strict';
+import {validateCustomExamTermId,normalizeExamTermLabel,validateCustomExamTermDocument,assertUniqueExamTermLabel} from './custom-exam-term-schema.mjs';
+
+const customId='custom_123456789abc';
+const customDoc={schoolId:'12345678',term:customId,label:'Unit Test',order:5,kind:'custom',active:true,schemaVersion:1,createdAt:{seconds:1},createdBy:'admin-1',updatedAt:{seconds:2},updatedBy:'admin-1'};
+assert.equal(validateCustomExamTermId(customId),customId);
+assert.equal(normalizeExamTermLabel('  UNIT   Test  '),'unit test');
+assert.equal(assertUniqueExamTermLabel('Quarterly',['First Term','Second Term']),'quarterly');
+assert.deepEqual(validateCustomExamTermDocument({id:customId,data:customDoc,schoolId:'12345678'}),{id:customId,schoolId:'12345678',label:'Unit Test',normalizedLabel:'unit test',order:5,active:true,kind:'custom'});
+for(const id of ['1st','custom_short','custom_ABCDEF123456','custom_123456789012345678901234567890123'])assert.throws(()=>validateCustomExamTermId(id),/Invalid custom/);
+for(const label of ['', '   ', 'x'.repeat(61), null])assert.throws(()=>normalizeExamTermLabel(label),/Invalid exam term label/);
+assert.throws(()=>assertUniqueExamTermLabel('  unit test ',['Unit Test']),/already exists/);
+for(const [patch,school] of [
+ [{schoolId:'87654321'},'12345678'],
+ [{term:'custom_abcdefghijkl'},'12345678'],
+ [{kind:'builtin'},'12345678'],
+ [{schemaVersion:2},'12345678'],
+ [{order:-1},'12345678'],
+ [{order:10000},'12345678'],
+ [{active:'true'},'12345678'],
+ [{label:'  Unit Test'},'12345678'],
+ [{unexpected:true},'12345678'],
+ [{createdBy:''},'12345678'],
+ [{updatedAt:null},'12345678']
+]){
+ const data={...customDoc,...patch};
+ assert.throws(()=>validateCustomExamTermDocument({id:customId,data,schoolId:school}));
+}
+assert.throws(()=>validateCustomExamTermDocument({id:customId,data:customDoc,schoolId:'87654321'}),/identity mismatch/);
+console.log('V47 custom exam term pure schema checks passed (authorization still requires server lookup)');
+
 import {EXAM_TERMS,validateExamTerm} from './term-catalog.mjs';
 import {validateMarkEntry,markEntryId} from './marks-service.mjs';
 import {validateCompleteClassMarks} from './class-mark-completeness.mjs';
