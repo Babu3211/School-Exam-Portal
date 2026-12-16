@@ -3293,7 +3293,7 @@ try{
         assert.equal(await settings.locator('#newSettingsComponents').inputValue(),'assessment,Assessment,'+full);
         approveSaveReview(page);
         await settings.locator('#createExamSettings').click();
-        await settings.locator('#settingsCreateResult').filter({hasText:'Settings created.'}).waitFor({state:'visible'});
+        await settings.locator('#settingsCreateResult').filter({hasText:'Settings created for '}).waitFor({state:'visible'});
         const saved=(await settingsRef.get()).data();
         assert.equal(saved.schoolId,school.sid);assert.equal(saved.classId,klass);assert.equal(saved.subjectId,subjectId);assert.equal(saved.examId,'1st');
         assert.deepEqual(saved.components,[{key:'assessment',name:'Assessment',fullMarks:full}]);
