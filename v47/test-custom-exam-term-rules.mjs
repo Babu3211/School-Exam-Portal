@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const rules=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
+const start=rules.indexOf('match /exams/{id} {');
+const end=rules.indexOf('match /component_marks/{id}',start);
+assert.ok(start>=0&&end>start,'Exam rules block must exist exactly before component marks');
+const block=rules.slice(start,end);
+assert.ok(block.includes("id.matches('^custom_[a-z0-9]{12,32}$')"));
+assert.ok(block.includes("d.kind == 'custom' && d.schemaVersion == 1"));
+assert.ok(block.includes('d.schoolId == sid && d.term == id'));
+assert.ok(block.includes('d.createdAt == request.time && d.updatedAt == request.time'));
+assert.ok(block.includes('d.createdBy == request.auth.uid && d.updatedBy == request.auth.uid'));
+assert.ok(block.includes('d.active == true'));
+assert.ok(block.includes("allow update, delete: if false;"));
+assert.ok(block.includes("memberRole(sid, 'school_admin') && (validBuiltinExamTerm() || validCustomExamTerm())"));
+assert.ok(!block.includes('allow delete: if memberRole'));
+console.log('PASS custom exam term Firestore create-only rules shape and actor checks');
