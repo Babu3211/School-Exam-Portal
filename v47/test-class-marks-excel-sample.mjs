@@ -22,3 +22,9 @@ assert.equal(studentDisplayName({id:'s3',nameEnglish:'English Name',name:'Old La
 assert.equal(studentDisplayName({id:'s4',nameNepali:'विद्यार्थी'}),'विद्यार्थी');
 const named=buildClassMarksExcelSample({...scope,settings,students:[{id:'s1',nameEnglish:'Alpha Student',active:true}]});
 assert.match(new TextDecoder().decode(await named.arrayBuffer()),/Alpha Student/);
+
+const custom=buildClassMarksExcelSample({...scope,examId:'custom_123456789abc',termLabel:'Unit Test',settings:{...settings,examId:'custom_123456789abc'},students:[{id:'s1',nameEnglish:'Alpha Student',active:true}]});
+const customXml=new TextDecoder().decode(await custom.arrayBuffer());
+assert.match(customXml,/Term ID/);assert.match(customXml,/Term Label/);assert.match(customXml,/custom_123456789abc/);assert.match(customXml,/Unit Test/);
+assert.throws(()=>buildClassMarksExcelSample({...scope,examId:'custom_123456789abc',settings:{...settings,examId:'custom_123456789abc'},students}),/Verified custom exam term label/);
+console.log('PASS Marks Excel sample carries stable custom Term ID and verified display label');
