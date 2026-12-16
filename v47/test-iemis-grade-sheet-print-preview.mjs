@@ -98,7 +98,7 @@ cachedArgs.draftsBySubject.english.s1.values.obtained='0';
 cachedArgs.students[0].nameEnglish='Changed after snapshot';
 assert.deepEqual(printer('s1'),initial,'Cached print must retain the verified snapshot');
 assert.throws(()=>printer('other'),/not in selected class/);
-assert.equal(createIemisGradeSheetPrinter({...args,draftsBySubject:{english:{}}})('s1').ready,false);
+const incompleteCached=createIemisGradeSheetPrinter({...args,draftsBySubject:{english:{}}})('s1');assert.equal(incompleteCached.ready,true);assert.match(incompleteCached.html,/Missing/);assert.match(incompleteCached.html,/GPA: Missing/);
 console.log('PASS cached grade-sheet printing: verified roster, immutable snapshot, escaped identifiers, two-decimal GPA and print watermark');
 
 {
