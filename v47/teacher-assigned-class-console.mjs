@@ -187,14 +187,14 @@ $('loadAttendance').onclick=async()=>{
 
 function clearTeacherDraft(){
  resetLegacyMarks();
- draftEpoch++;draftContext=null;setRevisionAction($('saveTeacherDraft'),null,'assigned subject draft (not published)');draftInspected=false;draftRecoveryRequired=false;savedFormSnapshot=null;
+ draftEpoch++;draftContext=null;setRevisionAction($('saveTeacherDraft'),null,'Main Mark Ledger (not published)');draftInspected=false;draftRecoveryRequired=false;savedFormSnapshot=null;
  $('teacherDraftRows').replaceChildren();$('teacherDraftHeader').replaceChildren();
  $('teacherDraftStatus').textContent='';$('teacherDraftStatus').removeAttribute('title');
  $('inspectTeacherDraft').disabled=true;$('saveTeacherDraft').disabled=true;
  $('teacherExcelFile').value='';$('teacherExcelFile').disabled=true;$('teacherExcelImport').disabled=true;$('teacherExcelSample').disabled=true;
 }
 function lockTeacherDraft(value){
- setRevisionAction($('saveTeacherDraft'),draftContext?.revision,'assigned subject draft (not published)');
+ setRevisionAction($('saveTeacherDraft'),draftContext?.revision,'Main Mark Ledger (not published)');
  $('teacherDraftArea').hidden=!actor;
  $('draftTerm').disabled=value||!actor;
  $('loadLegacyMarks').disabled=value||!actor||!$('subjectId').value||!['1st','2nd','3rd','final'].includes($('draftTerm').value);
@@ -241,7 +241,7 @@ $('teacherDraftRows').addEventListener('input',event=>{
 });
 function collectTeacherDraft(){
  if(!draftContext||!actor||actor.role!=='teacher'||auth?.currentUser?.uid!==actor.uid)
-  throw Error('Teacher Login or Draft context missing');
+  throw Error('Teacher Login or Mark Entry context missing');
  const rows=[...$('teacherDraftRows').children],seen=new Map();
  if(rows.length!==draftContext.students.length)throw Error('Student rows changed; reload');
  for(const row of rows){
@@ -351,11 +351,11 @@ $('loadTeacherDraft').onclick=async()=>{
   const status=$('teacherDraftStatus');status.removeAttribute('title');
   if(prefill){
    const full=legacyDraftPrefillStatus(prefill,roster.studentIds.length);
-   const reason=({'No original marks':'पुराना अङ्क भेटिएनन्।','Multiple original exams; no automatic copy':'एकभन्दा बढी मूल परीक्षा भेटिए।','Original academic year not verified':'मूल शैक्षिक वर्ष प्रमाणित भएन।','Saved Draft retained':'पुरानो Draft सुरक्षित छ।'})[prefill.reason]??(prefill.reason?'पुराना अभिलेख जाँच आवश्यक छ।':'');
+   const reason=({'No original marks':'पुराना अङ्क भेटिएनन्।','Multiple original exams; no automatic copy':'एकभन्दा बढी मूल परीक्षा भेटिए।','Original academic year not verified':'मूल शैक्षिक वर्ष प्रमाणित भएन।','Saved Draft retained':'पहिलेका अङ्क सुरक्षित छन्।'})[prefill.reason]??(prefill.reason?'पुराना अभिलेख जाँच आवश्यक छ।':'');
    status.title=full;
    status.textContent=roster.count+' विद्यार्थी · '+prefill.loaded+' पुराना अङ्क भरिए · '+(roster.count-prefill.loaded)+' बाँकी। '+(prefill.skipped?prefill.skipped+' पुराना अभिलेख जाँच आवश्यक। ':'')+(reason?reason+' ':'')+(roster.count>prefill.loaded?'प्रमाणित अङ्क मात्र भर्नुहोस्।':'');
-  }else status.textContent=roster.count+' विद्यार्थी · '+(restored?'Draft Revision '+restored.revision+' सुरक्षित छ।':'नयाँ Draft।');
- }catch(e){if(current===draftEpoch&&request===epoch){clearTeacherDraft();$('teacherDraftStatus').textContent='Teacher Draft खोल्न सकिएन ('+stage+'): '+neError(e)}}
+  }else status.textContent=roster.count+' विद्यार्थी · '+(restored?'Ledger Revision '+restored.revision+' सुरक्षित छ।':'नयाँ Mark Entry।');
+ }catch(e){if(current===draftEpoch&&request===epoch){clearTeacherDraft();$('teacherDraftStatus').textContent='Mark Entry खोल्न सकिएन ('+stage+'): '+neError(e)}}
  finally{if(request===epoch)lock(false)}
 };
 // Reuse the existing Admin XLSX sample/parser. The teacher must still have a
