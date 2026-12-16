@@ -46,7 +46,7 @@ for(const actor of [
 // A custom term ID alone is insufficient: the same-school active Firestore term document is required.
 {
  const termId='custom_123456789abc';
- const term={schoolId,term:termId,label:'Midterm',order:1,kind:'custom',active:true,schemaVersion:1,createdAt:new Date(1),createdBy:'admin-1',updatedAt:new Date(1),updatedBy:'admin-1'};
+ const term={schoolId,term:termId,label:'Midterm',normalizedLabel:'midterm',labelKey:'midterm',order:1,kind:'custom',active:true,schemaVersion:1,createdAt:new Date(1),createdBy:'admin-1',updatedAt:new Date(1),updatedBy:'admin-1'};
  const {api,writes}=mock({['exams/'+termId]:term});
  const result=await createSchoolMarkOnly({db:{},api,actor:{role:'school_admin',active:true,schoolId,uid:'admin-1'},schoolId,input:{...input,term:termId}});
  assert.equal(result.id,termId+':s1:math');assert.equal(writes.length,1);
