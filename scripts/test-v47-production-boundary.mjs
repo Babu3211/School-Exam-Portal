@@ -6,6 +6,25 @@ const base=process.env.V47_BASE_REF || "origin/main";
 // Three-dot history flags safely restored V46 files as changes even when contents match.
 const output=execFileSync("git",["diff","--name-only",base,"HEAD"],{encoding:"utf8"});
 const changed=output.trim().split("\n").filter(Boolean);
+// V47's shared package manifest is intentionally different from V46 main.
+// Ignore it only when byte-identical to the exact PR base or previous V47
+// push commit. A package change remains subject to the strict allowlist below.
+const packageBaseline=process.env.GITHUB_BASE_REF?.startsWith("smss-v47-")
+ ? "origin/"+process.env.GITHUB_BASE_REF
+ : process.env.GITHUB_EVENT_NAME==="push"&&process.env.GITHUB_REF_NAME?.startsWith("smss-v47-")
+  ? "HEAD^" : null;
+if(packageBaseline){
+ try{
+  const baselineBlob=execFileSync("git",["rev-parse",packageBaseline+":package.json"],{encoding:"utf8"}).trim();
+  const headBlob=execFileSync("git",["rev-parse","HEAD:package.json"],{encoding:"utf8"}).trim();
+  if(baselineBlob===headBlob){
+   const index=changed.indexOf("package.json");
+   if(index>=0)changed.splice(index,1);
+  }
+ }catch{
+  // Missing comparison history is not permission to ignore package.json.
+ }
+}
 assert.ok(changed.length>0,"No V47 changes found");
 const allowed=path=>
  path.startsWith("src/v47/") ||
