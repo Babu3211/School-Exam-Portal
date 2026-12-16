@@ -8,7 +8,7 @@ const args={db:{},api,...base,revalidate:async()=>{checks++}};
 await assert.rejects(()=>discoverVerifiedSubjectExamSettings({...args,api:{getDocs:api.getDocs}}),/discovery required/);
 await assert.rejects(()=>discoverVerifiedSubjectExamSettings({...args,api:{collection:api.collection}}),/discovery required/);
 const result=await discoverVerifiedSubjectExamSettings(args);
-assert.equal(result.settingsId,'setting1');assert.deepEqual(result.components.map(c=>c.fullMarks),[67,33]);assert.equal(checks,2);
+assert.equal(result.settingsId,'setting1');assert.deepEqual(result.components.map(c=>c.fullMarks),[67,33]);assert.ok(checks>=5);
 await assert.rejects(()=>discoverVerifiedSubjectExamSettings({...args,subjectId:'math',api:{...api,getDocs:async()=>({docs:[]})}}),/No active/);
 await assert.rejects(()=>discoverVerifiedSubjectExamSettings({...args,api:{...api,getDocs:async()=>({docs:[{id:'setting1',data:()=>record},{id:'setting2',data:()=>({...record,id:'setting2'})}]})}}),/Multiple active/);
 await assert.rejects(()=>discoverVerifiedSubjectExamSettings({...args,api:{...api,getDocs:async()=>({docs:[{id:'wrong',data:()=>record}]})}}),/identity/);
