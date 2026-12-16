@@ -15,7 +15,7 @@ const api={
  runTransaction:async(_db,fn)=>fn({
   get:async ref=>{
    if(typeof ref==='object'&&ref.collection){return {docs:existing.map((data,i)=>({id:String(i),data:()=>data}))};}
-   const values={'schools/'+schoolId:schoolState,'schools/'+schoolId+'/members/'+uid:memberState,'schools/'+schoolId+'/exams/custom_123456789abc':termExists?{schoolId,term:'custom_123456789abc'}:null};
+   const values={['schools/'+schoolId]:schoolState,['schools/'+schoolId+'/members/'+uid]:memberState,['schools/'+schoolId+'/exams/custom_123456789abc']:termExists?{schoolId,term:'custom_123456789abc'}:null};
    const data=values[ref]??null;return {exists:()=>data!==null,data:()=>data};
   },
   set:(ref,data)=>writes.push({ref,data})
