@@ -10,13 +10,18 @@ const student=row('students/'+studentId,{class:classId,active:true});
 const otherStudent=row('students/student_2',{class:classId,active:true});
 const subject=row('subjects/'+subjectId,{class:classId,name:'Mathematics',active:true});
 const otherSubject=row('subjects/nepali',{class:classId,name:'Nepali',active:true});
+const studentMark=row('marks/mark_student_1',{classId,subjectId,studentId,examId:'1st',obtainedMarks:18});
+const studentAttendance=row('attendance/2083-01-01_student_1',{class:classId,studentId,date:'2083-01-01',present:true});
+const subjectAttendance=row('subject_attendance/'+classId+'/subjects/'+subjectId+'/days/2083-01-01/students/'+studentId,{classId,subjectId,studentId,date:'2083-01-01',status:'present'});
+const subjectMark=row('marks/mark_subject_math',{classId,subjectId,studentId:'student_2',examId:'1st',obtainedMarks:18});
+const componentMark=row('component_marks/component_math',{classId,subjectId,studentId:'student_2',examId:'1st',componentKey:'written',obtainedMarks:18});
 function worksheet(namespace,uid,student,subject){
  return row(namespace+'/'+uid+'/classes/'+classId+'/subjects/'+subject+'/students/'+student+'/themes/'+themeId,{teacherUid:uid,classId,subjectId:subject,studentId:student,themeId,format:'smss-v47-primary-math-draft-v1',ratings:'1234',date:'2083-01-01',revision:1});
 }
 const admin=worksheet('admin_assessment_drafts','admin_1',studentId,subjectId);
 const teacher=worksheet('teacher_assessment_drafts','teacher_1',studentId,subjectId);
 const other=worksheet('admin_assessment_drafts','admin_1','student_2','nepali');
-const records=[student,otherStudent,subject,otherSubject,admin,teacher,other];
+const records=[student,otherStudent,subject,otherSubject,studentMark,studentAttendance,subjectAttendance,subjectMark,componentMark,admin,teacher,other];
 const studentArgs={schoolId,classId,studentId,confirmation:'DELETE '+schoolId+'/'+studentId};
 const subjectArgs={schoolId,classId,subjectId,confirmation:'DELETE SUBJECT '+schoolId+'/'+subjectId};
 const expected=(result,paths)=>{
@@ -26,8 +31,8 @@ const expected=(result,paths)=>{
 };
 assert.equal(isOwnedWorksheet(admin.path,admin.data),true);
 assert.equal(isOwnedWorksheet(teacher.path,teacher.data),true);
-expected(buildStudentCascadeMutations({...studentArgs,records}),[student.path,admin.path,teacher.path]);
-expected(buildSubjectCascadeMutations({...subjectArgs,records}),[subject.path,admin.path,teacher.path]);
+expected(buildStudentCascadeMutations({...studentArgs,records}),[student.path,studentMark.path,studentAttendance.path,subjectAttendance.path,admin.path,teacher.path]);
+expected(buildSubjectCascadeMutations({...subjectArgs,records}),[subject.path,subjectMark.path,componentMark.path,subjectAttendance.path,admin.path,teacher.path]);
 const malformed={...admin,data:{...admin.data,teacherUid:'wrong_owner'}};
 assert.equal(isOwnedWorksheet(malformed.path,malformed.data),false);
 for(const [fn,args] of [[buildStudentCascadeMutations,studentArgs],[buildSubjectCascadeMutations,subjectArgs]]){
