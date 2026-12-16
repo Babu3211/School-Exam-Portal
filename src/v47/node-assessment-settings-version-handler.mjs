@@ -42,7 +42,7 @@ export function createV47AssessmentSettingsVersionHandler({auth,firestore,editEn
       !subjectSnap.exists||subjectData?.schoolId!==schoolId||subjectData?.class!==classId||subjectData?.active!==true||
       !settingsSnap.exists||legacy?.id!==id||legacy?.schoolId!==schoolId||legacy?.classId!==classId||legacy?.subjectId!==subjectId||legacy?.examId!==examId||legacy?.active!==true)
       throw Error('Assessment Settings scope or administrator access denied');
-    let currentVersion=1,currentComponents=legacy.components,currentVersionRef=null;
+    let currentVersion=1,currentComponents=legacy.components,currentVersionRef=null,seedLegacyVersion=false;
     if(headSnap.exists){
      if(prior?.format!=='smss-v47-assessment-settings-head-v1'||prior.settingsId!==id||prior.schoolId!==schoolId||prior.classId!==classId||prior.subjectId!==subjectId||prior.examId!==examId||!Number.isSafeInteger(prior.activeVersion)||prior.activeVersion<1||prior.versionId!==assessmentSettingsVersionId(id,prior.activeVersion))
       throw Error('Active Settings pointer is invalid');
