@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {prepareAssessmentSettingsVersion,legacyAssessmentSettingsVersion,resolveAssessmentSettingsVersion,assessmentSettingsVersionId} from './assessment-settings-versioning.mjs';
+const settings={id:'9_computer_final',schoolId:'300160003',classId:'9',subjectId:'computer',examId:'final',active:true,components:[{key:'internal',name:'Internal',fullMarks:4},{key:'practical',name:'Practical',fullMarks:36},{key:'term',name:'Term',fullMarks:10}]};
+const v1=legacyAssessmentSettingsVersion(settings);
+assert.equal(v1.version,1);assert.equal(v1.createdBy,'legacy_import');
+const v2=prepareAssessmentSettingsVersion({settings,components:[{key:'internal',name:'Internal',fullMarks:5},{key:'practical',name:'Practical',fullMarks:35},{key:'term',name:'Term',fullMarks:10}],version:2,createdBy:'adminA',previousVersionId:v1.versionId});
+assert.equal(v2.versionId,'9_computer_final_v2');assert.equal(v2.components[0].fullMarks,5);assert.equal(v1.components[0].fullMarks,4);
+const head={format:'smss-v47-assessment-settings-head-v1',settingsId:settings.id,schoolId:settings.schoolId,classId:settings.classId,subjectId:settings.subjectId,examId:settings.examId,activeVersion:2,versionId:v2.versionId,updatedBy:'adminA'};
+const resolved=resolveAssessmentSettingsVersion({settings,head,versions:[v2]});
+assert.equal(resolved.version,2);assert.equal(resolved.components[0].fullMarks,5);
+assert.throws(()=>resolveAssessmentSettingsVersion({settings,head:{...head,schoolId:'999999999'},versions:[v2]}),/scope mismatch/);
+assert.throws(()=>resolveAssessmentSettingsVersion({settings,head,versions:[]}),/Exactly one/);
+assert.throws(()=>prepareAssessmentSettingsVersion({settings,components:v2.components,version:3,createdBy:'adminA',previousVersionId:'wrong'}),/Previous/);
+assert.equal(assessmentSettingsVersionId(settings.id,1),'9_computer_final_v1');
+console.log('PASS immutable Assessment Settings version identity, legacy v1, independent component revisions, active pointer fail-closed validation');
