@@ -65,7 +65,8 @@ export function createAdminClassPublicationReaders({
   subject:firestore.doc(path('subjects',subjectId)),
   settings:firestore.doc(path('mark_settings',draftId)),
   draft:firestore.doc(path('class_mark_drafts',draftId)),
-  term:isCustomExamTermId(examId)?firestore.doc(path('exams',examId)):null
+  term:isCustomExamTermId(examId)?firestore.doc(path('exams',examId)):null,
+  termLabel:isCustomExamTermId(examId)?firestore.doc(path('exam_term_labels','placeholder')):null
  };
  const schoolCollection=firestore.collection(path('students'));
  if(typeof schoolCollection?.where!=='function')throw TypeError('Admin school student query required');
@@ -90,6 +91,10 @@ export function createAdminClassPublicationReaders({
    const termRecord=data(await get(refs.term));
    const resolved=validateCustomExamTermDocument({id:examId,data:termRecord,schoolId});
    if(!resolved.active)throw Error('Custom exam term inactive during publication review');
+   const termLabel=data(await get(firestore.doc(path('exam_term_labels',resolved.labelKey))));
+   if(!termLabel||termLabel.schoolId!==schoolId||termLabel.labelKey!==resolved.labelKey||
+      termLabel.normalizedLabel!==resolved.normalizedLabel||termLabel.termId!==examId||
+      termLabel.createdBy!==termRecord.createdBy)throw Error('Custom exam term label index missing or mismatched');
   }
   const subject=data(await get(refs.subject));
   if(subject?.schoolId!==schoolId||subject.class!==classId||
