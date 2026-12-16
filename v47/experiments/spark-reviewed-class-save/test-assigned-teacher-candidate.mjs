@@ -30,7 +30,7 @@ try{
  const ledger=p(teacherDb,'spark_reviewed_class_saves',id);
  let stored=(await api.getDocFromServer(ledger)).data();
  assert.equal(stored.draft.format,'smss-v47-teacher-class-draft-v1');assert.equal(stored.draft.entries[0].values.th,30);
- assert.equal((await api.getDocFromServer(p(teacherDb,'teacher_mark_drafts','teacherA','class_drafts',id))).exists(),false);
+ await env.withSecurityRulesDisabled(async c=>assert.equal((await api.getDoc(p(c.firestore(),'teacher_mark_drafts','teacherA','class_drafts',id))).exists(),false));
  for(const [db,uid,role] of [[adminDb,'admin','school_admin'],[viewerDb,'viewer','viewer'],[teacherDb,'teacherA','teacher']]){
   const read=await readReviewedClass({db,api,auth:{currentUser:{uid}},actor:{uid,schoolId,role,active:true},...scope});
   assert.equal(read.entries[0].values.th,30);assert.equal(read.adminReviewed,false);assert.equal(read.official,false);assert.equal(read.publicationAllowed,false);
