@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {previewDailyAttendanceExcel,saveDailyAttendanceExcelBatch} from './daily-attendance-excel-import.mjs';
+import {validateDailyAttendanceExcelSnapshot} from './attendance-excel-import-ui.mjs';
 
 const schoolId='12345678',date='2083-04-01',classId='9',uid='admin_1';
 const roster=[{id:'student_1',schoolId,class:classId,active:true},{id:'student_2',schoolId,class:classId,active:true}];
@@ -61,3 +62,16 @@ await assert.rejects(()=>saveDailyAttendanceExcelBatch({...args,...missing,entri
 assert.equal(missing.writes.length,0,'missing record must write nothing');
 
 console.log('PASS daily attendance Excel import: immutable expected-status CAS, editable status, strict scope/roster validation, transactional stale/missing rejection and no writes on rejected batch');
+
+const fullRoster=[{id:'student_1'},{id:'student_2'}];
+const currentRecords=[{studentId:'student_1',present:true},{studentId:'student_2',present:false}];
+const reviewedPreview={count:2,entries:[
+ {studentId:'student_1',expectedPresent:true,present:false},
+ {studentId:'student_2',expectedPresent:false,present:true}
+]};
+assert.equal(validateDailyAttendanceExcelSnapshot(reviewedPreview,{roster:fullRoster,records:currentRecords}),true);
+assert.throws(()=>validateDailyAttendanceExcelSnapshot({...reviewedPreview,count:1,entries:reviewedPreview.entries.slice(0,1)},{roster:fullRoster,records:currentRecords}),/complete active class roster/i);
+assert.throws(()=>validateDailyAttendanceExcelSnapshot({...reviewedPreview,entries:[reviewedPreview.entries[0],{...reviewedPreview.entries[1],expectedPresent:true}]},{roster:fullRoster,records:currentRecords}),/changed since the template/i);
+assert.throws(()=>validateDailyAttendanceExcelSnapshot({...reviewedPreview,entries:[reviewedPreview.entries[0],{...reviewedPreview.entries[1],studentId:'unknown'}]},{roster:fullRoster,records:currentRecords}),/unknown or duplicate/i);
+assert.throws(()=>validateDailyAttendanceExcelSnapshot(reviewedPreview,{roster:[...fullRoster,{id:'student_3'}],records:currentRecords}),/complete active class roster/i);
+console.log('PASS attendance Excel UI gate: full active roster and current expected-status snapshot required');
