@@ -51,25 +51,8 @@ await assert.rejects(()=>createNewSubjectExamSettings({db:{},api,actor:{...actor
 assert.equal(writes,1);
 console.log('V47 create-once subject examination settings contract tests passed (emulator still required)');
 
-// Multi-term creation is atomic: all reads before any set, no overwrites.
-{
- const seen=new Map(),written=[];let reads=0;
- const subject='schools/12345/subjects/computer';
- const multiApi={doc:(_db,...parts)=>parts.join('/'),runTransaction:async(_db,callback)=>{
-  const pending=[];await callback({get:async ref=>{assert.equal(pending.length,0,'All reads must precede writes');reads++;return ref===subject?{exists:()=>true,data:()=>({schoolId:'12345',class:'9',active:true})}:{exists:()=>seen.has(ref)}},set:(ref,data)=>pending.push([ref,data])});
-  for(const [ref,data] of pending){seen.set(ref,data);written.push(ref)}
- }};
- const created=await createNewSubjectExamSettings({db:{},api:multiApi,actor,settings,additionalTerms:['1st','2nd']});
- assert.equal(created.createdCount,3);assert.equal(reads,4);assert.equal(written.length,3);
- assert.deepEqual([...seen.values()].map(x=>x.examId),['final','1st','2nd']);
- assert.ok([...seen.values()].every(x=>JSON.stringify(x.components)===JSON.stringify(settings.components)));
- const third=prepareNewSubjectExamSettings({...settings,examId:'3rd'});
- await assert.rejects(createNewSubjectExamSettings({db:{},api:multiApi,actor,settings:third,additionalTerms:['weekly','1st']}),/already exist/);
- assert.equal(written.length,3);assert.equal(seen.has('schools/12345/mark_settings/9_computer_3rd'),false);
- await assert.rejects(createNewSubjectExamSettings({db:{},api:multiApi,actor,settings:third,additionalTerms:['3rd']}),/distinct/);
- await assert.rejects(createNewSubjectExamSettings({db:{},api:multiApi,actor:{...actor,role:'teacher'},settings:third,additionalTerms:['weekly']}),/School Admin/);
- assert.equal(written.length,3);
-}
+// A caller cannot expand one term's Settings into other terms.
+await assert.rejects(()=>createNewSubjectExamSettings({db:{},api,actor,settings,additionalTerms:['1st','2nd']}),/independently/);
 
 {
  const other=prepareNewSubjectExamSettings({...settings,subjectId:'math',components:[{key:'project',name:'Project',fullMarks:137.5}]});
@@ -112,6 +95,8 @@ console.log('PASS selected class Settings batch: original maxima, one-term scope
  assert.match(review,/prepareReviewableLegacySettingsEditor\(input\)/);
  const html=readFileSync(new URL('./marks-entry.html',import.meta.url),'utf8');
  assert.match(html,/Set Independent Term Components/);
+ assert.doesNotMatch(html,/additionalSettingsTerms|Apply identical settings to additional terms/);
+ assert.doesNotMatch(ui,/additionalTerms|additionalSettingsTerms/);
  assert.match(ui,/First Term बाट कुनै शीर्षक वा पूर्णाङ्क प्रतिलिपि हुँदैन/);
  const create=ui.slice(ui.indexOf("$('createLegacyClass').onclick"),ui.indexOf('function invalidateClassMarks'));
  assert.match(create,/const fresh=await readLegacyClassPreview\(\)/);
