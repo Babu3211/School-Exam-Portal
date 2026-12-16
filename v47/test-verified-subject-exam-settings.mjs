@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {loadVerifiedSubjectExamSettings} from './verified-subject-exam-settings.mjs';
 const data={id:'setting_1',schoolId:'12345',subjectId:'computer',examId:'final',classId:'9',active:true,components:[{key:'lab',name:'Lab',fullMarks:70},{key:'written',name:'Written',fullMarks:30}]};
 let checks=0;const revalidate=async()=>{checks++};
-const api={doc:(_db,...parts)=>parts,collection:(_db,...parts)=>parts,query:(path,...constraints)=>({path,constraints}),limit:n=>({limit:n}),getDocs:async q=>({docs:[]}),getDoc:async ref=>{if(ref.length===4){assert.deepEqual(ref,['schools','12345','mark_settings','setting_1']);return {exists:()=>true,data:()=>data}}return {exists:()=>false}}};
+const api={doc:(_db,...parts)=>parts,collection:(_db,...parts)=>parts,query:(path,...constraints)=>({path,constraints}),limit:n=>({limit:n}),getDocs:async q=>({docs:[]}),getDoc:async ref=>{if(ref[2]==='mark_settings_heads')return {exists:()=>false};if(ref[2]==='mark_settings'){assert.deepEqual(ref,['schools','12345','mark_settings','setting_1']);return {exists:()=>true,data:()=>data}}return {exists:()=>false}}};
 const base={db:{},api,schoolId:'12345',subjectId:'computer',examId:'final',classId:'9',settingsId:'setting_1',revalidate};
 const result=await loadVerifiedSubjectExamSettings(base);
 assert.ok(checks>=5);assert.deepEqual(result.components.map(c=>c.fullMarks),[70,30]);
