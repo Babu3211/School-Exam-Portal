@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import {updateCustomSchoolExamTerm} from './custom-exam-term-service.mjs';
-const schoolId='12345678',uid='admin_123',termId='custom_123456789abc';
+const schoolId='12345678',uid='admin_123',uid2='admin_456',termId='custom_123456789abc';
 const timestamp={seconds:456};
 const term={schoolId,term:termId,label:'Unit Test',normalizedLabel:'unit test',labelKey:'unit test',order:5,kind:'custom',active:true,schemaVersion:1,createdAt:{seconds:100},createdBy:uid,updatedAt:{seconds:100},updatedBy:uid};
 const school={id:schoolId,active:true},member={uid,schoolId,role:'school_admin',active:true};
 const session={schoolId,uid,role:'school_admin',authorization:'firestore-verified-read'};
+const session2={schoolId,uid:uid2,role:'school_admin',authorization:'firestore-verified-read'};
 const docs=new Map([
  ['schools/'+schoolId+'/exams/'+termId,structuredClone(term)],
  ['schools/'+schoolId+'/exam_term_labels/unit test',{schoolId,labelKey:'unit test',normalizedLabel:'unit test',termId,createdAt:term.createdAt,createdBy:uid}],
  ['schools/'+schoolId,school],
- ['schools/'+schoolId+'/members/'+uid,member]
+ ['schools/'+schoolId+'/members/'+uid,member],
+ ['schools/'+schoolId+'/members/'+uid2,{uid:uid2,schoolId,role:'school_admin',active:true}]
 ]);
 const writes=[];
 const api={
@@ -28,15 +30,17 @@ const api={
   update:(ref,data)=>{writes.push(['update',ref]);docs.set(ref,{...docs.get(ref),...data});}
  })
 };
-const renamed=await updateCustomSchoolExamTerm({db:{},api,session,termId,label:'Midterm Assessment',order:2});
+const renamed=await updateCustomSchoolExamTerm({db:{},api,session:session2,termId,label:'Midterm Assessment',order:2});
 assert.deepEqual(renamed,{id:termId,schoolId,label:'Midterm Assessment',order:2,active:true,kind:'custom'});
 assert.equal(docs.get('schools/'+schoolId+'/exams/'+termId).labelKey,'midterm assessment');
 assert.equal(docs.get('schools/'+schoolId+'/exams/'+termId).createdAt.seconds,100);
 assert.equal(docs.has('schools/'+schoolId+'/exam_term_labels/unit test'),false);
 assert.equal(docs.get('schools/'+schoolId+'/exam_term_labels/midterm assessment').termId,termId);
+assert.equal(docs.get('schools/'+schoolId+'/exam_term_labels/midterm assessment').createdBy,uid,'Rename must preserve original term creator identity');
+assert.equal(docs.get('schools/'+schoolId+'/exams/'+termId).updatedBy,uid2,'Rename audit must record the current Admin');
 assert.deepEqual(writes.map(x=>x[0]).sort(),['delete','set','update']);
 writes.length=0;
-const reordered=await updateCustomSchoolExamTerm({db:{},api,session,termId,order:1});
+const reordered=await updateCustomSchoolExamTerm({db:{},api,session:session2,termId,order:1});
 assert.equal(reordered.order,1);
 assert.equal(docs.get('schools/'+schoolId+'/exams/'+termId).label,'Midterm Assessment');
 assert.deepEqual(writes.map(x=>x[0]),['update']);
