@@ -37,7 +37,7 @@ try{
   const read=await readReviewedClass({db,api,auth:{currentUser:{uid}},actor:{uid,schoolId,role,active:true},...scope});
   assert.equal(read.entries[0].values.th,30);assert.equal(read.adminReviewed,false);assert.equal(read.official,false);assert.equal(read.publicationAllowed,false);
  }
- await assertFails(api.setDoc(p(otherDb,'spark_reviewed_class_saves',id),{...stored,savedBy:'other',saveRevision:2,savedAt:api.serverTimestamp()}));
+ await assertFails(api.getDoc(p(otherDb,'spark_reviewed_class_saves',id)));\n await assertFails(api.setDoc(p(otherDb,'spark_reviewed_class_saves',id),{...stored,savedBy:'other',saveRevision:2,savedAt:api.serverTimestamp()}));
  await assertFails(api.setDoc(p(viewerDb,'spark_reviewed_class_saves',id),{...stored,saveRevision:2,savedAt:api.serverTimestamp()}));
  await assertFails(api.setDoc(p(teacherDb,'marks','forbidden'),{schoolId}));
  await assertFails(api.setDoc(p(teacherDb,'official_marks_pointers','forbidden'),{schoolId}));
