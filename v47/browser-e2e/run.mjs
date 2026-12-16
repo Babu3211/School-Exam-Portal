@@ -1542,7 +1542,7 @@ try{
     assert.equal(await page.locator('#newSettingsComponents').inputValue(),'assessment,Assessment,137.5\nproject,Project,62.5');
     let settingsConfirmation='';approveSaveReview(page,d=>{settingsConfirmation=d.message()});
     await page.locator('#createExamSettings').click();
-    await wait(page,()=>document.getElementById('settingsCreateResult').textContent.includes('Settings created.'));
+    await wait(page,()=>document.getElementById('settingsCreateResult').textContent.includes('Settings created for ' ));
     assert.match(settingsConfirmation,/Mathematics/);assert.match(settingsConfirmation,/Assessment \/ 137\.5/);assert.match(settingsConfirmation,/Project \/ 62\.5/);
     const savedSettings=(await db.doc(customSettingsPath).get()).data();
     // Switching terms must clear the previous term's maxima. Each term is saved independently.
@@ -1561,7 +1561,7 @@ try{
     };
     const createOneTerm=async()=>{
      approveSaveReview(page);await page.locator('#createExamSettings').click();
-     await wait(page,()=>document.getElementById('settingsCreateResult').textContent.includes('Settings created.'));
+     await wait(page,()=>document.getElementById('settingsCreateResult').textContent.includes('Settings created for ' ));
     };
     await enterCustomComponents();await createOneTerm();
     for(const term of ['1st','2nd']){
