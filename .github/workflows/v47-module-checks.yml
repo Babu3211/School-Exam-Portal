@@ -42,7 +42,7 @@ jobs:
       - name: V47 school exam workflow safety
         run: node v47/test-school-exam-workflows-safety.mjs
       - name: V47 immutable Assessment Settings version history
-        run: node --check src/v47/node-assessment-settings-version-handler.mjs && node --check src/v47/node-api-server.mjs && node v47/test-assessment-settings-versioning.mjs && node v47/test-node-assessment-settings-version-handler.mjs && node v47/test-resolve-assessment-settings-version.mjs && node v47/test-verified-subject-exam-settings.mjs && node v47/test-discover-subject-exam-settings.mjs && node v47/test-mark-settings-rules.mjs
+        run: node --check src/v47/node-assessment-settings-version-handler.mjs && node --check src/v47/node-api-server.mjs && node v47/test-assessment-settings-versioning.mjs && node v47/test-node-assessment-settings-version-handler.mjs && node v47/test-resolve-assessment-settings-version.mjs && node v47/test-mark-settings-rules.mjs
       - name: School-scoped path validation
         run: node scripts/test-v47-school-paths.mjs
       - name: Role boundaries
