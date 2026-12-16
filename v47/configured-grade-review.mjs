@@ -1,4 +1,5 @@
 import {configuredReportEnrollment} from './elective-roster-display.mjs';
+import {isCustomExamTermId} from './exam-term-identity.mjs';
 // Separate read-only configured-maxima grade projection. The strict migrated
 // V46 report remains unchanged. Use existing V46 summary/GPA and layout;
 // no fabricated components, no publication, no grading approval.
@@ -9,8 +10,9 @@ import {validateConfiguredMarkComponents,primaryAchievementPair,inspectConfigure
 import {iemisEntryValues,iemisEntrySchema} from './iemis-entry.js';
 import {iemisComponentKey} from './iemis-ledger.js';
 const terms={'1st':'first','2nd':'second','3rd':'third',final:'annual'};
-export function prepareConfiguredGradeReview({schoolId,school,classNo,term,students,subjects,registeredSubjects=subjects,bySubject}){
- if(!/^(?:[1-9]|10)$/.test(classNo)||!Object.hasOwn(terms,term))throw Error('Configured grade preview requires Classes 1–10 and IEMIS terms');
+export function prepareConfiguredGradeReview({schoolId,school,classNo,term,resolvedTerm=null,students,subjects,registeredSubjects=subjects,bySubject}){
+ const customTerm=isCustomExamTermId(term)&&resolvedTerm?.id===term&&resolvedTerm?.schoolId===schoolId&&resolvedTerm?.kind==='custom'&&resolvedTerm.active===true&&typeof resolvedTerm.label==='string'&&resolvedTerm.label.trim()===resolvedTerm.label&&resolvedTerm.label.length>0&&resolvedTerm.label.length<=60;
+ if(!/^(?:[1-9]|10)$/.test(classNo)||(!Object.hasOwn(terms,term)&&!customTerm))throw Error('Configured grade preview requires Classes 1–10 and a verified exam term');
  const primary=Number(classNo)<=5;
  if(typeof school?.nameEnglish!=='string'||!school.nameEnglish.trim())throw Error('Verified school name required');
  const missingSubjects=new Set();
@@ -25,11 +27,12 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
  let referenceTermCredits=termGpa;
  // Only the verified grading semantics are fixed. No reference maximum,
  // subject-specific scale or compulsory subject list enters this projection.
- const required=primary?['count','obtained']:['participation','practical','term',...(annual?['theory']:[])];
+ const required=customTerm?[]:primary?['count','obtained']:['participation','practical','term',...(annual?['theory']:[])];
  for(const sub of subjects){
   const name=iemisSubjectKey(sub.name);
   if(!name||names.has(name)||!Number.isFinite(sub.creditHour)||sub.creditHour<=0||sub.creditHour>20)throw Error('Invalid subject identity or credit');
   names.add(name);
+  if(customTerm)customSubjects.add(sub.id);
   const data=bySubject.get(sub.id);
   if(!data){missingSubjects.add(sub.id);continue;}
   if(data.missing===true)missingSubjects.add(sub.id);
@@ -111,9 +114,9 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
   const row=byStudent.get(id);
   if(!row)throw Error('Student outside verified class');
   if(row.subjects.some(subject=>subject.summary?.absent===true))return {ready:false,reason:'Absent student result is not eligible for a Grade Sheet',html:null};
-  return renderConfiguredGradeSheetPreview({school,students,subjects,student:{...row,classNo,term,incomplete:row.subjects.some(subject=>subject.summary?.complete!==true)},academicYear:referenceTermCredits?'2083':undefined});
+  return renderConfiguredGradeSheetPreview({school,students,subjects,student:{...row,classNo,term,termLabel:customTerm?resolvedTerm.label:undefined,incomplete:row.subjects.some(subject=>subject.summary?.complete!==true)},academicYear:referenceTermCredits?'2083':undefined});
  };
- return Object.freeze({schoolId,school,classNo,term,students,subjects,rosterCount:students.length,subjectCount:subjects.length,ledger,ledgers:Object.freeze({grade:ledger}),electiveRosterPreview:sparse,summary:{complete:rows.every(row=>row.subjects.every(subject=>subject.summary?.complete===true)),total:rows.length,rows},missingSubjectCount:missingSubjects.size,missingSubjectNames:subjects.filter(s=>missingSubjects.has(s.id)).map(s=>s.name),printFor,previewOnly:true,configuredGradePreview:true,customAssessment:customSubjects.size>0,writeAuthorized:false,publicationAllowed:false});
+ return Object.freeze({schoolId,school,classNo,term,termLabel:customTerm?resolvedTerm.label:terms[term],customTerm,students,subjects,rosterCount:students.length,subjectCount:subjects.length,ledger,ledgers:Object.freeze({grade:ledger}),electiveRosterPreview:sparse,summary:{complete:rows.every(row=>row.subjects.every(subject=>subject.summary?.complete===true)),total:rows.length,rows},missingSubjectCount:missingSubjects.size,missingSubjectNames:subjects.filter(s=>missingSubjects.has(s.id)).map(s=>s.name),printFor,previewOnly:true,configuredGradePreview:true,customAssessment:customSubjects.size>0,writeAuthorized:false,publicationAllowed:false});
 }
 
 // Use one computed summary for the ledger, Excel and printed Grade Sheet.
