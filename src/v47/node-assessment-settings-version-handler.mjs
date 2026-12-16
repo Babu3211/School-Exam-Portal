@@ -16,9 +16,9 @@ export function createV47AssessmentSettingsVersionHandler({auth,firestore,editEn
   if(req.url!=='/api/v47/assessment-settings/version')return respond(404,{error:'Not found'});
   if(req.method!=='POST')return respond(405,{error:'Method not allowed'});
   if(editEnabled!==true)return respond(503,{error:'Assessment Settings version editing is disabled pending release approval'});
-  const token=/^Bearer ([^\\s]+)$/.exec(String(req.headers?.authorization||''))?.[1];
+  const token=/^Bearer ([^\s]+)$/.exec(String(req.headers?.authorization||''))?.[1];
   if(!token)return respond(401,{error:'Authentication required'});
-  if(!/^application\\/json(?:\\s*;|$)/i.test(String(req.headers?.['content-type']||'')))return respond(415,{error:'JSON required'});
+  if(!/^application\/json(?:\s*;|$)/i.test(String(req.headers?.['content-type']||'')))return respond(415,{error:'JSON required'});
   try{
    const chunks=[];let size=0;
    for await(const chunk of req){size+=Buffer.byteLength(chunk);if(size>8192)return respond(413,{error:'Settings payload too large'});chunks.push(Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk));}
