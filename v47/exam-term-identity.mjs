@@ -19,5 +19,11 @@ export async function requireActiveSchoolExamTerm({tx,api,db,schoolId,termId}){
  const data=snap.data();
  const term=validateCustomExamTermDocument({id:termId,data,schoolId});
  if(!term.active)throw new Error('Custom exam term is inactive');
+ const labelRef=api.doc(db,...schoolDocumentPath(schoolId,'exam_term_labels',term.labelKey).split('/'));
+ const labelSnap=await tx.get(labelRef);
+ const index=labelSnap?.exists?.()?labelSnap.data():null;
+ if(!index||index.schoolId!==schoolId||index.labelKey!==term.labelKey||
+    index.normalizedLabel!==term.normalizedLabel||index.termId!==termId||
+    index.createdBy!==term.createdBy)throw new Error('Custom exam term label index missing or mismatched');
  return term;
 }
