@@ -17,7 +17,7 @@ assert.match(direct,/publicationAllowed:false/);
 assert.match(direct,/adminReviewed!==false/);
 const rules=read('./diagnostics/teacher-internal-candidate-rules.mjs');
 assert.match(rules,/validTeacherDirect/);
-assert.match(rules,/teacherDirectDuty/);
+assert.match(rules,/teacherDirectLookup/);
 assert.match(rules,/resource\.data\.savedBy==request.auth.uid/);
 assert.match(rules,/current\(d\)/);
 console.log('PASS V47 teacher Save is one-step, school/assignment-scoped, CAS-guarded and non-public; Admin/Viewer share same ledger.');
