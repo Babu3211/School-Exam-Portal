@@ -4,7 +4,7 @@ import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testin
 import * as api from 'firebase/firestore';
 import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';
 import {saveReviewedClass,readReviewedClass} from './class-save.mjs';
-const projectId='demo-v47-spark-reviewed-class-save',schoolId='44331122',classId='9',subjectId='math',examId='3rd',id='9_math_3rd';
+const projectId='demo-v47-spark-reviewed-class-save',schoolId='44331122',classId='9',subjectId='math',examId='1st',id='9_math_1st';
 const env=await initializeTestEnvironment({projectId,firestore:{rules:readFileSync(new URL('./firestore.rules',import.meta.url),'utf8'),host:'127.0.0.1',port:8189}});
 const path=(db,...p)=>api.doc(db,'schools',schoolId,...p);
 const actor={uid:'admin',role:'school_admin',active:true,schoolId};
@@ -25,9 +25,9 @@ try{
  });
  const args={...scope,api,db:env.authenticatedContext('admin').firestore(),actor,auth:{currentUser:{uid:'admin'}}};
  const patchSchool=async data=>env.withSecurityRulesDisabled(c=>api.updateDoc(path(c.firestore()),data));
- for(const invalid of [{classId:'11'},{examId:'weekly'}]){
-  await assert.rejects(saveReviewedClass({...args,...invalid,expectedDraftRevision:1}),/four IEMIS terms only/);
-  await assert.rejects(readReviewedClass({...args,...invalid}),/four IEMIS terms only/);
+ for(const invalid of [{classId:'11'},{examId:'3rd'}]){
+  await assert.rejects(saveReviewedClass({...args,...invalid,expectedDraftRevision:1}),/three terms only/);
+  await assert.rejects(readReviewedClass({...args,...invalid}),/three terms only/);
  }
  await patchSchool({sparkReviewedClassSavesEnabled:false});
  await assert.rejects(saveReviewedClass({...args,expectedDraftRevision:1}),/not enabled/);
