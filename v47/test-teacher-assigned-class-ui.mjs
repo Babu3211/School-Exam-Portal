@@ -68,8 +68,10 @@ for(const name of ['saveVerifiedTeacherClassDraft','verifyStoredTeacherClassDraf
  'verifyTeacherSubjectAssignment','loadCompleteClassRoster','enforceSchoolIdle'])
  assert.ok(ui.includes(name),'Teacher draft requires '+name);
 assert.match(ui,/draftInspected=false/);
-assert.match(ui,/saveTeacherMarksToMainLedger/);\nassert.match(ui,/साझा Main Mark Ledger मा सुरक्षित भयो/);\nassert.doesNotMatch(ui,/teacher_mark_drafts/);
-assert.match(ui,/TeacherDraftPostSaveReviewError/);
+assert.match(ui,/saveTeacherMarksToMainLedger/);
+assert.match(ui,/साझा Main Mark Ledger मा सुरक्षित भयो/);
+assert.doesNotMatch(ui,/teacher_mark_drafts/);
+assert.doesNotMatch(ui,/TeacherDraftPostSaveReviewError/);
 assert.match(ui,/clearTeacherDraft\(\)/);
 assert.match(ui,/draftEpoch\+\+/);
 assert.doesNotMatch(ui,/\b(?:setDoc|addDoc|updateDoc|deleteDoc|runTransaction|writeBatch)\s*\(/,
@@ -175,9 +177,10 @@ assert.equal(schema[0].max,37);assert.equal(schema[2].max,148);
 const teacherGrid=readFileSync(new URL('./teacher-v46-grid-workspace.mjs',import.meta.url),'utf8');
 assert.match(teacherGrid,/new ConfiguredV46Grid\(/);
 assert.match(teacherGrid,/verifyTeacherSubjectAssignment/);
-assert.match(teacherGrid,/saveVerifiedTeacherClassDraft/);
+assert.match(teacherGrid,/saveTeacherMarksToMainLedger/);
 assert.doesNotMatch(teacherGrid,/saveVerifiedCompleteClassDraft|saveReviewedClass|savePrivateClassReview|['"]class_mark_drafts['"]/);
-assert.match(teacherGrid,/'teacher_mark_drafts',uid,'class_drafts'/);
+assert.match(teacherGrid,/spark_reviewed_class_saves/);
+assert.doesNotMatch(teacherGrid,/teacher_mark_drafts/);
 assert.match(teacherGrid,/grid\.prepareSubject|current\.prepareSubject/);
 assert.ok(native.includes('mountTeacherV46Grid'));
 console.log('PASS teacher uses the same configured IEMIS renderer with teacher-only data and save service');
