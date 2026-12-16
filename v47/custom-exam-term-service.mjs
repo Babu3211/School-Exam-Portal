@@ -16,7 +16,7 @@ export async function createCustomSchoolExamTerm({db,api,session,termId,label,or
  const schoolRef=api.doc(db,'schools',schoolId);
  const memberRef=api.doc(db,'schools',schoolId,'members',session.uid);
  const termRef=api.doc(db,'schools',schoolId,'exams',termId);
- const labelKey=encodeURIComponent(normalizedLabel);
+ const labelKey=normalizedLabel;
  const labelRef=api.doc(db,'schools',schoolId,'exam_term_labels',labelKey);
  const customTerms=api.query(api.collection(db,'schools',schoolId,'exams'),api.where('kind','==','custom'));
  const createdAt=api.serverTimestamp();
