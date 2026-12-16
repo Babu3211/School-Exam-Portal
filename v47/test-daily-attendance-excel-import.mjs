@@ -21,7 +21,7 @@ for(const bad of [
 ])assert.throws(()=>previewDailyAttendanceExcel({schoolId,classId,date,rows:bad,roster}));
 assert.throws(()=>previewDailyAttendanceExcel({schoolId,classId,date,rows,roster:[{...roster[0],schoolId:'87654321'},roster[1]]}));
 
-function fixture(status='Absent'){
+function fixture(status='Present'){
  const docs=new Map([
   ['schools/'+schoolId,{id:schoolId,active:true}],
   ['schools/'+schoolId+'/members/'+uid,{uid,schoolId,role:'school_admin',active:true}],
@@ -46,7 +46,7 @@ const result=await saveDailyAttendanceExcelBatch({...args,...good,entries:previe
 assert.equal(result.saved,2);assert.equal(result.changed,1);assert.equal(good.writes.length,1);
 assert.equal(good.docs.get('schools/'+schoolId+'/attendance/'+date+'_student_2').present,false);
 
-const stale=fixture('Present');
+const stale=fixture('Absent');
 await assert.rejects(()=>saveDailyAttendanceExcelBatch({...args,...stale,entries:preview.entries}),/changed since Excel export/i);
 assert.equal(stale.writes.length,0,'stale import must write nothing');
 
