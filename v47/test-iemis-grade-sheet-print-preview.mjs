@@ -30,7 +30,7 @@ assert.match(result.html,/noindex,nofollow/);
 assert.match(result.html,/background-repeat:repeat/);assert.match(result.html,/background-size:240px 160px/);
 assert.match(result.html,/&lt;script&gt;/);assert.match(result.html,/&lt;img/);assert.match(result.html,/English &amp; &lt;Science&gt;/);
 assert.doesNotMatch(result.html,/<script>|<img/);
-const incomplete=renderIemisGradeSheetPrint({...args,draftsBySubject:{english:{}}});assert.equal(incomplete.ready,false);assert.equal(incomplete.html,null);
+const incomplete=renderIemisGradeSheetPrint({...args,draftsBySubject:{english:{}}});assert.equal(incomplete.ready,true);assert.match(incomplete.html,/INCOMPLETE MARKS/);assert.match(incomplete.html,/GPA: Missing/);assert.match(incomplete.html,/Missing/);
 assert.throws(()=>renderIemisGradeSheetPrint({...args,school:{nameEnglish:''}}),/school name/);
 assert.throws(()=>renderIemisGradeSheetPrint({...args,school:{...args.school,addressEnglish:'x'.repeat(251)}}),/Invalid school address/);
 assert.throws(()=>renderIemisGradeSheetPrint({...args,school:{...args.school,addressEnglish:42}}),/Invalid school address/);
