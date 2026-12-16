@@ -1,6 +1,7 @@
 import {validateSchoolId} from './school-paths.mjs';
 import {validateSubjectMarkLimits} from './subject-mark-limits.mjs';
 import {validateMarkEntry,markEntryId} from './marks-service.mjs';
+import {requireActiveSchoolExamTerm} from './exam-term-identity.mjs';
 // Transactionally create a raw mark; never overwrite an existing record.
 export async function createSchoolMarkOnly({db,api,actor,schoolId,input}){
  validateSchoolId(schoolId);
@@ -20,6 +21,7 @@ export async function createSchoolMarkOnly({db,api,actor,schoolId,input}){
  await api.runTransaction(db,async tx=>{
   // All reads precede the write, so concurrent roster/subject changes retry the transaction.
   const [student,subject,assignment,existing,component,teacherAssignment]=await Promise.all([tx.get(studentRef),tx.get(subjectRef),tx.get(assignmentRef),tx.get(markRef),tx.get(componentRef),teacherRef?tx.get(teacherRef):Promise.resolve(null)]);
+  await requireActiveSchoolExamTerm({tx,api,db,schoolId,termId:entry.term});
   if(!student.exists()||student.data().schoolId!==schoolId||student.data().class!==entry.class)throw new Error('Student missing or in another class');
   if(!subject.exists()||subject.data().schoolId!==schoolId||subject.data().active!==true||subject.data().class!==entry.class)throw new Error('Subject missing, inactive or in another class');
   if(Array.isArray(subject.data().components)&&subject.data().components.length)throw new Error('Configured subject requires Assessment Settings component marks; raw marks cannot be saved');
