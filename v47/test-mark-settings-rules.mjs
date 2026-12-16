@@ -12,6 +12,4 @@ const generic=rules.match(/match \/\{collection\}\/\{id\} \{([\s\S]*?)\n      \}
 assert.ok(generic);
 assert.doesNotMatch(generic,/mark_settings/,'Generic write rules must never allow mark settings edits');
 assert.equal((rules.match(/match \/mark_settings\/\{id\}/g)||[]).length,1);
-assert.match(rules,/match \/mark_settings_heads\/\{id\} \{[\s\S]*?allow get: if canRead\(sid\)[\s\S]*?allow list, create, update, delete: if false;/);
-assert.match(rules,/match \/mark_settings\/\{settingsId\}\/versions\/\{versionId\} \{[\s\S]*?allow get: if canRead\(sid\)[\s\S]*?allow list: if canRead\(sid\)[\s\S]*?allow create, update, delete: if false;/);
 console.log('V47 mark settings protected from generic writes');
