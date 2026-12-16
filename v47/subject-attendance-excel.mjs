@@ -6,7 +6,7 @@ import {validateSubjectAttendance} from './subject-attendance-service.mjs';
 export const SUBJECT_ATTENDANCE_EXCEL_HEADERS=Object.freeze([
  'School ID','Class','Subject ID','Date (AD)','Student ID','Student Name','Status','Remark','Expected Revision'
 ]);
-const datePattern=/^\\d{4}-\\d{2}-\\d{2}$/;
+const datePattern=/^\d{4}-\d{2}-\d{2}$/;
 const idPattern=/^[A-Za-z0-9_-]{1,128}$/;
 const statuses=new Set(['present','absent','leave']);
 const scopeOf=({schoolId,classId,subjectId,date})=>{
@@ -14,7 +14,7 @@ const scopeOf=({schoolId,classId,subjectId,date})=>{
  if(!/^(?:ECD|LKG|UKG|[1-9]|1[0-2])$/.test(classId)||!idPattern.test(subjectId)||subjectId==='attendance'||!datePattern.test(date))throw Error('Invalid subject attendance Excel scope');
  return {schoolId,classId,subjectId,date};
 };
-const cleanText=v=>String(v??'').replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f]/g,'').trim();
+const cleanText=v=>String(v??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').trim();
 
 export function exportSubjectAttendanceWorkbook({schoolId,classId,subjectId,date,rows}){
  const scope=scopeOf({schoolId,classId,subjectId,date});
