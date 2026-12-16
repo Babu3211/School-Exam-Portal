@@ -112,6 +112,24 @@ function makeDatabase(count){
  const getSource=async()=>{queryReads++;return readers.loadAuthoritative({schoolId:scope.schoolId,uid:actorUid})};
  return {docs,put,db,readers,getSource,get writes(){return writes},get transactionQueryReads(){return transactionQueryReads},get queryReads(){return queryReads}};
 }
+// Custom-term publication requires a real, matching school exam record.
+{
+ const h=makeDatabase(2),examId='custom_mid-term',id='9_computer_'+examId;
+ const customScope={...scope,examId};
+ h.put(base+'/exams/'+examId,{schoolId:scope.schoolId,term:examId,label:'Mid Term'});
+ const oldSettings=h.docs.get(base+'/mark_settings/'+classDraftId);
+ const oldDraft=h.docs.get(base+'/class_mark_drafts/'+classDraftId);
+ h.put(base+'/mark_settings/'+id,{...oldSettings,id,...customScope});
+ h.put(base+'/class_mark_drafts/'+id,{...oldDraft,...customScope,settingsId:id});
+ const reader=createAdminClassPublicationReaders({firestore:h.db,...customScope,actorUid});
+ const accepted=await reader.loadAuthoritative({schoolId:scope.schoolId,uid:actorUid});
+ assert.equal(accepted.examId,examId);
+ h.docs.delete(base+'/exams/'+examId);
+ await assert.rejects(reader.loadAuthoritative({schoolId:scope.schoolId,uid:actorUid}),/Registered school exam term/);
+ h.put(base+'/exams/'+examId,{schoolId:'67890',term:examId,label:'Mid Term'});
+ await assert.rejects(reader.loadAuthoritative({schoolId:scope.schoolId,uid:actorUid}),/Registered school exam term/);
+}
+
 async function createStaged(count){
  const h=makeDatabase(count),readers=h.readers;
  const authoritative=await h.getSource();
