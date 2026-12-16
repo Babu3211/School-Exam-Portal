@@ -6,7 +6,8 @@ import {electiveSlotForSubject,verifiedSubjectRosterCandidate} from './elective-
 // Not wired to a public HTTP endpoint. No Firebase calls happen at import time.
 import {createHash} from 'node:crypto';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
-import {validateExamTerm} from './term-catalog.mjs';
+import {validateExamTermId,isCustomExamTermId} from './exam-term-identity.mjs';
+import {validateCustomExamTermDocument} from './custom-exam-term-schema.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
@@ -49,7 +50,7 @@ export function createAdminClassPublicationReaders({
 }){
  if(typeof requirePrivateReview!=='boolean')throw Error('Invalid private review requirement');
  let validExam=false;
- try{validExam=validateExamTerm(examId)===examId}catch{}
+ try{validExam=validateExamTermId(examId)===examId}catch{}
  if(typeof schoolId!=='string'||!schoolPattern.test(schoolId)||
     !classes.has(classId)||typeof subjectId!=='string'||!segment.test(subjectId)||
     !validExam||typeof actorUid!=='string'||!segment.test(actorUid))
@@ -63,7 +64,8 @@ export function createAdminClassPublicationReaders({
   school:firestore.doc(path()),member:firestore.doc(path('members',actorUid)),
   subject:firestore.doc(path('subjects',subjectId)),
   settings:firestore.doc(path('mark_settings',draftId)),
-  draft:firestore.doc(path('class_mark_drafts',draftId))
+  draft:firestore.doc(path('class_mark_drafts',draftId)),
+  term:isCustomExamTermId(examId)?firestore.doc(path('exams',examId)):null
  };
  const schoolCollection=firestore.collection(path('students'));
  if(typeof schoolCollection?.where!=='function')throw TypeError('Admin school student query required');
@@ -84,6 +86,15 @@ export function createAdminClassPublicationReaders({
   const school=data(await get(refs.school));
   const member=data(await get(refs.member));
   const actor=checkAdmin(school,member);
+  if(isCustomExamTermId(examId)){
+   const termRecord=data(await get(refs.term));
+   const resolved=validateCustomExamTermDocument({id:examId,data:termRecord,schoolId});
+   if(!resolved.active)throw Error('Custom exam term inactive during publication review');
+   const termLabel=data(await get(firestore.doc(path('exam_term_labels',resolved.labelKey))));
+   if(!termLabel||termLabel.schoolId!==schoolId||termLabel.labelKey!==resolved.labelKey||
+      termLabel.normalizedLabel!==resolved.normalizedLabel||termLabel.termId!==examId||
+      termLabel.createdBy!==termRecord.createdBy)throw Error('Custom exam term label index missing or mismatched');
+  }
   const subject=data(await get(refs.subject));
   if(subject?.schoolId!==schoolId||subject.class!==classId||
      subject.active!==true)throw Error('Verified active subject required');

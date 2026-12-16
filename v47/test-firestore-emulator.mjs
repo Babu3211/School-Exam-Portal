@@ -513,6 +513,31 @@ try{
  await assertFails(setDoc(doc(admin,'schools','12345678','exams','2nd'),{schoolId:'12345678',term:'2nd',examName:'Extra'}));
  // 98 Existing term cannot be edited, even by its School Admin
  await assertFails(updateDoc(doc(admin,'schools','12345678','exams','1st'),{term:'2nd'}));
+ // Custom terms support only atomic label rename and order changes; the stable ID and history remain fixed.
+ const customTermId='custom_123456789abc';
+ const customTermRef=doc(admin,'schools','12345678','exams',customTermId);
+ const oldLabelRef=doc(admin,'schools','12345678','exam_term_labels','unit test');
+ const newLabelRef=doc(admin,'schools','12345678','exam_term_labels','midterm assessment');
+ await assertSucceeds(runTransaction(admin,async tx=>{
+  tx.set(customTermRef,{schoolId:'12345678',term:customTermId,label:'Unit Test',normalizedLabel:'unit test',labelKey:'unit test',order:5,kind:'custom',active:true,schemaVersion:1,createdAt:serverTimestamp(),createdBy:'admin_12345678',updatedAt:serverTimestamp(),updatedBy:'admin_12345678'});
+  tx.set(oldLabelRef,{schoolId:'12345678',labelKey:'unit test',normalizedLabel:'unit test',termId:customTermId,createdAt:serverTimestamp(),createdBy:'admin_12345678'});
+ }));
+ await assertFails(updateDoc(customTermRef,{label:'Midterm Assessment',normalizedLabel:'midterm assessment',labelKey:'midterm assessment',updatedAt:serverTimestamp(),updatedBy:'admin_12345678'}));
+ await assertSucceeds(runTransaction(admin,async tx=>{
+  tx.set(newLabelRef,{schoolId:'12345678',labelKey:'midterm assessment',normalizedLabel:'midterm assessment',termId:customTermId,createdAt:serverTimestamp(),createdBy:'admin_12345678'});
+  tx.delete(oldLabelRef);
+  tx.update(customTermRef,{label:'Midterm Assessment',normalizedLabel:'midterm assessment',labelKey:'midterm assessment',order:2,updatedAt:serverTimestamp(),updatedBy:'admin_12345678'});
+ }));
+ const renamed=(await getDoc(customTermRef)).data();
+ assert.equal(renamed.term,customTermId);assert.equal(renamed.label,'Midterm Assessment');assert.equal(renamed.order,2);assert.equal(renamed.active,true);
+ await assertSucceeds(updateDoc(customTermRef,{order:1,updatedAt:serverTimestamp(),updatedBy:'admin_12345678'}));
+ await assertFails(updateDoc(customTermRef,{active:false,updatedAt:serverTimestamp(),updatedBy:'admin_12345678'}));
+ await assertFails(updateDoc(customTermRef,{label:'Forged Rename',normalizedLabel:'forged rename',labelKey:'forged rename',updatedAt:serverTimestamp(),updatedBy:'admin_12345678'}));
+ await assertFails(deleteDoc(newLabelRef));
+ await assertFails(updateDoc(customTermRef,{order:3,updatedAt:serverTimestamp(),updatedBy:'teacher_12345678'}));
+ await assertFails(updateDoc(customTermRef,{order:3,updatedAt:serverTimestamp(),updatedBy:'viewer_12345678'}));
+ await assertFails(deleteDoc(customTermRef));
+
  // 100-105 Assigned teacher may correct scoped marks, but not alter record identity.
  await assertSucceeds(setDoc(doc(admin,'schools','12345678','teacher_assignments','12345678:teacher_12345678:10:math'),{schoolId:'12345678',uid:'teacher_12345678',classId:'10',subjectId:'math',active:false}));
  await assertFails(updateDoc(mark(teacher,'12345678'),{theory:31}));

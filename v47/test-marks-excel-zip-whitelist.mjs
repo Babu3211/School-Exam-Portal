@@ -16,6 +16,8 @@ for(const name of [
 const source=readFileSync(new URL('./import-class-marks-excel.mjs',import.meta.url),'utf8');
 assert.match(source,/if\(!isAllowedMarksExcelZipPart\(name\)\)/,
  'XLSX parser must actually use the allowlist');
+assert.match(source,/row\[2\]!==examId\|\|row\[3\]!==label/,'Excel import must reject another Term ID or display label');
+assert.match(source,/\['Student ID','Student Name','Term ID','Term Label','Absent \(Yes\/No\)'/,'Excel template must include term identity columns');
 assert.match(source,/students\.some\(s=>!isActiveEnrolledStudent\(s\)\)/,
  'Legacy imported student without active field is valid, explicit inactive is rejected');
 console.log('V47 class marks XLSX ZIP allowlist: 6 accepted parts, traversal and unexpected parts rejected');

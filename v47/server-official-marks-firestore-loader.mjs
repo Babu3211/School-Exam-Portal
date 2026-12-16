@@ -9,6 +9,8 @@ import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {electiveSlotForSubject,verifiedSubjectRosterCandidate} from './elective-roster-review.mjs';
 import {prepareCommittedIemisReport} from './committed-iemis-report-preview.mjs';
+import {isCustomExamTermId} from './exam-term-identity.mjs';
+import {validateCustomExamTermDocument} from './custom-exam-term-schema.mjs';
 
 const schoolIdPattern=/^[0-9]{5,20}$/;
 const segment=/^[A-Za-z0-9_-]{1,128}$/;
@@ -28,7 +30,7 @@ const pageFields=['format','schoolId','publicationId','classId','subjectId','exa
  */
 export async function loadCommittedOfficialClassMarks({firestore,schoolId,classId,subjectId,examId,actorUid}){
  if(!schoolIdPattern.test(schoolId??'')||!classes.has(classId)||
-    !segment.test(subjectId??'')||!terms.has(examId)||!segment.test(actorUid??''))
+    !segment.test(subjectId??'')||!(terms.has(examId)||isCustomExamTermId(examId))||!segment.test(actorUid??''))
   throw new Error('Verified school, class, subject, term and user ID required');
  if(typeof firestore?.doc!=='function'||typeof firestore?.collection!=='function'||typeof firestore?.runTransaction!=='function')
   throw new TypeError('Trusted Firebase Admin Firestore required');
@@ -46,6 +48,15 @@ async function readCommittedSubject({firestore,tx,scope,actorUid,shared}){
      member?.schoolId!==schoolId||member?.uid!==actorUid||member.active!==true||
      !['school_admin','teacher','viewer'].includes(member.role))
    throw new Error('Active school membership required for official marks');
+  if(isCustomExamTermId(examId)){
+   const term=value(await tx.get(ref('exams',examId)));
+   const resolved=validateCustomExamTermDocument({id:examId,data:term,schoolId});
+   if(!resolved.active)throw new Error('Custom exam term inactive for official marks');
+   const index=value(await tx.get(ref('exam_term_labels',resolved.labelKey)));
+   if(!index||index.schoolId!==schoolId||index.labelKey!==resolved.labelKey||
+      index.normalizedLabel!==resolved.normalizedLabel||index.termId!==examId||
+      index.createdBy!==term.createdBy)throw new Error('Custom exam term label index missing or mismatched');
+  }
   const pointerId=officialClassPointerId(scope);
   const pointer=value(await tx.get(ref('official_marks_pointers',pointerId)));
   if(pointer===null)return resolveOfficialClassMarks({...scope,pointer:null,publication:null,entries:[]});

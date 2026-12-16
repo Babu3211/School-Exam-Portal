@@ -8,6 +8,7 @@ import {completeClassDraftId,prepareCompleteClassDraft} from './complete-class-d
 import {prepareTeacherClassDraft,verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
+import {requireActiveSchoolExamTerm} from './exam-term-identity.mjs';
 
 export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subjectId,examId,drafts,expectedRevision,loadedContext=null,reviewedTeacher=null,check,postCommitError}){
  // Do not introduce a cache-based decision for production. Existing SDK mocks
@@ -77,6 +78,7 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
  if(before)checkPrior(before.prior);
  await api.runTransaction(db,async tx=>{
   const current=validate(await Promise.all(refs.map(r=>tx.get(r))));
+  await requireActiveSchoolExamTerm({tx,api,db,schoolId,termId:examId});
   if(before&&!sameDraftRoster(before.roster,current.roster))throw Error('Class roster changed before Draft commit');
   if(before&&!sameMarkJson(before.settings.components,current.settings.components))throw Error('Examination Settings changed before Draft commit');
   checkPinned(current);

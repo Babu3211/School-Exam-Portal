@@ -63,6 +63,18 @@ jobs:
           node v47/test-teacher-assigned-class-ui.mjs
           npm run test:v47:attendance-complete
           npm run test:v47:attendance-save
+          npm run test:v47:daily-attendance-excel
+      - name: Custom exam terms and Excel identity
+        run: |
+          npm run test:v47:custom-term-rules
+          npm run test:v47:custom-term-service
+          npm run test:v47:exam-history
+          npm run test:v47:exam-management-custom-terms-ui
+          npm run test:v47:spark-draft-report
+          npm run test:v47:custom-term-grade-report-ui
+          npm run test:v47:class-marks-excel-sample
+          npm run test:v47:class-review-excel
+          npm run test:v47:marks-excel-zip
       - name: Student import and V46 parity
         run: |
           npm run test:v47:v46-student-schema

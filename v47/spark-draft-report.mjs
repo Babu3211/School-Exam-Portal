@@ -17,22 +17,23 @@ import {validateSchoolId} from './school-paths.mjs';
 import {validSchoolClass} from './class-catalog.mjs';
 import {validateExamTerm} from './term-catalog.mjs';
 import {prepareConfiguredMarksReview} from './configured-marks-review.mjs';
+import {isCustomExamTermId,requireActiveSchoolExamTerm} from './exam-term-identity.mjs';
 export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,term,assertCurrent,onProgress=()=>{},configuredMarks=false,configuredGrade=false,requireReviewed=false,nebPrivateGrade=false}){
  validateSchoolId(schoolId);
  const uid=auth?.currentUser?.uid;
  if(!uid||actor?.uid!==uid||actor?.schoolId!==schoolId||actor?.active!==true||actor?.role!=='school_admin'||typeof assertCurrent!=='function')
   throw Error('School Admin required for private Draft preview');
- if(nebPrivateGrade===true){if(!['11','12'].includes(classNo)||!['1st','2nd','3rd','final'].includes(term)||configuredMarks||configuredGrade||requireReviewed)throw Error('NEB private Term review scope required')}else if(configuredMarks===true){if(!validSchoolClass(classNo))throw Error('Invalid class');validateExamTerm(term)}else if(!/^(?:[1-9]|10)$/.test(classNo)||!['1st','2nd','3rd','final'].includes(term))throw Error('IEMIS Classes 1–10 and exam terms only');
+ if(nebPrivateGrade===true){if(!['11','12'].includes(classNo)||!['1st','2nd','3rd','final'].includes(term)||configuredMarks||configuredGrade||requireReviewed)throw Error('NEB private Term review scope required')}else if(configuredMarks===true){if(!validSchoolClass(classNo))throw Error('Invalid class');if(!isCustomExamTermId(term))validateExamTerm(term)}else if(configuredGrade===true){if(!/^(?:[1-9]|10)$/.test(classNo)||(!isCustomExamTermId(term)&&!['1st','2nd','3rd','final'].includes(term)))throw Error('IEMIS Grade preview requires Classes 1–10 and a verified IEMIS or custom term')}else if(!/^(?:[1-9]|10)$/.test(classNo)||!['1st','2nd','3rd','final'].includes(term))throw Error('IEMIS Classes 1–10 and exam terms only');
  const check=()=>{assertCurrent();if(auth.currentUser?.uid!==uid||actor.role!=='school_admin'||actor.active!==true||actor.schoolId!==schoolId)throw Error('School session changed')};
  const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null};
- const verify=async()=>{check();const session=await verifySchoolSession({schoolId,uid,readDocument});check();if(session.role!=='school_admin')throw Error('School Admin revoked')};
+ const verify=async()=>{check();const session=await verifySchoolSession({schoolId,uid,readDocument});check();if(session.role!=='school_admin')throw Error('School Admin revoked');return session};
  const subjectsQuery=()=>readRegisteredReportSubjects({db,api,schoolId,classId:classNo,assertCurrent:check});
  // Server-only query reads to avoid stale browser cache being treated as verified.
  const serverApi={...api,getDocs:api.getDocsFromServer,getDoc:api.getDocFromServer};
- await verify();
+ const session=await verify();
  const observed=nebPrivateGrade===true?await readNebAssignmentInventory({db,api,auth,actor,schoolId,classId:classNo,assertCurrent:check}):null;
  const [roster,registeredSubjects]=await boundedReadBatch([async()=>{const roster=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in Draft roster');return roster;},subjectsQuery],2,read=>read(),check);
- const scope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:registeredSubjects});const subjects=scope.subjects;
+ const scope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:registeredSubjects,session,readDocument});const subjects=scope.subjects;
  const configured=configuredMarks===true||configuredGrade===true||nebPrivateGrade===true;
  if(!configured)assertFullClassReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects:registeredSubjects,configuredSubjects:subjects});
  const enrollment=configuredReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects,registeredSubjects});
@@ -47,6 +48,7 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
   const [school,member,profile]=await Promise.all([tx.get(path()),tx.get(path('members',uid)),tx.get(path('school_settings','profile'))]);check();
   const sc=school.exists()?school.data():null,mem=member.exists()?member.data():null,pr=profile.exists()?profile.data():null;
   if(sc?.id!==schoolId||sc.active!==true||mem?.uid!==uid||mem.schoolId!==schoolId||mem.active!==true||mem.role!=='school_admin'||pr&&pr.schoolId!==schoolId)throw Error('School Admin access or profile changed');
+  const resolvedTerm=await requireActiveSchoolExamTerm({tx,api,db,schoolId,termId:term});
   const bySubject=new Map();
   for(const subject of subjects){
    let expectedIds=enrollment.get(subject.id);
@@ -80,14 +82,15 @@ export async function loadSparkDraftReport({db,api,auth,actor,schoolId,classNo,t
    }
    bySubject.set(subject.id,{components:config.components,entries:verified.entries,revision:verified.revision});
   }
-  return {school:{nameEnglish:pr?.nameEnglish||sc.name,nameNepali:pr?.nameNepali||'',addressEnglish:pr?.addressEnglish||'',addressNepali:pr?.addressNepali||''},bySubject};
+  return {school:{nameEnglish:pr?.nameEnglish||sc.name,nameNepali:pr?.nameNepali||'',addressEnglish:pr?.addressEnglish||'',addressNepali:pr?.addressNepali||''},bySubject,resolvedTerm};
  });
  const [after,afterRegistered]=await boundedReadBatch([()=>loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo}),subjectsQuery],2,read=>read(),check);
  if(!same(registeredSubjects,afterRegistered))throw Error('Registered subject catalogue changed during report; reload');
- const afterScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:afterRegistered});const afterSubjects=afterScope.subjects;
+ const afterSession=await verify();
+ const afterScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:afterRegistered,session:afterSession,readDocument});const afterSubjects=afterScope.subjects;
  if(!same(after.students,roster.students)||!same(afterSubjects,subjects)||scope.unconfiguredCount!==afterScope.unconfiguredCount||!same(scope.settings,afterScope.settings))throw Error('Roster or subjects changed during Draft review; reload');
  await verify();
- const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,registeredSubjects,bySubject:snapshot.bySubject};
+ const input={schoolId,school:snapshot.school,classNo,term,resolvedTerm:snapshot.resolvedTerm??scope.resolvedTerm,students:roster.students,subjects,registeredSubjects,bySubject:snapshot.bySubject};
  const observedAfter=nebPrivateGrade===true?await readNebAssignmentInventory({db,api,auth,actor,schoolId,classId:classNo,assertCurrent:check}):null;
  if(observed&&!same(observed,observedAfter))throw Error('Student assignments changed during review');
  const result=nebPrivateGrade===true?prepareNebPrivateGradeLedger({...input,subjects:subjects.filter(s=>snapshot.bySubject.has(s.id)),inventory:observed.inventory}):configuredMarks===true?prepareConfiguredMarksReview(input):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();

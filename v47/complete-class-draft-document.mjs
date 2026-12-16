@@ -4,14 +4,14 @@
 // strategy avoids a partial student-by-student draft write.
 import {validateSchoolId} from './school-paths.mjs';
 import {validSchoolClass} from './class-catalog.mjs';
-import {validateExamTerm} from './term-catalog.mjs';
+import {validateExamTermId} from './exam-term-identity.mjs';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 export const CLASS_DRAFT_MAX_BYTES=700000;
 export const CLASS_DRAFT_FORMAT='smss-v47-complete-class-draft-v1';
 const safeId=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(value);
 export function completeClassDraftId({classId,subjectId,examId}){
  if(!validSchoolClass(classId)||!safeId(subjectId))throw Error('Invalid class or subject for draft');
- validateExamTerm(examId);
+ validateExamTermId(examId);
  const result=classId+'_'+subjectId+'_'+examId;
  if(result.length>128)throw Error('Draft document ID exceeds Firestore safety limit');
  return result;

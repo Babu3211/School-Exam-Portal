@@ -2,6 +2,7 @@ import {validateCompleteClassMarks} from './class-mark-completeness.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {validateSubjectMarkLimits} from './subject-mark-limits.mjs';
 import {markEntryId} from './marks-service.mjs';
+import {requireActiveSchoolExamTerm} from './exam-term-identity.mjs';
 
 // Firestore transaction reads ALL records before writes. Limit to 3 students to
 // avoid exceeding the Firestore rules document-access budget on free-tier projects.
@@ -21,6 +22,7 @@ export async function saveCompleteClassMarks({db,api,actor,schoolId,classId,term
  }));
  const subjectRef=doc('subjects',subjectId);
  await api.runTransaction(db,async tx=>{
+  await requireActiveSchoolExamTerm({tx,api,db,schoolId,termId:term});
   const subject=await tx.get(subjectRef);
   if(!subject||typeof subject.exists!=='function'||typeof subject.data!=='function'||!subject.exists())throw new Error('Active subject required');
   const settings=subject.data();

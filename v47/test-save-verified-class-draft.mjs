@@ -214,3 +214,26 @@ console.log('PASS verified full-class Draft single-transaction save: authorized,
  assert.equal(f.writes.length,0);
  console.log('PASS Admin legacy elective Draft rejection before and inside transaction; zero writes');
 }
+
+// Custom terms are allowed in the Draft identity only when the transaction reads an active term owned by this school.
+{
+ const termId='custom_123456789abc',customSettings={...settings,id:classId+'_'+subjectId+'_'+termId,examId:termId};
+ const term={schoolId,term:termId,label:'Midterm',normalizedLabel:'midterm',labelKey:'midterm',order:2,kind:'custom',active:true,schemaVersion:1,createdAt:new Date(1),createdBy:uid,updatedAt:new Date(1),updatedBy:uid};
+ const f=fixture();f.store.delete('schools/'+schoolId+'/mark_settings/9_computer_final');
+ f.store.set('schools/'+schoolId+'/mark_settings/'+customSettings.id,customSettings);
+ f.store.set('schools/'+schoolId+'/exams/'+termId,term);
+ f.store.set('schools/'+schoolId+'/exam_term_labels/midterm',{schoolId,labelKey:'midterm',normalizedLabel:'midterm',termId,createdBy:uid});
+ const result=await saveVerifiedCompleteClassDraft({...context,examId:termId,api:f.api});
+ assert.equal(result.savedDraft,true);assert.equal(f.writes.length,1);
+ assert.equal(f.writes[0][1].examId,termId);
+}
+for(const state of ['missing','inactive','foreign']){
+ const termId='custom_abcdefghijkl',customSettings={...settings,id:classId+'_'+subjectId+'_'+termId,examId:termId};
+ const term={schoolId:state==='foreign'?'87654321':schoolId,term:termId,label:'Midterm',normalizedLabel:'midterm',labelKey:'midterm',order:2,kind:'custom',active:state!=='inactive',schemaVersion:1,createdAt:new Date(1),createdBy:uid,updatedAt:new Date(1),updatedBy:uid};
+ const f=fixture();f.store.delete('schools/'+schoolId+'/mark_settings/9_computer_final');
+ f.store.set('schools/'+schoolId+'/mark_settings/'+customSettings.id,customSettings);
+ if(state!=='missing'){f.store.set('schools/'+schoolId+'/exams/'+termId,term);f.store.set('schools/'+schoolId+'/exam_term_labels/midterm',{schoolId,labelKey:'midterm',normalizedLabel:'midterm',termId,createdBy:uid});}
+ await assert.rejects(saveVerifiedCompleteClassDraft({...context,examId:termId,api:f.api}));
+ assert.equal(f.writes.length,0,state+' custom term must not save a class draft');
+}
+console.log('PASS custom term class Draft transaction: active same-school term required');

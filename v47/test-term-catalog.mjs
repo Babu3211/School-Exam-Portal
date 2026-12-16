@@ -1,4 +1,54 @@
 import assert from 'node:assert/strict';
+import {validateCustomExamTermId,normalizeExamTermLabel,validateCustomExamTermDocument,assertUniqueExamTermLabel} from './custom-exam-term-schema.mjs';
+
+const customId='custom_123456789abc';
+const customDoc={schoolId:'12345678',term:customId,label:'Unit Test',normalizedLabel:'unit test',labelKey:'unit test',order:5,kind:'custom',active:true,schemaVersion:1,createdAt:{seconds:1},createdBy:'admin-1',updatedAt:{seconds:2},updatedBy:'admin-1'};
+assert.equal(validateCustomExamTermId(customId),customId);
+assert.equal(normalizeExamTermLabel('  UNIT   Test  '),'unit test');
+assert.equal(assertUniqueExamTermLabel('Quarterly',['First Term','Second Term']),'quarterly');
+assert.deepEqual(validateCustomExamTermDocument({id:customId,data:customDoc,schoolId:'12345678'}),{id:customId,schoolId:'12345678',label:'Unit Test',normalizedLabel:'unit test',order:5,active:true,kind:'custom'});
+for(const id of ['1st','custom_short','custom_ABCDEF123456','custom_123456789012345678901234567890123'])assert.throws(()=>validateCustomExamTermId(id),/Invalid custom/);
+for(const label of ['', '   ', 'x'.repeat(61), null])assert.throws(()=>normalizeExamTermLabel(label),/Invalid exam term label/);
+assert.throws(()=>assertUniqueExamTermLabel('  unit test ',['Unit Test']),/already exists/);
+for(const [patch,school] of [
+ [{schoolId:'87654321'},'12345678'],
+ [{term:'custom_abcdefghijkl'},'12345678'],
+ [{kind:'builtin'},'12345678'],
+ [{schemaVersion:2},'12345678'],
+ [{order:-1},'12345678'],
+ [{order:10000},'12345678'],
+ [{active:'true'},'12345678'],
+ [{label:'  Unit Test'},'12345678'],
+ [{unexpected:true},'12345678'],
+ [{createdBy:''},'12345678'],
+ [{updatedAt:null},'12345678']
+]){
+ const data={...customDoc,...patch};
+ assert.throws(()=>validateCustomExamTermDocument({id:customId,data,schoolId:school}));
+}
+assert.throws(()=>validateCustomExamTermDocument({id:customId,data:customDoc,schoolId:'87654321'}),/identity mismatch/);
+console.log('V47 custom exam term pure schema checks passed (authorization still requires server lookup)');
+import {resolveSchoolExamTerm} from './verified-exam-term-resolver.mjs';
+const verifiedSession={schoolId:'12345678',uid:'admin-1',role:'school_admin',authorization:'firestore-verified-read'};
+const termDocuments=new Map([
+ ['schools/12345678/exams/1st',{schoolId:'12345678',term:'1st'}],
+ ['schools/12345678/exams/'+customId,customDoc],
+ ['schools/12345678/exam_term_labels/unit test',{schoolId:'12345678',labelKey:'unit test',normalizedLabel:'unit test',termId:customId,createdBy:'admin-1'}],
+ ['schools/12345678/exams/custom_abcdefghijkl',{...customDoc,term:'custom_abcdefghijkl',active:false}],
+ ['schools/12345678/exams/custom_abcdefghijklmnop',{...customDoc,term:'custom_abcdefghijklmnop',schoolId:'87654321'}]
+]);
+const readServer=async path=>termDocuments.get(path)??null;
+assert.equal((await resolveSchoolExamTerm({schoolId:'12345678',termId:'1st',session:verifiedSession,readDocument:readServer})).label,'First Term');
+assert.equal((await resolveSchoolExamTerm({schoolId:'12345678',termId:customId,session:verifiedSession,readDocument:readServer})).normalizedLabel,'unit test');
+await assert.rejects(()=>resolveSchoolExamTerm({schoolId:'12345678',termId:'custom_abcdefghijkl',session:verifiedSession,readDocument:readServer}),/inactive/i);
+await assert.rejects(()=>resolveSchoolExamTerm({schoolId:'12345678',termId:'custom_missing12345',session:verifiedSession,readDocument:readServer}),/not found/i);
+await assert.rejects(()=>resolveSchoolExamTerm({schoolId:'87654321',termId:customId,session:verifiedSession,readDocument:readServer}),/Verified school session/i);
+await assert.rejects(()=>resolveSchoolExamTerm({schoolId:'12345678',termId:customId,session:{...verifiedSession,authorization:'client-claimed'},readDocument:readServer}),/Verified school session/i);
+await assert.rejects(()=>resolveSchoolExamTerm({schoolId:'12345678',termId:customId,session:verifiedSession,readDocument:async()=>({...customDoc,schoolId:'87654321'})}),/identity mismatch/i);
+await assert.rejects(()=>resolveSchoolExamTerm({schoolId:'12345678',termId:customId,session:verifiedSession,readDocument:async()=>({...customDoc,unexpected:true})}),/document fields/i);
+console.log('V47 server-backed school term resolver checks passed');
+
+
 import {EXAM_TERMS,validateExamTerm} from './term-catalog.mjs';
 import {validateMarkEntry,markEntryId} from './marks-service.mjs';
 import {validateCompleteClassMarks} from './class-mark-completeness.mjs';

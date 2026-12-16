@@ -882,17 +882,90 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow delete: if false;
       }
       match /exams/{id} {
-        function validExamTerm() {
+        function validBuiltinExamTerm() {
           return id in ['weekly', 'monthly', '1st', '2nd', '3rd', 'final']
             && request.resource.data.keys().hasOnly(['schoolId', 'term'])
             && request.resource.data.keys().hasAll(['schoolId', 'term'])
             && request.resource.data.schoolId == sid
             && request.resource.data.term == id;
         }
+        function validCustomExamTerm() {
+          let d = request.resource.data;
+          let labelPath = /databases/$(database)/documents/schools/$(sid)/exam_term_labels/$(d.labelKey);
+          return id.matches('^custom_[a-z0-9]{12,32}$')
+            && d.keys().hasOnly(['schoolId','term','label','normalizedLabel','labelKey','order','kind','active','schemaVersion','createdAt','createdBy','updatedAt','updatedBy'])
+            && d.keys().hasAll(['schoolId','term','label','normalizedLabel','labelKey','order','kind','active','schemaVersion','createdAt','createdBy','updatedAt','updatedBy'])
+            && d.schoolId == sid && d.term == id && d.kind == 'custom' && d.schemaVersion == 1
+            && d.label is string && d.label.size() >= 1 && d.label.size() <= 60
+            && d.label.matches('.*\\\\S.*')
+            && d.normalizedLabel is string && d.normalizedLabel.size() >= 1 && d.normalizedLabel.size() <= 60
+            && !d.normalizedLabel.matches('.*/.*') && d.normalizedLabel != '.' && d.normalizedLabel != '..' && !d.normalizedLabel.matches('^__.*__$') && d.labelKey == d.normalizedLabel
+            && existsAfter(labelPath)
+            && getAfter(labelPath).data.termId == id
+            && getAfter(labelPath).data.normalizedLabel == d.normalizedLabel
+            && d.order is int && d.order >= 0 && d.order <= 9999
+            && d.active == true
+            && d.createdAt == request.time && d.updatedAt == request.time
+            && d.createdBy == request.auth.uid && d.updatedBy == request.auth.uid;
+        }
+        function validCustomExamTermUpdate() {
+          let before = resource.data;
+          let after = request.resource.data;
+          let oldLabelPath = /databases/$(database)/documents/schools/$(sid)/exam_term_labels/$(before.labelKey);
+          let newLabelPath = /databases/$(database)/documents/schools/$(sid)/exam_term_labels/$(after.labelKey);
+          return id.matches('^custom_[a-z0-9]{12,32}$')
+            && before.keys().hasOnly(['schoolId','term','label','normalizedLabel','labelKey','order','kind','active','schemaVersion','createdAt','createdBy','updatedAt','updatedBy'])
+            && after.keys().hasOnly(['schoolId','term','label','normalizedLabel','labelKey','order','kind','active','schemaVersion','createdAt','createdBy','updatedAt','updatedBy'])
+            && after.keys().hasAll(['schoolId','term','label','normalizedLabel','labelKey','order','kind','active','schemaVersion','createdAt','createdBy','updatedAt','updatedBy'])
+            && before.schoolId == sid && after.schoolId == sid && before.term == id && after.term == id
+            && before.kind == 'custom' && after.kind == 'custom' && before.schemaVersion == 1 && after.schemaVersion == 1
+            && before.active == true && after.active == true
+            && before.createdAt == after.createdAt && before.createdBy == after.createdBy
+            && after.label is string && after.label.size() >= 1 && after.label.size() <= 60
+            && after.label.matches('.*\\\\S.*')
+            && after.normalizedLabel is string && after.normalizedLabel.size() >= 1 && after.normalizedLabel.size() <= 60
+            && !after.normalizedLabel.matches('.*/.*') && after.normalizedLabel != '.' && after.normalizedLabel != '..'
+            && !after.normalizedLabel.matches('^__.*__$') && after.labelKey == after.normalizedLabel
+            && after.order is int && after.order >= 0 && after.order <= 9999
+            && after.updatedAt == request.time && after.updatedBy == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['label','normalizedLabel','labelKey','order','updatedAt','updatedBy'])
+            && exists(oldLabelPath) && get(oldLabelPath).data.termId == id
+            && ((after.labelKey == before.labelKey
+                && existsAfter(oldLabelPath) && getAfter(oldLabelPath).data.termId == id)
+              || (after.labelKey != before.labelKey
+                && !existsAfter(oldLabelPath)
+                && existsAfter(newLabelPath)
+                && getAfter(newLabelPath).data.termId == id
+                && getAfter(newLabelPath).data.normalizedLabel == after.normalizedLabel));
+        }
         allow get, list: if canRead(sid);
-        allow create: if memberRole(sid, 'school_admin') && validExamTerm();
-        // Exam terms are create-only until audited dependent-record deletion is implemented.
-        allow update, delete: if false;
+        allow create: if memberRole(sid, 'school_admin') && (validBuiltinExamTerm() || validCustomExamTerm());
+        allow update: if memberRole(sid, 'school_admin') && validCustomExamTermUpdate();
+        allow delete: if false;
+      }
+      match /exam_term_labels/{labelKey} {
+        function validExamTermLabelIndex() {
+          let d = request.resource.data;
+          let termPath = /databases/$(database)/documents/schools/$(sid)/exams/$(d.termId);
+          return d.keys().hasOnly(['schoolId','labelKey','normalizedLabel','termId','createdAt','createdBy'])
+            && d.keys().hasAll(['schoolId','labelKey','normalizedLabel','termId','createdAt','createdBy'])
+            && d.schoolId == sid && d.labelKey == labelKey && d.normalizedLabel == labelKey
+            && d.normalizedLabel is string && d.normalizedLabel.size() >= 1 && d.normalizedLabel.size() <= 60
+            && !d.normalizedLabel.matches('.*/.*') && d.normalizedLabel != '.' && d.normalizedLabel != '..' && !d.normalizedLabel.matches('^__.*__$')
+            && d.termId.matches('^custom_[a-z0-9]{12,32}$')
+            && d.createdAt == request.time
+            && existsAfter(termPath)
+            && getAfter(termPath).data.createdBy == d.createdBy
+            && getAfter(termPath).data.labelKey == labelKey
+            && getAfter(termPath).data.normalizedLabel == d.normalizedLabel;
+        }
+        allow get, list: if canRead(sid);
+        allow create: if memberRole(sid, 'school_admin') && validExamTermLabelIndex();
+        allow update: if false;
+        allow delete: if memberRole(sid, 'school_admin')
+          && resource.data.schoolId == sid && resource.data.termId.matches('^custom_[a-z0-9]{12,32}$')
+          && existsAfter(/databases/$(database)/documents/schools/$(sid)/exams/$(resource.data.termId))
+          && getAfter(/databases/$(database)/documents/schools/$(sid)/exams/$(resource.data.termId)).data.labelKey != labelKey;
       }
       // Dynamic components are defined by each school's verified subject/exam settings.
       // No fixed Computer maxima or alternate per-student write path is permitted.

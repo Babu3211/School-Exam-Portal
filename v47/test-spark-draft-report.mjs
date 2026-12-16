@@ -16,6 +16,7 @@ const api={doc:(_db,...p)=>p.join('/'),collection:(_db,...p)=>p.join('/'),where:
  runTransaction:async(_db,fn)=>fn({get:async p=>snap(p),set:()=>{throw Error('No writes')}})};
 const args={db:{},api,auth:{currentUser:{uid}},actor,schoolId,classNo,term,assertCurrent:()=>{}};
 await assert.rejects(loadSparkDraftReport({...args,actor:{...actor,role:'viewer'}}),/School Admin/);
+await assert.rejects(loadSparkDraftReport({...args,term:'weekly',configuredGrade:true}),/IEMIS Grade preview/);
 const original=docs.get(base+'/class_mark_drafts/'+id);docs.delete(base+'/class_mark_drafts/'+id);
 await assert.rejects(loadSparkDraftReport(args),{code:'smss/report-draft-missing',message:/Missing settings or saved Draft/});
 const configured=docs.get(base+'/mark_settings/'+id);docs.delete(base+'/mark_settings/'+id);
@@ -560,4 +561,45 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  assert.match(grade.ledger.body,/3\.60/);assert.match(grade.printFor('s1').html,/40 \/ 50/);assert.match(grade.printFor('s1').html,/NOT VALID FOR OFFICIAL USE/);
  const incomplete=prepareConfiguredGradeReview({...args,bySubject:new Map()});assert.equal(incomplete.summary.rows[0].gpa,null);assert.match(incomplete.ledger.body,/Missing/);assert.equal(incomplete.printFor('s1').ready,true);assert.match(incomplete.printFor('s1').html,/NOT VALID FOR OFFICIAL USE/);assert.match(incomplete.printFor('s1').html,/GPA: Missing/);
  console.log('PASS custom configured components: same totals, GPA, ledger and internal grade sheet; missing selected marks refused');
+}
+
+{
+ const customTerm='custom_123456789abc',customDraftId='1_math_'+customTerm;
+ const customBase='schools/'+schoolId;
+ const customTermData={schoolId,term:customTerm,label:'Unit Test',normalizedLabel:'unit test',labelKey:'unit test',order:5,kind:'custom',active:true,schemaVersion:1,createdAt:new Date(1),createdBy:uid,updatedAt:new Date(2),updatedBy:uid};
+ const customIndex={schoolId,labelKey:'unit test',normalizedLabel:'unit test',termId:customTerm,createdAt:new Date(1),createdBy:uid};
+ const customSettings={id:customDraftId,schoolId,classId:classNo,subjectId,examId:customTerm,active:true,components:[{key:'project',name:'Project',fullMarks:40},{key:'test',name:'Test',fullMarks:60}]};
+ const customDraft={format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId,classId:classNo,subjectId,examId:customTerm,settingsId:customDraftId,rosterCount:1,revision:1,updatedBy:uid,updatedAt:'custom-test',entries:[{studentId:'s1',isAbsent:false,values:{project:30,test:50},totalObtained:80}]};
+ const customDocs=new Map([
+  [customBase,{id:schoolId,name:'Synthetic School',active:true}],
+  [customBase+'/members/'+uid,actor],
+  [customBase+'/students/s1',{schoolId,class:classNo,name:'Test Student',active:true}],
+  [customBase+'/subjects/math',{schoolId,class:classNo,name:'Mathematics',active:true,creditHour:4}],
+  [customBase+'/exams/'+customTerm,customTermData],
+  [customBase+'/exam_term_labels/unit test',customIndex],
+  [customBase+'/mark_settings/'+customDraftId,customSettings],
+  [customBase+'/class_mark_drafts/'+customDraftId,customDraft]
+ ]);
+ const customSnap=p=>({id:p.split('/').at(-1),ref:{path:p},exists:()=>customDocs.has(p),data:()=>structuredClone(customDocs.get(p))});
+ const customApi={...api,
+  getDocFromServer:async p=>customSnap(p),
+  getDocsFromServer:async q=>{
+   const docsInCollection=[...customDocs.keys()].filter(p=>p.startsWith(q.path+'/')&&!p.slice(q.path.length+1).includes('/')).map(customSnap);
+   const filtered=docsInCollection.filter(d=>q.conditions.filter(Array.isArray).every(([field,op,value])=>op!=='=='||d.data()?.[field]===value));
+   return {docs:filtered};
+  },
+  runTransaction:async(_db,fn)=>fn({get:async p=>customSnap(p),set:()=>{throw Error('No writes')}})
+ };
+ const customReport=await loadSparkDraftReport({...args,api:customApi,term:customTerm,configuredGrade:true});
+ assert.equal(customReport.customTerm,true);
+ assert.equal(customReport.termLabel,'Unit Test');
+ assert.equal(customReport.summary.complete,true);
+ assert.equal(customReport.summary.rows[0].gpa,3.6);
+ assert.equal(customReport.publicationAllowed,false);
+ assert.match(customReport.ledger.head,/<th>GPA<\/th>/);
+ assert.match(customReport.printFor('s1').html,/Unit Test/);
+ assert.match(customReport.printFor('s1').html,/NOT VALID FOR OFFICIAL USE/);
+ const customXlsx=new TextDecoder().decode(await legacyGradePreviewExcel(customReport).arrayBuffer());
+ assert.match(customXlsx,/Term ID/);assert.match(customXlsx,/Term Label/);assert.match(customXlsx,/custom_123456789abc/);assert.match(customXlsx,/Unit Test/);
+ console.log('PASS custom term private Grade Ledger, Grade Sheet and XLSX use verified term ID/label; no writes or publication');
 }

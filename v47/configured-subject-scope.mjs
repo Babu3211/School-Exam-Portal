@@ -6,9 +6,11 @@ import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs'
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {validSchoolClass} from './class-catalog.mjs';
 import {validateExamTerm} from './term-catalog.mjs';
-export function selectConfiguredSubjects({schoolId,classId,examId,subjects,settings}){
+import {isCustomExamTermId} from './exam-term-identity.mjs';
+import {resolveSchoolExamTerm} from './verified-exam-term-resolver.mjs';
+export function selectConfiguredSubjects({schoolId,classId,examId,subjects,settings,resolvedTerm=null}){
  if(!/^\d{5,20}$/.test(schoolId)||!validSchoolClass(classId)||!Array.isArray(subjects)||subjects.length>100||!Array.isArray(settings)||settings.length>100)throw Error('Invalid settings subject inventory');
- validateExamTerm(examId);
+ if(isCustomExamTermId(examId)){if(resolvedTerm?.id!==examId||resolvedTerm.schoolId!==schoolId||resolvedTerm.kind!=='custom'||resolvedTerm.active!==true)throw Error('Verified active custom exam term required');}else validateExamTerm(examId);
  const catalogue=new Map(),selected=[],seen=new Set(),verifiedSettings=new Map();
  for(const s of subjects){
   if(!s||s.schoolId!==schoolId||s.class!==classId||typeof s.name!=='string'||!s.name.trim()||!/^[A-Za-z0-9_-]{1,128}$/.test(s.id??'')||catalogue.has(s.id))throw Error('Foreign or duplicate class subject');
@@ -27,12 +29,14 @@ export function selectConfiguredSubjects({schoolId,classId,examId,subjects,setti
  const unconfiguredSubjects=registeredSubjects.filter(s=>!seen.has(s.id));
  return {subjects:selected,registeredSubjects,unconfiguredSubjects,settings:selected.map(s=>verifiedSettings.get(s.id)),unconfiguredCount:unconfiguredSubjects.length};
 }
-export async function readConfiguredSubjectScope({db,api,schoolId,classId,examId,assertCurrent,subjects}){
+export async function readConfiguredSubjectScope({db,api,schoolId,classId,examId,assertCurrent,subjects,session=null,readDocument=null}){
+ assertCurrent();
+ const resolvedTerm=isCustomExamTermId(examId)?await resolveSchoolExamTerm({schoolId,termId:examId,session,readDocument}):null;
  assertCurrent();
  const q=api.query(api.collection(db,'schools',schoolId,'mark_settings'),api.where('classId','==',classId),api.where('examId','==',examId),api.where('active','==',true),api.limit(101));
  const snap=await api.getDocsFromServer(q);assertCurrent();
  const settings=snap.docs.map(d=>{const data=d.data();if(data.id!==d.id||d.ref?.path!==undefined&&d.ref.path!=='schools/'+schoolId+'/mark_settings/'+d.id)throw Error('Settings document identity mismatch');return data});
- return selectConfiguredSubjects({schoolId,classId,examId,subjects,settings});
+ return {...selectConfiguredSubjects({schoolId,classId,examId,subjects,settings,resolvedTerm}),resolvedTerm};
 }
 
 // Full raw subject records are retained for report snapshot comparison; unlike

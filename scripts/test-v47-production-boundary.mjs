@@ -40,17 +40,33 @@ if(changed.includes("package.json")){
  const originalScripts=baseline.scripts||{};
  const currentScripts=current.scripts||{};
  const privateSaveScript="node v47/test-teacher-private-save-only.mjs";
- const privateSaveAppend=" && npm run test:v47:teacher-private-save";
  const subjectSettingsScript="node v47/test-create-subject-exam-settings.mjs";
  const subjectNameEditScript="node v47/test-subject-name-edit.mjs";
- const subjectAppend=" && npm run test:v47:subject-settings && npm run test:v47:subject-name-edit";
+ const customTermRulesScript="node v47/test-custom-exam-term-rules.mjs";
+ const customTermServiceScript="node v47/test-custom-exam-term-service.mjs && node v47/test-custom-exam-term-update.mjs && node v47/test-save-verified-class-draft.mjs";
+ const examHistoryScript="node v47/test-exam-history.mjs";
+ const examManagementUiScript="node v47/test-exam-management-custom-terms-ui.mjs";
+ const sparkDraftReportScript="node v47/test-spark-draft-report.mjs";
+ const customTermGradeUiScript="node v47/test-custom-term-grade-report-ui.mjs";
+ const dailyAttendanceExcelScript="node v47/test-daily-attendance-excel.mjs";
+ const customTermAppend=" && npm run test:v47:custom-term-rules && npm run test:v47:exam-history && npm run test:v47:exam-management-custom-terms-ui && npm run test:v47:spark-draft-report && npm run test:v47:custom-term-grade-report-ui && npm run test:v47:custom-term-service";
+ const expectedTestV47=originalScripts["test:v47"]+
+   (originalScripts["test:v47"].includes("npm run test:v47:teacher-private-save")?"":privateSaveAppend+subjectAppend)+
+   (originalScripts["test:v47"].includes("npm run test:v47:custom-term-rules")?"":customTermAppend);
  packageScriptsSafe=Object.entries(originalScripts).every(([key,value])=>
-     key==="test:v47" ? currentScripts[key]===value+privateSaveAppend+subjectAppend : currentScripts[key]===value)
+     key==="test:v47" ? currentScripts[key]===expectedTestV47 : currentScripts[key]===value)
    && currentScripts["test:v47:teacher-private-save"]===privateSaveScript
    && currentScripts["test:v47:subject-settings"]===subjectSettingsScript
    && currentScripts["test:v47:subject-name-edit"]===subjectNameEditScript
+   && currentScripts["test:v47:custom-term-rules"]===customTermRulesScript
+   && currentScripts["test:v47:custom-term-service"]===customTermServiceScript
+   && currentScripts["test:v47:exam-history"]===examHistoryScript
+   && currentScripts["test:v47:exam-management-custom-terms-ui"]===examManagementUiScript
+   && currentScripts["test:v47:spark-draft-report"]===sparkDraftReportScript
+   && currentScripts["test:v47:custom-term-grade-report-ui"]===customTermGradeUiScript
+   && currentScripts["test:v47:daily-attendance-excel"]===dailyAttendanceExcelScript
    && Object.keys(currentScripts).filter(key=>!(key in originalScripts)).every(key=>
-     ["test:v47:teacher-private-save","test:v47:subject-settings","test:v47:subject-name-edit"].includes(key))
+     ["test:v47:teacher-private-save","test:v47:subject-settings","test:v47:subject-name-edit","test:v47:custom-term-rules","test:v47:custom-term-service","test:v47:exam-history","test:v47:exam-management-custom-terms-ui","test:v47:spark-draft-report","test:v47:custom-term-grade-report-ui","test:v47:daily-attendance-excel"].includes(key))
    && Object.entries(baseline).filter(([key])=>key!=="scripts").every(([key,value])=>JSON.stringify(current[key])===JSON.stringify(value))
    && Object.keys(current).every(key=>key==="scripts" || key in baseline);
 }
