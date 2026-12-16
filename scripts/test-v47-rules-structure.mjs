@@ -262,3 +262,6 @@ assert.match(rules,/d\.state == 'draft'/,'Draft collection may not publish resul
 assert.equal((rules.match(/match \/\{document=\*\*\}/g)||[]).length,1,'Default deny must remain unique');
 assert.ok(rules.trimEnd().endsWith('}'),'Rules missing final closing brace');
 console.log('V47 current Firestore rules structural contract passed; emulator authorization remains mandatory');
+
+// Run the exhaustive term allowlist parity gate as part of the Firestore rules CI suite.
+await import('../v47/test-term-rules-parity.mjs');
