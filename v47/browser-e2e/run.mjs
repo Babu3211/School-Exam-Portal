@@ -908,6 +908,7 @@ try{
    ledger=(await teacherLedger.get()).data();
    assert.equal(ledger.saveRevision,2);assert.equal(ledger.draft.entries[0].values.got,19);
    assert.deepEqual(errors,[]);
+   try{
    const adminPage=adminSession.page;
    await adminPage.goto(origin+'/marks-entry.html?schoolId='+sid);
    await wait(adminPage,()=>!document.getElementById('login').disabled);
@@ -931,13 +932,7 @@ try{
    assert.equal((await db.collection(root+'/marks').get()).size,marksBefore);
    assert.deepEqual(adminSession.errors,[]);
    console.log('PASS Teacher single Save/Edit to shared Main Mark Ledger, Admin same-ledger correction, legacy marks prefill, Excel validation and no Online Result publication');
-  }finally{
-   await teacherSession.context.close();await adminSession.context.close();
-   const revisions=await reviewCollection.get();for(const doc of revisions.docs)await doc.ref.delete();
-   await teacherLedger.delete();await adminDraft.delete();await manifest.delete();await duty.delete();await legacy.delete();
-   await registry.set(originalRegistry);
-  }
- }
+   }finally{await adminSession.context.close()}
  // Registered custom subjects are visible without pretending an assessment source exists.
    const dynamicSubjects=['cdc_custom_assigned','cdc_custom_unassigned','cdc_custom_inactive'];
    const dynamicDuty=root+'/teacher_assignments/'+[sid,teacherUid,'1',dynamicSubjects[0]].join(':');
@@ -1292,7 +1287,12 @@ try{
      console.log('PASS local curriculum Admin source registration, assigned teacher assessment, Excel and Admin review');
     }finally{await admin.context.close();await Promise.all([draftPath,sourcePath,assignmentPath,subjectPath,blankStudentPath].map(p=>db.doc(p).delete()))}
    }
-  }finally{await teacherSession.context.close()}
+  }finally{
+   await teacherSession.context.close();
+   const revisions=await reviewCollection.get();for(const doc of revisions.docs)await doc.ref.delete();
+   await teacherLedger.delete();await adminDraft.delete();await manifest.delete();await duty.delete();await legacy.delete();
+   await registry.set(originalRegistry);
+  }
   const adminSession=await newSession();
   try{
    const {page,errors}=adminSession;
