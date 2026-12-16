@@ -8,13 +8,11 @@ for(const classNo of ['1','2','3','4','5','6','7','8','9','10'])for(const [term,
  for(const subject of subjects){const schema=iemisEntrySchema(classNo,v46term,subject.name);const draft={values:Object.fromEntries(schema.filter(x=>!x.readonly).map(x=>[x.key,x.key==='count'?'10':x.key==='obtained'?'35':String(x.max)])),isAbsent:false,incompatible:false};draftsBySubject[subject.id]={s1:draft,s2:draft}}
  const args={classNo,term,students,subjects,draftsBySubject,studentId:'s1'};
  const result=previewIemisGradeSheet(args);
- const expectedReady=term==='final'||Number(classNo)<=5;
- assert.equal(result.ready,expectedReady);
- if(expectedReady){assert.equal(result.student.studentName,'Alpha');assert.equal(result.student.subjects.length,2);
- assert.equal(result.student.gpa,iemisGpa(result.student.subjects,{annual:term==='final',primary:Number(classNo)<=5}));}
- else {assert.equal(result.student,null);assert.match(result.reason,/GPA/)}
- const partial=previewIemisGradeSheet({...args,draftsBySubject:{...draftsBySubject,eng:{s1:draftsBySubject.eng.s1}}});
- assert.equal(partial.ready,true);assert.equal(partial.complete,false);assert.equal(partial.student.studentName,'Alpha');assert.equal(partial.student.gpa,null);assert.equal(partial.student.gpaLabel,'Missing');assert.ok(partial.student.subjects.some(subject=>subject.displayValue==='Missing'));
+ assert.equal(result.ready,true);assert.equal(result.complete,true);assert.equal(result.student.studentName,'Alpha');assert.equal(result.student.subjects.length,2);
+ const expectedGpa=iemisGpa(result.student.subjects,{annual:term==='final',primary:Number(classNo)<=5});
+ assert.equal(result.student.gpa,expectedGpa);assert.equal(result.student.gpaLabel,Number.isFinite(expectedGpa)?expectedGpa:'Missing');
+ const partial=previewIemisGradeSheet({...args,studentId:'s2',draftsBySubject:{...draftsBySubject,eng:{s1:draftsBySubject.eng.s1}}});
+ assert.equal(partial.ready,true);assert.equal(partial.complete,false);assert.equal(partial.student.studentName,'Beta');assert.equal(partial.student.gpa,null);assert.equal(partial.student.gpaLabel,'Missing');assert.ok(partial.student.subjects.some(subject=>subject.displayValue==='Missing'));
  assert.throws(()=>previewIemisGradeSheet({...args,studentId:'outsider'}),/not in selected class/);
  assert.throws(()=>previewIemisGradeSheet({...args,studentId:'../other'}),/Valid student ID/);
  assert.throws(()=>previewIemisGradeSheet({...args,studentId:'x'.repeat(129)}),/Valid student ID/);
