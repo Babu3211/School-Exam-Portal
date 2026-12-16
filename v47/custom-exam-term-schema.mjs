@@ -33,7 +33,7 @@ export function validateCustomExamTermDocument({id,data,schoolId}){
  if(typeof data.active!=='boolean')throw new Error('Invalid custom exam term active state');
  for(const field of ['createdAt','updatedAt'])if(data[field]===null||data[field]===undefined)throw new Error('Missing custom exam term timestamp');
  for(const field of ['createdBy','updatedBy'])if(typeof data[field]!=='string'||!data[field].trim()||data[field].length>128)throw new Error('Invalid custom exam term actor');
- return Object.freeze({id,schoolId,label:data.label,normalizedLabel,order:data.order,active:data.active,kind:'custom'});
+ return Object.freeze({id,schoolId,label:data.label,labelKey:data.labelKey,normalizedLabel,createdBy:data.createdBy,order:data.order,active:data.active,kind:'custom'});
 }
 
 export function assertUniqueExamTermLabel(label,existingLabels){
