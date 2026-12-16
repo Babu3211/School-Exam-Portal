@@ -50,7 +50,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
   const j=grid?.selectedSubjects.size===1?[...grid.selectedSubjects][0]:null,scope=j===null?null:grid.options.scopes[j];
   save.disabled=busy||recovery||!scope;sample.disabled=exportExcel.disabled=file.disabled=busy||recovery||!scope;
   search.closest('label').hidden=!grid;save.parentElement.hidden=!grid;body.inert=busy||recovery;
-  setRevisionAction(save,scope?.revision,'assigned subject draft (not published)');
+  setRevisionAction(save,scope?.revision,'Main Mark Ledger (not published)');
  };
  const clear=()=>{clearTimeout(prepareTimer);ready.invalidate();seq++;grid?.destroy();grid=null;recovery=false;search.value='';file.value='';status.textContent='';sync()};
  const changed=event=>{
