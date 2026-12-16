@@ -63,6 +63,7 @@ jobs:
           node v47/test-teacher-assigned-class-ui.mjs
           npm run test:v47:attendance-complete
           npm run test:v47:attendance-save
+          npm run test:v47:daily-attendance-excel
       - name: Custom exam terms and Excel identity
         run: |
           npm run test:v47:custom-term-rules
