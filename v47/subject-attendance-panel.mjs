@@ -131,7 +131,7 @@ export function mountSubjectAttendancePanel({host,getSession,isCurrent}){
    cell(row.name);cell(row.saved||'Not marked');
    const pick=document.createElement('select');for(const [value,label] of [['','No change'],['present','Present'],['absent','Absent'],['leave','Leave']])option(pick,value,label);
    pick.value=row.status;const note=document.createElement('input');note.maxLength=300;note.value=row.remark;
-   const sync=()=>{row.status=pick.value;row.remark=note.value;pagePending=pageRows.some(r=>!!r.status);render()};
+   const sync=()=>{excelPendingEntries=[];$('saExcelMessage').textContent='Excel preview cleared because page values changed.';row.status=pick.value;row.remark=note.value;pagePending=pageRows.some(r=>!!r.status);render()};
    pick.onchange=note.oninput=sync;cell('').append(pick);cell('').append(note);body.append(tr);
   }
   pagePending=pageRows.some(r=>!!r.status);render();
@@ -181,9 +181,9 @@ export function mountSubjectAttendancePanel({host,getSession,isCurrent}){
   }catch(e){resetPage();$('saExcelMessage').textContent='आंशिक Save हुन सक्छ। नयाँ पृष्ठ Load गरी पुनः जाँच्नुहोस्। '+neError(e);throw e}
  })};
  $('saPageLoad').onclick=()=>{if(!discard())return;seq++;clearRecord();resetPage();void run(c=>loadPage(c,true))};
- $('saPageNext').onclick=()=>{if(pagePending||dirty)return;seq++;clearRecord();pageRows=[];renderPage();void run(c=>loadPage(c,false))};
- $('saAllPresent').onclick=()=>{if(busy||dirty||!['school_admin','teacher'].includes(getSession()?.actor?.role))return;for(const row of pageRows)row.status='present';renderPage()};
- $('saPageSave').onclick=()=>{if(busy||dirty||!pagePending||!window.confirm('छानिएका विद्यार्थीको विषयगत हाजिरी सुरक्षित गर्ने? आंशिक Save सम्भव छ।'))return;
+ $('saPageNext').onclick=()=>{if(pagePending||dirty)return;seq++;clearRecord();excelPendingEntries=[];$('saExcelFile').value='';$('saExcelMessage').textContent='';pageRows=[];renderPage();void run(c=>loadPage(c,false))};
+ $('saAllPresent').onclick=()=>{if(busy||dirty||!['school_admin','teacher'].includes(getSession()?.actor?.role))return;excelPendingEntries=[];$('saExcelMessage').textContent='Excel preview cleared because page values changed.';for(const row of pageRows)row.status='present';renderPage()};
+ $('saPageSave').onclick=()=>{if(busy||dirty||!pagePending||!window.confirm('छानिएका विद्यार्थीको विषयगत हाजिरी सुरक्षित गर्ने? आंशिक Save सम्भव छ।'))return;excelPendingEntries=[];$('saExcelMessage').textContent='';
   void run(async c=>{
    const entries=pageRows.filter(r=>r.status).map(r=>({classId:r.classId,subjectId:r.subjectId,date:r.date,studentId:r.studentId,status:r.status,remark:r.remark,expectedRevision:r.revision}));
    const expected={classId:cls.value,subjectId:sub.value,date:date.value};
