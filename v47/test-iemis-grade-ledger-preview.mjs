@@ -19,7 +19,7 @@ for(const classNo of ['1','5','6','9','10'])for(const [term,v46term] of [['1st',
   assert.equal(row.gpa,iemisGpa(row.subjects,{annual:term==='final',primary:Number(classNo)<=5}));
  }
  const missing=previewIemisGradeLedger({...args,draftsBySubject:{...draftsBySubject,math:{s1:draftsBySubject.math.s1}}});
- assert.equal(missing.complete,false);assert.deepEqual(missing.missing,['s2']);assert.deepEqual(missing.rows,[]);
+ assert.equal(missing.complete,false);assert.deepEqual(missing.missing,[{studentId:'s2',subjectId:'math',status:'Missing'}]);assert.equal(missing.rows.length,2);assert.equal(missing.rows[0].subjects.length,2);assert.equal(missing.rows[1].subjects.find(x=>x.subjectId==='math').displayValue,'Missing');assert.equal(missing.rows[1].gpa,null);assert.equal(missing.rows[1].gpaLabel,'Missing');
  assert.throws(()=>previewIemisGradeLedger({...args,subjects:[subjects[0],subjects[0]]}),/duplicate/);
  assert.throws(()=>previewIemisGradeLedger({...args,subjects:[{...subjects[0],creditHour:0}]}),/Positive/);
  assert.throws(()=>previewIemisGradeLedger({...args,subjects:[{...subjects[0],creditHour:'4'}]}),/Positive/);
