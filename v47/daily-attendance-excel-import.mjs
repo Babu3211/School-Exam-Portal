@@ -4,7 +4,7 @@ import {validateAttendance} from './attendance-service.mjs';
 import {canAccessSchool} from './permissions.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 
-const HEADER=Object.freeze(['School ID','Date (AD)','Class','Student ID','Attendance Status']);
+const HEADER=Object.freeze(['School ID','Date (AD)','Class','Student ID','Expected Attendance Status','Attendance Status']);
 const MAX_ROWS=1500;
 const MAX_BATCH=10;
 const validStatus=value=>value==='Present'||value==='Absent';
@@ -26,13 +26,13 @@ export function previewDailyAttendanceExcel({schoolId,classId,date,rows,roster})
  }
  const seen=new Set();
  const entries=rows.slice(1).map((row,index)=>{
-  if(!Array.isArray(row)||row.length!==5)throw new Error('Invalid Excel row '+(index+2));
-  const [rowSchool,rowDate,rowClass,studentId,status]=row;
+  if(!Array.isArray(row)||row.length!==6)throw new Error('Invalid Excel row '+(index+2));
+  const [rowSchool,rowDate,rowClass,studentId,expectedStatus,status]=row;
   if(rowSchool!==schoolId||rowDate!==probe.date||rowClass!==classId)throw new Error('Excel row scope mismatch at row '+(index+2));
   if(typeof studentId!=='string'||!enrolled.has(studentId)||seen.has(studentId))throw new Error('Unknown, inactive or duplicate student at row '+(index+2));
-  if(!validStatus(status))throw new Error('Attendance status must be Present or Absent at row '+(index+2));
+  if(!validStatus(expectedStatus)||!validStatus(status))throw new Error('Expected and new attendance statuses must be Present or Absent at row '+(index+2));
   seen.add(studentId);
-  return Object.freeze({date:probe.date,class:classId,studentId,present:status==='Present',expectedPresent:status==='Present'});
+  return Object.freeze({date:probe.date,class:classId,studentId,present:status==='Present',expectedPresent:expectedStatus==='Present'});
  });
  if(!entries.length)throw new Error('No attendance rows to import');
  return Object.freeze({schoolId,classId,date:probe.date,count:entries.length,entries:Object.freeze(entries)});
