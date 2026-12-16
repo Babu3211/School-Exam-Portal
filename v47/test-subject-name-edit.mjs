@@ -30,7 +30,7 @@ function fixture({students=[{id:'s1',data:{schoolId,class:'9',optionalSubject1:'
  const actor={uid,schoolId,role:'school_admin',active:true};
  return {api,auth,actor,writes,db:{},docs};
 }
-const run=async f=>updateSchoolSubjectName({...f,schoolId,subjectId,classId:'9',expectedName:'Optional I Math',name:'Optional I Mathematics',assertCurrent:()=>{}});
+const run=async (f,name='Optional I Mathematics')=>updateSchoolSubjectName({...f,schoolId,subjectId,classId:'9',expectedName:'Optional I Math',name,assertCurrent:()=>{}});
 {
  const f=fixture();const result=await run(f);
  assert.equal(result.id,subjectId);assert.equal(result.migratedStudents,1);
@@ -40,7 +40,7 @@ const run=async f=>updateSchoolSubjectName({...f,schoolId,subjectId,classId:'9',
 }
 {
  const f=fixture({students:[{id:'s1',data:{schoolId,class:'9',optionalSubject1:'Optional I Math',optionalSubject2:'Optional II Account'}}]});
- await assert.rejects(()=>run(f),/अर्को ऐच्छिक विषय/);
+ await assert.rejects(()=>run(f,'Optional II Mathematics'),/अर्को ऐच्छिक विषय/);
  assert.equal(f.writes.length,0,'ambiguous overwrite must not partially write');
 }
 {
