@@ -85,7 +85,7 @@ assert.match(termChange,/clearSubjectSettingsEditor\(\);lock\(false\)/);
 const clearScope=js.slice(js.indexOf('function clearSubjectSettingsEditor()'),js.indexOf('let classMarkRoster='));
 assert.match(clearScope,/\$\('newSettingsComponents'\)\.value=''/);
 assert.match(clearScope,/\$\('laterTermSettingsNotice'\)\.textContent=''/);
-assert.match(clearScope,/option\.checked=false/);
+assert.doesNotMatch(html,/additionalSettingsTerms|additionalTerms/);
 assert.match(clearScope,/clearLegacyClass\(\)/);
 assert.match(clearScope,/\$\('settingsCreateResult'\)\.textContent=''/);
 console.log('PASS changing examination term clears manual and suggested settings, stale batch selections and notices');
