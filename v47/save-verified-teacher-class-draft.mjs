@@ -11,6 +11,7 @@ import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs'
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {prepareTeacherClassDraft,sameTeacherDraftEntries} from './teacher-class-draft.mjs';
 import {validateSchoolId} from './school-paths.mjs';
+import {requireActiveSchoolExamTerm} from './exam-term-identity.mjs';
 
 export class TeacherDraftPostSaveReviewError extends Error {
  constructor(revision,cause){
@@ -81,6 +82,7 @@ export async function saveVerifiedTeacherClassDraft({
   const refs=[schoolRef,memberRef,assignmentRef,subjectRef,settingsRef,draftRef];
   const snaps=await Promise.all(refs.map(ref=>tx.get(ref)));
   check();
+  await requireActiveSchoolExamTerm({tx,api,db,schoolId,termId:examId});
   const [school,member,assignment,subject,setting,prior]=snaps;
   if(!school.exists()||school.data()?.active!==true||school.data()?.id!==schoolId||
    !member.exists()||member.data()?.uid!==uid||member.data()?.schoolId!==schoolId||
