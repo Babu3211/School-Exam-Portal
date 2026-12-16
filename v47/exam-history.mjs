@@ -23,7 +23,7 @@ export function partitionSchoolExams(schoolId,docs){
   if(typeof d.className!=='string'||!d.className.trim()||!['string','number'].includes(typeof d.academicYear))throw Error('Invalid historical exam');
   history.push({id,year:String(d.academicYear),className:d.className,term:term?label(term):String(d.termName||d.termKey||'Other'),name:String(d.examName||''),start:String(d.startDate||''),end:String(d.endDate||'')});
  }
- configured.sort((a,b)=>EXAM_TERMS.indexOf(a.id)-EXAM_TERMS.indexOf(b.id)||a.label.localeCompare(b.label));
+ configured.sort((a,b)=>(EXAM_TERMS.indexOf(a.id)<0?EXAM_TERMS.length:EXAM_TERMS.indexOf(a.id))-(EXAM_TERMS.indexOf(b.id)<0?EXAM_TERMS.length:EXAM_TERMS.indexOf(b.id))||a.label.localeCompare(b.label));
  history.sort((a,b)=>b.year.localeCompare(a.year)||a.className.localeCompare(b.className,'en',{numeric:true})||a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
  return {configured,history};
 }
