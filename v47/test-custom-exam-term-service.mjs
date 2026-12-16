@@ -64,10 +64,10 @@ const customDoc={schoolId,term:customId,label:'Midterm Assessment',normalizedLab
 assert.equal(validateCustomExamTermDocument({id:customId,data:customDoc,schoolId}).active,true);
 let txReads=0,termActive=true;
 const termApi={doc:(_db,...parts)=>parts.join('/')};
-const termTx={get:async ref=>{txReads++;assert.equal(ref,'schools/'+schoolId+'/exams/'+customId);return {exists:()=>termActive,data:()=>customDoc}}};
+const termTx={get:async ref=>{txReads++;if(ref==='schools/'+schoolId+'/exams/'+customId)return {exists:()=>termActive,data:()=>customDoc};assert.equal(ref,'schools/'+schoolId+'/exam_term_labels/midterm assessment');return {exists:()=>true,data:()=>({schoolId,labelKey:'midterm assessment',normalizedLabel:'midterm assessment',termId:customId,createdBy:uid})}}};
 assert.equal((await requireActiveSchoolExamTerm({tx:termTx,api:termApi,db:{},schoolId,termId:customId})).id,customId);
 termActive=false;await assert.rejects(()=>requireActiveSchoolExamTerm({tx:termTx,api:termApi,db:{},schoolId,termId:customId}),/missing or inactive/);
-assert.equal(txReads,2);
+assert.equal(txReads,4);
 
 // Subject Settings may use a custom term only when the same Firestore transaction verifies its active document.
 const customSettings=prepareNewSubjectExamSettings({schoolId,classId:'9',subjectId:'computer',examId:customId,components:[{key:'written',name:'Written',fullMarks:100}]});
@@ -77,6 +77,7 @@ const settingsApi={doc:(_db,...parts)=>parts.join('/'),runTransaction:async(_db,
  get:async ref=>{
   if(ref==='schools/'+schoolId+'/subjects/computer')return {exists:()=>true,data:()=>({schoolId,class:'9',active:true})};
   if(ref==='schools/'+schoolId+'/exams/'+customId)return {exists:()=>termDocActive,data:()=>customDoc};
+  if(ref==='schools/'+schoolId+'/exam_term_labels/midterm assessment')return {exists:()=>termDocActive,data:()=>({schoolId,labelKey:'midterm assessment',normalizedLabel:'midterm assessment',termId:customId,createdBy:uid})};
   return {exists:()=>false};
  },
  set:()=>{settingsWritten++}
