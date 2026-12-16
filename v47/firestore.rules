@@ -913,7 +913,37 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           let after = request.resource.data;
           let oldLabelPath = /databases/$(database)/documents/schools/$(sid)/exam_term_labels/$(before.labelKey);
           let newLabelPath = /databases/$(database)/documents/schools/$(sid)/exam_term_labels/$(after.labelKey);
-          return id.matches('^custom_[a-z0-9]{12,32}
+          return id.matches('^custom_[a-z0-9]{12,32}$')
+            && before.keys().hasOnly(['schoolId','term','label','normalizedLabel','labelKey','order','kind','active','schemaVersion','createdAt','createdBy','updatedAt','updatedBy'])
+            && after.keys().hasOnly(['schoolId','term','label','normalizedLabel','labelKey','order','kind','active','schemaVersion','createdAt','createdBy','updatedAt','updatedBy'])
+            && after.keys().hasAll(['schoolId','term','label','normalizedLabel','labelKey','order','kind','active','schemaVersion','createdAt','createdBy','updatedAt','updatedBy'])
+            && before.schoolId == sid && after.schoolId == sid && before.term == id && after.term == id
+            && before.kind == 'custom' && after.kind == 'custom' && before.schemaVersion == 1 && after.schemaVersion == 1
+            && before.active == true && after.active == true
+            && before.createdAt == after.createdAt && before.createdBy == after.createdBy
+            && after.label is string && after.label.size() >= 1 && after.label.size() <= 60
+            && after.label.matches('.*\\\\S.*')
+            && after.normalizedLabel is string && after.normalizedLabel.size() >= 1 && after.normalizedLabel.size() <= 60
+            && !after.normalizedLabel.matches('.*/.*') && after.normalizedLabel != '.' && after.normalizedLabel != '..'
+            && !after.normalizedLabel.matches('^__.*__$') && after.labelKey == after.normalizedLabel
+            && after.order is int && after.order >= 0 && after.order <= 9999
+            && after.updatedAt == request.time && after.updatedBy == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['label','normalizedLabel','labelKey','order','updatedAt','updatedBy'])
+            && exists(oldLabelPath) && get(oldLabelPath).data.termId == id
+            && ((after.labelKey == before.labelKey
+                && existsAfter(oldLabelPath) && getAfter(oldLabelPath).data.termId == id)
+              || (after.labelKey != before.labelKey
+                && !existsAfter(oldLabelPath)
+                && existsAfter(newLabelPath)
+                && getAfter(newLabelPath).data.termId == id
+                && getAfter(newLabelPath).data.normalizedLabel == after.normalizedLabel));
+        }
+        allow get, list: if canRead(sid);
+        allow create: if memberRole(sid, 'school_admin') && (validBuiltinExamTerm() || validCustomExamTerm());
+        allow update: if memberRole(sid, 'school_admin') && validCustomExamTermUpdate();
+        allow delete: if false;
+      }
+      match /exam_term_labels/{labelKey} {
         function validExamTermLabelIndex() {
           let d = request.resource.data;
           let termPath = /databases/$(database)/documents/schools/$(sid)/exams/$(d.termId);
@@ -932,7 +962,10 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow create: if memberRole(sid, 'school_admin') && validExamTermLabelIndex();
         allow update: if false;
         allow delete: if memberRole(sid, 'school_admin')
-          && resource.data.schoolId == sid && resource.data.termId.matches('^custom_[a-z0-9]{12,32}
+          && resource.data.schoolId == sid && resource.data.termId.matches('^custom_[a-z0-9]{12,32}$')
+          && existsAfter(/databases/$(database)/documents/schools/$(sid)/exams/$(resource.data.termId))
+          && getAfter(/databases/$(database)/documents/schools/$(sid)/exams/$(resource.data.termId)).data.labelKey != labelKey;
+      }
       // Dynamic components are defined by each school's verified subject/exam settings.
       // No fixed Computer maxima or alternate per-student write path is permitted.
       // A complete-class audited server publication gate is still required.
