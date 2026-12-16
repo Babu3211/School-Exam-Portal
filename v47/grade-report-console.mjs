@@ -47,7 +47,7 @@ const nebOption=new Option('NEB Term — Private Component Review (Admin)','nebP
  const reviewedOption=new Option(simpleSheet?'Saved Marks':'Saved Marks — Free Plan (Internal Preview)','sparkReviewedSave');reviewedOption.disabled=true;reviewedOption.hidden=true;$('reportSource').append(reviewedOption);
  const reviewedAvailable=()=>reviewedSaveReportAvailable({school:reviewedSchool,actor,classId:$('schoolClass').value,term:$('term').value});
 const isUpperSecondary=()=>['11','12'].includes($('schoolClass').value);
-function refreshNebSource(){const select=$('reportSource'),o=select.querySelector('option[value="nebPrivateDraft"]');if(o)o.disabled=actor?.role!=='school_admin'||!isUpperSecondary()||!['1st','2nd','3rd','final'].includes($('term').value);
+function refreshNebSource(){const select=$('reportSource'),o=select.querySelector('option[value="nebPrivateDraft"]');if(isUpperSecondary()&&$('term').selectedOptions[0]?.dataset.customTerm==='true')$('term').value='1st';if(o)o.disabled=actor?.role!=='school_admin'||!isUpperSecondary()||!['1st','2nd','3rd','final'].includes($('term').value);
  if(o){for(const option of select.options)option.hidden=isUpperSecondary()?option!==o:option===o;$('historicalReference').hidden=isUpperSecondary();}
   reviewedOption.disabled=!reviewedAvailable();reviewedOption.hidden=reviewedOption.disabled;
 }
