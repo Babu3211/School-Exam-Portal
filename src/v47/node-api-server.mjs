@@ -13,11 +13,12 @@ import {createV47NodePublicationStageHandler} from "./node-publication-stage-han
 import {createV47NodePublicationCommitHandler} from "./node-publication-commit-handler.mjs";
 import {createV47NodeAtomicAttendanceHandler} from "./node-atomic-attendance-handler.mjs";
 import {createV47NodeStudentImportHandler} from "./node-student-import-handler.mjs";
-export function createV47ApiServer({auth,firestore,publicationEnabled=false,atomicAttendanceEnabled=false,deleteReviewEnabled=false,departedWorkEnabled=false,studentImportEnabled=false,staticHandler=null}) {
+export function createV47ApiServer({auth,firestore,publicationEnabled=false,atomicAttendanceEnabled=false,deleteReviewEnabled=false,departedWorkEnabled=false,studentImportEnabled=false,assessmentSettingsEditEnabled=false,staticHandler=null}) {
  const deleteReview=createV47NodeDeleteReviewHandler({auth,firestore,deleteReviewEnabled});
  const departedWork=createV47NodeDepartedWorkHandler({auth,firestore,departedWorkEnabled});
  const atomicAttendance=createV47NodeAtomicAttendanceHandler({auth,firestore,atomicAttendanceEnabled});
  const studentImport=createV47NodeStudentImportHandler({auth,firestore,studentImportEnabled});
+ const assessmentSettingsVersion=createV47AssessmentSettingsVersionHandler({auth,firestore,editEnabled:assessmentSettingsEditEnabled});
  const read=createV47NodeReadHandler({auth,firestore});
  const write=createV47NodeStudentWriteHandler({auth,firestore});
  const onboard=createV47NodeOnboardingHandler({auth,firestore});
