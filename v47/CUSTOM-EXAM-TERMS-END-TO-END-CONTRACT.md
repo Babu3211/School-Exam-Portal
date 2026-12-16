@@ -1,6 +1,6 @@
 # V47 Custom Exam Terms — End-to-End Contract (Design Only)
 
-Status: DESIGN / NOT IMPLEMENTED. This document is a dependency and acceptance contract for a future isolated implementation. It does not authorize Firestore Rules deployment, production data migration, marks publication, or deletion.
+Status: IMPLEMENTATION IN PR #509 / NOT YET MERGED OR DEPLOYED. The schema, server-verified identity, custom-term creation, atomic rename/reorder, school-scoped history, configured grade/GPA preview, Excel review/import identity, and Admin-only term UI are implemented on the isolated branch and covered by regression/emulator tests. CI must pass on the latest PR head and browser acceptance remains required. This contract does not authorize production deployment, production data migration, marks publication, or deletion.
 
 ## User-visible requirement
 
@@ -58,14 +58,14 @@ Term ID format: `custom_[a-z0-9]{12,32}`; generated once by a trusted client-sid
 
 ## Rollout sequence (must be separate, reviewable steps)
 
-1. Add schema validators and pure tests; no rules/UI changes.
-2. Add server-authoritative term resolver and emulator tests for school isolation, inactive terms, malformed docs, role changes, and cross-school IDs.
-3. Add Firestore Rules for custom term document shape and immutable fields; update rules parity tests. Test every existing built-in path remains unchanged.
-4. Update settings and marks services to require verified term context. Update all term allowlists atomically; never leave one draft/review/teacher path on a stale list.
-5. Update grade ledger, grade sheet, GPA, report selectors, export/import and browser tests.
-6. Add Exam Management UI last, behind a disabled feature flag until all previous layers pass.
-7. Run V47 isolated tests, Firestore emulator rules suite, school-isolation suite, marks save regression, grade-sheet missing-value regression, offline/cache regression, and browser acceptance.
-8. Stage only after CI passes. No production deployment or real school data migration without explicit approval.
+1. [x] Add schema validators and pure tests; no production data changes.
+2. [x] Add server-authoritative term resolver and emulator tests for school isolation, inactive terms, malformed docs, role changes, and cross-school IDs.
+3. [x] Add Firestore Rules for custom term document shape, immutable identity, and atomic rename/reorder; update rules parity tests. Test every existing built-in path remains unchanged. Deactivation remains blocked.
+4. [x] Update settings and marks services to require verified term context. Update all term allowlists atomically; never leave one draft/review/teacher path on a stale list.
+5. [x] Update grade ledger, Grade Sheet preview, GPA, report selectors, Excel review/import identity and regression tests. Browser acceptance remains outstanding.
+6. [x] Add School Admin Exam Management UI for create, rename and reorder. Safe deactivation UI is intentionally not enabled until complete dependency inventory and emulator coverage exist.
+7. [ ] Run all CI suites on the latest PR head, then complete browser acceptance for Admin/Teacher/Viewer, custom-term settings, marks, history, GPA, Grade Sheet and Excel. Do not treat CI alone as browser acceptance.
+8. [ ] Stage only after CI and browser acceptance pass. No production deployment or real school data migration without explicit approval.
 
 ## Acceptance tests (release blockers)
 
