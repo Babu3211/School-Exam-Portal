@@ -14,7 +14,7 @@ for(const classNo of ['1','2','3','4','5','6','7','8','9','10'])for(const [term,
  assert.equal(result.student.gpa,iemisGpa(result.student.subjects,{annual:term==='final',primary:Number(classNo)<=5}));}
  else {assert.equal(result.student,null);assert.match(result.reason,/GPA/)}
  const partial=previewIemisGradeSheet({...args,draftsBySubject:{...draftsBySubject,eng:{s1:draftsBySubject.eng.s1}}});
- assert.equal(partial.ready,false);assert.equal(partial.student,null);
+ assert.equal(partial.ready,true);assert.equal(partial.complete,false);assert.equal(partial.student.studentName,'Alpha');assert.equal(partial.student.gpa,null);assert.equal(partial.student.gpaLabel,'Missing');assert.ok(partial.student.subjects.some(subject=>subject.displayValue==='Missing'));
  assert.throws(()=>previewIemisGradeSheet({...args,studentId:'outsider'}),/not in selected class/);
  assert.throws(()=>previewIemisGradeSheet({...args,studentId:'../other'}),/Valid student ID/);
  assert.throws(()=>previewIemisGradeSheet({...args,studentId:'x'.repeat(129)}),/Valid student ID/);
@@ -24,7 +24,7 @@ for(const classNo of ['1','2','3','4','5','6','7','8','9','10'])for(const [term,
  assert.throws(()=>previewIemisGradeSheet({...args,students:[]}),/complete class roster/);
  const absentDraft={values:{},isAbsent:true,incompatible:false};
  const absent=previewIemisGradeSheet({...args,draftsBySubject:{...draftsBySubject,eng:{...draftsBySubject.eng,s1:absentDraft}}});
- assert.equal(absent.ready,false);assert.equal(absent.student,null);
+ assert.equal(absent.ready,true);assert.equal(absent.complete,false);assert.equal(absent.student.gpaLabel,'Missing');assert.ok(absent.student.subjects.some(subject=>subject.displayValue==='Missing'));
 }
 const frozenStudents=Object.freeze([{id:'s1',nameEnglish:'Alpha'}]);
 const frozenSchema=iemisEntrySchema('1','first','English');
