@@ -94,7 +94,7 @@ console.log('PASS changing examination term clears manual and suggested settings
 // Native workspace and standalone page must expose the same independent-term contract.
 const nativeView=readFileSync(new URL('./native-marks-entry-view.mjs',import.meta.url),'utf8');
 const nativeStart=nativeView.indexOf('export const VIEW_MARKUP=');
-const nativeEnd=nativeView.indexOf(';',nativeStart);
+const nativeEnd=nativeView.indexOf('";',nativeStart);
 const nativeMarkup=nativeView.slice(nativeStart,nativeEnd);
 assert.match(nativeMarkup,/Set Independent Term Components/);
 assert.match(nativeMarkup,/हरेक Term का आफ्नै स्वतन्त्र Assessment Settings हुन्छन्/);
