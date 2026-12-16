@@ -13,6 +13,7 @@ import {createV47NodePublicationStageHandler} from "./node-publication-stage-han
 import {createV47NodePublicationCommitHandler} from "./node-publication-commit-handler.mjs";
 import {createV47NodeAtomicAttendanceHandler} from "./node-atomic-attendance-handler.mjs";
 import {createV47NodeStudentImportHandler} from "./node-student-import-handler.mjs";
+import {createV47AssessmentSettingsVersionHandler} from "./node-assessment-settings-version-handler.mjs";
 export function createV47ApiServer({auth,firestore,publicationEnabled=false,atomicAttendanceEnabled=false,deleteReviewEnabled=false,departedWorkEnabled=false,studentImportEnabled=false,assessmentSettingsEditEnabled=false,staticHandler=null}) {
  const deleteReview=createV47NodeDeleteReviewHandler({auth,firestore,deleteReviewEnabled});
  const departedWork=createV47NodeDepartedWorkHandler({auth,firestore,departedWorkEnabled});
@@ -72,6 +73,8 @@ export function createV47ApiServer({auth,firestore,publicationEnabled=false,atom
    ? stage(request,response)
    : request.url==="/api/v47/teachers/assign"
    ? assignTeacher(request,response)
+   : request.url==="/api/v47/assessment-settings/version"
+   ? assessmentSettingsVersion(request,response)
    : request.url==="/api/v47/students/import"
    ? studentImport(request,response)
    : request.url==="/api/v47/students/write"
