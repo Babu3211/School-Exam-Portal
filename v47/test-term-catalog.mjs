@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {validateCustomExamTermId,normalizeExamTermLabel,validateCustomExamTermDocument,assertUniqueExamTermLabel} from './custom-exam-term-schema.mjs';
 
 const customId='custom_123456789abc';
-const customDoc={schoolId:'12345678',term:customId,label:'Unit Test',order:5,kind:'custom',active:true,schemaVersion:1,createdAt:{seconds:1},createdBy:'admin-1',updatedAt:{seconds:2},updatedBy:'admin-1'};
+const customDoc={schoolId:'12345678',term:customId,label:'Unit Test',normalizedLabel:'unit test',labelKey:'unit test',order:5,kind:'custom',active:true,schemaVersion:1,createdAt:{seconds:1},createdBy:'admin-1',updatedAt:{seconds:2},updatedBy:'admin-1'};
 assert.equal(validateCustomExamTermId(customId),customId);
 assert.equal(normalizeExamTermLabel('  UNIT   Test  '),'unit test');
 assert.equal(assertUniqueExamTermLabel('Quarterly',['First Term','Second Term']),'quarterly');
@@ -33,6 +33,7 @@ const verifiedSession={schoolId:'12345678',uid:'admin-1',role:'school_admin',aut
 const termDocuments=new Map([
  ['schools/12345678/exams/1st',{schoolId:'12345678',term:'1st'}],
  ['schools/12345678/exams/'+customId,customDoc],
+ ['schools/12345678/exam_term_labels/unit test',{schoolId:'12345678',labelKey:'unit test',normalizedLabel:'unit test',termId:customId,createdBy:'admin-1'}],
  ['schools/12345678/exams/custom_abcdefghijkl',{...customDoc,term:'custom_abcdefghijkl',active:false}],
  ['schools/12345678/exams/custom_abcdefghijklmnop',{...customDoc,term:'custom_abcdefghijklmnop',schoolId:'87654321'}]
 ]);
