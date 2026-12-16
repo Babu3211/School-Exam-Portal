@@ -52,6 +52,10 @@ async function readCommittedSubject({firestore,tx,scope,actorUid,shared}){
    const term=value(await tx.get(ref('exams',examId)));
    const resolved=validateCustomExamTermDocument({id:examId,data:term,schoolId});
    if(!resolved.active)throw new Error('Custom exam term inactive for official marks');
+   const index=value(await tx.get(ref('exam_term_labels',resolved.labelKey)));
+   if(!index||index.schoolId!==schoolId||index.labelKey!==resolved.labelKey||
+      index.normalizedLabel!==resolved.normalizedLabel||index.termId!==examId||
+      index.createdBy!==term.createdBy)throw new Error('Custom exam term label index missing or mismatched');
   }
   const pointerId=officialClassPointerId(scope);
   const pointer=value(await tx.get(ref('official_marks_pointers',pointerId)));
