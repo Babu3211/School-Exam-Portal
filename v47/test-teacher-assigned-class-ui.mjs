@@ -11,7 +11,7 @@ assert.match(html,/id="students"/);
 assert.match(html,/id="loadAssignments"/);
 assert.match(html,/id="loadAttendance" disabled/);
 assert.match(html,/button\{background:#1764b2;color:white/);
-assert.match(html,/<button type="button" id="saveTeacherDraft"[^>]*>Save<\\/button>/);
+assert.match(html,/<button type="button" id="saveTeacherDraft"[^>]*>Save<\/button>/);
 assert.match(html,/<select id="subjectId">/);
 const firebaseClient=readFileSync(new URL('./school-firebase-client.mjs',import.meta.url),'utf8');
 assert.match(ui,/connectSchoolFirebase/);
