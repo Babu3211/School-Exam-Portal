@@ -6,6 +6,7 @@ import {electiveSlotForSubject,verifiedSubjectRosterCandidate} from './elective-
 // Not wired to a public HTTP endpoint. No Firebase calls happen at import time.
 import {createHash} from 'node:crypto';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
+import {validateExamTerm} from './term-catalog.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
@@ -15,7 +16,6 @@ import {sameMarkJson} from './mark-json-equality.mjs';
 const schoolPattern=/^[0-9]{5,20}$/;
 const segment=/^[A-Za-z0-9_-]{1,128}$/;
 const classes=new Set(['ECD','LKG','UKG',...Array.from({length:12},(_,i)=>String(i+1))]);
-const validTerms=new Set(['weekly','monthly','1st','2nd','3rd','final']);
 const active=s=>typeof s?.exists==='function'?s.exists():s?.exists===true;
 const data=s=>active(s)?s.data():null;
 function canonical(value){
@@ -48,9 +48,11 @@ export function createAdminClassPublicationReaders({
  firestore,schoolId,classId,subjectId,examId,actorUid,requirePrivateReview=false
 }){
  if(typeof requirePrivateReview!=='boolean')throw Error('Invalid private review requirement');
+ let validExam=false;
+ try{validExam=validateExamTerm(examId)===examId}catch{}
  if(typeof schoolId!=='string'||!schoolPattern.test(schoolId)||
     !classes.has(classId)||typeof subjectId!=='string'||!segment.test(subjectId)||
-    !validTerms.has(examId)||typeof actorUid!=='string'||!segment.test(actorUid))
+    !validExam||typeof actorUid!=='string'||!segment.test(actorUid))
   throw Error('Verified numeric school, class, subject, exam and admin UID required');
  if(typeof firestore?.doc!=='function'||typeof firestore?.collection!=='function'||
     typeof firestore?.runTransaction!=='function')
