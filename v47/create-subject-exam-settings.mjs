@@ -1,7 +1,6 @@
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
 import {validateSchoolId} from './school-paths.mjs';
-import {validateExamTermId} from './exam-term-identity.mjs';
-import {requireActiveSchoolExamTerm,isCustomExamTermId} from './exam-term-identity.mjs';
+import {validateExamTermId,requireActiveSchoolExamTerm,isCustomExamTermId} from './exam-term-identity.mjs';
 
 // Create-once exam settings. Never update an existing settings record.
 export function prepareNewSubjectExamSettings({schoolId,classId,subjectId,examId,components}){
