@@ -91,7 +91,7 @@ export async function updateCustomSchoolExamTerm({db,api,session,termId,label,or
   const next={...current,label:nextLabel,normalizedLabel:nextNormalized,labelKey:nextNormalized,order:nextOrder,updatedAt,updatedBy:session.uid};
   validateCustomExamTermDocument({id:termId,data:{...next,updatedAt:updatedAt??{pending:true}},schoolId});
   if(renamed){
-   tx.set(newIndexRef,{schoolId,labelKey:nextNormalized,normalizedLabel:nextNormalized,termId,createdAt:updatedAt,createdBy:session.uid});
+   tx.set(newIndexRef,{schoolId,labelKey:nextNormalized,normalizedLabel:nextNormalized,termId,createdAt:updatedAt,createdBy:current.createdBy});
    tx.delete(oldIndexRef);
   }
   tx.update(termRef,next);
