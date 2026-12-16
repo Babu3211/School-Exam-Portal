@@ -23,7 +23,7 @@ for(const classNo of ['1','2','3','4','5','6','7','8','9','10'])for(const [term,
  assert.throws(()=>previewIemisGradeSheet({...args,students:[]}),/complete class roster/);
  const absentDraft={values:{},isAbsent:true,incompatible:false};
  const absent=previewIemisGradeSheet({...args,allowAbsent:true,draftsBySubject:{...draftsBySubject,eng:{...draftsBySubject.eng,s1:absentDraft}}});
- assert.equal(absent.ready,true);assert.equal(absent.complete,true);assert.equal(absent.student.gpaLabel,'Missing');assert.ok(absent.student.subjects.some(subject=>subject.status==='Absent'&&subject.displayValue==='Abs'));
+ assert.equal(absent.ready,false);assert.equal(absent.complete,true);assert.match(absent.reason,/Absent/);assert.equal(absent.student,null);
 }
 const frozenStudents=Object.freeze([{id:'s1',nameEnglish:'Alpha'}]);
 const frozenSchema=iemisEntrySchema('1','first','English');
