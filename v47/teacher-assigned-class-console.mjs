@@ -13,8 +13,6 @@ import {discoverVerifiedSubjectExamSettings} from './discover-subject-exam-setti
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {teacherDisplayColumns,refreshTeacherRowFullMarks,achievementLabel} from './teacher-mark-display.mjs';
-import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
-import {saveVerifiedTeacherClassDraft} from './save-verified-teacher-class-draft.mjs';
 import {saveTeacherMarksToMainLedger} from './teacher-direct-main-ledger-save.mjs';
 import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
@@ -300,14 +298,7 @@ $('loadTeacherDraft').onclick=async()=>{
   roster=selectSubjectDraftRoster(roster,elective);
   await revalidate();
   if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in class roster');
-  const path=api.doc(db,'schools',id,'teacher_mark_drafts',uid,
-   'class_drafts',settings.settingsId);
-  stage='सुरक्षित Draft';
-  const snap=await api.getDocFromServer(path);
-  await revalidate();
-  const restored=snap?.exists?.()?verifyStoredTeacherClassDraft({
-   actor,schoolId:id,classId,subjectId,examId,settings,
-   expectedStudentIds:roster.studentIds,stored:snap.data()}):null;
+  const restored=null; // Main Mark Ledger is the sole live teacher save source.
   const manifestSnap=await api.getDocFromServer(api.doc(db,'schools',id,'class_roster_manifests',classId));
   const ledgerSnap=await api.getDocFromServer(api.doc(db,'schools',id,'spark_reviewed_class_saves',settings.settingsId));
   const savedLedger=ledgerSnap?.exists?.()?verifyReviewedClassSnapshot({schoolId:id,classId,subjectId,examId,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data()}):null;
