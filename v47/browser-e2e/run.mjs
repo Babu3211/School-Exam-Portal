@@ -1557,7 +1557,7 @@ try{
      await page.locator('#addSettingsComponent').click();
      await page.locator('#settingsComponentRows input[data-settings-name]').nth(1).fill('Project');
      await page.locator('#settingsComponentRows input[data-settings-max]').nth(1).fill('62.5');
-     assert.equal(await page.locator('#newSettingsComponents').inputValue(),'assessment,Assessment,137.5\\nproject,Project,62.5');
+     assert.equal(await page.locator('#newSettingsComponents').inputValue(),'assessment,Assessment,137.5\nproject,Project,62.5');
     };
     const createOneTerm=async()=>{
      approveSaveReview(page);await page.locator('#createExamSettings').click();
