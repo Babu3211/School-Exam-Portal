@@ -6,7 +6,7 @@ const hub=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 const indexes=JSON.parse(readFileSync(new URL('./firestore.indexes.json',import.meta.url),'utf8'));
 assert.ok(indexes.indexes.some(index=>index.collectionGroup==='teacher_assignments'&&index.fields[0]?.fieldPath==='uid'&&index.fields[1]?.fieldPath==='__name__'));
 assert.match(hub,/href="\.\/teacher-assigned-class\.html"/);
-assert.match(html,/जिम्मेवारी पाएका शिक्षकले तोकिएको कक्षा र विषयका अङ्क सुरक्षित गर्न सक्छन्। Ledger Save उपलब्ध नभए अङ्क Admin समीक्षाका लागि सुरक्षित हुन्छन्।/);
+assert.match(html,/सिधै साझा Main Mark Ledger मा सुरक्षित र सम्पादन गर्न सक्छन्/);
 assert.match(html,/id="students"/);
 assert.match(html,/id="loadAssignments"/);
 assert.match(html,/id="loadAttendance" disabled/);
@@ -68,7 +68,7 @@ for(const name of ['saveVerifiedTeacherClassDraft','verifyStoredTeacherClassDraf
  'verifyTeacherSubjectAssignment','loadCompleteClassRoster','enforceSchoolIdle'])
  assert.ok(ui.includes(name),'Teacher draft requires '+name);
 assert.match(ui,/draftInspected=false/);
-assert.match(ui,/if\(saved\.rosterReverified!==true\)/);
+assert.match(ui,/saveTeacherMarksToMainLedger/);\nassert.match(ui,/साझा Main Mark Ledger मा सुरक्षित भयो/);\nassert.doesNotMatch(ui,/teacher_mark_drafts/);
 assert.match(ui,/TeacherDraftPostSaveReviewError/);
 assert.match(ui,/clearTeacherDraft\(\)/);
 assert.match(ui,/draftEpoch\+\+/);
