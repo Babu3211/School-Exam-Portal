@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {previewDailyAttendanceExcel,saveDailyAttendanceExcelBatch,saveDailyAttendanceExcelImport} from './daily-attendance-excel-import.mjs';
+import {previewDailyAttendanceExcel,saveDailyAttendanceExcelBatch} from './daily-attendance-excel-import.mjs';
 
 const schoolId='12345678',date='2083-04-01',classId='9',uid='admin_1';
 const roster=[{id:'student_1',schoolId,class:classId,active:true},{id:'student_2',schoolId,class:classId,active:true}];
