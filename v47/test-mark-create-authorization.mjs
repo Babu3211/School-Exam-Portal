@@ -47,12 +47,12 @@ for(const actor of [
 {
  const termId='custom_123456789abc';
  const term={schoolId,term:termId,label:'Midterm',order:1,kind:'custom',active:true,schemaVersion:1,createdAt:new Date(1),createdBy:'admin-1',updatedAt:new Date(1),updatedBy:'admin-1'};
- const {api,writes}=mock({'exams/'+termId:term});
+ const {api,writes}=mock({['exams/'+termId]:term});
  const result=await createSchoolMarkOnly({db:{},api,actor:{role:'school_admin',active:true,schoolId,uid:'admin-1'},schoolId,input:{...input,term:termId}});
  assert.equal(result.id,termId+':s1:math');assert.equal(writes.length,1);
 }
 for(const [label,termDoc] of [['missing',null],['inactive',{schoolId,term:'custom_abcdefghijkl',label:'Midterm',order:1,kind:'custom',active:false,schemaVersion:1,createdAt:new Date(1),createdBy:'admin-1',updatedAt:new Date(1),updatedBy:'admin-1'}],['foreign',{schoolId:'87654321',term:'custom_abcdefghijkl',label:'Midterm',order:1,kind:'custom',active:true,schemaVersion:1,createdAt:new Date(1),createdBy:'admin-1',updatedAt:new Date(1),updatedBy:'admin-1'}]]){
- const termId='custom_abcdefghijkl';const {api,writes}=mock({'exams/'+termId:termDoc});
+ const termId='custom_abcdefghijkl';const {api,writes}=mock({['exams/'+termId]:termDoc});
  await assert.rejects(createSchoolMarkOnly({db:{},api,actor:{role:'school_admin',active:true,schoolId,uid:'admin-1'},schoolId,input:{...input,term:termId}}));
  assert.equal(writes.length,0,label+' custom term must fail closed');
 }
