@@ -32,7 +32,7 @@ const expected=(result,paths)=>{
 assert.equal(isOwnedWorksheet(admin.path,admin.data),true);
 assert.equal(isOwnedWorksheet(teacher.path,teacher.data),true);
 expected(buildStudentCascadeMutations({...studentArgs,records}),[student.path,studentMark.path,studentAttendance.path,subjectAttendance.path,admin.path,teacher.path]);
-expected(buildSubjectCascadeMutations({...subjectArgs,records}),[subject.path,subjectMark.path,componentMark.path,subjectAttendance.path,admin.path,teacher.path]);
+expected(buildSubjectCascadeMutations({...subjectArgs,records}),[subject.path,studentMark.path,subjectMark.path,componentMark.path,subjectAttendance.path,admin.path,teacher.path]);
 const malformed={...admin,data:{...admin.data,teacherUid:'wrong_owner'}};
 assert.equal(isOwnedWorksheet(malformed.path,malformed.data),false);
 for(const [fn,args] of [[buildStudentCascadeMutations,studentArgs],[buildSubjectCascadeMutations,subjectArgs]]){
