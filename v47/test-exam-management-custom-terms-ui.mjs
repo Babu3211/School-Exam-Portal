@@ -5,6 +5,9 @@ const app=readFileSync(new URL('./exams-console.mjs',import.meta.url),'utf8');
 const marks=readFileSync(new URL('./marks-entry-console.mjs',import.meta.url),'utf8');
 for(const id of ['customLabel','customOrder','createCustom'])assert.match(html,new RegExp('id="'+id+'"'),'Custom term UI field missing: '+id);
 assert.match(app,/createCustomSchoolExamTerm/,'Custom term transactional service must be used');
+assert.match(app,/updateCustomSchoolExamTerm/,'Custom term rename/reorder must use the transactional service');
+assert.match(app,/Rename \/ Reorder/,'School Admin custom term edit action must be visible');
+assert.match(app,/editCustomTerm\(row\)/,'Custom term edit action must be wired');
 assert.match(app,/actor\?\.role!=='school_admin'/,'Custom term creation must be School Admin only');
 assert.match(app,/reverifyRole\(true\)/,'Custom term creation must reverify School Admin membership');
 assert.match(app,/crypto\.randomUUID\(\)/,'Custom term ID must be generated independently of its editable label');
@@ -23,4 +26,4 @@ assert.match(marks,/exam_term_labels/,'Marks Entry must verify custom term label
 assert.match(marks,/readConfiguredSubjectScope\(\{db,api,schoolId:selectedSchoolId,classId:schoolClass,examId,assertCurrent:check,subjects:rows,session,readDocument/,'Marks Entry must resolve custom term before reading settings');
 assert.match(marks,/syncCustomTermVisibility/,'Custom terms must be hidden for NEB classes 11/12');
 assert.match(marks,/option\.dataset\.customTerm==='true'/,'Custom term options must be distinguishable for safe reset');
-console.log('PASS V47 Exam Management custom term UI: Admin-only create, stable ID, verified school/index reads, historical display, no physical delete');
+console.log('PASS V47 Exam Management custom term UI: Admin-only create, rename/reorder, stable ID, verified school/index reads, historical display, no physical delete');
