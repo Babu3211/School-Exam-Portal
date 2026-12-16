@@ -103,7 +103,7 @@ const gradeReview=prepareConfiguredGradeReview({schoolId,school:{nameEnglish:'Sa
 assert.equal(gradeReview.customTerm,true);assert.equal(gradeReview.termLabel,'Midterm Assessment');
 assert.equal(gradeReview.summary.complete,true);assert.equal(gradeReview.previewOnly,true);
 assert.equal(gradeReview.summary.rows[0].gpa,3.6,'Custom-term GPA must use the configured percentage grade point and subject credit');
-assert.match(gradeReview.ledger.head,/GPA/);assert.match(gradeReview.ledger.body,/3\\.60/,'Custom-term GPA ledger must display the calculated value');
+assert.match(gradeReview.ledger.head,/GPA/);assert.match(gradeReview.ledger.body,/3\.60/,'Custom-term GPA ledger must display the calculated value');
 const printed=gradeReview.printFor('s1');assert.equal(printed.ready,true);assert.match(printed.html,/Midterm Assessment/);
 const incompleteReview=prepareConfiguredGradeReview({schoolId,school:{nameEnglish:'Sample School'},classNo:'9',term:customId,resolvedTerm,students:[gradeStudent],subjects:[gradeSubject],bySubject:new Map([['math',{missing:true,components:gradeComponents,entries:[]}]])});
 assert.equal(incompleteReview.summary.complete,false);
