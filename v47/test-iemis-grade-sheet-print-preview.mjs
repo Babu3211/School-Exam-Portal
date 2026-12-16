@@ -19,7 +19,7 @@ const summary=sheet.subjects[0].summary;
 const sourceGrade=summary.totalGrade.grade;
 assert.match(result.html,new RegExp('<td>'+summary.obtained+' / '+summary.full+'</td>'));
 assert.match(result.html,new RegExp('<td>'+summary.totalGrade.point+'</td>'));
-assert.match(result.html,new RegExp('GPA: '+sheet.gpa.toFixed(2)));
+if(Number.isFinite(sheet.gpa))assert.match(result.html,new RegExp('GPA: '+sheet.gpa.toFixed(2)));else assert.match(result.html,/GPA: Missing/);
 assert.match(result.html,new RegExp('<td>'+summary.inGrade.grade+'</td>'));
 assert.match(result.html,new RegExp('<td>'+sourceGrade.replace('+','\\+')+'</td>'));
 assert.match(result.html,/<td>—<\/td>/); // Primary class has no theory grade.
@@ -61,7 +61,7 @@ for(const classNo of ['1','2','3','4','5','6','7','8','9','10'])for(const [term,
  assert.ok(printed.html.includes('<td>'+(subject.theoryGrade?.grade??'—')+'</td>'));
  assert.ok(printed.html.includes('<td>'+subject.totalGrade.grade+'</td>'));
  assert.ok(printed.html.includes('<td>'+subject.totalGrade.point+'</td>'));
- assert.ok(printed.html.includes('GPA: '+calculated.student.gpa.toFixed(2)));
+ if(Number.isFinite(calculated.student.gpa))assert.ok(printed.html.includes('GPA: '+calculated.student.gpa.toFixed(2)));else assert.ok(printed.html.includes('GPA: Missing'));
 }
 
 
@@ -149,7 +149,7 @@ console.log('PASS blank Terminal and Final design previews reuse the existing re
  assert.match(main,/<b>Total<\/b><\/td><td>9\.00<\/td>/);
  assert.ok(main.indexOf('Nepali')<main.indexOf('English')&&main.indexOf('OPT.I ENVIRONMENT SCIENCE')<main.indexOf('OPT.II COMPUTER SCIENCE'));
  assert.doesNotMatch(main,/Obtained \/ Full|Internal Grade|Theory Grade/);
- assert.ok(printed.html.includes('Grade Point Average = '+projection.student.gpa.toFixed(2)));
+ if(Number.isFinite(projection.student.gpa))assert.ok(printed.html.includes('Grade Point Average = '+projection.student.gpa.toFixed(2)));else assert.ok(printed.html.includes('Grade Point Average = Missing'));
  assert.match(printed.html,/One Credit Hour equals 32 hours/);assert.match(printed.html,/Details of Grade Sheet/);
  assert.match(printed.html,/0 to below 35<\/td><td>NG<\/td><td>Not Graded<\/td><td><\/td>/);
  assert.match(printed.html,/NOT VALID FOR OFFICIAL USE/);
