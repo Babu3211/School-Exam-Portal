@@ -14,8 +14,6 @@ import {loadDisplayClassRoster} from './draft-roster-source.mjs';
 import {readElectiveSubjectRoster,selectSubjectDraftRoster,subjectDraftLoadedContext} from './elective-roster-display.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
-import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
-import {saveVerifiedTeacherClassDraft} from './save-verified-teacher-class-draft.mjs';
 import {saveTeacherMarksToMainLedger} from './teacher-direct-main-ledger-save.mjs';
 import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {loadAssignedLegacyMarks,createLegacyGridStudentReader} from './assigned-legacy-marks.mjs';
@@ -96,8 +94,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
     const elective=await readElectiveSubjectRoster({db,api:serverApi,actor,schoolId,classId,subjectId,expectedStudentIds:roster.studentIds,assertCurrent:check});check();
     if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready')){return {skipped:assignedSubject.subjectName};}
     const scoped=selectSubjectDraftRoster(roster,elective);
-    const snap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'teacher_mark_drafts',uid,'class_drafts',settings.settingsId));check();
-    const restored=snap.exists()?verifyStoredTeacherClassDraft({actor,...context,settings,expectedStudentIds:scoped.studentIds,stored:snap.data()}):null;
+    const restored=null; // Main Mark Ledger is the sole live teacher save source.
     const manifestSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'class_roster_manifests',classId));check();
     const ledgerSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',settings.settingsId));check();
     const savedLedger=ledgerSnap.exists()?verifyReviewedClassSnapshot({schoolId,...context,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data()}):null;
