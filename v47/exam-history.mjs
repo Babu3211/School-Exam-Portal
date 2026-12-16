@@ -27,5 +27,5 @@ export function partitionSchoolExams(schoolId,docs){
 export function availableSchoolExamTerms(configured){
  if(!Array.isArray(configured)||configured.some(r=>!EXAM_TERMS.includes(r?.id)))throw Error('Verified configured terms required');
  const existing=new Set(configured.map(r=>r.id));
- return EXAM_TERMS.filter(term=>!existing.has(term));
+ return ['1st','2nd','3rd','final'].filter(term=>!existing.has(term));
 }
