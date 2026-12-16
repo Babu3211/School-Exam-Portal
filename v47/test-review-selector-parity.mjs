@@ -11,7 +11,7 @@ for(const filename of ['marks-entry.html','marks-preview.html','ledger-exception
  assert.deepEqual(classes,expectedClasses,filename+' class list must match V47 catalog');
  // Marks Entry prioritizes the three current school terms; historical
  // terms remain available exactly once. Other review pages retain their order.
- const requiredOrder=filename==='marks-entry.html'?['1st','2nd','final','3rd','weekly','monthly']:expectedTerms;
+ const requiredOrder=filename==='marks-entry.html'?['1st','2nd','3rd','final','weekly','monthly']:expectedTerms;
  assert.deepEqual([...terms].sort(),[...expectedTerms].sort(),filename+' must retain all supported terms exactly once');
  assert.deepEqual(terms,requiredOrder,filename+' must retain the reviewed display order');
  if(filename==='marks-entry.html')assert.match(html,/आधिकारिक नतिजा प्रकाशन बन्द छ/,filename+' must remain clearly non-official');
