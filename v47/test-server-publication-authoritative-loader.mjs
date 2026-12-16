@@ -23,6 +23,25 @@ const clone=value=>{
 };
 const names=['format','schoolId','classId','subjectId','examId','settingsRevision','rosterRevision','digestAlgorithm','digest'];
 
+// Registered custom terms use the same authoritative publication reader as
+// built-in terms; term existence is checked by the school-scoped data readers.
+{
+ const fakeFirestore={
+  doc:path=>({path}),
+  collection:()=>({where:()=>({orderBy:()=>({limit:()=>({})})})}),
+  runTransaction:async()=>{}
+ };
+ assert.doesNotThrow(()=>createAdminClassPublicationReaders({
+  firestore:fakeFirestore,schoolId:'12345',classId:'9',subjectId:'computer',
+  examId:'custom_mid-term',actorUid:'admin_1'
+ }),'Valid custom term IDs must pass the shared term-catalog validator');
+ assert.throws(()=>createAdminClassPublicationReaders({
+  firestore:fakeFirestore,schoolId:'12345',classId:'9',subjectId:'computer',
+  examId:'custom_BAD',actorUid:'admin_1'
+ }),/Verified numeric school/,'Malformed custom term IDs must remain rejected');
+}
+
+
 function makeDatabase(count){
  const docs=new Map();
  const put=(path,data)=>docs.set(path,clone(data));
