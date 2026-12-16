@@ -19,6 +19,7 @@ import {loadSparkReviewedSaveReport} from './spark-reviewed-save-report.mjs';
 import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs';
 import {loadCommittedReportPreview} from './committed-report-client.mjs';
 import {legacyGradePreviewExcel} from './legacy-grade-report-preview.mjs';
+import {validateCustomExamTermDocument} from './custom-exam-term-schema.mjs';
 export function mountGradeReport({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,mode=document.documentElement.dataset.report,isCurrent=()=>true,initialFilters=null}={}){
 let disposed=false,unsubscribe=null,connecting=false;
 const removeReportScreenStyle=installReportScreenStyle(root);
@@ -93,7 +94,26 @@ function selectSettingsReportSource(){
 
 }
 function resetExamSelection(){ $('legacyExam').replaceChildren(new Option('Automatic (Term only)','')); $('legacyExam').disabled=true; $('legacyExamArea').hidden=$('reportSource').value!=='legacy'; }
-function clearSession(){automaticSource=true;reviewedSchool=null;sessionSeq++;clearReview();$('reportSource').value='legacy';resetExamSelection();$('reportSource').querySelector('option[value="draft"]').disabled=true;$('reportSource').querySelector('option[value="reviewedDraft"]').disabled=true;if($('reportSource').querySelector('option[value="configuredDraft"]'))$('reportSource').querySelector('option[value="configuredDraft"]').disabled=true;if($('reportSource').querySelector('option[value="configuredGradeDraft"]'))$('reportSource').querySelector('option[value="configuredGradeDraft"]').disabled=true;actor=null;schoolId=null;refreshNebSource();$('reportArea').hidden=true;$('logout').disabled=true}
+async function loadCustomGradeTerms(session,seq){
+ const select=$('term');
+ for(const option of [...select.options])if(option.dataset.customTerm==='true')option.remove();
+ if(session.role!=='school_admin')return;
+ const q=api.query(api.collection(db,'schools',schoolId,'exams'),api.where('kind','==','custom'),api.limit(101));
+ const snap=await api.getDocsFromServer(q);
+ if(!Array.isArray(snap?.docs)||snap.docs.length>100)throw Error('Custom Term सूची सीमा नाघ्यो।');
+ const terms=[];
+ for(const item of snap.docs){
+  const data=item.data(),term=validateCustomExamTermDocument({id:item.id,data,schoolId});
+  const index=await readDocument('schools/'+schoolId+'/exam_term_labels/'+term.labelKey);
+  if(!index||index.schoolId!==schoolId||index.labelKey!==term.labelKey||index.normalizedLabel!==term.normalizedLabel||index.termId!==term.id||index.createdBy!==data.createdBy)throw Error('Custom Term Label Index प्रमाणित भएन।');
+  if(term.active)terms.push(term);
+ }
+ const current=await verifySchoolSession({schoolId,uid:actor.uid,readDocument});
+ if(!active()||seq!==sessionSeq||auth?.currentUser?.uid!==actor.uid||current.role!=='school_admin')throw Error('School membership changed while loading Custom Terms');
+ terms.sort((a,b)=>a.order-b.order||a.label.localeCompare(b.label,'en')||a.id.localeCompare(b.id));
+ for(const term of terms){const option=new Option(term.label+' · Custom',term.id);option.dataset.customTerm='true';select.append(option);}
+}
+function clearSession(){for(const option of [...$('term').options])if(option.dataset.customTerm==='true')option.remove();automaticSource=true;reviewedSchool=null;sessionSeq++;clearReview();$('reportSource').value='legacy';resetExamSelection();$('reportSource').querySelector('option[value="draft"]').disabled=true;$('reportSource').querySelector('option[value="reviewedDraft"]').disabled=true;if($('reportSource').querySelector('option[value="configuredDraft"]'))$('reportSource').querySelector('option[value="configuredDraft"]').disabled=true;if($('reportSource').querySelector('option[value="configuredGradeDraft"]'))$('reportSource').querySelector('option[value="configuredGradeDraft"]').disabled=true;actor=null;schoolId=null;refreshNebSource();$('reportArea').hidden=true;$('logout').disabled=true}
 function assertCurrent(seq,review,member,klass,term){
  if(!active()||seq!==sessionSeq||review!==reviewSeq||actor!==member||schoolId!==member.schoolId||
   auth?.currentUser?.uid!==member.uid||$('schoolClass').value!==klass||$('term').value!==term)
@@ -139,6 +159,7 @@ async function verifyReportLogin({restore=false}={}){
   actor={uid,schoolId:sid,role:session.role,active:true};schoolId=sid;reviewedSchool=school;
   $('reportSource').querySelector('option[value="draft"]').disabled=session.role!=='school_admin';$('reportSource').querySelector('option[value="reviewedDraft"]').disabled=session.role!=='school_admin';if($('reportSource').querySelector('option[value="configuredDraft"]'))$('reportSource').querySelector('option[value="configuredDraft"]').disabled=session.role!=='school_admin';
   if($('reportSource').querySelector('option[value="configuredGradeDraft"]'))$('reportSource').querySelector('option[value="configuredGradeDraft"]').disabled=session.role!=='school_admin';
+  await loadCustomGradeTerms(session,seq);
   selectSettingsReportSource();resetExamSelection();if($('partialHistorical')){$('partialHistorical').checked=false;$('partialHistorical').disabled=true}
   if(fresh)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>active()&&actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
   $('verifiedLabel').textContent=String(school.name??sid)+' · '+sid+' · '+session.role;
