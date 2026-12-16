@@ -89,3 +89,15 @@ assert.doesNotMatch(html,/additionalSettingsTerms|additionalTerms/);
 assert.match(clearScope,/clearLegacyClass\(\)/);
 assert.match(clearScope,/\$\('settingsCreateResult'\)\.textContent=''/);
 console.log('PASS changing examination term clears manual and suggested settings, stale batch selections and notices');
+
+
+// Native workspace and standalone page must expose the same independent-term contract.
+const nativeView=readFileSync(new URL('./native-marks-entry-view.mjs',import.meta.url),'utf8');
+const nativeStart=nativeView.indexOf('export const VIEW_MARKUP=');
+const nativeEnd=nativeView.indexOf(';',nativeStart);
+const nativeMarkup=nativeView.slice(nativeStart,nativeEnd);
+assert.match(nativeMarkup,/Set Independent Term Components/);
+assert.match(nativeMarkup,/हरेक Term का आफ्नै स्वतन्त्र Assessment Settings हुन्छन्/);
+assert.doesNotMatch(nativeMarkup,/additionalSettingsTerms|Apply identical settings to additional terms|Prepare Later Term from First Term|First Term बाट समीक्षा नमुना/);
+assert.match(nativeMarkup,/छानिएको Term का Subject Settings मात्र समीक्षा हुन्छन्/);
+console.log('PASS native Assessment Settings UI matches independent per-term settings; no cross-term copy controls or stale First-Term guidance');
