@@ -138,7 +138,8 @@
     "test:v47:exam-history": "node v47/test-exam-history.mjs",
     "test:v47:exam-management-custom-terms-ui": "node v47/test-exam-management-custom-terms-ui.mjs",
     "test:v47:spark-draft-report": "node v47/test-spark-draft-report.mjs",
-    "test:v47:custom-term-grade-report-ui": "node v47/test-custom-term-grade-report-ui.mjs"
+    "test:v47:custom-term-grade-report-ui": "node v47/test-custom-term-grade-report-ui.mjs",
+    "test:v47:daily-attendance-excel": "node v47/test-daily-attendance-excel.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",
