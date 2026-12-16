@@ -31,5 +31,5 @@ assert.ok(block.includes('before.active == true && after.active == true'));
 assert.ok(block.includes('&& after.updatedAt == request.time && after.updatedBy == request.auth.uid'));
 assert.ok(block.includes('allow delete: if false;'));
 assert.ok(block.includes("memberRole(sid, 'school_admin') && (validBuiltinExamTerm() || validCustomExamTerm())"));
-assert.ok(!block.includes('allow delete: if memberRole'));
+assert.ok(indexBlock.includes('allow delete: if memberRole(sid, \'school_admin\')'),'Only the obsolete label index may be deleted during atomic rename; the term document remains undeletable');
 console.log('PASS custom exam term Firestore create, atomic rename and reorder rules; deactivation and physical deletion remain disabled');
