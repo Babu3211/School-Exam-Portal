@@ -41,6 +41,14 @@ export async function createNewSubjectExamSettings({db,api,actor,settings,additi
   check();
   const existing=await transaction.get(ref);
   if(existing.exists())throw new Error('Settings already exist. No changes made');
+  const scopedTerms=[prepared.examId,...additional.map(row=>row.examId),...subjectBatch.map(row=>row.examId)];
+  for(const examId of new Set(scopedTerms.filter(value=>value.startsWith('custom_')))){
+   const examRef=api.doc(db,'schools',prepared.schoolId,'exams',examId);
+   const examSnapshot=await transaction.get(examRef);
+   const examRecord=examSnapshot.exists()?examSnapshot.data():null;
+   if(!examRecord||examRecord.schoolId!==prepared.schoolId||examRecord.term!==examId||typeof examRecord.label!=='string'||examRecord.label.trim().length<2||examRecord.label.length>48)
+    throw new Error('Custom exam term is not registered in this school');
+  }
   const subjectRef=api.doc(db,'schools',prepared.schoolId,'subjects',prepared.subjectId);
   const subject=await transaction.get(subjectRef);
   const subjectData=subject.exists()?subject.data():null;
