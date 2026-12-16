@@ -23,8 +23,8 @@ console.log('V47 class marks review exports genuine XLSX with dynamic limits, ab
   for(const classId of ['1','2','3','4','5']){
    const primary={...review,classId,componentLimits:parts,entries:[row,review.entries[1]]};
    const xml=new TextDecoder().decode(await buildClassReviewExcel({json:JSON.stringify(primary)}).arrayBuffer());
-   assert.match(xml,/<c r="F2"><v>17<\/v><\/c>/);
-   assert.match(xml,/<c r="F3"><v>0<\/v><\/c>/);
+   assert.match(xml,/<c r="H2"><v>17<\/v><\/c>/);
+   assert.match(xml,/<c r="H3"><v>0<\/v><\/c>/);
    const teacher={schoolId:'12345',classId,subjectId:'math',examId:'1st',teacherUid:'teacher',revision:1,rosterCount:2,components:parts,entries:[{...row,studentName:'Student One'},{...review.entries[1],studentName:'Student Two'}],found:true,reviewOnly:true,publicationAllowed:false,officialMarksWritten:false};
    const x=new TextDecoder().decode(await teacherDraftReviewExcel(teacher).blob.arrayBuffer());
    assert.match(x,/<c r="L2"><v>17<\/v><\/c>/);
@@ -36,3 +36,11 @@ console.log('V47 class marks review exports genuine XLSX with dynamic limits, ab
   assert.equal(row.totalObtained,22);
   console.log('PASS primary Classes 1–5 Admin and Teacher review XLSX: score only, count×4 validation, persisted total unchanged');
  }
+
+const metadataXml=new TextDecoder().decode(await buildClassReviewExcel({json:JSON.stringify(review),termLabel:'Final Term'}).arrayBuffer());
+assert.match(metadataXml,/Term ID/);assert.match(metadataXml,/Term Label/);assert.match(metadataXml,/final/);assert.match(metadataXml,/Final Term/);
+const customReview={...review,examId:'custom_123456789abc'};
+const customXml=new TextDecoder().decode(await buildClassReviewExcel({json:JSON.stringify(customReview),termLabel:'Unit Test'}).arrayBuffer());
+assert.match(customXml,/custom_123456789abc/);assert.match(customXml,/Unit Test/);
+assert.throws(()=>buildClassReviewExcel({json:JSON.stringify(customReview)}),/Verified custom exam term label/);
+console.log('PASS class review XLSX exports selected Term ID and verified label, including custom terms');
