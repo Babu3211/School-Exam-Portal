@@ -11,6 +11,7 @@ import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
 import {completeClassDraftId,prepareCompleteClassDraft} from './complete-class-draft-document.mjs';
 import {validateSchoolId} from './school-paths.mjs';
+import {requireActiveSchoolExamTerm} from './exam-term-identity.mjs';
 /** The transaction was acknowledged, but the current roster/session/saved
  * revision cannot be confirmed. Never treat this as rollback or retry blindly. */
 export class ClassDraftPostSaveReviewError extends Error {
@@ -100,6 +101,7 @@ export async function saveVerifiedCompleteClassDraft({
    tx.get(settingsRef),tx.get(draftRef)
   ]);
   check();
+  await requireActiveSchoolExamTerm({tx,api,db,schoolId,termId:examId});
   const [school,member,subject,setting,prior]=snapshots;
   if(source){
    const teacherUid=source.teacherUid;
