@@ -63,8 +63,7 @@ export function createAdminClassPublicationReaders({
   school:firestore.doc(path()),member:firestore.doc(path('members',actorUid)),
   subject:firestore.doc(path('subjects',subjectId)),
   settings:firestore.doc(path('mark_settings',draftId)),
-  draft:firestore.doc(path('class_mark_drafts',draftId)),
-  exam:examId.startsWith('custom_')?firestore.doc(path('exams',examId)):null
+  draft:firestore.doc(path('class_mark_drafts',draftId))
  };
  const schoolCollection=firestore.collection(path('students'));
  if(typeof schoolCollection?.where!=='function')throw TypeError('Admin school student query required');
@@ -85,11 +84,6 @@ export function createAdminClassPublicationReaders({
   const school=data(await get(refs.school));
   const member=data(await get(refs.member));
   const actor=checkAdmin(school,member);
-  if(refs.exam){
-   const exam=data(await get(refs.exam));
-   if(!exam||exam.schoolId!==schoolId||exam.term!==examId||typeof exam.label!=='string'||exam.label.trim().length<2||exam.label.length>48)
-    throw Error('Registered school exam term missing or mismatched');
-  }
   const subject=data(await get(refs.subject));
   if(subject?.schoolId!==schoolId||subject.class!==classId||
      subject.active!==true)throw Error('Verified active subject required');
