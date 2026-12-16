@@ -453,12 +453,12 @@ $('saveTeacherDraft').onclick=async()=>{
    const quota=typeof cause?.code==='string'&&cause.code.replace(/^firestore\//,'')==='resource-exhausted';
    if(quota&&active()&&actor===selectedActor&&auth?.currentUser?.uid===selectedActor.uid){
     draftRecoveryRequired=true;draftInspected=false;
-    $('teacherDraftStatus').textContent=(e.name==='TeacherDraftPostSaveReviewError'?'Saved Revision '+e.revision+' Commit भएको छ, तर अन्तिम जाँच असफल भयो। ':'Save को स्थिति पुष्टि भएन। ')+'Firebase RESOURCE_EXHAUSTED: दैनिक Quota सकिएको हो भन्ने निश्चित छैन। भरेका अङ्क यसै स्क्रिनमा राखिएका छन्। आवश्यक परे सुरक्षित रूपमा टिप्नुहोस्। पुनः Save नगर्नुहोस्; कक्षा Reload गर्नुअघि अङ्क जोगाउनुहोस् र सुरक्षित Revision जाँच्नुहोस्।';
+    $('teacherDraftStatus').textContent=(e.name==='MainLedgerPostSaveVerificationError'?'Saved Revision '+e.revision+' Commit भएको छ, तर अन्तिम जाँच असफल भयो। ':'Save को स्थिति पुष्टि भएन। ')+'Firebase RESOURCE_EXHAUSTED: दैनिक Quota सकिएको हो भन्ने निश्चित छैन। भरेका अङ्क यसै स्क्रिनमा राखिएका छन्। आवश्यक परे सुरक्षित रूपमा टिप्नुहोस्। पुनः Save नगर्नुहोस्; कक्षा Reload गर्नुअघि अङ्क जोगाउनुहोस् र सुरक्षित Revision जाँच्नुहोस्।';
     return;
    }
    clearTeacherDraft();
    $('teacherDraftStatus').textContent=
-    (e.name==='TeacherDraftPostSaveReviewError'
+    (e.name==='MainLedgerPostSaveVerificationError'
      ? 'Saved Revision '+e.revision+' Commit भएको छ, तर अन्तिम जाँच असफल भयो। '
      : 'Save को स्थिति पुष्टि भएन। ')+
     'पुनः Save नगर्नुहोस्; पहिले कक्षा र सुरक्षित Revision Reload गरी जाँच्नुहोस्। कारण: '+neError(e.cause??e);
