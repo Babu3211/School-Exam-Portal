@@ -1,6 +1,7 @@
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
 import {validateSchoolId} from './school-paths.mjs';
-import {validateExamTerm} from './term-catalog.mjs';
+import {validateExamTermId} from './exam-term-identity.mjs';
+import {requireActiveSchoolExamTerm,isCustomExamTermId} from './exam-term-identity.mjs';
 
 // Create-once exam settings. Never update an existing settings record.
 export function prepareNewSubjectExamSettings({schoolId,classId,subjectId,examId,components}){
@@ -8,7 +9,7 @@ export function prepareNewSubjectExamSettings({schoolId,classId,subjectId,examId
  if(!['ECD','LKG','UKG',...Array.from({length:12},(_,i)=>String(i+1))].includes(classId))throw new Error('Invalid class');
  if(typeof subjectId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(subjectId))throw new Error('Invalid subject');
  if(!Array.isArray(components)||components.length<1||components.length>6)throw new Error('Require 1–6 mark components');
- validateExamTerm(examId);
+ validateExamTermId(examId);
  const id=classId+'_'+subjectId+'_'+examId;
  if(id.length>128)throw new Error('Settings document ID exceeds 128 characters');
  const normalized=validateConfiguredMarkComponents({schoolId,classId,subjectId,examId,active:true,components},{schoolId,classId,subjectId,examId});
@@ -52,6 +53,8 @@ export async function createNewSubjectExamSettings({db,api,actor,settings,additi
   }
   const targets=[...additional,...subjectBatch].map(data=>({data,ref:api.doc(db,'schools',prepared.schoolId,'mark_settings',data.id)}));
   for(const target of targets){const snapshot=await transaction.get(target.ref);if(snapshot.exists())throw Error('Settings already exist. No changes made');}
+  const termIds=[...new Set([prepared.examId,...additional.map(x=>x.examId),...subjectBatch.map(x=>x.examId)])].filter(isCustomExamTermId);
+  await Promise.all(termIds.map(termId=>requireActiveSchoolExamTerm({tx:transaction,api,db,schoolId:prepared.schoolId,termId})));
   check();
   transaction.set(ref,prepared);
   for(const target of targets)transaction.set(target.ref,target.data);
