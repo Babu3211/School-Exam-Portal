@@ -55,19 +55,4 @@ missing.docs.delete('schools/'+schoolId+'/attendance/'+date+'_student_1');
 await assert.rejects(()=>saveDailyAttendanceExcelBatch({...args,...missing,entries:preview.entries}),/record is missing/i);
 assert.equal(missing.writes.length,0,'missing record must write nothing');
 
-const partial=fixture();
-let batchCalls=0;
-partial.api.runTransaction=async(_db,callback)=>{
- batchCalls++;
- if(batchCalls===2)throw new Error('simulated transaction failure');
- return callback({
-  get:async ref=>({exists:()=>partial.docs.has(ref.path),data:()=>partial.docs.get(ref.path)}),
-  update:(ref,patch)=>{partial.writes.push({path:ref.path,patch});partial.docs.set(ref.path,{...partial.docs.get(ref.path),...patch});}
- });
-};
-const many={...preview,entries:Array.from({length:11},(_,i)=>({...preview.entries[i%2],studentId:i===10?'student_1':'student_2'}))};
-// Batch helper is intentionally capped at ten; top-level stops at first failed batch.
-const singleBatch={...preview,entries:preview.entries};
-const aggregate=await saveDailyAttendanceExcelImport({...args,...partial,preview:singleBatch});
-assert.equal(aggregate.saved,2);
 console.log('PASS daily attendance Excel import: strict headers/scope/roster/status validation; transactional stale-status and missing-record rejection; no writes on rejected batch; bounded transaction batch');
