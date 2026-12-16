@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {validateDailyAttendanceExcelSnapshot} from './attendance-excel-import-ui.mjs';
 
 const roster=[{id:'student_1'},{id:'student_2'}];
@@ -22,4 +23,16 @@ assert.throws(()=>validateDailyAttendanceExcelSnapshot({...preview,entries:[prev
 assert.throws(()=>validateDailyAttendanceExcelSnapshot(preview,{roster:[...roster,{id:'student_3'}],records}),/complete active class roster/i);
 assert.throws(()=>validateDailyAttendanceExcelSnapshot(preview,{roster,records:[records[0],records[0]]}),/exactly match/i);
 assert.throws(()=>validateDailyAttendanceExcelSnapshot(preview,{roster:[roster[0],{id:'student_1'}],records}),/duplicate student IDs/i);
+const consoleSource=readFileSync(new URL('./attendance-console.mjs',import.meta.url),'utf8');
+const uiSource=readFileSync(new URL('./attendance-excel-import-ui.mjs',import.meta.url),'utf8');
+assert.match(consoleSource,/mountDailyAttendanceExcelImport/);
+assert.match(consoleSource,/dailyExcelImport=mountDailyAttendanceExcelImport/);
+assert.match(consoleSource,/prepareDailyAttendanceExcelSnapshot/);
+assert.match(consoleSource,/actor\?\.role==='school_admin'/);
+assert.match(consoleSource,/getDocs:api\.getDocsFromServer/);
+assert.match(uiSource,/readV47StudentXlsx/);
+assert.match(uiSource,/previewDailyAttendanceExcel/);
+assert.match(uiSource,/saveDailyAttendanceExcelImport/);
+assert.match(uiSource,/window\.confirm/);
+assert.match(uiSource,/batches may be committed|batches remain saved|earlier batches committed/i);
 console.log('PASS daily attendance Excel UI snapshot: complete active roster, unique rows and current expected-status CAS preflight');
