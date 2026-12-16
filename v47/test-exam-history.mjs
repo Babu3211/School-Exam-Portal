@@ -15,6 +15,8 @@ console.log('PASS historical exam identity, duplicates, term conflict and cross-
 
 const custom=partitionSchoolExams(schoolId,[doc('custom_mid-term',{term:'custom_mid-term',label:'Mid Term'})]);
 assert.deepEqual(custom.configured,[{id:'custom_mid-term',label:'Mid Term'}]);
+const mixed=partitionSchoolExams(schoolId,[doc('custom_mid-term',{term:'custom_mid-term',label:'Mid Term'}),doc('1st',{term:'1st'}),doc('final',{term:'final'})]);
+assert.deepEqual(mixed.configured.map(row=>row.id),['1st','final','custom_mid-term']);
 assert.deepEqual(availableSchoolExamTerms(custom.configured),['1st','2nd','3rd','final']);
 assert.throws(()=>partitionSchoolExams(schoolId,[doc('custom_invalid',{term:'custom_invalid'})]),/Invalid configured exam/);
 assert.deepEqual(availableSchoolExamTerms(result.configured),['2nd','3rd','final']);
