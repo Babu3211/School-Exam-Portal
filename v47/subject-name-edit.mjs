@@ -4,7 +4,7 @@ import {validateSchoolId} from './school-paths.mjs';
 import {canAccessSchool} from './permissions.mjs';
 import {validSchoolClass} from './class-catalog.mjs';
 import {validateEnglishSubjectName} from './subject-validation.mjs';
-const normalized=v=>typeof v==='string'?v.normalize('NFC').trim().toLowerCase().replace(/\\s+/g,' '):'';
+const normalized=v=>typeof v==='string'?v.normalize('NFC').trim().toLowerCase().replace(/\s+/g,' '):'';
 // Name correction keeps the subject document ID and updates name-based elective
 // selections in the same transaction. Oversized/ambiguous migrations stop whole.
 export async function updateSchoolSubjectName({db,api,auth,actor,schoolId,subjectId,classId,expectedName,name,assertCurrent}){
