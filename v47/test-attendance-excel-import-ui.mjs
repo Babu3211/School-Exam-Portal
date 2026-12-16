@@ -34,5 +34,5 @@ assert.match(uiSource,/readV47StudentXlsx/);
 assert.match(uiSource,/previewDailyAttendanceExcel/);
 assert.match(uiSource,/saveDailyAttendanceExcelImport/);
 assert.match(uiSource,/window\.confirm/);
-assert.match(uiSource,/batches may be committed|batches remain saved|earlier batches committed/i);
+assert.match(uiSource,/Import बीचमै रोकियो/);
 console.log('PASS daily attendance Excel UI snapshot: complete active roster, unique rows and current expected-status CAS preflight');
