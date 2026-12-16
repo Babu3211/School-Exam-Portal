@@ -7,7 +7,7 @@ const addition="    // One-step teacher Save to the same internal Main Mark Ledg
 export function teacherInternalCandidateRules(){
  const baseline=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
  if(hash(baseline)!==baselineBlob)throw Error('Exact currently activated Rules required');
- const marker='    allow list,delete: if false;\\n   }\\n      // Fail closed: individual mark writes bypass complete-class validation.';
+ const marker='    allow list,delete: if false;\n   }\n      // Fail closed: individual mark writes bypass complete-class validation.';
  if(baseline.split(marker).length!==2)throw Error('Unexpected ledger scope');
  const candidate=baseline.replace(marker,()=>addition+marker);
  if(hash(candidate)!==candidateBlob||candidate.replace(addition,()=> '')!==baseline)throw Error('Exact additive candidate required');
