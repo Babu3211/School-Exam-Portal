@@ -7,7 +7,7 @@ const marksTermSelect=html.match(/<select id="term">([\s\S]*?)<\/select>/)?.[1];
 assert.ok(marksTermSelect,"Marks Entry term selector must exist");
 const termOptions=[...marksTermSelect.matchAll(/<option value="([^"]+)">[^<]*<\/option>/g)].map(match=>match[1]);
 assert.deepEqual([...termOptions].sort(),[...EXAM_TERMS].sort(),'Legacy supported terms remain available');
-assert.deepEqual(termOptions.slice(0,3),['1st','2nd','final'],'Current school terms first, First Term default');
+assert.deepEqual(termOptions.slice(0,3),['1st','2nd','3rd'],'Current school terms first, First Term default');
 assert.match(marksTermSelect,/<optgroup label="Additional \/ historical terms">/);
 const examsHtml=readFileSync(new URL('./exams.html',import.meta.url),'utf8');
 const examsJs=readFileSync(new URL('./exams-console.mjs',import.meta.url),'utf8');
