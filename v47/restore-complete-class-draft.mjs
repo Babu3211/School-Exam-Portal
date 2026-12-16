@@ -1,6 +1,6 @@
-// Rehydrate a previously saved V47 class DRAFT only after reloading the
-// authoritative roster and immutable Examination Settings for THIS school.
-// Untrusted draft rows are never accepted as official results or grades.
+// Rehydrate a previously saved V47 class DRAFT using the exact immutable
+// Assessment Settings snapshot pinned at save time. Legacy Drafts remain
+// restorable only against the unchanged legacy root settings.
 import {validateSchoolId} from './school-paths.mjs';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {CLASS_DRAFT_FORMAT,completeClassDraftId} from './complete-class-draft-document.mjs';
@@ -12,15 +12,34 @@ export function verifyStoredCompleteClassDraft({
  const id=completeClassDraftId({classId,subjectId,examId});
  if(settings?.settingsId!==id)throw Error('Selected Examination Settings do not match stored draft');
  if(!stored||typeof stored!=='object'||Array.isArray(stored))throw Error('Stored class Draft required');
- const keys=['format','state','schoolId','classId','subjectId','examId','settingsId',
+ const legacyKeys=['format','state','schoolId','classId','subjectId','examId','settingsId',
   'rosterCount','revision','updatedBy','updatedAt','entries'];
- if(Object.keys(stored).sort().join(',')!==keys.sort().join(','))
+ const versionedKeys=['format','state','schoolId','classId','subjectId','examId','settingsId',
+  'settingsVersionId','settingsVersion','settingsSnapshot','rosterCount','revision','updatedBy','updatedAt','entries'];
+ const storedKeys=Object.keys(stored).sort().join(',');
+ const legacy=storedKeys===legacyKeys.sort().join(',');
+ if(!legacy&&storedKeys!==versionedKeys.sort().join(','))
   throw Error('Unexpected stored Draft fields');
  if(stored.format!==CLASS_DRAFT_FORMAT||stored.state!=='draft'||stored.schoolId!==schoolId||
     stored.classId!==classId||stored.subjectId!==subjectId||stored.examId!==examId||
     stored.settingsId!==id)throw Error('Stored Draft school/class/subject/term mismatch');
  if(!Number.isSafeInteger(stored.revision)||stored.revision<1||stored.revision>1000000001||
     !isId(stored.updatedBy))throw Error('Invalid stored Draft revision or author');
+ let settingsForValidation=settings,settingsVersionId=id+'_v1',settingsVersion=1;
+ if(!legacy){
+  const snapshot=stored.settingsSnapshot;
+  if(!Number.isSafeInteger(stored.settingsVersion)||stored.settingsVersion<1||
+     stored.settingsVersion>1000000||stored.settingsVersionId!==id+'_v'+stored.settingsVersion||
+     !snapshot||typeof snapshot!=='object'||Array.isArray(snapshot)||
+     Object.keys(snapshot).sort().join(',')!=='components,format,version,versionId'||
+     snapshot.format!=='smss-v47-assessment-settings-snapshot-v1'||
+     snapshot.version!==stored.settingsVersion||snapshot.versionId!==stored.settingsVersionId||
+     !Array.isArray(snapshot.components))throw Error('Invalid historical Assessment Settings snapshot');
+  settingsVersionId=stored.settingsVersionId;
+  settingsVersion=stored.settingsVersion;
+  settingsForValidation={...settings,components:snapshot.components,
+   settingsVersionId,settingsVersion};
+ }
  if(!Array.isArray(expectedStudentIds)||expectedStudentIds.length<1||expectedStudentIds.length>1500||
     !Number.isSafeInteger(stored.rosterCount)||stored.rosterCount!==expectedStudentIds.length||
     !Array.isArray(stored.entries)||stored.entries.length!==stored.rosterCount)
@@ -43,7 +62,7 @@ export function verifyStoredCompleteClassDraft({
   }
  }
  const checked=inspectConfiguredClassMarks({
-  schoolId,classId,subjectId,examId,settings,expectedStudentIds,drafts
+  schoolId,classId,subjectId,examId,settings:settingsForValidation,expectedStudentIds,drafts
  });
  if(!checked.complete||checked.rosterCount!==stored.rosterCount)throw Error('Saved Draft incomplete or exceeds Examination Settings');
  const normalized=new Map(checked.ready.map(row=>[row.studentId,row]));
@@ -56,6 +75,6 @@ export function verifyStoredCompleteClassDraft({
    values:row.isAbsent?null:Object.freeze({...value.values}),totalObtained:value.totalObtained}));
  }
  return Object.freeze({schoolId,classId,subjectId,examId,revision:stored.revision,
-  entries:Object.freeze(restored),rosterCount:restored.length,
+  settingsVersionId,settingsVersion,entries:Object.freeze(restored),rosterCount:restored.length,
   previewOnly:true,publicationAllowed:false,writeAuthorized:false});
 }
