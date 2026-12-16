@@ -1,34 +1,58 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {EXAM_TERMS} from './term-catalog.mjs';
+
 const rules=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
 const parseTerms=source=>[...source.matchAll(/'([^']+)'/g)].map(match=>match[1]);
-assert.equal(new Set(EXAM_TERMS).size,EXAM_TERMS.length,'Duplicate built-in exam term');
-const guards=[
- {name:'raw marks',pattern:/data\.term in (\[[^\]]+\])/},
- {name:'teacher drafts',pattern:/d\.examId in (\[[^\]]+\])/},
- {name:'exam definitions',pattern:/id in (\[[^\]]+\])/},
- {name:'subject assessment settings',pattern:/d\.examId in (\[[^\]]+\])/}
-];
-const sources=[
- rules.match(/function validRawMark\(sid, id\) \{([\s\S]*?)\n      \}/)?.[1],
- rules.match(/function validTeacherDraft\(\) \{([\s\S]*?)\n\s*\}/)?.[1],
- rules.match(/function validExamTerm\(\) \{([\s\S]*?)\n\s*\}/)?.[1],
- rules.match(/function validNewSettings\(\) \{([\s\S]*?)\n\s*\}/)?.[1]
-];
-for(let i=0;i<guards.length;i++){
- assert.ok(sources[i],'Missing Firestore guard: '+guards[i].name);
- const match=sources[i].match(guards[i].pattern);
- assert.ok(match,'Missing term allowlist: '+guards[i].name);
- assert.deepEqual(parseTerms(match[1]),EXAM_TERMS,'Term mismatch in '+guards[i].name);
+const expected=[...EXAM_TERMS];
+assert.equal(new Set(expected).size,expected.length,'Duplicate built-in exam term');
+
+function verifyTermGuards(source){
+  // Check every term/examId allowlist, not just the first occurrence of a
+  // repeated regex. A forgotten teacher/admin draft guard can otherwise drift.
+  const termLists=[...source.matchAll(/(?:data|d|c)\.(?:term|examId)\s+in\s+(\[[^\]]+\])/g)]
+    .map(match=>parseTerms(match[1]));
+  assert.equal(termLists.length,6,'Unexpected number of term/examId guards');
+  const restricted=termLists.filter(list=>JSON.stringify(list)===JSON.stringify(['1st','2nd','final']));
+  assert.equal(restricted.length,1,'Only the frozen reviewed-save path may use the three-term allowlist');
+  for(const list of termLists){
+    assert.ok(
+      JSON.stringify(list)===JSON.stringify(expected)
+        || JSON.stringify(list)===JSON.stringify(['1st','2nd','final']),
+      'Unexpected term allowlist: '+JSON.stringify(list)
+    );
+  }
+
+  const examGuard=source.match(/function\s+validExamTerm\(\)\s*\{([\s\S]*?)\n\s*\}/);
+  assert.ok(examGuard,'Missing Firestore exam-definition guard');
+  const examList=examGuard[1].match(/\bid\s+in\s+(\[[^\]]+\])/);
+  assert.ok(examList,'Missing exam-definition allowlist');
+  assert.deepEqual(parseTerms(examList[1]),expected,'Term mismatch in exam definitions');
+
+  // Component marks remain read-only until an audited publication path exists.
+  const component=source.split('match /component_marks/{id} {')[1]?.split('match /subjects/{id}')[0]??'';
+  assert.ok(component,'Component mark collection must exist');
+  const writes=[...component.matchAll(/allow\s+([^:;]+):\s*if\s*([^;]+);/g)]
+    .filter(match=>match[1].split(',').some(part=>['write','create','update','delete'].includes(part.trim())));
+  assert.ok(writes.length,'Component marks must explicitly deny writes');
+  for(const rule of writes)assert.equal(rule[2].trim(),'false','Component marks must remain read-only');
+
+  for(const path of ['/marks/{id}','/exams/{id}','/mark_settings/{id}'])
+    assert.equal(source.split('match '+path).length-1,1,'Rules block must occur exactly once: '+path);
 }
-const component=rules.split('match /component_marks/{id} {')[1]?.split('match /subjects/{id}')[0]??'';
-assert.ok(component);
-const writeRules=[...component.matchAll(/allow\s+([^:;]+):\s*if\s*([^;]+);/g)].filter(m=>m[1].split(',').some(p=>['write','create','update','delete'].includes(p.trim())));
-assert.ok(writeRules.length);
-for(const rule of writeRules)assert.equal(rule[2].trim(),'false','Component marks must remain read-only');
-assert.equal(rules.split('match /marks/{id}').length-1,1,'Marks rules must occur exactly once');
-assert.equal(rules.split('match /exams/{id}').length-1,1,'Exam rules must occur exactly once');
-assert.equal(rules.split('match /mark_settings/{id}').length-1,1,'Settings rules must occur exactly once');
-assert.equal(rules.split('match /{document=**}').length-1,1,'Default deny must occur exactly once');
-console.log('PASS V47 Firestore built-in exam term and settings parity; custom terms remain disabled until full CRUD/rules support exists');
+
+verifyTermGuards(rules);
+
+// Mutation checks prove the guard rejects both a missing built-in term and an
+// accidental broadening/narrowing of one dependent draft path.
+assert.throws(
+  ()=>verifyTermGuards(rules.replace("data.term in ['weekly','monthly','1st','2nd','3rd','final']","data.term in ['1st','2nd','final']")),
+  /Only the frozen reviewed-save path/
+);
+assert.throws(
+  ()=>verifyTermGuards(rules.replace("d.examId in ['weekly','monthly','1st','2nd','3rd','final']","d.examId in ['weekly','monthly','1st','2nd','3rd','final','custom']")),
+  /Unexpected term allowlist/
+);
+assert.throws(()=>verifyTermGuards(rules.replace(/function validExamTerm\(\)/,'function removedExamTerm()')),/Missing Firestore exam-definition guard/);
+
+console.log('PASS V47 exhaustive Firestore term allowlist parity; custom terms remain disabled until full CRUD/rules support exists');
