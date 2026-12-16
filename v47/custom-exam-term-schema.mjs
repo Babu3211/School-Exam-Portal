@@ -14,7 +14,7 @@ export function validateCustomExamTermId(id){
 export function normalizeExamTermLabel(label){
  if(typeof label!=='string')throw new Error('Invalid exam term label');
  const normalized=label.normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('en');
- if(!normalized||normalized.length>MAX_LABEL_LENGTH||normalized.includes('/')||normalized==='.'||normalized==='..'||/^__.*__$/.test(normalized))throw new Error('Invalid exam term label');
+ if(!normalized||normalized.length>MAX_LABEL_LENGTH||normalized.includes('/')||/[\\u0000-\\u001f\\u007f]/u.test(normalized)||normalized==='.'||normalized==='..'||/^__.*__$/.test(normalized))throw new Error('Invalid exam term label');
  return normalized;
 }
 
