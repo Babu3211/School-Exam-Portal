@@ -9,11 +9,11 @@ const loadedRows=[
 ];
 const exported=exportSubjectAttendanceWorkbook({...scope,rows:loadedRows});
 assert.equal(exported.count,2);
-assert.match(exported.filename,/\\.xlsx$/);
+assert.match(exported.filename,/\.xlsx$/);
 const bytes=new Uint8Array(await exported.blob.arrayBuffer());
 assert.deepEqual([...bytes.slice(0,2)],[0x50,0x4b],'Export must be a real XLSX ZIP');
 const raw=new TextDecoder().decode(bytes);
-assert.match(raw,/xl\\/worksheets\\/sheet1.xml/);
+assert.match(raw,/xl\/worksheets\/sheet1.xml/);
 assert.match(raw,/Expected Revision/);
 assert.doesNotMatch(raw,/<f>/,'Student text must not become a formula');
 
