@@ -31,7 +31,7 @@ try {
       await setDoc(doc(root,'schools',sid,'students','student-1'),{name:'Student One',class:'9',schoolId:sid});
     }
     for(const [sid,uid,role] of [
-      ['300160001','admin-a','school_admin'],['300160002','admin-b','school_admin'],
+      ['300160001','admin-a','school_admin'],['300160001','admin-a2','school_admin'],['300160002','admin-b','school_admin'],
       ['300160001','viewer-a','viewer'],['300160001','teacher-a','teacher']
     ]) await setDoc(doc(root,'schools',sid,'members',uid),{uid,schoolId:sid,role,active:true});
     await setDoc(doc(root,'schools','300160001','subjects','math'),{schoolId:'300160001',class:'9',name:'Mathematics',active:true});
@@ -281,13 +281,15 @@ try {
   await assertFails(setDoc(schoolDoc('admin-a','300160001','exams','custom_SHORT'),{...customTerm,term:'custom_SHORT'}));
   // Rename moves the normalized label index and updates the stable term in one atomic batch.
   const newLabelRef=schoolDoc('admin-a','300160001','exam_term_labels','midterm assessment');
-  const renameBatch=writeBatch(db('admin-a'));
+  const renameBatch=writeBatch(db('admin-a2'));
   renameBatch.set(newLabelRef,{schoolId:'300160001',labelKey:'midterm assessment',normalizedLabel:'midterm assessment',termId:customTermId,createdAt:serverTimestamp(),createdBy:'admin-a'});
   renameBatch.delete(customIndexRef);
-  renameBatch.update(customTermRef,{label:'Midterm Assessment',normalizedLabel:'midterm assessment',labelKey:'midterm assessment',order:2,updatedAt:serverTimestamp(),updatedBy:'admin-a'});
+  renameBatch.update(customTermRef,{label:'Midterm Assessment',normalizedLabel:'midterm assessment',labelKey:'midterm assessment',order:2,updatedAt:serverTimestamp(),updatedBy:'admin-a2'});
   await assertSucceeds(renameBatch.commit());
   const renamedTerm=(await getDoc(customTermRef)).data();
   if(renamedTerm.label!=='Midterm Assessment'||renamedTerm.term!==customTermId||renamedTerm.order!==2)throw Error('Atomic custom term rename did not preserve stable ID');
+  const renamedIndex=(await getDoc(newLabelRef)).data();
+  if(renamedIndex.createdBy!=='admin-a'||renamedTerm.createdBy!=='admin-a'||renamedTerm.updatedBy!=='admin-a2')throw Error('Rename must preserve original creator and record the editing Admin');
   await assertFails(updateDoc(customTermRef,{label:'Changed'}));
   await assertSucceeds(updateDoc(customTermRef,{order:1,updatedAt:serverTimestamp(),updatedBy:'admin-a'}));
   await assertFails(updateDoc(customTermRef,{active:false,updatedAt:serverTimestamp(),updatedBy:'admin-a'}));
