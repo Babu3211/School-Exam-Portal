@@ -7,7 +7,7 @@ import {partitionSchoolExams,availableSchoolExamTerms} from './exam-history.mjs'
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {createSchoolExamTerm} from './exam-term-service.mjs';
-import {createCustomSchoolExamTerm} from './custom-exam-term-service.mjs';
+import {createCustomSchoolExamTerm,updateCustomSchoolExamTerm} from './custom-exam-term-service.mjs';
 import {validateCustomExamTermDocument} from './custom-exam-term-schema.mjs';
 export function mountExams({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true}={}){
 let disposed=false,unsubscribe=null,connecting=false;
@@ -18,6 +18,25 @@ const readableRoles=['school_admin','teacher','viewer'];
 let availableTerms=null;
 function syncTermAction(){const select=$('term');for(const option of select.options)option.disabled=availableTerms===null||!availableTerms.includes(option.value);if(availableTerms?.length&&!availableTerms.includes(select.value))select.value=availableTerms[0];$('create').disabled=busy||actor?.role!=='school_admin'||!availableTerms?.includes(select.value);$('term').disabled=busy||actor?.role!=='school_admin'||!availableTerms?.length;$('createCustom').disabled=busy||actor?.role!=='school_admin';$('customLabel').disabled=busy||actor?.role!=='school_admin';$('customOrder').disabled=busy||actor?.role!=='school_admin';}
 $('term').onchange=syncTermAction;
+async function editCustomTerm(row){
+ if(!active()||busy||actor?.role!=='school_admin'||row?.kind!=='custom'||row.active!==true)return;
+ const nextLabel=window.prompt('Custom Term Name',row.label);
+ if(nextLabel===null)return;
+ const rawOrder=window.prompt('Display Order (0–9999)',String(row.order));
+ if(rawOrder===null)return;
+ const nextOrder=Number(rawOrder);
+ if(!Number.isSafeInteger(nextOrder)||nextOrder<0||nextOrder>9999){status('Display Order 0 देखि 9999 सम्मको पूर्णाङ्क हुनुपर्छ।');return;}
+ if(nextLabel===row.label&&nextOrder===row.order){status('परिवर्तन गरिएको छैन।');return;}
+ const attempt=epoch;lock(true);
+ try{
+  if(!confirmSaveReview('Custom Term: '+row.label+' → '+nextLabel+' (क्रम '+nextOrder+')'))return;
+  const session=await reverifyRole(true);
+  if(!active()||attempt!==epoch)return;
+  const result=await updateCustomSchoolExamTerm({db,api,session,termId:row.id,label:nextLabel,order:nextOrder});
+  if(attempt===epoch&&auth?.currentUser?.uid===actor?.uid){await loadTerms();status('Custom Term परिवर्तन सुरक्षित भयो: '+result.label);window.alert('Saved successfully.');}
+ }catch(e){if(attempt===epoch)status('Custom Term परिवर्तन असफल: '+neError(e))}
+ finally{lock(false)}
+}
 function clear(){availableTerms=null;clearProtectedRecordReview(root);epoch++;actor=null;schoolId=null;$('work').hidden=true;$('terms').replaceChildren();$('history').replaceChildren();$('logout').disabled=true;$('create').disabled=true;$('term').disabled=true;$('createCustom').disabled=true;$('customLabel').disabled=true;$('customOrder').disabled=true;$('examMarksLink').href='./marks-entry.html';$('examRoleNotice').textContent='';}
 function lock(value){busy=value;$('login').disabled=value||!auth;$('logout').disabled=value||!actor;syncTermAction();$('refresh').disabled=value||!actor;}
 $('connect').onclick=async()=>{if(!active()||connecting||auth)return;connecting=true;try{const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){clear();lock(false);status('सत्र परिवर्तन भयो। पुनः लगइन गर्नुहोस्।')}});$('connect').disabled=true;lock(false);if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()})}status('V47 मा जडान भयो।')}catch(e){status('जडान असफल: '+neError(e))}finally{connecting=false}};
@@ -55,7 +74,8 @@ async function loadTerms(){
  const {configured,history}=partitionSchoolExams(requested,snap.docs,verifiedCustomTerms);
  availableTerms=availableSchoolExamTerms(configured);syncTermAction();
  for(const row of configured){const li=document.createElement('li');li.textContent=row.label+(row.kind==='custom'?' · Custom':'');
-  if(actor.role==='school_admin'){const remove=document.createElement('button');remove.type='button';remove.textContent='Delete review';remove.className='record-delete-review';remove.onclick=()=>{if(!active()||busy||current!==epoch||schoolId!==requested||auth?.currentUser?.uid!==uid||actor?.role!=='school_admin')return;showProtectedRecordReview({root,anchor:$('terms'),operation:'Delete',recordLabel:row.label,reason:'यस Term का Settings, Draft, Ledger र पुराना नतिजाको सम्बन्ध सुरक्षित राख्नुपर्ने भएकाले परीक्षा अवधि सीधा हटाउन मिल्दैन।',loadImpact:signal=>requestPermanentDeleteReview({auth,schoolId:requested,kind:'exam',targetId:row.id,signal,assertCurrent:()=>{if(!active()||current!==epoch||schoolId!==requested||auth?.currentUser?.uid!==uid||actor?.role!=='school_admin')throw Error('School session changed')}})});};li.append(remove);}
+  if(actor.role==='school_admin'&&row.kind==='custom'&&row.active===true){const edit=document.createElement('button');edit.type='button';edit.textContent='Rename / Reorder';edit.className='record-edit-custom-term';edit.onclick=()=>{if(current===epoch&&schoolId===requested&&auth?.currentUser?.uid===uid)void editCustomTerm(row)};li.append(edit);}
+  if(actor.role==='school_admin'){const remove=document.createElement('button');remove.type='button';remove.textContent='Delete review';remove.className='record-delete-review';remove.onclick=()=>{if(!active()||busy||current!==epoch||schoolId!==requested||auth?.currentUser?.uid!==uid||actor?.role!=='school_admin')return;showProtectedRecordReview({root,anchor:$('terms'),operation:'Delete',recordLabel:row.label,reason:'यस Term का Settings, Draft, Ledger र पुरानो नतिजाको सम्बन्ध सुरक्षित राख्नुपर्ने भएकाले परीक्षा अवधि सीधा हटाउन मिल्दैन।',loadImpact:signal=>requestPermanentDeleteReview({auth,schoolId:requested,kind:'exam',targetId:row.id,signal,assertCurrent:()=>{if(!active()||current!==epoch||schoolId!==requested||auth?.currentUser?.uid!==uid||actor?.role!=='school_admin')throw Error('School session changed')}})});};li.append(remove);}
   $('terms').append(li)}
  if(!configured.length){const li=document.createElement('li');li.textContent='No exam terms created';$('terms').append(li)}
  for(const row of history){const tr=document.createElement('tr');for(const val of [row.year,row.className,row.term,row.name,row.start,row.end]){const td=document.createElement('td');td.textContent=val;tr.append(td)}$('history').append(tr)}
