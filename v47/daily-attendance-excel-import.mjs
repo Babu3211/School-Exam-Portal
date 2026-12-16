@@ -54,7 +54,7 @@ export async function saveDailyAttendanceExcelBatch({db,api,actor,schoolId,previ
  const seen=new Set();
  const validated=entries.map(e=>{
   const value=validateAttendance(e);
-  if(value.date!==preview.date||value.class!==preview.classId||e.expectedPresent!==value.present||typeof e.expectedPresent!=='boolean'||seen.has(value.studentId))throw Error('Invalid or duplicate reviewed Excel row');
+  if(value.date!==preview.date||value.class!==preview.classId||typeof e.expectedPresent!=='boolean'||seen.has(value.studentId))throw Error('Invalid or duplicate reviewed Excel row');
   seen.add(value.studentId);return {...value,expectedPresent:e.expectedPresent};
  });
  if(preview.classId!==validated[0].class||preview.date!==validated[0].date)throw Error('Import batch scope mismatch');
