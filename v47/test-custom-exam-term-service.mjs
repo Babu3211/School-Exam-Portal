@@ -3,6 +3,7 @@ import {createCustomSchoolExamTerm} from './custom-exam-term-service.mjs';
 import {normalizeExamTermLabel,validateCustomExamTermDocument} from './custom-exam-term-schema.mjs';
 import {requireActiveSchoolExamTerm,validateExamTermId} from './exam-term-identity.mjs';
 import {prepareNewSubjectExamSettings,createNewSubjectExamSettings} from './create-subject-exam-settings.mjs';
+import {prepareConfiguredGradeReview} from './configured-grade-review.mjs';
 const schoolId='12345678',uid='admin_123';
 const session={schoolId,uid,role:'school_admin',authorization:'firestore-verified-read'};
 const school={id:schoolId,active:true};
@@ -82,3 +83,16 @@ termDocActive=false;
 await assert.rejects(()=>createNewSubjectExamSettings({db:{},api:settingsApi,actor:customActor,settings:customSettings}),/missing or inactive/);
 assert.equal(settingsWritten,1,'Inactive or missing custom terms must never create Subject Settings');
 console.log('PASS custom term identity normalization and transaction-gated Subject Settings integration');
+
+// Custom-term grade review is a separate internal preview and requires the resolver's school-scoped term record.
+const gradeSubject={id:'math',name:'Mathematics',creditHour:4,schoolId,class:'9',active:true};
+const gradeStudent={id:'s1',nameEnglish:'Sample Student'};
+const gradeComponents=[{key:'project',name:'Project',fullMarks:40},{key:'exam',name:'Examination',fullMarks:60}];
+const gradeEntries=[{studentId:'s1',isAbsent:false,values:{project:30,exam:50},totalObtained:80}];
+const resolvedTerm={id:customId,schoolId,label:'Midterm Assessment',order:3,active:true,kind:'custom'};
+const gradeReview=prepareConfiguredGradeReview({schoolId,school:{nameEnglish:'Sample School'},classNo:'9',term:customId,resolvedTerm,students:[gradeStudent],subjects:[gradeSubject],bySubject:new Map([['math',{missing:false,components:gradeComponents,entries:gradeEntries}]])});
+assert.equal(gradeReview.customTerm,true);assert.equal(gradeReview.termLabel,'Midterm Assessment');
+assert.equal(gradeReview.summary.complete,true);assert.equal(gradeReview.previewOnly,true);
+const printed=gradeReview.printFor('s1');assert.equal(printed.ready,true);assert.match(printed.html,/Midterm Assessment/);
+assert.throws(()=>prepareConfiguredGradeReview({schoolId,school:{nameEnglish:'Sample School'},classNo:'9',term:customId,students:[gradeStudent],subjects:[gradeSubject],bySubject:new Map()}),/verified exam term/);
+console.log('PASS custom term configured grade ledger and Grade Sheet preview use resolved label without official publication');
