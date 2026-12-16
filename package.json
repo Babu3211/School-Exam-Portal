@@ -128,7 +128,7 @@
     "test:v47:records-member-races": "node v47/test-records-member-races.mjs",
     "test:v47:marks-excel-zip": "node v47/test-marks-excel-zip-whitelist.mjs",
     "test:v47:teacher-private-save": "node v47/test-teacher-private-save-only.mjs",
-    "test:v47:assessment-settings-versioning": "node v47/test-assessment-settings-versioning.mjs",
+    "test:v47:assessment-settings-versioning": "node v47/test-assessment-settings-versioning.mjs && node v47/test-node-assessment-settings-version-handler.mjs",
     "test:v47:subject-settings": "node v47/test-create-subject-exam-settings.mjs && node v47/test-create-settings-ui-wiring.mjs && npm run test:v47:assessment-settings-versioning",
     "test:v47:server-official-publication-commit": "node v47/test-server-official-publication-commit.mjs",
     "test:v47:server-publication-authoritative-loader": "node v47/test-server-publication-authoritative-loader.mjs",
