@@ -5,7 +5,7 @@ export function validateSchoolId(id){return assertIemisSchoolId(id);}
 export function schoolCollectionPath(id,name){validateSchoolId(id);if(!COLLECTIONS.includes(name))throw new Error('Unsupported collection');return 'schools/'+id+'/'+name;}
 export function schoolDocumentPath(id,name,docId){
  const base=schoolCollectionPath(id,name);
- const pattern=COLON_IDS.has(name)?/^[a-zA-Z0-9_:-]{1,384}$/:name==='exam_term_labels'?/^[A-Za-z0-9_%.-]{1,1024}$/:/^[a-zA-Z0-9_-]{1,128}$/;
+ const pattern=COLON_IDS.has(name)?/^[a-zA-Z0-9_:-]{1,384}$/:name==='exam_term_labels'?/^[^/]{1,60}$/:/^[a-zA-Z0-9_-]{1,128}$/;
  if(typeof docId!=='string'||!pattern.test(docId)||docId.includes('::'))throw new Error('Invalid document ID');
  return base+'/'+docId;
 }
