@@ -13,6 +13,6 @@ assert.throws(()=>partitionSchoolExams(schoolId,[doc('bad',{className:'1',academ
 assert.throws(()=>partitionSchoolExams(schoolId,[doc('1st',{term:'1st',className:'1'})]),/configured/i);
 console.log('PASS historical exam identity, duplicates, term conflict and cross-school rejection');
 
-assert.deepEqual(availableSchoolExamTerms(result.configured),['weekly','monthly','2nd','3rd','final']);
-assert.deepEqual(availableSchoolExamTerms(['weekly','monthly','1st','2nd','3rd','final'].map(id=>({id}))),[]);
+assert.deepEqual(availableSchoolExamTerms(result.configured),['2nd','3rd','final']);
+assert.deepEqual(availableSchoolExamTerms(['1st','2nd','3rd','final'].map(id=>({id}))),[]);
 assert.throws(()=>availableSchoolExamTerms([{id:'wrong'}]),/Verified/);
