@@ -15,6 +15,8 @@ import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {teacherDisplayColumns,refreshTeacherRowFullMarks,achievementLabel} from './teacher-mark-display.mjs';
 import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 import {saveVerifiedTeacherClassDraft} from './save-verified-teacher-class-draft.mjs';
+import {saveTeacherMarksToMainLedger} from './teacher-direct-main-ledger-save.mjs';
+import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {verifyTeacherSubjectAssignment} from './verified-teacher-subject-assignment.mjs';
@@ -306,12 +308,15 @@ $('loadTeacherDraft').onclick=async()=>{
   const restored=snap?.exists?.()?verifyStoredTeacherClassDraft({
    actor,schoolId:id,classId,subjectId,examId,settings,
    expectedStudentIds:roster.studentIds,stored:snap.data()}):null;
+  const manifestSnap=await api.getDocFromServer(api.doc(db,'schools',id,'class_roster_manifests',classId));
+  const ledgerSnap=await api.getDocFromServer(api.doc(db,'schools',id,'spark_reviewed_class_saves',settings.settingsId));
+  const savedLedger=ledgerSnap?.exists?.()?verifyReviewedClassSnapshot({schoolId:id,classId,subjectId,examId,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data()}):null;
   await verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId:id,classId,subjectId,revalidate});
   await verifyLive();
   if(current!==draftEpoch)return;
   const students=[...roster.students].sort((a,b)=>
    studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{numeric:true})||a.id.localeCompare(b.id));
-  draftContext={schoolId:id,classId,subjectId,examId,settings,students,revision:restored?.revision??0,loadedContext:subjectDraftLoadedContext(roster,settings)};
+  draftContext={schoolId:id,classId,subjectId,examId,settings,students,revision:restored?.revision??0,saveRevision:savedLedger?.saveRevision??0,loadedContext:subjectDraftLoadedContext(roster,settings)};
   let prefill=null;
   if(!restored&&['1st','2nd','3rd','final'].includes(examId)&&/^(?:[1-9]|10)$/.test(classId)){
    const assertCurrent=()=>{if(current!==draftEpoch||request!==epoch||selection!==selectionEpoch||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==id||classId!==$('classId').value||subjectId!==$('subjectId').value||examId!==$('draftTerm').value)throw Error('Teacher Draft selection changed')};
@@ -321,7 +326,7 @@ $('loadTeacherDraft').onclick=async()=>{
    await verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId:id,classId,subjectId,revalidate});
    await verifyLive();assertCurrent();
   }
-  const previous=new Map((restored?.entries??prefill?.entries??[]).map(row=>[row.studentId,row]));
+  const previous=new Map((savedLedger?.entries??restored?.entries??prefill?.entries??[]).map(row=>[row.studentId,row]));
   const header=$('teacherDraftHeader');header.replaceChildren();
   const columns=teacherDisplayColumns(settings.components,classId);
   for(const column of [{label:'Student'},{label:'Absent'},...columns]){
@@ -445,17 +450,12 @@ $('saveTeacherDraft').onclick=async()=>{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Teacher session expired');
   const check=()=>{if(epoch!==request||draftEpoch!==current||actor!==selectedActor||auth?.currentUser?.uid!==selectedActor.uid)throw Error('Teacher Login changed')};
   check();
-  if(!confirmSaveReview('Class: '+c.classId+' | Term: '+c.examId+' | Subject: '+c.subjectId+'\nStudents: '+drafts.length+'\nSave privately for Admin review only. No shared marks or publication will be changed.',c.revision>0?'Update':'Save'))return;
-  const saved=await saveVerifiedTeacherClassDraft({db,api,auth,actor:selectedActor,
-   schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,
-   examId:c.examId,drafts,expectedRevision:c.revision,loadedContext:c.loadedContext});
-  if(epoch!==request||draftEpoch!==current||actor!==selectedActor||
-   auth?.currentUser?.uid!==selectedActor.uid)return;
-  if(saved.rosterReverified!==true)throw Error('Teacher Draft verification incomplete');
-  check();
-  c.revision=saved.revision;setRevisionAction($('saveTeacherDraft'),c.revision,'assigned subject for Admin review');savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));draftInspected=false;
-  $('teacherDraftStatus').textContent=saved.rosterCount+' विद्यार्थीको अङ्क Admin review का लागि private Draft मा सुरक्षित भयो।';
-  message('Private Draft saved for Admin review.');window.alert(saved.revision>1?'Updated successfully.':'Saved successfully.');
+  if(!confirmSaveReview('Class: '+c.classId+' | Term: '+c.examId+' | Subject: '+c.subjectId+'\nStudents: '+drafts.length+'\nSave directly to the shared Main Mark Ledger. Online Result publication is separate.',c.saveRevision>0?'Update':'Save'))return;
+  const saved=await saveTeacherMarksToMainLedger({db,api,auth,actor:selectedActor,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,examId:c.examId,drafts,loadedContext:c.loadedContext,expectedSaveRevision:c.saveRevision,check});
+  if(epoch!==request||draftEpoch!==current||actor!==selectedActor||auth?.currentUser?.uid!==selectedActor.uid)return;
+  check();c.saveRevision=saved.saveRevision;setRevisionAction($('saveTeacherDraft'),c.saveRevision,'Main Mark Ledger');savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));draftInspected=false;
+  $('teacherDraftStatus').textContent=saved.rosterCount+' विद्यार्थीको अङ्क साझा Main Mark Ledger मा सुरक्षित भयो। Online Result Publish गरिएको छैन।';
+  message('Main Mark Ledger मा Save सफल भयो।');window.alert(saved.saveRevision>1?'Updated successfully.':'Saved successfully.');
  }catch(e){
   if(epoch===request&&draftEpoch===current){
    const cause=e.cause??e;
