@@ -54,7 +54,7 @@ export async function saveTeacherMarksToMainLedger({db,api,auth,actor,schoolId,c
   if(old&&(old.savedBy!==uid||old.draft?.format!=='smss-v47-teacher-class-draft-v1'))throw Error('Existing Admin or another Teacher record is protected');
   const plan=planTeacherInternalLedger({actor,school:s,manifest:ro,settings:st,subject:sub,assignment:duty,stored:{...planned.data,updatedAt:api.serverTimestamp()},prior:old,expectedSaveRevision,expectedDraftRevision:expectedRevision+1,...scope});
   if(!plan.unchanged)tx.set(refs.saved,{...plan.data,savedAt:api.serverTimestamp()});
-  await recheckDraftRosterTransaction({tx,api,db,school:s,schoolId,classId,roster});
+  await recheckDraftRosterTransaction({tx,api,db,school:{exists:()=>true,data:()=>s},schoolId,classId,roster});
   return {saveRevision:plan.saveRevision,rosterCount:plan.rosterCount,manifest:ro,settings:st};
  },{maxAttempts:1});
  assertSession(auth,actor,schoolId,uid,check);
