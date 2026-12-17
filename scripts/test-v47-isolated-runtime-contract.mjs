@@ -11,6 +11,8 @@ assert.match(policy,/exam-portal-smss-95016/);
 assert.match(policy,/production Firebase project is forbidden/);
 assert.match(policy,/smss-exam-portal-v47/);
 assert.match(source,/createV47ApiServer/);
+assert.match(source,/V47_DELETE_RULES_FREEZE_VERIFIED/,'Delete requires an explicit approved Firestore write-freeze acknowledgement');
+assert.match(source,/V47_DELETE_BACKUP_KEY/,'Delete requires a valid encrypted backup key');
 assert.equal(pkg.type,"module");
 assert.ok(pkg.dependencies["firebase-admin"]);
 console.log("V47 isolated runtime import and production guard checks passed");
