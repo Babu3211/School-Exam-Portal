@@ -44,7 +44,7 @@ export async function requestPermanentDeleteExecution({auth,schoolId,kind,target
  check();const token=await user.getIdToken();check();
  const response=await fetcher('/api/v47/delete/execute',{method:'POST',credentials:'same-origin',redirect:'error',cache:'no-store',signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({schoolId,kind,targetId,reviewFingerprint,confirmation})});
  check();
- if(!response.ok||!/^application\\/json(?:\\s*;|$)/i.test(response.headers.get('content-type')??''))throw Error('Permanent Delete was not completed');
+ if(!response.ok||!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')??''))throw Error('Permanent Delete was not completed');
  const {format,...result}=await response.json();check();
  if(format!=='smss-v47-delete-execution-v1'||result.committed!==true||result.verified!==true||result.schoolId!==schoolId||result.kind!==kind||result.targetId!==targetId||typeof result.backupId!=='string')throw Error('Delete completion could not be verified');
  return result;
