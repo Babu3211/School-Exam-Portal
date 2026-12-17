@@ -45,7 +45,7 @@ jobs:
         run: |
           npm install --no-package-lock --no-audit --no-fund --no-save firebase@11.10.0 esbuild@0.25.5 playwright@1.52.0
           npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
       - name: Generate hash-pinned Teacher candidate Rules for browser acceptance
         run: node v47/experiments/spark-reviewed-class-save/write-candidate-rules.mjs
       - name: Browser acceptance with synthetic Auth and Firestore only
