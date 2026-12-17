@@ -52,6 +52,8 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
   const bulkMarks=db.batch();
   for(let i=0;i<405;i++)bulkMarks.create(doc('marks/math_bulk_'+String(i).padStart(3,'0')),{schoolId,classId:'5',subjectId:'math',studentId:'sita',examId:'1st',obtainedMarks:i%50});
   await bulkMarks.commit();
+  await put('marks/math_large_1',{classId:'5',subjectId:'math',studentId:'sita',examId:'2nd',obtainedMarks:21,notes:'x'.repeat(300000)});
+  await put('marks/math_large_2',{classId:'5',subjectId:'math',studentId:'sita',examId:'final',obtainedMarks:22,notes:'y'.repeat(300000)});
 
   server.listen(0,'127.0.0.1');await once(server,'listening');
   const url='http://127.0.0.1:'+server.address().port+'/api/v47/delete/execute';
@@ -82,6 +84,9 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
   assert.equal((await doc('students/sita').get()).exists,true);
 
   const subject=await execute('subject','math','DELETE SUBJECT '+schoolId+'/math');
+  const subjectBackup=await db.collection('_v47_delete_backups').doc(subject.backupId).get();
+  assert.ok(subjectBackup.data().chunkCount>=2,'Large Subject backup must be split into Firestore-safe encrypted chunks');
+  assert.equal((await subjectBackup.ref.collection('chunks').get()).size,subjectBackup.data().chunkCount);
   assert.equal((await doc('subjects/math').get()).exists,false);
   for(const term of ['1st','2nd','final'])assert.equal((await doc('mark_settings/5_math_'+term).get()).exists,false,'Every Term setting for the subject must be deleted');
   assert.equal((await doc('marks/sita_math').get()).exists,false);
