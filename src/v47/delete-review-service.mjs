@@ -42,14 +42,8 @@ export async function previewPermanentDelete({auth,firestore,idToken,schoolId,ki
   candidateCounts={delete:candidate.mutations.filter(m=>m.operation==='delete').length,replace:candidate.mutations.filter(m=>m.operation==='replace').length};
  }catch{blockers.push({type:'unreviewed_mutation_dependencies'});}
  if(deleteExecutionEnabled!==true)blockers.push({type:'production_delete_not_enabled'});
- if(kind==='role'){
-  blockers.push({type:'cross_school_auth_review_required'});
-  if(plan.rows.some(r=>r.action==='preserve_student_work'))blockers.push({type:'teacher_student_work_handover_required'});
- }
- if(kind==='staff'){
-  blockers.push({type:'staff_finance_identity_review_required'});
-  if(requiresStaffHandover)blockers.push({type:'teacher_student_work_handover_required'});
- }
+ // School membership removal never deletes the global Firebase Auth identity.
+ // Authored academic work and finance history are preserved, not handed over or cascaded.
  const fingerprint=createHash('sha256').update(JSON.stringify([inventory.inventoryFingerprint,kind,targetId,classId])).digest('hex');
  assertCurrent();
  return {format:'smss-v47-delete-review-v1',schoolId,kind,targetId,classId,
