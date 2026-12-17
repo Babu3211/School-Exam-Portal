@@ -1,8 +1,11 @@
 name: V47 assigned Teacher internal ledger Save (offline)
 on:
+  push:
+    branches: [smss-v47-multischool-work]
+    paths: ['v47/teacher-class-draft.mjs','v47/teacher-internal-ledger-*.mjs','v47/teacher-direct-main-ledger-save.mjs','v47/test-teacher-private-save-only.mjs','v47/test-teacher-internal-ledger-*.mjs','v47/diagnostics/teacher-internal-candidate-rules.mjs','v47/experiments/spark-reviewed-class-save/test-assigned-teacher-candidate.mjs','v47/firestore.rules','v47/spark-reviewed-class-save.mjs','v47/teacher-v46-grid-workspace.mjs','v47/teacher-assigned-class-console.mjs','.github/workflows/v47-assigned-teacher-internal-save.yml']
   pull_request:
     branches: [smss-v47-multischool-work]
-    paths: ['v47/teacher-internal-ledger-*.mjs','v47/teacher-direct-main-ledger-save.mjs','v47/test-teacher-private-save-only.mjs','v47/test-teacher-internal-ledger-*.mjs','v47/diagnostics/teacher-internal-candidate-rules.mjs','v47/experiments/spark-reviewed-class-save/test-assigned-teacher-candidate.mjs','v47/firestore.rules','v47/spark-reviewed-class-save.mjs','v47/teacher-v46-grid-workspace.mjs','v47/teacher-assigned-class-console.mjs','.github/workflows/v47-assigned-teacher-internal-save.yml']
+    paths: ['v47/teacher-class-draft.mjs','v47/teacher-internal-ledger-*.mjs','v47/teacher-direct-main-ledger-save.mjs','v47/test-teacher-private-save-only.mjs','v47/test-teacher-internal-ledger-*.mjs','v47/diagnostics/teacher-internal-candidate-rules.mjs','v47/experiments/spark-reviewed-class-save/test-assigned-teacher-candidate.mjs','v47/firestore.rules','v47/spark-reviewed-class-save.mjs','v47/teacher-v46-grid-workspace.mjs','v47/teacher-assigned-class-console.mjs','.github/workflows/v47-assigned-teacher-internal-save.yml']
 permissions:
   contents: read
 jobs:
