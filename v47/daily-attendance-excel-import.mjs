@@ -6,7 +6,7 @@ import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 
 const HEADER=Object.freeze(['School ID','Date (AD)','Class','Student ID','Expected Attendance Status','Attendance Status']);
 const MAX_ROWS=1500;
-const MAX_BATCH=10;
+const MAX_BATCH=5;
 const validStatus=value=>value==='Present'||value==='Absent';
 
 // Preview only. Rows use the exact column order of daily-attendance Excel export.
@@ -38,7 +38,7 @@ export function previewDailyAttendanceExcel({schoolId,classId,date,rows,roster})
  return Object.freeze({schoolId,classId,date:probe.date,count:entries.length,entries:Object.freeze(entries)});
 }
 
-// One Firestore transaction per <=10-row batch. Every exported status is an
+// One Firestore transaction per <=5-row batch; the Rules access-call budget is verified against the canonical rules. Every exported status is an
 // explicit compare-and-swap expectation; a missing or changed record aborts
 // the entire batch before any write. Earlier batches remain committed.
 export async function saveDailyAttendanceExcelBatch({db,api,actor,schoolId,preview,entries,assertSession=()=>{}}){
