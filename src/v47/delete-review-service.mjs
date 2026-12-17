@@ -39,7 +39,7 @@ export async function previewPermanentDelete({auth,firestore,idToken,schoolId,ki
   if(extended)counts={...counts,dependent_record_review:candidate.mutations.length-1};
   if(kind==='staff')requiresStaffHandover=candidate.requiresStudentWorkHandover===true;
   candidateCounts={delete:candidate.mutations.filter(m=>m.operation==='delete').length,replace:candidate.mutations.filter(m=>m.operation==='replace').length};
- }catch{blockers.push({type:'unreviewed_mutation_dependencies'});}
+ }catch(error){console.error('[V47 Delete review] cascade rejected:',kind,error instanceof Error?error.message:'unknown error');blockers.push({type:'unreviewed_mutation_dependencies'});}
  if(deleteExecutionEnabled!==true)blockers.push({type:'production_delete_not_enabled'});
  // School membership removal never deletes the global Firebase Auth identity.
  // Authored academic work and finance history are preserved, not handed over or cascaded.
