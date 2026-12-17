@@ -294,19 +294,23 @@ $('loadTeacherDraft').onclick=async()=>{
   stage='परीक्षा Settings';
   const settings=await discoverVerifiedSubjectExamSettings({
    db,api:serverApi,schoolId:id,classId,subjectId,examId,revalidate});
-  stage='विद्यार्थी सूची';
+  stage='विद्यार्थी सूची: school registry';
   let roster=await loadDisplayClassRoster({db,api:serverApi,actor,schoolId:id,classId});
+  stage='विद्यार्थी सूची: elective roster';
   const elective=await readElectiveSubjectRoster({db,api:serverApi,actor,schoolId:id,classId,subjectId,expectedStudentIds:roster.studentIds,assertCurrent:revalidate});
   roster=selectSubjectDraftRoster(roster,elective);
   await revalidate();
   if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in class roster');
   // Match Save routing exactly: only enabled, supported IEMIS scopes read
   // the shared ledger. NEB and other guarded scopes restore their private Draft.
+  stage='Main Mark Ledger: school flags';
   const schoolSnap=await api.getDocFromServer(api.doc(db,'schools',id));
   const directLedger=schoolSnap.exists()&&schoolSnap.data()?.sparkReviewedClassSavesEnabled===true&&
    schoolSnap.data()?.sparkAssignedTeacherInternalSaveEnabled===true&&
    /^(?:[1-9]|10)$/.test(classId)&&['1st','2nd','final'].includes(examId)&&!roster.elective;
+  stage='Main Mark Ledger: roster manifest';
   const manifestSnap=directLedger?await api.getDocFromServer(api.doc(db,'schools',id,'class_roster_manifests',classId)):null;
+  stage='Main Mark Ledger: saved record';
   const ledgerSnap=directLedger?await api.getDocFromServer(api.doc(db,'schools',id,'spark_reviewed_class_saves',settings.settingsId)):null;
   const savedLedger=ledgerSnap?.exists?.()?verifyReviewedClassSnapshot({schoolId:id,classId,subjectId,examId,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data()}):null;
   let restored=null;
