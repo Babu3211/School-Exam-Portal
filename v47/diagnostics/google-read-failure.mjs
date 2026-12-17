@@ -23,3 +23,19 @@ export function safeGoogleReadFailure(http,body){
  else if(code!==null&&code>=500)category='SERVICE_UNAVAILABLE';
  return {available:false,http:code,category,reasons,status,hints};
 }
+
+/**
+ * Cloud Monitoring may require project billing to expose Firestore operation
+ * metrics. When the project is independently confirmed billing-disabled,
+ * accept only a consistent, sanitized 403 billing-required response as
+ * expected unavailability. This never treats unknown metrics as zero.
+ */
+export function isExpectedBillingDisabledMetrics({billingStatus,observed}){
+ if(billingStatus?.available!==true||billingStatus.billingEnabled!==false||!Array.isArray(observed)||observed.length===0)return false;
+ return observed.every(window=>['read','write','delete'].every(name=>{
+  const metric=window?.metrics?.[name];
+  return metric?.available===false&&metric.http===403&&metric.category==='FORBIDDEN_UNCLASSIFIED'&&
+   Array.isArray(metric.reasons)&&metric.reasons.length===0&&
+   Array.isArray(metric.hints)&&metric.hints.length===1&&metric.hints[0]==='BILLING_REQUIRED_HINT';
+ }));
+}
