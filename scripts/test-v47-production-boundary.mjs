@@ -75,6 +75,33 @@ if(process.env.GITHUB_HEAD_REF==="fix/v47-login-quota-safe-20261214" && changed.
   finalIntegrationScopeSafe=reference.split(marker).length===2 && reference.replace(marker,block+marker)===readFileSync(scopeWorkflow,"utf8");
  }
 }
+// Exact owner-requested V46 to V47 transition; no general V46 exception.
+const transitionFiles=[
+ "index.html",
+ "android-update-notice.mjs",
+ "android-app/capacitor.config.json",
+ "android-app/RELEASE-GUIDE.md",
+ ".github/workflows/android-release.yml",
+ "scripts/test-pwa-upgrade.mjs",
+ "scripts/test-v46-preservation.mjs",
+ ".github/workflows/v45-final-integration-check.yml",
+ "scripts/test-v47-production-boundary.mjs"
+];
+let transitionScopeSafe=false;
+if(process.env.GITHUB_HEAD_REF==="feat/v46-open-v47-force-android-update"){
+ const git=args=>execFileSync("git",args,{encoding:"utf8"}).trimEnd();
+ const exactBase="56ebdad357829169a96e1909daffe8923a231a83";
+ const reviewed=[["index.html","593450b88be2b8fee8b79ab033ca3d1fd9984089"],["android-update-notice.mjs","17e9c4d182f14705c1612afdc3bda8832a42bf87"],["android-app/capacitor.config.json","9d683b70e81c6d14b29c60ecc564822b2130f73f"],["android-app/RELEASE-GUIDE.md","2b2ba525a5bdd18a9c0c37db6e798f5ee7b800e3"],[".github/workflows/android-release.yml","cfc2000192e17289628eab93388c94e0d0631ecd"],["scripts/test-pwa-upgrade.mjs","d5154306b0552024893e915cfcf1e96cf936284a"],["scripts/test-v46-preservation.mjs","d5baac9063afa510c021f788570b435dfdfe51e4"]];
+ if(git(["rev-parse",base])===exactBase &&
+    changed.length===transitionFiles.length &&
+    transitionFiles.every(path=>changed.includes(path)) &&
+    reviewed.every(([path,blob])=>git(["rev-parse","HEAD:"+path])===blob)){
+  const workflow=readFileSync(".github/workflows/v45-final-integration-check.yml","utf8");
+  transitionScopeSafe=workflow.includes("Exact V46 to V47 migration requested by the owner") &&
+    workflow.includes("feat/v46-open-v47-force-android-update") &&
+    workflow.includes("V46 to V47 migration scope");
+ }
+}
 // Exact one-time registration of previously reviewed opt-in tooling, not live activation.
 if(process.env.GITHUB_HEAD_REF==="fix/v47-save-opt-in-main-registration-20261214" && changed.includes(scopeWorkflow)){
  const git=args=>execFileSync("git",args,{encoding:"utf8"}).trimEnd();
@@ -97,7 +124,7 @@ if(process.env.GITHUB_HEAD_REF==="fix/v47-teacher-save-main-integration-20261214
   finalIntegrationScopeSafe=reference.split(marker).length===2 && reference.replace(marker,block+marker)===readFileSync(scopeWorkflow,"utf8");
  }
 }
-const unexpected=changed.filter(path=>!allowed(path) && !(path==="package.json" && packageScriptsSafe) && !(path===scopeWorkflow && finalIntegrationScopeSafe));
+const unexpected=changed.filter(path=>!allowed(path) && !(path==="package.json" && packageScriptsSafe) && !(path===scopeWorkflow && finalIntegrationScopeSafe) && !(transitionScopeSafe && transitionFiles.includes(path)));
 if(unexpected.length) {
  console.error("V47 branch modified V46 production files:",unexpected);
  process.exitCode=1;
