@@ -15,6 +15,7 @@ import {verifyStoredTeacherClassDraft,sameTeacherDraftEntries} from './teacher-c
 import {studentDisplayName} from './student-display-name.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
+import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 
 export async function loadSchoolAdminTeacherDraftReview({
  db,api,auth,actor,schoolId,teacherUid,classId,subjectId,examId,assertSession=()=>{}
@@ -78,50 +79,56 @@ export async function loadSchoolAdminTeacherDraftReview({
  if(roster.students.some(student=>!isActiveEnrolledStudent(student)))
   throw Error('Class roster contains inactive records; review enrollment first');
  const draftPath='schools/'+schoolId+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+draftId;
- const stored=await readDocument(draftPath);
+ const ledgerPath='schools/'+schoolId+'/spark_reviewed_class_saves/'+draftId;
+ const [stored,ledgerStored]=await Promise.all([readDocument(draftPath),readDocument(ledgerPath)]);
+ const sharedLedger=!!ledgerStored;
+ const selectedStored=sharedLedger?ledgerStored.draft:stored;
  await verifyDuty();
- if(!stored){
-  // A missing Draft is also a time-sensitive result: do not report "not found"
-  // if it appears, or the roster/settings/duty change during this lookup.
-  const [freshRoster,latestSettings,latestDraft]=await Promise.all([
-   readRoster(),
-   readDocument(settingsPath),readDocument(draftPath)
+ if(!selectedStored){
+  // A missing record is time-sensitive: recheck both the legacy Draft and shared Main Ledger.
+  const [freshRoster,latestSettings,latestDraft,latestLedger]=await Promise.all([
+   readRoster(),readDocument(settingsPath),readDocument(draftPath),readDocument(ledgerPath)
   ]);
   check();
-  if(latestDraft||
+  if(latestDraft||latestLedger||
    (isElective&&!sameFirestoreRecord(roster.fullStudents,freshRoster.fullStudents))||roster.count!==freshRoster.count||
    roster.studentIds.some((id,i)=>id!==freshRoster.studentIds[i])||
    roster.students.some((student,i)=>!sameFirestoreRecord(student,freshRoster.students[i]))||
    freshRoster.students.some(student=>!isActiveEnrolledStudent(student)))
-   throw Error('Teacher Draft or enrollment changed during lookup; reload');
+   throw Error('Teacher Main Ledger or enrollment changed during lookup; reload');
   if(!latestSettings||JSON.stringify(latestSettings)!==JSON.stringify(settingsDoc))
-   throw Error('Examination Settings changed during Teacher Draft lookup');
+   throw Error('Examination Settings changed during Teacher Main Ledger lookup');
   await verifyDuty();
   check();
   return Object.freeze({found:false,schoolId,teacherUid,classId,subjectId,examId,
    subjectName:duty.subjectName,electiveReview:isElective,rosterCount:roster.count,entries:Object.freeze([]),
    reviewOnly:true,officialMarksWritten:false,publicationAllowed:false});
  }
- const verified=verifyStoredTeacherClassDraft({
+ const verified=sharedLedger?verifyReviewedClassSnapshot({
+  schoolId,classId,subjectId,examId,
+  manifest:{schoolId,classId,version:roster.version,ids:roster.studentIds},
+  settings:{...settings,id:draftId},saved:ledgerStored
+ }):verifyStoredTeacherClassDraft({
   actor:teacher,schoolId,classId,subjectId,examId,settings,
-  expectedStudentIds:roster.studentIds,stored
+  expectedStudentIds:roster.studentIds,stored:selectedStored
  });
- // Re-read all authoritative inputs after validating the draft. A mid-read
- // assignment, role, enrollment, settings or revision change must not appear approved.
- const [freshRoster,latestSettings,latestDraft]=await Promise.all([
-  readRoster(),
-  readDocument(settingsPath),readDocument(draftPath)
+ // Re-read all authoritative inputs after validation; never approve a stale ledger or draft.
+ const [freshRoster,latestSettings,latestDraft,latestLedger]=await Promise.all([
+  readRoster(),readDocument(settingsPath),readDocument(draftPath),readDocument(ledgerPath)
  ]);
  check();
  if((isElective&&!sameFirestoreRecord(roster.fullStudents,freshRoster.fullStudents))||roster.count!==freshRoster.count||
   roster.studentIds.some((id,i)=>id!==freshRoster.studentIds[i])||
   roster.students.some((student,i)=>!sameFirestoreRecord(student,freshRoster.students[i]))||
   freshRoster.students.some(student=>!isActiveEnrolledStudent(student)))
-  throw Error('Enrollment changed during Teacher Draft Review');
+  throw Error('Enrollment changed during Teacher Main Ledger Review');
  if(!latestSettings||JSON.stringify(latestSettings)!==JSON.stringify(settingsDoc))
-  throw Error('Examination Settings changed during Teacher Draft Review');
- if(!latestDraft||latestDraft.revision!==stored.revision||
-  !sameTeacherDraftEntries(latestDraft.entries,stored.entries))
+  throw Error('Examination Settings changed during Teacher Main Ledger Review');
+ if(sharedLedger){
+  if(!latestLedger||latestLedger.saveRevision!==ledgerStored.saveRevision||!sameFirestoreRecord(latestLedger,ledgerStored))
+   throw Error('Main Ledger revision or marks changed during Review');
+ }else if(!latestDraft||latestDraft.revision!==selectedStored.revision||
+  !sameTeacherDraftEntries(latestDraft.entries,selectedStored.entries))
   throw Error('Teacher Draft revision or marks changed during Review');
  await verifyDuty();
  check();
@@ -130,7 +137,7 @@ export async function loadSchoolAdminTeacherDraftReview({
   const registry=await readDocument('schools/'+schoolId);
   if(registry?.rosterManifestMode==='ready'){
    const manifest=await loadDraftRoster({db,api,actor,schoolId,classId});check();
-   if(manifest.mode!=='ready'||!sameMarkJson(manifest.studentIds,[...roster.fullStudents.map(s=>s.id)].sort()))throw Error('Class manifest changed during Teacher Draft Review');
+   if(manifest.mode!=='ready'||!sameMarkJson(manifest.studentIds,[...roster.fullStudents.map(s=>s.id)].sort()))throw Error('Class manifest changed during Teacher Main Ledger Review');
    electiveCopyContext={rosterVersion:manifest.version,components:structuredClone(settings.components),electiveStudentIds:[...roster.studentIds]};
    await verifyDuty();check();
   }
