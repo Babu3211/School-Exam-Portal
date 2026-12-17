@@ -1,4 +1,4 @@
-// Same-origin read-only review. No execution endpoint, no token persistence.
+// Same-origin Delete review and explicit confirmed execution. ID tokens are memory-only.
 const safe=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 const count=v=>Number.isSafeInteger(v)&&v>=0&&v<=10000;
 const counts=new Set(['student_record','subject_record','membership_record','individual_record_review','subject_owned_record_review','member_owned_record_review','shared_record_rebuild','immutable_history_review','ambiguous_reference_review','unclassified_schema_review','staff_identity_link_review','shared_authorship_review','preserve_student_work','staff_record','exam_record','dependent_record_review']);
