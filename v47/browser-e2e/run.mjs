@@ -972,7 +972,6 @@ try{
    assert.equal(await page.locator('#v46GridBody [data-grid-row]').count(),0);
    await page.locator('#term').selectOption('final');
    console.log('PASS standalone shared-session IEMIS grid, scope reset and no writes');
-   await page.locator('#v46GridSettings').click();await wait(page,()=>!document.getElementById('settingsCreateArea').hidden);
    const settingPath=root+'/mark_settings/1_math_final',settingBefore=(await db.doc(settingPath).get()).data();
    await page.locator('#auditEntrySettings').click();await wait(page,()=>document.getElementById('auditEntrySettingsStatus').textContent.includes('1 वैध सेटिङ'));
    assert.match(await page.locator('#auditEntrySettingsRows').textContent(),/Mathematics.*Schema match/);
