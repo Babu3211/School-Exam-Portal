@@ -1,4 +1,5 @@
 # 2026-12-08: refresh current merged candidate's read-only quota evidence via existing push trigger.
+# 2026-12-17: refresh billing-disabled and observed Firestore operation evidence after V47 preview acceptance; read-only only.
 name: V47 billing and observed Firestore usage (read only)
 on:
   push:
