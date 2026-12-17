@@ -284,6 +284,12 @@ jobs:
           projectId: exam-portal-smss-95016
           channelId: live
           entryPoint: .
+      - name: Verify live V46 browser redirect to V47
+        run: |
+          set -euo pipefail
+          curl -fsSL --proto '=https' --max-time 30 -H 'Cache-Control: no-cache' "https://exam-portal-smss-95016.web.app/?cutover=$GITHUB_SHA" -o "$RUNNER_TEMP/live-v46-index.html"
+          cmp index.html "$RUNNER_TEMP/live-v46-index.html"
+          grep -Fq 'smss-exam-portal-v47.web.app' "$RUNNER_TEMP/live-v46-index.html"
       - name: Verify live V46 Android update manifest
         run: |
           set -euo pipefail
