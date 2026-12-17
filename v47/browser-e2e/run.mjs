@@ -4073,7 +4073,11 @@ try{
    assert.equal((await official.get()).exists,false);
    // The native single-subject fallback is intentionally hidden while the
    // V46 all-subject grid is active. Switch modes before exercising it.
-   await page.locator('#v46SingleSubjectMode').click();
+   await page.locator('#nativeMarksEntry').evaluate(host=>{
+    const button=host.shadowRoot?.getElementById('v46SingleSubjectMode');
+    if(!(button instanceof HTMLButtonElement)||button.disabled)throw new Error('Single Subject mode control is missing or disabled in the mounted Marks Entry workspace');
+    button.click();
+   });
    await page.locator('#loadSubjects').click();
    await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math'));
    await page.locator('#subjectId').selectOption('math');await page.locator('#loadClassMarks').click();
