@@ -4,7 +4,7 @@ for(const id of ['connect','schoolId','email','password','login','logout','work'
 const firebaseClient=readFileSync('v47/school-firebase-client.mjs','utf8');assert.match(firebaseClient,/smss-exam-portal-v47/);assert.match(firebaseClient,/browserSessionPersistence/);assert.match(js,/connectSchoolFirebase/);for(const term of ['readSmssMarksExcel','buildClassMarksExcelSample','buildClassReviewExcel','verifySchoolSession','loadCompleteClassRoster','inspectClassMarkDraft','school_admin','school.data().active','attempt!==epoch','textContent'])assert.ok(js.includes(term),'Missing '+term);
 assert.ok(js.includes("$('saveClassMarks').disabled=true"));
 assert.match(js,/\$\('classSaveArea'\)\.hidden=readOnly/,'Non-IEMIS Admin classes retain the full-class fallback');
-const legacySection=html.match(/<section id="legacyIndividualMarkEntry" hidden aria-hidden="true">[\\s\\S]*?<\\/section>/)?.[0]??'';
+const legacyStart=html.indexOf('<section id="legacyIndividualMarkEntry" hidden aria-hidden="true">'),legacyEnd=html.indexOf('</section>',legacyStart),legacySection=legacyStart>=0&&legacyEnd>legacyStart?html.slice(legacyStart,legacyEnd):'';
 assert.ok(legacySection.includes('id="studentId"')&&legacySection.includes('id="theory"')&&legacySection.includes('id="practical"')&&legacySection.includes('id="save"'),'Obsolete individual mark controls stay hidden');
 assert.ok(!legacySection.includes('id="subjectId"')&&html.includes('id="subjectId"'),'Configured Subject selector must remain outside the hidden legacy form');
 assert.match(html,/href="#schoolClass"/,'Mark Entry shortcut must target the common class selector');
