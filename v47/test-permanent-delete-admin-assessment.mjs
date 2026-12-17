@@ -57,6 +57,8 @@ assert.ok(inventory.records.some(r=>r.path===admin.path),'Admin draft must be tr
 assert.ok(inventory.records.some(r=>r.path===teacher.path));
 assert.ok(inventory.records.some(r=>r.path===other.path));
 assert.deepEqual(inventory.blockers,[]);
+assert.ok(inventory.collectionPaths.includes(root+'/students'),'Empty allowed root collections are included for transaction-time phantom checks');
+assert.ok(inventory.collectionPaths.includes(root+'/'+admin.path.slice((root+'/').length).split('/').slice(0,2).join('/')+'/classes'),'Expected nested assessment collection path is inventoried');
 assert.equal(inventory.writeAuthorized,false);
 assert.equal(inventory.inventoryComplete,false);
 console.log('PASS permanent-delete candidate includes private Admin and Teacher assessment drafts; other records preserved; malformed ownership blocked');
