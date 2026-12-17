@@ -767,8 +767,12 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       && review.reviewedBy==request.auth.uid && review.draft==source && review.components==d.components
       && current(d);
     }
-    // Admin may get the prior revision even if roster/settings changed. Supported reader still validates.
-    allow get: if memberRole(sid,'school_admin') && enabled()
+    // A verified School Admin may perform an exact, tenant-scoped get even when
+    // this optional IEMIS ledger is disabled. This is required to distinguish
+    // an absent IEMIS ledger from a separate NEB (11/12) Teacher Draft; it does
+    // not enable writes or expose another school's records. Existing revisions
+    // remain readable for Admin audit after roster/settings changes.
+    allow get: if memberRole(sid,'school_admin')
       || (activeMember(sid) && current(resource.data));
     function writesOpen(){return get(schoolPath(sid)).data.get('academicWriteFrozen',false)==false;}
     allow create: if memberRole(sid,'school_admin') && writesOpen() && valid(request.resource.data) && request.resource.data.saveRevision==1;
