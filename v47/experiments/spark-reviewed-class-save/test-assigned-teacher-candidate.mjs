@@ -55,6 +55,14 @@ try{
  await assertFails(api.setDoc(p(teacherDb,'marks','forbidden'),{schoolId}));
  await assertFails(api.setDoc(p(teacherDb,'official_marks_pointers','forbidden'),{schoolId}));
  stage='second Teacher save and stale CAS';
+ const beforeSecond=(await api.getDocFromServer(ledger)).data();
+ assert.equal(beforeSecond.savedBy,'teacherA');
+ assert.equal(beforeSecond.draft.updatedBy,'teacherA');
+ assert.equal(beforeSecond.draft.format,'smss-v47-teacher-main-ledger-draft-v2');
+ assert.equal(beforeSecond.saveRevision,1);
+ assert.equal(beforeSecond.draft.revision,1);
+ assert.deepEqual(Object.keys(beforeSecond.draft.entries).sort(),['a','b']);
+ console.log('PASS pre-update Main Ledger identity, format, revisions and exact roster map keys');
  const second=await save(1,31);
  assert.equal(second.saveRevision,2);
  stored=(await api.getDocFromServer(ledger)).data();
