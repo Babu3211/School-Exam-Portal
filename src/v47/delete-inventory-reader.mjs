@@ -86,7 +86,7 @@ export async function readDeleteInventory({auth,firestore,schoolId,idToken,maxDo
  assertCurrent();const current=await freshAdmin({auth,firestore,schoolId,idToken,uid:initial.uid});assertCurrent();
  if(initial.schoolVersion!==current.schoolVersion||initial.memberVersion!==current.memberVersion)throw Error('School or Admin changed during inventory');
  const canonical=JSON.stringify([schoolId,current.uid,current.schoolVersion,current.memberVersion,[...collections].sort(),versions.sort((a,b)=>a[0].localeCompare(b[0]))]);
- return {schoolId,actorUid:current.uid,records,blockers,documentVisits,collectionVisits,
+ return {schoolId,actorUid:current.uid,records,recordVersions:versions,schoolVersion:current.schoolVersion,memberVersion:current.memberVersion,blockers,documentVisits,collectionVisits,
   inventoryFingerprint:createHash('sha256').update(canonical).digest('hex'),
   inventoryComplete:false,writeAuthorized:false,requiresWriteFreeze:true,globalAuthDeletionAuthorized:false};
 }
