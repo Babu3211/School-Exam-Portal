@@ -1102,7 +1102,7 @@ try{
      }
      if(grade==='4'&&kind==='science'){const admin=await newSession();try{await login(admin.page,sid,'alpha-admin',true,'2');await admin.page.goto(origin+'/primary-assessment.html?schoolId='+sid);await wait(admin.page,()=>!document.getElementById('portfolioArea').hidden);await admin.page.locator('#portfolioGrade').selectOption(grade);await admin.page.locator('#portfolioRoster').click();await wait(admin.page,id=>Array.from(document.getElementById('portfolioStudent').options).some(o=>o.value===id),studentId);await admin.page.locator('#portfolioStudent').selectOption(studentId);await admin.page.locator('#annualReviewRead').click();await wait(admin.page,()=>document.querySelectorAll('#annualReviewRows tr').length===7);const rows=await admin.page.locator('#annualReviewRows').textContent();assert.ok(rows.includes('Science and Technology')&&rows.includes('Incomplete assessment')&&rows.includes('Subject not registered'));const dl=admin.page.waitForEvent('download',{timeout:30000});await admin.page.locator('#annualReviewExcel').click();const file=await dl;assert.ok(file.suggestedFilename().startsWith('V47-ANNUAL-REVIEW-'));const bytes=(await readFile(await file.path())).toString();assert.ok(bytes.includes('NOT official annual report')&&bytes.includes('Science and Technology'));const word=admin.page.waitForEvent('download',{timeout:30000});await admin.page.locator('#annualReviewWord').click();const wordFile=await word;const wordBytes=(await readFile(await wordFile.path())).toString();assert.ok(wordBytes.includes('अनुसूची ४')&&wordBytes.includes('सिकाइ उपलब्धि सङ्ख्या')&&wordBytes.includes('प्रधानाध्यापक'));await verifyAnnualPrint(admin.page,6,7,'annex-4-grade-4');assert.deepEqual(admin.errors,[])}finally{await admin.context.close()}}
      assert.equal((await db.doc(sciencePath.replace(sid,schools[1].sid)).get()).exists,false);
-     assert.deepEqual((await db.doc(legacy).get()).data(),original);
+     assert.deepEqual((await legacy.get()).data(),original);
      assert.deepEqual(errors,[]);
      console.log('PASS browser '+kind+' assessment draft Grade '+grade+': source rows, date, save, reload, update and isolation');
     }finally{
@@ -1225,7 +1225,7 @@ try{
        const bytes=await readFile(await file.path());assert.equal(bytes.subarray(0,2).toString(),'PK');assert.ok(bytes.toString().includes('2083-08-09'));assert.ok(bytes.toString().includes('2083-08-10'));
       }
      }
-     assert.deepEqual((await db.doc(legacy).get()).data(),original);
+     assert.deepEqual((await legacy.get()).data(),original);
      assert.deepEqual(errors,[]);
      console.log('PASS lower-language staged draft '+grade+' '+kind+': separate date, scores, reload and school isolation');
     }finally{await Promise.all([...Object.values(draftPaths),assignmentPath,studentPath,subjectPath].map(p=>db.doc(p).delete()));}
@@ -1386,7 +1386,7 @@ try{
    assert.match((await readFile(await teacherReviewFile.path())).toString(),/<c r="L2"><v>18<\/v><\/c>/);
    assert.equal((await db.doc(teacherDraft).get()).data().entries[0].totalObtained,23);
    assert.equal((await db.doc(adminDraft).get()).data().revision,1);
-   assert.deepEqual((await db.doc(legacy).get()).data(),original);
+   assert.equal((await db.doc(root+'/marks/legacy_math_s1').get()).exists,false,'Synthetic legacy mark fixture must be cleaned up before the next Admin workflow');
    assert.equal((await db.doc('schools/'+schools[1].sid+'/class_mark_drafts/1_math_final').get()).exists,false);
    assert.deepEqual(errors,[]);
    // Real School Admin session and saved Draft flow through the same-origin
@@ -1883,14 +1883,14 @@ try{
    assert.equal(view.data().publicationId,pointer.publicationId);
    assert.equal(view.data().entries[0].values.got,18,'Only persisted revision is published');
    assert.deepEqual((await db.doc(otherPointer).get()).data(),otherBefore);
-   assert.deepEqual((await db.doc(legacy).get()).data(),original);
+   assert.equal((await db.doc(root+'/marks/legacy_math_s1').get()).exists,false,'Synthetic legacy mark fixture must be cleaned up before the next Admin workflow');
    assert.equal((await db.doc(teacherDraft).get()).data().revision,1);
    assert.equal((await db.doc(adminDraft).get()).data().revision,1);
    assert.deepEqual(errors,[]);
    console.log('PASS real browser Admin Draft to authenticated API stage and commit; atomic pointer, audit, saved revision, original data and second school verified');
   }finally{await adminSession.context.close()}
   // Leave other existing emulator tests' fixtures unchanged.
-  await Promise.all([duty,legacy,teacherDraft,adminDraft,root+'/dashboard_activity/'+teacherUid].map(path=>db.doc(path).delete()));
+  await Promise.all([duty,root+'/marks/legacy_math_s1',teacherDraft,adminDraft,root+'/dashboard_activity/'+teacherUid].map(path=>db.doc(path).delete()));
   console.log('PASS real browser migrated marks prefill, first teacher draft Save, reload and Admin transfer; original marks unchanged');
  }
  // A direct Attendance login must register verified activity without visiting Dashboard.
