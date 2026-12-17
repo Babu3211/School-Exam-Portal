@@ -4735,6 +4735,8 @@ try{
       await attendancePage.locator('#password').fill(password);
       await attendancePage.locator('#login').click();
       await wait(attendancePage,()=>!document.getElementById('work').hidden);
+      await attendancePage.locator('#schoolClass').selectOption('1');
+      await attendancePage.locator('#date').fill(expectedDate);
       const importer=attendancePage.locator('#dailyAttendanceExcelImport');
       await importer.waitFor({state:'visible'});
       const templateDownload=attendancePage.waitForEvent('download');
