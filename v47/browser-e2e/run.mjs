@@ -898,7 +898,7 @@ try{
    approveSaveReview(page);await page.locator('#saveTeacherDraft').click();
    await wait(page,()=>document.getElementById('teacherDraftStatus').textContent.includes('साझा Main Mark Ledger मा सुरक्षित भयो'));
    let ledger=(await teacherLedger.get()).data();
-   assert.equal(ledger.saveRevision,1);assert.equal(ledger.draft.entries[0].values.got,18);
+   assert.equal(ledger.saveRevision,1);assert.equal(ledger.draft.entries.s1.values.got,18);
    assert.equal((await teacherDraft.get()).exists,false);
    assert.equal((await official.get()).data().publicationId,officialBefore.publicationId);
    assert.equal(await page.locator('#saveTeacherDraft').textContent(),'Save','Save label remains consistent when editing an existing ledger record');
@@ -910,7 +910,7 @@ try{
    approveSaveReview(page);await page.locator('#saveTeacherDraft').click();
    await wait(page,()=>document.getElementById('teacherDraftStatus').textContent.includes('साझा Main Mark Ledger मा सुरक्षित भयो'));
    ledger=(await teacherLedger.get()).data();
-   assert.equal(ledger.saveRevision,2);assert.equal(ledger.draft.entries[0].values.got,19);
+   assert.equal(ledger.saveRevision,2);assert.equal(ledger.draft.entries.s1.values.got,19);
    assert.deepEqual(errors,[]);
   }finally{await teacherSession.context.close()}
   const adminSession=await newSession();
