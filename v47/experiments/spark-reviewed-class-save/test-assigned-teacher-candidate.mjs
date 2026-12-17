@@ -58,9 +58,9 @@ try{
  const second=await save(1,31);
  assert.equal(second.saveRevision,2);
  stored=(await api.getDocFromServer(ledger)).data();
- assert.equal(stored.draft.entries[0].values.th,31);
+ assert.equal(stored.draft.entries.a.values.th,31);
  await assert.rejects(save(1,32));
- assert.equal((await api.getDocFromServer(ledger)).data().draft.entries[0].values.th,31);
+ assert.equal((await api.getDocFromServer(ledger)).data().draft.entries.a.values.th,31);
  stage='assignment revocation';
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore(),'teacher_assignments',schoolId+':teacherA:'+classId+':'+subjectId),{active:false}));
  await assert.rejects(save(2,32));
