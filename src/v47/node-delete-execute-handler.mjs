@@ -27,9 +27,9 @@ export function createV47NodeDeleteExecuteHandler({auth,firestore,deleteExecutio
   if(req.url!=='/api/v47/delete/execute')return send(res,404,{error:'Not found'});
   if(req.method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{error:'Method not allowed'});}
   if(deleteExecutionEnabled!==true)return send(res,503,{error:'Delete execution disabled'});
-  const token=/^Bearer ([^\\s]+)$/.exec(String(req.headers?.authorization??''))?.[1];
+  const token=/^Bearer ([^\s]+)$/.exec(String(req.headers?.authorization??''))?.[1];
   if(!token)return send(res,401,{error:'Authentication required'});
-  if(!/^application\\/json(?:\\s*;|$)/i.test(String(req.headers?.['content-type']??'')))return send(res,415,{error:'JSON required'});
+  if(!/^application\/json(?:\s*;|$)/i.test(String(req.headers?.['content-type']??'')))return send(res,415,{error:'JSON required'});
   if(running)return send(res,429,{error:'Another Delete operation is running'});
   let body;
   try{
