@@ -177,7 +177,7 @@ $('login').onclick=async()=>{if(!active()||busy||!auth)return;reset();const atte
  $('readOnlyNotice').hidden=!readOnly;$('readOnlyNav').hidden=!readOnly;
  $('settingsCreateArea').hidden=readOnly;
  // Admin uses the single V46-style all-subject grid; hide the legacy duplicate form.
- $('classSaveArea').hidden=readOnly||actor?.role==='school_admin';
+ $('classSaveArea').hidden=readOnly;
  $('newSettingsComponents').disabled=readOnly;
  // Dashboard mounts its own grid; direct/bookmarked pages use the same
  // controller only after the actual school membership is verified.
