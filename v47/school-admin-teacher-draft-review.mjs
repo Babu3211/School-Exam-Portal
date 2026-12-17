@@ -102,7 +102,7 @@ export async function loadSchoolAdminTeacherDraftReview({
   check();
   return Object.freeze({found:false,schoolId,teacherUid,classId,subjectId,examId,
    subjectName:duty.subjectName,electiveReview:isElective,rosterCount:roster.count,entries:Object.freeze([]),
-   reviewOnly:true,officialMarksWritten:false,publicationAllowed:false});
+   reviewOnly:true,sharedLedger,officialMarksWritten:false,publicationAllowed:false});
  }
  const verified=sharedLedger?verifyReviewedClassSnapshot({
   schoolId,classId,subjectId,examId,
