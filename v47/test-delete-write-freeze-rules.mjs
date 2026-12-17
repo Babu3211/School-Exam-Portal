@@ -8,7 +8,7 @@ const finance=rules.slice(0,at);
 assert.ok(!finance.includes('academicWritesOpen(sid)'),'Finance and payroll rules must remain outside the academic Delete freeze');
 const tail=rules.slice(at+marker.length);
 let gated=0;const ungated=[];
-for(const match of tail.matchAll(/allow\\s+(?:create|update|delete|write)(?:\\s*,\\s*(?:create|update|delete|write))*\\s*:\\s*if\\s+([\\s\\S]*?);/g)){
+for(const match of tail.matchAll(/allow\s+(?:create|update|delete|write)(?:\s*,\s*(?:create|update|delete|write))*\s*:\s*if\s+([\s\S]*?);/g)){
  const expr=match[1].trim();
  if(expr==='false'||expr==='superAdmin() && validSchool(sid)')continue;
  if(!expr.endsWith('&& academicWritesOpen(sid)'))ungated.push(expr);
