@@ -36,7 +36,7 @@ const options=(dbStore=goodStore,overrides={})=>({
 await stageTrustedClassMarks(options(goodStore));
 const count=goodStore.docs.size;
 const checked=await loadTrustedPublicationPreflight(options());
-assert.equal(count,5,'School snapshot plus two staged batch documents and one manifest');
+assert.equal(count,4,'School snapshot plus two staged batch documents and one manifest');
 assert.equal(checked.valid,true);
 assert.equal(checked.rosterCount,101);assert.equal(checked.batchCount,2);
 assert.equal(checked.digest,approval.digest);
