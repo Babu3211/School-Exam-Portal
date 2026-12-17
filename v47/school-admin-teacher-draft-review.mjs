@@ -83,6 +83,12 @@ export async function loadSchoolAdminTeacherDraftReview({
  const [stored,ledgerStored]=await Promise.all([readDocument(draftPath),readDocument(ledgerPath)]);
  const sharedLedger=!!ledgerStored;
  const selectedStored=sharedLedger?ledgerStored.draft:stored;
+ // Shared Main Ledger saves are pinned to the compact class-roster manifest.
+ // A full student scan intentionally has no manifest version, so read and
+ // verify the authoritative manifest before validating a shared save.
+ const sharedManifest=sharedLedger?await loadDraftRoster({db,api,actor,schoolId,classId}):null;
+ if(sharedLedger&&(sharedManifest?.mode!=='ready'||!sameMarkJson(sharedManifest.studentIds,roster.studentIds)))
+  throw Error('Main Ledger roster manifest missing or changed; reload class');
  await verifyDuty();
  if(!selectedStored){
   // A missing record is time-sensitive: recheck both the legacy Draft and shared Main Ledger.
@@ -106,15 +112,16 @@ export async function loadSchoolAdminTeacherDraftReview({
  }
  const verified=sharedLedger?verifyReviewedClassSnapshot({
   schoolId,classId,subjectId,examId,
-  manifest:{schoolId,classId,version:roster.version,ids:roster.studentIds},
+  manifest:{schoolId,classId,version:sharedManifest.version,ids:sharedManifest.studentIds},
   settings:{...settings,id:draftId},saved:ledgerStored
  }):verifyStoredTeacherClassDraft({
   actor:teacher,schoolId,classId,subjectId,examId,settings,
   expectedStudentIds:roster.studentIds,stored:selectedStored
  });
  // Re-read all authoritative inputs after validation; never approve a stale ledger or draft.
- const [freshRoster,latestSettings,latestDraft,latestLedger]=await Promise.all([
-  readRoster(),readDocument(settingsPath),readDocument(draftPath),readDocument(ledgerPath)
+ const [freshRoster,latestSettings,latestDraft,latestLedger,freshSharedManifest]=await Promise.all([
+  readRoster(),readDocument(settingsPath),readDocument(draftPath),readDocument(ledgerPath),
+  sharedLedger?loadDraftRoster({db,api,actor,schoolId,classId}):Promise.resolve(null)
  ]);
  check();
  if((isElective&&!sameFirestoreRecord(roster.fullStudents,freshRoster.fullStudents))||roster.count!==freshRoster.count||
@@ -125,6 +132,9 @@ export async function loadSchoolAdminTeacherDraftReview({
  if(!latestSettings||JSON.stringify(latestSettings)!==JSON.stringify(settingsDoc))
   throw Error('Examination Settings changed during Teacher Main Ledger Review');
  if(sharedLedger){
+  if(freshSharedManifest?.mode!=='ready'||freshSharedManifest.version!==sharedManifest.version||
+     !sameMarkJson(freshSharedManifest.studentIds,sharedManifest.studentIds))
+   throw Error('Main Ledger roster manifest changed during Review');
   if(!latestLedger||latestLedger.saveRevision!==ledgerStored.saveRevision||!sameFirestoreRecord(latestLedger,ledgerStored))
    throw Error('Main Ledger revision or marks changed during Review');
  }else if(!latestDraft||latestDraft.revision!==selectedStored.revision||
