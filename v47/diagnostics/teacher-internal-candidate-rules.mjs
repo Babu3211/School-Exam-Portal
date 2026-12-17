@@ -22,7 +22,7 @@ export function teacherInternalCandidateRules(){
  "      && c.subjectId is string && c.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')",
  "      && c.examId in ['1st','2nd','final'] && id==c.classId+'_'+c.subjectId+'_'+c.examId",
  "      && sub.schoolId==sid && sub.class==c.classId && sub.active==true && sub.name is string",
- "      && (!(c.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|ऐच्छिक).*'))",
+ "      && (!(c.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|[Oo][Pp][Tt][Ii][Oo][Nn][Aa][Ll]|ऐच्छिक).*'))",
  "      && a.uid==request.auth.uid && a.schoolId==sid && a.classId==c.classId",
  "      && a.subjectId==c.subjectId && a.active==true;",
  "    }",
