@@ -20,9 +20,11 @@ export function activationPlan(doc){
  const f=doc.fields??{};
  if(f.id?.stringValue!==sid||f.active?.booleanValue!==true||f.rosterManifestMode?.stringValue!=='ready')throw Error('Active exact school with ready roster required');
  if(Object.hasOwn(f,'academicWriteFrozen')&&f.academicWriteFrozen?.booleanValue!==false)throw Error('School academic freeze or invalid setting');
- const present=Object.hasOwn(f,'sparkReviewedClassSavesEnabled'),prior=f.sparkReviewedClassSavesEnabled?.booleanValue;
- if(present&&typeof prior!=='boolean')throw Error('Invalid existing opt-in');
- return {alreadyEnabled:prior===true,prior:present?prior:null,updateTime:doc.updateTime,patch:{fields:{sparkReviewedClassSavesEnabled:{booleanValue:true}}}};
+ const reviewedPresent=Object.hasOwn(f,'sparkReviewedClassSavesEnabled'),reviewed=f.sparkReviewedClassSavesEnabled?.booleanValue;
+ const assignedPresent=Object.hasOwn(f,'sparkAssignedTeacherInternalSaveEnabled'),assigned=f.sparkAssignedTeacherInternalSaveEnabled?.booleanValue;
+ if(reviewedPresent&&typeof reviewed!=='boolean'||assignedPresent&&typeof assigned!=='boolean')throw Error('Invalid existing opt-in');
+ const alreadyEnabled=reviewed===true&&assigned===true;
+ return {alreadyEnabled,prior:{sparkReviewedClassSavesEnabled:reviewedPresent?reviewed:null,sparkAssignedTeacherInternalSaveEnabled:assignedPresent?assigned:null},updateTime:doc.updateTime,patch:{fields:{sparkReviewedClassSavesEnabled:{booleanValue:true},sparkAssignedTeacherInternalSaveEnabled:{booleanValue:true}}}};
 }
 export async function activateSchool({call,apply=false,receipt=()=>{}}){
  const rules=await call('rules','projects/'+project+'/releases/cloud.firestore');
@@ -36,7 +38,7 @@ export async function activateSchool({call,apply=false,receipt=()=>{}}){
  const fresh=await call('rules','projects/'+project+'/releases/cloud.firestore');
  if(fresh.rulesetName!==rules.rulesetName)throw Error('Rules changed before activation');
  receipt({...report,priorUpdateTime:plan.updateTime,state:'before write'});
- const q=new URLSearchParams({'updateMask.fieldPaths':'sparkReviewedClassSavesEnabled','currentDocument.updateTime':plan.updateTime});
+ const q=new URLSearchParams([['updateMask.fieldPaths','sparkReviewedClassSavesEnabled'],['updateMask.fieldPaths','sparkAssignedTeacherInternalSaveEnabled'],['currentDocument.updateTime',plan.updateTime]]);
  const written=await call('db',path+'?'+q,'PATCH',plan.patch);
  const verified=activationPlan(written);
  if(!verified.alreadyEnabled)throw Error('Write confirmation failed; do not retry');
