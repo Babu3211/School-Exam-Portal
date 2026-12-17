@@ -16,6 +16,7 @@ import {teacherDisplayColumns,refreshTeacherRowFullMarks,achievementLabel} from 
 import {saveTeacherMarksToMainLedger} from './teacher-direct-main-ledger-save.mjs';
 import {saveVerifiedTeacherClassDraft} from './save-verified-teacher-class-draft.mjs';
 import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
+import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {verifyTeacherSubjectAssignment} from './verified-teacher-subject-assignment.mjs';
@@ -299,14 +300,23 @@ $('loadTeacherDraft').onclick=async()=>{
   roster=selectSubjectDraftRoster(roster,elective);
   await revalidate();
   if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in class roster');
-  const restored=null; // Main Mark Ledger is the sole live teacher save source.
-  // The shared ledger is opt-in per school. Rules deny missing-manifest and
-  // missing-ledger gets while disabled, so preserve the private Draft path.
+  // Match Save routing exactly: only enabled, supported IEMIS scopes read
+  // the shared ledger. NEB and other guarded scopes restore their private Draft.
   const schoolSnap=await api.getDocFromServer(api.doc(db,'schools',id));
-  const ledgerReadable=schoolSnap.exists()&&schoolSnap.data()?.sparkReviewedClassSavesEnabled===true;
-  const manifestSnap=ledgerReadable?await api.getDocFromServer(api.doc(db,'schools',id,'class_roster_manifests',classId)):null;
-  const ledgerSnap=ledgerReadable?await api.getDocFromServer(api.doc(db,'schools',id,'spark_reviewed_class_saves',settings.settingsId)):null;
+  const directLedger=schoolSnap.exists()&&schoolSnap.data()?.sparkReviewedClassSavesEnabled===true&&
+   schoolSnap.data()?.sparkAssignedTeacherInternalSaveEnabled===true&&
+   /^(?:[1-9]|10)$/.test(classId)&&['1st','2nd','final'].includes(examId)&&!roster.elective;
+  const manifestSnap=directLedger?await api.getDocFromServer(api.doc(db,'schools',id,'class_roster_manifests',classId)):null;
+  const ledgerSnap=directLedger?await api.getDocFromServer(api.doc(db,'schools',id,'spark_reviewed_class_saves',settings.settingsId)):null;
   const savedLedger=ledgerSnap?.exists?.()?verifyReviewedClassSnapshot({schoolId:id,classId,subjectId,examId,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data()}):null;
+  let restored=null;
+  if(!directLedger){
+   stage='सुरक्षित Draft';
+   const draftRef=api.doc(db,'schools',id,'teacher_mark_drafts',uid,'class_drafts',settings.settingsId);
+   const draftSnap=await api.getDocFromServer(draftRef);
+   await revalidate();
+   restored=draftSnap?.exists?.()?verifyStoredTeacherClassDraft({actor,schoolId:id,classId,subjectId,examId,settings,expectedStudentIds:roster.studentIds,stored:draftSnap.data()}):null;
+  }
   await verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId:id,classId,subjectId,revalidate});
   await verifyLive();
   if(current!==draftEpoch)return;
@@ -359,7 +369,7 @@ $('loadTeacherDraft').onclick=async()=>{
    const reason=({'No original marks':'पुराना अङ्क भेटिएनन्।','Multiple original exams; no automatic copy':'एकभन्दा बढी मूल परीक्षा भेटिए।','Original academic year not verified':'मूल शैक्षिक वर्ष प्रमाणित भएन।','Saved Draft retained':'पहिलेका अङ्क सुरक्षित छन्।'})[prefill.reason]??(prefill.reason?'पुराना अभिलेख जाँच आवश्यक छ।':'');
    status.title=full;
    status.textContent=roster.count+' विद्यार्थी · '+prefill.loaded+' पुराना अङ्क भरिए · '+(roster.count-prefill.loaded)+' बाँकी। '+(prefill.skipped?prefill.skipped+' पुराना अभिलेख जाँच आवश्यक। ':'')+(reason?reason+' ':'')+(roster.count>prefill.loaded?'प्रमाणित अङ्क मात्र भर्नुहोस्।':'');
-  }else status.textContent=roster.count+' विद्यार्थी · '+(restored?'Ledger Revision '+restored.revision+' सुरक्षित छ।':'नयाँ Mark Entry।');
+  }else status.textContent=roster.count+' विद्यार्थी · '+(savedLedger?'Main Mark Ledger Revision '+savedLedger.saveRevision+' सुरक्षित छ।':restored?'Draft Revision '+restored.revision+' सुरक्षित छ।':'नयाँ Mark Entry।');
  }catch(e){if(current===draftEpoch&&request===epoch){clearTeacherDraft();$('teacherDraftStatus').textContent='Mark Entry खोल्न सकिएन ('+stage+'): '+neError(e)}}
  finally{if(request===epoch)lock(false)}
 };
