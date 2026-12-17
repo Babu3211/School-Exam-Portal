@@ -15,7 +15,7 @@ import {createV47NodePublicationCommitHandler} from "./node-publication-commit-h
 import {createV47NodeAtomicAttendanceHandler} from "./node-atomic-attendance-handler.mjs";
 import {createV47NodeStudentImportHandler} from "./node-student-import-handler.mjs";
 export function createV47ApiServer({auth,firestore,publicationEnabled=false,atomicAttendanceEnabled=false,deleteReviewEnabled=false,deleteExecutionEnabled=false,deleteBackupKey=process.env.V47_DELETE_BACKUP_KEY,departedWorkEnabled=false,studentImportEnabled=false,staticHandler=null}) {
- const deleteReview=createV47NodeDeleteReviewHandler({auth,firestore,deleteReviewEnabled});
+ const deleteReview=createV47NodeDeleteReviewHandler({auth,firestore,deleteReviewEnabled,deleteExecutionEnabled});
  const deleteExecute=createV47NodeDeleteExecuteHandler({auth,firestore,deleteExecutionEnabled,backupKey:deleteBackupKey});
  const departedWork=createV47NodeDepartedWorkHandler({auth,firestore,departedWorkEnabled});
  const atomicAttendance=createV47NodeAtomicAttendanceHandler({auth,firestore,atomicAttendanceEnabled});
