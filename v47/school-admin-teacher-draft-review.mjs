@@ -29,6 +29,7 @@ export async function loadSchoolAdminTeacherDraftReview({
  const uid=auth?.currentUser?.uid;
  if(!uid||actor?.uid!==uid||actor?.role!=='school_admin'||actor?.active!==true||actor.schoolId!==schoolId)
   throw Error('Active School Admin session required');
+ const diagnostic=stage=>console.info('[V47 Admin review stage]',stage);
  const check=()=>{
   assertSession();
   if(auth?.currentUser?.uid!==uid||actor.uid!==uid||actor.role!=='school_admin'||
@@ -57,10 +58,10 @@ export async function loadSchoolAdminTeacherDraftReview({
  const verifyDuty=async()=>verifyTeacherSubjectAssignment({
   db,api,actor:teacher,schoolId,classId,subjectId,revalidate:verifyTeacher
  });
- await verifyTeacher();
- const duty=await verifyDuty();
+ await verifyTeacher();diagnostic('admin and teacher membership verified');
+ const duty=await verifyDuty();diagnostic('teacher assignment verified');
  const settingsPath='schools/'+schoolId+'/mark_settings/'+draftId;
- const settingsDoc=await readDocument(settingsPath);
+ const settingsDoc=await readDocument(settingsPath);diagnostic('settings loaded');
  if(settingsDoc?.id!==draftId)throw Error('Examination Settings missing or changed');
  const settings={...settingsDoc,settingsId:draftId};
  const components=validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
@@ -74,13 +75,14 @@ export async function loadSchoolAdminTeacherDraftReview({
   if(!elective?.complete||!elective.count||full.students.some(s=>!isActiveEnrolledStudent(s)))throw Object.assign(Error('Elective selection review incomplete'),{code:'smss/elective-roster-required'});
   return {...full,students:elective.students,studentIds:elective.studentIds,count:elective.count,fullStudents:full.students};
  };
- const roster=await readRoster();
+ diagnostic('before roster');
+ const roster=await readRoster();diagnostic('roster loaded');
  check();
  if(roster.students.some(student=>!isActiveEnrolledStudent(student)))
   throw Error('Class roster contains inactive records; review enrollment first');
  const draftPath='schools/'+schoolId+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+draftId;
  const ledgerPath='schools/'+schoolId+'/spark_reviewed_class_saves/'+draftId;
- const [stored,ledgerStored]=await Promise.all([readDocument(draftPath),readDocument(ledgerPath)]);
+ const [stored,ledgerStored]=await Promise.all([readDocument(draftPath),readDocument(ledgerPath)]);diagnostic('saved records loaded');
  const sharedLedger=!!ledgerStored;
  const selectedStored=sharedLedger?ledgerStored.draft:stored;
  // readDocument returns document data without a synthetic ID field.
@@ -88,10 +90,10 @@ export async function loadSchoolAdminTeacherDraftReview({
  // Shared Main Ledger saves are pinned to the compact class-roster manifest.
  // A full student scan intentionally has no manifest version, so read and
  // verify the authoritative manifest before validating a shared save.
- const sharedManifest=sharedLedger?await loadDraftRoster({db,api,actor,schoolId,classId}):null;
+ const sharedManifest=sharedLedger?await loadDraftRoster({db,api,actor,schoolId,classId}):null;diagnostic('roster manifest loaded');
  if(sharedLedger&&(sharedManifest?.mode!=='ready'||!sameMarkJson(sharedManifest.studentIds,roster.studentIds)))
   throw Error('Main Ledger roster manifest missing or changed; reload class');
- await verifyDuty();
+ await verifyDuty();diagnostic('teacher duty reverified');
  if(!selectedStored){
   // A missing record is time-sensitive: recheck both the legacy Draft and shared Main Ledger.
   const [freshRoster,latestSettings,latestDraft,latestLedger]=await Promise.all([
@@ -112,6 +114,7 @@ export async function loadSchoolAdminTeacherDraftReview({
    subjectName:duty.subjectName,electiveReview:isElective,rosterCount:roster.count,entries:Object.freeze([]),
    reviewOnly:true,sharedLedger,officialMarksWritten:false,publicationAllowed:false});
  }
+ diagnostic('before saved snapshot verification');
  const verified=sharedLedger?verifyReviewedClassSnapshot({
   schoolId,classId,subjectId,examId,
   manifest:{schoolId,classId,version:sharedManifest.version,ids:sharedManifest.studentIds},
@@ -125,7 +128,7 @@ export async function loadSchoolAdminTeacherDraftReview({
   readRoster(),readDocument(settingsPath),readDocument(draftPath),readDocument(ledgerPath),
   sharedLedger?loadDraftRoster({db,api,actor,schoolId,classId}):Promise.resolve(null)
  ]);
- check();
+ check();diagnostic('fresh authoritative records loaded');
  if((isElective&&!sameFirestoreRecord(roster.fullStudents,freshRoster.fullStudents))||roster.count!==freshRoster.count||
   roster.studentIds.some((id,i)=>id!==freshRoster.studentIds[i])||
   roster.students.some((student,i)=>!sameFirestoreRecord(student,freshRoster.students[i]))||
@@ -142,7 +145,7 @@ export async function loadSchoolAdminTeacherDraftReview({
  }else if(!latestDraft||latestDraft.revision!==selectedStored.revision||
   !sameTeacherDraftEntries(latestDraft.entries,selectedStored.entries))
   throw Error('Teacher Draft revision or marks changed during Review');
- await verifyDuty();
+ await verifyDuty();diagnostic('final teacher duty verified');
  check();
  let electiveCopyContext=null;
  if(isElective){
