@@ -306,7 +306,7 @@ $('loadTeacherDraft').onclick=async()=>{
   stage='Main Mark Ledger: school flags';
   const schoolSnap=await api.getDocFromServer(api.doc(db,'schools',id));
   const directLedger=schoolSnap.exists()&&schoolSnap.data()?.sparkReviewedClassSavesEnabled===true&&
-   schoolSnap.data()?.sparkAssignedTeacherInternalSaveEnabled===true&&
+   schoolSnap.data()?.sparkAssignedTeacherInternalSaveEnabled===true&&roster.mode==='ready'&&
    /^(?:[1-9]|10)$/.test(classId)&&['1st','2nd','final'].includes(examId)&&!roster.elective;
   stage='Main Mark Ledger: roster manifest';
   const manifestSnap=directLedger?await api.getDocFromServer(api.doc(db,'schools',id,'class_roster_manifests',classId)):null;
