@@ -503,6 +503,20 @@ jobs:
               assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Reviewed V46 to V47 migration file drift: '+path
             assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=='2ffedb753c9409bdb5965c3fc86bcc8137dd3784', 'V46 to V47 boundary drift'
             allowed=expected
+          # Exact V47 teacher-ledger Save gate repair; only the two reviewed
+          # diagnostics may change. Preserve the existing V44/IEMIS source freeze.
+          if os.environ.get('GITHUB_HEAD_REF')=='fix/v47-teacher-ledger-save-gates-20261217':
+            reviewed={
+              'v47/diagnostics/activate-school-internal-save.mjs':'f23ce28b6033f9ddb4fd7cef5881d66de57e58ab',
+              'v47/diagnostics/test-school-internal-save-opt-in.mjs':'8fe027e0398c90132476782dd72c26ea7ead9206',
+            }
+            expected=set(reviewed)|{'.github/workflows/v45-final-integration-check.yml','scripts/test-v47-production-boundary.mjs'}
+            assert changed==expected, 'Unexpected V47 teacher-ledger Save gate repair scope'
+            assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='4112c775e50f58e5135b8257e9cd316856d7aa84', 'Main changed: repeat Save gate review'
+            for path,blob in reviewed.items():
+              assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Reviewed V47 Save gate file drift: '+path
+            assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=='2ffedb753c9409bdb5965c3fc86bcc8137dd3784', 'V47 Save gate boundary drift'
+            allowed=expected
           unexpected=changed-allowed
           assert not unexpected, f'Unexpected changes to protected V44/IEMIS files: {sorted(unexpected)}'
           print('Approved dashboard and IEMIS source files remain protected.')
