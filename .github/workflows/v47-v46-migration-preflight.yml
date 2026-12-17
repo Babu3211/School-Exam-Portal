@@ -46,3 +46,4 @@ jobs:
 # Final migration checkpoint 2026-11-30: bounded academic counts only. If either dedicated credential is denied or quota exhausted, stop; no retry loop, access escalation, writes, or parity claim.
 # 2026-12-17: refresh bounded V46/V47 academic collection counts only after V47 preview; no Auth listing, migration, or writes.
 # 2026-12-17: verify corrected aggregate V46/V47 Settings parity logic; read-only, no migration.
+# 2026-12-17: correct the parity fixture's term-scoped ID count; rerun read-only audit.
