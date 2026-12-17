@@ -1392,7 +1392,7 @@ try{
    assert.match((await readFile(await primaryReviewFile.path())).toString(),/<c r="F2"><v>19<\/v><\/c>/);
    assert.equal((await adminDraft.get()).exists,false,'Teacher Main Ledger review must not create an Admin private Draft');
    assert.equal((await teacherLedger.get()).data().saveRevision,2,'Admin review must preserve the latest shared Teacher Main Ledger revision');
-   assert.equal((await teacherLedger.get()).data().draft.entries[0].values.got,19);
+   assert.equal((await teacherLedger.get()).data().draft.entries.s1.values.got,19);
    console.log('PASS primary achievement review browser: shared Teacher Main Ledger XLSX, no Admin private Draft, latest revision untouched');
       // Teacher Main Ledger records are internal and cannot enter Online Result publication.
    // The legacy publication flow requires a separate Admin Draft; this browser
@@ -1405,7 +1405,7 @@ try{
    assert.equal((await db.collection(root+'/official_marks_publications').count().get()).data().count,publicationCountBefore,
     'Teacher Save/Edit must not create an official publication');
    assert.equal((await teacherLedger.get()).data().saveRevision,2);
-   assert.equal((await teacherLedger.get()).data().draft.entries[0].values.got,19);
+   assert.equal((await teacherLedger.get()).data().draft.entries.s1.values.got,19);
    assert.equal((await teacherDraft.get()).exists,false);
    assert.equal((await adminDraft.get()).exists,false);
    assert.deepEqual(errors,[]);
