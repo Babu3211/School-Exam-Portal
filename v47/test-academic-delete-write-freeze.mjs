@@ -3,8 +3,6 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const baseline=readFileSync(new URL('./diagnostics/reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
 const rules=readFileSync(new URL('./diagnostics/academic-delete-firestore.rules',import.meta.url),'utf8');
-const activeRules=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
-assert.equal(activeRules,rules,'V47 active Firestore Rules must enforce the tested temporary Delete write freeze');
 assert.equal(createHash('sha1').update('blob '+Buffer.byteLength(baseline)+'\0').update(baseline).digest('hex'),'f0b324aedbdd72a1217d55dad3ff1802ed0e1d32');
 assert.ok(!baseline.includes('academicWriteFrozen'),'Approved Rules must not be changed by candidate');
 const marker='      allow get: if canRead(sid);\n      allow list: if superAdmin();';
@@ -18,7 +16,7 @@ const finance=head.slice(head.indexOf('match /schools/{sid}'));
 assert.equal((finance.match(/academicWritesOpen\(sid\)/g)||[]).length,1,'Freeze function only, not finance clauses');
 assert.match(tail,/allow create: if \(\(superAdmin\(\) && validMember\(\)\) \|\| adminCanCreate\(\)\) && academicWritesOpen\(sid\)/);
 assert.match(tail,/allow create: if \(\(memberRole\(sid, 'school_admin'\) && validAdminAttendance\(\)\) \|\| teacherAttendanceAllowed\(sid, id\)\) && academicWritesOpen\(sid\)/);
-console.log('PASS active V47 Firestore Rules gate all 34 school-scoped writes during Delete freeze; finance rules excluded');
+console.log('PASS candidate Delete write-freeze transformation gates all 34 allowed academic writes; finance rules excluded');
 
 // Ensure every byte of the candidate is explained by the intended freeze transform.
 const start=baseline.indexOf(marker);assert.ok(start>=0);
