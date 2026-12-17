@@ -1,7 +1,11 @@
 import {readFileSync,existsSync} from 'node:fs';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
 const root=dirname(fileURLToPath(import.meta.url));
+// Generate the isolated static Hosting bundle before checking its entry point.
+// This is a local CI build only; it does not deploy Hosting or touch school data.
+execFileSync(process.execPath,[resolve(root,'build-hosting.mjs')],{stdio:'inherit'});
 const read=name=>readFileSync(resolve(root,name),'utf8');
 const hub=read('index.html');
 const marks=read('marks-entry.html');
