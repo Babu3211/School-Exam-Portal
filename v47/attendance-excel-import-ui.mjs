@@ -2,6 +2,8 @@ import {readV47StudentXlsx} from './read-v47-student-xlsx.mjs';
 import {previewDailyAttendanceExcel,saveDailyAttendanceExcelImport} from './daily-attendance-excel-import.mjs';
 import {buildDailyAttendanceExcelImportTemplate} from './daily-attendance-excel-import-template.mjs';
 
+const STATUS_HEADER='Expected Attendance Status';
+
 export function validateDailyAttendanceExcelSnapshot(preview,snapshot){
  if(!preview||!Array.isArray(preview.entries)||!snapshot||!Array.isArray(snapshot.roster)||!Array.isArray(snapshot.records)||
   preview.count!==preview.entries.length||preview.count!==snapshot.roster.length)
