@@ -1618,7 +1618,7 @@ try{
      await module.locator('#v46GridStatus').filter({hasText:'साझा Main Mark Ledger मा सुरक्षित।'}).waitFor({state:'visible'});
      const saved=(await teacherGridRef.get()).data();
      assert.equal(saved.saveRevision,(teacherBefore.exists?teacherBefore.data().saveRevision:0)+1);
-     assert.ok(saved.draft.entries.every(row=>row.values.got===17));
+     assert.ok(Object.values(saved.draft.entries).every(row=>row.values.got===17));
      assert.deepEqual((await teacherDraftRef.get()).data(),teacherDraftBefore.data(),'Teacher Main Ledger Save must not create a private Draft');
      assert.deepEqual((await adminGridRef.get()).data(),adminBefore.data(),'Teacher Grid cannot modify Admin Draft');
     }finally{if(teacherBefore.exists)await teacherGridRef.set(teacherBefore.data());else await teacherGridRef.delete();if(teacherDraftBefore.exists)await teacherDraftRef.set(teacherDraftBefore.data());else await teacherDraftRef.delete()}
