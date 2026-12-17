@@ -32,6 +32,7 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
   await put('marks/ram_math',{classId:'5',subjectId:'math',studentId:'ram',examId:'1st',obtainedMarks:18});
   await put('subject_assignments/ram:math',{studentId:'ram',subjectId:'math',class:'5',active:true});
   await put('attendance/2083-01-01_ram',{class:'5',studentId:'ram',date:'2083-01-01',present:true});
+  await put('subject_attendance/5/subjects/math/days/2083-01-01/students/ram',{classId:'5',subjectId:'math',studentId:'ram',date:'2083-01-01',status:'present',remark:'',revision:1,updatedBy:actorUid});
   await put('subjects/math',{class:'5',name:'Mathematics',active:true});
   await put('subjects/nepali',{class:'5',name:'Nepali',active:true});
   await put('mark_settings/5_math_1st',{id:'5_math_1st',classId:'5',subjectId:'math',examId:'1st',theoryFullMarks:50,practicalFullMarks:0});
@@ -62,10 +63,11 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
   };
 
   const student=await execute('student','ram','DELETE '+schoolId+'/ram');
-  assert.equal(student.deleted,5,'Student row, marks, subject assignment, daily attendance and subject attendance are deleted');
+  assert.equal(student.deleted,6,'Student row, marks, subject assignment, daily attendance and subject attendance are deleted');
   assert.equal((await doc('students/ram').get()).exists,false);
   assert.equal((await doc('marks/ram_math').get()).exists,false);
   assert.equal((await doc('attendance/2083-01-01_ram').get()).exists,false);
+  assert.equal((await doc('subject_attendance/5/subjects/math/days/2083-01-01/students/ram').get()).exists,false);
   assert.equal((await doc('subject_assignments/ram:math').get()).exists,false);
   assert.deepEqual((await doc('class_roster_manifests/5').get()).data().ids,['sita']);
   assert.equal((await doc('students/sita').get()).exists,true);
