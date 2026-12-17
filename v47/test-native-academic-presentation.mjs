@@ -37,7 +37,7 @@ console.log('PASS Save/Update persisted revision labels, accessible scope and di
 
 import {requestPermanentDeleteReview,deleteReviewBlockerMessages} from './delete-review-client.mjs';
 const reviewUser={uid:'admin1',getIdToken:async()=> 'synthetic-token'};
-const reviewResult={format:'smss-v47-delete-review-v1',schoolId:'300160001',kind:'student',targetId:'ram',counts:{student_record:1,individual_record_review:2},candidateCounts:{delete:3,replace:0},blockers:[{type:'production_delete_not_enabled'}],writeAuthorized:false,inventoryComplete:false,permanentDeletion:true};
+const reviewResult={format:'smss-v47-delete-review-v1',schoolId:'300160001',kind:'student',targetId:'ram',counts:{student_record:1,individual_record_review:2},candidateCounts:{delete:3,replace:0},blockers:[{type:'production_delete_not_enabled'}],reviewFingerprint:'a'.repeat(64),writeAuthorized:false,inventoryComplete:false,permanentDeletion:true};
 const reviewArgs={auth:{currentUser:reviewUser},schoolId:'300160001',kind:'student',targetId:'ram',assertCurrent:()=>{},fetcher:async(url,options)=>{
  assert.equal(url,'/api/v47/delete/review');assert.equal(options.redirect,'error');assert.equal(options.headers.Authorization,'Bearer synthetic-token');
  assert.deepEqual(JSON.parse(options.body),{schoolId:'300160001',kind:'student',targetId:'ram'});
