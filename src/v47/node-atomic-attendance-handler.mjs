@@ -1,3 +1,4 @@
+import {createV47SchoolWriteFreezeFirestore} from './school-write-freeze-guard.mjs';
 import {reviewOrSaveAtomicClassAttendance} from '../../v47/server-atomic-class-attendance.mjs';
 export function createV47NodeAtomicAttendanceHandler({auth,firestore,atomicAttendanceEnabled=false}){
  return async(req,res)=>{
@@ -18,7 +19,8 @@ export function createV47NodeAtomicAttendanceHandler({auth,firestore,atomicAtten
       !Array.isArray(body.entries)||body.entries.length>500)return send(400,{error:'Invalid atomic attendance request'});
    const decoded=await auth.verifyIdToken(token,true);
    if(typeof decoded?.uid!=='string'||decoded.firebase?.sign_in_provider==='anonymous')throw Error('Verified login required');
-   const result=await reviewOrSaveAtomicClassAttendance({firestore,...body,actorUid:decoded.uid});
+   const guardedFirestore=createV47SchoolWriteFreezeFirestore(firestore,body.schoolId);
+   const result=await reviewOrSaveAtomicClassAttendance({firestore:guardedFirestore,...body,actorUid:decoded.uid});
    return send(200,{result});
   }catch{return send(403,{error:'Attendance unavailable, access denied, or review changed. Reload and verify before retrying.'})}
  };

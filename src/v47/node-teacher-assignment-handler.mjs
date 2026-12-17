@@ -1,6 +1,7 @@
 /** V47 authenticated school-admin teacher assignment HTTP endpoint. */
 import {loadVerifiedSchoolSession} from "./verified-school-session.mjs";
 import {assignTeacherOnTrustedServer} from "./trusted-teacher-assignment.mjs";
+import {createV47SchoolWriteFreezeFirestore} from "./school-write-freeze-guard.mjs";
 export function createV47NodeTeacherAssignmentHandler({auth,firestore}) {
  if(typeof auth?.verifyIdToken!=="function" || typeof firestore?.runTransaction!=="function")
   throw new TypeError("Firebase Admin SDK required");
@@ -35,7 +36,8 @@ export function createV47NodeTeacherAssignmentHandler({auth,firestore}) {
    const adminSession=await loadVerifiedSchoolSession({
     idToken:match[1],schoolId:body.input.schoolId,auth,firestore
    });
-   const result=await assignTeacherOnTrustedServer({adminSession,input:body.input,firestore});
+   const guardedFirestore=createV47SchoolWriteFreezeFirestore(firestore,body.input.schoolId);
+   const result=await assignTeacherOnTrustedServer({adminSession,input:body.input,firestore:guardedFirestore});
    return respond(200,{result});
   }catch{return respond(403,{error:"Access denied or invalid assignment"});}
  };

@@ -16,7 +16,7 @@ for(const token of [
  'match /{document=**} { allow read, write: if false; }',
  "request.resource.data.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')",
  "subjectAssignment.get('active', true) == true",
- 'teacherAttendanceAllowed(sid, id);',
+ 'teacherAttendanceAllowed(sid, id)',
  "assignment.get('studentId','') == data.studentId",
  "assignment.get('subjectId','') == data.subjectId",
  "assignment.get('active',true) == true",

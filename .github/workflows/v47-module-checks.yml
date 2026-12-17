@@ -41,6 +41,8 @@ jobs:
         run: node v47/test-question-paper-cdc-preview.mjs && node v47/test-question-paper-browser-ui.mjs && node v47/test-practice-question-selection.mjs
       - name: V47 school exam workflow safety
         run: node v47/test-school-exam-workflows-safety.mjs
+      - name: V47 permanent Delete HTTP fail-closed route
+        run: node scripts/test-v47-delete-execution-http.mjs
       - name: School-scoped path validation
         run: node scripts/test-v47-school-paths.mjs
       - name: Role boundaries

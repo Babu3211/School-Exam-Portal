@@ -76,7 +76,7 @@ export function buildStudentCascadeMutations({schoolId,studentId,classId,records
   // Unknown batch attendance/CDC schema must never be guessed.
   reject();
  }
- if(mutations.length>400)throw Error('Atomic mutation batch exceeds safe bound');
+ if(mutations.length>10000)throw Error('Delete mutation set exceeds verified inventory bound');
  assertNoResidualDeleteReference({schoolId,targetId:studentId,records,mutations});
  return {schoolId,studentId,mutations,inventoryComplete:false,writeAuthorized:false,permanentDeletion:true};
 }

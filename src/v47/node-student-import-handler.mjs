@@ -1,3 +1,4 @@
+import {createV47SchoolWriteFreezeFirestore} from './school-write-freeze-guard.mjs';
 import {reviewOrImportStudents} from '../../v47/server-atomic-student-import.mjs';
 export function createV47NodeStudentImportHandler({auth,firestore,studentImportEnabled=false}){
  return async(req,res)=>{
@@ -15,7 +16,8 @@ export function createV47NodeStudentImportHandler({auth,firestore,studentImportE
    for await(const chunk of req){size+=Buffer.byteLength(chunk);if(size>512000)return send(413,{error:'Import request too large'});chunks.push(Buffer.from(chunk))}
    let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{return send(400,{error:'Invalid JSON'})}
    if(!body||Object.keys(body).sort().join(',')!=='cells,reviewDigest,schoolId'||!Array.isArray(body.cells)||body.cells.length>101||body.cells.some(row=>!Array.isArray(row)||row.some(v=>v!==null&&!['string','number'].includes(typeof v))))return send(400,{error:'Invalid student import request'});
-   return send(200,{result:await reviewOrImportStudents({firestore,...body,actorUid:decoded.uid})});
+   const guardedFirestore=createV47SchoolWriteFreezeFirestore(firestore,body.schoolId);
+   return send(200,{result:await reviewOrImportStudents({firestore:guardedFirestore,...body,actorUid:decoded.uid})});
   }catch{return send(403,{error:'Import denied or roster changed. Review again before retrying.'})}
  };
 }

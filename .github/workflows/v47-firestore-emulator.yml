@@ -7,6 +7,9 @@ on:
       - 'v47/firebase.v47.json'
       - 'scripts/test-v47-rules-emulator.mjs'
       - 'v47/test-firestore-emulator.mjs'
+      - 'v47/test-delete-execution-emulator.mjs'
+      - 'src/v47/node-delete-execute-handler.mjs'
+      - 'src/v47/delete-inventory-reader.mjs'
       - 'v47/firebase.emulator.json'
       - '.github/workflows/v47-firestore-emulator.yml'
   pull_request:
@@ -29,6 +32,8 @@ jobs:
           java-version: '21'
       - name: Install locked dependencies
         run: npm install --no-package-lock --no-audit --no-fund
+      - name: Verify candidate Delete write-freeze Rules without activating canonical Rules
+        run: node v47/test-delete-write-freeze-rules.mjs
       - name: Run V47 tenant isolation Firestore emulator suite
         run: npx firebase-tools emulators:exec --config v47/firebase.v47.json --project v47-isolation-test --only firestore "node scripts/test-v47-rules-emulator.mjs"
 
@@ -45,3 +50,8 @@ jobs:
           GCLOUD_PROJECT: smss-v47-emulator-tests
           V47_REQUIRE_DELETE_EMULATOR: 'true'
         run: npx firebase-tools emulators:exec --project smss-v47-emulator-tests --config v47/firebase.emulator.json --only firestore "node v47/test-admin-sdk-delete-emulator.mjs"
+      - name: Verify permanent Delete HTTP API against real Admin SDK emulator
+        env:
+          GCLOUD_PROJECT: smss-v47-emulator-tests
+          V47_REQUIRE_DELETE_EMULATOR: 'true'
+        run: npx firebase-tools emulators:exec --project smss-v47-emulator-tests --config v47/firebase.emulator.json --only firestore "node v47/test-delete-execution-emulator.mjs"

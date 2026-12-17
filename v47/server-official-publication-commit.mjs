@@ -5,6 +5,7 @@
 import {loadTrustedPublicationPreflight,officialClassPointerId} from './server-publication-authoritative-preflight.mjs';
 import {verifyPublicationTransition} from './server-publication-transition-preflight.mjs';
 import {computePublishedPagesDigest,computeOfficialSettingsDigest} from './server-publication-content-digest.mjs';
+import {assertAcademicWritesOpen} from './server-academic-write-fence.mjs';
 
 const exists=s=>typeof s?.exists==='function'?s.exists():s?.exists===true;
 const value=s=>exists(s)?s.data():null;
@@ -53,6 +54,7 @@ export async function commitTrustedOfficialClassPublication({
   if(school?.active!==true||member?.uid!==actorUid||member?.schoolId!==schoolId||
      member?.active!==true||member?.role!=='school_admin')
    throw new Error('School Admin was revoked before official publication');
+  assertAcademicWritesOpen(school);
   const manifest=value(await transaction.get(ref(...base)));
   if(!manifest||names(manifest)!==manifestFields||
      manifest.format!=='smss-v47-verified-staging-manifest-v1'||

@@ -10,7 +10,7 @@ const input={...scope,actor,settingsRevision:'s1',rosterRevision:'r1',
   {key:'written',name:'Written',fullMarks:40},{key:'practical',name:'Practical',fullMarks:60}
  ]},expectedStudentIds:ids,drafts:ids.map(studentId=>({studentId,values:{written:36,practical:55}}))};
 const store=()=>{
- const docs=new Map();
+ const docs=new Map([['schools/'+scope.schoolId,{id:scope.schoolId,active:true}]]);
  const snap=ref=>({exists:()=>docs.has(ref),data:()=>structuredClone(docs.get(ref))});
  const api={doc:(_db,...segments)=>segments.join('/'),
   getDoc:async ref=>snap(ref),
@@ -36,7 +36,7 @@ const options=(dbStore=goodStore,overrides={})=>({
 await stageTrustedClassMarks(options(goodStore));
 const count=goodStore.docs.size;
 const checked=await loadTrustedPublicationPreflight(options());
-assert.equal(count,3,'101 students need two staged batch documents and one manifest');
+assert.equal(count,4,'School snapshot plus two staged batch documents and one manifest');
 assert.equal(checked.valid,true);
 assert.equal(checked.rosterCount,101);assert.equal(checked.batchCount,2);
 assert.equal(checked.digest,approval.digest);

@@ -8,7 +8,7 @@ const input={...scope,actor,settingsRevision:'settings_1',rosterRevision:'roster
  settings:{...scope,active:true,components:[{key:'written',name:'Written',fullMarks:36},{key:'practical',name:'Practical',fullMarks:64}]},
  expectedStudentIds:ids,drafts:ids.map(studentId=>({studentId,values:{written:30,practical:50}}))};
 const makeStore=()=>{
- const docs=new Map();let attempt=0,failAt=0;
+ const docs=new Map([['schools/'+scope.schoolId,{id:scope.schoolId,active:true}]]);let attempt=0,failAt=0;
  const snapshot=ref=>({exists:()=>docs.has(ref),data:()=>structuredClone(docs.get(ref))});
  const api={
   doc:(_db,...parts)=>parts.join('/'),
@@ -34,14 +34,14 @@ const complete=await stageTrustedClassMarks(makeOptions(stage,{onProgress:p=>pro
 assert.equal(complete.staged,true);assert.equal(complete.rosterCount,1500);
 assert.equal(complete.batchCount,15);assert.equal(complete.existingPages,0);
 assert.equal(complete.publicationAllowed,false);assert.equal(complete.writeAuthorized,false);
-assert.equal(stage.docs.size,16);assert.equal(progress.at(-1).staged,1500);
+assert.equal(stage.docs.size,17);assert.equal(progress.at(-1).staged,1500);
 const manifestPath='schools/12345/marks_staging/pub_00000001';
 const manifest=stage.docs.get(manifestPath);
 assert.equal(manifest.state,'staged_verified_not_published');
 assert.equal(manifest.rosterCount,1500);assert.equal(manifest.batchCount,15);
 assert.equal(manifest.digest,complete.digest);
 assert.equal(manifest.publicationAllowed,false);
-assert.ok([...stage.docs.keys()].every(path=>path===manifestPath||path.startsWith(manifestPath+'/batches/')));
+assert.ok([...stage.docs.keys()].filter(path=>path!=='schools/'+scope.schoolId).every(path=>path===manifestPath||path.startsWith(manifestPath+'/batches/')));
 assert.ok([...stage.docs.keys()].every(path=>!path.includes('/marks/')&&!path.includes('pointers')));
 // Simulate Firestore map canonicalization across a restart: all persisted
 // maps return reverse key order, while arrays and numeric values are unchanged.
@@ -49,16 +49,16 @@ const reverseMaps=v=>Array.isArray(v)?v.map(reverseMaps):v&&typeof v==='object'?
 for(const [key,value] of stage.docs)stage.docs.set(key,reverseMaps(value));
 const again=await stageTrustedClassMarks(makeOptions(stage));
 assert.equal(again.existingPages,15,'Idempotent restart must not duplicate staging documents');
-assert.equal(stage.docs.size,16);
+assert.equal(stage.docs.size,17);
 const interrupted=makeStore();interrupted.setFailure(3);
 await assert.rejects(stageTrustedClassMarks(makeOptions(interrupted)),/staging network interrupted/);
-assert.equal(interrupted.docs.size,2,'Failed staging must remain invisible and resumable');
+assert.equal(interrupted.docs.size,3,'Failed staging must remain invisible and resumable');
 interrupted.setFailure(0);
 assert.equal((await stageTrustedClassMarks(makeOptions(interrupted))).existingPages,2);
-assert.equal(interrupted.docs.size,16);
+assert.equal(interrupted.docs.size,17);
 const manifestFailure=makeStore();manifestFailure.setFailure(16);
 await assert.rejects(stageTrustedClassMarks(makeOptions(manifestFailure)),/staging network interrupted/);
-assert.equal(manifestFailure.docs.size,15,'No verified manifest before final transaction succeeds');
+assert.equal(manifestFailure.docs.size,16,'No verified manifest before final transaction succeeds');
 assert.equal(manifestFailure.docs.has(manifestPath),false);
 manifestFailure.setFailure(0);
 assert.equal((await stageTrustedClassMarks(makeOptions(manifestFailure))).existingPages,15);
@@ -69,7 +69,7 @@ badManifest.docs.get(manifestPath).digest='b'.repeat(64);
 await assert.rejects(stageTrustedClassMarks(makeOptions(badManifest)),/manifest conflicts/);
 const tampered=makeStore();
 await stageTrustedClassMarks(makeOptions(tampered));
-const first=[...tampered.docs.keys()][0],wrong=tampered.docs.get(first);
+const first=[...tampered.docs.keys()].find(path=>path.includes('/batches/')),wrong=tampered.docs.get(first);
 wrong.entries[0].values.written=999;
 await assert.rejects(stageTrustedClassMarks(makeOptions(tampered)),/different page/);
 const revoked=makeStore();let verified=0;
@@ -81,7 +81,7 @@ const switched=makeStore();let loads=0;
 await assert.rejects(stageTrustedClassMarks(makeOptions(switched,{loadAuthoritative:async()=>{
  loads++;return loads===1?input:{...input,rosterRevision:'roster_2'};
 }})),/changed during staging/);
-assert.equal(switched.docs.size,15,'Stale staged pages must not become official marks');
+assert.equal(switched.docs.size,16,'Stale staged pages must not become official marks');
 assert.equal(switched.docs.has(manifestPath),false,'Stale class must not create verified manifest');
 for(const bad of [
  {schoolId:'wrong'}, {publicationId:'../other'}, {actorUid:'../other'},
@@ -91,8 +91,13 @@ for(const bad of [
 ]){
  const store=makeStore();
  await assert.rejects(stageTrustedClassMarks(makeOptions(store,bad)));
- assert.equal(store.docs.size,0,'Invalid staging request must not write any pages');
+ assert.equal(store.docs.size,1,'Invalid staging request must not write any pages beyond the school fixture');
+ assert.ok(store.docs.has('schools/'+scope.schoolId));
 }
+const frozen=makeStore();
+ frozen.docs.get('schools/'+scope.schoolId).academicWriteFrozen=true;
+ await assert.rejects(stageTrustedClassMarks(makeOptions(frozen)),/maintenance/);
+ assert.equal(frozen.docs.size,1,'Delete freeze must prevent any trusted staging write');
 const hosting=readFileSync(new URL('./build-hosting.mjs',import.meta.url),'utf8');
 assert.match(hosting,/name\.startsWith\('server-'\)/,'No trusted server publication code in browser bundle');
 const rules=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');

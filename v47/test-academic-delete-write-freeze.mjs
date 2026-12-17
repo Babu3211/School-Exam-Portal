@@ -16,7 +16,7 @@ const finance=head.slice(head.indexOf('match /schools/{sid}'));
 assert.equal((finance.match(/academicWritesOpen\(sid\)/g)||[]).length,1,'Freeze function only, not finance clauses');
 assert.match(tail,/allow create: if \(\(superAdmin\(\) && validMember\(\)\) \|\| adminCanCreate\(\)\) && academicWritesOpen\(sid\)/);
 assert.match(tail,/allow create: if \(\(memberRole\(sid, 'school_admin'\) && validAdminAttendance\(\)\) \|\| teacherAttendanceAllowed\(sid, id\)\) && academicWritesOpen\(sid\)/);
-console.log('PASS all 34 allowed academic write clauses gated; finance rules excluded');
+console.log('PASS candidate Delete write-freeze transformation gates all 34 allowed academic writes; finance rules excluded');
 
 // Ensure every byte of the candidate is explained by the intended freeze transform.
 const start=baseline.indexOf(marker);assert.ok(start>=0);

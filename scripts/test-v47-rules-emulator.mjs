@@ -321,5 +321,7 @@ try{
   assert.equal(saved.data().present,true,'10-row Excel transaction must update every existing attendance row');
  }
  console.log('PASS actual Firestore Emulator: 10-row Attendance Excel import across two 5-row compare-and-swap transactions under canonical Rules; all rows updated without access-budget denial');
+ // The active canonical Rules remain unchanged; the separately approved
+ // maintenance candidate is checked by test-delete-write-freeze-rules.mjs.
  console.log('V47 cross-school emulator access tests passed');
 }finally{await env.cleanup();}

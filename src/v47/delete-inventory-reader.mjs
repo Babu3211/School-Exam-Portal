@@ -1,6 +1,7 @@
-// Trusted Admin SDK read-only inventory candidate. Never used by browser or
-// deployed as an API. Traversal includes missing parent documents that have
-// subcollections. No full-inventory/atomicity claim during concurrent writes.
+// Trusted Admin SDK inventory reader for Delete review and execution. This
+// module performs no writes. It traverses known school collections and nested
+// paths, including missing parents that still own subcollections; the executor
+// rechecks every inventoried collection query inside its write transaction.
 import {createHash} from 'node:crypto';
 import {validateSchoolId} from '../../v47/school-paths.mjs';
 const id=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
@@ -22,7 +23,7 @@ const samePath=(ref,path)=>ref?.path===path;
 const isSegment=x=>typeof x==='string'&&x.length>0&&x.length<=1500&&!x.includes('/')&&x!=='.'&&x!=='..';
 const freshAdmin=async({auth,firestore,schoolId,idToken,uid})=>{
  const decoded=await auth.verifyIdToken(idToken,true);
- if(!id(decoded?.uid)||uid&&decoded.uid!==uid)throw Error('Authenticated School Admin required');
+ if(!id(decoded?.uid)||decoded.firebase?.sign_in_provider==='anonymous'||uid&&decoded.uid!==uid)throw Error('Authenticated School Admin required');
  const schoolPath='schools/'+schoolId,memberPath=schoolPath+'/members/'+decoded.uid;
  const [school,member]=await Promise.all([firestore.doc(schoolPath).get(),firestore.doc(memberPath).get()]);
  const s=school.data(),m=member.data();
@@ -34,7 +35,7 @@ export async function readDeleteInventory({auth,firestore,schoolId,idToken,maxDo
  if(typeof auth?.verifyIdToken!=='function'||typeof firestore?.doc!=='function'||typeof idToken!=='string'||!idToken||!Number.isSafeInteger(maxDocuments)||maxDocuments<1||maxDocuments>10000)throw Error('Invalid trusted inventory request');
  if(typeof assertCurrent!=='function')throw Error('Invalid inventory cancellation guard');
  assertCurrent();const initial=await freshAdmin({auth,firestore,schoolId,idToken});assertCurrent();
- const root='schools/'+schoolId,records=[],versions=[],blockers=[],visited=new Set(),collections=new Set();
+ const root='schools/'+schoolId,records=[],versions=[],blockers=[],visited=new Set(),collections=new Set(),collectionPaths=new Set([...flat,...nested.keys()].map(name=>root+'/'+name));
  let documentVisits=0,collectionVisits=0;
  const check=()=>{assertCurrent();if(documentVisits>maxDocuments||collectionVisits>maxDocuments*3)throw Error('Inventory exceeds read budget; nothing may be deleted')};
  const collectionAllowed=(path,parent)=>{
@@ -45,6 +46,12 @@ export async function readDeleteInventory({auth,firestore,schoolId,idToken,maxDo
  };
  const walk=async(ref)=>{
   if(!ref||typeof ref.listCollections!=='function')throw Error('Trusted nested collection reader required');
+  if(ref.path!==root){
+   const relative=ref.path.slice(root.length+1).split('/');
+   if(relative.length%2!==0)throw Error('Invalid nested document path');
+   const levels=nested.get(relative[0]),depth=relative.length/2-1,next=levels?.[depth];
+   if(next)collectionPaths.add(ref.path+'/'+next);
+  }
   check();const children=await ref.listCollections();check();
   if(!Array.isArray(children))throw Error('Invalid collection inventory');
   for(const c of children){
@@ -52,11 +59,12 @@ export async function readDeleteInventory({auth,firestore,schoolId,idToken,maxDo
    const name=c.id,path=ref.path+'/'+name;
    if(!isSegment(name)||!samePath(c,path)||collections.has(path))throw Error('Invalid or duplicate collection scope');
    collections.add(path);
-   // Finance is intentionally excluded from academic Delete. Its existence
-   // blocks complete account/staff deletion until a separate review.
+   // Finance is intentionally excluded and preserved byte-for-byte; staff
+   // departure never mutates payroll or accounting history.
    if(ref.path===root&&name.startsWith('accounting_')){
-    blockers.push({type:'finance_scope_excluded',collection:name});continue;
+    continue; // Finance history is intentionally preserved byte-for-byte; never part of academic Delete.
    }
+   collectionPaths.add(path);
    if(!collectionAllowed(path,ref.path)){
     blockers.push({type:'unreviewed_collection',collection:name});continue;
    }
@@ -85,8 +93,12 @@ export async function readDeleteInventory({auth,firestore,schoolId,idToken,maxDo
  await walk(rootRef);
  assertCurrent();const current=await freshAdmin({auth,firestore,schoolId,idToken,uid:initial.uid});assertCurrent();
  if(initial.schoolVersion!==current.schoolVersion||initial.memberVersion!==current.memberVersion)throw Error('School or Admin changed during inventory');
- const canonical=JSON.stringify([schoolId,current.uid,current.schoolVersion,current.memberVersion,[...collections].sort(),versions.sort((a,b)=>a[0].localeCompare(b[0]))]);
- return {schoolId,actorUid:current.uid,records,blockers,documentVisits,collectionVisits,
-  inventoryFingerprint:createHash('sha256').update(canonical).digest('hex'),
+ const schoolSnapshot=await rootRef.get();
+ if(!schoolSnapshot.exists||stamp(schoolSnapshot)!==current.schoolVersion)throw Error('School changed during inventory');
+ const stableSchool={...schoolSnapshot.data()};delete stableSchool.academicWriteFrozen;delete stableSchool.deleteOperationLock;
+ const schoolFingerprint=createHash('sha256').update(JSON.stringify(stableSchool)).digest('hex');
+ const canonical=JSON.stringify([schoolId,current.uid,current.memberVersion,schoolFingerprint,[...collectionPaths].sort(),versions.sort((a,b)=>a[0].localeCompare(b[0]))]);
+ return {schoolId,actorUid:current.uid,records,recordVersions:versions,schoolVersion:current.schoolVersion,memberVersion:current.memberVersion,blockers,documentVisits,collectionVisits,
+  inventoryFingerprint:createHash('sha256').update(canonical).digest('hex'),schoolFingerprint,collectionPaths:[...collectionPaths].sort(),
   inventoryComplete:false,writeAuthorized:false,requiresWriteFreeze:true,globalAuthDeletionAuthorized:false};
 }

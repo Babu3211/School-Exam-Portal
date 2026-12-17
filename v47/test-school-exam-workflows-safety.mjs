@@ -137,7 +137,7 @@ assert.ok(firstInventory.records.some(r=>r.path.includes('/subject_attendance/')
 assert.ok(firstInventory.records.some(r=>r.path.includes('/teacher_assessment_drafts/')));
 assert.ok(reads.includes(invRoot+'/subject_attendance/6'),'Missing ancestor must be traversed');
 assert.ok(!reads.some(p=>p.includes('/accounting_')||p.startsWith('schools/300160002/')));
-assert.deepEqual(firstInventory.blockers,[{type:'finance_scope_excluded',collection:'accounting_members'}]);
+assert.deepEqual(firstInventory.blockers,[]); // Accounting records are deliberately excluded and preserved, not mutated or treated as an academic Delete blocker.
 assert.equal(firstInventory.writeAuthorized,false);assert.equal(firstInventory.inventoryComplete,false);
 assert.equal(firstInventory.inventoryFingerprint,(await readDeleteInventory(invArgs)).inventoryFingerprint);
 invVersions.set(invRoot+'/students/s1',2);
@@ -227,7 +227,7 @@ invDocs.set(invRoot+'/exams/2nd',{schoolId,term:'2nd'});
 invDocs.set(invRoot+'/mark_settings/6_math_1st',{schoolId,id:'6_math_1st',classId:'6',subjectId:'math',examId:'1st'});
 const staffPreview=await previewPermanentDelete({...invArgs,kind:'staff',targetId:'staff1'});
 assert.equal(staffPreview.targetLabel,'Synthetic staff');assert.deepEqual(staffPreview.candidateCounts,{delete:1,replace:0});
-assert.ok(staffPreview.blockers.some(b=>b.type==='staff_finance_identity_review_required'));
+assert.ok(!staffPreview.blockers.some(b=>b.type==='staff_finance_identity_review_required')); // Finance history is preserved, not deleted with the staff profile.
 const examPreview=await previewPermanentDelete({...invArgs,kind:'exam',targetId:'1st'});
 assert.deepEqual(examPreview.candidateCounts,{delete:2,replace:0});
 assert.equal(examPreview.counts.dependent_record_review,1);

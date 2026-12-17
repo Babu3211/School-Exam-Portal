@@ -72,10 +72,12 @@ export function addRecordFormButton({root,host,formId,focusId,label,id,allowed})
 export const PERMANENT_DELETE_WARNING='चेतावनी: चयन गरिएको अभिलेख र त्यससँग सम्बन्धित डाटा स्थायी रूपमा मेटिनेछन्। यो कार्य सामान्य रूपमा Undo गर्न मिल्दैन।';
 const reviewCancellation=new WeakMap();
 export function clearProtectedRecordReview(root){const box=root.getElementById('protectedRecordReview');if(box){reviewCancellation.get(box)?.();box.remove();}}
-export function showProtectedRecordReview({root,anchor,operation,recordLabel,reason,loadImpact=null}){
- clearProtectedRecordReview(root);
+export function showProtectedRecordReview({root,anchor,operation,recordLabel,reason,loadImpact=null,executeDelete=null,confirmationText=''}){
+ const scope=anchor?.getRootNode?.()??root;
+ if(!scope||!anchor?.parentNode)throw Error('Delete review anchor is unavailable');
+ clearProtectedRecordReview(scope);
  const doc=root.ownerDocument??root,box=doc.createElement('section'),heading=doc.createElement('h3'),body=doc.createElement('p'),close=doc.createElement('button');
- box.id='protectedRecordReview';box.setAttribute('role','region');box.setAttribute('aria-label',operation+' review');
+ box.id='protectedRecordReview';box.setAttribute('role','region');box.setAttribute('aria-label',operation+' review');box.setAttribute('aria-live','polite');
  heading.textContent=operation+' review — '+recordLabel;body.textContent=reason+' कुनै अभिलेख परिवर्तन वा मेटाइएको छैन।';
  close.type='button';close.textContent=operation==='Delete'?'Cancel':'Close';close.onclick=()=>box.remove();
  if(operation==='Delete'){
@@ -83,15 +85,16 @@ export function showProtectedRecordReview({root,anchor,operation,recordLabel,rea
   const unavailable=doc.createElement('p');unavailable.textContent='स्थायी Delete अहिले सक्रिय छैन। सम्बन्धित अभिलेखको पूर्ण जाँच र सुरक्षित कार्यान्वयन प्रमाणित भएपछि मात्र Delete गर्न मिल्नेछ।';
   box.append(heading,warning,body,unavailable,close);
   if(typeof loadImpact==='function'){
-   const impact=doc.createElement('p'),inspect=doc.createElement('button');
+   const impact=doc.createElement('p'),inspect=doc.createElement('button'),confirmInput=doc.createElement('input'),execute=doc.createElement('button');
    inspect.type='button';inspect.textContent='Check related records';impact.setAttribute('role','status');
-   let controller=null;reviewCancellation.set(box,()=>controller?.abort());close.onclick=()=>clearProtectedRecordReview(root);
+   let controller=null,reviewed=null;reviewCancellation.set(box,()=>controller?.abort());close.onclick=()=>clearProtectedRecordReview(scope);
    inspect.onclick=async()=>{if(controller)return;controller=new AbortController();inspect.disabled=true;impact.textContent='सम्बन्धित अभिलेख जाँच हुँदैछ…';try{
     const result=await loadImpact(controller.signal);
     if(!box.isConnected||controller.signal.aborted)return;
     const count=Object.values(result.counts).reduce((a,b)=>a+b,0);
-    impact.textContent='जाँचमा भेटिएका सम्बन्धित अभिलेख: '+count+(result.candidateCounts?' | मेटाउने प्रस्ताव: '+result.candidateCounts.delete+' | साझा अभिलेख सुधार: '+result.candidateCounts.replace:' | थप जाँच आवश्यक।')+'। यो पूर्ण Delete अनुमति होइन। '+(result.blockerMessages??[]).join(' ');
-   }catch{if(box.isConnected&&!controller.signal.aborted)impact.textContent='सम्बन्धित अभिलेखको जाँच उपलब्ध भएन। कुनै डाटा मेटाइएको छैन।';}finally{controller=null;if(box.isConnected)inspect.disabled=false;}};
+    reviewed=result;impact.textContent='जाँचमा भेटिएका सम्बन्धित अभिलेख: '+count+(result.candidateCounts?' | मेटाउने प्रस्ताव: '+result.candidateCounts.delete+' | साझा अभिलेख सुधार: '+result.candidateCounts.replace:' | थप जाँच आवश्यक।')+'। '+(result.blockerMessages??[]).join(' ');
+    if(executeDelete&&result.reviewFingerprint&&Array.isArray(result.blockerMessages)&&result.blockerMessages.length===0){unavailable.remove();confirmInput.type='text';confirmInput.autocomplete='off';confirmInput.placeholder=confirmationText;confirmInput.setAttribute('aria-label','Type exact permanent Delete confirmation');execute.type='button';execute.textContent='Delete permanently';execute.disabled=true;confirmInput.oninput=()=>{execute.disabled=confirmInput.value!==confirmationText};execute.onclick=async()=>{if(!reviewed||confirmInput.value!==confirmationText||execute.disabled)return;execute.disabled=true;inspect.disabled=true;impact.textContent='स्थायी Delete चल्दैछ…';try{const result=await executeDelete(reviewed,confirmInput.value,controller?.signal);if(!box.isConnected)return;impact.textContent=result.verified?'Delete सम्पन्न र पुनः जाँच सफल भयो।':'Delete को अन्तिम जाँच आवश्यक छ।';if(result.verified)close.textContent='Close';}catch{if(box.isConnected)impact.textContent='Delete सम्पन्न भएन। कुनै सफलता पुष्टि गरिएको छैन।';}finally{if(box.isConnected)inspect.disabled=false;}};box.insertBefore(confirmInput,close);box.insertBefore(execute,close);}
+   }catch(error){console.error('V47 Delete review failed',error);if(box.isConnected&&!controller.signal.aborted)impact.textContent='सम्बन्धित अभिलेखको जाँच उपलब्ध भएन। कुनै डाटा मेटाइएको छैन।';}finally{controller=null;if(box.isConnected)inspect.disabled=false;}};
    box.insertBefore(inspect,close);box.insertBefore(impact,close);
   }
  }else box.append(heading,body,close);anchor.before(box);box.scrollIntoView({block:'nearest'});close.focus({preventScroll:true});

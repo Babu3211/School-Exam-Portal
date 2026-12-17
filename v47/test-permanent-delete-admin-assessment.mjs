@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {buildStudentCascadeMutations} from '../src/v47/student-cascade-mutations.mjs';
 import {buildSubjectCascadeMutations} from '../src/v47/subject-member-cascade-mutations.mjs';
+import {buildStaffCascadeMutations} from '../src/v47/staff-exam-cascade-mutations.mjs';
 import {isOwnedWorksheet} from '../src/v47/worksheet-cascade-identity.mjs';
 import {readDeleteInventory} from '../src/v47/delete-inventory-reader.mjs';
 
@@ -29,6 +30,17 @@ const expected=(result,paths)=>{
  assert.ok(result.mutations.every(m=>m.operation==='delete'));
  assert.equal(result.writeAuthorized,false);
 };
+
+// A legacy staff profile without a Firebase UID can still be removed. Current
+// duties are deleted, while records authored under the legacy staff ID remain.
+const legacyStaff=row('staff/legacy_staff',{nameEnglish:'Legacy Teacher',staffId:'legacy_staff'});
+const legacyDuty=row('teacher_assignments/legacy_duty',{staffId:'legacy_staff',classId,subjectId:'math',active:true});
+const legacyMark=row('marks/legacy_authored_mark',{classId,subjectId:'math',studentId:'student_2',examId:'1st',obtainedMarks:12,createdBy:'legacy_staff'});
+const legacyAttendance=row('attendance/legacy_authored_attendance',{class:classId,studentId:'student_2',date:'2083-01-02',present:true,recordedBy:'legacy_staff'});
+const legacyResult=buildStaffCascadeMutations({schoolId,staffId:'legacy_staff',records:[legacyStaff,legacyDuty,legacyMark,legacyAttendance],confirmation:'DELETE STAFF '+schoolId+'/legacy_staff'});
+assert.deepEqual(legacyResult.mutations.map(m=>m.path).sort(),[legacyStaff.path,legacyDuty.path].sort());
+assert.ok(!legacyResult.mutations.some(m=>m.path===legacyMark.path||m.path===legacyAttendance.path),'Legacy authored academic records must be preserved');
+
 assert.equal(isOwnedWorksheet(admin.path,admin.data),true);
 assert.equal(isOwnedWorksheet(teacher.path,teacher.data),true);
 expected(buildStudentCascadeMutations({...studentArgs,records}),[student.path,studentMark.path,studentAttendance.path,subjectAttendance.path,admin.path,teacher.path]);
@@ -57,6 +69,8 @@ assert.ok(inventory.records.some(r=>r.path===admin.path),'Admin draft must be tr
 assert.ok(inventory.records.some(r=>r.path===teacher.path));
 assert.ok(inventory.records.some(r=>r.path===other.path));
 assert.deepEqual(inventory.blockers,[]);
+assert.ok(inventory.collectionPaths.includes(root+'/students'),'Empty allowed root collections are included for transaction-time phantom checks');
+assert.ok(inventory.collectionPaths.includes(root+'/'+admin.path.slice((root+'/').length).split('/').slice(0,2).join('/')+'/classes'),'Expected nested assessment collection path is inventoried');
 assert.equal(inventory.writeAuthorized,false);
 assert.equal(inventory.inventoryComplete,false);
 console.log('PASS permanent-delete candidate includes private Admin and Teacher assessment drafts; other records preserved; malformed ownership blocked');
