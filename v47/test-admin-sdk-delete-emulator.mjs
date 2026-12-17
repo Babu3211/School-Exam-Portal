@@ -154,7 +154,7 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
    assert.equal(subjectDone.kind,'subject');assert.equal((await r('subjects/api_math').get()).exists,false);assert.equal((await r('marks/api_math_sita').get()).exists,false);
    // Staff departure removes only staff identity, membership and current duty.
    // Teacher-authored marks and attendance remain byte-for-byte unchanged.
-   await r('members/'+teacherUid).create({uid:teacherUid,role:'teacher',active:true});
+   await r('members/'+teacherUid).create({schoolId,uid:teacherUid,role:'teacher',active:true});
    await r('staff/staff_api').create({schoolId,nameEnglish:'Former API Teacher',authUid:teacherUid});
    const apiDuty='teacher_assignments/'+[schoolId,teacherUid,'5','math'].join(':');
    await r(apiDuty).create({schoolId,uid:teacherUid,classId:'5',subjectId:'math',active:true});
