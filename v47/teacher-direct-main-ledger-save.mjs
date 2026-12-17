@@ -32,7 +32,7 @@ export async function saveTeacherMarksToMainLedger({db,api,auth,actor,schoolId,c
  if(!assignment||assignment.uid!==uid||assignment.schoolId!==schoolId||assignment.classId!==classId||assignment.subjectId!==subjectId||assignment.active!==true)throw Error('Teacher subject assignment is not active');
  if(!teacherInternalScope({actor,school,...scope,subjectName:subject.name,loadedContext}))throw Error('Direct teacher Save is not enabled for this school, class or term');
  if(!Number.isSafeInteger(expectedSaveRevision)||expectedSaveRevision!==(prior?.saveRevision??0))throw Error('Main Ledger changed; reload before saving');
- if(prior&&(prior.savedBy!==uid||prior.draft?.format!=='smss-v47-teacher-class-draft-v1'))throw Error('Existing Admin or another Teacher record is protected; ask Admin to resolve');
+ if(prior&&(prior.savedBy!==uid||prior.draft?.format!==TEACHER_MAIN_LEDGER_DRAFT_FORMAT))throw Error('Existing Admin or another Teacher record is protected; ask Admin to resolve');
  const roster=await loadDraftRoster({db,api,actor,schoolId,classId});
  assertSession(auth,actor,schoolId,uid,check);
  if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in class roster');
