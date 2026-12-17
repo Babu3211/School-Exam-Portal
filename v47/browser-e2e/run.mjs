@@ -1229,6 +1229,15 @@ try{
     assert.deepEqual(await page.locator('#classMarkHeader th').allTextContents(),['Student','Absent','Assessment / 137.5','Project / 62.5']);
     const assessment=page.locator('#classMarkRows input[data-field="assessment"]'),project=page.locator('#classMarkRows input[data-field="project"]');
     assert.equal(await assessment.getAttribute('max'),'137.5');assert.equal(await project.getAttribute('max'),'62.5');
+    // Prefill is supported only for the four canonical IEMIS terms; return to First Term.
+    await page.locator('#term').selectOption('1st');
+    await page.locator('#loadSubjects').click();
+    await wait(page,()=>!document.getElementById('loadSubjects').disabled&&document.getElementById('subjectId').options.length===1);
+    await page.locator('#subjectId').selectOption('math');
+    // Exercise the hidden single-subject fallback controller in the synthetic test only.
+    await page.evaluate(()=>{document.getElementById('classSaveArea').hidden=false});
+    await page.locator('#loadClassMarks').click();
+    await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
     // Actual browser prefill against isolated migrated records. Never write
     // original marks or replace a nonblank Admin form or saved Draft.
     const prefillPath=root+'/marks/browser_admin_prefill',foreignPrefillPath='schools/'+schools[1].sid+'/marks/browser_admin_prefill';
