@@ -7,7 +7,9 @@ assert.equal(androidConfig.server.url,'https://smss-exam-portal-v47.web.app/','N
 assert.match(html,/exam-portal-smss-95016\.web\.app/,'V46 browser entry must detect the old Hosting origin');
 assert.match(html,/smss-exam-portal-v47\.web\.app/,'V46 browser entry must target V47');
 assert.match(html,/location\.replace\(target\.href\)/,'V46 browser entry must navigate to V47');
-assert.match(html,/isNativePlatform\?\.\(\)!==true/,'Native V46 APK must stay on legacy origin for its signed update prompt');
+assert.match(html,/isNativePlatform\?\.\(\)===true/,'Legacy native APK must check its update manifest before redirecting');
+assert.match(html,/fetch\('\.\/android-update\.json',\{cache:'no-store'/,'Legacy native APK must use an uncached update manifest');
+assert.match(html,/manifest\?\.enabled!==true/,'Legacy native APK must open V47 until a signed update is published');
 const entry=await readFile('iemis-entry.js','utf8');
 const ledger=await readFile('iemis-ledger.js','utf8');
 const source=await readFile('sw.js','utf8');
