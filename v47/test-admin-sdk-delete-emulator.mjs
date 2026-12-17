@@ -155,6 +155,7 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
    // Staff departure removes only staff identity, membership and current duty.
    // Teacher-authored marks and attendance remain byte-for-byte unchanged.
    await r('members/'+teacherUid).create({schoolId,uid:teacherUid,role:'teacher',active:true});
+   await r('user_roles/'+teacherUid).create({schoolId,uid:teacherUid,roles:['class_teacher'],active:true});
    await r('staff/staff_api').create({schoolId,nameEnglish:'Former API Teacher',authUid:teacherUid});
    const apiDuty='teacher_assignments/'+[schoolId,teacherUid,'5','math'].join(':');
    await r(apiDuty).create({schoolId,uid:teacherUid,classId:'5',subjectId:'math',active:true});
@@ -164,7 +165,7 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
    await r('attendance/teacher_authored_api').create(authoredAttendance);
    const staffDone=await executeReviewed('staff','staff_api','DELETE STAFF '+schoolId+'/staff_api');
    assert.equal(staffDone.kind,'staff');
-   for(const path of ['staff/staff_api','members/'+teacherUid,apiDuty])assert.equal((await r(path).get()).exists,false);
+   for(const path of ['staff/staff_api','members/'+teacherUid,'user_roles/'+teacherUid,apiDuty])assert.equal((await r(path).get()).exists,false);
    assert.deepEqual((await r('marks/teacher_authored_api').get()).data(),authoredMark);
    assert.deepEqual((await r('attendance/teacher_authored_api').get()).data(),authoredAttendance);
    assert.equal((await db.doc(root).get()).data().academicWriteFrozen,false);
