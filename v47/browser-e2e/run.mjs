@@ -4719,7 +4719,7 @@ try{
      for(const id of current.ids.filter(id=>!beforeCreate.ids.includes(id)))await db.doc(base+'/students/'+id).delete();
      await manifest.set(beforeCreate);
     }
-    if(role==='school_admin'&&school.sid===schools[0].sid){
+    if(sid===schools[0].sid){
      const attendancePath='schools/'+school.sid+'/attendance/'+expectedDate+'_s1';
      assert.equal((await db.doc(attendancePath).get()).exists,false,'Daily Attendance Excel fixture collision');
      await db.doc(attendancePath).set({schoolId:school.sid,studentId:'s1',class:'1',date:expectedDate,present:false});
