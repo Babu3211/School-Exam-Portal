@@ -441,9 +441,16 @@ $('loadClassMarks').onclick=async()=>{
   }
   roster=selectSubjectDraftRoster(roster,elective);
   const draftDocId=completeClassDraftId({classId,subjectId,examId:term});
+  // The shared Main Mark Ledger is opt-in. Its Firestore Rules intentionally
+  // deny even a get() of a missing ledger document while the school has not
+  // enabled the reviewed-ledger feature. Read the school control first and
+  // only request that path for an enabled school; otherwise preserve the
+  // existing Admin Draft-only workflow without triggering permission-denied.
+  const schoolSnapshot=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId));await checkSelection();
+  const ledgerReadable=schoolSnapshot.exists()&&schoolSnapshot.data()?.sparkReviewedClassSavesEnabled===true;
   const [draftSnap,ledgerSnap]=await Promise.all([
    api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'class_mark_drafts',draftDocId)),
-   api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'spark_reviewed_class_saves',draftDocId))
+   ledgerReadable?api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'spark_reviewed_class_saves',draftDocId)):Promise.resolve(null)
   ]);
   const priorDraft=draftSnap.exists()?draftSnap.data():null;
   // Teacher Save is the shared Main Mark Ledger. If Admin has no newer
@@ -454,7 +461,7 @@ $('loadClassMarks').onclick=async()=>{
   const restoredDraft=priorDraft?verifyStoredCompleteClassDraft({
    schoolId:selectedSchoolId,classId,subjectId,examId:term,settings,
    expectedStudentIds:roster.studentIds,stored:priorDraft
-  }):ledgerSnap.exists()?verifyReviewedClassSnapshot({
+  }):ledgerSnap?.exists()?verifyReviewedClassSnapshot({
    schoolId:selectedSchoolId,classId,subjectId,examId:term,
    manifest:{schoolId:selectedSchoolId,classId,version:roster.version,ids:roster.studentIds},
    settings:{...settings,id:draftDocId},saved:ledgerSnap.data()
@@ -470,10 +477,9 @@ $('loadClassMarks').onclick=async()=>{
   const header=$('classMarkHeader');header.replaceChildren();for(const label of ['Student','Absent',...settings.components.map(entryComponentLabel)]){const th=document.createElement('th');th.textContent=label;header.append(th)}
   classMarkRoster=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id));
   const restoredById=new Map(restoredDraft?.entries.map(entry=>[entry.studentId,entry])??[]);
-  const schoolSnapshot=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId));await checkSelection();
   const loadedContext=subjectDraftLoadedContext(roster,settings);
   const internalSaveEnabled=schoolSnapshot.exists()&&canFinalizeAdminSubject({school:schoolSnapshot.data(),actor,classId,examId:term,loadedContext});
-  classMarkContext={classId,term,subjectId,loadedContext,internalSaveEnabled,restoredFromMainLedger:!priorDraft&&!!restoredDraft&&ledgerSnap.exists()};
+  classMarkContext={classId,term,subjectId,loadedContext,internalSaveEnabled,restoredFromMainLedger:!priorDraft&&!!restoredDraft&&!!ledgerSnap?.exists()};
   if(internalSaveEnabled)setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject (school internal)');
   const body=$('classMarkRows'),fragment=document.createDocumentFragment();
   for(const student of classMarkRoster){
