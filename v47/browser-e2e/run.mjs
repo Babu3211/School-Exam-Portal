@@ -911,7 +911,8 @@ try{
    ledger=(await teacherLedger.get()).data();
    assert.equal(ledger.saveRevision,2);assert.equal(ledger.draft.entries[0].values.got,19);
    assert.deepEqual(errors,[]);
-   const adminSession=await newSession();
+  }finally{await teacherSession.context.close()}
+  const adminSession=await newSession();
   try{
    const {page,errors}=adminSession;
    await page.goto(origin+'/teacher-draft-review.html?schoolId='+sid);
