@@ -17,6 +17,8 @@ jobs:
           node-version: '22'
       - name: Install test dependencies
         run: npm install
+      - name: Build V47 static Hosting bundle for readiness verification
+        run: node v47/build-hosting.mjs
       - name: Validate JavaScript, IEMIS, PWA and V45 UI
         run: |
           node scripts/check-inline-js.mjs
