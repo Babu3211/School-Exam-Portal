@@ -4,7 +4,7 @@ import {request as httpRequest} from "node:http";
 import {createV47ApiServer} from "../src/v47/node-api-server.mjs";
 const docs=new Map(Object.entries({
  "schools/300160001":{id:"300160001",active:true,status:"active",academicWriteFrozen:false},
- "schools/300160001/members/user1":{uid:"user1",schoolId:"300160001",active:true,role:"school_admin"}
+ "schools/300160001/members/user1":{uid:"user1",schoolId:"300160001",active:true,roles:["school_admin"]}
 }));
 let counter=0;
 const firestore={
