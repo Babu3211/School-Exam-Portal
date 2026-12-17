@@ -3959,7 +3959,7 @@ try{
    await db.doc(reviewPath).delete();await db.doc(adminPath).delete();
    const rev=await newSession();
    try{
-    const page=rev.page;page.on('console',msg=>{if(msg.type()==='error')console.log('NEB Admin review browser console:',msg.text().slice(0,1800))});page.on('pageerror',error=>console.log('NEB Admin review browser error:',error.message));await page.goto(origin+'/teacher-draft-review.html?schoolId='+sid);
+    const page=rev.page;page.on('console',msg=>console.log('NEB Admin review browser '+msg.type()+':',msg.text().slice(0,1800)));page.on('pageerror',error=>console.log('NEB Admin review browser error:',error.message));await page.goto(origin+'/teacher-draft-review.html?schoolId='+sid);
     await wait(page,()=>!document.getElementById('login').disabled);
     await page.locator('#email').fill(email('alpha-admin'));await page.locator('#password').fill(password);await page.locator('#login').click();await wait(page,()=>!document.getElementById('reviewArea').hidden||document.getElementById('loginStatus').textContent.includes('प्रमाणीकरण असफल'));assert.equal(await page.locator('#reviewArea').isVisible(),true,'NEB Admin review login failed: '+await page.locator('#loginStatus').textContent());
     await page.locator('#classId').selectOption(klass);await page.locator('#loadReviewAssignments').click();await wait(page,()=>!document.getElementById('reviewAssignment').disabled);
