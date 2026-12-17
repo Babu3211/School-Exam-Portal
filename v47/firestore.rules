@@ -221,6 +221,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
 
       function academicWritesOpen(sid) {
         return get(schoolPath(sid)).data.get('academicWriteFrozen', false) == false;
+      }
       allow get: if canRead(sid);
       allow list: if superAdmin();
       allow create: if superAdmin() && validSchool(sid);
