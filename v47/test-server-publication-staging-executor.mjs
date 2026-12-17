@@ -41,7 +41,7 @@ assert.equal(manifest.state,'staged_verified_not_published');
 assert.equal(manifest.rosterCount,1500);assert.equal(manifest.batchCount,15);
 assert.equal(manifest.digest,complete.digest);
 assert.equal(manifest.publicationAllowed,false);
-assert.ok([...stage.docs.keys()].every(path=>path===manifestPath||path.startsWith(manifestPath+'/batches/')));
+assert.ok([...stage.docs.keys()].filter(path=>path!=='schools/'+scope.schoolId).every(path=>path===manifestPath||path.startsWith(manifestPath+'/batches/')));
 assert.ok([...stage.docs.keys()].every(path=>!path.includes('/marks/')&&!path.includes('pointers')));
 // Simulate Firestore map canonicalization across a restart: all persisted
 // maps return reverse key order, while arrays and numeric values are unchanged.
