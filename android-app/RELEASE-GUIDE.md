@@ -1,6 +1,6 @@
 # SMSS Exam Portal Android: public release checklist
 
-The Android app loads the existing production portal at https://exam-portal-smss-95016.web.app/. The existing web app and Firebase data are not changed by the Android build.
+The Android app loads the V47 production portal at https://smss-exam-portal-v47.web.app/. The V46 browser entry redirects to V47; an already-installed native V46 APK remains on its legacy origin until the signed mandatory update is published. The existing web app and Firebase data are not changed by the Android build.
 
 ## Already verified
 - Debug Android APK build succeeded: https://github.com/Babu3211/School-Exam-Portal/actions/runs/42748323974
@@ -42,4 +42,4 @@ Public downloads will appear at https://github.com/Babu3211/School-Exam-Portal/r
 5. Verify logout, relaunch, network failure behavior and return to online state.
 6. Check the same tests on at least two Android devices and record outcomes.
 
-**Do not distribute publicly until the signing workflow succeeds and these tests pass.** The earlier `app-debug.apk` is for testing only. The app needs internet access to reach the live portal.
+**Do not distribute publicly until the signing workflow succeeds and these tests pass.** The old V46 APK update manifest must remain disabled until the signed V47 APK has been published and its exact release URL and versionCode are verified. Then enable the mandatory update with a versionCode higher than the installed legacy APK. The earlier `app-debug.apk` is for testing only. The app needs internet access to reach the live portal.
