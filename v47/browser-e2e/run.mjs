@@ -4016,7 +4016,7 @@ try{
    assert.equal((await db.collection(base+'/marks').get()).size,oldMarks);assert.equal((await db.collection(base+'/official_marks_pointers').get()).size,oldOfficial);
    assert.deepEqual(t.errors,[]);assert.deepEqual(ad.errors,[]);
    console.log('PASS actual NEB subject-specific Admin and Teacher private Save/reload, immutable review, stale assignment refusal and official data unchanged');
-  }finally{await t.context.close();await ad.context.close();await registry.set(original);for(const p of [...extras,...fixture.keys(),singleId,base+'/class_mark_draft_reviews/'+singleId+'/revisions/r1',base+'/class_mark_draft_reviews/'+singleId+'/revisions/r2',base+'/official_marks_pointers/'+sha(JSON.stringify(['11','math11','final']))].reverse())await db.doc(p).delete();}
+  }finally{await t.context.close();await ad.context.close();await registry.set(original);for(const p of [...extras,...fixture.keys(),base+'/class_mark_drafts/'+singleId,base+'/spark_reviewed_class_saves/'+singleId,base+'/class_mark_draft_reviews/'+singleId+'/revisions/r1',base+'/class_mark_draft_reviews/'+singleId+'/revisions/r2',base+'/official_marks_pointers/'+sha(JSON.stringify(['11','math11','final']))].reverse())await db.doc(p).delete();}
  }
  // Direct Admin Save must create the school-internal ledger, not merely
  // a private draft. Exercise the enabled gate with a disposable synthetic school.
@@ -4091,6 +4091,8 @@ try{
    await page.locator('#inspectClassMarks').click();await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
    const singleFirst=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal ledgers/),true,resolve));
    await page.locator('#saveClassDraft').click();assert.equal(await singleFirst,'Saved successfully.');
+   const singleStored1=(await singleDraft.get()).data();
+   assert.equal(singleStored1.revision,1);
    await page.locator('#classMarkRows input[data-field="got"]').fill('13');
    await page.locator('#inspectClassMarks').click();await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
    const singleSecond=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal ledgers/),true,resolve));
@@ -4098,7 +4100,7 @@ try{
    const singleStored2=(await singleDraft.get()).data(),singleLedger2=(await singleSaved.get()).data();
    assert.equal(singleStored2.revision,2);assert.equal(singleLedger2.saveRevision,2);assert.deepEqual(singleLedger2.draft,singleStored2);
    assert.equal(singleLedger2.draft.entries[0].values.got,13);
-   assert.deepEqual((await singleReviews[0].get()).data().draft,(await singleDraft.get()).data());
+   assert.deepEqual((await singleReviews[0].get()).data().draft,singleStored1);
    assert.deepEqual((await singleReviews[1].get()).data().draft,singleStored2);
    assert.equal((await singleOfficial.get()).exists,false);assert.equal((await db.collection(base+'/marks').get()).size,0);
    assert.deepEqual(errors,[]);
