@@ -10,7 +10,7 @@ import {completeClassDraftId} from '../../v47/complete-class-draft-document.mjs'
 const reject=()=>{throw Error('Unreviewed dependency; no mutation batch generated')};
 const sharedKeys=['students','subjects','subjectIds','draft','names'];
 const done=(scope,mutations)=>{
- if(mutations.length>400)throw Error('Atomic mutation batch exceeds safe bound');
+ if(mutations.length>10000)throw Error('Delete mutation set exceeds verified inventory bound');
  return {...scope,mutations,inventoryComplete:false,writeAuthorized:false,permanentDeletion:true};
 };
 export function buildSubjectCascadeMutations({schoolId,subjectId,classId,records,confirmation}){
