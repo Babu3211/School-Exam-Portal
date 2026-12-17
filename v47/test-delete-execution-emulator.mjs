@@ -32,6 +32,8 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
   await put('marks/ram_math',{classId:'5',subjectId:'math',studentId:'ram',examId:'1st',obtainedMarks:18});
   await put('subject_assignments/ram:math',{studentId:'ram',subjectId:'math',class:'5',active:true});
   await put('attendance/2083-01-01_ram',{class:'5',studentId:'ram',date:'2083-01-01',present:true});
+  await put('subject_assignments/sita:math',{studentId:'sita',subjectId:'math',class:'5',active:true});
+  await put('subject_attendance/5/subjects/math/days/2083-01-02/students/sita',{classId:'5',subjectId:'math',studentId:'sita',date:'2083-01-02',status:'present',remark:'',revision:1,updatedBy:actorUid});
   await put('subject_attendance/5/subjects/math/days/2083-01-01/students/ram',{classId:'5',subjectId:'math',studentId:'ram',date:'2083-01-01',status:'present',remark:'',revision:1,updatedBy:actorUid});
   await put('subjects/math',{class:'5',name:'Mathematics',active:true});
   await put('subjects/nepali',{class:'5',name:'Nepali',active:true});
@@ -44,6 +46,7 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
   await put('marks/sita_nepali',preserve);
   await put('staff/staff1',{nameEnglish:'Former Teacher',authUid:teacherUid});
   await put('user_roles/'+teacherUid,{uid:teacherUid,roles:['subject_teacher'],active:true});
+  await put('teacher_assignments/'+[schoolId,teacherUid,'5','math'].join(':'),{uid:teacherUid,classId:'5',subjectId:'math',active:true});
   await put('teacher_assignments/'+[schoolId,teacherUid,'5','nepali'].join(':'),{uid:teacherUid,classId:'5',subjectId:'nepali',active:true});
 
   server.listen(0,'127.0.0.1');await once(server,'listening');
@@ -78,6 +81,9 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
   for(const term of ['1st','2nd','final'])assert.equal((await doc('mark_settings/5_math_'+term).get()).exists,false,'Every Term setting for the subject must be deleted');
   assert.equal((await doc('marks/sita_math').get()).exists,false);
   assert.equal((await doc('component_marks/sita_math_written').get()).exists,false);
+  assert.equal((await doc('subject_assignments/sita:math').get()).exists,false);
+  assert.equal((await doc('subject_attendance/5/subjects/math/days/2083-01-02/students/sita').get()).exists,false);
+  assert.equal((await doc('teacher_assignments/'+[schoolId,teacherUid,'5','math'].join(':')).get()).exists,false);
   assert.equal((await doc('subjects/nepali').get()).exists,true);
 
   const before=(await doc('marks/sita_nepali').get()).data();
