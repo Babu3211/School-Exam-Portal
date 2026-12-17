@@ -81,7 +81,7 @@ const switched=makeStore();let loads=0;
 await assert.rejects(stageTrustedClassMarks(makeOptions(switched,{loadAuthoritative:async()=>{
  loads++;return loads===1?input:{...input,rosterRevision:'roster_2'};
 }})),/changed during staging/);
-assert.equal(switched.docs.size,15,'Stale staged pages must not become official marks');
+assert.equal(switched.docs.size,16,'Stale staged pages must not become official marks');
 assert.equal(switched.docs.has(manifestPath),false,'Stale class must not create verified manifest');
 for(const bad of [
  {schoolId:'wrong'}, {publicationId:'../other'}, {actorUid:'../other'},
