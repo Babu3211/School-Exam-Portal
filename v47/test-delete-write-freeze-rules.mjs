@@ -18,5 +18,9 @@ assert.deepEqual(ungated,[],'Every school-scoped academic write must honor the D
 assert.equal(gated,34,'All 34 candidate V47 academic write rules must honor the freeze');
 assert.ok(rules.includes("return get(schoolPath(sid)).data.get('academicWriteFrozen', false) == false;"));
 const canonical=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
-assert.ok(!canonical.includes('academicWritesOpen(sid)'),'The active canonical Rules must remain unchanged until separate owner-approved activation');
-console.log('PASS candidate V47 Delete freeze Rules: all 34 candidate academic writes are gated; active canonical Rules remain unchanged');
+assert.ok(canonical.includes('academicWritesOpen(sid)'),'Canonical V47 Rules must enforce the temporary Delete write freeze');
+assert.ok(canonical.includes(marker),'Canonical V47 Rules must use the same school-scoped freeze predicate');
+for(const match of canonical.slice(canonical.indexOf(marker)+marker.length).matchAll(/allow\\s+(?:create|update|delete|write)(?:\\s*,\\s*(?:create|update|delete|write))*\\s*:\\s*if\\s+([\\s\\S]*?);/g)){
+ const expr=match[1].trim();if(expr==='false'||expr===\"superAdmin() && validSchool(sid)\")continue;assert.ok(expr.endsWith('&& academicWritesOpen(sid)'), 'Every canonical academic write must honor Delete freeze: '+expr);
+}
+console.log('PASS canonical V47 Delete freeze Rules: all 34 academic writes are gated; finance rules remain independent');
