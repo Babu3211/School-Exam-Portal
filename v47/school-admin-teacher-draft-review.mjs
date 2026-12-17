@@ -164,7 +164,16 @@ export async function loadSchoolAdminTeacherDraftReview({
    throw Error('Main Ledger revision or marks changed during Review');
  }else if(!latestDraft||latestDraft.revision!==selectedStored.revision||
   !sameTeacherDraftEntries(latestDraft.entries,selectedStored.entries))
-  throw Error('Teacher Draft revision or marks changed during Review');
+  {
+   console.error('[V47 Admin review snapshot mismatch]',JSON.stringify({
+    latestRevision:latestDraft?.revision??null,selectedRevision:selectedStored.revision,
+    latestEntriesArray:Array.isArray(latestDraft?.entries),selectedEntriesArray:Array.isArray(selectedStored.entries),
+    latestEntryCount:Array.isArray(latestDraft?.entries)?latestDraft.entries.length:Object.keys(latestDraft?.entries??{}).length,
+    selectedEntryCount:Array.isArray(selectedStored.entries)?selectedStored.entries.length:Object.keys(selectedStored.entries??{}).length,
+    sameEntries:!!latestDraft&&sameTeacherDraftEntries(latestDraft.entries,selectedStored.entries)
+   }));
+   throw Error('Teacher Draft revision or marks changed during Review');
+  }
  await verifyDuty();diagnostic('final teacher duty verified');
  check();
  let electiveCopyContext=null;
