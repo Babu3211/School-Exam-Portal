@@ -16,14 +16,14 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
  const {initializeApp,deleteApp}=require('firebase-admin/app');
  const {getFirestore}=require('firebase-admin/firestore');
  const app=initializeApp({projectId},'delete-execution-emulator'),db=getFirestore(app);
- const root='schools/'+schoolId,key=randomBytes(32).toString('hex');
+ const root='schools/'+schoolId,schoolRef=db.doc(root),key=randomBytes(32).toString('hex');
  const auth={verifyIdToken:async(token,revoked)=>{assert.equal(revoked,true);if(token!=='fixture-delete-token')throw Error('Invalid fixture token');return {uid:actorUid}}};
  const handler=createV47NodeDeleteExecuteHandler({auth,firestore:db,deleteExecutionEnabled:true,backupKey:key});
  const server=createServer((req,res)=>void handler(req,res));
  const doc=path=>db.doc(root+'/'+path);
  const put=async(path,data)=>doc(path).set({schoolId,...data});
  try{
-  await doc('').set({id:schoolId,active:true,academicWriteFrozen:false});
+  await schoolRef.set({id:schoolId,active:true,academicWriteFrozen:false});
   await put('members/'+actorUid,{uid:actorUid,role:'school_admin',active:true});
   await put('members/'+teacherUid,{uid:teacherUid,role:'teacher',active:true});
   await put('students/ram',{name:'Ram',class:'5',active:true});
@@ -52,7 +52,7 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
    assert.equal(response.status,200,JSON.stringify(result));
    assert.equal(result.committed,true);assert.equal(result.verified,true);
    assert.ok((await db.collection('_v47_delete_backups').doc(result.backupId).get()).exists,'Encrypted pre-delete backup must be persisted');
-   const school=(await doc('').get()).data();
+   const school=(await schoolRef.get()).data();
    assert.equal(school.academicWriteFrozen,false,'Successful Delete must release school lock');
    assert.equal(school.deleteOperationLock,null);
    return result;
