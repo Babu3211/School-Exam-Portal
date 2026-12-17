@@ -35,7 +35,7 @@ try{
  stage='read back first Teacher save';
  const ledger=p(teacherDb,'spark_reviewed_class_saves',id);
  let stored=(await api.getDocFromServer(ledger)).data();
- assert.equal(stored.draft.format,'smss-v47-teacher-class-draft-v1');assert.equal(stored.draft.entries.a.values.th,30);
+ assert.equal(stored.draft.format,'smss-v47-teacher-main-ledger-draft-v2');assert.equal(stored.draft.entries.a.values.th,30);
  stage='forged or incomplete roster IDs are rejected by Firestore Rules';
  const forged={...stored,saveRevision:2,savedAt:api.serverTimestamp(),draft:{...stored.draft,revision:2,updatedAt:api.serverTimestamp(),entries:{...stored.draft.entries,intruder:stored.draft.entries.a}}};
  delete forged.draft.entries.a;
