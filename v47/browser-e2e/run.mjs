@@ -4016,7 +4016,7 @@ try{
    assert.equal((await db.collection(base+'/marks').get()).size,oldMarks);assert.equal((await db.collection(base+'/official_marks_pointers').get()).size,oldOfficial);
    assert.deepEqual(t.errors,[]);assert.deepEqual(ad.errors,[]);
    console.log('PASS actual NEB subject-specific Admin and Teacher private Save/reload, immutable review, stale assignment refusal and official data unchanged');
-  }finally{await t.context.close();await ad.context.close();await registry.set(original);for(const p of [...extras,...fixture.keys(),base+'/class_mark_drafts/'+singleId,base+'/spark_reviewed_class_saves/'+singleId,base+'/class_mark_draft_reviews/'+singleId+'/revisions/r1',base+'/class_mark_draft_reviews/'+singleId+'/revisions/r2',base+'/official_marks_pointers/'+sha(JSON.stringify(['11','math11','final']))].reverse())await db.doc(p).delete();}
+  }finally{await t.context.close();await ad.context.close();await registry.set(original);for(const p of [...extras,...fixture.keys()].reverse())await db.doc(p).delete();}
  }
  // Direct Admin Save must create the school-internal ledger, not merely
  // a private draft. Exercise the enabled gate with a disposable synthetic school.
