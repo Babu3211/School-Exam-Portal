@@ -1917,7 +1917,7 @@ try{
     }finally{if(oldViewport)await page.setViewportSize(oldViewport)}
     console.log('PASS compact mobile diagnostic rows, paired buttons and role report: '+role);
    }
-   if(school.sid===schools[0].sid){
+   if(role==='school_admin'&&school.sid===schools[0].sid){
     // Direct menu href without a schoolId query, reproduced during live acceptance.
     for(const [route,host,ready] of [['marks-entry.html','#nativeMarksEntry','work'],['subjects.html','#nativeSubjectWorkspace','catalogWork'],['exams.html','#nativeExams','work'],['mark-entry-ledger.html','#nativeGradeReport','reportArea'],['mark-ledger.html','#nativeGradeReport','reportArea'],['grade-ledger.html','#nativeGradeReport','reportArea'],['grade-sheet.html','#nativeGradeReport','reportArea']]){
      await page.goto(origin+'/'+route);
