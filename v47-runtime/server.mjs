@@ -16,8 +16,8 @@ const staticHandler=process.env.V47_SERVE_BUILT_UI==="true"?await createV47Stati
 // Destructive Delete is disabled by default. Enabling it requires a frozen school,
 // exact reviewed fingerprint, encrypted backup key and trusted loopback runtime.
 const deleteReviewEnabled=process.env.V47_DELETE_REVIEW_ENABLED==='true';
-const deleteExecutionEnabled=process.env.V47_DELETE_EXECUTION_ENABLED==='true'&&process.env.V47_DELETE_RULES_FREEZE_VERIFIED==='true';
 const deleteBackupKey=process.env.V47_DELETE_BACKUP_KEY;
+const deleteExecutionEnabled=process.env.V47_DELETE_EXECUTION_ENABLED==='true'&&process.env.V47_DELETE_RULES_FREEZE_VERIFIED==='true'&&typeof deleteBackupKey==='string'&&/^[a-f0-9]{64}$/i.test(deleteBackupKey);
 const departedWorkEnabled=process.env.V47_DEPARTED_WORK_READ_ENABLED==='true';
 const server=createV47ApiServer({auth:getAuth(app),firestore:getFirestore(app),staticHandler,deleteReviewEnabled,deleteExecutionEnabled,deleteBackupKey,departedWorkEnabled});
 const host=process.env.HOST ?? "127.0.0.1";
