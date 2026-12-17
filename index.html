@@ -7,11 +7,17 @@
 (function(){
  const legacyHost='exam-portal-smss-95016.web.app';
  const v47='https://smss-exam-portal-v47.web.app/';
- // Native V46 APKs remain on the legacy origin long enough to receive the
- // signed mandatory update notice. Browser/PWA users move directly to V47.
- if(location.hostname===legacyHost&&window.Capacitor?.isNativePlatform?.()!==true){
-  const target=new URL(v47);target.search=location.search;target.hash=location.hash;
-  location.replace(target.href);
+ // Browser/PWA users move directly to V47. A native V46 APK first checks
+ // the uncached update manifest: if a signed update is published, its modal
+ // stays on the legacy origin; until then, the existing APK still opens V47.
+ const moveToV47=()=>{const target=new URL(v47);target.search=location.search;target.hash=location.hash;location.replace(target.href);};
+ if(location.hostname===legacyHost){
+  if(window.Capacitor?.isNativePlatform?.()===true){
+   fetch('./android-update.json',{cache:'no-store',credentials:'same-origin',redirect:'error'})
+    .then(response=>response.ok?response.json():null)
+    .then(manifest=>{if(manifest?.enabled!==true)moveToV47();})
+    .catch(()=>{}); // Offline legacy shell remains available.
+  }else moveToV47();
  }
 })();
 </script>
