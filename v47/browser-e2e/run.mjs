@@ -1582,7 +1582,7 @@ try{
     await module.locator('#teacherAllSubjects').click();
     await module.locator('#v46GridLoad:enabled').click();
     const teacherGridInput=module.locator('#v46GridBody input[data-grid-key="count"]').first();
-    await page.waitForFunction(()=>{const input=document.querySelector('#nativeTeacherAssignedClass #v46GridBody input[data-grid-key="count"]');const status=document.querySelector('#nativeTeacherAssignedClass #v46GridStatus');return !!input&&!!(input.offsetWidth||input.offsetHeight||input.getClientRects().length)||!!status?.textContent?.startsWith('अङ्क खोल्न सकिएन:')});
+    await Promise.race([teacherGridInput.waitFor({state:'visible'}),module.locator('#v46GridStatus').filter({hasText:'अङ्क खोल्न सकिएन:'}).waitFor({state:'visible'})]);
     if(!(await teacherGridInput.isVisible()))throw new Error('Teacher V46 grid load failed: '+await module.locator('#v46GridStatus').textContent());
     assert.ok((await module.locator('#v46GridBody thead').textContent()).includes('Full Marks'));
     assert.ok((await module.locator('#v46GridBody thead').textContent()).includes('No. of Learning Achievement'));
