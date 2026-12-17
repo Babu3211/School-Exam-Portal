@@ -1,5 +1,6 @@
 // Trusted, school-scoped Admin SDK Delete executor.
-// Enabled only by the isolated Node runtime; never callable from Firebase client SDK.
+// Temporary school write freeze, exact review fingerprint, encrypted backup,
+// compare-and-swap transaction and read-back verification are mandatory.
 import {createHash,createCipheriv,randomBytes,randomUUID} from 'node:crypto';
 import {readDeleteInventory} from './delete-inventory-reader.mjs';
 import {buildStudentCascadeMutations} from './student-cascade-mutations.mjs';
@@ -39,38 +40,59 @@ export function createV47NodeDeleteExecuteHandler({auth,firestore,deleteExecutio
    if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).sort().join(',')!=='confirmation,kind,reviewFingerprint,schoolId,targetId'||!kinds.has(body.kind)||!safe(body.targetId)||typeof body.schoolId!=='string'||!/^[0-9]{5,20}$/.test(body.schoolId)||typeof body.reviewFingerprint!=='string'||!/^[a-f0-9]{64}$/.test(body.reviewFingerprint)||body.confirmation!==confirmation(body.kind,body.schoolId,body.targetId))throw Error('Invalid Delete request');
   }catch{return send(res,400,{error:'Invalid Delete request'});}
   running=true;
+  let locked=false,committed=false,verified=false,lockId=null,schoolRef=null,schoolId=body.schoolId,priorFrozen=false;
+  const unlock=async()=>{
+   if(!locked||committed)return;
+   await firestore.runTransaction(async tx=>{
+    const current=await tx.get(schoolRef),data=current.data();
+    if(current.exists&&data?.deleteOperationLock?.id===lockId&&data?.academicWriteFrozen===true)
+     tx.update(schoolRef,{academicWriteFrozen:priorFrozen,deleteOperationLock:null});
+   });
+   locked=false;
+  };
   try{
-   const inv=await readDeleteInventory({auth,firestore,schoolId:body.schoolId,idToken:token,maxDocuments:400});
-   if(inv.blockers.length||inv.records.length>400||inv.documentVisits>400)throw Error('Incomplete or oversized school inventory');
-   const root='schools/'+body.schoolId,schoolRef=firestore.doc(root);
-   const school=await schoolRef.get(),schoolData=school.data();
-   if(!school.exists||schoolData?.id!==body.schoolId||schoolData.active!==true||schoolData.academicWriteFrozen!==true)throw Error('School must be active and academically write-frozen');
+   const root='schools/'+schoolId;schoolRef=firestore.doc(root);
+   const initial=await readDeleteInventory({auth,firestore,schoolId,idToken:token,maxDocuments:400});
+   if(initial.blockers.length||initial.records.length>400||initial.documentVisits>400)throw Error('Incomplete or oversized school inventory');
+   const initialSchool=await schoolRef.get(),initialData=initialSchool.data();
+   if(!initialSchool.exists||initialData?.id!==schoolId||initialData.active!==true||initialData.academicWriteFrozen===true||initialData.deleteOperationLock?.id)throw Error('School unavailable or already locked');
    const targetPath=root+'/'+collection[body.kind]+'/'+body.targetId;
-   const target=inv.records.find(r=>r.path===targetPath)?.data;
+   const target=initial.records.find(r=>r.path===targetPath)?.data;
    if(!target)throw Error('Verified target not found');
    const classId=target.class??target.classId;
-   const args={schoolId:body.schoolId,records:inv.records,actorUid:inv.actorUid,confirmation:body.confirmation};
+   const expectedReview=createHash('sha256').update(JSON.stringify([initial.inventoryFingerprint,body.kind,body.targetId,['student','subject'].includes(body.kind)?classId:null])).digest('hex');
+   if(expectedReview!==body.reviewFingerprint)throw Error('School data changed; review Delete again');
+   const lockMember=firestore.doc(root+'/members/'+initial.actorUid);
+   lockId=randomUUID();priorFrozen=initialData.academicWriteFrozen===true;
+   await firestore.runTransaction(async tx=>{
+    const [school,member]=await Promise.all([tx.get(schoolRef),tx.get(lockMember)]);
+    const m=member.data();
+    if(!school.exists||school.data()?.id!==schoolId||school.data()?.active!==true||school.data()?.academicWriteFrozen===true||school.data()?.deleteOperationLock?.id||stamp(school)!==initial.schoolVersion||!member.exists||m?.schoolId!==schoolId||m.uid!==initial.actorUid||m.role!=='school_admin'||m.active!==true||stamp(member)!==initial.memberVersion)throw Error('School or Admin changed before Delete lock');
+    tx.update(schoolRef,{academicWriteFrozen:true,deleteOperationLock:{id:lockId,actorUid:initial.actorUid,kind:body.kind,targetId:body.targetId,startedAt:new Date().toISOString()}});
+   });
+   locked=true;
+   const inv=await readDeleteInventory({auth,firestore,schoolId,idToken:token,maxDocuments:400});
+   if(inv.blockers.length||inv.records.length>400||inv.documentVisits>400||inv.inventoryFingerprint!==initial.inventoryFingerprint)throw Error('School records changed while acquiring Delete lock');
+   const targetRecord=inv.records.find(r=>r.path===targetPath)?.data;
+   const args={schoolId,records:inv.records,actorUid:inv.actorUid,confirmation:body.confirmation};
    let candidate;
    if(body.kind==='student')candidate=buildStudentCascadeMutations({...args,studentId:body.targetId,classId});
    else if(body.kind==='subject')candidate=buildSubjectCascadeMutations({...args,subjectId:body.targetId,classId});
    else if(body.kind==='staff')candidate=buildStaffDepartureMutations({...args,staffId:body.targetId});
    else candidate=buildMemberCascadeMutations({...args,uid:body.targetId});
-   if(!Array.isArray(candidate.mutations)||candidate.mutations.length<1||candidate.mutations.length>400)throw Error('Delete mutation set outside safe bound');
-   const expectedReview=createHash('sha256').update(JSON.stringify([inv.inventoryFingerprint,body.kind,body.targetId,['student','subject'].includes(body.kind)?classId:null])).digest('hex');
-   if(expectedReview!==body.reviewFingerprint)throw Error('School data changed; review Delete again');
+   if(!targetRecord||!Array.isArray(candidate.mutations)||candidate.mutations.length<1||candidate.mutations.length>400)throw Error('Delete mutation set outside safe bound');
    const backup=encryptBackup(inv.records,backupKey),backupId=randomUUID();
-   await firestore.collection('_v47_delete_backups').doc(backupId).create({...backup,schoolId:body.schoolId,kind:body.kind,targetId:body.targetId,actorUid:inv.actorUid,reviewFingerprint:body.reviewFingerprint});
-   const versions=new Map(inv.recordVersions);
-   const mutationByPath=new Map();
+   await firestore.collection('_v47_delete_backups').doc(backupId).create({...backup,schoolId,kind:body.kind,targetId:body.targetId,actorUid:inv.actorUid,reviewFingerprint:body.reviewFingerprint});
+   const versions=new Map(inv.recordVersions),allowed=new Set(inv.records.map(r=>r.path)),seen=new Set();
    for(const m of candidate.mutations){
-    if(!m||!['delete','replace'].includes(m.operation)||!inv.records.some(r=>r.path===m.path)||mutationByPath.has(m.path)||m.operation==='replace'&&m.data?.schoolId!==body.schoolId)throw Error('Invalid mutation scope');
-    mutationByPath.set(m.path,m);
+    if(!m||!['delete','replace'].includes(m.operation)||!allowed.has(m.path)||seen.has(m.path)||m.operation==='replace'&&m.data?.schoolId!==schoolId)throw Error('Invalid mutation scope');
+    seen.add(m.path);
    }
    const refs=inv.records.map(r=>firestore.doc(r.path));
    await firestore.runTransaction(async tx=>{
-    const [schoolNow,memberNow]=await Promise.all([tx.get(schoolRef),tx.get(firestore.doc(root+'/members/'+inv.actorUid))]);
-    const sm=memberNow.data();
-    if(!schoolNow.exists||schoolNow.data()?.academicWriteFrozen!==true||stamp(schoolNow)!==inv.schoolVersion||!memberNow.exists||sm?.schoolId!==body.schoolId||sm.uid!==inv.actorUid||sm.role!=='school_admin'||sm.active!==true||stamp(memberNow)!==inv.memberVersion)throw Error('School lock or Admin membership changed');
+    const [schoolNow,memberNow]=await Promise.all([tx.get(schoolRef),tx.get(lockMember)]);
+    const sm=memberNow.data(),sd=schoolNow.data();
+    if(!schoolNow.exists||sd?.academicWriteFrozen!==true||sd?.deleteOperationLock?.id!==lockId||stamp(schoolNow)!==inv.schoolVersion||!memberNow.exists||sm?.schoolId!==schoolId||sm.uid!==inv.actorUid||sm.role!=='school_admin'||sm.active!==true||stamp(memberNow)!==inv.memberVersion)throw Error('Delete lock or Admin membership changed');
     const snapshots=await tx.getAll(...refs);
     if(snapshots.length!==inv.records.length)throw Error('Incomplete transaction inventory');
     for(let i=0;i<snapshots.length;i++){
@@ -79,11 +101,20 @@ export function createV47NodeDeleteExecuteHandler({auth,firestore,deleteExecutio
     }
     for(const m of candidate.mutations){const ref=firestore.doc(m.path);if(m.operation==='delete')tx.delete(ref);else tx.set(ref,m.data)}
    });
+   committed=true;
    const checks=await Promise.all(candidate.mutations.map(async m=>({m,s:await firestore.doc(m.path).get()})));
-   const verified=checks.every(({m,s})=>m.operation==='delete'?!s.exists:s.exists&&sameFirestoreRecord(s.data(),m.data));
-   if(!verified)return send(res,500,{committed:true,verified:false,backupId,error:'Delete committed but read-back verification needs review'});
-   return send(res,200,{format:'smss-v47-delete-execution-v1',committed:true,verified:true,schoolId:body.schoolId,kind:body.kind,targetId:body.targetId,deleted:candidate.mutations.filter(m=>m.operation==='delete').length,updated:candidate.mutations.filter(m=>m.operation==='replace').length,backupId});
-  }catch{return send(res,409,{error:'Delete not completed; review inventory, permissions and school lock, then retry'});}
-  finally{running=false}
+   verified=checks.every(({m,s})=>m.operation==='delete'?!s.exists:s.exists&&sameFirestoreRecord(s.data(),m.data));
+   if(!verified)return send(res,500,{committed:true,verified:false,backupId,error:'Delete committed; school remains write-frozen for Admin review'});
+   await firestore.runTransaction(async tx=>{
+    const school=await tx.get(schoolRef),data=school.data();
+    if(!school.exists||data?.deleteOperationLock?.id!==lockId||data?.academicWriteFrozen!==true)throw Error('Delete completed; lock ownership changed');
+    tx.update(schoolRef,{academicWriteFrozen:priorFrozen,deleteOperationLock:null});
+   });
+   locked=false;
+   return send(res,200,{format:'smss-v47-delete-execution-v1',committed:true,verified:true,schoolId,kind:body.kind,targetId:body.targetId,deleted:candidate.mutations.filter(m=>m.operation==='delete').length,updated:candidate.mutations.filter(m=>m.operation==='replace').length,backupId});
+  }catch{
+   if(!committed){try{await unlock()}catch{/* Leave a failed-release lock in place rather than risk concurrent writes. */}}
+   return send(res,committed?500:409,{committed,verified,schoolId,kind:body.kind,targetId:body.targetId,error:committed?'Delete committed but final verification or lock release needs Admin review':'Delete not completed; review inventory and retry'});
+  }finally{running=false}
  };
 }
