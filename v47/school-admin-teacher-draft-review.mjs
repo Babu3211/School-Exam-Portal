@@ -95,7 +95,7 @@ export async function loadSchoolAdminTeacherDraftReview({
    roster.studentIds.some((id,i)=>id!==freshRoster.studentIds[i])||
    roster.students.some((student,i)=>!sameFirestoreRecord(student,freshRoster.students[i]))||
    freshRoster.students.some(student=>!isActiveEnrolledStudent(student)))
-   throw Error('Teacher Main Ledger or enrollment changed during lookup; reload');
+   throw Error('Teacher Draft or enrollment changed during lookup; reload (Main Ledger also rechecked)');
   if(!latestSettings||JSON.stringify(latestSettings)!==JSON.stringify(settingsDoc))
    throw Error('Examination Settings changed during Teacher Main Ledger lookup');
   await verifyDuty();
