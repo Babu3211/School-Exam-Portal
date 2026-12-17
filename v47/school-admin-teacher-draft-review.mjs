@@ -165,7 +165,7 @@ export async function loadSchoolAdminTeacherDraftReview({
  return Object.freeze({found:true,schoolId,teacherUid,classId,subjectId,examId,
   subjectName:duty.subjectName,electiveReview:isElective,electiveCopyContext,rosterCount:roster.count,revision:verified.revision,saveRevision:verified.saveRevision,
   components:Object.freeze(components),entries:Object.freeze(entries),
-  reviewOnly:true,officialMarksWritten:false,publicationAllowed:false});
+  reviewOnly:true,sharedLedger,officialMarksWritten:false,publicationAllowed:false});
 }
 
 // Read-only comparison of an existing Admin Draft against the verified teacher
