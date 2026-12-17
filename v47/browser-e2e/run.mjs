@@ -4079,9 +4079,12 @@ try{
    assert.equal(stored1.revision,1);assert.equal(ledger1.saveRevision,1);assert.deepEqual(ledger1.draft,stored1);
    assert.equal(ledger1.draft.entries[0].values.got,12);assert.deepEqual((await reviews[0].get()).data().draft,stored1);
    assert.equal((await official.get()).exists,false);
-   // The standalone marks-entry page has no Dashboard Shadow DOM mode
-   // switch. Exercise its real single-subject fallback on unsupported Class 11.
+   // The saved grid may still hold dirty in-memory cells. Accept the
+   // explicit discard prompt before switching to the standalone Class 11 fallback;
+   // the already-saved internal ledger remains authoritative and unchanged.
+   page.once('dialog',dialog=>dialog.accept());
    await page.locator('#schoolClass').selectOption('11');
+   assert.equal(await page.locator('#schoolClass').inputValue(),'11');
    await wait(page,()=>!document.getElementById('classSaveArea').hidden);
    await page.locator('#loadSubjects').click();
    await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math11'));
