@@ -4,6 +4,7 @@ const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 const grid=read('./teacher-v46-grid-workspace.mjs');
 assert.match(grid,/saveTeacherMarksToMainLedger/,'V46-style Teacher grid must Save to the shared Main Mark Ledger');
 assert.match(grid,/spark_reviewed_class_saves/,'V46-style Teacher grid must read the shared Main Mark Ledger');
+assert.match(grid,/sparkAssignedTeacherInternalSaveEnabled===true&&roster\.mode==='ready'/,'Teacher all-subject Save is unavailable until both feature gates and the verified roster are ready');
 assert.doesNotMatch(grid,/teacher_mark_drafts|saveVerifiedTeacherClassDraft/,'V46-style grid must not fall back to a second private Save path');
 assert.match(grid,/Online Result/,'Online Result publication remains separate');
 const assigned=read('./teacher-assigned-class-console.mjs');
@@ -11,6 +12,7 @@ assert.match(assigned,/saveTeacherMarksToMainLedger/,'Assigned Teacher IEMIS cla
 assert.match(assigned,/sharedLedgerEnabled/,'Direct Save must be explicitly gated by the school flags and supported IEMIS scope');
 assert.match(assigned,/sparkReviewedClassSavesEnabled===true/);
 assert.match(assigned,/sparkAssignedTeacherInternalSaveEnabled===true/);
+assert.match(assigned,/sparkAssignedTeacherInternalSaveEnabled===true&&roster\.mode==='ready'/,'Private Draft fallback remains active until the shared-ledger roster is ready');
 assert.match(assigned,/\^\(\?:\[1-9\]\|10\)\$/,'Direct Main Ledger Save is restricted to IEMIS classes 1–10');
 assert.match(assigned,/saveVerifiedTeacherClassDraft/,'Non-eligible scopes retain the separately guarded Draft path');
 assert.match(assigned,/Save privately for Admin review only/,'Fallback remains private and is not publication');
