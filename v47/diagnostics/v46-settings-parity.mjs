@@ -28,7 +28,8 @@ export function summarizeV46SettingsParity({schoolId,legacySettings,subjects,tar
   targetSettings:targetSettings.length,
   targetActiveSettings:scopedSettings.length,
   targetCommonSettings:targetSettings.filter(s=>s?.active===true&&s.id===String(s.classId)+'_'+String(s.subjectId)).length,
-  targetTermScopedSettings:scopedSettings.filter(s=>s.id===String(s.classId)+'_'+String(s.subjectId)+'_'+String(s.examId)).length,\n  targetInactiveTermScopedSettings:targetSettings.filter(s=>s?.schoolId===schoolId&&s.active!==true&&typeof s.classId==='string'&&typeof s.subjectId==='string'&&terms.includes(String(s.examId))&&s.id===String(s.classId)+'_'+String(s.subjectId)+'_'+String(s.examId)).length,
+  targetTermScopedSettings:scopedSettings.filter(s=>s.id===String(s.classId)+'_'+String(s.subjectId)+'_'+String(s.examId)).length,
+  targetInactiveTermScopedSettings:targetSettings.filter(s=>s?.schoolId===schoolId&&s.active!==true&&typeof s.classId==='string'&&typeof s.subjectId==='string'&&terms.includes(String(s.examId))&&s.id===String(s.classId)+'_'+String(s.subjectId)+'_'+String(s.examId)).length,
   classes:{}
  };
  for(const cls of ['1','2','3','4','5','6','7','8','9','10']){
@@ -52,7 +53,10 @@ export function summarizeV46SettingsParity({schoolId,legacySettings,subjects,tar
     else {row.legacySource.invalid++;row.legacySource.invalidSubjectIds.push(subject.id);}
    }
    for(const term of terms){
-    const allMatches=targetSettings.filter(s=>s?.schoolId===schoolId&&s.classId===cls&&s.subjectId===subject.id&&s.examId===term);\n    row.terms[term].existingDocumentCounts[subject.id]=allMatches.length;\n    if(allMatches.some(s=>s.active!==true))row.terms[term].inactiveExistingSubjectIds.push(subject.id);\n    const matches=allMatches.filter(s=>s.active===true);
+    const allMatches=targetSettings.filter(s=>s?.schoolId===schoolId&&s.classId===cls&&s.subjectId===subject.id&&s.examId===term);
+    row.terms[term].existingDocumentCounts[subject.id]=allMatches.length;
+    if(allMatches.some(s=>s.active!==true))row.terms[term].inactiveExistingSubjectIds.push(subject.id);
+    const matches=allMatches.filter(s=>s.active===true);
     if(matches.length===0){row.terms[term].missing++;row.terms[term].missingSubjectIds.push(subject.id);continue;}
     if(matches.length>1){row.terms[term].duplicate++;row.terms[term].duplicateSubjectIds.push(subject.id);continue;}
     if(expected===null){row.terms[term].invalid++;continue;}
