@@ -1193,10 +1193,18 @@ try{
     assert.deepEqual((await db.doc(root+'/mark_settings/1_math_3rd').get()).data(),{...savedSettings,id:'1_math_3rd',examId:'3rd'});
     await page.locator('#term').selectOption('monthly');
     await enterCustomComponents();await createOneTerm();
-    // Admin's duplicate legacy full-class form is intentionally hidden.
-    // The V46-style all-subject grid is the sole Admin mark-entry workspace.
+    // Monthly is outside the IEMIS V46 grid term set; retain the full-class fallback.
+    assert.equal(await page.locator('#classSaveArea').isVisible(),true);
+    assert.equal(await page.locator('#loadClassMarks').isVisible(),true);
+    assert.equal(await page.locator('#v46GridLoad').isVisible(),false);
+    await page.locator('#term').selectOption('1st');
     assert.equal(await page.locator('#classSaveArea').isVisible(),false);
-    assert.equal(await page.locator('#loadClassMarks').isVisible(),false);
+    assert.equal(await page.locator('#v46GridLoad').isVisible(),true);
+    await page.locator('#schoolClass').selectOption('11');
+    assert.equal(await page.locator('#classSaveArea').isVisible(),true);
+    assert.equal(await page.locator('#v46GridLoad').isVisible(),false);
+    await page.locator('#schoolClass').selectOption('1');
+    assert.equal(await page.locator('#classSaveArea').isVisible(),false);
     assert.equal(await page.locator('#v46GridLoad').isVisible(),true);
     assert.equal((await db.doc(root+'/class_mark_drafts/1_math_monthly').get()).exists,false);
     await page.locator('#term').selectOption('1st');
