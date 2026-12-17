@@ -30,6 +30,7 @@ assert.match(consoleSource,/dailyExcelImport=mountDailyAttendanceExcelImport/);
 assert.match(consoleSource,/prepareDailyAttendanceExcelSnapshot/);
 assert.match(consoleSource,/actor\?\.role==='school_admin'/);
 assert.match(consoleSource,/getDocs:api\.getDocsFromServer/);
+assert.match(uiSource,/const STATUS_HEADER='Expected Attendance Status'/);
 assert.match(uiSource,/readV47StudentXlsx/);
 assert.match(uiSource,/previewDailyAttendanceExcel/);
 assert.match(uiSource,/saveDailyAttendanceExcelImport/);
