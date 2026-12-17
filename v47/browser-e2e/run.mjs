@@ -4016,7 +4016,7 @@ try{
    assert.equal((await db.collection(base+'/marks').get()).size,oldMarks);assert.equal((await db.collection(base+'/official_marks_pointers').get()).size,oldOfficial);
    assert.deepEqual(t.errors,[]);assert.deepEqual(ad.errors,[]);
    console.log('PASS actual NEB subject-specific Admin and Teacher private Save/reload, immutable review, stale assignment refusal and official data unchanged');
-  }finally{await t.context.close();await ad.context.close();await registry.set(original);for(const p of [...extras,...fixture.keys()].reverse())await db.doc(p).delete();}
+  }finally{await t.context.close();await ad.context.close();await registry.set(original);for(const p of [...extras,...fixture.keys(),singleId,base+'/class_mark_draft_reviews/'+singleId+'/revisions/r1',base+'/class_mark_draft_reviews/'+singleId+'/revisions/r2',base+'/official_marks_pointers/'+sha(JSON.stringify(['11','math11','final']))].reverse())await db.doc(p).delete();}
  }
  // Direct Admin Save must create the school-internal ledger, not merely
  // a private draft. Exercise the enabled gate with a disposable synthetic school.
@@ -4027,13 +4027,21 @@ try{
   const draft=db.doc(base+'/class_mark_drafts/'+id),saved=db.doc(base+'/spark_reviewed_class_saves/'+id);
   const reviews=[1,2].map(n=>db.doc(base+'/class_mark_draft_reviews/'+id+'/revisions/r'+n));
   const official=db.doc(base+'/official_marks_pointers/'+sha(JSON.stringify(['1','math','final'])));
+  const singleId='11_math11_final',singleScope={schoolId:sid,classId:'11',subjectId:'math11',examId:'final'};
+  const singleDraft=db.doc(base+'/class_mark_drafts/'+singleId),singleSaved=db.doc(base+'/spark_reviewed_class_saves/'+singleId);
+  const singleReviews=[1,2].map(n=>db.doc(base+'/class_mark_draft_reviews/'+singleId+'/revisions/r'+n));
+  const singleOfficial=db.doc(base+'/official_marks_pointers/'+sha(JSON.stringify(['11','math11','final'])));
   const fixture=new Map([
    [base,{id:sid,name:'Direct Save Synthetic',iemisCode:sid,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true}],
    [base+'/members/'+uid,{schoolId:sid,uid,role:'school_admin',active:true}],
    [base+'/students/s1',{schoolId:sid,class:'1',active:true,nameEnglish:'Synthetic Direct Save'}],
    [base+'/class_roster_manifests/1',{schoolId:sid,classId:'1',version:1,ids:['s1'],names:{s1:'Synthetic Direct Save'}}],
    [base+'/subjects/math',{schoolId:sid,class:'1',active:true,name:'Mathematics',creditHour:4}],
-   [base+'/mark_settings/'+id,{...scope,id,active:true,components}]
+   [base+'/mark_settings/'+id,{...scope,id,active:true,components}],
+   [base+'/students/s11',{schoolId:sid,class:'11',active:true,nameEnglish:'Synthetic Single Subject'}],
+   [base+'/class_roster_manifests/11',{schoolId:sid,classId:'11',version:1,ids:['s11'],names:{s11:'Synthetic Single Subject'}}],
+   [base+'/subjects/math11',{schoolId:sid,class:'11',active:true,name:'Mathematics',creditHour:4}],
+   [base+'/mark_settings/'+singleId,{...singleScope,id:singleId,active:true,components}]
   ]);
   const teacherUid='alpha-teacher',teacherId='1_english_final',teacherScope={...scope,subjectId:'english'};
   const teacherDraft=db.doc(base+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+teacherId);
@@ -4071,29 +4079,30 @@ try{
    assert.equal(stored1.revision,1);assert.equal(ledger1.saveRevision,1);assert.deepEqual(ledger1.draft,stored1);
    assert.equal(ledger1.draft.entries[0].values.got,12);assert.deepEqual((await reviews[0].get()).data().draft,stored1);
    assert.equal((await official.get()).exists,false);
-   // The native single-subject fallback is intentionally hidden while the
-   // V46 all-subject grid is active. Switch modes before exercising it.
-   await page.locator('#nativeMarksEntry').evaluate(host=>{
-    const button=host.shadowRoot?.getElementById('v46SingleSubjectMode');
-    if(!(button instanceof HTMLButtonElement)||button.disabled)throw new Error('Single Subject mode control is missing or disabled in the mounted Marks Entry workspace');
-    button.click();
-   });
+   // The standalone marks-entry page has no Dashboard Shadow DOM mode
+   // switch. Exercise its real single-subject fallback on unsupported Class 11.
+   await page.locator('#schoolClass').selectOption('11');
+   await wait(page,()=>!document.getElementById('classSaveArea').hidden);
    await page.locator('#loadSubjects').click();
-   await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math'));
-   await page.locator('#subjectId').selectOption('math');await page.locator('#loadClassMarks').click();
+   await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math11'));
+   await page.locator('#subjectId').selectOption('math11');await page.locator('#loadClassMarks').click();
    await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
+   await page.locator('#classMarkRows input[data-field="got"]').fill('12');
+   await page.locator('#inspectClassMarks').click();await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
+   const singleFirst=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal ledgers/),true,resolve));
+   await page.locator('#saveClassDraft').click();assert.equal(await singleFirst,'Saved successfully.');
    await page.locator('#classMarkRows input[data-field="got"]').fill('13');
    await page.locator('#inspectClassMarks').click();await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
-   const second=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal ledgers/),true,resolve));
-   await page.locator('#saveClassDraft').click();assert.equal(await second,'Updated successfully.');
-   const stored2=(await draft.get()).data(),ledger2=(await saved.get()).data();
-   assert.equal(stored2.revision,2);assert.equal(ledger2.saveRevision,2);assert.deepEqual(ledger2.draft,stored2);
-   assert.equal(ledger2.draft.entries[0].values.got,13);
-   assert.deepEqual((await reviews[0].get()).data().draft,stored1);
-   assert.deepEqual((await reviews[1].get()).data().draft,stored2);
-   assert.equal((await official.get()).exists,false);assert.equal((await db.collection(base+'/marks').get()).size,0);
+   const singleSecond=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal ledgers/),true,resolve));
+   await page.locator('#saveClassDraft').click();assert.equal(await singleSecond,'Updated successfully.');
+   const singleStored2=(await singleDraft.get()).data(),singleLedger2=(await singleSaved.get()).data();
+   assert.equal(singleStored2.revision,2);assert.equal(singleLedger2.saveRevision,2);assert.deepEqual(singleLedger2.draft,singleStored2);
+   assert.equal(singleLedger2.draft.entries[0].values.got,13);
+   assert.deepEqual((await singleReviews[0].get()).data().draft,(await singleDraft.get()).data());
+   assert.deepEqual((await singleReviews[1].get()).data().draft,singleStored2);
+   assert.equal((await singleOfficial.get()).exists,false);assert.equal((await db.collection(base+'/marks').get()).size,0);
    assert.deepEqual(errors,[]);
-   console.log('PASS direct Admin Grid Save and Single Subject Update create exact internal ledger, retain review history and never publish');
+   console.log('PASS direct Admin Grid Save and standalone Single Subject fallback Update create exact internal ledger, retain review history and never publish');
    // Real native Grade Sheet: use the verified saved internal ledger, not a
    // technical source picker or the blank sample; no extra Firebase writes.
    const sheetSession=await newSession();
@@ -4133,7 +4142,7 @@ try{
     assert.equal(await sheet.locator('#printSheet').isDisabled(),true);
     assert.equal(await sheet.locator('#saveSheetJpeg').isDisabled(),true);
     assert.equal(await sheet.locator('#sheetFrame').getAttribute('srcdoc'),null);
-    assert.deepEqual((await saved.get()).data(),ledger2);
+    assert.deepEqual((await saved.get()).data(),ledger1);
     // Synthetic live-source regression: a pending current draft must block
     // automatic historical selection; zero current saves AND drafts may select
     // the clearly labeled historical source, never fabricate a Grade Sheet.
@@ -4159,7 +4168,7 @@ try{
      assert.match(historicalHtml,/Missing/);
      assert.match(historicalHtml,/GPA: Missing/);
      assert.equal((await db.collection(base+'/marks').get()).size,0);
-    }finally{await draft.set(stored2);await saved.set(ledger2)}
+    }finally{await draft.set(stored1);await saved.set(ledger1)}
     assert.deepEqual(sheetSession.errors,[]);
     console.log('PASS native Grade Sheet: actual saved marks, student selection, Print/PDF, no technical dropdown or sample, phone paper scroll, stale selection cleared');
    }finally{await sheetSession.context.close()}
