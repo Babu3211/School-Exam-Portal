@@ -1459,10 +1459,17 @@ try{
   console.log('PASS direct Attendance activity with verified tenant and throttled heartbeat');
  }
  for(const [school,uid,role] of [[schools[0],'alpha-admin','school_admin'],[schools[0],'alpha-viewer','viewer'],[schools[0],'alpha-teacher','teacher'],[schools[1],'beta-admin','school_admin']]){
-  const {context,page,errors}=await newSession();
+  const {context,page,errors}=await newSession();let teacherGridFixture=null;
   try{
    if(role==='viewer')await page.setViewportSize({width:375,height:812});
-   if(role==='teacher')await db.doc('schools/'+school.sid+'/teacher_assignments/'+[school.sid,uid,'1','math'].join(':')).set({schoolId:school.sid,uid,classId:'1',subjectId:'math',active:true});
+   if(role==='teacher'){
+    const registryRef=db.doc('schools/'+school.sid),manifestRef=db.doc('schools/'+school.sid+'/class_roster_manifests/1'),dutyRef=db.doc('schools/'+school.sid+'/teacher_assignments/'+[school.sid,uid,'1','math'].join(':'));
+    const ledgerRef=db.doc('schools/'+school.sid+'/spark_reviewed_class_saves/1_math_final'),teacherDraftRef=db.doc('schools/'+school.sid+'/teacher_mark_drafts/'+uid+'/class_drafts/1_math_final'),adminDraftRef=db.doc('schools/'+school.sid+'/class_mark_drafts/1_math_final');
+    teacherGridFixture={registryRef,registryBefore:(await registryRef.get()).data(),manifestRef,manifestBefore:await manifestRef.get(),dutyRef,dutyBefore:await dutyRef.get(),ledgerRef,ledgerBefore:await ledgerRef.get(),teacherDraftRef,teacherDraftBefore:await teacherDraftRef.get(),adminDraftRef,adminDraftBefore:await adminDraftRef.get()};
+    await registryRef.update({rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true,sparkAssignedTeacherInternalSaveEnabled:true});
+    await manifestRef.set({schoolId:school.sid,classId:'1',version:1,ids:['s1'],names:{s1:school.student}});
+    await dutyRef.set({schoolId:school.sid,uid,classId:'1',subjectId:'math',active:true});
+   }
    await login(page,school.sid,uid);
    assert.equal(await page.locator('#roleAcceptanceTest').isVisible(),role!=='school_admin');
    if(role==='teacher'){
@@ -1589,9 +1596,8 @@ try{
     assert.equal(await module.locator('#v46GridBody input[data-grid-subject]').count(),1,'Only assigned Math appears');
     assert.equal(await module.locator('#v46GridReview').count(),0,'No Admin review action');
     // Actual emulator save through the shared form, preserving all prior fixture state.
-    const teacherGridRef=db.doc('schools/'+school.sid+'/teacher_mark_drafts/'+uid+'/class_drafts/1_math_final');
-    const adminGridRef=db.doc('schools/'+school.sid+'/class_mark_drafts/1_math_final');
-    const teacherBefore=await teacherGridRef.get(),adminBefore=await adminGridRef.get();
+    const teacherGridRef=teacherGridFixture.ledgerRef,teacherDraftRef=teacherGridFixture.teacherDraftRef,adminGridRef=teacherGridFixture.adminDraftRef;
+    const teacherBefore=await teacherGridRef.get(),teacherDraftBefore=await teacherDraftRef.get(),adminBefore=await adminGridRef.get();
     try{
      const rows=module.locator('#v46GridBody tbody tr');
      for(let i=0;i<await rows.count();i++){
@@ -1602,12 +1608,13 @@ try{
      }
      approveSaveReview(page);
      await module.locator('#v46GridSave').click();
-     await module.locator('#v46GridStatus').filter({hasText:'Admin review का लागि private Draft सुरक्षित।'}).waitFor({state:'visible'});
+     await module.locator('#v46GridStatus').filter({hasText:'साझा Main Mark Ledger मा सुरक्षित।'}).waitFor({state:'visible'});
      const saved=(await teacherGridRef.get()).data();
-     assert.equal(saved.revision,(teacherBefore.exists?teacherBefore.data().revision:0)+1);
-     assert.ok(saved.entries.every(row=>row.values.got===17));
+     assert.equal(saved.saveRevision,(teacherBefore.exists?teacherBefore.data().saveRevision:0)+1);
+     assert.ok(saved.draft.entries.every(row=>row.values.got===17));
+     assert.deepEqual((await teacherDraftRef.get()).data(),teacherDraftBefore.data(),'Teacher Main Ledger Save must not create a private Draft');
      assert.deepEqual((await adminGridRef.get()).data(),adminBefore.data(),'Teacher Grid cannot modify Admin Draft');
-    }finally{if(teacherBefore.exists)await teacherGridRef.set(teacherBefore.data());else await teacherGridRef.delete()}
+    }finally{if(teacherBefore.exists)await teacherGridRef.set(teacherBefore.data());else await teacherGridRef.delete();if(teacherDraftBefore.exists)await teacherDraftRef.set(teacherDraftBefore.data());else await teacherDraftRef.delete()}
     await module.locator('#teacherSingleSubject').click();
     await module.locator('#subjectId').selectOption('math');
     await module.locator('#loadTeacherDraft').click();
@@ -3219,7 +3226,7 @@ try{
    assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
    assert.equal(await page.locator('#verifiedSidebar').isVisible(),false);
    console.log('PASS browser school/report/logout for '+uid+' ('+role+')');
-  }finally{await context.close()}
+  }finally{await context.close();if(teacherGridFixture){const f=teacherGridFixture;await Promise.all([f.registryRef.set(f.registryBefore),f.manifestBefore.exists?f.manifestRef.set(f.manifestBefore.data()):f.manifestRef.delete(),f.dutyBefore.exists?f.dutyRef.set(f.dutyBefore.data()):f.dutyRef.delete(),f.ledgerBefore.exists?f.ledgerRef.set(f.ledgerBefore.data()):f.ledgerRef.delete(),f.teacherDraftBefore.exists?f.teacherDraftRef.set(f.teacherDraftBefore.data()):f.teacherDraftRef.delete(),f.adminDraftBefore.exists?f.adminDraftRef.set(f.adminDraftBefore.data()):f.adminDraftRef.delete()]);}}
  }
 
 
