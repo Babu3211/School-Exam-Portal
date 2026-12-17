@@ -7,6 +7,9 @@ on:
       - 'v47/firebase.v47.json'
       - 'scripts/test-v47-rules-emulator.mjs'
       - 'v47/test-firestore-emulator.mjs'
+      - 'v47/test-delete-execution-emulator.mjs'
+      - 'src/v47/node-delete-execute-handler.mjs'
+      - 'src/v47/delete-inventory-reader.mjs'
       - 'v47/firebase.emulator.json'
       - '.github/workflows/v47-firestore-emulator.yml'
   pull_request:
