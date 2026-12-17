@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const workspace=readFileSync(new URL('./v46-grid-workspace.mjs',import.meta.url),'utf8');
 const view=readFileSync(new URL('./native-marks-entry-view.mjs',import.meta.url),'utf8');
+const consoleSource=readFileSync(new URL('./marks-entry-console.mjs',import.meta.url),'utf8');
 assert.match(workspace,/IEMIS Mark Entry \(All Subjects in One Ledger\)/);
 assert.match(workspace,/settingsArea\.hidden=true/,'Assessment Settings stay separate from daily Mark Entry');
 assert.match(workspace,/legacyArea\.hidden=true/,'Duplicate legacy Full-class Mark Entry is hidden');
@@ -12,4 +13,7 @@ assert.match(workspace,/referenceButton\.onclick=\(\)=>\{referenceArea\.hidden=!
 assert.match(workspace,/settingsArea\.hidden=priorHidden\.settings;legacyArea\.hidden=priorHidden\.legacy;referenceArea\.hidden=priorHidden\.reference/,'Disposal restores original page sections');
 assert.match(view,/id=\\\"settingsCreateArea\\\"/);
 assert.match(view,/id=\\\"classSaveArea\\\"/);
+assert.match(view,/href=\\\"#v46GridBody\\\"/,'Mark Entry shortcut targets the visible grid, not the hidden legacy panel');
+assert.match(consoleSource,/IEMIS Mark Entry — /);
+assert.doesNotMatch(consoleSource,/Raw mark — /);
 console.log('PASS V47 Admin Mark Entry shows one V46-style grid; Settings and IEMIS reference are accessible separately; duplicate legacy grid hidden and page state restored on dispose');
