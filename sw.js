@@ -40,6 +40,12 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
+    // Retired V46 app: send installed PWA/APK navigation to the active V47 portal.
+    event.respondWith(Promise.resolve(Response.redirect('https://smss-exam-portal-v47.web.app/', 302)));
+    return;
+  }
+
+  if (request.mode === 'navigate') {
     event.respondWith((async () => {
       try {
         const response = await fetch(request);
