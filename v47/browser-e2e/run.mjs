@@ -1221,6 +1221,9 @@ try{
     // Production Admin UI remains on the single V46-style grid for supported IEMIS terms.
     await page.locator('#term').selectOption('monthly');
     assert.equal(await page.locator('#classSaveArea').isVisible(),true);
+    await page.locator('#loadSubjects').click();
+    await wait(page,()=>!document.getElementById('loadSubjects').disabled&&document.getElementById('subjectId').options.length===1);
+    await page.locator('#subjectId').selectOption('math');
     await page.locator('#loadClassMarks').click();
     await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
     assert.deepEqual(await page.locator('#classMarkHeader th').allTextContents(),['Student','Absent','Assessment / 137.5','Project / 62.5']);
