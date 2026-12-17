@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import * as firestoreApi from 'firebase/firestore';
+import {saveDailyAttendanceExcelBatch} from '../v47/daily-attendance-excel-import.mjs';
 import {initializeTestEnvironment,assertFails as firebaseAssertFails,assertSucceeds as firebaseAssertSucceeds} from '@firebase/rules-unit-testing';
 async function assertFails(operation){const callsite=new Error().stack?.split('\n')[2]?.trim()??'unknown';try{return await firebaseAssertFails(operation)}catch(error){console.error('Unexpected Firestore ALLOW at '+callsite);throw error}}
 async function assertSucceeds(operation){const callsite=new Error().stack?.split('\n')[2]?.trim()??'unknown';try{return await firebaseAssertSucceeds(operation)}catch(error){console.error('Unexpected Firestore permission failure at '+callsite);throw error}}
@@ -294,5 +296,30 @@ try{
  await assertFails(teacher.doc('schools/300160001/attendance/2026-11-24_s1').set({date:'2026-11-24',studentId:'s1',class:'1',schoolId:'300160001',present:true}));
  await assertSucceeds(admin.doc(teacherSubject).update({active:false}));
  await assertFails(teacher.doc('schools/300160001/marks/final:s1:math').set({studentId:'s1',subjectId:'math',class:'1',term:'final',theory:30,practical:10}));
+ // Exercise the actual Attendance Excel 10-row transaction against the Firestore Emulator Rules.
+ const excelSchool='300160004',excelUid='attendanceExcelAdmin',excelDate='2026-11-25';
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await db.doc('schools/'+excelSchool).set({id:excelSchool,name:'Synthetic Excel Import',active:true});
+  await db.doc('schools/'+excelSchool+'/members/'+excelUid).set({uid:excelUid,schoolId:excelSchool,role:'school_admin',active:true});
+  for(let i=0;i<10;i++){
+   const studentId='excel_student_'+i;
+   await db.doc('schools/'+excelSchool+'/students/'+studentId).set({id:studentId,schoolId:excelSchool,class:'1',active:true});
+   await db.doc('schools/'+excelSchool+'/attendance/'+excelDate+'_'+studentId).set({schoolId:excelSchool,date:excelDate,class:'1',studentId,present:false});
+  }
+ });
+ const excelDb=env.authenticatedContext(excelUid).firestore();
+ const excelEntries=Array.from({length:10},(_,i)=>({date:excelDate,class:'1',studentId:'excel_student_'+i,expectedPresent:false,present:true}));
+ const excelResult=await saveDailyAttendanceExcelBatch({
+  db:excelDb,api:firestoreApi,actor:{uid:excelUid,role:'school_admin',active:true,schoolId:excelSchool},
+  schoolId:excelSchool,preview:{schoolId:excelSchool,classId:'1',date:excelDate},entries:excelEntries
+ });
+ assert.equal(excelResult.saved,10);
+ assert.equal(excelResult.changed,10);
+ for(let i=0;i<10;i++){
+  const saved=await excelDb.doc('schools/'+excelSchool+'/attendance/'+excelDate+'_excel_student_'+i).get();
+  assert.equal(saved.data().present,true,'10-row Excel transaction must update every existing attendance row');
+ }
+ console.log('PASS actual Firestore Emulator: 10-row Attendance Excel compare-and-swap transaction under canonical Rules; all rows updated, no over-budget denial');
  console.log('V47 cross-school emulator access tests passed');
 }finally{await env.cleanup();}
