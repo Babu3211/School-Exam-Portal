@@ -3965,20 +3965,18 @@ try{
     await page.locator('#classId').selectOption(klass);await page.locator('#loadReviewAssignments').click();await wait(page,()=>!document.getElementById('reviewAssignment').disabled);
     const choice=await page.locator('#reviewAssignment option').evaluateAll((opts,uid)=>opts.find(o=>o.textContent.includes(uid)&&o.textContent.includes('Custom Upper Secondary Subject'))?.value,teacherUid);
     assert.ok(choice);await page.locator('#reviewAssignment').selectOption(choice);await page.locator('#examId').selectOption('final');
-    await page.locator('#review').click();await wait(page,()=>!document.getElementById('reviewStatus').textContent.includes('Teacher Draft र अधिकार जाँच हुँदैछन्'));if(await page.locator('#copyDraft').isDisabled())throw new Error('Admin Teacher Draft review blocked: '+(await page.locator('#reviewStatus').textContent())+' | '+(await page.locator('#adminDraftStatus').textContent()));
+    await page.locator('#review').click();await wait(page,()=>!document.getElementById('reviewStatus').textContent.includes('Teacher Draft र अधिकार जाँच हुँदैछन्'));
     assert.equal(await page.locator('#reviewRows tr').count(),1);
     assert.deepEqual((await page.locator('#reviewRows tr td').allTextContents()).slice(-3),['60','20','80']);
-    const dl=page.waitForEvent('download',{timeout:30000});await page.locator('#exportDraft').click();const file=await dl;assert.match((await readFile(await file.path())).toString(),/DRAFT ONLY/);
-    await wait(page,()=>!document.getElementById('exportDraft').disabled);
-    page.once('dialog',d=>d.accept());await page.locator('#copyDraft').click();await wait(page,()=>document.getElementById('reviewStatus').textContent.includes('नयाँ Admin Draft सुरक्षित भयो'));
-    const copied=(await db.doc(adminPath).get()).data();assert.deepEqual(copied.entries,savedTeacher.entries);
-    await page.locator('#review').click();await wait(page,()=>!document.getElementById('approveMatchingDraft').disabled);
-    assert.equal(await page.locator('#copyDraft').isDisabled(),true);
-    page.once('dialog',d=>d.accept());await page.locator('#approveMatchingDraft').click();await wait(page,()=>document.getElementById('privateReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
-    assert.deepEqual((await db.doc(reviewPath).get()).data().draft,copied);
+    assert.match(await page.locator('#reviewStatus').textContent(),/Main Mark Ledger Revision 2.*Read-only, NOT official\/published/);
+    assert.equal(await page.locator('#copyDraft').isDisabled(),true,'Shared Main Mark Ledger must not be copied into a second Admin Draft');
+    assert.equal(await page.locator('#exportDraft').isDisabled(),true,'Shared Main Mark Ledger review is read-only');
+    assert.equal(await page.locator('#approveMatchingDraft').isDisabled(),true,'Teacher ledger review must not trigger duplicate approval or publication');
+    assert.equal((await db.doc(adminPath).get()).exists,false,'No duplicate Admin Draft may be created from the shared Ledger');
+    assert.equal((await db.doc(reviewPath).get()).exists,false,'No duplicate private review receipt may be created');
     assert.deepEqual((await db.doc(teacherPath).get()).data(),savedTeacher);
     assert.deepEqual(rev.errors,[]);
-    console.log('PASS actual NEB Teacher to Admin private handoff, Excel review, create-only copy and immutable matching review');
+    console.log('PASS actual NEB Teacher Draft review recognizes shared Main Mark Ledger as read-only, blocks duplicate copy/export/approval, and preserves private source');
    }finally{await rev.context.close();}
    assert.equal((await db.collection(base+'/marks').get()).size,oldMarks);assert.equal((await db.collection(base+'/official_marks_pointers').get()).size,oldOfficial);
    assert.deepEqual(t.errors,[]);assert.deepEqual(ad.errors,[]);
