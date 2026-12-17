@@ -4720,7 +4720,9 @@ try{
      await manifest.set(beforeCreate);
     }
     if(sid===schools[0].sid){
-     const attendancePath='schools/'+schools[0].sid+'/attendance/'+expectedDate+'_s1';
+     const school=schools[0];
+     const expectedDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kathmandu',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+     const attendancePath='schools/'+school.sid+'/attendance/'+expectedDate+'_s1';
      assert.equal((await db.doc(attendancePath).get()).exists,false,'Daily Attendance Excel fixture collision');
      await db.doc(attendancePath).set({schoolId:school.sid,studentId:'s1',class:'1',date:expectedDate,present:false});
      try{
