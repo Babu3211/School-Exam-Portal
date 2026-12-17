@@ -39,7 +39,12 @@ export async function loadDisplayClassRoster({db,api,actor,schoolId,classId}){
  const args={db,api,actor,schoolId,classId};
  const registry=await (api.getDocFromServer??api.getDoc)(api.doc(db,'schools',schoolId));
  const current=mode(registry,schoolId);
- if(current==='legacy')return {...await loadCompleteClassRoster(args),mode:'legacy'};
+ if(current==='legacy'){
+  // Admin Mark Entry must read the authoritative live roster, not a stale
+  // cache snapshot, when the dashboard reuses its authenticated connection.
+  const rosterApi={...api,getDocs:api.getDocsFromServer??api.getDocs};
+  return {...await loadCompleteClassRoster({...args,api:rosterApi}),mode:'legacy'};
+ }
  if(typeof api.getDocFromServer!=='function')throw Error('Server roster read required');
  const ref=api.doc(db,'schools',schoolId,'class_roster_manifests',classId);
  const snap=await api.getDocFromServer(ref),identity=compactDraftRoster(snap,schoolId,classId),manifest=snap.data();

@@ -15,6 +15,7 @@ import {verifyStoredTeacherClassDraft,sameTeacherDraftEntries} from './teacher-c
 import {studentDisplayName} from './student-display-name.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
+import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 
 export async function loadSchoolAdminTeacherDraftReview({
  db,api,auth,actor,schoolId,teacherUid,classId,subjectId,examId,assertSession=()=>{}
@@ -28,6 +29,7 @@ export async function loadSchoolAdminTeacherDraftReview({
  const uid=auth?.currentUser?.uid;
  if(!uid||actor?.uid!==uid||actor?.role!=='school_admin'||actor?.active!==true||actor.schoolId!==schoolId)
   throw Error('Active School Admin session required');
+ const diagnostic=stage=>console.info('[V47 Admin review stage]',stage);
  const check=()=>{
   assertSession();
   if(auth?.currentUser?.uid!==uid||actor.uid!==uid||actor.role!=='school_admin'||
@@ -36,7 +38,17 @@ export async function loadSchoolAdminTeacherDraftReview({
  };
  const readDocument=async path=>{
   check();
-  const snap=await api.getDoc(api.doc(db,...path.split('/')));
+  const parts=path.split('/');
+  const kind=path==='schools/'+schoolId?'school registry':
+   parts[2]==='members'?'school membership':
+   parts[2]==='teacher_assignments'?'teacher assignment':
+   parts[2]==='subjects'?'class subject':
+   parts[2]==='mark_settings'?'Assessment Settings':
+   parts[2]==='class_roster_manifests'?'class roster manifest':
+   parts[2]==='students'?'student roster':'school-scoped record';
+  let snap;
+  try{snap=await api.getDoc(api.doc(db,...parts));}
+  catch(error){console.error('[V47 Admin review read failure]',kind,String(error?.code??'unknown'));throw error;}
   check();
   return snap?.exists?.()?snap.data():null;
  };
@@ -48,24 +60,34 @@ export async function loadSchoolAdminTeacherDraftReview({
  };
  const teacher={uid:teacherUid,role:'teacher',active:true,schoolId};
  const verifyTeacher=async()=>{
-  await verifyAdmin();
-  const member=await verifySchoolSession({schoolId,uid:teacherUid,readDocument});
+  try{await verifyAdmin();diagnostic('Admin membership reverified before Teacher membership');}
+  catch(error){console.error('[V47 Admin review verification failure] Admin membership',String(error?.code??'unknown'));throw error;}
+  let member;
+  try{member=await verifySchoolSession({schoolId,uid:teacherUid,readDocument});}
+  catch(error){console.error('[V47 Admin review verification failure] selected Teacher membership',String(error?.code??'unknown'));throw error;}
   check();
   if(member.role!=='teacher')throw Error('Selected Teacher is not an active member');
  };
  const verifyDuty=async()=>verifyTeacherSubjectAssignment({
   db,api,actor:teacher,schoolId,classId,subjectId,revalidate:verifyTeacher
  });
- await verifyTeacher();
- const duty=await verifyDuty();
+ await verifyTeacher();diagnostic('admin and teacher membership verified');
+ const duty=await verifyDuty();diagnostic('teacher assignment verified');
  const settingsPath='schools/'+schoolId+'/mark_settings/'+draftId;
- const settingsDoc=await readDocument(settingsPath);
+ const settingsDoc=await readDocument(settingsPath);diagnostic('settings loaded');
  if(settingsDoc?.id!==draftId)throw Error('Examination Settings missing or changed');
  const settings={...settingsDoc,settingsId:draftId};
  const components=validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
  const upper=['11','12'].includes(classId);
  if(upper&&(typeof api.getDocFromServer!=='function'||typeof api.getDocsFromServer!=='function'))throw Error('NEB server-only roster evidence required');
  const isElective=upper||['9','10'].includes(classId)&&!!electiveSlotForSubject(duty.subjectName);
+ // The shared reviewed-save ledger is IEMIS 1–10 only. NEB 11/12, other
+ // terms and elective subjects stay on the private Teacher Draft path.
+ const registryForSharedLedger=['1','2','3','4','5','6','7','8','9','10'].includes(classId)
+  ?await readDocument('schools/'+schoolId):null;
+ const sharedLedgerLookup=!!registryForSharedLedger&&registryForSharedLedger.rosterManifestMode==='ready'
+  &&registryForSharedLedger.sparkReviewedClassSavesEnabled===true
+  &&['1st','2nd','final'].includes(examId)&&!isElective;
  const readRoster=async()=>{
   const full=await loadCompleteClassRoster({db,api:upper?{...api,getDocs:api.getDocsFromServer}:api,actor,schoolId,classId});check();
   if(!isElective)return full;
@@ -73,64 +95,84 @@ export async function loadSchoolAdminTeacherDraftReview({
   if(!elective?.complete||!elective.count||full.students.some(s=>!isActiveEnrolledStudent(s)))throw Object.assign(Error('Elective selection review incomplete'),{code:'smss/elective-roster-required'});
   return {...full,students:elective.students,studentIds:elective.studentIds,count:elective.count,fullStudents:full.students};
  };
- const roster=await readRoster();
+ diagnostic('before roster');
+ const roster=await readRoster();diagnostic('roster loaded');
  check();
  if(roster.students.some(student=>!isActiveEnrolledStudent(student)))
   throw Error('Class roster contains inactive records; review enrollment first');
  const draftPath='schools/'+schoolId+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+draftId;
- const stored=await readDocument(draftPath);
- await verifyDuty();
- if(!stored){
-  // A missing Draft is also a time-sensitive result: do not report "not found"
-  // if it appears, or the roster/settings/duty change during this lookup.
-  const [freshRoster,latestSettings,latestDraft]=await Promise.all([
-   readRoster(),
-   readDocument(settingsPath),readDocument(draftPath)
+ const ledgerPath='schools/'+schoolId+'/spark_reviewed_class_saves/'+draftId;
+ const [stored,ledgerStored]=await Promise.all([readDocument(draftPath),sharedLedgerLookup?readDocument(ledgerPath):Promise.resolve(null)]);diagnostic('saved records loaded');
+ const sharedLedger=!!ledgerStored;
+ const selectedStored=sharedLedger?ledgerStored.draft:stored;
+ // readDocument returns document data without a synthetic ID field.
+ const sharedSaved=sharedLedger?ledgerStored:null;
+ // Shared Main Ledger saves are pinned to the compact class-roster manifest.
+ // A full student scan intentionally has no manifest version, so read and
+ // verify the authoritative manifest before validating a shared save.
+ const sharedManifest=sharedLedger?await loadDraftRoster({db,api,actor,schoolId,classId}):null;diagnostic('roster manifest loaded');
+ if(sharedLedger&&(sharedManifest?.mode!=='ready'||!sameMarkJson(sharedManifest.studentIds,roster.studentIds)))
+  throw Error('Main Ledger roster manifest missing or changed; reload class');
+ await verifyDuty();diagnostic('teacher duty reverified');
+ if(!selectedStored){
+  // A missing record is time-sensitive: recheck both the legacy Draft and shared Main Ledger.
+  const [freshRoster,latestSettings,latestDraft,latestLedger]=await Promise.all([
+   readRoster(),readDocument(settingsPath),readDocument(draftPath),sharedLedgerLookup?readDocument(ledgerPath):Promise.resolve(null)
   ]);
   check();
-  if(latestDraft||
+  if(latestDraft||latestLedger||
    (isElective&&!sameFirestoreRecord(roster.fullStudents,freshRoster.fullStudents))||roster.count!==freshRoster.count||
    roster.studentIds.some((id,i)=>id!==freshRoster.studentIds[i])||
    roster.students.some((student,i)=>!sameFirestoreRecord(student,freshRoster.students[i]))||
    freshRoster.students.some(student=>!isActiveEnrolledStudent(student)))
-   throw Error('Teacher Draft or enrollment changed during lookup; reload');
+   throw Error('Teacher Draft or enrollment changed during lookup; reload (Main Ledger also rechecked)');
   if(!latestSettings||JSON.stringify(latestSettings)!==JSON.stringify(settingsDoc))
-   throw Error('Examination Settings changed during Teacher Draft lookup');
+   throw Error('Examination Settings changed during Teacher Main Ledger lookup');
   await verifyDuty();
   check();
   return Object.freeze({found:false,schoolId,teacherUid,classId,subjectId,examId,
    subjectName:duty.subjectName,electiveReview:isElective,rosterCount:roster.count,entries:Object.freeze([]),
-   reviewOnly:true,officialMarksWritten:false,publicationAllowed:false});
+   reviewOnly:true,sharedLedger,officialMarksWritten:false,publicationAllowed:false});
  }
- const verified=verifyStoredTeacherClassDraft({
+ diagnostic('before saved snapshot verification');
+ const verified=sharedLedger?verifyReviewedClassSnapshot({
+  schoolId,classId,subjectId,examId,
+  manifest:{schoolId,classId,version:sharedManifest.version,ids:sharedManifest.studentIds},
+  settings:{...settings,id:draftId},saved:sharedSaved
+ }):verifyStoredTeacherClassDraft({
   actor:teacher,schoolId,classId,subjectId,examId,settings,
-  expectedStudentIds:roster.studentIds,stored
+  expectedStudentIds:roster.studentIds,stored:selectedStored
  });
- // Re-read all authoritative inputs after validating the draft. A mid-read
- // assignment, role, enrollment, settings or revision change must not appear approved.
- const [freshRoster,latestSettings,latestDraft]=await Promise.all([
-  readRoster(),
-  readDocument(settingsPath),readDocument(draftPath)
+ // Re-read all authoritative inputs after validation; never approve a stale ledger or draft.
+ const [freshRoster,latestSettings,latestDraft,latestLedger,freshSharedManifest]=await Promise.all([
+  readRoster(),readDocument(settingsPath),readDocument(draftPath),sharedLedger?readDocument(ledgerPath):Promise.resolve(null),
+  sharedLedger?loadDraftRoster({db,api,actor,schoolId,classId}):Promise.resolve(null)
  ]);
- check();
+ check();diagnostic('fresh authoritative records loaded');
  if((isElective&&!sameFirestoreRecord(roster.fullStudents,freshRoster.fullStudents))||roster.count!==freshRoster.count||
   roster.studentIds.some((id,i)=>id!==freshRoster.studentIds[i])||
   roster.students.some((student,i)=>!sameFirestoreRecord(student,freshRoster.students[i]))||
   freshRoster.students.some(student=>!isActiveEnrolledStudent(student)))
-  throw Error('Enrollment changed during Teacher Draft Review');
+  throw Error('Enrollment changed during Teacher Main Ledger Review');
  if(!latestSettings||JSON.stringify(latestSettings)!==JSON.stringify(settingsDoc))
-  throw Error('Examination Settings changed during Teacher Draft Review');
- if(!latestDraft||latestDraft.revision!==stored.revision||
-  !sameTeacherDraftEntries(latestDraft.entries,stored.entries))
+  throw Error('Examination Settings changed during Teacher Main Ledger Review');
+ if(sharedLedger){
+  if(freshSharedManifest?.mode!=='ready'||freshSharedManifest.version!==sharedManifest.version||
+     !sameMarkJson(freshSharedManifest.studentIds,sharedManifest.studentIds))
+   throw Error('Main Ledger roster manifest changed during Review');
+  if(!latestLedger||latestLedger.saveRevision!==ledgerStored.saveRevision||!sameFirestoreRecord(latestLedger,ledgerStored))
+   throw Error('Main Ledger revision or marks changed during Review');
+ }else if(!latestDraft||latestDraft.revision!==selectedStored.revision||
+  !sameTeacherDraftEntries(latestDraft.entries,selectedStored.entries))
   throw Error('Teacher Draft revision or marks changed during Review');
- await verifyDuty();
+ await verifyDuty();diagnostic('final teacher duty verified');
  check();
  let electiveCopyContext=null;
  if(isElective){
   const registry=await readDocument('schools/'+schoolId);
   if(registry?.rosterManifestMode==='ready'){
    const manifest=await loadDraftRoster({db,api,actor,schoolId,classId});check();
-   if(manifest.mode!=='ready'||!sameMarkJson(manifest.studentIds,[...roster.fullStudents.map(s=>s.id)].sort()))throw Error('Class manifest changed during Teacher Draft Review');
+   if(manifest.mode!=='ready'||!sameMarkJson(manifest.studentIds,[...roster.fullStudents.map(s=>s.id)].sort()))throw Error('Class manifest changed during Teacher Main Ledger Review');
    electiveCopyContext={rosterVersion:manifest.version,components:structuredClone(settings.components),electiveStudentIds:[...roster.studentIds]};
    await verifyDuty();check();
   }
@@ -141,9 +183,9 @@ export async function loadSchoolAdminTeacherDraftReview({
   studentName:studentDisplayName(byStudent.get(entry.studentId)??{id:entry.studentId})
  }));
  return Object.freeze({found:true,schoolId,teacherUid,classId,subjectId,examId,
-  subjectName:duty.subjectName,electiveReview:isElective,electiveCopyContext,rosterCount:roster.count,revision:verified.revision,
+  subjectName:duty.subjectName,electiveReview:isElective,electiveCopyContext,rosterCount:roster.count,revision:verified.revision,saveRevision:verified.saveRevision,
   components:Object.freeze(components),entries:Object.freeze(entries),
-  reviewOnly:true,officialMarksWritten:false,publicationAllowed:false});
+  reviewOnly:true,sharedLedger,officialMarksWritten:false,publicationAllowed:false});
 }
 
 // Read-only comparison of an existing Admin Draft against the verified teacher

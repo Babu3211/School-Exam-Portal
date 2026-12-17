@@ -13,8 +13,10 @@ import {discoverVerifiedSubjectExamSettings} from './discover-subject-exam-setti
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {teacherDisplayColumns,refreshTeacherRowFullMarks,achievementLabel} from './teacher-mark-display.mjs';
-import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
+import {saveTeacherMarksToMainLedger} from './teacher-direct-main-ledger-save.mjs';
 import {saveVerifiedTeacherClassDraft} from './save-verified-teacher-class-draft.mjs';
+import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
+import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {verifyTeacherSubjectAssignment} from './verified-teacher-subject-assignment.mjs';
@@ -187,14 +189,14 @@ $('loadAttendance').onclick=async()=>{
 
 function clearTeacherDraft(){
  resetLegacyMarks();
- draftEpoch++;draftContext=null;setRevisionAction($('saveTeacherDraft'),null,'assigned subject draft (not published)');draftInspected=false;draftRecoveryRequired=false;savedFormSnapshot=null;
+ draftEpoch++;draftContext=null;setRevisionAction($('saveTeacherDraft'),null,'Main Mark Ledger (not published)');draftInspected=false;draftRecoveryRequired=false;savedFormSnapshot=null;
  $('teacherDraftRows').replaceChildren();$('teacherDraftHeader').replaceChildren();
  $('teacherDraftStatus').textContent='';$('teacherDraftStatus').removeAttribute('title');
  $('inspectTeacherDraft').disabled=true;$('saveTeacherDraft').disabled=true;
  $('teacherExcelFile').value='';$('teacherExcelFile').disabled=true;$('teacherExcelImport').disabled=true;$('teacherExcelSample').disabled=true;
 }
 function lockTeacherDraft(value){
- setRevisionAction($('saveTeacherDraft'),draftContext?.revision,'assigned subject draft (not published)');
+ setRevisionAction($('saveTeacherDraft'),draftContext?.revision,'Main Mark Ledger (not published)');
  $('teacherDraftArea').hidden=!actor;
  $('draftTerm').disabled=value||!actor;
  $('loadLegacyMarks').disabled=value||!actor||!$('subjectId').value||!['1st','2nd','3rd','final'].includes($('draftTerm').value);
@@ -241,7 +243,7 @@ $('teacherDraftRows').addEventListener('input',event=>{
 });
 function collectTeacherDraft(){
  if(!draftContext||!actor||actor.role!=='teacher'||auth?.currentUser?.uid!==actor.uid)
-  throw Error('Teacher Login or Draft context missing');
+  throw Error('Teacher Login or Mark Entry context missing');
  const rows=[...$('teacherDraftRows').children],seen=new Map();
  if(rows.length!==draftContext.students.length)throw Error('Student rows changed; reload');
  for(const row of rows){
@@ -298,20 +300,29 @@ $('loadTeacherDraft').onclick=async()=>{
   roster=selectSubjectDraftRoster(roster,elective);
   await revalidate();
   if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in class roster');
-  const path=api.doc(db,'schools',id,'teacher_mark_drafts',uid,
-   'class_drafts',settings.settingsId);
-  stage='सुरक्षित Draft';
-  const snap=await api.getDocFromServer(path);
-  await revalidate();
-  const restored=snap?.exists?.()?verifyStoredTeacherClassDraft({
-   actor,schoolId:id,classId,subjectId,examId,settings,
-   expectedStudentIds:roster.studentIds,stored:snap.data()}):null;
+  // Match Save routing exactly: only enabled, supported IEMIS scopes read
+  // the shared ledger. NEB and other guarded scopes restore their private Draft.
+  const schoolSnap=await api.getDocFromServer(api.doc(db,'schools',id));
+  const directLedger=schoolSnap.exists()&&schoolSnap.data()?.sparkReviewedClassSavesEnabled===true&&
+   schoolSnap.data()?.sparkAssignedTeacherInternalSaveEnabled===true&&
+   /^(?:[1-9]|10)$/.test(classId)&&['1st','2nd','final'].includes(examId)&&!roster.elective;
+  const manifestSnap=directLedger?await api.getDocFromServer(api.doc(db,'schools',id,'class_roster_manifests',classId)):null;
+  const ledgerSnap=directLedger?await api.getDocFromServer(api.doc(db,'schools',id,'spark_reviewed_class_saves',settings.settingsId)):null;
+  const savedLedger=ledgerSnap?.exists?.()?verifyReviewedClassSnapshot({schoolId:id,classId,subjectId,examId,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data()}):null;
+  let restored=null;
+  if(!directLedger){
+   stage='सुरक्षित Draft';
+   const draftRef=api.doc(db,'schools',id,'teacher_mark_drafts',uid,'class_drafts',settings.settingsId);
+   const draftSnap=await api.getDocFromServer(draftRef);
+   await revalidate();
+   restored=draftSnap?.exists?.()?verifyStoredTeacherClassDraft({actor,schoolId:id,classId,subjectId,examId,settings,expectedStudentIds:roster.studentIds,stored:draftSnap.data()}):null;
+  }
   await verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId:id,classId,subjectId,revalidate});
   await verifyLive();
   if(current!==draftEpoch)return;
   const students=[...roster.students].sort((a,b)=>
    studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{numeric:true})||a.id.localeCompare(b.id));
-  draftContext={schoolId:id,classId,subjectId,examId,settings,students,revision:restored?.revision??0,loadedContext:subjectDraftLoadedContext(roster,settings)};
+  draftContext={schoolId:id,classId,subjectId,examId,settings,students,revision:restored?.revision??0,saveRevision:savedLedger?.saveRevision??0,loadedContext:subjectDraftLoadedContext(roster,settings)};
   let prefill=null;
   if(!restored&&['1st','2nd','3rd','final'].includes(examId)&&/^(?:[1-9]|10)$/.test(classId)){
    const assertCurrent=()=>{if(current!==draftEpoch||request!==epoch||selection!==selectionEpoch||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==id||classId!==$('classId').value||subjectId!==$('subjectId').value||examId!==$('draftTerm').value)throw Error('Teacher Draft selection changed')};
@@ -321,7 +332,7 @@ $('loadTeacherDraft').onclick=async()=>{
    await verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId:id,classId,subjectId,revalidate});
    await verifyLive();assertCurrent();
   }
-  const previous=new Map((restored?.entries??prefill?.entries??[]).map(row=>[row.studentId,row]));
+  const previous=new Map((savedLedger?.entries??restored?.entries??prefill?.entries??[]).map(row=>[row.studentId,row]));
   const header=$('teacherDraftHeader');header.replaceChildren();
   const columns=teacherDisplayColumns(settings.components,classId);
   for(const column of [{label:'Student'},{label:'Absent'},...columns]){
@@ -355,11 +366,11 @@ $('loadTeacherDraft').onclick=async()=>{
   const status=$('teacherDraftStatus');status.removeAttribute('title');
   if(prefill){
    const full=legacyDraftPrefillStatus(prefill,roster.studentIds.length);
-   const reason=({'No original marks':'पुराना अङ्क भेटिएनन्।','Multiple original exams; no automatic copy':'एकभन्दा बढी मूल परीक्षा भेटिए।','Original academic year not verified':'मूल शैक्षिक वर्ष प्रमाणित भएन।','Saved Draft retained':'पुरानो Draft सुरक्षित छ।'})[prefill.reason]??(prefill.reason?'पुराना अभिलेख जाँच आवश्यक छ।':'');
+   const reason=({'No original marks':'पुराना अङ्क भेटिएनन्।','Multiple original exams; no automatic copy':'एकभन्दा बढी मूल परीक्षा भेटिए।','Original academic year not verified':'मूल शैक्षिक वर्ष प्रमाणित भएन।','Saved Draft retained':'पहिलेका अङ्क सुरक्षित छन्।'})[prefill.reason]??(prefill.reason?'पुराना अभिलेख जाँच आवश्यक छ।':'');
    status.title=full;
    status.textContent=roster.count+' विद्यार्थी · '+prefill.loaded+' पुराना अङ्क भरिए · '+(roster.count-prefill.loaded)+' बाँकी। '+(prefill.skipped?prefill.skipped+' पुराना अभिलेख जाँच आवश्यक। ':'')+(reason?reason+' ':'')+(roster.count>prefill.loaded?'प्रमाणित अङ्क मात्र भर्नुहोस्।':'');
-  }else status.textContent=roster.count+' विद्यार्थी · '+(restored?'Draft Revision '+restored.revision+' सुरक्षित छ।':'नयाँ Draft।');
- }catch(e){if(current===draftEpoch&&request===epoch){clearTeacherDraft();$('teacherDraftStatus').textContent='Teacher Draft खोल्न सकिएन ('+stage+'): '+neError(e)}}
+  }else status.textContent=roster.count+' विद्यार्थी · '+(savedLedger?'Main Mark Ledger Revision '+savedLedger.saveRevision+' सुरक्षित छ।':restored?'Draft Revision '+restored.revision+' सुरक्षित छ।':'नयाँ Mark Entry।');
+ }catch(e){if(current===draftEpoch&&request===epoch){clearTeacherDraft();$('teacherDraftStatus').textContent='Mark Entry खोल्न सकिएन ('+stage+'): '+neError(e)}}
  finally{if(request===epoch)lock(false)}
 };
 // Reuse the existing Admin XLSX sample/parser. The teacher must still have a
@@ -445,32 +456,33 @@ $('saveTeacherDraft').onclick=async()=>{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Teacher session expired');
   const check=()=>{if(epoch!==request||draftEpoch!==current||actor!==selectedActor||auth?.currentUser?.uid!==selectedActor.uid)throw Error('Teacher Login changed')};
   check();
-  if(!confirmSaveReview('Class: '+c.classId+' | Term: '+c.examId+' | Subject: '+c.subjectId+'\nStudents: '+drafts.length+'\nSave privately for Admin review only. No shared marks or publication will be changed.',c.revision>0?'Update':'Save'))return;
-  const saved=await saveVerifiedTeacherClassDraft({db,api,auth,actor:selectedActor,
-   schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,
-   examId:c.examId,drafts,expectedRevision:c.revision,loadedContext:c.loadedContext});
-  if(epoch!==request||draftEpoch!==current||actor!==selectedActor||
-   auth?.currentUser?.uid!==selectedActor.uid)return;
-  if(saved.rosterReverified!==true)throw Error('Teacher Draft verification incomplete');
-  check();
-  c.revision=saved.revision;setRevisionAction($('saveTeacherDraft'),c.revision,'assigned subject for Admin review');savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));draftInspected=false;
-  $('teacherDraftStatus').textContent=saved.rosterCount+' विद्यार्थीको अङ्क Admin review का लागि private Draft मा सुरक्षित भयो।';
-  message('Private Draft saved for Admin review.');window.alert(saved.revision>1?'Updated successfully.':'Saved successfully.');
+  const schoolSnap=await api.getDocFromServer(api.doc(db,'schools',c.schoolId));check();
+  const sharedLedgerEnabled=schoolSnap.exists()&&schoolSnap.data()?.sparkReviewedClassSavesEnabled===true&&schoolSnap.data()?.sparkAssignedTeacherInternalSaveEnabled===true&&/^(?:[1-9]|10)$/.test(c.classId)&&['1st','2nd','final'].includes(c.examId)&&!!c.loadedContext?.rosterVersion&&!c.loadedContext?.electiveStudentIds;
+  if(sharedLedgerEnabled){
+   if(!confirmSaveReview('Class: '+c.classId+' | Term: '+c.examId+' | Subject: '+c.subjectId+'\nStudents: '+drafts.length+'\nSave directly to the shared Main Mark Ledger. Online Result publication is separate.',c.saveRevision>0?'Update':'Save'))return;
+   const saved=await saveTeacherMarksToMainLedger({db,api,auth,actor:selectedActor,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,examId:c.examId,drafts,loadedContext:c.loadedContext,expectedSaveRevision:c.saveRevision,check});
+   if(epoch!==request||draftEpoch!==current||actor!==selectedActor||auth?.currentUser?.uid!==selectedActor.uid)return;
+   check();c.saveRevision=saved.saveRevision;setRevisionAction($('saveTeacherDraft'),c.saveRevision,'Main Mark Ledger');savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));draftInspected=false;
+   $('teacherDraftStatus').textContent=saved.rosterCount+' विद्यार्थीको अङ्क साझा Main Mark Ledger मा सुरक्षित भयो। Online Result Publish गरिएको छैन।';
+   message('Main Mark Ledger मा Save सफल भयो।');window.alert(saved.saveRevision>1?'Updated successfully.':'Saved successfully.');
+  }else{
+   if(!confirmSaveReview('Class: '+c.classId+' | Term: '+c.examId+' | Subject: '+c.subjectId+'\nStudents: '+drafts.length+'\nSave privately for Admin review only. No shared marks or publication will be changed.',c.revision>0?'Update':'Save'))return;
+   const saved=await saveVerifiedTeacherClassDraft({db,api,auth,actor:selectedActor,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,examId:c.examId,drafts,expectedRevision:c.revision,loadedContext:c.loadedContext});
+   if(epoch!==request||draftEpoch!==current||actor!==selectedActor||auth?.currentUser?.uid!==selectedActor.uid)return;
+   if(saved.rosterReverified!==true)throw Error('Teacher Draft verification incomplete');
+   check();c.revision=saved.revision;setRevisionAction($('saveTeacherDraft'),c.revision,'assigned subject for Admin review');savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));draftInspected=false;
+   $('teacherDraftStatus').textContent=saved.rosterCount+' विद्यार्थीको अङ्क Admin review का लागि private Draft मा सुरक्षित भयो।';
+   message('Private Draft saved for Admin review.');window.alert(saved.revision>1?'Updated successfully.':'Saved successfully.');
+  }
  }catch(e){
   if(epoch===request&&draftEpoch===current){
-   const cause=e.cause??e;
-   const quota=typeof cause?.code==='string'&&cause.code.replace(/^firestore\//,'')==='resource-exhausted';
-   if(quota&&active()&&actor===selectedActor&&auth?.currentUser?.uid===selectedActor.uid){
-    draftRecoveryRequired=true;draftInspected=false;
-    $('teacherDraftStatus').textContent=(e.name==='TeacherDraftPostSaveReviewError'?'Saved Revision '+e.revision+' Commit भएको छ, तर अन्तिम जाँच असफल भयो। ':'Save को स्थिति पुष्टि भएन। ')+'Firebase RESOURCE_EXHAUSTED: दैनिक Quota सकिएको हो भन्ने निश्चित छैन। भरेका अङ्क यसै स्क्रिनमा राखिएका छन्। आवश्यक परे सुरक्षित रूपमा टिप्नुहोस्। पुनः Save नगर्नुहोस्; कक्षा Reload गर्नुअघि अङ्क जोगाउनुहोस् र सुरक्षित Revision जाँच्नुहोस्।';
-    return;
-   }
-   clearTeacherDraft();
+   // Never discard teacher-entered marks on permission, network or quota errors.
+   // A transaction may have committed even when the client cannot confirm it.
+   draftRecoveryRequired=true;draftInspected=false;
+   const committed=e.name==='MainLedgerPostSaveVerificationError';
    $('teacherDraftStatus').textContent=
-    (e.name==='TeacherDraftPostSaveReviewError'
-     ? 'Saved Revision '+e.revision+' Commit भएको छ, तर अन्तिम जाँच असफल भयो। '
-     : 'Save को स्थिति पुष्टि भएन। ')+
-    'पुनः Save नगर्नुहोस्; पहिले कक्षा र सुरक्षित Revision Reload गरी जाँच्नुहोस्। कारण: '+neError(e.cause??e);
+    (committed?'Saved Revision '+e.revision+' Commit भएको हुन सक्छ, तर अन्तिम जाँच पूरा भएन। ':'Save को स्थिति पुष्टि भएन। ')+
+    'भरेका अङ्क यहीँ सुरक्षित राखिएका छन्। पुनः Save नगर्नुहोस्; पहिले Admin/Main Mark Ledger मा सुरक्षित Revision जाँच्नुहोस्। कारण: '+neError(e.cause??e);
   }
  }finally{if(epoch===request)lock(false)}
 };

@@ -14,8 +14,8 @@ import {loadDisplayClassRoster} from './draft-roster-source.mjs';
 import {readElectiveSubjectRoster,selectSubjectDraftRoster,subjectDraftLoadedContext} from './elective-roster-display.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
-import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
-import {saveVerifiedTeacherClassDraft} from './save-verified-teacher-class-draft.mjs';
+import {saveTeacherMarksToMainLedger} from './teacher-direct-main-ledger-save.mjs';
+import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {loadAssignedLegacyMarks,createLegacyGridStudentReader} from './assigned-legacy-marks.mjs';
 import {prepareLegacyDraftPrefill} from './legacy-draft-prefill.mjs';
 import {neError,confirmSaveReview} from './nepali-feedback.mjs';
@@ -50,9 +50,9 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
   const j=grid?.selectedSubjects.size===1?[...grid.selectedSubjects][0]:null,scope=j===null?null:grid.options.scopes[j];
   save.disabled=busy||recovery||!scope;sample.disabled=exportExcel.disabled=file.disabled=busy||recovery||!scope;
   search.closest('label').hidden=!grid;save.parentElement.hidden=!grid;body.inert=busy||recovery;
-  setRevisionAction(save,scope?.revision,'assigned subject draft (not published)');
+  setRevisionAction(save,scope?.revision,'Main Mark Ledger (not published)');
  };
- const clear=()=>{clearTimeout(prepareTimer);ready.invalidate();seq++;grid?.destroy();grid=null;recovery=false;search.value='';file.value='';status.textContent='';sync()};
+ const clear=()=>{clearTimeout(prepareTimer);ready.invalidate();seq++;grid?.destroy();grid=null;recovery=false;search.value='';file.value='';status.textContent='';delete status.dataset.loadPhase;delete status.dataset.errorCode;delete status.dataset.errorMessage;sync()};
  const changed=event=>{
   if(!guardGridScopeChange({event,filters,previous,busy,dirty:dirty(),confirmDiscard:()=>window.confirm('असुरक्षित अङ्क हटाउने?')}))return;
   clear();previous=filters.map(f=>f.value);sync();schedulePreparation();
@@ -78,35 +78,45 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
  const duty=(subjectId,classId,check)=>verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId,classId,subjectId,revalidate:check});
  const setBusy=value=>{busy=value;sync()};
  async function prepareGrid(classId,examId,ids,check){
-   await verify(check);
+   status.dataset.loadPhase='verify-session';await verify(check);
    if(!ids.length||new Set(ids).size!==ids.length||ids.length>100)throw Error('Verified assigned subjects required');
    // These options were enumerated by the existing duty controller; never
    // trust DOM alone. Verify every selected ID against the current server duty.
-   const assigned=await boundedReadBatch(ids,2,subjectId=>duty(subjectId,classId,check),check);
-   const roster=await loadDisplayClassRoster({db,api:serverApi,actor,schoolId,classId});check();
+   status.dataset.loadPhase='verify-assigned-subjects';const assigned=await boundedReadBatch(ids,2,subjectId=>duty(subjectId,classId,check),check);
+   status.dataset.loadPhase='load-class-roster';const roster=await loadDisplayClassRoster({db,api:serverApi,actor,schoolId,classId});check();
    if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive roster');
    const studentReader=createLegacyGridStudentReader({db,api:serverApi,actor,schoolId,classId,term:examId,assertCurrent:check,roster});
    const scopes=[],skipped=[];let reviewCount=0;
    const loaded=await boundedReadBatch(assigned,2,async assignedSubject=>{
     const subjectId=assignedSubject.subjectId,context={schoolId,classId,subjectId,examId};
-    const settings=await discoverVerifiedSubjectExamSettings({db,api:serverApi,...context,revalidate:check});check();
+    status.dataset.loadPhase='load-subject-settings';const settings=await discoverVerifiedSubjectExamSettings({db,api:serverApi,...context,revalidate:check});check();
     let schema;try{schema=configuredGridSchema({...context,settings})}catch{return {skipped:assignedSubject.subjectName}}
-    const elective=await readElectiveSubjectRoster({db,api:serverApi,actor,schoolId,classId,subjectId,expectedStudentIds:roster.studentIds,assertCurrent:check});check();
+    status.dataset.loadPhase='load-elective-roster';const elective=await readElectiveSubjectRoster({db,api:serverApi,actor,schoolId,classId,subjectId,expectedStudentIds:roster.studentIds,assertCurrent:check});check();
     if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready')){return {skipped:assignedSubject.subjectName};}
     const scoped=selectSubjectDraftRoster(roster,elective);
-    const snap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'teacher_mark_drafts',uid,'class_drafts',settings.settingsId));check();
-    const restored=snap.exists()?verifyStoredTeacherClassDraft({actor,...context,settings,expectedStudentIds:scoped.studentIds,stored:snap.data()}):null;
+    const restored=null; // Main Mark Ledger is the sole live teacher save source.
+    // Firestore Rules intentionally deny reads of the class manifest and
+    // ledger until the school's shared Main Mark Ledger feature is enabled.
+    // Keep the V46-compatible Draft-only grid without probing either path.
+    status.dataset.loadPhase='read-school-ledger-gate';const schoolSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId));check();
+    const ledgerReadable=schoolSnap.exists()&&schoolSnap.data()?.sparkReviewedClassSavesEnabled===true;
+    let ledgerSnap=null,manifestSnap=null;
+    if(ledgerReadable){
+     status.dataset.loadPhase='read-class-roster-manifest';manifestSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'class_roster_manifests',classId));check();
+     status.dataset.loadPhase='read-shared-main-ledger';ledgerSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',settings.settingsId));check();
+    }
+    const savedLedger=ledgerSnap?.exists()?verifyReviewedClassSnapshot({schoolId,...context,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data()}):null;
     let entries=restored?.entries??[],needsReview=false;
     if(!restored){
-     const history=await loadAssignedLegacyMarks({db,api:serverApi,actor,schoolId,classId,subjectId,term:examId,assertCurrent:check,studentReader});check();
+     status.dataset.loadPhase='load-legacy-marks';const history=await loadAssignedLegacyMarks({db,api:serverApi,actor,schoolId,classId,subjectId,term:examId,assertCurrent:check,studentReader});check();
      const prefill=prepareLegacyDraftPrefill({history,settings,studentIds:scoped.studentIds});entries=prefill.entries;
      needsReview=!!(prefill.reason||prefill.skipped);
     }
     await duty(subjectId,classId,check);
-    return {scope:{name:assignedSubject.subjectName,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map(entries.map(row=>[row.studentId,row])),revision:restored?.revision??0},needsReview};
+    return {scope:{name:assignedSubject.subjectName,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map((savedLedger?.entries??entries).map(row=>[row.studentId,row])),revision:savedLedger?.saveRevision??0},needsReview};
    },check);
    for(const item of loaded){if(item.skipped!==undefined)skipped.push(item.skipped);else{scopes.push(item.scope);if(item.needsReview)reviewCount++;}}
-   await verify(check);if(scopes.length){assertDistinctGridSubjects(scopes);if(roster.count*scopes.length>12000)throw Error('Grid too large; use Single Subject');}
+   status.dataset.loadPhase='final-session-check';await verify(check);if(scopes.length){assertDistinctGridSubjects(scopes);if(roster.count*scopes.length>12000)throw Error('Grid too large; use Single Subject');}
    return {roster,scopes,skipped,reviewCount};
  }
  const gridKey=(classId,examId,ids)=>JSON.stringify([seq,uid,schoolId,classId,examId,ids]);
@@ -127,7 +137,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
   if(dirty()&&!window.confirm('असुरक्षित अङ्क हटाउने?'))return;
   clearTimeout(prepareTimer);if(grid)clear();
   previous=filters.map(f=>f.value);const n=seq,classId=filters[0].value,examId=filters[1].value,ids=selected(),check=preparationCheck(n,classId,examId,ids);
-  setBusy(true);status.textContent='Mark Entry लोड हुँदैछ…';
+  setBusy(true);status.textContent='Mark Entry लोड हुँदैछ…';status.dataset.loadPhase='prepare-grid';
   try{
    const {roster,scopes,skipped,reviewCount}=await ready.take(gridKey(classId,examId,ids),()=>prepareGrid(classId,examId,ids,check));check();
    await verify(check);
@@ -139,7 +149,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
    grid=new ConfiguredV46Grid(body,{classNo:classId,term:gridTerms[examId],examId,students,subjects:scopes.map(s=>s.name),scopes,records:[],canView:applicable,canEdit:(student,name)=>!disposed&&isCurrent()&&auth.currentUser?.uid===uid&&applicable(student,name),message:s=>{status.textContent=s}});
    grid.selectedSubjects.add(0);grid.render();
    status.textContent=roster.count+' विद्यार्थी · '+scopes.length+' विषय'+(skipped.length?' · Single Subject: '+skipped.join(', '):'')+(reviewCount?' · पुराना अङ्क जाँच्नुहोस्।':'');
-  }catch(e){if(n===seq&&!disposed){clear();status.textContent='अङ्क खोल्न सकिएन: '+neError(e)}}
+  }catch(e){if(n===seq&&!disposed){const phase=status.dataset.loadPhase??'unknown';status.dataset.errorCode=String(e?.code??'unknown');status.dataset.errorMessage=String(e?.message??e).slice(0,240);clear();status.dataset.loadPhase=phase;status.dataset.errorCode=String(e?.code??'unknown');status.dataset.errorMessage=String(e?.message??e).slice(0,240);status.textContent='अङ्क खोल्न सकिएन: '+neError(e)}}
   finally{setBusy(false)}
  };
  const syncAfterEdit=()=>queueMicrotask(()=>{if(!disposed)sync()});
@@ -159,12 +169,11 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
   try{check();plan=current.prepareSubject()}catch(e){status.textContent=neError(e);return}
   setBusy(true);current.busy=true;
   try{await verify(check);const s=plan.scope;await duty(s.context.subjectId,classId,check);check();
-   if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+s.name+'\nStudents: '+s.studentIds.length+'\nSave privately for Admin review only. No shared marks or publication will be changed.',s.revision>0?'Update':'Save'))return;
-   const result=await saveVerifiedTeacherClassDraft({db,api,auth,actor,...s.context,drafts:plan.drafts,expectedRevision:s.revision,loadedContext:s.loadedContext});check();
-   if(result.rosterReverified!==true)throw Error('Saved revision verification incomplete');
-   s.revision=result.revision;for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
-   status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Admin review का लागि private Draft सुरक्षित।';
-   window.alert(result.revision>1?'Updated successfully.':'Saved successfully.');
+   if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+s.name+'\nStudents: '+s.studentIds.length+'\nSave directly to the shared Main Mark Ledger. Online Result publication is separate.',s.revision>0?'Update':'Save'))return;
+   const result=await saveTeacherMarksToMainLedger({db,api:serverApi,auth,actor, ...s.context,drafts:plan.drafts,loadedContext:s.loadedContext,expectedSaveRevision:s.revision,check});check();
+   s.revision=result.saveRevision;for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
+   status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · साझा Main Mark Ledger मा सुरक्षित। Online Result Publish गरिएको छैन।';
+   window.alert(result.saveRevision>1?'Updated successfully.':'Saved successfully.');
   }catch(e){if(n===seq&&!disposed){recovery=true;status.textContent='Save पुष्टि भएन। अङ्क यहीँ सुरक्षित राखिएको छ; फेरि Save नगर्नुहोस्। '+neError(e.cause??e)}}
   finally{current.busy=false;setBusy(false)}
  };
