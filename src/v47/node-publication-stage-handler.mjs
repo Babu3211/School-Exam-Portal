@@ -1,3 +1,4 @@
+import {createV47SchoolWriteFreezeFirestore} from './school-write-freeze-guard.mjs';
 /**
  * V47 isolated Node-only POST /api/v47/publication/stage.
  * Stage complete-class pages ONLY; it cannot write official pointers, grade
@@ -55,11 +56,12 @@ export function createV47NodePublicationStageHandler({auth,firestore}){
       decoded.firebase?.sign_in_provider==='anonymous')
     throw Error('Verified School Admin required');
    const actorUid=decoded.uid,scope=body.scope;
-   const readers=createAdminClassPublicationReaders({firestore,...scope,actorUid});
+   const guardedFirestore=createV47SchoolWriteFreezeFirestore(firestore,scope.schoolId);
+   const readers=createAdminClassPublicationReaders({firestore:guardedFirestore,...scope,actorUid});
    // Read a consistent starting school, membership, subject, settings, roster
    // and draft. Reject any stale, forged or cross-school confirmation BEFORE
    // writing even the first staged page.
-   await firestore.runTransaction(async transaction=>{
+   await guardedFirestore.runTransaction(async transaction=>{
     const input=await readers.loadTransactionalAuthoritative({
      ...scope,uid:actorUid,transaction
     });
