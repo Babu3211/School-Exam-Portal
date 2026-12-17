@@ -1,6 +1,6 @@
 import {prepareReviewableLegacySettingsEditor} from '../preview-v46-mark-settings-migration.mjs';
 
-const terms = Object.freeze(['1st','2nd','3rd','final']);
+const terms = Object.freeze(['1st','2nd','final']);
 const groups = Object.freeze({'1-3':['1','2','3'],'4-5':['4','5'],'6-8':['6','7','8'],'9-10':['9','10']});
 const groupFor = cls => Object.keys(groups).find(group=>groups[group].includes(String(cls))) ?? null;
 const norm = value => String(value??'').normalize('NFC').trim().toLocaleLowerCase('en');
