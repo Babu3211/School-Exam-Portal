@@ -34,9 +34,10 @@ The isolated Node runtime also exposes a separately gated `POST /api/v47/delete/
 ```sh
 export V47_DELETE_REVIEW_ENABLED=true
 export V47_DELETE_EXECUTION_ENABLED=true
+export V47_DELETE_RULES_FREEZE_VERIFIED=true
 export V47_DELETE_BACKUP_KEY="$(openssl rand -hex 32)"
 ```
 
 The execution route verifies the School Admin token, takes a temporary school academic-write freeze, rechecks the exact reviewed inventory fingerprint, writes an encrypted snapshot of affected records to the private Admin-only backup collection, applies one bounded Firestore transaction, verifies every changed document, and releases the temporary freeze only after successful verification. If commit verification fails, it deliberately leaves the school frozen for Admin review. The route never deletes the global Firebase Auth identity. Finance history and teacher-authored academic records are preserved.
 
-This is **not production activation**: use only synthetic emulator/staging data until all cascade schemas, rollback/recovery, quota and independent HTTPS hosting have been audited. Never set these flags on a live school runtime or expose the loopback process directly to the internet. Firebase Hosting on Spark still cannot host this Node API; no public HTTPS runtime or DNS is configured by this change.
+This is **not production activation**: use only synthetic emulator/staging data until all cascade schemas, rollback/recovery, quota and independent HTTPS hosting have been audited. The approved active V47 Firestore Rules are deliberately unchanged; the freeze Rules are still a separate candidate in `v47/diagnostics/academic-delete-firestore.rules`. Do not set `V47_DELETE_RULES_FREEZE_VERIFIED=true` until that exact freeze policy has passed Rules review, emulator tests and approved deployment. The runtime now requires this separate acknowledgement in addition to `V47_DELETE_EXECUTION_ENABLED=true`. Never set these flags on a live school runtime or expose the loopback process directly to the internet. Firebase Hosting on Spark still cannot host this Node API; no public HTTPS runtime or DNS is configured by this change.
