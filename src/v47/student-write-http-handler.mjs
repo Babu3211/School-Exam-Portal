@@ -16,6 +16,6 @@ export function createV47StudentWriteHttpHandler({auth,firestore}) {
    const result=await writeVerifiedStudent({idToken:match[1],schoolId:body.schoolId,
     studentId:body.studentId,mode:body.mode,values:body.values,auth,firestore});
    return {status:200,body:{result}};
-  }catch {return {status:403,body:{error:"Access denied or invalid student data"}};}
+  }catch(error) {console.error('[V47 student write service] rejected:',error instanceof Error?error.message:'unknown error');return {status:403,body:{error:"Access denied or invalid student data"}};}
  };
 }
