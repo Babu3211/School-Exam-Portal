@@ -38,7 +38,17 @@ export async function loadSchoolAdminTeacherDraftReview({
  };
  const readDocument=async path=>{
   check();
-  const snap=await api.getDoc(api.doc(db,...path.split('/')));
+  const parts=path.split('/');
+  const kind=path==='schools/'+schoolId?'school registry':
+   parts[2]==='members'?'school membership':
+   parts[2]==='teacher_assignments'?'teacher assignment':
+   parts[2]==='subjects'?'class subject':
+   parts[2]==='mark_settings'?'Assessment Settings':
+   parts[2]==='class_roster_manifests'?'class roster manifest':
+   parts[2]==='students'?'student roster':'school-scoped record';
+  let snap;
+  try{snap=await api.getDoc(api.doc(db,...parts));}
+  catch(error){console.error('[V47 Admin review read failure]',kind,String(error?.code??'unknown'));throw error;}
   check();
   return snap?.exists?.()?snap.data():null;
  };
@@ -50,8 +60,11 @@ export async function loadSchoolAdminTeacherDraftReview({
  };
  const teacher={uid:teacherUid,role:'teacher',active:true,schoolId};
  const verifyTeacher=async()=>{
-  await verifyAdmin();
-  const member=await verifySchoolSession({schoolId,uid:teacherUid,readDocument});
+  try{await verifyAdmin();diagnostic('Admin membership reverified before Teacher membership');}
+  catch(error){console.error('[V47 Admin review verification failure] Admin membership',String(error?.code??'unknown'));throw error;}
+  let member;
+  try{member=await verifySchoolSession({schoolId,uid:teacherUid,readDocument});}
+  catch(error){console.error('[V47 Admin review verification failure] selected Teacher membership',String(error?.code??'unknown'));throw error;}
   check();
   if(member.role!=='teacher')throw Error('Selected Teacher is not an active member');
  };
