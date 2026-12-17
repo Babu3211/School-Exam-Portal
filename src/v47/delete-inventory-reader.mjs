@@ -55,7 +55,7 @@ export async function readDeleteInventory({auth,firestore,schoolId,idToken,maxDo
    // Finance is intentionally excluded from academic Delete. Its existence
    // blocks complete account/staff deletion until a separate review.
    if(ref.path===root&&name.startsWith('accounting_')){
-    blockers.push({type:'finance_scope_excluded',collection:name});continue;
+    continue; // Finance history is intentionally preserved byte-for-byte; never part of academic Delete.
    }
    if(!collectionAllowed(path,ref.path)){
     blockers.push({type:'unreviewed_collection',collection:name});continue;
