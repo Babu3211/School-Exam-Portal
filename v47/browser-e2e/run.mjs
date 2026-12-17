@@ -1583,7 +1583,7 @@ try{
     await module.locator('#v46GridLoad:enabled').click();
     const teacherGridInput=module.locator('#v46GridBody input[data-grid-key="count"]').first();
     await Promise.race([teacherGridInput.waitFor({state:'visible'}),module.locator('#v46GridStatus').filter({hasText:'अङ्क खोल्न सकिएन:'}).waitFor({state:'visible'})]);
-    if(!(await teacherGridInput.isVisible()))throw new Error('Teacher V46 grid load failed: '+await module.locator('#v46GridStatus').textContent());
+    if(!(await teacherGridInput.isVisible()))throw new Error('Teacher V46 grid load failed: '+await module.locator('#v46GridStatus').evaluate(el=>JSON.stringify({text:el.textContent,phase:el.dataset.loadPhase,code:el.dataset.errorCode,message:el.dataset.errorMessage})));
     assert.ok((await module.locator('#v46GridBody thead').textContent()).includes('Full Marks'));
     assert.ok((await module.locator('#v46GridBody thead').textContent()).includes('No. of Learning Achievement'));
     assert.equal(await module.locator('#v46GridBody input[data-grid-subject]').count(),1,'Only assigned Math appears');
