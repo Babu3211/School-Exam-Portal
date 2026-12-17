@@ -70,8 +70,18 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  const actor={uid:member.uid,schoolId,role:'school_admin',active:true};
  const $=id=>root.getElementById(id),doc=$('work').ownerDocument;
  const panel=doc.createElement('section');
- panel.innerHTML='<h3>IEMIS Mark Entry (All Subjects in One Ledger)</h3><p>कक्षा र Term छान्नुहोस्। एक पटकमा एउटा पूरा विषयका अङ्क सुरक्षित गर्नुहोस्।</p><button type="button" id="v46GridLoad">Show Students — IEMIS Grid</button><label>Search Students <input type="search" id="v46GridSearch" placeholder="Name, roll or registration number (if available)"></label><div class="marks-actions"><button type="button" id="v46GridSample" disabled>Download Sample Excel</button><button type="button" id="v46GridExport" disabled>Export Excel</button><label>Import Excel <input id="v46GridFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled></label></div><p id="v46GridStatus" role="status" aria-live="polite"></p><p id="v46GridMissingSettings" role="status" hidden></p><section id="v46GridSavedSubjects" hidden aria-label="Saved subject drafts"><h4>Saved Subject Drafts</h4><p>समीक्षा गर्न सुरक्षित विषय छान्नुहोस्। यस सूचीले आधिकारिक प्रकाशन पुष्टि गर्दैन।</p><div id="v46GridSavedActions" class="marks-actions"></div></section><div id="v46GridBody"></div><button type="button" id="v46GridSave" disabled>Save Subject Draft (Not Published)</button> <button type="button" id="v46GridReview" disabled>Review Saved Subject (Private)</button><p id="v46GridReviewStatus" role="status" aria-live="polite"></p>';
+ const settingsArea=$('settingsCreateArea'),legacyArea=$('classSaveArea'),referenceArea=$('iemisSchemaArea');
+ const priorHidden={settings:settingsArea.hidden,legacy:legacyArea.hidden,reference:referenceArea.hidden};
+ panel.innerHTML='<h3>IEMIS Mark Entry (All Subjects in One Ledger)</h3><p>कक्षा र Term छान्नुहोस्। एक पटकमा एउटा पूरा विषयका अङ्क सुरक्षित गर्नुहोस्।</p><div class="marks-actions"><button type="button" id="v46GridSettings">Assessment Settings</button><button type="button" id="v46GridReference">IEMIS Reference</button></div><button type="button" id="v46GridLoad">Show Students — IEMIS Grid</button><label>Search Students <input type="search" id="v46GridSearch" placeholder="Name, roll or registration number (if available)"></label><div class="marks-actions"><button type="button" id="v46GridSample" disabled>Download Sample Excel</button><button type="button" id="v46GridExport" disabled>Export Excel</button><label>Import Excel <input id="v46GridFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled></label></div><p id="v46GridStatus" role="status" aria-live="polite"></p><p id="v46GridMissingSettings" role="status" hidden></p><section id="v46GridSavedSubjects" hidden aria-label="Saved subject drafts"><h4>Saved Subject Drafts</h4><p>समीक्षा गर्न सुरक्षित विषय छान्नुहोस्। यस सूचीले आधिकारिक प्रकाशन पुष्टि गर्दैन।</p><div id="v46GridSavedActions" class="marks-actions"></div></section><div id="v46GridBody"></div><button type="button" id="v46GridSave" disabled>Save Subject Draft (Not Published)</button> <button type="button" id="v46GridReview" disabled>Review Saved Subject (Private)</button><p id="v46GridReviewStatus" role="status" aria-live="polite"></p>';
  $('classSaveArea').before(panel);
+ // One visible V46-style grid only. Legacy individual/duplicate grid controls
+ // remain mounted for compatibility but are hidden from the Admin workspace.
+ settingsArea.hidden=true;legacyArea.hidden=true;referenceArea.hidden=true;
+ const settingsButton=$('v46GridSettings'),referenceButton=$('v46GridReference');
+ const settingsBack=doc.createElement('button');settingsBack.type='button';settingsBack.textContent='Back to Mark Entry';settingsBack.id='v46GridSettingsBack';settingsArea.prepend(settingsBack);
+ settingsButton.onclick=()=>{settingsArea.hidden=false;settingsArea.scrollIntoView({behavior:'smooth',block:'start'})};
+ settingsBack.onclick=()=>{settingsArea.hidden=true;panel.scrollIntoView({behavior:'smooth',block:'start'})};
+ referenceButton.onclick=()=>{referenceArea.hidden=!referenceArea.hidden;if(!referenceArea.hidden)referenceArea.scrollIntoView({behavior:'smooth',block:'start'})};
  const missing=$('v46GridMissingSettings');
  const body=$('v46GridBody'),load=$('v46GridLoad'),save=$('v46GridSave'),search=$('v46GridSearch'),status=$('v46GridStatus');
  let grid=null,seq=0,busy=false,disposed=false,reviewedSchool=null;
@@ -315,7 +325,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   finally{setBusy(false)}
  };
  review.onclick=()=>reviewSelected(false);internalSave.onclick=()=>reviewSelected(true);
- const dispose=()=>{disposed=true;prepObserver.disconnect();clear();for(const f of filters)f.removeEventListener('change',changed,true);panel.remove()};
+ const dispose=()=>{disposed=true;prepObserver.disconnect();clear();for(const f of filters)f.removeEventListener('change',changed,true);settingsBack.remove();settingsArea.hidden=priorHidden.settings;legacyArea.hidden=priorHidden.legacy;referenceArea.hidden=priorHidden.reference;panel.remove()};
  dispose.hasPendingChanges=()=>!!grid&&[...grid.drafts.values()].some(d=>d.dirty);
  dispose.hasPendingOperation=()=>!!grid&&busy;
  return dispose;
