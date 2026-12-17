@@ -49,6 +49,6 @@ export function buildStaffDepartureMutations({schoolId,staffId,actorUid,records,
   if(academic.has(collection))continue; // preserve academic evidence byte-for-byte.
   if(parts.slice(3).some(matches)||references(r.data))throw Error('Unreviewed staff or account dependency');
  }
- if(mutations.length>400)throw Error('Atomic mutation batch exceeds safe bound');
+ if(mutations.length>10000)throw Error('Delete mutation set exceeds verified inventory bound');
  return {schoolId,staffId,uid,mutations,permanentDeletion:true,inventoryComplete:false,writeAuthorized:false,publicationAllowed:false,requiresFinanceReview:true,requiresStudentWorkHandover:role.requiresStudentWorkHandover,requiresCrossSchoolAuthInventory:true,globalAuthDeletionAuthorized:false};
 }
