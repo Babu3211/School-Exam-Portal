@@ -163,7 +163,7 @@ export async function loadSchoolAdminTeacherDraftReview({
   studentName:studentDisplayName(byStudent.get(entry.studentId)??{id:entry.studentId})
  }));
  return Object.freeze({found:true,schoolId,teacherUid,classId,subjectId,examId,
-  subjectName:duty.subjectName,electiveReview:isElective,electiveCopyContext,rosterCount:roster.count,revision:verified.revision,
+  subjectName:duty.subjectName,electiveReview:isElective,electiveCopyContext,rosterCount:roster.count,revision:verified.revision,saveRevision:verified.saveRevision,
   components:Object.freeze(components),entries:Object.freeze(entries),
   reviewOnly:true,officialMarksWritten:false,publicationAllowed:false});
 }
