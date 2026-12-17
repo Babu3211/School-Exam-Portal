@@ -136,7 +136,7 @@ jobs:
           assert count == 1, 'Expected one Android versionName declaration'
           path.write_text(source)
           print('V47 Android versionName 47.0; versionCode (must exceed legacy V46 10107):', version)
-          with open(os.environ['GITHUB_ENV'],'a') as env: env.write(f'SMSS_ANDROID_VERSION_CODE={version}\\n')
+          with open(os.environ['GITHUB_ENV'],'a') as env: env.write(f'SMSS_ANDROID_VERSION_CODE={version}\n')
           PY
       - name: Build signed release APK and AAB
         working-directory: android-app/android
