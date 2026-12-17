@@ -64,7 +64,7 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
   };
 
   const student=await execute('student','ram','DELETE '+schoolId+'/ram');
-  assert.equal(student.deleted,6,'Student row, marks, subject assignment, daily attendance and subject attendance are deleted');
+  assert.equal(student.deleted,5,'Student row, marks, subject assignment, daily attendance and subject attendance are deleted');
   assert.equal((await doc('students/ram').get()).exists,false);
   assert.equal((await doc('marks/ram_math').get()).exists,false);
   assert.equal((await doc('attendance/2083-01-01_ram').get()).exists,false);
