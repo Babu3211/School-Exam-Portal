@@ -929,7 +929,11 @@ try{
    assert.equal(await page.locator('#subjectId').inputValue(),'math');
    await page.locator('#examId').selectOption('final');
    await page.locator('#review').click();
-   await wait(page,()=>document.getElementById('reviewStatus').textContent.includes('Main Mark Ledger Revision 2'));
+   await wait(page,()=>{
+    const text=document.getElementById('reviewStatus').textContent;
+    return text.includes('Main Mark Ledger Revision 2')||text.includes('Review रोकियो:')||text.includes('Draft भेटिएन');
+   });
+   assert.match(await page.locator('#reviewStatus').textContent(),/Main Mark Ledger Revision 2/,'Admin shared-ledger review did not complete: '+await page.locator('#reviewStatus').textContent());
    // Admin sees the same shared Main Ledger revision, not a second private Draft.
    // Copy/Export are intentionally disabled to avoid creating duplicate records.
    assert.equal(await page.locator('#copyDraft').isDisabled(),true,'Shared Main Ledger must not be copied into a duplicate Admin Draft');
