@@ -19,4 +19,4 @@ assert.match(js,/schoolClass!==\$\('schoolClass'\)\.value/,'Roster query must ch
 console.log('V47 school-admin raw mark entry static tests passed');
 
 assert.match(readFileSync('v47/v46-grid-workspace.mjs','utf8'),/supportsIemisGrid=\(\)=>\/\^\(\?:\[1-9\]\|10\)\$\/\.test\(\$\('schoolClass'\)\.value\)&&Object\.hasOwn\(gridTerms,\$\('term'\)\.value\)/,'V46 grid must be limited to Classes 1–10 and supported IEMIS terms');
-assert.match(readFileSync('v47/v46-grid-workspace.mjs','utf8'),/\$\('classSaveArea'\)\.hidden=supported/,'NEB Classes 11/12 and unsupported terms retain the full-class workspace');
+const gridWorkspace=readFileSync('v47/v46-grid-workspace.mjs','utf8');assert.match(gridWorkspace,/let lastSupported=false/);assert.match(gridWorkspace,/panel\.hidden=true;\s*\$\('classSaveArea'\)\.hidden=false/,'NEB Classes 11/12 and unsupported terms retain the full-class workspace');assert.match(gridWorkspace,/panel\.hidden=false;\s*\$\('classSaveArea'\)\.hidden=true/,'Supported IEMIS scope defaults to one V46 grid');
