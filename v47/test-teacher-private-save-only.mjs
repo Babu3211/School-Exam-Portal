@@ -1,14 +1,20 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
-for(const file of ['teacher-v46-grid-workspace.mjs','teacher-assigned-class-console.mjs']){
- const source=read('./'+file);
- assert.match(source,/saveTeacherMarksToMainLedger/,'Teacher Save must write directly to the shared Main Mark Ledger');
- assert.match(source,/spark_reviewed_class_saves/,'Teacher must read the same shared Main Mark Ledger');
- assert.doesNotMatch(source,/teacher_mark_drafts/,'Live Mark Entry must not read or write a private teacher Draft');
- assert.doesNotMatch(source,/saveVerifiedTeacherClassDraft|prepareTeacherInternalSave|finalizeTeacherInternalSave/,'No private Draft or second Save step');
- assert.match(source,/Online Result/,'Online Result publication is separate from ordinary Save');
-}
+const grid=read('./teacher-v46-grid-workspace.mjs');
+assert.match(grid,/saveTeacherMarksToMainLedger/,'V46-style Teacher grid must Save to the shared Main Mark Ledger');
+assert.match(grid,/spark_reviewed_class_saves/,'V46-style Teacher grid must read the shared Main Mark Ledger');
+assert.doesNotMatch(grid,/teacher_mark_drafts|saveVerifiedTeacherClassDraft/,'V46-style grid must not fall back to a second private Save path');
+assert.match(grid,/Online Result/,'Online Result publication remains separate');
+const assigned=read('./teacher-assigned-class-console.mjs');
+assert.match(assigned,/saveTeacherMarksToMainLedger/,'Assigned Teacher IEMIS classes must use the shared Main Mark Ledger');
+assert.match(assigned,/sharedLedgerEnabled/,'Direct Save must be explicitly gated by the school flags and supported IEMIS scope');
+assert.match(assigned,/sparkReviewedClassSavesEnabled===true/);
+assert.match(assigned,/sparkAssignedTeacherInternalSaveEnabled===true/);
+assert.match(assigned,/\^\(\?:\[1-9\]\|10\)\$/,'Direct Main Ledger Save is restricted to IEMIS classes 1–10');
+assert.match(assigned,/saveVerifiedTeacherClassDraft/,'Non-eligible scopes retain the separately guarded Draft path');
+assert.match(assigned,/Save privately for Admin review only/,'Fallback remains private and is not publication');
+assert.match(assigned,/Online Result/,'Online Result publication is separate from ordinary Save');
 const direct=read('./teacher-direct-main-ledger-save.mjs');
 assert.match(direct,/runTransaction/);
 assert.match(direct,/expectedSaveRevision/);
@@ -28,4 +34,4 @@ assert.match(adminReview,/verifyReviewedClassSnapshot/,'Shared ledger snapshot m
 assert.match(adminReview,/sharedLedger/,'Shared ledger must take precedence over historical private Drafts');
 assert.match(adminReview,/latestLedger\.saveRevision/,'Admin review must reject stale shared-ledger revisions');
 assert.match(adminReview,/sameFirestoreRecord\(latestLedger,ledgerStored\)/,'Admin review must compare the exact ledger snapshot after reading');
-console.log('PASS V47 teacher Save is one-step, school/assignment-scoped, CAS-guarded and non-public; Admin/Viewer share same ledger.');
+console.log('PASS V47 IEMIS Teacher Save is one-step to shared Main Mark Ledger; unsupported scopes retain separately guarded private Draft; no Online Result publication.');
