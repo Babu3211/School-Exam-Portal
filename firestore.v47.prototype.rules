@@ -323,6 +323,13 @@ service cloud.firestore {
         allow read: if member(schoolId);
         allow create, update, delete: if false;
       }
+      // NEB 11/12 subject enrollment is verified by exact per-student gets.
+      // Same-school members may inspect one known assignment ID; only Admin may list.
+      match /subject_assignments/{id} {
+        allow get: if member(schoolId);
+        allow list: if admin(schoolId);
+        allow create, update, delete: if admin(schoolId);
+      }
       match /assignments/{id} {
         allow read: if member(schoolId) && (admin(schoolId) || resource.data.uid == request.auth.uid);
         allow create: if admin(schoolId) &&
