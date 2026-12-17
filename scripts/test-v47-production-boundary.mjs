@@ -90,7 +90,7 @@ let transitionScopeSafe=false;
 if(process.env.GITHUB_HEAD_REF==="feat/v46-open-v47-force-android-update"){
  const git=args=>execFileSync("git",args,{encoding:"utf8"}).trimEnd();
  const exactBase="56ebdad357829169a96e1909daffe8923a231a83";
- const reviewed=[["index.html","bf0885244201e3fac34c62c11ae08fd8027aa4bf"],["android-app/capacitor.config.json","9d683b70e81c6d14b29c60ecc564822b2130f73f"],["android-app/RELEASE-GUIDE.md","2b2ba525a5bdd18a9c0c37db6e798f5ee7b800e3"],[".github/workflows/android-release.yml","5dc63c26367e089747cb64551907fe198f80a085"],["scripts/test-pwa-upgrade.mjs","ad7f4d5c3be1ef264e9de25c036f3f7d2d113357"],["scripts/test-v46-preservation.mjs","d5baac9063afa510c021f788570b435dfdfe51e4"]];
+ const reviewed=[["index.html","593450b88be2b8fee8b79ab033ca3d1fd9984089"],["android-app/capacitor.config.json","9d683b70e81c6d14b29c60ecc564822b2130f73f"],["android-app/RELEASE-GUIDE.md","2b2ba525a5bdd18a9c0c37db6e798f5ee7b800e3"],[".github/workflows/android-release.yml","5dc63c26367e089747cb64551907fe198f80a085"],["scripts/test-pwa-upgrade.mjs","f17ed69e746ee3e9c820722337a8d9c272120bdb"],["scripts/test-v46-preservation.mjs","d5baac9063afa510c021f788570b435dfdfe51e4"]];
  if(git(["rev-parse",base])===exactBase &&
     changed.length===transitionFiles.length &&
     transitionFiles.every(path=>changed.includes(path)) &&
