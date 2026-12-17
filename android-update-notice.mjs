@@ -5,9 +5,9 @@ const releasePattern=/^https:\/\/github\.com\/Babu3211\/School-Exam-Portal\/rele
 export function decideAndroidUpdate({origin:actualOrigin,platform,native,installedVersion,legacyVerified=false,manifest}){
  if(actualOrigin!==origin||native!==true||platform!=='android'||manifest?.enabled!==true||manifest.packageId!=='com.smss.examportal'||manifest.channel!=='official'||!Number.isSafeInteger(manifest.versionCode)||manifest.versionCode<1||typeof manifest.downloadUrl!=='string'||!releasePattern.test(manifest.downloadUrl))return null;
  // Old Capacitor wrappers may expose no app version; never pretend to know it.
- // An explicit legacy gate is allowed only after physical verification that
- // the old wrapper lacks the version/capability API. Unknown devices otherwise
- // receive no prompt, and unknown versions are never force-blocked.
+ // An explicit legacy gate is allowed only after verifying that the old
+ // wrapper lacks the App version API. Unknown devices otherwise receive no
+ // prompt; only an explicitly enabled legacy manifest can force-update them.
  const known=Number.isSafeInteger(installedVersion)&&installedVersion>0;
  if(known?installedVersion>=manifest.versionCode:!(legacyVerified===true&&manifest.allowVerifiedLegacy===true))return null;
  const verifiedLegacy=legacyVerified===true&&manifest.allowVerifiedLegacy===true;
