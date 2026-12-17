@@ -204,6 +204,7 @@ $('review').onclick=async()=>{
   $('reviewStatus').textContent=(result.sharedLedger===true?'Main Mark Ledger':'प्रमाणित Draft')+' Revision '+result.revision+' · '+result.rosterCount+
    ' विद्यार्थी · '+result.subjectName+' · Read-only, NOT official/published.';
  }catch(e){if(current===epoch&&request===requestId){
+  console.error('[V47 Admin Main Ledger Review diagnostic]',e);
   clearReview('Review रोकियो: '+neError(e)+' पुनः प्रमाणित गरेर खोल्नुहोस्।');
  }}finally{busy=false;$('review').disabled=!actor}
 };
