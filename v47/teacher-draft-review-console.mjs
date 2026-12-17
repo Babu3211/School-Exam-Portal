@@ -205,7 +205,8 @@ $('review').onclick=async()=>{
   $('approveMatchingDraft').textContent=internal?'Save to Ledger':'Confirm Admin Review (Not Published)';
   $('approveMatchingDraft').disabled=matchingAdminRevision===null;
   $('exportDraft').disabled=result.sharedLedger===true;
-  $('reviewStatus').textContent=(result.sharedLedger===true?'Main Mark Ledger':'प्रमाणित Draft')+' Revision '+result.revision+' · '+result.rosterCount+
+  const displayRevision=result.sharedLedger===true?result.saveRevision:result.revision;
+  $('reviewStatus').textContent=(result.sharedLedger===true?'Main Mark Ledger':'प्रमाणित Draft')+' Revision '+displayRevision+' · '+result.rosterCount+
    ' विद्यार्थी · '+result.subjectName+' · Read-only, NOT official/published.';
  }catch(e){if(current===epoch&&request===requestId){
   console.error('[V47 Admin Main Ledger Review diagnostic]',e);
