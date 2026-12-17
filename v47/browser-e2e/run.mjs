@@ -3961,7 +3961,7 @@ try{
    try{
     const page=rev.page;await page.goto(origin+'/teacher-draft-review.html?schoolId='+sid);
     await wait(page,()=>!document.getElementById('login').disabled);
-    await page.locator('#email').fill(email('alpha-admin'));await page.locator('#password').fill(password);await page.locator('#login').click();await wait(page,()=>!document.getElementById('reviewArea').hidden);
+    await page.locator('#email').fill(email('alpha-admin'));await page.locator('#password').fill(password);await page.locator('#login').click();await wait(page,()=>!document.getElementById('reviewArea').hidden||document.getElementById('loginStatus').textContent.includes('प्रमाणीकरण असफल'));assert.equal(await page.locator('#reviewArea').isVisible(),true,'NEB Admin review login failed: '+await page.locator('#loginStatus').textContent());
     await page.locator('#classId').selectOption(klass);await page.locator('#loadReviewAssignments').click();await wait(page,()=>!document.getElementById('reviewAssignment').disabled);
     const choice=await page.locator('#reviewAssignment option').evaluateAll((opts,uid)=>opts.find(o=>o.textContent.includes(uid)&&o.textContent.includes('Custom Upper Secondary Subject'))?.value,teacherUid);
     assert.ok(choice);await page.locator('#reviewAssignment').selectOption(choice);await page.locator('#examId').selectOption('final');
