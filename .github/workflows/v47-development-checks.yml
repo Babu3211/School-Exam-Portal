@@ -44,7 +44,7 @@ jobs:
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Ensure this V47 change leaves V46 production files unchanged
         env:
-          V47_BASE_REF: origin/${{ github.base_ref }}
+          V47_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^1' }}
         run: node scripts/test-v47-production-boundary.mjs
       - name: Build isolated V47 Spark static staging preview (no deploy)
         if: success() || failure()
