@@ -18,6 +18,7 @@ assert.match(source,/verifyStoredCompleteClassDraft\(/);
 assert.match(source,/restoredById\.get\(student\.id\)/);
 assert.match(source,/const \[draftSnap,ledgerSnap\]=await Promise\.all\(/);
 assert.match(source,/api\.getDocFromServer\(api\.doc\(db,'schools',selectedSchoolId,'spark_reviewed_class_saves',draftDocId\)\)/);
+assert.match(source,/api\.getDocFromServer\(api\.doc\(db,'schools',selectedSchoolId,'spark_reviewed_class_saves',draftDocId\)\)/);
 assert.match(source,/actor\?\.role!=='school_admin'/);
 assert.match(source,/reviewPackage=null;\$\('saveClassDraft'\)\.disabled=true/);
 assert.match(source,/\$\('saveClassDraft'\)\.onclick=async\(\)=>/);
