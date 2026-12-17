@@ -1,27 +1,15 @@
-// Complete but NOT official teacher mark draft. Each teacher uses a separate
-// path; no admin draft, marks, ledger or result publication is touched.
-// The persisted entries are keyed by verified student ID so Firestore Rules
-// can prove exact roster membership without trusting a client-side array.
+// Private Teacher Drafts keep their original array format for the existing
+// Admin-review fallback. The separate Main Ledger candidate uses an ID-keyed
+// map so Firestore Rules can bind every saved row to the verified roster.
 import {validateSchoolId} from './school-paths.mjs';
 import {completeClassDraftId,CLASS_DRAFT_MAX_BYTES} from './complete-class-draft-document.mjs';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 
 export const TEACHER_DRAFT_FORMAT='smss-v47-teacher-class-draft-v1';
+export const TEACHER_MAIN_LEDGER_DRAFT_FORMAT='smss-v47-teacher-main-ledger-draft-v2';
 const validUid=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(id);
-function rowsFromRosterMap(map,expectedStudentIds){
- if(!map||typeof map!=='object'||Array.isArray(map))throw Error('Teacher Draft student map required');
- const expected=[...expectedStudentIds].sort((a,b)=>a.localeCompare(b,'en'));
- const actual=Object.keys(map).sort((a,b)=>a.localeCompare(b,'en'));
- if(actual.length!==expected.length||actual.some((id,i)=>id!==expected[i]))throw Error('Teacher Draft student IDs do not exactly match verified roster');
- return expected.map(studentId=>{
-  const row=map[studentId];
-  if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='isAbsent,totalObtained,values')
-   throw Error('Malformed Teacher Draft student row');
-  if(row.isAbsent===true&&row.values!==null)throw Error('Invalid absent Teacher Draft');
-  return {studentId,isAbsent:row.isAbsent,values:row.isAbsent?null:{...row.values},totalObtained:row.totalObtained};
- });
-}
-export function prepareTeacherClassDraft({actor,schoolId,classId,subjectId,examId,settings,expectedStudentIds,drafts,expectedRevision=0}){
+
+function prepareTeacherRows({actor,schoolId,classId,subjectId,examId,settings,expectedStudentIds,drafts,expectedRevision}){
  validateSchoolId(schoolId);
  if(actor?.role!=='teacher'||actor?.active!==true||actor?.schoolId!==schoolId||!validUid(actor.uid))
   throw Error('Active assigned Teacher required for draft');
@@ -31,18 +19,42 @@ export function prepareTeacherClassDraft({actor,schoolId,classId,subjectId,examI
  if(settings?.settingsId!==docId)throw Error('Verified Examination Settings required');
  const inspected=inspectConfiguredClassMarks({schoolId,classId,subjectId,examId,settings,expectedStudentIds,drafts});
  if(!inspected.complete)throw Error('Complete class marks required: '+inspected.missing.length+' missing, '+inspected.invalid.length+' invalid');
- const ordered=inspected.ready.map(row=>({studentId:row.studentId,isAbsent:row.isAbsent,
+ const entries=inspected.ready.map(row=>({studentId:row.studentId,isAbsent:row.isAbsent,
   values:row.isAbsent?null:{...row.values},totalObtained:row.totalObtained
  })).sort((a,b)=>a.studentId.localeCompare(b.studentId,'en'));
- const entries=Object.fromEntries(ordered.map(({studentId,isAbsent,values,totalObtained})=>
-  [studentId,{isAbsent,values,totalObtained}]));
+ return {docId,entries,rosterCount:inspected.rosterCount,revision:expectedRevision+1};
+}
+export function prepareTeacherClassDraft(input){
+ const {actor,schoolId,classId,subjectId,examId,settings,expectedStudentIds,expectedRevision=0}=input;
+ const {docId,entries,rosterCount,revision}=prepareTeacherRows({...input,expectedRevision});
  const data={format:TEACHER_DRAFT_FORMAT,state:'draft',schoolId,classId,subjectId,examId,
-  settingsId:docId,rosterCount:inspected.rosterCount,revision:expectedRevision+1,
-  updatedBy:actor.uid,entries};
+  settingsId:docId,rosterCount,revision,updatedBy:actor.uid,entries};
  if(new TextEncoder().encode(JSON.stringify(data)).length>CLASS_DRAFT_MAX_BYTES)
   throw new RangeError('Teacher class draft exceeds safe Firestore document size');
- return Object.freeze({docId,data:Object.freeze(data),rosterCount:inspected.rosterCount,
-  publicationAllowed:false,writeAuthorized:false});
+ return Object.freeze({docId,data:Object.freeze(data),rosterCount,publicationAllowed:false,writeAuthorized:false});
+}
+function rowsFromRosterMap(map,expectedStudentIds){
+ if(!map||typeof map!=='object'||Array.isArray(map))throw Error('Teacher Main Ledger student map required');
+ const expected=[...expectedStudentIds].sort((a,b)=>a.localeCompare(b,'en'));
+ const actual=Object.keys(map).sort((a,b)=>a.localeCompare(b,'en'));
+ if(actual.length!==expected.length||actual.some((id,i)=>id!==expected[i]))
+  throw Error('Teacher Main Ledger student IDs do not exactly match verified roster');
+ return expected.map(studentId=>{
+  const row=map[studentId];
+  if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='isAbsent,totalObtained,values')
+   throw Error('Malformed Teacher Main Ledger student row');
+  if(row.isAbsent===true&&row.values!==null)throw Error('Invalid absent Teacher Main Ledger row');
+  return {studentId,isAbsent:row.isAbsent,values:row.isAbsent?null:{...row.values},totalObtained:row.totalObtained};
+ });
+}
+export function prepareTeacherMainLedgerDraft(input){
+ const legacy=prepareTeacherClassDraft(input);
+ const entries=Object.fromEntries(legacy.data.entries.map(({studentId,isAbsent,values,totalObtained})=>
+  [studentId,{isAbsent,values,totalObtained}]));
+ const data={...legacy.data,format:TEACHER_MAIN_LEDGER_DRAFT_FORMAT,entries};
+ if(new TextEncoder().encode(JSON.stringify(data)).length>CLASS_DRAFT_MAX_BYTES)
+  throw new RangeError('Teacher Main Ledger class exceeds safe Firestore document size');
+ return Object.freeze({...legacy,data:Object.freeze(data)});
 }
 
 export function verifyStoredTeacherClassDraft({actor,schoolId,classId,subjectId,examId,settings,expectedStudentIds,stored}){
@@ -57,18 +69,33 @@ export function verifyStoredTeacherClassDraft({actor,schoolId,classId,subjectId,
   stored.updatedBy!==actor?.uid)
   throw Error('Teacher Draft identity or school mismatch');
  if(!Number.isSafeInteger(stored.revision)||stored.revision<1||
-  !Number.isSafeInteger(stored.rosterCount)||stored.rosterCount!==expectedStudentIds.length)
+  !Array.isArray(stored.entries)||stored.entries.length!==stored.rosterCount)
   throw Error('Invalid Teacher Draft revision or roster count');
- const entries=rowsFromRosterMap(stored.entries,expectedStudentIds);
- const drafts=entries.map(row=>({studentId:row.studentId,isAbsent:row.isAbsent,values:row.isAbsent?{}:row.values}));
+ const drafts=stored.entries.map(row=>{
+  if(!row||typeof row!=='object'||Array.isArray(row)||
+   Object.keys(row).sort().join(',')!=='isAbsent,studentId,totalObtained,values')
+   throw Error('Malformed Teacher Draft student row');
+  if(row.isAbsent===true&&row.values!==null)throw Error('Invalid absent Teacher Draft');
+  return {studentId:row.studentId,isAbsent:row.isAbsent,values:row.isAbsent?{}:row.values};
+ });
  const reconstructed=prepareTeacherClassDraft({actor,schoolId,classId,subjectId,examId,
   settings,expectedStudentIds,drafts,expectedRevision:stored.revision-1});
- const reconstructedEntries=rowsFromRosterMap(reconstructed.data.entries,expectedStudentIds);
- if(reconstructed.rosterCount!==stored.rosterCount||
-  !sameTeacherDraftEntries(reconstructedEntries,entries))
+ if(reconstructed.data.rosterCount!==stored.rosterCount||
+  !sameTeacherDraftEntries(reconstructed.data.entries,stored.entries))
   throw Error('Teacher Draft stored totals, marks or roster altered');
- return Object.freeze({revision:stored.revision,entries:Object.freeze(reconstructedEntries),
+ return Object.freeze({revision:stored.revision,entries:Object.freeze(reconstructed.data.entries),
   rosterCount:stored.rosterCount,previewOnly:true,publicationAllowed:false});
+}
+
+export function verifyStoredTeacherMainLedgerDraft({actor,schoolId,classId,subjectId,examId,settings,expectedStudentIds,stored}){
+ if(!stored||typeof stored!=='object'||Array.isArray(stored))throw Error('Teacher Main Ledger Draft document required');
+ const keys=['format','state','schoolId','classId','subjectId','examId','settingsId',
+  'rosterCount','revision','updatedBy','updatedAt','entries'];
+ if(Object.keys(stored).sort().join(',')!==keys.sort().join(',')||
+  stored.format!==TEACHER_MAIN_LEDGER_DRAFT_FORMAT)throw Error('Unexpected Teacher Main Ledger Draft fields');
+ const rows=rowsFromRosterMap(stored.entries,expectedStudentIds);
+ const legacyStored={...stored,format:TEACHER_DRAFT_FORMAT,entries:rows};
+ return verifyStoredTeacherClassDraft({actor,schoolId,classId,subjectId,examId,settings,expectedStudentIds,stored:legacyStored});
 }
 
 // Firestore map key order is not an integrity primitive. Compare every
