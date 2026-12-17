@@ -828,7 +828,8 @@ try{
   const teacherLedger=db.doc(root+'/spark_reviewed_class_saves/1_math_final');
   const reviewCollection=db.collection(root+'/class_mark_draft_reviews/1_math_final/revisions');
   const official=db.doc(root+'/official_marks_pointers/'+sha(JSON.stringify(['1','math','final'])));
-  const marksBefore=(await db.collection(root+'/marks').get()).size;
+  const marksBeforeSnapshot=await db.collection(root+'/marks').get();
+  const marksBefore=marksBeforeSnapshot.size,marksBeforeIds=marksBeforeSnapshot.docs.map(doc=>doc.id).sort();
   const officialBefore=(await official.get()).data();
   for(const ref of [manifest,duty,legacy,teacherDraft,adminDraft,teacherLedger])assert.equal((await ref.get()).exists,false,ref.path+' collision');
   assert.equal((await reviewCollection.get()).size,0);
@@ -930,7 +931,9 @@ try{
    assert.equal(ledger.savedBy,'alpha-admin');assert.equal(ledger.draft.format,'smss-v47-complete-class-draft-v1');
    assert.equal((await teacherDraft.get()).exists,false);
    assert.equal((await official.get()).data().publicationId,officialBefore.publicationId);
-   assert.equal((await db.collection(root+'/marks').get()).size,marksBefore);
+   const marksAfterSnapshot=await db.collection(root+'/marks').get();
+   const marksAfterIds=marksAfterSnapshot.docs.map(doc=>doc.id).sort();
+   assert.deepEqual(marksAfterIds,marksBeforeIds,'Admin internal Save must not add, remove or alter the official marks collection; added: '+marksAfterIds.filter(id=>!marksBeforeIds.includes(id)).join(',')+'; removed: '+marksBeforeIds.filter(id=>!marksAfterIds.includes(id)).join(','));
    assert.deepEqual(adminSession.errors,[]);
    console.log('PASS Teacher single Save/Edit to shared Main Mark Ledger, Admin same-ledger correction, legacy marks prefill, Excel validation and no Online Result publication');
    }finally{await adminSession.context.close()}
