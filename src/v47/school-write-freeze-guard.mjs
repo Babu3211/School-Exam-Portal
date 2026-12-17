@@ -11,7 +11,7 @@ export function createV47SchoolWriteFreezeFirestore(firestore,schoolId){
   get(target,property){
    if(property==='runTransaction')return (callback,options)=>target.runTransaction(async transaction=>{
     const schoolRef=target.doc('schools/'+schoolId),school=await transaction.get(schoolRef),data=school.data();
-    if(!school.exists||data?.id!==schoolId||data.active!==true||data.academicWriteFrozen===true)throw Error('School academic writes are frozen');
+    if(!school.exists||data?.academicWriteFrozen===true||data?.deleteOperationLock?.id)throw Error('School academic writes are frozen');
     const guardedTransaction=new Proxy(transaction,{
      get(tx,method){
       const value=Reflect.get(tx,method,tx);
