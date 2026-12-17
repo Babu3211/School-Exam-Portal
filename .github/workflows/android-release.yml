@@ -1,4 +1,4 @@
-name: Publish signed SMSS Android APK
+name: Publish signed SMSS Android APK for V47
 on:
   workflow_dispatch:
   push:
@@ -8,7 +8,7 @@ permissions:
   contents: write
 jobs:
   verify:
-    name: Verify V45 before publishing signed APK
+    name: Verify V47 and V46 preservation before publishing signed APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,7 +23,9 @@ jobs:
           node scripts/check-v44-requirements.mjs
           npm run test:iemis
           npm run test:pwa
-          npm run test:v45
+          npm run test:v46-preservation
+          npm run test:v47:release
+          npm run test:v47:emulator
       - name: Verify Firestore Security Rules
         run: npm run test:rules
   release:
@@ -151,4 +153,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="android-v1.0.${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" SMSS-Exam-Portal.apk SMSS-Exam-Portal.aab --title "SMSS Exam Portal Android $TAG" --notes "Signed Android release pointing to the live SMSS Exam Portal V45. APK for direct installation; AAB for Google Play Console. Online content is loaded from Firebase Hosting." --latest
+          gh release create "$TAG" SMSS-Exam-Portal.apk SMSS-Exam-Portal.aab --title "SMSS Exam Portal Android $TAG" --notes "Signed Android release pointing to the live SMSS Exam Portal V47. APK for direct installation; AAB for Google Play Console. Online content is loaded from Firebase Hosting." --latest
