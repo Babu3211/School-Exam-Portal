@@ -27,3 +27,5 @@ jobs:
         run: node v47/diagnostics/verify-live-ready-roster.mjs
 
 # 2026-12-17: refresh independent ready-roster evidence after Teacher Main Ledger ready-roster gate; read-only only.
+
+# 2026-12-17: expose only the two Teacher Main Ledger boolean gates in the read-only roster audit; no activation.
