@@ -134,7 +134,7 @@ export function createV47NodeDeleteExecuteHandler({auth,firestore,deleteExecutio
     tx.update(schoolRef,{academicWriteFrozen:priorFrozen,deleteOperationLock:null});
    });
    locked=false;
-   return send(res,200,{format:'smss-v47-delete-execution-v1',committed:true,verified:true,schoolId,kind:body.kind,targetId:body.targetId,deleted:candidate.mutations.filter(m=>m.operation==='delete').length,updated:candidate.mutations.filter(m=>m.operation==='replace').length,backupId});
+   return send(res,200,{format:'smss-v47-delete-execution-v1',committed:true,verified:true,schoolId,kind:body.kind,targetId:body.targetId,operationId:lockId,deleted:candidate.mutations.filter(m=>m.operation==='delete').length,updated:candidate.mutations.filter(m=>m.operation==='replace').length,backupId});
   }catch{
    if(!committed){try{await unlock()}catch{/* Leave a failed-release lock in place rather than risk concurrent writes. */}}
    return send(res,committed?500:409,{committed,verified,schoolId,kind:body.kind,targetId:body.targetId,error:committed?'Delete committed but final verification or lock release needs Admin review':'Delete not completed; review inventory and retry'});
