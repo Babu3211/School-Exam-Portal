@@ -48,6 +48,10 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
   await put('user_roles/'+teacherUid,{uid:teacherUid,roles:['subject_teacher'],active:true});
   await put('teacher_assignments/'+[schoolId,teacherUid,'5','math'].join(':'),{uid:teacherUid,classId:'5',subjectId:'math',active:true});
   await put('teacher_assignments/'+[schoolId,teacherUid,'5','nepali'].join(':'),{uid:teacherUid,classId:'5',subjectId:'nepali',active:true});
+  // Cross the 400-write transaction boundary to verify the locked, resumable batch executor.
+  const bulkMarks=db.batch();
+  for(let i=0;i<405;i++)bulkMarks.create(doc('marks/math_bulk_'+String(i).padStart(3,'0')),{schoolId,classId:'5',subjectId:'math',studentId:'sita',examId:'1st',obtainedMarks:i%50});
+  await bulkMarks.commit();
 
   server.listen(0,'127.0.0.1');await once(server,'listening');
   const url='http://127.0.0.1:'+server.address().port+'/api/v47/delete/execute';
@@ -59,7 +63,8 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
    const result=await response.json();
    assert.equal(response.status,200,JSON.stringify(result));
    assert.equal(result.committed,true);assert.equal(result.verified,true);
-   assert.ok((await db.collection('_v47_delete_backups').doc(result.backupId).get()).exists,'Encrypted pre-delete backup must be persisted');
+   const savedBackup=await db.collection('_v47_delete_backups').doc(result.backupId).get();assert.ok(savedBackup.exists,'Encrypted pre-delete backup must be persisted');
+   const operation=await db.collection('_v47_delete_operations').doc(result.operationId).get();assert.equal(operation.data().state,'verified');assert.equal(operation.data().completedMutations,operation.data().totalMutations);
    const school=(await schoolRef.get()).data();
    assert.equal(school.academicWriteFrozen,false,'Successful Delete must release school lock');
    assert.equal(school.deleteOperationLock,null);
@@ -85,6 +90,8 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
   assert.equal((await doc('subject_attendance/5/subjects/math/days/2083-01-02/students/sita').get()).exists,false);
   assert.equal((await doc('teacher_assignments/'+[schoolId,teacherUid,'5','math'].join(':')).get()).exists,false);
   assert.equal((await doc('subjects/nepali').get()).exists,true);
+  assert.ok(subject.deleted>400,'Subject deletion must safely span multiple 400-write transactions');
+  assert.equal((await db.collection('schools').doc(schoolId).collection('marks').where('subjectId','==','math').get()).size,0,'All 405 bulk subject mark rows must be deleted');
 
   const before=(await doc('marks/sita_nepali').get()).data();
   const staff=await execute('staff','staff1','DELETE STAFF '+schoolId+'/staff1');
