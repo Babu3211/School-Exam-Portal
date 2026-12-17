@@ -149,7 +149,7 @@ try{
    assert.equal(await page.locator('#dashboardLogin').evaluate(el=>Boolean(el.compareDocumentPosition(document.getElementById('installBanner'))&Node.DOCUMENT_POSITION_FOLLOWING)),true);
    for(const width of [320,375,390,430]){
     await page.setViewportSize({width,height:740});
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    const mobileWidth=await page.evaluate(()=>({viewport:innerWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('body *')].map(e=>({tag:e.tagName,id:e.id,cls:typeof e.className==='string'?e.className:'',right:Math.round(e.getBoundingClientRect().right),width:Math.round(e.getBoundingClientRect().width)})).filter(x=>x.right>innerWidth+1&&x.width>0).slice(0,12)}));assert.equal(mobileWidth.scroll<=mobileWidth.viewport,true,'Mobile horizontal overflow at '+width+'px: '+JSON.stringify(mobileWidth));
     assert.ok((await page.locator('#dashboardEmail').boundingBox()).height>=44);
     assert.ok((await page.locator('#dashboardLogin').boundingBox()).height>=44);
     assert.equal(await page.locator('#dashboardEmail').evaluate(el=>getComputedStyle(el).fontSize),'16px');
