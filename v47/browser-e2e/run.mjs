@@ -4071,6 +4071,9 @@ try{
    assert.equal(stored1.revision,1);assert.equal(ledger1.saveRevision,1);assert.deepEqual(ledger1.draft,stored1);
    assert.equal(ledger1.draft.entries[0].values.got,12);assert.deepEqual((await reviews[0].get()).data().draft,stored1);
    assert.equal((await official.get()).exists,false);
+   // The native single-subject fallback is intentionally hidden while the
+   // V46 all-subject grid is active. Switch modes before exercising it.
+   await page.locator('#v46SingleSubjectMode').click();
    await page.locator('#loadSubjects').click();
    await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math'));
    await page.locator('#subjectId').selectOption('math');await page.locator('#loadClassMarks').click();
