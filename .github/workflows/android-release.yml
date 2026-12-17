@@ -30,6 +30,7 @@ jobs:
         run: npm run test:rules
   release:
     needs: verify
+    environment: production
     if: >-
       ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit.message == 'release: deploy approved V45 to production [deploy-v45-live]') }}
     runs-on: ubuntu-latest
@@ -135,6 +136,7 @@ jobs:
           assert count == 1, 'Expected one Android versionName declaration'
           path.write_text(source)
           print('V47 Android versionName 47.0; versionCode (must exceed legacy V46 10107):', version)
+          with open(os.environ['GITHUB_ENV'],'a') as env: env.write(f'SMSS_ANDROID_VERSION_CODE={version}\\n')
           PY
       - name: Build signed release APK and AAB
         working-directory: android-app/android
@@ -143,6 +145,45 @@ jobs:
           ./gradlew assembleRelease bundleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/SMSS-Exam-Portal.apk"
           cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/SMSS-Exam-Portal.aab"
+      - name: Verify V47 portal and signed APK in-place upgrade compatibility
+        env:
+          EXPECTED_VERSION_CODE: ${{ env.SMSS_ANDROID_VERSION_CODE }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --proto '=https' --max-time 30 https://smss-exam-portal-v47.web.app/ -o "$RUNNER_TEMP/v47-login.html"
+          grep -Fq 'SMSS Exam Portal' "$RUNNER_TEMP/v47-login.html"
+          grep -Fq 'V47' "$RUNNER_TEMP/v47-login.html"
+          grep -Fq 'School IEMIS ID' "$RUNNER_TEMP/v47-login.html"
+          grep -Fq 'Email Address' "$RUNNER_TEMP/v47-login.html"
+          curl -fLsS --proto '=https' https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.7/SMSS-Exam-Portal.apk -o "$RUNNER_TEMP/previous.apk"
+          python3 - <<'PY'
+          import json,os,re,subprocess,zipfile
+          from pathlib import Path
+          sdk=Path(os.environ['ANDROID_HOME'])/'build-tools/35.0.0'
+          old=Path(os.environ['RUNNER_TEMP'])/'previous.apk'
+          new=Path('SMSS-Exam-Portal.apk')
+          def cert(path):
+              out=subprocess.check_output([str(sdk/'apksigner'),'verify','--print-certs',str(path)],text=True)
+              values=re.findall(r'Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]+)',out)
+              assert values and all(len(x)==64 for x in values)
+              return sorted(x.lower() for x in values)
+          def package(path):
+              out=subprocess.check_output([str(sdk/'aapt'),'dump','badging',str(path)],text=True)
+              m=re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'",out)
+              assert m
+              return m[1],int(m[2]),m[3]
+          prior,current=package(old),package(new)
+          assert prior[0]==current[0]=='com.smss.examportal'
+          assert prior[1]==10007 and current[1]>10107
+          assert current[1]==int(os.environ['EXPECTED_VERSION_CODE']) and current[2]=='47.0'
+          assert cert(old)==cert(new),'New APK signing certificate differs from installed V46 release'
+          with zipfile.ZipFile(new) as archive:
+              config=json.loads(archive.read('assets/capacitor.config.json'))
+              assert config['appId']=='com.smss.examportal'
+              assert config['server']['url']=='https://smss-exam-portal-v47.web.app/'
+              assert config['server']['cleartext'] is False
+          print('PASS V46 signed APK -> V47 signed APK; same certificate/package; versionCode',prior[1],'->',current[1])
+          PY
       - name: Upload release build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -157,3 +198,53 @@ jobs:
         run: |
           TAG="android-v1.0.${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" SMSS-Exam-Portal.apk SMSS-Exam-Portal.aab --title "SMSS Exam Portal Android $TAG" --notes "Signed Android release pointing to the live SMSS Exam Portal V47. APK for direct installation; AAB for Google Play Console. Online content is loaded from Firebase Hosting." --latest
+      - name: Enable mandatory V46-to-V47 APK update only after signed release verification
+        env:
+          VERSION_CODE: ${{ env.SMSS_ANDROID_VERSION_CODE }}
+          RELEASE_TAG: android-v1.0.${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          version=int(os.environ['VERSION_CODE'])
+          assert version>10107
+          tag=os.environ['RELEASE_TAG']
+          manifest={
+            'enabled':True,
+            'channel':'official',
+            'packageId':'com.smss.examportal',
+            'allowVerifiedLegacy':True,
+            'required':True,
+            'versionCode':version,
+            'downloadUrl':f'https://github.com/Babu3211/School-Exam-Portal/releases/download/{tag}/SMSS-Exam-Portal.apk'
+          }
+          Path('android-update.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add android-update.json
+          git commit -m "release: enable verified V47 Android update $RELEASE_TAG"
+          git push origin HEAD:main
+      - name: Deploy V46 update manifest to Firebase Hosting only
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          projectId: exam-portal-smss-95016
+          channelId: live
+          entryPoint: .
+      - name: Verify live V46 Android update manifest
+        run: |
+          set -euo pipefail
+          curl -fsSL --proto '=https' --max-time 30 -H 'Cache-Control: no-cache' 'https://exam-portal-smss-95016.web.app/android-update.json?verify=$GITHUB_SHA' -o "$RUNNER_TEMP/live-android-update.json"
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          m=json.loads((Path(os.environ['RUNNER_TEMP'])/'live-android-update.json').read_text())
+          assert m['enabled'] is True and m['required'] is True and m['channel']=='official'
+          assert m['packageId']=='com.smss.examportal' and m['versionCode']>10107
+          assert m['downloadUrl'].startswith('https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.')
+          print('PASS live V46 Hosting now advertises the exact signed V47 APK as a required update')
+          PY
+
