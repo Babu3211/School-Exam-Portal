@@ -300,7 +300,11 @@ $('loadTeacherDraft').onclick=async()=>{
   if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in class roster');
   const restored=null; // Main Mark Ledger is the sole live teacher save source.
   const manifestSnap=await api.getDocFromServer(api.doc(db,'schools',id,'class_roster_manifests',classId));
-  const ledgerSnap=await api.getDocFromServer(api.doc(db,'schools',id,'spark_reviewed_class_saves',settings.settingsId));
+  // The shared ledger is opt-in per school. Rules deny even a missing-doc get
+  // while disabled, so retain the V46 Draft workflow until Admin activation.
+  const schoolSnap=await api.getDocFromServer(api.doc(db,'schools',id));
+  const ledgerReadable=schoolSnap.exists()&&schoolSnap.data()?.sparkReviewedClassSavesEnabled===true;
+  const ledgerSnap=ledgerReadable?await api.getDocFromServer(api.doc(db,'schools',id,'spark_reviewed_class_saves',settings.settingsId)):null;
   const savedLedger=ledgerSnap?.exists?.()?verifyReviewedClassSnapshot({schoolId:id,classId,subjectId,examId,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data()}):null;
   await verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId:id,classId,subjectId,revalidate});
   await verifyLive();
