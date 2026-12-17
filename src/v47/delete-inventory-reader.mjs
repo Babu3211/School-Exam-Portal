@@ -1,6 +1,7 @@
-// Trusted Admin SDK read-only inventory candidate. Never used by browser or
-// deployed as an API. Traversal includes missing parent documents that have
-// subcollections. No full-inventory/atomicity claim during concurrent writes.
+// Trusted Admin SDK inventory reader for Delete review and execution. This
+// module performs no writes. It traverses known school collections and nested
+// paths, including missing parents that still own subcollections; the executor
+// rechecks every inventoried collection query inside its write transaction.
 import {createHash} from 'node:crypto';
 import {validateSchoolId} from '../../v47/school-paths.mjs';
 const id=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
