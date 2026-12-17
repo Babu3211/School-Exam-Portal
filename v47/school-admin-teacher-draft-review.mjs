@@ -83,8 +83,8 @@ export async function loadSchoolAdminTeacherDraftReview({
  const [stored,ledgerStored]=await Promise.all([readDocument(draftPath),readDocument(ledgerPath)]);
  const sharedLedger=!!ledgerStored;
  const selectedStored=sharedLedger?ledgerStored.draft:stored;
- const sharedSaved=sharedLedger?(({id,...record})=>record)(ledgerStored):null;
- if(sharedLedger&&ledgerStored.id!==draftId)throw Error('Main Ledger document identity mismatch');
+ // readDocument returns document data without a synthetic ID field.
+ const sharedSaved=sharedLedger?ledgerStored:null;
  // Shared Main Ledger saves are pinned to the compact class-roster manifest.
  // A full student scan intentionally has no manifest version, so read and
  // verify the authoritative manifest before validating a shared save.
