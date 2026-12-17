@@ -10,7 +10,7 @@ import {buildSubjectCascadeMutations,buildMemberCascadeMutations} from './subjec
 import {validateSchoolId} from '../../v47/school-paths.mjs';
 const safe=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 const kinds={student:'students',subject:'subjects',role:'members',staff:'staff',exam:'exams'};
-export async function previewPermanentDelete({auth,firestore,idToken,schoolId,kind,targetId,maxDocuments=2000,assertCurrent=()=>{},deleteExecutionEnabled=false}){
+export async function previewPermanentDelete({auth,firestore,idToken,schoolId,kind,targetId,maxDocuments=10000,assertCurrent=()=>{},deleteExecutionEnabled=false}){
  validateSchoolId(schoolId);
  if(!Object.hasOwn(kinds,kind)||!safe(targetId))throw Error('Invalid deletion target');
  const inventory=await readDeleteInventory({auth,firestore,idToken,schoolId,maxDocuments,assertCurrent});
