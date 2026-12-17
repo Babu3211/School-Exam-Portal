@@ -1393,21 +1393,68 @@ try{
    assert.equal((await teacherLedger.get()).data().saveRevision,2,'Admin review must preserve the latest shared Teacher Main Ledger revision');
    assert.equal((await teacherLedger.get()).data().draft.entries[0].values.got,19);
    console.log('PASS primary achievement review browser: shared Teacher Main Ledger XLSX, no Admin private Draft, latest revision untouched');
-   // Direct Teacher Main Ledger Save is internal only. The former
-   // Admin private-Draft -> stage -> publish browser flow is intentionally
-   // not applicable to this path. Publication remains a separate, disabled
-   // Admin action until an independently approved release workflow exists.
+   // The actual Spark Preview has no Node API. Test both a static HTML
+   // fallback and a genuine read-only runtime before the enabled emulator.
+   const runtimePattern='**/api/v47/runtime-status';
+   const blockedRequests=[],blockedDialogs=[];
+   const captureRequest=req=>{if(new URL(req.url()).pathname.startsWith('/api/v47/'))blockedRequests.push({method:req.method(),path:new URL(req.url()).pathname,hasAuthorization:!!req.headers().authorization})};
+   const refuseUnexpectedDialog=async dialog=>{blockedDialogs.push(dialog.message());await dialog.dismiss()};
+   const draftBeforeBlocked=(await adminDraft.get()).data();
+   const pointerBeforeBlocked=(await db.doc(pointerPath).get()).data();
    const publicationCountBefore=(await db.collection(root+'/official_marks_publications').count().get()).data().count;
-   const pointerBefore=(await db.doc(pointerPath).get()).data();
-   assert.equal(await page.locator('#serverReviewMarks').isDisabled(),true,
-    'No private Admin Draft means ordinary Teacher Save cannot enable publication');
-   assert.equal((await adminDraft.get()).exists,false,'Direct Teacher Save must not create an Admin private Draft');
-   assert.equal((await teacherLedger.get()).data().saveRevision,2,'Shared Teacher Main Ledger revision remains authoritative');
-   assert.equal((await db.collection(root+'/official_marks_publications').count().get()).data().count,publicationCountBefore,
-    'Teacher Save and Admin ledger review must not publish online results');
-   assert.deepEqual((await db.doc(pointerPath).get()).data(),pointerBefore,'Online result pointer must remain unchanged');
+   const verifyBlockedUnchanged=async()=>{
+    assert.deepEqual((await adminDraft.get()).data(),draftBeforeBlocked);
+    assert.deepEqual((await db.doc(pointerPath).get()).data(),pointerBeforeBlocked);
+    assert.equal((await db.collection(root+'/official_marks_publications').count().get()).data().count,publicationCountBefore);
+    assert.deepEqual((await db.doc(otherPointer).get()).data(),otherBefore);
+    assert.deepEqual(blockedDialogs,[]);
+   };
+   page.on('request',captureRequest);page.on('dialog',refuseUnexpectedDialog);
+   try{
+    await page.route(runtimePattern,route=>route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>Static Hosting</title>'}));
+    await page.locator('#serverReviewMarks').click();
+    await wait(page,()=>document.getElementById('serverPublicationStatus').textContent.includes('Server review/stage blocked')&&!document.getElementById('serverReviewMarks').disabled);
+    assert.deepEqual(blockedRequests,[{method:'GET',path:'/api/v47/runtime-status',hasAuthorization:false}]);
+    await verifyBlockedUnchanged();
+    await page.unroute(runtimePattern);
+    blockedRequests.length=0;
+    await page.route(runtimePattern,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({format:'smss-v47-runtime-status-v1',version:'V47',publicationEnabled:false,atomicAttendanceEnabled:false,productionReady:false,cdcGradeApproved:false})}));
+    await page.locator('#serverReviewMarks').click();
+    await wait(page,()=>document.getElementById('serverPublicationStatus').textContent.includes('आधिकारिक प्रकाशन बन्द छ')&&!document.getElementById('serverReviewMarks').disabled);
+    assert.deepEqual(blockedRequests,[{method:'GET',path:'/api/v47/runtime-status',hasAuthorization:false},{method:'GET',path:'/api/v47/publication-review',hasAuthorization:true}]);
+    await verifyBlockedUnchanged();
+    console.log('PASS Spark static and read-only runtime browser guards: no ID token to static fallback, no POST, confirmation or publication change');
+   }finally{await page.unroute(runtimePattern);page.off('request',captureRequest);page.off('dialog',refuseUnexpectedDialog)}
+   // Unsaved UI edits must not become published marks.
+   await page.locator('#classMarkRows input[data-field="got"]').fill('1');
+   const dialogs=[];
+   const approve=async d=>{dialogs.push(d.message());await d.accept()};
+   page.on('dialog',approve);
+   try{
+    await page.locator('#serverReviewMarks').click();
+    await wait(page,()=>{const s=document.getElementById('serverPublicationStatus').textContent;return /Marks committed|blocked|not confirmed/.test(s)});
+   }finally{page.off('dialog',approve)}
+   assert.match(await page.locator('#serverPublicationStatus').textContent(),/Marks committed/);
+   assert.equal(dialogs.length,2,'Separate stage and final confirmation required');
+   const pointer=(await db.doc(pointerPath).get()).data();
+   assert.notEqual(pointer.publicationId,previous.publicationId);
+   assert.equal(pointer.rosterCount,1);
+   const [header,audit,view]=await Promise.all([
+    db.doc(root+'/official_marks_publications/'+pointer.publicationId).get(),
+    db.doc(root+'/official_marks_audit/'+pointer.publicationId).get(),
+    db.doc(root+'/official_read_views/'+pointerId).get()
+   ]);
+   assert.equal(header.data().state,'committed');
+   assert.equal(header.data().previousPublicationId,previous.publicationId);
+   assert.equal(audit.data().approvedBy,'alpha-admin');
+   assert.equal(view.data().publicationId,pointer.publicationId);
+   assert.equal(view.data().entries[0].values.got,18,'Only persisted revision is published');
+   assert.deepEqual((await db.doc(otherPointer).get()).data(),otherBefore);
+   assert.deepEqual((await legacy.get()).data(),original);
+   assert.equal((await db.doc(teacherDraft).get()).data().revision,1);
+   assert.equal((await adminDraft.get()).data().revision,1);
    assert.deepEqual(errors,[]);
-   console.log('PASS direct Teacher Main Ledger remains internal; no private Admin Draft, publication action disabled, and Online Result unchanged');
+   console.log('PASS real browser Admin Draft to authenticated API stage and commit; atomic pointer, audit, saved revision, original data and second school verified');
   }finally{await adminSession.context.close()}
   // Retain shared Teacher/Admin fixtures through both browser workflows, then clean them.
   const revisions=await reviewCollection.get();for(const doc of revisions.docs)await doc.ref.delete();
