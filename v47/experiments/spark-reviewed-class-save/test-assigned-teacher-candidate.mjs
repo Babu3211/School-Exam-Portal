@@ -17,6 +17,7 @@ const actor={uid:'teacherA',schoolId,role:'teacher',active:true},auth={currentUs
 const args={db:teacherDb,api,auth,actor,...scope,loadedContext:{rosterVersion:1,components}};
 const drafts=mark=>[{studentId:'a',values:{th:mark}},{studentId:'b',isAbsent:true}];
 const save=(expectedSaveRevision,mark)=>saveTeacherMarksToMainLedger({...args,drafts:drafts(mark),expectedSaveRevision});
+let stage='clear and seed';
 try{
  await env.clearFirestore();
  await env.withSecurityRulesDisabled(async c=>{
@@ -28,12 +29,15 @@ try{
   await set(['class_roster_manifests',classId],{schoolId,classId,version:1,ids:['a','b']});
   await set(['mark_settings',id],settings);
  });
+ stage='first Teacher save';
  const first=await save(0,30);
  assert.equal(first.mainLedgerSaved,true);assert.equal(first.saveRevision,1);assert.equal(first.publicationAllowed,false);assert.equal(first.official,false);
+ stage='read back first Teacher save';
  const ledger=p(teacherDb,'spark_reviewed_class_saves',id);
  let stored=(await api.getDocFromServer(ledger)).data();
  assert.equal(stored.draft.format,'smss-v47-teacher-class-draft-v1');assert.equal(stored.draft.entries[0].values.th,30);
  await env.withSecurityRulesDisabled(async c=>assert.equal((await api.getDoc(p(c.firestore(),'teacher_mark_drafts','teacherA','class_drafts',id))).exists(),false));
+ stage='shared reads and unauthorized access';
  for(const [db,uid,role] of [[adminDb,'admin','school_admin'],[viewerDb,'viewer','viewer'],[teacherDb,'teacherA','teacher']]){
   const read=await readReviewedClass({db,api,auth:{currentUser:{uid}},actor:{uid,schoolId,role,active:true},...scope});
   assert.equal(read.entries[0].values.th,30);assert.equal(read.adminReviewed,false);assert.equal(read.official,false);assert.equal(read.publicationAllowed,false);
@@ -43,14 +47,17 @@ try{
  await assertFails(api.setDoc(p(viewerDb,'spark_reviewed_class_saves',id),{...stored,saveRevision:2,savedAt:api.serverTimestamp()}));
  await assertFails(api.setDoc(p(teacherDb,'marks','forbidden'),{schoolId}));
  await assertFails(api.setDoc(p(teacherDb,'official_marks_pointers','forbidden'),{schoolId}));
+ stage='second Teacher save and stale CAS';
  const second=await save(1,31);
  assert.equal(second.saveRevision,2);
  stored=(await api.getDocFromServer(ledger)).data();
  assert.equal(stored.draft.entries[0].values.th,31);
  await assert.rejects(save(1,32));
  assert.equal((await api.getDocFromServer(ledger)).data().draft.entries[0].values.th,31);
+ stage='assignment revocation';
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore(),'teacher_assignments',schoolId+':teacherA:'+classId+':'+subjectId),{active:false}));
  await assert.rejects(save(2,32));
+ stage='Admin correction of shared ledger';
  const adminActor={uid:'admin',schoolId,role:'school_admin',active:true};
  const adminDraft=prepareCompleteClassDraft({actor:adminActor,...scope,settings:{...settings,settingsId:id},expectedStudentIds:['a','b'],drafts:[{studentId:'a',values:{th:29}},{studentId:'b',isAbsent:true}],expectedRevision:0}).data;
  await api.setDoc(p(adminDb,'class_mark_drafts',id),{...adminDraft,updatedAt:api.serverTimestamp()});
@@ -60,7 +67,8 @@ try{
  assert.equal(corrected.saveRevision,3);assert.equal(corrected.publicationAllowed,false);
  const afterAdmin=await readReviewedClass({db:adminDb,api,auth:{currentUser:{uid:'admin'}},actor:adminActor,...scope});
  assert.equal(afterAdmin.entries[0].values.th,29);assert.equal(afterAdmin.adminReviewed,true);assert.equal(afterAdmin.official,false);
+ stage='school write freeze';
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:true}));
  await assert.rejects(save(3,32));
  console.log('PASS Teacher direct Save/Edit, Admin correction of same ledger record, Admin/Viewer shared read, no private Teacher Draft, stale CAS, assignment revocation, freeze and no public-result write');
-}finally{await env.cleanup()}
+}catch(error){console.error('FAILED STAGE:',stage,error);throw error}finally{await env.cleanup()}
