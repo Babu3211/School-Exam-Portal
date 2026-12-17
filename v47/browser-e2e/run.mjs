@@ -3966,7 +3966,7 @@ try{
     const choice=await page.locator('#reviewAssignment option').evaluateAll((opts,uid)=>opts.find(o=>o.textContent.includes(uid)&&o.textContent.includes('Custom Upper Secondary Subject'))?.value,teacherUid);
     assert.ok(choice);await page.locator('#reviewAssignment').selectOption(choice);await page.locator('#examId').selectOption('final');
     await page.locator('#review').click();await wait(page,()=>!document.getElementById('reviewStatus').textContent.includes('Teacher Draft र अधिकार जाँच हुँदैछन्'));
-    assert.equal(await page.locator('#reviewRows tr').count(),1);
+    assert.equal(await page.locator('#reviewRows tr').count(),1,'Admin review failed: '+await page.locator('#reviewStatus').textContent()+' | '+await page.locator('#adminDraftStatus').textContent());
     assert.deepEqual((await page.locator('#reviewRows tr td').allTextContents()).slice(-3),['60','20','80']);
     assert.match(await page.locator('#reviewStatus').textContent(),/Main Mark Ledger Revision 2.*Read-only, NOT official\/published/);
     assert.equal(await page.locator('#copyDraft').isDisabled(),true,'Shared Main Mark Ledger must not be copied into a second Admin Draft');
