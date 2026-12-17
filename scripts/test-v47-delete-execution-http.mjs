@@ -33,20 +33,20 @@ await withServer({auth,firestore,deleteExecutionEnabled:true},async base=>{
 });
 console.log('PASS V47 Delete HTTP route: disabled default, auth, method/content-type, exact confirmation, fail-closed school scope and zero rejected writes');
 
-const schoolId='300160001';let frozen=false,writes=0;
+const schoolId='300160001';let frozen=false,freezeWrites=0;
 const mockFirestore={
  doc:path=>({path}),
  runTransaction:async callback=>callback({
   get:async ref=>({exists:ref.path==='schools/'+schoolId,data:()=>({id:schoolId,active:true,academicWriteFrozen:frozen})}),
-  set:()=>{writes++},create:()=>{writes++},update:()=>{writes++},delete:()=>{writes++}
+  set:()=>{freezeWrites++},create:()=>{freezeWrites++},update:()=>{freezeWrites++},delete:()=>{freezeWrites++}
  })
 };
 const guarded=createV47SchoolWriteFreezeFirestore(mockFirestore,schoolId);
 await guarded.runTransaction(async tx=>tx.set({path:'schools/'+schoolId+'/students/s1'},{schoolId}));
-assert.equal(writes,1,'Open school must permit guarded Admin SDK transaction');
+assert.equal(freezeWrites,1,'Open school must permit guarded Admin SDK transaction');
 frozen=true;
 await assert.rejects(guarded.runTransaction(async tx=>tx.delete({path:'schools/'+schoolId+'/students/s1'})),/frozen/i);
-assert.equal(writes,1,'Frozen school must reject trusted Admin SDK writes before mutation');
+assert.equal(freezeWrites,1,'Frozen school must reject trusted Admin SDK writes before mutation');
 assert.throws(()=>guarded.batch(),/transaction/i,'Guarded server APIs may not bypass the freeze with unguarded batches');
 for(const path of ['node-student-write-handler.mjs','node-student-import-handler.mjs','node-atomic-attendance-handler.mjs','node-teacher-assignment-handler.mjs','node-publication-stage-handler.mjs','node-publication-commit-handler.mjs']){
  const source=await import('node:fs/promises').then(fs=>fs.readFile(new URL('../src/v47/'+path,import.meta.url),'utf8'));
