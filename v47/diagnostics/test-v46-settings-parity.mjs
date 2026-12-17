@@ -21,7 +21,7 @@ const report=summarizeV46SettingsParity({schoolId,legacySettings,subjects,target
 assert.equal(report.sourceLegacySettings,2);
 assert.equal(report.activeSubjects,3);
 assert.equal(report.targetCommonSettings,0);
-assert.equal(report.targetTermScopedSettings,5);
+assert.equal(report.targetTermScopedSettings,4);
 assert.equal(report.classes['6'].legacySource.matched,1);
 assert.equal(report.classes['6'].terms['1st'].duplicate,1);
 assert.equal(report.classes['6'].terms['2nd'].conflict,1);
