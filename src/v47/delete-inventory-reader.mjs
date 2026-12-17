@@ -23,7 +23,7 @@ const samePath=(ref,path)=>ref?.path===path;
 const isSegment=x=>typeof x==='string'&&x.length>0&&x.length<=1500&&!x.includes('/')&&x!=='.'&&x!=='..';
 const freshAdmin=async({auth,firestore,schoolId,idToken,uid})=>{
  const decoded=await auth.verifyIdToken(idToken,true);
- if(!id(decoded?.uid)||uid&&decoded.uid!==uid)throw Error('Authenticated School Admin required');
+ if(!id(decoded?.uid)||decoded.firebase?.sign_in_provider==='anonymous'||uid&&decoded.uid!==uid)throw Error('Authenticated School Admin required');
  const schoolPath='schools/'+schoolId,memberPath=schoolPath+'/members/'+decoded.uid;
  const [school,member]=await Promise.all([firestore.doc(schoolPath).get(),firestore.doc(memberPath).get()]);
  const s=school.data(),m=member.data();
