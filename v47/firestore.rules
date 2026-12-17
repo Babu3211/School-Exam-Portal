@@ -221,6 +221,10 @@ match /accounting_salary_full_profile_review_notes/{pid} {
 
       allow get: if canRead(sid);
       allow list: if superAdmin();
+      // Temporary server-owned lock: Admin SDK Delete freezes every academic browser write.
+      function academicWritesOpen(sid) {
+        return get(schoolPath(sid)).data.get('academicWriteFrozen', false) == false;
+      }
       allow create: if superAdmin() && validSchool(sid);
       allow update: if superAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
