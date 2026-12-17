@@ -1582,9 +1582,8 @@ try{
     await module.locator('#teacherAllSubjects').click();
     await module.locator('#v46GridLoad:enabled').click();
     const teacherGridInput=module.locator('#v46GridBody input[data-grid-key="count"]').first();
-    const teacherGridStatus=module.locator('#v46GridStatus');
-    await Promise.race([teacherGridInput.waitFor({state:'visible'}),teacherGridStatus.waitFor({state:'visible'}).then(async()=>{await teacherGridStatus.waitFor({state:'attached'});})]);
-    if(!(await teacherGridInput.isVisible()))throw new Error('Teacher V46 grid load failed: '+await teacherGridStatus.textContent());
+    await page.waitForFunction(()=>{const input=document.querySelector('#nativeTeacherAssignedClass #v46GridBody input[data-grid-key="count"]');const status=document.querySelector('#nativeTeacherAssignedClass #v46GridStatus');return !!input&&!!(input.offsetWidth||input.offsetHeight||input.getClientRects().length)||!!status?.textContent?.startsWith('अङ्क खोल्न सकिएन:')});
+    if(!(await teacherGridInput.isVisible()))throw new Error('Teacher V46 grid load failed: '+await module.locator('#v46GridStatus').textContent());
     assert.ok((await module.locator('#v46GridBody thead').textContent()).includes('Full Marks'));
     assert.ok((await module.locator('#v46GridBody thead').textContent()).includes('No. of Learning Achievement'));
     assert.equal(await module.locator('#v46GridBody input[data-grid-subject]').count(),1,'Only assigned Math appears');
