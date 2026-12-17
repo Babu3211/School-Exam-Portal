@@ -174,7 +174,7 @@ $('review').onclick=async()=>{
   const result=await loadSchoolAdminTeacherDraftReview({
    db,api:{...api,getDoc:api.getDocFromServer,getDocs:api.getDocsFromServer},auth,actor:selected,schoolId:id,...selection,assertSession:check
   });
-  check();
+  check();console.info('[V47 Admin console stage] review service returned',result.found,result.sharedLedger,result.revision,result.saveRevision);
   if(!result.found){$('reviewStatus').textContent='यस शिक्षक, कक्षा, विषय र Term को Draft भेटिएन। कुनै अंक परिवर्तन गरिएको छैन।';return}
   const pair=primaryAchievementPair(result.components,selection.classId);
   const fields=['Student','Student ID','Absent',...result.components.map(c=>c.name+' / '+c.fullMarks),'Total'];
@@ -189,21 +189,28 @@ $('review').onclick=async()=>{
    for(const value of cells){const td=document.createElement('td');td.textContent=value;tr.append(td)}
    rows.append(tr);
   }
+  console.info('[V47 Admin console stage] before existing Admin Draft read');
   const target=await api.getDocFromServer(api.doc(db,'schools',id,'class_mark_drafts',completeClassDraftId(selection)));check();
+  console.info('[V47 Admin console stage] existing Admin Draft read');
   await reverifyAdmin(selected.uid,id);check();
   const comparison=compareAdminDraftToTeacherReview(result,target.exists()?target.data():null);
   $('adminDraftStatus').textContent=result.electiveReview===true&&!result.electiveCopyContext?'ऐच्छिक विषयको प्रमाणित Teacher Draft हेर्न र Excel निकाल्न मिल्छ। प्रतिलिपिका लागि प्रमाणित compact roster चाहिन्छ।':!comparison.exists?'नयाँ Admin Draft बनाउन मिल्छ।':comparison.valid?'Admin Draft Revision '+comparison.revision+' पहिल्यै सुरक्षित छ। फरक अङ्क भएका विद्यार्थी: '+comparison.differences+'। पुरानो Draft बदल्न मिल्दैन।':'पहिलेको Admin Draft हालको विद्यार्थी सूची वा Settings सँग मिलेन। प्रतिलिपि रोकिएको छ।';
   check();$('reviewHeader').append(header);$('reviewRows').append(rows);
-  verifiedSelection=Object.freeze({...selection});verifiedRevision=result.revision;verifiedReview=result;$('copyDraft').disabled=!comparison.copyAllowed;
-  matchingAdminRevision=(result.electiveReview!==true||!!result.electiveCopyContext)&&comparison.exists&&comparison.valid&&comparison.differences===0?comparison.revision:null;
+  verifiedSelection=Object.freeze({...selection});verifiedRevision=result.revision;verifiedReview=result;$('copyDraft').disabled=result.sharedLedger===true||!comparison.copyAllowed;
+  matchingAdminRevision=result.sharedLedger===true?null:(result.electiveReview!==true||!!result.electiveCopyContext)&&comparison.exists&&comparison.valid&&comparison.differences===0?comparison.revision:null;
+  console.info('[V47 Admin console stage] before school readback');
   const schoolSnapshot=await api.getDocFromServer(api.doc(db,'schools',id));check();
+  console.info('[V47 Admin console stage] school readback complete');
   const internal=schoolSnapshot.exists()&&canSaveTeacherReview({school:schoolSnapshot.data(),actor:selected,review:result});
   $('approveMatchingDraft').textContent=internal?'Save to Ledger':'Confirm Admin Review (Not Published)';
   $('approveMatchingDraft').disabled=matchingAdminRevision===null;
-  $('exportDraft').disabled=false;
-  $('reviewStatus').textContent='प्रमाणित Draft Revision '+result.revision+' · '+result.rosterCount+
+  $('exportDraft').disabled=result.sharedLedger===true;
+  const displayRevision=result.sharedLedger===true?result.saveRevision:result.revision;
+  $('reviewStatus').textContent=(result.sharedLedger===true?'Main Mark Ledger':'प्रमाणित Draft')+' Revision '+displayRevision+' · '+result.rosterCount+
    ' विद्यार्थी · '+result.subjectName+' · Read-only, NOT official/published.';
+  console.info('[V47 Admin console stage] final review status',$('reviewStatus').textContent);
  }catch(e){if(current===epoch&&request===requestId){
+  console.error('[V47 Admin Main Ledger Review diagnostic]',e);
   clearReview('Review रोकियो: '+neError(e)+' पुनः प्रमाणित गरेर खोल्नुहोस्।');
  }}finally{busy=false;$('review').disabled=!actor}
 };
