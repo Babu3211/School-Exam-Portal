@@ -137,7 +137,7 @@ assert.ok(firstInventory.records.some(r=>r.path.includes('/subject_attendance/')
 assert.ok(firstInventory.records.some(r=>r.path.includes('/teacher_assessment_drafts/')));
 assert.ok(reads.includes(invRoot+'/subject_attendance/6'),'Missing ancestor must be traversed');
 assert.ok(!reads.some(p=>p.includes('/accounting_')||p.startsWith('schools/300160002/')));
-assert.deepEqual(firstInventory.blockers,[{type:'finance_scope_excluded',collection:'accounting_members'}]);
+assert.deepEqual(firstInventory.blockers,[]); // Accounting records are deliberately excluded and preserved, not mutated or treated as an academic Delete blocker.
 assert.equal(firstInventory.writeAuthorized,false);assert.equal(firstInventory.inventoryComplete,false);
 assert.equal(firstInventory.inventoryFingerprint,(await readDeleteInventory(invArgs)).inventoryFingerprint);
 invVersions.set(invRoot+'/students/s1',2);
