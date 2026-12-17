@@ -1779,8 +1779,11 @@ try{
     const gridReviewBefore=(await gridReviewRef.get()).data();
     try{
      await marks.locator('#term').selectOption('final');
-     await marks.locator('#v46SingleSubjectMode').click();
+     // Term changes invalidate the configured-subject list. Reload it before
+     // selecting a subject; an attached stale option is not proof of a valid scope.
+     await marks.locator('#loadSubjects').click();
      await marks.locator('#subjectId option[value="math"]').waitFor({state:'attached'});
+     await marks.locator('#v46SingleSubjectMode').click();
      await marks.locator('#subjectId').selectOption('math');
      await marks.locator('#loadClassMarks').click();
      const singleMark=marks.locator('#classMarkRows input[data-field]').first();
