@@ -4,6 +4,7 @@
  */
 import {createServer} from "node:http";
 import {createV47NodeDeleteReviewHandler} from "./node-delete-review-handler.mjs";
+import {createV47NodeDeleteExecuteHandler} from "./node-delete-execute-handler.mjs";
 import {createV47NodeDepartedWorkHandler} from "./node-departed-work-handler.mjs";
 import {createV47NodeReadHandler} from "./read-api-router.mjs";
 import {createV47NodeStudentWriteHandler} from "./node-student-write-handler.mjs";
@@ -13,8 +14,9 @@ import {createV47NodePublicationStageHandler} from "./node-publication-stage-han
 import {createV47NodePublicationCommitHandler} from "./node-publication-commit-handler.mjs";
 import {createV47NodeAtomicAttendanceHandler} from "./node-atomic-attendance-handler.mjs";
 import {createV47NodeStudentImportHandler} from "./node-student-import-handler.mjs";
-export function createV47ApiServer({auth,firestore,publicationEnabled=false,atomicAttendanceEnabled=false,deleteReviewEnabled=false,departedWorkEnabled=false,studentImportEnabled=false,staticHandler=null}) {
+export function createV47ApiServer({auth,firestore,publicationEnabled=false,atomicAttendanceEnabled=false,deleteReviewEnabled=false,deleteExecutionEnabled=false,deleteBackupKey=process.env.V47_DELETE_BACKUP_KEY,departedWorkEnabled=false,studentImportEnabled=false,staticHandler=null}) {
  const deleteReview=createV47NodeDeleteReviewHandler({auth,firestore,deleteReviewEnabled});
+ const deleteExecute=createV47NodeDeleteExecuteHandler({auth,firestore,deleteExecutionEnabled,backupKey:deleteBackupKey});
  const departedWork=createV47NodeDepartedWorkHandler({auth,firestore,departedWorkEnabled});
  const atomicAttendance=createV47NodeAtomicAttendanceHandler({auth,firestore,atomicAttendanceEnabled});
  const studentImport=createV47NodeStudentImportHandler({auth,firestore,studentImportEnabled});
@@ -61,6 +63,8 @@ export function createV47ApiServer({auth,firestore,publicationEnabled=false,atom
    ? staticHandler(request,response)
    : request.url==="/api/v47/delete/review"
    ? deleteReview(request,response)
+   : request.url==="/api/v47/delete/execute"
+   ? deleteExecute(request,response)
    : ["/api/v47/teachers/departed-work","/api/v47/teachers/departed-work/status"].includes(request.url)
    ? departedWork(request,response)
    : request.url==="/api/v47/attendance/atomic"
