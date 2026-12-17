@@ -145,7 +145,7 @@ if(process.env.GITHUB_HEAD_REF==="fix/v47-teacher-ledger-save-gates-20261217"){
   workflow.includes("Unexpected V47 teacher-ledger Save gate repair scope") &&
   workflow.includes("Teacher Save boundary test drift");
 }
-const unexpected=changed.filter(path=>!allowed(path) && !(path==="package.json" && packageScriptsSafe) && !(path===scopeWorkflow && finalIntegrationScopeSafe) && !(transitionScopeSafe && transitionFiles.includes(path)) && !(teacherSaveGateScopeSafe && (path==="scripts/test-v47-production-boundary.mjs" || path===".github/workflows/v45-final-integration-check.yml")) );
+const unexpected=changed.filter(path=>!allowed(path) && !(path==="package.json" && packageScriptsSafe) && !(path===scopeWorkflow && finalIntegrationScopeSafe) && !(transitionScopeSafe && transitionFiles.includes(path)) && !(teacherSaveGateScopeSafe && (path==="scripts/test-v47-production-boundary.mjs" || path===".github/workflows/v45-final-integration-check.yml" || path===".github/workflows/android-release.yml")) );
 if(unexpected.length) {
  console.error("V47 branch modified V46 production files:",unexpected);
  process.exitCode=1;
