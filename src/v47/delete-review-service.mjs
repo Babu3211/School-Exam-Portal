@@ -27,8 +27,7 @@ export async function previewPermanentDelete({auth,firestore,idToken,schoolId,ki
  const plan=extended?null:planner(args);
  const blockers=inventory.blockers.map(b=>({type:b.type,collection:b.collection}));
  const schoolSnap=await firestore.doc('schools/'+schoolId).get();
- const schoolFrozen=schoolSnap.exists&&schoolSnap.data()?.id===schoolId&&schoolSnap.data()?.active===true&&schoolSnap.data()?.academicWriteFrozen===true;
- if(!schoolFrozen)blockers.push({type:'trusted_write_freeze_not_verified'});
+ if(!schoolSnap.exists||schoolSnap.data()?.id!==schoolId||schoolSnap.data()?.active!==true)blockers.push({type:'unverified_school_identity'});
  // Finance data is never read by this service. Role and account operations
  // cannot bypass finance or multi-school review. Academic operations also
  // remain blocked when unreviewed collections exist.
