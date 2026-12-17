@@ -1414,6 +1414,7 @@ try{
    await db.doc(root+'/dashboard_activity/'+teacherUid).delete();
    await registry.set(originalRegistry);
    console.log('PASS Teacher direct Save/Edit, Admin same-ledger read, revision 2 and no-publication browser acceptance');
+  }finally{await teacherSession.context.close()}
  }
  // A direct Attendance login must register verified activity without visiting Dashboard.
  {
