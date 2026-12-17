@@ -35,7 +35,7 @@ export async function readDeleteInventory({auth,firestore,schoolId,idToken,maxDo
  if(typeof auth?.verifyIdToken!=='function'||typeof firestore?.doc!=='function'||typeof idToken!=='string'||!idToken||!Number.isSafeInteger(maxDocuments)||maxDocuments<1||maxDocuments>10000)throw Error('Invalid trusted inventory request');
  if(typeof assertCurrent!=='function')throw Error('Invalid inventory cancellation guard');
  assertCurrent();const initial=await freshAdmin({auth,firestore,schoolId,idToken});assertCurrent();
- const root='schools/'+schoolId,records=[],versions=[],blockers=[],visited=new Set(),collections=new Set(),collectionPaths=new Set([...flat].map(name=>root+'/'+name));
+ const root='schools/'+schoolId,records=[],versions=[],blockers=[],visited=new Set(),collections=new Set(),collectionPaths=new Set([...flat,...nested.keys()].map(name=>root+'/'+name));
  let documentVisits=0,collectionVisits=0;
  const check=()=>{assertCurrent();if(documentVisits>maxDocuments||collectionVisits>maxDocuments*3)throw Error('Inventory exceeds read budget; nothing may be deleted')};
  const collectionAllowed=(path,parent)=>{
