@@ -14,8 +14,8 @@ import {loadDisplayClassRoster} from './draft-roster-source.mjs';
 import {readElectiveSubjectRoster,selectSubjectDraftRoster,subjectDraftLoadedContext} from './elective-roster-display.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
-import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
-import {saveVerifiedTeacherClassDraft} from './save-verified-teacher-class-draft.mjs';
+import {saveTeacherMarksToMainLedger} from './teacher-direct-main-ledger-save.mjs';
+import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {loadAssignedLegacyMarks,createLegacyGridStudentReader} from './assigned-legacy-marks.mjs';
 import {prepareLegacyDraftPrefill} from './legacy-draft-prefill.mjs';
 import {neError,confirmSaveReview} from './nepali-feedback.mjs';
@@ -50,7 +50,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
   const j=grid?.selectedSubjects.size===1?[...grid.selectedSubjects][0]:null,scope=j===null?null:grid.options.scopes[j];
   save.disabled=busy||recovery||!scope;sample.disabled=exportExcel.disabled=file.disabled=busy||recovery||!scope;
   search.closest('label').hidden=!grid;save.parentElement.hidden=!grid;body.inert=busy||recovery;
-  setRevisionAction(save,scope?.revision,'assigned subject draft (not published)');
+  setRevisionAction(save,scope?.revision,'Main Mark Ledger (not published)');
  };
  const clear=()=>{clearTimeout(prepareTimer);ready.invalidate();seq++;grid?.destroy();grid=null;recovery=false;search.value='';file.value='';status.textContent='';sync()};
  const changed=event=>{
@@ -94,8 +94,10 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
     const elective=await readElectiveSubjectRoster({db,api:serverApi,actor,schoolId,classId,subjectId,expectedStudentIds:roster.studentIds,assertCurrent:check});check();
     if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready')){return {skipped:assignedSubject.subjectName};}
     const scoped=selectSubjectDraftRoster(roster,elective);
-    const snap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'teacher_mark_drafts',uid,'class_drafts',settings.settingsId));check();
-    const restored=snap.exists()?verifyStoredTeacherClassDraft({actor,...context,settings,expectedStudentIds:scoped.studentIds,stored:snap.data()}):null;
+    const restored=null; // Main Mark Ledger is the sole live teacher save source.
+    const manifestSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'class_roster_manifests',classId));check();
+    const ledgerSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',settings.settingsId));check();
+    const savedLedger=ledgerSnap.exists()?verifyReviewedClassSnapshot({schoolId,...context,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data()}):null;
     let entries=restored?.entries??[],needsReview=false;
     if(!restored){
      const history=await loadAssignedLegacyMarks({db,api:serverApi,actor,schoolId,classId,subjectId,term:examId,assertCurrent:check,studentReader});check();
@@ -103,7 +105,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
      needsReview=!!(prefill.reason||prefill.skipped);
     }
     await duty(subjectId,classId,check);
-    return {scope:{name:assignedSubject.subjectName,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map(entries.map(row=>[row.studentId,row])),revision:restored?.revision??0},needsReview};
+    return {scope:{name:assignedSubject.subjectName,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map((savedLedger?.entries??entries).map(row=>[row.studentId,row])),revision:savedLedger?.saveRevision??0},needsReview};
    },check);
    for(const item of loaded){if(item.skipped!==undefined)skipped.push(item.skipped);else{scopes.push(item.scope);if(item.needsReview)reviewCount++;}}
    await verify(check);if(scopes.length){assertDistinctGridSubjects(scopes);if(roster.count*scopes.length>12000)throw Error('Grid too large; use Single Subject');}
@@ -159,12 +161,11 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
   try{check();plan=current.prepareSubject()}catch(e){status.textContent=neError(e);return}
   setBusy(true);current.busy=true;
   try{await verify(check);const s=plan.scope;await duty(s.context.subjectId,classId,check);check();
-   if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+s.name+'\nStudents: '+s.studentIds.length+'\nSave privately for Admin review only. No shared marks or publication will be changed.',s.revision>0?'Update':'Save'))return;
-   const result=await saveVerifiedTeacherClassDraft({db,api,auth,actor,...s.context,drafts:plan.drafts,expectedRevision:s.revision,loadedContext:s.loadedContext});check();
-   if(result.rosterReverified!==true)throw Error('Saved revision verification incomplete');
-   s.revision=result.revision;for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
-   status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Admin review का लागि private Draft सुरक्षित।';
-   window.alert(result.revision>1?'Updated successfully.':'Saved successfully.');
+   if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+s.name+'\nStudents: '+s.studentIds.length+'\nSave directly to the shared Main Mark Ledger. Online Result publication is separate.',s.revision>0?'Update':'Save'))return;
+   const result=await saveTeacherMarksToMainLedger({db,api:serverApi,auth,actor, ...s.context,drafts:plan.drafts,loadedContext:s.loadedContext,expectedSaveRevision:s.revision,check});check();
+   s.revision=result.saveRevision;for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
+   status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · साझा Main Mark Ledger मा सुरक्षित। Online Result Publish गरिएको छैन।';
+   window.alert(result.saveRevision>1?'Updated successfully.':'Saved successfully.');
   }catch(e){if(n===seq&&!disposed){recovery=true;status.textContent='Save पुष्टि भएन। अङ्क यहीँ सुरक्षित राखिएको छ; फेरि Save नगर्नुहोस्। '+neError(e.cause??e)}}
   finally{current.busy=false;setBusy(false)}
  };
