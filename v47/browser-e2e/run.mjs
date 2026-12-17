@@ -898,7 +898,7 @@ try{
    approveSaveReview(page);await page.locator('#saveTeacherDraft').click();
    await wait(page,()=>document.getElementById('teacherDraftStatus').textContent.includes('साझा Main Mark Ledger मा सुरक्षित भयो'));
    let ledger=(await teacherLedger.get()).data();
-   assert.equal(ledger.saveRevision,1);assert.equal(ledger.draft.entries[0].values.got,18);
+   assert.equal(ledger.saveRevision,1);assert.equal(ledger.draft.entries.s1.values.got,18);
    assert.equal((await teacherDraft.get()).exists,false);
    assert.equal((await official.get()).data().publicationId,officialBefore.publicationId);
    assert.equal(await page.locator('#saveTeacherDraft').textContent(),'Save','Save label remains consistent when editing an existing ledger record');
@@ -910,7 +910,7 @@ try{
    approveSaveReview(page);await page.locator('#saveTeacherDraft').click();
    await wait(page,()=>document.getElementById('teacherDraftStatus').textContent.includes('साझा Main Mark Ledger मा सुरक्षित भयो'));
    ledger=(await teacherLedger.get()).data();
-   assert.equal(ledger.saveRevision,2);assert.equal(ledger.draft.entries[0].values.got,19);
+   assert.equal(ledger.saveRevision,2);assert.equal(ledger.draft.entries.s1.values.got,19);
    assert.deepEqual(errors,[]);
   }finally{await teacherSession.context.close()}
   const adminSession=await newSession();
@@ -945,7 +945,7 @@ try{
    assert.equal((await reviewCollection.get()).size,0,'Direct Save must not create private review revisions');
    const directLedger=(await teacherLedger.get()).data();
    assert.equal(directLedger.saveRevision,2);
-   assert.equal(directLedger.draft.entries[0].values.got,19,'Admin review must read the Teacher latest saved revision from the shared Main Ledger');
+   assert.equal(directLedger.draft.entries.s1.values.got,19,'Admin review must read the Teacher latest saved revision from the shared Main Ledger');
    assert.equal(directLedger.savedBy,'alpha-teacher','Shared Main Ledger must retain the authenticated Teacher as saver');
    assert.deepEqual((await official.get()).data(),officialBefore,'Internal Main Ledger Save must not publish marks');
    assert.deepEqual((await legacy.get()).data(),original,'Legacy marks remain unchanged');
@@ -1392,7 +1392,7 @@ try{
    assert.match((await readFile(await primaryReviewFile.path())).toString(),/<c r="F2"><v>19<\/v><\/c>/);
    assert.equal((await adminDraft.get()).exists,false,'Teacher Main Ledger review must not create an Admin private Draft');
    assert.equal((await teacherLedger.get()).data().saveRevision,2,'Admin review must preserve the latest shared Teacher Main Ledger revision');
-   assert.equal((await teacherLedger.get()).data().draft.entries[0].values.got,19);
+   assert.equal((await teacherLedger.get()).data().draft.entries.s1.values.got,19);
    console.log('PASS primary achievement review browser: shared Teacher Main Ledger XLSX, no Admin private Draft, latest revision untouched');
       // Teacher Main Ledger records are internal and cannot enter Online Result publication.
    // The legacy publication flow requires a separate Admin Draft; this browser
@@ -1405,7 +1405,7 @@ try{
    assert.equal((await db.collection(root+'/official_marks_publications').count().get()).data().count,publicationCountBefore,
     'Teacher Save/Edit must not create an official publication');
    assert.equal((await teacherLedger.get()).data().saveRevision,2);
-   assert.equal((await teacherLedger.get()).data().draft.entries[0].values.got,19);
+   assert.equal((await teacherLedger.get()).data().draft.entries.s1.values.got,19);
    assert.equal((await teacherDraft.get()).exists,false);
    assert.equal((await adminDraft.get()).exists,false);
    assert.deepEqual(errors,[]);
@@ -1618,7 +1618,7 @@ try{
      await module.locator('#v46GridStatus').filter({hasText:'साझा Main Mark Ledger मा सुरक्षित।'}).waitFor({state:'visible'});
      const saved=(await teacherGridRef.get()).data();
      assert.equal(saved.saveRevision,(teacherBefore.exists?teacherBefore.data().saveRevision:0)+1);
-     assert.ok(saved.draft.entries.every(row=>row.values.got===17));
+     assert.ok(Object.values(saved.draft.entries).every(row=>row.values.got===17));
      assert.deepEqual((await teacherDraftRef.get()).data(),teacherDraftBefore.data(),'Teacher Main Ledger Save must not create a private Draft');
      assert.deepEqual((await adminGridRef.get()).data(),adminBefore.data(),'Teacher Grid cannot modify Admin Draft');
     }finally{if(teacherBefore.exists)await teacherGridRef.set(teacherBefore.data());else await teacherGridRef.delete();if(teacherDraftBefore.exists)await teacherDraftRef.set(teacherDraftBefore.data());else await teacherDraftRef.delete()}

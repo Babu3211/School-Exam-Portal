@@ -38,7 +38,7 @@ checks.push(
  ['Attendance defaults to Nepal date',/\$\('date'\)\.value=nepalGregorianDate\(\)/.test(attendanceJs),'Attendance default date is not initialized'],
  ['Attendance teacher assignment gate',/saveAssignedTeacherAttendance/.test(attendanceJs),'Assigned teacher attendance service not connected'],
  ['Attendance partial-save warning',/partial.save|chunks of 10|आंशिक बचत/.test(attendance)&&/PartialAttendanceSaveError/.test(attendanceJs),'Partial-save risk must be disclosed'],
- ['Viewer attendance read-only',/Viewer is read-only|Viewer ले हेर्न मात्र मिल्छ/.test(attendance)&&/writeArea'\)\.hidden=!\['school_admin','teacher'\]\.includes\(actor\.role\)/.test(attendanceJs)&&/bulkArea'\)\.hidden=actor\.role!=='school_admin'/.test(attendanceJs),'Viewer read-only disclosure missing'],
+ ['Viewer attendance read-only',/Viewer is read-only|Viewer ले हेर्न मात्र मिल्छ/.test(attendance)&&attendanceJs.includes("$('writeArea').hidden=!['school_admin','teacher'].includes(actor.role)")&&attendanceJs.includes("$('bulkArea').hidden=!['school_admin','teacher'].includes(actor.role)"),'Viewer read-only disclosure or Admin/Teacher role gate missing'],
  ['Student roll number optional',/Roll Number \(optional\)/.test(students),'Student roll number is unexpectedly required'],
  ['ECD and Classes 11–12', ['ECD','11','12'].every(x=>students.includes('value="'+x+'"')),'Student class options incomplete']
 );
