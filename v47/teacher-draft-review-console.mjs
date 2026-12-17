@@ -174,7 +174,7 @@ $('review').onclick=async()=>{
   const result=await loadSchoolAdminTeacherDraftReview({
    db,api:{...api,getDoc:api.getDocFromServer,getDocs:api.getDocsFromServer},auth,actor:selected,schoolId:id,...selection,assertSession:check
   });
-  check();console.info('[V47 Admin console stage] review service returned',result.found,result.sharedLedger,result.revision,result.saveRevision);
+  check();console.info('[V47 Admin console stage] review service returned',result.found,result.sharedLedger,result.revision,result.saveRevision,result.electiveReview===true,!!result.electiveCopyContext);
   if(!result.found){$('reviewStatus').textContent='यस शिक्षक, कक्षा, विषय र Term को Draft भेटिएन। कुनै अंक परिवर्तन गरिएको छैन।';return}
   const pair=primaryAchievementPair(result.components,selection.classId);
   const fields=['Student','Student ID','Absent',...result.components.map(c=>c.name+' / '+c.fullMarks),'Total'];
