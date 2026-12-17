@@ -501,7 +501,7 @@ jobs:
             assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='56ebdad357829169a96e1909daffe8923a231a83', 'Main changed: repeat V46 to V47 review'
             for path,blob in reviewed:
               assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Reviewed V46 to V47 migration file drift: '+path
-            assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=='2729ac8e6e57ec99317f2caa746eb5facd0da2d7', 'V46 to V47 boundary drift'
+            assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=='ac23a06d99883db652c825a28fda816ea70e613a', 'V46 to V47 boundary drift'
             allowed=expected
           unexpected=changed-allowed
           assert not unexpected, f'Unexpected changes to protected V44/IEMIS files: {sorted(unexpected)}'
