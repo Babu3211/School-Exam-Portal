@@ -69,7 +69,7 @@ badManifest.docs.get(manifestPath).digest='b'.repeat(64);
 await assert.rejects(stageTrustedClassMarks(makeOptions(badManifest)),/manifest conflicts/);
 const tampered=makeStore();
 await stageTrustedClassMarks(makeOptions(tampered));
-const first=[...tampered.docs.keys()][0],wrong=tampered.docs.get(first);
+const first=[...tampered.docs.keys()].find(path=>path.includes('/batches/')),wrong=tampered.docs.get(first);
 wrong.entries[0].values.written=999;
 await assert.rejects(stageTrustedClassMarks(makeOptions(tampered)),/different page/);
 const revoked=makeStore();let verified=0;
