@@ -72,7 +72,10 @@ for(const name of ['saveTeacherMarksToMainLedger','verifyReviewedClassSnapshot',
 assert.match(ui,/draftInspected=false/);
 assert.match(ui,/saveTeacherMarksToMainLedger/);
 assert.match(ui,/साझा Main Mark Ledger मा सुरक्षित भयो/);
-assert.doesNotMatch(ui,/teacher_mark_drafts/);
+assert.match(ui,/sharedLedgerEnabled/,'IEMIS direct Save must use the guarded shared-ledger scope');
+assert.match(ui,/if\(!directLedger\)/,'Non-eligible scopes must use the separate fallback');
+assert.match(ui,/teacher_mark_drafts/,'NEB and other guarded scopes must restore their verified private Draft');
+assert.match(ui,/verifyStoredTeacherClassDraft/,'Fallback Draft must be verified against the exact roster and Settings');
 assert.doesNotMatch(ui,/TeacherDraftPostSaveReviewError/);
 assert.match(ui,/clearTeacherDraft\(\)/);
 assert.match(ui,/draftEpoch\+\+/);
