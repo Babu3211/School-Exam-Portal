@@ -96,8 +96,14 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
     const scoped=selectSubjectDraftRoster(roster,elective);
     const restored=null; // Main Mark Ledger is the sole live teacher save source.
     status.dataset.loadPhase='read-class-roster-manifest';const manifestSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'class_roster_manifests',classId));check();
-    status.dataset.loadPhase='read-shared-main-ledger';const ledgerSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',settings.settingsId));check();
-    const savedLedger=ledgerSnap.exists()?verifyReviewedClassSnapshot({schoolId,...context,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data()}):null;
+    // Firestore Rules intentionally deny even a missing-ledger get while the
+    // school's shared Main Mark Ledger feature is disabled. Preserve the V46
+    // Draft-only grid until an Admin-approved school feature flag is enabled.
+    status.dataset.loadPhase='read-school-ledger-gate';const schoolSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId));check();
+    const ledgerReadable=schoolSnap.exists()&&schoolSnap.data()?.sparkReviewedClassSavesEnabled===true;
+    let ledgerSnap=null;
+    if(ledgerReadable){status.dataset.loadPhase='read-shared-main-ledger';ledgerSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',settings.settingsId));check();}
+    const savedLedger=ledgerSnap?.exists()?verifyReviewedClassSnapshot({schoolId,...context,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data()}):null;
     let entries=restored?.entries??[],needsReview=false;
     if(!restored){
      status.dataset.loadPhase='load-legacy-marks';const history=await loadAssignedLegacyMarks({db,api:serverApi,actor,schoolId,classId,subjectId,term:examId,assertCurrent:check,studentReader});check();
