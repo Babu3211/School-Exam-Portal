@@ -392,6 +392,8 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && displayAppend(resource.data,request.resource.data,id,getAfter(path).data.name);
         }
         allow get: if activeMember(sid) && (memberRole(sid,'school_admin')||memberRole(sid,'teacher')) && rosterMode()=='ready';
+        // Preserve the existing explicitly enabled read-only Viewer roster scope.
+        allow get: if memberRole(sid,'viewer') && rosterMode()=='ready' && get(schoolPath(sid)).data.get('sparkReviewedClassSavesEnabled',false)==true;
         allow update: if loggedIn() && readyRosterAdmin()
           && ((rosterAppend(cls,resource.data,request.resource.data,request.resource.data.lastAdded)
             && newStudentMatches())
