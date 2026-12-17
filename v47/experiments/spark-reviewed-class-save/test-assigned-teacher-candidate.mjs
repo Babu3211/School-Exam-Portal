@@ -61,9 +61,13 @@ try{
  const adminActor={uid:'admin',schoolId,role:'school_admin',active:true};
  const adminDraft=prepareCompleteClassDraft({actor:adminActor,...scope,settings:{...settings,settingsId:id},expectedStudentIds:['a','b'],drafts:[{studentId:'a',values:{th:29}},{studentId:'b',isAbsent:true}],expectedRevision:0}).data;
  await api.setDoc(p(adminDb,'class_mark_drafts',id),{...adminDraft,updatedAt:api.serverTimestamp()});
+ for(const revision of [1,2]){
+  const next=prepareCompleteClassDraft({actor:adminActor,...scope,settings:{...settings,settingsId:id},expectedStudentIds:['a','b'],drafts:[{studentId:'a',values:{th:29}},{studentId:'b',isAbsent:true}],expectedRevision:revision}).data;
+  await api.updateDoc(p(adminDb,'class_mark_drafts',id),{...next,updatedAt:api.serverTimestamp()});
+ }
  const reviewDraft=(await api.getDocFromServer(p(adminDb,'class_mark_drafts',id))).data();
- await api.setDoc(p(adminDb,'class_mark_draft_reviews',id,'revisions','r1'),{format:'smss-v47-private-class-review-v1',schoolId,draftId:id,draft:reviewDraft,components,reviewedBy:'admin',reviewedAt:api.serverTimestamp()});
- const corrected=await saveReviewedClass({db:adminDb,api,auth:{currentUser:{uid:'admin'}},actor:adminActor,...scope,expectedDraftRevision:1,expectedSaveRevision:2});
+ await api.setDoc(p(adminDb,'class_mark_draft_reviews',id,'revisions','r3'),{format:'smss-v47-private-class-review-v1',schoolId,draftId:id,draft:reviewDraft,components,reviewedBy:'admin',reviewedAt:api.serverTimestamp()});
+ const corrected=await saveReviewedClass({db:adminDb,api,auth:{currentUser:{uid:'admin'}},actor:adminActor,...scope,expectedDraftRevision:3,expectedSaveRevision:2});
  assert.equal(corrected.saveRevision,3);assert.equal(corrected.publicationAllowed,false);
  const afterAdmin=await readReviewedClass({db:adminDb,api,auth:{currentUser:{uid:'admin'}},actor:adminActor,...scope});
  assert.equal(afterAdmin.entries[0].values.th,29);assert.equal(afterAdmin.adminReviewed,true);assert.equal(afterAdmin.official,false);
