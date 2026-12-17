@@ -1389,8 +1389,10 @@ try{
    await page.locator('#downloadClassReviewExcel').click();
    const primaryReviewFile=await primaryReviewDownload;
    assert.match((await readFile(await primaryReviewFile.path())).toString(),/<c r="F2"><v>19<\/v><\/c>/);
-   assert.equal((await adminDraft.get()).data().entries[0].totalObtained,23);
-   console.log('PASS primary achievement review browser: count 5, obtained 18, actual XLSX total is 19, persisted sum 23 untouched');
+   assert.equal((await adminDraft.get()).exists,false,'Teacher Main Ledger review must not create an Admin private Draft');
+   assert.equal((await teacherLedger.get()).data().saveRevision,2,'Admin review must preserve the latest shared Teacher Main Ledger revision');
+   assert.equal((await teacherLedger.get()).data().draft.entries[0].values.got,19);
+   console.log('PASS primary achievement review browser: shared Teacher Main Ledger XLSX, no Admin private Draft, latest revision untouched');
    // The actual Spark Preview has no Node API. Test both a static HTML
    // fallback and a genuine read-only runtime before the enabled emulator.
    const runtimePattern='**/api/v47/runtime-status';
