@@ -22,8 +22,9 @@ export async function createNewSubjectExamSettings({db,api,actor,settings,additi
  if(typeof api?.doc!=='function'||typeof api?.runTransaction!=='function')throw new Error('Firestore create API required');
  const prepared=prepareNewSubjectExamSettings(settings);
  if(settings.id!==prepared.id)throw new Error('Settings document ID mismatch');
- // At most five subjects in one class and this one selected term.
- if(!Array.isArray(additionalSubjects)||additionalSubjects.length>4)throw Error('Choose at most five subjects in one term');
+ // A single Firestore transaction is bounded to 200 subjects (400 reads plus writes).
+ // The subject count is not artificially capped at five; every row stays in this one term.
+ if(!Array.isArray(additionalSubjects)||additionalSubjects.length>199)throw Error('Choose at most 200 subjects in one term');
  const subjectBatch=additionalSubjects.map(row=>{
   const data=prepareNewSubjectExamSettings(row);
   if(row.id!==data.id||data.schoolId!==prepared.schoolId||data.classId!==prepared.classId||data.examId!==prepared.examId)throw Error('Batch settings scope mismatch');
