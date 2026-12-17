@@ -1783,6 +1783,10 @@ try{
      // Switch to the visible single-subject workspace before reloading the term scope.
      await marks.locator('#v46SingleSubjectMode').click();
      await marks.locator('#loadSubjects').click();
+     // The subject option may still exist from the prior term while the fresh
+     // catalogue and configured-term filter are loading. Wait for the current
+     // term's Settings scope announcement before selecting Mathematics.
+     await wait(page,()=>{const root=document.querySelector('#nativeMarksEntry')?.shadowRoot;return !!root?.getElementById('subjectScopeNotice')?.textContent.includes('विषय Subject Settings बाट पढियो')});
      await marks.locator('#subjectId option[value="math"]').waitFor({state:'attached'});
      await marks.locator('#subjectId').selectOption('math');
      await marks.locator('#loadClassMarks').click();
