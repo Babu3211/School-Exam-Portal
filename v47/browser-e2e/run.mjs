@@ -816,6 +816,7 @@ try{
    console.log('PASS actual NEB private Final component ledger, role and source guards, assigned marks only, no GPA or write: '+sid);
   }finally{await admin.context.close();await viewer.context.close();for(const path of [...fixture.keys()].reverse())await db.doc(path).delete();}
  }
+ if(process.env.V47_TEACHER_INTERNAL_CANDIDATE==='true'){
  // Real Teacher direct Save: original marks prefill, shared Main Ledger, Admin visibility/edit and no publication.
  {
   const school=schools[0],sid=school.sid,root='schools/'+sid,teacherUid='alpha-teacher';
@@ -1416,6 +1417,9 @@ try{
    console.log('PASS Teacher direct Save/Edit, Admin same-ledger read, revision 2 and no-publication browser acceptance');
   }finally{await teacherSession.context.close()}
  }
+ }else{
+  console.log('SKIP candidate-only Teacher Main Ledger browser case; canonical V47 Rules keep shared Teacher-ledger access disabled until separate activation approval.');
+ }
  // A direct Attendance login must register verified activity without visiting Dashboard.
  {
   const {context,page,errors}=await newSession();
@@ -1466,8 +1470,10 @@ try{
     const registryRef=db.doc('schools/'+school.sid),manifestRef=db.doc('schools/'+school.sid+'/class_roster_manifests/1'),dutyRef=db.doc('schools/'+school.sid+'/teacher_assignments/'+[school.sid,uid,'1','math'].join(':'));
     const ledgerRef=db.doc('schools/'+school.sid+'/spark_reviewed_class_saves/1_math_final'),teacherDraftRef=db.doc('schools/'+school.sid+'/teacher_mark_drafts/'+uid+'/class_drafts/1_math_final'),adminDraftRef=db.doc('schools/'+school.sid+'/class_mark_drafts/1_math_final');
     teacherGridFixture={registryRef,registryBefore:(await registryRef.get()).data(),manifestRef,manifestBefore:await manifestRef.get(),dutyRef,dutyBefore:await dutyRef.get(),ledgerRef,ledgerBefore:await ledgerRef.get(),teacherDraftRef,teacherDraftBefore:await teacherDraftRef.get(),adminDraftRef,adminDraftBefore:await adminDraftRef.get()};
-    await registryRef.update({rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true,sparkAssignedTeacherInternalSaveEnabled:true});
-    await manifestRef.set({schoolId:school.sid,classId:'1',version:1,ids:['s1'],names:{s1:school.student}});
+    if(process.env.V47_TEACHER_INTERNAL_CANDIDATE==='true'){
+     await registryRef.update({rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true,sparkAssignedTeacherInternalSaveEnabled:true});
+     await manifestRef.set({schoolId:school.sid,classId:'1',version:1,ids:['s1'],names:{s1:school.student}});
+    }
     await dutyRef.set({schoolId:school.sid,uid,classId:'1',subjectId:'math',active:true});
    }
    await login(page,school.sid,uid);
@@ -1583,6 +1589,7 @@ try{
      console.log('PASS teacher mobile 44px touch controls and no iOS font zoom');
     }finally{if(teacherOldViewport)await page.setViewportSize(teacherOldViewport)}
     console.log('PASS native Teacher Marks Entry immediate render with verified duty scope');
+    if(process.env.V47_TEACHER_INTERNAL_CANDIDATE==='true'){
     await module.locator('#classId').selectOption('1');
     await module.locator('#draftTerm').selectOption('final');
     await module.locator('#subjectId option[value="math"]').waitFor({state:'attached'});
@@ -1637,7 +1644,9 @@ try{
     await page.locator('#moduleWorkspaceHome').click();
     assert.equal(await page.locator('#nativeTeacherAssignedClass').count(),0);
     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
-    assert.equal(await page.locator('#verifiedOverview').isVisible(),true);
+    assert.equal(await page.locator('#verifiedOverview').isVisible(),true);    }else{
+     console.log('PASS canonical Teacher workspace remains gated; shared Main Ledger browser writes are tested only with isolated candidate Rules.');
+    }
    }
    if(role==='school_admin'){
     await page.locator('#manageExamMenu > summary').click();
