@@ -1,4 +1,5 @@
 import {sameMarkJson} from './mark-json-equality.mjs';
+import {assertAcademicWritesOpen} from './server-academic-write-fence.mjs';
 // Trusted Node/server-only STAGING executor. Not a browser module, public API,
 // Firebase Function, or permission to publish. No existing marks are modified.
 // A Spark-plan operator must supply a trusted Firestore Admin adapter and
@@ -43,6 +44,7 @@ export async function stageTrustedClassMarks({
  const before=await verifiedInput();
  const plan=planConfiguredPublicationStaging(before.input);
  if(plan.schoolId!==schoolId||plan.rosterCount!==before.review.rosterCount)throw Error('Staging review scope mismatch');
+ const schoolRef=api.doc(db,'schools',schoolId);
  const path=index=>api.doc(db,'schools',schoolId,'marks_staging',publicationId,'batches','b'+String(index).padStart(4,'0'));
  let completed=0,reused=0;
  for(const page of plan.batches){
@@ -56,6 +58,9 @@ export async function stageTrustedClassMarks({
   };
   const outcome=await api.runTransaction(db,async tx=>{
    if(typeof tx?.get!=='function'||typeof tx?.set!=='function')throw TypeError('Trusted Firestore transaction required');
+   const schoolSnapshot=await tx.get(schoolRef),school=dataOf(schoolSnapshot);
+   if(!school||school.id!==schoolId||school.active!==true)throw Error('Active canonical school required for staging');
+   assertAcademicWritesOpen(school);
    const ref=path(page.index),snap=await tx.get(ref);
    if(snapExists(snap)){
     if(!sameMarkJson(dataOf(snap),expected))
@@ -104,6 +109,9 @@ export async function stageTrustedClassMarks({
  const manifestRef=api.doc(db,'schools',schoolId,'marks_staging',publicationId);
  await api.runTransaction(db,async tx=>{
   if(typeof tx?.get!=='function'||typeof tx?.set!=='function')throw TypeError('Trusted Firestore transaction required');
+  const schoolSnapshot=await tx.get(schoolRef),school=dataOf(schoolSnapshot);
+  if(!school||school.id!==schoolId||school.active!==true)throw Error('Active canonical school required for staging');
+  assertAcademicWritesOpen(school);
   const snap=await tx.get(manifestRef);
   if(snapExists(snap)){
    if(!sameMarkJson(dataOf(snap),manifest))
