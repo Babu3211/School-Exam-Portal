@@ -52,8 +52,8 @@ export function createV47NodeDeleteExecuteHandler({auth,firestore,deleteExecutio
   };
   try{
    const root='schools/'+schoolId;schoolRef=firestore.doc(root);
-   const initial=await readDeleteInventory({auth,firestore,schoolId,idToken:token,maxDocuments:400});
-   if(initial.blockers.length||initial.records.length>400||initial.documentVisits>400)throw Error('Incomplete or oversized school inventory');
+   const initial=await readDeleteInventory({auth,firestore,schoolId,idToken:token,maxDocuments:2000});
+   if(initial.blockers.length)throw Error('Incomplete or oversized school inventory');
    const initialSchool=await schoolRef.get(),initialData=initialSchool.data();
    if(!initialSchool.exists||initialData?.id!==schoolId||initialData.active!==true||initialData.academicWriteFrozen===true||initialData.deleteOperationLock?.id)throw Error('School unavailable or already locked');
    const targetPath=root+'/'+collection[body.kind]+'/'+body.targetId;
@@ -72,7 +72,7 @@ export function createV47NodeDeleteExecuteHandler({auth,firestore,deleteExecutio
    });
    locked=true;
    const inv=await readDeleteInventory({auth,firestore,schoolId,idToken:token,maxDocuments:400});
-   if(inv.blockers.length||inv.records.length>400||inv.documentVisits>400||inv.inventoryFingerprint!==initial.inventoryFingerprint)throw Error('School records changed while acquiring Delete lock');
+   if(inv.blockers.length||inv.inventoryFingerprint!==initial.inventoryFingerprint)throw Error('School records changed while acquiring Delete lock');
    const targetRecord=inv.records.find(r=>r.path===targetPath)?.data;
    const args={schoolId,records:inv.records,actorUid:inv.actorUid,confirmation:body.confirmation};
    let candidate;
@@ -81,22 +81,26 @@ export function createV47NodeDeleteExecuteHandler({auth,firestore,deleteExecutio
    else if(body.kind==='staff')candidate=buildStaffDepartureMutations({...args,staffId:body.targetId});
    else candidate=buildMemberCascadeMutations({...args,uid:body.targetId});
    if(!targetRecord||!Array.isArray(candidate.mutations)||candidate.mutations.length<1||candidate.mutations.length>400)throw Error('Delete mutation set outside safe bound');
-   const backup=encryptBackup(inv.records,backupKey),backupId=randomUUID();
+   const beforeByPath=new Map(inv.records.map(r=>[r.path,r]));
+   const affected=candidate.mutations.map(m=>beforeByPath.get(m.path));
+   if(affected.some(r=>!r))throw Error('Delete backup inventory mismatch');
+   const backup=encryptBackup(affected,backupKey),backupId=randomUUID();
    await firestore.collection('_v47_delete_backups').doc(backupId).create({...backup,schoolId,kind:body.kind,targetId:body.targetId,actorUid:inv.actorUid,reviewFingerprint:body.reviewFingerprint});
    const versions=new Map(inv.recordVersions),allowed=new Set(inv.records.map(r=>r.path)),seen=new Set();
    for(const m of candidate.mutations){
     if(!m||!['delete','replace'].includes(m.operation)||!allowed.has(m.path)||seen.has(m.path)||m.operation==='replace'&&m.data?.schoolId!==schoolId)throw Error('Invalid mutation scope');
     seen.add(m.path);
    }
-   const refs=inv.records.map(r=>firestore.doc(r.path));
+   const refs=candidate.mutations.map(m=>firestore.doc(m.path));
+   const beforeByMutation=new Map(affected.map(r=>[r.path,r]));
    await firestore.runTransaction(async tx=>{
     const [schoolNow,memberNow]=await Promise.all([tx.get(schoolRef),tx.get(lockMember)]);
     const sm=memberNow.data(),sd=schoolNow.data();
     if(!schoolNow.exists||sd?.academicWriteFrozen!==true||sd?.deleteOperationLock?.id!==lockId||stamp(schoolNow)!==inv.schoolVersion||!memberNow.exists||sm?.schoolId!==schoolId||sm.uid!==inv.actorUid||sm.role!=='school_admin'||sm.active!==true||stamp(memberNow)!==inv.memberVersion)throw Error('Delete lock or Admin membership changed');
     const snapshots=await tx.getAll(...refs);
-    if(snapshots.length!==inv.records.length)throw Error('Incomplete transaction inventory');
+    if(snapshots.length!==candidate.mutations.length)throw Error('Incomplete transaction inventory');
     for(let i=0;i<snapshots.length;i++){
-     const snap=snapshots[i],record=inv.records[i];
+     const snap=snapshots[i],record=beforeByMutation.get(candidate.mutations[i].path);
      if(snap.ref.path!==record.path||!snap.exists||!sameFirestoreRecord(snap.data(),record.data)||stamp(snap)!==versions.get(record.path))throw Error('School data changed during Delete');
     }
     for(const m of candidate.mutations){const ref=firestore.doc(m.path);if(m.operation==='delete')tx.delete(ref);else tx.set(ref,m.data)}
