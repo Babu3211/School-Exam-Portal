@@ -563,3 +563,5 @@ jobs:
 # Refresh isolated Preview after PR 446 Staff/Profile no-change Save regression 49098476120 passed; previous preview 49099179700 passed exact HTTPS verification. No gate changes.
 
 # Exact same-head Preview for first-stage daily-work Hosting evidence.
+
+# 2026-12-17: owner-approved isolated V47 preview refresh for the current integrated build. Preserve exact-current-source, live canonical Rules fingerprint, full synthetic Chromium, tenant/security and HTTPS verification. Preview channel v47-test only; no production Hosting, Rules activation, school-data or marks writes, public result publication, billing changes or APK release.
