@@ -3,8 +3,8 @@
  * Enforces a strict 16 KiB body cap and single known route.
  */
 import {createV47StudentWriteHttpHandler} from "./student-write-http-handler.mjs";
+import {createV47SchoolWriteFreezeFirestore} from "./school-write-freeze-guard.mjs";
 export function createV47NodeStudentWriteHandler({auth,firestore}) {
- const write=createV47StudentWriteHttpHandler({auth,firestore});
  return async function handle(req,res) {
   const respond=(status,body)=>{
    res.statusCode=status;
@@ -27,6 +27,8 @@ export function createV47NodeStudentWriteHandler({auth,firestore}) {
    }
    // Decode once: UTF-8 Nepali characters may span HTTP chunk boundaries.
    const data=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+   const guardedFirestore=createV47SchoolWriteFreezeFirestore(firestore,data.schoolId);
+   const write=createV47StudentWriteHttpHandler({auth,firestore:guardedFirestore});
    const result=await write({method:"POST",headers:req.headers,body:data});
    return respond(result.status,result.body);
   }catch {return respond(400,{error:"Invalid JSON request"});}
