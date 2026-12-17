@@ -957,11 +957,11 @@ try{
    await page.locator('#schoolClass').selectOption('1');
    await page.locator('#term').selectOption('final');
    // Direct links and the native dashboard must expose the same verified grid.
-   const standaloneBefore=(await db.doc(adminDraft).get()).data();
+   const standaloneBefore=(await adminDraft.get()).data();
    await page.locator('#v46GridLoad').click();
    await page.locator('#v46GridBody [data-grid-row]').first().waitFor({state:'visible'});
    assert.match(await page.locator('#v46GridBody thead').textContent(),/Mathematics/);
-   assert.deepEqual((await db.doc(adminDraft).get()).data(),standaloneBefore);
+   assert.deepEqual((await adminDraft.get()).data(),standaloneBefore);
    await page.locator('#term').selectOption('1st');
    assert.equal(await page.locator('#v46GridBody [data-grid-row]').count(),0);
    await page.locator('#term').selectOption('final');
@@ -1380,7 +1380,7 @@ try{
    await page.locator('#downloadClassReviewExcel').click();
    const primaryReviewFile=await primaryReviewDownload;
    assert.match((await readFile(await primaryReviewFile.path())).toString(),/<c r="F2"><v>18<\/v><\/c>/);
-   assert.equal((await db.doc(adminDraft).get()).data().entries[0].totalObtained,23);
+   assert.equal((await adminDraft.get()).data().entries[0].totalObtained,23);
    console.log('PASS primary achievement review browser: count 5, obtained 18, both actual XLSX downloads and table show 18, persisted sum 23 untouched');
    // The actual Spark Preview has no Node API. Test both a static HTML
    // fallback and a genuine read-only runtime before the enabled emulator.
@@ -1388,11 +1388,11 @@ try{
    const blockedRequests=[],blockedDialogs=[];
    const captureRequest=req=>{if(new URL(req.url()).pathname.startsWith('/api/v47/'))blockedRequests.push({method:req.method(),path:new URL(req.url()).pathname,hasAuthorization:!!req.headers().authorization})};
    const refuseUnexpectedDialog=async dialog=>{blockedDialogs.push(dialog.message());await dialog.dismiss()};
-   const draftBeforeBlocked=(await db.doc(adminDraft).get()).data();
+   const draftBeforeBlocked=(await adminDraft.get()).data();
    const pointerBeforeBlocked=(await db.doc(pointerPath).get()).data();
    const publicationCountBefore=(await db.collection(root+'/official_marks_publications').count().get()).data().count;
    const verifyBlockedUnchanged=async()=>{
-    assert.deepEqual((await db.doc(adminDraft).get()).data(),draftBeforeBlocked);
+    assert.deepEqual((await adminDraft.get()).data(),draftBeforeBlocked);
     assert.deepEqual((await db.doc(pointerPath).get()).data(),pointerBeforeBlocked);
     assert.equal((await db.collection(root+'/official_marks_publications').count().get()).data().count,publicationCountBefore);
     assert.deepEqual((await db.doc(otherPointer).get()).data(),otherBefore);
@@ -1441,7 +1441,7 @@ try{
    assert.deepEqual((await db.doc(otherPointer).get()).data(),otherBefore);
    assert.deepEqual((await legacy.get()).data(),original);
    assert.equal((await db.doc(teacherDraft).get()).data().revision,1);
-   assert.equal((await db.doc(adminDraft).get()).data().revision,1);
+   assert.equal((await adminDraft.get()).data().revision,1);
    assert.deepEqual(errors,[]);
    console.log('PASS real browser Admin Draft to authenticated API stage and commit; atomic pointer, audit, saved revision, original data and second school verified');
   }finally{await adminSession.context.close()}
