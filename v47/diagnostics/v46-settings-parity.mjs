@@ -35,7 +35,7 @@ export function summarizeV46SettingsParity({schoolId,legacySettings,subjects,tar
   const classSubjects=activeSubjects.filter(s=>s.class===cls);
   const group=groupFor(cls);
   const classLegacy=legacy.filter(r=>r.fields?.classGroup===group);
-  const row={activeSubjects:classSubjects.length,legacySource:{matched:0,missing:0,equivalentDuplicates:0,ambiguous:0,identity:0,scope:0,invalid:0},terms:Object.fromEntries(terms.map(term=>[term,{matched:0,missing:0,duplicate:0,conflict:0,invalid:0}]))};
+  const row={activeSubjects:classSubjects.length,legacySource:{matched:0,missing:0,equivalentDuplicates:0,ambiguous:0,identity:0,scope:0,invalid:0,missingSubjectIds:[],ambiguousSubjectIds:[],invalidSubjectIds:[]},terms:Object.fromEntries(terms.map(term=>[term,{matched:0,missing:0,duplicate:0,conflict:0,invalid:0,missingSubjectIds:[],duplicateSubjectIds:[],conflictSubjectIds:[],invalidSubjectIds:[]}]))};
   for(const subject of classSubjects){
    let expected=null;
    try{
@@ -45,21 +45,21 @@ export function summarizeV46SettingsParity({schoolId,legacySettings,subjects,tar
     if(preview.equivalentSources===true)row.legacySource.equivalentDuplicates++;
    }catch(error){
     const message=String(error?.message??'');
-    if(message==='No matching saved legacy settings')row.legacySource.missing++;
-    else if(message==='Multiple preferred legacy settings')row.legacySource.ambiguous++;
+    if(message==='No matching saved legacy settings'){row.legacySource.missing++;row.legacySource.missingSubjectIds.push(subject.id);}
+    else if(message==='Multiple preferred legacy settings'){row.legacySource.ambiguous++;row.legacySource.ambiguousSubjectIds.push(subject.id);}
     else if(message==='Legacy subject identity is ambiguous')row.legacySource.identity++;
     else if(message==='Invalid legacy class-specific scope')row.legacySource.scope++;
-    else row.legacySource.invalid++;
+    else {row.legacySource.invalid++;row.legacySource.invalidSubjectIds.push(subject.id);}
    }
    for(const term of terms){
     const matches=scopedSettings.filter(s=>s.classId===cls&&s.subjectId===subject.id&&s.examId===term);
-    if(matches.length===0){row.terms[term].missing++;continue;}
-    if(matches.length>1){row.terms[term].duplicate++;continue;}
+    if(matches.length===0){row.terms[term].missing++;row.terms[term].missingSubjectIds.push(subject.id);continue;}
+    if(matches.length>1){row.terms[term].duplicate++;row.terms[term].duplicateSubjectIds.push(subject.id);continue;}
     if(expected===null){row.terms[term].invalid++;continue;}
     try{
      if(componentSignature(matches[0].components)===expected)row.terms[term].matched++;
-     else row.terms[term].conflict++;
-    }catch{row.terms[term].invalid++;}
+     else {row.terms[term].conflict++;row.terms[term].conflictSubjectIds.push(subject.id);}
+    }catch{row.terms[term].invalid++;row.terms[term].invalidSubjectIds.push(subject.id);}
    }
   }
   result.classes[cls]=row;
