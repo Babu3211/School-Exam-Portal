@@ -1,6 +1,6 @@
 # SMSS Exam Portal Android: public release checklist
 
-The Android app loads the V47 production portal at https://smss-exam-portal-v47.web.app/. The V46 browser entry redirects to V47; an already-installed native V46 APK remains on its legacy origin until the signed mandatory update is published. The existing web app and Firebase data are not changed by the Android build.
+The Android app loads the V47 production portal at https://smss-exam-portal-v47.web.app/. The V46 browser entry redirects to V47. An already-installed native V46 APK checks the uncached update manifest first: it opens V47 while no signed update is published, and shows the mandatory APK update when the verified signed release is available. The existing web app and Firebase data are not changed by the Android build.
 
 ## Already verified
 - Debug Android APK build succeeded: https://github.com/Babu3211/School-Exam-Portal/actions/runs/42748323974
