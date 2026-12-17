@@ -26,7 +26,7 @@ function harness(count,reportFixture=false){
  const input={...scope,actor,settingsRevision:'s1',rosterRevision:'r1',
   settings,expectedStudentIds:studentIds,drafts};
  const docs=new Map([
-  [prefix.slice(0,-1),{active:true}],
+  [prefix.slice(0,-1),{id:scope.schoolId,active:true}],
   [prefix+'members/'+actor.uid,{...actor}],
   [prefix+'mark_settings/class9_computer_final',{revision:'s1',settings}],
   [prefix+'roster_snapshots/9',{revision:'r1',ids:studentIds}],
@@ -187,6 +187,13 @@ for(const size of [1,101,500,1500]){
  assert.equal(h.docs.get(prefix+'official_marks_publications/'+publicationId).digest,old.digest);
  assert.equal(h.docs.get(prefix+'official_marks_pointers/'+officialClassPointerId(scope)).publicationId,nextId);
  assert.equal(h.docs.get(prefix+'official_read_views/'+officialClassPointerId(scope)).publicationId,nextId);
+}
+{
+ const h=await staged(101);
+ const before=h.writes;
+ h.docs.get(prefix.slice(0,-1)).academicWriteFrozen=true;
+ await assert.rejects(commitTrustedOfficialClassPublication(h.options()),/maintenance/);
+ assert.equal(h.writes,before,'Delete freeze must prevent official publication commit');
 }
 console.log('V47 trusted official publication CAS: 1/101/500/1500 rows; atomic header/pointer/audit, revocation, tampering, stale roster/settings, conflict and cross-school denials');
 
