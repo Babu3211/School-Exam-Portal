@@ -12,12 +12,16 @@
  // stays on the legacy origin; until then, the existing APK still opens V47.
  const moveToV47=()=>{const target=new URL(v47);target.search=location.search;target.hash=location.hash;location.replace(target.href);};
  if(location.hostname===legacyHost){
-  if(window.Capacitor?.isNativePlatform?.()===true){
-   fetch('./android-update.json',{cache:'no-store',credentials:'same-origin',redirect:'error'})
-    .then(response=>response.ok?response.json():null)
-    .then(manifest=>{if(manifest?.enabled!==true)moveToV47();})
-    .catch(()=>{}); // Offline legacy shell remains available.
-  }else moveToV47();
+  const routeLegacyEntry=()=>{
+   if(window.Capacitor?.isNativePlatform?.()===true){
+    fetch('./android-update.json',{cache:'no-store',credentials:'same-origin',redirect:'error'})
+     .then(response=>response.ok?response.json():null)
+     .then(manifest=>{if(manifest?.enabled!==true)moveToV47();})
+     .catch(()=>{}); // Offline legacy shell remains available.
+   }else moveToV47();
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',routeLegacyEntry,{once:true});
+  else routeLegacyEntry();
  }
 })();
 </script>
