@@ -3,6 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+(function(){
+ const legacyHost='exam-portal-smss-95016.web.app';
+ const v47='https://smss-exam-portal-v47.web.app/';
+ // Native V46 APKs remain on the legacy origin long enough to receive the
+ // signed mandatory update notice. Browser/PWA users move directly to V47.
+ if(location.hostname===legacyHost&&window.Capacitor?.isNativePlatform?.()!==true){
+  const target=new URL(v47);target.search=location.search;target.hash=location.hash;
+  location.replace(target.href);
+ }
+})();
+</script>
 <title>Mahadevasthan Secondary School | Exam Portal</title>
 <script src="https://cdn.jsdelivr.net/npm/@remotemerge/nepali-date-converter@1/ndc-browser.js"></script>
 <style>
