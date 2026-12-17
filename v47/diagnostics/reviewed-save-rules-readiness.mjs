@@ -11,8 +11,26 @@ const rulesetName=n=>typeof n==='string'&&n.startsWith(root+'/rulesets/')&&/^[A-
 const candidate=integratedCandidateRules();
 const candidateBlob=blob(candidate);
 if(candidateBlob===baseline)throw Error('Candidate must differ from baseline');
+export function readinessState(data,{assignedEnabledCount=0,frozenSchoolCount=0}={}){
+ const targetSharedLedgerEnabled=data?.sparkReviewedClassSavesEnabled===true;
+ const targetAssignedTeacherEnabled=data?.sparkAssignedTeacherInternalSaveEnabled===true;
+ const targetRosterReady=data?.rosterManifestMode==='ready';
+ const targetFreezeClear=data?.academicWriteFrozen===undefined||data?.academicWriteFrozen===false;
+ const anyOtherAssignedTeacherEnabledSchool=assignedEnabledCount>(targetAssignedTeacherEnabled?1:0);
+ const anyFrozenSchool=frozenSchoolCount>0;
+ const alreadyEnabled=targetSharedLedgerEnabled&&targetAssignedTeacherEnabled&&targetRosterReady&&targetFreezeClear&&!anyOtherAssignedTeacherEnabledSchool&&!anyFrozenSchool;
+ const readyForActivation=targetSharedLedgerEnabled&&!targetAssignedTeacherEnabled&&targetRosterReady&&targetFreezeClear&&!anyOtherAssignedTeacherEnabledSchool&&!anyFrozenSchool;
+ return {targetRosterReady,targetSharedLedgerEnabled,targetAssignedTeacherEnabled,targetFreezeClear,anyOtherAssignedTeacherEnabledSchool,anyFrozenSchool,alreadyEnabled,readyForActivation,quotaVerified:false,activationAuthorized:false,changed:false};
+}
 if(process.argv.includes('--offline')){
- console.log('PASS pinned reviewed Rules source: '+candidateBlob);
+ const ready=readinessState({sparkReviewedClassSavesEnabled:true,sparkAssignedTeacherInternalSaveEnabled:false,rosterManifestMode:'ready',academicWriteFrozen:false});
+ if(!ready.readyForActivation||ready.alreadyEnabled||ready.quotaVerified||ready.activationAuthorized)throw Error('Expected exact one-school pre-activation state');
+ const enabled=readinessState({sparkReviewedClassSavesEnabled:true,sparkAssignedTeacherInternalSaveEnabled:true,rosterManifestMode:'ready',academicWriteFrozen:false},{assignedEnabledCount:1});
+ if(!enabled.alreadyEnabled||enabled.readyForActivation)throw Error('Expected already-enabled exact school state');
+ const blocked=[readinessState({sparkReviewedClassSavesEnabled:false,sparkAssignedTeacherInternalSaveEnabled:false,rosterManifestMode:'ready'}),readinessState({sparkReviewedClassSavesEnabled:true,sparkAssignedTeacherInternalSaveEnabled:false,rosterManifestMode:'ready'},{assignedEnabledCount:1}),readinessState({sparkReviewedClassSavesEnabled:true,sparkAssignedTeacherInternalSaveEnabled:false,rosterManifestMode:'ready',academicWriteFrozen:true}),readinessState({sparkReviewedClassSavesEnabled:true,sparkAssignedTeacherInternalSaveEnabled:false,rosterManifestMode:'stale'})];
+ if(blocked.some(x=>x.readyForActivation||x.alreadyEnabled))throw Error('Unsafe activation precondition accepted');
+ console.log('PASS exact school shared-ledger flag, assigned-teacher flag, ready-roster, freeze, and no-other-school gates');
+ console.log('PASS offline reviewed Rules fingerprint: '+candidateBlob);
 }else{
  const env=process.env;
  if(env.GITHUB_ACTIONS!=='true'||env.GITHUB_REPOSITORY!==repo||env.GITHUB_REF!==ref||env.GITHUB_WORKFLOW_REF!==repo+'/.github/workflows/v47-reviewed-save-rules-readiness.yml@'+ref||env.GITHUB_EVENT_NAME!=='push'||env.FIRESTORE_EMULATOR_HOST||env.FIREBASE_AUTH_EMULATOR_HOST||!/^[a-f0-9]{40}$/.test(env.GITHUB_SHA??''))throw Error('Exact V47 read-only workflow context required');
@@ -37,14 +55,14 @@ if(process.argv.includes('--offline')){
   const priorFiles=(await getRules(root+'/rulesets/db1e01ee-c65a-4a91-9157-5e98e10e98c2')).source?.files;
   if(!Array.isArray(priorFiles)||priorFiles.length!==1||typeof priorFiles[0].content!=='string'||blob(priorFiles[0].content)!==baseline)throw Error('Prior rollback source mismatch');
   const db=getFirestore(app),schools=db.collection('schools');
-  // Only one school document and two bounded count-only queries; no marks, students or Auth reads.
-  const [school,enabled,frozen]=await Promise.all([schools.doc(schoolId).get(),schools.where('sparkReviewedClassSavesEnabled','==',true).limit(1).count().get(),schools.where('academicWriteFrozen','==',true).limit(1).count().get()]);
+  // One exact school document plus two bounded count-only queries; no marks, students or Auth reads.
+  const [school,assigned,frozen]=await Promise.all([schools.doc(schoolId).get(),schools.where('sparkAssignedTeacherInternalSaveEnabled','==',true).limit(2).count().get(),schools.where('academicWriteFrozen','==',true).limit(1).count().get()]);
   const data=school.data();
   if(!school.exists||data.id!==schoolId||data.active!==true)throw Error('Target school unavailable or inactive');
   if((await getRules(release)).rulesetName!==active)throw Error('Rules changed during inspection');
-  const report={project,activeRuleset:active,baselineBlob:baseline,candidateBlob,baselineSourceVerified:true,activeCandidateVerified:true,rollbackSourceAvailable:true,targetRosterReady:data.rosterManifestMode==='ready',targetOptIn:data.sparkReviewedClassSavesEnabled===true,targetFreezeClear:data.academicWriteFrozen===undefined||data.academicWriteFrozen===false,anyEnabledSchool:enabled.data().count>0,anyFrozenSchool:frozen.data().count>0,quotaVerified:false,activationAuthorized:false,changed:false};
+  const report={project,activeRuleset:active,baselineBlob:baseline,candidateBlob,baselineSourceVerified:true,activeCandidateVerified:true,rollbackSourceAvailable:true,...readinessState(data,{assignedEnabledCount:assigned.data().count,frozenSchoolCount:frozen.data().count})};
   console.log('V47 REVIEWED SAVE READINESS: '+JSON.stringify(report));
-  if(report.targetOptIn||report.anyEnabledSchool||report.anyFrozenSchool||!report.targetFreezeClear||!report.targetRosterReady)throw Error('Activation preconditions need review; no changes made');
-  console.log('PASS read-only activated candidate and prior rollback source inspection; no school opt-in or production release authorized.');
+  if(!report.readyForActivation&&!report.alreadyEnabled)throw Error('Exact-school activation preconditions need review; no changes made');
+  console.log('PASS read-only active candidate and rollback source inspection; quota evidence and exact owner approval still required; no changes made.');
  }finally{await deleteApp(app)}
 }

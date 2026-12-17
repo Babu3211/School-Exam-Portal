@@ -43,3 +43,5 @@ jobs:
           set -euo pipefail
           test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
           node v47/diagnostics/reviewed-save-rules-readiness.mjs
+
+# 2026-12-17: owner-requested read-only check of active reviewed Rules fingerprint, rollback source and exact-school feature flags; no activation.
