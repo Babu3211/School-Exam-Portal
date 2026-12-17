@@ -43,6 +43,7 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
   const preserve={classId:'5',subjectId:'nepali',studentId:'sita',examId:'1st',obtainedMarks:42,createdBy:teacherUid};
   await put('marks/sita_nepali',preserve);
   await put('staff/staff1',{nameEnglish:'Former Teacher',authUid:teacherUid});
+  await put('user_roles/'+teacherUid,{uid:teacherUid,roles:['subject_teacher'],active:true});
   await put('teacher_assignments/'+[schoolId,teacherUid,'5','nepali'].join(':'),{uid:teacherUid,classId:'5',subjectId:'nepali',active:true});
 
   server.listen(0,'127.0.0.1');await once(server,'listening');
@@ -83,6 +84,7 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
   const staff=await execute('staff','staff1','DELETE STAFF '+schoolId+'/staff1');
   assert.equal((await doc('staff/staff1').get()).exists,false);
   assert.equal((await doc('members/'+teacherUid).get()).exists,false);
+  assert.equal((await doc('user_roles/'+teacherUid).get()).exists,false,'Verified school-scoped legacy user role must be removed');
   assert.equal((await doc('teacher_assignments/'+[schoolId,teacherUid,'5','nepali'].join(':')).get()).exists,false);
   assert.deepEqual((await doc('marks/sita_nepali').get()).data(),before,'Teacher-authored academic record must remain byte-for-byte unchanged');
   assert.equal((await doc('members/'+actorUid).get()).exists,true,'Deleting staff must preserve the Admin membership');
