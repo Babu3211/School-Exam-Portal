@@ -828,8 +828,6 @@ try{
   const teacherLedger=db.doc(root+'/spark_reviewed_class_saves/1_math_final');
   const reviewCollection=db.collection(root+'/class_mark_draft_reviews/1_math_final/revisions');
   const official=db.doc(root+'/official_marks_pointers/'+sha(JSON.stringify(['1','math','final'])));
-  const marksBeforeSnapshot=await db.collection(root+'/marks').get();
-  const marksBefore=marksBeforeSnapshot.size,marksBeforeIds=marksBeforeSnapshot.docs.map(doc=>doc.id).sort();
   const officialBefore=(await official.get()).data();
   for(const ref of [manifest,duty,legacy,teacherDraft,adminDraft,teacherLedger])assert.equal((await ref.get()).exists,false,ref.path+' collision');
   assert.equal((await reviewCollection.get()).size,0);
@@ -838,6 +836,11 @@ try{
   await duty.set({uid:teacherUid,schoolId:sid,classId:'1',subjectId:'math',active:true});
   const original={schoolId:sid,class:'1',term:'final',termKey:'annual',examId:'final',academicYear:'2083',subjectId:'math',subject:'Mathematics',studentId:'s1',isAbsent:false,scores:[{name:'No. of Learning Achievement',fullMarks:5,obtained:5},{name:'Full Marks',fullMarks:20,obtained:null},{name:'Obtained Learning Achievement',fullMarks:20,obtained:18}],totalFullMarks:20,totalObtained:18};
   await legacy.set(original);
+  // Capture the baseline after seeding the synthetic legacy record. The
+  // Admin internal Save assertion must measure only writes performed by Save,
+  // not the fixture deliberately created for legacy prefill coverage.
+  const marksBeforeSnapshot=await db.collection(root+'/marks').get();
+  const marksBeforeIds=marksBeforeSnapshot.docs.map(doc=>doc.id).sort();
   const teacherSession=await newSession();
   try{
    const {page,errors}=teacherSession;
