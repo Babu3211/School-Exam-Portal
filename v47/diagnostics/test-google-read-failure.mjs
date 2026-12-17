@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {safeGoogleReadFailure as classify} from './google-read-failure.mjs';
+import {safeGoogleReadFailure as classify,isExpectedBillingDisabledMetrics} from './google-read-failure.mjs';
 const detail=(reason,domain='googleapis.com')=>({'@type':'type.googleapis.com/google.rpc.ErrorInfo',domain,reason,metadata:{credential:'DO_NOT_LOG'}});
 const body=(reason)=>({error:{status:'PERMISSION_DENIED',message:'DO_NOT_LOG',details:[detail(reason)]}});
 assert.equal(classify(403,body('SERVICE_DISABLED')).category,'API_DISABLED');
@@ -22,3 +22,13 @@ assert.deepEqual(classify(403,{error:{message:'serviceusage.services.use denied'
 assert.deepEqual(classify(403,{error:{message:'Request had insufficient authentication scopes.'}}).hints,['TOKEN_SCOPE_HINT']);
 assert.ok(!JSON.stringify(classify(403,{error:{message:'Permission monitoring.timeSeries.list denied: PRIVATE_VALUE'}})).includes('PRIVATE_VALUE'));
 console.log('PASS fixed error-message hints without raw message output');
+
+const unavailable=(http=403,hints=['BILLING_REQUIRED_HINT'],category='FORBIDDEN_UNCLASSIFIED',reasons=[])=>({available:false,http,hints,category,reasons});
+const billingDisabled={available:true,billingEnabled:false};
+const billingWindows=[{metrics:{read:unavailable(),write:unavailable(),delete:unavailable()}},{metrics:{read:unavailable(),write:unavailable(),delete:unavailable()}}];
+assert.equal(isExpectedBillingDisabledMetrics({billingStatus:billingDisabled,observed:billingWindows}),true);
+assert.equal(isExpectedBillingDisabledMetrics({billingStatus:{available:true,billingEnabled:true},observed:billingWindows}),false);
+assert.equal(isExpectedBillingDisabledMetrics({billingStatus:billingDisabled,observed:[{metrics:{read:unavailable(),write:unavailable(403,['TIME_SERIES_PERMISSION_HINT']),delete:unavailable()}}]}),false);
+assert.equal(isExpectedBillingDisabledMetrics({billingStatus:billingDisabled,observed:[{metrics:{read:unavailable(),write:unavailable(403,['BILLING_REQUIRED_HINT'],'IAM_PERMISSION_DENIED',['IAM_PERMISSION_DENIED']),delete:unavailable()}}]}),false);
+assert.equal(isExpectedBillingDisabledMetrics({billingStatus:billingDisabled,observed:[]}),false);
+console.log('PASS billing-disabled monitoring denial is explicitly unknown, never zero; other failures remain blocking');
