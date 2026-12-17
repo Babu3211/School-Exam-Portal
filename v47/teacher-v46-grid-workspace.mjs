@@ -95,14 +95,16 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
     if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready')){return {skipped:assignedSubject.subjectName};}
     const scoped=selectSubjectDraftRoster(roster,elective);
     const restored=null; // Main Mark Ledger is the sole live teacher save source.
-    status.dataset.loadPhase='read-class-roster-manifest';const manifestSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'class_roster_manifests',classId));check();
-    // Firestore Rules intentionally deny even a missing-ledger get while the
-    // school's shared Main Mark Ledger feature is disabled. Preserve the V46
-    // Draft-only grid until an Admin-approved school feature flag is enabled.
+    // Firestore Rules intentionally deny reads of the class manifest and
+    // ledger until the school's shared Main Mark Ledger feature is enabled.
+    // Keep the V46-compatible Draft-only grid without probing either path.
     status.dataset.loadPhase='read-school-ledger-gate';const schoolSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId));check();
     const ledgerReadable=schoolSnap.exists()&&schoolSnap.data()?.sparkReviewedClassSavesEnabled===true;
-    let ledgerSnap=null;
-    if(ledgerReadable){status.dataset.loadPhase='read-shared-main-ledger';ledgerSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',settings.settingsId));check();}
+    let ledgerSnap=null,manifestSnap=null;
+    if(ledgerReadable){
+     status.dataset.loadPhase='read-class-roster-manifest';manifestSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'class_roster_manifests',classId));check();
+     status.dataset.loadPhase='read-shared-main-ledger';ledgerSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',settings.settingsId));check();
+    }
     const savedLedger=ledgerSnap?.exists()?verifyReviewedClassSnapshot({schoolId,...context,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data()}):null;
     let entries=restored?.entries??[],needsReview=false;
     if(!restored){
