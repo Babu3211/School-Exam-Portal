@@ -4719,6 +4719,37 @@ try{
      for(const id of current.ids.filter(id=>!beforeCreate.ids.includes(id)))await db.doc(base+'/students/'+id).delete();
      await manifest.set(beforeCreate);
     }
+    if(role==='school_admin'&&school.sid===schools[0].sid){
+     const attendancePath='schools/'+school.sid+'/attendance/'+expectedDate+'_s1';
+     assert.equal((await db.doc(attendancePath).get()).exists,false,'Daily Attendance Excel fixture collision');
+     await db.doc(attendancePath).set({schoolId:school.sid,studentId:'s1',class:'1',date:expectedDate,present:false});
+     try{
+      const importer=page.locator('#dailyAttendanceExcelImport');
+      await importer.waitFor({state:'visible'});
+      const templateDownload=page.waitForEvent('download');
+      await importer.getByRole('button',{name:'Download Import Template (Excel)'}).click();
+      const templateFile=await templateDownload;
+      assert.equal(templateFile.suggestedFilename(),'V47-daily-attendance-import-'+school.sid+'-'+expectedDate+'.xlsx');
+      const headers=['School ID','Date (AD)','Class','Student ID','Expected Attendance Status','Attendance Status'];
+      const edited=excelWorkbook(headers,[[school.sid,expectedDate,'1','s1','Absent','Present']],{sheetName:'Daily Attendance Import'});
+      await importer.locator('input[type="file"]').setInputFiles({name:'edited-attendance.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(await edited.arrayBuffer())});
+      await importer.getByRole('button',{name:'Validate & Preview'}).click();
+      await wait(page,()=>importer.locator('[role="status"]').textContent().then(t=>t.includes('Preview PASS')));
+      assert.match(await importer.locator('tbody').textContent(),/s1.*Absent.*Present.*Update/);
+      page.once('dialog',d=>d.accept());
+      await importer.getByRole('button',{name:'Confirm Import'}).click();
+      await wait(page,()=>importer.locator('[role="status"]').textContent().then(t=>t.includes('Import सफल भयो')));
+      assert.equal((await db.doc(attendancePath).get()).data().present,true,'Confirmed import did not update the existing attendance row');
+      await db.doc(attendancePath).update({present:false});
+      const stale=excelWorkbook(headers,[[school.sid,expectedDate,'1','s1','Present','Absent']],{sheetName:'Daily Attendance Import'});
+      await importer.locator('input[type="file"]').setInputFiles({name:'stale-attendance.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(await stale.arrayBuffer())});
+      await importer.getByRole('button',{name:'Validate & Preview'}).click();
+      await wait(page,()=>importer.locator('[role="status"]').textContent().then(t=>t.includes('changed since the template')));
+      assert.equal(await importer.getByRole('button',{name:'Confirm Import'}).isDisabled(),true);
+      assert.equal((await db.doc(attendancePath).get()).data().present,false,'Stale import changed attendance');
+      console.log('PASS daily Attendance Excel browser flow: Admin-only template download, edited XLSX preview, confirmed existing-row update and stale snapshot rejection');
+     }finally{await db.doc(attendancePath).delete()}
+    }
     assert.deepEqual(errors,[]);
    }finally{await session.context.close()}
    const viewer=await newSession();
