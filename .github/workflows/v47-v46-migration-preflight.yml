@@ -51,3 +51,5 @@ jobs:
 # 2026-12-17: parity audit follows the approved 1st/2nd/final term model; no 3rd term.
 
 # 2026-12-17: expose only subject IDs for unresolved Settings, never names or marks; read-only.
+
+# 2026-12-17: inventory inactive 2nd/final Settings before any additive migration; read-only.
