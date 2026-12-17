@@ -28,14 +28,14 @@ export function summarizeV46SettingsParity({schoolId,legacySettings,subjects,tar
   targetSettings:targetSettings.length,
   targetActiveSettings:scopedSettings.length,
   targetCommonSettings:targetSettings.filter(s=>s?.active===true&&s.id===String(s.classId)+'_'+String(s.subjectId)).length,
-  targetTermScopedSettings:scopedSettings.filter(s=>s.id===String(s.classId)+'_'+String(s.subjectId)+'_'+String(s.examId)).length,
+  targetTermScopedSettings:scopedSettings.filter(s=>s.id===String(s.classId)+'_'+String(s.subjectId)+'_'+String(s.examId)).length,\n  targetInactiveTermScopedSettings:targetSettings.filter(s=>s?.schoolId===schoolId&&s.active!==true&&typeof s.classId==='string'&&typeof s.subjectId==='string'&&terms.includes(String(s.examId))&&s.id===String(s.classId)+'_'+String(s.subjectId)+'_'+String(s.examId)).length,
   classes:{}
  };
  for(const cls of ['1','2','3','4','5','6','7','8','9','10']){
   const classSubjects=activeSubjects.filter(s=>s.class===cls);
   const group=groupFor(cls);
   const classLegacy=legacy.filter(r=>r.fields?.classGroup===group);
-  const row={activeSubjects:classSubjects.length,legacySource:{matched:0,missing:0,equivalentDuplicates:0,ambiguous:0,identity:0,scope:0,invalid:0,missingSubjectIds:[],ambiguousSubjectIds:[],invalidSubjectIds:[]},terms:Object.fromEntries(terms.map(term=>[term,{matched:0,missing:0,duplicate:0,conflict:0,invalid:0,missingSubjectIds:[],duplicateSubjectIds:[],conflictSubjectIds:[],invalidSubjectIds:[]}]))};
+  const row={activeSubjects:classSubjects.length,legacySource:{matched:0,missing:0,equivalentDuplicates:0,ambiguous:0,identity:0,scope:0,invalid:0,missingSubjectIds:[],ambiguousSubjectIds:[],invalidSubjectIds:[]},terms:Object.fromEntries(terms.map(term=>[term,{matched:0,missing:0,duplicate:0,conflict:0,invalid:0,missingSubjectIds:[],duplicateSubjectIds:[],conflictSubjectIds:[],invalidSubjectIds:[],inactiveExistingSubjectIds:[],existingDocumentCounts:{}}]))};
   for(const subject of classSubjects){
    let expected=null;
    try{
@@ -52,7 +52,7 @@ export function summarizeV46SettingsParity({schoolId,legacySettings,subjects,tar
     else {row.legacySource.invalid++;row.legacySource.invalidSubjectIds.push(subject.id);}
    }
    for(const term of terms){
-    const matches=scopedSettings.filter(s=>s.classId===cls&&s.subjectId===subject.id&&s.examId===term);
+    const allMatches=targetSettings.filter(s=>s?.schoolId===schoolId&&s.classId===cls&&s.subjectId===subject.id&&s.examId===term);\n    row.terms[term].existingDocumentCounts[subject.id]=allMatches.length;\n    if(allMatches.some(s=>s.active!==true))row.terms[term].inactiveExistingSubjectIds.push(subject.id);\n    const matches=allMatches.filter(s=>s.active===true);
     if(matches.length===0){row.terms[term].missing++;row.terms[term].missingSubjectIds.push(subject.id);continue;}
     if(matches.length>1){row.terms[term].duplicate++;row.terms[term].duplicateSubjectIds.push(subject.id);continue;}
     if(expected===null){row.terms[term].invalid++;continue;}
