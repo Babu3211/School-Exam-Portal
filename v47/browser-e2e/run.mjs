@@ -939,7 +939,7 @@ try{
    assert.equal((await reviewCollection.get()).size,0,'Direct Save must not create private review revisions');
    const directLedger=(await teacherLedger.get()).data();
    assert.equal(directLedger.saveRevision,2);
-   assert.equal(directLedger.draft.entries[0].values.got,19,'Admin review must observe the Teacher latest saved revision');
+   assert.equal(directLedger.draft.entries[0].values.got,20,'Admin correction must be visible in the shared Teacher Main Ledger');
    assert.equal(directLedger.savedBy,'alpha-admin');
    assert.deepEqual((await official.get()).data(),officialBefore,'Internal Main Ledger Save must not publish marks');
    assert.deepEqual((await legacy.get()).data(),original,'Legacy marks remain unchanged');
