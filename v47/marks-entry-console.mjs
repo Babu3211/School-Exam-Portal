@@ -493,7 +493,7 @@ $('loadClassMarks').onclick=async()=>{
   $('downloadClassTemplateExcel').disabled=false;$('importClassExcelFile').disabled=false;
   $('classMarkCount').textContent=roster.count+(roster.elective?' enrolled elective students. ':' students in full roster. ')+(restoredDraft?'Saved marks loaded. ':'')+(internalSaveEnabled?'Save available after inspection.':'Marks can be saved for review; Ledger Save unavailable.');
   status(internalSaveEnabled?'कक्षाका विद्यार्थी लोड भए। पूरा विषयको अङ्क जाँच गरी Save गर्नुहोस्।':'कक्षाका विद्यार्थी लोड भए। निजी Draft मात्र सुरक्षित गर्न मिल्छ।');
- }catch(e){if(request===rosterRequest&&attempt===epoch){invalidateClassMarks();lock(false);console.error('[V47 Admin Mark Entry roster failure]',{code:e?.code??null,actorRole:actor?.role??null,actorActive:actor?.active??null,actorSchoolMatches:actor?.schoolId===selectedSchoolId,uidMatches:auth?.currentUser?.uid===actor?.uid,error:e?.message??String(e)});status('सम्पूर्ण कक्षाको विद्यार्थी सूची लोड भएन: '+neError(e))}}
+ }catch(e){if(request===rosterRequest&&attempt===epoch){invalidateClassMarks();lock(false);status('सम्पूर्ण कक्षाको विद्यार्थी सूची लोड भएन: '+neError(e));console.error('[V47 Admin Mark Entry roster failure]',{code:e?.code??null,actorRole:actor?.role??null,actorActive:actor?.active??null,actorSchoolMatches:actor?.schoolId===selectedSchoolId,uidMatches:auth?.currentUser?.uid===actor?.uid,error:e?.message??String(e)})}}
  finally{if(request===rosterRequest&&attempt===epoch)lock(false)}
 };
 // Reuse the exact V46 prefill validator. Only a new, blank local Admin form
