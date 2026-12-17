@@ -896,7 +896,7 @@ try{
    assert.equal(ledger.saveRevision,1);assert.equal(ledger.draft.entries[0].values.got,18);
    assert.equal((await teacherDraft.get()).exists,false);
    assert.equal((await official.get()).data().publicationId,officialBefore.publicationId);
-   assert.equal(await page.locator('#saveTeacherDraft').textContent(),'Update');
+   assert.equal(await page.locator('#saveTeacherDraft').textContent(),'Save','Save label remains consistent when editing an existing ledger record');
    await page.locator('#loadTeacherDraft').click();
    await wait(page,()=>document.querySelectorAll('#teacherDraftRows tr').length===1);
    assert.equal(await page.locator('#teacherDraftRows input[data-component="got"]').inputValue(),'18');
