@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import {Readable} from "node:stream";
 import {createV47NodeStudentWriteHandler} from "../src/v47/node-student-write-handler.mjs";
 const docs=new Map(Object.entries({
- "schools/school_A001":{id:"school_A001",active:true,status:"active",academicWriteFrozen:false},
- "schools/school_A001/members/user1":{uid:"user1",schoolId:"school_A001",active:true,roles:["school_admin"]}
+ "schools/300160001":{id:"300160001",active:true,status:"active",academicWriteFrozen:false},
+ "schools/300160001/members/user1":{uid:"user1",schoolId:"300160001",active:true,roles:["school_admin"]}
 }));
 let serial=0;
 const firestore={
@@ -28,11 +28,11 @@ async function call(url,method,body,headers={}) {
  return res;
 }
 const headers={"content-type":"application/json",authorization:"Bearer valid"};
-const payload={schoolId:"school_A001",studentId:"s001",mode:"create",values:{name:"Test",className:"9"}};
+const payload={schoolId:"300160001",studentId:"s001",mode:"create",values:{name:"Test",className:"9"}};
 assert.equal((await call("/api/v47/students/write","POST",payload,headers)).statusCode,200);
-assert.equal(docs.get("schools/school_A001/students/s001").name,"Test");
+assert.equal(docs.get("schools/300160001/students/s001").name,"Test");
 assert.equal((await call("/api/v47/students/write","POST",payload,headers)).statusCode,403);
-assert.equal((await call("/api/v47/students/write","POST",{...payload,schoolId:"school_B001"},headers)).statusCode,403);
+assert.equal((await call("/api/v47/students/write","POST",{...payload,schoolId:"300160002"},headers)).statusCode,403);
 assert.equal((await call("/api/v47/students/write","POST",payload,{"content-type":"application/json"})).statusCode,401);
 assert.equal((await call("/api/v47/students/write","GET",payload,headers)).statusCode,405);
 assert.equal((await call("/api/v47/students/write","POST","x".repeat(16385),headers)).statusCode,413);
