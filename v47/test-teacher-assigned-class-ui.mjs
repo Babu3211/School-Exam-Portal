@@ -6,10 +6,12 @@ const hub=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 const indexes=JSON.parse(readFileSync(new URL('./firestore.indexes.json',import.meta.url),'utf8'));
 assert.ok(indexes.indexes.some(index=>index.collectionGroup==='teacher_assignments'&&index.fields[0]?.fieldPath==='uid'&&index.fields[1]?.fieldPath==='__name__'));
 assert.match(hub,/href="\.\/teacher-assigned-class\.html"/);
-assert.match(html,/जिम्मेवारी पाएका शिक्षकले तोकिएको कक्षा र विषयका अङ्क सुरक्षित गर्न सक्छन्। Ledger Save उपलब्ध नभए अङ्क Admin समीक्षाका लागि सुरक्षित हुन्छन्।/);
+assert.match(html,/सिधै साझा Main Mark Ledger मा सुरक्षित र सम्पादन गर्न सक्छन्/);
 assert.match(html,/id="students"/);
 assert.match(html,/id="loadAssignments"/);
 assert.match(html,/id="loadAttendance" disabled/);
+assert.match(html,/button\{background:#1764b2;color:white/);
+assert.match(html,/id="saveTeacherDraft"[^>]*>Save</);
 assert.match(html,/<select id="subjectId">/);
 const firebaseClient=readFileSync(new URL('./school-firebase-client.mjs',import.meta.url),'utf8');
 assert.match(ui,/connectSchoolFirebase/);
@@ -63,13 +65,15 @@ for(const id of ['teacherDraftArea','draftTerm','loadTeacherDraft','inspectTeach
  assert.match(html,new RegExp('id="'+id+'"'),'Missing teacher marks Draft element '+id);
 for(const term of ['weekly','monthly','1st','2nd','3rd','final'])
  assert.match(html,new RegExp('<option value="'+term+'"(?: selected)?>'),'Teacher draft missing term '+term);
-for(const name of ['saveVerifiedTeacherClassDraft','verifyStoredTeacherClassDraft',
+for(const name of ['saveTeacherMarksToMainLedger','verifyReviewedClassSnapshot',
  'discoverVerifiedSubjectExamSettings','inspectConfiguredClassMarks',
  'verifyTeacherSubjectAssignment','loadCompleteClassRoster','enforceSchoolIdle'])
  assert.ok(ui.includes(name),'Teacher draft requires '+name);
 assert.match(ui,/draftInspected=false/);
-assert.match(ui,/if\(saved\.rosterReverified!==true\)/);
-assert.match(ui,/TeacherDraftPostSaveReviewError/);
+assert.match(ui,/saveTeacherMarksToMainLedger/);
+assert.match(ui,/साझा Main Mark Ledger मा सुरक्षित भयो/);
+assert.doesNotMatch(ui,/teacher_mark_drafts/);
+assert.doesNotMatch(ui,/TeacherDraftPostSaveReviewError/);
 assert.match(ui,/clearTeacherDraft\(\)/);
 assert.match(ui,/draftEpoch\+\+/);
 assert.doesNotMatch(ui,/\b(?:setDoc|addDoc|updateDoc|deleteDoc|runTransaction|writeBatch)\s*\(/,
@@ -104,15 +108,14 @@ const termChange=ui.split("$('draftTerm').onchange=")[1]?.split('\n')[0]??'';
 for(const handler of [classChange,termChange]){assert.ok(handler.includes('selectionEpoch++'));assert.ok(handler.includes('clearTeacherDraft()'));assert.ok(handler.includes('void loadAssignedSubjects(false)'));}
 console.log('PASS teacher class and term selection automatically rechecks assigned configured subjects');
 
-// Quota failure retains the authenticated form, not a new persistent record.
+// Any unconfirmed Save preserves typed marks and blocks accidental retry.
 const saveHandler=ui.slice(ui.indexOf("$('saveTeacherDraft').onclick=async()=>"));
 assert.ok(saveHandler.includes("!draftInspected||draftRecoveryRequired"));
-const recovery=saveHandler.slice(saveHandler.indexOf("if(quota&&active()"),saveHandler.indexOf("clearTeacherDraft();",saveHandler.indexOf("if(quota&&active()")));
-assert.ok(recovery.includes("draftRecoveryRequired=true;draftInspected=false;"));
-assert.ok(recovery.includes("RESOURCE_EXHAUSTED"));
-assert.ok(recovery.includes("दैनिक Quota सकिएको हो भन्ने निश्चित छैन"));
-assert.ok(recovery.includes("auth?.currentUser?.uid===selectedActor.uid"));
-assert.ok(recovery.includes("return;"));
+const catchBlock=saveHandler.slice(saveHandler.indexOf("}catch(e){"),saveHandler.indexOf("}finally{"));
+assert.ok(catchBlock.includes("draftRecoveryRequired=true;draftInspected=false;"));
+assert.ok(catchBlock.includes("भरेका अङ्क यहीँ सुरक्षित राखिएका छन्"));
+assert.ok(catchBlock.includes("पुनः Save नगर्नुहोस्"));
+assert.ok(!catchBlock.includes("clearTeacherDraft()"));
 assert.ok(ui.includes("draftInspected=false;draftRecoveryRequired=false;savedFormSnapshot=null"));
 assert.ok(ui.includes("input.readOnly=draftRecoveryRequired"));
 assert.ok(ui.includes("!draftInspected||draftRecoveryRequired"));
@@ -175,9 +178,10 @@ assert.equal(schema[0].max,37);assert.equal(schema[2].max,148);
 const teacherGrid=readFileSync(new URL('./teacher-v46-grid-workspace.mjs',import.meta.url),'utf8');
 assert.match(teacherGrid,/new ConfiguredV46Grid\(/);
 assert.match(teacherGrid,/verifyTeacherSubjectAssignment/);
-assert.match(teacherGrid,/saveVerifiedTeacherClassDraft/);
+assert.match(teacherGrid,/saveTeacherMarksToMainLedger/);
 assert.doesNotMatch(teacherGrid,/saveVerifiedCompleteClassDraft|saveReviewedClass|savePrivateClassReview|['"]class_mark_drafts['"]/);
-assert.match(teacherGrid,/'teacher_mark_drafts',uid,'class_drafts'/);
+assert.match(teacherGrid,/spark_reviewed_class_saves/);
+assert.doesNotMatch(teacherGrid,/teacher_mark_drafts/);
 assert.match(teacherGrid,/grid\.prepareSubject|current\.prepareSubject/);
 assert.ok(native.includes('mountTeacherV46Grid'));
 console.log('PASS teacher uses the same configured IEMIS renderer with teacher-only data and save service');
