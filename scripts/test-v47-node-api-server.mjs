@@ -4,7 +4,7 @@ import {request as httpRequest} from "node:http";
 import {createV47ApiServer} from "../src/v47/node-api-server.mjs";
 const docs=new Map(Object.entries({
  "schools/300160001":{id:"300160001",active:true,status:"active",academicWriteFrozen:false},
- "schools/300160001/members/user1":{uid:"user1",schoolId:"300160001",active:true,roles:["school_admin"]}
+ "schools/300160001/members/user1":{uid:"user1",schoolId:"300160001",active:true,role:"school_admin"}
 }));
 let counter=0;
 const firestore={
@@ -95,7 +95,7 @@ try{
  const schoolBRevoked=await fetch(base+"/api/v47/records?schoolId=300160002&collection=students",{headers});
  assert.equal(schoolBRevoked.status,403);
  // End-to-end HTTP regression: a viewer can read but cannot write.
- docs.set("schools/300160001/members/user1",{uid:"user1",schoolId:"300160001",active:true,roles:["viewer"]});
+ docs.set("schools/300160001/members/user1",{uid:"user1",schoolId:"300160001",active:true,role:"viewer"});
  const viewerRead=await fetch(base+"/api/v47/records?schoolId=300160001&collection=students",{headers});
  assert.equal(viewerRead.status,200);
  const viewerWrite=await fetch(base+"/api/v47/students/write",{method:"POST",headers,body:JSON.stringify({
@@ -113,7 +113,7 @@ try{
  assert.equal(revokedWrite.status,403);
  assert.equal(docs.has("schools/300160001/students/revokedBlocked"),false);
  // Suspension must also prevent reads from a formerly authorized school.
- docs.set("schools/300160001/members/user1",{uid:"user1",schoolId:"300160001",active:true,roles:["school_admin"]});
+ docs.set("schools/300160001/members/user1",{uid:"user1",schoolId:"300160001",active:true,role:"school_admin"});
  docs.set("schools/300160001",{status:"suspended"});
  const suspendedRead=await fetch(base+"/api/v47/records?schoolId=300160001&collection=students",{headers});
  assert.equal(suspendedRead.status,403);
@@ -125,12 +125,13 @@ try{
  // Platform onboarding endpoints must fail closed for ordinary school admins.
  // School-admin teacher assignment requires a verified tenant session.
  docs.set("schools/300160001",{id:"300160001",active:true,status:"active",academicWriteFrozen:false});
- docs.set("schools/300160001/members/user1",{uid:"user1",schoolId:"300160001",active:true,roles:["school_admin"]});
- docs.set("schools/300160001/members/teacher1",{uid:"teacher1",schoolId:"300160001",active:true,roles:["subject_teacher"]});
+ docs.set("schools/300160001/members/user1",{uid:"user1",schoolId:"300160001",active:true,role:"school_admin"});
+ docs.set("schools/300160001/members/teacher1",{uid:"teacher1",schoolId:"300160001",active:true,role:"teacher"});
+ docs.set("schools/300160001/subjects/computer",{schoolId:"300160001",class:"9",active:true,name:"Computer"});
  const teacherPayload={input:{schoolId:"300160001",teacherUid:"teacher1",classId:"9",subjectId:"computer",kind:"subject_teacher",terms:["first","final"]}};
  const teacherAssignment=await fetch(base+"/api/v47/teachers/assign",{method:"POST",headers,body:JSON.stringify(teacherPayload)});
  assert.equal(teacherAssignment.status,200);
- assert.equal(docs.get("schools/300160001/assignments/teacher1_9_computer").classId,"9");
+ assert.equal(docs.get("schools/300160001/teacher_assignments/300160001:teacher1:9:computer").classId,"9");
  docs.set("schools/300160001/members/user1",{uid:"user1",schoolId:"300160001",active:true,roles:["viewer"]});
  const viewerAssignment=await fetch(base+"/api/v47/teachers/assign",{method:"POST",headers,body:JSON.stringify(teacherPayload)});
  assert.equal(viewerAssignment.status,403,"Viewer cannot assign teachers");
