@@ -517,7 +517,7 @@ jobs:
             assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='4112c775e50f58e5135b8257e9cd316856d7aa84', 'Main changed: repeat Save gate review'
             for path,blob in reviewed.items():
               assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Reviewed V47 Save gate file drift: '+path
-            assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=='e07db6f71fc420e4754c524aa38c7768d3b3b18d', 'Teacher Save boundary test drift'
+            assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=='9c77d40f20d914b97a7a27fa9d808eb737c99ac1', 'Teacher Save boundary test drift'
             allowed=expected
           unexpected=changed-allowed
           assert not unexpected, f'Unexpected changes to protected V44/IEMIS files: {sorted(unexpected)}'
