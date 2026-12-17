@@ -57,12 +57,13 @@ export async function readDeleteInventory({auth,firestore,schoolId,idToken,maxDo
    collectionVisits++;check();
    const name=c.id,path=ref.path+'/'+name;
    if(!isSegment(name)||!samePath(c,path)||collections.has(path))throw Error('Invalid or duplicate collection scope');
-   collections.add(path);collectionPaths.add(path);
+   collections.add(path);
    // Finance is intentionally excluded from academic Delete. Its existence
    // blocks complete account/staff deletion until a separate review.
    if(ref.path===root&&name.startsWith('accounting_')){
     continue; // Finance history is intentionally preserved byte-for-byte; never part of academic Delete.
    }
+   collectionPaths.add(path);
    if(!collectionAllowed(path,ref.path)){
     blockers.push({type:'unreviewed_collection',collection:name});continue;
    }
