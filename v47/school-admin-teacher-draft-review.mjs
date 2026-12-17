@@ -81,6 +81,13 @@ export async function loadSchoolAdminTeacherDraftReview({
  const upper=['11','12'].includes(classId);
  if(upper&&(typeof api.getDocFromServer!=='function'||typeof api.getDocsFromServer!=='function'))throw Error('NEB server-only roster evidence required');
  const isElective=upper||['9','10'].includes(classId)&&!!electiveSlotForSubject(duty.subjectName);
+ // The shared reviewed-save ledger is IEMIS 1–10 only. NEB 11/12, other
+ // terms and elective subjects stay on the private Teacher Draft path.
+ const registryForSharedLedger=['1','2','3','4','5','6','7','8','9','10'].includes(classId)
+  ?await readDocument('schools/'+schoolId):null;
+ const sharedLedgerLookup=!!registryForSharedLedger&&registryForSharedLedger.rosterManifestMode==='ready'
+  &&registryForSharedLedger.sparkReviewedClassSavesEnabled===true
+  &&['1st','2nd','final'].includes(examId)&&!isElective;
  const readRoster=async()=>{
   const full=await loadCompleteClassRoster({db,api:upper?{...api,getDocs:api.getDocsFromServer}:api,actor,schoolId,classId});check();
   if(!isElective)return full;
@@ -95,7 +102,7 @@ export async function loadSchoolAdminTeacherDraftReview({
   throw Error('Class roster contains inactive records; review enrollment first');
  const draftPath='schools/'+schoolId+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+draftId;
  const ledgerPath='schools/'+schoolId+'/spark_reviewed_class_saves/'+draftId;
- const [stored,ledgerStored]=await Promise.all([readDocument(draftPath),readDocument(ledgerPath)]);diagnostic('saved records loaded');
+ const [stored,ledgerStored]=await Promise.all([readDocument(draftPath),sharedLedgerLookup?readDocument(ledgerPath):Promise.resolve(null)]);diagnostic('saved records loaded');
  const sharedLedger=!!ledgerStored;
  const selectedStored=sharedLedger?ledgerStored.draft:stored;
  // readDocument returns document data without a synthetic ID field.
@@ -110,7 +117,7 @@ export async function loadSchoolAdminTeacherDraftReview({
  if(!selectedStored){
   // A missing record is time-sensitive: recheck both the legacy Draft and shared Main Ledger.
   const [freshRoster,latestSettings,latestDraft,latestLedger]=await Promise.all([
-   readRoster(),readDocument(settingsPath),readDocument(draftPath),readDocument(ledgerPath)
+   readRoster(),readDocument(settingsPath),readDocument(draftPath),sharedLedgerLookup?readDocument(ledgerPath):Promise.resolve(null)
   ]);
   check();
   if(latestDraft||latestLedger||
@@ -138,7 +145,7 @@ export async function loadSchoolAdminTeacherDraftReview({
  });
  // Re-read all authoritative inputs after validation; never approve a stale ledger or draft.
  const [freshRoster,latestSettings,latestDraft,latestLedger,freshSharedManifest]=await Promise.all([
-  readRoster(),readDocument(settingsPath),readDocument(draftPath),readDocument(ledgerPath),
+  readRoster(),readDocument(settingsPath),readDocument(draftPath),sharedLedger?readDocument(ledgerPath):Promise.resolve(null),
   sharedLedger?loadDraftRoster({db,api,actor,schoolId,classId}):Promise.resolve(null)
  ]);
  check();diagnostic('fresh authoritative records loaded');
