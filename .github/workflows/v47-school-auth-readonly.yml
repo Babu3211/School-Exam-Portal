@@ -91,3 +91,5 @@ jobs:
           }catch(e){console.error('V47 account audit stopped: '+String(e?.code??'guard').replace(/[^A-Za-z0-9_-]/g,'').slice(0,60));process.exitCode=1}
           finally{await deleteApp(app)}
           JS
+
+# 2026-12-17: owner-requested fresh read-only Auth/membership/sign-in evidence; aggregate only, no sign-in attempts or writes.

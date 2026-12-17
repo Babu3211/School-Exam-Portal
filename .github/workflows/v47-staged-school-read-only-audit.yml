@@ -43,3 +43,5 @@ jobs:
         env:
           V47_TARGET_AUDIT_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
         run: node v47/diagnostics/staged-school-settings-audit.mjs 300160003 --bootstrap-eligibility
+
+# 2026-12-17: refresh migrated mark/report/roster evidence after Teacher ledger changes; read-only only, never print private identities.

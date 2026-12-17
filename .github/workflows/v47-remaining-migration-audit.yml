@@ -77,3 +77,5 @@ jobs:
           node v47/diagnostics/reconcile-role-auth-readonly.mjs
 
 # 2026-12-13 owner requested post-live migration inventory. Read-only audit refresh only; no deploy or apply.
+
+# 2026-12-17: refresh source/target historical and Auth coverage evidence before release review; read-only only.
