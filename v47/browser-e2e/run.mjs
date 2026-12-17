@@ -913,7 +913,7 @@ try{
    await adminPage.goto(origin+'/marks-entry.html?schoolId='+sid);
    await wait(adminPage,()=>!document.getElementById('login').disabled);
    await adminPage.locator('#email').fill(email('alpha-admin'));await adminPage.locator('#password').fill(password);
-   await adminPage.locator('#login').click();await wait(adminPage,()=>!document.getElementById('reportArea').hidden);
+   await adminPage.locator('#login').click();await wait(adminPage,()=>{const work=document.getElementById('work');return !!work&&!work.hidden;});
    await adminPage.locator('#schoolClass').selectOption('1');await adminPage.locator('#term').selectOption('final');
    await adminPage.locator('#loadSubjects').click();
    await wait(adminPage,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math'));
