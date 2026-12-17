@@ -67,6 +67,18 @@
           }
         ]
       }
+    ],
+    "redirects": [
+      {
+        "source": "/",
+        "destination": "https://smss-exam-portal-v47.web.app/",
+        "type": 302
+      },
+      {
+        "source": "/**",
+        "destination": "https://smss-exam-portal-v47.web.app/",
+        "type": 302
+      }
     ]
   }
 }
